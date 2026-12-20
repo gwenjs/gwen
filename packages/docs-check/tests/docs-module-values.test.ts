@@ -30,6 +30,9 @@ const FILES = [
 /** The `./module` of these packages lives in another repo: no snapshot is here to read. */
 const OUT_OF_REPO_MODULES = new Set(["@gwenjs/camera2d", "@gwenjs/renderer-html"]);
 
+/** A fictional package of an example page: it has no snapshot and no real module. */
+const FICTIONAL_MODULES = new Set(["@gwenjs/renderer-mytech"]);
+
 /** The `configKey` of the modules the docs used to teach as a top-level section of the config. */
 const CONFIG_KEYS = new Set([
   "physics2d",
@@ -180,7 +183,7 @@ describe("module values in the docs", () => {
               continue;
             }
             if (pkg.startsWith("@my-scope/")) continue;
-            if (OUT_OF_REPO_MODULES.has(pkg)) continue;
+            if (OUT_OF_REPO_MODULES.has(pkg) || FICTIONAL_MODULES.has(pkg)) continue;
             const values = modules.get(pkg);
             if (!values?.includes("default")) {
               problems.push(`${where}: ${pkg}/module has no default export in its snapshot`);

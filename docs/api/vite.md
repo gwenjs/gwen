@@ -106,14 +106,18 @@ When you use the `@gwenjs/physics3d` module in `gwen.config.ts`, this plugin is 
 
 ```ts
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+import physics3d from '@gwenjs/physics3d/module'
+
 export default defineConfig({
-  modules: ['@gwenjs/physics3d'],
-  physics3d: {
-    gravity: { x: 0, y: -9.81, z: 0 },
-    vite: {
-      bvhPrebake: true,
-    },
-  },
+  modules: [
+    physics3d({
+      gravity: { x: 0, y: -9.81, z: 0 },
+      vite: {
+        bvhPrebake: true,
+      },
+    }),
+  ],
 })
 ```
 

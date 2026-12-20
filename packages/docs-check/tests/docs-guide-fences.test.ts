@@ -80,14 +80,14 @@ describe("guide fences", () => {
     const perPage: Record<string, { removed: number; checked: number }> = {
       "installation.md": { removed: 0, checked: 1 },
       "migration-config.md": { removed: 3, checked: 3 },
-      "project-structure.md": { removed: 0, checked: 13 },
+      "project-structure.md": { removed: 0, checked: 12 },
     };
     for (const pages of [EN, FR]) {
       const fences = tsFences(pages);
       expect(fences.filter((fence) => fence.tag === null).map((fence) => fence.line)).toEqual([]);
       expect(fences.filter((fence) => fence.tag === "removed")).toHaveLength(3);
       expect(fences.filter((fence) => fence.tag === "check" || fence.tag === "run")).toHaveLength(
-        17,
+        16,
       );
       for (const page of pages) {
         const own = tsFences([page]);

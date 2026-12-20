@@ -1,6 +1,6 @@
 # @gwenjs/schema
 
-> This package is the Single Source of Truth (SSOT) for the shared GWEN contracts (`GwenRuntimeHooks`, `GwenProvides`, `GwenModuleOptions`, …).
+> This package is the Single Source of Truth (SSOT) for the shared GWEN contracts (`GwenRuntimeHooks`, `GwenProvides`, …).
 > It is the only augmentation target for those contracts.
 
 ---
@@ -73,7 +73,7 @@ import { checkEngineConfig, ENGINE_DEFAULTS } from "@gwenjs/schema";
 import type { DeepPartial, GwenHookHandler, GwenRuntimeHooks } from "@gwenjs/schema";
 ```
 
-Plugin and module authors augment the shared contracts (`GwenRuntimeHooks`, `GwenProvides`, `GwenModuleOptions`, `GwenPrefabExtensions`, `GwenSceneExtensions`, `GwenUIExtensions`) with `declare module "@gwenjs/schema"` and import the shared types from `@gwenjs/schema`.
+Plugin and module authors augment the shared contracts (`GwenRuntimeHooks`, `GwenProvides`, `GwenPrefabExtensions`, `GwenSceneExtensions`, `GwenUIExtensions`) with `declare module "@gwenjs/schema"` and import the shared types from `@gwenjs/schema`.
 
 ---
 

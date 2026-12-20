@@ -352,7 +352,6 @@ import type { MyTechRendererOptions } from './mytech-plugin.js'
 export default defineGwenModule<MyTechRendererOptions>({
   meta: {
     name: '@gwenjs/renderer-mytech',
-    configKey: 'rendererMytech',
   },
   defaults: {
     layers: { main: { order: 0 } },
@@ -386,14 +385,17 @@ describe('@gwenjs/renderer-mytech conformance', () => {
 ```ts
 import { defineConfig } from '@gwenjs/app'
 
+import rendererMytech from '@gwenjs/renderer-mytech/module'
+
 export default defineConfig({
-  modules: ['@gwenjs/renderer-mytech'],
-  rendererMytech: {
-    layers: {
-      background: { order: 0  },
-      game:       { order: 10 },
-    },
-  },
+  modules: [
+    rendererMytech({
+      layers: {
+        background: { order: 0  },
+        game:       { order: 10 },
+      },
+    }),
+  ],
 })
 ```
 

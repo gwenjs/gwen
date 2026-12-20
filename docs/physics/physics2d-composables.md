@@ -36,16 +36,20 @@ export const ZoneActor = defineActor(CratePrefab, () => {
 
 ## Module Configuration
 
-All options are passed as the second element of the module tuple in `gwen.config.ts`:
+All options are passed in the module call in `gwen.config.ts`:
 
 ```typescript
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+import physics2d from '@gwenjs/physics2d/module'
+
 export default defineConfig({
-  modules: ['@gwenjs/physics2d'],
-  physics2d: {
-    pixelsPerMeter: 50,
-    qualityPreset: 'medium',
-  },
+  modules: [
+    physics2d({
+      pixelsPerMeter: 50,
+      qualityPreset: 'medium',
+    }),
+  ],
 })
 ```
 
@@ -80,16 +84,20 @@ Extra solver iterations add substeps for the whole island that contains the body
 ### Collision Layers
 
 ```typescript
+import { defineConfig } from '@gwenjs/app'
+import physics2d from '@gwenjs/physics2d/module'
+
 export default defineConfig({
-  modules: ['@gwenjs/physics2d'],
-  physics2d: {
-    layers: {
-      player:  0,
-      enemy:   1,
-      terrain: 2,
-      sensor:  3,
-    },
-  },
+  modules: [
+    physics2d({
+      layers: {
+        player:  0,
+        enemy:   1,
+        terrain: 2,
+        sensor:  3,
+      },
+    }),
+  ],
 })
 ```
 

@@ -28,9 +28,11 @@ Declare viewports once in `gwen.config.ts`. Viewports declared in gwen.config.ts
 ```ts
 // gwen.config.ts
 import { defineConfig } from '@gwenjs/app'
+import camera2d from '@gwenjs/camera2d/module'
+import rendererHtml from '@gwenjs/renderer-html/module'
 
 export default defineConfig({
-  modules: ['@gwenjs/camera2d', '@gwenjs/renderer-html'],
+  modules: [camera2d(), rendererHtml()],
   viewports: {
     main: { x: 0, y: 0, width: 1, height: 1 },
   },

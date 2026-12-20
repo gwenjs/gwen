@@ -68,7 +68,7 @@ A module that sets up the Input plugin and auto-imports:
 import { defineGwenModule } from '@gwenjs/kit/module'
 
 export default defineGwenModule({
-  meta: { name: '@my-scope/input', configKey: 'input' },
+  meta: { name: '@my-scope/input' },
   setup(options, gwen) {
     gwen.addPlugin({ src: "@my-scope/input", export: "InputPlugin" })
     gwen.addAutoImports([
@@ -114,14 +114,14 @@ Local plugins run after `config.plugins` — see [Load Order](/guide/project-str
 ```ts
 // gwen.config.ts
 import { defineConfig } from '@gwenjs/app'
+import input from '@my-scope/input/module'
 
 export default defineConfig({
-  modules: ['@my-scope/input'],
-  input: { preventDefault: ['ArrowUp', 'ArrowDown'] },
+  modules: [input({ preventDefault: ['ArrowUp', 'ArrowDown'] })],
 })
 ```
 
-The module package itself calls `gwen.addPlugin()` in its `setup()`. The `gwen.config.ts` entry only tells GWEN which module to load.
+The module package itself calls `gwen.addPlugin()` in its `setup()`. The module call in `gwen.config.ts` tells GWEN which module to load and carries its options.
 
 ## When to Use Each
 

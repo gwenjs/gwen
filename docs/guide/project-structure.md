@@ -41,9 +41,10 @@ Declares modules and engine options at build-time:
 
 ```typescript check
 import { defineConfig } from '@gwenjs/app'
+import physics2d from '@gwenjs/physics2d/module'
 
 export default defineConfig({
-  modules: ['@gwenjs/physics2d'],
+  modules: [physics2d()],
   engine: {
     maxEntities: 10_000,
   },
@@ -214,7 +215,7 @@ export default definePlugin({ provides: ['audio'] }, () => ({
 ```
 
 ::: info Export default, not named
-The framework calls the factory with no arguments at registration time. If your plugin needs options from `gwen.config.ts`, use a local module instead (see `src/modules/` below).
+The framework calls the factory with no arguments at registration time. If your plugin needs options, use a local module instead (see `src/modules/` below).
 :::
 
 ::: tip Flat files only
@@ -235,7 +236,7 @@ Each file must export a `defineGwenModule` definition as its **default export**.
 | `src/modules/score/index.ts` | `local:score` |
 | explicit `meta: { name: 'my-score' }` | `my-score` |
 
-**Receiving options from `gwen.config.ts`** — when `meta.configKey` is set, the user passes options at the matching top-level key. Augment `GwenModuleOptions` in the same file for full TypeScript auto-complete:
+**Options** — `defineGwenModule<Options>` declares the options, and `defaults` gives their values. A local module has no call in `gwen.config.ts`, so it runs with its `defaults`. For an npm module, the user passes them in the module call (see [Writing a Custom Module](/kit/custom-module#module-with-options)):
 
 **src/modules/score.ts**
 ```typescript check
@@ -244,12 +245,6 @@ import { definePlugin } from '@gwenjs/kit/plugin'
 
 interface ScoreOptions {
   maxScore?: number
-}
-
-declare module '@gwenjs/schema' {
-  interface GwenModuleOptions {
-    score?: ScoreOptions
-  }
 }
 
 declare module '@gwenjs/schema' {
@@ -276,22 +271,11 @@ export const ScorePlugin = definePlugin(
 )
 
 export default defineGwenModule<ScoreOptions>({
-  meta: { name: 'local:score', configKey: 'score' },
+  meta: { name: 'local:score' },
   defaults: { maxScore: 999 },
   setup(options, gwen) {
     gwen.addPlugin({ src: "./src/modules/score", export: "ScorePlugin", options })
   },
-})
-```
-
-Users configure it with the top-level key:
-
-```typescript check
-// gwen.config.ts
-import { defineConfig } from '@gwenjs/app'
-
-export default defineConfig({
-  score: { maxScore: 9999 },
 })
 ```
 
