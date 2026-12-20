@@ -30,16 +30,16 @@ An unknown name is `APP:CONFIG_INVALID`. Two modules that disagree on a core bui
 |---|---|---|
 | `scenes` | any `defineScene`, a `src/scenes` folder, or any scene feature | not quoted |
 | `sceneNavigation` | a use of the navigator, such as `useScenes()` | not quoted |
-| `sceneStack` | the option `overlay` on `defineScene` | +333 gzip |
-| `sceneKeepAlive` | the option `keepAlive` on `defineScene` | +346 gzip |
-| `sceneGuards` | the option `canEnter` on `defineScene` | +209 gzip |
+| `sceneStack` | the option `overlay` on `defineScene` | +745 gzip (scene-lean) |
+| `sceneKeepAlive` | the option `keepAlive` on `defineScene` | +1364 gzip (scene-lean) |
+| `sceneGuards` | the option `canEnter` on `defineScene` | +304 gzip (scene-lean) |
 | `scenePreload` | the option `preload`, or a call of `onPreload` | +703 gzip |
 | `sceneHistory` | `push` or `back` on a navigator | +467 gzip |
 | `simulationHold` | the name `holdSimulation`; forced by `hiddenHold` and by `scenes` | not quoted |
 | `hiddenHold` | the config only: it is on by default, `false` opts out | −164 gzip when off |
 | `zones` | the import of `@gwenjs/core/zone` | no zone code without the import |
 
-Costs are gzip bytes measured on the `hello-light` example. A flag with no number has no measured cost to quote.
+Costs are gzip bytes. The rows `scenePreload`, `sceneHistory` and `hiddenHold` are measured on the `hello-light` example. The rows `sceneStack`, `sceneKeepAlive` and `sceneGuards` are measured on the `scene-lean` fixture: the build with every flag on minus the build with that flag off. A flag with no number has no measured cost to quote.
 
 There is no scope flag. The lean path for a game with one scene is the build with `sceneNavigation` off.
 
