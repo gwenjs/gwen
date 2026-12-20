@@ -42,11 +42,12 @@ export const CrateActor = defineActor(CratePrefab, () => {
 void plugin;
 ```
 
+<!-- docs-check: guarded-section -->
 ## Module Configuration
 
 Register the module in `gwen.config.ts`:
 
-```ts
+```ts check
 // gwen.config.ts
 import { defineConfig } from '@gwenjs/app'
 import physics3d from '@gwenjs/physics3d/module'
@@ -97,20 +98,26 @@ Extra solver iterations add substeps for the whole island that contains the body
 
 All composables are imported from `@gwenjs/physics3d` and must be called inside `defineActor`.
 
+<!-- docs-check: guarded-section -->
 ### Bodies
 
 #### useDynamicBody(options?)
 
-```ts
-function useDynamicBody(options?: DynamicBodyOptions<"3d">): DynamicBodyHandle
+```ts check
+import type { DynamicBodyOptions, DynamicBodyHandle } from '@gwenjs/physics3d'
+
+declare function useDynamicBody(options?: DynamicBodyOptions<"3d">): DynamicBodyHandle
 ```
 
 Adds a dynamic body. Copied fields: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. `layer`, `mask`, `material` and `isSensor` are on the type and are not copied. There is no `restitution` field.
 
 **Returns:** `DynamicBodyHandle`
 
-```ts
+```ts check
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
 import { useDynamicBody, useSphereCollider } from '@gwenjs/physics3d'
+
+const BallPrefab = definePrefab([])
 
 export const BallActor = defineActor(BallPrefab, () => {
   const body = useDynamicBody({ mass: 5, fixedRotation: true })
@@ -121,14 +128,19 @@ export const BallActor = defineActor(BallPrefab, () => {
 
 #### useStaticBody(options?)
 
-```ts
-function useStaticBody(options?: StaticBodyOptions<"3d">): StaticBodyHandle
+```ts check
+import type { StaticBodyOptions, StaticBodyHandle } from '@gwenjs/physics3d'
+
+declare function useStaticBody(options?: StaticBodyOptions<"3d">): StaticBodyHandle
 ```
 
 Adds a fixed body. `StaticBodyOptions<"3d">` lists `isSensor`, `layer`, `mask` and `material`. `useStaticBody` does not read them. The handle has `bodyId`, `active`, `enable()` and `disable()`.
 
-```ts
+```ts check
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
 import { useStaticBody, useMeshCollider } from '@gwenjs/physics3d'
+
+const TerrainPrefab = definePrefab([])
 
 // The path form needs vite.bvhPrebake: true. Without it the call throws PHYSICS3D:INVALID_SHAPE.
 export const TerrainActor = defineActor(TerrainPrefab, () => {
@@ -139,16 +151,21 @@ export const TerrainActor = defineActor(TerrainPrefab, () => {
 
 #### useKinematicBody(options?)
 
-```ts
-function useKinematicBody(options?: KinematicBodyOptions<"3d">): KinematicBodyHandle
+```ts check
+import type { KinematicBodyOptions, KinematicBodyHandle } from '@gwenjs/physics3d'
+
+declare function useKinematicBody(options?: KinematicBodyOptions<"3d">): KinematicBodyHandle
 ```
 
 Adds a kinematic body. Fields: `initialPosition?`, `initialRotation?`, `fixedRotation?`. Gravity does not move it.
 
 **Returns:** `KinematicBodyHandle`
 
-```ts
+```ts check
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
 import { useKinematicBody, useCapsuleCollider } from '@gwenjs/physics3d'
+
+const PlayerPrefab = definePrefab([])
 
 export const PlayerActor = defineActor(PlayerPrefab, () => {
   const body = useKinematicBody({ fixedRotation: true })
@@ -157,52 +174,73 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 })
 ```
 
+<!-- docs-check: guarded-section -->
 ### Colliders
 
 #### useBoxCollider(options)
 
-```ts
-function useBoxCollider(options: BoxColliderOptions<"3d">): BoxColliderHandle
+```ts check
+import type { BoxColliderOptions, BoxColliderHandle } from '@gwenjs/physics3d'
+
+declare function useBoxCollider(options: BoxColliderOptions<"3d">): BoxColliderHandle
 ```
 
 Attaches a box to the body already registered by `useStaticBody` or `useDynamicBody`. `w`, `h` and `d` are full sizes. `d` defaults to `w`. The stored half sizes are those sizes divided by 2. Optional: `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included.
 
-```ts
+```ts check
+import { useBoxCollider } from '@gwenjs/physics3d'
+
 useBoxCollider({ w: 1, h: 2, d: 1 })
 ```
 
 #### useSphereCollider(options)
 
-```ts
-function useSphereCollider(options: SphereColliderOptions<"3d">): SphereColliderHandle
+```ts check
+import type { SphereColliderOptions, SphereColliderHandle } from '@gwenjs/physics3d'
+
+declare function useSphereCollider(options: SphereColliderOptions<"3d">): SphereColliderHandle
 ```
 
 Attaches a sphere to the body already registered on this entity. Fields: `radius`, optional `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included.
 
-```ts
+```ts check
+import { useSphereCollider } from '@gwenjs/physics3d'
+
 useSphereCollider({ radius: 0.5 })
 ```
 
 #### useCapsuleCollider(options)
 
-```ts
-function useCapsuleCollider(options: CapsuleColliderOptions<"3d">): CapsuleColliderHandle
+```ts check
+import type { CapsuleColliderOptions, CapsuleColliderHandle } from '@gwenjs/physics3d'
+
+declare function useCapsuleCollider(options: CapsuleColliderOptions<"3d">): CapsuleColliderHandle
 ```
 
 Attaches a capsule to the body already registered on this entity. `height` is the cylinder length. The stored half-height is `height / 2`. `axis` is accepted and not applied. Other optional fields match the sphere. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included.
 
-```ts
+```ts check
+import { useCapsuleCollider } from '@gwenjs/physics3d'
+
 useCapsuleCollider({ radius: 0.4, height: 1.2 })
 ```
 
 #### useMeshCollider(path | handle | options)
 
-```ts
-function useMeshCollider(path: GlbPath, options?: GlbMeshColliderOptions): MeshColliderHandle3D
+```ts check
+import type {
+  BakedMeshColliderOptions,
+  GlbMeshColliderOptions,
+  GlbPath,
+  MeshColliderHandle3D,
+  PreloadedBvhHandle,
+} from '@gwenjs/physics3d'
 
-function useMeshCollider(handle: PreloadedBvhHandle, options?: BakedMeshColliderOptions): MeshColliderHandle3D
+declare function useMeshCollider(path: GlbPath, options?: GlbMeshColliderOptions): MeshColliderHandle3D
 
-function useMeshCollider(options: {
+declare function useMeshCollider(handle: PreloadedBvhHandle, options?: BakedMeshColliderOptions): MeshColliderHandle3D
+
+declare function useMeshCollider(options: {
   vertices?: Float32Array
   indices?: Uint32Array
   isSensor?: boolean
@@ -217,7 +255,7 @@ function useMeshCollider(options: {
 }): MeshColliderHandle3D
 
 // GlbPath: a string literal, relative, ending in .glb
-type GlbPath = `./${string}.glb` | `../${string}.glb`
+// type GlbPath = `./${string}.glb` | `../${string}.glb`
 // BakedMeshColliderOptions: the options above without vertices and indices
 // GlbMeshColliderOptions: BakedMeshColliderOptions plus
 // mesh?: string (the name of the mesh to bake, read at build time: a string literal in an inline object)
@@ -225,7 +263,13 @@ type GlbPath = `./${string}.glb` | `../${string}.glb`
 
 Adds a trimesh (arbitrary polygon mesh) collider. Intended for static geometry only. Takes explicit vertex/index data, a relative `.glb` path, or a handle from `preloadMeshCollider(url)` as first argument. The path form needs `vite.bvhPrebake: true`: the build bakes the file and rewrites the call, keeping the other options. `mesh` names the mesh to bake: the mesh of that name, or a mesh whose name ends in `_col`, `_collision` or `_phys`. Omit `mesh` and the build bakes the first triangle mesh of the file. The build rewrites a call only when the path is a string literal or an identifier bound by `const` to one visible at the call (the same or an enclosing scope of the same module; a name also declared with `var`, `enum`, `namespace` or `import name =` is not followed; for example `const path = "./terrain.glb"`: the declaration stays, only the argument changes), the options (if any) are an inline object literal with no spread and no computed key, and `mesh` (if any) is a string literal written once. A path that reaches the runtime without being rewritten throws `PHYSICS3D:INVALID_SHAPE`, with a fix line in dev: the option is off, the path is held in anything but such a `const` (a `let`, a parameter, an import, a destructured name, a template, another identifier), the options are a variable (`const opts: GlbMeshColliderOptions = { friction: 1 }`), the options hold a spread or a computed key, or `mesh` is not a string literal or is repeated. A path in a `let` or `string`-typed variable does not type-check. A `const` binding of a literal path type-checks and the build follows it. A typed options variable type-checks too, but the build does not rewrite it, so write the options in the call. Optional: `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included. The handle form takes the handle `preloadMeshCollider(url)` returned, and the same options without `mesh`: the mesh was chosen when the file was baked. `rebuild()` keeps them.
 
-```ts
+```ts check
+import { preloadMeshCollider, useMeshCollider } from '@gwenjs/physics3d'
+
+const terrainBvh = preloadMeshCollider('./terrain.glb')
+const myFloat32Array = new Float32Array(9)
+const myUint32Array = new Uint32Array(3)
+
 // Path-based (triggers BVH pre-bake when vite.bvhPrebake is true)
 useMeshCollider('./terrain.glb')
 
@@ -238,23 +282,24 @@ useMeshCollider({ vertices: myFloat32Array, indices: myUint32Array, friction: 0.
 
 #### preloadMeshCollider(path | url)
 
-```ts
-function preloadMeshCollider(path: GlbPath, options?: { mesh?: string }): PreloadedBvhHandle
-function preloadMeshCollider(url: string): PreloadedBvhHandle
+```ts check
+import type { GlbPath, PreloadedBvhHandle } from '@gwenjs/physics3d'
 
-interface PreloadedBvhHandle {
-  status: 'loading' | 'ready' | 'error'
-  url: string
-  ready: Promise<void>
-}
+declare function preloadMeshCollider(path: GlbPath, options?: { mesh?: string }): PreloadedBvhHandle
+declare function preloadMeshCollider(url: string): PreloadedBvhHandle
+
+// PreloadedBvhHandle:
+//   status: 'loading' | 'ready' | 'error'
+//   url: string
+//   ready: Promise<void>
 ```
 
 Starts the fetch of a baked BVH file before the actor that needs it spawns. Pass the handle to `useMeshCollider(handle, options?)`: the collider reads the file from the same per-engine cache, so it costs no second fetch. Two forms. The path form takes a relative `.glb` path (`GlbPath`) written as a string literal or held in a `const` binding of one visible at the call (the same or an enclosing scope of the same module; a name also declared with `var`, `enum`, `namespace` or `import name =` is not followed), and `mesh` as its only option (same meaning as in `useMeshCollider`). It needs `vite.bvhPrebake: true`: the build bakes the file and rewrites the call to the url form, `preloadMeshCollider(import.meta.env.BASE_URL + "bvh-<hash>.bin")`, the same url `useMeshCollider` gets, so both share one fetch. The url form takes a `.bin` BVH file that you serve, fetched as written (`base` is not added), and takes no options. A `.glb` path that reaches the runtime, whether the build did not rewrite it (the option is off, the path is held in anything but a `const` string binding, the options are a variable, hold a spread or a computed key, hold more than `mesh`, or give `mesh` as something other than a string literal written once) or you wrote a url whose path ends with `.glb`, throws `PHYSICS3D:INVALID_SHAPE`, with a fix line in dev. That check runs first: it needs no engine and starts no fetch. The call needs a current engine (`engine.run`, or an actor, system or scene factory); outside one it throws `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`. `ready` always resolves: a failed fetch sets `status` to `'error'`.
 
 #### useConvexCollider(options)
 
-```ts
-function useConvexCollider(options: {
+```ts check
+declare function useConvexCollider(options: {
   vertices: Float32Array
   isSensor?: boolean
   layer?: number | string | readonly (number | string)[]
@@ -267,7 +312,9 @@ function useConvexCollider(options: {
 
 Adds a convex hull collider from a vertex cloud (`useConvexCollider` in `packages/physics3d/src/composables/use-convex-collider.ts`). Faster than a trimesh; suitable for dynamic bodies. A `.glb` path is not accepted. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included.
 
-```ts
+```ts check
+import { useConvexCollider } from '@gwenjs/physics3d'
+
 useConvexCollider({ vertices: new Float32Array(12) })
 ```
 
