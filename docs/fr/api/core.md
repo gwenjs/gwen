@@ -231,14 +231,24 @@ schema: {
 }
 ```
 
+<!-- docs-check: guarded-section -->
 ### useComponent(def) / useComponent(entityId, def)
 
 **Signature:**
-```ts
-function useComponent<D extends ComponentDef>(def: D): ComponentHandle<D>
-function useComponent<D extends ComponentDef>(entityId: EntityId, def: D, engine?: GwenEngine): ComponentHandle<D>
+```ts check
+import type { EntityId, GwenEngine, InferComponent } from "@gwenjs/core";
+import { useComponent, type ComponentDef, type ComponentHandle } from "@gwenjs/core/system";
 
-type ComponentHandle<D extends ComponentDef> = InferComponent<D> & { $set(patch: Partial<InferComponent<D>>): void }
+interface UseComponentSignature {
+  <D extends ComponentDef>(def: D): ComponentHandle<D>;
+  <D extends ComponentDef>(entityId: EntityId, def: D, engine?: GwenEngine): ComponentHandle<D>;
+}
+const check: UseComponentSignature = useComponent;
+
+type Handle<D extends ComponentDef> = InferComponent<D> & {
+  $set(patch: Partial<InferComponent<D>>): void;
+};
+const same = <D extends ComponentDef>(handle: ComponentHandle<D>): Handle<D> => handle;
 ```
 
 **Description.** Retourne un handle live sur un composant. `useComponent(def)` cible l'entité de l'acteur courant et doit être appelé pendant la factory de l'acteur (phase de setup) ; hors d'une factory `defineActor()`, il lève `CORE:OUTSIDE_ACTOR_CONTEXT`. `useComponent(entityId, def)` cible n'importe quelle entité et fonctionne dans les systèmes et les acteurs. Les deux formes retournent le même type `ComponentHandle`. Les lectures et écritures de champs sont transmises directement à l'ECS.
@@ -248,25 +258,35 @@ type ComponentHandle<D extends ComponentDef> = InferComponent<D> & { $set(patch:
 **Retourne:** `ComponentHandle<D>` — handle exposant les champs du composant directement (ex. `health.hp`, pas `health.value.hp`).
 
 **Exemple:**
-```ts
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab, onStart } from "@gwenjs/core/actor";
+import { defineSystem, onUpdate, useComponent, useQuery } from "@gwenjs/core/system";
+
+const Health = defineComponent({
+  name: "DocsApiUseComponentHealth",
+  schema: { hp: Types.f32 },
+});
+const PlayerPrefab = definePrefab([{ def: Health, defaults: { hp: 100 } }]);
+
 export const PlayerActor = defineActor(PlayerPrefab, () => {
-  const health = useComponent(Health)
+  const health = useComponent(Health);
   onStart(() => {
-    console.log('hp:', health.hp)
-  })
-})
+    console.log("hp:", health.hp);
+  });
+});
 
 export const HealthSystem = defineSystem(() => {
-  const query = useQuery([Health])
+  const query = useQuery([Health]);
   onUpdate(() => {
     for (const chunk of query) {
       for (let row = 0; row < chunk.count; row++) {
-        const id = chunk.entityId(row)
-        console.log('hp:', useComponent(id, Health).hp)
+        const id = chunk.entityId(row);
+        console.log("hp:", useComponent(id, Health).hp);
       }
     }
-  })
-})
+  });
+});
 ```
 
 ## Systèmes
