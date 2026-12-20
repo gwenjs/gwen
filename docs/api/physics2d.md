@@ -2,6 +2,7 @@
 title: "@gwenjs/physics2d"
 description: "API reference for @gwenjs/physics2d."
 ---
+<!-- docs-check: guarded -->
 
 # @gwenjs/physics2d
 
@@ -64,8 +65,6 @@ export const BoxActor = defineActor(BallPrefab, () => {
 void plugin;
 ```
 
-<!-- docs-check: guarded-section -->
-
 ## Plugin Setup
 
 ### Physics2DPlugin()
@@ -97,8 +96,6 @@ In dev, `suspectWarnings` controls three warnings. Two of them catch a metre val
 3. Remove `pixelsPerMeter` from each `createPhysicsKinematicSyncSystem(...)` call (it throws `PHYSICS2D:INVALID_OPTION`), and the removed `PIXELS_PER_METER` import. Read `usePhysics2D().pixelsPerMeter`.
 4. Delete your own `* 50` and `/ 50` between physics and the DOM: positions are already pixels.
 5. Fix the cause of a `PHYSICS2D:SUSPECT_*` warning. `suspectWarnings: false` only hides it.
-
-<!-- docs-check: guarded-section -->
 
 ## Composables
 
@@ -212,8 +209,6 @@ export const GroundActor = defineActor(GroundPrefab, () => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
-
 ## Colliders
 
 ### useBoxCollider(options)
@@ -279,8 +274,6 @@ void sig;
 **Description.** Registers a fixed body. The API has no capsule primitive, so this stores a box. The half-width is `radius`. The half-height is `height / 2`. Optional fields match the box filter fields. `material` is accepted and not applied.
 
 **Returns:** `CapsuleColliderHandle` (`colliderId`, `isSensor`)
-
-<!-- docs-check: guarded-section -->
 
 ## Pose and ownership {#pose-and-ownership}
 
@@ -371,8 +364,6 @@ export const LiftActor = defineActor(Prefab, () => {
 ### Limits {#pose-limits}
 
 A parent with a non-uniform or mirrored scale is not accounted for in the rotation of a child body. The world rotation of a parent is the angle of its matrix, so at the start and in the write-back the child rotation can come out negated (`crates/gwen-core/src/physics2d/pose.rs#follow`). Keep the scale of the parents of a body uniform and positive. A body on a root entity is not affected. In the write-back, a parent whose matrix has no inverse (scale 0) leaves the local pose of the child as it was.
-
-<!-- docs-check: guarded-section -->
 
 ## Events
 
@@ -504,8 +495,6 @@ void sig;
 
 **Description.** Called when another entity leaves a sensor collider. Returns a function that removes the callback.
 
-<!-- docs-check: guarded-section -->
-
 ## Layers
 
 `Physics2DPlugin({ layers })` takes bit indices. A bit outside `[0, 31]`, or more than 32 layers, makes `engine.use(Physics2DPlugin(...))` reject `CORE:PLUGIN_OPTIONS_INVALID` (paths `layers.<name>` and `layers`). The factory call itself does not throw for layers.
@@ -543,8 +532,6 @@ export const Layers = defineLayers({
 const playerBit: number = Layers.player;
 void playerBit;
 ```
-
-<!-- docs-check: guarded-section -->
 
 ## Physics Service
 
@@ -631,7 +618,7 @@ export function launch(entityId: EntityId): void {
 
 ### Spatial queries
 
-`queryRadius`, `queryRect`, and `pointQuery` return all entities overlapping the given shape. All three accept an optional `QueryFilterOpts` to restrict results by collision layer.
+`queryRadius`, `queryRect`, and `pointQuery` return all entities overlapping the given shape. All three accept an optional `QueryFilter` to restrict results by collision layer.
 
 ```ts check
 import { usePhysics2D } from "@gwenjs/physics2d";
@@ -712,10 +699,13 @@ export function addPlatform(entityId: EntityId): void {
 ### createPhysicsKinematicSyncSystem(options)
 
 **Signature:**
-```ts
-function createPhysicsKinematicSyncSystem(
+```ts check
+import type { GwenPlugin } from "@gwenjs/core";
+import type { PhysicsKinematicSyncSystemOptions } from "@gwenjs/physics2d";
+
+declare function createPhysicsKinematicSyncSystem(
   options?: PhysicsKinematicSyncSystemOptions,
-): GwenPlugin
+): GwenPlugin;
 ```
 
 **Description.** Returns the plugin object from `definePlugin`. Each frame it copies the ECS position into the kinematic body. It skips an entity that has no body. It also skips a body that is not kinematic (fixed or dynamic). It reads the `x` and `y` columns of the position component, so it allocates nothing per body in a frame where no body was spawned or despawned. A component whose `x` or `y` is not an `f32`, `f64`, `i32` or `u32` field (a string, a 64-bit integer, a bool or a vector) moves no body. `positionComponent` is required at runtime. Without it the call throws `Physics2DErrorCodes.POSITION_COMPONENT_REQUIRED`. The parameter is typed optional. It writes the `Position` value as it is, in world units. `pixelsPerMeter` is no longer an option: set it on `Physics2DPlugin`.
@@ -725,18 +715,38 @@ function createPhysicsKinematicSyncSystem(
 **Returns:** `GwenPlugin`
 
 **Example:**
-```ts
-await engine.use(Physics2DPlugin({ gravity: { x: 0, y: 0 } }))
-await engine.use(createPhysicsKinematicSyncSystem({ positionComponent: Position }))
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import type { GwenEngine, GwenPlugin } from "@gwenjs/core";
+import { Physics2DPlugin, createPhysicsKinematicSyncSystem } from "@gwenjs/physics2d";
+
+const Position = defineComponent({
+  name: "DocsPhysics2dSyncPos",
+  schema: { x: Types.f32, y: Types.f32 },
+  defaults: { x: 0, y: 0 },
+});
+
+export async function install(engine: GwenEngine): Promise<void> {
+  await engine.use(Physics2DPlugin({ gravity: { x: 0, y: 0 } }));
+  const sync: GwenPlugin = createPhysicsKinematicSyncSystem({ positionComponent: Position });
+  await engine.use(sync);
+}
 ```
 
 ### createPlatformerGroundedSystem(opts)
 
 **Signature:**
-```ts
-function createPlatformerGroundedSystem(
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import type {
+  Physics2DAPI,
+  PlatformerGroundedSystemOptions,
+  SensorState,
+} from "@gwenjs/physics2d";
+
+declare function createPlatformerGroundedSystem(
   options: PlatformerGroundedSystemOptions & { physics: Physics2DAPI },
-): { isGrounded(entityId: EntityId): boolean; getSensorState(entityId: EntityId): SensorState }
+): { isGrounded(entityId: EntityId): boolean; getSensorState(entityId: EntityId): SensorState };
 ```
 
 **Description.** Not a system definition. It reads the foot sensor through `physics.getSensorState`. `sensorId` defaults to `SENSOR_ID_FOOT`. There is no `groundLayer` and no `raycastDistance`.
@@ -744,9 +754,14 @@ function createPlatformerGroundedSystem(
 **Returns:** `{ isGrounded, getSensorState }`
 
 **Example:**
-```ts
-const physics = usePhysics2D()
-const grounded = createPlatformerGroundedSystem({ physics })
+```ts check
+import { createPlatformerGroundedSystem, usePhysics2D } from "@gwenjs/physics2d";
+
+export function setup(): void {
+  const physics = usePhysics2D();
+  const grounded = createPlatformerGroundedSystem({ physics });
+  void grounded;
+}
 ```
 
 ## Tilemap Support
@@ -754,10 +769,15 @@ const grounded = createPlatformerGroundedSystem({ physics })
 ### buildTilemapPhysicsChunks(opts)
 
 **Signature:**
-```ts
-function buildTilemapPhysicsChunks(
+```ts check
+import type {
+  BuildTilemapPhysicsChunksInput,
+  TilemapPhysicsChunkMap,
+} from "@gwenjs/physics2d/tilemap";
+
+declare function buildTilemapPhysicsChunks(
   input: BuildTilemapPhysicsChunksInput,
-): TilemapPhysicsChunkMap
+): TilemapPhysicsChunkMap;
 ```
 
 **Description.** Bakes a tile grid into physics chunks. Fields: `tiles`, `mapWidthTiles`, `mapHeightTiles`, optional `chunkSizeTiles`, `tileSizePx`, and `isSolidTile`. It does not take `tilemap`, `tileSize`, or `solidTiles`.
@@ -767,10 +787,15 @@ function buildTilemapPhysicsChunks(
 ### patchTilemapPhysicsChunk(opts)
 
 **Signature:**
-```ts
-function patchTilemapPhysicsChunk(
+```ts check
+import type {
+  PatchTilemapPhysicsChunkInput,
+  TilemapPhysicsChunkMap,
+} from "@gwenjs/physics2d/tilemap";
+
+declare function patchTilemapPhysicsChunk(
   input: PatchTilemapPhysicsChunkInput,
-): TilemapPhysicsChunkMap
+): TilemapPhysicsChunkMap;
 ```
 
 **Description.** Rebuilds one chunk. Fields: `source` (`BuildTilemapPhysicsChunksInput`), `chunkX`, `chunkY`, and `previous` (`TilemapPhysicsChunkMap`).
@@ -817,17 +842,14 @@ Use `KinematicBodyOptions<"2d">`. Fields: `initialPosition?` (`Vec2`), `initialR
 
 Fields: `shape?` (`"box"` or `"ball"`), `layer?`, `mask?`, `isSensor?`.
 
-### QueryFilterOpts
+### QueryFilter
 
 Optional layer filter accepted by `queryRadius`, `queryRect`, and `pointQuery`.
 
-```ts
-interface QueryFilterOpts {
-  /** Layers the querying shape belongs to. Name, bitmask, or a list of either. */
-  layer?: string | number | readonly (string | number)[];
-  /** Layers the query can hit. Name, bitmask, or a list of either. */
-  mask?: string | number | readonly (string | number)[];
-}
+```ts check
+import type { Physics2DAPI } from "@gwenjs/physics2d";
+
+export type QueryFilter = NonNullable<Parameters<Physics2DAPI["queryRadius"]>[3]>;
 ```
 
 When omitted, both fields default to `0xFFFFFFFF` (all layers).
