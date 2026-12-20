@@ -20,7 +20,7 @@ import { unwrapEngine } from "../../engine/engine-local.js";
 import { isRecord } from "../../utils/guards.js";
 import type { SceneFactory } from "./define-scene";
 import { same } from "./scene-compare";
-import { featureOff, HISTORY, KEEPALIVE, STACK } from "./scene-flags";
+import { featureOff, GUARDS, HISTORY, KEEPALIVE, STACK } from "./scene-flags";
 import { backTarget, commitMove } from "./scene-history";
 import type { Entry, HistoryMove } from "./scene-history";
 import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
@@ -154,7 +154,7 @@ async function rollback(
   try {
     // A scene put to sleep for this move wakes again: it is not made a second time.
     nav.current =
-      slept === undefined
+      !KEEPALIVE || slept === undefined
         ? await enterScene(nav, scene, failed, previous.params)
         : await wakeKept(nav.engine, nav.kept, previous, slept, failed, run(nav));
     if (nav.current === null) return; // the engine stopped: nothing is back
@@ -199,7 +199,7 @@ async function moveScene(
   const below = nav.history[nav.history.length - 2];
   const sleeper =
     KEEPALIVE && move === "back" && below !== undefined ? nav.kept.get(below) : undefined;
-  const waking = sleeper?.name === target.name ? sleeper : undefined;
+  const waking = KEEPALIVE && sleeper?.name === target.name ? sleeper : undefined;
   let entered: SceneInstance | null = null;
   const early =
     same || waking !== undefined
@@ -213,9 +213,9 @@ async function moveScene(
       if (from !== null) {
         await transitionGate(engine, "leave", from.name, target.name, from.onTransitionExit);
       }
-      await closeAllOverlays(nav);
+      if (STACK) await closeAllOverlays(nav);
       if (from !== null) {
-        if (!keeping) await leaveScene(nav, from, target.name);
+        if (!KEEPALIVE || !keeping) await leaveScene(nav, from, target.name);
         else {
           try {
             await sleepScene(engine, nav.kept, from, target.name, previous, run(nav));
@@ -233,7 +233,7 @@ async function moveScene(
         same && waking === undefined ? await prepare(engine, scene, nav.leaving, null, ask) : early;
       if (prepared?.kind === "over") return prepared.result;
       const arrived =
-        waking !== undefined && below !== undefined
+        KEEPALIVE && waking !== undefined && below !== undefined
           ? await wakeKept(engine, nav.kept, below, waking, nav.leaving, run(nav))
           : await enterScene(nav, scene, nav.leaving, target.params, prepared?.built);
       if (arrived === null) return STOPPED; // the engine stopped while the target entered
@@ -241,12 +241,8 @@ async function moveScene(
       entered = arrived;
       commitMove(nav.history, move, target);
     } catch (error) {
-      await rollback(
-        nav,
-        previous,
-        target.name,
-        keeping && previous !== null ? nav.kept.get(previous) : undefined,
-      );
+      const slept = keeping && previous !== null ? nav.kept.get(previous) : undefined;
+      await rollback(nav, previous, target.name, slept);
       throw error;
     }
   } finally {
@@ -399,6 +395,7 @@ async function guarded(
   from: GwenSceneName | null,
   enter: (entry: Entry) => Promise<NavigationResult>,
 ): Promise<NavigationResult> {
+  if (!GUARDS) return enter(target);
   const admission = await admit(nav.scenes, verb, target.name, target.params, from);
   if (isStopped(nav)) return STOPPED; // the engine stopped while a guard ran
   return admission.kind === "denied" ? admission.result : enter(admission.entry);
@@ -426,14 +423,14 @@ function runRequest(nav: Navigation, request: Request): Promise<NavigationResult
       return emittingStack(nav, () =>
         guarded(nav, "push", request, pushedOver(nav, request.name), (entry) => {
           const kind = nav.scenes.get(entry.name)?.options?.overlay;
-          return kind === undefined
+          return !STACK || kind === undefined
             ? moveScene(nav, entry, "push", "push")
             : pushOverlay(nav, entry, kind);
         }),
       );
     case "back": {
       const top = topOverlay(nav);
-      if (top !== undefined) return emittingStack(nav, () => closeOverlay(nav, top));
+      if (STACK && top !== undefined) return emittingStack(nav, () => closeOverlay(nav, top));
       if (!HISTORY) return Promise.reject(featureOff("sceneHistory", "back()", "back"));
       const target = backTarget(nav.history, nav.current !== null);
       return target === undefined
@@ -445,6 +442,7 @@ function runRequest(nav: Navigation, request: Request): Promise<NavigationResult
           );
     }
     case "close": {
+      if (!STACK) return Promise.reject(featureOff("sceneStack", "close()", "close"));
       const overlay = nav.overlays.list.find((open) => open.instance.name === request.name);
       return overlay === undefined
         ? Promise.resolve(refusal("not-open"))
