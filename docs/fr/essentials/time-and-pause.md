@@ -35,7 +35,7 @@ Un hold a une raison. La raison est l'une de celles-ci :
 
 Les holds s'additionnent. La simulation reprend quand le dernier est relâché.
 
-Sous un hold, il n'y a aucun pas de simulation : `deltaTime` vaut `0`, aucune mise à jour de système ne tourne pour le pas, et les événements de physique ne sont pas diffusés. L'alpha d'interpolation reste constant.
+Sous un hold, il n'y a aucun pas de simulation : `deltaTime` vaut `0` et les événements de physique ne sont pas diffusés. Les callbacks `onUpdate` tournent toujours à chaque frame, avec `dt` à `0`. L'alpha d'interpolation reste constant.
 
 ```ts check
 import { useEngine } from "@gwenjs/core";

@@ -24,6 +24,37 @@ Le navigateur lit aussi l'état : `current` (la scène de base, ou `null`), `sta
 
 Une requête est appliquée après le retour du code appelant, une à la fois. La dernière requête gagne : la précédente se résout en `superseded`. Deux requêtes identiques de suite partagent une seule entrée.
 
+## Niveau suivant
+
+Deux fichiers. `Level1` se remplace par `Level2` quand le but est atteint. `goalReached()` représente votre règle de jeu.
+
+```ts check
+import { defineScene, useScenes } from "@gwenjs/core/scene";
+import { onUpdate } from "@gwenjs/core/system";
+
+declare function goalReached(): boolean;
+
+// src/scenes/Level1.ts
+export default defineScene("Level1", () => {
+  const scenes = useScenes();
+  onUpdate(() => {
+    if (goalReached()) scenes.replace("Level2");
+  });
+});
+```
+
+```ts check
+import { defineScene, onEnter } from "@gwenjs/core/scene";
+
+// src/scenes/Level2.ts
+export default defineScene("Level2", () => {
+  onEnter((_params, info) => {
+    // info?.from is "Level1".
+    void info?.from;
+  });
+});
+```
+
 ## Menu pause
 
 L'exemple de référence : deux fichiers. La scène `Level` ouvre `Pause`. La scène `Pause` est un overlay modal et se ferme elle-même. `pausePressed()` représente votre lecture des entrées.
@@ -111,7 +142,7 @@ declare module "@gwenjs/schema" {
 
 `keepAlive: true` met une scène en sommeil au `push` au lieu de la détruire. `back()` réveille la même instance : aucun tick pendant son sommeil, ses entités restent telles quelles. `onExit` reçoit `{ to, kept }` et `onEnter` reçoit `fresh: false` au réveil.
 
-Une scène conservée vit aussi longtemps que son entrée d'historique. `replace` de la maison vers le titre détruit la ville. `keepAlive` ne se combine pas avec `overlay` (`CORE:SCENE_KEEPALIVE_OVERLAY`).
+Une scène conservée vit aussi longtemps que son entrée d'historique. Un `replace` simple depuis la maison garde la ville : son entrée reste sous la nouvelle scène et `back()` la réveille. `replace(name, params, { clearHistory: true })` vide l'historique et détruit la ville. Au plus 4 scènes sont conservées : au-delà, la plus ancienne est détruite, et un `back()` vers elle la reconstruit. `keepAlive` ne se combine pas avec `overlay` (`CORE:SCENE_KEEPALIVE_OVERLAY`).
 
 `back()` ne renvoie aucune valeur à la scène où il retourne. Une maison transmet un résultat à la ville par l'état partagé du jeu.
 
@@ -142,6 +173,8 @@ export default defineScene("Vault", () => {}, {
 | `already-open` | `push` d'un overlay déjà ouvert. |
 | `not-open` | `close` d'un overlay qui n'est pas ouvert. |
 | `too-deep` | `push` d'un neuvième overlay. |
+
+Pour `close`, et pour un `back()` qui ferme un overlay, `scene` est la scène désormais au sommet et `from` est l'overlay fermé.
 
 ```ts check
 import type { NavigationResult } from "@gwenjs/schema";

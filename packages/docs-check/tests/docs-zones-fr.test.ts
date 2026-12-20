@@ -81,7 +81,7 @@ describe("French zones page", () => {
     expect(rules).not.toBe("");
     expect(limits).not.toBe("");
     const ruleSentences = sentencesOf(rules);
-    expect(ruleSentences).toHaveLength(8);
+    expect(ruleSentences).toHaveLength(9);
     for (const word of ["`loadDistance * 1.5`", "`maxLoading`", "`unloadDistance`"]) {
       expect([word, rules.includes(word)]).toEqual([word, true]);
     }
