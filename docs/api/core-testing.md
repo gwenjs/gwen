@@ -2,6 +2,7 @@
 title: "@gwenjs/core/testing"
 description: "Test helpers: active engine, allocation window, schema and WASM fixtures."
 ---
+<!-- docs-check: guarded -->
 
 # @gwenjs/core/testing
 
@@ -13,7 +14,7 @@ Exports: `setActiveEngine`, `clearActiveEngine`, `measureAllocations`, `computeS
 
 `setActiveEngine(engine)` puts `engine` in the active slot, so `useEngine()` returns it. A second call replaces the first. `clearActiveEngine()` empties the slot and does not throw when it is already empty. After a clear, `useEngine()` throws `GwenContextError` with code `CORE:OUTSIDE_ENGINE_CONTEXT`.
 
-```ts
+```ts check
 import { afterEach } from "vitest";
 import { clearActiveEngine } from "@gwenjs/core/testing";
 

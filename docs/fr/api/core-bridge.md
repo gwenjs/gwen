@@ -2,6 +2,7 @@
 title: "@gwenjs/core/bridge"
 description: "Vue typée de la glue WASM active."
 ---
+<!-- docs-check: guarded -->
 
 # @gwenjs/core/bridge
 
@@ -11,7 +12,7 @@ description: "Vue typée de la glue WASM active."
 
 Appelez `requireExports()` dans le setup. Il lève `CORE:WASM_EXPORT_MISSING` avec `Missing WASM exports: a, b.` et l'`id` de la surface quand un nom déclaré est absent.
 
-```ts
+```ts check
 import { defineWasmSurface, useWasmSurface } from "@gwenjs/core/bridge";
 
 interface Exports {
