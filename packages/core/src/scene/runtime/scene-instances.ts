@@ -3,13 +3,14 @@
  *
  * An instance is one run of a scene factory on one engine: its scope, its systems and its
  * `onEnter` and `onExit` callbacks. The engine keeps the live ones in an engine-local state.
- * The exit runs from the awaited `engine:stop` hook, before plugin teardown, so the services
+ * The exit runs from the awaited stop slot of the engine, before `engine:stop` and plugin teardown, so the services
  * `onExit` reads are still live. The instance is destroyed right after its exit.
  */
 
 import type { GwenSceneName, SceneEnterInfo, SceneExitInfo } from "@gwenjs/schema";
 import { GwenScope } from "../../context/scope.js";
 import {
+  addOnStop,
   awakeScenes,
   enableScopeOwnership,
   unwakeScene,
@@ -103,7 +104,7 @@ function collectActors(actors: GwenPlugin[]): () => void {
 /** The state of one engine: its live instances in creation order. */
 interface SceneRuntime {
   readonly live: SceneInstance[];
-  /** True once the `engine:stop` handler of this engine is registered. */
+  /** True once the stop function of this engine is added. */
   stopHooked: boolean;
 }
 
@@ -183,7 +184,7 @@ function unhookFrames(instance: SceneInstance): void {
 const STOPPED: SceneExitInfo = { to: null, kept: false };
 
 /**
- * The `engine:stop` handler: exit then destroy each live instance, last created first. A cleanup
+ * The stop function of the engine: exit then destroy each live instance, last created first. A cleanup
  * that throws does not stop the loop. The first error is thrown by ONE `scene-scope` disposable,
  * so `stop()` rejects with it (`disposeAll` runs last in first out: one per error would surface the
  * last). Each later error is reported on the error bus.
@@ -300,7 +301,7 @@ export function createInstance(
   runtime.live.push(instance);
   if (!runtime.stopHooked) {
     runtime.stopHooked = true;
-    engine.hooks.hook("engine:stop", () => stopInstances(engine, runtime));
+    addOnStop(unwrapEngine(engine), () => stopInstances(engine, runtime));
     // Safety net, made once per engine: a scope nothing destroyed earlier is disposed with it.
     engine.disposables.add(
       "scene-scope",

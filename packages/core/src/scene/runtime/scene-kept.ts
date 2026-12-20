@@ -1,7 +1,9 @@
 /** @file The scenes a `push` left asleep (`keepAlive`): put to sleep, woken by `back` or when the push fails, destroyed with their entry. */
 
 import type { GwenSceneName } from "@gwenjs/schema";
+import { addOnStop } from "../../context/scope-halt.js";
 import type { requireEngine } from "../../engine/context";
+import { unwrapEngine } from "../../engine/engine-local.js";
 import { KEEPALIVE } from "./scene-flags";
 import type { Entry } from "./scene-history";
 import { wakeEntities } from "./scene-dormant";
@@ -23,9 +25,9 @@ export function sleepingOf(kept: Kept): readonly string[] {
     : NO_SLEEPERS;
 }
 
-/** `engine:stop` destroys every live instance, the sleeping ones too: forget them. */
+/** Stopping the engine destroys every live instance, the sleeping ones too: forget them. */
 export function forgetKeptOnStop(engine: SceneEngine, kept: Kept): void {
-  if (KEEPALIVE) engine.hooks.hook("engine:stop", () => kept.clear());
+  if (KEEPALIVE) addOnStop(unwrapEngine(engine), () => kept.clear());
 }
 
 /** Runs an `onEnter` or `onExit` task. In dev it counts as a handler in flight, for the await trap. */

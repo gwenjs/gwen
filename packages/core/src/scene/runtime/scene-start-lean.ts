@@ -6,7 +6,7 @@
 
 import type { GwenSceneName, SceneEnterInfo } from "@gwenjs/schema";
 import { GwenScope } from "../../context/scope.js";
-import { enableScopeOwnership, wakeScene } from "../../context/scope-halt.js";
+import { addOnStop, enableScopeOwnership, wakeScene } from "../../context/scope-halt.js";
 import { createDisposable } from "../../disposable.js";
 import type { requireEngine } from "../../engine/context";
 import { unwrapEngine } from "../../engine/engine-local.js";
@@ -75,8 +75,8 @@ function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
     entered: false,
     destroyed: false,
   };
-  // `engine.stop()` runs each `onExit` in call order. One that throws is reported, the next one runs.
-  engine.hooks.hook("engine:stop", async () => {
+  // The stop slot of the engine runs each `onExit` in call order, before `engine:stop`. One that throws is reported, the next one runs.
+  addOnStop(unwrapEngine(engine), async () => {
     try {
       for (const cb of scene.entered && !scene.destroyed ? (ctx.onExitCbs ?? []) : []) {
         try {
