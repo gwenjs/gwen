@@ -290,12 +290,14 @@ import { defineScene, onEnter, onExit } from '@gwenjs/core/scene'
 export const GameScene = defineScene('game', () => {
   const layout = useLayout(GameLayout, { lazy: true })
 
-  onEnter(async () => await layout.load())
-  onExit(async ()  => await layout.dispose())
+  onEnter(async () => {
+    await layout.load()
 
-  // Mettre à jour le HUD depuis un autre système — via refs.api
-  const newScore = 10
-  layout.refs.hud.api.setScore(newScore)
+    // Mettre à jour le HUD une fois le layout chargé — via refs.api
+    const newScore = 10
+    layout.refs.hud.api.setScore(newScore)
+  })
+  onExit(async ()  => await layout.dispose())
 })
 ```
 
