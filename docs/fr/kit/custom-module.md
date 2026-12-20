@@ -225,7 +225,11 @@ export default defineConfig({
 })
 ```
 
-::: tip Pas de `@ts-expect-error` pour les modules locaux
+::: warning `defineConfig` ne type pas la clé d'un module local
+Aucune interface de config n'est augmentée, donc `defineConfig` ne connaît pas la clé `score` : TypeScript signale `TS2353` (`'score' does not exist in type 'GwenUserConfig'`) sur ce littéral. Le module lit et valide la section à l'exécution, avec `defaults` et `validate`. Pour des options typées dans l'appel, publiez le module dans un paquet et importez-le depuis `<paquet>/module`.
+:::
+
+::: tip Augmenter `GwenProvides` pour un module local
 Pour `GwenProvides`, augmentez `@gwenjs/schema`, pas `@gwenjs/app`. Ajoutez `@gwenjs/schema` aux dépendances de votre projet pour qu'il soit résolu depuis votre projet ; l'augmentation `declare module "@gwenjs/schema"` fonctionne alors sans commentaire de suppression.
 :::
 
