@@ -116,6 +116,27 @@ describe("French build flags page", () => {
     }
   });
 
+  it("the scene sub-flag rows quote bytes measured on scene-lean", () => {
+    const page = textOf(PAGE);
+    const english = flagRows(textOf(EN_PAGE), "## Flag table").slice(2);
+    const french = flagRows(page, "## Table des flags").slice(2);
+    const names = ["`sceneStack`", "`sceneKeepAlive`", "`sceneGuards`"];
+    const cost = (rows: string[][], name: string): string =>
+      rows.find((row) => row[0] === name)?.[2] ?? "";
+    const costs = names.map((name) => [
+      name,
+      /^\+\d+ gzip \(scene-lean\)$/.test(cost(french, name)),
+      cost(french, name) === cost(english, name),
+    ]);
+    expect(costs).toEqual(names.map((name) => [name, true, true]));
+    const footer =
+      page.split("\n").find((line) => line.startsWith("Les coûts sont des octets")) ?? "";
+    expect([footer.includes("`hello-light`"), footer.includes("`scene-lean`")]).toEqual([
+      true,
+      true,
+    ]);
+  });
+
   it("the French sidebar has one entry per page in the right place", () => {
     const lines = textOf(CONFIG).split("\n");
     const linking = (link: string) => lines.filter((line) => line.includes(`link: '${link}'`));

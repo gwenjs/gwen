@@ -64,6 +64,25 @@ describe("build flags page", () => {
     }
   });
 
+  it("the scene sub-flag rows quote bytes measured on scene-lean", () => {
+    const page = textOf(PAGE);
+    const rows = flagRows(page).slice(2);
+    const costs = ["`sceneStack`", "`sceneKeepAlive`", "`sceneGuards`"].map((name) => [
+      name,
+      /^\+\d+ gzip \(scene-lean\)$/.test(rows.find((row) => row[0] === name)?.[2] ?? ""),
+    ]);
+    expect(costs).toEqual([
+      ["`sceneStack`", true],
+      ["`sceneKeepAlive`", true],
+      ["`sceneGuards`", true],
+    ]);
+    const footer = page.split("\n").find((line) => line.startsWith("Costs are gzip bytes")) ?? "";
+    expect([footer.includes("`hello-light`"), footer.includes("`scene-lean`")]).toEqual([
+      true,
+      true,
+    ]);
+  });
+
   it("the build flags page states the three rules, names the codes and says there is no scope flag", () => {
     const page = textOf(PAGE);
     const lower = page.toLowerCase();
