@@ -73,7 +73,7 @@ Vous pouvez ouvrir au plus 8 overlays, la scène de base non comptée. Un neuvi�
 
 ## Paramètres
 
-Passez les paramètres en deuxième argument. Lisez-les dans `onEnter`, avec la scène quittée et l'indication que l'instance est neuve :
+Passez les paramètres en deuxième argument. Lisez-les dans `onEnter`, avec la scène quittée et l'indication que l'instance est neuve. Ce que `onEnter` enregistre prend fin quand la scène est quittée, mise en veille ou arrêtée, après `onExit`, dans tous les builds.
 
 ```ts check
 import { defineScene, onEnter, useScenes } from "@gwenjs/core/scene";
