@@ -15,7 +15,10 @@ const handle = useWasmModule("schemaOnly");
 expectTypeOf(handle.exports.onlySchema).toEqualTypeOf<() => string>();
 expectTypeOf(engine.getWasmModule("schemaOnly").exports.onlySchema).toEqualTypeOf<() => string>();
 
-// @ts-expect-error a name nobody declared
-useWasmModule("neverDeclared");
-// @ts-expect-error a name nobody declared
-engine.getWasmModule("neverDeclared");
+// The two accessors take `keyof GwenWasmModules`: a declared name is accepted, an undeclared one is not.
+type EngineName = Parameters<typeof engine.getWasmModule>[0];
+type ComposableName = Parameters<typeof useWasmModule>[0];
+expectTypeOf<"schemaOnly">().toExtend<EngineName>();
+expectTypeOf<"neverDeclared">().not.toExtend<EngineName>();
+expectTypeOf<"schemaOnly">().toExtend<ComposableName>();
+expectTypeOf<"neverDeclared">().not.toExtend<ComposableName>();
