@@ -116,6 +116,26 @@ describe("scene navigation page", () => {
     }
   });
 
+  it("the navigation page says only clearHistory destroys a kept scene and gives the close result", () => {
+    const page = textOf(PAGE);
+    expect(page).toContain("useScenes");
+    expect(page).not.toContain("`replace` from the house to the title destroys the town");
+    expect(page).toContain("`clearHistory: true`");
+    expect(page).toContain("4 scenes are kept");
+    expect(page).toContain("`scene` is the scene now on top and `from` is the overlay closed");
+  });
+
+  it("the navigation page opens with a two-file next level example", () => {
+    const page = textOf(PAGE);
+    const next = page.indexOf("## Next level\n");
+    expect([next > 0, next < page.indexOf("## Pause menu")]).toEqual([true, true]);
+    const checked = pageFences().filter((fence) => fence.tag === "check");
+    expect(checked[0]?.code).toContain('scenes.replace("Level2")');
+    expect(checked[1]?.code).toContain('defineScene("Level2"');
+    expect(checked[1]?.code).toContain("info?.from");
+    expect(checkFences(checked.slice(0, 2))).toEqual([]);
+  });
+
   it("the navigation page fences type-check and scenes.md links it", () => {
     expect(textOf(PAGE)).toContain("useScenes");
     const tagged = pageFences().filter((fence) => fence.tag === "check" || fence.tag === "run");

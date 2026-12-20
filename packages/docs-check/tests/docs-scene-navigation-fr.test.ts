@@ -99,6 +99,30 @@ describe("French scene navigation page", () => {
     }
   });
 
+  it("the French navigation page says only clearHistory destroys a kept scene and gives the close result", () => {
+    const page = textOf(PAGE);
+    expect(page).toContain("useScenes");
+    expect(page).not.toContain("`replace` de la maison vers le titre détruit la ville");
+    expect(page).toContain("`clearHistory: true`");
+    expect(page.toLowerCase()).toContain("au plus 4 scènes sont conservées");
+    expect(page).toContain(
+      "`scene` est la scène désormais au sommet et `from` est l'overlay fermé",
+    );
+  });
+
+  it("the French navigation page opens with a two-file next level example", () => {
+    const page = textOf(PAGE);
+    const next = page.indexOf("## Niveau suivant\n");
+    expect([next > 0, next < page.indexOf("## Menu pause")]).toEqual([true, true]);
+    const english = fencesOf(EN_PAGE).filter((fence) => fence.tag === "check");
+    const french = fencesOf(PAGE).filter((fence) => fence.tag === "check");
+    expect(french[0]?.code).toContain('scenes.replace("Level2")');
+    expect(french[1]?.code).toContain('defineScene("Level2"');
+    expect(french.slice(0, 2).map((fence) => fence.code)).toEqual(
+      english.slice(0, 2).map((fence) => fence.code),
+    );
+  });
+
   it("the French sidebar and scenes.md point to the navigation page", () => {
     expect(textOf(PAGE)).toContain("useScenes");
     const config = textOf("docs/.vitepress/config.ts").split("\n");

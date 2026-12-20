@@ -109,6 +109,15 @@ describe("zones page", () => {
     expect(leaving).toHaveLength(1);
   });
 
+  it("the zones page says zone.onUpdate runs with dt 0 during a hold", () => {
+    const running = sentences().filter(
+      (sentence) => sentence.includes("`zone.onUpdate`") && sentence.includes("`dt`"),
+    );
+    expect(running).toHaveLength(1);
+    expect(running[0]).not.toContain("holdSimulation");
+    expect(running[0]?.toLowerCase()).not.toContain("no new load starts");
+  });
+
   it("the zones page states the two limits", () => {
     const all = sentences().map((sentence) => sentence.toLowerCase());
     const sleep = all.filter((sentence) =>
