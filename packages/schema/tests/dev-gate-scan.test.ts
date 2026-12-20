@@ -448,6 +448,23 @@ describe("dev gate scan", { timeout: SCAN_TEST_MS }, () => {
     expect(scanSource(code, "form.ts").some((item) => item.includes("allowed form"))).toBe(true);
   });
 
+  it("accepts the guarded read of a source a plain node loads", () => {
+    const code = [
+      "export function read() {",
+      '  if (typeof __GWEN_DEV__ !== "undefined" && __GWEN_DEV__) return 1;',
+      '  const hint = typeof __GWEN_DEV__ !== "undefined" && __GWEN_DEV__ ? "a" : undefined;',
+      '  new GwenError("X", "m", { hint });',
+      "  return 0;",
+      "}",
+    ].join("\n");
+    expect(scanSource(code, "guarded.ts")).toEqual([]);
+  });
+
+  it("rejects a guard that does not end on the flag alone", () => {
+    const code = `export function read() { return typeof __GWEN_DEV__ !== "undefined" || __GWEN_DEV__; }`;
+    expect(scanSource(code, "guard.ts").some((item) => item.includes("allowed form"))).toBe(true);
+  });
+
   it("rejects a hint that is not a __GWEN_DEV__ ternary", () => {
     const code = `new GwenError("X", "m", { hint: "always" });`;
     expect(
