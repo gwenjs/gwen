@@ -48,7 +48,7 @@ export type SceneOptions = GwenSceneOptions;
  */
 export interface SceneSelf<N extends string = string> {
   /** Run `cb` when the scene is entered. `params` is the entry of `N` in `GwenSceneParams`. */
-  onEnter(cb: (params: SceneParamsOf<N>, info?: SceneEnterInfo) => void | Promise<void>): void;
+  onEnter(cb: (params: SceneParamsOf<N>, info: SceneEnterInfo) => void | Promise<void>): void;
 }
 
 /**

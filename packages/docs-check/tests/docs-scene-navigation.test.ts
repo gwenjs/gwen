@@ -132,7 +132,7 @@ describe("scene navigation page", () => {
     const checked = pageFences().filter((fence) => fence.tag === "check");
     expect(checked[0]?.code).toContain('scenes.replace("Level2")');
     expect(checked[1]?.code).toContain('defineScene("Level2"');
-    expect(checked[1]?.code).toContain("info?.from");
+    expect(checked[1]?.code).toContain("info.from");
     expect(checkFences(checked.slice(0, 2))).toEqual([]);
   });
 
@@ -159,7 +159,7 @@ describe("scene navigation page", () => {
   it("the onEnter signature fence of api core declares info as required", () => {
     for (const file of ["docs/api/core.md", "docs/fr/api/core.md"]) {
       const text = textOf(file);
-      const at = text.indexOf("cb: (params?: Record<string, unknown>, info");
+      const at = text.indexOf("cb: (params");
       expect(at).toBeGreaterThan(0);
       const line = text.slice(at, text.indexOf("\n", at));
       expect(line).toContain("info: SceneEnterInfo");

@@ -203,8 +203,8 @@ export default defineScene(
   () => {
     onEnter((params, info) => {
       const index = params?.index;
-      // info?.from : la scène quittée, ou null au démarrage. info?.fresh : false quand une scène conservée se réveille.
-      void [index, info?.from, info?.fresh];
+      // info.from : la scène quittée, ou null au démarrage. info.fresh : false quand une scène conservée se réveille.
+      void [index, info.from, info.fresh];
     });
     onExit(({ to, kept }) => {
       // to : la scène entrée ensuite. kept : true quand l'instance dort et se réveille au back().
@@ -220,7 +220,7 @@ export default defineScene(
 );
 ```
 
-`params` vaut `undefined` quand le déplacement n'en a passé aucun : lisez-le avec `params?.`. Lisez aussi `info` avec `info?.` : il peut valoir `undefined`.
+`params` vaut `undefined` quand le déplacement n'en a passé aucun : lisez-le avec `params?.`.
 
 Les options sont `keepAlive`, `overlay`, `clock`, `preload` et `canEnter`. Voir [`SceneOptions`](/fr/api/core#sceneoptions) et [Navigation entre scènes](/fr/essentials/scene-navigation).
 
