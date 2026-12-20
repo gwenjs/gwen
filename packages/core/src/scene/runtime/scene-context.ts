@@ -38,7 +38,7 @@ export type SceneEnterCallback = (
 ) => void | Promise<void>;
 
 /**
- * A callback of `onExit`. `info` is given by the scene runtime; the old router path calls it with
+ * A callback of `onExit`. `info` is given by the scene runtime; a caller outside it may pass
  * none. It is optional here and bivariant (a method type) so a callback that requires it, which
  * is what `onExit` accepts, is stored as it is.
  */
