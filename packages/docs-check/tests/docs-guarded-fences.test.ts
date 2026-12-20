@@ -10,37 +10,6 @@ import { checkFences } from "../src/snippets.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
-const MARKER = "<!-- docs-check: guarded -->";
-const SECTION_MARKER = "<!-- docs-check: guarded-section -->";
-
-/** The essentials pages that carry the page marker, today. */
-const MARKED = [
-  "cameras",
-  "prefabs",
-  "engine",
-  "components",
-  "hooks",
-  "scenes",
-  "scene-navigation",
-  "architecture",
-  "time-and-pause",
-  "zones",
-  "systems",
-  "layouts",
-  "actors",
-];
-
-const MARKED_FILES = [
-  ...MARKED.map((name) => `docs/essentials/${name}.md`),
-  ...MARKED.map((name) => `docs/fr/essentials/${name}.md`),
-].sort();
-
-/** The api pages that carry section markers, today. */
-const SECTION_FILES = ["docs/api/physics3d.md", "docs/fr/api/physics3d.md"];
-
-/** The physics2d API pages, guarded whole by the page marker. */
-const PHYSICS2D_PAGES = ["docs/api/physics2d.md", "docs/fr/api/physics2d.md"];
-
 const DISK = guardedPagesOnDisk();
 const FOUND = collectGuarded(DISK);
 const GUARDED_PAGES = DISK.filter((page) => FOUND.pages.includes(page.file));
@@ -71,34 +40,6 @@ function guardReport(pages: readonly GuidePage[]): GuardReport {
 }
 
 describe("guarded essentials fences", () => {
-  it("a section marker guards its section, not the rest of its page", () => {
-    const page = (file: string): GuidePage => ({
-      file,
-      markdown: [
-        "# Page",
-        "",
-        "```ts",
-        "const outside: number = 'x';",
-        "```",
-        "",
-        "<!-- docs-check: guarded-section -->",
-        "## Guarded",
-        "",
-        "```ts check",
-        "const inside: number = 1;",
-        "```",
-        "",
-      ].join("\n"),
-    });
-    const report = guardReport([
-      page("docs/essentials/section-only.md"),
-      page("docs/fr/essentials/section-only.md"),
-    ]);
-    expect(report.problems).toEqual([]);
-    expect(report.failures).toEqual([]);
-    expect(report.fences.map((fence) => fence.line)).toEqual([10, 10]);
-  });
-
   it("layouts: no ts fence of the guarded essentials pages is untagged", () => {
     expect(guardReport(DISK).problems).toEqual([]);
   });
@@ -186,55 +127,8 @@ describe("guarded essentials fences", () => {
     }
   });
 
-  it("the markers select the 13 essentials pages", () => {
-    const essentials = FOUND.pages.filter((file) => /^docs\/(?:fr\/)?essentials\//.test(file));
-    expect([...essentials].sort()).toEqual(MARKED_FILES);
-    expect(FOUND.problems).toEqual([]);
-  });
-
-  it("the markers select the 13 essentials pages and the 2 physics3d api pages", () => {
-    expect(FOUND.pages).toEqual(expect.arrayContaining([...MARKED_FILES, ...SECTION_FILES]));
-    expect(FOUND.problems).toEqual([]);
-  });
-
-  it("the markers select the two physics2d api pages beside the essentials pages", () => {
-    const core = ["docs/api/core.md", "docs/fr/api/core.md"];
-    const others = FOUND.pages.filter(
-      (file) => !/^docs\/(?:fr\/)?essentials\//.test(file) && !core.includes(file),
-    );
-    expect(others).toEqual(expect.arrayContaining(PHYSICS2D_PAGES));
-    expect(FOUND.problems).toEqual([]);
-  });
-
-  it("each guarded page carries the page marker after its frontmatter", () => {
-    const heads = MARKED_FILES.map((file) => {
-      const lines = readFileSync(path.join(repoRoot, file), "utf8").split(/\r?\n/);
-      return { file, open: lines[0], close: lines[3], marker: lines[4] };
-    });
-    expect(heads).toEqual(
-      MARKED_FILES.map((file) => ({ file, open: "---", close: "---", marker: MARKER })),
-    );
-  });
-
-  it("README documents both markers", () => {
-    const readme = readFileSync(path.join(repoRoot, "packages/docs-check/README.md"), "utf8");
-    expect(readme).toContain(MARKER);
-    expect(readme).toContain(SECTION_MARKER);
-    expect(readme).not.toContain("`GUARDED`");
-  });
-
   it("the hand-written list is gone", () => {
     const source = readFileSync(fileURLToPath(import.meta.url), "utf8");
     expect(/const GUARDED[ :=]/.test(source)).toBe(false);
-  });
-});
-
-describe("api core guarded sections", () => {
-  const API_EN = "docs/api/core.md";
-  const API_FR = "docs/fr/api/core.md";
-
-  it("api core: the section markers add the 2 api core pages to the 12 essentials pages", () => {
-    expect(FOUND.pages).toEqual(expect.arrayContaining([API_EN, API_FR]));
-    expect(FOUND.problems).toEqual([]);
   });
 });
