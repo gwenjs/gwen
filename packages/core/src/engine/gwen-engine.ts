@@ -46,6 +46,7 @@ import { GwenEngineStateError } from "../core/error-classes/engine-state.js";
 import { placementBridge } from "../bridge/transform-bridge.js";
 import { EngineCollaborators } from "./engine-collaborators.js";
 import { watchLiveQuery } from "./engine-internals.js";
+import { runStops } from "../context/scope-halt.js";
 import { countHookListeners } from "./hook-dispatch.js";
 import { registerEngineLeak, unregisterEngineLeak } from "./leak-warning.js";
 
@@ -297,6 +298,9 @@ export class GwenEngineImpl
     unregisterEngineLeak(this._leakToken);
     this._loop.cancel();
     this._loop.releaseHistory();
+    // Scenes leave first, from a slot no `engine:stop` listener can break.
+    const leaving = runStops(unwrapEngine(this), (err) => this._policy.handleFrameLoopError(err));
+    if (leaving !== null) await leaving;
     try {
       // `stop()` on the setup proxy has that proxy as `this`. Its hooks reject this name.
       await unwrapEngine(this).hooks.callHook("engine:stop");

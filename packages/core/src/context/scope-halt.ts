@@ -21,13 +21,15 @@ interface FrameSlot {
   readonly awake: GwenScope[];
   /** Called by {@link leaveFrame} at the end of every frame of the engine, or null. */
   after: (() => void) | null;
+  /** Run in add order by {@link runStops} when the engine stops, before its `engine:stop` hook. */
+  readonly stops: (() => void | Promise<void>)[];
 }
 
 const slots = new WeakMap<object, FrameSlot>();
 
 /** Turn scene ownership on for `engine` (the real engine). A second call changes nothing. */
 export function enableScopeOwnership(engine: object): void {
-  if (!slots.has(engine)) slots.set(engine, { scope: null, awake: [], after: null });
+  if (!slots.has(engine)) slots.set(engine, { scope: null, awake: [], after: null, stops: [] });
 }
 
 /**
@@ -39,6 +41,38 @@ export function setAfterFrame(engine: object, after: () => void): void {
   enableScopeOwnership(engine);
   const slot = slots.get(engine);
   if (slot !== undefined) slot.after = after;
+}
+
+/**
+ * Add `stop` to the functions `engine` runs when it stops, before its `engine:stop` hook. An add
+ * never replaces: each function stays, in add order. Turns ownership on when it is off.
+ */
+export function addOnStop(engine: object, stop: () => void | Promise<void>): void {
+  enableScopeOwnership(engine);
+  slots.get(engine)?.stops.push(stop);
+}
+
+/**
+ * Run the stop functions of `engine` in add order, each awaited, each once. One that throws or
+ * rejects goes to `onError` and the next one still runs. Null when there is none: the caller then
+ * awaits nothing, so an engine without scenes keeps its stop timing.
+ */
+export function runStops(engine: object, onError: (error: unknown) => void): Promise<void> | null {
+  const stops = slots.get(engine)?.stops;
+  return stops === undefined || stops.length === 0 ? null : drainStops(stops, onError);
+}
+
+async function drainStops(
+  stops: (() => void | Promise<void>)[],
+  onError: (error: unknown) => void,
+): Promise<void> {
+  while (stops.length > 0) {
+    try {
+      await stops.shift()?.();
+    } catch (error) {
+      onError(error);
+    }
+  }
 }
 
 /** Set the slot from the awake scenes: one scene is the slot, none or several leave it null. */
