@@ -32,6 +32,7 @@ import { admit, replaceOverlay, unknownScene } from "./scene-guard";
 import { entriesOf, MAX_OVERLAYS, stackNames, syncOverlays } from "./scene-overlays";
 import type { Overlay, OverlayStack } from "./scene-overlays";
 import { handled, trapped, watchWait } from "./scene-await-trap";
+import { notifyEnter, notifyLeave, notifyStack } from "./scene-notify";
 import { transitionGate } from "./scene-transition";
 import { hotTurn, hotWaits, registerHot } from "./scene-hot";
 
@@ -106,7 +107,7 @@ async function leaveScene(nav: Navigation, from: SceneInstance, to: GwenSceneNam
     } finally {
       nav.current = null; // destroyed or not, it is never left a second time
     }
-    await engine.hooks.callHook("scene:leave", from.name);
+    notifyLeave(engine, from.name);
   } catch (error) {
     nav.history.pop();
     throw error;
@@ -130,7 +131,7 @@ async function enterScene(
     instance =
       built === undefined ? engine.run(() => createInstance(engine, scene)) : takeBuilt(built);
   } catch (error) {
-    await reportFailure(engine, scene.sceneName, error);
+    reportFailure(engine, scene.sceneName, error);
     throw error;
   }
   const entered = await inHandler(nav, () => enterInstance(engine, instance, from, params));
@@ -161,13 +162,7 @@ async function rollback(
   } catch {
     return; // already reported once, by `enterScene`
   }
-  try {
-    await nav.engine.hooks.callHook("scene:enter", previous.name, previous.params);
-  } catch (error) {
-    nav.engine.logger
-      .child("scene-setup")
-      .error("a scene:enter handler threw after a rollback", { error: String(error) });
-  }
+  notifyEnter(nav.engine, previous.name, previous.params);
 }
 
 /**
@@ -250,7 +245,7 @@ async function moveScene(
     release();
   }
   if (KEEPALIVE && nav.kept.size > 0) await dropOrphans(engine, nav.kept, nav.history, run(nav));
-  await engine.hooks.callHook("scene:enter", target.name, target.params);
+  notifyEnter(engine, target.name, target.params);
   if (from !== null) {
     const callbacks = entered?.onTransitionEnter ?? [];
     await transitionGate(engine, "enter", from.name, target.name, callbacks);
@@ -270,8 +265,8 @@ function liveEntries(nav: Navigation) {
 }
 
 /** Tell `scene:stack` that an overlay opened or closed. */
-async function emitStack(nav: Navigation): Promise<void> {
-  await nav.engine.hooks.callHook("scene:stack", liveNames(nav), liveEntries(nav));
+function emitStack(nav: Navigation): void {
+  notifyStack(nav.engine, liveNames(nav), liveEntries(nav));
 }
 
 /** Leave `overlay`: the hooks around its exit, its exit, its destruction. It never stays in the stack. */
@@ -280,7 +275,7 @@ async function leaveOverlay(nav: Navigation, overlay: Overlay): Promise<void> {
   try {
     await engine.hooks.callHook("scene:beforeLeave", overlay.instance.name);
     await inHandler(nav, () => leaveInstance(engine, overlay.instance));
-    await engine.hooks.callHook("scene:leave", overlay.instance.name);
+    notifyLeave(engine, overlay.instance.name);
   } finally {
     const at = overlays.list.indexOf(overlay);
     if (at !== -1) overlays.list.splice(at, 1);
@@ -332,7 +327,7 @@ async function pushOverlay(
     if (!isStopped(nav)) syncOverlays(engine, nav.current, overlays);
     release();
   }
-  await engine.hooks.callHook("scene:enter", request.name, request.params);
+  notifyEnter(engine, request.name, request.params);
   return { ok: true, scene: request.name, from };
 }
 
@@ -361,7 +356,7 @@ function overlayNames(nav: Navigation): string {
 /**
  * Run `move`, then tell `scene:stack` when the open overlays are not the ones from before it.
  * A move that fails tells it too, as the stack may have changed before the failure: the error
- * of the move is the one that rejects, a `scene:stack` handler that throws then is logged.
+ * of the move is the one that rejects.
  */
 async function emittingStack(
   nav: Navigation,
@@ -372,18 +367,10 @@ async function emittingStack(
   try {
     result = await move();
   } catch (error) {
-    if (overlayNames(nav) !== before) {
-      try {
-        await emitStack(nav);
-      } catch (hookError) {
-        nav.engine.logger
-          .child("scene-setup")
-          .error("a scene:stack handler threw after a failed move", { error: String(hookError) });
-      }
-    }
+    if (overlayNames(nav) !== before) emitStack(nav);
     throw error;
   }
-  if (overlayNames(nav) !== before) await emitStack(nav);
+  if (overlayNames(nav) !== before) emitStack(nav);
   return result;
 }
 

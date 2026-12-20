@@ -177,13 +177,13 @@ export interface GwenRuntimeHooks {
    * `epoch` is the new per-engine epoch.
    */
   "engine:memory-grow": (info: { epoch: number; byteLength: number; frame: number }) => void;
-  /** Fired by the router when a scene becomes active. Payload: scene name + optional navigation params. */
+  /** Fired by the router when a scene becomes active. Payload: scene name + optional navigation params. It notifies; not awaited. */
   "scene:enter": (name: GwenSceneName, params?: Record<string, unknown>) => void;
   /** Fired by the router before leaving a scene. Payload: scene name. */
   "scene:beforeLeave": (name: GwenSceneName) => void;
-  /** Fired by the router after a scene is fully left. Payload: scene name. */
+  /** Fired by the router after a scene is fully left. Payload: scene name. It notifies; not awaited. */
   "scene:leave": (name: GwenSceneName) => void;
-  /** The stack of live scenes changed (an overlay opened or closed). Bottom first. */
+  /** The stack of live scenes changed (an overlay opened or closed). Bottom first. It notifies; not awaited. */
   "scene:stack": (stack: readonly GwenSceneName[], entries: readonly SceneStackEntry[]) => void;
   /**
    * A `keepAlive` scene went to sleep. `entities` are the ones it owns, now dormant.
@@ -192,7 +192,7 @@ export interface GwenRuntimeHooks {
   "scene:sleep": (name: GwenSceneName, entities: ReadonlySet<EntityId>) => void;
   /** A sleeping scene woke. `entities` are the ones `scene:sleep` named. */
   "scene:wake": (name: GwenSceneName, entities: ReadonlySet<EntityId>) => void;
-  /** A scene could not be entered. The half-built instance is already released. */
+  /** A scene could not be entered. The half-built instance is already released. It notifies; not awaited. */
   "scene:error": (payload: { readonly scene: GwenSceneName; readonly error: unknown }) => void;
   /**
    * Fired by the router before the leave animation. Async — awaited before
