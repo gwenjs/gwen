@@ -9,7 +9,7 @@ The **GWEN engine** is the runtime that boots your game, loads WASM, manages sce
 
 ::: info Import required
 `useEngine` is not auto-imported. Import it explicitly when you need direct engine access:
-```ts
+```ts check
 import { useEngine } from '@gwenjs/core'
 ```
 :::
@@ -18,7 +18,7 @@ import { useEngine } from '@gwenjs/core'
 
 Use `defineConfig()` from `@gwenjs/app` to declare modules and engine options:
 
-```ts
+```ts check
 import { defineConfig } from '@gwenjs/app'
 import physics2d from '@gwenjs/physics2d/module'
 
@@ -86,7 +86,9 @@ Sources: `packages/app/src/app.ts:472`, `packages/app/src/config.ts:79-91`, `pac
 
 GWEN manages your Vite configuration — no `vite.config.ts` needed. Use the `vite` field for static config:
 
-```ts
+```ts check
+import { defineConfig } from '@gwenjs/app'
+
 export default defineConfig({
   vite: {
     resolve: {
@@ -98,12 +100,14 @@ export default defineConfig({
 
 For programmatic or conditional config, use the build hook:
 
-```ts
+```ts check
+import { defineConfig } from '@gwenjs/app'
+
 export default defineConfig({
   hooks: {
     'vite:extendConfig': (config) => {
-      config.resolve ??= {}
-      config.resolve.alias = { '~assets': './src/assets' }
+      // `config` is a plain record: this replaces any `resolve` set before.
+      config.resolve = { alias: { '~assets': './src/assets' } }
     },
   },
 })
@@ -113,8 +117,9 @@ export default defineConfig({
 
 Inside a system or actor factory, call `useEngine()` to get the raw engine instance. This is rarely needed — composables like `useQuery`, `useService`, and `useHook` cover most use cases.
 
-```ts
+```ts check
 import { useEngine } from '@gwenjs/core'
+import { defineSystem, onUpdate } from '@gwenjs/core/system'
 
 export const DebugSystem = defineSystem(() => {
   const engine = useEngine()
@@ -177,7 +182,9 @@ When `glue.initSync` throws a `RangeError` or a value that is not an `Error`, `i
 
 When the capacity code is thrown, the shared engine created first keeps working. `capacity.pw.ts` asserts that it still advances (`packages/core/tests/browser/capacity.pw.ts:74`, `:92`) and that a second shared engine initialises after the rejection (`packages/core/tests/browser/capacity.pw.ts:75`, `:93`).
 
-```ts
+```ts check
+import { createEngine } from '@gwenjs/core'
+
 const room = await createEngine({ variant: "physics2d", wasmInstance: "isolated" });
 const lobby = await createEngine({ variant: "physics2d", wasmInstance: "auto", wasmIsolatedBudget: 4 });
 ```
@@ -214,7 +221,12 @@ assert.equal(after, 1);
 
 For external loop mode (`engine.loop: 'external'`), advance frames manually with `engine.advance(delta)`:
 
-```ts
+```ts check
+import type { GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+declare const delta: number
+
 engine.advance(delta)  // tick one frame with the given delta (seconds)
 ```
 
@@ -236,8 +248,10 @@ GWEN supports three loop configurations, set via `engine.loop` and `engine.physi
 
 The framework calls `requestAnimationFrame` internally. `onUpdate` receives a variable `dt` each frame. `engine.start()` throws `GwenError` `CORE:WASM_NOT_INITIALIZED` when the WASM bridge is not active, and it does not schedule a frame. `start()`, `startExternal()`, and `advance()` throw `GwenEngineStateError` (`CORE:INVALID_STATE_TRANSITION`) on an illegal lifecycle call. `use()` and `unuse()` are allowed in `idle` and `running` only. They reject with `GwenEngineStateError` in `starting`, `stopping`, `stopped`, and `faulted`. A stopped engine is final: it cannot take new plugins. A fatal error moves the engine to `faulted` and does not call `stop()`. Only the first `stop()` runs teardown. `stop()` is not re-entrant-blocking: a `stop()` called while teardown runs returns immediately. To know when teardown has finished, watch `engine:state-change` to `stopped`. `stop()` then runs, in this order: the `engine:stop` hook, each plugin `teardown` in reverse install order, clearing hooks, clearing isolation, clearing this engine's WASM modules, disposing disposables, disposing the owned WASM bridge, disposing the error policy, then the state `stopped`. When you pass `_bridge`, call `bridge.dispose()` after `stop()`. `stop()` disposes the WASM bridge it owns. After an owned bridge is disposed, every bridge call that reaches WASM throws `CORE:ENGINE_DISPOSED`; `isActive()` returns false. Plugin `teardown` must be idempotent with work already done on `engine:stop`. Services provided through the `engine` argument of `setup()` are removed before its `teardown`. A `provide` on a captured engine, or `useEngine().provide(...)` inside `setup`, is not removed. A `faulted` engine stays `faulted`.
 
-```ts
+```ts check
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+
 export default defineConfig({
   engine: { loop: 'internal', targetFPS: 60 },
 })
@@ -247,8 +261,10 @@ export default defineConfig({
 
 Set `loop: 'external'` when you control the frame loop yourself — for example inside a custom renderer, a test harness, or a server-side simulation.
 
-```ts
+```ts check
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+
 export default defineConfig({
   engine: { loop: 'external' },
 })
@@ -256,8 +272,13 @@ export default defineConfig({
 
 The framework calls `engine.startExternal()` instead of `engine.start()`. Drive frames manually:
 
-```ts
+```ts check
 // your loop
+import type { GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+declare function getDelta(): number
+
 function tick(dt: number) {
   engine.advance(dt) // seconds
   requestAnimationFrame(() => tick(getDelta()))
@@ -268,7 +289,9 @@ function tick(dt: number) {
 
 Set `physicsHz` to a non-zero value to enable a fixed-step accumulator loop. `onUpdate` always receives `1 / physicsHz` as `dt`, regardless of actual frame pacing.
 
-```ts
+```ts check
+import { defineConfig } from '@gwenjs/app'
+
 export default defineConfig({
   engine: {
     physicsHz: 60,      // 60 fixed steps per second
@@ -291,7 +314,13 @@ With `physicsHz > 0`, each fixed step stores a 2D history sample after `update_t
 
 A renderer reads the render pose of an entity from the `transform:2d` service, which every core engine provides. `track` once, at spawn or follow time, and keep the ref. `read` writes into a sample you own and allocates nothing, so hoist `out`.
 
-```ts
+```ts check
+import type { EntityId, GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+declare const entityId: EntityId
+declare function draw(x: number, y: number, rotation: number): void
+
 const transform = engine.inject('transform:2d')
 const out = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 }
 const ref = transform.track(entityId)
@@ -322,7 +351,13 @@ The sample stored on a step does not include the `engine:update` writes of that 
 
 Every core engine provides `transform:3d`.
 
-```ts
+```ts check
+import type { EntityId, GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+declare const entityId: EntityId
+declare function draw(x: number, y: number, z: number): void
+
 const transform = engine.inject('transform:3d')
 const out = { x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, scaleX: 1, scaleY: 1, scaleZ: 1 }
 const ref = transform.track(entityId)

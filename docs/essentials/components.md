@@ -9,7 +9,7 @@ In GWEN's ECS, **components are pure data**. They hold typed fields but contain 
 
 ::: info Import required
 `defineComponent` and `Types` are not auto-imported — they are used when defining your component files, outside of any engine context. Always import them explicitly:
-```ts
+```ts check
 import { defineComponent, Types } from '@gwenjs/core'
 ```
 :::
@@ -18,7 +18,8 @@ import { defineComponent, Types } from '@gwenjs/core'
 
 Use `defineComponent()` to declare a component with a typed schema:
 
-```ts
+**src/components/gameplay.ts**
+```ts check
 import { defineComponent, Types } from '@gwenjs/core'
 
 export const Position = defineComponent({
@@ -62,7 +63,10 @@ Choose types carefully: smaller types use less memory and improve cache efficien
 
 A tag component has an empty schema — it marks an entity without storing data:
 
-```ts
+**src/components/tags.ts**
+```ts check
+import { defineComponent } from '@gwenjs/core'
+
 export const PlayerTag = defineComponent({
   name: 'PlayerTag',
   schema: {},
@@ -80,7 +84,9 @@ Tags are useful for filtering entities in queries without storing data.
 
 Use `defaults` to declare initial values for each field. These are applied when a prefab spawns an entity without an explicit override:
 
-```ts
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+
 export const Health = defineComponent({
   name: 'Health',
   schema: {
@@ -138,8 +144,13 @@ export const MovementSystem = defineSystem(() => {
 
 Inside a `defineActor` factory, use `useComponent()` to get a live reactive proxy:
 
-```ts
+**src/player.ts**
+```ts check
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
+import { onUpdate, useComponent } from '@gwenjs/core/system'
 import { Health } from './components'
+
+const PlayerPrefab = definePrefab([{ def: Health, defaults: { current: 100, max: 100 } }])
 
 export const PlayerActor = defineActor(PlayerPrefab, () => {
   const health = useComponent(Health)
@@ -162,11 +173,10 @@ See [Actors](/essentials/actors) for full documentation of `useComponent`.
 
 Use a barrel file so that imports stay clean across your project:
 
-```ts
-// src/components/index.ts
-export * from './Position'
-export * from './Velocity'
-export * from './Health'
+**src/components/index.ts**
+```ts check
+export * from './gameplay'
+export * from './tags'
 ```
 
 ## Storage model
