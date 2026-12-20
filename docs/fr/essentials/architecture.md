@@ -32,9 +32,51 @@ La couche TypeScript appelle WASM pour interroger les entités, lire les donnée
 
 ## Le pont WASM
 
-La communication entre TypeScript et WASM s'effectue via des appels de fonctions. Il n'y a pas de sérialisation. La mémoire linéaire WASM est exposée à TypeScript sous forme de vues de tableaux typés sur `WebAssembly.Memory`.
+La communication entre TypeScript et WASM s'effectue via des appels de fonctions. Les colonnes d'un chunk sont des vues de tableaux typés sur la `WebAssembly.Memory` du module. La v1 ne partage pas cette mémoire entre threads. `engine.memory` est toujours présent et c'est le même objet que `engine.inject("memory")`.
+
+`WasmModuleOptions.transformRegion` nomme une entrée de `memory.regions`. Cette région reçoit la copie des transformations à chaque frame. Quand l'option est absente, il n'y a pas de copie, et `transform_buffer_ptr()` retourne 0.
 
 L'isolation cross-origin est facultative. Définissez-la via les en-têtes Vite `server.headers` et `preview.headers` si vous en avez besoin.
+
+```ts check
+import type { WasmModuleOptions } from "@gwenjs/core";
+
+const options: WasmModuleOptions = {
+  name: "demo",
+  url: "./demo.wasm",
+  transformRegion: "transforms",
+};
+void options;
+```
+
+```
+┌──────────────────────────────────────┐
+│ Code TypeScript                      │
+│ - defineSystem()                     │
+│ - useQuery()                         │
+│ - chunk.get(Position).x[row] = 10    │
+└──────────────┬───────────────────────┘
+               │ vues de colonnes
+┌──────────────┴───────────────────────┐
+│ engine.memory / WebAssembly.Memory   │
+│ ┌────────────────────────────────┐   │
+│ │ un chunk                       │   │
+│ │ ┌──────────────────────────┐   │   │
+│ │ │ pos.x: Float32Array      │   │   │
+│ │ │ pos.y: Float32Array      │   │   │
+│ │ └──────────────────────────┘   │   │
+│ └────────────────────────────────┘   │
+└──────────────────────────────────────┘
+```
+
+Une écriture dans une colonne change la ligne WASM. `engine.getComponent` relit cette ligne sous forme d'instantané. Après une croissance de la mémoire WASM, les anciennes vues de tableaux typés sont détachées. Appelez `chunk.get` de nouveau.
+
+```ts run
+import assert from "node:assert/strict";
+
+assert.equal(engine.memory.epoch, 0);
+assert.equal(engine.memory, engine.inject("memory"));
+```
 
 ## Identifiant de build et empreinte
 
@@ -52,18 +94,18 @@ Une **entité** est un identifiant `bigint` qui regroupe des composants associé
 
 Un **composant** est une structure de données typée contenant uniquement des données — pas de logique, pas de méthodes.
 
-```ts
-import { defineComponent, Types } from '@gwenjs/core'
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
 
 export const Position = defineComponent({
-  name: 'Position',
+  name: "Position",
   schema: { x: Types.f32, y: Types.f32 },
-})
+});
 
 export const Health = defineComponent({
-  name: 'Health',
+  name: "Health",
   schema: { current: Types.i32, max: Types.i32 },
-})
+});
 ```
 
 Plusieurs composants s'attachent à la même entité pour la décrire complètement. Un joueur pourrait avoir `Position`, `Health`, `Velocity` et `PlayerTag`.
@@ -72,12 +114,43 @@ Plusieurs composants s'attachent à la même entité pour la décrire complètem
 
 Un **système** est une fonction qui s'exécute à chaque frame sur toutes les entités correspondant à une requête. Les systèmes lisent et écrivent les données des composants.
 
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
 
+const Position = defineComponent({
+  name: "Position",
+  schema: { x: Types.f32, y: Types.f32 },
+});
+
+const Velocity = defineComponent({
+  name: "Velocity",
+  schema: { x: Types.f32, y: Types.f32 },
+});
+
+export const MovementSystem = defineSystem(() => {
+  const query = useQuery([Position, Velocity]);
+
+  onUpdate((dt) => {
+    for (const chunk of query) {
+      const pos = chunk.get(Position);
+      const vel = chunk.get(Velocity);
+      for (let row = 0; row < chunk.count; row += 1) {
+        pos.x[row] = (pos.x[row] ?? 0) + (vel.x[row] ?? 0) * dt;
+        pos.y[row] = (pos.y[row] ?? 0) + (vel.y[row] ?? 0) * dt;
+      }
+    }
+  });
+});
+```
+
+`useQuery` retourne une `Query`. `chunk.get(Def)` donne les colonnes live. `query.each()` produit un accesseur par entité, et `entity.get(Def)` retourne un instantané.
 
 ### Pourquoi l'ECS ?
 
 Pas d'héritage, pas de problèmes de polymorphisme. Juste des données et de la logique. Cela rend GWEN :
 
+- **En colonnes** — Un tableau typé par champ numérique dans un chunk
 - **Flexible** — Composez n'importe quelle combinaison de composants ; ajoutez de nouveaux systèmes à tout moment
 - **Testable** — Les systèmes ne dépendent pas d'une hiérarchie de classes ; ce sont juste des fonctions
 

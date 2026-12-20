@@ -99,7 +99,7 @@ export default defineScene("Level", () => {
 
 Déclarez les paramètres de chaque scène dans `GwenSceneParams` et les appels sont vérifiés par le typage :
 
-```ts
+```ts check
 declare module "@gwenjs/schema" {
   interface GwenSceneParams {
     Level: { index: number };

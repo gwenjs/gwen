@@ -99,7 +99,7 @@ export default defineScene("Level", () => {
 
 Declare the params of each scene in `GwenSceneParams` and the calls are type-checked:
 
-```ts
+```ts check
 declare module "@gwenjs/schema" {
   interface GwenSceneParams {
     Level: { index: number };

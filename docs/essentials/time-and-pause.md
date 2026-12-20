@@ -97,8 +97,10 @@ When the tab is hidden, the engine holds the simulation with the reason `hidden`
 
 To opt out for the whole build, set `features.hiddenHold: false` in `gwen.config.ts`. Set `engine.time.pauseWhenHidden = false` to keep the simulation running at run time.
 
-```ts
+```ts check
 // gwen.config.ts
+import { defineConfig } from "@gwenjs/app";
+
 export default defineConfig({
   features: { hiddenHold: false },
 });
