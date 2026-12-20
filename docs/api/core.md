@@ -1008,35 +1008,44 @@ export const BulletPrefab = definePrefab([
 
 ### Lifecycle Hooks
 
+<!-- docs-check: guarded-section -->
 #### onStart(cb)
 
 **Signature:**
-```ts
-function onStart(cb: () => void): void
+```ts check
+import { onStart } from "@gwenjs/core/actor";
+
+const check: (cb: () => void) => void = onStart;
 ```
 
 **Description.** Registers a callback that runs once, after the actor factory. Inside an open chunk loop it runs when the outermost loop closes.
 
 **Returns:** `void`
 
+<!-- docs-check: guarded-section -->
 #### onDestroy(cb)
 
 **Signature:**
-```ts
-function onDestroy(cb: () => void): void
+```ts check
+import { onDestroy } from "@gwenjs/core/actor";
+
+const check: (cb: () => void) => void = onDestroy;
 ```
 
 **Description.** Registers a callback to run when the engine stops or a scene is exited.
 
 **Returns:** `void`
 
+<!-- docs-check: guarded-section -->
 #### onUpdate(cb)
 
 Import from `@gwenjs/core/system`.
 
 **Signature:**
-```ts
-function onUpdate(cb: (deltaTime: number) => void): void
+```ts check
+import { onUpdate } from "@gwenjs/core/system";
+
+const check: (cb: (deltaTime: number) => void) => void = onUpdate;
 ```
 
 **Description.** Registers a callback to run every frame during the update phase.
@@ -1049,45 +1058,56 @@ function onUpdate(cb: (deltaTime: number) => void): void
 **Returns:** `void`
 
 **Example:**
-```ts
+```ts check
+import { onUpdate } from "@gwenjs/core/system";
+
 onUpdate((dt) => {
-  console.log('Frame time:', dt);
+  console.log("Frame time:", dt);
 });
 ```
 
+<!-- docs-check: guarded-section -->
 #### onBeforeUpdate(cb)
 
 Import from `@gwenjs/core/system`.
 
 **Signature:**
-```ts
-function onBeforeUpdate(cb: () => void): void
+```ts check
+import { onBeforeUpdate } from "@gwenjs/core/system";
+
+const check: (cb: (deltaTime: number) => void) => void = onBeforeUpdate;
 ```
 
 **Description.** Registers a callback to run before the main update phase.
 
 **Returns:** `void`
 
+<!-- docs-check: guarded-section -->
 #### onAfterUpdate(cb)
 
 Import from `@gwenjs/core/system`.
 
 **Signature:**
-```ts
-function onAfterUpdate(cb: () => void): void
+```ts check
+import { onAfterUpdate } from "@gwenjs/core/system";
+
+const check: (cb: (deltaTime: number) => void) => void = onAfterUpdate;
 ```
 
 **Description.** Registers a callback to run after the main update phase.
 
 **Returns:** `void`
 
+<!-- docs-check: guarded-section -->
 #### onRender(cb)
 
 Import from `@gwenjs/core/system`.
 
 **Signature:**
-```ts
-function onRender(cb: (alpha: number) => void): void
+```ts check
+import { onRender } from "@gwenjs/core/system";
+
+const check: (cb: (alpha: number) => void) => void = onRender;
 ```
 
 **Description.** Registers a callback to run once per display frame. `alpha` is `1` when `physicsHz` is `0`, and the leftover fraction of a fixed step otherwise.
@@ -1096,11 +1116,17 @@ function onRender(cb: (alpha: number) => void): void
 
 ### Events
 
+<!-- docs-check: guarded-section -->
 #### defineHooks(map)
 
 **Signature:**
-```ts
-function defineHooks<const T extends HookHandlerMap>(map: string extends keyof T ? T : T & HookMapKeyErrors<T>): WritableHookMap<T>
+```ts check
+import { defineHooks, type HookHandlerMap } from "@gwenjs/core";
+import type { HookMapKeyErrors } from "@gwenjs/schema";
+
+const check: <const T extends HookHandlerMap>(
+  map: string extends keyof T ? T : T & HookMapKeyErrors<T>,
+) => { -readonly [K in keyof T]: T[K] } = defineHooks;
 ```
 
 **Description.** Declares game hooks named `namespace:action`. Returns the same object. A malformed or core-reserved key throws `GwenHookNameError`. `viewport`, `camera`, `physics`, and `physics3d` are compile errors.
@@ -1113,17 +1139,26 @@ function defineHooks<const T extends HookHandlerMap>(map: string extends keyof T
 **Returns:** the same map
 
 **Example:**
-```ts
-const Hooks = defineHooks({
-  'player:damage': (_amount: number): void => undefined,
+```ts check
+import { defineHooks } from "@gwenjs/core";
+
+export const Hooks = defineHooks({
+  "player:damage": (_amount: number): void => undefined,
 });
 ```
 
+<!-- docs-check: guarded-section -->
 #### emit(event, payload)
 
 **Signature:**
-```ts
-function emit<K extends GwenUserHookName>(name: K, ...args: Parameters<GwenRuntimeHooks[K]>): void
+```ts check
+import { emit } from "@gwenjs/core";
+import type { GwenRuntimeHooks, GwenUserHookName } from "@gwenjs/schema";
+
+const check: <K extends GwenUserHookName>(
+  name: K,
+  ...args: Parameters<GwenRuntimeHooks[K]>
+) => void = emit;
 ```
 
 **Description.** Emits a declared game event to listeners registered with [`useHook()`](#usehookevent-handler). A core-reserved namespace (`engine`, `entity`, `scene`, `plugin`, `actor`, `prefab`, `service`) is a compile error and throws `GwenHookNameError` at runtime.
@@ -1137,15 +1172,30 @@ function emit<K extends GwenUserHookName>(name: K, ...args: Parameters<GwenRunti
 **Returns:** `void`
 
 **Example:**
-```ts
-emit('player:damage', 10);
+```ts check
+import { emit } from "@gwenjs/core";
+
+declare module "@gwenjs/schema" {
+  interface GwenRuntimeHooks {
+    "player:damage": (amount: number) => void;
+  }
+}
+
+emit("player:damage", 10);
 ```
 
+<!-- docs-check: guarded-section -->
 #### useHook(event, handler)
 
 **Signature:**
-```ts
-function useHook<K extends GwenRuntimeHookName>(name: K, fn: GwenRuntimeHooks[K]): UnsubscribeFn
+```ts check
+import { useHook } from "@gwenjs/core";
+import type { GwenRuntimeHookName, GwenRuntimeHooks } from "@gwenjs/schema";
+
+const check: <K extends GwenRuntimeHookName>(
+  name: K,
+  fn: GwenRuntimeHooks[K],
+) => () => void = useHook;
 ```
 
 **Description.** Subscribes to a declared hook, including a core-reserved name such as `engine:tick`. A name outside `namespace:action` throws `GwenHookNameError`. The subscription is removed when the current scope ends.
@@ -1159,8 +1209,10 @@ function useHook<K extends GwenRuntimeHookName>(name: K, fn: GwenRuntimeHooks[K]
 **Returns:** `UnsubscribeFn`
 
 **Example:**
-```ts
-useHook('engine:tick', (dt) => {
+```ts check
+import { useHook } from "@gwenjs/core";
+
+useHook("engine:tick", (dt) => {
   const _seconds: number = dt;
 });
 ```
