@@ -1466,7 +1466,7 @@ const check: <const N extends GwenSceneName, const Options extends SceneOptions 
 ) => SceneFactory<N> = defineScene;
 ```
 
-**Description.** Defines a game scene. The factory runs inside an engine context at bootstrap — all engine composables are available. Declare systems and lifecycle hooks via composables. The factory result is cached and only executed once.
+**Description.** Defines a game scene. `defineScene` does not run the factory: it returns a plain object. The scene runtime runs the factory at each entry of the scene, inside an engine context, so all engine composables are available. Declare systems and lifecycle hooks via composables. `onExit` runs on every leave and at `engine.stop()`.
 
 **Parameters:**
 | Param | Type | Description |
@@ -1475,7 +1475,7 @@ const check: <const N extends GwenSceneName, const Options extends SceneOptions 
 | factory | `(self: SceneSelf<N>) => void` | Setup function — call `useSystem`, `onEnter`, `onExit` here. `self.onEnter` types `params` from `GwenSceneParams` |
 | options | `SceneOptions` | Optional. See [SceneOptions](#sceneoptions) |
 
-**Returns:** `SceneFactory<N>` — callable with a `.sceneName` property that keeps the literal.
+**Returns:** `SceneFactory<N>` — a plain object `{ sceneName, factory, options }`, not a function. `sceneName` keeps the literal. `options` is absent when none were given.
 
 **Example:**
 ```ts check

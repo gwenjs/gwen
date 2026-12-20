@@ -363,7 +363,7 @@ Types: `ActorDefinition`, `ActorHandle`, `ActorInstance`, `ActorPlugin`, `ActorP
 
 Values: `defineScene`, `deny`, `onEnter`, `onExit`, `onPreload`, `onTransitionEnter`, `onTransitionExit`, `redirect`, `useOwnerScene`, `useScenes`, `useSystem`
 
-Types: `SceneDefinition`, `SceneFactory`, `SceneOptions`, `SceneOptionsRefusal`, `SceneRegistry`, `SceneSelf`, `SystemHandle`
+Types: `SceneFactory`, `SceneOptions`, `SceneOptionsRefusal`, `SceneSelf`, `SystemHandle`
 
 <!-- readme-exports:end -->
 

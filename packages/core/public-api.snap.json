@@ -208,15 +208,7 @@
       "useScenes",
       "useSystem"
     ],
-    "types": [
-      "SceneDefinition",
-      "SceneFactory",
-      "SceneOptions",
-      "SceneOptionsRefusal",
-      "SceneRegistry",
-      "SceneSelf",
-      "SystemHandle"
-    ]
+    "types": ["SceneFactory", "SceneOptions", "SceneOptionsRefusal", "SceneSelf", "SystemHandle"]
   },
   "./tween": {
     "values": [

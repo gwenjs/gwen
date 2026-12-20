@@ -5,11 +5,9 @@ export { defineScene } from "./runtime/define-scene";
 export { deny, redirect } from "./runtime/scene-guard";
 export { useOwnerScene, useScenes } from "./runtime/use-scenes";
 export type {
-  SceneDefinition,
   SceneFactory,
   SceneOptions,
   SceneOptionsRefusal,
-  SceneRegistry,
   SceneSelf,
 } from "./runtime/define-scene";
 

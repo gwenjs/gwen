@@ -20,8 +20,6 @@ import type { SystemHandle } from "./system-handle";
 import type { DiscoverablePlugin } from "../../system/runtime/define-system";
 import { SCENE_REGISTRAR_KEY } from "../../actor/runtime/scene-registrar-key";
 import type { SceneRegistrar } from "../../actor/runtime/scene-registrar-key.js";
-import { GwenScope } from "../../context/scope.js";
-import { createDisposable } from "../../disposable.js";
 import { featureOff, PRELOAD } from "./scene-flags";
 
 // ─── Internal context type ────────────────────────────────────────────────────
@@ -55,23 +53,13 @@ export type SceneTransitionCallback = (payload: {
 export interface SceneSetupContext {
   systems: GwenPlugin[];
   handles: SystemHandle[];
-  onEnterCb?: SceneEnterCallback;
-  onExitCb?: SceneExitCallback;
-  /**
-   * Set only by the per-call builder of `scene-setup.ts`. `onExit` pushes to it, in call order.
-   * A context without it keeps the one-callback overwrite of `onExitCb`.
-   */
+  /** Set only by the per-call builder of `scene-setup.ts`. `onExit` pushes to it, in call order. */
   onExitCbs?: SceneExitCallback[];
-  /**
-   * Set only by the per-call builder of `scene-setup.ts`. `onEnter` pushes to it, in call order.
-   * A context without it (`_withSceneContext`) keeps the one-callback overwrite of `onEnterCb`.
-   */
+  /** Set only by the per-call builder of `scene-setup.ts`. `onEnter` pushes to it, in call order. */
   onEnterCbs?: SceneEnterCallback[];
-  onTransitionExitCb?: SceneTransitionCallback;
-  onTransitionEnterCb?: SceneTransitionCallback;
   /**
    * Set only by the per-call builder of `createInstance`. `onTransitionExit` pushes to it, in call
-   * order. A context without it keeps the one-callback overwrite of `onTransitionExitCb`.
+   * order. A context without it ignores the call.
    */
   onTransitionExitCbs?: SceneTransitionCallback[];
   /** As `onTransitionExitCbs`, for `onTransitionEnter`. */
@@ -89,7 +77,7 @@ export interface SceneSetupContext {
 // ─── Module-level context slot ────────────────────────────────────────────────
 
 /**
- * The active scene setup context. Set by `_withSceneContext`, cleared after.
+ * The active scene setup context. Set by `_runInSceneContext`, cleared after.
  * @internal
  */
 const _sceneCtx = /* @__PURE__ */ new ContextSlot<SceneSetupContext>();
@@ -99,55 +87,6 @@ function _getActiveSceneContext(): SceneSetupContext | null {
 }
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
-
-/**
- * Run `factory` inside a fresh scene context, then return the captured context.
- * Restores any previous context on completion (supports nested calls).
- * @internal
- */
-export function _withSceneContext(factory: () => void): SceneSetupContext {
-  const ctx: SceneSetupContext = { systems: [], handles: [], onPreloadCbs: [] };
-
-  // Build an idempotent registrar and expose it via engine.provide() so that
-  // useActor() / useActorPool() can read it with engine.tryInject(SCENE_REGISTRAR_KEY)
-  // without importing anything from this module (no actor→scene coupling).
-  // The service is never removed, so useActorPool() also checks that the active
-  // GwenScope is a scene scope before it uses the registrar.
-  const registrar: SceneRegistrar = {
-    register(plugin: GwenPlugin): void {
-      if (ctx.systems.includes(plugin)) return;
-      ctx.systems.push(plugin);
-    },
-  };
-  ctx.registrar = registrar;
-
-  // Provide the registrar for the duration of the factory call.
-  // engine.provide() is a simple Map.set — safe to call each time.
-  const engine = engineContext.tryUse();
-  if (engine) engine.provide(SCENE_REGISTRAR_KEY, registrar);
-
-  // The scope lives as long as the scene stays registered on this engine: hooks the factory
-  // opened (useActor, useActorPool, useHook) must fire on every leave, so a leave keeps it.
-  // engine.stop() disposes it; createDisposable and GwenScope.dispose make a second call a no-op.
-  // Dev only: each hotReplaceScene adds one more scene-scope disposable; the old entry stays until stop(), bounded by the swap count, with no second cleanup run.
-  const sceneScope = engine ? new GwenScope(engine, { type: "scene" }) : null;
-  if (sceneScope) {
-    sceneScope.engine.disposables.add(
-      "scene-scope",
-      createDisposable(() => sceneScope.dispose()),
-    );
-  }
-
-  _sceneCtx.run(ctx, () => {
-    if (sceneScope) {
-      sceneScope.run(factory);
-    } else {
-      factory();
-    }
-  });
-
-  return ctx;
-}
 
 /** The engine a scene runs on: it hosts the registrar for the factory call. */
 type RegistrarHost = NonNullable<ReturnType<typeof engineContext.tryUse>>;
@@ -271,8 +210,7 @@ export function onEnter(cb: SceneEnterCallback): void {
   if (!ctx) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_SCENE_CONTEXT, "onEnter");
   }
-  if (ctx.onEnterCbs) ctx.onEnterCbs.push(cb);
-  else ctx.onEnterCb = cb;
+  ctx.onEnterCbs?.push(cb);
 }
 
 /**
@@ -297,8 +235,7 @@ export function onExit(cb: (info: SceneExitInfo) => void | Promise<void>): void 
   if (!ctx) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_SCENE_CONTEXT, "onExit");
   }
-  if (ctx.onExitCbs) ctx.onExitCbs.push(cb);
-  else ctx.onExitCb = cb;
+  ctx.onExitCbs?.push(cb);
 }
 
 /**
@@ -354,8 +291,7 @@ export function onTransitionExit(cb: SceneTransitionCallback): void {
   if (!ctx) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_SCENE_CONTEXT, "onTransitionExit");
   }
-  if (ctx.onTransitionExitCbs) ctx.onTransitionExitCbs.push(cb);
-  else ctx.onTransitionExitCb = cb;
+  ctx.onTransitionExitCbs?.push(cb);
 }
 
 /**
@@ -383,6 +319,5 @@ export function onTransitionEnter(cb: SceneTransitionCallback): void {
   if (!ctx) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_SCENE_CONTEXT, "onTransitionEnter");
   }
-  if (ctx.onTransitionEnterCbs) ctx.onTransitionEnterCbs.push(cb);
-  else ctx.onTransitionEnterCb = cb;
+  ctx.onTransitionEnterCbs?.push(cb);
 }

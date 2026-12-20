@@ -23,8 +23,6 @@ import { boot, manifestOf, navigatorOf, stopEngines } from "./support/scene-nav-
 const dummyPlugin = (name: string) =>
   ({ name, apiVersion: 1, setup() {} }) as unknown as GwenPlugin;
 
-const REGISTRY = { register: () => {} };
-
 afterEach(stopEngines);
 const Position = stubComponent("Position");
 
@@ -84,17 +82,6 @@ describe("defineScene composable API", () => {
     await engine.stop();
 
     expect(log).toEqual(["outer-enter", "outer-exit", "inner-enter", "inner-exit"]);
-  });
-
-  it("factory result is cached — calling SceneFactory twice returns the same SceneDefinition", () => {
-    let callCount = 0;
-    const MyScene = defineScene("Test", () => {
-      callCount++;
-    });
-    const def1 = MyScene(REGISTRY);
-    const def2 = MyScene(REGISTRY);
-    expect(def1).toBe(def2);
-    expect(callCount).toBe(1);
   });
 
   it("SceneFactory has a sceneName property", () => {
