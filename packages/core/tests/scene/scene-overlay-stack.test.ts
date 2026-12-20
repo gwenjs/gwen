@@ -173,12 +173,15 @@ describe("scene:stack", () => {
     });
   });
 
-  it("a close whose scene:leave handler throws still emits once", async () => {
+  it("close whose scene:leave throws resolves", async () => {
     const engine = await boot();
     const calls = recordStack(engine);
-    const failure = new Error("a leave handler failed");
+    const bus: string[] = [];
+    engine.errors.on((payload) => {
+      bus.push(`${payload.code} ${String(payload.context?.hook)} ${payload.message}`);
+    });
     engine.hooks.hook("scene:leave", (name) => {
-      if (name === "Pause") throw failure;
+      if (name === "Pause") throw new Error("a leave handler failed");
     });
     await startScenes(
       engine,
@@ -192,12 +195,13 @@ describe("scene:stack", () => {
     await navigator.push("Pause");
     calls.length = 0;
 
-    const rejected = await rejectionOf(navigator.close("Pause"));
+    const result = await navigator.close("Pause");
 
-    expect({ sameError: rejected === failure, calls, stack: navigator.stack }).toEqual({
-      sameError: true,
+    expect({ result, calls, stack: navigator.stack, bus }).toEqual({
+      result: { ok: true, scene: "Level", from: "Pause" },
       calls: [{ stack: ["Level"], entries: [level], holds: [] }],
       stack: ["Level"],
+      bus: ["CORE:PLUGIN_RUNTIME_ERROR scene:leave a leave handler failed"],
     });
   });
 
