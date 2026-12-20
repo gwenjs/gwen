@@ -217,7 +217,7 @@ describe("config layering", () => {
     const found = await at('modules: [["@gwenjs/physics2d", { gravity: { y: 1 } }]]');
     const issue = found.issues?.find((item) => item.path === "modules.0");
     expect(found.code).toBe("APP:CONFIG_INVALID");
-    expect(issue?.expected).toBe("a module name string");
+    expect(issue?.expected).toBe("a module name string or a module value");
     expect(issue?.owner).toBe("@gwenjs/app");
   });
   it("non-serializable module section is APP:CONFIG_INVALID at that path", async () => {
