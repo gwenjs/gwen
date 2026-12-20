@@ -121,7 +121,7 @@ export function validateGwenModule(
  * The return value is a function that keeps `meta`, `defaults`, `setup` and the other fields of
  * `definition`. Call it with partial options to make an entry of `modules`, or list it bare.
  *
- * @template Options - The typed options shape this module accepts.
+ * @template Options - The typed options shape this module accepts. With nothing to infer it from, the call takes no options.
  * @param definition - Module definition: metadata, defaults, and `setup` function.
  * @returns The callable module, ready for use in `gwen.config.ts`.
  *
@@ -141,7 +141,7 @@ export function validateGwenModule(
  * // gwen.config.ts: modules: [physics2d({ gravity: 4 })]
  * ```
  */
-export function defineGwenModule<Options extends object = Record<string, unknown>>(
+export function defineGwenModule<Options extends object = Record<string, never>>(
   definition: GwenModuleDefinition<Options>,
 ): GwenModuleFactory<Options> {
   validateGwenModule(definition);
