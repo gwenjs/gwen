@@ -3,7 +3,7 @@ import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import type { SceneFactory } from "@gwenjs/core/scene";
 import type { GwenSceneName } from "@gwenjs/schema";
 import { Physics2DPlugin } from "@gwenjs/physics2d";
-import config from "../gwen.config";
+import config, { physics2dOptions } from "../gwen.config";
 import RenderCanvas2D, { type Canvas2DContext } from "../src/plugins/render-canvas2d";
 
 /** One `fillRect` call, with the `fillStyle` set when it ran. */
@@ -50,7 +50,7 @@ export async function bootScene(scene: SceneFactory<GwenSceneName>): Promise<Boo
   });
   try {
     const { engine } = handle;
-    await engine.use(Physics2DPlugin({ ...config.physics2d, maxEntities }));
+    await engine.use(Physics2DPlugin({ ...physics2dOptions, maxEntities }));
     const recorder = createRecorder();
     await engine.use(RenderCanvas2D({ context: recorder }));
     const alphas: number[] = [];
