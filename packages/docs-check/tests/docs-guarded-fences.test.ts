@@ -87,3 +87,49 @@ describe("guarded essentials fences", () => {
     }
   });
 });
+
+/** The essentials pages guarded by part 2 of the docs-essentials line. */
+const GUARDED_PART2: readonly { dir: string; pages: readonly string[] }[] = [
+  { dir: "essentials", pages: ["engine.md", "components.md", "hooks.md"] },
+];
+
+function part2Pages(root: string): GuidePage[] {
+  return GUARDED_PART2.flatMap(({ dir, pages }) =>
+    pages.map((name) => {
+      const file = `${root}/${dir}/${name}`;
+      return { file, markdown: readFileSync(path.join(repoRoot, file), "utf8") };
+    }),
+  );
+}
+
+const EN_PART2 = part2Pages("docs");
+const FR_PART2 = part2Pages("docs/fr");
+
+describe("guarded essentials fences, engine, components and hooks", () => {
+  it("engine, components and hooks pages have no untagged ts fence", () => {
+    expect(guideFenceProblems([...EN_PART2, ...FR_PART2], [])).toEqual([]);
+  });
+
+  it("every ts fence of the engine, components and hooks pages is compiled and every run fence runs", async () => {
+    for (const pages of [EN_PART2, FR_PART2]) {
+      const fences = tsFences(pages);
+      const compiled = fences.filter((fence) => fence.tag === "check" || fence.tag === "run");
+      expect(fences).toHaveLength(34);
+      expect(compiled).toHaveLength(fences.length);
+      expect(checkFences(compiled)).toEqual([]);
+      for (const fence of compiled.filter((entry) => entry.tag === "run")) {
+        await runSnippet(fence.code, fence.file, fence.line);
+      }
+    }
+  });
+
+  it("EN and FR engine, components and hooks pages hold the same ts fence tags", () => {
+    const tags = (pages: GuidePage[]): Record<string, Fence["tag"][]> =>
+      Object.fromEntries(
+        pages.map((page) => [path.basename(page.file), tsFences([page]).map((fence) => fence.tag)]),
+      );
+    const en = tags(EN_PART2);
+    expect(Object.values(en).flat()).not.toContain(null);
+    expect(tags(FR_PART2)).toEqual(en);
+  });
+});
