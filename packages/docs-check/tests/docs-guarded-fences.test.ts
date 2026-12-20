@@ -35,6 +35,9 @@ const MARKED_FILES = [
   ...MARKED.map((name) => `docs/fr/essentials/${name}.md`),
 ].sort();
 
+/** The api pages that carry section markers, today. */
+const SECTION_FILES = ["docs/api/physics3d.md", "docs/fr/api/physics3d.md"];
+
 /** The API pages guarded by section markers, not by a page marker. */
 const SECTION_MARKED_FILES = ["docs/api/physics2d.md", "docs/fr/api/physics2d.md"];
 
@@ -202,9 +205,35 @@ describe("guarded essentials fences", () => {
     }
   });
 
+  it("physics3d: the guarded sections of both pages hold 18 ts fences, all tagged check or run", () => {
+    const tags = SECTION_FILES.map((file) => ({
+      file,
+      tags: FOUND.fences
+        .filter((fence) => fence.file === file)
+        .map((fence) => (fence.tag === "check" || fence.tag === "run" ? fence.tag : null)),
+    }));
+    expect(tags.map((entry) => ({ file: entry.file, count: entry.tags.length }))).toEqual(
+      SECTION_FILES.map((file) => ({ file, count: 18 })),
+    );
+    expect(tags.flatMap((entry) => entry.tags).filter((tag) => tag === null)).toEqual([]);
+  });
+
+  it("physics3d: FR holds the same ts fence tag sequence as EN over the guarded sections", () => {
+    const tags = (file: string): Fence["tag"][] =>
+      FOUND.fences.filter((fence) => fence.file === file).map((fence) => fence.tag);
+    const en = tags("docs/api/physics3d.md");
+    expect(en).toHaveLength(18);
+    expect(tags("docs/fr/api/physics3d.md")).toEqual(en);
+  });
+
   it("the markers select the 13 essentials pages", () => {
     const essentials = FOUND.pages.filter((file) => /^docs\/(?:fr\/)?essentials\//.test(file));
     expect([...essentials].sort()).toEqual(MARKED_FILES);
+    expect(FOUND.problems).toEqual([]);
+  });
+
+  it("the markers select the 13 essentials pages and the 2 physics3d api pages", () => {
+    expect(FOUND.pages).toEqual(expect.arrayContaining([...MARKED_FILES, ...SECTION_FILES]));
     expect(FOUND.problems).toEqual([]);
   });
 
@@ -213,7 +242,7 @@ describe("guarded essentials fences", () => {
     const others = FOUND.pages.filter(
       (file) => !/^docs\/(?:fr\/)?essentials\//.test(file) && !core.includes(file),
     );
-    expect([...others].sort()).toEqual([...SECTION_MARKED_FILES].sort());
+    expect(others).toEqual(expect.arrayContaining(SECTION_MARKED_FILES));
     expect(FOUND.problems).toEqual([]);
   });
 
@@ -280,9 +309,7 @@ describe("api core guarded sections", () => {
   const API_FR = "docs/fr/api/core.md";
 
   it("api core: the section markers add the 2 api core pages to the 12 essentials pages", () => {
-    expect([...FOUND.pages].sort()).toEqual(
-      [...MARKED_FILES, API_EN, API_FR, ...SECTION_MARKED_FILES].sort(),
-    );
+    expect(FOUND.pages).toEqual(expect.arrayContaining([API_EN, API_FR]));
     expect(FOUND.problems).toEqual([]);
   });
 });

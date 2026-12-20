@@ -380,6 +380,24 @@ describe("physics pages", () => {
     }
   });
 
+  it("the French physics3d check fences translate the comments and keep the English code", () => {
+    const [english, french] = ["docs/api/physics3d.md", "docs/fr/api/physics3d.md"];
+    const lines = (file: string): string[] =>
+      extractFences(pageText(file), file)
+        .filter((fence) => fence.tag === "check")
+        .flatMap((fence) => fence.code.split("\n"));
+    const isComment = (line: string): boolean => line.trim().startsWith("//");
+    const englishLines = lines(english ?? "");
+    const frenchLines = lines(french ?? "");
+    expect(frenchLines.filter((line) => !isComment(line))).toEqual(
+      englishLines.filter((line) => !isComment(line)),
+    );
+    const englishComments = new Set(englishLines.filter(isComment));
+    expect(frenchLines.filter((line) => isComment(line) && !englishComments.has(line))).not.toEqual(
+      [],
+    );
+  });
+
   it("the physics pages carry type-checked examples", () => {
     for (const [english, french] of PAGE_PAIRS) {
       const englishFences = extractFences(pageText(english), english).filter(
@@ -390,9 +408,16 @@ describe("physics pages", () => {
       );
       expect(englishFences.length, english).toBeGreaterThan(0);
       expect(frenchFences.length, french).toBeGreaterThan(0);
-      expect(englishFences.map((fence) => fence.code).join("\n---\n"), english).toBe(
-        frenchFences.map((fence) => fence.code).join("\n---\n"),
-      );
+      const code = (fences: typeof englishFences): string =>
+        fences
+          .map((fence) =>
+            fence.code
+              .split("\n")
+              .filter((line) => !line.trim().startsWith("//"))
+              .join("\n"),
+          )
+          .join("\n---\n");
+      expect(code(englishFences), english).toBe(code(frenchFences));
       expect(checkFences([...englishFences, ...frenchFences])).toEqual([]);
     }
   });
