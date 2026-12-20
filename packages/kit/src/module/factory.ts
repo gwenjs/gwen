@@ -24,8 +24,8 @@ export interface GwenModuleCall<Options extends object = object> {
  *
  * @template Options - The options shape of the module.
  */
-export type GwenModuleFactory<Options extends object = object> = GwenModule<Options> &
-  ((options?: DeepPartial<Options>) => GwenModuleCall<Options>);
+export type GwenModuleFactory<Options extends object = Record<string, never>> =
+  GwenModule<Options> & ((options?: DeepPartial<Options>) => GwenModuleCall<Options>);
 
 /** A module listed as it is in `modules`, with no call. It means a call with no options. */
 export type GwenModuleBare = GwenModule<object> & (() => GwenModuleCall);
