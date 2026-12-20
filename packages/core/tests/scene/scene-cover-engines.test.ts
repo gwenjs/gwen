@@ -120,15 +120,17 @@ describe("scene cover on two engines and on failures", () => {
     const off = engine.hooks.hook("scene:beforeLeave", () => {
       throw new Error("the leave hook fails");
     });
-    await rejectionOf(navigator.back());
+    const gate = await rejectionOf(navigator.back());
     off();
 
     expect({
+      gate: gate instanceof Error ? gate.message : gate,
       failedOpen,
       state: level.scene?.state,
       changes,
       updates: await framesUpdated(),
     }).toEqual({
+      gate: "the leave hook fails",
       failedOpen: [true, "covered", ["active>covered"], 0],
       state: "active",
       changes: ["active>covered", "covered>active"],
