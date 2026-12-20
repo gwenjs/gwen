@@ -209,7 +209,10 @@ describe("guarded essentials fences", () => {
   });
 
   it("the markers select the two physics2d api pages beside the essentials pages", () => {
-    const others = FOUND.pages.filter((file) => !/^docs\/(?:fr\/)?essentials\//.test(file));
+    const core = ["docs/api/core.md", "docs/fr/api/core.md"];
+    const others = FOUND.pages.filter(
+      (file) => !/^docs\/(?:fr\/)?essentials\//.test(file) && !core.includes(file),
+    );
     expect([...others].sort()).toEqual([...SECTION_MARKED_FILES].sort());
     expect(FOUND.problems).toEqual([]);
   });
@@ -341,7 +344,9 @@ describe("api core guarded sections", () => {
   });
 
   it("api core: the section markers add the 2 api core pages to the 12 essentials pages", () => {
-    expect([...FOUND.pages].sort()).toEqual([...MARKED_FILES, API_EN, API_FR].sort());
+    expect([...FOUND.pages].sort()).toEqual(
+      [...MARKED_FILES, API_EN, API_FR, ...SECTION_MARKED_FILES].sort(),
+    );
     expect(FOUND.problems).toEqual([]);
   });
 });
