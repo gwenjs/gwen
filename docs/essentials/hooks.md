@@ -9,7 +9,7 @@ GWEN's hook system lets any part of your game listen to and fire typed events �
 
 ::: info Imports
 In a GWEN project, `defineHooks` is auto-imported. Only `useHook` and `emit` require an explicit import:
-```ts
+```ts check
 import { useHook, emit } from '@gwenjs/core'
 ```
 :::
@@ -18,14 +18,22 @@ import { useHook, emit } from '@gwenjs/core'
 
 `emit` and `useHook` only accept names declared on `GwenRuntimeHooks`. An undeclared name, including a typo, is a compile error. `defineHooks()` declares the contract. Place your hook declarations in `src/hooks.ts` or split them across files in `src/hooks/`:
 
-```ts
-// src/hooks/game.ts
+**src/hooks/game.ts**
+```ts check
+import { defineHooks } from '@gwenjs/core'
+import type { InferHooks } from '@gwenjs/core'
+
 export const GameHooks = defineHooks({
   'enemy:die':  (): void => undefined,
   'enemy:hit':  (_damage: number): void => undefined,
   'score:add':  (_points: number): void => undefined,
   'player:die': (): void => undefined,
 })
+
+// Generated into .gwen/types/hooks.d.ts by gwenHooksPlugin. Shown here so the example compiles.
+declare module '@gwenjs/schema' {
+  interface GwenRuntimeHooks extends InferHooks<typeof GameHooks> {}
+}
 ```
 
 ::: info Auto-generated augmentation
@@ -38,8 +46,9 @@ export const GameHooks = defineHooks({
 
 Use `useHook(name, fn)` inside a system, actor, or scene factory to subscribe to an event. The subscription is cleaned up automatically when the context ends.
 
-```ts
+```ts check
 import { useHook } from '@gwenjs/core'
+import { defineSystem } from '@gwenjs/core/system'
 
 export const ScoreSystem = defineSystem(() => {
   let score = 0
@@ -53,19 +62,33 @@ export const ScoreSystem = defineSystem(() => {
 
 `useHook` returns an unsubscribe function you can call early if needed:
 
-```ts
-const stop = useHook('player:died', () => { ... })
-// Later:
-stop()
+```ts check
+import { useHook } from '@gwenjs/core'
+import { defineSystem } from '@gwenjs/core/system'
+
+export const PlayerSystem = defineSystem(() => {
+  const stop = useHook('player:die', () => {
+    // handle the event
+  })
+  // Later:
+  stop()
+})
 ```
 
 ## Emitting Events
 
 Use `emit(name, ...args)` to fire an event from any engine context. All registered handlers run synchronously before `emit` returns.
 
-```ts
-import { emit } from '@gwenjs/core'
-import { Health } from './components'
+```ts check
+import { defineComponent, emit, Types } from '@gwenjs/core'
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
+import { useComponent } from '@gwenjs/core/system'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const EnemyPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
 
 export const EnemyActor = defineActor(EnemyPrefab, () => {
   const health = useComponent(Health)
@@ -98,7 +121,7 @@ Cleanup is automatic and depends on context:
 
 Prefix event names with a namespace:
 
-```ts
+```ts check
 'enemy:hit'       // ✅ namespaced
 'score:add'       // ✅ namespaced
 'hit'             // ❌ too generic — may collide

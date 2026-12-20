@@ -9,7 +9,7 @@ Le système de hooks de GWEN vous permet à toute partie de votre jeu d'écouter
 
 ::: info Imports
 Dans un projet GWEN, `defineHooks` est auto-importé. Seuls `useHook` et `emit` nécessitent un import explicite :
-```ts
+```ts check
 import { useHook, emit } from '@gwenjs/core'
 ```
 :::
@@ -18,14 +18,22 @@ import { useHook, emit } from '@gwenjs/core'
 
 `emit` et `useHook` n'acceptent que les noms déclarés sur `GwenRuntimeHooks`. Un nom non déclaré, y compris une faute de frappe, est une erreur de compilation. `defineHooks()` déclare le contrat. Placez vos déclarations de hooks dans `src/hooks.ts` ou répartissez-les dans des fichiers sous `src/hooks/` :
 
-```ts
-// src/hooks/game.ts
+**src/hooks/game.ts**
+```ts check
+import { defineHooks } from '@gwenjs/core'
+import type { InferHooks } from '@gwenjs/core'
+
 export const GameHooks = defineHooks({
   'enemy:die':  (): void => undefined,
   'enemy:hit':  (_damage: number): void => undefined,
   'score:add':  (_points: number): void => undefined,
   'player:die': (): void => undefined,
 })
+
+// Généré dans .gwen/types/hooks.d.ts par gwenHooksPlugin. Montré ici pour que l'exemple compile.
+declare module '@gwenjs/schema' {
+  interface GwenRuntimeHooks extends InferHooks<typeof GameHooks> {}
+}
 ```
 
 ::: info Augmentation auto-générée
@@ -38,8 +46,9 @@ export const GameHooks = defineHooks({
 
 Utilisez `useHook(name, fn)` à l'intérieur d'une fabrique de système, acteur ou scène pour vous abonner à un événement. L'abonnement est nettoyé automatiquement quand le contexte se termine.
 
-```ts
+```ts check
 import { useHook } from '@gwenjs/core'
+import { defineSystem } from '@gwenjs/core/system'
 
 export const ScoreSystem = defineSystem(() => {
   let score = 0
@@ -53,19 +62,33 @@ export const ScoreSystem = defineSystem(() => {
 
 `useHook` retourne une fonction de désabonnement que vous pouvez appeler plus tôt si nécessaire :
 
-```ts
-const stop = useHook('player:died', () => { ... })
-// Plus tard :
-stop()
+```ts check
+import { useHook } from '@gwenjs/core'
+import { defineSystem } from '@gwenjs/core/system'
+
+export const PlayerSystem = defineSystem(() => {
+  const stop = useHook('player:die', () => {
+    // gérer l'événement
+  })
+  // Plus tard :
+  stop()
+})
 ```
 
 ## Émettre des événements
 
 Utilisez `emit(name, ...args)` pour déclencher un événement à partir de n'importe quel contexte moteur. Tous les handlers enregistrés s'exécutent de manière synchrone avant que `emit` ne retourne.
 
-```ts
-import { emit } from '@gwenjs/core'
-import { Health } from './components'
+```ts check
+import { defineComponent, emit, Types } from '@gwenjs/core'
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
+import { useComponent } from '@gwenjs/core/system'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const EnemyPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
 
 export const EnemyActor = defineActor(EnemyPrefab, () => {
   const health = useComponent(Health)
@@ -98,7 +121,7 @@ Le nettoyage est automatique et dépend du contexte :
 
 Préfixez les noms d'événements avec un espace de noms :
 
-```ts
+```ts check
 'enemy:hit'       // ✅ avec espace de noms
 'score:add'       // ✅ avec espace de noms
 'hit'             // ❌ trop générique — peut entrer en collision
@@ -114,12 +137,13 @@ Les espaces de noms `engine`, `entity`, `scene`, `plugin`, `actor`, `prefab` et 
 | `engine:start` | — | Une fois, au démarrage de la boucle de frame |
 | `engine:stop` | — | Une fois, à l'arrêt du moteur |
 | `engine:state-change` | `{ from, to, reason }` | Une fois par vraie transition du cycle de vie |
-| `engine:tick` | `dt: number` | Chaque début de frame |
+| `engine:tick` | `dt: number` | Chaque début de frame. `dt` est en secondes |
 | `engine:afterTick` | `dt: number` | Après chaque pas de simulation |
 | `engine:before-update` | `dt: number` | Avant la physique |
 | `engine:update` | `dt: number` | Phase de mise à jour principale |
 | `engine:after-update` | `dt: number` | Après la phase de mise à jour |
 | `engine:render` | `alpha: number` | Une fois par frame d'affichage |
+| `engine:memory-grow` | `{ epoch, byteLength, frame }` | La mémoire linéaire a grandi, avant la phase suivante |
 | `entity:spawn` | `id` | `createEntity` ou `bulkSpawnWithTransforms` a créé cet id |
 | `entity:destroy` | `id: EntityId` | `destroyEntity` ou `layout.dispose()` a détruit cet id |
 | `scene:enter` | `name, params?` | Scène activée |
@@ -132,6 +156,18 @@ Les espaces de noms `engine`, `entity`, `scene`, `plugin`, `actor`, `prefab` et 
 | `actor:enable` | `entityId` | Ré-acquisition d'un acteur du pool |
 | `actor:disable` | `entityId` | Relâchement d'un acteur du pool |
 | `engine:error` | `EngineErrorPayload` | Erreur de frame non gérée |
+
+```ts run
+import assert from "node:assert/strict";
+
+const id = engine.createEntity();
+let seen = -1n;
+engine.hooks.hook("entity:destroy", (destroyed) => {
+  seen = destroyed;
+});
+engine.destroyEntity(id);
+assert.equal(seen, id);
+```
 
 ## Résumé de l'API
 

@@ -9,7 +9,7 @@ Le **moteur GWEN** est le runtime qui démarre votre jeu, charge le WASM, gère 
 
 ::: info Import explicite requis
 `useEngine` n'est pas auto-importé. Importez-le explicitement quand vous avez besoin d'accéder directement au moteur :
-```ts
+```ts check
 import { useEngine } from '@gwenjs/core'
 ```
 :::
@@ -18,7 +18,7 @@ import { useEngine } from '@gwenjs/core'
 
 Utilisez `defineConfig()` depuis `@gwenjs/app` pour déclarer les modules et les options du moteur :
 
-```ts
+```ts check
 import { defineConfig } from '@gwenjs/app'
 import physics2d from '@gwenjs/physics2d/module'
 
@@ -86,7 +86,9 @@ Sources : `packages/app/src/app.ts:472`, `packages/app/src/config.ts:79-91`, `pa
 
 GWEN gère votre configuration Vite — pas besoin de `vite.config.ts`. Utilisez le champ `vite` pour une config statique :
 
-```ts
+```ts check
+import { defineConfig } from '@gwenjs/app'
+
 export default defineConfig({
   vite: {
     resolve: {
@@ -98,12 +100,14 @@ export default defineConfig({
 
 Pour une config conditionnelle ou programmatique, utilisez le hook de build :
 
-```ts
+```ts check
+import { defineConfig } from '@gwenjs/app'
+
 export default defineConfig({
   hooks: {
     'vite:extendConfig': (config) => {
-      config.resolve ??= {}
-      config.resolve.alias = { '~assets': './src/assets' }
+      // `config` est un simple objet : cela remplace tout `resolve` défini avant.
+      config.resolve = { alias: { '~assets': './src/assets' } }
     },
   },
 })
@@ -113,8 +117,9 @@ export default defineConfig({
 
 Dans une factory de système ou d'acteur, appelez `useEngine()` pour obtenir l'instance brute du moteur. C'est rarement nécessaire — les composables comme `useQuery`, `useService` et `useHook` couvrent la plupart des cas d'usage.
 
-```ts
+```ts check
 import { useEngine } from '@gwenjs/core'
+import { defineSystem, onUpdate } from '@gwenjs/core/system'
 
 export const DebugSystem = defineSystem(() => {
   const engine = useEngine()
@@ -177,7 +182,9 @@ Quand `glue.initSync` lève un `RangeError` ou une valeur qui n'est pas une `Err
 
 Quand le code de capacité est levé, le moteur partagé créé d'abord continue de fonctionner. `capacity.pw.ts` vérifie qu'il avance encore (`packages/core/tests/browser/capacity.pw.ts:74`, `:92`) et qu'un second moteur partagé s'initialise après le rejet (`packages/core/tests/browser/capacity.pw.ts:75`, `:93`).
 
-```ts
+```ts check
+import { createEngine } from '@gwenjs/core'
+
 const room = await createEngine({ variant: "physics2d", wasmInstance: "isolated" });
 const lobby = await createEngine({ variant: "physics2d", wasmInstance: "auto", wasmIsolatedBudget: 4 });
 ```
@@ -198,9 +205,28 @@ const lobby = await createEngine({ variant: "physics2d", wasmInstance: "auto", w
 | `phaseMs` | `object` | Temps par phase en ms. Présent seulement si `__GWEN_DEV__` et `debug` sont vrais |
 | `overBudget` | `boolean` | Présent seulement avec `phaseMs`. `true` si `phaseMs.total` dépasse `budgetMs` |
 
+`deltaTime` est en secondes. Un moteur neuf indique `frameCount` `0`. Un seul `advance(1 / 60)` indique ce pas comme `deltaTime`.
+
+```ts run
+import assert from "node:assert/strict";
+
+const before = engine.getStats().frameCount;
+await engine.advance(1 / 60);
+const stepped = engine.getStats().deltaTime;
+const after = engine.getStats().frameCount;
+assert.equal(before, 0);
+assert.equal(stepped, 1 / 60);
+assert.equal(after, 1);
+```
+
 En mode boucle externe (`engine.loop: 'external'`), avancez les frames manuellement avec `engine.advance(delta)` :
 
-```ts
+```ts check
+import type { GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+declare const delta: number
+
 engine.advance(delta)  // exécuter une frame avec le delta donné (en secondes)
 ```
 
@@ -222,8 +248,10 @@ GWEN supporte trois configurations de boucle, définies via `engine.loop` et `en
 
 Le framework appelle `requestAnimationFrame` en interne. `onUpdate` reçoit un `dt` variable à chaque frame. `engine.start()` lève `GwenError` `CORE:WASM_NOT_INITIALIZED` quand le bridge WASM n'est pas actif, et il ne programme aucune frame. `start()`, `startExternal()` et `advance()` lèvent `GwenEngineStateError` (`CORE:INVALID_STATE_TRANSITION`) sur un appel de cycle de vie illégal. `use()` et `unuse()` sont permis en `idle` et `running` seulement. Ils rejettent avec `GwenEngineStateError` en `starting`, `stopping`, `stopped` et `faulted`. Un moteur arrêté est définitif : il ne prend plus de plugin. Une erreur fatale fait passer le moteur à `faulted` et n'appelle pas `stop()`. Seul le premier `stop()` lance le teardown. `stop()` ne bloque pas en ré-entrée : un `stop()` appelé pendant le teardown rend la main immédiatement. Pour savoir quand le teardown est fini, écoutez `engine:state-change` vers `stopped`. `stop()` enchaîne ensuite, dans cet ordre : le hook `engine:stop`, le `teardown` de chaque plugin dans l'ordre inverse d'installation, l'effacement des hooks, l'effacement de l'isolation, l'effacement des modules WASM de ce moteur, la libération des disposables, la libération du bridge WASM possédé, la libération de la politique d'erreurs, puis l'état `stopped`. Quand vous passez `_bridge`, appelez `bridge.dispose()` après `stop()`. `stop()` libère le bridge WASM qu'il possède. Après la libération d'un bridge possédé, tout appel au bridge qui atteint WASM lève `CORE:ENGINE_DISPOSED` ; `isActive()` renvoie false. Le `teardown` d'un plugin doit être idempotent avec le travail déjà fait sur `engine:stop`. Les services fournis via l'argument `engine` de `setup()` sont retirés avant son `teardown`. Un `provide` sur un moteur capturé, ou `useEngine().provide(...)` dans `setup`, n'est pas retiré. Un moteur `faulted` reste `faulted`.
 
-```ts
+```ts check
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+
 export default defineConfig({
   engine: { loop: 'internal', targetFPS: 60 },
 })
@@ -233,8 +261,10 @@ export default defineConfig({
 
 Utilisez `loop: 'external'` quand vous contrôlez la boucle vous-même — par exemple dans un rendu personnalisé, un harnais de test, ou une simulation côté serveur.
 
-```ts
+```ts check
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+
 export default defineConfig({
   engine: { loop: 'external' },
 })
@@ -242,8 +272,13 @@ export default defineConfig({
 
 Le framework appelle `engine.startExternal()` au lieu de `engine.start()`. Avancez les frames manuellement :
 
-```ts
+```ts check
 // votre boucle
+import type { GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+declare function getDelta(): number
+
 function tick(dt: number) {
   engine.advance(dt) // secondes
   requestAnimationFrame(() => tick(getDelta()))
@@ -254,7 +289,9 @@ function tick(dt: number) {
 
 Définissez `physicsHz` à une valeur non nulle pour activer une boucle à pas fixe. `onUpdate` reçoit toujours `1 / physicsHz` comme `dt`, quelle que soit la cadence réelle.
 
-```ts
+```ts check
+import { defineConfig } from '@gwenjs/app'
+
 export default defineConfig({
   engine: {
     physicsHz: 60,      // 60 pas fixes par seconde
@@ -277,7 +314,13 @@ Avec `physicsHz > 0`, chaque pas fixe enregistre un échantillon d'historique 2D
 
 Un renderer lit la pose de rendu d'une entité depuis le service `transform:2d`, que fournit tout moteur core. Appelez `track` une fois, au spawn ou au début du suivi, et gardez la ref. `read` écrit dans un échantillon qui vous appartient et n'alloue rien : déclarez `out` une fois.
 
-```ts
+```ts check
+import type { EntityId, GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+declare const entityId: EntityId
+declare function draw(x: number, y: number, rotation: number): void
+
 const transform = engine.inject('transform:2d')
 const out = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 }
 const ref = transform.track(entityId)
@@ -308,7 +351,13 @@ L'échantillon enregistré sur un pas n'inclut pas les écritures `engine:update
 
 Tout moteur core fournit `transform:3d`.
 
-```ts
+```ts check
+import type { EntityId, GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+declare const entityId: EntityId
+declare function draw(x: number, y: number, z: number): void
+
 const transform = engine.inject('transform:3d')
 const out = { x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, scaleX: 1, scaleY: 1, scaleZ: 1 }
 const ref = transform.track(entityId)
@@ -329,7 +378,32 @@ L'historique 3D est enregistré au premier `track`, dans les deux modes. `useTra
 
 Le callback `renderViews` d'un renderer surface reçoit toujours `1`. Cette page ne change pas cet appel.
 
-`engine.timeScale` ne multiplie que le `dt` du pas. Un `timeScale` de `0.5` divise par deux la vitesse de simulation et laisse `alpha` inchangé.
+`engine.timeScale` ne multiplie que le `dt` du pas. Un `timeScale` de `0.5` divise par deux la vitesse de simulation et laisse `alpha` inchangé. Il n'y a ni `pause()` ni état `paused`. Un `timeScale` de `0` met le `dt` du pas à `0`. L'état ne change pas.
+
+Un moteur jamais démarré est déjà `idle`. Après `startExternal()`, l'état est `running`. Aucune de ces deux étapes ne le change.
+
+```ts run
+import assert from "node:assert/strict";
+
+assert.equal(engine.state, "idle");
+engine.timeScale = 0;
+await engine.advance(1 / 60);
+const frozen = engine.getStats().deltaTime;
+assert.equal(frozen, 0);
+assert.equal(engine.state, "idle");
+```
+
+```ts run
+import assert from "node:assert/strict";
+
+await engine.startExternal();
+engine.timeScale = 0;
+await engine.advance(1 / 60);
+const scaled = engine.getStats().deltaTime;
+assert.equal(scaled, 0);
+const startedState = engine.state;
+assert.equal(startedState, "running");
+```
 
 ::: info Déterminisme
 Avec `physicsHz > 0`, chaque pas de simulation s'exécute avec le même `dt`. Deux exécutions atteignent le même état du monde lorsque chaque pas fixe reçoit les mêmes entrées dans le même ordre, en partant de la même configuration, sur la même version de GWEN, la même variante WASM et le même navigateur ou runtime. Pour contrôler les pas exactement, pilotez la boucle vous-même avec `engine.advance(1 / physicsHz)`. GWEN 1.0 ne garantit pas le déterminisme entre navigateurs, systèmes d'exploitation ou processeurs, et n'en donne aucune pour la boucle à delta variable (`physicsHz: 0`). Lire `performance.now()`, `Date.now()` ou `Math.random()` dans un système casse la reproductibilité. GWEN 1.0 n'a pas de snapshot du monde ni de sauvegarde/restauration intégrés.
