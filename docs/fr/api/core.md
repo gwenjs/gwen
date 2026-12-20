@@ -2,6 +2,7 @@
 title: "@gwenjs/core"
 description: "Référence API pour @gwenjs/core."
 ---
+<!-- docs-check: guarded -->
 
 # @gwenjs/core
 
@@ -10,6 +11,11 @@ description: "Référence API pour @gwenjs/core."
 Moteur ECS principal, composants, systèmes, acteurs et hooks de cycle de vie du framework GWEN.
 
 ## Moteur
+
+**Utilisation :**
+```ts check
+import { createEngine, useEngine, createLogger } from "@gwenjs/core";
+```
 
 <!-- docs-check: guarded-section -->
 ### setupGwen(options)
@@ -316,6 +322,18 @@ const hookName: "CORE:HOOK_NAME_INVALID" = CoreErrorCodes.HOOK_NAME_INVALID;
 
 ## Systèmes
 
+**Utilisation :**
+```ts check
+import { defineSystem, onUpdate, onBeforeUpdate, onAfterUpdate, onRender } from "@gwenjs/core/system";
+import {
+  useQuery,
+  useService,
+  useWasmModule,
+  useComponentLookup,
+  useComponent,
+} from "@gwenjs/core/system";
+```
+
 <!-- docs-check: guarded-section -->
 ### defineSystem(setup)
 
@@ -599,6 +617,21 @@ export const HealthSystem = defineSystem(() => {
 ```
 
 ## Acteurs
+
+**Utilisation :**
+```ts check
+import { defineActor, onStart, onDestroy } from "@gwenjs/core/actor";
+import { onUpdate, onBeforeUpdate, onAfterUpdate, onRender } from "@gwenjs/core/system";
+import { definePrefab, useActor, usePrefab } from "@gwenjs/core/actor";
+import {
+  useTransform,
+  defineLayout,
+  useLayout,
+  placeActor,
+  placeGroup,
+  placePrefab,
+} from "@gwenjs/core/actor";
+```
 
 <!-- docs-check: guarded-section -->
 ### defineActor(prefab, factory)
@@ -1430,7 +1463,7 @@ export const BoxActor = defineActor(BoxPrefab, () => {
 
 **Exports :** `defineScene`, `useSystem`, `onEnter`, `onExit`, `onPreload`, `onTransitionEnter`, `onTransitionExit`, `useScenes`, `useOwnerScene`, `deny`, `redirect`
 
-```ts
+```ts check
 import { defineScene, useSystem, onEnter, onExit, onPreload } from '@gwenjs/core/scene'
 import { onTransitionEnter, onTransitionExit } from '@gwenjs/core/scene'
 import { useScenes, useOwnerScene, deny, redirect } from '@gwenjs/core/scene'
@@ -1733,8 +1766,11 @@ export const GameScene = defineScene("game", () => {
 ### useOwnerScene()
 
 **Signature:**
-```ts
-function useOwnerScene(): GwenSceneName | null
+```ts check
+import { useOwnerScene } from "@gwenjs/core/scene";
+import type { GwenSceneName } from "@gwenjs/schema";
+
+const check: () => GwenSceneName | null = useOwnerScene;
 ```
 
 **Description.** Retourne le nom de la scène qui possède le code en cours d'exécution, ou `null` hors de toute scène. Elle lit la portée courante : la factory de la scène, un système ou un acteur de la scène, ou un hook de frame de la scène. Elle ne lève dans aucun contexte.
@@ -1744,36 +1780,56 @@ function useOwnerScene(): GwenSceneName | null
 ### deny(message?)
 
 **Signature:**
-```ts
-function deny(message?: string): SceneGuardVerdict
+```ts check
+import { deny } from "@gwenjs/core/scene";
+import type { SceneGuardVerdict } from "@gwenjs/schema";
+
+const check: (message?: string) => SceneGuardVerdict = deny;
 ```
 
 **Description.** Le verdict de `canEnter` qui refuse la scène. La navigation se résout en `{ ok: false, reason: 'denied' }`, avec `message` quand il est donné.
 
 **Exemple:**
-```ts
-defineScene('boss', () => {}, {
-  canEnter: () => (keyOwned ? true : deny('The door is locked.')),
-})
+```ts check
+import { defineScene, deny } from "@gwenjs/core/scene";
+
+const keyOwned = false;
+
+defineScene("boss", () => {}, {
+  canEnter: () => (keyOwned ? true : deny("The door is locked.")),
+});
 ```
 
 ### redirect(scene, params?)
 
 **Signature:**
-```ts
-function redirect(scene: GwenSceneName, params?: Record<string, unknown>): SceneGuardVerdict
+```ts check
+import { redirect } from "@gwenjs/core/scene";
+import type { GwenSceneName, SceneGuardVerdict } from "@gwenjs/schema";
+
+const check: (scene: GwenSceneName, params?: Record<string, unknown>) => SceneGuardVerdict =
+  redirect;
 ```
 
 **Description.** Le verdict de `canEnter` qui entre dans `scene` avec `params` à la place, comme la requête le demandait. La garde de `scene` s'exécute d'abord. Une chaîne de plus de 8 redirections dans une navigation est rejetée avec `CORE:SCENE_GUARD_LOOP`.
 
 **Exemple:**
-```ts
-defineScene('shop', () => {}, {
-  canEnter: () => (loggedIn ? true : redirect('login')),
-})
+```ts check
+import { defineScene, redirect } from "@gwenjs/core/scene";
+
+const loggedIn = false;
+
+defineScene("shop", () => {}, {
+  canEnter: () => (loggedIn ? true : redirect("login")),
+});
 ```
 
 ## Utilitaires
+
+**Utilisation :**
+```ts check
+import { useTween, useSequence } from "@gwenjs/core/tween";
+```
 
 <!-- docs-check: guarded-section -->
 ### useTween(options)
@@ -1860,7 +1916,7 @@ Point d'entrée réservé à Node. L'importer déclare que le code tourne dans N
 **Exports :** `loadGwenModule`, `createEngine`, `setupGwen`. Types : `CoreVariant`, `InitWasmOptions`.
 
 **Utilisation :**
-```ts
+```ts check
 import { createEngine, loadGwenModule, setupGwen } from '@gwenjs/core/node'
 ```
 

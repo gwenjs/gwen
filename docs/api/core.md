@@ -2,6 +2,7 @@
 title: "@gwenjs/core"
 description: "API reference for @gwenjs/core."
 ---
+<!-- docs-check: guarded -->
 
 # @gwenjs/core API Reference
 
@@ -14,7 +15,7 @@ The flat import. Engine bootstrap, shared types, WASM utilities.
 **Key exports:** `createEngine`, `useEngine`, `GwenContextError`, `GwenPlugin` (type), `GwenEngine` (type), `GwenProvides` (type), `GwenRuntimeHooks` (type), `createLogger`, `setupGwen`.
 
 **Usage:**
-```ts
+```ts check
 import { createEngine, useEngine, createLogger } from '@gwenjs/core'
 ```
 
@@ -328,7 +329,7 @@ System definition and frame-loop composables.
 **Exports:** `defineSystem`, `onUpdate`, `onBeforeUpdate`, `onAfterUpdate`, `onRender`, `useQuery`, `useService`, `useWasmModule`, `useComponentLookup`, `useComponent`
 
 **Usage:**
-```ts
+```ts check
 import { defineSystem, onUpdate, onBeforeUpdate, onAfterUpdate, onRender } from '@gwenjs/core/system'
 import { useQuery, useService, useWasmModule, useComponentLookup, useComponent } from '@gwenjs/core/system'
 ```
@@ -628,7 +629,7 @@ Actor definition, instance lifecycle, and all actor composables.
 The frame phases `onUpdate`, `onBeforeUpdate`, `onAfterUpdate` and `onRender` are exported by `@gwenjs/core/system` only. They are valid in actors and in systems.
 
 **Usage:**
-```ts
+```ts check
 import { defineActor, onStart, onDestroy } from '@gwenjs/core/actor'
 import { onUpdate, onBeforeUpdate, onAfterUpdate, onRender } from '@gwenjs/core/system'
 import { definePrefab, useActor, usePrefab } from '@gwenjs/core/actor'
@@ -1476,7 +1477,7 @@ Scene definition and navigation.
 **Exports:** `defineScene`, `useSystem`, `onEnter`, `onExit`, `onPreload`, `onTransitionEnter`, `onTransitionExit`, `useScenes`, `useOwnerScene`, `deny`, `redirect`
 
 **Usage:**
-```ts
+```ts check
 import { defineScene, useSystem, onEnter, onExit, onPreload } from '@gwenjs/core/scene'
 import { onTransitionEnter, onTransitionExit } from '@gwenjs/core/scene'
 import { useScenes, useOwnerScene, deny, redirect } from '@gwenjs/core/scene'
@@ -1779,8 +1780,11 @@ export const GameScene = defineScene("game", () => {
 #### useOwnerScene()
 
 **Signature:**
-```ts
-function useOwnerScene(): GwenSceneName | null
+```ts check
+import { useOwnerScene } from "@gwenjs/core/scene";
+import type { GwenSceneName } from "@gwenjs/schema";
+
+const check: () => GwenSceneName | null = useOwnerScene;
 ```
 
 **Description.** Returns the name of the scene that owns the code that runs, or `null` outside any scene. It reads the current scope: the scene factory, a system or an actor of the scene, or a frame hook of it. It throws in no context.
@@ -1790,33 +1794,48 @@ function useOwnerScene(): GwenSceneName | null
 #### deny(message?)
 
 **Signature:**
-```ts
-function deny(message?: string): SceneGuardVerdict
+```ts check
+import { deny } from "@gwenjs/core/scene";
+import type { SceneGuardVerdict } from "@gwenjs/schema";
+
+const check: (message?: string) => SceneGuardVerdict = deny;
 ```
 
 **Description.** The `canEnter` verdict that refuses the scene. The navigation resolves `{ ok: false, reason: 'denied' }`, with `message` when one is given.
 
 **Example:**
-```ts
-defineScene('boss', () => {}, {
-  canEnter: () => (keyOwned ? true : deny('The door is locked.')),
-})
+```ts check
+import { defineScene, deny } from "@gwenjs/core/scene";
+
+const keyOwned = false;
+
+defineScene("boss", () => {}, {
+  canEnter: () => (keyOwned ? true : deny("The door is locked.")),
+});
 ```
 
 #### redirect(scene, params?)
 
 **Signature:**
-```ts
-function redirect(scene: GwenSceneName, params?: Record<string, unknown>): SceneGuardVerdict
+```ts check
+import { redirect } from "@gwenjs/core/scene";
+import type { GwenSceneName, SceneGuardVerdict } from "@gwenjs/schema";
+
+const check: (scene: GwenSceneName, params?: Record<string, unknown>) => SceneGuardVerdict =
+  redirect;
 ```
 
 **Description.** The `canEnter` verdict that enters `scene` with `params` instead, as the request asked. The guard of `scene` runs first. A chain of more than 8 redirects in one navigation rejects with `CORE:SCENE_GUARD_LOOP`.
 
 **Example:**
-```ts
-defineScene('shop', () => {}, {
-  canEnter: () => (loggedIn ? true : redirect('login')),
-})
+```ts check
+import { defineScene, redirect } from "@gwenjs/core/scene";
+
+const loggedIn = false;
+
+defineScene("shop", () => {}, {
+  canEnter: () => (loggedIn ? true : redirect("login")),
+});
 ```
 
 ## `@gwenjs/core/tween`
@@ -1826,7 +1845,7 @@ Tweens and tween sequences. Both composables need an active engine context.
 **Exports:** `useTween`, `useSequence`, and the easing functions (`linear`, `easeInQuad`, `spring`, …).
 
 **Usage:**
-```ts
+```ts check
 import { useTween, useSequence } from '@gwenjs/core/tween'
 ```
 
@@ -1915,7 +1934,7 @@ Node-only entry. Importing it declares that the code runs in Node. Nothing is sn
 **Exports:** `loadGwenModule`, `createEngine`, `setupGwen`. Types: `CoreVariant`, `InitWasmOptions`.
 
 **Usage:**
-```ts
+```ts check
 import { createEngine, loadGwenModule, setupGwen } from '@gwenjs/core/node'
 ```
 
