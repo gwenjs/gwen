@@ -129,17 +129,12 @@ describe("@gwenjs/physics2d module", () => {
     const entry = await import("@gwenjs/physics2d");
     const { GwenApp } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics2d/module");
-    const resolved = await resolveConfigOf({ modules: ["@gwenjs/physics2d"] });
+    const resolved = { ...(await resolveConfigOf({})), modules: [loaded.default] };
     const app = new GwenApp();
-    const declaration = await app
-      .setupModules(resolved, async (name) => {
-        if (name !== "@gwenjs/physics2d") throw new Error(`unexpected module ${name}`);
-        return loaded.default;
-      })
-      .then(
-        () => app.pluginDeclarations.find((item) => item.src === "@gwenjs/physics2d"),
-        () => undefined,
-      );
+    const declaration = await app.setupModules(resolved).then(
+      () => app.pluginDeclarations.find((item) => item.src === "@gwenjs/physics2d"),
+      () => undefined,
+    );
     expect(declaration?.export).toBe("Physics2DPlugin");
     expect(typeof entry.Physics2DPlugin).toBe("function");
   });

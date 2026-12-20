@@ -6,9 +6,9 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { GwenApp, resolveGwenConfig } from "@gwenjs/app/resolve";
-import type { GwenModule } from "@gwenjs/kit/module";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { build } from "../isolated-server.js";
+import { KIT_MODULE_IMPORT } from "../kit-module-url.js";
 import { gwenFeaturesPlugin } from "../../src/plugins/features.js";
 
 const FLAG = "__GWEN_OPT_FEATURE__";
@@ -23,36 +23,42 @@ const write = (rel: string, code: string): void => {
 beforeEach(() => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gwen-module-options-")));
   write("package.json", `{ "name": "game", "type": "module" }`);
-  write("gwen.config.ts", `export default { modules: ["@acme/opt"], localModulesDir: false };\n`);
-  write("node_modules/@acme/opt/package.json", `{ "name": "@acme/opt", "type": "module" }`);
+  write(
+    "gwen.config.ts",
+    `import opt from "@acme/opt/module";\nexport default { modules: [opt], localModulesDir: false };\n`,
+  );
+  write(
+    "node_modules/@acme/opt/package.json",
+    `{ "name": "@acme/opt", "type": "module", "exports": { ".": "./index.js", "./module": "./module.mjs" } }`,
+  );
   write("node_modules/@acme/opt/index.js", `export const use = () => 1;\n`);
+  write("node_modules/@acme/opt/module.mjs", OPT_MODULE_SOURCE);
 });
 afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-/** The rule on `use()` exists while the option `o` is not `false`. */
-const OPT_MODULE: GwenModule = {
+/** The module file: the rule on `use()` exists while the option `o` is not `false`. */
+const OPT_MODULE_SOURCE = `${KIT_MODULE_IMPORT}export default defineGwenModule({
   meta: { name: "@acme/opt", configKey: "opt" },
   defaults: { o: true },
   features(options) {
     if (options["o"] === false) return [];
-    return [{ name: "optFeature", flag: FLAG, uses: [{ import: "use", from: "@acme/opt" }] }];
+    return [{ name: "optFeature", flag: ${JSON.stringify(FLAG)}, uses: [{ import: "use", from: "@acme/opt" }] }];
   },
   setup() {},
-};
+});
+`;
 
 /** Builds `main.js` on the features of a `GwenApp` set up with the module. Gives the flag read. */
 async function flagOf(main: string): Promise<unknown> {
   write("main.js", main);
   const app = new GwenApp();
   const config = await resolveGwenConfig(root);
-  const failure: unknown = await app
-    .setupModules(config, async () => OPT_MODULE, { root })
-    .then(
-      () => undefined,
-      (error: unknown) => error,
-    );
+  const failure: unknown = await app.setupModules(config, undefined, { root }).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
   expect(failure).toBeUndefined();
   const outDir = path.join(root, `dist-${(run += 1)}`);
   await build({
