@@ -29,6 +29,10 @@ const RESERVED_KEYS = new Set([
 export interface LoadedModule {
   name: string;
   mod: GwenModule;
+  /** Position in `modules`. Absent for a local module. */
+  index?: number;
+  /** The options of the call, set only when the entry is a module value and not its name. */
+  options?: Readonly<Record<string, unknown>>;
 }
 interface ModuleRun {
   mod: GwenModule;
@@ -47,6 +51,43 @@ function configIssue(
   return { path, expected, received, owner, conflictsWith };
 }
 
+/** A module given twice in `modules`, when one of the two entries is a module value. */
+function twiceIssues(loaded: readonly LoadedModule[]): GwenConfigIssue[] {
+  const issues: GwenConfigIssue[] = [];
+  const first = new Map<string, LoadedModule>();
+  for (const entry of loaded) {
+    if (entry.index === undefined) continue;
+    const name = entry.mod.meta.name;
+    const before = first.get(name);
+    if (before === undefined) {
+      first.set(name, entry);
+    } else if (entry.options !== undefined || before.options !== undefined) {
+      issues.push(
+        configIssue(
+          `modules.${entry.index}`,
+          "a module listed once",
+          `"${name}" already at modules.${before.index}`,
+          "@gwenjs/app",
+        ),
+      );
+    }
+  }
+  return issues;
+}
+
+/** The defaults, each one replaced by the module value of `loaded` that has its name. */
+function replaceDefaults(
+  defaults: readonly LoadedModule[],
+  loaded: readonly LoadedModule[],
+): LoadedModule[] {
+  return defaults.map(
+    (row) =>
+      loaded.find(
+        (entry) => entry.options !== undefined && entry.mod.meta.name === row.mod.meta.name,
+      ) ?? row,
+  );
+}
+
 export function prepareModules(
   config: ResolvedGwenConfig,
   defaults: readonly LoadedModule[],
@@ -55,15 +96,13 @@ export function prepareModules(
   featureSources: readonly GwenModule[] = [],
 ) {
   const record = recordOf(config);
+  const slots = replaceDefaults(defaults, loaded);
   const all: LoadedModule[] = [
     ...BUILT_IN_MODULES.map((mod) => ({ name: mod.meta.name, mod })),
-    ...defaults,
+    ...slots,
     ...loaded,
   ];
-  const earlyMods = new Set<GwenModule>([
-    ...BUILT_IN_MODULES,
-    ...defaults.map((entry) => entry.mod),
-  ]);
+  const earlyMods = new Set<GwenModule>([...BUILT_IN_MODULES, ...slots.map((entry) => entry.mod)]);
   const owners = new Map<string, string>();
   for (const { mod } of all) {
     const key = mod.meta.configKey;
@@ -71,7 +110,7 @@ export function prepareModules(
   }
   const unique = [...new Map(all.map((entry) => [entry.mod.meta.name, entry.mod])).values()];
   // The options of every module are resolved first: a `features` function reads them.
-  const runIssues: GwenConfigIssue[] = [];
+  const runIssues: GwenConfigIssue[] = twiceIssues(loaded);
   const builtIn: ModuleRun[] = [];
   const users: ModuleRun[] = [];
   const seenNames = new Set<string>();
@@ -137,6 +176,9 @@ function resolveModuleRun(
   const { mod } = entry;
   const key = mod.meta.configKey;
   const defaults = mod.defaults ?? {};
+  if (entry.options !== undefined && entry.index !== undefined) {
+    return resolveValueRun(mod, entry.options, `modules.${entry.index}`, record, issues);
+  }
   const owned = key !== undefined && owners.get(key) === mod.meta.name;
   const user = owned ? record[key] : undefined;
   const defaultsRecord = isPlainRecord(defaults) ? defaults : {};
@@ -155,6 +197,41 @@ function resolveModuleRun(
           configIssue(path, item.expected, item.received, mod.meta.name, item.conflictsWith),
         );
       }
+    }
+  }
+  return { mod, options, label: mod.meta.name };
+}
+
+/** A module given as a value: its options are the ones of the call, over its defaults. */
+function resolveValueRun(
+  mod: GwenModule,
+  call: Readonly<Record<string, unknown>>,
+  path: string,
+  record: Record<string, unknown>,
+  issues: GwenConfigIssue[],
+): ModuleRun {
+  const key = mod.meta.configKey;
+  const defaults = mod.defaults ?? {};
+  const defaultsRecord = isPlainRecord(defaults) ? defaults : {};
+  const merged = mergeLayers(defaultsRecord, call);
+  const options = isPlainRecord(merged) ? merged : {};
+  if (key !== undefined && record[key] !== undefined) {
+    issues.push(
+      configIssue(
+        path,
+        `no top-level "${key}" section for a module given as a value`,
+        formatReceived(record[key]),
+        mod.meta.name,
+      ),
+    );
+  }
+  pushSerializable(merged, defaults, path, mod.meta.name, issues);
+  if (isPlainRecord(merged) && mod.validate) {
+    for (const item of mod.validate(merged)) {
+      const issuePath = item.path.length === 0 ? path : `${path}.${item.path}`;
+      issues.push(
+        configIssue(issuePath, item.expected, item.received, mod.meta.name, item.conflictsWith),
+      );
     }
   }
   return { mod, options, label: mod.meta.name };
