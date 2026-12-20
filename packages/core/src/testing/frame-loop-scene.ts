@@ -301,6 +301,14 @@ function entityCounts(variant: "light" | "physics2d"): readonly number[] {
   return FRAME_LOOP_ENTITY_COUNTS;
 }
 
+/**
+ * Measures the frame loop of the reference scene and writes one `GWEN_FRAME_LOOP` row per
+ * debug flag and entity count.
+ * @throws {GwenError} CORE:FRAME_LOOP_SLOTS_MISMATCH when `bulkSpawnWithTransforms` returns a
+ * slot count different from the entity count.
+ * @throws {GwenError} CORE:FRAME_LOOP_HANDLERS_MISMATCH when the reference system ran a number
+ * of frames different from the frames advanced, for example after `install` wrapped `handle.advance`.
+ */
 export async function measureFrameLoop(options: FrameLoopMeasureOptions): Promise<void> {
   const measuredKey = `${options.variant}:${options.copyFloor === true}`;
   if (measuredKeys.has(measuredKey)) return;
