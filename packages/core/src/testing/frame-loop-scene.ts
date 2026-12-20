@@ -16,13 +16,19 @@ import { statSync } from "node:fs";
 import { cpus } from "node:os";
 import path from "node:path";
 
-import { Types } from "@gwenjs/schema";
+import { GwenError, Types } from "@gwenjs/schema";
 import { defineComponent } from "../schema.js";
 import type { EngineFramePhaseMs } from "../engine/types/frame.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
 import { defineSystem, onRender, onUpdate, useQuery } from "../system/index.js";
 import { wasmArtifactPath } from "./wasm-artifacts.js";
 import { createRealEngine, type RealEngineHandle } from "./create-real-engine.js";
+
+/** Thrown by `measureFrameLoop`. */
+const FrameLoopErrorCodes = {
+  SLOTS_MISMATCH: "CORE:FRAME_LOOP_SLOTS_MISMATCH",
+  HANDLERS_MISMATCH: "CORE:FRAME_LOOP_HANDLERS_MISMATCH",
+} as const;
 
 /**
  * The scene components. Defined on the first measure and not at import: `@gwenjs/core/testing`
@@ -149,7 +155,16 @@ function spawnScene(handle: RealEngineHandle, n: number): FrameScene {
   }
   const slots = handle.bridge.bulkSpawnWithTransforms(positions, new Float32Array(n));
   if (slots.length !== n) {
-    throw new Error(`bulkSpawnWithTransforms returned ${slots.length} slots, expected ${n}`);
+    throw new GwenError(
+      FrameLoopErrorCodes.SLOTS_MISMATCH,
+      `bulkSpawnWithTransforms returned ${slots.length} slots, expected ${n}.`,
+      {
+        composable: "measureFrameLoop",
+        hint: __GWEN_DEV__
+          ? "Build the gwen-core wasm of this variant again, then run the bench once more."
+          : undefined,
+      },
+    );
   }
   const engine = handle.engine;
   const { Position, Velocity, Health, Enemy } = components();
@@ -228,8 +243,15 @@ async function samplePhases(handle: RealEngineHandle): Promise<EngineFramePhaseM
     }
   }
   if (updateFrames !== expected || renderFrames !== expected) {
-    throw new Error(
-      `frame handlers ran update=${updateFrames} render=${renderFrames}, expected ${expected}`,
+    throw new GwenError(
+      FrameLoopErrorCodes.HANDLERS_MISMATCH,
+      `frame handlers ran update=${updateFrames} render=${renderFrames}, expected ${expected}.`,
+      {
+        composable: "measureFrameLoop",
+        hint: __GWEN_DEV__
+          ? "Do not wrap or replace handle.advance in install: the reference system must run once per frame."
+          : undefined,
+      },
     );
   }
   return phases;

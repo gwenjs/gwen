@@ -38,7 +38,7 @@ describe("measureFrameLoop errors", () => {
       "`bulkSpawnWithTransforms returned ${slots.length} slots, expected ${n}.`",
     );
     expect(site).toContain('composable: "measureFrameLoop"');
-    expect(site).toContain(`hint: "${SLOTS_HINT}"`);
+    expect(site).toContain(`hint: __GWEN_DEV__ ? "${SLOTS_HINT}" : undefined`);
   });
 
   it("measureFrameLoop rejects with CORE:FRAME_LOOP_HANDLERS_MISMATCH when install doubles advance", async () => {
@@ -62,11 +62,13 @@ describe("measureFrameLoop errors", () => {
       if (!(error instanceof GwenError)) return;
       expect(error.code).toBe("CORE:FRAME_LOOP_HANDLERS_MISMATCH");
       expect(error.composable).toBe("measureFrameLoop");
-      expect(error.hint).toBe(HANDLERS_HINT);
+      // The hint is a dev-only text (`__GWEN_DEV__ ? … : undefined`).
+      expect(error.hint).toBe(__GWEN_DEV__ ? HANDLERS_HINT : undefined);
       expect(error.message).toContain(
         "[measureFrameLoop()] frame handlers ran update=28 render=28, expected 14.",
       );
-      expect(error.message).toContain(`Fix: ${HANDLERS_HINT}`);
+      if (__GWEN_DEV__) expect(error.message).toContain(`Fix: ${HANDLERS_HINT}`);
+      else expect(error.message).not.toContain("Fix:");
     } finally {
       if (previousCi === undefined) delete process.env.CI;
       else process.env.CI = previousCi;
