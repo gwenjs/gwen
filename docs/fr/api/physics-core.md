@@ -2,6 +2,7 @@
 title: "@gwenjs/physics-core"
 description: Types physiques partagés, masques de calques et lecture des événements de collision.
 ---
+<!-- docs-check: guarded -->
 
 # @gwenjs/physics-core
 

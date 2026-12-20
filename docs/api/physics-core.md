@@ -2,6 +2,7 @@
 title: "@gwenjs/physics-core"
 description: Shared physics types, layer masks and collision-event readers for both dimensions.
 ---
+<!-- docs-check: guarded -->
 
 # @gwenjs/physics-core
 
