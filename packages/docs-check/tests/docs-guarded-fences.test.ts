@@ -208,6 +208,12 @@ describe("guarded essentials fences", () => {
     expect(FOUND.problems).toEqual([]);
   });
 
+  it("the markers select the two physics2d api pages beside the essentials pages", () => {
+    const others = FOUND.pages.filter((file) => !/^docs\/(?:fr\/)?essentials\//.test(file));
+    expect([...others].sort()).toEqual([...SECTION_MARKED_FILES].sort());
+    expect(FOUND.problems).toEqual([]);
+  });
+
   it("physics2d: the markers select the 19 fences of five sections in EN and FR", () => {
     for (const file of SECTION_MARKED_FILES) {
       const lines = readFileSync(path.join(repoRoot, file), "utf8").split(/\r?\n/);
