@@ -530,6 +530,13 @@ describe("scanSource fixtures", () => {
     expect(linesOf(text, "packages/math/src/color.ts", "R1")).not.toEqual([]);
     expect(linesOf(text, "packages/math/src/color.ts", "R5")).not.toEqual([]);
   });
+  it("the real frame-loop-scene.ts holds no R1 finding", () => {
+    const file = "packages/core/src/testing/frame-loop-scene.ts";
+    const text = readFileSync(path.join(repoRoot, file), "utf8");
+    expect(linesOf(text, file, "R1")).toEqual([]);
+    // No file is exempt: a raw throw under the same path is flagged.
+    expect(linesOf('throw new Error("x");', file, "R1")).toEqual([1]);
+  });
   it("flags a code outside the allowed prefixes", () => {
     const text = 'const DemoErrorCodes = { BAD: "NOPE:NOT_ALLOWED" } as const;\n';
     expectLines(text, "R2", [1]);
