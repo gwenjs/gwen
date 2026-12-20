@@ -3,6 +3,8 @@ title: "@gwenjs/schema"
 description: "Référence API pour @gwenjs/schema."
 ---
 
+<!-- docs-check: guarded -->
+
 # @gwenjs/schema
 
 `pnpm add @gwenjs/schema`
@@ -14,8 +16,13 @@ Définitions de types partagées pour GWEN. Principalement utilisé en interne e
 ### GwenHookHandler
 
 **Signature:**
-```ts
+```ts check
+import type { GwenHookHandler as Engine } from "@gwenjs/schema"
+
 type GwenHookHandler = (...args: readonly unknown[]) => unknown
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const same: Equal<GwenHookHandler, Engine> = true
 ```
 
 **Description.** Gestionnaire de hook générique. Les arguments sont un `readonly unknown[]`. Le type de retour est `unknown`.
@@ -23,12 +30,18 @@ type GwenHookHandler = (...args: readonly unknown[]) => unknown
 ### DeepPartial\<T\>
 
 **Signature:**
-```ts
+```ts check
+import type { DeepPartial as Engine } from "@gwenjs/schema"
+
 type DeepPartial<T> = T extends object
   ? {
       [P in keyof T]?: DeepPartial<T[P]>;
     }
   : T
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Probe = { a: { b: number }; c: string[]; d: string }
+export const same: Equal<DeepPartial<Probe>, Engine<Probe>> = true
 ```
 
 **Description.** Quand `T` est un objet, chaque propriété est optionnelle et elle-même un `DeepPartial`. Sinon le type est `T`.
@@ -38,8 +51,13 @@ La configuration utilisateur est `GwenUserConfig` dans `@gwenjs/app` et `resolve
 ### GwenServiceKey
 
 **Signature :**
-```ts
+```ts check
+import type { GwenProvides, GwenServiceKey as Engine } from "@gwenjs/schema"
+
 type GwenServiceKey = keyof GwenProvides & string
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const same: Equal<GwenServiceKey, Engine> = true
 ```
 
 **Description.** Une clé de `GwenProvides`. Les clés de service n'ont pas de règle de nom, sauf le préfixe réservé `renderer:<name>`. Seule une valeur `RendererService` peut utiliser ce préfixe. Rien ne vérifie encore ce préfixe.
@@ -47,7 +65,11 @@ type GwenServiceKey = keyof GwenProvides & string
 ### GwenEngineServices
 
 **Signature :**
-```ts
+```ts check
+import type { GwenEngineServiceKey as EngineKey, GwenEngineServices as Engine } from "@gwenjs/schema"
+import type { GwenIntrospection, IGwenLogger } from "@gwenjs/schema"
+import type { TransformReader2D, TransformReader3D } from "@gwenjs/schema"
+
 interface GwenEngineServices {
   logger: IGwenLogger
   'transform:2d': TransformReader2D
@@ -55,11 +77,18 @@ interface GwenEngineServices {
   introspection: GwenIntrospection
 }
 type GwenEngineServiceKey = keyof GwenEngineServices & string
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+// The engine holds more keys, added by merging below: compare the keys listed here.
+export const same: Equal<Pick<Engine, keyof GwenEngineServices>, GwenEngineServices> = true
+export const keys: Equal<Extract<EngineKey, GwenEngineServiceKey>, GwenEngineServiceKey> = true
 ```
 
 **Description.** Les services que le moteur enregistre lui-même. `GwenProvides` étend cette interface : chaque clé est donc aussi un `GwenServiceKey`. Un plugin n'en déclare jamais dans `provides`. `GwenPluginServiceKey` est chaque `GwenServiceKey` qui n'est pas un `GwenEngineServiceKey`. `@gwenjs/core` ajoute `errors`, `wasm:bridge` et `memory` par fusion de déclaration. Seuls les paquets du framework l'augmentent :
 
-```ts
+```ts check
+import type { EngineErrorBus } from "@gwenjs/schema"
+
 declare module "@gwenjs/schema" {
   interface GwenEngineServices {
     errors: EngineErrorBus
@@ -105,8 +134,13 @@ Types seulement. Un package de chargement fournit `AssetsService` et étend `Ass
 
 **Signature :**
 
-```ts
+```ts check
+import type { AssetKind as Engine } from "@gwenjs/schema";
+
 type AssetKind = "image" | "audio" | "json" | (string & {});
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+export const same: Equal<AssetKind, Engine> = true;
 ```
 
 **Description.** Genres d'asset intégrés, plus toute autre chaîne qu'un chargeur nomme. `"image"`, `"audio"` et `"json"` sont les genres intégrés. Un genre personnalisé est n'importe quelle autre chaîne.
@@ -115,12 +149,18 @@ type AssetKind = "image" | "audio" | "json" | (string & {});
 
 **Signature :**
 
-```ts
+```ts check
+import type { AssetKind, AssetRef as Engine } from "@gwenjs/schema";
+
 interface AssetRef<K extends AssetKind = AssetKind> {
   readonly kind: K;
   readonly key: string;
   readonly url: string;
 }
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+export const sameDefault: Equal<AssetRef, Engine> = true;
+export const sameImage: Equal<AssetRef<"image">, Engine<"image">> = true;
 ```
 
 **Description.** Handle d'un asset. `K` est le genre. Un renderer ou une scène détient la référence. Le chargeur qui possède les octets étend le côté valeur.
@@ -129,17 +169,24 @@ interface AssetRef<K extends AssetKind = AssetKind> {
 
 **Signature :**
 
-```ts
+```ts check
+import type { AssetValueMap as Engine } from "@gwenjs/schema";
+
 interface AssetValueMap {
   image: ImageBitmap | HTMLImageElement;
   audio: AudioBuffer;
   json: unknown;
 }
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+// The engine map also holds `mesh`, which the loader example below adds.
+export const same: Equal<Pick<Engine, keyof AssetValueMap>, AssetValueMap> = true;
+export const keys: Equal<keyof AssetValueMap, Exclude<keyof Engine, "mesh">> = true;
 ```
 
 **Description.** Associe un genre à la valeur qu'un chargeur renvoie. Un chargeur étend cette interface par fusion de déclaration sur `"@gwenjs/schema"`.
 
-```ts
+```ts check
 declare module "@gwenjs/schema" {
   interface AssetValueMap {
     mesh: { vertices: Float32Array };
@@ -151,8 +198,15 @@ declare module "@gwenjs/schema" {
 
 **Signature :**
 
-```ts
+```ts check
+import type { AssetKind, AssetValue as Engine, AssetValueMap } from "@gwenjs/schema";
+
 type AssetValue<K extends AssetKind> = K extends keyof AssetValueMap ? AssetValueMap[K] : unknown;
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+export const builtIn: Equal<AssetValue<"image">, Engine<"image">> = true;
+export const loaded: Equal<AssetValue<"mesh">, Engine<"mesh">> = true;
+export const fallback: Equal<AssetValue<"other">, Engine<"other">> = true;
 ```
 
 **Description.** Valeur chargée du genre `K`. Un genre qu'aucun chargeur n'a déclaré se lit comme `unknown`. Une augmentation de `AssetValueMap` l'affine.

@@ -3,13 +3,15 @@ title: "@gwenjs/math"
 description: Utilitaires mathématiques purs pour le développement de jeux — vecteurs, quaternions, couleurs, ressorts et scalaires.
 ---
 
+<!-- docs-check: guarded -->
+
 # @gwenjs/math
 
 `pnpm add @gwenjs/math`
 
 Utilitaires mathématiques purs pour le développement de jeux. Toutes les fonctions sont tree-shakeable — importez uniquement ce dont vous avez besoin.
 
-```ts
+```ts check
 import { lerp, clamp, vec3Add, quatSlerp, damp, stepSpring1D } from '@gwenjs/math'
 ```
 
@@ -19,31 +21,50 @@ import { lerp, clamp, vec3Add, quatSlerp, damp, stepSpring1D } from '@gwenjs/mat
 
 ### Vec2 / Vec3 / Vec4
 
-```ts
+```ts check
+import type { Vec2 as EngineVec2, Vec3 as EngineVec3, Vec4 as EngineVec4 } from '@gwenjs/math'
+
 interface Vec2 { x: number; y: number }
 interface Vec3 { x: number; y: number; z: number }
 interface Vec4 { x: number; y: number; z: number; w: number }
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const vec2: Equal<Vec2, EngineVec2> = true
+export const vec3: Equal<Vec3, EngineVec3> = true
+export const vec4: Equal<Vec4, EngineVec4> = true
 ```
 
 ### Quat
 
 Quaternion unitaire représentant une rotation 3D. Identité : `{ x: 0, y: 0, z: 0, w: 1 }`.
 
-```ts
+```ts check
+import type { Quat as EngineQuat } from '@gwenjs/math'
+
 interface Quat { x: number; y: number; z: number; w: number }
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const quat: Equal<Quat, EngineQuat> = true
 ```
 
 ### Color
 
 Couleur RGBA avec chaque canal dans `[0, 1]`.
 
-```ts
+```ts check
+import type { Color as EngineColor } from '@gwenjs/math'
+
 interface Color { r: number; g: number; b: number; a: number }
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const color: Equal<Color, EngineColor> = true
 ```
 
 ### Types Spring
 
-```ts
+```ts check
+import type { SpringState1D as EngineSpringState1D, SpringState2D as EngineSpringState2D, SpringState3D as EngineSpringState3D, SpringOptions as EngineSpringOptions } from '@gwenjs/math'
+
 interface SpringState1D { value: number; velocity: number }
 interface SpringState2D { x: number; y: number; vx: number; vy: number }
 interface SpringState3D { x: number; y: number; z: number; vx: number; vy: number; vz: number }
@@ -52,6 +73,12 @@ interface SpringOptions {
   stiffness: number  // constante de raideur k — plus élevée = plus réactif
   damping: number    // 2 * sqrt(stiffness) = critique (sans dépassement)
 }
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const springstate1d: Equal<SpringState1D, EngineSpringState1D> = true
+export const springstate2d: Equal<SpringState2D, EngineSpringState2D> = true
+export const springstate3d: Equal<SpringState3D, EngineSpringState3D> = true
+export const springoptions: Equal<SpringOptions, EngineSpringOptions> = true
 ```
 
 ---
@@ -81,7 +108,9 @@ interface SpringOptions {
 | `smoothstep(edge0, edge1, x)` | Courbe cubique douce — 0 à `edge0`, 1 à `edge1` |
 | `smootherstep(edge0, edge1, x)` | Courbe quintique (continuité C²) |
 
-```ts
+```ts check
+import { lerp, inverseLerp, remap, smoothstep } from '@gwenjs/math'
+
 lerp(0, 100, 0.5)              // 50
 inverseLerp(0, 100, 25)        // 0.25
 remap(0.5, 0, 1, -10, 10)     // 0
@@ -155,15 +184,19 @@ export const CameraDamp = defineSystem(() => {
 
 Les ressorts produisent des animations physiquement réalistes qui peuvent dépasser la cible, contrairement à `damp`. Utilisez les variantes **mutantes** (`stepSpring*`) dans les boucles de jeu pour éviter les allocations.
 
-```ts
+```ts check
 import { makeSpring1D, stepSpring1D, criticalOpts } from '@gwenjs/math'
+import { defineSystem, onUpdate } from '@gwenjs/core/system'
 
-const opts  = criticalOpts(200) // stiffness=200, sans dépassement
-const state = makeSpring1D(0)   // démarre à 0
+export const SpringFollow = defineSystem(() => {
+  const opts  = criticalOpts(200) // stiffness=200, sans dépassement
+  const state = makeSpring1D(0)   // démarre à 0
+  const position = { x: 0, y: 0, z: 0 }
 
-onUpdate((dt) => {
-  stepSpring1D(state, 100, opts, dt) // anime vers 100
-  transform.setPosition(state.value, 0, 0)
+  onUpdate((dt) => {
+    stepSpring1D(state, 100, opts, dt) // anime vers 100
+    position.x = state.value
+  })
 })
 ```
 
@@ -199,7 +232,9 @@ onUpdate((dt) => {
 | `bouncyOpts(stiffness, ratio?)` | Oscillations | `ratio` < 1, défaut `0.4` |
 | `sluggishOpts(stiffness, ratio?)` | Retour lent | `ratio` > 1, défaut `1.5` |
 
-```ts
+```ts check
+import { criticalOpts, bouncyOpts, sluggishOpts } from '@gwenjs/math'
+
 const snappy   = criticalOpts(400)
 const bouncy   = bouncyOpts(200)    // ~40% critique
 const sluggish = sluggishOpts(50)   // ~150% critique
@@ -364,7 +399,7 @@ Les quaternions unitaires représentent des rotations 3D. Convention : `(x, y, z
 | `quatToEuler(q)` | Extrait les angles d'Euler en `Vec3` (radians, ordre YXZ) |
 | `quatEquals(a, b, epsilon?)` | `true` si les deux représentent la même rotation |
 
-```ts
+```ts check
 import { quatFromEuler, quatSlerp, degToRad } from '@gwenjs/math'
 
 const from = quatFromEuler(0, 0, 0)
@@ -401,7 +436,7 @@ Tous les canaux sont dans `[0, 1]` (espace linéaire).
 | `colorPremultiply(c)` | Prémultiplie l'alpha dans les canaux RGB (pour WebGL) |
 | `colorClamp(c)` | Limite tous les canaux à `[0, 1]` |
 
-```ts
+```ts check
 import { colorFromHex, colorLerp, colorFromHSL } from '@gwenjs/math'
 
 const rouge  = colorFromHex('#ff0000')
