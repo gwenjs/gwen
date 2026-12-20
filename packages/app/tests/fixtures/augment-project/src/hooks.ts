@@ -8,7 +8,4 @@ declare module "@gwenjs/schema" {
   interface GwenProvides {
     "fixture:svc": { n: number };
   }
-  interface GwenModuleOptions {
-    fixture?: { level: number };
-  }
 }

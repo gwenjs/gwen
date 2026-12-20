@@ -700,7 +700,6 @@ test("D2 deps-graph and kit package tests hold no kit-to-core scan", () => {
   assert.match(body, /ownerDirs\.includes\(source\.dir\)/);
   assert.match(body, /SCHEMA_CONTRACTS/);
   assert.match(body, /KIT_CONTRACTS/);
-  assert.match(body, /GwenModuleOptions/);
 
   const kit = readFileSync(join(root, "packages/kit/tests/package-deps.test.ts"), "utf8");
   assert.equal(kit.includes("coreImportStatements"), false);

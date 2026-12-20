@@ -860,7 +860,6 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "GwenModule",
     "GwenModuleDefinition",
     "GwenModuleFeature",
-    "GwenModuleOptions",
     "GwenOverlaySceneName",
     "GwenPlugin",
     "GwenPluginEngine",

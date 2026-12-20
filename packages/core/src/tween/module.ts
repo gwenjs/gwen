@@ -1,13 +1,6 @@
 import { defineGwenModule } from "@gwenjs/kit/module";
 import type { TweenPluginOptions } from "./engine-plugin.js";
 
-declare module "@gwenjs/schema" {
-  interface GwenModuleOptions {
-    /** Options for the built-in tween system. */
-    tween?: TweenPluginOptions;
-  }
-}
-
 export default defineGwenModule<TweenPluginOptions>({
   meta: { name: "@gwenjs/core:tween", configKey: "tween" },
   defaults: { poolSize: 256 },
