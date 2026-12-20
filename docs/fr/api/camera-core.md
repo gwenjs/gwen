@@ -3,6 +3,8 @@ title: '@gwenjs/camera-core'
 description: Système de caméra ECS — composants, pipeline CameraSystem, verbes moteur, stores annexes et hooks moteur.
 ---
 
+<!-- docs-check: guarded -->
+
 # `@gwenjs/camera-core`
 
 Système de caméra ECS bas niveau partagé par `@gwenjs/camera2d` et `@gwenjs/camera3d`. Fournit
@@ -19,7 +21,6 @@ et `CameraCorePlugin`.
 pnpm add @gwenjs/camera-core
 ```
 
-<!-- docs-check: guarded-section -->
 ## Démarrage rapide
 
 ```ts check
@@ -62,7 +63,6 @@ export default defineConfig({
 })
 ```
 
-<!-- docs-check: guarded-section -->
 ## Composants ECS
 
 | Composant | Rôle |
@@ -196,7 +196,6 @@ Limites :
 - À un pitch de base d'exactement ±PI/2, yaw et roll ne se distinguent plus. Les angles poussés peuvent répartir la rotation autrement que `Camera.rotX/Y/Z` ; l'orientation et la matrice de vue sont les mêmes.
 - Un `CameraShake` ajouté à la main sans les champs d'angle ne fait pas tourner la caméra. Ajoutez-le par `addCameraShake` ou par un prefab.
 
-<!-- docs-check: guarded-section -->
 ## Verbes moteur
 
 `setCameraViewport`, `getCameraViewport`, `setCameraPath`, `getCameraPath`, `clearCameraPath`, `addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow` et `getCameraFollow` sont sur la racine du package. Chacun prend le moteur et l'id d'entité caméra. Les cinq verbes de viewport et de chemin lisent ou écrivent les stores de ce moteur via `getCameraStores` ; `CameraSystem` et `useCamera` utilisent ces mêmes stores. Les deux verbes de shake écrivent le composant `CameraShake` et ne touchent pas aux stores. Les trois verbes de suivi écrivent le composant `FollowTarget` (voir [Suivi de cible](#suivi-de-cible)). `getCameraPath` renvoie l'objet stocké. `CameraSystem` ajoute à `elapsed` dessus. `setCameraPath` lève `CameraEmptyPathError` (`CAMERA:EMPTY_PATH`) quand `waypoints` est vide. `setCameraViewport` ne fait qu'enregistrer l'id. Il ne vérifie pas que le viewport existe, comme `setViewport`.
@@ -239,7 +238,6 @@ addCameraShake(engine, camId, 0.6, { decay: 2, maxAngle: { roll: 0.1 } })
 clearCameraShake(engine, camId)
 ```
 
-<!-- docs-check: guarded-section -->
 ## Suivi de cible
 
 Une caméra qui porte un `FollowTarget` lit sa cible via un lecteur par moteur, et `CameraSystem` utilise le même que celui renvoyé par `getCameraTargetReader(engine)`. Tout ce qui a besoin de la pose d'une entité suivie (un look-at, un marqueur de HUD) partage sa ref suivie.
@@ -381,7 +379,11 @@ Les chaînes et les objets complexes ne peuvent pas être stockés dans les buff
 | `camera:switch` | `{ viewportId: string, from: EntityId, to: EntityId }` | La caméra active change d'une entité à une autre |
 | `camera:follow-lost` | `{ cameraId: EntityId, targetId: EntityId, reason: "destroyed" \| "no-transform" \| "dormant" }` | Une caméra perd la cible qu'elle suit, une seule fois ; la caméra garde sa dernière position (voir [Suivi de cible](#suivi-de-cible)) |
 
-```ts
+```ts check
+import type { GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+
 engine.hooks.hook('camera:activate', ({ viewportId, entityId }) => {
   console.log(`caméra ${entityId} active sur ${viewportId}`)
 })
@@ -421,7 +423,7 @@ l'emporte. À priorité égale, la dernière entité ayant poussé son état gag
 
 ## Construire un handle de caméra personnalisé
 
-```ts
+```ts check
 import { CameraCorePlugin, Camera } from '@gwenjs/camera-core'
 import { useCameraManager } from '@gwenjs/renderer-core'
 import { defineSystem, onUpdate } from '@gwenjs/core/system'
@@ -440,17 +442,21 @@ const MyRenderSystem = defineSystem('MyRenderSystem', () => {
 
 ## Codes d'erreur
 
-```ts
-const CameraErrorCodes = {
-  VIEWPORT_NOT_FOUND:   'CAMERA:VIEWPORT_NOT_FOUND',
-  EMPTY_PATH:           'CAMERA:EMPTY_PATH',
-  INVALID_SHAKE_OPTIONS: 'CAMERA:INVALID_SHAKE_OPTIONS',
-  FOLLOW_TARGET_DEAD:   'CAMERA:FOLLOW_TARGET_DEAD',
+```ts check
+import { CameraErrorCodes } from '@gwenjs/camera-core'
+
+export const listed = {
+  VIEWPORT_NOT_FOUND: 'CAMERA:VIEWPORT_NOT_FOUND',
+  EMPTY_PATH: 'CAMERA:EMPTY_PATH',
+  FOLLOW_TARGET_DEAD: 'CAMERA:FOLLOW_TARGET_DEAD',
   FOLLOW_TARGET_DORMANT: 'CAMERA:FOLLOW_TARGET_DORMANT',
   FOLLOW_TARGET_NO_TRANSFORM: 'CAMERA:FOLLOW_TARGET_NO_TRANSFORM',
   INVALID_FOLLOW_OPTIONS: 'CAMERA:INVALID_FOLLOW_OPTIONS',
-  NOT_A_CAMERA:         'CAMERA:NOT_A_CAMERA',
+  INVALID_SHAKE_OPTIONS: 'CAMERA:INVALID_SHAKE_OPTIONS',
+  INVALID_CLOCK: 'CAMERA:INVALID_CLOCK', // build dev seulement, un `clock` qui n'est ni "sim" ni "real"
+  FEATURE_DISABLED: 'CAMERA:FEATURE_DISABLED', // build dev seulement, `clock: "real"` avec `cameraRealClock` désactivé
+  NOT_A_CAMERA: 'CAMERA:NOT_A_CAMERA',
   PERSPECTIVE_FALLBACK: 'CAMERA:PERSPECTIVE_FALLBACK', // warn uniquement, jamais levé
-  PRIORITY_CONFLICT:    'CAMERA:PRIORITY_CONFLICT',    // warn uniquement, jamais levé
-}
+  PRIORITY_CONFLICT: 'CAMERA:PRIORITY_CONFLICT', // warn uniquement, jamais levé
+} satisfies typeof CameraErrorCodes
 ```
