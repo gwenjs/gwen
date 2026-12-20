@@ -17,21 +17,6 @@ import type { GwenPluginRequires, GwenServiceKey } from "./plugin.js";
 import type { GwenFeatureName, GwenModuleFeature } from "./features.js";
 import type { GwenSourceTransform } from "./source-transform.js";
 
-/**
- * Augmentable module options merged into `defineConfig`.
- * Each module package adds its key through declaration merging.
- *
- * @example
- * ```typescript
- * declare module "@gwenjs/schema" {
- *   interface GwenModuleOptions {
- *     physics2d?: { gravity?: { x?: number; y?: number } }
- *   }
- * }
- * ```
- */
-export interface GwenModuleOptions {}
-
 // ─── AutoImport ───────────────────────────────────────────────────────────────
 
 /**

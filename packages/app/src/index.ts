@@ -28,7 +28,6 @@ export { GwenAppConfigError } from "./config-error";
 export type {
   GwenUserConfig,
   ResolvedGwenConfig,
-  GwenModuleOptions,
   GwenModuleEntry,
   /** Re-exported for convenience — build hooks live in kit but are surfaced here. */
   GwenBuildHooks,

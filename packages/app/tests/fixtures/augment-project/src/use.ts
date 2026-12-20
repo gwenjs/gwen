@@ -1,5 +1,6 @@
 import { defineConfig } from "@gwenjs/app";
 import { createEngine } from "@gwenjs/core";
+import fixture from "./module";
 
 export async function useAugmentedContracts(): Promise<number> {
   const engine = await createEngine();
@@ -8,7 +9,7 @@ export async function useAugmentedContracts(): Promise<number> {
     const x: number = s;
     return x;
   });
-  defineConfig({ fixture: { level: 1 } });
+  defineConfig({ modules: [fixture({ level: 1 })] });
   defineConfig({});
   return n;
 }

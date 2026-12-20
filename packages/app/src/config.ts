@@ -14,13 +14,7 @@ import { isModuleEntryValue } from "./module-entry-value";
 import { isPlainRecord, mergeLayers, recordOf } from "./merge";
 import type { GwenUserConfig, ResolvedGwenConfig } from "./types";
 
-export type {
-  GwenModuleOptions,
-  GwenModuleEntry,
-  GwenUserConfig,
-  ResolvedGwenConfig,
-  GwenBuildHooks,
-} from "./types";
+export type { GwenModuleEntry, GwenUserConfig, ResolvedGwenConfig, GwenBuildHooks } from "./types";
 
 const CONFIG_FILE: unique symbol = Symbol("@gwenjs/app/configFile");
 

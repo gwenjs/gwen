@@ -8,10 +8,10 @@
 import type { GwenBuildHooks, GwenModuleBare, GwenModuleCall } from "@gwenjs/kit/module";
 import type { GwenEngineConfig, GwenFeaturesConfig } from "@gwenjs/schema";
 import type {
-  GwenModuleOptions,
   GwenSceneName,
   GwenLogLevel,
   PluginDeclaration,
+  ViewportRegion,
 } from "@gwenjs/schema";
 
 export type { GwenBuildHooks } from "@gwenjs/kit/module";
@@ -44,23 +44,6 @@ export interface GwenLoggerConfig {
   minLevel?: GwenLogLevel;
 }
 
-// ─── GwenModuleOptions (augmentable) ─────────────────────────────────────────
-
-/**
- * Augmented by each module package to add typed options.
- *
- * @example Adding physics2d options
- * ```typescript
- * // In @gwenjs/physics2d:
- * declare module '@gwenjs/schema' {
- *   interface GwenModuleOptions {
- *     physics2d: { gravity?: { x?: number; y?: number } }
- *   }
- * }
- * ```
- */
-export type { GwenModuleOptions } from "@gwenjs/schema";
-
 /**
  * A module entry in `gwen.config.ts`: the npm package name of the module, the call of a module
  * (`myModule({ level: 2 })`), or the module itself (`myModule`, no options).
@@ -78,7 +61,8 @@ export type GwenModuleEntry = string | GwenModuleCall | GwenModuleBare;
 /**
  * The full GWEN framework configuration shape.
  *
- * Module-specific options are typed via {@link GwenModuleOptions} declaration merging.
+ * Module options go through the call of a module, `modules: [physics2d({ ... })]`: the config holds
+ * no section per module.
  *
  * @example
  * ```typescript
@@ -91,13 +75,32 @@ export type GwenModuleEntry = string | GwenModuleCall | GwenModuleBare;
  * })
  * ```
  */
-export interface GwenUserConfig extends GwenModuleOptions {
+export interface GwenUserConfig {
   /**
    * List of modules to activate. Each entry is the npm package name, the call of a module, or the
    * module itself — see {@link GwenModuleEntry}. A string entry takes its options from a top-level
-   * key, see {@link GwenModuleOptions}.
+   * key named by the `configKey` of its module.
    */
   modules?: GwenModuleEntry[];
+
+  /**
+   * Static viewport declarations — normalized [0–1] screen regions. The key is reserved by the
+   * app: the default `@gwenjs/renderer-core` module reads it, and this type needs no import of
+   * that package.
+   *
+   * `RenderHostPlugin` registers them when it is installed.
+   * If absent, a default fullscreen `'main'` viewport is created automatically.
+   *
+   * @example
+   * ```ts
+   * // Split-screen
+   * viewports: {
+   *   p1: { x: 0,   y: 0, width: 0.5, height: 1 },
+   *   p2: { x: 0.5, y: 0, width: 0.5, height: 1 },
+   * }
+   * ```
+   */
+  viewports?: Record<string, ViewportRegion>;
 
   /** Core engine configuration. Omitted fields keep the engine defaults. */
   engine?: Partial<GwenEngineConfig>;

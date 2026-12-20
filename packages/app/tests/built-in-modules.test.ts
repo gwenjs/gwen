@@ -32,11 +32,10 @@ describe("GwenApp.setupModules — built-in modules", () => {
 
   it("forwards tween poolSize to TweenPlugin via configKey", async () => {
     const app = new GwenApp();
-    await app.setupModules(
-      resolveLoadedConfig({
-        tween: { poolSize: 512 },
-      }),
-    );
+    // A module section is no key of `GwenUserConfig` any more. A config file still carries one for
+    // a string entry until step D3 rejects them, so this value reaches `resolveLoadedConfig` unchecked.
+    const user = { modules: [], tween: { poolSize: 512 } };
+    await app.setupModules(resolveLoadedConfig(user));
 
     expect(app.pluginDeclarations).toContainEqual({
       src: "@gwenjs/core/bootstrap",

@@ -63,7 +63,6 @@ const AUGMENTED_CONTRACTS = new Set([
   "GwenRuntimeHooks",
   "GwenProvides",
   "GwenEngineServices",
-  "GwenModuleOptions",
   "GwenPrefabExtensions",
   "GwenSceneExtensions",
   "GwenUIExtensions",
@@ -828,8 +827,7 @@ function scanR9(): Hit[] {
       for (const name of ref.names) {
         const foreignContract =
           pkg === "@gwenjs/core" && (SCHEMA_CONTRACTS.has(name) || KIT_CONTRACTS.has(name));
-        const foreignOptions = pkg === "@gwenjs/app" && name === "GwenModuleOptions";
-        if (foreignContract || foreignOptions) {
+        if (foreignContract) {
           out.add("R9", source.file, `${name} from "${ref.specifier}"`);
         }
       }

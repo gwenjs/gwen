@@ -79,7 +79,7 @@ export default defineConfig({
 
 Values: `GwenAppConfigError`, `defineConfig`, `defineGwenModule`, `generateScenesDts`, `writeScenesDts`
 
-Types: `AutoImport`, `GwenBuildHooks`, `GwenKit`, `GwenModule`, `GwenModuleDefinition`, `GwenModuleEntry`, `GwenModuleOptions`, `GwenUserConfig`, `ResolvedGwenConfig`
+Types: `AutoImport`, `GwenBuildHooks`, `GwenKit`, `GwenModule`, `GwenModuleDefinition`, `GwenModuleEntry`, `GwenUserConfig`, `ResolvedGwenConfig`
 
 <!-- readme-exports:end -->
 
@@ -89,6 +89,6 @@ Types: `AutoImport`, `GwenBuildHooks`, `GwenKit`, `GwenModule`, `GwenModuleDefin
 
 Values: `AppErrorCodes`, `GwenApp`, `GwenAppConfigError`, `GwenConfigLoadError`, `inferModuleName`, `loadRawGwenConfig`, `resolveCoreBuild`, `resolveGwenConfig`, `resolveModuleEntry`, `scanLocalModuleFiles`
 
-Types: `CoreBuildDeclaration`, `CoreBuildResolution`, `GwenBuildHooks`, `GwenModuleEntry`, `GwenModuleOptions`, `GwenUserConfig`, `RawGwenConfig`, `ResolvedGwenConfig`
+Types: `CoreBuildDeclaration`, `CoreBuildResolution`, `GwenBuildHooks`, `GwenModuleEntry`, `GwenUserConfig`, `RawGwenConfig`, `ResolvedGwenConfig`
 
 <!-- readme-exports:end -->

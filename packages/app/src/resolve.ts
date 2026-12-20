@@ -19,13 +19,7 @@ export { AppErrorCodes } from "./error-codes";
 export { GwenAppConfigError } from "./config-error";
 export { loadRawGwenConfig, GwenConfigLoadError } from "./config-loader";
 export type { RawGwenConfig } from "./config-loader";
-export type {
-  GwenUserConfig,
-  ResolvedGwenConfig,
-  GwenModuleOptions,
-  GwenModuleEntry,
-  GwenBuildHooks,
-} from "./types";
+export type { GwenUserConfig, ResolvedGwenConfig, GwenModuleEntry, GwenBuildHooks } from "./types";
 export { GwenApp } from "./app";
 export { inferModuleName, scanLocalModuleFiles } from "./local-modules";
 export { resolveCoreBuild } from "./core-build";

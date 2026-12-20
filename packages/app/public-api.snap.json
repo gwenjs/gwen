@@ -14,7 +14,6 @@
       "GwenModule",
       "GwenModuleDefinition",
       "GwenModuleEntry",
-      "GwenModuleOptions",
       "GwenUserConfig",
       "ResolvedGwenConfig"
     ]
@@ -37,7 +36,6 @@
       "CoreBuildResolution",
       "GwenBuildHooks",
       "GwenModuleEntry",
-      "GwenModuleOptions",
       "GwenUserConfig",
       "RawGwenConfig",
       "ResolvedGwenConfig"

@@ -38,8 +38,9 @@ export function generateAutoImportsDts(entries: AutoImport[]): string {
 
 /**
  * Generates `default-modules.d.ts`: a type import of each default module, so the project
- * program holds their `GwenModuleOptions` blocks (`tween`, `viewports`, `screen`) and
- * `defineConfig` types those keys. The app imports none of these packages itself.
+ * program holds the declarations of the default modules (their `GwenProvides` keys and call
+ * types) without an explicit import in `gwen.config.ts`. The app imports none of these
+ * packages itself.
  */
 export function generateDefaultModulesDts(): string {
   return [
