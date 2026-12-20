@@ -1,5 +1,5 @@
 // packages/core/src/scene/index.ts
-// Scope: scene definition only. The router is re-exported by `../scene-entry.ts`.
+// Scope: scene definition only. The scene runtime is re-exported by `../scene-entry.ts`.
 // Actor, prefab, layout, and emit exports live in @gwenjs/core/actor.
 export { defineScene } from "./runtime/define-scene";
 export { deny, redirect } from "./runtime/scene-guard";

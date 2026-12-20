@@ -101,7 +101,7 @@ async function flagsOf(
 const MAIN = `export { report } from "./engine/flags.js";\n`;
 const AUDIO = `import { playSound } from "@gwenjs/audio";\n`;
 const CAMERA = `import { useCamera } from "@gwenjs/camera2d";\n`;
-const OVERLAY = `import { defineScene } from "@gwenjs/core/scene";\nexport const Pause = defineScene("Pause", () => {}, { overlay: true });\n`;
+const OVERLAY = `import { defineScene } from "@gwenjs/core/scene";\nexport const Pause = defineScene("Pause", () => {}, { overlay: "modal" });\n`;
 
 describe("gwen:features — module rules in a build", { timeout: TIMEOUT }, () => {
   it("G7 a module flag follows its rule, own package turns nothing on", async () => {
