@@ -465,17 +465,17 @@ Plugins often need to expose composables — functions like `useSprite()` or `us
 
 ### `onCleanup` — the right lifecycle primitive
 
-When writing a composable, use `onCleanup` from `@gwenjs/core` instead of `onDestroy` from `@gwenjs/core/actor`.
+When writing a composable, call `getCurrentScope()?.onCleanup(fn)` with `getCurrentScope` from `@gwenjs/kit` instead of `onDestroy` from `@gwenjs/core/actor`. A kit plugin depends on `@gwenjs/kit`, not on `@gwenjs/core`.
 
 ```ts
-// ✅ CORRECT — works in actors and any other context that establishes a cleanup scope
-import { onCleanup } from '@gwenjs/core'
+// ✅ CORRECT — works in actors, scenes, plugins and any other context that opens a scope
+import { getCurrentScope } from '@gwenjs/kit'
 import { useService } from '@gwenjs/core/system'
 
 export function useParticles(opts?: { layer?: string }): ParticleHandle {
   const service = useService('renderer:particles')
   const handle = service.allocateHandle(opts?.layer ?? 'game')
-  onCleanup(() => handle.destroy())   // runs whenever the surrounding scope ends
+  getCurrentScope()?.onCleanup(() => handle.destroy())   // runs whenever the surrounding scope ends
   return handle
 }
 ```
@@ -494,22 +494,23 @@ export function useParticles(): ParticleHandle {
 
 ### How `onCleanup` works
 
-`onCleanup` registers a callback on the active GwenScope when one is current. In a plugin `setup()`, that plugin scope runs the callbacks in LIFO order on `engine.unuse(name)` and on `engine.stop()`. Outside a GwenScope, `onCleanup` uses the stack established by `withCleanup`.
+`getCurrentScope()?.onCleanup(fn)` registers `fn` on the active GwenScope. In a plugin `setup()`, that plugin scope runs the callbacks in LIFO order on `engine.unuse(name)` and on `engine.stop()`. `getCurrentScope()` is `null` outside a scope, so the optional call registers nothing there and the cleanup never runs.
 
 | Scope | Cleanup trigger |
 |---|---|
 | `defineActor()` factory | Actor despawned |
 | `definePlugin()` setup | On `engine.unuse(name)` or `engine.stop()` (LIFO) |
+| `defineScene()` factory | The scene is left (`replace`, `back()`, `close` of an overlay) or at `engine.stop()` |
 | `withCleanup(() => { ... })` | Manual `dispose()` call |
 
 If a cleanup of an actor or plugin scope throws, the other cleanups still run, and so does the rest of the dispose. The first error is rethrown (a plugin reports it as a teardown error, an actor despawn rethrows it). Later errors are logged, not rethrown. A `withCleanup` disposer follows the same rule: it runs every cleanup in LIFO order, then rethrows the first error and logs the later ones under the tag `withCleanup`.
 
-If no cleanup context is active, `onCleanup` is a **silent no-op** — safe to call unconditionally.
+`onCleanup` from `#gwen/core` is the strict form. Outside a scope or a `withCleanup` block it throws `CORE:OUTSIDE_CLEANUP_CONTEXT`. Use it when a missing scope is a bug, and `getCurrentScope()?.onCleanup(fn)` when the composable may run without one.
 
 ### Composable pattern for plugin authors
 
 ```ts
-import { onCleanup } from '@gwenjs/core'
+import { getCurrentScope } from '@gwenjs/kit'
 import { useService } from '@gwenjs/core/system'
 import type { MyHandle } from './types.js'
 
@@ -517,13 +518,13 @@ import type { MyHandle } from './types.js'
  * Acquires a resource from MyPlugin and releases it automatically
  * when the enclosing scope ends (actor despawn, scene exit, etc.).
  *
- * Must be called inside a cleanup context: `defineActor()`, `definePlugin()`,
- * or any scope wrapped with `withCleanup`.
+ * Call it inside a scope: `defineActor()`, `defineScene()` or `definePlugin()`.
+ * Outside a scope `getCurrentScope()` is `null` and the release never runs.
  */
 export function useMyResource(id: string): MyHandle {
   const service = useService('my-plugin')
   const handle = service.acquire(id)
-  onCleanup(() => handle.release())
+  getCurrentScope()?.onCleanup(() => handle.release())
   return handle
 }
 ```
@@ -542,7 +543,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 A plugin `setup()` already runs in a plugin scope. `onCleanup` there runs on `engine.unuse(name)` and `engine.stop()`, in LIFO order, without `withCleanup`. Use `withCleanup` only outside a GwenScope:
 
 ```ts
-import { withCleanup, onCleanup } from '@gwenjs/core'
+import { withCleanup, onCleanup } from '#gwen/core'
 
 const [handle, dispose] = withCleanup(() => {
   const h = service.acquire('my-resource')
@@ -670,6 +671,34 @@ export const MyPlugin = definePlugin(() => ({
 ```
 
 Call them before the first `await` in `setup()`. After an `await`, or outside a scope, they throw `GwenContextError` with code `CORE:OUTSIDE_ENGINE_CONTEXT`. Capture the logger in a variable and use it from the closure.
+
+## Scene options
+
+A plugin adds its own keys to the options of a scene by declaration merging on `GwenSceneOptions` from `@gwenjs/schema`. Game code then writes them in the third argument, `defineScene(name, factory, { ... })`, and the plugin reads them from `entry.options` in the `scene:stack` hook. A key core already declares cannot be redeclared with another type (TS2717).
+
+```ts
+import { definePlugin } from '@gwenjs/kit/plugin'
+
+declare module '@gwenjs/schema' {
+  interface GwenSceneOptions {
+    /** On a modal overlay: dim the scenes it covers. */
+    readonly dimCovered?: boolean
+  }
+}
+
+export const DimPlugin = definePlugin(() => ({
+  name: 'dim-covered',
+  setup(engine) {
+    engine.hooks.hook('scene:stack', (_names, entries) => {
+      for (const entry of entries) {
+        if (entry.kind !== 'scene' && entry.options.dimCovered === true) {
+          // Dim the scenes this overlay covers.
+        }
+      }
+    })
+  },
+}))
+```
 
 ## In Practice
 

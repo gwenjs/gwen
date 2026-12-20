@@ -200,7 +200,7 @@ export type MyTechRendererService = ReturnType<typeof MyTechRenderer>
 Then in the composable:
 
 ```ts
-import { onCleanup } from '@gwenjs/core'
+import { getCurrentScope } from '@gwenjs/kit'
 import { useService } from '@gwenjs/core/system'
 import type { MyTechHandle, MyTechRendererService } from './mytech-renderer-service.js'
 
@@ -213,7 +213,7 @@ declare module '@gwenjs/schema' {
 export function useMyTechObject(layerName: string, key: string): MyTechHandle {
   const service = useService('renderer:mytech')
   const handle = service.allocateHandle(layerName, key)
-  onCleanup(() => handle.destroy())
+  getCurrentScope()?.onCleanup(() => handle.destroy())
   return handle
 }
 ```
