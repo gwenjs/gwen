@@ -365,7 +365,7 @@ export interface GwenPluginRequirement {
  * Runtime plugin contract for GWEN.
  *
  * Implemented by `definePlugin()` factories in `@gwenjs/kit` and by
- * built-in internal plugins (actor system, scene router, tween pool, etc.)
+ * built-in internal plugins (actor system, scene runtime, tween pool, etc.)
  * in `@gwenjs/core`.
  *
  * **Lifecycle:**
