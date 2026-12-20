@@ -333,16 +333,25 @@ function useWasmModule<K extends keyof GwenWasmModules>(name: K): WasmModuleHand
 
 **Returns:** `WasmModuleHandle<GwenWasmModules[K]>` — the WASM module handle.
 
+<!-- docs-check: guarded-section -->
 #### useComponentLookup(def)
 
 **Signature:**
-```ts
-function useComponentLookup<D extends ComponentDef>(def: D): ComponentLookup<D>
+```ts check
+import {
+  useComponentLookup,
+  type ChunkColumns,
+  type ComponentDef,
+  type ComponentLookup,
+} from "@gwenjs/core/system";
 
-interface ComponentLookup<D extends ComponentDef> {
-  locate(index: number, generation: number): number
-  readonly columns: ChunkColumns<D>
-}
+const check: <D extends ComponentDef>(def: D) => ComponentLookup<D> = useComponentLookup;
+
+type Shape<D extends ComponentDef> = {
+  locate(index: number, generation: number): number;
+  readonly columns: ChunkColumns<D>;
+};
+const same = <D extends ComponentDef>(lookup: ComponentLookup<D>): Shape<D> => lookup;
 ```
 
 **Description.** Resolves an entity reference (a `Types.entity` field) to a row of `def`, with no allocation. `locate(index, generation)` returns the row of the awake entity inside its chunk, or `-1` for a destroyed entity, an old generation, an entity without the component, a dormant entity, an index past `engine.maxEntities` and the NULL reference. `columns` holds the column views of the chunk of the last `locate` that found a row: read it right after `locate` and do not keep it across the next `locate`. A `locate` that returns `-1` leaves `columns` as it was. In a dev build, reading `columns` throws `CORE:COMPONENT_LOOKUP_STALE` after a structural change since the last `locate` that found a row (see [CORE:COMPONENT_LOOKUP_STALE](/api/errors#core-component-lookup-stale) for what counts). A `locate` that rebuilds the index can detach views taken before it: take `chunk.get(Def)` again after it, as the example does. One index per engine and component serves every lookup of that component. See the [systems guide](/essentials/systems#following-another-entity-with-usecomponentlookup).
@@ -357,22 +366,34 @@ interface ComponentLookup<D extends ComponentDef> {
 **Throws:** `CORE:OUTSIDE_ENGINE_CONTEXT` if called outside an engine context. `lookup.columns` throws `CORE:COMPONENT_LOOKUP_STALE` in dev.
 
 **Example:**
-```ts
-defineSystem(() => {
-  const followers = useQuery([Follower, Position])
-  const lookup = useComponentLookup(Position)
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineSystem, onUpdate, useComponentLookup, useQuery } from "@gwenjs/core/system";
+
+const Position = defineComponent({
+  name: "DocsApiLookupPos",
+  schema: { x: Types.f32, y: Types.f32 },
+});
+const Follower = defineComponent({
+  name: "DocsApiLookupFollower",
+  schema: { target: Types.entity },
+});
+
+export const FollowSystem = defineSystem(() => {
+  const followers = useQuery([Follower, Position]);
+  const lookup = useComponentLookup(Position);
   onUpdate(() => {
     for (const chunk of followers) {
       for (let row = 0; row < chunk.count; row++) {
-        const refs = chunk.get(Follower).target
-        const at = lookup.locate(refs.index[row] ?? 4294967295, refs.generation[row] ?? 4294967295)
-        if (at < 0) continue
-        const pos = chunk.get(Position)
-        pos.x[row] = lookup.columns.x[at] ?? 0
+        const refs = chunk.get(Follower).target;
+        const at = lookup.locate(refs.index[row] ?? 4294967295, refs.generation[row] ?? 4294967295);
+        if (at < 0) continue;
+        const pos = chunk.get(Position);
+        pos.x[row] = lookup.columns.x[at] ?? 0;
       }
     }
-  })
-})
+  });
+});
 ```
 
 #### useComponent(def) / useComponent(entityId, def)
@@ -516,42 +537,64 @@ export const SpawnSystem = defineSystem(() => {
 
 Register the actor with `engine.use(EnemyActor.plugin)` before the scene runs. `spawn()` inside a `defineScene()` factory throws `CORE:ACTOR_PLUGIN_NOT_READY`. The system above is the call that type-checks.
 
+<!-- docs-check: guarded-section -->
 #### useActor(ActorDef)
 
 **Signature:**
-```ts
-function useActor<Props, PublicAPI>(def: ActorDefinition<Props, PublicAPI>): ActorHandle<Props, PublicAPI>
+```ts check
+import { useActor, type ActorDefinition, type ActorHandle } from "@gwenjs/core/actor";
+
+const check: <Props, PublicAPI>(
+  def: ActorDefinition<Props, PublicAPI>,
+) => ActorHandle<Props, PublicAPI> & (PublicAPI extends void ? unknown : PublicAPI) = useActor;
 ```
 
 **Description.** Returns a typed handle for spawning, despawning, and accessing instances of an actor. Must be called during the setup phase of a system or actor (not inside lifecycle callbacks).
 
-**Returns:** `ActorHandle` — object with `spawn`, `despawn`, `despawnAll`, `count`, `get`, `getAll`, `spawnOnce`. Implements `Iterable<PublicAPI>` — supports `for...of` directly.
+**Returns:** `ActorHandle` — object with `spawn`, `despawn`, `despawnAll`, `count`, `get`, `getAll`, `spawnOnce`. Implements `Iterable<PublicAPI>` — supports `for...of` directly. It also carries the methods of the public API, so `useActor(def).takeDamage(10)` calls the public API of the first live instance.
 
+<!-- docs-check: guarded-section -->
 #### useActorQuery(def, query)
 
 **Signature:**
-```ts
-function useActorQuery<P, A>(
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { useActorQuery, type ActorDefinition } from "@gwenjs/core/actor";
+
+const check: <P, A>(
   def: ActorDefinition<P, A>,
   query: Iterable<{ readonly id: EntityId }>,
-): Iterable<A>
+) => Iterable<A> = useActorQuery;
 ```
 
 **Description.** Returns a lazy iterable over the public APIs of actor instances whose underlying entity is present in `query`. Re-evaluated on every `for...of` — reflects the live ECS state at iteration time. No intermediate array is allocated.
 
 Pair with `useQuery` from `@gwenjs/core/system` to filter by component:
 
-```ts
-defineSystem(() => {
-  const inRange = useQuery([InRangeTag])
-  const nearby = useActorQuery(EnemyActor, inRange.each())
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab, useActorQuery } from "@gwenjs/core/actor";
+import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
+
+const InRangeTag = defineComponent({
+  name: "DocsApiQueryInRange",
+  schema: { tag: Types.u32 },
+});
+const EnemyPrefab = definePrefab([{ def: InRangeTag, defaults: { tag: 1 } }]);
+const EnemyActor = defineActor(EnemyPrefab, () => ({
+  takeDamage: (n: number) => n,
+}));
+
+export const RangeSystem = defineSystem(() => {
+  const inRange = useQuery([InRangeTag]);
+  const nearby = useActorQuery(EnemyActor, inRange.each());
 
   onUpdate(() => {
     for (const enemy of nearby) {
-      enemy.takeDamage(10)
+      enemy.takeDamage(10);
     }
-  })
-})
+  });
+});
 ```
 
 **Parameters:**
@@ -568,21 +611,45 @@ defineSystem(() => {
 `useActorQuery` lives in `@gwenjs/core/actor` and does not depend on the system layer. Accepting `query.each()` keeps the two layers decoupled and makes the function composable with any iterable that exposes an `id`.
 :::
 
+<!-- docs-check: guarded-section -->
 #### usePrefab(PrefabDef)
 
 **Signature:**
-```ts
-function usePrefab(def: PrefabDef): () => Entity
+```ts check
+import {
+  usePrefab,
+  type PrefabDefinition,
+  type PrefabHandle,
+} from "@gwenjs/core/actor";
+import type { ComponentDef } from "@gwenjs/core/system";
+
+const check: <E extends readonly ComponentDef[]>(prefabDef: PrefabDefinition<E>) => PrefabHandle<E> =
+  usePrefab;
 ```
 
-**Description.** Returns a spawn function for a prefab.
+**Description.** Returns a handle that spawns and despawns the entities of a prefab, without any actor behaviour. `spawn(overrides?)` creates an entity, adds the components of the prefab with their defaults merged with the `overrides`, and returns its `EntityId`. `despawn(id)` destroys an entity. Call it during setup, inside an engine context.
 
-**Returns:** `() => Entity` — function to spawn the prefab.
+**Returns:** `PrefabHandle` — object with `spawn(overrides?)` and `despawn(id)`.
+
+**Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `usePrefab`, when no engine context is active.
 
 **Example:**
-```ts
-const spawnBullet = usePrefab(BulletPrefab);
-const bullet = spawnBullet();
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { definePrefab, usePrefab } from "@gwenjs/core/actor";
+import { defineSystem } from "@gwenjs/core/system";
+
+const Position = defineComponent({
+  name: "DocsApiPrefabPos",
+  schema: { x: Types.f32, y: Types.f32 },
+});
+const BulletPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
+
+export const FireSystem = defineSystem(() => {
+  const bullets = usePrefab(BulletPrefab);
+  const bullet = bullets.spawn({ x: 10 });
+  bullets.despawn(bullet);
+});
 ```
 
 #### placeActor(actorDef, options?)
