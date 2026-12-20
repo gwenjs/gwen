@@ -1,4 +1,4 @@
-import type { GwenModule } from "@gwenjs/kit/module";
+import type { AnyGwenModule } from "@gwenjs/kit/module";
 import { formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
 import { BUILT_IN_MODULES } from "./built-in-modules";
 import { readConfigFile, type ResolvedGwenConfig } from "./config";
@@ -28,14 +28,14 @@ const RESERVED_KEYS = new Set([
 
 export interface LoadedModule {
   name: string;
-  mod: GwenModule;
+  mod: AnyGwenModule;
   /** Position in `modules`. Absent for a local module. */
   index?: number;
   /** The options of the call, set only when the entry is a module value and not its name. */
   options?: Readonly<Record<string, unknown>>;
 }
 interface ModuleRun {
-  mod: GwenModule;
+  mod: AnyGwenModule;
   options: Record<string, unknown>;
   label: string;
 }
@@ -93,7 +93,7 @@ export function prepareModules(
   defaults: readonly LoadedModule[],
   loaded: readonly LoadedModule[],
   features: FeatureRegistry,
-  featureSources: readonly GwenModule[] = [],
+  featureSources: readonly AnyGwenModule[] = [],
 ) {
   const record = recordOf(config);
   const slots = replaceDefaults(defaults, loaded);
@@ -102,7 +102,10 @@ export function prepareModules(
     ...slots,
     ...loaded,
   ];
-  const earlyMods = new Set<GwenModule>([...BUILT_IN_MODULES, ...slots.map((entry) => entry.mod)]);
+  const earlyMods = new Set<AnyGwenModule>([
+    ...BUILT_IN_MODULES,
+    ...slots.map((entry) => entry.mod),
+  ]);
   // `owners` serves the conflict check. Only the default modules a value does not replace read a
   // section of the config: `sections` holds their keys, and any other top-level key is unknown.
   const reads = (entry: LoadedModule): boolean =>
@@ -212,7 +215,7 @@ function resolveModuleRun(
 
 /** A module given as a value: its options are the ones of the call, over its defaults. */
 function resolveValueRun(
-  mod: GwenModule,
+  mod: AnyGwenModule,
   call: Readonly<Record<string, unknown>>,
   path: string,
   issues: GwenConfigIssue[],

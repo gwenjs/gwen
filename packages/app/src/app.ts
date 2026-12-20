@@ -12,7 +12,7 @@ import { type AutoImport, type VitePlugin, type ViteUserConfig } from "@gwenjs/k
 import {
   type GwenBuildHooks,
   type GwenKit,
-  type GwenModule,
+  type AnyGwenModule,
   type GwenSourceTransform,
 } from "@gwenjs/kit/module";
 import { createHooks } from "hookable";
@@ -215,7 +215,7 @@ export class GwenApp {
    */
   async setupModules(
     config: ResolvedGwenConfig,
-    _moduleLoader?: (name: string) => Promise<GwenModule>,
+    _moduleLoader?: (name: string) => Promise<AnyGwenModule>,
     options?: { root?: string },
   ): Promise<void> {
     const root = options?.root ?? process.cwd();
@@ -236,7 +236,7 @@ export class GwenApp {
           );
           const explicit = loadedMod.meta?.name;
           const name = typeof explicit === "string" && explicit !== "" ? explicit : inferred;
-          const named: GwenModule = { ...loadedMod, meta: { ...loadedMod.meta, name } };
+          const named: AnyGwenModule = { ...loadedMod, meta: { ...loadedMod.meta, name } };
           loaded.push({ name: named.meta.name, mod: named });
         }
       }
@@ -495,7 +495,7 @@ export class GwenApp {
 
   private async runSetup(
     resolved: Readonly<ResolvedGwenConfig>,
-    mod: GwenModule,
+    mod: AnyGwenModule,
     options: Record<string, unknown>,
     label: string,
   ) {

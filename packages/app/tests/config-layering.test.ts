@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { defineGwenModule, type GwenModule } from "@gwenjs/kit/module";
+import { defineGwenModule, type AnyGwenModule } from "@gwenjs/kit/module";
 import { checkEngineConfig, ENGINE_DEFAULTS, formatReceived } from "@gwenjs/schema";
 import type { GwenConfigIssue, PluginDeclaration } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
@@ -47,10 +47,10 @@ async function load(source: string, env?: string): Promise<unknown> {
 function missing(name: string): never {
   throw new Error(`missing ${name}`);
 }
-async function boot(source: string, registry: Record<string, GwenModule>): Promise<unknown> {
+async function boot(source: string, registry: Record<string, AnyGwenModule>): Promise<unknown> {
   const loaded = await load(source);
   if (failure(loaded).code !== undefined) return loaded;
-  const open = async (name: string): Promise<GwenModule> => registry[name] ?? missing(name);
+  const open = async (name: string): Promise<AnyGwenModule> => registry[name] ?? missing(name);
   return settle(new GwenApp().setupModules(loaded as ResolvedGwenConfig, open));
 }
 /** Resolves a config of module values and runs `setupModules`; resolves to the error, if any. */
@@ -62,7 +62,7 @@ async function run(modules: GwenModuleEntry[], extra: object = {}): Promise<unkn
     })(),
   );
 }
-const moduleOf = (name: string, configKey: string, extra: Partial<GwenModule> = {}) =>
+const moduleOf = (name: string, configKey: string, extra: Partial<AnyGwenModule> = {}) =>
   defineGwenModule({ meta: { name, configKey }, setup() {}, ...extra });
 const declaring = (name: string, build: string) =>
   defineGwenModule({ meta: { name, coreBuild: { id: build } }, setup() {} });

@@ -33,7 +33,7 @@ export type {
   GwenSourceTransform,
 } from "@gwenjs/schema";
 
-import type { GwenModuleDefinition } from "@gwenjs/schema";
+import type { AnyGwenModule, GwenModuleDefinition } from "@gwenjs/schema";
 import { toModuleFactory, type GwenModuleFactory } from "./module/factory.js";
 import { GwenModuleDefinitionError } from "./module-errors.js";
 
@@ -70,7 +70,7 @@ function nameAccepted(rawName: unknown): boolean {
 export function validateGwenModule(
   def: unknown,
   fallbackName?: string,
-): asserts def is GwenModuleDefinition {
+): asserts def is AnyGwenModule {
   const record = isModuleRecord(def) ? def : {};
   const meta = record["meta"];
   const metaRecord = isObjectRecord(meta) ? meta : undefined;

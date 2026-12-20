@@ -14,8 +14,8 @@ declare module "virtual:gwen/local-plugins" {
 }
 
 declare module "virtual:gwen/local-modules" {
-  import type { GwenModule } from "@gwenjs/schema";
+  import type { AnyGwenModule } from "@gwenjs/schema";
 
   /** Module definitions found in `src/modules/`, with names inferred from filenames. */
-  export const modules: GwenModule[];
+  export const modules: AnyGwenModule[];
 }

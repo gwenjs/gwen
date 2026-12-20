@@ -312,7 +312,7 @@ export interface GwenKit {
  * bivariantly, as `setup` of {@link GwenModuleDefinition} is, so `GwenModule<{ o: boolean }>`
  * assigns to `GwenModule`.
  */
-export type GwenModuleFeaturesFn<Options extends object = Record<string, unknown>> = {
+export type GwenModuleFeaturesFn<Options extends object = Record<string, never>> = {
   bivarianceHack(options: Options): readonly GwenModuleFeature[];
 }["bivarianceHack"];
 
@@ -338,7 +338,7 @@ export type GwenModuleFeaturesFn<Options extends object = Record<string, unknown
  * ```
  *
  */
-export interface GwenModuleDefinition<Options extends object = Record<string, unknown>> {
+export interface GwenModuleDefinition<Options extends object = Record<string, never>> {
   /** Module metadata. */
   meta: {
     /** Full npm package name, e.g. `'@gwenjs/physics2d'`. */
@@ -406,5 +406,12 @@ export interface GwenModuleDefinition<Options extends object = Record<string, un
  *
  * @template Options - The typed options shape this module accepts.
  */
-export type GwenModule<Options extends object = Record<string, unknown>> =
+export type GwenModule<Options extends object = Record<string, never>> =
   GwenModuleDefinition<Options>;
+
+/**
+ * Any module, whatever its options: the erased type of a module that is loaded, listed or stored
+ * without its options type. `GwenModule<{ o: boolean }>` assigns to it with no cast, since
+ * `setup`, `validate` and `features` take their options bivariantly.
+ */
+export type AnyGwenModule = GwenModule<Record<string, unknown>>;

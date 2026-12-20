@@ -377,6 +377,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "usePerfMark",
   ],
   "@gwenjs/kit/module": [
+    "AnyGwenModule",
     "GwenAstArgument",
     "GwenAstNode",
     "GwenBaseConfig",
@@ -765,6 +766,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "runSurfacePluginConformance",
   ],
   "@gwenjs/schema": [
+    "AnyGwenModule",
     "AssetKind",
     "AssetRef",
     "AssetValue",

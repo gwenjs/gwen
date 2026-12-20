@@ -14,7 +14,7 @@ import {
   resolveModuleEntry,
   type ResolvedGwenConfig,
 } from "@gwenjs/app/resolve";
-import type { GwenFeaturesConfig, PluginDeclaration, GwenModule } from "@gwenjs/schema";
+import type { GwenFeaturesConfig, PluginDeclaration, AnyGwenModule } from "@gwenjs/schema";
 import type { AutoImport, ViteUserConfig } from "@gwenjs/kit";
 import {
   gwenLocalPluginsPlugin,
@@ -206,10 +206,10 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
     // @gwenjs/app lives in the pnpm store with only its own deps visible.
     // Load each user module from its `./module` export in the project's node_modules.
-    const moduleLoader = async (name: string): Promise<GwenModule> => {
+    const moduleLoader = async (name: string): Promise<AnyGwenModule> => {
       const entry = resolveModuleEntry(root, name);
       const mod = (await import(pathToFileURL(entry).href)) as Record<string, unknown>; // boundary: a dynamic import of a user path is typed any, read as a record of its exports
-      return (mod.default ?? mod) as GwenModule; // boundary: the loader contract returns a GwenModule, but the default export (or the namespace) of a user module has no static type
+      return (mod.default ?? mod) as AnyGwenModule; // boundary: the loader contract returns an AnyGwenModule, but the default export (or the namespace) of a user module has no static type
     };
 
     await app.setupModules(gwenConfig, moduleLoader, { root });

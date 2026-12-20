@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineGwenModule, GwenModuleDefinitionError } from "@gwenjs/kit/module";
-import type { GwenModule } from "@gwenjs/kit/module";
+import type { AnyGwenModule } from "@gwenjs/kit/module";
 import type { AutoImport } from "@gwenjs/kit";
 import { GwenError } from "@gwenjs/schema";
 import type { GwenKit, GwenSourceTransform } from "@gwenjs/schema";
@@ -28,7 +28,9 @@ import { addPluginUnchecked, addSourceTransformUnchecked } from "./support/bad-i
  *
  * @param registry - Map from module name to module definition.
  */
-function makeLoader(registry: Record<string, GwenModule>): (name: string) => Promise<GwenModule> {
+function makeLoader(
+  registry: Record<string, AnyGwenModule>,
+): (name: string) => Promise<AnyGwenModule> {
   return async (name: string) => {
     const mod = registry[name];
     if (!mod) throw new Error(`[test] Unknown module: ${name}`);
@@ -50,7 +52,7 @@ const TWEEN_DECLARATION = {
 
 async function runModule(
   name: string,
-  setup: GwenModule["setup"],
+  setup: AnyGwenModule["setup"],
 ): Promise<{ app: GwenApp; caught: unknown }> {
   const mod = defineGwenModule({ meta: { name }, setup });
   const app = new GwenApp();
@@ -321,7 +323,7 @@ describe("GwenApp.setupModules — a module runs once", () => {
   });
 
   it("a built-in module listed in modules runs setup once", async () => {
-    const tween: GwenModule = TweenModule;
+    const tween: AnyGwenModule = TweenModule;
     let calls = 0;
     const previous = tween.setup;
     tween.setup = (options, kit) => {
@@ -1251,7 +1253,7 @@ describe("GwenApp.setupModules — source transforms", () => {
   }
 
   async function runModules(
-    entries: ReadonlyArray<{ name: string; setup: GwenModule["setup"] }>,
+    entries: ReadonlyArray<{ name: string; setup: AnyGwenModule["setup"] }>,
   ): Promise<{ app: GwenApp; caught: unknown }> {
     const mods = entries.map((entry) =>
       defineGwenModule({ meta: { name: entry.name }, setup: entry.setup }),

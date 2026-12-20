@@ -173,7 +173,7 @@ import type { GwenKit, GwenModule } from '@gwenjs/kit/module'
 
 **Signature:**
 ```ts
-function defineGwenModule<Options extends object = Record<string, unknown>>(
+function defineGwenModule<Options extends object = Record<string, never>>(
   definition: GwenModuleDefinition<Options>
 ): GwenModule<Options>
 ```
@@ -213,7 +213,7 @@ export default defineGwenModule<{ volume?: number }>({
 #### GwenModuleDefinition
 
 ```ts
-interface GwenModuleDefinition<Options extends object = Record<string, unknown>> {
+interface GwenModuleDefinition<Options extends object = Record<string, never>> {
   meta: {
     name: string
     configKey?: string

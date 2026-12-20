@@ -1,4 +1,4 @@
-import type { GwenModule } from "@gwenjs/schema";
+import type { AnyGwenModule } from "@gwenjs/schema";
 
 export default {
   meta: { name: "@gwenjs/core:scene" },
@@ -20,4 +20,4 @@ export default {
       { name: "useZones", from: "@gwenjs/core/zone" },
     ]);
   },
-} satisfies GwenModule;
+} satisfies AnyGwenModule;

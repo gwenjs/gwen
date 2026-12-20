@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { defineGwenModule, type GwenModule } from "@gwenjs/kit/module";
+import { defineGwenModule, type AnyGwenModule } from "@gwenjs/kit/module";
 import * as resolveEntry from "@gwenjs/app/resolve";
 
 const appDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-function declaring(name: string, build?: string): { mod: GwenModule } {
+function declaring(name: string, build?: string): { mod: AnyGwenModule } {
   if (build === undefined) return { mod: defineGwenModule({ meta: { name }, setup: () => {} }) };
   return {
     mod: defineGwenModule({ meta: { name, coreBuild: { id: build } }, setup: () => {} }),

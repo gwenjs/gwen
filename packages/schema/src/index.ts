@@ -261,6 +261,7 @@ export type {
   GwenKit,
   GwenModuleDefinition,
   GwenModule,
+  AnyGwenModule,
   PluginDeclaration,
 } from "./module";
 

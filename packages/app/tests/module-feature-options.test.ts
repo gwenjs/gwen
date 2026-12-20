@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { defineGwenModule } from "@gwenjs/kit/module";
-import type { GwenModule } from "@gwenjs/kit/module";
+import type { AnyGwenModule } from "@gwenjs/kit/module";
 import type { GwenConfigIssue } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import { GwenAppConfigError } from "../src/config-error.js";
@@ -23,7 +23,7 @@ const RULE = { import: "use", from: "@acme/opt" };
 
 /** A module with the config key `opt` and the default options `{ o: true, n: 1 }`. */
 function optModule(features: unknown) {
-  const base: GwenModule = moduleWithFeaturesUnchecked("@acme/opt", features);
+  const base: AnyGwenModule = moduleWithFeaturesUnchecked("@acme/opt", features);
   return defineGwenModule<{ o: boolean; n: number }>({
     ...base,
     meta: { name: "@acme/opt", configKey: "opt" },

@@ -3,7 +3,7 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
-import { validateGwenModule, type GwenModule } from "@gwenjs/kit/module";
+import { validateGwenModule, type AnyGwenModule } from "@gwenjs/kit/module";
 import { AppErrorCodes, causeText } from "./error-codes";
 import type { FrameworkProviderTable } from "./framework-providers";
 
@@ -35,7 +35,7 @@ export function packageLoadError(name: string, cause: unknown, missingPackage: b
  * Loads a default module from `@gwenjs/app`, not from the project root.
  * The specifier is a package subpath the app lists as a dependency.
  */
-export async function loadDefaultModule(specifier: string): Promise<GwenModule> {
+export async function loadDefaultModule(specifier: string): Promise<AnyGwenModule> {
   let value: unknown;
   try {
     value = await import(/* @vite-ignore */ specifier);
@@ -54,7 +54,7 @@ export async function loadDefaultModule(specifier: string): Promise<GwenModule> 
  * Loads the module of each framework provider row that names one. The build reads their
  * `features`; their `setup` never runs. Rows keep the order of the table.
  */
-export function loadProviderModules(table: FrameworkProviderTable): Promise<GwenModule[]> {
+export function loadProviderModules(table: FrameworkProviderTable): Promise<AnyGwenModule[]> {
   return Promise.all(
     Object.values(table.modules ?? {}).map((specifier) => loadDefaultModule(specifier)),
   );

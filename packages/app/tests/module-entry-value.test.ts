@@ -4,7 +4,7 @@
 
 import { rmSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { defineGwenModule, type GwenModule } from "@gwenjs/kit/module";
+import { defineGwenModule, type AnyGwenModule, type GwenModule } from "@gwenjs/kit/module";
 import type { GwenConfigIssue } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import { resolveLoadedConfig } from "../src/config.js";
@@ -36,7 +36,9 @@ function makeFixture(events: unknown[], extra: Partial<GwenModule<FixtureOptions
 
 type Fixture = ReturnType<typeof makeFixture>;
 
-function loaderOf(registry: Record<string, GwenModule>): (name: string) => Promise<GwenModule> {
+function loaderOf(
+  registry: Record<string, AnyGwenModule>,
+): (name: string) => Promise<AnyGwenModule> {
   return async (name) => {
     const mod = registry[name];
     if (mod === undefined) throw new Error(`[test] unknown module ${name}`);
@@ -47,7 +49,7 @@ function loaderOf(registry: Record<string, GwenModule>): (name: string) => Promi
 /** Runs `setupModules` and returns the app and the error, which is `undefined` when none. */
 async function boot(
   modules: GwenModuleEntry[],
-  registry: Record<string, GwenModule> = {},
+  registry: Record<string, AnyGwenModule> = {},
   extra: object = {},
 ): Promise<{ app: GwenApp; error: unknown }> {
   const app = new GwenApp();

@@ -1,4 +1,4 @@
-import { validateGwenModule, type GwenModule } from "@gwenjs/kit/module";
+import { validateGwenModule, type AnyGwenModule } from "@gwenjs/kit/module";
 import { GwenError } from "@gwenjs/schema";
 import { pathToFileURL } from "node:url";
 import { AppErrorCodes, causeText } from "./error-codes";
@@ -32,7 +32,7 @@ export async function loadModule(
   read?: () => Promise<unknown>,
   file?: string,
   root?: string,
-): Promise<GwenModule> {
+): Promise<AnyGwenModule> {
   let value: unknown;
 
   if (read !== undefined) {

@@ -35,6 +35,7 @@
       "unpackEntityId"
     ],
     "types": [
+      "AnyGwenModule",
       "AssetKind",
       "AssetRef",
       "AssetValue",
