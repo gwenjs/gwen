@@ -88,6 +88,7 @@ async function preloadInstance(
 
 /**
  * Build `scene` and run its preload, `from` being the scene in place and `verb` the verb that asked. Nothing is left yet.
+ * With the flag `scenePreload` off the preload is skipped, the build is not.
  * A factory that throws is kept in `built` for the enter to report. A preload that fails
  * destroys the instance and rejects with `CORE:SCENE_PRELOAD_FAILED`. An engine that stopped
  * meanwhile ends the move `stopped` (the stop destroyed the instance). A `request` that was
@@ -101,13 +102,13 @@ export async function prepare(
   request: Supersedable | null,
   verb: ScenePreloadVerb,
 ): Promise<Prepared> {
-  if (!PRELOAD) return { kind: "ready", built: undefined };
   let instance: SceneInstance;
   try {
     instance = engine.run(() => createInstance(engine, scene));
   } catch (error) {
     return { kind: "ready", built: { error } };
   }
+  if (!PRELOAD) return { kind: "ready", built: { instance } }; // built before the leave all the same
   // Only a scene with a preload of its own gives way: a handler of `scene:preload` may be slow too,
   // but the move then runs to its end, as it did before.
   const own = scene.options?.preload !== undefined || (instance.onPreload?.length ?? 0) > 0;

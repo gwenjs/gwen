@@ -158,7 +158,7 @@ export default defineScene("Vault", () => {}, {
 });
 ```
 
-`preload` runs once, before the current scene is left. A rejected preload keeps the current scene and rejects the call with `CORE:SCENE_PRELOAD_FAILED`.
+The target is built before the current scene is left, in every build. `preload` runs once, right after that build and before the current scene is left. A rejected preload keeps the current scene and rejects the call with `CORE:SCENE_PRELOAD_FAILED`.
 
 ## Results and errors
 
