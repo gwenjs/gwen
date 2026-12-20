@@ -17,6 +17,7 @@ import type { requireEngine } from "../../engine/context";
 import { setAfterFrame } from "../../context/scope-halt.js";
 import { readInFrame } from "../../engine/engine-internals.js";
 import { unwrapEngine } from "../../engine/engine-local.js";
+import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { isRecord } from "../../utils/guards.js";
 import type { SceneFactory } from "./define-scene";
 import { same } from "./scene-compare";
@@ -97,21 +98,22 @@ function run(nav: Navigation): (task: () => Promise<void>) => Promise<void> {
   return (task) => inHandler(nav, task);
 }
 
-/** Leave `from` for `to`. A failed leave drops the top history entry: that scene is gone. */
+/**
+ * Leave `from` for `to`. A cleanup that fails once `onExit` ran is reported on the error bus: the
+ * scene is gone all the same, `scene:leave` is told and the move goes on. A failing gate rejects
+ * before anything is left.
+ */
 async function leaveScene(nav: Navigation, from: SceneInstance, to: GwenSceneName): Promise<void> {
   const { engine } = nav;
   await engine.hooks.callHook("scene:beforeLeave", from.name);
   try {
-    try {
-      await inHandler(nav, () => leaveInstance(engine, from, to));
-    } finally {
-      nav.current = null; // destroyed or not, it is never left a second time
-    }
-    notifyLeave(engine, from.name);
+    await inHandler(nav, () => leaveInstance(engine, from, to));
   } catch (error) {
-    nav.history.pop();
-    throw error;
+    emitHookFailure(engine, `scene:${from.name}`, "scene:leave", error);
+  } finally {
+    nav.current = null; // destroyed or not, it is never left a second time
   }
+  notifyLeave(engine, from.name);
 }
 
 /**
@@ -170,7 +172,7 @@ async function rollback(
  * A target is built and preloaded before the leave, so the scene in place runs meanwhile; the same
  * scene is built and preloaded after it. The history stays as it was until the target is in, then
  * `move` changes it. A target that fails puts the previous scene back and rejects with its error.
- * A failed leave is not rolled back. `ask` is the verb of the request: a preload failure names it.
+ * A failed leave is reported and the move goes on, it is not rolled back. `ask` is the verb of the request: a preload failure names it.
  */
 async function moveScene(
   nav: Navigation,
@@ -274,7 +276,11 @@ async function leaveOverlay(nav: Navigation, overlay: Overlay): Promise<void> {
   const { engine, overlays } = nav;
   try {
     await engine.hooks.callHook("scene:beforeLeave", overlay.instance.name);
-    await inHandler(nav, () => leaveInstance(engine, overlay.instance));
+    try {
+      await inHandler(nav, () => leaveInstance(engine, overlay.instance));
+    } catch (error) {
+      emitHookFailure(engine, `scene:${overlay.instance.name}`, "scene:leave", error);
+    }
     notifyLeave(engine, overlay.instance.name);
   } finally {
     const at = overlays.list.indexOf(overlay);
@@ -287,7 +293,7 @@ function topOverlay(nav: Navigation): Overlay | undefined {
   return nav.overlays.list[nav.overlays.list.length - 1];
 }
 
-/** Close every overlay, the top one first. The first failure stops the loop and is rethrown. */
+/** Close every overlay, the top one first. A failing gate stops the loop and is rethrown. */
 async function closeAllOverlays(nav: Navigation): Promise<void> {
   for (let top = topOverlay(nav); top !== undefined; top = topOverlay(nav)) {
     await leaveOverlay(nav, top);

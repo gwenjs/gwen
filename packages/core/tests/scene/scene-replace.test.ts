@@ -127,7 +127,7 @@ describe("scene replace", () => {
   it("a failed leave is reported, exits once and the move goes on", async () => {
     const engine = await boot();
     const failure = new Error("cleanup rejects");
-    const bus: (string | undefined)[][] = [];
+    const bus: unknown[][] = [];
     engine.errors.on((event) =>
       bus.push([event.code, event.message, event.source, event.context?.hook]),
     );

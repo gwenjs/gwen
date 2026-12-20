@@ -37,8 +37,13 @@ async function settle(promise: Promise<unknown>): Promise<unknown> {
 
 /** Every payload the error bus gets, as the fields the contract names. */
 function busOf(engine: GwenEngine) {
-  const seen: { code: string; message: string; source: string; hook: unknown; level: string }[] =
-    [];
+  const seen: {
+    code: string;
+    message: string;
+    source: string | undefined;
+    hook: unknown;
+    level: string;
+  }[] = [];
   engine.errors.on((event) => {
     seen.push({
       code: event.code,

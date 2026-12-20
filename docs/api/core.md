@@ -1606,7 +1606,7 @@ import type { SceneExitInfo } from "@gwenjs/schema";
 const check: (cb: (info: SceneExitInfo) => void | Promise<void>) => void = onExit;
 ```
 
-**Description.** Registers a callback fired when the scene is left. Receives `{ to, kept }`: `to` is the scene entered next, or `null`, and `kept` is `true` when the instance is kept (`keepAlive`) and entered again by `back()`. Must be called inside a `defineScene()` factory.
+**Description.** Registers a callback fired when the scene is left. Receives `{ to, kept }`: `to` is the scene entered next, or `null`, and `kept` is `true` when the instance is kept (`keepAlive`) and entered again by `back()`. A cleanup that throws while the scene is left is reported on the error bus and the move goes on. Must be called inside a `defineScene()` factory.
 
 **Throws:** `GwenContextError` if called outside a `defineScene()` factory.
 
