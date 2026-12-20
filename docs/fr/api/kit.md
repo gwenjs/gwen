@@ -226,6 +226,15 @@ export default defineGwenModule<{ volume?: number }>({
 
 ### Types
 
+#### GwenModule
+
+```text
+type GwenModule<Options extends object = Record<string, never>> =
+  GwenModuleDefinition<Options>
+```
+
+Instance de module résolue. Structurellement identique à `GwenModuleDefinition`. `defineGwenModule()` retourne un `GwenModuleFactory<Options>`, qui est ce module et aussi une fonction.
+
 #### GwenModuleDefinition
 
 ```ts check
