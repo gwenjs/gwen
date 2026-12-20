@@ -1,0 +1,53 @@
+import type { GwenHotKind } from "@gwenjs/core/hmr";
+
+/** What an applied swap reports. Browser-free: the page and the dev server print the same text. */
+export interface AppliedReport {
+  readonly kind: GwenHotKind;
+  readonly name: string;
+  readonly count: number;
+  readonly detail?: string;
+}
+
+function isHotKind(value: unknown): value is GwenHotKind {
+  return (
+    value === "system" ||
+    value === "plugin" ||
+    value === "actor" ||
+    value === "scene" ||
+    value === "layout" ||
+    value === "zone" ||
+    value === "component"
+  );
+}
+
+export function resetList(kind: GwenHotKind): string {
+  switch (kind) {
+    case "system":
+    case "plugin":
+      return "closure state";
+    case "actor":
+      return "closure state, children";
+    case "scene":
+      return "scene entities, onEnter";
+    case "layout":
+      return "layout entity ids";
+    case "zone":
+      return "closure state, zone entities";
+    case "component":
+      return "nothing";
+  }
+}
+
+export function appliedLine(report: AppliedReport): string {
+  const detail = report.detail === undefined ? "" : ` — ${report.detail}`;
+  return `[GWEN HMR] applied ${report.kind} ${report.name} (${report.count})${detail} — reset: ${resetList(report.kind)}`;
+}
+
+/** The line of an `applied` payload the page sent, or null when the payload is not one. */
+export function appliedLineOf(applied: Record<string, unknown>): string | null {
+  const { kind, name, count, detail } = applied;
+  if (!isHotKind(kind) || typeof name !== "string" || typeof count !== "number") return null;
+  return appliedLine(
+    typeof detail === "string" ? { kind, name, count, detail } : { kind, name, count },
+  );
+}

@@ -270,6 +270,8 @@ describe("virtual:gwen/hmr", () => {
       file: "src/components/body.ts",
       reason: expect.stringContaining('field "y" added'),
     });
+    expect(warns).toEqual([]);
+    showStoredReload();
     expect(warns[0]).toContain('field "y" added (src/components/body.ts)');
     expect(reloads).toBe(1);
   });
@@ -568,7 +570,9 @@ describe("virtual:gwen/hmr", () => {
     const alive = engine.getStats().entityCount;
     const hot = fakeHot();
     await applyHotUpdate(hot, { Game: ["scene", Game] }, { Game: Game2 });
-    expect(infoLine()).toContain("[GWEN HMR] applied scene p784 (0) — reset: scene entities, onEnter");
+    expect(infoLine()).toContain(
+      "[GWEN HMR] applied scene p784 (0) — reset: scene entities, onEnter",
+    );
     expect(engine.getStats().entityCount).toBe(alive);
   });
 
@@ -576,6 +580,8 @@ describe("virtual:gwen/hmr", () => {
     const hot = fakeHot();
     persistReload(hot, reload);
     expect(storedReload()).toEqual(reload);
+    expect(warns).toEqual([]);
+    showStoredReload();
     expect(warns[0]).toContain(
       "[GWEN HMR] full reload — the scene set changed (src/scenes/menu.ts)",
     );
