@@ -14,7 +14,7 @@ import {
   useTransform,
 } from "#gwen/actor";
 import { defineComponent, type GwenEngine } from "#gwen/core";
-import { defineScene, type SceneFactory } from "#gwen/scene";
+import { defineScene, onEnter, type SceneFactory } from "#gwen/scene";
 import { defineZone, useZones } from "#gwen/zone";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import * as p2 from "@gwenjs/physics2d";
@@ -133,7 +133,8 @@ function scenesOf(
   const World = defineScene(
     "World",
     () => {
-      useActor(Anchor).spawn();
+      const anchor = useActor(Anchor);
+      onEnter(() => void anchor.spawn());
       useActor(Ball);
       useActor(Ground);
       const boxes = useActor(Box);

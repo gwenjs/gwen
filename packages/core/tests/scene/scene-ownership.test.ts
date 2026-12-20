@@ -78,7 +78,8 @@ describe("scene ownership", () => {
     const Level = defineScene("Level", () => {
       sceneScope = getCurrentScope();
       useSystem(Probe());
-      useActor(Thing).spawn();
+      const thing = useActor(Thing);
+      onEnter(() => void thing.spawn());
     });
 
     await startScenes(engine, manifestOf(Level), "Level");
@@ -128,7 +129,8 @@ describe("scene ownership", () => {
     let sceneScope: IGwenScope | null = null;
     const Level = defineScene("Level", () => {
       sceneScope = getCurrentScope();
-      useActor(Thing).spawn();
+      const thing = useActor(Thing);
+      onEnter(() => void thing.spawn());
     });
 
     await startScenes(engine, manifestOf(Level), "Level");
@@ -148,7 +150,8 @@ describe("scene ownership", () => {
     await second.use(Thing._plugin);
     const Level = defineScene("Level", () => {
       scenes.push(kept(getCurrentScope(), "scene factory"));
-      useActor(Thing).spawn();
+      const thing = useActor(Thing);
+      onEnter(() => void thing.spawn());
     });
 
     await startScenes(first, manifestOf(Level), "Level");
@@ -205,14 +208,16 @@ describe("scene ownership", () => {
     const loose = engine.run(() => useActor(Thing));
     const Left = defineScene("OwnershipLeft", () => {
       scenes.push(kept(getCurrentScope(), "left factory"));
-      useActor(Thing).spawn();
+      const thing = useActor(Thing);
+      onEnter(() => void thing.spawn());
       onCleanup(() => {
         leftCleanups++;
       });
     });
     const Right = defineScene("OwnershipRight", () => {
       scenes.push(kept(getCurrentScope(), "right factory"));
-      useActor(Thing).spawn();
+      const thing = useActor(Thing);
+      onEnter(() => void thing.spawn());
     });
     let inFrame: IGwenScope | null | undefined;
     engine.hooks.hook("engine:update", () => {
@@ -294,7 +299,8 @@ describe("scene ownership", () => {
     let sceneScope: IGwenScope | null = null;
     const Level = defineScene("Level", () => {
       sceneScope = getCurrentScope();
-      useActor(Thing).spawn();
+      const thing = useActor(Thing);
+      onEnter(() => void thing.spawn());
     });
     await startScenes(engine, manifestOf(Level), "Level");
 

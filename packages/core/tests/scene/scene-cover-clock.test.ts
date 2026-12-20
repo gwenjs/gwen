@@ -15,7 +15,7 @@ import { useHook } from "../../src/index.js";
 import { defineSystem, useTimer } from "../../src/system/index.js";
 import { TweenPlugin } from "../../src/tween/engine-plugin";
 import { useTween } from "../../src/tween/runtime/use-tween";
-import { defineScene, useSystem } from "../../src/scene-entry.js";
+import { defineScene, onEnter, useSystem } from "../../src/scene-entry.js";
 import { stubValue } from "../helpers/stub-component";
 import { boot, manifestOf, navigatorOf, stopEngines } from "./support/scene-nav-harness.js";
 
@@ -58,7 +58,8 @@ describe("scene cover clock", () => {
         () => {
           read.scene = realTimeNow();
           useSystem(PauseSystem());
-          useActor(Thing).spawn();
+          const thing = useActor(Thing);
+          onEnter(() => void thing.spawn());
         },
         clock === undefined ? { overlay: "modal" } : { overlay: "modal", clock },
       );

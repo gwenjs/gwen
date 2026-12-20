@@ -11,7 +11,7 @@ import {
   useActor,
   useActorPool,
 } from "../../src/actor/index.js";
-import { defineScene } from "../../src/scene-entry.js";
+import { defineScene, onEnter } from "../../src/scene-entry.js";
 import { stubValue } from "../helpers/stub-component";
 import { boot, manifestOf, navigatorOf, stopEngines } from "./support/scene-nav-harness.js";
 
@@ -37,7 +37,8 @@ describe("scene cover leave", () => {
       engine,
       manifestOf(
         defineScene("Level", () => {
-          useActor(Thing).spawn();
+          const thing = useActor(Thing);
+          onEnter(() => void thing.spawn());
           useActorPool(UnitPool).acquire();
         }),
         defineScene("Other", () => {}),

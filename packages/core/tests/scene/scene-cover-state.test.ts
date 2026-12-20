@@ -8,7 +8,7 @@ import { startScenes } from "../../src/bootstrap.js";
 import { defineActor, definePrefab, useActor } from "../../src/actor/index.js";
 import type { ActorHandle } from "../../src/actor/index.js";
 import { defineSystem } from "../../src/system/index.js";
-import { defineScene, useSystem } from "../../src/scene-entry.js";
+import { defineScene, onEnter, useSystem } from "../../src/scene-entry.js";
 import { stubValue } from "../helpers/stub-component";
 import {
   boot,
@@ -46,7 +46,8 @@ async function level(tag: string) {
     keep("scene");
     useSystem(Probe());
     things = useActor(Thing);
-    ids.push(things.spawn(), things.spawn());
+    const own = things;
+    onEnter(() => void ids.push(own.spawn(), own.spawn()));
   });
   await startScenes(engine, manifestOf(Level, ...modals), "Level");
   const scope = (name: string): IGwenScope => {
