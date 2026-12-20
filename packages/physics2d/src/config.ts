@@ -85,7 +85,7 @@ export function checkPhysics2DConfig(config: Readonly<Physics2DConfig>): GwenCon
   if (unit !== undefined && !isPositiveFinite(unit)) {
     issues.push(issue("pixelsPerMeter", "a finite number greater than 0", unit));
   }
-  if (__GWEN_DEV__) {
+  if (typeof __GWEN_DEV__ !== "undefined" && __GWEN_DEV__) {
     const warnings: unknown = config.suspectWarnings;
     if (warnings !== undefined && typeof warnings !== "boolean") {
       issues.push(issue("suspectWarnings", "a boolean", warnings));
@@ -141,7 +141,7 @@ export function normalizeConfig(config: Physics2DConfig): NormalizedPhysics2DCon
   assertPositiveFinite(
     "pixelsPerMeter",
     pixelsPerMeter,
-    __GWEN_DEV__
+    typeof __GWEN_DEV__ !== "undefined" && __GWEN_DEV__
       ? `Must be finite and greater than 0. The default is ${DEFAULT_PIXELS_PER_METER}.`
       : undefined,
   );
@@ -149,7 +149,7 @@ export function normalizeConfig(config: Physics2DConfig): NormalizedPhysics2DCon
     assertPositiveFinite(
       "maxLinearVelocity",
       config.maxLinearVelocity,
-      __GWEN_DEV__
+      typeof __GWEN_DEV__ !== "undefined" && __GWEN_DEV__
         ? "Must be finite and greater than 0. The default is 400 * pixelsPerMeter."
         : undefined,
     );
