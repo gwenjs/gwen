@@ -91,7 +91,11 @@ test("the playground installs every satellite and names no other package outside
 
 test("the playground configures the module of every satellite that runs in the game", () => {
   const config = read(join(playground, "gwen.config.ts"));
-  for (const name of modules) assert.equal(config.includes(`"${name}"`), true, name);
+  for (const name of modules) {
+    assert.equal(config.includes(` from "${name}/module";`), true, name);
+    assert.equal(config.includes(`    "${name}",`), false, name);
+  }
+  assert.equal(config.includes("rendererHtml: {"), false, "rendererHtml section");
 });
 
 test("the playground job builds with gwen build, between the plugin build and the smoke test", () => {
