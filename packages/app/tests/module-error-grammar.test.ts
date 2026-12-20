@@ -40,8 +40,7 @@ async function thrownLoad(name: string, root?: string): Promise<GwenError> {
   return caught;
 }
 
-it("setup rejection", async () => {
-  const name = "@test/blows";
+it.each([["setup rejection", "@test/blows"]] as const)("%s", async (_label, name) => {
   const cause = new Error("setup blew up");
   const caught = await thrown(moduleOf(name, () => fail(cause)));
   const msg = caught.message.split("\n");
