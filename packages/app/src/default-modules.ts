@@ -14,7 +14,7 @@ export interface DefaultModule {
 }
 
 /**
- * Default modules, loaded after the built-in system, actor, scene and router modules and
+ * Default modules, loaded after the built-in system, actor and scene modules and
  * before the modules of the project, in this order: the tween module, then the renderer base.
  * The renderer base declares `gwen:viewports` and `gwen:screen`, the plugins the entry installs first.
  */

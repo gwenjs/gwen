@@ -1,29 +1,28 @@
 # @gwenjs/app
 
-GWEN application runtime. Loads the engine configuration, initializes WASM, resolves plugins, and manages the scene router lifecycle.
+GWEN build-time framework config. Loads `gwen.config.ts`, resolves its modules and generates the types and the entry the game builds from. It has no runtime: the game starts from the entry that `@gwenjs/vite` generates, which calls `startScenes`.
 
 ## What it does
 
-`@gwenjs/app` is the entry point for a GWEN game. It:
+`@gwenjs/app` is the build-time half of a GWEN game. It:
 
 1. Loads `gwen.config.ts` (or `.js`) via `c12`
-2. Validates config against `@gwenjs/schema`
-3. Initializes the WASM engine variant (light / physics2d / physics3d)
-4. Resolves and registers all declared plugins
-5. Starts the scene router
+2. Validates the config against `@gwenjs/schema`
+3. Runs the `setup()` of each module, the modules of the config first, then the local ones
+4. Writes the generated types into `.gwen/types`
 
-In most projects this is called automatically by the Vite plugin — you do not need to call it manually.
+The Vite plugin `@gwenjs/vite` calls it for you. You do not call it from game code.
 
-## Manual usage
+## Build-time use
 
 ```typescript
-const app = await createApp({
-  config: "./gwen.config.ts",
-  env: "production",
-});
+import { GwenApp, resolveGwenConfig } from "@gwenjs/app/resolve";
 
-await app.start();
+const app = new GwenApp();
+await app.setupModules(resolvedConfig);
 ```
+
+`GwenApp` is internal to the build. `new GwenApp()` then `setupModules` is the whole flow.
 
 ## Configuration
 
@@ -44,7 +43,7 @@ export default defineConfig({
 
 ## Module system
 
-GWEN modules (from `@gwenjs/kit/module`'s `defineGwenModule`) can be registered in the config and are resolved before the app starts:
+GWEN modules (from `@gwenjs/kit/module`'s `defineGwenModule`) can be registered in the config and are set up before the build:
 
 ```typescript
 import { defineConfig } from "@gwenjs/app";
@@ -57,13 +56,14 @@ export default defineConfig({
 
 ## Hooks
 
-`@gwenjs/app` uses `hookable` to expose lifecycle hooks:
+`@gwenjs/app` uses `hookable` to expose build hooks:
 
-| Hook              | Description                      |
-| ----------------- | -------------------------------- |
-| `app:before-init` | Before WASM initialization       |
-| `app:ready`       | After all plugins are registered |
-| `app:error`       | Unhandled error during startup   |
+| Hook            | Description                               |
+| --------------- | ----------------------------------------- |
+| `build:before`  | Before any module `setup()` runs          |
+| `module:before` | Before the `setup()` of one module        |
+| `module:done`   | After the `setup()` of one module         |
+| `build:done`    | After all module `setup()` calls are done |
 
 ## See also
 

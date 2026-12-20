@@ -75,7 +75,7 @@ pnpm --filter @gwenjs/core exec vitest run src/path/to/file.test.ts
 
 ```
 Game code (TypeScript)
-  └─ @gwenjs/core    Components, Systems, Actors, Scenes, Router
+  └─ @gwenjs/core    Components, Systems, Actors, Scenes, Zones
   └─ @gwenjs/kit     Plugin + Module authoring
   └─ @gwenjs/app     defineConfig() — build-time framework config
   └─ @gwenjs/vite    Vite plugin: code transforms, virtual modules
@@ -288,7 +288,6 @@ src/
   scenes/              Auto-discovered: each file exports a defineScene()
   actors/              Auto-discovered: each file exports a defineActor()
   prefabs/             Entity templates used by actors and systems
-  router.ts            Single defineSceneRouter() for the app
   plugins/             Optional custom plugins
   hooks.ts             Custom hook contracts + GwenRuntimeHooks augmentation
 ```
@@ -302,7 +301,9 @@ src/
 | `createEngine` `useEngine` `defineComponent` `Types` `createLogger` `setupGwen` `useHook` `onCleanup` `emit` `defineHooks` | `@gwenjs/core` |
 | `defineSystem` `onUpdate` `onBeforeUpdate` `onAfterUpdate` `onRender` `useQuery` `useService` `useWasmModule` `useComponent` | `@gwenjs/core/system` |
 | `defineActor` `onStart` `onDestroy` `definePrefab` `useActor` `useEntityId` `usePrefab` `useTransform` `defineLayout` `useLayout` `placeActor` `placeGroup` `placePrefab` `defineActorPool` `useActorPool` | `@gwenjs/core/actor` |
-| `defineScene` `defineSceneRouter` `useSceneRouter` `useSystem` `onEnter` `onExit` | `@gwenjs/core/scene` |
+| `defineScene` `useScenes` `useOwnerScene` `useSystem` `onEnter` `onExit` `onPreload` `onTransitionExit` `onTransitionEnter` `deny` `redirect` | `@gwenjs/core/scene` |
+| `defineZone` `useZones` | `@gwenjs/core/zone` |
+| `startScenes` (generated entry only, no semver guarantee) | `@gwenjs/core/bootstrap` |
 | `createEngine` `setupGwen` `loadGwenModule` (Node) | `@gwenjs/core/node` |
 | `definePlugin` | `@gwenjs/kit/plugin` |
 | `defineGwenModule` | `@gwenjs/kit/module` |

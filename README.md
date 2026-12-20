@@ -30,7 +30,7 @@ The first 3D renderer strategy is an optional three.js adapter (`@gwenjs/rendere
 
 | Package | Description |
 |---|---|
-| `@gwenjs/core` | ECS engine, components, systems, actors, scenes, scene router |
+| `@gwenjs/core` | ECS engine, components, systems, actors, scenes, zones |
 | `@gwenjs/app` | Engine bootstrap and `defineConfig()` |
 | `@gwenjs/kit` | Plugin and module authoring API |
 | `@gwenjs/math` | Vectors, quaternions, colors, springs, scalar helpers |
