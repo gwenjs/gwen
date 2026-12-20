@@ -156,6 +156,18 @@ describe("docs augment @gwenjs/schema", () => {
     expect(hits).toEqual([]);
   });
 
+  it("the wasm-modules doc names @gwenjs/schema in EN and FR", () => {
+    for (const rel of ["docs/kit/custom-plugin.md", "docs/fr/kit/custom-plugin.md"]) {
+      const lines = readFileSync(path.join(repoRoot, rel), "utf8")
+        .split(/\r?\n/)
+        .filter((line) => line.includes("wasm-modules.d.ts") && line.includes("GwenWasmModules"));
+      expect(lines, `${rel} describes the generated file`).toHaveLength(1);
+      const text = lines[0] ?? "";
+      expect(text, rel).toContain("@gwenjs/schema");
+      expect(text, rel).not.toContain("@gwenjs/core");
+    }
+  });
+
   it("the schema README states that instanceof GwenError needs one schema copy", () => {
     const readme = readFileSync(path.join(repoRoot, "packages/schema/README.md"), "utf8")
       .replace(/`/g, "")
