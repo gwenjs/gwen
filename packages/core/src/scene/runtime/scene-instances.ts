@@ -388,8 +388,9 @@ export async function enterInstance(
 }
 
 /**
- * Await each `onEnter` of `instance` in call order. With `keepAlive` built in they run in a new
- * entry scope, a child of the scene scope, so a sleep disposes what they made (a timer, a hook).
+ * Await each `onEnter` of `instance` in call order, in a new entry scope, a child of the scene
+ * scope, in every build. A leave, a sleep or a stop disposes what they made (a timer, a hook, an
+ * `onCleanup`). With `keepAlive` built in the scene scope is marked as entering meanwhile.
  */
 async function runEnter(
   engine: SceneEngine,
@@ -399,16 +400,12 @@ async function runEnter(
 ): Promise<void> {
   const scene = instance.scope;
   // Born under the scene scope: the scene owns it, so it is halted with the scene.
-  const entry = KEEPALIVE
-    ? scene.run(() => new GwenScope(engine, { type: "zone", name: "entry" }, scene))
-    : null;
+  const entry = scene.run(() => new GwenScope(engine, { type: "zone", name: "entry" }, scene));
   instance.entry = entry;
   if (KEEPALIVE) setEntering(scene, true);
   try {
     for (const cb of instance.onEnter) {
-      await engine.run(() =>
-        entry === null ? cb(params, info) : entry.run(() => cb(params, info)),
-      );
+      await engine.run(() => entry.run(() => cb(params, info)));
     }
   } finally {
     if (KEEPALIVE) setEntering(scene, false);

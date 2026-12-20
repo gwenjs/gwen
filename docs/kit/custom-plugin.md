@@ -555,7 +555,7 @@ dispose()  // releases the resource
 ```
 
 ::: tip Scene support
-Scene lifecycle (`onEnter` / `onExit`) does not currently establish a cleanup context, so `onCleanup` is a no-op when called from `onEnter`. A future update to `@gwenjs/core` will wrap `onEnter` in `withCleanup` and dispose on `onExit`, making all composables work transparently in scenes. **Use `onCleanup` now** so your plugin is forward-compatible without any changes.
+`onEnter` runs in an entry scope, so `onCleanup` works there. The callback runs when the scene is left, put to sleep or stopped, after `onExit`. All composables work transparently in scenes.
 :::
 
 ### `tryUseEngine()`

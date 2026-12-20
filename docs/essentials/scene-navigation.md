@@ -73,7 +73,7 @@ You can have at most 8 overlays open, the base scene not counted. A ninth `push`
 
 ## Params
 
-Pass params as the second argument. Read them in `onEnter`, with the scene that was left and whether the instance is new:
+Pass params as the second argument. Read them in `onEnter`, with the scene that was left and whether the instance is new. What `onEnter` registers ends when the scene is left, put to sleep or stopped, after `onExit`, in every build.
 
 ```ts check
 import { defineScene, onEnter, useScenes } from "@gwenjs/core/scene";

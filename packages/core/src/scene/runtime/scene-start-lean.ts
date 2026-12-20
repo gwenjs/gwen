@@ -129,8 +129,12 @@ async function enter(engine: SceneEngine, scene: LeanScene): Promise<void> {
       await engine.use(plugin);
       if (!taken) scene.installed.push(plugin.name);
     }
+    // Born under the scene scope, so the scene disposes what `onEnter` made, before the factory's.
+    const entry = scene.scope.run(
+      () => new GwenScope(engine, { type: "zone", name: "entry" }, scene.scope),
+    );
     for (const cb of scene.ctx.onEnterCbs ?? []) {
-      await engine.run(() => cb(undefined, info));
+      await engine.run(() => entry.run(() => cb(undefined, info)));
     }
   } catch (error) {
     await fail(engine, scene, error);

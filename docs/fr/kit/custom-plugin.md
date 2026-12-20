@@ -561,7 +561,7 @@ dispose()  // libère la ressource
 ```
 
 ::: tip Support des scènes
-Le cycle de vie des scènes (`onEnter` / `onExit`) n'établit pas encore de contexte de cleanup, donc `onCleanup` est un no-op lorsqu'il est appelé depuis `onEnter`. Une future mise à jour de `@gwenjs/core` enveloppera `onEnter` dans `withCleanup` et effectuera le dispose sur `onExit`, rendant tous les composables transparents dans les scènes. **Utilisez `onCleanup` dès maintenant** pour que votre plugin soit compatible sans aucune modification.
+`onEnter` s'exécute dans une portée d'entrée, donc `onCleanup` y fonctionne. Le callback s'exécute quand la scène est quittée, mise en veille ou arrêtée, après `onExit`. Tous les composables sont transparents dans les scènes.
 :::
 
 ### `tryUseEngine()`
