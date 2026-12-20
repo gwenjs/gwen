@@ -64,7 +64,7 @@ describe("French scene navigation page", () => {
     const french = fencesOf(PAGE);
     expect(english).toHaveLength(6);
     expect(french).toHaveLength(6);
-    expect(english.filter((fence) => fence.tag === "check")).toHaveLength(5);
+    expect(english.filter((fence) => fence.tag === "check")).toHaveLength(6);
     const strip = ({ language, tag, code }: Fence) => ({ language, tag, code });
     expect(french.map(strip)).toEqual(english.map(strip));
   });
