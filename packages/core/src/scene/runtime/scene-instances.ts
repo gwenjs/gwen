@@ -27,6 +27,7 @@ import { actorDev, fillActorDev } from "../../actor/runtime/dev-seam";
 import { CoreErrorCodes } from "../../errors.generated.js";
 import { KEEPALIVE, STACK } from "./scene-flags";
 import { _runInSceneContext } from "./scene-context";
+import { runSceneFactory } from "../../context/scene-factory-mark.js";
 import {
   setEntering,
   sleepEntities,
@@ -253,7 +254,7 @@ export function createInstance(
       ctx,
       () =>
         collectFrameHooks({ scope, add: (name, fn) => void frames.push({ name, fn }) }, () =>
-          scope.run(scene.factory),
+          runSceneFactory(scene.sceneName, () => scope.run(scene.factory)),
         ),
       engine,
     );

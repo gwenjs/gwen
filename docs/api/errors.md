@@ -236,6 +236,10 @@ Cause. A scene sets both `keepAlive` and `overlay`. Fix. Remove one. An overlay 
 
 Cause. `canEnter` guards redirected more than 8 times in one navigation. Fix. Break the redirect cycle: one of the guards must return `true` or `deny()`.
 
+### CORE:SCENE_SPAWN_IN_FACTORY {#core-scene-spawn-in-factory}
+
+Cause. `spawn()` or `spawnOnce()` of a `useActor()` handle was called while a scene factory ran. The actors of a scene are installed after its factory ran. The message names the scene. Fix. Spawn from `onEnter`. A system or an `onUpdate` hook may spawn once the scene has started.
+
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 
 Cause. A feature was used while its build flag is off. Fix. Set `features.<feature> = true` in gwen.config.ts.

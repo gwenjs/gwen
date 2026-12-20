@@ -94,6 +94,8 @@ export const CoreErrorCodes = {
   SCENE_KEEPALIVE_OVERLAY: "CORE:SCENE_KEEPALIVE_OVERLAY",
   /** `canEnter` guards redirected more than 8 times in one navigation. */
   SCENE_GUARD_LOOP: "CORE:SCENE_GUARD_LOOP",
+  /** `spawn()` or `spawnOnce()` of a `useActor()` handle was called while a scene factory ran. The actors of a scene are installed after its factory ran. The message names the scene. */
+  SCENE_SPAWN_IN_FACTORY: "CORE:SCENE_SPAWN_IN_FACTORY",
   /** A feature was used while its build flag is off. */
   FEATURE_DISABLED: "CORE:FEATURE_DISABLED",
 } as const;

@@ -236,6 +236,10 @@ Cause. Une scène pose `keepAlive` et `overlay`. Fix. Retirez l'un des deux. Un 
 
 Cause. Les gardes `canEnter` ont redirigé plus de 8 fois dans une navigation. Fix. Cassez le cycle : une des gardes doit rendre `true` ou `deny()`.
 
+### CORE:SCENE_SPAWN_IN_FACTORY {#core-scene-spawn-in-factory}
+
+Cause. `spawn()` ou `spawnOnce()` d'une poignée `useActor()` a été appelé pendant l'exécution d'une fabrique de scène. Les acteurs d'une scène sont installés après l'exécution de sa fabrique. Le message nomme la scène. Fix. Faites le spawn dans `onEnter`. Un système ou un hook `onUpdate` peut faire un spawn une fois la scène démarrée.
+
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 
 Cause. Une fonction est utilisée alors que son drapeau de build est coupé. Fix. Mettez `features.<feature> = true` dans gwen.config.ts.
