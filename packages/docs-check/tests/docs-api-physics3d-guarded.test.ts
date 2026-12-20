@@ -8,7 +8,7 @@ const API_FR = "docs/fr/api/physics3d.md";
 const SECTION_MARKER = /^\s*<!--\s*docs-check:\s*guarded-section\s*-->\s*$/;
 
 const MARKERS = 10;
-const FENCES = 37;
+const FENCES = 38;
 
 const DISK = guardedPagesOnDisk();
 const found = collectGuarded(DISK);
@@ -28,7 +28,7 @@ describe("api physics3d guarded sections", () => {
     }
   });
 
-  it("api physics3d: each page holds 37 ts fences, all check, FR tags equal EN", () => {
+  it("api physics3d: each page holds 38 ts fences, all check, FR tags equal EN", () => {
     const tags = (file: string): Fence["tag"][] => fencesOf(file).map((fence) => fence.tag);
     expect(tags(API_EN)).toHaveLength(FENCES);
     expect(tags(API_FR)).toHaveLength(FENCES);
@@ -41,7 +41,7 @@ describe("api physics3d guarded sections", () => {
     ).toEqual([]);
   });
 
-  it("api physics3d: the 74 guarded fences compile with no problem", () => {
+  it("api physics3d: the 76 guarded fences compile with no problem", () => {
     const fences = [...fencesOf(API_EN), ...fencesOf(API_FR)];
     expect(fences).toHaveLength(FENCES * 2);
     expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
