@@ -2,6 +2,7 @@
 title: Actors
 description: Composable, instance-based game objects with their own entity and lifecycle.
 ---
+<!-- docs-check: guarded -->
 
 # Actors
 
@@ -11,7 +12,7 @@ An **actor** is a composable, instance-based game object. Each instance owns a s
 In a GWEN project, composables are available without any `import` statement — the framework generates global type declarations at build time. You write `defineActor(...)`, `onStart(...)`, `useTransform()` directly, with no import.
 
 Two groups require an explicit import:
-```ts
+```ts check
 import { useHook, emit } from '@gwenjs/core'            // event system
 import { onRelease, onReset } from '@gwenjs/core/actor' // pool hooks only
 ```
@@ -21,7 +22,24 @@ import { onRelease, onReset } from '@gwenjs/core/actor' // pool hooks only
 
 Like scenes, actors follow a **declare-then-use** pattern. The factory body is the *setup phase* — it runs once per spawn, synchronously. A factory or an `onStart` that throws leaves nothing behind: the entity is destroyed, `onDestroy` then `onCleanup` run for what the factory registered, the children it added are despawned (or released if pooled), and `spawn()` throws the original error. Inside an open chunk loop, the factory and its `onStart` run when the outermost loop closes, once the entity exists: `spawn()` returns the id first, and the new instance has no api until then. `get()` returns `undefined` when that instance is the first one. Every reader whose type promises the api throws [`CORE:ACTOR_SPAWN_PENDING`](/api/errors#core-actor-spawn-pending): the `api` of a `placeActor` or `useChildren().add` handle, a method called through `useActor`, `getAll()`, the iterator and `useActorQuery`. Read the api after the loop. While the outermost loop runs the deferred factories, `getAll()`, the iterator and `useActorQuery` skip an instance whose factory has not returned, as on the sync path: a factory or an `onStart` never lists its own instance or a later sibling of the same loop. A `place*` or `useChildren().add` position is applied once the entity exists. A factory or an `onStart` that throws there does not throw from `spawn()`, so a `try`/`catch` around `spawn()` does not catch it: the actor is despawned and the error is thrown from the `for...of` when the outermost loop closes. Several failures become one `AggregateError` with the message `Several deferred ops failed`. Frame callbacks (`onUpdate`, etc.) are the *runtime phase* — they run every frame while the actor is alive.
 
-```ts
+```ts check
+import { defineComponent, emit, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, useTransform } from '@gwenjs/core/actor'
+import { onUpdate, useComponent } from '@gwenjs/core/system'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const EnemyPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
+
+declare module '@gwenjs/schema' {
+  interface GwenRuntimeHooks {
+    'enemy:die': () => void
+    'enemy:hit': (damage: number) => void
+  }
+}
+
 export const EnemyActor = defineActor(EnemyPrefab, () => {
 
   // ── Setup phase (once per spawn) ──────────────────────────────────
@@ -41,8 +59,15 @@ Composable handles (`useComponent`, `useTransform`, etc.) must always be capture
 
 `defineActor(prefab, factory)` takes a prefab (component layout) and a factory that sets up lifecycle hooks:
 
-```ts
-import { EnemyPrefab } from '../prefabs'
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, onDestroy, onStart } from '@gwenjs/core/actor'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const EnemyPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
 
 export const EnemyActor = defineActor(EnemyPrefab, () => {
   onStart(() => {
@@ -59,11 +84,24 @@ export const EnemyActor = defineActor(EnemyPrefab, () => {
 
 Declare the actor in a scene using `useActor()` — this registers it and returns a handle:
 
-```ts
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, useActor } from '@gwenjs/core/actor'
+import { defineScene, onEnter, onExit } from '@gwenjs/core/scene'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const EnemyPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
+const EnemyActor = defineActor(EnemyPrefab, (props: { hp: number }) => {
+  console.log(props.hp)
+})
+
 export const GameScene = defineScene('game', () => {
   const enemy = useActor(EnemyActor)
 
-  onEnter(() => enemy.spawn({ hp: 100 }))
+  onEnter(() => { enemy.spawn({ hp: 100 }) })
   onExit(() => enemy.despawnAll()) // explicit — recommended
 })
 ```
@@ -99,7 +137,17 @@ Add the explicit `onExit` call to silence the warning and make the cleanup inten
 
 Pass typed data when spawning:
 
-```ts
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, useActor } from '@gwenjs/core/actor'
+import { defineScene, onEnter } from '@gwenjs/core/scene'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const EnemyPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
+
 export const EnemyActor = defineActor(EnemyPrefab, (props: { hp: number; speed: number }) => {
   let hp = props.hp
   let speed = props.speed
@@ -108,14 +156,26 @@ export const EnemyActor = defineActor(EnemyPrefab, (props: { hp: number; speed: 
 })
 
 // In the scene:
-enemy.spawn({ hp: 50, speed: 2 })
+export const GameScene = defineScene('game', () => {
+  const enemy = useActor(EnemyActor)
+  onEnter(() => { enemy.spawn({ hp: 50, speed: 2 }) })
+})
 ```
 
 ## Public API
 
 Return an object from the factory to expose methods on the handle:
 
-```ts
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, useActor } from '@gwenjs/core/actor'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const EnemyPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
+
 export const EnemyActor = defineActor(EnemyPrefab, (props: { hp: number }) => {
   let hp = props.hp
 
@@ -135,7 +195,17 @@ for (const e of enemy.getAll()) e.takeDamage(5)  // all instances
 
 Actors support the same frame phases as systems:
 
-```ts
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
+import { onAfterUpdate, onBeforeUpdate, onRender, onUpdate } from '@gwenjs/core/system'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const PlayerPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
+
 export const PlayerActor = defineActor(PlayerPrefab, () => {
   onBeforeUpdate((dt) => { /* read input */ })
   onUpdate((dt)       => { /* apply movement */ })
@@ -148,8 +218,23 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 Use `useComponent(def)` to get a reactive proxy for a component's fields on this actor instance:
 
-```ts
-import { Health, Velocity } from './components'
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
+import { onUpdate, useComponent } from '@gwenjs/core/system'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const Velocity = defineComponent({
+  name: 'Velocity',
+  schema: { x: Types.f32, y: Types.f32 },
+})
+const PlayerPrefab = definePrefab([
+  { def: Health, defaults: { current: 100, max: 100 } },
+  { def: Velocity, defaults: { x: 0, y: 0 } },
+])
 
 export const PlayerActor = defineActor(PlayerPrefab, () => {
   const health = useComponent(Health)
@@ -175,7 +260,17 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 Use `useTransform()` to read and write the actor's spatial transform:
 
-```ts
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, onStart, useTransform } from '@gwenjs/core/actor'
+import { onUpdate } from '@gwenjs/core/system'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const PlayerPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
+
 export const PlayerActor = defineActor(PlayerPrefab, (props: { x: number; y: number }) => {
   const transform = useTransform()
   let vx = 0
@@ -231,7 +326,19 @@ During `onRender`, when `physicsHz > 0`, `world.x`, `world.y`, and `world.rotati
 Use `useChildren()` to make an actor own one or more child actors. Owned children are
 automatically despawned (or released if pooled) when the parent is despawned or released.
 
-```ts
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, onStart, useChildren } from '@gwenjs/core/actor'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const PlayerPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
+const WeaponActor = defineActor(PlayerPrefab, (props: { damage: number }) => {
+  console.log(props.damage)
+})
+
 export const PlayerActor = defineActor(PlayerPrefab, () => {
   const children = useChildren()
 
@@ -247,9 +354,24 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 To adopt an actor that is already alive (e.g. a weapon picked up from the ground):
 
-```ts
-onStart(() => {
-  children.adopt(droppedWeaponHandle)
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, onStart, useChildren } from '@gwenjs/core/actor'
+import type { PlaceHandle } from '@gwenjs/core/actor'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const PlayerPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
+declare const droppedWeaponHandle: PlaceHandle<unknown>
+
+export const PlayerActor = defineActor(PlayerPrefab, () => {
+  const children = useChildren()
+
+  onStart(() => {
+    children.adopt(droppedWeaponHandle)
+  })
 })
 ```
 
@@ -336,8 +458,23 @@ assert.equal(seen, 40);
 
 Use `useHook(name, fn)` to subscribe to engine or game events. The subscription is automatically removed when the actor is despawned. If the actor is pool-dormant, the handler is silenced (not removed).
 
-```ts
-import { useHook } from '@gwenjs/core'
+```ts check
+import { defineComponent, Types, useHook } from '@gwenjs/core'
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const HUDPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
+declare function updateScoreDisplay(points: number): void
+
+declare module '@gwenjs/schema' {
+  interface GwenRuntimeHooks {
+    'enemy:die': () => void
+    'score:add': (points: number) => void
+  }
+}
 
 export const HUDActor = defineActor(HUDPrefab, () => {
   useHook('enemy:die', () => {
@@ -354,9 +491,25 @@ export const HUDActor = defineActor(HUDPrefab, () => {
 
 Use `emit(name, ...args)` to fire events from an actor. All registered handlers run synchronously before `emit` returns.
 
-```ts
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
+import { useComponent } from '@gwenjs/core/system'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const EnemyPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
+
+declare module '@gwenjs/schema' {
+  interface GwenRuntimeHooks {
+    'enemy:die': () => void
+    'enemy:hit': (damage: number) => void
+  }
+}
+
 import { emit } from '@gwenjs/core'
-import { Health } from './components'
 
 export const EnemyActor = defineActor(EnemyPrefab, () => {
   const health = useComponent(Health)
@@ -379,7 +532,23 @@ export const EnemyActor = defineActor(EnemyPrefab, () => {
 
 Use `useService(key)` to access a value provided by a plugin:
 
-```ts
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, onStart } from '@gwenjs/core/actor'
+import { useService } from '@gwenjs/core/system'
+
+declare module '@gwenjs/schema' {
+  interface GwenProvides {
+    audio: { play(name: string): void }
+  }
+}
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const AudioPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
+
 export const AudioActor = defineActor(AudioPrefab, () => {
   const audio = useService('audio')
 
@@ -393,8 +562,24 @@ export const AudioActor = defineActor(AudioPrefab, () => {
 
 When using `defineActorPool`, actors are recycled instead of destroyed. Two extra hooks manage dormancy: `onEnable` (re-acquired from pool) and `onDisable` (released to pool). Use `onReset(props)` to re-initialise component data on re-acquisition, and `onRelease` to clean up external state (physics bodies, audio, tweens).
 
-```ts
-import { onRelease, onReset } from '@gwenjs/core/actor'
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import {
+  defineActor,
+  definePrefab,
+  onDestroy,
+  onDisable,
+  onEnable,
+  onRelease,
+  onReset,
+  onStart,
+} from '@gwenjs/core/actor'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const BulletPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
 
 export const BulletActor = defineActor(BulletPrefab, () => {
   onStart(()       => { /* first spawn only */ })
@@ -412,7 +597,17 @@ See [Actor Pools](/advanced/actor-pool) for the full guide.
 
 For any async `onStart` callback, wrap it with `withAsyncContext`. Without it, the engine context and scope are lost after the first `await` — composables, hooks, and cleanup registered after that point will silently fail.
 
-```ts
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, onStart, useTransform } from '@gwenjs/core/actor'
+
+const Health = defineComponent({
+  name: 'Health',
+  schema: { current: Types.i32, max: Types.i32 },
+})
+const PlayerPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
+declare function loadPlayerSprite(): Promise<void>
+
 import { withAsyncContext } from '@gwenjs/core'
 
 const PlayerActor = defineActor(PlayerPrefab, () => {
