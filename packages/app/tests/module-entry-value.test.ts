@@ -4,7 +4,7 @@
 
 import { rmSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { defineGwenModule, type AnyGwenModule, type GwenModule } from "@gwenjs/kit/module";
+import { defineGwenModule, type GwenModule } from "@gwenjs/kit/module";
 import type { GwenConfigIssue } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import { resolveLoadedConfig } from "../src/config.js";
