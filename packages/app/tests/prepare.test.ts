@@ -60,7 +60,7 @@ describe("GwenApp.prepare()", () => {
     });
 
     const app = new GwenApp();
-    await app.setupModules(makeConfig({ modules: ["test-mod"] }), async () => mod);
+    await app.setupModules(makeConfig({ modules: [mod] }));
     await app.prepare(tmpRoot);
 
     const content = readFileSync(join(tmpRoot, ".gwen", "types", "auto-imports.d.ts"), "utf8");
@@ -77,7 +77,7 @@ describe("GwenApp.prepare()", () => {
     });
 
     const app = new GwenApp();
-    await app.setupModules(makeConfig({ modules: ["alias-mod"] }), async () => mod);
+    await app.setupModules(makeConfig({ modules: [mod] }));
     await app.prepare(tmpRoot);
 
     const content = readFileSync(join(tmpRoot, ".gwen", "types", "auto-imports.d.ts"), "utf8");

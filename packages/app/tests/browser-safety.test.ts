@@ -10,6 +10,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { defineGwenModule } from "@gwenjs/kit/module";
 
 const SRC = resolve(__dirname, "../src");
 
@@ -106,7 +107,8 @@ describe("src/config-loader.ts — Node.js only (contains c12 interop)", () => {
 describe("defineConfig — identity function", () => {
   it("returns the config object unchanged", async () => {
     const { defineConfig } = await import("../src/types.js");
-    const cfg = { modules: ["@gwenjs/input"], engine: { maxEntities: 100 } };
+    const mod = defineGwenModule({ meta: { name: "@test/input" }, setup() {} });
+    const cfg = { modules: [mod], engine: { maxEntities: 100 } };
     expect(defineConfig(cfg)).toBe(cfg);
   });
 
