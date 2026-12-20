@@ -14,9 +14,10 @@ function textOf(file: string): string {
   }
 }
 
-const STOP_EN = "`engine:stop` fires after every scene's `onExit` and only notifies.";
+const STOP_EN =
+  "`engine:stop` fires after every scene's `onExit`. It is awaited, and no listener can skip an `onExit`.";
 const STOP_FR =
-  "`engine:stop` se déclenche après chaque `onExit` de scène et ne fait que notifier.";
+  "`engine:stop` se déclenche après chaque `onExit` de scène. Il est attendu, et aucun écouteur ne peut sauter un `onExit`.";
 
 describe("the engine:stop docs", () => {
   it("docs say engine:stop fires after every scene onExit, EN and FR", () => {
