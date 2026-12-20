@@ -60,9 +60,17 @@ function isDeclarationName(ident: ts.Identifier): boolean {
   return false;
 }
 
+/** The read of a source a plain node loads, with no `__GWEN_DEV__` defined. */
+const GUARDED_FLAG = 'typeof __GWEN_DEV__ !== "undefined" && __GWEN_DEV__';
+
+function isGuardedFlag(node: ts.Node): boolean {
+  const expr = unwrap(node);
+  return ts.isBinaryExpression(expr) && expr.getText() === GUARDED_FLAG;
+}
+
 function isFlag(node: ts.Node): boolean {
   const expr = unwrap(node);
-  return ts.isIdentifier(expr) && expr.text === "__GWEN_DEV__";
+  return (ts.isIdentifier(expr) && expr.text === "__GWEN_DEV__") || isGuardedFlag(expr);
 }
 
 function isDebugAccess(node: ts.Node): boolean {
@@ -282,7 +290,7 @@ export function scanSource(code: string, filename: string): string[] {
   };
 
   const visit = (node: ts.Node): void => {
-    if (isGuardText(node)) return;
+    if (isGuardText(node) || isGuardedFlag(node)) return;
 
     if (isImportMetaEnv(node)) errors.push(`${at(node)} import.meta.env`);
     if (isNodeEnvRead(node)) errors.push(`${at(node)} process.env.NODE_ENV`);
