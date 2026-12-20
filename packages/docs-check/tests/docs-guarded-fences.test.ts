@@ -24,6 +24,7 @@ const GUARDED: readonly { dir: string; pages: readonly string[] }[] = [
       "architecture.md",
       "time-and-pause.md",
       "zones.md",
+      "systems.md",
     ],
   },
 ];
@@ -47,15 +48,15 @@ const EN = guardedPages("docs");
 const FR = guardedPages("docs/fr");
 
 describe("guarded essentials fences", () => {
-  it("no ts fence of the guarded essentials pages is untagged", () => {
+  it("no ts fence of the guarded essentials pages is untagged (systems)", () => {
     expect(guideFenceProblems([...EN, ...FR], [])).toEqual([]);
   });
 
-  it("every ts fence of the guarded essentials pages compiles and every run fence runs", async () => {
+  it("every ts fence of the guarded essentials pages compiles and every run fence runs (systems)", async () => {
     for (const pages of [EN, FR]) {
       const fences = tsFences(pages);
       const compiled = fences.filter((fence) => fence.tag === "check" || fence.tag === "run");
-      expect(fences).toHaveLength(74);
+      expect(fences).toHaveLength(89);
       expect(compiled).toHaveLength(fences.length);
       expect(checkFences(compiled)).toEqual([]);
       for (const fence of compiled.filter((entry) => entry.tag === "run")) {
@@ -64,7 +65,7 @@ describe("guarded essentials fences", () => {
     }
   });
 
-  it("EN and FR guarded essentials pages hold the same ts fence tags", () => {
+  it("EN and FR guarded essentials pages hold the same ts fence tags (systems)", () => {
     const tags = (pages: GuidePage[]): Record<string, Fence["tag"][]> =>
       Object.fromEntries(
         pages.map((page) => [path.basename(page.file), tsFences([page]).map((fence) => fence.tag)]),
@@ -104,10 +105,10 @@ describe("guarded essentials fences", () => {
     }
   });
 
-  it("README lists the guarded essentials pages", () => {
+  it("README lists the guarded essentials pages including systems.md", () => {
     const readme = readFileSync(path.join(repoRoot, "packages/docs-check/README.md"), "utf8");
     const names = GUARDED.flatMap(({ pages }) => pages);
-    expect(names).toHaveLength(10);
+    expect(names).toHaveLength(11);
     expect(readme).toContain("`GUARDED`");
     expect(readme).not.toContain("GUARDED_PART2");
     expect(names.filter((name) => !readme.includes(`\`${name}\``))).toEqual([]);
