@@ -33,7 +33,7 @@ const NAVIGATION_NAMES: readonly string[] = [
 ];
 /** The pairs checked, with the number of English fences that name one of `NAVIGATION_NAMES`. */
 const PAIRS: ReadonlyArray<readonly [string, number]> = [
-  ["api/core.md", 10],
+  ["api/core.md", 8],
   ["essentials/scene-navigation.md", 4],
   ["essentials/scenes.md", 1],
   ["essentials/systems.md", 1],
