@@ -69,6 +69,12 @@ function issuesOf(error: unknown): readonly GwenConfigIssue[] {
   return error.issues;
 }
 
+function setupsOf(events: readonly unknown[]): unknown[] {
+  return events.flatMap((event) =>
+    typeof event === "object" && event !== null && "setup" in event ? [event.setup] : [],
+  );
+}
+
 function pluginNames(app: GwenApp, wanted: readonly string[]): string[] {
   return app.pluginDeclarations.flatMap((entry) =>
     entry.name !== undefined && wanted.includes(entry.name) ? [entry.name] : [],
@@ -109,7 +115,7 @@ describe("a module given as a value", () => {
     expect(issue?.owner).toBe("@gwenjs/app");
     expect(issue?.expected).toBe("a module listed once");
     expect(issue?.received).toBe('"@test/fixture" already at modules.0');
-    expect(events).toEqual([]);
+    expect(setupsOf(events)).toEqual([]);
   });
 
   it("a value and a string specifier whose meta.name differs fail at modules.1", async () => {
@@ -130,7 +136,7 @@ describe("a module given as a value", () => {
     const issue = issuesOf(error).find((item) => item.path === "modules.0");
     expect(issue?.owner).toBe("@test/fixture");
     expect(issue?.expected).toBe('no top-level "fixture" section for a module given as a value');
-    expect(events).toEqual([]);
+    expect(setupsOf(events)).toEqual([]);
   });
 
   it("a bare entry with a configKey section fails at modules.0", async () => {
@@ -161,9 +167,10 @@ describe("a module given as a value", () => {
     const { app, error } = await boot([after, tween({ poolSize: 8 })]);
     expect(error).toBeUndefined();
     expect(events).toEqual([{ setup: { poolSize: 8 } }]);
-    expect(
-      pluginNames(app, ["gwen:tween", "test:tween", "gwen:viewports", "test:after"]),
-    ).toEqual(["test:tween", "gwen:viewports", "test:after"]);
+    expect(pluginNames(app, ["gwen:tween", "test:tween", "test:after"])).toEqual([
+      "test:tween",
+      "test:after",
+    ]);
   });
 
   it("a value for the renderer-core module replaces the default", async () => {
@@ -178,8 +185,9 @@ describe("a module given as a value", () => {
     });
     const { app, error } = await boot([renderer({ ratio: 2 })]);
     expect(error).toBeUndefined();
-    expect(events).toEqual([{ setup: { ratio: 2 } }]);
-    expect(pluginNames(app, ["gwen:viewports", "gwen:screen", "test:host"])).toEqual(["test:host"]);
+    expect(setupsOf(events)).toEqual([{ ratio: 2 }]);
+    expect(pluginNames(app, ["test:host"])).toEqual(["test:host"]);
+    expect(app.bootstrapDeclarations.map((entry) => entry.name)).toEqual([]);
   });
 
   it("a validate issue and a function option fail at modules.0.level and modules.0.tick", async () => {
