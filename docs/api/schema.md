@@ -80,7 +80,7 @@ type GwenEngineServiceKey = keyof GwenEngineServices & string
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
 // The engine also holds the keys merged elsewhere: compare it without them.
-type Merged = "errors" | "memory" | "scenes"
+type Merged = "errors" | "memory" | "scenes" | "wasm:bridge"
 export const same: Equal<Omit<Engine, Merged>, GwenEngineServices> = true
 export const keys: Equal<Exclude<EngineKey, Merged>, GwenEngineServiceKey> = true
 ```
