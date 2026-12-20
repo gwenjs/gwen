@@ -280,13 +280,56 @@ indépendamment.
 
 ## Identifiant d'entité
 
-Utilisez `useEntityId()` pour obtenir l'ID stable `bigint` de cette instance d'acteur :
+Utilisez `useEntityId()` pendant la factory pour lire l'ID `bigint` de cet acteur. Cet ID n'est pas un index de colonne. Lisez les champs de l'acteur lui-même avec `useComponent`.
 
-```ts
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useComponent } from "@gwenjs/core/system";
+
+const Health = defineComponent({
+  name: "Health",
+  schema: { current: Types.i32 },
+  defaults: { current: 40 },
+});
+
+const PlayerPrefab = definePrefab([{ def: Health, defaults: { current: 40 } }]);
+
 export const PlayerActor = defineActor(PlayerPrefab, () => {
-  const entityId = useEntityId()
-  void entityId
-})
+  const health = useComponent(Health);
+
+  return {
+    hurt(amount: number) {
+      health.current -= amount;
+    },
+  };
+});
+```
+
+```ts run
+import assert from "node:assert/strict";
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
+import { useComponent } from "@gwenjs/core/system";
+
+const Health = defineComponent({
+  name: "DocsStorageActorHealth",
+  schema: { current: Types.i32 },
+  defaults: { current: 0 },
+});
+
+const Prefab = definePrefab([{ def: Health, defaults: { current: 40 } }]);
+let seen = 0;
+const Actor = defineActor(Prefab, () => {
+  const health = useComponent(Health);
+  seen = health.current;
+});
+
+await engine.use(Actor.plugin);
+engine.run(() => {
+  useActor(Actor).spawn();
+});
+assert.equal(seen, 40);
 ```
 
 ::: info Temps de setup uniquement
