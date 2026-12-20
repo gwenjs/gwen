@@ -33,6 +33,10 @@ declare global {
         frameCount: number;
       };
     };
+    __outside?: {
+      make(value: number): string;
+      read(): { id: string; value: number | undefined } | undefined;
+    };
     __go?: () => void;
     __goMenu?: () => void;
     __mark?: string;

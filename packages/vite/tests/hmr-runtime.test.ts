@@ -160,7 +160,7 @@ describe("virtual:gwen/hmr", () => {
     },
   );
 
-  it("requestReload persists the reason, warns with the grammar, sends it and reloads, in that order", () => {
+  it("requestReload persists the reason, sends it and reloads, in that order", () => {
     const hot = fakeHot();
     const order: string[] = [];
     vi.stubGlobal("location", {
@@ -170,44 +170,76 @@ describe("virtual:gwen/hmr", () => {
     });
     requestReload(hot, reload);
     expect(JSON.parse(sessionStorage.getItem("gwen:hmr-reload") ?? "null")).toEqual(reload);
+    expect(hot.sent).toEqual([["gwen:hmr-report", reload]]);
+    expect(order).toEqual(["reload:true"]);
+  });
+
+  it("requestReload does not warn before the reload and the next load warns once", () => {
+    const hot = fakeHot();
+    requestReload(hot, reload);
+    expect(warns).toEqual([]);
+    showStoredReload();
+    expect(warns).toHaveLength(1);
     expect(warns[0]).toContain(
       "[GWEN HMR] full reload — the scene set changed (src/scenes/menu.ts)",
     );
     expect(warns[0]).toContain("\nFix: ");
     expect(warns[0]).toContain("(VITE:HMR_SCENE_SET_CHANGED)");
     expect(warns[0]).toContain("/api/errors#vite-hmr-scene-set-changed");
-    expect(hot.sent).toEqual([["gwen:hmr-report", reload]]);
-    expect(order).toEqual(["reload:true"]);
+    showStoredReload();
+    expect(warns).toHaveLength(1);
   });
 
   it.each(["VITE:HMR_MODULE_CHANGED", "VITE:HMR_CONFIG_CHANGED"] as const)(
-    "a %s payload is stored, warned and sent, and does not reload: the server restart does",
+    "a %s payload is stored and sent, does not reload, and the next load warns once",
     (code) => {
       const hot = fakeHot();
       const payload = { code, file: "gwen.config.ts", reason: "gwen.config.ts changed" };
       persistReload(hot, payload);
       expect(storedReload()).toEqual(payload);
+      expect(warns).toEqual([]);
+      expect(hot.sent).toEqual([["gwen:hmr-report", payload]]);
+      expect(reloads).toBe(0);
+      showStoredReload();
       expect(warns).toHaveLength(1);
       expect(warns[0]).toContain(
         "[GWEN HMR] full reload — gwen.config.ts changed (gwen.config.ts)",
       );
       expect(warns[0]).toContain(`(${code})`);
-      expect(hot.sent).toEqual([["gwen:hmr-report", payload]]);
-      expect(reloads).toBe(0);
       expect(warns[0]).not.toContain("The page reloads");
     },
   );
 
   it("vite:beforeFullReload stores HMR_NO_BOUNDARY with the path when no reason is stored, and keeps a stored reason", () => {
-    recordNoBoundary("/src/helper.ts");
+    const hot = fakeHot();
+    recordNoBoundary(hot, "/src/helper.ts");
     expect(JSON.parse(sessionStorage.getItem("gwen:hmr-reload") ?? "null")).toEqual({
       code: "VITE:HMR_NO_BOUNDARY",
       file: "/src/helper.ts",
       reason: expect.any(String),
     });
     sessionStorage.setItem("gwen:hmr-reload", JSON.stringify(reload));
-    recordNoBoundary("/src/other.ts");
+    recordNoBoundary(hot, "/src/other.ts");
     expect(JSON.parse(sessionStorage.getItem("gwen:hmr-reload") ?? "null")).toEqual(reload);
+    expect(hot.sent).toHaveLength(1);
+  });
+
+  it("recordNoBoundary sends the reload to the dev server", () => {
+    const hot = fakeHot();
+    recordNoBoundary(hot, "/src/helper.ts");
+    expect(hot.sent).toEqual([
+      [
+        "gwen:hmr-report",
+        {
+          code: "VITE:HMR_NO_BOUNDARY",
+          file: "/src/helper.ts",
+          reason: "no module accepted this update",
+        },
+      ],
+    ]);
+    expect(warns).toEqual([]);
+    recordNoBoundary(hot, "/src/helper.ts");
+    expect(hot.sent).toHaveLength(1);
   });
 
   it("applyHotUpdate with next undefined swaps nothing, with a changed next it reloads", async () => {
@@ -529,14 +561,14 @@ describe("virtual:gwen/hmr", () => {
     expect(engine.getStats().entityCount).toBe(alive);
   });
 
-  it("a scene export is swapped through hotReplaceScene", async () => {
+  it("a scene swap line says its entities and onEnter are reset", async () => {
     const Game = defineScene("p784", () => {});
     const Game2 = defineScene("p784", () => {});
     const engine = await openEngine();
     const alive = engine.getStats().entityCount;
     const hot = fakeHot();
     await applyHotUpdate(hot, { Game: ["scene", Game] }, { Game: Game2 });
-    expect(infoLine()).toContain("[GWEN HMR] applied scene p784 (0) — reset: scene hooks");
+    expect(infoLine()).toContain("[GWEN HMR] applied scene p784 (0) — reset: scene entities, onEnter");
     expect(engine.getStats().entityCount).toBe(alive);
   });
 
