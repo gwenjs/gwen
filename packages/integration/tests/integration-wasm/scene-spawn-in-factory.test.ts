@@ -5,15 +5,13 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import type { GwenSceneNavigator } from "@gwenjs/schema";
-import { defineComponent, Types } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
-import { startScenes } from "@gwenjs/core/bootstrap";
+import { Types, type GwenSceneNavigator } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
-import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
-import { defineScene, onEnter, useSystem } from "@gwenjs/core/scene";
-import type { SceneFactory } from "@gwenjs/core/scene";
-import { defineSystem, onUpdate } from "@gwenjs/core/system";
+import { startScenes } from "@gwenjs/core/testing";
+import { defineComponent, type GwenEngine } from "#gwen/core";
+import { defineActor, definePrefab, useActor } from "#gwen/actor";
+import { defineScene, onEnter, useSystem, type SceneFactory } from "#gwen/scene";
+import { defineSystem, onUpdate } from "#gwen/system";
 
 const CODE = "CORE:SCENE_SPAWN_IN_FACTORY";
 
