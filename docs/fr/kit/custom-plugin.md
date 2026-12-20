@@ -471,17 +471,17 @@ Les plugins exposent souvent des **composables** — des fonctions comme `useSpr
 
 ### `onCleanup` — le bon primitif de cycle de vie
 
-Lors de l'écriture d'un composable, utilisez `onCleanup` depuis `@gwenjs/core` plutôt que `onDestroy` depuis `@gwenjs/core/actor`.
+Lors de l'écriture d'un composable, appelez `getCurrentScope()?.onCleanup(fn)` avec `getCurrentScope` depuis `@gwenjs/kit`, plutôt que `onDestroy` depuis `@gwenjs/core/actor`. Un plugin kit dépend de `@gwenjs/kit`, pas de `@gwenjs/core`.
 
 ```ts
-// ✅ CORRECT — fonctionne dans les acteurs et tout autre contexte établissant un scope de cleanup
-import { onCleanup } from '@gwenjs/core'
+// ✅ CORRECT — fonctionne dans les acteurs, les scènes, les plugins et tout autre contexte qui ouvre un scope
+import { getCurrentScope } from '@gwenjs/kit'
 import { useService } from '@gwenjs/core/system'
 
 export function useParticles(opts?: { layer?: string }): ParticleHandle {
   const service = useService('renderer:particles')
   const handle = service.allocateHandle(opts?.layer ?? 'game')
-  onCleanup(() => handle.destroy())   // s'exécute à la fin du scope englobant
+  getCurrentScope()?.onCleanup(() => handle.destroy())   // s'exécute à la fin du scope englobant
   return handle
 }
 ```
@@ -500,22 +500,23 @@ export function useParticles(): ParticleHandle {
 
 ### Comment fonctionne `onCleanup`
 
-`onCleanup` enregistre un callback sur le GwenScope actif quand il y en a un. Dans le `setup()` d'un plugin, ce scope de plugin exécute les callbacks en ordre LIFO lors de `engine.unuse(name)` et de `engine.stop()`. Hors d'un GwenScope, `onCleanup` utilise la pile établie par `withCleanup`.
+`getCurrentScope()?.onCleanup(fn)` enregistre `fn` sur le GwenScope actif. Dans le `setup()` d'un plugin, ce scope de plugin exécute les callbacks en ordre LIFO lors de `engine.unuse(name)` et de `engine.stop()`. `getCurrentScope()` vaut `null` hors d'un scope : l'appel optionnel n'enregistre rien et le cleanup ne s'exécute jamais.
 
 | Scope | Déclencheur du cleanup |
 |---|---|
 | Factory `defineActor()` | Acteur despawné |
 | Setup `definePlugin()` | Lors de `engine.unuse(name)` ou `engine.stop()` (LIFO) |
+| Factory `defineScene()` | La scène est quittée (`replace`, `back()`, `close` d'un overlay) ou à `engine.stop()` |
 | `withCleanup(() => { ... })` | Appel manuel à `dispose()` |
 
 Si un cleanup d'un scope d'acteur ou de plugin lève une erreur, les autres cleanups s'exécutent quand même, ainsi que le reste de la libération. La première erreur est relancée (un plugin la signale comme erreur de teardown, le despawn d'un acteur la relance). Les erreurs suivantes sont journalisées, pas relancées. Un disposer `withCleanup` suit la même règle : il exécute chaque cleanup en ordre LIFO, puis relance la première erreur et journalise les suivantes sous le tag `withCleanup`.
 
-Si aucun contexte de cleanup n'est actif, `onCleanup` est un **no-op silencieux** — sûr à appeler sans condition.
+`onCleanup` depuis `#gwen/core` est la forme stricte. Hors d'un scope ou d'un bloc `withCleanup`, il lève `CORE:OUTSIDE_CLEANUP_CONTEXT`. Utilisez-le quand l'absence de scope est un bug, et `getCurrentScope()?.onCleanup(fn)` quand le composable peut tourner sans scope.
 
 ### Pattern composable pour les auteurs de plugins
 
 ```ts
-import { onCleanup } from '@gwenjs/core'
+import { getCurrentScope } from '@gwenjs/kit'
 import { useService } from '@gwenjs/core/system'
 import type { MyHandle } from './types.js'
 
@@ -523,13 +524,13 @@ import type { MyHandle } from './types.js'
  * Acquiert une ressource depuis MyPlugin et la libère automatiquement
  * à la fin du scope englobant (despawn d'acteur, sortie de scène, etc.).
  *
- * Doit être appelé dans un contexte de cleanup : `defineActor()`, `definePlugin()`,
- * ou tout scope enveloppé dans `withCleanup`.
+ * Appelez-le dans un scope : `defineActor()`, `defineScene()` ou `definePlugin()`.
+ * Hors d'un scope, `getCurrentScope()` vaut `null` et la libération ne s'exécute jamais.
  */
 export function useMyResource(id: string): MyHandle {
   const service = useService('my-plugin')
   const handle = service.acquire(id)
-  onCleanup(() => handle.release())
+  getCurrentScope()?.onCleanup(() => handle.release())
   return handle
 }
 ```
@@ -548,7 +549,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 Le `setup()` d'un plugin s'exécute déjà dans un scope de plugin. `onCleanup` y court lors de `engine.unuse(name)` et `engine.stop()`, en ordre LIFO, sans `withCleanup`. Utilisez `withCleanup` seulement hors d'un GwenScope :
 
 ```ts
-import { withCleanup, onCleanup } from '@gwenjs/core'
+import { withCleanup, onCleanup } from '#gwen/core'
 
 const [handle, dispose] = withCleanup(() => {
   const h = service.acquire('my-resource')
@@ -676,6 +677,34 @@ export const MyPlugin = definePlugin(() => ({
 ```
 
 Appelez-les avant le premier `await` de `setup()`. Après un `await`, ou hors d'un scope, ils lèvent `GwenContextError` avec le code `CORE:OUTSIDE_ENGINE_CONTEXT`. Capturez le logger dans une variable et utilisez-le depuis la closure.
+
+## Options de scène
+
+Un plugin ajoute ses propres clés aux options d'une scène par fusion de déclarations sur `GwenSceneOptions` de `@gwenjs/schema`. Le code de jeu les écrit ensuite dans le troisième argument, `defineScene(name, factory, { ... })`, et le plugin les lit depuis `entry.options` dans le hook `scene:stack`. Une clé que le cœur déclare déjà ne peut pas être redéclarée avec un autre type (TS2717).
+
+```ts
+import { definePlugin } from '@gwenjs/kit/plugin'
+
+declare module '@gwenjs/schema' {
+  interface GwenSceneOptions {
+    /** On a modal overlay: dim the scenes it covers. */
+    readonly dimCovered?: boolean
+  }
+}
+
+export const DimPlugin = definePlugin(() => ({
+  name: 'dim-covered',
+  setup(engine) {
+    engine.hooks.hook('scene:stack', (_names, entries) => {
+      for (const entry of entries) {
+        if (entry.kind !== 'scene' && entry.options.dimCovered === true) {
+          // Atténuer les scènes que cet overlay recouvre.
+        }
+      }
+    })
+  },
+}))
+```
 
 ## En pratique
 
