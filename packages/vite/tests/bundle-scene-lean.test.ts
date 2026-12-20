@@ -45,6 +45,45 @@ async function buildWith(flag: boolean, dev = false): Promise<string> {
     .join("\n");
 }
 
+/**
+ * What only the code of each scene sub-feature holds. A minifier keeps string literals and `?.` reads.
+ * Error code names are left out: `CoreErrorCodes` is one object and stays whole in every build.
+ */
+const SUB_FLAGS = [
+  { flag: "__GWEN_SCENE_GUARDS__", markers: ["?.canEnter", "redirected more than"] },
+  { flag: "__GWEN_SCENE_STACK__", markers: ["already-open", "too-deep", "not-open"] },
+  {
+    flag: "__GWEN_SCENE_KEEPALIVE__",
+    markers: ["scene:wake", "scene:sleep", "a kept scene failed to be destroyed"],
+  },
+] as const;
+
+/** A prod build with `__GWEN_SCENE_NAV__` on, the sub-flag named `off` (if any) off, the rest on. */
+async function buildSubFlags(off: string | null): Promise<{ text: string; gzip: number }> {
+  const define: Record<string, string> = { __GWEN_DEV__: "false", __GWEN_SCENE_NAV__: "true" };
+  for (const { flag } of SUB_FLAGS) define[flag] = String(flag !== off);
+  const result = await build({
+    root: fixture,
+    configFile: false,
+    logLevel: "silent",
+    mode: "production",
+    resolve: { alias: { "@gwenjs/core/bootstrap": bootstrapDist } },
+    define,
+    build: {
+      write: false,
+      minify: true,
+      lib: { entry: path.join(fixture, "src/main.ts"), formats: ["es"], fileName: "out" },
+    },
+  });
+  const chunks = (Array.isArray(result) ? result : [result])
+    .flatMap((group) => ("output" in group ? group.output : []))
+    .flatMap((item) => (item.type === "chunk" ? [item.code] : []));
+  return {
+    text: chunks.join("\n"),
+    gzip: chunks.reduce((sum, code) => sum + gzipSync(code, { level: 9 }).length, 0),
+  };
+}
+
 describe("scene lean bundle", () => {
   it("a build with the flag off holds no navigator marker", async () => {
     const off = await buildWith(false);
@@ -60,6 +99,22 @@ describe("scene lean bundle", () => {
 
     const found = (text: string): string[] => TRAP_MARKERS.filter((m) => text.includes(m));
     expect({ prod: found(prod), dev: found(dev) }).toEqual({ prod: [], dev: [...TRAP_MARKERS] });
+  });
+
+  it("each scene sub-flag off leaves none of its markers, navigation on", async () => {
+    const all = await buildSubFlags(null);
+    const found: Record<string, readonly string[]> = {};
+    const smaller: Record<string, boolean> = {};
+    const expectedFound: Record<string, readonly string[]> = {};
+    const expectedSmaller: Record<string, boolean> = {};
+    for (const { flag, markers } of SUB_FLAGS) {
+      const built = await buildSubFlags(flag);
+      found[flag] = markers.filter((marker) => built.text.includes(marker));
+      smaller[flag] = built.gzip < all.gzip;
+      expectedFound[flag] = [];
+      expectedSmaller[flag] = true;
+    }
+    expect({ found, smaller }).toEqual({ found: expectedFound, smaller: expectedSmaller });
   });
 });
 
