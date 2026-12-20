@@ -1,6 +1,6 @@
 import { expectTypeOf, it } from "vitest";
 import { defineGwenModule } from "@gwenjs/kit/module";
-import type { GwenModule } from "@gwenjs/kit/module";
+import type { AnyGwenModule } from "@gwenjs/kit/module";
 
 it("function features is typed and assignable", () => {
   const typed = defineGwenModule<{ o: boolean }>({
@@ -12,8 +12,8 @@ it("function features is typed and assignable", () => {
     setup() {},
   });
   // Like `setup`, `features` takes the options bivariantly: no cast.
-  const erased: GwenModule = typed;
-  expectTypeOf(erased).toEqualTypeOf<GwenModule>();
+  const erased: AnyGwenModule = typed;
+  expectTypeOf(erased).toEqualTypeOf<AnyGwenModule>();
   const features: { name: string; off: boolean }[] = [{ name: "sceneStack", off: false }];
-  expectTypeOf({ meta: { name: "@acme/bad" }, features, setup() {} }).not.toExtend<GwenModule>();
+  expectTypeOf({ meta: { name: "@acme/bad" }, features, setup() {} }).not.toExtend<AnyGwenModule>();
 });

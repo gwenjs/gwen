@@ -5,12 +5,12 @@
 
 import { describe, expect, it } from "vitest";
 import { validateGwenModule } from "@gwenjs/kit/module";
-import type { GwenModule } from "@gwenjs/kit/module";
+import type { AnyGwenModule } from "@gwenjs/kit/module";
 import { GwenApp } from "../src/app.js";
 import { BUILT_IN_MODULES } from "../src/built-in-modules.js";
 import { resolveLoadedConfig as resolveConfig } from "../src/config.js";
 
-function builtInWithSetup(entry: GwenModule, setup: unknown): unknown {
+function builtInWithSetup(entry: AnyGwenModule, setup: unknown): unknown {
   const copy: Record<string, unknown> = { meta: entry.meta, setup };
   if ("defaults" in entry) copy["defaults"] = entry.defaults;
   if ("validate" in entry) copy["validate"] = entry.validate;

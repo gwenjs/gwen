@@ -128,7 +128,7 @@ import type { GwenKit, GwenModule } from '@gwenjs/kit/module'
 
 **Signature:**
 ```ts
-function defineGwenModule<Options extends object = Record<string, unknown>>(
+function defineGwenModule<Options extends object = Record<string, never>>(
   definition: {
     meta: { name: string; configKey: string }
     defaults?: Partial<Options>
@@ -172,7 +172,7 @@ export default defineGwenModule<{ volume?: number }>({
 
 **Signature:**
 ```ts
-type GwenModule<Options extends object = Record<string, unknown>> =
+type GwenModule<Options extends object = Record<string, never>> =
   GwenModuleDefinition<Options>
 ```
 
@@ -182,7 +182,7 @@ type GwenModule<Options extends object = Record<string, unknown>> =
 
 **Signature:**
 ```ts
-interface GwenModuleDefinition<Options extends object = Record<string, unknown>> {
+interface GwenModuleDefinition<Options extends object = Record<string, never>> {
   meta: { name: string; configKey?: string; version?: string; coreBuild?: { id: string } }
   defaults?: DeepPartial<Options>
   setup(options: Options, gwen: GwenKit): void | Promise<void>

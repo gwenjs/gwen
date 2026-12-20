@@ -7,7 +7,7 @@
  * Order is guaranteed — each module can depend on the previous ones.
  */
 
-import type { GwenModule } from "@gwenjs/schema";
+import type { AnyGwenModule } from "@gwenjs/schema";
 import SystemModule from "@gwenjs/core/system/module";
 import ActorModule from "@gwenjs/core/actor/module";
 import SceneModule from "@gwenjs/core/scene/module";
@@ -20,4 +20,4 @@ import SceneModule from "@gwenjs/core/scene/module";
  * Processed through the same code path as user modules:
  * `mod.meta.configKey` maps to the corresponding key in `gwen.config.ts`.
  */
-export const BUILT_IN_MODULES: GwenModule[] = [SystemModule, ActorModule, SceneModule];
+export const BUILT_IN_MODULES: AnyGwenModule[] = [SystemModule, ActorModule, SceneModule];

@@ -10,6 +10,7 @@ export type { GwenModuleBare, GwenModuleCall, GwenModuleFactory } from "./factor
 
 export type {
   GwenModule,
+  AnyGwenModule,
   GwenModuleDefinition,
   GwenKit,
   GwenBuildHooks,

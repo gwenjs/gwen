@@ -1,4 +1,4 @@
-import type { GwenModule } from "@gwenjs/schema";
+import type { AnyGwenModule } from "@gwenjs/schema";
 
 export default {
   meta: { name: "@gwenjs/core:system" },
@@ -18,4 +18,4 @@ export default {
       { name: "defineHooks", from: "@gwenjs/core" },
     ]);
   },
-} satisfies GwenModule;
+} satisfies AnyGwenModule;

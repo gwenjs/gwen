@@ -64,6 +64,7 @@
       "validateGwenModule"
     ],
     "types": [
+      "AnyGwenModule",
       "GwenAstArgument",
       "GwenAstNode",
       "GwenBaseConfig",

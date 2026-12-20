@@ -6,7 +6,7 @@
  */
 
 import { formatReceived } from "@gwenjs/schema";
-import type { GwenConfigIssue, GwenModule } from "@gwenjs/schema";
+import type { GwenConfigIssue, AnyGwenModule } from "@gwenjs/schema";
 
 /** One module's `meta.coreBuild.id`. */
 export interface CoreBuildDeclaration {
@@ -40,7 +40,7 @@ export function defaultCoreBuild(): CoreBuildResolution {
  * @returns The resolution, and `issues`: the `engine.variant` conflicts, empty when none.
  */
 export function resolveCoreBuild(
-  loaded: readonly { mod: GwenModule }[],
+  loaded: readonly { mod: AnyGwenModule }[],
   explicit: string | undefined,
 ): { resolution: CoreBuildResolution; issues: GwenConfigIssue[] } {
   const declarations: CoreBuildDeclaration[] = [];

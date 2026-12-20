@@ -145,7 +145,7 @@ Types: `ComponentType`, `EntityId`, `ExtensionRegistry`, `GwenDeclaredPlugin`, `
 
 Values: `GwenModuleDefinitionError`, `defineGwenModule`, `isGwenModuleBare`, `isGwenModuleCall`, `moduleValueName`, `validateGwenModule`
 
-Types: `GwenAstArgument`, `GwenAstNode`, `GwenBaseConfig`, `GwenBuildHooks`, `GwenCallSite`, `GwenErrorCodeString`, `GwenImportBinding`, `GwenKit`, `GwenModule`, `GwenModuleBare`, `GwenModuleCall`, `GwenModuleDefinition`, `GwenModuleFactory`, `GwenSourceRange`, `GwenSourceTransform`, `GwenTransformContext`, `GwenTransformEdit`, `PluginDeclaration`
+Types: `AnyGwenModule`, `GwenAstArgument`, `GwenAstNode`, `GwenBaseConfig`, `GwenBuildHooks`, `GwenCallSite`, `GwenErrorCodeString`, `GwenImportBinding`, `GwenKit`, `GwenModule`, `GwenModuleBare`, `GwenModuleCall`, `GwenModuleDefinition`, `GwenModuleFactory`, `GwenSourceRange`, `GwenSourceTransform`, `GwenTransformContext`, `GwenTransformEdit`, `PluginDeclaration`
 
 <!-- readme-exports:end -->
 

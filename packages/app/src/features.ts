@@ -4,7 +4,7 @@ import {
   type GwenConfigIssue,
   type GwenFeatureRule,
 } from "@gwenjs/schema";
-import type { GwenBuildHooks, GwenModule } from "@gwenjs/kit/module";
+import type { GwenBuildHooks, AnyGwenModule } from "@gwenjs/kit/module";
 import type { Hookable } from "hookable";
 import { GwenAppConfigError } from "./config-error";
 import { isPlainRecord } from "./merge";
@@ -127,7 +127,7 @@ function declared(
  * throws, or a value that is not a list, pushes an issue and gives `[]`.
  */
 function listOfModule(
-  mod: GwenModule,
+  mod: AnyGwenModule,
   options: Record<string, unknown>,
   issues: GwenConfigIssue[],
 ): readonly unknown[] {
@@ -168,12 +168,12 @@ function listOfModule(
  * the entries of the modules.
  */
 export function moduleFeatures(
-  modules: readonly GwenModule[],
-  optionsOf: (mod: GwenModule) => Record<string, unknown>,
-  sources: readonly GwenModule[] = [],
+  modules: readonly AnyGwenModule[],
+  optionsOf: (mod: AnyGwenModule) => Record<string, unknown>,
+  sources: readonly AnyGwenModule[] = [],
 ): ModuleFeaturePlan {
   const issues: GwenConfigIssue[] = [];
-  const lists = new Map<GwenModule, readonly unknown[]>();
+  const lists = new Map<AnyGwenModule, readonly unknown[]>();
   for (const mod of modules) lists.set(mod, listOfModule(mod, optionsOf(mod), issues));
   const known: string[] = [...GWEN_ENGINE_FEATURES];
   const owners = new Map<string, string>();
@@ -247,10 +247,10 @@ export function moduleFeatures(
  * Pushes the names to `known`, so the config's `features` key accepts them.
  */
 function sourceFeatures(
-  modules: readonly GwenModule[],
-  lists: ReadonlyMap<GwenModule, readonly unknown[]>,
-  sources: readonly GwenModule[],
-  optionsOf: (mod: GwenModule) => Record<string, unknown>,
+  modules: readonly AnyGwenModule[],
+  lists: ReadonlyMap<AnyGwenModule, readonly unknown[]>,
+  sources: readonly AnyGwenModule[],
+  optionsOf: (mod: AnyGwenModule) => Record<string, unknown>,
   known: string[],
   issues: GwenConfigIssue[],
 ): ModuleFeature[] {

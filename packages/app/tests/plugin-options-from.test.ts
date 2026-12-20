@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { defineGwenModule, type GwenModule } from "@gwenjs/kit/module";
+import { defineGwenModule, type AnyGwenModule } from "@gwenjs/kit/module";
 import { GwenError, type GwenKit } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import { resolveLoadedConfig } from "../src/config.js";
@@ -15,7 +15,7 @@ function addUnknown(gwen: GwenKit, value: unknown): void {
   addPluginUnchecked(gwen, value);
 }
 
-async function run(setup: GwenModule["setup"]): Promise<{ app: GwenApp; caught: unknown }> {
+async function run(setup: AnyGwenModule["setup"]): Promise<{ app: GwenApp; caught: unknown }> {
   const mod = defineGwenModule({ meta: { name: NAME }, setup });
   const app = new GwenApp();
   const caught = await app.setupModules(resolveLoadedConfig({ modules: [mod] })).then(
