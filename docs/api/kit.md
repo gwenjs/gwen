@@ -60,11 +60,14 @@ The code is `<NAMESPACE>:FEATURE_DISABLED` (`AUDIO:FEATURE_DISABLED` above). The
 
 The rule for satellite error codes: one namespace per package, listed in `GWEN_ERROR_NAMESPACES` of `@gwenjs/schema` with its docs base. The disabled code is always `<NAMESPACE>:FEATURE_DISABLED`. A namespace the table does not hold, or an empty argument, throws `KIT:FEATURE_DISABLED_INVALID`. The `error-prefix` check of `@gwenjs/plugin-conformance` reports a `featureDisabled` call whose namespace is not the `gwen.errorPrefix` of the package.
 
+<!-- docs-check: guarded-section -->
 ## Module features
 
 `features` of `defineGwenModule` lists the optional features a module owns or needs. It is a list, or a function of the resolved options (user values over `defaults`, `defaults` alone without a section). `@gwenjs/app` calls the function once per module run, so two `GwenApp`s with two option sets keep two lists.
 
-```ts
+```ts check
+import { defineGwenModule } from "@gwenjs/kit/module";
+
 export default defineGwenModule<{ timeScale: boolean }>({
   meta: { name: "@gwenjs/audio", configKey: "audio" },
   defaults: { timeScale: true },
@@ -82,6 +85,7 @@ export default defineGwenModule<{ timeScale: boolean }>({
 - `features.<name>: true` against a module that turns it off fails with `VITE:FEATURE_OFF`. `features.<name>: false` is no error.
 - A function that throws, or returns something other than an array, is an `APP:CONFIG_INVALID` issue at `<module>.features`.
 
+<!-- docs-check: guarded-section -->
 ## `@gwenjs/kit/plugin`
 
 Plugin authoring utilities and schema type re-exports.
@@ -89,7 +93,7 @@ Plugin authoring utilities and schema type re-exports.
 **Exports:** `definePlugin`, `createExtensionRegistry`, `isExtensionApiCompatible`, `satisfiesPluginContract`, `optionalService`, `watchService`, `GwenPluginFactory`, `GwenPluginDeclaration`, `GwenPluginOptionsInput`, `GwenPluginSetupEngine`, `GwenPluginDefinition`, `GwenDeclaredPlugin`, `GwenPluginProvidedKeys`, `ExtensionRegistry` (types), plus schema re-exports: `GwenPlugin`, `GwenProvides`, `GwenRuntimeHooks`, `EntityId`, `ComponentType`, `PluginErrorContext`, `createEntityId`, `unpackEntityId`.
 
 **Usage:**
-```ts
+```ts check
 import { createExtensionRegistry, definePlugin, isExtensionApiCompatible, satisfiesPluginContract } from '@gwenjs/kit/plugin'
 import type { ExtensionRegistry, GwenPlugin } from '@gwenjs/kit/plugin'
 import type { GwenEngineBase } from '@gwenjs/schema'
@@ -98,22 +102,31 @@ import type { GwenEngineBase } from '@gwenjs/schema'
 ### definePlugin(declaration?, factory)
 
 **Signature:**
-```ts
+```ts check
+import type {
+  GwenDeclaredPlugin,
+  GwenPluginDeclaration,
+  GwenPluginDefinition,
+  GwenPluginFactory,
+  GwenPluginOptionsInput,
+} from '@gwenjs/kit/plugin'
+import type { GwenExtensionApi, GwenPluginServiceKey } from '@gwenjs/schema'
+
 // 1. No services, no options
-function definePlugin<TPlugin extends GwenPluginDefinition<never>>(
-  factory: () => ExactPlugin<TPlugin>
+declare function definePlugin<TPlugin extends GwenPluginDefinition<never>>(
+  factory: () => TPlugin
 ): GwenPluginFactory<void, TPlugin & GwenDeclaredPlugin<never>>
 
 // 3. Options, with or without services (`provides` may be `[]`)
-function definePlugin<O extends object, const K extends GwenPluginServiceKey, TPlugin extends GwenPluginDefinition<K>>(
+declare function definePlugin<O extends object, const K extends GwenPluginServiceKey, TPlugin extends GwenPluginDefinition<K>>(
   declaration: GwenPluginDeclaration<O, K>,
-  factory: (options: Readonly<O>) => ExactPlugin<TPlugin>
+  factory: (options: Readonly<O>) => TPlugin
 ): GwenPluginFactory<GwenPluginOptionsInput<O>, TPlugin & GwenDeclaredPlugin<K>>
 
 // 2. Services, no options
-function definePlugin<const K extends GwenPluginServiceKey, TPlugin extends GwenPluginDefinition<K>>(
+declare function definePlugin<const K extends GwenPluginServiceKey, TPlugin extends GwenPluginDefinition<K>>(
   declaration: { readonly provides: readonly K[]; readonly extensionApi?: GwenExtensionApi },
-  factory: () => ExactPlugin<TPlugin>
+  factory: () => TPlugin
 ): GwenPluginFactory<void, TPlugin & GwenDeclaredPlugin<K>>
 ```
 
@@ -122,8 +135,10 @@ function definePlugin<const K extends GwenPluginServiceKey, TPlugin extends Gwen
 ### createExtensionRegistry({ name })
 
 **Signature:**
-```ts
-function createExtensionRegistry<T>(opts: { readonly name: string }): ExtensionRegistry<T>
+```ts check
+import type { ExtensionRegistry } from '@gwenjs/kit/plugin'
+
+declare function createExtensionRegistry<T>(opts: { readonly name: string }): ExtensionRegistry<T>
 ```
 
 **Description.** Returns a registry of extension contributions. It reads no ambient context, so a base creates one inside `setup` for each engine. `register(owner, item)` returns an idempotent disposer. `forEach` and `invokeEach` walk the items that were registered when the pass started, in that order. A dispose during the pass skips an item not yet visited. `invokeEach(errors, failureCode, fn)` never rethrows: a throwing item emits one `error` event on `errors` and that registration is disposed.
@@ -131,14 +146,18 @@ function createExtensionRegistry<T>(opts: { readonly name: string }): ExtensionR
 ### isExtensionApiCompatible(required, actual)
 
 **Signature:**
-```ts
-function isExtensionApiCompatible(required: GwenExtensionApi, actual: GwenExtensionApi | undefined): boolean
+```ts check
+import type { GwenExtensionApi } from '@gwenjs/schema'
+
+declare function isExtensionApiCompatible(required: GwenExtensionApi, actual: GwenExtensionApi | undefined): boolean
 ```
 
 **Description.** Pure. True when `actual` is defined, `actual.major === required.major`, and `actual.minor >= required.minor`. This is the check `engine.use` runs for an object entry of `requires.plugins`.
 
 **Example:**
-```ts
+```ts check
+import { definePlugin } from '@gwenjs/kit/plugin'
+
 declare module '@gwenjs/schema' {
   interface GwenProvides {
     input: { isKeyDown: (k: string) => boolean }

@@ -53,27 +53,71 @@ Le code est `<NAMESPACE>:FEATURE_DISABLED` (`AUDIO:FEATURE_DISABLED` ci-dessus).
 
 La règle des codes d'erreur d'un satellite : un espace de noms par package, listé dans `GWEN_ERROR_NAMESPACES` de `@gwenjs/schema` avec sa base de docs. Le code de fonctionnalité désactivée est toujours `<NAMESPACE>:FEATURE_DISABLED`. Un espace de noms que la table ne contient pas, ou un argument vide, lance `KIT:FEATURE_DISABLED_INVALID`. Le contrôle `error-prefix` de `@gwenjs/plugin-conformance` signale un appel `featureDisabled` dont l'espace de noms n'est pas le `gwen.errorPrefix` du package.
 
+<!-- docs-check: guarded-section -->
+## Fonctionnalités de module
+
+`features` de `defineGwenModule` liste les fonctionnalités facultatives qu'un module possède ou dont il a besoin. C'est une liste, ou une fonction des options résolues (les valeurs de l'utilisateur sur `defaults`, `defaults` seul sans section). `@gwenjs/app` appelle la fonction une fois par exécution du module : deux `GwenApp` avec deux jeux d'options gardent deux listes.
+
+```ts check
+import { defineGwenModule } from "@gwenjs/kit/module";
+
+export default defineGwenModule<{ timeScale: boolean }>({
+  meta: { name: "@gwenjs/audio", configKey: "audio" },
+  defaults: { timeScale: true },
+  features(options) {
+    const uses = [{ call: "playSound", from: "@gwenjs/audio", argument: 1, option: "followTimeScale" }];
+    return [{ name: "audioTimeScale", flag: "__GWEN_AUDIO_TIMESCALE__", ...(options.timeScale ? { uses } : { off: true }) }];
+  },
+  setup() {},
+});
+```
+
+`off: true` fixe la fonctionnalité à `false`, comme le fait `features.audioTimeScale: false` de `gwen.config.ts`, avec ou sans `flag`. Toute autre valeur est un problème `APP:CONFIG_INVALID` à `<module>.features.<nom>`.
+
+- Un usage de la fonctionnalité dans le jeu, ou un module qui en a besoin, fait échouer le build avec `VITE:FEATURE_OFF`, en nommant le module. L'indice dit de changer l'option du module ou de retirer l'usage, jamais de mettre `features.<nom>` à `true`.
+- `features.<nom>: true` face à un module qui la désactive fait échouer le build avec `VITE:FEATURE_OFF`. `features.<nom>: false` n'est pas une erreur.
+- Une fonction qui lance, ou qui retourne autre chose qu'un tableau, est un problème `APP:CONFIG_INVALID` à `<module>.features`.
+
+<!-- docs-check: guarded-section -->
 ## Définition de plugins
+
+**Exports :** `definePlugin`, `createExtensionRegistry`, `isExtensionApiCompatible`, `satisfiesPluginContract`, `optionalService`, `watchService`, `GwenPluginFactory`, `GwenPluginDeclaration`, `GwenPluginOptionsInput`, `GwenPluginSetupEngine`, `GwenPluginDefinition`, `GwenDeclaredPlugin`, `GwenPluginProvidedKeys`, `ExtensionRegistry` (types), plus les ré-exports du schéma : `GwenPlugin`, `GwenProvides`, `GwenRuntimeHooks`, `EntityId`, `ComponentType`, `PluginErrorContext`, `createEntityId`, `unpackEntityId`.
+
+**Usage :**
+```ts check
+import { createExtensionRegistry, definePlugin, isExtensionApiCompatible, satisfiesPluginContract } from '@gwenjs/kit/plugin'
+import type { ExtensionRegistry, GwenPlugin } from '@gwenjs/kit/plugin'
+import type { GwenEngineBase } from '@gwenjs/schema'
+```
 
 ### definePlugin(declaration?, factory)
 
 **Signature:**
-```ts
+```ts check
+import type {
+  GwenDeclaredPlugin,
+  GwenPluginDeclaration,
+  GwenPluginDefinition,
+  GwenPluginFactory,
+  GwenPluginOptionsInput,
+} from '@gwenjs/kit/plugin'
+import type { GwenExtensionApi, GwenPluginServiceKey } from '@gwenjs/schema'
+
 // 1. Ni services ni options
-function definePlugin<TPlugin extends GwenPluginDefinition<never>>(
-  factory: () => ExactPlugin<TPlugin>
+declare function definePlugin<TPlugin extends GwenPluginDefinition<never>>(
+  factory: () => TPlugin
 ): GwenPluginFactory<void, TPlugin & GwenDeclaredPlugin<never>>
 
 // 3. Des options, avec ou sans services (`provides` peut valoir `[]`)
-function definePlugin<O extends object, const K extends GwenPluginServiceKey, TPlugin extends GwenPluginDefinition<K>>(
+declare function definePlugin<O extends object, const K extends GwenPluginServiceKey, TPlugin extends GwenPluginDefinition<K>>(
   declaration: GwenPluginDeclaration<O, K>,
-  factory: (options: Readonly<O>) => ExactPlugin<TPlugin>
+  factory: (options: Readonly<O>) => TPlugin
 ): GwenPluginFactory<GwenPluginOptionsInput<O>, TPlugin & GwenDeclaredPlugin<K>>
 
 // 2. Des services, sans options
-function definePlugin<const K extends GwenPluginServiceKey, TPlugin extends GwenPluginDefinition<K>>(
+declare function definePlugin<const K extends GwenPluginServiceKey, TPlugin extends GwenPluginDefinition<K>>(
   declaration: { readonly provides: readonly K[]; readonly extensionApi?: GwenExtensionApi },
-  factory: () => ExactPlugin<TPlugin>
+  factory: () => TPlugin
 ): GwenPluginFactory<void, TPlugin & GwenDeclaredPlugin<K>>
 ```
 
@@ -82,8 +126,10 @@ function definePlugin<const K extends GwenPluginServiceKey, TPlugin extends Gwen
 ### createExtensionRegistry({ name })
 
 **Signature :**
-```ts
-function createExtensionRegistry<T>(opts: { readonly name: string }): ExtensionRegistry<T>
+```ts check
+import type { ExtensionRegistry } from '@gwenjs/kit/plugin'
+
+declare function createExtensionRegistry<T>(opts: { readonly name: string }): ExtensionRegistry<T>
 ```
 
 **Description.** Retourne un registre de contributions d'extension. Il ne lit aucun contexte ambiant : une base en crée un dans `setup`, pour chaque moteur. `register(owner, item)` retourne un disposer idempotent. `forEach` et `invokeEach` parcourent les items présents au début du passage, dans cet ordre. Un dispose pendant le passage saute un item pas encore visité. `invokeEach(errors, failureCode, fn)` ne relance jamais : un item qui lance émet un événement `error` sur `errors` et cet enregistrement est disposé.
@@ -91,8 +137,10 @@ function createExtensionRegistry<T>(opts: { readonly name: string }): ExtensionR
 ### isExtensionApiCompatible(required, actual)
 
 **Signature :**
-```ts
-function isExtensionApiCompatible(required: GwenExtensionApi, actual: GwenExtensionApi | undefined): boolean
+```ts check
+import type { GwenExtensionApi } from '@gwenjs/schema'
+
+declare function isExtensionApiCompatible(required: GwenExtensionApi, actual: GwenExtensionApi | undefined): boolean
 ```
 
 **Description.** Pure. Vrai quand `actual` est défini, `actual.major === required.major`, et `actual.minor >= required.minor`. C'est le contrôle de `engine.use` pour une entrée objet de `requires.plugins`.
