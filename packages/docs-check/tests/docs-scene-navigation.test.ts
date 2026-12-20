@@ -155,4 +155,32 @@ describe("scene navigation page", () => {
       .map((fence) => `${fence.file}:${fence.line}`);
     expect(unchecked).toEqual([]);
   });
+
+  it("the onEnter signature fence of api core declares info as required", () => {
+    for (const file of ["docs/api/core.md", "docs/fr/api/core.md"]) {
+      const text = textOf(file);
+      const at = text.indexOf("cb: (params?: Record<string, unknown>, info");
+      expect(at).toBeGreaterThan(0);
+      const line = text.slice(at, text.indexOf("\n", at));
+      expect(line).toContain("info: SceneEnterInfo");
+      expect(line).not.toContain("info?:");
+    }
+  });
+
+  it("no scene page reads info with optional chaining or calls it undefined", () => {
+    const banned = [
+      "info?.",
+      "`info` can be `undefined`",
+      "it can be `undefined`",
+      "`info` peut valoir `undefined`",
+      "il peut valoir `undefined`",
+    ];
+    const pages = ["api/core.md", "essentials/scenes.md", "essentials/scene-navigation.md"].flatMap(
+      (page) => [`docs/${page}`, `docs/fr/${page}`],
+    );
+    const found = pages.flatMap((file) =>
+      banned.filter((text) => textOf(file).includes(text)).map((text) => `${file}: ${text}`),
+    );
+    expect(found).toEqual([]);
+  });
 });
