@@ -38,7 +38,7 @@ const MIDDLE = [
   "useComponentLookup(def)",
 ];
 /** The 28 guarded sections of each page, in page order: useComponent sits at a different place in each. */
-const SECTIONS = {
+const SECTIONS: Record<string, readonly string[]> = {
   [API_EN]: [...SECTIONS_BEFORE, ...MIDDLE, UC, ...SECTIONS_TAIL],
   [API_FR]: [
     ...SECTIONS_BEFORE,
@@ -52,7 +52,7 @@ const SECTIONS = {
   ],
 };
 /** How many guarded ts fences each section holds, in page order. */
-const FENCE_COUNTS = {
+const FENCE_COUNTS: Record<string, readonly number[]> = {
   [API_EN]: [2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 1, 1, 2, 2, 2, 1, 5, 2, 2, 2, 2, 1, 1, 2],
   [API_FR]: [2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 1, 1, 2, 2, 2, 1, 5, 2, 2, 2, 2, 1, 1, 2],
 };
@@ -62,7 +62,7 @@ const fenceSections = (file: string): string[] =>
     Array.from({ length: count }, () => SECTIONS[file]?.[index] ?? ""),
   );
 /** The first fence of each of the 27 sections that document a signature (every section but `timeScale`). */
-const SIGNATURE_FENCES = {
+const SIGNATURE_FENCES: Record<string, readonly number[]> = {
   [API_EN]: [
     0, 2, 4, 6, 9, 11, 13, 15, 17, 19, 20, 22, 24, 26, 27, 28, 30, 32, 34, 35, 40, 42, 44, 46, 48,
     49, 50,
@@ -124,7 +124,9 @@ describe("api core guarded sections", () => {
     expect(fences).toHaveLength(104);
     expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
     for (const file of [API_EN, API_FR]) {
-      const signatures = (SIGNATURE_FENCES[file] ?? []).map((index) => fencesOf(file)[index]?.code ?? "");
+      const signatures = (SIGNATURE_FENCES[file] ?? []).map(
+        (index) => fencesOf(file)[index]?.code ?? "",
+      );
       expect(signatures).toHaveLength(27);
       for (const code of signatures) {
         expect(code).toMatch(/import (?:type )?\{[^}]+\} from ["']@gwenjs\/core(?:\/[a-z-]+)*["']/);
