@@ -44,16 +44,8 @@ const ENTRIES: readonly EntryCase[] = [
       "Gwen" + "Options",
       "Gwen" + "ConfigInput",
       "GwenModuleEntry",
-      // Pieces stay split so the A2 scan below does not match this file.
-      "GwenModule" + "Options",
     ],
     kept: "GwenRuntimeHooks",
-  },
-  {
-    pkg: "@gwenjs/app",
-    dir: "packages/app",
-    removed: ["GwenModule" + "Options"],
-    kept: "defineConfig",
   },
   {
     pkg: "@gwenjs/core",
@@ -146,6 +138,20 @@ function declaringFiles(dir: string): string[] {
   }
   return hits;
 }
+
+describe("module options export", () => {
+  it("@gwenjs/schema does not export GwenModuleOptions", () => {
+    const names = readExportNames("packages/schema");
+    expect(names.has("GwenRuntimeHooks")).toBe(true);
+    expect(names.has("GwenModuleOptions")).toBe(false);
+  });
+
+  it("@gwenjs/app does not export GwenModuleOptions", () => {
+    const names = readExportNames("packages/app");
+    expect(names.has("defineConfig")).toBe(true);
+    expect(names.has("GwenModuleOptions")).toBe(false);
+  });
+});
 
 describe("module options interface", () => {
   it("no source, test or fixture file declares the module options interface", () => {
