@@ -2,6 +2,7 @@
 title: "@gwenjs/renderer-core"
 description: "Référence API pour @gwenjs/renderer-core — contrat des plugins renderer et utilitaires."
 ---
+<!-- docs-check: guarded -->
 
 # @gwenjs/renderer-core
 
@@ -9,12 +10,43 @@ description: "Référence API pour @gwenjs/renderer-core — contrat des plugins
 
 Package de contrat pour les plugins renderer GWEN. Les types du contrat (`RendererService`, `LayerDef`, `CameraState`, `ScreenService` et les stores hôte) sont déclarés dans `@gwenjs/schema` et réexportés ici. Ce package contient aussi `LayerManager`, des utilitaires de stats, des classes d'erreur et `runConformanceTests()`.
 
-```ts
+```ts check
 import type { LayerDef, RendererService } from '@gwenjs/schema'
 import { RENDERER_CONTRACT_VERSION } from '@gwenjs/schema'
+import type { LayerDef as CoreLayerDef, RendererService as CoreRendererService } from '@gwenjs/renderer-core'
+import { RENDERER_CONTRACT_VERSION as CORE_VERSION } from '@gwenjs/renderer-core'
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+  ? true
+  : false
+
+// le contrat est déclaré dans schema et réexporté tel quel
+const layerDef: Same<LayerDef, CoreLayerDef> = true
+const service: Same<RendererService, CoreRendererService> = true
+const version: Same<typeof RENDERER_CONTRACT_VERSION, typeof CORE_VERSION> = true
 ```
 
-<!-- docs-check: guarded-section -->
+## Constantes
+
+### `RENDERER_CONTRACT_VERSION`
+
+```ts check
+import { RENDERER_CONTRACT_VERSION as real } from '@gwenjs/renderer-core'
+
+export declare const RENDERER_CONTRACT_VERSION: 2
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+  ? true
+  : false
+
+const same: Same<typeof RENDERER_CONTRACT_VERSION, typeof real> = true
+```
+
+La version courante du contrat renderer est **2**. Les plugins renderer doivent définir
+`contractVersion = RENDERER_CONTRACT_VERSION` pour passer la validation.
+`LayerManager` lève `RendererContractVersionError` (`RENDERER:CONTRACT_VERSION`)
+en cas d'écart, y compris pour un renderer v1.
+
 ## defineRendererService()
 
 ```ts check
@@ -116,7 +148,6 @@ export type HTMLRendererService = ReturnType<typeof HTMLRenderer>
 
 Les propriétés du contrat (`name`, `contractVersion`, `layers`, `getLayerElement`, `mount`, `unmount`, `resize`, `setStatsCollector`, `flush`) ont toujours la priorité sur les clés homonymes dans `extension`.
 
-<!-- docs-check: guarded-section -->
 ## `RenderHostPlugin(options?)`
 
 ```ts check
@@ -218,27 +249,46 @@ Hôte `screenService`. `devicePixelRatio` vaut `1` avant tout appel à `setConta
 
 Contrat que chaque plugin renderer doit implémenter. Utiliser `defineRendererService` plutôt que l'implémenter manuellement.
 
-```ts
+```ts check
+import type { LayerDef, RendererKind, RendererStatsCollector } from '@gwenjs/renderer-core'
+import type { RendererService as Real } from '@gwenjs/renderer-core'
+
 interface RendererService {
   readonly name: string
   readonly contractVersion: number
+  readonly kind?: RendererKind
   readonly layers: Readonly<Record<string, LayerDef>>
-  mount(root: HTMLElement): void
+  mount(container: HTMLElement): void
   unmount(): void
   resize(width: number, height: number, dpr: number): void
   getLayerElement(layerName: string): HTMLElement
   setStatsCollector?(collector: RendererStatsCollector): void
 }
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+  ? true
+  : false
+
+const same: Same<RendererService, Real> = true
 ```
 
 ### LayerDef
 
-```ts
+```ts check
+import type { LayerDef as Real } from '@gwenjs/renderer-core'
+
 interface LayerDef {
   order: number
-  coordinate?: 'world' | 'screen'
+  coordinate?: 'world' | 'screen'  // par défaut : 'screen'
+  scope?: 'viewport' | 'global'    // par défaut : 'global' en screen, 'viewport' en world
   parallax?: { readonly x: number; readonly y: number }
 }
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+  ? true
+  : false
+
+const same: Same<LayerDef, Real> = true
 ```
 
 | Propriété | Description |
@@ -247,11 +297,80 @@ interface LayerDef {
 | `coordinate` | `'screen'` (par défaut) ou `'world'`. `'screen'` = positions en pixels CSS ; `'world'` = le renderer doit projeter les coordonnées monde en espace écran. |
 | `scope` | `'global'` (par défaut quand `coordinate: 'screen'`) ou `'viewport'` (par défaut quand `coordinate: 'world'`). `'viewport'` = le layer est instancié une fois par viewport et reçoit la transformation caméra correspondante. `'global'` = le layer est monté une fois pour tout l'écran (ex. HUD). |
 
+### RendererKind
+
+```ts check
+import type { RendererKind as Real } from '@gwenjs/renderer-core'
+
+type RendererKind = 'layers' | 'surface'
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+  ? true
+  : false
+
+const same: Same<RendererKind, Real> = true
+```
+
+Omis sur `RendererService`, il vaut `'layers'` (un nœud DOM par layer). `'surface'`
+sélectionne `SurfaceRendererService`.
+
+### RenderView
+
+```ts check
+import type { RenderView as Real } from '@gwenjs/renderer-core'
+
+interface RenderView {
+  viewportId: string
+  eye: 'left' | 'right' | 'none'
+  readonly viewMatrix: Float32Array       // longueur 16, column-major, monde → vue
+  readonly projectionMatrix: Float32Array // longueur 16, column-major
+  readonly pixelRect: { x: number; y: number; width: number; height: number } // pixels device
+}
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+  ? true
+  : false
+
+const same: Same<RenderView, Real> = true
+```
+
+Appartient à l'appelant et réutilisée d'une frame à l'autre. `eye` reprend `XRViewData.eye`.
+Les vues hors XR utilisent `'none'`.
+
+### `writeCameraViews()`
+
+```ts check
+import { writeCameraViews as real } from '@gwenjs/renderer-core'
+import type { RenderView } from '@gwenjs/renderer-core'
+import type { GwenPluginEngine } from '@gwenjs/schema'
+
+declare function writeCameraViews(
+  engine: Pick<GwenPluginEngine, 'tryInject' | 'frame'>,
+  out: RenderView[]): number
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+  ? true
+  : false
+
+const same: Same<typeof writeCameraViews, typeof real> = true
+```
+
+Remplit `out` depuis `CameraManager`, `ViewportManager` et les pixels écran. Retourne
+le nombre de caméras actives vues, y compris les emplacements non écrits. N'alloue pas
+d'objet de vue et ne remplace pas les buffers de matrices. Un `out` trop court, ou un
+emplacement dont les matrices font moins de 16 éléments, est compté et laissé inchangé.
+Dimensionnez `out` et les deux matrices avant de lire les emplacements. La rotation
+Euler de `WorldTransform` est YXZ, écrite en matrice de vue column-major. L'aspect de
+la projection vient des pixels du viewport. `Mat4` de `@gwenjs/math` n'est pas utilisé
+sur cette frontière.
+
+Les yeux XR ne sont pas copiés. `writeCameraViews` reste hors XR. Les matrices des yeux
+vivent dans `getCameraStores(engine).matrices`.
+
 ### ManagedRendererService
 
 `RendererService` complet retourné par `defineRendererService`, avec une méthode `flush()` supplémentaire à appeler depuis le hook `onRender` du plugin.
 
-<!-- docs-check: guarded-section -->
 ## Caméra et viewports
 
 > Pour un guide utilisateur sur la déclaration et la gestion des viewports, voir **[Viewports](/fr/rendering/viewports)**.
@@ -563,70 +682,6 @@ Déclarez `cameraManager` dans `requires.services` ou `requires.optional`.
 
 ---
 
-## Utilitaires écran
-
-### `screenToWorld()`
-
-```ts
-function screenToWorld(px: number, py: number, viewportId?: string): Vec3
-```
-
-Convertit une coordonnée pixel (espace écran) en position monde.
-
-Le centre du viewport correspond exactement à la position monde de la caméra. Un
-décalage de `d` pixels depuis le centre vaut `d / zoom` unités monde.
-
-**Uniquement les caméras orthographiques sont supportées.** Pour les caméras en
-perspective, utilisez [`screenToRay()`](#screentoray) — un pixel en perspective
-correspond à un rayon, pas à un point unique dans le monde.
-
-| Paramètre | Type | Description |
-|---|---|---|
-| `px` | `number` | Coordonnée X en pixels. Origine en **haut-gauche** du viewport. |
-| `py` | `number` | Coordonnée Y en pixels. Origine en **haut-gauche** du viewport. |
-| `viewportId` | `string?` | Viewport cible. Si absent, la caméra active avec la priorité la plus haute est utilisée. |
-
-**Retourne** `Vec3` — position en coordonnées monde. Pour les caméras orthographiques
-2D, `z` vaut la position Z monde de la caméra.
-
-**Erreurs levées**
-
-| Erreur | Quand |
-|---|---|
-| `UnavailableCameraError` | Aucune caméra active trouvée, ou le `viewportId` fourni n'est associé à aucune caméra. |
-| `ScreenToWorldPerspectiveError` | La caméra active utilise une projection perspective. Utiliser `screenToRay()` à la place. |
-
-::: tip Quand passer `viewportId` ?
-Dans un jeu à viewport unique, ce paramètre n'est jamais nécessaire — la caméra active
-est résolue automatiquement. Passez `viewportId` en split-screen ou avec une minimap
-pour convertir des coordonnées relatives à un viewport spécifique.
-:::
-
-::: warning Caméras inactives et `viewportId` explicite
-Quand `viewportId` est fourni explicitement, le flag `active` de la caméra **n'est pas
-vérifié** — la caméra est utilisée telle quelle. C'est intentionnel : nommer un viewport
-explicitement signifie qu'on le demande directement.
-:::
-
-### `screenToRay()` <Badge type="warning" text="bientôt disponible" />
-
-```ts
-function screenToRay(px: number, py: number, viewportId?: string): { origin: Vec3; direction: Vec3 }
-```
-
-Convertit une coordonnée pixel en rayon monde pour les caméras en perspective.
-Utilisez `origin` et `direction` retournés avec `usePhysics3D().castRay()` de `@gwenjs/physics3d`.
-
-::: info Pourquoi deux fonctions ?
-En projection orthographique, chaque pixel correspond à exactement un point monde.
-En projection perspective, il correspond à un rayon infini — un point unique n'existe
-qu'en intersectant ce rayon avec de la géométrie ou un plan. Deux fonctions avec des
-types de retour distincts rend ce contrat explicite.
-:::
-
----
-
-<!-- docs-check: guarded-section -->
 ## Codes d'erreur
 
 ```ts check
@@ -655,26 +710,28 @@ const back: typeof RendererErrorCodes = Real
 | `CONTRACT_VERSION` | Version du contrat incompatible |
 | `UNKNOWN_LAYER` | `getLayerElement()` appelé avec un layer non déclaré |
 | `LAYER_ORDER_CONFLICT` | Deux layers avec le même `order` — warning uniquement |
-| `UNAVAILABLE_CAMERA` | `screenToWorld()` ou `screenToRay()` sans caméra active |
-| `SCREEN_TO_WORLD_PERSPECTIVE` | `screenToWorld()` appelé avec une caméra perspective |
 | `MISSING_LAYER` | Layer déclaré mais élément DOM manquant |
 | `MOUNT_FAILED` | `mount()` d'un renderer lève une erreur : l'hôte la signale sur `engine.errors` et désenregistre ce renderer |
 
 ## Stats (dev uniquement)
 
-La collecte de stats est désactivée par défaut. Activée via `manager.enableStats()` (appelé par l'engine en mode dev/debug).
+La collecte de stats est désactivée par défaut. L'hôte de rendu l'active quand l'engine tourne en mode dev/debug. Lisez l'instantané avec `engine.inject('layerManager').getStats()`.
 
-```ts
-manager.enableStats()
-manager.mount()
+```ts check
+import type { LayerHost } from '@gwenjs/schema'
+import type { RendererStats } from '@gwenjs/renderer-core'
 
-const stats = manager.getStats()
-// stats.renderers['renderer:canvas'].frameTimeMs  — scalaire pour cette frame
-// stats.totalDrawCalls                            — total de draw calls pour la frame courante
-// stats.history.drawCalls[0]                      — draw calls d'une frame dans le ring buffer de 60 frames
+declare const manager: LayerHost
+
+const stats: RendererStats = manager.getStats()
+// temps de frame d'un renderer, en ms, pour cette frame
+const frameTimeMs: number | undefined = stats.renderers['renderer:canvas']?.frameTimeMs
+// total de draw calls de tous les renderers pour la frame courante
+const totalDrawCalls: number = stats.totalDrawCalls
+// draw calls d'une frame dans le ring buffer de 60 frames
+const frameDrawCalls: number | undefined = stats.history.drawCalls[0]
 ```
 
-<!-- docs-check: guarded-section -->
 ## Utilitaires de test
 
 ```ts check

@@ -43,15 +43,6 @@ function part(page: string, anchor: string): string {
   return body.join("\n");
 }
 
-/** The text of the section whose heading starts with `head`, up to the next heading. */
-function section(page: string, head: string): string {
-  const start = page.indexOf(head);
-  if (start === -1) return "";
-  const rest = page.slice(start + head.length);
-  const end = rest.search(/\n##+ /);
-  return end === -1 ? rest : rest.slice(0, end);
-}
-
 /** The table row of `page` that starts with `prefix`. */
 function row(page: string, prefix: string): string {
   return page.split("\n").find((line) => line.startsWith(prefix)) ?? "";
@@ -162,18 +153,8 @@ describe("2D unit contract docs", () => {
       const french = isFrench(rel);
       const zoom = row(page, "| `zoom` |");
       expect(zoom).toContain(french ? "Pixels par unité monde" : "Pixels per world unit");
-      const screen = section(page, "### `screenToWorld()`");
-      expect(screen, "screenToWorld section").not.toBe("");
-      expect(screen).toContain(french ? "`d / zoom` unités monde" : "`d / zoom` world units");
     },
   );
-
-  it.each(RENDERER_PAGES)("renderer-core page %s links screenToRay to its own heading", (rel) => {
-    const page = read(rel);
-    expect(page).toContain("### `screenToRay()`");
-    expect(page).toContain("(#screentoray)");
-    expect(page).not.toContain("(#screentoway)");
-  });
 
   it.each(CAMERA_PAGES)("cameras page %s documents zoom as pixels per world unit", (rel) => {
     const zoom = row(read(rel), "| `zoom` |");
