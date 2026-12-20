@@ -3,6 +3,8 @@ title: "@gwenjs/physics3d-fracture"
 description: "Référence API pour @gwenjs/physics3d-fracture."
 ---
 
+<!-- docs-check: guarded -->
+
 # @gwenjs/physics3d-fracture
 
 `pnpm add @gwenjs/physics3d-fracture`
@@ -22,10 +24,16 @@ Le binaire WASM est embarqué avec le package. Aucune configuration de plugin Vi
 ### initFracture(module_or_path?)
 
 **Signature:**
-```ts
-export default function initFracture(
-  module_or_path?: InitInput | Promise<InitInput>
-): Promise<InitOutput>
+```ts check
+import { initFracture as engineInitFracture } from '@gwenjs/physics3d-fracture'
+import type { InitInput, InitOutput } from '@gwenjs/physics3d-fracture'
+
+type InitFracture = (
+  module_or_path?: { module_or_path: InitInput | Promise<InitInput> } | InitInput | Promise<InitInput>
+) => Promise<InitOutput>
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const initFracture: Equal<InitFracture, typeof engineInitFracture> = true
 ```
 
 **Description.** Initialise le module WASM de façon asynchrone. À appeler une seule fois avant d'utiliser `voronoi_fracture`. Accepte un chemin optionnel vers le fichier `.wasm` ou une `Response`/`ArrayBuffer` déjà récupérée. Si omis, le chemin par défaut résolu par le bundler est utilisé.
@@ -33,13 +41,13 @@ export default function initFracture(
 **Paramètres:**
 | Paramètre | Type | Description |
 |---|---|---|
-| module_or_path | `InitInput \| Promise<InitInput>` | Source WASM optionnelle |
+| module_or_path | `{ module_or_path: InitInput \| Promise<InitInput> } \| InitInput \| Promise<InitInput>` | Source WASM optionnelle. Passer `InitInput` directement est déprécié |
 
 **Retourne:** `Promise<InitOutput>` — instance du module résolue une fois le WASM prêt.
 
 **Exemple:**
-```ts
-import initFracture, { voronoi_fracture } from '@gwenjs/physics3d-fracture'
+```ts check
+import { initFracture } from '@gwenjs/physics3d-fracture'
 
 await initFracture()
 // module prêt — voronoi_fracture peut maintenant être appelée
@@ -48,8 +56,14 @@ await initFracture()
 ### initSync(input)
 
 **Signature:**
-```ts
-function initSync(module: { module: SyncInitInput } | SyncInitInput): InitOutput
+```ts check
+import { initSync as engineInitSync } from '@gwenjs/physics3d-fracture'
+import type { InitOutput, SyncInitInput } from '@gwenjs/physics3d-fracture'
+
+type InitSync = (module: { module: SyncInitInput } | SyncInitInput) => InitOutput
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const initSync: Equal<InitSync, typeof engineInitSync> = true
 ```
 
 **Description.** Initialise le module WASM de façon synchrone. Nécessite que les octets `.wasm` soient déjà disponibles en mémoire (par exemple récupérés ou intégrés). Utile dans les environnements où `await` au niveau supérieur n'est pas disponible.
@@ -62,12 +76,17 @@ function initSync(module: { module: SyncInitInput } | SyncInitInput): InitOutput
 **Retourne:** `InitOutput` — instance du module.
 
 **Exemple:**
-```ts
-import { initSync, voronoi_fracture } from '@gwenjs/physics3d-fracture'
-import wasmBytes from '@gwenjs/physics3d-fracture/wasm?arraybuffer'
+```ts check
+import { initSync } from '@gwenjs/physics3d-fracture'
 
-initSync(wasmBytes)
-// module prêt
+export async function loadFracture(): Promise<void> {
+  // Les octets .wasm, récupérés là où votre application sert le fichier
+  const response = await fetch('/gwen_physics3d_fracture_bg.wasm')
+  const bytes = await response.arrayBuffer()
+
+  initSync({ module: bytes })
+  // module prêt
+}
 ```
 
 ## Fonctions
@@ -75,8 +94,10 @@ initSync(wasmBytes)
 ### voronoi_fracture(vertices_flat, indices_flat, impact_x, impact_y, impact_z, shard_count, seed)
 
 **Signature:**
-```ts
-function voronoi_fracture(
+```ts check
+import { voronoi_fracture as engineVoronoiFracture } from '@gwenjs/physics3d-fracture'
+
+type VoronoiFracture = (
   vertices_flat: Float32Array,
   indices_flat: Uint32Array,
   impact_x: number,
@@ -84,7 +105,10 @@ function voronoi_fracture(
   impact_z: number,
   shard_count: number,
   seed: number
-): Float32Array
+) => Float32Array
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const voronoi_fracture: Equal<VoronoiFracture, typeof engineVoronoiFracture> = true
 ```
 
 **Description.** Fracture un maillage triangulaire en jusqu'à `shard_count` fragments à l'aide de l'affectation de sites Voronoi. Les sites sont distribués autour du point d'impact en utilisant la graine LCG fournie pour la reproductibilité. Seuls les fragments non vides sont inclus dans le buffer de sortie.
@@ -103,8 +127,8 @@ function voronoi_fracture(
 **Retourne:** `Float32Array` — buffer `f32` plat encodant tous les fragments non vides. L'appelant est responsable de l'interprétation de la disposition des fragments dans le buffer (voir [Notes](#notes)).
 
 **Exemple:**
-```ts
-import initFracture, { voronoi_fracture } from '@gwenjs/physics3d-fracture'
+```ts check
+import { initFracture, voronoi_fracture } from '@gwenjs/physics3d-fracture'
 
 await initFracture()
 
@@ -142,37 +166,51 @@ console.log('Longueur du buffer de sortie :', shardBuffer.length)
 ```
 
 **Intégration avec le moteur :**
-```ts
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
 import { defineSystem, onUpdate, useQuery } from '@gwenjs/core/system'
-import { useEngine } from '@gwenjs/core'
-import initFracture, { voronoi_fracture } from '@gwenjs/physics3d-fracture'
+import { voronoi_fracture, initFracture } from '@gwenjs/physics3d-fracture'
 
 // Initialiser le module WASM une seule fois au démarrage
 await initFracture()
 
+const Breakable = defineComponent({
+  name: 'DocsFractureBreakable',
+  schema: {
+    triggered: Types.bool,
+    impactX: Types.f32,
+    impactY: Types.f32,
+    impactZ: Types.f32,
+  },
+})
+
+// Un seul triangle tient lieu de maillage de l'entité cassée
+const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])
+const indices = new Uint32Array([0, 1, 2])
+
 export const FractureSystem = defineSystem(function FractureSystem() {
-  const engine = useEngine()
-  const targets = useQuery([MeshData, Breakable])
+  const targets = useQuery([Breakable])
 
   onUpdate(() => {
-    for (const id of targets) {
-      if (!Breakable.triggered[id]) continue
+    for (const chunk of targets) {
+      const breakable = chunk.get(Breakable)
+      for (let row = 0; row < chunk.count; row += 1) {
+        if (!breakable.triggered[row]) continue
 
-      const vertices = new Float32Array(MeshData.verticesBuffer[id])
-      const indices = new Uint32Array(MeshData.indicesBuffer[id])
+        const shards = voronoi_fracture(
+          vertices,
+          indices,
+          breakable.impactX[row] ?? 0,
+          breakable.impactY[row] ?? 0,
+          breakable.impactZ[row] ?? 0,
+          16,  // nombre de fragments
+          Math.floor(Math.random() * 0xffffffff)
+        )
 
-      const shards = voronoi_fracture(
-        vertices,
-        indices,
-        Breakable.impactX[id],
-        Breakable.impactY[id],
-        Breakable.impactZ[id],
-        16,  // nombre de fragments
-        Math.floor(Math.random() * 0xffffffff)
-      )
-
-      // traitement des fragments...
-      Breakable.triggered[id] = 0
+        // traitement des fragments...
+        void shards
+        breakable.triggered[row] = 0
+      }
     }
   })
 })
@@ -182,40 +220,50 @@ export const FractureSystem = defineSystem(function FractureSystem() {
 
 ### InitInput
 
-```ts
+```ts check
+import type { InitInput as EngineInitInput } from '@gwenjs/physics3d-fracture'
+
 type InitInput =
   | RequestInfo
   | URL
   | Response
   | BufferSource
   | WebAssembly.Module
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const initInput: Equal<InitInput, EngineInitInput> = true
 ```
 
 Formes acceptées pour la source WASM passée à `initFracture`. Le plus souvent une URL sous forme de chaîne ou une `Response` de `fetch`.
 
 ### SyncInitInput
 
-```ts
+```ts check
+import type { SyncInitInput as EngineSyncInitInput } from '@gwenjs/physics3d-fracture'
+
 type SyncInitInput = BufferSource | WebAssembly.Module
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const syncInitInput: Equal<SyncInitInput, EngineSyncInitInput> = true
 ```
 
 Formes acceptées pour l'initialiseur synchrone `initSync`. Doit déjà être en mémoire — aucune requête réseau n'est effectuée.
 
 ### InitOutput
 
-```ts
+```ts check
+import type { InitOutput as EngineInitOutput } from '@gwenjs/physics3d-fracture'
+
 interface InitOutput {
   readonly memory: WebAssembly.Memory
-  readonly voronoi_fracture: (
-    vertices_flat: number,
-    indices_flat: number,
-    impact_x: number,
-    impact_y: number,
-    impact_z: number,
-    shard_count: number,
-    seed: number
-  ) => number
+  readonly voronoi_fracture: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => void
+  readonly __wbindgen_add_to_stack_pointer: (a: number) => number
+  readonly __wbindgen_export: (a: number, b: number) => number
+  readonly __wbindgen_export2: (a: number, b: number, c: number) => void
 }
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const initOutput: Equal<InitOutput, EngineInitOutput> = true
 ```
 
 Exports WASM bruts retournés par `initFracture` ou `initSync`. En utilisation normale, préférer le wrapper typé `voronoi_fracture` exporté directement depuis le package plutôt que d'appeler la version brute basée sur les pointeurs depuis `InitOutput`.
