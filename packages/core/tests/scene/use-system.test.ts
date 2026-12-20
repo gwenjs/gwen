@@ -1,33 +1,54 @@
 import { stubComponent } from "../helpers/stub-component";
-import { describe, it, expect, vi } from "vitest";
-import { defineScene, type SceneDefinition } from "../../src/scene/runtime/define-scene";
+import { afterEach, describe, it, expect } from "vitest";
+import { defineScene } from "../../src/scene/runtime/define-scene";
 import { useSystem } from "../../src/scene/runtime/scene-context";
 import { GwenContextError } from "../../src/engine/context";
-import { createEngine } from "../../src/node.js";
+import { startScenes } from "../../src/bootstrap.js";
 import { defineSystem, onUpdate, onRender } from "../../src/system/runtime/define-system";
 import { defineActor } from "../../src/actor/runtime/define-actor";
 import { useActor } from "../../src/actor/runtime/use-actor";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import type { SystemHandle } from "../../src/scene/runtime/system-handle";
+import type { GwenEngine } from "../../src/index.js";
 import type { GwenPlugin } from "../../src/engine/engine-types.js";
+import { boot, manifestOf, navigatorOf, stopEngines } from "./support/scene-nav-harness.js";
 
 const Position = stubComponent("Position");
 const SimplePrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
+
+afterEach(stopEngines);
 
 function makePlugin(name: string): GwenPlugin {
   return { name, setup() {} };
 }
 
+/** A plugin that logs its name into `log` when the engine installs it. */
+function loggedPlugin(name: string, log: string[]): GwenPlugin {
+  return {
+    name,
+    setup() {
+      log.push(name);
+    },
+  };
+}
+
+/** The names of the plugins `engine` installs from now on, in install order. */
+function watchInstalls(engine: GwenEngine): string[] {
+  const names: string[] = [];
+  engine.hooks.hook("plugin:registered", (name) => void names.push(name));
+  return names;
+}
+
 describe("useSystem — basic API", () => {
   it("returns a SystemHandle", async () => {
-    const engine = await createEngine();
+    const engine = await boot();
     let handle!: SystemHandle;
 
     const MyScene = defineScene("Test", () => {
       handle = useSystem(makePlugin("A"));
     });
 
-    await engine.run(() => MyScene({ register: () => {} }));
+    await startScenes(engine, manifestOf(MyScene), "Test");
     expect(typeof handle.pause).toBe("function");
     expect(typeof handle.resume).toBe("function");
     expect(typeof handle.destroy).toBe("function");
@@ -37,40 +58,37 @@ describe("useSystem — basic API", () => {
     expect(() => useSystem(makePlugin("X"))).toThrow(GwenContextError);
   });
 
-  it("registers the wrapped plugin in the scene definition's systems", async () => {
-    const engine = await createEngine();
+  it("installs the wrapped plugin when the scene starts", async () => {
+    const engine = await boot();
+    const log: string[] = [];
     const MyScene = defineScene("Test", () => {
-      useSystem(makePlugin("SysA"));
+      useSystem(loggedPlugin("SysA", log));
     });
 
-    let def!: ReturnType<typeof MyScene>;
-    await engine.run(() => {
-      def = MyScene({ register: () => {} });
-    });
+    await startScenes(engine, manifestOf(MyScene), "Test");
 
-    expect(def.systems).toHaveLength(1);
-    expect(def.systems[0]!.name).toBe("SysA");
+    expect(log).toEqual(["SysA"]);
   });
 
-  it("multiple useSystem calls register independent plugins in order", async () => {
-    const engine = await createEngine();
+  it("multiple useSystem calls install independent plugins in order", async () => {
+    const engine = await boot();
+    const log: string[] = [];
     const MyScene = defineScene("Test", () => {
-      useSystem(makePlugin("Sys1"));
-      useSystem(makePlugin("Sys2"));
-      useSystem(makePlugin("Sys3"));
+      useSystem(loggedPlugin("Sys1", log));
+      useSystem(loggedPlugin("Sys2", log));
+      useSystem(loggedPlugin("Sys3", log));
     });
 
-    let def!: ReturnType<typeof MyScene>;
-    await engine.run(() => {
-      def = MyScene({ register: () => {} });
-    });
-    expect(def.systems.map((s) => s.name)).toEqual(["Sys1", "Sys2", "Sys3"]);
+    await startScenes(engine, manifestOf(MyScene), "Test");
+
+    expect(log).toEqual(["Sys1", "Sys2", "Sys3"]);
   });
 });
 
 describe("useSystem — collect pass (auto-install actor deps)", () => {
-  it("actor used inside defineSystem is auto-registered to scene systems", async () => {
-    const engine = await createEngine();
+  it("actor used inside defineSystem is auto-installed before the system", async () => {
+    const engine = await boot();
+    const installs = watchInstalls(engine);
     const AsteroidActor = defineActor(SimplePrefab, () => {});
     const SpawnSystem = defineSystem("Spawn", () => {
       useActor(AsteroidActor); // actor dep inside system
@@ -80,21 +98,18 @@ describe("useSystem — collect pass (auto-install actor deps)", () => {
       useSystem(SpawnSystem());
     });
 
-    let def!: ReturnType<typeof MyScene>;
-    await engine.run(() => {
-      def = MyScene({ register: () => {} });
-    });
+    await startScenes(engine, manifestOf(MyScene), "Test");
 
-    const names = def.systems.map((s) => s.name);
-    // AsteroidActor._plugin must appear BEFORE SpawnSystem
-    const actorIdx = names.indexOf(AsteroidActor._plugin.name);
-    const systemIdx = names.findIndex((n) => n === "Spawn");
+    // AsteroidActor._plugin must be installed BEFORE SpawnSystem
+    const actorIdx = installs.indexOf(AsteroidActor._plugin.name);
+    const systemIdx = installs.findIndex((n) => n === "Spawn");
     expect(actorIdx).toBeGreaterThanOrEqual(0);
     expect(actorIdx).toBeLessThan(systemIdx);
   });
 
-  it("actor used in both scene factory and system is not duplicated", async () => {
-    const engine = await createEngine();
+  it("actor used in both scene factory and system is installed once", async () => {
+    const engine = await boot();
+    const installs = watchInstalls(engine);
     const EnemyActor = defineActor(SimplePrefab, () => {});
     const EnemySystem = defineSystem("EnemySys", () => {
       useActor(EnemyActor);
@@ -105,58 +120,63 @@ describe("useSystem — collect pass (auto-install actor deps)", () => {
       useSystem(EnemySystem()); // system also uses it via collect pass
     });
 
-    let def!: ReturnType<typeof MyScene>;
-    await engine.run(() => {
-      def = MyScene({ register: () => {} });
-    });
+    await startScenes(engine, manifestOf(MyScene), "Test");
 
-    const actorPluginCount = def.systems.filter((s) => s.name === EnemyActor._plugin.name).length;
-    expect(actorPluginCount).toBe(1);
+    expect(installs.filter((n) => n === EnemyActor._plugin.name)).toHaveLength(1);
   });
 
   it("system with DI dep does not cause collect pass errors", async () => {
-    const engine = await createEngine();
+    const engine = await boot();
+    let ticks = 0;
     const PlayerActor = defineActor(SimplePrefab, () => {
       return { heal: () => {} };
     });
 
-    const HealSystem = defineSystem((player: { heal(): void }) => {
-      onUpdate(() => player.heal());
+    const HealSystem = defineSystem((_player: { heal(): void }) => {
+      onUpdate(() => {
+        ticks += 1;
+      });
     });
 
     const MyScene = defineScene("Test", () => {
       const player = useActor(PlayerActor);
-      expect(() => useSystem(HealSystem(player))).not.toThrow();
+      useSystem(HealSystem(player));
     });
 
-    await engine.run(() => MyScene({ register: () => {} }));
+    await startScenes(engine, manifestOf(MyScene), "Test");
+    await engine.advance(0.016);
+
+    expect(ticks).toBe(1);
   });
 });
 
 describe("useSystem — SystemHandle gating within scene", () => {
   it("paused system's onUpdate does not fire", async () => {
-    const engine = await createEngine();
-    const spy = vi.fn();
+    const engine = await boot();
+    const fired: string[] = [];
     let handle!: SystemHandle;
 
-    const Sys = defineSystem("PauseTest", () => {
-      onUpdate(spy);
+    const Paused = defineSystem("PauseTest", () => {
+      onUpdate(() => void fired.push("paused"));
+    });
+    const Live = defineSystem("LiveTest", () => {
+      onUpdate(() => void fired.push("live"));
     });
 
     const MyScene = defineScene("Test", () => {
-      handle = useSystem(Sys());
+      handle = useSystem(Paused());
+      useSystem(Live());
     });
 
-    await engine.run(() => MyScene({ register: () => {} }));
-    await engine.use(MyScene({ register: () => {} }).systems[0]!);
+    await startScenes(engine, manifestOf(MyScene), "Test");
 
     handle.pause();
     await engine.advance(0.016);
-    expect(spy).not.toHaveBeenCalled();
+    expect(fired).toEqual(["live"]);
   });
 
   it("onRender fires via useSystem + registerScenes pattern (playground scenario)", async () => {
-    const engine = await createEngine();
+    const engine = await boot();
     const updateLog: string[] = [];
     const renderLog: string[] = [];
 
@@ -177,22 +197,15 @@ describe("useSystem — SystemHandle gating within scene", () => {
       useSystem(GameSystem());
     });
 
-    // Mirrors entry module: engine.run(() => registerScenes(...))
-    const sceneSystems: ReturnType<typeof MenuScene>["systems"][number][] = [];
-    engine.run(() => {
-      const register = (scene: SceneDefinition) => {
-        for (const s of scene.systems ?? []) sceneSystems.push(s);
-      };
-      register(GameScene({ register: () => {} }));
-      register(MenuScene({ register: () => {} }));
-    });
-
-    // Mirrors entry module: for (const _s of _sceneSystems) engine.use(_s)
-    await Promise.all(sceneSystems.map((s) => engine.use(s)));
-
+    await startScenes(engine, manifestOf(GameScene, MenuScene), "menu");
     await engine.advance(0.016);
 
     expect(updateLog).toContain("update");
     expect(renderLog).toContain("render");
+
+    await navigatorOf(engine).replace("game");
+    await engine.advance(0.016);
+
+    expect(updateLog).toContain("game-update");
   });
 });

@@ -6,6 +6,7 @@ import { GwenContextError } from "@gwenjs/core";
 import { defineActor, definePrefab } from "../../src/actor/index";
 import { defineActorPool } from "../../src/actor/runtime/pool/define-actor-pool";
 import { useActorPool } from "../../src/actor/runtime/pool/use-actor-pool";
+import { startScenes } from "../../src/bootstrap";
 import { createEngine } from "../../src/node";
 import { defineScene } from "../../src/scene/index";
 import { defineSystem } from "../../src/system/runtime/define-system";
@@ -46,11 +47,16 @@ describe("useActorPool", () => {
       // A routed game: a scene factory has already run on this engine, so
       // `scene:registrar` stays provided for every later composable call.
       let sceneFactoryRan = false;
-      engine.run(() => {
-        defineScene("use-actor-pool-home", () => {
-          sceneFactoryRan = true;
-        })({ register: () => {} });
-      });
+      await startScenes(
+        engine,
+        (registry) =>
+          registry.register(
+            defineScene("use-actor-pool-home", () => {
+              sceneFactoryRan = true;
+            }),
+          ),
+        "use-actor-pool-home",
+      );
       expect(sceneFactoryRan).toBe(true);
 
       let handle: ActorPool<void, void> | undefined;

@@ -27,6 +27,7 @@ import { defineComponent, Types, type ComponentSchema } from "../../src/schema";
 import { normalizeComponentType } from "../../src/core/component-type-normalizer";
 import { GwenActorError } from "../../src/core/error-classes/actor";
 import { onStart } from "../../src/actor/runtime/define-actor";
+import { startScenes } from "../../src/bootstrap.js";
 
 const engines: GwenEngine[] = [];
 
@@ -237,7 +238,11 @@ describe("actor and layout error grammar", () => {
     const scene = defineScene("bare-pool", () => {
       useActorPool({} as never);
     });
-    const error = caught(() => engine.run(() => scene({ register: () => {} })));
+    const error = await startScenes(
+      engine,
+      (registry) => registry.register(scene),
+      "bare-pool",
+    ).catch((caughtError: unknown) => caughtError);
     expect(isGwen(error)).toBe(true);
     if (!isGwen(error)) return;
     expect(error.code).toBe("CORE:ACTOR_PLUGIN_NOT_READY");

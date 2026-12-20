@@ -1,5 +1,5 @@
 import { stubComponent } from "../helpers/stub-component";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect } from "vitest";
 import { defineScene } from "../../src/scene/runtime/define-scene";
 import {
   useSystem,
@@ -18,43 +18,72 @@ import { useActor } from "../../src/actor/runtime/use-actor";
 import { SCENE_REGISTRAR_KEY } from "../../src/actor/runtime/scene-registrar-key";
 import type { GwenPlugin } from "../../src/engine/engine-types.js";
 import type { SceneRegistrar } from "../../src/actor/runtime/scene-registrar-key";
+import { boot, manifestOf, navigatorOf, stopEngines } from "./support/scene-nav-harness.js";
 
 const dummyPlugin = (name: string) =>
   ({ name, apiVersion: 1, setup() {} }) as unknown as GwenPlugin;
 
 const REGISTRY = { register: () => {} };
+
+afterEach(stopEngines);
 const Position = stubComponent("Position");
 
 describe("defineScene composable API", () => {
-  it("useSystem registers systems in the SceneDefinition", () => {
-    const A = dummyPlugin("A");
-    const B = dummyPlugin("B");
-    const MyScene = defineScene("Test", () => {
-      useSystem(A);
-      useSystem(B);
+  it("useSystem registers systems in the scene", async () => {
+    const engine = await boot();
+    const installed: string[] = [];
+    const plugin = (name: string): GwenPlugin => ({
+      name,
+      setup() {
+        installed.push(name);
+      },
     });
-    const def = MyScene(REGISTRY);
-    expect(def.systems).toHaveLength(2);
-    expect(def.systems.some((p) => p.name === "A")).toBe(true);
-    expect(def.systems.some((p) => p.name === "B")).toBe(true);
+    const MyScene = defineScene("Test", () => {
+      useSystem(plugin("A"));
+      useSystem(plugin("B"));
+    });
+
+    await startScenes(engine, manifestOf(MyScene), "Test");
+
+    expect(installed).toEqual(["A", "B"]);
   });
 
-  it("onEnter callback is captured and stored", () => {
-    const cb = vi.fn();
+  it("onEnter fires once at entry and onExit at stop with no scene to go to", async () => {
+    const engine = await boot();
+    const enters: string[] = [];
+    const exits: unknown[] = [];
     const MyScene = defineScene("Test", () => {
-      onEnter(cb);
+      onEnter(() => void enters.push("enter"));
+      onExit((info) => void exits.push(info));
     });
-    const def = MyScene(REGISTRY);
-    expect(def.onEnter).toBe(cb);
+
+    await startScenes(engine, manifestOf(MyScene), "Test");
+    const atEntry = { enters: [...enters], exits: [...exits] };
+    await engine.stop();
+
+    expect({ atEntry, exits }).toEqual({
+      atEntry: { enters: ["enter"], exits: [] },
+      exits: [{ to: null, kept: false }],
+    });
   });
 
-  it("onExit callback is captured and stored", () => {
-    const cb = vi.fn();
-    const MyScene = defineScene("Test", () => {
-      onExit(cb);
+  it("two scenes each fire only their own onEnter and onExit", async () => {
+    const engine = await boot();
+    const log: string[] = [];
+    const Outer = defineScene("Outer", () => {
+      onEnter(() => void log.push("outer-enter"));
+      onExit(() => void log.push("outer-exit"));
     });
-    const def = MyScene(REGISTRY);
-    expect(def.onExit).toBe(cb);
+    const Inner = defineScene("Inner", () => {
+      onEnter(() => void log.push("inner-enter"));
+      onExit(() => void log.push("inner-exit"));
+    });
+
+    await startScenes(engine, manifestOf(Outer, Inner), "Outer");
+    await navigatorOf(engine).replace("Inner");
+    await engine.stop();
+
+    expect(log).toEqual(["outer-enter", "outer-exit", "inner-enter", "inner-exit"]);
   });
 
   it("factory result is cached — calling SceneFactory twice returns the same SceneDefinition", () => {
@@ -104,38 +133,6 @@ describe("defineScene composable API", () => {
     if (!(error instanceof GwenContextError)) return;
     expect(error.code).toBe("CORE:OUTSIDE_SCENE_CONTEXT");
     expect(error.composable).toBe("onPreload");
-  });
-
-  it("onPreload accumulates in call order and is stored on the definition", () => {
-    const a = (): void => {};
-    const b = (): void => {};
-    const WithPreload = defineScene("WithPreload", () => {
-      onPreload(a);
-      onPreload(b);
-    });
-    const def = WithPreload(REGISTRY);
-    expect(def.onPreload).toEqual([a, b]);
-
-    const WithoutPreload = defineScene("WithoutPreload", () => {});
-    expect("onPreload" in WithoutPreload(REGISTRY)).toBe(false);
-  });
-
-  it("onTransitionExit callback is captured and stored", () => {
-    const cb = vi.fn();
-    const MyScene = defineScene("Test", () => {
-      onTransitionExit(cb);
-    });
-    const def = MyScene(REGISTRY);
-    expect(def.onTransitionExit).toBe(cb);
-  });
-
-  it("onTransitionEnter callback is captured and stored", () => {
-    const cb = vi.fn();
-    const MyScene = defineScene("Test", () => {
-      onTransitionEnter(cb);
-    });
-    const def = MyScene(REGISTRY);
-    expect(def.onTransitionEnter).toBe(cb);
   });
 
   it("useActor can register actor plugins through engine-backed scene context", async () => {

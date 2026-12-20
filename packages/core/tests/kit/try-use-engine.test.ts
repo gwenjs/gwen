@@ -10,6 +10,7 @@ import { engineContext, executeAsync } from "../../src/engine/context";
 import { defineSystem } from "@gwenjs/core/system";
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
 import { defineScene } from "@gwenjs/core/scene";
+import { startScenes } from "@gwenjs/core/bootstrap";
 import { definePlugin } from "@gwenjs/kit/plugin";
 import * as kit from "@gwenjs/kit";
 
@@ -206,11 +207,7 @@ describe("tryUseEngine", () => {
       sceneEngine = callTryUseEngine();
       sceneMatched = sceneEngine === engineFromUseEngine();
     });
-    engine.run(() => {
-      scene({
-        register() {},
-      });
-    });
+    await startScenes(engine, (registry) => registry.register(scene), "try-use-scene");
     expect(sceneMatched).toBe(true);
     expect(sceneEngine).toBe(engine);
   });

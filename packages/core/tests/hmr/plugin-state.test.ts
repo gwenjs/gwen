@@ -7,6 +7,7 @@ import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { onCleanup } from "../../src/hooks/index.js";
 import { defineScene } from "../../src/scene/runtime/define-scene";
 import { hotReplacePlugin, type GwenHotReport } from "../../src/hmr-entry.js";
+import { startScenes } from "../../src/bootstrap.js";
 import { createEngine } from "../../src/node.js";
 import { createSystemHandle } from "../../src/scene/runtime/system-handle";
 import { defineSystem, onUpdate, useService } from "../../src/system/runtime/define-system";
@@ -700,7 +701,7 @@ describe.runIf(__GWEN_DEV__)("readers of a swapped plugin's service", () => {
     await engine.use(Reader());
     await engine.advance(0.016);
     seen.length = 0;
-    engine.run(() => Level({ register: () => {} }));
+    await startScenes(engine, (registry) => registry.register(Level), "Level");
     log.length = 0;
 
     const report = await hotReplacePlugin(engine, "Local", provider({ n: 2, log, tag: "new" }));
