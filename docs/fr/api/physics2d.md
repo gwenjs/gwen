@@ -64,6 +64,8 @@ export const BoxActor = defineActor(BallPrefab, () => {
 void plugin;
 ```
 
+<!-- docs-check: guarded-section -->
+
 ## Configuration du plugin
 
 ### Physics2DPlugin()
@@ -96,6 +98,8 @@ En dev, `suspectWarnings` pilote trois avertissements. Deux repèrent une valeur
 4. Supprimer vos propres `* 50` et `/ 50` entre la physique et le DOM : les positions sont déjà en pixels.
 5. Corriger la cause d'un avertissement `PHYSICS2D:SUSPECT_*`. `suspectWarnings: false` ne fait que le masquer.
 
+<!-- docs-check: guarded-section -->
+
 ## Composables
 
 Utilisez ceux-ci à l'intérieur de `defineActor` pour ajouter des composants de physique aux entités.
@@ -103,8 +107,12 @@ Utilisez ceux-ci à l'intérieur de `defineActor` pour ajouter des composants de
 ### useShape(options)
 
 **Signature:**
-```ts
-function useShape(options: ShapeOptions): void
+```ts check
+import { useShape } from "@gwenjs/physics2d";
+import type { ShapeOptions } from "@gwenjs/physics2d";
+
+const sig: (options: ShapeOptions) => void = useShape;
+void sig;
 ```
 
 **Description.** Range `w`, `h`, `radius` et `depth` sur l'entité (`ShapeOptions`). `useStaticBody` lit `w`, `h` et `radius`. `useDynamicBody` ne les lit pas. Il ajoute toujours une boîte ou une balle de demi-étendue `pixelsPerMeter / 2` (25 unités monde à 50).
@@ -114,8 +122,16 @@ function useShape(options: ShapeOptions): void
 ### useDynamicBody(options?)
 
 **Signature :**
-```ts
-function useDynamicBody(options?: DynamicBodyOptions<"2d">): DynamicBodyHandle
+```ts check
+import { useDynamicBody } from "@gwenjs/physics2d";
+import type { DynamicBodyHandle, DynamicBodyOptions } from "@gwenjs/physics2d";
+
+interface Signature {
+  useDynamicBody(options?: DynamicBodyOptions<"2d">): DynamicBodyHandle;
+}
+
+const sig: Signature = { useDynamicBody };
+void sig;
 ```
 
 **Description.** Ajoute un corps rigide dynamique. Champs : `shape?`, `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. `shape: "ball"` ajoute une balle. Toute autre forme ajoute une boîte. Les deux utilisent une demi-étendue de `pixelsPerMeter / 2` (25 unités monde à 50). Il n'y a pas de champ `restitution`. Le corps démarre à la pose du transform de l'acteur (voir [Pose et possession](#pose-and-ownership)).
@@ -123,20 +139,34 @@ function useDynamicBody(options?: DynamicBodyOptions<"2d">): DynamicBodyHandle
 **Retourne :** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`, `teleport`). Tant que le corps est désactivé, `applyImpulse` et `setVelocity` ne font rien. `applyForce` non plus, et une frame dont le `dt` n'est pas fini ou n'est pas au-dessus de zéro perd la force.
 
 **Exemple :**
-```ts
-const BallPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }])
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useDynamicBody } from "@gwenjs/physics2d";
+
+const Position = defineComponent({
+  name: "DocsPhysics2dBall",
+  schema: { x: Types.f32, y: Types.f32 },
+  defaults: { x: 0, y: 0 },
+});
+
+const BallPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 
 export const BallActor = defineActor(BallPrefab, () => {
-  const body = useDynamicBody({ mass: 2, fixedRotation: true })
-  void body
-})
+  const body = useDynamicBody({ mass: 2, fixedRotation: true });
+  void body;
+});
 ```
 
 ### useKinematicBody(options?)
 
 **Signature :**
-```ts
-function useKinematicBody(options?: KinematicBodyOptions<"2d">): KinematicBodyHandle
+```ts check
+import { useKinematicBody } from "@gwenjs/physics2d";
+import type { KinematicBodyHandle, KinematicBodyOptions } from "@gwenjs/physics2d";
+
+const sig: (options?: KinematicBodyOptions<"2d">) => KinematicBodyHandle = useKinematicBody;
+void sig;
 ```
 
 **Description.** Ajoute un corps cinématique. Champs : `initialPosition?`, `initialRotation?`, `fixedRotation?`. La gravité ne le déplace pas. On le pilote avec `setVelocity` ou `moveTo`. Sans `initialPosition`, le corps démarre à la pose du transform de l'acteur. Avec elle, cette position l'emporte.
@@ -146,8 +176,16 @@ function useKinematicBody(options?: KinematicBodyOptions<"2d">): KinematicBodyHa
 ### useStaticBody(options?)
 
 **Signature :**
-```ts
-function useStaticBody(options?: StaticBodyOptions<"2d">): StaticBodyHandle
+```ts check
+import { useStaticBody } from "@gwenjs/physics2d";
+import type { StaticBodyHandle, StaticBodyOptions } from "@gwenjs/physics2d";
+
+interface Signature {
+  useStaticBody(options?: StaticBodyOptions<"2d">): StaticBodyHandle;
+}
+
+const sig: Signature = { useStaticBody };
+void sig;
 ```
 
 **Description.** Ajoute un corps statique. Champs : `shape?`, `layer?`, `mask?`, `isSensor?`. Quand un composant de forme est présent, une balle utilise son `radius` et une boîte utilise `w / 2` et `h / 2`. Sinon la demi-étendue est `pixelsPerMeter / 2` (25 unités monde à 50). Le corps démarre à la pose du transform de l'acteur.
@@ -155,22 +193,38 @@ function useStaticBody(options?: StaticBodyOptions<"2d">): StaticBodyHandle
 **Retourne :** `StaticBodyHandle` (`bodyId`, `active`, `enable`, `disable`, `teleport`)
 
 **Exemple:**
-```ts
-const GroundPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }])
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useShape, useStaticBody } from "@gwenjs/physics2d";
+
+const Position = defineComponent({
+  name: "DocsPhysics2dGround",
+  schema: { x: Types.f32, y: Types.f32 },
+  defaults: { x: 0, y: 0 },
+});
+
+const GroundPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 
 export const GroundActor = defineActor(GroundPrefab, () => {
-  useShape({ w: 5000, h: 50 })
-  useStaticBody()
-})
+  useShape({ w: 5000, h: 50 });
+  useStaticBody();
+});
 ```
+
+<!-- docs-check: guarded-section -->
 
 ## Colliders
 
 ### useBoxCollider(options)
 
 **Signature :**
-```ts
-function useBoxCollider(options: BoxColliderOptions<"2d">): BoxColliderHandle
+```ts check
+import { useBoxCollider } from "@gwenjs/physics2d";
+import type { BoxColliderHandle, BoxColliderOptions } from "@gwenjs/physics2d";
+
+const sig: (options: BoxColliderOptions<"2d">) => BoxColliderHandle = useBoxCollider;
+void sig;
 ```
 
 **Description.** Enregistre un corps fixe et un collider boîte sur l'entité de l'acteur. Il n'attache pas une forme à `useDynamicBody`. `w` et `h` sont les tailles complètes. Les demi-étendues du collider sont `w / 2` et `h / 2`. Champs optionnels : `offsetX`, `offsetY`, `isSensor`, `layer`, `mask`, `material`. `material` est accepté et n'est pas appliqué. `oneWay` n'est pas un champ de ce type d'options. `offsetX` et `offsetY` déplacent le collider par rapport au corps. Ils ne déplacent pas le corps.
@@ -178,15 +232,33 @@ function useBoxCollider(options: BoxColliderOptions<"2d">): BoxColliderHandle
 **Retourne :** `BoxColliderHandle` (`colliderId`, `isSensor`)
 
 **Exemple:**
-```ts
-useBoxCollider({ w: 100, h: 100, isSensor: false });
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider } from "@gwenjs/physics2d";
+
+const Position = defineComponent({
+  name: "DocsPhysics2dBox",
+  schema: { x: Types.f32, y: Types.f32 },
+  defaults: { x: 0, y: 0 },
+});
+
+const BoxPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
+
+export const BoxActor = defineActor(BoxPrefab, () => {
+  useBoxCollider({ w: 100, h: 100, isSensor: false });
+});
 ```
 
 ### useSphereCollider(options)
 
 **Signature :**
-```ts
-function useSphereCollider(options: SphereColliderOptions<"2d">): SphereColliderHandle
+```ts check
+import { useSphereCollider } from "@gwenjs/physics2d";
+import type { SphereColliderHandle, SphereColliderOptions } from "@gwenjs/physics2d";
+
+const sig: (options: SphereColliderOptions<"2d">) => SphereColliderHandle = useSphereCollider;
+void sig;
 ```
 
 **Description.** Enregistre un corps fixe et un collider cercle. Il n'attache pas une forme à `useDynamicBody`. Champs : `radius`, et les mêmes `offsetX`, `offsetY`, `isSensor`, `layer`, `mask`, `material` optionnels. `material` est accepté et n'est pas appliqué.
@@ -196,13 +268,19 @@ function useSphereCollider(options: SphereColliderOptions<"2d">): SphereCollider
 ### useCapsuleCollider(options)
 
 **Signature :**
-```ts
-function useCapsuleCollider(options: CapsuleColliderOptions<"2d">): CapsuleColliderHandle
+```ts check
+import { useCapsuleCollider } from "@gwenjs/physics2d";
+import type { CapsuleColliderHandle, CapsuleColliderOptions } from "@gwenjs/physics2d";
+
+const sig: (options: CapsuleColliderOptions<"2d">) => CapsuleColliderHandle = useCapsuleCollider;
+void sig;
 ```
 
 **Description.** Enregistre un corps fixe. L'API n'a pas de primitive capsule, donc ceci range une boîte. La demi-largeur est `radius`. La demi-hauteur est `height / 2`. Les champs optionnels suivent le filtre de la boîte. `material` est accepté et n'est pas appliqué.
 
 **Retourne :** `CapsuleColliderHandle` (`colliderId`, `isSensor`)
+
+<!-- docs-check: guarded-section -->
 
 ## Pose et possession {#pose-and-ownership}
 
@@ -227,9 +305,30 @@ Un corps ne lit ni n'écrit jamais l'échelle de son propre nœud.
 ### teleport(x, y) {#teleport}
 
 **Signature :**
-```ts
-teleport(x: number, y: number): void
-teleportBody(entityId: EntityId, x: number, y: number): void
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import type {
+  DynamicBodyHandle,
+  KinematicBodyHandle,
+  StaticBodyHandle,
+  usePhysics2D,
+} from "@gwenjs/physics2d";
+
+export function teleportSignatures(
+  dynamicBody: DynamicBodyHandle,
+  kinematicBody: KinematicBodyHandle,
+  staticBody: StaticBodyHandle,
+  physics: ReturnType<typeof usePhysics2D>,
+): void {
+  const handles: ((x: number, y: number) => void)[] = [
+    dynamicBody.teleport,
+    kinematicBody.teleport,
+    staticBody.teleport,
+  ];
+  const teleportBody: (entityId: EntityId, x: number, y: number) => void = physics.teleportBody;
+  void handles;
+  void teleportBody;
+}
 ```
 
 **Description.** `teleport(x, y)` déplace un corps à une position monde, en unités monde. Elle existe sur `StaticBodyHandle`, `DynamicBodyHandle` et `KinematicBodyHandle`. `usePhysics2D().teleportBody(entityId, x, y)` fait la même chose pour un id d'entité. C'est la façon de déplacer un corps : une écriture sur son transform est écrasée.
@@ -273,18 +372,25 @@ export const LiftActor = defineActor(Prefab, () => {
 
 Un parent à l'échelle non uniforme ou en miroir n'est pas pris en compte dans la rotation d'un corps enfant. La rotation monde d'un parent est l'angle de sa matrice, donc au départ et à la réécriture la rotation de l'enfant peut être opposée (`crates/gwen-core/src/physics2d/pose.rs#follow`). Gardez l'échelle des parents d'un corps uniforme et positive. Un corps sur une entité racine n'est pas concerné. À la réécriture, un parent dont la matrice n'a pas d'inverse (échelle 0) laisse la pose locale de l'enfant telle qu'elle était.
 
+<!-- docs-check: guarded-section -->
+
 ## Événements
 
 ### physics2d:body-disabled
 
 Le plugin émet ce hook après un pas qui a désactivé un corps. La charge est `{ entity, reason }`. `reason` vaut `non-finite`, `out-of-bounds` ou `velocity`. Le corps reste enregistré. Une requête ou `getPosition` répond encore. Un corps dynamique et un corps mis en quarantaine par Rapier sont tous les deux inclus (`record_rapier_quarantine` dans `crates/gwen-core/src/physics2d/world.rs`).
 
-```ts
-engine.hooks.hook("physics2d:body-disabled", ({ entity, reason }) => {
-  // reason vaut "non-finite", "out-of-bounds" ou "velocity"
-  void entity;
-  void reason;
-});
+```ts check
+import type { GwenEngine } from "@gwenjs/core";
+import "@gwenjs/physics2d";
+
+export function watchDisabledBodies(engine: GwenEngine): void {
+  engine.hooks.hook("physics2d:body-disabled", ({ entity, reason }) => {
+    // reason is "non-finite", "out-of-bounds", or "velocity"
+    void entity;
+    void reason;
+  });
+}
 ```
 
 `non-finite` signifie qu'une translation ou une vitesse linéaire dynamique n'est pas finie, ou que Rapier a mis le corps en quarantaine, y compris une cible cinématique non finie. `out-of-bounds` signifie qu'une position dynamique sort de ±1e7. `velocity` signifie qu'une position dynamique après le plafond de vitesse sortirait de ±1e7.
@@ -294,8 +400,14 @@ Le plafond par défaut de 20000 unités monde par seconde (400 × `pixelsPerMete
 ### onContact(handler, entityId?)
 
 **Signature:**
-```ts
-function onContact(callback: (contact: CollisionContact) => void, entityId?: EntityId): () => void
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { onContact } from "@gwenjs/physics2d";
+import type { CollisionContact } from "@gwenjs/physics2d";
+
+const sig: (callback: (contact: CollisionContact) => void, entityId?: EntityId) => () => void =
+  onContact;
+void sig;
 ```
 
 **Description.** Enregistre un gestionnaire pour les événements de collision (quand deux colliders entrent en collision).
@@ -309,16 +421,26 @@ function onContact(callback: (contact: CollisionContact) => void, entityId?: Ent
 **Retourne:** `() => void`
 
 **Exemple:**
-```ts
-const PlayerPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }])
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { onContact } from "@gwenjs/physics2d";
+
+const Position = defineComponent({
+  name: "DocsPhysics2dPlayer",
+  schema: { x: Types.f32, y: Types.f32 },
+  defaults: { x: 0, y: 0 },
+});
+
+const PlayerPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 
 export const PlayerActor = defineActor(PlayerPrefab, () => {
   onContact((event) => {
     if (event.started) {
-      // Le contact commence dans cette frame
+      // Contact began this frame
     }
-  })
-})
+  });
+});
 ```
 
 ### CollisionContact
@@ -328,28 +450,56 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 ### onSensorEnter(sensorId, callback)
 
 **Signature:**
-```ts
-function onSensorEnter(sensorId: number, callback: (entityId: bigint) => void): () => void
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { onSensorEnter } from "@gwenjs/physics2d";
+
+const sig: (
+  sensorId: number,
+  callback: (entityId: EntityId) => void,
+  ownerEntityId?: EntityId,
+) => () => void = onSensorEnter;
+void sig;
 ```
 
 **Description.** Appelé quand une autre entité entre dans un collider capteur. Utiliser le `colliderId` du handle de collider comme `sensorId`. Dans un acteur, le callback est retiré quand l'entité de l'acteur est détruite. Hors d'un acteur, appeler la fonction retournée pour le retirer.
 
 **Exemple:**
-```ts
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { onSensorEnter, useSphereCollider } from "@gwenjs/physics2d";
+
+const Position = defineComponent({
+  name: "DocsPhysics2dCoin",
+  schema: { x: Types.f32, y: Types.f32 },
+  defaults: { x: 0, y: 0 },
+});
+
+const CoinPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
+
 export const CoinActor = defineActor(CoinPrefab, () => {
-  const zone = useSphereCollider({ radius: 25, isSensor: true })
+  const zone = useSphereCollider({ radius: 25, isSensor: true });
   onSensorEnter(zone.colliderId, (entityId) => {
-    // Une entité est entrée dans la zone
-    console.log('Collecté par l\'entité :', entityId)
-  })
-})
+    // Entity entered the coin zone
+    console.log("Collected by entity:", entityId);
+  });
+});
 ```
 
 ### onSensorExit(sensorId, callback)
 
 **Signature:**
-```ts
-function onSensorExit(sensorId: number, callback: (entityId: bigint) => void): () => void
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { onSensorExit } from "@gwenjs/physics2d";
+
+const sig: (
+  sensorId: number,
+  callback: (entityId: EntityId) => void,
+  ownerEntityId?: EntityId,
+) => () => void = onSensorExit;
+void sig;
 ```
 
 **Description.** Appelé quand une autre entité quitte un collider capteur. Retourne une fonction qui retire le callback.
