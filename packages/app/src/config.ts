@@ -43,17 +43,41 @@ export function readExplicitVariant(config: ResolvedGwenConfig): string | undefi
   return config.engine.variant === "light" ? undefined : config.engine.variant;
 }
 
-function pushTupleIssues(modules: unknown, issues: GwenConfigIssue[]): void {
+const VALUE_TEXT = 'a module value: import it from "<pkg>/module", then list it or its call';
+
+/** The text for a name or a tuple: it says which import to write. */
+function nameText(name: string): string {
+  const path =
+    name.startsWith(".") || name.startsWith("/") || name.endsWith("/module")
+      ? name
+      : `${name}/module`;
+  return `a module value: import x from "${path}", then list x or x({ ... })`;
+}
+
+function entryText(entry: unknown): string {
+  if (typeof entry === "string") return nameText(entry);
+  if (Array.isArray(entry) && typeof entry[0] === "string") return nameText(entry[0]);
+  return VALUE_TEXT;
+}
+
+function pushModuleIssues(modules: unknown, issues: GwenConfigIssue[]): void {
   if (modules === undefined) return;
-  const entries = Array.isArray(modules) ? modules : [modules];
-  for (let index = 0; index < entries.length; index += 1) {
-    const entry: unknown = entries[index];
-    if (Array.isArray(modules) && (typeof entry === "string" || isModuleEntryValue(entry)))
-      continue;
+  if (!Array.isArray(modules)) {
     issues.push({
-      path: Array.isArray(modules) ? `modules.${index}` : "modules",
-      expected: "a module name string or a module value",
-      received: formatReceived(Array.isArray(modules) ? entry : modules),
+      path: "modules",
+      expected: "an array of module values",
+      received: formatReceived(modules),
+      owner: "@gwenjs/app",
+    });
+    return;
+  }
+  for (let index = 0; index < modules.length; index += 1) {
+    const entry: unknown = modules[index];
+    if (isModuleEntryValue(entry)) continue;
+    issues.push({
+      path: `modules.${index}`,
+      expected: entryText(entry),
+      received: formatReceived(entry),
       owner: "@gwenjs/app",
     });
   }
@@ -81,7 +105,7 @@ function pushObjectIssue(path: string, value: unknown, issues: GwenConfigIssue[]
  */
 export function resolveLoadedConfig(user: GwenUserConfig, configFile = ""): ResolvedGwenConfig {
   const issues: GwenConfigIssue[] = [];
-  pushTupleIssues(user.modules, issues);
+  pushModuleIssues(user.modules, issues);
 
   const base: ResolvedGwenConfig = {
     engine: { ...ENGINE_DEFAULTS, variant: "light" },

@@ -103,10 +103,18 @@ export function prepareModules(
     ...loaded,
   ];
   const earlyMods = new Set<GwenModule>([...BUILT_IN_MODULES, ...slots.map((entry) => entry.mod)]);
+  // `owners` serves the conflict check. Only the default modules a value does not replace read a
+  // section of the config: `sections` holds their keys, and any other top-level key is unknown.
+  const reads = (entry: LoadedModule): boolean =>
+    earlyMods.has(entry.mod) && entry.options === undefined;
   const owners = new Map<string, string>();
-  for (const { mod } of all) {
-    const key = mod.meta.configKey;
-    if (key && !RESERVED_KEYS.has(key) && !owners.has(key)) owners.set(key, mod.meta.name);
+  const sections = new Set<string>();
+  for (const entry of all) {
+    const key = entry.mod.meta.configKey;
+    if (key && !RESERVED_KEYS.has(key) && !owners.has(key)) {
+      owners.set(key, entry.mod.meta.name);
+      if (reads(entry)) sections.add(key);
+    }
   }
   const unique = [...new Map(all.map((entry) => [entry.mod.meta.name, entry.mod])).values()];
   // The options of every module are resolved first: a `features` function reads them.
@@ -118,7 +126,7 @@ export function prepareModules(
     const moduleName = entry.mod.meta.name;
     if (seenNames.has(moduleName)) continue;
     seenNames.add(moduleName);
-    const run = resolveModuleRun(entry, record, owners, runIssues);
+    const run = resolveModuleRun(entry, record, reads(entry), runIssues);
     if (earlyMods.has(entry.mod)) builtIn.push(run);
     else users.push({ ...run, label: entry.name });
   }
@@ -132,7 +140,7 @@ export function prepareModules(
   );
   const issues: GwenConfigIssue[] = [...featureIssues(record.features, plan.known), ...plan.issues];
   for (const key of Object.keys(record)) {
-    if (RESERVED_KEYS.has(key) || owners.has(key)) continue;
+    if (RESERVED_KEYS.has(key) || sections.has(key)) continue;
     issues.push(
       configIssue(key, "a known top-level key", formatReceived(record[key]), "@gwenjs/app"),
     );
@@ -170,16 +178,16 @@ export function prepareModules(
 function resolveModuleRun(
   entry: LoadedModule,
   record: Record<string, unknown>,
-  owners: ReadonlyMap<string, string>,
+  readsSection: boolean,
   issues: GwenConfigIssue[],
 ): ModuleRun {
   const { mod } = entry;
   const key = mod.meta.configKey;
   const defaults = mod.defaults ?? {};
   if (entry.options !== undefined && entry.index !== undefined) {
-    return resolveValueRun(mod, entry.options, `modules.${entry.index}`, record, issues);
+    return resolveValueRun(mod, entry.options, `modules.${entry.index}`, issues);
   }
-  const owned = key !== undefined && owners.get(key) === mod.meta.name;
+  const owned = key !== undefined && readsSection;
   const user = owned ? record[key] : undefined;
   const defaultsRecord = isPlainRecord(defaults) ? defaults : {};
   if (owned && key !== undefined && user !== undefined && !isPlainRecord(user)) {
@@ -207,24 +215,12 @@ function resolveValueRun(
   mod: GwenModule,
   call: Readonly<Record<string, unknown>>,
   path: string,
-  record: Record<string, unknown>,
   issues: GwenConfigIssue[],
 ): ModuleRun {
-  const key = mod.meta.configKey;
   const defaults = mod.defaults ?? {};
   const defaultsRecord = isPlainRecord(defaults) ? defaults : {};
   const merged = mergeLayers(defaultsRecord, call);
   const options = isPlainRecord(merged) ? merged : {};
-  if (key !== undefined && record[key] !== undefined) {
-    issues.push(
-      configIssue(
-        path,
-        `no top-level "${key}" section for a module given as a value`,
-        formatReceived(record[key]),
-        mod.meta.name,
-      ),
-    );
-  }
   pushSerializable(merged, defaults, path, mod.meta.name, issues);
   if (isPlainRecord(merged) && mod.validate) {
     for (const item of mod.validate(merged)) {

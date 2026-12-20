@@ -146,12 +146,12 @@ describe("GwenApp.setupModules — options merging via configKey", () => {
     });
 
     const config = resolveConfig({
-      modules: ["@test/mod"],
-      // no testMod key — defaults should apply
+      modules: [mod],
+      // no options in the call — defaults should apply
     });
 
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({ "@test/mod": mod }));
+    await app.setupModules(config);
 
     expect(setupFn).toHaveBeenCalledOnce();
     const [receivedOptions] = setupFn.mock.calls[0] as [Record<string, unknown>];
@@ -167,12 +167,11 @@ describe("GwenApp.setupModules — options merging via configKey", () => {
     });
 
     const config = resolveConfig({
-      modules: ["@test/mod"],
-      testMod: { gravity: 20 },
-    } as any);
+      modules: [mod({ gravity: 20 })],
+    });
 
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({ "@test/mod": mod }));
+    await app.setupModules(config);
 
     const [receivedOptions] = setupFn.mock.calls[0] as [Record<string, unknown>];
     expect(receivedOptions.gravity).toBe(20);
@@ -188,12 +187,11 @@ describe("GwenApp.setupModules — options merging via configKey", () => {
     });
 
     const config = resolveConfig({
-      modules: ["@test/deep"],
-      testDeep: { renderer: { msaa: 2 } },
-    } as any);
+      modules: [mod({ renderer: { msaa: 2 } })],
+    });
 
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({ "@test/deep": mod }));
+    await app.setupModules(config);
 
     const [receivedOptions] = setupFn.mock.calls[0] as [Record<string, unknown>];
     const renderer = receivedOptions["renderer"] as Record<string, unknown>;
@@ -226,12 +224,11 @@ describe("GwenApp.setupModules — options merging via configKey", () => {
     });
 
     const config = resolveConfig({
-      modules: ["@test/empty-opts"],
-      emptyOpts: {},
-    } as any);
+      modules: [mod({})],
+    });
 
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({ "@test/empty-opts": mod }));
+    await app.setupModules(config);
 
     const [receivedOptions] = setupFn.mock.calls[0] as [Record<string, unknown>];
     expect(receivedOptions).toMatchObject({ a: 1, b: 2 });
@@ -267,10 +264,11 @@ describe("GwenApp.setupModules — reserved key collision", () => {
       },
     });
 
-    const config = resolveConfig({ modules: ["@test/bad-key"] });
-    const caught = (await new GwenApp()
-      .setupModules(config, makeLoader({ "@test/bad-key": mod }))
-      .catch((err: unknown) => err)) as { code?: string; message?: string };
+    const config = resolveConfig({ modules: [mod] });
+    const caught = (await new GwenApp().setupModules(config).catch((err: unknown) => err)) as {
+      code?: string;
+      message?: string;
+    };
     expect(caught.code).toBe("APP:CONFIG_CONFLICT");
     expect(caught.message).toContain("@test/bad-key");
     expect(calls).toBe(0);
@@ -285,10 +283,11 @@ describe("GwenApp.setupModules — reserved key collision", () => {
       meta: { name: "@test/second", configKey: "shared" },
       setup() {},
     });
-    const config = resolveConfig({ modules: ["@test/first", "@test/second"] });
-    const caught = (await new GwenApp()
-      .setupModules(config, makeLoader({ "@test/first": first, "@test/second": second }))
-      .catch((err: unknown) => err)) as { code?: string; message?: string };
+    const config = resolveConfig({ modules: [first, second] });
+    const caught = (await new GwenApp().setupModules(config).catch((err: unknown) => err)) as {
+      code?: string;
+      message?: string;
+    };
     expect(caught.code).toBe("APP:CONFIG_CONFLICT");
     expect(caught.message).toContain("@test/first");
     expect(caught.message).toContain("@test/second");
@@ -304,9 +303,21 @@ describe("GwenApp.setupModules — a module runs once", () => {
         calls += 1;
       },
     });
-    const config = resolveConfig({ modules: ["@test/twice", "@test/twice"] });
-    await new GwenApp().setupModules(config, async () => mod);
-    expect(calls).toBe(1);
+    // The module is a value in `modules` and also a local module of the same name.
+    const root = mkdtempSync(join(tmpdir(), "gwen-twice-"));
+    try {
+      mkdirSync(join(root, "src/modules"), { recursive: true });
+      writeFileSync(
+        join(root, "src/modules/twice.ts"),
+        `export default { meta: { name: "@test/twice" }, setup(_options, gwen) { gwen.addPlugin({ src: "local-twice" }); } };\n`,
+      );
+      const app = new GwenApp();
+      await app.setupModules(resolveConfig({ modules: [mod] }), undefined, { root });
+      expect(calls).toBe(1);
+      expect(app.pluginDeclarations.map((item) => item.src)).not.toContain("local-twice");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("a built-in module listed in modules runs setup once", async () => {
@@ -318,8 +329,8 @@ describe("GwenApp.setupModules — a module runs once", () => {
       return previous(options, kit);
     };
     try {
-      const config = resolveConfig({ modules: ["@gwenjs/core:tween"] });
-      await new GwenApp().setupModules(config, async () => tween);
+      const config = resolveConfig({ modules: [TweenModule] });
+      await new GwenApp().setupModules(config);
       expect(calls).toBe(1);
     } finally {
       tween.setup = previous;
@@ -876,7 +887,9 @@ describe("resolveConfig", () => {
   });
 
   it("preserves user-provided modules array", () => {
-    const cfg = resolveConfig({ modules: ["@test/mod-a", "@test/mod-b"] });
+    const modA = defineGwenModule({ meta: { name: "@test/mod-a" }, setup() {} });
+    const modB = defineGwenModule({ meta: { name: "@test/mod-b" }, setup() {} });
+    const cfg = resolveConfig({ modules: [modA, modB] });
     expect(cfg.modules).toHaveLength(2);
   });
 });
@@ -941,7 +954,7 @@ describe("GwenApp.setupModules — local modules", () => {
     app.buildHooks.hook("module:done", (mod) => {
       done.push(mod.meta.name);
     });
-    await app.setupModules(resolveConfig({ modules: ["cfg"] }), makeLoader({ cfg }), { root });
+    await app.setupModules(resolveConfig({ modules: [cfg] }), undefined, { root });
 
     expect(declarationSrcs(app).slice(-3)).toEqual(["cfg-plugin", "local-hud", "local-score"]);
     expect(before.slice(-2)).toEqual(["local:hud", "local:score"]);
@@ -1183,18 +1196,6 @@ export default defineGwenModule({ meta: { configKey: "score" }, setup() {} });
     if (!(caught instanceof GwenError)) throw new Error("expected GwenError");
     expect(caught.code).toBe("APP:MODULE_LOAD_FAILED");
     expect(caught.cause).toMatchObject({ code: "KIT:MODULE_INVALID", fields: ["meta.name"] });
-  });
-});
-
-describe("resolveConfig — module entry as string only", () => {
-  it("accepts string entries in modules array", () => {
-    const cfg = resolveConfig({ modules: ["@test/mod-a", "@test/mod-b"] });
-    expect(cfg.modules).toEqual(["@test/mod-a", "@test/mod-b"]);
-  });
-
-  it("modules defaults to empty array", () => {
-    const cfg = resolveConfig({});
-    expect(cfg.modules).toEqual([]);
   });
 });
 

@@ -2,14 +2,12 @@
  * @file A module given as a value in `modules`: `fixture({ level: 1 })` or the bare `fixture`.
  */
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { rmSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { defineGwenModule, type GwenModule } from "@gwenjs/kit/module";
 import type { GwenConfigIssue } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
-import { resolveGwenConfig, resolveLoadedConfig } from "../src/config.js";
+import { resolveLoadedConfig } from "../src/config.js";
 import { GwenAppConfigError } from "../src/config-error.js";
 import type { GwenModuleEntry } from "../src/types.js";
 
@@ -118,36 +116,6 @@ describe("a module given as a value", () => {
     expect(setupsOf(events)).toEqual([]);
   });
 
-  it("a value and a string specifier whose meta.name differs fail at modules.1", async () => {
-    const fixture = makeFixture([]);
-    const registry = { "@test/alias": fixture };
-    const first = await boot([fixture({ level: 1 }), "@test/alias"], registry);
-    expect(issuesOf(first.error).map((item) => item.path)).toEqual(["modules.1"]);
-    expect(issuesOf(first.error).map((item) => item.expected)).toEqual(["a module listed once"]);
-    const second = await boot(["@test/alias", fixture()], registry);
-    expect(issuesOf(second.error).map((item) => item.path)).toEqual(["modules.1"]);
-    expect(issuesOf(second.error).map((item) => item.expected)).toEqual(["a module listed once"]);
-  });
-
-  it("a call with a configKey section fails at modules.0", async () => {
-    const events: unknown[] = [];
-    const fixture = makeFixture(events, { meta: { name: "@test/fixture", configKey: "fixture" } });
-    const { error } = await boot([fixture({ level: 1 })], {}, { fixture: { level: 2 } });
-    const issue = issuesOf(error).find((item) => item.path === "modules.0");
-    expect(issue?.owner).toBe("@test/fixture");
-    expect(issue?.expected).toBe('no top-level "fixture" section for a module given as a value');
-    expect(setupsOf(events)).toEqual([]);
-  });
-
-  it("a bare entry with a configKey section fails at modules.0", async () => {
-    const fixture = makeFixture([], { meta: { name: "@test/fixture", configKey: "fixture" } });
-    const { error } = await boot([fixture], {}, { fixture: { level: 2 } });
-    expect(issuesOf(error).map((item) => item.path)).toEqual(["modules.0"]);
-    expect(issuesOf(error).map((item) => item.expected)).toEqual([
-      'no top-level "fixture" section for a module given as a value',
-    ]);
-  });
-
   it("a value for the tween module replaces the default in its slot", async () => {
     const events: unknown[] = [];
     const tween = defineGwenModule<{ poolSize: number }>({
@@ -231,24 +199,5 @@ describe("a module given as a value", () => {
     expect(issue?.path).toBe("modules.1.poolSize");
     expect(issue?.owner).toBe("@gwenjs/core:tween");
     expect(issuesOf(keyed.error).map((item) => item.path)).toEqual(["modules.1.poolSize"]);
-  });
-
-  it("a tuple, a plain object and an unnamed function fail with the module value text", async () => {
-    for (const body of [
-      'modules: [["@test/a", { level: 1 }]]',
-      "modules: [{ meta: { name: 'x' }, setup() {} }]",
-      "modules: [() => 1]",
-    ]) {
-      const dir = mkdtempSync(join(tmpdir(), "gwen-module-entry-"));
-      dirs.push(dir);
-      writeFileSync(join(dir, "gwen.config.ts"), `export default { ${body} };\n`);
-      const error = await resolveGwenConfig(dir).then(
-        () => undefined,
-        (caught: unknown) => caught,
-      );
-      const issue = issuesOf(error).find((item) => item.path === "modules.0");
-      expect(issue?.expected).toBe("a module name string or a module value");
-      expect(issue?.owner).toBe("@gwenjs/app");
-    }
   });
 });

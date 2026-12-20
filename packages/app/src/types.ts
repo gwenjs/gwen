@@ -45,18 +45,16 @@ export interface GwenLoggerConfig {
 }
 
 /**
- * A module entry in `gwen.config.ts`: the npm package name of the module, the call of a module
- * (`myModule({ level: 2 })`), or the module itself (`myModule`, no options).
- *
- * A string entry takes its options from a top-level key, using the `configKey` declared in the
- * module's `meta`. A module value takes them from its call.
+ * A module entry in `gwen.config.ts`: the call of a module (`myModule({ level: 2 })`), or the
+ * module itself (`myModule`, no options). The options come from the call: a name or a tuple is
+ * refused, and so is a top-level section named by the `configKey` of the module.
  *
  * @example
  * ```typescript
- * modules: [myModule({ level: 2 }), '@acme/my-module'],
+ * modules: [myModule({ level: 2 }), otherModule],
  * ```
  */
-export type GwenModuleEntry = string | GwenModuleCall | GwenModuleBare;
+export type GwenModuleEntry = GwenModuleCall | GwenModuleBare;
 
 /**
  * The full GWEN framework configuration shape.
@@ -77,9 +75,8 @@ export type GwenModuleEntry = string | GwenModuleCall | GwenModuleBare;
  */
 export interface GwenUserConfig {
   /**
-   * List of modules to activate. Each entry is the npm package name, the call of a module, or the
-   * module itself — see {@link GwenModuleEntry}. A string entry takes its options from a top-level
-   * key named by the `configKey` of its module.
+   * List of modules to activate. Each entry is the call of a module, or the module itself — see
+   * {@link GwenModuleEntry}. The options go in the call.
    */
   modules?: GwenModuleEntry[];
 

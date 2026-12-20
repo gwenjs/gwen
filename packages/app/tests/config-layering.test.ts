@@ -9,7 +9,7 @@ import type { GwenConfigIssue, PluginDeclaration } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import { readConfigFile, resolveGwenConfig, resolveLoadedConfig } from "../src/config.js";
 import { isPlainRecord, mergeLayers } from "../src/merge.js";
-import type { ResolvedGwenConfig } from "../src/types.js";
+import type { GwenModuleEntry, ResolvedGwenConfig } from "../src/types.js";
 import * as appResolve from "../src/resolve.js";
 import { addPluginUnchecked, removePrototypePollution } from "./support/bad-input.js";
 
@@ -53,14 +53,19 @@ async function boot(source: string, registry: Record<string, GwenModule>): Promi
   const open = async (name: string): Promise<GwenModule> => registry[name] ?? missing(name);
   return settle(new GwenApp().setupModules(loaded as ResolvedGwenConfig, open));
 }
-const moduleOf = (name: string, configKey: string, extra: Partial<GwenModule> = {}): GwenModule =>
+/** Resolves a config of module values and runs `setupModules`; resolves to the error, if any. */
+async function run(modules: GwenModuleEntry[], extra: object = {}): Promise<unknown> {
+  return settle(
+    (async () => {
+      const config = resolveLoadedConfig({ modules, localModulesDir: false, ...extra });
+      await new GwenApp().setupModules(config);
+    })(),
+  );
+}
+const moduleOf = (name: string, configKey: string, extra: Partial<GwenModule> = {}) =>
   defineGwenModule({ meta: { name, configKey }, setup() {}, ...extra });
-const declaring = (name: string, build: string): GwenModule =>
+const declaring = (name: string, build: string) =>
   defineGwenModule({ meta: { name, coreBuild: { id: build } }, setup() {} });
-const opener =
-  (...mods: GwenModule[]) =>
-  async (name: string): Promise<GwenModule> =>
-    mods.find((mod) => mod.meta.name === name) ?? missing(name);
 const engineOf = (value: unknown) => (value as { engine: Record<string, unknown> }).engine;
 const at = async (body: string): Promise<Failure> => failure(await load(js(body)));
 const RAW =
@@ -117,17 +122,12 @@ describe("config layering", () => {
     };
     const reserved = moduleOf("@test/reserved", "engine", { setup });
     const data = moduleOf("@test/data", "data", { setup });
-    const found = failure(
-      await boot(
-        js('modules: ["@test/reserved", "@test/data"], mystery: 1, data: { tick() { return 1; } }'),
-        { "@test/reserved": reserved, "@test/data": data },
-      ),
-    );
+    const found = failure(await run([reserved, data({ tick: () => 1 })], { mystery: 1 }));
     const paths = found.issues
       ?.map((item) => item.path)
       .sort()
       .join();
-    expect(paths).toBe("data.tick,engine,mystery");
+    expect(paths).toBe("engine,modules.1.tick,mystery");
     expect(found.message?.split("\n").slice(1, -1)).toHaveLength(3);
     expect(calls).toBe(0);
   });
@@ -135,40 +135,33 @@ describe("config layering", () => {
     const explicit = await load(js('engine: { variant: "physics2d" }'));
     expect(failure(explicit).code).toBeUndefined();
     expect(engineOf(explicit).variant).toBe("physics2d");
-    const config = await resolveGwenConfig(writeConfig(js('modules: ["@gwenjs/physics2d"]')));
-    const open = opener(declaring("@gwenjs/physics2d", "physics2d"));
-    await new GwenApp().setupModules(config, open);
+    const config = resolveLoadedConfig({
+      modules: [declaring("@gwenjs/physics2d", "physics2d")],
+      localModulesDir: false,
+    });
+    await new GwenApp().setupModules(config);
     expect(engineOf(config).variant).toBe("physics2d");
   });
   it("physics2d module with variant light is APP:CONFIG_CONFLICT on engine.variant", async () => {
-    const config = await resolveGwenConfig(
-      writeConfig(js('modules: ["@gwenjs/physics2d"], engine: { variant: "light" }')),
-    );
-    const found = failure(
-      await settle(
-        new GwenApp().setupModules(config, opener(declaring("@gwenjs/physics2d", "physics2d"))),
-      ),
-    );
+    const config = resolveLoadedConfig({
+      modules: [declaring("@gwenjs/physics2d", "physics2d")],
+      engine: { variant: "light" },
+      localModulesDir: false,
+    });
+    const found = failure(await settle(new GwenApp().setupModules(config)));
     expect(found.code).toBe("APP:CONFIG_CONFLICT");
     expect(found.issues?.find((item) => item.path === "engine.variant")?.conflictsWith).toBe(
       "@gwenjs/physics2d",
     );
-    const two = await resolveGwenConfig(
-      writeConfig(
-        js('modules: ["@gwenjs/physics2d", "@gwenjs/physics3d"], engine: { variant: "light" }'),
-      ),
-    );
-    const both = failure(
-      await settle(
-        new GwenApp().setupModules(
-          two,
-          opener(
-            declaring("@gwenjs/physics2d", "physics2d"),
-            declaring("@gwenjs/physics3d", "physics3d"),
-          ),
-        ),
-      ),
-    );
+    const two = resolveLoadedConfig({
+      modules: [
+        declaring("@gwenjs/physics2d", "physics2d"),
+        declaring("@gwenjs/physics3d", "physics3d"),
+      ],
+      engine: { variant: "light" },
+      localModulesDir: false,
+    });
+    const both = failure(await settle(new GwenApp().setupModules(two)));
     expect(both.code).toBe("APP:CONFIG_CONFLICT");
     expect(both.issues?.find((item) => item.owner === "@gwenjs/physics3d")?.conflictsWith).toBe(
       "@gwenjs/physics2d",
@@ -181,7 +174,7 @@ describe("config layering", () => {
   });
   it("reserved configKey is APP:CONFIG_CONFLICT", async () => {
     const mod = moduleOf("@test/reserved", "engine");
-    const found = failure(await boot(js('modules: ["@test/reserved"]'), { "@test/reserved": mod }));
+    const found = failure(await run([mod]));
     expect(found.code).toBe("APP:CONFIG_CONFLICT");
     expect(found.issues?.find((item) => item.path === "engine")).toMatchObject({
       expected: "a configKey that is not reserved by gwen.config",
@@ -193,8 +186,7 @@ describe("config layering", () => {
   it("two modules with one configKey name both owners", async () => {
     const first = moduleOf("@test/first", "shared");
     const second = moduleOf("@test/second", "shared");
-    const owners = { "@test/first": first, "@test/second": second };
-    const found = failure(await boot(js('modules: ["@test/first", "@test/second"]'), owners));
+    const found = failure(await run([first, second]));
     expect(found.code).toBe("APP:CONFIG_CONFLICT");
     expect(found.issues?.find((item) => item.path === "shared")).toMatchObject({
       expected: "a configKey owned by one module",
@@ -213,21 +205,10 @@ describe("config layering", () => {
     expect(issue?.owner).toBe("@gwenjs/app");
     expect(issue?.received).toBe(formatReceived(1));
   });
-  it("tuple module entry is APP:CONFIG_INVALID", async () => {
-    const found = await at('modules: [["@gwenjs/physics2d", { gravity: { y: 1 } }]]');
-    const issue = found.issues?.find((item) => item.path === "modules.0");
-    expect(found.code).toBe("APP:CONFIG_INVALID");
-    expect(issue?.expected).toBe("a module name string or a module value");
-    expect(issue?.owner).toBe("@gwenjs/app");
-  });
   it("non-serializable module section is APP:CONFIG_INVALID at that path", async () => {
     const mod = moduleOf("@test/data", "data");
-    const found = failure(
-      await boot(js('modules: ["@test/data"], data: { tick() { return 1; } }'), {
-        "@test/data": mod,
-      }),
-    );
-    const issue = found.issues?.find((item) => item.path === "data.tick");
+    const found = failure(await run([mod({ tick: () => 1 })]));
+    const issue = found.issues?.find((item) => item.path === "modules.0.tick");
     expect(found.code).toBe("APP:CONFIG_INVALID");
     expect(issue?.expected).toBe("a JSON-serializable value");
     expect(issue?.received).toBe("[function]");
@@ -236,13 +217,9 @@ describe("config layering", () => {
   it("module validate issues are prefixed by configKey", async () => {
     const bad = { path: "nested.gravity", expected: "a number", received: '"x"', owner: "raw" };
     const mod = moduleOf("@test/widget", "widget", { validate: () => [bad] });
-    const found = failure(
-      await boot(js('modules: ["@test/widget"], widget: { nested: { gravity: "x" } }'), {
-        "@test/widget": mod,
-      }),
-    );
+    const found = failure(await run([mod({ nested: { gravity: "x" } })]));
     const issue = found.issues?.find((item) => item.expected === "a number");
-    expect([issue?.path, issue?.owner]).toEqual(["widget.nested.gravity", "@test/widget"]);
+    expect([issue?.path, issue?.owner]).toEqual(["modules.0.nested.gravity", "@test/widget"]);
   });
   it("module default array is replaced by the user array", async () => {
     class SizeBox {
@@ -259,9 +236,9 @@ describe("config layering", () => {
         seen = options;
       },
     });
-    const body =
-      'modules: ["@test/lists"], lists: { tags: ["user"], nested: { a: 9 }, keep: undefined, extra: null }';
-    const found = failure(await boot(js(body), { "@test/lists": mod }));
+    const found = failure(
+      await run([mod({ tags: ["user"], nested: { a: 9 }, keep: undefined, extra: null })]),
+    );
     expect(found.code).toBeUndefined();
     expect(seen?.tags).toEqual(["user"]);
     expect(seen?.nested).toEqual({ a: 9, b: 2 });
@@ -314,9 +291,7 @@ describe("config layering", () => {
         seen = options;
       },
     });
-    const found = failure(
-      await boot(js('modules: ["@test/deep"], deep: { nested: { a: 9 } }'), { "@test/deep": mod }),
-    );
+    const found = failure(await run([mod({ nested: { a: 9 } })]));
     expect(found.code).toBeUndefined();
     expect(seen?.nested).toEqual({ a: 9, b: 2 });
   });
@@ -328,8 +303,7 @@ describe("config layering", () => {
         seen = options;
       },
     });
-    const body = 'modules: ["@test/clear"], clear: { keep: undefined, extra: null }';
-    const found = failure(await boot(js(body), { "@test/clear": mod }));
+    const found = failure(await run([mod({ keep: undefined, extra: null })]));
     expect(found.code).toBeUndefined();
     expect(seen?.keep).toBe("default");
     expect(seen?.extra).toBeNull();
@@ -409,7 +383,7 @@ describe("config layering", () => {
         speed = options.speed;
       },
     });
-    const found = failure(await boot(js('modules: ["@test/widget"]'), { "@test/widget": mod }));
+    const found = failure(await run([mod]));
     expect(found.code).toBeUndefined();
     expect(speed).toBe(2);
   });
@@ -466,7 +440,6 @@ describe("config layering", () => {
       "class Box { read() { return 4; } }",
       "const box = new Box();",
       "export default {",
-      '  modules: ["@test/opts"],',
       "  engine: { maxEntities: 40 },",
       "  vite: { provider: box },",
       '  hooks: { "build:before"() {} },',
@@ -474,9 +447,8 @@ describe("config layering", () => {
     ].join("\n");
     const dir = writeConfig(source);
     const loaded = await resolveGwenConfig(dir);
-    const open = async (name: string): Promise<GwenModule> =>
-      name === "@test/opts" ? mod : missing(name);
-    const found = failure(await settle(new GwenApp().setupModules(loaded, open)));
+    loaded.modules.push(mod);
+    const found = failure(await settle(new GwenApp().setupModules(loaded)));
     expect(found.code).toBeUndefined();
     expect(loaded.engine.maxEntities).toBe(40);
     expect(kept).toBe(40);
@@ -494,7 +466,7 @@ describe("config layering", () => {
     const file = "/app/gwen.config.ts";
     const loaded = resolveLoadedConfig(
       {
-        modules: ["@test/ident"],
+        modules: [],
         plugins: [somePlugin],
         vite,
         hooks,
@@ -548,10 +520,9 @@ describe("config layering", () => {
         addPluginUnchecked(gwen, { name: "mine", setup() {} });
       },
     });
-    const open = async (name: string): Promise<GwenModule> =>
-      name === "@test/ident" ? mod : missing(name);
+    loaded.modules.push(mod);
     const app = new GwenApp();
-    const found = failure(await settle(app.setupModules(loaded, open)));
+    const found = failure(await settle(app.setupModules(loaded)));
     expect(found.code).toBe("APP:MODULE_SETUP_FAILED");
     expect(causeCode(found)).toBe("APP:PLUGIN_NOT_DECLARATIVE");
     expect(seen).toEqual(somePlugin);
@@ -578,14 +549,10 @@ describe("config layering", () => {
   });
   it("a cyclic module section is APP:CONFIG_INVALID", async () => {
     const mod = moduleOf("@test/data", "data");
-    const source = [
-      'const data = { name: "loop" };',
-      "data.self = data;",
-      'export default { modules: ["@test/data"], data };',
-    ].join("\n");
-    const raw = await boot(source, { "@test/data": mod });
-    const found = failure(raw);
-    const issue = found.issues?.find((item) => item.path === "data.self");
+    const loop: Record<string, unknown> = { name: "loop" };
+    loop.self = loop;
+    const found = failure(await run([mod(loop)]));
+    const issue = found.issues?.find((item) => item.path === "modules.0.self.self");
     expect(found.code).toBe("APP:CONFIG_INVALID");
     expect(issue?.expected).toBe("a JSON-serializable value");
     expect(issue?.received).toBe("[circular]");
@@ -593,9 +560,8 @@ describe("config layering", () => {
   });
   it("undefined in an array is APP:CONFIG_INVALID", async () => {
     const mod = moduleOf("@test/data", "data");
-    const source = 'export default { modules: ["@test/data"], data: { items: [undefined] } };\n';
-    const found = failure(await boot(source, { "@test/data": mod }));
-    const issue = found.issues?.find((item) => item.path === "data.items.0");
+    const found = failure(await run([mod({ items: [undefined] })]));
+    const issue = found.issues?.find((item) => item.path === "modules.0.items.0");
     expect(found.code).toBe("APP:CONFIG_INVALID");
     expect(issue?.expected).toBe("a JSON-serializable value");
     expect(issue?.received).toBe(formatReceived(undefined));

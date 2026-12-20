@@ -151,7 +151,7 @@ export interface App {
 export interface AppOptions {
   /** The app to copy. Default `app-hmr`. `zone-hmr-app` links the `node_modules` of `app-hmr` too. */
   readonly fixture?: "app-hmr" | "zone-hmr-app";
-  /** Replaces the module list of the copied `gwen.config.ts`, e.g. `["@gwenjs/physics2d"]`. */
+  /** Replaces the module list of the copied `gwen.config.ts` with the `<pkg>/module` of each package, e.g. `["@gwenjs/physics2d"]`. */
   readonly modules?: readonly string[];
   /** Installs `fixture-prebundled-plugin` before listen and pre-bundles it. */
   readonly prebundled?: boolean;
@@ -174,12 +174,15 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
     linkModules(root);
     if (options.modules !== undefined) {
       const config = join(root, "gwen.config.ts");
+      // Each name is the package of a module: the config imports its `<pkg>/module` and lists it.
+      const imports = options.modules.map(
+        (name, index) => `import module${index} from ${JSON.stringify(`${name}/module`)};\n`,
+      );
+      const listed = options.modules.map((_name, index) => `module${index}`).join(", ");
       writeFileSync(
         config,
-        readFileSync(config, "utf8").replace(
-          "mainScene:",
-          `modules: ${JSON.stringify(options.modules)}, mainScene:`,
-        ),
+        imports.join("") +
+          readFileSync(config, "utf8").replace("mainScene:", `modules: [${listed}], mainScene:`),
       );
     }
     if (options.prebundled === true) installPrebundled(root);

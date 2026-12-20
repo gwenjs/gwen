@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { defineGwenModule, type GwenModule } from "@gwenjs/kit/module";
+import { defineGwenModule } from "@gwenjs/kit/module";
 import { ENGINE_DEFAULTS } from "@gwenjs/schema";
 import type { GwenConfigIssue } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
@@ -31,7 +31,7 @@ interface Booted {
   readonly ran: string[];
 }
 
-function moduleOf(entry: Declared, ran: string[]): GwenModule {
+function moduleOf(entry: Declared, ran: string[]) {
   const setup = (): void => {
     ran.push(entry.name);
   };
@@ -49,30 +49,24 @@ function writeConfig(source: string): string {
   return dir;
 }
 
-function configSource(entries: readonly Declared[], engine?: string): string {
-  const names = JSON.stringify(entries.map((entry) => entry.name));
-  const tail = engine === undefined ? "" : `, engine: ${engine}`;
-  return `export default { modules: ${names}${tail} };\n`;
+function configSource(engine?: string): string {
+  const tail = engine === undefined ? "" : `engine: ${engine}`;
+  return `export default { ${tail} };\n`;
 }
 
 async function run(app: GwenApp, config: ResolvedGwenConfig, entries: readonly Declared[]) {
   const ran: string[] = [];
-  const registry = new Map(entries.map((entry) => [entry.name, moduleOf(entry, ran)]));
-  const open = async (name: string): Promise<GwenModule> => {
-    const found = registry.get(name);
-    if (found === undefined) throw new Error(`missing ${name}`);
-    return found;
-  };
-  const error: unknown = await app.setupModules(config, open).then(
+  config.modules.push(...entries.map((entry) => moduleOf(entry, ran)));
+  const error: unknown = await app.setupModules(config).then(
     () => undefined,
     (cause: unknown) => cause,
   );
   return { app, config, error, ran } satisfies Booted;
 }
 
-/** Real path: `resolveGwenConfig` on a written `gwen.config.ts`, then `setupModules`. */
+/** Real path: `resolveGwenConfig` on a written `gwen.config.ts`, the modules as values, then `setupModules`. */
 async function boot(entries: readonly Declared[], engine?: string): Promise<Booted> {
-  const config = await resolveGwenConfig(writeConfig(configSource(entries, engine)));
+  const config = await resolveGwenConfig(writeConfig(configSource(engine)));
   return run(new GwenApp(), config, entries);
 }
 
@@ -194,7 +188,7 @@ describe("core build picked from the modules", () => {
     const config: ResolvedGwenConfig = {
       engine: { ...ENGINE_DEFAULTS, variant: "light" },
       logger: { minLevel: "warn" },
-      modules: [A2D.name],
+      modules: [],
     };
     const booted = await run(new GwenApp(), config, [A2D]);
     expect(booted.error).toBeUndefined();

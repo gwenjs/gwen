@@ -7,6 +7,7 @@ import type { ViteDevServer } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
 import { gwen } from "../../src/index.js";
 import { createServer, withoutPrebundle } from "../isolated-server.js";
+import { KIT_MODULE_IMPORT } from "../kit-module-url.js";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -14,21 +15,24 @@ afterEach(() => {
 });
 
 /** A project whose module `@acme/opt` turns `scenes` off when its option `o` is `false`. */
-function project(section: string): string {
+function project(call: string): string {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gwen-module-off-gwen-")));
   roots.push(root);
   const write = (rel: string, code: string): void => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), code);
   };
-  write("gwen.config.ts", `export default { modules: ["@acme/opt"], ${section} };\n`);
+  write(
+    "gwen.config.ts",
+    `import opt from "@acme/opt/module";\nexport default { modules: [opt(${call})] };\n`,
+  );
   const pkg = { name: "@acme/opt", type: "module", exports: { "./module": "./module.mjs" } };
   write("node_modules/@acme/opt/package.json", JSON.stringify(pkg));
   write(
     "node_modules/@acme/opt/module.mjs",
-    `export default { meta: { name: "@acme/opt", configKey: "opt" }, defaults: { o: true },
+    `${KIT_MODULE_IMPORT}export default defineGwenModule({ meta: { name: "@acme/opt", configKey: "opt" }, defaults: { o: true },
   features: (options) => (options.o === false ? [{ name: "scenes", off: true }] : []),
-  setup() {} };\n`,
+  setup() {} });\n`,
   );
   // A scene definition at line 2: a use of `scenes`.
   write(
@@ -39,11 +43,11 @@ function project(section: string): string {
 }
 
 /** Starts a dev server of `gwen()`, transforms `/menu.js`. Gives the failure, or undefined. */
-async function transformWith(section: string): Promise<unknown> {
+async function transformWith(call: string): Promise<unknown> {
   let server: ViteDevServer | undefined;
   try {
     server = await createServer({
-      root: project(section),
+      root: project(call),
       configFile: false,
       logLevel: "silent",
       plugins: [...gwen(), withoutPrebundle()],
@@ -62,8 +66,8 @@ async function transformWith(section: string): Promise<unknown> {
 
 describe("gwen() — module off", () => {
   it("option false fails a game use with line", async () => {
-    expect(await transformWith("opt: { o: true }")).toBeUndefined();
-    const failure = await transformWith("opt: { o: false }");
+    expect(await transformWith("{ o: true }")).toBeUndefined();
+    const failure = await transformWith("{ o: false }");
     expect(failure).toMatchObject({ code: "VITE:FEATURE_OFF" });
     const message = failure instanceof Error ? failure.message : "";
     expect(message).toContain("menu.js:2");
