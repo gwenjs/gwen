@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import type { GwenEngine } from "#gwen/core";
 import { defineActor, useActor } from "#gwen/actor";
-import { defineScene } from "#gwen/scene";
+import { defineScene, onEnter } from "#gwen/scene";
 import { CameraCorePlugin, OrthographicCameraPrefab, useCamera } from "@gwenjs/camera-core";
 import { RenderHostPlugin, useViewportManager } from "@gwenjs/renderer-core";
 import { runScenes } from "./fixtures/scene-driver/index";
@@ -44,9 +44,14 @@ type Cameras = "main" | "main and minimap" | "main and side";
 const sceneA = (cameras: Cameras) =>
   defineScene("A", () => {
     if (cameras === "main and side") useViewportManager().set("side", REGION);
-    useActor(MainCamera).spawn();
-    if (cameras === "main and minimap") useActor(MinimapCamera).spawn();
-    if (cameras === "main and side") useActor(SideCamera).spawn();
+    const main = useActor(MainCamera);
+    const minimap = cameras === "main and minimap" ? useActor(MinimapCamera) : null;
+    const side = cameras === "main and side" ? useActor(SideCamera) : null;
+    onEnter(() => {
+      main.spawn();
+      minimap?.spawn();
+      side?.spawn();
+    });
   });
 /** Scene B: no camera. */
 const sceneB = defineScene("B", () => {});
