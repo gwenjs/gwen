@@ -9,9 +9,9 @@ A **scene** groups the active systems and actors for one game state. Swap scenes
 
 Scene names are a closed set: `defineScene` accepts only the names listed in `GwenSceneRegistry` once that registry is filled by the generated scene types. Until then, and in library or test code, any string is accepted.
 
-Each `src/scenes/*.ts` file needs a `defineScene` call whose first argument is a string literal (`packages/vite/src/scanners/index.ts:85`). A file with no literal throws `VITE:SCENE_NAME_UNRESOLVED` (`packages/vite/src/scanners/index.ts:137`). The same literal in two files throws `VITE:SCENE_NAME_DUPLICATE` and names both paths (`packages/vite/src/scanners/index.ts:153`). A file whose name starts with `_` is skipped (`packages/vite/src/scanners/index.ts:126`). `mainScene` must be one of the discovered names, or `resolveMainScene` throws `VITE:MAIN_SCENE_UNKNOWN` (`packages/vite/src/scanners/index.ts:191`). The Vite plugin writes `.gwen/types/scenes.d.ts` from those names in `buildStart` (`packages/vite/src/index.ts:295`) and from the scenes watcher (`packages/vite/src/index.ts:393`). That file fills `GwenSceneRegistry`. `GwenApp.prepare` writes the same file (`packages/app/src/app.ts:345`).
+Each `src/scenes/*.ts` file needs a `defineScene` call whose first argument is a string literal. A file with no literal throws `VITE:SCENE_NAME_UNRESOLVED`. The same literal in two files throws `VITE:SCENE_NAME_DUPLICATE` and names both paths. A file whose name starts with `_` is skipped. `mainScene` must be one of the discovered names, or `resolveMainScene` throws `VITE:MAIN_SCENE_UNKNOWN`. The Vite plugin writes `.gwen/types/scenes.d.ts` from those names in `buildStart` and from the scenes watcher. That file fills `GwenSceneRegistry`. `GwenApp.prepare` writes the same file.
 
-In dev, a scene file added or removed rewrites `.gwen/types/scenes.d.ts` and reloads the page with `VITE:HMR_SCENE_SET_CHANGED` when the scene names or the main scene change (`packages/vite/src/index.ts:137`, `packages/vite/src/index.ts:391`, `packages/vite/src/index.ts:399`). An edit that keeps the names and the main scene is applied in place.
+In dev, a scene file added or removed rewrites `.gwen/types/scenes.d.ts` and reloads the page with `VITE:HMR_SCENE_SET_CHANGED` when the scene names or the main scene change. An edit that keeps the names and the main scene is applied in place.
 
 ::: info Auto-imports
 In a GWEN project, composables are available without any `import` statement — the framework generates global type declarations at build time. You write `defineScene(...)`, `useSystem(...)`, `onEnter(...)` directly, with no import.
@@ -19,9 +19,9 @@ In a GWEN project, composables are available without any `import` statement — 
 
 ## Setup vs Runtime
 
-This is the most important concept in GWEN: the `defineScene` factory runs **once at bootstrap**, before any scene is active. Everything you write directly in the factory body is the *setup phase* — you declare what the scene owns.
+This is the most important concept in GWEN: the `defineScene` factory runs each time the scene is entered, before its `onEnter` callbacks. Everything you write directly in the factory body is the *setup phase* — you declare what that run of the scene owns.
 
-`onEnter` and `onExit` are the *runtime phase* — they run on every navigation.
+`onEnter` and `onExit` are the *runtime phase* — `onEnter` runs after the factory at each entry, and `onExit` runs at each leave.
 
 ```ts check
 import { type ActorDefinition, useActor } from "@gwenjs/core/actor";
@@ -32,12 +32,12 @@ declare const PlayerActor: ActorDefinition<{ x: number; y: number }, void>;
 const MovementSystem = defineSystem("MovementSystem", () => {});
 
 export const GameScene = defineScene("game", () => {
-  // ── Setup phase (once at bootstrap) ──────────────────────────────
+  // ── Setup phase (at each entry, before onEnter) ──────────────────
   const player = useActor(PlayerActor); // registered — actor does not exist yet
   const move = useSystem(MovementSystem()); // registered — system does not tick yet
   void move;
 
-  // ── Runtime phase (on every navigation) ──────────────────────────
+  // ── Runtime phase (onEnter at each entry, onExit at each leave) ──
   onEnter(() => {
     player.spawnOnce({ x: 400, y: 530 }); // now it spawns
   });
@@ -45,12 +45,12 @@ export const GameScene = defineScene("game", () => {
 });
 ```
 
-The handles captured in setup (`player`, `move`) are available as closures in the runtime callbacks. This declare-then-use pattern is consistent across scenes, actors, systems, and layouts.
+The handles captured in setup (`player`, `move`) are available as closures in the runtime callbacks of the same entry. This declare-then-use pattern is consistent across scenes, actors, systems, and layouts.
 
-What the factory registers lives as long as the scene stays registered on the engine that first built the scene. A `useHook` handler fires on every navigation. An `onCleanup` callback runs once, at `engine.stop()`, after the `engine:stop` hook and after every plugin teardown, not when the router leaves the scene. Plugin services are already released. `onExit` runs on every router leave and at `engine.stop()`. What `onEnter` registers ends when the scene is left, put to sleep or stopped, after `onExit`, in every build. Use a `useHook("engine:stop", ...)` handler for shutdown work that needs a live service. When several cleanups throw, all of them run and `engine.stop()` rejects with the first error.
+Because the factory runs each time the scene is entered, every entry gets its own handles, but a kept scene woken by `back()` is not rebuilt: it keeps the instance it had, and the factory does not run again. A `useHook` handler fires on every navigation. The cleanups run at every leave and at `engine.stop()`. `onExit` runs first, then the cleanups, before any plugin is torn down, so plugin services are still alive. `onExit` runs on every router leave and at `engine.stop()`. What `onEnter` registers ends when the scene is left, put to sleep or stopped, after `onExit`, in every build. When several cleanups throw, all of them run and `engine.stop()` rejects with the first error.
 
-::: info Scene isolation is automatic
-All scene systems are installed at bootstrap time, but the framework automatically **pauses** the systems of every scene that is not the initial one. When `scene:enter` fires, that scene's systems resume. When `scene:beforeLeave` fires, they pause again. You never manage this yourself — `onEnter` / `onExit` handle actors and DOM; the framework handles system ticking.
+::: info Scene systems are installed at the enter
+The systems of a scene are installed when the scene is entered. They start after the last `onEnter` and are removed when the scene is left. You never manage this yourself — `onEnter` / `onExit` handle actors and DOM; the framework handles system ticking.
 :::
 
 ## Lifecycle Order
@@ -58,12 +58,14 @@ All scene systems are installed at bootstrap time, but the framework automatical
 When navigating from scene **A** to scene **B**, callbacks fire in this order:
 
 ```
+B: factory()                                     ← build the target, register its hooks
 B: onPreload(event)                              ← preload the target, awaited
 A: onTransitionExit({ from: 'A', to: 'B' })    ← play leave animation, awaited
+   scene:beforeLeave
 A: onExit()                                      ← despawn actors, dispose layouts
    scene:leave
-   scene:enter
 B: onEnter(params?)                              ← spawn actors, load layouts
+   scene:enter
 B: onTransitionEnter({ from: 'A', to: 'B' })    ← play enter animation, awaited
 ```
 

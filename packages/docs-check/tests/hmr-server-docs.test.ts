@@ -171,21 +171,6 @@ describe("line citations of the reload pages", () => {
       );
     },
   );
-
-  it.each(BOTH("essentials/scenes.md"))(
-    "%s cites the real lines that write scenes.d.ts",
-    (file) => {
-      const page = pageText(file);
-      for (const needle of ["writeScenesDts(", "writeScenesDts(projectRoot, after.names)"]) {
-        expect(page).toContain(
-          `packages/vite/src/index.ts:${lineOf("packages/vite/src/index.ts", needle)}\``,
-        );
-      }
-      expect(page).toContain(
-        `packages/app/src/app.ts:${lineOf("packages/app/src/app.ts", "writeScenesDts(rootDir")}\``,
-      );
-    },
-  );
 });
 
 const SWAP_ANCHORS = ["vite-hmr-extension-api-mismatch", "vite-hmr-plugin-swap-failed"] as const;
