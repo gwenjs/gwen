@@ -35,6 +35,28 @@ const MARKED_FILES = [
   ...MARKED.map((name) => `docs/fr/essentials/${name}.md`),
 ].sort();
 
+/** The API pages guarded by section markers, not by a page marker. */
+const SECTION_MARKED_FILES = ["docs/api/physics2d.md", "docs/fr/api/physics2d.md"];
+
+const PHYSICS2D_SECTIONS: Record<string, readonly string[]> = {
+  "docs/api/physics2d.md": [
+    "## Plugin Setup",
+    "## Composables",
+    "## Colliders",
+    "## Pose and ownership",
+    "## Events",
+  ],
+  "docs/fr/api/physics2d.md": [
+    "## Configuration du plugin",
+    "## Composables",
+    "## Colliders",
+    "## Pose et possession",
+    "## Événements",
+  ],
+};
+
+const PHYSICS2D_FENCES = 19;
+
 const DISK = guardedPagesOnDisk();
 const FOUND = collectGuarded(DISK);
 const GUARDED_PAGES = DISK.filter((page) => FOUND.pages.includes(page.file));
@@ -184,6 +206,41 @@ describe("guarded essentials fences", () => {
     const essentials = FOUND.pages.filter((file) => /^docs\/(?:fr\/)?essentials\//.test(file));
     expect([...essentials].sort()).toEqual(MARKED_FILES);
     expect(FOUND.problems).toEqual([]);
+  });
+
+  it("physics2d: the markers select the 19 fences of five sections in EN and FR", () => {
+    for (const file of SECTION_MARKED_FILES) {
+      const lines = readFileSync(path.join(repoRoot, file), "utf8").split(/\r?\n/);
+      const headings = lines.flatMap((text, index) => {
+        if (text.trim() !== SECTION_MARKER) return [];
+        const next = lines.slice(index + 1).find((line) => line.trim() !== "");
+        return [next?.replace(/\s*\{#.*\}$/, "")];
+      });
+      expect({ file, headings }).toEqual({ file, headings: PHYSICS2D_SECTIONS[file] });
+      expect({ file, fences: FOUND.fences.filter((fence) => fence.file === file).length }).toEqual({
+        file,
+        fences: PHYSICS2D_FENCES,
+      });
+    }
+    expect(FOUND.problems).toEqual([]);
+  });
+
+  it("physics2d: the 19 guarded fences are all check, same code EN and FR", () => {
+    const fencesOf = (file: string): Fence[] => FOUND.fences.filter((fence) => fence.file === file);
+    const [en = [], fr = []] = SECTION_MARKED_FILES.map(fencesOf);
+    expect(en.map((fence) => fence.tag)).toEqual(
+      Array<Fence["tag"]>(PHYSICS2D_FENCES).fill("check"),
+    );
+    expect(fr.map((fence) => fence.tag)).toEqual(
+      Array<Fence["tag"]>(PHYSICS2D_FENCES).fill("check"),
+    );
+    expect(fr.map((fence) => fence.code)).toEqual(en.map((fence) => fence.code));
+  });
+
+  it("physics2d: every guarded fence compiles", () => {
+    const fences = FOUND.fences.filter((fence) => SECTION_MARKED_FILES.includes(fence.file));
+    expect(fences).toHaveLength(2 * PHYSICS2D_FENCES);
+    expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
   });
 
   it("each guarded page carries the page marker after its frontmatter", () => {
