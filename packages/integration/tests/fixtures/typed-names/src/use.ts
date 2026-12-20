@@ -2,6 +2,7 @@ import { defineConfig } from "@gwenjs/app";
 import { useHook } from "@gwenjs/core";
 import { defineScene } from "@gwenjs/core/scene";
 import { useService } from "@gwenjs/core/system";
+import physics2d from "@gwenjs/physics2d/module";
 
 export function useTypedNames(): void {
   useService("physics2d");
@@ -10,7 +11,7 @@ export function useTypedNames(): void {
   useHook("nav:toGame", () => {});
   defineScene("game", () => {});
   defineConfig({
-    modules: ["@gwenjs/physics2d"],
+    modules: [physics2d()],
     mainScene: "game",
   });
 }

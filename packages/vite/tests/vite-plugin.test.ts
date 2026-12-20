@@ -16,6 +16,7 @@ import {
 } from "../src/entry-gen.js";
 import { entryResolvedFixture } from "./entry-resolved-fixture.js";
 import { createServer, withoutPrebundle } from "./isolated-server.js";
+import { KIT_MODULE_IMPORT } from "./kit-module-url.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
 
 function makeTmp(): string {
@@ -851,9 +852,11 @@ describe("generateEntryModule — devOnly declarations", () => {
       writeModule(
         root,
         "dev-mod",
-        `export default { meta: { name: "dev-mod" }, setup(_options, gwen) { gwen.addPlugin({ src: "dev-pkg", export: "DevPlugin", devOnly: true }); gwen.addPlugin({ src: "late-pkg", export: "LatePlugin" }); } };\n`,
+        moduleSource(
+          `{ meta: { name: "dev-mod" }, setup(_options, gwen) { gwen.addPlugin({ src: "dev-pkg", export: "DevPlugin", devOnly: true }); gwen.addPlugin({ src: "late-pkg", export: "LatePlugin" }); } }`,
+        ),
       );
-      writeConfig(root, `export default { modules: ["dev-mod"] };\n`);
+      writeConfig(root, listingConfig("dev-mod"));
       const plugin = pluginNamed("gwen");
       await configHook(plugin)({ root }, serveEnv);
       const code = (await loadHook(plugin)(RESOLVED_ENTRY_ID)) ?? "";
@@ -971,6 +974,16 @@ function writeModule(root: string, name: string, source: string): void {
   fs.writeFileSync(path.join(dir, "index.js"), source);
 }
 
+/** The source of a module file: `defineGwenModule(definition)`, the form a config can list as a value. */
+function moduleSource(definition: string): string {
+  return `${KIT_MODULE_IMPORT}export default defineGwenModule(${definition});\n`;
+}
+
+/** A `gwen.config.ts` that imports the module written by `writeModule` and lists it as a value. */
+function listingConfig(name: string, rest = ""): string {
+  return `import listed from ${JSON.stringify(`${name}/module`)};\nexport default { modules: [listed]${rest} };\n`;
+}
+
 async function withRoot(run: (root: string) => Promise<void>): Promise<void> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "gwen-vite-resolved-"));
   try {
@@ -1078,7 +1091,7 @@ describe("resolved config is the build source", () => {
       writeModule(
         root,
         "vite-mod",
-        `export default {
+        moduleSource(`{
           meta: { name: "vite-mod" },
           setup(_options, gwen) {
             gwen.extendViteConfig(() => ({
@@ -1086,14 +1099,15 @@ describe("resolved config is the build source", () => {
               define: { X: "mod", Y: "mod" },
             }));
           },
-        };\n`,
+        }`),
       );
       writeConfig(
         root,
-        `export default {
-          modules: ["vite-mod"],
-          vite: { resolve: { alias: { a: "user" } }, define: { X: "user" } },
-        };\n`,
+        listingConfig(
+          "vite-mod",
+          `,
+          vite: { resolve: { alias: { a: "user" } }, define: { X: "user" } }`,
+        ),
       );
       const plugin = pluginNamed("gwen");
       const result = await configHook(plugin)({ root }, serveEnv);
@@ -1126,9 +1140,11 @@ describe("resolved config is the build source", () => {
       writeModule(
         root,
         "instance-mod",
-        `export default { meta: { name: "instance-mod" }, setup(_options, gwen) { gwen.addPlugin({ name: "x", setup() {} }); } };\n`,
+        moduleSource(
+          `{ meta: { name: "instance-mod" }, setup(_options, gwen) { gwen.addPlugin({ name: "x", setup() {} }); } }`,
+        ),
       );
-      writeConfig(root, `export default { modules: ["instance-mod"] };\n`);
+      writeConfig(root, listingConfig("instance-mod"));
       const plugin = pluginNamed("gwen");
       const caught: unknown = await configHook(plugin)({ root }, serveEnv).then(
         () => undefined,
@@ -1147,9 +1163,11 @@ describe("resolved config is the build source", () => {
       writeModule(
         root,
         "cam-mod",
-        `export default { meta: { name: "cam-mod" }, setup(_options, gwen) { gwen.addPlugin({ src: "cam-pkg", export: "CamPlugin", requires: { plugins: ["camera-core"] } }); } };\n`,
+        moduleSource(
+          `{ meta: { name: "cam-mod" }, setup(_options, gwen) { gwen.addPlugin({ src: "cam-pkg", export: "CamPlugin", requires: { plugins: ["camera-core"] } }); } }`,
+        ),
       );
-      writeConfig(root, `export default { modules: ["cam-mod"] };\n`);
+      writeConfig(root, listingConfig("cam-mod"));
       const plugin = pluginNamed("gwen");
       await configHook(plugin)({ root }, serveEnv);
       const code = await loadHook(plugin)(RESOLVED_ENTRY_ID);
@@ -1172,9 +1190,11 @@ describe("resolved config is the build source", () => {
       writeModule(
         root,
         "@gwenjs/camera2d",
-        `export default { meta: { name: "camera2d" }, setup(_options, gwen) { gwen.addPlugin({ src: "cam-pkg", export: "CamPlugin", requires: { plugins: ["camera-core"] } }); } };\n`,
+        moduleSource(
+          `{ meta: { name: "camera2d" }, setup(_options, gwen) { gwen.addPlugin({ src: "cam-pkg", export: "CamPlugin", requires: { plugins: ["camera-core"] } }); } }`,
+        ),
       );
-      writeConfig(root, `export default { modules: ["@gwenjs/camera2d"] };\n`);
+      writeConfig(root, listingConfig("@gwenjs/camera2d"));
       const server = await createServer({
         configFile: false,
         root,
@@ -1255,9 +1275,11 @@ describe("resolved config is the build source", () => {
       writeModule(
         root,
         "needs-mod",
-        `export default { meta: { name: "needs-mod" }, setup(_options, gwen) { gwen.addPlugin({ src: "needs-pkg", export: "NeedsPlugin", requires: { services: ["logger", "audio:mixer"] } }); } };\n`,
+        moduleSource(
+          `{ meta: { name: "needs-mod" }, setup(_options, gwen) { gwen.addPlugin({ src: "needs-pkg", export: "NeedsPlugin", requires: { services: ["logger", "audio:mixer"] } }); } }`,
+        ),
       );
-      writeConfig(root, `export default { modules: ["needs-mod"] };\n`);
+      writeConfig(root, listingConfig("needs-mod"));
       const plugin = pluginNamed("gwen");
       const caught: unknown = await configHook(plugin)({ root }, serveEnv).then(
         () => undefined,
@@ -1275,9 +1297,11 @@ describe("resolved config is the build source", () => {
       writeModule(
         root,
         "boom-mod",
-        `export default { meta: { name: "boom-mod" }, setup() { throw new Error("setup blew up"); } };\n`,
+        moduleSource(
+          `{ meta: { name: "boom-mod" }, setup() { throw new Error("setup blew up"); } }`,
+        ),
       );
-      writeConfig(root, `export default { modules: ["boom-mod"] };\n`);
+      writeConfig(root, listingConfig("boom-mod"));
       const plugin = pluginNamed("gwen");
       const caught: unknown = await configHook(plugin)({ root }, serveEnv).then(
         () => undefined,
@@ -1344,12 +1368,13 @@ export default {
 
   it("modules and globalCss come from the resolved config", async () => {
     await withRoot(async (root) => {
-      writeModule(root, "real-mod", `export default { meta: { name: "real-mod" }, setup() {} };\n`);
+      writeModule(root, "real-mod", moduleSource(`{ meta: { name: "real-mod" }, setup() {} }`));
       writeConfig(
         root,
-        `const unused = { modules: ["ghost-mod"], globalCss: ["./ghost.css"] };
+        `import realMod from "real-mod/module";
+const unused = { modules: ["ghost-mod"], globalCss: ["./ghost.css"] };
 // modules: ["comment-mod"]
-export default { modules: ["real-mod"], globalCss: ["./kept.css"] };
+export default { modules: [realMod], globalCss: ["./kept.css"] };
 `,
       );
       const plugin = pluginNamed("gwen");
@@ -1437,15 +1462,15 @@ export default { modules: ["real-mod"], globalCss: ["./kept.css"] };
       writeModule(
         root,
         "vite-plugin-mod",
-        `export default {
+        moduleSource(`{
           meta: { name: "vite-plugin-mod" },
           setup(_options, kit) {
             kit.addVitePlugin({ name: "kept" });
             kit.addVitePlugin({ nameless: true });
           },
-        };\n`,
+        }`),
       );
-      writeConfig(root, `export default { modules: ["vite-plugin-mod"] };\n`);
+      writeConfig(root, listingConfig("vite-plugin-mod"));
       const plugin = pluginNamed("gwen");
       const result = await configHook(plugin)({ root }, serveEnv);
       const plugins = field(result, "plugins");

@@ -6,7 +6,7 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { GwenApp, type ResolvedGwenConfig } from "@gwenjs/app/resolve";
-import type { GwenModule } from "@gwenjs/kit/module";
+import physics2d from "@gwenjs/physics2d/module";
 import { gwenVitePlugin } from "@gwenjs/vite";
 import { build, type Plugin, type PluginOption } from "vite";
 import { scanScenes } from "@gwenjs/vite/scanners";
@@ -25,36 +25,9 @@ const EMPTY_DTS = [
   "",
 ].join("\n");
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-// `defineGwenModule` returns a function that carries `meta` and `setup`.
-function isGwenModule(value: unknown): value is GwenModule {
-  if (value === null || (typeof value !== "object" && typeof value !== "function")) return false;
-  if (!("meta" in value) || !("setup" in value)) return false;
-  const { meta, setup } = value;
-  if (typeof setup !== "function" || typeof meta !== "object" || meta === null) return false;
-  return "name" in meta && typeof meta.name === "string";
-}
-
-// `@gwenjs/app` does not depend on `@gwenjs/physics2d`, so the default loader
-// cannot resolve it. The Gwen module is the `./module` default.
-async function loadPhysics2dModule(name: string): Promise<GwenModule> {
-  if (name !== "@gwenjs/physics2d") {
-    throw new Error(`unexpected module "${name}"`);
-  }
-  const imported: unknown = await import("@gwenjs/physics2d/module");
-  const candidate = isRecord(imported) ? imported["default"] : undefined;
-  if (!isGwenModule(candidate)) {
-    throw new Error("@gwenjs/physics2d did not export a GwenModule");
-  }
-  return candidate;
-}
-
 function makeConfig(): ResolvedGwenConfig {
   return {
-    modules: ["@gwenjs/physics2d"],
+    modules: [physics2d()],
     localModulesDir: false,
     engine: {
       maxEntities: 1000,
@@ -149,7 +122,7 @@ async function runBuildStart(runDir: string, names: readonly string[]): Promise<
 async function writeGeneratedTypes(runDir: string, sceneNames: readonly string[]): Promise<void> {
   await runBuildStart(runDir, ["gwen:hooks", "gwen:wasm-modules-dts"]);
   const appInstance = new GwenApp();
-  await appInstance.setupModules(makeConfig(), loadPhysics2dModule, { root: runDir });
+  await appInstance.setupModules(makeConfig(), undefined, { root: runDir });
   await appInstance.prepare(runDir, { sceneNames });
 }
 

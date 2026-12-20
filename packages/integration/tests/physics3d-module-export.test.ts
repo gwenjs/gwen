@@ -83,9 +83,9 @@ describe("@gwenjs/physics3d module export", () => {
   it("the module hands the app a vite plugin named gwen:physics3d that has no transform hook", async () => {
     const { GwenApp } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics3d/module");
-    const resolved = await resolveConfigOf({ modules: ["@gwenjs/physics3d"] });
+    const resolved = { ...(await resolveConfigOf({})), modules: [loaded.default] };
     const app = new GwenApp();
-    await app.setupModules(resolved, async () => loaded.default);
+    await app.setupModules(resolved);
     const [plugin] = app.vitePlugins;
     expect(plugin?.name).toBe("gwen:physics3d");
     expect(plugin?.transform).toBeUndefined();
