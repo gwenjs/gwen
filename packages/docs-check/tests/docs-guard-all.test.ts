@@ -149,6 +149,35 @@ describe("docs guard: every page, whole", () => {
     for (const entry of runs) await runSnippet(entry.code, entry.file, entry.line);
   });
 
+  it("no page of the four directories holds a docs-check guarded comment", () => {
+    const found = guardedPagesOnDisk().flatMap((page) =>
+      page.markdown.split("\n").flatMap((text, index) =>
+        text.includes("docs-check: guarded") ? [`${page.file}:${index + 1}`] : [],
+      ),
+    );
+    expect(found).toEqual([]);
+  });
+
+  // Green on base, red under a naive marker deletion that leaves its blank line behind.
+  it("only the three known doubled blank lines remain outside fences", () => {
+    const doubled = guardedPagesOnDisk().flatMap((page) => {
+      let inFence = false;
+      let previousBlank = false;
+      return page.markdown.split("\n").flatMap((text) => {
+        if (/^\s*(```|~~~)/.test(text)) inFence = !inFence;
+        const blank = text.trim() === "";
+        const hit = !inFence && blank && previousBlank;
+        previousBlank = blank;
+        return hit ? [page.file] : [];
+      });
+    });
+    expect(doubled).toEqual([
+      "docs/api/schema.md",
+      "docs/fr/api/physics2d.md",
+      "docs/fr/api/schema.md",
+    ]);
+  });
+
   it("the README describes the whole-page guard and no marker rule", () => {
     const readme = readFileSync(path.join(repoRoot, "packages/docs-check/README.md"), "utf8");
     expect(readme).toContain("Every page is guarded whole.");
