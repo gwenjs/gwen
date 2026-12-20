@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Fence } from "../src/fences.js";
+import { extractFences, type Fence } from "../src/fences.js";
 import { collectGuarded, guardedPagesOnDisk } from "../src/guarded-pages.js";
 import { checkFences } from "../src/snippets.js";
 
@@ -16,6 +16,7 @@ const SECTIONS = [
   "defineSystem(setup)",
   "useQuery(components)",
   "useComponentLookup(def)",
+  "defineActor(prefab, factory)",
   "useActor(ActorDef)",
   "useActorQuery(def, query)",
   "usePrefab(PrefabDef)",
@@ -23,15 +24,23 @@ const SECTIONS = [
   "placePrefab(prefabDef, options?)",
   "placeGroup(options?)",
   "definePrefab(components, options?)",
+  "defineLayout(factory)",
+  "useLayout(layoutDef, options?)",
+  "useEntityId(composable?)",
+  "tryUseEntityId()",
+  "useTransform()",
+  "useTransform3D()",
 ];
 /** How many guarded ts fences each section holds, in page order. */
-const FENCE_COUNTS = [2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 1, 2];
-/** The section heading each of the 26 guarded fences sits under, in page order. */
+const FENCE_COUNTS = [2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 2, 2, 2, 1, 1, 2, 2, 2, 1, 5, 2, 2];
+/** The section heading each of the 42 guarded fences sits under, in page order. */
 const FENCE_SECTIONS = FENCE_COUNTS.flatMap((count, index) =>
   Array.from({ length: count }, () => SECTIONS[index]),
 );
-/** The first fence of each of the 14 sections that document a signature (every section but `timeScale`). */
-const SIGNATURE_FENCES = [0, 2, 4, 6, 9, 11, 13, 15, 16, 18, 20, 22, 23, 24];
+/** The first fence of each of the 21 sections that document a signature (every section but `timeScale`). */
+const SIGNATURE_FENCES = [
+  0, 2, 4, 6, 9, 11, 13, 15, 17, 18, 20, 22, 24, 25, 26, 28, 30, 32, 33, 38, 40,
+];
 
 const DISK = guardedPagesOnDisk();
 const found = collectGuarded(DISK);
@@ -51,14 +60,14 @@ function headingAbove(file: string, line: number): string | undefined {
 }
 
 describe("api core guarded sections", () => {
-  it("api core: the 15 marked sections of both pages hold 26 ts fences each", () => {
+  it("api core: the 22 marked sections of both pages hold 42 ts fences each", () => {
     for (const file of [API_EN, API_FR]) {
       const markers = markdownOf(file)
         .split(/\r?\n/)
         .filter((text) => SECTION_MARKER.test(text));
-      expect({ file, markers: markers.length }).toEqual({ file, markers: 15 });
+      expect({ file, markers: markers.length }).toEqual({ file, markers: 22 });
       const fences = fencesOf(file);
-      expect({ file, count: fences.length }).toEqual({ file, count: 26 });
+      expect({ file, count: fences.length }).toEqual({ file, count: 42 });
       expect({ file, sections: fences.map((fence) => headingAbove(file, fence.line)) }).toEqual({
         file,
         sections: FENCE_SECTIONS,
@@ -66,10 +75,10 @@ describe("api core guarded sections", () => {
     }
   });
 
-  it("api core: the 26 guarded fences of each page are check or run with equal EN and FR tags", () => {
+  it("api core: the 42 guarded fences of each page are check or run with equal EN and FR tags", () => {
     const tags = (file: string): Fence["tag"][] => fencesOf(file).map((fence) => fence.tag);
-    expect(tags(API_EN)).toHaveLength(26);
-    expect(tags(API_FR)).toHaveLength(26);
+    expect(tags(API_EN)).toHaveLength(42);
+    expect(tags(API_FR)).toHaveLength(42);
     for (const file of [API_EN, API_FR]) {
       expect(tags(file).filter((tag) => tag !== "check" && tag !== "run")).toEqual([]);
     }
@@ -79,17 +88,67 @@ describe("api core guarded sections", () => {
     ).toEqual([]);
   });
 
-  it("api core: the 52 guarded fences compile and the 14 signature fences import from core without declare", () => {
+  it("api core: the 84 guarded fences compile and the 21 signature fences import from core without declare", () => {
     const fences = [...fencesOf(API_EN), ...fencesOf(API_FR)];
-    expect(fences).toHaveLength(52);
+    expect(fences).toHaveLength(84);
     expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
     for (const file of [API_EN, API_FR]) {
       const signatures = SIGNATURE_FENCES.map((index) => fencesOf(file)[index]?.code ?? "");
-      expect(signatures).toHaveLength(14);
+      expect(signatures).toHaveLength(21);
       for (const code of signatures) {
         expect(code).toMatch(/import (?:type )?\{[^}]+\} from ["']@gwenjs\/core(?:\/[a-z-]+)*["']/);
         expect(code).not.toContain("declare ");
       }
+    }
+  });
+
+  it("api core: defineActor and the six layout sections hold 16 fences in the same order EN and FR", () => {
+    const names = [
+      "defineActor(prefab, factory)",
+      "defineLayout(factory)",
+      "useLayout(layoutDef, options?)",
+      "useEntityId(composable?)",
+      "tryUseEntityId()",
+      "useTransform()",
+      "useTransform3D()",
+    ];
+    const expected = [2, 2, 2, 1, 5, 2, 2].flatMap((count, index) =>
+      Array.from({ length: count }, () => names[index]),
+    );
+    for (const file of [API_EN, API_FR]) {
+      const sections = fencesOf(file)
+        .map((fence) => headingAbove(file, fence.line))
+        .filter((title) => names.includes(title ?? ""));
+      expect({ file, sections }).toEqual({ file, sections: expected });
+      expect({ file, layout: sections.filter((title) => title !== names[0]).length }).toEqual({
+        file,
+        layout: 14,
+      });
+    }
+  });
+
+  it("api core: the tryUseEntityId and defineActor sections name only core APIs", () => {
+    for (const file of [API_EN, API_FR]) {
+      const lines = markdownOf(file).split(/\r?\n/);
+      const sectionFences = (title: string): Fence[] => {
+        const start = lines.findIndex(
+          (text) => text.startsWith(`#### ${title}`) || text.startsWith(`### ${title}`),
+        );
+        const end = lines.findIndex((text, index) => index > start && /^#{1,4}\s/.test(text));
+        return extractFences(lines.slice(start, end === -1 ? undefined : end).join("\n"), file);
+      };
+      const entity = sectionFences("tryUseEntityId()");
+      expect({ file, count: entity.length }).toEqual({ file, count: 5 });
+      for (const fence of entity) {
+        expect(fence.code).not.toMatch(
+          /useHTML|renderer:canvas|SpriteHandle|@gwenjs\/renderer-html/,
+        );
+        const sources = [...fence.code.matchAll(/from ["']([^"']+)["']/g)].map((match) => match[1]);
+        expect(sources.filter((source) => !(source ?? "").startsWith("@gwenjs/core"))).toEqual([]);
+      }
+      const signature = sectionFences("defineActor(prefab, factory)")[0]?.code ?? "";
+      expect(signature).toMatch(/\bdefineActor\b/);
+      expect(signature).not.toContain("DefineActorOptions");
     }
   });
 
