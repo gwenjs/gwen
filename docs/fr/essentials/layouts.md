@@ -15,9 +15,11 @@ Dans un projet GWEN, `defineLayout`, `useLayout`, `placeActor`, `placeGroup` et 
 
 Utilisez `defineLayout()` pour déclarer une couche persistante. Dans la factory, placez des acteurs avec `placeActor()` en indiquant leur position initiale et leurs props :
 
-```ts
-import { HUDActor } from './actors/hud'
-import { MinimapActor } from './actors/minimap'
+```ts check
+import { defineActor, definePrefab, defineLayout, placeActor } from '@gwenjs/core/actor'
+
+const HUDActor = defineActor(definePrefab([]), () => ({ setScore: (_n: number) => {} }))
+const MinimapActor = defineActor(definePrefab([]), () => {})
 
 export const GameLayout = defineLayout(() => {
   const hud     = placeActor(HUDActor,     { at: [0, 0] })
@@ -39,15 +41,37 @@ L'objet retourné par la factory devient `layout.refs` — un record typé de va
 | `handle.moveTo([x, y])` | Repositionner l'entité en espace monde |
 | `handle.despawn()` | Despawner cette entité immédiatement |
 
-```ts
-const layout = useLayout(GameLayout, { lazy: true })
+```ts run
+import assert from 'node:assert/strict'
+import { defineActor, definePrefab, defineLayout, placeActor, useLayout } from '@gwenjs/core/actor'
+
+let score = 0
+const HUDActor = defineActor(definePrefab([]), () => ({
+  setScore: (n: number) => {
+    score = n
+  },
+}))
+const MinimapActor = defineActor(definePrefab([]), () => {})
+
+const GameLayout = defineLayout(() => {
+  const hud = placeActor(HUDActor, { at: [0, 0] })
+  const minimap = placeActor(MinimapActor, { at: [700, 16] })
+  return { hud, minimap }
+})
+
+await engine.use(HUDActor.plugin)
+await engine.use(MinimapActor.plugin)
+const layout = await engine.run(() => useLayout(GameLayout, { lazy: true }))
 await layout.load()
 
 // Appeler une méthode sur l'acteur HUD
 layout.refs.hud.api.setScore(100)
+assert.equal(score, 100)
 
 // Déplacer la minimap
 layout.refs.minimap.moveTo([680, 16])
+
+await layout.dispose()
 ```
 
 ## Options de placement
@@ -64,7 +88,18 @@ Tous les composables `place*` acceptent un second argument avec des options de p
 
 Les positions sont des unités monde : en 2D, une unité monde vaut un pixel CSS à un zoom de caméra de 1. Voir [Unités](/fr/essentials/engine#units).
 
-```ts
+```ts check
+import {
+  defineActor,
+  definePrefab,
+  defineLayout,
+  placeActor,
+  placeGroup,
+} from '@gwenjs/core/actor'
+
+const HUDActor = defineActor(definePrefab([]), (props: { initialScore: number }) => props)
+const TimerActor = defineActor(definePrefab([]), () => {})
+
 export const GameLayout = defineLayout(() => {
   const hud = placeActor(HUDActor, {
     at: [0, 0],
@@ -139,7 +174,9 @@ Pendant que la factory s'exécute, aucune entité n'existe encore. Lire `entityI
 
 Vous pouvez quand même passer un handle en `parent`. Le parent est lu au moment où l'enfant spawne, et les spawns suivent l'ordre des appels. Placez le parent en premier :
 
-```ts
+```ts check
+import { defineLayout, placeGroup } from '@gwenjs/core/actor'
+
 const GridLayout = defineLayout(() => {
   const grid = placeGroup({ at: [0, 0] })
   const tile = placeGroup({ at: [8, 8], parent: grid }) // grid spawne en premier
@@ -165,7 +202,12 @@ Quand personne ne peut recevoir l'erreur d'un nettoyage, elle va aussi sur le bu
 
 La factory `defineScene` s'exécute **une seule fois au bootstrap** — pas à chaque navigation. `useLayout` appelé dans la factory crée le handle et le capture dans une closure, mais ne charge pas encore le layout. `onEnter` et `onExit` s'exécutent à chaque navigation et c'est là que vous chargez et disposez :
 
-```ts
+```ts check
+import { defineLayout, useLayout } from '@gwenjs/core/actor'
+import { defineScene, onEnter, onExit } from '@gwenjs/core/scene'
+
+const GameLayout = defineLayout(() => ({}))
+
 export const GameScene = defineScene('game', () => {
   // La factory s'exécute UNE fois au bootstrap — handle capturé, layout pas encore chargé
   const layout = useLayout(GameLayout, { lazy: true })
@@ -206,10 +248,20 @@ API `LayoutHandle` :
 
 Un acteur HUD qui met à jour le score et la santé, placé dans un layout qui persiste entre les scènes :
 
-```ts
+```ts check
 // src/actors/hud.ts
-import { HUDPrefab } from '../prefabs/hud'
-import { HUDData } from '../components/hud'
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
+import { onUpdate, useComponent } from '@gwenjs/core/system'
+
+declare function renderHUD(state: { score: number; health: number }): void
+
+const HUDData = defineComponent({
+  name: 'HUDData',
+  schema: { score: Types.i32, health: Types.i32 },
+  defaults: { score: 0, health: 100 },
+})
+const HUDPrefab = definePrefab([{ def: HUDData, defaults: { score: 0, health: 100 } }])
 
 export const HUDActor = defineActor(HUDPrefab, () => {
   const data = useComponent(HUDData)
@@ -225,7 +277,7 @@ export const HUDActor = defineActor(HUDPrefab, () => {
 })
 
 // src/layouts/game-layout.ts
-import { HUDActor } from '../actors/hud'
+import { defineLayout, placeActor, useLayout } from '@gwenjs/core/actor'
 
 export const GameLayout = defineLayout(() => {
   const hud = placeActor(HUDActor, { at: [0, 0] })
@@ -233,17 +285,18 @@ export const GameLayout = defineLayout(() => {
 })
 
 // src/scenes/game-scene.ts
-import { GameLayout } from '../layouts/game-layout'
+import { defineScene, onEnter, onExit } from '@gwenjs/core/scene'
 
 export const GameScene = defineScene('game', () => {
   const layout = useLayout(GameLayout, { lazy: true })
 
   onEnter(async () => await layout.load())
   onExit(async ()  => await layout.dispose())
-})
 
-// Mettre à jour le HUD depuis un autre système — via refs.api
-layout.refs.hud.api.setScore(newScore)
+  // Mettre à jour le HUD depuis un autre système — via refs.api
+  const newScore = 10
+  layout.refs.hud.api.setScore(newScore)
+})
 ```
 
 ## Layout vs Scène
