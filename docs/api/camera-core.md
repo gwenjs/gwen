@@ -19,9 +19,10 @@ components, the `CameraSystem` orchestrator, per-engine camera verbs, side-car s
 pnpm add @gwenjs/camera-core
 ```
 
+<!-- docs-check: guarded-section -->
 ## Quick start
 
-```ts
+```ts check
 // src/camera-setup.ts
 import { defineSystem } from '@gwenjs/core/system'
 import { useEngine } from '@gwenjs/core'
@@ -61,6 +62,7 @@ export default defineConfig({
 })
 ```
 
+<!-- docs-check: guarded-section -->
 ## ECS components
 
 | Component | Purpose |
@@ -73,30 +75,53 @@ export default defineConfig({
 
 ### `Camera` fields
 
-```ts
-{
-  active: 0 | 1         // 0 = inactive, 1 = active
-  priority: number      // higher priority wins the viewport slot
-  projectionType: 0 | 1 // 0 = orthographic, 1 = perspective
-  x, y, z: number       // world position
-  rotX, rotY, rotZ: number // Euler rotation (radians)
-  zoom: number          // orthographic zoom factor
-  fov: number           // perspective field-of-view (radians)
-  near, far: number     // clipping planes
+```ts check
+import type { InferComponent } from '@gwenjs/core'
+import type { Camera as CameraDef } from '@gwenjs/camera-core'
+
+interface Camera {
+  active: number // 0 = inactive, 1 = active
+  priority: number // higher priority wins the viewport slot
+  projectionType: number // 0 = orthographic, 1 = perspective
+  x: number // world position
+  y: number
+  z: number
+  rotX: number // Euler rotation (radians)
+  rotY: number
+  rotZ: number
+  zoom: number // orthographic zoom factor
+  fov: number // perspective field-of-view (radians)
+  near: number // clipping planes
+  far: number
 }
+
+declare const real: InferComponent<typeof CameraDef>
+const shown: Camera = real
+declare const own: Camera
+const back: InferComponent<typeof CameraDef> = own
 ```
 
 ### `FollowTarget` fields
 
-```ts
-{
+```ts check
+import type { InferComponent } from '@gwenjs/core'
+import type { FollowTarget as FollowTargetDef } from '@gwenjs/camera-core'
+
+interface FollowTarget {
   // target entity, as unpackEntityId(id) returns it
   entityId: { index: number; generation: number }
-  lerp: number          // share of the distance covered per 1/60 s [0–1]
-  offsetX, offsetY, offsetZ: number
-  source: number       // 0 from the camera projection, 1 = 2D, 2 = 3D
-  offsetSpace: number  // 0 world, 1 heading
+  lerp: number // share of the distance covered per 1/60 s [0–1]
+  offsetX: number
+  offsetY: number
+  offsetZ: number
+  source: number // 0 from the camera projection, 1 = 2D, 2 = 3D
+  offsetSpace: number // 0 world, 1 heading
 }
+
+declare const real: InferComponent<typeof FollowTargetDef>
+const shown: FollowTarget = real
+declare const own: FollowTarget
+const back: InferComponent<typeof FollowTargetDef> = own
 ```
 
 `entityId` is a `Types.entity` field. Pass `unpackEntityId(id)` from `@gwenjs/core`. A `FollowTarget`
@@ -115,22 +140,45 @@ as world.
 
 ### `CameraBounds` fields
 
-```ts
-{ minX, minY, minZ, maxX, maxY, maxZ: number }
+```ts check
+import type { InferComponent } from '@gwenjs/core'
+import type { CameraBounds as CameraBoundsDef } from '@gwenjs/camera-core'
+
+interface CameraBounds {
+  minX: number
+  minY: number
+  minZ: number
+  maxX: number
+  maxY: number
+  maxZ: number
+}
+
+declare const real: InferComponent<typeof CameraBoundsDef>
+const shown: CameraBounds = real
+declare const own: CameraBounds
+const back: InferComponent<typeof CameraBoundsDef> = own
 ```
 
 ### `CameraShake` fields
 
-```ts
-{
-  trauma: number    // current trauma [0–1] — call addCameraShake to add to it
-  decay: number     // trauma lost per second
-  maxX: number      // peak offset on the camera right axis: pixels (orthographic), world units (perspective)
-  maxY: number      // peak offset on the camera up axis, same unit
-  maxPitch: number  // peak turn in radians (perspective only)
-  maxYaw: number    // peak turn in radians (perspective only)
-  maxRoll: number   // peak turn in radians
+```ts check
+import type { InferComponent } from '@gwenjs/core'
+import type { CameraShake as CameraShakeDef } from '@gwenjs/camera-core'
+
+interface CameraShake {
+  trauma: number // current trauma [0–1] — call addCameraShake to add to it
+  decay: number // trauma lost per second
+  maxX: number // peak offset on the camera right axis: pixels (orthographic), world units (perspective)
+  maxY: number // peak offset on the camera up axis, same unit
+  maxPitch: number // peak turn in radians (perspective only)
+  maxYaw: number // peak turn in radians (perspective only)
+  maxRoll: number // peak turn in radians
 }
+
+declare const real: InferComponent<typeof CameraShakeDef>
+const shown: CameraShake = real
+declare const own: CameraShake
+const back: InferComponent<typeof CameraShakeDef> = own
 ```
 
 An orthographic offset is in screen pixels: the world offset is `maxX / zoom`. The turn is `q_base * q_shake`, written back as the Euler angles the renderer reads, so it turns the camera about its own axes at any base pose. One table of defaults feeds the prefabs, `addCameraShake` and `useCamera().shake`:
@@ -148,14 +196,17 @@ Limits:
 - At a base pitch of exactly ±PI/2, yaw and roll cannot be told apart. The pushed angles may split the turn differently from `Camera.rotX/Y/Z`; the orientation and the view matrix are the same.
 - A `CameraShake` added by hand without the angle fields does not turn the camera. Add it through `addCameraShake` or a prefab.
 
+<!-- docs-check: guarded-section -->
 ## Engine verbs
 
 `setCameraViewport`, `getCameraViewport`, `setCameraPath`, `getCameraPath`, `clearCameraPath`, `addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow` and `getCameraFollow` live on the package root. Each one takes the engine and the camera entity id. The five viewport and path verbs read or write that engine's stores from `getCameraStores`; `CameraSystem` and `useCamera` use those same stores. The two shake verbs write the `CameraShake` component and do not touch the stores. The three follow verbs write the `FollowTarget` component (see [Follow](#follow)). `getCameraPath` returns the stored object. `CameraSystem` adds to `elapsed` on it. `setCameraPath` throws `CameraEmptyPathError` (`CAMERA:EMPTY_PATH`) when `waypoints` is empty. `setCameraViewport` only stores the id. It does not check that the viewport exists, same as `setViewport`.
 
 `addCameraShake(engine, camId, intensity, opts?)` adds trauma (the total is capped at 1) and stores `opts`; an omitted option keeps its stored value. An argument out of range throws `CameraInvalidShakeOptionsError` (`CAMERA:INVALID_SHAKE_OPTIONS`): `maxAngle` is in radians, so `10` (degrees) throws. An id that is not a live entity with a `Camera` throws `CameraNotACameraError` (`CAMERA:NOT_A_CAMERA`). Nothing is written in both cases. `clearCameraShake(engine, camId)` sets trauma to 0 and keeps the options.
 
-```ts
+```ts check
+import type { EntityId, GwenEngine } from '@gwenjs/core'
 import {
+  CameraPath,
   setCameraViewport,
   setCameraPath,
   getCameraPath,
@@ -164,6 +215,9 @@ import {
   clearCameraShake,
   type CameraPathData,
 } from '@gwenjs/camera-core'
+
+declare const engine: GwenEngine
+declare const camId: EntityId
 
 const pathData: CameraPathData = {
   waypoints: [
@@ -185,13 +239,18 @@ addCameraShake(engine, camId, 0.6, { decay: 2, maxAngle: { roll: 0.1 } })
 clearCameraShake(engine, camId)
 ```
 
+<!-- docs-check: guarded-section -->
 ## Follow
 
 A camera that holds a `FollowTarget` reads its target through one reader per engine, and `CameraSystem` uses the same one that `getCameraTargetReader(engine)` returns. Anything else that needs the pose of a followed entity (a look-at, a HUD marker) shares its tracked ref.
 
-```ts
+```ts check
 import { getCameraTargetReader, CameraTargetStatus } from '@gwenjs/camera-core'
 import { unpackEntityId } from '@gwenjs/core'
+import type { EntityId, GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+declare const targetId: EntityId
 
 const reader = getCameraTargetReader(engine)
 const pose = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 }
@@ -219,8 +278,13 @@ The reader owns the lifetime of the refs it tracks. A ref goes back after two up
 
 `setCameraFollow(engine, camId, targetId, opts?)` makes a camera follow a target, `clearCameraFollow(engine, camId)` stops it and `getCameraFollow(engine, camId)` reads it. Write the `FollowTarget` component by hand only when you need its raw fields.
 
-```ts
+```ts check
+import type { EntityId, GwenEngine } from '@gwenjs/core'
 import { setCameraFollow, getCameraFollow, clearCameraFollow } from '@gwenjs/camera-core'
+
+declare const engine: GwenEngine
+declare const camId: EntityId
+declare const playerId: EntityId
 
 setCameraFollow(engine, camId, playerId, { lerp: 0.2, offset: { y: -40 } })
 getCameraFollow(engine, camId) // { targetId, lerp: 0.20000000298, offset: { x: 0, y: -40, z: 0 }, source: '2d', offsetSpace: 'world' }
@@ -268,7 +332,14 @@ An XR camera reads no transform. `setCameraFollow` writes the follow when the ta
 
 A third-person camera is one recipe, not a default: 3 up and 6 behind a target that faces -Z, whatever way it turns.
 
-```ts
+```ts check
+import type { EntityId, GwenEngine } from '@gwenjs/core'
+import { setCameraFollow } from '@gwenjs/camera-core'
+
+declare const engine: GwenEngine
+declare const camId: EntityId
+declare const playerId: EntityId
+
 setCameraFollow(engine, camId, playerId, { offset: { y: 3, z: 6 }, offsetSpace: 'heading' })
 ```
 
@@ -282,7 +353,11 @@ When a camera loses the target it follows, `CameraSystem` fires `camera:follow-l
 | `"no-transform"` | `NoTransform`: the target is alive with no transform of the kind the camera reads | `CameraSystem` logs `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` once with `engine.logger.error`, next to the hook. Nothing goes on `engine.errors` |
 | `"dormant"` | `Dormant`: the target is a pooled actor that its pool released | Nothing: the hook is the only report. No log, nothing goes on `engine.errors`. The camera follows the slot again once the pool acquires it |
 
-```ts
+```ts check
+import type { GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+
 engine.hooks.hook('camera:follow-lost', ({ cameraId, targetId, reason }) => {
   // reason is "destroyed", "no-transform" or "dormant"
   console.log(`camera ${cameraId} lost ${targetId}: ${reason}`)

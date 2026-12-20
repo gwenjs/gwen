@@ -19,9 +19,10 @@ et `CameraCorePlugin`.
 pnpm add @gwenjs/camera-core
 ```
 
+<!-- docs-check: guarded-section -->
 ## Démarrage rapide
 
-```ts
+```ts check
 // src/camera-setup.ts
 import { defineSystem } from '@gwenjs/core/system'
 import { useEngine } from '@gwenjs/core'
@@ -61,6 +62,7 @@ export default defineConfig({
 })
 ```
 
+<!-- docs-check: guarded-section -->
 ## Composants ECS
 
 | Composant | Rôle |
@@ -73,30 +75,53 @@ export default defineConfig({
 
 ### Champs de `Camera`
 
-```ts
-{
-  active: 0 | 1         // 0 = inactif, 1 = actif
-  priority: number      // la priorité la plus haute remporte le slot viewport
-  projectionType: 0 | 1 // 0 = orthographique, 1 = perspective
-  x, y, z: number       // position monde
-  rotX, rotY, rotZ: number // rotation Euler (radians)
-  zoom: number          // facteur de zoom orthographique
-  fov: number           // champ de vision perspective (radians)
-  near, far: number     // plans de découpe
+```ts check
+import type { InferComponent } from '@gwenjs/core'
+import type { Camera as CameraDef } from '@gwenjs/camera-core'
+
+interface Camera {
+  active: number // 0 = inactif, 1 = actif
+  priority: number // la priorité la plus haute remporte le slot viewport
+  projectionType: number // 0 = orthographique, 1 = perspective
+  x: number // position monde
+  y: number
+  z: number
+  rotX: number // rotation Euler (radians)
+  rotY: number
+  rotZ: number
+  zoom: number // facteur de zoom orthographique
+  fov: number // champ de vision perspective (radians)
+  near: number // plans de découpe
+  far: number
 }
+
+declare const real: InferComponent<typeof CameraDef>
+const shown: Camera = real
+declare const own: Camera
+const back: InferComponent<typeof CameraDef> = own
 ```
 
 ### Champs de `FollowTarget`
 
-```ts
-{
+```ts check
+import type { InferComponent } from '@gwenjs/core'
+import type { FollowTarget as FollowTargetDef } from '@gwenjs/camera-core'
+
+interface FollowTarget {
   // entité cible, telle que la renvoie unpackEntityId(id)
   entityId: { index: number; generation: number }
-  lerp: number          // part de la distance couverte par 1/60 s [0–1]
-  offsetX, offsetY, offsetZ: number
-  source: number       // 0 selon la projection de la caméra, 1 = 2D, 2 = 3D
-  offsetSpace: number  // 0 monde, 1 cap
+  lerp: number // part de la distance couverte par 1/60 s [0–1]
+  offsetX: number
+  offsetY: number
+  offsetZ: number
+  source: number // 0 selon la projection de la caméra, 1 = 2D, 2 = 3D
+  offsetSpace: number // 0 monde, 1 cap
 }
+
+declare const real: InferComponent<typeof FollowTargetDef>
+const shown: FollowTarget = real
+declare const own: FollowTarget
+const back: InferComponent<typeof FollowTargetDef> = own
 ```
 
 `entityId` est un champ `Types.entity`. Passez `unpackEntityId(id)` depuis `@gwenjs/core`. Un
@@ -115,22 +140,45 @@ cible (voir Décalage dans le cap) ; toute autre valeur stockée est traitée co
 
 ### Champs de `CameraBounds`
 
-```ts
-{ minX, minY, minZ, maxX, maxY, maxZ: number }
+```ts check
+import type { InferComponent } from '@gwenjs/core'
+import type { CameraBounds as CameraBoundsDef } from '@gwenjs/camera-core'
+
+interface CameraBounds {
+  minX: number
+  minY: number
+  minZ: number
+  maxX: number
+  maxY: number
+  maxZ: number
+}
+
+declare const real: InferComponent<typeof CameraBoundsDef>
+const shown: CameraBounds = real
+declare const own: CameraBounds
+const back: InferComponent<typeof CameraBoundsDef> = own
 ```
 
 ### Champs de `CameraShake`
 
-```ts
-{
-  trauma: number    // trauma courant [0–1] — appeler addCameraShake pour en ajouter
-  decay: number     // trauma perdu par seconde
-  maxX: number      // décalage maximal sur l'axe droit de la caméra : pixels (orthographique), unités monde (perspective)
-  maxY: number      // décalage maximal sur l'axe haut de la caméra, même unité
-  maxPitch: number  // rotation maximale en radians (perspective uniquement)
-  maxYaw: number    // rotation maximale en radians (perspective uniquement)
-  maxRoll: number   // rotation maximale en radians
+```ts check
+import type { InferComponent } from '@gwenjs/core'
+import type { CameraShake as CameraShakeDef } from '@gwenjs/camera-core'
+
+interface CameraShake {
+  trauma: number // trauma courant [0–1] — appeler addCameraShake pour en ajouter
+  decay: number // trauma perdu par seconde
+  maxX: number // décalage maximal sur l'axe droit de la caméra : pixels (orthographique), unités monde (perspective)
+  maxY: number // décalage maximal sur l'axe haut de la caméra, même unité
+  maxPitch: number // rotation maximale en radians (perspective uniquement)
+  maxYaw: number // rotation maximale en radians (perspective uniquement)
+  maxRoll: number // rotation maximale en radians
 }
+
+declare const real: InferComponent<typeof CameraShakeDef>
+const shown: CameraShake = real
+declare const own: CameraShake
+const back: InferComponent<typeof CameraShakeDef> = own
 ```
 
 Un décalage orthographique est en pixels écran : le décalage monde vaut `maxX / zoom`. La rotation est `q_base * q_shake`, réécrite en angles d'Euler que lit le renderer : elle tourne la caméra autour de ses propres axes, quelle que soit la pose de base. Une seule table de valeurs par défaut alimente les prefabs, `addCameraShake` et `useCamera().shake` :
@@ -148,14 +196,17 @@ Limites :
 - À un pitch de base d'exactement ±PI/2, yaw et roll ne se distinguent plus. Les angles poussés peuvent répartir la rotation autrement que `Camera.rotX/Y/Z` ; l'orientation et la matrice de vue sont les mêmes.
 - Un `CameraShake` ajouté à la main sans les champs d'angle ne fait pas tourner la caméra. Ajoutez-le par `addCameraShake` ou par un prefab.
 
+<!-- docs-check: guarded-section -->
 ## Verbes moteur
 
 `setCameraViewport`, `getCameraViewport`, `setCameraPath`, `getCameraPath`, `clearCameraPath`, `addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow` et `getCameraFollow` sont sur la racine du package. Chacun prend le moteur et l'id d'entité caméra. Les cinq verbes de viewport et de chemin lisent ou écrivent les stores de ce moteur via `getCameraStores` ; `CameraSystem` et `useCamera` utilisent ces mêmes stores. Les deux verbes de shake écrivent le composant `CameraShake` et ne touchent pas aux stores. Les trois verbes de suivi écrivent le composant `FollowTarget` (voir [Suivi de cible](#suivi-de-cible)). `getCameraPath` renvoie l'objet stocké. `CameraSystem` ajoute à `elapsed` dessus. `setCameraPath` lève `CameraEmptyPathError` (`CAMERA:EMPTY_PATH`) quand `waypoints` est vide. `setCameraViewport` ne fait qu'enregistrer l'id. Il ne vérifie pas que le viewport existe, comme `setViewport`.
 
 `addCameraShake(engine, camId, intensity, opts?)` ajoute du trauma (le total est plafonné à 1) et enregistre `opts` ; une option omise garde sa valeur enregistrée. Un argument hors plage lève `CameraInvalidShakeOptionsError` (`CAMERA:INVALID_SHAKE_OPTIONS`) : `maxAngle` est en radians, donc `10` (des degrés) lève. Un id qui n'est pas une entité vivante avec un `Camera` lève `CameraNotACameraError` (`CAMERA:NOT_A_CAMERA`). Rien n'est écrit dans les deux cas. `clearCameraShake(engine, camId)` remet le trauma à 0 et garde les options.
 
-```ts
+```ts check
+import type { EntityId, GwenEngine } from '@gwenjs/core'
 import {
+  CameraPath,
   setCameraViewport,
   setCameraPath,
   getCameraPath,
@@ -164,6 +215,9 @@ import {
   clearCameraShake,
   type CameraPathData,
 } from '@gwenjs/camera-core'
+
+declare const engine: GwenEngine
+declare const camId: EntityId
 
 const pathData: CameraPathData = {
   waypoints: [
@@ -185,13 +239,18 @@ addCameraShake(engine, camId, 0.6, { decay: 2, maxAngle: { roll: 0.1 } })
 clearCameraShake(engine, camId)
 ```
 
+<!-- docs-check: guarded-section -->
 ## Suivi de cible
 
 Une caméra qui porte un `FollowTarget` lit sa cible via un lecteur par moteur, et `CameraSystem` utilise le même que celui renvoyé par `getCameraTargetReader(engine)`. Tout ce qui a besoin de la pose d'une entité suivie (un look-at, un marqueur de HUD) partage sa ref suivie.
 
-```ts
+```ts check
 import { getCameraTargetReader, CameraTargetStatus } from '@gwenjs/camera-core'
 import { unpackEntityId } from '@gwenjs/core'
+import type { EntityId, GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+declare const targetId: EntityId
 
 const reader = getCameraTargetReader(engine)
 const pose = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 }
@@ -219,8 +278,13 @@ Le lecteur possède la durée de vie des refs qu'il suit. Une ref est rendue apr
 
 `setCameraFollow(engine, camId, targetId, opts?)` fait suivre une cible à une caméra, `clearCameraFollow(engine, camId)` arrête le suivi et `getCameraFollow(engine, camId)` le lit. N'écrivez le composant `FollowTarget` à la main que si vous avez besoin de ses champs bruts.
 
-```ts
+```ts check
+import type { EntityId, GwenEngine } from '@gwenjs/core'
 import { setCameraFollow, getCameraFollow, clearCameraFollow } from '@gwenjs/camera-core'
+
+declare const engine: GwenEngine
+declare const camId: EntityId
+declare const playerId: EntityId
 
 setCameraFollow(engine, camId, playerId, { lerp: 0.2, offset: { y: -40 } })
 getCameraFollow(engine, camId) // { targetId, lerp: 0.20000000298, offset: { x: 0, y: -40, z: 0 }, source: '2d', offsetSpace: 'world' }
@@ -268,7 +332,14 @@ Une caméra XR ne lit aucun transform. `setCameraFollow` écrit le suivi quand l
 
 Une caméra à la troisième personne est une recette, pas un défaut : 3 au-dessus et 6 derrière une cible qui regarde vers -Z, quelle que soit sa direction.
 
-```ts
+```ts check
+import type { EntityId, GwenEngine } from '@gwenjs/core'
+import { setCameraFollow } from '@gwenjs/camera-core'
+
+declare const engine: GwenEngine
+declare const camId: EntityId
+declare const playerId: EntityId
+
 setCameraFollow(engine, camId, playerId, { offset: { y: 3, z: 6 }, offsetSpace: 'heading' })
 ```
 
@@ -282,7 +353,11 @@ Quand une caméra perd la cible qu'elle suit, `CameraSystem` émet `camera:follo
 | `"no-transform"` | `NoTransform` : la cible est vivante sans le transform que lit la caméra | `CameraSystem` écrit `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` une fois avec `engine.logger.error`, à côté du hook. Rien n'arrive sur `engine.errors` |
 | `"dormant"` | `Dormant` : la cible est un acteur de pool que son pool a libéré | Rien : le hook est le seul signalement. Aucun log, rien n'arrive sur `engine.errors`. La caméra suit de nouveau le slot dès que le pool le reprend |
 
-```ts
+```ts check
+import type { GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+
 engine.hooks.hook('camera:follow-lost', ({ cameraId, targetId, reason }) => {
   // reason vaut "destroyed", "no-transform" ou "dormant"
   console.log(`caméra ${cameraId} a perdu ${targetId} : ${reason}`)

@@ -13,6 +13,7 @@ Système de plugins et de modules pour étendre GWEN. Fournit des utilitaires po
 
 `GwenContextError(code, composable, options?)` nomme le composable et `validContexts`. `GWEN_CONTEXT_BOUNDARIES` associe chaque code à ces sites d'appel. `tryUseEngine()` retourne le moteur que `useEngine()` retourne, ou `undefined` là où cet appel lance `CORE:OUTSIDE_ENGINE_CONTEXT`. Il ne lance jamais.
 
+<!-- docs-check: guarded-section -->
 ## Composables d'observabilité
 
 `useLogger()` et `usePerfMark()` lisent le logger du moteur du scope actif. `useErrorReporter().report` lance une `GwenError` (code `NAMESPACE:REASON`, cause facultative) et n'écrit aucun log.
@@ -21,7 +22,7 @@ Système de plugins et de modules pour étendre GWEN. Fournit des utilitaires po
 
 Hors de tout scope, y compris après un `await` dans le `setup()` d'un plugin, il lance `GwenContextError` avec le code `CORE:OUTSIDE_ENGINE_CONTEXT`. `useErrorReporter()` et `usePerfMark()` font de même.
 
-```ts
+```ts check
 import { defineSystem } from '@gwenjs/core/system'
 import { useLogger } from '@gwenjs/kit'
 
@@ -31,6 +32,7 @@ export const mover = defineSystem('Mover', () => {
 })
 ```
 
+<!-- docs-check: guarded-section -->
 ## Flags de build et `featureDisabled`
 
 `@gwenjs/schema` déclare une seule fois les flags de build, et `@gwenjs/kit` charge cette déclaration. Un fichier qui importe seulement `@gwenjs/kit` peut lire `__GWEN_DEV__` et chaque flag du moteur (`__GWEN_SCENES__`, `__GWEN_SCENE_NAV__`, `__GWEN_SCENE_STACK__`, `__GWEN_SCENE_KEEPALIVE__`, `__GWEN_SCENE_GUARDS__`, `__GWEN_SCENE_PRELOAD__`, `__GWEN_SCENE_HISTORY__`, `__GWEN_SIM_HOLD__`, `__GWEN_HIDDEN_HOLD__`). `__GWEN_DEV__` est un `boolean`. Un flag du moteur est `boolean | undefined`. Lis-le avec `typeof __GWEN_X__ !== "undefined" ? __GWEN_X__ : true`.
@@ -39,8 +41,10 @@ Un flag qu'un module possède est nommé par ce module, jamais par kit. Le modul
 
 `featureDisabled(namespace, feature, what)` retourne la `GwenError` à lancer quand un appel protégé s'exécute alors que sa fonctionnalité est désactivée :
 
-```ts
+```ts check
 import { featureDisabled } from "@gwenjs/kit";
+
+declare const timeScaleOn: boolean;
 
 if (!timeScaleOn) throw featureDisabled("AUDIO", "audioTimeScale", "followTimeScale");
 ```
