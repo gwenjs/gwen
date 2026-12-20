@@ -11,8 +11,8 @@ const fixture = defineGwenModule<{ level: number; mode: string }>({
 it("a valid call and the bare module compile and a wrong key or type does not", () => {
   const config = defineConfig({ modules: [fixture({ level: 1 }), fixture(), fixture, "@test/a"] });
   expectTypeOf(config.modules).toEqualTypeOf<GwenModuleEntry[] | undefined>();
-  // @ts-expect-error `lvl` is not an option of the module.
-  defineConfig({ modules: [fixture({ lvl: 1 })] });
-  // @ts-expect-error `level` is a number.
-  defineConfig({ modules: [fixture({ level: "1" })] });
+  type Call = Parameters<typeof fixture>[0];
+  expectTypeOf<{ level: number }>().toExtend<Call>();
+  expectTypeOf<{ lvl: number }>().not.toExtend<Call>();
+  expectTypeOf<{ level: string }>().not.toExtend<Call>();
 });
