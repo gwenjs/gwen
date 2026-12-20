@@ -159,7 +159,7 @@ describe("scene replace", () => {
       current: navigator.current,
       holds: [...engine.time.simulationHoldReasons],
       exits,
-      bus: bus,
+      bus,
     }).toEqual({
       result: { ok: true, scene: "B", from: "A" },
       current: "B",
