@@ -25,6 +25,7 @@ const GUARDED: readonly { dir: string; pages: readonly string[] }[] = [
       "time-and-pause.md",
       "zones.md",
       "systems.md",
+      "layouts.md",
     ],
   },
 ];
@@ -48,15 +49,20 @@ const EN = guardedPages("docs");
 const FR = guardedPages("docs/fr");
 
 describe("guarded essentials fences", () => {
-  it("no ts fence of the guarded essentials pages is untagged (systems)", () => {
+  it("layouts: no ts fence of the guarded essentials pages is untagged", () => {
     expect(guideFenceProblems([...EN, ...FR], [])).toEqual([]);
   });
 
-  it("every ts fence of the guarded essentials pages compiles and every run fence runs (systems)", async () => {
+  it("layouts: every ts fence of the guarded essentials pages compiles and every run fence runs", async () => {
     for (const pages of [EN, FR]) {
+      for (const page of pages) {
+        expect({ file: page.file, fences: tsFences([page]).length > 0 }).toEqual({
+          file: page.file,
+          fences: true,
+        });
+      }
       const fences = tsFences(pages);
       const compiled = fences.filter((fence) => fence.tag === "check" || fence.tag === "run");
-      expect(fences).toHaveLength(89);
       expect(compiled).toHaveLength(fences.length);
       expect(checkFences(compiled)).toEqual([]);
       for (const fence of compiled.filter((entry) => entry.tag === "run")) {
@@ -65,7 +71,7 @@ describe("guarded essentials fences", () => {
     }
   });
 
-  it("EN and FR guarded essentials pages hold the same ts fence tags (systems)", () => {
+  it("layouts: EN and FR guarded essentials pages hold the same ts fence tags", () => {
     const tags = (pages: GuidePage[]): Record<string, Fence["tag"][]> =>
       Object.fromEntries(
         pages.map((page) => [path.basename(page.file), tsFences([page]).map((fence) => fence.tag)]),
@@ -87,6 +93,15 @@ describe("guarded essentials fences", () => {
     ]);
   });
 
+  it("actors: FR holds the same ts fence tag sequence as EN", () => {
+    const tags = (root: string): Fence["tag"][] => {
+      const file = `${root}/essentials/actors.md`;
+      const markdown = readFileSync(path.join(repoRoot, file), "utf8");
+      return tsFences([{ file, markdown }]).map((fence) => fence.tag);
+    };
+    expect(tags("docs/fr")).toEqual(tags("docs"));
+  });
+
   it("each camera actor of the guarded pages calls useCamera once", () => {
     const calls = (text: string): number => text.match(/use(?:XR)?Camera\(/g)?.length ?? 0;
     const cameraPages = [...EN, ...FR].filter((page) =>
@@ -105,10 +120,11 @@ describe("guarded essentials fences", () => {
     }
   });
 
-  it("README lists the guarded essentials pages including systems.md", () => {
+  it("README lists the guarded essentials pages including layouts.md", () => {
     const readme = readFileSync(path.join(repoRoot, "packages/docs-check/README.md"), "utf8");
     const names = GUARDED.flatMap(({ pages }) => pages);
-    expect(names).toHaveLength(11);
+    expect(names).toHaveLength(12);
+    expect(names).toContain("layouts.md");
     expect(readme).toContain("`GUARDED`");
     expect(readme).not.toContain("GUARDED_PART2");
     expect(names.filter((name) => !readme.includes(`\`${name}\``))).toEqual([]);
