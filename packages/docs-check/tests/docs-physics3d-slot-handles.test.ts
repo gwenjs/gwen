@@ -8,7 +8,6 @@ const COMPOSABLE_PAGES = [
   "docs/physics/physics3d-composables.md",
   "docs/fr/physics/physics3d-composables.md",
 ] as const;
-const RENDERER_PAGES = ["docs/api/renderer-core.md", "docs/fr/api/renderer-core.md"] as const;
 const SLOT_COMPOSABLES = ["useRaycast", "useShapeCast", "useOverlap"] as const;
 
 function read(rel: string): string {
@@ -95,12 +94,4 @@ describe("physics3d slot composables in the docs", () => {
       expect([text.includes(intro), text.includes(bullet)]).toEqual([true, false]);
     },
   );
-
-  it.each(RENDERER_PAGES)("renderer page %s sends the screenToRay ray to castRay", (rel) => {
-    const text = read(rel);
-    expect([text.includes("usePhysics3D().castRay()"), text.includes("useRaycast()")]).toEqual([
-      true,
-      false,
-    ]);
-  });
 });
