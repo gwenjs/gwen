@@ -15,8 +15,14 @@ In a GWEN project, `definePrefab` and `usePrefab` are auto-imported — no `impo
 
 Use `definePrefab()` to declare a reusable entity template:
 
-```ts
-import { Position, Velocity, Health } from './components'
+**src/prefabs.ts**
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { definePrefab } from '@gwenjs/core/actor'
+
+export const Position = defineComponent({ name: 'Position', schema: { x: Types.f32, y: Types.f32 } })
+export const Velocity = defineComponent({ name: 'Velocity', schema: { vx: Types.f32, vy: Types.f32 } })
+export const Health = defineComponent({ name: 'Health', schema: { current: Types.f32, max: Types.f32 } })
 
 export const EnemyPrefab = definePrefab([
   { def: Position, defaults: { x: 0, y: 0 } },
@@ -33,8 +39,11 @@ export const EnemyPrefab = definePrefab([
 
 Pass the prefab as the first argument to `defineActor`. The actor gets lifecycle hooks, a public API, and full spawn/despawn control — this is the standard way to bring a prefab to life:
 
-```ts
-import { EnemyPrefab } from './prefabs'
+**src/enemy.ts**
+```ts check
+import { defineActor, onStart, useTransform } from '@gwenjs/core/actor'
+import { onUpdate, useComponent } from '@gwenjs/core/system'
+import { EnemyPrefab, Health } from './prefabs'
 
 export const EnemyActor = defineActor(EnemyPrefab, (props: { x: number; y: number }) => {
   const health = useComponent(Health)
@@ -56,7 +65,12 @@ export const EnemyActor = defineActor(EnemyPrefab, (props: { x: number; y: numbe
 
 Then in a scene, spawn instances through the actor handle:
 
-```ts
+**src/game-scene.ts**
+```ts check
+import { defineScene, onEnter, onExit } from '@gwenjs/core/scene'
+import { useActor } from '@gwenjs/core/actor'
+import { EnemyActor } from './enemy'
+
 export const GameScene = defineScene('game', () => {
   const enemy = useActor(EnemyActor)
 
@@ -75,15 +89,23 @@ See [Actors](/essentials/actors) for the full actor API.
 
 When spawning, pass overrides to set field values for that instance. Overrides are **shallow-merged** into each component's defaults — only the fields you pass change:
 
-```ts
-// Position overridden, Health stays at defaults
-enemy.spawn({ x: 200, y: 300 })
+**src/spawn.ts**
+```ts check
+import { usePrefab } from '@gwenjs/core/actor'
+import { EnemyPrefab } from './prefabs'
 
-// Override position and give this enemy more health
-enemy.spawn({ x: 100, y: 100, current: 100, max: 100 })
+export function spawnEnemies() {
+  const enemy = usePrefab(EnemyPrefab)
 
-// Use every prefab default
-enemy.spawn()
+  // Position overridden, Health stays at defaults
+  enemy.spawn({ x: 200, y: 300 })
+
+  // Override position and give this enemy more health
+  enemy.spawn({ x: 100, y: 100, current: 100, max: 100 })
+
+  // Use every prefab default
+  enemy.spawn()
+}
 ```
 
 ::: tip Component defaults vs prefab defaults
@@ -94,13 +116,19 @@ enemy.spawn()
 
 For entities that are pure data — no lifecycle, no public API, queried only by systems — you can use `usePrefab()` directly to get a low-level spawn handle:
 
-```ts
-import { ObstaclePrefab } from './prefabs'
+**src/obstacle.ts**
+```ts check
+import { definePrefab, usePrefab } from '@gwenjs/core/actor'
+import { Position } from './prefabs'
 
-// Inside an actor or system factory:
-const obstacle = usePrefab(ObstaclePrefab)
-const id = obstacle.spawn({ x: 100, y: 200 })
-obstacle.despawn(id)
+const ObstaclePrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }])
+
+export function placeObstacle() {
+  // Inside an actor or system factory:
+  const obstacle = usePrefab(ObstaclePrefab)
+  const id = obstacle.spawn({ x: 100, y: 200 })
+  obstacle.despawn(id)
+}
 ```
 
 This is an escape hatch for cases like static map geometry or data seeds. **For anything with rendering, movement, or lifecycle, wrap it in an actor.**

@@ -15,8 +15,14 @@ Dans un projet GWEN, `definePrefab` et `usePrefab` sont auto-importés — aucun
 
 Utilisez `definePrefab()` pour déclarer un modèle d'entité réutilisable :
 
-```ts
-import { Position, Velocity, Health } from './components'
+**src/prefabs.ts**
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { definePrefab } from '@gwenjs/core/actor'
+
+export const Position = defineComponent({ name: 'Position', schema: { x: Types.f32, y: Types.f32 } })
+export const Velocity = defineComponent({ name: 'Velocity', schema: { vx: Types.f32, vy: Types.f32 } })
+export const Health = defineComponent({ name: 'Health', schema: { current: Types.f32, max: Types.f32 } })
 
 export const EnemyPrefab = definePrefab([
   { def: Position, defaults: { x: 0, y: 0 } },
@@ -33,8 +39,11 @@ Les surcharges de `spawn()` sont un merge **flat** appliqué à tous les composa
 
 Passez le prefab comme premier argument à `defineActor`. L'acteur obtient des hooks de cycle de vie, une API publique et un contrôle complet du spawn/despawn — c'est la façon standard de donner vie à un prefab :
 
-```ts
-import { EnemyPrefab } from './prefabs'
+**src/enemy.ts**
+```ts check
+import { defineActor, onStart, useTransform } from '@gwenjs/core/actor'
+import { onUpdate, useComponent } from '@gwenjs/core/system'
+import { EnemyPrefab, Health } from './prefabs'
 
 export const EnemyActor = defineActor(EnemyPrefab, (props: { x: number; y: number }) => {
   const health = useComponent(Health)
@@ -56,7 +65,12 @@ export const EnemyActor = defineActor(EnemyPrefab, (props: { x: number; y: numbe
 
 Puis dans une scène, générez des instances via le handle de l'acteur :
 
-```ts
+**src/game-scene.ts**
+```ts check
+import { defineScene, onEnter, onExit } from '@gwenjs/core/scene'
+import { useActor } from '@gwenjs/core/actor'
+import { EnemyActor } from './enemy'
+
 export const GameScene = defineScene('game', () => {
   const enemy = useActor(EnemyActor)
 
@@ -75,15 +89,23 @@ Voir [Acteurs](/fr/essentials/actors) pour l'API complète des acteurs.
 
 Lors du spawn, passez des surcharges pour définir les valeurs de champs de cette instance. Les surcharges sont mergées shallow dans les defaults de chaque composant — seuls les champs passés changent :
 
-```ts
-// Position surchargée, Health reste aux defaults
-enemy.spawn({ x: 200, y: 300 })
+**src/spawn.ts**
+```ts check
+import { usePrefab } from '@gwenjs/core/actor'
+import { EnemyPrefab } from './prefabs'
 
-// Surcharger la position et donner plus de santé à cet ennemi
-enemy.spawn({ x: 100, y: 100, current: 100, max: 100 })
+export function spawnEnemies() {
+  const enemy = usePrefab(EnemyPrefab)
 
-// Utiliser tous les defaults du prefab
-enemy.spawn()
+  // Position surchargée, Health reste aux defaults
+  enemy.spawn({ x: 200, y: 300 })
+
+  // Surcharger la position et donner plus de santé à cet ennemi
+  enemy.spawn({ x: 100, y: 100, current: 100, max: 100 })
+
+  // Utiliser tous les defaults du prefab
+  enemy.spawn()
+}
 ```
 
 ::: tip Defaults du composant vs defaults du prefab
@@ -94,13 +116,19 @@ enemy.spawn()
 
 Pour les entités qui sont des données pures — pas de cycle de vie, pas d'API publique, interrogées uniquement par des systèmes — vous pouvez utiliser `usePrefab()` directement pour obtenir un handle de spawn bas niveau :
 
-```ts
-import { ObstaclePrefab } from './prefabs'
+**src/obstacle.ts**
+```ts check
+import { definePrefab, usePrefab } from '@gwenjs/core/actor'
+import { Position } from './prefabs'
 
-// Dans une factory d'acteur ou de système :
-const obstacle = usePrefab(ObstaclePrefab)
-const id = obstacle.spawn({ x: 100, y: 200 })
-obstacle.despawn(id)
+const ObstaclePrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }])
+
+export function placeObstacle() {
+  // Dans une factory d'acteur ou de système :
+  const obstacle = usePrefab(ObstaclePrefab)
+  const id = obstacle.spawn({ x: 100, y: 200 })
+  obstacle.despawn(id)
+}
 ```
 
 C'est un escape hatch pour des cas comme la géométrie statique d'une carte ou l'initialisation de données. **Pour tout ce qui a du rendu, du mouvement ou un cycle de vie, enveloppez-le dans un acteur.**
