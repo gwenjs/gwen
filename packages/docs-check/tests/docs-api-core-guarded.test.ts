@@ -37,19 +37,10 @@ const MIDDLE = [
   "useQuery(components)",
   "useComponentLookup(def)",
 ];
-/** The 28 guarded sections of each page, in page order: useComponent sits at a different place in each. */
+/** The 28 guarded sections of each page, in page order: EN and FR share one order. */
 const SECTIONS: Record<string, readonly string[]> = {
   [API_EN]: [...SECTIONS_BEFORE, ...MIDDLE, UC, ...SECTIONS_TAIL],
-  [API_FR]: [
-    ...SECTIONS_BEFORE,
-    "isEntityDormant(engine, id)",
-    "engine.timeScale",
-    UC,
-    "defineSystem(setup)",
-    "useQuery(components)",
-    "useComponentLookup(def)",
-    ...SECTIONS_TAIL,
-  ],
+  [API_FR]: [...SECTIONS_BEFORE, ...MIDDLE, UC, ...SECTIONS_TAIL],
 };
 /** How many guarded ts fences each section holds, in page order. */
 const FENCE_COUNTS: Record<string, readonly number[]> = {

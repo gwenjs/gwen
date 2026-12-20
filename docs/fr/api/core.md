@@ -231,63 +231,45 @@ schema: {
 }
 ```
 
-<!-- docs-check: guarded-section -->
-### useComponent(def) / useComponent(entityId, def)
+### createLogger(tag, options?)
 
 **Signature:**
-```ts check
-import type { EntityId, GwenEngine, InferComponent } from "@gwenjs/core";
-import { useComponent, type ComponentDef, type ComponentHandle } from "@gwenjs/core/system";
-
-interface UseComponentSignature {
-  <D extends ComponentDef>(def: D): ComponentHandle<D>;
-  <D extends ComponentDef>(entityId: EntityId, def: D, engine?: GwenEngine): ComponentHandle<D>;
-}
-const check: UseComponentSignature = useComponent;
-
-type Handle<D extends ComponentDef> = InferComponent<D> & {
-  $set(patch: Partial<InferComponent<D>>): void;
-};
-const same = <D extends ComponentDef>(handle: ComponentHandle<D>): Handle<D> => handle;
+```ts
+function createLogger(tag: string, options?: CreateLoggerOptions): IGwenLogger
 ```
 
-**Description.** Retourne un handle live sur un composant. `useComponent(def)` cible l'entité de l'acteur courant et doit être appelé pendant la factory de l'acteur (phase de setup) ; hors d'une factory `defineActor()`, il lève `CORE:OUTSIDE_ACTOR_CONTEXT`. `useComponent(entityId, def)` cible n'importe quelle entité et fonctionne dans les systèmes et les acteurs. Les deux formes retournent le même type `ComponentHandle`. Les lectures et écritures de champs sont transmises directement à l'ECS.
+**Description.** Crée un journal autonome pour `tag`. Le niveau minimum par défaut est `warn` : `debug` et `info` ne sont pas remis. Le provider par défaut écrit sur la console.
 
-`useComponent` est le chemin par entité. Les deux formes émettent `CORE:QUERY_PER_ENTITY_PATH` une fois par moteur quand elles sont appelées pendant `onBeforeUpdate`, `onUpdate` ou `onAfterUpdate`. Cela inclut `useComponent(def)` dans une factory d'acteur lancée depuis un hook d'update de système, et un appel depuis le hook d'update d'un plugin. Préférez une boucle de chunks dans le code chaud.
+**Paramètres:**
+| Paramètre | Type | Description |
+|---|---|---|
+| tag | `string` | Étiquette du journal |
+| options.minLevel | `'debug' \| 'info' \| 'warn' \| 'error'` | Niveau minimum remis. Défaut : `'warn'` |
+| options.providers | `readonly IGwenLogProvider[]` | Destinations. Défaut : un provider console. `[]` ne remet rien |
+| options.getFrame | `() => number` | Quand il est présent, chaque entrée inclut `frame`. `0` est conservé |
 
-**Retourne:** `ComponentHandle<D>` — handle exposant les champs du composant directement (ex. `health.hp`, pas `health.value.hp`).
+**Retourne:** `IGwenLogger` — avec des méthodes: `.info()`, `.warn()`, `.error()`, `.debug()`
 
 **Exemple:**
-```ts check
-import { defineComponent, Types } from "@gwenjs/core";
-import { defineActor, definePrefab, onStart } from "@gwenjs/core/actor";
-import { defineSystem, onUpdate, useComponent, useQuery } from "@gwenjs/core/system";
-
-const Health = defineComponent({
-  name: "DocsApiUseComponentHealth",
-  schema: { hp: Types.f32 },
-});
-const PlayerPrefab = definePrefab([{ def: Health, defaults: { hp: 100 } }]);
-
-export const PlayerActor = defineActor(PlayerPrefab, () => {
-  const health = useComponent(Health);
-  onStart(() => {
-    console.log("hp:", health.hp);
-  });
-});
-
-export const HealthSystem = defineSystem(() => {
-  const query = useQuery([Health]);
-  onUpdate(() => {
-    for (const chunk of query) {
-      for (let row = 0; row < chunk.count; row++) {
-        const id = chunk.entityId(row);
-        console.log("hp:", useComponent(id, Health).hp);
-      }
-    }
-  });
-});
+```ts
+const log = createLogger('Player');
+log.warn('Player spawned');
 ```
+
+### CoreErrorCodes
+
+**Signature:**
+```ts
+enum CoreErrorCodes {
+  INVALID_COMPONENT = 'INVALID_COMPONENT',
+  INVALID_SYSTEM = 'INVALID_SYSTEM',
+  INVALID_ACTOR = 'INVALID_ACTOR',
+  SCENE_NOT_FOUND = 'SCENE_NOT_FOUND',
+  // ... autres codes d'erreur
+}
+```
+
+**Description.** Énumération des codes d'erreur levés par le moteur principal.
 
 ## Systèmes
 
@@ -394,6 +376,43 @@ export const NudgeEnemies = defineSystem(() => {
 });
 ```
 
+### useService(key)
+
+**Signature:**
+```ts
+function useService<K extends keyof GwenProvides>(key: K): GwenProvides[K]
+```
+
+**Description.** Retourne un service enregistré par un plugin.
+
+**Paramètres:**
+| Paramètre | Type | Description |
+|---|---|---|
+| key | `K extends keyof GwenProvides` | Nom du service |
+
+**Retourne:** `GwenProvides[K]` — l'instance du service.
+
+**Exemple:**
+```ts
+const physics = useService('physics');
+```
+
+### useWasmModule(name)
+
+**Signature:**
+```ts
+function useWasmModule<K extends keyof GwenWasmModules>(name: K): WasmModuleHandle<GwenWasmModules[K]>
+```
+
+**Description.** Retourne un module WASM chargé par un plugin.
+
+**Paramètres:**
+| Paramètre | Type | Description |
+|---|---|---|
+| name | `K extends keyof GwenWasmModules` | Nom du module WASM |
+
+**Retourne:** `WasmModuleHandle<GwenWasmModules[K]>` — le gestionnaire du module WASM.
+
 <!-- docs-check: guarded-section -->
 ### useComponentLookup(def)
 
@@ -451,6 +470,64 @@ export const FollowSystem = defineSystem(() => {
         if (at < 0) continue;
         const pos = chunk.get(Position);
         pos.x[row] = lookup.columns.x[at] ?? 0;
+      }
+    }
+  });
+});
+```
+
+<!-- docs-check: guarded-section -->
+### useComponent(def) / useComponent(entityId, def)
+
+**Signature:**
+```ts check
+import type { EntityId, GwenEngine, InferComponent } from "@gwenjs/core";
+import { useComponent, type ComponentDef, type ComponentHandle } from "@gwenjs/core/system";
+
+interface UseComponentSignature {
+  <D extends ComponentDef>(def: D): ComponentHandle<D>;
+  <D extends ComponentDef>(entityId: EntityId, def: D, engine?: GwenEngine): ComponentHandle<D>;
+}
+const check: UseComponentSignature = useComponent;
+
+type Handle<D extends ComponentDef> = InferComponent<D> & {
+  $set(patch: Partial<InferComponent<D>>): void;
+};
+const same = <D extends ComponentDef>(handle: ComponentHandle<D>): Handle<D> => handle;
+```
+
+**Description.** Retourne un handle live sur un composant. `useComponent(def)` cible l'entité de l'acteur courant et doit être appelé pendant la factory de l'acteur (phase de setup) ; hors d'une factory `defineActor()`, il lève `CORE:OUTSIDE_ACTOR_CONTEXT`. `useComponent(entityId, def)` cible n'importe quelle entité et fonctionne dans les systèmes et les acteurs. Les deux formes retournent le même type `ComponentHandle`. Les lectures et écritures de champs sont transmises directement à l'ECS.
+
+`useComponent` est le chemin par entité. Les deux formes émettent `CORE:QUERY_PER_ENTITY_PATH` une fois par moteur quand elles sont appelées pendant `onBeforeUpdate`, `onUpdate` ou `onAfterUpdate`. Cela inclut `useComponent(def)` dans une factory d'acteur lancée depuis un hook d'update de système, et un appel depuis le hook d'update d'un plugin. Préférez une boucle de chunks dans le code chaud.
+
+**Retourne:** `ComponentHandle<D>` — handle exposant les champs du composant directement (ex. `health.hp`, pas `health.value.hp`).
+
+**Exemple:**
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab, onStart } from "@gwenjs/core/actor";
+import { defineSystem, onUpdate, useComponent, useQuery } from "@gwenjs/core/system";
+
+const Health = defineComponent({
+  name: "DocsApiUseComponentHealth",
+  schema: { hp: Types.f32 },
+});
+const PlayerPrefab = definePrefab([{ def: Health, defaults: { hp: 100 } }]);
+
+export const PlayerActor = defineActor(PlayerPrefab, () => {
+  const health = useComponent(Health);
+  onStart(() => {
+    console.log("hp:", health.hp);
+  });
+});
+
+export const HealthSystem = defineSystem(() => {
+  const query = useQuery([Health]);
+  onUpdate(() => {
+    for (const chunk of query) {
+      for (let row = 0; row < chunk.count; row++) {
+        const id = chunk.entityId(row);
+        console.log("hp:", useComponent(id, Health).hp);
       }
     }
   });
@@ -1459,31 +1536,6 @@ useHook('engine:tick', (dt) => {
 
 ## Utilitaires
 
-### createLogger(tag, options?)
-
-**Signature:**
-```ts
-function createLogger(tag: string, options?: CreateLoggerOptions): IGwenLogger
-```
-
-**Description.** Crée un journal autonome pour `tag`. Le niveau minimum par défaut est `warn` : `debug` et `info` ne sont pas remis. Le provider par défaut écrit sur la console.
-
-**Paramètres:**
-| Paramètre | Type | Description |
-|---|---|---|
-| tag | `string` | Étiquette du journal |
-| options.minLevel | `'debug' \| 'info' \| 'warn' \| 'error'` | Niveau minimum remis. Défaut : `'warn'` |
-| options.providers | `readonly IGwenLogProvider[]` | Destinations. Défaut : un provider console. `[]` ne remet rien |
-| options.getFrame | `() => number` | Quand il est présent, chaque entrée inclut `frame`. `0` est conservé |
-
-**Retourne:** `IGwenLogger` — avec des méthodes: `.info()`, `.warn()`, `.error()`, `.debug()`
-
-**Exemple:**
-```ts
-const log = createLogger('Player');
-log.warn('Player spawned');
-```
-
 <!-- docs-check: guarded-section -->
 ### useTween(options)
 
@@ -1561,71 +1613,6 @@ export function intro(): void {
   seq.play();
 }
 ```
-
-### useService(key)
-
-**Signature:**
-```ts
-function useService<K extends keyof GwenProvides>(key: K): GwenProvides[K]
-```
-
-**Description.** Retourne un service enregistré par un plugin.
-
-**Paramètres:**
-| Paramètre | Type | Description |
-|---|---|---|
-| key | `K extends keyof GwenProvides` | Nom du service |
-
-**Retourne:** `GwenProvides[K]` — l'instance du service.
-
-**Exemple:**
-```ts
-const physics = useService('physics');
-```
-
-### useWasmModule(name)
-
-**Signature:**
-```ts
-function useWasmModule<K extends keyof GwenWasmModules>(name: K): WasmModuleHandle<GwenWasmModules[K]>
-```
-
-**Description.** Retourne un module WASM chargé par un plugin.
-
-**Paramètres:**
-| Paramètre | Type | Description |
-|---|---|---|
-| name | `K extends keyof GwenWasmModules` | Nom du module WASM |
-
-**Retourne:** `WasmModuleHandle<GwenWasmModules[K]>` — le gestionnaire du module WASM.
-
-## Gestion des erreurs
-
-### CoreErrorCodes
-
-**Signature:**
-```ts
-enum CoreErrorCodes {
-  INVALID_COMPONENT = 'INVALID_COMPONENT',
-  INVALID_SYSTEM = 'INVALID_SYSTEM',
-  INVALID_ACTOR = 'INVALID_ACTOR',
-  SCENE_NOT_FOUND = 'SCENE_NOT_FOUND',
-  // ... autres codes d'erreur
-}
-```
-
-**Description.** Énumération des codes d'erreur levés par le moteur principal.
-
-## Contexte
-
-### engineContext
-
-**Signature:**
-```ts
-const engineContext: EngineSlot<GwenEngine>
-```
-
-**Description.** Slot du moteur courant. Généralement pas nécessaire; utilisez [`useEngine()`](#useengine) à la place.
 
 ## `@gwenjs/core/node`
 
