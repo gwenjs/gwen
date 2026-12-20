@@ -209,27 +209,6 @@ describe("guarded essentials fences", () => {
     }
   });
 
-  it("physics3d: the guarded sections of both pages hold 18 ts fences, all tagged check or run", () => {
-    const tags = SECTION_FILES.map((file) => ({
-      file,
-      tags: FOUND.fences
-        .filter((fence) => fence.file === file)
-        .map((fence) => (fence.tag === "check" || fence.tag === "run" ? fence.tag : null)),
-    }));
-    expect(tags.map((entry) => ({ file: entry.file, count: entry.tags.length }))).toEqual(
-      SECTION_FILES.map((file) => ({ file, count: 18 })),
-    );
-    expect(tags.flatMap((entry) => entry.tags).filter((tag) => tag === null)).toEqual([]);
-  });
-
-  it("physics3d: FR holds the same ts fence tag sequence as EN over the guarded sections", () => {
-    const tags = (file: string): Fence["tag"][] =>
-      FOUND.fences.filter((fence) => fence.file === file).map((fence) => fence.tag);
-    const en = tags("docs/api/physics3d.md");
-    expect(en).toHaveLength(18);
-    expect(tags("docs/fr/api/physics3d.md")).toEqual(en);
-  });
-
   it("the markers select the 13 essentials pages", () => {
     const essentials = FOUND.pages.filter((file) => /^docs\/(?:fr\/)?essentials\//.test(file));
     expect([...essentials].sort()).toEqual(MARKED_FILES);

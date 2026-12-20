@@ -386,16 +386,21 @@ describe("physics pages", () => {
       extractFences(pageText(file), file)
         .filter((fence) => fence.tag === "check")
         .flatMap((fence) => fence.code.split("\n"));
-    const isComment = (line: string): boolean => line.trim().startsWith("//");
-    const englishLines = lines(english ?? "");
-    const frenchLines = lines(french ?? "");
-    expect(frenchLines.filter((line) => !isComment(line))).toEqual(
-      englishLines.filter((line) => !isComment(line)),
-    );
-    const englishComments = new Set(englishLines.filter(isComment));
-    expect(frenchLines.filter((line) => isComment(line) && !englishComments.has(line))).not.toEqual(
-      [],
-    );
+    const cut = (line: string): { code: string; comment: string } => {
+      const at = line.indexOf("//");
+      return at < 0
+        ? { code: line, comment: "" }
+        : { code: line.slice(0, at).trimEnd(), comment: line.slice(at) };
+    };
+    const englishLines = lines(english ?? "").map(cut);
+    const frenchLines = lines(french ?? "").map(cut);
+    const codeOf = (parts: { code: string }[]): string[] =>
+      parts.map((part) => part.code).filter((code) => code.trim() !== "");
+    expect(codeOf(frenchLines)).toEqual(codeOf(englishLines));
+    const englishComments = new Set(englishLines.map((part) => part.comment));
+    expect(
+      frenchLines.filter((part) => part.comment !== "" && !englishComments.has(part.comment)),
+    ).not.toEqual([]);
   });
 
   it("the physics pages carry type-checked examples", () => {
@@ -413,7 +418,10 @@ describe("physics pages", () => {
           .map((fence) =>
             fence.code
               .split("\n")
-              .filter((line) => !line.trim().startsWith("//"))
+              .map((line) =>
+                line.includes("//") ? line.slice(0, line.indexOf("//")).trimEnd() : line,
+              )
+              .filter((line) => line.trim() !== "")
               .join("\n"),
           )
           .join("\n---\n");
