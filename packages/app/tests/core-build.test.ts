@@ -210,8 +210,14 @@ describe("core build picked from the modules", () => {
   });
 
   it("resolveGwenConfig alone does not derive from names", async () => {
+    // The config lives in a temp folder with no `@gwenjs/kit`: it imports `defineGwenModule` by URL.
+    const kit = JSON.stringify(import.meta.resolve("@gwenjs/kit/module"));
+    const listed = (name: string): string =>
+      `defineGwenModule({ meta: { name: ${JSON.stringify(name)} }, setup() {} })`;
     const config = await resolveGwenConfig(
-      writeConfig('export default { modules: ["@gwenjs/physics2d", "@gwenjs/physics3d"] };\n'),
+      writeConfig(
+        `import { defineGwenModule } from ${kit};\nexport default { modules: [${listed("@gwenjs/physics2d")}, ${listed("@gwenjs/physics3d")}] };\n`,
+      ),
     );
     expect(config.engine.variant).toBe("light");
   });
