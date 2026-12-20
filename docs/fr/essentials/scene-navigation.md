@@ -158,7 +158,7 @@ export default defineScene("Vault", () => {}, {
 });
 ```
 
-`preload` s'exécute une seule fois, avant de quitter la scène courante. Un préchargement rejeté garde la scène courante et rejette l'appel avec `CORE:SCENE_PRELOAD_FAILED`.
+La cible est construite avant que la scène courante soit quittée, dans tous les builds. `preload` s'exécute une seule fois, juste après cette construction et avant de quitter la scène courante. Un préchargement rejeté garde la scène courante et rejette l'appel avec `CORE:SCENE_PRELOAD_FAILED`.
 
 ## Résultats et erreurs
 
