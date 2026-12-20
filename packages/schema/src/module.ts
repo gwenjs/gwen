@@ -120,12 +120,10 @@ export interface GwenBuildHooks {
  */
 export interface GwenBaseConfig {
   /**
-   * Module entries: a name, or a module given as a value (the module itself, or the result of
-   * calling it with options). Both value forms carry `meta.name`.
+   * Module entries: a module given as a value (the module itself, or the result of calling it
+   * with options). Both value forms carry `meta.name`.
    */
   modules?: Array<
-    | string
-    | [string, Record<string, unknown>?]
     | { readonly meta: { readonly name: string } }
     | { readonly module: { readonly meta: { readonly name: string } } }
   >;

@@ -9,7 +9,7 @@ const fixture = defineGwenModule<{ level: number; mode: string }>({
 });
 
 it("a valid call and the bare module compile and a wrong key or type does not", () => {
-  const config = defineConfig({ modules: [fixture({ level: 1 }), fixture(), fixture, "@test/a"] });
+  const config = defineConfig({ modules: [fixture({ level: 1 }), fixture(), fixture] });
   expectTypeOf(config.modules).toEqualTypeOf<GwenModuleEntry[] | undefined>();
   type Call = Parameters<typeof fixture>[0];
   expectTypeOf<{ level: number }>().toExtend<Call>();

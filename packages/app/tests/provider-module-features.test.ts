@@ -4,9 +4,9 @@
 import { describe, expect, it } from "vitest";
 import cameraCoreModule from "@gwenjs/camera-core/module";
 import { defineGwenModule } from "@gwenjs/kit/module";
-import type { GwenModule } from "@gwenjs/kit/module";
 import { GwenApp } from "../src/app.js";
 import { resolveLoadedConfig } from "../src/config.js";
+import type { GwenModuleEntry } from "../src/types.js";
 
 const FLAG = "__GWEN_CAMERA_REAL_CLOCK__";
 const EXTENDER_RULE = { call: "useCamera2D", from: "@gwenjs/camera2d", option: "clock" };
@@ -50,7 +50,7 @@ const extenderFn = defineGwenModule({
 });
 
 /** The real camera-core module, its setups counted. */
-function counted(): { module: GwenModule; setups: () => number } {
+function counted() {
   let count = 0;
   const module = defineGwenModule({
     meta: cameraCoreModule.meta,
@@ -68,25 +68,21 @@ interface Run {
   caught: unknown;
 }
 
-/** `setupModules` on a fresh default app: `modules` are the names of `mods`, `features` the config's key. */
-async function run(mods: readonly GwenModule[], features?: Record<string, boolean>): Promise<Run> {
+/** `setupModules` on a fresh default app: `modules` are `mods`, `features` the config's key. */
+async function run(
+  mods: readonly GwenModuleEntry[],
+  features?: Record<string, boolean>,
+): Promise<Run> {
   const app = new GwenApp();
-  const registry = new Map(mods.map((mod) => [mod.meta.name, mod]));
   const config = resolveLoadedConfig({
-    modules: mods.map((mod) => mod.meta.name),
+    modules: [...mods],
     localModulesDir: false,
     ...(features === undefined ? {} : { features }),
   });
-  const caught = await app
-    .setupModules(config, async (name) => {
-      const found = registry.get(name);
-      if (found === undefined) throw new Error(`[test] unknown module ${name}`);
-      return found;
-    })
-    .then(
-      () => undefined,
-      (error: unknown) => error,
-    );
+  const caught = await app.setupModules(config).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
   return { app, caught };
 }
 

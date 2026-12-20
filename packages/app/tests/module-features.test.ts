@@ -6,10 +6,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { defineGwenModule } from "@gwenjs/kit/module";
-import type { GwenModule } from "@gwenjs/kit/module";
 import { GWEN_ENGINE_FEATURES, type GwenConfigIssue } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import { GwenAppConfigError } from "../src/config-error.js";
+import type { GwenModuleEntry } from "../src/types.js";
 import { resolveGwenConfig } from "../src/config.js";
 import { moduleWithFeaturesUnchecked, useFeatureUnchecked } from "./support/bad-input.js";
 
@@ -28,24 +28,24 @@ function listOf(app: GwenApp) {
 }
 
 /**
- * Writes `gwen.config.ts` (`modules` and `extra`), loads it, runs `setupModules` of `app` with
- * `mods`. Gives the thrown error, if any. The file keeps keys no type knows, as a user writes them.
+ * Writes `gwen.config.ts` (`extra`), loads it, lists `mods` as module values, runs `setupModules`
+ * of `app`. Gives the thrown error, if any. The file keeps keys no type knows, as a user writes them.
  */
-async function setupOn(app: GwenApp, mods: readonly GwenModule[], extra = ""): Promise<unknown> {
+async function setupOn(
+  app: GwenApp,
+  mods: readonly GwenModuleEntry[],
+  extra = "",
+): Promise<unknown> {
   const dir = mkdtempSync(join(tmpdir(), "gwen-module-features-"));
   dirs.push(dir);
-  const names = mods.map((mod) => mod.meta.name);
   writeFileSync(
     join(dir, "gwen.config.ts"),
-    `export default { modules: ${JSON.stringify(names)}, localModulesDir: false, ${extra} };\n`,
+    `export default { localModulesDir: false, ${extra} };\n`,
   );
-  const registry = new Map(mods.map((mod) => [mod.meta.name, mod]));
   try {
-    await app.setupModules(await resolveGwenConfig(dir), async (name) => {
-      const found = registry.get(name);
-      if (found === undefined) throw new Error(`[test] unknown module ${name}`);
-      return found;
-    });
+    const config = await resolveGwenConfig(dir);
+    config.modules.push(...mods);
+    await app.setupModules(config);
     return undefined;
   } catch (error) {
     return error;
@@ -64,8 +64,11 @@ function issuesOf(error: unknown, code: string): readonly GwenConfigIssue[] {
   return configError(error, code)?.issues ?? [];
 }
 
+const featured = (name: string, features: unknown) =>
+  defineGwenModule(moduleWithFeaturesUnchecked(name, features));
+
 const audioOwner = (name = "@gwenjs/audio") =>
-  moduleWithFeaturesUnchecked(name, [{ name: "audioTimeScale", flag: AUDIO_FLAG }]);
+  featured(name, [{ name: "audioTimeScale", flag: AUDIO_FLAG }]);
 
 describe("module features", () => {
   it("M1 four modules give the list entries in module order", async () => {
@@ -73,10 +76,8 @@ describe("module features", () => {
     const stackRule = { call: "defineScene", from: "@gwenjs/core", option: "overlay" };
     const app = new GwenApp();
     const error = await setupOn(app, [
-      moduleWithFeaturesUnchecked("@gwenjs/audio", [
-        { name: "audioTimeScale", flag: AUDIO_FLAG, uses: [rule] },
-      ]),
-      moduleWithFeaturesUnchecked("@acme/duck", [
+      featured("@gwenjs/audio", [{ name: "audioTimeScale", flag: AUDIO_FLAG, uses: [rule] }]),
+      featured("@acme/duck", [
         {
           name: "audioDuck",
           flag: "__GWEN_AUDIO_DUCK__",
@@ -84,8 +85,8 @@ describe("module features", () => {
           packages: ["@acme/duck-core"],
         },
       ]),
-      moduleWithFeaturesUnchecked("@acme/stack", [{ name: "sceneStack", uses: [stackRule] }]),
-      moduleWithFeaturesUnchecked("@acme/history", ["sceneHistory"]),
+      featured("@acme/stack", [{ name: "sceneStack", uses: [stackRule] }]),
+      featured("@acme/history", ["sceneHistory"]),
     ]);
     expect(error).toBeUndefined();
     expect(listOf(app)).toStrictEqual([
@@ -144,10 +145,11 @@ describe("module features", () => {
       },
     });
     const mods = [audioOwner(), timed];
+    const slowMods = [audioOwner(), timed({ slow: true })];
     const required = (app: GwenApp) => listOf(app).filter((entry) => entry.required);
 
     const set = new GwenApp();
-    expect(await setupOn(set, mods, "timed: { slow: true }")).toBeUndefined();
+    expect(await setupOn(set, slowMods)).toBeUndefined();
     expect(required(set)).toStrictEqual([
       {
         name: "audioTimeScale",
@@ -164,7 +166,7 @@ describe("module features", () => {
     expect(required(unset)).toStrictEqual([]);
 
     const first = [...listOf(set)];
-    expect(await setupOn(set, mods, "timed: { slow: true }")).toBeUndefined();
+    expect(await setupOn(set, slowMods)).toBeUndefined();
     expect(listOf(set)).toStrictEqual(first);
   });
 
@@ -180,17 +182,15 @@ describe("module features", () => {
 
     const sameName = await setupOn(new GwenApp(), [
       audioOwner("@gwenjs/audio"),
-      moduleWithFeaturesUnchecked("@acme/audio", [
-        { name: "audioTimeScale", flag: "__GWEN_ACME_TIME__" },
-      ]),
+      featured("@acme/audio", [{ name: "audioTimeScale", flag: "__GWEN_ACME_TIME__" }]),
     ]);
     expect(configError(sameName, "APP:CONFIG_CONFLICT")?.message).toContain(
       '"@gwenjs/audio" and "@acme/audio"',
     );
 
     const sameFlag = await setupOn(new GwenApp(), [
-      moduleWithFeaturesUnchecked("@gwenjs/audio", [{ name: "audioTimeScale", flag: AUDIO_FLAG }]),
-      moduleWithFeaturesUnchecked("@acme/audio", [{ name: "audioSpeed", flag: AUDIO_FLAG }]),
+      featured("@gwenjs/audio", [{ name: "audioTimeScale", flag: AUDIO_FLAG }]),
+      featured("@acme/audio", [{ name: "audioSpeed", flag: AUDIO_FLAG }]),
     ]);
     const flagError = configError(sameFlag, "APP:CONFIG_CONFLICT");
     expect(flagError?.message).toContain('"@gwenjs/audio" and "@acme/audio"');
@@ -198,9 +198,7 @@ describe("module features", () => {
 
   it("M3 a flag for an engine feature gives APP:CONFIG_INVALID is an engine feature", async () => {
     const error = await setupOn(new GwenApp(), [
-      moduleWithFeaturesUnchecked("@acme/stack", [
-        { name: "sceneStack", flag: "__GWEN_SCENE_STACK__" },
-      ]),
+      featured("@acme/stack", [{ name: "sceneStack", flag: "__GWEN_SCENE_STACK__" }]),
     ]);
     const issues = issuesOf(error, "APP:CONFIG_INVALID");
     expect(issues).toHaveLength(1);
@@ -212,7 +210,7 @@ describe("module features", () => {
 
   it("M4 no from, dashed flag, unknown name give one issue each", async () => {
     const error = await setupOn(new GwenApp(), [
-      moduleWithFeaturesUnchecked("@acme/bad", [
+      featured("@acme/bad", [
         { name: "audioPitch", flag: "__GWEN_AUDIO_PITCH__", uses: [{ import: "usePitch" }] },
         { name: "audioTime", flag: "__GWEN_audio-time__" },
         "nope",

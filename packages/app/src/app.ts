@@ -188,8 +188,8 @@ export class GwenApp {
    *
    * For each config module entry, then each local file (loaded through jiti after
    * the config modules, from `options.root`):
-   * 1. Resolves the module (via `moduleLoader`, or `./module` then a file URL,
-   *    for a config module; jiti for a local file).
+   * 1. Takes each config module as it is, a module value.
+   *    Loads each local file with jiti.
    * 2. Deep-merges user options with module defaults (user values win).
    * 3. Fires `module:before`, calls `mod.setup(options, kit)`, fires `module:done`.
    *
@@ -197,15 +197,15 @@ export class GwenApp {
    * `build:before` → (`module:before` → `mod.setup` → `module:done`) × N → `build:done`
    *
    * @param config - Fully resolved project configuration.
-   * @param moduleLoader - Optional loader for test injection / CLI override.
-   *   Receives the module name string and must return a `GwenModule`.
+   * @param _moduleLoader - Unused: a config module is a value, nothing is loaded by name.
+   *   The parameter stays for the callers that still pass a loader.
    * @param options - `root` is the project root for local modules.
    *   Defaults to `process.cwd()`, same as {@link GwenApp.prepare}.
    *   `config.localModulesDir === false` disables local modules.
    *
    * @throws {GwenError} `KIT:MODULE_INVALID` when any field is invalid.
-   *   `APP:MODULE_LOAD_FAILED` when the import fails.
-   *   `APP:MODULE_ENTRY_MISSING` when the package has no `./module` export.
+   *   `APP:MODULE_LOAD_FAILED` when the import of a local module fails.
+   *   A config entry that is not a module value never gets here: `resolveLoadedConfig` refuses it.
    *
    * @example
    * ```typescript
@@ -215,12 +215,12 @@ export class GwenApp {
    */
   async setupModules(
     config: ResolvedGwenConfig,
-    moduleLoader?: (name: string) => Promise<GwenModule>,
+    _moduleLoader?: (name: string) => Promise<GwenModule>,
     options?: { root?: string },
   ): Promise<void> {
     const root = options?.root ?? process.cwd();
     const loaded: LoadedModule[] = [];
-    loaded.push(...(await loadConfigEntries(config.modules ?? [], moduleLoader, root)));
+    loaded.push(...loadConfigEntries(config.modules ?? []));
 
     if (config.localModulesDir !== false) {
       const dir = resolve(root, config.localModulesDir ?? "src/modules");

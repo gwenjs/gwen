@@ -4,10 +4,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { defineGwenModule } from "@gwenjs/kit/module";
 import type { GwenModule } from "@gwenjs/kit/module";
 import type { GwenConfigIssue } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import { GwenAppConfigError } from "../src/config-error.js";
+import type { GwenModuleEntry } from "../src/types.js";
 import { resolveGwenConfig } from "../src/config.js";
 import { moduleWithFeaturesUnchecked } from "./support/bad-input.js";
 
@@ -20,19 +22,24 @@ const FLAG = "__GWEN_OPT_FEATURE__";
 const RULE = { import: "use", from: "@acme/opt" };
 
 /** A module with the config key `opt` and the default options `{ o: true, n: 1 }`. */
-function optModule(features: unknown): GwenModule {
-  const base = moduleWithFeaturesUnchecked("@acme/opt", features);
-  return { ...base, meta: { name: "@acme/opt", configKey: "opt" }, defaults: { o: true, n: 1 } };
+function optModule(features: unknown) {
+  const base: GwenModule = moduleWithFeaturesUnchecked("@acme/opt", features);
+  return defineGwenModule<{ o: boolean; n: number }>({
+    ...base,
+    meta: { name: "@acme/opt", configKey: "opt" },
+    defaults: { o: true, n: 1 },
+  });
 }
 
-/** Sets `app` up with `mod` and the config `extra`. Gives the error, if any. */
-async function setupOn(app: GwenApp, mod: GwenModule, extra = ""): Promise<unknown> {
+/** Sets `app` up with the module `entry`, listed as a value. Gives the error, if any. */
+async function setupOn(app: GwenApp, entry: GwenModuleEntry): Promise<unknown> {
   const dir = mkdtempSync(join(tmpdir(), "gwen-module-feature-options-"));
   dirs.push(dir);
-  const config = `modules: ${JSON.stringify([mod.meta.name])}, localModulesDir: false, ${extra}`;
-  writeFileSync(join(dir, "gwen.config.ts"), `export default { ${config} };\n`);
+  writeFileSync(join(dir, "gwen.config.ts"), "export default { localModulesDir: false };\n");
   try {
-    await app.setupModules(await resolveGwenConfig(dir), async () => mod);
+    const config = await resolveGwenConfig(dir);
+    config.modules.push(entry);
+    await app.setupModules(config);
     return undefined;
   } catch (error) {
     return error;
@@ -53,12 +60,12 @@ describe("module features as a function of the options", () => {
       seen.push(options);
       return [{ name: "optFeature", flag: FLAG }];
     });
-    // A section: user values over the defaults. Both passes share one call.
+    // A call: its values over the defaults. Both passes share one call.
     const app = new GwenApp();
-    expect(await setupOn(app, mod, "opt: { o: false }")).toBeUndefined();
+    expect(await setupOn(app, mod({ o: false }))).toBeUndefined();
     expect(seen).toStrictEqual([{ o: false, n: 1 }]);
     expect(app.features.list().map((entry) => entry.name)).toStrictEqual(["optFeature"]);
-    // No section: the defaults alone.
+    // No options: the defaults alone.
     seen.length = 0;
     expect(await setupOn(new GwenApp(), mod)).toBeUndefined();
     expect(seen).toStrictEqual([{ o: true, n: 1 }]);
@@ -69,8 +76,8 @@ describe("module features as a function of the options", () => {
       { name: "optFeature", flag: FLAG, uses: options.o ? [RULE] : [] },
     ]);
     const [first, second] = [new GwenApp(), new GwenApp()];
-    expect(await setupOn(first, mod, "opt: { o: true }")).toBeUndefined();
-    expect(await setupOn(second, mod, "opt: { o: false }")).toBeUndefined();
+    expect(await setupOn(first, mod({ o: true }))).toBeUndefined();
+    expect(await setupOn(second, mod({ o: false }))).toBeUndefined();
     expect(first.features.list().map((entry) => entry.uses)).toStrictEqual([[RULE]]);
     expect(second.features.list().map((entry) => entry.uses)).toStrictEqual([[]]);
   });

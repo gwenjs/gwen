@@ -12,6 +12,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { moduleValueName } from "@gwenjs/kit/module";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -36,9 +37,11 @@ describe("loadRawGwenConfig", () => {
   });
 
   it("loads a simple export default config and returns modules", async () => {
+    // The config lives in a temp folder with no `@gwenjs/kit`: it imports `defineGwenModule` by URL.
+    const kit = JSON.stringify(import.meta.resolve("@gwenjs/kit/module"));
     writeFileSync(
       join(tmpDir, "gwen.config.ts"),
-      `export default { modules: ['@gwenjs/input'], engine: { maxEntities: 500 } };`,
+      `import { defineGwenModule } from ${kit};\nconst input = defineGwenModule({ meta: { name: "@gwenjs/input" }, setup() {} });\nexport default { modules: [input], engine: { maxEntities: 500 } };`,
       "utf-8",
     );
 
@@ -46,7 +49,7 @@ describe("loadRawGwenConfig", () => {
     const { config, configFile } = await loadRawGwenConfig(tmpDir);
 
     expect(configFile).toContain("gwen.config.ts");
-    expect(config.modules).toEqual(["@gwenjs/input"]);
+    expect(config.modules?.map(moduleValueName)).toEqual(["@gwenjs/input"]);
     expect(config.engine?.maxEntities).toBe(500);
   });
 

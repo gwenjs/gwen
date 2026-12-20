@@ -39,11 +39,11 @@ describe("GwenBaseConfig", () => {
   });
 
   it("accepts a modules array with strings and tuples", () => {
-    const config: GwenBaseConfig = {
-      modules: ["@gwenjs/renderer-2d", ["@gwenjs/input", { binding: "keyboard" }]],
-    };
+    const bare = { meta: { name: "@gwenjs/renderer-2d" } };
+    const call = { module: { meta: { name: "@gwenjs/input" } } };
+    const config: GwenBaseConfig = { modules: [bare, call] };
     expect(config.modules).toHaveLength(2);
-    expect(config.modules?.[0]).toBe("@gwenjs/renderer-2d");
+    expect(config.modules?.[0]).toBe(bare);
   });
 
   it("accepts engine sub-options", () => {
