@@ -42,7 +42,7 @@ import { describe, expect, it } from "vitest";
 import { GWEN_PLUGIN_API_VERSION } from "../../src/core/plugin-api.js";
 import { createRealEngine } from "./harness.js";
 
-declare module "../../src/engine/engine-types.js" {
+declare module "@gwenjs/schema" {
   interface GwenWasmModules {
     next: WebAssembly.Exports;
     bare: WebAssembly.Exports;

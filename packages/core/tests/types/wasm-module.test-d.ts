@@ -3,7 +3,7 @@ import { expectTypeOf } from "vitest";
 import type { GwenEngine } from "../../src/engine/types/engine";
 import { useWasmModule } from "../../src/system/runtime/define-system";
 
-declare module "../../src/engine/engine-types.js" {
+declare module "@gwenjs/schema" {
   interface GwenWasmModules {
     pathfinder: WebAssembly.Exports & { find(): number };
   }

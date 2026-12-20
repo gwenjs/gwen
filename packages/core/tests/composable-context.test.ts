@@ -38,7 +38,7 @@ declare module "@gwenjs/schema" {
   }
 }
 
-declare module "../src/engine/engine-types.js" {
+declare module "@gwenjs/schema" {
   interface GwenWasmModules {
     "composable-context": WebAssembly.Exports;
   }

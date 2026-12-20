@@ -7,7 +7,7 @@ import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge";
 import { createEngine } from "../../src/engine/engine-factory";
 import { CoreErrorCodes } from "../../src/errors.generated.js";
 
-declare module "../../src/engine/engine-types.js" {
+declare module "@gwenjs/schema" {
   interface GwenWasmModules {
     test_module: WebAssembly.Exports;
   }

@@ -43,7 +43,7 @@ interface StartCachedExports extends WebAssembly.Exports {
   gwen_transforms_ptr: () => number;
 }
 
-declare module "../../src/engine/engine-types.js" {
+declare module "@gwenjs/schema" {
   interface GwenWasmModules {
     reader: TransformReaderExports;
     "too-small": TransformReaderExports;

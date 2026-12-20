@@ -91,6 +91,22 @@ export interface GwenProvides extends GwenEngineServices {
 }
 
 /**
+ * Augmentable registry of loaded WASM module names to their export types.
+ * Module authors augment this by hand, the same way as {@link GwenProvides}.
+ * Generation from the registration call is not done here.
+ *
+ * @example
+ * ```typescript
+ * declare module "@gwenjs/schema" {
+ *   interface GwenWasmModules {
+ *     myMod: WebAssembly.Exports & { update(): void }
+ *   }
+ * }
+ * ```
+ */
+export interface GwenWasmModules {}
+
+/**
  * Key of {@link GwenProvides}.
  *
  * Service keys have no naming rule except the reserved prefix

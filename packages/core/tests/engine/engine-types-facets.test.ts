@@ -27,7 +27,11 @@ const FACETS: Readonly<Record<string, readonly string[]>> = {
 const DROPPED_FROM_OLD_PATH: ReadonlySet<string> = new Set(["engine.ts"]);
 
 /** Names declared once in `@gwenjs/schema`; the facet module re-exports them. */
-const DECLARED_IN_SCHEMA: ReadonlySet<string> = new Set(["EngineErrorBus", "EngineFrame"]);
+const DECLARED_IN_SCHEMA: ReadonlySet<string> = new Set([
+  "EngineErrorBus",
+  "EngineFrame",
+  "GwenWasmModules",
+]);
 
 const EXPORT_FROM = /export\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']([^"']+)["']/g;
 

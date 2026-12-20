@@ -27,7 +27,7 @@ const DUPLICATE = "VITE:WASM_MODULE_DUPLICATE";
 const P1_TEXT = [
   HEADER,
   'import type { NavExports as _T0 } from "../../src/plugins/nav-types";',
-  'declare module "@gwenjs/core" {',
+  'declare module "@gwenjs/schema" {',
   "  interface GwenWasmModules {",
   '    "nav": _T0;',
   "  }",
@@ -39,7 +39,7 @@ const P1_TEXT = [
 
 const EMPTY_TEXT = [
   HEADER,
-  'declare module "@gwenjs/core" {',
+  'declare module "@gwenjs/schema" {',
   "  interface GwenWasmModules {}",
   "}",
   "export {};",

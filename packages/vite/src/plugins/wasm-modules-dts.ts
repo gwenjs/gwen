@@ -113,7 +113,7 @@ export function gwenWasmModulesDtsPlugin(options: GwenViteOptions & WasmModulesD
         `import type { ${entry.exported} as _T${index} } from ${JSON.stringify(entry.from)};`,
       );
     });
-    lines.push('declare module "@gwenjs/core" {');
+    lines.push('declare module "@gwenjs/schema" {');
     if (entries.length === 0) {
       lines.push("  interface GwenWasmModules {}");
     } else {
