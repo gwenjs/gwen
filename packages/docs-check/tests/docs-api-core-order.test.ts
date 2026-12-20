@@ -17,8 +17,8 @@ const ROOT_SECTIONS = [
 
 const read = (file: string): string => readFileSync(path.join(repoRoot, file), "utf8");
 
-/** The `###` and `####` headings outside fences, in page order. */
-function headings(file: string): string[] {
+/** The headings of level `from` to 4 outside fences (default `###` and `####`), in page order. */
+function headings(file: string, from = 3): string[] {
   const titles: string[] = [];
   let fence: string | undefined;
   for (const text of read(file).split(/\r?\n/)) {
@@ -29,7 +29,7 @@ function headings(file: string): string[] {
       continue;
     }
     if (fence !== undefined) continue;
-    const title = /^#{3,4}\s+(.+?)\s*$/.exec(text)?.[1];
+    const title = new RegExp(`^#{${from},4}\\s+(.+?)\\s*$`).exec(text)?.[1];
     if (title !== undefined) titles.push(title);
   }
   return titles;
@@ -71,6 +71,19 @@ describe("api core order", () => {
     for (const name of ["defineComponent", "Types", "createLogger", "CoreErrorCodes"]) {
       expect(exported).toContain(name);
     }
+  });
+
+  it("api core order: the FR scene block follows the layout sections as in EN", () => {
+    const all = headings(API_FR, 2);
+    expect({ after: "useTransform3D()", next: all[all.indexOf("useTransform3D()") + 1] }).toEqual({
+      after: "useTransform3D()",
+      next: "Scènes",
+    });
+    expect({
+      after: "redirect(scene, params?)",
+      next: all[all.indexOf("redirect(scene, params?)") + 1],
+    }).toEqual({ after: "redirect(scene, params?)", next: "Utilitaires" });
+    expect(entries(API_FR)).toEqual(entries(API_EN));
   });
 
   it("api core order: FR has no engineContext section", () => {
