@@ -20,6 +20,7 @@ Types shared between plugin and module authors.
 import type { AutoImport, DeepPartial } from '@gwenjs/kit'
 ```
 
+<!-- docs-check: guarded-section -->
 ## Observability composables
 
 `useLogger()` and `usePerfMark()` read the logger of the active scope. `useErrorReporter().report` throws a `GwenError` (code `NAMESPACE:REASON`, optional cause) and writes no log.
@@ -28,7 +29,7 @@ import type { AutoImport, DeepPartial } from '@gwenjs/kit'
 
 Outside any scope, including after an `await` in a plugin `setup()`, it throws `GwenContextError` with code `CORE:OUTSIDE_ENGINE_CONTEXT`. `useErrorReporter()` and `usePerfMark()` throw the same way.
 
-```ts
+```ts check
 import { defineSystem } from '@gwenjs/core/system'
 import { useLogger } from '@gwenjs/kit'
 
@@ -38,6 +39,7 @@ export const mover = defineSystem('Mover', () => {
 })
 ```
 
+<!-- docs-check: guarded-section -->
 ## Build flags and `featureDisabled`
 
 `@gwenjs/schema` declares the build flags once, and `@gwenjs/kit` loads that declaration. A file that imports `@gwenjs/kit` only can read `__GWEN_DEV__` and each engine flag (`__GWEN_SCENES__`, `__GWEN_SCENE_NAV__`, `__GWEN_SCENE_STACK__`, `__GWEN_SCENE_KEEPALIVE__`, `__GWEN_SCENE_GUARDS__`, `__GWEN_SCENE_PRELOAD__`, `__GWEN_SCENE_HISTORY__`, `__GWEN_SIM_HOLD__`, `__GWEN_HIDDEN_HOLD__`). `__GWEN_DEV__` is a `boolean`. An engine flag is `boolean | undefined`. Read it as `typeof __GWEN_X__ !== "undefined" ? __GWEN_X__ : true`.
@@ -46,8 +48,10 @@ A flag a module owns is named by that module, never by kit. The module declares 
 
 `featureDisabled(namespace, feature, what)` returns the `GwenError` to throw when a gated call runs while its feature is off:
 
-```ts
+```ts check
 import { featureDisabled } from "@gwenjs/kit";
+
+declare const timeScaleOn: boolean;
 
 if (!timeScaleOn) throw featureDisabled("AUDIO", "audioTimeScale", "followTimeScale");
 ```
