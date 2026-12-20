@@ -170,6 +170,21 @@ describe("agent-facing files name real exports", () => {
     expect(hookRows).toHaveLength(4);
   });
 
+  it("the app README gets the types from prepare() after setupModules", () => {
+    const readme = read("packages/app/README.md");
+    const intro = readme.slice(0, readme.indexOf("## Public exports"));
+    const usage = intro.slice(
+      intro.indexOf("## Build-time use"),
+      intro.indexOf("## Configuration"),
+    );
+    const setup = usage.indexOf("await app.setupModules(");
+    const prepare = usage.indexOf("await app.prepare(");
+    expect(setup).toBeGreaterThan(-1);
+    expect(prepare).toBeGreaterThan(setup);
+    expect(usage).not.toContain("whole flow");
+    expect(usage).toContain("`prepare()`");
+  });
+
   it("two source comments name no scene router", () => {
     for (const file of ["packages/schema/src/plugin.ts", "packages/app/src/default-modules.ts"]) {
       expect(read(file), file).not.toMatch(/scene router|router modules/i);
