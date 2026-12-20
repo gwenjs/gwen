@@ -170,18 +170,32 @@ assert.equal(engine.timeScale, 1);
 
 ## Composants
 
+<!-- docs-check: guarded-section -->
 ### defineComponent(options)
 
 **Signature:**
-```ts
-// Forme objet (recommandée)
-function defineComponent<T>(options: {
-  name: string;
-  schema: T;
-}): ComponentDef<T>
+```ts check
+import {
+  defineComponent,
+  type ComponentBody,
+  type ComponentDefinition,
+  type ComponentSchema,
+} from "@gwenjs/core";
 
-// Forme factory (schéma dynamique)
-function defineComponent<T>(name: string, factory: () => { schema: T }): ComponentDef<T>
+interface DefineComponentSignature {
+  // Forme objet (recommandée)
+  <const N extends string, S extends ComponentSchema>(config: {
+    name: N;
+    schema: S;
+  }): ComponentDefinition<S, N>;
+  // Forme factory (schéma dynamique)
+  <const N extends string, S extends ComponentSchema>(
+    name: N,
+    factory: () => ComponentBody<S>,
+  ): ComponentDefinition<S, N>;
+}
+
+const check: DefineComponentSignature = defineComponent;
 ```
 
 **Description.** Définit un type de composant SoA (Structure-of-Arrays). Les données sont stockées dans des buffers WASM typés — il n'y a pas de hooks de cycle de vie sur les composants.
@@ -190,52 +204,80 @@ function defineComponent<T>(name: string, factory: () => { schema: T }): Compone
 | Paramètre | Type | Description |
 |---|---|---|
 | `options.name` | `string` | Nom de composant unique |
-| `options.schema` | `T` | Champs et types WASM (`Types.f32`, `Types.i32`, etc.) |
+| `options.schema` | `S` | Champs et types WASM (`Types.f32`, `Types.i32`, etc.) |
 
-**Retourne:** `ComponentDef<T>` — définition à référencer dans les prefabs et requêtes.
+**Retourne:** `ComponentDefinition<S, N>` — définition à référencer dans les prefabs et requêtes.
 
 **Exemple:**
-```ts
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+
 export const Health = defineComponent({
-  name: 'Health',
+  name: "Health",
   schema: {
-    hp:    Types.f32,
+    hp: Types.f32,
     maxHp: Types.f32,
   },
-})
+});
 ```
 
+<!-- docs-check: guarded-section -->
 ### Types
 
 **Signature:**
-```ts
-const Types = {
-  f32: Type,
-  f64: Type,
-  i32: Type,
-  ui32: Type,
-  i8: Type,
-  ui8: Type,
-  i16: Type,
-  ui16: Type
-}
+```ts check
+import { Types } from "@gwenjs/core";
+
+type Listed =
+  | "f32"
+  | "f64"
+  | "i32"
+  | "i64"
+  | "u32"
+  | "u64"
+  | "bool"
+  | "string"
+  | "persistentString"
+  | "vec2"
+  | "vec3"
+  | "vec4"
+  | "quat"
+  | "color"
+  | "entity";
+
+// `true` only when `Types` holds exactly these keys: an extra or a missing key fails to compile.
+type SameKeys = [Exclude<keyof typeof Types, Listed>, Exclude<Listed, keyof typeof Types>] extends [
+  never,
+  never,
+]
+  ? true
+  : false;
+const sameKeys: SameKeys = true;
 ```
 
-**Description.** Constantes de type pour définir des schémas de composants.
+**Description.** Constantes de type pour définir des schémas de composants. Clés : `f32`, `f64`, `i32`, `i64`, `u32`, `u64`, `bool`, `string`, `persistentString`, `vec2`, `vec3`, `vec4`, `quat`, `color`, `entity`.
 
 **Exemple:**
-```ts
-schema: {
-  position: Types.f32,
-  count: Types.i32
-}
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+
+export const Spawner = defineComponent({
+  name: "Spawner",
+  schema: {
+    position: Types.f32,
+    count: Types.i32,
+  },
+});
 ```
 
+<!-- docs-check: guarded-section -->
 ### createLogger(tag, options?)
 
 **Signature:**
-```ts
-function createLogger(tag: string, options?: CreateLoggerOptions): IGwenLogger
+```ts check
+import { createLogger, type CreateLoggerOptions, type IGwenLogger } from "@gwenjs/core";
+
+const check: (tag: string, options?: CreateLoggerOptions) => IGwenLogger = createLogger;
 ```
 
 **Description.** Crée un journal autonome pour `tag`. Le niveau minimum par défaut est `warn` : `debug` et `info` ne sont pas remis. Le provider par défaut écrit sur la console.
@@ -251,25 +293,26 @@ function createLogger(tag: string, options?: CreateLoggerOptions): IGwenLogger
 **Retourne:** `IGwenLogger` — avec des méthodes: `.info()`, `.warn()`, `.error()`, `.debug()`
 
 **Exemple:**
-```ts
-const log = createLogger('Player');
-log.warn('Player spawned');
+```ts check
+import { createLogger } from "@gwenjs/core";
+
+const log = createLogger("Player");
+log.warn("Player spawned");
 ```
 
+<!-- docs-check: guarded-section -->
 ### CoreErrorCodes
 
 **Signature:**
-```ts
-enum CoreErrorCodes {
-  INVALID_COMPONENT = 'INVALID_COMPONENT',
-  INVALID_SYSTEM = 'INVALID_SYSTEM',
-  INVALID_ACTOR = 'INVALID_ACTOR',
-  SCENE_NOT_FOUND = 'SCENE_NOT_FOUND',
-  // ... autres codes d'erreur
-}
+```ts check
+import { CoreErrorCodes } from "@gwenjs/core";
+
+// Each key maps to its code, prefixed with `CORE:`.
+const outside: "CORE:OUTSIDE_ENGINE_CONTEXT" = CoreErrorCodes.OUTSIDE_ENGINE_CONTEXT;
+const hookName: "CORE:HOOK_NAME_INVALID" = CoreErrorCodes.HOOK_NAME_INVALID;
 ```
 
-**Description.** Énumération des codes d'erreur levés par le moteur principal.
+**Description.** Objet des codes d'erreur levés par le moteur principal. Chaque valeur est sa clé préfixée par `CORE:`.
 
 ## Systèmes
 
@@ -376,11 +419,15 @@ export const NudgeEnemies = defineSystem(() => {
 });
 ```
 
+<!-- docs-check: guarded-section -->
 ### useService(key)
 
 **Signature:**
-```ts
-function useService<K extends keyof GwenProvides>(key: K): GwenProvides[K]
+```ts check
+import type { GwenProvides } from "@gwenjs/core";
+import { useService } from "@gwenjs/core/system";
+
+const check: <K extends keyof GwenProvides>(key: K) => GwenProvides[K] = useService;
 ```
 
 **Description.** Retourne un service enregistré par un plugin.
@@ -393,15 +440,32 @@ function useService<K extends keyof GwenProvides>(key: K): GwenProvides[K]
 **Retourne:** `GwenProvides[K]` — l'instance du service.
 
 **Exemple:**
-```ts
-const physics = useService('physics');
+```ts check
+import { defineSystem, useService } from "@gwenjs/core/system";
+
+declare module "@gwenjs/schema" {
+  interface GwenProvides {
+    physics: { gravity: number };
+  }
+}
+
+export const Gravity = defineSystem(() => {
+  const physics = useService("physics");
+  const gravity: number = physics.gravity;
+});
 ```
 
+<!-- docs-check: guarded-section -->
 ### useWasmModule(name)
 
 **Signature:**
-```ts
-function useWasmModule<K extends keyof GwenWasmModules>(name: K): WasmModuleHandle<GwenWasmModules[K]>
+```ts check
+import type { GwenWasmModules, WasmModuleHandle } from "@gwenjs/core";
+import { useWasmModule } from "@gwenjs/core/system";
+
+const check: <K extends keyof GwenWasmModules>(
+  name: K,
+) => WasmModuleHandle<GwenWasmModules[K]> = useWasmModule;
 ```
 
 **Description.** Retourne un module WASM chargé par un plugin.
