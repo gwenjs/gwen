@@ -652,14 +652,26 @@ export const FireSystem = defineSystem(() => {
 });
 ```
 
+<!-- docs-check: guarded-section -->
 #### placeActor(actorDef, options?)
 
 **Signature:**
-```ts
-function placeActor<Props, API>(
+```ts check
+import { placeActor, type ActorDefinition, type PlaceHandle } from "@gwenjs/core/actor";
+
+// Not exported: the shape of PlaceOptions, as the engine defines it.
+interface PlaceOptions<Props> {
+  at?: [number, number] | [number, number, number];
+  rotation?: number;
+  scale?: number | [number, number];
+  parent?: PlaceHandle<unknown>;
+  props?: Props;
+}
+
+const check: <Props, API>(
   actorDef: ActorDefinition<Props, API>,
   options?: PlaceOptions<Props>,
-): PlaceHandle<API>
+) => PlaceHandle<API> = placeActor;
 ```
 
 **Description.** Spawns an actor from inside a `defineLayout()` factory and returns a handle to it. With `useLayout({ chunkSize })` the spawn is recorded and runs later; read the handle after `load()` resolves.
@@ -675,21 +687,46 @@ function placeActor<Props, API>(
 **Throws:** `GwenContextError` `CORE:OUTSIDE_LAYOUT_CONTEXT` when called outside a `defineLayout()` factory.
 
 **Example:**
-```ts
-const GameLayout = defineLayout(() => {
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, defineLayout, definePrefab, placeActor } from "@gwenjs/core/actor";
+
+const Health = defineComponent({ name: "DocsApiPlaceHealth", schema: { hp: Types.f32 } });
+const EnemyPrefab = definePrefab([{ def: Health, defaults: { hp: 100 } }]);
+const EnemyActor = defineActor(EnemyPrefab, (props: { hp: number }) => ({ hp: props.hp }));
+
+export const GameLayout = defineLayout(() => {
   const enemy = placeActor(EnemyActor, { at: [100, 50], props: { hp: 50 } });
   return { enemy };
 });
 ```
 
+<!-- docs-check: guarded-section -->
 #### placePrefab(prefabDef, options?)
 
 **Signature:**
-```ts
-function placePrefab<E extends readonly ComponentDef[]>(
+```ts check
+import {
+  placePrefab,
+  type PlaceHandle,
+  type PrefabDefinition,
+  type PrefabOverrides,
+} from "@gwenjs/core/actor";
+import type { ComponentDef } from "@gwenjs/core/system";
+
+// Not exported: the shape of PlaceOptions, as the engine defines it.
+interface PlaceOptions<Props> {
+  at?: [number, number] | [number, number, number];
+  rotation?: number;
+  scale?: number | [number, number];
+  parent?: PlaceHandle<unknown>;
+  props?: Props;
+}
+
+const check: <E extends readonly ComponentDef[]>(
   prefabDef: PrefabDefinition<E>,
   options?: PlaceOptions<PrefabOverrides<E>>,
-): PlaceHandle<void>
+) => PlaceHandle<void> = placePrefab;
 ```
 
 **Description.** Spawns a prefab entity from inside a `defineLayout()` factory. `options.props` overrides the prefab's component values.
@@ -698,50 +735,85 @@ function placePrefab<E extends readonly ComponentDef[]>(
 
 **Throws:** `GwenContextError` `CORE:OUTSIDE_LAYOUT_CONTEXT` when called outside a `defineLayout()` factory.
 
-#### placeGroup(actors)
+<!-- docs-check: guarded-section -->
+#### placeGroup(options?)
 
 **Signature:**
-```ts
-function placeGroup(actors: (ActorDef | () => ActorDef)[]): Entity[]
+```ts check
+import { placeGroup, type PlaceHandle } from "@gwenjs/core/actor";
+
+// Not exported: the shape of PlaceOptions, as the engine defines it.
+interface PlaceOptions<Props> {
+  at?: [number, number] | [number, number, number];
+  rotation?: number;
+  scale?: number | [number, number];
+  parent?: PlaceHandle<unknown>;
+  props?: Props;
+}
+
+const check: (options?: Omit<PlaceOptions<unknown>, "props">) => PlaceHandle<void> = placeGroup;
 ```
 
-**Description.** Spawns multiple actors at once.
+**Description.** Spawns a transform-only group from inside a `defineLayout()` factory: a virtual anchor with no visual representation. The engine signature is `placeGroup(options?: Omit<PlaceOptions<unknown>, "props">): PlaceHandle<void>`.
 
 **Parameters:**
 | Param | Type | Description |
 |---|---|---|
-| actors | `array` | Array of actor definitions or factories |
+| options | `Omit<PlaceOptions<unknown>, "props">` | Optional. `at`, `rotation`, `scale` and `parent`, as for `placeActor`. A group has no `props` |
 
-**Returns:** `Entity[]` — array of spawned entities.
+**Returns:** `PlaceHandle<void>` — `entityId`, `api` (`void` for a group), `moveTo(pos)` and `despawn()`.
+
+**Throws:** `GwenContextError` `CORE:OUTSIDE_LAYOUT_CONTEXT` when called outside a `defineLayout()` factory.
 
 ### Prefabs
 
+<!-- docs-check: guarded-section -->
 #### definePrefab(components, options?)
 
 **Signature:**
-```ts
-function definePrefab(
-  components: PrefabEntries<E>,
-  options?: { readonly extensions?: Readonly<Partial<GwenPrefabExtensions>> },
-): PrefabDefinition<E>
+```ts check
+import { definePrefab, type PrefabDefinition } from "@gwenjs/core/actor";
+import type { ComponentDef } from "@gwenjs/core/system";
+
+// The engine signature is generic over the entries: this instantiates it with one component.
+type Extensions = NonNullable<Parameters<typeof definePrefab>[1]>;
+
+const check: (
+  entries: readonly [ComponentDef],
+  options?: Extensions,
+) => PrefabDefinition<readonly [ComponentDef]> = definePrefab;
 ```
 
-**Description.** Defines a reusable entity template (prefab) with predefined components and default values. `options.extensions` is carried into `prefab:instantiate`.
+**Description.** Defines a reusable entity template (prefab) with predefined components and default values. Each entry is a bare component, a `{ def, defaults }` slot, or another prefab. `options.extensions` is carried into `prefab:instantiate`.
 
 **Parameters:**
 | Param | Type | Description |
 |---|---|---|
-| components | `PrefabEntries<E>` | List of components with their default values |
+| entries | `readonly unknown[]` | Bare components, `{ def, defaults }` slots, or prefabs, in order |
 | options | `{ extensions? }` | Optional plugin extensions stored on the prefab |
 
-**Returns:** `PrefabDefinition<E>` — prefab definition.
+**Returns:** `PrefabDefinition` — prefab definition.
+
+**Throws:** `GwenError` `CORE:INVALID_COMPONENT_TYPE` when an entry is not a component, a `{ def, defaults }` slot, or a prefab.
 
 **Example:**
-```ts
-const BulletPrefab = definePrefab([
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { definePrefab } from "@gwenjs/core/actor";
+
+const Transform = defineComponent({
+  name: "DocsApiPrefabTransform",
+  schema: { x: Types.f32, y: Types.f32 },
+});
+const Velocity = defineComponent({
+  name: "DocsApiPrefabVelocity",
+  schema: { x: Types.f32, y: Types.f32 },
+});
+
+export const BulletPrefab = definePrefab([
   { def: Transform, defaults: { x: 0, y: 0 } },
-  { def: Velocity,  defaults: { x: 0, y: 0 } },
-])
+  { def: Velocity, defaults: { x: 0, y: 0 } },
+]);
 ```
 
 ### Lifecycle Hooks
