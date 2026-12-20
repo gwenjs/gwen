@@ -95,18 +95,18 @@ An **entity** is a `bigint` ID that groups related components together. There's 
 
 A **component** is a typed data structure holding pure data — no logic, no methods.
 
-```ts
-import { defineComponent, Types } from '@gwenjs/core'
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
 
 export const Position = defineComponent({
-  name: 'Position',
+  name: "Position",
   schema: { x: Types.f32, y: Types.f32 },
-})
+});
 
 export const Health = defineComponent({
-  name: 'Health',
+  name: "Health",
   schema: { current: Types.i32, max: Types.i32 },
-})
+});
 ```
 
 Multiple components attach to the same entity to describe it. A player might have `Position`, `Health`, `Velocity`, and `PlayerTag`.

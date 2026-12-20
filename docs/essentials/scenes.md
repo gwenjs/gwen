@@ -23,17 +23,26 @@ This is the most important concept in GWEN: the `defineScene` factory runs **onc
 
 `onEnter` and `onExit` are the *runtime phase* — they run on every navigation.
 
-```ts
-export const GameScene = defineScene('game', () => {
+```ts check
+import { type ActorDefinition, useActor } from "@gwenjs/core/actor";
+import { defineScene, onEnter, onExit, useSystem } from "@gwenjs/core/scene";
+import { defineSystem } from "@gwenjs/core/system";
 
+declare const PlayerActor: ActorDefinition<{ x: number; y: number }, void>;
+const MovementSystem = defineSystem("MovementSystem", () => {});
+
+export const GameScene = defineScene("game", () => {
   // ── Setup phase (once at bootstrap) ──────────────────────────────
-  const player = useActor(PlayerActor)        // registered — actor does not exist yet
-  const move   = useSystem(MovementSystem())  // registered — system does not tick yet
+  const player = useActor(PlayerActor); // registered — actor does not exist yet
+  const move = useSystem(MovementSystem()); // registered — system does not tick yet
+  void move;
 
   // ── Runtime phase (on every navigation) ──────────────────────────
-  onEnter(() => player.spawnOnce({ x: 400, y: 530 }))  // now it spawns
-  onExit(() => player.despawnAll())                      // now it cleans up
-})
+  onEnter(() => {
+    player.spawnOnce({ x: 400, y: 530 }); // now it spawns
+  });
+  onExit(() => player.despawnAll()); // now it cleans up
+});
 ```
 
 The handles captured in setup (`player`, `move`) are available as closures in the runtime callbacks. This declare-then-use pattern is consistent across scenes, actors, systems, and layouts.
@@ -78,27 +87,32 @@ export const GameScene = defineScene("game", () => {
 
 Use `useActor(def)` in the factory body to register an actor and get a spawn handle:
 
-```ts
-import { PlayerActor } from './actors/player'
-import { EnemyActor }  from './actors/enemy'
+```ts check
+import { type ActorDefinition, useActor } from "@gwenjs/core/actor";
+import { defineScene, onEnter, onExit, useSystem } from "@gwenjs/core/scene";
+import { defineSystem } from "@gwenjs/core/system";
 
-export const GameScene = defineScene('game', () => {
-  useSystem(MovementSystem())
+declare const PlayerActor: ActorDefinition<{ x: number; y: number }, void>;
+declare const EnemyActor: ActorDefinition<{ x: number; y: number }, void>;
+const MovementSystem = defineSystem("MovementSystem", () => {});
 
-  const player = useActor(PlayerActor)
-  const enemy  = useActor(EnemyActor)
+export const GameScene = defineScene("game", () => {
+  useSystem(MovementSystem());
+
+  const player = useActor(PlayerActor);
+  const enemy = useActor(EnemyActor);
 
   onEnter(() => {
-    player.spawnOnce({ x: 400, y: 530 })
-    enemy.spawn({ x: 100, y: 100 })
-    enemy.spawn({ x: 700, y: 100 })
-  })
+    player.spawnOnce({ x: 400, y: 530 });
+    enemy.spawn({ x: 100, y: 100 });
+    enemy.spawn({ x: 700, y: 100 });
+  });
 
   onExit(() => {
-    player.despawnAll()
-    enemy.despawnAll()
-  })
-})
+    player.despawnAll();
+    enemy.despawnAll();
+  });
+});
 ```
 
 See [Actors](/essentials/actors) for the full `ActorHandle` API.
@@ -107,18 +121,31 @@ See [Actors](/essentials/actors) for the full `ActorHandle` API.
 
 `useSystem()` returns a `SystemHandle` you can use to pause and resume systems during the scene:
 
-```ts
-export const GameScene = defineScene('game', () => {
-  const player = useActor(PlayerActor)
-  const combat = useSystem(CombatSystem(player))
+```ts check
+import { type ActorDefinition, useActor } from "@gwenjs/core/actor";
+import { defineScene, onEnter, onExit, useSystem } from "@gwenjs/core/scene";
+import { defineSystem } from "@gwenjs/core/system";
 
-  onEnter(() => player.spawnOnce({ x: 400, y: 530 }))
-  onExit(() => player.despawnAll())
+type Player = { takeDamage(n: number): void };
+declare const PlayerActor: ActorDefinition<{ x: number; y: number }, Player>;
+const CombatSystem = defineSystem("CombatSystem", (target: Player) => {
+  void target;
+});
+
+export const GameScene = defineScene("game", () => {
+  const player = useActor(PlayerActor);
+  const combat = useSystem(CombatSystem(player));
+
+  onEnter(() => {
+    player.spawnOnce({ x: 400, y: 530 });
+  });
+  onExit(() => player.despawnAll());
 
   // During a cutscene — called from a hook or another system:
   // combat.pause()
   // combat.resume()
-})
+  void combat;
+});
 ```
 
 | | |
@@ -136,16 +163,21 @@ If a scene overlay pauses the underlying scene, systems are automatically scene-
 
 Use `onTransitionExit` and `onTransitionEnter` to play animations around scene changes. Both callbacks are awaited before the engine proceeds.
 
-```ts
-export const GameScene = defineScene('game', () => {
-  onTransitionExit(async ({ from, to }) => {
-    await fadeOut(300)   // awaited before onExit
-  })
+```ts check
+import { defineScene, onTransitionEnter, onTransitionExit } from "@gwenjs/core/scene";
 
-  onTransitionEnter(async ({ from, to }) => {
-    await fadeIn(300)    // awaited after onEnter
-  })
-})
+declare function fadeOut(ms: number): Promise<void>;
+declare function fadeIn(ms: number): Promise<void>;
+
+export const GameScene = defineScene("game", () => {
+  onTransitionExit(async () => {
+    await fadeOut(300); // awaited before onExit
+  });
+
+  onTransitionEnter(async () => {
+    await fadeIn(300); // awaited after onEnter
+  });
+});
 ```
 
 ## Params, info and options

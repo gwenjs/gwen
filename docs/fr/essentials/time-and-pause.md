@@ -97,8 +97,10 @@ Quand l'onglet est caché, le moteur tient la simulation avec la raison `hidden`
 
 Pour s'en passer sur tout le build, mettez `features.hiddenHold: false` dans `gwen.config.ts`. Mettez `engine.time.pauseWhenHidden = false` pour garder la simulation active à l'exécution.
 
-```ts
+```ts check
 // gwen.config.ts
+import { defineConfig } from "@gwenjs/app";
+
 export default defineConfig({
   features: { hiddenHold: false },
 });
