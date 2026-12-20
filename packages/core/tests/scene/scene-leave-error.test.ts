@@ -168,6 +168,34 @@ describe("a failed leave", () => {
     });
   });
 
+  it("close: a gate that throws on an overlay rejects and the overlay is dropped", async () => {
+    const engine = await boot();
+    const bus = busOf(engine);
+    const left = leavesOf(engine);
+    await startScenes(
+      engine,
+      manifestOf(
+        defineScene("N9A", () => {}),
+        defineScene("N9M", () => {}, { overlay: "modal" }),
+      ),
+      "N9A",
+    );
+    const navigator = navigatorOf(engine);
+    await navigator.push("N9M");
+    engine.hooks.hook("scene:beforeLeave", () => {
+      throw new Error("gate");
+    });
+
+    const result = await settle(navigator.close("N9M"));
+
+    expect({ result, stack: navigator.stack, bus, left }).toEqual({
+      result: { rejected: "gate" },
+      stack: ["N9A"],
+      bus: [],
+      left: [],
+    });
+  });
+
   it("replace closes every overlay although each cleanup throws", async () => {
     const engine = await boot();
     const bus = busOf(engine);
