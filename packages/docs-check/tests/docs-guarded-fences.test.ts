@@ -93,6 +93,22 @@ describe("guarded essentials fences", () => {
     ]);
   });
 
+  it("layouts: the scene examples read layout.refs only inside onEnter, after load()", () => {
+    const layoutPages = [...EN, ...FR].filter((page) => path.basename(page.file) === "layouts.md");
+    const scenes = tsFences(layoutPages).filter((fence) => fence.code.includes("defineScene("));
+    expect(scenes).toHaveLength(4);
+    for (const fence of scenes) {
+      const where = `${fence.file}:${fence.line}`;
+      const enter = fence.code.indexOf("onEnter(");
+      const exit = fence.code.indexOf("onExit(");
+      const outside = fence.code.slice(0, enter) + fence.code.slice(exit);
+      expect({ where, readsRefsOutsideOnEnter: outside.includes(".refs") }).toEqual({
+        where,
+        readsRefsOutsideOnEnter: false,
+      });
+    }
+  });
+
   it("actors: FR holds the same ts fence tag sequence as EN", () => {
     const tags = (root: string): Fence["tag"][] => {
       const file = `${root}/essentials/actors.md`;
