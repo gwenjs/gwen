@@ -7,35 +7,20 @@ import { checkFences } from "../src/snippets.js";
 const EN_FILE = "docs/api/renderer-core.md";
 const FR_FILE = "docs/fr/api/renderer-core.md";
 const FILES = [EN_FILE, FR_FILE];
-const MARKER = "<!-- docs-check: guarded-section -->";
+const SECTION_MARKER = "<!-- docs-check: guarded-section -->";
 const PAGE_MARKER = "<!-- docs-check: guarded -->";
-const FENCES_PER_PAGE = 21;
-/** Guarded fences per marker: defineRendererService, RenderHostPlugin, camera, error codes, testing. */
-const FENCES_PER_MARKER = [2, 3, 14, 1, 1];
-/** What the heading after each marker names, EN then FR, in page order. */
-const HEADINGS: Record<string, string[]> = {
-  [EN_FILE]: [
-    "defineRendererService",
-    "RenderHostPlugin",
-    "Camera and viewport",
-    "Error codes",
-    "Testing utilities",
-  ],
-  [FR_FILE]: [
-    "defineRendererService",
-    "RenderHostPlugin",
-    "Caméra et viewports",
-    "Codes d'erreur",
-    "Utilitaires de test",
-  ],
-};
-/** Untagged `ts` fences left for part 2b. */
-const UNTAGGED: Record<string, number> = { [EN_FILE]: 8, [FR_FILE]: 6 };
-/** The headings of the sections left for part 2b, still on the pages. */
-const LEFT_HEADINGS: Record<string, string[]> = {
-  [EN_FILE]: ["## Constants", "## Interfaces", "## Screen utilities"],
-  [FR_FILE]: ["## Interfaces", "## Utilitaires écran", "## Stats (dev uniquement)"],
-};
+const FENCES_PER_PAGE = 29;
+/** Names that left the pages with `screenToRay` and `screenToWorld`: they are not exported. */
+const DROPPED = [
+  "screenToWorld",
+  "screenToRay",
+  "ScreenToWorldPerspectiveError",
+  "#screentoray",
+  "## Screen utilities",
+  "## Utilitaires écran",
+  "| `UNAVAILABLE_CAMERA` |",
+  "| `SCREEN_TO_WORLD_PERSPECTIVE` |",
+];
 
 const PAGES = guardedPagesOnDisk().filter((page) => FILES.includes(page.file));
 
@@ -63,75 +48,99 @@ function mutated(file: string, from: string, to: string): GuidePage[] {
   );
 }
 
-/** 1-based lines of the section markers of `file`. */
-function markerLines(file: string): number[] {
+/** The trimmed lines of `file` equal to `marker`, as 1-based line numbers. */
+function markerLines(file: string, marker: string): number[] {
   return page(file)
     .markdown.split("\n")
-    .flatMap((text, index) => (text.trim() === MARKER ? [index + 1] : []));
+    .flatMap((text, index) => (text.trim() === marker ? [index + 1] : []));
 }
 
-/** The first non-blank line after each section marker of `file`. */
-function headingsAfterMarkers(file: string): string[] {
-  const lines = page(file).markdown.split("\n");
-  return markerLines(file).map((line) => {
-    let cursor = line;
-    while ((lines[cursor] ?? "").trim() === "") cursor += 1;
-    return lines[cursor] ?? "";
-  });
-}
+/** Drifts that must fail the check on both pages: each edits the guarded fence of one name. */
+const DRIFTS: { name: string; from: string; to: string }[] = [
+  // intro: the import of the version constant
+  {
+    name: "intro",
+    from: "import { RENDERER_CONTRACT_VERSION } from '@gwenjs/schema'",
+    to: "import { RENDERER_CONTRACT_VERSIONS } from '@gwenjs/schema'",
+  },
+  // constant: the value
+  {
+    name: "RENDERER_CONTRACT_VERSION",
+    from: "export declare const RENDERER_CONTRACT_VERSION: 2",
+    to: "export declare const RENDERER_CONTRACT_VERSION: 3",
+  },
+  // RendererService: a member type, then an optional member
+  {
+    name: "RendererService contractVersion",
+    from: "readonly contractVersion: number",
+    to: "readonly contractVersion: string",
+  },
+  { name: "RendererService kind", from: "readonly kind?: RendererKind", to: "" },
+  // LayerDef: an optional member removed
+  { name: "LayerDef scope", from: "scope?: 'viewport' | 'global'", to: "" },
+  // RendererKind: a union member
+  {
+    name: "RendererKind",
+    from: "type RendererKind = 'layers' | 'surface'",
+    to: "type RendererKind = 'layers'",
+  },
+  // RenderView: a union member
+  {
+    name: "RenderView eye",
+    from: "eye: 'left' | 'right' | 'none'",
+    to: "eye: 'left' | 'right'",
+  },
+  // writeCameraViews: the return type
+  { name: "writeCameraViews", from: "out: RenderView[]): number", to: "out: RenderView[]): void" },
+  // Stats: a member read
+  {
+    name: "Stats",
+    from: "const totalDrawCalls: number = stats.totalDrawCalls",
+    to: "const totalDrawCalls: number = stats.totalDraws",
+  },
+];
 
-/** The number of guarded fences under each marker of `file`, in page order. */
-function fencesPerMarker(file: string): number[] {
-  const lines = markerLines(file);
-  const counts = lines.map(() => 0);
-  for (const fence of fencesOf(PAGES, file)) {
-    const index = lines.filter((line) => line < fence.line).length - 1;
-    if (index >= 0) counts[index] = (counts[index] ?? 0) + 1;
-  }
-  return counts;
-}
-
-describe("guarded renderer-core function sections", () => {
-  it("the renderer-core pages carry five section markers in page order", () => {
+describe("guarded renderer-core pages", () => {
+  it("the renderer-core pages carry one page marker and no section marker", () => {
     for (const file of FILES) {
-      const markdown = page(file).markdown;
-      expect({ file, markers: markerLines(file).length }).toEqual({ file, markers: 5 });
-      expect({ file, pageMarkers: markdown.split(PAGE_MARKER).length - 1 }).toEqual({
+      expect({
         file,
-        pageMarkers: 0,
-      });
-      const headings = headingsAfterMarkers(file);
-      HEADINGS[file]?.forEach((name, index) => {
-        expect({ file, index, heading: headings[index]?.includes(name) }).toEqual({
-          file,
-          index,
-          heading: true,
-        });
-      });
+        page: markerLines(file, PAGE_MARKER).length,
+        section: markerLines(file, SECTION_MARKER).length,
+      }).toEqual({ file, page: 1, section: 0 });
     }
     expect(collectGuarded(PAGES).problems).toEqual([]);
   });
 
-  it("the renderer-core pages hold 21 check fences with equal EN and FR sequences", () => {
+  it("the renderer-core pages hold 29 check fences with equal EN and FR sequences", () => {
+    const tags = (file: string): (Fence["tag"] | undefined)[] =>
+      fencesOf(PAGES, file).map((fence) => fence.tag);
     for (const file of FILES) {
-      const fences = fencesOf(PAGES, file);
-      expect({ file, fences: fences.length }).toEqual({ file, fences: FENCES_PER_PAGE });
-      expect({ file, perMarker: fencesPerMarker(file) }).toEqual({
-        file,
-        perMarker: FENCES_PER_MARKER,
-      });
-      expect({ file, tags: fences.map((fence) => fence.tag) }).toEqual({
+      expect({ file, tags: tags(file) }).toEqual({
         file,
         tags: Array.from({ length: FENCES_PER_PAGE }, () => "check"),
       });
+      const untagged = extractFences(page(file).markdown, file).filter(
+        (fence) => fence.language === "ts" && fence.tag === null,
+      );
+      expect({ file, untagged: untagged.length }).toEqual({ file, untagged: 0 });
     }
+    expect(tags(FR_FILE)).toEqual(tags(EN_FILE));
     expect(collectGuarded(PAGES).problems).toEqual([]);
   });
 
-  it("the 21 guarded renderer-core fences compile", () => {
+  it("the 29 guarded renderer-core fences compile", () => {
     for (const file of FILES) {
       expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
       expect(failuresOf(PAGES, file)).toEqual([]);
+    }
+  });
+
+  it("the renderer-core pages no longer document screenToWorld or screenToRay", () => {
+    for (const file of FILES) {
+      const markdown = page(file).markdown;
+      const present = DROPPED.filter((name) => markdown.includes(name));
+      expect({ file, present }).toEqual({ file, present: [] });
     }
   });
 
@@ -169,18 +178,16 @@ describe("guarded renderer-core function sections", () => {
     }
   });
 
-  it("the sections left for part 2b stay unguarded", () => {
+  it("a drift in the intro, constants, interfaces or stats fences fails the check", () => {
     for (const file of FILES) {
-      const markdown = page(file).markdown;
-      const untagged = extractFences(markdown, file).filter(
-        (fence) => fence.language === "ts" && fence.tag === null,
-      );
-      expect({ file, untagged: untagged.length }).toEqual({ file, untagged: UNTAGGED[file] });
-      for (const heading of LEFT_HEADINGS[file] ?? []) {
-        expect({ file, heading, present: markdown.includes(`\n${heading}\n`) }).toEqual({
+      expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
+      expect(failuresOf(PAGES, file)).toEqual([]);
+      for (const drift of DRIFTS) {
+        const failures = failuresOf(mutated(file, drift.from, drift.to), file);
+        expect({ file, drift: drift.name, failed: failures.length > 0 }).toEqual({
           file,
-          heading,
-          present: true,
+          drift: drift.name,
+          failed: true,
         });
       }
     }
