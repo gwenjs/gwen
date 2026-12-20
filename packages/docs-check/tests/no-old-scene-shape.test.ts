@@ -6,10 +6,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-// This file spells the names on purpose, and so does the type test that proves they are gone.
+// This file spells the names on purpose, and so do the two tests that prove they are gone.
 const OWN = new Set([
   "packages/docs-check/tests/no-old-scene-shape.test.ts",
   "packages/core/tests/types/define-scene-data.test-d.ts",
+  "packages/core/tests/scene/define-scene-exports.test.ts",
 ]);
 const BINARY = /\.(wasm|png|jpe?g|gif|webp|ico|woff2?|ttf|node|gz|zip)$/;
 // `GwenSceneRegistry` is another type: `\b` does not split inside a word, so the lookbehind does.
