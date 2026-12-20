@@ -78,7 +78,7 @@ export default defineGwenModule({
 
 ### Module avec options
 
-Les modules peuvent accepter des options typées via la configuration :
+`defineGwenModule<Options>` déclare le type des options, une seule fois. L'utilisateur les passe dans l'appel du module ; aucune interface de config n'est augmentée.
 
 ```ts
 interface MyModuleOptions {
@@ -102,14 +102,14 @@ export default defineGwenModule<MyModuleOptions>({
 })
 ```
 
-Enregistrez dans `gwen.config.ts` :
+Importez le module et appelez-le dans `gwen.config.ts` :
 
 ```ts
 import { defineConfig } from '@gwenjs/app'
+import myModule from '@my-scope/my-module/module'
 
 export default defineConfig({
-  modules: ['@my-scope/my-module'],
-  myModule: { debug: true, apiUrl: 'https://dev.api.example.com' },
+  modules: [myModule({ debug: true, apiUrl: 'https://dev.api.example.com' })],
 })
 ```
 
@@ -170,7 +170,7 @@ Un fichier local qui exporte un objet simple, et non le résultat de `defineGwen
 
 ### Recevoir des options de `gwen.config.ts`
 
-Définissez `meta.configKey` pour recevoir des options depuis la clé de premier niveau correspondante. Augmentez `GwenModuleOptions` dans le même fichier pour l'auto-complétion TypeScript :
+Un module local n'est pas importé : il n'a pas d'appel. Définissez `meta.configKey` pour recevoir des options depuis la clé de premier niveau correspondante. `defineGwenModule<ScoreOptions>` déclare le type de ces options ; aucune interface de config n'est augmentée :
 
 ```ts
 // src/modules/score.ts
@@ -180,12 +180,6 @@ import { definePlugin } from '@gwenjs/kit/plugin'
 interface ScoreOptions {
   initialScore?: number
   maxScore?: number
-}
-
-declare module '@gwenjs/schema' {
-  interface GwenModuleOptions {
-    score?: ScoreOptions
-  }
 }
 
 declare module '@gwenjs/schema' {
@@ -227,12 +221,12 @@ Les modules locaux sont auto-découverts — aucune entrée `modules:` n'est né
 import { defineConfig } from '@gwenjs/app'
 
 export default defineConfig({
-  score: { initialScore: 0, maxScore: 9999 }, // entièrement typé
+  score: { initialScore: 0, maxScore: 9999 },
 })
 ```
 
 ::: tip Pas de `@ts-expect-error` pour les modules locaux
-Augmentez `@gwenjs/schema`, pas `@gwenjs/app`. Ajoutez `@gwenjs/schema` aux dépendances de votre projet pour qu'il soit résolu depuis votre projet ; l'augmentation `declare module "@gwenjs/schema"` fonctionne alors sans commentaire de suppression.
+Pour `GwenProvides`, augmentez `@gwenjs/schema`, pas `@gwenjs/app`. Ajoutez `@gwenjs/schema` aux dépendances de votre projet pour qu'il soit résolu depuis votre projet ; l'augmentation `declare module "@gwenjs/schema"` fonctionne alors sans commentaire de suppression.
 :::
 
 `defaults` est fusionné sous la section de `gwen.config.ts`. `validate?` lit cette section fusionnée et retourne `GwenConfigIssue[]`. Le `path` de chaque issue est relatif à la section. Une liste vide l'accepte (`packages/schema/src/module.ts:293-300`).
@@ -488,10 +482,10 @@ Enregistrez le module dans `gwen.config.ts`. Un paquet de module npm doit export
 
 ```ts
 import { defineConfig } from '@gwenjs/app'
+import score from '@my-scope/score/module'
 
 export default defineConfig({
-  modules: ['@my-scope/score'],
-  score: { initialScore: 0, maxScore: 9999 },
+  modules: [score({ initialScore: 0, maxScore: 9999 })],
 })
 ```
 

@@ -53,8 +53,11 @@ requise pour les jeux navigateur :
 
 ```ts
 // gwen.config.ts — rien à faire
+import camera2d from '@gwenjs/camera2d/module'
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
-  modules: ['@gwenjs/camera2d', '@gwenjs/renderer-html'],
+  modules: [camera2d(), rendererHtml()],
 })
 ```
 

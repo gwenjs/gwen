@@ -29,12 +29,13 @@ export default defineConfig({
 
 ### Debug de module
 
-Les modules individuels peuvent aussi exposer leur propre option `debug`. Définissez-la à la clé de configuration top-level du module :
+Les modules individuels peuvent aussi exposer leur propre option `debug`. Passez-la dans l'appel du module :
 
 ```typescript
+import physics2d from '@gwenjs/physics2d/module'
+
 export default defineConfig({
-  modules: ['@gwenjs/physics2d'],
-  physics2d: { debug: true },
+  modules: [physics2d({ debug: true })],
 })
 ```
 
@@ -46,9 +47,10 @@ Activez le mode debug dans votre configuration du moteur :
 
 ```ts
 // gwen.config.ts
+import physics2d from '@gwenjs/physics2d/module'
+
 export default defineConfig({
-  modules: ['@gwenjs/physics2d'],
-  physics2d: { debug: true },
+  modules: [physics2d({ debug: true })],
 })
 ```
 
