@@ -183,7 +183,9 @@ function isActor(value: unknown): value is AnyActor {
 }
 
 function isScene(value: unknown): value is SceneFactory {
-  return typeof value === "function" && "sceneName" in value && typeof value.sceneName === "string";
+  return (
+    isRecord(value) && typeof value.sceneName === "string" && typeof value.factory === "function"
+  );
 }
 
 function isZone(value: unknown): value is ZoneDefinition<unknown> {

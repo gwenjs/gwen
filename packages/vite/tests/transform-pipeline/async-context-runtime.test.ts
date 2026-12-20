@@ -255,7 +255,14 @@ interface NavigationModule {
 }
 
 function isSceneFactoryValue(value: unknown): value is SceneFactory {
-  return typeof value === "function";
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "sceneName" in value &&
+    typeof value.sceneName === "string" &&
+    "factory" in value &&
+    typeof value.factory === "function"
+  );
 }
 
 function readNavigationModule(moduleValue: unknown): NavigationModule {
