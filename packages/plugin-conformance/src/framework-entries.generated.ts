@@ -893,6 +893,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "GwenUIExtensions",
     "GwenUserHookName",
     "GwenWasmError",
+    "GwenWasmModules",
     "GwenZoneArea",
     "GwenZoneEvent",
     "GwenZoneFocus",

@@ -145,6 +145,7 @@
       "GwenUIExtensions",
       "GwenUserHookName",
       "GwenWasmError",
+      "GwenWasmModules",
       "GwenZoneArea",
       "GwenZoneEvent",
       "GwenZoneFocus",

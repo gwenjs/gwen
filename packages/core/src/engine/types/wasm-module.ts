@@ -1,5 +1,7 @@
 import type { WasmRegionView, WasmRingBuffer } from "../wasm-module-handle";
 
+export type { GwenWasmModules } from "@gwenjs/schema";
+
 /**
  * Options for loading a community WASM module via {@link GwenEngine.loadWasmModule}.
  * Pass exactly one of `url`, `bytes` or `module`.
@@ -66,8 +68,8 @@ export interface WasmModuleOptions<Exports extends WebAssembly.Exports = WebAsse
  *
  * @example
  * ```typescript
- * // Declare 'myMod' once, by augmenting the interface that `@gwenjs/core` exports:
- * declare module "@gwenjs/core" {
+ * // Declare 'myMod' once, by augmenting the interface that `@gwenjs/schema` exports:
+ * declare module "@gwenjs/schema" {
  *   interface GwenWasmModules {
  *     myMod: WebAssembly.Exports & { update(): void }
  *   }
@@ -111,10 +113,3 @@ export interface WasmModuleHandle<Exports extends WebAssembly.Exports = WebAssem
    */
   channel(channelName: string): WasmRingBuffer;
 }
-
-/**
- * Augmentable registry of loaded WASM module names to their export types.
- * Module authors augment this by hand, the same way as {@link GwenProvides}.
- * Generation from the registration call is not done here.
- */
-export interface GwenWasmModules {}

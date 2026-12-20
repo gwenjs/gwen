@@ -866,7 +866,7 @@ const handle = await engine.loadWasmModule({ name: 'my-physics', bytes: await re
 
 ### Noms typés {#typed-names}
 
-Le plugin Vite `gwen:wasm-modules-dts` lit les appels `loadWasmModule` de votre source et écrit `.gwen/types/wasm-modules.d.ts`. Ce fichier augmente `GwenWasmModules` de `@gwenjs/core` : `engine.getWasmModule('nav')` et `useWasmModule('nav')` sont typés sans entrée écrite à la main, et un nom absent de la liste est une erreur de type.
+Le plugin Vite `gwen:wasm-modules-dts` lit les appels `loadWasmModule` de votre source et écrit `.gwen/types/wasm-modules.d.ts`. Ce fichier augmente `GwenWasmModules` de `@gwenjs/schema` : `engine.getWasmModule('nav')` et `useWasmModule('nav')` sont typés sans entrée écrite à la main, et un nom absent de la liste est une erreur de type.
 
 ```typescript
 import type { NavExports } from './nav-types'

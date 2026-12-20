@@ -5,7 +5,7 @@ import { WasmBridgeImpl } from "../src/bridge/wasm-bridge.js";
 import { SharedMemoryManager } from "../src/bridge/shared-memory";
 import { activateTestWasm } from "./helpers/activate-test-wasm";
 
-declare module "../src/engine/engine-types.js" {
+declare module "@gwenjs/schema" {
   interface GwenWasmModules {
     g: WebAssembly.Exports;
     nope: WebAssembly.Exports;

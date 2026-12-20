@@ -42,7 +42,7 @@ function expectRunnerError(
   expect(caught.message).toBe(moduleMessage(code, what, composable, hint));
 }
 
-declare module "../../src/engine/engine-types.js" {
+declare module "@gwenjs/schema" {
   interface GwenWasmModules {
     absent: WebAssembly.Exports;
     audio: WebAssembly.Exports;

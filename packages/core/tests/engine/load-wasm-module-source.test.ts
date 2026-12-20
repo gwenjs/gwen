@@ -18,7 +18,7 @@ import { GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../src/errors.generated.js";
 import { createRealEngine } from "../../src/testing/create-real-engine.js";
 
-declare module "../../src/engine/engine-types.js" {
+declare module "@gwenjs/schema" {
   interface GwenWasmModules {
     b: WebAssembly.Exports;
     m: WebAssembly.Exports;
