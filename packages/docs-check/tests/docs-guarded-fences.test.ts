@@ -55,15 +55,11 @@ interface GuardReport {
 
 /** What the guard reports for `pages`: marker problems and the compile failures of the guarded fences. */
 function guardReport(pages: readonly GuidePage[]): GuardReport {
-  const marked = collectGuarded(pages).pages;
-  const whole = pages.filter((page) => marked.includes(page.file));
-  const fences = tsFences(whole);
+  const found = collectGuarded(pages);
   return {
-    problems: guideFenceProblems(whole, []),
-    failures: checkFences(fences.filter((fence) => fence.tag === "check")).map(
-      (failure) => failure.message,
-    ),
-    fences,
+    problems: found.problems,
+    failures: checkFences(found.fences).map((failure) => failure.message),
+    fences: found.fences,
   };
 }
 
