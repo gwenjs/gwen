@@ -177,6 +177,107 @@ assert.equal(engine.timeScale, 1);
 `engine.timeScale` scales the step `dt` only. There is no `pause()` and no `paused` state. `timeScale` of `0` makes the step `dt` `0`. The state does not change.
 :::
 
+### defineComponent(options)
+
+**Signature:**
+```ts
+// Object form (recommended)
+function defineComponent<T>(options: {
+  name: string;
+  schema: T;
+}): ComponentDef<T>
+
+// Factory form (dynamic schema)
+function defineComponent<T>(name: string, factory: () => { schema: T }): ComponentDef<T>
+```
+
+**Description.** Defines an SoA (Structure-of-Arrays) component type. The data lives in typed WASM buffers — components have no lifecycle hooks.
+
+**Parameters:**
+| Param | Type | Description |
+|---|---|---|
+| `options.name` | `string` | Unique component name |
+| `options.schema` | `T` | WASM fields and types (`Types.f32`, `Types.i32`, etc.) |
+
+**Returns:** `ComponentDef<T>` — a definition to reference in prefabs and queries.
+
+**Example:**
+```ts
+export const Health = defineComponent({
+  name: 'Health',
+  schema: {
+    hp:    Types.f32,
+    maxHp: Types.f32,
+  },
+})
+```
+
+### Types
+
+**Signature:**
+```ts
+const Types = {
+  f32: Type,
+  f64: Type,
+  i32: Type,
+  ui32: Type,
+  i8: Type,
+  ui8: Type,
+  i16: Type,
+  ui16: Type
+}
+```
+
+**Description.** Type constants for defining component schemas.
+
+**Example:**
+```ts
+schema: {
+  position: Types.f32,
+  count: Types.i32
+}
+```
+
+### createLogger(tag, options?)
+
+**Signature:**
+```ts
+function createLogger(tag: string, options?: CreateLoggerOptions): IGwenLogger
+```
+
+**Description.** Creates a standalone logger for `tag`. The default minimum level is `warn`: `debug` and `info` are not delivered. The default provider writes to the console.
+
+**Parameters:**
+| Param | Type | Description |
+|---|---|---|
+| tag | `string` | Logger label |
+| options.minLevel | `'debug' \| 'info' \| 'warn' \| 'error'` | Minimum level delivered. Default: `'warn'` |
+| options.providers | `readonly IGwenLogProvider[]` | Destinations. Default: one console provider. `[]` delivers nothing |
+| options.getFrame | `() => number` | When present, every entry includes `frame`. `0` is kept |
+
+**Returns:** `IGwenLogger` — with the methods `.info()`, `.warn()`, `.error()`, `.debug()`
+
+**Example:**
+```ts
+const log = createLogger('Player');
+log.warn('Player spawned');
+```
+
+### CoreErrorCodes
+
+**Signature:**
+```ts
+enum CoreErrorCodes {
+  INVALID_COMPONENT = 'INVALID_COMPONENT',
+  INVALID_SYSTEM = 'INVALID_SYSTEM',
+  INVALID_ACTOR = 'INVALID_ACTOR',
+  SCENE_NOT_FOUND = 'SCENE_NOT_FOUND',
+  // ... other error codes
+}
+```
+
+**Description.** Enumeration of the error codes thrown by the core engine.
+
 ## `@gwenjs/core/system`
 
 System definition and frame-loop composables.
