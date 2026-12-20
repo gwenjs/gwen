@@ -8,7 +8,7 @@ const EN_FILE = "docs/api/kit.md";
 const FR_FILE = "docs/fr/api/kit.md";
 const FILES = [EN_FILE, FR_FILE];
 const MARKERS_PER_PAGE = 5;
-const FENCES_PER_PAGE = 13;
+const FENCES_PER_PAGE = 14;
 
 const PAGES = guardedPagesOnDisk().filter((page) => FILES.includes(page.file));
 

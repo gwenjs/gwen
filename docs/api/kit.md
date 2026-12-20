@@ -2,6 +2,7 @@
 title: "@gwenjs/kit"
 description: "API reference for @gwenjs/kit."
 ---
+<!-- docs-check: guarded -->
 
 # @gwenjs/kit API Reference
 
@@ -16,7 +17,7 @@ Types shared between plugin and module authors.
 `GwenContextError(code, composable, options?)` names the composable and `validContexts`. `GWEN_CONTEXT_BOUNDARIES` maps each code to those callsites. `tryUseEngine()` returns the engine `useEngine()` returns, or `undefined` where that call throws `CORE:OUTSIDE_ENGINE_CONTEXT`. It never throws.
 
 **Usage:**
-```ts
+```ts check
 import type { AutoImport, DeepPartial } from '@gwenjs/kit'
 ```
 
