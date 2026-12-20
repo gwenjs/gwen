@@ -33,7 +33,7 @@ async function flush(): Promise<void> {
 }
 
 describe("rejected callHook sites", () => {
-  it("a rejected scene:leave rejects replace() and puts nothing on the error bus", async () => {
+  it("a rejected scene:leave does not fail replace(): one error on the bus", async () => {
     const tracked = trackRejections();
     const engine = await createEngine();
     const events: GwenErrorPayload[] = [];
@@ -53,27 +53,31 @@ describe("rejected callHook sites", () => {
     engine.hooks.hook("scene:leave", () => Promise.reject(new Error("scene leave failed")));
 
     try {
-      let failure: unknown;
+      let result: unknown;
       await engine.run(async () => {
-        try {
-          await useScenes().replace(game.sceneName);
-        } catch (error) {
-          failure = error;
-        }
+        result = await useScenes().replace(game.sceneName);
       });
       await flush();
-      expect(failure).toBeInstanceOf(Error);
-      expect(failure instanceof Error ? failure.message : "").toBe("scene leave failed");
-      expect(events.find((event) => event.message === "scene leave failed")).toBeUndefined();
-      expect(engine.isolated()).toEqual([]);
-      expect(tracked.unhandled).toEqual([]);
+      expect({
+        result,
+        bus: events
+          .filter((event) => event.message === "scene leave failed")
+          .map((event) => [event.code, event.context?.hook]),
+        isolated: engine.isolated(),
+        unhandled: tracked.unhandled,
+      }).toEqual({
+        result: { ok: true, scene: game.sceneName, from: menu.sceneName },
+        bus: [[CoreErrorCodes.PLUGIN_RUNTIME_ERROR, "scene:leave"]],
+        isolated: [],
+        unhandled: [],
+      });
     } finally {
       tracked.stop();
       await engine.stop();
     }
   });
 
-  it("a rejected scene:leave rejects back() and removes the overlay from the stack", async () => {
+  it("rejected scene:leave does not fail back()", async () => {
     const tracked = trackRejections();
     const engine = await createEngine();
     const events: GwenErrorPayload[] = [];
@@ -92,27 +96,35 @@ describe("rejected callHook sites", () => {
     );
 
     try {
-      let failure: unknown;
       let opened: readonly string[] = [];
+      let result: unknown;
+      let stack: readonly string[] = [];
       await engine.run(async () => {
         const nav = useScenes();
         await nav.push(pause.sceneName);
         opened = [...nav.stack];
         engine.hooks.hook("scene:leave", () => Promise.reject(new Error("overlay leave failed")));
-        try {
-          await nav.back();
-        } catch (error) {
-          failure = error;
-        }
-        expect(nav.stack).toEqual([game.sceneName]);
+        result = await nav.back();
+        stack = [...nav.stack];
       });
       await flush();
-      expect(opened).toEqual([game.sceneName, pause.sceneName]);
-      expect(failure).toBeInstanceOf(Error);
-      expect(failure instanceof Error ? failure.message : "").toBe("overlay leave failed");
-      expect(events.find((event) => event.message === "overlay leave failed")).toBeUndefined();
-      expect(engine.isolated()).toEqual([]);
-      expect(tracked.unhandled).toEqual([]);
+      expect({
+        opened,
+        result,
+        stack,
+        bus: events
+          .filter((event) => event.message === "overlay leave failed")
+          .map((event) => [event.code, event.context?.hook]),
+        isolated: engine.isolated(),
+        unhandled: tracked.unhandled,
+      }).toEqual({
+        opened: [game.sceneName, pause.sceneName],
+        result: { ok: true, scene: game.sceneName, from: pause.sceneName },
+        stack: [game.sceneName],
+        bus: [[CoreErrorCodes.PLUGIN_RUNTIME_ERROR, "scene:leave"]],
+        isolated: [],
+        unhandled: [],
+      });
     } finally {
       tracked.stop();
       await engine.stop();
