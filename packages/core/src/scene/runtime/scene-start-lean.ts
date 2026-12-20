@@ -13,6 +13,7 @@ import { unwrapEngine } from "../../engine/engine-local.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import type { SceneFactory } from "./define-scene";
 import { _runInSceneContext } from "./scene-context";
+import { runSceneFactory } from "../../context/scene-factory-mark.js";
 import { featureOff } from "./scene-flags";
 import type { SceneSetupContext } from "./scene-context";
 
@@ -51,7 +52,11 @@ function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
   const scope = new GwenScope(engine, { type: "scene" });
   scope.sceneName = factory.sceneName;
   try {
-    _runInSceneContext(ctx, () => scope.run(factory.factory), engine);
+    _runInSceneContext(
+      ctx,
+      () => runSceneFactory(factory.sceneName, () => scope.run(factory.factory)),
+      engine,
+    );
   } catch (error) {
     try {
       scope.dispose();

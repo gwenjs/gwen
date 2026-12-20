@@ -21,6 +21,7 @@ import { queuePrefabInstantiate } from "../../engine/hook-dispatch.js";
 import { SCENE_REGISTRAR_KEY } from "./scene-registrar-key";
 import { GwenScope } from "../../context/scope.js";
 import { isOwnLeave } from "../../context/scope-own.js";
+import { sceneFactoryRunning } from "../../context/scene-factory-mark.js";
 import type { ActorDefinition, PrefabDefinition } from "./types";
 import { actorDev } from "./dev-seam.js";
 import { isPendingSkipped, pendingSafeApi } from "./instance-api";
@@ -29,7 +30,7 @@ import type { ComponentDef } from "../../system/runtime/define-system";
 import { actorTablesFor } from "./actor-context";
 import { spawnActor } from "./spawn-tuple";
 import type { EntityId } from "../../engine/engine-api";
-import { ActorErrorCodes } from "../../errors.generated";
+import { ActorErrorCodes, CoreErrorCodes } from "../../errors.generated";
 import { GwenActorError } from "../../core/error-classes/actor";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { hasKey, isObjectLike } from "../../utils/guards.js";
@@ -279,8 +280,20 @@ export function useActor<Props, PublicAPI>(
     owned.add(id);
   };
 
+  /** The actors of a scene are installed after its factory ran: a spawn in the factory is refused. */
+  const refuseInSceneFactory = (): void => {
+    const scene = sceneFactoryRunning();
+    if (scene === null) return;
+    throw new GwenActorError(
+      CoreErrorCodes.SCENE_SPAWN_IN_FACTORY,
+      `Scene "${scene}" spawned an actor in its factory. Spawn from onEnter().`,
+      { composable: "Actor.spawn" },
+    );
+  };
+
   const baseHandle: ActorHandle<Props, PublicAPI> = {
     spawn(props?: Props): EntityId {
+      refuseInSceneFactory();
       return onOwnEngine(() => {
         const id = spawnActor(actorDef._plugin, props);
         own(id);
@@ -347,6 +360,7 @@ export function useActor<Props, PublicAPI>(
     },
 
     spawnOnce(props?: Props): EntityId {
+      refuseInSceneFactory();
       return onOwnEngine(() => {
         if (_singletonId !== undefined && actorDef._instances.has(_singletonId)) {
           return _singletonId;

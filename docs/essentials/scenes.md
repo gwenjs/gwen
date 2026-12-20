@@ -117,6 +117,8 @@ export const GameScene = defineScene("game", () => {
 
 See [Actors](/essentials/actors) for the full `ActorHandle` API.
 
+A scene factory must not call `spawn()` or `spawnOnce()` of a `useActor()` handle: it throws `CORE:SCENE_SPAWN_IN_FACTORY`. Spawn from `onEnter`.
+
 ## Controlling Systems at Runtime
 
 `useSystem()` returns a `SystemHandle` you can use to pause and resume systems during the scene:
