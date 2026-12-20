@@ -38,6 +38,13 @@ describe("time and pause page", () => {
     }
   });
 
+  it("the time page says onUpdate still runs with dt 0 under a hold", () => {
+    const page = pageText();
+    expect(page.toLowerCase()).toContain("there is no simulation step");
+    expect(page).toContain("`onUpdate` callbacks still run each frame");
+    expect(page).not.toContain("no system update runs");
+  });
+
   it("the time page fences type-check with useTimer from @gwenjs/core/system and a released holdSimulation", () => {
     const fences = checkedFences();
     expect(fences.length).toBeGreaterThan(0);
