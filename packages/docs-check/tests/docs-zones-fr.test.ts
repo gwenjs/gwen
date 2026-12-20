@@ -85,6 +85,11 @@ describe("French zones page", () => {
     for (const word of ["`loadDistance * 1.5`", "`maxLoading`", "`unloadDistance`"]) {
       expect([word, rules.includes(word)]).toEqual([word, true]);
     }
+    const running = ruleSentences.filter(
+      (sentence) => sentence.includes("`zone.onUpdate`") && sentence.includes("`dt`"),
+    );
+    expect(running).toHaveLength(1);
+    expect(running[0]).not.toContain("holdSimulation");
     const held = ruleSentences.filter((sentence) => sentence.includes("`holdSimulation`"));
     expect(held).toHaveLength(1);
     for (const word of ["loadDistance", "maxLoading", "chunkSize"]) {
