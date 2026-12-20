@@ -58,8 +58,9 @@ const SECTIONS_TAIL = [
   "createEngine(options?)",
   "setupGwen(options?) {#node-setupgwen}",
 ];
+const SCENES = ["defineScene(name, factory, options?)"];
 const MIDDLE = ["isEntityDormant(engine, id)", "engine.timeScale"];
-/** The 43 guarded sections of both pages, in page order: EN and FR share one order. */
+/** The 44 guarded sections of both pages, in page order: EN and FR share one order. */
 const ORDER: readonly string[] = [
   ...SECTIONS_BEFORE,
   ...MIDDLE,
@@ -69,21 +70,22 @@ const ORDER: readonly string[] = [
   ...HOOKS,
   ...EVENTS,
   ...LAYOUT,
+  ...SCENES,
   ...SECTIONS_TAIL,
 ];
 const SECTIONS: Record<string, readonly string[]> = { [API_EN]: ORDER, [API_FR]: ORDER };
 /** How many guarded ts fences each section holds, in page order. */
 const COUNTS: readonly number[] = [
   2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 1, 2, 1, 1, 2, 1, 1, 1, 2, 2, 2, 2,
-  2, 1, 5, 2, 2, 2, 2, 1, 1, 2,
+  2, 1, 5, 2, 2, 2, 2, 2, 1, 1, 2,
 ];
 const FENCE_COUNTS: Record<string, readonly number[]> = { [API_EN]: COUNTS, [API_FR]: COUNTS };
-/** The section heading each of the 75 guarded fences sits under, in page order. */
+/** The section heading each of the 77 guarded fences sits under, in page order. */
 const fenceSections = (file: string): string[] =>
   (FENCE_COUNTS[file] ?? []).flatMap((count, index) =>
     Array.from({ length: count }, () => SECTIONS[file]?.[index] ?? ""),
   );
-/** The index of the first fence of each of the 42 sections that document a signature (every section but `timeScale`). */
+/** The index of the first fence of each of the 43 sections that document a signature (every section but `timeScale`). */
 const SIGNATURES: readonly number[] = COUNTS.flatMap((_, index) =>
   ORDER[index] === "engine.timeScale" ? [] : [COUNTS.slice(0, index).reduce((a, b) => a + b, 0)],
 );
@@ -91,7 +93,7 @@ const SIGNATURE_FENCES: Record<string, readonly number[]> = {
   [API_EN]: SIGNATURES,
   [API_FR]: SIGNATURES,
 };
-/** The core subpath each of the 15 sections added here imports its symbol from. */
+/** The core subpath each of the 16 sections added here imports its symbol from. */
 const SUBPATH: Record<string, string> = {
   "defineComponent(options)": "@gwenjs/core",
   Types: "@gwenjs/core",
@@ -108,6 +110,7 @@ const SUBPATH: Record<string, string> = {
   "defineHooks(map)": "@gwenjs/core",
   "emit(event, payload)": "@gwenjs/core",
   "useHook(event, handler)": "@gwenjs/core",
+  "defineScene(name, factory, options?)": "@gwenjs/core/scene",
 };
 /** The symbol each of those sections documents. */
 const SYMBOL = (title: string): string => title.replace(/\(.*$/, "");
@@ -130,14 +133,14 @@ function headingAbove(file: string, line: number): string | undefined {
 }
 
 describe("api core guarded sections", () => {
-  it("api core: the 43 marked sections of both pages hold 75 ts fences each", () => {
+  it("api core: the 44 marked sections of both pages hold 77 ts fences each", () => {
     for (const file of [API_EN, API_FR]) {
       const markers = markdownOf(file)
         .split(/\r?\n/)
         .filter((text) => SECTION_MARKER.test(text));
-      expect({ file, markers: markers.length }).toEqual({ file, markers: 43 });
+      expect({ file, markers: markers.length }).toEqual({ file, markers: 44 });
       const fences = fencesOf(file);
-      expect({ file, count: fences.length }).toEqual({ file, count: 75 });
+      expect({ file, count: fences.length }).toEqual({ file, count: 77 });
       expect({ file, sections: fences.map((fence) => headingAbove(file, fence.line)) }).toEqual({
         file,
         sections: fenceSections(file),
@@ -145,10 +148,10 @@ describe("api core guarded sections", () => {
     }
   });
 
-  it("api core: the 75 guarded fences of each page are check or run with equal EN and FR tags", () => {
+  it("api core: the 77 guarded fences of each page are check or run with equal EN and FR tags", () => {
     const tags = (file: string): Fence["tag"][] => fencesOf(file).map((fence) => fence.tag);
-    expect(tags(API_EN)).toHaveLength(75);
-    expect(tags(API_FR)).toHaveLength(75);
+    expect(tags(API_EN)).toHaveLength(77);
+    expect(tags(API_FR)).toHaveLength(77);
     for (const file of [API_EN, API_FR]) {
       expect(tags(file).filter((tag) => tag !== "check" && tag !== "run")).toEqual([]);
     }
@@ -158,16 +161,16 @@ describe("api core guarded sections", () => {
     ).toEqual([]);
   });
 
-  it("api core: the 150 guarded fences compile", () => {
+  it("api core: the 154 guarded fences compile", () => {
     const fences = [...fencesOf(API_EN), ...fencesOf(API_FR)];
-    expect(fences).toHaveLength(150);
+    expect(fences).toHaveLength(154);
     expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
   });
 
-  it("api core: the 42 signature fences of each page import from their core subpath without declare", () => {
+  it("api core: the 43 signature fences of each page import from their core subpath without declare", () => {
     for (const file of [API_EN, API_FR]) {
       const indexes = SIGNATURE_FENCES[file] ?? [];
-      expect(indexes).toHaveLength(42);
+      expect(indexes).toHaveLength(43);
       const sections = new Set(SECTIONS[file]);
       sections.delete("engine.timeScale");
       expect({
