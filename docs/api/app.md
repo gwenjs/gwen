@@ -145,7 +145,7 @@ export default defineConfig({
 
 ## `prepare`
 
-`GwenApp.prepare(rootDir, options)` writes `.gwen/types/` (`packages/app/src/app.ts:275`). `options.sceneNames` is the list written into `.gwen/types/scenes.d.ts` (`packages/app/src/app.ts:277`). An omitted list writes an empty registry (`packages/app/src/app.ts:291`). Unchanged files keep their mtime (`packages/app/src/scenes-dts.ts:15`).
+`GwenApp.prepare(rootDir, options)` writes `.gwen/types/` (`packages/app/src/app.ts:269`). `options.sceneNames` is the list written into `.gwen/types/scenes.d.ts` (`packages/app/src/app.ts:271`). An omitted list writes an empty registry (`packages/app/src/app.ts:285`). Unchanged files keep their mtime (`packages/app/src/scenes-dts.ts:15`).
 
 ## `generateScenesDts`
 

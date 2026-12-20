@@ -58,9 +58,9 @@ The server sends five codes. The page raises the other six. `gwen()` sends all f
 | Code | Who |
 |---|---|
 | [`VITE:HMR_FILE_LIST_CHANGED`](/api/errors#vite-hmr-file-list-changed) | Server. A file added to or removed from a watched folder (`packages/vite/src/hmr/server.ts:135`). |
-| [`VITE:HMR_SCENE_SET_CHANGED`](/api/errors#vite-hmr-scene-set-changed) | Server. The scene names or the main scene changed (`packages/vite/src/index.ts:414`). |
-| [`VITE:HMR_MODULE_CHANGED`](/api/errors#vite-hmr-module-changed) | Server. A file under the local modules folder. The server restarts. The page keeps the reason and does not reload by itself (`packages/vite/src/index.ts:440`, `packages/vite/src/hmr/runtime.ts:197`). |
-| [`VITE:HMR_CONFIG_CHANGED`](/api/errors#vite-hmr-config-changed) | Server. `gwen.config.ts` changed. The server restarts. The page keeps the reason and does not reload by itself (`packages/vite/src/index.ts:430`, `packages/vite/src/hmr/runtime.ts:197`). |
+| [`VITE:HMR_SCENE_SET_CHANGED`](/api/errors#vite-hmr-scene-set-changed) | Server. The scene names or the main scene changed (`packages/vite/src/index.ts:400`). |
+| [`VITE:HMR_MODULE_CHANGED`](/api/errors#vite-hmr-module-changed) | Server. A file under the local modules folder. The server restarts. The page keeps the reason and does not reload by itself (`packages/vite/src/index.ts:426`, `packages/vite/src/hmr/runtime.ts:197`). |
+| [`VITE:HMR_CONFIG_CHANGED`](/api/errors#vite-hmr-config-changed) | Server. `gwen.config.ts` changed. The server restarts. The page keeps the reason and does not reload by itself (`packages/vite/src/index.ts:416`, `packages/vite/src/hmr/runtime.ts:197`). |
 | [`VITE:HMR_WASM_REBUILT`](/api/errors#vite-hmr-wasm-rebuilt) | Server. The dev core binary was rewritten (`packages/vite/src/hmr/wasm.ts:32`). |
 | [`VITE:HMR_NO_BOUNDARY`](/api/errors#vite-hmr-no-boundary) | Page. No module accepted the update (`packages/vite/src/hmr/runtime.ts:174`). |
 | [`VITE:HMR_COMPONENT_LAYOUT_CHANGED`](/api/errors#vite-hmr-component-layout-changed) | Page. A component field layout changed (`packages/core/src/hmr/hot-compare-component.ts:46`, `packages/vite/src/hmr/runtime.ts:261`). |
