@@ -54,12 +54,10 @@ async function runModule(
 ): Promise<{ app: GwenApp; caught: unknown }> {
   const mod = defineGwenModule({ meta: { name }, setup });
   const app = new GwenApp();
-  const caught = await app
-    .setupModules(resolveConfig({ modules: [name] }), makeLoader({ [name]: mod }))
-    .then(
-      () => undefined,
-      (error: unknown) => error,
-    );
+  const caught = await app.setupModules(resolveConfig({ modules: [mod] })).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
   return { app, caught };
 }
 
@@ -211,9 +209,9 @@ describe("GwenApp.setupModules — options merging via configKey", () => {
       setup: setupFn,
     });
 
-    const config = resolveConfig({ modules: ["@test/no-key"] });
+    const config = resolveConfig({ modules: [mod] });
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({ "@test/no-key": mod }));
+    await app.setupModules(config);
 
     const [receivedOptions] = setupFn.mock.calls[0] as [Record<string, unknown>];
     expect(receivedOptions.x).toBe(42);
@@ -248,9 +246,9 @@ describe("GwenApp.setupModules — options merging via configKey", () => {
       },
     });
 
-    const config = resolveConfig({ modules: ["@test/decl-mod"] });
+    const config = resolveConfig({ modules: [mod] });
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({ "@test/decl-mod": mod }));
+    await app.setupModules(config);
 
     expect(app.pluginDeclarations).toEqual([TWEEN_DECLARATION, decl]);
     // The declaration does not become a runtime plugin. GwenApp installs no instance itself.
@@ -399,10 +397,7 @@ describe("GwenApp.setupModules — plugin collection", () => {
       },
     });
     const app = new GwenApp();
-    await app.setupModules(
-      resolveConfig({ modules: ["@test/mod-a", "@test/mod-b"] }),
-      makeLoader({ "@test/mod-a": modA, "@test/mod-b": modB }),
-    );
+    await app.setupModules(resolveConfig({ modules: [modA, modB] }));
     expect(app.pluginDeclarations).toEqual([TWEEN_DECLARATION, declA, declB]);
   });
 
@@ -415,12 +410,10 @@ describe("GwenApp.setupModules — plugin collection", () => {
       },
     });
     const app = new GwenApp();
-    const listed = await app
-      .setupModules(resolveConfig({ modules: ["@test/bare"] }), makeLoader({ "@test/bare": mod }))
-      .then(
-        () => app.pluginDeclarations,
-        () => undefined,
-      );
+    const listed = await app.setupModules(resolveConfig({ modules: [mod] })).then(
+      () => app.pluginDeclarations,
+      () => undefined,
+    );
     expect(listed).toEqual([TWEEN_DECLARATION, decl]);
   });
 
@@ -491,9 +484,9 @@ describe("GwenApp.setupModules — auto-imports and type templates", () => {
       },
     });
 
-    const config = resolveConfig({ modules: ["@test/physics", "@test/input"] });
+    const config = resolveConfig({ modules: [modA, modB] });
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({ "@test/physics": modA, "@test/input": modB }));
+    await app.setupModules(config);
 
     // Built-in modules add ~38 auto-imports from system/actor/scene/tween modules
     // + 1 useScreen built-in
@@ -513,11 +506,11 @@ describe("GwenApp.setupModules — auto-imports and type templates", () => {
     });
 
     const config = resolveConfig({
-      modules: ["@test/opts-mod"],
+      modules: [mod],
       engine: { maxEntities: 999 },
     });
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({ "@test/opts-mod": mod }));
+    await app.setupModules(config);
 
     expect((capturedOptions as typeof config).engine.maxEntities).toBe(999);
     expect(Object.isFrozen(capturedOptions)).toBe(true);
@@ -546,9 +539,9 @@ describe("GwenApp.resolveViteConfig", () => {
       },
     });
 
-    const config = resolveConfig({ modules: ["@test/vite-mod"] });
+    const config = resolveConfig({ modules: [mod] });
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({ "@test/vite-mod": mod }));
+    await app.setupModules(config);
 
     const result = app.resolveViteConfig({ root: "./src" });
     expect(result.define).toEqual({ __VERSION__: '"1.0.0"' });
@@ -577,9 +570,9 @@ describe("GwenApp.resolveViteConfig", () => {
       },
     });
 
-    const config = resolveConfig({ modules: ["@test/ext-a", "@test/ext-b"] });
+    const config = resolveConfig({ modules: [modA, modB] });
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({ "@test/ext-a": modA, "@test/ext-b": modB }));
+    await app.setupModules(config);
 
     const result = app.resolveViteConfig({});
 
@@ -598,12 +591,12 @@ describe("GwenApp.resolveViteConfig", () => {
 
     // root-level vite key should override the module's extension
     const config = resolveConfig({
-      modules: ["@test/vite-first"],
+      modules: [mod],
       vite: { base: "/from-root/" },
     });
 
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({ "@test/vite-first": mod }));
+    await app.setupModules(config);
 
     const result = app.resolveViteConfig({});
     // Root vite applied last — wins over module extension
@@ -619,9 +612,9 @@ describe("GwenApp.resolveViteConfig", () => {
       },
     });
 
-    const config = resolveConfig({ modules: ["@test/chain"] });
+    const config = resolveConfig({ modules: [mod] });
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({ "@test/chain": mod }));
+    await app.setupModules(config);
 
     const result = app.resolveViteConfig({});
     expect(result.counter).toBe(2);
@@ -643,7 +636,7 @@ describe("GwenApp — build hooks", () => {
       setup: vi.fn(),
     });
 
-    const config = resolveConfig({ modules: ["@test/hook-mod"] });
+    const config = resolveConfig({ modules: [mod] });
     const app = new GwenApp();
 
     app.buildHooks.hook("build:before", () => {
@@ -659,7 +652,7 @@ describe("GwenApp — build hooks", () => {
       hookOrder.push("build:done");
     });
 
-    await app.setupModules(config, makeLoader({ "@test/hook-mod": mod }));
+    await app.setupModules(config);
 
     // Built-in modules (system, actor, scene, tween) get module:before/done calls
     // Then user module gets module:before/done calls
@@ -677,7 +670,7 @@ describe("GwenApp — build hooks", () => {
       setup: vi.fn(),
     });
 
-    const config = resolveConfig({ modules: ["@test/arg-mod"] });
+    const config = resolveConfig({ modules: [mod] });
     const app = new GwenApp();
 
     const beforeArg = vi.fn();
@@ -685,7 +678,7 @@ describe("GwenApp — build hooks", () => {
     app.buildHooks.hook("module:before", beforeArg);
     app.buildHooks.hook("module:done", doneArg);
 
-    await app.setupModules(config, makeLoader({ "@test/arg-mod": mod }));
+    await app.setupModules(config);
 
     expect(beforeArg).toHaveBeenCalledWith(mod);
     expect(doneArg).toHaveBeenCalledWith(mod);
@@ -695,7 +688,7 @@ describe("GwenApp — build hooks", () => {
     const modA = defineGwenModule({ meta: { name: "@test/a" }, setup: vi.fn() });
     const modB = defineGwenModule({ meta: { name: "@test/b" }, setup: vi.fn() });
 
-    const config = resolveConfig({ modules: ["@test/a", "@test/b"] });
+    const config = resolveConfig({ modules: [modA, modB] });
     const app = new GwenApp();
 
     const beforeFn = vi.fn();
@@ -703,7 +696,7 @@ describe("GwenApp — build hooks", () => {
     app.buildHooks.hook("module:before", beforeFn);
     app.buildHooks.hook("module:done", doneFn);
 
-    await app.setupModules(config, makeLoader({ "@test/a": modA, "@test/b": modB }));
+    await app.setupModules(config);
 
     // Built-in modules (system, actor, scene) = 3 modules
     // + default modules (tween, renderer base) = 2 modules
@@ -722,13 +715,13 @@ describe("GwenApp — build hooks", () => {
       },
     });
 
-    const config = resolveConfig({ modules: ["@test/order-mod"] });
+    const config = resolveConfig({ modules: [mod] });
     const app = new GwenApp();
     app.buildHooks.hook("build:before", () => {
       setupOrder.push("build:before");
     });
 
-    await app.setupModules(config, makeLoader({ "@test/order-mod": mod }));
+    await app.setupModules(config);
 
     expect(setupOrder[0]).toBe("build:before");
     expect(setupOrder[1]).toBe("setup");
@@ -750,13 +743,13 @@ describe("GwenApp — build hooks", () => {
       },
     });
 
-    const config = resolveConfig({ modules: ["@test/done-a", "@test/done-b"] });
+    const config = resolveConfig({ modules: [modA, modB] });
     const app = new GwenApp();
     app.buildHooks.hook("build:done", () => {
       setupOrder.push("build:done");
     });
 
-    await app.setupModules(config, makeLoader({ "@test/done-a": modA, "@test/done-b": modB }));
+    await app.setupModules(config);
 
     expect(setupOrder).toEqual(["a", "b", "build:done"]);
   });
@@ -771,9 +764,9 @@ describe("GwenApp — build hooks", () => {
       },
     });
 
-    const config = resolveConfig({ modules: ["@test/inner-hook-mod"] });
+    const config = resolveConfig({ modules: [mod] });
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({ "@test/inner-hook-mod": mod }));
+    await app.setupModules(config);
 
     expect(hookFired).toHaveBeenCalledOnce();
   });
@@ -827,9 +820,9 @@ describe("GwenApp.setupModules — Vite plugin collection", () => {
       },
     });
 
-    const config = resolveConfig({ modules: ["@test/vite-plugin-mod"] });
+    const config = resolveConfig({ modules: [mod] });
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({ "@test/vite-plugin-mod": mod }));
+    await app.setupModules(config);
 
     expect(app.vitePlugins).toHaveLength(1);
     expect(app.vitePlugins[0]).toBe(vitePlugin);
@@ -1259,19 +1252,14 @@ describe("GwenApp.setupModules — source transforms", () => {
   async function runModules(
     entries: ReadonlyArray<{ name: string; setup: GwenModule["setup"] }>,
   ): Promise<{ app: GwenApp; caught: unknown }> {
-    const registry: Record<string, GwenModule> = {};
-    const names: string[] = [];
-    for (const entry of entries) {
-      names.push(entry.name);
-      registry[entry.name] = defineGwenModule({ meta: { name: entry.name }, setup: entry.setup });
-    }
+    const mods = entries.map((entry) =>
+      defineGwenModule({ meta: { name: entry.name }, setup: entry.setup }),
+    );
     const app = new GwenApp();
-    const caught = await app
-      .setupModules(resolveConfig({ modules: names }), makeLoader(registry))
-      .then(
-        () => undefined,
-        (error: unknown) => error,
-      );
+    const caught = await app.setupModules(resolveConfig({ modules: mods })).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
     return { app, caught };
   }
 

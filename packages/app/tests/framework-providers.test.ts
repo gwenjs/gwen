@@ -1,7 +1,7 @@
 /**
  * @file Build-time installation of framework providers (FP-1, #280).
  *
- * Modules are injected through `moduleLoader`. Declarations go through `kit.addPlugin`
+ * Modules are listed as values in `modules`. Declarations go through `kit.addPlugin`
  * as plain values, so the `requires` and `provides` payloads need no type here.
  */
 
@@ -10,7 +10,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { defineGwenModule } from "@gwenjs/kit/module";
-import type { GwenModule } from "@gwenjs/kit/module";
+import type { GwenModuleBare } from "@gwenjs/kit/module";
 import { GwenError } from "@gwenjs/schema";
 import type { PluginDeclaration } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
@@ -56,7 +56,7 @@ const FX_EXT = {
 };
 const FX_EXT_STRING = { ...FX_EXT, requires: { plugins: ["fx-base"] } };
 
-function moduleOf(name: string, declarations: readonly unknown[]): GwenModule {
+function moduleOf(name: string, declarations: readonly unknown[]): GwenModuleBare {
   return defineGwenModule({
     meta: { name },
     setup(_options, kit) {
@@ -84,19 +84,12 @@ interface Run {
 /** Runs `setupModules` once on `app` and returns what it rejected with, if anything. */
 async function setupOn(
   app: GwenApp,
-  modules: readonly GwenModule[],
+  modules: readonly GwenModuleBare[],
   plugins: PluginDeclaration[] = [],
 ): Promise<unknown> {
   const registry = new Map(modules.map((mod) => [mod.meta.name, mod]));
   return app
-    .setupModules(
-      { ...resolveLoadedConfig({ modules: [...registry.keys()] }), plugins },
-      async (name) => {
-        const mod = registry.get(name);
-        if (mod === undefined) throw new Error(`[test] unknown module ${name}`);
-        return mod;
-      },
-    )
+    .setupModules({ ...resolveLoadedConfig({ modules: [...registry.values()] }), plugins })
     .then(
       () => undefined,
       (error: unknown) => error,
@@ -104,7 +97,7 @@ async function setupOn(
 }
 
 async function run(
-  modules: readonly GwenModule[],
+  modules: readonly GwenModuleBare[],
   plugins: PluginDeclaration[] = [],
   makeApp: () => GwenApp = () => new GwenApp(),
 ): Promise<Run> {
@@ -115,7 +108,7 @@ async function run(
 
 /** Declarations after the built-in scene and tween rows. */
 async function userDeclarations(
-  modules: readonly GwenModule[],
+  modules: readonly GwenModuleBare[],
   plugins: PluginDeclaration[] = [],
   makeApp?: () => GwenApp,
 ): Promise<readonly PluginDeclaration[]> {

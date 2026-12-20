@@ -7,17 +7,12 @@ describe("camera-core module", () => {
     const { GwenApp } = await import("@gwenjs/app/resolve");
     const { resolveLoadedConfig } = await import("../src/config");
     const loaded = await import("@gwenjs/camera-core/module");
-    const resolved = resolveLoadedConfig({ modules: ["@gwenjs/camera-core"] });
+    const resolved = resolveLoadedConfig({ modules: [loaded.default] });
     const app = new GwenApp();
-    const declaration = await app
-      .setupModules(resolved, async (name) => {
-        if (name !== "@gwenjs/camera-core") throw new Error(`unexpected module ${name}`);
-        return loaded.default;
-      })
-      .then(
-        () => app.pluginDeclarations.find((item) => item.src === "@gwenjs/camera-core"),
-        () => undefined,
-      );
+    const declaration = await app.setupModules(resolved).then(
+      () => app.pluginDeclarations.find((item) => item.src === "@gwenjs/camera-core"),
+      () => undefined,
+    );
     expect(declaration).toEqual({
       src: "@gwenjs/camera-core",
       export: "CameraCorePlugin",
@@ -28,17 +23,12 @@ describe("camera-core module", () => {
     const { GwenApp } = await import("@gwenjs/app/resolve");
     const { resolveLoadedConfig } = await import("../src/config");
     const loaded = await import("@gwenjs/camera-core/module");
-    const resolved = resolveLoadedConfig({ modules: ["@gwenjs/camera-core"] });
+    const resolved = resolveLoadedConfig({ modules: [loaded.default] });
     const app = new GwenApp();
-    const declaration = await app
-      .setupModules(resolved, async (name) => {
-        if (name !== "@gwenjs/camera-core") throw new Error(`unexpected module ${name}`);
-        return loaded.default;
-      })
-      .then(
-        () => app.pluginDeclarations.find((item) => item.src === "@gwenjs/camera-core"),
-        () => undefined,
-      );
+    const declaration = await app.setupModules(resolved).then(
+      () => app.pluginDeclarations.find((item) => item.src === "@gwenjs/camera-core"),
+      () => undefined,
+    );
     expect(declaration?.export).toBe("CameraCorePlugin");
     expect(typeof cameraCore.CameraCorePlugin).toBe("function");
   });

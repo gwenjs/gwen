@@ -18,14 +18,10 @@ function addUnknown(gwen: GwenKit, value: unknown): void {
 async function run(setup: GwenModule["setup"]): Promise<{ app: GwenApp; caught: unknown }> {
   const mod = defineGwenModule({ meta: { name: NAME }, setup });
   const app = new GwenApp();
-  const caught = await app
-    .setupModules(resolveLoadedConfig({ modules: [NAME] }), (name) =>
-      name === NAME ? Promise.resolve(mod) : Promise.reject(new Error(`unknown module ${name}`)),
-    )
-    .then(
-      () => undefined,
-      (error: unknown) => error,
-    );
+  const caught = await app.setupModules(resolveLoadedConfig({ modules: [mod] })).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
   return { app, caught };
 }
 
