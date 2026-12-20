@@ -9,7 +9,7 @@ GWEN build-time framework config. Loads `gwen.config.ts`, resolves its modules a
 1. Loads `gwen.config.ts` (or `.js`) via `c12`
 2. Validates the config against `@gwenjs/schema`
 3. Runs the `setup()` of each module, the modules of the config first, then the local ones
-4. Writes the generated types into `.gwen/types`
+4. Writes the generated types into `.gwen/types`, through `prepare()`
 
 The Vite plugin `@gwenjs/vite` calls it for you. You do not call it from game code.
 
@@ -20,9 +20,10 @@ import { GwenApp, resolveGwenConfig } from "@gwenjs/app/resolve";
 
 const app = new GwenApp();
 await app.setupModules(resolvedConfig);
+await app.prepare();
 ```
 
-`GwenApp` is internal to the build. `new GwenApp()` then `setupModules` is the whole flow.
+`GwenApp` is internal to the build. `setupModules` runs the modules. It writes no types: `prepare()` writes the `.gwen/types` files, so call it after `setupModules`.
 
 ## Configuration
 
