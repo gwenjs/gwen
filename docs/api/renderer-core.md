@@ -17,9 +17,7 @@ import { RENDERER_CONTRACT_VERSION } from '@gwenjs/schema'
 import type { LayerDef as CoreLayerDef, RendererService as CoreRendererService } from '@gwenjs/renderer-core'
 import { RENDERER_CONTRACT_VERSION as CORE_VERSION } from '@gwenjs/renderer-core'
 
-type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-  ? true
-  : false
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 
 // the contract is declared in schema and re-exported unchanged
 const layerDef: Same<LayerDef, CoreLayerDef> = true
@@ -40,9 +38,7 @@ import { RENDERER_CONTRACT_VERSION as real } from '@gwenjs/renderer-core'
 
 export declare const RENDERER_CONTRACT_VERSION: 2
 
-type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-  ? true
-  : false
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 
 const same: Same<typeof RENDERER_CONTRACT_VERSION, typeof real> = true
 ```
@@ -75,9 +71,7 @@ interface RendererService {
   setStatsCollector?(collector: RendererStatsCollector): void
 }
 
-type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-  ? true
-  : false
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 
 const same: Same<RendererService, Real> = true
 ```
@@ -105,9 +99,7 @@ interface LayerDef {
   parallax?: { readonly x: number; readonly y: number }
 }
 
-type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-  ? true
-  : false
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 
 const same: Same<LayerDef, Real> = true
 ```
@@ -126,9 +118,7 @@ import type { RendererKind as Real } from '@gwenjs/renderer-core'
 
 type RendererKind = 'layers' | 'surface'
 
-type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-  ? true
-  : false
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 
 const same: Same<RendererKind, Real> = true
 ```
@@ -167,9 +157,7 @@ interface RenderView {
   readonly pixelRect: { x: number; y: number; width: number; height: number } // device px
 }
 
-type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-  ? true
-  : false
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 
 const same: Same<RenderView, Real> = true
 ```
@@ -187,9 +175,7 @@ declare function writeCameraViews(
   engine: Pick<GwenPluginEngine, 'tryInject' | 'frame'>,
   out: RenderView[]): number
 
-type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-  ? true
-  : false
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 
 const same: Same<typeof writeCameraViews, typeof real> = true
 ```
