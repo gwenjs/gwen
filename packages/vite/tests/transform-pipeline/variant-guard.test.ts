@@ -30,6 +30,7 @@ import {
 } from "../../src/transforms/variant-guard.js";
 import {
   applyTransform,
+  declaredModule,
   fixtureCase,
   openPipeline,
   preparePipeline,
@@ -48,7 +49,7 @@ type GuardConfig = Pick<VariantGuardOptions, "variant" | "declaredModules">;
 function guardConfig(name: string): GuardConfig {
   if (name === "undeclared-2d-in-2d") return { variant: "physics2d", declaredModules: [] };
   if (name === "light-imports-2d") return { variant: "light", declaredModules: [] };
-  return { variant: "physics2d", declaredModules: ["@gwenjs/physics2d"] };
+  return { variant: "physics2d", declaredModules: [declaredModule("@gwenjs/physics2d")] };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -277,7 +278,7 @@ it("modules with only allowed imports come back with no edit and one more value 
   const guard = createVariantGuard({
     root: fixtureRoot,
     variant: "physics2d",
-    declaredModules: ["@gwenjs/physics2d"],
+    declaredModules: [declaredModule("@gwenjs/physics2d")],
   });
   const id = join(fixtureRoot, "src", "ok.ts");
   const units = [guard];

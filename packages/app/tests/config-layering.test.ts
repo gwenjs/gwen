@@ -44,14 +44,10 @@ function failure(value: unknown): Failure {
 async function load(source: string, env?: string): Promise<unknown> {
   return settle(resolveGwenConfig(writeConfig(source, env)));
 }
-function missing(name: string): never {
-  throw new Error(`missing ${name}`);
-}
-async function boot(source: string, registry: Record<string, AnyGwenModule>): Promise<unknown> {
+async function boot(source: string): Promise<unknown> {
   const loaded = await load(source);
   if (failure(loaded).code !== undefined) return loaded;
-  const open = async (name: string): Promise<AnyGwenModule> => registry[name] ?? missing(name);
-  return settle(new GwenApp().setupModules(loaded as ResolvedGwenConfig, open));
+  return settle(new GwenApp().setupModules(loaded as ResolvedGwenConfig));
 }
 /** Resolves a config of module values and runs `setupModules`; resolves to the error, if any. */
 async function run(modules: GwenModuleEntry[], extra: object = {}): Promise<unknown> {
@@ -198,7 +194,7 @@ describe("config layering", () => {
     expect(found.message).toContain("@test/second");
   });
   it("unknown top-level key is APP:CONFIG_INVALID", async () => {
-    const found = failure(await boot(js("mystery: 1"), {}));
+    const found = failure(await boot(js("mystery: 1")));
     const issue = found.issues?.find((item) => item.path === "mystery");
     expect(found.code).toBe("APP:CONFIG_INVALID");
     expect(issue?.expected).toBe("a known top-level key");
@@ -368,7 +364,7 @@ describe("config layering", () => {
       ["tween: null", "tween", null, "@gwenjs/core:tween"],
     ];
     for (const [body, path, value, owner] of samples) {
-      const raw = await boot(js(body), {});
+      const raw = await boot(js(body));
       const found = failure(raw);
       const issue = found.issues?.find((item) => item.path === path);
       expect(found.code).toBe("APP:CONFIG_INVALID");
@@ -388,7 +384,7 @@ describe("config layering", () => {
     expect(speed).toBe(2);
   });
   it("a module section set to false is APP:CONFIG_INVALID", async () => {
-    const raw = await boot(js("tween: false"), {});
+    const raw = await boot(js("tween: false"));
     const found = failure(raw);
     const issue = found.issues?.find((item) => item.path === "tween");
     expect(found.code).toBe("APP:CONFIG_INVALID");
@@ -400,7 +396,7 @@ describe("config layering", () => {
     const first = failure(await load(js("engine: { targetFPS: 500 }, mystery: 1")));
     expect(first.code).toBe("APP:CONFIG_INVALID");
     expect(first.issues?.map((item) => item.path).join()).toBe("engine.targetFPS");
-    const second = failure(await boot(js("mystery: 1"), {}));
+    const second = failure(await boot(js("mystery: 1")));
     expect(second.code).toBe("APP:CONFIG_INVALID");
     expect(second.issues?.map((item) => item.path).join()).toBe("mystery");
   });

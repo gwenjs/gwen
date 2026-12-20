@@ -2,7 +2,7 @@
 export const AppGeneratedErrorCodes = {
   /** A module `setup()` threw. The `cause` is that throw. */
   MODULE_SETUP_FAILED: "APP:MODULE_SETUP_FAILED",
-  /** The module package or file could not be imported, the import fails module validation (the `cause` is `KIT:MODULE_INVALID` and names the fields), or a custom `moduleLoader` threw. A package with no `./module` export is `APP:MODULE_ENTRY_MISSING`. */
+  /** The module package or file could not be imported, the import fails module validation (the `cause` is `KIT:MODULE_INVALID` and names the fields). A package with no `./module` export is `APP:MODULE_ENTRY_MISSING`. */
   MODULE_LOAD_FAILED: "APP:MODULE_LOAD_FAILED",
   /** A module package declares no `./module` export. The message names the package. */
   MODULE_ENTRY_MISSING: "APP:MODULE_ENTRY_MISSING",

@@ -55,7 +55,7 @@ async function flagOf(main: string): Promise<unknown> {
   write("main.js", main);
   const app = new GwenApp();
   const config = await resolveGwenConfig(root);
-  const failure: unknown = await app.setupModules(config, undefined, { root }).then(
+  const failure: unknown = await app.setupModules(config, { root }).then(
     () => undefined,
     (error: unknown) => error,
   );

@@ -197,8 +197,6 @@ export class GwenApp {
    * `build:before` → (`module:before` → `mod.setup` → `module:done`) × N → `build:done`
    *
    * @param config - Fully resolved project configuration.
-   * @param _moduleLoader - Unused: a config module is a value, nothing is loaded by name.
-   *   The parameter stays for the callers that still pass a loader.
    * @param options - `root` is the project root for local modules.
    *   Defaults to `process.cwd()`, same as {@link GwenApp.prepare}.
    *   `config.localModulesDir === false` disables local modules.
@@ -213,11 +211,7 @@ export class GwenApp {
    * await app.setupModules(config)
    * ```
    */
-  async setupModules(
-    config: ResolvedGwenConfig,
-    _moduleLoader?: (name: string) => Promise<AnyGwenModule>,
-    options?: { root?: string },
-  ): Promise<void> {
+  async setupModules(config: ResolvedGwenConfig, options?: { root?: string }): Promise<void> {
     const root = options?.root ?? process.cwd();
     const loaded: LoadedModule[] = [];
     loaded.push(...loadConfigEntries(config.modules ?? []));

@@ -36,26 +36,15 @@ function makeFixture(events: unknown[], extra: Partial<GwenModule<FixtureOptions
 
 type Fixture = ReturnType<typeof makeFixture>;
 
-function loaderOf(
-  registry: Record<string, AnyGwenModule>,
-): (name: string) => Promise<AnyGwenModule> {
-  return async (name) => {
-    const mod = registry[name];
-    if (mod === undefined) throw new Error(`[test] unknown module ${name}`);
-    return mod;
-  };
-}
-
 /** Runs `setupModules` and returns the app and the error, which is `undefined` when none. */
 async function boot(
   modules: GwenModuleEntry[],
-  registry: Record<string, AnyGwenModule> = {},
   extra: object = {},
 ): Promise<{ app: GwenApp; error: unknown }> {
   const app = new GwenApp();
   try {
     const config = resolveLoadedConfig({ modules, localModulesDir: false, ...extra });
-    await app.setupModules(config, loaderOf(registry));
+    await app.setupModules(config);
     return { app, error: undefined };
   } catch (error) {
     return { app, error };

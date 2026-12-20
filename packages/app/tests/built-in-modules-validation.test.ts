@@ -39,9 +39,7 @@ describe("built-in modules", () => {
       expect(invalid).toMatchObject({ fields: ["setup"] });
     }
     const app = new GwenApp();
-    await app.setupModules(resolveConfig({ modules: [] }), () => {
-      throw new Error("no user module");
-    });
+    await app.setupModules(resolveConfig({ modules: [] }));
     const names = new Set(app.pluginDeclarations.map((item) => item.src));
     expect(names.has("@gwenjs/core/bootstrap")).toBe(true);
   });

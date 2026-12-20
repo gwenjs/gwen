@@ -18,11 +18,11 @@
       "name": "MODULE_LOAD_FAILED",
       "kind": "error",
       "en": {
-        "cause": "The module package or file could not be imported, the import fails module validation (the `cause` is `KIT:MODULE_INVALID` and names the fields), or a custom `moduleLoader` threw. A package with no `./module` export is `APP:MODULE_ENTRY_MISSING`.",
+        "cause": "The module package or file could not be imported, the import fails module validation (the `cause` is `KIT:MODULE_INVALID` and names the fields). A package with no `./module` export is `APP:MODULE_ENTRY_MISSING`.",
         "fix": "Check the name and that the package is installed. In development a missing package says to run `gwen add <name>`."
       },
       "fr": {
-        "cause": "Le paquet ou le fichier du module n'a pas pu être importé, l'import échoue à la validation du module (`cause` est `KIT:MODULE_INVALID` et nomme les champs), ou un `moduleLoader` personnalisé a levé une erreur. Un paquet sans export `./module` est `APP:MODULE_ENTRY_MISSING`.",
+        "cause": "Le paquet ou le fichier du module n'a pas pu être importé, l'import échoue à la validation du module (`cause` est `KIT:MODULE_INVALID` et nomme les champs). Un paquet sans export `./module` est `APP:MODULE_ENTRY_MISSING`.",
         "fix": "Vérifiez le nom et que le paquet est installé. En développement, un paquet manquant indique de lancer `gwen add <name>`."
       }
     },

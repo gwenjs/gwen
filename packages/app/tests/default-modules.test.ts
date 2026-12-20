@@ -70,17 +70,8 @@ describe("default modules of the app", () => {
   it("both rows load from the app", async () => {
     const root = mkdtempSync(join(tmpdir(), "gwen-app-default-modules-"));
     try {
-      const asked: string[] = [];
       const app = new GwenApp();
-      await app.setupModules(
-        resolveConfig({}),
-        async (name) => {
-          asked.push(name);
-          throw new Error(`unexpected module ${name}`);
-        },
-        { root },
-      );
-      expect(asked).toEqual([]);
+      await app.setupModules(resolveConfig({}), { root });
       expect(app.bootstrapDeclarations).toEqual([VIEWPORTS, SCREEN]);
       expect(app.pluginDeclarations.map((entry) => entry.name)).toContain("gwen:tween");
     } finally {

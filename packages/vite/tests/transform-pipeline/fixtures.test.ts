@@ -15,6 +15,7 @@ import {
   type VariantGuardOptions,
 } from "../../src/transforms/variant-guard.js";
 import {
+  declaredModule,
   fixtureCase,
   mapCheck,
   readAutoImports,
@@ -96,7 +97,7 @@ if (cases.length === 0) {
 function guardConfig(name: string): Pick<VariantGuardOptions, "variant" | "declaredModules"> {
   if (name === "undeclared-2d-in-2d") return { variant: "physics2d", declaredModules: [] };
   if (name === "light-imports-2d") return { variant: "light", declaredModules: [] };
-  return { variant: "physics2d", declaredModules: ["@gwenjs/physics2d"] };
+  return { variant: "physics2d", declaredModules: [declaredModule("@gwenjs/physics2d")] };
 }
 
 function extraUnits(unit: string, name: string): readonly GwenSourceTransform[] {

@@ -2,8 +2,7 @@
  * @file RFC-004 — GwenApp module system tests
  *
  * Tests the `GwenApp` orchestrator and the `defineGwenModule` helper.
- * All WASM and file-system I/O is avoided — modules are injected via the
- * `moduleLoader` parameter of `setupModules()`.
+ * All WASM and file-system I/O is avoided — modules are config values.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -22,21 +21,6 @@ import { resolveLoadedConfig as resolveConfig } from "../src/config.js";
 import { addPluginUnchecked, addSourceTransformUnchecked } from "./support/bad-input.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-/**
- * Creates a simple moduleLoader that maps name → GwenModule.
- *
- * @param registry - Map from module name to module definition.
- */
-function makeLoader(
-  registry: Record<string, AnyGwenModule>,
-): (name: string) => Promise<AnyGwenModule> {
-  return async (name: string) => {
-    const mod = registry[name];
-    if (!mod) throw new Error(`[test] Unknown module: ${name}`);
-    return mod;
-  };
-}
 
 function addUnknown(gwen: GwenKit, value: unknown): void {
   addPluginUnchecked(gwen, value);
@@ -314,7 +298,7 @@ describe("GwenApp.setupModules — a module runs once", () => {
         `export default { meta: { name: "@test/twice" }, setup(_options, gwen) { gwen.addPlugin({ src: "local-twice" }); } };\n`,
       );
       const app = new GwenApp();
-      await app.setupModules(resolveConfig({ modules: [mod] }), undefined, { root });
+      await app.setupModules(resolveConfig({ modules: [mod] }), { root });
       expect(calls).toBe(1);
       expect(app.pluginDeclarations.map((item) => item.src)).not.toContain("local-twice");
     } finally {
@@ -536,7 +520,7 @@ describe("GwenApp.resolveViteConfig", () => {
   it("returns the base config unmodified when no extenders are registered", async () => {
     const config = resolveConfig({ modules: [] });
     const app = new GwenApp();
-    await app.setupModules(config, makeLoader({}));
+    await app.setupModules(config);
 
     const base = { root: "./src", plugins: [] };
     const result = app.resolveViteConfig(base);
@@ -956,7 +940,7 @@ describe("GwenApp.setupModules — local modules", () => {
     app.buildHooks.hook("module:done", (mod) => {
       done.push(mod.meta.name);
     });
-    await app.setupModules(resolveConfig({ modules: [cfg] }), undefined, { root });
+    await app.setupModules(resolveConfig({ modules: [cfg] }), { root });
 
     expect(declarationSrcs(app).slice(-3)).toEqual(["cfg-plugin", "local-hud", "local-score"]);
     expect(before.slice(-2)).toEqual(["local:hud", "local:score"]);
@@ -964,7 +948,7 @@ describe("GwenApp.setupModules — local modules", () => {
 
     const empty = makeRoot();
     const bare = new GwenApp();
-    await bare.setupModules(resolveConfig({ modules: [] }), makeLoader({}), { root: empty });
+    await bare.setupModules(resolveConfig({ modules: [] }), { root: empty });
     expect(declarationSrcs(bare).filter((src) => src.startsWith("local-"))).toEqual([]);
   });
 
@@ -978,7 +962,7 @@ describe("GwenApp.setupModules — local modules", () => {
     const app = new GwenApp();
     let caught: unknown;
     try {
-      await app.setupModules(resolveConfig({ modules: [] }), makeLoader({}), { root });
+      await app.setupModules(resolveConfig({ modules: [] }), { root });
       caught = undefined;
     } catch (error) {
       caught = error;
@@ -1003,11 +987,9 @@ describe("GwenApp.setupModules — local modules", () => {
       `export default { meta: {}, setup(_options, gwen) { gwen.addPlugin({ src: "local-decoy" }); } }\n`,
     );
     const app = new GwenApp();
-    await app.setupModules(
-      resolveConfig({ modules: [], localModulesDir: "custom/mods" }),
-      makeLoader({}),
-      { root },
-    );
+    await app.setupModules(resolveConfig({ modules: [], localModulesDir: "custom/mods" }), {
+      root,
+    });
     const srcs = declarationSrcs(app);
     expect(srcs).toContain("local-alpha");
     expect(srcs).not.toContain("local-decoy");
@@ -1019,7 +1001,7 @@ describe("GwenApp.setupModules — local modules", () => {
       `export default { meta: {}, setup(_options, gwen) { gwen.addPlugin({ src: "local-decoy" }); } }\n`,
     );
     const off = new GwenApp();
-    await off.setupModules(resolveConfig({ modules: [], localModulesDir: false }), makeLoader({}), {
+    await off.setupModules(resolveConfig({ modules: [], localModulesDir: false }), {
       root: disabled,
     });
     expect(declarationSrcs(off).filter((src) => src.startsWith("local-"))).toEqual([]);
@@ -1038,7 +1020,7 @@ describe("GwenApp.setupModules — local modules", () => {
     app.buildHooks.hook("module:before", (mod) => {
       before.push(mod.meta.name);
     });
-    await app.setupModules(resolveConfig({ modules: [] }), makeLoader({}), { root });
+    await app.setupModules(resolveConfig({ modules: [] }), { root });
     expect(before.filter((name) => !name.startsWith("@"))).toEqual(["local:anon", "my-own-name"]);
   });
 
@@ -1049,7 +1031,7 @@ describe("GwenApp.setupModules — local modules", () => {
     const app = new GwenApp();
     let caught: unknown;
     try {
-      await app.setupModules(resolveConfig({ modules: [] }), makeLoader({}), { root });
+      await app.setupModules(resolveConfig({ modules: [] }), { root });
       caught = undefined;
     } catch (error) {
       caught = error;
@@ -1070,7 +1052,7 @@ describe("GwenApp.setupModules — local modules", () => {
     const app = new GwenApp();
     let caught: unknown;
     try {
-      await app.setupModules(resolveConfig({ modules: [] }), makeLoader({}), { root });
+      await app.setupModules(resolveConfig({ modules: [] }), { root });
       caught = undefined;
     } catch (error) {
       caught = error;
@@ -1101,7 +1083,7 @@ export default { meta, setup() {} };
     app.buildHooks.hook("module:before", (mod) => {
       before.push(mod.meta.name);
     });
-    await app.setupModules(resolveConfig({ modules: [] }), makeLoader({}), { root });
+    await app.setupModules(resolveConfig({ modules: [] }), { root });
     expect(before.filter((name) => !name.startsWith("@")).sort()).toEqual([
       "local:blank",
       "local:frozen",
@@ -1118,7 +1100,7 @@ export default { meta, setup() {} };
     const app = new GwenApp();
     let caught: unknown;
     try {
-      await app.setupModules(resolveConfig({ modules: [] }), makeLoader({}), { root });
+      await app.setupModules(resolveConfig({ modules: [] }), { root });
       caught = undefined;
     } catch (error) {
       caught = error;
@@ -1140,7 +1122,7 @@ export default { meta, setup() {} };
     const app = new GwenApp();
     let caught: unknown;
     try {
-      await app.setupModules(resolveConfig({ modules: [] }), makeLoader({}), { root });
+      await app.setupModules(resolveConfig({ modules: [] }), { root });
       caught = undefined;
     } catch (error) {
       caught = error;
@@ -1164,7 +1146,7 @@ export default { meta, setup() {} };
     const app = new GwenApp();
     let caught: unknown;
     try {
-      await app.setupModules(resolveConfig({ modules: [] }), makeLoader({}), { root });
+      await app.setupModules(resolveConfig({ modules: [] }), { root });
       caught = undefined;
     } catch (error) {
       caught = error;
@@ -1189,7 +1171,7 @@ export default defineGwenModule({ meta: { configKey: "score" }, setup() {} });
     const app = new GwenApp();
     let caught: unknown;
     try {
-      await app.setupModules(resolveConfig({ modules: [] }), makeLoader({}), { root });
+      await app.setupModules(resolveConfig({ modules: [] }), { root });
       caught = undefined;
     } catch (error) {
       caught = error;

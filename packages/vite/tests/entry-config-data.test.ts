@@ -98,7 +98,7 @@ describe("the entry installs config declarations", () => {
     // Node resolves the config and runs module setup: it never loads a declared source.
     globalThis.__fixtureLoaded = undefined;
     const config = await resolveGwenConfig(project);
-    await new GwenApp().setupModules(config, undefined, { root: project });
+    await new GwenApp().setupModules(config, { root: project });
     expect(globalThis.__fixtureLoaded).toBeUndefined();
     expect(localNames(await fixtureEntry(), "/src/plugin-a.ts")).toHaveLength(1);
   });
