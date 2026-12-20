@@ -27,6 +27,7 @@ const MARKED = [
   "zones",
   "systems",
   "layouts",
+  "actors",
 ];
 
 const MARKED_FILES = [
@@ -148,6 +149,19 @@ describe("guarded essentials fences", () => {
     expect(tags("docs/fr")).toEqual(tags("docs"));
   });
 
+  it("actors: every ts fence of both pages is tagged check or run", () => {
+    const tags = ["docs", "docs/fr"].flatMap((root) => {
+      const file = `${root}/essentials/actors.md`;
+      const markdown = readFileSync(path.join(repoRoot, file), "utf8");
+      return tsFences([{ file, markdown }]).map((fence) => ({
+        where: `${file}:${fence.line}`,
+        tag: fence.tag === "check" || fence.tag === "run" ? fence.tag : null,
+      }));
+    });
+    expect(tags.length).toBeGreaterThan(0);
+    expect(tags.filter((entry) => entry.tag === null)).toEqual([]);
+  });
+
   it("each camera actor of the guarded pages calls useCamera once", () => {
     const calls = (text: string): number => text.match(/use(?:XR)?Camera\(/g)?.length ?? 0;
     const cameraPages = [...EN, ...FR].filter((page) =>
@@ -166,7 +180,7 @@ describe("guarded essentials fences", () => {
     }
   });
 
-  it("the markers select the 12 essentials pages", () => {
+  it("the markers select the 13 essentials pages", () => {
     expect([...FOUND.pages].sort()).toEqual(MARKED_FILES);
     expect(FOUND.problems).toEqual([]);
   });
