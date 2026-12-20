@@ -312,6 +312,7 @@ The `screenService` host. `devicePixelRatio` is `1` before any `setContainerSize
 | `devicePixelRatio` | `1` before `setContainerSize`, then the last `dpr` argument. |
 | `setContainerSize(width, height, dpr?)` | Updates the container size. `dpr` is optional. |
 
+<!-- docs-check: guarded-section -->
 ## Camera and viewport
 
 > For a user-facing guide on declaring and managing viewports, see **[Viewports](/rendering/viewports)**.
@@ -324,13 +325,20 @@ the world; game code writes `ViewportRegion`s to declare screen regions.
 
 #### `ViewportRegion`
 
-```ts
+```ts check
+import type { ViewportRegion as Real } from '@gwenjs/renderer-core'
+
 interface ViewportRegion {
   x: number       // left edge [0–1]
   y: number       // top edge  [0–1]
   width: number   // [0–1]
   height: number  // [0–1]
 }
+
+declare const real: Real
+const shown: ViewportRegion = real
+declare const own: ViewportRegion
+const back: Real = own
 ```
 
 Normalised screen region. `{ x: 0, y: 0, width: 1, height: 1 }` = full screen,
@@ -338,11 +346,18 @@ Normalised screen region. `{ x: 0, y: 0, width: 1, height: 1 }` = full screen,
 
 #### `ViewportContext`
 
-```ts
+```ts check
+import type { ViewportContext as Real, ViewportRegion } from '@gwenjs/renderer-core'
+
 interface ViewportContext {
   id: string              // e.g. 'main', 'p1', 'minimap'
   region: ViewportRegion
 }
+
+declare const real: Real
+const shown: ViewportContext = real
+declare const own: ViewportContext
+const back: Real = own
 ```
 
 A registered viewport — its id and current screen region. Returned by
@@ -350,21 +365,36 @@ A registered viewport — its id and current screen region. Returned by
 
 #### `WorldTransform`
 
-```ts
+```ts check
+import type { WorldTransform as Real } from '@gwenjs/renderer-core'
+import type { Vec3Like } from '@gwenjs/schema'
+
 interface WorldTransform {
-  position: Vec3   // world-space position
-  rotation: Vec3   // Euler angles in radians. 2D cameras: only z is used.
+  position: Vec3Like   // world-space position
+  rotation: Vec3Like   // Euler angles in radians. 2D cameras: only z is used.
 }
+
+declare const real: Real
+const shown: WorldTransform = real
+declare const own: WorldTransform
+const back: Real = own
 ```
 
 Position and orientation of a camera in world space.
 
 #### `CameraProjection`
 
-```ts
+```ts check
+import type { CameraProjection as Real } from '@gwenjs/renderer-core'
+
 type CameraProjection =
   | { type: 'orthographic'; zoom: number; near: number; far: number }
   | { type: 'perspective';  fov: number;  near: number; far: number }
+
+declare const real: Real
+const shown: CameraProjection = real
+declare const own: CameraProjection
+const back: Real = own
 ```
 
 How the world is projected onto the screen. `aspect` is always derived from the
@@ -379,7 +409,9 @@ viewport pixel dimensions at render time — never stored here.
 
 #### `CameraState`
 
-```ts
+```ts check
+import type { CameraState as Real, WorldTransform, CameraProjection } from '@gwenjs/renderer-core'
+
 interface CameraState {
   worldTransform: WorldTransform
   projection: CameraProjection
@@ -387,6 +419,11 @@ interface CameraState {
   active: boolean
   priority: number     // higher wins when multiple cameras target the same viewport
 }
+
+declare const real: Real
+const shown: CameraState = real
+declare const own: CameraState
+const back: Real = own
 ```
 
 The complete camera state for one viewport. Written by `CameraSystem` (camera-core)
@@ -399,13 +436,20 @@ at the start of each frame and read by renderer plugins.
 Registry of named screen regions. Emits engine hooks when viewports are added,
 resized, or removed.
 
-```ts
+```ts check
+import type { ViewportManager as Real, ViewportContext, ViewportRegion } from '@gwenjs/renderer-core'
+
 interface ViewportManager {
   set(id: string, region: ViewportRegion): void
   remove(id: string): void
   get(id: string): ViewportContext | undefined
   getAll(): ReadonlyMap<string, ViewportContext>
 }
+
+declare const real: Real
+const shown: ViewportManager = real
+declare const own: ViewportManager
+const back: Real = own
 ```
 
 | Method | Description |
@@ -419,8 +463,13 @@ Calling `set()` on an id that is already registered (a declared viewport, or `ma
 
 #### `useViewportManager()`
 
-```ts
-function useViewportManager(): ViewportManager
+```ts check
+import { useViewportManager as real, type ViewportManager } from '@gwenjs/renderer-core'
+
+declare function useViewportManager(): ViewportManager
+
+const shown: typeof useViewportManager = real
+const back: typeof real = useViewportManager
 ```
 
 Composable accessor for the shared `ViewportManager`. Call inside `defineSystem`,
@@ -429,9 +478,11 @@ Composable accessor for the shared `ViewportManager`. Call inside `defineSystem`
 Provided by `gwen:viewports`. Declare `viewportManager` in `requires.services`
 or `requires.optional`.
 
-```ts
+```ts check
 import { useViewportManager } from '@gwenjs/renderer-core'
 import { defineSystem, onUpdate } from '@gwenjs/core/system'
+
+declare const player2Joined: boolean
 
 const ViewportSetupSystem = defineSystem('ViewportSetupSystem', () => {
   const viewports = useViewportManager()
@@ -454,7 +505,7 @@ const SplitScreenSystem = defineSystem('SplitScreenSystem', () => {
 
 #### Reading the manager in a plugin
 
-```ts
+```ts check
 import { definePlugin } from '@gwenjs/kit/plugin'
 
 export const MyRendererPlugin = definePlugin(() => ({
@@ -482,7 +533,11 @@ Declared on `GwenRuntimeHooks` by `@gwenjs/renderer-core`:
 | `viewport:resize` | `{ id: string, region: ViewportRegion }` | Existing viewport's region updated |
 | `viewport:remove` | `{ id: string }` | Viewport removed |
 
-```ts
+```ts check
+import type { GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+
 engine.hooks.hook('viewport:add', ({ id, region }) => {
   console.log(`viewport "${id}" added`, region)
 })
@@ -495,13 +550,20 @@ engine.hooks.hook('viewport:add', ({ id, region }) => {
 Per-frame camera state store. Written by `CameraSystem` at the start of each frame;
 read by renderer plugins during rendering.
 
-```ts
+```ts check
+import type { CameraManager as Real, CameraState } from '@gwenjs/renderer-core'
+
 interface CameraManager {
   set(viewportId: string, state: CameraState): void
   get(viewportId: string): CameraState | undefined
   getAll(): ReadonlyMap<string, CameraState>
   clearFrame(): void
 }
+
+declare const real: Real
+const shown: CameraManager = real
+declare const own: CameraManager
+const back: Real = own
 ```
 
 | Method | Description |
@@ -513,8 +575,13 @@ interface CameraManager {
 
 #### `useCameraManager()`
 
-```ts
-function useCameraManager(): CameraManager
+```ts check
+import { useCameraManager as real, type CameraManager } from '@gwenjs/renderer-core'
+
+declare function useCameraManager(): CameraManager
+
+const shown: typeof useCameraManager = real
+const back: typeof real = useCameraManager
 ```
 
 Composable accessor for the shared `CameraManager`. Call inside `defineSystem`,
@@ -523,7 +590,7 @@ Composable accessor for the shared `CameraManager`. Call inside `defineSystem`,
 Provided by `gwen:viewports`. Declare `cameraManager` in `requires.services`
 or `requires.optional`.
 
-```ts
+```ts check
 import { useCameraManager } from '@gwenjs/renderer-core'
 import { defineSystem, onRender } from '@gwenjs/core/system'
 
@@ -541,11 +608,17 @@ const MyRenderSystem = defineSystem('MyRenderSystem', () => {
 
 #### Reading the manager in a plugin
 
-```ts
-setup(engine) {
-  const cameras = engine.inject('cameraManager')
-  // cameras is now available via useCameraManager() in systems/actors
-}
+```ts check
+import { definePlugin } from '@gwenjs/kit/plugin'
+
+export const MyCameraPlugin = definePlugin(() => ({
+  name: 'renderer:my-camera',
+  requires: { services: ['cameraManager'] },
+  setup(engine) {
+    const cameras = engine.inject('cameraManager')
+    // cameras is now available via useCameraManager() in systems/actors
+  },
+}))
 ```
 
 Use `engine.inject('cameraManager')` inside `definePlugin`'s `setup(engine)`, not in systems or actors.
@@ -616,9 +689,12 @@ return types makes this contract explicit.
 
 ---
 
+<!-- docs-check: guarded-section -->
 ## Error codes
 
-```ts
+```ts check
+import { RendererErrorCodes as Real } from '@gwenjs/renderer-core'
+
 const RendererErrorCodes = {
   ALREADY_REGISTERED:        'RENDERER:ALREADY_REGISTERED',
   CONTRACT_VERSION:          'RENDERER:CONTRACT_VERSION',
@@ -630,14 +706,18 @@ const RendererErrorCodes = {
   SCREEN_TO_WORLD_PERSPECTIVE: 'RENDERER:SCREEN_TO_WORLD_PERSPECTIVE',
   MOUNT_FAILED:             'RENDERER:MOUNT_FAILED',
   CONFORMANCE_FAILED:       'RENDERER:CONFORMANCE_FAILED',
-}
+} as const
+
+const shown: typeof Real = RendererErrorCodes
+const back: typeof RendererErrorCodes = Real
 ```
 
+<!-- docs-check: guarded-section -->
 ## Testing utilities
 
 Import from `@gwenjs/renderer-core/testing`:
 
-```ts
+```ts check
 import { runConformanceTests } from '@gwenjs/renderer-core/testing'
 ```
 
