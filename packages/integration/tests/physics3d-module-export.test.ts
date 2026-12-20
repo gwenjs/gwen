@@ -35,20 +35,15 @@ describe("@gwenjs/physics3d module export", () => {
     const { GwenApp } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics3d/module");
     const gravity = { x: 0, y: -9.81, z: 0 };
-    const resolved = await resolveConfigOf({
-      modules: ["@gwenjs/physics3d"],
-      physics3d: { gravity },
-    });
+    const resolved = {
+      ...(await resolveConfigOf({})),
+      modules: [loaded.default({ gravity })],
+    };
     const app = new GwenApp();
-    const declaration = await app
-      .setupModules(resolved, async (name) => {
-        if (name !== "@gwenjs/physics3d") throw new Error(`unexpected module ${name}`);
-        return loaded.default;
-      })
-      .then(
-        () => app.pluginDeclarations.find((item) => item.src === "@gwenjs/physics3d"),
-        () => undefined,
-      );
+    const declaration = await app.setupModules(resolved).then(
+      () => app.pluginDeclarations.find((item) => item.src === "@gwenjs/physics3d"),
+      () => undefined,
+    );
     expect(declaration).toMatchObject({
       src: "@gwenjs/physics3d",
       export: "Physics3DPlugin",
@@ -62,20 +57,15 @@ describe("@gwenjs/physics3d module export", () => {
     const { GwenApp } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics3d/module");
     const gravity = { x: 0, y: -9.81, z: 0 };
-    const resolved = await resolveConfigOf({
-      modules: ["@gwenjs/physics3d"],
-      physics3d: { gravity },
-    });
+    const resolved = {
+      ...(await resolveConfigOf({})),
+      modules: [loaded.default({ gravity })],
+    };
     const app = new GwenApp();
-    const declaration = await app
-      .setupModules(resolved, async (name) => {
-        if (name !== "@gwenjs/physics3d") throw new Error(`unexpected module ${name}`);
-        return loaded.default;
-      })
-      .then(
-        () => app.pluginDeclarations.find((item) => item.src === "@gwenjs/physics3d"),
-        () => undefined,
-      );
+    const declaration = await app.setupModules(resolved).then(
+      () => app.pluginDeclarations.find((item) => item.src === "@gwenjs/physics3d"),
+      () => undefined,
+    );
     expect(declaration?.export).toBe("Physics3DPlugin");
     expect(typeof entry.Physics3DPlugin).toBe("function");
   });

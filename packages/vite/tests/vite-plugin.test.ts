@@ -981,7 +981,16 @@ function moduleSource(definition: string): string {
 
 /** A `gwen.config.ts` that imports the module written by `writeModule` and lists it as a value. */
 function listingConfig(name: string, rest = ""): string {
-  return `import listed from ${JSON.stringify(`${name}/module`)};\nexport default { modules: [listed]${rest} };\n`;
+  return listingConfigOf([name], rest);
+}
+
+/** A `gwen.config.ts` that imports each module written by `writeModule` and lists them, in order. */
+function listingConfigOf(names: readonly string[], rest = ""): string {
+  const imports = names.map(
+    (name, index) => `import listed${index} from ${JSON.stringify(`${name}/module`)};\n`,
+  );
+  const listed = names.map((_name, index) => `listed${index}`).join(", ");
+  return `${imports.join("")}export default { modules: [${listed}]${rest} };\n`;
 }
 
 async function withRoot(run: (root: string) => Promise<void>): Promise<void> {
@@ -1073,16 +1082,16 @@ describe("resolved config is the build source", () => {
       writeModule(
         root,
         "keyed",
-        `export default { meta: { name: "keyed", configKey: "score" }, setup() {} };\n`,
+        moduleSource(`{ meta: { name: "keyed", configKey: "score" }, setup() {} }`),
       );
-      writeModule(root, "plain", `export default { meta: { name: "plain" }, setup() {} };\n`);
-      writeConfig(root, `export default { modules: ["keyed", "plain"], score: { n: 1 } };\n`);
+      writeModule(root, "plain", moduleSource(`{ meta: { name: "plain" }, setup() {} }`));
+      writeConfig(root, listingConfigOf(["keyed", "plain"]));
       const plugin = pluginNamed("gwen");
       await configHook(plugin)({ root }, serveEnv);
       const code = await loadHook(plugin)(RESOLVED_ENTRY_ID);
       expect(code).not.toContain("Object.assign");
-      expect(code).toContain('"sections":{"score":{"n":1}}');
-      expect(inlinedSections(code)).toEqual({ score: { n: 1 } });
+      expect(code).toContain('"sections":{}');
+      expect(inlinedSections(code)).toEqual({});
     });
   });
 
@@ -1231,21 +1240,25 @@ describe("resolved config is the build source", () => {
   });
 
   it("config() rejects an extension module listed before its base and installs them in order otherwise", async () => {
-    const writeFx = (root: string, modules: string): void => {
+    const writeFx = (root: string, modules: readonly string[]): void => {
       writeModule(
         root,
         "base-mod",
-        `export default { meta: { name: "base-mod" }, setup(_options, gwen) { gwen.addPlugin({ src: "base-pkg", export: "BasePlugin", name: "fx-base" }); } };\n`,
+        moduleSource(
+          `{ meta: { name: "base-mod" }, setup(_options, gwen) { gwen.addPlugin({ src: "base-pkg", export: "BasePlugin", name: "fx-base" }); } }`,
+        ),
       );
       writeModule(
         root,
         "ext-mod",
-        `export default { meta: { name: "ext-mod" }, setup(_options, gwen) { gwen.addPlugin({ src: "ext-pkg", export: "ExtPlugin", name: "fx-ext", requires: { plugins: [{ name: "fx-base", extensionApi: { major: 1, minor: 0 } }] } }); } };\n`,
+        moduleSource(
+          `{ meta: { name: "ext-mod" }, setup(_options, gwen) { gwen.addPlugin({ src: "ext-pkg", export: "ExtPlugin", name: "fx-ext", requires: { plugins: [{ name: "fx-base", extensionApi: { major: 1, minor: 0 } }] } }); } }`,
+        ),
       );
-      writeConfig(root, `export default { modules: [${modules}] };\n`);
+      writeConfig(root, listingConfigOf(modules));
     };
     await withRoot(async (root) => {
-      writeFx(root, `"ext-mod", "base-mod"`);
+      writeFx(root, ["ext-mod", "base-mod"]);
       const caught: unknown = await configHook(pluginNamed("gwen"))({ root }, serveEnv).then(
         () => undefined,
         (error: unknown) => error,
@@ -1256,7 +1269,7 @@ describe("resolved config is the build source", () => {
       );
     });
     await withRoot(async (root) => {
-      writeFx(root, `"base-mod", "ext-mod"`);
+      writeFx(root, ["base-mod", "ext-mod"]);
       const plugin = pluginNamed("gwen");
       await configHook(plugin)({ root }, serveEnv);
       const code = await loadHook(plugin)(RESOLVED_ENTRY_ID);
@@ -1416,13 +1429,10 @@ export default { modules: [realMod], globalCss: ["./kept.css"] };
         writeModule(
           spec.root,
           spec.name,
-          `export default { meta: { name: "${spec.name}" }, setup() {} };\n`,
+          moduleSource(`{ meta: { name: "${spec.name}" }, setup() {} }`),
         );
         const entities = spec.name === "mod-a" ? 11 : 22;
-        writeConfig(
-          spec.root,
-          `export default { modules: ["${spec.name}"], engine: { maxEntities: ${entities} } };\n`,
-        );
+        writeConfig(spec.root, listingConfig(spec.name, `, engine: { maxEntities: ${entities} }`));
         const plugins = gwen();
         const main = plugins.find((plugin) => plugin.name === "gwen");
         if (!main) throw new Error("missing gwen plugins");
@@ -1446,13 +1456,13 @@ export default { modules: [realMod], globalCss: ["./kept.css"] };
 
   it("a missing module rejects config with its name", async () => {
     await withRoot(async (root) => {
-      writeConfig(root, `export default { modules: ["absent-mod"] };\n`);
+      writeConfig(root, listingConfig("absent-mod"));
       const plugin = pluginNamed("gwen");
       const caught: unknown = await configHook(plugin)({ root }, serveEnv).then(
         () => undefined,
         (error: unknown) => error,
       );
-      expect(caught).toMatchObject({ code: "APP:MODULE_LOAD_FAILED" });
+      expect(caught).toMatchObject({ code: "APP:CONFIG_LOAD_FAILED" });
       expect(caught instanceof Error ? caught.message : "").toContain("absent-mod");
     });
   });
