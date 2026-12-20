@@ -1,13 +1,13 @@
 /**
  * @file GWEN Module for @gwenjs/physics2d.
  *
- * Register by package name in `gwen.config.ts`. Options go at the top-level
- * `physics2d` key — TypeScript infers them via `GwenModuleOptions` augmentation.
+ * Import the module in `gwen.config.ts` and call it with its options.
  *
  * ```ts
+ * import physics2d from '@gwenjs/physics2d/module'
+ *
  * export default defineConfig({
- *   modules: ['@gwenjs/physics2d'],
- *   physics2d: { pixelsPerMeter: 50 },
+ *   modules: [physics2d({ pixelsPerMeter: 50 })],
  * })
  * ```
  */

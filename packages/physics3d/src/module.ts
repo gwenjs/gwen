@@ -1,13 +1,13 @@
 /**
  * @file GWEN Module for @gwenjs/physics3d.
  *
- * Register by package name in `gwen.config.ts`. Options go at the top-level
- * `physics3d` key — TypeScript infers them via `GwenModuleOptions` augmentation.
+ * Import the module in `gwen.config.ts` and call it with its options.
  *
  * ```ts
+ * import physics3d from '@gwenjs/physics3d/module'
+ *
  * export default defineConfig({
- *   modules: ['@gwenjs/physics3d'],
- *   physics3d: { gravity: { x: 0, y: -9.81, z: 0 } },
+ *   modules: [physics3d({ gravity: { x: 0, y: -9.81, z: 0 } })],
  * })
  * ```
  */

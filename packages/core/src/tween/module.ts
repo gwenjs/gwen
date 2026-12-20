@@ -1,4 +1,4 @@
-import type { GwenModule } from "@gwenjs/schema";
+import { defineGwenModule } from "@gwenjs/kit/module";
 import type { TweenPluginOptions } from "./engine-plugin.js";
 
 declare module "@gwenjs/schema" {
@@ -8,10 +8,10 @@ declare module "@gwenjs/schema" {
   }
 }
 
-export default {
+export default defineGwenModule<TweenPluginOptions>({
   meta: { name: "@gwenjs/core:tween", configKey: "tween" },
-  defaults: { poolSize: 256 } satisfies TweenPluginOptions,
-  setup(opts: TweenPluginOptions, gwen) {
+  defaults: { poolSize: 256 },
+  setup(opts, gwen) {
     gwen.addPlugin({
       src: "@gwenjs/core/bootstrap",
       export: "TweenPlugin",
@@ -24,4 +24,4 @@ export default {
       { name: "useSequence", from: "@gwenjs/core/tween" },
     ]);
   },
-} satisfies GwenModule<TweenPluginOptions>;
+});

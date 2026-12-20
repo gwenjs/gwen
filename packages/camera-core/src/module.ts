@@ -1,11 +1,13 @@
 /**
  * @file GWEN Module for @gwenjs/camera-core.
  *
- * Register by package name in `gwen.config.ts`.
+ * Import the module in `gwen.config.ts` and list it.
  *
  * ```ts
+ * import cameraCore from '@gwenjs/camera-core/module'
+ *
  * export default defineConfig({
- *   modules: ['@gwenjs/camera-core'],
+ *   modules: [cameraCore()],
  * })
  * ```
  */

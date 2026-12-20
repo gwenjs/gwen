@@ -3,7 +3,7 @@
  */
 
 import { defineGwenModule } from "@gwenjs/kit/module";
-import type { GwenModule } from "@gwenjs/kit/module";
+import type { GwenModule, GwenModuleFactory } from "@gwenjs/kit/module";
 import type {
   AutoImport,
   DeepPartial,
@@ -98,11 +98,11 @@ export interface PhysicsModuleDefinition<Options extends object = Record<string,
  *
  * @template Options - Options stored under `configKey`.
  * @param definition - Name, core build, defaults, plugin declaration and Vite plugin.
- * @returns The module `defineGwenModule` validated.
+ * @returns The module `defineGwenModule` validated, which is also a call: `module(options)`.
  */
 export function definePhysicsModule<Options extends object = Record<string, unknown>>(
   definition: PhysicsModuleDefinition<Options>,
-): GwenModule<Options> {
+): GwenModuleFactory<Options> {
   const {
     name,
     configKey,

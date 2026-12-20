@@ -84,8 +84,9 @@ export type GwenModuleEntry = string | GwenModuleCall | GwenModuleBare;
  * ```typescript
  * // gwen.config.ts
  * import { defineConfig } from '@gwenjs/app'
+ * import physics2d from '@gwenjs/physics2d/module'
  * export default defineConfig({
- *   modules: ['@gwenjs/physics2d'],
+ *   modules: [physics2d({ pixelsPerMeter: 50 })],
  *   engine: { maxEntities: 5_000 },
  * })
  * ```
@@ -178,9 +179,9 @@ export type ResolvedGwenConfig = GwenUserConfig & {
  * @example
  * ```typescript
  * import { defineConfig } from '@gwenjs/app'
+ * import physics2d from '@gwenjs/physics2d/module'
  * export default defineConfig({
- *   modules: ['@gwenjs/physics2d'],
- *   physics2d: { gravity: { x: 0, y: -9.81 } },
+ *   modules: [physics2d({ gravity: { x: 0, y: -9.81 } })],
  *   engine: { maxEntities: 5_000 },
  * })
  * ```
