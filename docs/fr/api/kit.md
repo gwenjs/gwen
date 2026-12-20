@@ -2,6 +2,7 @@
 title: "@gwenjs/kit"
 description: "Référence API pour @gwenjs/kit."
 ---
+<!-- docs-check: guarded -->
 
 # @gwenjs/kit
 
@@ -12,6 +13,11 @@ Système de plugins et de modules pour étendre GWEN. Fournit des utilitaires po
 `@gwenjs/kit` exporte aussi `getCurrentScope`, `useLogger`, `useErrorReporter`, `usePerfMark`, `GwenModuleDefinitionError`, `tryUseEngine`, `EngineSlot`, `GwenContextError`, `KitErrorCodes`, `GwenContextErrorCodes`, `GWEN_CONTEXT_BOUNDARIES` et `GwenContextBoundary`.
 
 `GwenContextError(code, composable, options?)` nomme le composable et `validContexts`. `GWEN_CONTEXT_BOUNDARIES` associe chaque code à ces sites d'appel. `tryUseEngine()` retourne le moteur que `useEngine()` retourne, ou `undefined` là où cet appel lance `CORE:OUTSIDE_ENGINE_CONTEXT`. Il ne lance jamais.
+
+**Usage :**
+```ts check
+import type { AutoImport, DeepPartial } from '@gwenjs/kit'
+```
 
 <!-- docs-check: guarded-section -->
 ## Composables d'observabilité
