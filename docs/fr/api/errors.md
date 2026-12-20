@@ -2,13 +2,19 @@
 title: Erreurs
 ---
 
+<!-- docs-check: guarded -->
+
 # Erreurs
 
 Un `GwenError` rend `[where] what`, puis `Fix: <hint>` quand `hint` est défini, puis `See <docsUrl> (<code>)`. Deux arguments utilisent `GWEN` comme `where`. `docsUrl` vaut `docsBase + "/api/errors#" + ancre`. `docsBase` est le champ statique `docsBase` de la classe, ou `https://gwenjs.github.io/gwen`. L'ancre met le code en minuscules et remplace `:` et `_` par `-`.
 
 Hors d'un contexte actif, capturez le handle avant un `await` :
 
-```ts
+```ts check
+import { onStart, useTransform } from '@gwenjs/core/actor'
+
+declare function loadAssets(): Promise<void>
+
 // ✅ Capture handle synchronously in factory, use as closure after await
 const transform = useTransform();
 onStart(async () => {
