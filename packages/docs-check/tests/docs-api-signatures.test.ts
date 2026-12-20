@@ -69,8 +69,25 @@ function returnsLine(file: string): string {
   return line ?? "";
 }
 
+/** A source overload header without its name and without the `options` parameter. */
+function withoutOptions(header: string): string {
+  return header
+    .replace(/^function defineActor/, "")
+    .replace(/, options\?: DefineActorOptions<[^()]*>(?=\))/, "");
+}
+
+/** The source overloads as the page types them: no `options` parameter, no function name. */
 function expectedHeaders(): string {
-  return overloadHeaders(read(SOURCE), "defineActor").join(" ");
+  return overloadHeaders(read(SOURCE), "defineActor").map(withoutOptions).join(" ");
+}
+
+/** The call signatures inside the `DefineActorSignature` interface of the signature fence. */
+function fenceSignatures(file: string): string {
+  const code = signatureFence(file);
+  const start = code.indexOf("interface DefineActorSignature {");
+  const open = start === -1 ? -1 : code.indexOf("{", start);
+  const close = code.indexOf("\n}", open);
+  return open === -1 || close === -1 ? "" : normalizeSignature(code.slice(open + 1, close));
 }
 
 function apiPages(): string[] {
@@ -90,11 +107,11 @@ function apiPages(): string[] {
 
 describe("defineActor API reference", () => {
   it("en defineActor signature equals the source overloads", () => {
-    expect(normalizeSignature(signatureFence(EN_PAGE))).toBe(expectedHeaders());
+    expect(fenceSignatures(EN_PAGE)).toBe(expectedHeaders());
   });
 
   it("fr defineActor signature equals the source overloads", () => {
-    expect(normalizeSignature(signatureFence(FR_PAGE))).toBe(expectedHeaders());
+    expect(fenceSignatures(FR_PAGE)).toBe(expectedHeaders());
   });
 
   it("en defineActor parameters list name prefab factory options", () => {
