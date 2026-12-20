@@ -180,6 +180,7 @@ export const InputPlugin = definePlugin(
 )
 ```
 
+<!-- docs-check: guarded-section -->
 ## `@gwenjs/kit/module`
 
 Build-time module authoring.
@@ -187,7 +188,7 @@ Build-time module authoring.
 **Exports:** `defineGwenModule`, `validateGwenModule`, `GwenModuleDefinitionError`, `GwenModule` (type), `GwenModuleDefinition` (type), `GwenKit` (type), `GwenBuildHooks` (type), `GwenBaseConfig` (type)
 
 **Usage:**
-```ts
+```ts check
 import { defineGwenModule } from '@gwenjs/kit/module'
 import type { GwenKit, GwenModule } from '@gwenjs/kit/module'
 ```
@@ -195,13 +196,19 @@ import type { GwenKit, GwenModule } from '@gwenjs/kit/module'
 ### defineGwenModule(definition)
 
 **Signature:**
-```ts
-function defineGwenModule<Options extends object = Record<string, never>>(
+```ts check
+import { defineGwenModule as engineDefineGwenModule } from '@gwenjs/kit/module'
+import type { GwenModuleDefinition, GwenModuleFactory } from '@gwenjs/kit/module'
+
+declare function defineGwenModule<Options extends object = Record<string, never>>(
   definition: GwenModuleDefinition<Options>
-): GwenModule<Options>
+): GwenModuleFactory<Options>
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const signature: Equal<typeof defineGwenModule, typeof engineDefineGwenModule> = true
 ```
 
-**Description.** Defines a GWEN module for build-time configuration. A module registers plugins, auto-imports, and Vite extensions. It is referenced by name in `gwen.config.ts`.
+**Description.** Defines a GWEN module for build-time configuration. A module registers plugins, auto-imports, and Vite extensions. It is referenced by name in `gwen.config.ts`. It returns a `GwenModuleFactory<Options>` (exported from `@gwenjs/kit/module`): the module with its `meta`, `defaults` and `setup`, which is also a function. Call it with partial options to make an entry of `modules`, or list it bare.
 
 **Parameters:**
 | Param | Type | Description |
@@ -215,7 +222,9 @@ function defineGwenModule<Options extends object = Record<string, never>>(
 **Validation.** `defineGwenModule()` checks the definition and throws `GwenModuleDefinitionError` (`KIT:MODULE_INVALID`). `fields` lists every failing path: `meta` (missing object), `meta.name` (missing, empty, or padded; `:` is allowed), `meta.configKey` and `meta.version` (not strings when present), `meta.coreBuild.id` (`meta.coreBuild` is not an object with a non-empty string `id`, when present), `defaults` (not a plain object), `setup` (not a function), `validate` (not a function when present). `meta.name` is required. This is a breaking change from earlier versions, where a name-less definition loaded.
 
 **Example:**
-```ts
+```ts check
+import { defineGwenModule } from '@gwenjs/kit/module'
+
 export default defineGwenModule<{ volume?: number }>({
   meta: {
     name: '@my-scope/audio',
@@ -235,7 +244,11 @@ export default defineGwenModule<{ volume?: number }>({
 
 #### GwenModuleDefinition
 
-```ts
+```ts check
+import type { DeepPartial } from '@gwenjs/kit'
+import type { GwenKit, GwenModuleDefinition as EngineDefinition } from '@gwenjs/kit/module'
+import type { GwenConfigIssue, GwenModuleFeature } from '@gwenjs/schema'
+
 interface GwenModuleDefinition<Options extends object = Record<string, never>> {
   meta: {
     name: string
@@ -244,9 +257,14 @@ interface GwenModuleDefinition<Options extends object = Record<string, never>> {
     coreBuild?: { id: string }
   }
   defaults?: DeepPartial<Options>
+  features?: readonly GwenModuleFeature[] | ((options: Options) => readonly GwenModuleFeature[])
   setup(options: Options, gwen: GwenKit): void | Promise<void>
   validate?(options: Options): readonly GwenConfigIssue[]
 }
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+interface Options { mixer: { volume: number; muted: boolean } }
+export const definition: Equal<GwenModuleDefinition<Options>, EngineDefinition<Options>> = true
 ```
 
 #### GwenKit
@@ -279,10 +297,15 @@ Available build-time hook events:
 
 #### AutoImport
 
-```ts
+```ts check
+import type { AutoImport as EngineAutoImport } from '@gwenjs/kit'
+
 interface AutoImport {
   name: string   // Export name from the source module
   from: string   // npm package or path
   as?: string    // Override the name used in auto-import
 }
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const autoImport: Equal<AutoImport, EngineAutoImport> = true
 ```

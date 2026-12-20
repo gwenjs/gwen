@@ -166,141 +166,130 @@ export default defineConfig({
 });
 ```
 
+<!-- docs-check: guarded-section -->
 ## Définition de modules
 
 **Exports :** `defineGwenModule`, `validateGwenModule`, `GwenModuleDefinitionError`, `GwenModule` (type), `GwenModuleDefinition` (type), `GwenKit` (type), `GwenBuildHooks` (type), `GwenBaseConfig` (type)
 
 **Usage :**
-```ts
+```ts check
 import { defineGwenModule } from '@gwenjs/kit/module'
 import type { GwenKit, GwenModule } from '@gwenjs/kit/module'
 ```
 
 ### defineGwenModule(definition)
 
-**Signature:**
-```ts
-function defineGwenModule<Options extends object = Record<string, never>>(
-  definition: {
-    meta: { name: string; configKey: string }
-    defaults?: Partial<Options>
-    setup(options: Options, gwen: GwenKit): void
-  }
-): GwenModule<Options>
+**Signature :**
+```ts check
+import { defineGwenModule as engineDefineGwenModule } from '@gwenjs/kit/module'
+import type { GwenModuleDefinition, GwenModuleFactory } from '@gwenjs/kit/module'
+
+declare function defineGwenModule<Options extends object = Record<string, never>>(
+  definition: GwenModuleDefinition<Options>
+): GwenModuleFactory<Options>
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const signature: Equal<typeof defineGwenModule, typeof engineDefineGwenModule> = true
 ```
 
-**Description.** Définit un module GWEN — un plugin de build qui ajoute des auto-imports, des plugins runtime, des plugins Vite, et des augmentations de types.
+**Description.** Définit un module GWEN pour la configuration au build. Un module enregistre des plugins, des auto-imports et des extensions Vite. Il est référencé par son nom dans `gwen.config.ts`. Il retourne un `GwenModuleFactory<Options>` (exporté depuis `@gwenjs/kit/module`) : le module avec ses `meta`, `defaults` et `setup`, qui est aussi une fonction. Appelez-le avec des options partielles pour faire une entrée de `modules`, ou listez-le tel quel.
 
-**Paramètres:**
+**Paramètres :**
 | Paramètre | Type | Description |
 |---|---|---|
-| `definition.meta.name` | `string` | Identifiant du module (ex. `'@my-scope/module'`) |
-| `definition.meta.configKey` | `string` | Clé dans `gwen.config.ts` pour les options |
+| `definition.meta.name` | `string` | Identifiant du module (ex. `'@my-scope/input'`) |
+| `definition.meta.configKey` | `string` | Clé dans `gwen.config.ts` pour les options (optionnel) |
 | `definition.meta.coreBuild` | `{ id: string }` | Build du cœur dont le module a besoin, ex. `{ id: 'physics2d' }` (optionnel ; absent = le build sans physique) |
-| `definition.defaults` | `Partial<Options>` | Valeurs par défaut des options (optionnel) |
-| `definition.setup` | `function` | Appelé avec les options résolues et l'API GwenKit |
-
-**Retourne:** `GwenModule<Options>` — à exporter comme export par défaut du fichier module.
+| `definition.defaults` | `DeepPartial<Options>` | Valeurs par défaut des options (optionnel) |
+| `definition.setup` | `(options, gwen) => void` | Fonction de setup au build |
 
 **Validation.** `defineGwenModule()` vérifie la définition et lève `GwenModuleDefinitionError` (`KIT:MODULE_INVALID`). `fields` liste chaque chemin en échec : `meta` (objet manquant), `meta.name` (absent, vide ou entouré d'espaces ; `:` est permis), `meta.configKey` et `meta.version` (pas des chaînes quand ils sont présents), `meta.coreBuild.id` (`meta.coreBuild` n'est pas un objet avec un `id` en chaîne non vide, quand il est présent), `defaults` (pas un objet simple), `setup` (pas une fonction), `validate` (pas une fonction quand elle est présente). `meta.name` est obligatoire. C'est un changement cassant par rapport aux versions précédentes, où une définition sans nom se chargeait.
 
-**Exemple:**
-```ts
+**Exemple :**
+```ts check
 import { defineGwenModule } from '@gwenjs/kit/module'
 
 export default defineGwenModule<{ volume?: number }>({
-  meta: { name: '@my-org/audio', configKey: 'audio' },
-  defaults: { volume: 1 },
+  meta: {
+    name: '@my-scope/audio',
+    configKey: 'audio',
+  },
+  defaults: { volume: 0.8 },
   setup(options, gwen) {
-    gwen.addPlugin({ src: "@my-org/audio", export: "AudioPlugin", options: { volume: options.volume } })
-    gwen.addAutoImports([{ name: 'useAudio', from: '@my-org/audio' }])
+    gwen.addPlugin({ src: "@my-scope/audio", export: "AudioPlugin", options })
+    gwen.addAutoImports([
+      { name: 'useAudio', from: '@my-scope/audio' },
+    ])
   },
 })
 ```
 
-## Types
+### Types
 
-### GwenModule
+#### GwenModuleDefinition
 
-**Signature:**
-```ts
-type GwenModule<Options extends object = Record<string, never>> =
-  GwenModuleDefinition<Options>
-```
+```ts check
+import type { DeepPartial } from '@gwenjs/kit'
+import type { GwenKit, GwenModuleDefinition as EngineDefinition } from '@gwenjs/kit/module'
+import type { GwenConfigIssue, GwenModuleFeature } from '@gwenjs/schema'
 
-**Description.** Instance de module résolue, retournée par `defineGwenModule()`. Structurellement identique à `GwenModuleDefinition`.
-
-### GwenModuleDefinition
-
-**Signature:**
-```ts
 interface GwenModuleDefinition<Options extends object = Record<string, never>> {
-  meta: { name: string; configKey?: string; version?: string; coreBuild?: { id: string } }
+  meta: {
+    name: string
+    configKey?: string
+    version?: string
+    coreBuild?: { id: string }
+  }
   defaults?: DeepPartial<Options>
+  features?: readonly GwenModuleFeature[] | ((options: Options) => readonly GwenModuleFeature[])
   setup(options: Options, gwen: GwenKit): void | Promise<void>
   validate?(options: Options): readonly GwenConfigIssue[]
 }
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+interface Options { mixer: { volume: number; muted: boolean } }
+export const definition: Equal<GwenModuleDefinition<Options>, EngineDefinition<Options>> = true
 ```
 
-**Description.** Définition passée à `defineGwenModule()`. `validate` est facultatif.
+#### GwenKit
 
-### GwenKit
-
-**Signature:**
-```ts
-interface GwenKit {
-  modules: Map<string, GwenModule>;
-  plugins: Map<string, PluginDef>;
-  registerModule(module: GwenModule): void;
-  registerPlugin(plugin: PluginDef): void;
-}
-```
-
-**Description.** Registre du kit gérant tous les modules et plugins.
+L'API de build passée à `setup()` :
 
 | Méthode | But |
-|---------|-----|
+|--------|---------|
+| `addPlugin(declaration)` | Déclare un plugin runtime : { src, export?, name?, options?, optionsFrom?, requires?, provides?, devOnly? } |
+| `addAutoImports(imports)` | Déclare des utilitaires auto-importés |
+| `addVitePlugin(plugin)` | Ajoute un plugin Vite au build |
 | `addSourceTransform(transform)` | Enregistre une transformation de build nommée `<namespace>:<transform>` |
+| `extendViteConfig(fn)` | Étend la configuration Vite |
+| `hook(event, fn)` | S'abonne à un événement de build |
+| `options` | Accède aux options de config résolues |
 
 `optionsFrom` remplace `options` quand les options du plugin vivent dans `gwen.config`. Une chaîne est une clé de premier niveau : l'entrée générée passe `gwenConfig[clé] ?? {}` à la fabrique à l'exécution. Une table `{ champ: clé }` passe `{ champ: gwenConfig[clé] }` ; un champ dont la clé n'a pas de valeur reste `undefined`. Ne mettez pas `options` et `optionsFrom` ensemble : `kit.addPlugin()` lève `APP:PLUGIN_NOT_DECLARATIVE`, comme pour une chaîne vide, une table vide ou une valeur qui n'est pas une chaîne.
 
-### GwenBuildHooks
+#### GwenBuildHooks
 
-**Signature:**
-```ts
-interface GwenBuildHooks {
-  'app:config': Hook<(config: ResolvedGwenConfig) => void | Promise<void>>;
-  'app:resolved': Hook<(config: ResolvedGwenConfig) => void | Promise<void>>;
-  'module:register': Hook<(module: GwenModule) => void | Promise<void>>;
-  'plugin:setup': Hook<(plugin: PluginDef) => void | Promise<void>>;
-}
-```
+Événements de hook de build disponibles :
 
-**Description.** Hooks de build disponibles pour les plugins et modules.
+| Événement | Quand |
+|---|---|
+| `'build:before'` | Avant le début du build |
+| `'build:done'` | Après la fin du build |
+| `'module:before'` | Avant le setup d'un module |
+| `'module:done'` | Après le setup d'un module |
+| `'vite:extendConfig'` | Quand la config Vite est assemblée |
 
-### AutoImport
+#### AutoImport
 
-**Signature:**
-```ts
+```ts check
+import type { AutoImport as EngineAutoImport } from '@gwenjs/kit'
+
 interface AutoImport {
-  name: string;
-  from: string;
-  imports?: string[];
+  name: string   // Nom d'export du module source
+  from: string   // Paquet npm ou chemin
+  as?: string    // Remplace le nom utilisé à l'auto-import
 }
-```
 
-**Description.** Règle d'auto-import pour les fonctionnalités d'auto-import du système de build.
-
-| Propriété | Type | Description |
-|---|---|---|
-| `name` | `string` | Nom d'export |
-| `from` | `string` | Chemin du module à importer depuis |
-| `imports` | `string[]` | Imports spécifiques à inclure (optionnel) |
-
-**Exemple:**
-```ts
-const autoImports: AutoImport[] = [
-  { name: 'useQuery', from: '@gwenjs/core' },
-  { name: 'defineSystem', from: '@gwenjs/core' }
-];
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+export const autoImport: Equal<AutoImport, EngineAutoImport> = true
 ```
