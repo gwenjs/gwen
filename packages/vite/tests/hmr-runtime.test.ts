@@ -170,6 +170,7 @@ describe("virtual:gwen/hmr", () => {
     });
     requestReload(hot, reload);
     expect(JSON.parse(sessionStorage.getItem("gwen:hmr-reload") ?? "null")).toEqual(reload);
+    expect(warns).toEqual([]);
     expect(hot.sent).toEqual([["gwen:hmr-report", reload]]);
     expect(order).toEqual(["reload:true"]);
   });
