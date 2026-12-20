@@ -267,4 +267,14 @@ describe("FR docs teach module values", () => {
     const plugin = read("docs/fr/kit/custom-plugin.md");
     expect(plugin).not.toMatch(/GwenModuleOptions/);
   });
+
+  it("fr local module pages say defineConfig does not type the top-level key", () => {
+    for (const file of ["docs/fr/kit/custom-module.md", "docs/fr/kit/custom-plugin.md"]) {
+      const text = read(file);
+      expect(text, `${file} names the TS2353 error of the untyped key`).toContain("TS2353");
+      expect(text, `${file} does not promise a typed key`).not.toContain(
+        "Pas de `@ts-expect-error` pour les modules locaux",
+      );
+    }
+  });
 });
