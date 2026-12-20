@@ -318,20 +318,27 @@ import { useConvexCollider } from '@gwenjs/physics3d'
 useConvexCollider({ vertices: new Float32Array(12) })
 ```
 
+<!-- docs-check: guarded-section -->
 ### Événements
 
 Les callbacks de capteur inscrits dans un acteur sont retirés à la destruction de cet acteur. Les callbacks de contact inscrits dans un acteur sont retirés de la même façon. Un callback inscrit ailleurs reste jusqu'à l'appel de la fonction qu'il renvoie, ou jusqu'au teardown du plugin.
 
 #### onContact(callback, entityId?)
 
-```ts
-function onContact(callback: (contact: CollisionContact) => void, entityId?: EntityId): () => void
+```ts check
+import type { CollisionContact } from '@gwenjs/physics3d'
+import type { EntityId } from '@gwenjs/schema'
+
+declare function onContact(callback: (contact: CollisionContact) => void, entityId?: EntityId): () => void
 ```
 
 Dans un acteur, le callback est lié à cet acteur : il ne reçoit que les contacts qui l'incluent. `entityId` le limite à une entité. Ailleurs, il reçoit chaque contact de ce moteur. Le callback reçoit `entityA`, `entityB`, `aColliderId` et `bColliderId` optionnels, et `started`.
 
-```ts
+```ts check
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
 import { onContact } from '@gwenjs/physics3d'
+
+const EnemyPrefab = definePrefab([])
 
 export const EnemyActor = defineActor(EnemyPrefab, () => {
   onContact((event) => {
@@ -344,14 +351,17 @@ export const EnemyActor = defineActor(EnemyPrefab, () => {
 
 #### onSensorEnter(sensorId, callback)
 
-```ts
-function onSensorEnter(sensorId: number, callback: (entityId: bigint) => void): () => void
+```ts check
+declare function onSensorEnter(sensorId: number, callback: (entityId: bigint) => void): () => void
 ```
 
 Appelé quand une entité entre dans le capteur `sensorId`. Dans un acteur, le callback est stocké pour cet acteur. La valeur de retour retire le callback.
 
-```ts
+```ts check
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
 import { useStaticBody, useBoxCollider, onSensorEnter } from '@gwenjs/physics3d'
+
+const TriggerPrefab = definePrefab([])
 
 export const TriggerZone = defineActor(TriggerPrefab, () => {
   useStaticBody()
@@ -364,24 +374,25 @@ export const TriggerZone = defineActor(TriggerPrefab, () => {
 
 #### onSensorExit(sensorId, callback)
 
-```ts
-function onSensorExit(sensorId: number, callback: (entityId: bigint) => void): () => void
+```ts check
+declare function onSensorExit(sensorId: number, callback: (entityId: bigint) => void): () => void
 ```
 
 Appelé quand une entité quitte le capteur `sensorId`. Même portée d'acteur et même valeur de retour que `onSensorEnter`.
 
+<!-- docs-check: guarded-section -->
 ### Calques
 
 #### defineLayers(definition)
 
-```ts
-function defineLayers(definition: Record<string, number>): Record<string, number>
+```ts check
+declare function defineLayers(definition: Record<string, number>): Record<string, number>
 ```
 
 Renvoie une copie superficielle du dictionnaire de masques. Si deux valeurs partagent des bits, elle écrit un avertissement dans la console. `defineLayers` travaille avec des masques, tandis que `Physics3DConfig.layers` prend des index de bits 0..31.
 
-```ts
-import { defineLayers } from '@gwenjs/physics3d'
+```ts check
+import { defineLayers, useBoxCollider } from '@gwenjs/physics3d'
 
 const Layers = defineLayers({ default: 1, player: 2, enemy: 4 })
 // Layers.default === 1, Layers.player === 2, Layers.enemy === 4
@@ -393,18 +404,24 @@ useBoxCollider({
 })
 ```
 
+<!-- docs-check: guarded-section -->
 ## Service physique
 
 ### usePhysics3D()
 
-```ts
-function usePhysics3D(): Physics3DAPI
+```ts check
+import type { Physics3DAPI } from '@gwenjs/physics3d'
+
+declare function usePhysics3D(): Physics3DAPI
 ```
 
 Retourne l'API physique d'exécution pour les opérations impératives. À appeler dans `defineSystem` ou `defineActor`.
 
-```ts
+```ts check
 import { usePhysics3D } from '@gwenjs/physics3d'
+import type { EntityId } from '@gwenjs/schema'
+
+declare const entityId: EntityId
 
 const physics = usePhysics3D()
 physics.applyImpulse(entityId, { x: 0, y: 500, z: 0 })
@@ -427,7 +444,12 @@ physics.applyImpulse(entityId, { x: 0, y: 500, z: 0 })
 | `setKinematicPosition` | `(entityId: EntityId, position: Vec3, rotation?: Quat) => boolean` | Vise une position avec un corps cinématique. Le corps l'atteint au pas suivant. Renvoie `false` si l'entité n'a pas de corps. Lève `PHYSICS3D:BODY_NOT_KINEMATIC` si le corps est fixe ou dynamique |
 | `castRay` | `(origin: Vec3, direction: Vec3, maxDist: number, opts?) => RayHit \| null` | Lance un rayon, retourne l'impact le plus proche ou `null` |
 
-```ts
+```ts check
+import { usePhysics3D } from '@gwenjs/physics3d'
+import type { EntityId } from '@gwenjs/schema'
+
+declare const entityId: EntityId
+
 const physics = usePhysics3D()
 
 // Saut
@@ -442,13 +464,18 @@ const hit = physics.castRay(
 const isGrounded = hit !== null
 ```
 
+<!-- docs-check: guarded-section -->
 ## Événements
 
 ### physics3d:body-disabled
 
 Le plugin émet ce hook après un pas qui a désactivé un corps. La charge est `{ entity, reason }`. `reason` vaut `non-finite`, `out-of-bounds` ou `velocity`. Le corps reste enregistré. Une requête ou `getBodyState` répond encore. Un corps dynamique et un corps mis en quarantaine par Rapier sont tous les deux inclus (`record_rapier_quarantine` dans `crates/gwen-core/src/physics3d/world.rs`).
 
-```ts
+```ts check
+import type { GwenEngine } from '@gwenjs/core'
+
+declare const engine: GwenEngine
+
 engine.hooks.hook("physics3d:body-disabled", ({ entity, reason }) => {
   // reason vaut "non-finite", "out-of-bounds" ou "velocity"
   void entity;
@@ -460,12 +487,19 @@ engine.hooks.hook("physics3d:body-disabled", ({ entity, reason }) => {
 
 Le plafond par défaut de 400 m/s ralentit un corps dynamique plus rapide. Un delta de pas au-dessus de 1 s est refusé avec `PHYSICS3D:INVALID_STEP_DELTA`.
 
+<!-- docs-check: guarded-section -->
 ## Erreurs
 
 Un appel WASM `@gwenjs/physics3d` refusé lève un `GwenWasmError`. `code` commence par `PHYSICS3D:` ou vaut `CORE:INVALID_SHARED_BUFFER`, et `exportName` est l'export WASM. `cause` est l'erreur d'origine. Un piège lève `GwenWasmPanicError` et empoisonne le pont. Ces erreurs ne sont pas émises sur le [bus d'erreurs](/fr/advanced/error-bus).
 
-```ts
+```ts check
 import { GwenWasmError } from '@gwenjs/core'
+import type { Physics3DAPI } from '@gwenjs/physics3d'
+import type { EntityId } from '@gwenjs/schema'
+
+declare const physics: Physics3DAPI
+declare const bodyA: EntityId
+declare const bodyB: EntityId
 
 try {
   physics.addRevoluteJoint({ bodyA, bodyB })
@@ -504,18 +538,22 @@ try {
 
 Une lecture groupée dont le pointeur de sortie n'est pas un tampon partagé actif lève `CORE:INVALID_SHARED_BUFFER`.
 
+<!-- docs-check: guarded-section -->
 ## Intégration Vite
 
 ### physics3dVitePlugin(options?)
 
-```ts
-function physics3dVitePlugin(options?: GwenPhysics3DPluginOptions): VitePlugin
+```ts check
+import type { Plugin as VitePlugin } from 'vite'
+import type { GwenPhysics3DPluginOptions } from '@gwenjs/physics3d/module'
+
+declare function physics3dVitePlugin(options?: GwenPhysics3DPluginOptions): VitePlugin
 // import { physics3dVitePlugin } from '@gwenjs/physics3d/module'
 ```
 
 Plugin Vite au moment du build. Il est **enregistré automatiquement** par le module `@gwenjs/physics3d` — aucune inscription manuelle n'est nécessaire dans la plupart des projets. Configurez-le via la clé `vite` dans les options du module.
 
-```ts
+```ts check
 interface GwenPhysics3DPluginOptions {
   bvhPrebake?: boolean // défaut : false — pré-compile le BVH pour les chemins de collider de maillage
 }
@@ -532,14 +570,17 @@ Activez `bvhPrebake: true` (via `vite.bvhPrebake` dans la configuration du modul
 
 ### gwenPhysics3DOptimizerPlugin(options?)
 
-```ts
-function gwenPhysics3DOptimizerPlugin(options?: GwenPhysics3DOptimizerOptions): VitePlugin
+```ts check
+import type { Plugin as VitePlugin } from 'vite'
+import type { GwenPhysics3DOptimizerOptions } from '@gwenjs/physics3d/module'
+
+declare function gwenPhysics3DOptimizerPlugin(options?: GwenPhysics3DOptimizerOptions): VitePlugin
 // import { gwenPhysics3DOptimizerPlugin } from '@gwenjs/physics3d/module'
 ```
 
 Plugin Vite opt-in nommé `gwen:physics3d-optimizer`. Il avertit quand `physics.castRay`, `physics.castShape` ou `physics.overlapShape` est appelé dans `onUpdate`, `onBeforeUpdate` ou `onAfterUpdate`, et renvoie vers `useRaycast`, `useShapeCast` ou `useOverlap`. Il ne modifie jamais la source. Le module ne l'enregistre pas : ajoutez-le à la config Vite. Il vient de `@gwenjs/vite` (voir sa section Migration).
 
-```ts
+```ts check
 interface GwenPhysics3DOptimizerOptions {
   mode?: 'warn' // défaut : 'warn'
   debug?: boolean // défaut : false — journalise aussi chaque avertissement dans la console
@@ -547,7 +588,7 @@ interface GwenPhysics3DOptimizerOptions {
 }
 ```
 
-```ts
+```ts check
 // vite.config.ts
 import { defineConfig } from 'vite'
 import { gwen } from '@gwenjs/vite'
@@ -560,11 +601,16 @@ export default defineConfig({
 
 Un module qui nomme l'une des trois méthodes et contient une erreur de syntaxe fait échouer le build avec `VITE:TRANSFORM_PARSE_FAILED`.
 
+<!-- docs-check: guarded-section -->
 ## Définitions de type
 
 ### Physics3DConfig
 
-```ts
+```ts check
+import type { Vec3 } from '@gwenjs/math'
+import type { PhysicsConfigBase } from '@gwenjs/physics-core'
+import type { QualityPreset } from '@gwenjs/physics3d'
+
 interface Physics3DConfig extends PhysicsConfigBase<'3d'> {
   gravity?: Partial<Vec3>
   maxEntities?: number
@@ -583,7 +629,7 @@ Dans toute cette page, les formes de vecteur et de rotation sont `Vec3` et `Quat
 
 ### QualityPreset
 
-```ts
+```ts check
 type QualityPreset = 'low' | 'medium' | 'high' | 'esport'
 ```
 
