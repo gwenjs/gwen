@@ -598,88 +598,6 @@ export const HealthSystem = defineSystem(() => {
 });
 ```
 
-## Hooks de cycle de vie
-
-Les phases de frame `onUpdate`, `onBeforeUpdate`, `onAfterUpdate` et `onRender` s'importent depuis `@gwenjs/core/system`. Elles sont valides dans un acteur comme dans un système.
-
-### onUpdate(cb)
-
-**Signature:**
-```ts
-function onUpdate(cb: (deltaTime: number) => void): void
-```
-
-**Description.** Enregistre un callback à exécuter à chaque frame lors de la phase de mise à jour.
-
-**Paramètres:**
-| Paramètre | Type | Description |
-|---|---|---|
-| cb | `function` | Callback recevant deltaTime en secondes |
-
-**Retourne:** `void`
-
-**Exemple:**
-```ts
-onUpdate((dt) => {
-  console.log('Frame time:', dt);
-});
-```
-
-### onBeforeUpdate(cb)
-
-**Signature:**
-```ts
-function onBeforeUpdate(cb: () => void): void
-```
-
-**Description.** Enregistre un callback à exécuter avant la phase de mise à jour principale.
-
-**Retourne:** `void`
-
-### onAfterUpdate(cb)
-
-**Signature:**
-```ts
-function onAfterUpdate(cb: () => void): void
-```
-
-**Description.** Enregistre un callback à exécuter après la phase de mise à jour principale.
-
-**Retourne:** `void`
-
-### onRender(cb)
-
-**Signature:**
-```ts
-function onRender(cb: (alpha: number) => void): void
-```
-
-**Description.** Enregistre un callback exécuté une fois par frame d'affichage. `alpha` vaut `1` quand `physicsHz` est `0`, et la fraction de pas restante en mode fixe.
-
-**Retourne:** `void`
-
-### onStart(cb)
-
-**Signature:**
-```ts
-function onStart(cb: () => void): void
-```
-
-**Description.** Enregistre un callback exécuté une fois, après la factory de l'acteur. Dans une boucle de chunks ouverte, il s'exécute à la fermeture de la boucle la plus externe.
-
-**Retourne:** `void`
-
-### onDestroy(cb)
-
-**Signature:**
-```ts
-function onDestroy(cb: () => void): void
-```
-
-**Description.** Enregistre un callback à exécuter quand le moteur s'arrête ou qu'une scène est quittée.
-
-**Retourne:** `void`
-
 ## Scènes
 
 **Exports :** `defineScene`, `useSystem`, `onEnter`, `onExit`, `onPreload`, `onTransitionEnter`, `onTransitionExit`, `useScenes`, `useOwnerScene`, `deny`, `redirect`
@@ -1275,6 +1193,211 @@ export const BulletPrefab = definePrefab([
 ]);
 ```
 
+## Hooks de cycle de vie
+
+Les phases de frame `onUpdate`, `onBeforeUpdate`, `onAfterUpdate` et `onRender` s'importent depuis `@gwenjs/core/system`. Elles sont valides dans un acteur comme dans un système.
+
+<!-- docs-check: guarded-section -->
+### onStart(cb)
+
+**Signature:**
+```ts check
+import { onStart } from "@gwenjs/core/actor";
+
+const check: (cb: () => void) => void = onStart;
+```
+
+**Description.** Enregistre un callback exécuté une fois, après la factory de l'acteur. Dans une boucle de chunks ouverte, il s'exécute à la fermeture de la boucle la plus externe.
+
+**Retourne:** `void`
+
+<!-- docs-check: guarded-section -->
+### onDestroy(cb)
+
+**Signature:**
+```ts check
+import { onDestroy } from "@gwenjs/core/actor";
+
+const check: (cb: () => void) => void = onDestroy;
+```
+
+**Description.** Enregistre un callback à exécuter quand le moteur s'arrête ou qu'une scène est quittée.
+
+**Retourne:** `void`
+
+<!-- docs-check: guarded-section -->
+### onUpdate(cb)
+
+**Signature:**
+```ts check
+import { onUpdate } from "@gwenjs/core/system";
+
+const check: (cb: (deltaTime: number) => void) => void = onUpdate;
+```
+
+**Description.** Enregistre un callback à exécuter à chaque frame lors de la phase de mise à jour.
+
+**Paramètres:**
+| Paramètre | Type | Description |
+|---|---|---|
+| cb | `function` | Callback recevant deltaTime en secondes |
+
+**Retourne:** `void`
+
+**Exemple:**
+```ts check
+import { onUpdate } from "@gwenjs/core/system";
+
+onUpdate((dt) => {
+  console.log("Frame time:", dt);
+});
+```
+
+<!-- docs-check: guarded-section -->
+### onBeforeUpdate(cb)
+
+**Signature:**
+```ts check
+import { onBeforeUpdate } from "@gwenjs/core/system";
+
+const check: (cb: (deltaTime: number) => void) => void = onBeforeUpdate;
+```
+
+**Description.** Enregistre un callback à exécuter avant la phase de mise à jour principale.
+
+**Retourne:** `void`
+
+<!-- docs-check: guarded-section -->
+### onAfterUpdate(cb)
+
+**Signature:**
+```ts check
+import { onAfterUpdate } from "@gwenjs/core/system";
+
+const check: (cb: (deltaTime: number) => void) => void = onAfterUpdate;
+```
+
+**Description.** Enregistre un callback à exécuter après la phase de mise à jour principale.
+
+**Retourne:** `void`
+
+<!-- docs-check: guarded-section -->
+### onRender(cb)
+
+**Signature:**
+```ts check
+import { onRender } from "@gwenjs/core/system";
+
+const check: (cb: (alpha: number) => void) => void = onRender;
+```
+
+**Description.** Enregistre un callback exécuté une fois par frame d'affichage. `alpha` vaut `1` quand `physicsHz` est `0`, et la fraction de pas restante en mode fixe.
+
+**Retourne:** `void`
+
+## Événements
+
+<!-- docs-check: guarded-section -->
+### defineHooks(map)
+
+**Signature:**
+```ts check
+import { defineHooks, type HookHandlerMap } from "@gwenjs/core";
+import type { HookMapKeyErrors } from "@gwenjs/schema";
+
+const check: <const T extends HookHandlerMap>(
+  map: string extends keyof T ? T : T & HookMapKeyErrors<T>,
+) => { -readonly [K in keyof T]: T[K] } = defineHooks;
+```
+
+**Description.** Déclare des hooks de jeu nommés `namespace:action`. Retourne le même objet. Une clé mal formée ou réservée au cœur lève `GwenHookNameError`. `viewport`, `camera`, `physics` et `physics3d` sont des erreurs de compilation.
+
+**Paramètres:**
+| Paramètre | Type | Description |
+|---|---|---|
+| map | `HookHandlerMap` | Nom de hook vers son handler |
+
+**Retourne:** la même carte
+
+**Exemple:**
+```ts check
+import { defineHooks } from "@gwenjs/core";
+
+export const Hooks = defineHooks({
+  "player:damage": (_amount: number): void => undefined,
+});
+```
+
+<!-- docs-check: guarded-section -->
+### emit(event, payload)
+
+**Signature:**
+```ts check
+import { emit } from "@gwenjs/core";
+import type { GwenRuntimeHooks, GwenUserHookName } from "@gwenjs/schema";
+
+const check: <K extends GwenUserHookName>(
+  name: K,
+  ...args: Parameters<GwenRuntimeHooks[K]>
+) => void = emit;
+```
+
+**Description.** Émet un événement de jeu déclaré aux écouteurs enregistrés avec [`useHook()`](#usehookevent-handler). Un espace de noms réservé (`engine`, `entity`, `scene`, `plugin`, `actor`, `prefab`, `service`) est une erreur de compilation et lève `GwenHookNameError` à l'exécution.
+
+**Paramètres:**
+| Paramètre | Type | Description |
+|---|---|---|
+| event | `GwenUserHookName` | Nom de hook déclaré |
+| payload | arguments du handler | Arguments de ce hook |
+
+**Retourne:** `void`
+
+**Exemple:**
+```ts check
+import { emit } from "@gwenjs/core";
+
+declare module "@gwenjs/schema" {
+  interface GwenRuntimeHooks {
+    "player:damage": (amount: number) => void;
+  }
+}
+
+emit("player:damage", 10);
+```
+
+<!-- docs-check: guarded-section -->
+### useHook(event, handler)
+
+**Signature:**
+```ts check
+import { useHook } from "@gwenjs/core";
+import type { GwenRuntimeHookName, GwenRuntimeHooks } from "@gwenjs/schema";
+
+const check: <K extends GwenRuntimeHookName>(
+  name: K,
+  fn: GwenRuntimeHooks[K],
+) => () => void = useHook;
+```
+
+**Description.** S'abonne à un hook déclaré, y compris un nom réservé comme `engine:tick`. Un nom hors de `namespace:action` lève `GwenHookNameError`. L'abonnement est retiré à la fin du scope courant.
+
+**Paramètres:**
+| Paramètre | Type | Description |
+|---|---|---|
+| event | `GwenRuntimeHookName` | Nom de hook déclaré |
+| handler | `GwenRuntimeHooks[K]` | Écouteur |
+
+**Retourne:** `UnsubscribeFn`
+
+**Exemple:**
+```ts check
+import { useHook } from "@gwenjs/core";
+
+useHook("engine:tick", (dt) => {
+  const _seconds: number = dt;
+});
+```
+
 ## Interface utilisateur et mise en page
 
 <!-- docs-check: guarded-section -->
@@ -1524,77 +1647,6 @@ export const BoxActor = defineActor(BoxPrefab, () => {
   const transform = useTransform3D();
   transform.setPosition(1, 2, 3);
   return {};
-});
-```
-
-## Événements
-
-### defineHooks(map)
-
-**Signature:**
-```ts
-function defineHooks<const T extends HookHandlerMap>(map: string extends keyof T ? T : T & HookMapKeyErrors<T>): WritableHookMap<T>
-```
-
-**Description.** Déclare des hooks de jeu nommés `namespace:action`. Retourne le même objet. Une clé mal formée ou réservée au cœur lève `GwenHookNameError`. `viewport`, `camera`, `physics` et `physics3d` sont des erreurs de compilation.
-
-**Paramètres:**
-| Paramètre | Type | Description |
-|---|---|---|
-| map | `HookHandlerMap` | Nom de hook vers son handler |
-
-**Retourne:** la même carte
-
-**Exemple:**
-```ts
-const Hooks = defineHooks({
-  'player:damage': (_amount: number): void => undefined,
-});
-```
-
-### emit(event, payload)
-
-**Signature:**
-```ts
-function emit<K extends GwenUserHookName>(name: K, ...args: Parameters<GwenRuntimeHooks[K]>): void
-```
-
-**Description.** Émet un événement de jeu déclaré aux écouteurs enregistrés avec [`useHook()`](#usehookevent-handler). Un espace de noms réservé (`engine`, `entity`, `scene`, `plugin`, `actor`, `prefab`, `service`) est une erreur de compilation et lève `GwenHookNameError` à l'exécution.
-
-**Paramètres:**
-| Paramètre | Type | Description |
-|---|---|---|
-| event | `GwenUserHookName` | Nom de hook déclaré |
-| payload | arguments du handler | Arguments de ce hook |
-
-**Retourne:** `void`
-
-**Exemple:**
-```ts
-emit('player:damage', 10);
-```
-
-### useHook(event, handler)
-
-**Signature:**
-```ts
-function useHook<K extends GwenRuntimeHookName>(name: K, fn: GwenRuntimeHooks[K]): UnsubscribeFn
-```
-
-**Description.** S'abonne à un hook déclaré, y compris un nom réservé comme `engine:tick`. Un nom hors de `namespace:action` lève `GwenHookNameError`. L'abonnement est retiré à la fin du scope courant.
-
-**Paramètres:**
-| Paramètre | Type | Description |
-|---|---|---|
-| event | `GwenRuntimeHookName` | Nom de hook déclaré |
-| handler | `GwenRuntimeHooks[K]` | Écouteur |
-
-**Retourne:** `UnsubscribeFn`
-
-**Exemple:**
-```ts
-useHook('engine:tick', (dt) => {
-  const _seconds: number = dt;
 });
 ```
 
