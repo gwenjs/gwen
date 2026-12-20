@@ -87,8 +87,8 @@ async function stillThere(page: Page, before: Sample): Promise<Sample> {
   return after;
 }
 
-/** Exactly one reload, the reason printed `times` times, and the stored key cleared. */
-async function oneReload(page: Page, lines: string[], code: string, times = 2): Promise<void> {
+/** Exactly one reload, the reason printed `times` times (once, after the reload), and the stored key cleared. */
+async function oneReload(page: Page, lines: string[], code: string, times = 1): Promise<void> {
   await expect.poll(() => loads(page)).toBe(2);
   await waitFrames(page);
   const frames = await frameCount(page);
@@ -180,6 +180,35 @@ test("the applied line lists closure state as reset", async ({ page }) => {
   expect(await loads(page)).toBe(1);
 });
 
+test("the terminal applied line is the browser applied line", async ({ page }) => {
+  app = await openApp();
+  const lines = await boot(page, app);
+  app.edit("src/systems/Counter.ts", (text) => text.replace('"v1"', '"v2"'));
+  const applied = (items: readonly string[]) =>
+    items.find((item) => item.startsWith("[GWEN HMR] applied system CounterSystem"));
+  await expect.poll(() => applied(lines)).toBeTruthy();
+  await expect.poll(() => applied(app?.terminal ?? [])).toBeTruthy();
+  expect(applied(app.terminal)).toBe(applied(lines));
+  expect(applied(app.terminal)?.endsWith("reset: closure state")).toBe(true);
+});
+
+test("one swap leaves one identical GWEN HMR line in the console and the terminal", async ({
+  page,
+}) => {
+  app = await openApp();
+  const lines = await boot(page, app);
+  app.edit("src/systems/Counter.ts", (text) => text.replace('"v1"', '"v2"'));
+  await expect.poll(() => page.evaluate(() => globalThis.__systemVersion)).toBe("v2");
+  const ours = (items: readonly string[]) => items.filter((item) => item.includes("[GWEN HMR]"));
+  await expect.poll(() => ours(lines).length).toBe(1);
+  await expect.poll(() => ours(app?.terminal ?? []).length).toBe(1);
+  // A second line landing later would show after these frames, not in the poll.
+  await waitFrames(page, (await frameCount(page)) + 20);
+  expect(ours(lines)).toHaveLength(1);
+  expect(ours(app.terminal)).toEqual(ours(lines));
+  expect(await loads(page)).toBe(1);
+});
+
 test("editing an actor respawns only its instances with their props and keeps their ids", async ({
   page,
 }) => {
@@ -230,6 +259,26 @@ test("editing the active scene keeps it active and the next transition uses the 
   await expect.poll(() => page.evaluate(() => globalThis.__levelEnter)).toBe("v2");
   expect(await page.evaluate(() => window.__hmrProbe?.snapshot().scene)).toBe("level");
   expect(await loads(page)).toBe(1);
+});
+
+test("a scene save keeps an entity outside the scene, its runtime value and the active scene", async ({
+  page,
+}) => {
+  app = await openApp();
+  const lines = await boot(page, app);
+  await remember(page);
+  const outsideId = await page.evaluate(() => window.__outside?.make(42));
+  expect(typeof outsideId).toBe("string");
+  const marker = (await markerIds(page)).scene;
+  app.edit("src/scenes/menu.ts", (text) => text.replace('"v1"', '"v2"'));
+  await expect.poll(() => lines.some((line) => line.includes("applied scene menu (1)"))).toBe(true);
+  await expect.poll(() => page.evaluate(() => globalThis.__sceneEnter)).toBe("v2");
+  // The scene's own entities are new ones, the entity outside it is the same one.
+  expect((await markerIds(page)).scene).not.toBe(marker);
+  expect(await page.evaluate(() => window.__outside?.read())).toEqual({ id: outsideId, value: 42 });
+  expect(await page.evaluate(() => window.__hmrProbe?.snapshot().scene)).toBe("menu");
+  expect(await loads(page)).toBe(1);
+  expect(await page.evaluate(() => window.__mark)).toBe("alive");
 });
 
 test("editing a layout replaces only that layout's entities", async ({ page }) => {
@@ -283,12 +332,42 @@ test("a component layout change reloads and shows VITE:HMR_COMPONENT_LAYOUT_CHAN
   await oneReload(page, lines, "VITE:HMR_COMPONENT_LAYOUT_CHANGED");
 });
 
+test("a component layout reload leaves one GWEN HMR line in the console and the terminal", async ({
+  page,
+}) => {
+  app = await openApp();
+  const lines = await boot(page, app);
+  app.edit("src/components/Score.ts", (text) =>
+    text.replace("{ value: Types.f32 }", "{ value: Types.f32, extra: Types.f32 }"),
+  );
+  await oneReload(page, lines, "VITE:HMR_COMPONENT_LAYOUT_CHANGED");
+  const ours = (items: readonly string[]) => items.filter((item) => item.includes("[GWEN HMR]"));
+  expect(ours(lines)).toHaveLength(1);
+  await expect.poll(() => ours(app?.terminal ?? []).length).toBe(1);
+  expect(ours(app.terminal).join("\n")).toContain("VITE:HMR_COMPONENT_LAYOUT_CHANGED");
+});
+
+test("an edit no module accepts prints one terminal line with VITE:HMR_NO_BOUNDARY, the file and the reason", async ({
+  page,
+}) => {
+  app = await openApp();
+  const lines = await boot(page, app);
+  app.edit("src/cfg/limits.ts", (text) => text.replace("1000", "1500"));
+  await oneReload(page, lines, "VITE:HMR_NO_BOUNDARY");
+  const hits = (items: readonly string[]) =>
+    items.filter((item) => item.includes("VITE:HMR_NO_BOUNDARY"));
+  await expect.poll(() => hits(app?.terminal ?? []).length).toBe(1);
+  const line = hits(app.terminal)[0] ?? "";
+  expect(line).toContain("no module accepted this update");
+  expect(reloadFile(line).endsWith("src/cfg/limits.ts")).toBe(true);
+});
+
 test("an edit no module accepts reloads and shows VITE:HMR_NO_BOUNDARY", async ({ page }) => {
   app = await openApp();
   const lines = await boot(page, app);
   app.edit("src/cfg/limits.ts", (text) => text.replace("1000", "1500"));
   // recordNoBoundary stores the reason and does not warn. showStoredReload prints it once, after the reload.
-  await oneReload(page, lines, "VITE:HMR_NO_BOUNDARY", 1);
+  await oneReload(page, lines, "VITE:HMR_NO_BOUNDARY");
   const hits = lines.filter((line) => line.includes("VITE:HMR_NO_BOUNDARY"));
   expect(reloadFile(hits[0] ?? "").endsWith("src/cfg/limits.ts")).toBe(true);
 });

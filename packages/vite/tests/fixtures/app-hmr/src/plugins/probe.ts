@@ -1,5 +1,6 @@
 import { useEngine, useHook } from "@gwenjs/core";
 import { definePlugin } from "@gwenjs/kit/plugin";
+import { Tally } from "../components/Tally";
 
 export default definePlugin(() => ({
   name: "hmr:probe",
@@ -20,6 +21,19 @@ export default definePlugin(() => ({
     window.__goMenu = () => {
       void engine.inject("scenes").replace("menu");
     };
+    // An entity no scene owns: made here, at runtime, never by a scene or an actor.
+    let outsideId: ReturnType<typeof engine.createEntity> | undefined;
+    window.__outside = {
+      make(value) {
+        outsideId = engine.createEntity();
+        engine.addComponent(outsideId, Tally, { value });
+        return String(outsideId);
+      },
+      read() {
+        if (outsideId === undefined) return undefined;
+        return { id: String(outsideId), value: engine.getComponent(outsideId, Tally)?.value };
+      },
+    };
     window.__hmrProbe = {
       snapshot() {
         const stats = engine.getStats();
@@ -37,5 +51,6 @@ export default definePlugin(() => ({
     log.push("teardown:v1");
     globalThis.__pluginLog = log;
     delete window.__hmrProbe;
+    delete window.__outside;
   },
 }));

@@ -109,8 +109,42 @@ describe("gwen:hmr", () => {
       reason: "the scene set changed",
     });
     expect(lines).toEqual([
-      "info:[GWEN HMR] applied system Move (3)",
+      "info:[GWEN HMR] applied system Move (3) — reset: closure state",
       "warn:[GWEN HMR] full reload — the scene set changed (src/scenes/menu.ts) (VITE:HMR_SCENE_SET_CHANGED)",
+    ]);
+  });
+
+  it("a gwen:hmr-report applied line carries the reset list like the browser line", async () => {
+    const lines: string[] = [];
+    const listeners = new Map<string, (payload: unknown) => void>();
+    const server = {
+      ws: {
+        on(event: string, cb: (payload: unknown) => void) {
+          listeners.set(event, cb);
+        },
+      },
+      config: {
+        logger: {
+          info(message: string) {
+            lines.push(`info:${message}`);
+          },
+          warn(message: string) {
+            lines.push(`warn:${message}`);
+          },
+        },
+      },
+    };
+    const plugin = flatPlugins(gwen()).find((item) => item.name === "gwen:hmr");
+    const hook = plugin?.configureServer;
+    if (typeof hook === "function") await hook.call({} as never, server as never);
+    const onReport = listeners.get("gwen:hmr-report");
+    onReport?.({ applied: { kind: "scene", name: "menu", count: 1 } });
+    onReport?.({ applied: { kind: "actor", name: "Hero", count: 2, detail: "2 respawned" } });
+    onReport?.({ applied: { kind: "component", name: "Score", count: 0 } });
+    expect(lines).toEqual([
+      "info:[GWEN HMR] applied scene menu (1) — reset: scene entities, onEnter",
+      "info:[GWEN HMR] applied actor Hero (2) — 2 respawned — reset: closure state, children",
+      "info:[GWEN HMR] applied component Score (0) — reset: nothing",
     ]);
   });
 });
