@@ -7,8 +7,8 @@ import { checkFences } from "../src/snippets.js";
 const EN_FILE = "docs/api/kit.md";
 const FR_FILE = "docs/fr/api/kit.md";
 const FILES = [EN_FILE, FR_FILE];
-const MARKERS_PER_PAGE = 4;
-const FENCES_PER_PAGE = 8;
+const MARKERS_PER_PAGE = 5;
+const FENCES_PER_PAGE = 13;
 
 const PAGES = guardedPagesOnDisk().filter((page) => FILES.includes(page.file));
 
@@ -36,8 +36,26 @@ function mutated(file: string, from: string, to: string): GuidePage[] {
   );
 }
 
+const INVENTED_FR = [
+  "registerModule",
+  "registerPlugin",
+  "app:config",
+  "app:resolved",
+  "module:register",
+  "plugin:setup",
+  "imports?:",
+];
+
+/** The module part of the FR page: from its heading to the end of the page. */
+function frModulePart(): string {
+  const markdown = page(FR_FILE).markdown;
+  const start = markdown.indexOf("## Définition de modules");
+  expect(start).toBeGreaterThan(-1);
+  return markdown.slice(start);
+}
+
 describe("guarded kit API pages", () => {
-  it("the kit pages guard four sections with every fence tagged", () => {
+  it("the kit pages guard five sections with every fence tagged", () => {
     for (const file of FILES) {
       const markers = page(file).markdown.match(/<!-- docs-check: guarded-section -->/g);
       expect({ file, markers: markers?.length ?? 0 }).toEqual({ file, markers: MARKERS_PER_PAGE });
@@ -51,7 +69,7 @@ describe("guarded kit API pages", () => {
     expect([...collectGuarded(PAGES).pages].sort()).toEqual([EN_FILE, FR_FILE]);
   });
 
-  it("the guarded kit fences of four sections compile and a drift in one fails", () => {
+  it("the guarded kit fences of five sections compile and a drift in one fails", () => {
     const drifts = [
       // an import name
       {
@@ -79,6 +97,16 @@ describe("guarded kit API pages", () => {
         from: "import type { GwenExtensionApi } from '@gwenjs/schema'",
         to: "import type { GwenExtensionApis } from '@gwenjs/schema'",
       },
+      // a key of the module meta renamed
+      { from: "configKey?: string", to: "configKeys?: string" },
+      // a key of the module meta made required
+      { from: "configKey?: string", to: "configKey: string" },
+      // an auto-import key renamed
+      { from: "as?: string", to: "alias?: string" },
+      // the type of the defaults narrowed
+      { from: "defaults?: DeepPartial<Options>", to: "defaults?: Partial<Options>" },
+      // the return type of `defineGwenModule`
+      { from: "): GwenModuleFactory<Options>", to: "): GwenModule<Options>" },
     ];
     for (const file of FILES) {
       expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
@@ -94,7 +122,7 @@ describe("guarded kit API pages", () => {
     }
   });
 
-  it("the kit EN and FR tag sequences are equal for four sections and each marker has its twin", () => {
+  it("the kit EN and FR tag sequences are equal for five sections and each marker has its twin", () => {
     for (const file of FILES) {
       expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
       const markers = page(file).markdown.match(/<!-- docs-check: guarded-section -->/g);
@@ -105,5 +133,12 @@ describe("guarded kit API pages", () => {
     expect(tags(EN_FILE).every((tag) => tag === "check" || tag === "run")).toBe(true);
     expect(tags(FR_FILE)).toEqual(tags(EN_FILE));
     expect(collectGuarded(PAGES).problems).toEqual([]);
+  });
+
+  it("the FR module section has no invented kit API", () => {
+    const section = frModulePart();
+    expect(section).toContain("defineGwenModule");
+    const found = INVENTED_FR.filter((word) => section.includes(word));
+    expect(found).toEqual([]);
   });
 });
