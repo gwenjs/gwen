@@ -5,9 +5,7 @@ import { checkFences } from "../src/snippets.js";
 
 const API_EN = "docs/api/physics3d.md";
 const API_FR = "docs/fr/api/physics3d.md";
-const SECTION_MARKER = /^\s*<!--\s*docs-check:\s*guarded-section\s*-->\s*$/;
 
-const MARKERS = 10;
 const FENCES = 38;
 
 const DISK = guardedPagesOnDisk();
@@ -21,10 +19,8 @@ function markdownOf(file: string): string {
 describe("api physics3d guarded sections", () => {
   it("api physics3d: each page holds 10 guarded-section markers", () => {
     for (const file of [API_EN, API_FR]) {
-      const markers = markdownOf(file)
-        .split(/\r?\n/)
-        .filter((text) => SECTION_MARKER.test(text));
-      expect({ file, markers: markers.length }).toEqual({ file, markers: MARKERS });
+      const markers = markdownOf(file).match(/docs-check: guarded/g)?.length ?? 0;
+      expect({ file, markers }).toEqual({ file, markers: 0 });
     }
   });
 

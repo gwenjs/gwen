@@ -72,7 +72,7 @@ describe("guarded math API pages", () => {
     const tags = (file: string): (Fence["tag"] | undefined)[] =>
       fencesOf(PAGES, file).map((fence) => fence.tag);
     for (const file of FILES) {
-      expect(page(file).markdown).toMatch(/^<!-- docs-check: guarded -->$/m);
+      expect(page(file).markdown).not.toContain("docs-check: guarded");
       expect({ file, fences: fencesOf(PAGES, file).length }).toEqual({
         file,
         fences: FENCES_PER_PAGE,

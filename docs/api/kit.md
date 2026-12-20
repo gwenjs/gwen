@@ -2,7 +2,6 @@
 title: "@gwenjs/kit"
 description: "API reference for @gwenjs/kit."
 ---
-<!-- docs-check: guarded -->
 
 # @gwenjs/kit API Reference
 
@@ -21,7 +20,6 @@ Types shared between plugin and module authors.
 import type { AutoImport, DeepPartial } from '@gwenjs/kit'
 ```
 
-<!-- docs-check: guarded-section -->
 ## Observability composables
 
 `useLogger()` and `usePerfMark()` read the logger of the active scope. `useErrorReporter().report` throws a `GwenError` (code `NAMESPACE:REASON`, optional cause) and writes no log.
@@ -40,7 +38,6 @@ export const mover = defineSystem('Mover', () => {
 })
 ```
 
-<!-- docs-check: guarded-section -->
 ## Build flags and `featureDisabled`
 
 `@gwenjs/schema` declares the build flags once, and `@gwenjs/kit` loads that declaration. A file that imports `@gwenjs/kit` only can read `__GWEN_DEV__` and each engine flag (`__GWEN_SCENES__`, `__GWEN_SCENE_NAV__`, `__GWEN_SCENE_STACK__`, `__GWEN_SCENE_KEEPALIVE__`, `__GWEN_SCENE_GUARDS__`, `__GWEN_SCENE_PRELOAD__`, `__GWEN_SCENE_HISTORY__`, `__GWEN_SIM_HOLD__`, `__GWEN_HIDDEN_HOLD__`). `__GWEN_DEV__` is a `boolean`. An engine flag is `boolean | undefined`. Read it as `typeof __GWEN_X__ !== "undefined" ? __GWEN_X__ : true`.
@@ -61,7 +58,6 @@ The code is `<NAMESPACE>:FEATURE_DISABLED` (`AUDIO:FEATURE_DISABLED` above). The
 
 The rule for satellite error codes: one namespace per package, listed in `GWEN_ERROR_NAMESPACES` of `@gwenjs/schema` with its docs base. The disabled code is always `<NAMESPACE>:FEATURE_DISABLED`. A namespace the table does not hold, or an empty argument, throws `KIT:FEATURE_DISABLED_INVALID`. The `error-prefix` check of `@gwenjs/plugin-conformance` reports a `featureDisabled` call whose namespace is not the `gwen.errorPrefix` of the package.
 
-<!-- docs-check: guarded-section -->
 ## Module features
 
 `features` of `defineGwenModule` lists the optional features a module owns or needs. It is a list, or a function of the resolved options (user values over `defaults`, `defaults` alone without a section). `@gwenjs/app` calls the function once per module run, so two `GwenApp`s with two option sets keep two lists.
@@ -86,7 +82,6 @@ export default defineGwenModule<{ timeScale: boolean }>({
 - `features.<name>: true` against a module that turns it off fails with `VITE:FEATURE_OFF`. `features.<name>: false` is no error.
 - A function that throws, or returns something other than an array, is an `APP:CONFIG_INVALID` issue at `<module>.features`.
 
-<!-- docs-check: guarded-section -->
 ## `@gwenjs/kit/plugin`
 
 Plugin authoring utilities and schema type re-exports.
@@ -181,7 +176,6 @@ export const InputPlugin = definePlugin(
 )
 ```
 
-<!-- docs-check: guarded-section -->
 ## `@gwenjs/kit/module`
 
 Build-time module authoring.

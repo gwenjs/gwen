@@ -2,7 +2,6 @@
 title: Architecture
 description: How GWEN splits responsibilities between Rust/WASM and TypeScript, and how the ECS layer brings them together.
 ---
-<!-- docs-check: guarded -->
 
 # Architecture
 

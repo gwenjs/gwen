@@ -2,7 +2,6 @@
 title: Le moteur
 description: Configurer le moteur GWEN avec gwen.config.ts et y accéder à l'exécution.
 ---
-<!-- docs-check: guarded -->
 
 # Le moteur
 

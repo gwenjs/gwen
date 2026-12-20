@@ -2,7 +2,6 @@
 title: Actors
 description: Composable, instance-based game objects with their own entity and lifecycle.
 ---
-<!-- docs-check: guarded -->
 
 # Actors
 

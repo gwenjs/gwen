@@ -2,7 +2,6 @@
 title: '@gwenjs/renderer-core'
 description: Type contracts, LayerManager, stats, and error codes for the GWEN renderer plugin system.
 ---
-<!-- docs-check: guarded -->
 
 # `@gwenjs/renderer-core`
 

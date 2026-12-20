@@ -3,8 +3,6 @@ title: "@gwenjs/physics3d-fracture"
 description: "API reference for @gwenjs/physics3d-fracture."
 ---
 
-<!-- docs-check: guarded -->
-
 # @gwenjs/physics3d-fracture
 
 `pnpm add @gwenjs/physics3d-fracture`

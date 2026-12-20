@@ -2,7 +2,6 @@
 title: "@gwenjs/kit"
 description: "Référence API pour @gwenjs/kit."
 ---
-<!-- docs-check: guarded -->
 
 # @gwenjs/kit
 
@@ -19,7 +18,6 @@ Système de plugins et de modules pour étendre GWEN. Fournit des utilitaires po
 import type { AutoImport, DeepPartial } from '@gwenjs/kit'
 ```
 
-<!-- docs-check: guarded-section -->
 ## Composables d'observabilité
 
 `useLogger()` et `usePerfMark()` lisent le logger du moteur du scope actif. `useErrorReporter().report` lance une `GwenError` (code `NAMESPACE:REASON`, cause facultative) et n'écrit aucun log.
@@ -38,7 +36,6 @@ export const mover = defineSystem('Mover', () => {
 })
 ```
 
-<!-- docs-check: guarded-section -->
 ## Flags de build et `featureDisabled`
 
 `@gwenjs/schema` déclare une seule fois les flags de build, et `@gwenjs/kit` charge cette déclaration. Un fichier qui importe seulement `@gwenjs/kit` peut lire `__GWEN_DEV__` et chaque flag du moteur (`__GWEN_SCENES__`, `__GWEN_SCENE_NAV__`, `__GWEN_SCENE_STACK__`, `__GWEN_SCENE_KEEPALIVE__`, `__GWEN_SCENE_GUARDS__`, `__GWEN_SCENE_PRELOAD__`, `__GWEN_SCENE_HISTORY__`, `__GWEN_SIM_HOLD__`, `__GWEN_HIDDEN_HOLD__`). `__GWEN_DEV__` est un `boolean`. Un flag du moteur est `boolean | undefined`. Lis-le avec `typeof __GWEN_X__ !== "undefined" ? __GWEN_X__ : true`.
@@ -59,7 +56,6 @@ Le code est `<NAMESPACE>:FEATURE_DISABLED` (`AUDIO:FEATURE_DISABLED` ci-dessus).
 
 La règle des codes d'erreur d'un satellite : un espace de noms par package, listé dans `GWEN_ERROR_NAMESPACES` de `@gwenjs/schema` avec sa base de docs. Le code de fonctionnalité désactivée est toujours `<NAMESPACE>:FEATURE_DISABLED`. Un espace de noms que la table ne contient pas, ou un argument vide, lance `KIT:FEATURE_DISABLED_INVALID`. Le contrôle `error-prefix` de `@gwenjs/plugin-conformance` signale un appel `featureDisabled` dont l'espace de noms n'est pas le `gwen.errorPrefix` du package.
 
-<!-- docs-check: guarded-section -->
 ## Fonctionnalités de module
 
 `features` de `defineGwenModule` liste les fonctionnalités facultatives qu'un module possède ou dont il a besoin. C'est une liste, ou une fonction des options résolues (les valeurs de l'utilisateur sur `defaults`, `defaults` seul sans section). `@gwenjs/app` appelle la fonction une fois par exécution du module : deux `GwenApp` avec deux jeux d'options gardent deux listes.
@@ -84,7 +80,6 @@ export default defineGwenModule<{ timeScale: boolean }>({
 - `features.<nom>: true` face à un module qui la désactive fait échouer le build avec `VITE:FEATURE_OFF`. `features.<nom>: false` n'est pas une erreur.
 - Une fonction qui lance, ou qui retourne autre chose qu'un tableau, est un problème `APP:CONFIG_INVALID` à `<module>.features`.
 
-<!-- docs-check: guarded-section -->
 ## Définition de plugins
 
 **Exports :** `definePlugin`, `createExtensionRegistry`, `isExtensionApiCompatible`, `satisfiesPluginContract`, `optionalService`, `watchService`, `GwenPluginFactory`, `GwenPluginDeclaration`, `GwenPluginOptionsInput`, `GwenPluginSetupEngine`, `GwenPluginDefinition`, `GwenDeclaredPlugin`, `GwenPluginProvidedKeys`, `ExtensionRegistry` (types), plus les ré-exports du schéma : `GwenPlugin`, `GwenProvides`, `GwenRuntimeHooks`, `EntityId`, `ComponentType`, `PluginErrorContext`, `createEntityId`, `unpackEntityId`.
@@ -172,7 +167,6 @@ export default defineConfig({
 });
 ```
 
-<!-- docs-check: guarded-section -->
 ## Définition de modules
 
 **Exports :** `defineGwenModule`, `validateGwenModule`, `GwenModuleDefinitionError`, `GwenModule` (type), `GwenModuleDefinition` (type), `GwenKit` (type), `GwenBuildHooks` (type), `GwenBaseConfig` (type)

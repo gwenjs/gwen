@@ -2,7 +2,6 @@
 title: Prefabs
 description: Prefabs define the component layout for an entity. They are the data blueprint that actors build on.
 ---
-<!-- docs-check: guarded -->
 
 # Prefabs
 

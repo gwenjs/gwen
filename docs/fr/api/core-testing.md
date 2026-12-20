@@ -2,7 +2,6 @@
 title: "@gwenjs/core/testing"
 description: "Aides de test : moteur actif, fenêtre d'allocation, schéma et fixtures WASM."
 ---
-<!-- docs-check: guarded -->
 
 # @gwenjs/core/testing
 

@@ -2,7 +2,6 @@
 title: Prefabs
 description: Les prefabs définissent la disposition des composants d'une entité. Ce sont les blueprints de données sur lesquels les acteurs s'appuient.
 ---
-<!-- docs-check: guarded -->
 
 # Prefabs
 

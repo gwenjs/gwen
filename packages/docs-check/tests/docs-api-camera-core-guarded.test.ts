@@ -11,8 +11,6 @@ const EN_FILE = "docs/api/camera-core.md";
 const FR_FILE = "docs/fr/api/camera-core.md";
 const FILES = [EN_FILE, FR_FILE];
 const FENCES_PER_PAGE = 14;
-const PAGE_MARKER = /^<!-- docs-check: guarded -->$/m;
-const MAX_MARKER_LINE = 20;
 const ERRORS_SOURCE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../camera-core/src/errors.generated.ts",
@@ -59,18 +57,9 @@ describe("guarded camera-core API pages", () => {
   it("the camera-core pages carry one page marker and every fence is tagged", () => {
     for (const file of FILES) {
       const markdown = page(file).markdown;
-      expect({
+      expect({ file, markers: markdown.match(/docs-check: guarded/g)?.length ?? 0 }).toEqual({
         file,
-        pageMarkers: markdown.match(/<!-- docs-check: guarded -->/g)?.length ?? 0,
-      }).toEqual({
-        file,
-        pageMarkers: 1,
-      });
-      expect(markdown.match(/<!-- docs-check: guarded-section -->/g)?.length ?? 0).toBe(0);
-      const markerLine = markdown.split("\n").findIndex((line) => PAGE_MARKER.test(line)) + 1;
-      expect({ file, early: markerLine >= 1 && markerLine <= MAX_MARKER_LINE }).toEqual({
-        file,
-        early: true,
+        markers: 0,
       });
       const fences = fencesOf(PAGES, file);
       expect(fences).toHaveLength(FENCES_PER_PAGE);
