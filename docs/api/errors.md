@@ -72,6 +72,14 @@ Cause. `measureAllocations(run, opts)` got `opts.warmup` that is not an integer 
 
 Cause. `measureAllocations` ran without `globalThis.gc`: Node was not started with `--expose-gc`. The message is `measureAllocations: run via pnpm test:alloc, --expose-gc is missing.` Nothing is measured. Fix. Run the code through `pnpm test:alloc`, or start Node with `--expose-gc`.
 
+### CORE:FRAME_LOOP_SLOTS_MISMATCH {#core-frame-loop-slots-mismatch}
+
+Cause. `measureFrameLoop` spawned the reference scene and `bulkSpawnWithTransforms` returned a different number of slots than the entity count. The message is `bulkSpawnWithTransforms returned <slots> slots, expected <n>.` Nothing is measured. Fix. Build the gwen-core wasm of this variant again, then run the bench once more.
+
+### CORE:FRAME_LOOP_HANDLERS_MISMATCH {#core-frame-loop-handlers-mismatch}
+
+Cause. `measureFrameLoop` advanced the frames and the reference system ran its `onUpdate` or `onRender` handler a different number of times than the frames advanced. The message is `frame handlers ran update=<u> render=<r>, expected <e>.` The usual cause is an `install` that wraps or replaces `handle.advance`, so a frame runs twice. Nothing is measured. Fix. Do not wrap or replace `handle.advance` in `install`: the reference system must run once per frame.
+
 ### CORE:ACTOR_SPAWN_PENDING {#core-actor-spawn-pending}
 
 Cause. An actor api was read inside an open chunk loop before its factory ran. An actor spawned in an open chunk loop runs its factory and `onStart` when the outermost loop closes. Until then these readers throw, and the message names the actor: the `api` of a `placeActor` or `useChildren().add` handle, a public method called through `useActor`, `useActor(Def).getAll()` and `[...useActor(Def)]`, and `useActorQuery`. `useActor(Def).get()` returns `undefined` instead. While the outermost loop runs the deferred factories, `getAll()`, the iterator and `useActorQuery` skip an instance whose factory has not returned: a deferred factory or an `onStart` does not throw there, it does not list its own instance or a later sibling. Fix. Read the api after the loop closes. `moveTo()` and `despawn()` of the handle work before. A despawned actor, or one whose deferred factory threw, no longer throws: its api reads `undefined`.

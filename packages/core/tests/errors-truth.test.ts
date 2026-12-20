@@ -75,7 +75,7 @@ describe("error codes match what can be emitted", () => {
       }
     }
   });
-  it("the scene router codes are gone and each page has 271 anchors", () => {
+  it("the scene router codes are gone and each page has 273 anchors", () => {
     const schemaValues = Object.values(schema).filter((value) => typeof value === "object");
     for (const rel of PAGES) {
       const page = readText(rel);
@@ -83,8 +83,8 @@ describe("error codes match what can be emitted", () => {
         expect(page.includes(code), `${rel} ${code}`).toBe(false);
         expect(page.includes(`{#${anchor}}`), `${rel} ${anchor}`).toBe(false);
       }
-      // The measured count is 271: 272 before the vite row VITE:HMR_ROUTER_CHANGED left.
-      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(271);
+      // The measured count is 273: 271 before the two frame-loop rows, 272 before the vite row VITE:HMR_ROUTER_CHANGED left.
+      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(273);
       const lines = page.split("\n");
       expect(lines.includes("## @gwenjs/schema"), rel).toBe(false);
       const kitEnd = lines.indexOf("<!-- errors-table:end KIT -->");
