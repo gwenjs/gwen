@@ -250,7 +250,7 @@ src/modules/
 
 ### Rechargement à chaud en dev
 
-Un changement, un ajout ou un retrait sous `src/modules/` envoie `VITE:HMR_MODULE_CHANGED` (`packages/vite/src/index.ts:440`). Un changement de `gwen.config.ts` envoie `VITE:HMR_CONFIG_CHANGED` (`packages/vite/src/index.ts:430`). Le serveur de dev redémarre et la page ne se recharge pas d'elle-même (`packages/vite/src/hmr/runtime.ts:197`). Les modules d'un paquet npm, sous `node_modules`, ne sont pas surveillés (`packages/vite/src/index.ts:438`). Un import de `gwen.config.ts` est relu au redémarrage et n'est pas surveillé (`packages/vite/src/index.ts:429`, `packages/vite/src/index.ts:256`).
+Un changement, un ajout ou un retrait sous `src/modules/` envoie `VITE:HMR_MODULE_CHANGED` (`packages/vite/src/index.ts:426`). Un changement de `gwen.config.ts` envoie `VITE:HMR_CONFIG_CHANGED` (`packages/vite/src/index.ts:416`). Le serveur de dev redémarre et la page ne se recharge pas d'elle-même (`packages/vite/src/hmr/runtime.ts:197`). Les modules d'un paquet npm, sous `node_modules`, ne sont pas surveillés (`packages/vite/src/index.ts:424`). Un import de `gwen.config.ts` est relu au redémarrage et n'est pas surveillé (`packages/vite/src/index.ts:415`, `packages/vite/src/index.ts:242`).
 
 ## API à la compilation (GwenKit)
 
