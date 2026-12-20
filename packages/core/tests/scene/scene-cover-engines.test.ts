@@ -51,7 +51,8 @@ async function world(engine: GwenEngine, tag: string) {
   const Level = defineScene("Level", () => {
     seen.scene = getCurrentScope();
     useSystem(Probe());
-    useActor(Thing).spawn();
+    const thing = useActor(Thing);
+    onEnter(() => void thing.spawn());
   });
   await startScenes(
     engine,

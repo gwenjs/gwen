@@ -12,7 +12,7 @@ import {
   useActorPool,
 } from "../../src/actor/index.js";
 import { defineSystem } from "../../src/system/index.js";
-import { defineScene, useSystem } from "../../src/scene-entry.js";
+import { defineScene, onEnter, useSystem } from "../../src/scene-entry.js";
 import { stubValue } from "../helpers/stub-component";
 import { boot, manifestOf, navigatorOf, stopEngines } from "./support/scene-nav-harness.js";
 
@@ -53,7 +53,8 @@ describe("scene cover cascade", () => {
     const Level = defineScene("Level", () => {
       listen(heard.scene);
       useSystem(Probe());
-      useActor(Thing).spawn();
+      const thing = useActor(Thing);
+      onEnter(() => void thing.spawn());
       const pool = useActorPool(PooledPool);
       pool.release(pool.acquire());
     });

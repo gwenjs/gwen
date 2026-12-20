@@ -64,9 +64,8 @@ describe("keepAlive dormancy", () => {
       "Town",
       () => {
         const thing = useActor(Thing);
-        ids.push(thing.spawn());
         onEnter((_params, info) => {
-          if (info?.fresh === true) ids.push(thing.spawn());
+          if (info?.fresh === true) ids.push(thing.spawn(), thing.spawn());
         });
       },
       { keepAlive: true },
@@ -120,7 +119,8 @@ describe("keepAlive dormancy", () => {
       "Town",
       () => {
         useSystem(Sys());
-        useActor(Host).spawn();
+        const host = useActor(Host);
+        onEnter(() => void host.spawn());
       },
       { keepAlive: true },
     );
@@ -154,7 +154,10 @@ describe("keepAlive dormancy", () => {
         const slot = pool.acquire();
         ids.slot.push(slot);
         pool.release(slot);
-        ids.live.push(useActor(Thing).spawn());
+        const thing = useActor(Thing);
+        onEnter((_params, info) => {
+          if (info?.fresh === true) ids.live.push(thing.spawn());
+        });
       },
       { keepAlive: true },
     );
@@ -275,7 +278,10 @@ describe("keepAlive dormancy", () => {
       const Town = defineScene(
         "Town",
         () => {
-          ids[key]?.push(useActor(Thing).spawn());
+          const thing = useActor(Thing);
+          onEnter((_params, info) => {
+            if (info?.fresh === true) ids[key]?.push(thing.spawn());
+          });
         },
         { keepAlive: true },
       );

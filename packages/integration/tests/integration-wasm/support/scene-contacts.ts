@@ -5,7 +5,7 @@ import type { SceneFactory } from "#gwen/scene";
 import { defineActor, definePrefab, useActor, useEntityId } from "#gwen/actor";
 import { defineComponent, useHook } from "#gwen/core";
 import { defineSystem } from "#gwen/system";
-import { defineScene, onExit, useSystem } from "#gwen/scene";
+import { defineScene, onEnter, onExit, useSystem } from "#gwen/scene";
 import { createRealEngine, setEntityDormant, type RealEngineHandle } from "@gwenjs/core/testing";
 import { runScenes } from "../../fixtures/scene-driver/index";
 
@@ -145,8 +145,12 @@ export async function makeTown(
     name,
     () => {
       useSystem(Probe());
-      useActor(Ball).spawn();
-      useActor(Ground).spawn();
+      const ball = useActor(Ball);
+      const ground = useActor(Ground);
+      onEnter(() => {
+        ball.spawn();
+        ground.spawn();
+      });
       onExit(() => {
         flags.exited = true;
       });

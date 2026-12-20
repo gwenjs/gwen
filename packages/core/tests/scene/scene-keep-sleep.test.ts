@@ -8,7 +8,7 @@ import { startScenes } from "../../src/bootstrap.js";
 import { defineActor, definePrefab, useActor } from "../../src/actor/index.js";
 import { useHook } from "../../src/index.js";
 import { defineSystem } from "../../src/system/index.js";
-import { defineScene, useSystem } from "../../src/scene-entry.js";
+import { defineScene, onEnter, useSystem } from "../../src/scene-entry.js";
 import { stubValue } from "../helpers/stub-component";
 import {
   boot,
@@ -51,7 +51,8 @@ async function town(tag: string) {
       seen.factories++;
       keep("scene");
       useSystem(Probe());
-      useActor(Thing).spawn();
+      const thing = useActor(Thing);
+      onEnter(() => void thing.spawn());
     },
     { keepAlive: true },
   );
