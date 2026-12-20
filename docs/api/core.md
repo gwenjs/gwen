@@ -452,32 +452,37 @@ import { useTransform, defineLayout, useLayout, placeActor, placeGroup, placePre
 
 ### Actors
 
+<!-- docs-check: guarded-section -->
 #### defineActor(prefab, factory)
 
 **Signature:**
-```ts
-function defineActor<PublicAPI>(
-  prefab: PrefabDefinition<readonly ComponentDef[]>,
-  factory: () => PublicAPI,
-  options?: DefineActorOptions<void, PublicAPI>,
-): ActorDefinition<void, PublicAPI>
-function defineActor<Props, PublicAPI>(
-  prefab: PrefabDefinition<readonly ComponentDef[]>,
-  factory: (props: Props) => PublicAPI,
-  options?: DefineActorOptions<Props, PublicAPI>,
-): ActorDefinition<Props, PublicAPI>
-function defineActor<PublicAPI>(
-  name: string,
-  prefab: PrefabDefinition<readonly ComponentDef[]>,
-  factory: () => PublicAPI,
-  options?: DefineActorOptions<void, PublicAPI>,
-): ActorDefinition<void, PublicAPI>
-function defineActor<Props, PublicAPI>(
-  name: string,
-  prefab: PrefabDefinition<readonly ComponentDef[]>,
-  factory: (props: Props) => PublicAPI,
-  options?: DefineActorOptions<Props, PublicAPI>,
-): ActorDefinition<Props, PublicAPI>
+```ts check
+import { defineActor, type ActorDefinition, type PrefabDefinition } from "@gwenjs/core/actor";
+import type { ComponentDef } from "@gwenjs/core/system";
+
+// The type of the `options` parameter is not exported, so it is left out of this check.
+interface DefineActorSignature {
+  <PublicAPI>(
+    prefab: PrefabDefinition<readonly ComponentDef[]>,
+    factory: () => PublicAPI,
+  ): ActorDefinition<void, PublicAPI>;
+  <Props, PublicAPI>(
+    prefab: PrefabDefinition<readonly ComponentDef[]>,
+    factory: (props: Props) => PublicAPI,
+  ): ActorDefinition<Props, PublicAPI>;
+  <PublicAPI>(
+    name: string,
+    prefab: PrefabDefinition<readonly ComponentDef[]>,
+    factory: () => PublicAPI,
+  ): ActorDefinition<void, PublicAPI>;
+  <Props, PublicAPI>(
+    name: string,
+    prefab: PrefabDefinition<readonly ComponentDef[]>,
+    factory: (props: Props) => PublicAPI,
+  ): ActorDefinition<Props, PublicAPI>;
+}
+
+const check: DefineActorSignature = defineActor;
 ```
 
 **Description.** Defines an actor — an entity template with lifecycle hooks and a public API. The `factory` runs once per spawned instance; register lifecycle hooks (`onStart`, `onUpdate`, `onDestroy`) inside it. The returned object becomes the actor's public API.
@@ -977,13 +982,16 @@ useHook('engine:tick', (dt) => {
 
 ### UI & Layout
 
+<!-- docs-check: guarded-section -->
 #### defineLayout(factory)
 
 **Signature:**
-```ts
-function defineLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
+```ts check
+import { defineLayout, type LayoutDefinition, type PlaceHandle } from "@gwenjs/core/actor";
+
+const check: <Refs extends Record<string, PlaceHandle<unknown>>>(
   factory: () => Refs,
-): LayoutDefinition<Refs>
+) => LayoutDefinition<Refs> = defineLayout;
 ```
 
 **Description.** Declares a layout: a factory that places entities with `placeActor`, `placePrefab` and `placeGroup` and returns named handles. The factory runs when `useLayout().load()` is called, not before.
@@ -996,21 +1004,37 @@ function defineLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
 **Returns:** `LayoutDefinition<Refs>`
 
 **Example:**
-```ts
-const HUD = defineLayout(() => {
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, defineLayout, definePrefab, placeActor } from "@gwenjs/core/actor";
+
+const Score = defineComponent({ name: "DocsApiLayoutHud", schema: { value: Types.f32 } });
+const HUDPrefab = definePrefab([{ def: Score, defaults: { value: 0 } }]);
+const HUDActor = defineActor(HUDPrefab, () => ({}));
+
+export const HUD = defineLayout(() => {
   const hud = placeActor(HUDActor, { at: [0, 0] });
   return { hud };
 });
 ```
 
+<!-- docs-check: guarded-section -->
 #### useLayout(layoutDef, options?)
 
 **Signature:**
-```ts
-function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
+```ts check
+import {
+  useLayout,
+  type LayoutDefinition,
+  type LayoutHandle,
+  type PlaceHandle,
+  type UseLayoutOptions,
+} from "@gwenjs/core/actor";
+
+const check: <Refs extends Record<string, PlaceHandle<unknown>>>(
   layoutDef: LayoutDefinition<Refs>,
   options?: UseLayoutOptions,
-): LayoutHandle<Refs>
+) => LayoutHandle<Refs> = useLayout;
 ```
 
 **Description.** Returns a handle that loads and disposes one instance of a layout. Call it inside an active engine context. Without `lazy: true` it starts loading at once.
@@ -1031,19 +1055,37 @@ function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
 **`chunkSize` behaviour.** The factory runs once. Each `place*` call records its spawn. `load()` spawns the recorded entities in call order, at most `chunkSize` per frame, on `engine:before-update`. It resolves when the last one is alive, after `ceil(m / chunkSize)` frames for `m` entities. `refs` is `{}` until then. Reading `entityId`, `api`, `moveTo` or `despawn` on a handle inside the factory throws `CORE:LAYOUT_HANDLE_NOT_SPAWNED`. A handle passed as `parent` is read at spawn time, so place the parent first. A second `load()` while loading returns the same promise. `dispose()` or `engine.stop()` during the load stops the spawns, destroys what exists, and resolves the pending `load()` with `active` still `false`. `dispose()` also stops a load when called from another frame hook or from inside a spawn; the entity being built is destroyed too. `engine.stop()` never rejects because of a layout. If a cleanup fails where no caller can receive the error (a frame hook, `engine.stop()`), it is emitted on `engine.errors` with code `CORE:LAYOUT_DISPOSE_FAILED`. See [Layouts](/essentials/layouts#progressive-spawn-with-chunksize).
 
 **Example:**
-```ts
-const world = useLayout(TownLayout, { lazy: true, chunkSize: 2 });
-const loading = world.load();
-await engine.advance(1 / 60); // two entities alive
-await engine.advance(1 / 60); // ...
-await loading;                // every entity alive
+```ts check
+import { defineComponent, Types, type GwenEngine } from "@gwenjs/core";
+import { defineActor, defineLayout, definePrefab, placeActor, useLayout } from "@gwenjs/core/actor";
+
+const Mood = defineComponent({ name: "DocsApiLayoutMood", schema: { value: Types.f32 } });
+const VillagerPrefab = definePrefab([{ def: Mood, defaults: { value: 0 } }]);
+const Villager = defineActor(VillagerPrefab, () => ({}));
+
+const TownLayout = defineLayout(() => ({
+  a: placeActor(Villager),
+  b: placeActor(Villager),
+  c: placeActor(Villager),
+}));
+
+export async function loadTown(engine: GwenEngine): Promise<void> {
+  const world = useLayout(TownLayout, { lazy: true, chunkSize: 2 });
+  const loading = world.load();
+  await engine.advance(1 / 60); // two entities alive
+  await engine.advance(1 / 60); // ...
+  await loading; // every entity alive
+}
 ```
 
+<!-- docs-check: guarded-section -->
 #### useEntityId(composable?)
 
 **Signature:**
-```ts
-function useEntityId(composable?: string): bigint
+```ts check
+import { useEntityId } from "@gwenjs/core/actor";
+
+const check: (composable?: string) => bigint = useEntityId;
 ```
 
 **Description.** Returns the ECS entity ID of the actor currently being set up. The value is a `bigint` that uniquely identifies this actor instance for its entire lifetime (from spawn to despawn).
@@ -1056,11 +1098,14 @@ Must be called during the **setup phase** of a `defineActor()` factory — i.e. 
 
 **Throws:** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` outside an active `defineActor()` factory. The first line is `[<composable>()] Called outside defineActor().` A call after the factory has returned throws the same error.
 
+<!-- docs-check: guarded-section -->
 #### tryUseEntityId()
 
 **Signature:**
-```ts
-function tryUseEntityId(): bigint | undefined
+```ts check
+import { tryUseEntityId } from "@gwenjs/core/actor";
+
+const check: () => bigint | undefined = tryUseEntityId;
 ```
 
 **Description.** Returns the entity id of the actor whose `defineActor()` factory is running. In a system, with no engine, or after the factory has returned, it returns `undefined` and does not throw. After a nested spawn the outer factory reads its own id again.
@@ -1068,73 +1113,104 @@ function tryUseEntityId(): bigint | undefined
 **Returns:** `bigint` inside an actor factory, otherwise `undefined`.
 
 **Example:**
-```ts
-import { defineActor, tryUseEntityId } from '@gwenjs/core/actor'
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab, tryUseEntityId } from "@gwenjs/core/actor";
+
+const Marker = defineComponent({ name: "DocsApiTryIdEnemy", schema: { value: Types.f32 } });
+const EnemyPrefab = definePrefab([{ def: Marker, defaults: { value: 0 } }]);
 
 export const EnemyActor = defineActor(EnemyPrefab, () => {
-  const id = tryUseEntityId()
-})
+  const id = tryUseEntityId();
+  return { id };
+});
 ```
 
 **Example — singleton actor (static key preferred):**
-```ts
-import { defineActor } from '@gwenjs/core/actor'
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+
+const Marker = defineComponent({ name: "DocsApiTryIdHud", schema: { value: Types.f32 } });
+const HudPrefab = definePrefab([{ def: Marker, defaults: { value: 0 } }]);
 
 export const HudActor = defineActor(HudPrefab, () => {
   // Only one HUD exists — a static key is clearest
-  const hud = useHTML('hud', 'score')
-})
+  const key = "hud";
+  return { key };
+});
 ```
 
 **Example — multiple instances (unique key per actor):**
-```ts
-import { defineActor, useEntityId } from '@gwenjs/core/actor'
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+
+const Marker = defineComponent({ name: "DocsApiTryIdSlot", schema: { value: Types.f32 } });
+const EnemyPrefab = definePrefab([{ def: Marker, defaults: { value: 0 } }]);
 
 export const EnemyActor = defineActor(EnemyPrefab, () => {
-  const id = useEntityId()
-  const label = useHTML('ui', String(id))  // unique slot per enemy
-})
+  const key = String(useEntityId()); // unique key per enemy
+  return { key };
+});
 ```
 
 **Example — inside a composable:**
-```ts
-import { useEntityId } from '@gwenjs/core/actor'
-import { useService } from '@gwenjs/core/system'
-import { onCleanup } from '@gwenjs/core'
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
 
-export function useSprite(src: string): SpriteHandle {
-  const id = useEntityId()
-  const service = useService('renderer:canvas')
-  const sprite = service.allocateSprite(String(id), src)
-  onCleanup(() => sprite.destroy())
-  return sprite
+const Marker = defineComponent({ name: "DocsApiTryIdKey", schema: { value: Types.f32 } });
+const EnemyPrefab = definePrefab([{ def: Marker, defaults: { value: 0 } }]);
+
+export function useKey(): string {
+  return String(useEntityId());
 }
+
+export const EnemyActor = defineActor(EnemyPrefab, () => ({ key: useKey() }));
 ```
 
 ---
 
+<!-- docs-check: guarded-section -->
 #### useTransform()
 
 **Signature:**
-```ts
-function useTransform(): Transform
+```ts check
+import { useTransform, type TransformHandle } from "@gwenjs/core/actor";
+
+const check: () => TransformHandle = useTransform;
 ```
 
 **Description.** Returns the transform component of the current entity.
 
-**Returns:** `Transform` — with position, rotation, scale properties.
+**Returns:** `TransformHandle` — `translate`, `setPosition`, `rotateTo`, `rotate`, `scaleTo`, and the read-only `world` and `worldRaw`.
 
 **Example:**
-```ts
-const transform = useTransform();
-transform.x += 10;
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab, onStart, useTransform } from "@gwenjs/core/actor";
+
+const Tag = defineComponent({ name: "DocsApiMoverTag", schema: { value: Types.f32 } });
+const MoverPrefab = definePrefab([{ def: Tag, defaults: { value: 0 } }]);
+
+export const MoverActor = defineActor(MoverPrefab, () => {
+  const transform = useTransform();
+  onStart(() => {
+    transform.translate(10, 0);
+  });
+  return {};
+});
 ```
 
+<!-- docs-check: guarded-section -->
 #### useTransform3D()
 
 **Signature:**
-```ts
-function useTransform3D(): Transform3DHandle
+```ts check
+import { useTransform3D, type Transform3DHandle } from "@gwenjs/core/actor";
+
+const check: () => Transform3DHandle = useTransform3D;
 ```
 
 **Description.** Local 3D pose of the actor being spawned. Call it synchronously inside `defineActor()`. An existing 3D node is kept, so a physics body root survives. `setPosition`, `setRotation`, and `setScale` write the local pose. `teleport` sets the position and marks the next history sample, so the following render snaps. During `engine:render`, when `physicsHz > 0` and the slot has a node, `world` is the interpolated pose. Otherwise it is the raw world pose, or the identity when the slot has no node. One object is shared by every `useTransform3D()` handle of the engine. The next `world` read of any actor overwrites it. Copy the fields you keep. Outside an actor it throws `CORE:OUTSIDE_ACTOR_CONTEXT`.
@@ -1142,9 +1218,18 @@ function useTransform3D(): Transform3DHandle
 **Returns:** `Transform3DHandle`.
 
 **Example:**
-```ts
-const transform = useTransform3D();
-transform.setPosition(1, 2, 3);
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab, useTransform3D } from "@gwenjs/core/actor";
+
+const Tag = defineComponent({ name: "DocsApiBoxTag", schema: { value: Types.f32 } });
+const BoxPrefab = definePrefab([{ def: Tag, defaults: { value: 0 } }]);
+
+export const BoxActor = defineActor(BoxPrefab, () => {
+  const transform = useTransform3D();
+  transform.setPosition(1, 2, 3);
+  return {};
+});
 ```
 
 ## `@gwenjs/core/scene`
