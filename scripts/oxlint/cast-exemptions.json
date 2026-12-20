@@ -40,7 +40,6 @@
         "packages/renderer-core/src/define-renderer-service.ts",
         "packages/renderer-core/src/get-or-create-viewport-manager.ts",
         "packages/schema/src/entity.ts",
-        "packages/vite/src/index.ts",
         "packages/vite/src/plugins/dev-strip.ts"
       ],
       "rules": {
