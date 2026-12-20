@@ -139,13 +139,9 @@ describe("a configKey section is an unknown key", () => {
       'export default { meta: { name: "@test/widget", configKey: "widget" }, setup() {} };\n',
     );
     const local = await new GwenApp()
-      .setupModules(
-        Object.assign(resolveLoadedConfig({ modules: [] }), { widget: { level: 3 } }),
-        undefined,
-        {
-          root,
-        },
-      )
+      .setupModules(Object.assign(resolveLoadedConfig({ modules: [] }), { widget: { level: 3 } }), {
+        root,
+      })
       .then(
         () => undefined,
         (caught: unknown) => caught,
@@ -167,13 +163,9 @@ describe("a configKey section is an unknown key", () => {
         events.push({ ...options });
       },
     });
-    await new GwenApp().setupModules(
-      resolveLoadedConfig({ modules: [widget({ level: 2 })] }),
-      undefined,
-      {
-        root,
-      },
-    );
+    await new GwenApp().setupModules(resolveLoadedConfig({ modules: [widget({ level: 2 })] }), {
+      root,
+    });
     expect(events).toEqual([{ level: 2 }]);
   });
 });

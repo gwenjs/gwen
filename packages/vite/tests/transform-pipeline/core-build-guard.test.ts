@@ -17,7 +17,13 @@ import {
   createVariantGuard,
   type VariantGuardOptions,
 } from "../../src/transforms/variant-guard.js";
-import { applyTransform, openPipeline, runPipeline, writeBuildPackage } from "./helpers.js";
+import {
+  applyTransform,
+  declaredModule,
+  openPipeline,
+  runPipeline,
+  writeBuildPackage,
+} from "./helpers.js";
 
 const CODE = "VITE:VARIANT_REQUIRED";
 
@@ -109,7 +115,10 @@ it("a declaring package raises and the others pass", async () => {
     });
     // Declared build equals the variant, package in modules: passes.
     await expect(
-      run(root, `${offender}\n`, { variant: "physics3d", declaredModules: ["@fix/needs-3d"] }),
+      run(root, `${offender}\n`, {
+        variant: "physics3d",
+        declaredModules: [declaredModule("@fix/needs-3d")],
+      }),
     ).resolves.toBeNull();
     // Declared build equals the variant, package not in modules: raises the second case.
     await expect(

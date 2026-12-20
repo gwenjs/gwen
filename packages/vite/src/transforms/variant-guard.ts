@@ -29,8 +29,8 @@ export interface VariantGuardOptions {
   readonly root: string;
   /** Resolved engine variant of the build. */
   readonly variant: Variant;
-  /** Resolved entries of `modules` (`gwenConfig.modules`): a name, a module call, or a bare module. */
-  readonly declaredModules: readonly (string | GwenModuleCall | GwenModuleBare)[];
+  /** Resolved entries of `modules` (`gwenConfig.modules`): a module call or a bare module. */
+  readonly declaredModules: readonly (GwenModuleCall | GwenModuleBare)[];
 }
 
 /** One module reference: the node to point at and the specifier text. */
@@ -119,11 +119,7 @@ function relativeToRoot(root: string, id: string): string | null {
 export function createVariantGuard(options: VariantGuardOptions): GwenSourceTransform {
   const root = normalizeRoot(options.root);
   const lookup = createPackageBuildLookup(root);
-  const declared = new Set(
-    options.declaredModules.map((entry) =>
-      typeof entry === "string" ? entry : moduleValueName(entry),
-    ),
-  );
+  const declared = new Set(options.declaredModules.map((entry) => moduleValueName(entry)));
   return {
     name: "gwen:variant-guard",
     async run(program, ctx) {

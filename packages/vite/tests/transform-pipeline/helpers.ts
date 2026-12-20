@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 import type { AutoImport } from "@gwenjs/kit";
+import { defineGwenModule, type GwenModuleBare } from "@gwenjs/kit/module";
 import { walk } from "oxc-walker";
 import { expect } from "vitest";
 import type { Alias, Logger, Plugin, ResolvedConfig } from "vite";
@@ -487,4 +488,9 @@ export function writeBuildPackage(
       ? `${KIT_MODULE_IMPORT}${guard}export const marker = 1;\nexport default defineGwenModule(${meta});\n`
       : `${guard}export const marker = 1;\nexport default ${meta};\n`;
   writeFileSync(join(dir, "index.js"), entry);
+}
+
+/** A bare module value named `name`: what the config `modules` list holds. */
+export function declaredModule(name: string): GwenModuleBare {
+  return defineGwenModule({ meta: { name }, setup() {} });
 }

@@ -122,7 +122,7 @@ async function runBuildStart(runDir: string, names: readonly string[]): Promise<
 async function writeGeneratedTypes(runDir: string, sceneNames: readonly string[]): Promise<void> {
   await runBuildStart(runDir, ["gwen:hooks", "gwen:wasm-modules-dts"]);
   const appInstance = new GwenApp();
-  await appInstance.setupModules(makeConfig(), undefined, { root: runDir });
+  await appInstance.setupModules(makeConfig(), { root: runDir });
   await appInstance.prepare(runDir, { sceneNames });
 }
 

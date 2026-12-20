@@ -36,7 +36,7 @@ describe("the entry built from the default modules", () => {
     const root = emptyProject();
     const app = new GwenApp();
     const config = await resolveGwenConfig(root);
-    await app.setupModules(config, undefined, { root });
+    await app.setupModules(config, { root });
     const code = generateEntryModule(
       false,
       app.pluginDeclarations,
