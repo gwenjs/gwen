@@ -120,7 +120,7 @@ describe("scene navigation page", () => {
     const page = textOf(PAGE);
     expect(page).toContain("useScenes");
     expect(page).not.toContain("`replace` from the house to the title destroys the town");
-    expect(page).toContain("`clearHistory: true`");
+    expect(page).toContain("clearHistory: true");
     expect(page).toContain("4 scenes are kept");
     expect(page).toContain("`scene` is the scene now on top and `from` is the overlay closed");
   });

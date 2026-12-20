@@ -73,6 +73,8 @@ Un chargement en cours se termine.
 
 Le `setup`, le démontage et les étapes de chunk attendent la fin du maintien.
 
+Pendant un maintien, `zone.onUpdate` s'exécute toujours à chaque frame, avec `dt` à `0`.
+
 Quitter la scène libère d'abord chaque zone.
 
 ## Limites

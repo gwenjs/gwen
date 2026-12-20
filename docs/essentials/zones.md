@@ -73,6 +73,8 @@ An in-flight load finishes.
 
 Setup, teardown and chunk steps wait until the release.
 
+During a hold, `zone.onUpdate` still runs each frame, with `dt` `0`.
+
 Leaving the scene releases every zone first.
 
 ## Limits

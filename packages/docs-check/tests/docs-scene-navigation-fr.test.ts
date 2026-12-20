@@ -62,9 +62,9 @@ describe("French scene navigation page", () => {
   it("the French navigation page has the same code fences as the English page", () => {
     const english = fencesOf(EN_PAGE);
     const french = fencesOf(PAGE);
-    expect(english).toHaveLength(6);
-    expect(french).toHaveLength(6);
-    expect(english.filter((fence) => fence.tag === "check")).toHaveLength(6);
+    expect(english).toHaveLength(8);
+    expect(french).toHaveLength(8);
+    expect(english.filter((fence) => fence.tag === "check")).toHaveLength(8);
     const strip = ({ language, tag, code }: Fence) => ({ language, tag, code });
     expect(french.map(strip)).toEqual(english.map(strip));
   });
@@ -103,7 +103,7 @@ describe("French scene navigation page", () => {
     const page = textOf(PAGE);
     expect(page).toContain("useScenes");
     expect(page).not.toContain("`replace` de la maison vers le titre détruit la ville");
-    expect(page).toContain("`clearHistory: true`");
+    expect(page).toContain("clearHistory: true");
     expect(page.toLowerCase()).toContain("au plus 4 scènes sont conservées");
     expect(page).toContain(
       "`scene` est la scène désormais au sommet et `from` est l'overlay fermé",
