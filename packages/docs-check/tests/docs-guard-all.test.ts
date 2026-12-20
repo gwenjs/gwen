@@ -150,7 +150,8 @@ describe("docs guard: every page, whole", () => {
   });
 
   it("no page of the four directories holds a docs-check guarded comment", () => {
-    const found = guardedPagesOnDisk().flatMap((page) =>
+    const pages = guardedPagesOnDisk();
+    const found = pages.flatMap((page) =>
       page.markdown
         .split("\n")
         .flatMap((text, index) =>
@@ -158,11 +159,8 @@ describe("docs guard: every page, whole", () => {
         ),
     );
     expect(found).toEqual([]);
-  });
-
-  // Green on base, red under a naive marker deletion that leaves its blank line behind.
-  it("only the three known doubled blank lines remain outside fences", () => {
-    const doubled = guardedPagesOnDisk().flatMap((page) => {
+    // Red under a naive marker deletion that leaves its blank line behind.
+    const doubled = pages.flatMap((page) => {
       let inFence = false;
       let previousBlank = false;
       return page.markdown.split("\n").flatMap((text) => {
