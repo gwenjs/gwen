@@ -3,6 +3,8 @@ title: "@gwenjs/app"
 description: "API reference for @gwenjs/app."
 ---
 
+<!-- docs-check: guarded -->
+
 # @gwenjs/app
 
 `pnpm add @gwenjs/app`
@@ -14,8 +16,10 @@ High-level app configuration and module system for GWEN projects. Integrates wit
 ### defineConfig(input)
 
 **Signature:**
-```ts
-function defineConfig(input: GwenUserConfig): GwenUserConfig
+```ts check
+import type { GwenUserConfig } from '@gwenjs/app'
+
+declare function defineConfig(input: GwenUserConfig): GwenUserConfig
 ```
 
 **Description.** Defines the top-level GWEN app configuration. Used in your app config file (typically `gwen.config.ts`).
@@ -28,7 +32,7 @@ function defineConfig(input: GwenUserConfig): GwenUserConfig
 **Returns:** `GwenUserConfig` — validated configuration.
 
 **Example:**
-```ts
+```ts check
 import { defineConfig } from '@gwenjs/app'
 import physics2d from '@gwenjs/physics2d/module'
 
@@ -93,7 +97,12 @@ export default defineConfig({
 ### ResolvedGwenConfig
 
 **Signature:**
-```ts
+```ts check
+import type { GwenModuleEntry, GwenUserConfig } from '@gwenjs/app'
+import type { GwenEngineConfig, GwenLogLevel } from '@gwenjs/schema'
+
+type GwenLoggerConfig = NonNullable<GwenUserConfig['logger']>
+
 type ResolvedGwenConfig = GwenUserConfig & {
   engine: GwenEngineConfig
   modules: GwenModuleEntry[]
@@ -112,7 +121,9 @@ c12 does not read `.env`, rc files, `package.json`, or `$development` / `$test` 
 ### GwenBuildHooks
 
 **Signature:**
-```ts
+```ts check
+import type { ViteUserConfig } from '@gwenjs/kit'
+
 interface GwenBuildHooks {
   'build:before': () => void
   'build:done':   () => void
@@ -133,7 +144,9 @@ interface GwenBuildHooks {
 | `vite:extendConfig` | When a module calls `gwen.extendViteConfig()` |
 
 **Example:**
-```ts
+```ts check
+import { defineConfig } from '@gwenjs/app'
+
 export default defineConfig({
   hooks: {
     'build:done': () => {

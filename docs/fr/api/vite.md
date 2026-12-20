@@ -3,6 +3,8 @@ title: "@gwenjs/vite"
 description: "Référence API pour @gwenjs/vite — plugins Vite pour les projets GWEN."
 ---
 
+<!-- docs-check: guarded -->
+
 # @gwenjs/vite
 
 `pnpm add -D @gwenjs/vite`
@@ -17,7 +19,7 @@ Le point d'entrée principal. Un plugin Vite composite qui configure les mises �
 
 Les noms sont injectés par `gwen:transform-pipeline` dans `gwen()` comme dans `gwenVitePlugin()`, selon la liaison d'import. Les noms de layout sont un énoncé gardé par `__GWEN_DEV__`, donc les bundles de production n'en portent aucun.
 
-```ts
+```ts check
 // vite.config.ts
 import { defineConfig } from 'vite'
 import { gwenVitePlugin } from '@gwenjs/vite'
@@ -81,7 +83,9 @@ Avec `{ debug: true }`, l'unité journalise une ligne pour chaque boucle de lign
 
 La ligne contient le chemin du module relatif à la racine de Vite, la ligne de la boucle, et la première précondition qu'elle a manquée. Voir [Boucles ignorées](/fr/advanced/build-pipeline#skipped-loops).
 
-```ts
+```ts check
+import { gwenVitePlugin } from '@gwenjs/vite'
+
 gwenVitePlugin()
 
 gwenVitePlugin({ optimizer: true })
@@ -104,8 +108,9 @@ Lorsque vous utilisez le module `@gwenjs/physics3d` dans `gwen.config.ts`, ce pl
 
 ### Config du module (sous-clé `vite`)
 
-```ts
+```ts check
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
 import physics3d from '@gwenjs/physics3d/module'
 
 export default defineConfig({
@@ -122,7 +127,7 @@ export default defineConfig({
 
 ### Utilisation manuelle
 
-```ts
+```ts check
 // vite.config.ts
 import { defineConfig } from 'vite'
 import { gwen } from '@gwenjs/vite'
@@ -147,7 +152,7 @@ export default defineConfig({
 
 `@gwenjs/vite/scanners` lit les fichiers du projet et renvoie des faits à leur sujet (`packages/vite/package.json:22`). Il n'importe pas Vite : une app ou un CLI peut l'appeler sans pair Vite. Le pipeline réécrit un module à la fois ; voir [Pipeline de build](/fr/advanced/build-pipeline).
 
-```ts
+```ts check
 import {
   scanScenes,
   scanDefineHooks,
@@ -198,7 +203,13 @@ Exporté par `@gwenjs/vite`.
 
 ### `GwenViteOptions`
 
-```ts
+```ts check
+import type { AutoImport } from '@gwenjs/kit'
+
+interface GwenTweenOptions {
+  disableEasingAnalysis?: boolean
+}
+
 interface GwenViteOptions {
   autoImports?: AutoImport[]
   gwenDir?: string
