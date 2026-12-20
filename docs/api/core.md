@@ -1550,31 +1550,63 @@ export const GameScene = defineScene("game", () => {
 });
 ```
 
-#### useSystem(plugins)
+<!-- docs-check: guarded-section -->
+#### useSystem(plugin)
 
 **Signature:**
-```ts
-function useSystem(plugins: GwenPlugin[]): void
+```ts check
+import { type GwenPlugin } from "@gwenjs/core";
+import { useSystem, type SystemHandle } from "@gwenjs/core/scene";
+import { type DiscoverablePlugin } from "@gwenjs/core/system";
+
+type Signature = {
+  useSystem(plugin: GwenPlugin & Partial<DiscoverablePlugin>): SystemHandle;
+};
+
+export const check: Signature = { useSystem };
 ```
 
-**Description.** Declares the systems that run while this scene is active. Must be called inside a `defineScene()` factory.
+**Description.** Declares one system that runs while this scene is active. Call it once per system, with the plugin that a `defineSystem()` factory returns (`MovementSystem()`). Must be called inside a `defineScene()` factory.
+
+**Parameters:**
+| Param | Type | Description |
+|---|---|---|
+| plugin | `GwenPlugin & Partial<DiscoverablePlugin>` | The plugin of one system, for example `MovementSystem()` |
+
+**Returns:** `SystemHandle` — with `pause()`, `resume()` and `destroy()`.
 
 **Throws:** `GwenContextError` if called outside a `defineScene()` factory.
 
 **Example:**
-```ts
-defineScene('game', () => {
-  useSystem([MovementSystem, RenderSystem, CollisionSystem])
-})
+```ts check
+import { defineScene, onExit, useSystem } from "@gwenjs/core/scene";
+import { defineSystem, onUpdate } from "@gwenjs/core/system";
+
+const MovementSystem = defineSystem("MovementSystem", () => {
+  onUpdate(() => {});
+});
+const RenderSystem = defineSystem("RenderSystem", () => {
+  onUpdate(() => {});
+});
+
+export const GameScene = defineScene("game", () => {
+  useSystem(MovementSystem());
+  const render = useSystem(RenderSystem());
+  onExit(() => render.pause());
+});
 ```
 
+<!-- docs-check: guarded-section -->
 #### onEnter(cb)
 
 **Signature:**
-```ts
-function onEnter(
+```ts check
+import { onEnter } from "@gwenjs/core/scene";
+import type { SceneEnterInfo } from "@gwenjs/schema";
+
+const check: (
   cb: (params?: Record<string, unknown>, info?: SceneEnterInfo) => void | Promise<void>,
-): void
+) => void = onEnter;
 ```
 
 **Description.** Registers a callback fired when the scene is entered. Receives the `params` of the move and an `info` object with `from` (the scene left, or `null` at start) and `fresh` (`false` when a kept scene is entered again). `info` can be `undefined`, so read it with `info?.`. Must be called inside a `defineScene()` factory.
@@ -1582,21 +1614,38 @@ function onEnter(
 **Throws:** `GwenContextError` if called outside a `defineScene()` factory.
 
 **Example:**
-```ts
-defineScene('game', () => {
-  const player = useActor(PlayerActor)
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
+import { defineScene, onEnter } from "@gwenjs/core/scene";
+
+const Position = defineComponent({
+  name: "DocsApiEnterPosition",
+  schema: { x: Types.f32, y: Types.f32 },
+});
+const PlayerPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
+const PlayerActor = defineActor(PlayerPrefab, (props: { x: number; y: number }) => ({
+  start: props,
+}));
+
+export const GameScene = defineScene("game", () => {
+  const player = useActor(PlayerActor);
   onEnter((params) => {
-    const startX = typeof params?.startX === 'number' ? params.startX : 400
-    player.spawnOnce({ x: startX, y: 530 })
-  })
-})
+    const startX = typeof params?.startX === "number" ? params.startX : 400;
+    player.spawnOnce({ x: startX, y: 530 });
+  });
+});
 ```
 
+<!-- docs-check: guarded-section -->
 #### onExit(cb)
 
 **Signature:**
-```ts
-function onExit(cb: (info: SceneExitInfo) => void | Promise<void>): void
+```ts check
+import { onExit } from "@gwenjs/core/scene";
+import type { SceneExitInfo } from "@gwenjs/schema";
+
+const check: (cb: (info: SceneExitInfo) => void | Promise<void>) => void = onExit;
 ```
 
 **Description.** Registers a callback fired when the scene is left. Receives `{ to, kept }`: `to` is the scene entered next, or `null`, and `kept` is `true` when the instance is kept (`keepAlive`) and entered again by `back()`. Must be called inside a `defineScene()` factory.
@@ -1604,18 +1653,35 @@ function onExit(cb: (info: SceneExitInfo) => void | Promise<void>): void
 **Throws:** `GwenContextError` if called outside a `defineScene()` factory.
 
 **Example:**
-```ts
-defineScene('game', () => {
-  const player = useActor(PlayerActor)
-  onExit(() => player.despawnAll())
-})
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
+import { defineScene, onExit } from "@gwenjs/core/scene";
+
+const Position = defineComponent({
+  name: "DocsApiExitPosition",
+  schema: { x: Types.f32, y: Types.f32 },
+});
+const PlayerPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
+const PlayerActor = defineActor(PlayerPrefab, (props: { x: number; y: number }) => ({
+  start: props,
+}));
+
+export const GameScene = defineScene("game", () => {
+  const player = useActor(PlayerActor);
+  onExit(() => player.despawnAll());
+});
 ```
 
+<!-- docs-check: guarded-section -->
 #### onPreload(cb)
 
 **Signature:**
-```ts
-function onPreload(cb: (event: ScenePreloadEvent) => void | Promise<void>): void
+```ts check
+import { onPreload } from "@gwenjs/core/scene";
+import type { ScenePreloadEvent } from "@gwenjs/schema";
+
+const check: (cb: (event: ScenePreloadEvent) => void | Promise<void>) => void = onPreload;
 ```
 
 **Description.** Registers a callback fired on `scene:preload` while this scene is the target. Calls accumulate in call order. Must be called inside a `defineScene()` factory.
@@ -1623,25 +1689,34 @@ function onPreload(cb: (event: ScenePreloadEvent) => void | Promise<void>): void
 **Throws:** `GwenContextError` with code `CORE:OUTSIDE_SCENE_CONTEXT` if called outside a `defineScene()` factory.
 
 **Example:**
-```ts
-defineScene('game', () => {
+```ts check
+import { defineScene, onPreload } from "@gwenjs/core/scene";
+
+export const GameScene = defineScene("game", () => {
   onPreload(async (event) => {
-    event.progress('level', 1, 1)
-  })
-})
+    event.progress("level", 1, 1);
+  });
+});
 ```
 
+<!-- docs-check: guarded-section -->
 #### SceneOptions
 
 **Signature:**
-```ts
-interface SceneOptions {
-  readonly keepAlive?: boolean
-  readonly overlay?: 'modal' | 'passthrough'
-  readonly clock?: 'sim' | 'real'
-  readonly preload?: (event: ScenePreloadEvent) => void | Promise<void>
-  readonly canEnter?: SceneGuard
-}
+```ts check
+import type { SceneOptions } from "@gwenjs/core/scene";
+import type { SceneGuard, ScenePreloadEvent } from "@gwenjs/schema";
+
+type Shape = {
+  readonly keepAlive?: boolean;
+  readonly overlay?: "modal" | "passthrough";
+  readonly clock?: "sim" | "real";
+  readonly preload?: (event: ScenePreloadEvent) => void | Promise<void>;
+  readonly canEnter?: SceneGuard;
+};
+
+export const toShape = (options: SceneOptions): Shape => options;
+export const fromShape = (shape: Shape): SceneOptions => shape;
 ```
 
 **Description.** The options of a scene: the third argument of `defineScene`. Core reads these five keys. A plugin adds its own by declaration merging on `GwenSceneOptions` from `@gwenjs/schema`.
@@ -1657,17 +1732,27 @@ interface SceneOptions {
 **Throws:** `GwenError` with code `CORE:SCENE_KEEPALIVE_OVERLAY` in dev when `keepAlive` and `overlay` are both set. `CORE:FEATURE_DISABLED` when the build has the matching feature off.
 
 **Example:**
-```ts
-defineScene('pause', () => {
-  // ...
-}, { overlay: 'modal' })
+```ts check
+import { defineScene } from "@gwenjs/core/scene";
+
+export const PauseScene = defineScene(
+  "pause",
+  () => {
+    // ...
+  },
+  { overlay: "modal" },
+);
 ```
 
+<!-- docs-check: guarded-section -->
 #### useScenes()
 
 **Signature:**
-```ts
-function useScenes(): GwenSceneNavigator
+```ts check
+import { useScenes } from "@gwenjs/core/scene";
+import type { GwenSceneNavigator } from "@gwenjs/schema";
+
+const check: () => GwenSceneNavigator = useScenes;
 ```
 
 **Description.** Returns the scene navigator of the current engine. Its methods are `replace(name, params?)`, `push(name, params?)`, `back()` and `close(name)`. Each returns a `Promise<NavigationResult>`. Its fields are `current`, `stack`, `history`, `entries` and `kept`. See [Scene Navigation](/essentials/scene-navigation).
@@ -1677,16 +1762,18 @@ function useScenes(): GwenSceneNavigator
 **Throws:** `GwenError` with code `CORE:FEATURE_DISABLED` when the build has the feature `sceneNavigation` off. `GwenContextError` with code `CORE:OUTSIDE_ENGINE_CONTEXT` outside an engine context.
 
 **Example:**
-```ts
-import { defineScene, useScenes } from '@gwenjs/core/scene'
-import { onUpdate } from '@gwenjs/core/system'
+```ts check
+import { defineScene, useScenes } from "@gwenjs/core/scene";
+import { onUpdate } from "@gwenjs/core/system";
 
-defineScene('game', () => {
-  const scenes = useScenes()
+let gameOver = false;
+
+export const GameScene = defineScene("game", () => {
+  const scenes = useScenes();
   onUpdate(() => {
-    if (gameOver) scenes.replace('menu')
-  })
-})
+    if (gameOver) scenes.replace("menu");
+  });
+});
 ```
 
 #### useOwnerScene()
