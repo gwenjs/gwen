@@ -272,8 +272,8 @@ describe("FR docs teach module values", () => {
     for (const file of ["docs/fr/kit/custom-module.md", "docs/fr/kit/custom-plugin.md"]) {
       const text = read(file);
       expect(text, `${file} names the TS2353 error of the untyped key`).toContain("TS2353");
-      expect(text, `${file} does not promise a typed key`).not.toContain(
-        "Pas de `@ts-expect-error` pour les modules locaux",
+      expect(text, `${file} does not promise a typed key`).not.toMatch(
+        /Pas de `@ts-[a-z-]+` pour les modules locaux/,
       );
     }
   });
