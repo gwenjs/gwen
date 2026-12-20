@@ -47,37 +47,72 @@ function tsFences(pages: readonly GuidePage[]): Fence[] {
 const EN = GUARDED_PAGES.filter((page) => !page.file.startsWith("docs/fr/"));
 const FR = GUARDED_PAGES.filter((page) => page.file.startsWith("docs/fr/"));
 
+interface GuardReport {
+  problems: string[];
+  failures: string[];
+  fences: Fence[];
+}
+
+/** What the guard reports for `pages`: marker problems and the compile failures of the guarded fences. */
+function guardReport(pages: readonly GuidePage[]): GuardReport {
+  const marked = collectGuarded(pages).pages;
+  const whole = pages.filter((page) => marked.includes(page.file));
+  const fences = tsFences(whole);
+  return {
+    problems: guideFenceProblems(whole, []),
+    failures: checkFences(fences.filter((fence) => fence.tag === "check")).map(
+      (failure) => failure.message,
+    ),
+    fences,
+  };
+}
+
 describe("guarded essentials fences", () => {
+  it("a section marker guards its section, not the rest of its page", () => {
+    const page = (file: string): GuidePage => ({
+      file,
+      markdown: [
+        "# Page",
+        "",
+        "```ts",
+        "const outside: number = 'x';",
+        "```",
+        "",
+        "<!-- docs-check: guarded-section -->",
+        "## Guarded",
+        "",
+        "```ts check",
+        "const inside: number = 1;",
+        "```",
+        "",
+      ].join("\n"),
+    });
+    const report = guardReport([
+      page("docs/essentials/section-only.md"),
+      page("docs/fr/essentials/section-only.md"),
+    ]);
+    expect(report.problems).toEqual([]);
+    expect(report.failures).toEqual([]);
+    expect(report.fences.map((fence) => fence.line)).toEqual([10, 10]);
+  });
+
   it("layouts: no ts fence of the guarded essentials pages is untagged", () => {
-    expect(guideFenceProblems([...EN, ...FR], [])).toEqual([]);
+    expect(guardReport(DISK).problems).toEqual([]);
   });
 
   it("layouts: every ts fence of the guarded essentials pages compiles and every run fence runs", async () => {
-    for (const pages of [EN, FR]) {
-      for (const page of pages) {
-        expect({ file: page.file, fences: tsFences([page]).length > 0 }).toEqual({
-          file: page.file,
-          fences: true,
-        });
-      }
-      const fences = tsFences(pages);
-      const compiled = fences.filter((fence) => fence.tag === "check" || fence.tag === "run");
-      expect(compiled).toHaveLength(fences.length);
-      expect(checkFences(compiled)).toEqual([]);
-      for (const fence of compiled.filter((entry) => entry.tag === "run")) {
-        await runSnippet(fence.code, fence.file, fence.line);
-      }
+    const { fences } = guardReport(DISK);
+    const compiled = fences.filter((fence) => fence.tag === "check" || fence.tag === "run");
+    expect(compiled).toHaveLength(fences.length);
+    expect(fences.length).toBeGreaterThan(0);
+    expect(guardReport(DISK).failures).toEqual([]);
+    for (const fence of compiled.filter((entry) => entry.tag === "run")) {
+      await runSnippet(fence.code, fence.file, fence.line);
     }
   });
 
   it("layouts: EN and FR guarded essentials pages hold the same ts fence tags", () => {
-    const tags = (pages: GuidePage[]): Record<string, Fence["tag"][]> =>
-      Object.fromEntries(
-        pages.map((page) => [path.basename(page.file), tsFences([page]).map((fence) => fence.tag)]),
-      );
-    const en = tags(EN);
-    expect(Object.values(en).flat()).not.toContain(null);
-    expect(tags(FR)).toEqual(en);
+    expect(FOUND.problems.filter((text) => text.includes("tag sequence differs"))).toEqual([]);
 
     const tagged: GuidePage = {
       file: "docs/essentials/page.md",
