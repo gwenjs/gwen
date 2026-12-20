@@ -190,7 +190,7 @@ Un refus est un résultat. Une erreur de programmation rejette la promesse à la
 - [`CORE:SCENE_REPLACE_OVERLAY`](/fr/api/errors#core-scene-replace-overlay) : `replace` visait une scène overlay.
 - [`CORE:SCENE_NAV_AWAIT_IN_HANDLER`](/fr/api/errors#core-scene-nav-await-in-handler) : une navigation a été attendue dans `onEnter` ou `onExit`.
 
-Si une scène échoue à entrer, la précédente est de nouveau entrée. N'attendez pas (`await`) une navigation dans `onEnter` ou `onExit` : appelez-la et laissez le résultat de côté.
+Si une scène échoue à entrer, la précédente est de nouveau entrée. Un nettoyage qui lève une erreur quand une scène est quittée est signalé sur le bus d'erreurs, et le mouvement continue. N'attendez pas (`await`) une navigation dans `onEnter` ou `onExit` : appelez-la et laissez le résultat de côté.
 
 ## Étapes suivantes
 

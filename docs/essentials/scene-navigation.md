@@ -190,7 +190,7 @@ A refusal is a result. A programming mistake rejects the promise instead:
 - [`CORE:SCENE_REPLACE_OVERLAY`](/api/errors#core-scene-replace-overlay): `replace` targeted an overlay scene.
 - [`CORE:SCENE_NAV_AWAIT_IN_HANDLER`](/api/errors#core-scene-nav-await-in-handler): a navigation was awaited inside `onEnter` or `onExit`.
 
-If a scene fails to enter, the previous one is entered again. Do not `await` a navigation inside `onEnter` or `onExit`: call it and let the result go.
+If a scene fails to enter, the previous one is entered again. A cleanup that throws while a scene is left is reported on the error bus, and the move goes on. Do not `await` a navigation inside `onEnter` or `onExit`: call it and let the result go.
 
 ## Next Steps
 
