@@ -159,7 +159,8 @@ function codesOf(failure: unknown): unknown[] {
   ];
 }
 
-const CONFIG = `export default { modules: ["@gwenjs/camera-core"] };\n`;
+const CAMERA_IMPORT = `import camera from "@gwenjs/camera-core/module";\n`;
+const CONFIG = `${CAMERA_IMPORT}export default { modules: [camera] };\n`;
 const imports = (names: string, from: string): string => `import { ${names} } from "${from}";\n`;
 
 afterEach(() => {
@@ -197,7 +198,7 @@ describe("module feature cameraRealClock", { timeout: TIMEOUT }, () => {
   });
 
   it("both flags false fails with VITE:FEATURE_OFF, file and line", async () => {
-    const config = `export default { modules: ["@gwenjs/camera-core"], features: { cameraRealClock: false, sceneStack: false } };\n`;
+    const config = `${CAMERA_IMPORT}export default { modules: [camera], features: { cameraRealClock: false, sceneStack: false } };\n`;
     const source = `${imports("useCamera", "@gwenjs/camera-core")}export const c = useCamera({ clock: "real" });\n`;
     const failure = await built(game(config, source));
 

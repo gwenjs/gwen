@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import { ViteErrorCodes } from "../../src/errors.generated.js";
 import { build, createServer, resolveConfig, withoutPrebundle } from "../isolated-server.js";
+import { KIT_MODULE_IMPORT } from "../kit-module-url.js";
 import { gwen } from "../../src/index.js";
 import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
 import {
@@ -108,16 +109,25 @@ function pipelineApi(plugin: Plugin): GwenTransformPipelineApi {
   return api;
 }
 
+/** The import lines and the list of a config whose `modules` hold the default export of `<name>/module`. */
+function moduleValues(modules: readonly string[]): { imports: string; list: string } {
+  const imports = modules
+    .map((name, index) => `import module${index} from ${JSON.stringify(`${name}/module`)};\n`)
+    .join("");
+  const list = modules.map((_name, index) => `module${index}`).join(", ");
+  return { imports, list };
+}
+
 function writeConfig(root: string, modules: readonly string[]): void {
-  const list = modules.map((name) => JSON.stringify(name)).join(", ");
-  writeFileSync(join(root, "gwen.config.ts"), `export default { modules: [${list}] };\n`);
+  const { imports, list } = moduleValues(modules);
+  writeFileSync(join(root, "gwen.config.ts"), `${imports}export default { modules: [${list}] };\n`);
 }
 
 function writeRestartConfig(root: string, modules: readonly string[], maxEntities: number): void {
-  const list = modules.map((name) => JSON.stringify(name)).join(", ");
+  const { imports, list } = moduleValues(modules);
   writeFileSync(
     join(root, "gwen.config.ts"),
-    `export default { modules: [${list}], engine: { maxEntities: ${maxEntities} } };\n`,
+    `${imports}export default { modules: [${list}], engine: { maxEntities: ${maxEntities} } };\n`,
   );
 }
 
@@ -209,13 +219,13 @@ function lateRegisterCode(server: ViteDevServer): string | undefined {
 }
 
 function markerModule(): string {
-  return `export default {
+  return `${KIT_MODULE_IMPORT}export default defineGwenModule({
   meta: { name: "@example/marker" },
   setup(_options, kit) {
     kit.addAutoImports([{ name: "useMarker", from: "@example/marker" }]);
     kit.addVitePlugin({ name: "example:marker" });
   },
-};
+});
 `;
 }
 
@@ -244,7 +254,7 @@ function writePackage(root: string, name: string, moduleSource: string): void {
 }
 
 function moduleSource(name: string, transformName: string, runBody: string): string {
-  return `export default {
+  return `${KIT_MODULE_IMPORT}export default defineGwenModule({
   meta: { name: ${JSON.stringify(name)} },
   setup(_options, kit) {
     kit.addSourceTransform({
@@ -254,7 +264,7 @@ function moduleSource(name: string, transformName: string, runBody: string): str
       },
     });
   },
-};
+});
 `;
 }
 

@@ -11,6 +11,7 @@ import os from "node:os";
 import * as path from "node:path";
 import type { ConfigEnv, UserConfig } from "vite";
 import { gwen } from "../src/index";
+import { KIT_MODULE_IMPORT } from "./kit-module-url";
 
 type ConfigHook = (config: UserConfig, env: ConfigEnv) => Promise<UserConfig | null | void>;
 type LoadHook = (id: string) => Promise<string | null | undefined> | string | null | undefined;
@@ -30,8 +31,9 @@ function project(): string {
   write(
     path.join(root, "gwen.config.ts"),
     [
+      'import hud from "hud-module/module";',
       "export default {",
-      '  modules: ["hud-module"],',
+      "  modules: [hud],",
       '  plugins: [{ src: "config-plugin", export: "ConfigPlugin" }],',
       "};",
       "",
@@ -50,7 +52,8 @@ function project(): string {
   write(
     path.join(pkg, "module.js"),
     [
-      "export default {",
+      KIT_MODULE_IMPORT,
+      "export default defineGwenModule({",
       '  meta: { name: "hud-module" },',
       "  setup(_options, kit) {",
       "    kit.addPlugin({",
@@ -60,7 +63,7 @@ function project(): string {
       '      requires: { services: ["viewportManager"] },',
       "    });",
       "  },",
-      "};",
+      "});",
       "",
     ].join("\n"),
   );

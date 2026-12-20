@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Plugin } from "vite";
 import { gwen } from "../../src/index.js";
 import { build, createServer } from "../isolated-server.js";
+import { KIT_MODULE_IMPORT } from "../kit-module-url.js";
 import type { FeaturesOption } from "../../src/features/flags.js";
 import type { ModuleFeatureInput } from "../../src/features/names.js";
 import { gwenFeaturesPlugin } from "../../src/plugins/features.js";
@@ -219,7 +220,7 @@ describe("gwen() — the pre-bundled package of a module on the dev server", () 
   it("a rule for scenePreload leaves the onPreload of the pre-bundled package out, as in a build", async () => {
     write(
       "gwen.config.ts",
-      `export default { modules: ["scene-assets"], features: { scenePreload: false } };\n`,
+      `import assets from "scene-assets/module";\nexport default { modules: [assets], features: { scenePreload: false } };\n`,
     );
     write(
       "node_modules/scene-assets/package.json",
@@ -233,7 +234,7 @@ describe("gwen() — the pre-bundled package of a module on the dev server", () 
     write("node_modules/scene-assets/index.js", DIST);
     write(
       "node_modules/scene-assets/module.mjs",
-      `export default { meta: { name: "scene-assets" }, setup() {}, features: [{ name: "scenePreload", uses: [{ import: "useAsset", from: "scene-assets", what: "\`useAsset()\`" }] }] };\n`,
+      `${KIT_MODULE_IMPORT}export default defineGwenModule({ meta: { name: "scene-assets" }, setup() {}, features: [{ name: "scenePreload", uses: [{ import: "useAsset", from: "scene-assets", what: "\`useAsset()\`" }] }] });\n`,
     );
     write(
       "node_modules/@gwenjs/core/package.json",

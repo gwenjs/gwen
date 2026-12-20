@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { ViteErrorCodes } from "../../src/errors.generated.js";
 import { gwen } from "../../src/index.js";
 import { createServer, withoutPrebundle } from "../isolated-server.js";
+import { KIT_MODULE_IMPORT } from "../kit-module-url.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -25,7 +26,7 @@ function writeUnit(root: string, unitName: string, runBody: string): void {
   );
   writeFileSync(
     join(dir, "module.js"),
-    `export default {
+    `${KIT_MODULE_IMPORT}export default defineGwenModule({
   meta: { name: "@example/unit" },
   setup(_options, kit) {
     kit.addSourceTransform({
@@ -35,10 +36,13 @@ function writeUnit(root: string, unitName: string, runBody: string): void {
       },
     });
   },
-};
+});
 `,
   );
-  writeFileSync(join(root, "gwen.config.ts"), 'export default { modules: ["@example/unit"] };\n');
+  writeFileSync(
+    join(root, "gwen.config.ts"),
+    'import unit from "@example/unit/module";\nexport default { modules: [unit] };\n',
+  );
 }
 
 async function openServer(root: string, plugins: Plugin[]): Promise<ViteDevServer> {
