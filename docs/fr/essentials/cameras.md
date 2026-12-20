@@ -105,55 +105,49 @@ export const GameScene = defineScene('game', () => {
 ## API Camera2DHandle
 
 ```ts check
-import { defineActor } from '@gwenjs/core/actor'
-import { OrthographicCameraPrefab, useCamera } from '@gwenjs/camera-core'
+import type { Camera2DHandle } from '@gwenjs/camera-core'
 
-export const HandleActor = defineActor(OrthographicCameraPrefab, () => {
-  const cam = useCamera({ projection: 'orthographic' })
-  const x = 100
-  const y = 50
-  const zoom = 2
+declare const cam: Camera2DHandle
+declare const x: number
+declare const y: number
+declare const zoom: number
 
-  cam.setPosition(x, y)       // déplacer vers une position monde
-  cam.setZoom(zoom)           // définir le facteur de zoom
-  cam.getZoom()               // lire le zoom actuel
-  cam.setViewport('hud')      // réassigner à un autre viewport
-  cam.getViewport()           // lire l'id du viewport actuel
-  cam.setPriority(10)         // modifier la priorité de rendu
-  cam.setActive(false)        // désactiver — la caméra est ignorée par CameraSystem
-  cam.setBounds({ minX: 0, maxX: 2000, minY: 0, maxY: 1000 })
-  cam.clearBounds()           // supprimer les bornes — la caméra se déplace librement
-  cam.shake(0.6)              // appliquer un screen shake basé sur le trauma
-})
+cam.setPosition(x, y)       // déplacer vers une position monde
+cam.setZoom(zoom)           // définir le facteur de zoom
+cam.getZoom()               // lire le zoom actuel
+cam.setViewport('hud')      // réassigner à un autre viewport
+cam.getViewport()           // lire l'id du viewport actuel
+cam.setPriority(10)         // modifier la priorité de rendu
+cam.setActive(false)        // désactiver — la caméra est ignorée par CameraSystem
+cam.setBounds({ minX: 0, maxX: 2000, minY: 0, maxY: 1000 })
+cam.clearBounds()           // supprimer les bornes — la caméra se déplace librement
+cam.shake(0.6)              // appliquer un screen shake basé sur le trauma
 ```
 
 ## API Camera3DHandle
 
 ```ts check
-import { defineActor } from '@gwenjs/core/actor'
-import { PerspectiveCameraPrefab, useCamera } from '@gwenjs/camera-core'
+import type { Camera3DHandle } from '@gwenjs/camera-core'
 
-export const Handle3DActor = defineActor(PerspectiveCameraPrefab, () => {
-  const cam = useCamera({ projection: 'perspective' })
-  const x = 0
-  const y = 5
-  const z = 10
-  const rx = -0.4
-  const ry = 0
-  const rz = 0
+declare const cam: Camera3DHandle
+declare const x: number
+declare const y: number
+declare const z: number
+declare const rx: number
+declare const ry: number
+declare const rz: number
 
-  cam.setPosition(x, y, z)        // déplacer vers une position monde
-  cam.setRotation(rx, ry, rz)     // définir la rotation euler (radians)
-  cam.setFov(Math.PI / 2)         // définir le champ de vision vertical
-  cam.getFov()                    // lire le fov actuel
-  cam.setViewport('main')
-  cam.getViewport()
-  cam.setPriority(5)
-  cam.setActive(false)
-  cam.setBounds({ minX: -100, maxX: 100, minZ: -50, maxZ: 50 })
-  cam.clearBounds()
-  cam.shake(0.4)
-})
+cam.setPosition(x, y, z)        // déplacer vers une position monde
+cam.setRotation(rx, ry, rz)     // définir la rotation euler (radians)
+cam.setFov(Math.PI / 2)         // définir le champ de vision vertical
+cam.getFov()                    // lire le fov actuel
+cam.setViewport('main')
+cam.getViewport()
+cam.setPriority(5)
+cam.setActive(false)
+cam.setBounds({ minX: -100, maxX: 100, minZ: -50, maxZ: 50 })
+cam.clearBounds()
+cam.shake(0.4)
 ```
 
 ## Screen Shake
@@ -181,17 +175,14 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 Options du shake :
 
 ```ts check
-import { defineActor } from '@gwenjs/core/actor'
-import { OrthographicCameraPrefab, useCamera } from '@gwenjs/camera-core'
+import type { Camera2DHandle } from '@gwenjs/camera-core'
 
-export const ShakeActor = defineActor(OrthographicCameraPrefab, () => {
-  const cam = useCamera({ projection: 'orthographic' })
+declare const cam: Camera2DHandle
 
-  cam.shake(0.6, {
-    decay: 2,                        // trauma perdu par seconde (défaut 1)
-    maxOffset: { x: 40, y: 40 },     // décalage maximal : pixels écran (orthographique), unités monde (perspective)
-    maxAngle: { roll: 0.1 },         // rotation maximale en radians, de 0 à PI ; un axe omis vaut 0
-  })
+cam.shake(0.6, {
+  decay: 2,                        // trauma perdu par seconde (défaut 1)
+  maxOffset: { x: 40, y: 40 },     // décalage maximal : pixels écran (orthographique), unités monde (perspective)
+  maxAngle: { roll: 0.1 },         // rotation maximale en radians, de 0 à PI ; un axe omis vaut 0
 })
 ```
 
@@ -203,20 +194,23 @@ Une option omise garde la valeur du dernier appel. Les défauts sont 20 pixels e
 
 ```ts check
 import { defineActor } from '@gwenjs/core/actor'
-import { OrthographicCameraPrefab, useCamera } from '@gwenjs/camera-core'
+import { OrthographicCameraPrefab, PerspectiveCameraPrefab, useCamera } from '@gwenjs/camera-core'
 
-export const BoundsActor = defineActor(OrthographicCameraPrefab, () => {
+export const Bounds2DActor = defineActor(OrthographicCameraPrefab, () => {
   const cam = useCamera({ projection: 'orthographic' })
-  const cam3d = useCamera({ projection: 'perspective' })
 
   // 2D — limiter aux bords de la carte
   cam.setBounds({ minX: 0, maxX: 4000, minY: 0, maxY: 2000 })
 
-  // 3D — limiter sur tous les axes
-  cam3d.setBounds({ minX: -50, maxX: 50, minY: 0, maxY: 20, minZ: -50, maxZ: 50 })
-
   // Supprimer les bornes
   cam.clearBounds()
+})
+
+export const Bounds3DActor = defineActor(PerspectiveCameraPrefab, () => {
+  const cam = useCamera({ projection: 'perspective' })
+
+  // 3D — limiter sur tous les axes
+  cam.setBounds({ minX: -50, maxX: 50, minY: 0, maxY: 20, minZ: -50, maxZ: 50 })
 })
 ```
 
@@ -230,12 +224,14 @@ Plusieurs caméras peuvent cibler le même viewport — celle avec la `priority`
 import { defineActor } from '@gwenjs/core/actor'
 import { OrthographicCameraPrefab, useCamera } from '@gwenjs/camera-core'
 
-export const CamerasActor = defineActor(OrthographicCameraPrefab, () => {
-  // Caméra de jeu principale
-  const mainCam = useCamera({ projection: 'orthographic', viewport: 'main', priority: 0 })
+// Caméra de jeu principale
+export const MainCameraActor = defineActor(OrthographicCameraPrefab, () => {
+  useCamera({ projection: 'orthographic', viewport: 'main', priority: 0 })
+})
 
-  // Caméra de cinématique — priorité plus haute, prend le dessus quand elle est spawnée
-  const cutsceneCam = useCamera({ projection: 'orthographic', viewport: 'main', priority: 10 })
+// Caméra de cinématique — priorité plus haute, prend le dessus quand elle est spawnée
+export const CutsceneCameraActor = defineActor(OrthographicCameraPrefab, () => {
+  useCamera({ projection: 'orthographic', viewport: 'main', priority: 10 })
 })
 ```
 
@@ -244,14 +240,11 @@ export const CamerasActor = defineActor(OrthographicCameraPrefab, () => {
 Une caméra cible un seul viewport par son nom. Réassignez à l'exécution avec `setViewport()`.
 
 ```ts check
-import { defineActor } from '@gwenjs/core/actor'
-import { OrthographicCameraPrefab, useCamera } from '@gwenjs/camera-core'
+import type { Camera2DHandle } from '@gwenjs/camera-core'
 
-export const MinimapActor = defineActor(OrthographicCameraPrefab, () => {
-  const cam = useCamera({ projection: 'orthographic' })
+declare const cam: Camera2DHandle
 
-  cam.setViewport('minimap')
-})
+cam.setViewport('minimap')
 ```
 
 Les régions de viewport sont déclarées dans `gwen.config.ts` :
@@ -325,18 +318,15 @@ export const XRViewerActor = defineActor(XRCameraPrefab, () => {
 ### API XRCameraHandle
 
 ```ts check
-import { defineActor } from '@gwenjs/core/actor'
-import { XRCameraPrefab, useXRCamera } from '@gwenjs/camera-core'
+import type { XRCameraHandle } from '@gwenjs/camera-core'
 
-export const XRHandleActor = defineActor(XRCameraPrefab, () => {
-  const cam = useXRCamera()
+declare const cam: XRCameraHandle
 
-  cam.setViewport('main')       // réassigner à un autre viewport
-  cam.getViewport()             // lire l'id du viewport actuel
-  cam.setPriority(10)           // modifier la priorité de rendu
-  cam.setActive(false)          // désactiver la caméra
-  cam.getHeadPosition()         // position monde de la tête dérivée de la matrice de vue, ou undefined
-})
+cam.setViewport('main')       // réassigner à un autre viewport
+cam.getViewport()             // lire l'id du viewport actuel
+cam.setPriority(10)           // modifier la priorité de rendu
+cam.setActive(false)          // désactiver la caméra
+cam.getHeadPosition()         // position monde de la tête dérivée de la matrice de vue, ou undefined
 ```
 
 `getHeadPosition()` dérive la position monde de la caméra depuis la première matrice de vue via la formule column-major `p = -Rᵀ · t`. Retourne `undefined` tant que le plugin XR renderer n'a pas fourni les premières vues.
