@@ -577,6 +577,22 @@ describe("virtual:gwen/hmr", () => {
     expect(engine.getStats().entityCount).toBe(alive);
   });
 
+  it("a scene swap applies a scene that is a plain object", async () => {
+    const Game = defineScene("p784plain", () => {});
+    const Game2 = defineScene("p784plain", () => {});
+    const engine = await openEngine();
+    const alive = engine.getStats().entityCount;
+    const hot = fakeHot();
+    await applyHotUpdate(hot, { Game: ["scene", Game] }, { Game: Game2 });
+    expect({ kind: typeof Game, line: infoLine(), alive: engine.getStats().entityCount }).toEqual({
+      kind: "object",
+      line: expect.stringContaining(
+        "[GWEN HMR] applied scene p784plain (0) — reset: scene entities, onEnter",
+      ),
+      alive,
+    });
+  });
+
   it("a gwen:hmr-reload payload is stored and a bad one is not, a kind change names the file, and a shorter plugin list keeps the rest", async () => {
     const hot = fakeHot();
     persistReload(hot, reload);
