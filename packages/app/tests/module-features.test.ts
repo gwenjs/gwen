@@ -138,7 +138,7 @@ describe("module features", () => {
   });
 
   it("M2 useFeature gives one required entry, none when unset, same list twice", async () => {
-    const timed = defineGwenModule({
+    const timed = defineGwenModule<{ slow?: boolean }>({
       meta: { name: "@acme/timed", configKey: "timed" },
       setup(options, gwen) {
         if (options["slow"] === true) useFeatureUnchecked(gwen, "audioTimeScale");
