@@ -30,16 +30,23 @@ const SECTIONS = [
   "tryUseEntityId()",
   "useTransform()",
   "useTransform3D()",
+  "useTween(options)",
+  "useSequence(steps)",
+  "loadGwenModule(variant)",
+  "createEngine(options?)",
+  "setupGwen(options?) {#node-setupgwen}",
 ];
 /** How many guarded ts fences each section holds, in page order. */
-const FENCE_COUNTS = [2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 2, 2, 2, 1, 1, 2, 2, 2, 1, 5, 2, 2];
-/** The section heading each of the 42 guarded fences sits under, in page order. */
+const FENCE_COUNTS = [
+  2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 2, 2, 2, 1, 1, 2, 2, 2, 1, 5, 2, 2, 2, 2, 1, 1, 2,
+];
+/** The section heading each of the 50 guarded fences sits under, in page order. */
 const FENCE_SECTIONS = FENCE_COUNTS.flatMap((count, index) =>
   Array.from({ length: count }, () => SECTIONS[index]),
 );
-/** The first fence of each of the 21 sections that document a signature (every section but `timeScale`). */
+/** The first fence of each of the 26 sections that document a signature (every section but `timeScale`). */
 const SIGNATURE_FENCES = [
-  0, 2, 4, 6, 9, 11, 13, 15, 17, 18, 20, 22, 24, 25, 26, 28, 30, 32, 33, 38, 40,
+  0, 2, 4, 6, 9, 11, 13, 15, 17, 18, 20, 22, 24, 25, 26, 28, 30, 32, 33, 38, 40, 42, 44, 46, 47, 48,
 ];
 
 const DISK = guardedPagesOnDisk();
@@ -60,14 +67,14 @@ function headingAbove(file: string, line: number): string | undefined {
 }
 
 describe("api core guarded sections", () => {
-  it("api core: the 22 marked sections of both pages hold 42 ts fences each", () => {
+  it("api core: the 27 marked sections of both pages hold 50 ts fences each", () => {
     for (const file of [API_EN, API_FR]) {
       const markers = markdownOf(file)
         .split(/\r?\n/)
         .filter((text) => SECTION_MARKER.test(text));
-      expect({ file, markers: markers.length }).toEqual({ file, markers: 22 });
+      expect({ file, markers: markers.length }).toEqual({ file, markers: 27 });
       const fences = fencesOf(file);
-      expect({ file, count: fences.length }).toEqual({ file, count: 42 });
+      expect({ file, count: fences.length }).toEqual({ file, count: 50 });
       expect({ file, sections: fences.map((fence) => headingAbove(file, fence.line)) }).toEqual({
         file,
         sections: FENCE_SECTIONS,
@@ -75,10 +82,10 @@ describe("api core guarded sections", () => {
     }
   });
 
-  it("api core: the 42 guarded fences of each page are check or run with equal EN and FR tags", () => {
+  it("api core: the 50 guarded fences of each page are check or run with equal EN and FR tags", () => {
     const tags = (file: string): Fence["tag"][] => fencesOf(file).map((fence) => fence.tag);
-    expect(tags(API_EN)).toHaveLength(42);
-    expect(tags(API_FR)).toHaveLength(42);
+    expect(tags(API_EN)).toHaveLength(50);
+    expect(tags(API_FR)).toHaveLength(50);
     for (const file of [API_EN, API_FR]) {
       expect(tags(file).filter((tag) => tag !== "check" && tag !== "run")).toEqual([]);
     }
@@ -88,13 +95,13 @@ describe("api core guarded sections", () => {
     ).toEqual([]);
   });
 
-  it("api core: the 84 guarded fences compile and the 21 signature fences import from core without declare", () => {
+  it("api core: the 100 guarded fences compile and the 26 signature fences import from core without declare", () => {
     const fences = [...fencesOf(API_EN), ...fencesOf(API_FR)];
-    expect(fences).toHaveLength(84);
+    expect(fences).toHaveLength(100);
     expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
     for (const file of [API_EN, API_FR]) {
       const signatures = SIGNATURE_FENCES.map((index) => fencesOf(file)[index]?.code ?? "");
-      expect(signatures).toHaveLength(21);
+      expect(signatures).toHaveLength(26);
       for (const code of signatures) {
         expect(code).toMatch(/import (?:type )?\{[^}]+\} from ["']@gwenjs\/core(?:\/[a-z-]+)*["']/);
         expect(code).not.toContain("declare ");
@@ -149,6 +156,18 @@ describe("api core guarded sections", () => {
       const signature = sectionFences("defineActor(prefab, factory)")[0]?.code ?? "";
       expect(signature).toMatch(/\bdefineActor\b/);
       expect(signature).not.toContain("DefineActorOptions");
+    }
+  });
+
+  it("api core: the useTween signature fence uses the engine option and value types", () => {
+    for (const file of [API_EN, API_FR]) {
+      const signature = fencesOf(file).find(
+        (fence) => headingAbove(file, fence.line) === "useTween(options)",
+      );
+      const code = signature?.code ?? "";
+      expect(code).toContain("T extends TweenableValue");
+      expect(code).toContain("TweenOptions<T>");
+      expect(code).not.toContain("duration: number");
     }
   });
 
