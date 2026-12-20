@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import type { GwenEngine } from "#gwen/core";
 import { defineActor, useActor } from "#gwen/actor";
-import { defineScene } from "#gwen/scene";
+import { defineScene, onEnter } from "#gwen/scene";
 import * as cameraCore from "@gwenjs/camera-core";
 import { CameraCorePlugin, OrthographicCameraPrefab, useCamera } from "@gwenjs/camera-core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
@@ -56,8 +56,20 @@ describe("a keepAlive scene asleep under a pushed scene", () => {
     await runScenes(
       engine,
       [
-        defineScene("Town", () => void useActor(TownCamera).spawn(), { keepAlive: true }),
-        defineScene("House", () => void useActor(HouseCamera).spawn()),
+        defineScene(
+          "Town",
+          () => {
+            const camera = useActor(TownCamera);
+            onEnter((_params, info) => {
+              if (info?.fresh === true) camera.spawn();
+            });
+          },
+          { keepAlive: true },
+        ),
+        defineScene("House", () => {
+          const camera = useActor(HouseCamera);
+          onEnter(() => void camera.spawn());
+        }),
         defineScene("Menu", () => {}),
       ],
       "Town",

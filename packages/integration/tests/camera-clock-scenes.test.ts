@@ -12,7 +12,7 @@ import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
 import type { EntityId, GwenSceneNavigator, GwenSceneOptions } from "@gwenjs/schema";
 import type { GwenEngine } from "#gwen/core";
 import { defineActor, useActor } from "#gwen/actor";
-import { defineScene } from "#gwen/scene";
+import { defineScene, onEnter } from "#gwen/scene";
 import { runScenes } from "./fixtures/scene-driver/index";
 
 const opened: RealEngineHandle[] = [];
@@ -61,7 +61,10 @@ async function cameraScene(
   const factory = defineScene(
     name,
     () => {
-      made.id = useActor(Actor).spawn();
+      const actor = useActor(Actor);
+      onEnter(() => {
+        made.id = actor.spawn();
+      });
     },
     scene,
   );
