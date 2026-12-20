@@ -255,44 +255,50 @@ describe("push and back around overlays and failed leaves", () => {
     });
   });
 
-  it("a push whose leave throws drops the entry", async () => {
+  it("a push whose leave throws is reported and the move goes on", async () => {
     const failure = new Error("Town cannot leave");
     const town = failingLeave("Town", failure);
-    const { navigator } = await start(town.scene, "House");
+    const { engine, navigator } = await start(town.scene, "House");
+    const reported: unknown[] = [];
+    engine.errors.on((event) => void reported.push([event.message, event.source]));
     town.on = true;
 
-    const rejected = await rejectionOf(navigator.push("House"));
-    const back = await navigator.back();
+    const pushed = await rejectionOf(navigator.push("House"));
 
     expect({
-      same: rejected === failure,
+      pushed,
       current: navigator.current,
       history: [...navigator.history],
-      back,
+      reported,
     }).toEqual({
-      same: true,
-      current: null,
-      history: [],
-      back: { ok: false, reason: "empty-history" },
+      pushed: { ok: true, scene: "House", from: "Town" },
+      current: "House",
+      history: ["Town", "House"],
+      reported: [["Town cannot leave", "scene:Town"]],
     });
   });
 
-  it("a back whose leave throws keeps the lower entries and back retries them", async () => {
+  it("a back whose leave throws is reported and the move goes on", async () => {
     const failure = new Error("House cannot leave");
     const house = failingLeave("House", failure);
-    const { navigator } = await start("Town", house.scene);
+    const { engine, navigator } = await start("Town", house.scene);
     await navigator.push("House");
+    const reported: unknown[] = [];
+    engine.errors.on((event) => void reported.push([event.message, event.source]));
     house.on = true;
 
-    const rejected = await rejectionOf(navigator.back());
-    const lost = { current: navigator.current, history: [...navigator.history] };
-    const back = await navigator.back();
+    const back = await rejectionOf(navigator.back());
 
-    expect({ same: rejected === failure, lost, back, current: navigator.current }).toMatchObject({
-      same: true,
-      lost: { current: null, history: ["Town"] },
-      back: { ok: true, scene: "Town" },
+    expect({
+      back,
+      current: navigator.current,
+      history: [...navigator.history],
+      reported,
+    }).toEqual({
+      back: { ok: true, scene: "Town", from: "House" },
       current: "Town",
+      history: ["Town"],
+      reported: [["House cannot leave", "scene:House"]],
     });
   });
 });
