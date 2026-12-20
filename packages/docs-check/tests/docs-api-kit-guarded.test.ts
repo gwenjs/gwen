@@ -7,8 +7,8 @@ import { checkFences } from "../src/snippets.js";
 const EN_FILE = "docs/api/kit.md";
 const FR_FILE = "docs/fr/api/kit.md";
 const FILES = [EN_FILE, FR_FILE];
-const MARKERS_PER_PAGE = 2;
-const FENCES_PER_PAGE = 2;
+const MARKERS_PER_PAGE = 4;
+const FENCES_PER_PAGE = 8;
 
 const PAGES = guardedPagesOnDisk().filter((page) => FILES.includes(page.file));
 
@@ -37,7 +37,7 @@ function mutated(file: string, from: string, to: string): GuidePage[] {
 }
 
 describe("guarded kit API pages", () => {
-  it("the kit pages guard two sections with 2 fences each", () => {
+  it("the kit pages guard four sections with every fence tagged", () => {
     for (const file of FILES) {
       const markers = page(file).markdown.match(/<!-- docs-check: guarded-section -->/g);
       expect({ file, markers: markers?.length ?? 0 }).toEqual({ file, markers: MARKERS_PER_PAGE });
@@ -45,13 +45,13 @@ describe("guarded kit API pages", () => {
       expect(fences).toHaveLength(FENCES_PER_PAGE);
       expect({ file, tags: fences.map((fence) => fence.tag) }).toEqual({
         file,
-        tags: ["check", "check"],
+        tags: Array.from({ length: FENCES_PER_PAGE }, () => "check"),
       });
     }
     expect([...collectGuarded(PAGES).pages].sort()).toEqual([EN_FILE, FR_FILE]);
   });
 
-  it("the guarded kit fences compile and a drift in one fails", () => {
+  it("the guarded kit fences of four sections compile and a drift in one fails", () => {
     const drifts = [
       // an import name
       {
@@ -65,10 +65,19 @@ describe("guarded kit API pages", () => {
         from: 'featureDisabled("AUDIO", "audioTimeScale", "followTimeScale")',
         to: 'featureDisabled("AUDIO", "audioTimeScale")',
       },
-      // the import of the helper
+      // the define of a feature a module owns
       {
-        from: 'import { featureDisabled } from "@gwenjs/kit"',
-        to: 'import { featureOff } from "@gwenjs/kit"',
+        from: 'flag: "__GWEN_AUDIO_TIMESCALE__"',
+        to: 'flag: "AUDIO_TIMESCALE"',
+      },
+      // `off` takes only `true`
+      { from: "{ off: true }", to: "{ off: false }" },
+      // a type name imported from the plugin entry
+      { from: "  GwenPluginFactory,\n", to: "  GwenPluginFactorys,\n" },
+      // a type name imported from the schema
+      {
+        from: "import type { GwenExtensionApi } from '@gwenjs/schema'",
+        to: "import type { GwenExtensionApis } from '@gwenjs/schema'",
       },
     ];
     for (const file of FILES) {
@@ -85,8 +94,12 @@ describe("guarded kit API pages", () => {
     }
   });
 
-  it("the kit EN and FR tag sequences are equal and each marker has its twin", () => {
-    for (const file of FILES) expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
+  it("the kit EN and FR tag sequences are equal for four sections and each marker has its twin", () => {
+    for (const file of FILES) {
+      expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
+      const markers = page(file).markdown.match(/<!-- docs-check: guarded-section -->/g);
+      expect({ file, markers: markers?.length ?? 0 }).toEqual({ file, markers: MARKERS_PER_PAGE });
+    }
     const tags = (file: string): (Fence["tag"] | undefined)[] =>
       fencesOf(PAGES, file).map((fence) => fence.tag);
     expect(tags(EN_FILE).every((tag) => tag === "check" || tag === "run")).toBe(true);

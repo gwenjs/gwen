@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { Fence } from "../src/fences.js";
 import { collectGuarded, guardedPagesOnDisk } from "../src/guarded-pages.js";
@@ -7,8 +10,13 @@ import { checkFences } from "../src/snippets.js";
 const EN_FILE = "docs/api/camera-core.md";
 const FR_FILE = "docs/fr/api/camera-core.md";
 const FILES = [EN_FILE, FR_FILE];
-const MARKERS_PER_PAGE = 4;
-const FENCES_PER_PAGE = 11;
+const FENCES_PER_PAGE = 14;
+const PAGE_MARKER = /^<!-- docs-check: guarded -->$/m;
+const MAX_MARKER_LINE = 20;
+const ERRORS_SOURCE = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../camera-core/src/errors.generated.ts",
+);
 
 const PAGES = guardedPagesOnDisk().filter((page) => FILES.includes(page.file));
 
@@ -36,54 +44,57 @@ function mutated(file: string, from: string, to: string): GuidePage[] {
   );
 }
 
+/** The code strings of `CameraErrorCodes`, read from its generated source. */
+function sourceCodes(): string[] {
+  const text = readFileSync(ERRORS_SOURCE, "utf8");
+  return [...text.matchAll(/"(CAMERA:[A-Z_]+)"/g)].map((match) => match[1] ?? "");
+}
+
+/** The error codes fence of `file`: the one bound to `CameraErrorCodes`. */
+function errorCodesFence(file: string): Fence | undefined {
+  return fencesOf(PAGES, file).find((fence) => fence.code.includes("typeof CameraErrorCodes"));
+}
+
 describe("guarded camera-core API pages", () => {
-  it("the camera-core pages guard four sections with 11 fences each", () => {
+  it("the camera-core pages carry one page marker and every fence is tagged", () => {
     for (const file of FILES) {
-      const markers = page(file).markdown.match(/<!-- docs-check: guarded-section -->/g);
-      expect({ file, markers: markers?.length ?? 0 }).toEqual({ file, markers: MARKERS_PER_PAGE });
-      expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
-      expect(fencesOf(PAGES, file).every((fence) => fence.tag === "check")).toBe(true);
+      const markdown = page(file).markdown;
+      expect({
+        file,
+        pageMarkers: markdown.match(/<!-- docs-check: guarded -->/g)?.length ?? 0,
+      }).toEqual({
+        file,
+        pageMarkers: 1,
+      });
+      expect(markdown.match(/<!-- docs-check: guarded-section -->/g)?.length ?? 0).toBe(0);
+      const markerLine = markdown.split("\n").findIndex((line) => PAGE_MARKER.test(line)) + 1;
+      expect({ file, early: markerLine >= 1 && markerLine <= MAX_MARKER_LINE }).toEqual({
+        file,
+        early: true,
+      });
+      const fences = fencesOf(PAGES, file);
+      expect(fences).toHaveLength(FENCES_PER_PAGE);
+      expect(fences.every((fence) => fence.tag === "check")).toBe(true);
     }
     expect([...collectGuarded(PAGES).pages].sort()).toEqual([EN_FILE, FR_FILE]);
+    expect(collectGuarded(PAGES).problems).toEqual([]);
   });
 
-  it("the guarded camera-core fences compile and a drift in one fails", () => {
-    const drifts = [
-      // a field of a field fence
-      { from: "projectionType: number", to: "projection: number" },
-      // a verb name
-      {
-        from: "reader.read2D(index, generation, pose)",
-        to: "reader.read2d(index, generation, pose)",
-      },
-      // an import name
-      {
-        from: "import { getCameraTargetReader, CameraTargetStatus }",
-        to: "import { getCameraTargetReaders, CameraTargetStatus }",
-      },
-      // a verb of the import list
-      { from: "  clearCameraShake,\n", to: "  clearCameraShakes,\n" },
-    ];
+  it("the camera-core error codes are bound to CameraErrorCodes and a changed code fails", () => {
+    const codes = sourceCodes();
+    expect(codes).toHaveLength(12);
     for (const file of FILES) {
       expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
       expect(failuresOf(PAGES, file)).toEqual([]);
-      for (const drift of drifts) {
-        const failures = failuresOf(mutated(file, drift.from, drift.to), file);
-        expect({ file, drift: drift.from, failed: failures.length > 0 }).toEqual({
-          file,
-          drift: drift.from,
-          failed: true,
-        });
-      }
+      const fence = errorCodesFence(file);
+      expect(fence?.code).toContain("from '@gwenjs/camera-core'");
+      expect(fence?.code).toContain("satisfies typeof CameraErrorCodes");
+      expect(codes.filter((code) => fence?.code.includes(`'${code}'`) !== true)).toEqual([]);
+      const failures = failuresOf(
+        mutated(file, "'CAMERA:EMPTY_PATH'", "'CAMERA:EMPTY_PATHS'"),
+        file,
+      );
+      expect({ file, failed: failures.length > 0 }).toEqual({ file, failed: true });
     }
-  });
-
-  it("the camera-core EN and FR tag sequences are equal and each marker has its twin", () => {
-    for (const file of FILES) expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
-    const tags = (file: string): (Fence["tag"] | undefined)[] =>
-      fencesOf(PAGES, file).map((fence) => fence.tag);
-    expect(tags(EN_FILE).every((tag) => tag === "check" || tag === "run")).toBe(true);
-    expect(tags(FR_FILE)).toEqual(tags(EN_FILE));
-    expect(collectGuarded(PAGES).problems).toEqual([]);
   });
 });
