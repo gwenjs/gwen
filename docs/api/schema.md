@@ -79,9 +79,10 @@ interface GwenEngineServices {
 type GwenEngineServiceKey = keyof GwenEngineServices & string
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
-// The engine holds more keys, added by merging below: compare the keys listed here.
-export const same: Equal<Pick<Engine, keyof GwenEngineServices>, GwenEngineServices> = true
-export const keys: Equal<Extract<EngineKey, GwenEngineServiceKey>, GwenEngineServiceKey> = true
+// The engine also holds the keys merged elsewhere: compare it without them.
+type Merged = "errors" | "memory" | "scenes"
+export const same: Equal<Omit<Engine, Merged>, GwenEngineServices> = true
+export const keys: Equal<Exclude<EngineKey, Merged>, GwenEngineServiceKey> = true
 ```
 
 **Description.** The services the engine registers itself. `GwenProvides` extends this interface, so each key is also a `GwenServiceKey`. A plugin never declares one in `provides`. `GwenPluginServiceKey` is every `GwenServiceKey` that is not a `GwenEngineServiceKey`. `@gwenjs/core` adds `errors`, `wasm:bridge` and `memory` through declaration merging. Only the framework packages augment it:
