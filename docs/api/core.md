@@ -1382,7 +1382,7 @@ import { useTransform, type TransformHandle } from "@gwenjs/core/actor";
 const check: () => TransformHandle = useTransform;
 ```
 
-**Description.** Returns the transform component of the current entity.
+**Description.** Returns the transform component of the current entity. It keeps an existing 2D node: pose and parent stay as they are. A second call in one factory and a hot swap read the node as it is; a fresh entity stores `0,0`.
 
 **Returns:** `TransformHandle` — `translate`, `setPosition`, `rotateTo`, `rotate`, `scaleTo`, and the read-only `world` and `worldRaw`.
 

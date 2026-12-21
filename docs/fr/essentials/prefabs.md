@@ -35,6 +35,23 @@ export const EnemyPrefab = definePrefab([
 Les surcharges de `spawn()` sont un merge **flat** appliqué à tous les composants. Si deux composants partagent le même nom de champ (ex. les deux ont `x`), une seule surcharge impacte les deux. Utilisez des noms distincts entre composants — `x`/`y` pour la position, `vx`/`vy` pour la vélocité — pour que les surcharges soient sans ambiguïté.
 :::
 
+## Composer des prefabs
+
+Une entrée de prefab peut être un composant, un slot `{ def, defaults }` ou un autre prefab. Les entrées s'expansent dans l'ordre. Un seul slot par composant, à sa première place. Les defaults posés plus tard l'emportent. Chaque prefab ne s'expanse qu'une fois : une base listée à nouveau n'annule pas la surcharge d'un prefab dérivé :
+
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { definePrefab } from '@gwenjs/core/actor'
+
+const Hp = defineComponent({ name: 'ComposeFrHp', schema: { hp: Types.f32 } })
+
+const Base = definePrefab([{ def: Hp, defaults: { hp: 10 } }])
+const Boss = definePrefab([Base, { def: Hp, defaults: { hp: 500 } }])
+
+// Un seul slot pour `Hp`, avec `hp: 500` : `Base` s'expanse une fois, dans `Boss`.
+export const BossPrefab = definePrefab([Boss, Base])
+```
+
 ## Utiliser un prefab dans un acteur
 
 Passez le prefab comme premier argument à `defineActor`. L'acteur obtient des hooks de cycle de vie, une API publique et un contrôle complet du spawn/despawn — c'est la façon standard de donner vie à un prefab :
