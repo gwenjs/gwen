@@ -4,7 +4,7 @@
  * Declared here so `@gwenjs/core` and the plugins share one class per name.
  */
 
-import { CoreErrorCodes } from "./core-codes.generated";
+import * as CoreErrorCodes from "./core-codes.generated";
 import { GwenError } from "./errors";
 
 /**

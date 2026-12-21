@@ -20,7 +20,7 @@ export {
   errorDocsAnchor,
   errorDocsUrl,
 } from "./errors";
-export { CoreErrorCodes } from "./core-codes.generated";
+export * as CoreErrorCodes from "./core-codes.generated";
 export { Types, NUMERIC_ACCESSORS } from "./component-types";
 export type {
   SchemaType,

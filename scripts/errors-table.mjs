@@ -52,21 +52,43 @@ function constLines(name, members) {
   lines.push("} as const;", "");
   return lines;
 }
+/** One `export const KEY = "CODE";` per member: a bundler keeps the codes a game reads. */
+function shakeLines(members) {
+  const lines = [];
+  for (const member of members) {
+    if (member.cause !== undefined) lines.push(`/** ${member.cause} */`);
+    lines.push(`export const ${member.key} = ${JSON.stringify(member.code)};`);
+  }
+  lines.push("");
+  return lines;
+}
+function kebab(name) {
+  return name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+}
+/** The module a shaken group without `emitTo` is written to, from the repo root. */
+function moduleRel(pkg, name) {
+  return `packages/${pkg}/src/${kebab(name)}.generated.ts`;
+}
 /** The package that owns `packages/<dir>/src/...`, as its import specifier. */
 function specifierOf(rel) {
   return `@gwenjs/${rel.split("/")[1]}`;
 }
 /** The text of the table file, and of each const the table emits into another file. */
-function render(table) {
+function render(table, pkg) {
   const groups = new Map();
   const codes = [];
   const emitTo = table.emitTo ?? {};
+  const shake = new Set(Array.isArray(table.shake) ? table.shake : []);
+  const read = new Set();
   for (const entry of table.codes) {
     const code = `${table.prefix}:${entry.name}`;
     if (entry.engine === true && entry.constant === false) codes.push(JSON.stringify(code));
     if (entry.constant === false) continue;
     const name = entry.const || table.const;
-    if (entry.engine === true) codes.push(`${name}.${entry.key ?? entry.name}`);
+    if (entry.engine === true) {
+      codes.push(`${name}.${entry.key ?? entry.name}`);
+      read.add(name);
+    }
     if (!groups.has(name)) groups.set(name, []);
     const member = { key: entry.key ?? entry.name, code };
     if (present(entry.en?.cause)) member.cause = entry.en.cause;
@@ -76,12 +98,11 @@ function render(table) {
   const lines = ["// @generated"];
   const emitted = [];
   const bySpecifier = new Map();
+  const shaken = (name, members) => shake.has(name) && members.length > 0;
   for (const [name, members] of groups) {
     if (!present(emitTo[name])) continue;
-    emitted.push({
-      rel: emitTo[name],
-      text: ["// @generated", ...constLines(name, members)].join("\n"),
-    });
+    const body = shaken(name, members) ? shakeLines(members) : constLines(name, members);
+    emitted.push({ rel: emitTo[name], text: ["// @generated", ...body].join("\n") });
     const specifier = specifierOf(emitTo[name]);
     bySpecifier.set(specifier, [...(bySpecifier.get(specifier) ?? []), name]);
   }
@@ -89,8 +110,20 @@ function render(table) {
     lines.push(`import { ${names.join(", ")} } from ${JSON.stringify(specifier)};`);
     lines.push(`export { ${names.join(", ")} };`, "");
   }
+  let spaced = false;
   for (const [name, members] of groups) {
-    if (!present(emitTo[name])) lines.push(...constLines(name, members));
+    if (present(emitTo[name]) || !shaken(name, members)) continue;
+    const rel = moduleRel(pkg, name);
+    const file = `./${path.posix.basename(rel, ".ts")}.js`;
+    emitted.push({ rel, text: ["// @generated", ...shakeLines(members)].join("\n") });
+    if (read.has(name))
+      lines.push(`import * as ${name} from ${JSON.stringify(file)};`, `export { ${name} };`);
+    else lines.push(`export * as ${name} from ${JSON.stringify(file)};`);
+    spaced = true;
+  }
+  if (spaced) lines.push("");
+  for (const [name, members] of groups) {
+    if (!present(emitTo[name]) && !shaken(name, members)) lines.push(...constLines(name, members));
   }
   lines.push(`export const ENGINE_CODES = [${codes.join(", ")}] as const;`);
   lines.push("");
@@ -263,9 +296,11 @@ function emitterFindings(rootDir, tables) {
   const files = [];
   const dir = path.join(rootDir, "packages");
   const emitted = new Set();
-  for (const name of packageNames(rootDir))
-    for (const rel of Object.values(readTable(rootDir, name).emitTo ?? {}))
-      emitted.add(path.join(rootDir, rel));
+  for (const name of packageNames(rootDir)) {
+    const own = readTable(rootDir, name);
+    for (const rel of Object.values(own.emitTo ?? {})) emitted.add(path.join(rootDir, rel));
+    for (const group of own.shake ?? []) emitted.add(path.join(rootDir, moduleRel(name, group)));
+  }
   for (const pkg of existsSync(dir) ? readdirSync(dir) : [])
     sourceFiles(path.join(dir, pkg, "src"), files, emitted);
   const text = files.map(readSource).join("\n");
@@ -349,7 +384,7 @@ export function generate(options) {
       }
     }
     if (!bad) {
-      const { text, emitted } = render(item.table);
+      const { text, emitted } = render(item.table, item.name);
       ready.push({ name: item.name, table: item.table, text, emitted });
     }
   }
