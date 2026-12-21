@@ -17,8 +17,9 @@ type RowEngine = GwenPluginEngine & GwenEngineHooksFacet;
 
 /**
  * Resets the rows of one pool's entities to the component defaults, then the prefab defaults.
- * It binds the bridge, the staging view and the layouts once, on the first engine that has a
- * `wasm:bridge`: a nested function in the call would allocate on every acquire.
+ * It binds the bridge and the layouts once, on the first engine that has a `wasm:bridge`: a nested
+ * function in the call would allocate on every acquire. The staging view is read on every call:
+ * a `memory.grow` detaches the buffer of the view the engine had before.
  * The returned function takes the engine the pool is installed on, and an id of that engine.
  * `components` is read on every call: a hot reload replaces the prefab of the actor.
  */
@@ -27,7 +28,7 @@ export function createRowWriter(
 ): (engine: RowEngine, id: EntityId) => void {
   let real: RowEngine | null = null;
   let bridge: WasmBridgeImpl | null = null;
-  let view: DataView | null = null;
+  let readPtr: (() => number) | null = null;
   let strings: ReturnType<typeof stringPoolFor> | null = null;
   const types = new Map<string, number>();
   const layouts = new Map<string, ReturnType<typeof computeSchemaLayout>>();
@@ -38,13 +39,15 @@ export function createRowWriter(
     if (!found) return;
     real = unwrapped;
     bridge = found;
-    view = componentStaging(unwrapped, () => found.componentStagingPtr());
+    readPtr = () => found.componentStagingPtr();
     strings = stringPoolFor(unwrapped);
   }
 
   return (engine, id) => {
     if (bridge === null) bind(engine);
-    if (!bridge || !view || !strings || !real) return;
+    if (!bridge || !readPtr || !strings || !real) return;
+    // The managed view of the engine: `.array` is rebuilt after a `memory.grow`.
+    const view = componentStaging(real, readPtr);
     const index = entityIndex(id);
     const generation = entityGeneration(id);
     const entries = components();
