@@ -254,7 +254,7 @@ Declared ahead of its throw; nothing raises it yet.
 
 ### CORE:ACTOR_SPAWN_AFTER_SCOPE_END {#core-actor-spawn-after-scope-end}
 
-Cause. `spawn()` / `spawnOnce()` of a `useActor()` handle, `acquire()` of a pool, `spawn()` of a `usePrefab()` handle, `useChildren().add()` or `load()` of a layout was called after the scope that made the handle (or owns the pool) was disposed (`reason` `"disposed"`), or while it is asleep under another scene (`reason` `"asleep"`). The message names the scope. For a pool, the refusal comes only when no owner scope is live. `init` does not run; nothing is created. Fix. Create from `onEnter`, a system or an actor of that scope, or stop the timer in `onExit`. A new entry of the scene builds a new handle.
+Cause. `spawn()` / `spawnOnce()` of a `useActor()` handle, `spawn()` of a `usePrefab()` handle, `useChildren().add()` or `load()` of a layout was called after the scope that made the handle was disposed (`reason` `"disposed"`), or while it is asleep under another scene (`reason` `"asleep"`). The message names the scope. `init` does not run; nothing is created. Fix. Create from `onEnter`, a system or an actor of that scope, or stop the timer in `onExit`. A new entry of the scene builds a new handle.
 
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 

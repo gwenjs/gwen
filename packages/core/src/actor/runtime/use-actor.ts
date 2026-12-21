@@ -56,6 +56,7 @@ export interface ActorHandle<Props, PublicAPI> {
    * When `Props` is a concrete type the props argument is required.
    *
    * @returns The ECS entity ID of the new instance.
+   * @throws {GwenActorError} CORE:ACTOR_SPAWN_AFTER_SCOPE_END (`reason` "disposed" or "asleep") when the scope that made the handle was disposed or sleeps. Nothing is created.
    */
   spawn(...args: Props extends void ? [] : [props: Props]): EntityId;
 
@@ -116,6 +117,7 @@ export interface ActorHandle<Props, PublicAPI> {
    * When `Props` is a concrete type the props argument is required.
    *
    * @returns The singleton instance's entity ID.
+   * @throws {GwenActorError} CORE:ACTOR_SPAWN_AFTER_SCOPE_END (`reason` "disposed" or "asleep") when the scope that made the handle was disposed or sleeps. Nothing is created.
    */
   spawnOnce(...args: Props extends void ? [] : [props: Props]): EntityId;
 
@@ -151,6 +153,7 @@ export interface PrefabHandle<E extends readonly ComponentDef[]> {
    *
    * @param overrides - Optional flat key-value overrides applied to all components.
    * @returns The new entity's ID.
+   * @throws {GwenActorError} CORE:ACTOR_SPAWN_AFTER_SCOPE_END (`reason` "disposed" or "asleep") when the scope that made the handle was disposed or sleeps. Nothing is created.
    *
    * @example
    * ```typescript

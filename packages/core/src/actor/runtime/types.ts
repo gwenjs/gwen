@@ -284,6 +284,8 @@ export interface LayoutHandle<Refs> {
    * engine error bus (`engine.errors`) with code `CORE:LAYOUT_LOAD_FAILED` and the original error
    * in `error`. `engine.stop()` never rejects because of a layout: a cleanup failure there, or in
    * a frame hook, is emitted with code `CORE:LAYOUT_DISPOSE_FAILED`.
+   *
+   * @throws {GwenActorError} Rejects with CORE:ACTOR_SPAWN_AFTER_SCOPE_END (`reason` "disposed" or "asleep") when the scope that made the handle was disposed or sleeps. Nothing is created and `active` stays `false`.
    */
   load(): Promise<void>;
   /**

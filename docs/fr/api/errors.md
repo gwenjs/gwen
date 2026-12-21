@@ -254,7 +254,7 @@ Déclaré avant son lancement ; rien ne le lance encore.
 
 ### CORE:ACTOR_SPAWN_AFTER_SCOPE_END {#core-actor-spawn-after-scope-end}
 
-Cause. `spawn()` / `spawnOnce()` d'une poignée `useActor()`, `acquire()` d'un pool, `spawn()` d'une poignée `usePrefab()`, `useChildren().add()` ou `load()` d'un layout a été appelé après la fin de la portée qui a créé la poignée (ou possède le pool) (`reason` `"disposed"`), ou pendant qu'elle dort sous une autre scène (`reason` `"asleep"`). Le message nomme la portée. Pour un pool, le refus ne vient que lorsqu'aucune portée propriétaire n'est vivante. `init` ne tourne pas ; rien n'est créé. Fix. Créez dans `onEnter`, un système ou un acteur de cette portée, ou arrêtez le minuteur dans `onExit`. Une nouvelle entrée de la scène crée une nouvelle poignée.
+Cause. `spawn()` / `spawnOnce()` d'une poignée `useActor()`, `spawn()` d'une poignée `usePrefab()`, `useChildren().add()` ou `load()` d'un layout a été appelé après la fin de la portée qui a créé la poignée (`reason` `"disposed"`), ou pendant qu'elle dort sous une autre scène (`reason` `"asleep"`). Le message nomme la portée. `init` ne tourne pas ; rien n'est créé. Fix. Créez dans `onEnter`, un système ou un acteur de cette portée, ou arrêtez le minuteur dans `onExit`. Une nouvelle entrée de la scène crée une nouvelle poignée.
 
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 
