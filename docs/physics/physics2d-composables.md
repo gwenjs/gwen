@@ -150,7 +150,7 @@ Each actor needs exactly one body composable. Choose based on how the body shoul
 | `useKinematicBody(opts?)` | Manually driven: moves on command, pushing dynamic bodies. Use for platforms, elevators, sliding doors. |
 | `useStaticBody()` | Never moves: anchored in space. Use for terrain, walls, immovable obstacles. |
 
-A body starts at the pose of the actor's transform, and a `dynamic` or `kinematic` body owns that pose afterwards. Move a body with `teleport(x, y)`, not by writing the transform. See [pose and ownership](/api/physics2d#pose-and-ownership).
+A body starts at the pose of the actor's transform, and a `dynamic` or `kinematic` body owns that pose afterwards. Move a body with `teleport(x, y)`, not by writing the transform. See [pose and ownership](/api/physics2d#pose-and-ownership). A reused `kinematic` body starts still: its velocities are zero at each pool acquire, and a velocity set in `onReset` is kept.
 
 ```ts
 // Fully simulated falling crate

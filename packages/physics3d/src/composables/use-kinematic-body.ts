@@ -7,13 +7,14 @@
  * `onBeforeUpdate` integration, or by explicit {@link KinematicBodyHandle.moveTo} calls.
  */
 import { onBeforeUpdate } from "#gwen/system";
-import { useEntityId } from "#gwen/actor";
+import { onDisable, useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";
 import type { KinematicBodyOptions } from "@gwenjs/physics-core";
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { KinematicBodyHandle, Physics3DBodyOptions } from "../types/bodies";
 
 import { usePhysics3D } from "../composables";
+import { useBodyPose } from "./body-pose";
 
 /**
  * Registers the current actor's entity as a kinematic 3D physics body.
@@ -52,9 +53,11 @@ export function useKinematicBody(options: KinematicBodyOptions<"3d"> = {}): Kine
   };
 
   let _handle: ReturnType<typeof physics.createBody>;
+  // Read by the pool callbacks only, after the body exists.
+  const startOptions = useBodyPose(physics, entityId, options, () => lifecycle.active);
   const lifecycle = new BodyLifecycle(
     () => {
-      _handle = physics.createBody(entityId, creationOptions);
+      _handle = physics.createBody(entityId, startOptions(creationOptions));
     },
     () => physics.removeBody(entityId),
   );
@@ -64,6 +67,11 @@ export function useKinematicBody(options: KinematicBodyOptions<"3d"> = {}): Kine
   let _wx = 0,
     _wy = 0,
     _wz = 0;
+  // A pool release ends the life: the next acquire starts still. `onReset` may set a velocity again.
+  onDisable(() => {
+    _vx = _vy = _vz = 0;
+    _wx = _wy = _wz = 0;
+  });
 
   onBeforeUpdate((dt: number) => {
     if (!lifecycle.active || !Number.isFinite(dt) || dt <= 0) return;

@@ -86,6 +86,8 @@ Each actor needs exactly one body composable:
 | `useKinematicBody(opts?)` | Manually driven: moves on command, doesn't respond to forces. Elevators, sliding doors, moving platforms. |
 | `useStaticBody()` | Never moves: terrain, walls, immovable structures. |
 
+A body starts at the pose of the actor's 3D node, or at its `initialPosition` and `initialRotation` when you give them. A pool acquire puts it at the node pose again, and a reused `dynamic` or `kinematic` body starts still.
+
 ```ts
 // Falling crate in 3D
 const CrateActor = defineActor(CratePrefab, () => {
