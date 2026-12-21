@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { getCurrentScope } from "@gwenjs/kit";
+import { GwenError } from "@gwenjs/schema";
 import type { GwenErrorPayload, IGwenScope } from "@gwenjs/schema";
 import {
   defineActor,
@@ -16,7 +17,7 @@ import {
   useLayout,
 } from "../../src/actor/index";
 import type { LayoutHandle, PlaceHandle } from "../../src/actor/index";
-import { CoreErrorCodes } from "../../src/errors.generated";
+import { ActorErrorCodes, CoreErrorCodes } from "../../src/errors.generated";
 import { onCleanup } from "../../src/index";
 import type { GwenEngine } from "../../src/engine/types/engine";
 import { defineSystem } from "../../src/system/index";
@@ -303,7 +304,7 @@ describe("useLayout owner scope", () => {
     });
   });
 
-  it("load after owner disposed spawns nothing", async () => {
+  it("load after owner disposed rejects with ACTOR_SPAWN_AFTER_SCOPE_END and spawns nothing", async () => {
     await withEngine(async (engine, advance) => {
       const { Rock, Level, count } = rocks();
       await engine.use(Rock._plugin);
@@ -315,13 +316,24 @@ describe("useLayout owner scope", () => {
         })(),
       );
       heldScope(held).dispose();
-      const loading = Promise.all(held.handles.map((handle) => handle.load()));
+      const loading = await Promise.all(
+        held.handles.map((handle) =>
+          handle.load().then(
+            () => "resolved",
+            (error: unknown) => (error instanceof GwenError ? error.code : String(error)),
+          ),
+        ),
+      );
       await advance(8);
-      await loading;
       expect({
+        loading,
         rocks: count(engine),
         active: held.handles.map((handle) => handle.active),
-      }).toEqual({ rocks: 0, active: [false, false] });
+      }).toEqual({
+        loading: [ActorErrorCodes.SPAWN_AFTER_SCOPE_END, ActorErrorCodes.SPAWN_AFTER_SCOPE_END],
+        rocks: 0,
+        active: [false, false],
+      });
     });
   });
 });
