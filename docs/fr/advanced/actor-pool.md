@@ -87,6 +87,13 @@ la scène, sauf si le pool est défini avec `scope: 'global'` ou un `CustomScope
 survit aux changements de scène. Dans tout autre contexte moteur (`engine.run()`, le `setup()` d'un plugin, un système),
 il retourne seulement le handle et n'enregistre rien. Hors d'un moteur, il lève
 `CORE:OUTSIDE_ENGINE_CONTEXT`.
+
+Chaque moteur qui installe la définition obtient son propre runtime de pool : ses propres slots,
+compteurs et hooks. Un release dans un moteur ne touche jamais un autre, et `useActorPool()`
+retourne le handle du moteur courant. Appeler `acquire()` sur la définition sans moteur courant
+ne marche que si un seul moteur l'a installée. Avec deux moteurs, il lève
+`CORE:OUTSIDE_ENGINE_CONTEXT` ; avec aucun, il lève `CORE:ACTOR_PLUGIN_NOT_READY` : utilisez le
+handle que `useActorPool()` a retourné.
 :::
 
 ## Passer le pool aux systèmes

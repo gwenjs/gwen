@@ -32,6 +32,7 @@ const HANDS: Record<string, RegExp> = {
   "actor/runtime/actor-teardown.ts": /pushEngine\(/,
   "actor/runtime/define-actor.ts": /new GwenScope\(/,
   "actor/runtime/pool/define-actor-pool.ts": /emitActorEnable\(/,
+  "actor/runtime/pool/pool-engines.ts": /pushEngine\(/,
   "actor/runtime/pool/release-callbacks.ts": /emitActorDisable\(/,
   "engine/engine-collaborators.ts": /engineDev\(\)\.attach\(/,
   "engine/engine-loop.ts": /pushEngine\(/,
