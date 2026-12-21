@@ -207,7 +207,8 @@ impl EngineCore {
     /// set, so a render before the next commit reads this pose: it cannot interpolate from a pose
     /// the node had before (a pooled entity's previous life). The next commit keeps the bit.
     ///
-    /// A root node refreshes only itself; a child propagates the hierarchy first. Returns `false`
+    /// The node's ancestors and its whole subtree are recomputed and written, so a child keeps
+    /// the pose of its snapped parent; a sibling is left to the next update. Returns `false`
     /// before the first commit, for a dead entity, and without a node; nothing is written then.
     pub fn transform_history_snap(&mut self, index: u32) -> bool {
         if self.transform_history.current.is_none() {
@@ -218,25 +219,14 @@ impl EngineCore {
             return false;
         }
         let entity = EntityId::from_parts(index, generation);
-        match self
-            .transform_system
-            .get_transform(entity)
-            .map(|node| node.parent().is_none())
-        {
-            None => return false,
-            Some(true) => self.transform_system.refresh_root(entity),
-            Some(false) => self.transform_system.update(),
-        }
-        self.transform_system.mark_pending_snap(entity);
-        let mut packed = [0u8; TRANSFORM_STRIDE];
-        if !self.transform_system.pack_history_slot(entity, &mut packed) {
-            return false;
-        }
-        let mut stored = true;
-        for buffer in self.transform_history.buffers.iter_mut() {
-            stored &= write_history_slot(buffer, index, &packed);
-        }
-        stored
+        let buffers = &mut self.transform_history.buffers;
+        self.transform_system.snap_subtree(entity, |node, packed| {
+            let mut stored = true;
+            for buffer in buffers.iter_mut() {
+                stored &= write_history_slot(buffer, node.index(), packed);
+            }
+            stored
+        })
     }
 
     /// Writes the world pose of every transform into the next history buffer.
