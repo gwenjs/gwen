@@ -512,38 +512,6 @@ describe("Physics3D collision events — WASM backend mode", () => {
     expect(service.getCollisionEventMetrics().eventCount).toBe(2);
   });
 
-  it("calls per-entity collision callbacks", () => {
-    const callback = vi.fn();
-
-    const { service, engine, hookMap } = setup();
-    // Manually add a callback for slot 20
-    service.createBody(createEntityId(20, 0), {
-      colliders: [{ shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 } }],
-    });
-    service.createBody(createEntityId(21, 0));
-
-    // Directly call the prefab handler to register callback for entity 20
-    const prefabHandler = (engine as any).hooks.hook.mock.calls.find(
-      ([name]: [string]) => name === "prefab:instantiate",
-    )?.[1];
-    if (prefabHandler) {
-      prefabHandler(createEntityId(20, 0), { physics3d: { body: {}, onCollision: callback } });
-    }
-
-    const buf = buildEventBuffer([{ slotA: 20, slotB: 21, started: true }]);
-    mockMemoryBuffer = buf;
-    mockEventCount = 1;
-
-    runFrame(hookMap, 1 / 60);
-
-    expect(callback).toHaveBeenCalledTimes(1);
-    expect(callback).toHaveBeenCalledWith(
-      expect.anything(), // entityA
-      expect.anything(), // entityB
-      expect.objectContaining({ started: true }),
-    );
-  });
-
   it("getCollisionContacts respects the max option", () => {
     const { service, hookMap } = setup();
 

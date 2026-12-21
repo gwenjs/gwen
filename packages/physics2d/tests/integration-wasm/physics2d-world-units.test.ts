@@ -281,43 +281,6 @@ describe("physics2d world units through the real WASM", () => {
     expect(position(world, id).x).toBeCloseTo(100, 0);
   });
 
-  it("a prefab box of hw 25 and hh 25 rests with its centre 25 units above a floor top", async () => {
-    const world = await openWorld();
-    fixedBox(world, 0, 100, 500, 25);
-    const prefab = definePrefab([{ def: Marker, defaults: { v: 0 } }], {
-      extensions: {
-        physics2d: {
-          bodyType: "dynamic",
-          colliders: [{ shape: "box", hw: 25, hh: 25 }],
-        },
-      },
-    });
-    const Crate = defineActor(prefab, () => ({}));
-    await world.handle.engine.use(Crate._plugin);
-    const id = world.handle.engine.run(() => useActor(Crate).spawn());
-    await world.handle.advance(120, STEP);
-    expect(position(world, id).y).toBeCloseTo(50, 0);
-  });
-
-  it("a prefab initialLinearVelocity of 100 moves the body 100 units in 1 s without gravity", async () => {
-    const world = await openWorld();
-    const prefab = definePrefab([{ def: Marker, defaults: { v: 0 } }], {
-      extensions: {
-        physics2d: {
-          bodyType: "dynamic",
-          gravityScale: 0,
-          initialLinearVelocity: { x: 100, y: 0 },
-          colliders: [{ shape: "ball", radius: 25 }],
-        },
-      },
-    });
-    const Bullet = defineActor(prefab, () => ({}));
-    await world.handle.engine.use(Bullet._plugin);
-    const id = world.handle.engine.run(() => useActor(Bullet).spawn());
-    await world.handle.advance(60, STEP);
-    expect(position(world, id).x).toBeCloseTo(100, 0);
-  });
-
   it("useDynamicBody with no shape is a one-metre box: it rests 25 units above a floor top", async () => {
     const world = await openWorld();
     fixedBox(world, 0, 100, 500, 25);

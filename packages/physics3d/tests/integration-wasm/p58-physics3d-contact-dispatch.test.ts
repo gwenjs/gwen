@@ -53,14 +53,7 @@ describe("physics3d contact dispatch order", () => {
       });
       const sensor = engine.createEntity();
       const solid = engine.createEntity();
-      await engine.hooks.callHook("prefab:instantiate", sensor, {
-        physics3d: {
-          body: { kind: "fixed", initialPosition: { x: 0, y: 0, z: 0 } },
-          onCollision: () => {
-            order.push("on-collision");
-          },
-        },
-      });
+      physics.createBody(sensor, { kind: "fixed", initialPosition: { x: 0, y: 0, z: 0 } });
       const sensorAdded = physics.addCollider(sensor, {
         colliderId: SENSOR_ID,
         isSensor: true,
@@ -82,13 +75,7 @@ describe("physics3d contact dispatch order", () => {
         await advance(1, DT);
         if (order.includes("sensor-enter") && order.includes("collision")) break;
       }
-      expect(order).toEqual([
-        "sensor-enter",
-        "sensor-changed",
-        "collision",
-        "contact",
-        "on-collision",
-      ]);
+      expect(order).toEqual(["sensor-enter", "sensor-changed", "collision", "contact"]);
     } finally {
       await handle.dispose();
     }

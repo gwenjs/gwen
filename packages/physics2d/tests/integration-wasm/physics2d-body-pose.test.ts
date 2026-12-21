@@ -10,7 +10,7 @@ import type { GwenLogEntry } from "@gwenjs/schema";
 
 import { defineActor, definePrefab } from "#gwen/actor";
 import { defineLayout } from "#gwen/actor";
-import { placeActor, placeGroup, placePrefab } from "#gwen/actor";
+import { placeActor, placeGroup } from "#gwen/actor";
 import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "#gwen/actor";
 import { useLayout } from "#gwen/actor";
 import { defineComponent } from "#gwen/core";
@@ -342,23 +342,6 @@ describe("physics2d body pose through the real WASM", () => {
     expect(position(world, onBall).y).toBeCloseTo(-315, 0);
     // Capsule box centred at (900, -250), half height 20: the face toward screen-up is -270, so the probe centre is -295.
     expect(position(world, onCapsule).y).toBeCloseTo(-295, 0);
-  });
-
-  it("a prefab body of a prefab placed at [300, 100] starts at 300, 100", async () => {
-    const world = await openWorld(NO_GRAVITY);
-    const Brick = definePrefab([{ def: Marker, defaults: { v: 0 } }], {
-      extensions: {
-        physics2d: { bodyType: "dynamic", colliders: [{ shape: "box", hw: 25, hh: 25 }] },
-      },
-    });
-    const placed = await load(
-      world,
-      defineLayout(() => ({ brick: placePrefab(Brick, { at: [300, 100] }) })),
-    );
-    await world.handle.advance(1, STEP);
-    const brick = position(world, placed.refs.brick?.entityId ?? 0n);
-    expect(brick.x).toBeCloseTo(300, 3);
-    expect(brick.y).toBeCloseTo(100, 3);
   });
 
   it("an actor despawned and spawned again in the same slot takes the pose of its new placement", async () => {

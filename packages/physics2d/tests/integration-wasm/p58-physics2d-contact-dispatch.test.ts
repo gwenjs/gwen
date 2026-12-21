@@ -189,13 +189,8 @@ describe("a destroy inside a 2D callback still reaches the other listener", () =
           seen.push(id);
         });
       });
-      await engine.hooks.callHook("prefab:instantiate", idA, {
-        physics2d: {
-          bodyType: "dynamic" as const,
-          gravityScale: 0,
-          colliders: [{ shape: "box" as const, hw: 16, hh: 16, isSensor: true, colliderId: 0 }],
-        },
-      });
+      physics.addRigidBody(idA, "dynamic", undefined, undefined, { gravityScale: 0 });
+      physics.addBoxCollider(idA, 16, 16, { friction: 0, isSensor: true, colliderId: 0 });
       physics.addRigidBody(idB, "dynamic", 0, 0, { gravityScale: 0 });
       physics.addBoxCollider(idB, 0.5, 0.5);
       await advance(8, 1 / 60);
