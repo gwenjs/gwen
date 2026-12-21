@@ -244,18 +244,14 @@ fn snap_2d_refuses_before_the_first_commit_without_a_node_and_for_a_dead_entity(
         both_2d(&core, dead.index()),
     ];
     assert_eq!(before, after, "a refusal writes nothing");
-    Ok(())
-}
-
-#[test]
-fn snap_2d_refuses_a_nodeless_entity_in_an_engine_with_no_2d_transform() -> Done {
-    let mut core = EngineCore::new(4)?;
-    let bare = core.create_entity()?.index();
-    core.transform_history_commit()?;
-    core.transform_history_commit()?;
-    let before = both_2d(&core, bare);
-    assert_eq!(flag(core.transform_history_snap(bare)), 0, "no node");
-    assert_eq!(both_2d(&core, bare), before, "a refusal writes nothing");
+    // Zero boundary: an engine with no 2D transform at all still refuses a nodeless entity.
+    let mut empty = EngineCore::new(4)?;
+    let lone = empty.create_entity()?.index();
+    empty.transform_history_commit()?;
+    empty.transform_history_commit()?;
+    let before = both_2d(&empty, lone);
+    assert_eq!(flag(empty.transform_history_snap(lone)), 0, "no 2D node");
+    assert_eq!(both_2d(&empty, lone), before, "a refusal writes nothing");
     Ok(())
 }
 
