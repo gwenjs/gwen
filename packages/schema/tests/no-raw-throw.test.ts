@@ -170,6 +170,23 @@ function isErrorCodesValue(node: ts.Node): boolean {
   );
 }
 const GENERATED_SUFFIX = "/src/errors.generated.ts";
+/**
+ * A code emitted as one `export const KEY = "CODE";` of a generated module: the form of a group
+ * the errors table lists in `shake`. The group is no `*ErrorCodes` object there.
+ */
+function isShakenCodeConst(node: ts.Node, file: string): boolean {
+  if (!file.endsWith(".generated.ts") || file.endsWith(GENERATED_SUFFIX)) return false;
+  if (!ts.isStringLiteralLike(node) || !LOOSE_CODE.test(node.text)) return false;
+  const decl = node.parent;
+  if (!ts.isVariableDeclaration(decl) || decl.initializer !== node) return false;
+  const list = decl.parent;
+  if (!ts.isVariableDeclarationList(list) || (list.flags & ts.NodeFlags.Const) === 0) return false;
+  const statement = list.parent;
+  return (
+    ts.isVariableStatement(statement) &&
+    (ts.getCombinedModifierFlags(decl) & ts.ModifierFlags.Export) !== 0
+  );
+}
 /** An element of `export const ENGINE_CODES = [...] as const` in a generated errors file. */
 function isEngineCodesElement(node: ts.Node, file: string): boolean {
   const list = outermost(node).parent;
@@ -317,7 +334,7 @@ export function scanFile(text: string, file: string): ScanHit {
       if (cls && isNamedErrorSubclass(cls, sourceFile)) checkGwenCall(node);
     }
     if (ts.isStringLiteralLike(node)) {
-      if (isErrorCodesValue(node)) {
+      if (isErrorCodesValue(node) || isShakenCodeConst(node, file)) {
         recordCode(node, node.text);
         if (!CODE_VALUE.test(node.text)) add(node, "R2", "code prefix");
       } else if (isEngineCodesElement(node, file)) {
@@ -555,6 +572,16 @@ describe("scanSource fixtures", () => {
     const real = "packages/physics2d/src/errors.generated.ts";
     expect(existsSync(path.join(repoRoot, real))).toBe(true);
     expect(linesOf(readFileSync(path.join(repoRoot, real), "utf8"), real, "R2")).toEqual([]);
+  });
+  it("records a per-code const of a generated module and flags it anywhere else", () => {
+    const text = 'export const GOOD = "CORE:GOOD_CODE";\nexport const BAD = "NOPE:NOT_ALLOWED";\n';
+    const module = "packages/demo/src/demo-codes.generated.ts";
+    expectLines(text, "R2", [2], module);
+    expect(collectCodes(text, module).map((entry) => entry.code)).toEqual([
+      "CORE:GOOD_CODE",
+      "NOPE:NOT_ALLOWED",
+    ]);
+    expectLines(text, "R2", [1, 2], "packages/demo/src/demo-codes.ts");
   });
   it("flags a string literal passed as the code", () => {
     expectLines('new GwenError("not-a-code", "Fine.");\n', "R2", [1]);
