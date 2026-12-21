@@ -141,7 +141,6 @@ These are the engine lifecycle events you can subscribe to. All fire automatical
 | `service:provided` | `(event: ServiceChangeEvent) => void` | A service value is stored. `reason` is `install`, `overwrite`, or `hot-replace` (a dev-server swap). Not fired for `wasm:bridge`, `logger`, `errors`, `memory`, `transform:2d`, or `transform:3d` |
 | `service:removed` | `(event: ServiceChangeEvent) => void` | A service value is removed or replaced. `reason` is `unuse`, `stop`, `overwrite`, or `hot-replace` (a dev-server swap). `value` is the previous one |
 | `plugin:error` | `(payload: PluginErrorEvent) => void` | Plugin lifecycle hook throws and isn't recovered |
-| `prefab:instantiate` | `(entityId: EntityId, extensions: Readonly<Partial<GwenPrefabExtensions>>) => void` | After the prefab components are written, for an actor spawn, `usePrefab().spawn`, and `placePrefab`. Augment `GwenPrefabExtensions` with `declare module "@gwenjs/schema"`. |
 
 With `physicsHz` at 0, one `advance` runs `engine:tick`, `engine:before-update`, `engine:update`, `engine:after-update`, `engine:render`, then `engine:afterTick`.
 

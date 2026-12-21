@@ -3,7 +3,6 @@ export const CONTRACTS = [
   "GwenRuntimeHooks",
   "GwenProvides",
   "GwenWasmModules",
-  "GwenPrefabExtensions",
   "GwenSceneExtensions",
   "GwenUIExtensions",
 ];

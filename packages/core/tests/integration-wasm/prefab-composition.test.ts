@@ -113,29 +113,4 @@ describe("composed prefab on a real engine", () => {
       await right.dispose();
     }
   });
-
-  it("the hook runs once per spawn, merged map", async () => {
-    await withLight(async (handle) => {
-      const { engine } = handle;
-      const base = definePrefab([{ def: Hp, defaults: { hp: 1 } }], {
-        extensions: { label: "from-base" },
-      });
-      const prefab = definePrefab([base], { extensions: { mark: "own" } });
-      const seen: unknown[] = [];
-      engine.hooks.hook("prefab:instantiate", (_id, extensions) => {
-        seen.push(extensions);
-      });
-      try {
-        engine.run(() => {
-          usePrefab(prefab).spawn();
-          usePrefab(prefab).spawn();
-        });
-      } catch {
-        /* length below is the failure when spawn throws first */
-      }
-      expect(seen).toHaveLength(2);
-      expect(seen[0]).toEqual({ label: "from-base", mark: "own" });
-      expect(seen[1]).toBe(seen[0]);
-    });
-  });
 });

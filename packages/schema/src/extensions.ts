@@ -1,23 +1,4 @@
 /**
- * Prefab extension map enriched by `.gwen/gwen.d.ts`.
- *
- * Before prepare: open index signature accepts any plugin key (needed for test code
- * and untyped usage). After prepare: extended with each plugin's prefab extension
- * schema — concrete keys take priority over the index signature.
- *
- * @example
- * ```ts
- * // After gwen prepare — typed automatically from plugins
- * definePrefab(components, {
- *   extensions: { physics: { mass: 10 } }, // ✅ typed
- * });
- * ```
- */
-export interface GwenPrefabExtensions {
-  [key: string]: unknown;
-}
-
-/**
  * Scene extension map enriched by `.gwen/gwen.d.ts`.
  *
  * Before prepare: open index signature accepts any plugin key.

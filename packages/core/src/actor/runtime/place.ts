@@ -23,7 +23,6 @@
  */
 
 import { useEngine } from "../../engine/engine-local";
-import { queuePrefabInstantiate } from "../../engine/hook-dispatch";
 import { getWasmBridge, WasmBridgeImpl } from "../../bridge/wasm-bridge";
 import { placementBridge } from "../../bridge/transform-bridge";
 import type { PlaceHandle, ActorDefinition } from "./types";
@@ -388,8 +387,6 @@ export function placePrefab<E extends readonly ComponentDef[]>(
     for (const entry of prefabDef.components) {
       engine.addComponent(entityId, entry.def, { ...entry.defaults, ...options.props });
     }
-
-    queuePrefabInstantiate(engine, entityId, prefabDef.extensions);
 
     _applyTransformOpts(engine, bridge, entityId, options);
 

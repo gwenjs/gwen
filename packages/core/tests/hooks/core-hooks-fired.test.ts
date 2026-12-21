@@ -12,18 +12,7 @@ import {
 } from "../../src/index";
 import { createEngine } from "../../src/node";
 import { entityIndex } from "../../src/types/entity.js";
-import {
-  defineActor,
-  defineActorPool,
-  useActorPool,
-  defineLayout,
-  definePrefab,
-  placeActor,
-  placeGroup,
-  placePrefab,
-  useLayout,
-  usePrefab,
-} from "../../src/actor/index";
+import { defineActor, defineActorPool, useActorPool, definePrefab } from "../../src/actor/index";
 import { useQuery } from "../../src/system/index";
 
 const Marker = defineComponent({
@@ -33,9 +22,6 @@ const Marker = defineComponent({
 });
 
 const plain = definePrefab([{ def: Marker, defaults: { x: 1 } }]);
-const labeled = definePrefab([{ def: Marker, defaults: { x: 1 } }], {
-  extensions: { label: "box" },
-});
 
 async function withEngine(
   maxEntities: number,
@@ -242,71 +228,7 @@ describe("core hooks fired", () => {
     });
   });
 
-  it("prefab:instantiate fires once with the entity id and the prefab extensions, after the components are written and before the actor factory runs", async () => {
-    await withEngine(32, async (engine, offs) => {
-      const order: string[] = [];
-      let seenId: EntityId | undefined;
-      let seenExt: Readonly<Record<string, unknown>> | undefined;
-      let componentReady = false;
-      const Actor = defineActor(labeled, () => {
-        order.push("factory");
-        return {};
-      });
-      await engine.use(Actor._plugin);
-      offs.push(
-        engine.hooks.hook("prefab:instantiate", (id, extensions) => {
-          order.push("hook");
-          seenId = id;
-          seenExt = extensions;
-          componentReady = engine.hasComponent(id, Marker);
-        }),
-      );
-      const id = Actor._plugin.spawn();
-      expect(order).toEqual(["hook", "factory"]);
-      expect(seenId).toBe(id);
-      expect(componentReady).toBe(true);
-      expect(seenExt).toBe(labeled.extensions);
-      expect(labeled.extensions).toEqual({ label: "box" });
-    });
-  });
-
-  it("definePrefab stores extensions from its second argument", () => {
-    expect(labeled.extensions).toEqual({ label: "box" });
-  });
-
-  it("prefab:instantiate fires with an empty extensions object for a prefab with none; also for usePrefab().spawn and placePrefab", async () => {
-    await withEngine(32, async (engine, offs) => {
-      const other = definePrefab([{ def: Marker, defaults: { x: 2 } }]);
-      expect(plain.extensions).toBe(other.extensions);
-      expect(plain.extensions).toEqual({});
-      const seen: Array<Readonly<Record<string, unknown>>> = [];
-      offs.push(
-        engine.hooks.hook("prefab:instantiate", (_id, extensions) => {
-          seen.push(extensions);
-        }),
-      );
-      const Actor = defineActor(plain, () => ({}));
-      await engine.use(Actor._plugin);
-      const Layout = defineLayout(() => {
-        const tile = placePrefab(plain);
-        const actor = placeActor(Actor);
-        const group = placeGroup();
-        return { tile, actor, group };
-      });
-      await engine.run(async () => {
-        const handle = usePrefab(plain);
-        handle.spawn();
-        const world = useLayout(Layout);
-        await world.load();
-      });
-      expect(seen).toHaveLength(3);
-      expect(seen[0]).toBe(plain.extensions);
-      expect(seen[1]).toBe(plain.extensions);
-      expect(seen[2]).toBe(plain.extensions);
-    });
-  });
-
-  it("the four hooks reach listeners added with hookOnce, addHooks and a beforeEach/afterEach spy, and stop after removal", async () => {
+  it("the three hooks reach listeners added with hookOnce, addHooks and a beforeEach/afterEach spy, and stop after removal", async () => {
     await withEngine(32, async (engine, offs) => {
       const once: EntityId[] = [];
       const onceOff = engine.hooks.hookOnce("entity:spawn", (id) => once.push(id));
@@ -492,42 +414,6 @@ describe("core hooks fired", () => {
       await engine.advance(0.016);
       expect(disableSpy).toEqual(["actor:disable"]);
       disableSpyOff();
-
-      const prefabOnce: EntityId[] = [];
-      const prefabOnceOff = engine.hooks.hookOnce("prefab:instantiate", (id) => {
-        prefabOnce.push(id);
-      });
-      offs.push(prefabOnceOff);
-      const spawned = Actor._plugin.spawn();
-      Actor._plugin.spawn();
-      expect(prefabOnce).toEqual([spawned]);
-      prefabOnceOff();
-
-      const prefabAdded: EntityId[] = [];
-      const prefabAddOff = engine.hooks.addHooks({
-        prefab: {
-          instantiate: (id) => {
-            prefabAdded.push(id);
-          },
-        },
-      });
-      offs.push(prefabAddOff);
-      const addedSpawn = Actor._plugin.spawn();
-      expect(prefabAdded).toEqual([addedSpawn]);
-      prefabAddOff();
-      Actor._plugin.spawn();
-      expect(prefabAdded).toEqual([addedSpawn]);
-
-      const prefabSpy: string[] = [];
-      const prefabSpyOff = engine.hooks.afterEach((event) => {
-        if (event.name === "prefab:instantiate") prefabSpy.push(event.name);
-      });
-      offs.push(prefabSpyOff);
-      Actor._plugin.spawn();
-      expect(prefabSpy).toEqual(["prefab:instantiate"]);
-      prefabSpyOff();
-      Actor._plugin.spawn();
-      expect(prefabSpy).toEqual(["prefab:instantiate"]);
     });
   });
 
@@ -559,42 +445,6 @@ describe("core hooks fired", () => {
         Array.from(indices, (index) => createEntityId(index, bridge.getEntityGeneration(index))),
       );
       expect(seen.map((event) => event.alive)).toEqual([true, true]);
-    });
-  });
-
-  it("prefab instantiate inside a chunk loop sees the component after entity spawn", async () => {
-    await withEngine(32, async (engine, offs) => {
-      const anchor = engine.createEntity();
-      engine.addComponent(anchor, Marker, { x: 0 });
-      const Actor = defineActor(labeled, () => ({}));
-      await engine.use(Actor._plugin);
-      const order: string[] = [];
-      let ready = false;
-      let spawnedId: EntityId | undefined;
-      offs.push(
-        engine.hooks.hook("entity:spawn", (id) => {
-          order.push("spawn");
-          spawnedId = id;
-        }),
-      );
-      offs.push(
-        engine.hooks.hook("prefab:instantiate", (id) => {
-          order.push("instantiate");
-          ready = engine.hasComponent(id, Marker);
-        }),
-      );
-      const query = engine.run(() => useQuery([Marker]));
-      let created: EntityId | undefined;
-      let during = -1;
-      for (const _chunk of query) {
-        created = Actor._plugin.spawn();
-        during = order.length;
-        break;
-      }
-      expect(during).toBe(0);
-      expect(order).toEqual(["spawn", "instantiate"]);
-      expect(ready).toBe(true);
-      expect(spawnedId).toBe(created);
     });
   });
 

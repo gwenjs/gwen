@@ -2,7 +2,6 @@ import type { EntityId } from "./entity.js";
 import type { EngineStateChangePayload } from "./engine-state.js";
 import type { GwenHoldReason } from "./engine-time.js";
 import type { GwenErrorTarget } from "./errors.js";
-import type { GwenPrefabExtensions } from "./extensions.js";
 import type { GwenProvides } from "./plugin.js";
 import type { ViewportRegion } from "./renderer.js";
 import type { GwenSceneName } from "./scene-names.js";
@@ -233,16 +232,6 @@ export interface GwenRuntimeHooks {
    * via `context.recover()`.
    */
   "plugin:error": (payload: PluginErrorEvent) => void;
-
-  /**
-   * Fired after the prefab components are written, before the actor factory.
-   * Also fired by `usePrefab().spawn` and `placePrefab`.
-   * Plugins (e.g. Physics2D) subscribe to create rigid bodies.
-   */
-  "prefab:instantiate": (
-    entityId: EntityId,
-    extensions: Readonly<Partial<GwenPrefabExtensions>>,
-  ) => void;
 
   /** Fired when a viewport is first registered. */
   "viewport:add": (payload: { id: string; region: ViewportRegion }) => void;

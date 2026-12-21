@@ -17,7 +17,6 @@
 
 import { engineContext } from "../../engine/context";
 import { useEngine } from "../../engine/engine-local";
-import { queuePrefabInstantiate } from "../../engine/hook-dispatch.js";
 import { SCENE_REGISTRAR_KEY } from "./scene-registrar-key";
 import { GwenScope } from "../../context/scope.js";
 import { assertScopeOpen, watchScope } from "./handle-scope";
@@ -522,7 +521,6 @@ export function usePrefab<E extends readonly ComponentDef[]>(
           ...overrides,
         });
       }
-      queuePrefabInstantiate(engine, id, prefabDef.extensions);
       return id;
     },
 

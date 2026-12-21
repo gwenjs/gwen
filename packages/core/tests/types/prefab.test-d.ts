@@ -1,4 +1,3 @@
-import type { GwenPrefabExtensions } from "@gwenjs/schema";
 import { expectTypeOf, it } from "vitest";
 
 import { defineComponent, Types } from "../../src/schema";
@@ -57,13 +56,6 @@ placeActor(actor, {
     // @ts-expect-error wrong props
     hp: "x",
   },
-});
-
-it("definePrefab accepts typed extensions as 2nd argument", () => {
-  const defined = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }], {
-    extensions: { label: "typed" },
-  });
-  expectTypeOf(defined.extensions).toEqualTypeOf<Readonly<Partial<GwenPrefabExtensions>>>();
 });
 
 type Accepts<T> = typeof definePrefab extends (entries: T) => unknown ? true : false;

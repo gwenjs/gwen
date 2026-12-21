@@ -945,21 +945,16 @@ import { definePrefab, type PrefabDefinition } from "@gwenjs/core/actor";
 import type { ComponentDef } from "@gwenjs/core/system";
 
 // The engine signature is generic over the entries: this instantiates it with one component.
-type Extensions = NonNullable<Parameters<typeof definePrefab>[1]>;
-
-const check: (
-  entries: readonly [ComponentDef],
-  options?: Extensions,
-) => PrefabDefinition<readonly [ComponentDef]> = definePrefab;
+const check: (entries: readonly [ComponentDef]) => PrefabDefinition<readonly [ComponentDef]> =
+  definePrefab;
 ```
 
-**Description.** Defines a reusable entity template (prefab) with predefined components and default values. Each entry is a bare component, a `{ def, defaults }` slot, or another prefab. `options.extensions` is carried into `prefab:instantiate`.
+**Description.** Defines a reusable entity template (prefab) with predefined components and default values. Each entry is a bare component, a `{ def, defaults }` slot, or another prefab.
 
 **Parameters:**
 | Param | Type | Description |
 |---|---|---|
 | entries | `readonly unknown[]` | Bare components, `{ def, defaults }` slots, or prefabs, in order |
-| options | `{ extensions? }` | Optional plugin extensions stored on the prefab |
 
 **Returns:** `PrefabDefinition` — prefab definition.
 

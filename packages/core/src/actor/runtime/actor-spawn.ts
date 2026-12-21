@@ -3,7 +3,6 @@
 import { engineContext } from "../../engine/context.js";
 import { unwrapEngine } from "../../engine/engine-local.js";
 import { uncheckedAt } from "@gwenjs/kit";
-import { queuePrefabInstantiate } from "../../engine/hook-dispatch.js";
 import { afterPendingEntityOps } from "../../engine/engine-entities.js";
 import { isChunkLoopOpen } from "../../engine/engine-internals.js";
 import type { EntityId } from "../../engine/engine-api";
@@ -140,8 +139,6 @@ export function createActorSpawn<Props, PublicAPI>(
       engine.destroyEntity(entityId);
       throw error;
     }
-
-    queuePrefabInstantiate(engine, entityId, prefab.extensions);
 
     // 3. Build a blank instance.
     const instance: ActorInstance<PublicAPI> = {

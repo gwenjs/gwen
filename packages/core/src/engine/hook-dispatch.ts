@@ -1,10 +1,8 @@
 import type { Hookable } from "hookable";
-import type { GwenPrefabExtensions, GwenRuntimeHookName } from "@gwenjs/schema";
+import type { GwenRuntimeHookName } from "@gwenjs/schema";
 
 import type { EntityId } from "./engine-api";
 import { popEngine, pushEngine, unwrapEngine } from "./engine-local";
-import { readLoopDepth } from "./engine-internals.js";
-import { afterPendingEntityOps } from "./engine-entities.js";
 import { isThenable } from "../context/error-isolation.js";
 import { CoreErrorCodes } from "../errors.generated.js";
 import type { GwenRuntimeHooks } from "./runtime-hooks";
@@ -121,12 +119,7 @@ export function emitEntityDestroy(
   return failure;
 }
 
-const TRACKED_HOOKS = [
-  "entity:spawn",
-  "actor:enable",
-  "actor:disable",
-  "prefab:instantiate",
-] as const;
+const TRACKED_HOOKS = ["entity:spawn", "actor:enable", "actor:disable"] as const;
 
 type TrackedHook = (typeof TRACKED_HOOKS)[number];
 
@@ -139,7 +132,6 @@ export interface CoreHookCounts {
   entitySpawn: number;
   actorEnable: number;
   actorDisable: number;
-  prefabInstantiate: number;
 }
 
 const coreHookCounts = new WeakMap<object, CoreHookCounts>();
@@ -163,14 +155,12 @@ function emptyCounts(): CoreHookCounts {
       "entity:spawn": [],
       "actor:enable": [],
       "actor:disable": [],
-      "prefab:instantiate": [],
     },
     others: new Map<string, unknown[]>(),
     spyCount: 0,
     entitySpawn: 0,
     actorEnable: 0,
     actorDisable: 0,
-    prefabInstantiate: 0,
   };
 }
 
@@ -178,8 +168,7 @@ function syncGate(counts: CoreHookCounts, name: TrackedHook): void {
   const live = counts.listeners[name].length + counts.spyCount;
   if (name === "entity:spawn") counts.entitySpawn = live;
   else if (name === "actor:enable") counts.actorEnable = live;
-  else if (name === "actor:disable") counts.actorDisable = live;
-  else counts.prefabInstantiate = live;
+  else counts.actorDisable = live;
 }
 
 function syncSpies(counts: CoreHookCounts): void {
@@ -383,8 +372,7 @@ function hooksOf(engine: ScopeEngine): Hookable<GwenRuntimeHooks> {
 function liveCount(counts: CoreHookCounts, name: TrackedHook): number {
   if (name === "entity:spawn") return counts.entitySpawn;
   if (name === "actor:enable") return counts.actorEnable;
-  if (name === "actor:disable") return counts.actorDisable;
-  return counts.prefabInstantiate;
+  return counts.actorDisable;
 }
 
 /** No listener and no spy: callers must not build an argument array. */
@@ -504,44 +492,4 @@ export function emitActorDisable(engine: ScopeEngine, id: EntityId): void {
     "actor:disable",
     args,
   );
-}
-
-/** `prefab:instantiate` after the prefab components are on the entity. */
-export function emitPrefabInstantiate(
-  engine: ScopeEngine,
-  id: EntityId,
-  extensions: Readonly<Partial<GwenPrefabExtensions>>,
-): void {
-  const prefabHooks = hooksOf(engine);
-  if (!mustDispatch(prefabHooks, "prefab:instantiate")) return;
-  const args: [EntityId, Readonly<Partial<GwenPrefabExtensions>>] = [id, extensions];
-  prefabHooks.callHookWith(
-    (hookList) => {
-      for (const handler of hookList) {
-        isolateHook(engine, id, "prefab:instantiate", handler, args);
-      }
-    },
-    "prefab:instantiate",
-    args,
-  );
-}
-
-/**
- * `prefab:instantiate` after queued creates and adds when a chunk loop is open.
- * No listener and no spy: returns before a closure or a queue slot.
- */
-export function queuePrefabInstantiate(
-  engine: ScopeEngine,
-  id: EntityId,
-  extensions: Readonly<Partial<GwenPrefabExtensions>>,
-): void {
-  const prefabHooks = hooksOf(engine);
-  if (!mustDispatch(prefabHooks, "prefab:instantiate")) return;
-  if (readLoopDepth(engine) > 0) {
-    afterPendingEntityOps(engine, () => {
-      emitPrefabInstantiate(engine, id, extensions);
-    });
-    return;
-  }
-  emitPrefabInstantiate(engine, id, extensions);
 }

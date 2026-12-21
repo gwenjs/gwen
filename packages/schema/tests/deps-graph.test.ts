@@ -63,7 +63,6 @@ const AUGMENTED_CONTRACTS = new Set([
   "GwenRuntimeHooks",
   "GwenProvides",
   "GwenEngineServices",
-  "GwenPrefabExtensions",
   "GwenSceneExtensions",
   "GwenUIExtensions",
 ]);
