@@ -32,7 +32,7 @@ export const EnemyPrefab = definePrefab([
 ```
 
 :::tip Field names matter
-`spawn()` overrides are a **flat** merge applied to all components. If two components share a field name (e.g. both have `x`), a single override hits both. Use distinct field names across components — `x`/`y` for position, `vx`/`vy` for velocity — to keep overrides unambiguous.
+`usePrefab(...).spawn()` overrides are a **flat** merge applied to all components. (The props of an actor's `spawn()` go to its factory only: they override no component.) If two components share a field name (e.g. both have `x`), a single override hits both. Use distinct field names across components — `x`/`y` for position, `vx`/`vy` for velocity — to keep overrides unambiguous.
 :::
 
 ## Composing Prefabs
@@ -64,9 +64,10 @@ import { EnemyPrefab, Health } from './prefabs'
 
 export const EnemyActor = defineActor(EnemyPrefab, (props: { x: number; y: number }) => {
   const health = useComponent(Health)
+  const transform = useTransform()
 
   onStart(() => {
-    useTransform().setPosition(props.x, props.y)
+    transform.setPosition(props.x, props.y)
   })
 
   onUpdate(() => {

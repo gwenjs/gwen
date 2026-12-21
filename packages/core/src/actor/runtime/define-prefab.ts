@@ -55,7 +55,7 @@ export type PrefabOverrides<E extends readonly ComponentDef[]> = Partial<
  * Produced by `definePrefab()`.
  */
 export interface PrefabDefinition<E extends readonly ComponentDef[]> {
-  /** Debug name (injected by the Vite transform at build time, else `'anonymous'`). */
+  /** Debug name. Always `'anonymous'` today: no build step injects a name. */
   readonly __prefabName__: string;
   /** Declared components, in insertion order. */
   readonly components: PrefabEntries<E>;

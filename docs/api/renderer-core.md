@@ -189,18 +189,6 @@ as a column-major view matrix. Projection aspect comes from viewport pixels.
 
 XR eyes are not copied. `writeCameraViews` stays non-XR. Eye matrices live in `getCameraStores(engine).matrices`.
 
-### `SpriteHandle`
-
-Returned by `useSprite()`. Controls a sprite instance bound to one entity.
-
-| Method | Description |
-|---|---|
-| `play(clip, opts?)` | Play a named animation clip |
-| `stop()` | Stop and hold on current frame |
-| `setVisible(v)` | Show / hide without destroying |
-| `setLayer(name)` | Move to a different layer at runtime |
-| `destroy()` | Remove from the renderer — call in `onDestroy()` |
-
 ### `HTMLHandle`
 
 Returned by `useHTML()`. Manages a DOM subtree for one entity.
@@ -212,17 +200,6 @@ Returned by `useHTML()`. Manages a DOM subtree for one entity.
 | `setVisible(v)` | Show / hide the container |
 | `syncWorldPosition(x, y)` | Project world coords → screen, position the element |
 | `unmount()` | Remove DOM nodes — call in `onDestroy()` |
-
-### `MeshHandle`
-
-Returned by `useMesh()` / `useR3F()`.
-
-| Member | Description |
-|---|---|
-| `node` | Renderer-specific scene node (Three.js Object3D, R3F ref…) |
-| `animator` | `AnimatorHandle` for playback control |
-| `setVisible(v)` | Show / hide |
-| `destroy()` | Remove from scene — call in `onDestroy()` |
 
 ## Functions
 

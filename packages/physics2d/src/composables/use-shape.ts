@@ -22,8 +22,8 @@ export interface ShapeOptions {
 /**
  * Attaches shared shape dimensions to the current actor entity.
  *
- * These dimensions are automatically read by `useStaticBody()`, `useDynamicBody()`,
- * and renderer composables, so they only need to be specified once per actor.
+ * `useStaticBody()` reads `w`, `h` and `radius`. `useDynamicBody()` and the renderers do not
+ * read them.
  *
  * @param options - The shape dimensions to attach.
  * @returns {void}
@@ -32,8 +32,7 @@ export interface ShapeOptions {
  * ```typescript
  * const GroundActor = defineActor(GroundPrefab, () => {
  *   useShape({ w: 800, h: 32 })
- *   useStaticBody()                   // reads Shape → 800×32 collider
- *   useSprite({ texture: 'ground' }) // renderer also reads Shape
+ *   useStaticBody() // reads Shape → 800×32 collider
  * })
  * ```
  *

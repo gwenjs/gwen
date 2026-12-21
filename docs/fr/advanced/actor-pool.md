@@ -179,7 +179,6 @@ export const BulletActor = defineActor(BulletPrefab, (props: BulletProps) => {
 
   onRelease(() => {
     // Appelé quand retourné au pool — nettoyer l'état externe
-    physics.removeBody(id)
     sounds.stop(id)
   })
 
@@ -189,7 +188,6 @@ export const BulletActor = defineActor(BulletPrefab, (props: BulletProps) => {
     // Un composant du prefab retiré pendant la vie précédente n'est pas rajouté.
     position.x = newProps.x
     velocity.vx = newProps.speed * Math.cos(newProps.direction)
-    physics.addBody(id, { ... })
   })
 
   onDestroy(() => {
@@ -234,24 +232,19 @@ export const BulletActor = defineActor(BulletPrefab, (props: { pool: ActorPool<B
 
 ## Intégration physique
 
-Les moteurs physiques comme Rapier2D maintiennent leur propre simulation interne séparée de
-l'ECS. Le corps physique d'un acteur dormant **continue de simuler** à moins que vous ne le
-retiriez explicitement. Utilisez `onRelease` et `onReset` pour le gérer :
+Un corps créé par un composable physique (`useDynamicBody`, `useKinematicBody`,
+`useStaticBody`) suit le pool tout seul. Une libération sort le corps de la simulation. Une
+acquisition le remet à la pose du transform de l'acteur, après `onReset`, au repos. Écrivez la
+nouvelle pose dans `onReset` ; aucun code physique :
 
 ```ts
-export const EnemyActor = defineActor(EnemyPrefab, () => {
-  const physics = usePhysics2D()
-  const id = useEntityId()
-  const position = useComponent(Position)
+export const EnemyActor = defineActor(EnemyPrefab, (props: EnemyProps) => {
+  const transform = useTransform()
+  transform.setPosition(props.x, props.y)
+  useDynamicBody()
 
-  onRelease(() => {
-    physics.removeBody(id)  // retirer du monde physique
-  })
-
-  onReset((props: EnemyProps) => {
-    position.x = props.x
-    position.y = props.y
-    physics.addBody(id, { type: 'dynamic' })  // réintégrer dans le monde physique
+  onReset((next: EnemyProps) => {
+    transform.setPosition(next.x, next.y) // le corps repart d'ici, au repos
   })
 })
 ```

@@ -467,7 +467,7 @@ export const MySystem = defineSystem(function MySystem() {
 
 ## Écrire des composables réutilisables
 
-Les plugins exposent souvent des **composables** — des fonctions comme `useSprite()` ou `useHTML()` que le code de jeu appelle à l'intérieur des acteurs (et bientôt des scènes) pour acquérir une ressource et la libérer automatiquement.
+Les plugins exposent souvent des **composables** — des fonctions comme `useHTML()` ou `useDynamicBody()` que le code de jeu appelle à l'intérieur des acteurs (et bientôt des scènes) pour acquérir une ressource et la libérer automatiquement.
 
 ### `onCleanup` — le bon primitif de cycle de vie
 

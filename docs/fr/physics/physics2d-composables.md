@@ -382,12 +382,7 @@ body.applyImpulse(0, 500)
 useShape({ w: 32, h: 48 })
 ```
 
-Les renderers et autres composables peuvent lire ces dimensions sans dupliquer les données :
-
-```ts
-// Plus tard, un renderer de sprite peut utiliser les mêmes dimensions
-useSprite({ texture: 'player', width: 32, height: 48 })
-```
+Seul `useStaticBody` les lit aujourd'hui : aucun composable de renderer ne le fait.
 
 ### Activation et désactivation des corps
 
