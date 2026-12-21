@@ -224,8 +224,12 @@ impl EngineCore {
     }
 
     /// The 3D twin of [`EngineCore::transform_history_snap`]: both 3D history buffers take the
-    /// world pose of the node at `index` now, teleport bit set. `false` before the first 3D
-    /// commit, for a dead entity, and without a node; nothing is written then.
+    /// world pose of the node at `index` now, teleport bit set, so a render before the next
+    /// commit cannot interpolate from a pose the node had before.
+    ///
+    /// The node's ancestors and its whole subtree are recomputed and written, so a child keeps
+    /// the pose of its snapped parent; a sibling is left to the next update. Returns `false`
+    /// before the first 3D commit, for a dead entity, and without a node; nothing is written then.
     pub fn transform3d_history_snap(&mut self, index: u32) -> bool {
         if self.transform3d_history.current.is_none() {
             return false;
@@ -235,28 +239,15 @@ impl EngineCore {
             return false;
         }
         let entity = EntityId::from_parts(index, generation);
-        match self
-            .transform3d_system
-            .get_transform(entity)
-            .map(|node| node.parent().is_none())
-        {
-            None => return false,
-            Some(true) => self.transform3d_system.refresh_root(entity),
-            Some(false) => self.transform3d_system.update(),
-        }
-        self.transform3d_system.mark_pending_snap(entity);
-        let mut packed = [0u8; TRANSFORM3D_STRIDE];
-        if !self
-            .transform3d_system
-            .pack_history_slot(entity, &mut packed)
-        {
-            return false;
-        }
-        let mut stored = true;
-        for buffer in self.transform3d_history.buffers.iter_mut() {
-            stored &= write_history_slot(buffer, index, &packed);
-        }
-        stored
+        let buffers = &mut self.transform3d_history.buffers;
+        self.transform3d_system
+            .snap_subtree(entity, |node, packed| {
+                let mut stored = true;
+                for buffer in buffers.iter_mut() {
+                    stored &= write_history_slot(buffer, node.index(), packed);
+                }
+                stored
+            })
     }
 
     /// Byte address of 3D history buffer `0` or `1`.

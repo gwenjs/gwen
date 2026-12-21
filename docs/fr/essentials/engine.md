@@ -337,7 +337,7 @@ Dans `engine:render`, `read` interpole à `engine.frame.alpha`. Hors de `engine:
 
 `has(entity)` dit si `entity` est vivante et a une transform 2D à cet instant. Il n'exige ni ref ni `track`, et il ne démarre aucun commit d'historique. À `physicsHz: 0`, il est déjà vrai alors que `read` est encore false, avant le premier commit d'historique. Il est false pour un id détruit ou périmé, un id au-delà de la capacité d'entités, et après `stop()`. Il ignore la dormance, comme `read`. Il lève `CORE:INVALID_ENTITY_ID` pour un id qui n'est pas un bigint.
 
-Un drapeau de téléportation, ou un échantillon précédent sans transform, copie l'échantillon courant. Une réutilisation de pool aligne les deux buffers d'historique sur la pose du nœud propre de l'acteur réutilisé, avec le drapeau de téléportation, donc aucun rendu ne lit la vie précédente. Les enfants de ce nœud suivent dans un changement ultérieur.
+Un drapeau de téléportation, ou un échantillon précédent sans transform, copie l'échantillon courant. Une réutilisation de pool aligne les deux buffers d'historique sur la pose du nœud propre de l'acteur réutilisé et de ses nœuds enfants, 2D et 3D, avec le drapeau de téléportation, donc aucun rendu ne lit la vie précédente. Un frère du nœud réutilisé n'est pas aligné : il suit son parent à la mise à jour suivante.
 
 `useTransform().world` utilise la même pose pour `x`, `y` et `rotation` pendant le rendu, quand la paire d'historique est publiée et que le slot courant a une transform. `worldRaw` lit toujours le cache monde brut. `scaleX` et `scaleY` restent `1` des deux côtés, et `z` reste `0`. `teleport(x, y)` fixe la position locale et marque le prochain commit d'historique, donc les rendus suivants sautent au lieu de mélanger.
 
