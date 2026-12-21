@@ -37,6 +37,7 @@ Un nom inconnu donne `APP:CONFIG_INVALID`. Deux modules en désaccord sur un bui
 | `sceneHistory` | `push` ou `back` sur un navigateur | +467 gzip |
 | `simulationHold` | le nom `holdSimulation` ; forcé par `hiddenHold` et par `scenes` | non chiffré |
 | `hiddenHold` | la config seule : actif par défaut, `false` le désactive | −164 gzip quand désactivé |
+| `prefabInit` | l'option `init` sur `definePrefab` | non chiffré |
 | `zones` | l'import de `@gwenjs/core/zone` | aucun code de zone sans l'import |
 
 Les coûts sont des octets gzip. Les lignes `scenePreload`, `sceneHistory` et `hiddenHold` sont mesurées sur l'exemple `hello-light`. Les lignes `sceneStack`, `sceneKeepAlive` et `sceneGuards` sont mesurées sur la fixture `scene-lean` : le build avec tous les flags actifs moins le build avec ce flag désactivé. Un flag sans nombre n'a pas de coût mesuré à citer.
