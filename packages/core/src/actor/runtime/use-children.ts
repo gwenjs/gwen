@@ -46,6 +46,7 @@ export interface ChildrenHandle {
    * @returns A typed PlaceHandle for the spawned child.
    * @throws The error of a placement that failed (for example `CORE:INVALID_PARENT`). The child is
    * despawned first; a failure of that despawn is logged and does not replace the error.
+   * @throws {GwenActorError} CORE:ACTOR_SPAWN_AFTER_SCOPE_END (`reason` "disposed" or "asleep") when the scope that made the handle was disposed or sleeps. Nothing is created.
    */
   add<Props, API>(def: ActorDefinition<Props, API>, opts?: PlaceOptions<Props>): PlaceHandle<API>;
 

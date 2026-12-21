@@ -8,7 +8,7 @@ export const ActorErrorCodes = {
   PLUGIN_NOT_READY: "CORE:ACTOR_PLUGIN_NOT_READY",
   NO_LIVE_INSTANCE: "CORE:ACTOR_NO_LIVE_INSTANCE",
   CIRCULAR_OWNERSHIP: "CORE:ACTOR_CIRCULAR_OWNERSHIP",
-  /** `spawn()` / `spawnOnce()` of a `useActor()` handle, `acquire()` of a pool, `spawn()` of a `usePrefab()` handle, `useChildren().add()` or `load()` of a layout was called after the scope that made the handle (or owns the pool) was disposed (`reason` `"disposed"`), or while it is asleep under another scene (`reason` `"asleep"`). The message names the scope. For a pool, the refusal comes only when no owner scope is live. `init` does not run; nothing is created. */
+  /** `spawn()` / `spawnOnce()` of a `useActor()` handle, `spawn()` of a `usePrefab()` handle, `useChildren().add()` or `load()` of a layout was called after the scope that made the handle was disposed (`reason` `"disposed"`), or while it is asleep under another scene (`reason` `"asleep"`). The message names the scope. `init` does not run; nothing is created. */
   SPAWN_AFTER_SCOPE_END: "CORE:ACTOR_SPAWN_AFTER_SCOPE_END",
 } as const;
 

@@ -83,7 +83,7 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
   const owner = getCurrentScope();
 
   let _active = false;
-  /** Set by the owner scope's cleanup: the layout is gone for good and `load()` spawns nothing. */
+  /** Set by the owner scope's cleanup: the layout is gone for good and `load()` rejects. */
   let _ownerGone = false;
   let _refs: Refs = {} as Refs; // boundary: an empty record stands for Refs until the layout loads, because Refs is a generic record whose keys the layout creates
   let _entityIds: EntityId[] = [];
@@ -228,7 +228,6 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
       const refused = scopeEndError(owner, _ownerGone, "LayoutHandle.load");
       if (refused !== null) return Promise.reject(refused);
     }
-    if (_ownerGone) return Promise.resolve();
     if (_active) return Promise.resolve();
     if (_pending !== undefined) return _pending;
     try {
