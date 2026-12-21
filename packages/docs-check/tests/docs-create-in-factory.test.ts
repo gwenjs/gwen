@@ -27,6 +27,13 @@ const CREATE_EN =
 const CREATE_FR =
   "La même règle refuse `acquire()` d'un pool, `load()` d'un layout et un `useLayout()` qui charge aussitôt : créez acteurs et layouts dans `onEnter`.";
 
+const LAYOUT_EN =
+  "Without `{ lazy: true }`, `useLayout` in a scene factory throws [`CORE:SCENE_SPAWN_IN_FACTORY`](/api/errors#core-scene-spawn-in-factory): the load would create actors before the scene is installed. Use `lazy: true` and call `load()` from `onEnter`.";
+const LAYOUT_FR =
+  "Sans `{ lazy: true }`, `useLayout` dans une factory de scène lève [`CORE:SCENE_SPAWN_IN_FACTORY`](/fr/api/errors#core-scene-spawn-in-factory) : le chargement créerait des acteurs avant l'installation de la scène. Utilisez `lazy: true` et appelez `load()` dans `onEnter`.";
+const STALE_EN = "calls `load()` immediately during the factory";
+const STALE_FR = "appelle `load()` immédiatement pendant la factory";
+
 describe("docs of the actor creation in a scene factory", () => {
   it("the errors pages list acquire, useLayout and onEnter in EN and FR", () => {
     const tokens = ["`acquire()`", "`useLayout(", "`onEnter`"];
@@ -56,5 +63,14 @@ describe("docs of the actor creation in a scene factory", () => {
       actorsEn: [true, true],
       actorsFr: [true, true],
     });
+  });
+
+  it("the layouts pages say a non-lazy useLayout in a scene factory throws, in EN and FR", () => {
+    const en = page("docs/essentials/layouts.md");
+    const fr = page("docs/fr/essentials/layouts.md");
+    expect({
+      en: [en.includes(LAYOUT_EN), en.includes(STALE_EN)],
+      fr: [fr.includes(LAYOUT_FR), fr.includes(STALE_FR)],
+    }).toEqual({ en: [true, false], fr: [true, false] });
   });
 });
