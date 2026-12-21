@@ -26,11 +26,6 @@ async function openEngine(): Promise<GwenEngine> {
   return engine;
 }
 
-interface PrefabCall {
-  readonly entityId: bigint;
-  readonly extensions: object;
-}
-
 interface Recording {
   readonly api: { readonly marker: string };
   readonly adapter: {
@@ -41,13 +36,11 @@ interface Recording {
     eventView(): undefined;
     resolveEntity(slot: number): undefined;
     resolveSensorId(slot: number, reportedId: number | undefined): undefined;
-    onPrefab(entityId: bigint, extensions: object): void;
     onEntityDestroy(entityId: bigint): void;
     dispose(): void;
     beginFrame(dt: number): void;
     onContacts(contacts: readonly object[]): void;
   };
-  readonly prefabs: PrefabCall[];
   readonly destroys: bigint[];
   readonly steps: number[];
   readonly beginFrames: number[];
@@ -58,7 +51,6 @@ interface Recording {
 
 function recording(marker: string): Recording {
   const surface = { marker };
-  const prefabs: PrefabCall[] = [];
   const destroys: bigint[] = [];
   const steps: number[] = [];
   const beginFrames: number[] = [];
@@ -82,9 +74,6 @@ function recording(marker: string): Recording {
     resolveSensorId(_slot: number, _reportedId: number | undefined) {
       return undefined;
     },
-    onPrefab(entityId: bigint, extensions: object) {
-      prefabs.push({ entityId, extensions });
-    },
     onEntityDestroy(entityId: bigint) {
       destroys.push(entityId);
     },
@@ -101,7 +90,6 @@ function recording(marker: string): Recording {
   return {
     api: surface,
     adapter,
-    prefabs,
     destroys,
     steps,
     beginFrames,
@@ -141,7 +129,7 @@ it("provides the adapter api under the service key", async () => {
   expect(engine.inject(SERVICE_KEY)).toBe(record.api);
 });
 
-it("routes prefab:instantiate, entity:destroy, engine:before-update and engine:update to the adapter", async () => {
+it("routes entity:destroy, engine:before-update and engine:update to the adapter", async () => {
   expect(typeof api.createPhysicsPlugin).toBe("function");
   const engine = await openEngine();
   const record = recording("routed");
@@ -150,14 +138,9 @@ it("routes prefab:instantiate, entity:destroy, engine:before-update and engine:u
   })();
   await engine.use(plugin);
   const entityId = engine.createEntity();
-  const extensions = { physics: { mass: 2 } };
-  await engine.hooks.callHook("prefab:instantiate", entityId, extensions);
   await engine.hooks.callHook("entity:destroy", entityId);
   await engine.hooks.callHook("engine:before-update", 0.016);
   await engine.hooks.callHook("engine:update", 0.5);
-  expect(record.prefabs.length).toBe(1);
-  expect(record.prefabs[0]?.entityId).toBe(entityId);
-  expect(record.prefabs[0]?.extensions).toBe(extensions);
   expect(record.destroys).toEqual([entityId]);
   expect(record.steps).toEqual([0.016]);
   expect(record.eventViews.length).toBe(1);
@@ -191,17 +174,13 @@ it("stops reaching the adapter after unuse", async () => {
   })();
   await engine.use(plugin);
   const entityId = engine.createEntity();
-  const extensions = { physics: { mass: 1 } };
-  await engine.hooks.callHook("prefab:instantiate", entityId, extensions);
   await engine.hooks.callHook("entity:destroy", entityId);
   await engine.hooks.callHook("engine:before-update", 0.016);
   await engine.hooks.callHook("engine:update", 0.016);
   await engine.unuse("remove-plugin");
-  await engine.hooks.callHook("prefab:instantiate", entityId, extensions);
   await engine.hooks.callHook("entity:destroy", entityId);
   await engine.hooks.callHook("engine:before-update", 0.016);
   await engine.hooks.callHook("engine:update", 0.016);
-  expect(record.prefabs.length).toBe(1);
   expect(record.destroys).toEqual([entityId]);
   expect(record.steps).toEqual([0.016]);
   expect(record.eventViews.length).toBe(1);
@@ -276,9 +255,6 @@ it("a makeAdapter failure reaches engine.use as the original error", async () =>
       record.adapter.beginFrame = () => {
         reached.push("begin");
       };
-      record.adapter.onPrefab = () => {
-        reached.push("prefab");
-      };
       record.adapter.onEntityDestroy = () => {
         reached.push("destroy");
       };
@@ -303,7 +279,6 @@ it("a makeAdapter failure reaches engine.use as the original error", async () =>
   expect(caught.code).toBe(ADAPTER_FAILED);
   expect(caught.message).toBe(adapterFailureMessage());
   const entityId = engine.createEntity();
-  await engine.hooks.callHook("prefab:instantiate", entityId, {});
   await engine.hooks.callHook("entity:destroy", entityId);
   await engine.hooks.callHook("engine:before-update", 0.016);
   await engine.hooks.callHook("engine:update", 0.016);
