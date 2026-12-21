@@ -23,7 +23,12 @@ export default defineConfig({
       entry: resolve(__dirname, "src/index.ts"),
       name: "GwenSchema",
       formats: ["es", "cjs"],
-      fileName: (format) => `index.${format === "es" ? "js" : "cjs"}`,
+      fileName: (format, entryName) => `${entryName}.${format === "es" ? "js" : "cjs"}`,
+    },
+    // One file per source module: a bundler of a game then drops each code it does not read.
+    // A single bundle would keep `CoreErrorCodes` as one namespace object holding every code.
+    rollupOptions: {
+      output: { preserveModules: true, preserveModulesRoot: "src" },
     },
   },
 });
