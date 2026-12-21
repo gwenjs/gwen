@@ -209,6 +209,26 @@ describe("actor spawn", () => {
       ]);
     });
   });
+  it("a nested spawn from an entity:spawn hook keeps both rows", async () => {
+    await withEngine(async ({ engine }) => {
+      const Unit = defineActor("p3-init-nested", UnitPrefab, () => {});
+      await engine.use(Unit._plugin);
+      const handle = engine.run(() => useActor(Unit));
+      let inner: EntityId | undefined;
+      engine.hooks.hook("entity:spawn", () => {
+        if (inner !== undefined) return;
+        inner = handle.spawn({ x: 30, y: 31, hp: 4 });
+      });
+      const outer = engine.run(() => handle.spawn({ x: 10, y: 11, hp: 2 }));
+      expect({
+        outer: rows(engine, outer),
+        inner: inner === undefined ? undefined : rows(engine, inner),
+      }).toEqual({
+        outer: { pos: { x: 10, y: 11 }, hp: { hp: 2, max: 40 }, vel: { x: 0, y: 0 } },
+        inner: { pos: { x: 30, y: 31 }, hp: { hp: 4, max: 40 }, vel: { x: 0, y: 0 } },
+      });
+    });
+  });
 });
 
 describe("refused spawns", () => {
