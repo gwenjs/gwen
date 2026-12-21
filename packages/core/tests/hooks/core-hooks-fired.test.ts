@@ -414,6 +414,16 @@ describe("core hooks fired", () => {
       await engine.advance(0.016);
       expect(disableSpy).toEqual(["actor:disable"]);
       disableSpyOff();
+
+      const everyName: string[] = [];
+      const everyOff = engine.hooks.afterEach((event) => {
+        everyName.push(event.name);
+      });
+      offs.push(everyOff);
+      Actor._plugin.spawn();
+      expect(everyName).toContain("entity:spawn");
+      expect(everyName).not.toContain("prefab:instantiate");
+      everyOff();
     });
   });
 
