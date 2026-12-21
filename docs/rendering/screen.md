@@ -217,7 +217,9 @@ The `subscribe` function must return a cleanup function — GWEN calls it automa
 `getSize()` may also return `dpr` (the device pixel ratio), and `subscribe` may call the callback with a third
 `dpr` argument. `ScreenPlugin` stores it on `screenService.devicePixelRatio` and sends `resize(width, height, dpr)` to
 every renderer through the render host. Without a `dpr` the previous value stays (`1` at the start).
-`BrowserSizeProvider` reports `window.devicePixelRatio`. A change of ratio with no change of size
+`BrowserSizeProvider` reports `window.devicePixelRatio`. `subscribe` reports `clientWidth` / `clientHeight` like
+`getSize()`, not the observer's content box. On `document.documentElement` (`<html>`, the default target) it also follows
+a `window` `resize`. A change of ratio with no change of size
 (browser zoom, a window moved to another monitor) triggers no `ResizeObserver` callback, so it is not observed.
 
 ## Async context

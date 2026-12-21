@@ -15,7 +15,9 @@ describe("screen page, BrowserSizeProvider", () => {
     for (const { lang, file, start } of PAGES) {
       const text = readFileSync(path.join(repoRoot, file), "utf8");
       const from = text.indexOf(start);
-      expect(from, `${lang} page has no paragraph starting with ${start}`).toBeGreaterThanOrEqual(0);
+      expect(from, `${lang} page has no paragraph starting with ${start}`).toBeGreaterThanOrEqual(
+        0,
+      );
       const end = text.indexOf("\n\n", from);
       const paragraph = text.slice(from, end === -1 ? undefined : end);
       for (const token of ["clientWidth", "clientHeight", "window", "resize"]) {

@@ -44,7 +44,7 @@ describe("size providers report the device pixel ratio", () => {
       seen.push(args);
     });
     observed?.([{ contentRect: { width: 300, height: 200 } }]);
-    expect(seen).toEqual([[300, 200, 3]]);
+    expect(seen).toEqual([[640, 480, 3]]);
   });
 
   function providerWithDpr(value: number | undefined): ScreenSizeProvider {

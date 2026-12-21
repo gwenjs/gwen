@@ -90,14 +90,20 @@ export function BrowserSizeProvider(element?: HTMLElement | null): ScreenSizePro
     },
     subscribe(callback) {
       if (!target || typeof ResizeObserver === "undefined") return () => {};
-      const ro = new ResizeObserver((entries) => {
-        for (const entry of entries) {
-          const { width, height } = entry.contentRect;
-          callback(width, height, readDpr());
-        }
+      const report = (): void => {
+        callback(target.clientWidth, target.clientHeight, readDpr());
+      };
+      const ro = new ResizeObserver(() => {
+        report();
       });
       ro.observe(target);
-      return () => ro.disconnect();
+      // The viewport can change without the `<html>` content box changing.
+      const followsWindow = typeof document !== "undefined" && target === document.documentElement;
+      if (followsWindow) window.addEventListener("resize", report);
+      return () => {
+        ro.disconnect();
+        if (followsWindow) window.removeEventListener("resize", report);
+      };
     },
   };
 }
