@@ -624,36 +624,34 @@ async function bundleOf(fixture: string): Promise<string> {
     .join("\n");
 }
 
-describe("bundle-error-codes", () => {
-  it("a game reading one schema code bundles that code only", async () => {
-    const owned = ownedCodes();
-    // The scan itself: a broken scan would find nothing and prove nothing.
-    expect(owned.length).toBeGreaterThan(20);
-    const one = await bundleOf("schema-one.ts");
-    expect(one).toContain("CORE:HOOK_NAME_INVALID");
-    expect(owned.filter((code) => code !== "CORE:HOOK_NAME_INVALID" && one.includes(code))).toEqual(
-      [],
-    );
-    const none = await bundleOf("schema-none.ts");
-    expect(owned.filter((code) => none.includes(code))).toEqual([]);
-  }, 120_000);
+it("bundle-error-codes a game reading one schema code bundles that code only", async () => {
+  const owned = ownedCodes();
+  // The scan itself: a broken scan would find nothing and prove nothing.
+  expect(owned.length).toBeGreaterThan(20);
+  const one = await bundleOf("schema-one.ts");
+  expect(one).toContain("CORE:HOOK_NAME_INVALID");
+  expect(owned.filter((code) => code !== "CORE:HOOK_NAME_INVALID" && one.includes(code))).toEqual(
+    [],
+  );
+  const none = await bundleOf("schema-none.ts");
+  expect(owned.filter((code) => none.includes(code))).toEqual([]);
+}, 120_000);
 
-  it("a game calling isCoreWasmErrorCode keeps the ENGINE_CODES members and drops the other codes", async () => {
-    const engine = coreTableCodes().filter((entry) => entry.engine === true);
-    const engineCodes = engine.map((entry) => `CORE:${entry.name}`);
-    expect(engineCodes.length).toBeGreaterThan(10);
-    const text = await bundleOf("core-engine.ts");
-    expect(engineCodes.filter((code) => !text.includes(code))).toEqual([]);
-    const others = ownedCodes().filter((code) => !engineCodes.includes(code));
-    expect(others.length).toBeGreaterThan(20);
-    expect(others.filter((code) => text.includes(code))).toEqual([]);
-  }, 120_000);
+it("bundle-error-codes a game calling isCoreWasmErrorCode keeps the ENGINE_CODES members and drops the other codes", async () => {
+  const engine = coreTableCodes().filter((entry) => entry.engine === true);
+  const engineCodes = engine.map((entry) => `CORE:${entry.name}`);
+  expect(engineCodes.length).toBeGreaterThan(10);
+  const text = await bundleOf("core-engine.ts");
+  expect(engineCodes.filter((code) => !text.includes(code))).toEqual([]);
+  const others = ownedCodes().filter((code) => !engineCodes.includes(code));
+  expect(others.length).toBeGreaterThan(20);
+  expect(others.filter((code) => text.includes(code))).toEqual([]);
+}, 120_000);
 
-  it("schema dist keeps its four entries and index.js holds no code string", () => {
-    for (const entry of ["index.js", "index.cjs", "index.d.ts", "index.d.cts"]) {
-      expect([entry, fs.existsSync(path.join(schemaDist, entry))]).toEqual([entry, true]);
-    }
-    const entryText = fs.readFileSync(path.join(schemaDist, "index.js"), "utf8");
-    expect(CODE_LITERAL.exec(entryText)?.[0]).toBeUndefined();
-  });
+it("bundle-error-codes schema dist keeps its four entries and index.js holds no code string", () => {
+  for (const entry of ["index.js", "index.cjs", "index.d.ts", "index.d.cts"]) {
+    expect([entry, fs.existsSync(path.join(schemaDist, entry))]).toEqual([entry, true]);
+  }
+  const entryText = fs.readFileSync(path.join(schemaDist, "index.js"), "utf8");
+  expect(CODE_LITERAL.exec(entryText)?.[0]).toBeUndefined();
 });
