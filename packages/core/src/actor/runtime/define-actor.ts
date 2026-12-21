@@ -47,7 +47,6 @@ import type { EntityId } from "../../engine/engine-api";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { ActorErrorCodes } from "../../errors.generated";
 import { GwenActorError } from "../../core/error-classes/actor";
-import type { IGwenLogger } from "@gwenjs/schema";
 import type { ActorDefinition, ActorInstance, ActorPlugin, PrefabDefinition } from "./types";
 import { ScopedHookable } from "../../hooks/scoped-hookable";
 import { popEngine, pushEngine } from "../../engine/engine-local";
@@ -65,6 +64,7 @@ import { runInActor } from "./run-in-actor";
 import { _actorScopes, actorTablesFor } from "./actor-context";
 import { DefinitionInstances } from "./definition-instances";
 import { incompleteActorDefinition } from "./incomplete-definition";
+import { createActorTeardown, type ActorCore } from "./actor-teardown";
 
 import type { ScopeEngine } from "../../context/scope";
 
@@ -246,6 +246,9 @@ export function defineActor<Props, PublicAPI>(
   const _engines = new Set<ScopeEngine>();
   const _instances = new DefinitionInstances<PublicAPI>(_buckets, _engines);
 
+  const core: ActorCore<PublicAPI> = { pluginName, _buckets, _engines, _log: null };
+  const [abortSpawn, despawnChildren, despawn] = createActorTeardown(core);
+
   function bucketFor(engine: ScopeEngine): Map<EntityId, ActorInstance<PublicAPI>> {
     const existing = _buckets.get(engine);
     if (existing) return existing;
@@ -273,21 +276,6 @@ export function defineActor<Props, PublicAPI>(
       },
     );
   }
-
-  function engineOwning(entityId: EntityId): ScopeEngine | null {
-    const current = engineContext.tryUse();
-    if (current) {
-      const real = unwrapEngine(current);
-      return _buckets.get(real)?.has(entityId) ? real : null;
-    }
-    if (_engines.size !== 1) return null;
-    for (const engine of _engines) {
-      if (_buckets.get(engine)?.has(entityId)) return engine;
-    }
-    return null;
-  }
-  /** Logger scoped to this actor — set in `setup()`, used for cleanup error reporting. */
-  let _log: IGwenLogger | null = null;
 
   /** Register the instance on this engine only. */
   function registerInstance(engine: ScopeEngine, instance: ActorInstance<PublicAPI>): void {
@@ -343,69 +331,6 @@ export function defineActor<Props, PublicAPI>(
       throw error;
     }
     instance._start = [];
-  }
-
-  /**
-   * Undo a spawn whose factory or `onStart` threw: same teardown as despawn().
-   * A failure here is logged, so the caller still gets the original error.
-   */
-  function abortSpawn(engine: ScopeEngine, instance: ActorInstance<PublicAPI>): void {
-    // Already torn down: the actor despawned itself before it threw.
-    if (!_actorScopes.has(instance)) return;
-    // Child despawn resolves the current engine, and a deferred start has none.
-    const previousEngine = pushEngine(engine);
-    try {
-      teardown(engine, instance);
-    } catch (error) {
-      _log?.error("spawn rollback threw", { error: String(error) });
-    } finally {
-      popEngine(engine, previousEngine);
-    }
-  }
-
-  /**
-   * Despawn every child of `instance`, each in its own try, so a throw stops neither the other
-   * children nor the parent. A pooled child is released, unless its factory is still deferred.
-   * Returns the first error only when one threw; the later ones are logged with `message`.
-   */
-  function despawnChildren(
-    engine: ScopeEngine,
-    instance: ActorInstance<PublicAPI>,
-    message: string,
-  ): { error: unknown } | undefined {
-    const children = instance._children;
-    if (children === undefined) return undefined;
-    const childIds = [...children];
-    children.clear(); // relinquish ownership before children despawn
-    const { actors, owners, poolRelease, instances } = actorTablesFor(engine);
-    let failure: { error: unknown } | undefined;
-    for (let i = 0; i < childIds.length; i++) {
-      const childId = uncheckedAt(childIds, i);
-      try {
-        const release = poolRelease.get(childId);
-        if (release && instances.get(childId)?._pending !== true) {
-          // A released child lives on: the next owner must not see this parent as its owner.
-          owners.delete(childId);
-          release(childId);
-        } else actors.get(childId)?.despawn(childId);
-      } catch (error) {
-        if (failure) logDespawnError(instance, message, error);
-        else failure = { error };
-      }
-    }
-    return failure;
-  }
-
-  function logDespawnError(
-    instance: ActorInstance<PublicAPI>,
-    message: string,
-    error: unknown,
-  ): void {
-    _log?.error(message, {
-      actorName: pluginName,
-      entityId: String(instance.entityId),
-      error: String(error),
-    });
   }
 
   // ─── spawn ───────────────────────────────────────────────────────────────
@@ -479,78 +404,6 @@ export function defineActor<Props, PublicAPI>(
     return entityId;
   }
 
-  // ─── despawn ─────────────────────────────────────────────────────────────
-
-  function despawn(entityId: EntityId): void {
-    const engine = engineOwning(entityId);
-    const instance = engine ? _buckets.get(engine)?.get(entityId) : undefined;
-    if (!instance || !engine) return;
-    teardown(engine, instance);
-  }
-
-  /**
-   * Despawn an instance: used by despawn() and by a spawn that failed (registered or not).
-   * A child or a cleanup that throws still lets the other children, the entity and the tables go,
-   * then the first error goes on (children first, then the own cleanup); later ones are logged.
-   */
-  function teardown(engine: ScopeEngine, instance: ActorInstance<PublicAPI>): void {
-    const { entityId } = instance;
-
-    // ── Children cascade ────────────────────────────────────────────────────
-    // Cascade to all owned children before removing from registries: a plain child is despawned,
-    // a pooled child goes back to its pool.
-    let failure =
-      instance._children !== undefined && instance._children.size > 0
-        ? despawnChildren(engine, instance, "child despawn threw during despawn")
-        : undefined;
-
-    // 1. Remove from registries FIRST (re-entrancy guard).
-    _buckets.get(engine)?.delete(entityId);
-    instance._pending = false;
-
-    // 2. Call onDestroy callbacks.
-    for (let i = 0; i < instance._destroy.length; i++) {
-      try {
-        uncheckedAt(instance._destroy, i)();
-      } catch (e) {
-        _log?.error("onDestroy threw during despawn", { error: String(e) });
-      }
-    }
-
-    // Leave the scope table before any cleanup runs: abortSpawn reads it to skip a second teardown.
-    const actorScope = _actorScopes.get(instance);
-    _actorScopes.delete(instance);
-    try {
-      // 3. Dispose the scope — unregisters all engine:update/render/etc handlers.
-      instance._scope.dispose();
-
-      // 4. Dispose the GwenScope (Phase 4). A cleanup that throws stops nothing: the first error is rethrown by dispose.
-      actorScope?.dispose();
-    } catch (error) {
-      // Logged when a child error came first, else this one is rethrown.
-      if (failure) logDespawnError(instance, "cleanup threw during despawn", error);
-      else failure = { error };
-    } finally {
-      // 5. Destroy the ECS entity, even when a cleanup threw.
-      engine.destroyEntity(entityId);
-
-      // ── Registry cleanup ──────────────────────────────────────────────────
-      // Resolve parent link before deleting own entries (ownerId !== entityId — no conflict).
-      const tables = engine ? actorTablesFor(engine) : undefined;
-      const ownerId = tables?.owners.get(entityId);
-      tables?.actors.delete(entityId);
-      tables?.instances.delete(entityId);
-      tables?.poolRelease.delete(entityId);
-
-      if (ownerId !== undefined && tables) {
-        tables.owners.delete(entityId);
-        const ownerInstance = tables.instances.get(ownerId);
-        ownerInstance?._children?.delete(entityId);
-      }
-    }
-    if (failure) throw failure.error;
-  }
-
   // ─── Plugin ───────────────────────────────────────────────────────────────
 
   const _plugin: ActorPlugin<Props> = {
@@ -559,7 +412,7 @@ export function defineActor<Props, PublicAPI>(
     setup(engine: GwenEngineBase): void {
       const real = useEngine();
       if (_engines.has(real)) {
-        _log = engine.logger.child(`actor:${pluginName}`);
+        core._log = engine.logger.child(`actor:${pluginName}`);
         return;
       }
       _engines.add(real);
@@ -570,7 +423,7 @@ export function defineActor<Props, PublicAPI>(
           _buckets.delete(real);
         }),
       );
-      _log = engine.logger.child(`actor:${pluginName}`);
+      core._log = engine.logger.child(`actor:${pluginName}`);
     },
 
     spawn,
@@ -619,7 +472,7 @@ export function defineActor<Props, PublicAPI>(
           try {
             uncheckedAt(instance._destroy, i)();
           } catch (e) {
-            _log?.error("onDestroy threw during hot swap", { error: String(e) });
+            core._log?.error("onDestroy threw during hot swap", { error: String(e) });
           }
         }
         // A cleanup that throws stops nothing: the swap goes on and the error goes on the bus.
