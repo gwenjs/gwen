@@ -123,7 +123,7 @@ export const GameScene = defineScene("game", () => {
 
 Voir [Acteurs](/fr/essentials/actors) pour l'API complète de l'`ActorHandle`.
 
-Une fabrique de scène ne doit pas appeler `spawn()` ni `spawnOnce()` d'une poignée `useActor()` : elle lève `CORE:SCENE_SPAWN_IN_FACTORY`. Faites le spawn dans `onEnter`.
+Une fabrique de scène ne doit pas appeler `spawn()` ni `spawnOnce()` d'une poignée `useActor()` : elle lève `CORE:SCENE_SPAWN_IN_FACTORY`. Faites le spawn dans `onEnter`. La même règle refuse `acquire()` d'un pool, `load()` d'un layout et un `useLayout()` qui charge aussitôt : créez acteurs et layouts dans `onEnter`.
 
 ## Contrôler les systèmes à l'exécution
 

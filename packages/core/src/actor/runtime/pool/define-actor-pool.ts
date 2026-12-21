@@ -15,6 +15,7 @@ import { afterPendingEntityOps } from "../../../engine/engine-entities";
 import { actorTablesFor } from "../define-actor";
 import { _actorScopes } from "../actor-context";
 import { lateFollow } from "../../../context/scope-halt.js";
+import { assertNotInSceneFactory } from "../../../context/scene-factory-mark.js";
 import { uncheckedAt } from "@gwenjs/kit";
 import { ownedPluginName } from "../../../internal/unchecked.js";
 import { ActorErrorCodes } from "../../../errors.generated";
@@ -362,6 +363,7 @@ export function defineActorPool<Props, PublicAPI>(
 
   // A rest parameter allocates an array on every call, including acquire().
   function acquire(props?: Props): EntityId {
+    assertNotInSceneFactory("ActorPool.acquire");
     const engine = _getEngine();
     let id: EntityId | undefined;
     let deferredSpawn = false;

@@ -105,7 +105,7 @@ export const GameScene = defineScene('game', () => {
 })
 ```
 
-A scene factory must not call `spawn()` or `spawnOnce()` of a `useActor()` handle: it throws `CORE:SCENE_SPAWN_IN_FACTORY`. Spawn from `onEnter`.
+A scene factory must not call `spawn()` or `spawnOnce()` of a `useActor()` handle: it throws `CORE:SCENE_SPAWN_IN_FACTORY`. Spawn from `onEnter`. The same rule refuses `acquire()` of a pool, `load()` of a layout and a `useLayout()` that loads at once: create actors and layouts from `onEnter`.
 
 ::: info Auto-cleanup on scene exit
 A `useActor()` handle made in a scene factory registers a safety-net cleanup. When the scene exits, it despawns the instances that this handle spawned and are still alive. Instances spawned by another handle, or spawned without a handle, are not touched. A handle made in a system or in a plugin setup releases its instances when its own scope is disposed, not at scene exit. You do not need an explicit `onExit` for correctness.

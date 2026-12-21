@@ -21,6 +21,7 @@ import type { DiscoverablePlugin } from "../../system/runtime/define-system";
 import { SCENE_REGISTRAR_KEY } from "../../actor/runtime/scene-registrar-key";
 import type { SceneRegistrar } from "../../actor/runtime/scene-registrar-key.js";
 import { featureOff, PRELOAD } from "./scene-flags";
+import { outsideSceneFactory } from "../../context/scene-factory-mark.js";
 
 // ─── Internal context type ────────────────────────────────────────────────────
 
@@ -177,7 +178,8 @@ export function useSystem(plugin: GwenPlugin & Partial<DiscoverablePlugin>): Sys
   // This must happen BEFORE we push the wrapped plugin so that discovered actor
   // plugins appear earlier in ctx.systems — actors must be installed before
   // the systems that depend on them.
-  if (typeof plugin._discover === "function") plugin._discover();
+  // The system factory is not a scene factory: its actor calls are allowed.
+  if (typeof plugin._discover === "function") outsideSceneFactory(() => plugin._discover?.());
 
   // Wrap the plugin with pause/resume/destroy lifecycle gates.
   const { plugin: wrappedPlugin, handle } = createSystemHandle(plugin);
