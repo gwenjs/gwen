@@ -248,6 +248,18 @@ fn snap_2d_refuses_before_the_first_commit_without_a_node_and_for_a_dead_entity(
 }
 
 #[test]
+fn snap_2d_refuses_a_nodeless_entity_in_an_engine_with_no_2d_transform() -> Done {
+    let mut core = EngineCore::new(4)?;
+    let bare = core.create_entity()?.index();
+    core.transform_history_commit()?;
+    core.transform_history_commit()?;
+    let before = both_2d(&core, bare);
+    assert_eq!(flag(core.transform_history_snap(bare)), 0, "no node");
+    assert_eq!(both_2d(&core, bare), before, "a refusal writes nothing");
+    Ok(())
+}
+
+#[test]
 fn snap_3d_writes_the_new_pose_into_both_buffers_with_the_teleport_bit() -> Done {
     let mut core = EngineCore::new(4)?;
     let index = core.create_entity()?.index();
