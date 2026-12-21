@@ -97,3 +97,30 @@ describe("BrowserSizeProvider.subscribe reports what getSize reports", () => {
     second.stop();
   });
 });
+
+describe("BrowserSizeProvider.subscribe without ResizeObserver", () => {
+  it("without ResizeObserver subscribe is a no-op: no report, no window listener, safe cleanup", () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    sizeOf(document.documentElement, 800, 600);
+    const added = vi.spyOn(window, "addEventListener");
+    const removed = vi.spyOn(window, "removeEventListener");
+    try {
+      const seen: Report[] = [];
+      let stop: (() => void) | undefined;
+      expect(() => {
+        stop = BrowserSizeProvider(document.documentElement).subscribe((...args: Report) => {
+          seen.push(args);
+        });
+      }).not.toThrow();
+      expect(typeof stop).toBe("function");
+      window.dispatchEvent(new Event("resize"));
+      expect(seen).toEqual([]);
+      expect(added).not.toHaveBeenCalled();
+      expect(() => stop?.()).not.toThrow();
+      expect(removed).not.toHaveBeenCalled();
+    } finally {
+      added.mockRestore();
+      removed.mockRestore();
+    }
+  });
+});
