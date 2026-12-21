@@ -60,7 +60,9 @@ describe("core error codes wired to errors.generated.ts", () => {
   });
 
   it("SpawnErrorCodes holds exactly the two prefab codes and stays out of schema and index", () => {
-    const spawn: unknown = Reflect.get(generated, "SpawnErrorCodes");
+    const spawn: unknown = Object.entries(generated).find(
+      ([key]) => key === "SpawnErrorCodes",
+    )?.[1];
     expect(typeof spawn).toBe("object");
     if (typeof spawn !== "object" || spawn === null) return;
     expect(Object.keys(spawn).sort()).toEqual([
