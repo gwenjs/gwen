@@ -595,7 +595,7 @@ test("write: a shake group without emitTo gets its own module and a namespace li
     assert.equal(result.status, 0);
     const own = run(root, ["--check", "--package", "app"]);
     assert.deepEqual(parsed(own), { pass: true, findings: [] });
-    writeFileSync(path.join(src, "use.ts"), "export const used = AppCodes.ONE;\n");
+    writeFileSync(path.join(src, "use.ts"), "export const used = AppCodes.TWO;\n");
     const phantom = run(root, ["--check", "--package", "app"]);
     assert.deepEqual(parsed(phantom), {
       pass: false,
@@ -605,12 +605,8 @@ test("write: a shake group without emitTo gets its own module and a namespace li
   withRoot({ app: { ...table("APP", "AppCodes", []), shake: ["AppCodes"] } }, (root) => {
     run(root, ["--write", "--package", "app"]);
     const src = path.join(root, "packages", "app", "src");
-    assert.equal(
-      existsSync(path.join(src, "app-codes.generated.ts"))
-        ? readFileSync(path.join(src, "app-codes.generated.ts"), "utf8")
-        : "",
-      "// @generated\nexport const AppCodes = {} as const;\n",
-    );
+    assert.equal(existsSync(path.join(src, "app-codes.generated.ts")), false);
+    assert.equal(textOf(root, "app"), generated([{ name: "AppCodes", members: [] }], []));
   });
 });
 test("check: --package core names a stale emitted file, --package schema ignores it", () => {
