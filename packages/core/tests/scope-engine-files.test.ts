@@ -14,6 +14,8 @@ const repoRoot = path.resolve(src, "../../..");
 const POOL = "actor/runtime/pool/define-actor-pool.ts";
 const RELEASE_CALLBACKS = "actor/runtime/pool/release-callbacks.ts";
 const POOL_CEILING = 400;
+const DEFINE_ACTOR = "actor/runtime/define-actor.ts";
+const DEFINE_ACTOR_CEILING = 170;
 
 /** Files that declare the engine slot, the scope, the engine type or a dev seam. */
 const KERNEL = [
@@ -28,9 +30,10 @@ const KERNEL = [
 
 /** Files that hand the engine to a sink, and the call that does it. */
 const HANDS: Record<string, RegExp> = {
+  "actor/runtime/actor-hot.ts": /new GwenScope\(/,
   "actor/runtime/actor-spawn.ts": /new GwenScope\(/,
   "actor/runtime/actor-teardown.ts": /pushEngine\(/,
-  "actor/runtime/define-actor.ts": /new GwenScope\(/,
+  "actor/runtime/define-actor.ts": /createActorSpawn\(/,
   "actor/runtime/pool/define-actor-pool.ts": /emitActorEnable\(/,
   "actor/runtime/pool/pool-engines.ts": /pushEngine\(/,
   "actor/runtime/pool/release-callbacks.ts": /emitActorDisable\(/,
@@ -89,7 +92,7 @@ describe("ScopeEngine in core sources", () => {
 
   it("is named by each handing file together with the sink call it hands the engine to", () => {
     const missing = Object.entries(HANDS)
-      .filter(([file, call]) => !call.test(read(file)))
+      .filter(([file, call]) => !call.test(readOrEmpty(file)))
       .map(([file]) => file);
     expect(missing).toEqual([]);
   });
@@ -157,5 +160,25 @@ describe("ScopeEngine in core sources", () => {
       }
     })();
     expect(source).toMatch(/\bScopeEngine\b[\s\S]*new GwenScope\(/);
+  });
+
+  it("names actor-hot.ts with its new GwenScope call", () => {
+    expect(readOrEmpty("actor/runtime/actor-hot.ts")).toMatch(
+      /\bScopeEngine\b[\s\S]*new GwenScope\(/,
+    );
+  });
+
+  it("define-actor.ts no longer builds a GwenScope", () => {
+    const source = readOrEmpty(DEFINE_ACTOR);
+    expect({
+      buildsScope: /new GwenScope\(/.test(source),
+      callsSpawn: /createActorSpawn\(/.test(source),
+    }).toEqual({ buildsScope: false, callsSpawn: true });
+  });
+
+  it("keeps define-actor.ts at 170 code lines or fewer", async () => {
+    const codeLines = await loadCodeLines();
+
+    expect(codeLines(read(DEFINE_ACTOR), false)).toBeLessThanOrEqual(DEFINE_ACTOR_CEILING);
   });
 });
