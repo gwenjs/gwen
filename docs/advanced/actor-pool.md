@@ -357,11 +357,17 @@ onEnter(async () => {
 
 | Scope | Behaviour |
 |---|---|
-| `useActorPool(definition)` in a scene, no `scope` | `destroyAll()` on scene exit |
+| `useActorPool(definition)` in a scene, no `scope` | The scene owns the pool. `destroyAll()` when the last owner leaves |
 | `scope: 'global'` | Survives scene changes. `destroyAll()` on `engine:stop` |
 | `scope: CustomScope` | `onMount` on install, `onUnmount` on engine stop. Survives scene changes |
-| None (default), asked in a system, an actor or a plugin setup | `destroyAll()` when the last scope that asked for the pool is disposed. An earlier asker's disposal leaves it alone |
-| None (default), asked with no scope | Manual `destroyAll()` management |
+| None (default), asked in a system, an actor or a plugin setup | The asking scope owns the pool. `destroyAll()` when the last owner is disposed. The disposal of one owner leaves the pool alone while another owner lives |
+| None (default), asked with no scope | Manual `destroyAll()` management. Never refused |
+
+### Owners and `acquire()` after the scope ended
+
+A pool with no `scope` is owned by every scope that asked for it with `useActorPool()`: a scene, a zone, a system or an actor. A kept scene and a pushed scene that share a pool both own it, so the pushed scene leaving does not destroy the actors of the kept one.
+
+`acquire()` throws [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) only when no owner is live. `reason` is `"disposed"` once every owner was disposed (the message names the last one), and `"asleep"` while every owner is a kept scene under another scene. One awake owner is enough to acquire. Nothing is created when it throws. A pool with `scope: 'global'`, a custom scope, or never asked under a scope is never refused.
 
 ## API Reference
 
