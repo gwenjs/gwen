@@ -51,7 +51,7 @@ const featuresPlugins = (server: ViteDevServer): string[] =>
 
 describe("gwen() — dev server flags", () => {
   it("dev: gwen() with hiddenHold false defines only __GWEN_HIDDEN_HOLD__ among the engine flags", async () => {
-    expect(ENGINE_FEATURES).toHaveLength(9);
+    expect(ENGINE_FEATURES).toHaveLength(10);
     await withServer({ features: { hiddenHold: false } }, (server) => {
       expect(definedFlags(server)).toEqual({ __GWEN_HIDDEN_HOLD__: "false" });
     });
