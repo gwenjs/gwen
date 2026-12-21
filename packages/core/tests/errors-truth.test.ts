@@ -91,17 +91,30 @@ describe("error codes match what can be emitted", () => {
       }
     }
   });
-  it("the pool sentence of ACTOR_SPAWN_AFTER_SCOPE_END is in both pages", () => {
-    const sentences = [
-      ["docs/api/errors.md", "For a pool, the refusal comes only when no owner scope is live."],
-      [
-        "docs/fr/api/errors.md",
-        "Pour un pool, le refus ne vient que lorsqu'aucune portée propriétaire n'est vivante.",
-      ],
-    ] as const;
-    for (const [rel, sentence] of sentences) {
+  it("the pages of ACTOR_SPAWN_AFTER_SCOPE_END name no pool: nothing in the pool raises it", () => {
+    for (const rel of PAGES) {
       const body = section(readText(rel), "core-actor-spawn-after-scope-end");
-      expect(body, rel).toContain(sentence);
+      expect(body, rel).not.toContain("pool");
+      expect(body, rel).not.toContain("acquire()");
+    }
+  });
+  it("every public creating handle documents the scope-end throw", () => {
+    const docOf = (rel: string, signature: string): string => {
+      const text = readText(rel);
+      const at = text.indexOf(signature);
+      if (at === -1) return `missing signature ${signature}`;
+      return text.slice(text.lastIndexOf("/**", at), at);
+    };
+    const handles = [
+      ["packages/core/src/actor/runtime/use-actor.ts", "  spawn(...args: Props"],
+      ["packages/core/src/actor/runtime/use-actor.ts", "  spawnOnce(...args: Props"],
+      ["packages/core/src/actor/runtime/use-actor.ts", "  spawn(overrides?: PrefabOverrides<E>)"],
+      ["packages/core/src/actor/runtime/use-children.ts", "  add<Props, API>(def"],
+      ["packages/core/src/actor/runtime/types.ts", "  load(): Promise<void>"],
+    ] as const;
+    for (const [rel, signature] of handles) {
+      const doc = docOf(rel, signature);
+      expect(doc, `${rel} ${signature}`).toMatch(/@throws[^\n]*CORE:ACTOR_SPAWN_AFTER_SCOPE_END/);
     }
   });
   it("the scene router codes are gone and each page has 277 anchors", () => {
