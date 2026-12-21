@@ -153,8 +153,12 @@ describe("actor spawn", () => {
       );
       await engine.use(Bad._plugin);
       const handle = engine.run(() => useActor(Bad));
+      const before = engine.getStats().entityCount;
       const error = caught(() => engine.run(() => handle.spawn({ fail: true, k: 1 })));
-      const afterFailure = { entities: count(engine, Kind), actors: handle.count() };
+      const afterFailure = {
+        entities: engine.getStats().entityCount - before,
+        actors: handle.count(),
+      };
       const second = engine.run(() => handle.spawn({ fail: false, k: 4 }));
       expect({
         thrown: error instanceof RangeError ? error.message : String(error),
