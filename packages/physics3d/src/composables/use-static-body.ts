@@ -3,6 +3,7 @@
  */
 import type { StaticBodyHandle } from "../types/bodies";
 import { usePhysics3D } from "../composables";
+import { useBodyPose } from "./body-pose";
 import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";
 import type { StaticBodyOptions } from "@gwenjs/physics-core";
@@ -39,9 +40,11 @@ export function useStaticBody(options: StaticBodyOptions<"3d"> = {}): StaticBody
   void options;
 
   let _handle: ReturnType<typeof physics.createBody>;
+  // Read by the pool callbacks only, after the body exists.
+  const startOptions = useBodyPose(physics, entityId, {}, () => lifecycle.active);
   const lifecycle = new BodyLifecycle(
     () => {
-      _handle = physics.createBody(entityId, { kind: "fixed" });
+      _handle = physics.createBody(entityId, startOptions({ kind: "fixed" }));
     },
     () => physics.removeBody(entityId),
   );

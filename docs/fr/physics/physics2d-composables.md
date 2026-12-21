@@ -148,7 +148,7 @@ Chaque acteur a besoin d'exactement un composable de corps. Choisissez selon la 
 | `useKinematicBody(opts?)` | Piloté manuellement : se déplace sur commande, pousse les corps dynamiques. À utiliser pour les plateformes, les ascenseurs, les portes coulissantes. |
 | `useStaticBody()` | Ne bouge jamais : ancré dans l'espace. À utiliser pour le terrain, les murs, les obstacles immobiles. |
 
-Un corps démarre à la pose du transform de l'acteur, et un corps `dynamic` ou `kinematic` possède cette pose ensuite. Déplacez un corps avec `teleport(x, y)`, pas en écrivant le transform. Voir [pose et possession](/fr/api/physics2d#pose-and-ownership).
+Un corps démarre à la pose du transform de l'acteur, et un corps `dynamic` ou `kinematic` possède cette pose ensuite. Déplacez un corps avec `teleport(x, y)`, pas en écrivant le transform. Voir [pose et possession](/fr/api/physics2d#pose-and-ownership). Un corps `kinematic` réutilisé démarre à l'arrêt : ses vitesses sont nulles à chaque `acquire` du pool, et une vitesse posée dans `onReset` est conservée.
 
 ```ts
 // Caisse en chute libre entièrement simulée

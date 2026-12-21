@@ -8,7 +8,7 @@
  * by {@link KinematicBodyHandle.teleport}.
  */
 import { onBeforeUpdate } from "#gwen/system";
-import { useEntityId } from "#gwen/actor";
+import { onDisable, useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";
 import type { KinematicBodyOptions, KinematicBodyHandle, Physics2DPose } from "../types/index";
 import { usePhysics2D } from "../composables";
@@ -77,6 +77,12 @@ export function useKinematicBody(options: KinematicBodyOptions<"2d"> = {}): Kine
   let _vx = 0;
   let _vy = 0;
   let _omega = 0;
+  // A pool release ends the life: the next acquire starts still. `onReset` may set a velocity again.
+  onDisable(() => {
+    _vx = 0;
+    _vy = 0;
+    _omega = 0;
+  });
 
   onBeforeUpdate((dt: number) => {
     if (!lifecycle.active) return;

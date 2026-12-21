@@ -86,6 +86,8 @@ Chaque acteur a besoin d'exactement un composable de corps :
 | `useKinematicBody(opts?)` | Piloté manuellement : se déplace sur commande, ne répond pas aux forces. Ascenseurs, portes coulissantes, plateformes mobiles. |
 | `useStaticBody()` | Ne bouge jamais : terrain, murs, structures immobiles. |
 
+Un corps démarre à la pose du nœud 3D de l'acteur, ou à son `initialPosition` et son `initialRotation` quand vous les donnez. Un `acquire` du pool le remet à la pose du nœud, et un corps `dynamic` ou `kinematic` réutilisé démarre à l'arrêt.
+
 ```ts
 // Caisse en chute 3D
 const CrateActor = defineActor(CratePrefab, () => {

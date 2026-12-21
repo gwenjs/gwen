@@ -2,6 +2,13 @@ import { describe, it, expect, afterEach } from "vitest";
 import { useStaticBody } from "../../src/composables/use-static-body.js";
 import { closeWorlds, openWorld } from "./g3-world";
 
+/** A fixed body starts at the pose of the actor's 3D node: here a new node at the origin. */
+const AT_NODE_ORIGIN = {
+  kind: "fixed",
+  initialPosition: { x: 0, y: 0, z: 0 },
+  initialRotation: { x: 0, y: 0, z: 0, w: 1 },
+};
+
 describe("useStaticBody", () => {
   afterEach(closeWorlds);
 
@@ -10,7 +17,7 @@ describe("useStaticBody", () => {
     const { id } = world.spawn(() => useStaticBody());
     const [call] = world.callsOf("createBody");
     expect(call?.entityId).toBe(id);
-    expect(call?.options).toEqual({ kind: "fixed" });
+    expect(call?.options).toEqual(AT_NODE_ORIGIN);
     expect(world.physics.hasBody(id)).toBe(true);
   });
 
@@ -47,7 +54,7 @@ describe("useStaticBody", () => {
     const created = world.callsOf("createBody");
     expect(created).toHaveLength(before + 1);
     expect(created[before]?.entityId).toBe(id);
-    expect(created[before]?.options).toEqual({ kind: "fixed" });
+    expect(created[before]?.options).toEqual(AT_NODE_ORIGIN);
     expect(world.physics.hasBody(id)).toBe(true);
     expect(handle.active).toBe(true);
   });

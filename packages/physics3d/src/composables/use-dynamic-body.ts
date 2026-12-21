@@ -8,6 +8,7 @@ import type { DynamicBodyOptions } from "@gwenjs/physics-core";
 import type { Vec3 } from "@gwenjs/math";
 import type { DynamicBodyHandle, Physics3DBodyOptions } from "../types/bodies";
 import { usePhysics3D } from "../composables";
+import { useBodyPose } from "./body-pose";
 
 /** Zero vector returned when body is inactive. Reused to avoid allocation. */
 const ZERO_VEC3: Vec3 = Object.freeze({ x: 0, y: 0, z: 0 });
@@ -59,9 +60,11 @@ export function useDynamicBody(options: DynamicBodyOptions<"3d"> = {}): DynamicB
   };
 
   let _handle: ReturnType<typeof physics.createBody>;
+  // Read by the pool callbacks only, after the body exists.
+  const startOptions = useBodyPose(physics, entityId, options, () => lifecycle.active);
   const lifecycle = new BodyLifecycle(
     () => {
-      _handle = physics.createBody(entityId, creationOptions);
+      _handle = physics.createBody(entityId, startOptions(creationOptions));
     },
     () => physics.removeBody(entityId),
   );
