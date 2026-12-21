@@ -28,6 +28,7 @@ const KERNEL = [
 
 /** Files that hand the engine to a sink, and the call that does it. */
 const HANDS: Record<string, RegExp> = {
+  "actor/runtime/actor-teardown.ts": /pushEngine\(/,
   "actor/runtime/define-actor.ts": /new GwenScope\(/,
   "actor/runtime/pool/define-actor-pool.ts": /emitActorEnable\(/,
   "actor/runtime/pool/release-callbacks.ts": /emitActorDisable\(/,
@@ -132,5 +133,16 @@ describe("ScopeEngine in core sources", () => {
     const codeLines = await loadCodeLines();
 
     expect(codeLines(read(POOL), false)).toBeLessThanOrEqual(POOL_CEILING);
+  });
+
+  it("names actor-teardown.ts with its pushEngine call", () => {
+    const source = (() => {
+      try {
+        return read("actor/runtime/actor-teardown.ts");
+      } catch {
+        return "";
+      }
+    })();
+    expect(source).toMatch(/\bScopeEngine\b[\s\S]*pushEngine\(/);
   });
 });

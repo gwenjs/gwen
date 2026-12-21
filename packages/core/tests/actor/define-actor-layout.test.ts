@@ -104,6 +104,10 @@ describe("define-actor layout", () => {
     );
   });
 
+  it("actor-teardown.ts holds its declarations once", () => {
+    expectHome("actor-teardown.ts", ["ActorCore", "createActorTeardown"]);
+  });
+
   it("actor-context.ts imports ActorContext as a type", () => {
     const source = read(path.join(runtime, "actor-context.ts"));
     expect(source).toContain('import type { ActorContext } from "./define-actor";');
