@@ -47,7 +47,6 @@
       "Physics2DLayerDefinition",
       "Physics2DPluginHooks",
       "Physics2DPose",
-      "Physics2DPrefabExtension",
       "Physics2DProvides",
       "Physics2DVelocity",
       "PhysicsColliderDef",

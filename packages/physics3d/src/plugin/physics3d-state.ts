@@ -8,7 +8,7 @@ import type { Physics3DSurface } from "./wasm-surface";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { Physics3DBodyHandle, Physics3DBodyState } from "../types/bodies";
 import type { Physics3DColliderOptions } from "../types/colliders";
-import type { SensorState, Physics3DPrefabExtension, CollisionContact } from "../types/events";
+import type { SensorState, CollisionContact } from "../types/events";
 import type { InternalCollisionEvent3D } from "./bridge";
 
 /**
@@ -49,7 +49,6 @@ export interface Physics3DPluginState {
   localSensorStates: Map<number, Map<number, SensorState>>;
 
   /** Per-entity collision callbacks: entity slot → onCollision callback. */
-  entityCollisionCallbacks: Map<number, NonNullable<Physics3DPrefabExtension["onCollision"]>>;
 
   /** Current frame contacts — rebuilt each frame in onUpdate. */
   currentFrameContacts: CollisionContact[];

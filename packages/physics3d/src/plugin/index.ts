@@ -9,7 +9,7 @@ import { asFullEngine, createEngineLocal, useEngine } from "#gwen/core";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 
 import type { Physics3DConfig } from "../types/config";
-import type { CollisionContact, Physics3DPrefabExtension } from "../types/events";
+import type { CollisionContact } from "../types/events";
 import type { Physics3DAPI } from "../types/api";
 
 import {
@@ -417,32 +417,17 @@ function makeAdapter(
     resolveSensorId(_slot: number, reportedId: number | undefined): number | undefined {
       return reportedId;
     },
-    onPrefab(entityId, extensions): void {
-      const ext = extensions?.physics3d as Physics3DPrefabExtension | undefined; // boundary: GwenPrefabExtensions is an open unknown index signature filled by user prefabs; physics3d adds no typed key
-      if (!ext?.body) return;
-      _createBody(entityId, ext.body);
-      if (ext.onCollision) {
-        ctx.entityCollisionCallbacks.set(entitySlot(entityId), ext.onCollision);
-      }
-    },
     onEntityDestroy(entityId): void {
       const slot = entitySlot(entityId);
       const handle = ctx.bodyByEntity.get(slot);
       const owner = handle?.entityId;
-      // Another live id already owns the slot. Leave its callbacks and body alone.
+      // Another live id already owns the slot. Leave its body alone.
       if (owner !== undefined && owner !== entityId) return;
-      ctx.entityCollisionCallbacks.delete(slot);
       ctx.activeSensors.delete(slot);
       if (owner === entityId) _removeBody(entityId);
     },
     onContacts(contacts: ReadonlyArray<CollisionContact>): void {
       ctx.currentFrameContacts = contacts;
-      for (const contact of contacts) {
-        const slotA = entitySlot(contact.entityA);
-        const slotB = entitySlot(contact.entityB);
-        ctx.entityCollisionCallbacks.get(slotA)?.(contact.entityA, contact.entityB, contact);
-        ctx.entityCollisionCallbacks.get(slotB)?.(contact.entityB, contact.entityA, contact);
-      }
     },
     dispose(): void {
       // A load still in flight can never land in this engine: end it with a typed error.
@@ -471,7 +456,6 @@ function makeAdapter(
       ctx.stateByEntity.clear();
       ctx.localColliders.clear();
       ctx.activeSensors.clear();
-      ctx.entityCollisionCallbacks.clear();
       ctx.currentFrameContacts = [];
       ctx.lastFrameEventCount = 0;
       ctx.previousLocalContactKeys.clear();

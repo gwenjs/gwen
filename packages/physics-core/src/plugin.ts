@@ -21,7 +21,7 @@ import type { CollisionContact, Dim } from "./types.js";
  * Builds a plugin that steps one {@link PhysicsAdapter} on the engine that installs it.
  *
  * `setup` calls `makeAdapter`, stores `api` under `serviceKey`, and registers
- * `prefab:instantiate`, `entity:destroy`, `engine:before-update` and `engine:update`
+ * `entity:destroy`, `engine:before-update` and `engine:update`
  * on that same engine. `beginFrame`, when the adapter has one, runs on every
  * `engine:before-update`. `step` runs only when `dt > 0`.
  * `engine:update` reads `eventView` only after a step ran in the same frame: no step, no
@@ -99,9 +99,6 @@ export function createPhysicsPlugin<
         const dropped = createDroppedPairs();
         let stepped = false;
         engine.provide(serviceKey, created.api);
-        engine.hooks.hook("prefab:instantiate", (entityId, extensions) => {
-          created.onPrefab?.(entityId, extensions);
-        });
         engine.hooks.hook("entity:destroy", (entityId) => {
           tracker.forget(entityId);
           dropped.forget(entityId);

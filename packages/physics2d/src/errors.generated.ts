@@ -12,8 +12,6 @@ export const Physics2DErrorCodes = {
   INVALID_COLLIDER: "PHYSICS2D:INVALID_COLLIDER",
   /** The active variant is not physics2d. An absent export of the 2D table is not this code: setup fails with `CORE:WASM_EXPORT_MISSING` and the message `Missing WASM exports:`. */
   WASM_VARIANT_MISMATCH: "PHYSICS2D:WASM_VARIANT_MISMATCH",
-  /** The prefab extension has no colliders array. */
-  INVALID_PREFAB_EXTENSION: "PHYSICS2D:INVALID_PREFAB_EXTENSION",
   /** positionComponent was omitted. */
   POSITION_COMPONENT_REQUIRED: "PHYSICS2D:POSITION_COMPONENT_REQUIRED",
   /** An export ran before physics_init. */

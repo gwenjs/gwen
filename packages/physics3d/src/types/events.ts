@@ -1,26 +1,7 @@
 import type { CollisionContact, SensorState } from "@gwenjs/physics-core";
 import type { EntityId } from "@gwenjs/schema";
-import type { Physics3DBodyOptions } from "./bodies";
 
 export type { CollisionContact, SensorState };
-
-// ─── Prefab extension ──────────────────────────────────────────────────────────
-
-/**
- * Extension schema for `definePrefab(components, { extensions: { physics3d: … } })`.
- *
- * When a prefab is instantiated, the Physics3D plugin reads this object and
- * automatically creates the rigid body and attaches all declared colliders.
- */
-export interface Physics3DPrefabExtension {
-  /** Body options for the prefab instance. */
-  body?: Physics3DBodyOptions;
-  /**
-   * Optional per-entity collision callback.
-   * Called during `engine:update` for every contact event involving this entity.
-   */
-  onCollision?: (entityA: EntityId, entityB: EntityId, contact: CollisionContact) => void;
-}
 
 // ─── Plugin hooks ──────────────────────────────────────────────────────────────
 

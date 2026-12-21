@@ -1,14 +1,13 @@
 /**
- * @file RFC-009 — GwenProvides, GwenRuntimeHooks and GwenPrefabExtensions
+ * @file RFC-009 — GwenProvides and GwenRuntimeHooks
  * augmentations for @gwenjs/physics2d.
  *
  * This file contains only TypeScript declaration merging — no runtime code.
  * Importing any symbol from `@gwenjs/physics2d` automatically augments
- * `@gwenjs/schema` with the physics service key, the runtime hooks and
- * the prefab extension.
+ * `@gwenjs/schema` with the physics service key and the runtime hooks.
  */
 
-import type { Physics2DAPI, Physics2DPluginHooks, Physics2DPrefabExtension } from "./types/index";
+import type { Physics2DAPI, Physics2DPluginHooks } from "./types/index";
 
 /**
  * Physics 2D service slot in the engine's provide/inject registry.
@@ -40,12 +39,4 @@ declare module "@gwenjs/schema" {
    * ```
    */
   interface GwenRuntimeHooks extends Physics2DPluginHooks {}
-
-  /**
-   * Physics 2D prefab extension — enables typed `extensions.physics2d` blocks
-   * inside `definePrefab(components, { extensions: { physics2d: { … } } })`.
-   */
-  interface GwenPrefabExtensions {
-    physics2d?: Physics2DPrefabExtension;
-  }
 }

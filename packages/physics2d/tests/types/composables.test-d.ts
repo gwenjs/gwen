@@ -26,7 +26,6 @@ import type {
   KinematicBodyOptions,
   Physics2DAPI,
   Physics2DConfig,
-  Physics2DPrefabExtension,
   QualityPreset,
   SensorState,
   StaticBodyHandle,
@@ -67,12 +66,6 @@ describe("physics2d composable inference", () => {
   it("initialAngle is not a kinematic option", () => {
     expectTypeOf<KinematicBodyOptions<"2d">>().not.toHaveProperty("initialAngle");
     expectTypeOf<KinematicBodyOptions<"2d">>().toHaveProperty("initialRotation");
-  });
-
-  it("Physics2DPrefabExtension initialLinearVelocity is Vec2 or undefined", () => {
-    expectTypeOf<Physics2DPrefabExtension["initialLinearVelocity"]>().toEqualTypeOf<
-      Vec2 | undefined
-    >();
   });
 
   it("addBoxCollider and addBallCollider take an EntityId", () => {

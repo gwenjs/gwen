@@ -77,17 +77,18 @@ import { createTilemapChunkOrchestrator } from "@gwenjs/physics2d/helpers/orches
 
 ## Recommended runtime pattern
 
-1. Declare physics in prefabs with `extensions.physics2d.colliders[]`.
+1. Declare physics in actors with `useDynamicBody`, `useStaticBody` or `useKinematicBody`, then `useBoxCollider` or `useSphereCollider`.
 2. Prefer `physics.getCollisionContacts()` in gameplay systems (EntityId-first).
 3. For one-entity filtering, use `getEntityCollisionContacts(physics, entityId)` from `@gwenjs/physics2d/helpers/contact`.
 4. Use `physics.getCollisionEventsBatch()` when raw slot-level diagnostics are needed.
 5. Use tilemap chunk helpers for large maps; patch chunks incrementally.
 
-## Prefab example (vNext)
+## Actor example
 
 ```ts
 import { defineComponent, Types } from "@gwenjs/core";
-import { definePrefab } from "@gwenjs/core/actor";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider, useDynamicBody } from "@gwenjs/physics2d";
 
 const Position = defineComponent({
   name: "BulletPosition",
@@ -95,15 +96,14 @@ const Position = defineComponent({
   defaults: { x: 0, y: 0 },
 });
 
-export const BulletPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }], {
-  extensions: {
-    physics2d: {
-      bodyType: "dynamic",
-      ccdEnabled: true,
-      colliders: [{ shape: "ball", radius: 4 }],
-    },
+export const Bullet = defineActor(
+  definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]),
+  () => {
+    useDynamicBody({ ccdEnabled: true });
+    useBoxCollider({ w: 8, h: 8 });
+    return {};
   },
-});
+);
 ```
 
 ## Documentation index
@@ -122,7 +122,7 @@ export const BulletPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 
 
 Values: `BODY_KIND_CODE`, `Physics2DErrorCodes`, `Physics2DPlugin`, `Physics2DStaleBodyHandleError`, `QUALITY_PRESET_CODE`, `SENSOR_ID_FOOT`, `buildTilemapPhysicsChunks`, `createPhysicsKinematicSyncSystem`, `createPlatformerGroundedSystem`, `defineLayers`, `onContact`, `onSensorEnter`, `onSensorExit`, `patchTilemapPhysicsChunk`, `useBoxCollider`, `useCapsuleCollider`, `useCollider`, `useDynamicBody`, `useKinematicBody`, `usePhysics2D`, `useRigidBody`, `useShape`, `useSphereCollider`, `useStaticBody`
 
-Types: `BodyKind`, `BoxColliderHandle`, `BoxColliderOptions`, `CapsuleColliderHandle`, `CapsuleColliderOptions`, `ColliderOptions`, `CollisionContact`, `CollisionEvent`, `CollisionEventsBatch`, `DynamicBodyHandle`, `DynamicBodyOptions`, `InternalCollisionEventsBatch`, `KinematicBodyHandle`, `KinematicBodyOptions`, `Physics2DAPI`, `Physics2DConfig`, `Physics2DErrorCode`, `Physics2DLayerDefinition`, `Physics2DPluginHooks`, `Physics2DPose`, `Physics2DPrefabExtension`, `Physics2DProvides`, `Physics2DVelocity`, `PhysicsColliderDef`, `PhysicsColliderShape`, `PhysicsKinematicSyncSystemOptions`, `PlatformerGroundedSystemOptions`, `QualityPreset`, `SensorState`, `ShapeOptions`, `SphereColliderHandle`, `SphereColliderOptions`, `StaticBodyHandle`, `StaticBodyOptions`, `TilemapPhysicsChunkMap`
+Types: `BodyKind`, `BoxColliderHandle`, `BoxColliderOptions`, `CapsuleColliderHandle`, `CapsuleColliderOptions`, `ColliderOptions`, `CollisionContact`, `CollisionEvent`, `CollisionEventsBatch`, `DynamicBodyHandle`, `DynamicBodyOptions`, `InternalCollisionEventsBatch`, `KinematicBodyHandle`, `KinematicBodyOptions`, `Physics2DAPI`, `Physics2DConfig`, `Physics2DErrorCode`, `Physics2DLayerDefinition`, `Physics2DPluginHooks`, `Physics2DPose`, `Physics2DProvides`, `Physics2DVelocity`, `PhysicsColliderDef`, `PhysicsColliderShape`, `PhysicsKinematicSyncSystemOptions`, `PlatformerGroundedSystemOptions`, `QualityPreset`, `SensorState`, `ShapeOptions`, `SphereColliderHandle`, `SphereColliderOptions`, `StaticBodyHandle`, `StaticBodyOptions`, `TilemapPhysicsChunkMap`
 
 <!-- readme-exports:end -->
 

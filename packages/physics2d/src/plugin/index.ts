@@ -26,7 +26,6 @@ import type {
   BodyKind,
   Physics2DConfig,
   Physics2DAPI,
-  Physics2DPrefabExtension,
   CollisionContact,
   InternalCollisionEventsBatch,
 } from "../types/index";
@@ -102,7 +101,6 @@ export type {
   CollisionContact,
   ColliderOptions,
   BodyKind,
-  Physics2DPrefabExtension,
   Physics2DPluginHooks,
   PhysicsColliderDef,
   QualityPreset,
@@ -133,17 +131,6 @@ function layerError(code: string, what: string): never {
         : {}),
     },
   );
-}
-
-function processSensorId(
-  activeSensors: Map<number, Set<number>>,
-  slot: number,
-  reportedId?: number,
-): number | undefined {
-  const entitySensors = activeSensors.get(slot);
-  if (!entitySensors) return reportedId;
-  if (reportedId !== undefined) return entitySensors.has(reportedId) ? reportedId : undefined;
-  return entitySensors.size === 1 ? entitySensors.values().next().value : undefined;
 }
 
 // ─── Plugin implementation ───────────────────────────────────────────────────
@@ -179,8 +166,6 @@ function makeAdapter(
   // p59-state-start
   const p2States = createEngineLocal<P2State>(() => ({
     loadedTilemapChunks: new Map(),
-    activeSensors: new Map(),
-    entityCollisionCallbacks: new Map(),
     ownerBySlot: new Map(),
     ownerByHandle: new Map(),
     kindBySlot: new Map(),
@@ -498,67 +483,15 @@ function makeAdapter(
       return packedEvents;
     },
     resolveEntity: (slot) => resolveOwner(st, slot),
-    resolveSensorId(slot: number, reportedId: number | undefined): number | undefined {
-      return processSensorId(st.activeSensors, slot, reportedId);
-    },
-    onPrefab(entityId, extensions): void {
-      const ext = extensions?.physics2d;
-      if (!ext) return;
-
-      const slot = entityIndex(entityId);
-
-      api.addRigidBody(entityId, ext.bodyType ?? "dynamic", undefined, undefined, {
-        ...(ext.mass !== undefined ? { mass: ext.mass } : {}),
-        ...(ext.gravityScale !== undefined ? { gravityScale: ext.gravityScale } : {}),
-        ...(ext.linearDamping !== undefined ? { linearDamping: ext.linearDamping } : {}),
-        ...(ext.angularDamping !== undefined ? { angularDamping: ext.angularDamping } : {}),
-        ...(ext.initialLinearVelocity
-          ? {
-              initialVelocity: {
-                vx: ext.initialLinearVelocity.x,
-                vy: ext.initialLinearVelocity.y,
-              },
-            }
-          : {}),
-        ...(ext.ccdEnabled !== undefined ? { ccdEnabled: ext.ccdEnabled } : {}),
-        ...(ext.additionalSolverIterations !== undefined
-          ? { additionalSolverIterations: ext.additionalSolverIterations }
-          : {}),
-      });
-
-      if (Array.isArray(ext.colliders)) {
-        const sensors = new Set<number>();
-        for (const [idx, collider] of ext.colliders.entries()) {
-          const colliderId = collider.colliderId ?? idx;
-          addPrefabCollider(api, entityId, collider, layerRegistry, colliderId, 0);
-          if (collider.isSensor) sensors.add(colliderId);
-        }
-        if (sensors.size > 0) st.activeSensors.set(slot, sensors);
-      } else {
-        throw new GwenError(
-          Physics2DErrorCodes.INVALID_PREFAB_EXTENSION,
-          "Prefab extension must declare extensions.physics2d.colliders in v2.",
-        );
-      }
-
-      if (ext.onCollision) st.entityCollisionCallbacks.set(slot, ext.onCollision);
+    resolveSensorId(_slot: number, reportedId: number | undefined): number | undefined {
+      return reportedId;
     },
     onEntityDestroy(entityId): void {
       const slot = entityIndex(entityId);
       const owner = st.ownerBySlot.get(slot);
-      // Another live id already owns the slot. Leave its callbacks and body alone.
+      // Another live id already owns the slot. Leave its body alone.
       if (owner !== undefined && owner !== entityId) return;
-      st.entityCollisionCallbacks.delete(slot);
-      st.activeSensors.delete(slot);
       if (owner === entityId) st.physicsService?.removeBody(entityId);
-    },
-    onContacts(contacts): void {
-      for (const contact of contacts) {
-        const slotA = entityIndex(contact.entityA);
-        const slotB = entityIndex(contact.entityB);
-        st.entityCollisionCallbacks.get(slotA)?.(contact.entityA, contact.entityB, contact);
-        st.entityCollisionCallbacks.get(slotB)?.(contact.entityB, contact.entityA, contact);
-      }
     },
     dispose(): void {
       clearEngineContacts(host);
@@ -571,8 +504,6 @@ function makeAdapter(
         state.collisionEvents = null;
         state.physicsService = null;
         state.currentEngine = null;
-        state.entityCollisionCallbacks.clear();
-        state.activeSensors.clear();
         state.ownerBySlot.clear();
         state.ownerByHandle.clear();
         state.kindBySlot.clear();

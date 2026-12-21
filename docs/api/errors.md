@@ -474,10 +474,6 @@ Cause. A prefab collider lacks radius, size, or a known shape. Fix. Pass those f
 
 Cause. The active variant is not physics2d. An absent export of the 2D table is not this code: setup fails with `CORE:WASM_EXPORT_MISSING` and the message `Missing WASM exports:`. Fix. Pass variant physics2d.
 
-### PHYSICS2D:INVALID_PREFAB_EXTENSION {#physics2d-invalid-prefab-extension}
-
-Cause. The prefab extension has no colliders array. Fix. Set extensions.physics2d.colliders.
-
 ### PHYSICS2D:POSITION_COMPONENT_REQUIRED {#physics2d-position-component-required}
 
 Cause. positionComponent was omitted. Fix. Pass it to createPhysicsKinematicSyncSystem.

@@ -25,12 +25,7 @@ export type {
   Physics3DBodySnapshot,
 } from "./types/bodies";
 export type { Physics3DColliderOptions } from "./types/colliders";
-export type {
-  CollisionContact,
-  SensorState,
-  Physics3DPrefabExtension,
-  Physics3DPluginHooks,
-} from "./types/events";
+export type { CollisionContact, SensorState, Physics3DPluginHooks } from "./types/events";
 export type { PathWaypoint3D } from "./types/joints";
 export type { Physics3DAPI } from "./types/api";
 
