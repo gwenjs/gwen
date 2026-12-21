@@ -52,12 +52,8 @@ describe("P-58-0 physics determinism", () => {
       const kinematic = engine.createEntity();
       physics.addRigidBody(kinematic, "kinematic", 2, 1);
       const sensor = engine.createEntity();
-      await engine.hooks.callHook("prefab:instantiate", sensor, {
-        physics2d: {
-          bodyType: "fixed",
-          colliders: [{ shape: "box", hw: 0.5, hh: 0.5, isSensor: true, colliderId: 1 }],
-        },
-      });
+      physics.addRigidBody(sensor, "fixed");
+      physics.addBoxCollider(sensor, 0.5, 0.5, { friction: 0, isSensor: true, colliderId: 1 });
       const slot = unpackEntityId(kinematic).index;
       for (let step = 0; step < STEPS; step += 1) {
         physics.bulkStepKinematics(

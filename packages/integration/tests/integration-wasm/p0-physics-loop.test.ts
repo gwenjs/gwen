@@ -4,7 +4,7 @@ import { Types, type EntityId } from "@gwenjs/schema";
 import { defineComponent } from "#gwen/core";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "@gwenjs/physics3d";
-import { Physics3DPlugin } from "@gwenjs/physics3d";
+import { Physics3DPlugin, onContact } from "@gwenjs/physics3d";
 import { createPhysicsKinematicSyncSystem as createKinematicSync3D } from "@gwenjs/physics3d";
 import type { Physics3DAPI, Physics3DBodyState, Physics3DColliderOptions } from "@gwenjs/physics3d";
 import type { Physics2DAPI } from "@gwenjs/physics2d";
@@ -78,7 +78,7 @@ describe("P0 physics loop", () => {
       let hits = 0;
       const left = engine.createEntity();
       const right = engine.createEntity();
-      await instantiate(engine, left, {
+      instantiate(engine, left, {
         body: {
           kind: "dynamic",
           initialPosition: { x: 0, y: 0, z: 0 },
@@ -88,7 +88,7 @@ describe("P0 physics loop", () => {
           hits += 1;
         },
       });
-      await instantiate(engine, right, {
+      instantiate(engine, right, {
         body: {
           kind: "dynamic",
           initialPosition: { x: 0.2, y: 0, z: 0 },
@@ -118,7 +118,7 @@ describe("P0 physics loop", () => {
       let hits = 0;
       const left = engine.createEntity();
       const right = engine.createEntity();
-      await instantiate(engine, left, {
+      instantiate(engine, left, {
         body: {
           kind: "dynamic",
           initialPosition: { x: 0, y: 0, z: 0 },
@@ -128,7 +128,7 @@ describe("P0 physics loop", () => {
           hits += 1;
         },
       });
-      await instantiate(engine, right, {
+      instantiate(engine, right, {
         body: {
           kind: "dynamic",
           initialPosition: { x: 0.2, y: 0, z: 0 },
@@ -146,7 +146,7 @@ describe("P0 physics loop", () => {
       const hitsBeforeGrow = hits;
       const againLeft = engine.createEntity();
       const againRight = engine.createEntity();
-      await instantiate(engine, againLeft, {
+      instantiate(engine, againLeft, {
         body: {
           kind: "dynamic",
           initialPosition: { x: 5, y: 0, z: 0 },
@@ -156,7 +156,7 @@ describe("P0 physics loop", () => {
           hits += 1;
         },
       });
-      await instantiate(engine, againRight, {
+      instantiate(engine, againRight, {
         body: {
           kind: "dynamic",
           initialPosition: { x: 5.2, y: 0, z: 0 },
@@ -348,7 +348,7 @@ describe("P0 physics loop", () => {
       let hits = 0;
       const left = engine.createEntity();
       const right = engine.createEntity();
-      await instantiate(engine, left, {
+      instantiate(engine, left, {
         body: {
           kind: "dynamic",
           initialPosition: { x: 0, y: 0, z: 0 },
@@ -358,7 +358,7 @@ describe("P0 physics loop", () => {
           hits += 1;
         },
       });
-      await instantiate(engine, right, {
+      instantiate(engine, right, {
         body: {
           kind: "dynamic",
           initialPosition: { x: 0.2, y: 0, z: 0 },
@@ -482,17 +482,20 @@ describe("P0 physics loop", () => {
   });
 });
 
-async function instantiate(
+/** Build the body with the physics3d service; `onCollision` listens through `onContact`. */
+function instantiate(
   engine: Awaited<ReturnType<typeof createRealEngine>>["engine"],
   entityId: EntityId,
   physics3d: {
     readonly body: {
       readonly kind: "dynamic";
       readonly initialPosition: { readonly x: number; readonly y: number; readonly z: number };
-      readonly colliders: readonly Physics3DColliderOptions[];
+      readonly colliders: Physics3DColliderOptions[];
     };
     readonly onCollision?: () => void;
   },
-): Promise<void> {
-  await engine.hooks.callHook("prefab:instantiate", entityId, { physics3d });
+): void {
+  engine.inject("physics3d").createBody(entityId, physics3d.body);
+  const onCollision = physics3d.onCollision;
+  if (onCollision !== undefined) engine.run(() => onContact(onCollision, entityId));
 }

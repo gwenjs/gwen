@@ -2,7 +2,7 @@
  * `layout.dispose()` frees the physics bodies of the entities it placed, as a normal destroy does,
  * so a second `load()` into the same slots succeeds. The same destroy drops those ids from
  * `createLiveQuery([])` before the first `entity:destroy` hook runs. Every case runs on the real `gwen-core` WASM
- * through `createRealEngine`, with real layouts, prefabs with physics extensions, and actors.
+ * through `createRealEngine`, with real layouts, prefabs given bodies by the physics service, and actors.
  */
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -39,22 +39,25 @@ const Marker = defineComponent({
   defaults: { v: 0 },
 });
 
-/** A prefab (no actor) whose entity gets a dynamic 2D body from the physics2d extension. */
-const Ball2D = definePrefab([{ def: Marker, defaults: { v: 0 } }], {
-  extensions: { physics2d: { bodyType: "dynamic", colliders: [{ shape: "ball", radius: 8 }] } },
-});
+/** A prefab (no actor). {@link addBall} gives its entity a dynamic 2D body. */
+const Ball2D = definePrefab([{ def: Marker, defaults: { v: 0 } }]);
 
-/** The 3D twin of {@link Ball2D}. */
-const Box3D = definePrefab([{ def: Marker, defaults: { v: 0 } }], {
-  extensions: {
-    physics3d: {
-      body: {
-        kind: "dynamic",
-        colliders: [{ shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 }, colliderId: 0 }],
-      },
-    },
-  },
-});
+/** The 3D twin of {@link Ball2D}. {@link addBox} gives its entity a dynamic 3D body. */
+const Box3D = definePrefab([{ def: Marker, defaults: { v: 0 } }]);
+
+/** A dynamic body with a ball collider, at the pose of the entity's transform. */
+function addBall(physics: Physics2DAPI, id: EntityId): void {
+  physics.addRigidBody(id, "dynamic");
+  physics.addBallCollider(id, 8, { friction: 0 });
+}
+
+/** A dynamic body with a box collider. */
+function addBox(physics: Physics3DAPI, id: EntityId): void {
+  physics.createBody(id, {
+    kind: "dynamic",
+    colliders: [{ shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 }, colliderId: 0 }],
+  });
+}
 
 interface World<Api> {
   readonly handle: RealEngineHandle;
@@ -162,6 +165,16 @@ function idOf(handle: PlaceHandle<unknown> | undefined): EntityId {
   return handle.entityId;
 }
 
+/** Load a 2D level, then give each placed entity its body. */
+async function load2D(
+  world: World<Physics2DAPI>,
+  layout: LayoutHandle<{ far: PlaceHandle<unknown>; near: PlaceHandle<unknown> }>,
+): Promise<void> {
+  await layout.load();
+  addBall(world.physics, idOf(layout.refs.far));
+  addBall(world.physics, idOf(layout.refs.near));
+}
+
 /** The two prefab entities of a 2D level, at [300, 100] and [50, 20]. */
 const level2D = defineLayout(() => ({
   far: placePrefab(Ball2D, { at: [300, 100] }),
@@ -185,7 +198,7 @@ describe("layout.dispose and the physics2d bodies of the entities it placed", ()
   it("dispose frees the body of every placed prefab entity", async () => {
     const world = await openWorld2D();
     const layout = useIn(world, level2D);
-    await layout.load();
+    await load2D(world, layout);
     const ids = [idOf(layout.refs.far), idOf(layout.refs.near)];
     expect(ids.map((id) => world.physics.hasBody(id))).toEqual([true, true]);
     await layout.dispose();
@@ -195,9 +208,9 @@ describe("layout.dispose and the physics2d bodies of the entities it placed", ()
   it("a load after dispose reuses the slots, raises no error and places the bodies at their pose", async () => {
     const world = await openWorld2D();
     const layout = useIn(world, level2D);
-    await layout.load();
+    await load2D(world, layout);
     await layout.dispose();
-    await layout.load();
+    await load2D(world, layout);
     const far = world.physics.getPosition(idOf(layout.refs.far));
     const near = world.physics.getPosition(idOf(layout.refs.near));
     expect(world.errors).toEqual([]);
@@ -208,10 +221,10 @@ describe("layout.dispose and the physics2d bodies of the entities it placed", ()
     const world = await openWorld2D();
     const layout = useIn(world, level2D);
     for (let cycle = 0; cycle < 2; cycle += 1) {
-      await layout.load();
+      await load2D(world, layout);
       await layout.dispose();
     }
-    await layout.load();
+    await load2D(world, layout);
     const far = world.physics.getPosition(idOf(layout.refs.far));
     expect(world.errors).toEqual([]);
     expect([far?.x, far?.y]).toEqual([300, 100]);
@@ -222,8 +235,8 @@ describe("layout.dispose and the physics2d bodies of the entities it placed", ()
     const second = await openWorld2D();
     const onFirst = useIn(first, level2D);
     const onSecond = useIn(second, level2D);
-    await onFirst.load();
-    await onSecond.load();
+    await load2D(first, onFirst);
+    await load2D(second, onSecond);
     const firstIds = [idOf(onFirst.refs.far), idOf(onFirst.refs.near)];
     const secondIds = [idOf(onSecond.refs.far), idOf(onSecond.refs.near)];
     await onFirst.dispose();
@@ -241,7 +254,7 @@ describe("layout.dispose and the physics2d bodies of the entities it placed", ()
     const destroyed: EntityId[] = [];
     world.handle.engine.hooks.hook("entity:destroy", (id) => void destroyed.push(id));
     const layout = useIn(world, level2D);
-    await layout.load();
+    await load2D(world, layout);
     const far = idOf(layout.refs.far);
     const near = idOf(layout.refs.near);
     world.handle.engine.destroyEntity(far);
@@ -266,6 +279,7 @@ describe("layout.dispose and the physics2d bodies of the entities it placed", ()
       })),
     );
     await layout.load();
+    addBall(world.physics, idOf(layout.refs.ball));
     const placed = [idOf(layout.refs.crate), idOf(layout.refs.ball), idOf(layout.refs.group)];
     await layout.dispose();
     expect(destroyed.slice().sort(byId)).toEqual(placed.slice().sort(byId));
@@ -274,7 +288,7 @@ describe("layout.dispose and the physics2d bodies of the entities it placed", ()
   it("a layout dispose drops the freed ids from a live query, inside the destroy hook and after", async () => {
     const world = await openWorld2D();
     const layout = useIn(world, level2D);
-    await layout.load();
+    await load2D(world, layout);
     const freed = [idOf(layout.refs.far), idOf(layout.refs.near)];
     const query = world.handle.engine.createLiveQuery([]);
     const primed = liveIds(query);
@@ -294,7 +308,7 @@ describe("layout.dispose and the physics2d bodies of the entities it placed", ()
   it("an entity:destroy handler during layout dispose keeps a spawned 2D body at its placed position", async () => {
     const world = await openWorld2D();
     const layout = useIn(world, level2D);
-    await layout.load();
+    await load2D(world, layout);
     const freed = [idOf(layout.refs.far), idOf(layout.refs.near)];
     let ran = 0;
     let spawned: EntityId | undefined;
@@ -303,6 +317,7 @@ describe("layout.dispose and the physics2d bodies of the entities it placed", ()
       ran += 1;
       if (ran !== freed.length) return;
       spawned = world.handle.engine.run(() => usePrefab(Ball2D).spawn());
+      addBall(world.physics, spawned);
       world.physics.teleportBody(spawned, 40, 70);
     });
     await layout.dispose();
@@ -325,6 +340,8 @@ describe("layout.dispose and the physics3d bodies of the entities it placed", ()
     const world = await openWorld3D();
     const layout = useIn(world, level3D);
     await layout.load();
+    addBox(world.physics, idOf(layout.refs.far));
+    addBox(world.physics, idOf(layout.refs.near));
     const ids = [idOf(layout.refs.far), idOf(layout.refs.near)];
     expect([world.physics.getBodyCount(), ids.map((id) => world.physics.hasBody(id))]).toEqual([
       2,

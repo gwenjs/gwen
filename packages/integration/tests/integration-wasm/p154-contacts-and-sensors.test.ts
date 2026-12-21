@@ -125,6 +125,7 @@ describe("physics2d contact payload", () => {
     try {
       const { engine, advance } = handle;
       await engine.use(Physics2DPlugin({ gravity: { x: 0, y: 0 } }));
+      const physics = engine.inject("physics2d");
       const contacts: boolean[] = [];
       const sensors: EntityId[] = [];
       const sensor = engine.createEntity();
@@ -137,20 +138,10 @@ describe("physics2d contact payload", () => {
           sensors.push(id);
         });
       });
-      await engine.hooks.callHook("prefab:instantiate", sensor, {
-        physics2d: {
-          bodyType: "dynamic" as const,
-          gravityScale: 0,
-          colliders: [{ shape: "box" as const, hw: 16, hh: 16, isSensor: true, colliderId: 0 }],
-        },
-      });
-      await engine.hooks.callHook("prefab:instantiate", visitor, {
-        physics2d: {
-          bodyType: "dynamic" as const,
-          gravityScale: 0,
-          colliders: [{ shape: "box" as const, hw: 16, hh: 16 }],
-        },
-      });
+      physics.addRigidBody(sensor, "dynamic", undefined, undefined, { gravityScale: 0 });
+      physics.addBoxCollider(sensor, 16, 16, { friction: 0, isSensor: true, colliderId: 0 });
+      physics.addRigidBody(visitor, "dynamic", undefined, undefined, { gravityScale: 0 });
+      physics.addBoxCollider(visitor, 16, 16, { friction: 0, colliderId: 0 });
       await advance(5, 1 / 60);
       expect(contacts).toContain(true);
       expect(sensors).toContain(sensor);
@@ -176,14 +167,13 @@ describe("sensor callbacks survive the other entity", () => {
       await engine.use(Actor._plugin);
       const idA = engine.run(() => Actor._plugin.spawn());
       const idB = engine.run(() => Actor._plugin.spawn());
-      const sensor = {
-        physics2d: {
-          bodyType: "fixed" as const,
-          colliders: [{ shape: "box" as const, hw: 0.5, hh: 0.5, isSensor: true, colliderId: 0 }],
-        },
+      const physics = engine.inject("physics2d");
+      const sensor = (id: EntityId): void => {
+        physics.addRigidBody(id, "fixed");
+        physics.addBoxCollider(id, 0.5, 0.5, { friction: 0, isSensor: true, colliderId: 0 });
       };
-      await engine.hooks.callHook("prefab:instantiate", idA, sensor);
-      await engine.hooks.callHook("prefab:instantiate", idB, sensor);
+      sensor(idA);
+      sensor(idB);
       engine.destroyEntity(idA);
       engine.run(() => {
         dispatchSensor2d(0, idB);
@@ -246,13 +236,9 @@ describe("sensor callbacks survive the other entity", () => {
       });
       await engine.use(Actor._plugin);
       const idA = engine.run(() => Actor._plugin.spawn());
-      const sensor = {
-        physics2d: {
-          bodyType: "fixed" as const,
-          colliders: [{ shape: "box" as const, hw: 0.5, hh: 0.5, isSensor: true, colliderId: 0 }],
-        },
-      };
-      await engine.hooks.callHook("prefab:instantiate", idA, sensor);
+      const physics = engine.inject("physics2d");
+      physics.addRigidBody(idA, "fixed");
+      physics.addBoxCollider(idA, 0.5, 0.5, { friction: 0, isSensor: true, colliderId: 0 });
       engine.run(() => {
         dispatchSensor2d(0, idA);
       });
