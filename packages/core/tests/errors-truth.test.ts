@@ -76,7 +76,35 @@ describe("error codes match what can be emitted", () => {
       }
     }
   });
-  it("the scene router codes are gone and each page has 274 anchors", () => {
+  it("the three P3 spawn codes have a heading, Cause and Fix in both pages", () => {
+    for (const name of [
+      "ACTOR_SPAWN_AFTER_SCOPE_END",
+      "PREFAB_SET_UNKNOWN_COMPONENT",
+      "PREFAB_INIT_ASYNC",
+    ]) {
+      const anchor = `core-${name.toLowerCase().replaceAll("_", "-")}`;
+      for (const rel of PAGES) {
+        const body = section(readText(rel), anchor);
+        expect(body, `${rel} ${name}`).toContain(`### CORE:${name} {#${anchor}}`);
+        expect(body, `${rel} ${name}`).toContain("Cause. ");
+        expect(body, `${rel} ${name}`).toContain("Fix. ");
+      }
+    }
+  });
+  it("the pool sentence of ACTOR_SPAWN_AFTER_SCOPE_END is in both pages", () => {
+    const sentences = [
+      ["docs/api/errors.md", "For a pool, the refusal comes only when no owner scope is live."],
+      [
+        "docs/fr/api/errors.md",
+        "Pour un pool, le refus ne vient que lorsqu'aucune portée propriétaire n'est vivante.",
+      ],
+    ] as const;
+    for (const [rel, sentence] of sentences) {
+      const body = section(readText(rel), "core-actor-spawn-after-scope-end");
+      expect(body, rel).toContain(sentence);
+    }
+  });
+  it("the scene router codes are gone and each page has 277 anchors", () => {
     const schemaValues = Object.values(schema).filter((value) => typeof value === "object");
     for (const rel of PAGES) {
       const page = readText(rel);
@@ -84,8 +112,8 @@ describe("error codes match what can be emitted", () => {
         expect(page.includes(code), `${rel} ${code}`).toBe(false);
         expect(page.includes(`{#${anchor}}`), `${rel} ${anchor}`).toBe(false);
       }
-      // The measured count is 274: 271 before the two frame-loop rows, 272 before the vite row VITE:HMR_ROUTER_CHANGED left, 273 before SCENE_SPAWN_IN_FACTORY.
-      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(274);
+      // The measured count is 277: 271 before the two frame-loop rows, 272 before the vite row VITE:HMR_ROUTER_CHANGED left, 273 before SCENE_SPAWN_IN_FACTORY, 274 before the three P3 spawn rows.
+      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(277);
       const lines = page.split("\n");
       expect(lines.includes("## @gwenjs/schema"), rel).toBe(false);
       const kitEnd = lines.indexOf("<!-- errors-table:end KIT -->");

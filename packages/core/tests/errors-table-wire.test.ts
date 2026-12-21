@@ -5,6 +5,7 @@ import { GwenContextErrorCodes } from "@gwenjs/kit";
 import { GWEN_INTROSPECTION_ERROR_CODES } from "@gwenjs/schema";
 import { describe, expect, it } from "vitest";
 import * as generated from "../src/errors.generated.js";
+import * as index from "../src/index.js";
 import { ActorErrorCodes, CoreErrorCodes } from "../src/index.js";
 
 const TABLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../errors.table.json");
@@ -38,7 +39,7 @@ describe("core error codes wired to errors.generated.ts", () => {
     expect(ActorErrorCodes).toBe(generated.ActorErrorCodes);
   });
 
-  it("CoreErrorCodes and ActorErrorCodes keep the 76 and 4 pinned pairs", () => {
+  it("CoreErrorCodes and ActorErrorCodes keep the 76 and 5 pinned pairs", () => {
     expect(CoreErrorCodes).toBe(generated.CoreErrorCodes);
     expect(ActorErrorCodes).toBe(generated.ActorErrorCodes);
     const table = tableCodes();
@@ -50,6 +51,36 @@ describe("core error codes wired to errors.generated.ts", () => {
     for (const [key, value] of Object.entries(ActorErrorCodes)) {
       expect(value).toBe(`CORE:ACTOR_${key}`);
     }
+  });
+
+  it("ActorErrorCodes holds the 5 pinned pairs with SPAWN_AFTER_SCOPE_END", () => {
+    expect(Object.keys(ActorErrorCodes)).toHaveLength(5);
+    expect(ActorErrorCodes.SPAWN_AFTER_SCOPE_END).toBe("CORE:ACTOR_SPAWN_AFTER_SCOPE_END");
+    expect(tableCodes()).toContain("CORE:ACTOR_SPAWN_AFTER_SCOPE_END");
+  });
+
+  it("SpawnErrorCodes holds exactly the two prefab codes and stays out of schema and index", () => {
+    const spawn: unknown = Reflect.get(generated, "SpawnErrorCodes");
+    expect(typeof spawn).toBe("object");
+    if (typeof spawn !== "object" || spawn === null) return;
+    expect(Object.keys(spawn).sort()).toEqual([
+      "PREFAB_INIT_ASYNC",
+      "PREFAB_SET_UNKNOWN_COMPONENT",
+    ]);
+    const table = tableCodes();
+    for (const [key, value] of Object.entries(spawn)) {
+      expect(value).toBe(`CORE:${key}`);
+      expect(table).toContain(value);
+    }
+    expect(table.filter((code) => code.startsWith("CORE:SPAWN_POSE_"))).toEqual([]);
+    for (const name of [
+      "ACTOR_SPAWN_AFTER_SCOPE_END",
+      "PREFAB_SET_UNKNOWN_COMPONENT",
+      "PREFAB_INIT_ASYNC",
+    ]) {
+      expect(Object.keys(CoreErrorCodes)).not.toContain(name);
+    }
+    expect(Object.keys(index)).not.toContain("SpawnErrorCodes");
   });
 
   it("the kit and schema values still equal kit and schema constants", () => {
