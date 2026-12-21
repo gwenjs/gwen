@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { startScenes } from "../../src/bootstrap.js";
 import { defineActor, defineActorPool, definePrefab, useActorPool } from "../../src/actor/index.js";
 import { useHook } from "../../src/index.js";
-import { defineScene } from "../../src/scene-entry.js";
+import { defineScene, onEnter } from "../../src/scene-entry.js";
 import { stubValue } from "../helpers/stub-component";
 import { boot, manifestOf, navigatorOf, stopEngines } from "./support/scene-nav-harness.js";
 
@@ -52,7 +52,7 @@ async function bornUnderModal() {
   const Pause = defineScene(
     "Pause",
     () => {
-      hand.acquire();
+      onEnter(() => hand.acquire());
     },
     { overlay: "modal" },
   );

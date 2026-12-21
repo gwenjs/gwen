@@ -11,7 +11,7 @@ import {
   useActor,
   useActorPool,
 } from "../../src/actor/index.js";
-import { defineScene } from "../../src/scene-entry.js";
+import { defineScene, onEnter } from "../../src/scene-entry.js";
 import { stubValue } from "../helpers/stub-component";
 import { boot, manifestOf, navigatorOf, stopEngines } from "./support/scene-nav-harness.js";
 
@@ -69,12 +69,13 @@ describe("scene cover late scopes", () => {
     await engine.use(UnitPool.plugin);
     const Level = defineScene("Level", () => {
       const pool = useActorPool(UnitPool);
-      pool.release(pool.acquire());
+      onEnter(() => pool.release(pool.acquire()));
     });
     const Pause = defineScene(
       "Pause",
       () => {
-        useActorPool(UnitPool).acquire();
+        const pool = useActorPool(UnitPool);
+        onEnter(() => void pool.acquire());
       },
       { overlay: "modal" },
     );

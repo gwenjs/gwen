@@ -151,12 +151,13 @@ describe("keepAlive dormancy", () => {
       "Town",
       () => {
         const pool: ActorPool<void, unknown> = useActorPool(UnitPool);
-        const slot = pool.acquire();
-        ids.slot.push(slot);
-        pool.release(slot);
         const thing = useActor(Thing);
         onEnter((_params, info) => {
-          if (info?.fresh === true) ids.live.push(thing.spawn());
+          if (info?.fresh !== true) return;
+          const slot = pool.acquire();
+          ids.slot.push(slot);
+          pool.release(slot);
+          ids.live.push(thing.spawn());
         });
       },
       { keepAlive: true },

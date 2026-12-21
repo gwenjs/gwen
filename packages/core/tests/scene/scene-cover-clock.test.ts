@@ -125,12 +125,13 @@ describe("scene cover clock", () => {
     await engine.use(UnitPool.plugin);
     const Level = defineScene("Level", () => {
       const pool = useActorPool(UnitPool);
-      pool.release(pool.acquire());
+      onEnter(() => pool.release(pool.acquire()));
     });
     const Pause = defineScene(
       "Pause",
       () => {
-        useActorPool(UnitPool).acquire();
+        const pool = useActorPool(UnitPool);
+        onEnter(() => void pool.acquire());
       },
       { overlay: "modal" },
     );
@@ -178,8 +179,10 @@ describe("scene cover clock", () => {
         if (held !== null) pool.release(held);
         held = null;
       };
-      hand.acquire();
-      hand.release();
+      onEnter(() => {
+        hand.acquire();
+        hand.release();
+      });
       useHook("engine:update", () => {
         if (!acquireInLevel) return;
         acquireInLevel = false;
@@ -189,7 +192,7 @@ describe("scene cover clock", () => {
     const Pause = defineScene(
       "Pause",
       () => {
-        hand.acquire();
+        onEnter(() => hand.acquire());
       },
       { overlay: "modal" },
     );

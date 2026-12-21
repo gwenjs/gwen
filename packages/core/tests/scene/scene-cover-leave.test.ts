@@ -39,7 +39,8 @@ describe("scene cover leave", () => {
         defineScene("Level", () => {
           const thing = useActor(Thing);
           onEnter(() => void thing.spawn());
-          useActorPool(UnitPool).acquire();
+          const pool = useActorPool(UnitPool);
+          onEnter(() => void pool.acquire());
         }),
         defineScene("Other", () => {}),
         defineScene("Pause", () => {}, { overlay: "modal" }),

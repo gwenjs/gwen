@@ -8,7 +8,7 @@ import { useHook } from "../../src/index.js";
 import { defineActor, defineActorPool, definePrefab, useActorPool } from "../../src/actor/index.js";
 import type { ActorPool } from "../../src/actor/index.js";
 import { defineSystem, onUpdate } from "../../src/system/index.js";
-import { defineScene, useSystem } from "../../src/scene-entry.js";
+import { defineScene, onEnter, useSystem } from "../../src/scene-entry.js";
 import { stubValue } from "../helpers/stub-component";
 import { boot, manifestOf, navigatorOf, stopEngines } from "./support/scene-nav-harness.js";
 
@@ -39,7 +39,7 @@ describe("scene cover pool", () => {
     });
     const Level = defineScene("Level", () => {
       pool = useActorPool(UnitPool);
-      slots.push(pool.acquire());
+      onEnter(() => void slots.push(pool.acquire()));
       useSystem(Driver());
     });
     const Pause = defineScene("Pause", () => {}, { overlay: "modal" });
