@@ -108,9 +108,12 @@ describe("define-actor layout", () => {
     expectHome("actor-teardown.ts", ["ActorCore", "createActorTeardown"]);
   });
 
-  it("actor-teardown.ts does not export the unused ActorTeardown alias", () => {
+  it("actor-teardown.ts exports only ActorCore and createActorTeardown", () => {
     const source = read(path.join(runtime, "actor-teardown.ts"));
-    expect(source).not.toMatch(/^export type ActorTeardown\b/m);
+    const exported = [...source.matchAll(/^export (?:type|interface|function|const|class) (\w+)/gm)]
+      .map((match) => match[1])
+      .sort();
+    expect(exported).toEqual(["ActorCore", "createActorTeardown"]);
   });
 
   it("actor-context.ts imports ActorContext as a type", () => {
