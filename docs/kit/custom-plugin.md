@@ -461,7 +461,7 @@ export const MySystem = defineSystem(function MySystem() {
 
 ## Writing Reusable Composables
 
-Plugins often need to expose composables — functions like `useSprite()` or `useHTML()` that game code calls inside actors (and eventually scenes) to acquire a resource and have it cleaned up automatically.
+Plugins often need to expose composables — functions like `useHTML()` or `useDynamicBody()` that game code calls inside actors (and eventually scenes) to acquire a resource and have it cleaned up automatically.
 
 ### `onCleanup` — the right lifecycle primitive
 

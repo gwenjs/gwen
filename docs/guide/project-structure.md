@@ -171,7 +171,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 ### `src/prefabs/` — Reusable Entity Templates
 
-Prefabs are defined with `definePrefab()` for entities you spawn in bulk — bullets, coins, enemies. They declare which components each instance gets and their default values.
+Prefabs are defined with `definePrefab()` for entities you spawn in bulk — bullets, coins, enemies. They declare which components each instance gets and their default values. The `src/prefabs/` folder is a convention: nothing reads it, and a plain `import` of the prefab works from any folder.
 
 **src/prefabs/Bullet.ts**
 ```typescript check

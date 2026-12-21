@@ -32,7 +32,7 @@ export const EnemyPrefab = definePrefab([
 ```
 
 :::tip Les noms de champs sont importants
-Les surcharges de `spawn()` sont un merge **flat** appliqué à tous les composants. Si deux composants partagent le même nom de champ (ex. les deux ont `x`), une seule surcharge impacte les deux. Utilisez des noms distincts entre composants — `x`/`y` pour la position, `vx`/`vy` pour la vélocité — pour que les surcharges soient sans ambiguïté.
+Les surcharges de `usePrefab(...).spawn()` sont un merge **flat** appliqué à tous les composants. (Les props du `spawn()` d'un acteur vont à sa factory seulement : elles ne surchargent aucun composant.) Si deux composants partagent le même nom de champ (ex. les deux ont `x`), une seule surcharge impacte les deux. Utilisez des noms distincts entre composants — `x`/`y` pour la position, `vx`/`vy` pour la vélocité — pour que les surcharges soient sans ambiguïté.
 :::
 
 ## Composer des prefabs
@@ -64,9 +64,10 @@ import { EnemyPrefab, Health } from './prefabs'
 
 export const EnemyActor = defineActor(EnemyPrefab, (props: { x: number; y: number }) => {
   const health = useComponent(Health)
+  const transform = useTransform()
 
   onStart(() => {
-    useTransform().setPosition(props.x, props.y)
+    transform.setPosition(props.x, props.y)
   })
 
   onUpdate(() => {

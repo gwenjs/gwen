@@ -171,7 +171,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 ### `src/prefabs/` — Modèles d'entités réutilisables
 
-Les préfabriqués sont définis avec `definePrefab()` pour les entités que vous générez en masse — balles, pièces, ennemis. Ils déclarent quels composants chaque instance obtient et leurs valeurs par défaut.
+Les préfabriqués sont définis avec `definePrefab()` pour les entités que vous générez en masse — balles, pièces, ennemis. Ils déclarent quels composants chaque instance obtient et leurs valeurs par défaut. Le dossier `src/prefabs/` est une convention : rien ne le lit, et un simple `import` du prefab fonctionne depuis n'importe quel dossier.
 
 **src/prefabs/Bullet.ts**
 ```typescript check
