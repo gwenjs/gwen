@@ -558,3 +558,97 @@ describe("bundle-size", () => {
     expect(run.stderr).toContain("CORE:WASM_LOAD_ERROR");
   });
 });
+
+const schemaDist = path.join(repoRoot, "packages/schema/dist");
+const errorFixtures = path.join(repoRoot, "packages/vite/tests/fixtures/error-codes");
+/** `"PREFIX:NAME"` as a string literal, with either quote. */
+const CODE_LITERAL = /["'][A-Z][A-Z0-9]*:[A-Z][A-Z0-9_]+["']/;
+
+interface CoreCode {
+  name: string;
+  engine?: boolean;
+}
+
+function coreTableCodes(): CoreCode[] {
+  const table: { codes: CoreCode[] } = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, "packages/core/errors.table.json"), "utf8"),
+  );
+  return table.codes;
+}
+
+/** The text of every hand-written `.ts` file of the schema sources, joined. */
+function schemaHandWritten(): string {
+  const dir = path.join(repoRoot, "packages/schema/src");
+  return fs
+    .readdirSync(dir)
+    .filter((file) => file.endsWith(".ts") && file !== "core-codes.generated.ts")
+    .map((file) => fs.readFileSync(path.join(dir, file), "utf8"))
+    .join("\n");
+}
+
+/**
+ * The table codes whose `CORE:NAME` literal is written nowhere else in the schema sources.
+ * Another schema module may hold the same literal (`CORE:INTROSPECTION_PAGE_INVALID`): that one
+ * stays in a bundle for its own reason, so it proves nothing about `CoreErrorCodes`.
+ */
+function ownedCodes(): string[] {
+  const written = schemaHandWritten();
+  return coreTableCodes()
+    .map((entry) => `CORE:${entry.name}`)
+    .filter((code) => !written.includes(code));
+}
+
+/** An ES build of one error-codes fixture against the built `dist` of `@gwenjs/schema`. */
+async function bundleOf(fixture: string): Promise<string> {
+  const result = await build({
+    root: errorFixtures,
+    configFile: false,
+    logLevel: "silent",
+    mode: "production",
+    resolve: { alias: { "@gwenjs/schema": path.join(schemaDist, "index.js") } },
+    define: { __GWEN_DEV__: "false" },
+    build: {
+      write: false,
+      minify: true,
+      lib: { entry: path.join(errorFixtures, fixture), formats: ["es"], fileName: "out" },
+    },
+  });
+  return (Array.isArray(result) ? result : [result])
+    .flatMap((group) => ("output" in group ? group.output : []))
+    .flatMap((item) => (item.type === "chunk" ? [item.code] : []))
+    .join("\n");
+}
+
+describe("bundle-error-codes", () => {
+  it("a game reading one schema code bundles that code only", async () => {
+    const owned = ownedCodes();
+    // The scan itself: a broken scan would find nothing and prove nothing.
+    expect(owned.length).toBeGreaterThan(20);
+    const one = await bundleOf("schema-one.ts");
+    expect(one).toContain("CORE:HOOK_NAME_INVALID");
+    expect(owned.filter((code) => code !== "CORE:HOOK_NAME_INVALID" && one.includes(code))).toEqual(
+      [],
+    );
+    const none = await bundleOf("schema-none.ts");
+    expect(owned.filter((code) => none.includes(code))).toEqual([]);
+  }, 120_000);
+
+  it("a game calling isCoreWasmErrorCode keeps the ENGINE_CODES members and drops the other codes", async () => {
+    const engine = coreTableCodes().filter((entry) => entry.engine === true);
+    const engineCodes = engine.map((entry) => `CORE:${entry.name}`);
+    expect(engineCodes.length).toBeGreaterThan(10);
+    const text = await bundleOf("core-engine.ts");
+    expect(engineCodes.filter((code) => !text.includes(code))).toEqual([]);
+    const others = ownedCodes().filter((code) => !engineCodes.includes(code));
+    expect(others.length).toBeGreaterThan(20);
+    expect(others.filter((code) => text.includes(code))).toEqual([]);
+  }, 120_000);
+
+  it("schema dist keeps its four entries and index.js holds no code string", () => {
+    for (const entry of ["index.js", "index.cjs", "index.d.ts", "index.d.cts"]) {
+      expect([entry, fs.existsSync(path.join(schemaDist, entry))]).toEqual([entry, true]);
+    }
+    const entryText = fs.readFileSync(path.join(schemaDist, "index.js"), "utf8");
+    expect(CODE_LITERAL.exec(entryText)?.[0]).toBeUndefined();
+  });
+});

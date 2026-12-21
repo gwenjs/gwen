@@ -521,6 +521,98 @@ test("write: a const emitted into another package", () => {
     assert.equal(result.status, 0);
   });
 });
+test("write: a shake group emits one const per code and keeps ENGINE_CODES reads", () => {
+  const shaken = { ...emitTable(), shake: ["CoreErrorCodes"] };
+  withRoot({ core: shaken }, (root) => {
+    const result = run(root, ["--write", "--package", "core"]);
+    const file = path.join(root, EMIT);
+    assert.equal(
+      existsSync(file) ? readFileSync(file, "utf8") : "",
+      [
+        "// @generated",
+        `/** ${FRAME} */`,
+        'export const FRAME_LOOP_ERROR = "CORE:FRAME_LOOP_ERROR";',
+        `/** ${PLUGIN} */`,
+        'export const PLUGIN_SETUP_ERROR = "CORE:PLUGIN_SETUP_ERROR";',
+        "",
+      ].join("\n"),
+    );
+    assert.equal(textOf(root, "core"), importingFile());
+    assert.equal(result.status, 0);
+  });
+  const empty = { ...table("CORE", "CoreErrorCodes", []), emitTo: { CoreErrorCodes: EMIT } };
+  withRoot({ core: { ...empty, shake: ["CoreErrorCodes"] } }, (root) => {
+    run(root, ["--write", "--package", "core"]);
+    const file = path.join(root, EMIT);
+    assert.equal(
+      existsSync(file) ? readFileSync(file, "utf8") : "",
+      "// @generated\nexport const CoreErrorCodes = {} as const;\n",
+    );
+  });
+});
+test("write: a shake group without emitTo gets its own module and a namespace line", () => {
+  const body = {
+    ...table("APP", "AppCodes", [
+      errorEntry("ONE", "One.", { engine: true }),
+      errorEntry("TWO", "Two."),
+      errorEntry("OTHER", "Other.", { const: "ExtraCodes", key: "ONE" }),
+    ]),
+    shake: ["AppCodes", "ExtraCodes", "NoSuchGroup"],
+  };
+  withRoot({ app: body }, (root) => {
+    const result = run(root, ["--write", "--package", "app"]);
+    const src = path.join(root, "packages", "app", "src");
+    const read = (name) =>
+      existsSync(path.join(src, name)) ? readFileSync(path.join(src, name), "utf8") : "";
+    assert.equal(
+      read("app-codes.generated.ts"),
+      [
+        "// @generated",
+        "/** One. */",
+        'export const ONE = "APP:ONE";',
+        "/** Two. */",
+        'export const TWO = "APP:TWO";',
+        "",
+      ].join("\n"),
+    );
+    assert.equal(
+      read("extra-codes.generated.ts"),
+      '// @generated\n/** Other. */\nexport const ONE = "APP:OTHER";\n',
+    );
+    assert.equal(
+      read("errors.generated.ts"),
+      [
+        "// @generated",
+        'import * as AppCodes from "./app-codes.generated.js";',
+        "export { AppCodes };",
+        'export * as ExtraCodes from "./extra-codes.generated.js";',
+        "",
+        "export const ENGINE_CODES = [AppCodes.ONE] as const;",
+        "",
+      ].join("\n"),
+    );
+    assert.equal(existsSync(path.join(src, "no-such-group.generated.ts")), false);
+    assert.equal(result.status, 0);
+    const own = run(root, ["--check", "--package", "app"]);
+    assert.deepEqual(parsed(own), { pass: true, findings: [] });
+    writeFileSync(path.join(src, "use.ts"), "export const used = AppCodes.ONE;\n");
+    const phantom = run(root, ["--check", "--package", "app"]);
+    assert.deepEqual(parsed(phantom), {
+      pass: false,
+      findings: [{ rule: "emitter", subject: "APP:OTHER" }],
+    });
+  });
+  withRoot({ app: { ...table("APP", "AppCodes", []), shake: ["AppCodes"] } }, (root) => {
+    run(root, ["--write", "--package", "app"]);
+    const src = path.join(root, "packages", "app", "src");
+    assert.equal(
+      existsSync(path.join(src, "app-codes.generated.ts"))
+        ? readFileSync(path.join(src, "app-codes.generated.ts"), "utf8")
+        : "",
+      "// @generated\nexport const AppCodes = {} as const;\n",
+    );
+  });
+});
 test("check: --package core names a stale emitted file, --package schema ignores it", () => {
   withRoot(emittedPair(), (root) => {
     run(root, ["--write"]);
