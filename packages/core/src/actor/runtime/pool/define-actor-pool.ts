@@ -6,7 +6,8 @@ import type { GwenEngineBase } from "@gwenjs/schema";
 import { entityIndex } from "../../../types/entity";
 import type { ActorDefinition, ActorInstance } from "../types";
 import { PoolExhaustedError } from "./errors";
-import type { ActorPool, ActorPoolDefinition, PoolOptions, PoolStats } from "./types";
+import type { ActorPoolDefinition, PoolOptions, PoolStats } from "./types";
+import { bindToEngine, createPoolDefinition, type PoolRuntime } from "./pool-engines";
 import { createPoolHookBus } from "./pool-hook-bus";
 import { DeferredReleaseQueue } from "./release-queue";
 import { createRowWriter } from "./row-writer";
@@ -17,7 +18,6 @@ import { _actorScopes } from "../actor-context";
 import { lateFollow } from "../../../context/scope-halt.js";
 import { assertNotInSceneFactory } from "../../../context/scene-factory-mark.js";
 import { uncheckedAt } from "@gwenjs/kit";
-import { ownedPluginName } from "../../../internal/unchecked.js";
 import { ActorErrorCodes } from "../../../errors.generated";
 import { GwenActorError } from "../../../core/error-classes/actor";
 import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
@@ -99,6 +99,16 @@ export function defineActorPool<Props, PublicAPI>(
   actor: ActorDefinition<Props, PublicAPI>,
   options: PoolOptions,
 ): ActorPoolDefinition<Props, PublicAPI> {
+  const definition = createPoolDefinition(actor, options, createPoolRuntime);
+  actorPlugins.set(definition, actor._plugin);
+  return definition;
+}
+
+/** One pool runtime: the slots, counters, row writer and hooks of one engine. @internal */
+export function createPoolRuntime<Props, PublicAPI>(
+  actor: ActorDefinition<Props, PublicAPI>,
+  options: PoolOptions,
+): PoolRuntime<Props, PublicAPI> {
   const { size, warnThreshold = 0.8, criticalThreshold = 0.95 } = options;
   // Integer cuts. The hot path must not divide into a fresh float.
   const warnAt = Math.ceil(warnThreshold * size);
@@ -432,82 +442,69 @@ export function defineActorPool<Props, PublicAPI>(
     };
   }
 
-  const plugin: GwenPlugin = {
-    name: hookSource,
-    requires: { plugins: [ownedPluginName(actor._plugin)] },
-    teardown(): void {
-      const engine = _engine;
-      _engine = null;
-      if (engine) {
-        const releases = actorTablesFor(engine).poolRelease;
-        for (let i = 0; i < activeCount; i += 1) releases.delete(uncheckedAt(activeIds, i));
-        for (let i = 0; i < availableCount; i += 1) {
-          markDormant(uncheckedAt(available, i), false);
-          releases.delete(uncheckedAt(available, i));
+  function teardown(): void {
+    const engine = _engine;
+    _engine = null;
+    if (engine) {
+      const releases = actorTablesFor(engine).poolRelease;
+      for (let i = 0; i < activeCount; i += 1) releases.delete(uncheckedAt(activeIds, i));
+      for (let i = 0; i < availableCount; i += 1) {
+        markDormant(uncheckedAt(available, i), false);
+        releases.delete(uncheckedAt(available, i));
+      }
+    }
+    _reader = undefined;
+    availableCount = 0;
+    activeCount = 0;
+    peakActive = 0;
+    acquireCount = 0;
+    warnedNoComponent = false;
+    activeFlag?.fill(0);
+    activeSlot?.fill(-1);
+    pendingRelease.reset();
+  }
+
+  function setup(engine: GwenEngineBase): void {
+    _engine = asFullEngine(engine);
+    const maxEntities = _engine.maxEntities;
+    const reader = engine.tryInject("transform:2d");
+    _reader = reader instanceof TransformReader2DImpl ? reader : undefined;
+    if (_reader) _reader.dormant ??= new Uint8Array(maxEntities);
+    // A dormant actor destroyed by anything else frees its slot: the flag goes with it.
+    useHook("entity:destroy", (id) => markDormant(id, false));
+    activeFlag = new Uint8Array(maxEntities);
+    activeSlot = new Int32Array(maxEntities);
+    activeSlot.fill(-1);
+    pendingRelease.bind(maxEntities);
+
+    useHook("engine:afterTick", () => {
+      pendingRelease.flush(_doRelease, reportReleaseFailure);
+    });
+
+    if (options.scope === "global") {
+      // A guarded hook would isolate this plugin: the error goes on the bus with no target.
+      useHook("engine:stop", () => {
+        try {
+          destroyAll();
+        } catch (error) {
+          if (_engine) emitHookFailure(_engine, hookSource, "engine:stop", error);
         }
-      }
-      _reader = undefined;
-      availableCount = 0;
-      activeCount = 0;
-      peakActive = 0;
-      acquireCount = 0;
-      warnedNoComponent = false;
-      activeFlag?.fill(0);
-      activeSlot?.fill(-1);
-      pendingRelease.reset();
-    },
-    setup(engine: GwenEngineBase): void {
-      _engine = asFullEngine(engine);
-      const maxEntities = _engine.maxEntities;
-      const reader = engine.tryInject("transform:2d");
-      _reader = reader instanceof TransformReader2DImpl ? reader : undefined;
-      if (_reader) _reader.dormant ??= new Uint8Array(maxEntities);
-      // A dormant actor destroyed by anything else frees its slot: the flag goes with it.
-      useHook("entity:destroy", (id) => markDormant(id, false));
-      activeFlag = new Uint8Array(maxEntities);
-      activeSlot = new Int32Array(maxEntities);
-      activeSlot.fill(-1);
-      pendingRelease.bind(maxEntities);
-
-      useHook("engine:afterTick", () => {
-        pendingRelease.flush(_doRelease, reportReleaseFailure);
       });
+    }
 
-      if (options.scope === "global") {
-        // A guarded hook would isolate this plugin: the error goes on the bus with no target.
-        useHook("engine:stop", () => {
-          try {
-            destroyAll();
-          } catch (error) {
-            if (_engine) emitHookFailure(_engine, hookSource, "engine:stop", error);
-          }
-        });
-      }
+    if (options.scope && typeof options.scope === "object") {
+      const scope = options.scope;
+      scope.onMount(handle);
+      useHook("engine:stop", () => {
+        scope.onUnmount(handle);
+      });
+    }
+  }
 
-      if (options.scope && typeof options.scope === "object") {
-        const scope = options.scope;
-        scope.onMount(handle);
-        useHook("engine:stop", () => {
-          scope.onUnmount(handle);
-        });
-      }
-    },
-  };
+  const handle = bindToEngine(
+    { actorName, acquire, release, destroyAll, stats, hooks, scope: options.scope },
+    () => _engine,
+  );
 
-  const handle: ActorPool<Props, PublicAPI> = {
-    actorName,
-    acquire,
-    release,
-    destroyAll,
-    stats,
-    hooks,
-    scope: options.scope,
-  };
-  const definition: ActorPoolDefinition<Props, PublicAPI> = {
-    plugin,
-    actorName,
-    _pool: handle,
-  };
-  actorPlugins.set(definition, actor._plugin);
-  return definition;
+  return { handle, setup, teardown };
 }

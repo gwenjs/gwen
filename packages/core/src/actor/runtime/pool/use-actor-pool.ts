@@ -36,6 +36,7 @@ import { isOwnLeave } from "../../../context/scope-own.js";
 import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
 import { SCENE_REGISTRAR_KEY } from "../scene-registrar-key.js";
 import { actorPluginOf, poolOwners } from "./define-actor-pool";
+import { poolHandleFor } from "./pool-engines";
 import type { ActorPool, ActorPoolDefinition } from "./types";
 
 export function useActorPool<Props, PublicAPI>(
@@ -47,6 +48,8 @@ export function useActorPool<Props, PublicAPI>(
   // so only an active scene scope means "inside a scene factory".
   const registrar = engine.tryInject(SCENE_REGISTRAR_KEY);
   const scope = GwenScope.current();
+  // One pool per engine: the handle of this engine.
+  const pool = poolHandleFor(definition, engine);
   if (registrar !== undefined && scope?.meta.type === "scene") {
     // Register actor and pool plugins with the active scene.
     registrar.register(actorPluginOf(definition));
@@ -54,15 +57,15 @@ export function useActorPool<Props, PublicAPI>(
 
     // Auto-destroy an unscoped pool when the scene leaves. A `"global"` or
     // custom-scope pool outlives scenes: its own scope owns its lifecycle.
-    if (definition._pool.scope === undefined) {
+    if (pool.scope === undefined) {
       // A guarded scene hook would isolate the scene: the error goes on the bus with no target.
       scope.hook("scene:beforeLeave", (leaving) => {
         // An overlay that leaves is not this scene leaving.
         if (!isOwnLeave(scope, leaving)) return;
         try {
-          definition._pool.destroyAll();
+          pool.destroyAll();
         } catch (error) {
-          emitHookFailure(engine, `pool:${definition._pool.actorName}`, "scene:beforeLeave", error);
+          emitHookFailure(engine, `pool:${pool.actorName}`, "scene:beforeLeave", error);
         }
       });
     }
@@ -70,7 +73,6 @@ export function useActorPool<Props, PublicAPI>(
 
   // An unscoped pool belongs to the last scope that asked for it: that scope destroys it when it
   // is disposed. An earlier asker's disposal leaves it alone.
-  const pool = definition._pool;
   if (scope !== null && pool.scope === undefined && poolOwners.get(pool) !== scope) {
     poolOwners.set(pool, scope);
     scope.onCleanup(() => {

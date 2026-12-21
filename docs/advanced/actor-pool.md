@@ -84,6 +84,12 @@ pass that handle to systems and actors.
 Inside a scene factory, `useActorPool()` also installs the pool. It destroys the pool on scene exit, unless the pool is defined with `scope: 'global'` or a `CustomScope`: such a pool survives scene changes.
 In any other engine context (`engine.run()`, a plugin `setup()`, a system) it only returns the
 handle and registers nothing. Outside an engine it throws `CORE:OUTSIDE_ENGINE_CONTEXT`.
+
+Each engine that installs the definition gets its own pool runtime: its own slots, counters and
+hooks. A release in one engine never touches another, and `useActorPool()` returns the handle of
+the current engine. Calling `acquire()` on the definition with no current engine works only while
+one engine has installed it. With two engines it throws `CORE:OUTSIDE_ENGINE_CONTEXT`, and with
+none it throws `CORE:ACTOR_PLUGIN_NOT_READY`: use the handle that `useActorPool()` returned.
 :::
 
 ## Passing the Pool to Systems
