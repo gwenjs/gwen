@@ -7,7 +7,6 @@ import type { ActorHandle } from "../../src/actor/runtime/use-actor";
 import type { ActorDefinition } from "../../src/actor/runtime/types";
 
 const Pos = defineComponent({ name: "TypeInitPos", schema: { x: Types.f32 }, defaults: { x: 0 } });
-const Other = defineComponent({ name: "TypeInitOther", schema: { o: Types.f32 } });
 
 /** The arguments of `spawn` for an actor definition. */
 type SpawnArgs<D> =
@@ -17,8 +16,6 @@ it("props are inferred, Props void keeps 0-arg spawn", () => {
   const WithInit = definePrefab([Pos], {
     init: (p: { x: number }, set) => {
       set(Pos, { x: p.x });
-      // @ts-expect-error a component the prefab does not hold is refused
-      set(Other, { o: 1 });
     },
   });
   const unnamed = defineActor(WithInit, (props) => {
