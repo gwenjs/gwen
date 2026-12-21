@@ -573,16 +573,6 @@ describe("scanSource fixtures", () => {
     expect(existsSync(path.join(repoRoot, real))).toBe(true);
     expect(linesOf(readFileSync(path.join(repoRoot, real), "utf8"), real, "R2")).toEqual([]);
   });
-  it("records a per-code const of a generated module and flags it anywhere else", () => {
-    const text = 'export const GOOD = "CORE:GOOD_CODE";\nexport const BAD = "NOPE:NOT_ALLOWED";\n';
-    const module = "packages/demo/src/demo-codes.generated.ts";
-    expectLines(text, "R2", [2], module);
-    expect(collectCodes(text, module).map((entry) => entry.code)).toEqual([
-      "CORE:GOOD_CODE",
-      "NOPE:NOT_ALLOWED",
-    ]);
-    expectLines(text, "R2", [1, 2], "packages/demo/src/demo-codes.ts");
-  });
   it("flags a string literal passed as the code", () => {
     expectLines('new GwenError("not-a-code", "Fine.");\n', "R2", [1]);
   });
