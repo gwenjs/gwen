@@ -44,6 +44,7 @@ const ENTRIES: readonly EntryCase[] = [
       "Gwen" + "Options",
       "Gwen" + "ConfigInput",
       "GwenModuleEntry",
+      "GwenPrefabExtensions",
     ],
     kept: "GwenRuntimeHooks",
   },
