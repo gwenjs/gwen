@@ -366,9 +366,9 @@ export function defineActor<Props, PublicAPI>(
           try {
             runInActor({ entityId, instance, engine }, () => {
               actorScope.run(() => {
-                instance.api = (core.factory as (props?: Props) => PublicAPI)(
-                  instance._props as Props,
-                ); // boundary: the stored props are the ones spawn or acquire passed to this definition
+                const factory = core.factory as (props?: Props) => PublicAPI; // boundary: spawn passes undefined when Props is void, which the generic factory type cannot express
+                const props = instance._props as Props; // boundary: the stored props are the ones spawn or acquire passed to this definition
+                instance.api = factory(props);
               });
             });
             // A dormant instance was started when it was spawned.
