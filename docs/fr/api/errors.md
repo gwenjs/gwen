@@ -240,6 +240,24 @@ Cause. Les gardes `canEnter` ont redirigé plus de 8 fois dans une navigation. F
 
 Cause. `spawn()` ou `spawnOnce()` d'une poignée `useActor()`, `acquire()` d'un pool, `load()` d'un layout, ou un `useLayout()` qui charge aussitôt, a été appelé pendant l'exécution d'une fabrique de scène. Les acteurs d'une scène sont installés après l'exécution de sa fabrique. Le message nomme la scène. Fix. Créez dans `onEnter`. `useActorPool()` et `useLayout(layout, { lazy: true })` peuvent être appelés dans la fabrique : ils ne rendent qu'une poignée. Un système ou un hook `onUpdate` peut créer une fois la scène démarrée.
 
+### CORE:PREFAB_SET_UNKNOWN_COMPONENT {#core-prefab-set-unknown-component}
+
+Cause. `set(Component, patch)` dans un `init` de prefab a reçu un composant que le prefab n'a pas. Les types le refusent ; du JavaScript non typé ou un cast atteint la vérification. Le message nomme le composant et ceux du prefab. Rien n'est créé. Fix. Ajoutez le composant à la liste du prefab, ou écrivez-le dans la fabrique de l'acteur.
+
+Déclaré avant son lancement ; rien ne le lance encore.
+
+### CORE:PREFAB_INIT_ASYNC {#core-prefab-init-async}
+
+Cause. Un `init` de prefab a rendu une promesse (builds dev), ou son `set` a été appelé après le retour d'`init` (tous les builds). `init` tourne avant que l'entité existe et doit être synchrone. Rien n'est créé dans le cas de la promesse. Fix. Déplacez le travail asynchrone dans `onStart`, et écrivez le résultat avec `useComponent`.
+
+Déclaré avant son lancement ; rien ne le lance encore.
+
+### CORE:ACTOR_SPAWN_AFTER_SCOPE_END {#core-actor-spawn-after-scope-end}
+
+Cause. `spawn()` / `spawnOnce()` d'une poignée `useActor()`, `acquire()` d'un pool, `spawn()` d'une poignée `usePrefab()`, `useChildren().add()` ou `load()` d'un layout a été appelé après la fin de la portée qui a créé la poignée (ou possède le pool) (`reason` `"disposed"`), ou pendant qu'elle dort sous une autre scène (`reason` `"asleep"`). Le message nomme la portée. Pour un pool, le refus ne vient que lorsqu'aucune portée propriétaire n'est vivante. `init` ne tourne pas ; rien n'est créé. Fix. Créez dans `onEnter`, un système ou un acteur de cette portée, ou arrêtez le minuteur dans `onExit`. Une nouvelle entrée de la scène crée une nouvelle poignée.
+
+Déclaré avant son lancement ; rien ne le lance encore.
+
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 
 Cause. Une fonction est utilisée alors que son drapeau de build est coupé. Fix. Mettez `features.<feature> = true` dans gwen.config.ts.

@@ -8,6 +8,15 @@ export const ActorErrorCodes = {
   PLUGIN_NOT_READY: "CORE:ACTOR_PLUGIN_NOT_READY",
   NO_LIVE_INSTANCE: "CORE:ACTOR_NO_LIVE_INSTANCE",
   CIRCULAR_OWNERSHIP: "CORE:ACTOR_CIRCULAR_OWNERSHIP",
+  /** `spawn()` / `spawnOnce()` of a `useActor()` handle, `acquire()` of a pool, `spawn()` of a `usePrefab()` handle, `useChildren().add()` or `load()` of a layout was called after the scope that made the handle (or owns the pool) was disposed (`reason` `"disposed"`), or while it is asleep under another scene (`reason` `"asleep"`). The message names the scope. For a pool, the refusal comes only when no owner scope is live. `init` does not run; nothing is created. */
+  SPAWN_AFTER_SCOPE_END: "CORE:ACTOR_SPAWN_AFTER_SCOPE_END",
+} as const;
+
+export const SpawnErrorCodes = {
+  /** `set(Component, patch)` inside a prefab `init` got a component the prefab does not hold. The types refuse it; untyped JavaScript or a cast reaches the check. The message names the component and the components the prefab holds. Nothing is created. */
+  PREFAB_SET_UNKNOWN_COMPONENT: "CORE:PREFAB_SET_UNKNOWN_COMPONENT",
+  /** A prefab `init` returned a promise (dev builds), or its `set` was called after `init` returned (all builds). `init` runs before the entity exists and must be synchronous. Nothing is created for the promise case. */
+  PREFAB_INIT_ASYNC: "CORE:PREFAB_INIT_ASYNC",
 } as const;
 
 export const ENGINE_CODES = [CoreErrorCodes.HISTORY_BUFFERS_UNAVAILABLE, CoreErrorCodes.QUERY_CAPACITY_EXCEEDED, CoreErrorCodes.ENTITY_LIMIT_REACHED, CoreErrorCodes.COMPONENT_TYPE_LIMIT_REACHED, CoreErrorCodes.COMPONENT_TYPE_IN_USE, CoreErrorCodes.INVALID_PARENT, CoreErrorCodes.INVALID_MAX_ENTITIES, CoreErrorCodes.BUFFER_LENGTH_MISMATCH, CoreErrorCodes.INVALID_SHARED_BUFFER, CoreErrorCodes.ENTITY_NOT_ALIVE, CoreErrorCodes.COMPONENT_WRITE_REJECTED, CoreErrorCodes.COMPONENT_LAYOUT_INVALID, CoreErrorCodes.ARCHETYPE_LIMIT_REACHED, CoreErrorCodes.QUERY_INVALID, CoreErrorCodes.STORAGE_INCONSISTENT] as const;
