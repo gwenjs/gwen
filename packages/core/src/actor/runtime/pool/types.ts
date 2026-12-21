@@ -104,6 +104,9 @@ export interface ActorPool<Props, _PublicAPI> {
    *
    * @param props - Forwarded to `onReset()` and used to override prefab defaults.
    * @throws {PoolExhaustedError} When all slots are active and the pool cannot grow.
+   * @throws {GwenSpawnAfterScopeEndError} `CORE:ACTOR_SPAWN_AFTER_SCOPE_END`, `reason` `"disposed"` once
+   *   every scope that asked for the pool was disposed, `"asleep"` while every one of them sleeps.
+   *   Only when no owner is live: one awake owner is enough. Nothing is created.
    * @throws The error of an `onReset` or `onEnable` callback, unchanged; the slot stays available.
    */
   acquire(...args: Props extends void ? [] : [props: Props]): EntityId;
