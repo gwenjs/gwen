@@ -4,12 +4,16 @@
  * `GwenScope`, `reportRejectedHook`, a dev seam), directly or through a helper that does.
  * Every other file takes a facet. The source tree is read as text.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src");
+const repoRoot = path.resolve(src, "../../..");
+const POOL = "actor/runtime/pool/define-actor-pool.ts";
+const RELEASE_CALLBACKS = "actor/runtime/pool/release-callbacks.ts";
+const POOL_CEILING = 400;
 
 /** Files that declare the engine slot, the scope, the engine type or a dev seam. */
 const KERNEL = [
@@ -25,7 +29,8 @@ const KERNEL = [
 /** Files that hand the engine to a sink, and the call that does it. */
 const HANDS: Record<string, RegExp> = {
   "actor/runtime/define-actor.ts": /new GwenScope\(/,
-  "actor/runtime/pool/define-actor-pool.ts": /emitActorDisable\(/,
+  "actor/runtime/pool/define-actor-pool.ts": /emitActorEnable\(/,
+  "actor/runtime/pool/release-callbacks.ts": /emitActorDisable\(/,
   "engine/engine-collaborators.ts": /engineDev\(\)\.attach\(/,
   "engine/engine-loop.ts": /pushEngine\(/,
   "engine/gwen-engine.ts": /pushEngine\(/,
@@ -49,6 +54,27 @@ function read(relative: string): string {
   return readFileSync(path.join(src, relative), "utf8");
 }
 
+/** The source text, or an empty string when the file is missing, so a missing file fails an `expect`. */
+function readOrEmpty(relative: string): string {
+  const full = path.join(src, relative);
+  return existsSync(full) ? readFileSync(full, "utf8") : "";
+}
+
+async function loadCodeLines(): Promise<(text: string, rust: boolean) => number> {
+  const url = pathToFileURL(path.join(repoRoot, "scripts/arch-size.mjs")).href;
+  const mod: unknown = await import(url);
+  if (typeof mod !== "object" || mod === null || !("codeLines" in mod)) {
+    throw new Error("scripts/arch-size.mjs: no codeLines");
+  }
+  const fn = mod.codeLines;
+  if (typeof fn !== "function") throw new Error("scripts/arch-size.mjs: no codeLines");
+  return (text, rust) => {
+    const count: unknown = fn(text, rust);
+    if (typeof count !== "number") throw new Error("scripts/arch-size.mjs: codeLines is no number");
+    return count;
+  };
+}
+
 describe("ScopeEngine in core sources", () => {
   it("is named only by the kernel files and the files that hand the engine to a sink", () => {
     const naming = sourceFiles(src)
@@ -63,5 +89,48 @@ describe("ScopeEngine in core sources", () => {
       .filter(([file, call]) => !call.test(read(file)))
       .map(([file]) => file);
     expect(missing).toEqual([]);
+  });
+
+  it("declares the release callbacks once in their own file and not in the pool", () => {
+    const callbacks = readOrEmpty(RELEASE_CALLBACKS);
+    const pool = readOrEmpty(POOL);
+    const declared = (text: string): number =>
+      (text.match(/\bfunction createReleaseCallbacks\b/g) ?? []).length;
+    const exported = (text: string): boolean => /\bexport interface ReleaseFailure\b/.test(text);
+
+    expect({
+      callbacksDeclare: declared(callbacks),
+      callbacksExport: exported(callbacks),
+      poolDeclares: declared(pool),
+      poolDeclaresFailure: /\binterface ReleaseFailure\b/.test(pool),
+    }).toEqual({
+      callbacksDeclare: 1,
+      callbacksExport: true,
+      poolDeclares: 0,
+      poolDeclaresFailure: false,
+    });
+  });
+
+  it("moves the disable hook call to the release callbacks file and keeps the enable call in the pool", () => {
+    const callbacks = readOrEmpty(RELEASE_CALLBACKS);
+    const pool = readOrEmpty(POOL);
+
+    expect({
+      callbacksNameScopeEngine: /\bScopeEngine\b/.test(callbacks),
+      callbacksCallDisable: /emitActorDisable\(/.test(callbacks),
+      poolCallsDisable: /emitActorDisable\(/.test(pool),
+      poolCallsEnable: /emitActorEnable\(/.test(pool),
+    }).toEqual({
+      callbacksNameScopeEngine: true,
+      callbacksCallDisable: true,
+      poolCallsDisable: false,
+      poolCallsEnable: true,
+    });
+  });
+
+  it("keeps the pool file at 400 code lines or fewer", async () => {
+    const codeLines = await loadCodeLines();
+
+    expect(codeLines(read(POOL), false)).toBeLessThanOrEqual(POOL_CEILING);
   });
 });
