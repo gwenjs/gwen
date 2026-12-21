@@ -285,6 +285,164 @@ fn snap_3d_writes_the_new_pose_into_both_buffers_with_the_teleport_bit() -> Done
     Ok(())
 }
 
+/// `[px, py, pz, qx, qy, qz, qw, sx, sy, sz]` and the flags of slot `index` in the 3D history
+/// buffer at `base`.
+fn pose_3d(base: usize, index: u32) -> ([f32; 10], u32) {
+    assert_ne!(base, 0, "history buffer is allocated");
+    let offset = index as usize * SLOT_3D;
+    let mut out = [0.0f32; 10];
+    for (n, value) in out.iter_mut().enumerate() {
+        let mut bytes = [0u8; 4];
+        // SAFETY: `base` starts a live history buffer of `max_entities * SLOT_3D` bytes and every
+        // caller passes an index below `max_entities`; the ten floats lie inside the slot.
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                (base + offset + n * 4) as *const u8,
+                bytes.as_mut_ptr(),
+                4,
+            );
+        }
+        *value = f32::from_le_bytes(bytes);
+    }
+    (out, slot(base, index, SLOT_3D, FLAGS_3D).1)
+}
+
+fn poses_3d(core: &EngineCore, index: u32) -> [([f32; 10], u32); 2] {
+    [0, 1].map(|b| pose_3d(core.transform3d_history_ptr(b), index))
+}
+
+#[test]
+fn snap_3d_of_a_child_uses_the_parent_world_pose() -> Done {
+    let mut core = EngineCore::new(8)?;
+    let parent = core.create_entity()?.index();
+    let child = core.create_entity()?.index();
+    let grandchild = core.create_entity()?.index();
+    // A half turn about z and a scale of 2: every composed float is exact.
+    core.transform3d_add(parent, 10.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 2.0, 2.0)?;
+    core.transform3d_add(child, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    core.transform3d_add(grandchild, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    core.transform3d_set_parent(child, parent)?;
+    core.transform3d_set_parent(grandchild, child)?;
+    core.update_transforms();
+    core.transform3d_history_commit()?;
+    core.transform3d_history_commit()?;
+    core.transform3d_set_position(parent, 100.0, 0.0, 0.0);
+    assert_eq!(flag(core.transform3d_history_snap(child)), 1);
+    let snapped = FLAG_HAS_TRANSFORM | FLAG_TELEPORT;
+    let child_pose = [98.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 2.0, 2.0];
+    let grandchild_pose = [96.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 2.0, 2.0];
+    assert_eq!(
+        poses_3d(&core, child),
+        [(child_pose, snapped), (child_pose, snapped)]
+    );
+    assert_eq!(
+        poses_3d(&core, grandchild),
+        [(grandchild_pose, snapped), (grandchild_pose, snapped)]
+    );
+    Ok(())
+}
+
+#[test]
+fn snap_3d_of_a_moved_root_snaps_its_children_and_grandchildren() -> Done {
+    let mut core = EngineCore::new(8)?;
+    let root = core.create_entity()?.index();
+    let child = core.create_entity()?.index();
+    let grandchild = core.create_entity()?.index();
+    core.transform3d_add(root, 100.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    core.transform3d_add(child, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    core.transform3d_add(grandchild, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    core.transform3d_set_parent(child, root)?;
+    core.transform3d_set_parent(grandchild, child)?;
+    core.update_transforms();
+    core.transform3d_history_commit()?;
+    core.transform3d_history_commit()?;
+    core.transform3d_set_position(root, 500.0, 0.0, 0.0);
+    assert_eq!(flag(core.transform3d_history_snap(root)), 1);
+    let snapped = FLAG_HAS_TRANSFORM | FLAG_TELEPORT;
+    assert_eq!(both_3d(&core, root), [(500.0, snapped), (500.0, snapped)]);
+    assert_eq!(both_3d(&core, child), [(501.0, snapped), (501.0, snapped)]);
+    assert_eq!(
+        both_3d(&core, grandchild),
+        [(501.0, snapped), (501.0, snapped)]
+    );
+    Ok(())
+}
+
+#[test]
+fn snap_3d_of_a_deep_child_stores_the_pose_the_next_update_computes() -> Done {
+    let mut core = EngineCore::new(8)?;
+    let ids = [
+        core.create_entity()?.index(),
+        core.create_entity()?.index(),
+        core.create_entity()?.index(),
+        core.create_entity()?.index(),
+        core.create_entity()?.index(),
+    ];
+    let [grand, mid, near, deep, leaf] = ids;
+    core.transform3d_add(grand, 10.0, 0.0, 0.5, 0.0, 0.0, 0.6, 0.8, 1.0, 1.0, 1.0)?;
+    core.transform3d_add(mid, 3.0, 0.0, 0.25, 0.6, 0.0, 0.0, 0.8, 1.5, 1.0, 1.0)?;
+    core.transform3d_add(near, 2.0, 1.0, 0.1, 0.0, 0.6, 0.0, 0.8, 1.0, 2.0, 1.0)?;
+    core.transform3d_add(deep, 1.0, 0.0, 0.3, 0.0, 0.0, 0.8, 0.6, 1.0, 1.0, 1.5)?;
+    core.transform3d_add(leaf, 1.0, 1.0, 0.2, 0.6, 0.0, 0.0, 0.8, 1.0, 1.0, 1.0)?;
+    core.transform3d_set_parent(mid, grand)?;
+    core.transform3d_set_parent(near, mid)?;
+    core.transform3d_set_parent(deep, near)?;
+    core.transform3d_set_parent(leaf, deep)?;
+    core.update_transforms();
+    core.transform3d_history_commit()?;
+    core.transform3d_history_commit()?;
+    core.transform3d_set_position(grand, 40.0, 7.0, 3.0);
+    core.transform3d_set_rotation(grand, 0.0, 0.0, 0.28, 0.96);
+    assert_eq!(flag(core.transform3d_history_snap(deep)), 1);
+    let snapped = [deep, leaf].map(|index| poses_3d(&core, index).map(|(pose, _)| pose));
+    core.update_transforms();
+    let written = core.transform3d_history_commit()?;
+    for (n, index) in [deep, leaf].into_iter().enumerate() {
+        let (next, _) = pose_3d(core.transform3d_history_ptr(written), index);
+        assert_eq!(snapped[n], [next, next], "entity {index}");
+    }
+    Ok(())
+}
+
+#[test]
+fn snap_3d_of_a_child_leaves_its_sibling_to_follow_the_parent_at_the_next_update() -> Done {
+    let mut core = EngineCore::new(8)?;
+    let parent = core.create_entity()?.index();
+    let child = core.create_entity()?.index();
+    let sibling = core.create_entity()?.index();
+    let grandchild = core.create_entity()?.index();
+    core.transform3d_add(parent, 100.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    core.transform3d_add(child, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    core.transform3d_add(sibling, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    core.transform3d_add(grandchild, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    core.transform3d_set_parent(child, parent)?;
+    core.transform3d_set_parent(sibling, parent)?;
+    core.transform3d_set_parent(grandchild, child)?;
+    core.update_transforms();
+    core.transform3d_history_commit()?;
+    core.transform3d_history_commit()?;
+    core.transform3d_set_position(parent, 500.0, 0.0, 0.0);
+    assert_eq!(flag(core.transform3d_history_snap(child)), 1);
+    // The commit reads the world cache. `transform3d_read_world` would run `update()` here.
+    let snapped = FLAG_HAS_TRANSFORM | FLAG_TELEPORT;
+    let first = core.transform3d_history_commit()?;
+    let at = |core: &EngineCore, buffer: u32, index: u32| {
+        slot(
+            core.transform3d_history_ptr(buffer),
+            index,
+            SLOT_3D,
+            FLAGS_3D,
+        )
+    };
+    assert_eq!(at(&core, first, sibling).0, 102.0);
+    assert_eq!(at(&core, first, child), (500.0, snapped));
+    assert_eq!(at(&core, first, grandchild), (501.0, snapped));
+    core.update_transforms();
+    let second = core.transform3d_history_commit()?;
+    assert_eq!(at(&core, second, sibling).0, 502.0);
+    Ok(())
+}
+
 #[test]
 fn snap_3d_refuses_before_the_first_commit_without_a_node_and_for_a_dead_entity() -> Done {
     let mut core = EngineCore::new(4)?;
