@@ -174,6 +174,3 @@ export function createActorTeardown<PublicAPI>(core: ActorCore<PublicAPI>) {
 
   return [abortSpawn, despawnChildren, despawn] as const;
 }
-
-/** What `createActorTeardown` builds for one definition: `[abortSpawn, despawnChildren, despawn]`. */
-export type ActorTeardown<PublicAPI> = ReturnType<typeof createActorTeardown<PublicAPI>>;
