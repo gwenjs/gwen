@@ -94,6 +94,113 @@ fn snap_2d_of_a_child_uses_the_parent_world_pose() -> Done {
     Ok(())
 }
 
+/// `[x, y, rotation, scale_x, scale_y]` of slot `index` in the 2D history buffer at `base`.
+fn pose_2d(base: usize, index: u32) -> [f32; 5] {
+    assert_ne!(base, 0, "history buffer is allocated");
+    let offset = index as usize * SLOT_2D;
+    let mut out = [0.0f32; 5];
+    for (n, value) in out.iter_mut().enumerate() {
+        let mut bytes = [0u8; 4];
+        // SAFETY: `base` starts a live history buffer of `max_entities * SLOT_2D` bytes and every
+        // caller passes an index below `max_entities`; the five floats lie inside the slot.
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                (base + offset + n * 4) as *const u8,
+                bytes.as_mut_ptr(),
+                4,
+            );
+        }
+        *value = f32::from_le_bytes(bytes);
+    }
+    out
+}
+
+#[test]
+fn snap_2d_of_a_moved_root_snaps_its_children_and_grandchildren() -> Done {
+    let mut core = EngineCore::new(8)?;
+    let root = core.create_entity()?.index();
+    let child = core.create_entity()?.index();
+    let grandchild = core.create_entity()?.index();
+    core.add_entity_transform(root, 100.0, 0.0, 0.0, 1.0, 1.0)?;
+    core.add_entity_transform(child, 1.0, 0.0, 0.0, 1.0, 1.0)?;
+    core.add_entity_transform(grandchild, 0.0, 0.0, 0.0, 1.0, 1.0)?;
+    core.set_entity_parent(child, root, false)?;
+    core.set_entity_parent(grandchild, child, false)?;
+    core.update_transforms();
+    core.transform_history_commit()?;
+    core.transform_history_commit()?;
+    core.set_entity_local_position(root, 500.0, 0.0);
+    assert_eq!(flag(core.transform_history_snap(root)), 1);
+    let snapped = FLAG_HAS_TRANSFORM | FLAG_TELEPORT;
+    assert_eq!(both_2d(&core, root), [(500.0, snapped), (500.0, snapped)]);
+    assert_eq!(both_2d(&core, child), [(501.0, snapped), (501.0, snapped)]);
+    assert_eq!(
+        both_2d(&core, grandchild),
+        [(501.0, snapped), (501.0, snapped)]
+    );
+    Ok(())
+}
+
+#[test]
+fn snap_2d_of_a_deep_child_stores_the_pose_the_next_update_computes() -> Done {
+    let mut core = EngineCore::new(8)?;
+    let ids = [
+        core.create_entity()?.index(),
+        core.create_entity()?.index(),
+        core.create_entity()?.index(),
+        core.create_entity()?.index(),
+        core.create_entity()?.index(),
+    ];
+    let [grand, mid, near, deep, leaf] = ids;
+    core.add_entity_transform(grand, 10.0, 0.0, 0.5, 1.0, 1.0)?;
+    core.add_entity_transform(mid, 3.0, 0.0, 0.25, 1.5, 1.0)?;
+    core.add_entity_transform(near, 2.0, 1.0, 0.1, 1.0, 2.0)?;
+    core.add_entity_transform(deep, 1.0, 0.0, 0.3, 1.0, 1.0)?;
+    core.add_entity_transform(leaf, 1.0, 1.0, 0.2, 1.0, 1.0)?;
+    core.set_entity_parent(mid, grand, false)?;
+    core.set_entity_parent(near, mid, false)?;
+    core.set_entity_parent(deep, near, false)?;
+    core.set_entity_parent(leaf, deep, false)?;
+    core.update_transforms();
+    core.transform_history_commit()?;
+    core.transform_history_commit()?;
+    core.set_entity_local_position(grand, 40.0, 7.0);
+    core.set_entity_local_rotation(grand, 0.9);
+    assert_eq!(flag(core.transform_history_snap(deep)), 1);
+    let snapped =
+        [deep, leaf].map(|index| [0, 1].map(|b| pose_2d(core.transform_history_ptr(b), index)));
+    core.update_transforms();
+    let written = core.transform_history_commit()?;
+    for (n, index) in [deep, leaf].into_iter().enumerate() {
+        let next = pose_2d(core.transform_history_ptr(written), index);
+        assert_eq!(snapped[n], [next, next], "entity {index}");
+    }
+    Ok(())
+}
+
+#[test]
+fn snap_2d_of_a_child_leaves_its_sibling_to_follow_the_parent_at_the_next_update() -> Done {
+    let mut core = EngineCore::new(8)?;
+    let parent = core.create_entity()?.index();
+    let child = core.create_entity()?.index();
+    let sibling = core.create_entity()?.index();
+    core.add_entity_transform(parent, 100.0, 0.0, 0.0, 1.0, 1.0)?;
+    core.add_entity_transform(child, 0.0, 0.0, 0.0, 1.0, 1.0)?;
+    core.add_entity_transform(sibling, 2.0, 0.0, 0.0, 1.0, 1.0)?;
+    core.set_entity_parent(child, parent, false)?;
+    core.set_entity_parent(sibling, parent, false)?;
+    core.update_transforms();
+    core.transform_history_commit()?;
+    core.transform_history_commit()?;
+    core.set_entity_local_position(parent, 500.0, 0.0);
+    assert_eq!(flag(core.transform_history_snap(child)), 1);
+    assert_eq!(core.get_entity_world_x(child), 500.0);
+    assert_eq!(core.get_entity_world_x(sibling), 102.0);
+    core.update_transforms();
+    assert_eq!(core.get_entity_world_x(sibling), 502.0);
+    Ok(())
+}
+
 #[test]
 fn snap_2d_refuses_before_the_first_commit_without_a_node_and_for_a_dead_entity() -> Done {
     let mut core = EngineCore::new(4)?;
