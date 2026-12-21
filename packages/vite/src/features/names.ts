@@ -83,4 +83,22 @@ export const ENGINE_FEATURES: readonly FeatureEntry[] = [
   // A scene change and the hidden tab hold the simulation.
   engine("simulationHold", "__GWEN_SIM_HOLD__", ["scenes", "hiddenHold"]),
   engine("hiddenHold", "__GWEN_HIDDEN_HOLD__"),
+  // `definePrefab` with an `init` option: the spawn path runs the init code.
+  engine("prefabInit", "__GWEN_PREFAB_INIT__"),
+];
+
+const prefabInitRule = (from: string): DeclaredRule => ({
+  feature: "prefabInit",
+  rule: { call: "definePrefab", from, option: "init", argument: 1, what: "a prefab `init`" },
+  module: "engine",
+  packages: [],
+});
+
+/**
+ * The uses of the engine features that are a call with an option. They read like a module rule.
+ * Game code imports `definePrefab` from `@gwenjs/core/actor`; a plugin imports it from `#gwen/actor`.
+ */
+export const ENGINE_RULES: readonly DeclaredRule[] = [
+  prefabInitRule("@gwenjs/core/actor"),
+  prefabInitRule("#gwen/actor"),
 ];

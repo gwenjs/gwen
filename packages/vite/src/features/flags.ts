@@ -8,6 +8,7 @@ import { ViteErrorCodes } from "../errors.generated.js";
 import { devHint } from "../pipeline/dev-hint.js";
 import {
   ENGINE_FEATURES,
+  ENGINE_RULES,
   type DeclaredRule,
   type FeatureEntry,
   type FeatureUse,
@@ -153,7 +154,7 @@ export function planFeatures(
       if (found?.on === true) throw sourceOn(own, source, found.why, entry);
     }
   }
-  const rules = modules.flatMap((feature) =>
+  const moduleRules = modules.flatMap((feature) =>
     feature.uses.map((rule) => ({
       feature: feature.name,
       rule,
@@ -161,7 +162,7 @@ export function planFeatures(
       packages: feature.packages,
     })),
   );
-  return { table, fixed, rules };
+  return { table, fixed, rules: [...ENGINE_RULES, ...moduleRules] };
 }
 
 /**

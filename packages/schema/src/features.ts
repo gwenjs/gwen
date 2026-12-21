@@ -18,6 +18,7 @@
  * - `sceneHistory`: `push()` of a scene and `back()`.
  * - `simulationHold`: `holdSimulation()`.
  * - `hiddenHold`: the simulation holds while the tab is hidden. On unless set to `false`.
+ * - `prefabInit`: a `definePrefab` call of the game has an `init` option.
  */
 export interface GwenFeatureRegistry {
   scenes: boolean;
@@ -29,13 +30,14 @@ export interface GwenFeatureRegistry {
   sceneHistory: boolean;
   simulationHold: boolean;
   hiddenHold: boolean;
+  prefabInit: boolean;
 }
 
 /** One optional feature: of the engine, or declared by a module. */
 export type GwenFeatureName = Extract<keyof GwenFeatureRegistry, string>;
 
 /** The features of the engine. A module cannot declare one of these names. */
-export const GWEN_ENGINE_FEATURES: readonly string[] = Object.freeze([
+export const GWEN_ENGINE_FEATURES: readonly string[] = /* @__PURE__ */ Object.freeze([
   "scenes",
   "sceneNavigation",
   "sceneStack",
@@ -45,6 +47,7 @@ export const GWEN_ENGINE_FEATURES: readonly string[] = Object.freeze([
   "sceneHistory",
   "simulationHold",
   "hiddenHold",
+  "prefabInit",
 ]);
 
 /**
