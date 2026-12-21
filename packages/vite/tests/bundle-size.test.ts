@@ -605,7 +605,12 @@ async function bundleOf(fixture: string): Promise<string> {
     configFile: false,
     logLevel: "silent",
     mode: "production",
-    resolve: { alias: { "@gwenjs/schema": path.join(schemaDist, "index.js") } },
+    resolve: {
+      alias: {
+        "@gwenjs/schema": path.join(schemaDist, "index.js"),
+        "core-wasm-errors": path.join(repoRoot, "packages/core/src/core/error-classes/wasm.ts"),
+      },
+    },
     define: { __GWEN_DEV__: "false" },
     build: {
       write: false,
