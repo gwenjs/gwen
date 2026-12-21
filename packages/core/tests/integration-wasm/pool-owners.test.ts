@@ -205,7 +205,7 @@ describe("an unscoped pool and the scopes that ask for it", () => {
     });
   });
 
-  it("a pushed owner acquires while the kept owner sleeps and the kept owner's actor survives its leave", async () => {
+  it("a pushed owner acquires while the kept owner sleeps and the kept owner's actor survives", async () => {
     const Pool = poolOf("po-a5");
     const town: PoolHandle[] = [];
     const Town = defineScene("PoolOwnersA5Town", () => void town.push(ask(Pool)), {

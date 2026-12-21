@@ -92,11 +92,16 @@ describe("error codes match what can be emitted", () => {
       }
     }
   });
-  it("the pages of ACTOR_SPAWN_AFTER_SCOPE_END name no pool: nothing in the pool raises it", () => {
-    for (const rel of PAGES) {
+  it("the pages of ACTOR_SPAWN_AFTER_SCOPE_END name the pool acquire and its owner rule", () => {
+    const rules = [
+      ["docs/api/errors.md", "no scope that asked for it is live"],
+      ["docs/fr/api/errors.md", "aucune portée qui l'a demandé n'est vivante"],
+    ] as const;
+    for (const [rel, rule] of rules) {
       const body = section(readText(rel), "core-actor-spawn-after-scope-end");
-      expect(body, rel).not.toContain("pool");
-      expect(body, rel).not.toContain("acquire()");
+      expect(body, rel).toContain("pool");
+      expect(body, rel).toContain("acquire()");
+      expect(body, rel).toContain(rule);
     }
   });
   it("every public creating handle documents the scope-end throw", () => {
