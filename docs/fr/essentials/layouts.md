@@ -223,7 +223,7 @@ export const GameScene = defineScene('game', () => {
 Pour l'ordre de la factory, de `onEnter`, de `onExit` et des hooks de scène lors d'une navigation de la scène A vers la scène B, voir [Ordre du cycle de vie](/fr/essentials/scenes#ordre-du-cycle-de-vie).
 
 ::: warning Utilisez toujours `lazy: true` dans les factories de scène
-Sans `{ lazy: true }`, `useLayout` appelle `load()` immédiatement pendant la factory, avant que le `onEnter` de la scène ne s'exécute. Utilisez `lazy: true` chaque fois que le layout doit se charger et se décharger avec le cycle de vie de la scène.
+Sans `{ lazy: true }`, `useLayout` dans une factory de scène lève [`CORE:SCENE_SPAWN_IN_FACTORY`](/fr/api/errors#core-scene-spawn-in-factory) : le chargement créerait des acteurs avant l'installation de la scène. Utilisez `lazy: true` et appelez `load()` dans `onEnter`. Le layout se charge et se décharge alors avec le cycle de vie de la scène.
 :::
 
 API `LayoutHandle` :
