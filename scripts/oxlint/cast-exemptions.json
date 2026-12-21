@@ -38,7 +38,6 @@
         "packages/core/src/tween/runtime/tween-pool.ts",
         "packages/kit/src/unchecked.ts",
         "packages/physics3d/src/internal/unchecked.ts",
-        "packages/physics3d/src/plugin/index.ts",
         "packages/renderer-core/src/define-renderer-service.ts",
         "packages/renderer-core/src/get-or-create-viewport-manager.ts",
         "packages/schema/src/entity.ts",
