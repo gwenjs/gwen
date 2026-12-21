@@ -269,6 +269,18 @@ describe("physics2d world units through the real WASM", () => {
     expect(world.physics.getLinearVelocity(id)?.x).toBeCloseTo(20000, 0);
   });
 
+  it("an initialVelocity of 100 moves the body 100 units in 1 s without gravity", async () => {
+    const world = await openWorld();
+    const id = world.handle.engine.createEntity();
+    world.physics.addRigidBody(id, "dynamic", undefined, undefined, {
+      gravityScale: 0,
+      initialVelocity: { vx: 100, vy: 0 },
+    });
+    world.physics.addBallCollider(id, 25, { friction: 0 });
+    await world.handle.advance(60, STEP);
+    expect(position(world, id).x).toBeCloseTo(100, 0);
+  });
+
   it("a prefab box of hw 25 and hh 25 rests with its centre 25 units above a floor top", async () => {
     const world = await openWorld();
     fixedBox(world, 0, 100, 500, 25);
