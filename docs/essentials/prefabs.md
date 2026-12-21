@@ -35,6 +35,23 @@ export const EnemyPrefab = definePrefab([
 `spawn()` overrides are a **flat** merge applied to all components. If two components share a field name (e.g. both have `x`), a single override hits both. Use distinct field names across components — `x`/`y` for position, `vx`/`vy` for velocity — to keep overrides unambiguous.
 :::
 
+## Composing Prefabs
+
+A prefab entry can be a component, a `{ def, defaults }` slot, or another prefab. Entries expand in order. One slot per component, at its first place. Later defaults win. Each prefab expands once, so a base listed again does not undo an override of a derived prefab:
+
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { definePrefab } from '@gwenjs/core/actor'
+
+const Hp = defineComponent({ name: 'ComposeHp', schema: { hp: Types.f32 } })
+
+const Base = definePrefab([{ def: Hp, defaults: { hp: 10 } }])
+const Boss = definePrefab([Base, { def: Hp, defaults: { hp: 500 } }])
+
+// One slot for `Hp`, with `hp: 500`: `Base` expanded once, inside `Boss`.
+export const BossPrefab = definePrefab([Boss, Base])
+```
+
 ## Using a Prefab in an Actor
 
 Pass the prefab as the first argument to `defineActor`. The actor gets lifecycle hooks, a public API, and full spawn/despawn control — this is the standard way to bring a prefab to life:

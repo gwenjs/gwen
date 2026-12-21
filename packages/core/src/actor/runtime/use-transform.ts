@@ -17,7 +17,8 @@
  * Before any write or read can work, the entity **must** be registered in
  * the TransformSystem via `add_entity_transform(idx, x, y, rot, sx, sy)`.
  * Without this call, all bridge functions are silent no-ops.
- * `useTransform()` handles this registration automatically at spawn time.
+ * `useTransform()` handles this registration automatically at spawn time. It keeps a 2D node the
+ * entity already has.
  *
  * ### Phase 2 — world propagation (once per frame, phase 5 of `_runFrame`)
  * `update_transforms()` walks the parent-child hierarchy and propagates
@@ -90,7 +91,8 @@ export function useTransform(): TransformHandle {
 
   // Register the entity in the WASM TransformSystem if not already present.
   // Without this call, translate_entity / get_entity_world_x are no-ops.
-  bridge.addEntityTransform(idx, 0, 0, 0, 1, 1);
+  // An existing 2D node keeps its pose and its parent: a second call and a hot swap read it as is.
+  if (bridge.hasEntityTransform(idx) !== true) bridge.addEntityTransform(idx, 0, 0, 0, 1, 1);
 
   // Stable world-transform view — created once per actor spawn, not on every
   // `transform.world` access. Getter functions close over `bridge` and `idx`

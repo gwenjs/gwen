@@ -156,6 +156,37 @@ function addSlot(
   current.defaults = { ...current.defaults, ...copy };
 }
 
+/** What a built prefab was made from, per prefab: its prefabs as given, its slots as copies. */
+type PrefabSource = PrefabDefinition<readonly ComponentDef[]> | BuiltSlot;
+
+/**
+ * The sources of every prefab `definePrefab` built. A prefab expands from its sources, not from
+ * its flat slots, so one base reached by two paths expands once. Shared by every engine.
+ */
+const sourcesOf = new WeakMap<object, readonly PrefabSource[]>();
+
+interface Build {
+  readonly slots: BuiltSlot[];
+  readonly indexByName: Map<string, number>;
+  readonly expanded: Set<object>;
+}
+
+function expandPrefab(build: Build, prefab: PrefabDefinition<readonly ComponentDef[]>): void {
+  if (build.expanded.has(prefab)) return;
+  build.expanded.add(prefab);
+  const sources = sourcesOf.get(prefab);
+  if (sources === undefined) {
+    for (const slot of prefab.components) {
+      addSlot(build.slots, build.indexByName, slot.def, slot.defaults);
+    }
+    return;
+  }
+  for (const source of sources) {
+    if (isPrefabValue(source)) expandPrefab(build, source);
+    else addSlot(build.slots, build.indexByName, source.def, source.defaults);
+  }
+}
+
 function invalidEntry(index: number): never {
   throw new GwenError(
     CoreErrorCodes.INVALID_COMPONENT_TYPE,
@@ -185,7 +216,9 @@ function mergeExtensions(
  * Declares the ECS component layout for an entity or actor.
  *
  * Each entry is a bare component, a `{ def, defaults }` slot, or a prefab.
- * Prefabs expand in order. The same component name keeps its first slot.
+ * Prefabs expand in order. One slot per component, at its first place. Later defaults win.
+ * Each prefab expands once.
+ * A base listed again does not undo an override of a derived prefab.
  *
  * @param entries - Bare components, slots, or prefabs.
  * @param options - Optional `extensions` carried into `prefab:instantiate`. Own keys win.
@@ -203,25 +236,28 @@ export function definePrefab<const In extends readonly unknown[]>(
   entries: In & EntriesInput<In>,
   options?: { readonly extensions?: Readonly<Partial<GwenPrefabExtensions>> },
 ): PrefabDefinition<Resolved<In>> {
-  const slots: BuiltSlot[] = [];
-  const indexByName = new Map<string, number>();
+  const build: Build = { slots: [], indexByName: new Map(), expanded: new Set() };
+  const sources: PrefabSource[] = [];
   const extensionSources: Readonly<Partial<GwenPrefabExtensions>>[] = [];
 
   for (let index = 0; index < entries.length; index += 1) {
     const entry: unknown = entries[index];
     if (typeof entry === "object" && entry !== null) {
       if (isPrefabValue(entry)) {
-        for (const slot of entry.components) addSlot(slots, indexByName, slot.def, slot.defaults);
+        sources.push(entry);
+        expandPrefab(build, entry);
         extensionSources.push(entry.extensions);
         continue;
       }
       if (isSlotValue(entry)) {
-        addSlot(slots, indexByName, entry.def, entry.defaults);
+        sources.push({ def: entry.def, defaults: copyDefaults(entry.defaults) });
+        addSlot(build.slots, build.indexByName, entry.def, entry.defaults);
         continue;
       }
     }
     if (isComponentDefinition(entry)) {
-      addSlot(slots, indexByName, entry, {});
+      sources.push({ def: entry, defaults: {} });
+      addSlot(build.slots, build.indexByName, entry, {});
       continue;
     }
     invalidEntry(index);
@@ -229,9 +265,11 @@ export function definePrefab<const In extends readonly unknown[]>(
 
   if (options?.extensions !== undefined) extensionSources.push(options.extensions);
 
-  return Object.freeze({
+  const built = Object.freeze({
     __prefabName__: "anonymous",
-    components: slots as PrefabEntries<Resolved<In>>, // boundary: the built list is a plain array; PrefabEntries<E> is the mapped tuple of the same slots
+    components: build.slots as PrefabEntries<Resolved<In>>, // boundary: the built list is a plain array; PrefabEntries<E> is the mapped tuple of the same slots
     extensions: mergeExtensions(extensionSources),
   });
+  sourcesOf.set(built, sources);
+  return built;
 }
