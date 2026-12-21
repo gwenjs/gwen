@@ -226,6 +226,8 @@ For the order of the factory, `onEnter`, `onExit` and the scene hooks when navig
 Without `{ lazy: true }`, `useLayout` in a scene factory throws [`CORE:SCENE_SPAWN_IN_FACTORY`](/api/errors#core-scene-spawn-in-factory): the load would create actors before the scene is installed. Use `lazy: true` and call `load()` from `onEnter`. The layout then loads and unloads with the scene lifecycle.
 :::
 
+`load()` after the scene that made the handle was disposed rejects with [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) (`reason` `"disposed"`). While a `keepAlive` scene sleeps under another, it rejects with `reason` `"asleep"`. Nothing is created and `active` stays `false`.
+
 `LayoutHandle` API:
 
 | | |

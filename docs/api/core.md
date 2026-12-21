@@ -726,6 +726,8 @@ const check: <Props, PublicAPI>(
 
 **Returns:** `ActorHandle` — object with `spawn`, `despawn`, `despawnAll`, `count`, `get`, `getAll`, `spawnOnce`. Implements `Iterable<PublicAPI>` — supports `for...of` directly. It also carries the methods of the public API, so `useActor(def).takeDamage(10)` calls the public API of the first live instance.
 
+**Throws:** `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) from `spawn()` and `spawnOnce()` once the scope that made the handle was disposed (`reason` `"disposed"`) or while its kept scene sleeps (`reason` `"asleep"`). The message names the scope. Nothing is created. A handle made with no scope is never refused.
+
 #### useActorQuery(def, query)
 
 **Signature:**
@@ -802,7 +804,7 @@ const check: <E extends readonly ComponentDef[]>(prefabDef: PrefabDefinition<E>)
 
 **Returns:** `PrefabHandle` — object with `spawn(overrides?)` and `despawn(id)`.
 
-**Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `usePrefab`, when no engine context is active.
+**Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `usePrefab`, when no engine context is active. `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) from `spawn()` once the scope that made the handle was disposed or sleeps. `useChildren().add()` throws the same code once the parent actor was despawned.
 
 **Example:**
 ```ts check
@@ -1251,7 +1253,7 @@ const check: <Refs extends Record<string, PlaceHandle<unknown>>>(
 
 **Returns:** `LayoutHandle<Refs>` with `load()`, `dispose()`, `refs` and `active`.
 
-**Throws:** `GwenError` with code `CORE:INVALID_CHUNK_SIZE` if `chunkSize` is not a positive integer. The message names the value.
+**Throws:** `GwenError` with code `CORE:INVALID_CHUNK_SIZE` if `chunkSize` is not a positive integer. The message names the value. `load()` rejects with [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) once the scope that made the handle was disposed (`reason` `"disposed"`) or while it sleeps (`reason` `"asleep"`). Nothing is created and `active` stays `false`.
 
 **Failures (with or without `chunkSize`).** If the factory or a `place*` call throws, the load stops, every entity the layout created (including a half-built one) is destroyed, and `load()` rejects with the original error, even if destroying also fails. `active` stays `false`, `refs` stays `{}`, and a later `load()` runs the factory again. With `lazy: false`, a failed load is emitted on `engine.errors` with code `CORE:LAYOUT_LOAD_FAILED` (level `error`, original error in `error`).
 

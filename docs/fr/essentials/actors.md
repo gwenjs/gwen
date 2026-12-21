@@ -107,6 +107,8 @@ export const GameScene = defineScene('game', () => {
 
 Une fabrique de scène ne doit pas appeler `spawn()` ni `spawnOnce()` d'une poignée `useActor()` : elle lève `CORE:SCENE_SPAWN_IN_FACTORY`. Faites le spawn dans `onEnter`. La même règle refuse `acquire()` d'un pool, `load()` d'un layout et un `useLayout()` qui charge aussitôt : créez acteurs et layouts dans `onEnter`.
 
+Une poignée refuse aussi de créer quand sa portée est finie. Un minuteur ou une promesse qui appelle `spawn()` ou `spawnOnce()` après le départ de la scène lève [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/fr/api/errors#core-actor-spawn-after-scope-end) avec `reason` `"disposed"`, et rien n'est créé. Pendant qu'une scène `keepAlive` dort sous une autre, le même appel lève avec `reason` `"asleep"`. `usePrefab().spawn()`, `useChildren().add()` et `load()` d'un layout suivent la règle. Une nouvelle entrée de la scène crée une nouvelle poignée qui fonctionne. Arrêtez les minuteurs dans `onExit`.
+
 ::: info Cleanup automatique à la sortie de scène
 Un handle `useActor()` créé dans la factory d'une scène enregistre un filet de sécurité. À la sortie de la scène, il despawn les instances que ce handle a créées et qui sont encore vivantes. Les instances créées par un autre handle, ou créées sans handle, ne sont pas touchées. Un handle créé dans un système ou dans le setup d'un plugin libère ses instances quand son propre scope est détruit, pas à la sortie de scène. Vous n'avez pas besoin d'un `onExit` explicite pour l'exactitude.
 

@@ -256,8 +256,6 @@ Declared ahead of its throw; nothing raises it yet.
 
 Cause. `spawn()` / `spawnOnce()` of a `useActor()` handle, `acquire()` of a pool, `spawn()` of a `usePrefab()` handle, `useChildren().add()` or `load()` of a layout was called after the scope that made the handle (or owns the pool) was disposed (`reason` `"disposed"`), or while it is asleep under another scene (`reason` `"asleep"`). The message names the scope. For a pool, the refusal comes only when no owner scope is live. `init` does not run; nothing is created. Fix. Create from `onEnter`, a system or an actor of that scope, or stop the timer in `onExit`. A new entry of the scene builds a new handle.
 
-Declared ahead of its throw; nothing raises it yet.
-
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 
 Cause. A feature was used while its build flag is off. Fix. Set `features.<feature> = true` in gwen.config.ts.

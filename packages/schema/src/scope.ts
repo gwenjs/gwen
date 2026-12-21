@@ -36,6 +36,20 @@ export interface GwenScopeMeta {
  */
 export type GwenScopeState = "active" | "covered" | "asleep" | "dormant";
 
+/** Why the scope of a creating handle refuses a spawn: it was disposed, or its scene sleeps. */
+export type ScopeEndReason = "disposed" | "asleep";
+
+/**
+ * Detail of `CORE:ACTOR_SPAWN_AFTER_SCOPE_END`, read from the error as `error.reason` and
+ * `error.scope`.
+ */
+export interface SpawnAfterScopeEndDetail {
+  /** `disposed` after the scope ended, `asleep` while its kept scene sleeps under another. */
+  readonly reason: ScopeEndReason;
+  /** Name of the scope that made the handle (the scene name for a scene scope). */
+  readonly scope: string;
+}
+
 /**
  * Public contract for a GWEN execution scope.
  *

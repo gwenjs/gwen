@@ -26,6 +26,7 @@ import { _getActorContext } from "./define-actor";
 import { _applyTransformOpts, _moveEntity } from "./place";
 import type { PlaceOptions } from "./place";
 import { spawnActor } from "./spawn-tuple";
+import { assertScopeOpen, watchScope } from "./handle-scope";
 import { actorTablesFor, type ActorTables } from "./define-actor";
 
 // ─── Public types ─────────────────────────────────────────────────────────────
@@ -133,6 +134,7 @@ export function useChildren(): ChildrenHandle {
   if (!instance._children) instance._children = new Set();
   const owned: Set<EntityId> = instance._children;
   const parentId: EntityId = instance.entityId;
+  const watch = watchScope();
 
   const _handles = new Map<EntityId, PlaceHandle<unknown>>();
 
@@ -158,6 +160,7 @@ export function useChildren(): ChildrenHandle {
       def: ActorDefinition<Props, API>,
       opts: PlaceOptions<Props> = {},
     ): PlaceHandle<API> {
+      assertScopeOpen(watch, "useChildren().add");
       const entityId = spawnActor(def._plugin, opts.props);
 
       if (

@@ -33,6 +33,7 @@ import type { EntityId } from "../../engine/engine-api";
 import type { LayoutDefinition, LayoutHandle, UseLayoutOptions, PlaceHandle } from "./types";
 import { layoutAmbient } from "./layout-ambient.js";
 import { assertNotInSceneFactory } from "../../context/scene-factory-mark.js";
+import { scopeEndError } from "./handle-scope";
 
 export { layoutAmbient };
 export type { LayoutAmbient } from "./layout-ambient.js";
@@ -221,6 +222,11 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
       assertNotInSceneFactory("LayoutHandle.load");
     } catch (error: unknown) {
       return Promise.reject(error);
+    }
+    // A layout whose owner scope ended, or sleeps, creates nothing: the rule of the spawn handles.
+    if (owner !== null) {
+      const refused = scopeEndError(owner, _ownerGone, "LayoutHandle.load");
+      if (refused !== null) return Promise.reject(refused);
     }
     if (_ownerGone) return Promise.resolve();
     if (_active) return Promise.resolve();
