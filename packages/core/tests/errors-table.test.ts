@@ -155,11 +155,17 @@ function generatedText(): string {
   return `${readText(GENERATED)}\n${readText(EMITTED)}`;
 }
 
-/** The `key: "CORE:…"` pairs of one generated constants object. */
+/**
+ * The `key: "CORE:…"` pairs of one generated constants object, or, when the text holds no such
+ * object, the pairs of the per-code `export const KEY = "CORE:…";` lines of a shaken group.
+ */
 function generatedPairs(text: string, name: string): [string, unknown][] {
   const start = text.indexOf(`export const ${name} = {`);
   const body = start === -1 ? "" : text.slice(start, text.indexOf("} as const;", start));
-  const pairs = [...body.matchAll(/^ {2}(\w+): "(CORE:[A-Z0-9_]+)",$/gm)];
+  const pairs =
+    start === -1
+      ? [...text.matchAll(/^export const (\w+) = "(CORE:[A-Z0-9_]+)";$/gm)]
+      : [...body.matchAll(/^ {2}(\w+): "(CORE:[A-Z0-9_]+)",$/gm)];
   return sortedPairs(Object.fromEntries(pairs.map((match) => [match[1] ?? "", match[2]])));
 }
 
@@ -312,7 +318,7 @@ describe("core errors table", () => {
     const written = run(root, "--write");
 
     expect(written.status).toBe(0);
-    expect(readText(EMITTED, root)).toContain('  NEW_ONE: "CORE:NEW_ONE",');
+    expect(readText(EMITTED, root)).toContain('export const NEW_ONE = "CORE:NEW_ONE";');
     for (const page of [EN_PAGE, FR_PAGE]) {
       expect(readText(page, root)).toContain("### CORE:NEW_ONE {#core-new-one}");
       expect(anchorNames(readText(page, root))).toHaveLength(countBefore + 1);
