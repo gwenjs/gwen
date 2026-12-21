@@ -16,12 +16,12 @@ import { popEngine, pushEngine } from "../../engine/engine-local";
 import { GwenScope } from "../../context/scope.js";
 import { runInActor } from "./run-in-actor";
 import { _actorScopes, actorTablesFor } from "./actor-context";
-import type { ActorCore } from "./actor-teardown";
+import type { ActorBuckets, ActorCore, ActorTeardown } from "./actor-teardown";
 
 import type { ScopeEngine } from "../../context/scope";
 
 /** @internal What the spawn path and the hot swap also read. A hot swap changes `prefab` and `factory`. */
-export interface SpawnCore<Props, PublicAPI> extends ActorCore<PublicAPI> {
+export interface SpawnCore<Props, PublicAPI> extends ActorCore {
   prefab: PrefabDefinition<readonly ComponentDef[]>;
   factory: ((props: Props) => PublicAPI) | (() => PublicAPI);
   readonly _plugin: ActorPlugin<Props>;
@@ -30,9 +30,11 @@ export interface SpawnCore<Props, PublicAPI> extends ActorCore<PublicAPI> {
 /** The spawn function of one definition, built once by `defineActor()`. */
 export function createActorSpawn<Props, PublicAPI>(
   core: SpawnCore<Props, PublicAPI>,
-  abortSpawn: (engine: ScopeEngine, instance: ActorInstance<PublicAPI>) => void,
+  abortSpawn: ActorTeardown<PublicAPI>[0],
+  pluginName: string,
+  _buckets: ActorBuckets<PublicAPI>,
+  _engines: Set<ScopeEngine>,
 ) {
-  const { pluginName, _buckets, _engines } = core;
   function bucketFor(engine: ScopeEngine): Map<EntityId, ActorInstance<PublicAPI>> {
     const existing = _buckets.get(engine);
     if (existing) return existing;

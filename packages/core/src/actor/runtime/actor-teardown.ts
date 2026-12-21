@@ -11,19 +11,22 @@ import { _actorScopes, actorTablesFor } from "./actor-context";
 
 import type { ScopeEngine } from "../../context/scope";
 
-/** @internal The variables of one `defineActor()` definition that its teardown reads, same names. */
-export interface ActorCore<PublicAPI> {
-  readonly pluginName: string;
-  readonly _buckets: WeakMap<ScopeEngine, Map<EntityId, ActorInstance<PublicAPI>>>;
-  readonly _engines: Set<ScopeEngine>;
+/** @internal The live instances of one definition, per engine. */
+export type ActorBuckets<PublicAPI> = WeakMap<ScopeEngine, Map<EntityId, ActorInstance<PublicAPI>>>;
 
+/** @internal The mutable state of one `defineActor()` definition that its teardown reads. */
+export interface ActorCore {
   /** Logger scoped to this actor — set in `setup()`, used for cleanup error reporting. */
   _log: IGwenLogger | null;
 }
 
 /** The teardown functions of one definition, built once by `defineActor()`. */
-export function createActorTeardown<PublicAPI>(core: ActorCore<PublicAPI>) {
-  const { pluginName, _buckets, _engines } = core;
+export function createActorTeardown<PublicAPI>(
+  core: ActorCore,
+  pluginName: string,
+  _buckets: ActorBuckets<PublicAPI>,
+  _engines: Set<ScopeEngine>,
+) {
   function engineOwning(entityId: EntityId): ScopeEngine | null {
     const current = engineContext.tryUse();
     if (current) {
@@ -174,3 +177,6 @@ export function createActorTeardown<PublicAPI>(core: ActorCore<PublicAPI>) {
 
   return [abortSpawn, despawnChildren, despawn] as const;
 }
+
+/** What `createActorTeardown` builds for one definition: `[abortSpawn, despawnChildren, despawn]`. */
+export type ActorTeardown<PublicAPI> = ReturnType<typeof createActorTeardown<PublicAPI>>;
