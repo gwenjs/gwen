@@ -82,9 +82,10 @@ describe("scene create in factory", () => {
     const engine = await boot();
     const Unit = defineActor("CreateInFactoryPoolUnit", Prefab, () => {});
     const UnitPool = defineActorPool(Unit, { size: 2 });
-    let pool: ActorPool<void, unknown> | null = null;
+    const made: { pool: ActorPool<void, unknown> | null } = { pool: null };
     const Level = defineScene("CreateInFactoryPoolLevel", () => {
-      pool = useActorPool(UnitPool);
+      const pool = useActorPool(UnitPool);
+      made.pool = pool;
       pool.acquire();
     });
 
@@ -94,8 +95,8 @@ describe("scene create in factory", () => {
 
     expect({
       refused: refusal(error, "CreateInFactoryPoolLevel"),
-      active: pool?.stats().active,
-      acquired: pool?.stats().acquireCount,
+      active: made.pool?.stats().active,
+      acquired: made.pool?.stats().acquireCount,
     }).toEqual({ refused: REFUSED, active: 0, acquired: 0 });
   });
 
@@ -130,14 +131,16 @@ describe("scene create in factory", () => {
   it("a lazy layout load in a scene factory rejects", async () => {
     const engine = await boot();
     const { Layout, count } = await rocksOn(engine);
-    let loading: Promise<{ code: string; message: string } | null> | null = null;
+    const made: { loading: Promise<{ code: string; message: string } | null> | null } = {
+      loading: null,
+    };
     const Level = defineScene("CreateInFactoryLoadLevel", () => {
       const layout = useLayout(Layout, { lazy: true });
-      loading = attempt(() => layout.load());
+      made.loading = attempt(() => layout.load());
     });
 
     await startScenes(engine, manifestOf(Level), "CreateInFactoryLoadLevel");
-    const refused = await loading;
+    const refused = await made.loading;
     await frames(engine, 1);
 
     expect({
@@ -154,16 +157,18 @@ describe("scene create in factory", () => {
     const { Layout, count } = await rocksOn(engine);
     const Unit = defineActor("CreateInFactoryHandleUnit", Prefab, () => {});
     const UnitPool = defineActorPool(Unit, { size: 2 });
-    let pool: ActorPool<void, unknown> | null = null;
-    let inFactory: string | null | undefined;
+    const made: { pool: ActorPool<void, unknown> | null; inFactory: string | null | undefined } = {
+      pool: null,
+      inFactory: undefined,
+    };
     const Level = defineScene("CreateInFactoryHandleLevel", () => {
       const handle = useActorPool(UnitPool);
       const layout = useLayout(Layout, { lazy: true });
-      pool = handle;
+      made.pool = handle;
       try {
         handle.acquire();
       } catch (error) {
-        inFactory = describeError(error)?.code ?? null;
+        made.inFactory = describeError(error)?.code ?? null;
       }
       onEnter(async () => {
         handle.acquire();
@@ -173,15 +178,15 @@ describe("scene create in factory", () => {
     const Other = defineScene("CreateInFactoryHandleOther", () => {});
     await startScenes(engine, manifestOf(Level, Other), "CreateInFactoryHandleLevel");
     await frames(engine, 1);
-    const entered = { active: pool?.stats().active, count: count() };
+    const entered = { active: made.pool?.stats().active, count: count() };
 
     await navigatorOf(engine).replace("CreateInFactoryHandleOther");
     await frames(engine, 2);
 
     expect({
-      inFactory,
+      inFactory: made.inFactory,
       entered,
-      left: { active: pool?.stats().active, count: count() },
+      left: { active: made.pool?.stats().active, count: count() },
     }).toEqual({
       inFactory: CODE,
       entered: { active: 1, count: 2 },

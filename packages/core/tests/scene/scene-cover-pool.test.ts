@@ -38,8 +38,9 @@ describe("scene cover pool", () => {
       });
     });
     const Level = defineScene("Level", () => {
-      pool = useActorPool(UnitPool);
-      onEnter(() => void slots.push(pool.acquire()));
+      const handle = useActorPool(UnitPool);
+      pool = handle;
+      onEnter(() => void slots.push(handle.acquire()));
       useSystem(Driver());
     });
     const Pause = defineScene("Pause", () => {}, { overlay: "modal" });
