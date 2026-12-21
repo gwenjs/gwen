@@ -289,11 +289,16 @@ impl TransformNode3D {
     }
 }
 
+#[path = "transform3d_snap.rs"]
+mod snap;
+
 /// Per-engine 3D nodes. An existing node is kept: [`Self::add_transform`] returns false.
 pub struct TransformSystem3D {
     transforms: FxHashMap<EntityId, TransformNode3D>,
     root_entities: Vec<EntityId>,
     update_order: Vec<EntityId>,
+    /// Reused by [`Self::snap_subtree`]: the ancestor chain, then the subtree stack. Never shrinks.
+    snap_scratch: Vec<EntityId>,
     order_dirty: bool,
 }
 
@@ -304,6 +309,7 @@ impl TransformSystem3D {
             transforms: FxHashMap::default(),
             root_entities: Vec::new(),
             update_order: Vec::new(),
+            snap_scratch: Vec::new(),
             order_dirty: false,
         }
     }
