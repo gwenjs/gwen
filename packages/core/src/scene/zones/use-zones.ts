@@ -1,7 +1,8 @@
-import { GwenError } from "@gwenjs/schema";
+import { createEntityId, GwenError } from "@gwenjs/schema";
 import type { GwenZoneFocus, GwenZoneStatus, GwenZoneStreamer } from "@gwenjs/schema";
 import { GwenScope } from "../../context/scope.js";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context.js";
+import { actorTablesFor } from "../../actor/runtime/actor-context.js";
 import { layoutAmbient } from "../../actor/runtime/layout-ambient.js";
 import { SCENE_REGISTRAR_KEY } from "../../actor/runtime/scene-registrar-key.js";
 import type { GwenPlugin } from "../../engine/engine-types.js";
@@ -211,7 +212,21 @@ export function useZones(
     }
     zone.scope?.dispose(); // everything a zone holds hangs on its scope
     zone.scope = null;
-    for (const id of zone.made.splice(0)) if (engine.isAlive(id)) engine.destroyEntity(id);
+    // A pooled actor goes back to its pool, so a reload reuses it and `stats()` stays true.
+    const pooled = actorTablesFor(engine).poolRelease;
+    for (const id of zone.made.splice(0)) {
+      if (!engine.isAlive(id)) continue;
+      const giveBack = pooled.get(id);
+      if (giveBack === undefined) {
+        engine.destroyEntity(id);
+        continue;
+      }
+      try {
+        giveBack(id);
+      } catch (error) {
+        report(zone, ZoneErrorCodes.UNLOAD_FAILED, error);
+      }
+    }
     settle(zone, zoneError(ZoneErrorCodes.UNLOADED, `Zone "${zone.name}" was unloaded.`));
     if (zone.definition.options.keepState === false) {
       zone.held = null;
@@ -268,6 +283,10 @@ export function useZones(
       },
     });
     const stopMaking = engine.hooks.hook("entity:spawn", (id) => void zone.made.push(id));
+    // A pool reuse spawns nothing: the actor it wakes is the zone's too. The hook gives the raw id.
+    const stopWaking = engine.hooks.hook("actor:enable", (raw) => {
+      zone.made.push(createEntityId(Number(raw & 0xffffffffn), Number(raw >> 32n)));
+    });
     layoutAmbient.current = {
       chunkSize,
       track: (loading) => void layouts.push(loading),
@@ -288,6 +307,7 @@ export function useZones(
       return;
     } finally {
       stopMaking();
+      stopWaking();
       if (outer !== undefined) engine.provide(SCENE_REGISTRAR_KEY, outer);
       layoutAmbient.current = previous;
     }

@@ -214,6 +214,8 @@ If a child throws while its parent is released, the other children are still rel
 
 If a release or a despawn throws during `destroyAll()`, every other slot is still despawned, the pool counters are reset, and `destroyAll()` rethrows the first error. When the pool calls `destroyAll()` itself (`engine:stop`, scene exit), the error is emitted on the engine error bus instead.
 
+An active pooled actor destroyed elsewhere (a `despawn`, a disposed scope) frees its slot: `stats().active` drops and no release callback runs. An entity destroyed under a live actor keeps its slot until the next `acquire()` replaces it.
+
 ## Releasing from Within the Actor
 
 An actor can release itself back to the pool by calling `pool.release()` — for example when

@@ -61,6 +61,8 @@ Une zone est dans l'un des cinq statuts.
 | `active`   | La zone est construite et ses layouts sont terminés.                                                                                 |
 | `failed`   | Son `load` ou son `setup` a échoué. La zone ne construit rien et réessaie quand le focus est sorti de `unloadDistance` puis revient. |
 
+Un déchargement rend au pool chaque acteur du pool que le setup a acquis : `onRelease` s'exécute, `onDestroy` non, et le slot est de nouveau libre. Toutes les autres entités de la zone sont détruites.
+
 ## Règles de streaming
 
 Une zone se charge quand le focus est à moins de `loadDistance` de son `area`. Elle se décharge quand le focus est plus loin que `unloadDistance`, qui vaut par défaut `loadDistance * 1.5`. La zone la plus proche se charge en premier, et `maxLoading` zones se chargent en même temps.
@@ -96,4 +98,4 @@ Ce que le code de jeu fait apparaître après `setup` appartient à la scène.
 
 ## Coût
 
-Un jeu avec des zones ajoute 1988 B gzip au bundle, et un jeu sans zone n'ajoute rien. Le streamer coûte environ `8 ns` par zone et par frame à 100 zones. Mesuré dans Node, avec des promesses faites à la main : aucun vrai asset n'a été chargé et aucun navigateur n'a tourné.
+Un jeu avec des zones ajoute 2518 B gzip au bundle, et un jeu sans zone n'ajoute rien. Le streamer coûte environ `8 ns` par zone et par frame à 100 zones. Mesuré dans Node, avec des promesses faites à la main : aucun vrai asset n'a été chargé et aucun navigateur n'a tourné.
