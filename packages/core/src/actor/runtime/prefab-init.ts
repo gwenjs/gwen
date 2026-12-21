@@ -1,7 +1,8 @@
 /**
  * @file Runs the `init(props, set)` of a prefab and writes what it set into the rows of a new
- * entity. One run object per nesting depth, reused by every spawn: a spawn path reads the run
- * before the next `init` at the same depth (the rows are written before the factory).
+ * entity. One run object per nesting depth, reused by every spawn. A run keeps its depth until
+ * the rows are written: a spawn that starts while the rows are written (an `entity:spawn` hook)
+ * runs at the next depth and cannot overwrite them.
  * Every entry point returns at once when the build flag `PREFAB_INIT` is off.
  */
 
@@ -14,7 +15,7 @@ import type { ComponentDef } from "../../system/runtime/define-system";
 import { PREFAB_INIT, type AnyPrefab } from "./define-prefab";
 import type { RuntimeSetter } from "./prefab-types";
 
-/** What one `init` call wrote. Valid until the next `init` at the same depth. */
+/** What one `init` call wrote. Valid until `releaseRun`. */
 interface InitRun {
   /** Number of `set` patches, in call order. */
   n: number;
@@ -81,7 +82,8 @@ function makeRun(): InitRun {
 
 /**
  * Run the `init` of `prefab` with `props`. Returns `null` for a prefab with no `init`.
- * Nothing exists yet: a throw creates nothing.
+ * Nothing exists yet: a throw creates nothing. A returned run holds its depth: the caller calls
+ * `releaseRun` once the rows are written.
  *
  * @throws {GwenError} `CORE:PREFAB_SET_UNKNOWN_COMPONENT` when `set` gets a component the prefab
  *   does not hold; `CORE:PREFAB_INIT_ASYNC` when `init` returns a promise (dev) or `set` is called
@@ -95,6 +97,7 @@ function runInit(prefab: AnyPrefab, props: unknown, owner: string): InitRun | nu
   run.owner = owner;
   run.open = true;
   depth += 1;
+  let returned = false;
   try {
     const out: unknown = prefab.init(props, run.set);
     if (__GWEN_DEV__ && typeof out === "object" && out !== null && "then" in out) {
@@ -105,11 +108,17 @@ function runInit(prefab: AnyPrefab, props: unknown, owner: string): InitRun | nu
         "Move the asynchronous work to onStart.",
       );
     }
+    returned = true;
   } finally {
     run.open = false;
-    depth -= 1;
+    if (!returned) depth -= 1;
   }
   return run;
+}
+
+/** Free the depth a run from `runInit` holds. */
+function releaseRun(run: InitRun | null | undefined): void {
+  if (run) depth -= 1;
 }
 
 /**
@@ -138,17 +147,22 @@ export function spawnPrefabEntity(
   owner: string,
 ): EntityId {
   const run = runInit(prefab, props, owner);
-  const entityId = engine.createEntity();
   try {
-    for (let i = 0; i < prefab.components.length; i++) {
-      const entry = uncheckedAt(prefab.components, i);
-      engine.addComponent(entityId, entry.def, rowFor(run, entry.def, entry.defaults));
+    // `createEntity` fires `entity:spawn`: a hook that spawns runs at the next depth.
+    const entityId = engine.createEntity();
+    try {
+      for (let i = 0; i < prefab.components.length; i++) {
+        const entry = uncheckedAt(prefab.components, i);
+        engine.addComponent(entityId, entry.def, rowFor(run, entry.def, entry.defaults));
+      }
+    } catch (error) {
+      engine.destroyEntity(entityId);
+      throw error;
     }
-  } catch (error) {
-    engine.destroyEntity(entityId);
-    throw error;
+    return entityId;
+  } finally {
+    releaseRun(run);
   }
-  return entityId;
 }
 
 /**
@@ -163,11 +177,15 @@ export function addGainedComponents(
   owner: string,
 ): void {
   let run: InitRun | null | undefined;
-  for (let i = 0; i < prefab.components.length; i++) {
-    const entry = uncheckedAt(prefab.components, i);
-    if (engine.hasComponent(entityId, entry.def)) continue;
-    // `init` runs once, and only when a component was gained.
-    if (run === undefined) run = runInit(prefab, props, owner);
-    engine.addComponent(entityId, entry.def, rowFor(run, entry.def, entry.defaults));
+  try {
+    for (let i = 0; i < prefab.components.length; i++) {
+      const entry = uncheckedAt(prefab.components, i);
+      if (engine.hasComponent(entityId, entry.def)) continue;
+      // `init` runs once, and only when a component was gained.
+      if (run === undefined) run = runInit(prefab, props, owner);
+      engine.addComponent(entityId, entry.def, rowFor(run, entry.def, entry.defaults));
+    }
+  } finally {
+    releaseRun(run);
   }
 }
