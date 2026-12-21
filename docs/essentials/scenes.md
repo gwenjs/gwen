@@ -123,7 +123,7 @@ export const GameScene = defineScene("game", () => {
 
 See [Actors](/essentials/actors) for the full `ActorHandle` API.
 
-A scene factory must not call `spawn()` or `spawnOnce()` of a `useActor()` handle: it throws `CORE:SCENE_SPAWN_IN_FACTORY`. Spawn from `onEnter`.
+A scene factory must not call `spawn()` or `spawnOnce()` of a `useActor()` handle: it throws `CORE:SCENE_SPAWN_IN_FACTORY`. Spawn from `onEnter`. The same rule refuses `acquire()` of a pool, `load()` of a layout and a `useLayout()` that loads at once: create actors and layouts from `onEnter`.
 
 ## Controlling Systems at Runtime
 

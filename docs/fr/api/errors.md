@@ -238,7 +238,7 @@ Cause. Les gardes `canEnter` ont redirigé plus de 8 fois dans une navigation. F
 
 ### CORE:SCENE_SPAWN_IN_FACTORY {#core-scene-spawn-in-factory}
 
-Cause. `spawn()` ou `spawnOnce()` d'une poignée `useActor()` a été appelé pendant l'exécution d'une fabrique de scène. Les acteurs d'une scène sont installés après l'exécution de sa fabrique. Le message nomme la scène. Fix. Faites le spawn dans `onEnter`. Un système ou un hook `onUpdate` peut faire un spawn une fois la scène démarrée.
+Cause. `spawn()` ou `spawnOnce()` d'une poignée `useActor()`, `acquire()` d'un pool, `load()` d'un layout, ou un `useLayout()` qui charge aussitôt, a été appelé pendant l'exécution d'une fabrique de scène. Les acteurs d'une scène sont installés après l'exécution de sa fabrique. Le message nomme la scène. Fix. Créez dans `onEnter`. `useActorPool()` et `useLayout(layout, { lazy: true })` peuvent être appelés dans la fabrique : ils ne rendent qu'une poignée. Un système ou un hook `onUpdate` peut créer une fois la scène démarrée.
 
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 

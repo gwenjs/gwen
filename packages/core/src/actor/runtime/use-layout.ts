@@ -32,6 +32,7 @@ import { entityIndex } from "../../engine/engine-api";
 import type { EntityId } from "../../engine/engine-api";
 import type { LayoutDefinition, LayoutHandle, UseLayoutOptions, PlaceHandle } from "./types";
 import { layoutAmbient } from "./layout-ambient.js";
+import { assertNotInSceneFactory } from "../../context/scene-factory-mark.js";
 
 export { layoutAmbient };
 export type { LayoutAmbient } from "./layout-ambient.js";
@@ -51,6 +52,7 @@ export type { LayoutAmbient } from "./layout-ambient.js";
  * and resumes with that scope, and the layout is disposed with it. A `load()` after that
  * scope was disposed spawns nothing.
  * @throws {GwenError} `CORE:INVALID_CHUNK_SIZE` if `chunkSize` is not a positive integer.
+ * @throws {GwenActorError} `CORE:SCENE_SPAWN_IN_FACTORY` if a scene factory runs and `lazy` is not set. With `lazy`, `load()` rejects with it.
  *
  * @example
  * ```typescript
@@ -64,6 +66,8 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
   layoutDef: LayoutDefinition<Refs>,
   options: UseLayoutOptions = {},
 ): LayoutHandle<Refs> {
+  // A load now creates actors: refused in a scene factory, before anything is made.
+  if (!options.lazy) assertNotInSceneFactory("useLayout");
   const ambient = layoutAmbient.current;
   const chunkSize = options.chunkSize ?? ambient?.chunkSize;
   if (chunkSize !== undefined && !(Number.isInteger(chunkSize) && chunkSize > 0)) {
@@ -213,6 +217,11 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
    * Re-establishes the engine context even if called outside the original engine.run()
    */
   function load(): Promise<void> {
+    try {
+      assertNotInSceneFactory("LayoutHandle.load");
+    } catch (error: unknown) {
+      return Promise.reject(error);
+    }
     if (_ownerGone) return Promise.resolve();
     if (_active) return Promise.resolve();
     if (_pending !== undefined) return _pending;

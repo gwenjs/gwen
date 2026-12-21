@@ -238,7 +238,7 @@ Cause. `canEnter` guards redirected more than 8 times in one navigation. Fix. Br
 
 ### CORE:SCENE_SPAWN_IN_FACTORY {#core-scene-spawn-in-factory}
 
-Cause. `spawn()` or `spawnOnce()` of a `useActor()` handle was called while a scene factory ran. The actors of a scene are installed after its factory ran. The message names the scene. Fix. Spawn from `onEnter`. A system or an `onUpdate` hook may spawn once the scene has started.
+Cause. `spawn()` or `spawnOnce()` of a `useActor()` handle, `acquire()` of a pool, `load()` of a layout, or a `useLayout()` that loads at once, was called while a scene factory ran. The actors of a scene are installed after its factory ran. The message names the scene. Fix. Create from `onEnter`. `useActorPool()` and `useLayout(layout, { lazy: true })` may be called in the factory: they only return a handle. A system or an `onUpdate` hook may create once the scene has started.
 
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 
