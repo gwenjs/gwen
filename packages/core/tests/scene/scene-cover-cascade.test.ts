@@ -56,7 +56,7 @@ describe("scene cover cascade", () => {
       const thing = useActor(Thing);
       onEnter(() => void thing.spawn());
       const pool = useActorPool(PooledPool);
-      pool.release(pool.acquire());
+      onEnter(() => pool.release(pool.acquire()));
     });
     const Pause = defineScene("Pause", () => {}, { overlay: "modal" });
     await startScenes(engine, manifestOf(Level, Pause), "Level");
