@@ -256,8 +256,6 @@ Déclaré avant son lancement ; rien ne le lance encore.
 
 Cause. `spawn()` / `spawnOnce()` d'une poignée `useActor()`, `acquire()` d'un pool, `spawn()` d'une poignée `usePrefab()`, `useChildren().add()` ou `load()` d'un layout a été appelé après la fin de la portée qui a créé la poignée (ou possède le pool) (`reason` `"disposed"`), ou pendant qu'elle dort sous une autre scène (`reason` `"asleep"`). Le message nomme la portée. Pour un pool, le refus ne vient que lorsqu'aucune portée propriétaire n'est vivante. `init` ne tourne pas ; rien n'est créé. Fix. Créez dans `onEnter`, un système ou un acteur de cette portée, ou arrêtez le minuteur dans `onExit`. Une nouvelle entrée de la scène crée une nouvelle poignée.
 
-Déclaré avant son lancement ; rien ne le lance encore.
-
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 
 Cause. Une fonction est utilisée alors que son drapeau de build est coupé. Fix. Mettez `features.<feature> = true` dans gwen.config.ts.

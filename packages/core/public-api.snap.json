@@ -186,6 +186,8 @@
       "PrefabHandle",
       "PrefabOverrides",
       "RenderFn",
+      "ScopeEndReason",
+      "SpawnAfterScopeEndDetail",
       "Transform3DHandle",
       "TransformHandle",
       "UpdateFn",

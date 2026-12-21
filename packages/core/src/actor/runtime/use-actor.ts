@@ -20,6 +20,7 @@ import { useEngine } from "../../engine/engine-local";
 import { queuePrefabInstantiate } from "../../engine/hook-dispatch.js";
 import { SCENE_REGISTRAR_KEY } from "./scene-registrar-key";
 import { GwenScope } from "../../context/scope.js";
+import { assertScopeOpen, watchScope } from "./handle-scope";
 import { isOwnLeave } from "../../context/scope-own.js";
 import { assertNotInSceneFactory } from "../../context/scene-factory-mark.js";
 import type { ActorDefinition, PrefabDefinition } from "./types";
@@ -245,6 +246,7 @@ export function useActor<Props, PublicAPI>(
 
   // Only a handle made under a scope owns what it spawns: that scope releases it.
   const scope = GwenScope.current();
+  const watch = watchScope(scope);
   const owned: Set<EntityId> | null = scope === null ? null : new Set();
   // An actor can leave by another path (`_plugin.despawn`, another handle, a parent cascade) and
   // stay in `owned`. The set is swept of dead ids each time it doubles: it stays within twice the live count.
@@ -283,6 +285,7 @@ export function useActor<Props, PublicAPI>(
   const baseHandle: ActorHandle<Props, PublicAPI> = {
     spawn(props?: Props): EntityId {
       assertNotInSceneFactory("Actor.spawn");
+      assertScopeOpen(watch, "Actor.spawn");
       return onOwnEngine(() => {
         const id = spawnActor(actorDef._plugin, props);
         own(id);
@@ -350,6 +353,7 @@ export function useActor<Props, PublicAPI>(
 
     spawnOnce(props?: Props): EntityId {
       assertNotInSceneFactory("Actor.spawn");
+      assertScopeOpen(watch, "Actor.spawn");
       return onOwnEngine(() => {
         if (_singletonId !== undefined && actorDef._instances.has(_singletonId)) {
           return _singletonId;
@@ -503,9 +507,11 @@ export function usePrefab<E extends readonly ComponentDef[]>(
   prefabDef: PrefabDefinition<E>,
 ): PrefabHandle<E> {
   const engine = useEngine("usePrefab");
+  const watch = watchScope();
 
   return {
     spawn(overrides: PrefabOverrides<E> = {}): EntityId {
+      assertScopeOpen(watch, "usePrefab().spawn");
       const id = engine.createEntity();
       for (const entry of prefabDef.components) {
         engine.addComponent(id, entry.def, {

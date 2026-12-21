@@ -721,6 +721,8 @@ const check: <Props, PublicAPI>(
 
 **Retourne:** `ActorHandle` — objet avec `spawn`, `despawn`, `despawnAll`, `count`, `get`, `getAll`, `spawnOnce`. Implémente `Iterable<PublicAPI>` — supporte `for...of` directement. Il porte aussi les méthodes de l'API publique : `useActor(def).takeDamage(10)` appelle l'API publique de la première instance vivante.
 
+**Lève:** `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/fr/api/errors#core-actor-spawn-after-scope-end) depuis `spawn()` et `spawnOnce()` quand la portée qui a créé la poignée a été disposée (`reason` `"disposed"`) ou pendant que sa scène conservée dort (`reason` `"asleep"`). Le message nomme la portée. Rien n'est créé. Une poignée créée sans portée n'est jamais refusée.
+
 ### useActorQuery(def, query)
 
 **Signature:**
@@ -797,7 +799,7 @@ const check: <E extends readonly ComponentDef[]>(prefabDef: PrefabDefinition<E>)
 
 **Retourne:** `PrefabHandle` — objet avec `spawn(overrides?)` et `despawn(id)`.
 
-**Lève:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, au nom de `usePrefab`, quand aucun contexte moteur n'est actif.
+**Lève:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, au nom de `usePrefab`, quand aucun contexte moteur n'est actif. `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/fr/api/errors#core-actor-spawn-after-scope-end) depuis `spawn()` quand la portée qui a créé la poignée a été disposée ou dort. `useChildren().add()` lève le même code une fois l'acteur parent détruit.
 
 **Exemple:**
 ```ts check
@@ -1240,7 +1242,7 @@ const check: <Refs extends Record<string, PlaceHandle<unknown>>>(
 
 **Retourne:** `LayoutHandle<Refs>` avec `load()`, `dispose()`, `refs` et `active`.
 
-**Lève une exception:** `GwenError` de code `CORE:INVALID_CHUNK_SIZE` si `chunkSize` n'est pas un entier strictement positif. Le message nomme la valeur.
+**Lève une exception:** `GwenError` de code `CORE:INVALID_CHUNK_SIZE` si `chunkSize` n'est pas un entier strictement positif. Le message nomme la valeur. `load()` rejette avec [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/fr/api/errors#core-actor-spawn-after-scope-end) quand la portée qui a créé la poignée a été disposée (`reason` `"disposed"`) ou pendant qu'elle dort (`reason` `"asleep"`). Rien n'est créé et `active` reste `false`.
 
 **Échecs (avec ou sans `chunkSize`).** Si la factory ou un appel `place*` lève une erreur, le chargement s'arrête, toutes les entités créées par le layout (y compris une entité à moitié construite) sont détruites, et `load()` est rejeté avec l'erreur d'origine, même si la destruction échoue aussi. `active` reste `false`, `refs` reste `{}`, et un `load()` ultérieur relance la factory. Avec `lazy: false`, un chargement en échec est émis sur `engine.errors` avec le code `CORE:LAYOUT_LOAD_FAILED` (niveau `error`, erreur d'origine dans `error`).
 

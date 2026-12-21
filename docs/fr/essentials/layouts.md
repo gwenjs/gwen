@@ -226,6 +226,8 @@ Pour l'ordre de la factory, de `onEnter`, de `onExit` et des hooks de scène lor
 Sans `{ lazy: true }`, `useLayout` dans une factory de scène lève [`CORE:SCENE_SPAWN_IN_FACTORY`](/fr/api/errors#core-scene-spawn-in-factory) : le chargement créerait des acteurs avant l'installation de la scène. Utilisez `lazy: true` et appelez `load()` dans `onEnter`. Le layout se charge et se décharge alors avec le cycle de vie de la scène.
 :::
 
+`load()` après la disposition de la scène qui a créé la poignée rejette avec [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/fr/api/errors#core-actor-spawn-after-scope-end) (`reason` `"disposed"`). Pendant qu'une scène `keepAlive` dort sous une autre, il rejette avec `reason` `"asleep"`. Rien n'est créé et `active` reste `false`.
+
 API `LayoutHandle` :
 
 | | |
