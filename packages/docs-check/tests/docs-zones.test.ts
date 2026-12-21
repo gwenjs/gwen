@@ -136,11 +136,11 @@ describe("zones page", () => {
     expect([...onPage].sort()).toEqual([...table].sort());
   });
 
-  it("the zones page marks 1988 and 8 ns as Node, hand-made promises in one paragraph", () => {
+  it("the zones page marks 2518 and 8 ns as Node, hand-made promises in one paragraph", () => {
     const paragraphs = textOf(PAGE).split(/\n{2,}/);
     const marked = paragraphs.filter(
       (paragraph) =>
-        paragraph.includes("1988") &&
+        paragraph.includes("2518") &&
         paragraph.includes("8 ns") &&
         paragraph.includes("Node, hand-made promises"),
     );

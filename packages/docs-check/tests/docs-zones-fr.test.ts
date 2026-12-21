@@ -107,7 +107,7 @@ describe("French zones page", () => {
     const paragraphs = textOf(PAGE).split(/\n{2,}/);
     const marked = paragraphs.filter(
       (paragraph) =>
-        /1988 (B|octets)/.test(paragraph) &&
+        /2518 (B|octets)/.test(paragraph) &&
         ["8 ns", "100", "Node", "promesses", "navigateur"].every((word) =>
           paragraph.includes(word),
         ),

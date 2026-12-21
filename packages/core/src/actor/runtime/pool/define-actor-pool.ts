@@ -470,8 +470,16 @@ export function createPoolRuntime<Props, PublicAPI>(
     const reader = engine.tryInject("transform:2d");
     _reader = reader instanceof TransformReader2DImpl ? reader : undefined;
     if (_reader) _reader.dormant ??= new Uint8Array(maxEntities);
-    // A dormant actor destroyed by anything else frees its slot: the flag goes with it.
-    useHook("entity:destroy", (id) => markDormant(id, false));
+    // A dormant actor destroyed by anything else frees its slot: the flag goes with it. So does an
+    // active actor despawned by anything else. An entity destroyed under a live actor keeps its slot:
+    // the next acquire of that index runs the superseded release. `destroyAll` resets its own counters.
+    useHook("entity:destroy", (id) => {
+      markDormant(id, false);
+      if (destroying || !isActive(id) || actor._instances.has(id)) return;
+      pendingRelease.cancel(id);
+      deactivate(id);
+      if (_engine) actorTablesFor(_engine).poolRelease.delete(id);
+    });
     activeFlag = new Uint8Array(maxEntities);
     activeSlot = new Int32Array(maxEntities);
     activeSlot.fill(-1);

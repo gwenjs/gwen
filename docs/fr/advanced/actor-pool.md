@@ -218,6 +218,8 @@ Si un enfant lève une erreur pendant le release de son parent, les autres enfan
 
 Si un release ou un despawn lève une erreur pendant `destroyAll()`, tous les autres slots sont quand même détruits, les compteurs du pool sont remis à zéro, et `destroyAll()` relance la première erreur. Quand le pool appelle lui-même `destroyAll()` (`engine:stop`, sortie de scène), l'erreur est émise sur le bus d'erreurs du moteur.
 
+Un acteur actif d'un pool détruit ailleurs (un `despawn`, un scope détruit) libère son slot : `stats().active` baisse et aucun callback de release ne s'exécute. Une entité détruite sous un acteur vivant garde son slot jusqu'au prochain `acquire()` qui la remplace.
+
 ## Se relâcher soi-même depuis l'acteur
 
 Un acteur peut se relâcher lui-même dans le pool en appelant `pool.release()` — par exemple

@@ -61,6 +61,8 @@ A zone is in one of five statuses.
 | `active`   | The zone is built and its layouts are done.                                                                                        |
 | `failed`   | Its `load` or its `setup` failed. The zone builds nothing and tries again when the focus has left `unloadDistance` and comes back. |
 
+An unload gives each pooled actor its setup acquired back to its pool: `onRelease` runs, `onDestroy` does not, and the slot is free again. Every other entity of the zone is destroyed.
+
 ## Streaming rules
 
 A zone loads when the focus is within `loadDistance` of its area. It unloads when the focus is farther than `unloadDistance`, which defaults to `loadDistance * 1.5`. The nearest zone loads first, and `maxLoading` zones load at once.
@@ -96,4 +98,4 @@ What gameplay code spawns after `setup` belongs to the scene.
 
 ## Cost
 
-A game with zones adds 1988 B gzip to the bundle, and a game with no zone adds none. The streamer costs about `8 ns` per zone per frame at 100 zones. Measured in Node, hand-made promises: no real assets were loaded and no browser ran.
+A game with zones adds 2518 B gzip to the bundle, and a game with no zone adds none. The streamer costs about `8 ns` per zone per frame at 100 zones. Measured in Node, hand-made promises: no real assets were loaded and no browser ran.
