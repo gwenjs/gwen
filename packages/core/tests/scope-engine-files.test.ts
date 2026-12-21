@@ -28,6 +28,7 @@ const KERNEL = [
 
 /** Files that hand the engine to a sink, and the call that does it. */
 const HANDS: Record<string, RegExp> = {
+  "actor/runtime/actor-spawn.ts": /new GwenScope\(/,
   "actor/runtime/actor-teardown.ts": /pushEngine\(/,
   "actor/runtime/define-actor.ts": /new GwenScope\(/,
   "actor/runtime/pool/define-actor-pool.ts": /emitActorEnable\(/,
@@ -144,5 +145,16 @@ describe("ScopeEngine in core sources", () => {
       }
     })();
     expect(source).toMatch(/\bScopeEngine\b[\s\S]*pushEngine\(/);
+  });
+
+  it("names actor-spawn.ts with its new GwenScope call", () => {
+    const source = (() => {
+      try {
+        return read("actor/runtime/actor-spawn.ts");
+      } catch {
+        return "";
+      }
+    })();
+    expect(source).toMatch(/\bScopeEngine\b[\s\S]*new GwenScope\(/);
   });
 });
