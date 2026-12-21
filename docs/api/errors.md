@@ -240,6 +240,24 @@ Cause. `canEnter` guards redirected more than 8 times in one navigation. Fix. Br
 
 Cause. `spawn()` or `spawnOnce()` of a `useActor()` handle, `acquire()` of a pool, `load()` of a layout, or a `useLayout()` that loads at once, was called while a scene factory ran. The actors of a scene are installed after its factory ran. The message names the scene. Fix. Create from `onEnter`. `useActorPool()` and `useLayout(layout, { lazy: true })` may be called in the factory: they only return a handle. A system or an `onUpdate` hook may create once the scene has started.
 
+### CORE:PREFAB_SET_UNKNOWN_COMPONENT {#core-prefab-set-unknown-component}
+
+Cause. `set(Component, patch)` inside a prefab `init` got a component the prefab does not hold. The types refuse it; untyped JavaScript or a cast reaches the check. The message names the component and the components the prefab holds. Nothing is created. Fix. Add the component to the prefab list, or write it in the actor factory.
+
+Declared ahead of its throw; nothing raises it yet.
+
+### CORE:PREFAB_INIT_ASYNC {#core-prefab-init-async}
+
+Cause. A prefab `init` returned a promise (dev builds), or its `set` was called after `init` returned (all builds). `init` runs before the entity exists and must be synchronous. Nothing is created for the promise case. Fix. Move the asynchronous work to `onStart`, and write the result through `useComponent`.
+
+Declared ahead of its throw; nothing raises it yet.
+
+### CORE:ACTOR_SPAWN_AFTER_SCOPE_END {#core-actor-spawn-after-scope-end}
+
+Cause. `spawn()` / `spawnOnce()` of a `useActor()` handle, `acquire()` of a pool, `spawn()` of a `usePrefab()` handle, `useChildren().add()` or `load()` of a layout was called after the scope that made the handle (or owns the pool) was disposed (`reason` `"disposed"`), or while it is asleep under another scene (`reason` `"asleep"`). The message names the scope. For a pool, the refusal comes only when no owner scope is live. `init` does not run; nothing is created. Fix. Create from `onEnter`, a system or an actor of that scope, or stop the timer in `onExit`. A new entry of the scene builds a new handle.
+
+Declared ahead of its throw; nothing raises it yet.
+
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 
 Cause. A feature was used while its build flag is off. Fix. Set `features.<feature> = true` in gwen.config.ts.
