@@ -57,6 +57,37 @@ async function useScenesWithoutNavigation(): Promise<() => unknown> {
   return useScenes;
 }
 
+/** The `init` calls and the `x` row of a spawn of a prefab with an `init`, with `__GWEN_PREFAB_INIT__` set to `flag`. */
+async function spawnWithPrefabInit(flag: boolean): Promise<{ inits: number; x: unknown }> {
+  vi.stubGlobal("__GWEN_PREFAB_INIT__", flag);
+  vi.resetModules();
+  const node = await import("../src/node.js");
+  const actor = await import("../src/actor/index.js");
+  const schema = await import("../src/schema.js");
+  const Pos = schema.defineComponent({
+    name: "FeaturesOffInitPos",
+    schema: { x: schema.Types.f32 },
+    defaults: { x: 0 },
+  });
+  let inits = 0;
+  const Unit = actor.defineActor(
+    "features-off-init",
+    actor.definePrefab([Pos], {
+      init: (props: { x: number }, set) => {
+        inits += 1;
+        set(Pos, { x: props.x });
+      },
+    }),
+    () => {},
+  );
+  const engine = await node.createEngine({ maxEntities: 16 });
+  engines.push(engine);
+  await engine.startExternal();
+  await engine.use(Unit._plugin);
+  const id = Unit._plugin.spawn({ x: 3 });
+  return { inits, x: engine.getComponent(id, Pos)?.x };
+}
+
 describe("a use of a feature whose flag is off", () => {
   it("holdSimulation throws CORE:FEATURE_DISABLED with the flag off and holds nothing", async () => {
     const engine = await engineWithoutHold();
@@ -99,5 +130,12 @@ describe("a use of a feature whose flag is off", () => {
       hold: messages.hold.split("\n")[0],
       mentionsSrc: Object.values(messages).some((message) => message.includes("src/")),
     }).toEqual({ ...expected, mentionsSrc: false });
+  });
+
+  it("prefabInit off runs no init, on writes the rows", async () => {
+    const off = await spawnWithPrefabInit(false);
+    const on = await spawnWithPrefabInit(true);
+
+    expect({ off, on }).toEqual({ off: { inits: 0, x: 0 }, on: { inits: 1, x: 3 } });
   });
 });
