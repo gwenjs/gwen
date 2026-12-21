@@ -15,6 +15,7 @@ import {
 import { targetFromScopeMeta } from "../../context/error-isolation.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { runInActor } from "./run-in-actor";
+import { addGainedComponents } from "./prefab-init";
 import { _actorScopes } from "./actor-context";
 import type { SpawnCore } from "./actor-spawn";
 import type { ActorBuckets, ActorTeardown } from "./actor-teardown";
@@ -83,12 +84,6 @@ export function installHotActor<Props, PublicAPI>(
       try {
         instance._scope = new ScopedHookable(engine.hooks);
         if (dormant) instance._scope.pause();
-        // A component the prefab gained is added; one it lost, or one already there, is left as is.
-        for (const entry of core.prefab.components) {
-          if (!engine.hasComponent(entityId, entry.def)) {
-            engine.addComponent(entityId, entry.def, entry.defaults);
-          }
-        }
         const meta: { type: "actor"; name: string; entityId: EntityId; id?: string } = {
           type: "actor",
           name: pluginName,
@@ -98,6 +93,8 @@ export function installHotActor<Props, PublicAPI>(
         const actorScope = new GwenScope(engine, meta, null, instance._scope);
         _actorScopes.set(instance, actorScope);
         try {
+          // A component the prefab gained is added; one it lost, or one already there, is left as is.
+          addGainedComponents(engine, entityId, core.prefab, instance._props, pluginName);
           runInActor({ entityId, instance, engine }, () => {
             actorScope.run(() => {
               const factory = core.factory as (props?: Props) => PublicAPI; // boundary: spawn passes undefined when Props is void, which the generic factory type cannot express

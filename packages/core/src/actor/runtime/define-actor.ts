@@ -46,6 +46,7 @@ import { incompleteActorDefinition } from "./incomplete-definition";
 import { createActorTeardown } from "./actor-teardown";
 import { createActorSpawn, type SpawnCore } from "./actor-spawn";
 import { installHotActor } from "./actor-hot";
+import type { AnyPrefab } from "./define-prefab";
 
 import type { ScopeEngine } from "../../context/scope";
 
@@ -168,6 +169,17 @@ export interface DefineActorOptions<
  *                  followed by a factory function. Before this check the call returned and the
  *                  spawn failed later.
  */
+export function defineActor<E extends readonly ComponentDef[], P, PublicAPI>(
+  prefab: PrefabDefinition<E, P>,
+  factory: [P] extends [void] ? never : (props: NoInfer<P>) => PublicAPI,
+  options?: DefineActorOptions<P, PublicAPI>,
+): ActorDefinition<P, PublicAPI>;
+export function defineActor<E extends readonly ComponentDef[], P, PublicAPI>(
+  name: string,
+  prefab: PrefabDefinition<E, P>,
+  factory: [P] extends [void] ? never : (props: NoInfer<P>) => PublicAPI,
+  options?: DefineActorOptions<P, PublicAPI>,
+): ActorDefinition<P, PublicAPI>;
 export function defineActor<PublicAPI>(
   prefab: PrefabDefinition<readonly ComponentDef[]>,
   factory: () => PublicAPI,
@@ -191,11 +203,8 @@ export function defineActor<Props, PublicAPI>(
   options?: DefineActorOptions<Props, PublicAPI>,
 ): ActorDefinition<Props, PublicAPI>;
 export function defineActor<Props, PublicAPI>(
-  nameOrPrefab: string | PrefabDefinition<readonly ComponentDef[]>,
-  prefabOrFactory:
-    | PrefabDefinition<readonly ComponentDef[]>
-    | ((props: Props) => PublicAPI)
-    | (() => PublicAPI),
+  nameOrPrefab: string | AnyPrefab,
+  prefabOrFactory: AnyPrefab | ((props: Props) => PublicAPI) | (() => PublicAPI),
   factoryOrOptions?:
     | ((props: Props) => PublicAPI)
     | (() => PublicAPI)
@@ -203,7 +212,7 @@ export function defineActor<Props, PublicAPI>(
   maybeOptions?: DefineActorOptions<Props, PublicAPI>,
 ): ActorDefinition<Props, PublicAPI> {
   let pluginName: string;
-  let prefab: PrefabDefinition<readonly ComponentDef[]>;
+  let prefab: AnyPrefab;
   let factory: ((props: Props) => PublicAPI) | (() => PublicAPI);
   let options: DefineActorOptions<Props, PublicAPI> | undefined;
   if (typeof nameOrPrefab === "string") {
