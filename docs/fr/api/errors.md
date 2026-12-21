@@ -472,10 +472,6 @@ Cause. Un collider de prefab n'a pas le rayon, la taille ou une forme connue. Fi
 
 Cause. La variante active n'est pas physics2d. Un export absent de la table 2D n'est pas ce code : le setup échoue avec `CORE:WASM_EXPORT_MISSING` et le message `Missing WASM exports:`. Fix. Passez variant physics2d.
 
-### PHYSICS2D:INVALID_PREFAB_EXTENSION {#physics2d-invalid-prefab-extension}
-
-Cause. L'extension de prefab n'a pas de tableau colliders. Fix. Posez extensions.physics2d.colliders.
-
 ### PHYSICS2D:POSITION_COMPONENT_REQUIRED {#physics2d-position-component-required}
 
 Cause. positionComponent est absent. Fix. Passez-le à createPhysicsKinematicSyncSystem.

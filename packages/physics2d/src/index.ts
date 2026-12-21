@@ -64,7 +64,6 @@ export type {
   CollisionContact,
   ColliderOptions,
   BodyKind,
-  Physics2DPrefabExtension,
   Physics2DPluginHooks,
   PhysicsColliderDef,
   QualityPreset,

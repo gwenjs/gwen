@@ -12,7 +12,7 @@ import type { OwnerLookup } from "@gwenjs/physics-core";
 import type { IGwenLogger as GwenLogger } from "@gwenjs/schema";
 import type { Physics3DBodyHandle, Physics3DBodyState } from "../types/bodies";
 import type { Physics3DColliderOptions } from "../types/colliders";
-import type { Physics3DPrefabExtension, CollisionContact } from "../types/events";
+import type { CollisionContact } from "../types/events";
 import type {
   Pathfinding3DOptions,
   RaycastOpts,
@@ -88,7 +88,6 @@ export interface PluginContext {
   activeSensors: Map<number, Set<number>>;
 
   // ── Collision callbacks ────────────────────────────────────────────────────
-  entityCollisionCallbacks: Map<number, NonNullable<Physics3DPrefabExtension["onCollision"]>>;
 
   // ── Frame contacts ─────────────────────────────────────────────────────────
   currentFrameContacts: ReadonlyArray<CollisionContact>;
@@ -193,8 +192,6 @@ export function createPluginContext(
     _pendingBvhLoads: new Map(),
 
     activeSensors: new Map(),
-
-    entityCollisionCallbacks: new Map(),
 
     currentFrameContacts: [],
     previousLocalContactKeys: new Set(),

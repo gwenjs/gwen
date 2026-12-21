@@ -1,9 +1,4 @@
-import type {
-  PhysicsColliderDef,
-  Physics2DPrefabExtension,
-  ColliderOptions,
-  Physics2DAPI,
-} from "./types/index";
+import type { PhysicsColliderDef, ColliderOptions, Physics2DAPI } from "./types/index";
 import { PHYSICS_MATERIAL_PRESETS } from "./types/index";
 import type { LayerRegistry } from "@gwenjs/physics-core";
 import { LAYER_ALL } from "./config";
@@ -14,7 +9,7 @@ import { Physics2DErrorCodes } from "./errors";
  * Resolves a material definition from presets or overrides.
  */
 export function resolveMaterial(
-  material: PhysicsColliderDef["material"] | Physics2DPrefabExtension["material"] | undefined,
+  material: PhysicsColliderDef["material"] | undefined,
   overrides: Pick<PhysicsColliderDef, "friction" | "restitution" | "density">,
   fallback: { friction: number; restitution: number; density: number },
 ) {

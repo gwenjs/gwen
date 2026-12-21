@@ -6,14 +6,11 @@ import type {
   InternalCollisionEvent,
   InternalCollisionEventsBatch,
   Physics2DAPI,
-  Physics2DPrefabExtension,
 } from "../types/index";
 import type { Physics2DSurface } from "./wasm-surface";
 
 export interface P2State {
   loadedTilemapChunks: Map<string, { chunkId: number; checksum: string; bodyHandle: number }>;
-  activeSensors: Map<number, Set<number>>;
-  entityCollisionCallbacks: Map<number, NonNullable<Physics2DPrefabExtension["onCollision"]>>;
   ownerBySlot: Map<number, EntityId>;
   ownerByHandle: Map<number, EntityId>;
   /** The kind of the body of each owned slot. A 2D body never changes kind. */

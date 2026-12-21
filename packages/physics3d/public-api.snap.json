@@ -76,7 +76,6 @@
       "Physics3DConfig",
       "Physics3DErrorCode",
       "Physics3DPluginHooks",
-      "Physics3DPrefabExtension",
       "Physics3DProvides",
       "PhysicsKinematicSyncSystemOptions",
       "PreloadedBvhHandle",

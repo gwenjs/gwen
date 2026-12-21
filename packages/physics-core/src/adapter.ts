@@ -2,7 +2,7 @@
  * Backend contract a dimension package implements for {@link createPhysicsPlugin}.
  */
 
-import type { EntityId, GwenPrefabExtensions } from "@gwenjs/schema";
+import type { EntityId } from "@gwenjs/schema";
 import type { CollisionEventLayout } from "./events.js";
 import type { CollisionContact, Dim } from "./types.js";
 
@@ -57,14 +57,6 @@ export interface PhysicsAdapter<D extends Dim, Api> {
    * @returns The sensor id the shared tracker should use, or `undefined` to ignore the collider.
    */
   resolveSensorId(slot: number, reportedId: number | undefined): number | undefined;
-
-  /**
-   * A prefab was instantiated. The adapter reads its own key from `extensions`.
-   *
-   * @param entityId - Entity the prefab wrote.
-   * @param extensions - Prefab extension bag.
-   */
-  onPrefab?(entityId: EntityId, extensions: Readonly<Partial<GwenPrefabExtensions>>): void;
 
   /**
    * An entity was destroyed.

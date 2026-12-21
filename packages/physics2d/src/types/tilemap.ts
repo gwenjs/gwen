@@ -9,8 +9,8 @@ import type {
   PhysicsMaterialPreset,
   PhysicsMaterialPresetName,
 } from "./materials";
-import type { DimVec, LayerSelector } from "@gwenjs/physics-core";
-import type { BodyKind, PhysicsGroundedRole } from "./bodies";
+import type { LayerSelector } from "@gwenjs/physics-core";
+import type { PhysicsGroundedRole } from "./bodies";
 import type { CollisionContact } from "./events";
 import type { Physics2DAPI } from "./api";
 
@@ -89,20 +89,6 @@ export interface PhysicsColliderDef extends PhysicsMaterialPreset {
   groundedRole?: PhysicsGroundedRole;
   layer?: LayerSelector;
   mask?: LayerSelector;
-}
-
-export interface Physics2DPrefabExtension {
-  bodyType?: BodyKind;
-  material?: PhysicsMaterialPresetName | PhysicsMaterialPreset;
-  ccdEnabled?: boolean;
-  additionalSolverIterations?: number;
-  colliders?: PhysicsColliderDef[];
-  mass?: number;
-  gravityScale?: number;
-  linearDamping?: number;
-  angularDamping?: number;
-  initialLinearVelocity?: DimVec<"2d">;
-  onCollision?: (self: EntityId, other: EntityId, contact: CollisionContact) => void;
 }
 
 export const PHYSICS2D_BRIDGE_SCHEMA_VERSION = 2;
