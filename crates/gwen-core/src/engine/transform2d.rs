@@ -203,6 +203,42 @@ impl EngineCore {
         self.transform_system.mark_pending_snap(entity);
     }
 
+    /// Writes the world pose of the node at `index` into both history buffers now, teleport bit
+    /// set, so a render before the next commit reads this pose: it cannot interpolate from a pose
+    /// the node had before (a pooled entity's previous life). The next commit keeps the bit.
+    ///
+    /// A root node refreshes only itself; a child propagates the hierarchy first. Returns `false`
+    /// before the first commit, for a dead entity, and without a node; nothing is written then.
+    pub fn transform_history_snap(&mut self, index: u32) -> bool {
+        if self.transform_history.current.is_none() {
+            return false;
+        }
+        let generation = self.get_entity_generation(index);
+        if !self.is_alive(index, generation) {
+            return false;
+        }
+        let entity = EntityId::from_parts(index, generation);
+        match self
+            .transform_system
+            .get_transform(entity)
+            .map(|node| node.parent().is_none())
+        {
+            None => return false,
+            Some(true) => self.transform_system.refresh_root(entity),
+            Some(false) => self.transform_system.update(),
+        }
+        self.transform_system.mark_pending_snap(entity);
+        let mut packed = [0u8; TRANSFORM_STRIDE];
+        if !self.transform_system.pack_history_slot(entity, &mut packed) {
+            return false;
+        }
+        let mut stored = true;
+        for buffer in self.transform_history.buffers.iter_mut() {
+            stored &= write_history_slot(buffer, index, &packed);
+        }
+        stored
+    }
+
     /// Writes the world pose of every transform into the next history buffer.
     ///
     /// The first call allocates two zeroed buffers of `max_entities * 32` bytes each. Returns the

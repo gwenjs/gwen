@@ -124,6 +124,16 @@ impl Engine {
         self.core.transform3d_history_commit()
     }
 
+    /// Writes the current world pose of the 3D node at `index` into both 3D history buffers,
+    /// bit 2 set, so a render before the next commit does not interpolate from an earlier pose.
+    ///
+    /// Returns false before the first 3D commit, for a dead entity, and without a node.
+    /// Cannot fail: a refusal returns false and writes nothing.
+    #[wasm_bindgen]
+    pub fn transform3d_history_snap(&mut self, index: u32) -> bool {
+        self.core.transform3d_history_snap(index)
+    }
+
     /// Byte address of 3D history buffer `0` or `1`.
     ///
     /// Returns `0` before the first successful 3D commit, and when `buffer` is greater than 1.

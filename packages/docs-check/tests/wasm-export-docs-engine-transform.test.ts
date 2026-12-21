@@ -48,6 +48,7 @@ const EXPECTED = [
   "update_transforms",
   "transform_history_commit",
   "transform_history_ptr",
+  "transform_history_snap",
   "mark_entity_teleport",
   "transform3d_add",
   "transform3d_set_position",
@@ -59,6 +60,7 @@ const EXPECTED = [
   "transform3d_read_world",
   "transform3d_history_commit",
   "transform3d_history_ptr",
+  "transform3d_history_snap",
 ];
 
 function read(file: string): string {

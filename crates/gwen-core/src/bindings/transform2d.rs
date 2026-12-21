@@ -197,6 +197,16 @@ impl Engine {
         self.core.transform_history_ptr(buffer)
     }
 
+    /// Writes the current world pose of the node at `index` into both history buffers, bit 2
+    /// set, so a render before the next commit does not interpolate from an earlier pose.
+    ///
+    /// Returns false before the first commit, for a dead entity, and without a node.
+    /// Cannot fail: a refusal returns false and writes nothing.
+    #[wasm_bindgen]
+    pub fn transform_history_snap(&mut self, index: u32) -> bool {
+        self.core.transform_history_snap(index)
+    }
+
     /// Marks the transform at `index` so the next history commit sets bit 2.
     ///
     /// No transform for the current generation: the call changes nothing.

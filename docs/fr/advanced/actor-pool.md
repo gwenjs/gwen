@@ -33,7 +33,7 @@ onUpdate(() => {
 
 Un pool maintient un nombre fixe d'entités en vie. Quand on en "despawn" une, elle devient
 **dormante** au lieu d'être détruite. Le prochain appel à `acquire()` réutilise un slot dormant.
-Après préchauffage, cette réutilisation garde l'entité. Elle alloue encore.
+Après préchauffage, cette réutilisation garde l'entité. Elle alloue encore. Un acteur réutilisé ne se rend jamais depuis sa pose précédente : la réutilisation aligne l'historique de son propre nœud de transform sur la pose que `onReset` fixe.
 `useQuery` ignore les entités dormantes du pool.
 `isEntityDormant(engine, id)` de `@gwenjs/core` indique si une entité est dormante. Elle passe
 à `true` à la fin de la frame du `release()`. Un acteur de pool a besoin d'au moins un
