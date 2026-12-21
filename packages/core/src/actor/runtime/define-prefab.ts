@@ -18,7 +18,7 @@
  * ```
  */
 
-import { GwenError, type GwenPrefabExtensions } from "@gwenjs/schema";
+import { GwenError } from "@gwenjs/schema";
 
 import { isComponentDefinition } from "../../core/component-type-normalizer";
 import { CoreErrorCodes } from "../../errors.generated";
@@ -59,12 +59,7 @@ export interface PrefabDefinition<E extends readonly ComponentDef[]> {
   readonly __prefabName__: string;
   /** Declared components, in insertion order. */
   readonly components: PrefabEntries<E>;
-  /** Plugin data carried into `prefab:instantiate`. Shared empty object when omitted. */
-  readonly extensions: Readonly<Partial<GwenPrefabExtensions>>;
 }
-
-/** One frozen object for every prefab that declares no extensions. */
-const EMPTY_PREFAB_EXTENSIONS: Readonly<Partial<GwenPrefabExtensions>> = Object.freeze({});
 
 type SlotOf<T> = T extends { def: infer D extends ComponentDef }
   ? { def: D; defaults: Partial<InferComponent<D>> }
@@ -122,7 +117,9 @@ function plainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function isPrefabValue(value: object): value is PrefabDefinition<readonly ComponentDef[]> {
-  return isRecord(value) && Array.isArray(value.components) && plainObject(value.extensions);
+  return (
+    isRecord(value) && typeof value.__prefabName__ === "string" && Array.isArray(value.components)
+  );
 }
 
 function isSlotValue(
@@ -195,21 +192,6 @@ function invalidEntry(index: number): never {
   );
 }
 
-function mergeExtensions(
-  sources: readonly Readonly<Partial<GwenPrefabExtensions>>[],
-): Readonly<Partial<GwenPrefabExtensions>> {
-  const unique: Readonly<Partial<GwenPrefabExtensions>>[] = [];
-  for (const source of sources) {
-    if (Object.keys(source).length > 0 && unique.indexOf(source) === -1) unique.push(source);
-  }
-  const only = unique[0];
-  if (only === undefined) return EMPTY_PREFAB_EXTENSIONS;
-  if (unique.length === 1) return only;
-  const merged: Partial<GwenPrefabExtensions> = {};
-  for (const source of sources) Object.assign(merged, source);
-  return Object.freeze(merged);
-}
-
 // ─── Implementation ───────────────────────────────────────────────────────────
 
 /**
@@ -221,7 +203,6 @@ function mergeExtensions(
  * A base listed again does not undo an override of a derived prefab.
  *
  * @param entries - Bare components, slots, or prefabs.
- * @param options - Optional `extensions` carried into `prefab:instantiate`. Own keys win.
  * @throws {GwenError} code `CORE:INVALID_COMPONENT_TYPE` when an entry is not a component, a `{ def, defaults }` slot, or a prefab.
  *
  * @example
@@ -234,11 +215,9 @@ function mergeExtensions(
  */
 export function definePrefab<const In extends readonly unknown[]>(
   entries: In & EntriesInput<In>,
-  options?: { readonly extensions?: Readonly<Partial<GwenPrefabExtensions>> },
 ): PrefabDefinition<Resolved<In>> {
   const build: Build = { slots: [], indexByName: new Map(), expanded: new Set() };
   const sources: PrefabSource[] = [];
-  const extensionSources: Readonly<Partial<GwenPrefabExtensions>>[] = [];
 
   for (let index = 0; index < entries.length; index += 1) {
     const entry: unknown = entries[index];
@@ -246,7 +225,6 @@ export function definePrefab<const In extends readonly unknown[]>(
       if (isPrefabValue(entry)) {
         sources.push(entry);
         expandPrefab(build, entry);
-        extensionSources.push(entry.extensions);
         continue;
       }
       if (isSlotValue(entry)) {
@@ -263,12 +241,9 @@ export function definePrefab<const In extends readonly unknown[]>(
     invalidEntry(index);
   }
 
-  if (options?.extensions !== undefined) extensionSources.push(options.extensions);
-
   const built = Object.freeze({
     __prefabName__: "anonymous",
     components: build.slots as PrefabEntries<Resolved<In>>, // boundary: the built list is a plain array; PrefabEntries<E> is the mapped tuple of the same slots
-    extensions: mergeExtensions(extensionSources),
   });
   sourcesOf.set(built, sources);
   return built;

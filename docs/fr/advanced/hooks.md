@@ -126,7 +126,6 @@ Ce sont les événements du cycle de vie du moteur auxquels vous pouvez vous abo
 | `service:provided` | `(event: ServiceChangeEvent) => void` | Une valeur de service est enregistrée. `reason` vaut `install`, `overwrite` ou `hot-replace` (un remplacement du serveur de dev). Pas pour `wasm:bridge`, `logger`, `errors`, `memory`, `transform:2d`, `transform:3d` |
 | `service:removed` | `(event: ServiceChangeEvent) => void` | Une valeur de service est retirée ou remplacée. `reason` vaut `unuse`, `stop`, `overwrite` ou `hot-replace` (un remplacement du serveur de dev). `value` est l'ancienne |
 | `plugin:error` | `(payload: PluginErrorEvent) => void` | Le hook de cycle de vie du plugin lance et n'est pas récupéré |
-| `prefab:instantiate` | `(entityId: EntityId, extensions: Readonly<Partial<GwenPrefabExtensions>>) => void` | Après l'écriture des composants, pour un acteur, `usePrefab().spawn` et `placePrefab`. Augmenter `GwenPrefabExtensions` avec `declare module "@gwenjs/schema"`. |
 
 ## onCleanup()
 

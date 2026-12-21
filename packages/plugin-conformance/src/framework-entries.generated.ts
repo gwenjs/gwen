@@ -873,7 +873,6 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "GwenPluginRequirement",
     "GwenPluginRequires",
     "GwenPluginServiceKey",
-    "GwenPrefabExtensions",
     "GwenProvides",
     "GwenRuntimeHookName",
     "GwenRuntimeHooks",

@@ -121,39 +121,6 @@ describe("definePrefab", () => {
     expect(composed.components[0]?.defaults).not.toBe(slot.defaults);
   });
 
-  it("extensions merge by key, last wins", () => {
-    const left = definePrefab([{ def: Position, defaults: {} }], {
-      extensions: { label: "keep", physics2d: { bodyType: "dynamic", ccdEnabled: true } },
-    });
-    const right = definePrefab([{ def: Health, defaults: {} }], {
-      extensions: { physics2d: { bodyType: "fixed" } },
-    });
-    const merged = definePrefab([left, right]);
-    expect(merged.extensions).toEqual({ label: "keep", physics2d: { bodyType: "fixed" } });
-    expect(Object.isFrozen(merged.extensions)).toBe(true);
-  });
-
-  it("own extensions win", () => {
-    const base = definePrefab([{ def: Position, defaults: {} }], {
-      extensions: { label: "base", physics2d: { bodyType: "dynamic", ccdEnabled: true } },
-    });
-    const composed = definePrefab([base], {
-      extensions: { physics2d: { bodyType: "kinematic" } },
-    });
-    expect(composed.extensions).toEqual({
-      label: "base",
-      physics2d: { bodyType: "kinematic" },
-    });
-  });
-
-  it("one extensions source is reused", () => {
-    const base = definePrefab([{ def: Position, defaults: {} }], {
-      extensions: { label: "only" },
-    });
-    const composed = definePrefab([definePrefab([]), base]);
-    expect(composed.extensions).toBe(base.extensions);
-  });
-
   const badAtIndexOne: readonly (readonly [string, unknown])[] = [
     ["undefined", undefined],
     ["null", null],

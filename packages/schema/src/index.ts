@@ -117,7 +117,7 @@ export type {
 
 // ─── Extensions ──────────────────────────────────────────────────────────────
 
-export type { GwenPrefabExtensions, GwenSceneExtensions, GwenUIExtensions } from "./extensions";
+export type { GwenSceneExtensions, GwenUIExtensions } from "./extensions";
 export type {
   GwenOverlaySceneName,
   GwenSceneName,
