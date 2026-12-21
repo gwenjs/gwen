@@ -29,7 +29,7 @@ const CREATE_FR =
 
 describe("docs of the actor creation in a scene factory", () => {
   it("the errors pages list acquire, useLayout and onEnter in EN and FR", () => {
-    const tokens = ["`acquire()`", "`useLayout`", "`onEnter`"];
+    const tokens = ["`acquire()`", "`useLayout(", "`onEnter`"];
     const listed = (file: string): boolean[] => {
       const text = entry(file, "CORE:SCENE_SPAWN_IN_FACTORY");
       return tokens.map((token) => text.includes(token));
