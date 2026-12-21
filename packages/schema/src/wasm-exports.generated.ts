@@ -664,6 +664,14 @@ export interface WasmEngineBase {
    */
   transform3d_history_ptr(buffer: number): number;
   /**
+   * Writes the current world pose of the 3D node at `index` into both 3D history buffers,
+   * bit 2 set, so a render before the next commit does not interpolate from an earlier pose.
+   *
+   * Returns false before the first 3D commit, for a dead entity, and without a node.
+   * Cannot fail: a refusal returns false and writes nothing.
+   */
+  transform3d_history_snap(index: number): boolean;
+  /**
    * The next 3D history commit sets bit 2. No node: the call changes nothing.
    * Cannot fail: get_entity_generation then mark_pending_snap; a missing node is a no-op.
    */
@@ -756,6 +764,14 @@ export interface WasmEngineBase {
    * Cannot fail: buffer greater than 1 or an empty buffer returns 0; a stored buffer returns as_ptr cast to usize.
    */
   transform_history_ptr(buffer: number): number;
+  /**
+   * Writes the current world pose of the node at `index` into both history buffers, bit 2
+   * set, so a render before the next commit does not interpolate from an earlier pose.
+   *
+   * Returns false before the first commit, for a dead entity, and without a node.
+   * Cannot fail: a refusal returns false and writes nothing.
+   */
+  transform_history_snap(index: number): boolean;
   /**
    * Translate entity's local position by (dx, dy). Marks transform dirty.
    * Cannot fail: a missing transform is None and the call returns; the f32 add does not trap.

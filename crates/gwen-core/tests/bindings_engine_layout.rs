@@ -80,7 +80,7 @@ const QUERY_EXPORTS: [&str; 7] = [
     "get_query_result_capacity",
 ];
 
-const TRANSFORM2D_EXPORTS: [&str; 18] = [
+const TRANSFORM2D_EXPORTS: [&str; 19] = [
     "add_entity_transform",
     "set_entity_parent",
     "translate_entity",
@@ -98,10 +98,11 @@ const TRANSFORM2D_EXPORTS: [&str; 18] = [
     "update_transforms",
     "transform_history_commit",
     "transform_history_ptr",
+    "transform_history_snap",
     "mark_entity_teleport",
 ];
 
-const TRANSFORM3D_EXPORTS: [&str; 10] = [
+const TRANSFORM3D_EXPORTS: [&str; 11] = [
     "transform3d_add",
     "transform3d_set_position",
     "transform3d_set_rotation",
@@ -111,6 +112,7 @@ const TRANSFORM3D_EXPORTS: [&str; 10] = [
     "transform3d_has",
     "transform3d_read_world",
     "transform3d_history_commit",
+    "transform3d_history_snap",
     "transform3d_history_ptr",
 ];
 

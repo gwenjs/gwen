@@ -23,6 +23,7 @@ import { GwenActorError } from "../../../core/error-classes/actor";
 import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
 import { emitActorEnable } from "../../../engine/hook-dispatch.js";
 import { TransformReader2DImpl } from "../../../engine/transform-reader-2d";
+import { snapTransformHistory } from "../../../bridge/history-snap";
 import { createReleaseCallbacks, type ReleaseFailure } from "./release-callbacks";
 
 import type { GwenScope, ScopeEngine } from "../../../context/scope";
@@ -307,6 +308,8 @@ export function createPoolRuntime<Props, PublicAPI>(
         lateFollow.adopt?.(_actorScopes.get(inst));
         for (let i = 0; i < inst._reset.length; i += 1) uncheckedAt(inst._reset, i)(props);
         for (let i = 0; i < inst._enable.length; i += 1) uncheckedAt(inst._enable, i)();
+        // `onReset` may have moved the node: no render reads the previous life from here on.
+        snapTransformHistory(engine.tryInject("wasm:bridge"), entityIndex(candidate));
         markDormant(candidate, false);
         emitActorEnable(engine, candidate);
       } catch (error) {

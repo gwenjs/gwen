@@ -223,6 +223,42 @@ impl EngineCore {
         Ok(write_at)
     }
 
+    /// The 3D twin of [`EngineCore::transform_history_snap`]: both 3D history buffers take the
+    /// world pose of the node at `index` now, teleport bit set. `false` before the first 3D
+    /// commit, for a dead entity, and without a node; nothing is written then.
+    pub fn transform3d_history_snap(&mut self, index: u32) -> bool {
+        if self.transform3d_history.current.is_none() {
+            return false;
+        }
+        let generation = self.get_entity_generation(index);
+        if !self.is_alive(index, generation) {
+            return false;
+        }
+        let entity = EntityId::from_parts(index, generation);
+        match self
+            .transform3d_system
+            .get_transform(entity)
+            .map(|node| node.parent().is_none())
+        {
+            None => return false,
+            Some(true) => self.transform3d_system.refresh_root(entity),
+            Some(false) => self.transform3d_system.update(),
+        }
+        self.transform3d_system.mark_pending_snap(entity);
+        let mut packed = [0u8; TRANSFORM3D_STRIDE];
+        if !self
+            .transform3d_system
+            .pack_history_slot(entity, &mut packed)
+        {
+            return false;
+        }
+        let mut stored = true;
+        for buffer in self.transform3d_history.buffers.iter_mut() {
+            stored &= write_history_slot(buffer, index, &packed);
+        }
+        stored
+    }
+
     /// Byte address of 3D history buffer `0` or `1`.
     ///
     /// Returns `0` before the first successful 3D commit, and when `buffer` is greater than 1.
