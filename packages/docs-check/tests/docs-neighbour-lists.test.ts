@@ -70,9 +70,15 @@ function snapshotOf(): Snapshot {
   return snapshot ?? {};
 }
 
-/** The names that `packages/schema/src/index.ts` exports, read from its `export { ... } from`. */
+/**
+ * The names that `packages/schema/src/index.ts` exports, read from its `export { ... } from`
+ * and its `export * as <Name> from`.
+ */
 function schemaNames(): Set<string> {
   const names = new Set<string>();
+  for (const hit of read(SCHEMA).matchAll(/export\s+\*\s+as\s+([\w$]+)\s+from/g)) {
+    if (hit[1]) names.add(hit[1]);
+  }
   for (const block of read(SCHEMA).matchAll(/export\s+(?:type\s+)?\{([^}]*)\}\s*from/g)) {
     for (const part of (block[1] ?? "").split(",")) {
       const name = part
