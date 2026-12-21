@@ -8,6 +8,8 @@ import { ownedPluginName } from "../../../internal/unchecked.js";
 import { ActorErrorCodes } from "../../../errors.generated";
 import { GwenActorError } from "../../../core/error-classes/actor";
 import type { ActorDefinition } from "../types";
+import { assertNotInSceneFactory } from "../../../context/scene-factory-mark.js";
+import { bindOwners } from "./pool-owners";
 import type { ActorPool, ActorPoolDefinition, PoolOptions, PoolStats } from "./types";
 
 /** The pool of one engine: its slots, counters, row writer and hooks. @internal */
@@ -28,7 +30,11 @@ export function bindToEngine<Props, PublicAPI>(
 ): ActorPool<Props, PublicAPI> {
   type AcquireAny = (next?: Props) => EntityId;
   const acquire = pool.acquire as AcquireAny; // boundary: the rest tuple of acquire is chosen by a conditional type on Props, which a generic function cannot build
+  const owners = bindOwners("ActorPool.acquire");
   function acquireOwn(props?: Props): EntityId {
+    assertNotInSceneFactory("ActorPool.acquire");
+    // No owner is live: an acquire would create an actor nobody releases.
+    owners.assertLive();
     const engine = engineOf();
     // Not installed: acquire() throws its own errors, in its own order.
     if (engine === null || engineContext.tryUse() === unwrapEngine(engine)) return acquire(props);
@@ -52,11 +58,13 @@ export function bindToEngine<Props, PublicAPI>(
       popEngine(engine, previous);
     }
   }
-  return {
+  const bound: ActorPool<Props, PublicAPI> = {
     ...pool,
     acquire: acquireOwn as ActorPool<Props, PublicAPI>["acquire"], // boundary: the rest tuple of acquire is chosen by a conditional type on Props, which a generic function cannot build
     destroyAll: destroyAllOwn,
   };
+  owners.register(bound);
+  return bound;
 }
 
 /** The runtime of a pool definition on an engine, made on first use. */

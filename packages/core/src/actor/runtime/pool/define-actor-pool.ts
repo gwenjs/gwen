@@ -26,12 +26,9 @@ import { TransformReader2DImpl } from "../../../engine/transform-reader-2d";
 import { snapTransformHistory } from "../../../bridge/history-snap";
 import { createReleaseCallbacks, type ReleaseFailure } from "./release-callbacks";
 
-import type { GwenScope, ScopeEngine } from "../../../context/scope";
+import type { ScopeEngine } from "../../../context/scope";
 
 const actorPlugins = new WeakMap<object, GwenPlugin>();
-
-/** The scope that owns each unscoped pool: the last one that asked for it through `useActorPool`. */
-export const poolOwners: WeakMap<object, GwenScope> = new WeakMap();
 
 /** Actor plugin stored for `useActorPool()`. Not part of the public pool definition. */
 export function actorPluginOf(definition: object): GwenPlugin {

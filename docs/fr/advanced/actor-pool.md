@@ -361,11 +361,17 @@ onEnter(async () => {
 
 | Scope | Comportement |
 |---|---|
-| `useActorPool(definition)` dans une scène, sans `scope` | `destroyAll()` à la sortie de la scène |
+| `useActorPool(definition)` dans une scène, sans `scope` | La scène possède le pool. `destroyAll()` quand le dernier propriétaire part |
 | `scope: 'global'` | Survit aux changements de scène. `destroyAll()` à `engine:stop` |
 | `scope: CustomScope` | `onMount` à l'installation, `onUnmount` à l'arrêt. Survit aux changements de scène |
-| Aucun (défaut), demandé dans un système, un acteur ou le setup d'un plugin | `destroyAll()` quand le dernier scope qui a demandé le pool est détruit. La destruction d'un demandeur plus ancien ne le touche pas |
-| Aucun (défaut), demandé sans scope | Gestion manuelle de `destroyAll()` |
+| Aucun (défaut), demandé dans un système, un acteur ou le setup d'un plugin | Le scope demandeur possède le pool. `destroyAll()` quand le dernier propriétaire est détruit. La destruction d'un propriétaire ne touche pas le pool tant qu'un autre vit |
+| Aucun (défaut), demandé sans scope | Gestion manuelle de `destroyAll()`. Jamais refusé |
+
+### Propriétaires et `acquire()` après la fin du scope
+
+Un pool sans `scope` appartient à chaque scope qui l'a demandé avec `useActorPool()` : une scène, une zone, un système ou un acteur. Une scène conservée et une scène empilée qui partagent un pool le possèdent toutes deux : la sortie de la scène empilée ne détruit pas les acteurs de la scène conservée.
+
+`acquire()` lève [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/fr/api/errors#core-actor-spawn-after-scope-end) seulement quand aucun propriétaire n'est vivant. `reason` vaut `"disposed"` quand tous les propriétaires ont été détruits (le message nomme le dernier), et `"asleep"` tant que tous les propriétaires sont des scènes conservées sous une autre scène. Un propriétaire éveillé suffit pour acquérir. Rien n'est créé quand il lève. Un pool avec `scope: 'global'`, un scope personnalisé, ou jamais demandé sous un scope n'est jamais refusé.
 
 ## Référence API
 
