@@ -74,6 +74,7 @@ async function boot(scenes: SceneFactory[]): Promise<Booted> {
   const first = scenes[0];
   if (first === undefined) throw new Error("no scene");
   const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+  let booted = false;
   try {
     await handle.advance(0, STEP);
     await startScenes(
@@ -85,10 +86,11 @@ async function boot(scenes: SceneFactory[]): Promise<Booted> {
     );
     const nav = handle.engine.tryInject("scenes");
     if (nav === undefined) throw new Error("no navigator");
+    booted = true;
     return { handle, nav };
-  } catch (error) {
-    await handle.dispose();
-    throw error;
+  } finally {
+    // A boot that failed releases its engine; a booted one is released by the caller.
+    if (!booted) await handle.dispose();
   }
 }
 
