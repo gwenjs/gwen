@@ -44,7 +44,6 @@ const ENTRIES: readonly EntryCase[] = [
       "Gwen" + "Options",
       "Gwen" + "ConfigInput",
       "GwenModuleEntry",
-      "GwenPrefabExtensions",
     ],
     kept: "GwenRuntimeHooks",
   },
@@ -109,6 +108,12 @@ describe("removed exports", () => {
     expect(names.size).toBeGreaterThan(0);
     expect(names.has(kept)).toBe(true);
     expect(names.has(name)).toBe(false);
+  });
+
+  it("@gwenjs/schema does not export GwenPrefabExtensions", () => {
+    const names = readExportNames("packages/schema");
+    expect(names.has("GwenRuntimeHooks")).toBe(true);
+    expect(names.has("GwenPrefabExtensions")).toBe(false);
   });
 });
 
