@@ -116,6 +116,10 @@ describe("define-actor layout", () => {
     expect(exported).toEqual(["ActorCore", "createActorTeardown"]);
   });
 
+  it("actor-spawn.ts holds its declarations once", () => {
+    expectHome("actor-spawn.ts", ["SpawnCore", "createActorSpawn"]);
+  });
+
   it("actor-context.ts imports ActorContext as a type", () => {
     const source = read(path.join(runtime, "actor-context.ts"));
     expect(source).toContain('import type { ActorContext } from "./define-actor";');
@@ -148,7 +152,6 @@ describe("define-actor layout", () => {
     // The entry imports each widened name, one line per import.
     const wanted: Array<{ from: string; names: string[] }> = [
       { from: "./actor-context", names: ["_actorCtx"] },
-      { from: "./actor-context", names: ["_actorScopes", "actorTablesFor"] },
       { from: "./definition-instances", names: ["DefinitionInstances"] },
       { from: "./incomplete-definition", names: ["incompleteActorDefinition"] },
     ];
@@ -156,6 +159,24 @@ describe("define-actor layout", () => {
       const lines = imports(entry, from).filter((found) => found.join() === names.join());
       expect(lines.length, `import of ${names.join(", ")} from ${from}`).toBe(1);
     }
+  });
+
+  it("define-actor.ts imports only _actorScopes from actor-context", () => {
+    const lines = imports(entry, "./actor-context");
+    expect({
+      scopesLines: lines.filter((names) => names.join() === "_actorScopes").length,
+      tablesLines: lines.filter((names) => names.includes("actorTablesFor")).length,
+    }).toEqual({ scopesLines: 1, tablesLines: 0 });
+  });
+
+  it("cast-exemptions lists actor-spawn.ts before define-actor.ts", () => {
+    const config: { overrides: Array<{ files: string[] }> } = JSON.parse(
+      read(path.join(repoRoot, "scripts/oxlint/cast-exemptions.json")),
+    );
+    const files = config.overrides.flatMap((override) => override.files);
+    const defineActor = files.indexOf("packages/core/src/actor/runtime/define-actor.ts");
+    expect(defineActor).toBeGreaterThanOrEqual(0);
+    expect(files[defineActor - 1]).toBe("packages/core/src/actor/runtime/actor-spawn.ts");
   });
 
   it("cast-exemptions lists lifecycle.ts after instance-api.ts", () => {
