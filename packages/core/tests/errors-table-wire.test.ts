@@ -39,7 +39,7 @@ describe("core error codes wired to errors.generated.ts", () => {
     expect(ActorErrorCodes).toBe(generated.ActorErrorCodes);
   });
 
-  it("CoreErrorCodes and ActorErrorCodes keep the 76 and 5 pinned pairs", () => {
+  it("CoreErrorCodes and ActorErrorCodes keep the 76 and 4 pinned pairs", () => {
     expect(CoreErrorCodes).toBe(generated.CoreErrorCodes);
     expect(ActorErrorCodes).toBe(generated.ActorErrorCodes);
     const table = tableCodes();
