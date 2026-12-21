@@ -21,15 +21,11 @@ import { ownedPluginName } from "../../../internal/unchecked.js";
 import { ActorErrorCodes } from "../../../errors.generated";
 import { GwenActorError } from "../../../core/error-classes/actor";
 import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
-import { emitActorDisable, emitActorEnable } from "../../../engine/hook-dispatch.js";
+import { emitActorEnable } from "../../../engine/hook-dispatch.js";
 import { TransformReader2DImpl } from "../../../engine/transform-reader-2d";
+import { createReleaseCallbacks, type ReleaseFailure } from "./release-callbacks";
 
 import type { GwenScope, ScopeEngine } from "../../../context/scope";
-
-/** The first error of a release, wrapped so that `undefined` can still be thrown. Built only on a throw. */
-interface ReleaseFailure {
-  error: unknown;
-}
 
 const actorPlugins = new WeakMap<object, GwenPlugin>();
 
@@ -127,6 +123,8 @@ export function defineActorPool<Props, PublicAPI>(
   const bus = createPoolHookBus(hookSource, size, () => _engine);
   const hooks = bus.hooks;
   const rewriteRows = createRowWriter(() => actor._prefab.components);
+  const [releaseSuperseded, runReleaseCallbacks, releaseChildren, logCallbackError] =
+    createReleaseCallbacks(actor, bus, actorName, hookSource);
 
   let peakActive = 0;
   let acquireCount = 0;
@@ -142,23 +140,6 @@ export function defineActorPool<Props, PublicAPI>(
     if (index >= flags.length || flags[index] !== 1) return false;
     const slot = slots[index] ?? -1;
     return slot >= 0 && slot < activeCount && activeIds[slot] === id;
-  }
-
-  // The release of a destroyed id whose slot `acquire()` just gave to a new id. The caller asked
-  // for the new actor, so this release finishes and never throws: its first error goes on the bus.
-  function releaseSuperseded(engine: ScopeEngine, id: EntityId): void {
-    const inst = actor._instances.get(id);
-    if (!inst) return;
-
-    let failure = runReleaseCallbacks(engine, id, inst);
-    if (inst._children && inst._children.size > 0) {
-      failure = releaseChildren(engine, id, inst, failure);
-    }
-
-    inst._scope.forgetIsolation();
-    inst._scope.pause();
-    bus.release(id);
-    if (failure) emitHookFailure(engine, hookSource, "pool:acquire", failure.error);
   }
 
   // A reuse whose onReset or onEnable threw: undo it and put the slot back on top of
@@ -185,76 +166,6 @@ export function defineActorPool<Props, PublicAPI>(
       available[availableCount] = id;
       availableCount += 1;
     }
-  }
-
-  // A release runs onDisable, actor:disable, then onRelease, each callback in its own try, so a
-  // throw stops neither the others nor the release. Returns the first error only when one threw;
-  // the later ones are logged.
-  function runReleaseCallbacks(
-    engine: ScopeEngine,
-    id: EntityId,
-    inst: ActorInstance<PublicAPI>,
-  ): ReleaseFailure | undefined {
-    let failure: ReleaseFailure | undefined;
-    for (let i = 0; i < inst._disable.length; i += 1) {
-      try {
-        uncheckedAt(inst._disable, i)();
-      } catch (error) {
-        if (failure) logCallbackError(engine, id, "pool release callback threw", error);
-        else failure = { error };
-      }
-    }
-    emitActorDisable(engine, id);
-    for (let i = 0; i < inst._release.length; i += 1) {
-      try {
-        uncheckedAt(inst._release, i)();
-      } catch (error) {
-        if (failure) logCallbackError(engine, id, "pool release callback threw", error);
-        else failure = { error };
-      }
-    }
-    return failure;
-  }
-
-  // Each child in its own try: a pooled child goes back to its pool, a plain one is despawned, so a
-  // throw stops neither the other children nor the parent's release. Returns `failure` when set,
-  // else the first child error; the later ones are logged.
-  function releaseChildren(
-    engine: ScopeEngine,
-    id: EntityId,
-    inst: ActorInstance<PublicAPI>,
-    failure: ReleaseFailure | undefined,
-  ): ReleaseFailure | undefined {
-    const children = inst._children;
-    if (!children) return failure;
-    const childIds = [...children];
-    children.clear();
-    const tables = actorTablesFor(engine);
-    for (let i = 0; i < childIds.length; i += 1) {
-      const childId = uncheckedAt(childIds, i);
-      try {
-        const childRelease = tables.poolRelease.get(childId);
-        if (childRelease) childRelease(childId);
-        else tables.actors.get(childId)?.despawn(childId);
-      } catch (error) {
-        if (failure) logCallbackError(engine, id, "pool release callback threw", error);
-        else failure = { error };
-      }
-    }
-    return failure;
-  }
-
-  function logCallbackError(
-    engine: ScopeEngine,
-    id: EntityId,
-    message: string,
-    error: unknown,
-  ): void {
-    engine.logger.child(hookSource).error(message, {
-      actorName,
-      entityId: String(id),
-      error: String(error),
-    });
   }
 
   function activate(engine: ScopeEngine, id: EntityId): void {
