@@ -626,6 +626,15 @@ import type { ComponentDef } from "@gwenjs/core/system";
 
 // Le type du paramètre `options` n'est pas exporté : il est omis de ce contrôle.
 interface DefineActorSignature {
+  <E extends readonly ComponentDef[], P, PublicAPI>(
+    prefab: PrefabDefinition<E, P>,
+    factory: [P] extends [void] ? never : (props: NoInfer<P>) => PublicAPI,
+  ): ActorDefinition<P, PublicAPI>;
+  <E extends readonly ComponentDef[], P, PublicAPI>(
+    name: string,
+    prefab: PrefabDefinition<E, P>,
+    factory: [P] extends [void] ? never : (props: NoInfer<P>) => PublicAPI,
+  ): ActorDefinition<P, PublicAPI>;
   <PublicAPI>(
     prefab: PrefabDefinition<readonly ComponentDef[]>,
     factory: () => PublicAPI,
@@ -656,10 +665,10 @@ const check: DefineActorSignature = defineActor;
 |---|---|---|
 | `name` | `string` | Premier argument facultatif. Nom de l'acteur pour le débogage |
 | `prefab` | `PrefabDefinition` | Ensemble de composants et valeurs par défaut, défini avec `definePrefab()` |
-| `factory` | `() => PublicAPI` ou `(props: Props) => PublicAPI` | Exécutée une fois par spawn — enregistrez les hooks ici, retournez l'API publique. Prenez `props` pour typer l'argument de `spawn()` |
+| `factory` | `() => PublicAPI` ou `(props: Props) => PublicAPI` | Exécutée une fois par spawn — enregistrez les hooks ici, retournez l'API publique. Prenez `props` pour typer l'argument de `spawn()`. Avec un prefab qui a un `init`, `props` est le type que prend `init` : aucune annotation n'est nécessaire |
 | `options` | `DefineActorOptions<Props, PublicAPI>` | Facultatif. `{ deps: [...] }` déclare les dépendances vers des acteurs enfants |
 
-**Retourne:** `ActorDefinition<Props, PublicAPI>` — `Props` vaut `void` quand la factory ne prend pas d'argument. Utilisez son `plugin` pour installer l'acteur, et `useActor(definition).spawn()` / `.despawn()` pour spawner et despawner des instances.
+**Retourne:** `ActorDefinition<Props, PublicAPI>` — `Props` est le type des props de l'`init` du prefab, ou `void` quand la factory ne prend pas d'argument. Utilisez son `plugin` pour installer l'acteur, et `useActor(definition).spawn()` / `.despawn()` pour spawner et despawner des instances.
 
 **Exemple:**
 ```ts check
@@ -936,29 +945,32 @@ const check: (options?: Omit<PlaceOptions<unknown>, "props">) => PlaceHandle<voi
 
 **Signature:**
 ```ts check
-import { definePrefab, type PrefabDefinition } from "@gwenjs/core/actor";
+import { definePrefab, type PrefabDefinition, type PrefabOptions } from "@gwenjs/core/actor";
 import type { ComponentDef } from "@gwenjs/core/system";
 
 // La signature du moteur est générique sur les entrées : ceci l'instancie avec un seul composant.
-const check: (entries: readonly [ComponentDef]) => PrefabDefinition<readonly [ComponentDef]> =
-  definePrefab;
+const check: (
+  entries: readonly [ComponentDef],
+  options?: PrefabOptions<void, ComponentDef>,
+) => PrefabDefinition<readonly [ComponentDef], void> = definePrefab;
 ```
 
-**Description.** Définit un modèle d'entité réutilisable (prefab) avec des composants prédéfinis et des valeurs par défaut. Chaque entrée est un composant seul, un slot `{ def, defaults }` ou un autre prefab.
+**Description.** Définit un modèle d'entité réutilisable (prefab) avec des composants prédéfinis et des valeurs par défaut. Chaque entrée est un composant seul, un slot `{ def, defaults }` ou un autre prefab. Avec `options.init`, chaque spawn d'acteur exécute `init(props, set)` avant que l'entité existe : `set(Composant, patch)` remplace des champs de la ligne de ce composant, un champ qu'il n'écrit pas garde sa valeur par défaut. La factory et `onStart` lisent les valeurs écrites par `init`. `init` est synchrone.
 
 **Paramètres:**
 | Paramètre | Type | Description |
 |---|---|---|
 | entries | `readonly unknown[]` | Composants seuls, slots `{ def, defaults }` ou prefabs, dans l'ordre |
+| options | `PrefabOptions<Props, D>` | Facultatif. `{ init(props, set) }` : écrit les props du spawn dans les lignes. `set` ne prend que des composants du prefab |
 
-**Retourne:** `PrefabDefinition` — définition de prefab.
+**Retourne:** `PrefabDefinition<E, Props>` — définition de prefab. `Props` est le type que prend `init`, `void` sans `init`.
 
-**Lève:** `GwenError` `CORE:INVALID_COMPONENT_TYPE` quand une entrée n'est ni un composant, ni un slot `{ def, defaults }`, ni un prefab.
+**Lève:** `GwenError` `CORE:INVALID_COMPONENT_TYPE` quand une entrée n'est ni un composant, ni un slot `{ def, defaults }`, ni un prefab. Au spawn : `CORE:PREFAB_SET_UNKNOWN_COMPONENT` quand `set` reçoit un composant que le prefab n'a pas ; `CORE:PREFAB_INIT_ASYNC` quand `init` rend une promesse (dev) ou que `set` est appelé après le retour d'`init`.
 
 **Exemple:**
 ```ts check
 import { defineComponent, Types } from "@gwenjs/core";
-import { definePrefab } from "@gwenjs/core/actor";
+import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
 
 const Transform = defineComponent({
   name: "DocsFrApiPrefabTransform",
@@ -973,6 +985,17 @@ export const BulletPrefab = definePrefab([
   { def: Transform, defaults: { x: 0, y: 0 } },
   { def: Velocity, defaults: { x: 0, y: 0 } },
 ]);
+
+// Avec `init`, `defineActor` déduit `props` : la factory n'a pas besoin d'annotation.
+const BulletActor = defineActor(
+  definePrefab([{ def: Transform, defaults: { x: 0, y: 0 } }], {
+    init: (props: { x: number }, set) => {
+      set(Transform, { x: props.x });
+    },
+  }),
+  (props) => ({ startX: props.x }),
+);
+export const spawnBullet = () => useActor(BulletActor).spawn({ x: 30 });
 ```
 
 ## Hooks de cycle de vie

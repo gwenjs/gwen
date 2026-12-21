@@ -244,13 +244,9 @@ Cause. `spawn()` ou `spawnOnce()` d'une poignée `useActor()`, `acquire()` d'un 
 
 Cause. `set(Component, patch)` dans un `init` de prefab a reçu un composant que le prefab n'a pas. Les types le refusent ; du JavaScript non typé ou un cast atteint la vérification. Le message nomme le composant et ceux du prefab. Rien n'est créé. Fix. Ajoutez le composant à la liste du prefab, ou écrivez-le dans la fabrique de l'acteur.
 
-Déclaré avant son lancement ; rien ne le lance encore.
-
 ### CORE:PREFAB_INIT_ASYNC {#core-prefab-init-async}
 
 Cause. Un `init` de prefab a rendu une promesse (builds dev), ou son `set` a été appelé après le retour d'`init` (tous les builds). `init` tourne avant que l'entité existe et doit être synchrone. Rien n'est créé dans le cas de la promesse. Fix. Déplacez le travail asynchrone dans `onStart`, et écrivez le résultat avec `useComponent`.
-
-Déclaré avant son lancement ; rien ne le lance encore.
 
 ### CORE:ACTOR_SPAWN_AFTER_SCOPE_END {#core-actor-spawn-after-scope-end}
 

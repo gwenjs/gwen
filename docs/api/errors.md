@@ -244,13 +244,9 @@ Cause. `spawn()` or `spawnOnce()` of a `useActor()` handle, `acquire()` of a poo
 
 Cause. `set(Component, patch)` inside a prefab `init` got a component the prefab does not hold. The types refuse it; untyped JavaScript or a cast reaches the check. The message names the component and the components the prefab holds. Nothing is created. Fix. Add the component to the prefab list, or write it in the actor factory.
 
-Declared ahead of its throw; nothing raises it yet.
-
 ### CORE:PREFAB_INIT_ASYNC {#core-prefab-init-async}
 
 Cause. A prefab `init` returned a promise (dev builds), or its `set` was called after `init` returned (all builds). `init` runs before the entity exists and must be synchronous. Nothing is created for the promise case. Fix. Move the asynchronous work to `onStart`, and write the result through `useComponent`.
-
-Declared ahead of its throw; nothing raises it yet.
 
 ### CORE:ACTOR_SPAWN_AFTER_SCOPE_END {#core-actor-spawn-after-scope-end}
 

@@ -631,6 +631,15 @@ import type { ComponentDef } from "@gwenjs/core/system";
 
 // The type of the `options` parameter is not exported, so it is left out of this check.
 interface DefineActorSignature {
+  <E extends readonly ComponentDef[], P, PublicAPI>(
+    prefab: PrefabDefinition<E, P>,
+    factory: [P] extends [void] ? never : (props: NoInfer<P>) => PublicAPI,
+  ): ActorDefinition<P, PublicAPI>;
+  <E extends readonly ComponentDef[], P, PublicAPI>(
+    name: string,
+    prefab: PrefabDefinition<E, P>,
+    factory: [P] extends [void] ? never : (props: NoInfer<P>) => PublicAPI,
+  ): ActorDefinition<P, PublicAPI>;
   <PublicAPI>(
     prefab: PrefabDefinition<readonly ComponentDef[]>,
     factory: () => PublicAPI,
@@ -661,10 +670,10 @@ const check: DefineActorSignature = defineActor;
 |---|---|---|
 | `name` | `string` | Optional first argument. Debug name of the actor |
 | `prefab` | `PrefabDefinition` | Component set and defaults, defined with `definePrefab()` |
-| `factory` | `() => PublicAPI` or `(props: Props) => PublicAPI` | Runs once per spawn — register lifecycle hooks here, return public API. Take `props` to type the argument of `spawn()` |
+| `factory` | `() => PublicAPI` or `(props: Props) => PublicAPI` | Runs once per spawn — register lifecycle hooks here, return public API. Take `props` to type the argument of `spawn()`. With a prefab that has an `init`, `props` is the type `init` takes: no annotation needed |
 | `options` | `DefineActorOptions<Props, PublicAPI>` | Optional. `{ deps: [...] }` declares child actor dependencies |
 
-**Returns:** `ActorDefinition<Props, PublicAPI>` — `Props` is `void` when the factory takes no argument. Use its `plugin` to install the actor, and `useActor(definition).spawn()` / `.despawn()` to spawn and despawn instances.
+**Returns:** `ActorDefinition<Props, PublicAPI>` — `Props` is the props of the prefab `init`, or `void` when the factory takes no argument. Use its `plugin` to install the actor, and `useActor(definition).spawn()` / `.despawn()` to spawn and despawn instances.
 
 **Example:**
 ```ts check
@@ -941,29 +950,32 @@ const check: (options?: Omit<PlaceOptions<unknown>, "props">) => PlaceHandle<voi
 
 **Signature:**
 ```ts check
-import { definePrefab, type PrefabDefinition } from "@gwenjs/core/actor";
+import { definePrefab, type PrefabDefinition, type PrefabOptions } from "@gwenjs/core/actor";
 import type { ComponentDef } from "@gwenjs/core/system";
 
 // The engine signature is generic over the entries: this instantiates it with one component.
-const check: (entries: readonly [ComponentDef]) => PrefabDefinition<readonly [ComponentDef]> =
-  definePrefab;
+const check: (
+  entries: readonly [ComponentDef],
+  options?: PrefabOptions<void, ComponentDef>,
+) => PrefabDefinition<readonly [ComponentDef], void> = definePrefab;
 ```
 
-**Description.** Defines a reusable entity template (prefab) with predefined components and default values. Each entry is a bare component, a `{ def, defaults }` slot, or another prefab.
+**Description.** Defines a reusable entity template (prefab) with predefined components and default values. Each entry is a bare component, a `{ def, defaults }` slot, or another prefab. With `options.init`, every actor spawn runs `init(props, set)` before the entity exists: `set(Component, patch)` replaces fields of that component's row, a field it does not write keeps its default. The factory and `onStart` read the values `init` wrote. `init` is synchronous.
 
 **Parameters:**
 | Param | Type | Description |
 |---|---|---|
 | entries | `readonly unknown[]` | Bare components, `{ def, defaults }` slots, or prefabs, in order |
+| options | `PrefabOptions<Props, D>` | Optional. `{ init(props, set) }`: writes the spawn props into the rows. `set` takes only components of the prefab |
 
-**Returns:** `PrefabDefinition` — prefab definition.
+**Returns:** `PrefabDefinition<E, Props>` — prefab definition. `Props` is the type `init` takes, `void` without `init`.
 
-**Throws:** `GwenError` `CORE:INVALID_COMPONENT_TYPE` when an entry is not a component, a `{ def, defaults }` slot, or a prefab.
+**Throws:** `GwenError` `CORE:INVALID_COMPONENT_TYPE` when an entry is not a component, a `{ def, defaults }` slot, or a prefab. At spawn: `CORE:PREFAB_SET_UNKNOWN_COMPONENT` when `set` gets a component the prefab does not hold; `CORE:PREFAB_INIT_ASYNC` when `init` returns a promise (dev) or `set` is called after `init` returned.
 
 **Example:**
 ```ts check
 import { defineComponent, Types } from "@gwenjs/core";
-import { definePrefab } from "@gwenjs/core/actor";
+import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
 
 const Transform = defineComponent({
   name: "DocsApiPrefabTransform",
@@ -978,6 +990,17 @@ export const BulletPrefab = definePrefab([
   { def: Transform, defaults: { x: 0, y: 0 } },
   { def: Velocity, defaults: { x: 0, y: 0 } },
 ]);
+
+// With `init`, `defineActor` infers `props`: the factory needs no annotation.
+const BulletActor = defineActor(
+  definePrefab([{ def: Transform, defaults: { x: 0, y: 0 } }], {
+    init: (props: { x: number }, set) => {
+      set(Transform, { x: props.x });
+    },
+  }),
+  (props) => ({ startX: props.x }),
+);
+export const spawnBullet = () => useActor(BulletActor).spawn({ x: 30 });
 ```
 
 ### Lifecycle Hooks

@@ -25,6 +25,11 @@ import { CoreErrorCodes } from "../../errors.generated";
 import { isRecord } from "../../utils/guards";
 import type { InferComponent } from "../../schema";
 import type { ComponentDef } from "../../system/runtime/define-system";
+import type { PrefabInit, RuntimeSetter } from "./prefab-types";
+
+/** The build flag of `init` (undefined in tests and plain Node: on). Off: no prefab of the build has one. */
+export const PREFAB_INIT: boolean =
+  typeof __GWEN_PREFAB_INIT__ !== "undefined" ? __GWEN_PREFAB_INIT__ : true;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -53,31 +58,51 @@ export type PrefabOverrides<E extends readonly ComponentDef[]> = Partial<
 /**
  * Defines the memory layout of an entity: a list of components + their default values.
  * Produced by `definePrefab()`.
+ *
+ * @template E - The components, one slot per name.
+ * @template Props - What every spawn of the prefab takes. `void` when it has no `init`.
  */
-export interface PrefabDefinition<E extends readonly ComponentDef[]> {
+export interface PrefabDefinition<E extends readonly ComponentDef[], Props = void> {
   /** Debug name. Always `'anonymous'` today: no build step injects a name. */
   readonly __prefabName__: string;
   /** Declared components, in insertion order. */
   readonly components: PrefabEntries<E>;
+  /**
+   * The `init` of the prefab, or absent. Declared as a method on purpose: its parameters are
+   * compared both ways, so a prefab of any props is also an {@link AnyPrefab}.
+   */
+  init?(props: Props, set: RuntimeSetter): void;
+}
+
+/** Any prefab, whatever its props. @internal */
+export type AnyPrefab = PrefabDefinition<readonly ComponentDef[], unknown>;
+
+/** Options of {@link definePrefab}. */
+export interface PrefabOptions<Props, D extends ComponentDef> {
+  /**
+   * Writes the spawn props into the rows of one spawn, before the entity exists. Runs on every
+   * actor spawn. A field it does not write keeps its default. It is synchronous and writes only
+   * through `set`.
+   */
+  readonly init?: PrefabInit<Props, D>;
 }
 
 type SlotOf<T> = T extends { def: infer D extends ComponentDef }
   ? { def: D; defaults: Partial<InferComponent<D>> }
   : never;
 
-type EntryInput<T> =
-  T extends PrefabDefinition<readonly ComponentDef[]>
-    ? T
-    : T extends SlotOf<T>
-      ? SlotOf<T>
-      : T extends ComponentDef
-        ? T
-        : never;
+type EntryInput<T> = T extends AnyPrefab
+  ? T
+  : T extends SlotOf<T>
+    ? SlotOf<T>
+    : T extends ComponentDef
+      ? T
+      : never;
 
 type EntriesInput<T extends readonly unknown[]> = { [I in keyof T]: EntryInput<T[I]> };
 
 type DefsOf<T> =
-  T extends PrefabDefinition<infer E>
+  T extends PrefabDefinition<infer E, unknown>
     ? E
     : T extends { def: infer D extends ComponentDef }
       ? readonly [D]
@@ -116,7 +141,7 @@ function plainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isPrefabValue(value: object): value is PrefabDefinition<readonly ComponentDef[]> {
+function isPrefabValue(value: object): value is AnyPrefab {
   return (
     isRecord(value) && typeof value.__prefabName__ === "string" && Array.isArray(value.components)
   );
@@ -154,7 +179,7 @@ function addSlot(
 }
 
 /** What a built prefab was made from, per prefab: its prefabs as given, its slots as copies. */
-type PrefabSource = PrefabDefinition<readonly ComponentDef[]> | BuiltSlot;
+type PrefabSource = AnyPrefab | BuiltSlot;
 
 /**
  * The sources of every prefab `definePrefab` built. A prefab expands from its sources, not from
@@ -168,7 +193,7 @@ interface Build {
   readonly expanded: Set<object>;
 }
 
-function expandPrefab(build: Build, prefab: PrefabDefinition<readonly ComponentDef[]>): void {
+function expandPrefab(build: Build, prefab: AnyPrefab): void {
   if (build.expanded.has(prefab)) return;
   build.expanded.add(prefab);
   const sources = sourcesOf.get(prefab);
@@ -203,19 +228,24 @@ function invalidEntry(index: number): never {
  * A base listed again does not undo an override of a derived prefab.
  *
  * @param entries - Bare components, slots, or prefabs.
+ * @param options - `init(props, set)`: writes the spawn props into the rows of each actor spawn, before the factory runs.
  * @throws {GwenError} code `CORE:INVALID_COMPONENT_TYPE` when an entry is not a component, a `{ def, defaults }` slot, or a prefab.
  *
  * @example
  * ```typescript
- * export const EnemyPrefab = definePrefab([
- *   { def: Position, defaults: { x: 0, y: 0 } },
- *   { def: Health,   defaults: { hp: 100 } },
- * ])
+ * export const EnemyPrefab = definePrefab(
+ *   [Position, { def: Health, defaults: { hp: 100 } }],
+ *   { init: (props: { x: number; hp: number }, set) => {
+ *     set(Position, { x: props.x });
+ *     set(Health, { hp: props.hp });
+ *   } },
+ * )
  * ```
  */
-export function definePrefab<const In extends readonly unknown[]>(
+export function definePrefab<const In extends readonly unknown[], Props = void>(
   entries: In & EntriesInput<In>,
-): PrefabDefinition<Resolved<In>> {
+  options?: PrefabOptions<Props, Resolved<In>[number]>,
+): PrefabDefinition<Resolved<In>, Props> {
   const build: Build = { slots: [], indexByName: new Map(), expanded: new Set() };
   const sources: PrefabSource[] = [];
 
@@ -241,10 +271,12 @@ export function definePrefab<const In extends readonly unknown[]>(
     invalidEntry(index);
   }
 
-  const built = Object.freeze({
+  const base = {
     __prefabName__: "anonymous",
     components: build.slots as PrefabEntries<Resolved<In>>, // boundary: the built list is a plain array; PrefabEntries<E> is the mapped tuple of the same slots
-  });
+  };
+  const init = PREFAB_INIT ? options?.init : undefined;
+  const built = Object.freeze(init === undefined ? base : { ...base, init });
   sourcesOf.set(built, sources);
   return built;
 }

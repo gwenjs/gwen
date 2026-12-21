@@ -6,10 +6,11 @@ import { uncheckedAt } from "@gwenjs/kit";
 import { afterPendingEntityOps } from "../../engine/engine-entities.js";
 import { isChunkLoopOpen } from "../../engine/engine-internals.js";
 import type { EntityId } from "../../engine/engine-api";
-import type { ComponentDef } from "../../system/runtime/define-system";
 import { ActorErrorCodes } from "../../errors.generated";
 import { GwenActorError } from "../../core/error-classes/actor";
-import type { ActorInstance, ActorPlugin, PrefabDefinition } from "./types";
+import type { ActorInstance, ActorPlugin } from "./types";
+import type { AnyPrefab } from "./define-prefab";
+import { spawnPrefabEntity } from "./prefab-init";
 import { ScopedHookable } from "../../hooks/scoped-hookable";
 import { popEngine, pushEngine } from "../../engine/engine-local";
 import { GwenScope } from "../../context/scope.js";
@@ -21,7 +22,7 @@ import type { ScopeEngine } from "../../context/scope";
 
 /** @internal What the spawn path and the hot swap also read. A hot swap changes `prefab` and `factory`. */
 export interface SpawnCore<Props, PublicAPI> extends ActorCore {
-  prefab: PrefabDefinition<readonly ComponentDef[]>;
+  prefab: AnyPrefab;
   factory: ((props: Props) => PublicAPI) | (() => PublicAPI);
   readonly _plugin: ActorPlugin<Props>;
 }
@@ -125,20 +126,9 @@ export function createActorSpawn<Props, PublicAPI>(
     const engine = resolveEngine();
     const prefab = core.prefab;
 
-    // 1. Create the ECS entity.
-    const entityId = engine.createEntity();
-
-    // 2. Add prefab components with their declared defaults.
-    //    No instance exists yet: a failure only destroys the entity.
-    try {
-      for (let i = 0; i < prefab.components.length; i++) {
-        const entry = uncheckedAt(prefab.components, i);
-        engine.addComponent(entityId, entry.def, entry.defaults);
-      }
-    } catch (error) {
-      engine.destroyEntity(entityId);
-      throw error;
-    }
+    // 1-2. Run the prefab `init`, create the ECS entity, add the prefab components.
+    //    No instance exists yet: a failure creates nothing.
+    const entityId = spawnPrefabEntity(engine, prefab, props, pluginName);
 
     // 3. Build a blank instance.
     const instance: ActorInstance<PublicAPI> = {
