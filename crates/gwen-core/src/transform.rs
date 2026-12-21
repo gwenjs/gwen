@@ -626,7 +626,7 @@ impl TransformSystem {
             }
         }
         let mut stored = true;
-        let mut visits = limit;
+        let mut visits = limit.max(1);
         self.snap_scratch.push(entity);
         while let Some(id) = self.snap_scratch.pop().filter(|_| visits > 0) {
             visits -= 1;
