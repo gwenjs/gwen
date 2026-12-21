@@ -21,7 +21,7 @@ describe("features types", () => {
     expectTypeOf<GwenFeaturesConfig["sceneHistory"]>().toEqualTypeOf<boolean | undefined>();
   });
 
-  it("GwenFeatureName equals the nine engine feature literals", () => {
+  it("GwenFeatureName equals the ten engine feature literals", () => {
     expectTypeOf<GwenFeatureName>().not.toBeAny();
     expectTypeOf<GwenFeatureName>().not.toBeNever();
     expectTypeOf<GwenFeatureName>().toEqualTypeOf<
@@ -34,6 +34,7 @@ describe("features types", () => {
       | "sceneHistory"
       | "simulationHold"
       | "hiddenHold"
+      | "prefabInit"
     >();
     expectTypeOf<keyof GwenFeatureRegistry>().toEqualTypeOf<GwenFeatureName>();
     expectTypeOf<GwenFeatureRegistry[GwenFeatureName]>().toEqualTypeOf<boolean>();

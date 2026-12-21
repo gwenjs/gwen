@@ -9,6 +9,7 @@ import { GWEN_ENGINE_FEATURES } from "@gwenjs/schema";
 const require = createRequire(import.meta.url);
 const tscBin = require.resolve("typescript/bin/tsc");
 const fixtureRoot = fileURLToPath(new URL("./fixtures/features-augmentation/", import.meta.url));
+const featuresSourcePath = fileURLToPath(new URL("../src/features.ts", import.meta.url));
 const snapshotPath = fileURLToPath(new URL("../public-api.snap.json", import.meta.url));
 const TSC_TIMEOUT_MS = 120_000;
 
@@ -22,6 +23,7 @@ const ENGINE_FEATURES = [
   "sceneHistory",
   "simulationHold",
   "hiddenHold",
+  "prefabInit",
 ];
 
 /** The pre-push hook exports `GIT_*`: a child process must not inherit them. */
@@ -110,11 +112,16 @@ function readRootSurface(): PublicSurface {
 }
 
 describe("schema features", () => {
-  it("GWEN_ENGINE_FEATURES lists the nine engine features in order and is frozen", () => {
+  it("GWEN_ENGINE_FEATURES lists the ten engine features in order and is frozen", () => {
     expect(GWEN_ENGINE_FEATURES).toEqual(ENGINE_FEATURES);
     expect(Object.isFrozen(GWEN_ENGINE_FEATURES)).toBe(true);
     expect(() => Array.prototype.push.call(GWEN_ENGINE_FEATURES, "extra")).toThrow(TypeError);
     expect(GWEN_ENGINE_FEATURES).toHaveLength(ENGINE_FEATURES.length);
+  });
+
+  it("GWEN_ENGINE_FEATURES freeze call is marked pure", () => {
+    const source = readFileSync(featuresSourcePath, "utf8");
+    expect(source).toMatch(/GWEN_ENGINE_FEATURES[^=]*=\s*\/\* @__PURE__ \*\/ Object\.freeze\(/);
   });
 
   it(
