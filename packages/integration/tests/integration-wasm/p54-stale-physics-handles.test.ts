@@ -4,7 +4,7 @@ import { defineActor, defineActorPool, definePrefab, useActorPool } from "#gwen/
 import type { EntityId } from "@gwenjs/schema";
 import { entityIndex } from "@gwenjs/schema";
 import "@gwenjs/physics2d";
-import { Physics2DPlugin } from "@gwenjs/physics2d";
+import { Physics2DPlugin, onContact } from "@gwenjs/physics2d";
 import type { Physics2DAPI } from "@gwenjs/physics2d";
 import "@gwenjs/physics3d";
 import { Physics3DPlugin } from "@gwenjs/physics3d";
@@ -158,12 +158,12 @@ describe.each(["physics2d", "physics3d"] as const)("p54 stale physics handles (%
     addBody(variant, physics, second, 0, 3, false);
 
     if (variant === "physics2d") {
-      const api = physics as Physics2DAPI;
+      const api = physicsOf(handle, "physics2d");
       expect(() => api.setLinearVelocity(first, 0, 0)).toThrow(STALE_ENTITY_ERROR);
       expect(() => api.applyImpulse(first, 50, 0)).toThrow(STALE_ENTITY_ERROR);
       api.removeBody(first);
     } else {
-      const api = physics as Physics3DAPI;
+      const api = physicsOf(handle, "physics3d");
       expect(() => api.setLinearVelocity(first, { x: 0 })).toThrow(STALE_ENTITY_ERROR);
       expect(() => api.applyImpulse(first, { x: 50 })).toThrow(STALE_ENTITY_ERROR);
       expect(api.removeBody(first)).toBe(false);
@@ -264,35 +264,30 @@ describe.each(["physics2d", "physics3d"] as const)("p54 stale physics handles (%
     const physics = physicsOf(handle, variant);
     const first = handle.engine.createEntity();
     const calls: EntityId[] = [];
-    const onCollision = (self: EntityId) => {
-      calls.push(self);
-    };
+    handle.engine.run(() => {
+      onContact((contact) => {
+        calls.push(contact.entityA);
+      }, first);
+    });
 
     if (variant === "physics2d") {
-      await handle.engine.hooks.callHook("prefab:instantiate", first, {
-        physics2d: {
-          bodyType: "dynamic",
-          gravityScale: 0,
-          linearDamping: 0,
-          colliders: [{ shape: "box", hw: 16, hh: 16, isSensor: true, colliderId: 0 }],
-          onCollision,
-        },
+      const api = physicsOf(handle, "physics2d");
+      api.addRigidBody(first, "dynamic", undefined, undefined, {
+        gravityScale: 0,
+        linearDamping: 0,
       });
-      (physics as Physics2DAPI).removeBody(first);
+      api.addBoxCollider(first, 16, 16, { friction: 0, isSensor: true, colliderId: 0 });
+      api.removeBody(first);
     } else {
-      await handle.engine.hooks.callHook("prefab:instantiate", first, {
-        physics3d: {
-          body: {
-            kind: "dynamic",
-            gravityScale: 0,
-            linearDamping: 0,
-            initialPosition: { x: 0, y: 0, z: 0 },
-            colliders: [{ shape: BOX, isSensor: true, colliderId: 0 }],
-          },
-          onCollision,
-        },
+      const api = physicsOf(handle, "physics3d");
+      api.createBody(first, {
+        kind: "dynamic",
+        gravityScale: 0,
+        linearDamping: 0,
+        initialPosition: { x: 0, y: 0, z: 0 },
+        colliders: [{ shape: BOX, isSensor: true, colliderId: 0 }],
       });
-      expect((physics as Physics3DAPI).removeBody(first)).toBe(true);
+      expect(api.removeBody(first)).toBe(true);
     }
 
     expect(handle.engine.destroyEntity(first)).toBe(true);

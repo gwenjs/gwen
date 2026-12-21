@@ -171,13 +171,8 @@ describe("a rejected physics2d hook is published without a target", () => {
       });
       const physics = engine.inject("physics2d");
       const sensor = engine.createEntity();
-      await engine.hooks.callHook("prefab:instantiate", sensor, {
-        physics2d: {
-          bodyType: "dynamic",
-          gravityScale: 0,
-          colliders: [{ shape: "box", hw: 16, hh: 16, isSensor: true, colliderId: 0 }],
-        },
-      });
+      physics.addRigidBody(sensor, "dynamic", undefined, undefined, { gravityScale: 0 });
+      physics.addBoxCollider(sensor, 16, 16, { friction: 0, isSensor: true, colliderId: 0 });
       const visitor = engine.createEntity();
       physics.addRigidBody(visitor, "dynamic", 0, 0);
       physics.addBoxCollider(visitor, 0.5, 0.5);

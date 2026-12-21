@@ -29,19 +29,15 @@ function assertNoDom(): void {
   expect(typeof document).toBe("undefined");
 }
 
-async function instantiate3d(
+function instantiate3d(
   engine: RealEngineHandle["engine"],
   entityId: EntityId,
   position: { x: number; y: number; z: number },
-): Promise<void> {
-  await engine.hooks.callHook("prefab:instantiate", entityId, {
-    physics3d: {
-      body: {
-        kind: "dynamic",
-        initialPosition: position,
-        colliders: [OVERLAP_BOX],
-      },
-    },
+): void {
+  engine.inject("physics3d").createBody(entityId, {
+    kind: "dynamic",
+    initialPosition: position,
+    colliders: [OVERLAP_BOX],
   });
 }
 
@@ -174,12 +170,12 @@ describe("p59 two engines", () => {
 
       const leftA = a.createEntity();
       const rightA = a.createEntity();
-      await instantiate3d(a, leftA, { x: 0, y: 0, z: 0 });
-      await instantiate3d(a, rightA, { x: 0.2, y: 0, z: 0 });
+      instantiate3d(a, leftA, { x: 0, y: 0, z: 0 });
+      instantiate3d(a, rightA, { x: 0.2, y: 0, z: 0 });
       const leftB = b.createEntity();
       const rightB = b.createEntity();
-      await instantiate3d(b, leftB, { x: 0, y: 0, z: 0 });
-      await instantiate3d(b, rightB, { x: 50, y: 0, z: 0 });
+      instantiate3d(b, leftB, { x: 0, y: 0, z: 0 });
+      instantiate3d(b, rightB, { x: 50, y: 0, z: 0 });
 
       await Promise.all([advanceA(5, 1 / 60), advanceB(5, 1 / 60)]);
 
@@ -191,8 +187,8 @@ describe("p59 two engines", () => {
 
       const nearB = b.createEntity();
       const nearRight = b.createEntity();
-      await instantiate3d(b, nearB, { x: 0, y: 0, z: 0 });
-      await instantiate3d(b, nearRight, { x: 0.2, y: 0, z: 0 });
+      instantiate3d(b, nearB, { x: 0, y: 0, z: 0 });
+      instantiate3d(b, nearRight, { x: 0.2, y: 0, z: 0 });
       await advanceB(5, 1 / 60);
       expect(contactsB).toBeGreaterThan(0);
       expect(wrongEngine).toBe(0);
