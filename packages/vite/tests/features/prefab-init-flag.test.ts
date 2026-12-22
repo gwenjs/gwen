@@ -3,6 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { definesOf, planFeatures, resolveFeatures } from "../../src/features/flags.js";
 import { featureUsesIn } from "../../src/features/scan.js";
+import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
+import { resolveRelativeId, runPipeline } from "../transform-pipeline/helpers.js";
 
 const plan = planFeatures();
 
@@ -65,5 +67,20 @@ export const P = definePrefab([Pos], o);`;
 const o = { init() {} };
 export const P = definePrefab([Pos], { ...o });`;
     expect(flagFor(code)).toBe("true");
+  });
+
+  it("stays on when the name unit names a prefab that has init", async () => {
+    const code = `import { definePrefab } from "@gwenjs/core/actor";
+export const P = definePrefab([Pos], { init() {} });`;
+    const id = "/game/src/actors/bullet.ts";
+    const settled = await runPipeline(code, {
+      id,
+      resolveId: resolveRelativeId,
+      units: [...BUILT_IN_UNITS],
+    });
+    const named = settled?.code ?? code;
+    expect(named).toContain('definePrefab([Pos], { name: "P", init() {} })');
+    const uses = featureUsesIn(named, id, plan.rules);
+    expect(definesOf(plan, resolveFeatures(plan, uses)).__GWEN_PREFAB_INIT__).toBe("true");
   });
 });

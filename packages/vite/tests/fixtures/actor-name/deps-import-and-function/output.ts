@@ -1,6 +1,6 @@
 import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
 
-export const prefab = definePrefab([]);
+export const prefab = definePrefab([], { name: "prefab" });
 
 export const Boss = defineActor("Boss", prefab, () => {
   useActor(Other);

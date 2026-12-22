@@ -1,6 +1,6 @@
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
 
-export const prefab = definePrefab([]);
+export const prefab = definePrefab([], { name: "prefab" });
 
 export function inner(value: number) {
   const defineActor = (count: number) => count;
