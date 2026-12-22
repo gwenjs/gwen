@@ -247,18 +247,32 @@ it("loop of three", () =>
 it("row forgets", () =>
   withEngine(async (handle) => {
     const { engine } = handle;
-    const { f32, i32, vec2, quat, bool, string, entity } = Types;
+    const { f32, i32, i64, u64, vec2, quat, bool, string, entity } = Types;
     const Bare = defineComponent({
       name: "P3LeaseBare",
-      schema: { f: f32, n: i32, v: vec2, q: quat, b: bool, s: string, e: entity, h: f32, d: vec2 },
+      schema: {
+        f: f32,
+        n: i32,
+        v: vec2,
+        q: quat,
+        b: bool,
+        s: string,
+        e: entity,
+        h: f32,
+        d: vec2,
+        w: vec2,
+      },
       defaults: { d: { x: 3, y: 4 } },
     });
-    const Forgets = definePrefab([{ def: Bare, defaults: { h: 5 } }], {
-      init: (p: { write: boolean; fail?: boolean }, set) => {
+    const Forgets = definePrefab([{ def: Bare, defaults: { h: 5, w: { x: 7, y: 8 } } }], {
+      init: (p: { write?: boolean; holes?: boolean; fail?: boolean }, set) => {
         const v = { x: 1, y: 2 };
         const e = { index: 5, generation: 6 };
         const full = { f: 1, n: 2, v, q: { x: 1, y: 1, z: 1, w: 1 }, b: true, s: "a", e, h: 9 };
-        set(Bare, p.write ? { ...full, d: v } : {});
+        const holes = {};
+        // An untyped caller can give a field as `undefined`: the types of this repo refuse it.
+        for (const key in p.holes ? Bare.schema : {}) Object.assign(holes, { [key]: undefined });
+        set(Bare, p.write ? { ...full, d: v, w: v } : holes);
         if (p.fail) throw new RangeError("bad props");
       },
     });
@@ -267,12 +281,12 @@ it("row forgets", () =>
     const read = (id: EntityId) => engine.getComponent(id, Bare);
 
     units.spawn({ write: true });
-    const fresh = [units.spawn({ write: false }), units.spawn({ write: false })].map(read);
+    const fresh = [units.spawn({}), units.spawn({ holes: true })].map(read);
     const thrown = attempt(() => units.spawn({ write: true, fail: true }));
-    const after = [units.spawn({ write: false }), units.spawn({ write: false })].map(read);
+    const after = [units.spawn({}), units.spawn({})].map(read);
     const reused: unknown[] = [];
-    for (const write of [true, false, false]) {
-      const id = pool.acquire({ write });
+    for (const props of [{ write: true }, {}, {}, { write: true }, { holes: true }]) {
+      const id = pool.acquire(props);
       reused.push(read(id));
       pool.release(id);
       await handle.advance(1, STEP);
@@ -284,13 +298,42 @@ it("row forgets", () =>
       q: { x: 0, y: 0, z: 0, w: 0 },
       e: { index: 4294967295, generation: 4294967295 },
       d: { x: 3, y: 4 },
+      w: { x: 7, y: 8 },
     };
-    expect([thrown, ...fresh, ...after, ...reused.slice(1)]).toEqual([
+    expect([thrown, ...fresh, ...after, reused[1], reused[2], reused[4]]).toEqual([
       "RangeError: bad props",
-      ...Array.from({ length: 6 }, () => blank),
+      ...Array.from({ length: 7 }, () => blank),
     ]);
     expect([Forgets.components[0].defaults, Bare.defaults]).toEqual([
-      { h: 5 },
+      { h: 5, w: { x: 7, y: 8 } },
       { d: { x: 3, y: 4 } },
+    ]);
+
+    // An `i64` or `u64` with no default has no value: a reuse without it fails as a spawn does.
+    const Big = defineComponent({ name: "P3LeaseBig", schema: { i: i64, u: u64 } });
+    const Wide = definePrefab([Big], {
+      init: (p: { i?: bigint; u?: bigint }, set) => set(Big, p),
+    });
+    const wide = await installPool(
+      engine,
+      defineActor("p3-lease-wide", Wide, () => {}),
+    );
+    const lives: unknown[] = [];
+    for (const props of [{ i: 42n, u: 7n }, { u: 8n }, { i: 9n }, { i: 1n, u: 2n }]) {
+      const life = attempt(() => {
+        const id = wide.pool.acquire(props);
+        wide.pool.release(id);
+        return engine.getComponent(id, Big);
+      });
+      lives.push(life);
+      await handle.advance(1, STEP);
+    }
+    const refused = attempt(() => wide.units.spawn({ u: 8n }));
+    expect([refused, ...lives]).toEqual([
+      expect.stringMatching(/^RangeError: /),
+      { i: 42n, u: 7n },
+      refused,
+      refused,
+      { i: 1n, u: 2n },
     ]);
   }));
