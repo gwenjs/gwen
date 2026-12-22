@@ -182,7 +182,7 @@ describe("CORE:ACTOR_SPAWN_AFTER_SCOPE_END - disposed scope", () => {
       await handle.advance(1, STEP);
       const captured = last(handles);
       const before = entities(handle);
-      const out = refusal(() => handle.engine.run(() => captured.spawn({ v: 5 })));
+      const out = refusal(() => handle.engine.run(() => captured.spawn()));
       expect({ out, spawned: entities(handle) - before }).toEqual({
         out: { code: CODE, reason: "disposed", scope: "ScopeEndPrefabA" },
         spawned: 0,

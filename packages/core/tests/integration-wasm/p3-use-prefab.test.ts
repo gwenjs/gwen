@@ -52,10 +52,7 @@ async function withEngine<T>(body: (handle: RealEngineHandle) => Promise<T>): Pr
 }
 
 /** Starts `scene` and returns a function that leaves it for an empty scene. */
-async function enter(
-  handle: RealEngineHandle,
-  scene: SceneFactory,
-): Promise<() => Promise<void>> {
+async function enter(handle: RealEngineHandle, scene: SceneFactory): Promise<() => Promise<void>> {
   const out = `${scene.sceneName}Out`;
   const Out = defineScene(out, () => {});
   await startScenes(

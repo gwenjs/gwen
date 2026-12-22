@@ -23,11 +23,6 @@ const Other = defineComponent({
   schema: { o: Types.f32 },
   defaults: { o: 0 },
 });
-const Pos = defineComponent({
-  name: "PrefabNamePos",
-  schema: { x: Types.f32, y: Types.f32 },
-  defaults: { x: 0, y: 0 },
-});
 
 /** Boots a real engine, runs `body`, disposes the engine in `finally`. */
 async function withEngine<T>(body: (handle: RealEngineHandle) => Promise<T>): Promise<T> {
@@ -103,19 +98,6 @@ describe("usePrefab spawn runs init and names the prefab", () => {
       const error = caught(() => engine.run(() => usePrefab(Async).spawn()));
       expect(codeOf(error)).toBe("CORE:PREFAB_INIT_ASYNC");
       expect(messageOf(error)).toContain('"BulletPrefab"');
-    });
-  });
-
-  it("usePrefab spawn overrides win over init", async () => {
-    await withEngine(async ({ engine }) => {
-      const Moved = definePrefab([Pos], {
-        init: (_p: void, set) => {
-          set(Pos, { x: 1, y: 5 });
-        },
-      });
-      const id = engine.run(() => usePrefab(Moved).spawn({ x: 8 }));
-      // `y` shows that init ran; `x` shows that the override wins over what init wrote.
-      expect(engine.getComponent(id, Pos)).toEqual({ x: 8, y: 5 });
     });
   });
 });

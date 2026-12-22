@@ -805,15 +805,16 @@ import {
 } from "@gwenjs/core/actor";
 import type { ComponentDef } from "@gwenjs/core/system";
 
-const check: <E extends readonly ComponentDef[]>(prefabDef: PrefabDefinition<E>) => PrefabHandle<E> =
-  usePrefab;
+const check: <E extends readonly ComponentDef[], P>(
+  prefabDef: PrefabDefinition<E, P>,
+) => PrefabHandle<E, P> = usePrefab;
 ```
 
-**Description.** Returns a handle that spawns and despawns the entities of a prefab, without any actor behaviour. `spawn(overrides?)` creates an entity, adds the components of the prefab with their defaults merged with the `overrides`, and returns its `EntityId`. `despawn(id)` destroys an entity. Call it during setup, inside an engine context.
+**Description.** Returns a handle that spawns and despawns the entities of a prefab, without any actor behaviour. `spawn(props)` creates an entity as an actor spawn does: the `init` of the prefab gets the props, each component keeps the defaults `init` did not write, `set.at` sets the spawn pose, and the `EntityId` is returned. A prefab with no `init` takes no argument. The scope that made the handle owns the entities and destroys them when it ends; a handle made outside any scope owns nothing. `despawn(id)` destroys an entity. Call it during setup, inside an engine context.
 
-**Returns:** `PrefabHandle` — object with `spawn(overrides?)` and `despawn(id)`.
+**Returns:** `PrefabHandle` — object with `spawn(props)` and `despawn(id)`.
 
-**Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `usePrefab`, when no engine context is active. `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) from `spawn()` once the scope that made the handle was disposed or sleeps. `useChildren().add()` throws the same code once the parent actor was despawned.
+**Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `usePrefab`, when no engine context is active. `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) from `spawn()` once the scope that made the handle was disposed or sleeps. `useChildren().add()` throws the same code once the parent actor was despawned. `spawn()` also throws [`CORE:SCENE_SPAWN_IN_FACTORY`](/api/errors#core-scene-spawn-in-factory) in a scene factory (spawn from `onEnter`), [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/api/errors#core-prefab-set-unknown-component) when `init` writes a component the prefab does not hold, and [`CORE:PREFAB_INIT_ASYNC`](/api/errors#core-prefab-init-async) when `init` is not synchronous.
 
 **Example:**
 ```ts check
@@ -825,7 +826,9 @@ const Position = defineComponent({
   name: "DocsApiPrefabPos",
   schema: { x: Types.f32, y: Types.f32 },
 });
-const BulletPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
+const BulletPrefab = definePrefab([Position], {
+  init: (p: { x: number }, set) => set(Position, { x: p.x }),
+});
 
 export const FireSystem = defineSystem(() => {
   const bullets = usePrefab(BulletPrefab);

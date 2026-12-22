@@ -800,15 +800,16 @@ import {
 } from "@gwenjs/core/actor";
 import type { ComponentDef } from "@gwenjs/core/system";
 
-const check: <E extends readonly ComponentDef[]>(prefabDef: PrefabDefinition<E>) => PrefabHandle<E> =
-  usePrefab;
+const check: <E extends readonly ComponentDef[], P>(
+  prefabDef: PrefabDefinition<E, P>,
+) => PrefabHandle<E, P> = usePrefab;
 ```
 
-**Description.** Retourne un handle qui génère et détruit les entités d'un prefab, sans comportement d'acteur. `spawn(overrides?)` crée une entité, y ajoute les composants du prefab avec leurs valeurs par défaut fusionnées avec `overrides`, et retourne son `EntityId`. `despawn(id)` détruit une entité. Appelez-la pendant le setup, dans un contexte moteur.
+**Description.** Retourne un handle qui génère et détruit les entités d'un prefab, sans comportement d'acteur. `spawn(props)` crée une entité comme le spawn d'un acteur : l'`init` du prefab reçoit les props, chaque composant garde les valeurs par défaut qu'`init` n'a pas écrites, `set.at` fixe la pose de spawn, et l'`EntityId` est retourné. Un prefab sans `init` ne prend aucun argument. La portée qui a créé la poignée possède les entités et les détruit quand elle se termine ; une poignée créée hors de toute portée ne possède rien. `despawn(id)` détruit une entité. Appelez-la pendant le setup, dans un contexte moteur.
 
-**Retourne:** `PrefabHandle` — objet avec `spawn(overrides?)` et `despawn(id)`.
+**Retourne:** `PrefabHandle` — objet avec `spawn(props)` et `despawn(id)`.
 
-**Lève:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, au nom de `usePrefab`, quand aucun contexte moteur n'est actif. `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/fr/api/errors#core-actor-spawn-after-scope-end) depuis `spawn()` quand la portée qui a créé la poignée a été disposée ou dort. `useChildren().add()` lève le même code une fois l'acteur parent détruit.
+**Lève:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, au nom de `usePrefab`, quand aucun contexte moteur n'est actif. `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/fr/api/errors#core-actor-spawn-after-scope-end) depuis `spawn()` quand la portée qui a créé la poignée a été disposée ou dort. `useChildren().add()` lève le même code une fois l'acteur parent détruit. `spawn()` lève aussi [`CORE:SCENE_SPAWN_IN_FACTORY`](/fr/api/errors#core-scene-spawn-in-factory) dans une factory de scène (générez depuis `onEnter`), [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/fr/api/errors#core-prefab-set-unknown-component) quand `init` écrit un composant que le prefab ne porte pas, et [`CORE:PREFAB_INIT_ASYNC`](/fr/api/errors#core-prefab-init-async) quand `init` n'est pas synchrone.
 
 **Exemple:**
 ```ts check
@@ -820,7 +821,9 @@ const Position = defineComponent({
   name: "DocsFrApiPrefabPos",
   schema: { x: Types.f32, y: Types.f32 },
 });
-const BulletPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
+const BulletPrefab = definePrefab([Position], {
+  init: (p: { x: number }, set) => set(Position, { x: p.x }),
+});
 
 export const FireSystem = defineSystem(() => {
   const bullets = usePrefab(BulletPrefab);
