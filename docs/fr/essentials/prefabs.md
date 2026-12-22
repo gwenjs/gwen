@@ -220,7 +220,7 @@ export const TurretActor = defineActor(TurretPrefab, () => {
 
 Le dernier `set.at` l'emporte : celui de votre prefab remplace celui de ses prefabs de base. Sans `set.at`, l'acteur n'a pas de transform tant qu'il n'appelle pas `useTransform()`.
 
-`placeActor`, ainsi que `children.add` avec `at`, `rotation`, `scale` ou `parent`, écrivent leur propre transform après le spawn : il remplace celui de `set.at`. Un pool d'acteurs applique `set.at` quand il crée une instance et quand il la réutilise.
+`placeActor` et `children.add` écrivent la pose avant la factory de l'acteur. `placePrefab` exécute `init` avec `props` et écrit la pose après les lignes. Pour les trois, un `at` ou un `rotation` explicite l'emporte sur `set.at`, champ par champ. Sans eux, `set.at` reste. Un pool d'acteurs applique `set.at` quand il crée une instance et quand il la réutilise.
 
 ### Position de départ en 3D avec `set.at3d`
 

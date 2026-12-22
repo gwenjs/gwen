@@ -186,7 +186,6 @@
       "PrefabHandle",
       "PrefabInit",
       "PrefabOptions",
-      "PrefabOverrides",
       "PrefabSetter",
       "RenderFn",
       "ScopeEndReason",

@@ -44,12 +44,7 @@ export type { ScopeEndReason, SpawnAfterScopeEndDetail } from "@gwenjs/schema";
 export type { TransformHandle } from "./runtime/use-transform";
 export type { Transform3DHandle } from "./runtime/use-transform3d";
 export type { WatchActorLeaksOptions } from "./runtime/watch-actor-leaks";
-export type {
-  PrefabDefinition,
-  PrefabEntries,
-  PrefabOptions,
-  PrefabOverrides,
-} from "./runtime/define-prefab";
+export type { PrefabDefinition, PrefabEntries, PrefabOptions } from "./runtime/define-prefab";
 export type { PrefabInit, PrefabSetter } from "@gwenjs/schema";
 export type {
   ActorDefinition,

@@ -80,13 +80,15 @@ Tous les composables `place*` acceptent un second argument avec des options de p
 
 | Option | Type | Description |
 |---|---|---|
-| `at` | `[x, y]` | Position locale, en unités monde. Défaut `[0, 0]` |
-| `rotation` | `number` | Rotation locale en radians. Défaut `0` |
+| `at` | `[x, y]` | Position locale, en unités monde. Défaut : la position de `set.at`, sinon `[0, 0]` |
+| `rotation` | `number` | Rotation locale en radians. Défaut : la rotation de `set.at`, sinon `0` |
 | `scale` | `number \| [sx, sy]` | Échelle uniforme ou par axe. Défaut `1` |
 | `parent` | `PlaceHandle` | Handle parent — la position est relative au parent |
-| `props` | `object` | Props transmises à l'acteur au moment du spawn |
+| `props` | `object` | Props transmises à l'acteur, ou à l'`init` du prefab, au moment du spawn |
 
 Les positions sont des unités monde : en 2D, une unité monde vaut un pixel CSS à un zoom de caméra de 1. Voir [Unités](/fr/essentials/engine#units).
+
+La pose est écrite avant la factory de l'acteur. Un `at` ou un `rotation` explicite l'emporte sur `set.at`, champ par champ. Sans eux, `set.at` reste. `placePrefab` exécute l'`init` du prefab avec `props`. Il n'a pas de factory : il écrit la pose après les lignes. Voir [Position de départ avec `set.at`](/fr/essentials/prefabs#position-de-depart-avec-set-at).
 
 ```ts check
 import {

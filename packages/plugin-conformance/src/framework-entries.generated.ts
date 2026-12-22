@@ -193,7 +193,6 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "PrefabHandle",
     "PrefabInit",
     "PrefabOptions",
-    "PrefabOverrides",
     "PrefabSetter",
     "RenderFn",
     "ScopeEndReason",

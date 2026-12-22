@@ -41,17 +41,6 @@ type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) exten
 
 export type { PrefabDefinition, PrefabEntries };
 
-/**
- * Flat field bag merged into every component at spawn.
- * Matches the runtime shallow merge of one overrides object into each component.
- * `InferComponent` is not distributive, so the union is split before the intersection.
- */
-type InferComponentUnion<D> = D extends ComponentDef ? InferComponent<D> : never;
-
-export type PrefabOverrides<E extends readonly ComponentDef[]> = Partial<
-  UnionToIntersection<InferComponentUnion<E[number]>>
->;
-
 /** Any prefab, whatever its props. @internal */
 export type AnyPrefab = PrefabDefinition<readonly ComponentDef[], unknown>;
 
@@ -77,13 +66,13 @@ type BasePropsCheck<P, B> = [P] extends [B]
 export interface PrefabOptions<Props, D extends ComponentDef> {
   /**
    * Names the prefab in error messages: an invalid entry, and the messages of `init` when the
-   * prefab is spawned with `usePrefab`. An actor spawn names the actor instead. `'anonymous'`
-   * when absent.
+   * prefab is spawned with `usePrefab` or `placePrefab`. An actor spawn names the actor instead.
+   * `'anonymous'` when absent.
    */
   readonly name?: string;
   /**
    * Writes the spawn props into the rows of one spawn, before the entity exists. Runs on every
-   * actor spawn. A field it does not write keeps its default. It is synchronous and writes only
+   * actor spawn, `usePrefab` spawn and `placePrefab`. A field it does not write keeps its default. It is synchronous and writes only
    * through `set`. The init of each base prefab runs first, a base reached twice once.
    */
   readonly init?: PrefabInit<Props, D>;
@@ -272,7 +261,7 @@ function invalidEntry(index: number, name: string): never {
  * The props of the prefab include those of its bases.
  *
  * @param entries - Bare components, slots, or prefabs.
- * @param options - `name`: names the prefab in error messages. `init(props, set)`: writes the spawn props into the rows of each actor spawn, before the factory runs.
+ * @param options - `name`: names the prefab in error messages. `init(props, set)`: writes the spawn props into the rows of each spawn (actor, `usePrefab`, `placePrefab`), before the entity exists.
  * @throws {GwenError} code `CORE:INVALID_COMPONENT_TYPE` when an entry is not a component, a `{ def, defaults }` slot, or a prefab.
  *
  * @example

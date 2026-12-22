@@ -80,13 +80,15 @@ All `place*` composables accept a second argument with placement options:
 
 | Option | Type | Description |
 |---|---|---|
-| `at` | `[x, y]` | Local position, in world units. Default `[0, 0]` |
-| `rotation` | `number` | Local rotation in radians. Default `0` |
+| `at` | `[x, y]` | Local position, in world units. Default: the `set.at` position, else `[0, 0]` |
+| `rotation` | `number` | Local rotation in radians. Default: the `set.at` rotation, else `0` |
 | `scale` | `number \| [sx, sy]` | Uniform or per-axis scale. Default `1` |
 | `parent` | `PlaceHandle` | Parent handle — position is relative to parent |
-| `props` | `object` | Props forwarded to the actor at spawn time |
+| `props` | `object` | Props forwarded to the actor, or to the prefab's `init`, at spawn time |
 
 Positions are world units: in 2D one world unit is one CSS pixel at camera zoom 1. See [Units](/essentials/engine#units).
+
+The pose is written before the actor factory. An explicit `at` or `rotation` wins over `set.at`, field by field. Without them, `set.at` stands. `placePrefab` runs the prefab's `init` with `props`. It has no factory: it writes the pose after the rows. See [Start position with `set.at`](/essentials/prefabs#start-position-with-set-at).
 
 ```ts check
 import {
