@@ -38,11 +38,19 @@ export function _applyTransformOpts(
   const parentIdx = options.parent ? entityIndex(options.parent.entityId) : undefined;
   if (isChunkLoopOpen(engine)) {
     // A self-parent (a stale handle) is refused now, so the throw comes out at the call.
-    if (parentIdx === idx) writeParent(bridge, idx, parentIdx);
+    if (parentIdx === idx) refuseSelfParent(engine, bridge, idx);
     deferTransform(engine, bridge, idx, x, y, rotation, sx, sy, parentIdx);
     return;
   }
   writeTransform(bridge, idx, x, y, rotation, sx, sy, parentIdx);
+}
+
+/**
+ * Run the self-parent write now, which throws `CORE:INVALID_PARENT`. It needs a current engine,
+ * and `add` can be called with none. Kept out of `_applyTransformOpts`, see `deferTransform`.
+ */
+function refuseSelfParent(engine: EngineParts2, bridge: PlacementBridge, idx: number): void {
+  engine.run(() => writeParent(bridge, idx, idx));
 }
 
 /**
