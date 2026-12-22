@@ -33,14 +33,6 @@ definePrefab([
   },
 ]);
 
-placePrefab(prefab, { props: { x: 2, hp: 3 } });
-placePrefab(prefab, {
-  props: {
-    // @ts-expect-error unknown field
-    nope: 1,
-  },
-});
-
 const actor = defineActor(prefab, (props: { hp: number }) => ({ hp: props.hp }));
 placeActor(actor, { props: { hp: 4 } });
 placeActor(actor, {
@@ -93,4 +85,19 @@ it("usePrefab spawn takes the init props and nothing else", () => {
     init: (p: { x: number }, set) => set(Position, { x: p.x }),
   });
   expectTypeOf(usePrefab(placed).spawn).parameters.toEqualTypeOf<[props: { x: number }]>();
+});
+
+type Places<D, Props> = typeof placePrefab extends (def: D, options: { props: Props }) => unknown
+  ? true
+  : false;
+
+it("placePrefab props are init's", () => {
+  const placed = definePrefab([Position], {
+    init: (p: { speed: number }, set) => set(Position, { x: p.speed }),
+  });
+  type Placed = typeof placed;
+  expectTypeOf<Places<Placed, { speed: number }>>().toEqualTypeOf<true>();
+  expectTypeOf<Places<Placed, { x: number }>>().toEqualTypeOf<false>();
+  expectTypeOf<Places<Placed, { speed: string }>>().toEqualTypeOf<false>();
+  expectTypeOf<Places<typeof prefab, { x: number }>>().toEqualTypeOf<false>();
 });

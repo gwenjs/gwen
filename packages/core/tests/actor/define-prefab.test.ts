@@ -216,11 +216,34 @@ describe("definePrefab", () => {
     for (const doc of ["../../../../docs/api/core.md", "../../../../docs/fr/api/core.md"]) {
       const text = definePrefabSection(readFileSync(new URL(doc, import.meta.url), "utf8"));
       expect(text).toContain("usePrefab(P).spawn(props)");
-      expect(text).toMatch(/`placePrefab` (does not run|n'exécute pas) `init`/);
       expect(text).not.toMatch(stale);
       const guide = new URL(doc.replace("api/core", "essentials/prefabs"), import.meta.url);
       expect(readFileSync(guide, "utf8")).not.toMatch(stale);
     }
+  });
+
+  it("the definePrefab pages say placePrefab runs init", () => {
+    const wanted: [string, string][] = [
+      ["../../../../docs/api/core.md", "`placePrefab` runs `init` with `options.props`"],
+      ["../../../../docs/fr/api/core.md", "`placePrefab` exécute `init` avec `options.props`"],
+    ];
+    const missing = wanted.filter(([doc, sentence]) => {
+      const text = readFileSync(new URL(doc, import.meta.url), "utf8");
+      return !definePrefabSection(text).includes(sentence);
+    });
+    expect(missing).toEqual([]);
+  });
+
+  it("the public snapshot drops PrefabOverrides", () => {
+    const published = [
+      "../../public-api.snap.json",
+      "../../README.md",
+      "../../../plugin-conformance/src/framework-entries.generated.ts",
+    ];
+    const naming = published.filter((file) =>
+      readFileSync(new URL(file, import.meta.url), "utf8").includes("PrefabOverrides"),
+    );
+    expect(naming).toEqual([]);
   });
 
   it("documents the init run and its errors on PrefabHandle.spawn", () => {
