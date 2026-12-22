@@ -196,7 +196,7 @@ export const TurretActor = defineActor(TurretPrefab, () => {
 
 The last `set.at` wins, so the one of your prefab replaces the one of its base prefabs. With no `set.at`, the actor has no transform until it calls `useTransform()`.
 
-`placeActor`, and `children.add` with `at`, `rotation`, `scale` or `parent`, write their own transform after the spawn: it replaces the one of `set.at`. An actor pool applies `set.at` when it creates an instance, not when it reuses one.
+`placeActor`, and `children.add` with `at`, `rotation`, `scale` or `parent`, write their own transform after the spawn: it replaces the one of `set.at`. An actor pool applies `set.at` when it creates an instance and when it reuses one.
 
 ## Spawn Overrides
 

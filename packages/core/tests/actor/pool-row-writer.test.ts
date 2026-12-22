@@ -35,7 +35,7 @@ function dirtyEntity(engine: GwenEngine) {
 it("pool row writer resets component defaults then prefab defaults", async () => {
   const engine = await openEngine();
   const id = dirtyEntity(engine);
-  createRowWriter(() => prefab.components)(engine, id);
+  createRowWriter(() => prefab.components).reset(engine, id);
   expect(engine.getComponent(id, Pair)).toEqual({ a: 7, b: 2, c: 3 });
 });
 
@@ -45,10 +45,10 @@ it("pool row writer stays unbound after a call on an engine with no wasm bridge"
   const write = createRowWriter(() => prefab.components);
   // Same engine with its bridge service withheld.
   const bare: GwenEngine = Object.create(engine, { tryInject: { value: () => undefined } });
-  write(bare, id);
+  write.reset(bare, id);
   expect(engine.getComponent(id, Pair)).toEqual({ a: 50, b: 60, c: 70 });
 
-  write(engine, id);
+  write.reset(engine, id);
   expect(engine.getComponent(id, Pair)).toEqual({ a: 7, b: 2, c: 3 });
 });
 
@@ -60,11 +60,11 @@ it("pool row writer writes the engine it is bound to", async () => {
   const writeFirst = createRowWriter(() => prefab.components);
   const writeSecond = createRowWriter(() => prefab.components);
 
-  writeFirst(first, firstId);
+  writeFirst.reset(first, firstId);
   expect(first.getComponent(firstId, Pair)).toEqual({ a: 7, b: 2, c: 3 });
   expect(second.getComponent(secondId, Pair)).toEqual({ a: 50, b: 60, c: 70 });
 
-  writeSecond(second, secondId);
+  writeSecond.reset(second, secondId);
   expect(second.getComponent(secondId, Pair)).toEqual({ a: 7, b: 2, c: 3 });
 });
 
