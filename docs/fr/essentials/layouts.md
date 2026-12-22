@@ -38,7 +38,7 @@ L'objet retourné par la factory devient `layout.refs` — un record typé de va
 |---|---|
 | `handle.api` | L'API publique de l'acteur (valeur de retour de la factory d'acteur). Dans une boucle de chunks ouverte, lue avant que la factory ne s'exécute, elle lève [`CORE:ACTOR_SPAWN_PENDING`](/fr/api/errors#core-actor-spawn-pending) : lisez-la après la boucle |
 | `handle.entityId` | L'ID `bigint` de l'entité |
-| `handle.moveTo([x, y])` | Repositionner l'entité en espace monde |
+| `handle.moveTo([x, y])` | Fixer la position locale de l'entité. Sur un acteur `set.at3d`, `moveTo([x, y, z])` : `z` vaut 0 si vous ne le donnez pas |
 | `handle.despawn()` | Despawner cette entité immédiatement |
 
 ```ts run
@@ -80,7 +80,7 @@ Tous les composables `place*` acceptent un second argument avec des options de p
 
 | Option | Type | Description |
 |---|---|---|
-| `at` | `[x, y]` | Position locale, en unités monde. Défaut : la position de `set.at`, sinon `[0, 0]` |
+| `at` | `[x, y]` ou `[x, y, z]` | Position locale, en unités monde. Défaut : la position de `set.at`, sinon `[0, 0]`. Sur un acteur `set.at3d`, le défaut est la position de `set.at3d`, et `z` vaut 0 avec `[x, y]` |
 | `rotation` | `number` | Rotation locale en radians. Défaut : la rotation de `set.at`, sinon `0` |
 | `scale` | `number \| [sx, sy]` | Échelle uniforme ou par axe. Défaut `1` |
 | `parent` | `PlaceHandle` | Handle parent — la position est relative au parent |
@@ -319,7 +319,7 @@ export const GameScene = defineScene('game', () => {
 | `layout.active` | `true` si le layout est chargé |
 | `layout.refs` | Record typé des handles placés |
 | `handle.api` | API publique de l'acteur. Lève [`CORE:ACTOR_SPAWN_PENDING`](/fr/api/errors#core-actor-spawn-pending) quand elle est lue dans une boucle de chunks ouverte avant que la factory ne s'exécute |
-| `handle.moveTo([x, y])` | Repositionner l'entité |
+| `handle.moveTo([x, y])` | Fixer la position locale de l'entité (`[x, y, z]` en 3D) |
 | `handle.despawn()` | Despawner cette entité |
 
 ## Étapes suivantes

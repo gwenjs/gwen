@@ -38,7 +38,7 @@ The object returned by the factory becomes `layout.refs` — a typed record of `
 |---|---|
 | `handle.api` | The actor's public API (return value of the actor factory). Inside an open chunk loop, read before the factory ran, it throws [`CORE:ACTOR_SPAWN_PENDING`](/api/errors#core-actor-spawn-pending): read it after the loop |
 | `handle.entityId` | The entity's `bigint` ID |
-| `handle.moveTo([x, y])` | Reposition the entity in world space |
+| `handle.moveTo([x, y])` | Set the entity's local position. On a `set.at3d` actor, `moveTo([x, y, z])`: `z` is 0 when you leave it out |
 | `handle.despawn()` | Despawn this entity immediately |
 
 ```ts run
@@ -80,7 +80,7 @@ All `place*` composables accept a second argument with placement options:
 
 | Option | Type | Description |
 |---|---|---|
-| `at` | `[x, y]` | Local position, in world units. Default: the `set.at` position, else `[0, 0]` |
+| `at` | `[x, y]` or `[x, y, z]` | Local position, in world units. Default: the `set.at` position, else `[0, 0]`. On a `set.at3d` actor, the default is the `set.at3d` position, and `z` is 0 when you give `[x, y]` |
 | `rotation` | `number` | Local rotation in radians. Default: the `set.at` rotation, else `0` |
 | `scale` | `number \| [sx, sy]` | Uniform or per-axis scale. Default `1` |
 | `parent` | `PlaceHandle` | Parent handle — position is relative to parent |
@@ -319,7 +319,7 @@ export const GameScene = defineScene('game', () => {
 | `layout.active` | `true` if layout is loaded |
 | `layout.refs` | Typed record of placed handles |
 | `handle.api` | Actor's public API. Throws [`CORE:ACTOR_SPAWN_PENDING`](/api/errors#core-actor-spawn-pending) when read in an open chunk loop before the factory ran |
-| `handle.moveTo([x, y])` | Reposition the entity |
+| `handle.moveTo([x, y])` | Set the entity's local position (`[x, y, z]` in 3D) |
 | `handle.despawn()` | Despawn this entity |
 
 ## Next Steps

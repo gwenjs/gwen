@@ -1,11 +1,13 @@
 /**
  * @file Writes the pose of `set.at3d` as a 3D transform: on a new entity, under the fields of its
  * place, where a node the entity already holds keeps its pose, and on a slot a pool takes again,
- * where it moves. Off with the build flag `__GWEN_POSE3D__`, so a physics2d build holds no 3D op.
+ * where it moves. Also the 3D half of `moveTo`. Off with the build flag `__GWEN_POSE3D__`, so a
+ * physics2d build holds no 3D op.
  */
 
-import { GwenError } from "@gwenjs/schema";
+import { GwenError, type GwenPluginEngine } from "@gwenjs/schema";
 
+import { transformBridge } from "../../bridge/transform-bridge";
 import { transform3dBridge } from "../../bridge/transform3d-bridge";
 import type { EntityId } from "../../engine/engine-api";
 import { afterPendingEntityOps, isAliveAfterPendingOps } from "../../engine/engine-entities";
@@ -118,4 +120,22 @@ export function movePose3D(engine: PoseEngine, idx: number, pose: SpawnPose): vo
   bridge.transform3dSetRotation(idx, pose.qx, pose.qy, pose.qz, pose.qw);
   bridge.transform3dSetScale(idx, 1, 1, 1);
   bridge.transform3dMarkTeleport(idx);
+}
+
+/**
+ * Sets the local position of the 3D node of an entity with no 2D node. Rotation, scale and parent
+ * stay. An entity with a 2D node, or with no 3D node, is left as it is. @internal
+ */
+export function movePlaced3D(
+  engine: GwenPluginEngine,
+  idx: number,
+  x: number,
+  y: number,
+  z: number,
+): void {
+  if (!POSE3D) return;
+  const owner = engine.tryInject("wasm:bridge");
+  if (owner === undefined || transformBridge(owner).hasEntityTransform(idx) === true) return;
+  // No 3D node: WASM changes nothing.
+  transform3dBridge(owner).transform3dSetPosition(idx, x, y, z);
 }
