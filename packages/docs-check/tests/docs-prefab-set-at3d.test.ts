@@ -28,10 +28,14 @@ const fr = (): string =>
     "## Surcharges de spawn",
   );
 
-/** The first line starting with `label` in the `definePrefab` entry of an API page. */
-function apiLine(file: string, label: string): string {
+/** The first line starting with `label` in the `entry` of an API page. */
+function apiLine(
+  file: string,
+  label: string,
+  entry = "definePrefab(components, options?)",
+): string {
   const all = lines(file);
-  const start = all.findIndex((line) => /^#+ definePrefab\(components, options\?\)$/.test(line));
+  const start = all.findIndex((line) => line.replace(/^#+ /, "") === entry);
   return (start === -1 ? [] : all.slice(start)).find((line) => line.startsWith(label)) ?? "";
 }
 
@@ -130,4 +134,52 @@ it("at3d API throws line names the 3D pose code", () => {
       "`CORE:SPAWN_POSE_3D_UNAVAILABLE` quand `set.at3d` s'exécute sur un moteur physics2d",
     ),
   }).toEqual({ en: true, fr: true });
+});
+
+it("at3d guide says how a place sets the 3D transform", () => {
+  expect({
+    en: en().includes(
+      "A place (`placeActor`, `placePrefab`, `useChildren().add`) sets the 3D transform of a `set.at3d` prefab. `at` takes `[x, y, z]`; with `[x, y]`, `z` is 0, not the one of `set.at3d`. `rotation` is an angle about z. `scale` and `parent` apply too. Each option you give wins over `set.at3d`, field by field. The parent must have a 3D transform: `set.at` and `placeGroup` give only a 2D one, so such a parent throws [`CORE:INVALID_PARENT`](/api/errors#core-invalid-parent).",
+    ),
+    fr: fr().includes(
+      "Un placement (`placeActor`, `placePrefab`, `useChildren().add`) règle le transform 3D d'un prefab `set.at3d`. `at` prend `[x, y, z]` ; avec `[x, y]`, `z` vaut 0, pas celui de `set.at3d`. `rotation` est un angle autour de z. `scale` et `parent` s'appliquent aussi. Chaque option donnée l'emporte sur `set.at3d`, champ par champ. Le parent doit avoir un transform 3D : `set.at` et `placeGroup` ne donnent qu'un transform 2D, donc un tel parent lève [`CORE:INVALID_PARENT`](/fr/api/errors#core-invalid-parent).",
+    ),
+  }).toEqual({ en: true, fr: true });
+});
+
+it("layouts guide says the 3D moveTo", () => {
+  const rows = (file: string): string[] =>
+    lines(file).filter(
+      (line) => line.startsWith("| `handle.moveTo(") || line.startsWith("| `at` |"),
+    );
+  expect({
+    en: rows("docs/essentials/layouts.md"),
+    fr: rows("docs/fr/essentials/layouts.md"),
+  }).toEqual({
+    en: [
+      "| `handle.moveTo([x, y])` | Set the entity's local position. On a `set.at3d` actor, `moveTo([x, y, z])`: `z` is 0 when you leave it out |",
+      "| `at` | `[x, y]` or `[x, y, z]` | Local position, in world units. `z` applies to a `set.at3d` actor and is 0 when you leave it out. Default: the `set.at` or `set.at3d` position, else `[0, 0]` |",
+      "| `handle.moveTo([x, y])` | Set the entity's local position (`[x, y, z]` in 3D) |",
+    ],
+    fr: [
+      "| `handle.moveTo([x, y])` | Fixer la position locale de l'entité. Sur un acteur `set.at3d`, `moveTo([x, y, z])` : `z` vaut 0 si vous ne le donnez pas |",
+      "| `at` | `[x, y]` ou `[x, y, z]` | Position locale, en unités monde. `z` vaut pour un acteur `set.at3d`, 0 si vous ne le donnez pas. Défaut : la position de `set.at` ou `set.at3d`, sinon `[0, 0]` |",
+      "| `handle.moveTo([x, y])` | Fixer la position locale de l'entité (`[x, y, z]` en 3D) |",
+    ],
+  });
+});
+
+it("placePrefab throws line names the init codes", () => {
+  const entry = "placePrefab(prefabDef, options?)";
+  const en = apiLine("docs/api/core.md", "**Throws:**", entry);
+  const french = apiLine("docs/fr/api/core.md", "**Lève:**", entry);
+  const codes = [
+    "`CORE:PREFAB_SET_UNKNOWN_COMPONENT`",
+    "`CORE:PREFAB_INIT_ASYNC`",
+    "`CORE:SPAWN_POSE_3D_UNAVAILABLE`",
+  ];
+  expect({
+    en: codes.filter((code) => !en.includes(code)),
+    fr: codes.filter((code) => !french.includes(code)),
+  }).toEqual({ en: [], fr: [] });
 });

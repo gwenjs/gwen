@@ -291,6 +291,21 @@ describe("2D unit contract docs", () => {
     expect(docBefore(place, "at?:")).toContain("world units");
   });
 
+  it("the placement JSDoc names the 3D case", () => {
+    const place = read("packages/schema/src/prefab-contracts.ts");
+    const runtime = "packages/core/src/actor/runtime";
+    const docs = {
+      at: docBefore(place, "at?:"),
+      rotation: docBefore(place, "rotation?: number;"),
+      scale: docBefore(place, "scale?: number |"),
+      parent: docBefore(place, "parent?: SpawnParent;"),
+      placeActor: docBefore(read(`${runtime}/place.ts`), "export function placeActor<"),
+      moveTo: docBefore(read(`${runtime}/types.ts`), "moveTo(pos:"),
+    };
+    const silent = Object.entries(docs).filter(([, doc]) => !doc.includes("3D"));
+    expect(silent.map(([name]) => name)).toEqual([]);
+  });
+
   it("no page and no source says world units per pixel any more", () => {
     const files: string[] = [];
     walk(path.join(repoRoot, "docs"), ".md", files);
