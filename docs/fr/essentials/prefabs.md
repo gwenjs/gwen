@@ -101,7 +101,7 @@ Voir [Acteurs](/fr/essentials/actors) pour l'API complète des acteurs.
 
 ## Données de spawn avec `init`
 
-Un prefab peut prendre des **props** au moment du spawn. Donnez à `definePrefab` un second argument avec une fonction `init(props, set)`. Elle tourne à chaque spawn de ce prefab, avant que l'entité existe. `set(Composant, patch)` écrit les champs que vous donnez. Les autres champs gardent leurs valeurs par défaut. La fabrique de l'acteur lit les valeurs écrites par `init` :
+Un prefab peut prendre des **props** au moment du spawn. Donnez à `definePrefab` un second argument avec une fonction `init(props, set)`. Elle tourne à chaque spawn d'un acteur de ce prefab, avant que l'entité existe. `set(Composant, patch)` écrit les champs que vous donnez. Les autres champs gardent leurs valeurs par défaut. La fabrique de l'acteur lit les valeurs écrites par `init` :
 
 **src/spawned-enemy.ts**
 ```ts check
