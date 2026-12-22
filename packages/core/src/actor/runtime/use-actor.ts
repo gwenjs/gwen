@@ -531,7 +531,6 @@ export function usePrefab<E extends readonly ComponentDef[], P = void>(
   const scope = GwenScope.current();
   const watch = watchScope(scope);
   const owned = ownedSetFor(engine, scope);
-  // Same rule as `useActor`: the set is swept of dead ids each time it doubles.
   let sweepAt = OWNED_SWEEP_FLOOR;
 
   /**
