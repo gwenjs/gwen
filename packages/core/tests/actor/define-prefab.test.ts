@@ -121,6 +121,15 @@ describe("definePrefab", () => {
     expect(composed.components[0]?.defaults).not.toBe(slot.defaults);
   });
 
+  it("a child with no own init keeps the init of its base", () => {
+    const init = (): void => {};
+    const base = definePrefab([{ def: Position, defaults: {} }], { init });
+    const plain = definePrefab([{ def: Position, defaults: {} }]);
+    expect(definePrefab([base]).init).toBe(init);
+    expect(plain.init).toBeUndefined();
+    expect(definePrefab([plain]).init).toBeUndefined();
+  });
+
   const badAtIndexOne: readonly (readonly [string, unknown])[] = [
     ["undefined", undefined],
     ["null", null],
