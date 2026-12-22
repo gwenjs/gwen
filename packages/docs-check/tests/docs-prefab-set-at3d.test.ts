@@ -85,13 +85,13 @@ it("at3d guide says the last pose call wins", () => {
   }).toEqual({ en: true, fr: true });
 });
 
-it("at3d guide says a pool applies the pose at scale 1", () => {
+it("at3d guide says a pool applies the pose at the place scale, else 1", () => {
   expect({
     en: en().includes(
-      "An actor pool applies `set.at3d` when it creates an instance and when it reuses one. On reuse, the scale goes back to 1.",
+      "An actor pool applies `set.at3d` when it creates an instance and when it reuses one. On reuse, the scale is the `scale` of the place, else 1.",
     ),
     fr: fr().includes(
-      "Un pool d'acteurs applique `set.at3d` quand il crée une instance et quand il la réutilise. À la réutilisation, l'échelle revient à 1.",
+      "Un pool d'acteurs applique `set.at3d` quand il crée une instance et quand il la réutilise. À la réutilisation, l'échelle est le `scale` de l'emplacement, sinon 1.",
     ),
   }).toEqual({ en: true, fr: true });
 });
@@ -139,10 +139,10 @@ it("at3d API throws line names the 3D pose code", () => {
 it("at3d guide says how a place sets the 3D transform", () => {
   expect({
     en: en().includes(
-      "A place (`placeActor`, `placePrefab`, `useChildren().add`) sets the 3D transform of a `set.at3d` prefab. `at` takes `[x, y, z]`; with `[x, y]`, `z` is 0, not the one of `set.at3d`. `rotation` is an angle about z. `scale` and `parent` apply too. Each option you give wins over `set.at3d`, field by field. The parent must have a 3D transform: `set.at` and `placeGroup` give only a 2D one, so such a parent throws [`CORE:INVALID_PARENT`](/api/errors#core-invalid-parent).",
+      "A place (`placeActor`, `placePrefab`, `useChildren().add`, `spawn`, `acquire`) sets the 3D transform of a `set.at3d` prefab. `at` takes `[x, y, z]`; with `[x, y]`, `z` is 0, not the one of `set.at3d`. `rotation` is an angle about z. `scale` and `parent` apply too. Each option you give wins over `set.at3d`, field by field. The parent must have a 3D transform: `set.at` and `placeGroup` give only a 2D one, so such a parent throws [`CORE:INVALID_PARENT`](/api/errors#core-invalid-parent).",
     ),
     fr: fr().includes(
-      "Un placement (`placeActor`, `placePrefab`, `useChildren().add`) règle le transform 3D d'un prefab `set.at3d`. `at` prend `[x, y, z]` ; avec `[x, y]`, `z` vaut 0, pas celui de `set.at3d`. `rotation` est un angle autour de z. `scale` et `parent` s'appliquent aussi. Chaque option donnée l'emporte sur `set.at3d`, champ par champ. Le parent doit avoir un transform 3D : `set.at` et `placeGroup` ne donnent qu'un transform 2D, donc un tel parent lève [`CORE:INVALID_PARENT`](/fr/api/errors#core-invalid-parent).",
+      "Un placement (`placeActor`, `placePrefab`, `useChildren().add`, `spawn`, `acquire`) règle le transform 3D d'un prefab `set.at3d`. `at` prend `[x, y, z]` ; avec `[x, y]`, `z` vaut 0, pas celui de `set.at3d`. `rotation` est un angle autour de z. `scale` et `parent` s'appliquent aussi. Chaque option donnée l'emporte sur `set.at3d`, champ par champ. Le parent doit avoir un transform 3D : `set.at` et `placeGroup` ne donnent qu'un transform 2D, donc un tel parent lève [`CORE:INVALID_PARENT`](/fr/api/errors#core-invalid-parent).",
     ),
   }).toEqual({ en: true, fr: true });
 });
