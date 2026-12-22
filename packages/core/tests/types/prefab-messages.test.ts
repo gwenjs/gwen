@@ -73,6 +73,22 @@ const PROBES: readonly Probe[] = [
   { name: "6", lines: ["defineActor(Unit, (props: { x: number; z: number }) => props.z);"] },
   { name: "option", lines: ['definePrefab([Pos], { name: "x", nmae: "x" });'] },
   {
+    name: "break",
+    lines: [
+      "const gun = useActor(defineActor(Unit, (p: { x: number; y: number }) => p.x));",
+      "const unit = useActor(defineActor(definePrefab([Pos]), () => {}));",
+      'const o = { name: "x", extra: 1 }; definePrefab([Pos], o);',
+      "[{ x: 1, y: 2 }].map(gun.spawn);",
+      "[1].forEach(unit.spawn);",
+      'type Handle<P> = import("../../src/actor/runtime/use-actor").ActorHandle<P, void>;',
+      "<P>(h: Handle<P>, ...a: P extends void ? [] : [P]) => h.spawn(...a);",
+      "definePrefab([Pos], { name: o.name });",
+      "[{ x: 1, y: 2 }].map((p) => gun.spawn(p));",
+      "[1].forEach(() => unit.spawn());",
+      '<P>(h: Handle<P>, ...a: Parameters<Handle<P>["spawn"]>) => h.spawn(...a);',
+    ],
+  },
+  {
     name: "ok",
     lines: [
       "definePrefab([Base, Pos], {",
@@ -163,5 +179,14 @@ describe("prefab messages a novice reads", () => {
     expect(found.get("6")?.[0]).toContain(
       "Property 'z' is missing in type '{ x: number; y: number; }' but required in type '{ x: number; z: number; }'.",
     );
+  });
+
+  it("names the calls that stopped compiling", () => {
+    const broken = diagnose().get("break") ?? [];
+    const text = broken.join("\n");
+    expect(broken).toHaveLength(4);
+    expect(text).toContain('"not a definePrefab option"');
+    expect(text.split("no properties in common with type 'SpawnPlace'")).toHaveLength(3);
+    expect(text).toContain("not assignable to parameter of type 'SpawnArgs<P>'");
   });
 });

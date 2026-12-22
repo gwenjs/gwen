@@ -1,7 +1,4 @@
-/**
- * `spawn` of an actor and a prefab handle takes an optional `SpawnPlace`, written before the
- * factory. A lone argument is the props where some are taken, else the place. Real WASM.
- */
+/** `spawn` writes a `SpawnPlace` before the factory; a lone argument is props or place. Real WASM. */
 import { expect, it } from "vitest";
 import { GwenError, type SpawnPlace } from "@gwenjs/schema";
 
@@ -23,7 +20,6 @@ const STEP = 1 / 60;
 const Tag = defineComponent({ name: "P3PlaceTag", schema: { v: Types.f32 }, defaults: { v: 0 } });
 const Plain = definePrefab([Tag]);
 
-/** Boots a real engine, runs `body`, disposes the engine in `finally`. */
 async function withEngine(body: (handle: RealEngineHandle) => Promise<void>): Promise<void> {
   const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
   try {
@@ -49,7 +45,6 @@ function world(handle: RealEngineHandle, id: EntityId): string {
   return `${wasm.get_entity_world_x?.(idx)},${wasm.get_entity_world_y?.(idx)}`;
 }
 
-/** The error code of `run`, or `undefined` when it does not throw. */
 function codeOf(run: () => unknown): string | undefined {
   try {
     run();
