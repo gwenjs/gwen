@@ -22,7 +22,8 @@ export interface PrefabSetter<D extends ComponentDef> {
   /** Patch the row of `def`: the fields given replace the defaults of this spawn. */
   <C extends ComponentDef>(
     def: [C] extends [D] ? C : NotInPrefab<C>,
-    patch: Partial<InferComponent<C>>,
+    // Written out, not `Partial<...>` or an alias: a type error then prints the fields.
+    patch: { [K in keyof InferComponent<C>]?: InferComponent<C>[K] },
   ): void;
 }
 
