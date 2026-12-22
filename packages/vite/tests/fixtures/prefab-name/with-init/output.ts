@@ -1,6 +1,6 @@
 import { definePrefab } from "@gwenjs/core/actor";
 
-export const Shot = definePrefab([Pos], { name: "Shot", init(p, set) {} });
+export const Shot = definePrefab([Pos], { name: "Shot", init(_p, _set) {} });
 
 export const Empty = definePrefab([], { name: "Empty" });
 
