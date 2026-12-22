@@ -31,10 +31,6 @@ export const EnemyPrefab = definePrefab([
 ])
 ```
 
-:::tip Les noms de champs sont importants
-Les surcharges de `usePrefab(...).spawn()` sont un merge **flat** appliqué à tous les composants. (Les props du `spawn()` d'un acteur vont à sa factory seulement : elles ne surchargent aucun composant.) Si deux composants partagent le même nom de champ (ex. les deux ont `x`), une seule surcharge impacte les deux. Utilisez des noms distincts entre composants — `x`/`y` pour la position, `vx`/`vy` pour la vélocité — pour que les surcharges soient sans ambiguïté.
-:::
-
 ## Composer des prefabs
 
 Une entrée de prefab peut être un composant, un slot `{ def, defaults }` ou un autre prefab. Les entrées s'expansent dans l'ordre. Un seul slot par composant, à sa première place. Les defaults posés plus tard l'emportent. Chaque prefab ne s'expanse qu'une fois : une base listée à nouveau n'annule pas la surcharge d'un prefab dérivé :
@@ -105,7 +101,7 @@ Voir [Acteurs](/fr/essentials/actors) pour l'API complète des acteurs.
 
 ## Données de spawn avec `init`
 
-Un prefab peut prendre des **props** au moment du spawn. Donnez à `definePrefab` un second argument avec une fonction `init(props, set)`. Elle tourne à chaque spawn d'un acteur de ce prefab, avant que l'entité existe. `set(Composant, patch)` écrit les champs que vous donnez. Les autres champs gardent leurs valeurs par défaut. La fabrique de l'acteur lit les valeurs écrites par `init` :
+Un prefab peut prendre des **props** au moment du spawn. Donnez à `definePrefab` un second argument avec une fonction `init(props, set)`. Elle tourne à chaque spawn de ce prefab, avant que l'entité existe. `set(Composant, patch)` écrit les champs que vous donnez. Les autres champs gardent leurs valeurs par défaut. La fabrique de l'acteur lit les valeurs écrites par `init` :
 
 **src/spawned-enemy.ts**
 ```ts check
@@ -200,29 +196,30 @@ Le dernier `set.at` l'emporte : celui de votre prefab remplace celui de ses pref
 
 ## Surcharges de spawn
 
-Lors du spawn, passez des surcharges pour définir les valeurs de champs de cette instance. Les surcharges sont mergées shallow dans les defaults de chaque composant — seuls les champs passés changent :
+`usePrefab(...).spawn()` ne prend aucune surcharge de champ. `spawn(props)` donne les props à l'`init` du prefab, comme le spawn d'un acteur, et `init` décide des champs qu'elles écrivent. Un prefab sans `init` ne prend aucun argument :
 
 **src/spawn.ts**
 ```ts check
 import { usePrefab } from '@gwenjs/core/actor'
 import { EnemyPrefab } from './prefabs'
+import { SpawnedEnemyPrefab } from './spawned-enemy'
 
 export function spawnEnemies() {
-  const enemy = usePrefab(EnemyPrefab)
+  const enemy = usePrefab(SpawnedEnemyPrefab)
 
-  // Position surchargée, Health reste aux defaults
+  // Position issue des props, Health reste à ses defaults
   enemy.spawn({ x: 200, y: 300 })
 
-  // Surcharger la position et donner plus de santé à cet ennemi
-  enemy.spawn({ x: 100, y: 100, current: 100, max: 100 })
+  // Donner plus de santé à cet ennemi
+  enemy.spawn({ x: 100, y: 100, hp: 100 })
 
-  // Utiliser tous les defaults du prefab
-  enemy.spawn()
+  // Sans `init` : tous les defaults du prefab
+  usePrefab(EnemyPrefab).spawn()
 }
 ```
 
 ::: tip Defaults du composant vs defaults du prefab
-`defineComponent` accepte un champ `defaults` pour des valeurs par défaut au niveau du composant. Les `defaults` du prefab les remplacent, et les valeurs passées à `spawn()` remplacent tout. La chaîne de priorité est : arguments de `spawn()` → defaults du prefab → defaults du composant.
+`defineComponent` accepte un champ `defaults` pour des valeurs par défaut au niveau du composant. Les `defaults` du prefab les remplacent, et ce qu'`init` écrit remplace les deux. La chaîne de priorité est : `init` → defaults du prefab → defaults du composant.
 :::
 
 ## Spawn direct avec `usePrefab`
@@ -234,7 +231,9 @@ Pour les entités qui sont des données pures — pas de cycle de vie, pas d'API
 import { definePrefab, usePrefab } from '@gwenjs/core/actor'
 import { Position } from './prefabs'
 
-const ObstaclePrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }])
+const ObstaclePrefab = definePrefab([Position], {
+  init: (p: { x: number; y: number }, set) => set(Position, { x: p.x, y: p.y }),
+})
 
 export function placeObstacle() {
   // Dans une factory d'acteur ou de système :
@@ -243,6 +242,8 @@ export function placeObstacle() {
   obstacle.despawn(id)
 }
 ```
+
+La portée qui a créé la poignée possède ce qu'elle génère : les entités sont détruites quand la scène, le système ou l'acteur se termine. Dans une scène, générez depuis `onEnter` : un spawn dans la factory de scène lève [`CORE:SCENE_SPAWN_IN_FACTORY`](/fr/api/errors#core-scene-spawn-in-factory). Une poignée créée hors de toute portée ne possède rien.
 
 C'est un escape hatch pour des cas comme la géométrie statique d'une carte ou l'initialisation de données. **Pour tout ce qui a du rendu, du mouvement ou un cycle de vie, enveloppez-le dans un acteur.**
 
@@ -253,7 +254,7 @@ C'est un escape hatch pour des cas comme la géométrie statique d'une carte ou 
 | `definePrefab(components)` | Déclarer une disposition de composants |
 | `defineActor(prefab, factory)` | Envelopper un prefab avec cycle de vie et API publique — usage principal |
 | `usePrefab(PrefabDef)` | Handle de spawn bas niveau (sans cycle de vie) |
-| `handle.spawn(overrides?)` | Créer une entité, retourne l'ID d'entité |
+| `handle.spawn(props)` | Créer une entité avec les props d'`init`, retourne l'ID d'entité |
 | `handle.despawn(id)` | Supprimer une entité générée |
 
 ## Étapes suivantes

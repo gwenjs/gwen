@@ -202,6 +202,7 @@ export const EnemySpawnSystem = defineSystem(() => {
 
   onUpdate(() => {
     if (shouldSpawns) {
+      // `EnemyPrefab` a un `init` qui prend `{ x, y }`
       const id = enemies.spawn({ x: 100, y: 100 })
       if (!scale.playing) {
         scale.play({ from: 0, to: 1 })

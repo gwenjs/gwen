@@ -10,6 +10,7 @@
  * handle.despawnAll();
  *
  * // Spawn prefab entities without actor behaviour:
+ * // `BulletPrefab` has an `init` that takes `{ x, y }`:
  * const { spawn, despawn } = usePrefab(BulletPrefab);
  * const id = spawn({ x: 10, y: 20 });
  * ```
@@ -19,17 +20,18 @@ import { engineContext } from "../../engine/context";
 import { useEngine } from "../../engine/engine-local";
 import { SCENE_REGISTRAR_KEY } from "./scene-registrar-key";
 import { GwenScope } from "../../context/scope.js";
+import type { GwenPluginEngine, IGwenScope } from "@gwenjs/schema";
 import { assertScopeOpen, watchScope } from "./handle-scope";
 import { isOwnLeave } from "../../context/scope-own.js";
 import { assertNotInSceneFactory } from "../../context/scene-factory-mark.js";
 import type { ActorDefinition, PrefabDefinition } from "./types";
 import { actorDev } from "./dev-seam.js";
 import { isPendingSkipped, pendingSafeApi } from "./instance-api";
-import type { PrefabOverrides } from "./define-prefab";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { actorTablesFor } from "./actor-context";
 import { spawnActor } from "./spawn-tuple";
 import { spawnPrefabEntity } from "./prefab-init";
+import { afterPendingEntityOps } from "../../engine/engine-entities";
 import type { EntityId } from "../../engine/engine-api";
 import { ActorErrorCodes } from "../../errors.generated";
 import { GwenActorError } from "../../core/error-classes/actor";
@@ -143,27 +145,35 @@ export interface ActorHandle<Props, PublicAPI> {
 /**
  * Handle returned by {@link usePrefab}.
  * Provides `spawn` / `despawn` helpers for a prefab-backed entity without actor behaviour.
+ *
+ * @template E - Components of the prefab.
+ * @template P - Props of the prefab `init`, `void` when it takes none.
  */
-export interface PrefabHandle<E extends readonly ComponentDef[]> {
+export interface PrefabHandle<
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  E extends readonly ComponentDef[],
+  P = void,
+> {
   /**
-   * Create an entity and add the prefab's components with optional value overrides.
+   * Create an entity with the components of the prefab, as an actor spawn does.
    *
-   * The `init` of the prefab runs first, with no props (`init` runs with no props here: a prefab
-   * that takes props is spawned through an actor). Each row is the declared defaults, then what
-   * `init` wrote, then `overrides`: the `overrides` object is merged (shallow) last, so it wins.
+   * The `init` gets the props and runs first. Each row is the declared defaults, then what `init`
+   * wrote, and `set.at` writes the spawn pose. The scope that made the handle owns the entity and
+   * destroys it when it ends. A handle made outside any scope owns nothing.
    *
-   * @param overrides - Optional flat key-value overrides applied to all components.
+   * @param args - The props of `init`. No argument when the prefab takes none.
    * @returns The new entity's ID.
+   * @throws {GwenActorError} CORE:SCENE_SPAWN_IN_FACTORY when a scene factory runs. Spawn from `onEnter`. Nothing is created.
    * @throws {GwenActorError} CORE:ACTOR_SPAWN_AFTER_SCOPE_END (`reason` "disposed" or "asleep") when the scope that made the handle was disposed or sleeps. Nothing is created.
    * @throws {GwenError} CORE:PREFAB_SET_UNKNOWN_COMPONENT when `init` writes a component the prefab does not hold. Nothing is created.
    * @throws {GwenError} CORE:PREFAB_INIT_ASYNC when `init` returns a promise (dev) or writes after it returned. Nothing is created.
    *
    * @example
    * ```typescript
-   * const id = spawn({ x: 99 }); // overrides Position.x
+   * const id = spawn({ x: 99, y: 20 }); // the props of `init`
    * ```
    */
-  spawn(overrides?: PrefabOverrides<E>): EntityId;
+  spawn(...args: P extends void ? [] : [props: P]): EntityId;
 
   /**
    * Destroy the entity with the given ID.
@@ -183,6 +193,21 @@ const _HANDLE_OWN_KEYS = new Set<string>([
   "getAll",
   "spawnOnce",
 ]);
+
+/**
+ * The set of the ids a handle made under `scope` owns, or `null` with no scope. In dev it is
+ * listed in the actor tables of `engine` until the scope ends.
+ */
+function ownedSetFor(engine: GwenPluginEngine, scope: IGwenScope | null): Set<EntityId> | null {
+  if (scope === null) return null;
+  const owned = new Set<EntityId>();
+  if (__GWEN_DEV__) {
+    const sets = actorTablesFor(engine).ownedSets;
+    sets.add(owned);
+    scope.onCleanup(() => sets.delete(owned));
+  }
+  return owned;
+}
 
 // ─── useActor ─────────────────────────────────────────────────────────────────
 
@@ -253,17 +278,10 @@ export function useActor<Props, PublicAPI>(
   // Only a handle made under a scope owns what it spawns: that scope releases it.
   const scope = GwenScope.current();
   const watch = watchScope(scope);
-  const owned: Set<EntityId> | null = scope === null ? null : new Set();
+  const owned = ownedSetFor(engine, scope);
   // An actor can leave by another path (`_plugin.despawn`, another handle, a parent cascade) and
   // stay in `owned`. The set is swept of dead ids each time it doubles: it stays within twice the live count.
   let sweepAt = OWNED_SWEEP_FLOOR;
-  if (__GWEN_DEV__) {
-    if (owned !== null) {
-      const sets = actorTablesFor(engine).ownedSets;
-      sets.add(owned);
-      scope?.onCleanup(() => sets.delete(owned));
-    }
-  }
   let _singletonId: EntityId | undefined;
   const _methodCache = new Map<string, (...args: unknown[]) => unknown>();
 
@@ -494,7 +512,8 @@ export function useActor<Props, PublicAPI>(
  * Returns spawn/despawn helpers for a prefab-backed entity that has no actor
  * behaviour (no factory, no lifecycle composables).
  *
- * Must be called inside an active engine context.
+ * Must be called inside an active engine context. A handle made under a scope (a scene, a system,
+ * an actor) owns what it spawns: the scope destroys those entities when it ends.
  *
  * @param prefabDef - The prefab definition produced by `definePrefab()`.
  * @returns A {@link PrefabHandle} with `spawn` and `despawn` methods.
@@ -503,26 +522,59 @@ export function useActor<Props, PublicAPI>(
  *
  * @example
  * ```typescript
+ * // `BulletPrefab` has an `init` that takes `{ x, y }`:
  * const bullet = usePrefab(BulletPrefab);
  * const id = bullet.spawn({ x: player.x, y: player.y });
  * // later:
  * bullet.despawn(id);
  * ```
  */
-export function usePrefab<E extends readonly ComponentDef[]>(
-  prefabDef: PrefabDefinition<E>,
-): PrefabHandle<E> {
+export function usePrefab<E extends readonly ComponentDef[], P = void>(
+  prefabDef: PrefabDefinition<E, P>,
+): PrefabHandle<E, P> {
   const engine = useEngine("usePrefab");
-  const watch = watchScope();
+  const scope = GwenScope.current();
+  const watch = watchScope(scope);
+  const owned = ownedSetFor(engine, scope);
+  // Same rule as `useActor`: the set is swept of dead ids each time it doubles.
+  let sweepAt = OWNED_SWEEP_FLOOR;
+
+  /**
+   * Drop the dead ids among those held now. A spawn made in a chunk loop is not alive until the
+   * loop ends, so the check runs behind the ops queued so far. Outside a loop it runs at once.
+   */
+  const sweep = (held: Set<EntityId>): void => {
+    const ids = Array.from(held);
+    sweepAt = ids.length * 2;
+    afterPendingEntityOps(engine, () => {
+      for (const id of ids) if (!engine.isAlive(id)) held.delete(id);
+      sweepAt = Math.max(OWNED_SWEEP_FLOOR, held.size * 2);
+    });
+  };
+
+  if (owned !== null) {
+    scope?.onCleanup(() => {
+      const ids = Array.from(owned);
+      owned.clear();
+      // `destroyEntity` ignores a dead id, and reaches a spawn that still waits for its loop.
+      for (const id of ids) engine.destroyEntity(id);
+    });
+  }
 
   return {
-    spawn(overrides: PrefabOverrides<E> = {}): EntityId {
+    spawn(props?: P): EntityId {
+      assertNotInSceneFactory("usePrefab().spawn");
       assertScopeOpen(watch, "usePrefab().spawn");
-      // `init` runs with no props: a prefab with props is spawned through an actor.
-      return spawnPrefabEntity(engine, prefabDef, undefined, prefabDef.__prefabName__, overrides);
+      const id = spawnPrefabEntity(engine, prefabDef, props, prefabDef.__prefabName__);
+      if (owned !== null) {
+        if (owned.size >= sweepAt) sweep(owned);
+        owned.add(id);
+      }
+      return id;
     },
 
     despawn(id: EntityId): void {
+      owned?.delete(id);
       engine.destroyEntity(id);
     },
   };

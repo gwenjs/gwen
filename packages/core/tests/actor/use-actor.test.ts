@@ -109,13 +109,13 @@ describe("usePrefab", () => {
 
   it("spawn accepts component overrides", async () => {
     const engine = await createEngine();
-    const Prefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
+    const Prefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }], {
+      init: (p: { x: number }, set) => set(Position, { x: p.x }),
+    });
 
     const { spawn } = engine.run(() => usePrefab(Prefab));
     const id = spawn({ x: 99 });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const pos = engine.getComponent(id as never, Position as any);
-    expect(pos?.x).toBe(99);
+    expect(engine.getComponent(id, Position)?.x).toBe(99);
   });
 });
 

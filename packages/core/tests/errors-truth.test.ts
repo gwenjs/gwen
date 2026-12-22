@@ -114,7 +114,7 @@ describe("error codes match what can be emitted", () => {
     const handles = [
       ["packages/core/src/actor/runtime/use-actor.ts", "  spawn(...args: Props"],
       ["packages/core/src/actor/runtime/use-actor.ts", "  spawnOnce(...args: Props"],
-      ["packages/core/src/actor/runtime/use-actor.ts", "  spawn(overrides?: PrefabOverrides<E>)"],
+      ["packages/core/src/actor/runtime/use-actor.ts", "  spawn(...args: P extends void"],
       ["packages/core/src/actor/runtime/use-children.ts", "  add<Props, API>(def"],
       ["packages/core/src/actor/runtime/types.ts", "  load(): Promise<void>"],
       ["packages/core/src/actor/runtime/pool/types.ts", "  acquire(...args: Props"],

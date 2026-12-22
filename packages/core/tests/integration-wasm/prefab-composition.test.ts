@@ -25,6 +25,13 @@ function composed() {
   ]);
 }
 
+/** `composed()` with an `init` that writes `Pos.x` from the props. */
+function placedComposed() {
+  return definePrefab([composed()], {
+    init: (p: { x: number }, set) => set(Pos, { x: p.x }),
+  });
+}
+
 async function withLight(run: (handle: RealEngineHandle) => Promise<void>): Promise<void> {
   const handle = await createRealEngine({ variant: "light", maxEntities: 32 });
   try {
@@ -62,7 +69,7 @@ describe("composed prefab on a real engine", () => {
   it("usePrefab merges overrides into merged slots", async () => {
     await withLight(async (handle) => {
       const { engine } = handle;
-      const prefab = composed();
+      const prefab = placedComposed();
       const spawn = () => engine.run(() => usePrefab(prefab).spawn({ x: 8 }));
       expect(readAfter(spawn, (id) => engine.getComponent(id, Pos))).toEqual({ x: 8, y: 3 });
       expect(readAfter(spawn, (id) => engine.getComponent(id, Hp))).toEqual({ hp: 9 });
@@ -100,7 +107,7 @@ describe("composed prefab on a real engine", () => {
     const left = await createRealEngine({ variant: "light", maxEntities: 16 });
     const right = await createRealEngine({ variant: "light", maxEntities: 16 });
     try {
-      const prefab = composed();
+      const prefab = placedComposed();
       const read = (side: RealEngineHandle, x: number) =>
         readAfter(
           () => side.engine.run(() => usePrefab(prefab).spawn({ x })),

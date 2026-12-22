@@ -31,10 +31,6 @@ export const EnemyPrefab = definePrefab([
 ])
 ```
 
-:::tip Field names matter
-`usePrefab(...).spawn()` overrides are a **flat** merge applied to all components. (The props of an actor's `spawn()` go to its factory only: they override no component.) If two components share a field name (e.g. both have `x`), a single override hits both. Use distinct field names across components — `x`/`y` for position, `vx`/`vy` for velocity — to keep overrides unambiguous.
-:::
-
 ## Composing Prefabs
 
 A prefab entry can be a component, a `{ def, defaults }` slot, or another prefab. Entries expand in order. One slot per component, at its first place. Later defaults win. Each prefab expands once, so a base listed again does not undo an override of a derived prefab:
@@ -105,7 +101,7 @@ See [Actors](/essentials/actors) for the full actor API.
 
 ## Spawn data with `init`
 
-A prefab can take **props** at spawn time. Give `definePrefab` a second argument with an `init(props, set)` function. It runs on every spawn of an actor of this prefab, before the entity exists. `set(Component, patch)` writes the fields you give. The other fields keep their defaults. The factory of the actor reads the values `init` wrote:
+A prefab can take **props** at spawn time. Give `definePrefab` a second argument with an `init(props, set)` function. It runs on every spawn of this prefab, before the entity exists. `set(Component, patch)` writes the fields you give. The other fields keep their defaults. The factory of the actor reads the values `init` wrote:
 
 **src/spawned-enemy.ts**
 ```ts check
@@ -200,29 +196,30 @@ The last `set.at` wins, so the one of your prefab replaces the one of its base p
 
 ## Spawn Overrides
 
-When spawning, pass overrides to set field values for that instance. Overrides are **shallow-merged** into each component's defaults — only the fields you pass change:
+`usePrefab(...).spawn()` takes no field overrides. `spawn(props)` gives the props to the `init` of the prefab, as an actor spawn does, and `init` decides which fields they set. A prefab with no `init` takes no argument:
 
 **src/spawn.ts**
 ```ts check
 import { usePrefab } from '@gwenjs/core/actor'
 import { EnemyPrefab } from './prefabs'
+import { SpawnedEnemyPrefab } from './spawned-enemy'
 
 export function spawnEnemies() {
-  const enemy = usePrefab(EnemyPrefab)
+  const enemy = usePrefab(SpawnedEnemyPrefab)
 
-  // Position overridden, Health stays at defaults
+  // Position from the props, Health stays at its defaults
   enemy.spawn({ x: 200, y: 300 })
 
-  // Override position and give this enemy more health
-  enemy.spawn({ x: 100, y: 100, current: 100, max: 100 })
+  // Give this enemy more health
+  enemy.spawn({ x: 100, y: 100, hp: 100 })
 
-  // Use every prefab default
-  enemy.spawn()
+  // No `init`: every prefab default
+  usePrefab(EnemyPrefab).spawn()
 }
 ```
 
 ::: tip Component defaults vs prefab defaults
-`defineComponent` accepts a `defaults` field for component-level fallbacks. Prefab `defaults` override those, and values passed to `spawn()` override everything. The priority chain is: `spawn()` args → prefab defaults → component defaults.
+`defineComponent` accepts a `defaults` field for component-level fallbacks. Prefab `defaults` override those, and what `init` writes overrides both. The priority chain is: `init` → prefab defaults → component defaults.
 :::
 
 ## Direct Spawning with `usePrefab`
@@ -234,7 +231,9 @@ For entities that are pure data — no lifecycle, no public API, queried only by
 import { definePrefab, usePrefab } from '@gwenjs/core/actor'
 import { Position } from './prefabs'
 
-const ObstaclePrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }])
+const ObstaclePrefab = definePrefab([Position], {
+  init: (p: { x: number; y: number }, set) => set(Position, { x: p.x, y: p.y }),
+})
 
 export function placeObstacle() {
   // Inside an actor or system factory:
@@ -243,6 +242,8 @@ export function placeObstacle() {
   obstacle.despawn(id)
 }
 ```
+
+The scope that made the handle owns what it spawns: the entities are destroyed when the scene, system or actor ends. In a scene, spawn from `onEnter`: a spawn in the scene factory throws [`CORE:SCENE_SPAWN_IN_FACTORY`](/api/errors#core-scene-spawn-in-factory). A handle made outside any scope owns nothing.
 
 This is an escape hatch for cases like static map geometry or data seeds. **For anything with rendering, movement, or lifecycle, wrap it in an actor.**
 
@@ -253,7 +254,7 @@ This is an escape hatch for cases like static map geometry or data seeds. **For 
 | `definePrefab(components)` | Declare a component layout |
 | `defineActor(prefab, factory)` | Wrap a prefab with lifecycle and public API — primary use |
 | `usePrefab(PrefabDef)` | Low-level spawn handle (no lifecycle) |
-| `handle.spawn(overrides?)` | Create an entity, returns entity ID |
+| `handle.spawn(props)` | Create an entity with the props of `init`, returns entity ID |
 | `handle.despawn(id)` | Remove a spawned entity |
 
 ## Next Steps

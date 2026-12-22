@@ -33,14 +33,6 @@ definePrefab([
   },
 ]);
 
-const handle = usePrefab(prefab);
-handle.spawn({ x: 1, hp: 2 });
-handle.spawn({
-  x: 1,
-  // @ts-expect-error unknown field
-  nope: 1,
-});
-
 placePrefab(prefab, { props: { x: 2, hp: 3 } });
 placePrefab(prefab, {
   props: {

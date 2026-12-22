@@ -25,7 +25,7 @@ export interface ActorTables {
   instances: Map<EntityId, ActorInstance<unknown>>;
   owners: Map<EntityId, EntityId>;
   poolRelease: Map<EntityId, (id: EntityId) => void>;
-  /** Dev only: the ids each live `useActor` handle owns, so a test can read how big the sets stay. */
+  /** Dev only: the ids each live `useActor` or `usePrefab` handle owns, so a test can read how big the sets stay. */
   ownedSets: Set<ReadonlySet<EntityId>>;
 }
 
