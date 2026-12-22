@@ -10,6 +10,7 @@ import type {
   PrefabEntries as SchemaPrefabEntries,
   PrefabInit as SchemaPrefabInit,
   PrefabSetter as SchemaPrefabSetter,
+  SpawnParent,
   SpawnPlace,
 } from "@gwenjs/schema";
 
@@ -75,6 +76,9 @@ it("core PrefabEntries is the schema PrefabEntries", () => {
 it("SpawnPlace accepts every PlaceOptions object minus props", () => {
   type Rest = Omit<PlaceOptions<{ x: number }>, "parent" | "props">;
   expectTypeOf<Rest>().toExtend<SpawnPlace>();
+  // `parent` is kept: a PlaceOptions with a parent handle is a SpawnPlace.
+  expectTypeOf<Omit<PlaceOptions<{ x: number }>, "props">>().toExtend<SpawnPlace>();
+  expectTypeOf<PlaceHandle<unknown>>().toExtend<SpawnParent>();
   expectTypeOf<Omit<SpawnPlace, "parent">>().toExtend<Rest>();
   // PlaceOptions derives from SpawnPlace: the two agree both ways.
   type Derived = Omit<SpawnPlace, "parent"> & {
