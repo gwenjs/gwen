@@ -32,3 +32,46 @@ describe.each(PAGES)("%s run fences", (page) => {
     await runSnippet(fence.code, fence.file, fence.line);
   });
 });
+
+/** The `[page, sentence]` pairs whose page does not hold the sentence. */
+function missingFrom(wanted: readonly [string, string][]): [string, string][] {
+  return wanted.filter(
+    ([page, sentence]) => !readFileSync(path.join(repoRoot, page), "utf8").includes(sentence),
+  );
+}
+
+it("layouts pages give the pose rule", () => {
+  const [en, fr] = ["docs/essentials/layouts.md", "docs/fr/essentials/layouts.md"];
+  expect(
+    missingFrom([
+      [
+        en,
+        "The pose is written before the actor factory. An explicit `at` or `rotation` wins over `set.at`, field by field. Without them, `set.at` stands.",
+      ],
+      [en, "`placePrefab` runs the prefab's `init` with `props`."],
+      [en, "Local position, in world units. Default: the `set.at` position, else `[0, 0]`"],
+      [
+        fr,
+        "La pose est écrite avant la factory de l'acteur. Un `at` ou un `rotation` explicite l'emporte sur `set.at`, champ par champ. Sans eux, `set.at` reste.",
+      ],
+      [fr, "`placePrefab` exécute l'`init` du prefab avec `props`."],
+      [fr, "Position locale, en unités monde. Défaut : la position de `set.at`, sinon `[0, 0]`"],
+    ]),
+  ).toEqual([]);
+});
+
+it("prefab guide pose rule", () => {
+  const [en, fr] = ["docs/essentials/prefabs.md", "docs/fr/essentials/prefabs.md"];
+  expect(
+    missingFrom([
+      [
+        en,
+        "`placeActor` and `children.add` write the pose before the actor factory. `placePrefab` runs `init` with `props` and writes the pose after the rows. For all three, an explicit `at` or `rotation` wins over `set.at`, field by field. Without them, `set.at` stands.",
+      ],
+      [
+        fr,
+        "`placeActor` et `children.add` écrivent la pose avant la factory de l'acteur. `placePrefab` exécute `init` avec `props` et écrit la pose après les lignes. Pour les trois, un `at` ou un `rotation` explicite l'emporte sur `set.at`, champ par champ. Sans eux, `set.at` reste.",
+      ],
+    ]),
+  ).toEqual([]);
+});

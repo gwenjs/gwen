@@ -465,4 +465,41 @@ describe("api core guarded sections", () => {
       expect(section).not.toContain("| actors |");
     }
   });
+
+  it("api core: place entries give the pose rule", () => {
+    const sectionOf = (file: string, title: string): string => {
+      const lines = markdownOf(file).split(/\r?\n/);
+      const start = lines.findIndex((text) => /^#{3,4} /.test(text) && text.endsWith(title));
+      const end = lines.findIndex((text, index) => index > start && /^#{1,4}\s/.test(text));
+      return lines.slice(start, end === -1 ? undefined : end).join("\n");
+    };
+    const wanted: [string, string, string][] = [
+      [
+        API_EN,
+        "placeActor(actorDef, options?)",
+        "The pose is written before the actor factory. An explicit `at` or `rotation` wins over `set.at`, field by field. Without them, `set.at` stands. `useChildren().add(ActorDef, options)` follows the same rule.",
+      ],
+      [
+        API_FR,
+        "placeActor(actorDef, options?)",
+        "La pose est écrite avant la factory de l'acteur. Un `at` ou un `rotation` explicite l'emporte sur `set.at`, champ par champ. Sans eux, `set.at` reste. `useChildren().add(ActorDef, options)` suit la même règle.",
+      ],
+      [
+        API_EN,
+        "placePrefab(prefabDef, options?)",
+        "The pose is written after the rows. An explicit `at` or `rotation` wins over `set.at`, field by field. Without them, `set.at` stands.",
+      ],
+      [
+        API_FR,
+        "placePrefab(prefabDef, options?)",
+        "La pose est écrite après les lignes. Un `at` ou un `rotation` explicite l'emporte sur `set.at`, champ par champ. Sans eux, `set.at` reste.",
+      ],
+      [API_EN, "placePrefab(prefabDef, options?)", "options?: PlaceOptions<NoInfer<P>>,"],
+      [API_FR, "placePrefab(prefabDef, options?)", "options?: PlaceOptions<NoInfer<P>>,"],
+    ];
+    const missing = wanted.filter(
+      ([file, title, sentence]) => !sectionOf(file, title).includes(sentence),
+    );
+    expect(missing).toEqual([]);
+  });
 });
