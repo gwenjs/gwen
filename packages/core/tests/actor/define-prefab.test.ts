@@ -160,6 +160,56 @@ describe("definePrefab", () => {
     expect(error.message).toContain("definePrefab entry 0 ");
   });
 
+  it("names the prefab with options.name, also with an init", () => {
+    const named = definePrefab([Position], { name: "BulletPrefab" });
+    const withInit = definePrefab([Position], {
+      name: "BulletPrefab",
+      init: (_props: void, set) => {
+        set(Position, {});
+      },
+    });
+    expect(named.__prefabName__).toBe("BulletPrefab");
+    expect(withInit.__prefabName__).toBe("BulletPrefab");
+  });
+
+  it("an invalid entry names the prefab when options.name is set", () => {
+    const named = catchError(() => {
+      // `JSON.parse` returns `any`: the one way to hand the types a bad entry with no cast.
+      definePrefab([{ def: Position, defaults: {} }, JSON.parse("null")], { name: "Shot" });
+    });
+    expect(named).toBeInstanceOf(GwenError);
+    if (!(named instanceof GwenError)) throw new Error("missing GwenError");
+    expect(named.code).toBe(CoreErrorCodes.INVALID_COMPONENT_TYPE);
+    expect(named.message).toContain(
+      'definePrefab entry 1 of "Shot" is not a component, a { def, defaults } slot, or a prefab.',
+    );
+    const unnamed = catchError(() => {
+      defineRaw([undefined]);
+    });
+    if (!(unnamed instanceof GwenError)) throw new Error("missing GwenError");
+    expect(unnamed.message).toContain(
+      "definePrefab entry 0 is not a component, a { def, defaults } slot, or a prefab.",
+    );
+  });
+
+  it("documents options.name in the JSDoc and in both API docs", () => {
+    const source = readFileSync(
+      new URL("../../src/actor/runtime/define-prefab.ts", import.meta.url),
+      "utf8",
+    );
+    const field = source.indexOf("readonly __prefabName__");
+    const fieldDoc = source.slice(source.lastIndexOf("/**", field), field);
+    expect(fieldDoc).not.toContain("Always");
+    const fn = source.indexOf("export function definePrefab");
+    const fnDoc = source.slice(source.lastIndexOf("/**", fn), fn);
+    const param = fnDoc.split("\n").find((line) => line.includes("@param options")) ?? "";
+    expect(param).toContain("`name`");
+    for (const doc of ["../../../../docs/api/core.md", "../../../../docs/fr/api/core.md"]) {
+      const text = readFileSync(new URL(doc, import.meta.url), "utf8");
+      expect(definePrefabSection(text)).toContain("options.name");
+    }
+  });
+
   it("documents CORE:INVALID_COMPONENT_TYPE on a bad entry", () => {
     const file = new URL("../../src/actor/runtime/define-prefab.ts", import.meta.url);
     const source = readFileSync(file, "utf8");
@@ -180,4 +230,13 @@ function catchError(run: () => void): unknown {
     return error;
   }
   return undefined;
+}
+
+/** The `definePrefab` section of an API page: its heading up to the next heading. */
+function definePrefabSection(text: string): string {
+  const start = text.search(/^#{2,4} definePrefab\(/m);
+  if (start < 0) return "";
+  const rest = text.slice(text.indexOf("\n", start) + 1);
+  const next = rest.search(/^#{2,4} /m);
+  return next < 0 ? rest : rest.slice(0, next);
 }
