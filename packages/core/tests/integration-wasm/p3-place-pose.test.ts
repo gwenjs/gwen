@@ -1,6 +1,6 @@
 /**
  * A stale parent handle in an open chunk loop: `useChildren().add` fails at the call, not at the
- * loop end. Real WASM, public API only.
+ * loop end, with or without a current engine. Real WASM, public API only.
  */
 import { expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
@@ -41,37 +41,48 @@ function codeOf(run: () => unknown): string | undefined {
   }
 }
 
+/**
+ * Add a child under a stale parent in an open chunk loop, the `add` run by `call`. Returns the
+ * error at the call, the error of the loop end, the entities and children left, and the factory runs.
+ */
+async function addInLoop(handle: RealEngineHandle, call: (add: () => unknown) => unknown) {
+  const kept: ChildrenHandle[] = [];
+  let factories = 0;
+  const Owner = defineActor("p3-place-owner", Bare, () => {
+    kept.push(useChildren());
+  });
+  const Child = defineActor("p3-place-child", Bare, () => {
+    factories += 1;
+  });
+  await handle.engine.use(Owner._plugin);
+  await handle.engine.use(Child._plugin);
+  handle.engine.run(() => Owner._plugin.spawn());
+  const [children] = kept;
+  if (children === undefined) throw new Error("the owner has no children handle");
+  const query = handle.engine.run(() => useQuery([Tag]));
+  const parent = staleHandle(handle);
+  const before = handle.engine.getStats().entityCount;
+  let atCall: string | undefined;
+  const atEnd = codeOf(() => {
+    for (const _chunk of query) {
+      atCall = codeOf(() => call(() => children.add(Child, { parent })));
+      break;
+    }
+  });
+  const left = handle.engine.getStats().entityCount - before;
+  return [atCall, atEnd, left, children.all.size, factories];
+}
+
+const REFUSED_AT_CALL = ["CORE:INVALID_PARENT", undefined, 0, 0, 0];
+
 it("stale loop", () =>
   withEngine(async (handle) => {
-    const kept: ChildrenHandle[] = [];
-    let factories = 0;
-    const Owner = defineActor("p3-place-owner", Bare, () => {
-      kept.push(useChildren());
-    });
-    const Child = defineActor("p3-place-child", Bare, () => {
-      factories += 1;
-    });
-    await handle.engine.use(Owner._plugin);
-    await handle.engine.use(Child._plugin);
-    handle.engine.run(() => Owner._plugin.spawn());
-    const [children] = kept;
-    if (children === undefined) throw new Error("the owner has no children handle");
-    const query = handle.engine.run(() => useQuery([Tag]));
-    const parent = staleHandle(handle);
-    const before = handle.engine.getStats().entityCount;
-    let atCall: string | undefined;
-    const atEnd = codeOf(() => {
-      for (const _chunk of query) {
-        atCall = codeOf(() => handle.engine.run(() => children.add(Child, { parent })));
-        break;
-      }
-    });
-    const left = handle.engine.getStats().entityCount - before;
-    expect([atCall, atEnd, left, children.all.size, factories]).toEqual([
-      "CORE:INVALID_PARENT",
-      undefined,
-      0,
-      0,
-      0,
-    ]);
+    const got = await addInLoop(handle, (add) => handle.engine.run(add));
+    expect(got).toEqual(REFUSED_AT_CALL);
+  }));
+
+it("stale loop with no current engine", () =>
+  withEngine(async (handle) => {
+    const got = await addInLoop(handle, (add) => add());
+    expect(got).toEqual(REFUSED_AT_CALL);
   }));
