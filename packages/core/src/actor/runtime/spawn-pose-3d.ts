@@ -5,7 +5,7 @@
  * physics2d build holds no 3D op.
  */
 
-import { GwenError, type GwenPluginEngine } from "@gwenjs/schema";
+import { GwenError, type GwenPluginEngine, type SpawnPlace } from "@gwenjs/schema";
 
 import { transformBridge } from "../../bridge/transform-bridge";
 import { transform3dBridge } from "../../bridge/transform3d-bridge";
@@ -65,13 +65,8 @@ function deferNode(engine: PoseEngine, idx: number): void {
   afterPendingEntityOps(engine, () => writeNode(engine, idx, held));
 }
 
-/**
- * The one 3D node of a spawn: each field of `place` beats the pose of `set.at3d`. A bad parent
- * throws at the call. Inside an open chunk loop the entity exists only once the loop ends.
- */
-const write3D: Pose3DWriter = (engine, id, pose, place) => {
-  // First: it throws at the call, before `node` is touched.
-  node.parent = place?.parent ? parentSlot(engine, id, place.parent.entityId) : -1;
+/** Writes on `node` the pose of `set.at3d`, each field of `place` over it. */
+function fillNode(pose: SpawnPose, place: SpawnPlace | undefined): void {
   const at = place?.at;
   node.x = at ? at[0] : pose.x;
   node.y = at ? at[1] : pose.y;
@@ -87,6 +82,16 @@ const write3D: Pose3DWriter = (engine, id, pose, place) => {
   node.sx = flat ? scale[0] : scale;
   node.sy = flat ? scale[1] : scale;
   node.sz = flat ? 1 : scale;
+}
+
+/**
+ * The one 3D node of a spawn: each field of `place` beats the pose of `set.at3d`. A bad parent
+ * throws at the call. Inside an open chunk loop the entity exists only once the loop ends.
+ */
+const write3D: Pose3DWriter = (engine, id, pose, place) => {
+  // First: it throws at the call, before `node` is touched.
+  node.parent = place?.parent ? parentSlot(engine, id, place.parent.entityId) : -1;
+  fillNode(pose, place);
   const idx = entityIndex(id);
   if (isChunkLoopOpen(engine)) {
     noteQueued(engine, id);
@@ -104,21 +109,29 @@ export function pose3DWriter(engine: PoseEngine): Pose3DWriter | null {
 
 /**
  * The write of a pool reuse, at once even with a chunk loop open: the entity exists. The node takes
- * the pose at scale `1,1,1`, marked as a teleport. An entity with no node gets one. @internal
+ * the pose, each field of `place` over it, at the scale of `place` or `1,1,1`, marked as a
+ * teleport. An entity with no node gets one. `place.parent` is not read. @internal
  */
-export function movePose3D(engine: PoseEngine, idx: number, pose: SpawnPose): void {
+export function movePose3D(
+  engine: PoseEngine,
+  idx: number,
+  pose: SpawnPose,
+  place?: SpawnPlace,
+): void {
   if (!POSE3D) return;
   const owner = engine.tryInject("wasm:bridge");
   if (owner === undefined) return;
   const bridge = transform3dBridge(owner);
+  fillNode(pose, place);
+  const { x, y, z, qx, qy, qz, qw, sx, sy, sz } = node;
   // One write per value, not an add then the setters: each fraction that crosses allocates.
   if (bridge.transform3dHas(idx) !== true) {
-    bridge.transform3dAdd(idx, pose.x, pose.y, pose.z, pose.qx, pose.qy, pose.qz, pose.qw, 1, 1, 1);
+    bridge.transform3dAdd(idx, x, y, z, qx, qy, qz, qw, sx, sy, sz);
     return;
   }
-  bridge.transform3dSetPosition(idx, pose.x, pose.y, pose.z);
-  bridge.transform3dSetRotation(idx, pose.qx, pose.qy, pose.qz, pose.qw);
-  bridge.transform3dSetScale(idx, 1, 1, 1);
+  bridge.transform3dSetPosition(idx, x, y, z);
+  bridge.transform3dSetRotation(idx, qx, qy, qz, qw);
+  bridge.transform3dSetScale(idx, sx, sy, sz);
   bridge.transform3dMarkTeleport(idx);
 }
 

@@ -108,7 +108,6 @@ export interface ActorPool<Props, _PublicAPI> {
    * reuse moves its node before `onReset`: `at` and `rotation` beat `set.at` field by field, and
    * `scale` lasts until the next acquire.
    * On a reuse, `parent` does nothing yet: the slot keeps the parent it has.
-   * On a reuse of a `set.at3d` actor, the place does nothing yet.
    *
    * @param args - The props, forwarded to `onReset()` and used to override prefab defaults, then
    *   the place. `pool:acquire` and `onReset` get the props only.

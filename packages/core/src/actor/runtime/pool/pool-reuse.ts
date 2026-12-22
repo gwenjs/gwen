@@ -1,7 +1,7 @@
 /**
  * @file What a pool does to a slot it takes again: `init` with the props of this acquire, the rows,
- * the pose of `set.at` under the place of this acquire or of `set.at3d`, and the undo of a reuse
- * whose callbacks threw.
+ * the pose of `set.at` or `set.at3d` under the place of this acquire, and the undo of a reuse whose
+ * callbacks threw.
  */
 
 import { GwenError, type SpawnPlace } from "@gwenjs/schema";
@@ -68,8 +68,8 @@ export function createPoolReuse<Props, PublicAPI>(
   }
 
   /**
-   * Resets the rows, patches what `init` set, wakes the slot and writes the pose of `set.at` under
-   * `place`, or of `set.at3d`, then releases `run`. False when the entity is gone.
+   * Resets the rows, patches what `init` set, wakes the slot and writes the pose of `set.at` or
+   * `set.at3d` under `place`, then releases `run`. False when the entity is gone.
    */
   function write(
     engine: PoseEngine,
@@ -91,7 +91,7 @@ export function createPoolReuse<Props, PublicAPI>(
       const idx = entityIndex(id);
       let scale = place?.scale;
       if (PREFAB_INIT && run !== null && run.pose === 3) {
-        movePose3D(engine, idx, run);
+        movePose3D(engine, idx, run, place);
         scale = undefined;
       } else writeSpawnPose(engine, id, run, true, place);
       // `onReset` reads the new pose, and the scale of the place or 1.

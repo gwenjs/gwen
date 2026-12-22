@@ -83,7 +83,6 @@ export function actorPluginOf(definition: object): GwenPlugin {
  * - A reuse also puts the 2D local scale back to `1,1`, or to the scale of the place, so a scale
  *   set in the factory must be set again in `onReset`. `onReset` reads the new world pose.
  * - On a reuse, `place.parent` does nothing yet: the slot keeps the parent it has.
- * - On a reuse of a `set.at3d` actor, the place does nothing yet.
  * - A release flushed at the end of the frame whose `onDisable` or `onRelease` throws
  *   still runs the other callbacks, emits `actor:disable`, parks the slot dormant and
  *   available, and fires `pool:release`. The first error goes on the engine error bus
