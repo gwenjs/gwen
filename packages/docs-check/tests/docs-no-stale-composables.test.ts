@@ -40,10 +40,14 @@ describe("docs and comments — no stale composable", () => {
   });
 
   it("define-prefab comment does not claim a Vite injected name", () => {
-    const source = read("packages/core/src/actor/runtime/define-prefab.ts");
+    // The `__prefabName__` doc lives with `PrefabDefinition` in schema; core re-exports the type.
+    const source = read("packages/schema/src/prefab-contracts.ts");
     expect(source).not.toContain("injected by the Vite transform");
     expect(source).toContain(
       "Name of the prefab in error messages: `options.name`, or `'anonymous'` when it has none.",
+    );
+    expect(read("packages/core/src/actor/runtime/define-prefab.ts")).not.toContain(
+      "injected by the Vite transform",
     );
   });
 
