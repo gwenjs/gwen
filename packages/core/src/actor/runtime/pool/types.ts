@@ -107,6 +107,9 @@ export interface ActorPool<Props, _PublicAPI> {
    * @throws {GwenSpawnAfterScopeEndError} `CORE:ACTOR_SPAWN_AFTER_SCOPE_END`, `reason` `"disposed"` once
    *   every scope that asked for the pool was disposed, `"asleep"` while every one of them sleeps.
    *   Only when no owner is live: one awake owner is enough. Nothing is created.
+   * @throws {GwenError} `CORE:PREFAB_SET_UNKNOWN_COMPONENT` when the `init` of a reuse writes a
+   *   component a previous life removed from the slot. Nothing is written, no callback runs and the
+   *   slot is kept: the next `acquire()` that writes it throws again.
    * @throws The error of an `onReset` or `onEnable` callback, unchanged; the slot stays available.
    */
   acquire(...args: Props extends void ? [] : [props: Props]): EntityId;

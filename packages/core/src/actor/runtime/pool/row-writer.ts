@@ -19,6 +19,8 @@ type RowEngine = GwenPluginEngine & GwenEngineHooksFacet;
 export interface RowWriter {
   /** Resets the rows of `id` to the component defaults, then the prefab defaults. */
   reset(engine: RowEngine, id: EntityId): void;
+  /** Whether `id` holds the `def` row. True with no `wasm:bridge`: there is no row to lose. */
+  holds(engine: RowEngine, id: EntityId, def: ComponentDef): boolean;
   /** Writes the fields of `row` on the `def` row of `id`. Nothing without that component. */
   patch(engine: RowEngine, id: EntityId, def: ComponentDef, row: object): void;
 }
@@ -92,6 +94,12 @@ export function createRowWriter(
         layout.patch(view, entry.defaults, strings);
         bridge.writeComponentStaged(index, generation, typeId);
       }
+    },
+
+    holds(engine, id, def) {
+      if (bridge === null) bind(engine);
+      if (!bridge || !real) return true;
+      return bridge.hasComponent(entityIndex(id), entityGeneration(id), typeOf(real, def));
     },
 
     patch(engine, id, def, row) {

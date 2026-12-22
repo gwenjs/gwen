@@ -242,7 +242,7 @@ Cause. `spawn()` ou `spawnOnce()` d'une poignée `useActor()`, `acquire()` d'un 
 
 ### CORE:PREFAB_SET_UNKNOWN_COMPONENT {#core-prefab-set-unknown-component}
 
-Cause. `set(Component, patch)` dans un `init` de prefab a reçu un composant que le prefab n'a pas. Les types le refusent ; du JavaScript non typé ou un cast atteint la vérification. Le message nomme le composant et ceux du prefab. Rien n'est créé. Fix. Ajoutez le composant à la liste du prefab, ou écrivez-le dans la fabrique de l'acteur.
+Cause. `set(Component, patch)` dans un `init` de prefab a reçu un composant que le prefab n'a pas. Les types le refusent ; du JavaScript non typé ou un cast atteint la vérification. Au spawn, le message nomme le composant et ceux du prefab, et rien n'est créé. À la réutilisation d'un pool, `init` a écrit un composant que le slot n'a plus, car une vie précédente l'a retiré : le message nomme le premier dans l'ordre du prefab, rien n'est écrit et le slot est gardé. Fix. Ajoutez le composant à la liste du prefab, ou écrivez-le dans la fabrique de l'acteur. Dans un pool, ne retirez pas les composants du prefab d'un acteur du pool, ou écrivez ce composant dans `onReset` après l'avoir rajouté.
 
 ### CORE:PREFAB_INIT_ASYNC {#core-prefab-init-async}
 

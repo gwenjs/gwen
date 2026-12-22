@@ -206,6 +206,10 @@ export const BulletActor = defineActor(BulletPrefab, (props: BulletProps) => {
 | `onReset` | Every `pool.acquire(props)` on a reused slot |
 | `onDestroy` | `pool.destroyAll()` or engine shutdown |
 
+After a reuse, the prefab rows the slot still holds (component defaults, prefab defaults, then `init`) and the `set.at` pose are those of a fresh spawn with the same props, and the 2D scale is 1. A prefab component removed during the previous life stays absent. Without `set.at`, the pose stays.
+
+If `init` writes a removed component, `acquire()` throws [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/api/errors#core-prefab-set-unknown-component) before it writes anything: no callback runs, `stats()` does not change and the slot stays available. The slot is kept, so the next `acquire()` whose `init` writes that component throws again.
+
 If an `onReset` or `onEnable` callback throws during `acquire()`, `onDisable` then `onRelease` run to undo what the acquire started, the slot goes back to the pool dormant and available, and `acquire()` rethrows the original error. `stats()` does not change and `pool:acquire` does not fire.
 
 If an `onDisable` or `onRelease` callback throws during a release flushed at the end of the frame, the other callbacks still run, the slot still goes back to the pool dormant and available, and `pool:release` still fires. The error is emitted on the engine error bus (`CORE:PLUGIN_RUNTIME_ERROR`, source `pool:<name>`) and the pool keeps releasing on the next frame.

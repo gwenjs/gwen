@@ -77,7 +77,8 @@ export function actorPluginOf(definition: object): GwenPlugin {
  *   whose `onReset` or `onEnable` throws is undone.
  * - A reuse runs the prefab `init` with the props of this `acquire()`, resets the rows, patches
  *   them and moves the node to `set.at`, all before `onReset`. An `init` that throws is rethrown:
- *   the slot stays as it was and no callback runs.
+ *   the slot stays as it was and no callback runs. The same holds when `init` writes a component a
+ *   previous life removed: `CORE:PREFAB_SET_UNKNOWN_COMPONENT`.
  * - A reuse also puts the 2D local scale back to `1,1`, so a scale set in the factory must be set
  *   again in `onReset`. `onReset` reads the new world pose.
  * - A release flushed at the end of the frame whose `onDisable` or `onRelease` throws
@@ -277,7 +278,7 @@ export function createPoolRuntime<Props, PublicAPI>(
       if (!inst) continue;
       let run: ReturnType<typeof reuse.init> | undefined;
       try {
-        run = reuse.init(props);
+        run = reuse.init(engine, candidate, props);
         if (!reuse.write(engine, candidate, run)) continue;
         // `onReset` reads the new pose and a scale of 1.
         freshenReuseNode(engine.tryInject("wasm:bridge"), entityIndex(candidate));
@@ -293,7 +294,7 @@ export function createPoolRuntime<Props, PublicAPI>(
         markDormant(candidate, false);
         emitActorEnable(engine, candidate);
       } catch (error) {
-        // An `init` that threw left no run: nothing was written and there is no callback to undo.
+        // No run when `init` threw or wrote a lost component: nothing was written, nothing to undo.
         if (run !== undefined) undoReuse(engine, candidate, inst, logCallbackError);
         // The failed acquire counts nothing and fires no hook: the next acquire retries this slot.
         if (setEntityDormant(engine, candidate, true) || engine.isAlive(candidate)) {
