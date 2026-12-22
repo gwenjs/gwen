@@ -210,7 +210,7 @@ export const BulletActor = defineActor(BulletPrefab, (props: BulletProps) => {
 | `onReset` | Chaque `pool.acquire(props)` sur un slot réutilisé |
 | `onDestroy` | `pool.destroyAll()` ou arrêt du moteur |
 
-Après une réutilisation, les lignes du prefab que le slot porte encore (défauts des composants, défauts du prefab, puis `init`) et la pose de `set.at` sont celles d'un spawn neuf avec les mêmes props, et l'échelle 2D vaut 1. Un composant du prefab retiré pendant la vie précédente reste absent. Sans `set.at`, la pose reste.
+Après une réutilisation, les lignes du prefab que le slot porte encore (défauts des composants, défauts du prefab, puis `init`) et la pose de `set.at` sont celles d'un spawn neuf avec les mêmes props, et l'échelle 2D vaut 1. Une exception : un champ sans défaut, sur un composant que `init` n'écrit pas, garde sa dernière valeur. Un composant du prefab retiré pendant la vie précédente reste absent. Sans `set.at`, la pose reste.
 
 Si `init` écrit un composant retiré, `acquire()` lève [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/fr/api/errors#core-prefab-set-unknown-component) avant toute écriture : aucun callback ne s'exécute, `stats()` ne change pas et le slot reste disponible. Le slot est gardé : le prochain `acquire()` dont `init` écrit ce composant lève de nouveau.
 

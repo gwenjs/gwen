@@ -206,7 +206,7 @@ export const BulletActor = defineActor(BulletPrefab, (props: BulletProps) => {
 | `onReset` | Every `pool.acquire(props)` on a reused slot |
 | `onDestroy` | `pool.destroyAll()` or engine shutdown |
 
-After a reuse, the prefab rows the slot still holds (component defaults, prefab defaults, then `init`) and the `set.at` pose are those of a fresh spawn with the same props, and the 2D scale is 1. A prefab component removed during the previous life stays absent. Without `set.at`, the pose stays.
+After a reuse, the prefab rows the slot still holds (component defaults, prefab defaults, then `init`) and the `set.at` pose are those of a fresh spawn with the same props, and the 2D scale is 1. One exception: a field with no default, on a component `init` does not write, keeps its last value. A prefab component removed during the previous life stays absent. Without `set.at`, the pose stays.
 
 If `init` writes a removed component, `acquire()` throws [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/api/errors#core-prefab-set-unknown-component) before it writes anything: no callback runs, `stats()` does not change and the slot stays available. The slot is kept, so the next `acquire()` whose `init` writes that component throws again.
 
