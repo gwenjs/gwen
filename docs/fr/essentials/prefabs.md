@@ -103,6 +103,78 @@ export const GameScene = defineScene('game', () => {
 
 Voir [Acteurs](/fr/essentials/actors) pour l'API complète des acteurs.
 
+## Données de spawn avec `init`
+
+Un prefab peut prendre des **props** au moment du spawn. Donnez à `definePrefab` un second argument avec une fonction `init(props, set)`. Elle tourne à chaque spawn d'un acteur de ce prefab, avant que l'entité existe. `set(Composant, patch)` écrit les champs que vous donnez. Les autres champs gardent leurs valeurs par défaut. La fabrique de l'acteur lit les valeurs écrites par `init` :
+
+**src/spawned-enemy.ts**
+```ts check
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
+import { useComponent } from '@gwenjs/core/system'
+import { Health, Position, Velocity } from './prefabs'
+
+export type EnemyProps = { x: number; y: number; hp?: number }
+
+export const SpawnedEnemyPrefab = definePrefab(
+  [Position, Velocity, { def: Health, defaults: { current: 50, max: 50 } }],
+  {
+    init: (props: EnemyProps, set) => {
+      set(Position, { x: props.x, y: props.y })
+      if (props.hp !== undefined) set(Health, { current: props.hp, max: props.hp })
+    },
+  },
+)
+
+export const SpawnedEnemyActor = defineActor(SpawnedEnemyPrefab, (props) => {
+  const health = useComponent(Health)
+  return { getHp: () => health.current, startX: props.x }
+})
+```
+
+Annotez les props d'`init` : `init: (p: { x: number }, set) => …`. L'annotation est le type que prend `spawn()`. `set` ne prend que les composants du prefab. Tout autre composant est une erreur de type. `init` est synchrone et n'écrit que par `set`.
+
+Quand un prefab est bâti sur d'autres prefabs, l'`init` de chaque prefab de base tourne d'abord, dans l'ordre de la liste, et une base atteinte deux fois ne tourne qu'une seule fois. L'`init` du prefab lui-même tourne en dernier. Les props du prefab doivent inclure celles de ses bases. Sinon, `definePrefab` donne une erreur de type qui dit `init(props): props must include the base prefab props` :
+
+**src/scout.ts**
+```ts check
+import { definePrefab } from '@gwenjs/core/actor'
+import { Position, Velocity } from './prefabs'
+
+const BasePrefab = definePrefab([Position], {
+  init: (p: { x: number }, set) => set(Position, { x: p.x }),
+})
+
+export const ScoutPrefab = definePrefab([BasePrefab, Velocity], {
+  init: (p: { x: number; vx: number }, set) => set(Velocity, { vx: p.vx }),
+})
+
+// `BasePrefab` est atteint deux fois (seul, et dans `ScoutPrefab`) : son `init` tourne une fois.
+export const PairPrefab = definePrefab([ScoutPrefab, BasePrefab])
+```
+
+Un acteur peut prendre plus de props que son prefab. Étendez les props du prefab avec `&`. La fabrique reçoit les props du prefab plus vos champs, et `spawn()` prend le même type :
+
+**src/boss.ts**
+```ts check
+import { defineActor } from '@gwenjs/core/actor'
+import { onUpdate, useComponent } from '@gwenjs/core/system'
+import { Health } from './prefabs'
+import { SpawnedEnemyPrefab, type EnemyProps } from './spawned-enemy'
+
+export const BossActor = defineActor(
+  SpawnedEnemyPrefab,
+  (props: EnemyProps & { onDeath: () => void }) => {
+    const health = useComponent(Health)
+
+    onUpdate(() => {
+      if (health.current <= 0) props.onDeath()
+    })
+
+    return {}
+  },
+)
+```
+
 ## Surcharges de spawn
 
 Lors du spawn, passez des surcharges pour définir les valeurs de champs de cette instance. Les surcharges sont mergées shallow dans les defaults de chaque composant — seuls les champs passés changent :

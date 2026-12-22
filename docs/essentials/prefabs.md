@@ -103,6 +103,78 @@ export const GameScene = defineScene('game', () => {
 
 See [Actors](/essentials/actors) for the full actor API.
 
+## Spawn data with `init`
+
+A prefab can take **props** at spawn time. Give `definePrefab` a second argument with an `init(props, set)` function. It runs on every spawn of an actor of this prefab, before the entity exists. `set(Component, patch)` writes the fields you give. The other fields keep their defaults. The factory of the actor reads the values `init` wrote:
+
+**src/spawned-enemy.ts**
+```ts check
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
+import { useComponent } from '@gwenjs/core/system'
+import { Health, Position, Velocity } from './prefabs'
+
+export type EnemyProps = { x: number; y: number; hp?: number }
+
+export const SpawnedEnemyPrefab = definePrefab(
+  [Position, Velocity, { def: Health, defaults: { current: 50, max: 50 } }],
+  {
+    init: (props: EnemyProps, set) => {
+      set(Position, { x: props.x, y: props.y })
+      if (props.hp !== undefined) set(Health, { current: props.hp, max: props.hp })
+    },
+  },
+)
+
+export const SpawnedEnemyActor = defineActor(SpawnedEnemyPrefab, (props) => {
+  const health = useComponent(Health)
+  return { getHp: () => health.current, startX: props.x }
+})
+```
+
+Annotate the props of `init`: `init: (p: { x: number }, set) => …`. The annotation is the type that `spawn()` takes. `set` only takes the components of the prefab. Any other component is a type error. `init` is synchronous and writes only through `set`.
+
+When a prefab is built on other prefabs, the `init` of each base prefab runs first, in list order, and a base reached twice runs once. The own `init` runs last. The props of the prefab must include the props of its bases. If they do not, `definePrefab` is a type error that reads `init(props): props must include the base prefab props`:
+
+**src/scout.ts**
+```ts check
+import { definePrefab } from '@gwenjs/core/actor'
+import { Position, Velocity } from './prefabs'
+
+const BasePrefab = definePrefab([Position], {
+  init: (p: { x: number }, set) => set(Position, { x: p.x }),
+})
+
+export const ScoutPrefab = definePrefab([BasePrefab, Velocity], {
+  init: (p: { x: number; vx: number }, set) => set(Velocity, { vx: p.vx }),
+})
+
+// `BasePrefab` is reached twice (alone, and inside `ScoutPrefab`): its `init` runs once.
+export const PairPrefab = definePrefab([ScoutPrefab, BasePrefab])
+```
+
+An actor may take more props than its prefab. Extend the props of the prefab with `&`. The factory gets the prefab props plus your fields, and `spawn()` takes the same type:
+
+**src/boss.ts**
+```ts check
+import { defineActor } from '@gwenjs/core/actor'
+import { onUpdate, useComponent } from '@gwenjs/core/system'
+import { Health } from './prefabs'
+import { SpawnedEnemyPrefab, type EnemyProps } from './spawned-enemy'
+
+export const BossActor = defineActor(
+  SpawnedEnemyPrefab,
+  (props: EnemyProps & { onDeath: () => void }) => {
+    const health = useComponent(Health)
+
+    onUpdate(() => {
+      if (health.current <= 0) props.onDeath()
+    })
+
+    return {}
+  },
+)
+```
+
 ## Spawn Overrides
 
 When spawning, pass overrides to set field values for that instance. Overrides are **shallow-merged** into each component's defaults — only the fields you pass change:
