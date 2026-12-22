@@ -210,6 +210,15 @@ describe("definePrefab", () => {
     }
   });
 
+  it("the definePrefab pages say usePrefab gives its props to init", () => {
+    const stale = /spawn\(overrides|every actor spawn|chaque spawn d'acteur|un spawn d'acteur sa/;
+    for (const doc of ["../../../../docs/api/core.md", "../../../../docs/fr/api/core.md"]) {
+      const text = definePrefabSection(readFileSync(new URL(doc, import.meta.url), "utf8"));
+      expect(text).toContain("usePrefab(P).spawn(props)");
+      expect(text).not.toMatch(stale);
+    }
+  });
+
   it("documents the init run and its errors on PrefabHandle.spawn", () => {
     const source = readFileSync(
       new URL("../../src/actor/runtime/use-actor.ts", import.meta.url),
