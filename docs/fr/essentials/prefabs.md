@@ -171,6 +171,34 @@ export const BossActor = defineActor(
 )
 ```
 
+## Écrire une ligne en place avec `set.row`
+
+`set.row(Component)` retourne la ligne de ce composant. La ligne est pré-remplie avec les valeurs par défaut. Écrivez ses champs en place. Un champ sans défaut n'a pas de valeur utile : écrivez-le. `set.row` se mélange avec `set` : les deux écrivent la même ligne. `set(Component, patch)` reste la forme habituelle. Utilisez `set.row` pour de nombreux spawns par frame.
+
+**src/bolt.ts**
+```ts check
+import { definePrefab } from '@gwenjs/core/actor'
+import { Position, Velocity } from './prefabs'
+
+export const BoltPrefab = definePrefab(
+  [
+    { def: Position, defaults: { x: 0, y: 0 } },
+    { def: Velocity, defaults: { vx: 0, vy: 0 } },
+  ],
+  {
+    init: (p: { x: number; y: number; vx: number }, set) => {
+      const position = set.row(Position)
+      position.x = p.x
+      position.y = p.y
+      // `set` fonctionne toujours à côté de `set.row`.
+      set(Velocity, { vx: p.vx })
+    },
+  },
+)
+```
+
+Ne gardez jamais `set` ni une ligne après le retour d'`init`. Un `set` gardé, appelé après `init` ou dans l'`init` du spawn suivant, lève [`CORE:PREFAB_INIT_ASYNC`](/fr/api/errors#core-prefab-init-async). Dans l'`init` d'un spawn situé deux spawns ou plus après, il peut écrire sans erreur. Une ligne écrite en retard n'est pas détectée.
+
 ## Position de départ avec `set.at`
 
 `set.at(x, y, rotation)` donne à un acteur sa position de départ. La rotation est en radians, `0` si vous ne la donnez pas. Le transform 2D est écrit avant la fabrique, donc la fabrique et `onStart` le lisent avec `useTransform()` :

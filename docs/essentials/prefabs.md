@@ -171,6 +171,34 @@ export const BossActor = defineActor(
 )
 ```
 
+## Write a row in place with `set.row`
+
+`set.row(Component)` returns the row of that component. The row is pre-filled with the defaults. Write its fields in place. A field with no default holds no useful value: write it. `set.row` mixes with `set`: both write the same row. `set(Component, patch)` stays the usual form. Use `set.row` for many spawns per frame.
+
+**src/bolt.ts**
+```ts check
+import { definePrefab } from '@gwenjs/core/actor'
+import { Position, Velocity } from './prefabs'
+
+export const BoltPrefab = definePrefab(
+  [
+    { def: Position, defaults: { x: 0, y: 0 } },
+    { def: Velocity, defaults: { vx: 0, vy: 0 } },
+  ],
+  {
+    init: (p: { x: number; y: number; vx: number }, set) => {
+      const position = set.row(Position)
+      position.x = p.x
+      position.y = p.y
+      // `set` still works next to `set.row`.
+      set(Velocity, { vx: p.vx })
+    },
+  },
+)
+```
+
+Never keep `set` or a row after `init` returns. A kept `set` called after `init`, or in the `init` of the next spawn, throws [`CORE:PREFAB_INIT_ASYNC`](/api/errors#core-prefab-init-async). In the `init` of a spawn two or more later, it may write with no error. A row written late is not detected.
+
 ## Start position with `set.at`
 
 `set.at(x, y, rotation)` gives an actor its start position. The rotation is in radians, `0` when you leave it out. The 2D transform is written before the factory runs, so the factory and `onStart` read it with `useTransform()`:
