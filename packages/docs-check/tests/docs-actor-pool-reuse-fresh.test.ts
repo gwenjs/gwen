@@ -10,12 +10,12 @@ function page(file: string): string {
 }
 
 describe("actor pool page — the pose and scale of a reused actor", () => {
-  it("the actor pool page says onReset reads the set.at pose and the 2D scale is back to 1, in EN and FR", () => {
+  it("the actor pool page says onReset reads the pose and the scale of the place, in EN and FR", () => {
     expect(page("docs/advanced/actor-pool.md")).toContain(
-      "`onReset` reads the new `set.at` pose. The 2D local scale is back to 1, so a scale set in the factory must be set again in `onReset`.",
+      "`onReset` reads the new pose: the `set.at` pose, under the place of this `acquire()`. The 2D local scale is back to 1, or to the scale of the place, so a scale set in the factory must be set again in `onReset`.",
     );
     expect(page("docs/fr/advanced/actor-pool.md")).toContain(
-      "`onReset` lit la nouvelle pose de `set.at`. L'échelle locale 2D revient à 1 : une échelle posée dans la factory doit être posée de nouveau dans `onReset`.",
+      "`onReset` lit la nouvelle pose : celle de `set.at`, sous l'emplacement de cet `acquire()`. L'échelle locale 2D revient à 1, ou à celle de l'emplacement : une échelle posée dans la factory doit être posée de nouveau dans `onReset`.",
     );
   });
 });

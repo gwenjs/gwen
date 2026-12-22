@@ -24,11 +24,11 @@ const FIX_FR =
   "Dans un pool, ne retirez pas les composants du prefab d'un acteur du pool, ou écrivez ce composant dans `onReset` après l'avoir rajouté.";
 
 const PAGE_EN = [
-  "After a reuse, the prefab rows the slot still holds (component defaults, prefab defaults, then `init`) and the `set.at` pose are those of a fresh spawn with the same props, and the 2D scale is 1. One exception: a field with no default, on a component `init` does not write, keeps its last value. A prefab component removed during the previous life stays absent. Without `set.at`, the pose stays.",
+  "After a reuse, the prefab rows the slot still holds (component defaults, prefab defaults, then `init`) and the pose (`set.at`, under the place) are those of a fresh spawn with the same props and place, and the 2D scale is the one of the place, else 1. One exception: a field with no default, on a component `init` does not write, keeps its last value. A prefab component removed during the previous life stays absent. Without `set.at` and without a place, the pose stays.",
   "If `init` writes a removed component, `acquire()` throws [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/api/errors#core-prefab-set-unknown-component) before it writes anything: no callback runs, `stats()` does not change and the slot stays available. The slot is kept, so the next `acquire()` whose `init` writes that component throws again.",
 ];
 const PAGE_FR = [
-  "Après une réutilisation, les lignes du prefab que le slot porte encore (défauts des composants, défauts du prefab, puis `init`) et la pose de `set.at` sont celles d'un spawn neuf avec les mêmes props, et l'échelle 2D vaut 1. Une exception : un champ sans défaut, sur un composant que `init` n'écrit pas, garde sa dernière valeur. Un composant du prefab retiré pendant la vie précédente reste absent. Sans `set.at`, la pose reste.",
+  "Après une réutilisation, les lignes du prefab que le slot porte encore (défauts des composants, défauts du prefab, puis `init`) et la pose (`set.at`, sous l'emplacement) sont celles d'un spawn neuf avec les mêmes props et le même emplacement, et l'échelle 2D est celle de l'emplacement, sinon 1. Une exception : un champ sans défaut, sur un composant que `init` n'écrit pas, garde sa dernière valeur. Un composant du prefab retiré pendant la vie précédente reste absent. Sans `set.at` et sans emplacement, la pose reste.",
   "Si `init` écrit un composant retiré, `acquire()` lève [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/fr/api/errors#core-prefab-set-unknown-component) avant toute écriture : aucun callback ne s'exécute, `stats()` ne change pas et le slot reste disponible. Le slot est gardé : le prochain `acquire()` dont `init` écrit ce composant lève de nouveau.",
 ];
 
