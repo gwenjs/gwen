@@ -267,7 +267,7 @@ it("refused parent", () =>
     ]);
   }));
 
-it("at3d place", () =>
+it("at3d place writes one 3D node", () =>
   withEngine(async (handle) => {
     const seen: string[] = [];
     const A = defineActor("p3-place-3d", At3d, () => {
@@ -280,8 +280,8 @@ it("at3d place", () =>
       at: placeActor(A, { at: [7, 8] }),
       turned: placeActor(A, { rotation: 1.5 }),
     }));
-    // The 2D node holds the place fields only, never the x, y of the 3D pose.
-    expect(seen).toEqual(["1,2,3 2d=7,8 r=0", "1,2,3 2d=0,0 r=1.5"]);
+    // The place writes the 3D node: `at` beats the pose, and there is no 2D node.
+    expect(seen).toEqual(["7,8,0 2d=none", "1,2,3 2d=none"]);
   }));
 
 it("copied plugin", () =>
