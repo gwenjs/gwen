@@ -12,9 +12,11 @@ import {
   defineActor,
   definePrefab,
   useActor,
+  useChildren,
   useEntityId,
   useTransform3D,
 } from "../../src/actor/index";
+import type { ChildrenHandle } from "../../src/actor/index";
 import { useQuery } from "../../src/system/index";
 import { createEngine } from "../../src/engine/engine-factory.js";
 import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge.js";
@@ -302,6 +304,53 @@ it("bridge only", async () => {
   } finally {
     bridge.dispose();
   }
+});
+
+it("createEngine without a bridge poses and moves in 3D", async () => {
+  const seen: unknown[] = [];
+  for (const variant of ["light", "physics2d"] as const) {
+    // No `_bridge`: the engine loads the artefacts of `variant` itself, and `stop` disposes them.
+    const engine = await createEngine({
+      variant,
+      maxEntities: 16,
+      ...nodeArtefactUrls(variant),
+    });
+    try {
+      await engine.startExternal();
+      let children: ChildrenHandle | undefined;
+      let transform: Transform3DHandle | undefined;
+      const Owner = defineActor("p3-3d-urls-owner", definePrefab([Tag]), () => {
+        children = useChildren();
+      });
+      const A = defineActor("p3-3d-urls", Placed, () => {
+        transform = useTransform3D();
+      });
+      await engine.use(Owner._plugin);
+      await engine.use(A._plugin);
+      engine.run(() => Owner._plugin.spawn());
+      const before = engine.getStats().entityCount;
+      const [code] = refusal(() => {
+        const child = engine.run(() => children?.add(A, { props: { x: 1, y: 2, z: 3 } }));
+        if (child === undefined || transform === undefined) return;
+        const posed = read(transform);
+        child.moveTo([4, 5, 6]);
+        seen.push(posed, read(transform));
+      });
+      seen.push(variant, code, engine.getStats().entityCount - before);
+    } finally {
+      await engine.stop();
+    }
+  }
+  expect(seen).toEqual([
+    `1,2,3 ${IDENTITY}`,
+    `4,5,6 ${IDENTITY}`,
+    "light",
+    "no throw",
+    1,
+    "physics2d",
+    "CORE:SPAWN_POSE_3D_UNAVAILABLE",
+    0,
+  ]);
 });
 
 it("late call", () =>

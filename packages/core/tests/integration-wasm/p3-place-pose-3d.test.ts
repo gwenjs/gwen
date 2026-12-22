@@ -12,6 +12,7 @@ import {
   definePrefab,
   placeActor,
   placeGroup,
+  placePrefab,
   useActor,
   useChildren,
   useEntityId,
@@ -425,3 +426,75 @@ it.runIf(__GWEN_DEV__)("hot swap", () =>
     expect(got).toEqual([5, `1,2,3 ${STILL} 2d=none`]);
   }),
 );
+
+it("moveTo moves the 3D node", async () => {
+  const seen: string[][] = [];
+  for (const variant of ["light", "physics3d"] as const) {
+    await withEngine(async (handle) => {
+      const root = await installed(handle, `p3d-move-root-${variant}`, Far);
+      const posed = await installed(handle, `p3d-move-posed-${variant}`, Turned);
+      const both = await installed(handle, `p3d-move-both-${variant}`, Flat, () => {
+        useTransform3D();
+      });
+      const bare = await installed(handle, `p3d-move-bare-${variant}`, Bare);
+      const children = await owner(handle);
+      const made: Parent[] = [];
+      await load(handle, () => {
+        const parent = placeActor(root);
+        made.push(
+          placeActor(posed, { scale: 2, parent }),
+          placePrefab(Turned, { scale: 2, parent }),
+          placeActor(both),
+        );
+        return { parent };
+      });
+      handle.engine.run(() => {
+        const parent = children.add(root);
+        made.push(children.add(posed, { scale: 2, parent }), children.add(bare));
+      });
+      for (const moved of made) moved.moveTo([4, 5, 6]);
+      seen.push(made.map((moved) => nodes(handle, moved.entityId)));
+    }, variant);
+  }
+  // The roots are at 10,20,30, so a world pose reads the local 4,5,6 under them.
+  const under = `14,25,36 ${HALF} s=2,2,2 2d=none`;
+  const one = [under, under, `0,0,0 ${STILL} 2d=4,5`, under, "none 2d=none"];
+  expect(seen).toEqual([one, one]);
+});
+
+it("moveTo with two numbers sets z to zero", () =>
+  withEngine(async (handle) => {
+    const posed = await installed(handle, "p3d-move-two", At3d);
+    const children = await owner(handle);
+    const made: Parent[] = [];
+    await load(handle, () => {
+      const a = placeActor(posed);
+      made.push(a, placePrefab(At3d));
+      return { a };
+    });
+    made.push(handle.engine.run(() => children.add(posed)));
+    for (const moved of made) moved.moveTo([4, 5]);
+    const flat = `4,5,0 ${STILL} 2d=none`;
+    expect(made.map((moved) => nodes(handle, moved.entityId))).toEqual([flat, flat, flat]);
+  }));
+
+it("moveTo waits for the chunk loop", () =>
+  withEngine(async (handle) => {
+    const posed = await installed(handle, "p3d-move-loop", At3d);
+    const children = await owner(handle);
+    const live = handle.engine.run(() => children.add(posed));
+    let queued: Parent | undefined;
+    let inside: string[] = [];
+    inLoop(handle, () => {
+      queued = children.add(posed);
+      queued.moveTo([4, 5, 6]);
+      live.moveTo([7, 8, 9]);
+      inside = [nodes(handle, queued.entityId), nodes(handle, live.entityId)];
+    });
+    const after = queued === undefined ? "no child" : nodes(handle, queued.entityId);
+    expect([...inside, after]).toEqual([
+      "none 2d=none",
+      `7,8,9 ${STILL} 2d=none`,
+      `4,5,6 ${STILL} 2d=none`,
+    ]);
+  }));
