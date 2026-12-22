@@ -90,6 +90,33 @@ Les positions sont des unités monde : en 2D, une unité monde vaut un pixel CSS
 
 La pose est écrite avant la factory de l'acteur. Un `at` ou un `rotation` explicite l'emporte sur `set.at`, champ par champ. Sans eux, `set.at` reste. `placePrefab` exécute l'`init` du prefab avec `props`. Il n'a pas de factory : il écrit la pose après les lignes. Voir [Position de départ avec `set.at`](/fr/essentials/prefabs#position-de-depart-avec-set-at).
 
+La factory lit cette pose. Ici `at` l'emporte sur `set.at`, et la rotation de `set.at` reste :
+
+```ts run
+import assert from 'node:assert/strict'
+import { defineActor, defineLayout, definePrefab, placeActor, useLayout, useTransform } from '@gwenjs/core/actor'
+
+let seen: number[] = []
+
+const SignPrefab = definePrefab([], {
+  init: (_, set) => set.at(10, 20, 0.5),
+})
+const SignActor = defineActor(SignPrefab, () => {
+  const { x, y, rotation } = useTransform().world
+  seen = [x, y, rotation]
+})
+const SignLayout = defineLayout(() => ({ sign: placeActor(SignActor, { at: [30, 40] }) }))
+
+await engine.use(SignActor.plugin)
+const layout = await engine.run(() => useLayout(SignLayout, { lazy: true }))
+await layout.load()
+
+// `at` l'emporte sur `set.at`. La rotation de `set.at` reste.
+assert.deepEqual(seen, [30, 40, 0.5])
+
+await layout.dispose()
+```
+
 ```ts check
 import {
   defineActor,
@@ -166,6 +193,7 @@ Fonctionnement :
 - `chunkSize` doit être un entier strictement positif. Sinon `useLayout()` lève une `GwenError` de code `CORE:INVALID_CHUNK_SIZE`, et le message nomme la valeur.
 - La factory s'exécute une seule fois, à l'appel de `load()`. Chaque appel à `placeActor`, `placePrefab` ou `placeGroup` enregistre seulement son spawn.
 - Les spawns enregistrés s'exécutent dans l'ordre des appels, au plus `chunkSize` par frame, dans la phase `engine:before-update`. Le moteur doit avancer pour que le chargement se termine.
+- Avec `chunkSize`, la pose est écrite quand l'entité spawne, avant sa factory.
 - `load()` est résolu quand la dernière entité est vivante. Jusque-là, `layout.refs` vaut `{}` et `layout.active` vaut `false`.
 - Un second `load()` pendant le chargement retourne la même promesse. Il ne spawne pas deux fois.
 - Sans `chunkSize`, rien ne change : une seule passe, même ordre des entités.

@@ -101,11 +101,14 @@ handle que `useActorPool()` a retourné.
 Les systèmes qui ont besoin de spawner ou relâcher des acteurs poolés reçoivent le pool via
 injection de dépendances — le pattern standard des paramètres `defineSystem` :
 
-```ts
+```ts check
 // systems/ShootingSystem.ts
 import { defineSystem, onUpdate } from '@gwenjs/core/system'
 import type { ActorPool } from '@gwenjs/core/actor'
-import type { BulletProps } from '../actors/BulletActor'
+
+type BulletProps = { speed: number }
+declare const triggerPressed: boolean
+declare const player: { x: number; y: number }
 
 export const ShootingSystem = defineSystem(
   'ShootingSystem',
@@ -113,7 +116,7 @@ export const ShootingSystem = defineSystem(
     onUpdate(() => {
       if (triggerPressed) {
         try {
-          bulletPool.acquire({ speed: 800, x: player.x, y: player.y })
+          bulletPool.acquire({ speed: 800 }, { at: [player.x, player.y] })
         } catch {
           // Pool épuisé — tir ignoré
         }
@@ -134,18 +137,26 @@ useSystem(ShootingSystem(bulletPool))  // pool injecté en argument
 Quand un acteur a besoin d'acquérir depuis un pool (ex. un acteur manager qui écoute des
 événements), passez le pool comme props de spawn :
 
-```ts
+```ts check
 // actors/ShooterManager.ts
 import { useHook } from '@gwenjs/core'
-import type { ActorPool } from '@gwenjs/core/actor'
-import type { BulletProps } from './BulletActor'
+import { defineActor, definePrefab, type ActorPool } from '@gwenjs/core/actor'
+
+declare module '@gwenjs/schema' {
+  interface GwenRuntimeHooks {
+    'player:shoot': (x: number, y: number) => void
+  }
+}
+
+type BulletProps = { speed: number }
+const ShooterManagerPrefab = definePrefab([])
 
 export const ShooterManagerActor = defineActor(
   ShooterManagerPrefab,
   (props: { bulletPool: ActorPool<BulletProps, void> }) => {
     useHook('player:shoot', (x, y) => {
       try {
-        props.bulletPool.acquire({ x, y, speed: 800 })
+        props.bulletPool.acquire({ speed: 800 }, { at: [x, y] })
       } catch {
         // Pool épuisé — tir ignoré
       }
@@ -169,19 +180,31 @@ onEnter(() => {
 
 Ajoutez `onRelease` et `onReset` à côté de vos hooks lifecycle existants :
 
-```ts
-import { defineActor, onStart, onDestroy, onRelease, onReset } from '@gwenjs/core/actor'
-import { onUpdate, useComponent } from '@gwenjs/core/system'
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, onDestroy, onRelease, onReset, onStart, useEntityId } from '@gwenjs/core/actor'
+import { onUpdate } from '@gwenjs/core/system'
 
-export const BulletActor = defineActor(BulletPrefab, (props: BulletProps) => {
+const Velocity = defineComponent({ name: 'BulletVelocity', schema: { vx: Types.f32, vy: Types.f32 } })
+declare const sounds: { stop(id: bigint): void }
+
+// `init` s'exécute à chaque acquire : il écrit les données de ce tir. L'emplacement donne la pose.
+const BulletPrefab = definePrefab([{ def: Velocity, defaults: { vx: 0, vy: 0 } }], {
+  init: (p: { speed: number; direction: number }, set) => {
+    set(Velocity, { vx: p.speed * Math.cos(p.direction), vy: p.speed * Math.sin(p.direction) })
+  },
+})
+
+export const BulletActor = defineActor(BulletPrefab, () => {
   const id = useEntityId()
-  const position = useComponent(Position)
-  const velocity = useComponent(Velocity)
+  let age = 0
 
   onStart(() => {
-    // Appelé une fois au premier spawn — état initial
-    position.x = props.x
-    velocity.vx = props.speed * Math.cos(props.direction)
+    // Appelé une fois au premier spawn
+  })
+
+  onUpdate((dt) => {
+    age += dt
   })
 
   onRelease(() => {
@@ -189,12 +212,10 @@ export const BulletActor = defineActor(BulletPrefab, (props: BulletProps) => {
     sounds.stop(id)
   })
 
-  onReset((newProps: BulletProps) => {
-    // Appelé à chaque réutilisation — reset avec les nouvelles props.
-    // Les defaults du composant, puis ceux du prefab, sont déjà réécrits dans les composants existants.
-    // Un composant du prefab retiré pendant la vie précédente n'est pas rajouté.
-    position.x = newProps.x
-    velocity.vx = newProps.speed * Math.cos(newProps.direction)
+  onReset(() => {
+    // Appelé à chaque réutilisation, après l'écriture des lignes et de la pose.
+    // La factory ne se relance pas : remettez ses variables à zéro ici.
+    age = 0
   })
 
   onDestroy(() => {
@@ -210,9 +231,22 @@ export const BulletActor = defineActor(BulletPrefab, (props: BulletProps) => {
 | `onReset` | Chaque `pool.acquire(props)` sur un slot réutilisé |
 | `onDestroy` | `pool.destroyAll()` ou arrêt du moteur |
 
-Après une réutilisation, les lignes du prefab que le slot porte encore (défauts des composants, défauts du prefab, puis `init`) et la pose (`set.at`, sous l'emplacement) sont celles d'un spawn neuf avec les mêmes props et le même emplacement, et l'échelle 2D est celle de l'emplacement, sinon 1. Une exception : un champ sans défaut, sur un composant que `init` n'écrit pas, garde sa dernière valeur. Un composant du prefab retiré pendant la vie précédente reste absent. Sans `set.at` et sans emplacement, la pose reste.
+Une réutilisation suit quatre règles. Les lignes, la pose et l'échelle 2D sont alors celles d'un spawn neuf avec les mêmes props et le même emplacement :
 
-Si `init` écrit un composant retiré, `acquire()` lève [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/fr/api/errors#core-prefab-set-unknown-component) avant toute écriture : aucun callback ne s'exécute, `stats()` ne change pas et le slot reste disponible. Le slot est gardé : le prochain `acquire()` dont `init` écrit ce composant lève de nouveau.
+1. `init` s'exécute de nouveau.
+2. Les lignes du prefab que le slot porte encore sont réinitialisées : défauts des composants, défauts du prefab, puis `init`.
+3. `onReset` voit la nouvelle pose : celle de `set.at`, sous l'emplacement.
+4. L'échelle locale 2D vaut 1, ou celle de l'emplacement.
+
+Trois exceptions :
+
+- Un champ sans défaut, sur un composant que `init` n'écrit pas, garde sa dernière valeur.
+- Un composant du prefab retiré pendant la vie précédente reste absent.
+- Sans `set.at` et sans emplacement, la pose reste.
+
+La pose vient de l'emplacement, les autres données d'`init`. Gardez `onReset` pour ce que ni l'un ni l'autre ne fait.
+
+Si `init` écrit un composant retiré, `acquire()` lève [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/fr/api/errors#core-prefab-set-unknown-component) avant toute écriture : aucun callback ne s'exécute, `stats()` ne change pas et le slot reste disponible. Le slot est gardé : le prochain `acquire()` dont `init` écrit ce composant lève de nouveau. Dans un pool, ne retirez pas les composants du prefab d'un acteur du pool, ou écrivez ce composant dans `onReset` après l'avoir rajouté.
 
 Si un callback `onReset` ou `onEnable` lève une erreur pendant `acquire()`, `onDisable` puis `onRelease` s'exécutent pour défaire ce que l'acquire avait commencé, le slot retourne au pool dormant et disponible, et `acquire()` relance l'erreur d'origine. `stats()` ne change pas et `pool:acquire` ne se déclenche pas.
 
@@ -226,35 +260,40 @@ Un acteur actif d'un pool détruit ailleurs (un `despawn`, un scope détruit) li
 
 ## Données de spawn sans déchet
 
-Donnez à un acteur de pool ses données de spawn avec l'`init` de son prefab. `init` s'exécute à chaque `acquire()`, pour un acteur neuf ou réutilisé. Avec [`set.row`](/fr/essentials/prefabs#ecrire-une-ligne-en-place-avec-set-row), `init` écrit la ligne en place et ne construit aucun objet de patch. Gardez un seul objet de props et changez ses champs avant chaque `acquire()`. Lisez les données dans les composants, pas dans `props` : l'objet change au tir suivant.
+Donnez à un acteur de pool ses données de spawn avec l'`init` de son prefab. `init` s'exécute à chaque `acquire()`, pour un acteur neuf ou réutilisé. Avec [`set.row`](/fr/essentials/prefabs#ecrire-une-ligne-en-place-avec-set-row), `init` écrit la ligne en place et ne construit aucun objet de patch. Donnez sa pose avec un [emplacement](#acquerir-a-un-emplacement). Gardez un seul objet de props et un seul emplacement, et changez leurs champs avant chaque `acquire()`. Lisez les données dans les composants, pas dans `props` : l'objet change au tir suivant.
 
 ```ts check
 import { defineComponent, Types } from '@gwenjs/core'
 import { defineActor, defineActorPool, definePrefab, type ActorPool } from '@gwenjs/core/actor'
 
-const Position = defineComponent({ name: 'PoolShotPosition', schema: { x: Types.f32, y: Types.f32 } })
+const Shot = defineComponent({ name: 'PoolShotData', schema: { speed: Types.f32, damage: Types.f32 } })
 
-const ShotPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }], {
-  init: (p: { x: number; y: number }, set) => {
-    const row = set.row(Position)
-    row.x = p.x
-    row.y = p.y
+type ShotProps = { speed: number; damage: number }
+
+const ShotPrefab = definePrefab([Shot], {
+  init: (p: ShotProps, set) => {
+    const row = set.row(Shot)
+    row.speed = p.speed
+    row.damage = p.damage
   },
 })
 
 export const ShotPool = defineActorPool(defineActor(ShotPrefab, () => {}), { size: 200 })
 
-// Un seul objet de props, réutilisé à chaque tir.
-const shot = { x: 0, y: 0 }
+// Un seul objet de props et un seul emplacement, réutilisés à chaque tir.
+const shot = { speed: 800, damage: 1 }
+const at: [number, number] = [0, 0]
+const place = { at }
 
-export function fire(pool: ActorPool<{ x: number; y: number }, void>, x: number, y: number) {
-  shot.x = x
-  shot.y = y
-  return pool.acquire(shot)
+export function fire(pool: ActorPool<ShotProps, void>, x: number, y: number, damage: number) {
+  shot.damage = damage
+  place.at[0] = x
+  place.at[1] = y
+  return pool.acquire(shot, place)
 }
 ```
 
-Le contrôle d'allocation mesure un acteur sans callback, avec des champs numériques et un objet de props réutilisé. Avec `set.row`, un acteur réutilisé n'ajoute aucun octet. Un littéral de patch dans `init` (`set(Position, { x: p.x })`) alloue pour chaque acteur. La frame du moteur alloue encore une petite quantité fixe, avec ou sans pool.
+Le contrôle d'allocation mesure un acteur sans callback, avec des champs numériques et un objet de props réutilisé. Avec `set.row`, un acteur réutilisé n'ajoute aucun octet. Un littéral de patch dans `init` (`set(Position, { x: p.x })`) alloue pour chaque acteur. La frame du moteur alloue encore une petite quantité fixe, avec ou sans pool. Le contrôle mesure `set.row` et l'emplacement séparément.
 
 ## Se relâcher soi-même depuis l'acteur
 
@@ -322,19 +361,28 @@ Le contrôle d'allocation mesure un objet d'emplacement réutilisé qui ne porte
 
 Un corps créé par un composable physique (`useDynamicBody`, `useKinematicBody`,
 `useStaticBody`) suit le pool tout seul. Une libération sort le corps de la simulation. Une
-acquisition le remet à la pose du transform de l'acteur, après `onReset`, au repos. Écrivez la
-nouvelle pose dans `onReset` ; aucun code physique :
+acquisition le remet après `onReset`, à la pose du transform de l'acteur. N'écrivez aucun code
+physique.
 
-```ts
-export const EnemyActor = defineActor(EnemyPrefab, (props: EnemyProps) => {
-  const transform = useTransform()
-  transform.setPosition(props.x, props.y)
+Un corps démarre à l'emplacement de l'`acquire()`, au repos. Trois exceptions :
+
+- `initialPosition` du corps remplace la position et la rotation de l'emplacement.
+- `initialRotation` du corps remplace la rotation de l'emplacement.
+- Un corps dynamique 3D démarre avec ses options de vitesse initiale, quand il en a.
+
+```ts check
+import { defineActor, defineActorPool, definePrefab, type ActorPool } from '@gwenjs/core/actor'
+import { useDynamicBody } from '@gwenjs/physics2d'
+
+const EnemyActor = defineActor(definePrefab([]), () => {
   useDynamicBody()
-
-  onReset((next: EnemyProps) => {
-    transform.setPosition(next.x, next.y) // le corps repart d'ici, au repos
-  })
 })
+
+export const EnemyPool = defineActorPool(EnemyActor, { size: 50 })
+
+export function spawnEnemy(pool: ActorPool<void, void>, x: number, y: number) {
+  return pool.acquire({ at: [x, y] }) // le corps démarre ici, au repos
+}
 ```
 
 ## Statistiques et monitoring
@@ -357,17 +405,19 @@ puis réglez `size` sur `peakActive + 20%` de marge de sécurité.
 
 Deux niveaux de précision selon le besoin :
 
-```ts
+```ts check
 import type { ActorPool } from '@gwenjs/core/actor'
 
+type BulletProps = { speed: number }
+
 // Pool quelconque — quand les props concrètes n'ont pas d'importance
-function logStats(pool: ActorPool) {
+function logStats(pool: Pick<ActorPool<unknown, unknown>, 'stats'>) {
   console.log(pool.stats())
 }
 
 // Pool typé — quand tu appelles acquire() avec des props spécifiques
-function spawnBullet(pool: ActorPool<BulletProps>) {
-  pool.acquire({ speed: 800, x: 0, y: 0 })
+function spawnBullet(pool: ActorPool<BulletProps, void>) {
+  pool.acquire({ speed: 800 }, { at: [0, 0] })
 }
 ```
 
@@ -401,9 +451,14 @@ bulletPool.hooks.hook('pool:release',  ({ id }) => analytics.track('bullet-relea
 Quand `acquire()` est appelé et tous les slots sont actifs, une `PoolExhaustedError` est levée.
 Le logger du moteur émet aussi un message de niveau `error`. Gérez-le avec un `try/catch` :
 
-```ts
+```ts check
+import { PoolExhaustedError, type ActorPool } from '@gwenjs/core/actor'
+
+declare const bulletPool: ActorPool<{ speed: number }, void>
+declare const player: { x: number; y: number }
+
 try {
-  bulletPool.acquire({ speed: 800, x: player.x, y: player.y })
+  bulletPool.acquire({ speed: 800 }, { at: [player.x, player.y] })
 } catch (e) {
   if (e instanceof PoolExhaustedError) {
     // Pool plein — ignorer ce spawn ou le mettre en file d'attente
