@@ -223,6 +223,23 @@ describe("definePrefab", () => {
     expect(doc).not.toContain("merged (shallow) with each component's declared defaults");
   });
 
+  it("PrefabHandle.spawn documents props and refusal", () => {
+    const source = readFileSync(
+      new URL("../../src/actor/runtime/use-actor.ts", import.meta.url),
+      "utf8",
+    );
+    const at = source.indexOf("  spawn(", source.indexOf("export interface PrefabHandle"));
+    const doc = source.slice(source.lastIndexOf("/**", at), at).replace(/\n\s*\* ?/g, " ");
+    const named = [
+      "`init` gets the props",
+      "CORE:SCENE_SPAWN_IN_FACTORY",
+      "CORE:ACTOR_SPAWN_AFTER_SCOPE_END",
+      "CORE:PREFAB_SET_UNKNOWN_COMPONENT",
+      "CORE:PREFAB_INIT_ASYNC",
+    ];
+    expect(named.filter((text) => !doc.includes(text))).toEqual([]);
+  });
+
   it("documents CORE:INVALID_COMPONENT_TYPE on a bad entry", () => {
     const file = new URL("../../src/actor/runtime/define-prefab.ts", import.meta.url);
     const source = readFileSync(file, "utf8");
