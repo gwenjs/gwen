@@ -10,7 +10,6 @@
  * handle.despawnAll();
  *
  * // Spawn prefab entities without actor behaviour:
- * // `BulletPrefab` has an `init` that takes `{ x, y }`:
  * const { spawn, despawn } = usePrefab(BulletPrefab);
  * const id = spawn({ x: 10, y: 20 });
  * ```
@@ -146,14 +145,10 @@ export interface ActorHandle<Props, PublicAPI> {
  * Handle returned by {@link usePrefab}.
  * Provides `spawn` / `despawn` helpers for a prefab-backed entity without actor behaviour.
  *
- * @template E - Components of the prefab.
+ * @template _E - Components of the prefab.
  * @template P - Props of the prefab `init`, `void` when it takes none.
  */
-export interface PrefabHandle<
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  E extends readonly ComponentDef[],
-  P = void,
-> {
+export interface PrefabHandle<_E extends readonly ComponentDef[], P = void> {
   /**
    * Create an entity with the components of the prefab, as an actor spawn does.
    *
