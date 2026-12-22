@@ -1,7 +1,4 @@
-/**
- * `usePrefab(P).spawn(props)` spawns like an actor: `init` gets the props, `set.at` places the
- * node, the scope of the handle owns the entity and a scene factory is refused. Real WASM.
- */
+/** `usePrefab(P).spawn(props)` spawns like an actor, and its scope owns the entity. Real WASM. */
 import { getCurrentScope } from "@gwenjs/kit";
 import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
@@ -17,34 +14,31 @@ import type { PrefabHandle } from "../../src/actor/index";
 import { actorTablesFor } from "../../src/actor/runtime/actor-context";
 import { defineSystem, useQuery } from "../../src/system/index";
 import { createRealEngine } from "./harness.js";
-import type { RealEngineHandle } from "./harness.js";
-
-const STEP = 1 / 60;
+import type { CreateRealEngineOptions, RealEngineHandle } from "./harness.js";
 
 const Pos = defineComponent({
   name: "P3UsePos",
   schema: { x: Types.f32, y: Types.f32 },
   defaults: { x: 0, y: 0 },
 });
-const Vel = defineComponent({
-  name: "P3UseVel",
-  schema: { x: Types.f32 },
-  defaults: { x: 0 },
-});
-const Marker = defineComponent({
-  name: "P3UseMarker",
-  schema: { v: Types.f32 },
-  defaults: { v: 0 },
-});
+const Vel = defineComponent({ name: "P3UseVel", schema: { x: Types.f32 } });
+const Marker = defineComponent({ name: "P3UseMarker", schema: { v: Types.f32 } });
 
 const Tile = definePrefab([Pos]);
 type TileHandle = PrefabHandle<readonly [typeof Pos]>;
 
 /** Boots a real engine, runs `body`, disposes the engine in `finally`. */
-async function withEngine<T>(body: (handle: RealEngineHandle) => Promise<T>): Promise<T> {
-  const handle = await createRealEngine({ variant: "light", maxEntities: 256 });
+async function withEngine<T>(
+  body: (handle: RealEngineHandle) => Promise<T>,
+  logger?: CreateRealEngineOptions["logger"],
+): Promise<T> {
+  const handle = await createRealEngine({
+    variant: "light",
+    maxEntities: 256,
+    ...(logger && { logger }),
+  });
   try {
-    await handle.advance(0, STEP);
+    await handle.advance(0, 1 / 60);
     return await body(handle);
   } finally {
     await handle.dispose();
@@ -52,7 +46,7 @@ async function withEngine<T>(body: (handle: RealEngineHandle) => Promise<T>): Pr
 }
 
 /** Starts `scene` and returns a function that leaves it for an empty scene. */
-async function enter(handle: RealEngineHandle, scene: SceneFactory): Promise<() => Promise<void>> {
+async function enter(handle: RealEngineHandle, scene: SceneFactory): Promise<() => unknown> {
   const out = `${scene.sceneName}Out`;
   const Out = defineScene(out, () => {});
   await startScenes(
@@ -65,9 +59,7 @@ async function enter(handle: RealEngineHandle, scene: SceneFactory): Promise<() 
   );
   const nav = handle.engine.tryInject("scenes");
   if (nav === undefined) throw new Error("no navigator");
-  return async () => {
-    await nav.replace(out, {});
-  };
+  return () => nav.replace(out, {});
 }
 
 /** A system scope of `handle`, so a test can dispose a scope at the point it chooses. */
@@ -88,7 +80,6 @@ async function systemScope<T>(
   return first;
 }
 
-/** What `run` returned, or the thrown error as text, so that a test can assert it. */
 function outcome<T>(run: () => T): T | string {
   try {
     return run();
@@ -97,7 +88,6 @@ function outcome<T>(run: () => T): T | string {
   }
 }
 
-/** The 2D node of `id` in the transform store: `none` when it has no node. */
 function node(handle: RealEngineHandle, id: EntityId): string {
   const wasm = handle.bridge.engine();
   const idx = entityIndex(id);
@@ -155,6 +145,33 @@ describe("usePrefab spawn", () => {
       expect({ pos: engine.getComponent(id, Pos), vel: engine.getComponent(id, Vel) }).toEqual({
         pos: { x: 5, y: 0 },
         vel: { x: 7 },
+      });
+    }));
+
+  it("spawn in a scene factory is refused", () =>
+    withEngine(async (handle) => {
+      const { engine } = handle;
+      let inits = 0;
+      const Counted = definePrefab([Pos], {
+        init: (p: { x: number }, set) => {
+          inits += 1;
+          set(Pos, { x: p.x });
+        },
+      });
+      let code: unknown = "no throw";
+      const Room = defineScene("P3UsePrefabFactory", () => {
+        const tile = usePrefab(Counted);
+        try {
+          tile.spawn({ x: 1 });
+        } catch (error) {
+          code = error instanceof GwenError ? error.code : String(error);
+        }
+      });
+      await enter(handle, Room);
+      expect({ code, entities: engine.getStats().entityCount, inits }).toEqual({
+        code: "CORE:SCENE_SPAWN_IN_FACTORY",
+        entities: 0,
+        inits: 0,
       });
     }));
 });
@@ -222,51 +239,40 @@ describe("usePrefab ownership", () => {
     }),
   );
 
-  it("a despawned id is not destroyed again", async () => {
+  it("a despawned id is not destroyed again", () => {
     const logged: string[] = [];
-    const real = await createRealEngine({
-      variant: "light",
-      maxEntities: 256,
-      logger: {
-        providers: [
-          {
-            handle: (entry) => {
-              if (entry.level === "error") logged.push(entry.message);
-            },
-          },
-        ],
-      },
-    });
-    const events: GwenErrorPayload[] = [];
-    const off = real.engine.errors.on((event) => events.push(event));
-    try {
-      await real.advance(0, STEP);
-      const handles: TileHandle[] = [];
-      const ids: EntityId[] = [];
-      const Room = defineScene("P3UsePrefabDespawn", () => {
-        const tile = usePrefab(Tile);
-        handles.push(tile);
-        onEnter(() => {
-          ids.push(tile.spawn(), tile.spawn(), tile.spawn());
+    return withEngine(
+      async (handle) => {
+        const { engine } = handle;
+        const events: GwenErrorPayload[] = [];
+        engine.errors.on((event) => events.push(event));
+        const handles: TileHandle[] = [];
+        const ids: EntityId[] = [];
+        const Room = defineScene("P3UsePrefabDespawn", () => {
+          const tile = usePrefab(Tile);
+          handles.push(tile);
+          onEnter(() => {
+            ids.push(tile.spawn(), tile.spawn(), tile.spawn());
+          });
         });
-      });
-      const leave = await enter(real, Room);
-      const [gone, ...kept] = ids;
-      if (gone === undefined) throw new Error("the scene spawned nothing");
-      handles[0]?.despawn(gone);
-      const reuser = real.engine.createEntity();
-      await leave();
-      expect({
-        sameSlot: entityIndex(reuser) === entityIndex(gone),
-        reuser: real.engine.isAlive(reuser),
-        kept: alive(real, kept),
-        logged,
-        events: events.length,
-      }).toEqual({ sameSlot: true, reuser: true, kept: [false, false], logged: [], events: 0 });
-    } finally {
-      off();
-      await real.dispose();
-    }
+        const leave = await enter(handle, Room);
+        const [gone, ...kept] = ids;
+        if (gone === undefined) throw new Error("the scene spawned nothing");
+        handles[0]?.despawn(gone);
+        const reuser = engine.createEntity();
+        await leave();
+        expect({
+          sameSlot: entityIndex(reuser) === entityIndex(gone),
+          reuser: engine.isAlive(reuser),
+          kept: alive(handle, kept),
+          logged,
+          events: events.length,
+        }).toEqual({ sameSlot: true, reuser: true, kept: [false, false], logged: [], events: 0 });
+      },
+      {
+        providers: [{ handle: (e) => (e.level === "error" ? logged.push(e.message) : undefined) }],
+      },
+    );
   });
 
   it("disposal spares the other engine", () =>
@@ -313,34 +319,5 @@ describe("usePrefab ownership", () => {
         inside: alive(handle, insideIds).filter(Boolean).length,
         total: engine.getStats().entityCount,
       }).toEqual({ after: 0, inside: 0, total: 1 });
-    }));
-});
-
-describe("usePrefab spawn in a scene factory", () => {
-  it("spawn in a scene factory is refused", () =>
-    withEngine(async (handle) => {
-      const { engine } = handle;
-      let inits = 0;
-      const Counted = definePrefab([Pos], {
-        init: (p: { x: number }, set) => {
-          inits += 1;
-          set(Pos, { x: p.x });
-        },
-      });
-      let code: unknown = "no throw";
-      const Room = defineScene("P3UsePrefabFactory", () => {
-        const tile = usePrefab(Counted);
-        try {
-          tile.spawn({ x: 1 });
-        } catch (error) {
-          code = error instanceof GwenError ? error.code : String(error);
-        }
-      });
-      await enter(handle, Room);
-      expect({ code, entities: engine.getStats().entityCount, inits }).toEqual({
-        code: "CORE:SCENE_SPAWN_IN_FACTORY",
-        entities: 0,
-        inits: 0,
-      });
     }));
 });
