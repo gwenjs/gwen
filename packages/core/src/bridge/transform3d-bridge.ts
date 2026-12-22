@@ -20,6 +20,7 @@ export interface Transform3DBridge {
   readonly transform3dSetPosition: Op<"transform3d_set_position">;
   readonly transform3dSetRotation: Op<"transform3d_set_rotation">;
   readonly transform3dSetScale: Op<"transform3d_set_scale">;
+  readonly transform3dSetParent: Op<"transform3d_set_parent">;
   readonly transform3dMarkTeleport: Op<"transform3d_mark_teleport">;
 }
 
@@ -35,6 +36,7 @@ function makeView(raw: Partial<WasmEngine>): Transform3DBridge {
     transform3dSetRotation: (index, qx, qy, qz, qw) =>
       raw.transform3d_set_rotation?.(index, qx, qy, qz, qw),
     transform3dSetScale: (index, sx, sy, sz) => raw.transform3d_set_scale?.(index, sx, sy, sz),
+    transform3dSetParent: (child, parent) => raw.transform3d_set_parent?.(child, parent),
     transform3dMarkTeleport: (index) => raw.transform3d_mark_teleport?.(index),
   };
 }

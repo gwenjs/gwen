@@ -51,8 +51,8 @@ export interface PrefabSetter<D extends ComponentDef> {
   /**
    * Start position and rotation (unit quaternion, identity by default) of an actor spawn on a 3D
    * engine: its 3D transform is written before the factory runs. Of `at` and `at3d`, the last
-   * call wins. It throws `CORE:SPAWN_POSE_3D_UNAVAILABLE` on a physics2d engine, and for now in
-   * a pool reuse or a hot swap.
+   * call wins. A place of the actor (`placeActor`, `useChildren().add`) beats it field by field.
+   * It throws `CORE:SPAWN_POSE_3D_UNAVAILABLE` on a physics2d engine.
    */
   at3d(x: number, y: number, z: number, rotation?: Rotation3D): void;
 }

@@ -153,7 +153,7 @@ function makeRun(): InitRun {
  * Run the `init` of `prefab` with `props`. Returns `null` for a prefab with no `init`.
  * Nothing exists yet: a throw creates nothing. A returned run holds its depth: the caller calls
  * `releaseRun` once the rows are written. `set.at3d` throws unless `engine` is given and has a 3D
- * transform: a pool reuse and a hot swap give none yet.
+ * transform: a physics2d engine has none.
  *
  * @throws {GwenError} `CORE:PREFAB_SET_UNKNOWN_COMPONENT` when `set` gets a component the prefab
  *   does not hold; `CORE:PREFAB_INIT_ASYNC` when `init` returns a promise (dev) or `set` is called
@@ -276,7 +276,7 @@ export function addGainedComponents(
       const entry = uncheckedAt(prefab.components, i);
       if (engine.hasComponent(entityId, entry.def)) continue;
       // `init` runs once, and only when a component was gained.
-      if (run === undefined) run = runInit(prefab, props, owner);
+      if (run === undefined) run = runInit(prefab, props, owner, engine);
       engine.addComponent(entityId, entry.def, rowFor(engine, run, entry));
     }
   } finally {

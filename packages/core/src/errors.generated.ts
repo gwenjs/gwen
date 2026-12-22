@@ -17,7 +17,7 @@ export const SpawnErrorCodes = {
   PREFAB_SET_UNKNOWN_COMPONENT: "CORE:PREFAB_SET_UNKNOWN_COMPONENT",
   /** A prefab `init` returned a promise (dev builds), or its `set` was called after `init` returned (all builds). `init` runs before the entity exists and must be synchronous. Nothing is created for the promise case. */
   PREFAB_INIT_ASYNC: "CORE:PREFAB_INIT_ASYNC",
-  /** A prefab `init` called `set.at3d(x, y, z)` where no 3D pose can be written: on a `physics2d` engine, which has no 3D transform, or, for now, in a pool reuse or a hot swap on any engine (the message names `physics2d` there too). `init` throws: a spawn creates nothing, a pool reuse writes nothing and keeps the slot, a hot swap does not add the gained component. */
+  /** A prefab `init` called `set.at3d(x, y, z)` on a `physics2d` engine, which has no 3D transform. `init` throws: nothing it set is written. */
   SPAWN_POSE_3D_UNAVAILABLE: "CORE:SPAWN_POSE_3D_UNAVAILABLE",
 } as const;
 

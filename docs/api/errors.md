@@ -250,7 +250,7 @@ Cause. A prefab `init` returned a promise (dev builds), or its `set` was called 
 
 ### CORE:SPAWN_POSE_3D_UNAVAILABLE {#core-spawn-pose-3d-unavailable}
 
-Cause. A prefab `init` called `set.at3d(x, y, z)` where no 3D pose can be written: on a `physics2d` engine, which has no 3D transform, or, for now, in a pool reuse or a hot swap on any engine (the message names `physics2d` there too). `init` throws: a spawn creates nothing, a pool reuse writes nothing and keeps the slot, a hot swap does not add the gained component. Fix. Use `set.at(x, y, rotation)` on a 2D engine. In a pooled actor, do not call `set.at3d`: set the position with `useTransform3D()` in the factory and in `onReset`. After a hot swap, reload the page.
+Cause. A prefab `init` called `set.at3d(x, y, z)` on a `physics2d` engine, which has no 3D transform. `init` throws: nothing it set is written. Fix. Use `set.at(x, y, rotation)` on a 2D engine.
 
 ### CORE:ACTOR_SPAWN_AFTER_SCOPE_END {#core-actor-spawn-after-scope-end}
 

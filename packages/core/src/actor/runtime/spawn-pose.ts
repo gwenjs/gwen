@@ -1,8 +1,8 @@
 /**
  * @file Writes the spawn pose of an entity, after its rows and before the actor factory: `set.at3d`
- * of `init` through the 3D writer the run holds, then the 2D transform of the place of
- * `placeActor` / `useChildren().add`, else of `set.at`. The build flag `PREFAB_INIT` turns the
- * pose of `init` off, not the place.
+ * of `init` and the place over it through the 3D writer the run holds, else the 2D transform of
+ * the place of `placeActor` / `useChildren().add`, else of `set.at`. The build flag `PREFAB_INIT`
+ * turns the pose of `init` off, not the place.
  */
 
 import type { GwenPluginEngine, SpawnPlace } from "@gwenjs/schema";
@@ -25,8 +25,13 @@ export type PoseEngine = GwenPluginEngine &
   GwenEngineStatsFacet &
   Pick<GwenEngineEcsFacet, "getPlacementBridge">;
 
-/** Writes the pose of `set.at3d` on the entity at `idx`. */
-export type Pose3DWriter = (engine: PoseEngine, idx: number, pose: SpawnPose) => void;
+/** Writes the pose of `set.at3d` on the entity `id`, each field of `place` over it. */
+export type Pose3DWriter = (
+  engine: PoseEngine,
+  id: EntityId,
+  pose: SpawnPose,
+  place?: SpawnPlace,
+) => void;
 
 /** The pose of one `init` run. */
 export interface SpawnPose {
@@ -73,8 +78,9 @@ function deferNode(engine: PoseEngine, idx: number, x: number, y: number, rotati
  * create.
  *
  * @param reuse - `id` is a live entity taken again, as a pool does: the write is immediate.
- * @param place - `at` and `rotation` beat `set.at`, field by field; `scale` and `parent` are its
- *   own. The `x`, `y` of `set.at3d` never reach the 2D transform.
+ * @param place - `at` and `rotation` beat the pose of `init`, field by field; `scale` and `parent`
+ *   are its own. With `set.at3d` it goes to the 3D node, and the entity gets no 2D node.
+ * @throws {GwenError} `CORE:INVALID_PARENT` when the parent of `place` cannot take the entity.
  */
 export function writeSpawnPose(
   engine: PoseEngine,
@@ -84,7 +90,8 @@ export function writeSpawnPose(
   place?: SpawnPlace,
 ): void {
   if (PREFAB_INIT && run !== null && run.pose === 3) {
-    run.write3d?.(engine, entityIndex(id), run);
+    run.write3d?.(engine, id, run, place);
+    return;
   }
   if (place !== undefined) {
     // With `PREFAB_INIT` off there is no run, and the place stands alone.
