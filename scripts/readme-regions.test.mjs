@@ -118,7 +118,7 @@ const CORE_HAND_LINES = [
     "`PrefabEntries` — One prefab slot per component. `definePrefab` also accepts a bare component or a prefab in that list.",
     "after",
   ],
-  ["./actor", "`PrefabOverrides` — Flat field bag merged into every component at spawn.", "after"],
+  ["./actor", "`PrefabOptions` — The `name` and `init` of `definePrefab`.", "after"],
   [
     "./bridge",
     "`defineWasmSurface` takes a plugin-declared `Exports` interface, an `id` and a `codePrefix`. `useWasmSurface` binds that `WasmSurfaceSpec` to the current engine. `WasmSurfaceHandle.exports` is the live glue, typed as `Exports`. Call `requireExports()` in setup. It throws `CORE:WASM_EXPORT_MISSING` when a declared name is absent. `memory`, `allocSharedBuffer` and `freeSharedBuffer` delegate to the engine bridge.",

@@ -858,7 +858,7 @@ const check: <Props, API>(
 ) => PlaceHandle<API> = placeActor;
 ```
 
-**Description.** Spawns an actor from inside a `defineLayout()` factory and returns a handle to it. With `useLayout({ chunkSize })` the spawn is recorded and runs later; read the handle after `load()` resolves.
+**Description.** Spawns an actor from inside a `defineLayout()` factory and returns a handle to it. With `useLayout({ chunkSize })` the spawn is recorded and runs later; read the handle after `load()` resolves. The pose is written before the actor factory. An explicit `at` or `rotation` wins over `set.at`, field by field. Without them, `set.at` stands. `useChildren().add(ActorDef, options)` follows the same rule.
 
 **Parameters:**
 | Param | Type | Description |
@@ -893,7 +893,6 @@ import {
   placePrefab,
   type PlaceHandle,
   type PrefabDefinition,
-  type PrefabOverrides,
 } from "@gwenjs/core/actor";
 import type { ComponentDef } from "@gwenjs/core/system";
 
@@ -906,13 +905,13 @@ interface PlaceOptions<Props> {
   props?: Props;
 }
 
-const check: <E extends readonly ComponentDef[]>(
-  prefabDef: PrefabDefinition<E>,
-  options?: PlaceOptions<PrefabOverrides<E>>,
+const check: <E extends readonly ComponentDef[], P>(
+  prefabDef: PrefabDefinition<E, P>,
+  options?: PlaceOptions<NoInfer<P>>,
 ) => PlaceHandle<void> = placePrefab;
 ```
 
-**Description.** Spawns a prefab entity from inside a `defineLayout()` factory. `options.props` overrides the prefab's component values.
+**Description.** Spawns a prefab entity from inside a `defineLayout()` factory. It runs the prefab's `init` with `options.props` before the entity exists, so `props` has the type `init` takes. A prefab without `init` takes no `props` and gets its defaults. The pose is written after the rows. An explicit `at` or `rotation` wins over `set.at`, field by field. Without them, `set.at` stands. With neither, the entity is at `0, 0`. A spawn that fails leaves no entity.
 
 **Returns:** `PlaceHandle<void>` — `api` is `void` for a prefab.
 
@@ -963,7 +962,7 @@ const check: (
 ) => PrefabDefinition<readonly [ComponentDef], void> = definePrefab;
 ```
 
-**Description.** Defines a reusable entity template (prefab) with predefined components and default values. Each entry is a bare component, a `{ def, defaults }` slot, or another prefab. With `options.init`, a spawn by an actor or by `usePrefab(P).spawn(props)` runs `init(props, set)` before the entity exists: `set(Component, patch)` replaces fields of that component's row, a field it does not write keeps its default. `set.row(Component)` returns that row, filled with the defaults, to write in place. Do not keep the row after `init` returns. The factory and `onStart` read the values `init` wrote. `init` is synchronous. `set.at(x, y, rotation = 0)` gives that spawn its 2D start position, rotation in radians: the transform is written after the rows and before the factory. The last call wins, and with no call nothing is written. `set.at3d(x, y, z, rotation?)` gives a 3D start pose instead, with a unit quaternion as rotation (identity by default), and of `set.at` and `set.at3d` the last call wins. A prefab built on other prefabs runs the `init` of each base first, in list order (a base reached twice runs once), then its own. Its props must include the props of its bases. `placePrefab` does not run `init`, so no `set.at` applies: it writes `options.props` over the defaults. `usePrefab` takes no field overrides; an actor spawn names the actor in the messages of `init`, `usePrefab` names the prefab.
+**Description.** Defines a reusable entity template (prefab) with predefined components and default values. Each entry is a bare component, a `{ def, defaults }` slot, or another prefab. With `options.init`, a spawn by an actor, by `usePrefab(P).spawn(props)` or by `placePrefab` runs `init(props, set)` before the entity exists: `set(Component, patch)` replaces fields of that component's row, a field it does not write keeps its default. `set.row(Component)` returns that row, filled with the defaults, to write in place. Do not keep the row after `init` returns. The factory and `onStart` read the values `init` wrote. `init` is synchronous. `set.at(x, y, rotation = 0)` gives that spawn its 2D start position, rotation in radians: the transform is written after the rows and before the factory. The last call wins, and with no call nothing is written. `set.at3d(x, y, z, rotation?)` gives a 3D start pose instead, with a unit quaternion as rotation (identity by default), and of `set.at` and `set.at3d` the last call wins. A prefab built on other prefabs runs the `init` of each base first, in list order (a base reached twice runs once), then its own. Its props must include the props of its bases. `placePrefab` runs `init` with `options.props`. `usePrefab` takes no field overrides; an actor spawn names the actor in the messages of `init`, `usePrefab` and `placePrefab` name the prefab.
 
 **Parameters:**
 | Param | Type | Description |

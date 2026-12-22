@@ -24,12 +24,13 @@
 
 import { useEngine } from "../../engine/engine-local";
 import type { PlaceHandle, ActorDefinition } from "./types";
-import type { PrefabDefinition, PrefabOverrides } from "./define-prefab";
+import type { PrefabDefinition } from "./define-prefab";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import type { EntityId } from "../../engine/engine-api";
 import { entityIndex } from "../../engine/engine-api";
 import { hasPlacer, spawnActorAt } from "./spawn-tuple";
 import { _applyTransformOpts } from "./place-write";
+import { spawnPrefabEntity } from "./prefab-init";
 import { pendingSafeApi } from "./instance-api";
 import type { PlacementBridge } from "../../engine/engine-types";
 import { afterPendingEntityOps } from "../../engine/engine-entities";
@@ -284,9 +285,15 @@ export function placeActor<Props, API>(
 // ─── placePrefab ──────────────────────────────────────────────────────────────
 
 /**
- * Spawn a prefab entity with optional value overrides.
+ * Spawn a prefab entity. `init` of the prefab gets `props` and writes the rows before the entity
+ * exists. A prefab without `init` takes no `props` and gets its defaults.
+ *
+ * The pose is written after the rows. `at` and `rotation` beat the `set.at` pose of `init`, field
+ * by field; a field with neither is 0. A spawn that fails leaves no entity.
  *
  * @throws {GwenContextError} `CORE:OUTSIDE_LAYOUT_CONTEXT` if called outside a `defineLayout()` factory.
+ * @throws {GwenError} `CORE:PREFAB_SET_UNKNOWN_COMPONENT`, `CORE:PREFAB_INIT_ASYNC` or
+ *   `CORE:SPAWN_POSE_3D_UNAVAILABLE` from `init`. The error of `init` itself goes on unchanged.
  * @example
  * ```typescript
  * const MyLayout = defineLayout(() => {
@@ -295,9 +302,9 @@ export function placeActor<Props, API>(
  * })
  * ```
  */
-export function placePrefab<E extends readonly ComponentDef[]>(
-  prefabDef: PrefabDefinition<E>,
-  options: PlaceOptions<PrefabOverrides<E>> = {},
+export function placePrefab<E extends readonly ComponentDef[], P>(
+  prefabDef: PrefabDefinition<E, P>,
+  options: PlaceOptions<NoInfer<P>> = {},
 ): PlaceHandle<void> {
   if (!_isInLayoutContext()) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_LAYOUT_CONTEXT, "placePrefab");
@@ -305,15 +312,11 @@ export function placePrefab<E extends readonly ComponentDef[]>(
 
   const engine = useEngine();
   return _place<void>("placePrefab", (register) => {
-    const bridge = engine.getPlacementBridge();
-    const entityId = engine.createEntity();
+    const { props } = options;
+    const name = prefabDef.__prefabName__;
+    const entityId = spawnPrefabEntity(engine, prefabDef, props, name, options);
     register(entityId);
-
-    for (const entry of prefabDef.components) {
-      engine.addComponent(entityId, entry.def, { ...entry.defaults, ...options.props });
-    }
-
-    _applyTransformOpts(engine, bridge, entityId, options);
+    const bridge = engine.getPlacementBridge();
 
     return {
       entityId,

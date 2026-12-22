@@ -14,7 +14,7 @@ import type { ScopedHookable } from "../../hooks/scoped-hookable";
 import type { ComponentDef } from "../../system/runtime/define-system";
 
 // Prefab types live in core — re-exported here for convenience
-export type { PrefabDefinition, PrefabEntries, PrefabOverrides } from "./define-prefab";
+export type { PrefabDefinition, PrefabEntries } from "./define-prefab";
 // ─── Actor ────────────────────────────────────────────────────────────────────
 
 /**
