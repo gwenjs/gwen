@@ -210,6 +210,10 @@ export const BulletActor = defineActor(BulletPrefab, (props: BulletProps) => {
 | `onReset` | Chaque `pool.acquire(props)` sur un slot réutilisé |
 | `onDestroy` | `pool.destroyAll()` ou arrêt du moteur |
 
+Après une réutilisation, les lignes du prefab que le slot porte encore (défauts des composants, défauts du prefab, puis `init`) et la pose de `set.at` sont celles d'un spawn neuf avec les mêmes props, et l'échelle 2D vaut 1. Un composant du prefab retiré pendant la vie précédente reste absent. Sans `set.at`, la pose reste.
+
+Si `init` écrit un composant retiré, `acquire()` lève [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/fr/api/errors#core-prefab-set-unknown-component) avant toute écriture : aucun callback ne s'exécute, `stats()` ne change pas et le slot reste disponible. Le slot est gardé : le prochain `acquire()` dont `init` écrit ce composant lève de nouveau.
+
 Si un callback `onReset` ou `onEnable` lève une erreur pendant `acquire()`, `onDisable` puis `onRelease` s'exécutent pour défaire ce que l'acquire avait commencé, le slot retourne au pool dormant et disponible, et `acquire()` relance l'erreur d'origine. `stats()` ne change pas et `pool:acquire` ne se déclenche pas.
 
 Si un callback `onDisable` ou `onRelease` lève une erreur pendant un release appliqué en fin de frame, les autres callbacks s'exécutent quand même, le slot retourne au pool dormant et disponible, et `pool:release` se déclenche. L'erreur est émise sur le bus d'erreurs du moteur (`CORE:PLUGIN_RUNTIME_ERROR`, source `pool:<name>`) et le pool continue de libérer à la frame suivante.
