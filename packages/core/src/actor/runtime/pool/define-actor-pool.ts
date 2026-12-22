@@ -4,7 +4,7 @@ import { asFullEngine } from "../../../engine/engine-local";
 import type { GwenPlugin } from "../../../engine/engine-types";
 import type { GwenEngineBase } from "@gwenjs/schema";
 import { entityIndex } from "../../../types/entity";
-import type { ActorDefinition, ActorInstance } from "../types";
+import type { ActorDefinition } from "../types";
 import { PoolExhaustedError } from "./errors";
 import type { ActorPoolDefinition, PoolOptions, PoolStats } from "./types";
 import { bindToEngine, createPoolDefinition, type PoolRuntime } from "./pool-engines";
