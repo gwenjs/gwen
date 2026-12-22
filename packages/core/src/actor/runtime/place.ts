@@ -38,6 +38,7 @@ import { isChunkLoopOpen } from "../../engine/engine-internals";
 import { ContextSlot } from "../../engine/context-slot";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context";
 import { GwenError } from "@gwenjs/schema";
+import type { SpawnPlace } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../errors.generated";
 
 import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "../../engine/types/engine";
@@ -258,18 +259,12 @@ function deferMove(
 /**
  * Options shared by all placement composables.
  */
-export interface PlaceOptions<Props> {
-  /** Local position `[x, y]` or `[x, y, z]`, in world units. @default [0, 0] */
-  at?: [number, number] | [number, number, number];
-  /** Local rotation in radians. @default 0 */
-  rotation?: number;
-  /** Uniform scale or `[scaleX, scaleY]`. @default 1 */
-  scale?: number | [number, number];
+export type PlaceOptions<Props> = Omit<SpawnPlace, "parent"> & {
   /** Parent handle — this entity's position is relative to the parent's world transform. */
   parent?: PlaceHandle<unknown>;
   /** Props forwarded to the actor or prefab at spawn time. */
   props?: Props;
-}
+};
 
 // ─── placeGroup ───────────────────────────────────────────────────────────────
 

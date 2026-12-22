@@ -50,7 +50,7 @@ export type {
   PrefabOptions,
   PrefabOverrides,
 } from "./runtime/define-prefab";
-export type { PrefabInit, PrefabSetter } from "./runtime/prefab-types";
+export type { PrefabInit, PrefabSetter } from "@gwenjs/schema";
 export type {
   ActorDefinition,
   ActorInstance,

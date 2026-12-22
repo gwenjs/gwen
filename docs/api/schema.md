@@ -401,4 +401,5 @@ A plugin names its engine contracts and its query types from `@gwenjs/schema` al
 | error | `CoreErrorCodes`, `GwenPluginNotFoundError`, `GwenConfigError` |
 | plugin engine | `GwenPluginEngine`, `PluginHookBus`, `EngineLocal` |
 | wasm surface | `WasmEntityId`, `WasmEngineBase`, `WasmSurfaceSpec`, `WasmSurfaceHandle` |
+| prefab spawn | `PrefabDefinition`, `PrefabEntries`, `PrefabInit`, `PrefabSetter`, `SpawnPlace`, `SpawnParent` |
 
