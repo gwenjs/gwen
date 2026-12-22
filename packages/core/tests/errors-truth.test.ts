@@ -104,6 +104,21 @@ describe("error codes match what can be emitted", () => {
     }
   });
 
+  it("the 3D pose refusal names physics2d only", () => {
+    const setter = readText("packages/schema/src/prefab-contracts.ts").split(
+      "PrefabSetter<D ex",
+    )[1];
+    const init = readText("packages/core/src/actor/runtime/prefab-init.ts").split("n runInit(")[0];
+    const texts = [
+      ...PAGES.map((rel) => section(readText(rel), "core-spawn-pose-3d-unavailable")),
+      (setter?.split("  at3d(")[0] ?? "").split("/**").at(-1),
+      (init ?? "").split("/**").at(-1),
+    ];
+    for (const text of texts) {
+      expect(text).toContain("physics2d");
+      expect(text).not.toMatch(/pool|hot swap|for now|pour l'instant|rechargez|reload/i);
+    }
+  });
   it("the pages of ACTOR_SPAWN_AFTER_SCOPE_END name the pool acquire and its owner rule", () => {
     const rules = [
       ["docs/api/errors.md", "no scope that asked for it is live"],
