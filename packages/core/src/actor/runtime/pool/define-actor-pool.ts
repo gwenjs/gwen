@@ -11,6 +11,7 @@ import { bindToEngine, createPoolDefinition, type PoolRuntime } from "./pool-eng
 import { createPoolHookBus } from "./pool-hook-bus";
 import { DeferredReleaseQueue } from "./release-queue";
 import { createPoolReuse, undoReuse } from "./pool-reuse";
+import { freshenReuseNode } from "./reuse-node";
 import { useHook } from "../../../hooks/use-hook";
 import { afterPendingEntityOps } from "../../../engine/engine-entities";
 import { actorTablesFor } from "../define-actor";
@@ -276,6 +277,8 @@ export function createPoolRuntime<Props, PublicAPI>(
       try {
         run = reuse.init(props);
         if (!reuse.write(engine, candidate, run)) continue;
+        // `onReset` reads the new pose and a scale of 1.
+        freshenReuseNode(engine.tryInject("wasm:bridge"), entityIndex(candidate));
         // Dev only: a hot swap runs the new factory with the props of the last acquire.
         if (__GWEN_DEV__) inst._props = props;
         inst._scope.resume();

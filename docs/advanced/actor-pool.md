@@ -33,7 +33,7 @@ onUpdate(() => {
 
 A pool keeps a fixed number of entities alive. When you "despawn" one, it becomes **dormant**
 instead of being destroyed. The next `acquire()` call reuses a dormant slot. After warm-up,
-that reuse keeps the entity. It still allocates. A reused actor never renders from its previous pose: the reuse snaps the history of its own transform node to the pose `onReset` sets. `useQuery` skips dormant pooled entities.
+that reuse keeps the entity. It still allocates. A reused actor never renders from its previous pose: the reuse snaps the history of its own transform node to the pose `onReset` sets. `onReset` reads the new `set.at` pose. The 2D local scale is back to 1, so a scale set in the factory must be set again in `onReset`. `useQuery` skips dormant pooled entities.
 `isEntityDormant(engine, id)` from `@gwenjs/core` tells whether an entity is dormant. It turns
 `true` at the end of the frame of the `release()`. A pooled actor needs at least one component
 for the pool to mark it dormant. A dev build logs
