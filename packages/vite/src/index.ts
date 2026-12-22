@@ -247,6 +247,8 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       }
       await _loadModules(root);
       const base = {
+        // Set here, not by `gwen:features`: the modules have resolved the variant by now.
+        define: { __GWEN_POSE3D__: String(_resolved?.engine.variant !== "physics2d") },
         ssr: { noExternal: enginePluginPackages(root) },
         plugins: _moduleVitePlugins.length > 0 ? _moduleVitePlugins : undefined,
         optimizeDeps: {
