@@ -25,6 +25,7 @@ description: Comment GWEN réécrit votre source au build, quels appels il recon
 | `gwen:async-context` | Enveloppe chaque `await` d'un handler async de `onEnter`, `onExit`, `onPreload` ou `withAsyncContext`. |
 | `gwen:system-name` | Insère le nom de la variable dans `const Name = defineSystem(setup)`. |
 | `gwen:actor-name` | Insère le nom de la variable dans une déclaration `defineActor`. |
+| `gwen:prefab-name` | Donne à `const Bullet = definePrefab(list)` l'option `name: "Bullet"`. Un `name` écrit à la main et des options qui ne sont pas un objet littéral restent tels quels. `prefab.disableNameInjection` de `gwenVitePlugin()` la retire. |
 | `gwen:layout-name` | Nomme `const Level1 = defineLayout(...)`. |
 | `gwen:query-hoist` | Remonte le tableau de `useQuery([A, B])` dans une constante de module. |
 | `gwen:hot-path-warn` | Avertit quand `useQuery`, `useService` ou `useWasmModule` est appelé dans un callback de frame. Elle ne modifie jamais la source. |

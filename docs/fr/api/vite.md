@@ -44,6 +44,7 @@ export default defineConfig({
 | `actors.hmr` | `boolean` | `true` | `false` n'injecte pas le code d'acceptation sous `dir` et ignore la réaction serveur de ce dossier. Une modification est appliquée sur place. Un fichier ajouté ou retiré recharge la page avec `VITE:HMR_FILE_LIST_CHANGED` (`packages/vite/src/types.ts:15`). |
 | `layout.include` | `string[]` | — | Patterns glob des fichiers de layout à inclure. |
 | `layout.disableNameInjection` | `boolean` | `false` | Quand la valeur est vraie, l'unité `gwen:layout-name` n'est pas enregistrée. |
+| `prefab.disableNameInjection` | `boolean` | `false` | Quand la valeur est vraie, l'unité `gwen:prefab-name` n'est pas enregistrée. Un prefab sans nom est alors `anonymous` dans les messages d'erreur. |
 | `tween` | `GwenTweenOptions` | — | Options transmises au transform tween. |
 | `optimizer` | `boolean \| GwenOptimizerUserOptions` | `true` | Enregistre `gwen:hoist-chunk-columns` sauf avec `optimizer: false`. Voir plus bas. |
 
@@ -218,6 +219,9 @@ interface GwenViteOptions {
   }
   layout?: {
     include?: string[]
+    disableNameInjection?: boolean
+  }
+  prefab?: {
     disableNameInjection?: boolean
   }
   tween?: GwenTweenOptions
