@@ -144,7 +144,7 @@ describe("error codes match what can be emitted", () => {
       ["packages/core/src/actor/runtime/use-actor.ts", "  spawn(...args: SpawnArgs<P>)"],
       ["packages/core/src/actor/runtime/use-children.ts", "  add<Props, API>(def"],
       ["packages/core/src/actor/runtime/types.ts", "  load(): Promise<void>"],
-      ["packages/core/src/actor/runtime/pool/types.ts", "  acquire(...args: Props"],
+      ["packages/core/src/actor/runtime/pool/types.ts", "  acquire(...args: SpawnArgs<Props>)"],
     ] as const;
     for (const [rel, signature] of handles) {
       const doc = docOf(rel, signature);

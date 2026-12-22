@@ -15,6 +15,8 @@ const Dmg = definePrefab([Pos], { init: (p: { dmg: number }, set) => set(Pos, { 
 type Takes<H extends { spawn: (...args: never[]) => unknown }, A> =
   A extends Parameters<H["spawn"]> ? true : false;
 type Lone = [{ at: [number, number] }];
+type PoolTakes<H extends { acquire: (...args: never[]) => unknown }, A> =
+  A extends Parameters<H["acquire"]> ? true : false;
 
 it("misuses", () => {
   const unit = useActor(defineActor(Plain, () => {}));
@@ -42,6 +44,34 @@ it("misuses", () => {
     handle.spawn();
   };
   expectTypeOf(loose).toBeFunction();
+});
+
+it("acquire takes a place", () => {
+  const unit = useActorPool(
+    defineActorPool(
+      defineActor(Plain, () => {}),
+      { size: 1 },
+    ),
+  );
+  const gun = useActorPool(
+    defineActorPool(
+      defineActor(Plain, (p: { dmg: number }) => p.dmg),
+      { size: 1 },
+    ),
+  );
+  unit.acquire();
+  unit.acquire({ at: [3, 4] });
+  gun.acquire({ dmg: 1 });
+  gun.acquire({ dmg: 1 }, { at: [1, 2] });
+  expectTypeOf<
+    [
+      PoolTakes<typeof unit, [{ hp: number }]>,
+      PoolTakes<typeof unit, [...Lone, ...Lone]>,
+      PoolTakes<typeof gun, Lone>,
+      PoolTakes<typeof gun, []>,
+      PoolTakes<typeof gun, [{ dmg: number }, { at: [number] }]>,
+    ]
+  >().toEqualTypeOf<[false, false, false, false, false]>();
 });
 
 it("bare init", () => {
