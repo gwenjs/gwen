@@ -1,4 +1,4 @@
-/** On real wasm, `useChildren().add` whose placement throws and whose rollback despawn throws too keeps the placement error. */
+/** On real wasm, `useChildren().add` whose placement throws keeps the placement error, also when a rollback despawn throws. */
 import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import type { GwenLogEntry } from "@gwenjs/schema";
@@ -75,16 +75,16 @@ async function setup(engine: GwenEngine, failCleanup: Sinks["failCleanup"]) {
     return { entityId: id, api: undefined, moveTo: () => {}, despawn: () => {} };
   });
 
-  /** `children.add(Child)` placed under the stale parent: the placement throws, the rollback despawn runs. */
-  const addUnderStaleParent = (): unknown => {
+  /** `children.add(def)` placed under the stale parent: the placement throws. */
+  const addUnderStaleParent = (def: typeof Child = Child): unknown => {
     try {
-      engine.run(() => children.add(Child, { at: [1, 1], parent: stale }));
+      engine.run(() => children.add(def, { at: [1, 1], parent: stale }));
     } catch (error) {
       return error;
     }
     throw new Error("the placement did not throw");
   };
-  return { Child, children, addUnderStaleParent };
+  return { Child, children, stale, addUnderStaleParent };
 }
 
 /** `[code, message up to "Invalid parent:"]` of a typed error, so a wrong error shows both. */
@@ -114,16 +114,27 @@ describe("useChildren().add whose placement and rollback both throw", () => {
       ]).toEqual([placementError, 0, 0, 0]);
     }));
 
-  it("add logs the rollback error at error level only when the rollback despawn throws", () =>
+  it("add with a stale parent: no rollback, no log", () =>
     withEngine(async (engine, { entries, failCleanup }) => {
       const { addUnderStaleParent } = await setup(engine, failCleanup);
+      failCleanup.on = true;
+      const thrown = addUnderStaleParent();
+      const logs = entries.filter((entry) => entry.message === "children.add rollback threw");
+      expect([describeError(thrown), logs.length]).toEqual([placementError, 0]);
+    }));
+
+  it("add logs the rollback error at error level only when the rollback despawn throws", () =>
+    withEngine(async (engine, { entries, failCleanup }) => {
+      const { Child, addUnderStaleParent } = await setup(engine, failCleanup);
+      // A copy of the plugin is placed after its spawn, so the rollback despawn runs.
+      const Copy = { ...Child, _plugin: { ...Child._plugin } };
       const rollbackLogs = (): GwenLogEntry[] =>
         entries.filter((entry) => entry.message === "children.add rollback threw");
 
-      const quiet = addUnderStaleParent();
+      const quiet = addUnderStaleParent(Copy);
       const quietLogs = rollbackLogs().length;
       failCleanup.on = true;
-      const loud = addUnderStaleParent();
+      const loud = addUnderStaleParent(Copy);
       const [logged] = rollbackLogs();
       expect([
         describeError(quiet),

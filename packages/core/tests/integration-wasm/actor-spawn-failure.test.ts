@@ -344,7 +344,7 @@ describe("an actor spawn that fails", () => {
       ]);
     }));
 
-  it("useChildren().add whose placement throws despawns the child it spawned", () =>
+  it("add with a throwing placement creates no child", () =>
     withEngine(async (engine) => {
       const log: string[] = [];
       const err = new Error("parent not spawned");
@@ -364,11 +364,7 @@ describe("an actor spawn that fails", () => {
       await install(engine, Child, Parent);
       const before = entities(engine);
       expect(spawnOn(engine, Parent)).toBe(err);
-      expect([countOf(engine, Child), entities(engine) - before, log]).toEqual([
-        0,
-        0,
-        ["child onDestroy"],
-      ]);
+      expect([countOf(engine, Child), entities(engine) - before, log]).toEqual([0, 0, []]);
     }));
 
   it("after a failed spawn the next spawn works and is the only instance", () =>
