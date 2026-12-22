@@ -549,10 +549,8 @@ export function usePrefab<E extends readonly ComponentDef[], P = void>(
 
   if (owned !== null) {
     scope?.onCleanup(() => {
-      const ids = Array.from(owned);
-      owned.clear();
       // `destroyEntity` ignores a dead id, and reaches a spawn that still waits for its loop.
-      for (const id of ids) engine.destroyEntity(id);
+      for (const id of Array.from(owned)) engine.destroyEntity(id);
     });
   }
 

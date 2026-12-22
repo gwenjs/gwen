@@ -212,6 +212,7 @@ describe("usePrefab ownership", () => {
       for (const id of spawn(100)) engine.destroyEntity(id);
       // The set sweeps when it has doubled (64, then 128): the 29th spawn after the destroys sweeps.
       const live = spawn(29);
+      for (const tile of handles) tile.despawn(tile.spawn()); // A despawned id leaves the set.
       const sizes = ownedSizes(handle);
       await leave();
       expect({ sizes, live: alive(handle, live).filter(Boolean).length }).toEqual({
