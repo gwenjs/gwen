@@ -242,7 +242,7 @@ Cause. `spawn()` or `spawnOnce()` of a `useActor()` handle, `acquire()` of a poo
 
 ### CORE:PREFAB_SET_UNKNOWN_COMPONENT {#core-prefab-set-unknown-component}
 
-Cause. `set(Component, patch)` inside a prefab `init` got a component the prefab does not hold. The types refuse it; untyped JavaScript or a cast reaches the check. At a spawn, the message names the component and the components the prefab holds, and nothing is created. In a pool reuse, `init` wrote a component the slot no longer has, because a previous life removed it: the message names the first one in prefab order, nothing is written and the slot is kept. Fix. Add the component to the prefab list, or write it in the actor factory. In a pool, do not remove prefab components from a pooled actor, or write this component in `onReset` after adding it back.
+Cause. `set(Component, patch)` or `set.row(Component)` inside a prefab `init` got a component the prefab does not hold. The types refuse it; untyped JavaScript or a cast reaches the check. At a spawn, the message names the component and the components the prefab holds, and nothing is created. In a pool reuse, `init` wrote a component the slot no longer has, because a previous life removed it: the message names the first one in prefab order, nothing is written and the slot is kept. Fix. Add the component to the prefab list, or write it in the actor factory. In a pool, do not remove prefab components from a pooled actor, or write this component in `onReset` after adding it back.
 
 ### CORE:PREFAB_INIT_ASYNC {#core-prefab-init-async}
 

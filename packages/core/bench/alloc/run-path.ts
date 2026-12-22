@@ -8,6 +8,13 @@ import {
 import { measureFrameAllocations } from "./measure";
 import { createScenario, type ScenarioOptions } from "./scenarios";
 
+/** A pool path acquires on one frame and releases on the next: it measures whole pairs. */
+const POOL_PATHS: readonly AllocPathName[] = [
+  "pool.cycle",
+  "pool.cycle.init.patch",
+  "pool.cycle.init.row",
+];
+
 export function runningNodeMajor(): number {
   const major = Number(process.versions.node.split(".")[0]);
   if (!Number.isInteger(major)) {
@@ -31,8 +38,8 @@ export async function measurePath(
   options?: ScenarioOptions,
 ): Promise<AllocMeasurement> {
   const cfg = configFor(path, thresholds);
-  if (path === "pool.cycle" && (cfg.warmupFrames % 2 !== 0 || cfg.frames % 2 !== 0)) {
-    throw new Error("[ALLOC GATE] pool.cycle: warmupFrames and frames must be even");
+  if (POOL_PATHS.includes(path) && (cfg.warmupFrames % 2 !== 0 || cfg.frames % 2 !== 0)) {
+    throw new Error(`[ALLOC GATE] ${path}: warmupFrames and frames must be even`);
   }
   const e1 = thresholds.entities[0];
   const e2 = thresholds.entities[1];

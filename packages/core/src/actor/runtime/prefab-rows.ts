@@ -76,7 +76,7 @@ function createSlotRow(slot: Slot): SlotRow {
 }
 
 /** The row of `slot`. The first call of a lease resets it: slot default, component default, blank. */
-function openRow(rows: RunRows, slot: Slot, lease: number): SlotRow {
+export function openRow(rows: RunRows, slot: Slot, lease: number): SlotRow {
   let state = rows.get(slot);
   if (state === undefined) rows.set(slot, (state = createSlotRow(slot)));
   if (state.lease === lease) return state;

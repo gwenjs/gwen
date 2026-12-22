@@ -6,7 +6,7 @@
  * Every entry point returns at once when the build flag `PREFAB_INIT` is off.
  */
 
-import { GwenError } from "@gwenjs/schema";
+import { GwenError, type InferComponent } from "@gwenjs/schema";
 import { uncheckedAt } from "@gwenjs/kit";
 
 import type { EntityId } from "../../engine/engine-api";
@@ -14,7 +14,7 @@ import { isChunkLoopOpen } from "../../engine/engine-internals";
 import { SpawnErrorCodes } from "../../errors.generated";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { PREFAB_INIT, type AnyPrefab } from "./define-prefab";
-import { detachRow, writeRow, writtenRow, type RunRows } from "./prefab-rows";
+import { detachRow, openRow, writeRow, writtenRow, type RunRows } from "./prefab-rows";
 import type { RuntimeSetter } from "./prefab-types";
 import { writeSpawnPose, type PoseEngine, type SpawnPose } from "./spawn-pose";
 import { pose3DWriter } from "./spawn-pose-3d";
@@ -73,20 +73,39 @@ function flatEngine(run: InitRun): GwenError {
   );
 }
 
+/**
+ * What `set.row` receives: a component, or a string from untyped code. Conditional, so that
+ * TypeScript matches it with the parameter of `PrefabSetter.row`.
+ */
+type RowArg<C> = [C] extends [ComponentDef] ? C : string;
+
+/** True when `row` holds every field of `def`, so it reads as a row of `def`. */
+function isRowOf<C extends ComponentDef>(def: RowArg<C>, row: object): row is InferComponent<C> {
+  if (typeof def === "string") return false;
+  for (const key in def.schema) if (!(key in row)) return false;
+  return true;
+}
+
 function makeRun(): InitRun {
   // The type of `set` turns a component the prefab does not hold into a message string: a string
   // here is that case, reached by untyped code.
-  const write = (def: ComponentDef | string, patch: object): void => {
+  const slotOf = (def: ComponentDef | string): AnyPrefab["components"][number] => {
     if (!run.open) throw lateWrite(run);
     if (typeof def === "string") throw unknownComponent(run, def);
     const slots = run.prefab?.components ?? [];
     for (let i = 0; i < slots.length; i += 1) {
       const slot = uncheckedAt(slots, i);
-      if (slot.def.name !== def.name) continue;
-      writeRow(run.rows, slot, run.lease, patch);
-      return;
+      if (slot.def.name === def.name) return slot;
     }
     throw unknownComponent(run, def.name);
+  };
+  const write = (def: ComponentDef | string, patch: object): void =>
+    writeRow(run.rows, slotOf(def), run.lease, patch);
+  const row = <C extends ComponentDef>(def: RowArg<C>): InferComponent<C> => {
+    const held = openRow(run.rows, slotOf(def), run.lease).row;
+    if (isRowOf<C>(def, held)) return held;
+    // A namesake of a slot, with a field the slot does not have.
+    throw unknownComponent(run, typeof def === "string" ? def : def.name);
   };
   const at = (x: number, y: number, rotation = 0): void => {
     if (!run.open) throw lateWrite(run);
@@ -107,7 +126,7 @@ function makeRun(): InitRun {
     run.qz = rotation?.z ?? 0;
     run.qw = rotation?.w ?? 1;
   };
-  const set: RuntimeSetter = Object.assign(write, { at, at3d });
+  const set: RuntimeSetter = Object.assign(write, { at, at3d, row });
   const run: InitRun = {
     lease: 0,
     held: false,

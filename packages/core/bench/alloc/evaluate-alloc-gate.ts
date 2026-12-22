@@ -14,6 +14,8 @@ export const ALLOC_PATH_NAMES = [
   "bulk.query",
   "bulk.components",
   "pool.cycle",
+  "pool.cycle.init.patch",
+  "pool.cycle.init.row",
   "tween.tick",
   "entity.index",
   "render.interpolate2d",
