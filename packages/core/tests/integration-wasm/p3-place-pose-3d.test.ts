@@ -207,7 +207,6 @@ it("field by field", () =>
       for (const [place] of cases) placeActor(child.actor, place);
       return { parent, a: placeActor(child.actor, { parent }) };
     });
-    // The last one is `parent` alone, under the root at 10,20,30.
     const wanted = [...cases.map(([, pose]) => pose), `11,22,33 ${HALF} s=1,1,1`];
     expect(child.seen).toEqual(wanted.map((pose) => `${pose} 2d=none`));
   }));
@@ -230,14 +229,8 @@ it("add, chunks, two engines", () =>
           const parent = children.add(Root, { at: [x, 0, 0] });
           children.add(Child, { at: [4, 5], scale: 2, parent });
         });
-        const loaded = load(
-          handle,
-          () => ({
-            a: placeActor(Child, { at: [x, 1, 1] }),
-            b: placeActor(Child, { at: [x, 2, 2] }),
-          }),
-          1,
-        );
+        const at = (y: number): Parent => placeActor(Child, { at: [x, y, y] });
+        const loaded = load(handle, () => ({ a: at(1), b: at(2) }), 1);
         for (let frame = 0; frame < 3; frame += 1) await handle.engine.advance(1 / 60);
         await loaded;
       };
@@ -272,8 +265,7 @@ it("bad parent", () =>
     handle.engine.destroyEntity(self);
 
     const before = handle.engine.getStats().entityCount;
-    const parents = [recycled, handleOf(free), handleOf(self), bare, group];
-    const added = parents.map((parent) =>
+    const added = [recycled, handleOf(free), handleOf(self), bare, group].map((parent) =>
       codeOf(() => handle.engine.run(() => children.add(child.actor, { parent }))),
     );
     const placed = await load(handle, () => ({
@@ -338,11 +330,6 @@ it("refused in a loop", async () => {
       return parent;
     };
   });
-  const group = await refusedIn(
-    ({ handle }) =>
-      () =>
-        placedGroup(handle),
-  );
   const oldNode = await refusedIn(({ handle, children, posed, bare }) => {
     const gone = spawned(handle, posed);
     return () => {
@@ -354,7 +341,7 @@ it("refused in a loop", async () => {
   const refused = (left: number): unknown[] => ["CORE:INVALID_PARENT", undefined, 0, left];
   const got = {
     destroyed,
-    group,
+    group: await refusedIn(({ handle }) => placedGroup.bind(undefined, handle)),
     oldNode,
     noPose: await refusedIn(queued("bare")),
     flatPose: await refusedIn(queued("flat")),
@@ -379,9 +366,11 @@ it("queued parent", () =>
   withEngine(async (handle) => {
     const root = await installed(handle, "p3d-queued-root", Far);
     const child = await recorder(handle, "p3d-queued-child", At3d);
+    const bare = await installed(handle, "p3d-queued-bare", Bare);
     const children = await owner(handle);
     const alive = spawned(handle, root);
     const gone = handle.engine.createEntity();
+    const taken: Parent[] = [];
     let atCall: string | undefined;
     const atEnd = codeOf(() =>
       inLoop(handle, () => {
@@ -389,13 +378,25 @@ it("queued parent", () =>
           handle.engine.destroyEntity(gone);
           // Takes the slot of `gone`, at the next generation.
           const queued = children.add(root);
+          taken.push(queued);
           const under = children.add(child.actor, { at: [4, 5, 6], parent: queued });
           children.add(child.actor, { at: [1, 0, 0], parent: under });
           children.add(child.actor, { at: [2, 0, 0], parent: alive });
         });
       }),
     );
-    expect([atCall, atEnd, ...child.seen]).toEqual([
+    // The record of `queued` says nothing about the next generation of its slot.
+    taken[0]?.despawn();
+    let stale: string | undefined;
+    inLoop(handle, () => {
+      const next = children.add(bare);
+      taken.push(next);
+      stale = codeOf(() => children.add(child.actor, { parent: next }));
+    });
+    const slots = new Set(taken.map((parent) => entityIndex(parent.entityId))).size;
+    expect([slots, stale, atCall, atEnd, ...child.seen]).toEqual([
+      1,
+      "CORE:INVALID_PARENT",
       undefined,
       undefined,
       `14,25,36 ${STILL} 2d=none`,
