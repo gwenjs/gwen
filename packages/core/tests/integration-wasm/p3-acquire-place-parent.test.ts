@@ -290,37 +290,36 @@ function inChunkLoop(handle: Handle, body: () => void): void {
 it("loop parent attaches at loop end", () =>
   withEngine(async (handle) => {
     const resets: string[] = [];
-    const Unit = unit("p3-parent-loop", resets);
-    const Solid = solid("p3-parent-loop-3d");
-    const pool = await openPool(handle, Unit, 2);
-    const solids = await openPool(handle, Solid, 2);
     const near = await parentAt(handle, 100);
-    // One slot of each pool has had a place parent, one never.
-    const ids = [pool.acquire(), pool.acquire({ at: [1, 1], parent: near })];
-    const deeps = [
-      solids.acquire(ORIGIN),
-      solids.acquire(ORIGIN, { parent: deepAt(handle, Solid) }),
-    ];
+    // The factory parents the first spawn only.
+    const home = [near.entityId];
+    const Unit = unit("p3-parent-loop", resets, () => home.shift());
+    const Solid = solid("p3-parent-loop-3d");
+    const pool = await openPool(handle, Unit, 3);
+    const solids = await openPool(handle, Solid, 3);
+    const near3 = deepAt(handle, Solid);
+    // In each pool: a slot with a parent of its own, one with none, one that had a place parent.
+    const ids = [pool.acquire(), pool.acquire(), pool.acquire({ at: [1, 1], parent: near })];
+    const own = solids.acquire(ORIGIN);
+    handle.bridge.engine().transform3d_set_parent?.(entityIndex(own), entityIndex(near3.entityId));
+    const deeps = [own, solids.acquire(ORIGIN), solids.acquire(ORIGIN, { parent: near3 })];
     await endLife(handle, pool, ...ids);
     await endLife(handle, solids, ...deeps);
     const inside: string[] = [];
     inChunkLoop(handle, () => {
       const far = { entityId: A.useActor(Unit).spawn({ at: [500, 0] }) };
       const far3 = deepAt(handle, Solid, 500);
-      for (let i = 0; i < 2; i += 1) {
+      for (let i = 0; i < 3; i += 1) {
         pool.acquire({ at: [7, 7], parent: far });
         solids.acquire(ORIGIN, { at: [7, 7], parent: far3 });
       }
       inside.push(...deeps.map((deep) => node3(handle, deep)));
     });
     await handle.advance(1, STEP);
-    expect([resets, inside]).toEqual([
-      ["7,7", "7,7"],
-      [`7,7,0 ${STILL}`, `7,7,0 ${STILL}`],
-    ]);
+    expect([resets, inside]).toEqual([Array(3).fill("7,7"), Array(3).fill(`7,7,0 ${STILL}`)]);
     expect([ids.map((id) => under(handle, id)), deeps.map((id) => node3(handle, id))]).toEqual([
-      ["true 507,7", "true 507,7"],
-      [`507,7,0 ${STILL}`, `507,7,0 ${STILL}`],
+      Array(3).fill("true 507,7"),
+      Array(3).fill(`507,7,0 ${STILL}`),
     ]);
   }));
 
