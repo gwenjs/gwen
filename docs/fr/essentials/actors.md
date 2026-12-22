@@ -128,7 +128,7 @@ Ajoutez l'appel `onExit` explicite pour faire taire l'avertissement et rendre l'
 
 | Méthode | Description |
 |---|---|
-| `spawn(props?)` | Créer une instance, retourne l'ID d'entité (`bigint`) |
+| `spawn(props?, place?)` | Créer une instance, retourne l'ID d'entité (`bigint`). Sans props : `spawn(place?)`, voir [Générer à un emplacement](#generer-a-un-emplacement) |
 | `spawnOnce(props?)` | Générer seulement s'aucune instance vivante n'existe |
 | `despawn(id)` | Supprimer une instance spécifique |
 | `despawnAll()` | Supprimer toutes les instances vivantes |
@@ -164,6 +164,62 @@ export const GameScene = defineScene('game', () => {
   onEnter(() => { enemy.spawn({ hp: 50, speed: 2 }) })
 })
 ```
+
+## Générer à un emplacement
+
+`spawn()` prend un emplacement facultatif, de type `SpawnPlace`. L'emplacement est écrit avant la factory : la factory et `onStart` le lisent avec `useTransform()`.
+
+| L'acteur | Appel |
+|---|---|
+| prend des props | `spawn(props, place?)` |
+| n'a pas d'`init` et sa factory n'a aucun paramètre | `spawn(place?)` |
+| a un `init` qui ne déclare aucune prop | `spawn(undefined, place)` |
+
+| Champ | Valeur |
+|---|---|
+| `at` | `[x, y]`, ou `[x, y, z]` en 3D |
+| `rotation` | Angle en radians |
+| `scale` | Un nombre, ou `[scaleX, scaleY]` |
+| `parent` | Un objet avec un `entityId`. `at` est alors relatif au parent |
+
+L'emplacement l'emporte sur `set.at`, champ par champ. Il l'emporte de même sur `set.at3d`.
+
+```ts run
+import assert from 'node:assert/strict'
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, useActor, useTransform } from '@gwenjs/core/actor'
+
+const Hp = defineComponent({ name: 'PlaceHp', schema: { hp: Types.i32 } })
+const read: number[][] = []
+const readPlace = () => {
+  const { x, y } = useTransform().world
+  read.push([x, y])
+}
+
+const CrateActor = defineActor(definePrefab([Hp]), readPlace)
+
+const DoorPrefab = definePrefab([Hp], { init: (_, set) => set(Hp, { hp: 5 }) })
+const DoorActor = defineActor(DoorPrefab, readPlace)
+
+const TurretPrefab = definePrefab([Hp], { init: (p: { hp: number }, set) => set(Hp, p) })
+const TurretActor = defineActor(TurretPrefab, readPlace)
+
+for (const actor of [CrateActor, DoorActor, TurretActor]) await engine.use(actor.plugin)
+
+engine.run(() => {
+  useActor(CrateActor).spawn({ at: [10, 20] })
+  useActor(DoorActor).spawn(undefined, { at: [30, 40] })
+  useActor(TurretActor).spawn({ hp: 20 }, { at: [50, 60] })
+})
+
+assert.deepEqual(read, [[10, 20], [30, 40], [50, 60]])
+```
+
+Un argument seul n'est l'emplacement que si le prefab n'a pas d'`init`, la factory n'a aucun paramètre et l'objet ne porte que des champs de `SpawnPlace`. Sinon, ce sont les props. Ajoutez plus tard des props à un acteur, et `spawn({ at })` devient une erreur de type : écrivez `spawn(props, { at })`.
+
+Enveloppez toujours l'appel, comme dans `places.map((place) => handle.spawn(place))`. `map` passe aussi l'index et le tableau. Sur une poignée `spawn(place?)`, `places.map(handle.spawn)` compile et ignore chaque emplacement. Sur les autres, c'est une erreur de type.
+
+`spawnOnce()` ne prend pas d'emplacement.
 
 ## API publique
 
@@ -649,7 +705,7 @@ Le plugin Vite instrumente automatiquement les `await` dans les callbacks `onEnt
 |---|---|
 | `defineActor(prefab, factory)` | Déclarer un type d'acteur |
 | `useActor(def)` | Obtenir un handle typé (dans scène, système ou setup d'acteur) |
-| `handle.spawn(props?)` | Générer une instance |
+| `handle.spawn(props?, place?)` | Générer une instance, à un emplacement |
 | `handle.spawnOnce(props?)` | Générer un singleton (sans effet si déjà vivant) |
 | `handle.despawn(id)` | Despawner une instance spécifique |
 | `handle.despawnAll()` | Despawner toutes les instances vivantes |

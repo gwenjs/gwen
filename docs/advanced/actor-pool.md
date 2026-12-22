@@ -33,7 +33,7 @@ onUpdate(() => {
 
 A pool keeps a fixed number of entities alive. When you "despawn" one, it becomes **dormant**
 instead of being destroyed. The next `acquire()` call reuses a dormant slot. After warm-up,
-that reuse keeps the entity. What a reuse allocates per actor depends on your code: see [Spawn data without garbage](#spawn-data-without-garbage). A reused actor never renders from its previous pose: the reuse snaps the history of its own transform node to the pose `onReset` sets. `onReset` reads the new `set.at` pose. The 2D local scale is back to 1, so a scale set in the factory must be set again in `onReset`. `useQuery` skips dormant pooled entities.
+that reuse keeps the entity. What a reuse allocates per actor depends on your code: see [Spawn data without garbage](#spawn-data-without-garbage). A reused actor never renders from its previous pose: the reuse snaps the history of its own transform node to the pose `onReset` sets. `onReset` reads the new pose: the `set.at` pose, under the place of this `acquire()`. The 2D local scale is back to 1, or to the scale of the place, so a scale set in the factory must be set again in `onReset`. `useQuery` skips dormant pooled entities.
 `isEntityDormant(engine, id)` from `@gwenjs/core` tells whether an entity is dormant. It turns
 `true` at the end of the frame of the `release()`. A pooled actor needs at least one component
 for the pool to mark it dormant. A dev build logs
@@ -206,7 +206,7 @@ export const BulletActor = defineActor(BulletPrefab, (props: BulletProps) => {
 | `onReset` | Every `pool.acquire(props)` on a reused slot |
 | `onDestroy` | `pool.destroyAll()` or engine shutdown |
 
-After a reuse, the prefab rows the slot still holds (component defaults, prefab defaults, then `init`) and the `set.at` pose are those of a fresh spawn with the same props, and the 2D scale is 1. One exception: a field with no default, on a component `init` does not write, keeps its last value. A prefab component removed during the previous life stays absent. Without `set.at`, the pose stays.
+After a reuse, the prefab rows the slot still holds (component defaults, prefab defaults, then `init`) and the pose (`set.at`, under the place) are those of a fresh spawn with the same props and place, and the 2D scale is the one of the place, else 1. One exception: a field with no default, on a component `init` does not write, keeps its last value. A prefab component removed during the previous life stays absent. Without `set.at` and without a place, the pose stays.
 
 If `init` writes a removed component, `acquire()` throws [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/api/errors#core-prefab-set-unknown-component) before it writes anything: no callback runs, `stats()` does not change and the slot stays available. The slot is kept, so the next `acquire()` whose `init` writes that component throws again.
 
@@ -270,6 +270,49 @@ export const BulletActor = defineActor(BulletPrefab, (props: { pool: ActorPool<B
   })
 })
 ```
+
+## Acquire at a place
+
+`acquire()` takes the arguments of `spawn()`: `acquire(props, place?)`, or `acquire(place?)` with no `init` and no factory parameter. See [Spawn at a place](/essentials/actors#spawn-at-a-place). Keep one place object, and change `place.at[0]` before each `acquire()`:
+
+```ts run
+import assert from 'node:assert/strict'
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, defineActorPool, definePrefab, useActor, useActorPool, useTransform } from '@gwenjs/core/actor'
+
+const Damage = defineComponent({ name: 'PoolPlaceDamage', schema: { value: Types.f32 } })
+const BulletActor = defineActor(definePrefab([Damage]), (_props: { speed: number }) => {
+  const transform = useTransform()
+  return { x: () => transform.world.x }
+})
+const BulletPool = defineActorPool(BulletActor, { size: 8 })
+
+await engine.use(BulletActor.plugin)
+await engine.use(BulletPool.plugin)
+const pool = engine.run(() => useActorPool(BulletPool))
+
+const shot = { speed: 800 }
+const at: [number, number] = [0, 0]
+const place = { at }
+
+for (const x of [10, 20, 30]) {
+  place.at[0] = x
+  pool.acquire(shot, place)
+}
+
+const xs = engine.run(() => useActor(BulletActor).getAll().map((bullet) => bullet.x()))
+assert.deepEqual(xs, [10, 20, 30])
+```
+
+The place is read during the call, so you can change the object after it.
+
+The `scale` and the `parent` of a place last one life. The next reuse puts the scale back to 1 and detaches that parent, unless its own place gives one.
+
+On the first `acquire()` of a slot, a `setParent` in the factory beats `place.parent`. On a reuse, `place.parent` replaces it. After a life with a place parent, a reuse without one makes a root: the factory does not run again. Use one or the other.
+
+Wrap the call, as in `places.map((place) => pool.acquire(place))`. On an `acquire(place?)` pool, `places.map(pool.acquire)` compiles and ignores each place. On the other pools, it is a type error.
+
+The alloc gate measures a place object that is reused and holds only `at`, with whole numbers, in 2D, on a prefab with no `init` and an actor with no callbacks. There, a reused actor adds no bytes.
 
 ## Physics Integration
 
