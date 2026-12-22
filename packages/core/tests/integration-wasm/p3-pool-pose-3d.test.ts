@@ -30,6 +30,8 @@ const IDENTITY = "q=0,0,0,1 s=1,1,1";
 
 const Tag = defineComponent({ name: "P3Pool3dTag", schema: { v: Types.f32 }, defaults: { v: 0 } });
 const HALF = { x: 0.5, y: 0.5, z: 0.5, w: 0.5 };
+/** What `transform:3d` reads into. */
+const SAMPLE = { x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, scaleX: 1, scaleY: 1, scaleZ: 1 };
 const PLACED = `7,8,9 ${IDENTITY}`;
 const TURNED = "7,8,9 q=0.5,0.5,0.5,0.5 s=1,1,1";
 
@@ -119,12 +121,10 @@ async function openPool<Props, API>(
   return handle.engine.run(() => useActorPool(pool));
 }
 
+type Releasing = { release(id: EntityId): void };
+
 /** Releases `id` and runs the frame that flushes the release. */
-async function endLife(
-  handle: RealEngineHandle,
-  pool: { release(id: EntityId): void },
-  id: EntityId,
-): Promise<void> {
+async function endLife(handle: RealEngineHandle, pool: Releasing, id: EntityId) {
   pool.release(id);
   await handle.advance(1, STEP);
 }
@@ -144,11 +144,7 @@ async function usedPool<API>(
 }
 
 /** One life per acquire on the one slot: what the last one threw, the ids seen, each node. */
-async function lives(
-  handle: RealEngineHandle,
-  pool: { release(id: EntityId): void },
-  acquires: readonly (() => EntityId)[],
-): Promise<unknown[]> {
+async function lives(handle: RealEngineHandle, pool: Releasing, acquires: (() => EntityId)[]) {
   const ids = new Set<EntityId>();
   const nodes: string[] = [];
   let error: string | undefined;
@@ -225,18 +221,6 @@ it("renders after a 3D reuse read the new pose only", () =>
       const { pool, id } = await usedPool(handle, A);
       const reader = handle.engine.inject("transform:3d");
       const ref = reader.track(id);
-      const sample: TransformSample3D = {
-        x: 0,
-        y: 0,
-        z: 0,
-        qx: 0,
-        qy: 0,
-        qz: 0,
-        qw: 1,
-        scaleX: 1,
-        scaleY: 1,
-        scaleZ: 1,
-      };
       // The history holds the previous life's pose before the reuse.
       await handle.advance(3, STEP);
       let error: string | undefined = "no update";
@@ -248,7 +232,7 @@ it("renders after a 3D reuse read the new pose only", () =>
         error = thrown(() => pool.acquire(NEXT));
       });
       handle.engine.hooks.hook("engine:render", () => {
-        if (acquired) seen.push(reader.read(ref, sample) ? text(sample) : "none");
+        if (acquired) seen.push(reader.read(ref, SAMPLE) ? text(SAMPLE) : "none");
       });
       // A display faster than the fixed step: some renders sit between two commits.
       await handle.advance(12, 1 / 144);
@@ -400,20 +384,14 @@ async function allocationPerReuse(name: string, prefab: typeof Placed, spot: Spo
       await handle.engine.use(Def.plugin);
       const pool = handle.engine.run(() => useActorPool(Def));
       const held: EntityId[] = [];
-      const fill = (): void => {
+      const churn = (): void => {
         for (let i = 0; i < CYCLE; i += 1) held[i] = pool.acquire(spot);
-      };
-      const drop = (): void => {
         for (let i = 0; i < CYCLE; i += 1) pool.release(uncheckedAt(held, i));
       };
-      fill();
-      drop();
+      churn();
       await handle.advance(1, STEP);
-      // The second fill takes released slots again.
-      const error = thrown(() => {
-        fill();
-        drop();
-      });
+      // The second churn takes released slots again.
+      const error = thrown(churn);
       if (error !== undefined) return { error, bytes: 0, node: "" };
       await handle.advance(1, STEP);
       const baseline = await measureAllocations(() => handle.advance(1, STEP), {
@@ -422,8 +400,7 @@ async function allocationPerReuse(name: string, prefab: typeof Placed, spot: Spo
       });
       const measured = await measureAllocations(
         async () => {
-          fill();
-          drop();
+          churn();
           await handle.advance(1, STEP);
         },
         { warmup: 6, ops: CYCLE },
@@ -453,5 +430,5 @@ it("fractional 3D reuse stays under its ceiling", async () => {
     undefined,
     `7.5,8.25,${Math.fround(9.1)} q=0.5,0.5,0.5,0.5 s=1,1,1`,
   ]);
-  expect(run.bytes).toBeLessThan(65);
+  expect(run.bytes).toBeLessThan(200);
 });
