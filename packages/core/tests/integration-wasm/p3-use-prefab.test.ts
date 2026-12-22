@@ -27,7 +27,6 @@ const Marker = defineComponent({ name: "P3UseMarker", schema: { v: Types.f32 } }
 const Tile = definePrefab([Pos]);
 type TileHandle = PrefabHandle<readonly [typeof Pos]>;
 
-/** Boots a real engine, runs `body`, disposes the engine in `finally`. */
 async function withEngine<T>(
   body: (handle: RealEngineHandle) => Promise<T>,
   logger?: CreateRealEngineOptions["logger"],
@@ -45,7 +44,6 @@ async function withEngine<T>(
   }
 }
 
-/** Starts `scene` and returns a function that leaves it for an empty scene. */
 async function enter(handle: RealEngineHandle, scene: SceneFactory): Promise<() => unknown> {
   const out = `${scene.sceneName}Out`;
   const Out = defineScene(out, () => {});
@@ -62,7 +60,6 @@ async function enter(handle: RealEngineHandle, scene: SceneFactory): Promise<() 
   return () => nav.replace(out, {});
 }
 
-/** A system scope of `handle`, so a test can dispose a scope at the point it chooses. */
 async function systemScope<T>(
   handle: RealEngineHandle,
   name: string,

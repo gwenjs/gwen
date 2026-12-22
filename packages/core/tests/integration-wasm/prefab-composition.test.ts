@@ -25,7 +25,6 @@ function composed() {
   ]);
 }
 
-/** `composed()` with an `init` that writes `Pos.x` from the props. */
 function placedComposed() {
   return definePrefab([composed()], {
     init: (p: { x: number }, set) => set(Pos, { x: p.x }),
