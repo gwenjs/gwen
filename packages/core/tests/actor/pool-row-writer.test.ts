@@ -67,3 +67,30 @@ it("pool row writer writes the engine it is bound to", async () => {
   writeSecond(second, secondId);
   expect(second.getComponent(secondId, Pair)).toEqual({ a: 7, b: 2, c: 3 });
 });
+
+/** Runs `run` and returns the thrown error as text, so that a test can assert it. */
+function thrown(run: () => void): string | undefined {
+  try {
+    run();
+    return undefined;
+  } catch (error) {
+    return String(error);
+  }
+}
+
+it("pool row writer patch writes only the given fields of a held row", async () => {
+  const engine = await openEngine();
+  const held = dirtyEntity(engine);
+  const bare = engine.createEntity();
+  const writer = createRowWriter(() => prefab.components);
+  const errors = [
+    thrown(() => writer.patch(engine, held, Pair, { b: 9 })),
+    thrown(() => writer.patch(engine, held, Pair, {})),
+    thrown(() => writer.patch(engine, bare, Pair, { b: 9 })),
+  ];
+  expect([errors, engine.getComponent(held, Pair), engine.hasComponent(bare, Pair)]).toEqual([
+    [undefined, undefined, undefined],
+    { a: 50, b: 9, c: 70 },
+    false,
+  ]);
+});
