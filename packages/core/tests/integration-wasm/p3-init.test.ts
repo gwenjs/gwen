@@ -425,6 +425,27 @@ describe("error codes", () => {
     });
   });
 
+  it.runIf(__GWEN_DEV__)(
+    "U8c an async base init still throws through a composed prefab",
+    async () => {
+      await withEngine(async ({ engine }) => {
+        const Base = definePrefab([Kind], { init: async (_p: void) => {} });
+        const Child = definePrefab([Base, Pos], {
+          init: (_p: void, set) => {
+            set(Pos, { x: 1 });
+          },
+        });
+        const Async = defineActor("p3-init-u8c", Child, () => {});
+        await engine.use(Async._plugin);
+        const error = caught(() => engine.run(() => useActor(Async).spawn()));
+        expect({ code: codeOf(error), entities: count(engine, Kind) }).toEqual({
+          code: "CORE:PREFAB_INIT_ASYNC",
+          entities: 0,
+        });
+      });
+    },
+  );
+
   it("U8b a late set throws", async () => {
     await withEngine(async ({ engine }) => {
       let late: ((def: typeof Kind, patch: { k: number }) => void) | undefined;
