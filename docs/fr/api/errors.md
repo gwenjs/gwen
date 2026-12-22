@@ -248,6 +248,10 @@ Cause. `set(Component, patch)` dans un `init` de prefab a reçu un composant que
 
 Cause. Un `init` de prefab a rendu une promesse (builds dev), ou son `set` a été appelé après le retour d'`init` (tous les builds). `init` tourne avant que l'entité existe et doit être synchrone. Rien n'est créé dans le cas de la promesse. Fix. Déplacez le travail asynchrone dans `onStart`, et écrivez le résultat avec `useComponent`.
 
+### CORE:SPAWN_POSE_3D_UNAVAILABLE {#core-spawn-pose-3d-unavailable}
+
+Cause. Un `init` de prefab a appelé `set.at3d(x, y, z)` là où aucune pose 3D ne peut être écrite : sur un moteur `physics2d`, qui n'a pas de transform 3D, ou, pour l'instant, à la réutilisation d'un pool ou lors d'un hot swap, quel que soit le moteur (le message y nomme aussi `physics2d`). `init` lève : un spawn ne crée rien, une réutilisation de pool n'écrit rien et garde le slot, un hot swap n'ajoute pas le composant gagné. Fix. Utilisez `set.at(x, y, rotation)` sur un moteur 2D. Dans un acteur en pool, n'appelez pas `set.at3d` : placez-le avec `useTransform3D()` dans la fabrique et dans `onReset`. Après un hot swap, rechargez la page.
+
 ### CORE:ACTOR_SPAWN_AFTER_SCOPE_END {#core-actor-spawn-after-scope-end}
 
 Cause. `spawn()` / `spawnOnce()` d'une poignée `useActor()`, `acquire()` d'un pool, `spawn()` d'une poignée `usePrefab()`, `useChildren().add()` ou `load()` d'un layout a été appelé après la fin de la portée qui a créé la poignée (ou de toutes les portées qui ont demandé le pool) (`reason` `"disposed"`), ou pendant qu'elle dort sous une autre scène (`reason` `"asleep"`). Le message nomme la portée. Pour un pool, le refus ne vient que lorsqu'aucune portée qui l'a demandé n'est vivante : un propriétaire éveillé suffit. `init` ne tourne pas ; rien n'est créé. Fix. Créez dans `onEnter`, un système ou un acteur de cette portée, ou arrêtez le minuteur dans `onExit`. Une nouvelle entrée de la scène crée une nouvelle poignée.

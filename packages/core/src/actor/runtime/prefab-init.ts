@@ -1,6 +1,6 @@
 /**
  * @file Runs the `init(props, set)` of a prefab and writes what it set into a new entity: its
- * rows, then the spawn pose of `set.at`. Two run objects per nesting depth, leased in turn: a `set`
+ * rows, then the spawn pose of `set.at` or `set.at3d`. Two run objects per nesting depth, leased in turn: a `set`
  * kept from the lease before finds its run closed. A run keeps its depth until the rows are
  * written: a spawn that starts meanwhile (an `entity:spawn` hook) runs at the next depth.
  * Every entry point returns at once when the build flag `PREFAB_INIT` is off.
@@ -17,6 +17,7 @@ import { PREFAB_INIT, type AnyPrefab } from "./define-prefab";
 import { detachRow, writeRow, writtenRow, type RunRows } from "./prefab-rows";
 import type { RuntimeSetter } from "./prefab-types";
 import { writeSpawnPose, type PoseEngine, type SpawnPose } from "./spawn-pose";
+import { pose3DWriter } from "./spawn-pose-3d";
 
 /** What one `init` call wrote. Valid until `releaseRun`. @internal */
 export interface InitRun extends SpawnPose {
@@ -63,6 +64,15 @@ function unknownComponent(run: InitRun, name: string): GwenError {
   );
 }
 
+function flatEngine(run: InitRun): GwenError {
+  return prefabError(
+    SpawnErrorCodes.SPAWN_POSE_3D_UNAVAILABLE,
+    run,
+    "called set.at3d(x, y, z), and this engine has no 3D transform (variant physics2d).",
+    "Use set.at(x, y, rotation) on a 2D engine.",
+  );
+}
+
 function makeRun(): InitRun {
   // The type of `set` turns a component the prefab does not hold into a message string: a string
   // here is that case, reached by untyped code.
@@ -80,20 +90,38 @@ function makeRun(): InitRun {
   };
   const at = (x: number, y: number, rotation = 0): void => {
     if (!run.open) throw lateWrite(run);
-    run.pose = true;
+    run.pose = 2;
     run.x = x;
     run.y = y;
     run.rotation = rotation;
   };
-  const set: RuntimeSetter = Object.assign(write, { at });
+  const at3d: RuntimeSetter["at3d"] = (x, y, z, rotation) => {
+    if (!run.open) throw lateWrite(run);
+    if (run.write3d === null) throw flatEngine(run);
+    run.pose = 3;
+    run.x = x;
+    run.y = y;
+    run.z = z;
+    run.qx = rotation?.x ?? 0;
+    run.qy = rotation?.y ?? 0;
+    run.qz = rotation?.z ?? 0;
+    run.qw = rotation?.w ?? 1;
+  };
+  const set: RuntimeSetter = Object.assign(write, { at, at3d });
   const run: InitRun = {
     lease: 0,
     held: false,
     rows: new WeakMap(),
-    pose: false,
+    pose: 0,
     x: 0,
     y: 0,
+    z: 0,
     rotation: 0,
+    qx: 0,
+    qy: 0,
+    qz: 0,
+    qw: 1,
+    write3d: null,
     prefab: null,
     owner: "",
     open: false,
@@ -105,14 +133,21 @@ function makeRun(): InitRun {
 /**
  * Run the `init` of `prefab` with `props`. Returns `null` for a prefab with no `init`.
  * Nothing exists yet: a throw creates nothing. A returned run holds its depth: the caller calls
- * `releaseRun` once the rows are written.
+ * `releaseRun` once the rows are written. `set.at3d` throws unless `engine` is given and has a 3D
+ * transform: a pool reuse and a hot swap give none yet.
  *
  * @throws {GwenError} `CORE:PREFAB_SET_UNKNOWN_COMPONENT` when `set` gets a component the prefab
  *   does not hold; `CORE:PREFAB_INIT_ASYNC` when `init` returns a promise (dev) or `set` is called
- *   after `init` returned. The error of `init` itself goes on unchanged.
+ *   after `init` returned; `CORE:SPAWN_POSE_3D_UNAVAILABLE` when `set.at3d` runs with no 3D
+ *   writer. The error of `init` itself goes on unchanged.
  * @internal
  */
-export function runInit(prefab: AnyPrefab, props: unknown, owner: string): InitRun | null {
+export function runInit(
+  prefab: AnyPrefab,
+  props: unknown,
+  owner: string,
+  engine?: PoseEngine,
+): InitRun | null {
   if (!PREFAB_INIT || prefab.init === undefined) return null;
   const lease = (leases[depth] ?? 0) + 1;
   leases[depth] = lease;
@@ -120,7 +155,8 @@ export function runInit(prefab: AnyPrefab, props: unknown, owner: string): InitR
   const run = runs[at] ?? (runs[at] = makeRun());
   run.lease = lease;
   run.held = true;
-  run.pose = false;
+  run.pose = 0;
+  run.write3d = engine === undefined ? null : pose3DWriter(engine);
   run.prefab = prefab;
   run.owner = owner;
   run.open = true;
@@ -174,7 +210,7 @@ function rowFor(
 
 /**
  * Create the entity of one spawn: `init` first, then one row per slot of the prefab, then the
- * pose of `set.at`.
+ * pose of `set.at` or `set.at3d`.
  * `overrides` is merged last into every row, so it wins over the defaults and over `init`.
  * A failure after the entity exists destroys it.
  */
@@ -185,7 +221,7 @@ export function spawnPrefabEntity(
   owner: string,
   overrides?: object,
 ): EntityId {
-  const run = runInit(prefab, props, owner);
+  const run = runInit(prefab, props, owner, engine);
   try {
     // `createEntity` fires `entity:spawn`: a hook that spawns runs at the next depth.
     const entityId = engine.createEntity();
