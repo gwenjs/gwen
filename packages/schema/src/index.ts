@@ -32,6 +32,14 @@ export type {
   ComponentBody,
   ComponentDef,
 } from "./component-types";
+export type {
+  PrefabEntries,
+  PrefabSetter,
+  PrefabInit,
+  PrefabDefinition,
+  SpawnPlace,
+  SpawnParent,
+} from "./prefab-contracts";
 export { GwenPluginNotFoundError, GwenConfigError } from "./plugin-errors";
 export type { GwenPluginNotFoundErrorOptions } from "./plugin-errors";
 export type {

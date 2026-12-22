@@ -19,13 +19,13 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
+import type { PrefabDefinition, PrefabEntries, PrefabInit } from "@gwenjs/schema";
 
 import { isComponentDefinition } from "../../core/component-type-normalizer";
 import { CoreErrorCodes } from "../../errors.generated";
 import { isRecord } from "../../utils/guards";
 import type { InferComponent } from "../../schema";
 import type { ComponentDef } from "../../system/runtime/define-system";
-import type { PrefabInit, RuntimeSetter } from "./prefab-types";
 
 /** The build flag of `init` (undefined in tests and plain Node: on). Off: no prefab of the build has one. */
 export const PREFAB_INIT: boolean =
@@ -39,10 +39,7 @@ type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) exten
   ? I
   : never;
 
-/** One prefab slot per component. Tuple methods stay as they are. */
-export type PrefabEntries<E extends readonly ComponentDef[]> = {
-  [I in keyof E]: { def: E[I]; defaults: Partial<InferComponent<E[I]>> };
-};
+export type { PrefabDefinition, PrefabEntries };
 
 /**
  * Flat field bag merged into every component at spawn.
@@ -54,26 +51,6 @@ type InferComponentUnion<D> = D extends ComponentDef ? InferComponent<D> : never
 export type PrefabOverrides<E extends readonly ComponentDef[]> = Partial<
   UnionToIntersection<InferComponentUnion<E[number]>>
 >;
-
-/**
- * Defines the memory layout of an entity: a list of components + their default values.
- * Produced by `definePrefab()`.
- *
- * @template E - The components, one slot per name.
- * @template Props - What every spawn of the prefab takes. `void` when it has no `init`.
- */
-export interface PrefabDefinition<E extends readonly ComponentDef[], Props = void> {
-  /** Name of the prefab in error messages: `options.name`, or `'anonymous'` when it has none. */
-  readonly __prefabName__: string;
-  /** Declared components, in insertion order. */
-  readonly components: PrefabEntries<E>;
-  /**
-   * The composed `init` of the prefab (base inits first, own last), or absent. Declared as a
-   * method on purpose: its parameters are compared both ways, so a prefab of any props is also an
-   * {@link AnyPrefab}. @internal
-   */
-  init?(props: Props, set: RuntimeSetter): void;
-}
 
 /** Any prefab, whatever its props. @internal */
 export type AnyPrefab = PrefabDefinition<readonly ComponentDef[], unknown>;
