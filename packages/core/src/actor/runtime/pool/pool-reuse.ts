@@ -8,7 +8,7 @@ import { uncheckedAt } from "@gwenjs/kit";
 import type { EntityId } from "../../../engine/engine-api";
 import { setEntityDormant } from "../../../engine/engine-internals";
 import { PREFAB_INIT } from "../define-prefab";
-import { releaseRun, runInit, type InitRun } from "../prefab-init";
+import { initRow, releaseRun, runInit, type InitRun } from "../prefab-init";
 import { writeSpawnPose, type PoseEngine } from "../spawn-pose";
 import type { ActorDefinition, ActorInstance } from "../types";
 import { createRowWriter } from "./row-writer";
@@ -33,8 +33,11 @@ export function createPoolReuse<Props, PublicAPI>(
     try {
       rows.reset(engine, id);
       if (PREFAB_INIT && run !== null) {
-        for (let i = 0; i < run.n; i += 1) {
-          rows.patch(engine, id, uncheckedAt(run.defs, i), uncheckedAt(run.patches, i));
+        const slots = actor._prefab.components;
+        for (let i = 0; i < slots.length; i += 1) {
+          const slot = uncheckedAt(slots, i);
+          const row = initRow(run, slot);
+          if (row !== undefined) rows.patch(engine, id, slot.def, row);
         }
       }
       if (!setEntityDormant(engine, id, false) && !engine.isAlive(id)) return false;
