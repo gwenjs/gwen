@@ -210,6 +210,19 @@ describe("definePrefab", () => {
     }
   });
 
+  it("documents the init run and its errors on PrefabHandle.spawn", () => {
+    const source = readFileSync(
+      new URL("../../src/actor/runtime/use-actor.ts", import.meta.url),
+      "utf8",
+    );
+    const at = source.indexOf("spawn(overrides?: PrefabOverrides<E>): EntityId;");
+    const doc = source.slice(source.lastIndexOf("/**", at), at).replace(/\n\s*\* ?/g, " ");
+    expect(doc).toContain("CORE:PREFAB_SET_UNKNOWN_COMPONENT");
+    expect(doc).toContain("CORE:PREFAB_INIT_ASYNC");
+    expect(doc).toContain("`init` runs with no props");
+    expect(doc).not.toContain("merged (shallow) with each component's declared defaults");
+  });
+
   it("documents CORE:INVALID_COMPONENT_TYPE on a bad entry", () => {
     const file = new URL("../../src/actor/runtime/define-prefab.ts", import.meta.url);
     const source = readFileSync(file, "utf8");
