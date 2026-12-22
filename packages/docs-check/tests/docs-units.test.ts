@@ -286,7 +286,8 @@ describe("2D unit contract docs", () => {
     const handle = read("packages/core/src/actor/runtime/use-transform.ts");
     expect(docBefore(handle, "translate(dx: number, dy: number): void;")).toContain("world units");
     expect(docBefore(handle, "setPosition(x: number, y: number): void;")).toContain("world units");
-    const place = read("packages/core/src/actor/runtime/place.ts");
+    // `at` is declared once, on `SpawnPlace` in schema; `PlaceOptions` derives from it.
+    const place = read("packages/schema/src/prefab-contracts.ts");
     expect(docBefore(place, "at?:")).toContain("world units");
   });
 
