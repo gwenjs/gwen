@@ -960,13 +960,13 @@ const check: (
 ) => PrefabDefinition<readonly [ComponentDef], void> = definePrefab;
 ```
 
-**Description.** Defines a reusable entity template (prefab) with predefined components and default values. Each entry is a bare component, a `{ def, defaults }` slot, or another prefab. With `options.init`, every actor spawn runs `init(props, set)` before the entity exists: `set(Component, patch)` replaces fields of that component's row, a field it does not write keeps its default. The factory and `onStart` read the values `init` wrote. `init` is synchronous. A prefab built on other prefabs runs the `init` of each base first, in list order (a base reached twice runs once), then its own. Its props must include the props of its bases.
+**Description.** Defines a reusable entity template (prefab) with predefined components and default values. Each entry is a bare component, a `{ def, defaults }` slot, or another prefab. With `options.init`, every actor spawn runs `init(props, set)` before the entity exists: `set(Component, patch)` replaces fields of that component's row, a field it does not write keeps its default. The factory and `onStart` read the values `init` wrote. `init` is synchronous. A prefab built on other prefabs runs the `init` of each base first, in list order (a base reached twice runs once), then its own. Its props must include the props of its bases. `usePrefab(P).spawn(overrides?)` also runs the `init` of `P`, with no props, and `overrides` win over what `init` wrote; an actor spawn names the actor in the messages of `init`, `usePrefab` names the prefab.
 
 **Parameters:**
 | Param | Type | Description |
 |---|---|---|
 | entries | `readonly unknown[]` | Bare components, `{ def, defaults }` slots, or prefabs, in order |
-| options | `PrefabOptions<Props, D>` | Optional. `{ init(props, set) }`: writes the spawn props into the rows. `set` takes only components of the prefab |
+| options | `PrefabOptions<Props, D>` | Optional. `{ name, init(props, set) }`. `options.name` names the prefab in error messages (`anonymous` when absent). `init` writes the spawn props into the rows; `set` takes only components of the prefab |
 
 **Returns:** `PrefabDefinition<E, Props>` — prefab definition. `Props` is the type `init` takes, `void` without `init`.
 
