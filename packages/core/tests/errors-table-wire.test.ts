@@ -59,7 +59,7 @@ describe("core error codes wired to errors.generated.ts", () => {
     expect(tableCodes()).toContain("CORE:ACTOR_SPAWN_AFTER_SCOPE_END");
   });
 
-  it("SpawnErrorCodes holds exactly the two prefab codes and stays out of schema and index", () => {
+  it("SpawnErrorCodes holds exactly the three spawn codes and stays out of schema and index", () => {
     const spawn: unknown = Object.entries(generated).find(
       ([key]) => key === "SpawnErrorCodes",
     )?.[1];
@@ -68,17 +68,21 @@ describe("core error codes wired to errors.generated.ts", () => {
     expect(Object.keys(spawn).sort()).toEqual([
       "PREFAB_INIT_ASYNC",
       "PREFAB_SET_UNKNOWN_COMPONENT",
+      "SPAWN_POSE_3D_UNAVAILABLE",
     ]);
     const table = tableCodes();
     for (const [key, value] of Object.entries(spawn)) {
       expect(value).toBe(`CORE:${key}`);
       expect(table).toContain(value);
     }
-    expect(table.filter((code) => code.startsWith("CORE:SPAWN_POSE_"))).toEqual([]);
+    expect(table.filter((code) => code.startsWith("CORE:SPAWN_POSE_"))).toEqual([
+      "CORE:SPAWN_POSE_3D_UNAVAILABLE",
+    ]);
     for (const name of [
       "ACTOR_SPAWN_AFTER_SCOPE_END",
       "PREFAB_SET_UNKNOWN_COMPONENT",
       "PREFAB_INIT_ASYNC",
+      "SPAWN_POSE_3D_UNAVAILABLE",
     ]) {
       expect(Object.keys(CoreErrorCodes)).not.toContain(name);
     }
