@@ -175,6 +175,29 @@ export const BossActor = defineActor(
 )
 ```
 
+## Start position with `set.at`
+
+`set.at(x, y, rotation)` gives an actor its start position. The rotation is in radians, `0` when you leave it out. The 2D transform is written before the factory runs, so the factory and `onStart` read it with `useTransform()`:
+
+**src/turret.ts**
+```ts check
+import { defineActor, definePrefab, useTransform } from '@gwenjs/core/actor'
+import { Health } from './prefabs'
+
+export const TurretPrefab = definePrefab([Health], {
+  init: (p: { x: number; y: number; angle?: number }, set) => set.at(p.x, p.y, p.angle),
+})
+
+export const TurretActor = defineActor(TurretPrefab, () => {
+  const transform = useTransform()
+  return { startX: transform.world.x }
+})
+```
+
+The last `set.at` wins, so the one of your prefab replaces the one of its base prefabs. With no `set.at`, the actor has no transform until it calls `useTransform()`.
+
+`placeActor`, and `children.add` with `at`, `rotation`, `scale` or `parent`, write their own transform after the spawn: it replaces the one of `set.at`. An actor pool applies `set.at` when it creates an instance, not when it reuses one.
+
 ## Spawn Overrides
 
 When spawning, pass overrides to set field values for that instance. Overrides are **shallow-merged** into each component's defaults — only the fields you pass change:

@@ -9,4 +9,6 @@ import type { ComponentDef } from "../../system/runtime/define-system";
  * The setter as the runtime builds it: a component, or the message string the type of `set` gives
  * a component the prefab does not hold. Every `PrefabSetter` is satisfied by it. @internal
  */
-export type RuntimeSetter = (def: ComponentDef | string, patch: object) => void;
+export type RuntimeSetter = ((def: ComponentDef | string, patch: object) => void) & {
+  at(x: number, y: number, rotation?: number): void;
+};
