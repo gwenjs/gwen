@@ -1,6 +1,6 @@
 /**
  * @file What a pool does to a slot it takes again: `init` with the props of this acquire, the rows,
- * the spawn pose of `set.at`, and the undo of a reuse whose callbacks threw.
+ * the spawn pose of `set.at` or `set.at3d`, and the undo of a reuse whose callbacks threw.
  */
 
 import { GwenError } from "@gwenjs/schema";
@@ -8,10 +8,12 @@ import { uncheckedAt } from "@gwenjs/kit";
 
 import type { EntityId } from "../../../engine/engine-api";
 import { setEntityDormant } from "../../../engine/engine-internals";
+import { entityIndex } from "../../../types/entity";
 import { SpawnErrorCodes } from "../../../errors.generated";
 import { PREFAB_INIT } from "../define-prefab";
 import { initRow, releaseRun, runInit, type InitRun } from "../prefab-init";
 import { writeSpawnPose, type PoseEngine } from "../spawn-pose";
+import { movePose3D } from "../spawn-pose-3d";
 import type { ActorDefinition, ActorInstance } from "../types";
 import { createRowWriter } from "./row-writer";
 
@@ -51,7 +53,7 @@ export function createPoolReuse<Props, PublicAPI>(
    *   no longer has. The run is released.
    */
   function init(engine: PoseEngine, id: EntityId, props: unknown): InitRun | null {
-    const run = runInit(actor._prefab, props, actorName);
+    const run = runInit(actor._prefab, props, actorName, engine);
     if (!PREFAB_INIT || run === null) return run;
     let accepted = false;
     try {
@@ -64,8 +66,8 @@ export function createPoolReuse<Props, PublicAPI>(
   }
 
   /**
-   * Resets the rows, patches what `init` set, wakes the slot and writes the pose of `set.at`, then
-   * releases `run`. False when the entity is gone.
+   * Resets the rows, patches what `init` set, wakes the slot and writes the pose of `set.at` or
+   * `set.at3d`, then releases `run`. False when the entity is gone.
    */
   function write(engine: PoseEngine, id: EntityId, run: InitRun | null): boolean {
     try {
@@ -79,7 +81,8 @@ export function createPoolReuse<Props, PublicAPI>(
         }
       }
       if (!setEntityDormant(engine, id, false) && !engine.isAlive(id)) return false;
-      writeSpawnPose(engine, id, run, true);
+      if (PREFAB_INIT && run !== null && run.pose === 3) movePose3D(engine, entityIndex(id), run);
+      else writeSpawnPose(engine, id, run, true);
       return true;
     } finally {
       releaseRun(run);

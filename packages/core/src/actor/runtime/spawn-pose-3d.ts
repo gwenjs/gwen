@@ -1,12 +1,16 @@
 /**
- * @file Writes the spawn pose of `set.at3d` as the 3D transform of a new entity. A node the entity
- * already holds keeps its pose.
+ * @file Writes the pose of `set.at3d` as a 3D transform: on a new entity, where a node the entity
+ * already holds keeps its pose, and on a slot a pool takes again, where it moves. Off with the
+ * build flag `__GWEN_POSE3D__`, so a physics2d build holds no 3D op.
  */
 
 import { transform3dBridge } from "../../bridge/transform3d-bridge";
 import { afterPendingEntityOps } from "../../engine/engine-entities";
 import { isChunkLoopOpen } from "../../engine/engine-internals";
 import type { Pose3DWriter, PoseEngine, SpawnPose } from "./spawn-pose";
+
+/** Undefined in tests and plain Node: on. */
+const POSE3D: boolean = typeof __GWEN_POSE3D__ !== "undefined" ? __GWEN_POSE3D__ : true;
 
 function writeNode(
   engine: PoseEngine,
@@ -41,5 +45,26 @@ const write3D: Pose3DWriter = (engine, idx, pose) => {
 
 /** The 3D writer of `engine`, or `null` when it has no 3D transform (physics2d). @internal */
 export function pose3DWriter(engine: PoseEngine): Pose3DWriter | null {
+  if (!POSE3D) return null;
   return engine.tryInject("wasm:bridge")?.variant === "physics2d" ? null : write3D;
+}
+
+/**
+ * The write of a pool reuse, at once even with a chunk loop open: the entity exists. The node takes
+ * the pose at scale `1,1,1`, marked as a teleport. An entity with no node gets one. @internal
+ */
+export function movePose3D(engine: PoseEngine, idx: number, pose: SpawnPose): void {
+  if (!POSE3D) return;
+  const owner = engine.tryInject("wasm:bridge");
+  if (owner === undefined) return;
+  const bridge = transform3dBridge(owner);
+  // One write per value, not an add then the setters: each fraction that crosses allocates.
+  if (bridge.transform3dHas(idx) !== true) {
+    bridge.transform3dAdd(idx, pose.x, pose.y, pose.z, pose.qx, pose.qy, pose.qz, pose.qw, 1, 1, 1);
+    return;
+  }
+  bridge.transform3dSetPosition(idx, pose.x, pose.y, pose.z);
+  bridge.transform3dSetRotation(idx, pose.qx, pose.qy, pose.qz, pose.qw);
+  bridge.transform3dSetScale(idx, 1, 1, 1);
+  bridge.transform3dMarkTeleport(idx);
 }

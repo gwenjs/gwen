@@ -15,6 +15,7 @@ import type { WasmEngine } from "./wasm-bridge-types.js";
 /** The 3D transform exports the actor handle calls, as camelCase methods. */
 export interface Transform3DBridge {
   readonly transform3dAdd: Op<"transform3d_add">;
+  readonly transform3dHas: Op<"transform3d_has">;
   readonly transform3dReadWorld: Op<"transform3d_read_world">;
   readonly transform3dSetPosition: Op<"transform3d_set_position">;
   readonly transform3dSetRotation: Op<"transform3d_set_rotation">;
@@ -28,6 +29,7 @@ function makeView(raw: Partial<WasmEngine>): Transform3DBridge {
   return {
     transform3dAdd: (index, x, y, z, qx, qy, qz, qw, sx, sy, sz) =>
       raw.transform3d_add?.(index, x, y, z, qx, qy, qz, qw, sx, sy, sz),
+    transform3dHas: (index) => raw.transform3d_has?.(index),
     transform3dReadWorld: (index, ptr) => raw.transform3d_read_world?.(index, ptr),
     transform3dSetPosition: (index, x, y, z) => raw.transform3d_set_position?.(index, x, y, z),
     transform3dSetRotation: (index, qx, qy, qz, qw) =>
