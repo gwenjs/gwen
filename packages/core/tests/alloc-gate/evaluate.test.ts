@@ -226,6 +226,13 @@ describe("recorded alloc thresholds", () => {
     expect(rows["pool.cycle.init.row"]).toMatchObject({ bytesPerEntityFrame: 0, frames: 4 });
   });
 
+  it("pool.cycle.place is recorded at 0 B", () => {
+    const names: readonly string[] = ALLOC_PATH_NAMES;
+    const rows: Record<string, unknown> = parseAllocThresholds(recordedFile).paths;
+    expect(names).toContain("pool.cycle.place");
+    expect(rows["pool.cycle.place"]).toMatchObject({ bytesPerEntityFrame: 0, frames: 4 });
+  });
+
   it("pool.cycle.init.patch is recorded", () => {
     const names: readonly string[] = ALLOC_PATH_NAMES;
     const rows: Record<string, unknown> = parseAllocThresholds(recordedFile).paths;
