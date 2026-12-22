@@ -78,6 +78,8 @@ export function actorPluginOf(definition: object): GwenPlugin {
  * - A reuse runs the prefab `init` with the props of this `acquire()`, resets the rows, patches
  *   them and moves the node to `set.at`, all before `onReset`. An `init` that throws is rethrown:
  *   the slot stays as it was and no callback runs.
+ * - A reuse also puts the 2D local scale back to `1,1`, so a scale set in the factory must be set
+ *   again in `onReset`. `onReset` reads the new world pose.
  * - A release flushed at the end of the frame whose `onDisable` or `onRelease` throws
  *   still runs the other callbacks, emits `actor:disable`, parks the slot dormant and
  *   available, and fires `pool:release`. The first error goes on the engine error bus
