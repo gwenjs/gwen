@@ -100,13 +100,15 @@ function runInit(prefab: AnyPrefab, props: unknown, owner: string): InitRun | nu
   let returned = false;
   try {
     const out: unknown = prefab.init(props, run.set);
-    if (__GWEN_DEV__ && typeof out === "object" && out !== null && "then" in out) {
-      throw prefabError(
-        SpawnErrorCodes.PREFAB_INIT_ASYNC,
-        run,
-        "returned a promise. init runs before the entity exists and must be synchronous.",
-        "Move the asynchronous work to onStart.",
-      );
+    if (__GWEN_DEV__) {
+      if (typeof out === "object" && out !== null && "then" in out) {
+        throw prefabError(
+          SpawnErrorCodes.PREFAB_INIT_ASYNC,
+          run,
+          "returned a promise. init runs before the entity exists and must be synchronous.",
+          "Move the asynchronous work to onStart.",
+        );
+      }
     }
     returned = true;
   } finally {
