@@ -1,6 +1,6 @@
 /**
- * @file Runs the `init(props, set)` of a prefab and writes what it set into the rows of a new
- * entity. One run object per nesting depth, reused by every spawn. A run keeps its depth until
+ * @file Runs the `init(props, set)` of a prefab and writes what it set into a new entity: its
+ * rows, then the spawn pose of `set.at`. One run object per nesting depth, reused by every spawn. A run keeps its depth until
  * the rows are written: a spawn that starts while the rows are written (an `entity:spawn` hook)
  * runs at the next depth and cannot overwrite them.
  * Every entry point returns at once when the build flag `PREFAB_INIT` is off.
@@ -14,9 +14,10 @@ import { SpawnErrorCodes } from "../../errors.generated";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { PREFAB_INIT, type AnyPrefab } from "./define-prefab";
 import type { RuntimeSetter } from "./prefab-types";
+import { writeSpawnPose, type PoseEngine, type SpawnPose } from "./spawn-pose";
 
 /** What one `init` call wrote. Valid until `releaseRun`. */
-interface InitRun {
+interface InitRun extends SpawnPose {
   /** Number of `set` patches, in call order. */
   n: number;
   readonly defs: ComponentDef[];
@@ -60,7 +61,7 @@ function unknownComponent(run: InitRun, name: string): GwenError {
 function makeRun(): InitRun {
   // The type of `set` turns a component the prefab does not hold into a message string: a string
   // here is that case, reached by untyped code.
-  const set: RuntimeSetter = (def, patch) => {
+  const write = (def: ComponentDef | string, patch: object): void => {
     if (!run.open) throw lateWrite(run);
     if (typeof def === "string") throw unknownComponent(run, def);
     const slots = run.prefab?.components ?? [];
@@ -76,7 +77,27 @@ function makeRun(): InitRun {
     run.patches[run.n] = patch;
     run.n += 1;
   };
-  const run: InitRun = { n: 0, defs: [], patches: [], prefab: null, owner: "", open: false, set };
+  const at = (x: number, y: number, rotation = 0): void => {
+    if (!run.open) throw lateWrite(run);
+    run.pose = true;
+    run.x = x;
+    run.y = y;
+    run.rotation = rotation;
+  };
+  const set: RuntimeSetter = Object.assign(write, { at });
+  const run: InitRun = {
+    n: 0,
+    defs: [],
+    patches: [],
+    pose: false,
+    x: 0,
+    y: 0,
+    rotation: 0,
+    prefab: null,
+    owner: "",
+    open: false,
+    set,
+  };
   return run;
 }
 
@@ -93,6 +114,7 @@ function runInit(prefab: AnyPrefab, props: unknown, owner: string): InitRun | nu
   if (!PREFAB_INIT || prefab.init === undefined) return null;
   const run = runs[depth] ?? (runs[depth] = makeRun());
   run.n = 0;
+  run.pose = false;
   run.prefab = prefab;
   run.owner = owner;
   run.open = true;
@@ -139,12 +161,13 @@ function rowFor<T extends object>(run: InitRun | null, def: ComponentDef, defaul
 }
 
 /**
- * Create the entity of one spawn: `init` first, then one row per slot of the prefab.
+ * Create the entity of one spawn: `init` first, then one row per slot of the prefab, then the
+ * pose of `set.at`.
  * `overrides` is merged last into every row, so it wins over the defaults and over `init`.
  * A failure after the entity exists destroys it.
  */
 export function spawnPrefabEntity(
-  engine: GwenPluginEngine,
+  engine: PoseEngine,
   prefab: AnyPrefab,
   props: unknown,
   owner: string,
@@ -164,6 +187,7 @@ export function spawnPrefabEntity(
           overrides === undefined ? row : { ...row, ...overrides },
         );
       }
+      writeSpawnPose(engine, entityId, run, false);
     } catch (error) {
       engine.destroyEntity(entityId);
       throw error;

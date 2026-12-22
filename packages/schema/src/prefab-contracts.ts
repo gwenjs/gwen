@@ -18,7 +18,9 @@ type NotInPrefab<C> =
  * The setter as the runtime builds it: a component, or the message string the type of `set` gives
  * a component the prefab does not hold. Every `PrefabSetter` is satisfied by it.
  */
-type RuntimeSetter = (def: ComponentDef | string, patch: object) => void;
+type RuntimeSetter = ((def: ComponentDef | string, patch: object) => void) & {
+  at(x: number, y: number, rotation?: number): void;
+};
 
 /**
  * Writes the spawn values of one entity while `init` runs, before the entity exists.
@@ -31,6 +33,11 @@ export interface PrefabSetter<D extends ComponentDef> {
     // Written out, not `Partial<...>` or an alias: a type error then prints the fields.
     patch: { [K in keyof InferComponent<C>]?: InferComponent<C>[K] },
   ): void;
+  /**
+   * Start position and rotation (radians) of an actor spawn: its 2D transform is written before
+   * the factory runs. The last call wins.
+   */
+  at(x: number, y: number, rotation?: number): void;
 }
 
 /** `init(props, set)` of a prefab. Synchronous; it writes only through `set`. */

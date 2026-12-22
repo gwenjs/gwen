@@ -175,6 +175,29 @@ export const BossActor = defineActor(
 )
 ```
 
+## Position de départ avec `set.at`
+
+`set.at(x, y, rotation)` donne à un acteur sa position de départ. La rotation est en radians, `0` si vous ne la donnez pas. Le transform 2D est écrit avant la fabrique, donc la fabrique et `onStart` le lisent avec `useTransform()` :
+
+**src/turret.ts**
+```ts check
+import { defineActor, definePrefab, useTransform } from '@gwenjs/core/actor'
+import { Health } from './prefabs'
+
+export const TurretPrefab = definePrefab([Health], {
+  init: (p: { x: number; y: number; angle?: number }, set) => set.at(p.x, p.y, p.angle),
+})
+
+export const TurretActor = defineActor(TurretPrefab, () => {
+  const transform = useTransform()
+  return { startX: transform.world.x }
+})
+```
+
+Le dernier `set.at` l'emporte : celui de votre prefab remplace celui de ses prefabs de base. Sans `set.at`, l'acteur n'a pas de transform tant qu'il n'appelle pas `useTransform()`.
+
+`placeActor`, ainsi que `children.add` avec `at`, `rotation`, `scale` ou `parent`, écrivent leur propre transform après le spawn : il remplace celui de `set.at`. Un pool d'acteurs applique `set.at` quand il crée une instance, pas quand il la réutilise.
+
 ## Surcharges de spawn
 
 Lors du spawn, passez des surcharges pour définir les valeurs de champs de cette instance. Les surcharges sont mergées shallow dans les defaults de chaque composant — seuls les champs passés changent :
