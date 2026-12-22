@@ -16,8 +16,8 @@ import { PREFAB_INIT, type AnyPrefab } from "./define-prefab";
 import type { RuntimeSetter } from "./prefab-types";
 import { writeSpawnPose, type PoseEngine, type SpawnPose } from "./spawn-pose";
 
-/** What one `init` call wrote. Valid until `releaseRun`. */
-interface InitRun extends SpawnPose {
+/** What one `init` call wrote. Valid until `releaseRun`. @internal */
+export interface InitRun extends SpawnPose {
   /** Number of `set` patches, in call order. */
   n: number;
   readonly defs: ComponentDef[];
@@ -109,8 +109,9 @@ function makeRun(): InitRun {
  * @throws {GwenError} `CORE:PREFAB_SET_UNKNOWN_COMPONENT` when `set` gets a component the prefab
  *   does not hold; `CORE:PREFAB_INIT_ASYNC` when `init` returns a promise (dev) or `set` is called
  *   after `init` returned. The error of `init` itself goes on unchanged.
+ * @internal
  */
-function runInit(prefab: AnyPrefab, props: unknown, owner: string): InitRun | null {
+export function runInit(prefab: AnyPrefab, props: unknown, owner: string): InitRun | null {
   if (!PREFAB_INIT || prefab.init === undefined) return null;
   const run = runs[depth] ?? (runs[depth] = makeRun());
   run.n = 0;
@@ -140,8 +141,8 @@ function runInit(prefab: AnyPrefab, props: unknown, owner: string): InitRun | nu
   return run;
 }
 
-/** Free the depth a run from `runInit` holds. */
-function releaseRun(run: InitRun | null | undefined): void {
+/** Free the depth a run from `runInit` holds. @internal */
+export function releaseRun(run: InitRun | null | undefined): void {
   if (run) depth -= 1;
 }
 

@@ -15,17 +15,24 @@ import type { ComponentDef } from "../../../system/runtime/define-system";
 /** The engine type the registry, staging and string pool are keyed by. */
 type RowEngine = GwenPluginEngine & GwenEngineHooksFacet;
 
+/** Writes the rows of one pool's entities. `engine` is the one the pool is installed on. */
+export interface RowWriter {
+  /** Resets the rows of `id` to the component defaults, then the prefab defaults. */
+  reset(engine: RowEngine, id: EntityId): void;
+  /** Writes the fields of `row` on the `def` row of `id`. Nothing without that component. */
+  patch(engine: RowEngine, id: EntityId, def: ComponentDef, row: object): void;
+}
+
 /**
- * Resets the rows of one pool's entities to the component defaults, then the prefab defaults.
+ * The row writer of one pool.
  * It binds the bridge and the layouts once, on the first engine that has a `wasm:bridge`: a nested
  * function in the call would allocate on every acquire. The staging view is read on every call:
  * a `memory.grow` detaches the buffer of the view the engine had before.
- * The returned function takes the engine the pool is installed on, and an id of that engine.
- * `components` is read on every call: a hot reload replaces the prefab of the actor.
+ * `components` is read on every `reset`: a hot reload replaces the prefab of the actor.
  */
 export function createRowWriter(
   components: () => PrefabDefinition<readonly ComponentDef[]>["components"],
-): (engine: RowEngine, id: EntityId) => void {
+): RowWriter {
   let real: RowEngine | null = null;
   let bridge: WasmBridgeImpl | null = null;
   let readPtr: (() => number) | null = null;
@@ -43,37 +50,61 @@ export function createRowWriter(
     strings = stringPoolFor(unwrapped);
   }
 
-  return (engine, id) => {
-    if (bridge === null) bind(engine);
-    if (!bridge || !readPtr || !strings || !real) return;
-    // The managed view of the engine: `.array` is rebuilt after a `memory.grow`.
-    const view = componentStaging(real, readPtr);
-    const index = entityIndex(id);
-    const generation = entityGeneration(id);
-    const entries = components();
-    for (let i = 0; i < entries.length; i += 1) {
-      const entry = uncheckedAt(entries, i);
-      const name = entry.def.name;
-      let typeId = types.get(name);
-      if (typeId === undefined) {
-        typeId = componentRegistryFor(real).getOrRegister(entry.def);
-        types.set(name, typeId);
-      }
-      if (!bridge.hasComponent(index, generation, typeId)) continue;
-      let layout = layouts.get(name);
-      if (layout === undefined) {
-        layout = computeSchemaLayout(entry.def.schema);
-        layouts.set(name, layout);
-      }
-      const defaults = entry.def.defaults;
-      if (defaults) {
+  function typeOf(owner: RowEngine, def: ComponentDef): number {
+    let typeId = types.get(def.name);
+    if (typeId === undefined) {
+      typeId = componentRegistryFor(owner).getOrRegister(def);
+      types.set(def.name, typeId);
+    }
+    return typeId;
+  }
+
+  function layoutOf(def: ComponentDef): ReturnType<typeof computeSchemaLayout> {
+    let layout = layouts.get(def.name);
+    if (layout === undefined) {
+      layout = computeSchemaLayout(def.schema);
+      layouts.set(def.name, layout);
+    }
+    return layout;
+  }
+
+  return {
+    reset(engine, id) {
+      if (bridge === null) bind(engine);
+      if (!bridge || !readPtr || !strings || !real) return;
+      // The managed view of the engine: `.array` is rebuilt after a `memory.grow`.
+      const view = componentStaging(real, readPtr);
+      const index = entityIndex(id);
+      const generation = entityGeneration(id);
+      const entries = components();
+      for (let i = 0; i < entries.length; i += 1) {
+        const entry = uncheckedAt(entries, i);
+        const typeId = typeOf(real, entry.def);
+        if (!bridge.hasComponent(index, generation, typeId)) continue;
+        const layout = layoutOf(entry.def);
+        const defaults = entry.def.defaults;
+        if (defaults) {
+          bridge.readComponentStaged(index, generation, typeId);
+          layout.patch(view, defaults, strings);
+          bridge.writeComponentStaged(index, generation, typeId);
+        }
         bridge.readComponentStaged(index, generation, typeId);
-        layout.patch(view, defaults, strings);
+        layout.patch(view, entry.defaults, strings);
         bridge.writeComponentStaged(index, generation, typeId);
       }
-      bridge.readComponentStaged(index, generation, typeId);
-      layout.patch(view, entry.defaults, strings);
+    },
+
+    patch(engine, id, def, row) {
+      if (bridge === null) bind(engine);
+      if (!bridge || !readPtr || !strings || !real) return;
+      const view = componentStaging(real, readPtr);
+      const index = entityIndex(id);
+      const generation = entityGeneration(id);
+      const typeId = typeOf(real, def);
+      // False without the component: the row is not there to write.
+      if (!bridge.readComponentStaged(index, generation, typeId)) return;
+      layoutOf(def).patch(view, row, strings);
       bridge.writeComponentStaged(index, generation, typeId);
-    }
+    },
   };
 }

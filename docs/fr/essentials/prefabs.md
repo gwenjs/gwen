@@ -196,7 +196,7 @@ export const TurretActor = defineActor(TurretPrefab, () => {
 
 Le dernier `set.at` l'emporte : celui de votre prefab remplace celui de ses prefabs de base. Sans `set.at`, l'acteur n'a pas de transform tant qu'il n'appelle pas `useTransform()`.
 
-`placeActor`, ainsi que `children.add` avec `at`, `rotation`, `scale` ou `parent`, écrivent leur propre transform après le spawn : il remplace celui de `set.at`. Un pool d'acteurs applique `set.at` quand il crée une instance, pas quand il la réutilise.
+`placeActor`, ainsi que `children.add` avec `at`, `rotation`, `scale` ou `parent`, écrivent leur propre transform après le spawn : il remplace celui de `set.at`. Un pool d'acteurs applique `set.at` quand il crée une instance et quand il la réutilise.
 
 ## Surcharges de spawn
 

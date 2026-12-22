@@ -10,7 +10,7 @@ import type { ActorPoolDefinition, PoolOptions, PoolStats } from "./types";
 import { bindToEngine, createPoolDefinition, type PoolRuntime } from "./pool-engines";
 import { createPoolHookBus } from "./pool-hook-bus";
 import { DeferredReleaseQueue } from "./release-queue";
-import { createRowWriter } from "./row-writer";
+import { createPoolReuse, undoReuse } from "./pool-reuse";
 import { useHook } from "../../../hooks/use-hook";
 import { afterPendingEntityOps } from "../../../engine/engine-entities";
 import { actorTablesFor } from "../define-actor";
@@ -74,6 +74,9 @@ export function actorPluginOf(definition: object): GwenPlugin {
  * - `onRelease` callbacks fire when `release()` is flushed, and inside
  *   `acquire()` when a new id replaces the id stored in that slot, and when a reuse
  *   whose `onReset` or `onEnable` throws is undone.
+ * - A reuse runs the prefab `init` with the props of this `acquire()`, resets the rows, patches
+ *   them and moves the node to `set.at`, all before `onReset`. An `init` that throws is rethrown:
+ *   the slot stays as it was and no callback runs.
  * - A release flushed at the end of the frame whose `onDisable` or `onRelease` throws
  *   still runs the other callbacks, emits `actor:disable`, parks the slot dormant and
  *   available, and fires `pool:release`. The first error goes on the engine error bus
@@ -130,7 +133,7 @@ export function createPoolRuntime<Props, PublicAPI>(
   const pendingRelease = new DeferredReleaseQueue(size);
   const bus = createPoolHookBus(hookSource, size, () => _engine);
   const hooks = bus.hooks;
-  const rewriteRows = createRowWriter(() => actor._prefab.components);
+  const reuse = createPoolReuse(actor, actorName);
   const [releaseSuperseded, runReleaseCallbacks, releaseChildren, logCallbackError] =
     createReleaseCallbacks(actor, bus, actorName, hookSource);
 
@@ -148,32 +151,6 @@ export function createPoolRuntime<Props, PublicAPI>(
     if (index >= flags.length || flags[index] !== 1) return false;
     const slot = slots[index] ?? -1;
     return slot >= 0 && slot < activeCount && activeIds[slot] === id;
-  }
-
-  // A reuse whose onReset or onEnable threw: undo it and put the slot back on top of
-  // `available`. No actor:disable and no pool:release, since neither enable nor acquire fired.
-  // An undo callback that throws is logged, so the caller still gets the original error.
-  function rollbackReuse(engine: ScopeEngine, id: EntityId, inst: ActorInstance<PublicAPI>): void {
-    for (let i = 0; i < inst._disable.length; i += 1) {
-      try {
-        uncheckedAt(inst._disable, i)();
-      } catch (error) {
-        logCallbackError(engine, id, "pool reuse rollback threw", error);
-      }
-    }
-    for (let i = 0; i < inst._release.length; i += 1) {
-      try {
-        uncheckedAt(inst._release, i)();
-      } catch (error) {
-        logCallbackError(engine, id, "pool reuse rollback threw", error);
-      }
-    }
-    inst._scope.forgetIsolation();
-    inst._scope.pause();
-    if (setEntityDormant(engine, id, true) || engine.isAlive(id)) {
-      available[availableCount] = id;
-      availableCount += 1;
-    }
   }
 
   function activate(engine: ScopeEngine, id: EntityId): void {
@@ -295,9 +272,10 @@ export function createPoolRuntime<Props, PublicAPI>(
       if (!setEntityDormant(engine, candidate, true) && !engine.isAlive(candidate)) continue;
       const inst = actor._instances.get(candidate);
       if (!inst) continue;
+      let run: ReturnType<typeof reuse.init> | undefined;
       try {
-        rewriteRows(engine, candidate);
-        if (!setEntityDormant(engine, candidate, false) && !engine.isAlive(candidate)) continue;
+        run = reuse.init(props);
+        if (!reuse.write(engine, candidate, run)) continue;
         // Dev only: a hot swap runs the new factory with the props of the last acquire.
         if (__GWEN_DEV__) inst._props = props;
         inst._scope.resume();
@@ -310,8 +288,13 @@ export function createPoolRuntime<Props, PublicAPI>(
         markDormant(candidate, false);
         emitActorEnable(engine, candidate);
       } catch (error) {
+        // An `init` that threw left no run: nothing was written and there is no callback to undo.
+        if (run !== undefined) undoReuse(engine, candidate, inst, logCallbackError);
         // The failed acquire counts nothing and fires no hook: the next acquire retries this slot.
-        rollbackReuse(engine, candidate, inst);
+        if (setEntityDormant(engine, candidate, true) || engine.isAlive(candidate)) {
+          available[availableCount] = candidate;
+          availableCount += 1;
+        }
         throw error;
       }
       id = candidate;
