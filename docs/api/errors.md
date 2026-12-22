@@ -248,6 +248,10 @@ Cause. `set(Component, patch)` inside a prefab `init` got a component the prefab
 
 Cause. A prefab `init` returned a promise (dev builds), or its `set` was called after `init` returned (all builds). `init` runs before the entity exists and must be synchronous. Nothing is created for the promise case. Fix. Move the asynchronous work to `onStart`, and write the result through `useComponent`.
 
+### CORE:SPAWN_POSE_3D_UNAVAILABLE {#core-spawn-pose-3d-unavailable}
+
+Cause. A prefab `init` called `set.at3d(x, y, z)` where no 3D pose can be written: on a `physics2d` engine, which has no 3D transform, or, for now, in a pool reuse or a hot swap on any engine (the message names `physics2d` there too). `init` throws: a spawn creates nothing, a pool reuse writes nothing and keeps the slot, a hot swap does not add the gained component. Fix. Use `set.at(x, y, rotation)` on a 2D engine. In a pooled actor, do not call `set.at3d`: set the position with `useTransform3D()` in the factory and in `onReset`. After a hot swap, reload the page.
+
 ### CORE:ACTOR_SPAWN_AFTER_SCOPE_END {#core-actor-spawn-after-scope-end}
 
 Cause. `spawn()` / `spawnOnce()` of a `useActor()` handle, `acquire()` of a pool, `spawn()` of a `usePrefab()` handle, `useChildren().add()` or `load()` of a layout was called after the scope that made the handle (or every scope that asked for the pool) was disposed (`reason` `"disposed"`), or while it is asleep under another scene (`reason` `"asleep"`). The message names the scope. For a pool, the refusal comes only when no scope that asked for it is live: one awake owner is enough. `init` does not run; nothing is created. Fix. Create from `onEnter`, a system or an actor of that scope, or stop the timer in `onExit`. A new entry of the scene builds a new handle.

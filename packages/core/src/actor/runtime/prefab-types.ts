@@ -11,4 +11,10 @@ import type { ComponentDef } from "../../system/runtime/define-system";
  */
 export type RuntimeSetter = ((def: ComponentDef | string, patch: object) => void) & {
   at(x: number, y: number, rotation?: number): void;
+  at3d(
+    x: number,
+    y: number,
+    z: number,
+    rotation?: Readonly<{ x: number; y: number; z: number; w: number }>,
+  ): void;
 };

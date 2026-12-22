@@ -20,7 +20,11 @@ type NotInPrefab<C> =
  */
 type RuntimeSetter = ((def: ComponentDef | string, patch: object) => void) & {
   at(x: number, y: number, rotation?: number): void;
+  at3d(x: number, y: number, z: number, rotation?: Rotation3D): void;
 };
+
+/** A unit quaternion. */
+type Rotation3D = Readonly<{ x: number; y: number; z: number; w: number }>;
 
 /**
  * Writes the spawn values of one entity while `init` runs, before the entity exists.
@@ -38,6 +42,13 @@ export interface PrefabSetter<D extends ComponentDef> {
    * the factory runs. The last call wins.
    */
   at(x: number, y: number, rotation?: number): void;
+  /**
+   * Start position and rotation (unit quaternion, identity by default) of an actor spawn on a 3D
+   * engine: its 3D transform is written before the factory runs. Of `at` and `at3d`, the last
+   * call wins. It throws `CORE:SPAWN_POSE_3D_UNAVAILABLE` on a physics2d engine, and for now in
+   * a pool reuse or a hot swap.
+   */
+  at3d(x: number, y: number, z: number, rotation?: Rotation3D): void;
 }
 
 /** `init(props, set)` of a prefab. Synchronous; it writes only through `set`. */
