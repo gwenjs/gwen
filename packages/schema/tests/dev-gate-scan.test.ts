@@ -441,6 +441,12 @@ describe("dev gate scan", { timeout: SCAN_TEST_MS }, () => {
     expect(scanSource(code, relative(repoRoot, file))).toEqual([]);
   });
 
+  it("accepts the dev-gate forms of the prefab init of core", () => {
+    const file = join(repoRoot, "packages", "core", "src", "actor", "runtime", "prefab-init.ts");
+    const code = readFileSync(file, "utf8");
+    expect(scanSource(code, relative(repoRoot, file))).toEqual([]);
+  });
+
   it("rejects import.meta.env", () => {
     const code = `export function read() { return import.meta.env.DEV; }`;
     expect(scanSource(code, "meta.ts").some((item) => item.includes("import.meta.env"))).toBe(true);
