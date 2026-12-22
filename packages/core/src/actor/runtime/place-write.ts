@@ -101,7 +101,11 @@ function writeTransform(
   if (parentIdx !== undefined) writeParent(bridge, idx, parentIdx);
 }
 
-function writeParent(bridge: PlacementBridge, idx: number, parentIdx: number): void {
+/**
+ * Sets the parent of a 2D node. `0xFFFFFFFF` detaches.
+ * @internal Also used by a pool reuse.
+ */
+export function writeParent(bridge: PlacementBridge, idx: number, parentIdx: number): void {
   const owner = getWasmBridge();
   if (
     owner instanceof WasmBridgeImpl &&

@@ -108,6 +108,21 @@ export function pose3DWriter(engine: PoseEngine): Pose3DWriter | null {
 }
 
 /**
+ * Throws `CORE:INVALID_PARENT` when `parent` is destroyed or has no 3D node, now or queued, as
+ * a spawn does. A pool reuse calls it before it writes anything. @internal
+ */
+export function refuseParent3D(engine: PoseEngine, child: EntityId, parent: EntityId): void {
+  if (POSE3D) parentSlot(engine, child, parent);
+}
+
+/** The 3D transform of `engine`, for the parent of a pool slot. @internal */
+export function parentBridge3D(engine: PoseEngine) {
+  if (!POSE3D) return undefined;
+  const owner = engine.tryInject("wasm:bridge");
+  return owner && transform3dBridge(owner);
+}
+
+/**
  * The write of a pool reuse, at once even with a chunk loop open: the entity exists. The node takes
  * the pose, each field of `place` over it, at the scale of `place` or `1,1,1`, marked as a
  * teleport. An entity with no node gets one. `place.parent` is not read. @internal
