@@ -42,7 +42,9 @@ describe("docs and comments — no stale composable", () => {
   it("define-prefab comment does not claim a Vite injected name", () => {
     const source = read("packages/core/src/actor/runtime/define-prefab.ts");
     expect(source).not.toContain("injected by the Vite transform");
-    expect(source).toContain("Always `'anonymous'` today: no build step injects a name.");
+    expect(source).toContain(
+      "Name of the prefab in error messages: `options.name`, or `'anonymous'` when it has none.",
+    );
   });
 
   it("use-shape comment names which body composable reads w h radius", () => {
