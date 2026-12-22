@@ -44,6 +44,7 @@ export default defineConfig({
 | `actors.hmr` | `boolean` | `true` | `false` skips accept code under `dir` and this folder's server reaction. An edit is applied in place. A file added or removed reloads the page with `VITE:HMR_FILE_LIST_CHANGED` (`packages/vite/src/types.ts:15`). |
 | `layout.include` | `string[]` | — | Glob patterns of layout files to include. |
 | `layout.disableNameInjection` | `boolean` | `false` | When true, the `gwen:layout-name` unit is not registered. |
+| `prefab.disableNameInjection` | `boolean` | `false` | When true, the `gwen:prefab-name` unit is not registered. An unnamed prefab is then `anonymous` in error messages. |
 | `tween` | `GwenTweenOptions` | — | Options forwarded to the tween transform. |
 | `optimizer` | `boolean \| GwenOptimizerUserOptions` | `true` | Registers `gwen:hoist-chunk-columns` unless `optimizer: false`. See below. |
 
@@ -218,6 +219,9 @@ interface GwenViteOptions {
   }
   layout?: {
     include?: string[]
+    disableNameInjection?: boolean
+  }
+  prefab?: {
     disableNameInjection?: boolean
   }
   tween?: GwenTweenOptions

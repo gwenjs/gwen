@@ -77,6 +77,19 @@ export interface GwenLayoutOptions {
 }
 
 /**
+ * Options of the prefab names, read by `gwenVitePlugin()`.
+ */
+export interface GwenPrefabOptions {
+  /**
+   * When true, `gwen:prefab-name` is not registered.
+   * When false, `const Name = definePrefab(list)` gets `name: "Name"` in its options, in every
+   * build. A `name` you wrote and options that are not an object literal are left as is.
+   * @default false
+   */
+  disableNameInjection?: boolean;
+}
+
+/**
  * Top-level options for the `gwenVitePlugin` / individual sub-plugins.
  */
 export interface GwenViteOptions {
@@ -104,6 +117,9 @@ export interface GwenViteOptions {
 
   /** Options for the layout virtual module sub-plugin. */
   layout?: GwenLayoutOptions;
+
+  /** Options of the prefab names. */
+  prefab?: GwenPrefabOptions;
 
   /** Options for the tween easing analysis sub-plugin. */
   tween?: GwenTweenOptions;

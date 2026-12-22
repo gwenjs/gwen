@@ -48,6 +48,9 @@ function enabledUnits(options: GwenViteOptions): typeof BUILT_IN_UNITS {
     if (unit.name === "gwen:layout-name" && options.layout?.disableNameInjection === true) {
       return false;
     }
+    if (unit.name === "gwen:prefab-name" && options.prefab?.disableNameInjection === true) {
+      return false;
+    }
     return true;
   });
 }
@@ -59,7 +62,7 @@ function enabledUnits(options: GwenViteOptions): typeof BUILT_IN_UNITS {
  * - `gwen:virtual` — injects `virtual:gwen/env` constants
  * - `gwen:actor` — actor auto-discovery and the actors virtual module
  * - `gwen:layout` — layout virtual module
- * - `gwen:transform-pipeline` — AST units: system and actor names, layout names, actor dependency lists, async-context await wrapping, query hoisting, and column hoisting with `optimizer`
+ * - `gwen:transform-pipeline` — AST units: system and actor names, layout and prefab names, actor dependency lists, async-context await wrapping, query hoisting, and column hoisting with `optimizer`
  * - `gwen:hmr` — serves `virtual:gwen/hmr` and registers the accept unit on serve
  * - `gwen:tween` — easing tree-shake analysis via `virtual:gwen/used-easings`
  * - `gwen:hooks` — generates `hooks.d.ts` from `src/hooks.ts`
