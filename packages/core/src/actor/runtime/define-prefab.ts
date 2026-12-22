@@ -26,6 +26,7 @@ import { CoreErrorCodes } from "../../errors.generated";
 import { isRecord } from "../../utils/guards";
 import type { InferComponent } from "../../schema";
 import type { ComponentDef } from "../../system/runtime/define-system";
+import type { Bare, IsBare } from "./spawn-tuple";
 
 /** The build flag of `init` (undefined in tests and plain Node: on). Off: no prefab of the build has one. */
 export const PREFAB_INIT: boolean =
@@ -44,13 +45,37 @@ export type { PrefabDefinition, PrefabEntries };
 /** Any prefab, whatever its props. @internal */
 export type AnyPrefab = PrefabDefinition<readonly ComponentDef[], unknown>;
 
-/** Props of one entry: those of a base prefab whose `init` takes props, else none. */
+/** Props of one entry: those a base prefab declares for its `init`, else none. */
 type PropsOfEntry<T> =
   T extends PrefabDefinition<readonly ComponentDef[], infer P>
     ? [P] extends [void]
       ? never
-      : P
+      : IsBare<P> extends true
+        ? never
+        : P
     : never;
+
+/** True for a base prefab whose `init` declares no props. */
+type IsBareEntry<T> =
+  T extends PrefabDefinition<readonly ComponentDef[], infer P> ? IsBare<P> : false;
+
+/** `true`, or a union with it: the options hold an `init`, or a base `init` declares no props. */
+type HasInit<O, In extends readonly unknown[]> = O extends { init: unknown }
+  ? true
+  : IsBareEntry<In[number]>;
+
+/** An `init` that declares no props takes `Bare`: a lone place is refused. */
+type SpawnProps<Props, Init> = [unknown extends Props ? void : Props] extends [void]
+  ? true extends Init
+    ? Bare
+    : void
+  : Props;
+
+/** Refuses a key `PrefabOptions` does not name: inferring `O` drops the excess property check. */
+type NoOtherKeys<O> = Record<
+  Exclude<keyof O, keyof PrefabOptions<unknown, ComponentDef>>,
+  "not a definePrefab option"
+>;
 
 /** What a prefab must accept: the props of every base. `unknown` when no base takes any. */
 type BaseProps<In extends readonly unknown[]> = [PropsOfEntry<In[number]>] extends [never]
@@ -259,6 +284,8 @@ function invalidEntry(index: number, name: string): never {
  * A base listed again does not undo an override of a derived prefab.
  * The `init` of each base prefab runs first, in list order, a base reached twice once; the own `init` runs last.
  * The props of the prefab include those of its bases.
+ * An `init` that declares no props, own or of a base, takes `{} | null | undefined`: a handle then
+ * spawns with `spawn()` or `spawn(undefined, place)`, and a lone place does not type-check.
  *
  * @param entries - Bare components, slots, or prefabs.
  * @param options - `name`: names the prefab in error messages. `init(props, set)`: writes the spawn props into the rows of each spawn (actor, `usePrefab`, `placePrefab`), before the entity exists.
@@ -275,10 +302,14 @@ function invalidEntry(index: number, name: string): never {
  * )
  * ```
  */
-export function definePrefab<const In extends readonly unknown[], Props = BaseProps<In>>(
+export function definePrefab<
+  const In extends readonly unknown[],
+  Props = BaseProps<In>,
+  O extends NoOtherKeys<O> = object,
+>(
   entries: In & EntriesInput<In>,
-  options?: PrefabOptions<Props, Resolved<In>[number]> & BasePropsCheck<Props, BaseProps<In>>,
-): PrefabDefinition<Resolved<In>, unknown extends Props ? void : Props> {
+  options?: O & PrefabOptions<Props, Resolved<In>[number]> & BasePropsCheck<Props, BaseProps<In>>,
+): PrefabDefinition<Resolved<In>, SpawnProps<Props, HasInit<O, In>>> {
   const name = options?.name ?? ANONYMOUS;
   const build: Build = { steps: [], slots: [], indexByName: new Map(), expanded: new Set() };
   const sources: PrefabSource[] = [];

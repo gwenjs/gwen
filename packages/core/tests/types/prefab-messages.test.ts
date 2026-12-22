@@ -71,6 +71,7 @@ const PROBES: readonly Probe[] = [
     ],
   },
   { name: "6", lines: ["defineActor(Unit, (props: { x: number; z: number }) => props.z);"] },
+  { name: "option", lines: ['definePrefab([Pos], { name: "x", nmae: "x" });'] },
   {
     name: "ok",
     lines: [
@@ -153,10 +154,11 @@ describe("prefab messages a novice reads", () => {
       "Object literal may only specify known properties, and 'z' does not exist in type '{ x?: number; y?: number; }'.",
     );
     expect(firstLine(found.get("3"))).toBe("Type 'string' is not assignable to type 'number'.");
-    expect(firstLine(found.get("4"))).toBe("Expected 1 arguments, but got 0.");
+    expect(firstLine(found.get("4"))).toBe("Expected 1-2 arguments, but got 0.");
     expect(found.get("5")?.join("\n")).toContain(
       "Property '\"init(props): props must include the base prefab props\"' is missing",
     );
+    expect(firstLine(found.get("option"))).toContain('"not a definePrefab option"');
     expect(found.get("6")).toHaveLength(1);
     expect(found.get("6")?.[0]).toContain(
       "Property 'z' is missing in type '{ x: number; y: number; }' but required in type '{ x: number; z: number; }'.",

@@ -6,7 +6,7 @@
  * ```typescript
  * // Manage actor instances from a system or scene:
  * const handle = useActor(EnemyActor);
- * const id = handle.spawn({ hp: 100 });
+ * const id = handle.spawn({ hp: 100 }, { at: [10, 20] });
  * handle.despawnAll();
  *
  * // Spawn prefab entities without actor behaviour:
@@ -19,7 +19,7 @@ import { engineContext } from "../../engine/context";
 import { useEngine } from "../../engine/engine-local";
 import { SCENE_REGISTRAR_KEY } from "./scene-registrar-key";
 import { GwenScope } from "../../context/scope.js";
-import type { GwenPluginEngine, IGwenScope } from "@gwenjs/schema";
+import type { GwenPluginEngine, IGwenScope, SpawnPlace } from "@gwenjs/schema";
 import { assertScopeOpen, watchScope } from "./handle-scope";
 import { isOwnLeave } from "../../context/scope-own.js";
 import { assertNotInSceneFactory } from "../../context/scene-factory-mark.js";
@@ -28,7 +28,7 @@ import { actorDev } from "./dev-seam.js";
 import { isPendingSkipped, pendingSafeApi } from "./instance-api";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { actorTablesFor } from "./actor-context";
-import { spawnActor } from "./spawn-tuple";
+import { isLonePlace, spawnActor, spawnFromHandle, type SpawnArgs } from "./spawn-tuple";
 import { spawnPrefabEntity } from "./prefab-init";
 import { afterPendingEntityOps } from "../../engine/engine-entities";
 import type { EntityId } from "../../engine/engine-api";
@@ -53,13 +53,15 @@ export interface ActorHandle<Props, PublicAPI> {
   /**
    * Spawn a new instance of the actor.
    *
-   * When `Props` is `void` no argument is needed.
-   * When `Props` is a concrete type the props argument is required.
+   * The arguments are the props, then an optional place, written before the factory runs.
+   * A lone argument is the place when the prefab has no `init`, the factory takes no parameter and
+   * the object holds `SpawnPlace` fields only.
    *
    * @returns The ECS entity ID of the new instance.
    * @throws {GwenActorError} CORE:ACTOR_SPAWN_AFTER_SCOPE_END (`reason` "disposed" or "asleep") when the scope that made the handle was disposed or sleeps. Nothing is created.
+   * @throws {GwenError} CORE:INVALID_PARENT when the parent of the place cannot take the entity. No actor is left.
    */
-  spawn(...args: Props extends void ? [] : [props: Props]): EntityId;
+  spawn(...args: SpawnArgs<Props>): EntityId;
 
   /**
    * Despawn the actor instance with the given entity ID.
@@ -156,19 +158,21 @@ export interface PrefabHandle<_E extends readonly ComponentDef[], P = void> {
    * wrote, and `set.at` writes the spawn pose. The scope that made the handle owns the entity and
    * destroys it when it ends. A handle made outside any scope owns nothing.
    *
-   * @param args - The props of `init`. No argument when the prefab takes none.
+   * @param args - The props of `init`, then an optional place. A prefab with no `init` takes the
+   *   place as its only argument.
    * @returns The new entity's ID.
    * @throws {GwenActorError} CORE:SCENE_SPAWN_IN_FACTORY when a scene factory runs. Spawn from `onEnter`. Nothing is created.
    * @throws {GwenActorError} CORE:ACTOR_SPAWN_AFTER_SCOPE_END (`reason` "disposed" or "asleep") when the scope that made the handle was disposed or sleeps. Nothing is created.
    * @throws {GwenError} CORE:PREFAB_SET_UNKNOWN_COMPONENT when `init` writes a component the prefab does not hold. Nothing is created.
    * @throws {GwenError} CORE:PREFAB_INIT_ASYNC when `init` returns a promise (dev) or writes after it returned. Nothing is created.
+   * @throws {GwenError} CORE:INVALID_PARENT when the parent of the place cannot take the entity. Nothing is left.
    *
    * @example
    * ```typescript
-   * const id = spawn({ x: 99, y: 20 }); // the props of `init`
+   * const id = spawn({ x: 99, y: 20 }, { rotation: 0.5 }); // the props of `init`, then the place
    * ```
    */
-  spawn(...args: P extends void ? [] : [props: P]): EntityId;
+  spawn(...args: SpawnArgs<P>): EntityId;
 
   /**
    * Destroy the entity with the given ID.
@@ -302,11 +306,11 @@ export function useActor<Props, PublicAPI>(
   };
 
   const baseHandle: ActorHandle<Props, PublicAPI> = {
-    spawn(props?: Props): EntityId {
+    spawn(a?: unknown, b?: SpawnPlace): EntityId {
       assertNotInSceneFactory("Actor.spawn");
       assertScopeOpen(watch, "Actor.spawn");
       return onOwnEngine(() => {
-        const id = spawnActor(actorDef._plugin, props);
+        const id = spawnFromHandle(engine, actorDef, a, b);
         own(id);
         return id;
       });
@@ -554,10 +558,13 @@ export function usePrefab<E extends readonly ComponentDef[], P = void>(
   }
 
   return {
-    spawn(props?: P): EntityId {
+    spawn(a?: unknown, b?: SpawnPlace): EntityId {
       assertNotInSceneFactory("usePrefab().spawn");
       assertScopeOpen(watch, "usePrefab().spawn");
-      const id = spawnPrefabEntity(engine, prefabDef, props, prefabDef.__prefabName__);
+      const lone = isLonePlace(a, b, prefabDef.init !== undefined);
+      const props = lone ? undefined : a;
+      const place = lone ? a : b;
+      const id = spawnPrefabEntity(engine, prefabDef, props, prefabDef.__prefabName__, place);
       if (owned !== null) {
         if (owned.size >= sweepAt) sweep(owned);
         owned.add(id);

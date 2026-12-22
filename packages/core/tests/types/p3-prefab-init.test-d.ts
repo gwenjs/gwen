@@ -3,6 +3,7 @@
  * floor, the factory props the spawn type.
  */
 import { expectTypeOf, it } from "vitest";
+import type { SpawnPlace } from "@gwenjs/schema";
 
 import { defineComponent, Types } from "../../src/schema";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
@@ -29,7 +30,7 @@ it("I4 an actor factory may take more props than its prefab", () => {
   expectTypeOf(Shot).toEqualTypeOf<ActorDefinition<Wide, () => void>>();
   const named = defineActor("p3-i4-named", Bullet, (props: Wide) => props.onHit);
   expectTypeOf(named).toEqualTypeOf<ActorDefinition<Wide, () => void>>();
-  expectTypeOf(useActor(Shot).spawn).parameters.toEqualTypeOf<[props: Wide]>();
+  expectTypeOf(useActor(Shot).spawn).parameters.toEqualTypeOf<[props: Wide, place?: SpawnPlace]>();
   const inferred = defineActor(Bullet, (props) => props.x);
   expectTypeOf(inferred).toEqualTypeOf<ActorDefinition<BulletP, number>>();
 });

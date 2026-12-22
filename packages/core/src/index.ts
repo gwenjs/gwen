@@ -71,6 +71,7 @@ export { createErrorBus } from "./engine/error-bus";
 export { GwenConfigError, ActorErrorCodes } from "./errors";
 
 export type { GwenDisposable } from "@gwenjs/schema";
+export type { SpawnPlace } from "@gwenjs/schema";
 export type { GwenEngine } from "./engine/types/engine";
 export type {
   EngineStateChangePayload,

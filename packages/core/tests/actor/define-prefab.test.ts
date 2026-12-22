@@ -251,7 +251,7 @@ describe("definePrefab", () => {
       new URL("../../src/actor/runtime/use-actor.ts", import.meta.url),
       "utf8",
     );
-    const at = source.indexOf("spawn(...args: P extends void ? [] : [props: P]): EntityId;");
+    const at = source.indexOf("spawn(...args: SpawnArgs<P>): EntityId;");
     const doc = source.slice(source.lastIndexOf("/**", at), at).replace(/\n\s*\* ?/g, " ");
     expect(doc).toContain("CORE:PREFAB_SET_UNKNOWN_COMPONENT");
     expect(doc).toContain("CORE:PREFAB_INIT_ASYNC");

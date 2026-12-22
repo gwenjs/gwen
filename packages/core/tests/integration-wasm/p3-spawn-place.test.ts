@@ -1,7 +1,6 @@
 /**
- * `ActorHandle.spawn` and `PrefabHandle.spawn` take an optional `SpawnPlace`, written after the
- * rows and before the factory. A lone argument is the props when the actor or prefab takes some,
- * else the place. Real WASM, public API only.
+ * `spawn` of an actor and a prefab handle takes an optional `SpawnPlace`, written before the
+ * factory. A lone argument is the props where some are taken, else the place. Real WASM.
  */
 import { expect, it } from "vitest";
 import { GwenError, type SpawnPlace } from "@gwenjs/schema";
@@ -12,7 +11,6 @@ import {
   defineActor,
   definePrefab,
   useActor,
-  useEntityId,
   usePrefab,
   useTransform,
 } from "../../src/actor/index";
@@ -137,31 +135,21 @@ it("transform", () =>
       insideLoop = seen.length;
       break;
     }
-    expect([world(handle, scaled), world(handle, moved), insideLoop, ...seen]).toEqual([
-      "2,3",
-      "101,2",
-      0,
-      "5,6",
-    ]);
+    const moves = [world(handle, scaled), world(handle, moved)];
+    expect([...moves, insideLoop, ...seen]).toEqual(["2,3", "101,2", 0, "5,6"]);
   }));
 
 it("prefab", () =>
   withEngine((first) =>
     withEngine(async (second) => {
       const got: unknown[] = [];
-      const Bullet = definePrefab([Tag], {
-        init: (p: { dmg: number }) => {
-          got.push(p);
-        },
-      });
-      const placed = first.engine.run(() =>
-        node(first, usePrefab(Bullet).spawn({ dmg: 2 }, { at: [7, 8] })),
-      );
-      const lone = first.engine.run(() => node(first, usePrefab(Plain).spawn({ at: [3, 4] })));
+      const Bullet = definePrefab([Tag], { init: (p: { dmg: number }) => void got.push(p) });
+      const spawn = (handle: RealEngineHandle, make: () => EntityId): string =>
+        handle.engine.run(() => node(handle, make()));
+      const placed = spawn(first, () => usePrefab(Bullet).spawn({ dmg: 2 }, { at: [7, 8] }));
+      const lone = spawn(first, () => usePrefab(Plain).spawn({ at: [3, 4] }));
       const place: SpawnPlace = { at: [9, 9] };
-      const shared = [first, second].map((handle) =>
-        handle.engine.run(() => node(handle, usePrefab(Plain).spawn(place))),
-      );
+      const shared = [first, second].map((h) => spawn(h, () => usePrefab(Plain).spawn(place)));
       expect([got, placed, lone, shared, place]).toEqual([
         [{ dmg: 2 }],
         "7,8 r=0",
@@ -175,63 +163,39 @@ it("prefab", () =>
 it("overloads", () =>
   withEngine(async (handle) => {
     const got: unknown[] = [];
-    const see = (props?: unknown): void => {
-      got.push(props);
-    };
+    const see = (props?: unknown): number => got.push(props);
     const Dmg = definePrefab([Tag], { init: (p: { dmg: number }, set) => set(Tag, { v: p.dmg }) });
     const Bare = definePrefab([Tag], { init: (_: void) => {} });
-    const unnamedInit = defineActor(Dmg, (p: { dmg: number }) => see(p));
-    const namedInit = defineActor("p3-place-o2", Dmg, (p: { dmg: number }) => see(p));
-    const unnamedVoid = defineActor(Plain, () => see("void"));
-    const namedVoid = defineActor("p3-place-o4", Plain, () => see("void"));
-    const unnamedProps = defineActor(Plain, (p: { scale: number }) => see(p));
-    const namedProps = defineActor("p3-place-o6", Plain, (p: { hp: number }) => see(p));
-    const initNoParam = defineActor(Dmg, () => see("no param"));
-    const bareInit = defineActor("p3-place-o8", Bare, () => see("bare"));
-    const defaulted = defineActor(Plain, (p = 1) => see(p));
-    const optional = defineActor("p3-place-o10", Plain, (p?: number) => see(p));
-    const actors = [
-      unnamedInit,
-      namedInit,
-      unnamedVoid,
-      namedVoid,
-      unnamedProps,
-      namedProps,
-      initNoParam,
-      bareInit,
-      defaulted,
-      optional,
-    ];
-    for (const actor of actors) await handle.engine.use(actor._plugin);
+    // Each overload, unnamed and named, with and without an `init` and a factory parameter.
+    const o1 = defineActor(Dmg, (p: { dmg: number }) => see(p));
+    const o2 = defineActor("p3-place-o2", Dmg, (p: { dmg: number }) => see(p));
+    const o3 = defineActor(Plain, () => see("void"));
+    const o4 = defineActor("p3-place-o4", Plain, () => see("void"));
+    const o5 = defineActor(Plain, (p: { scale: number }) => see(p));
+    const o6 = defineActor("p3-place-o6", Plain, (p: { hp: number }) => see(p));
+    const o7 = defineActor(Dmg, () => see("no param"));
+    const o8 = defineActor("p3-place-o8", Bare, () => see("bare"));
+    const o9 = defineActor(Plain, (p = 1) => see(p));
+    const o10 = defineActor("p3-place-o10", Plain, (p?: number) => see(p));
+    for (const o of [o1, o2, o3, o4, o5, o6, o7, o8, o9, o10]) await handle.engine.use(o._plugin);
     const nodes = handle.engine.run(() =>
       [
-        useActor(unnamedInit).spawn({ dmg: 1 }),
-        useActor(namedInit).spawn({ dmg: 2 }),
-        useActor(unnamedVoid).spawn({ at: [1, 2] }),
-        useActor(namedVoid).spawn({ at: [3, 4] }),
-        useActor(unnamedProps).spawn({ scale: 2 }),
-        useActor(namedProps).spawn({ hp: 1 }),
-        useActor(initNoParam).spawn({ dmg: 3 }),
-        useActor(bareInit).spawn(undefined, { at: [5, 6] }),
-        useActor(defaulted).spawn({ at: [7, 8] }),
+        useActor(o1).spawn({ dmg: 1 }),
+        useActor(o2).spawn({ dmg: 2 }),
+        useActor(o3).spawn({ at: [1, 2] }),
+        useActor(o4).spawn({ at: [3, 4] }),
+        useActor(o5).spawn({ scale: 2 }),
+        useActor(o6).spawn({ hp: 1 }),
+        useActor(o7).spawn({ dmg: 3 }),
+        useActor(o8).spawn(undefined, { at: [5, 6] }),
+        useActor(o9).spawn({ at: [7, 8] }),
         // TypeScript infers void props for `p?`, the runtime sees one parameter: props.
-        useActor(optional).spawn({ at: [9, 10] }),
+        useActor(o10).spawn({ at: [9, 10] }),
       ].map((id) => node(handle, id)),
     );
-    expect([nodes, got]).toEqual([
+    expect([nodes, JSON.stringify(got)]).toEqual([
       ["none", "none", "1,2 r=0", "3,4 r=0", "none", "none", "none", "5,6 r=0", "7,8 r=0", "none"],
-      [
-        { dmg: 1 },
-        { dmg: 2 },
-        "void",
-        "void",
-        { scale: 2 },
-        { hp: 1 },
-        "no param",
-        "bare",
-        1,
-        { at: [9, 10] },
-      ],
+      '[{"dmg":1},{"dmg":2},"void","void",{"scale":2},{"hp":1},"no param","bare",1,{"at":[9,10]}]',
     ]);
   }));
 
@@ -249,9 +213,7 @@ it("typed", () =>
     if (__GWEN_DEV__) {
       await hotReplaceActor(
         Old,
-        defineActor("p3-place-typed", Plain, (p: { hp: number }) => {
-          got.push(p);
-        }),
+        defineActor("p3-place-typed", Plain, (p: { hp: number }) => void got.push(p)),
       );
     }
     expect([nodes, got]).toEqual([["none", "3,4 r=0"], __GWEN_DEV__ ? [{ hp: 1 }, { hp: 2 }] : []]);
@@ -264,11 +226,7 @@ it.runIf(__GWEN_DEV__)("hot swap", () =>
     await handle.engine.use(Old._plugin);
     const units = handle.engine.run(() => useActor(Old));
     const before = node(handle, units.spawn({ at: [3, 4] }));
-    const WithInit = definePrefab([Tag], {
-      init: (p: unknown) => {
-        got.push(p);
-      },
-    });
+    const WithInit = definePrefab([Tag], { init: (p: unknown) => void got.push(p) });
     await hotReplaceActor(
       Old,
       defineActor("p3-place-swap", WithInit, () => {}),
@@ -288,18 +246,15 @@ it("parent", () =>
     // A copy of the plugin has no placer: it is placed after its spawn.
     const copy = { ...Unit, _plugin: { ...Unit._plugin } };
     const count = (): number => handle.engine.getStats().entityCount;
-
     const before = count();
     const parent = staleParent(handle);
     const refused = codeOf(() => handle.engine.run(() => useActor(Unit).spawn({ parent })));
     const placer = [refused, runs, count() - before];
-
     const placed = handle.engine.run(() => node(handle, useActor(copy).spawn({ at: [3, 4] })));
-    const held = [count(), Unit._instances.size];
+    const [entities, actors] = [count(), Unit._instances.size];
     const late = staleParent(handle);
     const bad = codeOf(() => handle.engine.run(() => useActor(copy).spawn({ parent: late })));
-    const noPlacer = [placed, bad, count() - (held[0] ?? 0), Unit._instances.size - (held[1] ?? 0)];
-
+    const noPlacer = [placed, bad, count() - entities, Unit._instances.size - actors];
     expect([placer, noPlacer]).toEqual([
       ["CORE:INVALID_PARENT", 0, 0],
       ["3,4 r=0", "CORE:INVALID_PARENT", 0, 0],
