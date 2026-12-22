@@ -41,9 +41,9 @@ export function _applyTransformOpts(
   const x = at?.[0] ?? base?.x ?? 0;
   const y = at?.[1] ?? base?.y ?? 0;
   const rotation = options.rotation ?? base?.rotation ?? 0;
-  const [sx, sy] = Array.isArray(options.scale)
-    ? options.scale
-    : [options.scale ?? 1, options.scale ?? 1];
+  const scale = options.scale ?? 1;
+  const sx = typeof scale === "number" ? scale : scale[0];
+  const sy = typeof scale === "number" ? scale : scale[1];
   const idx = entityIndex(entityId);
   // Read now: a parent handle that is not spawned yet throws at the call, not at the loop end.
   const parentIdx = options.parent ? entityIndex(options.parent.entityId) : undefined;

@@ -77,7 +77,8 @@ function deferNode(engine: PoseEngine, idx: number, x: number, y: number, rotati
  * chunk loop a new entity exists only once the loop ends, so the write waits behind its queued
  * create.
  *
- * @param reuse - `id` is a live entity taken again, as a pool does: the write is immediate.
+ * @param reuse - `id` is a live entity taken again, as a pool does: the write is immediate and a
+ *   node it holds moves. Of `place` it writes `at` and `rotation` only.
  * @param place - `at` and `rotation` beat the pose of `init`, field by field; `scale` and `parent`
  *   are its own. With `set.at3d` it goes to the 3D node, and the entity gets no 2D node.
  * @throws {GwenError} `CORE:INVALID_PARENT` when the parent of `place` cannot take the entity.
@@ -96,7 +97,14 @@ export function writeSpawnPose(
   if (place !== undefined) {
     // With `PREFAB_INIT` off there is no run, and the place stands alone.
     const base = run?.pose === 2 ? run : undefined;
-    _applyTransformOpts(engine, engine.getPlacementBridge(), id, place, base);
+    if (!reuse) {
+      _applyTransformOpts(engine, engine.getPlacementBridge(), id, place, base);
+      return;
+    }
+    const at = place.at;
+    const x = at === undefined ? (base?.x ?? 0) : at[0];
+    const y = at === undefined ? (base?.y ?? 0) : at[1];
+    writeNode(engine, entityIndex(id), x, y, place.rotation ?? base?.rotation ?? 0);
     return;
   }
   if (!PREFAB_INIT || run === null || run.pose !== 2) return;

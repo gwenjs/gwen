@@ -106,8 +106,16 @@ interface Spawnable {
 }
 
 /**
- * The spawn of `ActorHandle.spawn(a, b)`. A plugin with no placer takes props when its prefab has
- * an `init`. It is placed after its spawn, and despawned when the place fails.
+ * True when a lone argument of `definition` is its props, read at each call: a hot swap changes
+ * the prefab and the factory. A plugin with no placer takes props when its prefab has an `init`.
+ */
+export function takesProps<Props>(definition: ActorDefinition<Props, unknown>): boolean {
+  return placers.get(definition._plugin)?.takesProps() ?? definition._prefab.init !== undefined;
+}
+
+/**
+ * The spawn of `ActorHandle.spawn(a, b)`. A plugin with no placer is placed after its spawn, and
+ * despawned when the place fails.
  */
 export function spawnFromHandle<Props>(
   engine: PoseEngine,
@@ -117,8 +125,7 @@ export function spawnFromHandle<Props>(
 ): EntityId {
   const plugin = definition._plugin;
   const placer = placers.get(plugin);
-  const takesProps = placer?.takesProps() ?? definition._prefab.init !== undefined;
-  const lone = isLonePlace(a, b, takesProps);
+  const lone = isLonePlace(a, b, takesProps(definition));
   const props = lone ? undefined : a;
   const place = lone ? a : b;
   if (placer !== undefined) return placer.spawnAt(props, place);

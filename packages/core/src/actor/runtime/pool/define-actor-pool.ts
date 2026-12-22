@@ -2,7 +2,7 @@ import type { EntityId } from "../../../engine/engine-api";
 import { isChunkLoopOpen, setEntityDormant } from "../../../engine/engine-internals";
 import { asFullEngine } from "../../../engine/engine-local";
 import type { GwenPlugin } from "../../../engine/engine-types";
-import type { GwenEngineBase } from "@gwenjs/schema";
+import type { GwenEngineBase, SpawnPlace } from "@gwenjs/schema";
 import { entityIndex } from "../../../types/entity";
 import type { ActorDefinition } from "../types";
 import { PoolExhaustedError } from "./errors";
@@ -11,11 +11,11 @@ import { bindToEngine, createPoolDefinition, type PoolRuntime } from "./pool-eng
 import { createPoolHookBus } from "./pool-hook-bus";
 import { DeferredReleaseQueue } from "./release-queue";
 import { createPoolReuse, undoReuse } from "./pool-reuse";
-import { freshenReuseNode } from "./reuse-node";
 import { useHook } from "../../../hooks/use-hook";
 import { afterPendingEntityOps } from "../../../engine/engine-entities";
 import { actorTablesFor } from "../define-actor";
 import { _actorScopes } from "../actor-context";
+import { isLonePlace, spawnFromHandle, takesProps } from "../spawn-tuple";
 import { lateFollow } from "../../../context/scope-halt.js";
 import { assertNotInSceneFactory } from "../../../context/scene-factory-mark.js";
 import { uncheckedAt } from "@gwenjs/kit";
@@ -76,11 +76,14 @@ export function actorPluginOf(definition: object): GwenPlugin {
  *   `acquire()` when a new id replaces the id stored in that slot, and when a reuse
  *   whose `onReset` or `onEnable` throws is undone.
  * - A reuse runs the prefab `init` with the props of this `acquire()`, resets the rows, patches
- *   them and moves the node to `set.at`, all before `onReset`. An `init` that throws is rethrown:
- *   the slot stays as it was and no callback runs. The same holds when `init` writes a component a
- *   previous life removed: `CORE:PREFAB_SET_UNKNOWN_COMPONENT`.
- * - A reuse also puts the 2D local scale back to `1,1`, so a scale set in the factory must be set
- *   again in `onReset`. `onReset` reads the new world pose.
+ *   them and moves the node to `set.at` under the place of this `acquire()`, all before `onReset`.
+ *   An `init` that throws is rethrown: the slot stays as it was and no callback runs. The same
+ *   holds when `init` writes a component a previous life removed:
+ *   `CORE:PREFAB_SET_UNKNOWN_COMPONENT`.
+ * - A reuse also puts the 2D local scale back to `1,1`, or to the scale of the place, so a scale
+ *   set in the factory must be set again in `onReset`. `onReset` reads the new world pose.
+ * - On a reuse, `place.parent` does nothing yet: the slot keeps the parent it has.
+ * - On a reuse of a `set.at3d` actor, the place does nothing yet.
  * - A release flushed at the end of the frame whose `onDisable` or `onRelease` throws
  *   still runs the other callbacks, emits `actor:disable`, parks the slot dormant and
  *   available, and fires `pool:release`. The first error goes on the engine error bus
@@ -262,9 +265,12 @@ export function createPoolRuntime<Props, PublicAPI>(
   }
 
   // A rest parameter allocates an array on every call, including acquire().
-  function acquire(props?: Props): EntityId {
+  function acquire(a?: unknown, b?: SpawnPlace): EntityId {
     assertNotInSceneFactory("ActorPool.acquire");
     const engine = _getEngine();
+    const lone = isLonePlace(a, b, takesProps(actor));
+    const props = lone ? undefined : a;
+    const place = lone ? a : b;
     let id: EntityId | undefined;
     let deferredSpawn = false;
 
@@ -279,9 +285,7 @@ export function createPoolRuntime<Props, PublicAPI>(
       let run: ReturnType<typeof reuse.init> | undefined;
       try {
         run = reuse.init(engine, candidate, props);
-        if (!reuse.write(engine, candidate, run)) continue;
-        // `onReset` reads the new pose and a scale of 1.
-        freshenReuseNode(engine.tryInject("wasm:bridge"), entityIndex(candidate));
+        if (!reuse.write(engine, candidate, run, place)) continue;
         // Dev only: a hot swap runs the new factory with the props of the last acquire.
         if (__GWEN_DEV__) inst._props = props;
         inst._scope.resume();
@@ -309,8 +313,7 @@ export function createPoolRuntime<Props, PublicAPI>(
 
     if (id === undefined) {
       if (activeCount < size) {
-        const spawnActor = actor._plugin.spawn as (next?: Props) => EntityId; // boundary: ActorPlugin.spawn takes a rest tuple chosen by a conditional type on Props, which a generic call cannot build
-        id = spawnActor(props);
+        id = spawnFromHandle(engine, actor, a, b);
         const spawned = id;
         actorTablesFor(engine).poolRelease.set(spawned, (childId: EntityId) => {
           // During destroyAll a release would move an active id mid-walk,
