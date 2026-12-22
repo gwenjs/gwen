@@ -148,12 +148,15 @@ export interface PrefabHandle<E extends readonly ComponentDef[]> {
   /**
    * Create an entity and add the prefab's components with optional value overrides.
    *
-   * The `overrides` object is merged (shallow) with each component's declared
-   * defaults. Use this to customise individual field values at spawn time.
+   * The `init` of the prefab runs first, with no props (`init` runs with no props here: a prefab
+   * that takes props is spawned through an actor). Each row is the declared defaults, then what
+   * `init` wrote, then `overrides`: the `overrides` object is merged (shallow) last, so it wins.
    *
    * @param overrides - Optional flat key-value overrides applied to all components.
    * @returns The new entity's ID.
    * @throws {GwenActorError} CORE:ACTOR_SPAWN_AFTER_SCOPE_END (`reason` "disposed" or "asleep") when the scope that made the handle was disposed or sleeps. Nothing is created.
+   * @throws {GwenError} CORE:PREFAB_SET_UNKNOWN_COMPONENT when `init` writes a component the prefab does not hold. Nothing is created.
+   * @throws {GwenError} CORE:PREFAB_INIT_ASYNC when `init` returns a promise (dev) or writes after it returned. Nothing is created.
    *
    * @example
    * ```typescript
