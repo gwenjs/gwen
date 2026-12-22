@@ -59,6 +59,11 @@ export function afterPendingEntityOps(engine: EngineParts6, run: () => void): vo
   store.afterPendingOps(run);
 }
 
+/** Like `engine.isAlive`, but it counts the creates and destroys an open chunk loop holds back. */
+export function isAliveAfterPendingOps(engine: EngineParts6, id: EntityId): boolean {
+  return entityStores.get(unwrapEngine(engine))?.aliveAfterPendingOps(id) ?? engine.isAlive(id);
+}
+
 /**
  * Entity ids, component rows, and live queries for one engine.
  * Rows live in the WASM chunk store. `getComponent` returns a snapshot.
@@ -308,6 +313,11 @@ export class EngineEntities {
       if (kind === OP_ADD) return true;
     }
     return this.deps.bridge.hasComponent(index, generation, typeId);
+  }
+
+  /** See {@link isAliveAfterPendingOps}. */
+  aliveAfterPendingOps(id: EntityId): boolean {
+    return this.mirror.isAlive(entityIndex(id), entityGeneration(id));
   }
 
   /** Run `run` now, or behind the ops already queued for this open chunk loop. */

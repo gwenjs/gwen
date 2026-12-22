@@ -1,46 +1,97 @@
 /**
- * @file Writes the pose of `set.at3d` as a 3D transform: on a new entity, where a node the entity
- * already holds keeps its pose, and on a slot a pool takes again, where it moves. Off with the
- * build flag `__GWEN_POSE3D__`, so a physics2d build holds no 3D op.
+ * @file Writes the pose of `set.at3d` as a 3D transform: on a new entity, under the fields of its
+ * place, where a node the entity already holds keeps its pose, and on a slot a pool takes again,
+ * where it moves. Off with the build flag `__GWEN_POSE3D__`, so a physics2d build holds no 3D op.
  */
 
+import { GwenError } from "@gwenjs/schema";
+
 import { transform3dBridge } from "../../bridge/transform3d-bridge";
-import { afterPendingEntityOps } from "../../engine/engine-entities";
+import type { EntityId } from "../../engine/engine-api";
+import { afterPendingEntityOps, isAliveAfterPendingOps } from "../../engine/engine-entities";
 import { isChunkLoopOpen } from "../../engine/engine-internals";
+import { unwrapEngine } from "../../engine/engine-local";
+import { CoreErrorCodes } from "../../errors.generated";
+import { entityGeneration, entityIndex } from "../../types/entity";
 import type { Pose3DWriter, PoseEngine, SpawnPose } from "./spawn-pose";
 
 /** Undefined in tests and plain Node: on. */
 const POSE3D: boolean = typeof __GWEN_POSE3D__ !== "undefined" ? __GWEN_POSE3D__ : true;
 
-function writeNode(
-  engine: PoseEngine,
-  idx: number,
-  x: number,
-  y: number,
-  z: number,
-  qx: number,
-  qy: number,
-  qz: number,
-  qw: number,
-): void {
+/** The queued 3D writes per engine, generation by index. A landed one stays true while alive. */
+const queued3D = /* @__PURE__ */ new WeakMap<object, Map<number, number>>();
+
+function noteQueued(engine: PoseEngine, id: EntityId): void {
+  const key = unwrapEngine(engine);
+  let writes = queued3D.get(key);
+  if (writes === undefined) queued3D.set(key, (writes = new Map()));
+  writes.set(entityIndex(id), entityGeneration(id));
+}
+
+/**
+ * The slot of a live parent with a 3D node, now or queued. A queued entity is not in WASM, whose
+ * slot may hold an older node. Throws `CORE:INVALID_PARENT` for any other parent: WASM ignores a
+ * missing node, and the child would be a root.
+ */
+function parentSlot(engine: PoseEngine, child: EntityId, parent: EntityId): number {
+  const idx = entityIndex(parent);
+  if (isAliveAfterPendingOps(engine, parent)) {
+    if (queued3D.get(unwrapEngine(engine))?.get(idx) === entityGeneration(parent)) return idx;
+    const owner = engine.tryInject("wasm:bridge");
+    if (engine.isAlive(parent) && owner && transform3dBridge(owner).transform3dHas(idx)) return idx;
+  }
+  throw new GwenError(
+    CoreErrorCodes.INVALID_PARENT,
+    `Entity ${entityIndex(child)} cannot be placed under entity ${idx}, which is destroyed or has no 3D transform.`,
+  );
+}
+
+/** The node `write3D` builds. Reused, so an immediate write allocates nothing. */
+const node = { x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, sx: 1, sy: 1, sz: 1, parent: -1 };
+
+function writeNode(engine: PoseEngine, idx: number, n: typeof node): void {
   const owner = engine.tryInject("wasm:bridge");
   if (owner === undefined) return;
-  transform3dBridge(owner).transform3dAdd(idx, x, y, z, qx, qy, qz, qw, 1, 1, 1);
+  const bridge = transform3dBridge(owner);
+  bridge.transform3dAdd(idx, n.x, n.y, n.z, n.qx, n.qy, n.qz, n.qw, n.sx, n.sy, n.sz);
+  if (n.parent >= 0) bridge.transform3dSetParent(idx, n.parent);
 }
 
-/** The closure holds numbers, not the run, which the next spawn reuses. */
-function deferNode(engine: PoseEngine, idx: number, pose: SpawnPose): void {
-  const { x, y, z, qx, qy, qz, qw } = pose;
-  afterPendingEntityOps(engine, () => writeNode(engine, idx, x, y, z, qx, qy, qz, qw));
+/** The closure holds a copy: the next spawn reuses `node`. */
+function deferNode(engine: PoseEngine, idx: number): void {
+  const held = Object.assign({}, node);
+  afterPendingEntityOps(engine, () => writeNode(engine, idx, held));
 }
 
-/** Inside an open chunk loop the entity exists only once the loop ends. */
-const write3D: Pose3DWriter = (engine, idx, pose) => {
+/**
+ * The one 3D node of a spawn: each field of `place` beats the pose of `set.at3d`. A bad parent
+ * throws at the call. Inside an open chunk loop the entity exists only once the loop ends.
+ */
+const write3D: Pose3DWriter = (engine, id, pose, place) => {
+  // First: it throws at the call, before `node` is touched.
+  node.parent = place?.parent ? parentSlot(engine, id, place.parent.entityId) : -1;
+  const at = place?.at;
+  node.x = at ? at[0] : pose.x;
+  node.y = at ? at[1] : pose.y;
+  node.z = at ? (at[2] ?? 0) : pose.z;
+  const angle = place?.rotation;
+  const kept = angle === undefined;
+  node.qx = kept ? pose.qx : 0;
+  node.qy = kept ? pose.qy : 0;
+  node.qz = kept ? pose.qz : Math.sin(angle / 2);
+  node.qw = kept ? pose.qw : Math.cos(angle / 2);
+  const scale = place?.scale ?? 1;
+  const flat = typeof scale !== "number";
+  node.sx = flat ? scale[0] : scale;
+  node.sy = flat ? scale[1] : scale;
+  node.sz = flat ? 1 : scale;
+  const idx = entityIndex(id);
   if (isChunkLoopOpen(engine)) {
-    deferNode(engine, idx, pose);
+    noteQueued(engine, id);
+    deferNode(engine, idx);
     return;
   }
-  writeNode(engine, idx, pose.x, pose.y, pose.z, pose.qx, pose.qy, pose.qz, pose.qw);
+  writeNode(engine, idx, node);
 };
 
 /** The 3D writer of `engine`, or `null` when it has no 3D transform (physics2d). @internal */
