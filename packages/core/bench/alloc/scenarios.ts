@@ -1,4 +1,4 @@
-import type { TransformRef2D, TransformRef3D } from "@gwenjs/schema";
+import type { PrefabInit, TransformRef2D, TransformRef3D } from "@gwenjs/schema";
 import { readInterpolatedTransform2D, transformPairOf } from "../../src/engine/transform-pair";
 import { defineActor, useEntityId } from "../../src/actor/runtime/define-actor";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
@@ -135,6 +135,61 @@ function updateSystem(extraObject: boolean): AllocScenario {
       // The gate's 8 warmup frames still land in that cold window (~68KB).
       // These frames finish first, so the sample is the steady state.
       await handle.advance(400, 1 / 60);
+    },
+  };
+}
+
+interface SpawnProps {
+  x: number;
+  y: number;
+}
+
+/** Given to every `acquire`: one object, so the driver itself allocates nothing. */
+const SPAWN_PROPS: SpawnProps = { x: 3, y: 4 };
+
+/**
+ * A pool that acquires `entities` actors one frame and releases them the next. With `init`, the
+ * prefab writes each spawn from the props.
+ */
+function poolCycle(
+  name: AllocPathName,
+  init?: PrefabInit<SpawnProps, typeof Position>,
+): AllocScenario {
+  return {
+    name,
+    async build(handle, entities) {
+      const slot = { def: Position, defaults: { x: 0, y: 0 } };
+      const prefab = definePrefab([slot], init === undefined ? undefined : { init });
+      // Pool alone: twice the acquired count keeps the pool below its 80%
+      // usage warning, and no actor onUpdate means no per-handler hook
+      // closure (update.actor already measures that dispatch cost).
+      const actor = defineActor("alloc-pool-actor", prefab, (_props: SpawnProps) => {});
+      const poolDef = defineActorPool(actor, { size: 2 * entities });
+      await handle.engine.use(actor._plugin);
+      await handle.engine.use(poolDef.plugin);
+      const held: EntityId[] = Array.from({ length: entities });
+      const system = defineSystem("alloc-pool-driver", () => {
+        const pool = useActorPool(poolDef);
+        let frame = 0;
+        onUpdate(() => {
+          if ((frame & 1) === 0) {
+            for (let i = 0; i < entities; i++) held[i] = pool.acquire(SPAWN_PROPS);
+          } else {
+            for (let i = 0; i < entities; i++) pool.release(held[i]!);
+          }
+          frame += 1;
+          sink = frame;
+        });
+      });
+      await handle.engine.use(system());
+      if (init === undefined) return;
+      // Three frames end on an acquire, the fourth releases: the pair count stays whole.
+      await handle.advance(3, 1 / 60);
+      const written = handle.engine.getComponent(held[0]!, Position);
+      if (written?.x !== SPAWN_PROPS.x || written.y !== SPAWN_PROPS.y) {
+        throw new Error(`[ALLOC GATE] ${name}: init did not write the acquired actor`);
+      }
+      await handle.advance(1, 1 / 60);
     },
   };
 }
@@ -294,34 +349,17 @@ export function createScenario(path: AllocPathName, options?: ScenarioOptions): 
         },
       };
     case "pool.cycle":
-      return {
-        name: path,
-        async build(handle, entities) {
-          const prefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
-          // Pool alone: twice the acquired count keeps the pool below its 80%
-          // usage warning, and no actor onUpdate means no per-handler hook
-          // closure (update.actor already measures that dispatch cost).
-          const actor = defineActor("alloc-pool-actor", prefab, () => {});
-          const poolDef = defineActorPool(actor, { size: 2 * entities });
-          await handle.engine.use(actor._plugin);
-          await handle.engine.use(poolDef.plugin);
-          const system = defineSystem("alloc-pool-driver", () => {
-            const pool = useActorPool(poolDef);
-            const held: EntityId[] = Array.from({ length: entities });
-            let frame = 0;
-            onUpdate(() => {
-              if ((frame & 1) === 0) {
-                for (let i = 0; i < entities; i++) held[i] = pool.acquire();
-              } else {
-                for (let i = 0; i < entities; i++) pool.release(held[i]!);
-              }
-              frame += 1;
-              sink = frame;
-            });
-          });
-          await handle.engine.use(system());
-        },
-      };
+      return poolCycle(path);
+    case "pool.cycle.init.patch":
+      return poolCycle(path, (props, set) => {
+        set(Position, { x: props.x, y: props.y });
+      });
+    case "pool.cycle.init.row":
+      return poolCycle(path, (props, set) => {
+        const row = set.row(Position);
+        row.x = props.x;
+        row.y = props.y;
+      });
     case "tween.tick":
       return {
         name: path,

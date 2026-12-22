@@ -19,6 +19,7 @@ type NotInPrefab<C> =
  * a component the prefab does not hold. Every `PrefabSetter` is satisfied by it.
  */
 type RuntimeSetter = ((def: ComponentDef | string, patch: object) => void) & {
+  row: PrefabSetter<ComponentDef>["row"];
   at(x: number, y: number, rotation?: number): void;
   at3d(x: number, y: number, z: number, rotation?: Rotation3D): void;
 };
@@ -37,6 +38,11 @@ export interface PrefabSetter<D extends ComponentDef> {
     // Written out, not `Partial<...>` or an alias: a type error then prints the fields.
     patch: { [K in keyof InferComponent<C>]?: InferComponent<C>[K] },
   ): void;
+  /**
+   * The row of `def` for this spawn, filled with its defaults: write its fields in place. A later
+   * spawn reuses it, so do not keep it after `init` returns.
+   */
+  row<C extends ComponentDef>(def: [C] extends [D] ? C : NotInPrefab<C>): InferComponent<C>;
   /**
    * Start position and rotation (radians) of an actor spawn: its 2D transform is written before
    * the factory runs. The last call wins.
