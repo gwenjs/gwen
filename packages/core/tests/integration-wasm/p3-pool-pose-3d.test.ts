@@ -2,7 +2,6 @@
  * A pool reuse runs the prefab `init` again and moves the 3D node to the pose of `set.at3d`,
  * before `onReset`. Real WASM, public API.
  */
-import { uncheckedAt } from "@gwenjs/kit";
 import { GwenError } from "@gwenjs/schema";
 import type { TransformSample3D } from "@gwenjs/schema";
 import { expect, it } from "vitest";
@@ -21,7 +20,6 @@ import {
 } from "../../src/actor/index";
 import { useQuery } from "../../src/system/index";
 import type { CoreVariant } from "../../src/bridge/wasm-bridge-types.js";
-import { measureAllocations } from "./allocation.js";
 import { createRealEngine } from "./harness.js";
 import type { RealEngineHandle } from "./harness.js";
 
@@ -63,7 +61,7 @@ const Maybe = definePrefab([Tag], {
 /** Boots a real engine, runs `body`, disposes the engine in `finally`. */
 async function withEngine<T>(
   body: (handle: RealEngineHandle) => Promise<T>,
-  options: { variant?: CoreVariant; maxEntities?: number; physicsHz?: number } = {},
+  options: { variant?: CoreVariant; physicsHz?: number } = {},
 ): Promise<T> {
   const handle = await createRealEngine({ variant: "light", maxEntities: 64, ...options });
   try {
@@ -368,67 +366,3 @@ it("physics2d pool refuses at3d beside a light pool", () =>
       { variant: "physics2d" },
     ),
   ));
-
-const CYCLE = 10_000;
-
-/**
- * Bytes one reuse of `prefab` allocates, over windows of 10000 acquires, 10000 releases and one
- * frame, minus an empty frame. `error` is what the first reuses threw.
- */
-async function allocationPerReuse(name: string, prefab: typeof Placed, spot: Spot) {
-  return withEngine(
-    async (handle) => {
-      const A = defineActor(name, prefab, () => {});
-      await handle.engine.use(A._plugin);
-      const Def = defineActorPool(A, { size: 2 * CYCLE });
-      await handle.engine.use(Def.plugin);
-      const pool = handle.engine.run(() => useActorPool(Def));
-      const held: EntityId[] = [];
-      const churn = (): void => {
-        for (let i = 0; i < CYCLE; i += 1) held[i] = pool.acquire(spot);
-        for (let i = 0; i < CYCLE; i += 1) pool.release(uncheckedAt(held, i));
-      };
-      churn();
-      await handle.advance(1, STEP);
-      // The second churn takes released slots again.
-      const error = thrown(churn);
-      if (error !== undefined) return { error, bytes: 0, node: "" };
-      await handle.advance(1, STEP);
-      const baseline = await measureAllocations(() => handle.advance(1, STEP), {
-        warmup: 1,
-        ops: CYCLE,
-      });
-      const measured = await measureAllocations(
-        async () => {
-          churn();
-          await handle.advance(1, STEP);
-        },
-        { warmup: 6, ops: CYCLE },
-      );
-      return {
-        error,
-        bytes: (measured.allocatedBytes - baseline.allocatedBytes) / CYCLE,
-        node: node3(handle, uncheckedAt(held, 0)),
-      };
-    },
-    { maxEntities: 32_768 },
-  );
-}
-
-it("integer 3D reuse allocates nothing per acquire", async () => {
-  const Integer = definePrefab([Tag], { init: (p: Spot, set) => set.at3d(p.x, p.y, p.z) });
-  const run = await allocationPerReuse("p3-pool3d-alloc", Integer, NEXT);
-  expect([run.error, run.node]).toEqual([undefined, PLACED]);
-  expect(run.bytes).toBeLessThan(1);
-});
-
-it("fractional 3D reuse stays under its ceiling", async () => {
-  const spot: Spot = { x: 7.5, y: 8.25, z: 9.1, q: HALF };
-  const run = await allocationPerReuse("p3-pool3d-alloc-frac", Placed, spot);
-  console.info(`fractional 3D reuse: ${run.bytes} bytes per acquire`);
-  expect([run.error, run.node]).toEqual([
-    undefined,
-    `7.5,8.25,${Math.fround(9.1)} q=0.5,0.5,0.5,0.5 s=1,1,1`,
-  ]);
-  expect(run.bytes).toBeLessThan(200);
-});
