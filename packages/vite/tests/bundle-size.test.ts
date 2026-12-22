@@ -37,6 +37,17 @@ interface Budget {
   wasmGzipBytes: number;
 }
 
+/** What only 3D transform code holds. */
+const OPS_3D = [
+  "transform3dAdd",
+  "transform3dReadWorld",
+  "transform3dSetPosition",
+  "transform3dSetRotation",
+  "transform3dSetScale",
+  "transform3dMarkTeleport",
+  "Transform3D",
+] as const;
+
 const coreWasm = (v: Variant): string =>
   path.join(repoRoot, "packages/core/wasm", v, "gwen_core_bg.wasm");
 const bvhWasm = path.join(repoRoot, "packages/physics3d/wasm/bvh/gwen_core_bg.wasm");
@@ -404,19 +415,30 @@ describe("bundle-size", () => {
     const dist = await distOf("physics2d");
     // Positive control: a renamed 2D transform op would silently weaken the absence check.
     expectMarkers(dist.text, ["addEntityTransform", "getEntityWorldX"], true);
-    expectMarkers(
-      dist.text,
-      [
-        "transform3dAdd",
-        "transform3dReadWorld",
-        "transform3dSetPosition",
-        "transform3dSetRotation",
-        "transform3dSetScale",
-        "transform3dMarkTeleport",
-        "Transform3D",
-      ],
-      false,
-    );
+    expectMarkers(dist.text, OPS_3D, false);
+  });
+
+  it("a pooled prefab init ships 3D ops on light only", async () => {
+    // The `distOf` fixtures have no `init`: `pose-3d` pools a prefab with one.
+    const textOf = async (v: "light" | "physics2d"): Promise<string> => {
+      const out = path.join(tmp, `pose-3d-${v}`);
+      await build({
+        root: path.join(repoRoot, "packages/vite/tests/fixtures/pose-3d", v),
+        configFile: false,
+        plugins: gwen(),
+        logLevel: "silent",
+        mode: "production",
+        build: { outDir: out, emptyOutDir: true, minify: true },
+      });
+      const js = walk(out).filter((f) => f.endsWith(".js"));
+      return js.map((f) => fs.readFileSync(path.join(out, f), "utf8")).join("\n");
+    };
+    const light = await textOf("light");
+    const flat = await textOf("physics2d");
+    // Positive controls: the pooled actor is in both builds, and its 2D writer in the physics2d one.
+    expectMarkers(light, ["pose-3d-bullet", "transform3dAdd"], true);
+    expectMarkers(flat, ["pose-3d-bullet", "addEntityTransform"], true);
+    expectMarkers(flat, OPS_3D, false);
   });
 
   it("physics3d dist has no 2D marker", async () => {
