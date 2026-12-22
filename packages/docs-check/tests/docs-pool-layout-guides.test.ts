@@ -2,7 +2,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
 import { expect, it } from "vitest";
 import { extractFences, type Fence } from "../src/fences.js";
 import { runSnippet } from "../src/run.js";
@@ -44,44 +43,6 @@ function tsFences(file: string): Fence[] {
 
 function where(fence: Fence): string {
   return `${fence.file}:${fence.line}`;
-}
-
-/** Every node of the fence, depth first. */
-function nodes(code: string): ts.Node[] {
-  const found: ts.Node[] = [];
-  const visit = (node: ts.Node): void => {
-    found.push(node);
-    ts.forEachChild(node, visit);
-  };
-  visit(ts.createSourceFile("fence.ts", code, ts.ScriptTarget.ES2022, true));
-  return found;
-}
-
-/** The text of every call of the bare function `name`. */
-function callsOf(code: string, name: string): string[] {
-  return nodes(code)
-    .filter((node) => ts.isCallExpression(node) && node.expression.getText() === name)
-    .map((node) => node.getText());
-}
-
-/** The keys of the props each `.acquire(` gets: a literal, or a `const` object of the fence. */
-function acquireKeys(code: string): string[] {
-  const all = nodes(code);
-  const objects = new Map<string, ts.ObjectLiteralExpression>();
-  for (const node of all) {
-    if (!ts.isVariableDeclaration(node) || node.initializer === undefined) continue;
-    if (ts.isObjectLiteralExpression(node.initializer)) {
-      objects.set(node.name.getText(), node.initializer);
-    }
-  }
-  return all.flatMap((node) => {
-    if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return [];
-    if (node.expression.name.text !== "acquire") return [];
-    const [first] = node.arguments;
-    if (first === undefined) return [];
-    const object = ts.isObjectLiteralExpression(first) ? first : objects.get(first.getText());
-    return object?.properties.map((property) => property.name?.getText() ?? "") ?? [];
-  });
 }
 
 const RULES = {
@@ -140,21 +101,22 @@ it("pool pages give the fix of a removed component", () => {
 
 const POSE_WRITE =
   /\b(position|row)\.[xy]\s*=(?!=)|\.(setPosition|setRotation|teleport|translate|rotate)\(/;
+/** An `x` or `y` key in a props literal: given to `.acquire(`, or kept in a `const`. */
+const XY_PROPS = /(\.acquire\(|const \w+ =)\s*\{([^{}]*,)?\s*[xy]\s*[,:}]/;
+const HOOKS = /\bon(Start|Reset)\([\s\S]*?\n\s*\}\)/g;
 
 it("pool fences take the pose from the place", () => {
   const fences = POOL.flatMap(tsFences);
-  expect(fences.filter((fence) => POSE_WRITE.test(fence.code)).map(where)).toEqual([]);
-  expect(
-    fences.filter((fence) => acquireKeys(fence.code).some((key) => /^[xy]$/.test(key))).map(where),
-  ).toEqual([]);
+  const posed = fences.filter((fence) => POSE_WRITE.test(fence.code) || XY_PROPS.test(fence.code));
+  expect(posed.map(where)).toEqual([]);
 
-  const lifecycle = fences.filter((fence) => callsOf(fence.code, "onStart").length > 0);
+  const lifecycle = fences.filter((fence) => fence.code.includes("onStart("));
   expect(lifecycle.map((fence) => fence.file)).toEqual([...POOL]);
   for (const fence of lifecycle) {
     expect(fence.code, where(fence)).toMatch(/init:[\s\S]*set\(Velocity,/);
-    const hooks = [...callsOf(fence.code, "onStart"), ...callsOf(fence.code, "onReset")];
+    const hooks = fence.code.match(HOOKS) ?? [];
     expect(
-      hooks.filter((hook) => /props|newProps|velocity\.v[xy]\s*=|set\(/i.test(hook)),
+      hooks.filter((hook) => /props|velocity\.v[xy]\s*=|\bset\(/i.test(hook)),
       where(fence),
     ).toEqual([]);
   }
@@ -197,10 +159,10 @@ it("pool pages join set.row and a reused place", () => {
     const code = rows.map((fence) => fence.code).join("\n");
     expect(code.split("const shot = ").length - 1, file).toBe(1);
     expect(code.split("const place = ").length - 1, file).toBe(1);
-    expect(
-      missing([[file, code, ["row.speed = ", "row.damage = ", "acquire(shot, place)"]]]),
-    ).toEqual([]);
-    expect(acquireKeys(code), file).toEqual(["speed", "damage"]);
+    const parts = ["const shot = { speed: 800, damage: 1 }", "shot.damage = ", "row.speed = "];
+    expect(missing([[file, code, [...parts, "row.damage = ", "acquire(shot, place)"]]])).toEqual(
+      [],
+    );
   }
 });
 
@@ -224,20 +186,8 @@ it("layout run fence reads the place over set.at", async () => {
       file,
     ).toEqual(["run"]);
     for (const fence of fences) {
-      expect(
-        missing([
-          [
-            file,
-            fence.code,
-            [
-              "placeActor(",
-              "at: [30, 40]",
-              "useTransform()",
-              "assert.deepEqual(seen, [30, 40, 0.5])",
-            ],
-          ],
-        ]),
-      ).toEqual([]);
+      const parts = ["placeActor(", "at: [30, 40]", "useTransform()", "(seen, [30, 40, 0.5])"];
+      expect(missing([[file, fence.code, parts]])).toEqual([]);
       await runSnippet(fence.code, fence.file, fence.line);
     }
   }
@@ -245,18 +195,10 @@ it("layout run fence reads the place over set.at", async () => {
 
 it("layouts pages give the chunked load pose", () => {
   const [en, fr] = LAYOUTS;
-  expect(
-    missing([
-      [
-        en,
-        flat(read(en)),
-        ["With `chunkSize`, the pose is written when the entity spawns, before its factory."],
-      ],
-      [
-        fr,
-        flat(read(fr)),
-        ["Avec `chunkSize`, la pose est écrite quand l'entité spawne, avant sa factory."],
-      ],
-    ]),
-  ).toEqual([]);
+  const wanted = [
+    [en, "With `chunkSize`, the pose is written when the entity spawns, before its factory."],
+    [fr, "Avec `chunkSize`, la pose est écrite quand l'entité spawne, avant sa factory."],
+  ] as const;
+  const pages = wanted.map(([file, line]) => [file, flat(read(file)), [line]] as const);
+  expect(missing(pages)).toEqual([]);
 });

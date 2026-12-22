@@ -90,6 +90,33 @@ Positions are world units: in 2D one world unit is one CSS pixel at camera zoom 
 
 The pose is written before the actor factory. An explicit `at` or `rotation` wins over `set.at`, field by field. Without them, `set.at` stands. `placePrefab` runs the prefab's `init` with `props`. It has no factory: it writes the pose after the rows. See [Start position with `set.at`](/essentials/prefabs#start-position-with-set-at).
 
+The factory reads that pose. Here `at` wins over `set.at`, and the `set.at` rotation stands:
+
+```ts run
+import assert from 'node:assert/strict'
+import { defineActor, defineLayout, definePrefab, placeActor, useLayout, useTransform } from '@gwenjs/core/actor'
+
+let seen: number[] = []
+
+const SignPrefab = definePrefab([], {
+  init: (_, set) => set.at(10, 20, 0.5),
+})
+const SignActor = defineActor(SignPrefab, () => {
+  const { x, y, rotation } = useTransform().world
+  seen = [x, y, rotation]
+})
+const SignLayout = defineLayout(() => ({ sign: placeActor(SignActor, { at: [30, 40] }) }))
+
+await engine.use(SignActor.plugin)
+const layout = await engine.run(() => useLayout(SignLayout, { lazy: true }))
+await layout.load()
+
+// `at` wins over `set.at`. The `set.at` rotation stands.
+assert.deepEqual(seen, [30, 40, 0.5])
+
+await layout.dispose()
+```
+
 ```ts check
 import {
   defineActor,
@@ -166,6 +193,7 @@ How it works:
 - `chunkSize` must be a positive integer. Otherwise `useLayout()` throws a `GwenError` with code `CORE:INVALID_CHUNK_SIZE`, and the message names the value.
 - The factory runs once, when you call `load()`. Each `placeActor`, `placePrefab` and `placeGroup` call only records its spawn.
 - The recorded spawns run in call order, at most `chunkSize` per frame, in the `engine:before-update` phase. The engine must advance for the load to finish.
+- With `chunkSize`, the pose is written when the entity spawns, before its factory.
 - `load()` resolves when the last entity is alive. Until then `layout.refs` is `{}` and `layout.active` is `false`.
 - A second `load()` while loading returns the same promise. It does not spawn twice.
 - Without `chunkSize`, nothing changes: one pass, same entity order.
