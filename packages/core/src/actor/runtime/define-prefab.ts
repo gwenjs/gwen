@@ -63,7 +63,7 @@ export type PrefabOverrides<E extends readonly ComponentDef[]> = Partial<
  * @template Props - What every spawn of the prefab takes. `void` when it has no `init`.
  */
 export interface PrefabDefinition<E extends readonly ComponentDef[], Props = void> {
-  /** Debug name. Always `'anonymous'` today: no build step injects a name. */
+  /** Name of the prefab in error messages: `options.name`, or `'anonymous'` when it has none. */
   readonly __prefabName__: string;
   /** Declared components, in insertion order. */
   readonly components: PrefabEntries<E>;
@@ -98,6 +98,12 @@ type BasePropsCheck<P, B> = [P] extends [B]
 
 /** Options of {@link definePrefab}. */
 export interface PrefabOptions<Props, D extends ComponentDef> {
+  /**
+   * Names the prefab in error messages: an invalid entry, and the messages of `init` when the
+   * prefab is spawned with `usePrefab`. An actor spawn names the actor instead. `'anonymous'`
+   * when absent.
+   */
+  readonly name?: string;
   /**
    * Writes the spawn props into the rows of one spawn, before the entity exists. Runs on every
    * actor spawn. A field it does not write keeps its default. It is synchronous and writes only
@@ -155,6 +161,9 @@ interface BuiltSlot {
   def: ComponentDef;
   defaults: Record<string, unknown>;
 }
+
+/** The name of a prefab that has no `options.name`. */
+const ANONYMOUS = "anonymous";
 
 function plainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -264,10 +273,11 @@ function composeSteps(steps: readonly InitStep[]): InitStep | undefined {
   };
 }
 
-function invalidEntry(index: number): never {
+function invalidEntry(index: number, name: string): never {
+  const of = name === ANONYMOUS ? "" : ` of "${name}"`;
   throw new GwenError(
     CoreErrorCodes.INVALID_COMPONENT_TYPE,
-    `definePrefab entry ${index} is not a component, a { def, defaults } slot, or a prefab.`,
+    `definePrefab entry ${index}${of} is not a component, a { def, defaults } slot, or a prefab.`,
     { composable: "definePrefab" },
   );
 }
@@ -285,7 +295,7 @@ function invalidEntry(index: number): never {
  * The props of the prefab include those of its bases.
  *
  * @param entries - Bare components, slots, or prefabs.
- * @param options - `init(props, set)`: writes the spawn props into the rows of each actor spawn, before the factory runs.
+ * @param options - `name`: names the prefab in error messages. `init(props, set)`: writes the spawn props into the rows of each actor spawn, before the factory runs.
  * @throws {GwenError} code `CORE:INVALID_COMPONENT_TYPE` when an entry is not a component, a `{ def, defaults }` slot, or a prefab.
  *
  * @example
@@ -303,6 +313,7 @@ export function definePrefab<const In extends readonly unknown[], Props = BasePr
   entries: In & EntriesInput<In>,
   options?: PrefabOptions<Props, Resolved<In>[number]> & BasePropsCheck<Props, BaseProps<In>>,
 ): PrefabDefinition<Resolved<In>, unknown extends Props ? void : Props> {
+  const name = options?.name ?? ANONYMOUS;
   const build: Build = { steps: [], slots: [], indexByName: new Map(), expanded: new Set() };
   const sources: PrefabSource[] = [];
 
@@ -326,11 +337,11 @@ export function definePrefab<const In extends readonly unknown[], Props = BasePr
       addSlot(build.slots, build.indexByName, entry, {});
       continue;
     }
-    invalidEntry(index);
+    invalidEntry(index, name);
   }
 
   const base = {
-    __prefabName__: "anonymous",
+    __prefabName__: name,
     components: build.slots as PrefabEntries<Resolved<In>>, // boundary: the built list is a plain array; PrefabEntries<E> is the mapped tuple of the same slots
   };
   const own: InitStep | undefined = options?.init;

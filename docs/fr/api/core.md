@@ -955,13 +955,13 @@ const check: (
 ) => PrefabDefinition<readonly [ComponentDef], void> = definePrefab;
 ```
 
-**Description.** Définit un modèle d'entité réutilisable (prefab) avec des composants prédéfinis et des valeurs par défaut. Chaque entrée est un composant seul, un slot `{ def, defaults }` ou un autre prefab. Avec `options.init`, chaque spawn d'acteur exécute `init(props, set)` avant que l'entité existe : `set(Composant, patch)` remplace des champs de la ligne de ce composant, un champ qu'il n'écrit pas garde sa valeur par défaut. La factory et `onStart` lisent les valeurs écrites par `init`. `init` est synchrone. Un prefab construit sur d'autres prefabs exécute d'abord l'`init` de chaque base, dans l'ordre de la liste (une base atteinte deux fois s'exécute une fois), puis le sien. Ses props doivent inclure celles de ses bases.
+**Description.** Définit un modèle d'entité réutilisable (prefab) avec des composants prédéfinis et des valeurs par défaut. Chaque entrée est un composant seul, un slot `{ def, defaults }` ou un autre prefab. Avec `options.init`, chaque spawn d'acteur exécute `init(props, set)` avant que l'entité existe : `set(Composant, patch)` remplace des champs de la ligne de ce composant, un champ qu'il n'écrit pas garde sa valeur par défaut. La factory et `onStart` lisent les valeurs écrites par `init`. `init` est synchrone. Un prefab construit sur d'autres prefabs exécute d'abord l'`init` de chaque base, dans l'ordre de la liste (une base atteinte deux fois s'exécute une fois), puis le sien. Ses props doivent inclure celles de ses bases. `usePrefab(P).spawn(overrides?)` exécute aussi l'`init` de `P`, sans props, et `overrides` l'emporte sur ce que `init` a écrit ; un spawn d'acteur nomme l'acteur dans les messages d'`init`, `usePrefab` nomme le prefab.
 
 **Paramètres:**
 | Paramètre | Type | Description |
 |---|---|---|
 | entries | `readonly unknown[]` | Composants seuls, slots `{ def, defaults }` ou prefabs, dans l'ordre |
-| options | `PrefabOptions<Props, D>` | Facultatif. `{ init(props, set) }` : écrit les props du spawn dans les lignes. `set` ne prend que des composants du prefab |
+| options | `PrefabOptions<Props, D>` | Facultatif. `{ name, init(props, set) }`. `options.name` nomme le prefab dans les messages d'erreur (`anonymous` sans nom). `init` écrit les props du spawn dans les lignes ; `set` ne prend que des composants du prefab |
 
 **Retourne:** `PrefabDefinition<E, Props>` — définition de prefab. `Props` est le type que prend `init`, `void` sans `init`.
 

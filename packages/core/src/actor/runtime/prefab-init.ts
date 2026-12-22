@@ -140,6 +140,7 @@ function rowFor<T extends object>(run: InitRun | null, def: ComponentDef, defaul
 
 /**
  * Create the entity of one spawn: `init` first, then one row per slot of the prefab.
+ * `overrides` is merged last into every row, so it wins over the defaults and over `init`.
  * A failure after the entity exists destroys it.
  */
 export function spawnPrefabEntity(
@@ -147,6 +148,7 @@ export function spawnPrefabEntity(
   prefab: AnyPrefab,
   props: unknown,
   owner: string,
+  overrides?: object,
 ): EntityId {
   const run = runInit(prefab, props, owner);
   try {
@@ -155,7 +157,12 @@ export function spawnPrefabEntity(
     try {
       for (let i = 0; i < prefab.components.length; i++) {
         const entry = uncheckedAt(prefab.components, i);
-        engine.addComponent(entityId, entry.def, rowFor(run, entry.def, entry.defaults));
+        const row = rowFor(run, entry.def, entry.defaults);
+        engine.addComponent(
+          entityId,
+          entry.def,
+          overrides === undefined ? row : { ...row, ...overrides },
+        );
       }
     } catch (error) {
       engine.destroyEntity(entityId);

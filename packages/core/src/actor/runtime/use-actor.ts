@@ -29,6 +29,7 @@ import type { PrefabOverrides } from "./define-prefab";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { actorTablesFor } from "./actor-context";
 import { spawnActor } from "./spawn-tuple";
+import { spawnPrefabEntity } from "./prefab-init";
 import type { EntityId } from "../../engine/engine-api";
 import { ActorErrorCodes } from "../../errors.generated";
 import { GwenActorError } from "../../core/error-classes/actor";
@@ -514,14 +515,8 @@ export function usePrefab<E extends readonly ComponentDef[]>(
   return {
     spawn(overrides: PrefabOverrides<E> = {}): EntityId {
       assertScopeOpen(watch, "usePrefab().spawn");
-      const id = engine.createEntity();
-      for (const entry of prefabDef.components) {
-        engine.addComponent(id, entry.def, {
-          ...entry.defaults,
-          ...overrides,
-        });
-      }
-      return id;
+      // `init` runs with no props: a prefab with props is spawned through an actor.
+      return spawnPrefabEntity(engine, prefabDef, undefined, prefabDef.__prefabName__, overrides);
     },
 
     despawn(id: EntityId): void {
