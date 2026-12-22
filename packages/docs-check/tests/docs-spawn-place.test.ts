@@ -237,7 +237,11 @@ it("place: API pages state the rules", () => {
     thrown: string,
   ): string[] => [
     ...missing(flat(read(file)), [exported]),
-    ...missing(entry(file, "definePrefab(components, options?)"), [bare, option]),
+    ...missing(entry(file, "definePrefab(components, options?)"), [
+      bare,
+      option,
+      "`usePrefab(P).spawn(props)`", // also pinned by core define-prefab.test.ts
+    ]),
     ...missing(entry(file, "useActor(ActorDef)"), [thrown]),
   ];
   expect({
