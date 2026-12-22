@@ -3,7 +3,6 @@ import { expectTypeOf } from "vitest";
 import { defineComponent, Types } from "../../src/schema";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { defineActor } from "../../src/actor/runtime/define-actor";
-import { useActor } from "../../src/actor/runtime/use-actor";
 import { defineActorPool } from "../../src/actor/runtime/pool/define-actor-pool";
 import { useActorPool } from "../../src/actor/runtime/pool/use-actor-pool";
 
@@ -20,8 +19,9 @@ const bare = defineActor(prefab, () => ({ ok: true }));
 const propsPool = useActorPool(defineActorPool(withProps, { size: 2 }));
 const barePool = useActorPool(defineActorPool(bare, { size: 2 }));
 
-expectTypeOf(propsPool.acquire).toEqualTypeOf(useActor(withProps).spawn);
-expectTypeOf(barePool.acquire).toEqualTypeOf(useActor(bare).spawn);
+// `acquire` takes no place: `spawn` does.
+expectTypeOf(propsPool.acquire).parameters.toEqualTypeOf<[props: { hp: number }]>();
+expectTypeOf(barePool.acquire).parameters.toEqualTypeOf<[]>();
 
 propsPool.acquire({ hp: 1 });
 // @ts-expect-error props are required

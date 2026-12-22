@@ -1,4 +1,5 @@
 import { expectTypeOf, it } from "vitest";
+import type { SpawnPlace } from "@gwenjs/schema";
 
 import { defineComponent, Types } from "../../src/schema";
 import { definePrefab, type PrefabDefinition } from "../../src/actor/runtime/define-prefab";
@@ -79,12 +80,14 @@ it("definePrefab infers a mixed list, refuses others", () => {
   expectTypeOf<Accepts<readonly [{ components: readonly [] }]>>().toEqualTypeOf<false>();
 });
 
-it("usePrefab spawn takes the init props and nothing else", () => {
-  expectTypeOf(usePrefab(prefab).spawn).parameters.toEqualTypeOf<[]>();
+it("usePrefab spawn takes the init props, then a place", () => {
+  expectTypeOf(usePrefab(prefab).spawn).parameters.toEqualTypeOf<[place?: SpawnPlace]>();
   const placed = definePrefab([Position], {
     init: (p: { x: number }, set) => set(Position, { x: p.x }),
   });
-  expectTypeOf(usePrefab(placed).spawn).parameters.toEqualTypeOf<[props: { x: number }]>();
+  expectTypeOf(usePrefab(placed).spawn).parameters.toEqualTypeOf<
+    [props: { x: number }, place?: SpawnPlace]
+  >();
 });
 
 type Places<D, Props> = typeof placePrefab extends (def: D, options: { props: Props }) => unknown

@@ -1,4 +1,5 @@
 import { expectTypeOf, it } from "vitest";
+import type { SpawnPlace } from "@gwenjs/schema";
 
 import { defineComponent, Types } from "../../src/schema";
 import { defineActor } from "../../src/actor/runtime/define-actor";
@@ -12,7 +13,7 @@ const Pos = defineComponent({ name: "TypeInitPos", schema: { x: Types.f32 }, def
 type SpawnArgs<D> =
   D extends ActorDefinition<infer P, infer A> ? Parameters<ActorHandle<P, A>["spawn"]> : never;
 
-it("props are inferred, Props void keeps 0-arg spawn", () => {
+it("props are inferred, Props void takes only a place", () => {
   const WithInit = definePrefab([Pos], {
     init: (p: { x: number }, set) => {
       set(Pos, { x: p.x });
@@ -26,7 +27,11 @@ it("props are inferred, Props void keeps 0-arg spawn", () => {
   });
   const plain = defineActor(definePrefab([Pos]), () => {});
 
-  expectTypeOf<SpawnArgs<typeof unnamed>>().toEqualTypeOf<[props: { x: number }]>();
-  expectTypeOf<SpawnArgs<typeof named>>().toEqualTypeOf<[props: { x: number }]>();
-  expectTypeOf<SpawnArgs<typeof plain>>().toEqualTypeOf<[]>();
+  expectTypeOf<SpawnArgs<typeof unnamed>>().toEqualTypeOf<
+    [props: { x: number }, place?: SpawnPlace]
+  >();
+  expectTypeOf<SpawnArgs<typeof named>>().toEqualTypeOf<
+    [props: { x: number }, place?: SpawnPlace]
+  >();
+  expectTypeOf<SpawnArgs<typeof plain>>().toEqualTypeOf<[place?: SpawnPlace]>();
 });

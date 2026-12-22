@@ -280,8 +280,8 @@ export function defineActor<Props, PublicAPI>(
     despawn,
   };
 
-  // `placeActor` and `useChildren().add` spawn through this to place before the factory.
-  registerPlacer(_plugin, spawnAt);
+  // `ActorHandle.spawn`, `placeActor` and `useChildren().add` place before the factory through this.
+  registerPlacer(_plugin, spawnAt, () => core.prefab.init !== undefined || core.factory.length > 0);
 
   // The Vite transform may later overwrite this with the injected array.
   // Explicit options take precedence during the current module evaluation.

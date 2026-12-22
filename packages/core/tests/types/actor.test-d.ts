@@ -29,7 +29,7 @@ const bareHandle = useActor(bare);
 bareHandle.spawn();
 expectTypeOf(bareHandle.ping()).toEqualTypeOf<number>();
 // @ts-expect-error no-props actor takes no argument
-bareHandle.spawn({});
+bareHandle.spawn({ hp: 1 });
 
 const namedBareHandle = useActor(namedBare);
 namedBareHandle.spawn();
