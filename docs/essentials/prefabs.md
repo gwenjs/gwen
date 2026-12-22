@@ -222,6 +222,34 @@ The last `set.at` wins, so the one of your prefab replaces the one of its base p
 
 `placeActor`, and `children.add` with `at`, `rotation`, `scale` or `parent`, write their own transform after the spawn: it replaces the one of `set.at`. An actor pool applies `set.at` when it creates an instance and when it reuses one.
 
+### Start position in 3D with `set.at3d`
+
+`set.at3d(x, y, z, rotation?)` gives an actor its start pose on a 3D engine. `rotation` is a unit quaternion `{ x, y, z, w }`. It is the identity when you leave it out. The 3D transform is written before the factory runs, so the factory reads it with `useTransform3D()`:
+
+**src/crate.ts**
+```ts check
+import { defineActor, definePrefab, useTransform3D } from '@gwenjs/core/actor'
+import { Health } from './prefabs'
+
+type Turn = { x: number; y: number; z: number; w: number }
+
+export const CratePrefab = definePrefab([Health], {
+  init: (p: { x: number; y: number; z: number; turn?: Turn }, set) =>
+    set.at3d(p.x, p.y, p.z, p.turn),
+})
+
+export const CrateActor = defineActor(CratePrefab, () => {
+  const transform = useTransform3D()
+  return { startZ: transform.world.z }
+})
+```
+
+The third number of `set.at` is an angle, never z. If `init` calls both `set.at` and `set.at3d`, the last call wins.
+
+An actor pool applies `set.at3d` when it creates an instance and when it reuses one. On reuse, the scale goes back to 1.
+
+On a physics2d engine, `set.at3d` throws [`CORE:SPAWN_POSE_3D_UNAVAILABLE`](/api/errors#core-spawn-pose-3d-unavailable) and nothing is created.
+
 ## Spawn Overrides
 
 `usePrefab(...).spawn()` takes no field overrides. `spawn(props)` gives the props to the `init` of the prefab, as an actor spawn does, and `init` decides which fields they set. A prefab with no `init` takes no argument:
