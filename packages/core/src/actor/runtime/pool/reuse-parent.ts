@@ -88,7 +88,7 @@ export function createReuseParents() {
 
   /**
    * The parent of a reuse, after its pose. A previous place parent goes at once. A `parent` with no
-   * node yet, queued by an open chunk loop, is attached when the loop ends.
+   * node yet, queued by an open chunk loop, is attached when the loop ends, so every parent goes first.
    */
   function write(
     engine: PoseEngine,
@@ -107,6 +107,7 @@ export function createReuseParents() {
     const parentIdx = entityIndex(parent);
     const hasNode = deep ? hasNode3D : hasNode2D;
     if (isChunkLoopOpen(engine) && !(engine.isAlive(parent) && hasNode(engine, parentIdx))) {
+      detach(engine, idx);
       deferAttach(engine, idx, parentIdx, deep);
       return;
     }
