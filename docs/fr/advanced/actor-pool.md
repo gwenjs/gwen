@@ -33,7 +33,7 @@ onUpdate(() => {
 
 Un pool maintient un nombre fixe d'entités en vie. Quand on en "despawn" une, elle devient
 **dormante** au lieu d'être détruite. Le prochain appel à `acquire()` réutilise un slot dormant.
-Après préchauffage, cette réutilisation garde l'entité. Elle alloue encore. Un acteur réutilisé ne se rend jamais depuis sa pose précédente : la réutilisation aligne l'historique de son propre nœud de transform sur la pose que `onReset` fixe. `onReset` lit la nouvelle pose de `set.at`. L'échelle locale 2D revient à 1 : une échelle posée dans la factory doit être posée de nouveau dans `onReset`.
+Après préchauffage, cette réutilisation garde l'entité. Ce qu'une réutilisation alloue par acteur dépend de votre code : voir [Données de spawn sans déchet](#donnees-de-spawn-sans-dechet). Un acteur réutilisé ne se rend jamais depuis sa pose précédente : la réutilisation aligne l'historique de son propre nœud de transform sur la pose que `onReset` fixe. `onReset` lit la nouvelle pose de `set.at`. L'échelle locale 2D revient à 1 : une échelle posée dans la factory doit être posée de nouveau dans `onReset`.
 `useQuery` ignore les entités dormantes du pool.
 `isEntityDormant(engine, id)` de `@gwenjs/core` indique si une entité est dormante. Elle passe
 à `true` à la fin de la frame du `release()`. Un acteur de pool a besoin d'au moins un
@@ -223,6 +223,38 @@ Si un enfant lève une erreur pendant le release de son parent, les autres enfan
 Si un release ou un despawn lève une erreur pendant `destroyAll()`, tous les autres slots sont quand même détruits, les compteurs du pool sont remis à zéro, et `destroyAll()` relance la première erreur. Quand le pool appelle lui-même `destroyAll()` (`engine:stop`, sortie de scène), l'erreur est émise sur le bus d'erreurs du moteur.
 
 Un acteur actif d'un pool détruit ailleurs (un `despawn`, un scope détruit) libère son slot : `stats().active` baisse et aucun callback de release ne s'exécute. Une entité détruite sous un acteur vivant garde son slot jusqu'au prochain `acquire()` qui la remplace.
+
+## Données de spawn sans déchet
+
+Donnez à un acteur de pool ses données de spawn avec l'`init` de son prefab. `init` s'exécute à chaque `acquire()`, pour un acteur neuf ou réutilisé. Avec [`set.row`](/fr/essentials/prefabs#ecrire-une-ligne-en-place-avec-set-row), `init` écrit la ligne en place et ne construit aucun objet de patch. Gardez un seul objet de props et changez ses champs avant chaque `acquire()`. Lisez les données dans les composants, pas dans `props` : l'objet change au tir suivant.
+
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, defineActorPool, definePrefab, type ActorPool } from '@gwenjs/core/actor'
+
+const Position = defineComponent({ name: 'PoolShotPosition', schema: { x: Types.f32, y: Types.f32 } })
+
+const ShotPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }], {
+  init: (p: { x: number; y: number }, set) => {
+    const row = set.row(Position)
+    row.x = p.x
+    row.y = p.y
+  },
+})
+
+export const ShotPool = defineActorPool(defineActor(ShotPrefab, () => {}), { size: 200 })
+
+// Un seul objet de props, réutilisé à chaque tir.
+const shot = { x: 0, y: 0 }
+
+export function fire(pool: ActorPool<{ x: number; y: number }, void>, x: number, y: number) {
+  shot.x = x
+  shot.y = y
+  return pool.acquire(shot)
+}
+```
+
+Le contrôle d'allocation mesure un acteur sans callback, avec des champs numériques et un objet de props réutilisé. Avec `set.row`, un acteur réutilisé n'ajoute aucun octet. Un littéral de patch dans `init` (`set(Position, { x: p.x })`) alloue pour chaque acteur. La frame du moteur alloue encore une petite quantité fixe, avec ou sans pool.
 
 ## Se relâcher soi-même depuis l'acteur
 
