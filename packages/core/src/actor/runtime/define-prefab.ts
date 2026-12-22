@@ -68,8 +68,9 @@ export interface PrefabDefinition<E extends readonly ComponentDef[], Props = voi
   /** Declared components, in insertion order. */
   readonly components: PrefabEntries<E>;
   /**
-   * The `init` of the prefab, or absent. Declared as a method on purpose: its parameters are
-   * compared both ways, so a prefab of any props is also an {@link AnyPrefab}.
+   * The composed `init` of the prefab (base inits first, own last), or absent. Declared as a
+   * method on purpose: its parameters are compared both ways, so a prefab of any props is also an
+   * {@link AnyPrefab}. @internal
    */
   init?(props: Props, set: RuntimeSetter): void;
 }
@@ -77,12 +78,30 @@ export interface PrefabDefinition<E extends readonly ComponentDef[], Props = voi
 /** Any prefab, whatever its props. @internal */
 export type AnyPrefab = PrefabDefinition<readonly ComponentDef[], unknown>;
 
+/** Props of one entry: those of a base prefab whose `init` takes props, else none. */
+type PropsOfEntry<T> =
+  T extends PrefabDefinition<readonly ComponentDef[], infer P>
+    ? [P] extends [void]
+      ? never
+      : P
+    : never;
+
+/** What a prefab must accept: the props of every base. `unknown` when no base takes any. */
+type BaseProps<In extends readonly unknown[]> = [PropsOfEntry<In[number]>] extends [never]
+  ? unknown
+  : UnionToIntersection<PropsOfEntry<In[number]>>;
+
+/** When the own props miss a base prop, `options` needs a key whose name is the message. */
+type BasePropsCheck<P, B> = [P] extends [B]
+  ? unknown
+  : { readonly "init(props): props must include the base prefab props": B };
+
 /** Options of {@link definePrefab}. */
 export interface PrefabOptions<Props, D extends ComponentDef> {
   /**
    * Writes the spawn props into the rows of one spawn, before the entity exists. Runs on every
    * actor spawn. A field it does not write keeps its default. It is synchronous and writes only
-   * through `set`.
+   * through `set`. The init of each base prefab runs first, a base reached twice once.
    */
   readonly init?: PrefabInit<Props, D>;
 }
@@ -178,6 +197,15 @@ function addSlot(
   current.defaults = { ...current.defaults, ...copy };
 }
 
+/**
+ * An init as the runtime calls it. Taken from the method of {@link AnyPrefab}, so a typed init of
+ * any props fits it, with no cast.
+ */
+type InitStep = NonNullable<AnyPrefab["init"]>;
+
+/** The init steps of every prefab `definePrefab` built: its bases first, then its own, each once. */
+const stepsOf = new WeakMap<object, readonly InitStep[]>();
+
 /** What a built prefab was made from, per prefab: its prefabs as given, its slots as copies. */
 type PrefabSource = AnyPrefab | BuiltSlot;
 
@@ -188,9 +216,16 @@ type PrefabSource = AnyPrefab | BuiltSlot;
 const sourcesOf = new WeakMap<object, readonly PrefabSource[]>();
 
 interface Build {
+  readonly steps: InitStep[];
   readonly slots: BuiltSlot[];
   readonly indexByName: Map<string, number>;
   readonly expanded: Set<object>;
+}
+
+function addSteps(build: Build, prefab: AnyPrefab): void {
+  for (const step of stepsOf.get(prefab) ?? []) {
+    if (!build.steps.includes(step)) build.steps.push(step);
+  }
 }
 
 function expandPrefab(build: Build, prefab: AnyPrefab): void {
@@ -207,6 +242,26 @@ function expandPrefab(build: Build, prefab: AnyPrefab): void {
     if (isPrefabValue(source)) expandPrefab(build, source);
     else addSlot(build.slots, build.indexByName, source.def, source.defaults);
   }
+}
+
+/**
+ * One init for the steps: none, the step itself, or one call of each in order. The composed init
+ * returns the first promise a step returned, so the dev check of an `async init` still sees it.
+ */
+function composeSteps(steps: readonly InitStep[]): InitStep | undefined {
+  if (steps.length <= 1) return steps[0];
+  return (props, set) => {
+    let promise: unknown;
+    for (const step of steps) {
+      const out: unknown = step(props, set);
+      if (__GWEN_DEV__) {
+        if (promise === undefined && typeof out === "object" && out !== null && "then" in out) {
+          promise = out;
+        }
+      }
+    }
+    return promise;
+  };
 }
 
 function invalidEntry(index: number): never {
@@ -226,6 +281,8 @@ function invalidEntry(index: number): never {
  * Prefabs expand in order. One slot per component, at its first place. Later defaults win.
  * Each prefab expands once.
  * A base listed again does not undo an override of a derived prefab.
+ * The `init` of each base prefab runs first, in list order, a base reached twice once; the own `init` runs last.
+ * The props of the prefab include those of its bases.
  *
  * @param entries - Bare components, slots, or prefabs.
  * @param options - `init(props, set)`: writes the spawn props into the rows of each actor spawn, before the factory runs.
@@ -242,11 +299,11 @@ function invalidEntry(index: number): never {
  * )
  * ```
  */
-export function definePrefab<const In extends readonly unknown[], Props = void>(
+export function definePrefab<const In extends readonly unknown[], Props = BaseProps<In>>(
   entries: In & EntriesInput<In>,
-  options?: PrefabOptions<Props, Resolved<In>[number]>,
-): PrefabDefinition<Resolved<In>, Props> {
-  const build: Build = { slots: [], indexByName: new Map(), expanded: new Set() };
+  options?: PrefabOptions<Props, Resolved<In>[number]> & BasePropsCheck<Props, BaseProps<In>>,
+): PrefabDefinition<Resolved<In>, unknown extends Props ? void : Props> {
+  const build: Build = { steps: [], slots: [], indexByName: new Map(), expanded: new Set() };
   const sources: PrefabSource[] = [];
 
   for (let index = 0; index < entries.length; index += 1) {
@@ -255,6 +312,7 @@ export function definePrefab<const In extends readonly unknown[], Props = void>(
       if (isPrefabValue(entry)) {
         sources.push(entry);
         expandPrefab(build, entry);
+        addSteps(build, entry);
         continue;
       }
       if (isSlotValue(entry)) {
@@ -275,8 +333,11 @@ export function definePrefab<const In extends readonly unknown[], Props = void>(
     __prefabName__: "anonymous",
     components: build.slots as PrefabEntries<Resolved<In>>, // boundary: the built list is a plain array; PrefabEntries<E> is the mapped tuple of the same slots
   };
-  const init = PREFAB_INIT ? options?.init : undefined;
+  const own: InitStep | undefined = options?.init;
+  if (PREFAB_INIT && own !== undefined) build.steps.push(own);
+  const init = composeSteps(build.steps);
   const built = Object.freeze(init === undefined ? base : { ...base, init });
   sourcesOf.set(built, sources);
+  stepsOf.set(built, build.steps);
   return built;
 }

@@ -162,24 +162,25 @@ export interface DefineActorOptions<
  *                  registered with the same engine.
  * @param prefab  - Prefab defining the ECS component layout for this actor.
  * @param factory - Per-instance setup function. May register lifecycle callbacks
- *                  and return a public API object.
+ *                  and return a public API object. Its props are those of the prefab, or
+ *                  more: a factory that asks for extra props (a callback, say) types `spawn`.
  * @param options - Optional configuration. Pass `{ deps: [...] }` to declare
  *                  child actor dependencies explicitly.
  * @throws {GwenError} code `CORE:DEFINITION_INCOMPLETE` when the arguments do not hold a prefab
  *                  followed by a factory function. Before this check the call returned and the
  *                  spawn failed later.
  */
-export function defineActor<E extends readonly ComponentDef[], P, PublicAPI>(
+export function defineActor<E extends readonly ComponentDef[], P, P2 extends P, PublicAPI>(
   prefab: PrefabDefinition<E, P>,
-  factory: [P] extends [void] ? never : (props: NoInfer<P>) => PublicAPI,
-  options?: DefineActorOptions<P, PublicAPI>,
-): ActorDefinition<P, PublicAPI>;
-export function defineActor<E extends readonly ComponentDef[], P, PublicAPI>(
+  factory: [P] extends [void] ? never : (props: P2) => PublicAPI,
+  options?: DefineActorOptions<P2, PublicAPI>,
+): ActorDefinition<P2, PublicAPI>;
+export function defineActor<E extends readonly ComponentDef[], P, P2 extends P, PublicAPI>(
   name: string,
   prefab: PrefabDefinition<E, P>,
-  factory: [P] extends [void] ? never : (props: NoInfer<P>) => PublicAPI,
-  options?: DefineActorOptions<P, PublicAPI>,
-): ActorDefinition<P, PublicAPI>;
+  factory: [P] extends [void] ? never : (props: P2) => PublicAPI,
+  options?: DefineActorOptions<P2, PublicAPI>,
+): ActorDefinition<P2, PublicAPI>;
 export function defineActor<PublicAPI>(
   prefab: PrefabDefinition<readonly ComponentDef[]>,
   factory: () => PublicAPI,

@@ -631,15 +631,15 @@ import type { ComponentDef } from "@gwenjs/core/system";
 
 // The type of the `options` parameter is not exported, so it is left out of this check.
 interface DefineActorSignature {
-  <E extends readonly ComponentDef[], P, PublicAPI>(
+  <E extends readonly ComponentDef[], P, P2 extends P, PublicAPI>(
     prefab: PrefabDefinition<E, P>,
-    factory: [P] extends [void] ? never : (props: NoInfer<P>) => PublicAPI,
-  ): ActorDefinition<P, PublicAPI>;
-  <E extends readonly ComponentDef[], P, PublicAPI>(
+    factory: [P] extends [void] ? never : (props: P2) => PublicAPI,
+  ): ActorDefinition<P2, PublicAPI>;
+  <E extends readonly ComponentDef[], P, P2 extends P, PublicAPI>(
     name: string,
     prefab: PrefabDefinition<E, P>,
-    factory: [P] extends [void] ? never : (props: NoInfer<P>) => PublicAPI,
-  ): ActorDefinition<P, PublicAPI>;
+    factory: [P] extends [void] ? never : (props: P2) => PublicAPI,
+  ): ActorDefinition<P2, PublicAPI>;
   <PublicAPI>(
     prefab: PrefabDefinition<readonly ComponentDef[]>,
     factory: () => PublicAPI,
@@ -670,7 +670,7 @@ const check: DefineActorSignature = defineActor;
 |---|---|---|
 | `name` | `string` | Optional first argument. Debug name of the actor |
 | `prefab` | `PrefabDefinition` | Component set and defaults, defined with `definePrefab()` |
-| `factory` | `() => PublicAPI` or `(props: Props) => PublicAPI` | Runs once per spawn — register lifecycle hooks here, return public API. Take `props` to type the argument of `spawn()`. With a prefab that has an `init`, `props` is the type `init` takes: no annotation needed |
+| `factory` | `() => PublicAPI` or `(props: Props) => PublicAPI` | Runs once per spawn — register lifecycle hooks here, return public API. Take `props` to type the argument of `spawn()`. With a prefab that has an `init`, `props` is the type `init` takes: no annotation needed. An annotated `props` may add fields to it (a callback, say): `spawn()` takes the annotated type |
 | `options` | `DefineActorOptions<Props, PublicAPI>` | Optional. `{ deps: [...] }` declares child actor dependencies |
 
 **Returns:** `ActorDefinition<Props, PublicAPI>` — `Props` is the props of the prefab `init`, or `void` when the factory takes no argument. Use its `plugin` to install the actor, and `useActor(definition).spawn()` / `.despawn()` to spawn and despawn instances.
@@ -960,7 +960,7 @@ const check: (
 ) => PrefabDefinition<readonly [ComponentDef], void> = definePrefab;
 ```
 
-**Description.** Defines a reusable entity template (prefab) with predefined components and default values. Each entry is a bare component, a `{ def, defaults }` slot, or another prefab. With `options.init`, every actor spawn runs `init(props, set)` before the entity exists: `set(Component, patch)` replaces fields of that component's row, a field it does not write keeps its default. The factory and `onStart` read the values `init` wrote. `init` is synchronous.
+**Description.** Defines a reusable entity template (prefab) with predefined components and default values. Each entry is a bare component, a `{ def, defaults }` slot, or another prefab. With `options.init`, every actor spawn runs `init(props, set)` before the entity exists: `set(Component, patch)` replaces fields of that component's row, a field it does not write keeps its default. The factory and `onStart` read the values `init` wrote. `init` is synchronous. A prefab built on other prefabs runs the `init` of each base first, in list order (a base reached twice runs once), then its own. Its props must include the props of its bases.
 
 **Parameters:**
 | Param | Type | Description |
