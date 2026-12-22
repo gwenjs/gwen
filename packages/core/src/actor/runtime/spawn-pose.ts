@@ -26,13 +26,7 @@ export interface SpawnPose {
 }
 
 /** A node the entity already holds moves: a second add would replace it and drop its parent. */
-function writeNode(
-  engine: PoseEngine,
-  idx: number,
-  x: number,
-  y: number,
-  rotation: number,
-): void {
+function writeNode(engine: PoseEngine, idx: number, x: number, y: number, rotation: number): void {
   const owner = engine.tryInject("wasm:bridge");
   if (owner === undefined) return;
   const bridge = transformBridge(owner);
@@ -48,13 +42,7 @@ function writeNode(
  * The closure lives here, not in `writeSpawnPose`: it holds numbers, not the run, which the next
  * spawn reuses.
  */
-function deferNode(
-  engine: PoseEngine,
-  idx: number,
-  x: number,
-  y: number,
-  rotation: number,
-): void {
+function deferNode(engine: PoseEngine, idx: number, x: number, y: number, rotation: number): void {
   afterPendingEntityOps(engine, () => writeNode(engine, idx, x, y, rotation));
 }
 
