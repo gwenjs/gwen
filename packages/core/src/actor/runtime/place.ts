@@ -23,14 +23,13 @@
  */
 
 import { useEngine } from "../../engine/engine-local";
-import { getWasmBridge, WasmBridgeImpl } from "../../bridge/wasm-bridge";
-import { placementBridge } from "../../bridge/transform-bridge";
 import type { PlaceHandle, ActorDefinition } from "./types";
 import type { PrefabDefinition, PrefabOverrides } from "./define-prefab";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import type { EntityId } from "../../engine/engine-api";
 import { entityIndex } from "../../engine/engine-api";
 import { spawnActor } from "./spawn-tuple";
+import { _applyTransformOpts } from "./place-write";
 import { pendingSafeApi } from "./instance-api";
 import type { PlacementBridge } from "../../engine/engine-types";
 import { afterPendingEntityOps } from "../../engine/engine-entities";
@@ -148,82 +147,6 @@ function _place<API>(
 // ─── WASM transform helpers ───────────────────────────────────────────────────
 
 /**
- * Apply transform options (position, rotation, scale, parent) to an entity.
- * Registers the entity in the TransformSystem if any option is provided.
- *
- * The options are read at the call. Inside an open chunk loop the entity exists only once
- * the loop ends, so the write waits behind its queued create.
- * @internal Used by `placeActor`, `placeGroup`, `placePrefab`, and `useChildren`.
- */
-export function _applyTransformOpts(
-  engine: EngineParts2,
-  bridge: PlacementBridge,
-  entityId: EntityId,
-  options: PlaceOptions<unknown>,
-): void {
-  const [x = 0, y = 0] = options.at ?? [0, 0];
-  const rotation = options.rotation ?? 0;
-  const [sx, sy] = Array.isArray(options.scale)
-    ? options.scale
-    : [options.scale ?? 1, options.scale ?? 1];
-  const idx = entityIndex(entityId);
-  // Read now: a parent handle that is not spawned yet throws at the call, not at the loop end.
-  const parentIdx = options.parent ? entityIndex(options.parent.entityId) : undefined;
-  if (isChunkLoopOpen(engine)) {
-    deferTransform(engine, bridge, idx, x, y, rotation, sx, sy, parentIdx);
-    return;
-  }
-  writeTransform(bridge, idx, x, y, rotation, sx, sy, parentIdx);
-}
-
-/**
- * Queue the transform write behind the entity's queued create.
- *
- * The closures live here, not in `_applyTransformOpts`: a function whose variables a closure
- * captures allocates their context at every call, even when it creates no closure.
- */
-function deferTransform(
-  engine: EngineParts2,
-  bridge: PlacementBridge,
-  idx: number,
-  x: number,
-  y: number,
-  rotation: number,
-  sx: number,
-  sy: number,
-  parentIdx: number | undefined,
-): void {
-  // The loop usually ends with no current engine; the parent write calls getWasmBridge().
-  afterPendingEntityOps(engine, () =>
-    engine.run(() => writeTransform(bridge, idx, x, y, rotation, sx, sy, parentIdx)),
-  );
-}
-
-function writeTransform(
-  bridge: PlacementBridge,
-  idx: number,
-  x: number,
-  y: number,
-  rotation: number,
-  sx: number,
-  sy: number,
-  parentIdx: number | undefined,
-): void {
-  bridge.add_entity_transform(idx, x, y, rotation, sx, sy);
-  if (parentIdx === undefined) return;
-  const owner = getWasmBridge();
-  if (
-    owner instanceof WasmBridgeImpl &&
-    owner.isActive() &&
-    Object.is(placementBridge(owner), bridge)
-  ) {
-    owner.setEntityParent(idx, parentIdx, false);
-  } else {
-    bridge.set_entity_parent(idx, parentIdx, false);
-  }
-}
-
-/**
  * Set the local position of an entity. Inside an open chunk loop, an entity that does not
  * exist yet moves once the loop ends; an entity that exists moves at once.
  * @internal Used by the `place*` handles and `useChildren().add`.
@@ -243,7 +166,7 @@ export function _moveEntity(
   bridge.set_entity_local_position(idx, x, y);
 }
 
-/** Queue the move behind the entity's queued create. Kept out of `_moveEntity`, see `deferTransform`. */
+/** Queue the move behind the entity's queued create. Kept out of `_moveEntity`, see `deferTransform` in `place-write.ts`. */
 function deferMove(
   engine: EngineParts2,
   bridge: PlacementBridge,
