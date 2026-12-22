@@ -31,6 +31,54 @@ export const EnemyPrefab = definePrefab([
 ])
 ```
 
+## Using a Prefab in an Actor
+
+Pass the prefab as the first argument to `defineActor`. The actor gets lifecycle hooks, a public API, and full spawn/despawn control — this is the standard way to bring a prefab to life:
+
+**src/enemy.ts**
+```ts check
+import { defineActor } from '@gwenjs/core/actor'
+import { onUpdate, useComponent } from '@gwenjs/core/system'
+import { EnemyPrefab, Health } from './prefabs'
+
+export const EnemyActor = defineActor(EnemyPrefab, () => {
+  const health = useComponent(Health)
+
+  onUpdate(() => {
+    // movement, AI, etc.
+  })
+
+  return {
+    takeDamage: (n: number) => { health.current -= n },
+    getHp: () => health.current,
+  }
+})
+```
+
+Then in a scene, spawn instances through the actor handle. This actor takes no props, so `spawn()` takes only a place:
+
+**src/game-scene.ts**
+```ts check
+import { defineScene, onEnter, onExit } from '@gwenjs/core/scene'
+import { useActor } from '@gwenjs/core/actor'
+import { EnemyActor } from './enemy'
+
+export const GameScene = defineScene('game', () => {
+  const enemy = useActor(EnemyActor)
+
+  onEnter(() => {
+    enemy.spawn({ at: [400, 300] })
+    enemy.spawn({ at: [600, 200] })
+  })
+
+  onExit(() => enemy.despawnAll())
+})
+```
+
+The place is written to the transform before the factory runs. A component you name `Position` is your own data: `set.at` and a place write the transform, not this component.
+
+See [Actors](/essentials/actors) for the full actor API.
+
 ## Composing Prefabs
 
 A prefab entry can be a component, a `{ def, defaults }` slot, or another prefab. Entries expand in order. One slot per component, at its first place. Later defaults win. Each prefab expands once, so a base listed again does not undo an override of a derived prefab:
@@ -47,57 +95,6 @@ const Boss = definePrefab([Base, { def: Hp, defaults: { hp: 500 } }])
 // One slot for `Hp`, with `hp: 500`: `Base` expanded once, inside `Boss`.
 export const BossPrefab = definePrefab([Boss, Base])
 ```
-
-## Using a Prefab in an Actor
-
-Pass the prefab as the first argument to `defineActor`. The actor gets lifecycle hooks, a public API, and full spawn/despawn control — this is the standard way to bring a prefab to life:
-
-**src/enemy.ts**
-```ts check
-import { defineActor, onStart, useTransform } from '@gwenjs/core/actor'
-import { onUpdate, useComponent } from '@gwenjs/core/system'
-import { EnemyPrefab, Health } from './prefabs'
-
-export const EnemyActor = defineActor(EnemyPrefab, (props: { x: number; y: number }) => {
-  const health = useComponent(Health)
-  const transform = useTransform()
-
-  onStart(() => {
-    transform.setPosition(props.x, props.y)
-  })
-
-  onUpdate(() => {
-    // movement, AI, etc.
-  })
-
-  return {
-    takeDamage: (n: number) => { health.current -= n },
-    getHp: () => health.current,
-  }
-})
-```
-
-Then in a scene, spawn instances through the actor handle:
-
-**src/game-scene.ts**
-```ts check
-import { defineScene, onEnter, onExit } from '@gwenjs/core/scene'
-import { useActor } from '@gwenjs/core/actor'
-import { EnemyActor } from './enemy'
-
-export const GameScene = defineScene('game', () => {
-  const enemy = useActor(EnemyActor)
-
-  onEnter(() => {
-    enemy.spawn({ x: 400, y: 300 })
-    enemy.spawn({ x: 600, y: 200 })
-  })
-
-  onExit(() => enemy.despawnAll())
-})
-```
-
-See [Actors](/essentials/actors) for the full actor API.
 
 ## Spawn data with `init`
 
@@ -201,7 +198,7 @@ Never keep `set` or a row after `init` returns. A kept `set` called after `init`
 
 ## Start position with `set.at`
 
-`set.at(x, y, rotation)` gives an actor its start position. The rotation is in radians, `0` when you leave it out. The 2D transform is written before the factory runs, so the factory and `onStart` read it with `useTransform()`:
+`set.at(x, y, rotation)` gives an actor its start position. The third number of `set.at` is an angle in radians, not z. It is `0` when you leave it out. For 3D, use [`set.at3d`](#start-position-in-3d-with-set-at3d). The 2D transform is written before the factory runs, so the factory and `onStart` read it with `useTransform()`:
 
 **src/turret.ts**
 ```ts check
@@ -219,6 +216,8 @@ export const TurretActor = defineActor(TurretPrefab, () => {
 ```
 
 The last `set.at` wins, so the one of your prefab replaces the one of its base prefabs. With no `set.at`, the actor has no transform until it calls `useTransform()`.
+
+An explicit place wins over `set.at`.
 
 `placeActor` and `children.add` write the pose before the actor factory. `placePrefab` runs `init` with `props` and writes the pose after the rows. For all three, an explicit `at` or `rotation` wins over `set.at`, field by field. Without them, `set.at` stands.
 
@@ -307,11 +306,20 @@ The scope that made the handle owns what it spawns: the entities are destroyed w
 
 This is an escape hatch for cases like static map geometry or data seeds. **For anything with rendering, movement, or lifecycle, wrap it in an actor.**
 
+## Errors you may meet
+
+| Error | Cause | Fix |
+|---|---|---|
+| [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/api/errors#core-prefab-set-unknown-component) | `set(Component, patch)` or `set.row(Component)` inside a prefab `init` got a component the prefab does not hold. In a pool reuse, `init` wrote a component the slot no longer has, because a previous life removed it. | Add the component to the prefab list, or write it in the actor factory. In a pool, do not remove prefab components from a pooled actor, or write this component in `onReset` after adding it back. |
+| [`CORE:PREFAB_INIT_ASYNC`](/api/errors#core-prefab-init-async) | A prefab `init` returned a promise (dev builds), or its `set` was called after `init` returned (all builds). | Move the asynchronous work to `onStart`, and write the result through `useComponent`. |
+| [`CORE:SPAWN_POSE_3D_UNAVAILABLE`](/api/errors#core-spawn-pose-3d-unavailable) | A prefab `init` called `set.at3d(x, y, z)` on a `physics2d` engine, which has no 3D transform. | Use `set.at(x, y, rotation)` on a 2D engine. |
+
 ## API Summary
 
 | Function | Description |
 |---|---|
 | `definePrefab(components)` | Declare a component layout |
+| `definePrefab(components, { init })` | The same, with spawn props: `init` writes component fields before the entity exists |
 | `defineActor(prefab, factory)` | Wrap a prefab with lifecycle and public API — primary use |
 | `usePrefab(PrefabDef)` | Low-level spawn handle (no lifecycle) |
 | `handle.spawn(props, place?)` | Create an entity with the props of `init`, at a place, returns entity ID |

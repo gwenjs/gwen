@@ -138,32 +138,61 @@ Add the explicit `onExit` call to silence the warning and make the cleanup inten
 
 ## Props
 
-Pass typed data when spawning:
+Pass typed data when spawning. The props of `spawn()` reach the `init` of the prefab first. An actor takes the props type of its prefab, and may extend it with `&`. See [Spawn data with `init`](/essentials/prefabs#spawn-data-with-init).
 
-```ts check
+```ts run
+import assert from 'node:assert/strict'
 import { defineComponent, Types } from '@gwenjs/core'
-import { defineActor, definePrefab, useActor } from '@gwenjs/core/actor'
-import { defineScene, onEnter } from '@gwenjs/core/scene'
+import { defineActor, definePrefab, onStart, useActor, useTransform } from '@gwenjs/core/actor'
+import { useComponent } from '@gwenjs/core/system'
 
-const Health = defineComponent({
-  name: 'Health',
-  schema: { current: Types.i32, max: Types.i32 },
+const Health = defineComponent({ name: 'PropsHealth', schema: { current: Types.i32 } })
+const order: string[] = []
+const read: number[] = []
+
+type EnemyProps = { hp: number }
+
+const EnemyPrefab = definePrefab([Health], {
+  init: (p: EnemyProps, set) => {
+    order.push('init')
+    set(Health, { current: p.hp })
+  },
 })
-const EnemyPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
 
-export const EnemyActor = defineActor(EnemyPrefab, (props: { hp: number; speed: number }) => {
-  let hp = props.hp
-  let speed = props.speed
+const EnemyActor = defineActor(EnemyPrefab, (props: EnemyProps & { speed: number }) => {
+  order.push('factory')
+  const health = useComponent(Health)
+  const { x, y } = useTransform().world
+  read.push(props.speed, health.current, x, y)
 
-  // ...
+  onStart(() => {
+    order.push('onStart')
+  })
 })
 
-// In the scene:
-export const GameScene = defineScene('game', () => {
-  const enemy = useActor(EnemyActor)
-  onEnter(() => { enemy.spawn({ hp: 50, speed: 2 }) })
+await engine.use(EnemyActor.plugin)
+
+engine.run(() => {
+  useActor(EnemyActor).spawn({ hp: 50, speed: 2 }, { at: [10, 20] })
 })
+
+assert.deepEqual(order, ['init', 'factory', 'onStart'])
+assert.deepEqual(read, [2, 50, 10, 20])
 ```
+
+`spawn()` runs in this order:
+
+1. The scope guard: a scene factory, or a scope that is over or asleep, refuses the spawn.
+2. The `init` of the prefab.
+3. The entity is created.
+4. The component rows are added.
+5. The pose is written, if `set.at`, `set.at3d` or the place gives one.
+6. The factory of the actor.
+7. Its `onStart` callbacks.
+
+A throw in the guard or in `init` creates nothing. In an open chunk loop, the factory and `onStart` run later: see [Setup vs Runtime](#setup-vs-runtime).
+
+The factory reads the props as its argument, the values `init` wrote with `useComponent`, and the pose with `useTransform()`.
 
 ## Spawn at a place
 

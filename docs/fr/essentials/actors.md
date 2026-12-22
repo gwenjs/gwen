@@ -138,32 +138,61 @@ Ajoutez l'appel `onExit` explicite pour faire taire l'avertissement et rendre l'
 
 ## Props
 
-Passez des données typées lors de la génération :
+Passez des données typées lors de la génération. Les props de `spawn()` arrivent d'abord à l'`init` du prefab. Un acteur prend le type des props de son prefab, et peut l'étendre avec `&`. Voir [Données de spawn avec `init`](/fr/essentials/prefabs#donnees-de-spawn-avec-init).
 
-```ts check
+```ts run
+import assert from 'node:assert/strict'
 import { defineComponent, Types } from '@gwenjs/core'
-import { defineActor, definePrefab, useActor } from '@gwenjs/core/actor'
-import { defineScene, onEnter } from '@gwenjs/core/scene'
+import { defineActor, definePrefab, onStart, useActor, useTransform } from '@gwenjs/core/actor'
+import { useComponent } from '@gwenjs/core/system'
 
-const Health = defineComponent({
-  name: 'Health',
-  schema: { current: Types.i32, max: Types.i32 },
+const Health = defineComponent({ name: 'PropsHealth', schema: { current: Types.i32 } })
+const order: string[] = []
+const read: number[] = []
+
+type EnemyProps = { hp: number }
+
+const EnemyPrefab = definePrefab([Health], {
+  init: (p: EnemyProps, set) => {
+    order.push('init')
+    set(Health, { current: p.hp })
+  },
 })
-const EnemyPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
 
-export const EnemyActor = defineActor(EnemyPrefab, (props: { hp: number; speed: number }) => {
-  let hp = props.hp
-  let speed = props.speed
+const EnemyActor = defineActor(EnemyPrefab, (props: EnemyProps & { speed: number }) => {
+  order.push('factory')
+  const health = useComponent(Health)
+  const { x, y } = useTransform().world
+  read.push(props.speed, health.current, x, y)
 
-  // ...
+  onStart(() => {
+    order.push('onStart')
+  })
 })
 
-// Dans la scène :
-export const GameScene = defineScene('game', () => {
-  const enemy = useActor(EnemyActor)
-  onEnter(() => { enemy.spawn({ hp: 50, speed: 2 }) })
+await engine.use(EnemyActor.plugin)
+
+engine.run(() => {
+  useActor(EnemyActor).spawn({ hp: 50, speed: 2 }, { at: [10, 20] })
 })
+
+assert.deepEqual(order, ['init', 'factory', 'onStart'])
+assert.deepEqual(read, [2, 50, 10, 20])
 ```
+
+`spawn()` s'exécute dans cet ordre :
+
+1. La garde de portée : une factory de scène, ou une portée terminée ou endormie, refuse le spawn.
+2. L'`init` du prefab.
+3. L'entité est créée.
+4. Les lignes de composants sont ajoutées.
+5. La pose est écrite, si `set.at`, `set.at3d` ou l'emplacement en donne une.
+6. La factory de l'acteur.
+7. Ses callbacks `onStart`.
+
+Une erreur dans la garde ou dans `init` ne crée rien. Dans une boucle de chunks ouverte, la factory et `onStart` s'exécutent plus tard : voir [Setup vs Runtime](#setup-vs-runtime).
+
+La factory lit les props en argument, les valeurs écrites par `init` avec `useComponent`, et la pose avec `useTransform()`.
 
 ## Générer à un emplacement
 
