@@ -129,4 +129,23 @@ describe("build flags", () => {
       expect(declared.get(flag), `${flag} is declared once`).toBe(1);
     }
   });
+
+  it.runIf(__GWEN_DEV__)("the 3D pose flag is declared once", () => {
+    const schemaIndex = path.join(repo, "packages/schema/src/index.ts");
+    const kitIndex = path.join(repo, "packages/kit/src/index.ts");
+    const program = ts.createProgram({
+      rootNames: [schemaIndex, kitIndex],
+      options: { ...OPTIONS, paths: { "@gwenjs/schema": [schemaIndex] }, skipLibCheck: true },
+    });
+    const kitSource = program.getSourceFile(kitIndex);
+    expect(kitSource, "the program holds kit src").toBeDefined();
+    if (kitSource === undefined) return;
+    const flag = program
+      .getTypeChecker()
+      .getSymbolsInScope(kitSource, ts.SymbolFlags.Variable)
+      .find((symbol) => symbol.name === "__GWEN_POSE3D__");
+    expect(flag?.declarations?.map((declaration) => declaration.getText())).toEqual([
+      "__GWEN_POSE3D__: boolean | undefined",
+    ]);
+  });
 });
