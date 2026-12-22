@@ -670,10 +670,10 @@ const check: DefineActorSignature = defineActor;
 |---|---|---|
 | `name` | `string` | Optional first argument. Debug name of the actor |
 | `prefab` | `PrefabDefinition` | Component set and defaults, defined with `definePrefab()` |
-| `factory` | `() => PublicAPI` or `(props: Props) => PublicAPI` | Runs once per spawn — register lifecycle hooks here, return public API. Take `props` to type the argument of `spawn()`. With a prefab that has an `init`, `props` is the type `init` takes: no annotation needed. An annotated `props` may add fields to it (a callback, say): `spawn()` takes the annotated type |
+| `factory` | `() => PublicAPI` or `(props: Props) => PublicAPI` | Runs once per spawn — register lifecycle hooks here, return public API. Take `props` to type the first argument of `spawn(props, place?)`. With a prefab that has an `init`, `props` is the type `init` takes: no annotation needed. An annotated `props` may add fields to it (a callback, say): `spawn()` takes the annotated type |
 | `options` | `DefineActorOptions<Props, PublicAPI>` | Optional. `{ deps: [...] }` declares child actor dependencies |
 
-**Returns:** `ActorDefinition<Props, PublicAPI>` — `Props` is the props of the prefab `init`, or `void` when the factory takes no argument. Use its `plugin` to install the actor, and `useActor(definition).spawn()` / `.despawn()` to spawn and despawn instances.
+**Returns:** `ActorDefinition<Props, PublicAPI>` — `Props` is the props of the prefab `init`, `{} | null | undefined` when `init` declares none. With no `init`, it is the type of the factory parameter, or `void` when there is none: `spawn(place?)` then takes only the place. Use its `plugin` to install the actor, and `useActor(definition).spawn(props, place?)` / `.despawn()` to spawn and despawn instances.
 
 **Example:**
 ```ts check
@@ -731,11 +731,13 @@ const check: <Props, PublicAPI>(
 ) => ActorHandle<Props, PublicAPI> & (PublicAPI extends void ? unknown : PublicAPI) = useActor;
 ```
 
-**Description.** Returns a typed handle for spawning, despawning, and accessing instances of an actor. Must be called during the setup phase of a system or actor (not inside lifecycle callbacks).
+**Description.** Returns a typed handle for spawning, despawning, and accessing instances of an actor. Must be called during the setup phase of a system or actor (not inside lifecycle callbacks). `spawn(props, place?)`, or `spawn(place?)` with no `init` and no factory parameter, writes the place before the factory runs. `spawnOnce()` takes no place. See [Spawn at a place](/essentials/actors#spawn-at-a-place).
+
+**The place.** `SpawnPlace` is a type exported by `@gwenjs/core` and `@gwenjs/core/actor`. It holds `at`, `rotation`, `scale` and `parent`, all optional.
 
 **Returns:** `ActorHandle` — object with `spawn`, `despawn`, `despawnAll`, `count`, `get`, `getAll`, `spawnOnce`. Implements `Iterable<PublicAPI>` — supports `for...of` directly. It also carries the methods of the public API, so `useActor(def).takeDamage(10)` calls the public API of the first live instance.
 
-**Throws:** `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) from `spawn()` and `spawnOnce()` once the scope that made the handle was disposed (`reason` `"disposed"`) or while its kept scene sleeps (`reason` `"asleep"`). The message names the scope. Nothing is created. A handle made with no scope is never refused.
+**Throws:** `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) from `spawn()` and `spawnOnce()` once the scope that made the handle was disposed (`reason` `"disposed"`) or while its kept scene sleeps (`reason` `"asleep"`). The message names the scope. Nothing is created. A handle made with no scope is never refused. `spawn()` also throws [`CORE:INVALID_PARENT`](/api/errors#core-invalid-parent) when the parent of the place cannot take the entity.
 
 #### useActorQuery(def, query)
 
@@ -810,11 +812,11 @@ const check: <E extends readonly ComponentDef[], P>(
 ) => PrefabHandle<E, P> = usePrefab;
 ```
 
-**Description.** Returns a handle that spawns and despawns the entities of a prefab, without any actor behaviour. `spawn(props)` creates an entity as an actor spawn does: the `init` of the prefab gets the props, each component keeps the defaults `init` did not write, `set.at` sets the spawn pose, and the `EntityId` is returned. A prefab with no `init` takes no argument. The scope that made the handle owns the entities and destroys them when it ends; a handle made outside any scope owns nothing. `despawn(id)` destroys an entity. Call it during setup, inside an engine context.
+**Description.** Returns a handle that spawns and despawns the entities of a prefab, without any actor behaviour. `spawn(props, place?)` creates an entity as an actor spawn does: the `init` of the prefab gets the props, each component keeps the defaults `init` did not write, `set.at` sets the spawn pose, the place beats it field by field, and the `EntityId` is returned. A prefab with no `init` takes only the place: `spawn(place?)`. An `init` that declares no props takes `spawn(undefined, place)`. The scope that made the handle owns the entities and destroys them when it ends; a handle made outside any scope owns nothing. `despawn(id)` destroys an entity. Call it during setup, inside an engine context.
 
-**Returns:** `PrefabHandle` — object with `spawn(props)` and `despawn(id)`.
+**Returns:** `PrefabHandle` — object with `spawn(props, place?)` and `despawn(id)`.
 
-**Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `usePrefab`, when no engine context is active. `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) from `spawn()` once the scope that made the handle was disposed or sleeps. `useChildren().add()` throws the same code once the parent actor was despawned. `spawn()` also throws [`CORE:SCENE_SPAWN_IN_FACTORY`](/api/errors#core-scene-spawn-in-factory) in a scene factory (spawn from `onEnter`), [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/api/errors#core-prefab-set-unknown-component) when `init` writes a component the prefab does not hold, and [`CORE:PREFAB_INIT_ASYNC`](/api/errors#core-prefab-init-async) when `init` is not synchronous.
+**Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `usePrefab`, when no engine context is active. `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) from `spawn()` once the scope that made the handle was disposed or sleeps. `useChildren().add()` throws the same code once the parent actor was despawned. `spawn()` also throws [`CORE:SCENE_SPAWN_IN_FACTORY`](/api/errors#core-scene-spawn-in-factory) in a scene factory (spawn from `onEnter`), [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/api/errors#core-prefab-set-unknown-component) when `init` writes a component the prefab does not hold, [`CORE:PREFAB_INIT_ASYNC`](/api/errors#core-prefab-init-async) when `init` is not synchronous, and [`CORE:INVALID_PARENT`](/api/errors#core-invalid-parent) when the parent of the place cannot take the entity.
 
 **Example:**
 ```ts check
@@ -832,7 +834,7 @@ const BulletPrefab = definePrefab([Position], {
 
 export const FireSystem = defineSystem(() => {
   const bullets = usePrefab(BulletPrefab);
-  const bullet = bullets.spawn({ x: 10 });
+  const bullet = bullets.spawn({ x: 10 }, { at: [10, 0] });
   bullets.despawn(bullet);
 });
 ```
@@ -962,7 +964,7 @@ const check: (
 ) => PrefabDefinition<readonly [ComponentDef], void> = definePrefab;
 ```
 
-**Description.** Defines a reusable entity template (prefab) with predefined components and default values. Each entry is a bare component, a `{ def, defaults }` slot, or another prefab. With `options.init`, a spawn by an actor, by `usePrefab(P).spawn(props)` or by `placePrefab` runs `init(props, set)` before the entity exists: `set(Component, patch)` replaces fields of that component's row, a field it does not write keeps its default. `set.row(Component)` returns that row, filled with the defaults, to write in place. Do not keep the row after `init` returns. The factory and `onStart` read the values `init` wrote. `init` is synchronous. `set.at(x, y, rotation = 0)` gives that spawn its 2D start position, rotation in radians: the transform is written after the rows and before the factory. The last call wins, and with no call nothing is written. `set.at3d(x, y, z, rotation?)` gives a 3D start pose instead, with a unit quaternion as rotation (identity by default), and of `set.at` and `set.at3d` the last call wins. A prefab built on other prefabs runs the `init` of each base first, in list order (a base reached twice runs once), then its own. Its props must include the props of its bases. `placePrefab` runs `init` with `options.props`. `usePrefab` takes no field overrides; an actor spawn names the actor in the messages of `init`, `usePrefab` and `placePrefab` name the prefab.
+**Description.** Defines a reusable entity template (prefab) with predefined components and default values. Each entry is a bare component, a `{ def, defaults }` slot, or another prefab. With `options.init`, a spawn by an actor, by `usePrefab(P).spawn(props, place?)` or by `placePrefab` runs `init(props, set)` before the entity exists: `set(Component, patch)` replaces fields of that component's row, a field it does not write keeps its default. `set.row(Component)` returns that row, filled with the defaults, to write in place. Do not keep the row after `init` returns. The factory and `onStart` read the values `init` wrote. `init` is synchronous. `set.at(x, y, rotation = 0)` gives that spawn its 2D start position, rotation in radians: the transform is written after the rows and before the factory. The last call wins, and with no call and no place nothing is written. `set.at3d(x, y, z, rotation?)` gives a 3D start pose instead, with a unit quaternion as rotation (identity by default), and of `set.at` and `set.at3d` the last call wins. A prefab built on other prefabs runs the `init` of each base first, in list order (a base reached twice runs once), then its own. Its props must include the props of its bases. An `init` that declares no props, own or of a base, types them `{} | null | undefined`: spawn with `spawn()` or `spawn(undefined, place)`. An option other than `name` and `init` is a type error. `placePrefab` runs `init` with `options.props`. `usePrefab` takes no field overrides; an actor spawn names the actor in the messages of `init`, `usePrefab` and `placePrefab` name the prefab.
 
 **Parameters:**
 | Param | Type | Description |
@@ -970,7 +972,7 @@ const check: (
 | entries | `readonly unknown[]` | Bare components, `{ def, defaults }` slots, or prefabs, in order |
 | options | `PrefabOptions<Props, D>` | Optional. `{ name, init(props, set) }`. `options.name` names the prefab in error messages (`anonymous` when absent). `init` writes the spawn props into the rows; `set` takes only components of the prefab |
 
-**Returns:** `PrefabDefinition<E, Props>` — prefab definition. `Props` is the type `init` takes, `void` without `init`.
+**Returns:** `PrefabDefinition<E, Props>` — prefab definition. `Props` is the type `init` takes, `{} | null | undefined` when it declares no props, `void` without `init`.
 
 **Throws:** `GwenError` `CORE:INVALID_COMPONENT_TYPE` when an entry is not a component, a `{ def, defaults }` slot, or a prefab. At spawn: `CORE:PREFAB_SET_UNKNOWN_COMPONENT` when `set` gets a component the prefab does not hold; `CORE:PREFAB_INIT_ASYNC` when `init` returns a promise (dev) or `set` is called after `init` returned; `CORE:SPAWN_POSE_3D_UNAVAILABLE` when `set.at3d` runs on a physics2d engine.
 

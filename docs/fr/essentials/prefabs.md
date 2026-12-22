@@ -220,7 +220,9 @@ export const TurretActor = defineActor(TurretPrefab, () => {
 
 Le dernier `set.at` l'emporte : celui de votre prefab remplace celui de ses prefabs de base. Sans `set.at`, l'acteur n'a pas de transform tant qu'il n'appelle pas `useTransform()`.
 
-`placeActor` et `children.add` écrivent la pose avant la factory de l'acteur. `placePrefab` exécute `init` avec `props` et écrit la pose après les lignes. Pour les trois, un `at` ou un `rotation` explicite l'emporte sur `set.at`, champ par champ. Sans eux, `set.at` reste. Un pool d'acteurs applique `set.at` quand il crée une instance et quand il la réutilise.
+`placeActor` et `children.add` écrivent la pose avant la factory de l'acteur. `placePrefab` exécute `init` avec `props` et écrit la pose après les lignes. Pour les trois, un `at` ou un `rotation` explicite l'emporte sur `set.at`, champ par champ. Sans eux, `set.at` reste.
+
+Un emplacement est un objet avec `at`, `rotation`, `scale` et `parent`. `spawn()` et l'`acquire()` d'un pool en prennent un en dernier argument, et suivent la même règle. Le `spawn` d'un acteur écrit la pose avant la factory de l'acteur, et `usePrefab().spawn` après les lignes. À la réutilisation, `acquire` l'écrit avant `onReset`. Un pool d'acteurs applique `set.at` quand il crée une instance et quand il la réutilise.
 
 ### Position de départ en 3D avec `set.at3d`
 
@@ -246,15 +248,15 @@ export const CrateActor = defineActor(CratePrefab, () => {
 
 Le troisième nombre de `set.at` est un angle, jamais z. Si `init` appelle `set.at` et `set.at3d`, le dernier appel l'emporte.
 
-Un placement (`placeActor`, `placePrefab`, `useChildren().add`) règle le transform 3D d'un prefab `set.at3d`. `at` prend `[x, y, z]` ; avec `[x, y]`, `z` vaut 0, pas celui de `set.at3d`. `rotation` est un angle autour de z. `scale` et `parent` s'appliquent aussi. Chaque option donnée l'emporte sur `set.at3d`, champ par champ. Le parent doit avoir un transform 3D : `set.at` et `placeGroup` ne donnent qu'un transform 2D, donc un tel parent lève [`CORE:INVALID_PARENT`](/fr/api/errors#core-invalid-parent).
+Un placement (`placeActor`, `placePrefab`, `useChildren().add`, `spawn`, `acquire`) règle le transform 3D d'un prefab `set.at3d`. `at` prend `[x, y, z]` ; avec `[x, y]`, `z` vaut 0, pas celui de `set.at3d`. `rotation` est un angle autour de z. `scale` et `parent` s'appliquent aussi. Chaque option donnée l'emporte sur `set.at3d`, champ par champ. Le parent doit avoir un transform 3D : `set.at` et `placeGroup` ne donnent qu'un transform 2D, donc un tel parent lève [`CORE:INVALID_PARENT`](/fr/api/errors#core-invalid-parent).
 
-Un pool d'acteurs applique `set.at3d` quand il crée une instance et quand il la réutilise. À la réutilisation, l'échelle revient à 1.
+Un pool d'acteurs applique `set.at3d` quand il crée une instance et quand il la réutilise. À la réutilisation, l'échelle est le `scale` de l'emplacement, sinon 1.
 
 Sur un moteur physics2d, `set.at3d` lève [`CORE:SPAWN_POSE_3D_UNAVAILABLE`](/fr/api/errors#core-spawn-pose-3d-unavailable) et rien n'est créé.
 
 ## Surcharges de spawn
 
-`usePrefab(...).spawn()` ne prend aucune surcharge de champ. `spawn(props)` donne les props à l'`init` du prefab, comme le spawn d'un acteur, et `init` décide des champs qu'elles écrivent. Un prefab sans `init` ne prend aucun argument :
+`usePrefab(...).spawn()` ne prend aucune surcharge de champ. `spawn(props, place?)` donne les props à l'`init` du prefab, comme le spawn d'un acteur, et `init` décide des champs qu'elles écrivent. Un prefab sans `init` ne prend que l'emplacement : `spawn(place?)`. Un `init` qui ne déclare aucune prop prend `spawn(undefined, place)` :
 
 **src/spawn.ts**
 ```ts check
@@ -271,8 +273,8 @@ export function spawnEnemies() {
   // Donner plus de santé à cet ennemi
   enemy.spawn({ x: 100, y: 100, hp: 100 })
 
-  // Sans `init` : tous les defaults du prefab
-  usePrefab(EnemyPrefab).spawn()
+  // Sans `init` : tous les defaults du prefab, à un emplacement
+  usePrefab(EnemyPrefab).spawn({ at: [400, 80] })
 }
 ```
 
@@ -312,7 +314,8 @@ C'est un escape hatch pour des cas comme la géométrie statique d'une carte ou 
 | `definePrefab(components)` | Déclarer une disposition de composants |
 | `defineActor(prefab, factory)` | Envelopper un prefab avec cycle de vie et API publique — usage principal |
 | `usePrefab(PrefabDef)` | Handle de spawn bas niveau (sans cycle de vie) |
-| `handle.spawn(props)` | Créer une entité avec les props d'`init`, retourne l'ID d'entité |
+| `handle.spawn(props, place?)` | Créer une entité avec les props d'`init`, à un emplacement, retourne l'ID d'entité |
+| `handle.spawn(place?)` | La même chose, pour un prefab sans `init` |
 | `handle.despawn(id)` | Supprimer une entité générée |
 
 ## Étapes suivantes

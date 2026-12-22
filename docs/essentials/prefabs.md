@@ -220,7 +220,9 @@ export const TurretActor = defineActor(TurretPrefab, () => {
 
 The last `set.at` wins, so the one of your prefab replaces the one of its base prefabs. With no `set.at`, the actor has no transform until it calls `useTransform()`.
 
-`placeActor` and `children.add` write the pose before the actor factory. `placePrefab` runs `init` with `props` and writes the pose after the rows. For all three, an explicit `at` or `rotation` wins over `set.at`, field by field. Without them, `set.at` stands. An actor pool applies `set.at` when it creates an instance and when it reuses one.
+`placeActor` and `children.add` write the pose before the actor factory. `placePrefab` runs `init` with `props` and writes the pose after the rows. For all three, an explicit `at` or `rotation` wins over `set.at`, field by field. Without them, `set.at` stands.
+
+A place is an object with `at`, `rotation`, `scale` and `parent`. `spawn()` and the pool `acquire()` take one as their last argument, and follow the same rule. An actor `spawn` writes the pose before the actor factory, and `usePrefab().spawn` after the rows. On a reuse, `acquire` writes it before `onReset`. An actor pool applies `set.at` when it creates an instance and when it reuses one.
 
 ### Start position in 3D with `set.at3d`
 
@@ -246,15 +248,15 @@ export const CrateActor = defineActor(CratePrefab, () => {
 
 The third number of `set.at` is an angle, never z. If `init` calls both `set.at` and `set.at3d`, the last call wins.
 
-A place (`placeActor`, `placePrefab`, `useChildren().add`) sets the 3D transform of a `set.at3d` prefab. `at` takes `[x, y, z]`; with `[x, y]`, `z` is 0, not the one of `set.at3d`. `rotation` is an angle about z. `scale` and `parent` apply too. Each option you give wins over `set.at3d`, field by field. The parent must have a 3D transform: `set.at` and `placeGroup` give only a 2D one, so such a parent throws [`CORE:INVALID_PARENT`](/api/errors#core-invalid-parent).
+A place (`placeActor`, `placePrefab`, `useChildren().add`, `spawn`, `acquire`) sets the 3D transform of a `set.at3d` prefab. `at` takes `[x, y, z]`; with `[x, y]`, `z` is 0, not the one of `set.at3d`. `rotation` is an angle about z. `scale` and `parent` apply too. Each option you give wins over `set.at3d`, field by field. The parent must have a 3D transform: `set.at` and `placeGroup` give only a 2D one, so such a parent throws [`CORE:INVALID_PARENT`](/api/errors#core-invalid-parent).
 
-An actor pool applies `set.at3d` when it creates an instance and when it reuses one. On reuse, the scale goes back to 1.
+An actor pool applies `set.at3d` when it creates an instance and when it reuses one. On reuse, the scale is the `scale` of the place, else 1.
 
 On a physics2d engine, `set.at3d` throws [`CORE:SPAWN_POSE_3D_UNAVAILABLE`](/api/errors#core-spawn-pose-3d-unavailable) and nothing is created.
 
 ## Spawn Overrides
 
-`usePrefab(...).spawn()` takes no field overrides. `spawn(props)` gives the props to the `init` of the prefab, as an actor spawn does, and `init` decides which fields they set. A prefab with no `init` takes no argument:
+`usePrefab(...).spawn()` takes no field overrides. `spawn(props, place?)` gives the props to the `init` of the prefab, as an actor spawn does, and `init` decides which fields they set. A prefab with no `init` takes only the place: `spawn(place?)`. An `init` that declares no props takes `spawn(undefined, place)`:
 
 **src/spawn.ts**
 ```ts check
@@ -271,8 +273,8 @@ export function spawnEnemies() {
   // Give this enemy more health
   enemy.spawn({ x: 100, y: 100, hp: 100 })
 
-  // No `init`: every prefab default
-  usePrefab(EnemyPrefab).spawn()
+  // No `init`: every prefab default, at a place
+  usePrefab(EnemyPrefab).spawn({ at: [400, 80] })
 }
 ```
 
@@ -312,7 +314,8 @@ This is an escape hatch for cases like static map geometry or data seeds. **For 
 | `definePrefab(components)` | Declare a component layout |
 | `defineActor(prefab, factory)` | Wrap a prefab with lifecycle and public API — primary use |
 | `usePrefab(PrefabDef)` | Low-level spawn handle (no lifecycle) |
-| `handle.spawn(props)` | Create an entity with the props of `init`, returns entity ID |
+| `handle.spawn(props, place?)` | Create an entity with the props of `init`, at a place, returns entity ID |
+| `handle.spawn(place?)` | The same, for a prefab with no `init` |
 | `handle.despawn(id)` | Remove a spawned entity |
 
 ## Next Steps

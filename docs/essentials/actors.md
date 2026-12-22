@@ -128,7 +128,7 @@ Add the explicit `onExit` call to silence the warning and make the cleanup inten
 
 | Method | Description |
 |---|---|
-| `spawn(props?)` | Create an instance, returns entity ID (`bigint`) |
+| `spawn(props?, place?)` | Create an instance, returns entity ID (`bigint`). With no props: `spawn(place?)`, see [Spawn at a place](#spawn-at-a-place) |
 | `spawnOnce(props?)` | Spawn only if no live instance exists yet |
 | `despawn(id)` | Remove a specific instance |
 | `despawnAll()` | Remove all live instances |
@@ -164,6 +164,62 @@ export const GameScene = defineScene('game', () => {
   onEnter(() => { enemy.spawn({ hp: 50, speed: 2 }) })
 })
 ```
+
+## Spawn at a place
+
+`spawn()` takes an optional place, of type `SpawnPlace`. The place is written before the factory runs, so the factory and `onStart` read it with `useTransform()`.
+
+| The actor | Call |
+|---|---|
+| takes props | `spawn(props, place?)` |
+| has no `init` and a factory with no parameter | `spawn(place?)` |
+| has an `init` that declares no props | `spawn(undefined, place)` |
+
+| Field | Value |
+|---|---|
+| `at` | `[x, y]`, or `[x, y, z]` in 3D |
+| `rotation` | Angle in radians |
+| `scale` | A number, or `[scaleX, scaleY]` |
+| `parent` | An object with an `entityId`. `at` is then relative to the parent |
+
+The place beats `set.at`, field by field. It beats `set.at3d` the same way.
+
+```ts run
+import assert from 'node:assert/strict'
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, useActor, useTransform } from '@gwenjs/core/actor'
+
+const Hp = defineComponent({ name: 'PlaceHp', schema: { hp: Types.i32 } })
+const read: number[][] = []
+const readPlace = () => {
+  const { x, y } = useTransform().world
+  read.push([x, y])
+}
+
+const CrateActor = defineActor(definePrefab([Hp]), readPlace)
+
+const DoorPrefab = definePrefab([Hp], { init: (_, set) => set(Hp, { hp: 5 }) })
+const DoorActor = defineActor(DoorPrefab, readPlace)
+
+const TurretPrefab = definePrefab([Hp], { init: (p: { hp: number }, set) => set(Hp, p) })
+const TurretActor = defineActor(TurretPrefab, readPlace)
+
+for (const actor of [CrateActor, DoorActor, TurretActor]) await engine.use(actor.plugin)
+
+engine.run(() => {
+  useActor(CrateActor).spawn({ at: [10, 20] })
+  useActor(DoorActor).spawn(undefined, { at: [30, 40] })
+  useActor(TurretActor).spawn({ hp: 20 }, { at: [50, 60] })
+})
+
+assert.deepEqual(read, [[10, 20], [30, 40], [50, 60]])
+```
+
+A lone argument is the place only when the prefab has no `init`, the factory has no parameter and the object holds `SpawnPlace` fields only. Else it is the props. Add props to an actor later, and `spawn({ at })` becomes a type error: write `spawn(props, { at })`.
+
+Always wrap the call, as in `places.map((place) => handle.spawn(place))`. `map` also passes the index and the array. On a `spawn(place?)` handle, `places.map(handle.spawn)` compiles and ignores each place. On the other handles it is a type error.
+
+`spawnOnce()` takes no place.
 
 ## Public API
 
@@ -645,7 +701,7 @@ The Vite plugin instruments `await` inside `onEnter`, `onExit`, and `onPreload` 
 |---|---|
 | `defineActor(prefab, factory)` | Declare an actor type |
 | `useActor(def)` | Get typed handle (in scene, system, or actor setup) |
-| `handle.spawn(props?)` | Spawn an instance |
+| `handle.spawn(props?, place?)` | Spawn an instance, at a place |
 | `handle.spawnOnce(props?)` | Spawn singleton (noop if already live) |
 | `handle.despawn(id)` | Despawn a specific instance |
 | `handle.despawnAll()` | Despawn all live instances |
