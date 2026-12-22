@@ -11,6 +11,7 @@ import {
   type AllocPathThreshold,
   type AllocThresholds,
 } from "../../bench/alloc/evaluate-alloc-gate";
+import { measurePath } from "../../bench/alloc/run-path";
 import recordedFile from "../../bench/alloc-thresholds.json" with { type: "json" };
 
 const PATHS: AllocPathName[] = [...ALLOC_PATH_NAMES];
@@ -216,6 +217,44 @@ describe("recorded alloc thresholds", () => {
     const rows: Record<string, unknown> = parseAllocThresholds(recordedFile).paths;
     expect(names).toContain("update.lookup.follow");
     expect(rows["update.lookup.follow"]).toMatchObject({ bytesPerEntityFrame: 0 });
+  });
+
+  it("pool.cycle.init.row is recorded at 0 B", () => {
+    const names: readonly string[] = ALLOC_PATH_NAMES;
+    const rows: Record<string, unknown> = parseAllocThresholds(recordedFile).paths;
+    expect(names).toContain("pool.cycle.init.row");
+    expect(rows["pool.cycle.init.row"]).toMatchObject({ bytesPerEntityFrame: 0, frames: 4 });
+  });
+
+  it("pool.cycle.init.patch is recorded", () => {
+    const names: readonly string[] = ALLOC_PATH_NAMES;
+    const rows: Record<string, unknown> = parseAllocThresholds(recordedFile).paths;
+    expect(names).toContain("pool.cycle.init.patch");
+    expect(rows["pool.cycle.init.patch"]).toMatchObject({ frames: 4 });
+  });
+
+  it("the init pool paths need even frames", async () => {
+    const paths: AllocPathName[] = ["pool.cycle.init.patch", "pool.cycle.init.row"];
+    const messages: string[] = [];
+    for (const path of paths) {
+      const oddWarmup = thresholds();
+      oddWarmup.run.warmupFrames = 7;
+      const oddFrames = thresholds();
+      oddFrames.paths[path] = { bytesPerFrame: 100, bytesPerEntityFrame: 1, frames: 3 };
+      for (const file of [oddWarmup, oddFrames]) {
+        await measurePath(path, file).catch((error: unknown) => {
+          messages.push(error instanceof Error ? error.message : String(error));
+        });
+      }
+    }
+    expect(messages).toEqual(
+      paths.flatMap((path) =>
+        Array.from(
+          { length: 2 },
+          () => `[ALLOC GATE] ${path}: warmupFrames and frames must be even`,
+        ),
+      ),
+    );
   });
 
   it("frame.empty fails 1025 B/frame above its measured value", () => {

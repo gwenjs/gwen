@@ -39,3 +39,9 @@ it("schema exports the six prefab contract types", () => {
     PrefabDefinition<readonly ComponentDef[], unknown>
   >();
 });
+
+it("the prefab setters declare row", () => {
+  type Init = NonNullable<PrefabDefinition<readonly [ScPos], { n: number }>["init"]>;
+  expectTypeOf<PrefabSetter<ScPos>>().toHaveProperty("row");
+  expectTypeOf<Parameters<Init>[1]>().toHaveProperty("row");
+});
