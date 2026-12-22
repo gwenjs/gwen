@@ -5,6 +5,7 @@ import { asyncContext } from "../transforms/async-context.js";
 import { hoistChunkColumns } from "../transforms/hoist-chunk-columns.js";
 import { hotPathWarn } from "../transforms/hot-path-warn.js";
 import { layoutName } from "../transforms/layout-name.js";
+import { prefabName } from "../transforms/prefab-name.js";
 import { queryHoist } from "../transforms/query-hoist.js";
 import { systemName } from "../transforms/system-name.js";
 
@@ -13,6 +14,7 @@ export const BUILT_IN_UNITS: GwenSourceTransform[] = [
   asyncContext,
   systemName,
   actorName,
+  prefabName,
   layoutName,
   queryHoist,
   hotPathWarn,

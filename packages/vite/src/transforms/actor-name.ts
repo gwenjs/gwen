@@ -2,8 +2,8 @@
  * `gwen:actor-name` inserts `"Name", ` into a `defineActor` declarator.
  * Any declaration kind and any declarator of a multi-declarator declaration is named.
  * A string or template first argument stays the name. Zero arguments receive
- * the name inside the parentheses. `export default`, destructuring, and
- * `definePrefab` are left unchanged.
+ * the name inside the parentheses. `export default` and destructuring are
+ * left unchanged. `definePrefab` is named by `gwen:prefab-name`.
  * `useActor` calls in the factory become one dependency assignment after the
  * declaration, unless the call already passes `deps` or the module already
  * assigns that list.
