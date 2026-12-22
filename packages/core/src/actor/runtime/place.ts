@@ -31,6 +31,7 @@ import { entityIndex } from "../../engine/engine-api";
 import { hasPlacer, spawnActorAt } from "./spawn-tuple";
 import { _applyTransformOpts } from "./place-write";
 import { spawnPrefabEntity } from "./prefab-init";
+import { movePlaced3D } from "./spawn-pose-3d";
 import { pendingSafeApi } from "./instance-api";
 import type { PlacementBridge } from "../../engine/engine-types";
 import { afterPendingEntityOps } from "../../engine/engine-entities";
@@ -148,8 +149,9 @@ function _place<API>(
 // ─── WASM transform helpers ───────────────────────────────────────────────────
 
 /**
- * Set the local position of an entity. Inside an open chunk loop, an entity that does not
- * exist yet moves once the loop ends; an entity that exists moves at once.
+ * Set the local position of an entity, on its 2D node, or on its 3D node when it has no 2D node
+ * (`z` is 0 when left out). Inside an open chunk loop, an entity that does not exist yet moves
+ * once the loop ends; an entity that exists moves at once.
  * @internal Used by the `place*` handles and `useChildren().add`.
  */
 export function _moveEntity(
@@ -158,13 +160,26 @@ export function _moveEntity(
   entityId: EntityId,
   pos: [number, number] | [number, number, number],
 ): void {
-  const [x = 0, y = 0] = pos;
+  const [x = 0, y = 0, z = 0] = pos;
   const idx = entityIndex(entityId);
   if (isChunkLoopOpen(engine) && !engine.isAlive(entityId)) {
-    deferMove(engine, bridge, idx, x, y);
+    deferMove(engine, bridge, idx, x, y, z);
     return;
   }
+  writeMove(engine, bridge, idx, x, y, z);
+}
+
+/** One of the two writes changes nothing: an entity is moved on the node it holds. */
+function writeMove(
+  engine: EngineParts2,
+  bridge: PlacementBridge,
+  idx: number,
+  x: number,
+  y: number,
+  z: number,
+): void {
   bridge.set_entity_local_position(idx, x, y);
+  movePlaced3D(engine, idx, x, y, z);
 }
 
 /** Queue the move behind the entity's queued create. Kept out of `_moveEntity`, see `deferTransform` in `place-write.ts`. */
@@ -174,8 +189,9 @@ function deferMove(
   idx: number,
   x: number,
   y: number,
+  z: number,
 ): void {
-  afterPendingEntityOps(engine, () => bridge.set_entity_local_position(idx, x, y));
+  afterPendingEntityOps(engine, () => writeMove(engine, bridge, idx, x, y, z));
 }
 
 // ─── PlaceOptions ─────────────────────────────────────────────────────────────
@@ -235,6 +251,7 @@ export function placeGroup(options: Omit<PlaceOptions<unknown>, "props"> = {}): 
  *
  * The place is written before the actor factory, so the factory reads it. `at` and `rotation`
  * beat the `set.at` pose of the prefab `init`, field by field; a field with neither is 0.
+ * For a prefab with `set.at3d`, the place sets the 3D transform, field by field over that pose.
  * A placement that fails creates no actor: no factory and no `onDestroy` run.
  * A plugin not built by `defineActor` is placed after its spawn.
  *

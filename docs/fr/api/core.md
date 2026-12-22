@@ -910,7 +910,7 @@ const check: <E extends readonly ComponentDef[], P>(
 
 **Retourne:** `PlaceHandle<void>` — `api` vaut `void` pour un prefab.
 
-**Lève:** `GwenContextError` `CORE:OUTSIDE_LAYOUT_CONTEXT` quand l'appel a lieu hors d'une factory `defineLayout()`.
+**Lève:** `GwenContextError` `CORE:OUTSIDE_LAYOUT_CONTEXT` quand l'appel a lieu hors d'une factory `defineLayout()`. Depuis `init` : `GwenError` `CORE:PREFAB_SET_UNKNOWN_COMPONENT` quand il écrit un composant que le prefab ne déclare pas, `CORE:PREFAB_INIT_ASYNC` quand il est asynchrone, `CORE:SPAWN_POSE_3D_UNAVAILABLE` quand `set.at3d` s'exécute sur un moteur physics2d.
 
 ### placeGroup(options?)
 

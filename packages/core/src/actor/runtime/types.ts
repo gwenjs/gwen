@@ -207,6 +207,8 @@ export interface PlaceHandle<API> {
   readonly api: API;
   /**
    * Update the entity's local position (triggers TransformDirty → Rust propagation).
+   * An entity with no 2D node, such as a `set.at3d` actor, moves its 3D node: `z` is 0 when left
+   * out, and rotation, scale and parent stay.
    * @param pos - `[x, y]` or `[x, y, z]` local coordinates.
    */
   moveTo(pos: [number, number] | [number, number, number]): void;

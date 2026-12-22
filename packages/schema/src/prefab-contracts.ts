@@ -95,12 +95,12 @@ export interface SpawnParent {
 
 /** Where a spawn is placed. Every field is optional. */
 export interface SpawnPlace {
-  /** Local position `[x, y]` or `[x, y, z]`, in world units. @default [0, 0] */
+  /** Local position `[x, y]` or `[x, y, z]`, in world units. In 3D, `z` is 0 when left out. @default [0, 0] */
   at?: [number, number] | [number, number, number];
-  /** Local rotation in radians. @default 0 */
+  /** Local rotation in radians. In 3D, an angle about z. @default 0 */
   rotation?: number;
-  /** Uniform scale or `[scaleX, scaleY]`. @default 1 */
+  /** Uniform scale or `[scaleX, scaleY]`. In 3D, a number scales z too and a pair leaves it at 1. @default 1 */
   scale?: number | [number, number];
-  /** Parent entity — this entity's position is relative to the parent's world transform. */
+  /** Parent entity — this entity's position is relative to the parent's world transform. In 3D, it needs a 3D transform. */
   parent?: SpawnParent;
 }

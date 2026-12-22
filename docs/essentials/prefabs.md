@@ -246,6 +246,8 @@ export const CrateActor = defineActor(CratePrefab, () => {
 
 The third number of `set.at` is an angle, never z. If `init` calls both `set.at` and `set.at3d`, the last call wins.
 
+A place (`placeActor`, `placePrefab`, `useChildren().add`) sets the 3D transform of a `set.at3d` prefab. `at` takes `[x, y, z]`; with `[x, y]`, `z` is 0, not the one of `set.at3d`. `rotation` is an angle about z. `scale` and `parent` apply too. Each option you give wins over `set.at3d`, field by field. The parent must have a 3D transform: `set.at` and `placeGroup` give only a 2D one, so such a parent throws [`CORE:INVALID_PARENT`](/api/errors#core-invalid-parent).
+
 An actor pool applies `set.at3d` when it creates an instance and when it reuses one. On reuse, the scale goes back to 1.
 
 On a physics2d engine, `set.at3d` throws [`CORE:SPAWN_POSE_3D_UNAVAILABLE`](/api/errors#core-spawn-pose-3d-unavailable) and nothing is created.
