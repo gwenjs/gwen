@@ -145,6 +145,35 @@ for (const item of cases) {
   });
 }
 
+/** A deleted fixture dir registers no test, so the planned cases of `gwen:prefab-name` are listed. */
+const PREFAB_NAME_CASES = [
+  "prefab-name/alias",
+  "prefab-name/auto-import",
+  "prefab-name/barrel-reexport",
+  "prefab-name/call-options",
+  "prefab-name/destructuring",
+  "prefab-name/export-default",
+  "prefab-name/hand-name",
+  "prefab-name/identifier-options",
+  "prefab-name/let-var",
+  "prefab-name/namespace",
+  "prefab-name/no-options",
+  "prefab-name/shadowed-local",
+  "prefab-name/spread-options",
+  "prefab-name/trailing-comma",
+  "prefab-name/tsx",
+  "prefab-name/two-declarations",
+  "prefab-name/with-init",
+  "prefab-name/zero-args",
+];
+
+it("prefab-name holds every planned fixture case", () => {
+  const found = cases
+    .filter((item) => item.unit === "prefab-name")
+    .map((item) => `${item.unit}/${item.name}`);
+  expect(found).toEqual(PREFAB_NAME_CASES);
+});
+
 it("idempotent", async () => {
   for (const item of cases) {
     const fixture = fixtureCase(item.dir);

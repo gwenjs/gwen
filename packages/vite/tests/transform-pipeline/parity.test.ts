@@ -336,6 +336,7 @@ describe("gwen:transform-pipeline parity", () => {
       "gwen:async-context",
       "gwen:system-name",
       "gwen:actor-name",
+      "gwen:prefab-name",
       "gwen:layout-name",
       "gwen:query-hoist",
       "gwen:hot-path-warn",
