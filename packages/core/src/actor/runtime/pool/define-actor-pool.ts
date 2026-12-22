@@ -82,7 +82,9 @@ export function actorPluginOf(definition: object): GwenPlugin {
  *   `CORE:PREFAB_SET_UNKNOWN_COMPONENT`.
  * - A reuse also puts the 2D local scale back to `1,1`, or to the scale of the place, so a scale
  *   set in the factory must be set again in `onReset`. `onReset` reads the new world pose.
- * - On a reuse, `place.parent` does nothing yet: the slot keeps the parent it has.
+ * - A parent given by a place lasts one life: the next reuse detaches the slot, also from a parent
+ *   set over it. It replaces the factory parent for good, since the factory does not run again. A
+ *   slot with no place parent in its last life keeps the parent it has.
  * - A release flushed at the end of the frame whose `onDisable` or `onRelease` throws
  *   still runs the other callbacks, emits `actor:disable`, parks the slot dormant and
  *   available, and fires `pool:release`. The first error goes on the engine error bus
@@ -283,7 +285,7 @@ export function createPoolRuntime<Props, PublicAPI>(
       if (!inst) continue;
       let run: ReturnType<typeof reuse.init> | undefined;
       try {
-        run = reuse.init(engine, candidate, props);
+        run = reuse.init(engine, candidate, props, place);
         if (!reuse.write(engine, candidate, run, place)) continue;
         // Dev only: a hot swap runs the new factory with the props of the last acquire.
         if (__GWEN_DEV__) inst._props = props;
@@ -298,7 +300,10 @@ export function createPoolRuntime<Props, PublicAPI>(
         emitActorEnable(engine, candidate);
       } catch (error) {
         // No run when `init` threw or wrote a lost component: nothing was written, nothing to undo.
-        if (run !== undefined) undoReuse(engine, candidate, inst, logCallbackError);
+        if (run !== undefined) {
+          reuse.cancel(candidate);
+          undoReuse(engine, candidate, inst, logCallbackError);
+        }
         // The failed acquire counts nothing and fires no hook: the next acquire retries this slot.
         if (setEntityDormant(engine, candidate, true) || engine.isAlive(candidate)) {
           available[availableCount] = candidate;
@@ -314,6 +319,7 @@ export function createPoolRuntime<Props, PublicAPI>(
       if (activeCount < size) {
         id = spawnFromHandle(engine, actor, a, b);
         const spawned = id;
+        reuse.spawned(spawned, place?.parent !== undefined);
         actorTablesFor(engine).poolRelease.set(spawned, (childId: EntityId) => {
           // During destroyAll a release would move an active id mid-walk,
           // so the child is despawned.

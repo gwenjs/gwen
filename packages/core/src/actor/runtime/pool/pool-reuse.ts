@@ -17,6 +17,7 @@ import { writeSpawnPose, type PoseEngine } from "../spawn-pose";
 import { movePose3D } from "../spawn-pose-3d";
 import type { ActorDefinition, ActorInstance } from "../types";
 import { freshenReuseNode } from "./reuse-node";
+import { createReuseParents } from "./reuse-parent";
 import { createRowWriter } from "./row-writer";
 
 /** The two steps of a reuse, built once per pool. */
@@ -25,6 +26,7 @@ export function createPoolReuse<Props, PublicAPI>(
   actorName: string,
 ) {
   const rows = createRowWriter(() => actor._prefab.components);
+  const parents = createReuseParents();
 
   /** Throws when `init` wrote a component the slot lost: its row would be dropped. */
   function refuseLostRows(engine: PoseEngine, id: EntityId, run: InitRun): void {
@@ -52,14 +54,20 @@ export function createPoolReuse<Props, PublicAPI>(
    * is written.
    *
    * @throws {GwenError} `CORE:PREFAB_SET_UNKNOWN_COMPONENT` when `init` wrote a component the slot
-   *   no longer has. The run is released.
+   *   no longer has, `CORE:INVALID_PARENT` when the parent of `place` cannot take the slot. The run
+   *   is released.
    */
-  function init(engine: PoseEngine, id: EntityId, props: unknown): InitRun | null {
+  function init(
+    engine: PoseEngine,
+    id: EntityId,
+    props: unknown,
+    place: SpawnPlace | undefined,
+  ): InitRun | null {
     const run = runInit(actor._prefab, props, actorName, engine);
-    if (!PREFAB_INIT || run === null) return run;
     let accepted = false;
     try {
-      refuseLostRows(engine, id, run);
+      if (PREFAB_INIT && run !== null) refuseLostRows(engine, id, run);
+      if (place?.parent) parents.refuse(engine, id, place.parent.entityId, run?.pose === 3);
       accepted = true;
     } finally {
       if (!accepted) releaseRun(run);
@@ -69,7 +77,7 @@ export function createPoolReuse<Props, PublicAPI>(
 
   /**
    * Resets the rows, patches what `init` set, wakes the slot and writes the pose of `set.at` or
-   * `set.at3d` under `place`, then releases `run`. False when the entity is gone.
+   * `set.at3d` under `place` and its parent, then releases `run`. False when the entity is gone.
    */
   function write(
     engine: PoseEngine,
@@ -90,10 +98,13 @@ export function createPoolReuse<Props, PublicAPI>(
       if (!setEntityDormant(engine, id, false) && !engine.isAlive(id)) return false;
       const idx = entityIndex(id);
       let scale = place?.scale;
+      let deep = false;
       if (PREFAB_INIT && run !== null && run.pose === 3) {
         movePose3D(engine, idx, run, place);
         scale = undefined;
+        deep = true;
       } else writeSpawnPose(engine, id, run, true, place);
+      parents.write(engine, id, place?.parent?.entityId, deep);
       // `onReset` reads the new pose, and the scale of the place or 1.
       freshenReuseNode(engine.tryInject("wasm:bridge"), idx, scale);
       return true;
@@ -102,7 +113,7 @@ export function createPoolReuse<Props, PublicAPI>(
     }
   }
 
-  return { init, write };
+  return { init, write, spawned: parents.spawned, cancel: parents.cancel };
 }
 
 /**

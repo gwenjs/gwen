@@ -105,9 +105,11 @@ export interface ActorPool<Props, _PublicAPI> {
    *
    * The arguments are those of `spawn`: the props, then an optional `SpawnPlace`. A lone place is
    * read only where the actor takes no props. A first acquire places the actor as `spawn` does. A
-   * reuse moves its node before `onReset`: `at` and `rotation` beat `set.at` field by field, and
-   * `scale` lasts until the next acquire.
-   * On a reuse, `parent` does nothing yet: the slot keeps the parent it has.
+   * reuse moves its node before `onReset`: `at` and `rotation` beat `set.at` or `set.at3d` field
+   * by field, `scale` lasts until the next acquire, and `parent` lasts one life. A place parent
+   * replaces the factory parent for good: the next reuse with no `parent` makes a root, also where
+   * the factory called `setParent` over the first one. In an open chunk loop a reuse poses at once,
+   * and a parent spawned in that loop attaches when it ends.
    *
    * @param args - The props, forwarded to `onReset()` and used to override prefab defaults, then
    *   the place. `pool:acquire` and `onReset` get the props only.
@@ -118,8 +120,11 @@ export interface ActorPool<Props, _PublicAPI> {
    * @throws {GwenError} `CORE:PREFAB_SET_UNKNOWN_COMPONENT` when the `init` of a reuse writes a
    *   component a previous life removed from the slot. Nothing is written, no callback runs and the
    *   slot is kept: the next `acquire()` that writes it throws again.
-   * @throws {GwenError} `CORE:INVALID_PARENT` when a first acquire cannot take the parent of its
-   *   place.
+   * @throws {GwenError} `CORE:INVALID_PARENT` when the parent of the place is destroyed or is the
+   *   actor itself, or, for a `set.at3d` actor, has no 3D transform. A reuse then writes nothing,
+   *   runs no callback and keeps the slot. A parent that is a child of the actor gives the same
+   *   code (in 3D on a plain `Error`), but after the write: a reuse runs `onDisable` then
+   *   `onRelease`.
    * @throws The error of an `onReset` or `onEnable` callback, unchanged; the slot stays available.
    */
   acquire(...args: SpawnArgs<Props>): EntityId;

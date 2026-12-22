@@ -78,7 +78,7 @@ function deferNode(engine: PoseEngine, idx: number, x: number, y: number, rotati
  * create.
  *
  * @param reuse - `id` is a live entity taken again, as a pool does: the write is immediate and a
- *   node it holds moves. Of `place` it writes `at` and `rotation` only.
+ *   node it holds moves. The pool then writes the `scale` and the `parent` of `place`.
  * @param place - `at` and `rotation` beat the pose of `init`, field by field; `scale` and `parent`
  *   are its own. With `set.at3d` it goes to the 3D node, and the entity gets no 2D node.
  * @throws {GwenError} `CORE:INVALID_PARENT` when the parent of `place` cannot take the entity.
