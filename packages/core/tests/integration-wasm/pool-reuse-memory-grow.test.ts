@@ -104,3 +104,31 @@ describe("pool reuse after memory.grow", () => {
     await growThenReuse(true, 2, "pool-grow-two-dev");
   });
 });
+
+describe("pool reuse with init after memory.grow", () => {
+  it("a reuse after memory.grow writes the init patch", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+    try {
+      const Armed = definePrefab([{ def: Shot, defaults: { speed: 7 } }], {
+        init: (p: { damage: number }, set) => set(Shot, { damage: p.damage }),
+      });
+      const Bullet = defineActor("pool-grow-init", Armed, () => ({}));
+      await handle.engine.use(Bullet._plugin);
+      const Def = defineActorPool(Bullet, { size: 1 });
+      await handle.engine.use(Def.plugin);
+      const pool = handle.engine.run(() => useActorPool(Def));
+      // Two lives: the second reuse binds the row writer.
+      for (const damage of [2, 3]) {
+        const id = pool.acquire({ damage });
+        pool.release(id);
+        await handle.advance(1, STEP);
+      }
+      expect(growMemory(handle)).toBeGreaterThan(0);
+
+      const id = pool.acquire({ damage: 9 });
+      expect(handle.engine.getComponent(id, Shot)).toEqual({ damage: 9, speed: 7 });
+    } finally {
+      await handle.dispose();
+    }
+  });
+});

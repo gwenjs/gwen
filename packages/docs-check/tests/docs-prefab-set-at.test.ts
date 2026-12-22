@@ -49,3 +49,14 @@ it("the four prefab pages show set.at", () => {
     ),
   }).toEqual({ api: true, apiFr: true, guide: true, guideFr: true });
 });
+
+it("the prefab guide says a pool reuse applies set.at", () => {
+  expect({
+    en: page("docs/essentials/prefabs.md").includes(
+      "An actor pool applies `set.at` when it creates an instance and when it reuses one.",
+    ),
+    fr: page("docs/fr/essentials/prefabs.md").includes(
+      "Un pool d'acteurs applique `set.at` quand il crée une instance et quand il la réutilise.",
+    ),
+  }).toEqual({ en: true, fr: true });
+});
