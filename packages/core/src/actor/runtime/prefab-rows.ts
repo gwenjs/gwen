@@ -39,12 +39,14 @@ function isKeyed(value: unknown): value is Fields {
   return typeof value === "object" && value !== null;
 }
 
-/** What a fresh spawn holds in a field with no default. `i64` and `u64` have no such value. */
+/**
+ * What a fresh spawn holds in a field with no default. `NaN` for an `i64` or `u64`: writing it
+ * throws the `RangeError` of a spawn that left the field out.
+ */
 function blank(type: SchemaType["type"]): unknown {
-  if (type === "f32" || type === "f64") return Number.NaN;
   if (type === "i32" || type === "u32") return 0;
   if (type === "bool") return false;
-  return type === "string" ? "" : undefined;
+  return type === "string" ? "" : Number.NaN;
 }
 
 /** Writes one field. An object is copied lane by lane into the row's own object. */
@@ -91,13 +93,18 @@ function openRow(rows: RunRows, slot: Slot, lease: number): SlotRow {
   return state;
 }
 
-/** Copies the own fields of `patch` into the row of `slot`. Nothing of `patch` is kept. */
+/**
+ * Copies the own fields of `patch` into the row of `slot`. Nothing of `patch` is kept. A field
+ * given as `undefined` is left out: the pool writer skips it, so the slot would keep its last value.
+ */
 export function writeRow(rows: RunRows, slot: Slot, lease: number, patch: object): void {
   const state = openRow(rows, slot, lease);
   if (!isKeyed(patch)) return;
   for (let i = 0; i < state.fields.length; i += 1) {
     const field = uncheckedAt(state.fields, i);
-    if (Object.prototype.hasOwnProperty.call(patch, field.key)) put(state, field, patch[field.key]);
+    if (!Object.prototype.hasOwnProperty.call(patch, field.key)) continue;
+    const value = patch[field.key];
+    if (value !== undefined) put(state, field, value);
   }
 }
 
