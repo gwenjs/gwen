@@ -174,6 +174,22 @@ it("prefab-name holds every planned fixture case", () => {
   expect(found).toEqual(PREFAB_NAME_CASES);
 });
 
+/** The fixtures hold no `var`, which the linter bans, so this one declarator is inline. */
+it("prefab-name names a var declarator", async () => {
+  const input = [
+    'import { definePrefab } from "@gwenjs/core/actor";',
+    "var Shot = definePrefab([]);",
+    "",
+  ].join("\n");
+  const settled = await runPipeline(input, {
+    id: join(packageRoot, "tests", "fixtures", "prefab-name", "var.ts"),
+    root: packageRoot,
+    resolveId: resolveRelativeId,
+    units: [...BUILT_IN_UNITS],
+  });
+  expect(settled?.code).toBe(input.replace("([])", '([], { name: "Shot" })'));
+});
+
 it("idempotent", async () => {
   for (const item of cases) {
     const fixture = fixtureCase(item.dir);
