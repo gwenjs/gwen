@@ -26,7 +26,7 @@ import { _getActorContext } from "./define-actor";
 import { _moveEntity } from "./place";
 import { _applyTransformOpts } from "./place-write";
 import type { PlaceOptions } from "./place";
-import { spawnActor } from "./spawn-tuple";
+import { hasPlacer, spawnActorAt } from "./spawn-tuple";
 import { assertScopeOpen, watchScope } from "./handle-scope";
 import { actorTablesFor, type ActorTables } from "./define-actor";
 
@@ -42,11 +42,15 @@ export interface ChildrenHandle {
    * The child is despawned (or released if pooled) when the parent is despawned
    * or released back to its pool.
    *
+   * The placement is written before the child factory, so the factory reads it. `at` and
+   * `rotation` beat the `set.at` pose of the prefab `init`, field by field.
+   *
    * @param def - The actor definition to spawn.
    * @param opts - Optional placement options (position, rotation, scale, parent transform, props).
    * @returns A typed PlaceHandle for the spawned child.
-   * @throws The error of a placement that failed (for example `CORE:INVALID_PARENT`). The child is
-   * despawned first; a failure of that despawn is logged and does not replace the error.
+   * @throws The error of a placement that failed (for example `CORE:INVALID_PARENT`). No child is
+   * created: no factory and no `onDestroy` run. A plugin not built by `defineActor` is placed after
+   * its spawn: it is despawned first, and a failure of that despawn is logged, not thrown.
    * @throws {GwenActorError} CORE:ACTOR_SPAWN_AFTER_SCOPE_END (`reason` "disposed" or "asleep") when the scope that made the handle was disposed or sleeps. Nothing is created.
    */
   add<Props, API>(def: ActorDefinition<Props, API>, opts?: PlaceOptions<Props>): PlaceHandle<API>;
@@ -163,14 +167,18 @@ export function useChildren(): ChildrenHandle {
       opts: PlaceOptions<Props> = {},
     ): PlaceHandle<API> {
       assertScopeOpen(watch, "useChildren().add");
-      const entityId = spawnActor(def._plugin, opts.props);
-
-      if (
+      const place =
         opts.at !== undefined ||
         opts.rotation !== undefined ||
         opts.scale !== undefined ||
         opts.parent !== undefined
-      ) {
+          ? opts
+          : undefined;
+      // A plugin with no placer is placed after its spawn.
+      const late = place !== undefined && !hasPlacer(def._plugin);
+      const entityId = spawnActorAt(def._plugin, opts.props, place);
+
+      if (late) {
         // Not owned yet: a placement that throws despawns the child here.
         try {
           _applyTransformOpts(engine, engine.getPlacementBridge(), entityId, opts);

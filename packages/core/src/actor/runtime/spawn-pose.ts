@@ -1,20 +1,29 @@
 /**
- * @file Writes the spawn pose of `init`, after the rows and before the actor factory: `set.at` as
- * the 2D transform of an entity, `set.at3d` through the 3D writer the run holds. Off with the
- * build flag `PREFAB_INIT`.
+ * @file Writes the spawn pose of an entity, after its rows and before the actor factory: `set.at3d`
+ * of `init` through the 3D writer the run holds, then the 2D transform of the place of
+ * `placeActor` / `useChildren().add`, else of `set.at`. The build flag `PREFAB_INIT` turns the
+ * pose of `init` off, not the place.
  */
 
-import type { GwenPluginEngine } from "@gwenjs/schema";
+import type { GwenPluginEngine, SpawnPlace } from "@gwenjs/schema";
 
 import { transformBridge } from "../../bridge/transform-bridge";
 import { entityIndex, type EntityId } from "../../engine/engine-api";
 import { afterPendingEntityOps } from "../../engine/engine-entities";
 import { isChunkLoopOpen } from "../../engine/engine-internals";
-import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "../../engine/types/engine";
+import type {
+  GwenEngineEcsFacet,
+  GwenEngineHooksFacet,
+  GwenEngineStatsFacet,
+} from "../../engine/types/engine";
 import { PREFAB_INIT } from "./define-prefab";
+import { _applyTransformOpts } from "./place-write";
 
 /** The engine a spawn pose is written on. */
-export type PoseEngine = GwenPluginEngine & GwenEngineHooksFacet & GwenEngineStatsFacet;
+export type PoseEngine = GwenPluginEngine &
+  GwenEngineHooksFacet &
+  GwenEngineStatsFacet &
+  Pick<GwenEngineEcsFacet, "getPlacementBridge">;
 
 /** Writes the pose of `set.at3d` on the entity at `idx`. */
 export type Pose3DWriter = (engine: PoseEngine, idx: number, pose: SpawnPose) => void;
@@ -59,22 +68,31 @@ function deferNode(engine: PoseEngine, idx: number, x: number, y: number, rotati
 }
 
 /**
- * Write the pose of `run` on `id`. Nothing without `set.at` or `set.at3d`. Inside an open chunk
- * loop a new entity exists only once the loop ends, so the write waits behind its queued create.
+ * Write the spawn pose of `id`. Nothing without `place`, `set.at` or `set.at3d`. Inside an open
+ * chunk loop a new entity exists only once the loop ends, so the write waits behind its queued
+ * create.
  *
  * @param reuse - `id` is a live entity taken again, as a pool does: the write is immediate.
+ * @param place - `at` and `rotation` beat `set.at`, field by field; `scale` and `parent` are its
+ *   own. The `x`, `y` of `set.at3d` never reach the 2D transform.
  */
 export function writeSpawnPose(
   engine: PoseEngine,
   id: EntityId,
   run: SpawnPose | null,
   reuse: boolean,
+  place?: SpawnPlace,
 ): void {
-  if (!PREFAB_INIT || run === null || run.pose === 0) return;
-  if (run.pose === 3) {
+  if (PREFAB_INIT && run !== null && run.pose === 3) {
     run.write3d?.(engine, entityIndex(id), run);
+  }
+  if (place !== undefined) {
+    // With `PREFAB_INIT` off there is no run, and the place stands alone.
+    const base = run?.pose === 2 ? run : undefined;
+    _applyTransformOpts(engine, engine.getPlacementBridge(), id, place, base);
     return;
   }
+  if (!PREFAB_INIT || run === null || run.pose !== 2) return;
   const write = !reuse && isChunkLoopOpen(engine) ? deferNode : writeNode;
   write(engine, entityIndex(id), run.x, run.y, run.rotation);
 }

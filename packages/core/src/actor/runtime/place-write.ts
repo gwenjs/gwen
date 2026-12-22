@@ -1,5 +1,6 @@
 /**
- * @file Writes the transform of a placed entity: position, rotation, scale and parent.
+ * @file Writes the transform of a placed entity: position, rotation, scale and parent. A leaf of
+ * the placement path: `place.ts` and `spawn-pose.ts` import it.
  */
 
 import type { GwenPluginEngine, SpawnPlace } from "@gwenjs/schema";
@@ -14,22 +15,32 @@ import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "../../engine/ty
 
 type EngineParts2 = GwenPluginEngine & GwenEngineHooksFacet & GwenEngineStatsFacet;
 
+/** The `set.at` pose of a spawn, under the fields of its place. */
+interface BasePose {
+  readonly x: number;
+  readonly y: number;
+  readonly rotation: number;
+}
+
 /**
- * Apply transform options (position, rotation, scale, parent) to an entity.
- * Registers the entity in the TransformSystem if any option is provided.
+ * Write the transform of a place on an entity, and register it in the TransformSystem.
+ * `at` and `rotation` come from `options`, else from `base`, else they are 0.
  *
  * The options are read at the call. Inside an open chunk loop the entity exists only once
  * the loop ends, so the write waits behind its queued create.
- * @internal Used by `placeActor`, `placeGroup`, `placePrefab`, and `useChildren`.
+ * @internal Used by the `place*` composables, `useChildren` and the spawn pose.
  */
 export function _applyTransformOpts(
   engine: EngineParts2,
   bridge: PlacementBridge,
   entityId: EntityId,
   options: SpawnPlace,
+  base?: BasePose,
 ): void {
-  const [x = 0, y = 0] = options.at ?? [0, 0];
-  const rotation = options.rotation ?? 0;
+  const at = options.at;
+  const x = at?.[0] ?? base?.x ?? 0;
+  const y = at?.[1] ?? base?.y ?? 0;
+  const rotation = options.rotation ?? base?.rotation ?? 0;
   const [sx, sy] = Array.isArray(options.scale)
     ? options.scale
     : [options.scale ?? 1, options.scale ?? 1];
