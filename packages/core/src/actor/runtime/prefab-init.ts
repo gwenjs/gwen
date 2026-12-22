@@ -1,27 +1,30 @@
 /**
  * @file Runs the `init(props, set)` of a prefab and writes what it set into a new entity: its
- * rows, then the spawn pose of `set.at`. One run object per nesting depth, reused by every spawn. A run keeps its depth until
- * the rows are written: a spawn that starts while the rows are written (an `entity:spawn` hook)
- * runs at the next depth and cannot overwrite them.
+ * rows, then the spawn pose of `set.at`. Two run objects per nesting depth, leased in turn: a `set`
+ * kept from the lease before finds its run closed. A run keeps its depth until the rows are
+ * written: a spawn that starts meanwhile (an `entity:spawn` hook) runs at the next depth.
  * Every entry point returns at once when the build flag `PREFAB_INIT` is off.
  */
 
-import { GwenError, type GwenPluginEngine } from "@gwenjs/schema";
+import { GwenError } from "@gwenjs/schema";
 import { uncheckedAt } from "@gwenjs/kit";
 
 import type { EntityId } from "../../engine/engine-api";
+import { isChunkLoopOpen } from "../../engine/engine-internals";
 import { SpawnErrorCodes } from "../../errors.generated";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { PREFAB_INIT, type AnyPrefab } from "./define-prefab";
+import { detachRow, writeRow, writtenRow, type RunRows } from "./prefab-rows";
 import type { RuntimeSetter } from "./prefab-types";
 import { writeSpawnPose, type PoseEngine, type SpawnPose } from "./spawn-pose";
 
 /** What one `init` call wrote. Valid until `releaseRun`. @internal */
 export interface InitRun extends SpawnPose {
-  /** Number of `set` patches, in call order. */
-  n: number;
-  readonly defs: ComponentDef[];
-  readonly patches: object[];
+  /** The number of this lease at its depth: a row of another number is stale. */
+  lease: number;
+  /** True from `runInit` to `releaseRun`. */
+  held: boolean;
+  readonly rows: RunRows;
   prefab: AnyPrefab | null;
   /** Who spawns, for messages: the actor name. */
   owner: string;
@@ -29,7 +32,9 @@ export interface InitRun extends SpawnPose {
   readonly set: RuntimeSetter;
 }
 
+/** The two runs of depth `d` are at `2d` and `2d + 1`. */
 const runs: InitRun[] = [];
+const leases: number[] = [];
 let depth = 0;
 
 function prefabError(code: string, run: InitRun, what: string, hint: string): GwenError {
@@ -65,17 +70,13 @@ function makeRun(): InitRun {
     if (!run.open) throw lateWrite(run);
     if (typeof def === "string") throw unknownComponent(run, def);
     const slots = run.prefab?.components ?? [];
-    let held = false;
     for (let i = 0; i < slots.length; i += 1) {
-      if (slots[i]?.def.name === def.name) {
-        held = true;
-        break;
-      }
+      const slot = uncheckedAt(slots, i);
+      if (slot.def.name !== def.name) continue;
+      writeRow(run.rows, slot, run.lease, patch);
+      return;
     }
-    if (!held) throw unknownComponent(run, def.name);
-    run.defs[run.n] = def;
-    run.patches[run.n] = patch;
-    run.n += 1;
+    throw unknownComponent(run, def.name);
   };
   const at = (x: number, y: number, rotation = 0): void => {
     if (!run.open) throw lateWrite(run);
@@ -86,9 +87,9 @@ function makeRun(): InitRun {
   };
   const set: RuntimeSetter = Object.assign(write, { at });
   const run: InitRun = {
-    n: 0,
-    defs: [],
-    patches: [],
+    lease: 0,
+    held: false,
+    rows: new WeakMap(),
     pose: false,
     x: 0,
     y: 0,
@@ -113,8 +114,12 @@ function makeRun(): InitRun {
  */
 export function runInit(prefab: AnyPrefab, props: unknown, owner: string): InitRun | null {
   if (!PREFAB_INIT || prefab.init === undefined) return null;
-  const run = runs[depth] ?? (runs[depth] = makeRun());
-  run.n = 0;
+  const lease = (leases[depth] ?? 0) + 1;
+  leases[depth] = lease;
+  const at = 2 * depth + (lease % 2);
+  const run = runs[at] ?? (runs[at] = makeRun());
+  run.lease = lease;
+  run.held = true;
   run.pose = false;
   run.prefab = prefab;
   run.owner = owner;
@@ -136,29 +141,35 @@ export function runInit(prefab: AnyPrefab, props: unknown, owner: string): InitR
     returned = true;
   } finally {
     run.open = false;
-    if (!returned) depth -= 1;
+    if (!returned) releaseRun(run);
   }
   return run;
 }
 
-/** Free the depth a run from `runInit` holds. @internal */
+/** Free the depth a run from `runInit` holds. A second call does nothing. @internal */
 export function releaseRun(run: InitRun | null | undefined): void {
-  if (run) depth -= 1;
+  if (!run?.held) return;
+  run.held = false;
+  depth -= 1;
+}
+
+/** The row `init` wrote for `slot`, or `undefined`. Valid until `releaseRun`. @internal */
+export function initRow(run: InitRun, slot: AnyPrefab["components"][number]): object | undefined {
+  return writtenRow(run.rows, slot, run.lease);
 }
 
 /**
- * The row of one slot for a fresh entity: the slot defaults, then each `set` patch of that
- * component in call order. The slot defaults object itself when `init` wrote nothing for it.
+ * The row of one slot for an add: what `init` wrote, else the slot defaults. A queued add keeps
+ * what it is given, so it gets a copy.
  */
-function rowFor<T extends object>(run: InitRun | null, def: ComponentDef, defaults: T): T {
-  if (run === null) return defaults;
-  let row: T | null = null;
-  for (let i = 0; i < run.n; i += 1) {
-    if (run.defs[i]?.name !== def.name) continue;
-    row ??= { ...defaults };
-    Object.assign(row, run.patches[i]);
-  }
-  return row ?? defaults;
+function rowFor(
+  engine: PoseEngine,
+  run: InitRun | null,
+  slot: AnyPrefab["components"][number],
+): object {
+  const row = run === null ? undefined : initRow(run, slot);
+  if (row === undefined) return slot.defaults;
+  return isChunkLoopOpen(engine) ? detachRow(row) : row;
 }
 
 /**
@@ -181,7 +192,7 @@ export function spawnPrefabEntity(
     try {
       for (let i = 0; i < prefab.components.length; i++) {
         const entry = uncheckedAt(prefab.components, i);
-        const row = rowFor(run, entry.def, entry.defaults);
+        const row = rowFor(engine, run, entry);
         engine.addComponent(
           entityId,
           entry.def,
@@ -204,7 +215,7 @@ export function spawnPrefabEntity(
  * for the stored props. A component the entity already holds keeps its live value.
  */
 export function addGainedComponents(
-  engine: GwenPluginEngine,
+  engine: PoseEngine,
   entityId: EntityId,
   prefab: AnyPrefab,
   props: unknown,
@@ -217,7 +228,7 @@ export function addGainedComponents(
       if (engine.hasComponent(entityId, entry.def)) continue;
       // `init` runs once, and only when a component was gained.
       if (run === undefined) run = runInit(prefab, props, owner);
-      engine.addComponent(entityId, entry.def, rowFor(run, entry.def, entry.defaults));
+      engine.addComponent(entityId, entry.def, rowFor(engine, run, entry));
     }
   } finally {
     releaseRun(run);
