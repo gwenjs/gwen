@@ -1,9 +1,10 @@
 /**
  * @file What a pool does to a slot it takes again: `init` with the props of this acquire, the rows,
- * the spawn pose of `set.at` or `set.at3d`, and the undo of a reuse whose callbacks threw.
+ * the pose of `set.at` under the place of this acquire or of `set.at3d`, and the undo of a reuse
+ * whose callbacks threw.
  */
 
-import { GwenError } from "@gwenjs/schema";
+import { GwenError, type SpawnPlace } from "@gwenjs/schema";
 import { uncheckedAt } from "@gwenjs/kit";
 
 import type { EntityId } from "../../../engine/engine-api";
@@ -15,6 +16,7 @@ import { initRow, releaseRun, runInit, type InitRun } from "../prefab-init";
 import { writeSpawnPose, type PoseEngine } from "../spawn-pose";
 import { movePose3D } from "../spawn-pose-3d";
 import type { ActorDefinition, ActorInstance } from "../types";
+import { freshenReuseNode } from "./reuse-node";
 import { createRowWriter } from "./row-writer";
 
 /** The two steps of a reuse, built once per pool. */
@@ -66,10 +68,15 @@ export function createPoolReuse<Props, PublicAPI>(
   }
 
   /**
-   * Resets the rows, patches what `init` set, wakes the slot and writes the pose of `set.at` or
-   * `set.at3d`, then releases `run`. False when the entity is gone.
+   * Resets the rows, patches what `init` set, wakes the slot and writes the pose of `set.at` under
+   * `place`, or of `set.at3d`, then releases `run`. False when the entity is gone.
    */
-  function write(engine: PoseEngine, id: EntityId, run: InitRun | null): boolean {
+  function write(
+    engine: PoseEngine,
+    id: EntityId,
+    run: InitRun | null,
+    place: SpawnPlace | undefined,
+  ): boolean {
     try {
       rows.reset(engine, id);
       if (PREFAB_INIT && run !== null) {
@@ -81,8 +88,14 @@ export function createPoolReuse<Props, PublicAPI>(
         }
       }
       if (!setEntityDormant(engine, id, false) && !engine.isAlive(id)) return false;
-      if (PREFAB_INIT && run !== null && run.pose === 3) movePose3D(engine, entityIndex(id), run);
-      else writeSpawnPose(engine, id, run, true);
+      const idx = entityIndex(id);
+      let scale = place?.scale;
+      if (PREFAB_INIT && run !== null && run.pose === 3) {
+        movePose3D(engine, idx, run);
+        scale = undefined;
+      } else writeSpawnPose(engine, id, run, true, place);
+      // `onReset` reads the new pose, and the scale of the place or 1.
+      freshenReuseNode(engine.tryInject("wasm:bridge"), idx, scale);
       return true;
     } finally {
       releaseRun(run);

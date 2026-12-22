@@ -3,7 +3,7 @@ import { engineContext, GwenContextError, GwenContextErrorCodes } from "../../..
 import { popEngine, pushEngine, unwrapEngine } from "../../../engine/engine-local";
 import type { ScopeEngine } from "../../../context/scope";
 import type { GwenPlugin } from "../../../engine/engine-types";
-import type { GwenEngineBase } from "@gwenjs/schema";
+import type { GwenEngineBase, SpawnPlace } from "@gwenjs/schema";
 import { ownedPluginName } from "../../../internal/unchecked.js";
 import { ActorErrorCodes } from "../../../errors.generated";
 import { GwenActorError } from "../../../core/error-classes/actor";
@@ -28,19 +28,19 @@ export function bindToEngine<Props, PublicAPI>(
   pool: ActorPool<Props, PublicAPI>,
   engineOf: () => ScopeEngine | null,
 ): ActorPool<Props, PublicAPI> {
-  type AcquireAny = (next?: Props) => EntityId;
+  type AcquireAny = (a?: unknown, b?: SpawnPlace) => EntityId;
   const acquire = pool.acquire as AcquireAny; // boundary: the rest tuple of acquire is chosen by a conditional type on Props, which a generic function cannot build
   const owners = bindOwners("ActorPool.acquire");
-  function acquireOwn(props?: Props): EntityId {
+  function acquireOwn(a?: unknown, b?: SpawnPlace): EntityId {
     assertNotInSceneFactory("ActorPool.acquire");
     // No owner is live: an acquire would create an actor nobody releases.
     owners.assertLive();
     const engine = engineOf();
     // Not installed: acquire() throws its own errors, in its own order.
-    if (engine === null || engineContext.tryUse() === unwrapEngine(engine)) return acquire(props);
+    if (engine === null || engineContext.tryUse() === unwrapEngine(engine)) return acquire(a, b);
     const previous = pushEngine(engine);
     try {
-      return acquire(props);
+      return acquire(a, b);
     } finally {
       popEngine(engine, previous);
     }
@@ -151,8 +151,8 @@ export function createPoolDefinition<Props, PublicAPI>(
     },
   };
 
-  type AcquireAny = (next?: Props) => EntityId;
-  const acquireAny: AcquireAny = (props) => (resolve().acquire as AcquireAny)(props); // boundary: the same rest tuple, read through the runtime of the current engine
+  type AcquireAny = (a?: unknown, b?: SpawnPlace) => EntityId;
+  const acquireAny: AcquireAny = (a, b) => (resolve().acquire as AcquireAny)(a, b); // boundary: the same rest tuple, read through the runtime of the current engine
   const facade: ActorPool<Props, PublicAPI> = {
     actorName,
     acquire: acquireAny as ActorPool<Props, PublicAPI>["acquire"], // boundary: the rest tuple of acquire is chosen by a conditional type on Props, which a generic function cannot build

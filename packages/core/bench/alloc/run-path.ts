@@ -13,6 +13,7 @@ const POOL_PATHS: readonly AllocPathName[] = [
   "pool.cycle",
   "pool.cycle.init.patch",
   "pool.cycle.init.row",
+  "pool.cycle.place",
 ];
 
 export function runningNodeMajor(): number {

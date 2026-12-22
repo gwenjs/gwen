@@ -149,11 +149,13 @@ const SPAWN_PROPS: SpawnProps = { x: 3, y: 4 };
 
 /**
  * A pool that acquires `entities` actors one frame and releases them the next. With `init`, the
- * prefab writes each spawn from the props.
+ * prefab writes each spawn from the props. With `placed`, one place object made once is given to
+ * every `acquire`, its `at[0]` written before each one.
  */
 function poolCycle(
   name: AllocPathName,
   init?: PrefabInit<SpawnProps, typeof Position>,
+  placed = false,
 ): AllocScenario {
   return {
     name,
@@ -168,12 +170,22 @@ function poolCycle(
       await handle.engine.use(actor._plugin);
       await handle.engine.use(poolDef.plugin);
       const held: EntityId[] = Array.from({ length: entities });
+      // Whole numbers: a fraction that crosses into WASM allocates.
+      const at: [number, number] = [0, 0];
+      const place = { at };
       const system = defineSystem("alloc-pool-driver", () => {
         const pool = useActorPool(poolDef);
         let frame = 0;
         onUpdate(() => {
           if ((frame & 1) === 0) {
-            for (let i = 0; i < entities; i++) held[i] = pool.acquire(SPAWN_PROPS);
+            if (placed) {
+              for (let i = 0; i < entities; i++) {
+                at[0] = i;
+                held[i] = pool.acquire(SPAWN_PROPS, place);
+              }
+            } else {
+              for (let i = 0; i < entities; i++) held[i] = pool.acquire(SPAWN_PROPS);
+            }
           } else {
             for (let i = 0; i < entities; i++) pool.release(held[i]!);
           }
@@ -182,12 +194,16 @@ function poolCycle(
         });
       });
       await handle.engine.use(system());
-      if (init === undefined) return;
+      if (init === undefined && !placed) return;
       // Three frames end on an acquire, the fourth releases: the pair count stays whole.
       await handle.advance(3, 1 / 60);
       const written = handle.engine.getComponent(held[0]!, Position);
-      if (written?.x !== SPAWN_PROPS.x || written.y !== SPAWN_PROPS.y) {
+      if (init !== undefined && (written?.x !== SPAWN_PROPS.x || written.y !== SPAWN_PROPS.y)) {
         throw new Error(`[ALLOC GATE] ${name}: init did not write the acquired actor`);
+      }
+      const last = entityIndex(held[entities - 1]!);
+      if (placed && handle.bridge.engine().get_entity_local_x?.(last) !== entities - 1) {
+        throw new Error(`[ALLOC GATE] ${name}: the place did not move the acquired actor`);
       }
       await handle.advance(1, 1 / 60);
     },
@@ -360,6 +376,8 @@ export function createScenario(path: AllocPathName, options?: ScenarioOptions): 
         row.x = props.x;
         row.y = props.y;
       });
+    case "pool.cycle.place":
+      return poolCycle(path, undefined, true);
     case "tween.tick":
       return {
         name: path,

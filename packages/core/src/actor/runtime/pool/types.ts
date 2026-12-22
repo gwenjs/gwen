@@ -1,6 +1,7 @@
 import type { Hookable } from "hookable";
 import type { EntityId } from "../../../engine/engine-api";
 import type { GwenPlugin } from "../../../engine/engine-types";
+import type { SpawnArgs } from "../spawn-tuple";
 
 /**
  * Options accepted by `defineActorPool()`.
@@ -102,7 +103,15 @@ export interface ActorPool<Props, _PublicAPI> {
    * - Creates a new entity lazily when `size` has not been reached yet.
    * - Throws `PoolExhaustedError` when all slots are active.
    *
-   * @param props - Forwarded to `onReset()` and used to override prefab defaults.
+   * The arguments are those of `spawn`: the props, then an optional `SpawnPlace`. A lone place is
+   * read only where the actor takes no props. A first acquire places the actor as `spawn` does. A
+   * reuse moves its node before `onReset`: `at` and `rotation` beat `set.at` field by field, and
+   * `scale` lasts until the next acquire.
+   * On a reuse, `parent` does nothing yet: the slot keeps the parent it has.
+   * On a reuse of a `set.at3d` actor, the place does nothing yet.
+   *
+   * @param args - The props, forwarded to `onReset()` and used to override prefab defaults, then
+   *   the place. `pool:acquire` and `onReset` get the props only.
    * @throws {PoolExhaustedError} When all slots are active and the pool cannot grow.
    * @throws {GwenSpawnAfterScopeEndError} `CORE:ACTOR_SPAWN_AFTER_SCOPE_END`, `reason` `"disposed"` once
    *   every scope that asked for the pool was disposed, `"asleep"` while every one of them sleeps.
@@ -110,9 +119,11 @@ export interface ActorPool<Props, _PublicAPI> {
    * @throws {GwenError} `CORE:PREFAB_SET_UNKNOWN_COMPONENT` when the `init` of a reuse writes a
    *   component a previous life removed from the slot. Nothing is written, no callback runs and the
    *   slot is kept: the next `acquire()` that writes it throws again.
+   * @throws {GwenError} `CORE:INVALID_PARENT` when a first acquire cannot take the parent of its
+   *   place.
    * @throws The error of an `onReset` or `onEnable` callback, unchanged; the slot stays available.
    */
-  acquire(...args: Props extends void ? [] : [props: Props]): EntityId;
+  acquire(...args: SpawnArgs<Props>): EntityId;
   /**
    * Returns a slot to the pool (deferred to end of frame for mid-frame safety).
    * Calls `onDisable()` then `onRelease()` callbacks and marks the instance dormant.

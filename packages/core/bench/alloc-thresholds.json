@@ -24,6 +24,7 @@
     "pool.cycle": { "bytesPerFrame": 4148, "bytesPerEntityFrame": 0, "frames": 4 },
     "pool.cycle.init.patch": { "bytesPerFrame": 23888, "bytesPerEntityFrame": 20, "frames": 4 },
     "pool.cycle.init.row": { "bytesPerFrame": 3752, "bytesPerEntityFrame": 0, "frames": 4 },
+    "pool.cycle.place": { "bytesPerFrame": 4080, "bytesPerEntityFrame": 0, "frames": 4 },
     "tween.tick": { "bytesPerFrame": 4731, "bytesPerEntityFrame": 0 },
     "entity.index": { "bytesPerFrame": 3342, "bytesPerEntityFrame": 0 },
     "render.interpolate2d": { "bytesPerFrame": 4183, "bytesPerEntityFrame": -0.3 },
