@@ -101,7 +101,7 @@ See [Actors](/essentials/actors) for the full actor API.
 
 ## Spawn data with `init`
 
-A prefab can take **props** at spawn time. Give `definePrefab` a second argument with an `init(props, set)` function. It runs on every spawn of this prefab, before the entity exists. `set(Component, patch)` writes the fields you give. The other fields keep their defaults. The factory of the actor reads the values `init` wrote:
+A prefab can take **props** at spawn time. Give `definePrefab` a second argument with an `init(props, set)` function. It runs on every spawn of an actor of this prefab, before the entity exists. `set(Component, patch)` writes the fields you give. The other fields keep their defaults. The factory of the actor reads the values `init` wrote:
 
 **src/spawned-enemy.ts**
 ```ts check
