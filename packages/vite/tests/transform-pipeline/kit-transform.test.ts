@@ -38,10 +38,15 @@ const BUILT_IN_NAMES = [
   "gwen:async-context",
   "gwen:system-name",
   "gwen:actor-name",
+  "gwen:prefab-name",
   "gwen:layout-name",
   "gwen:query-hoist",
   "gwen:hot-path-warn",
 ] as const;
+
+it("BUILT_IN_UNITS lists gwen:prefab-name right after gwen:actor-name", () => {
+  expect(BUILT_IN_UNITS.map((unit) => unit.name)).toEqual([...BUILT_IN_NAMES]);
+});
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;

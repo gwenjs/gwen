@@ -90,6 +90,7 @@ describe("the scene router name unit is gone from the vite package", () => {
       "gwen:async-context",
       "gwen:system-name",
       "gwen:actor-name",
+      "gwen:prefab-name",
       "gwen:layout-name",
       "gwen:query-hoist",
       "gwen:hot-path-warn",
