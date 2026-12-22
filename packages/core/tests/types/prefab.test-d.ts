@@ -88,14 +88,9 @@ it("definePrefab infers a mixed list, refuses others", () => {
 });
 
 it("usePrefab spawn takes the init props and nothing else", () => {
-  const bare = usePrefab(prefab);
-  bare.spawn();
-  // @ts-expect-error a prefab with no init takes no props
-  bare.spawn({ x: 1 });
-  const placed = usePrefab(
-    definePrefab([Position], { init: (p: { x: number }, set) => set(Position, { x: p.x }) }),
-  );
-  placed.spawn({ x: 1 });
-  // @ts-expect-error a prefab with props requires them
-  placed.spawn();
+  expectTypeOf(usePrefab(prefab).spawn).parameters.toEqualTypeOf<[]>();
+  const placed = definePrefab([Position], {
+    init: (p: { x: number }, set) => set(Position, { x: p.x }),
+  });
+  expectTypeOf(usePrefab(placed).spawn).parameters.toEqualTypeOf<[props: { x: number }]>();
 });
