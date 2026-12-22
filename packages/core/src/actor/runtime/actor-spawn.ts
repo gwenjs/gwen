@@ -1,5 +1,7 @@
 /** The spawn path of one `defineActor()` definition. */
 
+import type { SpawnPlace } from "@gwenjs/schema";
+
 import { engineContext } from "../../engine/context.js";
 import { unwrapEngine } from "../../engine/engine-local.js";
 import { uncheckedAt } from "@gwenjs/kit";
@@ -27,7 +29,7 @@ export interface SpawnCore<Props, PublicAPI> extends ActorCore {
   readonly _plugin: ActorPlugin<Props>;
 }
 
-/** The spawn function of one definition, built once by `defineActor()`. */
+/** The spawn functions of one definition (`spawn`, `spawnAt`), built once by `defineActor()`. */
 export function createActorSpawn<Props, PublicAPI>(
   core: SpawnCore<Props, PublicAPI>,
   abortSpawn: ActorTeardown<PublicAPI>[0],
@@ -123,12 +125,17 @@ export function createActorSpawn<Props, PublicAPI>(
   // ─── spawn ───────────────────────────────────────────────────────────────
 
   function spawn(props?: Props): EntityId {
+    return spawnAt(props);
+  }
+
+  /** `spawn` with the place of `placeActor` / `useChildren().add`. */
+  function spawnAt(props: Props | undefined, place?: SpawnPlace): EntityId {
     const engine = resolveEngine();
     const prefab = core.prefab;
 
-    // 1-2. Run the prefab `init`, create the ECS entity, add the prefab components.
+    // 1-2. Run the prefab `init`, create the ECS entity, add the prefab components, write the pose.
     //    No instance exists yet: a failure creates nothing.
-    const entityId = spawnPrefabEntity(engine, prefab, props, pluginName);
+    const entityId = spawnPrefabEntity(engine, prefab, props, pluginName, place);
 
     // 3. Build a blank instance.
     const instance: ActorInstance<PublicAPI> = {
@@ -179,5 +186,5 @@ export function createActorSpawn<Props, PublicAPI>(
     return entityId;
   }
 
-  return spawn;
+  return [spawn, spawnAt] as const;
 }

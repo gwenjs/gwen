@@ -1,12 +1,12 @@
 /**
  * @file Runs the `init(props, set)` of a prefab and writes what it set into a new entity: its
- * rows, then the spawn pose of `set.at` or `set.at3d`. Two run objects per nesting depth, leased in turn: a `set`
+ * rows, then the spawn pose. Two run objects per nesting depth, leased in turn: a `set`
  * kept from the lease before finds its run closed. A run keeps its depth until the rows are
  * written: a spawn that starts meanwhile (an `entity:spawn` hook) runs at the next depth.
  * Every entry point returns at once when the build flag `PREFAB_INIT` is off.
  */
 
-import { GwenError, type InferComponent } from "@gwenjs/schema";
+import { GwenError, type InferComponent, type SpawnPlace } from "@gwenjs/schema";
 import { uncheckedAt } from "@gwenjs/kit";
 
 import type { EntityId } from "../../engine/engine-api";
@@ -229,8 +229,7 @@ function rowFor(
 
 /**
  * Create the entity of one spawn: `init` first, then one row per slot of the prefab, then the
- * pose of `set.at` or `set.at3d`.
- * `overrides` is merged last into every row, so it wins over the defaults and over `init`.
+ * spawn pose (see `writeSpawnPose`).
  * A failure after the entity exists destroys it.
  */
 export function spawnPrefabEntity(
@@ -238,7 +237,7 @@ export function spawnPrefabEntity(
   prefab: AnyPrefab,
   props: unknown,
   owner: string,
-  overrides?: object,
+  place?: SpawnPlace,
 ): EntityId {
   const run = runInit(prefab, props, owner, engine);
   try {
@@ -247,14 +246,9 @@ export function spawnPrefabEntity(
     try {
       for (let i = 0; i < prefab.components.length; i++) {
         const entry = uncheckedAt(prefab.components, i);
-        const row = rowFor(engine, run, entry);
-        engine.addComponent(
-          entityId,
-          entry.def,
-          overrides === undefined ? row : { ...row, ...overrides },
-        );
+        engine.addComponent(entityId, entry.def, rowFor(engine, run, entry));
       }
-      writeSpawnPose(engine, entityId, run, false);
+      writeSpawnPose(engine, entityId, run, false, place);
     } catch (error) {
       engine.destroyEntity(entityId);
       throw error;

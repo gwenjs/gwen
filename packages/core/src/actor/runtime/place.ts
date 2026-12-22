@@ -28,7 +28,7 @@ import type { PrefabDefinition, PrefabOverrides } from "./define-prefab";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import type { EntityId } from "../../engine/engine-api";
 import { entityIndex } from "../../engine/engine-api";
-import { spawnActor } from "./spawn-tuple";
+import { hasPlacer, spawnActorAt } from "./spawn-tuple";
 import { _applyTransformOpts } from "./place-write";
 import { pendingSafeApi } from "./instance-api";
 import type { PlacementBridge } from "../../engine/engine-types";
@@ -232,6 +232,11 @@ export function placeGroup(options: Omit<PlaceOptions<unknown>, "props"> = {}): 
 /**
  * Spawn an actor and return a typed handle with access to the actor's public API.
  *
+ * The place is written before the actor factory, so the factory reads it. `at` and `rotation`
+ * beat the `set.at` pose of the prefab `init`, field by field; a field with neither is 0.
+ * A placement that fails creates no actor: no factory and no `onDestroy` run.
+ * A plugin not built by `defineActor` is placed after its spawn.
+ *
  * @throws {GwenContextError} `CORE:OUTSIDE_LAYOUT_CONTEXT` if called outside a `defineLayout()` factory.
  * @example
  * ```typescript
@@ -251,10 +256,12 @@ export function placeActor<Props, API>(
 
   const engine = useEngine();
   return _place<API>("placeActor", (register) => {
-    const entityId = spawnActor(actorDef._plugin, options.props);
+    // A plugin with no placer is placed after its spawn.
+    const late = !hasPlacer(actorDef._plugin);
+    const entityId = spawnActorAt(actorDef._plugin, options.props, options);
     register(entityId);
     const bridge = engine.getPlacementBridge();
-    _applyTransformOpts(engine, bridge, entityId, options);
+    if (late) _applyTransformOpts(engine, bridge, entityId, options);
 
     const instance = actorDef._instances?.get(entityId);
 

@@ -45,6 +45,7 @@ import { DefinitionInstances } from "./definition-instances";
 import { incompleteActorDefinition } from "./incomplete-definition";
 import { createActorTeardown } from "./actor-teardown";
 import { createActorSpawn, type SpawnCore } from "./actor-spawn";
+import { registerPlacer } from "./spawn-tuple";
 import { installHotActor } from "./actor-hot";
 import type { AnyPrefab } from "./define-prefab";
 
@@ -251,7 +252,7 @@ export function defineActor<Props, PublicAPI>(
     _buckets,
     _engines,
   );
-  const spawn = createActorSpawn(core, abortSpawn, pluginName, _buckets, _engines);
+  const [spawn, spawnAt] = createActorSpawn(core, abortSpawn, pluginName, _buckets, _engines);
 
   // ─── Plugin ───────────────────────────────────────────────────────────────
 
@@ -278,6 +279,9 @@ export function defineActor<Props, PublicAPI>(
     spawn,
     despawn,
   };
+
+  // `placeActor` and `useChildren().add` spawn through this to place before the factory.
+  registerPlacer(_plugin, spawnAt);
 
   // The Vite transform may later overwrite this with the injected array.
   // Explicit options take precedence during the current module evaluation.
