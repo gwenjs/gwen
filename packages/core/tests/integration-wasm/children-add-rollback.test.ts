@@ -63,6 +63,8 @@ async function setup(engine: GwenEngine, failCleanup: Sinks["failCleanup"]) {
   });
   await engine.use(Child._plugin);
   await engine.use(Parent._plugin);
+  // A copy of the plugin is placed after its spawn, so a rollback despawn runs.
+  const Copy = { ...Child, _plugin: { ...Child._plugin } };
 
   const parent = engine.run(() => Parent._plugin.spawn());
   const children = owners.get(parent);
@@ -84,7 +86,7 @@ async function setup(engine: GwenEngine, failCleanup: Sinks["failCleanup"]) {
     }
     throw new Error("the placement did not throw");
   };
-  return { Child, children, stale, addUnderStaleParent };
+  return { Child, Copy, children, addUnderStaleParent };
 }
 
 /** `[code, message up to "Invalid parent:"]` of a typed error, so a wrong error shows both. */
@@ -102,10 +104,10 @@ const placementError = ["CORE:INVALID_PARENT", "[GWEN] Invalid parent:"];
 describe("useChildren().add whose placement and rollback both throw", () => {
   it("add rethrows the placement error and leaves no child when the rollback despawn throws", () =>
     withEngine(async (engine, { failCleanup }) => {
-      const { Child, children, addUnderStaleParent } = await setup(engine, failCleanup);
+      const { Child, Copy, children, addUnderStaleParent } = await setup(engine, failCleanup);
       const before = engine.getStats().entityCount;
       failCleanup.on = true;
-      const thrown = addUnderStaleParent();
+      const thrown = addUnderStaleParent(Copy);
       expect([
         describeError(thrown),
         engine.getStats().entityCount - before,
@@ -125,9 +127,7 @@ describe("useChildren().add whose placement and rollback both throw", () => {
 
   it("add logs the rollback error at error level only when the rollback despawn throws", () =>
     withEngine(async (engine, { entries, failCleanup }) => {
-      const { Child, addUnderStaleParent } = await setup(engine, failCleanup);
-      // A copy of the plugin is placed after its spawn, so the rollback despawn runs.
-      const Copy = { ...Child, _plugin: { ...Child._plugin } };
+      const { Copy, addUnderStaleParent } = await setup(engine, failCleanup);
       const rollbackLogs = (): GwenLogEntry[] =>
         entries.filter((entry) => entry.message === "children.add rollback threw");
 
