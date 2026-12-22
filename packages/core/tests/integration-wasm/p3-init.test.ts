@@ -231,6 +231,78 @@ describe("actor spawn", () => {
   });
 });
 
+describe("prefab composition", () => {
+  it("U5 a diamond prefab runs each base init once, own init last", async () => {
+    await withEngine(async ({ engine }) => {
+      const log: string[] = [];
+      const Base = definePrefab([Pos], {
+        init: (p: { x: number }, set) => {
+          log.push("base");
+          set(Pos, { x: p.x, y: -2 });
+        },
+      });
+      const Left = definePrefab([Base, Hp], {
+        init: (p: { x: number; hp: number }, set) => {
+          log.push("left");
+          set(Hp, { hp: p.hp });
+        },
+      });
+      const Right = definePrefab([Base, Kind], {
+        init: (p: { x: number; k: number }, set) => {
+          log.push("right");
+          set(Kind, { k: p.k });
+        },
+      });
+      const Child = definePrefab([Base, Left, Right], {
+        init: (p: { x: number; hp: number; k: number }, set) => {
+          log.push("child");
+          set(Pos, { x: p.x * 10 });
+        },
+      });
+      const Unit = defineActor("p3-init-u5", Child, () => {});
+      await engine.use(Unit._plugin);
+      const id = engine.run(() => useActor(Unit).spawn({ x: 1, hp: 7, k: 3 }));
+      expect({
+        log,
+        pos: engine.getComponent(id, Pos),
+        hp: engine.getComponent(id, Hp)?.hp,
+        k: engine.getComponent(id, Kind)?.k,
+      }).toEqual({ log: ["base", "left", "right", "child"], pos: { x: 10, y: -2 }, hp: 7, k: 3 });
+    });
+  });
+
+  it("I4 onHit reaches the factory and the base rows are kept", async () => {
+    await withEngine(async ({ engine }) => {
+      const Base = definePrefab([Pos], {
+        init: (p: { x: number; y: number }, set) => set(Pos, { x: p.x, y: p.y }),
+      });
+      const Bullet = definePrefab([Base, Kind]);
+      let hits = 0;
+      const Shot = defineActor(
+        "p3-init-i4",
+        Bullet,
+        (props: { x: number; y: number; onHit: () => void }) => {
+          onStart(() => props.onHit());
+        },
+      );
+      await engine.use(Shot._plugin);
+      const id = engine.run(() =>
+        useActor(Shot).spawn({
+          x: 3,
+          y: 4,
+          onHit: () => {
+            hits += 1;
+          },
+        }),
+      );
+      expect({ hits, pos: engine.getComponent(id, Pos) }).toEqual({
+        hits: 1,
+        pos: { x: 3, y: 4 },
+      });
+    });
+  });
+});
+
 describe("refused spawns", () => {
   it("a refused spawn runs no init", async () => {
     let inits = 0;
