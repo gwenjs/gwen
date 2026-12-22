@@ -158,12 +158,12 @@ it("layouts guide says the 3D moveTo", () => {
   }).toEqual({
     en: [
       "| `handle.moveTo([x, y])` | Set the entity's local position. On a `set.at3d` actor, `moveTo([x, y, z])`: `z` is 0 when you leave it out |",
-      "| `at` | `[x, y]` or `[x, y, z]` | Local position, in world units. `z` applies to a `set.at3d` actor and is 0 when you leave it out. Default: the `set.at` or `set.at3d` position, else `[0, 0]` |",
+      "| `at` | `[x, y]` or `[x, y, z]` | Local position, in world units. Default: the `set.at` position, else `[0, 0]`. On a `set.at3d` actor, the default is the `set.at3d` position, and `z` is 0 when you give `[x, y]` |",
       "| `handle.moveTo([x, y])` | Set the entity's local position (`[x, y, z]` in 3D) |",
     ],
     fr: [
       "| `handle.moveTo([x, y])` | Fixer la position locale de l'entité. Sur un acteur `set.at3d`, `moveTo([x, y, z])` : `z` vaut 0 si vous ne le donnez pas |",
-      "| `at` | `[x, y]` ou `[x, y, z]` | Position locale, en unités monde. `z` vaut pour un acteur `set.at3d`, 0 si vous ne le donnez pas. Défaut : la position de `set.at` ou `set.at3d`, sinon `[0, 0]` |",
+      "| `at` | `[x, y]` ou `[x, y, z]` | Position locale, en unités monde. Défaut : la position de `set.at`, sinon `[0, 0]`. Sur un acteur `set.at3d`, le défaut est la position de `set.at3d`, et `z` vaut 0 avec `[x, y]` |",
       "| `handle.moveTo([x, y])` | Fixer la position locale de l'entité (`[x, y, z]` en 3D) |",
     ],
   });
