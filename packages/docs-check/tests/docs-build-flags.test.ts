@@ -105,6 +105,15 @@ describe("build flags page", () => {
     }
   });
 
+  it("says a doubt under false warns", () => {
+    const rule = textOf(PAGE)
+      .split("\n")
+      .find((line) => line.startsWith("2. "));
+    expect(rule).toContain(
+      "Under `false`, a use the build cannot read is a warning with file and line: the code is left out, the build passes.",
+    );
+  });
+
   it("both pages have one entry in their block of the English sidebar", () => {
     const config = textOf("docs/.vitepress/config.ts");
     const essentials = sidebarBlock(config, "Essentials");
