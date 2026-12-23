@@ -39,7 +39,7 @@ import { createDisposable } from "../../disposable.js";
 import type { GwenEngineBase } from "@gwenjs/schema";
 import type { EntityId } from "../../engine/engine-api";
 import type { ComponentDef } from "../../system/runtime/define-system";
-import type { ActorDefinition, ActorInstance, ActorPlugin, PrefabDefinition } from "./types";
+import type { ActorDefinition, ActorInstance, ActorPlugin, BarePrefab, OneArg } from "./types";
 import { _actorCtx } from "./actor-context";
 import { DefinitionInstances } from "./definition-instances";
 import { incompleteActorDefinition } from "./incomplete-definition";
@@ -47,7 +47,7 @@ import { createActorTeardown } from "./actor-teardown";
 import { createActorSpawn, type SpawnCore } from "./actor-spawn";
 import { registerPlacer } from "./spawn-tuple";
 import { installHotActor } from "./actor-hot";
-import type { AnyPrefab } from "./define-prefab";
+import type { AnyPrefab, PrefabDefinition } from "./define-prefab";
 
 import type { ScopeEngine } from "../../context/scope";
 
@@ -181,14 +181,14 @@ export function defineActor<E extends readonly ComponentDef[], P, P2 extends P, 
   factory: [P] extends [void] ? never : (props: P2) => PublicAPI,
   options?: DefineActorOptions<P2, PublicAPI>,
 ): ActorDefinition<P2, PublicAPI>;
-// `F` has a default, so `<PublicAPI>` alone resolves here. `_G` is unused: `extends never` keeps an
-// explicit `<Props, PublicAPI>` call off this overload.
+// `F` has a default, so `<PublicAPI>` alone resolves here. A second type argument, `never` and `any`
+// included, turns `BarePrefab<_G>` into `never`: `<Props, PublicAPI>` calls skip this overload.
 export function defineActor<
   PublicAPI,
-  _G extends never = never,
+  _G extends OneArg = OneArg,
   F extends () => unknown = () => PublicAPI,
 >(
-  prefab: PrefabDefinition<readonly ComponentDef[]>,
+  prefab: BarePrefab<_G>,
   factory: F & (() => PublicAPI),
   options?: DefineActorOptions<FactoryProps<F>, PublicAPI>,
 ): ActorDefinition<FactoryProps<F>, PublicAPI>;
@@ -197,15 +197,15 @@ export function defineActor<Props, PublicAPI>(
   factory: (props: Props) => PublicAPI,
   options?: DefineActorOptions<Props, PublicAPI>,
 ): ActorDefinition<Props, PublicAPI>;
-// `F` has a default, so `<PublicAPI>` alone resolves here. `_G` is unused: `extends never` keeps an
-// explicit `<Props, PublicAPI>` call off this overload.
+// `F` has a default, so `<PublicAPI>` alone resolves here. A second type argument, `never` and `any`
+// included, turns `BarePrefab<_G>` into `never`: `<Props, PublicAPI>` calls skip this overload.
 export function defineActor<
   PublicAPI,
-  _G extends never = never,
+  _G extends OneArg = OneArg,
   F extends () => unknown = () => PublicAPI,
 >(
   name: string,
-  prefab: PrefabDefinition<readonly ComponentDef[]>,
+  prefab: BarePrefab<_G>,
   factory: F & (() => PublicAPI),
   options?: DefineActorOptions<FactoryProps<F>, PublicAPI>,
 ): ActorDefinition<FactoryProps<F>, PublicAPI>;

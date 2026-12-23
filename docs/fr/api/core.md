@@ -625,6 +625,14 @@ import { defineActor, type ActorDefinition, type PrefabDefinition } from "@gwenj
 import type { ComponentDef } from "@gwenjs/core/system";
 
 type FactoryProps<F extends () => unknown> = Parameters<F> extends [] ? void : Parameters<F>[0];
+// `OneArg` et `BarePrefab` écartent les appels `<Props, PublicAPI>` des surcharges `<PublicAPI>`.
+const oneArg: unique symbol = Symbol();
+interface OneArg {
+  readonly [oneArg]: true;
+}
+type BarePrefab<G> = [keyof G] extends [typeof oneArg]
+  ? PrefabDefinition<readonly ComponentDef[]>
+  : never;
 
 // Le type du paramètre `options` n'est pas exporté : il est omis de ce contrôle.
 interface DefineActorSignature {
@@ -639,10 +647,10 @@ interface DefineActorSignature {
   ): ActorDefinition<P2, PublicAPI>;
   <
     PublicAPI,
-    _G extends never = never,
+    _G extends OneArg = OneArg,
     F extends () => unknown = () => PublicAPI,
   >(
-    prefab: PrefabDefinition<readonly ComponentDef[]>,
+    prefab: BarePrefab<_G>,
     factory: F & (() => PublicAPI),
   ): ActorDefinition<FactoryProps<F>, PublicAPI>;
   <Props, PublicAPI>(
@@ -651,11 +659,11 @@ interface DefineActorSignature {
   ): ActorDefinition<Props, PublicAPI>;
   <
     PublicAPI,
-    _G extends never = never,
+    _G extends OneArg = OneArg,
     F extends () => unknown = () => PublicAPI,
   >(
     name: string,
-    prefab: PrefabDefinition<readonly ComponentDef[]>,
+    prefab: BarePrefab<_G>,
     factory: F & (() => PublicAPI),
   ): ActorDefinition<FactoryProps<F>, PublicAPI>;
   <Props, PublicAPI>(
