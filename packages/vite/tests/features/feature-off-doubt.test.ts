@@ -111,6 +111,34 @@ describe("gwen:features — a doubt under false", { timeout: TIMEOUT }, () => {
     expect(warnings[0]).not.toContain("gwen.config.ts");
   });
 
+  it("names the module for a prefab init", async () => {
+    writePackage("@gwenjs/core", {
+      "actor.js": `export const definePrefab = (components, options) => [components, options];\n`,
+    });
+    write(
+      "prefab.js",
+      `import { definePrefab } from "@gwenjs/core/actor";\nconst options = { init: () => 1 };\nexport const all = definePrefab([], options);\n`,
+    );
+    write("main.js", `export { all } from "./prefab.js";\n`);
+    const off: ModuleFeatureInput = {
+      name: "prefabInit",
+      module: "no-init",
+      required: false,
+      off: true,
+      uses: [],
+      with: [],
+      packages: [],
+    };
+    const { warnings, failure } = await buildMain({}, { modules: [off] });
+    expect(failure).toBe("");
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("At prefab.js:3: a prefab `init` (engine)");
+    // `init` written in the call fails with `VITE:FEATURE_OFF`: it is no way out here.
+    expect(warnings[0]).toContain(
+      `Change the module option that turns "prefabInit" off in "no-init", or remove this use.`,
+    );
+  });
+
   it("skips engine doubts only", async () => {
     writePackage("@gwenjs/kit", { "index.js": DOUBTFUL });
     write("main.js", `export { all } from "@gwenjs/kit";\n`);
