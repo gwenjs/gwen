@@ -22,12 +22,13 @@ const round = (n: number): number => Number(n.toFixed(3));
 const pose = (x: number, y: number, rotation: number): string =>
   `${round(x)},${round(y)} r=${round(rotation)}`;
 
+/** At 60 Hz the first frame seeds the 2D history. The default rate, 0, seeds none. */
 async function withEngine(
   body: (handle: Handle) => Promise<void>,
   variant: "light" | "physics3d" = "light",
   maxEntities = 64,
 ): Promise<void> {
-  const handle = await createRealEngine({ variant, maxEntities });
+  const handle = await createRealEngine({ variant, maxEntities, physicsHz: 60 });
   try {
     await body(handle);
   } finally {
