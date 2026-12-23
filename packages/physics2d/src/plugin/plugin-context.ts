@@ -26,4 +26,6 @@ export interface P2State {
   collisionEvents: MemoryView<"dataview"> | null;
   pooledCollisionEvents: InternalCollisionEvent[];
   cachedCollisionBatch: InternalCollisionEventsBatch | null;
+  /** Dev only. `PHYSICS2D:COLLISION_EVENTS_DROPPED` logs once per engine state. */
+  droppedEventsWarned?: boolean;
 }

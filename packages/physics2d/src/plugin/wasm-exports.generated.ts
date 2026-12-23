@@ -191,8 +191,10 @@ export interface Physics2DWasmBridge {
     dt: number,
   ): number;
   /**
-   * ABI shim. Returns four zeros; event metrics are not kept in this build.
-   * Cannot fail: returns a four-zero Vec and reads no world.
+   * Returns `[0, 0, refused, 0]` and resets `refused`, the number of events the full collision
+   * event buffer refused since the last call. Rust ranks no event, so `refused` is in the
+   * non-critical slot.
+   * Cannot fail: four zeros when the world is absent.
    */
   physics_consume_event_metrics(): Uint32Array;
   /**

@@ -11,7 +11,20 @@ import type { P2State } from "./plugin-context";
 import type { Physics2DSurface } from "./wasm-surface";
 
 export const EVENT_STRIDE = PHYSICS2D_WASM_EVENT_STRIDE;
-const MAX_EVENTS = 512;
+const MAX_EVENTS = 1024;
+
+/** Dev only. Warns once per engine when the WASM buffer refused `lost` events. */
+function warnDroppedEvents(st: P2State, lost: number): void {
+  if (__GWEN_DEV__) {
+    if (lost === 0 || st.droppedEventsWarned === true) return;
+    st.droppedEventsWarned = true;
+    st.log.warn(
+      `[PHYSICS2D:COLLISION_EVENTS_DROPPED] Events lost: ${lost}. One physics step stores at ` +
+        `most ${MAX_EVENTS} collision events: let fewer pairs start or stop touching in the ` +
+        "same step.",
+    );
+  }
+}
 
 export function resolveContacts(
   st: P2State,
@@ -118,6 +131,7 @@ export function readCollisionEvents(
     events: st.pooledCollisionEvents,
   };
 
+  if (__GWEN_DEV__) warnDroppedEvents(st, batch.droppedSinceLastRead);
   if (max === undefined) st.cachedCollisionBatch = batch;
   return batch;
 }
