@@ -80,11 +80,7 @@ export interface ActorContext {
  *
  * @internal Used by composables that need access to the full actor context.
  */
-export function _getActorContext(): {
-  entityId: EntityId;
-  instance: ActorInstance<unknown>;
-  engine: ScopeEngine;
-} | null {
+export function _getActorContext(): ActorContext | null {
   return _actorCtx.get();
 }
 
