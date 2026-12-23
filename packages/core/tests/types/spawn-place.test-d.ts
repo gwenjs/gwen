@@ -249,35 +249,28 @@ it("one type argument: a factory that returns another type is refused", () => {
   >().toEqualTypeOf<[true, true, false, false]>();
 });
 
-it("one type argument: an optional or default parameter is refused", () => {
-  type One = typeof defineActor<Gun>;
-  const optional = (p?: { hp: number }): Gun => ({ go: () => p });
-  const annotated = (p: number = 1): Gun => ({ go: () => p });
-  expectTypeOf<
-    [
-      Unnamed<One, () => Gun>,
-      Named<One, () => Gun>,
-      Unnamed<One, typeof optional>,
-      Named<One, typeof optional>,
-      Unnamed<One, typeof annotated>,
-      Named<One, typeof annotated>,
-    ]
-  >().toEqualTypeOf<[true, true, false, false, false, false]>();
-});
-
-it("one type argument: an untyped optional or default parameter keeps void props", () => {
-  // Known rest: `p` takes `unknown` from the overload, so nothing tells it from no parameter.
+it("one type argument: an optional or default parameter keeps void props", () => {
+  // Known rest: refusing them would change the messages of calls without a type argument.
+  type Rest = ActorDefinition<void, { hit(): void }>;
   const hit = { hit() {} };
-  const opt = defineActor<{ hit(): void }>(Plain, (p?: unknown) => (p ? hit : hit));
-  const namedOpt = defineActor<{ hit(): void }>("p3f-rest-opt", Plain, (p?: unknown) =>
+  const opt = defineActor<{ hit(): void }>(Plain, (p?: { hp: number }) => (p ? hit : hit));
+  const namedOpt = defineActor<{ hit(): void }>("p3f-rest-opt", Plain, (p?: { hp: number }) =>
     p ? hit : hit,
   );
-  const fallback = defineActor<{ hit(): void }>(Plain, (p = 1) => ({ hit() {} }));
-  const namedFallback = defineActor<{ hit(): void }>("p3f-rest-default", Plain, (p = 1) => ({
-    hit() {},
-  }));
-  type Rest = ActorDefinition<void, { hit(): void }>;
-  expectTypeOf<
-    [typeof opt, typeof namedOpt, typeof fallback, typeof namedFallback]
-  >().toEqualTypeOf<[Rest, Rest, Rest, Rest]>();
+  const annotated = defineActor<{ hit(): void }>(Plain, (p: number = 1) => (p ? hit : hit));
+  const namedAnnotated = defineActor<{ hit(): void }>(
+    "p3f-rest-annotated",
+    Plain,
+    (p: number = 1) => (p ? hit : hit),
+  );
+  const fallback = defineActor<{ hit(): void }>(Plain, (p = 1) => (p ? hit : hit));
+  const namedFallback = defineActor<{ hit(): void }>("p3f-rest-default", Plain, (p = 1) =>
+    p ? hit : hit,
+  );
+  expectTypeOf(opt).toEqualTypeOf<Rest>();
+  expectTypeOf(namedOpt).toEqualTypeOf<Rest>();
+  expectTypeOf(annotated).toEqualTypeOf<Rest>();
+  expectTypeOf(namedAnnotated).toEqualTypeOf<Rest>();
+  expectTypeOf(fallback).toEqualTypeOf<Rest>();
+  expectTypeOf(namedFallback).toEqualTypeOf<Rest>();
 });
