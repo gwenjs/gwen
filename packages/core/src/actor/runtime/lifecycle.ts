@@ -29,12 +29,9 @@ export function onStart(fn: VoidFn): void {
 }
 
 /**
- * For plugin authors: registers a callback to run **once**, when the actor factory has returned and
- * before every {@link onStart}, so a composable can finish what it set up. A game uses
- * {@link onStart}. A hot swap runs the new factory, so it runs again. A pool reuse does not.
- *
- * The callback runs outside the actor context: an actor composable called in it throws. A throw
- * aborts the spawn as an `onStart` throw does.
+ * For plugin authors (a game uses {@link onStart}): registers a callback to run **once** after the
+ * actor factory, before every `onStart`. A hot swap runs it again, a pool reuse does not. It runs
+ * outside the actor context. A throw aborts the spawn as an `onStart` throw does.
  *
  * Must be called synchronously inside a {@link defineActor} factory function.
  *
