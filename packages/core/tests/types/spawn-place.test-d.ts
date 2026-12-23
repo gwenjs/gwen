@@ -199,3 +199,85 @@ it("two type arguments: they stay Props, then PublicAPI", () => {
   expectTypeOf(named).toEqualTypeOf<ActorDefinition<void, Loose>>();
   expectTypeOf(maker).toEqualTypeOf<ActorDefinition<void, () => void>>();
 });
+
+interface Gun {
+  go(n: number): void;
+}
+// `S` is `typeof defineActor<Gun>`: whether one of its overloads takes `F` as the factory.
+type Unnamed<S, F> = S extends (prefab: typeof Plain, factory: F) => unknown ? true : false;
+type Named<S, F> = S extends (name: string, prefab: typeof Plain, factory: F) => unknown
+  ? true
+  : false;
+
+it("one type argument: the API is PublicAPI, the props are void", () => {
+  const unnamed = defineActor<Gun>(Plain, () => ({
+    go(n) {
+      n.toFixed();
+    },
+  }));
+  const named = defineActor<Gun>("p3f-one-arg", Plain, () => ({
+    go(n) {
+      n.toFixed();
+    },
+  }));
+  expectTypeOf<[typeof unnamed, typeof named]>().toEqualTypeOf<
+    [ActorDefinition<void, Gun>, ActorDefinition<void, Gun>]
+  >();
+});
+
+it("one type argument: spawn takes nothing or a place", () => {
+  const unnamed = useActor(defineActor<Gun>(Plain, () => ({ go() {} })));
+  const named = useActor(defineActor<Gun>("p3f-one-arg-spawn", Plain, () => ({ go() {} })));
+  unnamed.spawn();
+  unnamed.spawn({ at: [1, 2] });
+  named.spawn();
+  named.spawn({ at: [1, 2] });
+  expectTypeOf<
+    [Takes<typeof unnamed, [{ hp: number }]>, Takes<typeof named, [{ hp: number }]>]
+  >().toEqualTypeOf<[false, false]>();
+});
+
+it("one type argument: a factory that returns another type is refused", () => {
+  type One = typeof defineActor<Gun>;
+  expectTypeOf<
+    [
+      Unnamed<One, () => Gun>,
+      Named<One, () => Gun>,
+      Unnamed<One, () => number>,
+      Named<One, () => number>,
+    ]
+  >().toEqualTypeOf<[true, true, false, false]>();
+});
+
+it("one type argument: an optional or default parameter is refused", () => {
+  type One = typeof defineActor<Gun>;
+  const optional = (p?: { hp: number }): Gun => ({ go: () => p });
+  const annotated = (p: number = 1): Gun => ({ go: () => p });
+  expectTypeOf<
+    [
+      Unnamed<One, () => Gun>,
+      Named<One, () => Gun>,
+      Unnamed<One, typeof optional>,
+      Named<One, typeof optional>,
+      Unnamed<One, typeof annotated>,
+      Named<One, typeof annotated>,
+    ]
+  >().toEqualTypeOf<[true, true, false, false, false, false]>();
+});
+
+it("one type argument: an untyped optional or default parameter keeps void props", () => {
+  // Known rest: `p` takes `unknown` from the overload, so nothing tells it from no parameter.
+  const hit = { hit() {} };
+  const opt = defineActor<{ hit(): void }>(Plain, (p?: unknown) => (p ? hit : hit));
+  const namedOpt = defineActor<{ hit(): void }>("p3f-rest-opt", Plain, (p?: unknown) =>
+    p ? hit : hit,
+  );
+  const fallback = defineActor<{ hit(): void }>(Plain, (p = 1) => ({ hit() {} }));
+  const namedFallback = defineActor<{ hit(): void }>("p3f-rest-default", Plain, (p = 1) => ({
+    hit() {},
+  }));
+  type Rest = ActorDefinition<void, { hit(): void }>;
+  expectTypeOf<
+    [typeof opt, typeof namedOpt, typeof fallback, typeof namedFallback]
+  >().toEqualTypeOf<[Rest, Rest, Rest, Rest]>();
+});
