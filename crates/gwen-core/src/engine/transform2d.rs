@@ -225,13 +225,14 @@ impl EngineCore {
     /// set, so a render before the next commit reads this pose: it cannot interpolate from a pose
     /// the node had before (a pooled entity's previous life). The next commit keeps the bit.
     ///
-    /// The node's ancestors and its whole subtree are recomputed and written, so a child keeps
-    /// the pose of its snapped parent; a sibling is left to the next update. Returns `false`
-    /// before the first commit, for a dead entity, and without a node; nothing is written then.
+    /// The node's ancestors and its whole subtree are recomputed, and the node and its subtree
+    /// are written, so a child keeps the pose of its snapped parent; a sibling is left to the
+    /// next update.
+    ///
+    /// Before the first commit the world pose is current, no buffer is written, and the call
+    /// returns `false`. For a dead entity, and without a node, it returns `false` and changes
+    /// nothing.
     pub fn transform_history_snap(&mut self, index: u32) -> bool {
-        if self.transform_history.current.is_none() {
-            return false;
-        }
         let generation = self.get_entity_generation(index);
         if !self.is_alive(index, generation) {
             return false;

@@ -778,8 +778,10 @@ export interface WasmEngineBase {
    * Writes the current world pose of the node at `index` into both history buffers, bit 2
    * set, so a render before the next commit does not interpolate from an earlier pose.
    *
-   * Returns false before the first commit, for a dead entity, and without a node.
-   * Cannot fail: a refusal returns false and writes nothing.
+   * Before the first commit the world pose of the node is current, no buffer is written, and
+   * the call returns false. For a dead entity, and without a node, it returns false and
+   * changes nothing.
+   * Cannot fail: a refusal returns false and writes no buffer.
    */
   transform_history_snap(index: number): boolean;
   /**
