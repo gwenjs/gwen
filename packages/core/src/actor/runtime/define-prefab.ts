@@ -246,7 +246,7 @@ function expandPrefab(build: Build, prefab: AnyPrefab): void {
 
 /**
  * One init for the steps: none, the step itself, or one call of each in order. The composed init
- * returns the first promise a step returned, so the dev check of an `async init` still sees it.
+ * returns the first promise a step returned, so the check of an `async init` still sees it.
  */
 function composeSteps(steps: readonly InitStep[]): InitStep | undefined {
   if (steps.length <= 1) return steps[0];
@@ -254,10 +254,8 @@ function composeSteps(steps: readonly InitStep[]): InitStep | undefined {
     let promise: unknown;
     for (const step of steps) {
       const out: unknown = step(props, set);
-      if (__GWEN_DEV__) {
-        if (promise === undefined && typeof out === "object" && out !== null && "then" in out) {
-          promise = out;
-        }
+      if (promise === undefined && typeof out === "object" && out !== null && "then" in out) {
+        promise = out;
       }
     }
     return promise;
