@@ -564,7 +564,7 @@ export function usePrefab<E extends readonly ComponentDef[], P = void>(
       const lone = isLonePlace(a, b, prefabDef.init !== undefined);
       const props = lone ? undefined : a;
       const place = lone ? a : b;
-      const id = spawnPrefabEntity(engine, prefabDef, props, prefabDef.__prefabName__, place);
+      const id = spawnPrefabEntity(engine, prefabDef, props, null, place);
       if (owned !== null) {
         if (owned.size >= sweepAt) sweep(owned);
         owned.add(id);

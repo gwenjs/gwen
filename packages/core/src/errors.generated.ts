@@ -13,11 +13,11 @@ export const ActorErrorCodes = {
 } as const;
 
 export const SpawnErrorCodes = {
-  /** `set(Component, patch)` or `set.row(Component)` inside a prefab `init` got a component the prefab does not hold. The types refuse it; untyped JavaScript or a cast reaches the check. At a spawn, the message names the component and the components the prefab holds, and nothing is created. In a pool reuse, `init` wrote a component the slot no longer has, because a previous life removed it: the message names the first one in prefab order, nothing is written and the slot is kept. */
+  /** `set(Component, patch)` or `set.row(Component)` inside a prefab `init` got a component the prefab does not hold. The types refuse it; untyped JavaScript or a cast reaches the check. At a spawn, the message names the component and the components the prefab holds, and nothing is created. In a pool reuse, `init` wrote a component the slot no longer has, because a previous life removed it: the message names the first one in prefab order, nothing is written and the slot is kept. The message names a named prefab and the spawning actor. */
   PREFAB_SET_UNKNOWN_COMPONENT: "CORE:PREFAB_SET_UNKNOWN_COMPONENT",
-  /** A prefab `init` returned a promise, or its `set` was called after `init` returned. `init` runs before the entity exists and must be synchronous. Nothing is created for the promise case. */
+  /** A prefab `init` returned a promise, or its `set` was called after `init` returned. `init` runs before the entity exists and must be synchronous. Nothing is created for the promise case. The message names a named prefab and the spawning actor. */
   PREFAB_INIT_ASYNC: "CORE:PREFAB_INIT_ASYNC",
-  /** A prefab `init` called `set.at3d(x, y, z)` on a `physics2d` engine, which has no 3D transform. `init` throws: nothing it set is written. */
+  /** A prefab `init` called `set.at3d(x, y, z)` on a `physics2d` engine, which has no 3D transform. `init` throws: nothing it set is written. The message names a named prefab and the spawning actor. */
   SPAWN_POSE_3D_UNAVAILABLE: "CORE:SPAWN_POSE_3D_UNAVAILABLE",
 } as const;
 

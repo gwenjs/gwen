@@ -224,7 +224,7 @@ it("error names prefab", () =>
     );
     const got =
       error instanceof GwenError
-        ? [error.code, error.message.includes('init of "p3-foreign"')]
+        ? [error.code, error.message.includes('init of prefab "p3-foreign"')]
         : [error];
     expect(got).toEqual(["CORE:PREFAB_SET_UNKNOWN_COMPONENT", true]);
   }));
