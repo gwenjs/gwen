@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { defineComponent, Types } from "../../src/schema";
-import { entityIndex, type EntityId } from "../../src/types/entity.js";
+import { entityIndex } from "../../src/types/entity.js";
 import type { GwenPlugin } from "../../src/engine/engine-types";
 import type { GwenEngine } from "../../src/engine/types/engine";
 import { onCleanup, useHook } from "../../src/index";
@@ -118,6 +118,16 @@ function failingActor(log: string[], ticks: { count: number }, error: Error) {
   });
 }
 
+/** An actor whose `onFactoryEnd` callback counts its runs in `runs`. */
+function countingActor(runs: { count: number }) {
+  return defineActor(prefab, () => {
+    onFactoryEnd(() => {
+      runs.count += 1;
+    });
+    return {};
+  });
+}
+
 describe("onFactoryEnd", () => {
   it("factory end runs before an earlier onStart", () =>
     withEngine(async (engine) => {
@@ -163,14 +173,12 @@ describe("onFactoryEnd", () => {
         },
       });
       const seen: unknown[] = [];
-      const ids: EntityId[] = [];
       const Actor = defineActor(Posed, (_props: { hp: number }) => {
         const id = useEntityId();
         const transform = useTransform();
         onFactoryEnd(() => {
           const wasm = handle.bridge.engine();
           const idx = entityIndex(id);
-          ids.push(id);
           seen.push({
             at: [wasm.get_entity_local_x?.(idx), wasm.get_entity_local_y?.(idx)],
             rotation: wasm.get_entity_local_rotation?.(idx),
@@ -181,12 +189,9 @@ describe("onFactoryEnd", () => {
         return {};
       });
       await install(engine, Actor);
-      const root = engine.run(() =>
-        useActor(Actor).spawn({ hp: 7 }, { at: [3, 4], rotation: 0.5 }),
-      );
-      engine.run(() =>
-        useActor(Actor).spawn({ hp: 9 }, { at: [5, 6], parent: { entityId: root } }),
-      );
+      const units = engine.run(() => useActor(Actor));
+      const root = units.spawn({ hp: 7 }, { at: [3, 4], rotation: 0.5 });
+      units.spawn({ hp: 9 }, { at: [5, 6], parent: { entityId: root } });
       expect(seen).toEqual([
         { at: [3, 4], rotation: 0.5, parented: false, health: { hp: 7, max: 100 } },
         { at: [5, 6], rotation: 0, parented: true, health: { hp: 9, max: 100 } },
@@ -234,17 +239,12 @@ describe("onFactoryEnd", () => {
 
   it("it runs once per spawn", () =>
     withEngine(async (engine) => {
-      let calls = 0;
-      const Actor = defineActor(prefab, () => {
-        onFactoryEnd(() => {
-          calls += 1;
-        });
-        return {};
-      });
+      const runs = { count: 0 };
+      const Actor = countingActor(runs);
       await install(engine, Actor);
       engine.run(() => useActor(Actor).spawn());
       await frames(engine, 3);
-      expect(calls).toBe(1);
+      expect(runs.count).toBe(1);
     }));
 
   it("it waits for the chunk loop to end", () =>
@@ -273,13 +273,8 @@ describe("onFactoryEnd", () => {
 
   it("a pool reuse does not run it again", () =>
     withEngine(async (engine) => {
-      let calls = 0;
-      const Actor = defineActor(prefab, () => {
-        onFactoryEnd(() => {
-          calls += 1;
-        });
-        return {};
-      });
+      const runs = { count: 0 };
+      const Actor = countingActor(runs);
       await install(engine, Actor);
       const definition = defineActorPool(Actor, { size: 1 });
       await engine.use(definition.plugin);
@@ -289,7 +284,7 @@ describe("onFactoryEnd", () => {
       await frames(engine, 1);
       const reused = pool.acquire();
       await frames(engine, 2);
-      expect([reused === id, calls]).toEqual([true, 1]);
+      expect([reused === id, runs.count]).toEqual([true, 1]);
     }));
 
   it("each engine runs its own", () =>
@@ -304,8 +299,6 @@ describe("onFactoryEnd", () => {
         await install(second, Actor);
         second.run(() => useActor(Actor).spawn({ engine: "second" }));
         first.run(() => useActor(Actor).spawn({ engine: "first" }));
-        await frames(first, 1);
-        await frames(second, 1);
         expect(log).toEqual(["second", "first"]);
       }),
     ));
@@ -338,55 +331,29 @@ describe("onFactoryEnd", () => {
       const ReaderParent = parentOf(Reader);
       await install(engine, Late, Reader, LateParent, ReaderParent);
       const before = entities(engine);
-      const thrown = [
-        spawnOn(engine, Late),
-        spawnOn(engine, LateParent),
-        spawnOn(engine, ReaderParent),
-      ];
+      const thrown = [Late, LateParent, ReaderParent].map((def) => spawnOn(engine, def));
       expect(thrown).toMatchObject([
         OUTSIDE,
         OUTSIDE,
         { code: OUTSIDE.code, composable: "useComponent" },
       ]);
-      expect([
-        countOf(engine, Late),
-        countOf(engine, Reader),
-        countOf(engine, LateParent),
-        countOf(engine, ReaderParent),
-        entities(engine) - before,
-        log,
-      ]).toEqual([0, 0, 0, 0, 0, []]);
+      const counts = [Late, Reader, LateParent, ReaderParent].map((def) => countOf(engine, def));
+      expect([counts, entities(engine) - before, log]).toEqual([[0, 0, 0, 0], 0, []]);
     }));
 
   it("instance keys are unchanged and a used list is dropped", () =>
     withEngine(async (engine) => {
-      let calls = 0;
+      const runs = { count: 0 };
       const Plain = defineActor(prefab, () => ({}));
-      const Used = defineActor(prefab, () => {
-        onFactoryEnd(() => {
-          calls += 1;
-        });
-        return {};
-      });
+      const Used = countingActor(runs);
       await install(engine, Plain, Used);
       const plain = engine.run(() => useActor(Plain).spawn());
       const used = engine.run(() => useActor(Used).spawn());
-      const keys = [
-        "_destroy",
-        "_disable",
-        "_enable",
-        "_pending",
-        "_release",
-        "_reset",
-        "_scope",
-        "_start",
-        "api",
-        "entityId",
-        ...(__GWEN_DEV__ ? ["_props"] : []),
-      ].sort();
+      const own = "_destroy _disable _enable _pending _release _reset _scope _start api entityId";
+      const keys = [...own.split(" "), ...(__GWEN_DEV__ ? ["_props"] : [])].sort();
       expect({
         keys: Object.keys(Plain._instances.get(plain) ?? {}).sort(),
-        calls,
+        calls: runs.count,
         left: Used._instances.get(used)?._factoryEnd,
       }).toEqual({ keys, calls: 1, left: undefined });
     }));

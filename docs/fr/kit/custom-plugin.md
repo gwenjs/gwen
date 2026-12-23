@@ -549,12 +549,10 @@ Un composable qui doit agir après toute la factory enregistre `onFactoryEnd(fn)
 ```ts
 import { onFactoryEnd, useEntityId } from '#gwen/actor'
 import { useService } from '@gwenjs/core/system'
-import type { SpriteOptions } from './types.js'
 
-export function useMySprite(): SpriteOptions {
+export function useMySprite(options = { layer: 0 }) {
   const id = useEntityId()
   const service = useService('my-plugin')
-  const options: SpriteOptions = { layer: 0 }
   // La factory peut encore changer `options` ici.
   onFactoryEnd(() => service.createSprite(id, options))
   return options
