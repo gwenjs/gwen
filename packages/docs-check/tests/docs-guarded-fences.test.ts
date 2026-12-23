@@ -7,11 +7,13 @@ import { collectGuarded, guardedPagesOnDisk } from "../src/guarded-pages.js";
 import { guideFenceProblems, type GuidePage } from "../src/guide-fences.js";
 import { runSnippet } from "../src/run.js";
 import { checkFences } from "../src/snippets.js";
+import { fenceGroups } from "./helpers/fence-groups.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 const DISK = guardedPagesOnDisk();
 const FOUND = collectGuarded(DISK);
+const GROUPS = fenceGroups(FOUND.fences);
 const GUARDED_PAGES = DISK.filter((page) => FOUND.pages.includes(page.file));
 
 function tsFences(pages: readonly GuidePage[]): Fence[] {
@@ -23,33 +25,23 @@ function tsFences(pages: readonly GuidePage[]): Fence[] {
 const EN = GUARDED_PAGES.filter((page) => !page.file.startsWith("docs/fr/"));
 const FR = GUARDED_PAGES.filter((page) => page.file.startsWith("docs/fr/"));
 
-interface GuardReport {
-  problems: string[];
-  failures: string[];
-  fences: Fence[];
-}
-
-/** What the guard reports for `pages`: marker problems and the compile failures of the guarded fences. */
-function guardReport(pages: readonly GuidePage[]): GuardReport {
-  const found = collectGuarded(pages);
-  return {
-    problems: found.problems,
-    failures: checkFences(found.fences).map((failure) => failure.message),
-    fences: found.fences,
-  };
-}
-
 describe("guarded essentials fences", () => {
   it("layouts: no ts fence of the guarded essentials pages is untagged", () => {
-    expect(guardReport(DISK).problems).toEqual([]);
+    expect(FOUND.problems).toEqual([]);
   });
 
-  it("layouts: every ts fence of the guarded essentials pages compiles and every run fence runs", async () => {
-    const { fences } = guardReport(DISK);
+  for (const group of GROUPS) {
+    it(`layouts: every guarded ts fence compiles: ${group.name}`, () => {
+      expect(checkFences(group.fences).map((failure) => failure.message)).toEqual([]);
+    });
+  }
+
+  it("layouts: every guarded ts fence is in one compile group and every run fence runs", async () => {
+    const { fences } = FOUND;
     const compiled = fences.filter((fence) => fence.tag === "check" || fence.tag === "run");
     expect(compiled).toHaveLength(fences.length);
     expect(fences.length).toBeGreaterThan(0);
-    expect(guardReport(DISK).failures).toEqual([]);
+    expect(new Set(GROUPS.flatMap((group) => group.fences))).toEqual(new Set(fences));
     for (const fence of compiled.filter((entry) => entry.tag === "run")) {
       await runSnippet(fence.code, fence.file, fence.line);
     }

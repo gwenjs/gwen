@@ -7,6 +7,7 @@ import { collectGuarded, guardedPagesOnDisk } from "../src/guarded-pages.js";
 import type { GuidePage } from "../src/guide-fences.js";
 import { runSnippet } from "../src/run.js";
 import { checkFences } from "../src/snippets.js";
+import { fenceGroups } from "./helpers/fence-groups.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -47,6 +48,10 @@ function write(root: string, file: string, text: string): void {
   mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
   writeFileSync(path.join(root, file), text);
 }
+
+const DISK = guardedPagesOnDisk();
+const FOUND = collectGuarded(DISK);
+const GROUPS = fenceGroups(FOUND.fences);
 
 describe("docs guard: every page, whole", () => {
   it("an unmarked page with an untagged ts fence is reported with file and line", () => {
@@ -137,14 +142,18 @@ describe("docs guard: every page, whole", () => {
     expect(problems(more)).toEqual([`${FR}:11 tag sequence differs from ${EN}`]);
   });
 
-  it("every md of the four real directories is guarded, compiles and runs", async () => {
-    const disk = guardedPagesOnDisk();
-    const found = collectGuarded(disk);
-    expect(disk).toHaveLength(62);
-    expect(found.pages).toEqual(disk.map((page) => page.file));
-    expect(found.problems).toEqual([]);
-    expect(checkFences(found.fences)).toEqual([]);
-    const runs = found.fences.filter((fence) => fence.tag === "run");
+  for (const group of GROUPS) {
+    it(`every md of the four real directories compiles: ${group.name}`, () => {
+      expect(checkFences(group.fences)).toEqual([]);
+    });
+  }
+
+  it("every md of the four real directories is guarded, in a compile group, and runs", async () => {
+    expect(DISK).toHaveLength(62);
+    expect(FOUND.pages).toEqual(DISK.map((page) => page.file));
+    expect(FOUND.problems).toEqual([]);
+    expect(new Set(GROUPS.flatMap((group) => group.fences))).toEqual(new Set(FOUND.fences));
+    const runs = FOUND.fences.filter((fence) => fence.tag === "run");
     expect(runs.length).toBeGreaterThan(0);
     for (const entry of runs) await runSnippet(entry.code, entry.file, entry.line);
   });

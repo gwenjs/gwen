@@ -54,6 +54,16 @@ const FORBIDDEN_INDEX = [
   "UIBox.x[",
 ];
 
+/** The access pages that hold a tagged fence, each with those fences. */
+const TAGGED_PAGES = [...INDEXED, "docs/api/math.md", "docs/fr/api/math.md"]
+  .map((file) => ({
+    file,
+    tagged: extractFences(pageText(file), file).filter(
+      (fence) => fence.tag === "check" || fence.tag === "run",
+    ),
+  }))
+  .filter((page) => page.tagged.length > 0);
+
 describe("deferred access pages", () => {
   it("teaches chunk loops and actor fields instead of indexed column writes", () => {
     for (const file of INDEXED) {
@@ -219,16 +229,15 @@ describe("deferred access pages", () => {
     expect(asyncPage).not.toContain("zero overhead");
   });
 
-  it("type-checks the rewritten access fences", () => {
-    const pages = [...INDEXED, "docs/api/math.md", "docs/fr/api/math.md"];
-    const tagged = pages.flatMap((file) =>
-      extractFences(pageText(file), file).filter(
-        (fence) => fence.tag === "check" || fence.tag === "run",
-      ),
-    );
-    expect(tagged.length).toBeGreaterThan(0);
-    expect(checkFences(tagged)).toEqual([]);
+  it("the rewritten access pages hold tagged fences", () => {
+    expect(TAGGED_PAGES.length).toBeGreaterThan(0);
   });
+
+  for (const { file, tagged } of TAGGED_PAGES) {
+    it(`type-checks the rewritten access fences of ${file}`, () => {
+      expect(checkFences(tagged)).toEqual([]);
+    });
+  }
 
   it("shows the quick-start config region and not the size opt-out of the example", () => {
     for (const page of ["docs/guide/quick-start.md", "docs/fr/guide/quick-start.md"]) {

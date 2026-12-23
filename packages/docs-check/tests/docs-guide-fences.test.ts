@@ -76,7 +76,7 @@ describe("guide fences", () => {
     ]);
   });
 
-  it("guide fences compile, 3 removed per language", () => {
+  it("guide pages hold 16 checked fences and 3 removed per language", () => {
     const perPage: Record<string, { removed: number; checked: number }> = {
       "installation.md": { removed: 0, checked: 1 },
       "migration-config.md": { removed: 3, checked: 3 },
@@ -97,9 +97,18 @@ describe("guide fences", () => {
           expected.checked,
         );
       }
-      expect(checkFences(fences)).toEqual([]);
     }
   });
+
+  for (const page of [...EN, ...FR]) {
+    const checked = tsFences([page]).filter(
+      (fence) => fence.tag === "check" || fence.tag === "run",
+    );
+    if (checked.length === 0) continue;
+    it(`guide fences compile: ${page.file}`, () => {
+      expect(checkFences(checked)).toEqual([]);
+    });
+  }
 
   it("a page project resolves relative imports and still fails a missing one", () => {
     const project = fixtureFences("project.md");
