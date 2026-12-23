@@ -203,6 +203,7 @@ La factory lit les props en argument, les valeurs écrites par `init` avec `useC
 | prend des props | `spawn(props, place?)` |
 | n'a pas d'`init` et sa factory n'a aucun paramètre | `spawn(place?)` |
 | a un `init` qui ne déclare aucune prop | `spawn(undefined, place)` |
+| n'a pas d'`init` et le paramètre de sa factory est facultatif ou a une valeur par défaut | `spawn(props?, place?)`, emplacement seul `spawn(undefined, place)` |
 
 | Champ | Valeur |
 |---|---|
@@ -244,7 +245,45 @@ engine.run(() => {
 assert.deepEqual(read, [[10, 20], [30, 40], [50, 60]])
 ```
 
-Un argument seul n'est l'emplacement que si le prefab n'a pas d'`init`, la factory n'a aucun paramètre et l'objet ne porte que des champs de `SpawnPlace`. Sinon, ce sont les props. Ajoutez plus tard des props à un acteur, et `spawn({ at })` devient une erreur de type : écrivez `spawn(props, { at })`.
+Un argument seul n'est l'emplacement que si le prefab n'a pas d'`init`, la factory n'a aucun paramètre et l'objet ne porte que des champs de `SpawnPlace`. Sinon, ce sont les props. Ajoutez plus tard des props à un acteur, et `spawn({ at })` devient une erreur de type : écrivez `spawn(props, { at })`. Un paramètre avec une valeur par défaut ne compte pas : `factory.length` vaut 0. Sur `(p: { scale?: number } = {})`, `spawn({ scale: 2 })` compile, mais l'objet est lu comme l'emplacement : la factory reçoit `{}` et l'entité est agrandie 2 fois. `(p?: { scale?: number })` l'évite : l'objet est alors les props.
+
+```ts run
+import assert from 'node:assert/strict'
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, useActor, useTransform } from '@gwenjs/core/actor'
+
+const Tag = defineComponent({ name: 'DefaultPropsTag', schema: { v: Types.f32 } })
+const Plain = definePrefab([Tag])
+
+let got: { scale?: number } | undefined
+const DefaultActor = defineActor(Plain, (p: { scale?: number } = {}) => {
+  got = p
+})
+
+let kept: { scale?: number } | undefined
+const OptionalActor = defineActor(Plain, (p?: { scale?: number }) => {
+  kept = p
+})
+
+let childX = () => 0
+const ChildActor = defineActor(Plain, () => {
+  const transform = useTransform()
+  childX = () => transform.world.x
+})
+
+for (const actor of [DefaultActor, OptionalActor, ChildActor]) await engine.use(actor.plugin)
+
+engine.run(() => {
+  const entityId = useActor(DefaultActor).spawn({ scale: 2 })
+  useActor(ChildActor).spawn({ at: [5, 0], parent: { entityId } })
+  useActor(OptionalActor).spawn({ scale: 2 })
+})
+await engine.advance(1 / 60)
+
+assert.deepEqual(got, {})
+assert.equal(childX(), 10)
+assert.deepEqual(kept, { scale: 2 })
+```
 
 Enveloppez toujours l'appel, comme dans `places.map((place) => handle.spawn(place))`. `map` passe aussi l'index et le tableau. Sur une poignée `spawn(place?)`, `places.map(handle.spawn)` compile et ignore chaque emplacement. Sur les autres, c'est une erreur de type.
 

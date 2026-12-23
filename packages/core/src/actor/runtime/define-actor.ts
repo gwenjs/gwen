@@ -153,6 +153,9 @@ export interface DefineActorOptions<
   deps?: ActorDefinition<unknown, unknown>[];
 }
 
+/** `void` when `F` has no parameter. An optional or default-valued one keeps its type. */
+type FactoryProps<F extends () => unknown> = Parameters<F> extends [] ? void : Parameters<F>[0];
+
 /**
  * Defines an actor type: a composable, instance-based game object backed by a
  * single ECS entity per instance.
@@ -182,22 +185,22 @@ export function defineActor<E extends readonly ComponentDef[], P, P2 extends P, 
   factory: [P] extends [void] ? never : (props: P2) => PublicAPI,
   options?: DefineActorOptions<P2, PublicAPI>,
 ): ActorDefinition<P2, PublicAPI>;
-export function defineActor<PublicAPI>(
+export function defineActor<F extends () => unknown>(
   prefab: PrefabDefinition<readonly ComponentDef[]>,
-  factory: () => PublicAPI,
-  options?: DefineActorOptions<void, PublicAPI>,
-): ActorDefinition<void, PublicAPI>;
+  factory: F,
+  options?: DefineActorOptions<FactoryProps<F>, ReturnType<F>>,
+): ActorDefinition<FactoryProps<F>, ReturnType<F>>;
 export function defineActor<Props, PublicAPI>(
   prefab: PrefabDefinition<readonly ComponentDef[]>,
   factory: (props: Props) => PublicAPI,
   options?: DefineActorOptions<Props, PublicAPI>,
 ): ActorDefinition<Props, PublicAPI>;
-export function defineActor<PublicAPI>(
+export function defineActor<F extends () => unknown>(
   name: string,
   prefab: PrefabDefinition<readonly ComponentDef[]>,
-  factory: () => PublicAPI,
-  options?: DefineActorOptions<void, PublicAPI>,
-): ActorDefinition<void, PublicAPI>;
+  factory: F,
+  options?: DefineActorOptions<FactoryProps<F>, ReturnType<F>>,
+): ActorDefinition<FactoryProps<F>, ReturnType<F>>;
 export function defineActor<Props, PublicAPI>(
   name: string,
   prefab: PrefabDefinition<readonly ComponentDef[]>,
