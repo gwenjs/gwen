@@ -279,7 +279,10 @@ describe("destroyEntity on an actor", () => {
       const names = new Map<EntityId, string>();
       const roots: EntityId[] = [];
       const endRoot = (): void => {
-        for (const root of roots) nested.push(engine.destroyEntity(root));
+        for (const root of roots) {
+          nested.push(engine.destroyEntity(root));
+          Root._plugin.despawn(root);
+        }
       };
       const Child = logged(log, "child", { destroy: endRoot, cleanup: endRoot });
       const Root = logged(log, "root", {}, () => {
