@@ -15,6 +15,8 @@ pub type PhysicsCollisionEvent = CollisionEvent<u32>;
 pub struct CollisionEventBuffer {
     events: [PhysicsCollisionEvent; MAX_COLLISION_EVENTS],
     count: usize,
+    /// Events a full buffer refused since [`Self::take_dropped`]. `clear` keeps it.
+    dropped: u32,
 }
 
 impl Default for CollisionEventBuffer {
@@ -28,6 +30,7 @@ impl CollisionEventBuffer {
         Self {
             events: [PhysicsCollisionEvent::default(); MAX_COLLISION_EVENTS],
             count: 0,
+            dropped: 0,
         }
     }
 
@@ -39,7 +42,14 @@ impl CollisionEventBuffer {
         if self.count < MAX_COLLISION_EVENTS {
             self.events[self.count] = event;
             self.count += 1;
+        } else {
+            self.dropped = self.dropped.saturating_add(1);
         }
+    }
+
+    /// The number of refused events, then back to zero.
+    pub(crate) fn take_dropped(&mut self) -> u32 {
+        std::mem::take(&mut self.dropped)
     }
 
     pub fn as_ptr(&self) -> *const PhysicsCollisionEvent {

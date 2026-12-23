@@ -547,6 +547,10 @@ Cause. Dev only, level warn, once per engine (`packages/physics2d/src/plugin/ind
 ### PHYSICS2D:TRANSFORM_OWNED_BY_BODY {#physics2d-transform-owned-by-body}
 
 Cause. Dev only, level warn, once per body (`packages/physics2d/src/plugin/index.ts#warnTransformOwned`). The position or the rotation of the transform of an entity was written (`setPosition`, `translate`, `teleport`, `rotateTo` or `rotate` of `useTransform()`) after its body had started, and the body owns that pose. A `dynamic` or `kinematic` body overwrites the write at the next step. A `fixed` body does not follow the write: the node keeps it and the body stays where it was, so the two disagree. Only the node of the entity that owns the body is checked, not its ancestors. A write before the first step is the start pose of the body and is not reported. Fix. Move the body: `teleport(x, y)` on its handle (`teleportBody(entityId, x, y)` on the service) moves it at once, and `moveTo(x, y)` aims a `kinematic` body for the next step. `suspectWarnings: false` turns it off for the world.
+
+### PHYSICS2D:COLLISION_EVENTS_DROPPED {#physics2d-collision-events-dropped}
+
+Cause. Dev only, level warn, once per engine (`packages/physics2d/src/plugin/collision-events.ts#warnDroppedEvents`). One step raised more collision events than the world stores, 1024 (`crates/gwen-core/src/physics2d/events.rs#MAX_COLLISION_EVENTS`). An event is a pair that starts or stops touching. The events past the limit are lost: no callback and no hook receives them. `droppedNonCritical` of `getCollisionEventsBatch()` counts them, in dev and in prod. A production build logs nothing. Fix. Keep one step under 1024 events: spread spawns, moves and removals over several steps, or use layers and masks so that fewer bodies can touch. `suspectWarnings: false` does not turn this warning off.
 <!-- errors-table:end PHYSICS2D -->
 
 ## @gwenjs/physics3d

@@ -189,6 +189,11 @@ impl PhysicsWorld {
     pub fn collision_event_count(&self) -> u32 {
         self.collision_events.len() as u32
     }
+
+    /// The events the full buffer refused since the last call, then back to zero.
+    pub(crate) fn take_dropped_events(&mut self) -> u32 {
+        self.collision_events.take_dropped()
+    }
 }
 
 pub(crate) fn reject_step_delta(delta: f32) -> Result<(), Physics2DError> {

@@ -547,6 +547,10 @@ Cause. Dev seulement, niveau warn, une fois par moteur (`packages/physics2d/src/
 ### PHYSICS2D:TRANSFORM_OWNED_BY_BODY {#physics2d-transform-owned-by-body}
 
 Cause. Dev seulement, niveau warn, une fois par corps (`packages/physics2d/src/plugin/index.ts#warnTransformOwned`). La position ou la rotation du transform d'une entité a été écrite (`setPosition`, `translate`, `teleport`, `rotateTo` ou `rotate` de `useTransform()`) après le démarrage de son corps, et le corps possède cette pose. Un corps `dynamic` ou `kinematic` écrase l'écriture au pas suivant. Un corps `fixed` ne suit pas l'écriture : le nœud la garde et le corps reste où il était, donc les deux divergent. Seul le nœud de l'entité qui porte le corps est vérifié, pas ses ancêtres. Une écriture avant le premier pas est la pose de départ du corps et n'est pas signalée. Fix. Déplacez le corps : `teleport(x, y)` sur son handle (`teleportBody(entityId, x, y)` sur le service) le déplace tout de suite, et `moveTo(x, y)` vise un corps `kinematic` pour le pas suivant. `suspectWarnings: false` le coupe pour ce monde.
+
+### PHYSICS2D:COLLISION_EVENTS_DROPPED {#physics2d-collision-events-dropped}
+
+Cause. Dev seulement, niveau warn, une fois par moteur (`packages/physics2d/src/plugin/collision-events.ts#warnDroppedEvents`). Un pas a produit plus d'événements de collision que le monde n'en garde, soit 1024 (`crates/gwen-core/src/physics2d/events.rs#MAX_COLLISION_EVENTS`). Un événement est une paire qui commence ou cesse de se toucher. Les événements au-delà de la limite sont perdus : aucun callback ni hook ne les reçoit. `droppedNonCritical` de `getCollisionEventsBatch()` les compte, en dev comme en prod. Une build de production n'écrit rien. Fix. Restez sous 1024 événements par pas : étalez les apparitions, les déplacements et les suppressions sur plusieurs pas, ou utilisez les calques et les masques pour que moins de corps puissent se toucher. `suspectWarnings: false` ne coupe pas cet avertissement.
 <!-- errors-table:end PHYSICS2D -->
 
 ## @gwenjs/physics3d

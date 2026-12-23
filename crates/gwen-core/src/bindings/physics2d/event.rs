@@ -163,10 +163,14 @@ impl Engine {
         Ok(world.point_query(x, y, membership, filter))
     }
 
-    /// ABI shim. Returns four zeros; event metrics are not kept in this build.
-    /// Cannot fail: returns a four-zero Vec and reads no world.
+    /// Returns `[0, 0, refused, 0]` and resets `refused`, the number of events the full collision
+    /// event buffer refused since the last call. Rust ranks no event, so `refused` is in the
+    /// non-critical slot.
+    /// Cannot fail: four zeros when the world is absent.
     pub fn physics_consume_event_metrics(&mut self) -> Vec<u32> {
-        vec![0, 0, 0, 0]
+        let world = self.physics2d.world.as_mut();
+        let refused = world.map_or(0, PhysicsWorld::take_dropped_events);
+        vec![0, 0, refused, 0]
     }
 
     /// Pointer to the collision event buffer. A null pointer when `physics_init` has not run.
