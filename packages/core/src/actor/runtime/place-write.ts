@@ -6,8 +6,8 @@
 
 import type { GwenPluginEngine, SpawnPlace } from "@gwenjs/schema";
 
-import { refreshWorldPose } from "../../bridge/history-snap";
-import { placementBridge, transformBridge } from "../../bridge/transform-bridge";
+import { snapTransformHistory } from "../../bridge/history-snap";
+import { placementBridge } from "../../bridge/transform-bridge";
 import { getWasmBridge, WasmBridgeImpl } from "../../bridge/wasm-bridge";
 import { entityIndex, type EntityId } from "../../engine/engine-api";
 import { afterPendingEntityOps } from "../../engine/engine-entities";
@@ -108,8 +108,7 @@ function writeTransform(
   if (parentIdx === undefined) return;
   writeParent(bridge, idx, parentIdx);
   // The engine of this entity, which need not be the current one.
-  const owner = engine.tryInject("wasm:bridge");
-  if (owner !== undefined) refreshWorldPose(owner, idx, transformBridge(owner));
+  snapTransformHistory(engine.tryInject("wasm:bridge"), idx);
 }
 
 /**
