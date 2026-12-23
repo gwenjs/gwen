@@ -99,6 +99,20 @@ test("each listed scan is selected for each path it reads", () => {
   }
 });
 
+test("a source change runs the scans of what it builds", () => {
+  const built = [
+    ["packages/camera-core/tests/bundle-externals.test.ts", "packages/physics2d/src/index.ts"],
+    ["packages/vite/tests/dev-strip.test.ts", "packages/physics3d/src/index.ts"],
+  ];
+  for (const [scan, source] of built) {
+    const reads = SCANS.find(([file]) => file === scan)?.slice(1) ?? [];
+    assert.ok(
+      reads.some((read) => !picomatch || picomatch(read)(source)),
+      `${scan}: ${source}`,
+    );
+  }
+});
+
 test("a test that leaves its package is detected in every path form", () => {
   const at = (source) =>
     escapes(source, "packages/a/tests/x.test.ts", ["packages/a", "packages/dep"]);
