@@ -4,15 +4,16 @@
  *
  * - `features.<name>` in the option: `true` keeps the feature, `false` leaves it out. A use of a
  *   feature set to `false` fails with `VITE:FEATURE_OFF`, in the build and on the dev server.
+ *   A use the scan cannot read does not fail: the build warns and leaves the code out.
  * - Dev server: only the values the option fixes are defined. An absent flag reads as on.
  * - Build: every module of the graph is read, `node_modules` included. A use turns its flag on.
  *   The modules that read a flag wait for the end of the scan, then get the value: the flag
  *   follows what is bundled, not what is under `src/`.
  */
-import { statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import type { Plugin } from "vite";
-import { definesOf, planFeatures, resolveFeatures } from "../features/flags.js";
+import { definesOf, leftOutWarning, planFeatures, resolveFeatures } from "../features/flags.js";
 import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
 import { FeatureGraph } from "../features/graph.js";
 import type { DeclaredRule, FeatureUse, ModuleFeatureInput } from "../features/names.js";
@@ -91,6 +92,23 @@ export function gwenFeaturesPlugin(
         .filter((rule) => rule.module === owner || rule.packages.includes(owner))
         .map((rule) => rule.feature),
     );
+  };
+  /**
+   * `file:line` of the first doubt of the feature in the source of the module: `use.line` is a line
+   * of the compiled text. The file alone when the source cannot be read or does not show the doubt.
+   */
+  const sourceAt = (use: FeatureUse): string => {
+    const id = resolve(root, use.file);
+    try {
+      const source = readFileSync(id, "utf8");
+      const found = featureUsesIn(source, use.file, rulesFor(id), ownerOf(id), ownedBy(id)).find(
+        (one) => one.doubt && one.feature === use.feature,
+      );
+      return found === undefined ? use.file : `${use.file}:${found.line}`;
+    } catch {
+      // A virtual module has no file, and a source the parser refuses has no line.
+      return use.file;
+    }
   };
   const graphs = new Map<string, FeatureGraph>();
   const graphOf = (name: string): FeatureGraph => {
@@ -216,12 +234,17 @@ export function gwenFeaturesPlugin(
       const graph = graphOf(this.environment.name);
       if (error !== undefined) graph.abort();
       else graph.finish((found) => resolveFeatures(plan, found));
-      // One note per flag the scan keeps on only to stay safe.
+      // One message per doubted feature: a note when the flag is on to stay safe, a warning when
+      // the config or a module fixes it to `false`.
       for (const use of graph.doubts()) {
-        if (graph.values.get(use.feature) !== true) continue;
-        this.info(
-          `[gwen:features] "${use.feature}" is in the build to stay safe: ${use.file}:${use.line} has ${use.what}. Set features.${use.feature} in gwen.config.ts to decide.`,
-        );
+        if (graph.values.get(use.feature) === true) {
+          this.info(
+            `[gwen:features] "${use.feature}" is in the build to stay safe: ${use.file}:${use.line} has ${use.what}. Set features.${use.feature} in gwen.config.ts to decide.`,
+          );
+        } else if (error === undefined) {
+          const warning = leftOutWarning(plan, use, sourceAt(use));
+          if (warning !== undefined) this.warn(warning);
+        }
       }
     },
   };
