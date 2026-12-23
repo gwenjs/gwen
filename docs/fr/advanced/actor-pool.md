@@ -270,11 +270,12 @@ Une réutilisation suit quatre règles. Les lignes, la pose et l'échelle 2D son
 3. `onReset` voit la nouvelle pose : celle de `set.at`, sous l'emplacement.
 4. L'échelle locale 2D vaut 1, ou celle de l'emplacement.
 
-Trois exceptions :
+Deux exceptions :
 
 - Un champ sans défaut, sur un composant que `init` n'écrit pas, garde sa dernière valeur.
 - Un composant du prefab retiré pendant la vie précédente reste absent.
-- Sans `set.at` et sans emplacement, la pose reste.
+
+Sans `set.at`, sans `set.at3d` et sans `at` ni `rotation` dans l'emplacement, les nœuds 2D et 3D du slot reviennent à l'origine, sans rotation. L'échelle 3D reste. Une pose posée par la factory ne revient pas : utilisez `set.at` ou `onReset`.
 
 La pose vient de l'emplacement, les autres données d'`init`. Gardez `onReset` pour ce que ni l'un ni l'autre ne fait.
 

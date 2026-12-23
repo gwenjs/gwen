@@ -1,7 +1,7 @@
 /**
  * @file Writes the pose of `set.at3d` as a 3D transform: on a new entity, under the fields of its
  * place, where a node the entity already holds keeps its pose, and on a slot a pool takes again,
- * where it moves. Also the 3D half of `moveTo`. Off with the build flag `__GWEN_POSE3D__`, so a
+ * where it moves, or goes back to the origin with no pose. Also the 3D half of `moveTo`. Off with the build flag `__GWEN_POSE3D__`, so a
  * physics2d build holds no 3D op.
  */
 
@@ -147,6 +147,21 @@ export function movePose3D(
   bridge.transform3dSetPosition(idx, x, y, z);
   bridge.transform3dSetRotation(idx, qx, qy, qz, qw);
   bridge.transform3dSetScale(idx, sx, sy, sz);
+  bridge.transform3dMarkTeleport(idx);
+}
+
+/**
+ * A pool slot taken again with no pose: its 3D node goes to 0,0,0 with the identity quaternion,
+ * marked as a teleport. The local scale stays. No node: none is added. @internal
+ */
+export function resetPose3D(engine: PoseEngine, idx: number): void {
+  if (!POSE3D) return;
+  const owner = engine.tryInject("wasm:bridge");
+  if (owner === undefined) return;
+  const bridge = transform3dBridge(owner);
+  if (bridge.transform3dHas(idx) !== true) return;
+  bridge.transform3dSetPosition(idx, 0, 0, 0);
+  bridge.transform3dSetRotation(idx, 0, 0, 0, 1);
   bridge.transform3dMarkTeleport(idx);
 }
 

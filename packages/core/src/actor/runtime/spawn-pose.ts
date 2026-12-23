@@ -1,8 +1,9 @@
 /**
  * @file Writes the spawn pose of an entity, after its rows and before the actor factory: `set.at3d`
  * of `init` and the place over it through the 3D writer the run holds, else the 2D transform of
- * the place of `placeActor` / `useChildren().add`, else of `set.at`. The build flag `PREFAB_INIT`
- * turns the pose of `init` off, not the place.
+ * the place of `placeActor` / `useChildren().add`, else of `set.at`. A pool reuse with none of
+ * them puts the 2D node at 0,0. The build flag `PREFAB_INIT` turns the pose of `init` off, not the
+ * place.
  */
 
 import type { GwenPluginEngine, SpawnPlace } from "@gwenjs/schema";
@@ -64,6 +65,16 @@ function writeNode(engine: PoseEngine, idx: number, x: number, y: number, rotati
   bridge.setEntityLocalRotation(idx, rotation);
 }
 
+/** A slot taken again with no pose: its 2D node goes to 0,0, unrotated. None is added. */
+function resetNode(engine: PoseEngine, idx: number): void {
+  const owner = engine.tryInject("wasm:bridge");
+  if (owner === undefined) return;
+  const bridge = transformBridge(owner);
+  if (bridge.hasEntityTransform(idx) !== true) return;
+  bridge.setEntityLocalPosition(idx, 0, 0);
+  bridge.setEntityLocalRotation(idx, 0);
+}
+
 /**
  * The closure lives here, not in `writeSpawnPose`: it holds numbers, not the run, which the next
  * spawn reuses.
@@ -73,9 +84,9 @@ function deferNode(engine: PoseEngine, idx: number, x: number, y: number, rotati
 }
 
 /**
- * Write the spawn pose of `id`. Nothing without `place`, `set.at` or `set.at3d`. Inside an open
- * chunk loop a new entity exists only once the loop ends, so the write waits behind its queued
- * create.
+ * Write the spawn pose of `id`. Without `place`, `set.at` or `set.at3d`, a spawn writes nothing
+ * and a reuse puts the 2D node at 0,0. Inside an open chunk loop a new entity exists only once the
+ * loop ends, so the write waits behind its queued create.
  *
  * @param reuse - `id` is a live entity taken again, as a pool does: the write is immediate and a
  *   node it holds moves. The pool then writes the `scale` and the `parent` of `place`.
@@ -107,7 +118,10 @@ export function writeSpawnPose(
     writeNode(engine, entityIndex(id), x, y, place.rotation ?? base?.rotation ?? 0);
     return;
   }
-  if (!PREFAB_INIT || run === null || run.pose !== 2) return;
+  if (!PREFAB_INIT || run === null || run.pose !== 2) {
+    if (reuse) resetNode(engine, entityIndex(id));
+    return;
+  }
   const write = !reuse && isChunkLoopOpen(engine) ? deferNode : writeNode;
   write(engine, entityIndex(id), run.x, run.y, run.rotation);
 }
