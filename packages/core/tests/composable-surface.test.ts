@@ -59,6 +59,9 @@ const EASING_NAMES = [
   "spring",
 ];
 
+/** Exports for plugin authors: a game does not call them, so no `module.ts` lists them. */
+const PLUGIN_AUTHOR_EXPORTS: readonly string[] = ["onFactoryEnd"];
+
 interface Classification {
   /** Function exports that follow the prefix rule. */
   prefixed: readonly string[];
@@ -354,6 +357,16 @@ describe("composable surface", () => {
       outsideAllowedRootRows: difference(rootRows, allowedRootRows),
       missingFromRoot: difference(rootRows, rootExports),
     }).toEqual({ outsideAllowedRootRows: [], missingFromRoot: [] });
+  });
+
+  it("onFactoryEnd has no auto-import row", async () => {
+    const rows = (await autoImportsOf((gwen) => actorModule.setup({}, gwen))).map(
+      (row) => row.name,
+    );
+    expect({
+      exported: functionExports(actor).filter((name) => PLUGIN_AUTHOR_EXPORTS.includes(name)),
+      rows: rows.filter((name) => PLUGIN_AUTHOR_EXPORTS.includes(name)),
+    }).toEqual({ exported: ["onFactoryEnd"], rows: [] });
   });
 
   it("onTransitionExit, useSequence exist and the old names do not", () => {
