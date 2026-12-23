@@ -207,7 +207,7 @@ The factory reads the props as its argument, the values `init` wrote with `useCo
 
 | Field | Value |
 |---|---|
-| `at` | `[x, y]`, or `[x, y, z]` in 3D |
+| `at` | `[x, y]`, or `[x, y, z]` in 3D. `z` needs `set.at3d` in the prefab `init`. On a 2D actor it is ignored, and a dev build warns once |
 | `rotation` | Angle in radians |
 | `scale` | A number, or `[scaleX, scaleY]` |
 | `parent` | An object with an `entityId`. `at` is then relative to the parent |

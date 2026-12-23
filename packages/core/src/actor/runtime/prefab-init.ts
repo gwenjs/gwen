@@ -21,6 +21,7 @@ import { isChunkLoopOpen } from "../../engine/engine-internals";
 import { SpawnErrorCodes } from "../../errors.generated";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { ANONYMOUS, PREFAB_INIT, type AnyPrefab } from "./define-prefab";
+import { warnFlatZ } from "./flat-z-warning";
 import { detachRow, openRow, writeRow, writtenRow, type RunRows } from "./prefab-rows";
 import { writeSpawnPose, type PoseEngine, type SpawnPose } from "./spawn-pose";
 import { pose3DWriter } from "./spawn-pose-3d";
@@ -263,6 +264,10 @@ export function spawnPrefabEntity(
         engine.addComponent(entityId, entry.def, rowFor(engine, run, entry));
       }
       writeSpawnPose(engine, entityId, run, false, place);
+      // `set.at3d` takes the `z` of the place: only a 2D node drops it.
+      if (__GWEN_DEV__ && run?.pose !== 3) {
+        warnFlatZ(engine, actor ?? (prefab.__prefabName__ || ANONYMOUS), place);
+      }
     } catch (error) {
       engine.destroyEntity(entityId);
       throw error;

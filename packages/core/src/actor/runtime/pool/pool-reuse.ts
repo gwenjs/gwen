@@ -12,6 +12,7 @@ import { setEntityDormant } from "../../../engine/engine-internals";
 import { entityIndex } from "../../../types/entity";
 import { SpawnErrorCodes } from "../../../errors.generated";
 import { PREFAB_INIT } from "../define-prefab";
+import { warnFlatZ } from "../flat-z-warning";
 import { initOf, initRow, releaseRun, runInit, type InitRun } from "../prefab-init";
 import { writeSpawnPose, type PoseEngine } from "../spawn-pose";
 import { movePose3D, resetPose3D } from "../spawn-pose-3d";
@@ -107,6 +108,7 @@ export function createPoolReuse<Props, PublicAPI>(
         deep = true;
       } else {
         writeSpawnPose(engine, id, run, true, place);
+        if (__GWEN_DEV__) warnFlatZ(engine, actorName, place);
         const posed = place?.at !== undefined || place?.rotation !== undefined;
         if (!posed && !(PREFAB_INIT && run?.pose === 2)) resetPose3D(engine, idx);
       }
