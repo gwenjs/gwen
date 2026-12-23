@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { extractFences } from "../src/fences.js";
 import { checkFence, checkFences } from "../src/snippets.js";
@@ -44,6 +45,20 @@ function sectionOf(markdown: string, id: string): string {
   const rest = markdown.slice(match?.index ?? 0);
   const next = rest.indexOf("\n## ", 1);
   return next === -1 ? rest : rest.slice(0, next);
+}
+
+/** The names a fence imports, each with its specifier. */
+function namedImports(code: string): { specifier: string; name: string }[] {
+  const source = ts.createSourceFile("fence.ts", code, ts.ScriptTarget.Latest, true);
+  return source.statements.filter(ts.isImportDeclaration).flatMap((statement) => {
+    const bindings = statement.importClause?.namedBindings;
+    const specifier = statement.moduleSpecifier;
+    if (!bindings || !ts.isNamedImports(bindings) || !ts.isStringLiteral(specifier)) return [];
+    return bindings.elements.map((element) => ({
+      specifier: specifier.text,
+      name: (element.propertyName ?? element.name).text,
+    }));
+  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -96,6 +111,29 @@ describe("leaving-core guide", () => {
       code: 'import { defineSystem } from "#gwen/internal";\nexport const x = defineSystem;',
     });
     expect(internal?.message).toContain("#gwen/internal");
+  });
+
+  it("both guide pages type the plugin engine from the schema", () => {
+    for (const file of [EN, FR]) {
+      const markdown = read(file);
+      const fences = extractFences(markdown, file);
+      const imports = fences.flatMap((fence) => namedImports(fence.code));
+      const schema = imports.filter((item) => item.specifier === "@gwenjs/schema");
+      expect(
+        schema.map((item) => item.name),
+        `${file}: a fence imports from the schema`,
+      ).toContain("GwenPluginEngine");
+      const entryEngines = imports.filter(
+        (item) => item.specifier.startsWith("#gwen/") && /^Gwen\w*Engine/.test(item.name),
+      );
+      expect(entryEngines, `${file}: no engine type from an entry`).toEqual([]);
+      expect(checkFences(fences)).toEqual([]);
+      const rule = sectionOf(markdown, "replacements")
+        .split("\n")
+        .find((line) => line.startsWith("1. "));
+      expect(rule, `${file}: rule 1 names the type`).toContain("`GwenPluginEngine`");
+      expect(rule, `${file}: rule 1 names what fits it`).toContain("`useEngine()`");
+    }
   });
 
   it("the vitest config fence of both pages inlines plugin-conformance", () => {
