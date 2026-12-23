@@ -242,15 +242,15 @@ Cause. `spawn()` ou `spawnOnce()` d'une poignée `useActor()`, `acquire()` d'un 
 
 ### CORE:PREFAB_SET_UNKNOWN_COMPONENT {#core-prefab-set-unknown-component}
 
-Cause. `set(Component, patch)` ou `set.row(Component)` dans un `init` de prefab a reçu un composant que le prefab n'a pas. Les types le refusent ; du JavaScript non typé ou un cast atteint la vérification. Au spawn, le message nomme le composant et ceux du prefab, et rien n'est créé. À la réutilisation d'un pool, `init` a écrit un composant que le slot n'a plus, car une vie précédente l'a retiré : le message nomme le premier dans l'ordre du prefab, rien n'est écrit et le slot est gardé. Fix. Ajoutez le composant à la liste du prefab, ou écrivez-le dans la fabrique de l'acteur. Dans un pool, ne retirez pas les composants du prefab d'un acteur du pool, ou écrivez ce composant dans `onReset` après l'avoir rajouté.
+Cause. `set(Component, patch)` ou `set.row(Component)` dans un `init` de prefab a reçu un composant que le prefab n'a pas. Les types le refusent ; du JavaScript non typé ou un cast atteint la vérification. Au spawn, le message nomme le composant et ceux du prefab, et rien n'est créé. À la réutilisation d'un pool, `init` a écrit un composant que le slot n'a plus, car une vie précédente l'a retiré : le message nomme le premier dans l'ordre du prefab, rien n'est écrit et le slot est gardé. Le message nomme le prefab nommé et l'acteur. Fix. Ajoutez le composant à la liste du prefab, ou écrivez-le dans la fabrique de l'acteur. Dans un pool, ne retirez pas les composants du prefab d'un acteur du pool, ou écrivez ce composant dans `onReset` après l'avoir rajouté.
 
 ### CORE:PREFAB_INIT_ASYNC {#core-prefab-init-async}
 
-Cause. Un `init` de prefab a rendu une promesse, ou son `set` a été appelé après le retour d'`init`. `init` tourne avant que l'entité existe et doit être synchrone. Rien n'est créé dans le cas de la promesse. Fix. Déplacez le travail asynchrone dans `onStart`, et écrivez le résultat avec `useComponent`.
+Cause. Un `init` de prefab a rendu une promesse, ou son `set` a été appelé après le retour d'`init`. `init` tourne avant que l'entité existe et doit être synchrone. Rien n'est créé dans le cas de la promesse. Le message nomme le prefab nommé et l'acteur. Fix. Déplacez le travail asynchrone dans `onStart`, et écrivez le résultat avec `useComponent`.
 
 ### CORE:SPAWN_POSE_3D_UNAVAILABLE {#core-spawn-pose-3d-unavailable}
 
-Cause. Un `init` de prefab a appelé `set.at3d(x, y, z)` sur un moteur `physics2d`, qui n'a pas de transform 3D. `init` lève : rien de ce qu'il a posé n'est écrit. Fix. Utilisez `set.at(x, y, rotation)` sur un moteur 2D.
+Cause. Un `init` de prefab a appelé `set.at3d(x, y, z)` sur un moteur `physics2d`, qui n'a pas de transform 3D. `init` lève : rien de ce qu'il a posé n'est écrit. Le message nomme le prefab nommé et l'acteur. Fix. Utilisez `set.at(x, y, rotation)` sur un moteur 2D.
 
 ### CORE:ACTOR_SPAWN_AFTER_SCOPE_END {#core-actor-spawn-after-scope-end}
 

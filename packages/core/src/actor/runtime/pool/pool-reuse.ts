@@ -12,7 +12,7 @@ import { setEntityDormant } from "../../../engine/engine-internals";
 import { entityIndex } from "../../../types/entity";
 import { SpawnErrorCodes } from "../../../errors.generated";
 import { PREFAB_INIT } from "../define-prefab";
-import { initRow, releaseRun, runInit, type InitRun } from "../prefab-init";
+import { initOf, initRow, releaseRun, runInit, type InitRun } from "../prefab-init";
 import { writeSpawnPose, type PoseEngine } from "../spawn-pose";
 import { movePose3D, resetPose3D } from "../spawn-pose-3d";
 import type { ActorDefinition, ActorInstance } from "../types";
@@ -38,7 +38,7 @@ export function createPoolReuse<Props, PublicAPI>(
       if (!engine.isAlive(id)) return;
       throw new GwenError(
         SpawnErrorCodes.PREFAB_SET_UNKNOWN_COMPONENT,
-        `init of "${actorName}" wrote "${slot.def.name}", which this pooled slot no longer has (a previous life removed it).`,
+        `${initOf(actor._prefab, actorName)} wrote "${slot.def.name}", which this pooled slot no longer has (a previous life removed it).`,
         {
           composable: "pool.acquire",
           hint: __GWEN_DEV__

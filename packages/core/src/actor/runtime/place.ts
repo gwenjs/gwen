@@ -330,8 +330,7 @@ export function placePrefab<E extends readonly ComponentDef[], P>(
   const engine = useEngine();
   return _place<void>("placePrefab", (register) => {
     const { props } = options;
-    const name = prefabDef.__prefabName__;
-    const entityId = spawnPrefabEntity(engine, prefabDef, props, name, options);
+    const entityId = spawnPrefabEntity(engine, prefabDef, props, null, options);
     register(entityId);
     const bridge = engine.getPlacementBridge();
 

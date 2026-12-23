@@ -67,14 +67,16 @@ describe("usePrefab spawn runs init and names the prefab", () => {
       });
       const viaPrefab = caught(() => engine.run(() => usePrefab(Bullet).spawn()));
       expect(codeOf(viaPrefab)).toBe("CORE:PREFAB_SET_UNKNOWN_COMPONENT");
-      expect(messageOf(viaPrefab)).toContain('init of "BulletPrefab"');
+      expect(messageOf(viaPrefab)).toContain('init of prefab "BulletPrefab"');
 
       const Shooter = defineActor("prefab-name-shooter", Bullet, () => {});
       await engine.use(Shooter._plugin);
       const viaActor = caught(() => engine.run(() => useActor(Shooter).spawn()));
       expect(codeOf(viaActor)).toBe("CORE:PREFAB_SET_UNKNOWN_COMPONENT");
-      expect(messageOf(viaActor)).toContain('init of "prefab-name-shooter"');
-      expect(messageOf(viaActor)).not.toContain('"BulletPrefab"');
+      expect(messageOf(viaActor)).toContain(
+        'init of prefab "BulletPrefab" (actor "prefab-name-shooter")',
+      );
+      expect(messageOf(viaActor)).toContain('"BulletPrefab"');
     });
   });
 

@@ -20,7 +20,7 @@ import type { EntityId } from "../../engine/engine-api";
 import { isChunkLoopOpen } from "../../engine/engine-internals";
 import { SpawnErrorCodes } from "../../errors.generated";
 import type { ComponentDef } from "../../system/runtime/define-system";
-import { PREFAB_INIT, type AnyPrefab } from "./define-prefab";
+import { ANONYMOUS, PREFAB_INIT, type AnyPrefab } from "./define-prefab";
 import { detachRow, openRow, writeRow, writtenRow, type RunRows } from "./prefab-rows";
 import { writeSpawnPose, type PoseEngine, type SpawnPose } from "./spawn-pose";
 import { pose3DWriter } from "./spawn-pose-3d";
@@ -33,8 +33,8 @@ export interface InitRun extends SpawnPose {
   held: boolean;
   readonly rows: RunRows;
   prefab: AnyPrefab | null;
-  /** Who spawns, for messages: the actor name. */
-  owner: string;
+  /** The actor that spawns, for messages. `null`: `usePrefab` and `placePrefab` have none. */
+  actor: string | null;
   open: boolean;
   readonly set: RuntimeSetter;
 }
@@ -44,8 +44,18 @@ const runs: InitRun[] = [];
 const leases: number[] = [];
 let depth = 0;
 
+/**
+ * The start of an `init` message: the prefab when it has a name, and the actor that spawns it.
+ * Build it only to throw. @internal
+ */
+export function initOf(prefab: AnyPrefab | null, actor: string | null): string {
+  const name = prefab?.__prefabName__ || ANONYMOUS;
+  if (name === ANONYMOUS) return `init of "${actor ?? ANONYMOUS}"`;
+  return `init of prefab "${name}"${actor === null ? "" : ` (actor "${actor}")`}`;
+}
+
 function prefabError(code: string, run: InitRun, what: string, hint: string): GwenError {
-  return new GwenError(code, `init of "${run.owner}" ${what}`, {
+  return new GwenError(code, `${initOf(run.prefab, run.actor)} ${what}`, {
     composable: "definePrefab",
     hint: __GWEN_DEV__ ? hint : undefined,
   });
@@ -148,7 +158,7 @@ function makeRun(): InitRun {
     qw: 1,
     write3d: null,
     prefab: null,
-    owner: "",
+    actor: null,
     open: false,
     set,
   };
@@ -170,7 +180,7 @@ function makeRun(): InitRun {
 export function runInit(
   prefab: AnyPrefab,
   props: unknown,
-  owner: string,
+  actor: string | null,
   engine?: PoseEngine,
 ): InitRun | null {
   if (!PREFAB_INIT || prefab.init === undefined) return null;
@@ -183,7 +193,7 @@ export function runInit(
   run.pose = 0;
   run.write3d = engine === undefined ? null : pose3DWriter(engine);
   run.prefab = prefab;
-  run.owner = owner;
+  run.actor = actor;
   run.open = true;
   depth += 1;
   let returned = false;
@@ -240,10 +250,10 @@ export function spawnPrefabEntity(
   engine: PoseEngine,
   prefab: AnyPrefab,
   props: unknown,
-  owner: string,
+  actor: string | null,
   place?: SpawnPlace,
 ): EntityId {
-  const run = runInit(prefab, props, owner, engine);
+  const run = runInit(prefab, props, actor, engine);
   try {
     // `createEntity` fires `entity:spawn`: a hook that spawns runs at the next depth.
     const entityId = engine.createEntity();
@@ -272,7 +282,7 @@ export function addGainedComponents(
   entityId: EntityId,
   prefab: AnyPrefab,
   props: unknown,
-  owner: string,
+  actor: string,
 ): void {
   let run: InitRun | null | undefined;
   try {
@@ -280,7 +290,7 @@ export function addGainedComponents(
       const entry = uncheckedAt(prefab.components, i);
       if (engine.hasComponent(entityId, entry.def)) continue;
       // `init` runs once, and only when a component was gained.
-      if (run === undefined) run = runInit(prefab, props, owner, engine);
+      if (run === undefined) run = runInit(prefab, props, actor, engine);
       engine.addComponent(entityId, entry.def, rowFor(engine, run, entry));
     }
   } finally {

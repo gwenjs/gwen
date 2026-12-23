@@ -89,9 +89,9 @@ type BasePropsCheck<P, B> = [P] extends [B]
 /** Options of {@link definePrefab}. */
 export interface PrefabOptions<Props, D extends ComponentDef> {
   /**
-   * Names the prefab in error messages: an invalid entry, and the messages of `init` when the
-   * prefab is spawned with `usePrefab` or `placePrefab`. An actor spawn names the actor instead.
-   * `'anonymous'` when absent.
+   * Names the prefab in error messages: an invalid entry, and the messages of `init`, which
+   * also name the actor that spawns it. `'anonymous'` when absent: the messages of `init` then
+   * name the actor only. An empty string is no name in the messages of `init`.
    */
   readonly name?: string;
   /**
@@ -152,8 +152,8 @@ interface BuiltSlot {
   defaults: Record<string, unknown>;
 }
 
-/** The name of a prefab that has no `options.name`. */
-const ANONYMOUS = "anonymous";
+/** The name of a prefab that has no `options.name`. @internal */
+export const ANONYMOUS = "anonymous";
 
 function plainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
