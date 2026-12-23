@@ -167,7 +167,8 @@ it("before the first frame", () =>
 it("2D and 3D under a turned grandparent", async () => {
   for (const frames of [0, 2]) {
     await withEngine(async (handle) => {
-      await handle.advance(frames, STEP);
+      // `advance` starts the engine, even with 0 frames: the first run must not call it.
+      if (frames > 0) await handle.advance(frames, STEP);
       const { log } = await chain(handle, [
         { at: [100, 100] },
         { at: [10, 0], rotation: PI / 2, scale: 2 },
