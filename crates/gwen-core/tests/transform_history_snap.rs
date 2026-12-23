@@ -255,6 +255,94 @@ fn snap_2d_refuses_before_the_first_commit_without_a_node_and_for_a_dead_entity(
     Ok(())
 }
 
+/// The world pose of `index`, as the five floats a factory reads.
+fn world_2d(core: &EngineCore, index: u32) -> [f32; 5] {
+    [
+        core.get_entity_world_x(index),
+        core.get_entity_world_y(index),
+        core.get_entity_world_rotation(index),
+        core.get_entity_world_scale_x(index),
+        core.get_entity_world_scale_y(index),
+    ]
+}
+
+/// `[grand, mid, near, deep, leaf, side]`: a chain of five nodes, and `side`, a second child of
+/// `mid`. No history is committed.
+fn chain_with_no_commit() -> Result<(EngineCore, [u32; 6]), CoreError> {
+    let mut core = EngineCore::new(8)?;
+    let ids = [
+        core.create_entity()?.index(),
+        core.create_entity()?.index(),
+        core.create_entity()?.index(),
+        core.create_entity()?.index(),
+        core.create_entity()?.index(),
+        core.create_entity()?.index(),
+    ];
+    let [grand, mid, near, deep, leaf, side] = ids;
+    core.add_entity_transform(grand, 10.0, 0.0, 0.5, 1.0, 1.0)?;
+    core.add_entity_transform(mid, 3.0, 0.0, 0.25, 1.5, 1.0)?;
+    core.add_entity_transform(near, 2.0, 1.0, 0.1, 1.0, 2.0)?;
+    core.add_entity_transform(deep, 1.0, 0.0, 0.3, 1.0, 1.0)?;
+    core.add_entity_transform(leaf, 1.0, 1.0, 0.2, 1.0, 1.0)?;
+    core.add_entity_transform(side, 4.0, 0.0, 0.0, 1.0, 1.0)?;
+    core.set_entity_parent(mid, grand, false)?;
+    core.set_entity_parent(near, mid, false)?;
+    core.set_entity_parent(deep, near, false)?;
+    core.set_entity_parent(leaf, deep, false)?;
+    core.set_entity_parent(side, mid, false)?;
+    Ok((core, ids))
+}
+
+#[test]
+fn snap_2d_with_no_commit_computes_a_full_update_pose() -> Done {
+    let (mut core, ids) = chain_with_no_commit()?;
+    let (mut twin, _) = chain_with_no_commit()?;
+    let [grand, _, _, deep, _, side] = ids;
+    let chain = |core: &EngineCore| [0, 1, 2, 3, 4].map(|n| world_2d(core, ids[n]));
+
+    // Never updated: the snap alone computes the ancestors, the node and its subtree.
+    twin.update_transforms();
+    assert_eq!(flag(core.transform_history_snap(deep)), 0, "no buffer");
+    assert_eq!(chain(&core), chain(&twin));
+    core.update_transforms();
+    assert_eq!(world_2d(&core, side), world_2d(&twin, side));
+
+    // Updated, then moved at the root: the second child of `mid` follows at the next update.
+    let old_side = world_2d(&core, side);
+    for engine in [&mut core, &mut twin] {
+        engine.set_entity_local_position(grand, 40.0, 7.0);
+        engine.set_entity_local_rotation(grand, 0.9);
+    }
+    twin.update_transforms();
+    assert_eq!(flag(core.transform_history_snap(deep)), 0, "no buffer");
+    assert_eq!(chain(&core), chain(&twin));
+    assert_eq!(world_2d(&core, side), old_side);
+    core.update_transforms();
+    assert_eq!(world_2d(&core, side), world_2d(&twin, side));
+    assert_eq!([0, 1].map(|b| core.transform_history_ptr(b)), [0, 0]);
+
+    // A dead entity and a missing node recompute nothing, so the moved root stays unread.
+    let bare = core.create_entity()?.index();
+    let dead = core.create_entity()?;
+    core.add_entity_transform(dead.index(), 1.0, 0.0, 0.0, 1.0, 1.0)?;
+    core.set_entity_parent(dead.index(), deep, false)?;
+    core.update_transforms();
+    assert_eq!(
+        core.delete_entity(dead.index(), dead.generation()),
+        Ok(true)
+    );
+    core.set_entity_local_position(grand, 100.0, 0.0);
+    let before = chain(&core);
+    assert_eq!(flag(core.transform_history_snap(bare)), 0, "no node");
+    assert_eq!(
+        flag(core.transform_history_snap(dead.index())),
+        0,
+        "dead entity"
+    );
+    assert_eq!(chain(&core), before);
+    Ok(())
+}
+
 #[test]
 fn snap_3d_writes_the_new_pose_into_both_buffers_with_the_teleport_bit() -> Done {
     let mut core = EngineCore::new(4)?;

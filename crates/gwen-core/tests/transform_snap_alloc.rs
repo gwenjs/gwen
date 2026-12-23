@@ -89,6 +89,32 @@ fn snap_of_a_depth_16_child_allocates_nothing_after_the_first_call() -> Result<(
     Ok(())
 }
 
+#[test]
+fn snap_with_no_history_allocates_nothing() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(32)?;
+    let root = core.create_entity()?.index();
+    core.add_entity_transform(root, 1.0, 0.0, 0.0, 1.0, 1.0)?;
+    let mut leaf = root;
+    for _ in 0..16 {
+        let child = core.create_entity()?.index();
+        core.add_entity_transform(child, 1.0, 0.0, 0.0, 1.0, 1.0)?;
+        core.set_entity_parent(child, leaf, false)?;
+        leaf = child;
+    }
+    // The first call grows the scratch to the depth of the tree.
+    core.transform_history_snap(leaf);
+    core.set_entity_local_position(root, 9.0, 0.0);
+    let mut snapped = 1u8;
+    let allocations = allocs_during(|| {
+        snapped = u8::from(core.transform_history_snap(leaf));
+    });
+    // The root at 9 and one unit per link: the node at depth 16 reads 25, with no buffer.
+    assert_eq!(core.get_entity_world_x(leaf), 25.0);
+    assert_eq!(snapped, 0);
+    assert_eq!(allocations, 0);
+    Ok(())
+}
+
 /// `x` of slot `index` in the 3D history buffer at `base`.
 fn history_x_3d(base: usize, index: u32) -> f32 {
     assert_ne!(base, 0, "history buffer is allocated");
