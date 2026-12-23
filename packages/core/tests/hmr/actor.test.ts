@@ -6,6 +6,8 @@ import {
   onStart,
   useEntityId,
 } from "../../src/actor/runtime/define-actor";
+import * as actorEntry from "../../src/actor/index";
+import type { VoidFn } from "../../src/actor/runtime/types";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { defineActorPool } from "../../src/actor/runtime/pool/define-actor-pool";
 import { useActorPool } from "../../src/actor/runtime/pool/use-actor-pool";
@@ -23,6 +25,13 @@ import {
   useQuery,
 } from "../../src/system/runtime/define-system";
 import { useComponent } from "../../src/system/runtime/use-component";
+
+/** Read as optional: a missing export then fails the assertion of a test, not its import. */
+const surface: { onFactoryEnd?: (fn: VoidFn) => void } = actorEntry;
+
+function onFactoryEnd(fn: VoidFn): void {
+  surface.onFactoryEnd?.(fn);
+}
 
 const engines: GwenEngine[] = [];
 
@@ -332,6 +341,115 @@ describe.runIf(__GWEN_DEV__)("hotReplaceActor", () => {
 
     expect(report).toEqual({ status: "applied", kind: "actor", name: "Unit", count: 2 });
     expect(order).toEqual(["setup", "start", "setup", "start"]);
+  });
+
+  it("a swap runs factory end before onStart", async () => {
+    const engine = await boot();
+    const order: string[] = [];
+    const Unit = defineActor("Unit", HpPrefab, () => ({}));
+    const Unit2 = defineActor("Unit", HpPrefab, () => {
+      order.push("setup");
+      onStart(() => {
+        order.push("start");
+      });
+      onFactoryEnd(() => {
+        order.push("factory end");
+      });
+      return {};
+    });
+    await engine.use(Unit._plugin);
+    Unit._plugin.spawn();
+
+    await hotReplaceActor(Unit, Unit2);
+
+    expect(order).toEqual(["setup", "factory end", "start"]);
+  });
+
+  it("a swap runs factory end on a dormant instance", async () => {
+    const engine = await boot();
+    const finished: bigint[] = [];
+    const started: bigint[] = [];
+    const Unit = defineActor("Unit", HpPrefab, () => ({}));
+    const Unit2 = defineActor("Unit", HpPrefab, () => {
+      const id = useEntityId();
+      onFactoryEnd(() => {
+        finished.push(id);
+      });
+      onStart(() => {
+        started.push(id);
+      });
+      return {};
+    });
+    await engine.use(Unit._plugin);
+    const definition = defineActorPool(Unit, { size: 2 });
+    await engine.use(definition.plugin);
+    const pool = engine.run(() => useActorPool(definition));
+    const dormant = pool.acquire();
+    const live = pool.acquire();
+    pool.release(dormant);
+    await engine.advance(0.016);
+
+    await hotReplaceActor(Unit, Unit2);
+
+    expect({ finished, started }).toEqual({ finished: [dormant, live], started: [live] });
+  });
+
+  it("a factory end throw fails the swap", async () => {
+    const engine = await boot();
+    const events: unknown[] = [];
+    engine.errors.on((event) => {
+      events.push([event.error, event.target?.kind, event.target?.entityId]);
+    });
+    const boom = new Error("factory end boom");
+    const later: string[] = [];
+    const Unit = defineActor("Unit", HpPrefab, () => ({}));
+    const Unit2 = defineActor("Unit", HpPrefab, () => {
+      onStart(() => {
+        later.push("onStart");
+      });
+      onFactoryEnd(() => {
+        throw boom;
+      });
+      onFactoryEnd(() => {
+        later.push("factory end");
+      });
+      return {};
+    });
+    await engine.use(Unit._plugin);
+    const id = Unit._plugin.spawn();
+
+    const report = await hotReplaceActor(Unit, Unit2);
+
+    expect({ report, events, later }).toEqual({
+      report: { status: "applied", kind: "actor", name: "Unit", count: 0 },
+      events: [[boom, "actor", id]],
+      later: [],
+    });
+  });
+
+  it("a list left by a failed swap never runs", async () => {
+    const engine = await boot();
+    const ran: string[] = [];
+    const Unit = defineActor("Unit", HpPrefab, () => ({}));
+    const Broken = defineActor("Unit", HpPrefab, () => {
+      onFactoryEnd(() => {
+        ran.push("broken");
+      });
+      throw new Error("factory boom");
+    });
+    const Fixed = defineActor("Unit", HpPrefab, () => {
+      onFactoryEnd(() => {
+        ran.push("fixed");
+      });
+      return {};
+    });
+    await engine.use(Unit._plugin);
+    Unit._plugin.spawn();
+
+    await hotReplaceActor(Unit, Broken);
+    await hotReplaceActor(Broken, Fixed);
+
+    expect(ran).toEqual(["fixed"]);
   });
 
   it("spawnOnce is not duplicated", async () => {
