@@ -372,7 +372,7 @@ it("pool reuse adds a node on the first set.at and keeps it with none", () =>
       ids.add(id);
       await endLife(handle, pool, id);
     }
-    expect([ids.size, nodes]).toEqual([1, ["none", "none", "0,0 r=0", "5,6 r=0", "5,6 r=0"]]);
+    expect([ids.size, nodes]).toEqual([1, ["none", "none", "0,0 r=0", "5,6 r=0", "0,0 r=0"]]);
   }));
 
 it("init throwing on reuse leaves the slot untouched for the next acquire", () =>

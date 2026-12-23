@@ -134,4 +134,34 @@ describe("a reused 2D kinematic body starts still", () => {
     const turned = Math.round((0.7 + 3 / 60) * 100) / 100;
     expect([again === first, pose(physics, again)]).toEqual([true, `300,120 rot=${turned}`]);
   });
+
+  it("poseless reuse restarts a moved body at 0,0", async () => {
+    const { handle, physics } = await openWorld();
+    const life = { move: () => {} };
+    const A = defineActor("pool-reuse-pose-none", definePrefab([Marker]), () => {
+      const t = useTransform();
+      useKinematicBody();
+      life.move = () => {
+        t.setPosition(300, 120);
+        t.rotateTo(0.7);
+      };
+    });
+    await handle.engine.use(A._plugin);
+    const Pool = defineActorPool(A, { size: 1 });
+    await handle.engine.use(Pool.plugin);
+    const pool = handle.engine.run(() => useActorPool(Pool));
+    const first = handle.engine.run(() => pool.acquire());
+    life.move();
+    await handle.advance(4, STEP);
+    const lifeOne = pose(physics, first);
+    pool.release(first);
+    await handle.advance(2, STEP);
+    const again = handle.engine.run(() => pool.acquire());
+    await handle.advance(4, STEP);
+    expect([again === first, lifeOne, pose(physics, again)]).toEqual([
+      true,
+      "300,120 rot=0.7",
+      "0,0 rot=0",
+    ]);
+  });
 });

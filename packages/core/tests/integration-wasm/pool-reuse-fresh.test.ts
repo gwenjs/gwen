@@ -186,9 +186,9 @@ it("a reuse with no init puts the 2D local scale back to 1", () =>
     const Still = defineActor("pool-fresh-no-at", NoAt, placeAndScale);
     const noInit = await childOverTwoLives(handle, Bare, LIFE_1);
     const noAt = await childOverTwoLives(handle, Still, LIFE_1);
-    // No `set.at`: the node stays at the pose of life 1.
-    const kept = { reused: true, before: "40,25", after: "20,15" };
-    expect({ noInit, noAt }).toEqual({ noInit: kept, noAt: kept });
+    // No `set.at`: the node goes back to 0,0.
+    const reset = { reused: true, before: "40,25", after: "10,5" };
+    expect({ noInit, noAt }).toEqual({ noInit: reset, noAt: reset });
   }));
 
 it("a reuse gives the same rows, pose and scale as a fresh spawn", () =>
