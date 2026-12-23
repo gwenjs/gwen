@@ -532,6 +532,9 @@ jobs:
           path: packages/core/wasm/
       - name: Build packages
         run: pnpm build:ts
+      # Tests that read outside their package's dependencies: `ts-plan` may not select them.
+      - name: Repository scans
+        run: node scripts/repo-scans.mjs
       - name: Typecheck
         env:
           FULL: ${{ needs.ts-plan.outputs.full }}
