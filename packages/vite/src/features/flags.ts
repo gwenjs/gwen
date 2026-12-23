@@ -61,15 +61,14 @@ function wayOut(own: { readonly module?: string }, name: string, thing: string):
 export function leftOutWarning(plan: FeaturePlan, use: FeatureUse, at: string): string | undefined {
   const own = plan.fixed.get(use.feature);
   if (own === undefined || own.on) return undefined;
-  const prefabInit = use.feature === "prefabInit";
-  const thing = prefabInit ? "write `init` in the call" : "remove this use";
-  const config = prefabInit
-    ? `${thing}, or remove the flag`
-    : `set \`features.${use.feature}\` to true in \`gwen.config.ts\``;
+  const config =
+    use.feature === "prefabInit"
+      ? "write `init` in the call, or remove the flag"
+      : `set \`features.${use.feature}\` to true in \`gwen.config.ts\``;
   const fix =
     own.module === undefined
       ? `If the code is needed, ${config}.`
-      : wayOut(own, use.feature, thing);
+      : wayOut(own, use.feature, "remove this use");
   return (
     `[gwen:features] "${use.feature}" is false, and the build cannot read one use. ` +
     `At ${at}: ${use.what}. The code of the feature is left out of the build. ${fix}`
