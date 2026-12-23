@@ -76,8 +76,10 @@ export function actorPluginOf(definition: object): GwenPlugin {
  *   `acquire()` when a new id replaces the id stored in that slot, and when a reuse
  *   whose `onReset` or `onEnable` throws is undone.
  * - A reuse runs the prefab `init` with the props of this `acquire()`, resets the rows, patches
- *   them and moves the node to `set.at` under the place of this `acquire()`, all before `onReset`.
- *   An `init` that throws is rethrown: the slot stays as it was and no callback runs. The same
+ *   them and moves the node to `set.at` or `set.at3d` under the place of this `acquire()`, all
+ *   before `onReset`. With no `set.at`, no `set.at3d` and no `at` or `rotation` in the place, the
+ *   2D and 3D nodes go back to the origin, unrotated, and the 3D scale stays. A pose set by the
+ *   factory does not come back. An `init` that throws is rethrown: the slot stays as it was and no callback runs. The same
  *   holds when `init` writes a component a previous life removed:
  *   `CORE:PREFAB_SET_UNKNOWN_COMPONENT`.
  * - A reuse also puts the 2D local scale back to `1,1`, or to the scale of the place, so a scale

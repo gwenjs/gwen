@@ -266,11 +266,12 @@ A reuse follows four rules. The rows, the pose and the 2D scale are then those o
 3. `onReset` sees the new pose: the `set.at` pose, under the place.
 4. The 2D local scale is 1, or the scale of the place.
 
-Three exceptions:
+Two exceptions:
 
 - A field with no default, on a component `init` does not write, keeps its last value.
 - A prefab component removed during the previous life stays absent.
-- Without `set.at` and without a place, the pose stays.
+
+With no `set.at`, no `set.at3d` and no `at` or `rotation` in the place, the 2D and 3D nodes of the slot go back to the origin, unrotated. The 3D scale stays. A pose the factory set itself does not come back: use `set.at` or `onReset`.
 
 The pose comes from the place, the other data from `init`. Keep `onReset` for what neither does.
 

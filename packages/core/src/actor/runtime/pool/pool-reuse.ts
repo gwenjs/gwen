@@ -1,7 +1,7 @@
 /**
  * @file What a pool does to a slot it takes again: `init` with the props of this acquire, the rows,
- * the pose of `set.at` or `set.at3d` under the place of this acquire, and the undo of a reuse whose
- * callbacks threw.
+ * the pose of `set.at` or `set.at3d` under the place of this acquire, or the origin with no pose,
+ * and the undo of a reuse whose callbacks threw.
  */
 
 import { GwenError, type SpawnPlace } from "@gwenjs/schema";
@@ -14,7 +14,7 @@ import { SpawnErrorCodes } from "../../../errors.generated";
 import { PREFAB_INIT } from "../define-prefab";
 import { initRow, releaseRun, runInit, type InitRun } from "../prefab-init";
 import { writeSpawnPose, type PoseEngine } from "../spawn-pose";
-import { movePose3D } from "../spawn-pose-3d";
+import { movePose3D, resetPose3D } from "../spawn-pose-3d";
 import type { ActorDefinition, ActorInstance } from "../types";
 import { freshenReuseNode } from "./reuse-node";
 import { createReuseParents } from "./reuse-parent";
@@ -77,7 +77,9 @@ export function createPoolReuse<Props, PublicAPI>(
 
   /**
    * Resets the rows, patches what `init` set, wakes the slot and writes the pose of `set.at` or
-   * `set.at3d` under `place` and its parent, then releases `run`. False when the entity is gone.
+   * `set.at3d` under `place` and its parent, then releases `run`. With no `set.at`, no `set.at3d`
+   * and no `at` or `rotation` in `place`, the nodes go to the origin, unrotated. False when the
+   * entity is gone.
    */
   function write(
     engine: PoseEngine,
@@ -103,7 +105,11 @@ export function createPoolReuse<Props, PublicAPI>(
         movePose3D(engine, idx, run, place);
         scale = undefined;
         deep = true;
-      } else writeSpawnPose(engine, id, run, true, place);
+      } else {
+        writeSpawnPose(engine, id, run, true, place);
+        const posed = place?.at !== undefined || place?.rotation !== undefined;
+        if (!posed && !(PREFAB_INIT && run?.pose === 2)) resetPose3D(engine, idx);
+      }
       parents.write(engine, id, place?.parent?.entityId, deep);
       // `onReset` reads the new pose, and the scale of the place or 1.
       freshenReuseNode(engine.tryInject("wasm:bridge"), idx, scale);
