@@ -49,7 +49,7 @@ Une erreur codée en production quand un flag est désactivé coûte +241 gzip.
 ## Les trois règles
 
 1. Un usage douteux active le flag, avec une note de build. La note donne le fichier, la ligne et la raison.
-2. `features.x: false` avec un usage est une erreur de build avec le fichier et la ligne : `VITE:FEATURE_OFF`. Elle se déclenche en dev et en build.
+2. `features.x: false` avec un usage est une erreur de build avec le fichier et la ligne : `VITE:FEATURE_OFF`. Elle se déclenche en dev et en build. Sous `false`, un usage illisible par le build donne un avertissement avec fichier et ligne : le code est retiré, le build passe.
 3. Un chemin désactivé atteint à l'exécution lève en dev et en prod : `CORE:FEATURE_DISABLED`.
 
 Une option ne compte que comme troisième argument d'un appel qui se résout en `defineScene`. Un simple nom de propriété n'est jamais un usage.

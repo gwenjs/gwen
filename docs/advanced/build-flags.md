@@ -49,7 +49,7 @@ A coded error in production when a flag is off costs +241 gzip.
 ## The three rules
 
 1. A doubtful use turns the flag on, with a build note. The note gives the file, the line and the reason.
-2. `features.x: false` with a use is a build error with the file and line: `VITE:FEATURE_OFF`. It fires in dev and in build.
+2. `features.x: false` with a use is a build error with the file and line: `VITE:FEATURE_OFF`. It fires in dev and in build. Under `false`, a use the build cannot read is a warning with file and line: the code is left out, the build passes.
 3. A disabled path reached at run time throws in dev and in prod: `CORE:FEATURE_DISABLED`.
 
 An option counts only as the third argument of a call that resolves to `defineScene`. A bare property name is never a use.

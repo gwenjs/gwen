@@ -54,6 +54,28 @@ function wayOut(own: { readonly module?: string }, name: string, thing: string):
   return `Change the module option that turns "${name}" off in "${own.module}", or ${thing}.`;
 }
 
+/**
+ * The build warning for a use the scan only doubts, of a feature fixed `false`: the build passes
+ * and leaves its code out. `at` is `file:line`, or the file alone. `undefined` when not `false`.
+ */
+export function leftOutWarning(plan: FeaturePlan, use: FeatureUse, at: string): string | undefined {
+  const own = plan.fixed.get(use.feature);
+  if (own === undefined || own.on) return undefined;
+  const prefabInit = use.feature === "prefabInit";
+  const thing = prefabInit ? "write `init` in the call" : "remove this use";
+  const config = prefabInit
+    ? `${thing}, or remove the flag`
+    : `set \`features.${use.feature}\` to true in \`gwen.config.ts\``;
+  const fix =
+    own.module === undefined
+      ? `If the code is needed, ${config}.`
+      : wayOut(own, use.feature, thing);
+  return (
+    `[gwen:features] "${use.feature}" is false, and the build cannot read one use. ` +
+    `At ${at}: ${use.what}. The code of the feature is left out of the build. ${fix}`
+  );
+}
+
 /** A feature the config sets to `false` while `source`, which it follows, is on. */
 function sourceOn(
   own: { readonly why: string; readonly module?: string },
@@ -168,8 +190,9 @@ export function planFeatures(
 /**
  * The value of every feature. `uses` are the uses of the modules of the build; `undefined`
  * (before the scan, and in dev) gives only the values that are already certain.
- * Throws `VITE:FEATURE_OFF` for a use of a feature the config sets to `false` (a use the scan only
- * doubts is ignored), and for a feature that needs a `false` one.
+ * Throws `VITE:FEATURE_OFF` for a use of a feature the config sets to `false`, and for a feature
+ * that needs a `false` one. A use the scan only doubts does not fail: `gwen:features` warns at the
+ * end of the build (see {@link leftOutWarning}).
  */
 export function resolveFeatures(
   plan: FeaturePlan,
