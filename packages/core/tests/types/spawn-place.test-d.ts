@@ -189,3 +189,13 @@ it("annotated definition: the factory return takes its type", () => {
   }));
   expectTypeOf([unnamed, named]).toEqualTypeOf<ActorDefinition<void, Api>[]>();
 });
+
+it("two type arguments: they stay Props, then PublicAPI", () => {
+  type Loose = ReturnType<typeof JSON.parse>;
+  const loose = defineActor<{ hp: number }, Loose>(Plain, (p: { hp: number }) => p);
+  const named = defineActor<void, Loose>("p3f-two-args", Plain, () => ({ a: 1 }));
+  const maker = defineActor<void, () => void>(Plain, () => () => {});
+  expectTypeOf(loose).toEqualTypeOf<ActorDefinition<{ hp: number }, Loose>>();
+  expectTypeOf(named).toEqualTypeOf<ActorDefinition<void, Loose>>();
+  expectTypeOf(maker).toEqualTypeOf<ActorDefinition<void, () => void>>();
+});
