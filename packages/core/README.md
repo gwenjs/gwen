@@ -349,7 +349,7 @@ Types: `ChunkColumns`, `ComponentDef`, `ComponentHandle`, `ComponentLookup`, `Di
 
 Values: `PoolExhaustedError`, `defineActor`, `defineActorPool`, `defineLayout`, `definePrefab`, `onDestroy`, `onDisable`, `onEnable`, `onRelease`, `onReset`, `onStart`, `placeActor`, `placeGroup`, `placePrefab`, `tryUseEntityId`, `useActor`, `useActorPool`, `useActorQuery`, `useChildren`, `useEntityId`, `useLayout`, `usePrefab`, `useTransform`, `useTransform3D`, `watchActorLeaks`
 
-Types: `ActorDefinition`, `ActorHandle`, `ActorInstance`, `ActorPlugin`, `ActorPool`, `ActorPoolDefinition`, `ChildrenHandle`, `CustomScope`, `LayoutDefinition`, `LayoutHandle`, `PlaceHandle`, `PoolHooks`, `PoolOptions`, `PoolStats`, `PrefabDefinition`, `PrefabEntries`, `PrefabHandle`, `PrefabInit`, `PrefabOptions`, `PrefabSetter`, `RenderFn`, `ScopeEndReason`, `SpawnAfterScopeEndDetail`, `SpawnPlace`, `Transform3DHandle`, `TransformHandle`, `UpdateFn`, `UseLayoutOptions`, `VoidFn`, `WatchActorLeaksOptions`
+Types: `ActorDefinition`, `ActorHandle`, `ActorInstance`, `ActorPlugin`, `ActorPool`, `ActorPoolDefinition`, `ChildrenHandle`, `CustomScope`, `LayoutDefinition`, `LayoutHandle`, `PlaceHandle`, `PoolHooks`, `PoolOptions`, `PoolStats`, `PrefabDefinition`, `PrefabEntries`, `PrefabHandle`, `PrefabInit`, `PrefabOptions`, `PrefabSetter`, `RenderFn`, `ScopeEndReason`, `SpawnAfterScopeEndDetail`, `SpawnArgs`, `SpawnPlace`, `Transform3DHandle`, `TransformHandle`, `UpdateFn`, `UseLayoutOptions`, `VoidFn`, `WatchActorLeaksOptions`
 
 <!-- readme-exports:end -->
 

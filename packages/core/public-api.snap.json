@@ -191,6 +191,7 @@
       "RenderFn",
       "ScopeEndReason",
       "SpawnAfterScopeEndDetail",
+      "SpawnArgs",
       "SpawnPlace",
       "Transform3DHandle",
       "TransformHandle",

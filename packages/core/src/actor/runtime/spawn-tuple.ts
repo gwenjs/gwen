@@ -5,30 +5,6 @@ import { _applyTransformOpts } from "./place-write";
 import type { PoseEngine } from "./spawn-pose";
 import type { ActorDefinition, ActorPlugin } from "./types";
 
-/** The props of an `init` that declares none. */
-export type Bare = {} | null | undefined;
-
-/** True for `Bare`, false for `unknown`: both take every value, only `Bare` distributes. */
-export type IsBare<P> = unknown extends P
-  ? 1 extends (P extends null ? 1 : 2)
-    ? true
-    : false
-  : false;
-
-/**
- * The arguments of a handle `spawn`: the props of `P`, then an optional place. A lone place is
- * accepted only where `P` takes no props.
- */
-export type SpawnArgs<P> = 0 extends 1 & P
-  ? [props?: P, place?: SpawnPlace]
-  : [P] extends [void]
-    ? [place?: SpawnPlace]
-    : IsBare<P> extends true
-      ? [props?: undefined, place?: SpawnPlace]
-      : undefined extends P
-        ? [props?: P, place?: SpawnPlace]
-        : [props: P, place?: SpawnPlace];
-
 /** The fields of `SpawnPlace`: the compiler refuses a missing one and an extra one. */
 const PLACE_KEYS = { at: true, rotation: true, scale: true, parent: true } satisfies Record<
   keyof SpawnPlace,

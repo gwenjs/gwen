@@ -9,7 +9,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const FILES = ["prefab-types.ts", "define-prefab.ts"] as const;
+const FILES = ["define-prefab.ts"] as const;
 const CONTRACT = ["PrefabSetter", "PrefabInit", "PrefabDefinition", "PrefabEntries"] as const;
 
 function declared(file: string): string[] {

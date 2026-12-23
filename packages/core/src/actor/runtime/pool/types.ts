@@ -1,7 +1,7 @@
 import type { Hookable } from "hookable";
 import type { EntityId } from "../../../engine/engine-api";
 import type { GwenPlugin } from "../../../engine/engine-types";
-import type { SpawnArgs } from "../spawn-tuple";
+import type { SpawnArgs } from "@gwenjs/schema";
 
 /**
  * Options accepted by `defineActorPool()`.

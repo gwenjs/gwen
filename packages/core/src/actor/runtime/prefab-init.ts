@@ -6,7 +6,12 @@
  * Every entry point returns at once when the build flag `PREFAB_INIT` is off.
  */
 
-import { GwenError, type InferComponent, type SpawnPlace } from "@gwenjs/schema";
+import {
+  GwenError,
+  type InferComponent,
+  type RuntimeSetter,
+  type SpawnPlace,
+} from "@gwenjs/schema";
 import { uncheckedAt } from "@gwenjs/kit";
 
 import type { EntityId } from "../../engine/engine-api";
@@ -15,7 +20,6 @@ import { SpawnErrorCodes } from "../../errors.generated";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { PREFAB_INIT, type AnyPrefab } from "./define-prefab";
 import { detachRow, openRow, writeRow, writtenRow, type RunRows } from "./prefab-rows";
-import type { RuntimeSetter } from "./prefab-types";
 import { writeSpawnPose, type PoseEngine, type SpawnPose } from "./spawn-pose";
 import { pose3DWriter } from "./spawn-pose-3d";
 

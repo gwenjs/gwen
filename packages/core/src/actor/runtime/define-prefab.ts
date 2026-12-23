@@ -19,14 +19,13 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
-import type { PrefabDefinition, PrefabEntries, PrefabInit } from "@gwenjs/schema";
+import type { Bare, IsBare, PrefabDefinition, PrefabEntries, PrefabInit } from "@gwenjs/schema";
 
 import { isComponentDefinition } from "../../core/component-type-normalizer";
 import { CoreErrorCodes } from "../../errors.generated";
 import { isRecord } from "../../utils/guards";
 import type { InferComponent } from "../../schema";
 import type { ComponentDef } from "../../system/runtime/define-system";
-import type { Bare, IsBare } from "./spawn-tuple";
 
 /** The build flag of `init` (undefined in tests and plain Node: on). Off: no prefab of the build has one. */
 export const PREFAB_INIT: boolean =

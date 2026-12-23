@@ -1,6 +1,7 @@
 /**
- * @file The prefab spawn contract: what a prefab holds, how its `init` writes the spawn values, and
- * where a spawn is placed. Types only, no runtime code. `@gwenjs/core/actor` re-exports them.
+ * @file The prefab spawn contract: what a prefab holds, how its `init` writes the spawn values, what
+ * a spawn takes and where it is placed. Types only, no runtime code. `@gwenjs/core/actor`
+ * re-exports the public ones.
  */
 
 import type { ComponentDef, InferComponent } from "./component-types";
@@ -16,9 +17,9 @@ type NotInPrefab<C> =
 
 /**
  * The setter as the runtime builds it: a component, or the message string the type of `set` gives
- * a component the prefab does not hold. Every `PrefabSetter` is satisfied by it.
+ * a component the prefab does not hold. Every `PrefabSetter` is satisfied by it. @internal
  */
-type RuntimeSetter = ((def: ComponentDef | string, patch: object) => void) & {
+export type RuntimeSetter = ((def: ComponentDef | string, patch: object) => void) & {
   row: PrefabSetter<ComponentDef>["row"];
   at(x: number, y: number, rotation?: number): void;
   at3d(x: number, y: number, z: number, rotation?: Rotation3D): void;
@@ -104,3 +105,27 @@ export interface SpawnPlace {
   /** Parent entity — this entity's position is relative to the parent's world transform. In 3D, it needs a 3D transform. */
   parent?: SpawnParent;
 }
+
+/** The props of an `init` that declares none. @internal */
+export type Bare = {} | null | undefined;
+
+/** True for `Bare`, false for `unknown`: both take every value, only `Bare` distributes. @internal */
+export type IsBare<P> = unknown extends P
+  ? 1 extends (P extends null ? 1 : 2)
+    ? true
+    : false
+  : false;
+
+/**
+ * The arguments of a handle `spawn`: the props of `P`, then an optional place. A lone place is
+ * accepted only where `P` takes no props.
+ */
+export type SpawnArgs<P> = 0 extends 1 & P
+  ? [props?: P, place?: SpawnPlace]
+  : [P] extends [void]
+    ? [place?: SpawnPlace]
+    : IsBare<P> extends true
+      ? [props?: undefined, place?: SpawnPlace]
+      : undefined extends P
+        ? [props?: P, place?: SpawnPlace]
+        : [props: P, place?: SpawnPlace];

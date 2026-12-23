@@ -45,7 +45,7 @@ export type { TransformHandle } from "./runtime/use-transform";
 export type { Transform3DHandle } from "./runtime/use-transform3d";
 export type { WatchActorLeaksOptions } from "./runtime/watch-actor-leaks";
 export type { PrefabDefinition, PrefabEntries, PrefabOptions } from "./runtime/define-prefab";
-export type { PrefabInit, PrefabSetter, SpawnPlace } from "@gwenjs/schema";
+export type { PrefabInit, PrefabSetter, SpawnArgs, SpawnPlace } from "@gwenjs/schema";
 export type {
   ActorDefinition,
   ActorInstance,

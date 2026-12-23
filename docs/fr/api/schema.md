@@ -401,5 +401,5 @@ Un plugin nomme ses contrats du moteur et ses types de requête depuis `@gwenjs/
 | erreur | `CoreErrorCodes`, `GwenPluginNotFoundError`, `GwenConfigError` |
 | moteur des plugins | `GwenPluginEngine`, `PluginHookBus`, `EngineLocal` |
 | surface wasm | `WasmEntityId`, `WasmEngineBase`, `WasmSurfaceSpec`, `WasmSurfaceHandle` |
-| spawn de prefab | `PrefabDefinition`, `PrefabEntries`, `PrefabInit`, `PrefabSetter`, `SpawnPlace`, `SpawnParent` |
+| spawn de prefab | `PrefabDefinition`, `PrefabEntries`, `PrefabInit`, `PrefabSetter`, `SpawnArgs`, `SpawnPlace`, `SpawnParent` |
 
