@@ -14,6 +14,7 @@ export const SCANS = [
   ["packages/app/tests/config-layering.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/app/tests/default-modules-docs.test.ts", "docs/api/app.md", "docs/fr/api/app.md", "packages/physics2d/src/**", "packages/physics3d/src/**"],
   ["packages/app/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
+  ["packages/camera-core/tests/bundle-externals.test.ts", "packages/*/src/**"],
   ["packages/camera-core/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/core/tests/actor/define-prefab.test.ts", "docs/api/core.md", "docs/fr/api/core.md", "packages/plugin-conformance/src/**"],
   ["packages/core/tests/actor/spawn-args-schema.test.ts", "packages/*/src/**"],
@@ -78,6 +79,7 @@ export const SCANS = [
   ["packages/schema/tests/query-types-migration.test.ts", "docs/api/schema.md", "docs/fr/api/schema.md"],
   ["packages/schema/tests/removed-exports.test.ts", "packages/**"],
   ["packages/schema/tests/wasm-surface-source.test.ts", "packages/core/src/**"],
+  ["packages/vite/tests/dev-strip.test.ts", "packages/*/package.json", "packages/physics3d/src/**"],
   ["packages/vite/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/vite/tests/hot-path/hoist-allow-list-layout.test.ts", "architecture/baseline.json", "docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"],
   ["packages/vite/tests/neighbour-guide-vitest.test.ts", "docs/kit/leaving-core.md"],
@@ -94,7 +96,6 @@ export const SCANS = [
 /** @type {readonly (readonly [string, string])[]} A file or a folder (`/` at the end), then why it is not a scan. */
 export const EXEMPT = [
   ["packages/docs-check/", "its own job `docs-check` runs it on each code change"],
-  ["packages/camera-core/tests/bundle-externals.test.ts", "reads only built dist outside its dependencies"],
   ["packages/core/tests/abi-generator.test.ts", "outside it reads only `crates/`, which selects core and its dependents, and `root` paths"],
   ["packages/core/tests/actor/define-actor-layout.test.ts", "outside it reads only paths of the `root` filter, which runs every package"],
   ["packages/core/tests/bridge/bridge-folder.test.ts", "outside it reads only paths of the `root` filter, which runs every package"],
@@ -111,7 +112,7 @@ export const EXEMPT = [
   ["packages/integration/tests/camera-clock-feature.test.ts", "climbs to `packages/`, reads only its dependencies"],
   ["packages/integration/tests/camera-sleep-bundle.test.ts", "imports the shared vitest aliases, a config"],
   ["packages/integration/tests/integration-wasm/plugin-shape.test.ts", "real-WASM suite, excluded from the default config: `test:wasm` runs it"],
-  ["packages/physics2d/bench/bundle-size.test.ts", "reads only built dist outside its dependencies"],
+  ["packages/physics2d/bench/bundle-size.test.ts", "reads only its own built dist"],
   ["packages/physics2d/bench/solver.test.ts", "outside it reads only `crates/`, which selects core and its dependents, and `root` paths"],
   ["packages/physics3d/bench/bench-ci.test.ts", "outside it reads only paths of the `root` filter, which runs every package"],
   ["packages/physics3d/tests/typecheck-gate.test.ts", "outside it reads only paths of the `root` filter, which runs every package"],
@@ -127,7 +128,6 @@ export const EXEMPT = [
   ["packages/vite/tests/bundle-scene-hot.test.ts", "bundle suite, excluded from the default config: `test:bundle` runs it"],
   ["packages/vite/tests/bundle-scene-lean.test.ts", "bundle suite, excluded from the default config: `test:bundle` runs it"],
   ["packages/vite/tests/bundle-size.test.ts", "bundle suite, excluded from the default config: `test:bundle` runs it"],
-  ["packages/vite/tests/dev-strip.test.ts", "reads only built dist outside its dependencies"],
   ["packages/vite/tests/gwen-debug-option.test.ts", "climbs to `packages/`, reads only its dependencies"],
   ["packages/vite/tests/renderer-scenes-flag.test.ts", "imports the shared vitest aliases, a config"],
   ["packages/vite/tests/virtual-types.test.ts", "outside it reads only paths of the `root` filter, which runs every package"],
@@ -346,8 +346,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   else {
     const root = first ?? join(dirname(fileURLToPath(import.meta.url)), "..");
     const list = rest[0] ? JSON.parse(readFileSync(rest[0], "utf8")) : SCANS;
-    const tests = list.map(([test]) => test);
-    ok = runAll(root, tests);
+    ok = runAll(root, list.map(([test]) => test));
   }
   // vitest sets `exitCode` for what no module reports.
   process.exit(ok ? (process.exitCode ?? 0) : 1);

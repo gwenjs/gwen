@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
-import { realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -106,10 +105,7 @@ test("a source change runs the scans of what it builds", () => {
   ];
   for (const [scan, source] of built) {
     const reads = SCANS.find(([file]) => file === scan)?.slice(1) ?? [];
-    assert.ok(
-      reads.some((read) => !picomatch || picomatch(read)(source)),
-      `${scan}: ${source}`,
-    );
+    assert.ok(reads.some((read) => !picomatch || picomatch(read)(source)), `${scan}: ${source}`);
   }
 });
 
