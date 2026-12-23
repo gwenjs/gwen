@@ -4,6 +4,7 @@ import { expectTypeOf, it } from "vitest";
 import { defineComponent, Types } from "../../src/schema";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { defineActor } from "../../src/actor/runtime/define-actor";
+import type { ActorDefinition } from "../../src/actor/runtime/types";
 import { useActor, usePrefab, type ActorHandle } from "../../src/actor/runtime/use-actor";
 import { defineActorPool } from "../../src/actor/runtime/pool/define-actor-pool";
 import { useActorPool } from "../../src/actor/runtime/pool/use-actor-pool";
@@ -167,4 +168,24 @@ it("default value: a lone place is refused", () => {
   expectTypeOf<[Takes<typeof gun, Lone>, Takes<typeof named, Lone>]>().toEqualTypeOf<
     [false, false]
   >();
+});
+
+it("annotated definition: the factory return takes its type", () => {
+  interface Api {
+    kind: "a" | "b";
+    go(n: number): void;
+  }
+  const unnamed: ActorDefinition<void, Api> = defineActor(Plain, () => ({
+    kind: "a",
+    go(n) {
+      n.toFixed();
+    },
+  }));
+  const named: ActorDefinition<void, Api> = defineActor("p3f-annotated", Plain, () => ({
+    kind: "a",
+    go(n) {
+      n.toFixed();
+    },
+  }));
+  expectTypeOf([unnamed, named]).toEqualTypeOf<ActorDefinition<void, Api>[]>();
 });
