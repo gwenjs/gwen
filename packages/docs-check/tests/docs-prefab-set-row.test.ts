@@ -132,18 +132,18 @@ it("set.row guide: defaults, in place, mixes with set, many spawns", () => {
   });
 });
 
-it("set.row guide: never keep set or a row after init", () => {
+it("set.row guide: dev checks a kept set", () => {
   expectSentences(GUIDE, {
     en: [
       "Never keep `set` or a row after `init` returns.",
-      "A kept `set` called after `init`, or in the `init` of the next spawn, throws [`CORE:PREFAB_INIT_ASYNC`](/api/errors#core-prefab-init-async).",
-      "In the `init` of a spawn two or more later, it may write with no error.",
+      "In a dev build the check is complete: once `init` has returned, a kept `set` always throws [`CORE:PREFAB_INIT_ASYNC`](/api/errors#core-prefab-init-async), also in the `init` of a later spawn.",
+      "In production, it may still write with no error in the `init` of a spawn two or more later.",
       "A row written late is not detected.",
     ],
     fr: [
       "Ne gardez jamais `set` ni une ligne après le retour d'`init`.",
-      "Un `set` gardé, appelé après `init` ou dans l'`init` du spawn suivant, lève [`CORE:PREFAB_INIT_ASYNC`](/fr/api/errors#core-prefab-init-async).",
-      "Dans l'`init` d'un spawn situé deux spawns ou plus après, il peut écrire sans erreur.",
+      "Dans un build de développement, le contrôle est complet : après le retour d'`init`, un `set` gardé lève toujours [`CORE:PREFAB_INIT_ASYNC`](/fr/api/errors#core-prefab-init-async), aussi dans l'`init` d'un spawn suivant.",
+      "En production, il peut encore écrire sans erreur dans l'`init` d'un spawn situé deux spawns ou plus après.",
       "Une ligne écrite en retard n'est pas détectée.",
     ],
   });
@@ -199,6 +199,19 @@ it("actor pool page: states the measured bound of set.row", () => {
       "Avec `set.row`, un acteur réutilisé n'ajoute aucun octet.",
       "Un littéral de patch dans `init` (`set(Position, { x: p.x })`) alloue pour chaque acteur.",
       "La frame du moteur alloue encore une petite quantité fixe, avec ou sans pool.",
+    ],
+  });
+});
+
+it("actor pool page: production init gate", () => {
+  expectSentences(POOL, {
+    en: [
+      "The gate measures the two `init` rows, `set.row` and the patch, on a production build.",
+      "A dev build allocates for each `init`.",
+    ],
+    fr: [
+      "Le contrôle mesure les deux lignes d'`init`, `set.row` et le patch, sur un build de production.",
+      "Un build de développement alloue pour chaque `init`.",
     ],
   });
 });
