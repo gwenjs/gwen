@@ -179,10 +179,12 @@ export default () => appendFileSync(new URL("log", import.meta.url), "start\\n")
   return { pkg, run };
 }
 
-const passing = (mark) => `import { appendFileSync } from "node:fs";
-import { test } from "vitest";
+// A fixture line that starts with this import would make verify-red run this file with vitest.
+const VITEST = 'import { test } from "vitest";';
+const passing = (mark) => `${VITEST}
+import { appendFileSync } from "node:fs";
 test("passes", () => appendFileSync("log", "${mark}\\n"));`;
-const failing = `import { test } from "vitest";
+const failing = `${VITEST}
 test("fails", () => {
   throw new Error("boom in a listed file");
 });`;
@@ -219,7 +221,7 @@ test("the runner exits non-zero on a listed file with no test", (t) => {
     "tests/a.test.ts": passing("a"),
     "tests/none.test.ts": "export {};",
     "tests/excluded.test.ts": passing("excluded"),
-    "tests/skipped.test.ts": `import { test } from "vitest";\ntest.skip("skipped", () => {});`,
+    "tests/skipped.test.ts": `${VITEST}\ntest.skip("skipped", () => {});`,
   });
   for (const name of ["none", "excluded", "skipped"]) {
     const { status, output } = run(["tests/a.test.ts", `tests/${name}.test.ts`]);
