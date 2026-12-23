@@ -6,6 +6,7 @@ import { actorTablesFor } from "../../actor/runtime/actor-context.js";
 import { layoutAmbient } from "../../actor/runtime/layout-ambient.js";
 import { SCENE_REGISTRAR_KEY } from "../../actor/runtime/scene-registrar-key.js";
 import type { GwenPlugin } from "../../engine/engine-types.js";
+import { entityIndex } from "../../types/entity.js";
 import type { EntityId } from "../../types/entity.js";
 import { unwrapEngine, useEngine } from "../../engine/engine-local.js";
 import { onEnter, onExit } from "../runtime/scene-context.js";
@@ -64,8 +65,8 @@ interface Zone {
   pinned: boolean;
   /** The `pin()` calls that wait for `active`. */
   waiters: Waiter[];
-  /** Entities created while the setup ran, destroyed with the zone. */
-  made: EntityId[];
+  /** Entities created while the setup ran, destroyed with the zone, each with its pool life then. */
+  made: (readonly [id: EntityId, life: number])[];
 }
 
 /** Squared distance from `focus` to the zone: its own `distance` when it has one (below 0 counts as 0; NaN is far). */
@@ -94,7 +95,9 @@ const zoneError = (code: string, message: string): GwenError =>
  * `CORE:ZONE_UNLOAD_FAILED` and the next still runs. `pin()` keeps a zone loaded whatever the
  * distance and resolves when it is `active`; `settled()` resolves when no zone is loading.
  * What a setup makes dies with the zone: the entities it creates, and the actors it uses, which
- * are installed on the engine when the setup runs.
+ * are installed on the engine when the setup runs. An unload gives a pooled actor back to its pool
+ * only while the zone still holds it: one released during the life of the zone is no longer the
+ * zone's, and an actor acquired later on the same slot stays.
  *
  * @throws {GwenContextError} `CORE:OUTSIDE_SCENE_CONTEXT` outside a scene factory.
  * @throws {GwenError} `CORE:ZONE_OPTIONS` for a bad option or a zone listed twice, and
@@ -196,6 +199,9 @@ export function useZones(
       report(zone, ZoneErrorCodes.HOOK_FAILED, error),
     );
   }
+  /** Which pool life the slot of `id` is in. It stays 0 for an entity no pool holds. */
+  const poolLife = (id: EntityId): number =>
+    actorTablesFor(engine).poolLives?.[entityIndex(id)] ?? 0;
   const settle = (zone: Zone, error: unknown): void => {
     for (const waiter of zone.waiters.splice(0)) waiter.reject(error);
   };
@@ -214,8 +220,9 @@ export function useZones(
     zone.scope = null;
     // A pooled actor goes back to its pool, so a reload reuses it and `stats()` stays true.
     const pooled = actorTablesFor(engine).poolRelease;
-    for (const id of zone.made.splice(0)) {
-      if (!engine.isAlive(id)) continue;
+    for (const [id, life] of zone.made.splice(0)) {
+      // An actor its pool took back since then is not the zone's: the slot may serve someone else.
+      if (!engine.isAlive(id) || poolLife(id) !== life) continue;
       const giveBack = pooled.get(id);
       if (giveBack === undefined) {
         engine.destroyEntity(id);
@@ -282,10 +289,11 @@ export function useZones(
         });
       },
     });
-    const stopMaking = engine.hooks.hook("entity:spawn", (id) => void zone.made.push(id));
+    const make = (id: EntityId): void => void zone.made.push([id, poolLife(id)]);
+    const stopMaking = engine.hooks.hook("entity:spawn", make);
     // A pool reuse spawns nothing: the actor it wakes is the zone's too. The hook gives the raw id.
     const stopWaking = engine.hooks.hook("actor:enable", (raw) => {
-      zone.made.push(createEntityId(Number(raw & 0xffffffffn), Number(raw >> 32n)));
+      make(createEntityId(Number(raw & 0xffffffffn), Number(raw >> 32n)));
     });
     layoutAmbient.current = {
       chunkSize,

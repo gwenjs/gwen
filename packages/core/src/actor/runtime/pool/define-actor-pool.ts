@@ -138,6 +138,8 @@ export function createPoolRuntime<Props, PublicAPI>(
   let activeCount = 0;
   let activeFlag: Uint8Array | null = null;
   let activeSlot: Int32Array | null = null;
+  // The `poolLives` of the engine, shared by all its pools.
+  let lives: Uint32Array | null = null;
   const pendingRelease = new DeferredReleaseQueue(size);
   const bus = createPoolHookBus(hookSource, size, () => _engine);
   const hooks = bus.hooks;
@@ -375,6 +377,9 @@ export function createPoolRuntime<Props, PublicAPI>(
     deactivate(id);
     if (stillAlive) {
       markDormant(id, true);
+      // The life ends before an `acquire()`, also one from a `pool:release` listener, takes the slot.
+      const index = entityIndex(id);
+      if (lives) lives[index] = (lives[index] ?? 0) + 1;
       available[availableCount] = id;
       availableCount += 1;
     }
@@ -481,6 +486,7 @@ export function createPoolRuntime<Props, PublicAPI>(
     activeSlot = new Int32Array(maxEntities);
     activeSlot.fill(-1);
     pendingRelease.bind(maxEntities);
+    lives = actorTablesFor(_engine).poolLives ??= new Uint32Array(maxEntities);
 
     useHook("engine:afterTick", () => {
       pendingRelease.flush(_doRelease, reportReleaseFailure);

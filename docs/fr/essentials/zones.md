@@ -61,7 +61,7 @@ Une zone est dans l'un des cinq statuts.
 | `active`   | La zone est construite et ses layouts sont terminés.                                                                                 |
 | `failed`   | Son `load` ou son `setup` a échoué. La zone ne construit rien et réessaie quand le focus est sorti de `unloadDistance` puis revient. |
 
-Un déchargement rend au pool chaque acteur du pool que le setup a acquis : `onRelease` s'exécute, `onDestroy` non, et le slot est de nouveau libre. Toutes les autres entités de la zone sont détruites.
+Un déchargement rend au pool chaque acteur du pool que la zone détient encore : `onRelease` s'exécute, `onDestroy` non, et le slot est de nouveau libre. Un acteur d'un pool libéré pendant la vie de la zone n'est plus à la zone, et un acteur acquis ensuite sur le même slot reste. Toutes les autres entités de la zone sont détruites.
 
 ## Règles de streaming
 

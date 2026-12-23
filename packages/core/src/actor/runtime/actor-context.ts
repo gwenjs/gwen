@@ -25,6 +25,11 @@ export interface ActorTables {
   instances: Map<EntityId, ActorInstance<unknown>>;
   owners: Map<EntityId, EntityId>;
   poolRelease: Map<EntityId, (id: EntityId) => void>;
+  /**
+   * By entity index, how many times a pool took the slot back: a holder of an id reads it to tell
+   * one pool life from the next. `null` until a pool is installed.
+   */
+  poolLives: Uint32Array | null;
   /** Dev only: the ids each live `useActor` or `usePrefab` handle owns, so a test can read how big the sets stay. */
   ownedSets: Set<ReadonlySet<EntityId>>;
 }
@@ -34,6 +39,7 @@ const actorTables = createEngineLocal<ActorTables>(() => ({
   instances: new Map(),
   owners: new Map(),
   poolRelease: new Map(),
+  poolLives: null,
   ownedSets: new Set(),
 }));
 
