@@ -311,7 +311,7 @@ This is an escape hatch for cases like static map geometry or data seeds. **For 
 | Error | Cause | Fix |
 |---|---|---|
 | [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/api/errors#core-prefab-set-unknown-component) | `set(Component, patch)` or `set.row(Component)` inside a prefab `init` got a component the prefab does not hold. In a pool reuse, `init` wrote a component the slot no longer has, because a previous life removed it. | Add the component to the prefab list, or write it in the actor factory. In a pool, do not remove prefab components from a pooled actor, or write this component in `onReset` after adding it back. |
-| [`CORE:PREFAB_INIT_ASYNC`](/api/errors#core-prefab-init-async) | A prefab `init` returned a promise (dev builds), or its `set` was called after `init` returned (all builds). | Move the asynchronous work to `onStart`, and write the result through `useComponent`. |
+| [`CORE:PREFAB_INIT_ASYNC`](/api/errors#core-prefab-init-async) | A prefab `init` returned a promise, or its `set` was called after `init` returned. | Move the asynchronous work to `onStart`, and write the result through `useComponent`. |
 | [`CORE:SPAWN_POSE_3D_UNAVAILABLE`](/api/errors#core-spawn-pose-3d-unavailable) | A prefab `init` called `set.at3d(x, y, z)` on a `physics2d` engine, which has no 3D transform. | Use `set.at(x, y, rotation)` on a 2D engine. |
 
 ## API Summary

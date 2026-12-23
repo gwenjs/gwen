@@ -164,7 +164,7 @@ export interface PrefabHandle<_E extends readonly ComponentDef[], P = void> {
    * @throws {GwenActorError} CORE:SCENE_SPAWN_IN_FACTORY when a scene factory runs. Spawn from `onEnter`. Nothing is created.
    * @throws {GwenActorError} CORE:ACTOR_SPAWN_AFTER_SCOPE_END (`reason` "disposed" or "asleep") when the scope that made the handle was disposed or sleeps. Nothing is created.
    * @throws {GwenError} CORE:PREFAB_SET_UNKNOWN_COMPONENT when `init` writes a component the prefab does not hold. Nothing is created.
-   * @throws {GwenError} CORE:PREFAB_INIT_ASYNC when `init` returns a promise (dev) or writes after it returned. Nothing is created.
+   * @throws {GwenError} CORE:PREFAB_INIT_ASYNC when `init` returns a promise or writes after it returned. Nothing is created.
    * @throws {GwenError} CORE:INVALID_PARENT when the parent of the place cannot take the entity. Nothing is left.
    *
    * @example

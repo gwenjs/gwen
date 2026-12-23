@@ -156,7 +156,7 @@ function makeRun(): InitRun {
  * transform: a physics2d engine has none.
  *
  * @throws {GwenError} `CORE:PREFAB_SET_UNKNOWN_COMPONENT` when `set` gets a component the prefab
- *   does not hold; `CORE:PREFAB_INIT_ASYNC` when `init` returns a promise (dev) or `set` is called
+ *   does not hold; `CORE:PREFAB_INIT_ASYNC` when `init` returns a promise or `set` is called
  *   after `init` returned; `CORE:SPAWN_POSE_3D_UNAVAILABLE` when `set.at3d` runs with no 3D
  *   writer. The error of `init` itself goes on unchanged.
  * @internal
@@ -183,15 +183,13 @@ export function runInit(
   let returned = false;
   try {
     const out: unknown = prefab.init(props, run.set);
-    if (__GWEN_DEV__) {
-      if (typeof out === "object" && out !== null && "then" in out) {
-        throw prefabError(
-          SpawnErrorCodes.PREFAB_INIT_ASYNC,
-          run,
-          "returned a promise. init runs before the entity exists and must be synchronous.",
-          "Move the asynchronous work to onStart.",
-        );
-      }
+    if (typeof out === "object" && out !== null && "then" in out) {
+      throw prefabError(
+        SpawnErrorCodes.PREFAB_INIT_ASYNC,
+        run,
+        "returned a promise. init runs before the entity exists and must be synchronous.",
+        "Move the asynchronous work to onStart.",
+      );
     }
     returned = true;
   } finally {

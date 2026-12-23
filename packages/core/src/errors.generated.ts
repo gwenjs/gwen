@@ -15,7 +15,7 @@ export const ActorErrorCodes = {
 export const SpawnErrorCodes = {
   /** `set(Component, patch)` or `set.row(Component)` inside a prefab `init` got a component the prefab does not hold. The types refuse it; untyped JavaScript or a cast reaches the check. At a spawn, the message names the component and the components the prefab holds, and nothing is created. In a pool reuse, `init` wrote a component the slot no longer has, because a previous life removed it: the message names the first one in prefab order, nothing is written and the slot is kept. */
   PREFAB_SET_UNKNOWN_COMPONENT: "CORE:PREFAB_SET_UNKNOWN_COMPONENT",
-  /** A prefab `init` returned a promise (dev builds), or its `set` was called after `init` returned (all builds). `init` runs before the entity exists and must be synchronous. Nothing is created for the promise case. */
+  /** A prefab `init` returned a promise, or its `set` was called after `init` returned. `init` runs before the entity exists and must be synchronous. Nothing is created for the promise case. */
   PREFAB_INIT_ASYNC: "CORE:PREFAB_INIT_ASYNC",
   /** A prefab `init` called `set.at3d(x, y, z)` on a `physics2d` engine, which has no 3D transform. `init` throws: nothing it set is written. */
   SPAWN_POSE_3D_UNAVAILABLE: "CORE:SPAWN_POSE_3D_UNAVAILABLE",

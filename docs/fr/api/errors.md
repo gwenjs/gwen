@@ -246,7 +246,7 @@ Cause. `set(Component, patch)` ou `set.row(Component)` dans un `init` de prefab 
 
 ### CORE:PREFAB_INIT_ASYNC {#core-prefab-init-async}
 
-Cause. Un `init` de prefab a rendu une promesse (builds dev), ou son `set` a été appelé après le retour d'`init` (tous les builds). `init` tourne avant que l'entité existe et doit être synchrone. Rien n'est créé dans le cas de la promesse. Fix. Déplacez le travail asynchrone dans `onStart`, et écrivez le résultat avec `useComponent`.
+Cause. Un `init` de prefab a rendu une promesse, ou son `set` a été appelé après le retour d'`init`. `init` tourne avant que l'entité existe et doit être synchrone. Rien n'est créé dans le cas de la promesse. Fix. Déplacez le travail asynchrone dans `onStart`, et écrivez le résultat avec `useComponent`.
 
 ### CORE:SPAWN_POSE_3D_UNAVAILABLE {#core-spawn-pose-3d-unavailable}
 

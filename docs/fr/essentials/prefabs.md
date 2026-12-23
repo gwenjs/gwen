@@ -311,7 +311,7 @@ C'est un escape hatch pour des cas comme la géométrie statique d'une carte ou 
 | Erreur | Cause | Correctif |
 |---|---|---|
 | [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/fr/api/errors#core-prefab-set-unknown-component) | `set(Component, patch)` ou `set.row(Component)` dans un `init` de prefab a reçu un composant que le prefab n'a pas. À la réutilisation d'un pool, `init` a écrit un composant que le slot n'a plus, car une vie précédente l'a retiré. | Ajoutez le composant à la liste du prefab, ou écrivez-le dans la fabrique de l'acteur. Dans un pool, ne retirez pas les composants du prefab d'un acteur du pool, ou écrivez ce composant dans `onReset` après l'avoir rajouté. |
-| [`CORE:PREFAB_INIT_ASYNC`](/fr/api/errors#core-prefab-init-async) | Un `init` de prefab a rendu une promesse (builds dev), ou son `set` a été appelé après le retour d'`init` (tous les builds). | Déplacez le travail asynchrone dans `onStart`, et écrivez le résultat avec `useComponent`. |
+| [`CORE:PREFAB_INIT_ASYNC`](/fr/api/errors#core-prefab-init-async) | Un `init` de prefab a rendu une promesse, ou son `set` a été appelé après le retour d'`init`. | Déplacez le travail asynchrone dans `onStart`, et écrivez le résultat avec `useComponent`. |
 | [`CORE:SPAWN_POSE_3D_UNAVAILABLE`](/fr/api/errors#core-spawn-pose-3d-unavailable) | Un `init` de prefab a appelé `set.at3d(x, y, z)` sur un moteur `physics2d`, qui n'a pas de transform 3D. | Utilisez `set.at(x, y, rotation)` sur un moteur 2D. |
 
 ## Résumé de l'API

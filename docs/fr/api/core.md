@@ -969,7 +969,7 @@ const check: (
 
 **Retourne:** `PrefabDefinition<E, Props>` — définition de prefab. `Props` est le type que prend `init`, `{} | null | undefined` quand il ne déclare aucune prop, `void` sans `init`.
 
-**Lève:** `GwenError` `CORE:INVALID_COMPONENT_TYPE` quand une entrée n'est ni un composant, ni un slot `{ def, defaults }`, ni un prefab. Au spawn : `CORE:PREFAB_SET_UNKNOWN_COMPONENT` quand `set` reçoit un composant que le prefab n'a pas ; `CORE:PREFAB_INIT_ASYNC` quand `init` rend une promesse (dev) ou que `set` est appelé après le retour d'`init` ; `CORE:SPAWN_POSE_3D_UNAVAILABLE` quand `set.at3d` s'exécute sur un moteur physics2d.
+**Lève:** `GwenError` `CORE:INVALID_COMPONENT_TYPE` quand une entrée n'est ni un composant, ni un slot `{ def, defaults }`, ni un prefab. Au spawn : `CORE:PREFAB_SET_UNKNOWN_COMPONENT` quand `set` reçoit un composant que le prefab n'a pas ; `CORE:PREFAB_INIT_ASYNC` quand `init` rend une promesse ou que `set` est appelé après le retour d'`init` ; `CORE:SPAWN_POSE_3D_UNAVAILABLE` quand `set.at3d` s'exécute sur un moteur physics2d.
 
 **Exemple:**
 ```ts check
