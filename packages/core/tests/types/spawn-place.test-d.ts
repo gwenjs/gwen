@@ -274,3 +274,18 @@ it("one type argument: an optional or default parameter keeps void props", () =>
   expectTypeOf(fallback).toEqualTypeOf<Rest>();
   expectTypeOf(namedFallback).toEqualTypeOf<Rest>();
 });
+
+it("two type arguments: never as PublicAPI keeps Props first", () => {
+  type Hp = { hp: number };
+  const boom = (): never => {
+    throw new Error("p3f-never");
+  };
+  const unnamed = defineActor<Hp, never>(Plain, boom);
+  const named = defineActor<Hp, never>("p3f-never", Plain, boom);
+  const reads = defineActor<Hp, never>(Plain, (p) => {
+    throw new Error(`${p.hp}`);
+  });
+  expectTypeOf<[typeof unnamed, typeof named, typeof reads]>().toEqualTypeOf<
+    [ActorDefinition<Hp, never>, ActorDefinition<Hp, never>, ActorDefinition<Hp, never>]
+  >();
+});
