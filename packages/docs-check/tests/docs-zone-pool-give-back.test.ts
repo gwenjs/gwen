@@ -49,6 +49,25 @@ describe("zones and actor pool pages", () => {
     expect(found).toEqual([1, 1]);
   });
 
+  it("the zones pages say a released pooled actor is no longer the zone's", () => {
+    const found = [
+      holding("docs/essentials/zones.md", [
+        "pooled actor",
+        "released",
+        "life of the zone",
+        "no longer the zone's",
+      ]),
+      holding("docs/fr/essentials/zones.md", [
+        "acteur",
+        "pool",
+        "libéré",
+        "vie de la zone",
+        "n'est plus à la zone",
+      ]),
+    ].map((sentences) => sentences.length);
+    expect(found).toEqual([1, 1]);
+  });
+
   it("the actor-pool pages say a pooled actor destroyed elsewhere frees its slot", () => {
     const found = [
       holding("docs/advanced/actor-pool.md", [
