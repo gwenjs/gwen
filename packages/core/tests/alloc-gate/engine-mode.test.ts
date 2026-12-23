@@ -76,7 +76,7 @@ describe("alloc run", () => {
   it("only three exceptions run on production", { timeout: 60_000 }, async () => {
     const engines = await allocEngines();
     const production = engines.filter((engine) => engine.dev === false);
-    expect(production.flatMap((engine) => engine.files).toSorted()).toEqual([
+    expect(production.flatMap((engine) => engine.files).sort()).toEqual([
       FRAME_GATE,
       "bench/alloc/pool-pose-3d.gate.ts",
     ]);
@@ -95,8 +95,8 @@ describe("alloc run", () => {
       MEASURE_TEST,
     ];
     // Sorted and compared whole: a measure run twice, or on the other engine, is a difference.
-    expect(measured.toSorted()).toEqual(
-      all.map((measure) => on(measure, !PRODUCTION.includes(measure))).toSorted(),
+    expect(measured.sort()).toEqual(
+      all.map((measure) => on(measure, !PRODUCTION.includes(measure))).sort(),
     );
   });
 

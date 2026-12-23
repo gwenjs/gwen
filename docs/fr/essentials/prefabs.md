@@ -194,7 +194,7 @@ export const BoltPrefab = definePrefab(
 )
 ```
 
-Ne gardez jamais `set` ni une ligne après le retour d'`init`. Un `set` gardé, appelé après `init` ou dans l'`init` du spawn suivant, lève [`CORE:PREFAB_INIT_ASYNC`](/fr/api/errors#core-prefab-init-async). Dans l'`init` d'un spawn situé deux spawns ou plus après, il peut écrire sans erreur. Une ligne écrite en retard n'est pas détectée.
+Ne gardez jamais `set` ni une ligne après le retour d'`init`. Dans un build de développement, le contrôle est complet : après le retour d'`init`, un `set` gardé lève toujours [`CORE:PREFAB_INIT_ASYNC`](/fr/api/errors#core-prefab-init-async), aussi dans l'`init` d'un spawn suivant. En production, il peut encore écrire sans erreur dans l'`init` d'un spawn situé deux spawns ou plus après. Une ligne écrite en retard n'est pas détectée.
 
 ## Position de départ avec `set.at`
 

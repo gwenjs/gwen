@@ -322,7 +322,7 @@ export function fire(pool: ActorPool<ShotProps, void>, x: number, y: number, dam
 }
 ```
 
-The alloc gate measures an actor with no callbacks, numeric fields and a reused props object. With `set.row`, a reused actor adds no bytes. A patch literal in `init` (`set(Position, { x: p.x })`) allocates for each actor. The engine frame itself still allocates a small fixed amount, with or without a pool. The gate measures `set.row` and the place apart.
+The alloc gate measures an actor with no callbacks, numeric fields and a reused props object. With `set.row`, a reused actor adds no bytes. A patch literal in `init` (`set(Position, { x: p.x })`) allocates for each actor. The engine frame itself still allocates a small fixed amount, with or without a pool. The gate measures `set.row` and the place apart. The gate measures the two `init` rows, `set.row` and the patch, on a production build. A dev build allocates for each `init`.
 
 ## Releasing from Within the Actor
 

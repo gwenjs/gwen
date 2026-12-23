@@ -1,8 +1,10 @@
 /**
  * @file Runs the `init(props, set)` of a prefab and writes what it set into a new entity: its
- * rows, then the spawn pose. Two run objects per nesting depth, leased in turn: a `set`
- * kept from the lease before finds its run closed. A run keeps its depth until the rows are
- * written: a spawn that starts meanwhile (an `entity:spawn` hook) runs at the next depth.
+ * rows, then the spawn pose. In dev, each `init` gets a new run object: a kept `set` finds its
+ * run closed for ever. In production, two run objects per nesting depth are leased in turn: a
+ * `set` kept from the lease before finds its run closed, an older one may find it open again.
+ * A run keeps its depth until the rows are written: a spawn that starts meanwhile (an
+ * `entity:spawn` hook) runs at the next depth.
  * Every entry point returns at once when the build flag `PREFAB_INIT` is off.
  */
 
@@ -37,7 +39,7 @@ export interface InitRun extends SpawnPose {
   readonly set: RuntimeSetter;
 }
 
-/** The two runs of depth `d` are at `2d` and `2d + 1`. */
+/** Production only: the two runs of depth `d` are at `2d` and `2d + 1`. */
 const runs: InitRun[] = [];
 const leases: number[] = [];
 let depth = 0;
@@ -175,7 +177,7 @@ export function runInit(
   const lease = (leases[depth] ?? 0) + 1;
   leases[depth] = lease;
   const at = 2 * depth + (lease % 2);
-  const run = runs[at] ?? (runs[at] = makeRun());
+  const run = __GWEN_DEV__ ? makeRun() : (runs[at] ?? (runs[at] = makeRun()));
   run.lease = lease;
   run.held = true;
   run.pose = 0;

@@ -108,10 +108,12 @@ function formatLowerable(row: AllocGateLowerable): string {
   );
 }
 
+/** `expected` names the paths this run measures: only one of those can be `not measured`. */
 export function evaluateAllocGate(
   measured: AllocMeasurement[],
   thresholds: AllocThresholds,
   nodeMajor: number,
+  expected: readonly AllocPathName[] = ALLOC_PATH_NAMES,
 ): AllocGateReport {
   if (nodeMajor !== thresholds.nodeMajor) {
     return {
@@ -149,7 +151,7 @@ export function evaluateAllocGate(
     const sample = byPath.get(path);
     if (recorded === undefined) continue;
     if (sample === undefined) {
-      messages.push(`[ALLOC GATE] ${path}: not measured`);
+      if (expected.includes(path)) messages.push(`[ALLOC GATE] ${path}: not measured`);
       continue;
     }
     compare(

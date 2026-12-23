@@ -1,5 +1,5 @@
+import { pathsFor } from "./engine-mode";
 import {
-  ALLOC_PATH_NAMES,
   type AllocMeasurement,
   type AllocPathName,
   type AllocRunConfig,
@@ -57,6 +57,7 @@ export async function measurePath(
   };
 }
 
-export function eachAllocPath(): readonly AllocPathName[] {
-  return ALLOC_PATH_NAMES;
+/** The paths of this run: those of a dev engine (`dev`) or of a production one. */
+export function eachAllocPath(dev: boolean): readonly AllocPathName[] {
+  return pathsFor(dev);
 }
