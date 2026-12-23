@@ -98,6 +98,13 @@ describe("evaluateAllocGate", () => {
     expect(report.messages).toContain("[ALLOC GATE] pool.cycle: not measured");
   });
 
+  it("only an expected path is not measured", () => {
+    const rows = measured().filter((row) => row.path === "frame.empty");
+    const report = evaluateAllocGate(rows, thresholds(), 22, ["frame.empty", "pool.cycle"]);
+    expect(report.verdict).toBe("fail");
+    expect(report.messages).toEqual(["[ALLOC GATE] pool.cycle: not measured"]);
+  });
+
   it("fails when the thresholds file has an unknown path", () => {
     const file = thresholds();
     (file.paths as Record<string, unknown>)["not.a.path"] = {
