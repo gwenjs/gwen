@@ -50,10 +50,16 @@ async function openWorld(config: Physics2DConfig = {}): Promise<World> {
     physicsHz: 60,
     logger: { providers: [{ handle: (entry) => void entries.push(entry) }] },
   });
-  opened.push(handle);
-  await handle.engine.use(
-    Physics2DPlugin({ maxEntities: MAX_ENTITIES, gravity: { x: 0, y: 0 }, ...config }),
-  );
+  let installed = false;
+  try {
+    await handle.engine.use(
+      Physics2DPlugin({ maxEntities: MAX_ENTITIES, gravity: { x: 0, y: 0 }, ...config }),
+    );
+    opened.push(handle);
+    installed = true;
+  } finally {
+    if (!installed) await handle.dispose();
+  }
   const errors: unknown[] = [];
   let contacts = 0;
   handle.engine.hooks.hook("engine:error", (error) => {
