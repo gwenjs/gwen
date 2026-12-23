@@ -185,22 +185,22 @@ export function defineActor<E extends readonly ComponentDef[], P, P2 extends P, 
   factory: [P] extends [void] ? never : (props: P2) => PublicAPI,
   options?: DefineActorOptions<P2, PublicAPI>,
 ): ActorDefinition<P2, PublicAPI>;
-export function defineActor<F extends () => unknown>(
+export function defineActor<PublicAPI, F extends () => unknown>(
   prefab: PrefabDefinition<readonly ComponentDef[]>,
-  factory: F,
-  options?: DefineActorOptions<FactoryProps<F>, ReturnType<F>>,
-): ActorDefinition<FactoryProps<F>, ReturnType<F>>;
+  factory: F & (() => PublicAPI),
+  options?: DefineActorOptions<FactoryProps<F>, PublicAPI>,
+): ActorDefinition<FactoryProps<F>, PublicAPI>;
 export function defineActor<Props, PublicAPI>(
   prefab: PrefabDefinition<readonly ComponentDef[]>,
   factory: (props: Props) => PublicAPI,
   options?: DefineActorOptions<Props, PublicAPI>,
 ): ActorDefinition<Props, PublicAPI>;
-export function defineActor<F extends () => unknown>(
+export function defineActor<PublicAPI, F extends () => unknown>(
   name: string,
   prefab: PrefabDefinition<readonly ComponentDef[]>,
-  factory: F,
-  options?: DefineActorOptions<FactoryProps<F>, ReturnType<F>>,
-): ActorDefinition<FactoryProps<F>, ReturnType<F>>;
+  factory: F & (() => PublicAPI),
+  options?: DefineActorOptions<FactoryProps<F>, PublicAPI>,
+): ActorDefinition<FactoryProps<F>, PublicAPI>;
 export function defineActor<Props, PublicAPI>(
   name: string,
   prefab: PrefabDefinition<readonly ComponentDef[]>,
