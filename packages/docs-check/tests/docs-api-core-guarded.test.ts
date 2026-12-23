@@ -210,11 +210,13 @@ describe("api core guarded sections", () => {
     ).toEqual([]);
   });
 
-  it("api core: the 200 guarded fences compile", () => {
-    const fences = [...fencesOf(API_EN), ...fencesOf(API_FR)];
-    expect(fences).toHaveLength(200);
-    expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
-  });
+  for (const file of [API_EN, API_FR]) {
+    it(`api core: the 100 guarded fences of ${file} compile`, () => {
+      const fences = fencesOf(file);
+      expect(fences).toHaveLength(100);
+      expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
+    });
+  }
 
   it("api core: FR holds the flat, system, actor and tween usage fences under its own headings", () => {
     const usage: [string, string][] = [

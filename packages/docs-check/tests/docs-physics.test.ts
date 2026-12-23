@@ -403,8 +403,8 @@ describe("physics pages", () => {
     ).not.toEqual([]);
   });
 
-  it("the physics pages carry type-checked examples", () => {
-    for (const [english, french] of PAGE_PAIRS) {
+  for (const [english, french] of PAGE_PAIRS) {
+    it(`the physics pages carry type-checked examples: ${english}`, () => {
       const englishFences = extractFences(pageText(english), english).filter(
         (fence) => fence.tag === "check",
       );
@@ -427,8 +427,8 @@ describe("physics pages", () => {
           .join("\n---\n");
       expect(code(englishFences), english).toBe(code(frenchFences));
       expect(checkFences([...englishFences, ...frenchFences])).toEqual([]);
-    }
-  });
+    });
+  }
 
   it("the French physics pages keep the heading structure of the English pages", () => {
     for (const [english, french] of PAGE_PAIRS) {
