@@ -52,6 +52,7 @@ export const SCANS = [
   ["packages/physics-core/tests/contact-helpers-single-source.test.ts", "packages/physics2d/src/**", "packages/physics3d/src/**"],
   ["packages/physics-core/tests/disabled-bodies-single-source.test.ts", "packages/physics2d/src/**", "packages/physics3d/src/**"],
   ["packages/physics-core/tests/ownership-single-guard.test.ts", "packages/physics2d/src/**", "packages/physics3d/src/**"],
+  ["packages/physics2d/tests/collision-event-limit.test.ts", "crates/gwen-core/src/physics2d/events.rs", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/physics2d/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/physics2d/tests/module-surface.test.ts", "packages/physics3d/package.json"],
   ["packages/physics3d/tests/body-velocity-layout.test.ts", "architecture/baseline.json"],
