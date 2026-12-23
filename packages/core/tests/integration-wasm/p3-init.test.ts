@@ -408,7 +408,7 @@ describe("error codes", () => {
     });
   });
 
-  it.runIf(__GWEN_DEV__)("U8a async init throws", async () => {
+  it("U8a async init throws", async () => {
     await withEngine(async ({ engine }) => {
       const Async = defineActor(
         "p3-init-u8a",
@@ -418,33 +418,41 @@ describe("error codes", () => {
       );
       await engine.use(Async._plugin);
       const error = caught(() => engine.run(() => useActor(Async).spawn()));
+      expect({
+        code: codeOf(error),
+        entities: count(engine, Kind),
+        message: error instanceof Error ? error.message.split("\n")[0] : String(error),
+        hint:
+          typeof error === "object" && error !== null && "hint" in error
+            ? error.hint
+            : "no hint property",
+      }).toEqual({
+        code: "CORE:PREFAB_INIT_ASYNC",
+        entities: 0,
+        message:
+          '[definePrefab()] init of "p3-init-u8a" returned a promise. init runs before the entity exists and must be synchronous.',
+        hint: __GWEN_DEV__ ? "Move the asynchronous work to onStart." : undefined,
+      });
+    });
+  });
+
+  it("U8c an async base init still throws through a composed prefab", async () => {
+    await withEngine(async ({ engine }) => {
+      const Base = definePrefab([Kind], { init: async (_p: void) => {} });
+      const Child = definePrefab([Base, Pos], {
+        init: (_p: void, set) => {
+          set(Pos, { x: 1 });
+        },
+      });
+      const Async = defineActor("p3-init-u8c", Child, () => {});
+      await engine.use(Async._plugin);
+      const error = caught(() => engine.run(() => useActor(Async).spawn()));
       expect({ code: codeOf(error), entities: count(engine, Kind) }).toEqual({
         code: "CORE:PREFAB_INIT_ASYNC",
         entities: 0,
       });
     });
   });
-
-  it.runIf(__GWEN_DEV__)(
-    "U8c an async base init still throws through a composed prefab",
-    async () => {
-      await withEngine(async ({ engine }) => {
-        const Base = definePrefab([Kind], { init: async (_p: void) => {} });
-        const Child = definePrefab([Base, Pos], {
-          init: (_p: void, set) => {
-            set(Pos, { x: 1 });
-          },
-        });
-        const Async = defineActor("p3-init-u8c", Child, () => {});
-        await engine.use(Async._plugin);
-        const error = caught(() => engine.run(() => useActor(Async).spawn()));
-        expect({ code: codeOf(error), entities: count(engine, Kind) }).toEqual({
-          code: "CORE:PREFAB_INIT_ASYNC",
-          entities: 0,
-        });
-      });
-    },
-  );
 
   it("U8b a late set throws", async () => {
     await withEngine(async ({ engine }) => {

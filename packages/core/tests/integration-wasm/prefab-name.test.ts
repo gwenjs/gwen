@@ -91,7 +91,7 @@ describe("usePrefab spawn runs init and names the prefab", () => {
     });
   });
 
-  it.runIf(__GWEN_DEV__)("usePrefab spawn names a named prefab in PREFAB_INIT_ASYNC", async () => {
+  it("usePrefab spawn names a named prefab in PREFAB_INIT_ASYNC", async () => {
     await withEngine(async ({ engine }) => {
       // A novice writes `async init`: a function that returns a promise is a valid `void` function.
       const Async = definePrefab([Kind], { name: "BulletPrefab", init: async (_p: void) => {} });
