@@ -61,7 +61,7 @@ A zone is in one of five statuses.
 | `active`   | The zone is built and its layouts are done.                                                                                        |
 | `failed`   | Its `load` or its `setup` failed. The zone builds nothing and tries again when the focus has left `unloadDistance` and comes back. |
 
-An unload gives each pooled actor its setup acquired back to its pool: `onRelease` runs, `onDestroy` does not, and the slot is free again. Every other entity of the zone is destroyed.
+An unload gives each pooled actor the zone still holds back to its pool: `onRelease` runs, `onDestroy` does not, and the slot is free again. A pooled actor released during the life of the zone is no longer the zone's, and an actor acquired later on the same slot stays. Every other entity of the zone is destroyed.
 
 ## Streaming rules
 
