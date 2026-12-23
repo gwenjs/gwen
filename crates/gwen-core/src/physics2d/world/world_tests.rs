@@ -457,3 +457,36 @@ fn collector_keeps_collecting_after_a_poisoned_lock() {
     assert_eq!(ev.entity_b, 2);
     assert_eq!(ev.flags, 1);
 }
+
+/// Pushes `times` events into the world's own buffer. No body is created, so Miri stays fast.
+fn push_events(world: &mut PhysicsWorld, times: usize) {
+    for _ in 0..times {
+        world.collision_events.push(StaticCollisionEvent::default());
+    }
+}
+
+#[test]
+fn push_refusals_are_counted_and_reset_by_the_read() {
+    for (pushes, stored, refused) in [
+        (0, 0, 0),
+        (MAX_COLLISION_EVENTS, MAX_COLLISION_EVENTS, 0),
+        (MAX_COLLISION_EVENTS + 1, MAX_COLLISION_EVENTS, 1),
+    ] {
+        let mut world = PhysicsWorld::new(0.0, 0.0);
+        push_events(&mut world, pushes);
+        assert_eq!(world.collision_event_count(), stored as u32);
+        assert_eq!(world.take_dropped_events(), refused);
+        assert_eq!(world.take_dropped_events(), 0);
+    }
+}
+
+#[test]
+fn refused_events_add_up_across_steps_until_read() -> Result<(), Physics2DError> {
+    let mut world = PhysicsWorld::new(0.0, 0.0);
+    push_events(&mut world, MAX_COLLISION_EVENTS + 1);
+    world.step(1.0 / 60.0)?;
+    assert_eq!(world.collision_event_count(), 0);
+    push_events(&mut world, MAX_COLLISION_EVENTS + 1);
+    assert_eq!(world.take_dropped_events(), 2);
+    Ok(())
+}
