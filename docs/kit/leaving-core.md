@@ -17,7 +17,7 @@ The core removes no name for this move. Every name a plugin still imports stays 
 
 There are three replacements. Pick the first that fits.
 
-1. **A type or an error class that `@gwenjs/schema` exports** comes from `@gwenjs/schema`. This covers `EntityId`, `createEntityId`, `unpackEntityId`, `CoreErrorCodes`, `Types`, `GwenPlugin`, `GwenPluginNotFoundError` and `IGwenLogger`. A type imported as `GwenLogger` becomes `IGwenLogger`.
+1. **A type or an error class that `@gwenjs/schema` exports** comes from `@gwenjs/schema`. This covers `EntityId`, `createEntityId`, `unpackEntityId`, `CoreErrorCodes`, `Types`, `GwenPlugin`, `GwenPluginNotFoundError` and `IGwenLogger`. A type imported as `GwenLogger` becomes `IGwenLogger`. A plugin types its engine with `GwenPluginEngine`, and what `useEngine()` returns fits it.
 2. **A function, or a type that only core exports**, comes from the entry of its subpath. The table gives the six entries.
 3. **A test keeps `@gwenjs/core/testing` and `@gwenjs/core/node`.** Every other core import of a test moves to an entry or to the schema. See [Tests](#tests).
 
@@ -33,14 +33,14 @@ There are three replacements. Pick the first that fits.
 An import keeps its name and changes its specifier:
 
 ```ts check
-import type { EntityId, IGwenLogger } from "@gwenjs/schema";
+import type { EntityId, GwenPluginEngine, IGwenLogger } from "@gwenjs/schema";
 import { CoreErrorCodes, unpackEntityId } from "@gwenjs/schema";
 import { onCleanup, useEngine } from "#gwen/core";
-import type { GwenEngine } from "#gwen/core";
 import { defineSystem } from "#gwen/system";
 
-export const parts = [CoreErrorCodes, unpackEntityId, onCleanup, useEngine, defineSystem];
-export type Parts = { id: EntityId; engine: GwenEngine; log: IGwenLogger };
+export const parts = [CoreErrorCodes, unpackEntityId, onCleanup, defineSystem];
+export const engineOfPlugin = (): GwenPluginEngine => useEngine();
+export type Parts = { id: EntityId; log: IGwenLogger };
 ```
 
 An id that is not in the table is not an entry. `#gwen/internal` does not resolve, and the docs check fails on a snippet that imports it.

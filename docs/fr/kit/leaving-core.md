@@ -17,7 +17,7 @@ Le core ne retire aucun nom pour ce déplacement. Chaque nom qu'un plugin import
 
 Il y a trois remplacements. Prenez le premier qui convient.
 
-1. **Un type ou une classe d'erreur que `@gwenjs/schema` exporte** vient de `@gwenjs/schema`. Cela couvre `EntityId`, `createEntityId`, `unpackEntityId`, `CoreErrorCodes`, `Types`, `GwenPlugin`, `GwenPluginNotFoundError` et `IGwenLogger`. Un type importé sous le nom `GwenLogger` devient `IGwenLogger`.
+1. **Un type ou une classe d'erreur que `@gwenjs/schema` exporte** vient de `@gwenjs/schema`. Cela couvre `EntityId`, `createEntityId`, `unpackEntityId`, `CoreErrorCodes`, `Types`, `GwenPlugin`, `GwenPluginNotFoundError` et `IGwenLogger`. Un type importé sous le nom `GwenLogger` devient `IGwenLogger`. Un plugin type son moteur avec `GwenPluginEngine`, et ce que `useEngine()` renvoie y entre.
 2. **Une fonction, ou un type que seul le core exporte**, vient de l'entrée de son sous-chemin. Le tableau donne les six entrées.
 3. **Un test garde `@gwenjs/core/testing` et `@gwenjs/core/node`.** Tout autre import du core dans un test passe à une entrée ou au schema. Voir [Tests](#tests).
 
@@ -33,14 +33,14 @@ Il y a trois remplacements. Prenez le premier qui convient.
 Un import garde son nom et change de spécificateur :
 
 ```ts check
-import type { EntityId, IGwenLogger } from "@gwenjs/schema";
+import type { EntityId, GwenPluginEngine, IGwenLogger } from "@gwenjs/schema";
 import { CoreErrorCodes, unpackEntityId } from "@gwenjs/schema";
 import { onCleanup, useEngine } from "#gwen/core";
-import type { GwenEngine } from "#gwen/core";
 import { defineSystem } from "#gwen/system";
 
-export const parts = [CoreErrorCodes, unpackEntityId, onCleanup, useEngine, defineSystem];
-export type Parts = { id: EntityId; engine: GwenEngine; log: IGwenLogger };
+export const parts = [CoreErrorCodes, unpackEntityId, onCleanup, defineSystem];
+export const engineOfPlugin = (): GwenPluginEngine => useEngine();
+export type Parts = { id: EntityId; log: IGwenLogger };
 ```
 
 Un id absent du tableau n'est pas une entrée. `#gwen/internal` ne se résout pas, et la vérification des docs échoue sur un extrait qui l'importe.

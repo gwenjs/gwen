@@ -39,6 +39,10 @@ export type {
   PrefabDefinition,
   SpawnPlace,
   SpawnParent,
+  SpawnArgs,
+  Bare,
+  IsBare,
+  RuntimeSetter,
 } from "./prefab-contracts";
 export { GwenPluginNotFoundError, GwenConfigError } from "./plugin-errors";
 export type { GwenPluginNotFoundErrorOptions } from "./plugin-errors";
