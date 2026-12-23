@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { expect, it } from "vitest";
 import { extractFences, type Fence } from "../src/fences.js";
 import { runSnippet } from "../src/run.js";
@@ -38,7 +39,9 @@ function missing(wanted: readonly (readonly [string, string, readonly string[]])
 }
 
 function tsFences(file: string): Fence[] {
-  return extractFences(read(file), file).filter((fence) => fence.language === "ts");
+  return extractFences(read(file), file).filter(
+    (fence) => fence.language === "ts" || fence.language === "typescript",
+  );
 }
 
 function where(fence: Fence): string {
@@ -166,16 +169,67 @@ it("pool pages join set.row and a reused place", () => {
   }
 });
 
-const REUSE = /\bon(Reset|Release)\(|\buseDynamicBody\(|\.acquire\(\s*[^)\s]/;
-
-it("pool reuse fences are tagged and compile", () => {
-  const reuse = POOL.flatMap(tsFences).filter((fence) => REUSE.test(fence.code));
-  expect(reuse.length).toBeGreaterThan(0);
-  expect(reuse.filter((fence) => fence.tag !== "check" && fence.tag !== "run").map(where)).toEqual(
+it("pool pages tag every ts fence and run every run fence", async () => {
+  const fences = POOL.flatMap(tsFences);
+  expect(fences.filter((fence) => fence.tag !== "check" && fence.tag !== "run").map(where)).toEqual(
     [],
   );
-  expect(checkFences(reuse).map((failure) => failure.message)).toEqual([]);
   expect(tsFences(FR).map((fence) => fence.tag)).toEqual(tsFences(EN).map((fence) => fence.tag));
+  for (const fence of fences.filter((fence) => fence.tag === "run")) {
+    await runSnippet(fence.code, fence.file, fence.line);
+  }
+});
+
+/** The type escape a node writes: `any`, `as` or `<T>x` other than `as const`, or `!`. */
+function escapeOf(node: ts.Node): string | undefined {
+  if (node.kind === ts.SyntaxKind.AnyKeyword) return "any";
+  if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
+    return node.type.getText() === "const" ? undefined : "as";
+  }
+  if (ts.isNonNullExpression(node)) return "!";
+  if (ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node)) {
+    return node.exclamationToken ? "!" : undefined;
+  }
+  return undefined;
+}
+
+/** The type escapes of one fence, comment directives included. */
+function escapes(fence: Fence): string[] {
+  const found = [...fence.code.matchAll(/@ts-(expect-error|ignore)/g)].map((match) => match[0]);
+  const visit = (node: ts.Node): void => {
+    const escape = escapeOf(node);
+    if (escape !== undefined) found.push(escape);
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile("fence.ts", fence.code, ts.ScriptTarget.ES2022, true));
+  return found.map((escape) => `${where(fence)}: ${escape}`);
+}
+
+it("pool pages compile every ts fence with no type escape", () => {
+  // An untagged fence is checked too: a missing tag cannot hide a broken example.
+  const fences = POOL.flatMap(tsFences).map((fence): Fence => {
+    return fence.tag === "run" ? fence : { ...fence, tag: "check" };
+  });
+  expect(fences.length).toBeGreaterThan(0);
+  expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
+  expect(fences.flatMap(escapes)).toEqual([]);
+});
+
+it("pool pages prove the self-release pair", () => {
+  for (const file of POOL) {
+    const fences = tsFences(file).filter(
+      (fence) => fence.code.includes("defineActor(") && fence.code.includes(".release("),
+    );
+    expect(
+      fences.map((fence) => fence.tag === "check" || fence.tag === "run"),
+      file,
+    ).toEqual([true]);
+    expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
+    const code = fences.map((fence) => fence.code).join("\n");
+    const parts = ["defineActorPool(", "useActorPool(", ".acquire({ pool", "useTransform("];
+    expect(missing([[file, code, [...parts, ".world.y"]]])).toEqual([]);
+    expect(code, file).not.toContain("useComponent(");
+  }
 });
 
 it("layout run fence reads the place over set.at", async () => {
