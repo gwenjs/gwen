@@ -629,6 +629,8 @@ import { useTransform, defineLayout, useLayout, placeActor, placeGroup, placePre
 import { defineActor, type ActorDefinition, type PrefabDefinition } from "@gwenjs/core/actor";
 import type { ComponentDef } from "@gwenjs/core/system";
 
+type FactoryProps<F extends () => unknown> = Parameters<F> extends [] ? void : Parameters<F>[0];
+
 // The type of the `options` parameter is not exported, so it is left out of this check.
 interface DefineActorSignature {
   <E extends readonly ComponentDef[], P, P2 extends P, PublicAPI>(
@@ -640,19 +642,19 @@ interface DefineActorSignature {
     prefab: PrefabDefinition<E, P>,
     factory: [P] extends [void] ? never : (props: P2) => PublicAPI,
   ): ActorDefinition<P2, PublicAPI>;
-  <PublicAPI>(
+  <F extends () => unknown>(
     prefab: PrefabDefinition<readonly ComponentDef[]>,
-    factory: () => PublicAPI,
-  ): ActorDefinition<void, PublicAPI>;
+    factory: F,
+  ): ActorDefinition<FactoryProps<F>, ReturnType<F>>;
   <Props, PublicAPI>(
     prefab: PrefabDefinition<readonly ComponentDef[]>,
     factory: (props: Props) => PublicAPI,
   ): ActorDefinition<Props, PublicAPI>;
-  <PublicAPI>(
+  <F extends () => unknown>(
     name: string,
     prefab: PrefabDefinition<readonly ComponentDef[]>,
-    factory: () => PublicAPI,
-  ): ActorDefinition<void, PublicAPI>;
+    factory: F,
+  ): ActorDefinition<FactoryProps<F>, ReturnType<F>>;
   <Props, PublicAPI>(
     name: string,
     prefab: PrefabDefinition<readonly ComponentDef[]>,

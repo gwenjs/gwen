@@ -203,6 +203,7 @@ The factory reads the props as its argument, the values `init` wrote with `useCo
 | takes props | `spawn(props, place?)` |
 | has no `init` and a factory with no parameter | `spawn(place?)` |
 | has an `init` that declares no props | `spawn(undefined, place)` |
+| has no `init` and a factory parameter that is optional or has a default value | `spawn(props?, place?)`, place alone `spawn(undefined, place)` |
 
 | Field | Value |
 |---|---|
@@ -244,7 +245,45 @@ engine.run(() => {
 assert.deepEqual(read, [[10, 20], [30, 40], [50, 60]])
 ```
 
-A lone argument is the place only when the prefab has no `init`, the factory has no parameter and the object holds `SpawnPlace` fields only. Else it is the props. Add props to an actor later, and `spawn({ at })` becomes a type error: write `spawn(props, { at })`.
+A lone argument is the place only when the prefab has no `init`, the factory has no parameter and the object holds `SpawnPlace` fields only. Else it is the props. Add props to an actor later, and `spawn({ at })` becomes a type error: write `spawn(props, { at })`. A parameter with a default value does not count: `factory.length` is 0. On `(p: { scale?: number } = {})`, `spawn({ scale: 2 })` compiles, but the object is read as the place: the factory gets `{}` and the entity is scaled by 2. `(p?: { scale?: number })` avoids it: the object is then the props.
+
+```ts run
+import assert from 'node:assert/strict'
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, definePrefab, useActor, useTransform } from '@gwenjs/core/actor'
+
+const Tag = defineComponent({ name: 'DefaultPropsTag', schema: { v: Types.f32 } })
+const Plain = definePrefab([Tag])
+
+let got: { scale?: number } | undefined
+const DefaultActor = defineActor(Plain, (p: { scale?: number } = {}) => {
+  got = p
+})
+
+let kept: { scale?: number } | undefined
+const OptionalActor = defineActor(Plain, (p?: { scale?: number }) => {
+  kept = p
+})
+
+let childX = () => 0
+const ChildActor = defineActor(Plain, () => {
+  const transform = useTransform()
+  childX = () => transform.world.x
+})
+
+for (const actor of [DefaultActor, OptionalActor, ChildActor]) await engine.use(actor.plugin)
+
+engine.run(() => {
+  const entityId = useActor(DefaultActor).spawn({ scale: 2 })
+  useActor(ChildActor).spawn({ at: [5, 0], parent: { entityId } })
+  useActor(OptionalActor).spawn({ scale: 2 })
+})
+await engine.advance(1 / 60)
+
+assert.deepEqual(got, {})
+assert.equal(childX(), 10)
+assert.deepEqual(kept, { scale: 2 })
+```
 
 Always wrap the call, as in `places.map((place) => handle.spawn(place))`. `map` also passes the index and the array. On a `spawn(place?)` handle, `places.map(handle.spawn)` compiles and ignores each place. On the other handles it is a type error.
 

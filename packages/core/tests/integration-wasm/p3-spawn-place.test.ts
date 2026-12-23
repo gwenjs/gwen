@@ -183,14 +183,24 @@ it("overloads", () =>
         useActor(o6).spawn({ hp: 1 }),
         useActor(o7).spawn({ dmg: 3 }),
         useActor(o8).spawn(undefined, { at: [5, 6] }),
-        useActor(o9).spawn({ at: [7, 8] }),
-        // TypeScript infers void props for `p?`, the runtime sees one parameter: props.
-        useActor(o10).spawn({ at: [9, 10] }),
+        useActor(o9).spawn(undefined, { at: [7, 8] }),
+        useActor(o10).spawn(undefined, { at: [9, 10] }),
       ].map((id) => node(handle, id)),
     );
     expect([nodes, JSON.stringify(got)]).toEqual([
-      ["none", "none", "1,2 r=0", "3,4 r=0", "none", "none", "none", "5,6 r=0", "7,8 r=0", "none"],
-      '[{"dmg":1},{"dmg":2},"void","void",{"scale":2},{"hp":1},"no param","bare",1,{"at":[9,10]}]',
+      [
+        "none",
+        "none",
+        "1,2 r=0",
+        "3,4 r=0",
+        "none",
+        "none",
+        "none",
+        "5,6 r=0",
+        "7,8 r=0",
+        "9,10 r=0",
+      ],
+      '[{"dmg":1},{"dmg":2},"void","void",{"scale":2},{"hp":1},"no param","bare",1,null]',
     ]);
   }));
 
