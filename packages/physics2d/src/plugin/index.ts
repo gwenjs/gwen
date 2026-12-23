@@ -512,10 +512,7 @@ function makeAdapter(
         state.ownerChangedSinceStep.clear();
         state.loadedTilemapChunks.clear();
         state.cachedCollisionBatch = null;
-        if (__GWEN_DEV__) {
-          suspectColliderWarned.delete(state);
-          state.droppedEventsWarned = false;
-        }
+        if (__GWEN_DEV__) suspectColliderWarned.delete(state);
         state.surface = null;
       }
     },
