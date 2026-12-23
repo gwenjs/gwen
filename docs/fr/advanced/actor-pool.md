@@ -17,15 +17,23 @@ et exécute la factory function. Quand `despawn()` est appelé, l'entité est d�
 état est libéré. Pour les acteurs à haute fréquence, ce cycle constant alloc/libération gaspille
 du CPU et sollicite le ramasse-miettes.
 
-```ts
-// ❌ Chaque tir alloue une nouvelle entité — pression GC constante
-const bullets = useActor(BulletActor)
+```ts check
+import { useActor, type ActorDefinition } from '@gwenjs/core/actor'
+import { defineSystem, onUpdate } from '@gwenjs/core/system'
 
-onUpdate(() => {
-  if (shooting) {
-    const id = bullets.spawn({ speed: 800 })
-    // bullets.despawn(id) plus tard — retour à la case départ à chaque frame
-  }
+declare const BulletActor: ActorDefinition<{ speed: number }, void>
+declare const shooting: boolean
+
+// ❌ Chaque tir alloue une nouvelle entité — pression GC constante
+export const ShootingSystem = defineSystem('ShootingSystem', () => {
+  const bullets = useActor(BulletActor)
+
+  onUpdate(() => {
+    if (shooting) {
+      const id = bullets.spawn({ speed: 800 })
+      // bullets.despawn(id) plus tard — retour à la case départ à chaque frame
+    }
+  })
 })
 ```
 
@@ -41,10 +49,11 @@ composant pour que le pool le marque dormant. Un build dev journalise
 [`CORE:ACTOR_POOL_NO_COMPONENT`](/fr/api/errors#core-actor-pool-no-component) une fois par pool,
 quand ce pool relâche un acteur sans composant.
 
-```ts
+```ts check
 // pools/BulletPool.ts
-import { defineActorPool } from '@gwenjs/core/actor'
-import { BulletActor } from '../actors/BulletActor'
+import { defineActorPool, type ActorDefinition } from '@gwenjs/core/actor'
+
+declare const BulletActor: ActorDefinition<{ speed: number }, void> // actors/BulletActor.ts
 
 export const BulletPool = defineActorPool(BulletActor, { size: 200 })
 ```
@@ -55,12 +64,15 @@ Appelez `useActorPool()` dans une factory `defineScene`. Il installe le pool dan
 enregistre le nettoyage à la sortie, et **retourne le pool** pour que vous puissiez le passer
 aux systèmes et acteurs qui en ont besoin.
 
-```ts
+```ts check
+import type { GwenPlugin } from '@gwenjs/core'
 import { defineScene, onEnter, useSystem } from '@gwenjs/core/scene'
-import { useActor, useActorPool } from '@gwenjs/core/actor'
-import { BulletPool } from '../pools/BulletPool'
-import { ShootingSystem } from '../systems/ShootingSystem'
-import { PlayerActor } from '../actors/PlayerActor'
+import { useActor, useActorPool, type ActorDefinition, type ActorPool, type ActorPoolDefinition } from '@gwenjs/core/actor'
+
+type BulletProps = { speed: number }
+declare const BulletPool: ActorPoolDefinition<BulletProps, void> // pools/BulletPool.ts
+declare const ShootingSystem: (pool: ActorPool<BulletProps, void>) => GwenPlugin
+declare const PlayerActor: ActorDefinition<void, void> // actors/PlayerActor.ts
 
 export const GameScene = defineScene('game', () => {
   const player = useActor(PlayerActor)
@@ -126,10 +138,20 @@ export const ShootingSystem = defineSystem(
 )
 ```
 
-```ts
+```ts check
 // GameScene.ts
-const bulletPool = useActorPool(BulletPool)
-useSystem(ShootingSystem(bulletPool))  // pool injecté en argument
+import type { GwenPlugin } from '@gwenjs/core'
+import { useActorPool, type ActorPool, type ActorPoolDefinition } from '@gwenjs/core/actor'
+import { defineScene, useSystem } from '@gwenjs/core/scene'
+
+type BulletProps = { speed: number }
+declare const BulletPool: ActorPoolDefinition<BulletProps, void>
+declare const ShootingSystem: (pool: ActorPool<BulletProps, void>) => GwenPlugin
+
+export const GameScene = defineScene('game', () => {
+  const bulletPool = useActorPool(BulletPool)
+  useSystem(ShootingSystem(bulletPool))  // pool injecté en argument
+})
 ```
 
 ## Passer le pool aux acteurs via les props
@@ -166,13 +188,23 @@ export const ShooterManagerActor = defineActor(
 )
 ```
 
-```ts
+```ts check
 // GameScene.ts
-const manager = useActor(ShooterManagerActor)
-const bulletPool = useActorPool(BulletPool)
+import { useActor, useActorPool, type ActorDefinition, type ActorPool, type ActorPoolDefinition } from '@gwenjs/core/actor'
+import { defineScene, onEnter } from '@gwenjs/core/scene'
 
-onEnter(() => {
-  manager.spawnOnce({ bulletPool })
+type BulletProps = { speed: number }
+type ManagerProps = { bulletPool: ActorPool<BulletProps, void> }
+declare const BulletPool: ActorPoolDefinition<BulletProps, void>
+declare const ShooterManagerActor: ActorDefinition<ManagerProps, void>
+
+export const GameScene = defineScene('game', () => {
+  const manager = useActor(ShooterManagerActor)
+  const bulletPool = useActorPool(BulletPool)
+
+  onEnter(() => {
+    manager.spawnOnce({ bulletPool })
+  })
 })
 ```
 
@@ -301,15 +333,36 @@ Un acteur peut se relâcher lui-même dans le pool en appelant `pool.release()` 
 quand il sort de l'écran. `release()` étant différé à `engine:afterTick`, il est sûr d'appeler
 depuis un callback `onUpdate` :
 
-```ts
-export const BulletActor = defineActor(BulletPrefab, (props: { pool: ActorPool<BulletProps, void> }) => {
+```ts check
+import { defineComponent, Types } from '@gwenjs/core'
+import { defineActor, defineActorPool, definePrefab, useActorPool, useEntityId, useTransform, type ActorPool } from '@gwenjs/core/actor'
+import { defineScene, onEnter } from '@gwenjs/core/scene'
+import { onUpdate } from '@gwenjs/core/system'
+
+// L'acteur reçoit son propre pool en props.
+type BulletProps = { pool: ActorPool<BulletProps, void> }
+
+// Un composant, pour que le pool puisse rendre dormante une balle relâchée.
+const Bullet = defineComponent({ name: 'PoolSelfRelease', schema: { damage: Types.f32 } })
+
+export const BulletActor = defineActor(definePrefab([Bullet]), (props: BulletProps) => {
   const id = useEntityId()
-  const position = useComponent(Position)
+  const transform = useTransform()
 
   onUpdate(() => {
-    if (position.y < 0) {
+    if (transform.world.y < 0) {
       props.pool.release(id)
     }
+  })
+})
+
+export const BulletPool = defineActorPool(BulletActor, { size: 200 })
+
+export const GameScene = defineScene('game', () => {
+  const pool = useActorPool(BulletPool)
+
+  onEnter(() => {
+    pool.acquire({ pool }, { at: [0, 100] })
   })
 })
 ```
@@ -387,7 +440,11 @@ export function spawnEnemy(pool: ActorPool<void, void>, x: number, y: number) {
 
 ## Statistiques et monitoring
 
-```ts
+```ts check
+import type { ActorPool } from '@gwenjs/core/actor'
+
+declare const bulletPool: ActorPool<{ speed: number }, void>
+
 bulletPool.stats()
 // {
 //   size: 200,        — capacité maximale
@@ -429,7 +486,13 @@ Typez un paramètre pool avec `ActorPool<Props, PublicAPI>` et passez-lui la val
 
 Réagissez aux événements du pool depuis l'extérieur :
 
-```ts
+```ts check
+import type { ActorPool } from '@gwenjs/core/actor'
+
+declare const bulletPool: ActorPool<{ speed: number }, void>
+declare const spawnRateController: { reduce(): void }
+declare const analytics: { track(event: string): void }
+
 bulletPool.hooks.hook('pool:warn',     ({ ratio }) => console.warn('pool sous pression', ratio))
 bulletPool.hooks.hook('pool:critical', ({ active, size }) => spawnRateController.reduce())
 bulletPool.hooks.hook('pool:acquire',  ({ id }) => analytics.track('bullet-spawn'))
@@ -482,12 +545,23 @@ une nouvelle entité. Les appels suivants réutilisent des slots dormants. Cela 
 Si votre jeu spawne un grand nombre d'acteurs d'un coup au début d'un niveau, envisagez un
 préchauffage manuel dans `onEnter` :
 
-```ts
-onEnter(async () => {
-  // Pré-remplir le pool avant le gameplay pour éviter les ralentissements
-  const ids = Array.from({ length: 50 }, () => bulletPool.acquire())
-  for (const id of ids) bulletPool.release(id)
-  await engine.advance(1 / 60) // vider la file de releases
+```ts check
+import type { GwenEngine } from '@gwenjs/core'
+import { useActorPool, type ActorPoolDefinition } from '@gwenjs/core/actor'
+import { defineScene, onEnter } from '@gwenjs/core/scene'
+
+declare const engine: GwenEngine
+declare const BulletPool: ActorPoolDefinition<{ speed: number }, void>
+
+export const GameScene = defineScene('game', () => {
+  const bulletPool = useActorPool(BulletPool)
+
+  onEnter(async () => {
+    // Pré-remplir le pool avant le gameplay pour éviter les ralentissements
+    const ids = Array.from({ length: 50 }, () => bulletPool.acquire({ speed: 800 }))
+    for (const id of ids) bulletPool.release(id)
+    await engine.advance(1 / 60) // vider la file de releases
+  })
 })
 ```
 
@@ -533,7 +607,12 @@ sur chacun. Vous n'écrivez rien de tout cela vous-même.
 Si vous utilisez le moteur directement (setup personnalisé, tests, ou hors d'un projet Gwen
 standard), enregistrez le plugin du pool manuellement **après** le plugin de l'acteur :
 
-```ts
+```ts run
+import { defineActor, defineActorPool, definePrefab, useActorPool } from '@gwenjs/core/actor'
+
+const BulletActor = defineActor(definePrefab([]), () => {})
+const BulletPool = defineActorPool(BulletActor, { size: 200 })
+
 // main.ts — seulement nécessaire hors d'un projet Gwen standard
 await engine.use(BulletActor.plugin)  // l'acteur en premier
 await engine.use(BulletPool.plugin)   // puis le pool
