@@ -1236,6 +1236,21 @@ export interface Physics3DWasmBridge {
     az: number,
   ): boolean;
   /**
+   * Turn continuous collision detection (CCD) of a body on or off.
+   *
+   * A fast body already stops on static bodies. With CCD it also stops on kinematic and
+   * dynamic bodies, but not on another body that has CCD on.
+   *
+   * # Arguments
+   * * `entity_index` — ECS entity slot index.
+   * * `enabled` — `true` to turn CCD on.
+   *
+   * # Errors
+   * `WorldNotInitialized` when `physics3d_init` has not run.
+   * `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the slot has no body.
+   */
+  physics3d_set_ccd_enabled(entity_index: number, enabled: boolean): boolean;
+  /**
    * Enable or disable collision event coalescing for the 3D world.
    *
    * When enabled, duplicate `(entity_a, entity_b)` pairs generated within a

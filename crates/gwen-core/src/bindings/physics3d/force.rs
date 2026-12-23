@@ -92,6 +92,27 @@ impl Engine {
         body_found(world.set_gravity_scale(entity_index, scale), entity_index)
     }
 
+    /// Turn continuous collision detection (CCD) of a body on or off.
+    ///
+    /// A fast body already stops on static bodies. With CCD it also stops on kinematic and
+    /// dynamic bodies, but not on another body that has CCD on.
+    ///
+    /// # Arguments
+    /// * `entity_index` — ECS entity slot index.
+    /// * `enabled` — `true` to turn CCD on.
+    ///
+    /// # Errors
+    /// `WorldNotInitialized` when `physics3d_init` has not run.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the slot has no body.
+    pub fn physics3d_set_ccd_enabled(
+        &mut self,
+        entity_index: u32,
+        enabled: bool,
+    ) -> Result<bool, Physics3DError> {
+        let world = self.world3d_mut()?;
+        body_found(world.set_ccd_enabled(entity_index, enabled), entity_index)
+    }
+
     /// Read the current gravity scale multiplier of a body.
     ///
     /// # Arguments

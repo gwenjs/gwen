@@ -509,7 +509,7 @@ The path must be a string literal in the call, or an identifier bound by `const`
 - `gravityScale?: number` — Gravity multiplier (default: 1)
 - `linearDamping?: number` — Velocity damping (default: 0)
 - `angularDamping?: number` — Rotation damping (default: 0)
-- `ccdEnabled?: boolean` — Continuous collision detection (default: false)
+- `ccdEnabled?: boolean` — Continuous collision detection (default: false). A fast body already stops on static bodies; the option also stops it on kinematic and dynamic bodies, not on another body that has it.
 - `fixedRotation?: boolean` — Lock rotation (default: false)
 - `initialPosition?: Partial<Vec3>` — Starting position
 - `initialRotation?: Partial<Quat>` — Starting rotation

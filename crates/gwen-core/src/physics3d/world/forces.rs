@@ -141,6 +141,36 @@ impl PhysicsWorld3D {
         true
     }
 
+    /// Turn continuous collision detection (CCD) of a body on or off.
+    ///
+    /// A fast dynamic body already stops on fixed bodies. With CCD it also stops on
+    /// kinematic and dynamic bodies, but not on another body that has CCD on.
+    ///
+    /// # Arguments
+    /// * `entity_index` — ECS entity slot index of the target body.
+    /// * `enabled`      — `true` to turn CCD on.
+    ///
+    /// # Returns
+    /// `true` on success; `false` if the entity is not registered.
+    pub fn set_ccd_enabled(&mut self, entity_index: u32, enabled: bool) -> bool {
+        let Some(&handle) = self.entity_handles.get(&entity_index) else {
+            debug_warn!(
+                "set_ccd_enabled(entity={}): no registered body",
+                entity_index
+            );
+            return false;
+        };
+        let Some(body) = self.rigid_body_set.get_mut(handle) else {
+            debug_warn!(
+                "set_ccd_enabled(entity={}): body handle became invalid",
+                entity_index
+            );
+            return false;
+        };
+        body.enable_ccd(enabled);
+        true
+    }
+
     /// Read the current gravity scale multiplier of a body.
     ///
     /// # Arguments

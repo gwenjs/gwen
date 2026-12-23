@@ -43,6 +43,7 @@ export function createBodyLocal(
     angularDamping: Math.max(0, options.angularDamping ?? 0),
   };
   setBodyOwner(ctx, slot, handle);
+  if (options.gravityScale !== undefined) ctx.localGravityScales.set(slot, options.gravityScale);
   ctx.stateByEntity.set(slot, {
     position: vec3(options.initialPosition),
     rotation: quat(options.initialRotation),
@@ -231,7 +232,7 @@ export function createBodyWasm(
   return handle;
 }
 
-/** Initial state, rotation lock and solver iterations of a body that Rust just registered. */
+/** Initial state, gravity scale, CCD, rotation lock and solver iterations of a new Rust body. */
 function applyWasmBodyOptions(
   ctx: PluginContext,
   idx: number,
@@ -264,6 +265,18 @@ function applyWasmBodyOptions(
         av.y ?? 0,
         av.z ?? 0,
       ),
+    );
+  }
+
+  const { gravityScale, ccdEnabled } = options;
+  if (gravityScale !== undefined) {
+    callPhysics3DExport(ctx, "physics3d_set_gravity_scale", () =>
+      liveWasmBridge(ctx.wasmBridge).physics3d_set_gravity_scale(idx, gravityScale),
+    );
+  }
+  if (ccdEnabled !== undefined) {
+    callPhysics3DExport(ctx, "physics3d_set_ccd_enabled", () =>
+      liveWasmBridge(ctx.wasmBridge).physics3d_set_ccd_enabled(idx, ccdEnabled),
     );
   }
 

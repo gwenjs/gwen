@@ -508,7 +508,7 @@ Le chemin doit être un littéral de chaîne dans l'appel, ou un identifiant li�
 - `gravityScale?: number` — Multiplicateur de gravité (défaut: 1)
 - `linearDamping?: number` — Amortissement de la vélocité (défaut: 0)
 - `angularDamping?: number` — Amortissement de la rotation (défaut: 0)
-- `ccdEnabled?: boolean` — Détection de collision continue (défaut: false)
+- `ccdEnabled?: boolean` — Détection de collision continue (défaut: false). Un corps rapide s'arrête déjà sur les corps statiques ; l'option l'arrête aussi sur les corps cinématiques et dynamiques, pas sur un autre corps qui l'a.
 - `fixedRotation?: boolean` — Verrouiller la rotation (défaut: false)
 - `initialPosition?: Partial<Vec3>` — Position initiale
 - `initialRotation?: Partial<Quat>` — Rotation initiale

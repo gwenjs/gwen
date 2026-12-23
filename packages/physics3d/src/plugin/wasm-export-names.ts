@@ -59,6 +59,7 @@ export const PHYSICS3D_WASM_EXPORTS = [
   "physics3d_add_force_at_point",
   "physics3d_set_gravity_scale",
   "physics3d_get_gravity_scale",
+  "physics3d_set_ccd_enabled",
   "physics3d_lock_translations",
   "physics3d_lock_rotations",
   "physics3d_set_body_sleeping",
