@@ -185,8 +185,13 @@ export function defineActor<E extends readonly ComponentDef[], P, P2 extends P, 
   factory: [P] extends [void] ? never : (props: P2) => PublicAPI,
   options?: DefineActorOptions<P2, PublicAPI>,
 ): ActorDefinition<P2, PublicAPI>;
-// `_G` is unused: a third type parameter keeps an explicit `<Props, PublicAPI>` call off this overload.
-export function defineActor<PublicAPI, F extends () => unknown, _G extends F>(
+// `F` has a default, so `<PublicAPI>` alone resolves here. `_G` is unused: `extends never` keeps an
+// explicit `<Props, PublicAPI>` call off this overload.
+export function defineActor<
+  PublicAPI,
+  _G extends never = never,
+  F extends () => unknown = () => PublicAPI,
+>(
   prefab: PrefabDefinition<readonly ComponentDef[]>,
   factory: F & (() => PublicAPI),
   options?: DefineActorOptions<FactoryProps<F>, PublicAPI>,
@@ -196,8 +201,13 @@ export function defineActor<Props, PublicAPI>(
   factory: (props: Props) => PublicAPI,
   options?: DefineActorOptions<Props, PublicAPI>,
 ): ActorDefinition<Props, PublicAPI>;
-// `_G` is unused: a third type parameter keeps an explicit `<Props, PublicAPI>` call off this overload.
-export function defineActor<PublicAPI, F extends () => unknown, _G extends F>(
+// `F` has a default, so `<PublicAPI>` alone resolves here. `_G` is unused: `extends never` keeps an
+// explicit `<Props, PublicAPI>` call off this overload.
+export function defineActor<
+  PublicAPI,
+  _G extends never = never,
+  F extends () => unknown = () => PublicAPI,
+>(
   name: string,
   prefab: PrefabDefinition<readonly ComponentDef[]>,
   factory: F & (() => PublicAPI),
