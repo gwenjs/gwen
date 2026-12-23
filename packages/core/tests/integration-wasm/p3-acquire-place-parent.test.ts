@@ -163,8 +163,8 @@ it("place parent lasts one life", () =>
     await again(lost, taken, { at: [2, 2] });
     expect(thrown).toBe("Error: p3 parent boom");
     expect(seen.join(" | ")).toBe(
-      "true 101,1 | false 1,1 | true 201,1 | false 1,1 | false 1,1 | " +
-        "true 100,0 | true 102,2 | true 102,2 | true 101,1 | false 2,2",
+      "true 101,1 | false 1,1 | true 201,1 | false 0,0 | false 1,1 | " +
+        "true 100,0 | true 102,2 | true 100,0 | true 101,1 | false 2,2",
     );
   }));
 

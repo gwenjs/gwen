@@ -273,7 +273,7 @@ it("reuse adds the first 3D node and keeps it", () =>
     const pool = await openPool(handle, A);
     const acquires = [{}, { at: NEXT }, {}].map((props) => () => pool.acquire(props));
     const seen = await lives(handle, pool, acquires);
-    expect(seen).toEqual([undefined, 1, "none", PLACED, PLACED]);
+    expect(seen).toEqual([undefined, 1, "none", PLACED, `0,0,0 ${IDENTITY}`]);
   }));
 
 it("3D reuse in a chunk loop writes at once", () =>

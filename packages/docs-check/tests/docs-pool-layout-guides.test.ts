@@ -54,20 +54,18 @@ const RULES = {
     "2. The prefab rows the slot still holds are reset: component defaults, prefab defaults, then `init`.",
     "3. `onReset` sees the new pose: the `set.at` pose, under the place.",
     "4. The 2D local scale is 1, or the scale of the place.",
-    "Three exceptions:",
+    "Two exceptions:",
     "- A field with no default, on a component `init` does not write, keeps its last value.",
     "- A prefab component removed during the previous life stays absent.",
-    "- Without `set.at` and without a place, the pose stays.",
   ],
   [FR]: [
     "1. `init` s'exécute de nouveau.",
     "2. Les lignes du prefab que le slot porte encore sont réinitialisées : défauts des composants, défauts du prefab, puis `init`.",
     "3. `onReset` voit la nouvelle pose : celle de `set.at`, sous l'emplacement.",
     "4. L'échelle locale 2D vaut 1, ou celle de l'emplacement.",
-    "Trois exceptions :",
+    "Deux exceptions :",
     "- Un champ sans défaut, sur un composant que `init` n'écrit pas, garde sa dernière valeur.",
     "- Un composant du prefab retiré pendant la vie précédente reste absent.",
-    "- Sans `set.at` et sans emplacement, la pose reste.",
   ],
 };
 
@@ -76,6 +74,26 @@ it("pool pages list the four reuse rules", () => {
     missing([
       [EN, section(EN, "## Actor Lifecycle with a Pool"), RULES[EN]],
       [FR, section(FR, "## Cycle de vie d'un acteur dans un pool"), RULES[FR]],
+    ]),
+  ).toEqual([]);
+});
+
+const NO_POSE = {
+  [EN]: [
+    "With no `set.at`, no `set.at3d` and no `at` or `rotation` in the place, the 2D and 3D nodes of the slot go back to the origin, unrotated. The 3D scale stays.",
+    "A pose the factory set itself does not come back: use `set.at` or `onReset`.",
+  ],
+  [FR]: [
+    "Sans `set.at`, sans `set.at3d` et sans `at` ni `rotation` dans l'emplacement, les nœuds 2D et 3D du slot reviennent à l'origine, sans rotation. L'échelle 3D reste.",
+    "Une pose posée par la factory ne revient pas : utilisez `set.at` ou `onReset`.",
+  ],
+};
+
+it("pool pages say a factory pose does not come back", () => {
+  expect(
+    missing([
+      [EN, section(EN, "## Actor Lifecycle with a Pool"), NO_POSE[EN]],
+      [FR, section(FR, "## Cycle de vie d'un acteur dans un pool"), NO_POSE[FR]],
     ]),
   ).toEqual([]);
 });
