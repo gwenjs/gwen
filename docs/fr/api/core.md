@@ -637,19 +637,19 @@ interface DefineActorSignature {
     prefab: PrefabDefinition<E, P>,
     factory: [P] extends [void] ? never : (props: P2) => PublicAPI,
   ): ActorDefinition<P2, PublicAPI>;
-  <F extends () => unknown>(
+  <PublicAPI, F extends () => unknown>(
     prefab: PrefabDefinition<readonly ComponentDef[]>,
-    factory: F,
-  ): ActorDefinition<FactoryProps<F>, ReturnType<F>>;
+    factory: F & (() => PublicAPI),
+  ): ActorDefinition<FactoryProps<F>, PublicAPI>;
   <Props, PublicAPI>(
     prefab: PrefabDefinition<readonly ComponentDef[]>,
     factory: (props: Props) => PublicAPI,
   ): ActorDefinition<Props, PublicAPI>;
-  <F extends () => unknown>(
+  <PublicAPI, F extends () => unknown>(
     name: string,
     prefab: PrefabDefinition<readonly ComponentDef[]>,
-    factory: F,
-  ): ActorDefinition<FactoryProps<F>, ReturnType<F>>;
+    factory: F & (() => PublicAPI),
+  ): ActorDefinition<FactoryProps<F>, PublicAPI>;
   <Props, PublicAPI>(
     name: string,
     prefab: PrefabDefinition<readonly ComponentDef[]>,
