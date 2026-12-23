@@ -326,7 +326,7 @@ export function fire(pool: ActorPool<ShotProps, void>, x: number, y: number, dam
 }
 ```
 
-Le contrôle d'allocation mesure un acteur sans callback, avec des champs numériques et un objet de props réutilisé. Avec `set.row`, un acteur réutilisé n'ajoute aucun octet. Un littéral de patch dans `init` (`set(Position, { x: p.x })`) alloue pour chaque acteur. La frame du moteur alloue encore une petite quantité fixe, avec ou sans pool. Le contrôle mesure `set.row` et l'emplacement séparément.
+Le contrôle d'allocation mesure un acteur sans callback, avec des champs numériques et un objet de props réutilisé. Avec `set.row`, un acteur réutilisé n'ajoute aucun octet. Un littéral de patch dans `init` (`set(Position, { x: p.x })`) alloue pour chaque acteur. La frame du moteur alloue encore une petite quantité fixe, avec ou sans pool. Le contrôle mesure `set.row` et l'emplacement séparément. Le contrôle mesure les deux lignes d'`init`, `set.row` et le patch, sur un build de production. Un build de développement alloue pour chaque `init`.
 
 ## Se relâcher soi-même depuis l'acteur
 

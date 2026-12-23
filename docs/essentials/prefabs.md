@@ -194,7 +194,7 @@ export const BoltPrefab = definePrefab(
 )
 ```
 
-Never keep `set` or a row after `init` returns. A kept `set` called after `init`, or in the `init` of the next spawn, throws [`CORE:PREFAB_INIT_ASYNC`](/api/errors#core-prefab-init-async). In the `init` of a spawn two or more later, it may write with no error. A row written late is not detected.
+Never keep `set` or a row after `init` returns. In a dev build the check is complete: once `init` has returned, a kept `set` always throws [`CORE:PREFAB_INIT_ASYNC`](/api/errors#core-prefab-init-async), also in the `init` of a later spawn. In production, it may still write with no error in the `init` of a spawn two or more later. A row written late is not detected.
 
 ## Start position with `set.at`
 
