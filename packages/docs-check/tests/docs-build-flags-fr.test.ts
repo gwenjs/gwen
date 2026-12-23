@@ -137,6 +137,15 @@ describe("French build flags page", () => {
     ]);
   });
 
+  it("says in French a doubt warns", () => {
+    const rule = textOf(PAGE)
+      .split("\n")
+      .find((line) => line.startsWith("2. "));
+    expect(rule).toContain(
+      "Sous `false`, un usage illisible par le build donne un avertissement avec fichier et ligne : le code est retiré, le build passe.",
+    );
+  });
+
   it("the French sidebar has one entry per page in the right place", () => {
     const lines = textOf(CONFIG).split("\n");
     const linking = (link: string) => lines.filter((line) => line.includes(`link: '${link}'`));
