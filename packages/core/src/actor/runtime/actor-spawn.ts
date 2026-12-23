@@ -16,7 +16,7 @@ import { spawnPrefabEntity } from "./prefab-init";
 import { ScopedHookable } from "../../hooks/scoped-hookable";
 import { popEngine, pushEngine } from "../../engine/engine-local";
 import { GwenScope } from "../../context/scope.js";
-import { runInActor } from "./run-in-actor";
+import { runFactoryEnd, runInActor } from "./run-in-actor";
 import { _actorScopes, actorTablesFor } from "./actor-context";
 import type { ActorBuckets, ActorCore, ActorTeardown } from "./actor-teardown";
 
@@ -82,8 +82,8 @@ export function createActorSpawn<Props, PublicAPI>(
 
   /**
    * Run the factory with this actor's engine current, even when another engine
-   * is already current, then fire the `_start` callbacks.
-   * A factory or an `onStart` that throws rolls the spawn back, then the error goes on unchanged.
+   * is already current, then fire the `_factoryEnd` and `_start` callbacks.
+   * A factory or one of these callbacks that throws rolls the spawn back, then the error goes on unchanged.
    */
   function startInstance(
     engine: ScopeEngine,
@@ -111,11 +111,12 @@ export function createActorSpawn<Props, PublicAPI>(
     instance._pending = false;
 
     try {
+      runFactoryEnd(instance);
       for (let i = 0; i < instance._start.length; i++) {
         uncheckedAt(instance._start, i)();
       }
     } catch (error) {
-      // The next onStart callbacks are skipped.
+      // The next callbacks are skipped.
       abortSpawn(engine, instance);
       throw error;
     }

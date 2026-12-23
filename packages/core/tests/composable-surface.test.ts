@@ -125,6 +125,7 @@ const SURFACE: Record<EntryName, Classification> = {
       "onReset",
       "onEnable",
       "onDisable",
+      "onFactoryEnd",
       "useEntityId",
       "tryUseEntityId",
       "definePrefab",
@@ -330,7 +331,7 @@ describe("composable surface", () => {
     const rootRows: string[] = [];
     for (const [name, { specifier, entry, rows }] of Object.entries(modules)) {
       const listed = rows.filter((row) => row.from === specifier).map((row) => row.name);
-      const exported = composableExports(entry);
+      const exported = difference(composableExports(entry), PLUGIN_AUTHOR_EXPORTS);
       report[name] = {
         missingRow: difference(exported, listed),
         extraRow: difference(listed, exported),

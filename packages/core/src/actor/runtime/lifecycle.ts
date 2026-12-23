@@ -29,6 +29,27 @@ export function onStart(fn: VoidFn): void {
 }
 
 /**
+ * For plugin authors: registers a callback to run **once**, when the actor factory has returned and
+ * before every {@link onStart}, so a composable can finish what it set up. A game uses
+ * {@link onStart}. A hot swap runs the new factory, so it runs again. A pool reuse does not.
+ *
+ * The callback runs outside the actor context: an actor composable called in it throws. A throw
+ * aborts the spawn as an `onStart` throw does.
+ *
+ * Must be called synchronously inside a {@link defineActor} factory function.
+ *
+ * @param fn - The callback to invoke at the end of the factory.
+ * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside an active actor factory.
+ */
+export function onFactoryEnd(fn: VoidFn): void {
+  const ctx = _actorCtx.get();
+  if (ctx === null) {
+    throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, "onFactoryEnd");
+  }
+  (ctx.instance._factoryEnd ??= []).push(fn);
+}
+
+/**
  * Registers a callback to run **once** when the actor is despawned.
  *
  * Must be called synchronously inside a {@link defineActor} factory function.

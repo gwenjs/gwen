@@ -88,6 +88,7 @@ const ROWS: Readonly<Record<string, readonly Cell[]>> = {
   onReset: [{ kind: "actor", call: () => actor.onReset(() => {}) }],
   onEnable: [{ kind: "actor", call: () => actor.onEnable(() => {}) }],
   onDisable: [{ kind: "actor", call: () => actor.onDisable(() => {}) }],
+  onFactoryEnd: [{ kind: "actor", call: () => actor.onFactoryEnd(() => {}) }],
   useEntityId: [{ kind: "actor", call: () => actor.useEntityId() }],
   useTransform: [{ kind: "actor", call: () => actor.useTransform() }],
   useTransform3D: [{ kind: "actor", call: () => actor.useTransform3D() }],

@@ -84,6 +84,12 @@ export interface ActorInstance<PublicAPI> {
   /** Callbacks registered via `onStart()` — fired once, right after the factory; inside an open chunk loop, when the outermost loop closes. */
   _start: VoidFn[];
   /**
+   * Callbacks registered via `onFactoryEnd()` — fired once, after the factory, before `_start`.
+   * Absent until the first call, `undefined` once run.
+   * @internal
+   */
+  _factoryEnd?: VoidFn[] | undefined;
+  /**
    * The `ScopedHookable` that owns all frame-phase subscriptions for this instance.
    * Paused by the pool on release; resumed on acquire, and paused again if that reuse throws;
    * disposed on despawn.
