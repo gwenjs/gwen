@@ -105,12 +105,13 @@ const KINEMATIC_ITEMS: [&str; 3] = [
     "bulk_step_kinematic_rotations",
 ];
 
-const FORCE_ITEMS: [&str; 11] = [
+const FORCE_ITEMS: [&str; 12] = [
     "add_force",
     "add_torque",
     "add_force_at_point",
     "set_gravity_scale",
     "get_gravity_scale",
+    "set_ccd_enabled",
     "lock_translations",
     "lock_rotations",
     "set_body_sleeping",

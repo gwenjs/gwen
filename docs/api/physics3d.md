@@ -109,6 +109,8 @@ declare function useDynamicBody(options?: DynamicBodyOptions<"3d">): DynamicBody
 
 Adds a dynamic body. Copied fields: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. `layer`, `mask`, `material` and `isSensor` are on the type and are not copied. There is no `restitution` field.
 
+A fast body already stops on static bodies. `ccdEnabled: true` also stops it on kinematic and dynamic bodies, not on another body that has it.
+
 **Returns:** `DynamicBodyHandle`
 
 ```ts check

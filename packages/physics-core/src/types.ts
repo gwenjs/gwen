@@ -89,7 +89,11 @@ export type DynamicBodyOptions<D extends Dim> = BodyOptions &
         shape?: "box" | "ball";
       }
     : {
-        /** Enable Continuous Collision Detection (CCD) for fast-moving bodies. @default false */
+        /**
+         * Enable Continuous Collision Detection (CCD). A fast body already stops on static
+         * bodies; CCD also stops it on kinematic and dynamic bodies, not on another CCD body.
+         * @default false
+         */
         ccdEnabled?: boolean;
         /** Generates events but no physical response. @default false */
         isSensor?: boolean;

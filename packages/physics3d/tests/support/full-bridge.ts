@@ -68,6 +68,7 @@ export const fullBridge = {
   physics3d_add_force_at_point: yes,
   physics3d_set_gravity_scale: yes,
   physics3d_get_gravity_scale: zero,
+  physics3d_set_ccd_enabled: yes,
   physics3d_lock_translations: yes,
   physics3d_lock_rotations: yes,
   physics3d_set_body_sleeping: yes,

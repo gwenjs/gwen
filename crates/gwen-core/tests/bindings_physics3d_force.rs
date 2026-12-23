@@ -1,5 +1,5 @@
 //! Layout of the 3D force, query and character exports: `bindings/physics3d/force.rs` holds the
-//! force, torque, gravity, lock and sleep exports, `query.rs` the spatial queries and
+//! force, torque, gravity, CCD, lock and sleep exports, `query.rs` the spatial queries and
 //! `character.rs` the character controller. `bindings/physics3d.rs` holds the two body helpers.
 //!
 //! The tests read the source files. They need no feature and no engine.
@@ -15,12 +15,13 @@ fn source(relative: &str) -> String {
     fs::read_to_string(path).unwrap_or_default()
 }
 
-const FORCE_EXPORTS: [&str; 11] = [
+const FORCE_EXPORTS: [&str; 12] = [
     "physics3d_add_force",
     "physics3d_add_torque",
     "physics3d_add_force_at_point",
     "physics3d_set_gravity_scale",
     "physics3d_get_gravity_scale",
+    "physics3d_set_ccd_enabled",
     "physics3d_lock_translations",
     "physics3d_lock_rotations",
     "physics3d_set_body_sleeping",
@@ -45,7 +46,7 @@ const HEADERS: [(&str, &str); 3] = [
 ];
 
 #[test]
-fn force_holds_the_eleven_force_exports_and_bindings_holds_none() {
+fn force_holds_the_twelve_force_exports_and_bindings_holds_none() {
     let force = source("bindings/physics3d/force.rs");
     let bindings = source("bindings.rs");
     for name in FORCE_EXPORTS {

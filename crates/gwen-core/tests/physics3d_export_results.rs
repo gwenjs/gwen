@@ -94,6 +94,10 @@ fn call_slot_exports(engine: &mut Engine, slot: u32) -> Outcomes {
             code(engine.physics3d_get_gravity_scale(slot)),
         ),
         (
+            "set_ccd_enabled",
+            code(engine.physics3d_set_ccd_enabled(slot, true)),
+        ),
+        (
             "lock_translations",
             code(engine.physics3d_lock_translations(slot, true, false, false)),
         ),
@@ -179,7 +183,7 @@ fn every_converted_export_without_a_world_returns_not_initialized() -> Result<()
     let mut engine = engine()?;
     let mut outcomes = call_world_exports(&mut engine);
     outcomes.extend(call_slot_exports(&mut engine, 1));
-    assert_eq!(outcomes.len(), 34);
+    assert_eq!(outcomes.len(), 35);
     let expected = all_equal_to(&outcomes, NOT_INITIALIZED);
     assert_eq!(outcomes, expected);
     init(&mut engine);
@@ -194,7 +198,7 @@ fn every_slot_export_on_a_missing_body_returns_body_not_found() -> Result<(), Ph
     add(&mut engine, 2, 7.0, 1)?;
     let before = engine.physics3d_get_body_state(2)?;
     let outcomes = call_slot_exports(&mut engine, 1);
-    assert_eq!(outcomes.len(), 21);
+    assert_eq!(outcomes.len(), 22);
     let expected = all_equal_to(&outcomes, BODY_NOT_FOUND);
     assert_eq!(outcomes, expected);
     assert_eq!(engine.physics3d_has_body(1), Ok(false));

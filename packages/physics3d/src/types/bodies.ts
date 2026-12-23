@@ -47,7 +47,8 @@ export interface Physics3DBodyOptions {
    */
   angularDamping?: number;
   /**
-   * Enable Continuous Collision Detection (CCD) for fast-moving bodies.
+   * Enable Continuous Collision Detection (CCD). A fast body already stops on static
+   * bodies; CCD also stops it on kinematic and dynamic bodies, not on another CCD body.
    * @default false
    */
   ccdEnabled?: boolean;
