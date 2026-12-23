@@ -180,6 +180,29 @@ fn update_transforms_moves_the_child_world_position() -> Result<(), CoreError> {
     Ok(())
 }
 
+#[test]
+fn world_scale_is_parent_times_child_and_1_without_a_node() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(4)?;
+    let parent = core.create_entity()?.index();
+    core.add_entity_transform(parent, 0.0, 0.0, 0.0, 2.0, 3.0)?;
+    let child = core.create_entity()?.index();
+    core.add_entity_transform(child, 0.0, 0.0, 0.0, 5.0, 7.0)?;
+    assert_eq!(core.set_entity_parent(child, parent, false), Ok(()));
+    core.update_transforms();
+    let bare = core.create_entity()?.index();
+    let scale = |index| {
+        (
+            core.get_entity_world_scale_x(index),
+            core.get_entity_world_scale_y(index),
+        )
+    };
+    assert_eq!(
+        [scale(parent), scale(child), scale(bare)],
+        [(2.0, 3.0), (10.0, 21.0), (1.0, 1.0)]
+    );
+    Ok(())
+}
+
 /// The body of `pub fn <name>(` in `text`, or why it cannot be read.
 fn export_body(text: &str, name: &str) -> Result<String, String> {
     let head = format!("pub fn {name}(");
@@ -222,6 +245,8 @@ fn the_sixteen_transform_exports_only_delegate_to_the_core() -> Result<(), Strin
         "get_entity_world_x",
         "get_entity_world_y",
         "get_entity_world_rotation",
+        "get_entity_world_scale_x",
+        "get_entity_world_scale_y",
         "get_entity_local_rotation",
         "has_entity_parent",
         "has_entity_transform",

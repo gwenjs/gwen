@@ -31,6 +31,8 @@ function createMockEngine() {
       get_entity_world_x: () => 0,
       get_entity_world_y: () => 0,
       get_entity_world_rotation: () => 0,
+      get_entity_world_scale_x: () => 3,
+      get_entity_world_scale_y: () => 4,
       has_entity_parent: () => false,
       set_entity_parent: () => {},
       register_component: () => 0,
@@ -440,7 +442,7 @@ describe("useTransform — world read values", () => {
     expect(handle!.world.z).toBe(0);
   });
 
-  it("world.scaleX and world.scaleY are always 1 (not yet implemented in WASM)", async () => {
+  it("world.scaleX and world.scaleY read the two world scale exports", async () => {
     const engine = await createEngine({ _bridge: bridge });
     let handle: ReturnType<typeof useTransform> | undefined;
     const Actor = defineActor(Prefab, () => {
@@ -450,8 +452,8 @@ describe("useTransform — world read values", () => {
     await engine.use(Actor._plugin);
     await engine.run(() => Actor._plugin.spawn());
 
-    expect(handle!.world.scaleX).toBe(1);
-    expect(handle!.world.scaleY).toBe(1);
+    expect(handle!.world.scaleX).toBe(3);
+    expect(handle!.world.scaleY).toBe(4);
   });
 });
 
