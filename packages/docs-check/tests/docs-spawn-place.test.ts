@@ -92,6 +92,17 @@ it("place: actors page shows both shapes", () => {
   }).toEqual({ en: [], fr: [], tables: [] });
 });
 
+it("place: world pose under a parent", () => {
+  expect({
+    en: missing(flat(section(ACTORS.en, ACTOR_SECTION.en)), [
+      "In a factory, `useTransform().world` is the world pose, also under a `parent`.",
+    ]),
+    fr: missing(flat(section(ACTORS.fr, ACTOR_SECTION.fr)), [
+      "Dans une factory, `useTransform().world` est la pose monde, même sous un `parent`.",
+    ]),
+  }).toEqual({ en: [], fr: [] });
+});
+
 it("place: actors run fences assert the place", async () => {
   for (const [file, heading] of [
     [ACTORS.en, ACTOR_SECTION.en],
