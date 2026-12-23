@@ -447,6 +447,16 @@ describe("dev gate scan", { timeout: SCAN_TEST_MS }, () => {
     expect(scanSource(code, relative(repoRoot, file))).toEqual([]);
   });
 
+  it("accepts the dev-gate forms of the callers of the flat z warning", () => {
+    const runtime = join(repoRoot, "packages", "core", "src", "actor", "runtime");
+    const names = ["prefab-init.ts", "place.ts", "spawn-tuple.ts", "use-children.ts"];
+    const errors = [...names, join("pool", "pool-reuse.ts")].flatMap((name) => {
+      const file = join(runtime, name);
+      return scanSource(readFileSync(file, "utf8"), relative(repoRoot, file));
+    });
+    expect(errors).toEqual([]);
+  });
+
   it("rejects import.meta.env", () => {
     const code = `export function read() { return import.meta.env.DEV; }`;
     expect(scanSource(code, "meta.ts").some((item) => item.includes("import.meta.env"))).toBe(true);
