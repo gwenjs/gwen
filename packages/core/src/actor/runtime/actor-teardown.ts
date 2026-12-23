@@ -8,6 +8,7 @@ import type { EntityId } from "../../engine/engine-api";
 import type { ActorInstance } from "./types";
 import { popEngine, pushEngine } from "../../engine/engine-local";
 import { _actorScopes, actorTablesFor } from "./actor-context";
+import { startEnding } from "./end-actor";
 
 import type { ScopeEngine } from "../../context/scope";
 
@@ -118,6 +119,8 @@ export function createActorTeardown<PublicAPI>(
    * then the first error goes on (children first, then the own cleanup); later ones are logged.
    */
   function teardown(engine: ScopeEngine, instance: ActorInstance<PublicAPI>): void {
+    // A second end, from its own callbacks or from those of a child, changes nothing.
+    if (!startEnding(instance)) return;
     const { entityId } = instance;
 
     // ── Children cascade ────────────────────────────────────────────────────
@@ -145,7 +148,9 @@ export function createActorTeardown<PublicAPI>(
     const actorScope = _actorScopes.get(instance);
     _actorScopes.delete(instance);
     try {
-      // 3. Dispose the scope — unregisters all engine:update/render/etc handlers.
+      // 3. Dispose the scope — unregisters all engine:update/render/etc handlers. A dispatch in
+      // progress still holds them: the stop keeps them from running.
+      instance._scope._setStop(2);
       instance._scope.dispose();
 
       // 4. Dispose the GwenScope (Phase 4). A cleanup that throws stops nothing: the first error is rethrown by dispose.
@@ -155,18 +160,19 @@ export function createActorTeardown<PublicAPI>(
       if (failure) logDespawnError(instance, "cleanup threw during despawn", error);
       else failure = { error };
     } finally {
-      // 5. Destroy the ECS entity, even when a cleanup threw.
+      // 5. Destroy the ECS entity, even when a cleanup threw. The actor leaves the tables first,
+      // or `destroyEntity` would end it again and keep the entity.
+      const tables = actorTablesFor(engine);
+      tables.actors.delete(entityId);
+      tables.instances.delete(entityId);
       engine.destroyEntity(entityId);
 
       // ── Registry cleanup ──────────────────────────────────────────────────
       // Resolve parent link before deleting own entries (ownerId !== entityId — no conflict).
-      const tables = engine ? actorTablesFor(engine) : undefined;
-      const ownerId = tables?.owners.get(entityId);
-      tables?.actors.delete(entityId);
-      tables?.instances.delete(entityId);
-      tables?.poolRelease.delete(entityId);
+      const ownerId = tables.owners.get(entityId);
+      tables.poolRelease.delete(entityId);
 
-      if (ownerId !== undefined && tables) {
+      if (ownerId !== undefined) {
         tables.owners.delete(entityId);
         const ownerInstance = tables.instances.get(ownerId);
         ownerInstance?._children?.delete(entityId);

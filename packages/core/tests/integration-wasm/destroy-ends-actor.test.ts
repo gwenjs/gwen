@@ -277,9 +277,9 @@ describe("destroyEntity on an actor", () => {
       const log: string[] = [];
       const nested: boolean[] = [];
       const names = new Map<EntityId, string>();
-      let root: EntityId | undefined;
+      const roots: EntityId[] = [];
       const endRoot = (): void => {
-        if (root !== undefined) nested.push(engine.destroyEntity(root));
+        for (const root of roots) nested.push(engine.destroyEntity(root));
       };
       const Child = logged(log, "child", { destroy: endRoot, cleanup: endRoot });
       const Root = logged(log, "root", {}, () => {
@@ -289,7 +289,8 @@ describe("destroyEntity on an actor", () => {
       await engine.use(Child._plugin);
       await engine.use(Root._plugin);
       logGone(engine, log, names);
-      root = engine.run(() => Root._plugin.spawn());
+      const root = engine.run(() => Root._plugin.spawn());
+      roots.push(root);
       engine.destroyEntity(root);
       expect([nested, log]).toEqual([
         [false, false],

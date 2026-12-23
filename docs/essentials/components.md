@@ -191,6 +191,8 @@ After WASM memory grows, a typed-array view taken earlier is detached. Call `chu
 
 Adding a component that is not already on the entity writes the defaults, then the keys you pass. Adding it again patches only those keys. Removing it drops that component's row. Inside an open `for (const chunk of query)` loop, add, remove, and destroy wait until that loop closes.
 
+On the entity of an actor, `destroyEntity` runs the actor's full `despawn`: its children, `onDestroy`, its cleanups, then the entity. Pooled actors are not covered yet: give one back with `pool.release(id)`.
+
 ```ts run
 import assert from "node:assert/strict";
 import { defineComponent, Types } from "@gwenjs/core";
