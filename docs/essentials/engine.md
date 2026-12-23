@@ -339,7 +339,7 @@ Inside `engine:render`, `read` interpolates at `engine.frame.alpha`. Outside it,
 
 A teleport flag, or a previous sample with no transform, copies the current sample. A pool reuse snaps both history buffers to the pose of the reused actor's own node and of its child nodes, 2D and 3D, with the teleport flag set, so no render reads the previous life. A sibling of the reused node is not snapped: it follows its parent at the next update.
 
-`useTransform().world` uses the same pose for `x`, `y`, and `rotation` during render when the history pair is published and the current slot has a transform. `worldRaw` always reads the raw world cache. `scaleX` and `scaleY` stay `1` on both, and `z` stays `0`. `teleport(x, y)` sets the local position and marks the next history commit, so the following renders snap instead of blending.
+`useTransform().world` uses the same pose for `x`, `y`, `rotation`, `scaleX`, and `scaleY` during render when the history pair is published and the current slot has a transform. `worldRaw` always reads the raw world cache. `z` stays `0` on both. Under a parent, the scale is a magnitude: the sign of a mirror is lost, and the skew from a rotated, non-uniform parent is not in it. `teleport(x, y)` sets the local position and marks the next history commit, so the following renders snap instead of blending.
 
 The sample stored on a step does not include the `engine:update` writes of that same step. Those writes are published on the next step. A render at `alpha` 0 copies the previous sample. That is the one-step lag.
 

@@ -117,6 +117,20 @@ impl Engine {
         self.core.get_entity_world_rotation(index)
     }
 
+    /// Get entity world scale x. 1 without a node.
+    /// Cannot fail: HashMap get, then unwrap_or(1.0).
+    #[wasm_bindgen]
+    pub fn get_entity_world_scale_x(&self, index: u32) -> f32 {
+        self.core.get_entity_world_scale_x(index)
+    }
+
+    /// Get entity world scale y. 1 without a node.
+    /// Cannot fail: HashMap get, then unwrap_or(1.0).
+    #[wasm_bindgen]
+    pub fn get_entity_world_scale_y(&self, index: u32) -> f32 {
+        self.core.get_entity_world_scale_y(index)
+    }
+
     /// Get entity local rotation in radians.
     /// Cannot fail: HashMap get, then unwrap_or(0.0).
     #[wasm_bindgen]

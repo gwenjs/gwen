@@ -339,7 +339,7 @@ Dans `engine:render`, `read` interpole à `engine.frame.alpha`. Hors de `engine:
 
 Un drapeau de téléportation, ou un échantillon précédent sans transform, copie l'échantillon courant. Une réutilisation de pool aligne les deux buffers d'historique sur la pose du nœud propre de l'acteur réutilisé et de ses nœuds enfants, 2D et 3D, avec le drapeau de téléportation, donc aucun rendu ne lit la vie précédente. Un frère du nœud réutilisé n'est pas aligné : il suit son parent à la mise à jour suivante.
 
-`useTransform().world` utilise la même pose pour `x`, `y` et `rotation` pendant le rendu, quand la paire d'historique est publiée et que le slot courant a une transform. `worldRaw` lit toujours le cache monde brut. `scaleX` et `scaleY` restent `1` des deux côtés, et `z` reste `0`. `teleport(x, y)` fixe la position locale et marque le prochain commit d'historique, donc les rendus suivants sautent au lieu de mélanger.
+`useTransform().world` utilise la même pose pour `x`, `y`, `rotation`, `scaleX` et `scaleY` pendant le rendu, quand la paire d'historique est publiée et que le slot courant a une transform. `worldRaw` lit toujours le cache monde brut. `z` reste `0` des deux côtés. Sous un parent, l'échelle est une grandeur sans signe : le miroir est perdu, et le cisaillement d'un parent tourné et non uniforme n'y est pas. `teleport(x, y)` fixe la position locale et marque le prochain commit d'historique, donc les rendus suivants sautent au lieu de mélanger.
 
 L'échantillon enregistré sur un pas n'inclut pas les écritures `engine:update` de ce même pas. Ces écritures sont publiées au pas suivant. Un rendu à `alpha` 0 copie l'échantillon précédent. C'est le retard d'un pas.
 

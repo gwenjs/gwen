@@ -167,6 +167,24 @@ impl EngineCore {
             .unwrap_or(0.0)
     }
 
+    /// Get entity world scale x. 1 without a node.
+    pub fn get_entity_world_scale_x(&self, index: u32) -> f32 {
+        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
+        self.transform_system
+            .get_transform(entity)
+            .map(|t| t.world_scale().x)
+            .unwrap_or(1.0)
+    }
+
+    /// Get entity world scale y. 1 without a node.
+    pub fn get_entity_world_scale_y(&self, index: u32) -> f32 {
+        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
+        self.transform_system
+            .get_transform(entity)
+            .map(|t| t.world_scale().y)
+            .unwrap_or(1.0)
+    }
+
     /// Get entity local rotation in radians.
     pub fn get_entity_local_rotation(&self, index: u32) -> f32 {
         let entity = EntityId::from_parts(index, self.get_entity_generation(index));

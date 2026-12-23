@@ -100,6 +100,8 @@ export function useTransform(): TransformHandle {
   const rawX = (): number => bridge.getEntityWorldX(idx) ?? 0;
   const rawY = (): number => bridge.getEntityWorldY(idx) ?? 0;
   const rawRotation = (): number => bridge.getEntityWorldRotation(idx) ?? 0;
+  const rawScaleX = (): number => bridge.getEntityWorldScaleX(idx) ?? 1;
+  const rawScaleY = (): number => bridge.getEntityWorldScaleY(idx) ?? 1;
 
   // The engine's reader, resolved once. `renderedPose` is the interpolated pose while rendering.
   const reader = engine.tryInject("transform:2d");
@@ -119,10 +121,10 @@ export function useTransform(): TransformHandle {
       return rendered?.renderedPose(idx)?.rotation ?? rawRotation();
     },
     get scaleX() {
-      return 1;
+      return rendered?.renderedPose(idx)?.scaleX ?? rawScaleX();
     },
     get scaleY() {
-      return 1;
+      return rendered?.renderedPose(idx)?.scaleY ?? rawScaleY();
     },
   });
 
@@ -140,10 +142,10 @@ export function useTransform(): TransformHandle {
       return rawRotation();
     },
     get scaleX() {
-      return 1;
+      return rawScaleX();
     },
     get scaleY() {
-      return 1;
+      return rawScaleY();
     },
   });
 
@@ -225,8 +227,10 @@ export interface TransformHandle {
   scaleTo(sx: number, sy?: number): void;
   /**
    * World transform. During `engine:render`, when history views are installed
-   * and the current slot has a transform, `x`, `y` and `rotation` are interpolated.
-   * Otherwise the values are the raw world reads. `scaleX` and `scaleY` stay `1`.
+   * and the current slot has a transform, `x`, `y`, `rotation`, `scaleX` and `scaleY`
+   * are interpolated. Otherwise the values are the raw world reads. The scale is `1`
+   * without a 2D transform. Under a parent it is a magnitude: the sign of a mirror is
+   * lost, and the skew from a rotated, non-uniform parent is not in it.
    */
   readonly world: {
     readonly x: number;

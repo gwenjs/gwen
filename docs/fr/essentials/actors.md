@@ -425,14 +425,14 @@ export const PlayerActor = defineActor(PlayerPrefab, (props: { x: number; y: num
 | `scaleTo(sx, sy?)` | Définir l'échelle locale (`sy` par défaut `sx`) |
 | `teleport(x, y)` | Fixer la position locale et faire sauter le prochain échantillon rendu |
 
-**Propriétés en lecture** — position monde. Pendant `onRender`, `x`, `y` et `rotation` peuvent être un mélange. Voir la note ci-dessous.
+**Propriétés en lecture** — position monde. Pendant `onRender`, `x`, `y`, `rotation` et l'échelle peuvent être un mélange. Voir la note ci-dessous.
 
 | Propriété | Description |
 |---|---|
 | `world.x`, `world.y` | Position monde. Interpolée pendant `onRender` quand une paire d'historique est installée |
 | `world.rotation` | Rotation monde (radians). Même règle que `world.x` |
-| `world.scaleX`, `world.scaleY` | Restent `1` |
-| `worldRaw.x`, `worldRaw.y`, `worldRaw.rotation` | Cache monde brut. Jamais interpolé |
+| `world.scaleX`, `world.scaleY` | Échelle monde, `1` sans transform 2D. Même règle que `world.x`. Sous un parent, c'est une grandeur sans signe : le miroir est perdu, et le cisaillement d'un parent tourné et non uniforme n'y est pas |
+| `worldRaw.x`, `worldRaw.y`, `worldRaw.rotation`, `worldRaw.scaleX`, `worldRaw.scaleY` | Cache monde brut. Jamais interpolé |
 | `hasParent` | `true` si attaché à un parent |
 
 **Hiérarchie :**
@@ -444,7 +444,7 @@ export const PlayerActor = defineActor(PlayerPrefab, (props: { x: number; y: num
 
 ::: info Lectures monde pendant le rendu
 Hors de `onRender`, `world` est égal à `worldRaw`. Une écriture dans `onUpdate` est publiée au pas suivant, parce que le commit d'historique a lieu avant `engine:update`.
-Pendant `onRender`, quand `physicsHz > 0`, `world.x`, `world.y` et `world.rotation` suivent `engine:render(alpha)`. `worldRaw` reste le cache brut. `scaleX` et `scaleY` restent `1`.
+Pendant `onRender`, quand `physicsHz > 0`, `world.x`, `world.y`, `world.rotation`, `world.scaleX` et `world.scaleY` suivent `engine:render(alpha)`. `worldRaw` reste le cache brut.
 `destroyEntity` ne vide pas ce slot d'historique. Abandonnez l'entité sur `entity:destroy`.
 :::
 
