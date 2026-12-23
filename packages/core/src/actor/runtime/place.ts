@@ -31,6 +31,7 @@ import { entityIndex } from "../../engine/engine-api";
 import { hasPlacer, spawnActorAt } from "./spawn-tuple";
 import { _applyTransformOpts } from "./place-write";
 import { spawnPrefabEntity } from "./prefab-init";
+import { warnFlatZ } from "./flat-z-warning";
 import { movePlaced3D } from "./spawn-pose-3d";
 import { pendingSafeApi } from "./instance-api";
 import type { PlacementBridge } from "../../engine/engine-types";
@@ -231,6 +232,7 @@ export function placeGroup(options: Omit<PlaceOptions<unknown>, "props"> = {}): 
     const entityId = engine.createEntity();
     register(entityId);
     _applyTransformOpts(engine, bridge, entityId, options);
+    if (__GWEN_DEV__) warnFlatZ(engine, "placeGroup", options);
     return {
       entityId,
       api: undefined,
@@ -279,7 +281,10 @@ export function placeActor<Props, API>(
     const entityId = spawnActorAt(actorDef._plugin, options.props, options);
     register(entityId);
     const bridge = engine.getPlacementBridge();
-    if (late) _applyTransformOpts(engine, bridge, entityId, options);
+    if (late) {
+      _applyTransformOpts(engine, bridge, entityId, options);
+      if (__GWEN_DEV__) warnFlatZ(engine, actorDef.__actorName__, options);
+    }
 
     const instance = actorDef._instances?.get(entityId);
 

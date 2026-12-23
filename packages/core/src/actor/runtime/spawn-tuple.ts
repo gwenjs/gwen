@@ -1,6 +1,7 @@
 import type { SpawnPlace } from "@gwenjs/schema";
 
 import type { EntityId } from "../../engine/engine-api";
+import { warnFlatZ } from "./flat-z-warning";
 import { _applyTransformOpts } from "./place-write";
 import type { PoseEngine } from "./spawn-pose";
 import type { ActorDefinition, ActorPlugin } from "./types";
@@ -109,6 +110,7 @@ export function spawnFromHandle<Props>(
   const id = props === undefined ? plain.spawn() : plain.spawn(props);
   try {
     if (place) _applyTransformOpts(engine, engine.getPlacementBridge(), id, place);
+    if (__GWEN_DEV__) warnFlatZ(engine, definition.__actorName__, place);
   } catch (error) {
     plugin.despawn(id);
     throw error;

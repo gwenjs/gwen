@@ -25,6 +25,7 @@ import { GwenActorError } from "../../core/error-classes/actor";
 import { _getActorContext } from "./define-actor";
 import { _moveEntity } from "./place";
 import { _applyTransformOpts } from "./place-write";
+import { warnFlatZ } from "./flat-z-warning";
 import type { PlaceOptions } from "./place";
 import { hasPlacer, spawnActorAt } from "./spawn-tuple";
 import { assertScopeOpen, watchScope } from "./handle-scope";
@@ -193,6 +194,7 @@ export function useChildren(): ChildrenHandle {
           }
           throw error;
         }
+        if (__GWEN_DEV__) warnFlatZ(engine, def.__actorName__, opts);
       }
 
       _registerOwnership(entityId);

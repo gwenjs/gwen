@@ -207,7 +207,7 @@ La factory lit les props en argument, les valeurs écrites par `init` avec `useC
 
 | Champ | Valeur |
 |---|---|
-| `at` | `[x, y]`, ou `[x, y, z]` en 3D |
+| `at` | `[x, y]`, ou `[x, y, z]` en 3D. `z` demande `set.at3d` dans l'`init` du prefab. Sur un acteur 2D, il est ignoré et un build de dev avertit une fois |
 | `rotation` | Angle en radians |
 | `scale` | Un nombre, ou `[scaleX, scaleY]` |
 | `parent` | Un objet avec un `entityId`. `at` est alors relatif au parent |
