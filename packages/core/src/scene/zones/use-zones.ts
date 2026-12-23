@@ -224,12 +224,9 @@ export function useZones(
       // An actor its pool took back since then is not the zone's: the slot may serve someone else.
       if (!engine.isAlive(id) || poolLife(id) !== life) continue;
       const giveBack = pooled.get(id);
-      if (giveBack === undefined) {
-        engine.destroyEntity(id);
-        continue;
-      }
       try {
-        giveBack(id);
+        if (giveBack === undefined) engine.destroyEntity(id);
+        else giveBack(id);
       } catch (error) {
         report(zone, ZoneErrorCodes.UNLOAD_FAILED, error);
       }

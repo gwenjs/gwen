@@ -49,6 +49,15 @@ export interface EngineEntitiesDeps {
 
 const entityStores = new WeakMap<object, EngineEntities>();
 
+/** Ends what owns the entity `id`, which destroys it. `undefined` when nothing owns it. */
+export type EntityOwner = (id: EntityId) => boolean | undefined;
+
+/** Give `destroyEntity` on `engine` its owner lookup. */
+export function setEntityOwner(engine: object, owner: EntityOwner): void {
+  const store = entityStores.get(unwrapEngine(engine));
+  if (store !== undefined) store.owner = owner;
+}
+
 /** Run now, or after the queued create and add ops when a chunk loop is open. */
 export function afterPendingEntityOps(engine: EngineParts6, run: () => void): void {
   const store = entityStores.get(unwrapEngine(engine));
@@ -98,6 +107,9 @@ export class EngineEntities {
   private rowCounts = new Uint16Array(0);
   /** True while the outermost loop is applying the queue. */
   private flushing = false;
+
+  /** Set once a layer above owns entities. See {@link setEntityOwner}. */
+  owner: EntityOwner | null = null;
 
   private readonly readStagingPtr = (): number => this.deps.bridge.componentStagingPtr();
 
@@ -207,6 +219,10 @@ export class EngineEntities {
    */
   destroyEntity(id: EntityId): boolean {
     this.deps.assertState("destroyEntity");
+    if (this.owner !== null) {
+      const ended = this.owner(id);
+      if (ended !== undefined) return ended;
+    }
     const index = entityIndex(id);
     const generation = entityGeneration(id);
     if (this.depth === 0) return this.destroyNow(id, index, generation);

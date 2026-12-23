@@ -159,6 +159,8 @@ Les espaces de noms `engine`, `entity`, `scene`, `plugin`, `actor`, `prefab` et 
 
 `scene:enter`, `scene:leave`, `scene:stack` et `scene:error` notifient : le runtime appelle chaque écouteur et ne l'attend pas. Un écouteur qui lève une erreur ou rejette va sur le bus d'erreurs (`CORE:PLUGIN_RUNTIME_ERROR`, `context.hook` est le nom du hook) et la navigation continue. Les gates sont attendues : `scene:preload`, `scene:beforeLeave`, `scene:transition:leave` et `scene:transition:enter`. `engine:stop` se déclenche après chaque `onExit` de scène. Il est attendu, et aucun écouteur ne peut sauter un `onExit`.
 
+Sur l'entité d'un acteur, `destroyEntity` exécute le `despawn` complet de l'acteur : `entity:destroy` se déclenche donc après `onDestroy`. Les acteurs poolés ne sont pas encore couverts.
+
 ```ts run
 import assert from "node:assert/strict";
 

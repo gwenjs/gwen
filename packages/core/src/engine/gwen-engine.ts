@@ -441,10 +441,11 @@ export class GwenEngineImpl
   }
 
   /**
-   * Destroy an entity and remove all its components.
+   * Destroy an entity and remove all its components. On the entity of an actor, pooled ones
+   * excepted, it runs the actor's `despawn`, and throws the first error of its teardown.
    *
    * @param id - The entity to destroy
-   * @returns `true` if it was alive and is now destroyed
+   * @returns `true` if it was alive and is now destroyed, or if it ended an actor
    */
   destroyEntity(id: EntityId): boolean {
     return this._entities.destroyEntity(id);

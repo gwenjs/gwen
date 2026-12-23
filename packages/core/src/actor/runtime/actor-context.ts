@@ -4,6 +4,7 @@ import type { ActorInstance, ActorPlugin } from "./types";
 import { createEngineLocal } from "../../engine/engine-local";
 import { ContextSlot } from "../../engine/context-slot";
 import { GwenScope } from "../../context/scope.js";
+import { endActorsOnDestroy } from "./end-actor";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { ActorContext } from "./define-actor";
 
@@ -34,14 +35,18 @@ export interface ActorTables {
   ownedSets: Set<ReadonlySet<EntityId>>;
 }
 
-const actorTables = createEngineLocal<ActorTables>(() => ({
-  actors: new Map(),
-  instances: new Map(),
-  owners: new Map(),
-  poolRelease: new Map(),
-  poolLives: null,
-  ownedSets: new Set(),
-}));
+const actorTables = createEngineLocal<ActorTables>((engine) => {
+  const tables: ActorTables = {
+    actors: new Map(),
+    instances: new Map(),
+    owners: new Map(),
+    poolRelease: new Map(),
+    poolLives: null,
+    ownedSets: new Set(),
+  };
+  endActorsOnDestroy(engine, tables);
+  return tables;
+});
 
 /** Actor lookup tables for one engine. Entity ids are not unique across engines. */
 export function actorTablesFor(engine: GwenPluginEngine): ActorTables {

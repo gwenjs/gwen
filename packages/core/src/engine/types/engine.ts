@@ -111,6 +111,11 @@ export interface GwenEngineWasmModulesFacet {
 /** ECS: entities, components and queries. */
 export interface GwenEngineEcsFacet {
   createEntity(): EntityId;
+  /**
+   * Destroy an entity. Returns `false` when it was not alive. On the entity of an actor, pooled
+   * ones excepted, it runs the actor's `despawn`: `true` when an actor was ended, and the first error of its teardown is
+   * thrown once the teardown is done.
+   */
   destroyEntity(id: EntityId): boolean;
   isAlive(id: EntityId): boolean;
   canSpawn(count: number): boolean;
