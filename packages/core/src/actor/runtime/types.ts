@@ -17,6 +17,27 @@ import type { ComponentDef } from "../../system/runtime/define-system";
 export type { PrefabDefinition, PrefabEntries } from "./define-prefab";
 // ─── Actor ────────────────────────────────────────────────────────────────────
 
+declare const oneArg: unique symbol;
+
+/**
+ * Default of the unused second type argument of the `defineActor<PublicAPI>` overloads.
+ *
+ * @internal
+ */
+export interface OneArg {
+  readonly [oneArg]: true;
+}
+
+/**
+ * Prefab of those overloads. `G` holds another key, or `never` / `any` were given: the prefab is
+ * `never`, so the call resolves on the `<Props, PublicAPI>` overload.
+ *
+ * @internal
+ */
+export type BarePrefab<G> = [keyof G] extends [typeof oneArg]
+  ? PrefabDefinition<readonly ComponentDef[]>
+  : never;
+
 /**
  * Frame-update callback invoked every simulation tick with the elapsed time.
  *
