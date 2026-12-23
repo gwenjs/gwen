@@ -155,6 +155,26 @@ describe("createBody", () => {
     expect(ctx.bodyByEntity.size).toBe(0);
   });
 
+  it("removes the body on a rejected gravity scale", () => {
+    const removed: number[] = [];
+    const ctx = makeContext({
+      physics3d_add_body: () => true,
+      physics3d_set_gravity_scale: () => {
+        throw codedError("PHYSICS3D:BODY_NOT_FOUND", "no body registered for slot 5");
+      },
+      physics3d_remove_body: (slot) => {
+        removed.push(slot);
+        return true;
+      },
+    });
+
+    const err = caught(() => createBody(ctx, ENTITY_A, { gravityScale: 0 }, () => true));
+
+    requireWasmError(err, "PHYSICS3D:BODY_NOT_FOUND", "physics3d_set_gravity_scale");
+    expect(removed).toEqual([SLOT_A]);
+    expect(ctx.bodyByEntity.size).toBe(0);
+  });
+
   it("removes the new body when a declared collider is rejected", () => {
     const removed: number[] = [];
     const ctx = makeContext({

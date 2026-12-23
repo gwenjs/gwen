@@ -543,6 +543,14 @@ describe("Physics3D TypeScript fallback", () => {
       expect(state.linearVelocity.y).toBeCloseTo((-9.8 * 2) / 60, 5);
     });
 
+    it("keeps the gravityScale in local mode", () => {
+      const { service, hookMap } = setup({ gravity: { x: 0, y: -9.8, z: 0 } });
+      service.createBody(createEntityId(11, 0), { kind: "dynamic", gravityScale: 0 });
+      runFrame(hookMap, 1 / 60);
+      const state = defined(service.getBodyState(createEntityId(11, 0)));
+      expect(state.position.y).toBe(0);
+    });
+
     it("lockTranslations prevents movement on locked axes", () => {
       const { service, hookMap } = setup({ gravity: { x: 0, y: -9.8, z: 0 } });
       service.createBody(createEntityId(7, 0), {
