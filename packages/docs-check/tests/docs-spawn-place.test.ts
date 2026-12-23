@@ -92,6 +92,25 @@ it("place: actors page shows both shapes", () => {
   }).toEqual({ en: [], fr: [], tables: [] });
 });
 
+it("place: actors page says z is ignored on a 2D actor", () => {
+  const row = (file: string, heading: string): string =>
+    section(file, heading)
+      .split("\n")
+      .find((line) => line.startsWith("| `at` |")) ?? "";
+  expect({
+    en: missing(row(ACTORS.en, ACTOR_SECTION.en), [
+      "`z` needs `set.at3d`",
+      "On a 2D actor it is ignored",
+      "a dev build warns once",
+    ]),
+    fr: missing(row(ACTORS.fr, ACTOR_SECTION.fr), [
+      "`z` demande `set.at3d`",
+      "Sur un acteur 2D, il est ignoré",
+      "un build de dev avertit une fois",
+    ]),
+  }).toEqual({ en: [], fr: [] });
+});
+
 it("place: world pose under a parent", () => {
   expect({
     en: missing(flat(section(ACTORS.en, ACTOR_SECTION.en)), [

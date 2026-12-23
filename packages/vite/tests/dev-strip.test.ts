@@ -71,6 +71,8 @@ const SENTINELS = [
   "ownership transferred",
   "isolated after",
   "is ignored.",
+  // The warning of a place with a non-zero z on a 2D node, actor/runtime/flat-z-warning.ts.
+  "a 2D node has no z",
   // The name unit writes double quotes.
   '__layoutName__: "Level1"',
   "__GWEN_DEV__",
