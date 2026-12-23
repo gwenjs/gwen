@@ -200,7 +200,8 @@ describe("a pool reuse whose init writes a removed component", () => {
       const plain = handle.engine.run(() => useActor(Unit).spawn({ tag: 9, vel: 9, at: 90 }));
       expect({ refused, known: seen.includes(sets.at(-1)), ...rows(handle, plain) }).toEqual({
         refused: CODE,
-        known: true,
+        // Dev builds a new run for each init: only production proves the release, by reuse.
+        known: !__GWEN_DEV__,
         tag: { v: 9 },
         vel: { x: 9 },
       });
