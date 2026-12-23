@@ -1,7 +1,6 @@
 /**
  * A reused pooled actor starts from a fresh pose and a 2D local scale of `1,1`, before `onReset`.
- * `worldRaw.scaleX` is always 1, so the scale is read on the world position of a child at local
- * (10, 5). Real WASM, public API only.
+ * The scale is read on the world position of a child at local (10, 5). Real WASM, public API only.
  */
 import { expect, it } from "vitest";
 
