@@ -544,6 +544,23 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 })
 ```
 
+Un composable qui doit agir après toute la factory enregistre `onFactoryEnd(fn)`. `fn` s'exécute quand la factory a retourné, avant chaque `onStart`, dans l'ordre d'enregistrement. Il s'exécute hors du contexte acteur : lisez l'id et les services dans le composable. Une erreur levée annule le spawn, comme dans `onStart`. Une réutilisation par un pool n'exécute aucune factory, donc `fn` ne s'exécute pas de nouveau. Un échange à chaud en dev l'exécute de nouveau. Il n'est pas auto-importé : importez-le à la main.
+
+```ts
+import { onFactoryEnd, useEntityId } from '#gwen/actor'
+import { useService } from '@gwenjs/core/system'
+import type { SpriteOptions } from './types.js'
+
+export function useMySprite(): SpriteOptions {
+  const id = useEntityId()
+  const service = useService('my-plugin')
+  const options: SpriteOptions = { layer: 0 }
+  // La factory peut encore changer `options` ici.
+  onFactoryEnd(() => service.createSprite(id, options))
+  return options
+}
+```
+
 ### Utiliser `withCleanup` directement
 
 Le `setup()` d'un plugin s'exécute déjà dans un scope de plugin. `onCleanup` y court lors de `engine.unuse(name)` et `engine.stop()`, en ordre LIFO, sans `withCleanup`. Utilisez `withCleanup` seulement hors d'un GwenScope :

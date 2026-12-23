@@ -14,7 +14,7 @@ import {
 } from "./dev-seam.js";
 import { targetFromScopeMeta } from "../../context/error-isolation.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
-import { runInActor } from "./run-in-actor";
+import { runFactoryEnd, runInActor } from "./run-in-actor";
 import { addGainedComponents } from "./prefab-init";
 import { _actorScopes } from "./actor-context";
 import type { SpawnCore } from "./actor-spawn";
@@ -68,6 +68,8 @@ export function installHotActor<Props, PublicAPI>(
         emitHookFailure(engine, `actor:${pluginName}`, "hot-replace", error);
       }
       instance._start = [];
+      // Left by a factory that threw.
+      instance._factoryEnd = undefined;
       instance._destroy = [];
       instance._enable = [];
       instance._disable = [];
@@ -102,6 +104,8 @@ export function installHotActor<Props, PublicAPI>(
               instance.api = factory(props);
             });
           });
+          // A dormant instance too: a later reuse runs no factory.
+          runFactoryEnd(instance);
           // A dormant instance was started when it was spawned.
           if (!dormant) {
             for (let i = 0; i < instance._start.length; i++) uncheckedAt(instance._start, i)();

@@ -608,7 +608,7 @@ export const HealthSystem = defineSystem(() => {
 
 Actor definition, instance lifecycle, and all actor composables.
 
-**Exports:** `defineActor`, `onStart`, `onDestroy`, `onRelease`, `onReset`, `onEnable`, `onDisable`, `definePrefab`, `useActor`, `usePrefab`, `useEntityId`, `tryUseEntityId`, `useTransform`, `useTransform3D`, `useChildren`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab`, `defineActorPool`, `useActorPool`, `useActorQuery`, `watchActorLeaks`
+**Exports:** `defineActor`, `onStart`, `onDestroy`, `onRelease`, `onReset`, `onEnable`, `onDisable`, `onFactoryEnd` (plugin authors), `definePrefab`, `useActor`, `usePrefab`, `useEntityId`, `tryUseEntityId`, `useTransform`, `useTransform3D`, `useChildren`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab`, `defineActorPool`, `useActorPool`, `useActorQuery`, `watchActorLeaks`
 
 The frame phases `onUpdate`, `onBeforeUpdate`, `onAfterUpdate` and `onRender` are exported by `@gwenjs/core/system` only. They are valid in actors and in systems.
 

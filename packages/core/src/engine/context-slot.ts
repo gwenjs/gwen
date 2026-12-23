@@ -28,11 +28,12 @@ export class ContextSlot<T> {
    * value. Safe to call re-entrantly — the previous value is always restored
    * in the `finally` block even if `fn` throws.
    *
-   * @param value - The context value to activate for the duration of `fn`.
+   * @param value - The context value to activate for the duration of `fn`, or `null` to run
+   * `fn` outside any context.
    * @param fn    - The function to run inside the context.
    * @returns The return value of `fn`.
    */
-  run<R>(value: T, fn: () => R): R {
+  run<R>(value: T | null, fn: () => R): R {
     const prev = this._current;
     this._current = value;
     try {

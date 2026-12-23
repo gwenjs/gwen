@@ -149,6 +149,7 @@
       "onDestroy",
       "onDisable",
       "onEnable",
+      "onFactoryEnd",
       "onRelease",
       "onReset",
       "onStart",

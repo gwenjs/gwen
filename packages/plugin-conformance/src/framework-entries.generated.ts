@@ -213,6 +213,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "onDestroy",
     "onDisable",
     "onEnable",
+    "onFactoryEnd",
     "onRelease",
     "onReset",
     "onStart",

@@ -12,6 +12,7 @@ export {
   useEntityId,
   tryUseEntityId,
 } from "./runtime/define-actor";
+export { onFactoryEnd } from "./runtime/lifecycle";
 
 // Prefab
 export { definePrefab } from "./runtime/define-prefab";
