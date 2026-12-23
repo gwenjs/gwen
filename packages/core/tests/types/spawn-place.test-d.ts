@@ -124,3 +124,47 @@ it("export", () => {
   expectTypeOf(actor).toEqualTypeOf<import("@gwenjs/schema").SpawnPlace>();
   useActor(defineActor(Plain, () => {})).spawn(actor);
 });
+
+it("optional param: a lone place is refused", () => {
+  const unit = useActor(defineActor(Plain, () => {}));
+  const gun = useActor(defineActor(Plain, (p?: { hp: number }) => p));
+  const named = useActor(defineActor("p3f-opt-lone", Plain, (p?: { hp: number }) => p));
+  unit.spawn({ at: [1, 2] });
+  expectTypeOf<
+    [Takes<typeof gun, Lone>, Takes<typeof named, Lone>, Takes<typeof unit, Lone>]
+  >().toEqualTypeOf<[false, false, true]>();
+});
+
+it("optional param: empty, props and place calls compile", () => {
+  const gun = useActor(defineActor(Plain, (p?: { hp: number }) => p));
+  const named = useActor(defineActor("p3f-opt-calls", Plain, (p?: { hp: number }) => p));
+  gun.spawn();
+  gun.spawn({ hp: 1 });
+  gun.spawn(undefined, { at: [1, 2] });
+  named.spawn();
+  named.spawn({ hp: 1 });
+  named.spawn(undefined, { at: [1, 2] });
+});
+
+it("optional param: acquire follows the spawn rules", () => {
+  const gun = useActorPool(
+    defineActorPool(
+      defineActor(Plain, (p?: { hp: number }) => p),
+      { size: 1 },
+    ),
+  );
+  gun.acquire();
+  gun.acquire({ hp: 1 });
+  gun.acquire(undefined, { at: [1, 2] });
+  expectTypeOf<PoolTakes<typeof gun, Lone>>().toEqualTypeOf<false>();
+});
+
+it("default value: a lone place is refused", () => {
+  const gun = useActor(defineActor(Plain, (p = 1) => p));
+  const named = useActor(defineActor("p3f-default-lone", Plain, (p = 1) => p));
+  gun.spawn(undefined, { at: [1, 2] });
+  named.spawn(undefined, { at: [1, 2] });
+  expectTypeOf<[Takes<typeof gun, Lone>, Takes<typeof named, Lone>]>().toEqualTypeOf<
+    [false, false]
+  >();
+});
