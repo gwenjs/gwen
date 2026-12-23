@@ -196,7 +196,7 @@ The factory reads the props as its argument, the values `init` wrote with `useCo
 
 ## Spawn at a place
 
-`spawn()` takes an optional place, of type `SpawnPlace`. The place is written before the factory runs, so the factory and `onStart` read it with `useTransform()`.
+`spawn()` takes an optional place, of type `SpawnPlace`. The place is written before the factory runs, so the factory and `onStart` read it with `useTransform()`. In a factory, `useTransform().world` is the world pose, also under a `parent`.
 
 | The actor | Call |
 |---|---|

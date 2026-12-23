@@ -1,11 +1,13 @@
 /**
- * @file Writes the transform of a placed entity: position, rotation, scale and parent. A leaf of
- * the placement path: `place.ts` and `spawn-pose.ts` import it.
+ * @file Writes the transform of a placed entity: position, rotation, scale and parent. Under a
+ * parent, its world pose is current at once. A leaf of the placement path: `place.ts` and
+ * `spawn-pose.ts` import it.
  */
 
 import type { GwenPluginEngine, SpawnPlace } from "@gwenjs/schema";
 
-import { placementBridge } from "../../bridge/transform-bridge";
+import { refreshWorldPose } from "../../bridge/history-snap";
+import { placementBridge, transformBridge } from "../../bridge/transform-bridge";
 import { getWasmBridge, WasmBridgeImpl } from "../../bridge/wasm-bridge";
 import { entityIndex, type EntityId } from "../../engine/engine-api";
 import { afterPendingEntityOps } from "../../engine/engine-entities";
@@ -53,7 +55,7 @@ export function _applyTransformOpts(
     deferTransform(engine, bridge, idx, x, y, rotation, sx, sy, parentIdx);
     return;
   }
-  writeTransform(bridge, idx, x, y, rotation, sx, sy, parentIdx);
+  writeTransform(engine, bridge, idx, x, y, rotation, sx, sy, parentIdx);
 }
 
 /**
@@ -83,11 +85,16 @@ function deferTransform(
 ): void {
   // The loop usually ends with no current engine; the parent write calls getWasmBridge().
   afterPendingEntityOps(engine, () =>
-    engine.run(() => writeTransform(bridge, idx, x, y, rotation, sx, sy, parentIdx)),
+    engine.run(() => writeTransform(engine, bridge, idx, x, y, rotation, sx, sy, parentIdx)),
   );
 }
 
+/**
+ * Write the node, then its parent. Under a parent the world pose is refreshed too, so the actor
+ * factory reads it rather than the local one. A root pays no bridge call for it.
+ */
 function writeTransform(
+  engine: EngineParts2,
   bridge: PlacementBridge,
   idx: number,
   x: number,
@@ -98,7 +105,11 @@ function writeTransform(
   parentIdx: number | undefined,
 ): void {
   bridge.add_entity_transform(idx, x, y, rotation, sx, sy);
-  if (parentIdx !== undefined) writeParent(bridge, idx, parentIdx);
+  if (parentIdx === undefined) return;
+  writeParent(bridge, idx, parentIdx);
+  // The engine of this entity, which need not be the current one.
+  const owner = engine.tryInject("wasm:bridge");
+  if (owner !== undefined) refreshWorldPose(owner, idx, transformBridge(owner));
 }
 
 /**
