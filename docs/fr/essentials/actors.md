@@ -196,7 +196,7 @@ La factory lit les props en argument, les valeurs écrites par `init` avec `useC
 
 ## Générer à un emplacement
 
-`spawn()` prend un emplacement facultatif, de type `SpawnPlace`. L'emplacement est écrit avant la factory : la factory et `onStart` le lisent avec `useTransform()`.
+`spawn()` prend un emplacement facultatif, de type `SpawnPlace`. L'emplacement est écrit avant la factory : la factory et `onStart` le lisent avec `useTransform()`. Dans une factory, `useTransform().world` est la pose monde, même sous un `parent`.
 
 | L'acteur | Appel |
 |---|---|
