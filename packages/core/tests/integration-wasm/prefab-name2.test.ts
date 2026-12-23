@@ -231,7 +231,7 @@ it("placePrefab names prefab only", () =>
     ]);
   }));
 
-// In a production build a swap does not run `init` again: there is no message to read.
+/** In a production build a swap does not run `init` again: there is no message to read. */
 it.runIf(__GWEN_DEV__)("hot swap names both", () =>
   withEngine(async ({ engine }) => {
     const Old = defineActor("Goblin", definePrefab([Kind], { name: "GoblinPrefab" }), () => {});
