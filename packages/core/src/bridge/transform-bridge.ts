@@ -42,6 +42,8 @@ export interface TransformBridge {
   readonly getEntityWorldX: Op<"get_entity_world_x">;
   readonly getEntityWorldY: Op<"get_entity_world_y">;
   readonly getEntityWorldRotation: Op<"get_entity_world_rotation">;
+  readonly getEntityWorldScaleX: Op<"get_entity_world_scale_x">;
+  readonly getEntityWorldScaleY: Op<"get_entity_world_scale_y">;
   readonly getEntityLocalRotation: Op<"get_entity_local_rotation">;
   readonly hasEntityParent: Op<"has_entity_parent">;
   readonly hasEntityTransform: Op<"has_entity_transform">;
@@ -93,6 +95,8 @@ function makeView(raw: Partial<WasmEngine>): TransformBridge {
     getEntityWorldX: (index) => raw.get_entity_world_x?.(index),
     getEntityWorldY: (index) => raw.get_entity_world_y?.(index),
     getEntityWorldRotation: (index) => raw.get_entity_world_rotation?.(index),
+    getEntityWorldScaleX: (index) => raw.get_entity_world_scale_x?.(index),
+    getEntityWorldScaleY: (index) => raw.get_entity_world_scale_y?.(index),
     getEntityLocalRotation: (index) => raw.get_entity_local_rotation?.(index),
     hasEntityParent: (index) => raw.has_entity_parent?.(index),
     hasEntityTransform: (index) => raw.has_entity_transform?.(index),

@@ -42,6 +42,8 @@ const EXPECTED = [
   "get_entity_world_x",
   "get_entity_world_y",
   "get_entity_world_rotation",
+  "get_entity_world_scale_x",
+  "get_entity_world_scale_y",
   "get_entity_local_rotation",
   "has_entity_parent",
   "has_entity_transform",

@@ -11,8 +11,9 @@ const REPEATS = 15;
 const WARMUP_LOOPS = 10;
 
 /**
- * Highest accepted heap bytes per loop pass, by case. One pass is two writes and two world reads
- * on the actor's handle (2D, 3D), or the same pass on two engines in turn.
+ * Highest accepted heap bytes per loop pass, by case. One pass is two writes and two position reads
+ * on the actor's handle (2D, 3D), or the same pass on two engines in turn. The 2D pass also reads
+ * two scales.
  *
  * Measured on the base (`8639e0211`) on Node 22, real `light` WASM, median of 15 GC-free samples,
  * three runs: 1.26, 1.26, 1.26 B per pass in the 2D, the 3D and the two-engine case. The limit is that median. A view built
@@ -52,7 +53,8 @@ async function spawn2D(handle: RealEngineHandle, name: string): Promise<Pass> {
   return () => {
     transform.translate(1, 0);
     transform.setPosition(1, 2);
-    sink += transform.world.x + transform.worldRaw.y;
+    sink +=
+      transform.world.x + transform.worldRaw.y + transform.world.scaleX + transform.worldRaw.scaleY;
     if (sink === Number.NEGATIVE_INFINITY) throw new Error("unreachable");
   };
 }

@@ -251,6 +251,16 @@ export interface WasmEngineBase {
    */
   get_entity_world_rotation(index: number): number;
   /**
+   * Get entity world scale x. 1 without a node.
+   * Cannot fail: HashMap get, then unwrap_or(1.0).
+   */
+  get_entity_world_scale_x(index: number): number;
+  /**
+   * Get entity world scale y. 1 without a node.
+   * Cannot fail: HashMap get, then unwrap_or(1.0).
+   */
+  get_entity_world_scale_y(index: number): number;
+  /**
    * Get entity world position x (requires `update_transforms` to have been called this frame).
    * Cannot fail: HashMap get, then unwrap_or(0.0).
    */
