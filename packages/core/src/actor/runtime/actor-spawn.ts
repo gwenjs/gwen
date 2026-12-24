@@ -17,6 +17,7 @@ import { ScopedHookable } from "../../hooks/scoped-hookable";
 import { popEngine, pushEngine } from "../../engine/engine-local";
 import { GwenScope } from "../../context/scope.js";
 import { runFactoryEnd, runInActor } from "./run-in-actor";
+import { endAsked, enterFactory, hasEnded, leaveFactory } from "./end-actor";
 import { _actorScopes, actorTablesFor } from "./actor-context";
 import type { ActorBuckets, ActorCore, ActorTeardown } from "./actor-teardown";
 
@@ -65,10 +66,14 @@ export function createActorSpawn<Props, PublicAPI>(
     );
   }
 
-  /** Register the instance on this engine only. */
-  function registerInstance(engine: ScopeEngine, instance: ActorInstance<PublicAPI>): void {
+  /**
+   * Register the instance on this engine only: `despawn` and `destroyEntity` find it. `count()`,
+   * `get()` and the walks read the bucket, which the caller fills.
+   */
+  function registerTables(engine: ScopeEngine, instance: ActorInstance<PublicAPI>): void {
     const { entityId } = instance;
-    bucketFor(engine).set(entityId, instance);
+    // `despawn` reads the tables of an engine that holds a bucket only.
+    bucketFor(engine);
 
     // Per-engine lookup tables for useChildren() cascade.
     // A freshly spawned entity is never owned or pooled on this engine.
@@ -83,6 +88,7 @@ export function createActorSpawn<Props, PublicAPI>(
   /**
    * Run the factory with this actor's engine current, even when another engine
    * is already current, then fire the `_factoryEnd` and `_start` callbacks.
+   * An actor that ends here stops there: a request made in the factory runs when it returns.
    * A factory or one of these callbacks that throws rolls the spawn back, then the error goes on unchanged.
    */
   function startInstance(
@@ -93,32 +99,33 @@ export function createActorSpawn<Props, PublicAPI>(
   ): void {
     let api: PublicAPI | undefined;
     const factory = core.factory;
+    // Current until the last callback: a self-end finds this engine's actor and children.
     const previousEngine = pushEngine(engine);
     try {
-      runInActor({ entityId: instance.entityId, instance, engine }, () => {
-        actorScope.run(() => {
-          api = (factory as (props?: Props) => PublicAPI)(props); // boundary: spawn passes undefined when Props is void, which the generic factory type cannot express
+      enterFactory(instance);
+      try {
+        runInActor({ entityId: instance.entityId, instance, engine }, () => {
+          actorScope.run(() => {
+            api = (factory as (props?: Props) => PublicAPI)(props); // boundary: spawn passes undefined when Props is void, which the generic factory type cannot express
+          });
         });
-      });
-    } catch (error) {
-      abortSpawn(engine, instance);
-      throw error;
-    } finally {
-      popEngine(engine, previousEngine);
-    }
+      } finally {
+        leaveFactory();
+      }
+      instance.api = api;
+      instance._pending = false;
 
-    instance.api = api;
-    instance._pending = false;
-
-    try {
+      if (endAsked(instance)) core._plugin.despawn(instance.entityId);
       runFactoryEnd(instance);
-      for (let i = 0; i < instance._start.length; i++) {
+      for (let i = 0; i < instance._start.length && !hasEnded(instance); i++) {
         uncheckedAt(instance._start, i)();
       }
     } catch (error) {
       // The next callbacks are skipped.
       abortSpawn(engine, instance);
       throw error;
+    } finally {
+      popEngine(engine, previousEngine);
     }
     instance._start = [];
   }
@@ -173,7 +180,8 @@ export function createActorSpawn<Props, PublicAPI>(
     //    Register now so despawn and count() see the actor, run the factory later.
     if (isChunkLoopOpen(engine)) {
       instance._pending = true;
-      registerInstance(engine, instance);
+      bucketFor(engine).set(entityId, instance);
+      registerTables(engine, instance);
       afterPendingEntityOps(engine, () => {
         // Despawned before the loop ended: no factory, no onStart.
         if (bucketFor(engine).get(entityId) !== instance) return;
@@ -181,8 +189,10 @@ export function createActorSpawn<Props, PublicAPI>(
       });
       return entityId;
     }
+    registerTables(engine, instance);
     startInstance(engine, instance, actorScope, props);
-    registerInstance(engine, instance);
+    // An actor that ended while it started is never listed.
+    if (!hasEnded(instance)) bucketFor(engine).set(entityId, instance);
 
     return entityId;
   }
