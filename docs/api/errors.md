@@ -112,6 +112,8 @@ Cause. The call is outside `defineSystem()` or `defineActor()`. Fix. Capture the
 
 Cause. The call is outside `defineScene()`. Fix. Capture the handle synchronously in the factory, then use it as a closure after await.
 
+After an `await` in a helper called from `onEnter`, the helper, or an actor it spawns, has lost the scene, so `useStore` of a scene store can throw this code. Write the `await` in `onEnter`, or keep the helper: in the factory, write the async function directly inside `withAsyncContext(...)`. See [async contexts](/advanced/async-context).
+
 ### CORE:OUTSIDE_LAYOUT_CONTEXT {#core-outside-layout-context}
 
 Cause. The call is outside `defineLayout()`. Fix. Capture the handle synchronously in the factory, then use it as a closure after await.
