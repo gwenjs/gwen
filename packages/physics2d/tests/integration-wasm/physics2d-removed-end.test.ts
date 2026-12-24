@@ -234,7 +234,7 @@ describe("the end of contact of a removed 2D body", () => {
     // The start was never delivered: neither is the end.
     expect([entered.starts, entered.ends]).toEqual([[], []]);
 
-    // Killed, or only its body removed: the end is heard, and a live leaver counts 0.
+    // Killed, or only its body removed: the end is heard, and a live leaver exits too.
     for (const kill of [true, false]) {
       const left = await openWorld();
       const [area, leaver] = [left.sensor(), left.box()];
@@ -245,7 +245,7 @@ describe("the end of contact of a removed 2D body", () => {
       left.physics.setLinearVelocity(leaver, 600, 0);
       await left.advance(3);
       expect(left.ends).toEqual([pair(area, leaver)]);
-      expect(kill ? 0 : left.count(leaver, SOLID)).toBe(0);
+      expect(left.solidExits).toEqual(kill ? [] : [leaver]);
     }
   });
 
