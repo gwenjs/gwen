@@ -1,20 +1,19 @@
 /**
  * @file The ids a pool takes a release of: an active actor, and one whose life is starting, from
- * its factory on. Either is applied at the end of the frame. `useSelf()` asks the same of a slot.
+ * its factory on. Either is applied at the end of the frame.
  */
 
 import type { GwenPluginEngine, SpawnPlace } from "@gwenjs/schema";
 
+import type { ScopeEngine } from "../../../context/scope";
 import type { EntityId } from "../../../engine/engine-api";
 import { _spawningPool, actorTablesFor, type SelfRelease } from "../actor-context";
 import { spawnFromHandle } from "../spawn-tuple";
 import type { ActorDefinition } from "../types";
+import type { createReleaseCallbacks, ReleaseFailure } from "./release-callbacks";
 import type { DeferredReleaseQueue } from "./release-queue";
 
-/**
- * The `release(id)` of one pool on one engine, and the `useSelf()` side of its slots. Built once
- * by `defineActorPool()`.
- */
+/** The `release(id)` of one pool on one engine, built once by `defineActorPool()`. */
 export function createReleaseRequest(
   queue: DeferredReleaseQueue,
   isActive: (id: EntityId) => boolean,
@@ -47,10 +46,19 @@ export function createReleaseRequest(
     installed = self;
   }
 
-  /** `end` takes each actor that asked to go back and still waits: no flush will come. */
-  function remove(end: (id: EntityId) => void): void {
+  /** Ends each actor that asked and still waits, each in its own `try`: no flush will come. */
+  function remove(engine: ScopeEngine | null, log: ReturnType<typeof createReleaseCallbacks>[2]) {
     installed = undefined;
-    for (const id of queue.reset()) end(id);
+    let failure: ReleaseFailure | undefined;
+    for (const id of queue.reset()) {
+      try {
+        engine?.destroyEntity(id);
+      } catch (error) {
+        if (failure && engine) log(engine, id, "pool destroy callback threw", error);
+        else failure = { error };
+      }
+    }
+    if (failure) throw failure.error;
   }
 
   /** `spawnFromHandle` of a new slot. Cleared also when the spawn never reaches the actor. */

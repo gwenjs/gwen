@@ -573,9 +573,7 @@ describe("useSelf in a pool", () => {
       await engine.use(Bullets.plugin);
       const pool = engine.run(() => useActorPool(Bullets));
       const first = pool.acquire({ at: [0, -1] });
-
       await engine.advance(STEP);
-
       const counts = [pool.stats().active, pool.stats().available];
       expect([counts, pool.acquire({ at: [0, 100] })]).toEqual([[0, 1], first]);
     });
@@ -596,9 +594,7 @@ describe("useSelf in a pool", () => {
         };
         const id = pool.acquire();
         const before = at === "update" ? undefined : counts();
-
         await engine.advance(STEP);
-
         const got = [at, before ?? during, counts(), releases, engine.isAlive(id)];
         expect(got).toEqual([at, [1, 0], [0, 1], [id], true]);
       });
@@ -615,9 +611,7 @@ describe("useSelf in a pool", () => {
           release(chunk.entityId(i));
         }
       }
-
       await engine.advance(STEP);
-
       expect([rows, releases, counts()]).toEqual([ids, ids, [0, 3]]);
     }, 4));
 
@@ -627,9 +621,7 @@ describe("useSelf in a pool", () => {
         on[at] = (self) => self.release();
         const id = inLoop(engine, () => pool.acquire());
         const before = counts();
-
         await engine.advance(STEP);
-
         expect([at, before, counts(), releases]).toEqual([at, [1, 0], [0, 1], [id]]);
       });
     }
@@ -658,9 +650,7 @@ describe("useSelf in a pool", () => {
           pool.acquire();
           const alive = inner !== undefined && engine.isAlive(inner);
           const before = counts();
-
           await engine.advance(STEP);
-
           const got = [at, same, typeof inner, alive, before, counts()];
           expect(got).toEqual([at, same, "bigint", false, [1, 0], [0, 1]]);
         });
@@ -672,9 +662,7 @@ describe("useSelf in a pool", () => {
       await engine.use(Host._plugin);
       on.factory = (self) => self.release();
       const host = engine.run(() => Host._plugin.spawn());
-
       await engine.advance(STEP);
-
       expect([counts(), engine.isAlive(host)]).toEqual([[0, 1], true]);
     });
   });
@@ -695,13 +683,11 @@ describe("useSelf in a pool", () => {
         await engine.use(Plain._plugin);
         const broken = engine.run(() => useActorPool(definition));
         const thrown = thrownBy(() => broken.acquire());
-
         const plain = engine.run(() => Plain._plugin.spawn());
         const alive = engine.isAlive(plain);
         on.factory = (self) => self.release();
         pool.acquire();
         await engine.advance(STEP);
-
         const message = thrown instanceof Error ? thrown.message : thrown;
         expect([how, message, alive, counts()]).toEqual([how, "boom", false, [0, 1]]);
       });
@@ -719,10 +705,8 @@ describe("useSelf in a pool", () => {
       const next = pool.acquire();
       await engine.advance(STEP);
       const kept = counts();
-
       release(id);
       await engine.advance(STEP);
-
       expect([first, next, kept, counts()]).toEqual([[0, 1], id, [1, 0], [0, 1]]);
       expect([releases, selfWarns(warns)]).toEqual([[id, id], []]);
     }));
@@ -739,9 +723,7 @@ describe("useSelf in a pool", () => {
       const next = pool.acquire();
       release(next);
       const before = counts();
-
       await engine.advance(STEP);
-
       expect([next, before, counts(), releases]).toEqual([id, [1, 0], [0, 1], [id, id]]);
     }));
 
@@ -754,7 +736,6 @@ describe("useSelf in a pool", () => {
       const installed = [engine.isAlive(waits), counts()];
       pool.release(asleep);
       await engine.advance(STEP);
-
       // Both pending at the removal: only the actor that asked itself ends.
       release(leaving);
       pool.release(kept);
@@ -766,7 +747,6 @@ describe("useSelf in a pool", () => {
       // Its installation is gone, also once the pool is installed again.
       await engine.use(definition.plugin);
       release(old);
-
       expect([installed, pending, removed, engine.isAlive(old)]).toEqual([
         [true, [6, 0]],
         [false, true],
@@ -799,14 +779,12 @@ describe("useSelf in a pool", () => {
         const b = await kit.open(engine);
         a.pool.acquire();
         b.pool.acquire();
-
         engine.run(() => got[0]?.release());
         await one.engine.advance(STEP);
         await engine.advance(STEP);
         const first = [a.counts(), b.counts()];
         got[1]?.release();
         await engine.advance(STEP);
-
         expect([...first, b.counts()]).toEqual([
           [0, 1],
           [1, 0],
@@ -823,12 +801,10 @@ describe("useSelf in a pool", () => {
     withPool(async ({ engine, handle, pool, counts, spawn, release }) => {
       const id = pool.acquire();
       const plain = spawn(engine);
-
       const pooled = wasmCalls(handle, () => release(id));
       await engine.advance(STEP);
       // The probe sees calls: an actor with no pool is destroyed.
       const unpooled = wasmCalls(handle, () => release(plain));
-
       expect([pooled, unpooled.length > 0, counts()]).toEqual([[], true, [0, 1]]);
     }));
 });
