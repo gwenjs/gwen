@@ -111,11 +111,13 @@ A loop is rewritten only when all seven preconditions hold. Otherwise it stays a
 6. **Calls.** `Math.*` and `chunk.entityId(i)`, with no `?.`, run no code of yours and move nothing: they reset nothing. Any other call is kept as written, arguments included: `addComponent`, `removeComponent`, `destroyEntity` and `createEntity` are calls like the others. A call that is a whole statement takes the reset after it (`emit(i), _gwen_c0 = undefined`). A used value is held in a generated local across the reset, as `isOut(i)` is in the example above; those locals are numbered like the column ones. An `await`, a `yield` or `eval` inside a call leaves the loop unchanged, and so does a member of its value (`f().x`). A loop that reads columns only inside calls is not touched. A statement that now starts with `(` gets a `;` before it when the statement above does not end with one. A loop left unchanged because of a call is logged as `P5` (`packages/vite/src/transforms/hoist-opaque-calls.ts:59`).
 7. **No opt-out.** See below.
 
-`// @gwen-no-optimize` before the outer `for`, before the frame call, before any statement around them, before an inner `for`, or before a statement inside an inner `for` keeps the loop as written; an inner loop with the directive on it or on a statement nested in it is left whole, and its siblings are still hoisted (`packages/vite/src/transforms/hoist-chunk-columns.ts:307`, `packages/vite/src/transforms/hoist-chunk-columns.ts:383`). See [Opting out](#opting-out).
+`// @gwen-no-optimize` before the outer `for`, before the frame call, before any statement around them, before an inner `for`, or before a statement inside an inner `for` keeps the loop as written; an inner loop with the directive on it or on a statement nested in it is left whole, and its siblings are still hoisted (`packages/vite/src/transforms/hoist-chunk-columns.ts:307`, `packages/vite/src/transforms/hoist-chunk-columns.ts:391`). See [Opting out](#opting-out).
 
 ### Skipped loops {#skipped-loops}
 
-When `NODE_ENV` is not `production`, the unit warns [`VITE:CHUNK_LOOP_NOT_HOISTED`](/api/errors#vite-chunk-loop-not-hoisted) for a row loop that it refuses with P3 or P5 and that reads `chunk.get(Def)` on each row outside a call. Every other loop is silent, those that fail P1, P2 or P4 included. The warning is at the `for`. It gives the line and source of the refused construct, a reason and a fix, and it is logged at each transform of the module. `// @gwen-no-optimize` silences it.
+When `NODE_ENV` is not `production`, the unit warns [`VITE:CHUNK_LOOP_NOT_HOISTED`](/api/errors#vite-chunk-loop-not-hoisted) once per loop for a row loop that it leaves as written (P1 to P5) and that reads `chunk.get(Def)` on each row outside a call. For P1, P2 and P4, the row loop is an outermost loop of the body of a `for...of` over a `const` set by `useQuery`. The warning is at the row loop. It gives the line and source of the construct at fault, a reason and a fix. A later transform does not repeat it while the row loop, that construct and the reason stay the same, even on another line. A changed loop is told again, and so is a loop that was fixed then broken again. `// @gwen-no-optimize` silences it.
+
+Every other loop is silent. A chunk loop that the unit does not inspect, as under an `if` in the callback or in a helper function, is silent.
 
 With `optimizer: { debug: true }`, the unit logs one line for each chunk row loop it inspects and leaves alone, through the Vite logger. `vite dev` and `vite build` log the same lines, in source order:
 
@@ -171,11 +173,11 @@ export const Audio = defineSystem("Audio", () => {
 });
 ```
 
-Each transform of a module logs its own warnings (`packages/vite/src/pipeline/transform-pipeline.ts:335`), so a re-transform in `vite dev` logs them again.
+Each transform of a module logs its own lookup warnings (`packages/vite/src/pipeline/transform-pipeline.ts:335`), so a re-transform in `vite dev` logs them again.
 
 ## Opting out {#opting-out}
 
-`// @gwen-no-optimize` turns the optimisation units off where it applies (`packages/vite/src/pipeline/opt-out.ts:27`). Only `gwen:query-hoist` (`packages/vite/src/transforms/query-hoist.ts:191`), `gwen:hot-path-warn` (`packages/vite/src/transforms/hot-path-warn.ts:70`) and `gwen:hoist-chunk-columns` (`packages/vite/src/transforms/hoist-chunk-columns.ts:383`) read it.
+`// @gwen-no-optimize` turns the optimisation units off where it applies (`packages/vite/src/pipeline/opt-out.ts:27`). Only `gwen:query-hoist` (`packages/vite/src/transforms/query-hoist.ts:191`), `gwen:hot-path-warn` (`packages/vite/src/transforms/hot-path-warn.ts:70`) and `gwen:hoist-chunk-columns` (`packages/vite/src/transforms/hoist-chunk-columns.ts:391`) read it.
 
 - **Exact token.** The comment text must be `@gwen-no-optimize` and nothing else. `// @gwen-no-optimize-later` and `// @gwen-no-optimize please` are not directives (`packages/vite/src/pipeline/opt-out.ts:32`).
 - **Comment forms.** `// ...` and `/* ... */` work. A JSDoc `/** ... */` does not.
@@ -205,7 +207,7 @@ The pipeline raises or logs these codes. Each page entry gives the cause and the
 | [`VITE:TRANSFORM_UNSUPPORTED`](/api/errors#vite-transform-unsupported) | `register()` is called after `buildStart`, or a unit meets a shape it cannot rewrite, such as a nested `await`. |
 | [`VITE:VARIANT_REQUIRED`](/api/errors#vite-variant-required) | A module value-imports a package whose `./module` declares a core build that the resolved build or `modules` does not allow. |
 | [`VITE:HOT_PATH_LOOKUP`](/api/errors#vite-hot-path-lookup) | A warning, not an error: a lookup runs inside a frame callback. The build goes on. |
-| [`VITE:CHUNK_LOOP_NOT_HOISTED`](/api/errors#vite-chunk-loop-not-hoisted) | A dev warning: a row loop refused with P3 or P5 reads `chunk.get()` on each row. |
+| [`VITE:CHUNK_LOOP_NOT_HOISTED`](/api/errors#vite-chunk-loop-not-hoisted) | A dev warning, once per loop: a row loop left as written reads `chunk.get()` on each row. |
 
 ## Scanners
 

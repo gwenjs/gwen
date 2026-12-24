@@ -75,7 +75,7 @@ export function collectOpaqueCalls(env: Env, loop: ForStatement): boolean {
 }
 
 /** The loop holds `x ??= C.get(D)`, which this unit writes: there is nothing left to do. */
-export function holdsLazyRead(loop: ForStatement, chunk: string): boolean {
+export function holdsLazyRead(loop: Node, chunk: string): boolean {
   let found = false;
   walk(loop, {
     enter(node) {
