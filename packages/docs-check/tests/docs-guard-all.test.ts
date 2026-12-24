@@ -149,7 +149,7 @@ describe("docs guard: every page, whole", () => {
   }
 
   it("every md of the four real directories is guarded, in a compile group, and runs", async () => {
-    expect(DISK).toHaveLength(62);
+    expect(DISK).toHaveLength(64);
     expect(FOUND.pages).toEqual(DISK.map((page) => page.file));
     expect(FOUND.problems).toEqual([]);
     expect(new Set(GROUPS.flatMap((group) => group.fences))).toEqual(new Set(FOUND.fences));
