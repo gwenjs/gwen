@@ -173,7 +173,7 @@ export const Audio = defineSystem("Audio", () => {
 });
 ```
 
-Chaque transformation d'un module journalise ses propres avertissements (`packages/vite/src/pipeline/transform-pipeline.ts:335`) : une nouvelle transformation dans `vite dev` les journalise donc à nouveau.
+Chaque transformation d'un module journalise ses propres avertissements de recherche (`packages/vite/src/pipeline/transform-pipeline.ts:335`) : une nouvelle transformation dans `vite dev` les journalise donc à nouveau.
 
 ## Désactiver une optimisation {#opting-out}
 
