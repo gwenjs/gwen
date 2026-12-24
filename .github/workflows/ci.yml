@@ -1086,6 +1086,43 @@ jobs:
       - name: Miri physics3d step and event tests
         run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics3d --test physics_step_miri --test physics3d_events
 
+  rust-miri-physics-build:
+    name: Miri physics build ${{ matrix.feature }}
+    runs-on: ubuntu-latest
+    needs: [changes]
+    if: needs.changes.outputs.miri_full == 'true'
+    # The two build test files need their physics feature: without it they hold 0 tests.
+    # Physics job alone: 1475s, run 49488483597. CI run 51643772369, same physics job with both build steps
+    # added: 41 min 14 s of 50; 2D build 11 min 58 s; 3D build 9 s, but it had 6 tests then.
+    # Mac, miri test --target x86_64-unknown-linux-gnu, at b826f62f2: physics3d_build, 22 tests, about 20 min.
+    # The 3D leg has no CI time yet. 50 is the limit of the other physics job, not above it.
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        feature: [physics2d, physics3d]
+    env:
+      MIRI_TOOLCHAIN: nightly-2026-10-01
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # master
+        with:
+          toolchain: ${{ env.MIRI_TOOLCHAIN }}
+          components: miri, rust-src
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          # The key does not read the matrix: the feature keeps one cache per leg.
+          prefix-key: v1-miri-physics-build-${{ matrix.feature }}-2026-12-24
+          workspaces: '. -> target'
+          cache-on-failure: true
+      - name: Miri ${{ matrix.feature }} build tests
+        # The tests compare two simulations bit for bit and Miri adds a random error to float operations.
+        # Without the flag: physics3d_build 21 of 22 (record_acts_as_separate_calls fails), physics2d_build
+        # 6 of 7. With it: 22 of 22 and 7 of 7.
+        env:
+          MIRIFLAGS: -Zmiri-deterministic-floats
+        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features ${{ matrix.feature }} --test ${{ matrix.feature }}_build
+
   wasm-size:
     name: WASM size budget
     runs-on: ubuntu-latest
@@ -1559,7 +1596,7 @@ jobs:
   ci-status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [changes, lint, rust, rust-lint, script-tests, typescript, ts-plan, typescript-tests, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, rust-miri-full-archetype, rust-miri-full-rest, rust-miri-full-direction, rust-miri-full-tail, rust-miri-physics, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix, one-copy, wasm-repro, bundle-gate]
+    needs: [changes, lint, rust, rust-lint, script-tests, typescript, ts-plan, typescript-tests, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, rust-miri-full-archetype, rust-miri-full-rest, rust-miri-full-direction, rust-miri-full-tail, rust-miri-physics, rust-miri-physics-build, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix, one-copy, wasm-repro, bundle-gate]
     if: always()
     steps:
       # A skipped job (draft, or a path this run did not select) is not a failure.
@@ -1588,6 +1625,7 @@ jobs:
             "${{ needs['rust-miri-full-direction'].result }}" \
             "${{ needs['rust-miri-full-tail'].result }}" \
             "${{ needs['rust-miri-physics'].result }}" \
+            "${{ needs['rust-miri-physics-build'].result }}" \
             "${{ needs['wasm-size'].result }}" \
             "${{ needs['rust-deny'].result }}" \
             "${{ needs['docs-check'].result }}" \
