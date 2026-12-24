@@ -32,9 +32,12 @@ function optModule(features: unknown) {
 }
 
 /** Sets `app` up with the module `entry`, listed as a value. Gives the error, if any. */
+/** The default modules that declare a feature. */
+const DEFAULTS = ["@gwenjs/core:tween", "@gwenjs/renderer-core"];
+
 /** The list of `app.features`, without the entries of the default modules. */
 const listOf = (app: GwenApp) =>
-  app.features.list().filter((entry) => entry.module !== "@gwenjs/renderer-core");
+  app.features.list().filter((entry) => !DEFAULTS.includes(entry.module));
 
 async function setupOn(app: GwenApp, entry: GwenModuleEntry): Promise<unknown> {
   const dir = mkdtempSync(join(tmpdir(), "gwen-module-feature-options-"));
