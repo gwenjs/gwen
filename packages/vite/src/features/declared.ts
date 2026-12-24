@@ -1,30 +1,60 @@
 /**
  * The rules a module declares (`uses` of a feature declaration), read on the syntax tree.
- * The plugin knows no module feature: this file only runs the two rule kinds.
+ * The plugin knows no module feature: this file only runs the three rule kinds.
  *
- * A rule is tied to one export of one package. The scan finds the local names of that export
- * (import, alias, namespace member, a bare auto-imported name) and reads only those: the same
- * word on another function or in a plain object is not a use.
+ * An `import` or `call` rule is tied to one export of one package. The scan finds the local
+ * names of that export (import, alias, namespace member, a bare auto-imported name) and reads
+ * only those: the same word on another function or in a plain object is not a use.
+ * A `service` rule reads a service key: listed in an array, or given to a function that reads one.
  * It also runs the engine rule of a `defineActor` with no prefab (`no-prefab.ts`).
  */
 import type { CallExpression, Node, Program } from "oxc-parser";
+import type { GwenFeatureRule } from "@gwenjs/schema";
 import { walk } from "../oxc/index.js";
 import type { DeclaredRule } from "./names.js";
 import { prefabReader, type PrefabRead } from "./no-prefab.js";
-import { literalKey, type Found } from "./scene-options.js";
+import { literalKey, unwrapped, type Found } from "./scene-options.js";
+
+type ServiceRule = Extract<GwenFeatureRule, { readonly service: string }>;
+/** A rule that follows one export of one package. */
+type ExportRule = DeclaredRule & { readonly rule: Exclude<GwenFeatureRule, ServiceRule> };
+type KeyRule = DeclaredRule & { readonly rule: ServiceRule };
+
+/** The functions that give a service from its key, each with the index of the key argument. */
+const KEY_CALLS: ReadonlyMap<string, number> = new Map([
+  ["inject", 0],
+  ["tryInject", 0],
+  ["useService", 0],
+  ["watchService", 0],
+  ["optionalService", 1],
+]);
+
+function followsExport(rule: DeclaredRule): rule is ExportRule {
+  return !("service" in rule.rule);
+}
+
+function readsService(rule: DeclaredRule): rule is KeyRule {
+  return "service" in rule.rule;
+}
 
 /** The export a rule follows. */
-function exportOf(rule: DeclaredRule["rule"]): string {
+function exportOf(rule: ExportRule["rule"]): string {
   return "import" in rule ? rule.import : rule.call;
 }
 
-/** True when the text of a module can match the rule: it names the package or the export. */
+/**
+ * True when the text of a module can match the rule: it names the package or the export. For a
+ * `service` rule it names the service, or a function whose key can be one the scan cannot read.
+ */
 export function ruleMayMatch(code: string, rule: DeclaredRule["rule"]): boolean {
+  if ("service" in rule) {
+    return code.includes(rule.service) || [...KEY_CALLS.keys()].some((name) => code.includes(name));
+  }
   return code.includes(exportOf(rule)) || code.includes(rule.from);
 }
 
 /** A `noPrefab` rule names one module id: `#gwen` is not `#gwen/scene`. */
-function matches(source: string, { rule, noPrefab }: DeclaredRule): boolean {
+function matches(source: string, { rule, noPrefab }: ExportRule): boolean {
   return source === rule.from || (noPrefab !== true && source.startsWith(`${rule.from}/`));
 }
 
@@ -35,6 +65,7 @@ function readsCall({ rule, noPrefab }: DeclaredRule): boolean {
 
 function whatOf(rule: DeclaredRule): string {
   if (rule.rule.what !== undefined) return `${rule.rule.what} (${rule.module})`;
+  if ("service" in rule.rule) return `the "${rule.rule.service}" service`;
   if ("import" in rule.rule) return `\`${rule.rule.import}\` of ${rule.rule.from}`;
   const value = rule.rule.value === undefined ? "" : `: ${JSON.stringify(rule.rule.value)}`;
   return `\`${rule.rule.option}${value}\` on \`${rule.rule.call}()\` of ${rule.rule.from}`;
@@ -74,17 +105,23 @@ class Declared {
   /** Local names imported from a package no rule follows: not ours, even with the same word. */
   private readonly foreign = new Set<string>();
 
+  private readonly exports: readonly ExportRule[];
+  private readonly services: readonly KeyRule[];
+
   constructor(
-    private readonly rules: readonly DeclaredRule[],
+    rules: readonly DeclaredRule[],
     private readonly prefabOf: (call: CallExpression) => PrefabRead,
-  ) {}
+  ) {
+    this.exports = rules.filter(followsExport);
+    this.services = rules.filter(readsService);
+  }
 
   private add(rule: DeclaredRule, node: Node, doubt: boolean, how = ""): void {
     this.found.push({
       feature: rule.feature,
       at: node.start,
       what: how === "" ? whatOf(rule) : `${whatOf(rule)}: ${how}`,
-      doubt,
+      doubt: doubt || ("doubt" in rule.rule && rule.rule.doubt === true),
     });
   }
 
@@ -92,12 +129,12 @@ class Declared {
     this.locals.set(local, [...(this.locals.get(local) ?? []), rule]);
   }
 
-  private rulesOf(name: string, source: string): DeclaredRule[] {
-    return this.rules.filter((rule) => exportOf(rule.rule) === name && matches(source, rule));
+  private rulesOf(name: string, source: string): ExportRule[] {
+    return this.exports.filter((rule) => exportOf(rule.rule) === name && matches(source, rule));
   }
 
-  private rulesFrom(source: string): DeclaredRule[] {
-    return this.rules.filter((rule) => matches(source, rule));
+  private rulesFrom(source: string): ExportRule[] {
+    return this.exports.filter((rule) => matches(source, rule));
   }
 
   /** The export leaves the module under a name the scan does not follow. */
@@ -139,7 +176,7 @@ class Declared {
       }
     }
     // A name no import binds can be an auto-import of the package.
-    for (const rule of this.rules) {
+    for (const rule of this.exports) {
       const name = exportOf(rule.rule);
       if (!this.locals.has(name) && !this.foreign.has(name)) this.follow(name, rule);
     }
@@ -214,6 +251,37 @@ class Declared {
     }
   }
 
+  /** A `service` rule: its key listed in an array. */
+  private readList(list: Node): void {
+    if (list.type !== "ArrayExpression") return;
+    for (const element of list.elements) {
+      if (element === null) continue;
+      const key = literalKey(unwrapped(element));
+      for (const rule of this.services) {
+        if (key === rule.rule.service) this.add(rule, element, true);
+      }
+    }
+  }
+
+  /** A `service` rule: its key, or one the scan cannot read, given to a function that reads one. */
+  private readKey(call: Node): void {
+    if (call.type !== "CallExpression") return;
+    const callee = unwrapped(call.callee);
+    const target = callee.type === "MemberExpression" ? callee.property : callee;
+    const name = target.type === "Identifier" ? target.name : literalKey(target);
+    const index = name === null ? undefined : KEY_CALLS.get(name);
+    if (index === undefined) return;
+    // A spread at or before the key hides which value is the key.
+    const spread = call.arguments.slice(0, index + 1).find((arg) => arg.type === "SpreadElement");
+    const argument = spread ?? call.arguments[index];
+    if (argument === undefined) return;
+    const key = literalKey(unwrapped(argument));
+    for (const rule of this.services) {
+      if (key === null) this.add(rule, call, true, "a key the scan cannot read");
+      else if (key === rule.rule.service) this.add(rule, call, true);
+    }
+  }
+
   /** Reads one node. True: the walk skips its children. */
   private visit(node: Node, parent: Node | null): boolean {
     // `<T>expr` is a `TSTypeAssertion`: a type node that holds an expression.
@@ -254,6 +322,8 @@ class Declared {
       for (const rule of this.rulesOf(name, source)) this.reference(rule, node, parent);
       return false;
     }
+    if (node.type === "ArrayExpression") this.readList(node);
+    if (node.type === "CallExpression") this.readKey(node);
     if (node.type !== "Identifier") return false;
     if (parent !== null) {
       if (parent.type === "MemberExpression") {
