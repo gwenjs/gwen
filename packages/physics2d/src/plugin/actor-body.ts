@@ -77,7 +77,7 @@ function build(
   const memory = surface.memory;
   // Read after the reserve call, which can move it. Address 0: no room, and no write there.
   if (memory === null || address === 0) {
-    throw new GwenError(Physics2DErrorCodes.INVALID_BODY_RECORD, "no room for the build buffer");
+    throw new GwenError(Physics2DErrorCodes.INVALID_BODY_RECORD, "no room for the build buffer.");
   }
   const words = new Uint32Array(memory.buffer, address, length).fill(0);
   const floats = new Float32Array(memory.buffer, address, length);
@@ -115,7 +115,7 @@ const bodies = new WeakMap<Physics2DAPI, () => ActorBody<Body2D, Collider2D>>();
 function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
   const seam = bodySeams.get(physics);
   if (seam === undefined) {
-    throw new GwenError(Physics2DErrorCodes.NOT_INITIALIZED, "no physics2d plugin made it");
+    throw new GwenError(Physics2DErrorCodes.NOT_INITIALIZED, "no physics2d plugin made it.");
   }
   const { st, surface } = seam;
   const use = createActorBodies<Body2D, Collider2D>({
