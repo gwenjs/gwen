@@ -199,8 +199,8 @@ describe("useSequence steps", () => {
       expect([before, log]).toEqual([[], ["a@0", "b@60", "done@90"]]);
     }));
 
-  it("restart mid wait", () =>
-    withRig(async ({ engine, log, note, advance, free, sequence }) => {
+  it("restart mid wait", async () => {
+    await withRig(async ({ engine, log, note, advance, free, sequence }) => {
       // Mid-tween too: the end of the old tween moves nothing on.
       const tween = tweenOf(engine);
       const tweened = sequence([{ wait: 0.49 }, { tween, from: 0, to: 1 }], "done");
@@ -216,7 +216,28 @@ describe("useSequence steps", () => {
       start(tweened);
       await advance(90);
       expect([held, log]).toEqual([1, ["b@90", "done@105"]]);
-    }));
+    });
+    // A finished run played again, or throwing, leaves its tween to go on.
+    await withRig(async ({ engine, log, advance, sequence }) => {
+      const tween = tweenOf(engine);
+      const finished = sequence([{ wait: 0.49 }, { tween, from: 0, to: 1 }]);
+      start(finished);
+      await advance(70);
+      start(sequence([{ tween, from: 0, to: 1 }], "running"));
+      start(finished);
+      await advance(40);
+      const yoyo = tweenOf(engine, { yoyo: true });
+      const thrower = sequence([{ tween: yoyo, from: 0, to: 1 }]);
+      thrower.onComplete(() => {
+        throw boom;
+      });
+      start(thrower);
+      await advance(30);
+      engine.reenable("gwen:tween");
+      await advance(40);
+      expect([log, yoyo.value]).toEqual([["running@100"], 0]);
+    });
+  });
 
   it("control from a step", async () => {
     for (const way of ["reset", "pause"] as const) {
@@ -323,28 +344,6 @@ describe("useSequence steps", () => {
       [short, long].forEach(start);
       await advance(70);
       expect(log).toEqual(["end@60"]);
-    }));
-
-  it("shared tween", () =>
-    withRig(async ({ engine, log, advance, sequence }) => {
-      const tween = tweenOf(engine);
-      const finished = sequence([{ wait: 0.49 }, { tween, from: 0, to: 1 }]);
-      start(finished);
-      await advance(70);
-      start(sequence([{ tween, from: 0, to: 1 }], "running"));
-      start(finished);
-      await advance(40);
-      // A finished run that throws from `onComplete` leaves its tween to go on.
-      const yoyo = tweenOf(engine, { yoyo: true });
-      const thrower = sequence([{ tween: yoyo, from: 0, to: 1 }]);
-      thrower.onComplete(() => {
-        throw boom;
-      });
-      start(thrower);
-      await advance(30);
-      engine.reenable("gwen:tween");
-      await advance(40);
-      expect([log, yoyo.value]).toEqual([["running@100"], 0]);
     }));
 
   it("two callbacks", () =>
