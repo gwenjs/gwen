@@ -9,17 +9,12 @@ import { defineComponent, Types } from "../../src/schema";
 import { createRealEngine } from "../../tests/integration-wasm/harness";
 import { measureAllocations } from "./measure";
 
-/** `release()` calls per sample: one per actor of the pool. */
 const RELEASES = 400;
 const REPEATS = 15;
-/** Unmeasured lives first, so the median sample runs optimized code. */
 const WARMUP_LIVES = 20;
 
-/**
- * The limit is the median of an empty window measured in the same run: the probe of
- * `measureAllocations` reads 1.26 B per call by itself, and `release()` of a pooled actor reads
- * the same on Node 22, real `light` WASM. It therefore allocates nothing.
- */
+// The limit is the median of an empty window of the same run: the probe itself reads 1.26 B per
+// call on Node 22, and so does `release()` of a pooled actor, which therefore allocates nothing.
 test("release() of a pooled actor allocates nothing", async () => {
   const handle = await createRealEngine({ variant: "light", maxEntities: 4096 });
   try {
@@ -39,7 +34,7 @@ test("release() of a pooled actor allocates nothing", async () => {
       for (let i = 0; i < selves.length; i++) selves[i]?.release();
     };
     const nothing = (): void => {
-      for (let i = 0; i < selves.length; i++) selves[i];
+      for (let i = 0; i < selves.length; i++) void selves[i];
     };
     await handle.advance(1, 1 / 60);
     acquireAll();
@@ -70,7 +65,6 @@ test("release() of a pooled actor allocates nothing", async () => {
   }
 }, 300_000);
 
-/** Median: the first samples and a scavenge the observer misses do not move it. */
 function medianOf(samples: readonly number[]): number {
   const sorted = [...samples].sort((a, b) => a - b);
   const mid = sorted.length >> 1;

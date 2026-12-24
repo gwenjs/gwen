@@ -500,12 +500,10 @@ function poolKit(useSelf: () => ActorSelf, name: string, size = 1) {
     await engine.use(Actor._plugin);
     await engine.use(definition.plugin);
     const pool = engine.run(() => useActorPool(definition));
-    /** `[active, available]`. */
     const counts = (): number[] => [pool.stats().active, pool.stats().available];
     return { pool, counts };
   }
   const spawn = (engine: GwenEngine): EntityId => engine.run(() => Actor._plugin.spawn());
-  /** `release()` of the handle the factory of `id` took. */
   const release = (id: EntityId): void => selves.get(id)?.release();
   return { definition, on, releases, open, spawn, release };
 }
@@ -526,7 +524,7 @@ async function withPool(body: (run: Opened) => Promise<void>, size = 1): Promise
 const selfWarns = (warns: GwenLogEntry[]): string[] =>
   warns.map((entry) => entry.message).filter((message) => message.includes("useSelf"));
 
-/** The names of the exports of the real wasm engine called while `body` runs. */
+/** The exports of the real wasm engine called while `body` runs. */
 function wasmCalls(handle: RealEngineHandle, body: () => void): string[] {
   const proto: object = Object.getPrototypeOf(handle.bridge.engine());
   const originals = Object.entries(Object.getOwnPropertyDescriptors(proto));
@@ -743,12 +741,8 @@ describe("useSelf in a pool", () => {
 
   it("ends the actor once its pool is removed", () =>
     withPool(async ({ engine, pool, counts, definition, release, warns }) => {
-      const waits = pool.acquire();
-      const awake = pool.acquire();
-      const old = pool.acquire();
-      const asleep = pool.acquire();
-      const leaving = pool.acquire();
-      const kept = pool.acquire();
+      const [waits, awake, old] = [pool.acquire(), pool.acquire(), pool.acquire()];
+      const [asleep, leaving, kept] = [pool.acquire(), pool.acquire(), pool.acquire()];
       // Installed: the pool takes it back at the end of the frame.
       release(waits);
       const installed = [engine.isAlive(waits), counts()];

@@ -479,7 +479,7 @@ export function createPoolRuntime<Props, PublicAPI>(
     warnedNoComponent = false;
     activeFlag?.fill(0);
     activeSlot?.fill(-1);
-    slots.remove();
+    slots.remove((id) => engine?.destroyEntity(id));
   }
 
   function setup(engine: GwenEngineBase): void {

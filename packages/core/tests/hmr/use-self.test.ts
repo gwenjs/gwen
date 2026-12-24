@@ -13,18 +13,11 @@ import { defineComponent, Types } from "../../src/schema";
 const Hp = defineComponent({ name: "HotSelfHp", schema: { hp: Types.f32 } });
 const prefab = definePrefab([{ def: Hp, defaults: { hp: 1 } }]);
 
-interface Api {
-  leave(): void;
-}
-
-/** The old factory: `leave()` does nothing. */
-const idle = (name: string) => defineActor(name, prefab, (): Api => ({ leave: () => {} }));
-
-/** The new factory: `leave()` releases the actor. */
-const leaving = (name: string) =>
-  defineActor(name, prefab, (): Api => {
-    const self = useSelf();
-    return { leave: () => self.release() };
+/** `swapped` is the new factory: its `leave()` releases the actor, the old one does nothing. */
+const actor = (name: string, swapped: boolean) =>
+  defineActor(name, prefab, () => {
+    const self = swapped ? useSelf() : undefined;
+    return { leave: (): void => self?.release() };
   });
 
 describe.runIf(__GWEN_DEV__)("useSelf and a hot swap", () => {
@@ -32,8 +25,8 @@ describe.runIf(__GWEN_DEV__)("useSelf and a hot swap", () => {
     const engine = await createEngine();
     try {
       await engine.startExternal();
-      const Pooled = idle("HotSelfPooled");
-      const Plain = idle("HotSelfPlain");
+      const Pooled = actor("HotSelfPooled", false);
+      const Plain = actor("HotSelfPlain", false);
       const Pool = defineActorPool(Pooled, { size: 1 });
       await engine.use(Pooled._plugin);
       await engine.use(Plain._plugin);
@@ -42,8 +35,8 @@ describe.runIf(__GWEN_DEV__)("useSelf and a hot swap", () => {
       const pooled = pool.acquire();
       const plain = engine.run(() => Plain._plugin.spawn());
 
-      await hotReplaceActor(Pooled, leaving("HotSelfPooled"));
-      await hotReplaceActor(Plain, leaving("HotSelfPlain"));
+      await hotReplaceActor(Pooled, actor("HotSelfPooled", true));
+      await hotReplaceActor(Plain, actor("HotSelfPlain", true));
       Pooled._instances.get(pooled)?.api?.leave();
       Plain._instances.get(plain)?.api?.leave();
       const before = [pool.stats().active, engine.isAlive(plain)];
