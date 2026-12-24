@@ -135,7 +135,8 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
         callPhysicsExport(st, "physics_add_box_collider", () =>
           pb.physics_add_box_collider(handle, a, b, ...surfaceArgs, ...rest, oneWay),
         );
-      } else if (kind === 1) {
+        // The ball add has no one-way flag: a one-way ball is a capsule of half height `b`, 0.
+      } else if (kind === 1 && oneWay === 0) {
         callPhysicsExport(st, "physics_add_ball_collider", () =>
           pb.physics_add_ball_collider(handle, a, ...surfaceArgs, ...rest),
         );
