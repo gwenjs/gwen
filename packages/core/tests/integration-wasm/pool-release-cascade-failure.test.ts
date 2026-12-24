@@ -147,7 +147,7 @@ async function withEngine(
   }
 }
 
-describe("a pool release or a destroy whose child throws", () => {
+describe("a pool release whose child or superseded release throws", () => {
   it.each([
     { which: "first", at: 0 },
     { which: "last", at: 1 },
