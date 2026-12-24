@@ -156,7 +156,6 @@ import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
 const Health = defineComponent({ name: "DocsFindHealth", schema: { hp: Types.f32 } });
 const down = engine.createEntity();
 engine.addComponent(down, Health, { hp: 0 });
-
 let seen: unknown[] = [];
 await engine.use(
   defineSystem("docs-find-one", () => {

@@ -267,13 +267,15 @@ class ChunkIter<C extends readonly ComponentDef[]> implements Iterator<QueryChun
   }
 
   next(): IteratorResult<QueryChunk<C>, undefined> {
-    if (this.owner.released) throw queryInvalid("useQuery");
-    if (this.position < 0) {
-      this.load();
-      this.position = 0;
-    } else {
-      this.chunk.close();
+    try {
+      if (this.owner.released) throw queryInvalid("useQuery");
+      if (this.position < 0) this.load();
+    } catch (error) {
+      this.finish(); // `for...of` does not call `return()` when `next()` itself throws.
+      throw error;
     }
+    if (this.position < 0) this.position = 0;
+    else this.chunk.close();
     if (this.position >= this.chunkCount) {
       this.finish();
       return this.finished;
@@ -407,7 +409,7 @@ class ChunkQuery<C extends readonly ComponentDef[]> extends SearchableQuery<C> i
       }
       this.handle = bridge.registerQuery(ids);
     }
-    this.primary = this.createIter();
+    this.primary = new ChunkIter(this, new ChunkCursor(this, this.plans, components));
     rememberQueryEngine(this, engine);
   }
 
@@ -442,13 +444,9 @@ class ChunkQuery<C extends readonly ComponentDef[]> extends SearchableQuery<C> i
 
   private idleNested(): ChunkIter<C> {
     for (const iter of this.nested) if (!iter.isRunning) return iter;
-    const created = this.createIter();
+    const created = new ChunkIter(this, new ChunkCursor(this, this.plans, this.components));
     this.nested.push(created);
     return created;
-  }
-
-  private createIter(): ChunkIter<C> {
-    return new ChunkIter(this, new ChunkCursor(this, this.plans, this.components));
   }
 
   release(): void {
