@@ -128,17 +128,19 @@ async function parents(engine: GwenEngine) {
   };
 }
 
-/** A pool of four. `releases` lists each id whose `onRelease` ran. */
+/** A pool of four, each child with its own children. `releases` lists each `onRelease`. */
 async function childPool(engine: GwenEngine) {
   const releases: EntityId[] = [];
+  const handles = new Map<EntityId, ChildrenHandle>();
   const Child = defineActor("use-self-child", prefab, () => {
     const id = useEntityId();
+    handles.set(id, useChildren());
     onRelease(() => void releases.push(id));
   });
   await engine.use(Child._plugin);
   const definition = defineActorPool(Child, { size: 4 });
   await engine.use(definition.plugin);
-  return { pool: engine.run(() => useActorPool(definition)), releases };
+  return { pool: engine.run(() => useActorPool(definition)), releases, handles };
 }
 
 describe("useSelf", () => {
@@ -418,14 +420,20 @@ describe("a pooled child taken back by its pool", () => {
     for (const from of ["outside", "pool:release"] as const) {
       await withEngine(async ({ engine, warns }) => {
         const kit = await parents(engine);
-        const { pool, releases } = await childPool(engine);
+        const { pool, releases, handles } = await childPool(engine);
         const first = kit.spawn();
         const second = kit.spawn();
         const child = pool.acquire();
         kit.adopt(first, child);
         let again: EntityId | undefined;
+        let refused: unknown = "not taken";
+        const former = { entityId: first, api: undefined, moveTo() {}, despawn() {} };
         const take = (): void => {
           again = pool.acquire();
+          const own = handles.get(again);
+          // The first parent is no ancestor of this life, so this life may adopt it.
+          refused = thrownBy(() => own?.adopt(former));
+          own?.detach(former);
           kit.adopt(second, again);
         };
         if (from === "pool:release") {
@@ -441,8 +449,9 @@ describe("a pooled child taken back by its pool", () => {
         const transfers = warns.map((entry) => entry.message);
         const active = pool.stats().active;
         engine.destroyEntity(second);
-        expect([from, again, transfers, active, releases, pool.stats().active]).toEqual([
+        expect([from, refused, again, transfers, active, releases, pool.stats().active]).toEqual([
           from,
+          undefined,
           child,
           [],
           1,
