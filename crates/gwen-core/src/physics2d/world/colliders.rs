@@ -82,13 +82,16 @@ impl PhysicsWorld {
     pub fn remove_collider(&mut self, slot: u32, collider_id: u32) -> Result<(), Physics2DError> {
         let handle = self.find_collider(slot, collider_id)?;
         self.one_way_colliders.remove(&handle);
-        self.collider_set.remove(
+        let gone = self.collider_set.remove(
             handle,
             &mut self.island_manager,
             &mut self.rigid_body_set,
             &mut self.soft_bodies,
             true,
         );
+        if let Some(gone) = gone {
+            self.collision_events.removed.insert(handle, gone.user_data);
+        }
         Ok(())
     }
 

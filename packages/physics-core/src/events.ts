@@ -9,6 +9,9 @@ export interface InternalCollisionEvent {
   aColliderId?: number;
   bColliderId?: number;
   started: boolean;
+  /** The collider of side A was removed before the step. Only the stride 20 layout says it. */
+  aRemoved?: boolean;
+  bRemoved?: boolean;
 }
 
 /**
@@ -74,7 +77,12 @@ export function readCollisionEvents(
       event.slotB = view.getUint32(base + 4, true);
       assignId(event, "a", readColliderId(view, base + 8, idWidth));
       assignId(event, "b", readColliderId(view, base + 12, idWidth));
-      event.started = (view.getUint8(base + 16) & 1) === 1;
+      const flags = view.getUint8(base + 16);
+      event.started = (flags & 1) === 1;
+      if ((flags & 2) === 0) delete event.aRemoved;
+      else event.aRemoved = true;
+      if ((flags & 4) === 0) delete event.bRemoved;
+      else event.bRemoved = true;
     }
   }
   return count;

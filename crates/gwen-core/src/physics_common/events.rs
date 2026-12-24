@@ -22,6 +22,7 @@ pub struct CollisionEvent<Id> {
     pub collider_a_id: Id,
     /// Stable id of the second collider. `Id::MAX` means absent.
     pub collider_b_id: Id,
-    /// Bit 0 is 1 when the contact started and 0 when it stopped.
+    /// Bit 0 is 1 when the contact started and 0 when it stopped. 2D: bit 1 says the
+    /// collider of side A was removed before the step, bit 2 the one of side B.
     pub flags: u8,
 }

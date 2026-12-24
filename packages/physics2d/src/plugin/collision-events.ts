@@ -32,8 +32,8 @@ export function resolveContacts(
 ): CollisionContact[] {
   const out: CollisionContact[] = [];
   for (const ev of events) {
-    const entityA = resolveOwner(st, ev.slotA);
-    const entityB = resolveOwner(st, ev.slotB);
+    const entityA = resolveOwner(st, ev.slotA, ev.aRemoved);
+    const entityB = resolveOwner(st, ev.slotB, ev.bRemoved);
     if (entityA === undefined || entityB === undefined) continue;
     out.push({
       entityA,
