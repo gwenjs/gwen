@@ -8,7 +8,8 @@
 
 // packages/core/src/scene/types.ts
 import type { GwenPlugin } from "../../engine/engine-types";
-import type { PrefabDefinition } from "./define-prefab";
+import type { DefineActorOptions } from "./define-actor";
+import type { AnyPrefab, PrefabDefinition } from "./define-prefab";
 import type { EntityId } from "../../engine/engine-api";
 import type { ScopedHookable } from "../../hooks/scoped-hookable";
 import type { ComponentDef } from "../../system/runtime/define-system";
@@ -37,6 +38,28 @@ export interface OneArg {
 export type BarePrefab<G> = [keyof G] extends [typeof oneArg]
   ? PrefabDefinition<readonly ComponentDef[]>
   : never;
+
+/** {@link BarePrefab}, for the overloads with no prefab: it guards their factory. @internal */
+export type BareOnly<G> = [keyof G] extends [typeof oneArg] ? unknown : never;
+
+/** `void` when `F` has no parameter. An optional or default-valued one keeps its type. */
+export type FactoryProps<F extends () => unknown> =
+  Parameters<F> extends [] ? void : Parameters<F>[0];
+
+/** The arguments of a `defineActor()` call with no prefab. @internal */
+export type ActorArgs<F, Props, PublicAPI> =
+  | [factory: F, options?: DefineActorOptions<Props, PublicAPI>]
+  | [name: string, factory: F, options?: DefineActorOptions<Props, PublicAPI>];
+
+type Factory<Props, PublicAPI> = ((props: Props) => PublicAPI) | (() => PublicAPI);
+
+/** The arguments of any `defineActor()` call, as the implementation reads them. @internal */
+export type ActorCall<Props, PublicAPI> = [
+  first: string | AnyPrefab | Factory<Props, PublicAPI>,
+  second?: AnyPrefab | Factory<Props, PublicAPI> | DefineActorOptions<Props, PublicAPI> | undefined,
+  third?: Factory<Props, PublicAPI> | DefineActorOptions<Props, PublicAPI> | undefined,
+  fourth?: DefineActorOptions<Props, PublicAPI> | undefined,
+];
 
 /**
  * Frame-update callback invoked every simulation tick with the elapsed time.

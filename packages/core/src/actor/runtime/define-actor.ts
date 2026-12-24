@@ -39,15 +39,17 @@ import { createDisposable } from "../../disposable.js";
 import type { GwenEngineBase } from "@gwenjs/schema";
 import type { EntityId } from "../../engine/engine-api";
 import type { ComponentDef } from "../../system/runtime/define-system";
-import type { ActorDefinition, ActorInstance, ActorPlugin, BarePrefab, OneArg } from "./types";
+import type { ActorDefinition, ActorInstance, ActorPlugin, BareOnly, BarePrefab } from "./types";
+import type { ActorArgs, ActorCall, FactoryProps, OneArg } from "./types";
 import { _actorCtx } from "./actor-context";
 import { DefinitionInstances } from "./definition-instances";
+import { ACTOR_WITHOUT_PREFAB, withMarkerPrefab } from "./actor-marker";
 import { incompleteActorDefinition } from "./incomplete-definition";
 import { createActorTeardown } from "./actor-teardown";
 import { createActorSpawn, type SpawnCore } from "./actor-spawn";
 import { registerPlacer } from "./spawn-tuple";
 import { installHotActor } from "./actor-hot";
-import type { AnyPrefab, PrefabDefinition } from "./define-prefab";
+import type { PrefabDefinition } from "./define-prefab";
 
 import type { ScopeEngine } from "../../context/scope";
 
@@ -149,9 +151,6 @@ export interface DefineActorOptions<
   deps?: ActorDefinition<unknown, unknown>[];
 }
 
-/** `void` when `F` has no parameter. An optional or default-valued one keeps its type. */
-type FactoryProps<F extends () => unknown> = Parameters<F> extends [] ? void : Parameters<F>[0];
-
 /**
  * Defines an actor type: a composable, instance-based game object backed by a
  * single ECS entity per instance.
@@ -160,16 +159,26 @@ type FactoryProps<F extends () => unknown> = Parameters<F> extends [] ? void : P
  * Explicit name form — use without the Vite plugin (tests, Node.js scripts).
  * @param name    - Unique plugin name. Must be distinct across all `defineActor()` calls
  *                  registered with the same engine.
- * @param prefab  - Prefab defining the ECS component layout for this actor.
+ * @param prefab  - Optional: without one the entity holds a hidden component (`actor-marker.ts`).
  * @param factory - Per-instance setup function. May register lifecycle callbacks
  *                  and return a public API object. Its props are those of the prefab, or
  *                  more: a factory that asks for extra props (a callback, say) types `spawn`.
  * @param options - Optional configuration. Pass `{ deps: [...] }` to declare
  *                  child actor dependencies explicitly.
- * @throws {GwenError} code `CORE:DEFINITION_INCOMPLETE` when the arguments do not hold a prefab
- *                  followed by a factory function. Before this check the call returned and the
- *                  spawn failed later.
+ * @throws {GwenError} code `CORE:DEFINITION_INCOMPLETE` when the arguments hold no factory
+ *                  function, when the argument before it is not a prefab, or when a function
+ *                  follows it.
  */
+export function defineActor<
+  PublicAPI,
+  _G extends OneArg = OneArg,
+  F extends () => unknown = () => PublicAPI,
+>(
+  ...args: ActorArgs<F & (() => PublicAPI) & BareOnly<_G>, FactoryProps<F>, PublicAPI>
+): ActorDefinition<FactoryProps<F>, PublicAPI>;
+export function defineActor<Props, PublicAPI>(
+  ...args: ActorArgs<(props: Props) => PublicAPI, Props, PublicAPI>
+): ActorDefinition<Props, PublicAPI>;
 export function defineActor<E extends readonly ComponentDef[], P, P2 extends P, PublicAPI>(
   prefab: PrefabDefinition<E, P>,
   factory: [P] extends [void] ? never : (props: P2) => PublicAPI,
@@ -197,6 +206,12 @@ export function defineActor<Props, PublicAPI>(
   factory: (props: Props) => PublicAPI,
   options?: DefineActorOptions<Props, PublicAPI>,
 ): ActorDefinition<Props, PublicAPI>;
+// Repeated: TypeScript reports a refused call against the last overload of its argument count.
+export function defineActor<E extends readonly ComponentDef[], P, P2 extends P, PublicAPI>(
+  prefab: PrefabDefinition<E, P>,
+  factory: [P] extends [void] ? never : (props: P2) => PublicAPI,
+  options?: DefineActorOptions<P2, PublicAPI>,
+): ActorDefinition<P2, PublicAPI>;
 // `F` has a default, so `<PublicAPI>` alone resolves here. A second type argument, `never` and `any`
 // included, turns `BarePrefab<_G>` into `never`: `<Props, PublicAPI>` calls skip this overload.
 export function defineActor<
@@ -216,35 +231,26 @@ export function defineActor<Props, PublicAPI>(
   options?: DefineActorOptions<Props, PublicAPI>,
 ): ActorDefinition<Props, PublicAPI>;
 export function defineActor<Props, PublicAPI>(
-  nameOrPrefab: string | AnyPrefab,
-  prefabOrFactory: AnyPrefab | ((props: Props) => PublicAPI) | (() => PublicAPI),
-  factoryOrOptions?:
-    | ((props: Props) => PublicAPI)
-    | (() => PublicAPI)
-    | DefineActorOptions<Props, PublicAPI>,
-  maybeOptions?: DefineActorOptions<Props, PublicAPI>,
+  first: ActorCall<Props, PublicAPI>[0],
+  second?: ActorCall<Props, PublicAPI>[1],
+  third?: ActorCall<Props, PublicAPI>[2],
+  fourth?: ActorCall<Props, PublicAPI>[3],
 ): ActorDefinition<Props, PublicAPI> {
-  let pluginName: string;
-  let prefab: AnyPrefab;
-  let factory: ((props: Props) => PublicAPI) | (() => PublicAPI);
-  let options: DefineActorOptions<Props, PublicAPI> | undefined;
-  if (typeof nameOrPrefab === "string") {
-    if (typeof prefabOrFactory === "function" || typeof factoryOrOptions !== "function") {
-      throw incompleteActorDefinition(nameOrPrefab);
-    }
-    pluginName = nameOrPrefab;
-    prefab = prefabOrFactory;
-    factory = factoryOrOptions;
-    options = maybeOptions;
-  } else {
-    if (typeof prefabOrFactory !== "function" || typeof factoryOrOptions === "function") {
-      throw incompleteActorDefinition(undefined);
-    }
-    pluginName = `actor-${++_actorPluginCounter}`;
-    prefab = nameOrPrefab;
-    factory = prefabOrFactory;
-    options = factoryOrOptions;
-  }
+  // Named parameters, not a rest tuple: the minifier then drops the parse a game does not use.
+  if (ACTOR_WITHOUT_PREFAB)
+    [first, second, third, fourth] = withMarkerPrefab([first, second, third, fourth]);
+  const name = typeof first === "string" ? first : undefined;
+  const prefab = typeof first === "string" ? second : first;
+  const factory = name === undefined ? second : third;
+  const options = name === undefined ? third : fourth;
+  if (
+    !(prefab instanceof Object) ||
+    !("components" in prefab) ||
+    typeof factory !== "function" ||
+    typeof options === "function"
+  )
+    throw incompleteActorDefinition(name);
+  const pluginName = name ?? `actor-${++_actorPluginCounter}`;
   const _buckets = new WeakMap<ScopeEngine, Map<EntityId, ActorInstance<PublicAPI>>>();
   const _engines = new Set<ScopeEngine>();
   const _instances = new DefinitionInstances<PublicAPI>(_buckets, _engines);
@@ -272,10 +278,8 @@ export function defineActor<Props, PublicAPI>(
 
     setup(engine: GwenEngineBase): void {
       const real = useEngine();
-      if (_engines.has(real)) {
-        core._log = engine.logger.child(`actor:${pluginName}`);
-        return;
-      }
+      core._log = engine.logger.child(`actor:${pluginName}`);
+      if (_engines.has(real)) return;
       _engines.add(real);
       real.disposables.add(
         "actor-engine",
@@ -284,7 +288,6 @@ export function defineActor<Props, PublicAPI>(
           _buckets.delete(real);
         }),
       );
-      core._log = engine.logger.child(`actor:${pluginName}`);
     },
 
     spawn,
@@ -296,9 +299,7 @@ export function defineActor<Props, PublicAPI>(
 
   // The Vite transform may later overwrite this with the injected array.
   // Explicit options take precedence during the current module evaluation.
-  if (options?.deps !== undefined) {
-    _plugin._deps = options.deps.map((d) => d._plugin);
-  }
+  if (options?.deps !== undefined) _plugin._deps = options.deps.map((d) => d._plugin);
 
   const definition: ActorDefinition<Props, PublicAPI> = {
     plugin: _plugin,
@@ -309,9 +310,8 @@ export function defineActor<Props, PublicAPI>(
   };
 
   // Dev only: what a hot swap needs. A production build builds none of it.
-  if (__GWEN_DEV__) {
+  if (__GWEN_DEV__)
     installHotActor(core, definition, despawnChildren, pluginName, _buckets, _engines);
-  }
 
   return definition;
 }

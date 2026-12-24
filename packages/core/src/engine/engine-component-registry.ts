@@ -23,8 +23,11 @@ import { GwenComponentLimitError } from "../core/error-classes/component";
 import type { WasmBridge } from "../bridge/wasm-bridge";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 
-/** Rust bit cap. Every slot is a user name. */
+/** Rust bit cap. Every slot is a user name, but {@link ACTOR_MARKER} takes one once used. */
 export const MAX_COMPONENT_TYPES = 128;
+
+/** Name of the component of an actor defined with no prefab. Introspection does not list it. */
+export const ACTOR_MARKER = "gwen:actor";
 
 function currentPluginName(): string | null {
   for (let scope = GwenScope.current(); scope !== null; scope = scope.parent) {
@@ -367,7 +370,7 @@ export class EngineComponentRegistry {
  * @internal
  */
 export function componentListing(engine: GwenPluginEngine): readonly GwenIntrospectionComponent[] {
-  return registries.peek(engine)?.list() ?? [];
+  return (registries.peek(engine)?.list() ?? []).filter((row) => row.name !== ACTOR_MARKER);
 }
 
 /**
@@ -394,7 +397,7 @@ export function componentSources(engine: GwenPluginEngine): readonly {
   }[] = [];
   for (const [name, typeId] of registry.getAll()) {
     const source = sources.get(name);
-    if (source === undefined) continue;
+    if (source === undefined || name === ACTOR_MARKER) continue;
     rows.push({ name, typeId, source });
   }
   return rows;

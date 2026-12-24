@@ -24,15 +24,9 @@ Comme les scènes, les acteurs suivent un pattern **déclarer-puis-utiliser**. L
 Un acteur peut se terminer pendant son démarrage : par `despawn` ou `destroyEntity` sur son id, appelé par lui-même, par un gestionnaire d'événement de jeu ou par le gestionnaire `entity:spawn` d'une autre entité. Dans la factory, c'est une demande : `destroyEntity` retourne `true`, la factory va jusqu'au bout avec l'entité vivante, puis l'acteur se termine comme par `despawn`, et aucun `onFactoryEnd`, `onStart` ni callback de frame ne s'exécute. Dans `onFactoryEnd` ou `onStart`, l'acteur se termine aussitôt et les callbacks suivants ne s'exécutent pas. `spawn()` retourne alors l'id d'une entité morte. Un cleanup qui lève à ce moment lève comme la factory.
 
 ```ts check
-import { defineComponent, emit, Types } from '@gwenjs/core'
-import { defineActor, definePrefab, useTransform } from '@gwenjs/core/actor'
-import { onUpdate, useComponent } from '@gwenjs/core/system'
-
-const Health = defineComponent({
-  name: 'Health',
-  schema: { current: Types.i32, max: Types.i32 },
-})
-const EnemyPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
+import { emit } from '@gwenjs/core'
+import { defineActor, useTransform } from '@gwenjs/core/actor'
+import { onUpdate } from '@gwenjs/core/system'
 
 declare module '@gwenjs/schema' {
   interface GwenRuntimeHooks {
@@ -41,16 +35,17 @@ declare module '@gwenjs/schema' {
   }
 }
 
-export const EnemyActor = defineActor(EnemyPrefab, () => {
+export const EnemyActor = defineActor(() => {
 
   // ── Phase de setup (une fois par spawn) ───────────────────────────
-  const health    = useComponent(Health)     // capturer le handle de composant
   const transform = useTransform()           // capturer le handle de transform
+  let health = 50
 
   // ── Phase d'exécution (chaque frame) ──────────────────────────────
   onUpdate((dt) => {
-    if (health.current <= 0) emit('enemy:die')
+    if (health <= 0) emit('enemy:die')
   })
+  return { takeDamage: (amount: number) => { health -= amount } }
 })
 ```
 
@@ -58,7 +53,15 @@ Les handles de composables (`useComponent`, `useTransform`, etc.) doivent toujou
 
 ## Les bases
 
-`defineActor(prefab, factory)` prend un préfabriqué (disposition des composants) et une factory qui configure les crochets de cycle de vie :
+`defineActor(factory)` prend une factory qui configure les crochets de cycle de vie. Chaque spawn reçoit sa propre entité :
+
+```ts check
+import { defineActor } from '@gwenjs/core/actor'
+
+export const SparkActor = defineActor(() => ({ bright: true }))
+```
+
+`defineActor(prefab, factory)` prend aussi un préfabriqué (disposition des composants). Un préfabriqué sert quand des entités partagent une disposition de composants, quand des requêtes doivent les trouver par composant, ou quand son `init` écrit les props du spawn avant que l'entité existe. `useComponent` en a besoin aussi :
 
 ```ts check
 import { defineComponent, Types } from '@gwenjs/core'
@@ -814,6 +817,7 @@ Le plugin Vite instrumente automatiquement les `await` dans les callbacks `onEnt
 
 | | |
 |---|---|
+| `defineActor(factory)` | Déclarer un type d'acteur |
 | `defineActor(prefab, factory)` | Déclarer un type d'acteur |
 | `useActor(def)` | Obtenir un handle typé (dans scène, système ou setup d'acteur) |
 | `handle.spawn(props?, place?)` | Générer une instance, à un emplacement |

@@ -24,15 +24,9 @@ Like scenes, actors follow a **declare-then-use** pattern. The factory body is t
 An actor can end while it starts: by `despawn` or `destroyEntity` on its id, called by itself, by a game event handler or by the `entity:spawn` handler of another entity. In the factory this is a request: `destroyEntity` returns `true`, the factory runs to its end with the entity alive, then the actor ends as by `despawn`, and no `onFactoryEnd`, `onStart` or frame callback runs. In `onFactoryEnd` or `onStart` the actor ends at once and the next callbacks do not run. `spawn()` then returns the id of a dead entity. A cleanup that throws there throws as the factory does.
 
 ```ts check
-import { defineComponent, emit, Types } from '@gwenjs/core'
-import { defineActor, definePrefab, useTransform } from '@gwenjs/core/actor'
-import { onUpdate, useComponent } from '@gwenjs/core/system'
-
-const Health = defineComponent({
-  name: 'Health',
-  schema: { current: Types.i32, max: Types.i32 },
-})
-const EnemyPrefab = definePrefab([{ def: Health, defaults: { current: 50, max: 50 } }])
+import { emit } from '@gwenjs/core'
+import { defineActor, useTransform } from '@gwenjs/core/actor'
+import { onUpdate } from '@gwenjs/core/system'
 
 declare module '@gwenjs/schema' {
   interface GwenRuntimeHooks {
@@ -41,16 +35,17 @@ declare module '@gwenjs/schema' {
   }
 }
 
-export const EnemyActor = defineActor(EnemyPrefab, () => {
+export const EnemyActor = defineActor(() => {
 
   // ── Setup phase (once per spawn) ──────────────────────────────────
-  const health    = useComponent(Health)     // capture component handle
   const transform = useTransform()           // capture transform handle
+  let health = 50
 
   // ── Runtime phase (every frame) ───────────────────────────────────
   onUpdate((dt) => {
-    if (health.current <= 0) emit('enemy:die')
+    if (health <= 0) emit('enemy:die')
   })
+  return { takeDamage: (amount: number) => { health -= amount } }
 })
 ```
 
@@ -58,7 +53,15 @@ Composable handles (`useComponent`, `useTransform`, etc.) must always be capture
 
 ## The Basics
 
-`defineActor(prefab, factory)` takes a prefab (component layout) and a factory that sets up lifecycle hooks:
+`defineActor(factory)` takes a factory that sets up lifecycle hooks. Each spawn gets its own entity:
+
+```ts check
+import { defineActor } from '@gwenjs/core/actor'
+
+export const SparkActor = defineActor(() => ({ bright: true }))
+```
+
+`defineActor(prefab, factory)` also takes a prefab (component layout). A prefab helps when entities share a component layout, when queries must find them by component, or when its `init` writes the spawn props before the entity exists. `useComponent` needs it too:
 
 ```ts check
 import { defineComponent, Types } from '@gwenjs/core'
@@ -810,6 +813,7 @@ The Vite plugin instruments `await` inside `onEnter`, `onExit`, and `onPreload` 
 
 | | |
 |---|---|
+| `defineActor(factory)` | Declare an actor type |
 | `defineActor(prefab, factory)` | Declare an actor type |
 | `useActor(def)` | Get typed handle (in scene, system, or actor setup) |
 | `handle.spawn(props?, place?)` | Spawn an instance, at a place |
