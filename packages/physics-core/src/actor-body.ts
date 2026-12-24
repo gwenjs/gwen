@@ -176,9 +176,11 @@ export function createActorBodies<B, C extends ColliderSurface>(
     records.set(entityId, record);
     onFactoryEnd(() => {
       factoryEnded = true;
-      if (__GWEN_DEV__ && body !== undefined && colliders.length === 0 && !warned.has(actor)) {
-        warned.add(actor);
-        encoder.warnNoCollider(actor);
+      if (__GWEN_DEV__) {
+        if (body !== undefined && colliders.length === 0 && !warned.has(actor)) {
+          warned.add(actor);
+          encoder.warnNoCollider(actor);
+        }
       }
       if (!dormant()) return record.build();
       // A hot swap of a dormant actor: a sleeping scene wakes it with no actor callback.
