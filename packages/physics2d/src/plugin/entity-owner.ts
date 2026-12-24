@@ -47,12 +47,18 @@ export function staleEntityError(id: EntityId, operation: string): PhysicsStaleE
   return new PhysicsStaleEntityError(Physics2DErrorCodes.STALE_ENTITY, id, operation);
 }
 
+/** `ownsBody`, after building the colliders an actor still in its factory has declared. */
+export function ownsBuiltBody(st: P2State, id: EntityId): boolean {
+  st.pending.get(id)?.build();
+  return ownsBody(st, id);
+}
+
 /**
  * The slot of the body `id` owns, `undefined` for a live entity with none.
  * Throws `PhysicsStaleEntityError` when `id` is dead. Allocates nothing.
  */
 export function guard(st: P2State, id: EntityId, operation: string): number | undefined {
-  if (ownsBody(st, id)) return entityIndex(id);
+  if (ownsBuiltBody(st, id)) return entityIndex(id);
   if (entityIsDead(st, id)) throw staleEntityError(id, operation);
   return undefined;
 }

@@ -255,9 +255,9 @@ const sig: (options: SphereColliderOptions<"2d">) => SphereColliderHandle = useS
 void sig;
 ```
 
-**Description.** Registers a fixed body and a circle collider. It does not attach a shape to `useDynamicBody`. Fields: `radius`, and the same optional `offsetX`, `offsetY`, `isSensor`, `layer`, `mask`, `material`. `material` is accepted and not applied.
+**Description.** Adds a circle to the one body of the actor. With no body composable it is a static body, and several shapes share it. Fields: `radius`, and the optional `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. It is solid by default. There is no `isSensor` and no `material`. In one actor with `useBoxCollider` or a body composable, it throws `PHYSICS2D:BODY_ALREADY_EXISTS`.
 
-**Returns:** `SphereColliderHandle` (`colliderId`, `isSensor`)
+**Returns:** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`). `colliderId` is the id that collision and sensor events report.
 
 ### useCapsuleCollider(options)
 
@@ -270,9 +270,9 @@ const sig: (options: CapsuleColliderOptions<"2d">) => CapsuleColliderHandle = us
 void sig;
 ```
 
-**Description.** Registers a fixed body. The API has no capsule primitive, so this stores a box. The half-width is `radius`. The half-height is `height / 2`. Optional fields match the box filter fields. `material` is accepted and not applied.
+**Description.** Adds a vertical capsule, with round ends, to the one body of the actor, as `useSphereCollider` does. `height` is the total height, from end to end. Under `2 * radius`, the collider is a ball of radius `radius`. In 3D, `height` is the cylinder length. Fields: `radius`, `height`, and the optional `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `layer`, `mask`.
 
-**Returns:** `CapsuleColliderHandle` (`colliderId`, `isSensor`)
+**Returns:** `CapsuleColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`)
 
 ## Pose and ownership {#pose-and-ownership}
 
@@ -469,7 +469,7 @@ const Position = defineComponent({
 const CoinPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 
 export const CoinActor = defineActor(CoinPrefab, () => {
-  const zone = useSphereCollider({ radius: 25, isSensor: true });
+  const zone = useSphereCollider({ radius: 25, sensor: true });
   onSensorEnter(zone.colliderId, (entityId) => {
     // Entity entered the coin zone
     console.log("Collected by entity:", entityId);

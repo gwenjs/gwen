@@ -3,7 +3,7 @@
  */
 
 import type { Vec2 } from "@gwenjs/math";
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { BodyCollider, LayerSelector } from "@gwenjs/physics-core";
 
 export type { BodyKind } from "@gwenjs/physics-core";
 export { BODY_KIND_CODE } from "@gwenjs/physics-core";
@@ -187,19 +187,11 @@ export interface BoxColliderHandle {
   readonly isSensor: boolean;
 }
 
-export interface SphereColliderHandle {
-  /** Unique collider ID assigned by the physics engine. */
-  readonly colliderId: number;
-  /** Whether this collider is a sensor. */
-  readonly isSensor: boolean;
-}
+/** The circle of `useSphereCollider()` on the body of the actor. */
+export type SphereColliderHandle = BodyCollider;
 
-export interface CapsuleColliderHandle {
-  /** Unique collider ID assigned by the physics engine. */
-  readonly colliderId: number;
-  /** Whether this collider is a sensor. */
-  readonly isSensor: boolean;
-}
+/** The capsule of `useCapsuleCollider()` on the body of the actor. */
+export type CapsuleColliderHandle = BodyCollider;
 
 export interface Physics2DLayerDefinition {
   [key: string]: number;

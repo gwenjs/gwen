@@ -174,7 +174,7 @@ const GroundActor = defineActor(GroundPrefab, () => {
 
 ## Colliders
 
-Each collider composable registers its own fixed body. It does not attach a shape to `useDynamicBody`.
+`useSphereCollider` and `useCapsuleCollider` add their shape to the one body of the actor. With no body composable it is a static body, and several shapes share it. `useBoxCollider` still registers its own fixed body: in one actor with a sphere or a capsule, it throws `PHYSICS2D:BODY_ALREADY_EXISTS`, and so does a body composable.
 
 | Composable | Shape |
 |---|---|
@@ -190,7 +190,7 @@ const CharacterActor = defineActor(CharacterPrefab, () => {
 
 // Ball with sensor (overlap-only) collider
 const BallActor = defineActor(BallPrefab, () => {
-  useSphereCollider({ radius: 12, isSensor: true })
+  useSphereCollider({ radius: 12, sensor: true })
 })
 ```
 
@@ -199,20 +199,28 @@ const BallActor = defineActor(BallPrefab, () => {
 **All colliders accept:**
 - `offsetX?: number` — Local X offset of the collider from the body (default: 0)
 - `offsetY?: number` — Local Y offset of the collider from the body (default: 0)
-- `isSensor?: boolean` — Generates overlap events with no physical response (default: false)
 - `layer?` — A name, a number, or a list of either
 - `mask?` — Same shapes as `layer`
-- `material?: string` — Accepted by the shared type and not applied by physics2d
 
 `offsetX` and `offsetY` move the collider from the body, in world units. They do not move the body, which starts at the pose of the actor's transform.
+
+**Sphere and capsule colliders** are solid by default, and also accept:
+- `sensor?: boolean` — Generates overlap events and holds nothing (default: false)
+- `friction?: number` — Friction coefficient (default: 0.5)
+- `restitution?: number` — Bounciness, `0` for none (default: 0)
+- `oneWay?: boolean` — Holds only what comes from above (default: false)
+
+Their handle has the `colliderId` that collision and sensor events report, `isSensor`, `enabled`, `setMaterial()` and `remove()`. The body is built when the factory returns. A `usePhysics2D()` call on the entity inside the factory builds it at that call, and a shape declared after it joins the same body. A collider added by that call is lost when a pooled actor is reused.
 
 **Box collider:**
 - `w: number` — Width in world units
 - `h: number` — Height in world units
+- `isSensor?: boolean` — Generates overlap events with no physical response (default: false)
+- `material?: string` — Accepted by the shared type and not applied by physics2d
 
 **Capsule collider:**
 - `radius: number` — Radius in world units
-- `height: number` — Cylinder length. The collider is a box: half-width `radius`, half-height `height / 2`
+- `height: number` — The total height in world units, from end to end, as for a box. The ends are round. Under `2 * radius`, the collider is a ball of radius `radius`. In 3D, `height` is the cylinder length
 
 **Sphere collider:**
 - `radius: number` — Radius in world units
@@ -241,10 +249,10 @@ The WASM collision record is `20` bytes: four `u32` fields and a flags byte. It 
 
 ### Sensor Events
 
-For sensors (colliders with `isSensor: true`), use `onSensorEnter` and `onSensorExit`:
+For sensors (`sensor: true` on a sphere or a capsule, `isSensor: true` on a box), use `onSensorEnter` and `onSensorExit`:
 
 ```ts
-const damageZone = useBoxCollider({ w: 64, h: 64, isSensor: true })
+const damageZone = useSphereCollider({ radius: 32, sensor: true })
 
 onSensorEnter(damageZone.colliderId, (entityId) => {
   console.log('Entity entered damage zone:', entityId)
@@ -412,8 +420,8 @@ onUpdate(() => {
 | `useDynamicBody(opts?)` | `DynamicBodyHandle` | Registers a fully simulated physics body. |
 | `useKinematicBody(opts?)` | `KinematicBodyHandle` | Registers a kinematic (manually driven) physics body. |
 | `useBoxCollider(opts)` | `BoxColliderHandle` | Registers a fixed body and a box. |
-| `useCapsuleCollider(opts)` | `CapsuleColliderHandle` | Registers a fixed body and a box approximation. |
-| `useSphereCollider(opts)` | `SphereColliderHandle` | Registers a fixed body and a circle. |
+| `useCapsuleCollider(opts)` | `CapsuleColliderHandle` | Adds a capsule to the body of the actor. |
+| `useSphereCollider(opts)` | `SphereColliderHandle` | Adds a circle to the body of the actor. |
 | `useShape(opts)` | `void` | Sets shared shape dimensions for the actor. |
 | `defineLayers(def)` | `Record<string, number>` | Declares named collision layers with bitmask values. |
 
@@ -450,8 +458,8 @@ onUpdate(() => {
 
 - `CollisionContact` — `{ entityA: bigint, entityB: bigint, aColliderId?: number, bColliderId?: number, started: boolean }`
 - `BoxColliderHandle` — `{ colliderId: number, isSensor: boolean }`
-- `CapsuleColliderHandle` — `{ colliderId: number, isSensor: boolean }`
-- `SphereColliderHandle` — `{ colliderId: number, isSensor: boolean }`
+- `CapsuleColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), remove() }`
+- `SphereColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), remove() }`
 
 ## Physics Helpers
 

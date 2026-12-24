@@ -273,8 +273,11 @@ describe("physics2d build of bodies through the real WASM", () => {
       readdirSync(src, { recursive: true, encoding: "utf8" }).filter(
         (file) => file.endsWith(".ts") && specifier.test(readFileSync(new URL(file, src), "utf8")),
       );
-    // The encoder alone, and nothing of `src` reaches it.
+    // The encoder alone, and only the round shapes of `src` reach it: never the service.
     expect(importersOf(/body-record"/)).toEqual(["plugin/actor-body.ts"]);
-    expect(importersOf(/\/actor-body"/)).toEqual([]);
+    expect(importersOf(/\/actor-body"/).sort()).toEqual([
+      "composables/use-capsule-collider.ts",
+      "composables/use-sphere-collider.ts",
+    ]);
   });
 });

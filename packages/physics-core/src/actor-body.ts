@@ -10,6 +10,8 @@ export type ColliderSurface = ColliderMaterial & { readonly isSensor?: boolean }
 
 /** After `remove()`, or once the actor is gone, a change does nothing and `enabled` is `false`. */
 export interface BodyCollider {
+  /** The id that collision and sensor events report: the index of the collider in the actor. */
+  readonly colliderId: number;
   readonly isSensor: boolean;
   enabled: boolean;
   setMaterial(material: ColliderMaterial): void;
@@ -111,6 +113,7 @@ export function createActorBodies<B, C extends ColliderSurface>(
     const disabled = new Set<number>();
     const liveOf = (id: number): C | undefined => (gone ? undefined : colliders[id]);
     const handleOf = (id: number, isSensor: boolean): BodyCollider => ({
+      colliderId: id,
       isSensor,
       get enabled() {
         return liveOf(id) !== undefined && !disabled.has(id);

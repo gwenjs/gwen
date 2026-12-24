@@ -152,7 +152,7 @@ async function sensorRig(name: string, otherX: number) {
   return { world, pool, id, other: addBody(world, otherX, 0, 0) };
 }
 
-/** A pooled sensor of another shape: out of the world while dormant, one new start after acquire. */
+/** A pooled sensor on the actor body: frozen while dormant, one new start after acquire. */
 async function sensorLeavesAndReturns(name: string, collider: () => unknown): Promise<void> {
   const world = await openWorld(NO_GRAVITY);
   const pool = await openPool(
@@ -167,7 +167,8 @@ async function sensorLeavesAndReturns(name: string, collider: () => unknown): Pr
   addBody(world, 0.5, 0, 0);
   pool.release(id);
   await world.handle.advance(3, STEP);
-  expect(world.physics.hasBody(id)).toBe(false);
+  // The release freezes the body of the actor: it is not removed.
+  expect(world.physics.hasBody(id)).toBe(true);
   // The release is flushed after the first step, which already counted one start.
   const dormant = startsOf(world, id);
 
@@ -221,14 +222,12 @@ describe("a pooled actor and the physics world", () => {
     expect(startsOf(world, id) - dormant).toBe(1);
   });
 
-  it("a pooled sphere sensor leaves the world on release and returns on acquire", () =>
-    sensorLeavesAndReturns("sphere-sensor", () =>
-      useSphereCollider({ radius: 1, isSensor: true }),
-    ));
+  it("a pooled sphere sensor is frozen by a release and returns on acquire", () =>
+    sensorLeavesAndReturns("sphere-sensor", () => useSphereCollider({ radius: 1, sensor: true })));
 
-  it("a pooled capsule sensor leaves the world on release and returns on acquire", () =>
+  it("a pooled capsule sensor is frozen by a release and returns on acquire", () =>
     sensorLeavesAndReturns("capsule-sensor", () =>
-      useCapsuleCollider({ radius: 1, height: 2, isSensor: true }),
+      useCapsuleCollider({ radius: 1, height: 2, sensor: true }),
     ));
 
   it("a released solid box lets a body fall and blocks it again after acquire", async () => {

@@ -1,9 +1,15 @@
 import { uncheckedAt } from "@gwenjs/kit";
-import { ownsBody } from "@gwenjs/physics-core";
 import { entityIndex, type EntityId } from "@gwenjs/schema";
 import { BODY_KIND_CODE } from "../types/index";
 import type { BodyKind, Physics2DAPI, Physics2DPose, Physics2DVelocity } from "../types/index";
-import { clearOwner, entityIsDead, guard, setOwner, staleEntityError } from "./entity-owner";
+import {
+  clearOwner,
+  entityIsDead,
+  guard,
+  ownsBuiltBody,
+  setOwner,
+  staleEntityError,
+} from "./entity-owner";
 import type { P2State } from "./plugin-context";
 import { callPhysicsExport, failExport, noBodyError, notKinematicError } from "./wasm-errors";
 import type { Physics2DWasmBridge } from "./wasm-surface";
@@ -25,6 +31,8 @@ export function addRigidBody(
 ): number {
   const pb = live();
   if (entityIsDead(st, id)) throw staleEntityError(id, "addRigidBody");
+  // A declared body first: the add is then refused as a second body.
+  st.pending.get(id)?.build();
   const s = entityIndex(id);
   const handle = callPhysicsExport(st, "physics_add_rigid_body", () =>
     pb.physics_add_rigid_body(
@@ -59,14 +67,14 @@ export function addRigidBody(
 export function removeBody(st: P2State, live: LiveBridge, entityId: EntityId): void {
   const pb = live();
   const s = entityIndex(entityId);
-  if (!ownsBody(st, entityId)) return;
+  if (!ownsBuiltBody(st, entityId)) return;
   callPhysicsExport(st, "physics_remove_rigid_body", () => pb.physics_remove_rigid_body(s));
   clearOwner(st, s);
 }
 
 export function hasBody(st: P2State, live: LiveBridge, entityId: EntityId): boolean {
   live();
-  return ownsBody(st, entityId);
+  return ownsBuiltBody(st, entityId);
 }
 
 export function getBodyKind(
