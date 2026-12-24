@@ -47,16 +47,10 @@ fn step(world: &mut PhysicsWorld) -> Result<Vec<[u32; 5]>, Physics2DError> {
 fn removed_sides_are_flagged() -> Result<(), Physics2DError> {
     let mut world = PhysicsWorld::new(0.0, 0.0);
     // One side removed, both sides removed, two colliders, a lone collider: one pair each.
-    for (slot, x) in [
-        (1, 0.0),
-        (2, 0.0),
-        (3, 10.0),
-        (4, 10.0),
-        (5, 20.0),
-        (7, 30.0),
-    ] {
+    for (slot, x) in (1..).zip([0.0, 0.0, 10.0, 10.0, 20.0]) {
         add(&mut world, slot, x, &[1])?;
     }
+    add(&mut world, 7, 30.0, &[1])?;
     add(&mut world, 6, 20.0, &[1, 2])?;
     add(&mut world, 8, 30.0, &[9])?;
     assert_eq!(step(&mut world)?.len(), 5);
