@@ -111,6 +111,7 @@ export const EXEMPT = [
   ["packages/core/tests/types/core-variant.test.ts", "names the repository root only as the compiler `rootDir`"],
   ["packages/core/tests/types/surface-default.test.ts", "names the repository root only as the compiler `rootDir`"],
   ["packages/core/tests/types/tween-provides.test.ts", "names the repository root only as the compiler `rootDir`"],
+  ["packages/core/tests/types/use-sequence-steps.test.ts", "names the repository root only as the compiler `rootDir`"],
   ["packages/integration/tests/camera-clock-feature.test.ts", "climbs to `packages/`, reads only its dependencies"],
   ["packages/integration/tests/camera-sleep-bundle.test.ts", "imports the shared vitest aliases, a config"],
   ["packages/integration/tests/integration-wasm/plugin-shape.test.ts", "real-WASM suite, excluded from the default config: `test:wasm` runs it"],
