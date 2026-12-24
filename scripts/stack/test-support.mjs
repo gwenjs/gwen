@@ -201,7 +201,8 @@ function processState(pid) {
 }
 
 /**
- * Blocks the event loop until the process `pid` is dead, and fails after 5 s with its state.
+ * Blocks the event loop until the process `pid` is gone or a zombie with no other thread, 5 s at most.
+ * On Linux `Zl` is a dead main thread whose other threads still end: they keep the port listening.
  * @param {number | undefined} pid
  * @param {{ readState?: typeof processState, now?: () => number }} [options] a test can script both
  */
@@ -210,10 +211,7 @@ export function waitForDeadProcess(pid, { readState = processState, now = Date.n
   let state = "alive";
   while (now() < deadline) {
     state = readState(pid);
-    if (state === "" || state.startsWith("Z")) break;
+    if (state === "" || (state.startsWith("Z") && !state.includes("l"))) return;
   }
-  assert.ok(
-    state === "" || state.startsWith("Z"),
-    `the stand-in registry is still alive: ${state}`,
-  );
+  assert.fail(`the stand-in registry is still alive: ${state}`);
 }
