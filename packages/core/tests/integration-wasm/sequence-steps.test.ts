@@ -10,16 +10,20 @@ import {
   onStart,
   useActor,
   useActorPool,
+  useEntityId,
 } from "../../src/actor/index";
 import { useTimer } from "../../src/system/index";
 import type { TimerHandle } from "../../src/system/index";
 import { useSequence } from "../../src/tween/index";
-import type { SequenceHandle } from "../../src/tween/runtime/tween-types";
+import { useTween } from "../../src/tween/index";
+import type { SequenceHandle, SequenceStep } from "../../src/tween/runtime/tween-types";
+import type { TweenPoolPolicy } from "../../src/tween/runtime/tween-pool";
 import { createRealEngine } from "./harness.js";
 
 const STEP = 1 / 60;
 const SLOTS = 4;
 const prefab = definePrefab([]);
+const boom = new Error("boom");
 
 interface Rig {
   readonly engine: GwenEngine;
@@ -29,20 +33,32 @@ interface Rig {
   advance(frames: number): Promise<void>;
   /** Slots of the tween pool nobody holds. */
   free(): number;
+  /** A sequence with no actor, not started. Its `onComplete` notes `done`. */
+  sequence(steps: SequenceStep[], done?: string): SequenceHandle;
 }
 
-async function withRig(body: (rig: Rig) => Promise<void>): Promise<void> {
+async function withRig(
+  body: (rig: Rig) => Promise<void>,
+  poolSize = SLOTS,
+  onExhausted: TweenPoolPolicy["onExhausted"] = "drop",
+): Promise<void> {
   const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
   try {
     const { engine } = handle;
-    await engine.use(TweenPlugin({ poolSize: SLOTS, poolPolicy: { onExhausted: "drop" } }));
+    await engine.use(TweenPlugin({ poolSize, poolPolicy: { onExhausted } }));
     await handle.advance(0, STEP);
     const log: string[] = [];
     let frame = 0;
+    const note = (label: string) => void log.push(`${label}@${frame}`);
     await body({
       engine,
       log,
-      note: (label) => void log.push(`${label}@${frame}`),
+      note,
+      sequence(steps, done) {
+        const made = engine.run(() => useSequence(steps));
+        if (done !== undefined) made.onComplete(() => note(done));
+        return made;
+      },
       async advance(frames) {
         for (let i = 0; i < frames; i++) {
           frame++;
@@ -149,5 +165,345 @@ describe("useSequence and useTimer in an actor", () => {
           [7, 1],
         ],
       ]);
+    }));
+});
+
+/** `play()`, keeping what it throws, so a test fails on what the steps did. */
+function start(sequence: SequenceHandle): unknown {
+  try {
+    sequence.play();
+    return undefined;
+  } catch (error) {
+    return error;
+  }
+}
+
+/** Fail a runaway sequence on an error, not on a hung test. */
+function capped(fn: () => void): () => void {
+  let calls = 0;
+  return () => {
+    if (++calls > 1000) throw new Error("the sequence does not stop");
+    fn();
+  };
+}
+
+/** A tween of `0.49` s, 30 frames. */
+function tweenOf(engine: GwenEngine, options: { loop?: boolean; yoyo?: boolean } = {}) {
+  const tween = engine.run(() => useTween<number>({ duration: 0.49, ...options }));
+  if (tween === null) throw new Error("no tween slot");
+  return tween;
+}
+
+describe("useSequence steps", () => {
+  it("function step frames", () =>
+    withRig(async ({ log, note, advance, sequence }) => {
+      sequence([() => note("never played")]);
+      const made = sequence(
+        [() => note("a"), { wait: 1 }, () => note("b"), { wait: 0.49 }],
+        "done",
+      );
+      const before = [...log];
+      start(made);
+      await advance(100);
+      expect([before, log]).toEqual([[], ["a@0", "b@60", "done@90"]]);
+    }));
+
+  it("restart mid wait", async () => {
+    await withRig(async ({ log, note, advance, free, sequence }) => {
+      const restarted = sequence([{ wait: 1 }, () => note("b")]);
+      const paused = sequence([{ wait: 1 }, () => note("never")]);
+      start(restarted);
+      start(paused);
+      await advance(30);
+      start(restarted);
+      paused.pause();
+      const held = SLOTS - free();
+      await advance(90);
+      expect([held, log]).toEqual([1, ["b@90"]]);
+    });
+
+    // Mid-tween: the end of the old tween moves nothing on.
+    await withRig(async ({ engine, log, advance, sequence }) => {
+      const tween = tweenOf(engine);
+      const made = sequence([{ wait: 0.49 }, { tween, from: 0, to: 1 }], "done");
+      start(made);
+      await advance(45);
+      start(made);
+      await advance(90);
+      expect(log).toEqual(["done@105"]);
+    });
+  });
+
+  it("control from a step", async () => {
+    for (const way of ["reset", "pause"] as const) {
+      await withRig(async ({ log, note, advance, free, sequence }) => {
+        const stopped: SequenceHandle = sequence([
+          { wait: 0.49 },
+          () => {
+            note(way);
+            stopped[way]();
+          },
+          () => note("never"),
+          { wait: 1 },
+        ]);
+        start(stopped);
+        start(sequence([{ wait: 1 }], "other"));
+        await advance(30);
+        const held = [SLOTS - free()];
+        await advance(40);
+        held.push(SLOTS - free());
+        expect([log, held]).toEqual([
+          [`${way}@30`, "other@60"],
+          [1, 0],
+        ]);
+      });
+    }
+
+    await withRig(async ({ log, note, advance, sequence }) => {
+      let again = true;
+      const restarted: SequenceHandle = sequence([
+        () => note("a"),
+        { wait: 0.49 },
+        () => {
+          note("again");
+          if (!again) return;
+          again = false;
+          restarted.play();
+        },
+        () => note("then"),
+      ]);
+      start(restarted);
+      await advance(70);
+      expect(log).toEqual(["a@0", "again@30", "a@30", "again@60", "then@60"]);
+    });
+  });
+
+  it("control from onComplete", async () => {
+    await withRig(async ({ log, note, advance, sequence }) => {
+      let again = true;
+      const restarted = sequence([() => note("a"), { wait: 0.49 }], "done");
+      restarted.onComplete(() => {
+        if (!again) return;
+        again = false;
+        restarted.play();
+      });
+      start(restarted);
+      await advance(70);
+      expect(log).toEqual(["a@0", "done@30", "a@30", "done@60"]);
+    });
+
+    await withRig(async ({ log, note, advance, free, sequence }) => {
+      const paused = sequence([{ wait: 0.49 }, () => note("b")]);
+      paused.onComplete(() => {
+        paused.play();
+        paused.pause();
+      });
+      start(paused);
+      await advance(30);
+      const held = SLOTS - free();
+      await advance(60);
+      expect([held, log]).toEqual([0, ["b@30"]]);
+    });
+  });
+
+  it("waits in a row", () =>
+    withRig(async ({ log, advance, sequence }) => {
+      start(sequence([{ wait: 1 }, { wait: 1 }], "done"));
+      await advance(130);
+      expect(log).toEqual(["done@120"]);
+    }));
+
+  it("tween replayed", () =>
+    withRig(async ({ engine, log, note, advance, sequence }) => {
+      const own = tweenOf(engine);
+      const shared = tweenOf(engine);
+      const made = sequence([
+        { tween: shared, from: 0, to: 1 },
+        { tween: shared, from: 1, to: 2 },
+      ]);
+      made.onComplete(() => note(`sequence ${String(shared.value)}`));
+      own.play({ from: 0, to: 1 });
+      own.onComplete(() => {
+        note("first");
+        own.play({ from: 0, to: 1 });
+        own.onComplete(() => note("second"));
+      });
+      start(made);
+      await advance(70);
+      expect(log).toEqual(["first@30", "second@60", "sequence 2@60"]);
+    }));
+
+  it("later slot", () =>
+    withRig(async ({ log, note, advance, sequence }) => {
+      const long: SequenceHandle = sequence([{ wait: 10 }]);
+      const short = sequence([
+        { wait: 0.49 },
+        () => long.reset(),
+        { wait: 0.49 },
+        () => note("end"),
+      ]);
+      // `short` claims first, so the slot `long` frees comes after it in the tick.
+      start(short);
+      start(long);
+      await advance(70);
+      expect(log).toEqual(["end@60"]);
+    }));
+
+  it("pool grows in a tick", () =>
+    withRig(
+      async ({ engine, log, advance, sequence }) => {
+        const codes: string[] = [];
+        engine.errors.on((event) => void codes.push(event.code));
+        const reused = sequence([{ wait: 0.49 }], "reused");
+        const grown = sequence([{ wait: 0.49 }], "grown");
+        start(sequence([{ wait: 0.49 }, () => void [reused, grown].forEach(start)]));
+        start(sequence([{ wait: 1 }], "running"));
+        await advance(70);
+        expect([log, codes]).toEqual([["running@60", "reused@60", "grown@60"], []]);
+      },
+      2,
+      "grow",
+    ));
+
+  it("one advance per step", () =>
+    withRig(async ({ engine, log, note, advance, sequence }) => {
+      const loop = tweenOf(engine, { loop: true });
+      const yoyo = tweenOf(engine, { yoyo: true });
+      start(sequence([{ tween: loop, from: 0, to: 1 }, () => note("fn")], "loop done"));
+      start(sequence([{ tween: yoyo, from: 0, to: 1 }, { wait: 1 }], "yoyo done"));
+      await advance(150);
+      expect(log).toEqual(["fn@30", "loop done@30", "yoyo done@90"]);
+    }));
+
+  it("zero wait", () =>
+    withRig(async ({ engine, log, note, advance, sequence }) => {
+      const zero = sequence([() => note("a"), { wait: 0 }, () => note("b")]);
+      const negative = sequence([{ wait: -1 }, () => note("c")]);
+      start(zero);
+      start(negative);
+      const atPlay = [...log];
+      await advance(1);
+      start(zero);
+      start(negative);
+      const release = engine.time.holdSimulation("game");
+      await advance(5);
+      release();
+      await advance(1);
+      start(sequence([{ wait: 0.49 }, { wait: 0 }, () => note("chained")]));
+      await advance(40);
+      expect([atPlay, log]).toEqual([
+        ["a@0"],
+        ["a@0", "b@1", "c@1", "a@1", "b@7", "c@7", "chained@38"],
+      ]);
+    }));
+
+  it("self restart", () =>
+    withRig(async ({ engine, note, log, advance, free, sequence }) => {
+      const calls = { step: 0, complete: 0 };
+      const fromStep: SequenceHandle = sequence([
+        capped(() => {
+          calls.step++;
+          fromStep.play();
+        }),
+        () => note("never"),
+      ]);
+      const fromComplete = sequence([]);
+      fromComplete.onComplete(
+        capped(() => {
+          calls.complete++;
+          fromComplete.play();
+        }),
+      );
+      start(fromStep);
+      start(fromComplete);
+      const played = { ...calls };
+      const release = engine.time.holdSimulation("game");
+      await advance(5);
+      const held = { ...calls };
+      release();
+      await advance(3);
+      expect([played, held, calls, SLOTS - free(), log]).toEqual([
+        { step: 1, complete: 1 },
+        { step: 1, complete: 1 },
+        { step: 4, complete: 4 },
+        2,
+        [],
+      ]);
+    }));
+
+  it("throwing step", async () => {
+    await withRig(async ({ log, note, advance, free, sequence }) => {
+      let fail = true;
+      const made: SequenceHandle = sequence([
+        () => {
+          if (!fail) return;
+          // The restart holds a slot when the step throws.
+          made.play();
+          throw boom;
+        },
+        { wait: 0.49 },
+        () => note("a"),
+      ]);
+      const thrown = start(made);
+      const held = SLOTS - free();
+      fail = false;
+      start(made);
+      await advance(40);
+      expect([thrown, held, log]).toEqual([boom, 0, ["a@30"]]);
+    });
+
+    await withRig(async ({ engine, log, note, advance, free, sequence }) => {
+      let fail = true;
+      const events: unknown[] = [];
+      engine.errors.on((event) => void events.push([event.code, event.error]));
+      const made = sequence([
+        { wait: 0.49 },
+        () => {
+          if (fail) throw boom;
+        },
+        () => note("b"),
+      ]);
+      start(made);
+      await advance(30);
+      const isolated = engine.isolated().map((target) => target.id);
+      const held = SLOTS - free();
+      engine.reenable("gwen:tween");
+      fail = false;
+      start(made);
+      await advance(40);
+      expect([events, isolated, held, log]).toEqual([
+        [["CORE:PLUGIN_RUNTIME_ERROR", boom]],
+        ["gwen:tween"],
+        0,
+        ["b@60"],
+      ]);
+    });
+  });
+
+  it("self end", () =>
+    withRig(async ({ engine, log, note, advance, free }) => {
+      for (const way of ["despawn", "destroyEntity"] as const) {
+        let despawn = (): void => {};
+        const Actor = defineActor(prefab, () => {
+          const self = useEntityId();
+          const made = useSequence([
+            { wait: 0.49 },
+            () => {
+              note(way);
+              if (way === "despawn") despawn();
+              else engine.destroyEntity(self);
+            },
+            { wait: 1 },
+            () => note("never"),
+          ]);
+          onStart(() => void start(made));
+        });
+        await engine.use(Actor._plugin);
+        const actors = engine.run(() => useActor(Actor));
+        const id = actors.spawn();
+        despawn = () => actors.despawn(id);
+        await advance(100);
+      }
+      expect([log, SLOTS - free()]).toEqual([["despawn@30", "destroyEntity@130"], 0]);
     }));
 });
