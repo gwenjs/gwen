@@ -272,8 +272,8 @@ export function spawnPrefabEntity(
       for (let i = 0; i < prefab.components.length; i++) {
         const entry = uncheckedAt(prefab.components, i);
         const row = rowFor(engine, run, entry);
-        if (rowless !== undefined && !listedBefore(prefab.components, i)) {
-          rowless.addNewComponent(entityId, entry.def, row);
+        if (rowless && !listedBefore(prefab.components, i)) {
+          rowless.addComponent(entityId, entry.def, row, true);
         } else engine.addComponent(entityId, entry.def, row);
       }
       writeSpawnPose(engine, entityId, run, false, place);
