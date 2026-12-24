@@ -16,7 +16,7 @@
  */
 
 import { engineContext } from "../../engine/context";
-import { useEngine } from "../../engine/engine-local";
+import { unwrapEngine, useEngine } from "../../engine/engine-local";
 import { SCENE_REGISTRAR_KEY } from "./scene-registrar-key";
 import { GwenScope } from "../../context/scope.js";
 import type { GwenPluginEngine, IGwenScope, SpawnArgs, SpawnPlace } from "@gwenjs/schema";
@@ -25,7 +25,8 @@ import { isOwnLeave } from "../../context/scope-own.js";
 import { assertNotInSceneFactory } from "../../context/scene-factory-mark.js";
 import type { ActorDefinition, PrefabDefinition } from "./types";
 import { actorDev } from "./dev-seam.js";
-import { isPendingSkipped, pendingSafeApi } from "./instance-api";
+import { isAsleep, isPendingSkipped, pendingSafeApi } from "./instance-api";
+import { awakeCount, firstAwake } from "./definition-instances";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { actorTablesFor } from "./actor-context";
 import { isLonePlace, spawnActor, spawnFromHandle } from "./spawn-tuple";
@@ -45,6 +46,11 @@ const OWNED_SWEEP_FLOOR = 64;
 /**
  * Handle returned by {@link useActor}.
  * Provides typed spawn/despawn/query helpers for a given actor type.
+ *
+ * An actor its pool released sleeps until `acquire()` wakes it, and so does one whose own scope
+ * was paused until that scope resumes. `count()`, `get()`, `getAll()`, the iterator and the
+ * `PublicAPI` methods skip a sleeping actor. `release()` applies at the end of the frame: until
+ * then the actor is awake. An actor of a covered or sleeping scene is not skipped.
  *
  * @template Props - Props accepted by `spawn`.
  * @template PublicAPI - The public API object exposed by each instance.
@@ -73,16 +79,16 @@ export interface ActorHandle<Props, PublicAPI> {
   despawn(id: EntityId): void;
 
   /**
-   * Despawn every live instance of this actor type.
+   * Despawn every live instance of this actor type, the sleeping ones too.
    * A despawn that throws stops none of the others: the first error is rethrown after the last
    * one, the later ones are logged.
    */
   despawnAll(): void;
 
   /**
-   * Returns the number of currently live instances.
+   * Returns the number of live instances that are awake.
    *
-   * @returns Count of live actor instances.
+   * @returns Count of awake actor instances.
    * @throws {GwenContextError} `CORE:OUTSIDE_ENGINE_CONTEXT` when no engine is
    *   current and the actor is installed on two or more engines (same rule as
    *   `ActorDefinition._instances`).
@@ -90,20 +96,20 @@ export interface ActorHandle<Props, PublicAPI> {
   count(): number;
 
   /**
-   * Returns the public API of the **first** live instance, or `undefined` if
-   * there are no live instances.
+   * Returns the public API of the **first** awake instance, or `undefined` if
+   * no instance is awake.
    *
-   * @returns First instance's public API, or `undefined`.
+   * @returns First awake instance's public API, or `undefined`.
    */
   get(): PublicAPI | undefined;
 
   /**
-   * Returns the public APIs of **all** live instances.
+   * Returns the public APIs of **all** awake instances.
    *
    * While the outermost chunk loop runs the deferred factories, an instance whose
    * factory has not returned is skipped, as on the sync path.
    *
-   * @returns Array of public API objects (empty if no instances exist).
+   * @returns Array of public API objects (empty if no instance is awake).
    * @throws {GwenContextError} `CORE:OUTSIDE_ENGINE_CONTEXT` when no engine is
    *   current and the actor is installed on two or more engines (same rule as
    *   `ActorDefinition._instances`).
@@ -125,12 +131,12 @@ export interface ActorHandle<Props, PublicAPI> {
   spawnOnce(...args: Props extends void ? [] : [props: Props]): EntityId;
 
   /**
-   * Allows iterating over all live instances with `for...of`.
+   * Allows iterating over all awake instances with `for...of`.
    *
-   * Re-evaluated on every iteration — reflects the current set of live instances
+   * Re-evaluated on every iteration — reflects the current set of awake instances
    * at the time of the loop, not at the time the handle was obtained.
    *
-   * @returns An iterator over the public APIs of all live instances.
+   * @returns An iterator over the public APIs of all awake instances.
    * @throws {GwenActorError} `CORE:ACTOR_SPAWN_PENDING` in the same case as `getAll()`.
    *
    * @example
@@ -213,7 +219,12 @@ function ownedSetFor(engine: GwenPluginEngine, scope: IGwenScope | null): Set<En
 /**
  * Returns a typed handle for spawning and managing instances of the given actor,
  * combined with a Proxy that delegates `PublicAPI` method calls to the first
- * live instance.
+ * awake instance.
+ *
+ * An actor a pool released sleeps until `acquire()` wakes it: the handle skips it (see
+ * {@link ActorHandle}). `release()` applies at the end of the frame. Each method call, also of a
+ * method read earlier, reaches the actor `get()` gives at the time of the call, and throws
+ * `CORE:ACTOR_NO_LIVE_INSTANCE` when no actor is awake.
  *
  * The combined type `ActorHandle<Props, PublicAPI> & PublicAPI` allows passing
  * the result directly to a system parameter typed as `PublicAPI`, enabling
@@ -223,8 +234,8 @@ function ownedSetFor(engine: GwenPluginEngine, scope: IGwenScope | null): Set<En
  * `count`, `get`, `getAll`, `spawnOnce`) take precedence over any `PublicAPI`
  * method with the same name. If a collision exists, rename the `PublicAPI` method.
  *
- * A `PublicAPI` method throws `CORE:ACTOR_SPAWN_PENDING` when the first instance
- * waits for an open chunk loop to run its factory. It reads the first instance when
+ * A `PublicAPI` method throws `CORE:ACTOR_SPAWN_PENDING` when the first awake instance
+ * waits for an open chunk loop to run its factory. It reads that instance when
  * it is called, so a method read inside the loop reaches the api after the loop.
  * `getAll()` and the iterator skip a waiting instance while the outermost loop runs
  * the deferred factories.
@@ -273,6 +284,9 @@ export function useActor<Props, PublicAPI>(
     // plugin setup or direct engine.run()). This is valid — the actor plugin was
     // already installed externally.
   }
+
+  /** The key of this engine's instances, resolved once: a method call reads it. */
+  const self = unwrapEngine(engine);
 
   // Only a handle made under a scope owns what it spawns: that scope releases it.
   const scope = GwenScope.current();
@@ -353,18 +367,18 @@ export function useActor<Props, PublicAPI>(
     },
 
     count(): number {
-      return countOnOwnEngine(() => actorDef._instances.size);
+      return countOnOwnEngine(() => awakeCount(actorDef._instances, self));
     },
 
     get(): PublicAPI | undefined {
-      return onOwnEngine(() => actorDef._instances.values().next().value?.api);
+      return onOwnEngine(() => firstAwake(actorDef._instances, self)?.api);
     },
 
     getAll(): PublicAPI[] {
       return countOnOwnEngine(() => {
         const result: PublicAPI[] = [];
         for (const instance of actorDef._instances.values()) {
-          if (isPendingSkipped(instance, engine)) continue;
+          if (isAsleep(instance) || isPendingSkipped(instance, engine)) continue;
           result.push(pendingSafeApi(instance, actorDef.__actorName__, "useActor"));
         }
         return result;
@@ -446,6 +460,18 @@ export function useActor<Props, PublicAPI>(
     }
   }
 
+  const noLiveInstance = (): GwenActorError =>
+    new GwenActorError(
+      ActorErrorCodes.NO_LIVE_INSTANCE,
+      `No live instance of "${actorDef.__actorName__}".`,
+      {
+        composable: "useActor",
+        hint: __GWEN_DEV__
+          ? "Spawn an instance before calling a public method. Handle methods spawn, despawn, count, get, getAll, despawnAll, and spawnOnce stay available."
+          : undefined,
+      },
+    );
+
   // Proxy: ActorHandle methods take priority; everything else delegates to PublicAPI.
   const resolve = (prop: string | symbol): unknown => {
     // Priority 1: ActorHandle own methods
@@ -464,21 +490,12 @@ export function useActor<Props, PublicAPI>(
         return (...args: unknown[]): unknown => {
           // Read at call time: a factory deferred by an open chunk loop may have run since.
           // Throws while that factory still waits; calls the api once it exists.
-          const first = onOwnEngine(() => actorDef._instances.values().next().value);
+          const first = onOwnEngine(() => firstAwake(actorDef._instances, self));
           if (pendingSafeApi(first, actorDef.__actorName__, "useActor")) {
             const method = resolve(prop);
             if (typeof method === "function") return method(...args);
           }
-          throw new GwenActorError(
-            ActorErrorCodes.NO_LIVE_INSTANCE,
-            `No live instance of "${actorDef.__actorName__}".`,
-            {
-              composable: "useActor",
-              hint: __GWEN_DEV__
-                ? "Spawn an instance before calling a public method. Handle methods spawn, despawn, count, get, getAll, despawnAll, and spawnOnce stay available."
-                : undefined,
-            },
-          );
+          throw noLiveInstance();
         };
       }
       // A public API that is an object or a function is read in place. A primitive is boxed to read its properties.
@@ -486,11 +503,18 @@ export function useActor<Props, PublicAPI>(
       if (!isObjectLike(holder)) return undefined; // unreachable: Object() always returns an object
       const value: unknown = holder[prop];
       if (typeof value === "function") {
-        // The method is read again at call time, so `this` is the API (its box, for a primitive).
+        // The actor and its method are read again at call time: `this` is its API (its box, for a
+        // primitive).
         const wrapped = (...args: unknown[]): unknown =>
-          onOwnEngine(() =>
-            typeof holder[prop] === "function" ? holder[prop](...args) : undefined,
-          );
+          onOwnEngine(() => {
+            const first = firstAwake(actorDef._instances, self);
+            const now: unknown = pendingSafeApi(first, actorDef.__actorName__, "useActor");
+            if (!now) throw noLiveInstance();
+            const target: unknown = isObjectLike(now) ? now : Object(now);
+            return isObjectLike(target) && typeof target[prop] === "function"
+              ? target[prop](...args)
+              : undefined;
+          });
         _methodCache.set(prop, wrapped);
         return wrapped;
       }

@@ -3,6 +3,7 @@ import { engineContext } from "../../engine/context.js";
 import { unwrapEngine } from "../../engine/engine-local.js";
 import type { GwenEngineInstanceFacet } from "../../engine/types/engine";
 import type { EntityId } from "../../engine/engine-api";
+import { isAsleep } from "./instance-api";
 import type { ActorInstance } from "./types";
 
 /**
@@ -37,6 +38,11 @@ export class DefinitionInstances<API> extends Map<EntityId, ActorInstance<API>> 
     }
     for (const engine of this.engines) return this.buckets.get(engine);
     return undefined;
+  }
+
+  /** The map of `engine`, an unwrapped engine. It reads no engine context. */
+  of(engine: GwenEngineInstanceFacet): Map<EntityId, ActorInstance<API>> | undefined {
+    return this.buckets.get(engine);
   }
 
   private lookup(id: EntityId): ActorInstance<API> | undefined {
@@ -99,4 +105,31 @@ export class DefinitionInstances<API> extends Map<EntityId, ActorInstance<API>> 
     const bucket = this.bucket();
     if (bucket) yield* bucket.entries();
   }
+}
+
+/**
+ * The instance `get()` gives: the first one of `engine`, in spawn order, that does not sleep.
+ * It iterates the engine's own map: the generator of `values()` would allocate on each call.
+ *
+ * @param instances - `_instances` of the actor.
+ * @param engine - Unwrapped engine to read.
+ */
+export function firstAwake<API>(
+  instances: Map<EntityId, ActorInstance<API>>,
+  engine: GwenEngineInstanceFacet,
+): ActorInstance<API> | undefined {
+  const map = instances instanceof DefinitionInstances ? instances.of(engine) : instances;
+  if (map) for (const instance of map.values()) if (!isAsleep(instance)) return instance;
+  return undefined;
+}
+
+/** How many instances of `engine`, an unwrapped engine, do not sleep. */
+export function awakeCount<API>(
+  instances: Map<EntityId, ActorInstance<API>>,
+  engine: GwenEngineInstanceFacet,
+): number {
+  const map = instances instanceof DefinitionInstances ? instances.of(engine) : instances;
+  let count = 0;
+  if (map) for (const instance of map.values()) if (!isAsleep(instance)) count += 1;
+  return count;
 }

@@ -56,6 +56,17 @@ export function pendingSafeApi<API>(
 }
 
 /**
+ * True while an actor sleeps: its pool released it, or its own scope was paused, and nothing
+ * resumed it since. A scene that is covered or asleep does not make it true. No WASM call.
+ *
+ * @param instance - Instance to test.
+ * @internal
+ */
+export function isAsleep<API>(instance: ActorInstance<API>): boolean {
+  return instance._scope.pausedOnItsOwn;
+}
+
+/**
  * True when a walk over the instances of `engine` skips this one: its factory has not returned
  * while the outermost chunk loop runs the deferred factories. The sync path registers an instance
  * after its factory, so a factory or an `onStart` never lists itself or a later sibling.
