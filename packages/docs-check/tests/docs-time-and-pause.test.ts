@@ -72,4 +72,32 @@ describe("time and pause page", () => {
       "holds are a no-op when `engine.time.pausable` is `false`",
     );
   });
+
+  it("release rule EN FR", () => {
+    const read = (file: string): string => readFileSync(path.join(repoRoot, file), "utf8");
+    const english = ["goes back to its pool", "delay in each life", "`useTimer`", "`useSequence`"];
+    const french = ["retourne dans son pool", "délai à chaque vie", "`useTimer`", "`useSequence`"];
+    const comment = ["goes back to its pool", "delay in each life"];
+    const sources: [string, string, string[]][] = [
+      [PAGE, read(PAGE).split("\n## A delay in each life\n")[1]?.split("\n## ")[0] ?? "", english],
+      [
+        "docs/fr",
+        read("docs/fr/essentials/time-and-pause.md")
+          .split("\n## Un délai à chaque vie\n")[1]
+          ?.split("\n## ")[0] ?? "",
+        french,
+      ],
+      ["useTimer TSDoc", read("packages/core/src/hooks/use-timer.ts"), comment],
+      ["useSequence TSDoc", read("packages/core/src/tween/runtime/use-sequence.ts"), comment],
+    ];
+    const missing = sources.flatMap(([name, text, says]) =>
+      says.filter((words) => !text.includes(words)).map((words) => `${name}: ${words}`),
+    );
+    expect(missing).toEqual([]);
+    const fences = extractFences(sources[0]?.[1] ?? "", PAGE).filter(
+      (fence) => fence.tag === "check",
+    );
+    expect(fences).toHaveLength(1);
+    expect(checkFences(fences)).toEqual([]);
+  });
 });
