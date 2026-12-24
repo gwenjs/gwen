@@ -8,15 +8,19 @@
  * params, a sleeping instance is dropped (its history entry stays: `back()` builds the new code),
  * and a top history entry a broken save left with no instance is entered. A broken save rejects with
  * its error, reports `scene:error` once and leaves the entry with no instance until the next save.
+ * The new instance takes over the store states of the one it replaces, also after a broken save:
+ * the scope they hang on is held by history entry, so leaving the entry drops them.
  * The navigator reaches this file behind `__GWEN_DEV__` only: a production build holds none of it.
  */
 
 import { unwrapEngine } from "../../engine/engine-local.js";
 import { readInFrame } from "../../engine/engine-internals.js";
 import type { GwenEngineContextFacet } from "../../engine/types/engine";
+import type { IGwenScope } from "@gwenjs/schema";
 import type { SceneFactory } from "./define-scene";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { handled } from "./scene-await-trap";
+import type { Entry } from "./scene-history";
 import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
 import { release } from "./scene-kept";
@@ -38,6 +42,8 @@ interface HotRequest {
 /** The hot swaps of one navigation: the requests waiting, and whether one runs. */
 interface HotQueue {
   readonly waiting: HotRequest[];
+  /** The scope of the instance a swap took from a history entry, until a new one is in. */
+  readonly held: WeakMap<Entry, IGwenScope>;
   readonly drain: (nav: Navigation) => void;
   busy: boolean;
 }
@@ -64,7 +70,7 @@ function inFrame(nav: Navigation): boolean {
 /** Made with the navigation of an engine: its queue of swaps. `drain` runs the navigator's queue. */
 export function registerHot(nav: Navigation, drain: (nav: Navigation) => void): void {
   liveNavigations();
-  queues.set(nav, { waiting: [], drain, busy: false });
+  queues.set(nav, { waiting: [], held: new WeakMap(), drain, busy: false });
   navigations.add(nav);
 }
 
@@ -143,6 +149,7 @@ async function dropKept(nav: Navigation, name: string): Promise<number> {
  * Make the new instance of `next` and enter it with `params`. `built` hears of it first: the actors
  * of the new code take over those the old code spawned before `onEnter` can spawn one. A factory that
  * throws is reported as a setup failure of the scene, and rejects. Null when `stop()` came first.
+ * `old` is the scope whose store states the new instance takes over.
  */
 async function enterNew(
   nav: Navigation,
@@ -150,11 +157,12 @@ async function enterNew(
   from: string,
   params: Record<string, unknown> | undefined,
   built: BuiltHook,
+  old: IGwenScope | undefined,
 ): Promise<SceneInstance | null> {
   const { engine } = nav;
   let instance: SceneInstance;
   try {
-    instance = engine.run(() => createInstance(engine, next, true));
+    instance = engine.run(() => createInstance(engine, next, { from: old }));
   } catch (error) {
     reportFailure(engine, next.sceneName, error, true);
     throw error;
@@ -184,20 +192,26 @@ async function leaveForSwap(nav: Navigation, instance: SceneInstance, name: stri
 async function rebuildBase(nav: Navigation, next: SceneFactory, built: BuiltHook): Promise<number> {
   const name = next.sceneName;
   const old = nav.current;
-  let params = nav.history[nav.history.length - 1]?.params;
+  const entry = nav.history[nav.history.length - 1];
+  const held = queues.get(nav)?.held;
+  let params = entry?.params;
   if (old === null) {
-    if (nav.history[nav.history.length - 1]?.name !== name) return 0;
+    if (entry?.name !== name) return 0;
   } else {
     if (old.name !== name) return 0;
     params = old.params;
+    if (entry !== undefined) held?.set(entry, old.scope);
     try {
       await leaveForSwap(nav, old, name);
     } finally {
       nav.current = null; // destroyed or not, it is never left a second time
     }
   }
-  nav.current = await enterNew(nav, next, name, params, built);
-  return nav.current === null ? 0 : 1;
+  const from = entry === undefined ? undefined : held?.get(entry);
+  nav.current = await enterNew(nav, next, name, params, built, from);
+  if (nav.current === null) return 0;
+  if (entry !== undefined) held?.delete(entry);
+  return 1;
 }
 
 /**
@@ -217,7 +231,8 @@ async function rebuildOverlays(
     const at = list.indexOf(overlay);
     list.splice(at, 1);
     await leaveForSwap(nav, overlay.instance, name);
-    const fresh = await enterNew(nav, next, name, overlay.instance.params, built);
+    const { params, scope } = overlay.instance;
+    const fresh = await enterNew(nav, next, name, params, built, scope);
     if (fresh === null) return rebuilt;
     list.splice(at, 0, { instance: fresh, kind: overlay.kind, options: next.options ?? {} });
     rebuilt += 1;

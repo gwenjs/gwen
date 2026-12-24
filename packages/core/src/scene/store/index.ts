@@ -1,9 +1,9 @@
 /** @file `defineStore` and `useStore`: named state kept per engine, or per scene instance. */
 
 import { getCurrentScope } from "@gwenjs/kit";
-import type { IGwenScope } from "@gwenjs/schema";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context";
 import { createEngineLocal, useEngine } from "../../engine/engine-local.js";
+import { sceneStates } from "./scene-states.js";
 
 /** `game`: one state per engine. `scene`: one per instance of the scene that owns the caller. */
 export type StoreScope = "game" | "scene";
@@ -27,7 +27,6 @@ export interface StoreDefinition<State extends object> {
 }
 
 const gameStates = createEngineLocal(() => new Map<string, object>());
-const sceneStates = new WeakMap<IGwenScope, Map<string, object>>();
 /** The fields `init()` gave each state: a later write to the state does not move them. */
 const initFields = new WeakMap<object, string>();
 

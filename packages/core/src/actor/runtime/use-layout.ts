@@ -388,8 +388,10 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
       async reload() {
         if (!_active && _cancel === undefined) return false;
         await dispose();
+        // The new factory runs under the scene of the owner: it can read a `scene` store.
+        const scene = owner?.meta.type === "scene" ? owner : owner?.owner;
         try {
-          await load();
+          await (scene ? scene.run(load) : load());
         } catch (error: unknown) {
           engine.errors.emit({
             level: "error",

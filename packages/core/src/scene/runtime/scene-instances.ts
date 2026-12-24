@@ -7,7 +7,7 @@
  * `onExit` reads are still live. The instance is destroyed right after its exit.
  */
 
-import type { GwenSceneName, SceneEnterInfo, SceneExitInfo } from "@gwenjs/schema";
+import type { GwenSceneName, IGwenScope, SceneEnterInfo, SceneExitInfo } from "@gwenjs/schema";
 import { GwenScope } from "../../context/scope.js";
 import {
   addOnStop,
@@ -26,6 +26,7 @@ import type { SceneFactory } from "./define-scene";
 import { notifyError } from "./scene-notify";
 import { installFollow, trackScope } from "../../context/scope-track.js";
 import { actorDev, fillActorDev } from "../../actor/runtime/dev-seam";
+import { sceneDev } from "./store-seam.js";
 import { CoreErrorCodes } from "../../errors.generated.js";
 import { KEEPALIVE, STACK } from "./scene-flags";
 import { _runInSceneContext } from "./scene-context";
@@ -214,16 +215,23 @@ async function stopInstances(engine: SceneEngine, runtime: SceneRuntime): Promis
   );
 }
 
+/** Dev only: what a hot swap tells {@link createInstance}. */
+export interface HotSwap {
+  /** The scene scope the new instance replaces, or the last one a broken save left. */
+  readonly from: IGwenScope | undefined;
+}
+
 /**
  * Run the factory of `scene` once, in a new scene scope and a new context of `engine`.
  * The systems start paused. When the factory throws, the scope is disposed at once (its cleanups
  * run once) and the error is rethrown: nothing stays behind. A cleanup that throws too is reported
  * on the error bus, with the hook `hot-replace` on a hot swap (`hot`), else `scene:leave`.
+ * A hot swap hands the states of the scope it replaces to the new one before the factory runs.
  */
 export function createInstance(
   engine: SceneEngine,
   scene: SceneFactory,
-  hot = false,
+  hot?: HotSwap,
 ): SceneInstance {
   const runtime = runtimes.get(engine);
   // From the first scene on, a scope born under a scene of this engine is owned by it.
@@ -240,6 +248,9 @@ export function createInstance(
   };
   const scope = new GwenScope(engine, { type: "scene" });
   scope.sceneName = scene.sceneName;
+  if (__GWEN_DEV__) {
+    if (hot?.from !== undefined) sceneDev().takeOver(hot.from, scope);
+  }
   // A modal runs on the real clock unless it asks for `sim`. Set before the factory: a scope reads it at birth.
   const clock = scene.options?.clock;
   if (STACK) {
@@ -269,7 +280,7 @@ export function createInstance(
       emitHookFailure(
         engine,
         `scene:${scene.sceneName}`,
-        (__GWEN_DEV__ ? hot : false) ? "hot-replace" : "scene:leave",
+        (__GWEN_DEV__ ? hot !== undefined : false) ? "hot-replace" : "scene:leave",
         cleanupError,
       );
     }

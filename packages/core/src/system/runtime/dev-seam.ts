@@ -10,7 +10,7 @@
  */
 
 import type { GwenErrorTarget } from "@gwenjs/schema";
-import type { ScopeEngine } from "../../context/scope.js";
+import type { GwenScope, ScopeEngine } from "../../context/scope.js";
 import type { HookSlots, ScopedHookable } from "../../hooks/scoped-hookable.js";
 import type { DiscoverablePlugin } from "./define-system.js";
 
@@ -31,6 +31,8 @@ export interface RetiredSystem {
   paused: boolean;
   /** Scope id of the old install. The replacement keeps it, so its timing record stays. */
   readonly id: string | undefined;
+  /** The scene scope that owned the old install. The replacement's setup runs under it. */
+  readonly owner: GwenScope | null;
 }
 
 /** Outcome of running a replacement's setup in place of the old body. */
