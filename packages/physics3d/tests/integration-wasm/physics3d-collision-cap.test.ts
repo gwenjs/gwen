@@ -1,13 +1,15 @@
 /**
- * A 3D step delivers every event the WASM buffer stores (1024), and a dev build says once per
- * engine how many it refused. Every case runs on the real `gwen-core` WASM through
- * `createRealEngine` and the public API of the plugin. A production build holds no warning, so
- * each case runs in the dev project only.
+ * A 3D step delivers every event the WASM buffer stores (1024). It counts the refused ones in the
+ * `u32` right after the events, and a dev build reports them once per engine. Every case runs on
+ * the real `gwen-core` WASM through `createRealEngine` and the public API of the plugin. A
+ * production build logs nothing, so the warning cases run in the dev project only.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import type { EntityId, GwenLogEntry } from "@gwenjs/schema";
 import "../../src/augment";
+import type { WasmEnginePhysics3D } from "../../src/plugin/bridge";
+import { EVENT_STRIDE_3D, MAX_EVENTS_3D } from "../../src/plugin/constants";
 import { Physics3DPlugin } from "../../src/plugin/index";
 import type { Physics3DAPI } from "../../src/types/api";
 
@@ -94,6 +96,24 @@ function lines(world: World): string[] {
     .map((entry) => entry.message);
 }
 
+function isPhysics3D(engine: object): engine is WasmEnginePhysics3D {
+  return "physics3d_add_body" in engine;
+}
+
+/** The raw exports of this world, and a read of the refused `u32` after its event buffer. */
+function rawWorld(world: World) {
+  const { bridge } = world.handle;
+  const raw = bridge.engine();
+  if (!isPhysics3D(raw)) throw new Error("expected the physics3d bridge");
+  const refused = (): number => {
+    const memory = bridge.getLinearMemory();
+    if (memory === null) throw new Error("expected a linear memory");
+    const at = raw.physics3d_get_collision_events_ptr() + MAX_EVENTS_3D * EVENT_STRIDE_3D;
+    return new DataView(memory.buffer).getUint32(at, true);
+  };
+  return { raw, refused };
+}
+
 describe("physics3d collision event capacity through the real WASM", () => {
   it.runIf(__GWEN_DEV__)(
     "1024 pairs are delivered in silence and one pair more is reported",
@@ -166,5 +186,38 @@ describe("physics3d collision event capacity through the real WASM", () => {
     await world.handle.advance(1, STEP);
     expect(world.errors).toEqual([]);
     expect(lines(world)).toHaveLength(2);
+  });
+
+  it("an overflow is counted in dev and prod and logged in dev only", async () => {
+    const counted = await openWorld();
+    const { raw, refused } = rawWorld(counted);
+    addPairs(counted, 1025);
+    // A raw step: the plugin has not read nor consumed the buffer.
+    raw.physics3d_step(STEP);
+    expect(refused()).toBe(1);
+
+    const world = await openWorld();
+    addPairs(world, 1025);
+    await world.handle.advance(1, STEP);
+    expect(world.errors).toEqual([]);
+    expect(world.delivered.started).toBe(1024);
+    expect(lines(world)).toHaveLength(__GWEN_DEV__ ? 1 : 0);
+  });
+
+  it.runIf(__GWEN_DEV__)("the Rust event limit equals MAX_EVENTS_3D at an overflow", async () => {
+    const world = await openWorld();
+    const { raw, refused } = rawWorld(world);
+    const pairs = addPairs(world, 1025);
+    raw.physics3d_step(STEP);
+    expect(raw.physics3d_get_collision_event_count()).toBe(MAX_EVENTS_3D);
+    expect(refused()).toBe(1);
+
+    // Every box leaves its sensor: the step of the next frame refuses one `stopped` event.
+    for (const { box } of pairs) world.physics.setBodyState(box, { position: { y: 100 } });
+    await world.handle.advance(1, STEP);
+    expect(lines(world)).toHaveLength(1);
+    expect(lines(world)[0]).toContain("Events lost: 1.");
+    // The frame consumed the events: the count of refused ones is back to 0.
+    expect(refused()).toBe(0);
   });
 });
