@@ -4,12 +4,13 @@
  */
 
 import type { EntityId } from "../engine/engine-api";
-import type { ScopeEngine } from "./scope.js";
 
-/** What the running actor factory shows to the layers under it. */
+/**
+ * What the running actor factory shows to the layers under it. `useComponent` adds `engine`: its
+ * facets come from a layer above this one.
+ */
 export interface CurrentActor {
   readonly entityId: EntityId;
-  readonly engine: ScopeEngine;
   /** `_release` runs when the actor goes back to its pool. */
   readonly instance: { readonly _release: (() => void)[] };
 }
