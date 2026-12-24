@@ -34,11 +34,11 @@ export async function openEngine(maxEntities = 256) {
 }
 
 /** Every call asserts the build exports first: without them a test fails on that line. */
-export async function openWorld(gravityY = -9.81, { maxEntities = 256 } = {}) {
+export async function openWorld(gravityY = -9.81, { maxEntities = 256, gravityX = 0 } = {}) {
   expect(PHYSICS3D_WASM_EXPORTS).toEqual(expect.arrayContaining(BUILD_EXPORTS));
   const { handle, wasm, memory } = await openEngine(maxEntities);
   const { engine } = handle;
-  const gravity = { x: 0, y: gravityY, z: 0 };
+  const gravity = { x: gravityX, y: gravityY, z: 0 };
   await engine.use(Physics3DPlugin({ maxEntities, gravity }));
   const slot = () => entityIndex(engine.createEntity());
   const write = (words: Uint32Array) => {
