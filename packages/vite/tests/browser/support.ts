@@ -21,6 +21,7 @@ const FIXTURE = fileURLToPath(new URL("../fixtures/app-hmr", import.meta.url));
 const ZONE_FIXTURE = fileURLToPath(new URL("../fixtures/zone-hmr-app", import.meta.url));
 const STORE_FIXTURE = fileURLToPath(new URL("../fixtures/store-hmr-app", import.meta.url));
 const SAVE_FIXTURE = fileURLToPath(new URL("../fixtures/save-storage-app", import.meta.url));
+const SAVE_GAME_FIXTURE = fileURLToPath(new URL("../fixtures/save-game-app", import.meta.url));
 const RENDERER_CORE = fileURLToPath(new URL("../../../renderer-core", import.meta.url));
 const LINKED = fileURLToPath(new URL("../fixtures/app-hmr-linked-plugin", import.meta.url));
 
@@ -29,6 +30,7 @@ const FIXTURES = {
   "zone-hmr-app": ZONE_FIXTURE,
   "store-hmr-app": STORE_FIXTURE,
   "save-storage-app": SAVE_FIXTURE,
+  "save-game-app": SAVE_GAME_FIXTURE,
 };
 
 /** A real `node_modules` of links to the workspace packages the app resolves. */
@@ -163,6 +165,8 @@ export interface AppOptions {
   readonly fixture?: keyof typeof FIXTURES;
   /** Replaces the module list of the copied `gwen.config.ts` with the `<pkg>/module` of each package, e.g. `["@gwenjs/physics2d"]`. */
   readonly modules?: readonly string[];
+  /** Sets the `plugins` of a `gwen.config.ts` that has none. */
+  readonly plugins?: readonly { readonly src: string; readonly export: string }[];
   /** Installs `fixture-prebundled-plugin` before listen and pre-bundles it. */
   readonly prebundled?: boolean;
 }
@@ -196,6 +200,11 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
         imports.join("") +
           readFileSync(config, "utf8").replace("mainScene:", `modules: [${listed}], mainScene:`),
       );
+    }
+    if (options.plugins !== undefined) {
+      const config = join(root, "gwen.config.ts");
+      const listed = `plugins: ${JSON.stringify(options.plugins)}, mainScene:`;
+      writeFileSync(config, readFileSync(config, "utf8").replace("mainScene:", listed));
     }
     if (options.prebundled === true) installPrebundled(root);
     const port = await freePort();

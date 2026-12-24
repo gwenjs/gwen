@@ -57,6 +57,30 @@ describe("save and load page", () => {
     }
   });
 
+  it("browser needs no setup", () => {
+    const pages = [
+      {
+        file: "docs/essentials/save-and-load.md",
+        words: ["nothing to set up", "two slot names", "`indexedDB`"],
+        gone: "Without it, each method rejects",
+      },
+      {
+        file: "docs/fr/essentials/save-and-load.md",
+        words: ["rien à configurer", "deux noms d'emplacement", "`indexedDB`"],
+        gone: "Sans lui, chaque méthode rejette",
+      },
+    ];
+    for (const { file, words, gone } of pages) {
+      const page = textOf(file);
+      for (const word of [...words, gone]) {
+        expect([file, word, page.includes(word)]).toEqual([file, word, word !== gone]);
+      }
+    }
+    for (const file of ["docs/api/renderer-core.md", "docs/fr/api/renderer-core.md"]) {
+      expect([file, textOf(file).includes("`useSave`")]).toEqual([file, true]);
+    }
+  });
+
   it("useSave names what it throws in @throws tags", () => {
     const source = textOf("packages/core/src/scene/store/save.ts");
     const at = source.indexOf("export function useSave(");
