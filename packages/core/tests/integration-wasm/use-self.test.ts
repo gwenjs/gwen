@@ -62,6 +62,8 @@ interface Rig {
   readonly engine: GwenEngine;
   /** Every `warn` entry of this engine, in order. */
   readonly warns: GwenLogEntry[];
+  /** Stop the engine and free its WASM bridge. */
+  readonly stop: () => Promise<void>;
 }
 
 /** Boot a real engine, run `body` on it, then dispose it. */
@@ -76,7 +78,7 @@ async function withEngine(body: (rig: Rig) => Promise<void>): Promise<void> {
   });
   try {
     await handle.advance(0, STEP);
-    await body({ engine: handle.engine, warns });
+    await body({ engine: handle.engine, warns, stop: () => handle.dispose() });
   } finally {
     await handle.dispose();
   }
@@ -368,8 +370,9 @@ describe("useSelf", () => {
         ]);
 
         spawn(one.engine);
-        await one.engine.stop();
-        // One that was alive at the stop, and one that had ended before it.
+        await one.engine.advance(STEP);
+        await one.stop();
+        // One that was alive at the stop, and one that had ended in an earlier frame.
         selves[2]?.release();
         selves[0]?.release();
         expect([selves.length, one.warns]).toEqual([3, []]);
