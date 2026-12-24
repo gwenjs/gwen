@@ -1,7 +1,7 @@
 import type { Physics3DColliderOptions } from "../types/colliders";
 import { resolveLayerBits } from "../config";
+import { _fetchBvhBuffer } from "./bvh-fetch";
 import {
-  _fetchBvhBuffer,
   getBvhWorker,
   BVH_WORKER_THRESHOLD,
   _bvhWorkerCallbacks,
@@ -13,6 +13,11 @@ import type { PluginContext } from "./plugin-context";
 import { callPhysics3DExport } from "./wasm-errors";
 import { copyForTransfer } from "../internal/array-buffer";
 import { liveWasmBridge } from "../internal/unchecked";
+
+declare global {
+  /** `gwen:features` sets it: `false` when no module of the game can add a mesh collider. */
+  var __GWEN_PHYSICS3D_MESH_WORKER__: boolean | undefined;
+}
 
 /**
  * Add one collider through Rust. Every shape export returns `true` or throws a typed error.
@@ -147,8 +152,16 @@ export function addColliderWasm(
       return true;
     }
     // ── Sync path: inline vertices + indices ─────────────────────────────
+    // With the flag off, a big mesh is built at once, as a small one is. The flag is read here,
+    // in the condition, so that the build drops the branch and the worker with it.
     const triCount = shape.indices.length / 3;
-    if (triCount >= BVH_WORKER_THRESHOLD && typeof Worker !== "undefined") {
+    if (
+      (typeof __GWEN_PHYSICS3D_MESH_WORKER__ !== "undefined"
+        ? __GWEN_PHYSICS3D_MESH_WORKER__
+        : true) &&
+      triCount >= BVH_WORKER_THRESHOLD &&
+      typeof Worker !== "undefined"
+    ) {
       const jobId = getNextBvhJobId();
       const ac = new AbortController();
       let resolveReady!: () => void;

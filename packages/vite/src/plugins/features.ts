@@ -220,8 +220,7 @@ export function gwenFeaturesPlugin(
         for (const source of importSourcesOf(code, id)) {
           const resolved = await this.resolve(source, id);
           if (resolved === null || resolved.external !== false) continue;
-          if (graph.discovered([resolved.id]).length > 0)
-            this.load({ id: resolved.id }).catch(() => {});
+          if (graph.discovered([resolved.id]).length > 0) this.load(resolved).catch(() => {});
         }
         const values = await graph.settle(id, (found) => resolveFeatures(plan, found));
         if (values === undefined) return null;

@@ -100,6 +100,10 @@ export default defineConfig({
         index: resolve(__dirname, "src/index.ts"),
         module: resolve(__dirname, "src/module.ts"),
         internal: resolve(__dirname, "src/internal.ts"),
+        // One file each, so that an app build can leave the worker out and still load a baked
+        // collider. Neither is an export of the package.
+        bvh: resolve(__dirname, "src/plugin/bvh.ts"),
+        "bvh-fetch": resolve(__dirname, "src/plugin/bvh-fetch.ts"),
       },
       formats: ["es"],
       fileName: (_format, entryName) => `${entryName}.js`,

@@ -352,7 +352,8 @@ describe("bundle-size", () => {
       expect(file).toMatch(/^assets\/gwen_core_bg-[\w-]+\.wasm$/);
       expect(sha(path.join(dist.out, file ?? ""))).toBe(sha(coreWasm(v)));
       const bvh = dist.wasm.filter((f) => sha(path.join(dist.out, f)) === bvhSha);
-      expect(bvh).toHaveLength(v === "physics3d" ? 1 : 0);
+      // No fixture has a mesh collider, the only reason to ship the BVH wasm.
+      expect(bvh).toEqual([]);
     },
   );
 
@@ -686,11 +687,33 @@ describe("bundle-size", () => {
     expectMarkers(await textOf("store-app"), markers, false);
   }, 240_000);
 
-  it("physics3d dist holds the BVH worker binary next to the core binary", async () => {
-    const dist = await distOf("physics3d");
+  it("physics3d dist holds the BVH worker binary only for a game with a mesh", async () => {
+    const isWorker = (f: string): boolean => /^assets\/bvh-worker-[^/]+\.js$/.test(f);
+    expect((await distOf("physics3d")).files.filter(isWorker)).toEqual([]);
+
+    const fixtures = path.join(repoRoot, "packages/integration/tests/fixtures");
+    const out = path.join(tmp, "physics3d-mesh");
+    const addMesh: Plugin = {
+      name: "test:add-mesh",
+      enforce: "pre",
+      transform(_code, id) {
+        if (!id.endsWith("app-physics3d/src/ground.ts")) return undefined;
+        return fs.readFileSync(path.join(fixtures, "mesh-ground.ts"), "utf8");
+      },
+    };
+    await build({
+      root: fixtureRoot("physics3d"),
+      configFile: false,
+      plugins: [addMesh, ...gwen()],
+      logLevel: "silent",
+      mode: "production",
+      build: { outDir: out, emptyOutDir: true, minify: true },
+    });
+    const files = walk(out);
     const bvhSha = sha(bvhWasm);
-    expect(dist.wasm.filter((f) => sha(path.join(dist.out, f)) === bvhSha)).toHaveLength(1);
-    expect(dist.files.filter((f) => /^assets\/bvh-worker-[^/]+\.js$/.test(f))).toHaveLength(1);
+    const bvh = files.filter((f) => f.endsWith(".wasm") && sha(path.join(out, f)) === bvhSha);
+    expect(bvh).toHaveLength(1);
+    expect(files.filter(isWorker)).toHaveLength(1);
   });
 
   it("app-physics2d-uses-3d fails the build with VITE:VARIANT_REQUIRED naming physics3d", async () => {

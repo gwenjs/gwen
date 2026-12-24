@@ -48,12 +48,13 @@ function sidebarBlock(config: string, title: string): string[] {
 }
 
 describe("build flags page", () => {
-  it("the flag table has one row per engine feature plus zones, each with a turned-on-by cell, and no estimated cost", () => {
+  it("the flag table has one row per engine feature, zones and the module flag, each with a turned-on-by cell, and no estimated cost", () => {
     const page = textOf(PAGE);
     const [header, , ...rows] = flagRows(page);
     expect(header).toEqual(["Flag", "Turned on by", "Cost"]);
     const names = rows.map((row) => /^`([^`]+)`$/.exec(row[0] ?? "")?.[1] ?? "");
-    expect([...names].sort()).toEqual([...GWEN_ENGINE_FEATURES, "zones"].sort());
+    const expected = [...GWEN_ENGINE_FEATURES, "zones", "physics3dMeshWorker"];
+    expect([...names].sort()).toEqual(expected.sort());
     for (const row of rows) {
       expect([row[0], (row[1] ?? "").length > 0]).toEqual([row[0], true]);
     }

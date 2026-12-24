@@ -12,7 +12,9 @@
  * ```
  */
 
+import { defineGwenModule } from "@gwenjs/kit/module";
 import { definePhysicsModule } from "@gwenjs/physics-core/module";
+import type { GwenFeatureDeclaration } from "@gwenjs/schema";
 import type { Physics3DConfig } from "./types/config";
 import {
   bvhPrebakeTransform,
@@ -28,17 +30,15 @@ import type {} from "./augment";
 export { physics3dVitePlugin, gwenPhysics3DOptimizerPlugin };
 export type { GwenPhysics3DPluginOptions, GwenPhysics3DOptimizerOptions };
 
-/**
- * GWEN module for the Physics 3D plugin.
- */
+const defaults = {
+  gravity: { x: 0, y: -9.81, z: 0 },
+};
 
-export default definePhysicsModule<Physics3DConfig>({
+const physics = definePhysicsModule<Physics3DConfig>({
   name: "@gwenjs/physics3d",
   configKey: "physics3d",
   coreBuild: { id: "physics3d" },
-  defaults: {
-    gravity: { x: 0, y: -9.81, z: 0 },
-  },
+  defaults,
   plugin: { src: "@gwenjs/physics3d", export: "Physics3DPlugin" },
   vitePlugin: (options) => {
     const viteOptions: GwenPhysics3DPluginOptions =
@@ -69,4 +69,28 @@ export default definePhysicsModule<Physics3DConfig>({
     { name: "useOverlap", from: "@gwenjs/physics3d" },
     { name: "useJoint", from: "@gwenjs/physics3d" },
   ],
+});
+
+/** The worker that builds the BVH of a big mesh ships only when the game can add a mesh. */
+const MESH_WORKER: GwenFeatureDeclaration = {
+  name: "physics3dMeshWorker",
+  flag: "__GWEN_PHYSICS3D_MESH_WORKER__",
+  uses: [
+    { import: "useMeshCollider", from: "@gwenjs/physics3d" },
+    // The raw service can add a mesh too, but a reach of it proves none.
+    { import: "usePhysics3D", from: "@gwenjs/physics3d", doubt: true },
+    { service: "physics3d" },
+  ],
+  // `@gwenjs/schema` lists "physics3d" among the hook namespaces: not a reach of the service.
+  packages: ["@gwenjs/schema"],
+};
+
+/**
+ * GWEN module for the Physics 3D plugin.
+ */
+export default defineGwenModule<Physics3DConfig>({
+  meta: physics.meta,
+  defaults,
+  features: [MESH_WORKER],
+  setup: (options, kit) => physics.setup(options, kit),
 });
