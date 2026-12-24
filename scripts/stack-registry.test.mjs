@@ -737,70 +737,53 @@ test("waitForDeadProcess fails with the state of a process still not dead at the
   assert.equal(reads, 2);
 });
 
-/**
- * @param {number} pid
- * @returns {string[]} the thread ids of `pid`, none once it is reaped
- */
-function threadIds(pid) {
-  return existsSync(`/proc/${pid}/task`) ? readdirSync(`/proc/${pid}/task`) : [];
-}
+// The main thread ends alone and a second one keeps the listening socket: `Zl` until a SIGKILL.
+const HALF_DEAD_SERVER = `
+import ctypes, platform, socket, threading, time
+server = socket.create_server(("127.0.0.1", 0))
+threading.Thread(target=time.sleep, args=(600,)).start()
+print(server.getsockname()[1], flush=True)
+ctypes.CDLL(None).syscall({"x86_64": 60, "aarch64": 93}[platform.machine()], 0)
+`;
 
 test(
   "a killed server with slow threads refuses the first ping once the wait returns",
-  { skip: process.platform === "linux" ? false : "needs /proc and taskset: Linux only" },
+  { skip: process.platform === "linux" ? false : "needs python3 and a Zl state: Linux only" },
   async () => {
-    const port = await freeLoopbackPort();
-    const child = await spawnListener(port);
-    /** @type {import("node:child_process").ChildProcess[]} */
-    const loops = [];
-    const release = () => {
-      for (const loop of loops) loop.kill("SIGKILL");
-    };
+    const child = spawn("python3", ["-c", HALF_DEAD_SERVER], {
+      stdio: ["ignore", "pipe", "inherit"],
+    });
     try {
-      const pid = child.pid ?? assert.fail("the stand-in registry has no pid");
-      const others = threadIds(pid).filter((tid) => tid !== String(pid));
-      assert.ok(others.length > 0, "the stand-in registry has one thread only");
-      const allowed = /^Cpus_allowed_list:\s*(\d+)/m.exec(
-        readFileSync("/proc/self/status", "utf8"),
-      );
-      const cpu = allowed?.[1] ?? assert.fail("no allowed CPU in /proc/self/status");
-      const started = Array.from({ length: 16 }, () => {
-        const loop = spawn("taskset", ["-c", cpu, "sh", "-c", "echo busy; while :; do :; done"], {
-          stdio: ["ignore", "pipe", "ignore"],
-        });
-        loops.push(loop);
-        return new Promise((resolve, reject) => {
-          loop.once("error", reject);
-          loop.stdout.once("data", resolve);
-        });
+      /** @type {number} */
+      const port = await new Promise((resolve, reject) => {
+        child.once("error", reject);
+        child.once("exit", () => reject(new Error("the server exited before it listened")));
+        child.stdout.once("data", (data) => resolve(Number(data)));
       });
-      await Promise.all(started);
-      // One CPU shared with 16 busy loops: the other threads end long after the main one.
-      for (const tid of others) {
-        assert.equal(spawnSync("taskset", ["-pc", cpu, tid]).status, 0, `taskset ${tid}`);
-      }
-      child.kill("SIGKILL");
       /** @type {string[]} */
       const states = [];
       /** @param {string} state */
       const hasLiveThreads = (state) => state.startsWith("Z") && state.includes("l");
       /** @type {typeof processState} */
       const readState = (id) => {
-        // Released on the read after `Zl`, not on it: a wait that returns at `Zl` keeps the loops.
-        if (states.some(hasLiveThreads)) release();
+        // Killed on the read after `Zl`, not on it: a wait that returns at `Zl` leaves the port open.
+        if (states.some(hasLiveThreads)) child.kill("SIGKILL");
         const state = processState(id);
         states.push(state);
         return state;
       };
-      waitForDeadProcess(pid, { readState });
-      assert.deepEqual(
-        threadIds(pid).filter((tid) => tid !== String(pid)),
-        [],
-      );
-      await assertPingRefused(`http://127.0.0.1:${port}/`);
+      /** @type {unknown} */
+      let failure;
+      try {
+        waitForDeadProcess(child.pid, { readState });
+      } catch (error) {
+        failure = error;
+      }
+      // Checked first: a server never read as `Zl` is never killed, and the states say why.
       assert.ok(states.some(hasLiveThreads), `no Zl state was read: ${states.join(" ")}`);
+      if (failure) throw failure;
+      await assertPingRefused(`http://127.0.0.1:${port}/`);
     } finally {
-      release();
       child.kill("SIGKILL");
     }
   },
