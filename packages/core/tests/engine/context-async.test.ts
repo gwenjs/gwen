@@ -138,6 +138,52 @@ describe("withAsyncContext", () => {
     }
   });
 
+  it("gives back with the promise", async () => {
+    const outer = await createEngine({ maxEntities: 16 });
+    const inner = await createEngine({ maxEntities: 16 });
+    try {
+      const outerScope = new GwenScope(outer, { type: "plugin", name: "outer" });
+      const innerScope = new GwenScope(inner, { type: "plugin", name: "inner" });
+      const current = () => [engineContext.tryUse(), GwenScope.current()];
+      let release = (): void => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const byName = async () => {
+        await gate;
+        return current();
+      };
+      const boom = (): Promise<void> => {
+        throw new Error("boom");
+      };
+      const [waiting, failing] = inner.run(() =>
+        innerScope.run(() => [withAsyncContext(byName), withAsyncContext(boom)] as const),
+      );
+
+      let inRun: Promise<unknown> = Promise.resolve();
+      outer.run(() =>
+        outerScope.run(() => {
+          expect(() => failing()).toThrow("boom");
+          expect(current()).toEqual([outer, outerScope]);
+          inRun = waiting();
+          expect(current()).toEqual([outer, outerScope]);
+        }),
+      );
+      const alone = waiting();
+      expect(current()).toEqual([undefined, null]);
+      release();
+      // Not rewritten: a function given by name has no context after its `await`.
+      expect(await Promise.all([inRun, alone])).toEqual([
+        [undefined, null],
+        [undefined, null],
+      ]);
+    } finally {
+      engineContext.unset();
+      await outer.stop();
+      await inner.stop();
+    }
+  });
+
   it("does not permanently pollute the context after fn completes", async () => {
     const engine = await createEngine({ maxEntities: 100 });
     const wrappedFn = engine.run(() =>
