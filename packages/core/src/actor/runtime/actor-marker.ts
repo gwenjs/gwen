@@ -36,7 +36,12 @@ export function withMarkerPrefab<Props, PublicAPI>(
   if (typeof first === "function" && typeof second !== "function" && !isPrefab(second)) {
     return [markerPrefab(), first, second];
   }
-  if (typeof first === "string" && typeof second === "function" && typeof third !== "function") {
+  if (
+    typeof first === "string" &&
+    typeof second === "function" &&
+    typeof third !== "function" &&
+    !isPrefab(third)
+  ) {
     return [first, markerPrefab(), second, third];
   }
   return args;
