@@ -1,9 +1,10 @@
-//! Reads the records of a build buffer (`body_record`): every check, nothing is built.
+//! Reads the records of a build buffer (`body_record`): every check, then one body at a time.
 
 use super::validate::{check_collider_density, check_rotation};
 use super::*;
 use crate::physics3d::body_record::*;
 use crate::physics3d::error::BodyRecordReject as Reject;
+use crate::transform3d::{Quat, Vec3};
 
 impl PhysicsWorld3D {
     /// Checks the records of the first `count` words, changing nothing; refuses the first bad one.
@@ -46,12 +47,71 @@ impl PhysicsWorld3D {
         }
         check_body_values(head)?;
         for part in words[start..end].as_chunks::<COLLIDER_WORDS>().0 {
-            check_record_collider(part)?;
+            drop(record_collider(part, 0)?);
         }
         if !slots.insert(head[BODY_SLOT]) {
             return Err(Reject::SlotRepeated);
         }
         Ok(end)
+    }
+
+    /// Builds the body of a record `check_body_records` accepted, with its collider words; the
+    /// id of a collider is its index. Returns the start position and rotation of the body.
+    pub(crate) fn add_record_body(
+        &mut self,
+        head: &[u32; BODY_WORDS],
+        colliders: &[u32],
+    ) -> Result<(Vec3, Quat), Physics3DError> {
+        let float = |word: usize| f32::from_bits(head[word]);
+        let (slot, kind, flags) = (head[BODY_SLOT], head[BODY_KIND] as u8, head[BODY_FLAGS]);
+        let posed = flags & BODY_FLAG_POSE != 0;
+        // Without the pose flag the body waits for its node at the origin, not turned.
+        let [x, y, z, qx, qy, qz] = [
+            BODY_X,
+            BODY_Y,
+            BODY_Z,
+            BODY_ROTATION_X,
+            BODY_ROTATION_Y,
+            BODY_ROTATION_Z,
+        ]
+        .map(|word| if posed { float(word) } else { 0.0 });
+        let qw = if posed { float(BODY_ROTATION_W) } else { 1.0 };
+        let mass = float(BODY_MASS);
+        let linear = float(BODY_LINEAR_DAMPING);
+        let angular = float(BODY_ANGULAR_DAMPING);
+        self.add_body(slot, x, y, z, kind, mass, linear, angular);
+        let [vx, vy, vz] = [BODY_VX, BODY_VY, BODY_VZ].map(float);
+        let [ax, ay, az] = [BODY_ANGULAR_X, BODY_ANGULAR_Y, BODY_ANGULAR_Z].map(float);
+        self.set_body_state(slot, x, y, z, qx, qy, qz, qw, vx, vy, vz, ax, ay, az);
+        self.set_gravity_scale(slot, float(BODY_GRAVITY_SCALE));
+        if flags & BODY_FLAG_CCD_SET != 0 {
+            self.set_ccd_enabled(slot, flags & BODY_FLAG_CCD_ON != 0);
+        }
+        if flags & BODY_FLAG_FIXED_ROTATION != 0 {
+            self.lock_rotations(slot, true, true, true);
+        }
+        self.set_body_solver_iterations(slot, head[BODY_SOLVER_ITERATIONS]);
+        // After `set_body_state`, which ends the wait.
+        if !posed {
+            self.pending_poses.insert(slot);
+        }
+        let handle = self.require_body(slot)?;
+        let total_mass = kind == 1 && mass > 0.0;
+        if let Some(body) = self.rigid_body_set.get_mut(handle).filter(|_| total_mass) {
+            body.user_data = TOTAL_MASS;
+        }
+        for (id, part) in colliders.as_chunks::<COLLIDER_WORDS>().0.iter().enumerate() {
+            // Checked by `check_body_records`, so no record is refused here.
+            if let Ok((shape, params)) = record_collider(part, id as u32) {
+                self.insert_collider(slot, params, shape)?;
+            }
+        }
+        // Rapier counts a body's own mass at the next step: count it now.
+        if let Some(body) = self.rigid_body_set.get_mut(handle).filter(|_| total_mass) {
+            body.recompute_mass_properties_from_colliders(&self.collider_set);
+        }
+        let turn = Quat::new(qx, qy, qz, qw);
+        Ok((Vec3::new(x, y, z), turn))
     }
 }
 
@@ -95,19 +155,25 @@ fn check_body_values(head: &[u32; BODY_WORDS]) -> Result<(), Reject> {
     check_rotation(turn.map(float))
 }
 
-/// The numbers of one collider record. A ball reads one size, a capsule two, a box three.
-fn check_record_collider(part: &[u32; COLLIDER_WORDS]) -> Result<(), Reject> {
-    let sizes: &[usize] = match part[COLLIDER_KIND] {
-        0 => &[COLLIDER_A, COLLIDER_B, COLLIDER_C],
-        1 => &[COLLIDER_A],
-        2 => &[COLLIDER_A, COLLIDER_B],
+/// The shape and the params of one collider record. A ball reads one size, a capsule two, a box
+/// three; the one-way bit is not read.
+fn record_collider(
+    part: &[u32; COLLIDER_WORDS],
+    collider_id: u32,
+) -> Result<(ColliderBuilder, ColliderParams), Reject> {
+    let float = |word: usize| f32::from_bits(part[word]);
+    let kind = part[COLLIDER_KIND];
+    let read = match kind {
+        0 => 3,
+        1 => 1,
+        2 => 2,
         _ => return Err(Reject::Value(InvalidColliderReason::UnknownShapeKind)),
     };
-    let float = |word: usize| f32::from_bits(part[word]);
-    for &word in sizes {
-        value_reject(check_collider_size(float(word)))?;
+    let [a, b, c] = [COLLIDER_A, COLLIDER_B, COLLIDER_C].map(float);
+    for &size in &[a, b, c][..read] {
+        value_reject(check_collider_size(size))?;
     }
-    value_reject(check_collider_params(&ColliderParams {
+    let params = ColliderParams {
         offset_x: float(COLLIDER_OFFSET_X),
         offset_y: float(COLLIDER_OFFSET_Y),
         offset_z: float(COLLIDER_OFFSET_Z),
@@ -116,7 +182,15 @@ fn check_record_collider(part: &[u32; COLLIDER_WORDS]) -> Result<(), Reject> {
         restitution: float(COLLIDER_RESTITUTION),
         layer_bits: part[COLLIDER_MEMBERSHIP],
         mask_bits: part[COLLIDER_FILTER],
-        collider_id: 0,
-    }))?;
-    value_reject(check_collider_density(float(COLLIDER_DENSITY)))
+        collider_id,
+    };
+    value_reject(check_collider_params(&params))?;
+    let density = float(COLLIDER_DENSITY);
+    value_reject(check_collider_density(density))?;
+    let shape = match kind {
+        0 => ColliderBuilder::cuboid(a, b, c),
+        1 => ColliderBuilder::ball(a),
+        _ => ColliderBuilder::capsule_y(b, a),
+    };
+    Ok((shape.density(density), params))
 }
