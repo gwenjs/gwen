@@ -27,7 +27,10 @@ export const HOT_FACTORY: unique symbol = Symbol("gwen.hot.factory");
 export interface RetiredSystem {
   /** Bus slots of the old scope, in registration order per hook name. */
   readonly slots: HookSlots;
-  /** True when the old scope was paused (user or scene pause). */
+  /**
+   * True when the old scope was paused on its own, by `pause()`. A cover or a sleep of its scene
+   * does not count: the replacement takes it from `owner`.
+   */
   paused: boolean;
   /** Scope id of the old install. The replacement keeps it, so its timing record stays. */
   readonly id: string | undefined;

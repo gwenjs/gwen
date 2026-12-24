@@ -42,7 +42,8 @@ export function installHotActor<Props, PublicAPI>(
     instance: ActorInstance<PublicAPI>,
   ): (() => RespawnResult) => {
     const { entityId } = instance;
-    const dormant = instance._scope.paused;
+    // Not `paused`: a covered or sleeping scene halts the scope, and the new one takes that halt.
+    const dormant = instance._scope.pausedOnItsOwn;
     const previous = _actorScopes.get(instance);
     // Child despawn reads the current engine. With two engines and none current it does nothing.
     const previousEngine = pushEngine(engine);
@@ -92,9 +93,11 @@ export function installHotActor<Props, PublicAPI>(
           entityId,
         };
         if (previous !== undefined) meta.id = previous.meta.id;
-        // Born under the old owner again: a `scene` store read by the factory finds its scene.
-        const born = () => new GwenScope(engine, meta, null, instance._scope);
-        const actorScope = previous?.owner ? previous.owner.run(born) : born();
+        // Under the old owner again: a `scene` store read by the factory finds its scene, and what
+        // `onStart` spawns is halted with it.
+        const owner = previous?.owner;
+        const owned = <T>(fn: () => T): T => (owner ? owner.run(fn) : fn());
+        const actorScope = owned(() => new GwenScope(engine, meta, null, instance._scope));
         _actorScopes.set(instance, actorScope);
         try {
           // A component the prefab gained is added; one it lost, or one already there, is left as is.
@@ -110,7 +113,9 @@ export function installHotActor<Props, PublicAPI>(
           runFactoryEnd(instance);
           // A dormant instance was started when it was spawned.
           if (!dormant) {
-            for (let i = 0; i < instance._start.length; i++) uncheckedAt(instance._start, i)();
+            owned(() => {
+              for (let i = 0; i < instance._start.length; i++) uncheckedAt(instance._start, i)();
+            });
           }
           instance._start = [];
         } catch (error) {

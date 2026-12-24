@@ -366,7 +366,7 @@ export function defineSystem<Args extends unknown[]>(
             }
             const retired = {
               slots: _scope?.handOff() ?? new Map(),
-              paused: _scope?.paused === true,
+              paused: _scope?.pausedOnItsOwn === true,
               id: _gwenScope?.meta.id,
               owner: _gwenScope?.owner ?? null,
             };
