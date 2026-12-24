@@ -252,7 +252,8 @@ export function useChildren(): ChildrenHandle {
       if (!owned.has(childId)) {
         // Silent only for a child its pool took back: listed, alive, held by no parent.
         const taken = _handles.delete(childId) && !tables.owners.has(childId);
-        if (__GWEN_DEV__ && !(taken && isAliveAfterPendingOps(engine, childId))) {
+        if (taken && isAliveAfterPendingOps(engine, childId)) return;
+        if (__GWEN_DEV__) {
           engine.logger
             .child("gwen:children")
             .warn(
