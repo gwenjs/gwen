@@ -279,6 +279,7 @@ describe("physics2d build of bodies through the real WASM", () => {
       "composables/use-capsule-collider.ts",
       "composables/use-kinematic-body.ts",
       "composables/use-sphere-collider.ts",
+      "composables/use-static-body.ts",
     ]);
   });
 });
