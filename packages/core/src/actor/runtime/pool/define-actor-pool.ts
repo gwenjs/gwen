@@ -358,7 +358,7 @@ export function createPoolRuntime<Props, PublicAPI>(
     return id;
   }
 
-  const release = createReleaseRequest(actor._plugin, pendingRelease, isActive, () => _engine);
+  const release = createReleaseRequest(pendingRelease, isActive, () => _engine);
 
   function _doRelease(id: EntityId): void {
     pendingRelease.cancel(id);
