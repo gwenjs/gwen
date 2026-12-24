@@ -44,4 +44,10 @@ describe("errors.generated ENGINE_CODES", () => {
     const byName = new Map(Object.entries(Physics2DErrorCodes));
     expect([...ENGINE_CODES]).toEqual(refs.map((name) => byName.get(name ?? "")));
   });
+
+  it("ENGINE_CODES holds both collider codes", () => {
+    const codes: readonly string[] = ENGINE_CODES;
+    expect(codes).toContain("PHYSICS2D:COLLIDER_NOT_FOUND");
+    expect(codes).toContain("PHYSICS2D:INVALID_COLLIDER");
+  });
 });
