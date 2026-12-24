@@ -145,6 +145,34 @@ await engine.advance(0.016);
 assert.equal(readBack, 7);
 ```
 
+## Find one entity
+
+`query.first()` returns the id of one entity. `query.find(test)` returns the id of the first entity whose row passes `test(chunk, row)`. Both return `undefined` when none does. `query.some(test)` returns `true` or `false`. Each call stops at the first match. A query has no order. Sleeping entities (released by an actor pool) are skipped. A structural change made in `test` applies after the search, or when the outermost loop on a query closes. Do not keep `chunk` after `test` returns.
+
+```ts run
+import assert from "node:assert/strict";
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
+const Health = defineComponent({ name: "DocsFindHealth", schema: { hp: Types.f32 } });
+const down = engine.createEntity();
+engine.addComponent(down, Health, { hp: 0 });
+
+let seen: unknown[] = [];
+await engine.use(
+  defineSystem("docs-find-one", () => {
+    const enemies = useQuery([Health]);
+    onUpdate(() => {
+      const out = enemies.find((chunk, row) => (chunk.get(Health).hp[row] ?? 0) <= 0);
+      const up = enemies.some((chunk, row) => (chunk.get(Health).hp[row] ?? 0) > 0);
+      seen = [enemies.first(), out, up];
+    });
+  })(),
+);
+await engine.startExternal();
+await engine.advance(0.016);
+assert.deepEqual(seen, [down, down, false]);
+```
+
 ## Following another entity with useComponentLookup
 
 A `Types.entity` field holds a reference to another entity: `{ index, generation }`. `useComponentLookup(def)` turns that reference into a row of `def`, with no allocation. Call it in the system factory, next to `useQuery`. Each frame, read `refs.index[row]` and `refs.generation[row]` from the chunk, pass them to `lookup.locate(index, generation)`, then read `lookup.columns`.
@@ -418,6 +446,9 @@ If a scene overlay (e.g. a pause menu) freezes the underlying scene, systems are
 | `useQuery([...defs])` | Chunk query for entities that have every component |
 | `chunk.get(Def).field[row]` | Live column for one row |
 | `chunk.entityId(row)` | Entity id (`bigint`) at that row |
+| `query.first()` | Id of one matching entity, or `undefined` |
+| `query.find(test)` | Id of the first entity that passes `test(chunk, row)`, or `undefined` |
+| `query.some(test)` | `true` when one entity passes `test(chunk, row)` |
 | `useComponentLookup(def)` | Resolve a `Types.entity` reference to a row of `def`: `locate(index, generation)` then `columns` |
 | `entity.get(def)` | Per-entity snapshot from `query.each()` |
 | `onBeforeUpdate(fn)` | Before-update frame callback |

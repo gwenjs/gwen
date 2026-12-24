@@ -101,6 +101,12 @@ describe("Query iteration — engine createLiveQuery", () => {
     SAMPLE,
   );
 
+  bench("10 000 entities, first()", () => chunkQuery.first(), SAMPLE);
+  const half: Parameters<typeof chunkQuery.find>[0] = (chunk, row) =>
+    chunk.get(Position).x[row] === 5_000;
+  bench("10 000 entities, find mid match", () => chunkQuery.find(half), SAMPLE);
+  bench("10 000 entities, some mid match", () => chunkQuery.some(half), SAMPLE);
+
   bench(
     "10 000 entities, each()",
     () => {

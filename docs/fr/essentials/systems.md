@@ -145,6 +145,34 @@ await engine.advance(0.016);
 assert.equal(readBack, 7);
 ```
 
+## Trouver une entité
+
+`query.first()` retourne l'id d'une entité. `query.find(test)` retourne l'id de la première entité dont la ligne passe `test(chunk, row)`. Les deux retournent `undefined` quand aucune ne convient. `query.some(test)` retourne `true` ou `false`. Chaque appel s'arrête à la première correspondance. Une requête n'a pas d'ordre. Les entités endormies (relâchées par un pool d'acteurs) sont sautées. Un changement structurel fait dans `test` s'applique après la recherche, ou à la fermeture de la boucle la plus extérieure sur une requête. Ne gardez pas `chunk` après le retour de `test`.
+
+```ts run
+import assert from "node:assert/strict";
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
+const Health = defineComponent({ name: "DocsFindHealth", schema: { hp: Types.f32 } });
+const down = engine.createEntity();
+engine.addComponent(down, Health, { hp: 0 });
+
+let seen: unknown[] = [];
+await engine.use(
+  defineSystem("docs-find-one", () => {
+    const enemies = useQuery([Health]);
+    onUpdate(() => {
+      const out = enemies.find((chunk, row) => (chunk.get(Health).hp[row] ?? 0) <= 0);
+      const up = enemies.some((chunk, row) => (chunk.get(Health).hp[row] ?? 0) > 0);
+      seen = [enemies.first(), out, up];
+    });
+  })(),
+);
+await engine.startExternal();
+await engine.advance(0.016);
+assert.deepEqual(seen, [down, down, false]);
+```
+
 ## Suivre une autre entité avec useComponentLookup
 
 Un champ `Types.entity` contient une référence vers une autre entité : `{ index, generation }`. `useComponentLookup(def)` transforme cette référence en une ligne de `def`, sans allocation. Appelez-le dans la fabrique du système, à côté de `useQuery`. À chaque frame, lisez `refs.index[row]` et `refs.generation[row]` dans le chunk, passez-les à `lookup.locate(index, generation)`, puis lisez `lookup.columns`.
@@ -416,6 +444,9 @@ Si une superposition de scène (ex : un menu pause) fige la scène sous-jacente,
 |---|---|
 | `defineSystem(factory)` | Déclare un système |
 | `useQuery([...defs])` | Collection live d'entités correspondant aux composants donnés |
+| `query.first()` | Id d'une entité correspondante, ou `undefined` |
+| `query.find(test)` | Id de la première entité qui passe `test(chunk, row)`, ou `undefined` |
+| `query.some(test)` | `true` quand une entité passe `test(chunk, row)` |
 | `useComponentLookup(def)` | Résout une référence `Types.entity` en une ligne de `def` : `locate(index, generation)` puis `columns` |
 | `entity.get(def)` | Lire un composant comme un objet simple |
 | `onBeforeUpdate(fn)` | Callback de frame avant la mise à jour |

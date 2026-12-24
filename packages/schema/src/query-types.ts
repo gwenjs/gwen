@@ -76,6 +76,18 @@ export interface Query<Defs extends readonly ComponentDef[]> {
   readonly count: number;
   [Symbol.iterator](): Iterator<QueryChunk<Defs>>;
   each(): LiveQuery<EntityAccessor<Defs>>;
+  /** The id of one matching entity, or `undefined`. Same rules as {@link Query.find}. */
+  first(): EntityId | undefined;
+  /**
+   * The id of the first entity whose row passes `test`, or `undefined`. A query has no order,
+   * dormant entities are skipped, and a structural change made by `test` applies when the
+   * outermost loop or search ends. Throws `CORE:QUERY_INVALID` once the query is released.
+   *
+   * @example `enemies.find((c, row) => (c.get(Health).hp[row] ?? 0) <= 0)`
+   */
+  find(test: (chunk: QueryChunk<Defs>, row: number) => boolean): EntityId | undefined;
+  /** Whether one row passes `test`. Same rules as {@link Query.find}. */
+  some(test: (chunk: QueryChunk<Defs>, row: number) => boolean): boolean;
 }
 
 /**

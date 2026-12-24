@@ -494,6 +494,7 @@ export type { Query, QueryChunk, ChunkColumns, EntityAccessor, LiveQuery } from 
  * Defines a chunk query inside a {@link defineSystem} setup callback.
  *
  * Iteration yields chunks whose rows match every supplied component.
+ * `first()`, `find(test)` and `some(test)` stop at the first matching entity.
  * `each()` yields one accessor per matching entity, with the same rules as
  * `createLiveQuery`.
  *

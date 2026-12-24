@@ -1,4 +1,3 @@
-import { GwenError } from "@gwenjs/schema";
 import type { ChunkColumns, Query, QueryChunk } from "@gwenjs/schema";
 import type { ComponentDef, EntityAccessor, LiveQuery } from "@gwenjs/schema";
 
@@ -6,7 +5,6 @@ export type { ChunkColumns, Query, QueryChunk } from "@gwenjs/schema";
 export { asChunkColumns, buildColumns, planQuery } from "./chunk-plan.js";
 export type { DefPlan } from "./chunk-plan.js";
 import { createEntityId, type EntityId } from "../types/entity.js";
-import { CoreErrorCodes } from "../errors.generated.js";
 import { rememberQueryEngine, warnPerEntityPath } from "./engine-internals.js";
 import { componentRegistryFor } from "./engine-component-registry.js";
 import { chunkLaneViews, type LaneArray, type ViewableLaneKind } from "./chunk-lanes.js";
@@ -18,6 +16,7 @@ import {
   sameLaneSlice,
   type DefPlan,
 } from "./chunk-plan.js";
+import { queryInvalid, SearchableQuery } from "./query-find.js";
 
 import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "./types/engine.js";
 import type { GwenPluginEngine } from "@gwenjs/schema";
@@ -34,16 +33,6 @@ interface QueryBridge {
 interface ChunkLoop {
   enter(): void;
   leave(): void;
-}
-
-const INVALID = "Query is invalid.";
-
-function queryInvalid(composable?: string): GwenError {
-  return new GwenError(
-    CoreErrorCodes.QUERY_INVALID,
-    INVALID,
-    composable === undefined ? {} : { composable },
-  );
 }
 
 const releases = new WeakMap<object, () => void>();
@@ -386,13 +375,14 @@ class ChunkIter<C extends readonly ComponentDef[]> implements Iterator<QueryChun
   }
 }
 
-class ChunkQuery<C extends readonly ComponentDef[]> implements Query<C> {
-  released = false;
+class ChunkQuery<C extends readonly ComponentDef[]> extends SearchableQuery<C> implements Query<C> {
   private handle: number | null = null;
   private readonly plans: readonly DefPlan[];
   private readonly kinds: readonly ViewableLaneKind[];
   private readonly components: C;
   private readonly primary: ChunkIter<C>;
+  /** Iterators of the loops opened while `primary` runs. An idle one is reused. */
+  private readonly nested: ChunkIter<C>[] = [];
   private tablePtr = 0;
 
   constructor(
@@ -402,6 +392,7 @@ class ChunkQuery<C extends readonly ComponentDef[]> implements Query<C> {
     private readonly readEach: () => LiveQuery<EntityAccessor<C>>,
     private readonly loop: ChunkLoop,
   ) {
+    super();
     this.components = components;
     const planned = planQuery(components);
     this.plans = planned.plans;
@@ -416,7 +407,7 @@ class ChunkQuery<C extends readonly ComponentDef[]> implements Query<C> {
       }
       this.handle = bridge.registerQuery(ids);
     }
-    this.primary = new ChunkIter(this, new ChunkCursor(this, this.plans, components));
+    this.primary = this.createIter();
     rememberQueryEngine(this, engine);
   }
 
@@ -444,13 +435,20 @@ class ChunkQuery<C extends readonly ComponentDef[]> implements Query<C> {
 
   [Symbol.iterator](): Iterator<QueryChunk<C>> {
     if (this.released) throw queryInvalid("useQuery");
-    if (this.primary.isRunning) {
-      const nested = new ChunkIter(this, new ChunkCursor(this, this.plans, this.components));
-      nested.reset();
-      return nested;
-    }
-    this.primary.reset();
-    return this.primary;
+    const iter = this.primary.isRunning ? this.idleNested() : this.primary;
+    iter.reset();
+    return iter;
+  }
+
+  private idleNested(): ChunkIter<C> {
+    for (const iter of this.nested) if (!iter.isRunning) return iter;
+    const created = this.createIter();
+    this.nested.push(created);
+    return created;
+  }
+
+  private createIter(): ChunkIter<C> {
+    return new ChunkIter(this, new ChunkCursor(this, this.plans, this.components));
   }
 
   release(): void {

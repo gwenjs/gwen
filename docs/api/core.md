@@ -399,7 +399,7 @@ Iteration skips dormant pooled entities (released by an actor pool and not yet a
 |---|---|---|
 | components | `ComponentDef[]` | Components to query for |
 
-**Returns:** `Query` — an iterable of chunks. `each()` returns the matching entities.
+**Returns:** `Query` — an iterable of chunks. `first()`, `find(test)` and `some(test)` stop at the first matching entity (see [Find one entity](/essentials/systems#find-one-entity)). `each()` returns the matching entities.
 
 **Example:**
 ```ts check
