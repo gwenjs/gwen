@@ -83,9 +83,8 @@ export const IntroSystem = defineSystem(() => {
 Each step type:
 - `{ tween: TweenHandle, from: T, to: T }` — plays the tween and advances when complete
 - `{ wait: number }` — waits `wait` seconds; `{ wait: 0 }` waits for the next update
-- `() => void` — a function step, called with no argument
 
-Nothing starts before `play()`. `play()` restarts from the first step and `reset()` stops, also from a step or `onComplete`. `pause()` stops too: there is no resume. A step that calls `play()` with no wait or tween before it restarts on the next update. A step that throws stops the sequence.
+A step may also be a function, called with no argument. Nothing starts before `play()`. `play()` restarts from the first step and `reset()` stops, also from a step or `onComplete`. `pause()` stops too: there is no resume. A step that calls `play()` with no wait or tween before it restarts on the next update. A step that throws stops the sequence.
 
 ### Sequence API
 

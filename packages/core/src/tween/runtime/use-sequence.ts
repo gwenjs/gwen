@@ -19,7 +19,8 @@ import type { SequenceHandle, SequenceStep, TweenHandle } from "./tween-types";
 // ── useSequence ────────────────────────────────────────────────────────────
 
 /**
- * Creates a {@link SequenceHandle} that runs tween animations, timed waits and functions in order.
+ * Creates a {@link SequenceHandle} that plays a series of tween animations
+ * and/or timed waits in order, with function steps.
  *
  * Must be called inside an active engine context (inside `defineSystem()`,
  * `defineActor()`, or `engine.run()`) because it allocates tween slots from
@@ -37,11 +38,10 @@ import type { SequenceHandle, SequenceStep, TweenHandle } from "./tween-types";
  *   which clears any previously registered `onComplete` callbacks on the tween
  *   handle.** Register `onComplete` on the sequence itself (via
  *   `sequence.onComplete()`), not on individual tween handles.
- * - Nothing starts before `play()`. `play()` restarts from step 0, `pause()` and `reset()`
- *   stop: there is no resume.
- * - A step may call `play()`, `pause()` or `reset()` on its own sequence. A `play()` with no
- *   wait or tween before it runs on the next update.
- * - A step that throws stops the sequence.
+ * - Calling `play()` while the sequence is already running restarts it from
+ *   step 0.
+ * - A step may call `play()`, `pause()` or `reset()`; one that throws stops the sequence. A
+ *   `play()` with no wait or tween before it runs on the next update. There is no resume.
  * - Each `{ wait }` step claims one pool slot for its duration and releases it
  *   when complete, so no slots are held between steps.
  * - A sequence made in an actor factory ends with its actor: `play()` then does nothing. It is
@@ -97,6 +97,15 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
   /** Registered completion callbacks — fired once when all steps finish. */
   const _completeCbs: Array<() => void> = [];
 
+  /** Leave the current run: what it started moves nothing on, and its wait slot is free. */
+  function _leave(): void {
+    _turn++;
+    if (_activeWaitSlot) {
+      manager.release(_activeWaitSlot);
+      _activeWaitSlot = null;
+    }
+  }
+
   // ── Step runner ─────────────────────────────────────────────────────────────
 
   /** Run from `index`, as `play()` or a finished step asks. A step that throws stops the run. */
@@ -106,7 +115,7 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
     try {
       _runStep(index);
     } catch (error) {
-      handle.pause();
+      _leave();
       throw error;
     } finally {
       _instant = outer;
@@ -124,7 +133,7 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
    * For `{ wait }` steps a temporary pool slot is claimed just-in-time and
    * released as soon as the wait completes, keeping pool pressure minimal.
    *
-   * @param index - Zero-based index of the step to run, `-1` for a restart left to the next update.
+   * @param index - Zero-based index of the step to run.
    */
   function _runStep(index: number): void {
     // All steps have finished.
@@ -136,7 +145,7 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
     }
 
     _currentStep = index;
-    const step: SequenceStep = index < 0 ? { wait: 0 } : uncheckedAt(steps, index);
+    const step: SequenceStep = index < 0 ? { wait: 0 } : uncheckedAt(steps, index); // -1: restart
     const turn = _turn;
 
     if (typeof step === "function") {
@@ -199,35 +208,32 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
       if (_ended) return;
       // A restart that took no time waits for the next update: no recursion.
       const later = _instant;
-      handle.pause();
+      _leave(); // No tween is paused: a finished run may leave it to another owner.
       _run(later ? -1 : 0);
     },
 
     /**
-     * Stop at the current step. There is no resume.
+     * Pause the currently executing tween or wait step.
      *
-     * The active tween step (if any) is paused on its handle, and the slot of an
-     * active wait step goes back to the pool.
+     * There is no resume. The active tween step (if any) is paused on its handle,
+     * and the slot of an active wait step goes back to the pool.
      *
      * @since 1.0.0
      */
     pause(): void {
-      _turn++;
+      _leave();
       const step = steps[_currentStep];
       if (step !== undefined && "tween" in step) {
         step.tween.pause();
-      }
-      if (_activeWaitSlot) {
-        manager.release(_activeWaitSlot);
-        _activeWaitSlot = null;
       }
     },
 
     /**
      * Reset the sequence to step 0 without starting playback.
      *
-     * Stops as `pause()` does, and resets the active tween step (if any) back to
-     * its initial state.
+     * Also resets the active tween step (if any) back to its initial state.
+     * If a wait step is active, it is paused and its slot is released back to
+     * the pool.
      *
      * @since 1.0.0
      */

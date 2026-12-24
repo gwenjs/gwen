@@ -83,9 +83,8 @@ export const IntroSystem = defineSystem(() => {
 Types d'étapes :
 - `{ tween: TweenHandle, from: T, to: T }` — joue le tween et avance à la fin
 - `{ wait: number }` — attend `wait` secondes ; `{ wait: 0 }` attend la mise à jour suivante
-- `() => void` — une étape fonction, appelée sans argument
 
-Rien ne démarre avant `play()`. `play()` relance depuis la première étape et `reset()` arrête, aussi depuis une étape ou `onComplete`. `pause()` arrête aussi : il n'y a pas de reprise. Une étape qui appelle `play()` sans attente ni tween avant elle relance à la mise à jour suivante. Une étape qui lève une erreur arrête la séquence.
+Une étape peut aussi être une fonction, appelée sans argument. Rien ne démarre avant `play()`. `play()` relance depuis la première étape et `reset()` arrête, aussi depuis une étape ou `onComplete`. `pause()` arrête aussi : il n'y a pas de reprise. Une étape qui appelle `play()` sans attente ni tween avant elle relance à la mise à jour suivante. Une étape qui lève une erreur arrête la séquence.
 
 ### API de séquence
 
