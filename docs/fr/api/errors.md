@@ -112,6 +112,8 @@ Cause. L'appel est hors de `defineSystem()` ou `defineActor()`. Fix. Capturez la
 
 Cause. L'appel est hors de `defineScene()`. Fix. Capturez la poignée dans la fabrique, puis utilisez-la comme closure après `await`.
 
+Après un `await` dans une fonction d'aide appelée depuis `onEnter`, la fonction d'aide, ou un acteur qu'elle spawne, a perdu la scène : `useStore` d'un store de scène peut lever ce code. Écrivez l'`await` dans `onEnter`, ou gardez la fonction d'aide : dans la factory, écrivez la fonction async directement dans `withAsyncContext(...)`. Voir [contextes asynchrones](/fr/advanced/async-context).
+
 ### CORE:OUTSIDE_LAYOUT_CONTEXT {#core-outside-layout-context}
 
 Cause. L'appel est hors de `defineLayout()`. Fix. Capturez la poignée dans la fabrique, puis utilisez-la comme closure après `await`.
