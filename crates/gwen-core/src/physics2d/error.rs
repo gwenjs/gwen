@@ -240,7 +240,7 @@ impl fmt::Display for Physics2DError {
                     BodyRecordReject::Cut => "the record is cut by the end of the buffer",
                     BodyRecordReject::Value(reason) => {
                         collider = Self::InvalidCollider { reason }.to_string();
-                        collider.trim_start_matches("collider refused: ")
+                        collider.strip_prefix("collider refused: ").unwrap_or(&collider)
                     }
                 };
                 write!(f, "body record {index}: {text}")
