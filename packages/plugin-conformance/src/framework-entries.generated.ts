@@ -1065,6 +1065,7 @@ export const FRAMEWORK_PROVIDES_KEYS: Readonly<Record<string, string>> = {
   physics2d: "@gwenjs/physics2d",
   physics3d: "@gwenjs/physics3d",
   saveStorage: "@gwenjs/schema",
+  "saveStorage:default": "@gwenjs/schema",
   "scene:registrar": "@gwenjs/core",
   scenes: "@gwenjs/schema",
   screenService: "@gwenjs/schema",

@@ -4,6 +4,9 @@
  * Registered automatically by the bootstrap, after the render host (`gwen:viewports`).
  * Can also be installed manually via `engine.use(ScreenPlugin())`.
  *
+ * Where `indexedDB` exists, it also provides `saveStorage:default`, the storage `useSave` takes
+ * when the game gives no `saveStorage`. A build with no `useSave` leaves it out.
+ *
  * @example Zero-config browser usage (registered automatically)
  * ```ts
  * // gwen.config.ts — nothing needed, ScreenPlugin auto-detects ResizeObserver
@@ -31,6 +34,8 @@ import type { ScreenSizeProvider } from "./screen-size-providers.js";
 import { ScreenErrorCodes } from "./screen-errors.js";
 import { ScreenServiceImpl } from "./screen-service.js";
 import { LayerManager } from "./layer-manager.js";
+import { indexedDbStorage } from "./indexed-db-storage.js";
+import { SAVE_STORAGE } from "./save-feature.js";
 
 /** Options accepted by `ScreenPlugin`. */
 export interface ScreenPluginOptions {
@@ -44,8 +49,16 @@ export interface ScreenPluginOptions {
   sizeProvider?: ScreenSizeProvider;
 }
 
-const screenPluginDeclaration: GwenPluginDeclaration<ScreenPluginOptions, "screenService"> = {
-  provides: ["screenService"],
+type ScreenServiceKey = "screenService" | "saveStorage:default";
+
+const screenPluginDeclaration: GwenPluginDeclaration<ScreenPluginOptions, ScreenServiceKey> = {
+  // Chosen on the flag first: a build without the feature keeps the plain array.
+  provides: SAVE_STORAGE
+    ? () =>
+        typeof indexedDB === "undefined"
+          ? ["screenService"]
+          : ["screenService", "saveStorage:default"]
+    : ["screenService"],
   options: { defaults: {} },
 };
 
@@ -67,6 +80,9 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
     const viewports = engine.inject("viewportManager");
     const service = new ScreenServiceImpl(log, viewports);
     engine.provide("screenService", service);
+    if (SAVE_STORAGE && typeof indexedDB !== "undefined") {
+      engine.provide("saveStorage:default", indexedDbStorage());
+    }
 
     // Resolved at `engine:init`, so a plugin installed after this one can still provide the service.
     let sizeProvider: ScreenSizeProvider | undefined;

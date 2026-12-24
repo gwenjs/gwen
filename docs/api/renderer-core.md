@@ -404,7 +404,7 @@ The `screenService` host. `devicePixelRatio` is `1` before any `setContainerSize
 
 ### `indexedDbStorage()`
 
-Returns a [`SaveStorage`](/api/schema#savestorage) that keeps one text per slot in the browser's IndexedDB. A plugin provides it as the `saveStorage` service:
+Returns a [`SaveStorage`](/api/schema#savestorage) that keeps one text per slot in the browser's IndexedDB. `useSave` uses one by itself in a browser, with no plugin. A plugin of yours provides `saveStorage`:
 
 ```ts check
 import { definePlugin } from '@gwenjs/kit/plugin'

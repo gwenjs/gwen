@@ -21,10 +21,13 @@ afterEach(() => {
 
 const AUDIO_FLAG = "__GWEN_AUDIO_TIMESCALE__";
 
-/** The list of `app.features`. The first assertion fails on an app that has no `features`. */
+/**
+ * The list of `app.features`, without the entries of the default modules. The first assertion fails
+ * on an app that has no `features`.
+ */
 function listOf(app: GwenApp) {
   expect(app).toHaveProperty("features");
-  return app.features.list();
+  return app.features.list().filter((entry) => entry.module !== "@gwenjs/renderer-core");
 }
 
 /**
@@ -127,14 +130,27 @@ describe("module features", () => {
     ]);
   });
 
-  it("M1 zero features: list is empty before and after setup", async () => {
+  it("M1 zero features: a default app lists saveStorage only", async () => {
     const app = new GwenApp();
-    expect(listOf(app)).toStrictEqual([]);
+    expect(app.features.list()).toStrictEqual([]);
     const error = await setupOn(app, [
       defineGwenModule({ meta: { name: "@acme/plain" }, setup() {} }),
     ]);
     expect(error).toBeUndefined();
-    expect(listOf(app)).toStrictEqual([]);
+    expect(app.features.list()).toStrictEqual([
+      {
+        name: "saveStorage",
+        module: "@gwenjs/renderer-core",
+        required: false,
+        flag: "__GWEN_SAVE_STORAGE__",
+        uses: [
+          { import: "useSave", from: "@gwenjs/core/store", what: "`useSave`" },
+          { import: "useSave", from: "#gwen/store", what: "`useSave`" },
+        ],
+        with: [],
+        packages: ["@gwenjs/core"],
+      },
+    ]);
   });
 
   it("M2 useFeature gives one required entry, none when unset, same list twice", async () => {

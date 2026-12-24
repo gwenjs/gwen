@@ -71,7 +71,9 @@ Only the stores you list. The world, entities and components are not saved. A st
 
 ## Where the text goes
 
-A plugin provides the `saveStorage` service. Without it, each method rejects. In a browser, [`indexedDbStorage()`](/api/renderer-core#indexeddbstorage) makes one:
+In a browser there is nothing to set up: with no storage of yours, the text goes to IndexedDB. Each method rejects only with no `indexedDB` (Node, a server) and no storage of the game. Two games on one web origin share that database: they need two slot names.
+
+To keep the text elsewhere, a plugin provides the `saveStorage` service. It wins, wherever the plugin is in the list. Here is one, with [`indexedDbStorage()`](/api/renderer-core#indexeddbstorage):
 
 ```ts check
 import { definePlugin } from "@gwenjs/kit/plugin";

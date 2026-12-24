@@ -63,6 +63,10 @@ function counted() {
   return { module, setups: () => count };
 }
 
+/** The list of `app.features`, without the entries of the default modules. */
+const listOf = (app: GwenApp) =>
+  app.features.list().filter((entry) => entry.module !== "@gwenjs/renderer-core");
+
 interface Run {
   app: GwenApp;
   caught: unknown;
@@ -108,7 +112,7 @@ describe("provider module features", () => {
   it("a module that extends cameraRealClock builds without camera-core in modules", async () => {
     const { app, caught } = await run([extender]);
     expect(caught).toBeUndefined();
-    expect(app.features.list()).toStrictEqual([EXTENDER_ENTRY, CAMERA_CORE_ENTRY]);
+    expect(listOf(app)).toStrictEqual([EXTENDER_ENTRY, CAMERA_CORE_ENTRY]);
   });
 
   it("the provider module setup does not run: one camera-core declaration, no useXRCamera", async () => {
@@ -130,7 +134,7 @@ describe("provider module features", () => {
   it("an extender with a features function builds without camera-core in modules", async () => {
     const { app, caught } = await run([extenderFn]);
     expect(caught).toBeUndefined();
-    expect(app.features.list()).toStrictEqual([EXTENDER_ENTRY, CAMERA_CORE_ENTRY]);
+    expect(listOf(app)).toStrictEqual([EXTENDER_ENTRY, CAMERA_CORE_ENTRY]);
   });
 
   it("camera-core in modules and an extender give one flagged entry and one setup", async () => {
@@ -141,9 +145,9 @@ describe("provider module features", () => {
     const { app, caught } = await run([module, extender]);
     expect(caught).toBeUndefined();
     // The user's module gives the same entry as the provider row, not a second one.
-    expect(app.features.list()).toStrictEqual(alone.app.features.list().reverse());
+    expect(listOf(app)).toStrictEqual(listOf(alone.app).reverse());
     // Order of `modules`: camera-core first (a plugin that requires it may not come before it).
-    expect(app.features.list()).toStrictEqual([CAMERA_CORE_ENTRY, EXTENDER_ENTRY]);
+    expect(listOf(app)).toStrictEqual([CAMERA_CORE_ENTRY, EXTENDER_ENTRY]);
     expect(setups()).toBe(1);
     const sources = app.pluginDeclarations.map((declaration) => declaration.src);
     expect(sources.filter((src) => src === "@gwenjs/camera-core")).toHaveLength(1);
