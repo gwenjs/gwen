@@ -134,9 +134,11 @@ Ajoutez l'appel `onExit` explicite pour faire taire l'avertissement et rendre l'
 | `spawnOnce(props?)` | Générer seulement s'aucune instance vivante n'existe |
 | `despawn(id)` | Supprimer une instance spécifique |
 | `despawnAll()` | Supprimer toutes les instances vivantes |
-| `count()` | Nombre d'instances vivantes |
-| `get()` | API publique de la première instance vivante (`undefined` si aucune) |
-| `getAll()` | API publique de toutes les instances vivantes |
+| `count()` | Nombre d'instances éveillées |
+| `get()` | API publique de la première instance éveillée (`undefined` si aucune) |
+| `getAll()` | API publique de toutes les instances éveillées |
+
+Un acteur de pool endormi est ignoré : de la fin de la frame de son `release()` jusqu'à ce qu'`acquire()` le réveille, `count()`, `get()`, `getAll()`, `for...of` et les méthodes publiques de la poignée ne le voient pas.
 
 `engine.destroyEntity(id)` sur l'entité d'un acteur fait ce que fait `despawn(id)`, et retourne `true`.
 
@@ -783,9 +785,9 @@ Le plugin Vite instrumente automatiquement les `await` dans les callbacks `onEnt
 | `handle.spawnOnce(props?)` | Générer un singleton (sans effet si déjà vivant) |
 | `handle.despawn(id)` | Despawner une instance spécifique |
 | `handle.despawnAll()` | Despawner toutes les instances vivantes |
-| `handle.count()` | Nombre d'instances vivantes |
-| `handle.get()` | API publique de la première instance vivante |
-| `handle.getAll()` | API publique de toutes les instances vivantes |
+| `handle.count()` | Nombre d'instances éveillées |
+| `handle.get()` | API publique de la première instance éveillée |
+| `handle.getAll()` | API publique de toutes les instances éveillées |
 | `useEntityId()` | ID stable `bigint` pour cette instance (temps de setup) |
 | `useComponent(def)` | Proxy réactif du composant — lire/écrire des champs, `$set` pour lot |
 | `useTransform()` | Handle de transform spatiale |

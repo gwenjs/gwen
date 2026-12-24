@@ -43,6 +43,7 @@ Un pool maintient un nombre fixe d'entités en vie. Quand on en "despawn" une, e
 **dormante** au lieu d'être détruite. Le prochain appel à `acquire()` réutilise un slot dormant.
 Après préchauffage, cette réutilisation garde l'entité. Ce qu'une réutilisation alloue par acteur dépend de votre code : voir [Données de spawn sans déchet](#donnees-de-spawn-sans-dechet). Un acteur réutilisé ne se rend jamais depuis sa pose précédente : la réutilisation aligne l'historique de son propre nœud de transform sur la pose que `onReset` fixe. `onReset` lit la nouvelle pose : celle de `set.at`, sous l'emplacement de cet `acquire()`. L'échelle locale 2D revient à 1, ou à celle de l'emplacement : une échelle posée dans la factory doit être posée de nouveau dans `onReset`.
 `useQuery` ignore les entités dormantes du pool.
+`useActor()` ne voit que les acteurs en cours d'utilisation : son `count()`, son `get()`, son `getAll()`, `for...of` et ses méthodes publiques ignorent un acteur dormant.
 `isEntityDormant(engine, id)` de `@gwenjs/core` indique si une entité est dormante. Elle passe
 à `true` à la fin de la frame du `release()`. Un acteur de pool a besoin d'au moins un
 composant pour que le pool le marque dormant. Un build dev journalise
