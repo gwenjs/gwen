@@ -7,16 +7,19 @@
  * Each server gets a fresh `server-XXXXXX` folder from `mkdtempSync`, unique whatever the vitest pool
  * (processes or threads) and whatever the number of servers, and the cache sits in its `.vite`
  * subfolder, as Vite's own does. The run's cache root is removed by tests/vite-cache-root.setup.ts.
+ * The server's `close()` also waits for the dependency optimizer, see `closesAfterOptimizer`.
  */
 
-import { mkdtempSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdtempSync, readdirSync } from "node:fs";
+import { basename, join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import {
   build as buildWithVite,
   createServer as createViteServer,
   resolveConfig as resolveViteConfig,
   type InlineConfig,
   type Plugin,
+  type Rolldown,
   type ViteDevServer,
 } from "vite";
 import { inject } from "vitest";
@@ -33,9 +36,85 @@ function withLoopbackHost(config: InlineConfig): InlineConfig {
   return { ...config, server: server === undefined ? { host } : { ...server, host } };
 }
 
+/** The folders an optimizer run writes in, and the old `deps` that a commit is removing. */
+function tempFolders(cacheDir: string): string[] {
+  if (!existsSync(cacheDir)) return [];
+  return readdirSync(cacheDir).filter((name) => name.startsWith("deps") && name.includes("_temp_"));
+}
+
+/**
+ * Vite's `close()` removes `deps_temp_*` even while rolldown writes in it: an unhandled ENOENT, or
+ * the folder made again after `close()` resolved. This `close` first waits for the dependency scan,
+ * then until no temp folder is still to be written, and only then calls Vite's.
+ * A plugin, because `server.restart()` puts the `close` of a new Vite server on the same object.
+ */
+function closesAfterOptimizer(): Plugin {
+  let building = 0;
+  /** Temp folders whose build has reached `generateBundle`. */
+  const generated = new Set<string>();
+  /** Temp folders of a scan that found no dependency: nothing is ever built in them. */
+  const unused = new Set<string>();
+  const builds: Rolldown.Plugin = {
+    name: "test:optimizer-builds",
+    buildStart() {
+      building += 1;
+    },
+    generateBundle({ dir }) {
+      if (dir !== undefined) generated.add(basename(dir));
+    },
+    // After the caller's own `closeBundle`, so a finished build means theirs have run.
+    closeBundle: {
+      order: "post",
+      handler() {
+        building -= 1;
+      },
+    },
+  };
+  const writing = (cacheDir: string): boolean =>
+    tempFolders(cacheDir).some(
+      (folder) => !unused.has(folder) && (building > 0 || !generated.has(folder)),
+    );
+  return {
+    name: "test:close-after-optimizer",
+    configEnvironment: () => ({ optimizeDeps: { rolldownOptions: { plugins: [builds] } } }),
+    configureServer(server) {
+      for (const [name, { depsOptimizer }] of Object.entries(server.environments)) {
+        if (depsOptimizer === undefined) continue;
+        const prefix = name === "client" ? "deps_temp_" : `deps_${name}_temp_`;
+        const init = depsOptimizer.init;
+        depsOptimizer.init = async () => {
+          await init();
+          // Runs right after the scan has started its run: the metadata is what that run builds.
+          void depsOptimizer.scanProcessing?.then(() => {
+            const { discovered, optimized } = depsOptimizer.metadata;
+            if (Object.keys(discovered).length + Object.keys(optimized).length > 0) return;
+            for (const folder of tempFolders(server.config.cacheDir)) {
+              if (folder.startsWith(prefix)) unused.add(folder);
+            }
+          });
+        };
+      }
+      const close = server.close.bind(server);
+      server.close = async () => {
+        for (;;) {
+          const environments = Object.values(server.environments);
+          await Promise.all(environments.map((each) => each.depsOptimizer?.scanProcessing));
+          if (!writing(server.config.cacheDir)) break;
+          await setTimeout(2);
+        }
+        await close();
+      };
+    },
+  };
+}
+
 export function createServer(config: InlineConfig): Promise<ViteDevServer> {
   const cacheDir = join(mkdtempSync(join(inject("viteCacheRoot"), "server-")), ".vite");
-  return createViteServer({ ...withLoopbackHost(config), cacheDir: config.cacheDir ?? cacheDir });
+  return createViteServer({
+    ...withLoopbackHost(config),
+    cacheDir: config.cacheDir ?? cacheDir,
+    plugins: [...(config.plugins ?? []), closesAfterOptimizer()],
+  });
 }
 
 type ResolveArgs = Parameters<typeof resolveViteConfig>;
