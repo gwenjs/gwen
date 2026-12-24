@@ -1,5 +1,3 @@
-/** The `@gwenjs/core/store` entry: its `exports` key, its two names, their auto-imports. */
-
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -28,14 +26,12 @@ describe("store entry", () => {
     const viaAlias = await loadModule("#gwen/store");
     for (const name of ["defineStore", "useStore"]) {
       expect(typeof viaPackage[name], name).toBe("function");
-      // One function, whichever id reaches it.
       expect(viaAlias[name]).toBe(viaPackage[name]);
     }
   });
 
   it("the scene module auto-imports the store", async () => {
     const stored: AutoImport[] = [];
-    // A kit that stores the auto-imports, as in `composable-surface.test.ts`.
     const kit = { options: {}, addAutoImports: (rows: AutoImport[]) => stored.push(...rows) };
     if (!isKit(kit)) return expect.fail("no kit");
     await sceneModule.setup({}, kit);
