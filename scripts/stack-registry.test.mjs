@@ -34,6 +34,7 @@ import {
   git,
   initRepo,
   pingOutcome,
+  processState,
   waitForDeadProcess,
   writeWorkspace,
 } from "./stack/test-support.mjs";
@@ -746,12 +747,15 @@ function threadIds(pid) {
 
 test(
   "a killed server with slow threads refuses the first ping once the wait returns",
-  { skip: process.platform === "linux" ? false : "needs /proc, chrt and taskset: Linux only" },
+  { skip: process.platform === "linux" ? false : "needs /proc and taskset: Linux only" },
   async () => {
     const port = await freeLoopbackPort();
     const child = await spawnListener(port);
-    /** @type {import("node:child_process").ChildProcess | undefined} */
-    let busy;
+    /** @type {import("node:child_process").ChildProcess[]} */
+    const loops = [];
+    const release = () => {
+      for (const loop of loops) loop.kill("SIGKILL");
+    };
     try {
       const pid = child.pid ?? assert.fail("the stand-in registry has no pid");
       const others = threadIds(pid).filter((tid) => tid !== String(pid));
@@ -760,28 +764,43 @@ test(
         readFileSync("/proc/self/status", "utf8"),
       );
       const cpu = allowed?.[1] ?? assert.fail("no allowed CPU in /proc/self/status");
-      const loop = spawn("taskset", ["-c", cpu, "sh", "-c", "echo busy; while :; do :; done"], {
-        stdio: ["ignore", "pipe", "ignore"],
+      const started = Array.from({ length: 16 }, () => {
+        const loop = spawn("taskset", ["-c", cpu, "sh", "-c", "echo busy; while :; do :; done"], {
+          stdio: ["ignore", "pipe", "ignore"],
+        });
+        loops.push(loop);
+        return new Promise((resolve, reject) => {
+          loop.once("error", reject);
+          loop.stdout.once("data", resolve);
+        });
       });
-      busy = loop;
-      await new Promise((resolve, reject) => {
-        loop.once("error", reject);
-        loop.stdout.once("data", resolve);
-      });
-      // Idle priority on the busy CPU: the other threads end long after the main one.
+      await Promise.all(started);
+      // One CPU shared with 16 busy loops: the other threads end long after the main one.
       for (const tid of others) {
-        assert.equal(spawnSync("chrt", ["-i", "-p", "0", tid]).status, 0, `chrt ${tid}`);
         assert.equal(spawnSync("taskset", ["-pc", cpu, tid]).status, 0, `taskset ${tid}`);
       }
       child.kill("SIGKILL");
-      waitForDeadProcess(pid);
+      /** @type {string[]} */
+      const states = [];
+      /** @param {string} state */
+      const hasLiveThreads = (state) => state.startsWith("Z") && state.includes("l");
+      /** @type {typeof processState} */
+      const readState = (id) => {
+        // Released on the read after `Zl`, not on it: a wait that returns at `Zl` keeps the loops.
+        if (states.some(hasLiveThreads)) release();
+        const state = processState(id);
+        states.push(state);
+        return state;
+      };
+      waitForDeadProcess(pid, { readState });
       assert.deepEqual(
         threadIds(pid).filter((tid) => tid !== String(pid)),
         [],
       );
       await assertPingRefused(`http://127.0.0.1:${port}/`);
+      assert.ok(states.some(hasLiveThreads), `no Zl state was read: ${states.join(" ")}`);
     } finally {
-      busy?.kill("SIGKILL");
+      release();
       child.kill("SIGKILL");
     }
   },
