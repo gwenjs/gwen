@@ -30,7 +30,13 @@ import {
   withRegistry,
   withRepoCheckout,
 } from "./stack/registry.mjs";
-import { git, initRepo, pingOutcome, writeWorkspace } from "./stack/test-support.mjs";
+import {
+  git,
+  initRepo,
+  pingOutcome,
+  waitForDeadProcess,
+  writeWorkspace,
+} from "./stack/test-support.mjs";
 import { STAND_IN } from "./stack-registry-stand-in.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -647,9 +653,11 @@ function freeLoopbackPort() {
   });
 }
 
-test("the refused-registry check does not reuse a socket the dead server left in the pool", async () => {
-  const port = await freeLoopbackPort();
-  const url = `http://127.0.0.1:${port}/`;
+/**
+ * A stand-in registry in its own process, once it listens on `port`. The caller kills it.
+ * @param {number} port
+ */
+async function spawnListener(port) {
   const child = spawn(
     process.execPath,
     [
@@ -658,39 +666,126 @@ test("the refused-registry check does not reuse a socket the dead server left in
     ],
     { stdio: ["ignore", "pipe", "ignore"] },
   );
+  await new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("exit", () => reject(new Error("the stand-in registry exited before it listened")));
+    child.stdout.once("data", resolve);
+  });
+  return child;
+}
+
+test("the refused-registry check does not reuse a socket the dead server left in the pool", async () => {
+  const port = await freeLoopbackPort();
+  const url = `http://127.0.0.1:${port}/`;
+  const child = await spawnListener(port);
   try {
-    await new Promise((resolve, reject) => {
-      child.once("error", reject);
-      child.once("exit", () =>
-        reject(new Error("the stand-in registry exited before it listened")),
-      );
-      child.stdout.once("data", resolve);
-    });
     for (let ping = 0; ping < 2; ping += 1) {
       const response = await fetch(registryPath(url, "-/ping"));
       assert.equal(await response.text(), "{}");
     }
     child.kill("SIGKILL");
-    // Block the loop until the child is a zombie: its FIN is queued and this process has not read it,
+    // Block the loop until the child is dead: its FIN is queued and this process has not read it,
     // as when the event loop was busy at the moment the server died.
-    const deadline = Date.now() + 5000;
-    let state = "alive";
-    while (Date.now() < deadline) {
-      state = spawnSync("ps", ["-o", "stat=", "-p", String(child.pid)], {
-        encoding: "utf8",
-      }).stdout.trim();
-      if (state === "" || state.startsWith("Z")) break;
-    }
-    assert.ok(
-      state === "" || state.startsWith("Z"),
-      `the stand-in registry is still alive: ${state}`,
-    );
+    waitForDeadProcess(child.pid);
     await assertPingRefused(url);
     await assertPingRefused(url);
   } finally {
     child.kill("SIGKILL");
   }
 });
+
+/**
+ * @param {string[]} states
+ * @returns {{ readState: () => string, reads: () => number }}
+ */
+function scriptedStates(states) {
+  let reads = 0;
+  return {
+    reads: () => reads,
+    readState: () => {
+      const state = states[reads] ?? assert.fail("read past the scripted states");
+      reads += 1;
+      return state;
+    },
+  };
+}
+
+test("waitForDeadProcess returns only when the process is gone or a zombie with no other thread", () => {
+  const ending = scriptedStates(["Sl", "Zl", "Zl", "Z"]);
+  const gone = scriptedStates([""]);
+  assert.deepEqual(
+    {
+      ending: [waitForDeadProcess(1, { readState: ending.readState }), ending.reads()],
+      gone: [waitForDeadProcess(1, { readState: gone.readState }), gone.reads()],
+    },
+    { ending: [undefined, 4], gone: [undefined, 1] },
+  );
+});
+
+test("waitForDeadProcess fails with the state of a process still not dead at the limit", () => {
+  // The clock after each read: just under the limit, at the limit, then far past it.
+  const times = [4999, 5000];
+  let time = 0;
+  let reads = 0;
+  const readState = () => {
+    time = times[reads] ?? time + 5000;
+    reads += 1;
+    return "Zl";
+  };
+  assert.throws(() => waitForDeadProcess(1, { readState, now: () => time }), /still alive: Zl$/);
+  assert.equal(reads, 2);
+});
+
+/**
+ * @param {number} pid
+ * @returns {string[]} the thread ids of `pid`, none once it is reaped
+ */
+function threadIds(pid) {
+  return existsSync(`/proc/${pid}/task`) ? readdirSync(`/proc/${pid}/task`) : [];
+}
+
+test(
+  "a killed server with slow threads refuses the first ping once the wait returns",
+  { skip: process.platform === "linux" ? false : "needs /proc, chrt and taskset: Linux only" },
+  async () => {
+    const port = await freeLoopbackPort();
+    const child = await spawnListener(port);
+    /** @type {import("node:child_process").ChildProcess | undefined} */
+    let busy;
+    try {
+      const pid = child.pid ?? assert.fail("the stand-in registry has no pid");
+      const others = threadIds(pid).filter((tid) => tid !== String(pid));
+      assert.ok(others.length > 0, "the stand-in registry has one thread only");
+      const allowed = /^Cpus_allowed_list:\s*(\d+)/m.exec(
+        readFileSync("/proc/self/status", "utf8"),
+      );
+      const cpu = allowed?.[1] ?? assert.fail("no allowed CPU in /proc/self/status");
+      const loop = spawn("taskset", ["-c", cpu, "sh", "-c", "echo busy; while :; do :; done"], {
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      busy = loop;
+      await new Promise((resolve, reject) => {
+        loop.once("error", reject);
+        loop.stdout.once("data", resolve);
+      });
+      // Idle priority on the busy CPU: the other threads end long after the main one.
+      for (const tid of others) {
+        assert.equal(spawnSync("chrt", ["-i", "-p", "0", tid]).status, 0, `chrt ${tid}`);
+        assert.equal(spawnSync("taskset", ["-pc", cpu, tid]).status, 0, `taskset ${tid}`);
+      }
+      child.kill("SIGKILL");
+      waitForDeadProcess(pid);
+      assert.deepEqual(
+        threadIds(pid).filter((tid) => tid !== String(pid)),
+        [],
+      );
+      await assertPingRefused(`http://127.0.0.1:${port}/`);
+    } finally {
+      busy?.kill("SIGKILL");
+      child.kill("SIGKILL");
+    }
+  },
+);
 
 test("assertPingRefused fails with CONNECTED when something still listens", async () => {
   const listener = createNetServer((socket) => {
