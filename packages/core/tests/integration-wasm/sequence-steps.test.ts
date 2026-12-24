@@ -349,6 +349,57 @@ describe("useSequence steps", () => {
       expect(log).toEqual(["end@60"]);
     }));
 
+  it("shared tween", () =>
+    withRig(async ({ engine, log, advance, sequence }) => {
+      const tween = tweenOf(engine);
+      const finished = sequence([{ wait: 0.49 }, { tween, from: 0, to: 1 }]);
+      start(finished);
+      await advance(70);
+      start(sequence([{ tween, from: 0, to: 1 }], "running"));
+      start(finished);
+      await advance(40);
+      // A finished run that throws from `onComplete` leaves its tween to go on.
+      const yoyo = tweenOf(engine, { yoyo: true });
+      const thrower = sequence([{ tween: yoyo, from: 0, to: 1 }]);
+      thrower.onComplete(() => {
+        throw boom;
+      });
+      start(thrower);
+      await advance(30);
+      engine.reenable("gwen:tween");
+      await advance(40);
+      expect([log, yoyo.value]).toEqual([["running@100"], 0]);
+    }));
+
+  it("two callbacks", () =>
+    withRig(async ({ engine, log, note, advance, sequence }) => {
+      const both = (tween: ReturnType<typeof tweenOf>, label: string) => {
+        tween.onComplete(() => note(`${label} x`));
+        tween.onComplete(() => note(`${label} y`));
+      };
+      const own = tweenOf(engine);
+      own.play({ from: 0, to: 1 });
+      own.onComplete(() => {
+        own.play({ from: 0, to: 1 });
+        both(own, "replayed");
+      });
+      own.onComplete(() => note("old"));
+      // Each step takes the slot its wait has just freed, and the second one does not play it.
+      start(
+        sequence([
+          { wait: 0.49 },
+          () => {
+            const claimed = tweenOf(engine);
+            claimed.play({ from: 0, to: 1 });
+            both(claimed, "claimed");
+          },
+        ]),
+      );
+      start(sequence([{ wait: 0.49 }, () => both(tweenOf(engine), "idle")]));
+      await advance(70);
+      expect(log).toEqual(["replayed x@60", "replayed y@60", "claimed x@60", "claimed y@60"]);
+    }));
+
   it("pool grows in a tick", () =>
     withRig(
       async ({ engine, log, advance, sequence }) => {
