@@ -30,7 +30,7 @@ export type Collider = Partial<typeof COLLIDER>;
 export type Body = Partial<typeof BODY> & {
   slot: number;
   pose?: readonly [number, number];
-  ccd?: boolean;
+  ccd?: boolean | undefined;
   fixedRotation?: boolean;
   colliders?: readonly Collider[];
   /** The count written, when it is not the number of `colliders`. */
