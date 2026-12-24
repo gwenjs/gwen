@@ -104,8 +104,8 @@ const P3 = {
 const P5 = {
   reason: "is not a form the hoist reads in a row loop",
   fix:
-    "read it before the loop or move it into a function that the loop calls, " +
-    'or put "// @gwen-no-optimize" above the loop.',
+    "write the loop without it (for example, read a value before the loop, or move the work into " +
+    'a function that the loop calls), or put "// @gwen-no-optimize" above the loop.',
 };
 
 afterEach(() => {
@@ -113,7 +113,15 @@ afterEach(() => {
 });
 
 it("warns", async () => {
+  const short = `new A("${"x".repeat(51)}")`;
+  const long = `new A("${"x".repeat(52)}")`;
   const cases = [
+    [P5, `${HIT} = 1; const o = {\n a: 1 };`, "{ a: 1 }"],
+    [P5, `${HIT} = 1; do {\n i++;\n } while (i < 0);`, "do { i++; } while (i < 0)"],
+    [P5, `${HIT} = 1; ${short};`, short],
+    [P5, `${HIT} = 1; ${long};`, `${long.slice(0, 57)}...`],
+    [P5, `${HIT} = 1; if (i > 0) return;`, "return"],
+    [P5, `${HIT} = 1; rows: for (;;) break rows;`, "rows: for (;;) break rows"],
     [P5, `${HIT} = cfg.speed;`, "cfg.speed"],
     [P5, `await load(); ${HIT} = 1;`, "await load()"],
     [P5, `cfg.speed = ${HIT};`, `cfg.speed = ${HIT}`],
