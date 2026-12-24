@@ -20,6 +20,7 @@ export default {
       { name: "useZones", from: "@gwenjs/core/zone" },
       { name: "defineStore", from: "@gwenjs/core/store" },
       { name: "useStore", from: "@gwenjs/core/store" },
+      { name: "useSave", from: "@gwenjs/core/store" },
     ]);
   },
 } satisfies AnyGwenModule;

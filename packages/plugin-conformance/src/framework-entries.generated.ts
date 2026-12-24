@@ -259,7 +259,16 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "useSystem",
   ],
   "@gwenjs/core/scene/module": ["default"],
-  "@gwenjs/core/store": ["Savable", "StoreDefinition", "StoreScope", "defineStore", "useStore"],
+  "@gwenjs/core/store": [
+    "Savable",
+    "Save",
+    "SaveOptions",
+    "StoreDefinition",
+    "StoreScope",
+    "defineStore",
+    "useSave",
+    "useStore",
+  ],
   "@gwenjs/core/system": [
     "ChunkColumns",
     "ComponentDef",
