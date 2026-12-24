@@ -21,6 +21,23 @@ export const _actorCtx = /* @__PURE__ */ new ContextSlot<ActorContext>();
  */
 export const _actorScopes = new WeakMap<ActorInstance<unknown>, GwenScope>();
 
+/**
+ * What `useSelf()` asks its pool: release at the end of the frame. `false` once that installation
+ * of the pool is removed: the actor then ends, as one with no pool.
+ * @internal
+ */
+export type SelfRelease = (id: EntityId) => boolean;
+
+/**
+ * Set by a pool around the spawn of a new slot. That spawn takes it first, so an actor spawned
+ * while it starts is not pooled.
+ * @internal
+ */
+export const _spawningPool: { release?: SelfRelease | undefined } = {};
+
+/** The pool of each pooled instance, known from its factory on. @internal */
+export const _poolOf = /* @__PURE__ */ new WeakMap<object, SelfRelease>();
+
 export interface ActorTables {
   actors: Map<EntityId, ActorPlugin<unknown>>;
   instances: Map<EntityId, ActorInstance<unknown>>;

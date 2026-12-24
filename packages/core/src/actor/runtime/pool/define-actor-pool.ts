@@ -17,7 +17,7 @@ import { afterPendingEntityOps } from "../../../engine/engine-entities";
 import { actorTablesFor } from "../define-actor";
 import { _actorScopes } from "../actor-context";
 import { hasEnded } from "../end-actor";
-import { isLonePlace, spawnFromHandle, takesProps } from "../spawn-tuple";
+import { isLonePlace, takesProps } from "../spawn-tuple";
 import { lateFollow } from "../../../context/scope-halt.js";
 import { assertNotInSceneFactory } from "../../../context/scene-factory-mark.js";
 import { uncheckedAt } from "@gwenjs/kit";
@@ -329,7 +329,7 @@ export function createPoolRuntime<Props, PublicAPI>(
 
     if (id === undefined) {
       if (activeCount < size) {
-        id = spawnFromHandle(engine, actor, a, b);
+        id = slots.spawn(engine, actor, a, b);
         const spawned = id;
         // One that ended while it started holds no slot: the dead id comes back, never announced.
         if (!actor._instances.has(spawned)) return spawned;
@@ -358,7 +358,7 @@ export function createPoolRuntime<Props, PublicAPI>(
     return id;
   }
 
-  const release = createReleaseRequest(pendingRelease, isActive, () => _engine);
+  const { release, ...slots } = createReleaseRequest(pendingRelease, isActive, () => _engine);
 
   function _doRelease(id: EntityId): void {
     pendingRelease.cancel(id);
@@ -479,7 +479,7 @@ export function createPoolRuntime<Props, PublicAPI>(
     warnedNoComponent = false;
     activeFlag?.fill(0);
     activeSlot?.fill(-1);
-    pendingRelease.reset();
+    slots.remove();
   }
 
   function setup(engine: GwenEngineBase): void {
@@ -500,7 +500,7 @@ export function createPoolRuntime<Props, PublicAPI>(
     activeFlag = new Uint8Array(maxEntities);
     activeSlot = new Int32Array(maxEntities);
     activeSlot.fill(-1);
-    pendingRelease.bind(maxEntities);
+    slots.install(maxEntities);
     lives = actorTablesFor(_engine).poolLives ??= new Uint32Array(maxEntities);
 
     useHook("engine:afterTick", () => {

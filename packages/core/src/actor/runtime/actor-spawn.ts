@@ -18,7 +18,7 @@ import { popEngine, pushEngine } from "../../engine/engine-local";
 import { GwenScope } from "../../context/scope.js";
 import { runFactoryEnd, runInActor } from "./run-in-actor";
 import { endAsked, enterFactory, hasEnded, leaveFactory } from "./end-actor";
-import { _actorScopes, actorTablesFor } from "./actor-context";
+import { _actorScopes, _poolOf, _spawningPool, actorTablesFor } from "./actor-context";
 import type { ActorBuckets, ActorCore, ActorTeardown } from "./actor-teardown";
 
 import type { ScopeEngine } from "../../context/scope";
@@ -136,6 +136,8 @@ export function createActorSpawn<Props, PublicAPI>(
 
   /** `spawn` with the place of `placeActor` / `useChildren().add`. */
   function spawnAt(props: Props | undefined, place?: SpawnPlace): EntityId {
+    const pool = _spawningPool.release;
+    _spawningPool.release = undefined;
     const engine = resolveEngine();
     const prefab = core.prefab;
 
@@ -173,6 +175,7 @@ export function createActorSpawn<Props, PublicAPI>(
       instance._scope,
     );
     _actorScopes.set(instance, actorScope);
+    if (pool) _poolOf.set(instance, pool);
 
     // 5. Inside an open chunk loop the entity exists only once the loop ends.
     //    Register now so despawn and count() see the actor, run the factory later.
