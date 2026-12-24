@@ -49,6 +49,7 @@ mod batch;
 mod bodies;
 mod build;
 mod character;
+mod collider_setters;
 mod colliders;
 mod forces;
 mod joints;

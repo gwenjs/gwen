@@ -397,47 +397,29 @@ impl PhysicsWorld3D {
         }
     }
 
-    /// Scan the current ring buffer and update `sensor_states` for any sensor
-    /// collider whose contacts started or stopped this step.
+    /// Scan the current ring buffer and update `sensor_states`: a contact that starts counts for
+    /// a sensor, and one that stops counts for any collider with a state, so that a sensor made
+    /// solid or disabled leaves no contact behind.
     fn update_sensor_states_from_events(&mut self) {
-        let count = self.collision_events.len();
-        if count == 0 {
-            return;
-        }
-        for i in 0..count {
+        for i in 0..self.collision_events.len() {
             let event = self.collision_events.get(i);
-
-            // collider_a sensor
-            let ca_id = event.collider_a_id;
-            if ca_id != u32::MAX {
-                let key = (event.entity_a, ca_id);
-                if self.is_sensor_collider(event.entity_a, ca_id) {
-                    let entry = self.sensor_states.entry(key).or_insert((0, false));
-                    if event.flags & 1 != 0 {
-                        // started
-                        entry.0 = entry.0.saturating_add(1);
-                        entry.1 = true;
-                    } else {
-                        // stopped
-                        entry.0 = entry.0.saturating_sub(1);
-                        entry.1 = entry.0 > 0;
-                    }
+            let sides = [
+                (event.entity_a, event.collider_a_id),
+                (event.entity_b, event.collider_b_id),
+            ];
+            for key in sides {
+                if key.1 == u32::MAX {
+                    continue;
                 }
-            }
-
-            // collider_b sensor
-            let cb_id = event.collider_b_id;
-            if cb_id != u32::MAX {
-                let key = (event.entity_b, cb_id);
-                if self.is_sensor_collider(event.entity_b, cb_id) {
-                    let entry = self.sensor_states.entry(key).or_insert((0, false));
-                    if event.flags & 1 != 0 {
+                if event.flags & 1 != 0 {
+                    if self.is_sensor_collider(key.0, key.1) {
+                        let entry = self.sensor_states.entry(key).or_insert((0, false));
                         entry.0 = entry.0.saturating_add(1);
                         entry.1 = true;
-                    } else {
-                        entry.0 = entry.0.saturating_sub(1);
-                        entry.1 = entry.0 > 0;
                     }
+                } else if let Some(entry) = self.sensor_states.get_mut(&key) {
+                    entry.0 = entry.0.saturating_sub(1);
+                    entry.1 = entry.0 > 0;
                 }
             }
         }

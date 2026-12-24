@@ -1274,6 +1274,57 @@ export interface Physics3DWasmBridge {
    */
   physics3d_set_ccd_enabled(entity_index: number, enabled: boolean): boolean;
   /**
+   * Disable or enable collider `collider_id` of the body of `entity_index`. On a dormant
+   * body it takes effect when the body wakes. A dynamic body whose mass comes from its
+   * colliders only has none while they are disabled, and gravity does not pull it.
+   *
+   * # Errors
+   * [`Physics3DError::WorldNotInitialized`] or [`Physics3DError::ColliderNotFound`].
+   */
+  physics3d_set_collider_enabled(entity_index: number, collider_id: number, enabled: boolean): void;
+  /**
+   * Set the groups collider `collider_id` of the body of `entity_index` is in (`membership`)
+   * and the groups it collides with (`filter`). Two colliders touch when each one is in a
+   * group the other collides with.
+   *
+   * # Errors
+   * [`Physics3DError::WorldNotInitialized`] or [`Physics3DError::ColliderNotFound`].
+   */
+  physics3d_set_collider_groups(
+    entity_index: number,
+    collider_id: number,
+    membership: number,
+    filter: number,
+  ): void;
+  /**
+   * Set the friction and the restitution of collider `collider_id` of the body of
+   * `entity_index`. The new material holds from the next step, sleeping bodies included;
+   * the values the collider has already change nothing.
+   *
+   * # Errors
+   * [`Physics3DError::WorldNotInitialized`], then `INVALID_COLLIDER` for a value that is not
+   * finite, then [`Physics3DError::ColliderNotFound`]. The world is unchanged on error.
+   */
+  physics3d_set_collider_material(
+    entity_index: number,
+    collider_id: number,
+    friction: number,
+    restitution: number,
+  ): void;
+  /**
+   * Make collider `collider_id` of the body of `entity_index` a sensor, or solid again. The
+   * contact or overlap that goes away reports its end at the next step, and lowers the
+   * sensor state then. A sensor made solid keeps its overlap with another sensor.
+   *
+   * # Errors
+   * [`Physics3DError::WorldNotInitialized`] or [`Physics3DError::ColliderNotFound`].
+   */
+  physics3d_set_collider_sensor(
+    entity_index: number,
+    collider_id: number,
+    is_sensor: boolean,
+  ): void;
+  /**
    * Enable or disable collision event coalescing for the 3D world.
    *
    * When enabled, duplicate `(entity_a, entity_b)` pairs generated within a
