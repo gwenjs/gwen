@@ -12,16 +12,19 @@ import {
   defineActorPool,
   definePrefab,
   onDestroy,
+  onEnable,
   onRelease,
+  onReset,
   onStart,
   useActor,
   useActorPool,
   useChildren,
   useEntityId,
+  useTransform,
 } from "../../src/actor/index";
 import type { ChildrenHandle } from "../../src/actor/index";
 import type { ActorSelf } from "../../src/actor/runtime/use-self";
-import { createRealEngine } from "./harness.js";
+import { createRealEngine, type RealEngineHandle } from "./harness.js";
 
 const STEP = 1 / 60;
 const Body = defineComponent({
@@ -47,6 +50,7 @@ async function loadUseSelf(): Promise<() => ActorSelf> {
 
 interface Rig {
   readonly engine: GwenEngine;
+  readonly handle: RealEngineHandle;
   /** Every `warn` entry of this engine, in order. */
   readonly warns: GwenLogEntry[];
   /** Stop the engine and free its WASM bridge. */
@@ -65,7 +69,7 @@ async function withEngine(body: (rig: Rig) => Promise<void>): Promise<void> {
   });
   try {
     await handle.advance(0, STEP);
-    await body({ engine: handle.engine, warns, stop: () => handle.dispose() });
+    await body({ engine: handle.engine, handle, warns, stop: () => handle.dispose() });
   } finally {
     await handle.dispose();
   }
@@ -468,4 +472,342 @@ describe("a pooled child taken back by its pool", () => {
       });
     }
   });
+});
+
+type Moment = "factory" | "start" | "reset" | "enable" | "update" | "release";
+
+/** One actor and its pool of `size`. `on[moment]` runs at that moment of a life. */
+function poolKit(useSelf: () => ActorSelf, name: string, size = 1) {
+  const on: Partial<Record<Moment, (self: ActorSelf) => void>> = {};
+  const releases: EntityId[] = [];
+  const selves = new Map<EntityId, ActorSelf>();
+  const Actor = defineActor(name, prefab, () => {
+    const self = useSelf();
+    selves.set(self.id, self);
+    const run = (moment: Moment) => (): void => on[moment]?.(self);
+    onStart(run("start"));
+    onReset(run("reset"));
+    onEnable(run("enable"));
+    onUpdate(run("update"));
+    onRelease(() => {
+      releases.push(self.id);
+      on.release?.(self);
+    });
+    on.factory?.(self);
+  });
+  const definition = defineActorPool(Actor, { size });
+  async function open(engine: GwenEngine) {
+    await engine.use(Actor._plugin);
+    await engine.use(definition.plugin);
+    const pool = engine.run(() => useActorPool(definition));
+    /** `[active, available]`. */
+    const counts = (): number[] => [pool.stats().active, pool.stats().available];
+    return { pool, counts };
+  }
+  const spawn = (engine: GwenEngine): EntityId => engine.run(() => Actor._plugin.spawn());
+  /** `release()` of the handle the factory of `id` took. */
+  const release = (id: EntityId): void => selves.get(id)?.release();
+  return { definition, on, releases, open, spawn, release };
+}
+
+type Opened = Rig &
+  ReturnType<typeof poolKit> &
+  Awaited<ReturnType<ReturnType<typeof poolKit>["open"]>> & { useSelf: () => ActorSelf };
+
+/** `body` on a fresh engine with the pool of one kit installed. */
+async function withPool(body: (run: Opened) => Promise<void>, size = 1): Promise<void> {
+  const useSelf = await loadUseSelf();
+  await withEngine(async (rig) => {
+    const kit = poolKit(useSelf, "pooled", size);
+    await body({ ...rig, ...kit, ...(await kit.open(rig.engine)), useSelf });
+  });
+}
+
+const selfWarns = (warns: GwenLogEntry[]): string[] =>
+  warns.map((entry) => entry.message).filter((message) => message.includes("useSelf"));
+
+/** The names of the exports of the real wasm engine called while `body` runs. */
+function wasmCalls(handle: RealEngineHandle, body: () => void): string[] {
+  const proto: object = Object.getPrototypeOf(handle.bridge.engine());
+  const originals = Object.entries(Object.getOwnPropertyDescriptors(proto));
+  const methods = originals.filter(
+    ([name, { value }]) => name !== "constructor" && typeof value === "function",
+  );
+  const called: string[] = [];
+  try {
+    for (const [name, { value }] of methods) {
+      Object.defineProperty(proto, name, {
+        value(this: object, ...args: unknown[]): unknown {
+          called.push(name);
+          return value.apply(this, args);
+        },
+      });
+    }
+    body();
+  } finally {
+    for (const [name, descriptor] of methods) Object.defineProperty(proto, name, descriptor);
+  }
+  return called;
+}
+
+describe("useSelf in a pool", () => {
+  it("frees a pool of one", async () => {
+    const useSelf = await loadUseSelf();
+    await withEngine(async ({ engine }) => {
+      const Bullet = defineActor("pool-bullet", prefab, () => {
+        const self = useSelf();
+        const transform = useTransform();
+        onUpdate(() => {
+          if (transform.world.y < 0) self.release();
+        });
+      });
+      const Bullets = defineActorPool(Bullet, { size: 1 });
+      await engine.use(Bullet._plugin);
+      await engine.use(Bullets.plugin);
+      const pool = engine.run(() => useActorPool(Bullets));
+      const first = pool.acquire({ at: [0, -1] });
+
+      await engine.advance(STEP);
+
+      const counts = [pool.stats().active, pool.stats().available];
+      expect([counts, pool.acquire({ at: [0, 100] })]).toEqual([[0, 1], first]);
+    });
+  });
+
+  it("gives back at frame end from every moment", async () => {
+    for (const at of ["factory", "start", "reset", "enable", "update"] as const) {
+      await withPool(async ({ engine, pool, counts, on, releases }) => {
+        if (at === "reset" || at === "enable") {
+          pool.release(pool.acquire());
+          await engine.advance(STEP);
+          releases.length = 0;
+        }
+        let during: number[] | undefined;
+        on[at] = (self) => {
+          self.release();
+          if (at === "update") during = counts();
+        };
+        const id = pool.acquire();
+        const before = at === "update" ? undefined : counts();
+
+        await engine.advance(STEP);
+
+        const got = [at, before ?? during, counts(), releases, engine.isAlive(id)];
+        expect(got).toEqual([at, [1, 0], [0, 1], [id], true]);
+      });
+    }
+  });
+
+  it("gives every row of a chunk loop back once", () =>
+    withPool(async ({ engine, pool, counts, release, releases }) => {
+      const ids = [pool.acquire(), pool.acquire(), pool.acquire()];
+      const rows: EntityId[] = [];
+      for (const chunk of engine.run(() => useQuery([Body]))) {
+        for (let i = 0; i < chunk.count; i += 1) {
+          rows.push(chunk.entityId(i));
+          release(chunk.entityId(i));
+        }
+      }
+
+      await engine.advance(STEP);
+
+      expect([rows, releases, counts()]).toEqual([ids, ids, [0, 3]]);
+    }, 4));
+
+  it("gives back an actor acquired in a chunk loop", async () => {
+    for (const at of ["factory", "start"] as const) {
+      await withPool(async ({ engine, pool, counts, on, releases }) => {
+        on[at] = (self) => self.release();
+        const id = inLoop(engine, () => pool.acquire());
+        const before = counts();
+
+        await engine.advance(STEP);
+
+        expect([at, before, counts(), releases]).toEqual([at, [1, 0], [0, 1], [id]]);
+      });
+    }
+  });
+
+  it("keeps each rule when starts nest", async () => {
+    // A plain actor spawned while a pooled one starts ends at once, and the pooled one goes back.
+    for (const at of ["factory", "start"] as const) {
+      for (const same of [false, true]) {
+        await withPool(async ({ engine, pool, counts, on, spawn, useSelf }) => {
+          const Plain = defineActor("plain-inner", prefab, () => {
+            const self = useSelf();
+            if (at === "factory") self.release();
+            else onStart(() => self.release());
+          });
+          await engine.use(Plain._plugin);
+          let inner: EntityId | undefined;
+          let nested = false;
+          on[at] = (self) => {
+            if (!nested) {
+              nested = true;
+              inner = same ? spawn(engine) : Plain._plugin.spawn();
+            }
+            self.release();
+          };
+          pool.acquire();
+          const alive = inner !== undefined && engine.isAlive(inner);
+          const before = counts();
+
+          await engine.advance(STEP);
+
+          const got = [at, same, typeof inner, alive, before, counts()];
+          expect(got).toEqual([at, same, "bigint", false, [1, 0], [0, 1]]);
+        });
+      }
+    }
+    // A pooled one acquired in the factory of a plain one goes back.
+    await withPool(async ({ engine, pool, counts, on }) => {
+      const Host = defineActor("plain-host", prefab, () => void pool.acquire());
+      await engine.use(Host._plugin);
+      on.factory = (self) => self.release();
+      const host = engine.run(() => Host._plugin.spawn());
+
+      await engine.advance(STEP);
+
+      expect([counts(), engine.isAlive(host)]).toEqual([[0, 1], true]);
+    });
+  });
+
+  it("leaves no pool behind a failed acquire", async () => {
+    const fail = (): never => {
+      throw new Error("no acquire");
+    };
+    // The prefab `init` throws, then a wrapper `spawn` throws before the spawn of the actor.
+    for (const how of ["init", "spawn"] as const) {
+      await withPool(async ({ engine, pool, counts, on, useSelf }) => {
+        const failing = definePrefab([{ def: Body, defaults: { x: 0 } }], {
+          init: () => void (how === "init" && fail()),
+        });
+        const Broken = defineActor("pool-broken", failing, () => {});
+        const wrapped = { ...Broken, _plugin: { ...Broken._plugin, spawn: fail } };
+        const definition = defineActorPool(how === "init" ? Broken : wrapped, { size: 1 });
+        const Plain = defineActor("plain-after", prefab, () => useSelf().release());
+        await engine.use(Broken._plugin);
+        await engine.use(definition.plugin);
+        await engine.use(Plain._plugin);
+        const broken = engine.run(() => useActorPool(definition));
+        const thrown = thrownBy(() => broken.acquire());
+
+        const plain = engine.run(() => Plain._plugin.spawn());
+        const alive = engine.isAlive(plain);
+        on.factory = (self) => self.release();
+        pool.acquire();
+        await engine.advance(STEP);
+
+        const message = thrown instanceof Error ? thrown.message : thrown;
+        expect([how, message, alive, counts()]).toEqual([how, "no acquire", false, [0, 1]]);
+      });
+    }
+  });
+
+  it("counts two calls once and releases the next life", () =>
+    withPool(async ({ engine, pool, counts, on, release, releases, warns }) => {
+      on.release = (self) => self.release();
+      const id = pool.acquire();
+      release(id);
+      release(id);
+      await engine.advance(STEP);
+      const first = counts();
+      const next = pool.acquire();
+      await engine.advance(STEP);
+      const kept = counts();
+
+      release(id);
+      await engine.advance(STEP);
+
+      expect([first, next, kept, counts()]).toEqual([[0, 1], id, [1, 0], [0, 1]]);
+      expect([releases, selfWarns(warns)]).toEqual([[id, id], []]);
+    }));
+
+  it("releases a life acquired in the same frame", () =>
+    withPool(async ({ engine, pool, counts, release, releases }) => {
+      const family = await parents(engine);
+      const owner = family.spawn();
+      const id = pool.acquire();
+      family.adopt(owner, id);
+      release(id);
+      // The parent ends that life: its pool takes the child back at once.
+      engine.destroyEntity(owner);
+      const next = pool.acquire();
+      release(next);
+      const before = counts();
+
+      await engine.advance(STEP);
+
+      expect([next, before, counts(), releases]).toEqual([id, [1, 0], [0, 1], [id, id]]);
+    }));
+
+  it("ends the actor once its pool is removed", () =>
+    withPool(async ({ engine, pool, counts, definition, release, warns }) => {
+      const waits = pool.acquire();
+      const awake = pool.acquire();
+      const old = pool.acquire();
+      const asleep = pool.acquire();
+      // Installed: the pool takes it back at the end of the frame.
+      release(waits);
+      const installed = [engine.isAlive(waits), counts()];
+      pool.release(asleep);
+      await engine.advance(STEP);
+
+      await engine.unuse(definition.plugin.name);
+      release(awake);
+      release(asleep);
+      const removed = [engine.isAlive(awake), engine.isAlive(asleep), selfWarns(warns).length];
+      // Its installation is gone, also once the pool is installed again.
+      await engine.use(definition.plugin);
+      release(old);
+
+      expect([installed, removed, engine.isAlive(old)]).toEqual([
+        [true, [4, 0]],
+        [false, true, __GWEN_DEV__ ? 1 : 0],
+        false,
+      ]);
+    }, 4));
+
+  it("gives back to the pool of its engine", () =>
+    withPool(async (one) => {
+      await withEngine(async ({ engine }) => {
+        const got: ActorSelf[] = [];
+        const kit = poolKit(one.useSelf, "shared", 1);
+        kit.on.factory = (self) => void got.push(self);
+        const a = await kit.open(one.engine);
+        const b = await kit.open(engine);
+        a.pool.acquire();
+        b.pool.acquire();
+
+        engine.run(() => got[0]?.release());
+        await one.engine.advance(STEP);
+        await engine.advance(STEP);
+        const first = [a.counts(), b.counts()];
+        got[1]?.release();
+        await engine.advance(STEP);
+
+        expect([...first, b.counts()]).toEqual([
+          [0, 1],
+          [1, 0],
+          [0, 1],
+        ]);
+        // The slot of the first handle is awake again when its engine stops.
+        a.pool.acquire();
+        await one.stop();
+        expect([thrownBy(() => got[0]?.release()), selfWarns(one.warns)]).toEqual([undefined, []]);
+      });
+    }));
+
+  it("releases to a pool with no wasm call", () =>
+    withPool(async ({ engine, handle, pool, counts, spawn, release }) => {
+      const id = pool.acquire();
+      const plain = spawn(engine);
+
+      const pooled = wasmCalls(handle, () => release(id));
+      await engine.advance(STEP);
+      // The probe sees calls: an actor with no pool is destroyed.
+      const unpooled = wasmCalls(handle, () => release(plain));
+
+      expect([pooled, unpooled.length > 0, counts()]).toEqual([[], true, [0, 1]]);
+    }));
 });
