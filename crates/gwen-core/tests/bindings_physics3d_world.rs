@@ -152,3 +152,29 @@ fn world_holds_no_cfg_line_and_helpers_live_in_physics3d() {
         "physics3d.rs holds no physics3d cfg line"
     );
 }
+
+const BUILD_EXPORTS: [&str; 2] = ["physics3d_reserve_body_buffer", "physics3d_build_bodies"];
+
+#[test]
+fn build_holds_the_two_build_exports_and_bindings_holds_none() {
+    let build = source("bindings/physics3d/build.rs");
+    let bindings = source("bindings.rs");
+    for name in BUILD_EXPORTS {
+        assert_eq!(
+            build.matches(&format!("pub fn {name}(")).count(),
+            1,
+            "build.rs defines `{name}` once"
+        );
+        assert_eq!(
+            bindings.matches(&format!("fn {name}(")).count(),
+            0,
+            "bindings.rs does not define `{name}`"
+        );
+    }
+    let block = "\n#[wasm_bindgen]\nimpl Engine {\n";
+    assert_eq!(
+        format!("\n{build}").matches(block).count(),
+        1,
+        "build.rs holds one column-0 `#[wasm_bindgen]` `impl Engine {{` block"
+    );
+}
