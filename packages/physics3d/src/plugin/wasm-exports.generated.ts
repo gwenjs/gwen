@@ -806,11 +806,10 @@ export interface Physics3DWasmBridge {
    */
   physics3d_get_cc_sab_ptr(): number;
   /**
-   * Return the number of 3D collision events of the last step: the ones the buffer stores,
-   * plus the ones it refused when full. It can pass 1024, and it saturates.
+   * Return the number of 3D collision events written since the last step.
    *
    * Returns `0` if the world is not initialised.
-   * Cannot fail: returns a saturating sum, or 0 when the world is absent.
+   * Cannot fail: returns the event buffer length, or 0 when the world is absent.
    */
   physics3d_get_collision_event_count(): number;
   /**
@@ -818,8 +817,10 @@ export interface Physics3DWasmBridge {
    *
    * The buffer lives in WASM linear memory and remains valid for the
    * lifetime of the module. JavaScript should wrap the result in a typed
-   * array view of length `min(physics3d_get_collision_event_count(), 1024) * EVENT_STRIDE_3D`:
-   * the buffer holds 1024 events, and the count can be higher.
+   * array view of length `physics3d_get_collision_event_count() * EVENT_STRIDE_3D`.
+   *
+   * The `u32` right after the 1024 events, at `ptr + 1024 * EVENT_STRIDE_3D`, is the number of
+   * events the full buffer refused in the last step. A step and a consume set it to 0.
    *
    * Returns `0` if the world is not initialised.
    * Cannot fail: returns the event buffer address, or 0 when the world is absent.

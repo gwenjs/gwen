@@ -393,14 +393,14 @@ function makeAdapter(
     eventView(): { readonly view: DataView; readonly count: number } {
       ctx.currentFrameContacts = [];
       if (ctx.backendMode === "wasm") {
-        // Before the read: consuming the events sets the count back to 0.
-        if (__GWEN_DEV__) warnDroppedEvents(ctx);
         const read = readWasmEventView(ctx);
         if (read === undefined) {
           staged.count = 0;
           return staged;
         }
         copyWasmEvents(staged, read.view, read.count);
+        // Before the consume, which sets the refused count back to 0.
+        if (__GWEN_DEV__) warnDroppedEvents(ctx, read.view);
         const live = ctx.coreBridge?.exports;
         try {
           live?.physics3d_consume_events();

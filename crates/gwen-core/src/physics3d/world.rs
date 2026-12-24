@@ -413,12 +413,6 @@ impl PhysicsWorld3D {
         self.collision_events.clear();
     }
 
-    /// Return the number of events a full buffer refused since the last [`step`] call or
-    /// [`consume_events`](Self::consume_events). They are not in the buffer.
-    pub(crate) fn get_refused_event_count(&self) -> u32 {
-        self.collision_events.refused()
-    }
-
     // ── Sensor state ──────────────────────────────────────────────────────────
 
     /// Return the sensor state for a collider as a packed `u64`.

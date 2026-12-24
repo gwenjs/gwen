@@ -37,11 +37,14 @@ pub struct PhysicsCollisionEvent3D {
 }
 
 /// Collision events for one 3D physics world.
+///
+/// `repr(C)`: JavaScript reads `dropped` right after `events`, from the events pointer.
+#[repr(C)]
 pub struct CollisionEventBuffer3D {
-    events: [PhysicsCollisionEvent3D; MAX_COLLISION_EVENTS_3D],
-    count: usize,
+    pub(crate) events: [PhysicsCollisionEvent3D; MAX_COLLISION_EVENTS_3D],
     /// Events a full buffer refused since the last `clear`.
-    dropped: u32,
+    pub(crate) dropped: u32,
+    count: usize,
     /// User data of the colliders removed since the last step, for their `Stopped` events.
     pub(crate) removed: FxHashMap<ColliderHandle, u128>,
 }
@@ -74,11 +77,6 @@ impl CollisionEventBuffer3D {
         } else {
             self.dropped = self.dropped.saturating_add(1);
         }
-    }
-
-    /// The number of events refused since the last `clear`.
-    pub(crate) fn refused(&self) -> u32 {
-        self.dropped
     }
 
     /// Call before a collider is removed: its `Stopped` needs its user data.

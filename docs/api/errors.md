@@ -710,7 +710,7 @@ Cause. `physics3d:bvh-prebake` throws this when a relative `.glb` given to `useM
 
 ### PHYSICS3D:COLLISION_EVENTS_DROPPED {#physics3d-collision-events-dropped}
 
-Cause. Dev only, level warn, once per engine (`packages/physics3d/src/plugin/collision-events.ts#warnDroppedEvents`). One step raised more collision events than the world stores, 1024 (`crates/gwen-core/src/physics3d/events.rs#MAX_COLLISION_EVENTS_3D`). An event is a pair that starts or stops touching. The events past the limit are lost: no hook, contact callback or sensor callback receives them. A production build logs nothing. Fix. Keep one step under 1024 events: spread spawns, moves and removals over several steps, or use layers and masks so that fewer bodies can touch.
+Cause. Dev only, level warn, once per engine (`packages/physics3d/src/plugin/collision-events.ts#warnDroppedEvents`). One step raised more collision events than the world stores, 1024 (`crates/gwen-core/src/physics3d/events.rs#MAX_COLLISION_EVENTS_3D`). An event is a pair that starts or stops touching. The events past the limit are lost: no hook, contact callback or sensor callback receives them. The polled sensor state, `getSensorState`, misses a lost event too: Rust fills it from the stored events (`crates/gwen-core/src/physics3d/world/step.rs#update_sensor_states_from_events`). A production build logs nothing. Fix. Keep one step under 1024 events: spread spawns, moves and removals over several steps, or use layers and masks so that fewer bodies can touch.
 <!-- errors-table:end PHYSICS3D -->
 
 ## @gwenjs/renderer-core

@@ -117,14 +117,17 @@ export function detectLocalCollisions(ctx: PluginContext): InternalCollisionEven
 
 // ─── WASM collision event reading ──────────────────────────────────────────────
 
-/** Dev only. Warns once per engine when the WASM buffer refused events. */
-export function warnDroppedEvents(ctx: PluginContext): void {
+/**
+ * Dev only. Warns once per engine when the WASM buffer refused events. `view` is the event view of
+ * this frame, read before the consume.
+ */
+export function warnDroppedEvents(ctx: PluginContext, view: DataView): void {
   if (__GWEN_DEV__) {
-    if (ctx.droppedEventsWarned) return;
-    // The count holds the refused events too: what passes the buffer is lost.
-    const count = ctx.coreBridge?.exports.physics3d_get_collision_event_count() ?? 0;
-    const lost = count - MAX_EVENTS_3D;
-    if (lost <= 0) return;
+    // The `u32` right after the events is the number of refused ones. A shorter view has none.
+    const at = MAX_EVENTS_3D * EVENT_STRIDE_3D;
+    if (ctx.droppedEventsWarned || view.byteLength < at + 4) return;
+    const lost = view.getUint32(at, true);
+    if (lost === 0) return;
     ctx.droppedEventsWarned = true;
     ctx.log.warn(
       `[PHYSICS3D:COLLISION_EVENTS_DROPPED] Events lost: ${lost}. One physics step stores at ` +
@@ -172,7 +175,8 @@ export function readWasmEventView(
         const livePtr = livePb?.physics3d_get_collision_events_ptr() ?? 0;
         if (live === null) return 0;
         const liveAvailable = live.buffer.byteLength - livePtr;
-        const cap = MAX_EVENTS_3D * EVENT_STRIDE_3D;
+        // Dev reads the refused count too, right after the events.
+        const cap = MAX_EVENTS_3D * EVENT_STRIDE_3D + (__GWEN_DEV__ ? 4 : 0);
         if (liveAvailable <= 0) return 0;
         return liveAvailable > cap ? cap : liveAvailable;
       },
