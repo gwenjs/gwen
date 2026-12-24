@@ -138,6 +138,18 @@ describe("closing an isolated vite test server", () => {
     }
   });
 
+  // A hook that throws ends the chain of `closeBundle` hooks: the helper's own late one never runs.
+  // Here the dependency scan fails, the fixture of the last test fails the dependency build.
+  it("close resolves when a closeBundle of the caller throws", async () => {
+    const server = await openApp(2, {
+      name: "test:throwing-close",
+      closeBundle: () => {
+        throw new Error("closeBundle of the caller");
+      },
+    });
+    await expect(server.close()).resolves.toBeUndefined();
+  });
+
   // The runner's timeout is wide: the run takes a few seconds, more on a loaded machine.
   it("many closes during a real write leave the cache folder untouched and reject nothing", async () => {
     const rejections: unknown[] = [];
@@ -175,9 +187,10 @@ describe("closing an isolated vite test server", () => {
   it("a failing optimizer build is waited for and still makes a vitest run red", async () => {
     const fixture = fileURLToPath(new URL("./fixtures/optimizer-error/", import.meta.url));
     const { code, output } = await runVitest(fixture);
-    expect(output, output).toMatch(/Tests\s+1 passed/);
+    expect(output, output).toMatch(/Tests\s+2 passed/);
     expect(code).not.toBe(0);
     expect(output).toContain("Error during dependency optimization");
     expect(output).toContain("optimizer-error: the plugin failed");
+    expect(output).toContain("optimizer-error: closeBundle failed");
   }, 60_000);
 });
