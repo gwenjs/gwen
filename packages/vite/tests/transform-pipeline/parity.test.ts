@@ -300,7 +300,7 @@ describe("gwen:transform-pipeline parity", () => {
     });
     try {
       const result = await server.transformRequest("/src/scenes/main.ts");
-      expect(result?.code).toContain("__executeAsync(");
+      expect(result?.code).toContain("__asyncContext(");
     } finally {
       await server.close();
     }

@@ -1,6 +1,6 @@
-import { executeAsync as __executeAsync } from "@gwenjs/core/bootstrap";
+import { asyncContext as __asyncContext } from "@gwenjs/core/bootstrap";
 import { withAsyncContext } from "@gwenjs/core";
 
-withAsyncContext(async () => { let __temp, __restore;
-  ;(([__temp,__restore]=__executeAsync(()=>work(/*@map*/ mark))),await __temp,__restore());
-});
+withAsyncContext(async () => { const [__wait, __resume, __leave] = __asyncContext(); try {
+  __resume(await __wait(()=>work(/*@map*/ mark)));
+ } finally { __leave(); }});

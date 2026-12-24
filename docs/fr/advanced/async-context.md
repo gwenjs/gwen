@@ -24,7 +24,11 @@ GWEN résout cela automatiquement pour `onEnter`, `onExit` et `onPreload` via un
 
 ## Correction automatique — `onEnter`, `onExit` et `onPreload`
 
-`gwen dev` et `gwen build` instrumentent déjà chaque `await` dans `onEnter`, `onExit` et `onPreload`. Une config Vite écrite à la main reçoit le même transform par `gwenVitePlugin()`. Le contexte moteur est sauvegardé avant chaque point de suspension et restauré après sa résolution.
+`gwen dev` et `gwen build` instrumentent déjà chaque `await` dans `onEnter`, `onExit` et `onPreload`. Une config Vite écrite à la main reçoit le même transform par `gwenVitePlugin()`.
+
+Le contexte est là dans chaque partie du handler, pas pendant qu'il attend. Une partie va du début du handler, ou d'un `await`, jusqu'au `await` suivant ou jusqu'à la fin. Donc un timer qui se déclenche pendant que le handler attend n'a pas de contexte : `useStore` y lève `CORE:OUTSIDE_SCENE_CONTEXT`, et `useEngine()` lève `CORE:OUTSIDE_ENGINE_CONTEXT`. Une fonction d'aide ordinaire reçoit les mêmes erreurs après son propre `await`.
+
+Trois limites. Pendant qu'`onPreload` attend, le moteur reste actif : `useEngine()` n'y lève rien. Quand deux moteurs appellent `startScenes` dans le même tour, le premier moteur peut rester actif ensuite. `for await` n'est pas encore couvert : ne comptez pas sur le contexte dans une telle boucle ni après elle.
 
 ```ts
 // vite.config.ts — une config écrite à la main reçoit le transform par gwenVitePlugin()
@@ -101,6 +105,8 @@ const EnemyActor = defineActor(EnemyPrefab, () => {
   }))
 })
 ```
+
+Écrivez la fonction async directement dans `withAsyncContext(...)`. Le contexte est là dans chacune de ses parties, pas pendant qu'elle attend : le contexte d'avant revient dès que la fonction rend sa promesse. Une fonction passée par son nom n'est pas réécrite et perd le contexte à son premier `await`.
 
 `withAsyncContext` nécessite :
 1. **`gwen dev` et `gwen build` le font déjà.** Une config Vite écrite à la main reçoit le même transform par `gwenVitePlugin()`.
@@ -189,7 +195,7 @@ engine.run(() => {
 | Factory `defineScene()` | ✅ Oui (sync) | Contexte moteur actif |
 | Factory `defineActor()` | ✅ Oui (sync) | Contexte moteur actif |
 | `onUpdate` / `onRender` | ✅ Oui (sync) | Contexte de boucle de frame |
-| `onEnter` / `onExit` / `onPreload` | ✅ Oui (async) | Transform Vite + `executeAsync` |
+| `onEnter` / `onExit` / `onPreload` | ✅ Oui (async) | Transform Vite |
 | `onStart` async après `await` | ⚠️ Opt-in | `withAsyncContext()` ou pattern de capture |
 | Niveau module | ❌ Jamais | Utiliser `engine.run()` |
 

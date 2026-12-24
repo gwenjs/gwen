@@ -24,7 +24,11 @@ GWEN solves this automatically for `onEnter`, `onExit` and `onPreload` via a Vit
 
 ## Automatic fix — `onEnter`, `onExit` and `onPreload`
 
-`gwen dev` and `gwen build` already instrument every `await` inside `onEnter`, `onExit` and `onPreload`. A hand-written Vite config gets the same transform through `gwenVitePlugin()`. The engine context is saved before each suspension point and restored after it resolves.
+`gwen dev` and `gwen build` already instrument every `await` inside `onEnter`, `onExit` and `onPreload`. A hand-written Vite config gets the same transform through `gwenVitePlugin()`.
+
+The context is there in each part of the handler, not while it waits. A part runs from the start of the handler, or from an `await`, to the next `await` or to the end. So a timer that fires while the handler waits has no context: `useStore` there throws `CORE:OUTSIDE_SCENE_CONTEXT`, and `useEngine()` throws `CORE:OUTSIDE_ENGINE_CONTEXT`. A plain helper gets the same errors after its own `await`.
+
+Three limits. While `onPreload` waits, the engine stays current, so `useEngine()` does not throw there. When two engines call `startScenes` in the same turn, the first engine can stay current afterwards. `for await` is not covered yet: do not count on the context inside such a loop or after it.
 
 ```ts
 // vite.config.ts — a hand-written config gets the transform through gwenVitePlugin()
@@ -101,6 +105,8 @@ const EnemyActor = defineActor(EnemyPrefab, () => {
   }))
 })
 ```
+
+Write the async function directly inside `withAsyncContext(...)`. The context is there in each part of it, not while it waits: the earlier context comes back as soon as the function returns its promise. A function passed by name is not rewritten and loses the context at its first `await`.
 
 `withAsyncContext` requires:
 1. **`gwen dev` and `gwen build` already do it.** A hand-written Vite config gets the same transform through `gwenVitePlugin()`.
@@ -189,7 +195,7 @@ engine.run(() => {
 | `defineScene()` factory | ✅ Yes (sync) | Engine context active |
 | `defineActor()` factory | ✅ Yes (sync) | Engine context active |
 | `onUpdate` / `onRender` | ✅ Yes (sync) | Frame loop context |
-| `onEnter` / `onExit` / `onPreload` | ✅ Yes (async) | Vite transform + `executeAsync` |
+| `onEnter` / `onExit` / `onPreload` | ✅ Yes (async) | Vite transform |
 | `onStart` async after `await` | ⚠️ Opt-in | `withAsyncContext()` or capture pattern |
 | Module top-level | ❌ Never | Use `engine.run()` |
 

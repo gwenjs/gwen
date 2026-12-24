@@ -2,16 +2,13 @@
  * The `await` example of the shared state page, built by `@gwenjs/vite` and played on the real
  * engine. Each scene is played alone, on its own engine.
  */
-import { afterEach, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { createRealEngine, startScenes } from "@gwenjs/core/testing";
-import { _setCurrentScope, GwenContextError } from "@gwenjs/kit";
+import { GwenContextError } from "@gwenjs/kit";
 import { loadGame } from "./helpers/shared-state-game.js";
 import { awaitExamples, type Lang } from "./helpers/shared-state-page.js";
 
 const LANGS = ["en", "fr"] as const;
-
-// An instrumented `await` leaves the entry scope current: the next play must not see it.
-afterEach(() => _setCurrentScope(null));
 
 function example(lang: Lang): string {
   const code = awaitExamples(lang)[0]?.code ?? "";
@@ -33,7 +30,6 @@ async function play(code: string, sceneName: string): Promise<readonly unknown[]
     return [...game.seen];
   } finally {
     await handle.dispose();
-    _setCurrentScope(null);
   }
 }
 

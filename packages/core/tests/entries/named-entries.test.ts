@@ -14,6 +14,7 @@ const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const BOOTSTRAP_VALUES = [
   "TweenPlugin",
   "WasmBridgeImpl",
+  "asyncContext",
   "executeAsync",
   "holdWhenHidden",
   "runScenePreload",
