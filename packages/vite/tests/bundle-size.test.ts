@@ -558,6 +558,33 @@ describe("bundle-size", () => {
     expectMarkers(storeText, markers, true);
   }, 120_000);
 
+  it("save code", async () => {
+    // `saveStorage` is the service `useSave` injects: a minifier keeps the string.
+    const markers = ["saveStorage"];
+    const textOf = async (fixture: "store-app" | "save-app"): Promise<string> => {
+      const out = path.join(tmp, `save-code-${fixture}`);
+      const failure = await build({
+        root: path.join(repoRoot, "packages/vite/tests/fixtures", fixture),
+        configFile: false,
+        plugins: gwen(),
+        logLevel: "silent",
+        mode: "production",
+        build: { outDir: out, emptyOutDir: true, minify: true },
+      }).then(
+        () => undefined,
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      );
+      expect(failure).toBeUndefined();
+      return walk(out)
+        .filter((file) => file.endsWith(".js"))
+        .map((file) => fs.readFileSync(path.join(out, file), "utf8"))
+        .join("\n");
+    };
+    expectMarkers(await textOf("store-app"), markers, false);
+    // The control: a build that calls `useSave` carries it.
+    expectMarkers(await textOf("save-app"), markers, true);
+  }, 120_000);
+
   it("physics3d dist holds the BVH worker binary next to the core binary", async () => {
     const dist = await distOf("physics3d");
     const bvhSha = sha(bvhWasm);
