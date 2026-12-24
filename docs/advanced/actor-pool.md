@@ -394,7 +394,8 @@ The alloc gate measures a place object that is reused and holds only `at`, with 
 
 A body made by a physics composable (`useDynamicBody`, `useKinematicBody`, `useStaticBody`)
 follows the pool on its own. A release takes the body out of the simulation. An acquire puts it
-back after `onReset`, at the pose of the actor's transform. Write no physics code.
+back after `onReset`, at the pose of the actor's transform. Write no physics code. The 2D
+`useKinematicBody` body is not removed at a release: it stays frozen until the next acquire.
 
 A body starts at the place of the `acquire()`, at rest. Three exceptions:
 

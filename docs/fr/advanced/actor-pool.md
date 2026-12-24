@@ -399,7 +399,8 @@ Le contrôle d'allocation mesure un objet d'emplacement réutilisé qui ne porte
 Un corps créé par un composable physique (`useDynamicBody`, `useKinematicBody`,
 `useStaticBody`) suit le pool tout seul. Une libération sort le corps de la simulation. Une
 acquisition le remet après `onReset`, à la pose du transform de l'acteur. N'écrivez aucun code
-physique.
+physique. Le corps du `useKinematicBody` 2D n'est pas retiré à une libération : il reste gelé
+jusqu'à l'acquisition suivante.
 
 Un corps démarre à l'emplacement de l'`acquire()`, au repos. Trois exceptions :
 

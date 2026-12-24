@@ -150,6 +150,8 @@ Chaque acteur a besoin d'exactement un composable de corps. Choisissez selon la 
 
 Un corps démarre à la pose du transform de l'acteur, et un corps `dynamic` ou `kinematic` possède cette pose ensuite. Déplacez un corps avec `teleport(x, y)`, pas en écrivant le transform. Voir [pose et possession](/fr/api/physics2d#pose-and-ownership). Un corps `kinematic` réutilisé démarre à l'arrêt : ses vitesses sont nulles à chaque `acquire` du pool, et une vitesse posée dans `onReset` est conservée.
 
+`useKinematicBody` est l'unique corps de l'acteur : `useSphereCollider` et `useCapsuleCollider` y posent leurs formes. Il est construit au retour de la factory, ou à un premier usage du corps dans celle-ci. Une libération du pool le gèle jusqu'à l'acquisition suivante.
+
 ```ts
 // Caisse en chute libre entièrement simulée
 const CrateActor = defineActor(CratePrefab, () => {
@@ -172,7 +174,7 @@ const GroundActor = defineActor(GroundPrefab, () => {
 
 ## Colliders
 
-`useSphereCollider` et `useCapsuleCollider` ajoutent leur forme à l'unique corps de l'acteur. Sans composable de corps, c'est un corps statique, et plusieurs formes le partagent. `useBoxCollider` enregistre encore son propre corps fixe : dans un même acteur avec une sphère ou une capsule, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`, comme un composable de corps.
+`useSphereCollider` et `useCapsuleCollider` ajoutent leur forme à l'unique corps de l'acteur. Avec `useKinematicBody`, ce corps est cinématique. Sans composable de corps, c'est un corps statique. Plusieurs formes le partagent. `useBoxCollider` enregistre encore son propre corps fixe : dans un même acteur avec une sphère ou une capsule, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`, comme `useDynamicBody` et `useStaticBody`.
 
 | Composable | Forme |
 |---|---|

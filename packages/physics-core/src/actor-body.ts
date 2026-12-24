@@ -22,7 +22,9 @@ export interface BodyCollider {
 export interface ActorBodyEncoder<B, C> {
   /**
    * No `body`: a static one. An `undefined` collider keeps its index and adds nothing.
-   * `atNode`: the body starts at the pose of the actor's node, whatever `body` says.
+   * `atNode`: a later build, which starts at the pose of the actor's node and not at a start pose
+   * of `body`. An encoder may still keep a pose that holds for every build: the 2D one does for a
+   * kinematic body.
    */
   build(
     entityId: EntityId,

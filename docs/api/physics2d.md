@@ -165,7 +165,9 @@ const sig: (options?: KinematicBodyOptions<"2d">) => KinematicBodyHandle = useKi
 void sig;
 ```
 
-**Description.** Adds a kinematic body. Fields: `initialPosition?`, `initialRotation?`, `fixedRotation?`. Gravity does not move it. Drive it with `setVelocity` or `moveTo`. Without `initialPosition` the body starts at the pose of the actor's transform. With it, that position wins.
+**Description.** Adds a kinematic body. Fields: `initialPosition?`, `initialRotation?`, `fixedRotation?`. Gravity does not move it. Drive it with `setVelocity` or `moveTo`. Without `initialPosition` the body starts at the pose of the actor's transform. With it, that position wins, at the angle `initialRotation`, 0 without one.
+
+It is the one body of the actor: `useSphereCollider` and `useCapsuleCollider` put their shapes on it. It is built when the factory returns, or at a first `moveTo`, `teleport` or `bodyId` there. A pool release freezes it until the next acquire. While it is disabled or released, `active` is `false` and `moveTo` and `teleport` do nothing. With no collider, a dev build warns `PHYSICS2D:BODY_WITHOUT_COLLIDER`.
 
 **Returns:** `KinematicBodyHandle` (`bodyId`, `active`, `moveTo`, `setVelocity`, `setAngularVelocity`, `velocity`, `angularVelocity`, `enable`, `disable`, `teleport`)
 
@@ -255,7 +257,7 @@ const sig: (options: SphereColliderOptions<"2d">) => SphereColliderHandle = useS
 void sig;
 ```
 
-**Description.** Adds a circle to the one body of the actor. With no body composable it is a static body, and several shapes share it. Fields: `radius`, and the optional `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. It is solid by default. There is no `isSensor` and no `material`. In one actor with `useBoxCollider` or a body composable, it throws `PHYSICS2D:BODY_ALREADY_EXISTS`.
+**Description.** Adds a circle to the one body of the actor. With `useKinematicBody` that body is kinematic. With no body composable it is a static body. Several shapes share it. Fields: `radius`, and the optional `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. It is solid by default. There is no `isSensor` and no `material`. In one actor with `useBoxCollider`, `useDynamicBody` or `useStaticBody`, it throws `PHYSICS2D:BODY_ALREADY_EXISTS`.
 
 **Returns:** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`). `colliderId` is the id that collision and sensor events report.
 
