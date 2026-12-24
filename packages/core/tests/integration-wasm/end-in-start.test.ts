@@ -10,15 +10,21 @@ import { actorTablesFor } from "../../src/actor/runtime/actor-context";
 import { createDisposable } from "../../src/disposable.js";
 import {
   defineActor,
+  defineActorPool,
+  defineLayout,
   definePrefab,
   onDestroy,
   onFactoryEnd,
   onStart,
+  placeActor,
   useActor,
+  useActorPool,
   useActorQuery,
   useChildren,
   useEntityId,
+  useLayout,
 } from "../../src/actor/index";
+import type { ChildrenHandle, PlaceHandle } from "../../src/actor/index";
 import { createRealEngine } from "./harness.js";
 
 declare module "@gwenjs/schema" {
@@ -275,6 +281,243 @@ describe("an actor that ends while it starts", () => {
         },
         ["sync"],
       );
+    }
+  });
+
+  it("end by a parent or a child", async () => {
+    // A child ends its parent from its factory: a request, and the child goes with the parent.
+    await each(async (engine, way, path) => {
+      const log: string[] = [];
+      let parent: EntityId | undefined;
+      let kid: EntityId | undefined;
+      const Kid = defineActor(prefab, () => {
+        if (parent !== undefined) end(engine, way, Parent, parent);
+        return {};
+      });
+      const Parent = logged(log, "parent", {
+        factory: (self) => {
+          parent = self;
+          kid = useChildren().add(Kid).entityId;
+        },
+      });
+      await engine.use(Kid._plugin);
+      await engine.use(Parent._plugin);
+      on(path, engine, () => Parent._plugin.spawn());
+      const starts = log.filter((line) => line.includes("start"));
+      expect([starts, kid !== undefined && engine.isAlive(kid), sizes(engine)]).toEqual([
+        path === "sync" ? [] : ["parent start1", "parent start2"],
+        false,
+        EMPTY,
+      ]);
+    });
+    // A child ends its parent while the parent's `onStart` adds it: the child goes too.
+    await each(
+      async (engine, way) => {
+        const log: string[] = [];
+        let parent: EntityId | undefined;
+        let kid: EntityId | undefined;
+        const Kid = logged(log, "kid", {
+          start: () => {
+            if (parent !== undefined) end(engine, way, Parent, parent);
+          },
+        });
+        const kids: ChildrenHandle[] = [];
+        const Parent = logged(log, "parent", {
+          factory: () => void kids.push(useChildren()),
+          start: (self) => {
+            parent = self;
+            kid = kids[0]?.add(Kid).entityId;
+          },
+        });
+        await engine.use(Kid._plugin);
+        await engine.use(Parent._plugin);
+        engine.run(() => Parent._plugin.spawn());
+        const after = log.slice(log.indexOf("kid start1") + 1);
+        expect([after, kid !== undefined && engine.isAlive(kid), sizes(engine)]).toEqual([
+          [...ended("parent"), "kid start2", ...ended("kid")],
+          false,
+          EMPTY,
+        ]);
+      },
+      ["sync"],
+    );
+    // A parent ends the child it owns while the child starts, through its handle.
+    for (const at of ["factory", "start"] as const) {
+      await each(
+        async (engine, way) => {
+          const log: string[] = [];
+          let handle: PlaceHandle<object> | undefined;
+          const Kid = logged(log, "kid", {
+            [at]: () => {
+              if (way === "despawn") handle?.despawn();
+              else if (handle !== undefined) engine.destroyEntity(handle.entityId);
+            },
+          });
+          const kids: ChildrenHandle[] = [];
+          const Parent = defineActor(prefab, () => {
+            kids.push(useChildren());
+            return {};
+          });
+          await engine.use(Kid._plugin);
+          await engine.use(Parent._plugin);
+          engine.run(() => Parent._plugin.spawn());
+          on("loop", engine, () => void (handle = kids[0]?.add(Kid)));
+          const before = at === "factory" ? [] : ["kid end1", "kid end2", "kid start1"];
+          expect([log, sizes(engine)]).toEqual([
+            [...before, ...ended("kid")],
+            [1, 1, 0, 0],
+          ]);
+        },
+        ["loop"],
+      );
+    }
+  });
+
+  it("nothing owned after the end", () =>
+    each(async (engine, way, path) => {
+      const Other = defineActor(prefab, () => ({}));
+      await engine.use(Other._plugin);
+      const entityId = engine.run(() => Other._plugin.spawn());
+      const kids: ChildrenHandle[] = [];
+      const owned: (Set<EntityId> | undefined)[] = [];
+      let born: EntityId | undefined;
+      const Actor = logged([], "actor", {
+        factory: (self) => {
+          const children = useChildren();
+          kids.push(children);
+          owned.push(actorTablesFor(engine).instances.get(self)?._children);
+          onDestroy(() => void (born = children.add(Other).entityId));
+        },
+        start: (self) => {
+          end(engine, way, Actor, self);
+          kids[0]?.adopt({ entityId, api: undefined, moveTo: () => {}, despawn: () => {} });
+        },
+      });
+      await engine.use(Actor._plugin);
+      on(path, engine, () => Actor._plugin.spawn());
+      expect([
+        sizes(engine),
+        owned[0]?.size,
+        kids[0]?.all.size,
+        born !== undefined && engine.isAlive(born),
+        engine.isAlive(entityId),
+      ]).toEqual([[2, 2, 0, 0], 0, 0, true, true]);
+    }));
+
+  it("spawn callers", async () => {
+    for (const at of ["factory", "start"] as const) {
+      // `useChildren().add`.
+      await each(
+        async (engine, way) => {
+          const Kid = logged([], "kid", {
+            [at]: (self: EntityId) => void end(engine, way, Kid, self),
+          });
+          const handles: PlaceHandle<object>[] = [];
+          const kids: ChildrenHandle[] = [];
+          const owned: (Set<EntityId> | undefined)[] = [];
+          const Parent = defineActor(prefab, () => {
+            const self = useEntityId();
+            const children = useChildren();
+            kids.push(children);
+            owned.push(actorTablesFor(engine).instances.get(self)?._children);
+            handles.push(children.add(Kid));
+            return {};
+          });
+          await engine.use(Kid._plugin);
+          await engine.use(Parent._plugin);
+          engine.run(() => Parent._plugin.spawn());
+          expect([
+            sizes(engine),
+            owned[0]?.size,
+            kids[0]?.all.size,
+            attempt(() => handles[0]?.despawn()),
+          ]).toEqual([[1, 1, 0, 0], 0, 0, undefined]);
+        },
+        ["sync"],
+      );
+      // `placeActor`.
+      await each(
+        async (engine, way) => {
+          const Actor = logged([], "actor", {
+            [at]: (self: EntityId) => void end(engine, way, Actor, self),
+          });
+          await engine.use(Actor._plugin);
+          const layout = defineLayout(() => ({ one: placeActor(Actor) }));
+          const handle = engine.run(() => useLayout(layout, { lazy: true }));
+          await handle.load();
+          const id = handle.refs.one.entityId;
+          expect([engine.isAlive(id), sizes(engine)]).toEqual([false, EMPTY]);
+          await handle.dispose();
+        },
+        ["sync"],
+      );
+      // `useActor().spawn` and `spawnOnce`, through a handle that a scope owns.
+      await each(
+        async (engine, way) => {
+          let ends = true;
+          const Actor = logged([], "actor", {
+            [at]: (self: EntityId) => {
+              if (ends) end(engine, way, Actor, self);
+            },
+          });
+          const held: { spawn(): EntityId; spawnOnce(): EntityId; count(): number }[] = [];
+          const Host = defineActor(prefab, () => {
+            held.push(useActor(Actor));
+            return {};
+          });
+          await engine.use(Actor._plugin);
+          await engine.use(Host._plugin);
+          engine.run(() => Host._plugin.spawn());
+          const owned = (): number[] =>
+            [...actorTablesFor(engine).ownedSets].map((set) => set.size);
+          held[0]?.spawn();
+          const first = held[0]?.spawnOnce();
+          const none = [held[0]?.count(), owned(), sizes(engine)];
+          ends = false;
+          const next = held[0]?.spawnOnce();
+          expect([none, next !== first, next !== undefined && engine.isAlive(next)]).toEqual([
+            // The owned sets are listed in dev only.
+            [0, __GWEN_DEV__ ? [0] : [], [1, 1, 0, 0]],
+            true,
+            true,
+          ]);
+        },
+        ["sync"],
+      );
+    }
+  });
+
+  it("pooled actor", async () => {
+    for (const at of ["factory", "start"] as const) {
+      await each(async (engine, way, path) => {
+        let ends = true;
+        const events: string[] = [];
+        const Actor = logged([], "actor", {
+          [at]: (self: EntityId) => {
+            if (ends) end(engine, way, Actor, self);
+          },
+        });
+        await engine.use(Actor._plugin);
+        const Pool = defineActorPool(Actor, { size: 1 });
+        await engine.use(Pool.plugin);
+        const pool = engine.run(() => useActorPool(Pool));
+        pool.hooks.hook("pool:acquire", () => void events.push("pool:acquire"));
+        const counts = (): number[] => {
+          const { active, available, acquireCount } = pool.stats();
+          return [active, available, acquireCount];
+        };
+        const dead = on(path, engine, () => pool.acquire());
+        expect([
+          typeof dead,
+          dead !== undefined && engine.isAlive(dead),
+          events,
+          counts(),
+          sizes(engine),
+        ]).toEqual(["bigint", false, [], [0, 0, 0], EMPTY]);
+        ends = false;
+        const next = attempt(() => on(path, engine, () => pool.acquire()));
+        expect([typeof next, events, counts()]).toEqual(["bigint", ["pool:acquire"], [1, 0, 1]]);
+      });
     }
   });
 

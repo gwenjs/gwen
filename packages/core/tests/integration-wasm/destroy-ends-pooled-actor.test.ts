@@ -371,17 +371,21 @@ describe("destroyEntity on a pooled actor", () => {
       }),
     ));
 
-  it("stale slot", () =>
-    withPool(2, async ({ pool, log, on, counts, end }, engine) => {
-      on.start = end("destroyEntity");
-      const dead = pool.acquire();
-      delete on.start;
-      log.length = 0;
-      const next = pool.acquire();
-      const same = entityIndex(next) === entityIndex(dead);
-      expect([same, log, counts()]).toEqual([true, ["pool:acquire"], [1, 0, 2]]);
-      pool.release(next);
-      await engine.advance(STEP);
-      expect(counts()).toEqual([0, 1, 2]);
-    }));
+  it("no slot after an end in onStart", async () => {
+    for (const way of WAYS) {
+      await withPool(1, async ({ pool, log, on, counts, end }, engine) => {
+        on.start = end(way);
+        const dead = pool.acquire();
+        expect([engine.isAlive(dead), log, counts()]).toEqual([false, ENDED, [0, 0, 0]]);
+        delete on.start;
+        log.length = 0;
+        const next = pool.acquire();
+        const same = entityIndex(next) === entityIndex(dead);
+        expect([same, log, counts()]).toEqual([true, ["pool:acquire"], [1, 0, 1]]);
+        pool.release(next);
+        await engine.advance(STEP);
+        expect(counts()).toEqual([0, 1, 1]);
+      });
+    }
+  });
 });
