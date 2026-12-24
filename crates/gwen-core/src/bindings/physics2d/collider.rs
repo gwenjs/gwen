@@ -159,6 +159,53 @@ impl Engine {
         world.set_collider_groups(slot, collider_id, membership, filter)
     }
 
+    /// Set the friction and the restitution of the first collider `collider_id` of `slot`.
+    ///
+    /// `WorldNotInitialized`, then `InvalidCollider` (a coefficient not finite), then
+    /// `BodyNotFound` or `ColliderNotFound`.
+    pub fn physics_set_collider_material(
+        &mut self,
+        slot: u32,
+        collider_id: u32,
+        friction: f32,
+        restitution: f32,
+    ) -> Result<(), Physics2DError> {
+        let Some(world) = self.physics2d.world.as_mut() else {
+            return Err(Physics2DError::WorldNotInitialized);
+        };
+        world.set_collider_material(slot, collider_id, friction, restitution)
+    }
+
+    /// Disable or enable the first collider `collider_id` of the body of `slot`.
+    ///
+    /// `WorldNotInitialized`, `BodyNotFound`, or `ColliderNotFound`.
+    pub fn physics_set_collider_enabled(
+        &mut self,
+        slot: u32,
+        collider_id: u32,
+        enabled: bool,
+    ) -> Result<(), Physics2DError> {
+        let Some(world) = self.physics2d.world.as_mut() else {
+            return Err(Physics2DError::WorldNotInitialized);
+        };
+        world.set_collider_enabled(slot, collider_id, enabled)
+    }
+
+    /// Make the first collider `collider_id` of the body of `slot` a sensor, or solid again.
+    ///
+    /// `WorldNotInitialized`, `BodyNotFound`, or `ColliderNotFound`.
+    pub fn physics_set_collider_sensor(
+        &mut self,
+        slot: u32,
+        collider_id: u32,
+        is_sensor: bool,
+    ) -> Result<(), Physics2DError> {
+        let Some(world) = self.physics2d.world.as_mut() else {
+            return Err(Physics2DError::WorldNotInitialized);
+        };
+        world.set_collider_sensor(slot, collider_id, is_sensor)
+    }
+
     // A miss leaves every cell as it was.
     /// Writes `[x, y, rotation]` into this engine's read scratch.
     /// `false` means no body. Errors with `PHYSICS2D:NOT_INITIALIZED` before `physics_init`.
