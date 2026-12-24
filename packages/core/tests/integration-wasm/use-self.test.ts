@@ -747,13 +747,19 @@ describe("useSelf in a pool", () => {
       const awake = pool.acquire();
       const old = pool.acquire();
       const asleep = pool.acquire();
+      const leaving = pool.acquire();
+      const kept = pool.acquire();
       // Installed: the pool takes it back at the end of the frame.
       release(waits);
       const installed = [engine.isAlive(waits), counts()];
       pool.release(asleep);
       await engine.advance(STEP);
 
+      // Both pending at the removal: only the actor that asked itself ends.
+      release(leaving);
+      pool.release(kept);
       await engine.unuse(definition.plugin.name);
+      const pending = [engine.isAlive(leaving), engine.isAlive(kept)];
       release(awake);
       release(asleep);
       const removed = [engine.isAlive(awake), engine.isAlive(asleep), selfWarns(warns).length];
@@ -761,12 +767,13 @@ describe("useSelf in a pool", () => {
       await engine.use(definition.plugin);
       release(old);
 
-      expect([installed, removed, engine.isAlive(old)]).toEqual([
-        [true, [4, 0]],
+      expect([installed, pending, removed, engine.isAlive(old)]).toEqual([
+        [true, [6, 0]],
+        [false, true],
         [false, true, __GWEN_DEV__ ? 1 : 0],
         false,
       ]);
-    }, 4));
+    }, 6));
 
   it("gives back to the pool of its engine", () =>
     withPool(async (one) => {
