@@ -5,7 +5,7 @@ import type { GwenLogEntry } from "@gwenjs/schema";
 import { defineComponent, Types } from "../../src/schema";
 import type { EntityId } from "../../src/engine/engine-api";
 import type { GwenEngine } from "../../src/engine/types/engine";
-import { GwenContextError, unpackEntityId, useEngine } from "../../src/index";
+import { GwenContextError, onCleanup, unpackEntityId, useEngine } from "../../src/index";
 import { onUpdate, useQuery } from "../../src/system/index";
 import {
   defineActor,
@@ -53,6 +53,8 @@ interface Rig {
   readonly handle: RealEngineHandle;
   /** Every `warn` entry of this engine, in order. */
   readonly warns: GwenLogEntry[];
+  /** The message of every other entry. */
+  readonly others: string[];
   /** Stop the engine and free its WASM bridge. */
   readonly stop: () => Promise<void>;
 }
@@ -60,16 +62,19 @@ interface Rig {
 /** Boot a real engine, run `body` on it, then dispose it. */
 async function withEngine(body: (rig: Rig) => Promise<void>): Promise<void> {
   const warns: GwenLogEntry[] = [];
+  const others: string[] = [];
   const handle = await createRealEngine({
     variant: "light",
     maxEntities: 64,
     logger: {
-      providers: [{ handle: (entry) => void (entry.level === "warn" && warns.push(entry)) }],
+      providers: [
+        { handle: (e) => void (e.level === "warn" ? warns.push(e) : others.push(e.message)) },
+      ],
     },
   });
   try {
     await handle.advance(0, STEP);
-    await body({ engine: handle.engine, handle, warns, stop: () => handle.dispose() });
+    await body({ engine: handle.engine, handle, warns, others, stop: () => handle.dispose() });
   } finally {
     await handle.dispose();
   }
@@ -548,6 +553,10 @@ function wasmCalls(handle: RealEngineHandle, body: () => void): string[] {
   return called;
 }
 
+const fail = (): never => {
+  throw new Error("boom");
+};
+
 describe("useSelf in a pool", () => {
   it("frees a pool of one", async () => {
     const useSelf = await loadUseSelf();
@@ -671,9 +680,6 @@ describe("useSelf in a pool", () => {
   });
 
   it("leaves no pool behind a failed acquire", async () => {
-    const fail = (): never => {
-      throw new Error("no acquire");
-    };
     // The prefab `init` throws, then a wrapper `spawn` throws before the spawn of the actor.
     for (const how of ["init", "spawn"] as const) {
       await withPool(async ({ engine, pool, counts, on, useSelf }) => {
@@ -697,7 +703,7 @@ describe("useSelf in a pool", () => {
         await engine.advance(STEP);
 
         const message = thrown instanceof Error ? thrown.message : thrown;
-        expect([how, message, alive, counts()]).toEqual([how, "no acquire", false, [0, 1]]);
+        expect([how, message, alive, counts()]).toEqual([how, "boom", false, [0, 1]]);
       });
     }
   });
@@ -739,8 +745,8 @@ describe("useSelf in a pool", () => {
       expect([next, before, counts(), releases]).toEqual([id, [1, 0], [0, 1], [id, id]]);
     }));
 
-  it("ends the actor once its pool is removed", () =>
-    withPool(async ({ engine, pool, counts, definition, release, warns }) => {
+  it("ends the actor once its pool is removed", async () => {
+    await withPool(async ({ engine, pool, counts, definition, release, warns }) => {
       const [waits, awake, old] = [pool.acquire(), pool.acquire(), pool.acquire()];
       const [asleep, leaving, kept] = [pool.acquire(), pool.acquire(), pool.acquire()];
       // Installed: the pool takes it back at the end of the frame.
@@ -767,7 +773,21 @@ describe("useSelf in a pool", () => {
         [false, true, __GWEN_DEV__ ? 1 : 0],
         false,
       ]);
-    }, 6));
+    }, 6);
+    // A cleanup that throws stops no other actor: the first error goes on, the later ones are logged.
+    await withPool(async ({ engine, pool, definition, on, release, others }) => {
+      on.factory = () => onCleanup(fail);
+      const ids = [pool.acquire(), pool.acquire(), pool.acquire()];
+      ids.forEach(release);
+      await engine.unuse(definition.plugin.name);
+      const alive = ids.map((id) => engine.isAlive(id));
+      const later = "pool destroy callback threw";
+      expect([alive, others.filter((message) => message.includes("threw"))]).toEqual([
+        [false, false, false],
+        [later, later, "[pool:pooled] teardown threw: boom"],
+      ]);
+    }, 4);
+  });
 
   it("gives back to the pool of its engine", () =>
     withPool(async (one) => {
