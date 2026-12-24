@@ -120,7 +120,7 @@ impl PhysicsWorld {
     }
 
     /// Builds `shape` with `opts` on the body of the raw handle.
-    fn insert_collider(
+    pub(super) fn insert_collider(
         &mut self,
         body_handle_raw: u32,
         shape: ColliderBuilder,

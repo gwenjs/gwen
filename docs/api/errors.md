@@ -476,6 +476,10 @@ Cause. A prefab collider lacks radius, size, or a known shape, or a shape or mat
 
 Cause. The body of the slot has no collider with that id. Fix. Add it before the call.
 
+### PHYSICS2D:INVALID_BODY_RECORD {#physics2d-invalid-body-record}
+
+Cause. A record of a body build buffer was refused, and no body of the buffer was built. The message gives the index of the body record and the reason. Fix. Correct that record, then build the buffer again.
+
 ### PHYSICS2D:WASM_VARIANT_MISMATCH {#physics2d-wasm-variant-mismatch}
 
 Cause. The active variant is not physics2d. An absent export of the 2D table is not this code: setup fails with `CORE:WASM_EXPORT_MISSING` and the message `Missing WASM exports:`. Fix. Pass variant physics2d.

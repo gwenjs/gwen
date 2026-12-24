@@ -37,6 +37,21 @@ pub enum InvalidColliderReason {
     UnknownShapeKind,
 }
 
+/// Why a body record of a build buffer is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BodyRecordReject {
+    /// The body kind is not 0 (fixed), 1 (dynamic) or 2 (kinematic).
+    UnknownBodyKind,
+    /// A value or a shape kind, refused as a collider export refuses it.
+    Value(InvalidColliderReason),
+    /// The slot already has a body.
+    SlotTaken,
+    /// An earlier record of the buffer has the same slot.
+    SlotRepeated,
+    /// The buffer ends inside the record.
+    Cut,
+}
+
 /// Failure returned by a fallible physics2d export.
 ///
 /// `Eq` is omitted: [`Self::InvalidQuery`] and [`Self::InvalidStepDelta`] carry
@@ -106,6 +121,11 @@ pub enum Physics2DError {
     ColliderNotFound { slot: u32, collider_id: u32 },
     /// A collider number was refused before reaching Rapier.
     InvalidCollider { reason: InvalidColliderReason },
+    /// A build buffer was refused: the index of the bad body record, from 0, and why.
+    InvalidBodyRecord {
+        index: u32,
+        reason: BodyRecordReject,
+    },
     /// A physics2d bulk export is forwarding a core bulk failure.
     Core(CoreError),
 }
@@ -129,6 +149,7 @@ impl Physics2DError {
             Self::InvalidPosition { .. } => "PHYSICS2D:INVALID_POSITION",
             Self::ColliderNotFound { .. } => "PHYSICS2D:COLLIDER_NOT_FOUND",
             Self::InvalidCollider { .. } => "PHYSICS2D:INVALID_COLLIDER",
+            Self::InvalidBodyRecord { .. } => "PHYSICS2D:INVALID_BODY_RECORD",
             Self::Core(inner) => inner.code(),
         }
     }
@@ -210,6 +231,20 @@ impl fmt::Display for Physics2DError {
                     "collider refused: the shape kind is outside 0, 1, and 2"
                 }
             }),
+            Self::InvalidBodyRecord { index, reason } => {
+                let collider;
+                let text = match *reason {
+                    BodyRecordReject::UnknownBodyKind => "the body kind is outside 0, 1, and 2",
+                    BodyRecordReject::SlotTaken => "the slot already has a body",
+                    BodyRecordReject::SlotRepeated => "the slot is twice in the buffer",
+                    BodyRecordReject::Cut => "the record is cut by the end of the buffer",
+                    BodyRecordReject::Value(reason) => {
+                        collider = Self::InvalidCollider { reason }.to_string();
+                        collider.trim_start_matches("collider refused: ")
+                    }
+                };
+                write!(f, "body record {index}: {text}")
+            }
             Self::Core(inner) => write!(f, "{inner}"),
         }
     }
