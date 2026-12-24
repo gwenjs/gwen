@@ -1,6 +1,4 @@
 //! The `Stopped` of a removed collider is recorded, and says which side is gone.
-//!
-//! Run with `--features physics2d`.
 
 #![cfg(feature = "physics2d")]
 
