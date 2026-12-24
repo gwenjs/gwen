@@ -14,6 +14,8 @@ export {
 } from "./runtime/define-actor";
 export { useSelf } from "./runtime/use-self";
 export type { ActorSelf } from "./runtime/use-self";
+export { useStates } from "./runtime/use-states";
+export type { State, States } from "./runtime/use-states";
 export { onFactoryEnd } from "./runtime/lifecycle";
 
 // Prefab

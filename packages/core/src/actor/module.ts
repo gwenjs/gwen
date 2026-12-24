@@ -19,6 +19,7 @@ export default {
       { name: "useEntityId", from: "@gwenjs/core/actor" },
       { name: "tryUseEntityId", from: "@gwenjs/core/actor" },
       { name: "useSelf", from: "@gwenjs/core/actor" },
+      { name: "useStates", from: "@gwenjs/core/actor" },
       { name: "usePrefab", from: "@gwenjs/core/actor" },
       { name: "defineActorPool", from: "@gwenjs/core/actor" },
       { name: "useActorPool", from: "@gwenjs/core/actor" },
