@@ -17,18 +17,15 @@ function isApi(loaded: object): loaded is Api {
   return "defineStore" in loaded && "useStore" in loaded;
 }
 
-/** The store entry, loaded at run time: a missing one fails an assertion, not the collection. */
 async function storeApi(): Promise<Api> {
   const loaded = await loadModule("../../src/store-entry.js");
   return isApi(loaded) ? loaded : expect.fail("the store entry has no defineStore and useStore");
 }
-/** A started engine in the first of `list`, with its navigator. */
 async function start(...list: SceneFactory[]) {
   const engine = await scenes.boot();
   await startScenes(engine, scenes.manifestOf(...list), list[0]?.sceneName);
   return { engine, navigator: scenes.navigatorOf(engine) };
 }
-/** What a caller reads of the context error `fn` throws. */
 function thrownBy(fn: () => unknown): unknown {
   try {
     fn();
@@ -42,7 +39,6 @@ function thrownBy(fn: () => unknown): unknown {
 const initial = () => ({ score: 0, coins: 0, lives: 0 });
 type State = ReturnType<typeof initial>;
 const ALL = { score: 1, coins: 2, lives: 3 };
-/** A scene, a system and an actor that each write one field of one store and read all three. */
 async function threeReaders({ defineStore, useStore }: Api, scope: "game" | "scene") {
   const Run = defineStore("run", initial, scope === "game" ? undefined : { scope });
   const seen: Record<string, State> = {};
@@ -76,7 +72,6 @@ async function threeReaders({ defineStore, useStore }: Api, scope: "game" | "sce
   expect(seen.global).toBe(seen.scene);
   expect(read).toEqual({ scene: ALL, system: ALL, actor: ALL });
 }
-/** Score 5 in `Level`, then `Menu`, then `Level` again: what each factory got. */
 async function levelMenuLevel({ defineStore, useStore }: Api, scope: "game" | "scene") {
   const Run = defineStore("run", initial, { scope });
   const seen: State[] = [];
@@ -87,7 +82,6 @@ async function levelMenuLevel({ defineStore, useStore }: Api, scope: "game" | "s
   await navigator.replace("Level");
   return seen;
 }
-/** A `keepAlive` Town at 5, a pushed House that writes 9 in its own then `resets`, and back. */
 async function townHouseTown({ defineStore, useStore }: Api, resets: boolean) {
   const Level = defineStore("level", initial, { scope: "scene" });
   const town: State[] = [];
@@ -128,6 +122,14 @@ describe("defineStore", () => {
     expect(seen[1]?.map((state) => state.score)).toEqual([0, 0, 0, 0]);
     expect([game.score, level.score]).toEqual([5, 7]);
   });
+  it("one name, other fields, no shared state", async () => {
+    const { defineStore, useStore } = await storeApi();
+    const engine = await scenes.boot();
+    const read = (fields: Record<string, number | string>) =>
+      useStore(defineStore("run", () => ({ ...fields })));
+    const states = engine.run(() => [read({ n: 3 }), read({ n: "3" }), read({ n: 3, m: 0 })]);
+    expect(states).toStrictEqual([{ n: 3 }, { n: "3" }, { n: 3, m: 0 }]);
+  });
   it("a fresh entry restarts a scene store", async () => {
     const seen = await levelMenuLevel(await storeApi(), "scene");
     expect(seen.map((state) => state.score)).toEqual([5, 0, 0]);
@@ -162,7 +164,6 @@ describe("defineStore", () => {
       expect(useStore(Bag)).toBe(bag);
       expect(bag).toStrictEqual(["a"]);
     });
-    // A scene reset leaves the sleeping scene alone.
     const { town, house } = await townHouseTown(api, true);
     expect([house, town[1]?.score]).toEqual([[0], 5]);
   });
