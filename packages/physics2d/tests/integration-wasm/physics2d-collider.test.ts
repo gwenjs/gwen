@@ -29,10 +29,14 @@ function isPhysics2d(engine: object): engine is Physics2DWasmBridge {
 
 async function openEngine() {
   const handle = await createRealEngine({ variant: "physics2d", maxEntities: 32, physicsHz: 60 });
-  opened.push(handle);
-  const wasm = handle.bridge.engine();
-  if (!isPhysics2d(wasm)) throw new Error("expected the physics2d bridge");
-  return { handle, wasm };
+  try {
+    const wasm = handle.bridge.engine();
+    if (!isPhysics2d(wasm)) throw new Error("expected the physics2d bridge");
+    opened.push(handle);
+    return { handle, wasm };
+  } finally {
+    if (!opened.includes(handle)) await handle.dispose();
+  }
 }
 
 /** `pixelsPerMeter` 1 and gravity toward -Y, unless `config` says otherwise. */
