@@ -88,6 +88,8 @@ function replaceDefaults(
   );
 }
 
+const TWEEN_MODULE = "@gwenjs/core:tween";
+
 export function prepareModules(
   config: ResolvedGwenConfig,
   defaults: readonly LoadedModule[],
@@ -174,7 +176,12 @@ export function prepareModules(
     if (issue !== undefined) issues.push(issue);
   }
   issues.push(...runIssues);
-  if (issues.length === 0) features.start(plan.entries, plan.known, readConfigFile(config));
+  // The tween module listed in `modules` is asked for: its runtime stays in the build.
+  const listed = loaded.some((entry) => entry.mod.meta.name === TWEEN_MODULE);
+  const entries = plan.entries.map((entry) =>
+    listed && entry.module === TWEEN_MODULE ? { ...entry, required: true } : entry,
+  );
+  if (issues.length === 0) features.start(entries, plan.known, readConfigFile(config));
   return { issues, builtIn, users };
 }
 

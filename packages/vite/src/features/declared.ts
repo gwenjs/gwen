@@ -85,6 +85,21 @@ function keyOf(property: Node): string | null {
   return null;
 }
 
+/** The name of a function, or of the member that holds it. Null when it is computed from a value. */
+function calledName(node: Node): string | null {
+  if (node.type === "Identifier") return node.name;
+  if (node.type !== "MemberExpression") return null;
+  if (!node.computed && node.property.type === "Identifier") return node.property.name;
+  return literalKey(node.property);
+}
+
+/** An identifier that names a declaration, is called or is exported: not a value the scan loses. */
+function keepsName(node: Node, parent: Node | null): boolean {
+  if (parent === null || parent.type === "ExportSpecifier") return true;
+  if (parent.type === "CallExpression") return parent.callee === node;
+  return "id" in parent && parent.id === node;
+}
+
 /** Literals and functions hold no option. Anything else can: a variable, a call, a member. */
 function holdsNoOption(node: Node): boolean {
   return (
@@ -104,6 +119,10 @@ class Declared {
   private readonly namespaces = new Map<string, string>();
   /** Local names imported from a package no rule follows: not ours, even with the same word. */
   private readonly foreign = new Set<string>();
+  /** The names that read a service here, with the index of the key: an import renames one. */
+  private readonly keyCalls = new Map(KEY_CALLS);
+  /** The names of `useService`, the one read as a bare value too: `inject` is a method. */
+  private readonly serviceNames = new Set(["useService"]);
 
   private readonly exports: readonly ExportRule[];
   private readonly services: readonly KeyRule[];
@@ -152,6 +171,7 @@ class Declared {
           if (spec.type === "ImportNamespaceSpecifier") {
             if (this.rulesFrom(source).length > 0) this.namespaces.set(spec.local.name, source);
           } else if (spec.type === "ImportSpecifier" && spec.importKind !== "type") {
+            this.rename(nameOf(spec.imported), spec.local.name);
             const rules = this.rulesOf(nameOf(spec.imported), source);
             if (rules.length === 0) this.foreign.add(spec.local.name);
             for (const rule of rules) {
@@ -180,6 +200,13 @@ class Declared {
       const name = exportOf(rule.rule);
       if (!this.locals.has(name) && !this.foreign.has(name)) this.follow(name, rule);
     }
+  }
+
+  /** A `service` rule: `local` is what an import calls `imported`. */
+  private rename(imported: string, local: string): void {
+    const index = KEY_CALLS.get(imported);
+    if (index !== undefined) this.keyCalls.set(local, index);
+    if (imported === "useService") this.serviceNames.add(local);
   }
 
   /** `node` is a read of the export `rule` follows. `parent` is the node that holds it. */
@@ -267,10 +294,15 @@ class Declared {
   private readKey(call: Node): void {
     if (call.type !== "CallExpression") return;
     const callee = unwrapped(call.callee);
-    const target = callee.type === "MemberExpression" ? callee.property : callee;
-    const name = target.type === "Identifier" ? target.name : literalKey(target);
-    const index = name === null ? undefined : KEY_CALLS.get(name);
-    if (index === undefined) return;
+    const name = calledName(callee);
+    const index = name === null ? undefined : this.keyCalls.get(name);
+    if (index === undefined) {
+      // `engine[method]("key")`: the method is unread, the key is not.
+      if (name === null && callee.type === "MemberExpression") {
+        for (const argument of call.arguments) this.readKeyText(argument);
+      }
+      return;
+    }
     // A spread at or before the key hides which value is the key.
     const spread = call.arguments.slice(0, index + 1).find((arg) => arg.type === "SpreadElement");
     const argument = spread ?? call.arguments[index];
@@ -280,6 +312,36 @@ class Declared {
       if (key === null) this.add(rule, call, true, "a key the scan cannot read");
       else if (key === rule.rule.service) this.add(rule, call, true);
     }
+  }
+
+  /** A `service` rule: `node` can be its key. */
+  private readKeyText(node: Node): void {
+    const key = literalKey(unwrapped(node));
+    for (const rule of this.services) if (key === rule.rule.service) this.add(rule, node, true);
+  }
+
+  /** A `service` rule: a function that reads a key, taken as a value: the scan loses its calls. */
+  private lose(name: string, node: Node): void {
+    for (const rule of this.services) this.add(rule, node, true, `\`${name}\` is used as a value`);
+  }
+
+  /**
+   * `engine.inject` not called, or `{ inject: get } = engine`. True: `{ inject }`, a binding of
+   * the same name, whose calls are read.
+   */
+  private readKeyMember(node: Node, parent: Node | null): boolean {
+    if (node.type === "MemberExpression") {
+      const called = parent?.type === "CallExpression" && parent.callee === node;
+      const written = parent?.type === "AssignmentExpression" && parent.left === node;
+      const name = calledName(node);
+      if (!called && !written && name !== null && KEY_CALLS.has(name)) this.lose(name, node);
+    } else if (node.type === "Property" && parent?.type === "ObjectPattern") {
+      const name = keyOf(node);
+      if (name === null || !KEY_CALLS.has(name)) return false;
+      if (node.value.type === "Identifier" && node.value.name === name) return true;
+      this.lose(name, node);
+    }
+    return false;
   }
 
   /** Reads one node. True: the walk skips its children. */
@@ -302,6 +364,7 @@ class Declared {
       }
       return false;
     }
+    if (this.readKeyMember(node, parent)) return true;
     if (node.type === "MemberExpression") {
       if (node.object.type !== "Identifier") return false;
       const source = this.namespaces.get(node.object.name);
@@ -350,6 +413,7 @@ class Declared {
       }
       return false;
     }
+    if (this.serviceNames.has(node.name) && !keepsName(node, parent)) this.lose(node.name, node);
     for (const rule of this.locals.get(node.name) ?? []) this.reference(rule, node, parent);
     return false;
   }

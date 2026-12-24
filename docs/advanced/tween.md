@@ -248,6 +248,10 @@ A tween occupies a slot. When it finishes, the slot can be reused. The default e
 
 If you need to stop a tween early, call `reset()`. The slot is not released automatically—future work will add lifecycle hooks to handle cleanup.
 
+### In the build
+
+The tween runtime ships only with a game that can run a tween: a module uses `useTween` or `useSequence`, reaches the `tween:manager` service (or may, in a call the build cannot read), or the config lists the tween module in `modules`. An easing alone does not count. `features: { tweens: true }` keeps the runtime in every build. `features: { tweens: false }` leaves it out: `useTween`, `useSequence` or the listed module then fail the build, and a service reach only warns. See [Build Flags](/advanced/build-flags).
+
 ## API Summary
 
 | Function | Description |
