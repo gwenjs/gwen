@@ -37,7 +37,7 @@ import type { CollisionContact, Dim } from "./types.js";
  * pair: the pair is detected again after the wake if it still touches. A `stopped` of a pair that
  * was delivered passes, asleep or not. A `started` whose owner changed before its delivery is
  * dropped the same way, when the adapter has `steppedEntity`.
- * A side whose collider was removed is resolved to the owner it had.
+ * A removed collider resolves to the owner it had. Two destroyed entities get no end.
  * `entity:destroy` forgets that entity's sensor counts, drops sensor callbacks
  * and contact callbacks bound to that owner, and does not fire an exit. Its dropped pairs are
  * forgotten after the dispatch of the next step, which ends its colliders.
@@ -102,12 +102,12 @@ export function createPhysicsPlugin<
         const dropped = createDroppedPairs();
         let stepped = false;
         // Destroyed entities: before the next step, and before the last one.
-        let destroyed: EntityId[] = [];
-        let ending: EntityId[] = [];
+        let destroyed = new Set<EntityId>();
+        let ending = new Set<EntityId>();
         engine.provide(serviceKey, created.api);
         engine.hooks.hook("entity:destroy", (entityId) => {
           tracker.forget(entityId);
-          destroyed.push(entityId);
+          destroyed.add(entityId);
           createSensorRegistry().peek(engine)?.removeOwned(entityId);
           createContactRegistry().peek(engine)?.removeEntity(entityId);
           created.onEntityDestroy(entityId);
@@ -118,7 +118,7 @@ export function createPhysicsPlugin<
           if (!stepped) return;
           // The last step's events are dispatched: its removed pairs have ended.
           for (const entityId of ending) dropped.forget(entityId);
-          ending.length = 0;
+          if (ending.size > 0) ending.clear();
           const spent = ending;
           ending = destroyed;
           destroyed = spent;
@@ -154,6 +154,8 @@ export function createPhysicsPlugin<
               }
               continue;
             }
+            // Both destroyed before the step: nobody is left to tell.
+            if (ending.has(entityA) && ending.has(entityB)) continue;
             // A body asleep (a dormant entity) starts nothing: the pair is found again after the wake.
             // The `stopped` of a pair whose `started` was dropped goes too; one that was heard passes.
             if (event.started) {
