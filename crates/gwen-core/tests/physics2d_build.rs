@@ -197,11 +197,17 @@ fn one_record_builds_a_body_and_three_colliders() -> Outcome {
         &[(COLLIDER_OFFSET_X, -2.0)],
     );
     let parts = with(parts, 2, 0.5, 1.0, &[(COLLIDER_OFFSET_X, 2.0)]);
-    let parts = with(parts, 1, 0.3, 0.0, &[(COLLIDER_OFFSET_Y, -3.0)]);
-    rig.build(&[parts, body(two.index()), body(three.index())])?;
+    let mut parts = with(parts, 1, 0.3, 0.0, &[(COLLIDER_OFFSET_Y, -3.0)]);
+    let flags = parts.len() - COLLIDER_WORDS + COLLIDER_FLAGS;
+    parts[flags] = COLLIDER_FLAG_SENSOR;
+    // A ball over the third collider: a solid one would push it away.
+    let guest = rig.slot()?;
+    let ball = with(posed(body(guest), 10.4, 1.0), 1, 0.2, 0.0, &[]);
+    rig.build(&[parts, body(two.index()), body(three.index()), ball])?;
     assert_eq!(rig.nodes.get_transform(one).is_some(), true);
     assert_eq!(rig.nodes.get_transform(three).is_some(), true);
-    rig.step(1)?;
+    rig.step(10)?;
+    assert_eq!(rig.state(guest)?, Some([10.4, 1.0, 0.0, 0.0, 0.0]));
     assert_eq!(rig.state(two.index())?, Some([7.0, 8.0, 0.0, 0.0, 0.0]));
     // Per collider: a point inside only its shape, then points just outside it.
     type Probe = ((f32, f32), &'static [(f32, f32)]);
