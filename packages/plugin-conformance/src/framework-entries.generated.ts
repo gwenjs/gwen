@@ -260,6 +260,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
   ],
   "@gwenjs/core/scene/module": ["default"],
   "@gwenjs/core/store": [
+    "LoadResult",
     "Savable",
     "Save",
     "SaveOptions",
