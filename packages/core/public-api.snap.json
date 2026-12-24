@@ -367,6 +367,7 @@
       "TweenPlugin",
       "WasmBridgeImpl",
       "asyncContext",
+      "asyncEach",
       "executeAsync",
       "holdWhenHidden",
       "runScenePreload",
