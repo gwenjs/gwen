@@ -29,24 +29,11 @@ const Body = defineComponent({
   schema: { x: Types.f32 },
   defaults: { x: 0 },
 });
-const Mark = defineComponent({
-  name: "UseSelfMark",
-  schema: { x: Types.f32 },
-  defaults: { x: 0 },
-});
 const prefab = definePrefab([{ def: Body, defaults: { x: 0 } }]);
 
-interface UseSelfModule {
-  readonly useSelf: () => ActorSelf;
-}
-
-function hasUseSelf(value: unknown): value is UseSelfModule {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "useSelf" in value &&
-    typeof value.useSelf === "function"
-  );
+function hasUseSelf(value: unknown): value is { useSelf: () => ActorSelf } {
+  if (typeof value !== "object" || value === null) return false;
+  return "useSelf" in value && typeof value.useSelf === "function";
 }
 
 /** `useSelf`, loaded by a path the compiler does not follow: a missing module fails the assertion. */
@@ -86,9 +73,9 @@ async function withEngine(body: (rig: Rig) => Promise<void>): Promise<void> {
 
 /** Run `body` inside an open chunk loop, and return what it returned. */
 function inLoop<T>(engine: GwenEngine, body: () => T): T | undefined {
-  engine.addComponent(engine.createEntity(), Mark, { x: 0 });
+  engine.addComponent(engine.createEntity(), Body, { x: 0 });
   let out: T | undefined;
-  for (const _chunk of engine.run(() => useQuery([Mark]))) out ??= engine.run(body);
+  for (const _chunk of engine.run(() => useQuery([Body]))) out ??= engine.run(body);
   return out;
 }
 
@@ -113,6 +100,8 @@ function thrownBy(fn: () => unknown): unknown {
   }
 }
 
+const place = (entityId: EntityId) => ({ entityId, api: undefined, moveTo() {}, despawn() {} });
+
 /** A `useChildren()` handle per spawned parent, and `adopt` of a bare entity id. */
 async function parents(engine: GwenEngine) {
   const handles = new Map<EntityId, ChildrenHandle>();
@@ -121,14 +110,13 @@ async function parents(engine: GwenEngine) {
   });
   await engine.use(Parent._plugin);
   return {
+    handles,
     spawn: (): EntityId => engine.run(() => Parent._plugin.spawn()),
-    adopt(parent: EntityId, entityId: EntityId): void {
-      handles.get(parent)?.adopt({ entityId, api: undefined, moveTo() {}, despawn() {} });
-    },
+    adopt: (parent: EntityId, child: EntityId) => handles.get(parent)?.adopt(place(child)),
   };
 }
 
-/** A pool of four, each child with its own children. `releases` lists each `onRelease`. */
+/** A pool of eight, each child with its own children. `releases` lists each `onRelease`. */
 async function childPool(engine: GwenEngine) {
   const releases: EntityId[] = [];
   const handles = new Map<EntityId, ChildrenHandle>();
@@ -138,7 +126,7 @@ async function childPool(engine: GwenEngine) {
     onRelease(() => void releases.push(id));
   });
   await engine.use(Child._plugin);
-  const definition = defineActorPool(Child, { size: 4 });
+  const definition = defineActorPool(Child, { size: 8 });
   await engine.use(definition.plugin);
   return { pool: engine.run(() => useActorPool(definition)), releases, handles };
 }
@@ -403,7 +391,7 @@ describe("useSelf", () => {
 
 describe("a pooled child taken back by its pool", () => {
   it("takes a released pooled child out of its parent", () =>
-    withEngine(async ({ engine }) => {
+    withEngine(async ({ engine, warns }) => {
       const kit = await parents(engine);
       const { pool, releases } = await childPool(engine);
       const first = kit.spawn();
@@ -414,6 +402,26 @@ describe("a pooled child taken back by its pool", () => {
       const again = pool.acquire();
       engine.destroyEntity(first);
       expect([again, releases, pool.stats().active]).toEqual([child, [child], 1]);
+
+      // A detach is silent only for a listed child, alive, that no parent holds.
+      const [owner, other] = [kit.spawn(), kit.spawn()];
+      const [taken, dead, moved] = [pool.acquire(), pool.acquire(), pool.acquire()];
+      for (const id of [taken, dead, moved]) kit.adopt(owner, id);
+      pool.release(taken);
+      await engine.advance(STEP);
+      kit.adopt(other, moved);
+      const children = kit.handles.get(owner);
+      // In a chunk loop the destroyed child is alive until the loop ends: it still warns.
+      const warned = inLoop(engine, () => {
+        engine.destroyEntity(dead);
+        return [taken, dead, moved, taken].map((id) => {
+          warns.length = 0;
+          children?.detach(place(id));
+          return warns.length;
+        });
+      });
+      const due = __GWEN_DEV__ ? [0, 1, 1, 1] : [0, 0, 0, 0];
+      expect([warned, children?.all.size]).toEqual([due, 0]);
     }));
 
   it("lets the next life of a released child be adopted", async () => {
@@ -427,13 +435,12 @@ describe("a pooled child taken back by its pool", () => {
         kit.adopt(first, child);
         let again: EntityId | undefined;
         let refused: unknown = "not taken";
-        const former = { entityId: first, api: undefined, moveTo() {}, despawn() {} };
         const take = (): void => {
           again = pool.acquire();
           const own = handles.get(again);
           // The first parent is no ancestor of this life, so this life may adopt it.
-          refused = thrownBy(() => own?.adopt(former));
-          own?.detach(former);
+          refused = thrownBy(() => own?.adopt(place(first)));
+          own?.detach(place(first));
           kit.adopt(second, again);
         };
         if (from === "pool:release") {
