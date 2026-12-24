@@ -54,7 +54,7 @@ Vous pouvez également fournir une fonction de facilitation personnalisée : `(t
 
 ## Séquencer des animations
 
-`useSequence` enchaîne plusieurs tweens et attentes temporisées en une seule séquence ordonnée. Utile pour les animations d'introduction, les cinématiques ou tout flux en plusieurs étapes :
+`useSequence` enchaîne des tweens, des attentes temporisées et des fonctions en une seule séquence ordonnée. Utile pour les animations d'introduction, les cinématiques ou tout flux en plusieurs étapes :
 
 ```typescript
 import { useTween, useSequence } from '@gwenjs/core/tween'
@@ -82,15 +82,18 @@ export const IntroSystem = defineSystem(() => {
 
 Types d'étapes :
 - `{ tween: TweenHandle, from: T, to: T }` — joue le tween et avance à la fin
-- `{ wait: number }` — met en pause pendant `wait` secondes
+- `{ wait: number }` — attend `wait` secondes ; `{ wait: 0 }` attend la mise à jour suivante
+- `() => void` — une étape fonction, appelée sans argument
+
+Rien ne démarre avant `play()`. `play()` relance depuis la première étape et `reset()` arrête, aussi depuis une étape ou `onComplete`. `pause()` arrête aussi : il n'y a pas de reprise. Une étape qui appelle `play()` sans attente ni tween avant elle relance à la mise à jour suivante. Une étape qui lève une erreur arrête la séquence.
 
 ### API de séquence
 
 | Méthode | Description |
 |---|---|
 | `seq.play()` | Démarre depuis l'étape 0 (redémarre si déjà en cours) |
-| `seq.pause()` | Met en pause l'étape active |
-| `seq.reset()` | Réinitialise à l'étape 0 sans démarrer |
+| `seq.pause()` | Arrête à l'étape active (pas de reprise) |
+| `seq.reset()` | Arrête et revient à l'étape 0 |
 | `seq.onComplete(cb)` | Enregistre un callback déclenché quand toutes les étapes sont terminées |
 
 ::: warning
@@ -245,7 +248,7 @@ Si vous avez besoin d'arrêter un tween tôt, appelez `reset()`. La fente n'est 
 | Fonction | Description |
 |---|---|
 | `useTween<T>(options)` | Créer un tween à l'intérieur d'un système ; renvoie un `TweenHandle<T>`, ou `null` si un pool `drop` est épuisé |
-| `useSequence(steps)` | Enchaîner des tweens et des étapes `{ wait }` dans l'ordre ; renvoie un `SequenceHandle` avec `play`, `pause`, `reset`, `onComplete` |
+| `useSequence(steps)` | Enchaîner des tweens, des étapes `{ wait }` et des fonctions dans l'ordre ; renvoie un `SequenceHandle` avec `play`, `pause`, `reset`, `onComplete` |
 | `tween.play(segment)` | Démarrer l'animation de `from` à `to` sur `duration` |
 | `tween.pause()` | Geler à la valeur actuelle (ne pas réinitialiser) |
 | `tween.reset()` | Arrêter et réinitialiser à l'état initial |

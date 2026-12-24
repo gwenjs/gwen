@@ -54,7 +54,7 @@ You can also provide a custom easing function: `(t: number) => number` where `t`
 
 ## Sequencing Animations
 
-`useSequence` chains multiple tweens and timed waits into a single ordered sequence. Useful for intro animations, cutscenes, or any multi-step flow:
+`useSequence` chains tweens, timed waits and functions into a single ordered sequence. Useful for intro animations, cutscenes, or any multi-step flow:
 
 ```typescript
 import { useTween, useSequence } from '@gwenjs/core/tween'
@@ -82,15 +82,18 @@ export const IntroSystem = defineSystem(() => {
 
 Each step type:
 - `{ tween: TweenHandle, from: T, to: T }` — plays the tween and advances when complete
-- `{ wait: number }` — pauses for `wait` seconds
+- `{ wait: number }` — waits `wait` seconds; `{ wait: 0 }` waits for the next update
+- `() => void` — a function step, called with no argument
+
+Nothing starts before `play()`. `play()` restarts from the first step and `reset()` stops, also from a step or `onComplete`. `pause()` stops too: there is no resume. A step that calls `play()` with no wait or tween before it restarts on the next update. A step that throws stops the sequence.
 
 ### Sequence API
 
 | Method | Description |
 |---|---|
 | `seq.play()` | Start from step 0 (restarts if already playing) |
-| `seq.pause()` | Pause the active step |
-| `seq.reset()` | Reset to step 0 without playing |
+| `seq.pause()` | Stop at the active step (no resume) |
+| `seq.reset()` | Stop and go back to step 0 |
 | `seq.onComplete(cb)` | Register a callback fired when all steps finish |
 
 ::: warning
@@ -249,7 +252,7 @@ If you need to stop a tween early, call `reset()`. The slot is not released auto
 | Function | Description |
 |---|---|
 | `useTween<T>(options)` | Create a tween inside a system; returns a `TweenHandle<T>`, or `null` if a `drop` pool is exhausted |
-| `useSequence(steps)` | Chain tweens and `{ wait }` steps in order; returns a `SequenceHandle` with `play`, `pause`, `reset`, `onComplete` |
+| `useSequence(steps)` | Chain tweens, `{ wait }` and function steps in order; returns a `SequenceHandle` with `play`, `pause`, `reset`, `onComplete` |
 | `tween.play(segment)` | Start animation from `from` to `to` over `duration` |
 | `tween.pause()` | Freeze at current value (don't reset) |
 | `tween.reset()` | Stop and reset to initial state |
