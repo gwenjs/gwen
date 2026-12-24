@@ -4,6 +4,11 @@ import { TweenManager } from "./runtime/tween-manager.js";
 import type { TweenPoolPolicy } from "./runtime/tween-pool.js";
 import type { GwenPlugin, GwenEngineBase } from "@gwenjs/schema";
 
+declare global {
+  /** The feature `tweens` of the tween module: `false` when no code of the build can run a tween. */
+  var __GWEN_TWEENS__: boolean | undefined;
+}
+
 // ── Options ───────────────────────────────────────────────────────────────────
 
 export interface TweenPluginOptions {
@@ -26,6 +31,10 @@ export interface TweenPluginOptions {
  * ```
  */
 export function TweenPlugin(opts: TweenPluginOptions = {}): GwenPlugin {
+  // Read at each call, not once per file: a test sets the flag before a call.
+  if (!(typeof __GWEN_TWEENS__ !== "undefined" ? __GWEN_TWEENS__ : true)) {
+    return { name: "gwen:tween", setup() {} };
+  }
   return {
     name: "gwen:tween",
     provides: ["tween:manager"],

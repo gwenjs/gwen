@@ -244,6 +244,10 @@ export const DialogSystem = defineSystem(() => {
 
 Si vous avez besoin d'arrêter un tween tôt, appelez `reset()`. La fente n'est pas libérée automatiquement—les travaux futurs ajouteront des crochets de cycle de vie pour gérer le nettoyage.
 
+### Dans le build
+
+Le runtime des tweens n'est livré qu'avec un jeu qui peut lancer un tween : un module utilise `useTween` ou `useSequence`, atteint le service `tween:manager` (ou le peut, par un appel illisible pour le build), ou la config liste le module tween dans `modules`. Un easing seul ne compte pas. `features: { tweens: true }` garde le runtime dans chaque build. `features: { tweens: false }` le retire : `useTween`, `useSequence` ou le module listé font alors échouer le build, et un accès au service donne seulement un avertissement. Voir [Flags de build](/fr/advanced/build-flags).
+
 ## Résumé de l'API
 
 | Fonction | Description |
