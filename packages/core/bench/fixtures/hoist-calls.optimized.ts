@@ -30,10 +30,13 @@ export const Looter = defineSystem("bench-hoist-loot", () => {
   const q = useQuery(_gwen_q1);
   onUpdate(() => {
     for (const chunk of q) {
+      let _gwen_c2;
+      let _gwen_c3;
+      let _gwen_r0;
       for (let i = 0; i < chunk.count; i++) {
-        const row = chunk.get(Position).x[i] ?? 0;
-        const bonus = loot(row);
-        chunk.get(Position).y[i] = (chunk.get(Velocity).vy[i] ?? 0) + bonus;
+        const row = (_gwen_c2 ??= chunk.get(Position)).x[i] ?? 0;
+        const bonus = (_gwen_r0 = loot(row), _gwen_c2 = _gwen_c3 = undefined, _gwen_r0);
+        (_gwen_c2 ??= chunk.get(Position)).y[i] = ((_gwen_c3 ??= chunk.get(Velocity)).vy[i] ?? 0) + bonus;
       }
     }
   });

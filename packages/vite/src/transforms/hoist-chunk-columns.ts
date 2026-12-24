@@ -10,9 +10,9 @@
  * per distinct D in order of first appearance, and overwrites every `C.get(D)` of the loop with
  * the local. A user `const x = C.get(D)` keeps its declarator and becomes `const x = _gwen_cN;`.
  * `N` is one counter per module and skips every identifier name present in the module.
- * A loop with statement calls that run user or engine code reads lazily: `let _gwen_cN;`, each
- * read becomes `(_gwen_cN ??= C.get(D))`, and each call resets the locals
- * (`hoist-opaque-calls.ts`).
+ * A loop with a call that runs user or engine code reads lazily: `let _gwen_cN;`, each read
+ * becomes `(_gwen_cN ??= C.get(D))`, and each call resets the locals. A used call value is held
+ * in a `_gwen_rN` across that reset, `N` counted the same way (`hoist-opaque-calls.ts`).
  * The unit emits no id, stride or offset, never reads `C.count` into a local, and returns no
  * edit for its own output: a hoisted loop holds no `C.get(D)`, or holds a `??=` read.
  *
@@ -51,7 +51,7 @@ import { allowed } from "./hoist-allow-list.js";
 import { chunkGetObject } from "./hoist-allow-list.js";
 import { declarationOf } from "./hoist-allow-list.js";
 import { isChunkRef } from "./hoist-allow-list.js";
-import { callEdits, collectStatementCalls, holdsLazyRead } from "./hoist-opaque-calls.js";
+import { callEdits, collectOpaqueCalls, holdsLazyRead } from "./hoist-opaque-calls.js";
 
 /** A precondition id of the ticket. */
 export type Precondition = "P1" | "P2" | "P3" | "P4" | "P5" | "P6" | "P7";
@@ -82,7 +82,9 @@ interface Occurrence {
   readonly defName: string;
 }
 
+/** The counter of one family of generated names. */
 interface Serial {
+  readonly prefix: "_gwen_c" | "_gwen_r";
   n: number;
 }
 
@@ -129,10 +131,10 @@ function collectIdentifiers(program: Program): Set<string> {
 }
 
 function freshName(taken: Set<string>, serial: Serial): string {
-  let name = `_gwen_c${serial.n}`;
+  let name = `${serial.prefix}${serial.n}`;
   while (taken.has(name)) {
     serial.n += 1;
-    name = `_gwen_c${serial.n}`;
+    name = `${serial.prefix}${serial.n}`;
   }
   taken.add(name);
   serial.n += 1;
@@ -246,7 +248,7 @@ function loopEdits(
   env: Env,
   occurrences: readonly Occurrence[],
   taken: Set<string>,
-  serial: Serial,
+  serials: { readonly column: Serial; readonly result: Serial },
 ): TransformEdit[] {
   const edits: TransformEdit[] = [];
   const names = new Map<ScopeTrackerNode, string>();
@@ -256,7 +258,7 @@ function loopEdits(
     const read = `${env.chunk}.get(${defName})`;
     let name = names.get(def);
     if (name === undefined) {
-      name = freshName(taken, serial);
+      name = freshName(taken, serials.column);
       names.set(def, name);
       // Lazy: no read before the loop, since an earlier call may have released the query.
       const line = lazy ? `let ${name};` : `const ${name} = ${read};`;
@@ -267,7 +269,13 @@ function loopEdits(
   }
   if (!lazy) return edits;
   const reads = new Set(occurrences.map((occurrence) => occurrence.call.start));
-  return [...edits, ...callEdits(code, env, loop, [...names.values()], reads)];
+  const hold = (): string => {
+    const name = freshName(taken, serials.result);
+    edits.push({ kind: "insert", at: loop.start, text: `let ${name};\n${indent}` });
+    return name;
+  };
+  const calls = callEdits(code, env, loop, [...names.values()], reads, hold);
+  return [...edits, ...calls];
 }
 
 export function analyse(program: Program, ctx: TransformContext): Analysis {
@@ -275,7 +283,10 @@ export function analyse(program: Program, ctx: TransformContext): Analysis {
   const sites = new Map<ForOfStatement, Site>();
   const edits: TransformEdit[] = [];
   const skips: Skip[] = [];
-  const serial: Serial = { n: 0 };
+  const serials = {
+    column: { prefix: "_gwen_c", n: 0 },
+    result: { prefix: "_gwen_r", n: 0 },
+  } as const satisfies Record<string, Serial>;
   let taken: Set<string> | undefined;
 
   /** Every `for...of` that is a direct statement of a frame callback of this factory. */
@@ -360,7 +371,7 @@ export function analyse(program: Program, ctx: TransformContext): Analysis {
         continue;
       }
       const env: Env = { ...shared, opaque: new Set() };
-      const refused = collectStatementCalls(env, loop);
+      const refused = collectOpaqueCalls(env, loop);
       const occurrences = readOccurrences(env, loop);
       if (occurrences === null) {
         skip(loop.start, "P3");
@@ -372,7 +383,7 @@ export function analyse(program: Program, ctx: TransformContext): Analysis {
       }
       if (occurrences.length === 0) continue;
       taken ??= collectIdentifiers(program);
-      edits.push(...loopEdits(ctx.code, loop, env, occurrences, taken, serial));
+      edits.push(...loopEdits(ctx.code, loop, env, occurrences, taken, serials));
     }
   }
 
