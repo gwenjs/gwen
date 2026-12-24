@@ -53,28 +53,29 @@ describe("physics3d live collider setters", () => {
 
   it("restitution", async () => {
     expect(PHYSICS3D_WASM_EXPORTS).toContain(MATERIAL);
+    // The setter goes both ways. The pushed ball rises fast at 1, and not at all at 0.
+    const changes = [
+      { from: 0, to: 1, above: 3, below: 5 },
+      { from: 1, to: 0, above: -5, below: 0.5 },
+    ];
     for (const at of CASES) {
-      // The other collider has 1: the contact at rest is bouncy only when the target has 1 too.
-      const onBody = at.target === "body";
-      const body = [{ kind: 1, a: 0.5, restitution: onBody ? 0 : 1 }];
-      const ground = { restitution: onBody ? 1 : 0 };
-      const scene = await openRest({ ...at, body, ground });
-      const bounciness = (value: number) => {
-        scene.wasm.physics3d_set_collider_material(scene.slot, 0, 0.5, value);
-      };
-      /** The fastest rise after the ball is pushed down. */
-      const push = () => {
+      for (const { from, to, above, below } of changes) {
+        // The other collider has 1: the contact is bouncy only when the target has 1 too.
+        const onBody = at.target === "body";
+        const body = [{ kind: 1, a: 0.5, restitution: onBody ? from : 1 }];
+        const ground = { restitution: onBody ? 1 : from };
+        const scene = await openRest({ ...at, body, ground });
+        // Right after `openRest`: the ball is still asleep, or still awake, as `at` says.
+        scene.wasm.physics3d_set_collider_material(scene.slot, 0, 0.5, to);
         scene.wasm.physics3d_set_linear_velocity(scene.body, 0, -4, 0);
         const rises = Array.from({ length: 10 }, () => {
           scene.step(1);
           return scene.vy();
         });
-        return Math.max(...rises);
-      };
-      expect(push()).toBeLessThan(0.5);
-      scene.step(60);
-      bounciness(1);
-      expect(push()).toBeGreaterThan(3);
+        const rise = Math.max(...rises);
+        expect(rise).toBeGreaterThan(above);
+        expect(rise).toBeLessThan(below);
+      }
     }
   });
 
@@ -176,6 +177,36 @@ describe("physics3d live collider setters", () => {
         expect(state()).toBe(INSIDE);
       }
     }
+
+    // The zone over another sensor: the end of a solid contact is not the end of that overlap.
+    const world = await openWorld(0);
+    const { wasm } = world;
+    const [zone, other, ball] = [world.slot(), world.slot(), world.slot()];
+    const room = { a: 5, b: 5, c: 5, flags: 1 };
+    const inner = { kind: 1, a: 0.5, flags: 1 };
+    world.build([
+      { slot: zone, kind: 0, pose: [0, 0, 0], colliders: [room] },
+      { slot: other, mass: 1, pose: [0, 0, 0], colliders: [inner] },
+      { slot: ball, mass: 1, pose: [0, 20, 0], colliders: [{ kind: 1, a: 0.5 }] },
+    ]);
+    const state = () => wasm.physics3d_get_sensor_state(zone, 0);
+    /** Puts the ball at height `y`, at rest, and tells what starts and ends on the zone. */
+    const move = (y: number) => {
+      wasm.physics3d_set_body_state(ball, 0, y, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0);
+      return world
+        .step(1)
+        .filter((event) => [event.slotA, event.slotB].includes(ball))
+        .map((event) => event.started);
+    };
+    world.step(1);
+    expect(state()).toBe(INSIDE);
+    wasm.physics3d_set_collider_sensor(zone, 0, false);
+    expect(move(5.45)).toEqual([true]);
+    expect(move(20)).toEqual([false]);
+    expect(state()).toBe(INSIDE);
+    wasm.physics3d_set_collider_sensor(zone, 0, true);
+    world.step(2);
+    expect(state()).toBe(INSIDE);
   });
 
   it("sibling stays", async () => {
