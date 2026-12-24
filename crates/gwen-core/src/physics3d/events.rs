@@ -10,16 +10,16 @@ pub const MAX_COLLISION_EVENTS_3D: usize = 1024;
 
 /// A single 3D collision event.
 ///
-/// Memory layout is exactly 16 bytes (`#[repr(C)]`), matching the TypeScript
-/// `EVENT_STRIDE_3D = 16` constant used to walk the buffer from JS.
+/// Memory layout is exactly 20 bytes (`#[repr(C)]`), matching the TypeScript
+/// `EVENT_STRIDE_3D = 20` constant used to walk the buffer from JS.
 ///
 /// | Offset | Type | Field          |
 /// |--------|------|----------------|
 /// | 0      | u32  | entity_a       |
 /// | 4      | u32  | entity_b       |
 /// | 8      | u32  | flags          |
-/// | 12     | u16  | collider_a_id  |
-/// | 14     | u16  | collider_b_id  |
+/// | 12     | u32  | collider_a_id  |
+/// | 16     | u32  | collider_b_id  |
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PhysicsCollisionEvent3D {
@@ -30,10 +30,10 @@ pub struct PhysicsCollisionEvent3D {
     /// Bit 0 is 1 when the contact started and 0 when it stopped. Bit 1 says the collider of
     /// side A was removed before the step, bit 2 the one of side B.
     pub flags: u32,
-    /// Stable ID of the first collider (`u16::MAX` if absent).
-    pub collider_a_id: u16,
-    /// Stable ID of the second collider (`u16::MAX` if absent).
-    pub collider_b_id: u16,
+    /// Stable ID of the first collider (`u32::MAX` if absent).
+    pub collider_a_id: u32,
+    /// Stable ID of the second collider (`u32::MAX` if absent).
+    pub collider_b_id: u32,
 }
 
 /// Collision events for one 3D physics world.

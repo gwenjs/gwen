@@ -22,8 +22,8 @@ declare module "@gwenjs/schema" {
 }
 
 const SENSOR_ID = 7;
-/** Stored as u16::MAX, so the plugin skips that side (packages/physics3d/src/plugin/constants.ts:13). */
-const ABSENT_COLLIDER_ID = 0xffff;
+/** u32::MAX, so the plugin skips that side (packages/physics3d/src/plugin/constants.ts:13). */
+const ABSENT_COLLIDER_ID = 0xffffffff;
 const DT = 1 / 60;
 const FRAMES = 8;
 

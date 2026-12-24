@@ -26,14 +26,8 @@ fn collision_record(
         entity_a: ea,
         entity_b: eb,
         flags,
-        collider_a_id: match ca {
-            Some(id) => id as u16,
-            None => u16::MAX,
-        },
-        collider_b_id: match cb {
-            Some(id) => id as u16,
-            None => u16::MAX,
-        },
+        collider_a_id: ca.unwrap_or(u32::MAX),
+        collider_b_id: cb.unwrap_or(u32::MAX),
     })
 }
 
@@ -392,7 +386,7 @@ impl PhysicsWorld3D {
             let event = self.collision_events.get(i);
 
             // collider_a sensor
-            let ca_id = event.collider_a_id as u32;
+            let ca_id = event.collider_a_id;
             if ca_id != u32::MAX {
                 let key = (event.entity_a, ca_id);
                 if self.is_sensor_collider(event.entity_a, ca_id) {
@@ -410,7 +404,7 @@ impl PhysicsWorld3D {
             }
 
             // collider_b sensor
-            let cb_id = event.collider_b_id as u32;
+            let cb_id = event.collider_b_id;
             if cb_id != u32::MAX {
                 let key = (event.entity_b, cb_id);
                 if self.is_sensor_collider(event.entity_b, cb_id) {

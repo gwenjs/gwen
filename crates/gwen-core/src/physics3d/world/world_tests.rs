@@ -2694,7 +2694,7 @@ fn collector_stores_an_absent_collider_id_as_max() {
     }
     assert_eq!(buf.len(), 1);
     let ev = event_at(&buf, 0);
-    assert_eq!(ev.collider_a_id, u16::MAX);
+    assert_eq!(ev.collider_a_id, u32::MAX);
     assert_eq!(ev.collider_b_id, 8);
     assert_eq!(ev.entity_a, 1);
     assert_eq!(ev.entity_b, 2);
@@ -2710,13 +2710,13 @@ fn collector_stores_an_absent_collider_id_as_max() {
     assert_eq!(buf.len(), 1);
     let ev = event_at(&buf, 0);
     assert_eq!(ev.collider_a_id, 9);
-    assert_eq!(ev.collider_b_id, u16::MAX);
+    assert_eq!(ev.collider_b_id, u32::MAX);
     assert_eq!(ev.entity_a, 3);
     assert_eq!(ev.entity_b, 4);
 }
 
 #[test]
-fn collector_truncates_a_collider_id_to_16_bits() {
+fn collector_stores_a_collider_id_above_16_bits_whole() {
     let mut buf = CollisionEventBuffer3D::new();
     let (set, h1, h2) = collider_pair(1, 70_000, 2, 8);
     {
@@ -2727,7 +2727,7 @@ fn collector_truncates_a_collider_id_to_16_bits() {
     }
     assert_eq!(buf.len(), 1);
     let ev = event_at(&buf, 0);
-    assert_eq!(ev.collider_a_id, 4464);
+    assert_eq!(ev.collider_a_id, 70_000);
     assert_eq!(ev.collider_b_id, 8);
     assert_eq!(ev.entity_a, 1);
     assert_eq!(ev.entity_b, 2);

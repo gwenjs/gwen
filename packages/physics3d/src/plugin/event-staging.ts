@@ -1,8 +1,8 @@
 /**
  * One reused event buffer for the 3D adapter.
  *
- * WASM frames copy the live bytes. Local frames encode the same 16-byte layout.
- * An absent collider id is `0xffff` (`packages/physics3d/src/plugin/constants.ts:13`).
+ * WASM frames copy the live bytes. Local frames encode the same 20-byte layout.
+ * An absent collider id is `0xffffffff` (`packages/physics3d/src/plugin/constants.ts:13`).
  */
 
 import type { InternalCollisionEvent3D } from "./bridge";
@@ -43,7 +43,7 @@ export function copyWasmEvents(staged: StagedEventBuffer, source: DataView, coun
 
 /**
  * Encode local collision pairs into the reused buffer.
- * A missing collider id is written as `0xffff`.
+ * A missing collider id is written as `0xffffffff`.
  */
 export function encodeLocalEvents(
   staged: StagedEventBuffer,
@@ -59,8 +59,8 @@ export function encodeLocalEvents(
     view.setUint32(base + 4, event.slotB, true);
     const removed = (event.aRemoved ? 2 : 0) | (event.bRemoved ? 4 : 0);
     view.setUint32(base + 8, (event.started ? 1 : 0) | removed, true);
-    view.setUint16(base + 12, event.aColliderId ?? COLLIDER_ID_ABSENT, true);
-    view.setUint16(base + 14, event.bColliderId ?? COLLIDER_ID_ABSENT, true);
+    view.setUint32(base + 12, event.aColliderId ?? COLLIDER_ID_ABSENT, true);
+    view.setUint32(base + 16, event.bColliderId ?? COLLIDER_ID_ABSENT, true);
   }
   staged.count = events.length;
 }

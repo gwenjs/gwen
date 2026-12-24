@@ -46,8 +46,8 @@ pub struct ColliderOptions3D {
     pub density: f32,
     /// Collision layer/mask filtering.
     pub groups: CollisionGroups,
-    /// Stable collider ID propagated in collision events. `u16::MAX` = absent.
-    pub collider_id: u16,
+    /// Stable collider ID propagated in collision events. `u32::MAX` = absent.
+    pub collider_id: u32,
     /// Local collider offset in metres (x axis).
     pub offset_x: f32,
     /// Local collider offset in metres (y axis).
@@ -63,7 +63,7 @@ impl Default for ColliderOptions3D {
             is_sensor: false,
             density: 1.0,
             groups: CollisionGroups::ALL,
-            collider_id: u16::MAX,
+            collider_id: u32::MAX,
             offset_x: 0.0,
             offset_y: 0.0,
             offset_z: 0.0,
