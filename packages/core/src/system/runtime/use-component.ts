@@ -15,6 +15,12 @@ import type {
 
 type EngineParts16 = GwenEngineHooksFacet & GwenEngineEcsFacet & GwenEngineStatsFacet;
 
+declare module "../../context/current-actor" {
+  interface CurrentActor {
+    readonly engine: EngineParts16;
+  }
+}
+
 /** Mutable handle for one component on one entity: field reads, field writes and `$set`. */
 export type ComponentHandle<D extends ComponentDef> = InferComponent<D> & {
   $set(patch: Partial<InferComponent<D>>): void;
