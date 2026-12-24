@@ -532,6 +532,32 @@ describe("bundle-size", () => {
     expectMarkers(zoneText, ["ZONE_"], true);
   }, 120_000);
 
+  it("only a store build carries store code", async () => {
+    // `useStore` is the composable its context errors name: a minifier keeps the string.
+    const markers = ["useStore"];
+    const light = await distOf("light");
+    expectMarkers(light.text, markers, false);
+    // The control: a build that imports `@gwenjs/core/store` carries it.
+    const out = path.join(tmp, "store-app");
+    const failure = await build({
+      root: path.join(repoRoot, "packages/vite/tests/fixtures/store-app"),
+      configFile: false,
+      plugins: gwen(),
+      logLevel: "silent",
+      mode: "production",
+      build: { outDir: out, emptyOutDir: true, minify: true },
+    }).then(
+      () => undefined,
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+    expect(failure).toBeUndefined();
+    const storeText = walk(out)
+      .filter((file) => file.endsWith(".js"))
+      .map((file) => fs.readFileSync(path.join(out, file), "utf8"))
+      .join("\n");
+    expectMarkers(storeText, markers, true);
+  }, 120_000);
+
   it("physics3d dist holds the BVH worker binary next to the core binary", async () => {
     const dist = await distOf("physics3d");
     const bvhSha = sha(bvhWasm);
