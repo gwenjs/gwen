@@ -53,7 +53,7 @@ describe("build flags page", () => {
     const [header, , ...rows] = flagRows(page);
     expect(header).toEqual(["Flag", "Turned on by", "Cost"]);
     const names = rows.map((row) => /^`([^`]+)`$/.exec(row[0] ?? "")?.[1] ?? "");
-    const expected = [...GWEN_ENGINE_FEATURES, "zones", "physics3dMeshWorker"];
+    const expected = [...GWEN_ENGINE_FEATURES, "zones", "physics3dMeshWorker", "tweens"];
     expect([...names].sort()).toEqual(expected.sort());
     for (const row of rows) {
       expect([row[0], (row[1] ?? "").length > 0]).toEqual([row[0], true]);
@@ -92,6 +92,32 @@ describe("build flags page", () => {
       const paragraph = page.split("\n").find((line) => line.startsWith(start)) ?? "";
       expect([file, paragraph]).toEqual([file, expect.stringContaining(off)]);
       expect([file, paragraph]).toEqual([file, expect.stringContaining(preload)]);
+    }
+  });
+
+  it("tweens flag row", () => {
+    const pages = [
+      {
+        file: PAGE,
+        heading: "## Flag table",
+        cost: /^−\d+ gzip when off$/,
+        measured: "`tweens`, a flag of the tween module, is measured on the `hello-3d` example",
+      },
+      {
+        file: "docs/fr/advanced/build-flags.md",
+        heading: "## Table des flags",
+        cost: /^−\d+ gzip quand désactivé$/,
+        measured: "`tweens`, un flag du module tween, est mesurée sur l'exemple `hello-3d`",
+      },
+    ];
+    for (const { file, heading, cost, measured } of pages) {
+      const page = textOf(file);
+      const row = flagRows(page, heading).find((cells) => cells[0] === "`tweens`");
+      for (const name of ["`useTween`", "`useSequence`", '`"tween:manager"`']) {
+        expect([file, row?.[1] ?? ""]).toEqual([file, expect.stringContaining(name)]);
+      }
+      expect([file, row?.[2] ?? ""]).toEqual([file, expect.stringMatching(cost)]);
+      expect([file, page.includes(measured)]).toEqual([file, true]);
     }
   });
 

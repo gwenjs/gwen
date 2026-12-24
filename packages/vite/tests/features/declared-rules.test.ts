@@ -212,6 +212,44 @@ describe("gwen:features — rules declared by a module", () => {
     expect(reachesOf(none)).toEqual([]);
   });
 
+  it("service rule reads indirect calls", () => {
+    const RENAMED = `import { useService as u } from "@gwenjs/core/system";\n`;
+    const doubts = [
+      `const get = engine.inject;`,
+      `const get = engine.inject.bind(engine);`,
+      `run(engine?.tryInject);`,
+      `const { inject: get } = engine;`,
+      `const { tryInject: get } = useEngine(); get("audio");`,
+      `${RENAMED}u("physics3d");`,
+      `${RENAMED}u(key);`,
+      `${RENAMED}const get = u;`,
+      `const get = useService;`,
+      `register([useService]);`,
+      `engine[m]("physics3d");`,
+      `engine?.[keys.method]("physics3d" as const);`,
+    ];
+    for (const code of doubts) {
+      expect([code, ruleMayMatch(code, SERVICE.rule), reachesOf(code)]).toEqual([
+        code,
+        true,
+        [true],
+      ]);
+    }
+    const none = [
+      `engine[m]("audio");`,
+      `engine[m](k);`,
+      `handlers[event.type](event);`,
+      `${RENAMED}u("audio");`,
+      `const { inject } = engine; inject("audio");`,
+      `const { useService } = system; useService("audio");`,
+      `import { useService } from "@gwenjs/core/system"; useService("audio");`,
+      `export { useService } from "@gwenjs/core/system";`,
+      `export function useService(key) { return key; }`,
+      `this.inject = provider;`,
+    ];
+    for (const code of none) expect([code, reachesOf(code)]).toEqual([code, []]);
+  });
+
   it("import rule doubt", () => {
     const base = { import: "useMesh", from: "@gwenjs/physics3d" } as const;
     const at = (rule: DeclaredRule["rule"]): readonly DeclaredRule[] => [
