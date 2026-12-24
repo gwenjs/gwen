@@ -20,7 +20,6 @@ import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";
-import { useSphereCollider } from "../../src/composables/use-sphere-collider";
 import { useStaticBody } from "../../src/composables/use-static-body";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { Physics2DAPI, Physics2DConfig } from "../../src/types/index";
@@ -94,11 +93,7 @@ async function openWorld(config: Physics2DConfig = {}): Promise<World> {
 /** Actor factories: a transform and a body of one kind. */
 const dynamicActor = () => ({ transform: useTransform(), body: useDynamicBody() });
 const kinematicActor = () => ({ transform: useTransform(), body: useKinematicBody() });
-const fixedActor = () => {
-  const body = useStaticBody();
-  useSphereCollider({ radius: 25 });
-  return { transform: useTransform(), body };
-};
+const fixedActor = () => ({ transform: useTransform(), body: useStaticBody() });
 
 /** Loads `layout` on the world's engine. The layout is disposed in `afterEach`. */
 async function load<Refs extends Record<string, PlaceHandle<unknown>>>(
