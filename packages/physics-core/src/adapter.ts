@@ -46,13 +46,13 @@ export interface PhysicsAdapter<D extends Dim, Api> {
    *
    * @param slot - Body slot in the event buffer.
    * @param removed - The collider of this side was removed: name the owner it had, never a later one.
+   * @param ended - The pair ended: an owner changed since the step is named by the one it had then.
    * @returns The entity, or `undefined` when the slot has no owner.
    */
-  resolveEntity(slot: number, removed?: boolean): EntityId | undefined;
+  resolveEntity(slot: number, removed?: boolean, ended?: boolean): EntityId | undefined;
 
   /**
-   * Owner the slot had at the last step, even when it changed since. It names the pair of a
-   * `started` that is not delivered, so that its end is not delivered either.
+   * Owner the slot had at the last step. It names the pair of an undelivered `started`.
    *
    * @param slot - Body slot in the event buffer.
    */

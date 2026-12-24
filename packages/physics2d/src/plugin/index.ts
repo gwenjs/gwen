@@ -454,8 +454,9 @@ function makeAdapter(
       const stepBridge = st.surface === null ? undefined : st.surface.exports;
       if (stepBridge !== undefined) {
         callPhysicsExport(st, "physics_step", () => stepBridge.physics_step(dt));
-        // Before the disabled-body hooks: what they remove is reported by the next step.
+        // Before the disabled-body hooks: the owners they change are changed since this step.
         rotateOwners(st);
+        st.ownerChangedSinceStep.clear();
         emitDisabledBodies(
           stepBridge.physics_take_disabled_slots(),
           st.ownerBySlot,
@@ -467,7 +468,6 @@ function makeAdapter(
           if (cfg.suspectWarnings) warnTransformOwned(stepBridge);
         }
       }
-      st.ownerChangedSinceStep.clear();
     },
     eventView(): { readonly view: DataView; readonly count: number } | undefined {
       const batch = readCollisionEvents(st, physicsCoreByEngine);
@@ -486,7 +486,7 @@ function makeAdapter(
       packedEvents.count = batch.count;
       return packedEvents;
     },
-    resolveEntity: (slot, removed) => resolveOwner(st, slot, removed),
+    resolveEntity: (slot, removed, ended) => resolveOwner(st, slot, removed, ended),
     steppedEntity: (slot) => steppedOwner(st, slot),
     resolveSensorId(_slot: number, reportedId: number | undefined): number | undefined {
       return reportedId;
