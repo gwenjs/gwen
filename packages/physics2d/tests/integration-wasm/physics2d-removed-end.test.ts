@@ -18,7 +18,6 @@ const Marker = defineComponent({ name: "RemovedEndMarker", schema: { v: Types.u3
 const Prefab = definePrefab([{ def: Marker, defaults: { v: 0 } }]);
 
 const opened: RealEngineHandle[] = [];
-
 afterEach(async () => {
   for (const handle of opened.splice(0)) await handle.dispose();
 });
@@ -31,41 +30,45 @@ function isPhysics2d(engine: object): engine is Physics2DWasmBridge {
 
 async function openWorld(gravityY = 0) {
   const handle = await createRealEngine({ variant: "physics2d", maxEntities: 64, physicsHz: 60 });
-  opened.push(handle);
-  const { engine } = handle;
-  const gravity = { x: 0, y: gravityY };
-  await engine.use(Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: 1, gravity }));
-  const physics = engine.inject("physics2d");
-  const starts: string[] = [];
-  const ends: string[] = [];
-  const exits: EntityId[] = [];
-  const solidExits: EntityId[] = [];
-  const errors: unknown[] = [];
-  engine.hooks.hook("physics:collision", (contacts) => {
-    for (const c of contacts) (c.started ? starts : ends).push(pair(c.entityA, c.entityB));
-  });
-  engine.hooks.hook("engine:error", (error) => void errors.push(error));
-  engine.run(() => {
-    onSensorExit(SENSOR, (id) => exits.push(id));
-    onSensorExit(SOLID, (id) => solidExits.push(id));
-  });
-  const sensor = (x = 0, hw = 1): EntityId => {
-    const id = engine.createEntity();
-    physics.addRigidBody(id, "fixed", x, 0);
-    physics.addBoxCollider(id, hw, 1, { isSensor: true, colliderId: SENSOR });
-    return id;
-  };
-  const box = (x = 0, type: "fixed" | "dynamic" = "dynamic", y = 0): EntityId => {
-    const id = engine.createEntity();
-    physics.addRigidBody(id, type, x, y);
-    physics.addBoxCollider(id, 0.5, 0.5, { colliderId: SOLID });
-    return id;
-  };
-  const count = (id: EntityId, colliderId = SENSOR): number =>
-    physics.getSensorState(id, colliderId).contactCount;
-  const advance = (frames: number) => handle.advance(frames, 1 / 60);
-  const seen = { starts, ends, exits, solidExits, errors };
-  return { handle, engine, physics, sensor, box, count, advance, ...seen };
+  try {
+    const { engine } = handle;
+    const gravity = { x: 0, y: gravityY };
+    await engine.use(Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: 1, gravity }));
+    const physics = engine.inject("physics2d");
+    const starts: string[] = [];
+    const ends: string[] = [];
+    const exits: EntityId[] = [];
+    const solidExits: EntityId[] = [];
+    const errors: unknown[] = [];
+    engine.hooks.hook("physics:collision", (contacts) => {
+      for (const c of contacts) (c.started ? starts : ends).push(pair(c.entityA, c.entityB));
+    });
+    engine.hooks.hook("engine:error", (error) => void errors.push(error));
+    engine.run(() => {
+      onSensorExit(SENSOR, (id) => exits.push(id));
+      onSensorExit(SOLID, (id) => solidExits.push(id));
+    });
+    const sensor = (x = 0, hw = 1): EntityId => {
+      const id = engine.createEntity();
+      physics.addRigidBody(id, "fixed", x, 0);
+      physics.addBoxCollider(id, hw, 1, { isSensor: true, colliderId: SENSOR });
+      return id;
+    };
+    const box = (x = 0, type: "fixed" | "dynamic" = "dynamic", y = 0): EntityId => {
+      const id = engine.createEntity();
+      physics.addRigidBody(id, type, x, y);
+      physics.addBoxCollider(id, 0.5, 0.5, { colliderId: SOLID });
+      return id;
+    };
+    const count = (id: EntityId, colliderId = SENSOR): number =>
+      physics.getSensorState(id, colliderId).contactCount;
+    const advance = (frames: number) => handle.advance(frames, 1 / 60);
+    const seen = { starts, ends, exits, solidExits, errors };
+    opened.push(handle);
+    return { handle, engine, physics, sensor, box, count, advance, ...seen };
+  } finally {
+    if (!opened.includes(handle)) await handle.dispose();
+  }
 }
 
 type World = Awaited<ReturnType<typeof openWorld>>;
@@ -185,7 +188,6 @@ describe("the end of contact of a removed 2D body", () => {
       `false ${pair(sensorId, old)}`,
       `true ${pair(sensorId, next)}`,
     ]);
-
     const late = await openWorld();
     const lateSensor = late.sensor();
     const untouched = late.box(50);
@@ -223,7 +225,6 @@ describe("the end of contact of a removed 2D body", () => {
     await w.advance(3);
     expect(w.ends).toEqual([pair(sensorId, id)]);
     expect([w.exits, w.count(sensorId)]).toEqual([[sensorId], 0]);
-
     const entered = await openWorld();
     const [zone, visitor] = [entered.sensor(), entered.box()];
     entered.engine.run(() => {
@@ -233,7 +234,6 @@ describe("the end of contact of a removed 2D body", () => {
     expect([entered.exits, entered.count(zone)]).toEqual([[zone], 0]);
     // The start was never delivered: neither is the end.
     expect([entered.starts, entered.ends]).toEqual([[], []]);
-
     // Killed, or only its body removed: the end is heard, and a live leaver exits too.
     for (const kill of [true, false]) {
       const left = await openWorld();
