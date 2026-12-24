@@ -3,7 +3,7 @@
  * written here on top of the record of physics-core and its 2D encoder.
  */
 import { existsSync } from "node:fs";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { defineActor, definePrefab, useActor, useEntityId, useSelf } from "#gwen/actor";
 import { defineComponent } from "#gwen/core";
@@ -25,10 +25,7 @@ const Marker = defineComponent({
 });
 
 let encoder: typeof Encoder;
-afterEach(async () => {
-  vi.restoreAllMocks();
-  await disposeWorlds();
-});
+afterEach(disposeWorlds);
 
 type Point = readonly [number, number];
 
@@ -124,10 +121,25 @@ const box = (more: Omit<Collider2D, "shape" | "hw" | "hh" | "radius"> = {}): Col
 });
 const round = (radius: number): Collider2D => ({ shape: "ball", radius });
 
-const counted = (world: World) => ({
-  build: vi.spyOn(world.wasm, "physics_build_bodies"),
-  old: vi.spyOn(world.wasm, "physics_add_rigid_body"),
-});
+/** Keeps the arguments and the result of each call, around the real export. */
+function watched<A extends unknown[], R>(real: (...args: A) => R) {
+  const seen: { args: A; result: R }[] = [];
+  const call = (...args: A): R => {
+    const result = real(...args);
+    seen.push({ args, result });
+    return result;
+  };
+  return { seen, call };
+}
+
+/** The calls of the build export and of the old body export, from now on. */
+function counted({ wasm }: World) {
+  const build = watched(wasm.physics_build_bodies.bind(wasm));
+  const old = watched(wasm.physics_add_rigid_body.bind(wasm));
+  wasm.physics_build_bodies = build.call;
+  wasm.physics_add_rigid_body = old.call;
+  return { build: build.seen, old: old.seen };
+}
 
 const near = (values: readonly number[], expected: readonly number[]) =>
   expect(values.map((value) => Math.round(value * 10) / 10)).toEqual(expected);
@@ -161,7 +173,7 @@ describe("one actor, one body, any number of colliders", () => {
             else shapes[part]();
           }
         });
-        expect([calls.build.mock.calls.length, calls.old.mock.calls.length]).toEqual([1, 0]);
+        expect([calls.build.length, calls.old.length]).toEqual([1, 0]);
         expect(world.physics.getBodyKind(id)).toBe(kind);
         const probes = [0, 2, -2].map((x) => world.ball([x, 8]));
         await world.advance(180);
@@ -179,7 +191,7 @@ describe("one actor, one body, any number of colliders", () => {
       useBody("dynamic");
     });
     await world.advance(120);
-    expect([calls.build.mock.calls.length, calls.old.mock.calls.length]).toEqual([1, 0]);
+    expect([calls.build.length, calls.old.length]).toEqual([1, 0]);
     near([world.y(id)], [0.5]);
   });
 
@@ -218,7 +230,8 @@ describe("one actor, one body, any number of colliders", () => {
       for (let spare = 0; spare < 3; spare += 1) world.engine.createEntity();
       world.floor();
       const calls = counted(world);
-      const late = vi.spyOn(world.wasm, "physics_add_box_collider");
+      const late = watched(world.wasm.physics_add_box_collider.bind(world.wasm));
+      world.wasm.physics_add_box_collider = late.call;
       let speeds: number[] = [];
       const id = await world.spawn(() => {
         const body = useBody("dynamic", {
@@ -231,8 +244,8 @@ describe("one actor, one body, any number of colliders", () => {
         speeds = [before, body.vx(), body.impulse(4)];
       });
       near(speeds, [first, first, second]);
-      expect([calls.build.mock.calls.length, calls.old.mock.calls.length]).toEqual([1, 0]);
-      expect(late.mock.calls.map(([handle]) => handle === entityIndex(id))).toEqual([false]);
+      expect([calls.build.length, calls.old.length]).toEqual([1, 0]);
+      expect(late.seen.map(({ args }) => args[0] === entityIndex(id))).toEqual([false]);
       await world.advance(120);
       near([world.y(id)], [1.5]);
       expect(world.idsOf(id)).toEqual(new Set([early ? 1 : 0]));
@@ -394,7 +407,8 @@ describe("one actor, one body, any number of colliders", () => {
     // build.rs). No export sets that global today: only the word shows the difference.
     const ccd = async (value: boolean | undefined) => {
       const world = await openWorld(0);
-      const reserve = vi.spyOn(world.wasm, "physics_reserve_body_buffer");
+      const reserve = watched(world.wasm.physics_reserve_body_buffer.bind(world.wasm));
+      world.wasm.physics_reserve_body_buffer = reserve.call;
       const fast = await world.spawn(() => {
         useBody("dynamic", {
           initialVelocity: { vx: 300, vy: 0 },
@@ -402,7 +416,7 @@ describe("one actor, one body, any number of colliders", () => {
         });
         useShape(round(0.1));
       }, [0, 0]);
-      const address = Number(reserve.mock.results[0]?.value);
+      const address = reserve.seen[0]?.result ?? 0;
       const words = new Uint32Array(world.memory.buffer, address, layout.BODY_WORDS);
       const set = layout.BODY_FLAG_CCD_SET | layout.BODY_FLAG_CCD_ON;
       const written = (words[layout.BODY_FLAGS] ?? -1) & set;
@@ -517,7 +531,7 @@ describe("one actor, one body, any number of colliders", () => {
       useSelf().release();
       late = useShape(box());
     });
-    expect([calls.build.mock.calls.length, late?.enabled]).toEqual([0, false]);
+    expect([calls.build.length, late?.enabled]).toEqual([0, false]);
     expect(world.engine.isAlive(ended)).toBe(false);
   });
 });
