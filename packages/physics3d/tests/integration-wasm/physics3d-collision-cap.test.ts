@@ -42,9 +42,15 @@ async function openWorld() {
     physicsHz: 60,
     logger: { providers: [{ handle: (entry) => void entries.push(entry) }] },
   });
-  opened.push(handle);
   const plugin = Physics3DPlugin(CONFIG);
-  await handle.engine.use(plugin);
+  let installed = false;
+  try {
+    await handle.engine.use(plugin);
+    opened.push(handle);
+    installed = true;
+  } finally {
+    if (!installed) await handle.dispose();
+  }
   const errors: unknown[] = [];
   /** The contacts `physics:collision` delivered so far. */
   const delivered = { started: 0, stopped: 0 };
