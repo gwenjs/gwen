@@ -252,6 +252,18 @@ describe("module features", () => {
     expect(misspelled[0]?.expected).toContain('"audioPitch"');
   });
 
+  it("service rule accepted", async () => {
+    const nav = (service: string) =>
+      featured("@acme/nav", [{ name: "navMesh", flag: "__GWEN_NAV_MESH__", uses: [{ service }] }]);
+    const app = new GwenApp();
+    expect(await setupOn(app, [nav("navigation")])).toBeUndefined();
+    const entry = listOf(app).find((feature) => feature.name === "navMesh");
+    expect(entry?.uses).toEqual([{ service: "navigation" }]);
+
+    const issues = issuesOf(await setupOn(new GwenApp(), [nav("")]), "APP:CONFIG_INVALID");
+    expect(issues.map((issue) => issue.path)).toEqual(["@acme/nav.features.navMesh"]);
+  });
+
   it("C1 C3 features.audioTimeScale false with and without the module", async () => {
     const withModule = await setupOn(
       new GwenApp(),
