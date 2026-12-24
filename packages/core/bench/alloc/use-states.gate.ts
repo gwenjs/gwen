@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { defineActor } from "../../src/actor/runtime/define-actor";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
-import type * as StatesModule from "../../src/actor/runtime/use-states";
+import type * as StatesModule from "../../src/actor/index";
 import { defineComponent, Types } from "../../src/schema";
 import { onUpdate } from "../../src/system/index";
 import { createRealEngine } from "../../tests/integration-wasm/harness";
@@ -18,9 +18,9 @@ type Loaded = Partial<typeof StatesModule>;
 
 /** `useStates` by a path the compiler does not follow: a missing module fails an assertion. */
 async function loadUseStates(): Promise<UseStates> {
-  const path: string = "../../src/actor/runtime/use-states.js";
+  const path: string = "../../src/actor/index.js";
   const loaded: Loaded = await import(/* @vite-ignore */ path).catch(() => ({}));
-  expect(loaded.useStates, "use-states.ts exports useStates()").toBeTypeOf("function");
+  expect(loaded.useStates, "the actor entry exports useStates()").toBeTypeOf("function");
   if (loaded.useStates === undefined) throw new Error("no useStates()");
   return loaded.useStates;
 }

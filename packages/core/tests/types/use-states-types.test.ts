@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const packageDir = fileURLToPath(new URL("../..", import.meta.url)).replace(/[\\/]$/, "");
 const file = `${packageDir}/tests/types/__use-states.ts`;
 const lines = [
-  'import { useStates } from "../../src/actor/runtime/use-states.js";',
+  'import { useStates } from "../../src/actor/index.js";',
   "export const run = (): void => {",
   '  const m = useStates("idle", { idle: {}, run: { update: (dt) => void dt.toFixed() } });',
   '  m.go("run");',
@@ -44,5 +44,16 @@ describe("useStates, compiled against the core sources", () => {
   it("unknown names", () => {
     // An unknown `go`, first state or callback name, and a write of `current`.
     expect(refusedLines(lines)).toEqual([6, 7, 8, 9]);
+  }, 120_000);
+
+  it("public state types", () => {
+    const entry = [
+      'import type { State, States } from "../../src/actor/index.js";',
+      'import type * as Own from "../../src/actor/runtime/use-states.js";',
+      "type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;",
+      "export const state: Same<State, Own.State> = true;",
+      'export const states: Same<States<"a">, Own.States<"a">> = true;',
+    ];
+    expect(refusedLines(entry)).toEqual([]);
   }, 120_000);
 });

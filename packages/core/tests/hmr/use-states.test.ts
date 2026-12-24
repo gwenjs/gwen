@@ -1,7 +1,7 @@
 /** Dev only: a hot swap leaves the state of the old body and enters the first one of the new. */
 import { describe, expect, it } from "vitest";
 
-import type * as StatesModule from "../../src/actor/runtime/use-states.js";
+import type * as StatesModule from "../../src/actor/index.js";
 import { defineActor } from "../../src/actor/runtime/define-actor";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { defineActorPool } from "../../src/actor/runtime/pool/define-actor-pool";
@@ -21,9 +21,9 @@ type Loaded = Partial<typeof StatesModule>;
 
 /** `useStates` by a path the compiler does not follow: a missing module fails an assertion. */
 async function loadUseStates(): Promise<UseStates> {
-  const path: string = "../../src/actor/runtime/use-states.js";
+  const path: string = "../../src/actor/index.js";
   const loaded: Loaded = await import(/* @vite-ignore */ path).catch(() => ({}));
-  expect(loaded.useStates, "use-states.ts exports useStates()").toBeTypeOf("function");
+  expect(loaded.useStates, "the actor entry exports useStates()").toBeTypeOf("function");
   if (loaded.useStates === undefined) throw new Error("no useStates()");
   return loaded.useStates;
 }
