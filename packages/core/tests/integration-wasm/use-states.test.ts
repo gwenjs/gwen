@@ -169,7 +169,6 @@ describe("useStates", () => {
   it("outside a factory", async () => {
     await withEngine(async ({ engine, frames, useStates }) => {
       const call = (): unknown => useStates("a", { a: {} });
-
       const errors: unknown[] = [];
       const probe = (): void => void errors.push(thrownBy(call));
       const machines: Array<{ go(state: "b"): void }> = [];
@@ -273,7 +272,6 @@ describe("useStates", () => {
         kit.take();
         return kit;
       };
-
       const last = await fresh("nested-last");
       last.on["enter b"] = () => {
         last.go("c");
@@ -286,7 +284,6 @@ describe("useStates", () => {
         [["exit a", "enter b"], "b"],
         ["exit b", "enter a", "update a"],
       ]);
-
       const direct = await fresh("nested-direct");
       direct.on["enter b"] = () => direct.go("c");
       direct.go("b");
@@ -294,7 +291,6 @@ describe("useStates", () => {
       direct.take();
       await frames();
       expect(direct.take().filter((line) => line !== "update b")).toEqual(["update a"]);
-
       const leaving = await fresh("nested-exit");
       leaving.on["exit a"] = () => leaving.go("c");
       leaving.go("b");
@@ -304,7 +300,6 @@ describe("useStates", () => {
         [["exit a", "enter b"], "b"],
         ["exit b", "enter c", "update c"],
       ]);
-
       // Two actors that send each other a `go` on each entry.
       const peers: Array<{ readonly current: string; go(state: "on" | "off"): void }> = [];
       let entries = 0;
@@ -364,7 +359,6 @@ describe("useStates", () => {
       asleep.go("b");
       await frames();
       expect([asleep.take(), asleep.current()]).toEqual([["enter a", "update a", "exit a"], "a"]);
-
       for (const end of ["despawn", "destroyEntity"] as const) {
         const gone = kitOf(useStates);
         const { Actor, spawn } = await actorOf(engine, `late-${end}`, () => {
@@ -400,7 +394,6 @@ describe("useStates", () => {
       await engine.hooks.callHook("states:ping");
       await frames(3);
       expect([left, work]).toEqual([["cleanup"], []]);
-
       const late = kitOf(useStates);
       let fired = 0;
       let control = 0;
@@ -518,25 +511,39 @@ describe("useStates", () => {
   });
 
   it("exits at the end", async () => {
-    for (const end of ["release", "despawn", "destroyEntity"] as const) {
+    for (const end of ["release", "release, nested go", "despawn", "destroyEntity"] as const) {
       await withEngine(async ({ engine, frames, useStates }) => {
         const kit = kitOf(useStates);
+        const pooled = end.startsWith("release");
         let fired = 0;
-        kit.on["enter b"] = () => void useTimer(3 * STEP, () => void (fired += 1));
+        kit.on["enter b"] = () => {
+          useTimer(3 * STEP, () => void (fired += 1));
+          if (end === "release, nested go") kit.go("c");
+        };
         kit.on["exit b"] = () => kit.go("c");
         const { Actor, pool } = await poolOf(engine, "ending", kit.factory);
         const id = pool.acquire();
-        kit.go("b");
+        // A release enters b from the update of its own frame, so the life ends with b entered.
+        if (pooled) {
+          kit.on["update a"] = () => {
+            pool.release(id);
+            kit.go("b");
+          };
+        } else kit.go("b");
         kit.take();
-        if (end === "release") pool.release(id);
         if (end === "despawn") engine.run(() => Actor._plugin.despawn(id));
         if (end === "destroyEntity") engine.destroyEntity(id);
         await frames(6);
         const ended = kit.take().filter((line) => !line.startsWith("update"));
-        expect([end, ended, fired, kit.current()]).toEqual([end, ["exit b"], 0, "a"]);
-        if (end !== "release") return;
+        const left = pooled ? ["exit a", "enter b", "exit b"] : ["exit b"];
+        expect([end, ended, fired, kit.current()]).toEqual([end, left, 0, "a"]);
+        if (!pooled) return;
+        // The next life gets neither the timer nor the waiting `go` of the old one.
+        kit.on["update a"] = () => {};
         pool.acquire();
-        expect(kit.take()).toEqual(["enter a"]);
+        await frames(6);
+        const next = kit.take().filter((line) => !line.startsWith("update"));
+        expect([end, next, fired, kit.current()]).toEqual([end, ["enter a"], 0, "a"]);
       });
     }
   });
@@ -555,19 +562,16 @@ describe("useStates", () => {
         });
         return { ...kit, spawn, release: (): void => selves[0]?.release() };
       };
-
       const early = await fresh("self-factory", true);
       early.spawn();
       await frames();
       expect(early.take()).toEqual([]);
-
       const updating = await fresh("self-update");
       updating.on["update a"] = updating.release;
       updating.spawn();
       updating.take();
       await frames(2);
       expect(updating.take()).toEqual(["update a", "exit a"]);
-
       const entering = await fresh("self-enter");
       const work: string[] = [];
       entering.on["enter a"] = () => {
@@ -584,7 +588,6 @@ describe("useStates", () => {
         [],
         0,
       ]);
-
       const leaving = await fresh("self-exit");
       leaving.on["exit a"] = leaving.release;
       leaving.spawn();
