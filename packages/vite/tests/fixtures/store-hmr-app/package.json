@@ -1,0 +1,5 @@
+{
+  "name": "@gwenjs/fixture-store-hmr-app",
+  "private": true,
+  "type": "module"
+}
