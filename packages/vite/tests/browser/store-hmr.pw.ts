@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { countLoads, loads, openApp, type App } from "./support";
+import type {} from "../fixtures/store-hmr-app/src/globals";
 
 let app: App | undefined;
 
@@ -60,11 +61,3 @@ test("an edit of the store file keeps both scores", async ({ page }) => {
   await expect.poll(() => probe(page)).toMatchObject({ first: 9, ...kept });
   expect(await loads(page)).toBe(1);
 });
-
-declare global {
-  var __storeScene: string | undefined;
-  var __storeSystem: string | undefined;
-  var __storeFirst: number | undefined;
-  var __storeRead: { run: number; level: number } | undefined;
-  var __storeStates: { run: { score: number }; level: { score: number } } | undefined;
-}
