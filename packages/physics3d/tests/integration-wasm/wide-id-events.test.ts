@@ -16,9 +16,13 @@ afterEach(async () => {
 
 async function openWorld() {
   const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32, physicsHz: 60 });
-  opened.push(handle);
   const { engine } = handle;
-  await engine.use(Physics3DPlugin({ gravity: at(0) }));
+  try {
+    await engine.use(Physics3DPlugin({ gravity: at(0) }));
+    opened.push(handle);
+  } finally {
+    if (!opened.includes(handle)) await handle.dispose();
+  }
   const physics = engine.inject("physics3d");
   const contacts: CollisionContact[] = [];
   engine.hooks.hook("physics:collision", (batch) => {
