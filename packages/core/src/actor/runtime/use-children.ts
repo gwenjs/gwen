@@ -29,6 +29,7 @@ import { warnFlatZ } from "./flat-z-warning";
 import type { PlaceOptions } from "./place";
 import { hasPlacer, spawnActorAt } from "./spawn-tuple";
 import { assertScopeOpen, watchScope } from "./handle-scope";
+import { hasEnded } from "./end-actor";
 import { actorTablesFor, type ActorTables } from "./define-actor";
 
 // ─── Public types ─────────────────────────────────────────────────────────────
@@ -145,7 +146,9 @@ export function useChildren(): ChildrenHandle {
 
   const _handles = new Map<EntityId, PlaceHandle<unknown>>();
 
-  function _registerOwnership(childId: EntityId): void {
+  function _registerOwnership(childId: EntityId, handle: PlaceHandle<unknown>): void {
+    // An actor that has ended owns nothing more.
+    if (hasEnded(instance)) return;
     const existingOwnerId = tables.owners.get(childId);
     if (existingOwnerId !== undefined && existingOwnerId !== parentId) {
       if (__GWEN_DEV__) {
@@ -160,6 +163,7 @@ export function useChildren(): ChildrenHandle {
     }
     owned.add(childId);
     tables.owners.set(childId, parentId);
+    _handles.set(childId, handle);
   }
 
   return {
@@ -177,6 +181,7 @@ export function useChildren(): ChildrenHandle {
           : undefined;
       // A plugin with no placer is placed after its spawn.
       const late = place !== undefined && !hasPlacer(def._plugin);
+      const endedBefore = hasEnded(instance);
       const entityId = spawnActorAt(def._plugin, opts.props, place);
 
       if (late) {
@@ -197,7 +202,8 @@ export function useChildren(): ChildrenHandle {
         if (__GWEN_DEV__) warnFlatZ(engine, def.__actorName__, opts);
       }
 
-      _registerOwnership(entityId);
+      // A parent that ended while the child started takes it along.
+      if (!endedBefore && hasEnded(instance)) def._plugin.despawn(entityId);
 
       const inst = def._instances.get(entityId);
       const handle: PlaceHandle<API> = {
@@ -213,7 +219,8 @@ export function useChildren(): ChildrenHandle {
           def._plugin.despawn(entityId);
         },
       };
-      _handles.set(entityId, handle);
+      // A child that ended while it started is not owned. A plugin with no placer lists none.
+      if (inst !== undefined || !hasPlacer(def._plugin)) _registerOwnership(entityId, handle);
       return handle;
     },
 
@@ -236,8 +243,7 @@ export function useChildren(): ChildrenHandle {
         );
       }
 
-      _registerOwnership(childId);
-      _handles.set(childId, handle);
+      _registerOwnership(childId, handle);
     },
 
     detach<API>(handle: PlaceHandle<API>): void {

@@ -297,7 +297,8 @@ export function useActor<Props, PublicAPI>(
 
   /** Remember `id`, after dropping the ids that are no longer alive when the set has doubled. */
   const own = (id: EntityId): void => {
-    if (owned === null) return;
+    // An actor that ended while it started is not owned.
+    if (owned === null || !actorDef._instances.has(id)) return;
     if (owned.size >= sweepAt) {
       for (const kept of owned) if (!actorDef._instances.has(kept)) owned.delete(kept);
       sweepAt = Math.max(OWNED_SWEEP_FLOOR, owned.size * 2);

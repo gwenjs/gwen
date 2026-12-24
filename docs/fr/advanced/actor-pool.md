@@ -289,7 +289,7 @@ Si un enfant lève une erreur pendant le release de son parent, les autres enfan
 
 Si un release ou un despawn lève une erreur pendant `destroyAll()`, tous les autres slots sont quand même détruits, les compteurs du pool sont remis à zéro, et `destroyAll()` relance la première erreur. Quand le pool appelle lui-même `destroyAll()` (`engine:stop`, sortie de scène), l'erreur est émise sur le bus d'erreurs du moteur.
 
-Un acteur actif d'un pool détruit ailleurs (`destroyEntity`, un `despawn`, un scope détruit) exécute `onDestroy` et libère son slot : `stats().active` baisse et aucun callback de release ne s'exécute. Quand un callback du pool termine son propre acteur, les callbacks suivants ne s'exécutent pas. Depuis `onReset` ou `onEnable`, `acquire()` retourne alors l'id mort, ne compte rien et ne déclenche pas `pool:acquire`.
+Un acteur actif d'un pool détruit ailleurs (`destroyEntity`, un `despawn`, un scope détruit) exécute `onDestroy` et libère son slot : `stats().active` baisse et aucun callback de release ne s'exécute. Quand un callback du pool termine son propre acteur, les callbacks suivants ne s'exécutent pas. Depuis `onReset` ou `onEnable`, `acquire()` retourne alors l'id mort, ne compte rien et ne déclenche pas `pool:acquire`. Un acteur neuf qui se termine pendant son démarrage fait de même : `acquire()` retourne l'id mort, comme depuis `onReset`.
 
 ## Données de spawn sans déchet
 
