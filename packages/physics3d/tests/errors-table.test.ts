@@ -251,10 +251,11 @@ describe("physics3d errors table", () => {
     }
   });
 
-  it("generated file holds no loose code literal and ENGINE_CODES lists the 21 engine codes", () => {
+  it("generated file holds no loose code literal and ENGINE_CODES lists the 22 engine codes", () => {
     const text = readFileSync(path.join(repo, GENERATED), "utf8");
     const afterConstants = text.slice(text.indexOf("} as const;") + 1);
     expect(afterConstants).not.toContain('"PHYSICS3D:');
+    expect(ENGINE_CODES).toHaveLength(22);
     expect([...ENGINE_CODES].sort()).toEqual(
       engineCodes()
         .map((name) => `PHYSICS3D:${name}`)
