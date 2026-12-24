@@ -63,6 +63,19 @@ function thrownBy(fn: () => unknown): unknown {
   return undefined;
 }
 
+/** The code and composable of the `GwenError` that `fn` throws. */
+function refusal(fn: () => unknown): unknown {
+  const error = thrownBy(fn);
+  return error instanceof GwenError ? `${error.code} ${error.composable}` : error;
+}
+
+/** A query owned by a system: `engine.unuse(name)` releases it. */
+async function ownedBy(engine: GwenEngine, name: string): Promise<Query<Defs> | undefined> {
+  const made: Query<Defs>[] = [];
+  await engine.use(defineSystem(name, () => void made.push(useQuery([Health])))());
+  return made[0];
+}
+
 it("first id", () =>
   withQuery((query, engine) => {
     expect(query.first()).toBeUndefined();
@@ -119,7 +132,7 @@ it("stops at first match", () =>
   }));
 
 it("closes the loop", () =>
-  withQuery((query, engine) => {
+  withQuery(async (query, engine) => {
     spawn(engine, 10);
     /** A spawn made now is applied at once: it is alive and a search sees it. */
     const spawnIsSeen = (hp: number): void => {
@@ -136,6 +149,25 @@ it("closes the loop", () =>
     spawnIsSeen(4);
     expect(query.some(always)).toBe(true);
     spawnIsSeen(5);
+
+    // A release from inside a loop: the loop is refused, and closed all the same.
+    let unused: Promise<void> | undefined;
+    const searched = await ownedBy(engine, "QueryFindSearched");
+    const release = (): boolean => {
+      unused = engine.unuse("QueryFindSearched");
+      return false;
+    };
+    const refused = refusal(() => searched?.find(release));
+    await unused;
+    spawnIsSeen(6);
+    expect(refused).toBe("CORE:QUERY_INVALID Query.find");
+    const walked = await ownedBy(engine, "QueryFindWalked");
+    const walk = (): void => {
+      for (const _chunk of walked ?? []) unused = engine.unuse("QueryFindWalked");
+    };
+    expect(refusal(walk)).toBe("CORE:QUERY_INVALID useQuery");
+    await unused;
+    spawnIsSeen(7);
   }));
 
 it("skips sleeping", () =>
@@ -237,18 +269,8 @@ it("change waits", () =>
 
 it("released query", () =>
   withQuery(async (_query, engine) => {
-    const made: Query<Defs>[] = [];
-    await engine.use(
-      defineSystem("QueryFindReleased", () => {
-        made.push(useQuery([Health]));
-      })(),
-    );
+    const query = await ownedBy(engine, "QueryFindReleased");
     await engine.unuse("QueryFindReleased");
-    const query = made[0];
-    const refusal = (search: () => unknown): unknown => {
-      const error = thrownBy(search);
-      return error instanceof GwenError ? `${error.code} ${error.composable}` : error;
-    };
     expect(refusal(() => query?.first())).toBe("CORE:QUERY_INVALID Query.first");
     expect(refusal(() => query?.find(always))).toBe("CORE:QUERY_INVALID Query.find");
     expect(refusal(() => query?.some(always))).toBe("CORE:QUERY_INVALID Query.some");
