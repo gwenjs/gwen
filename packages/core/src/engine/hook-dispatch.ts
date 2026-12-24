@@ -13,8 +13,8 @@ import type { ScopeEngine } from "../context/scope.js";
 type EngineHookFn = (...args: unknown[]) => unknown;
 
 /**
- * Run hook handlers one after another with the engine context pushed.
- * A thenable pauses the rest of the list until it settles.
+ * Run hook handlers one after another, the engine context pushed around each call.
+ * A thenable pauses the rest of the list until it settles. The engine is not current meanwhile.
  */
 export function callHooksWithEngine(
   engine: ScopeEngine,
@@ -26,18 +26,18 @@ export function callHooksWithEngine(
     const hook = hooks[i];
     if (hook === undefined) continue;
     const previous = pushEngine(engine);
+    let pending: PromiseLike<unknown> | undefined;
     try {
       const result = hook(...args);
-      if (isThenable(result)) {
-        return Promise.resolve(result)
-          .then(() => callHooksWithEngine(engine, hooks, args, i + 1))
-          .finally(() => popEngine(engine, previous));
-      }
+      if (isThenable(result)) pending = result;
     } catch (error) {
-      popEngine(engine, previous);
       return Promise.reject(error);
+    } finally {
+      popEngine(engine, previous);
     }
-    popEngine(engine, previous);
+    if (pending !== undefined) {
+      return Promise.resolve(pending).then(() => callHooksWithEngine(engine, hooks, args, i + 1));
+    }
   }
   return undefined;
 }
@@ -53,15 +53,11 @@ export function callHooksWithEngineParallel(
     hooks.map((hook) => {
       const previous = pushEngine(engine);
       try {
-        const result = hook(...args);
-        if (isThenable(result)) {
-          return Promise.resolve(result).finally(() => popEngine(engine, previous));
-        }
-        popEngine(engine, previous);
-        return result;
+        return hook(...args);
       } catch (error) {
-        popEngine(engine, previous);
         return Promise.reject(error);
+      } finally {
+        popEngine(engine, previous);
       }
     }),
   );
