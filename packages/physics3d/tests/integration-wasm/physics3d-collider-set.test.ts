@@ -249,6 +249,8 @@ describe("physics3d live collider setters", () => {
     const colliders = [{ a: 0.5, b: 0.5, c: 0.5 }];
     world.build([{ slot, mass: 1, pose: [0, 3, 0], vx: 3, fixedRotation: true, colliders }]);
     expect(setEntityDormant(engine, id, true)).toBe(true);
+    // The step marks the collider off with its body: the toggle below starts from there.
+    world.step(1);
     wasm.physics3d_set_collider_enabled(slot, 0, false);
     wasm.physics3d_set_collider_enabled(slot, 0, true);
     const ball = world.slot();
