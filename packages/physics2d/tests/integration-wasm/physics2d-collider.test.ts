@@ -59,9 +59,10 @@ async function openWorld(config: Physics2DConfig = {}) {
 }
 
 /** A capsule of radius 0.5 and half height 1, with no id (`u32::MAX`). */
+// prettier-ignore
 const CAPSULE = {
-  ...{ radius: 0.5, halfHeight: 1, restitution: 0, friction: 0.5, density: 1 },
-  ...{ id: ALL, offsetX: 0, offsetY: 0, oneWay: 0 },
+  radius: 0.5, halfHeight: 1, restitution: 0, friction: 0.5, density: 1,
+  id: ALL, offsetX: 0, offsetY: 0, oneWay: 0,
 };
 
 function capsule(wasm: Physics2DWasmBridge, raw: number, over: Partial<typeof CAPSULE> = {}) {
