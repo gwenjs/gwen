@@ -110,7 +110,7 @@ describe("French build flags page", () => {
     expect(french).toHaveLength(english.length);
     const costs = (rows: string[][]) => rows.map((row) => [row[0], numbersOf(row[2] ?? "")]);
     expect(costs(french)).toEqual(costs(english));
-    expect(english.flatMap((row) => numbersOf(row[2] ?? ""))).toHaveLength(8);
+    expect(english.flatMap((row) => numbersOf(row[2] ?? ""))).toHaveLength(9);
     for (const number of ["+241", "30 s"]) {
       expect([number, page.includes(number)]).toEqual([number, true]);
     }
