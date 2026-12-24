@@ -929,8 +929,10 @@ jobs:
           cache-on-failure: true
       - name: Miri gwen-core lib and heavy binaries
         # Test binaries read source files: Miri isolation blocks open (run 49316675877).
+        # Miri adds a random error to float functions, and some tests compare two computations of one value
+        # exactly (transform_history_snap, run 51665363436): the floats stay deterministic.
         env:
-          MIRIFLAGS: -Zmiri-disable-isolation
+          MIRIFLAGS: -Zmiri-disable-isolation -Zmiri-deterministic-floats
         run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --lib --test chunk_store_layout --test core_errors --test ecs_proptest --test engine_core --test link_bulk --test transform_lifecycle --test bitset_total
       - name: Miri gwen-wasm-utils
         run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-wasm-utils
@@ -958,8 +960,10 @@ jobs:
           cache-on-failure: true
       - name: Miri gwen-core archetype_storage
         # Test binaries read source files: Miri isolation blocks open (run 49316675877).
+        # Miri adds a random error to float functions, and some tests compare two computations of one value
+        # exactly (transform_history_snap, run 51665363436): the floats stay deterministic.
         env:
-          MIRIFLAGS: -Zmiri-disable-isolation
+          MIRIFLAGS: -Zmiri-disable-isolation -Zmiri-deterministic-floats
         run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --test archetype_storage
 
   rust-miri-full-rest:
@@ -985,8 +989,10 @@ jobs:
           cache-on-failure: true
       - name: Miri gwen-core binaries before module_direction
         # Test binaries read source files: Miri isolation blocks open (run 49316675877).
+        # Miri adds a random error to float functions, and some tests compare two computations of one value
+        # exactly (transform_history_snap, run 51665363436): the floats stay deterministic.
         env:
-          MIRIFLAGS: -Zmiri-disable-isolation
+          MIRIFLAGS: -Zmiri-disable-isolation -Zmiri-deterministic-floats
         run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --test bindings_engine_layout --test bindings_physics2d_layout --test bindings_physics3d_body --test bindings_physics3d_character --test bindings_physics3d_collider --test bindings_physics3d_force --test bindings_physics3d_joint --test bindings_physics3d_kinematic --test bindings_physics3d_nav --test bindings_physics3d_query --test bindings_physics3d_world --test build_tools_test --test bulk_ops_layout --test chunk_exports --test deterministic_maps --test doc_plain_exports --test ecs_migration_alloc --test engine_bulk --test engine_entity --test engine_transform2d --test engine_transform3d --test entity_tests --test extended_tests --test fingerprint --test instance_state --test link_physics2d --test link_physics3d
 
   rust-miri-full-direction:
@@ -1027,8 +1033,10 @@ jobs:
           cache-on-failure: true
       - name: Miri gwen-core module_direction tests
         # Test binaries read source files: Miri isolation blocks open (run 49316675877).
+        # Miri adds a random error to float functions, and some tests compare two computations of one value
+        # exactly (transform_history_snap, run 51665363436): the floats stay deterministic.
         env:
-          MIRIFLAGS: -Zmiri-disable-isolation
+          MIRIFLAGS: -Zmiri-disable-isolation -Zmiri-deterministic-floats
         run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --test module_direction -- --exact ${{ matrix.tests }}
 
   rust-miri-full-tail:
@@ -1055,8 +1063,10 @@ jobs:
           cache-on-failure: true
       - name: Miri gwen-core binaries after module_direction
         # Test binaries read source files: Miri isolation blocks open (run 49316675877).
+        # Miri adds a random error to float functions, and some tests compare two computations of one value
+        # exactly (transform_history_snap, run 51665363436): the floats stay deterministic.
         env:
-          MIRIFLAGS: -Zmiri-disable-isolation
+          MIRIFLAGS: -Zmiri-disable-isolation -Zmiri-deterministic-floats
         run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --test no_global_state --test physics2d_build --test physics2d_body_node --test physics2d_bulk_path --test physics2d_collider_purge --test physics2d_collider_remove --test physics2d_dormant_body --test physics2d_errors --test physics2d_events --test physics2d_export_results --test physics2d_float_probe --test physics2d_hierarchy_pose --test physics2d_length_unit --test physics2d_one_way --test physics2d_panic_results --test physics2d_parent_move --test physics2d_pose_ownership --test physics2d_rapier_036 --test physics2d_read_scratch --test physics2d_removed_end --test physics2d_world_layout --test physics3d_body_node --test physics3d_build --test physics3d_cc_joint_probe --test physics3d_cc_joint_results --test physics3d_collider_probe --test physics3d_collider_results --test physics3d_dormant_body --test physics3d_errors --test physics3d_events --test physics3d_export_results --test physics3d_extended_tests --test physics3d_float_probe --test physics3d_magnitude_probe --test physics3d_nav_state --test physics3d_navgrid_path --test physics3d_overlap_bulk --test physics3d_panic_results --test physics3d_rapier_036 --test physics3d_removed_end --test physics3d_step_alloc --test physics3d_world_layout --test physics_common --test physics_step_alloc --test physics_step_miri --test physics_unsync_callbacks --test shared_buffer --test shared_buffer_drop --test stats_json --test storage_models_equivalence --test transform3d_has --test transform3d_store --test transform_add_bounds --test transform_has --test transform_history --test transform_history_snap --test transform_parent_move --test transform_propagation --test transform_snap_alloc --test unsafe_sites --test wasm_bindgen_tests
 
   rust-miri-physics:
@@ -1087,20 +1097,29 @@ jobs:
         run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics3d --test physics_step_miri --test physics3d_events
 
   rust-miri-physics-build:
-    name: Miri physics build ${{ matrix.feature }}
+    name: Miri physics build ${{ matrix.feature }} ${{ matrix.leg }}
     runs-on: ubuntu-latest
     needs: [changes]
     if: needs.changes.outputs.miri_full == 'true'
     # The two build test files need their physics feature: without it they hold 0 tests.
-    # Physics job alone: 1475s, run 49488483597. CI run 51643772369, same physics job with both build steps
-    # added: 41 min 14 s of 50; 2D build 11 min 58 s; 3D build 9 s, but it had 6 tests then.
-    # Mac, miri test --target x86_64-unknown-linux-gnu, at b826f62f2: physics3d_build, 22 tests, about 20 min.
-    # The 3D leg has no CI time yet. 50 is the limit of the other physics job, not above it.
+    # Physics job alone: 1475s, run 49488483597. 50 is the limit of that job, not above it.
+    # CI run 51665363436: 2D 15 min 36 s; 3D in one leg 48 min 30 s of 50, of which
+    # solver_iterations_capped 28 min 12 s. That test runs in its own leg. The other 3D leg skips it, so a
+    # new test runs without a change here. The split legs have no CI time yet.
     timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        feature: [physics2d, physics3d]
+        include:
+          - leg: all
+            feature: physics2d
+            filter: ""
+          - leg: solver
+            feature: physics3d
+            filter: "-- --exact solver_iterations_capped"
+          - leg: rest
+            feature: physics3d
+            filter: "-- --skip solver_iterations_capped"
     env:
       MIRI_TOOLCHAIN: nightly-2026-10-01
     steps:
@@ -1111,7 +1130,7 @@ jobs:
           components: miri, rust-src
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
-          # The key does not read the matrix: the feature keeps one cache per leg.
+          # The key does not read the matrix: one cache per feature, the two 3D legs build the same target.
           prefix-key: v1-miri-physics-build-${{ matrix.feature }}-2026-12-24
           workspaces: '. -> target'
           cache-on-failure: true
@@ -1121,7 +1140,7 @@ jobs:
         # 6 of 7. With it: 22 of 22 and 7 of 7.
         env:
           MIRIFLAGS: -Zmiri-deterministic-floats
-        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features ${{ matrix.feature }} --test ${{ matrix.feature }}_build
+        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features ${{ matrix.feature }} --test ${{ matrix.feature }}_build ${{ matrix.filter }}
 
   wasm-size:
     name: WASM size budget
