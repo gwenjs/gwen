@@ -1,6 +1,7 @@
 /** One actor's body and colliders, in any order, built in one call after the factory. */
 import { onDestroy, onDisable, onEnable, onFactoryEnd, onReset, useEntityId } from "#gwen/actor";
 import { useEngine } from "#gwen/core";
+import { getCurrentScope } from "@gwenjs/kit";
 import { entityGeneration, entityIndex, type EntityId } from "@gwenjs/schema";
 import type { MaterialValues } from "./materials.js";
 
@@ -34,6 +35,10 @@ export interface ActorBodyEncoder<B, C> {
   setMaterial(entityId: EntityId, id: number, collider: C): void;
   /** Removes the body and its colliders. An entity with no body is left as it is. */
   removeBody(entityId: EntityId): void;
+  /** Throws the coded error of the dimension: two body composables, named in call order. */
+  refuseSecondBody(first: string, second: string): never;
+  /** Dev only: the factory of `actor` ended with a body composable and no collider. */
+  warnNoCollider(actor: string): void;
 }
 
 /**
@@ -43,7 +48,12 @@ export interface ActorBodyEncoder<B, C> {
  * runs before that new life: the body is still the released one there.
  */
 export interface ActorBody<B, C> {
-  declare(body: B): void;
+  /**
+   * The body of the actor, from the body composable named `composable`. An actor holds one: a
+   * second call, by the same composable too, throws `BODY_ALREADY_EXISTS` of the dimension, with
+   * both names. A body may have no collider: a dev build then warns once per actor name and engine.
+   */
+  declare(body: B, composable: string): void;
   add(collider: C): BodyCollider;
   /**
    * Builds now, with what is declared so far. In a factory, only a use of the body calls it.
@@ -66,6 +76,8 @@ export function createActorBodies<B, C extends ColliderSurface>(
   encoder: ActorBodyEncoder<B, C>,
 ): () => ActorBody<B, C> {
   const records = new Map<EntityId, ActorBody<B, C>>();
+  /** Actor names already told that their body has no collider. */
+  const warned = new Set<string>();
   return () => {
     const entityId = useEntityId("createActorBodies");
     const known = records.get(entityId);
@@ -75,6 +87,9 @@ export function createActorBodies<B, C extends ColliderSurface>(
     const dormant = (): boolean =>
       bridge?.isEntityDormant(entityIndex(entityId), entityGeneration(entityId)) === true;
     let body: B | undefined;
+    let declaredBy: string | undefined;
+    // Read here: no actor is current at the end of the factory.
+    const actor = __GWEN_DEV__ ? (getCurrentScope()?.meta.name ?? "") : "";
     /** The world holds a body, frozen or not. A `past` one is of the last life. */
     let built = false;
     let past = false;
@@ -120,7 +135,9 @@ export function createActorBodies<B, C extends ColliderSurface>(
       },
     });
     const record: ActorBody<B, C> = {
-      declare(declared) {
+      declare(declared, composable) {
+        if (declaredBy !== undefined) encoder.refuseSecondBody(declaredBy, composable);
+        declaredBy = composable;
         body = declared;
       },
       add(collider) {
@@ -159,6 +176,10 @@ export function createActorBodies<B, C extends ColliderSurface>(
     records.set(entityId, record);
     onFactoryEnd(() => {
       factoryEnded = true;
+      if (__GWEN_DEV__ && body !== undefined && colliders.length === 0 && !warned.has(actor)) {
+        warned.add(actor);
+        encoder.warnNoCollider(actor);
+      }
       if (!dormant()) return record.build();
       // A hot swap of a dormant actor: a sleeping scene wakes it with no actor callback.
       stopWake = engine.hooks.hook("scene:wake", (_scene, woke) => {

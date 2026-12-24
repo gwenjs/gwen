@@ -53,7 +53,7 @@ function useBody(kind: BodyKind, options: Omit<Body2D, "kind"> = {}) {
   const physics = usePhysics2D();
   const id = useEntityId();
   const record: Lived = useActorBody2D(physics);
-  record.declare({ kind, ...options });
+  record.declare({ kind, ...options }, "useBody");
   return {
     record,
     impulse(x: number, y: number): void {
