@@ -1746,6 +1746,8 @@ function jobIds(yaml) {
 const MIRI_FULL_PHYSICS_COMMANDS = [
   "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics2d --test physics_step_miri --test physics2d_events",
   "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics3d --test physics_step_miri --test physics3d_events",
+  "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics2d --test physics2d_build",
+  "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics3d --test physics3d_build",
 ];
 
 const MIRI_SHARDS = [
@@ -2233,12 +2235,51 @@ test("rust-miri-physics runs the two physics legs on the miri_full trigger", () 
     [...job.matchAll(/^ {8}run: (.+)$/gm)].map((match) => match[1] ?? ""),
     MIRI_FULL_PHYSICS_COMMANDS,
   );
-  assert.doesNotMatch(job, /MIRIFLAGS|-Zmiri-/);
+  // Only the physics2d_build step may carry a flag.
+  const flagged = jobSteps(job).find((step) => gwenCoreTargets(step).includes("physics2d_build"));
+  assert.doesNotMatch(job.replace(flagged ?? "", ""), /MIRIFLAGS|-Zmiri-/);
   assert.equal(
     job.includes("prefix-key: v1-miri-full-"),
     false,
     "the job has its own cache prefix",
   );
+});
+
+/**
+ * The build tests of one feature are empty without it: the file starts with `#![cfg(feature)]`.
+ * @param {"physics2d" | "physics3d"} feature
+ */
+function assertMiriPhysicsRunsBuild(feature) {
+  const binary = `${feature}_build`;
+  const commands = miriRunLines(jobBlock(readCi(), "rust-miri-physics")).filter((command) =>
+    command.split(" ").includes(binary),
+  );
+  assert.equal(commands.length, 1, `rust-miri-physics has no step running --test ${binary}`);
+  assert.ok(
+    commands[0]?.startsWith(`${MIRI_CARGO} --features ${feature} `),
+    `${binary} runs without --features ${feature}: ${commands[0]}`,
+  );
+}
+
+test("rust-miri-physics runs physics2d_build with the physics2d feature", () => {
+  assertMiriPhysicsRunsBuild("physics2d");
+});
+
+test("rust-miri-physics runs physics3d_build with the physics3d feature", () => {
+  assertMiriPhysicsRunsBuild("physics3d");
+});
+
+test("rust-miri-physics gives deterministic floats to the physics2d_build step only", () => {
+  const job = jobBlock(readCi(), "rust-miri-physics");
+  const flagged = jobSteps(job).filter((step) => step.includes("MIRIFLAGS"));
+  assert.equal(flagged.length, 1, "exactly one step sets MIRIFLAGS");
+  assert.match(flagged[0] ?? "", /^ {8}env:\n {10}MIRIFLAGS: -Zmiri-deterministic-floats$/m);
+  assert.deepEqual(miriRunLines(flagged[0] ?? ""), [
+    `${MIRI_CARGO} --features physics2d --test physics2d_build`,
+  ]);
+  // A job env or an inline assignment would reach the other tests too.
+  assert.equal(job.split("MIRIFLAGS").length - 1, 1, "one MIRIFLAGS in the job");
+  assert.equal(job.split("-Zmiri-").length - 1, 1, "one Miri flag in the job");
 });
 
 test("rust-miri-physics timeout is twice the wall measured on a run with the event tests", () => {
