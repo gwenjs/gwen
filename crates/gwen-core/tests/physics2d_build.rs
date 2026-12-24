@@ -336,6 +336,32 @@ fn a_record_acts_as_the_separate_calls() -> Outcome {
 }
 
 #[test]
+fn the_build_writes_back_each_body_handle() -> Outcome {
+    let mut rig = Rig::new(0.0)?;
+    // Three entities with no body: a raw body handle is then not the slot.
+    for _ in 0..3 {
+        rig.entity()?;
+    }
+    let (first, second) = (rig.slot()?, rig.slot()?);
+    rig.build(&[posed(body(first), 0.0, 0.0), posed(body(second), 10.0, 0.0)])?;
+    let words = rig.link.body_buffer_mut();
+    let handles = [words[BODY_SLOT], words[BODY_WORDS + BODY_SLOT]];
+    assert_eq!(([first, second], handles), ([3, 4], [0, 1]));
+    let ball = ColliderOptions {
+        density: 1.0,
+        groups: CollisionGroups {
+            membership: ALL,
+            filter: ALL,
+        },
+        ..ColliderOptions::default()
+    };
+    rig.world()?.add_ball_collider(handles[1], 0.5, ball)?;
+    rig.step(1)?;
+    assert_eq!(rig.world()?.point_query(10.0, 0.0, ALL, ALL), [second]);
+    Ok(())
+}
+
+#[test]
 fn a_bad_record_builds_nothing() -> Outcome {
     type Spoil = fn(&mut Vec<u32>, u32, u32);
     let cases: [(Reject, &str, Spoil); 8] = [
