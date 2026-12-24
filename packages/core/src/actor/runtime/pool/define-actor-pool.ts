@@ -144,7 +144,6 @@ export function createPoolRuntime<Props, PublicAPI>(
   let lives: Uint32Array | null = null;
   const pendingRelease = new DeferredReleaseQueue(size);
   const bus = createPoolHookBus(hookSource, size, () => _engine);
-  const hooks = bus.hooks;
   const reuse = createPoolReuse(actor, actorName);
   const [runReleaseCallbacks, releaseChildren, logCallbackError] =
     createReleaseCallbacks<PublicAPI>(actorName, hookSource);
@@ -172,7 +171,8 @@ export function createPoolRuntime<Props, PublicAPI>(
     const index = entityIndex(id);
     if (index < flags.length && flags[index] === 1) {
       const slot = slots[index] ?? -1;
-      // A dead id still in the slot (its actor destroyed itself in `onStart`) is overwritten.
+      // A dead id still in the slot is overwritten: a chunk loop destroyed its actor, and the new
+      // entity takes that index before `entity:destroy` frees the slot.
       if (slot >= 0 && slot < activeCount) activeIds[slot] = id;
       return;
     }
@@ -328,6 +328,8 @@ export function createPoolRuntime<Props, PublicAPI>(
       if (activeCount < size) {
         id = spawnFromHandle(engine, actor, a, b);
         const spawned = id;
+        // One that ended while it started holds no slot: the dead id comes back, never announced.
+        if (!actor._instances.has(spawned)) return spawned;
         reuse.spawned(spawned, place?.parent !== undefined);
         actorTablesFor(engine).poolRelease.set(spawned, (childId: EntityId) => {
           // During destroyAll a release would move an active id mid-walk,
@@ -524,7 +526,7 @@ export function createPoolRuntime<Props, PublicAPI>(
   }
 
   const handle = bindToEngine(
-    { actorName, acquire, release, destroyAll, stats, hooks, scope: options.scope },
+    { actorName, acquire, release, destroyAll, stats, hooks: bus.hooks, scope: options.scope },
     () => _engine,
   );
 

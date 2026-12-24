@@ -285,7 +285,7 @@ If a child throws while its parent is released, the other children are still rel
 
 If a release or a despawn throws during `destroyAll()`, every other slot is still despawned, the pool counters are reset, and `destroyAll()` rethrows the first error. When the pool calls `destroyAll()` itself (`engine:stop`, scene exit), the error is emitted on the engine error bus instead.
 
-An active pooled actor destroyed elsewhere (`destroyEntity`, a `despawn`, a disposed scope) runs `onDestroy` and frees its slot: `stats().active` drops and no release callback runs. When a pool callback ends its own actor, the callbacks that follow do not run. From `onReset` or `onEnable`, `acquire()` then returns the dead id, counts nothing and fires no `pool:acquire`.
+An active pooled actor destroyed elsewhere (`destroyEntity`, a `despawn`, a disposed scope) runs `onDestroy` and frees its slot: `stats().active` drops and no release callback runs. When a pool callback ends its own actor, the callbacks that follow do not run. From `onReset` or `onEnable`, `acquire()` then returns the dead id, counts nothing and fires no `pool:acquire`. A new actor that ends while it starts does the same: `acquire()` returns the dead id, as from `onReset`.
 
 ## Spawn data without garbage
 
