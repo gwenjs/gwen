@@ -236,6 +236,7 @@ describe("api core guarded sections", () => {
       "Interface utilisateur et mise en page",
       "Scènes",
       "Utilitaires",
+      "`@gwenjs/core/store`",
       "`@gwenjs/core/node`",
       "GwenCoreAbiError",
       "GwenWasmMismatchError",
