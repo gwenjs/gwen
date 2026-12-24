@@ -203,23 +203,24 @@ fn one_record_builds_a_body_and_three_colliders() -> Outcome {
     assert_eq!(rig.nodes.get_transform(three).is_some(), true);
     rig.step(1)?;
     assert_eq!(rig.state(two.index())?, Some([7.0, 8.0, 0.0, 0.0, 0.0]));
-    // Per collider: a point inside only its shape, then a point just outside it.
-    let probes = [
-        [(7.55, 4.45), (7.45, 4.0)],
-        [(12.0, 5.45), (12.45, 5.45)],
-        [(10.0, 0.75), (10.25, 0.75)],
+    // Per collider: a point inside only its shape, then points just outside it.
+    type Probe = ((f32, f32), &'static [(f32, f32)]);
+    let probes: [Probe; 3] = [
+        ((7.55, 4.45), &[(7.45, 4.0)]),
+        ((12.0, 5.45), &[(12.45, 5.45), (12.65, 4.0)]),
+        ((10.0, 0.75), &[(10.25, 0.75)]),
     ];
-    for (id, [inside, outside]) in probes.into_iter().enumerate() {
+    for (id, (inside, outside)) in probes.into_iter().enumerate() {
         let hit = |rig: &mut Rig, (x, y): (f32, f32)| -> Result<bool, Physics2DError> {
             Ok(rig
                 .world()?
                 .point_query(x, y, ALL, ALL)
                 .contains(&one.index()))
         };
-        assert_eq!(
-            [hit(&mut rig, inside)?, hit(&mut rig, outside)?],
-            [true, false]
-        );
+        for &point in outside {
+            assert_eq!(hit(&mut rig, point)?, false, "collider {id} at {point:?}");
+        }
+        assert_eq!(hit(&mut rig, inside)?, true);
         rig.world()?.remove_collider(one.index(), id as u32)?;
         rig.step(1)?;
         assert_eq!(hit(&mut rig, inside)?, false);
