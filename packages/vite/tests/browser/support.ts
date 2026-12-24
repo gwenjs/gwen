@@ -20,12 +20,15 @@ const RUNS = fileURLToPath(new URL("../../.hmr-run", import.meta.url));
 const FIXTURE = fileURLToPath(new URL("../fixtures/app-hmr", import.meta.url));
 const ZONE_FIXTURE = fileURLToPath(new URL("../fixtures/zone-hmr-app", import.meta.url));
 const STORE_FIXTURE = fileURLToPath(new URL("../fixtures/store-hmr-app", import.meta.url));
+const SAVE_FIXTURE = fileURLToPath(new URL("../fixtures/save-storage-app", import.meta.url));
+const RENDERER_CORE = fileURLToPath(new URL("../../../renderer-core", import.meta.url));
 const LINKED = fileURLToPath(new URL("../fixtures/app-hmr-linked-plugin", import.meta.url));
 
 const FIXTURES = {
   "app-hmr": FIXTURE,
   "zone-hmr-app": ZONE_FIXTURE,
   "store-hmr-app": STORE_FIXTURE,
+  "save-storage-app": SAVE_FIXTURE,
 };
 
 /** A real `node_modules` of links to the workspace packages the app resolves. */
@@ -179,6 +182,8 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
       filter: (from) => !from.includes("node_modules"),
     });
     linkModules(root);
+    // `app-hmr` does not depend on it, so it has no link to copy.
+    symlinkSync(RENDERER_CORE, join(root, "node_modules", "@gwenjs", "renderer-core"));
     if (options.modules !== undefined) {
       const config = join(root, "gwen.config.ts");
       // Each name is the package of a module: the config imports its `<pkg>/module` and lists it.
