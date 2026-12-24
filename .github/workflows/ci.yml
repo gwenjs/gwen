@@ -623,7 +623,7 @@ jobs:
         run: pnpm build:ts
       - name: Core perf gates
         if: needs.changes.outputs.bench_core == 'true'
-        run: pnpm --filter @gwenjs/core exec vitest run --dir bench
+        run: pnpm --filter @gwenjs/core exec vitest run --config bench/gates.config.ts --reporter=default
       - name: Core scene frame gate
         if: needs.changes.outputs.bench_core == 'true'
         run: pnpm --filter @gwenjs/core exec vitest run --config bench/scene-frame.config.ts --project prod

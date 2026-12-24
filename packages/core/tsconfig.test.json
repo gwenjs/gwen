@@ -20,6 +20,10 @@
     "bench/system-iteration.bench.ts",
     "bench/layout.bench.ts",
     "bench/layout-bench.test.ts",
+    "bench/gates.config.ts",
+    "bench/perf-gate.test.ts",
+    "bench/timing-gate.test.ts",
+    "bench/query-find-gate.test.ts",
     "bench/fixtures",
     "vitest.alloc.config.ts"
   ],

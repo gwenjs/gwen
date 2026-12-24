@@ -4,6 +4,7 @@ import { createEngine } from "../src/node";
 import { defineComponent, Types } from "../src/schema";
 import { useQuery, type Query, type QueryChunk } from "../src/system/runtime/define-system";
 import type { EntityId } from "../src/types/entity";
+import { reportGate } from "./perf";
 
 const Health = defineComponent({ name: "QueryFindGateHealth", schema: { hp: Types.f32 } });
 type Defs = readonly [typeof Health];
@@ -51,7 +52,9 @@ test("cost gate", async () => {
     const typical = (at: 0 | 1) => median(runs.slice(SAMPLES).map((run) => run[at]));
 
     expect([...found]).toEqual([ids[MATCH]]);
-    expect(typical(1) / typical(0)).toBeLessThanOrEqual(1.3);
+    const ratio = typical(1) / typical(0);
+    reportGate("Query.find / hand loop", ratio, 1.3, "<=");
+    expect(ratio).toBeLessThanOrEqual(1.3);
   } finally {
     await engine.stop();
   }

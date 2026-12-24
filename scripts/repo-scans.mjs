@@ -101,6 +101,7 @@ export const EXEMPT = [
   ["packages/docs-check/", "its own job `docs-check` runs it on each code change"],
   ["packages/core/tests/abi-generator.test.ts", "outside it reads only `crates/`, which selects core and its dependents, and `root` paths"],
   ["packages/core/tests/actor/define-actor-layout.test.ts", "outside it reads only paths of the `root` filter, which runs every package"],
+  ["packages/core/tests/bench-gates-ci.test.ts", "asserts on `bench/` of core and on `root` filter paths; other packages only feed aliases and bench listings"],
   ["packages/core/tests/bridge/bridge-folder.test.ts", "outside it reads only paths of the `root` filter, which runs every package"],
   ["packages/core/tests/engine/abi-version-parity.test.ts", "outside it reads only `crates/`, which selects core and its dependents, and `root` paths"],
   ["packages/core/tests/entries/named-entries.test.ts", "outside it reads only paths of the `root` filter, which runs every package"],

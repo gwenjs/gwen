@@ -5,7 +5,7 @@
  *
  * These tests measure engine ECS operations and fail CI if they regress
  * beyond generous, machine-independent thresholds. They run via
- * `vitest run --dir bench`, not the default unit suite.
+ * `vitest run --config bench/gates.config.ts`, not the default unit suite.
  *
  * Thresholds stay at 50ms, 50ms, and 100ms.
  * The chunk-loop gate uses the same 100ms ceiling as the 10 000 each() loop.
@@ -16,6 +16,7 @@ import { createEngine } from "../src/node";
 import { defineComponent, Types } from "../src/schema";
 import { defineSystem, onUpdate, useQuery } from "../src/system/runtime/define-system";
 import type { EntityId } from "../src/types/entity";
+import { reportGate } from "./perf";
 
 const Position = defineComponent({ name: "Position", schema: { x: Types.f32, y: Types.f32 } });
 const Velocity = defineComponent({ name: "Velocity", schema: { vx: Types.f32, vy: Types.f32 } });
@@ -28,6 +29,7 @@ test("createEntity() × 1000 completes in < 50ms", async () => {
       engine.createEntity();
     }
     const elapsed = performance.now() - start;
+    reportGate("createEntity x1000", elapsed, 50);
     expect(elapsed).toBeLessThan(50);
   } finally {
     await engine.stop();
@@ -49,6 +51,7 @@ test("getComponent() × 1000 completes in < 50ms", async () => {
       engine.getComponent(ids[i]!, Position);
     }
     const elapsed = performance.now() - start;
+    reportGate("getComponent x1000", elapsed, 50);
     expect(elapsed).toBeLessThan(50);
   } finally {
     await engine.stop();
@@ -73,6 +76,7 @@ test("QueryEngine.resolve iteration over 10 000 entities completes in < 100ms", 
     const elapsed = performance.now() - start;
 
     expect(sum).toBeGreaterThanOrEqual(0);
+    reportGate("live query 10000 entities", elapsed, 100);
     expect(elapsed).toBeLessThan(100);
   } finally {
     await engine.stop();
@@ -115,6 +119,7 @@ test("chunk query over 10 000 entities completes in < 100ms", async () => {
 
     expect(rows).toBe(10_000);
     expect(sum).toBeGreaterThanOrEqual(0);
+    reportGate("chunk query 10000 entities", elapsed, 100);
     expect(elapsed).toBeLessThan(100);
   } finally {
     await engine.stop();
