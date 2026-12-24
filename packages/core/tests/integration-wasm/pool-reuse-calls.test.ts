@@ -299,6 +299,8 @@ describe("the rows of a pool reuse", () => {
       );
       const id = pool.acquire({ hp: 3 });
       handle.engine.addComponent(id, Kept, { hp: 1, mark: 7 });
+      // Another row in the staging buffer: a reuse that skipped the read would write these bytes.
+      handle.engine.addComponent(handle.engine.createEntity(), Kept, { hp: -1, mark: -1 });
       pool.release(id);
       await handle.advance(1, STEP);
 
@@ -527,6 +529,8 @@ describe("a set.row field left undefined", () => {
       );
       const id = pool.acquire();
       handle.engine.addComponent(id, Marked, { hp: 50, mark: 70 });
+      // Another row in the staging buffer: a reuse that skipped the read would write these bytes.
+      handle.engine.addComponent(handle.engine.createEntity(), Marked, { hp: -1, mark: -1 });
       pool.release(id);
       await handle.advance(1, STEP);
 
