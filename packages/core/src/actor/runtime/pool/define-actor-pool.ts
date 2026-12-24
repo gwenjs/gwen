@@ -146,7 +146,7 @@ export function createPoolRuntime<Props, PublicAPI>(
   const pendingRelease = new DeferredReleaseQueue(size);
   const bus = createPoolHookBus(hookSource, size, () => _engine);
   const reuse = createPoolReuse(actor, actorName);
-  const [runReleaseCallbacks, releaseChildren, logCallbackError] =
+  const [runReleaseCallbacks, releaseChildren, logCallbackError, leaveParent] =
     createReleaseCallbacks<PublicAPI>(actorName, hookSource);
 
   let peakActive = 0;
@@ -370,9 +370,7 @@ export function createPoolRuntime<Props, PublicAPI>(
     }
 
     let failure = runReleaseCallbacks(_engine, id, inst);
-    if (inst._children && inst._children.size > 0) {
-      failure = releaseChildren(_engine, id, inst, failure);
-    }
+    failure = releaseChildren(_engine, id, inst, failure);
     // The life ends: a release its callbacks asked does not reach the next one.
     pendingRelease.cancel(id);
     // An ended actor is not released: its teardown destroys the entity, which frees the slot.
@@ -399,6 +397,8 @@ export function createPoolRuntime<Props, PublicAPI>(
       available[availableCount] = id;
       availableCount += 1;
     }
+    // Before `pool:release`, whose listener may adopt the next life.
+    leaveParent(_engine, id);
     bus.release(id);
     if (failure) throw failure.error;
   }
