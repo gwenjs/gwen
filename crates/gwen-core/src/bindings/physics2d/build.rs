@@ -1,0 +1,28 @@
+use super::super::{Engine, Physics2DError};
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+impl Engine {
+    // ─── Physics 2D — Build from a buffer ─────────────────────────────────────
+
+    /// Make the build buffer of this engine `words` 32 bit words long and return its address.
+    ///
+    /// A size already reserved keeps the address. `0` when the room cannot be made; the old
+    /// buffer is kept. Take a new view of the memory after this call: it may have grown.
+    pub fn physics_reserve_body_buffer(&mut self, words: u32) -> *const u32 {
+        self.physics2d.reserve_body_buffer(words)
+    }
+
+    /// Build the bodies and colliders written in the first `words` words of the build buffer.
+    ///
+    /// A `mass` above 0 is the total mass of a dynamic body in kg, whatever its colliders;
+    /// with `0`, the density of each collider decides. All bodies are built, or none.
+    ///
+    /// `WorldNotInitialized` when `physics_init` has not run.
+    /// `InvalidBodyRecord` for the first bad record.
+    pub fn physics_build_bodies(&mut self, words: u32) -> Result<(), Physics2DError> {
+        let core = &mut self.core;
+        self.physics2d
+            .build_bodies(words, &mut core.transform_system, &core.entity_manager)
+    }
+}

@@ -69,16 +69,26 @@ impl PhysicsWorld {
     }
 
     /// Adds checked collider records to the body of `handle`; the id of a collider is its index.
+    /// A body with its own `total_mass` takes them at density 0, so they only give it a shape.
     pub(crate) fn add_record_colliders(
         &mut self,
         handle: u32,
         words: &[u32],
+        total_mass: bool,
     ) -> Result<(), Physics2DError> {
         for (id, part) in words.as_chunks::<COLLIDER_WORDS>().0.iter().enumerate() {
             // Checked by `check_body_records`, so no record is refused here.
-            if let Ok((shape, opts)) = record_collider(part, id as u32) {
+            if let Ok((shape, mut opts)) = record_collider(part, id as u32) {
+                if total_mass {
+                    opts.density = 0.0;
+                }
                 self.insert_collider(handle, shape, opts)?;
             }
+        }
+        // Rapier counts a body's own mass at the next step: count it now.
+        let body = self.handle_by_raw.get(&handle).filter(|_| total_mass);
+        if let Some(body) = body.and_then(|&found| self.rigid_body_set.get_mut(found)) {
+            body.recompute_mass_properties_from_colliders(&self.collider_set);
         }
         Ok(())
     }

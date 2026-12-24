@@ -33,6 +33,8 @@ export const fullBridge = {
   physics_set_collider_sensor: none,
   physics_set_collider_shape: none,
   physics_remove_rigid_body: none,
+  physics_reserve_body_buffer: zero,
+  physics_build_bodies: none,
   physics_set_kinematic_position: () => 1,
   physics_bulk_step_kinematics: zero,
   physics_apply_impulse: none,

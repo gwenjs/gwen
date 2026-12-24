@@ -25,6 +25,7 @@ impl Physics2DLink {
     }
 
     /// Builds the bodies of the first `words` words of the buffer, all or none (`body_record`).
+    /// A `mass` above 0 is the total mass of a dynamic body; without one, density decides.
     /// `WorldNotInitialized` before `init`, then `InvalidBodyRecord` for the first bad record.
     pub fn build_bodies(
         &mut self,
@@ -68,7 +69,8 @@ impl Physics2DLink {
             }
             let start = at + BODY_WORDS;
             at = start + head[BODY_COLLIDERS] as usize * COLLIDER_WORDS;
-            world.add_record_colliders(handle, &self.body_words[start..at])?;
+            let total_mass = head[BODY_KIND] == 1 && float(BODY_MASS) > 0.0;
+            world.add_record_colliders(handle, &self.body_words[start..at], total_mass)?;
         }
         Ok(())
     }
