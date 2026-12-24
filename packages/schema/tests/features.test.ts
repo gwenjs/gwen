@@ -24,6 +24,7 @@ const ENGINE_FEATURES = [
   "simulationHold",
   "hiddenHold",
   "prefabInit",
+  "actorWithoutPrefab",
 ];
 
 /** The pre-push hook exports `GIT_*`: a child process must not inherit them. */
