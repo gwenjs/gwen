@@ -4,8 +4,15 @@
  */
 
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
-import { symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -177,14 +184,18 @@ describe("physics3dMeshWorker in a build", { timeout: TIMEOUT }, () => {
   });
 
   it("off with a service reach warns", async () => {
-    const built = await buildGame(
-      actor(physics("usePhysics3D"), "usePhysics3D();"),
-      "features: { physics3dMeshWorker: false }",
-    );
-    expect(built).toMatchObject(NONE);
-    expect(
-      built.warnings.filter((text) => text.includes(`"physics3dMeshWorker" is false`)),
-    ).toEqual([expect.stringContaining("src/ground.ts:")]);
+    const reaches = [
+      ["usePhysics3D", actor(physics("usePhysics3D"), "usePhysics3D();")],
+      ['inject("physics3d")', actor(USE_ENGINE, `useEngine().inject("physics3d");`)],
+    ] as const;
+    for (const [how, ground] of reaches) {
+      const built = await buildGame(ground, "features: { physics3dMeshWorker: false }");
+      expect([how, built]).toMatchObject([how, NONE]);
+      const warned = built.warnings.filter((text) =>
+        text.includes(`"physics3dMeshWorker" is false`),
+      );
+      expect([how, warned]).toEqual([how, [expect.stringContaining("src/ground.ts:")]]);
+    }
   });
 
   it("off with a mesh fails", async () => {
