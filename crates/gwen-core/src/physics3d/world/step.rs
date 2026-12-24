@@ -1,6 +1,10 @@
 use super::*;
 use crate::transform3d::{Quat, Vec3};
 
+/// Bit 3 of a stored `flags`: the end of a sensor overlap, not of a contact. The step reads it
+/// and clears it, so the buffer JavaScript reads never holds it.
+const OVERLAP_END: u32 = 8;
+
 /// The event the handler stores, or `None` when a collider is unknown or its entity is `u32::MAX`.
 /// A collider in `removed` sets `flags` bit 1 (value 2) for side A, bit 2 (value 4) for side B.
 fn collision_record(
@@ -9,6 +13,9 @@ fn collision_record(
     event: CollisionEvent,
 ) -> Option<PhysicsCollisionEvent3D> {
     let mut flags = u32::from(event.started());
+    if event.stopped() && event.sensor() {
+        flags |= OVERLAP_END;
+    }
     let mut side = |handle: ColliderHandle, bit: u32| {
         let data = colliders.get(handle).map(|c| c.user_data).or_else(|| {
             removed.get(&handle).map(|&data| {
@@ -398,11 +405,13 @@ impl PhysicsWorld3D {
     }
 
     /// Scan the current ring buffer and update `sensor_states`: a contact that starts counts for
-    /// a sensor, and one that stops counts for any collider with a state, so that a sensor made
-    /// solid or disabled leaves no contact behind.
+    /// a sensor, and an overlap that ends counts for any collider with a state, so that a sensor
+    /// made solid or disabled leaves no overlap behind. The end of a solid contact counts for
+    /// none: its start did not.
     fn update_sensor_states_from_events(&mut self) {
         for i in 0..self.collision_events.len() {
             let event = self.collision_events.get(i);
+            self.collision_events.events[i].flags &= !OVERLAP_END;
             let sides = [
                 (event.entity_a, event.collider_a_id),
                 (event.entity_b, event.collider_b_id),
@@ -417,9 +426,11 @@ impl PhysicsWorld3D {
                         entry.0 = entry.0.saturating_add(1);
                         entry.1 = true;
                     }
-                } else if let Some(entry) = self.sensor_states.get_mut(&key) {
-                    entry.0 = entry.0.saturating_sub(1);
-                    entry.1 = entry.0 > 0;
+                } else if event.flags & OVERLAP_END != 0 {
+                    if let Some(entry) = self.sensor_states.get_mut(&key) {
+                        entry.0 = entry.0.saturating_sub(1);
+                        entry.1 = entry.0 > 0;
+                    }
                 }
             }
         }
