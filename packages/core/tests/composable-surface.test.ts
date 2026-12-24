@@ -129,6 +129,7 @@ const SURFACE: Record<EntryName, Classification> = {
       "useEntityId",
       "tryUseEntityId",
       "useSelf",
+      "useStates",
       "definePrefab",
       "useActor",
       "usePrefab",

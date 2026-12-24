@@ -166,6 +166,7 @@
       "useLayout",
       "usePrefab",
       "useSelf",
+      "useStates",
       "useTransform",
       "useTransform3D",
       "watchActorLeaks"
@@ -198,6 +199,8 @@
       "SpawnAfterScopeEndDetail",
       "SpawnArgs",
       "SpawnPlace",
+      "State",
+      "States",
       "Transform3DHandle",
       "TransformHandle",
       "UpdateFn",

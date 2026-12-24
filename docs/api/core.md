@@ -608,7 +608,7 @@ export const HealthSystem = defineSystem(() => {
 
 Actor definition, instance lifecycle, and all actor composables.
 
-**Exports:** `defineActor`, `onStart`, `onDestroy`, `onRelease`, `onReset`, `onEnable`, `onDisable`, `onFactoryEnd` (plugin authors), `definePrefab`, `useActor`, `usePrefab`, `useEntityId`, `tryUseEntityId`, `useSelf`, `useTransform`, `useTransform3D`, `useChildren`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab`, `defineActorPool`, `useActorPool`, `useActorQuery`, `useActorLookup`, `watchActorLeaks`
+**Exports:** `defineActor`, `onStart`, `onDestroy`, `onRelease`, `onReset`, `onEnable`, `onDisable`, `onFactoryEnd` (plugin authors), `definePrefab`, `useActor`, `usePrefab`, `useEntityId`, `tryUseEntityId`, `useSelf`, `useStates`, `useTransform`, `useTransform3D`, `useChildren`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab`, `defineActorPool`, `useActorPool`, `useActorQuery`, `useActorLookup`, `watchActorLeaks`
 
 The frame phases `onUpdate`, `onBeforeUpdate`, `onAfterUpdate` and `onRender` are exported by `@gwenjs/core/system` only. They are valid in actors and in systems.
 
@@ -1394,6 +1394,34 @@ const check: () => ActorSelf = useSelf;
 See [Releasing from Within the Actor](/advanced/actor-pool#releasing-from-within-the-actor) for the limit of a call made by old code.
 
 **Throws:** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` outside an active `defineActor()` factory.
+
+#### useStates()
+
+**Signature:**
+```ts check
+import { useStates, type State, type States } from "@gwenjs/core/actor";
+
+const check: <S extends string>(
+  first: NoInfer<S>,
+  states: { readonly [K in S]: State },
+) => States<S> = useStates;
+```
+
+**Description.** A state machine for the current actor. Call it in the factory. Each life starts in `first`.
+
+**Parameters:**
+
+- `first`: the name of the first state.
+- `states`: the states by name. A `State` has an optional `enter()`, `update(dt)` and `exit()`.
+
+**Returns:** `States<S>`
+
+- `current` is the name of the state. It is read-only.
+- `go(state)` leaves the current state and enters `state`. An unknown name is a type error.
+
+See [Several behaviours](/essentials/actors#several-behaviours) for the rules and an example.
+
+**Throws:** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` outside an active `defineActor()` factory, so also in `enter` and `exit`.
 
 #### tryUseEntityId()
 

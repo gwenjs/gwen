@@ -615,6 +615,7 @@ import {
   placeGroup,
   placePrefab,
   useSelf,
+  useStates,
 } from "@gwenjs/core/actor";
 ```
 
@@ -1384,6 +1385,34 @@ const check: () => ActorSelf = useSelf;
 Voir [Se relâcher soi-même depuis l'acteur](/fr/advanced/actor-pool#se-relacher-soi-meme-depuis-l-acteur) pour la limite d'un appel fait par un ancien code.
 
 **Lève :** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` hors d'une factory `defineActor()` active.
+
+### useStates()
+
+**Signature:**
+```ts check
+import { useStates, type State, type States } from "@gwenjs/core/actor";
+
+const check: <S extends string>(
+  first: NoInfer<S>,
+  states: { readonly [K in S]: State },
+) => States<S> = useStates;
+```
+
+**Description.** Une machine à états pour l'acteur courant. Appelez-la dans la factory. Chaque vie commence dans `first`.
+
+**Paramètres :**
+
+- `first` : le nom du premier état.
+- `states` : les états par nom. Un `State` a, en option, `enter()`, `update(dt)` et `exit()`.
+
+**Retourne :** `States<S>`
+
+- `current` est le nom de l'état. Il est en lecture seule.
+- `go(state)` quitte l'état courant et entre dans `state`. Un nom inconnu est une erreur de type.
+
+Voir [Plusieurs comportements](/fr/essentials/actors#plusieurs-comportements) pour les règles et un exemple.
+
+**Lève :** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` hors d'une factory `defineActor()` active, donc aussi dans `enter` et `exit`.
 
 ### tryUseEntityId()
 

@@ -729,6 +729,49 @@ export const SparkActor = defineActor(definePrefab([]), () => {
 })
 ```
 
+## Several behaviours
+
+`useStates(first, states)` gives one actor several behaviours, one at a time. Each state may have `enter`, `update(dt)` and `exit`. `go(name)` changes the state, and `current` names it. This enemy patrols for two seconds, then chases:
+
+```ts check
+import { defineActor, definePrefab, useStates } from '@gwenjs/core/actor'
+import { useTimer } from '@gwenjs/core/system'
+import { useSequence } from '@gwenjs/core/tween'
+
+export const EnemyActor = defineActor(definePrefab([]), () => {
+  let distance = 0
+  const siren = useSequence([{ wait: 0.5 }, () => console.log('siren')], { repeat: true })
+
+  const enemy = useStates('patrol', {
+    patrol: {
+      // This timer stops when the enemy leaves `patrol`.
+      enter: () => {
+        useTimer(2, () => enemy.go('chase'))
+      },
+      update: (dt) => {
+        distance += dt
+      },
+    },
+    chase: {
+      // The siren sounds while the enemy chases.
+      enter: () => siren.play(),
+      update: (dt) => {
+        distance += 3 * dt
+      },
+      exit: () => siren.reset(),
+    },
+  })
+})
+```
+
+- Only the current state updates.
+- What `enter` makes (a `useTimer`, for example) ends at `exit`.
+- A `useSequence` is different: make it in the factory, `play()` it in `enter`, `reset()` it in `exit`.
+- A `go` made in `enter` or `exit` waits for the next update.
+- A `go` to the current state does nothing.
+- `exit` also runs at the pool release and when the actor ends.
+- Each pool life starts in the first state, or in the one that `onReset` picks with `go`.
+
 ## Pool Lifecycle Hooks
 
 Destroying a pooled actor (`destroyEntity` or `despawn`) runs `onDestroy`, not `onRelease`, and frees its slot. `pool.release(id)`, or `useSelf().release()` from the actor itself, is the way to recycle it.
@@ -826,6 +869,7 @@ The Vite plugin instruments `await` inside `onEnter`, `onExit`, and `onPreload` 
 | `useActorLookup(def)` | Find the actor of an entity ID |
 | `useEntityId()` | Stable `bigint` ID for this instance (setup-time) |
 | `useSelf()` | `id` and `release()`: give the actor back to its pool, or end it (setup-time) |
+| `useStates(first, states)` | Several behaviours, one at a time: `current` and `go()` (setup-time) |
 | `useComponent(def)` | Reactive component proxy — read/write fields, `$set` for batch |
 | `useTransform()` | Spatial transform handle |
 | `useChildren()` | Own child actors — auto-despawned/released with parent |

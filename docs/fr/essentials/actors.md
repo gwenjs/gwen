@@ -733,6 +733,49 @@ export const SparkActor = defineActor(definePrefab([]), () => {
 })
 ```
 
+## Plusieurs comportements
+
+`useStates(first, states)` donne à un acteur plusieurs comportements, un seul à la fois. Chaque état peut avoir `enter`, `update(dt)` et `exit`. `go(name)` change d'état, et `current` le nomme. Cet ennemi patrouille deux secondes, puis poursuit :
+
+```ts check
+import { defineActor, definePrefab, useStates } from '@gwenjs/core/actor'
+import { useTimer } from '@gwenjs/core/system'
+import { useSequence } from '@gwenjs/core/tween'
+
+export const EnemyActor = defineActor(definePrefab([]), () => {
+  let distance = 0
+  const siren = useSequence([{ wait: 0.5 }, () => console.log('siren')], { repeat: true })
+
+  const enemy = useStates('patrol', {
+    patrol: {
+      // Ce timer s'arrête quand l'ennemi quitte `patrol`.
+      enter: () => {
+        useTimer(2, () => enemy.go('chase'))
+      },
+      update: (dt) => {
+        distance += dt
+      },
+    },
+    chase: {
+      // La sirène sonne pendant la poursuite.
+      enter: () => siren.play(),
+      update: (dt) => {
+        distance += 3 * dt
+      },
+      exit: () => siren.reset(),
+    },
+  })
+})
+```
+
+- Seul l'état courant est mis à jour.
+- Ce que `enter` crée (un `useTimer`, par exemple) s'arrête à `exit`.
+- Un `useSequence` est différent : créez-le dans la factory, `play()` dans `enter`, `reset()` dans `exit`.
+- Un `go` appelé dans `enter` ou `exit` attend la mise à jour suivante.
+- Un `go` vers l'état courant ne fait rien.
+- `exit` s'exécute aussi au retour dans le pool et à la fin de l'acteur.
+- Chaque vie dans le pool commence dans le premier état, ou dans celui que `onReset` choisit avec `go`.
+
 ## Hooks du cycle de vie du pool
 
 Détruire un acteur poolé (`destroyEntity` ou `despawn`) exécute `onDestroy`, pas `onRelease`, et libère son slot. `pool.release(id)`, ou `useSelf().release()` depuis l'acteur, est la façon de le recycler.
@@ -830,6 +873,7 @@ Le plugin Vite instrumente automatiquement les `await` dans les callbacks `onEnt
 | `useActorLookup(def)` | Trouver l'acteur d'un ID d'entité |
 | `useEntityId()` | ID stable `bigint` pour cette instance (temps de setup) |
 | `useSelf()` | `id` et `release()` : rendre l'acteur à son pool, ou le terminer (temps de setup) |
+| `useStates(first, states)` | Plusieurs comportements, un à la fois : `current` et `go()` (temps de setup) |
 | `useComponent(def)` | Proxy réactif du composant — lire/écrire des champs, `$set` pour lot |
 | `useTransform()` | Handle de transform spatiale |
 | `useChildren()` | Posséder des acteurs enfants — dépawnés/relâchés automatiquement avec le parent |
