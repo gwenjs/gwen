@@ -261,7 +261,7 @@ assert.equal(readBack, 11);
 
 ## 4. L'option optimizer
 
-Actif par défaut (`optimizer: true`), `gwen:hoist-chunk-columns` sort de la boucle chaque `chunk.get(Def)` d'une boucle de lignes de chunk. Il le lit une fois, dans un `const` placé avant la boucle de lignes, et la boucle utilise ce local. La réécriture garde les résultats de la boucle. Elle ne s'applique qu'aux boucles qui passent ses préconditions. Une boucle qui en manque une reste telle que vous l'avez écrite, et le build n'avertit pas. Voir [Remonter les lectures de colonnes](/fr/advanced/build-pipeline#hoisting-column-lookups) pour les préconditions et les noms générés, et [`gwenVitePlugin`](/fr/api/vite) pour l'option.
+Actif par défaut (`optimizer: true`), `gwen:hoist-chunk-columns` sort de la boucle chaque `chunk.get(Def)` d'une boucle de lignes de chunk. Il le lit une fois, dans un `const` placé avant la boucle de lignes, et la boucle utilise ce local. Dans une boucle avec un appel en instruction entière, comme `emit`, les locaux sont relus après un appel exécuté : un appel dans une branche rare garde le gain, un appel à chaque ligne gagne peu. La réécriture garde les résultats de la boucle. Elle ne s'applique qu'aux boucles qui passent ses préconditions. Une boucle qui en manque une reste telle que vous l'avez écrite, et le build n'avertit pas. Voir [Remonter les lectures de colonnes](/fr/advanced/build-pipeline#hoisting-column-lookups) pour les préconditions et les noms générés, et [`gwenVitePlugin`](/fr/api/vite) pour l'option.
 
 Deux outils vous laissent le contrôle :
 
@@ -272,7 +272,7 @@ Deux outils vous laissent le contrôle :
 
 Les durées dépendent de la machine : cette page n'en cite aucune. Trois fichiers portent la preuve. Vous pouvez exécuter les deux premiers, et `pnpm test:alloc` lit le troisième :
 
-- `packages/core/bench/system-iteration.bench.ts` exécute une boucle de chunks deux fois sur un vrai moteur : telle qu'écrite, et telle que la transformation l'écrit. Chaque ligne mesure un appel à `advance`, pour deux nombres d'entités. Une boucle qui lit déjà ses colonnes une seule fois n'a rien à changer pour l'unité.
+- `packages/core/bench/system-iteration.bench.ts` exécute des boucles de chunks deux fois sur un vrai moteur : telles qu'écrites, et telles que la transformation les écrit. Chaque ligne mesure un appel à `advance` : une boucle simple pour deux nombres d'entités, et une boucle avec des appels. Une boucle qui lit déjà ses colonnes une seule fois n'a rien à changer pour l'unité.
 - `packages/core/tests/integration-wasm/p69-hot-path-parity.test.ts` exécute les deux versions sur un vrai moteur et compare chaque valeur de `Position` et de `Velocity`. Les valeurs sont égales bit à bit.
 - La ligne `update.system.optimized` de `packages/core/bench/alloc-thresholds.json` enregistre la barrière d'allocation de la boucle réécrite. La barrière échoue quand les octets par entité et par frame dépassent la valeur enregistrée de plus de sa marge.
 

@@ -8,7 +8,7 @@ export const Mover = defineSystem("Mover", () => {
     for (const chunk of q) {
       for (let i = 0; i < chunk.count; i++) {
         chunk.get(Position).x[i] += chunk.get(Velocity).vx[i] * dt;
-        const seen = track(i);
+        const _seen = track(i);
       }
     }
   });

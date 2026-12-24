@@ -18,6 +18,8 @@ export interface Env {
   readonly defs: ReadonlySet<ScopeTrackerNode>;
   /** `Q` and the definitions: a write to one of them is refused. */
   readonly banned: ReadonlySet<ScopeTrackerNode>;
+  /** The calls of the loop that are a whole statement and run user or engine code. */
+  readonly opaque: Set<Node>;
 }
 
 /** Drops parentheses, `as`, `satisfies` and `!`: they change the type, not the value. */
@@ -167,7 +169,8 @@ function allowedOptional(env: Env, node: Node | null): boolean {
 
 /**
  * The P5 allow-list. A closed `switch`: a node type that is not a case is refused, and so is a
- * type annotation, since only the named children of an allowed node are visited.
+ * type annotation, since only the named children of an allowed node are visited. A statement
+ * call of `env.opaque` is kept as written, so nothing inside it is judged.
  */
 export function allowed(env: Env, node: Node): boolean {
   switch (node.type) {
@@ -200,7 +203,7 @@ export function allowed(env: Env, node: Node): boolean {
     case "CallExpression":
       return allowedCall(env, node);
     case "ExpressionStatement":
-      return allowed(env, node.expression);
+      return env.opaque.has(node.expression) || allowed(env, node.expression);
     case "VariableDeclaration":
       return allowedDeclaration(env, node);
     case "IfStatement":

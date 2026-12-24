@@ -10,8 +10,11 @@
  * per distinct D in order of first appearance, and overwrites every `C.get(D)` of the loop with
  * the local. A user `const x = C.get(D)` keeps its declarator and becomes `const x = _gwen_cN;`.
  * `N` is one counter per module and skips every identifier name present in the module.
+ * A loop with statement calls that run user or engine code reads lazily: `let _gwen_cN;`, each
+ * read becomes `(_gwen_cN ??= C.get(D))`, and each call resets the locals
+ * (`hoist-opaque-calls.ts`).
  * The unit emits no id, stride or offset, never reads `C.count` into a local, and returns no
- * edit for its own output: a hoisted loop holds no `C.get(D)` any more.
+ * edit for its own output: a hoisted loop holds no `C.get(D)`, or holds a `??=` read.
  *
  * A loop that fails a precondition stays byte-identical. The first failing id is recorded in
  * `skips` (module-internal, for the debug log): P1 outer loop, P2 query, P3 definition binding,
@@ -48,6 +51,7 @@ import { allowed } from "./hoist-allow-list.js";
 import { chunkGetObject } from "./hoist-allow-list.js";
 import { declarationOf } from "./hoist-allow-list.js";
 import { isChunkRef } from "./hoist-allow-list.js";
+import { callEdits, collectStatementCalls, holdsLazyRead } from "./hoist-opaque-calls.js";
 
 /** A precondition id of the ticket. */
 export type Precondition = "P1" | "P2" | "P3" | "P4" | "P5" | "P6" | "P7";
@@ -175,7 +179,8 @@ function readOccurrences(env: Env, loop: ForStatement): Occurrence[] | null {
   const found: Occurrence[] = [];
   let valid = true;
   walk(loop, {
-    enter(node) {
+    enter(this: WalkerThisContextEnter, node) {
+      if (env.opaque.has(node)) return this.skip();
       if (node.type !== "CallExpression") return;
       const object = chunkGetObject(node, env.chunk);
       if (object === null) return;
@@ -238,7 +243,7 @@ function queryDefinitions(
 function loopEdits(
   code: string,
   loop: ForStatement,
-  chunk: string,
+  env: Env,
   occurrences: readonly Occurrence[],
   taken: Set<string>,
   serial: Serial,
@@ -246,25 +251,23 @@ function loopEdits(
   const edits: TransformEdit[] = [];
   const names = new Map<ScopeTrackerNode, string>();
   const indent = lineIndent(code, loop.start);
-  for (const occurrence of occurrences) {
-    let name = names.get(occurrence.def);
+  const lazy = env.opaque.size > 0;
+  for (const { call, def, defName } of occurrences) {
+    const read = `${env.chunk}.get(${defName})`;
+    let name = names.get(def);
     if (name === undefined) {
       name = freshName(taken, serial);
-      names.set(occurrence.def, name);
-      edits.push({
-        kind: "insert",
-        at: loop.start,
-        text: `const ${name} = ${chunk}.get(${occurrence.defName});\n${indent}`,
-      });
+      names.set(def, name);
+      // Lazy: no read before the loop, since an earlier call may have released the query.
+      const line = lazy ? `let ${name};` : `const ${name} = ${read};`;
+      edits.push({ kind: "insert", at: loop.start, text: `${line}\n${indent}` });
     }
-    edits.push({
-      kind: "overwrite",
-      start: occurrence.call.start,
-      end: occurrence.call.end,
-      text: name,
-    });
+    const text = lazy ? `(${name} ??= ${read})` : name;
+    edits.push({ kind: "overwrite", start: call.start, end: call.end, text });
   }
-  return edits;
+  if (!lazy) return edits;
+  const reads = new Set(occurrences.map((occurrence) => occurrence.call.start));
+  return [...edits, ...callEdits(code, env, loop, [...names.values()], reads)];
 }
 
 export function analyse(program: Program, ctx: TransformContext): Analysis {
@@ -323,25 +326,27 @@ export function analyse(program: Program, ctx: TransformContext): Analysis {
       skip(outer.start, "P1");
       return;
     }
+    const chunk = declarator.id.name;
+    const body = outer.body;
+    const loops: ForStatement[] = [];
+    for (const statement of body.type === "BlockStatement" ? body.body : []) {
+      if (statement.type === "ForStatement") loops.push(statement);
+    }
+    const inners = loops.filter((loop) => !holdsLazyRead(loop, chunk));
     const query = queryDefinitions(ctx, scope, outer, site);
     if (query === null) {
-      skip(outer.start, "P2");
+      // A lazy read marks the unit's own output, whose tuple `query-hoist` moved: no report.
+      if (inners.length === loops.length) skip(outer.start, "P2");
       return;
     }
-    const body = outer.body;
-    const loops = body.type === "BlockStatement" ? body.body : [];
-    const inners: ForStatement[] = [];
-    for (const statement of loops) {
-      if (statement.type === "ForStatement") inners.push(statement);
-    }
-    if (inners.length === 0) {
+    if (loops.length === 0) {
       skip(outer.start, "P4");
       return;
     }
-    const env: Env = {
+    const shared = {
       scope,
       outer: left,
-      chunk: declarator.id.name,
+      chunk,
       defs: new Set(query.defs),
       banned: new Set([query.query, ...query.defs]),
     };
@@ -354,18 +359,20 @@ export function analyse(program: Program, ctx: TransformContext): Analysis {
         skip(loop.start, "P6");
         continue;
       }
+      const env: Env = { ...shared, opaque: new Set() };
+      const refused = collectStatementCalls(env, loop);
       const occurrences = readOccurrences(env, loop);
       if (occurrences === null) {
         skip(loop.start, "P3");
         continue;
       }
-      if (!allowed(env, loop)) {
+      if (refused || !allowed(env, loop)) {
         skip(loop.start, "P5");
         continue;
       }
       if (occurrences.length === 0) continue;
       taken ??= collectIdentifiers(program);
-      edits.push(...loopEdits(ctx.code, loop, env.chunk, occurrences, taken, serial));
+      edits.push(...loopEdits(ctx.code, loop, env, occurrences, taken, serial));
     }
   }
 

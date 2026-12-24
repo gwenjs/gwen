@@ -220,7 +220,7 @@ export const Mover = defineSystem("Mover", () => {
         chunk.get(Position).x[i] += chunk.get(Velocity).vx[i] * dt;
       }
       for (let i = 0; i < chunk.count; i++) {
-        const seen = track(i);
+        const _seen = track(i);
         chunk.get(Position).y[i] += 1;
       }
       for (let i = 0; i < chunk.count; i++) {

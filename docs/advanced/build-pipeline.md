@@ -48,7 +48,7 @@ A plugin can add a unit before `buildStart` with `register()` on the pipeline. A
 
 ## Hoisting column lookups {#hoisting-column-lookups}
 
-`chunk.get(Def)` inside a row loop is called again on every row. With `optimizer` on, `gwen:hoist-chunk-columns` reads each distinct `chunk.get(Def)` of an inner `for` once, in a `const` placed right before that `for`, and the loop uses the local. A `const pos = chunk.get(Position)` of your own keeps its name and becomes `const pos = _gwen_c0;`. The unit does not read `chunk.count` into a local, adds no number to the output, and finds nothing to change in its own output. Each generated name `_gwen_c<N>` is unique in the module: `N` counts up across systems and skips a name that the module already uses (`packages/vite/src/transforms/hoist-chunk-columns.ts:127`).
+`chunk.get(Def)` inside a row loop is called again on every row. With `optimizer` on, `gwen:hoist-chunk-columns` reads each distinct `chunk.get(Def)` of an inner `for` once, in a `const` placed right before that `for`, and the loop uses the local. A `const pos = chunk.get(Position)` of your own keeps its name and becomes `const pos = _gwen_c0;`. The unit does not read `chunk.count` into a local, adds no number to the output, and finds nothing to change in its own output. Each generated name `_gwen_c<N>` is unique in the module: `N` counts up across systems and skips a name that the module already uses (`packages/vite/src/transforms/hoist-chunk-columns.ts:131`).
 
 ```ts
 import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
@@ -78,17 +78,39 @@ for (const chunk of q) {
 }
 ```
 
+A call that runs your code or engine code, such as `emit`, can release the query or move the memory. A loop is still hoisted when each such call is a whole statement: nothing is read before the loop, a column is taken at its first use, and each call resets the locals:
+
+```ts
+for (let i = 0; i < chunk.count; i++) {
+  chunk.get(Position).x[i] += chunk.get(Velocity).vx[i] * dt;
+  if (chunk.get(Position).x[i] > 100) emit("mover:out", i);
+}
+```
+
+becomes:
+
+```ts
+let _gwen_c0;
+let _gwen_c1;
+for (let i = 0; i < chunk.count; i++) {
+  (_gwen_c0 ??= chunk.get(Position)).x[i] += (_gwen_c1 ??= chunk.get(Velocity)).vx[i] * dt;
+  if ((_gwen_c0 ??= chunk.get(Position)).x[i] > 100) emit("mover:out", i), _gwen_c0 = _gwen_c1 = undefined;
+}
+```
+
+A call in a rare branch keeps the gain. A call on every row gains little.
+
 A loop is rewritten only when all seven preconditions hold. Otherwise it stays as you wrote it, and the build does not warn:
 
-1. **Outer loop.** `for (const chunk of q)` with one `const` variable and no `await`. It is a direct statement of the function given to `onBeforeUpdate`, `onUpdate`, `onAfterUpdate` or `onRender`, and that call is a direct statement of a `defineSystem` or `defineActor` factory (`packages/vite/src/transforms/hoist-chunk-columns.ts:278`, `packages/vite/src/transforms/hoist-chunk-columns.ts:291`).
-2. **Query.** `q` is a `const` that is a direct statement of the same factory, set by `useQuery([A, B])` with one array of plain names (`packages/vite/src/transforms/hoist-chunk-columns.ts:205`).
-3. **Definitions.** Every `chunk.get(D)` has one name `D`, taken from that array, that is an import or a module-level `const`. `chunk` is the loop variable itself, not a local of the same name (`packages/vite/src/transforms/hoist-chunk-columns.ts:173`).
+1. **Outer loop.** `for (const chunk of q)` with one `const` variable and no `await`. It is a direct statement of the function given to `onBeforeUpdate`, `onUpdate`, `onAfterUpdate` or `onRender`, and that call is a direct statement of a `defineSystem` or `defineActor` factory (`packages/vite/src/transforms/hoist-chunk-columns.ts:281`, `packages/vite/src/transforms/hoist-chunk-columns.ts:294`).
+2. **Query.** `q` is a `const` that is a direct statement of the same factory, set by `useQuery([A, B])` with one array of plain names (`packages/vite/src/transforms/hoist-chunk-columns.ts:210`).
+3. **Definitions.** Every `chunk.get(D)` has one name `D`, taken from that array, that is an import or a module-level `const`. `chunk` is the loop variable itself, not a local of the same name (`packages/vite/src/transforms/hoist-chunk-columns.ts:177`).
 4. **Inner loop.** A `for` that is a direct statement of the outer body. Each one is judged alone.
-5. **Body.** Only the forms of a plain numeric loop: arithmetic, `let` and `const`, assignment, `if`, nested `for`, `Math.*` calls, `chunk.count`, and member reads and writes on `chunk.get(D)` values. `as`, `satisfies`, `!` and parentheses are kept. Any other form, such as a call, a template string, `await`, a function, `try`, a label or a destructuring, leaves the loop unchanged. The list is closed: a node type that is not named is refused (`packages/vite/src/transforms/hoist-allow-list.ts:172`).
-6. **No structural call.** A call named `addComponent`, `removeComponent`, `destroyEntity` or `createEntity` in the loop, since it moves rows and the columns can change (`packages/vite/src/transforms/hoist-chunk-columns.ts:146`).
+5. **Body.** Only the forms of a plain numeric loop: arithmetic, `let` and `const`, assignment, `if`, nested `for`, `Math.*` calls, calls that are a whole statement (`emit(i);`, `audio.current?.play("x");`), `chunk.count`, and member reads and writes on `chunk.get(D)` values. `as`, `satisfies`, `!` and parentheses are kept. Any other form, such as a call whose value is used, a template string, `await`, a function, `try`, a label or a destructuring, leaves the loop unchanged. A statement call is kept as written, arguments included, with no `await`, `yield` or `eval` in it; a loop that reads columns only inside such calls is not touched. A statement that now starts with `(` gets a `;` before it when the statement above does not end with one. The list is closed: a node type that is not named is refused (`packages/vite/src/transforms/hoist-allow-list.ts:175`).
+6. **No structural call.** A call named `addComponent`, `removeComponent`, `destroyEntity` or `createEntity` in the loop, since it moves rows and the columns can change (`packages/vite/src/transforms/hoist-chunk-columns.ts:150`).
 7. **No opt-out.** See below.
 
-`// @gwen-no-optimize` before the outer `for`, before the frame call, before any statement around them, before an inner `for`, or before a statement inside an inner `for` keeps the loop as written; an inner loop with the directive on it or on a statement nested in it is left whole, and its siblings are still hoisted (`packages/vite/src/transforms/hoist-chunk-columns.ts:305`, `packages/vite/src/transforms/hoist-chunk-columns.ts:376`). See [Opting out](#opting-out).
+`// @gwen-no-optimize` before the outer `for`, before the frame call, before any statement around them, before an inner `for`, or before a statement inside an inner `for` keeps the loop as written; an inner loop with the directive on it or on a statement nested in it is left whole, and its siblings are still hoisted (`packages/vite/src/transforms/hoist-chunk-columns.ts:308`, `packages/vite/src/transforms/hoist-chunk-columns.ts:383`). See [Opting out](#opting-out).
 
 ### Skipped loops {#skipped-loops}
 
@@ -100,7 +122,7 @@ With `optimizer: { debug: true }`, the unit logs one line for each chunk row loo
 
 `src/systems/skipped.ts` is the module path relative to the Vite root, `8` is the line of the loop, and `P5` is the first precondition it failed. An inner loop is judged in the order P7, P6, P3, P5. The line is the outer `for...of` for P1, P2 and P4, the inner `for` for P3, P5 and P6, and either one for P7. With `optimizer: true`, `{ debug: false }` or no option, nothing is logged.
 
-Some loops log nothing. A `// @gwen-no-optimize` before the first statement of the module, before the frame call, or before the factory statement that holds the outer loop hides the loop from the unit, so no line is logged (only a directive on the outer `for...of` itself logs P7). A frame callback given by reference, such as `onUpdate(step)`, has no loop to inspect. An inner loop with no `chunk.get(Def)` that passes every precondition has nothing to hoist, so it logs nothing either.
+Some loops log nothing. A `// @gwen-no-optimize` before the first statement of the module, before the frame call, or before the factory statement that holds the outer loop hides the loop from the unit, so no line is logged (only a directive on the outer `for...of` itself logs P7). A frame callback given by reference, such as `onUpdate(step)`, has no loop to inspect. An inner loop with no `chunk.get(Def)` outside a statement call that passes every precondition has nothing to hoist, so it logs nothing either. A loop that already holds a `x ??= chunk.get(Def)` read is left alone and logs nothing.
 
 ## Which calls are recognised
 
@@ -150,7 +172,7 @@ Each transform of a module logs its own warnings (`packages/vite/src/pipeline/tr
 
 ## Opting out {#opting-out}
 
-`// @gwen-no-optimize` turns the optimisation units off where it applies (`packages/vite/src/pipeline/opt-out.ts:27`). Only `gwen:query-hoist` (`packages/vite/src/transforms/query-hoist.ts:191`), `gwen:hot-path-warn` (`packages/vite/src/transforms/hot-path-warn.ts:70`) and `gwen:hoist-chunk-columns` (`packages/vite/src/transforms/hoist-chunk-columns.ts:376`) read it.
+`// @gwen-no-optimize` turns the optimisation units off where it applies (`packages/vite/src/pipeline/opt-out.ts:27`). Only `gwen:query-hoist` (`packages/vite/src/transforms/query-hoist.ts:191`), `gwen:hot-path-warn` (`packages/vite/src/transforms/hot-path-warn.ts:70`) and `gwen:hoist-chunk-columns` (`packages/vite/src/transforms/hoist-chunk-columns.ts:383`) read it.
 
 - **Exact token.** The comment text must be `@gwen-no-optimize` and nothing else. `// @gwen-no-optimize-later` and `// @gwen-no-optimize please` are not directives (`packages/vite/src/pipeline/opt-out.ts:32`).
 - **Comment forms.** `// ...` and `/* ... */` work. A JSDoc `/** ... */` does not.

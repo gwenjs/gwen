@@ -161,7 +161,8 @@ it("late release does not throw", async () => {
   const hoisted = await transform(last);
   expect(frame(hoisted.code)).toEqual({ x: [1, 1, 1], reads: 1, released: true });
   // Released by an earlier loop: the next one reads nothing before it starts.
-  const rare = "if (i > 9) {\n          chunk.get(Position).x[i] += 1;\n          emit(i);\n        }";
+  const rare =
+    "if (i > 9) {\n          chunk.get(Position).x[i] += 1;\n          emit(i);\n        }";
   const { code } = await transform(system(["if (i === 2) emit(i);", rare]));
   expect(code).toContain("let _gwen_c0;\n      for (");
   expect(frame(code)).toEqual({ x: [0, 0, 0], reads: 0, released: true });

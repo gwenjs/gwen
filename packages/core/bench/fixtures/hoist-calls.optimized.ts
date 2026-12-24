@@ -11,12 +11,14 @@ export const Striker = defineSystem("bench-hoist-calls", () => {
   onUpdate(() => {
     for (const chunk of q) {
       const { every, struck, tapped } = cadence;
+      let _gwen_c0;
+      let _gwen_c1;
       for (let i = 0; i < chunk.count; i++) {
-        const row = chunk.get(Position).x[i] ?? 0;
-        if (row % every === 1 % every) emit("hoist:hit", row);
-        if (row % struck === 2) strike(row);
-        if (row % tapped === 3) sound.tap(row);
-        chunk.get(Position).y[i] = (chunk.get(Velocity).vy[i] ?? 0) + 1;
+        const row = (_gwen_c0 ??= chunk.get(Position)).x[i] ?? 0;
+        if (row % every === 1 % every) emit("hoist:hit", row), _gwen_c0 = _gwen_c1 = undefined;
+        if (row % struck === 2) strike(row), _gwen_c0 = _gwen_c1 = undefined;
+        if (row % tapped === 3) sound.tap(row), _gwen_c0 = _gwen_c1 = undefined;
+        (_gwen_c0 ??= chunk.get(Position)).y[i] = ((_gwen_c1 ??= chunk.get(Velocity)).vy[i] ?? 0) + 1;
       }
     }
   });
