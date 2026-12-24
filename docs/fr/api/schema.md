@@ -221,6 +221,29 @@ Registre qu'un chargeur fournit. La clé `assets` de `GwenProvides` est ce servi
 
 `has` est vrai une fois l'asset chargé. Il ne lance jamais. `get` lance quand l'asset n'est pas encore chargé. Le code est `ASSETS:NOT_LOADED`. Cette constante vit dans `@gwenjs/assets`.
 
+## Contrat de sauvegarde
+
+Des types seulement. Un plugin d'exécution le fournit comme service `saveStorage` de `GwenProvides`. [`indexedDbStorage()`](/fr/api/renderer-core#indexeddbstorage) est l'implémentation navigateur.
+
+### SaveStorage
+
+**Signature :**
+
+```ts check
+import type { SaveStorage as Engine } from "@gwenjs/schema";
+
+interface SaveStorage {
+  read(slot: string): Promise<string | undefined>;
+  write(slot: string, text: string): Promise<void>;
+  remove(slot: string): Promise<void>;
+}
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+export const same: Equal<SaveStorage, Engine> = true;
+```
+
+**Description.** Garde un texte par emplacement. `read` donne `undefined` quand l'emplacement est vide ; `""` est un texte. `write` est tout ou rien : une écriture qui échoue ou qui est coupée laisse le dernier texte. `remove` vide l'emplacement. Les appels prennent effet dans l'ordre où ils sont faits, sans attendre le précédent.
+
 ## Contrat d'introspection
 
 Un build de développement fournit un service `introspection` en lecture seule. Un build de production ne le fournit pas. On le lit avec `engine.tryInject("introspection")`. `engine.inject("introspection")` lève `CORE:PLUGIN_NOT_FOUND` quand le service est absent. Un plugin `devOnly` liste `introspection` dans `requires.services`. Voir [Plugins réservés au dev](/fr/kit/custom-module#plugins-reserves-au-dev).

@@ -221,6 +221,29 @@ Registry a loader provides. The `assets` key of `GwenProvides` is this service. 
 
 `has` is true once the asset is loaded. It never throws. `get` throws when the asset is not loaded yet. The code is `ASSETS:NOT_LOADED`. That constant lives in `@gwenjs/assets`.
 
+## Save storage contract
+
+Types only. A runtime plugin provides it as the `saveStorage` service of `GwenProvides`. [`indexedDbStorage()`](/api/renderer-core#indexeddbstorage) is the browser implementation.
+
+### SaveStorage
+
+**Signature:**
+
+```ts check
+import type { SaveStorage as Engine } from "@gwenjs/schema";
+
+interface SaveStorage {
+  read(slot: string): Promise<string | undefined>;
+  write(slot: string, text: string): Promise<void>;
+  remove(slot: string): Promise<void>;
+}
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+export const same: Equal<SaveStorage, Engine> = true;
+```
+
+**Description.** Keeps one text per slot. `read` gives `undefined` when nothing is in the slot; `""` is a text. `write` is all or nothing: a write that fails or is cut leaves the last text. `remove` empties the slot. Calls take effect in the order they are made, without awaiting the one before.
+
 ## Introspection contract
 
 A development build provides a read-only `introspection` service. A production build does not. Read it with `engine.tryInject("introspection")`. `engine.inject("introspection")` throws `CORE:PLUGIN_NOT_FOUND` when the service is absent. A dev-only plugin lists `introspection` in `requires.services`. See [Dev-only plugins](/kit/custom-module#dev-only-plugins).

@@ -7,7 +7,7 @@ import { checkFences } from "../src/snippets.js";
 const EN_FILE = "docs/api/schema.md";
 const FR_FILE = "docs/fr/api/schema.md";
 const FILES = [EN_FILE, FR_FILE];
-const FENCES_PER_PAGE = 11;
+const FENCES_PER_PAGE = 12;
 
 /** The types whose signature fence imports its name from the package and states its shape. */
 const SIGNATURES = [
@@ -64,7 +64,7 @@ function importedFrom(code: string, source: string): string[] {
 }
 
 describe("guarded schema API pages", () => {
-  it("the schema pages carry the page marker, guard 11 fences each and hold equal tags", () => {
+  it("the schema pages carry the page marker, guard 12 fences each and hold equal tags", () => {
     const found = collectGuarded(PAGES);
     expect([...found.pages].sort()).toEqual([EN_FILE, FR_FILE]);
     expect(found.problems).toEqual([]);

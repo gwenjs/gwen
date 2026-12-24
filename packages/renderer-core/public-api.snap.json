@@ -17,6 +17,7 @@
       "SurfaceInvalidError",
       "UnknownLayerError",
       "defineRendererService",
+      "indexedDbStorage",
       "useCameraManager",
       "useLayerParallax",
       "useScreen",

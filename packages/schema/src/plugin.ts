@@ -22,6 +22,7 @@ import type {
   ViewportStore,
 } from "./renderer.js";
 import type { TransformReader2D, TransformReader3D } from "./transforms.js";
+import type { SaveStorage } from "./save-storage.js";
 import type { AssetsService } from "./assets.js";
 import type { GwenConfigIssue } from "./engine-config.js";
 import type { GwenIntrospection } from "./introspection.js";
@@ -82,6 +83,8 @@ export interface GwenProvides extends GwenEngineServices {
   screenService: ScreenInfoStore;
   /** Container size source for `ScreenPlugin`. Provided by a runtime plugin; read at `engine:init`. Inject via `engine.tryInject('screenSizeProvider')`. */
   screenSizeProvider: ScreenSizeProvider;
+  /** Texts kept by slot, for saved games. Provided by a runtime plugin. Inject via `engine.tryInject('saveStorage')`. */
+  saveStorage: SaveStorage;
   /** Shared viewport registry. Inject via `engine.inject('viewportManager')`. */
   viewportManager: ViewportStore;
   /** Shared camera state. Inject via `engine.inject('cameraManager')`. */

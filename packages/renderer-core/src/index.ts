@@ -92,6 +92,9 @@ export { useLayerParallax } from "./use-layer-parallax.js";
 export { useVeil } from "./use-veil.js";
 export type { SceneVeil, SceneVeilOptions } from "./use-veil.js";
 
+// ── Save storage ─────────────────────────────────────────────────────────────
+export { indexedDbStorage } from "./indexed-db-storage.js";
+
 // ── ScreenPlugin ─────────────────────────────────────────────────────────────
 export {
   ScreenErrorCodes,
