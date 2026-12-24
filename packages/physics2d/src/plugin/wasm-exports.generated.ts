@@ -337,6 +337,12 @@ export interface Physics2DWasmBridge {
    */
   physics_remove_rigid_body(slot: number): void;
   /**
+   * Disable or enable the first collider `collider_id` of the body of `slot`.
+   *
+   * `WorldNotInitialized`, `BodyNotFound`, or `ColliderNotFound`.
+   */
+  physics_set_collider_enabled(slot: number, collider_id: number, enabled: boolean): void;
+  /**
    * Set the collision groups of the first collider `collider_id` of the body of `slot`: the
    * groups it is in (`membership`) and the groups it collides with (`filter`).
    *
@@ -348,6 +354,24 @@ export interface Physics2DWasmBridge {
     membership: number,
     filter: number,
   ): void;
+  /**
+   * Set the friction and the restitution of the first collider `collider_id` of `slot`.
+   *
+   * `WorldNotInitialized`, then `InvalidCollider` (a coefficient not finite), then
+   * `BodyNotFound` or `ColliderNotFound`.
+   */
+  physics_set_collider_material(
+    slot: number,
+    collider_id: number,
+    friction: number,
+    restitution: number,
+  ): void;
+  /**
+   * Make the first collider `collider_id` of the body of `slot` a sensor, or solid again.
+   *
+   * `WorldNotInitialized`, `BodyNotFound`, or `ColliderNotFound`.
+   */
+  physics_set_collider_sensor(slot: number, collider_id: number, is_sensor: boolean): void;
   /**
    * ABI shim. Does nothing; `_enabled` is ignored.
    * Cannot fail: the body ignores the argument.

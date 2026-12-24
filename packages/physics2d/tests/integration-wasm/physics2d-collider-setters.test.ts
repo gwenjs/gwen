@@ -392,13 +392,20 @@ describe("physics2d collider material, enabled and sensor setters through the re
     expect(PHYSICS2D_WASM_EXPORTS).toContain(MATERIAL);
     const made = { slid: -1.1, peak: 1.5, rose: 0.8, stranger: true, touched: true };
     const slippery = await probe((wasm, slot) => wasm.physics_set_collider_material(slot, 1, 0, 0));
-    expect(slippery).toEqual({ target: { ...made, slid: 0, peak: 0 }, sibling: made });
+    expect(slippery).toEqual({
+      target: { ...made, slid: 2.2, peak: 0.8, rose: 0.7 },
+      sibling: made,
+    });
     const sensor = await probe((wasm, slot) => wasm.physics_set_collider_sensor(slot, 1, true));
-    const through = { slid: 0, peak: 0, rose: 0, stranger: true, touched: true };
+    const through = { slid: 2.2, peak: -30.8, rose: -6.2, stranger: true, touched: true };
     expect(sensor).toEqual({ target: through, sibling: made });
     const disabled = await probe((wasm, slot) => wasm.physics_set_collider_enabled(slot, 1, false));
     expect(disabled).toEqual({ target: { ...through, touched: false }, sibling: made });
     const restored = await probe((wasm, slot) => {
+      wasm.physics_set_collider_material(slot, 1, 0, 0);
+      wasm.physics_set_collider_material(slot, 1, 0.6, 0.8);
+      wasm.physics_set_collider_sensor(slot, 1, true);
+      wasm.physics_set_collider_sensor(slot, 1, false);
       wasm.physics_set_collider_enabled(slot, 1, false);
       wasm.physics_set_collider_enabled(slot, 1, true);
     });
@@ -556,6 +563,12 @@ describe("physics2d collider material, enabled and sensor setters through the re
       wasm.physics_set_collider_enabled(slot, 20, value);
     const sensor = (value: boolean) => (wasm: Physics2DWasmBridge, slot: number) =>
       wasm.physics_set_collider_sensor(slot, 20, value);
+    // The material the box was made with does not wake it: not one bit of its position moves.
+    const asleep = await openScene(300, GRIP);
+    const untouched = asleep.at(asleep.crate.entity);
+    material(1)(asleep.wasm, asleep.crate.slot);
+    await asleep.advance(60);
+    expect(asleep.at(asleep.crate.entity)).toEqual(untouched);
     // [rest, gravity, set]: the values the box was made with or changed values that hold it,
     // then, without gravity, changed values that drop its contact.
     const cases = [
