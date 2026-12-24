@@ -153,13 +153,15 @@ fn separately(rig: &mut Rig, words: &[u32]) -> Result<(), Physics2DError> {
     }
     for (id, part) in words[BODY_WORDS..].chunks(COLLIDER_WORDS).enumerate() {
         let float = |index: usize| f32::from_bits(part[index]);
+        // A dynamic body with a mass takes colliders that weigh nothing.
+        let massed = words[BODY_KIND] == 1 && f32::from_bits(words[BODY_MASS]) > 0.0;
         let opts = ColliderOptions {
             material: PhysicsMaterial {
                 friction: float(COLLIDER_FRICTION),
                 restitution: float(COLLIDER_RESTITUTION),
             },
             is_sensor: part[COLLIDER_FLAGS] & COLLIDER_FLAG_SENSOR != 0,
-            density: float(COLLIDER_DENSITY),
+            density: if massed { 0.0 } else { float(COLLIDER_DENSITY) },
             groups: CollisionGroups {
                 membership: part[COLLIDER_MEMBERSHIP],
                 filter: part[COLLIDER_FILTER],

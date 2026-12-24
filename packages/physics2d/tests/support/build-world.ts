@@ -113,8 +113,18 @@ export function separately({ wasm }: World, body: Body): void {
   const [x, y] = b.pose ?? [];
   const ccd = b.ccd === undefined ? undefined : Number(b.ccd);
   const raw = wasm.physics_add_rigid_body(
-    ...[b.slot, x, y, b.kind, b.mass, b.gravityScale, b.linearDamping, b.angularDamping],
-    ...[b.vx, b.vy, ccd, b.iterations],
+    b.slot,
+    x,
+    y,
+    b.kind,
+    b.mass,
+    b.gravityScale,
+    b.linearDamping,
+    b.angularDamping,
+    b.vx,
+    b.vy,
+    ccd,
+    b.iterations,
   );
   if (b.fixedRotation) wasm.physics_set_fixed_rotation(b.slot, true);
   (b.colliders ?? []).forEach((part, id) => {

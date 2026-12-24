@@ -118,6 +118,7 @@ export const EXEMPT = [
   ["packages/integration/tests/integration-wasm/plugin-shape.test.ts", "real-WASM suite, excluded from the default config: `test:wasm` runs it"],
   ["packages/physics2d/bench/bundle-size.test.ts", "reads only its own built dist"],
   ["packages/physics2d/bench/solver.test.ts", "outside it reads only `crates/`, which selects core and its dependents, and `root` paths"],
+  ["packages/physics2d/tests/integration-wasm/physics2d-build-bodies.test.ts", "real-WASM suite, excluded from the default config: `test:wasm` runs it"],
   ["packages/physics3d/bench/bench-ci.test.ts", "outside it reads only paths of the `root` filter, which runs every package"],
   ["packages/physics3d/tests/typecheck-gate.test.ts", "outside it reads only paths of the `root` filter, which runs every package"],
   ["packages/physics3d/tests/types/core-internal-no-3d-export.test.ts", "names the repository root only as the compiler `rootDir`"],

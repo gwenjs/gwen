@@ -1,5 +1,5 @@
-//! Layout of the 2D physics, path and bulk exports: `bindings/physics2d.rs` declares the six
-//! modules `world`, `body`, `collider`, `event`, `path` and `bulk`. Each holds its section of
+//! Layout of the 2D physics, path and bulk exports: `bindings/physics2d.rs` declares the seven
+//! modules `world`, `body`, `build`, `collider`, `event`, `path` and `bulk`. Each holds its section of
 //! `Engine`.
 //!
 //! The tests read the source files. They need no feature and no engine.
@@ -65,6 +65,8 @@ const BODY_EXPORTS: [&str; 3] = [
     "physics_remove_rigid_body",
 ];
 
+const BUILD_EXPORTS: [&str; 2] = ["physics_reserve_body_buffer", "physics_build_bodies"];
+
 const COLLIDER_EXPORTS: [&str; 17] = [
     "physics_add_box_collider",
     "physics_add_ball_collider",
@@ -115,6 +117,11 @@ fn world_holds_the_nine_world_exports_and_bindings_holds_none() {
 #[test]
 fn body_holds_the_three_body_exports_and_bindings_holds_none() {
     assert_section("bindings/physics2d/body.rs", &BODY_EXPORTS);
+}
+
+#[test]
+fn build_holds_the_two_build_exports_and_bindings_holds_none() {
+    assert_section("bindings/physics2d/build.rs", &BUILD_EXPORTS);
 }
 
 #[test]
@@ -218,7 +225,7 @@ fn bulk_holds_its_header_and_no_physics2d_cfg_line() {
 }
 
 #[test]
-fn physics2d_holds_six_mod_lines_and_bindings_declares_it_under_cfg() {
+fn physics2d_holds_seven_mod_lines_and_bindings_declares_it_under_cfg() {
     let physics2d = source("bindings/physics2d.rs");
     let bindings = source("bindings.rs");
     let mut lines = code_lines(&physics2d);
@@ -227,13 +234,14 @@ fn physics2d_holds_six_mod_lines_and_bindings_declares_it_under_cfg() {
         lines,
         vec![
             "mod body;",
+            "mod build;",
             "mod bulk;",
             "mod collider;",
             "mod event;",
             "mod path;",
             "mod world;"
         ],
-        "bindings/physics2d.rs holds the six module declarations"
+        "bindings/physics2d.rs holds the seven module declarations"
     );
     assert_eq!(
         physics2d.matches("wasm_bindgen").count(),

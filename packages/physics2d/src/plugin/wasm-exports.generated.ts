@@ -188,6 +188,16 @@ export interface Physics2DWasmBridge {
    */
   physics_apply_impulse(slot: number, ix: number, iy: number): void;
   /**
+   * Build the bodies and colliders written in the first `words` words of the build buffer.
+   *
+   * A `mass` above 0 is the total mass of a dynamic body in kg, whatever its colliders;
+   * with `0`, the density of each collider decides. All bodies are built, or none.
+   *
+   * `WorldNotInitialized` when `physics_init` has not run.
+   * `InvalidBodyRecord` for the first bad record.
+   */
+  physics_build_bodies(words: number): void;
+  /**
    * Integrate N kinematic body positions in one WASM call.
    *
    * Each body `i` is moved by `(vx[i], vy[i]) * dt`.
@@ -336,6 +346,13 @@ export interface Physics2DWasmBridge {
    * `BodyNotFound` when the slot has no rigid body.
    */
   physics_remove_rigid_body(slot: number): void;
+  /**
+   * Make the build buffer of this engine `words` 32 bit words long and return its address.
+   *
+   * A size already reserved keeps the address. `0` when the room cannot be made; the old
+   * buffer is kept. Take a new view of the memory after this call: it may have grown.
+   */
+  physics_reserve_body_buffer(words: number): number;
   /**
    * Disable or enable the first collider `collider_id` of the body of `slot`.
    *
