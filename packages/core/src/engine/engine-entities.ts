@@ -59,12 +59,11 @@ export function setEntityOwner(engine: object, owner: EntityOwner): void {
 }
 
 /**
- * The entities of `engine` when `id`, just returned by `createEntity`, cannot hold a row yet: no
- * chunk loop queues its adds, and no `entity:spawn` hook added one. Else `undefined`.
+ * The entities of `engine` when no `entity:spawn` hook added a row on `id`, just returned by
+ * `createEntity`. Else `undefined`.
  */
 export function rowlessEntities(engine: object, id: EntityId): EngineEntities | undefined {
-  const store = entityStores.get(unwrapEngine(engine));
-  return store?.isRowless(id) ? store : undefined;
+  return entityStores.get(unwrapEngine(engine))?.rowless(id);
 }
 
 /** Run now, or after the queued create and add ops when a chunk loop is open. */
@@ -403,11 +402,13 @@ export class EngineEntities {
   /**
    * Attach a component to an entity.
    * Cold add writes defaults, then `data`. An in-place add patches only `data`'s keys.
+   * `fresh`: `id` cannot hold the row, so it is written cold with no lookup.
    */
   addComponent<D extends ComponentDefinition<ComponentSchema>>(
     id: EntityId,
     def: D,
     data: Partial<InferComponent<D>>,
+    fresh = false,
   ): void {
     this.deps.assertState("addComponent");
     const typeId = componentRegistryFor(this.deps.engine).getOrRegister(def);
@@ -417,27 +418,15 @@ export class EngineEntities {
       this.addDeferred(def, data, index, generation, typeId);
       return;
     }
-    if (this.putComponent(def, data, index, generation, typeId)) this.bumpRows(index, 1);
+    if (this.putComponent(def, data, index, generation, typeId, fresh)) this.bumpRows(index, 1);
   }
 
   /**
-   * No row counted on `id` and no chunk loop open. Ask it of an id from `createEntity` only: an
-   * immediate bulk spawn counts no row.
+   * These entities when no row is counted on `id`. Ask it of an id from `createEntity` only: a bulk
+   * spawn counts none. In a chunk loop the add still queues, and its flush looks the row up.
    */
-  isRowless(id: EntityId): boolean {
-    return this.depth === 0 && this.rowCount(entityIndex(id)) === 0;
-  }
-
-  /** `addComponent` of a row `id` cannot hold yet: written cold, with no lookup. */
-  addNewComponent<D extends ComponentDefinition<ComponentSchema>>(
-    id: EntityId,
-    def: D,
-    data: Partial<InferComponent<D>>,
-  ): void {
-    this.deps.assertState("addComponent");
-    const typeId = componentRegistryFor(this.deps.engine).getOrRegister(def);
-    const index = entityIndex(id);
-    if (this.writeCold(def, data, index, entityGeneration(id), typeId)) this.bumpRows(index, 1);
+  rowless(id: EntityId): this | undefined {
+    return this.rowCount(entityIndex(id)) === 0 ? this : undefined;
   }
 
   /** Patch the row in place, or write it cold. Returns true for a cold write. */
@@ -447,8 +436,9 @@ export class EngineEntities {
     index: number,
     generation: number,
     typeId: number,
+    fresh = false,
   ): boolean {
-    if (this.deps.bridge.hasComponent(index, generation, typeId)) {
+    if (!fresh && this.deps.bridge.hasComponent(index, generation, typeId)) {
       this.rows.patchPresent(def, data, index, generation, typeId);
       return false;
     }

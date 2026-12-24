@@ -11,7 +11,6 @@ import { entityGeneration, entityIndex } from "../../../types/entity";
 import { uncheckedAt } from "@gwenjs/kit";
 import { PREFAB_INIT, type AnyPrefab, type PrefabDefinition } from "../define-prefab";
 import type { ComponentDef } from "../../../system/runtime/define-system";
-import { isRecord } from "../../../utils/guards.js";
 import { initRow, type InitRun } from "../prefab-init";
 import { listedBefore } from "../prefab-rows";
 
@@ -30,19 +29,13 @@ export interface RowWriter {
   holds(engine: RowEngine, id: EntityId, def: ComponentDef): boolean;
 }
 
-function gives(values: unknown, key: string): boolean {
-  return (
-    isRecord(values) &&
-    Object.prototype.hasOwnProperty.call(values, key) &&
-    values[key] !== undefined
-  );
-}
-
 /** Whether `row` and the defaults of `slot` give every field: the stored row is then not needed. */
-function givesEveryField(slot: AnyPrefab["components"][number], row: object): boolean {
+function givesEveryField(
+  slot: AnyPrefab["components"][number],
+  row: Partial<Record<string, unknown>>,
+): boolean {
   for (const key in slot.def.schema) {
-    if (gives(row, key) || gives(slot.defaults, key) || gives(slot.def.defaults, key)) continue;
-    return false;
+    if ((row[key] ?? slot.defaults[key] ?? slot.def.defaults?.[key]) === undefined) return false;
   }
   return true;
 }
@@ -107,7 +100,7 @@ export function createRowWriter(
         // A whole `init` row needs no read: `refuseLostRows` saw its component. Else the read
         // keeps the other fields, and is false without the component.
         if (
-          (row === undefined || !givesEveryField(entry, row)) &&
+          (!row || !givesEveryField(entry, row)) &&
           !bridge.readComponentStaged(index, generation, typeId)
         ) {
           continue;
@@ -121,7 +114,7 @@ export function createRowWriter(
           if (listed.def.defaults) layout.patch(view, listed.def.defaults, strings);
           layout.patch(view, listed.defaults, strings);
         }
-        if (row !== undefined) layout.patch(view, row, strings);
+        if (row) layout.patch(view, row, strings);
         bridge.writeComponentStaged(index, generation, typeId);
       }
     },
