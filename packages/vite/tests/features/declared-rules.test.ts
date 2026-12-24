@@ -152,4 +152,76 @@ describe("gwen:features — rules declared by a module", () => {
     const spreadAfter = `${AUDIO}playSound(hit, { followTimeScale: true }, ...rest);`;
     expect(usesOf(spreadAfter, at(1)).map((use) => use.doubt)).toEqual([false]);
   });
+
+  const SERVICE: DeclaredRule = {
+    feature: "physics3dMeshWorker",
+    module: "@gwenjs/physics3d",
+    packages: [],
+    rule: { service: "physics3d" },
+  };
+  /** The doubt of each use the service rule finds. */
+  const reachesOf = (code: string): boolean[] => usesOf(code, [SERVICE]).map((use) => use.doubt);
+
+  it("service rule reaches", () => {
+    const reaches = [
+      `inject("physics3d");`,
+      `engine.inject("physics3d");`,
+      `engine?.tryInject("physics3d");`,
+      `useService("physics3d" as const);`,
+      `watchService(\`physics3d\`, (api) => api);`,
+      `optionalService(engine, "physics3d");`,
+      `kit.optionalService(engine, "physics3d" as const).current;`,
+      `export const needs = ["renderer", "physics3d"];`,
+      `defineSystem({ requires: { services: ["physics3d"] as const } }, () => {});`,
+    ];
+    for (const code of reaches) expect([code, reachesOf(code)]).toEqual([code, [true]]);
+    const others = [
+      `type Key = "physics3d"; const names: Array<"physics3d"> = [];`,
+      `type Keys = ["physics3d"]; interface Slot { physics3d: Api }`,
+      `// engine.inject("physics3d") and ["physics3d"]`,
+      `export const slots = { physics3d: 1, "physics3d": 2 };`,
+      `bridge.load({ variant: "physics3d" }); wasm.init("physics3d");`,
+      `engine.inject("scenes"); useService("physics2d"); export const list = ["physics2d"];`,
+      `optionalService(engine, "audio"); optionalService("physics3d", "audio");`,
+    ];
+    for (const code of others) expect([code, reachesOf(code)]).toEqual([code, []]);
+  });
+
+  it("service rule unreadable key", () => {
+    const unreadable = [
+      `inject(key);`,
+      `engine.tryInject(keys.physics);`,
+      `useService(\`phys\${suffix}\`);`,
+      `watchService(keyOf(), (api) => api);`,
+      `engine.inject(...args);`,
+      `optionalService(engine, key);`,
+      `kit.optionalService(engine, keyOf());`,
+      `optionalService(...args);`,
+      `optionalService(...args, "audio");`,
+    ];
+    for (const code of unreadable) {
+      expect([code, ruleMayMatch(code, SERVICE.rule), reachesOf(code)]).toEqual([
+        code,
+        true,
+        [true],
+      ]);
+    }
+    expect(ruleMayMatch(`export const x = 1;`, SERVICE.rule)).toBe(false);
+    // No key, another function, a name that only contains one of them.
+    const none = `engine.inject(); optionalService(engine); wasm.init(key); map.get(key); reinject(key);`;
+    expect(reachesOf(none)).toEqual([]);
+  });
+
+  it("import rule doubt", () => {
+    const base = { import: "useMesh", from: "@gwenjs/physics3d" } as const;
+    const at = (rule: DeclaredRule["rule"]): readonly DeclaredRule[] => [
+      { feature: "physics3dMeshWorker", module: "@gwenjs/physics3d", packages: [], rule },
+    ];
+    const code = `import { useMesh } from "@gwenjs/physics3d"; useMesh();`;
+    const doubtsOfRule = (rule: DeclaredRule["rule"]) =>
+      usesOf(code, at(rule)).map((use) => use.doubt);
+    // The import and the call are one use each.
+    expect(doubtsOfRule({ ...base, doubt: true })).toEqual([true, true]);
+    expect(doubtsOfRule(base)).toEqual([false, false]);
+  });
 });
