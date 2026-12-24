@@ -45,11 +45,15 @@ function tempFolders(cacheDir: string): string[] {
 /**
  * Vite's `close()` removes `deps_temp_*` even while rolldown writes in it: an unhandled ENOENT, or
  * the folder made again after `close()` resolved. This `close` first waits for the dependency scan,
- * then until no temp folder is still to be written, and only then calls Vite's.
+ * then until no build is writing and no temp folder is still to be written, and only then calls
+ * Vite's.
  * A plugin, because `server.restart()` puts the `close` of a new Vite server on the same object.
  */
 function closesAfterOptimizer(): Plugin {
+  /** Builds that have not reached `closeBundle`: they may write, even in a removed folder. */
   let building = 0;
+  /** Builds whose `closeBundle` hooks are running. A hook that throws leaves its build here. */
+  let closing = 0;
   /** Temp folders whose build has reached `generateBundle`. */
   const generated = new Set<string>();
   /** Temp folders of a scan that found no dependency: nothing is ever built in them. */
@@ -62,21 +66,37 @@ function closesAfterOptimizer(): Plugin {
     generateBundle({ dir }) {
       if (dir !== undefined) generated.add(basename(dir));
     },
-    // After the caller's own `closeBundle`, so a finished build means theirs have run.
+    // Before the caller's own `closeBundle`: nothing is written any more, even if theirs throws.
     closeBundle: {
-      order: "post",
+      order: "pre",
       handler() {
         building -= 1;
+        closing += 1;
       },
     },
   };
+  const closed: Rolldown.Plugin = {
+    name: "test:optimizer-closed",
+    // After the caller's own `closeBundle`, so a closed build means theirs have run.
+    closeBundle: {
+      order: "post",
+      handler() {
+        closing -= 1;
+      },
+    },
+  };
+  // `closing` only counts while a temp folder is left: a failed build removes its own, so a
+  // `closeBundle` of the caller that throws does not hold `close()`.
   const writing = (cacheDir: string): boolean =>
+    building > 0 ||
     tempFolders(cacheDir).some(
-      (folder) => !unused.has(folder) && (building > 0 || !generated.has(folder)),
+      (folder) => !unused.has(folder) && (closing > 0 || !generated.has(folder)),
     );
   return {
     name: "test:close-after-optimizer",
-    configEnvironment: () => ({ optimizeDeps: { rolldownOptions: { plugins: [builds] } } }),
+    configEnvironment: () => ({
+      optimizeDeps: { rolldownOptions: { plugins: [builds, closed] } },
+    }),
     configureServer(server) {
       for (const [name, { depsOptimizer }] of Object.entries(server.environments)) {
         if (depsOptimizer === undefined) continue;
