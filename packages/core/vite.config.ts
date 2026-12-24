@@ -31,6 +31,7 @@ export default defineConfig({
         "scene-entry": resolve(__dirname, "src/scene-entry.ts"),
         "tween-entry": resolve(__dirname, "src/tween-entry.ts"),
         "zone-entry": resolve(__dirname, "src/zone-entry.ts"),
+        "store-entry": resolve(__dirname, "src/store-entry.ts"),
         "system/module": resolve(__dirname, "src/system/module.ts"),
         "actor/module": resolve(__dirname, "src/actor/module.ts"),
         "scene/module": resolve(__dirname, "src/scene/module.ts"),

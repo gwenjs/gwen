@@ -1834,6 +1834,10 @@ defineScene("shop", () => {}, {
 });
 ```
 
+## `@gwenjs/core/store`
+
+`defineStore(name, init, { scope })` names a state: `scope` is `"game"` (default) or `"scene"`. `useStore(store)` returns its plain object, `store.reset()` gives it the values of a new `init()`. Both throw a `GwenContextError` outside their scope. See [Shared state](/essentials/shared-state).
+
 ## `@gwenjs/core/tween`
 
 Tweens and tween sequences. Both composables need an active engine context.

@@ -259,6 +259,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "useSystem",
   ],
   "@gwenjs/core/scene/module": ["default"],
+  "@gwenjs/core/store": ["Savable", "StoreDefinition", "StoreScope", "defineStore", "useStore"],
   "@gwenjs/core/system": [
     "ChunkColumns",
     "ComponentDef",
@@ -1067,6 +1068,7 @@ export const ENGINE_ENTRY_TARGETS: Readonly<Record<string, string>> = {
   "#gwen/bridge": "@gwenjs/core/bridge",
   "#gwen/core": "@gwenjs/core",
   "#gwen/scene": "@gwenjs/core/scene",
+  "#gwen/store": "@gwenjs/core/store",
   "#gwen/system": "@gwenjs/core/system",
   "#gwen/tween": "@gwenjs/core/tween",
   "#gwen/zone": "@gwenjs/core/zone",

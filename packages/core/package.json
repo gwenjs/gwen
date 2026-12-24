@@ -45,6 +45,10 @@
       "types": "./dist/zone-entry.d.ts",
       "import": "./dist/zone-entry.js"
     },
+    "./store": {
+      "types": "./dist/store-entry.d.ts",
+      "import": "./dist/store-entry.js"
+    },
     "./system/module": {
       "types": "./dist/system/module.d.ts",
       "import": "./dist/system/module.js"

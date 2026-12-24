@@ -18,6 +18,8 @@ export default {
       // The zone entry is a lean entry of its own: a game that names no zone never loads it.
       { name: "defineZone", from: "@gwenjs/core/zone" },
       { name: "useZones", from: "@gwenjs/core/zone" },
+      { name: "defineStore", from: "@gwenjs/core/store" },
+      { name: "useStore", from: "@gwenjs/core/store" },
     ]);
   },
 } satisfies AnyGwenModule;

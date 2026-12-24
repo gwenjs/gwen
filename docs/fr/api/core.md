@@ -1903,6 +1903,10 @@ export function intro(): void {
 }
 ```
 
+## `@gwenjs/core/store`
+
+`defineStore(name, init, { scope })` nomme un état : `scope` vaut `"game"` (par défaut) ou `"scene"`. `useStore(store)` rend son objet simple, `store.reset()` lui donne les valeurs d'un nouvel `init()`. Les deux lèvent un `GwenContextError` hors de leur portée. Voir [État partagé](/fr/essentials/shared-state).
+
 ## `@gwenjs/core/node`
 
 Point d'entrée réservé à Node. L'importer déclare que le code tourne dans Node. Rien n'est deviné à l'exécution. Le glue et le binaire sont cherchés dans le dossier `wasm/` du paquet.

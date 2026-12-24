@@ -33,6 +33,7 @@
         "packages/core/src/hooks/scoped-hookable.ts",
         "packages/core/src/hooks/use-hook.ts",
         "packages/core/src/internal/unchecked.ts",
+        "packages/core/src/scene/store/index.ts",
         "packages/core/src/system/runtime/use-component.ts",
         "packages/core/src/tween/runtime/tween-pool.ts",
         "packages/kit/src/unchecked.ts",

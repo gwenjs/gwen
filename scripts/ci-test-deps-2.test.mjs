@@ -88,8 +88,8 @@ const BASE_ALLOW = {
 };
 const BASE_CORE_FIXTURES = ["packages/plugin-conformance/tests/fixtures"];
 
-/** sha256 of the JSON of every other rule of the committed map, the core fixtures list emptied. The base map differs only in the core layers rule: its `entries` layer lists six more files (A1 of core-layers-2, and `zone-entry.ts`). */
-const BASE_OTHER_RULES_DIGEST = "dc23d79ff2967d64b8aeea7dd7d26e4c0841a1f75c9ba0b073038484e2ea2435";
+/** sha256 of the JSON of every other rule of the committed map, the core fixtures list emptied. The base map differs only in the core layers rule: its `entries` layer lists six more files (A1 of core-layers-2, and `zone-entry.ts`), then `store-entry.ts`. */
+const BASE_OTHER_RULES_DIGEST = "12a3a8931fd94e17a5d9adb76228250773f3e68b479964590b60a56d8acdc12a";
 
 /** The files each fixture directory held in vite, relative to packages/vite/tests/fixtures/<name>. */
 const BASE_FIXTURE_FILES = {

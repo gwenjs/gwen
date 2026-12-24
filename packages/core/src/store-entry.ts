@@ -1,0 +1,7 @@
+/** @file `@gwenjs/core/store` entry: a game that never imports it carries no store code. */
+
+import { installDev } from "./dev-install.js";
+
+export * from "./scene/store/index.js";
+
+installDev();
