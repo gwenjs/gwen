@@ -27,40 +27,44 @@ const pair = (a: EntityId, b: EntityId): string => [String(a), String(b)].sort()
 
 async function openWorld(gravityY = 0) {
   const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64, physicsHz: 60 });
-  opened.push(handle);
-  const { engine } = handle;
-  await engine.use(Physics3DPlugin({ gravity: at(0, gravityY), maxEntities: 64 }));
-  const physics = engine.inject("physics3d");
-  const starts: string[] = [];
-  const ends: string[] = [];
-  const exits: EntityId[] = [];
-  const solidExits: EntityId[] = [];
-  const errors: unknown[] = [];
-  engine.hooks.hook("physics:collision", (contacts) => {
-    for (const c of contacts) (c.started ? starts : ends).push(pair(c.entityA, c.entityB));
-  });
-  engine.hooks.hook("engine:error", (error) => void errors.push(error));
-  engine.run(() => {
-    onSensorExit(SENSOR, (id) => exits.push(id));
-    onSensorExit(SOLID, (id) => solidExits.push(id));
-  });
-  const sensor = (x = 0, hw = 1): EntityId => {
-    const id = engine.createEntity();
-    physics.createBody(id, { kind: "fixed", initialPosition: at(x) });
-    physics.addCollider(id, { shape: box(hw, 1), isSensor: true, colliderId: SENSOR });
-    return id;
-  };
-  const body = (x = 0, kind: "fixed" | "dynamic" = "dynamic", y = 0): EntityId => {
-    const id = engine.createEntity();
-    const colliders = [{ shape: box(0.5), colliderId: SOLID }];
-    physics.createBody(id, { kind, initialPosition: at(x, y), colliders });
-    return id;
-  };
-  const count = (id: EntityId, colliderId = SENSOR): number =>
-    physics.getSensorState(id, colliderId).contactCount;
-  const advance = (frames: number) => handle.advance(frames, 1 / 60);
-  const seen = { starts, ends, exits, solidExits, errors };
-  return { handle, engine, physics, sensor, body, count, advance, ...seen };
+  try {
+    const { engine } = handle;
+    await engine.use(Physics3DPlugin({ gravity: at(0, gravityY), maxEntities: 64 }));
+    const physics = engine.inject("physics3d");
+    const starts: string[] = [];
+    const ends: string[] = [];
+    const exits: EntityId[] = [];
+    const solidExits: EntityId[] = [];
+    const errors: unknown[] = [];
+    engine.hooks.hook("physics:collision", (contacts) => {
+      for (const c of contacts) (c.started ? starts : ends).push(pair(c.entityA, c.entityB));
+    });
+    engine.hooks.hook("engine:error", (error) => void errors.push(error));
+    engine.run(() => {
+      onSensorExit(SENSOR, (id) => exits.push(id));
+      onSensorExit(SOLID, (id) => solidExits.push(id));
+    });
+    const sensor = (x = 0, hw = 1): EntityId => {
+      const id = engine.createEntity();
+      physics.createBody(id, { kind: "fixed", initialPosition: at(x) });
+      physics.addCollider(id, { shape: box(hw, 1), isSensor: true, colliderId: SENSOR });
+      return id;
+    };
+    const body = (x = 0, kind: "fixed" | "dynamic" = "dynamic", y = 0): EntityId => {
+      const id = engine.createEntity();
+      const colliders = [{ shape: box(0.5), colliderId: SOLID }];
+      physics.createBody(id, { kind, initialPosition: at(x, y), colliders });
+      return id;
+    };
+    const count = (id: EntityId, colliderId = SENSOR): number =>
+      physics.getSensorState(id, colliderId).contactCount;
+    const advance = (frames: number) => handle.advance(frames, 1 / 60);
+    const seen = { starts, ends, exits, solidExits, errors };
+    opened.push(handle);
+    return { handle, engine, physics, sensor, body, count, advance, ...seen };
+  } finally {
+    if (!opened.includes(handle)) await handle.dispose();
+  }
 }
 
 /** An actor whose box is its only collider. */
