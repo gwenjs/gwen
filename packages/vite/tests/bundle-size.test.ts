@@ -565,20 +565,17 @@ describe("bundle-size", () => {
     expectMarkers(light.text, markers, false);
     // The control: a build that calls it carries it.
     const out = path.join(tmp, "actor-lookup-app");
-    const failure = await build({
+    const built = build({
       root: path.join(repoRoot, "packages/vite/tests/fixtures/actor-lookup-app"),
       configFile: false,
       plugins: gwen(),
       logLevel: "silent",
       mode: "production",
       build: { outDir: out, emptyOutDir: true, minify: true },
-    }).then(
-      () => undefined,
-      (error: unknown) => (error instanceof Error ? error.message : String(error)),
-    );
-    expect(failure).toBeUndefined();
-    const lookupText = walk(out)
-      .filter((file) => file.endsWith(".js"))
+    });
+    await expect(built).resolves.toBeDefined();
+    const chunks = walk(out).filter((file) => file.endsWith(".js"));
+    const lookupText = chunks
       .map((file) => fs.readFileSync(path.join(out, file), "utf8"))
       .join("\n");
     expectMarkers(lookupText, markers, true);

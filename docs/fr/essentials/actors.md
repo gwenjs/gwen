@@ -142,6 +142,23 @@ Un acteur de pool endormi est ignoré : de la fin de la frame de son `release()`
 
 `engine.destroyEntity(id)` sur l'entité d'un acteur fait ce que fait `despawn(id)`, et retourne `true`.
 
+## Trouver l'acteur d'une entité
+
+Un contact donne un ID d'entité. `useActorLookup` redonne son acteur :
+
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { defineActor, definePrefab, useActorLookup } from "@gwenjs/core/actor";
+
+const Enemy = defineActor(definePrefab([]), () => ({ hit: (damage: number) => damage }));
+export const Bullet = defineActor(definePrefab([]), () => {
+  const enemies = useActorLookup(Enemy);
+  return { onContact: (other: EntityId) => enemies.get(other)?.hit(1) };
+});
+```
+
+`get(id)` vaut `undefined`, et `has(id)` vaut `false`, pour un acteur détruit, un acteur endormi (son pool l'a relâché), un acteur en attente (sa factory attend une boucle de chunks), un acteur d'une autre définition et une entité qui n'est pas un acteur. Voir [`useActorLookup`](/fr/api/core#useactorlookup-def).
+
 ## Props
 
 Passez des données typées lors de la génération. Les props de `spawn()` arrivent d'abord à l'`init` du prefab. Un acteur prend le type des props de son prefab, et peut l'étendre avec `&`. Voir [Données de spawn avec `init`](/fr/essentials/prefabs#donnees-de-spawn-avec-init).
@@ -788,6 +805,7 @@ Le plugin Vite instrumente automatiquement les `await` dans les callbacks `onEnt
 | `handle.count()` | Nombre d'instances éveillées |
 | `handle.get()` | API publique de la première instance éveillée |
 | `handle.getAll()` | API publique de toutes les instances éveillées |
+| `useActorLookup(def)` | Trouver l'acteur d'un ID d'entité |
 | `useEntityId()` | ID stable `bigint` pour cette instance (temps de setup) |
 | `useComponent(def)` | Proxy réactif du composant — lire/écrire des champs, `$set` pour lot |
 | `useTransform()` | Handle de transform spatiale |

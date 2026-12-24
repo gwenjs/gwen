@@ -20,9 +20,7 @@ describe.runIf(__GWEN_DEV__)("useActorLookup and hotReplaceActor", () => {
       const units = engine.run(() => useActorLookup(Unit));
       const id = engine.run(() => useActor(Unit).spawn());
       const before = units.get(id)?.tag;
-
       await hotReplaceActor(Unit, Unit2);
-
       expect([before, units.get(id)?.tag]).toEqual(["old", "new"]);
     } finally {
       await engine.stop();

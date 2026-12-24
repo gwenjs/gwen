@@ -98,6 +98,7 @@ const ROWS: Readonly<Record<string, readonly Cell[]>> = {
   useLayout: [{ kind: "engine", call: () => actor.useLayout(Layout) }],
   useActorPool: [{ kind: "engine", call: () => actor.useActorPool(PoolDef) }],
   useActorQuery: [{ kind: "engine", call: () => actor.useActorQuery(Actor, []) }],
+  useActorLookup: [{ kind: "engine", call: () => actor.useActorLookup(Actor) }],
   placeActor: [{ kind: "layout", call: () => actor.placeActor(Actor) }],
   placeGroup: [{ kind: "layout", call: () => actor.placeGroup() }],
   placePrefab: [{ kind: "layout", call: () => actor.placePrefab(Prefab) }],
