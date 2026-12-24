@@ -67,19 +67,28 @@ export type GwenFeaturesConfig = Partial<Record<GwenFeatureName, boolean>>;
 
 /**
  * How a use of a feature looks in source. Data only: the build reads it on the syntax tree.
- * A rule is tied to a function of one package (`from`): the same word on another function, or
- * as a plain property, is not a use.
+ * An `import` or `call` rule is tied to a function of one package (`from`): the same word on
+ * another function, or as a plain property, is not a use.
  *
- * - `import`: the code uses that export of `from` (`useAsset` of `@gwenjs/assets`).
+ * - `import`: the code uses that export of `from` (`useAsset` of `@gwenjs/assets`). With `doubt`,
+ *   the use does not prove the need: under `false` it warns instead of failing.
  * - `call` + `option`: a call of that export of `from` sets the key `option` in an object
  *   literal argument, at any depth. `argument` (0-based) names the one argument to read; absent,
  *   every argument is read. With `value`, only that literal counts.
+ * - `service`: the code can reach that service. Its key is an array element, the first argument
+ *   of `inject`, `tryInject`, `useService` or `watchService`, or the second argument of
+ *   `optionalService`. In these calls a key the build cannot read counts too. It is always a doubt.
  *
  * What the build cannot read (a spread, a computed key, options in a variable, the function
  * used as a value) turns the feature on, to stay safe.
  */
 export type GwenFeatureRule =
-  | { readonly import: string; readonly from: string; readonly what?: string }
+  | {
+      readonly import: string;
+      readonly from: string;
+      readonly doubt?: true;
+      readonly what?: string;
+    }
   | {
       readonly call: string;
       readonly from: string;
@@ -87,7 +96,8 @@ export type GwenFeatureRule =
       readonly argument?: number;
       readonly value?: string | number | boolean;
       readonly what?: string;
-    };
+    }
+  | { readonly service: string; readonly what?: string };
 
 /**
  * One feature a module declares or extends.

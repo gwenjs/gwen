@@ -75,6 +75,7 @@ export function featureIssues(
 function isRule(value: unknown): value is GwenFeatureRule {
   if (!isPlainRecord(value)) return false;
   const text = (key: string) => typeof value[key] === "string" && value[key] !== "";
+  if ("service" in value) return text("service");
   return text("from") && (text("import") || (text("call") && text("option")));
 }
 
@@ -104,7 +105,8 @@ function declared(
   const uses = listOf(declaration["uses"], isRule);
   const withNames = listOf(declaration["with"], isText);
   const packages = listOf(declaration["packages"], isText);
-  if (uses === undefined) bad("uses: an array of { import, from }", declaration["uses"]);
+  if (uses === undefined)
+    bad("uses: an array of { import, from } or { service }", declaration["uses"]);
   if (withNames === undefined) bad("with: an array of feature names", declaration["with"]);
   if (packages === undefined) bad("packages: an array of package names", declaration["packages"]);
   if (flag !== undefined && !(typeof flag === "string" && FLAG_FORM.test(flag)))
