@@ -570,8 +570,8 @@ impl Engine {
     }
 
     /// Make collider `collider_id` of the body of `entity_index` a sensor, or solid again. The
-    /// contact or overlap that goes away reports its end at the next step, and lowers the
-    /// sensor state then. A sensor made solid keeps its overlap with another sensor.
+    /// contact or overlap that goes away reports its end at the next step. Only the end of an
+    /// overlap lowers the sensor state. A sensor made solid keeps its overlap with another sensor.
     ///
     /// # Errors
     /// [`Physics3DError::WorldNotInitialized`] or [`Physics3DError::ColliderNotFound`].
