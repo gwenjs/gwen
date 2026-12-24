@@ -25,20 +25,34 @@ it("each part only", () => {
       "The context is there in each part of the handler, not while it waits.",
       "a timer that fires while the handler waits",
       "throws `CORE:OUTSIDE_SCENE_CONTEXT`",
-      "While `onPreload` waits, the engine stays current",
-      "`startScenes` in the same turn",
       "`for await` is not covered yet",
     ]),
     missing(fr, [
       "Le contexte est là dans chaque partie du handler, pas pendant qu'il attend.",
       "un timer qui se déclenche pendant que le handler attend",
       "lève `CORE:OUTSIDE_SCENE_CONTEXT`",
-      "Pendant qu'`onPreload` attend, le moteur reste actif",
-      "`startScenes` dans le même tour",
       "`for await` n'est pas encore couvert",
     ]),
     [en, fr].filter((file) => prose(file).includes("executeAsync")),
   ]).toEqual([[], [], []]);
+});
+
+it("one limit left", () => {
+  const pages = [
+    [
+      "docs/advanced/async-context.md",
+      ["One limit:", "`for await` is not covered yet"],
+      /stays? current/,
+    ],
+    [
+      "docs/fr/advanced/async-context.md",
+      ["Une limite :", "`for await` n'est pas encore couvert"],
+      /rester? actif/,
+    ],
+  ] as const;
+  expect(
+    pages.map(([file, says, never]) => [file, missing(file, says), never.test(prose(file))]),
+  ).toEqual(pages.map(([file]) => [file, [], false]));
 });
 
 it("says throws", () => {
