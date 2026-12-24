@@ -1,4 +1,4 @@
-//! Layout of the 3D world lifecycle exports: `bindings/physics3d.rs` declares the ten modules
+//! Layout of the 3D world lifecycle exports: `bindings/physics3d.rs` declares the eleven modules
 //! and holds the two body helpers. `world` holds the lifecycle exports.
 //!
 //! The tests read the source files. They need no feature and no engine.
@@ -59,12 +59,13 @@ const HELPER_SIGNATURES: [&str; 2] = [
 ];
 
 #[test]
-fn physics3d_declares_the_ten_modules_and_the_two_helpers() {
+fn physics3d_declares_the_eleven_modules_and_the_two_helpers() {
     let physics3d = source("bindings/physics3d.rs");
     let mut lines = code_lines(&physics3d);
     lines.sort_unstable();
     let mut expected = vec![
         "mod body;",
+        "mod build;",
         "mod character;",
         "mod collider;",
         "mod event;",
@@ -92,7 +93,7 @@ fn physics3d_declares_the_ten_modules_and_the_two_helpers() {
     expected.sort_unstable();
     assert_eq!(
         lines, expected,
-        "bindings/physics3d.rs holds the ten module declarations, one import and the two helpers"
+        "bindings/physics3d.rs holds the eleven module declarations, one import and the two helpers"
     );
     assert_eq!(
         physics3d.matches("wasm_bindgen").count(),
