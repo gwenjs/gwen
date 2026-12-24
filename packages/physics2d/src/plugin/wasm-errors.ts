@@ -27,7 +27,7 @@ export function notKinematicError(
 ): GwenError {
   return new GwenError(
     Physics2DErrorCodes.BODY_NOT_KINEMATIC,
-    // "unknown" is unreachable: addRigidBody, the only setOwner caller, calls kindBySlot.set right after it.
+    // "unknown" is unreachable: both setOwner callers, addRigidBody and the actor body build, set kindBySlot right after it.
     `${operation} rejected a ${kind ?? "unknown"} body of entity ${entityId}: only a kinematic body can be aimed.`,
   );
 }

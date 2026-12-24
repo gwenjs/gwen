@@ -1,6 +1,7 @@
 /** One actor's body and colliders, in any order, built in one call after the factory. */
-import { onDestroy, onFactoryEnd, useEntityId } from "#gwen/actor";
-import type { EntityId } from "@gwenjs/schema";
+import { onDestroy, onDisable, onEnable, onFactoryEnd, onReset, useEntityId } from "#gwen/actor";
+import { useEngine } from "#gwen/core";
+import { entityGeneration, entityIndex, type EntityId } from "@gwenjs/schema";
 import type { MaterialValues } from "./materials.js";
 
 export type ColliderMaterial = Partial<Pick<MaterialValues, "friction" | "restitution">>;
@@ -16,20 +17,48 @@ export interface BodyCollider {
 
 /** The world calls of one dimension, for one engine. An `id` is the index in the actor. */
 export interface ActorBodyEncoder<B, C> {
-  /** No `body`: a static one. An `undefined` collider keeps its index and adds nothing. */
-  build(entityId: EntityId, body: B | undefined, colliders: readonly (C | undefined)[]): void;
+  /**
+   * No `body`: a static one. An `undefined` collider keeps its index and adds nothing.
+   * `atNode`: the body starts at the pose of the actor's node, whatever `body` says.
+   */
+  build(
+    entityId: EntityId,
+    body: B | undefined,
+    colliders: readonly (C | undefined)[],
+    atNode: boolean,
+  ): void;
   /** Adds one collider to the built body. A throw adds nothing. */
   add(entityId: EntityId, id: number, collider: C, body: B | undefined): void;
   remove(entityId: EntityId, id: number): void;
   setEnabled(entityId: EntityId, id: number, enabled: boolean): void;
   setMaterial(entityId: EntityId, id: number, collider: C): void;
+  /** Removes the body and its colliders. An entity with no body is left as it is. */
+  removeBody(entityId: EntityId): void;
 }
 
+/**
+ * The body of one actor over its lives. A pool release leaves it to the freeze of core. The next
+ * life builds a new one at the node, enabled, with the colliders as the last life left them: the
+ * factory does not run again. An `onReset` registered before the actor's first physics composable
+ * runs before that new life: the body is still the released one there.
+ */
 export interface ActorBody<B, C> {
   declare(body: B): void;
   add(collider: C): BodyCollider;
-  /** Builds now, with what is declared so far. In a factory, only a use of the body calls it. */
+  /**
+   * Builds now, with what is declared so far. In a factory, only a use of the body calls it.
+   * Disabled, released or dormant: does nothing, so a use then reads `active`.
+   */
   build(): void;
+  /** False while disabled, from a release to the next life, while dormant and once gone. */
+  readonly active: boolean;
+  /**
+   * Removes the body until `enable()` or the next life: one called in `onReset` holds for that
+   * life, one called in `onRelease` does nothing. Released or dormant: does nothing.
+   */
+  disable(): void;
+  /** Builds the body again, at the node, with every collider and its changes. */
+  enable(): void;
 }
 
 /** Make it once per engine. It returns the record of the current actor, in a factory only. */
@@ -41,9 +70,28 @@ export function createActorBodies<B, C extends ColliderSurface>(
     const entityId = useEntityId("createActorBodies");
     const known = records.get(entityId);
     if (known !== undefined) return known;
+    const engine = useEngine("createActorBodies");
+    const bridge = engine.tryInject("wasm:bridge");
+    const dormant = (): boolean =>
+      bridge?.isEntityDormant(entityIndex(entityId), entityGeneration(entityId)) === true;
     let body: B | undefined;
+    /** The world holds a body, frozen or not. A `past` one is of the last life. */
     let built = false;
+    let past = false;
+    let atNode = false;
+    let factoryEnded = false;
+    let bodyOff = false;
+    let released = false;
     let gone = false;
+    let stopWake: (() => void) | undefined;
+    const alive = (): boolean => !gone && !released && !dormant();
+    /** A collider change reaches the world only when no later build replaces the body. */
+    const inWorld = (): boolean => built && !past && !released;
+    const drop = (): void => {
+      if (built) encoder.removeBody(entityId);
+      built = false;
+      past = false;
+    };
     const colliders: (C | undefined)[] = [];
     const disabled = new Set<number>();
     const liveOf = (id: number): C | undefined => (gone ? undefined : colliders[id]);
@@ -54,7 +102,7 @@ export function createActorBodies<B, C extends ColliderSurface>(
       },
       set enabled(enabled) {
         if (liveOf(id) === undefined) return;
-        if (built) encoder.setEnabled(entityId, id, enabled);
+        if (inWorld()) encoder.setEnabled(entityId, id, enabled);
         if (enabled) disabled.delete(id);
         else disabled.add(id);
       },
@@ -62,12 +110,12 @@ export function createActorBodies<B, C extends ColliderSurface>(
         const current = liveOf(id);
         if (current === undefined) return;
         const next = { ...current, ...material };
-        if (built) encoder.setMaterial(entityId, id, next);
+        if (inWorld()) encoder.setMaterial(entityId, id, next);
         colliders[id] = next;
       },
       remove() {
         if (liveOf(id) === undefined) return;
-        if (built) encoder.remove(entityId, id);
+        if (inWorld()) encoder.remove(entityId, id);
         colliders[id] = undefined;
       },
     });
@@ -77,24 +125,61 @@ export function createActorBodies<B, C extends ColliderSurface>(
       },
       add(collider) {
         const id = colliders.length;
-        if (built) encoder.add(entityId, id, collider, body);
+        if (inWorld()) encoder.add(entityId, id, collider, body);
         colliders.push(collider);
         return handleOf(id, collider.isSensor === true);
       },
+      get active() {
+        return !bodyOff && alive();
+      },
+      disable() {
+        if (bodyOff || !alive()) return;
+        bodyOff = true;
+        drop();
+      },
+      enable() {
+        if (!bodyOff || !alive()) return;
+        bodyOff = false;
+        // In the factory, its end builds.
+        if (!factoryEnded) return;
+        atNode = true;
+        record.build();
+      },
       build() {
-        if (built || gone) return;
-        encoder.build(entityId, body, colliders);
+        if ((built && !past) || bodyOff || !alive()) return;
+        drop();
+        encoder.build(entityId, body, colliders, atNode);
         built = true;
+        atNode = true;
         for (const id of disabled) {
           if (colliders[id] !== undefined) encoder.setEnabled(entityId, id, false);
         }
       },
     };
     records.set(entityId, record);
-    onFactoryEnd(() => record.build());
+    onFactoryEnd(() => {
+      factoryEnded = true;
+      if (!dormant()) return record.build();
+      // A hot swap of a dormant actor: a sleeping scene wakes it with no actor callback.
+      stopWake = engine.hooks.hook("scene:wake", (_scene, woke) => {
+        if (woke.has(entityId)) record.build();
+      });
+    });
+    onDisable(() => {
+      released = true;
+    });
+    onReset(() => {
+      released = false;
+      bodyOff = false;
+      past = built;
+      atNode = true;
+    });
+    onEnable(() => record.build());
     onDestroy(() => {
       gone = true;
+      stopWake?.();
       records.delete(entityId);
+      drop();
     });
     return record;
   };

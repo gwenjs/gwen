@@ -67,6 +67,7 @@ function build(
   entityId: EntityId,
   body: Body2D | undefined,
   colliders: readonly (Collider2D | undefined)[],
+  atNode: boolean,
 ): void {
   const { st, surface } = seam;
   const pb = surface.exports;
@@ -82,7 +83,8 @@ function build(
   const words = new Uint32Array(memory.buffer, address, length).fill(0);
   const floats = new Float32Array(memory.buffer, address, length);
   const slot = entityIndex(entityId);
-  const { kind = "fixed", pose, ccdEnabled: ccd, initialVelocity: speed } = body ?? {};
+  const { kind = "fixed", ccdEnabled: ccd, initialVelocity: speed } = body ?? {};
+  const pose = atNode ? undefined : body?.pose;
   const flags =
     (pose ? at.BODY_FLAG_POSE : 0) |
     (body?.fixedRotation ? at.BODY_FLAG_FIXED_ROTATION : 0) |
@@ -119,7 +121,8 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
   }
   const { st, surface } = seam;
   const use = createActorBodies<Body2D, Collider2D>({
-    build: (entityId, body, colliders) => build(seam, entityId, body, colliders),
+    build: (entityId, body, colliders, atNode) => build(seam, entityId, body, colliders, atNode),
+    removeBody: (entityId) => physics.removeBody(entityId),
     add(entityId, id, collider, body) {
       const pb = surface.exports;
       const { kind, numbers, groups, sensor, oneWay } = partOf(seam, collider);
