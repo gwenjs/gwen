@@ -26,10 +26,10 @@ const goldenPath = fileURLToPath(
   new URL("../../../core/bench/fixtures/system-iteration.optimized.ts", import.meta.url),
 );
 
-/** What `gwenVitePlugin({ optimizer: true })` writes for the source fixture. */
-async function optimizedSource(): Promise<string> {
-  const result = await runPipeline(readFileSync(sourcePath, "utf8"), {
-    id: sourcePath,
+/** What `gwenVitePlugin({ optimizer: true })` writes for a source fixture. */
+async function optimizedSource(path = sourcePath): Promise<string> {
+  const result = await runPipeline(readFileSync(path, "utf8"), {
+    id: path,
     root: packageRoot,
     resolveId: resolveRelativeId,
     units: [...BUILT_IN_UNITS, ...OPTIMIZER_UNITS],
@@ -62,4 +62,17 @@ it("the golden reads each column once before the row loop and keeps chunk.count"
 it("the bench fixture starts with the generated header", () => {
   const first = readFileSync(goldenPath, "utf8").split("\n")[0] ?? "";
   expect(first).toMatch(/^(\/\/|#|<!--)\s*@generated\b/);
+});
+
+it("the hoist-calls golden is in sync", async () => {
+  const [source, target] = ["source", "optimized"].map((part) =>
+    sourcePath.replace("system-iteration.source", `hoist-calls.${part}`),
+  );
+  expect(source !== undefined && existsSync(source), "the source fixture exists").toBe(true);
+  if (source === undefined || target === undefined) return;
+  const header = GENERATED_HEADER.replace("system-iteration", "hoist-calls");
+  const golden = `${header}${await optimizedSource(source)}`;
+  if (process.env["GWEN_UPDATE_GOLDEN"] === "1") writeFileSync(target, golden);
+  expect(existsSync(target), "the golden fixture is committed").toBe(true);
+  expect(readFileSync(target, "utf8")).toBe(golden);
 });

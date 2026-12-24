@@ -1,0 +1,122 @@
+/**
+ * gwen#1739: a hoisted row loop with calls writes what the loop as written writes, also when a
+ * call spawns, destroys or grows the memory in the middle of the loop.
+ * The fixtures load through `import()` after an existence assertion, as in `p69`.
+ */
+
+import { existsSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { expect, it } from "vitest";
+
+import type * as Effects from "../../bench/fixtures/hoist-calls.effects";
+import type * as Source from "../../bench/fixtures/hoist-calls.source";
+import type * as Components from "../../bench/fixtures/system-iteration.components";
+import type { EntityId } from "../../src/types/entity.js";
+import { createRealEngine } from "./harness.js";
+
+const ROWS = 12;
+
+async function load<T>(name: string): Promise<T> {
+  const file = fileURLToPath(new URL(`../../bench/fixtures/${name}.ts`, import.meta.url));
+  expect(existsSync(file), `the committed ${name} fixture exists`).toBe(true);
+  return import(/* @vite-ignore */ pathToFileURL(file).href);
+}
+
+type Channel = "hit" | "strike" | "tap";
+
+interface World {
+  spawn(row: number): void;
+  destroy(row: number): void;
+  grow(row: number): void;
+}
+
+/** One frame of `fixture`, with `act` run by the calls of one channel. */
+async function frame(fixture: string, channel: Channel, act: (world: World, row: number) => void) {
+  const { cadence } = await load<typeof Effects>("hoist-calls.effects");
+  const { Striker } = await load<typeof Source>(fixture);
+  const { Position, Velocity } = await load<typeof Components>("system-iteration.components");
+  const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+  const { onStrike, onTap } = cadence;
+  try {
+    const { engine } = handle;
+    const add = (x: number, vy: number): EntityId => {
+      const id = engine.createEntity();
+      engine.addComponent(id, Position, { x, y: 0 });
+      engine.addComponent(id, Velocity, { vx: 0, vy });
+      return id;
+    };
+    const ids = Array.from({ length: ROWS }, (_, row) => add(row, 100 + row));
+    const events: string[] = [];
+    const grown: number[] = [];
+    const world: World = {
+      spawn: (row) => void add(ROWS + row, 0),
+      destroy: (row) => {
+        const next = ids[row + 1];
+        if (next !== undefined) engine.destroyEntity(next);
+      },
+      grow: (row) => {
+        const memory = engine.memory.linearMemory();
+        const before = memory?.buffer;
+        memory?.grow(1);
+        if (memory?.buffer !== before) grown.push(row);
+      },
+    };
+    const on = (from: Channel, row: number): void => {
+      events.push(`${from} ${row}`);
+      if (from === channel) act(world, row);
+    };
+    engine.hooks.hook("hoist:hit", (row) => on("hit", row));
+    cadence.onStrike = (row) => on("strike", row);
+    cadence.onTap = (row) => on("tap", row);
+    await engine.use(Striker());
+    await handle.advance(1, 1 / 60);
+    const columns = ids.map((id) => {
+      const position = engine.getComponent(id, Position);
+      return position === undefined ? "gone" : [position.x, position.y];
+    });
+    let rows = 0;
+    for (const chunk of engine.createQuery([Position, Velocity])) rows += chunk.count;
+    return { columns, events, grown, rows };
+  } finally {
+    Object.assign(cadence, { onStrike, onTap });
+    await handle.dispose();
+  }
+}
+
+/** `[x, y]` of each first row: `x` is the row id and `y = vy + 1`. */
+const COLUMNS = Array.from({ length: ROWS }, (_, row) => [row, 101 + row]);
+const EVENTS = [1, 5, 9].flatMap((row) => [`hit ${row}`, `strike ${row + 1}`, `tap ${row + 2}`]);
+
+/** The loop as written and the generated one give `expected`. */
+async function both(
+  channel: Channel,
+  act: (world: World, row: number) => void,
+  expected: { columns?: unknown[]; grown?: number[]; rows?: number },
+): Promise<void> {
+  const generated = await frame("hoist-calls.optimized", channel, act);
+  const written = await frame("hoist-calls.source", channel, act);
+  const wanted = { columns: COLUMNS, events: EVENTS, grown: [], rows: ROWS, ...expected };
+  expect(written, "as written").toEqual(wanted);
+  expect(generated, "generated").toEqual(wanted);
+}
+
+it("a listener spawns", async () => {
+  await both("hit", (world, row) => world.spawn(row), { rows: ROWS + 3 });
+});
+
+it("a listener destroys", async () => {
+  const columns = COLUMNS.map((value, row) => (row % 4 === 2 ? "gone" : value));
+  await both("hit", (world, row) => world.destroy(row), { columns, rows: ROWS - 3 });
+});
+
+it("a listener grows memory", async () => {
+  await both("hit", (world, row) => world.grow(row), { grown: [1, 5, 9] });
+});
+
+it("an import grows memory", async () => {
+  await both("strike", (world, row) => world.grow(row), { grown: [2, 6, 10] });
+});
+
+it("a method grows memory", async () => {
+  await both("tap", (world, row) => world.grow(row), { grown: [3, 7, 11] });
+});
