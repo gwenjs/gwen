@@ -5,12 +5,11 @@
 
 import type { GwenPluginEngine, SpawnPlace } from "@gwenjs/schema";
 
-import type { ScopeEngine } from "../../../context/scope";
 import type { EntityId } from "../../../engine/engine-api";
 import { _spawningPool, actorTablesFor, type SelfRelease } from "../actor-context";
 import { spawnFromHandle } from "../spawn-tuple";
 import type { ActorDefinition } from "../types";
-import type { createReleaseCallbacks, ReleaseFailure } from "./release-callbacks";
+import type { ReleaseFailure } from "./release-callbacks";
 import type { DeferredReleaseQueue } from "./release-queue";
 
 /** The `release(id)` of one pool on one engine, built once by `defineActorPool()`. */
@@ -47,7 +46,10 @@ export function createReleaseRequest(
   }
 
   /** Ends each actor that asked and still waits, each in its own `try`: no flush will come. */
-  function remove(engine: ScopeEngine | null, log: ReturnType<typeof createReleaseCallbacks>[2]) {
+  function remove<E extends Pick<GwenPluginEngine, "destroyEntity">>(
+    engine: E | null,
+    log: (engine: E, id: EntityId, message: string, error: unknown) => void,
+  ) {
     installed = undefined;
     let failure: ReleaseFailure | undefined;
     for (const id of queue.reset()) {
