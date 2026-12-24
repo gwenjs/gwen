@@ -3,7 +3,8 @@
  * its factory on. Either is applied at the end of the frame.
  */
 
-import type { ScopeEngine } from "../../../context/scope";
+import type { GwenPluginEngine } from "@gwenjs/schema";
+
 import type { EntityId } from "../../../engine/engine-api";
 import { actorTablesFor } from "../actor-context";
 import type { DeferredReleaseQueue } from "./release-queue";
@@ -12,7 +13,7 @@ import type { DeferredReleaseQueue } from "./release-queue";
 export function createReleaseRequest(
   queue: DeferredReleaseQueue,
   isActive: (id: EntityId) => boolean,
-  engineOf: () => ScopeEngine | null,
+  engineOf: () => GwenPluginEngine | null,
 ): (id: EntityId) => void {
   // An actor that is not active yet is starting, unless a pool paused its scope: a sleeping one is
   // paused, and a dead one has left the tables. One that is not of this pool is queued too: the
