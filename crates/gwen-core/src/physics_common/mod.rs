@@ -3,6 +3,7 @@
 //! The light build does not compile this module.
 
 pub mod body;
+pub mod body_record;
 pub mod bulk;
 pub mod events;
 pub mod groups;

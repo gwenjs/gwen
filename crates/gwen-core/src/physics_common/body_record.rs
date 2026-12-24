@@ -1,5 +1,5 @@
-//! Layout of the 2D build buffer: 32 bit words, floats as bits; a body, then its colliders.
-//! A build writes each raw body handle back in its `BODY_SLOT` word: write it again to reuse.
+//! Layout of the build buffers: 32 bit words, floats as bits; a body, then its colliders.
+//! These are the 2D words and sizes; `physics3d::body_record` adds its words after them.
 
 pub const BODY_WORDS: usize = 13;
 pub const BODY_SLOT: usize = 0;

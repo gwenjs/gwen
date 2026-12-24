@@ -16,6 +16,7 @@ pub const RAPIER_VERSION: (u16, u16) = (0, 36);
 
 #[macro_use]
 mod debug_warn;
+pub mod body_record;
 pub mod components;
 pub mod error;
 pub mod events;
@@ -26,8 +27,8 @@ pub use components::{
     BodyOptions3D, BodyType, ColliderOptions3D, CollisionGroups, PhysicsMaterial, QualityPreset,
 };
 pub use error::{
-    BvhLoadReason, InvalidColliderReason, InvalidCompoundReason, InvalidJointReason,
-    InvalidShapeReason, PathRequestReject, Physics3DError,
+    BodyRecordReject, BvhLoadReason, InvalidColliderReason, InvalidCompoundReason,
+    InvalidJointReason, InvalidShapeReason, PathRequestReject, Physics3DError,
 };
 pub use events::{
     get_collision_event_count_3d, get_collision_events_ptr_3d, PhysicsCollisionEvent3D,

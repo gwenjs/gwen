@@ -9,7 +9,6 @@
 //!
 //! This module is only active when the `physics2d` feature is enabled.
 
-pub mod body_record;
 pub mod components;
 pub mod error;
 pub mod events;
@@ -17,6 +16,9 @@ pub mod pathfinding;
 pub mod pose;
 pub mod world;
 
+/// The 2D build buffer. A build writes each raw body handle back in its `BODY_SLOT` word:
+/// write it again to reuse.
+pub use crate::physics_common::body_record;
 pub use components::*;
 pub use error::{BodyRecordReject, InvalidColliderReason, PathRequestReject, Physics2DError};
 pub use events::*;

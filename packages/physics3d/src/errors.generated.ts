@@ -38,6 +38,8 @@ export const Physics3DErrorCodes = {
   BODY_ALREADY_EXISTS: "PHYSICS3D:BODY_ALREADY_EXISTS",
   /** Body kind is not 0, 1, or 2. */
   INVALID_BODY_KIND: "PHYSICS3D:INVALID_BODY_KIND",
+  /** A record of a body build buffer was refused. The message gives the index of the body record and the reason. */
+  INVALID_BODY_RECORD: "PHYSICS3D:INVALID_BODY_RECORD",
   /** Parallel slices of a bulk call differ in length. */
   BUFFER_LENGTH_MISMATCH: "PHYSICS3D:BUFFER_LENGTH_MISMATCH",
   /** No collider is registered for that slot and id. */
@@ -72,4 +74,4 @@ export const Physics3DErrorCodes = {
   BVH_PREBAKE_FAILED: "PHYSICS3D:BVH_PREBAKE_FAILED",
 } as const;
 
-export const ENGINE_CODES = [Physics3DErrorCodes.INVALID_COMPOUND, Physics3DErrorCodes.BVH_LOAD_FAILED, Physics3DErrorCodes.NOT_INITIALIZED, Physics3DErrorCodes.INVALID_MESH_BUFFER, Physics3DErrorCodes.BODY_NOT_FOUND, Physics3DErrorCodes.BODY_ALREADY_EXISTS, Physics3DErrorCodes.INVALID_BODY_KIND, Physics3DErrorCodes.BUFFER_LENGTH_MISMATCH, Physics3DErrorCodes.COLLIDER_NOT_FOUND, Physics3DErrorCodes.COLLIDER_ALREADY_EXISTS, Physics3DErrorCodes.INVALID_SHAPE, Physics3DErrorCodes.JOINT_NOT_FOUND, Physics3DErrorCodes.CHARACTER_CONTROLLER_NOT_FOUND, Physics3DErrorCodes.CHARACTER_CONTROLLER_LIMIT_REACHED, Physics3DErrorCodes.NAVGRID_NOT_INITIALIZED, Physics3DErrorCodes.INVALID_NAVGRID, Physics3DErrorCodes.INVALID_PATH_REQUEST, Physics3DErrorCodes.INVALID_COLLIDER, Physics3DErrorCodes.INVALID_JOINT, Physics3DErrorCodes.INVALID_QUERY, Physics3DErrorCodes.INVALID_STEP_DELTA] as const;
+export const ENGINE_CODES = [Physics3DErrorCodes.INVALID_COMPOUND, Physics3DErrorCodes.BVH_LOAD_FAILED, Physics3DErrorCodes.NOT_INITIALIZED, Physics3DErrorCodes.INVALID_MESH_BUFFER, Physics3DErrorCodes.BODY_NOT_FOUND, Physics3DErrorCodes.BODY_ALREADY_EXISTS, Physics3DErrorCodes.INVALID_BODY_KIND, Physics3DErrorCodes.INVALID_BODY_RECORD, Physics3DErrorCodes.BUFFER_LENGTH_MISMATCH, Physics3DErrorCodes.COLLIDER_NOT_FOUND, Physics3DErrorCodes.COLLIDER_ALREADY_EXISTS, Physics3DErrorCodes.INVALID_SHAPE, Physics3DErrorCodes.JOINT_NOT_FOUND, Physics3DErrorCodes.CHARACTER_CONTROLLER_NOT_FOUND, Physics3DErrorCodes.CHARACTER_CONTROLLER_LIMIT_REACHED, Physics3DErrorCodes.NAVGRID_NOT_INITIALIZED, Physics3DErrorCodes.INVALID_NAVGRID, Physics3DErrorCodes.INVALID_PATH_REQUEST, Physics3DErrorCodes.INVALID_COLLIDER, Physics3DErrorCodes.INVALID_JOINT, Physics3DErrorCodes.INVALID_QUERY, Physics3DErrorCodes.INVALID_STEP_DELTA] as const;

@@ -644,6 +644,10 @@ Cause. Ce slot a déjà un corps rigide. Fix. Retirez-le avant d'en ajouter un.
 
 Cause. Le type de corps n'est pas 0, 1 ou 2. Fix. Utilisez fixe, dynamique ou cinématique.
 
+### PHYSICS3D:INVALID_BODY_RECORD {#physics3d-invalid-body-record}
+
+Cause. Un enregistrement d'un tampon de construction de corps a été refusé. Le message donne l'indice de l'enregistrement de corps et la raison. Fix. Corrigez cet enregistrement, puis vérifiez le tampon à nouveau.
+
 ### PHYSICS3D:BUFFER_LENGTH_MISMATCH {#physics3d-buffer-length-mismatch}
 
 Cause. Des tranches d'un appel groupé n'ont pas la même longueur. Fix. Passez des tampons égaux.
