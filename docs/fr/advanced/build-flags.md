@@ -44,7 +44,7 @@ Un nom inconnu donne `APP:CONFIG_INVALID`. Deux modules en désaccord sur un bui
 
 Les coûts sont des octets gzip. Les lignes `scenePreload`, `sceneHistory` et `hiddenHold` sont mesurées sur l'exemple `hello-light`. Les lignes `sceneStack`, `sceneKeepAlive` et `sceneGuards` sont mesurées sur la fixture `scene-lean` : le build avec tous les flags actifs moins le build avec ce flag désactivé. La ligne `prefabInit` est mesurée de la même façon sur une scène qui spawne un acteur avec `useActor` : le build avec `features: { prefabInit: true }` moins le build par défaut. La ligne `physics3dMeshWorker`, un flag du module physics3d, est mesurée sur l'exemple `hello-3d`. La ligne `actorWithoutPrefab` est mesurée sur l'exemple `hello-3d` avec son seul acteur écrit sans prefab. Un flag sans nombre n'a pas de coût mesuré à citer.
 
-Quand `physics3dMeshWorker` est désactivé, aucun worker ne construit les gros maillages : un maillage de 500 triangles ou plus reçu par le service de physique est construit tout de suite sur le thread principal, comme un petit, et un `.bin` pré-calculé se charge toujours.
+Quand `physics3dMeshWorker` est désactivé, aucun worker ne construit les gros maillages : un maillage de 500 triangles ou plus reçu par le service de physique est construit tout de suite sur le thread principal, comme un petit, et un `.bin` pré-calculé se charge toujours. Un jeu qui importe `preloadMeshCollider` garde le fichier du worker.
 
 Il n'y a pas de flag de scope. Le chemin léger d'un jeu à une seule scène est le build avec `sceneNavigation` désactivé.
 
