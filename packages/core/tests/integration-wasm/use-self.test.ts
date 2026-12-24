@@ -1,6 +1,6 @@
 /** On real wasm, `useSelf()` ends its own actor, and a pooled child taken back leaves its parent. */
 import { describe, expect, it } from "vitest";
-import type { GwenLogEntry } from "@gwenjs/schema";
+import type { AutoImport, GwenKit, GwenLogEntry } from "@gwenjs/schema";
 
 import { defineComponent, Types } from "../../src/schema";
 import type { EntityId } from "../../src/engine/engine-api";
@@ -24,6 +24,9 @@ import {
 } from "../../src/actor/index";
 import type { ChildrenHandle } from "../../src/actor/index";
 import type { ActorSelf } from "../../src/actor/runtime/use-self";
+import actorModule from "../../src/actor/module.js";
+import { startScenes } from "../../src/bootstrap";
+import { defineScene, onEnter } from "../../src/scene-entry";
 import { createRealEngine, type RealEngineHandle } from "./harness.js";
 
 const STEP = 1 / 60;
@@ -39,11 +42,11 @@ function hasUseSelf(value: unknown): value is { useSelf: () => ActorSelf } {
   return "useSelf" in value && typeof value.useSelf === "function";
 }
 
-/** `useSelf`, loaded by a path the compiler does not follow: a missing module fails the assertion. */
+/** `useSelf` of the public entry, by a path the compiler does not follow: a missing export fails. */
 async function loadUseSelf(): Promise<() => ActorSelf> {
-  const path: string = "../../src/actor/runtime/use-self.js";
+  const path: string = "../../src/actor/index.js";
   const loaded: unknown = await import(/* @vite-ignore */ path).catch(() => undefined);
-  expect(hasUseSelf(loaded), "use-self.ts exports useSelf()").toBe(true);
+  expect(hasUseSelf(loaded), "the actor entry exports useSelf()").toBe(true);
   if (!hasUseSelf(loaded)) throw new Error("no useSelf()");
   return loaded.useSelf;
 }
@@ -807,4 +810,50 @@ describe("useSelf in a pool", () => {
       const unpooled = wasmCalls(handle, () => release(plain));
       expect([pooled, unpooled.length > 0, counts()]).toEqual([[], true, [0, 1]]);
     }));
+});
+
+const isKit = (value: object): value is GwenKit => "options" in value;
+
+it("exported, auto-imported", async () => {
+  await loadUseSelf();
+  const rows: AutoImport[] = [];
+  const kit = { options: {}, addAutoImports: (added: AutoImport[]) => rows.push(...added) };
+  if (!isKit(kit)) return expect.fail("no kit");
+  await actorModule.setup({}, kit);
+  expect(rows.filter((row) => row.name === "useSelf")).toEqual([
+    { name: "useSelf", from: "@gwenjs/core/actor" },
+  ]);
+});
+
+it("bullets outlive the shooter", async () => {
+  const useSelf = await loadUseSelf();
+  await withEngine(async ({ engine }) => {
+    const shooters: EntityId[] = [];
+    const bullets: EntityId[] = [];
+    const Bullet = defineActor("shot", prefab, () => {});
+    const Bullets = defineActorPool(Bullet, { size: 2 });
+    const Shooter = defineActor("shooter", prefab, () => {
+      const pool = useActorPool(Bullets);
+      const self = useSelf();
+      shooters.push(self.id);
+      onUpdate(() => {
+        bullets.push(pool.acquire());
+        self.release();
+      });
+    });
+    const Range = defineScene("range", () => {
+      useActorPool(Bullets);
+      const shooter = useActor(Shooter);
+      onEnter(() => void shooter.spawn());
+    });
+    await startScenes(engine, (registry) => registry.register(Range), "range");
+    await engine.advance(STEP);
+    await engine.advance(STEP);
+    const { active } = engine.run(() => useActorPool(Bullets)).stats();
+    expect([
+      shooters.map((id) => engine.isAlive(id)),
+      bullets.map((id) => engine.isAlive(id)),
+      active,
+    ]).toEqual([[false], [true], 1]);
+  });
 });
