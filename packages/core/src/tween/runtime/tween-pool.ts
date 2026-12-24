@@ -100,6 +100,8 @@ export class TweenSlot implements TweenHandle<TweenableValue> {
   // ─ Runtime state ────────────────────────────────────────────────────────
   private _value: TweenableValue = 0;
   private _playing: boolean = false;
+  /** Claimed since the last tick began: a slot reused inside a tick waits for the next one. */
+  declare _new: boolean;
   private _elapsed: number = 0;
   private _completeCbs: Array<() => void> = [];
   private _valueType: ValueType = "number";
@@ -243,12 +245,6 @@ export class TweenSlot implements TweenHandle<TweenableValue> {
 
     // Handle cycle completion
     if (cycleComplete) {
-      // Fire complete callbacks
-      for (let i = 0; i < this._completeCbs.length; i++) {
-        const cb = this._completeCbs[i];
-        if (cb !== undefined) cb();
-      }
-
       if (this._loop) {
         // For looping: restart from beginning, toggle direction if yoyo enabled
         this._elapsed -= this._duration;
@@ -271,6 +267,12 @@ export class TweenSlot implements TweenHandle<TweenableValue> {
         this._playing = false;
         this._elapsed = this._duration;
       }
+
+      // Fired last: a callback that calls play() or reset() keeps what it set.
+      for (let i = 0; i < this._completeCbs.length; i++) {
+        const cb = this._completeCbs[i];
+        if (cb !== undefined) cb();
+      }
     }
   }
 
@@ -282,8 +284,9 @@ export class TweenSlot implements TweenHandle<TweenableValue> {
    *
    * @internal
    */
-  _configure(options: TweenOptions<TweenableValue>): void {
-    this._gate = null;
+  _configure(options: TweenOptions<TweenableValue>, gate: TweenGate | null): void {
+    this._gate = gate;
+    this._new = true;
     this._duration = options.duration;
     this._loop = options.loop ?? false;
     this._yoyo = options.yoyo ?? false;
@@ -421,8 +424,8 @@ export class TweenPool {
   private _active: Set<TweenSlot> = new Set();
   /** Slot objects keyed by themselves, so release can accept a retyped handle. */
   private readonly _known = new Map<object, TweenSlot>();
-  /** Pre-allocated buffer for zero-alloc tick iteration. @since 1.0.0 */
-  private _tickBuffer: TweenSlot[];
+  /** Reused by every tick, and never replaced: a tick may still be reading it when the pool grows. */
+  private readonly _tickBuffer: TweenSlot[] = [];
   /** Resolved growth policy for this pool instance. @internal */
   private readonly _policy: ResolvedTweenPoolPolicy;
   /** Optional structured logger for capacity warnings. @internal */
@@ -459,9 +462,6 @@ export class TweenPool {
       this._available.push(slot);
       this._known.set(slot, slot);
     }
-
-    // Pre-allocate tick buffer for zero-alloc iteration
-    this._tickBuffer = Array.from({ length: size }) as TweenSlot[]; // boundary: the buffer holds no slot until tick() fills it
   }
 
   /**
@@ -525,8 +525,7 @@ export class TweenPool {
     }
 
     const slot = popUnchecked(this._available);
-    slot._configure(options);
-    slot._gate = gate;
+    slot._configure(options, gate);
     this._active.add(slot);
 
     // Emit a debug warning when approaching capacity (warnAt threshold)
@@ -573,9 +572,8 @@ export class TweenPool {
    * ```
    * newSize = Math.min(Math.ceil(currentSize * growthFactor), maxSize)
    * ```
-   * New slots are appended to `_slots` and `_available`. The `_tickBuffer`
-   * is resized to match. If `newSize === currentSize` (already at `maxSize`)
-   * this is a no-op.
+   * New slots are appended to `_slots` and `_available`. If
+   * `newSize === currentSize` (already at `maxSize`) this is a no-op.
    *
    * @internal
    */
@@ -585,22 +583,18 @@ export class TweenPool {
       Math.ceil(currentSize * this._policy.growthFactor),
       this._policy.maxSize,
     );
-    const addCount = newSize - currentSize;
 
-    if (addCount <= 0) {
+    if (newSize <= currentSize) {
       // Already at maxSize — cannot grow further
       return;
     }
 
-    for (let i = 0; i < addCount; i++) {
+    for (let i = currentSize; i < newSize; i++) {
       const slot = new TweenSlot();
       this._slots.push(slot);
       this._available.push(slot);
       this._known.set(slot, slot);
     }
-
-    // Resize tick buffer to cover the new capacity
-    this._tickBuffer = Array.from({ length: newSize }) as TweenSlot[]; // boundary: the buffer holds no slot until tick() fills it
 
     this._logger?.warn("[TweenPool] Pool exhausted, growing …", {
       from: currentSize,
@@ -628,10 +622,12 @@ export class TweenPool {
     // corrupting Set iteration.
     let count = 0;
     for (const slot of this._active) {
+      slot._new = false;
       this._tickBuffer[count++] = slot;
     }
     for (let i = 0; i < count; i++) {
       const slot = uncheckedAt(this._tickBuffer, i);
+      if (slot._new) continue;
       const gate = slot._gate;
       if (gate === null) slot.tick(dt);
       else if (!gate.paused) slot.tick(gate.realTime ? unscaled : dt);

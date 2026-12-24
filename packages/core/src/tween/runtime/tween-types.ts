@@ -198,8 +198,8 @@ export interface TweenHandle<T extends TweenableValue> {
 // ── Sequence ─────────────────────────────────────────────────────────────────
 
 /**
- * A single step in a tween sequence.
- * Either a tween animation or a wait delay.
+ * A single step in a sequence: a tween animation, a wait delay, or a function, called with no
+ * argument. What the function returns is ignored.
  *
  * @since 1.0.0
  *
@@ -212,6 +212,7 @@ export interface TweenHandle<T extends TweenableValue> {
  * };
  *
  * const step2: SequenceStep = { wait: 1.5 };
+ * const step3: SequenceStep = () => fire();
  * ```
  */
 export type SequenceStep =
@@ -224,14 +225,15 @@ export type SequenceStep =
       to: TweenableValue;
     }
   | {
-      /** Wait duration in seconds. */
+      /** Wait duration in seconds. `0` or less waits for the next update. */
       wait: number;
-    };
+    }
+  | (() => void);
 
 /**
  * Runtime handle for a sequence of tweens and delays.
  *
- * A sequence plays multiple tweens in order, with optional delays between them.
+ * A sequence runs tweens, delays and functions in order. Nothing starts before `play()`.
  *
  * @since 1.0.0
  *
@@ -249,24 +251,21 @@ export type SequenceStep =
  */
 export interface SequenceHandle {
   /**
-   * Start playing the sequence from the beginning.
-   * Starts the first step if one exists.
+   * Start the sequence at its first step. `play()` restarts it when it already runs.
    *
    * @since 1.0.0
    */
   play(): void;
 
   /**
-   * Pause the sequence at its current step.
-   * Can be resumed with {@link play} to continue from the current position.
+   * Stop at the current step. There is no resume: {@link play} restarts from the first step.
    *
    * @since 1.0.0
    */
   pause(): void;
 
   /**
-   * Reset the sequence to the beginning.
-   * Does not start playing — must call {@link play} to resume.
+   * Stop the sequence and go back to the first step. Call {@link play} to start again.
    *
    * @since 1.0.0
    */

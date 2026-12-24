@@ -19,8 +19,7 @@ import type { SequenceHandle, SequenceStep, TweenHandle } from "./tween-types";
 // ── useSequence ────────────────────────────────────────────────────────────
 
 /**
- * Creates a {@link SequenceHandle} that plays a series of tween animations
- * and/or timed waits in order.
+ * Creates a {@link SequenceHandle} that runs tween animations, timed waits and functions in order.
  *
  * Must be called inside an active engine context (inside `defineSystem()`,
  * `defineActor()`, or `engine.run()`) because it allocates tween slots from
@@ -29,16 +28,20 @@ import type { SequenceHandle, SequenceStep, TweenHandle } from "./tween-types";
  * **Step types:**
  * - `{ tween, from, to }` — plays an existing {@link TweenHandle} from `from`
  *   to `to` and advances to the next step when the tween completes.
- * - `{ wait }` — pauses the sequence for `wait` seconds using a freshly
- *   claimed pool slot that is released immediately after it completes.
+ * - `{ wait }` — waits `wait` seconds in a freshly claimed pool slot that is released
+ *   immediately after it completes. `{ wait: 0 }` waits for the next update.
+ * - a function, called with no argument. What it returns is ignored.
  *
  * **Notes:**
  * - **Calling `sequence.play()` internally calls `tween.play()` on each step,
  *   which clears any previously registered `onComplete` callbacks on the tween
  *   handle.** Register `onComplete` on the sequence itself (via
  *   `sequence.onComplete()`), not on individual tween handles.
- * - Calling `play()` while the sequence is already running restarts it from
- *   step 0.
+ * - Nothing starts before `play()`. `play()` restarts from step 0, `pause()` and `reset()`
+ *   stop: there is no resume.
+ * - A step may call `play()`, `pause()` or `reset()` on its own sequence. A `play()` with no
+ *   wait or tween before it runs on the next update.
+ * - A step that throws stops the sequence.
  * - Each `{ wait }` step claims one pool slot for its duration and releases it
  *   when complete, so no slots are held between steps.
  * - A sequence made in an actor factory ends with its actor: `play()` then does nothing. It is
@@ -79,8 +82,11 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
   /** Index of the step currently running or about to run next. */
   let _currentStep = 0;
 
-  /** Whether the sequence is actively progressing through steps. */
-  let _playing = false;
+  /** Moves on at each stop and each finished tween step: what was started before does nothing. */
+  let _turn = 0;
+
+  /** `true` while steps run that no game time separates from their `play()`. */
+  let _instant = false;
 
   /** `true` once the actor that made the sequence has ended. */
   let _ended = false;
@@ -93,6 +99,20 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
 
   // ── Step runner ─────────────────────────────────────────────────────────────
 
+  /** Run from `index`, as `play()` or a finished step asks. A step that throws stops the run. */
+  function _run(index: number): void {
+    const outer = _instant;
+    _instant = index === 0;
+    try {
+      _runStep(index);
+    } catch (error) {
+      handle.pause();
+      throw error;
+    } finally {
+      _instant = outer;
+    }
+  }
+
   /**
    * Execute the step at `index`.
    *
@@ -104,12 +124,11 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
    * For `{ wait }` steps a temporary pool slot is claimed just-in-time and
    * released as soon as the wait completes, keeping pool pressure minimal.
    *
-   * @param index - Zero-based index of the step to run.
+   * @param index - Zero-based index of the step to run, `-1` for a restart left to the next update.
    */
   function _runStep(index: number): void {
     // All steps have finished.
     if (index >= steps.length) {
-      _playing = false;
       for (let i = 0; i < _completeCbs.length; i++) {
         uncheckedAt(_completeCbs, i)();
       }
@@ -117,16 +136,22 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
     }
 
     _currentStep = index;
-    const step = uncheckedAt(steps, index);
+    const step: SequenceStep = index < 0 ? { wait: 0 } : uncheckedAt(steps, index);
+    const turn = _turn;
 
-    if ("wait" in step) {
+    if (typeof step === "function") {
+      step();
+      // The function may have stopped or restarted the sequence.
+      if (turn === _turn) _runStep(index + 1);
+    } else if ("wait" in step) {
       // ── Wait step ────────────────────────────────────────────────────────────
       //
       // Claim a temporary number tween for the wait duration (0 → 1).
       // Store the slot on the instance so pause()/reset() can access it.
       // The slot is released immediately after completion so it returns to
       // the pool without occupying a slot between steps.
-      const waitDuration = step.wait;
+      // A wait of 0 ends on the next update, and not on a held one, whose `dt` is 0.
+      const waitDuration = Math.max(step.wait, Number.MIN_VALUE);
       // Policy is 'grow' (default) or 'throw' in typical engine usage.
       // Under 'drop' policy with an exhausted pool, claim() returns null and the
       // sequence throws CORE:TWEEN_POOL_EXHAUSTED — callers must not use 'drop' policy with useSequence.
@@ -146,18 +171,16 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
       waitSlot.onComplete(() => {
         manager.release(waitSlot);
         _activeWaitSlot = null;
-        // Guard: only advance if the sequence is still playing (not paused/reset).
-        if (_playing) {
-          _runStep(index + 1);
-        }
+        _run(index + 1);
       });
     } else {
       // ── Tween step ───────────────────────────────────────────────────────────
       step.tween.play({ from: step.from, to: step.to });
       step.tween.onComplete(() => {
-        if (_playing) {
-          _runStep(index + 1);
-        }
+        // Stopped, or a `loop` or `yoyo` tween that completes again: move on once.
+        if (turn !== _turn) return;
+        _turn++;
+        _run(index + 1);
       });
     }
   }
@@ -174,50 +197,45 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
      */
     play(): void {
       if (_ended) return;
-      _playing = true;
-      _currentStep = 0;
-      _runStep(0);
+      // A restart that took no time waits for the next update: no recursion.
+      const later = _instant;
+      handle.pause();
+      _run(later ? -1 : 0);
     },
 
     /**
-     * Pause the currently executing tween or wait step.
+     * Stop at the current step. There is no resume.
      *
-     * Sets `_playing` to `false` so in-flight completion callbacks will not
-     * advance to the next step. The active tween step (if any) is also paused
-     * on its handle. If a wait step is active, it is paused as well.
+     * The active tween step (if any) is paused on its handle, and the slot of an
+     * active wait step goes back to the pool.
      *
      * @since 1.0.0
      */
     pause(): void {
-      _playing = false;
+      _turn++;
       const step = steps[_currentStep];
       if (step !== undefined && "tween" in step) {
         step.tween.pause();
       }
       if (_activeWaitSlot) {
-        _activeWaitSlot.pause();
+        manager.release(_activeWaitSlot);
+        _activeWaitSlot = null;
       }
     },
 
     /**
      * Reset the sequence to step 0 without starting playback.
      *
-     * Also resets the active tween step (if any) back to its initial state.
-     * If a wait step is active, it is paused and its slot is released back to
-     * the pool.
+     * Stops as `pause()` does, and resets the active tween step (if any) back to
+     * its initial state.
      *
      * @since 1.0.0
      */
     reset(): void {
-      _playing = false;
+      handle.pause();
       const step = steps[_currentStep];
       if (step !== undefined && "tween" in step) {
         step.tween.reset();
-      }
-      if (_activeWaitSlot) {
-        _activeWaitSlot.pause();
-        manager.release(_activeWaitSlot);
-        _activeWaitSlot = null;
       }
       _currentStep = 0;
     },
