@@ -400,6 +400,30 @@ The `screenService` host. `devicePixelRatio` is `1` before any `setContainerSize
 | `devicePixelRatio` | `1` before `setContainerSize`, then the last `dpr` argument. |
 | `setContainerSize(width, height, dpr?)` | Updates the container size. `dpr` is optional. |
 
+## Save storage
+
+### `indexedDbStorage()`
+
+Returns a [`SaveStorage`](/api/schema#savestorage) that keeps one text per slot in the browser's IndexedDB. A plugin provides it as the `saveStorage` service:
+
+```ts check
+import { definePlugin } from '@gwenjs/kit/plugin'
+import { indexedDbStorage } from '@gwenjs/renderer-core'
+
+export const SaveStoragePlugin = definePlugin({ provides: ['saveStorage'] }, () => ({
+  name: 'my-game:save-storage',
+  setup(engine) {
+    engine.provide('saveStorage', indexedDbStorage())
+  },
+}))
+```
+
+Making the storage opens nothing. Where `indexedDB` is missing (Node, a server render), every call rejects with the platform's `ReferenceError`.
+
+`write` resolves when the text is committed. A write that fails or is cut rejects and leaves the last text.
+
+Every game of one web origin shares the database. Two games on the same origin need two slot names.
+
 ## Camera and viewport
 
 > For a user-facing guide on declaring and managing viewports, see **[Viewports](/rendering/viewports)**.

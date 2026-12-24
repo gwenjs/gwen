@@ -356,6 +356,30 @@ vivent dans `getCameraStores(engine).matrices`.
 
 `RendererService` complet retourné par `defineRendererService`, avec une méthode `flush()` supplémentaire à appeler depuis le hook `onRender` du plugin.
 
+## Sauvegarde
+
+### `indexedDbStorage()`
+
+Renvoie un [`SaveStorage`](/fr/api/schema#savestorage) qui garde un texte par emplacement dans IndexedDB, la base du navigateur. Un plugin le fournit comme service `saveStorage` :
+
+```ts check
+import { definePlugin } from '@gwenjs/kit/plugin'
+import { indexedDbStorage } from '@gwenjs/renderer-core'
+
+export const SaveStoragePlugin = definePlugin({ provides: ['saveStorage'] }, () => ({
+  name: 'my-game:save-storage',
+  setup(engine) {
+    engine.provide('saveStorage', indexedDbStorage())
+  },
+}))
+```
+
+Créer le stockage n'ouvre rien. Sans `indexedDB` (Node, rendu serveur), chaque appel rejette avec la `ReferenceError` de la plateforme.
+
+`write` se résout quand le texte est validé. Une écriture qui échoue ou qui est coupée rejette et laisse le dernier texte.
+
+Tous les jeux d'une même origine web partagent la base. Deux jeux sur la même origine ont besoin de deux noms d'emplacement.
+
 ## Caméra et viewports
 
 > Pour un guide utilisateur sur la déclaration et la gestion des viewports, voir **[Viewports](/fr/rendering/viewports)**.

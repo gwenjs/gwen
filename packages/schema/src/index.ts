@@ -217,6 +217,10 @@ export type {
 
 export type { AssetKind, AssetRef, AssetValue, AssetValueMap, AssetsService } from "./assets";
 
+// ─── Save storage ────────────────────────────────────────────────────────────
+
+export type { SaveStorage } from "./save-storage";
+
 // ─── Transform 2D ────────────────────────────────────────────────────────────
 
 export { TRANSFORM_2D_SERVICE, TRANSFORM_3D_SERVICE } from "./transforms";

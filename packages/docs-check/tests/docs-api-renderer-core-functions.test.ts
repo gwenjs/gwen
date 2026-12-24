@@ -7,7 +7,7 @@ import { checkFences } from "../src/snippets.js";
 const EN_FILE = "docs/api/renderer-core.md";
 const FR_FILE = "docs/fr/api/renderer-core.md";
 const FILES = [EN_FILE, FR_FILE];
-const FENCES_PER_PAGE = 29;
+const FENCES_PER_PAGE = 30;
 /** Names that left the pages with `screenToRay` and `screenToWorld`: they are not exported. */
 const DROPPED = [
   "screenToWorld",
@@ -100,7 +100,7 @@ describe("guarded renderer-core pages", () => {
     expect(collectGuarded(PAGES).problems).toEqual([]);
   });
 
-  it("the renderer-core pages hold 29 check fences with equal EN and FR sequences", () => {
+  it("the renderer-core pages hold 30 check fences with equal EN and FR sequences", () => {
     const tags = (file: string): (Fence["tag"] | undefined)[] =>
       fencesOf(PAGES, file).map((fence) => fence.tag);
     for (const file of FILES) {
@@ -117,7 +117,7 @@ describe("guarded renderer-core pages", () => {
     expect(collectGuarded(PAGES).problems).toEqual([]);
   });
 
-  it("the 29 guarded renderer-core fences compile", () => {
+  it("the 30 guarded renderer-core fences compile", () => {
     for (const file of FILES) {
       expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
       expect(failuresOf(PAGES, file)).toEqual([]);

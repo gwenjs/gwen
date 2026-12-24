@@ -13,6 +13,7 @@ const ALLOW: Readonly<Record<string, string>> = {
   BrowserSizeProvider: "size provider factory, named after the provider",
   RenderHostPlugin: "plugin factory, named after the plugin",
   ScreenPlugin: "plugin factory, named after the plugin",
+  indexedDbStorage: "SaveStorage factory, named after the store it keeps texts in",
   StaticSizeProvider: "size provider factory, named after the provider",
   writeCameraViews: "takes the engine as its first argument, not a composable",
 };

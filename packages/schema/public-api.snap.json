@@ -192,6 +192,7 @@
       "RendererStatsCollector",
       "ReservedHookNamespace",
       "RuntimeSetter",
+      "SaveStorage",
       "SceneEnterInfo",
       "SceneExitInfo",
       "SceneGuard",
