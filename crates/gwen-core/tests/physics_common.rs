@@ -121,9 +121,9 @@ fn collision_event_u16_is_16_bytes_and_u32_is_20() -> Result<(), CoreError> {
         );
         assert_eq!(
             std::mem::offset_of!(PhysicsCollisionEvent3D, collider_b_id),
-            14
+            16
         );
-        assert_eq!(size_of::<PhysicsCollisionEvent3D>(), 16);
+        assert_eq!(size_of::<PhysicsCollisionEvent3D>(), 20);
     }
     Ok(())
 }

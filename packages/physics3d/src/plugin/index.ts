@@ -370,7 +370,7 @@ function makeAdapter(
   return {
     dim: "3d",
     api: service,
-    eventLayout: { stride: 16, idWidth: 2 },
+    eventLayout: { stride: 20, idWidth: 4, flagsAt: 8 },
     step(dt: number): void {
       if (!ctx.ready || !ctx.stepFn) return;
       ctx.stepFn(dt);

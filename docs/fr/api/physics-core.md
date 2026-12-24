@@ -40,9 +40,11 @@ Les codes passés à `onError` sont `LAYER_ERROR_CODES`. Ils n'ont pas de préfi
 
 `readCollisionEvents` remplit un pool fourni par l'appelant.
 
-Le pas de 16 octets est la disposition 3D : drapeaux `u32` à +8, identifiants `u16` à +12 et +14. `0xffff` signifie absent.
+Le pas de 16 octets : drapeaux `u32` à +8, identifiants `u16` à +12 et +14. `0xffff` signifie absent.
 
 Le pas de 20 octets est la disposition 2D en vigueur : identifiants `u32` à +8 et +12, drapeaux `u8` à +16. `0xffffffff` signifie absent.
+
+Le pas de 20 octets avec `flagsAt: 8` est la disposition 3D en vigueur : drapeaux `u32` à +8, identifiants `u32` à +12 et +16. `0xffffffff` signifie absent.
 
 Un compte de 0 n'écrit rien. Un compte au-delà du pool s'arrête au pool.
 

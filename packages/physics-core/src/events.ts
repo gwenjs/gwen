@@ -18,12 +18,13 @@ export interface InternalCollisionEvent {
  * Byte layout of one event. The adapter picks the row that matches its struct.
  * - `{ stride: 16, idWidth: 2 }`: flags `u32` at +8, collider ids `u16` at +12 and +14.
  * - `{ stride: 20, idWidth: 4 }`: collider ids `u32` at +8 and +12, flags `u8` at +16.
+ * - `{ stride: 20, idWidth: 4, flagsAt: 8 }`: flags `u32` at +8, collider ids `u32` at +12 and +16.
  *
  * An absent collider id is `0xffff` for `idWidth` 2 and `0xffffffff` for `idWidth` 4.
  */
 export type CollisionEventLayout =
   | { readonly stride: 16; readonly idWidth: 2 }
-  | { readonly stride: 20; readonly idWidth: 4 };
+  | { readonly stride: 20; readonly idWidth: 4; readonly flagsAt?: 8 };
 
 const ABSENT_U16 = 0xffff;
 const ABSENT_U32 = 0xffffffff;
@@ -48,9 +49,10 @@ function assignId(event: InternalCollisionEvent, side: "a" | "b", id: number | u
 /**
  * Fill `pool` from `view` and return how many events were written.
  *
- * Stride 16 is the 3D layout (flags `u32` at +8, ids `u16` at +12/+14).
+ * Stride 16 has flags `u32` at +8 and ids `u16` at +12/+14.
  * An id of `0xffff` is absent and the field is removed.
  * Stride 20 is the live 2D layout (ids `u32` at +8/+12, flags `u8` at +16).
+ * With `flagsAt: 8` it is the live 3D layout (flags `u32` at +8, ids `u32` at +12/+16).
  * An id of `0xffffffff` is absent and the field is removed.
  * `count` 0 writes nothing. A `count` past `pool.length` stops at the pool.
  */
@@ -62,22 +64,17 @@ export function readCollisionEvents(
 ): number {
   const stride = layout.stride;
   const idWidth = layout.idWidth;
+  const flagsFirst = layout.stride === 16 || layout.flagsAt === 8;
+  const idsAt = flagsFirst ? 12 : 8;
   for (let index = 0; index < count; index += 1) {
     const event = pool[index];
     if (event === undefined) return index;
     const base = index * stride;
-    const flags = stride === 16 ? view.getUint32(base + 8, true) : view.getUint8(base + 16);
-    if (stride === 16) {
-      event.slotA = view.getUint32(base, true);
-      event.slotB = view.getUint32(base + 4, true);
-      assignId(event, "a", readColliderId(view, base + 12, idWidth));
-      assignId(event, "b", readColliderId(view, base + 14, idWidth));
-    } else if (stride === 20) {
-      event.slotA = view.getUint32(base, true);
-      event.slotB = view.getUint32(base + 4, true);
-      assignId(event, "a", readColliderId(view, base + 8, idWidth));
-      assignId(event, "b", readColliderId(view, base + 12, idWidth));
-    }
+    const flags = flagsFirst ? view.getUint32(base + 8, true) : view.getUint8(base + 16);
+    event.slotA = view.getUint32(base, true);
+    event.slotB = view.getUint32(base + 4, true);
+    assignId(event, "a", readColliderId(view, base + idsAt, idWidth));
+    assignId(event, "b", readColliderId(view, base + idsAt + idWidth, idWidth));
     event.started = (flags & 1) === 1;
     if ((flags & 2) === 0) delete event.aRemoved;
     else event.aRemoved = true;

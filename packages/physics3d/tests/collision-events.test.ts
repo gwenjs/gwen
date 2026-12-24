@@ -69,9 +69,9 @@ afterEach(() => {
 /**
  * Build a mock WASM event ring buffer for the given events.
  *
- * Matches the Rust `PhysicsCollisionEvent3D` #[repr(C)] layout (16 bytes):
- * [entity_a u32][entity_b u32][flags u32][collider_a_id u16][collider_b_id u16]
- * Absent collider id sentinel: u16::MAX = 0xFFFF.
+ * Matches the Rust `PhysicsCollisionEvent3D` #[repr(C)] layout (20 bytes):
+ * [entity_a u32][entity_b u32][flags u32][collider_a_id u32][collider_b_id u32]
+ * Absent collider id sentinel: u32::MAX = 0xFFFFFFFF.
  */
 function buildEventBuffer(
   events: Array<{
@@ -82,7 +82,7 @@ function buildEventBuffer(
     started: boolean;
   }>,
 ): ArrayBuffer {
-  const EVENT_STRIDE = 16;
+  const EVENT_STRIDE = 20;
   const buf = new ArrayBuffer(events.length * EVENT_STRIDE);
   const view = new DataView(buf);
 
@@ -93,8 +93,8 @@ function buildEventBuffer(
     view.setUint32(offset, ev.slotA, true); // entity_a
     view.setUint32(offset + 4, ev.slotB, true); // entity_b
     view.setUint32(offset + 8, ev.started ? 1 : 0, true); // flags
-    view.setUint16(offset + 12, ev.colliderIdA ?? 0xffff, true); // collider_a_id
-    view.setUint16(offset + 14, ev.colliderIdB ?? 0xffff, true); // collider_b_id
+    view.setUint32(offset + 12, ev.colliderIdA ?? 0xffffffff, true); // collider_a_id
+    view.setUint32(offset + 16, ev.colliderIdB ?? 0xffffffff, true); // collider_b_id
   }
 
   return buf;
@@ -598,7 +598,7 @@ describe("Physics3D collision events — local mode", () => {
     // Checks the encoder and the shared decode, not the local frame (packages/physics3d/tests/fallback.test.ts:118, :184, :464).
     // The public collider path always stores a numeric id
     // (`packages/physics3d/src/plugin/collider-management.ts:387`).
-    // An absent id is what `encodeLocalEvents` writes as 0xffff
+    // An absent id is what `encodeLocalEvents` writes as 0xffffffff
     // (`packages/physics3d/src/plugin/event-staging.ts:61`). The shared update
     // then omits that sentinel (`packages/physics-core/src/events.ts:31`,
     // `packages/physics-core/src/plugin.ts:130`).

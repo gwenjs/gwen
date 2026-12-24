@@ -40,9 +40,11 @@ The codes passed to `onError` are `LAYER_ERROR_CODES`. They have no dimension pr
 
 `readCollisionEvents` fills a caller-owned pool.
 
-Stride 16 is the 3D layout: flags `u32` at +8, collider ids `u16` at +12 and +14. An id of `0xffff` is absent.
+Stride 16: flags `u32` at +8, collider ids `u16` at +12 and +14. An id of `0xffff` is absent.
 
 Stride 20 is the live 2D layout: collider ids `u32` at +8 and +12, flags `u8` at +16. An id of `0xffffffff` is absent.
+
+Stride 20 with `flagsAt: 8` is the live 3D layout: flags `u32` at +8, collider ids `u32` at +12 and +16. An id of `0xffffffff` is absent.
 
 A count of 0 writes nothing. A count past the pool stops at the pool.
 
