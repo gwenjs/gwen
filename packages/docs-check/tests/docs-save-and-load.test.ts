@@ -7,8 +7,8 @@ import { extractFences } from "../src/fences.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const PAGES = [
-  { file: "docs/essentials/save-and-load.md", words: ["world", "entities", "later"] },
-  { file: "docs/fr/essentials/save-and-load.md", words: ["monde", "entités", "plus tard"] },
+  { file: "docs/essentials/save-and-load.md", words: ["world", "entities"] },
+  { file: "docs/fr/essentials/save-and-load.md", words: ["monde", "entités"] },
 ];
 
 /** The text of a repo file, or "" when it does not exist, so a missing page fails on an assertion. */
@@ -40,8 +40,20 @@ describe("save and load page", () => {
       for (const word of ["`saveStorage`", ...words]) {
         expect([file, word, page.includes(word)]).toEqual([file, word, true]);
       }
-      // Loading is not there yet, and no save is made by itself.
-      expect([file, /automati|\.load\(/i.test(page)]).toEqual([file, false]);
+      // No save is made by itself.
+      expect([file, /automati/i.test(page)]).toEqual([file, false]);
+    }
+  });
+
+  it("load a game", () => {
+    const added = ["A field added since the save", "Un champ ajouté depuis la sauvegarde"];
+    const gone = ["comes later", "written as `null`", "plus tard", "écrits `null`"];
+    for (const [at, { file }] of PAGES.entries()) {
+      const page = textOf(file);
+      const words = [".load()", "`migrate`", "`empty`", "`corrupt`", "`newer`", added[at] ?? ""];
+      for (const word of [...words, ...gone]) {
+        expect([file, word, page.includes(word)]).toEqual([file, word, !gone.includes(word)]);
+      }
     }
   });
 
