@@ -2264,6 +2264,85 @@ test("ci-status waits for rust-miri-physics", () => {
   assert.match(status, /needs\['rust-miri-physics'\]\.result/);
 });
 
+const MIRI_BUILD_JOB = "rust-miri-physics-build";
+
+test("rust-miri-physics-build is a physics2d and physics3d matrix without fail-fast", () => {
+  const job = jobBlock(readCi(), MIRI_BUILD_JOB);
+  assert.match(job, /^ {4}name: Miri physics build \$\{\{ matrix\.feature \}\}$/m);
+  assert.match(
+    job,
+    /^ {4}strategy:\n {6}fail-fast: false\n {6}matrix:\n {8}feature: \[physics2d, physics3d\]$/m,
+  );
+});
+
+test("rust-miri-physics-build runs the build test file of its feature with that feature", () => {
+  const job = jobBlock(readCi(), MIRI_BUILD_JOB);
+  assert.deepEqual(miriRunLines(job), [
+    `${MIRI_CARGO} --features \${{ matrix.feature }} --test \${{ matrix.feature }}_build`,
+  ]);
+  assert.equal([...job.matchAll(/^\s*(?:- )?run:/gm)].length, 1, "the job has one run");
+});
+
+test("rust-miri-physics-build gives deterministic floats to its miri step only", () => {
+  const job = jobBlock(readCi(), MIRI_BUILD_JOB);
+  const step = job.split(/\n {6}- /).find((block) => /^ {8}run: /m.test(block)) ?? "";
+  assert.match(step, /^ {8}env:\n {10}MIRIFLAGS: -Zmiri-deterministic-floats$/m);
+  assert.equal(job.split("MIRIFLAGS").length - 1, 1, "no other MIRIFLAGS in the job");
+  const why = [...step.matchAll(/^ {8}# (.+)$/gm)].map((match) => match[1] ?? "").join(" ");
+  assert.match(why, /bit for bit/);
+  assert.match(why, /random/);
+});
+
+test("rust-miri-physics-build starts on miri_full with the pins of the physics job and its own cache", () => {
+  const ci = readCi();
+  const job = jobBlock(ci, MIRI_BUILD_JOB);
+  const physics = jobBlock(ci, "rust-miri-physics");
+  assert.match(job, /^ {4}needs: \[changes\]$/m);
+  assert.match(job, /^ {4}if: needs\.changes\.outputs\.miri_full == 'true'$/m);
+  const pins = (block) =>
+    [...block.matchAll(/^\s*(?:- )?(?:uses|MIRI_TOOLCHAIN|toolchain|components): .+$/gm)].map(
+      (match) => match[0],
+    );
+  assert.deepEqual(pins(job), pins(physics));
+  const prefixes = (block) =>
+    [...block.matchAll(/^ {10}prefix-key: (.+)$/gm)].map((match) => match[1] ?? "");
+  const own = prefixes(job);
+  assert.equal(own.length, 1, "the job has one prefix-key");
+  assert.equal(prefixes(ci).filter((prefix) => prefix === own[0]).length, 1, "no other job");
+  // rust-cache does not read the matrix: without it the two legs share one key.
+  assert.match(own[0] ?? "", /\$\{\{ matrix\.feature \}\}/);
+});
+
+test("rust-miri-physics-build keeps the physics job limit and says where its times come from", () => {
+  const ci = readCi();
+  const job = jobBlock(ci, MIRI_BUILD_JOB);
+  const limit = /^ {4}timeout-minutes: (\d+)$/m;
+  assert.equal(job.match(limit)?.[1], "50");
+  assert.equal(job.match(limit)?.[1], jobBlock(ci, "rust-miri-physics").match(limit)?.[1]);
+  const comment = [...job.matchAll(/^ {4}# (.+)$/gm)].map((match) => match[1] ?? "").join(" ");
+  for (const fact of [
+    "1475s",
+    "run 49488483597",
+    "run 51643772369",
+    "41 min 14 s of 50",
+    "2D build 11 min 58 s",
+    "3D build 9 s",
+    "6 tests",
+    "miri test --target x86_64-unknown-linux-gnu",
+    "b826f62f2",
+    "physics3d_build, 22 tests, about 20 min",
+    "The 3D leg has no CI time yet",
+  ]) {
+    assert.ok(comment.includes(fact), `the timeout comment does not say: ${fact}`);
+  }
+});
+
+test("ci-status waits for rust-miri-physics-build", () => {
+  const status = jobBlock(readCi(), "ci-status");
+  assert.match(status, /needs: \[[^\]]*\brust-miri-physics-build\b[^\]]*\]/);
+  assert.match(status, /needs\['rust-miri-physics-build'\]\.result/);
+});
+
 test("ci.yml names no Rapier 0.22 Miri stop", () => {
   const yaml = readCi();
   assert.doesNotMatch(yaml, /rapier[23]d-0\.22/);
@@ -2296,6 +2375,7 @@ test("no other job can start in a miri-only run", () => {
     "rust-miri-full-direction",
     "rust-miri-full-tail",
     "rust-miri-physics",
+    "rust-miri-physics-build",
     "ci-status",
     "agent-hygiene",
   ]);
