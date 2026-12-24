@@ -504,6 +504,12 @@ Cause. `setKinematicPosition` ou `setKinematicPositionWithAngle` vise un corps f
 
 Cause. Ce slot a déjà un corps rigide. Fix. Retirez-le avant d'en ajouter un.
 
+Le même code refuse deux composables de corps dans un même acteur, deux fois le même aussi : le second appel lève. Le message nomme les deux appels dans leur ordre (`packages/physics2d/src/plugin/actor-body.ts#bodiesOf`). Gardez un seul composable de corps.
+
+### PHYSICS2D:BODY_WITHOUT_COLLIDER {#physics2d-body-without-collider}
+
+Cause. Dev seulement, niveau warn, une fois par nom d'acteur et par moteur (`packages/physics2d/src/plugin/actor-body.ts#bodiesOf`). La factory d'un acteur s'est terminée avec un composable de corps et aucun collider. Le corps est construit et bouge, mais rien ne peut le toucher. Une build de production n'écrit rien. Fix. Ajoutez un collider dans la factory de l'acteur. Laissez-le ainsi pour un corps qui ne doit rien toucher. `suspectWarnings: false` ne coupe pas cet avertissement.
+
 ### PHYSICS2D:INVALID_BODY_KIND {#physics2d-invalid-body-kind}
 
 Cause. Le type de corps n'est pas 0, 1 ou 2. Fix. Utilisez fixe, dynamique ou cinématique.

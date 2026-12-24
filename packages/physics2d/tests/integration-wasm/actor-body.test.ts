@@ -98,7 +98,7 @@ function useBody(kind: BodyKind, options: Omit<Body2D, "kind"> = {}) {
   const physics = usePhysics2D();
   const id = useEntityId();
   const record = encoder.useActorBody2D(physics);
-  record.declare({ kind, ...options });
+  record.declare({ kind, ...options }, "useBody");
   const vx = () => physics.getLinearVelocity(id)?.x ?? Number.NaN;
   return {
     vx,

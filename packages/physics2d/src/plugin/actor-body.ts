@@ -123,6 +123,20 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
   const use = createActorBodies<Body2D, Collider2D>({
     build: (entityId, body, colliders, atNode) => build(seam, entityId, body, colliders, atNode),
     removeBody: (entityId) => physics.removeBody(entityId),
+    refuseSecondBody(first, second) {
+      throw new GwenError(
+        Physics2DErrorCodes.BODY_ALREADY_EXISTS,
+        `${first}() and ${second}() in one actor, which holds one body. Keep one body composable.`,
+      );
+    },
+    warnNoCollider(actor) {
+      if (__GWEN_DEV__) {
+        st.log.warn(
+          `[PHYSICS2D:BODY_WITHOUT_COLLIDER] The body of actor "${actor}" has no collider: ` +
+            `nothing can touch it. Add a collider in the factory of the actor.`,
+        );
+      }
+    },
     add(entityId, id, collider, body) {
       const pb = surface.exports;
       const { kind, numbers, groups, sensor, oneWay } = partOf(seam, collider);
