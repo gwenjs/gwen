@@ -351,6 +351,8 @@ export interface Physics2DWasmBridge {
    *
    * A size already reserved keeps the address. `0` when the room cannot be made; the old
    * buffer is kept. Take a new view of the memory after this call: it may have grown.
+   *
+   * Cannot fail: it returns `0` and keeps the old buffer when the room cannot be made.
    */
   physics_reserve_body_buffer(words: number): number;
   /**
