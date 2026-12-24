@@ -1,6 +1,7 @@
 import { describe, expectTypeOf, it } from "vitest";
 import type {
   ChunkColumns as SchemaChunkColumns,
+  ComponentDefinition,
   EntityAccessor as SchemaEntityAccessor,
   LiveQuery as SchemaLiveQuery,
   Query as SchemaQuery,
@@ -14,6 +15,7 @@ import type {
   Query,
   QueryChunk,
 } from "../../src/system/runtime/define-system";
+import type { EntityId } from "../../src/types/entity";
 import { defineComponent, Types } from "../../src/schema";
 
 const Position = defineComponent({
@@ -22,6 +24,18 @@ const Position = defineComponent({
 });
 
 type Defs = readonly [typeof Position];
+
+declare const searched: Query<Defs>;
+declare const Unqueried: ComponentDefinition<{ hp: typeof Types.f32 }>;
+expectTypeOf(searched.first).returns.toEqualTypeOf<EntityId | undefined>();
+expectTypeOf(searched.find).returns.toEqualTypeOf<EntityId | undefined>();
+expectTypeOf(searched.some).returns.toEqualTypeOf<boolean>();
+searched.some((chunk, row) => {
+  expectTypeOf(chunk).toEqualTypeOf<QueryChunk<Defs>>();
+  expectTypeOf(row).toEqualTypeOf<number>();
+  expectTypeOf(Unqueried).not.toExtend<Parameters<typeof chunk.get>[0]>();
+  return false;
+});
 
 describe("core query types", () => {
   it("core query types are the schema types", () => {
