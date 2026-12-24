@@ -748,7 +748,7 @@ const check: <Props, PublicAPI>(
 
 **L'emplacement.** `SpawnPlace` est un type exporté par `@gwenjs/core` et `@gwenjs/core/actor`. Il porte `at`, `rotation`, `scale` et `parent`, tous facultatifs.
 
-**Retourne:** `ActorHandle` — objet avec `spawn`, `despawn`, `despawnAll`, `count`, `get`, `getAll`, `spawnOnce`. Implémente `Iterable<PublicAPI>` — supporte `for...of` directement. Il porte aussi les méthodes de l'API publique : `useActor(def).takeDamage(10)` appelle l'API publique de la première instance vivante.
+**Retourne:** `ActorHandle` — objet avec `spawn`, `despawn`, `despawnAll`, `count`, `get`, `getAll`, `spawnOnce`. Implémente `Iterable<PublicAPI>` — supporte `for...of` directement. Il porte aussi les méthodes de l'API publique : `useActor(def).takeDamage(10)` appelle l'API publique de la première instance vivante. `count`, `get`, `getAll` et l'itérateur sautent un acteur que son pool a relâché.
 
 **Lève:** `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/fr/api/errors#core-actor-spawn-after-scope-end) depuis `spawn()` et `spawnOnce()` quand la portée qui a créé la poignée a été disposée (`reason` `"disposed"`) ou pendant que sa scène conservée dort (`reason` `"asleep"`). Le message nomme la portée. Rien n'est créé. Une poignée créée sans portée n'est jamais refusée. `spawn()` lève aussi [`CORE:INVALID_PARENT`](/fr/api/errors#core-invalid-parent) quand le parent de l'emplacement ne peut pas prendre l'entité.
 
@@ -808,6 +808,17 @@ export const RangeSystem = defineSystem(() => {
 ::: tip Pourquoi accepter une query plutôt que des définitions de composants ?
 `useActorQuery` appartient à `@gwenjs/core/actor` et ne dépend pas de la couche système. Accepter `query.each()` découple les deux couches et rend la fonction composable avec tout itérable exposant un `id`.
 :::
+
+### useActorLookup(def)
+
+**Signature:**
+```ts check
+import { useActorLookup, type ActorDefinition, type ActorLookup } from "@gwenjs/core/actor";
+
+const check: <P, A>(def: ActorDefinition<P, A>) => ActorLookup<A> = useActorLookup;
+```
+
+**Description.** Trouve l'acteur d'un ID d'entité, par exemple celui qu'un contact donne. Passez une définition, ou une liste : `get` est alors typé comme l'union de leurs APIs. `get(id)` est l'objet que la factory a retourné. Il vaut `undefined`, et `has(id)` vaut `false`, pour un acteur détruit, endormi ou en attente, un acteur d'une autre définition et une entité qui n'est pas un acteur. Pour une factory qui ne retourne rien, `has` vaut `true` et `get` vaut `undefined`. La recherche garde le moteur sur lequel elle est créée et n'installe aucun acteur. Voir [Trouver l'acteur d'une entité](/fr/essentials/actors#trouver-l-acteur-d-une-entite). **Lève:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, au nom de `useActorLookup`, quand aucun contexte moteur n'est actif.
 
 ### usePrefab(PrefabDef)
 

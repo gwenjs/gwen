@@ -11,10 +11,11 @@ const REPEATS = 15;
 const WARMUP_LOOPS = 10;
 
 /**
- * Highest accepted heap bytes per pass: `get` hit, `get` miss and `has`, on one lookup.
- * Placeholder until measured.
+ * Highest accepted heap bytes per pass: `get` hit, `get` miss and `has` with one and with two
+ * definitions. Not 0: 1.26 B is the residue of the measure, as in `use-transform.gate.ts`. Measured
+ * on Node 22, real `light` WASM, median of 15 GC-free samples, three runs. Lower it from runs only.
  */
-const MAX_BYTES_PER_PASS = 0;
+const MAX_BYTES_PER_PASS = 1.26;
 
 test("lookup allocation", async () => {
   expect(actorEntry).toHaveProperty("useActorLookup");
@@ -22,37 +23,32 @@ test("lookup allocation", async () => {
   try {
     const Enemy = defineActor("gate-lookup-enemy", definePrefab([]), () => ({}));
     const Boss = defineActor("gate-lookup-boss", definePrefab([]), () => ({}));
-    await handle.engine.use(Enemy.plugin);
-    await handle.engine.use(Boss.plugin);
+    for (const actor of [Enemy, Boss]) await handle.engine.use(actor.plugin);
     const id = handle.engine.run(() => useActor(Boss).spawn());
     const miss = handle.engine.createEntity();
+    const one = handle.engine.run(() => useActorLookup(Boss));
     // The hit of two definitions is the second one: the walk goes past the first.
-    const cases = [
-      ["one definition", handle.engine.run(() => useActorLookup(Boss))],
-      ["two definitions", handle.engine.run(() => useActorLookup([Enemy, Boss]))],
-    ] as const;
-    for (const [name, lookup] of cases) {
-      let found = 0;
-      const samples: number[] = [];
-      for (let repeat = 0; repeat < REPEATS; repeat++) {
-        const report = await measureAllocations(
-          () => {
-            for (let i = 0; i < PASSES; i++) {
-              if (lookup.get(id) !== undefined) found++;
-              if (lookup.get(miss) !== undefined) found++;
-              if (lookup.has(id)) found++;
-            }
-          },
-          { warmup: WARMUP_LOOPS, ops: PASSES },
-        );
-        if (report.gcCount === 0) samples.push(report.bytesPerOp);
-      }
-      expect(found).toBeGreaterThan(0);
-      expect(samples.length).toBeGreaterThanOrEqual(3);
-      const median = [...samples].sort((a, b) => a - b)[samples.length >> 1];
-      process.stdout.write(`actor-lookup ${name} bytes per pass: ${String(median)}\n`);
-      expect(median, name).toBeLessThanOrEqual(MAX_BYTES_PER_PASS);
+    const two = handle.engine.run(() => useActorLookup([Enemy, Boss]));
+    let found = 0;
+    const samples: number[] = [];
+    for (let repeat = 0; repeat < REPEATS; repeat++) {
+      const report = await measureAllocations(
+        () => {
+          for (let i = 0; i < PASSES; i++) {
+            if (one.get(id) !== undefined && two.get(id) !== undefined) found++;
+            if (one.get(miss) !== undefined || two.get(miss) !== undefined) found++;
+            if (one.has(id) && two.has(id)) found++;
+          }
+        },
+        { warmup: WARMUP_LOOPS, ops: PASSES },
+      );
+      if (report.gcCount === 0) samples.push(report.bytesPerOp);
     }
+    expect(found).toBeGreaterThan(0);
+    expect(samples.length).toBeGreaterThanOrEqual(3);
+    const median = [...samples].sort((a, b) => a - b)[samples.length >> 1];
+    process.stdout.write(`actor-lookup bytes per pass: ${String(median)}\n`);
+    expect(median).toBeLessThanOrEqual(MAX_BYTES_PER_PASS);
   } finally {
     await handle.dispose();
   }

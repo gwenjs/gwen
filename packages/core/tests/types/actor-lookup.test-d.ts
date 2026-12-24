@@ -6,7 +6,7 @@ import type { ActorDefinition } from "../../src/actor/index";
 
 const prefab = definePrefab([]);
 const Enemy = defineActor(prefab, (props: { hp: number }) => ({ hit: () => props.hp }));
-const Boss = defineActor(prefab, () => ({ hit: () => 1, phase: 1 }));
+const Boss = defineActor(prefab, () => ({ hit: (): number => 1, phase: 1 }));
 const Mute = defineActor(prefab, () => {});
 
 type EnemyApi = { hit: () => number };

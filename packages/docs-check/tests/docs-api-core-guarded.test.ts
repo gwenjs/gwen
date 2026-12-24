@@ -28,6 +28,7 @@ const ACTORS = [
   "defineActor(prefab, factory)",
   "useActor(ActorDef)",
   "useActorQuery(def, query)",
+  "useActorLookup(def)",
   "usePrefab(PrefabDef)",
   "placeActor(actorDef, options?)",
   "placePrefab(prefabDef, options?)",
@@ -69,7 +70,7 @@ const SCENES = [
 ];
 const GUARDS = ["useOwnerScene()", "deny(message?)", "redirect(scene, params?)"];
 const MIDDLE = ["isEntityDormant(engine, id)", "engine.timeScale"];
-/** The 53 sections of both pages that hold a fence, in page order: EN and FR share one order. */
+/** The 54 sections of both pages that hold a fence, in page order: EN and FR share one order. */
 const ORDER: readonly string[] = [
   ...SECTIONS_BEFORE,
   ...MIDDLE,
@@ -94,16 +95,16 @@ const USAGE_BEFORE = new Set([
 ]);
 /** How many guarded ts fences each section holds, in page order. */
 const COUNTS: readonly number[] = [
-  2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 1, 2, 1, 1, 2, 1, 1, 1, 2, 2, 2, 2,
-  2, 1, 5, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 1, 2,
+  2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 1, 2, 2, 1, 1, 2, 1, 1, 2, 1, 1, 1, 2, 2, 2,
+  2, 2, 1, 5, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 1, 2,
 ];
-/** The heading each of the 100 fences sits under, in page order: a usage fence sits under none. */
+/** The heading each of the 101 fences sits under, in page order: a usage fence sits under none. */
 const fenceSections = (): (string | undefined)[] =>
   ORDER.flatMap((title, index) => [
     ...(USAGE_BEFORE.has(title) ? [undefined] : []),
     ...Array.from({ length: COUNTS[index] ?? 0 }, () => title),
   ]);
-/** The index of the first fence of each of the 52 sections that document a signature (every section but `timeScale`). */
+/** The index of the first fence of each of the 53 sections that document a signature (every section but `timeScale`). */
 const SIGNATURES: readonly number[] = fenceSections().flatMap((title, index, all) =>
   title === undefined || title === "engine.timeScale" || all.indexOf(title) !== index
     ? []
@@ -195,10 +196,10 @@ describe("api core guarded sections", () => {
     }
   });
 
-  it("api core: the page marker guards 100 ts fences on each page with equal EN and FR tags", () => {
+  it("api core: the page marker guards 101 ts fences on each page with equal EN and FR tags", () => {
     const tags = (file: string): Fence["tag"][] => fencesOf(file).map((fence) => fence.tag);
     for (const file of [API_EN, API_FR]) {
-      expect({ file, count: fencesOf(file).length }).toEqual({ file, count: 100 });
+      expect({ file, count: fencesOf(file).length }).toEqual({ file, count: 101 });
       expect({
         file,
         sections: fencesOf(file).map((fence) => headingAbove(file, fence.line)),
@@ -212,9 +213,9 @@ describe("api core guarded sections", () => {
   });
 
   for (const file of [API_EN, API_FR]) {
-    it(`api core: the 100 guarded fences of ${file} compile`, () => {
+    it(`api core: the 101 guarded fences of ${file} compile`, () => {
       const fences = fencesOf(file);
-      expect(fences).toHaveLength(100);
+      expect(fences).toHaveLength(101);
       expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
     });
   }
@@ -291,9 +292,9 @@ describe("api core guarded sections", () => {
     }
   });
 
-  it("api core: the 52 signature fences of each page import from their core subpath without declare", () => {
+  it("api core: the 53 signature fences of each page import from their core subpath without declare", () => {
     for (const file of [API_EN, API_FR]) {
-      expect(SIGNATURES).toHaveLength(52);
+      expect(SIGNATURES).toHaveLength(53);
       const sections = fenceSections();
       const titles = SIGNATURES.map((index) => sections[index]);
       expect({ file, titles }).toEqual({
@@ -508,12 +509,11 @@ describe("api core guarded sections", () => {
   });
 
   it("lookup docs EN and FR", () => {
-    const skip = [
-      "`count`, `get`, `getAll` and the iterator skip an actor that its pool released.",
-      "`count`, `get`, `getAll` et l'itérateur sautent un acteur que son pool a relâché.",
-    ];
-    const part = ["Find the actor of an entity", "Trouver l'acteur d'une entité"];
-    [API_EN, API_FR].forEach((api, language) => {
+    // The French page lists no actor export.
+    for (const [api, part, skip, listed] of [
+      [API_EN, "Find the actor of an entity", "and the iterator skip an actor", true],
+      [API_FR, "Trouver l'acteur d'une entité", "et l'itérateur sautent un acteur", undefined],
+    ] as const) {
       const titles = headingsOf(api).map((head) => head.title);
       const exported = /^\*\*Exports:\*\* `defineActor`.*$/m.exec(markdownOf(api))?.[0];
       const handle = markdownOf(api).split("useActor(ActorDef)\n")[1]?.split("useActorQuery(")[0];
@@ -522,11 +522,11 @@ describe("api core guarded sections", () => {
       expect({
         next: titles[titles.indexOf("useActorQuery(def, query)") + 1],
         listed: exported?.includes("`useActorLookup`"),
-        skip: handle?.includes(skip[language] ?? ""),
-        part: text.includes(`\n## ${part[language]}\n`),
+        skip: handle?.includes(skip),
+        part: text.includes(`\n## ${part}\n`),
         row: text.includes("\n| `useActorLookup(def)` |"),
-      }).toEqual({ next: "useActorLookup(def)", listed: true, skip: true, part: true, row: true });
-    });
+      }).toEqual({ next: "useActorLookup(def)", listed, skip: true, part: true, row: true });
+    }
   });
 
   it("function steps and repeat", () => {

@@ -142,6 +142,23 @@ A sleeping pooled actor is skipped: from the end of the frame of its `release()`
 
 `engine.destroyEntity(id)` on the entity of an actor does what `despawn(id)` does, and returns `true`.
 
+## Find the actor of an entity
+
+A contact gives an entity ID. `useActorLookup` gives back its actor:
+
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { defineActor, definePrefab, useActorLookup } from "@gwenjs/core/actor";
+
+const Enemy = defineActor(definePrefab([]), () => ({ hit: (damage: number) => damage }));
+export const Bullet = defineActor(definePrefab([]), () => {
+  const enemies = useActorLookup(Enemy);
+  return { onContact: (other: EntityId) => enemies.get(other)?.hit(1) };
+});
+```
+
+`get(id)` is `undefined`, and `has(id)` is `false`, for a destroyed actor, a sleeping one (its pool released it), a pending one (its factory waits for a chunk loop), an actor of another definition and an entity that is not an actor. See [`useActorLookup`](/api/core#useactorlookup-def).
+
 ## Props
 
 Pass typed data when spawning. The props of `spawn()` reach the `init` of the prefab first. An actor takes the props type of its prefab, and may extend it with `&`. See [Spawn data with `init`](/essentials/prefabs#spawn-data-with-init).
@@ -784,6 +801,7 @@ The Vite plugin instruments `await` inside `onEnter`, `onExit`, and `onPreload` 
 | `handle.count()` | Number of awake instances |
 | `handle.get()` | Public API of first awake instance |
 | `handle.getAll()` | Public APIs of all awake instances |
+| `useActorLookup(def)` | Find the actor of an entity ID |
 | `useEntityId()` | Stable `bigint` ID for this instance (setup-time) |
 | `useComponent(def)` | Reactive component proxy — read/write fields, `$set` for batch |
 | `useTransform()` | Spatial transform handle |

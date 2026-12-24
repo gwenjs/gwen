@@ -608,7 +608,7 @@ export const HealthSystem = defineSystem(() => {
 
 Actor definition, instance lifecycle, and all actor composables.
 
-**Exports:** `defineActor`, `onStart`, `onDestroy`, `onRelease`, `onReset`, `onEnable`, `onDisable`, `onFactoryEnd` (plugin authors), `definePrefab`, `useActor`, `usePrefab`, `useEntityId`, `tryUseEntityId`, `useTransform`, `useTransform3D`, `useChildren`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab`, `defineActorPool`, `useActorPool`, `useActorQuery`, `watchActorLeaks`
+**Exports:** `defineActor`, `onStart`, `onDestroy`, `onRelease`, `onReset`, `onEnable`, `onDisable`, `onFactoryEnd` (plugin authors), `definePrefab`, `useActor`, `usePrefab`, `useEntityId`, `tryUseEntityId`, `useTransform`, `useTransform3D`, `useChildren`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab`, `defineActorPool`, `useActorPool`, `useActorQuery`, `useActorLookup`, `watchActorLeaks`
 
 The frame phases `onUpdate`, `onBeforeUpdate`, `onAfterUpdate` and `onRender` are exported by `@gwenjs/core/system` only. They are valid in actors and in systems.
 
@@ -753,7 +753,7 @@ const check: <Props, PublicAPI>(
 
 **The place.** `SpawnPlace` is a type exported by `@gwenjs/core` and `@gwenjs/core/actor`. It holds `at`, `rotation`, `scale` and `parent`, all optional.
 
-**Returns:** `ActorHandle` — object with `spawn`, `despawn`, `despawnAll`, `count`, `get`, `getAll`, `spawnOnce`. Implements `Iterable<PublicAPI>` — supports `for...of` directly. It also carries the methods of the public API, so `useActor(def).takeDamage(10)` calls the public API of the first live instance.
+**Returns:** `ActorHandle` — object with `spawn`, `despawn`, `despawnAll`, `count`, `get`, `getAll`, `spawnOnce`. Implements `Iterable<PublicAPI>` — supports `for...of` directly. It also carries the methods of the public API, so `useActor(def).takeDamage(10)` calls the public API of the first live instance. `count`, `get`, `getAll` and the iterator skip an actor that its pool released.
 
 **Throws:** `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) from `spawn()` and `spawnOnce()` once the scope that made the handle was disposed (`reason` `"disposed"`) or while its kept scene sleeps (`reason` `"asleep"`). The message names the scope. Nothing is created. A handle made with no scope is never refused. `spawn()` also throws [`CORE:INVALID_PARENT`](/api/errors#core-invalid-parent) when the parent of the place cannot take the entity.
 
@@ -813,6 +813,17 @@ export const RangeSystem = defineSystem(() => {
 ::: tip Why does it accept a query instead of component definitions?
 `useActorQuery` lives in `@gwenjs/core/actor` and does not depend on the system layer. Accepting `query.each()` keeps the two layers decoupled and makes the function composable with any iterable that exposes an `id`.
 :::
+
+#### useActorLookup(def)
+
+**Signature:**
+```ts check
+import { useActorLookup, type ActorDefinition, type ActorLookup } from "@gwenjs/core/actor";
+
+const check: <P, A>(def: ActorDefinition<P, A>) => ActorLookup<A> = useActorLookup;
+```
+
+**Description.** Finds the actor of an entity ID, such as the one a contact gives. Pass one definition, or a list: `get` is then typed as the union of their APIs. `get(id)` is the object the factory returned. It is `undefined`, and `has(id)` is `false`, for a destroyed, sleeping or pending actor, an actor of another definition and an entity that is not an actor. For a factory that returns nothing, `has` is `true` and `get` is `undefined`. The lookup keeps the engine it was made on and installs no actor. See [Find the actor of an entity](/essentials/actors#find-the-actor-of-an-entity). **Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `useActorLookup`, when no engine context is active.
 
 #### usePrefab(PrefabDef)
 

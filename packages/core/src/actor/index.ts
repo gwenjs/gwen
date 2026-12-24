@@ -60,3 +60,5 @@ export type {
   VoidFn,
 } from "./runtime/types";
 export { useActorQuery } from "./runtime/use-actor-query";
+export { useActorLookup } from "./runtime/use-actor-lookup";
+export type { ActorLookup } from "./runtime/use-actor-lookup";

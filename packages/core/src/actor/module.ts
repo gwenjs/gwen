@@ -22,6 +22,7 @@ export default {
       { name: "defineActorPool", from: "@gwenjs/core/actor" },
       { name: "useActorPool", from: "@gwenjs/core/actor" },
       { name: "useActorQuery", from: "@gwenjs/core/actor" },
+      { name: "useActorLookup", from: "@gwenjs/core/actor" },
       { name: "watchActorLeaks", from: "@gwenjs/core/actor" },
       { name: "defineLayout", from: "@gwenjs/core/actor" },
       { name: "useLayout", from: "@gwenjs/core/actor" },
