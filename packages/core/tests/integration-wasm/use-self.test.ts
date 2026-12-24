@@ -22,8 +22,7 @@ import {
   useEntityId,
   useTransform,
 } from "../../src/actor/index";
-import type { ChildrenHandle } from "../../src/actor/index";
-import type { ActorSelf } from "../../src/actor/runtime/use-self";
+import type { ActorSelf, ChildrenHandle } from "../../src/actor/index";
 import actorModule from "../../src/actor/module.js";
 import { startScenes } from "../../src/bootstrap";
 import { defineScene, onEnter } from "../../src/scene-entry";

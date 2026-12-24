@@ -712,9 +712,27 @@ export const AudioActor = defineActor(AudioPrefab, () => {
 })
 ```
 
+## Se libérer ou se terminer
+
+`useSelf()` donne à un acteur son `id` et `release()`. Un acteur d'un pool retourne à son pool à la fin de la frame. Un acteur sans pool se termine tout de suite, comme `destroyEntity(self.id)` : ses enfants partent et `onDestroy` s'exécute une fois. Dans la factory et dans `onStart`, `spawn()` retourne alors l'id d'une entité morte. Voir [Se relâcher soi-même depuis l'acteur](/fr/advanced/actor-pool#se-relacher-soi-meme-depuis-l-acteur).
+
+```ts check
+import { defineActor, definePrefab, useSelf } from '@gwenjs/core/actor'
+import { onUpdate } from '@gwenjs/core/system'
+
+export const SparkActor = defineActor(definePrefab([]), () => {
+  const { release } = useSelf()
+  let age = 0
+  onUpdate((dt) => {
+    age += dt
+    if (age > 1) release()
+  })
+})
+```
+
 ## Hooks du cycle de vie du pool
 
-Détruire un acteur poolé (`destroyEntity` ou `despawn`) exécute `onDestroy`, pas `onRelease`, et libère son slot. `pool.release(id)` est la façon de le recycler.
+Détruire un acteur poolé (`destroyEntity` ou `despawn`) exécute `onDestroy`, pas `onRelease`, et libère son slot. `pool.release(id)`, ou `useSelf().release()` depuis l'acteur, est la façon de le recycler.
 
 Avec `defineActorPool`, les acteurs sont recyclés plutôt que détruits. Deux hooks supplémentaires gèrent la dormance : `onEnable` (ré-acquisition depuis le pool) et `onDisable` (libération au pool). Utilisez `onReset(props)` pour réinitialiser les données de composants à la ré-acquisition, et `onRelease` pour nettoyer l'état externe (corps physiques, audio, tweens).
 
@@ -807,6 +825,7 @@ Le plugin Vite instrumente automatiquement les `await` dans les callbacks `onEnt
 | `handle.getAll()` | API publique de toutes les instances éveillées |
 | `useActorLookup(def)` | Trouver l'acteur d'un ID d'entité |
 | `useEntityId()` | ID stable `bigint` pour cette instance (temps de setup) |
+| `useSelf()` | `id` et `release()` : rendre l'acteur à son pool, ou le terminer (temps de setup) |
 | `useComponent(def)` | Proxy réactif du composant — lire/écrire des champs, `$set` pour lot |
 | `useTransform()` | Handle de transform spatiale |
 | `useChildren()` | Posséder des acteurs enfants — dépawnés/relâchés automatiquement avec le parent |

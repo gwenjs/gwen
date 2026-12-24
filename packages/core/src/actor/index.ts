@@ -12,6 +12,8 @@ export {
   useEntityId,
   tryUseEntityId,
 } from "./runtime/define-actor";
+export { useSelf } from "./runtime/use-self";
+export type { ActorSelf } from "./runtime/use-self";
 export { onFactoryEnd } from "./runtime/lifecycle";
 
 // Prefab
