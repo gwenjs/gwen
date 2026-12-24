@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { CoreErrorCodes } from "@gwenjs/schema";
 import { describe, expect, it } from "vitest";
 import { extractFences, type Fence } from "../src/fences.js";
@@ -502,6 +503,39 @@ describe("api core guarded sections", () => {
     ];
     const missing = wanted.filter(
       ([file, title, sentence]) => !sectionOf(file, title).includes(sentence),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it("function steps and repeat", () => {
+    const after = (file: string, heading: string): string => {
+      const text = readFileSync(new URL(`../../../${file}`, import.meta.url), "utf8");
+      return text.split(`\n${heading}\n`)[1]?.split("\n## ")[0] ?? "";
+    };
+    const signature = "(steps: Steps, options?: { readonly repeat?: boolean }) => Handle";
+    const english = [
+      "a function, called with no argument",
+      "`{ repeat: true }`",
+      "after a tween step",
+    ];
+    const french = [
+      "une fonction, appelée sans argument",
+      "`{ repeat: true }`",
+      "après une étape tween",
+    ];
+    const tsdoc = readFileSync(
+      new URL("../../core/src/tween/runtime/use-sequence.ts", import.meta.url),
+      "utf8",
+    );
+    const sections: [string, string, string[]][] = [
+      [API_EN, after(API_EN, "#### useSequence(steps)"), [...english, signature]],
+      [API_FR, after(API_FR, "### useSequence(steps)"), [...french, signature]],
+      ["tween EN", after("docs/advanced/tween.md", "## Sequencing Animations"), english],
+      ["tween FR", after("docs/fr/advanced/tween.md", "## Séquencer des animations"), french],
+      ["TSDoc", tsdoc, english],
+    ];
+    const missing = sections.flatMap(([name, text, words]) =>
+      words.filter((word) => !text.includes(word)).map((word) => `${name}: ${word}`),
     );
     expect(missing).toEqual([]);
   });

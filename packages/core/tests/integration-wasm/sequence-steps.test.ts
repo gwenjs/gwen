@@ -1,7 +1,7 @@
 /** A sequence and a factory `useTimer` end with their actor. Real wasm, public API. */
 import { describe, expect, it } from "vitest";
 
-import { TweenPlugin } from "../../src/bootstrap.js";
+import { startScenes, TweenPlugin } from "../../src/bootstrap.js";
 import type { GwenEngine } from "../../src/engine/types/engine";
 import {
   defineActor,
@@ -12,6 +12,7 @@ import {
   useActorPool,
   useEntityId,
 } from "../../src/actor/index";
+import { defineScene, onEnter } from "../../src/scene-entry.js";
 import { useTimer } from "../../src/system/index";
 import type { TimerHandle } from "../../src/system/index";
 import { useSequence } from "../../src/tween/index";
@@ -24,6 +25,7 @@ const STEP = 1 / 60;
 const SLOTS = 4;
 const prefab = definePrefab([]);
 const boom = new Error("boom");
+const repeat = { repeat: true };
 
 interface Rig {
   readonly engine: GwenEngine;
@@ -34,7 +36,7 @@ interface Rig {
   /** Slots of the tween pool nobody holds. */
   free(): number;
   /** A sequence with no actor, not started. Its `onComplete` notes `done`. */
-  sequence(steps: SequenceStep[], done?: string): SequenceHandle;
+  sequence(steps: SequenceStep[], done?: string, options?: { repeat: boolean }): SequenceHandle;
 }
 
 async function withRig(
@@ -54,8 +56,8 @@ async function withRig(
       engine,
       log,
       note,
-      sequence(steps, done) {
-        const made = engine.run(() => useSequence(steps));
+      sequence(steps, done, options) {
+        const made = engine.run(() => useSequence(steps, options));
         if (done !== undefined) made.onComplete(() => note(done));
         return made;
       },
@@ -525,5 +527,248 @@ describe("useSequence steps", () => {
         await advance(100);
       }
       expect([log, SLOTS - free()]).toEqual([["despawn@30", "destroyEntity@130"], 0]);
+    }));
+});
+
+/** `fn`, failing on the 1000th call: a runaway sequence fails the test and does not hang it. */
+function capped(fn: () => void): () => void {
+  let calls = 0;
+  return () => {
+    if (++calls >= 1000) throw new Error("the sequence does not stop");
+    fn();
+  };
+}
+
+/** Fire, wait 1 s, fire, wait 1 s. */
+function volley(note: Rig["note"]): SequenceStep[] {
+  return [() => note("fire"), { wait: 1 }, () => note("fire"), { wait: 1 }];
+}
+
+describe("useSequence repeat", () => {
+  it("repeat frames", async () => {
+    await withRig(async ({ log, note, advance, sequence }) => {
+      const steps = [() => note("a"), { wait: 1 }, () => note("b"), { wait: 2 }];
+      start(sequence(steps, "done", repeat));
+      await advance(240);
+      expect(log).toEqual(["a@0", "b@60", "done@180", "a@180", "b@240"]);
+    });
+    await withRig(async ({ engine, log, note, advance, sequence }) => {
+      const tween = tweenOf(engine);
+      start(sequence([() => note("t"), { tween, from: 0, to: 1 }], "end", repeat));
+      start(sequence([{ wait: 0.5 }], "once", { repeat: false }));
+      await advance(70);
+      expect(log).toEqual(["t@0", "end@30", "t@30", "once@30", "end@60", "t@60"]);
+    });
+  });
+
+  it("repeat control", async () => {
+    for (const way of ["reset", "pause", "play"] as const) {
+      await withRig(async ({ log, note, advance, free, sequence }) => {
+        let cycles = 0;
+        const made: SequenceHandle = sequence([() => note("a"), { wait: 0.5 }], "done", repeat);
+        made.onComplete(() => {
+          if (++cycles === 2) made[way]();
+        });
+        start(made);
+        await advance(100);
+        const after = way === "play" ? ["a@60", "done@90", "a@90"] : [];
+        expect([way, log, SLOTS - free()]).toEqual([
+          way,
+          ["a@0", "done@30", "a@30", "done@60", ...after],
+          after.length === 0 ? 0 : 1,
+        ]);
+      });
+    }
+
+    await withRig(async ({ engine, log, note, advance, free }) => {
+      for (const way of ["despawn", "release"] as const) {
+        let end = (): void => {};
+        let calls = 0;
+        const Actor = defineActor(prefab, () => {
+          const step = () => {
+            note(way);
+            if (++calls === 3) end();
+          };
+          const made = useSequence([step, () => note("then"), { wait: 0.5 }], repeat);
+          onStart(() => void start(made));
+        });
+        await engine.use(Actor._plugin);
+        if (way === "despawn") {
+          const actors = engine.run(() => useActor(Actor));
+          const id = actors.spawn();
+          end = () => actors.despawn(id);
+        } else {
+          const Pool = defineActorPool(Actor, { size: 1 });
+          await engine.use(Pool.plugin);
+          const pool = engine.run(() => useActorPool(Pool));
+          const id = pool.acquire();
+          end = () => pool.release(id);
+        }
+        await advance(100);
+      }
+      const cycles = (way: string, from: number) => [
+        `${way}@${from}`,
+        `then@${from}`,
+        `${way}@${from + 30}`,
+        `then@${from + 30}`,
+        `${way}@${from + 60}`,
+      ];
+      // `pool.release` takes effect at the end of the update: the step after it still runs.
+      expect([log, SLOTS - free()]).toEqual([
+        [...cycles("despawn", 0), ...cycles("release", 100), "then@160"],
+        0,
+      ]);
+    });
+  });
+
+  it("zero time cycle", () =>
+    withRig(async ({ engine, advance, sequence }) => {
+      const calls = { bare: 0, empty: 0, tiny: 0, zero: 0, twice: 0, last: 0, first: 0 };
+      const count = (key: keyof typeof calls) => capped(() => void calls[key]++);
+      const instant = () => {
+        const tween = engine.run(() => useTween<number>({ duration: 0 }));
+        if (tween === null) throw new Error("no tween slot");
+        return { tween, from: 0, to: 1 };
+      };
+      const made = [
+        [count("bare")],
+        [count("tiny"), { wait: 1e-12 }],
+        [count("zero"), { wait: 0 }],
+        [count("twice"), { wait: 0 }, { wait: 0 }],
+        [count("last"), instant()],
+        [instant(), count("first")],
+      ].map((steps) => sequence(steps, undefined, repeat));
+      const empty = sequence([], undefined, repeat);
+      empty.onComplete(count("empty"));
+      [...made, empty].forEach(start);
+      const seen = [Object.values(calls)];
+      await advance(2);
+      seen.push(Object.values(calls));
+      const release = engine.time.holdSimulation("game");
+      await advance(5);
+      seen.push(Object.values(calls));
+      release();
+      await advance(3);
+      seen.push(Object.values(calls));
+      expect(seen).toEqual([
+        [1, 1, 1, 1, 1, 1, 0],
+        [3, 3, 3, 3, 2, 3, 2],
+        [3, 3, 3, 3, 2, 3, 2],
+        [6, 6, 6, 6, 3, 6, 5],
+      ]);
+    }, 16));
+
+  it("wait carry", () =>
+    withRig(async ({ log, note, advance, sequence }) => {
+      const step = (label: string) => () => note(label);
+      const wait = { wait: 0.49 };
+      const short = { wait: 0.001 };
+      start(sequence([step("a"), wait, step("b"), wait, step("c"), wait], "d"));
+      start(sequence([{ wait: 0.025 }, step("x"), short, step("y"), short, step("z")]));
+      start(sequence([{ wait: 0.1 }], "tenth"));
+      await advance(100);
+      expect(log).toEqual(["a@0", "x@2", "y@2", "z@2", "tenth@6", "b@30", "c@59", "d@89"]);
+    }));
+
+  it("tween and zero wait end leftover", () =>
+    withRig(async ({ engine, log, note, advance, sequence }) => {
+      const tween = tweenOf(engine);
+      const wait = { wait: 0.49 };
+      const step = (label: string) => () => note(label);
+      const tweened = [{ tween, from: 0, to: 1 }, step("t"), wait, step("w")];
+      const zeroed = [wait, { wait: 0 }, step("z"), wait, step("y")];
+      [tweened, zeroed].forEach((steps) => start(sequence(steps, undefined, repeat)));
+      await advance(121);
+      expect(log).toEqual(["t@30", "z@31", "w@60", "y@61", "t@90", "z@91", "w@120", "y@121"]);
+    }));
+
+  it("repeat no drift", () =>
+    withRig(async ({ log, note, advance, sequence }) => {
+      start(sequence([() => note("n"), { wait: 0.025 }], undefined, repeat));
+      await advance(150);
+      expect([log.length, log.at(-1)]).toEqual([101, "n@150"]);
+    }));
+
+  it("short cycles in one update", () =>
+    withRig(async ({ engine, advance, sequence }) => {
+      const codes: string[] = [];
+      engine.errors.on((event) => void codes.push(event.code));
+      let calls = 0;
+      start(sequence([() => void calls++, { wait: 1e-6 }], undefined, repeat));
+      await advance(1);
+      expect([codes, calls > 16_000]).toEqual([[], true]);
+    }));
+
+  it("repeat hold", () =>
+    withRig(async ({ engine, log, note, advance, sequence }) => {
+      start(sequence(volley(note), undefined, repeat));
+      await advance(30);
+      const release = engine.time.holdSimulation("game");
+      await advance(300);
+      release();
+      await advance(90);
+      expect(log).toEqual(["fire@0", "fire@360", "fire@420"]);
+    }));
+
+  it("repeat overlay", () =>
+    withRig(async ({ engine, log, note, advance }) => {
+      const Turret = defineActor(prefab, () => {
+        const made = useSequence(volley(note), repeat);
+        onStart(() => void start(made));
+      });
+      await engine.use(Turret._plugin);
+      const Level = defineScene(
+        "Level",
+        () => {
+          const turrets = useActor(Turret);
+          onEnter((_params, info) => {
+            if (info?.fresh === true) turrets.spawn();
+          });
+        },
+        { keepAlive: true },
+      );
+      const Menu = defineScene("Menu", () => {}, { overlay: "modal" });
+      await startScenes(
+        engine,
+        (registry) => [Level, Menu].forEach((scene) => registry.register(scene)),
+        "Level",
+      );
+      const scenes = engine.inject("scenes");
+      await advance(30);
+      await scenes.push("Menu");
+      await advance(300);
+      await scenes.back();
+      await advance(90);
+      expect(log).toEqual(["fire@0", "fire@360", "fire@420"]);
+    }));
+
+  it("pooled repeat", () =>
+    withRig(async ({ engine, log, note, advance, free }) => {
+      const made: SequenceHandle[] = [];
+      const Actor = defineActor(prefab, () => {
+        const wait = { wait: 0.5 };
+        const sequence = useSequence([() => note("a"), wait, () => note("b"), wait], repeat);
+        made.push(sequence);
+        onStart(() => void start(sequence));
+      });
+      await engine.use(Actor._plugin);
+      const Pool = defineActorPool(Actor, { size: 1 });
+      await engine.use(Pool.plugin);
+      const pool = engine.run(() => useActorPool(Pool));
+      const id = pool.acquire();
+      await advance(45);
+      pool.release(id);
+      await advance(60);
+      const released = free();
+      pool.acquire();
+      await advance(60);
+      const silent = [...log];
+      made.forEach(start);
+      await advance(70);
+      expect([released, silent, log]).toEqual([
+        SLOTS,
+        ["a@0", "b@30"],
+        ["a@0", "b@30", "a@165", "b@195", "a@225"],
+      ]);
     }));
 });
