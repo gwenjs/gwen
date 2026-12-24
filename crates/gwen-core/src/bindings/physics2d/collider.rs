@@ -142,6 +142,23 @@ impl Engine {
         world.remove_collider(slot, collider_id)
     }
 
+    /// Set the collision groups of the first collider `collider_id` of the body of `slot`: the
+    /// groups it is in (`membership`) and the groups it collides with (`filter`).
+    ///
+    /// `WorldNotInitialized`, `BodyNotFound`, or `ColliderNotFound` (always for `u32::MAX`).
+    pub fn physics_set_collider_groups(
+        &mut self,
+        slot: u32,
+        collider_id: u32,
+        membership: u32,
+        filter: u32,
+    ) -> Result<(), Physics2DError> {
+        let Some(world) = self.physics2d.world.as_mut() else {
+            return Err(Physics2DError::WorldNotInitialized);
+        };
+        world.set_collider_groups(slot, collider_id, membership, filter)
+    }
+
     // A miss leaves every cell as it was.
     /// Writes `[x, y, rotation]` into this engine's read scratch.
     /// `false` means no body. Errors with `PHYSICS2D:NOT_INITIALIZED` before `physics_init`.
