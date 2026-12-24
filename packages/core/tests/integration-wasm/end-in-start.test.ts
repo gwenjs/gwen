@@ -7,6 +7,7 @@ import type { GwenEngine } from "../../src/engine/types/engine";
 import { onCleanup, useEngine } from "../../src/index";
 import { onUpdate, useQuery } from "../../src/system/index";
 import { actorTablesFor } from "../../src/actor/runtime/actor-context";
+import { createDisposable } from "../../src/disposable.js";
 import {
   defineActor,
   definePrefab,
@@ -119,6 +120,11 @@ const sizes = (engine: GwenEngine): number[] => {
 };
 const EMPTY = [0, 0, 0, 0];
 
+/** `count()` and `get()` of `actor`: what its listing holds. */
+const listed = (engine: GwenEngine, actor: ReturnType<typeof logged>): unknown[] =>
+  engine.run(() => [useActor(actor).count(), useActor(actor).get()]);
+const NOT_LISTED = [0, undefined];
+
 /** What `fn` returns, or what it throws. */
 function attempt(fn: () => unknown): unknown {
   try {
@@ -174,6 +180,7 @@ describe("an actor that ends while it starts", () => {
         id !== undefined && engine.isAlive(id),
         kid !== undefined && engine.isAlive(kid),
         sizes(engine),
+        listed(engine, Actor),
       ]).toEqual([
         FIRST[way],
         ["after true", ...child, ...ended("actor")],
@@ -181,6 +188,7 @@ describe("an actor that ends while it starts", () => {
         false,
         false,
         EMPTY,
+        NOT_LISTED,
       ]);
     }));
 
@@ -234,6 +242,7 @@ describe("an actor that ends while it starts", () => {
           false,
           EMPTY,
         ]);
+        expect(listed(engine, Actor)).toEqual(NOT_LISTED);
       });
     }
   });
@@ -347,6 +356,35 @@ describe("an actor that ends while it starts", () => {
       }
     }
   });
+
+  it("dead id during engine stop", () =>
+    each(async (engine, way, path) => {
+      let ends = false;
+      const Actor = logged([], "actor", {
+        start: (self) => {
+          if (ends) end(engine, way, Actor, self);
+        },
+      });
+      await engine.use(Actor._plugin);
+      const ids: EntityId[] = [];
+      const late: unknown[] = [];
+      // Added before the first spawn: the stop disposes the actor tables first, the listing after.
+      const despawnAll = () => ids.map((id) => attempt(() => Actor._plugin.despawn(id)));
+      engine.disposables.add(
+        "late-despawn",
+        createDisposable(() => void late.push(...despawnAll())),
+      );
+      // One id ends by a despawn after its start, the other while it starts.
+      for (const inStart of [false, true]) {
+        ends = inStart;
+        const id = on(path, engine, () => Actor._plugin.spawn());
+        if (id !== undefined) ids.push(id);
+        if (id !== undefined && !inStart) engine.run(() => Actor._plugin.despawn(id));
+      }
+      expect(listed(engine, Actor)).toEqual(NOT_LISTED);
+      await engine.stop();
+      expect(late).toEqual([undefined, undefined]);
+    }));
 
   it("not listed while it starts", () =>
     each(async (engine, way, path) => {
