@@ -28,7 +28,7 @@ GWEN solves this automatically for `onEnter`, `onExit` and `onPreload` via a Vit
 
 The context is there in each part of the handler, not while it waits. A part runs from the start of the handler, or from an `await`, to the next `await` or to the end. So a timer that fires while the handler waits has no context: `useStore` there throws `CORE:OUTSIDE_SCENE_CONTEXT`, and `useEngine()` throws `CORE:OUTSIDE_ENGINE_CONTEXT`. A plain helper gets the same errors after its own `await`.
 
-One limit: `for await` is not covered yet. Do not count on the context inside such a loop or after it.
+`for await` works like `await`: its body and the code after the loop have the context, and it is not there while the loop waits.
 
 ```ts
 // vite.config.ts — a hand-written config gets the transform through gwenVitePlugin()

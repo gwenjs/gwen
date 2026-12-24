@@ -22,7 +22,7 @@ description: Comment GWEN réécrit votre source au build, quels appels il recon
 
 | Unité | Rôle |
 |---|---|
-| `gwen:async-context` | Enveloppe chaque `await` d'un handler async de `onEnter`, `onExit`, `onPreload` ou `withAsyncContext`. |
+| `gwen:async-context` | Enveloppe chaque `await` et chaque `for await` d'un handler async de `onEnter`, `onExit`, `onPreload` ou `withAsyncContext`. |
 | `gwen:system-name` | Insère le nom de la variable dans `const Name = defineSystem(setup)`. |
 | `gwen:actor-name` | Insère le nom de la variable dans une déclaration `defineActor`. |
 | `gwen:prefab-name` | Donne à `const Bullet = definePrefab(list)` l'option `name: "Bullet"`. Un `name` écrit à la main et des options qui ne sont pas un objet littéral restent tels quels. `prefab.disableNameInjection` de `gwenVitePlugin()` la retire. |

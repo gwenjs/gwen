@@ -28,7 +28,7 @@ GWEN résout cela automatiquement pour `onEnter`, `onExit` et `onPreload` via un
 
 Le contexte est là dans chaque partie du handler, pas pendant qu'il attend. Une partie va du début du handler, ou d'un `await`, jusqu'au `await` suivant ou jusqu'à la fin. Donc un timer qui se déclenche pendant que le handler attend n'a pas de contexte : `useStore` y lève `CORE:OUTSIDE_SCENE_CONTEXT`, et `useEngine()` lève `CORE:OUTSIDE_ENGINE_CONTEXT`. Une fonction d'aide ordinaire reçoit les mêmes erreurs après son propre `await`.
 
-Une limite : `for await` n'est pas encore couvert. Ne comptez pas sur le contexte dans une telle boucle ni après elle.
+`for await` fonctionne comme `await` : son corps et le code après la boucle ont le contexte, et il n'est pas là pendant que la boucle attend.
 
 ```ts
 // vite.config.ts — une config écrite à la main reçoit le transform par gwenVitePlugin()

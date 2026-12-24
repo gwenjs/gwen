@@ -4,7 +4,7 @@
  */
 
 import { installDev } from "./dev-install.js";
-export { asyncContext, executeAsync } from "./engine/context";
+export { asyncContext, asyncEach, executeAsync } from "./engine/context";
 export { holdWhenHidden } from "./engine/hold-when-hidden";
 export type { VisibilitySource } from "./engine/hold-when-hidden";
 export { WasmBridgeImpl } from "./bridge/wasm-bridge";
