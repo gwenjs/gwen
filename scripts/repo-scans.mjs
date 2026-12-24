@@ -89,6 +89,7 @@ export const SCANS = [
   ["packages/vite/tests/no-scene-router.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md", "docs/api/vite.md", "docs/fr/api/vite.md"],
   ["packages/vite/tests/optimizer-docs.test.ts", "docs/api/vite.md", "docs/fr/api/vite.md", "docs/advanced/performance.md", "docs/fr/advanced/performance.md", "docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"],
   ["packages/vite/tests/physics3d-installed-worker.test.ts", "packages/physics3d/package.json", "packages/integration/tests/fixtures/**"],
+  ["packages/vite/tests/physics3d-mesh.test.ts", "packages/physics3d/package.json", "packages/physics3d/src/**", "packages/physics3d/tsconfig.json", "packages/physics3d/vite.config.ts"],
   ["packages/vite/tests/prefab-name-docs.test.ts", "docs/**"],
   ["packages/vite/tests/transform-pipeline/core-build-no-table.test.ts", "architecture/baseline.json"],
   ["packages/vite/tests/transform-pipeline/fixtures.test.ts", "packages/integration/tests/fixtures/**"],
