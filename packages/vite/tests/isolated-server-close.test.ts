@@ -138,6 +138,10 @@ describe("closing an isolated vite test server", () => {
         const server = await openApp(0, { name: "test:nothing" }, holdUntilCrawlEnd);
         await server.close();
       }
+      // A restart during such a scan: the old server leaves its empty folder behind for good.
+      const restarted = await openApp(0, { name: "test:nothing" });
+      await restarted.restart(true);
+      await restarted.close();
       expect(disturbed).toEqual([]);
       expect(rejections).toEqual([]);
     } finally {

@@ -1,7 +1,7 @@
 /**
  * Vitest globalSetup: one cache root per project of the run (dev, prod), given to the tests as
- * `inject("viteCacheRoot")`. The teardown runs when every worker has ended: Vite's optimizer keeps
- * writing after `server.close()` returns, so a per-test removal would leave folders behind.
+ * `inject("viteCacheRoot")`. The teardown runs when every worker has ended and removes what every
+ * server left, so no test removes a cache folder of its own.
  */
 
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
