@@ -360,6 +360,13 @@ describe("composable surface", () => {
     }).toEqual({ outsideAllowedRootRows: [], missingFromRoot: [] });
   });
 
+  it("lookup auto-import", async () => {
+    const rows = await autoImportsOf((gwen) => actorModule.setup({}, gwen));
+    expect(rows.filter((row) => row.name === "useActorLookup")).toEqual([
+      { name: "useActorLookup", from: "@gwenjs/core/actor" },
+    ]);
+  });
+
   it("onFactoryEnd has no auto-import row", async () => {
     const rows = (await autoImportsOf((gwen) => actorModule.setup({}, gwen))).map(
       (row) => row.name,

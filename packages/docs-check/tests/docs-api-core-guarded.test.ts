@@ -507,6 +507,28 @@ describe("api core guarded sections", () => {
     expect(missing).toEqual([]);
   });
 
+  it("lookup docs EN and FR", () => {
+    const skip = [
+      "`count`, `get`, `getAll` and the iterator skip an actor that its pool released.",
+      "`count`, `get`, `getAll` et l'itérateur sautent un acteur que son pool a relâché.",
+    ];
+    const part = ["Find the actor of an entity", "Trouver l'acteur d'une entité"];
+    [API_EN, API_FR].forEach((api, language) => {
+      const titles = headingsOf(api).map((head) => head.title);
+      const exported = /^\*\*Exports:\*\* `defineActor`.*$/m.exec(markdownOf(api))?.[0];
+      const handle = markdownOf(api).split("useActor(ActorDef)\n")[1]?.split("useActorQuery(")[0];
+      const guide = api.replace("api/core.md", "essentials/actors.md");
+      const text = readFileSync(new URL(`../../../${guide}`, import.meta.url), "utf8");
+      expect({
+        next: titles[titles.indexOf("useActorQuery(def, query)") + 1],
+        listed: exported?.includes("`useActorLookup`"),
+        skip: handle?.includes(skip[language] ?? ""),
+        part: text.includes(`\n## ${part[language]}\n`),
+        row: text.includes("\n| `useActorLookup(def)` |"),
+      }).toEqual({ next: "useActorLookup(def)", listed: true, skip: true, part: true, row: true });
+    });
+  });
+
   it("function steps and repeat", () => {
     const after = (file: string, heading: string): string => {
       const text = readFileSync(new URL(`../../../${file}`, import.meta.url), "utf8");

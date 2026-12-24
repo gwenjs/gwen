@@ -558,6 +558,32 @@ describe("bundle-size", () => {
     expectMarkers(storeText, markers, true);
   }, 120_000);
 
+  it("lookup unused", async () => {
+    // `useActorLookup` is the composable its context error names: a minifier keeps the string.
+    const markers = ["useActorLookup"];
+    const light = await distOf("light");
+    expectMarkers(light.text, markers, false);
+    // The control: a build that calls it carries it.
+    const out = path.join(tmp, "actor-lookup-app");
+    const failure = await build({
+      root: path.join(repoRoot, "packages/vite/tests/fixtures/actor-lookup-app"),
+      configFile: false,
+      plugins: gwen(),
+      logLevel: "silent",
+      mode: "production",
+      build: { outDir: out, emptyOutDir: true, minify: true },
+    }).then(
+      () => undefined,
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+    expect(failure).toBeUndefined();
+    const lookupText = walk(out)
+      .filter((file) => file.endsWith(".js"))
+      .map((file) => fs.readFileSync(path.join(out, file), "utf8"))
+      .join("\n");
+    expectMarkers(lookupText, markers, true);
+  }, 120_000);
+
   it("save code", async () => {
     // `saveStorage` is the service `useSave` injects: a minifier keeps the string.
     const markers = ["saveStorage"];
