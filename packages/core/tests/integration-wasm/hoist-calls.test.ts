@@ -23,7 +23,7 @@ async function load<T>(name: string): Promise<T> {
 }
 
 type Channel = "hit" | "strike" | "tap" | "loot";
-type System = "Striker" | "Looter";
+type System = "Striker" | "Looter" | "Reaper";
 
 interface World {
   spawn(row: number): void;
@@ -151,4 +151,13 @@ it("an imported value call grows memory", async () => {
     },
     "Looter",
   );
+});
+
+it("a loop destroys and creates rows", async () => {
+  const system = golden("Reaper");
+  expect(system).toContain("engine.destroyEntity(chunk.entityId(i)), _gwen_c");
+  expect(system).toMatch(/const born = \(_gwen_r\d+ = engine\.createEntity\(\), _gwen_c/);
+  const columns = COLUMNS.map((value, row) => (row % 4 === 1 ? "gone" : value));
+  // Nine rows stay and three are born: `rows` is 12 again.
+  await both("hit", () => {}, { columns, events: [] }, "Reaper");
 });

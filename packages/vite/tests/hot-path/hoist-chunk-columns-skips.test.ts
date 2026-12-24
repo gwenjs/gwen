@@ -205,7 +205,7 @@ it("a second transform of the same module on one pipeline logs its line again, o
   expect(lines).toEqual([line, line]);
 });
 
-/** One outer loop, three inner loops: one hoisted, then a P5 skip (line 14), then a P6 skip (18). */
+/** One outer loop, three inner loops: one hoisted, then a P5 skip (line 14), then a hoisted call. */
 const MIXED = `import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
 import { Position, Velocity } from "./components";
 
@@ -239,9 +239,6 @@ it("optimizer.debug logs one skip line per skipped loop and none for a hoisted l
   expect(off.code).not.toContain("_gwen_c0");
   expect(on.code).toContain("const _gwen_c0 = chunk.get(Position);");
   expect(on.code).toContain("chunk.get(Position).y[i] += 1;");
-  expect(on.code).toContain("chunk.get(Position).y[i] += 2;");
-  expect(on.lines).toEqual([
-    skipLine(id, { precondition: "P5", line: 14 }),
-    skipLine(id, { precondition: "P6", line: 18 }),
-  ]);
+  expect(on.code).toContain("destroyEntity(i), _gwen_c2 = undefined;");
+  expect(on.lines).toEqual([skipLine(id, { precondition: "P5", line: 14 })]);
 });
