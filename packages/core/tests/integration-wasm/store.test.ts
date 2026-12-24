@@ -129,6 +129,7 @@ describe("defineStore", () => {
       useStore(defineStore("run", () => ({ ...fields })));
     const states = engine.run(() => [read({ n: 3 }), read({ n: "3" }), read({ n: 3, m: 0 })]);
     expect(states).toStrictEqual([{ n: 3 }, { n: "3" }, { n: 3, m: 0 }]);
+    expect(engine.run(() => read({ n: 3 }))).toBe(states[0]);
   });
   it("a fresh entry restarts a scene store", async () => {
     const seen = await levelMenuLevel(await storeApi(), "scene");
