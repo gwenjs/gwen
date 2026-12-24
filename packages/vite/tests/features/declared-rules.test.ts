@@ -262,12 +262,18 @@ describe("gwen:features — rules declared by a module", () => {
       `try { run(); } catch (e) { e(key); }`,
       `x.e(y);`,
       `e: for (;;) break e;`,
+      `function b() { switch (x) { case 1: { let e = 1; e(key); } } }`,
     ];
     for (const code of none) expect([code, reachesOf(`${RENAMED}${code}`)]).toEqual([code, []]);
     const doubts = [
       `function b(x) { return e(x); }`,
       `function b(e) { return e; } e("physics3d");`,
       `function b(e) { return e; } run([e]);`,
+      // The index opens no scope for these: the binding must not hide the import after them.
+      `function f() { switch (x) { case 1: let e = 1; } return e("physics3d"); }`,
+      `function f() { switch (x) { case 1: class e {} } return e("physics3d"); }`,
+      `function f() { switch (x) { case 1: function e() {} } return e("physics3d"); }`,
+      `namespace N { export const e = 1; } e("physics3d");`,
     ];
     for (const code of doubts) {
       expect([code, reachesOf(`${RENAMED}${code}`)]).toEqual([code, [true]]);
