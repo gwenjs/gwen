@@ -434,10 +434,14 @@ describe("one actor, one body, any number of colliders", () => {
     ]);
 
     // Offset, sensor, one-way, layer and mask: where a ball ends over a static collider.
-    const probe = async (collider: Collider2D, x = 0, vy = 0, opts = {}) => {
+    const probe = async (collider: Collider2D, x = 0, vy = 0, opts = {}, late = false) => {
       const world = await openWorld();
       world.floor();
-      const id = await world.spawn(() => void useShape(collider));
+      const id = await world.spawn(() => {
+        // A use of the body builds it: the collider then joins a built body.
+        if (late) useBody("fixed").impulse(0);
+        useShape(collider);
+      });
       const ball = world.ball([x, vy === 0 ? 8 : 1], vy, opts);
       await world.advance(150);
       return [world.y(ball), world.idsOf(id).size];
@@ -456,6 +460,18 @@ describe("one actor, one body, any number of colliders", () => {
       [5, 0.5, 4, 0.5, 4, 0.5, 0.5],
     );
     expect(ends.sensor[1]).toBe(1);
+
+    // Added after the build: a one-way ball, a solid one from below and from above, a capsule.
+    const added = [
+      await probe({ ...round(0.5), oneWay: true }, 0, 12, {}, true),
+      await probe(round(0.5), 0, 12, {}, true),
+      await probe(round(0.5), 0, 0, {}, true),
+      await probe({ shape: "capsule", radius: 0.5, halfHeight: 1 }, 0, 0, {}, true),
+    ];
+    near(
+      added.map(([y]) => y ?? Number.NaN),
+      [4, 0.5, 4, 5],
+    );
 
     // Friction: a box sliding on the floor. Restitution: a ball dropped on it.
     const slid = async (collider: Collider2D) => {
