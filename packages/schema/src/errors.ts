@@ -19,6 +19,7 @@ declare global {
   var __GWEN_SIM_HOLD__: boolean | undefined;
   var __GWEN_HIDDEN_HOLD__: boolean | undefined;
   var __GWEN_PREFAB_INIT__: boolean | undefined;
+  var __GWEN_ACTOR_WITHOUT_PREFAB__: boolean | undefined;
   var __GWEN_POSE3D__: boolean | undefined;
 }
 

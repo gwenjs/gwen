@@ -5,11 +5,13 @@
  * A rule is tied to one export of one package. The scan finds the local names of that export
  * (import, alias, namespace member, a bare auto-imported name) and reads only those: the same
  * word on another function or in a plain object is not a use.
+ * It also runs the engine rule of a `defineActor` with no prefab (`no-prefab.ts`).
  */
-import type { Node, Program } from "oxc-parser";
+import type { CallExpression, Node, Program } from "oxc-parser";
 import { walk } from "../oxc/index.js";
 import type { DeclaredRule } from "./names.js";
-import type { Found } from "./scene-options.js";
+import { prefabReader, type PrefabRead } from "./no-prefab.js";
+import { literalKey, type Found } from "./scene-options.js";
 
 /** The export a rule follows. */
 function exportOf(rule: DeclaredRule["rule"]): string {
@@ -21,8 +23,14 @@ export function ruleMayMatch(code: string, rule: DeclaredRule["rule"]): boolean 
   return code.includes(exportOf(rule)) || code.includes(rule.from);
 }
 
-function fromPackage(source: string, from: string): boolean {
-  return source === from || source.startsWith(`${from}/`);
+/** A `noPrefab` rule names one module id: `#gwen` is not `#gwen/scene`. */
+function matches(source: string, { rule, noPrefab }: DeclaredRule): boolean {
+  return source === rule.from || (noPrefab !== true && source.startsWith(`${rule.from}/`));
+}
+
+/** An `import` rule counts every reference. A `call` rule and a `noPrefab` rule read the call. */
+function readsCall({ rule, noPrefab }: DeclaredRule): boolean {
+  return "call" in rule || noPrefab === true;
 }
 
 function whatOf(rule: DeclaredRule): string {
@@ -66,7 +74,10 @@ class Declared {
   /** Local names imported from a package no rule follows: not ours, even with the same word. */
   private readonly foreign = new Set<string>();
 
-  constructor(private readonly rules: readonly DeclaredRule[]) {}
+  constructor(
+    private readonly rules: readonly DeclaredRule[],
+    private readonly prefabOf: (call: CallExpression) => PrefabRead,
+  ) {}
 
   private add(rule: DeclaredRule, node: Node, doubt: boolean, how = ""): void {
     this.found.push({
@@ -82,19 +93,17 @@ class Declared {
   }
 
   private rulesOf(name: string, source: string): DeclaredRule[] {
-    return this.rules.filter(
-      (rule) => exportOf(rule.rule) === name && fromPackage(source, rule.rule.from),
-    );
+    return this.rules.filter((rule) => exportOf(rule.rule) === name && matches(source, rule));
   }
 
   private rulesFrom(source: string): DeclaredRule[] {
-    return this.rules.filter((rule) => fromPackage(source, rule.rule.from));
+    return this.rules.filter((rule) => matches(source, rule));
   }
 
   /** The export leaves the module under a name the scan does not follow. */
   private leaves(rule: DeclaredRule, node: Node, how: string): void {
-    // For an `import` rule the reference is the use. For a `call` rule the options are unseen.
-    this.add(rule, node, "call" in rule.rule, "call" in rule.rule ? how : "");
+    // For an `import` rule the reference is the use. Else the call is unseen.
+    this.add(rule, node, readsCall(rule), readsCall(rule) ? how : "");
   }
 
   readModuleSyntax(program: Program): void {
@@ -110,7 +119,7 @@ class Declared {
             if (rules.length === 0) this.foreign.add(spec.local.name);
             for (const rule of rules) {
               this.follow(spec.local.name, rule);
-              if ("import" in rule.rule) this.add(rule, spec, false);
+              if (!readsCall(rule)) this.add(rule, spec, false);
             }
           } else {
             this.foreign.add(spec.local.name);
@@ -138,7 +147,7 @@ class Declared {
 
   /** `node` is a read of the export `rule` follows. `parent` is the node that holds it. */
   private reference(rule: DeclaredRule, node: Node, parent: Node | null): void {
-    if ("import" in rule.rule) {
+    if (!readsCall(rule)) {
       this.add(rule, node, false);
       return;
     }
@@ -151,7 +160,14 @@ class Declared {
   }
 
   private readCall(rule: DeclaredRule, call: Node): void {
-    if (call.type !== "CallExpression" || !("call" in rule.rule)) return;
+    if (call.type !== "CallExpression") return;
+    if (rule.noPrefab === true) {
+      const read = this.prefabOf(call);
+      if (read === "sure") this.add(rule, call, false);
+      else if (read === "doubt") this.add(rule, call, true, "no proven prefab");
+      return;
+    }
+    if (!("call" in rule.rule)) return;
     const index = rule.rule.argument;
     const spreadBefore = call.arguments.some(
       (argument, at) => argument.type === "SpreadElement" && (index === undefined || at <= index),
@@ -211,8 +227,8 @@ class Declared {
       return node.source !== null;
     }
     if (node.type === "ImportExpression") {
-      const source = node.source.type === "Literal" ? node.source.value : null;
-      if (typeof source !== "string") return false;
+      const source = literalKey(node.source);
+      if (source === null) return false;
       for (const rule of this.rulesFrom(source)) {
         this.add(rule, node, true, "the package is loaded by a dynamic import");
       }
@@ -281,7 +297,7 @@ class Declared {
 /** The uses the declared rules find in one parsed module. */
 export function declaredUses(program: Program, rules: readonly DeclaredRule[]): Found[] {
   if (rules.length === 0) return [];
-  const declared = new Declared(rules);
+  const declared = new Declared(rules, prefabReader(program));
   declared.readModuleSyntax(program);
   declared.readTree(program);
   return declared.found;

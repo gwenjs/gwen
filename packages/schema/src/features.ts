@@ -19,6 +19,7 @@
  * - `simulationHold`: `holdSimulation()`.
  * - `hiddenHold`: the simulation holds while the tab is hidden. On unless set to `false`.
  * - `prefabInit`: a `definePrefab` call of the game has an `init` option.
+ * - `actorWithoutPrefab`: a `defineActor` call of the game has, or can have, no prefab.
  */
 export interface GwenFeatureRegistry {
   scenes: boolean;
@@ -31,6 +32,7 @@ export interface GwenFeatureRegistry {
   simulationHold: boolean;
   hiddenHold: boolean;
   prefabInit: boolean;
+  actorWithoutPrefab: boolean;
 }
 
 /** One optional feature: of the engine, or declared by a module. */
@@ -48,6 +50,7 @@ export const GWEN_ENGINE_FEATURES: readonly string[] = /* @__PURE__ */ Object.fr
   "simulationHold",
   "hiddenHold",
   "prefabInit",
+  "actorWithoutPrefab",
 ]);
 
 /**
