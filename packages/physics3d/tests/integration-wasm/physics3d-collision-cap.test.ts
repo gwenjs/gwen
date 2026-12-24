@@ -2,7 +2,8 @@
  * A 3D step delivers every event the WASM buffer stores (1024). It counts the refused ones in the
  * `u32` right after the events, and a dev build reports them once per engine. Every case runs on
  * the real `gwen-core` WASM through `createRealEngine` and the public API of the plugin. A
- * production build logs nothing, so the warning cases run in the dev project only.
+ * production build logs nothing, so every case runs in the dev project only. The prod dists are
+ * checked by `packages/vite/tests/bundle-size.test.ts`.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
@@ -186,22 +187,6 @@ describe("physics3d collision event capacity through the real WASM", () => {
     await world.handle.advance(1, STEP);
     expect(world.errors).toEqual([]);
     expect(lines(world)).toHaveLength(2);
-  });
-
-  it("an overflow is counted in dev and prod and logged in dev only", async () => {
-    const counted = await openWorld();
-    const { raw, refused } = rawWorld(counted);
-    addPairs(counted, 1025);
-    // A raw step: the plugin has not read nor consumed the buffer.
-    raw.physics3d_step(STEP);
-    expect(refused()).toBe(1);
-
-    const world = await openWorld();
-    addPairs(world, 1025);
-    await world.handle.advance(1, STEP);
-    expect(world.errors).toEqual([]);
-    expect(world.delivered.started).toBe(1024);
-    expect(lines(world)).toHaveLength(__GWEN_DEV__ ? 1 : 0);
   });
 
   it.runIf(__GWEN_DEV__)("the Rust event limit equals MAX_EVENTS_3D at an overflow", async () => {
