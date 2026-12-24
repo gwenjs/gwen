@@ -1,9 +1,7 @@
 use super::*;
 
 /// The event the handler stores, or `None` when a collider is unknown or its entity is `u32::MAX`.
-///
-/// A collider removed since the last step is read from `removed`, and `flags` says so:
-/// bit 1 (value 2) for side A, bit 2 (value 4) for side B.
+/// A collider in `removed` sets `flags` bit 1 (value 2) for side A, bit 2 (value 4) for side B.
 fn collision_record(
     colliders: &ColliderSet,
     removed: &FxHashMap<ColliderHandle, u128>,

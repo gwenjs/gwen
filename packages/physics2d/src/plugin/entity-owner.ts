@@ -8,10 +8,7 @@ export function entityIsDead(st: P2State, id: EntityId): boolean {
   return isStaleEntity(st.currentEngine, id);
 }
 
-/**
- * Call before the owner of `slot` changes: the first owner lost since a step is the one of that
- * step. A body added and removed between two steps has no event, so what it leaves is not read.
- */
+/** Call before the owner of `slot` changes: the first owner lost since a step is that step's. */
 function keepSteppedOwner(st: P2State, slot: number): void {
   const owner = st.ownerBySlot.get(slot);
   if (owner !== undefined && !st.steppedOwners.has(slot)) st.steppedOwners.set(slot, owner);
@@ -66,10 +63,10 @@ export function steppedOwner(st: P2State, slot: number): EntityId | undefined {
 }
 
 /**
- * Owner record only. Drops a slot with no owner or one changed since the last step. A `removed`
- * collider names the owner it had, never a later one.
+ * Owner record only. A `removed` collider names the owner it had. A slot changed since the last
+ * step names nobody, except on an `ended` pair: the owner it had at that step.
  */
-export function resolveOwner(st: P2State, slot: number, removed?: boolean): EntityId | undefined {
-  if (removed !== true) return ownerOf(st, slot);
-  return st.removedOwners.get(slot) ?? steppedOwner(st, slot);
+export function resolveOwner(st: P2State, slot: number, removed?: boolean, ended?: boolean) {
+  if (removed === true) return st.removedOwners.get(slot) ?? steppedOwner(st, slot);
+  return ownerOf(st, slot) ?? (ended === true ? st.steppedOwners.get(slot) : undefined);
 }

@@ -144,8 +144,8 @@ export function createPhysicsPlugin<
           for (let index = 0; index < written; index += 1) {
             const event = pool[index];
             if (event === undefined) continue;
-            const entityA = created.resolveEntity(event.slotA, event.aRemoved);
-            const entityB = created.resolveEntity(event.slotB, event.bRemoved);
+            const entityA = created.resolveEntity(event.slotA, event.aRemoved, !event.started);
+            const entityB = created.resolveEntity(event.slotB, event.bRemoved, !event.started);
             if (entityA === undefined || entityB === undefined) {
               if (event.started) {
                 const a = entityA ?? created.steppedEntity?.(event.slotA);
@@ -202,7 +202,7 @@ export function createPhysicsPlugin<
         ): void {
           const sensorId = created.resolveSensorId(slot, reportedId);
           if (sensorId === undefined) return;
-          const entityId = created.resolveEntity(slot, removed);
+          const entityId = created.resolveEntity(slot, removed, !started);
           if (entityId === undefined) return;
           const applied = tracker.apply(entityId, sensorId, started);
           if (!applied.changed) return;
