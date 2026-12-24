@@ -16,11 +16,11 @@ function textOf(file: string): string {
   }
 }
 
-/** The rows of the `## Flag table` section: each row is its trimmed cells. */
-function flagRows(page: string): string[][] {
-  const start = page.search(/^## Flag table$/m);
+/** The rows of the section `heading`, the flag table: each row is its trimmed cells. */
+function flagRows(page: string, heading = "## Flag table"): string[][] {
+  const start = page.indexOf(`\n${heading}\n`);
   if (start < 0) return [];
-  const rest = page.slice(start + "## Flag table".length);
+  const rest = page.slice(start + heading.length + 1);
   const end = rest.search(/^## /m);
   const section = end < 0 ? rest : rest.slice(0, end);
   return section
@@ -74,6 +74,29 @@ describe("build flags page", () => {
       .split("\n")
       .find((line) => line.startsWith("With `physics3dMeshWorker` off"));
     expect(off ?? "").toContain("built at once");
+  });
+
+  it("actorWithoutPrefab cost row", () => {
+    const pages = [
+      {
+        file: PAGE,
+        heading: "## Flag table",
+        cost: "+455 gzip (a game that uses the form)",
+        measured: "`actorWithoutPrefab` is measured on the `hello-3d` example",
+      },
+      {
+        file: "docs/fr/advanced/build-flags.md",
+        heading: "## Table des flags",
+        cost: "+455 gzip (un jeu qui utilise cette forme)",
+        measured: "`actorWithoutPrefab` est mesurée sur l'exemple `hello-3d`",
+      },
+    ];
+    for (const { file, heading, cost, measured } of pages) {
+      const page = textOf(file);
+      const row = flagRows(page, heading).find((cells) => cells[0] === "`actorWithoutPrefab`");
+      expect([file, row?.[2]]).toEqual([file, cost]);
+      expect([file, page.includes(measured)]).toEqual([file, true]);
+    }
   });
 
   it("the scene sub-flag rows quote bytes measured on scene-lean", () => {
