@@ -1,4 +1,5 @@
 mod body;
+mod build;
 mod character;
 mod collider;
 mod event;

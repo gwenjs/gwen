@@ -22,6 +22,8 @@ export const fullBridge = {
   physics3d_set_event_coalescing: none,
   physics3d_set_body_solver_iterations: yes,
   physics3d_add_body: yes,
+  physics3d_reserve_body_buffer: zero,
+  physics3d_build_bodies: none,
   physics3d_remove_body: yes,
   physics3d_has_body: yes,
   physics3d_get_body_state: floats,
