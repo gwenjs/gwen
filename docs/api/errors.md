@@ -707,6 +707,10 @@ Cause. The Vite config has no gwen:transform-pipeline. Fix. Add gwen() from @gwe
 ### PHYSICS3D:BVH_PREBAKE_FAILED {#physics3d-bvh-prebake-failed}
 
 Cause. `physics3d:bvh-prebake` throws this when a relative `.glb` given to `useMeshCollider` or `preloadMeshCollider` is not on disk (`packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`), or when reading that file or baking it throws (`packages/physics3d/src/transforms/bvh-prebake.ts#failBake`). An absent file names the absolute path. A thrown bake names the relative path and keeps the original error as `cause`. The `Fix:` line is present only when `NODE_ENV` is not `production`. Fix. Check the path relative to the importing file. Export the mesh as triangles.
+
+### PHYSICS3D:COLLISION_EVENTS_DROPPED {#physics3d-collision-events-dropped}
+
+Cause. Dev only, level warn, once per engine (`packages/physics3d/src/plugin/collision-events.ts#warnDroppedEvents`). One step raised more collision events than the world stores, 1024 (`crates/gwen-core/src/physics3d/events.rs#MAX_COLLISION_EVENTS_3D`). An event is a pair that starts or stops touching. The events past the limit are lost: no hook, contact callback or sensor callback receives them. A production build logs nothing. Fix. Keep one step under 1024 events: spread spawns, moves and removals over several steps, or use layers and masks so that fewer bodies can touch.
 <!-- errors-table:end PHYSICS3D -->
 
 ## @gwenjs/renderer-core

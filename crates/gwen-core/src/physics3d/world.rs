@@ -413,6 +413,11 @@ impl PhysicsWorld3D {
         self.collision_events.clear();
     }
 
+    /// Return the number of events a full buffer refused since the last call, then reset it.
+    pub fn take_dropped_events(&mut self) -> u32 {
+        self.collision_events.take_dropped()
+    }
+
     // ── Sensor state ──────────────────────────────────────────────────────────
 
     /// Return the sensor state for a collider as a packed `u64`.

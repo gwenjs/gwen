@@ -64,7 +64,7 @@ import {
 
 import { createGetSensorState, createUpdateSensorState } from "./sensor-management";
 
-import { detectLocalCollisions, readWasmEventView } from "./collision-events";
+import { detectLocalCollisions, readWasmEventView, warnDroppedEvents } from "./collision-events";
 import { copyWasmEvents, createStagedEventBuffer, encodeLocalEvents } from "./event-staging";
 
 import { createJointMethods } from "./joint-management";
@@ -393,6 +393,8 @@ function makeAdapter(
     eventView(): { readonly view: DataView; readonly count: number } {
       ctx.currentFrameContacts = [];
       if (ctx.backendMode === "wasm") {
+        // First: a step that stored no event here may still have refused some.
+        if (__GWEN_DEV__) warnDroppedEvents(ctx);
         const read = readWasmEventView(ctx);
         if (read === undefined) {
           staged.count = 0;

@@ -128,6 +128,19 @@ impl Engine {
         }
     }
 
+    /// Return the number of 3D collision events a full buffer refused since the last call,
+    /// then set it back to 0. A step keeps the count.
+    ///
+    /// Returns `0` if the world is not initialised.
+    /// Cannot fail: returns the refused event count, or 0 when the world is absent.
+    pub fn physics3d_take_dropped_events(&mut self) -> u32 {
+        if let Some(ref mut world) = self.physics3d.world {
+            world.take_dropped_events()
+        } else {
+            0
+        }
+    }
+
     /// Clear all pending 3D collision events.
     ///
     /// Call after JavaScript has finished reading the event buffer. The next

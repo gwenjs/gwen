@@ -45,6 +45,7 @@ export const PHYSICS3D_WASM_EXPORTS = [
   "physics3d_get_collision_events_ptr",
   "physics3d_get_collision_event_count",
   "physics3d_consume_events",
+  "physics3d_take_dropped_events",
   "physics3d_add_fixed_joint",
   "physics3d_add_revolute_joint",
   "physics3d_add_prismatic_joint",

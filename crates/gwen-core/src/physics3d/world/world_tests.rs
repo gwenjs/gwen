@@ -2791,3 +2791,35 @@ fn set_body_solver_iterations_caps_at_16() -> Result<(), Physics3DError> {
     }
     Ok(())
 }
+
+// ── Refused events ────────────────────────────────────────────────────────
+
+fn push_events(world: &mut PhysicsWorld3D, count: usize) {
+    for _ in 0..count {
+        world
+            .collision_events
+            .push(PhysicsCollisionEvent3D::default());
+    }
+}
+
+#[test]
+fn a_full_buffer_counts_the_events_it_refuses_and_the_read_resets() {
+    let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+    assert_eq!(world.take_dropped_events(), 0);
+    push_events(&mut world, MAX_COLLISION_EVENTS_3D);
+    assert_eq!(world.take_dropped_events(), 0);
+    push_events(&mut world, 1);
+    assert_eq!(world.take_dropped_events(), 1);
+    assert_eq!(world.take_dropped_events(), 0);
+}
+
+#[test]
+fn the_refused_count_adds_up_across_a_step() -> Result<(), Physics3DError> {
+    let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+    push_events(&mut world, MAX_COLLISION_EVENTS_3D + 1);
+    world.step(1.0 / 60.0)?;
+    assert_eq!(world.get_collision_event_count(), 0);
+    push_events(&mut world, MAX_COLLISION_EVENTS_3D + 2);
+    assert_eq!(world.take_dropped_events(), 3);
+    Ok(())
+}

@@ -707,6 +707,10 @@ Cause. La config Vite n'a pas gwen:transform-pipeline. Fix. Ajoutez gwen() de @g
 ### PHYSICS3D:BVH_PREBAKE_FAILED {#physics3d-bvh-prebake-failed}
 
 Cause. `physics3d:bvh-prebake` lève ce code quand un `.glb` relatif passé à `useMeshCollider` ou `preloadMeshCollider` n'est pas sur le disque (`packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`), ou quand la lecture ou le calcul lève (`packages/physics3d/src/transforms/bvh-prebake.ts#failBake`). Un fichier absent nomme le chemin absolu. Un calcul qui lève nomme le chemin relatif et garde l'erreur d'origine dans `cause`. La ligne `Fix:` n'est présente que si `NODE_ENV` n'est pas `production`. Fix. Vérifiez le chemin par rapport au fichier qui importe. Exportez le maillage en triangles.
+
+### PHYSICS3D:COLLISION_EVENTS_DROPPED {#physics3d-collision-events-dropped}
+
+Cause. Dev seulement, niveau warn, une fois par moteur (`packages/physics3d/src/plugin/collision-events.ts#warnDroppedEvents`). Un pas a produit plus d'événements de collision que le monde n'en garde, soit 1024 (`crates/gwen-core/src/physics3d/events.rs#MAX_COLLISION_EVENTS_3D`). Un événement est une paire qui commence ou cesse de se toucher. Les événements au-delà de la limite sont perdus : aucun hook, callback de contact ou callback de capteur ne les reçoit. Une build de production n'écrit rien. Fix. Restez sous 1024 événements par pas : étalez les apparitions, les déplacements et les suppressions sur plusieurs pas, ou utilisez les calques et les masques pour que moins de corps puissent se toucher.
 <!-- errors-table:end PHYSICS3D -->
 
 ## @gwenjs/renderer-core

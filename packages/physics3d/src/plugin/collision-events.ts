@@ -117,6 +117,21 @@ export function detectLocalCollisions(ctx: PluginContext): InternalCollisionEven
 
 // ─── WASM collision event reading ──────────────────────────────────────────────
 
+/** Dev only. Warns once per engine when the WASM buffer refused events. */
+export function warnDroppedEvents(ctx: PluginContext): void {
+  if (__GWEN_DEV__) {
+    if (ctx.droppedEventsWarned) return;
+    const lost = ctx.coreBridge?.exports.physics3d_take_dropped_events() ?? 0;
+    if (lost === 0) return;
+    ctx.droppedEventsWarned = true;
+    ctx.log.warn(
+      `[PHYSICS3D:COLLISION_EVENTS_DROPPED] Events lost: ${lost}. One physics step stores at ` +
+        `most ${MAX_EVENTS_3D} collision events: let fewer pairs start or stop touching in the ` +
+        "same step.",
+    );
+  }
+}
+
 /**
  * Live WASM collision bytes for this frame.
  *

@@ -1421,6 +1421,14 @@ export interface Physics3DWasmBridge {
    */
   physics3d_take_disabled_slots(): Uint32Array;
   /**
+   * Return the number of 3D collision events a full buffer refused since the last call,
+   * then set it back to 0. A step keeps the count.
+   *
+   * Returns `0` if the world is not initialised.
+   * Cannot fail: returns the refused event count, or 0 when the world is absent.
+   */
+  physics3d_take_dropped_events(): number;
+  /**
    * Replace the height data of an existing heightfield collider.
    *
    * Atomically removes the old collider and inserts a new one with the
