@@ -384,8 +384,8 @@ test("check fails when the dev glue is missing", () => {
   );
 });
 
-test("committed locks hold 32, 57, 97 fallible entries", () => {
-  const expected = { light: 32, physics2d: 57, physics3d: 97 };
+test("committed locks hold 32, 59, 97 fallible entries", () => {
+  const expected = { light: 32, physics2d: 59, physics3d: 97 };
   for (const build of BUILDS) {
     const parsed = JSON.parse(
       readFileSync(join(repoRoot, "scripts/wasm-interface", `${build}.lock.json`), "utf8"),
