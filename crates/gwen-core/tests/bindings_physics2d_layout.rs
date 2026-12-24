@@ -65,7 +65,7 @@ const BODY_EXPORTS: [&str; 3] = [
     "physics_remove_rigid_body",
 ];
 
-const COLLIDER_EXPORTS: [&str; 16] = [
+const COLLIDER_EXPORTS: [&str; 17] = [
     "physics_add_box_collider",
     "physics_add_ball_collider",
     "physics_add_capsule_collider",
@@ -74,6 +74,7 @@ const COLLIDER_EXPORTS: [&str; 16] = [
     "physics_set_collider_material",
     "physics_set_collider_enabled",
     "physics_set_collider_sensor",
+    "physics_set_collider_shape",
     "physics_read_position",
     "physics_read_linear_velocity",
     "physics_get_read_scratch_ptr",
@@ -117,7 +118,7 @@ fn body_holds_the_three_body_exports_and_bindings_holds_none() {
 }
 
 #[test]
-fn collider_holds_the_sixteen_collider_exports_and_bindings_holds_none() {
+fn collider_holds_the_seventeen_collider_exports_and_bindings_holds_none() {
     assert_section("bindings/physics2d/collider.rs", &COLLIDER_EXPORTS);
 }
 
