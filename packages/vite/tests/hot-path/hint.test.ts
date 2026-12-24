@@ -482,16 +482,24 @@ it("quiet P1 P2 P4", async () => {
 it("hint pages", () => {
   const pages = ["advanced/build-pipeline.md", "advanced/performance.md", "api/vite.md"];
   const languages = [
-    ["docs", "once per loop", "at each transform", "P3 or P5", ["`if`", "helper", "silent"]],
+    [
+      "docs",
+      "once per loop",
+      "at each transform",
+      "P3 or P5",
+      ["`if`", "helper", "silent"],
+      "Each transform of a module logs its own lookup warnings",
+    ],
     [
       "docs/fr",
       "une fois par boucle",
       "à chaque transformation",
       "P3 ou P5",
       ["`if`", "auxiliaire", "silencieu"],
+      "Chaque transformation d'un module journalise ses propres avertissements de recherche",
     ],
   ] as const;
-  for (const [root, once, each, which, uninspected] of languages) {
+  for (const [root, once, each, which, uninspected, lookups] of languages) {
     for (const page of [...pages, "api/errors.md"].map((name) => `${root}/${name}`)) {
       let text = readFileSync(join(repoRoot, page), "utf8");
       if (page.endsWith("errors.md")) {
@@ -504,5 +512,7 @@ it("hint pages", () => {
     const pipeline = readFileSync(join(repoRoot, root, "advanced/build-pipeline.md"), "utf8");
     const silent = pipeline.split("\n").some((line) => uninspected.every((w) => line.includes(w)));
     expect(silent, root).toBe(true);
+    // Only the lookup warnings come back at each transform: the loop hint does not.
+    expect(pipeline, root).toContain(lookups);
   }
 });
