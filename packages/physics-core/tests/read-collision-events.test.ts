@@ -120,6 +120,26 @@ describe("readCollisionEvents", () => {
     expect(pool[0]).toEqual(plain);
   });
 
+  it("the 16-byte layout reads its removed bits", () => {
+    const view = buffer(48);
+    write16(view, 0, 11, 22, 2, 7, 8);
+    write16(view, 1, 33, 44, 4, 9, 10);
+    write16(view, 2, 55, 66, 7, 9, 10);
+    const pool = [blank(), blank(), blank()];
+    api.readCollisionEvents(view, 3, pool, LAYOUT_16);
+    const bits = pool.map((e) => [e.started, e.aRemoved, e.bRemoved]);
+    expect(bits).toEqual([
+      [false, true, undefined],
+      [false, undefined, true],
+      [true, true, true],
+    ]);
+    // The same pool entry reused for a row with no bit carries none.
+    write16(view, 0, 11, 22, 1, 7, 8);
+    api.readCollisionEvents(view, 1, pool, LAYOUT_16);
+    const plain = { slotA: 11, slotB: 22, aColliderId: 7, bColliderId: 8, started: true };
+    expect(pool[0]).toEqual(plain);
+  });
+
   it("0xffff means absent", () => {
     expect(typeof api.readCollisionEvents).toBe("function");
     const narrow = buffer(16);

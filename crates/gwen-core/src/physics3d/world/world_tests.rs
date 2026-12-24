@@ -2755,6 +2755,23 @@ fn collector_keeps_collecting_after_a_poisoned_lock() {
     assert_eq!(ev.flags, 1);
 }
 
+#[test]
+fn removed_colliders_are_forgotten_3d() -> Result<(), Physics3DError> {
+    let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+    // Neither body touches anything: no event reads what is remembered.
+    for (slot, x) in [(0, 0.0), (1, 9.0)] {
+        assert!(world.add_body(slot, x, 0.0, 0.0, 1, 1.0, 0.0, 0.0));
+        let all = u32::MAX;
+        world.add_sphere_collider(slot, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, all, all, 3)?;
+    }
+    assert!(world.remove_body(0));
+    world.remove_collider(1, 3)?;
+    assert_eq!(world.collision_events.removed.len(), 2);
+    world.step(1.0 / 60.0)?;
+    assert_eq!(world.collision_events.removed.len(), 0);
+    Ok(())
+}
+
 /// `0` and `16` are stored. `17` and `255` are stored as `16`.
 #[test]
 fn set_body_solver_iterations_caps_at_16() -> Result<(), Physics3DError> {
