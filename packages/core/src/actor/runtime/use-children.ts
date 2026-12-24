@@ -19,6 +19,7 @@
 import type { ActorDefinition, PlaceHandle } from "./types";
 import { pendingSafeApi } from "./instance-api";
 import type { EntityId } from "../../engine/engine-api";
+import { isAliveAfterPendingOps } from "../../engine/engine-entities";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context";
 import { ActorErrorCodes } from "../../errors.generated";
 import { GwenActorError } from "../../core/error-classes/actor";
@@ -249,7 +250,9 @@ export function useChildren(): ChildrenHandle {
     detach<API>(handle: PlaceHandle<API>): void {
       const childId = handle.entityId;
       if (!owned.has(childId)) {
-        if (__GWEN_DEV__) {
+        // Silent only for a child its pool took back: listed, alive, held by no parent.
+        const taken = _handles.delete(childId) && !tables.owners.has(childId);
+        if (__GWEN_DEV__ && !(taken && isAliveAfterPendingOps(engine, childId))) {
           engine.logger
             .child("gwen:children")
             .warn(
