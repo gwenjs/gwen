@@ -20,7 +20,6 @@ import { onSensorEnter, onSensorExit } from "../../src/composables/on-sensor";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
-import { useKinematicBody } from "../../src/composables/use-kinematic-body";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
 import { useStaticBody } from "../../src/composables/use-static-body";
 import { bodySeams } from "../../src/internal/body-owner";
@@ -86,7 +85,15 @@ async function openWorld({ ppm = 1 } = {}) {
   };
   const y = (id: EntityId) => physics.getPosition(id)?.y ?? Number.NaN;
   /** Where a ball dropped at `x` is after `frames`. The ball is then removed. */
-  const drop = async (x: number, { from = 6, vy = 0, frames = 180, opts = {} as Groups } = {}) => {
+  const drop = async (
+    x: number,
+    {
+      from = 6,
+      vy = 0,
+      frames = 180,
+      opts = {},
+    }: { from?: number; vy?: number; frames?: number; opts?: Groups } = {},
+  ) => {
     const id = ball([x, from], vy, opts);
     await advance(frames);
     const end = y(id);
@@ -177,7 +184,6 @@ describe("2D round shapes on the body of the actor", () => {
       () => void useBoxCollider({ w: 1, h: 1 }),
       () => void useStaticBody(),
       () => void useDynamicBody(),
-      () => void useKinematicBody(),
     ];
     for (const old of olds) {
       for (const shape of [leftSphere, rightCapsule]) {

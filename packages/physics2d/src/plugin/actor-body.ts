@@ -12,10 +12,13 @@ import { setOwner } from "./entity-owner";
 import { callPhysicsExport } from "./wasm-errors";
 
 type RigidBodyOptions = NonNullable<Parameters<Physics2DAPI["addRigidBody"]>[4]>;
-/** The body of one actor. No `pose`: the body starts at the pose of the actor's node. */
+/**
+ * The body of one actor. No `pose`: the body starts at the pose of the actor's node. A kinematic
+ * `pose` wins over the node at every build, and `angle` (default 0) is the aim of that build.
+ */
 export type Body2D = Omit<RigidBodyOptions, "additionalSolverIterations"> & {
   readonly kind: BodyKind;
-  readonly pose?: { readonly x: number; readonly y: number };
+  readonly pose?: { readonly x: number; readonly y: number; readonly angle?: number | undefined };
 };
 /** One collider of an actor, in world units. */
 export type Collider2D = Omit<ColliderOptions, "colliderId"> &
@@ -24,6 +27,12 @@ export type Collider2D = Omit<ColliderOptions, "colliderId"> &
     | { readonly shape: "ball"; readonly radius: number }
     | { readonly shape: "capsule"; readonly radius: number; readonly halfHeight: number }
   );
+
+/**
+ * An aim that reads as 0. The WASM drops an aim equal to the built pose, angle 0, and the body
+ * then takes the angle of its node at the first step.
+ */
+const ZERO_AIM = 1e-30;
 
 /** Keeps the index of a collider removed before the build: no size and no mass. */
 const REMOVED: Collider2D = { shape: "ball", radius: 0, density: 0 };
@@ -98,7 +107,7 @@ function build(
   const floats = new Float32Array(memory.buffer, address, length);
   const slot = entityIndex(entityId);
   const { kind = "fixed", ccdEnabled: ccd, initialVelocity: speed } = body ?? {};
-  const pose = atNode ? undefined : body?.pose;
+  const pose = atNode && kind !== "kinematic" ? undefined : body?.pose;
   const flags =
     (pose ? at.BODY_FLAG_POSE : 0) |
     (body?.fixedRotation ? at.BODY_FLAG_FIXED_ROTATION : 0) |
@@ -121,6 +130,13 @@ function build(
   const [handle = 0] = new Uint32Array(memory.buffer, address + at.BODY_SLOT * 4, 1);
   setOwner(st, slot, entityId, handle);
   st.kindBySlot.set(slot, kind);
+  // Here, not in the composable: a service call or a scene wake builds too. Through the export:
+  // the service would build this record again.
+  if (kind === "kinematic" && pose) {
+    callPhysicsExport(st, "physics_set_kinematic_position", () =>
+      pb.physics_set_kinematic_position(slot, pose.x, pose.y, pose.angle || ZERO_AIM),
+    );
+  }
   colliders.forEach((collider, id) => {
     if (collider === undefined) removeCollider(seam, slot, id);
     else if (__GWEN_DEV__) warnSize(seam, collider);
@@ -198,6 +214,13 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
   });
   bodies.set(physics, use);
   return use;
+}
+
+/** The handle of the body `entityId` has in the world of `physics`, `undefined` with none. */
+export function bodyHandleOf(physics: Physics2DAPI, entityId: EntityId): number | undefined {
+  const st = bodySeams.get(physics)?.st;
+  // By owner: the slot of a destroyed actor serves another entity.
+  return st && ownsBody(st, entityId) ? st.handleBySlot.get(entityIndex(entityId)) : undefined;
 }
 
 /** The record of the body of the actor being built, in the world of `physics`. Factory only. */

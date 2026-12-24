@@ -165,7 +165,9 @@ const sig: (options?: KinematicBodyOptions<"2d">) => KinematicBodyHandle = useKi
 void sig;
 ```
 
-**Description.** Ajoute un corps cinématique. Champs : `initialPosition?`, `initialRotation?`, `fixedRotation?`. La gravité ne le déplace pas. On le pilote avec `setVelocity` ou `moveTo`. Sans `initialPosition`, le corps démarre à la pose du transform de l'acteur. Avec elle, cette position l'emporte.
+**Description.** Ajoute un corps cinématique. Champs : `initialPosition?`, `initialRotation?`, `fixedRotation?`. La gravité ne le déplace pas. On le pilote avec `setVelocity` ou `moveTo`. Sans `initialPosition`, le corps démarre à la pose du transform de l'acteur. Avec elle, cette position l'emporte, à l'angle `initialRotation`, 0 sans lui.
+
+C'est l'unique corps de l'acteur : `useSphereCollider` et `useCapsuleCollider` y posent leurs formes. Il est construit au retour de la factory, ou à un premier `moveTo`, `teleport` ou `bodyId` dans celle-ci. Une libération du pool le gèle jusqu'à l'acquisition suivante. Désactivé ou libéré, `active` vaut `false`, et `moveTo` et `teleport` ne font rien. Sans collider, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`.
 
 **Retourne :** `KinematicBodyHandle` (`bodyId`, `active`, `moveTo`, `setVelocity`, `setAngularVelocity`, `velocity`, `angularVelocity`, `enable`, `disable`, `teleport`)
 
@@ -255,7 +257,7 @@ const sig: (options: SphereColliderOptions<"2d">) => SphereColliderHandle = useS
 void sig;
 ```
 
-**Description.** Ajoute un cercle à l'unique corps de l'acteur. Sans composable de corps, c'est un corps statique, et plusieurs formes le partagent. Champs : `radius`, et en option `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`. Il est solide par défaut. Il n'y a ni `isSensor` ni `material`. Dans un même acteur avec `useBoxCollider` ou un composable de corps, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`.
+**Description.** Ajoute un cercle à l'unique corps de l'acteur. Avec `useKinematicBody`, ce corps est cinématique. Sans composable de corps, c'est un corps statique. Plusieurs formes le partagent. Champs : `radius`, et en option `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`. Il est solide par défaut. Il n'y a ni `isSensor` ni `material`. Dans un même acteur avec `useBoxCollider`, `useDynamicBody` ou `useStaticBody`, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`.
 
 **Retourne :** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`). `colliderId` est l'id que rapportent les événements de collision et de capteur.
 

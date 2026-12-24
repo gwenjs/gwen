@@ -152,6 +152,8 @@ Each actor needs exactly one body composable. Choose based on how the body shoul
 
 A body starts at the pose of the actor's transform, and a `dynamic` or `kinematic` body owns that pose afterwards. Move a body with `teleport(x, y)`, not by writing the transform. See [pose and ownership](/api/physics2d#pose-and-ownership). A reused `kinematic` body starts still: its velocities are zero at each pool acquire, and a velocity set in `onReset` is kept.
 
+`useKinematicBody` is the one body of the actor: `useSphereCollider` and `useCapsuleCollider` put their shapes on it. It is built when the factory returns, or at a first use of the body there. A pool release freezes it until the next acquire.
+
 ```ts
 // Fully simulated falling crate
 const CrateActor = defineActor(CratePrefab, () => {
@@ -174,7 +176,7 @@ const GroundActor = defineActor(GroundPrefab, () => {
 
 ## Colliders
 
-`useSphereCollider` and `useCapsuleCollider` add their shape to the one body of the actor. With no body composable it is a static body, and several shapes share it. `useBoxCollider` still registers its own fixed body: in one actor with a sphere or a capsule, it throws `PHYSICS2D:BODY_ALREADY_EXISTS`, and so does a body composable.
+`useSphereCollider` and `useCapsuleCollider` add their shape to the one body of the actor. With `useKinematicBody` that body is kinematic. With no body composable it is a static body. Several shapes share it. `useBoxCollider` still registers its own fixed body: in one actor with a sphere or a capsule, it throws `PHYSICS2D:BODY_ALREADY_EXISTS`, and so do `useDynamicBody` and `useStaticBody`.
 
 | Composable | Shape |
 |---|---|
