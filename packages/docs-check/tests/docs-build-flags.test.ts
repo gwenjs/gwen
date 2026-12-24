@@ -66,14 +66,33 @@ describe("build flags page", () => {
   });
 
   it("mesh worker flag row", () => {
-    const rows = flagRows(textOf(PAGE));
-    const row = rows.find((cells) => cells[0] === "`physics3dMeshWorker`");
-    expect(row?.[1] ?? "").toContain("`useMeshCollider`");
-    expect(row?.[2] ?? "").toMatch(/^[+−]\d+ gzip when off/);
-    const off = textOf(PAGE)
-      .split("\n")
-      .find((line) => line.startsWith("With `physics3dMeshWorker` off"));
-    expect(off ?? "").toContain("built at once");
+    const pages = [
+      {
+        file: PAGE,
+        heading: "## Flag table",
+        cost: /^[+−]\d+ gzip when off/,
+        start: "With `physics3dMeshWorker` off",
+        off: "built at once",
+        preload: "A game that imports `preloadMeshCollider` keeps the worker file.",
+      },
+      {
+        file: "docs/fr/advanced/build-flags.md",
+        heading: "## Table des flags",
+        cost: /^[+−]\d+ gzip quand désactivé/,
+        start: "Quand `physics3dMeshWorker` est désactivé",
+        off: "construit tout de suite",
+        preload: "Un jeu qui importe `preloadMeshCollider` garde le fichier du worker.",
+      },
+    ];
+    for (const { file, heading, cost, start, off, preload } of pages) {
+      const page = textOf(file);
+      const row = flagRows(page, heading).find((cells) => cells[0] === "`physics3dMeshWorker`");
+      expect([file, row?.[1] ?? ""]).toEqual([file, expect.stringContaining("`useMeshCollider`")]);
+      expect([file, row?.[2] ?? ""]).toEqual([file, expect.stringMatching(cost)]);
+      const paragraph = page.split("\n").find((line) => line.startsWith(start)) ?? "";
+      expect([file, paragraph]).toEqual([file, expect.stringContaining(off)]);
+      expect([file, paragraph]).toEqual([file, expect.stringContaining(preload)]);
+    }
   });
 
   it("actorWithoutPrefab cost row", () => {
