@@ -83,6 +83,7 @@ export const SCANS = [
   ["packages/vite/tests/dev-strip.test.ts", "packages/*/package.json", "packages/physics3d/src/**"],
   ["packages/vite/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/vite/tests/hot-path/hoist-allow-list-layout.test.ts", "architecture/baseline.json", "docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"],
+  ["packages/vite/tests/hot-path/hoist-calls.test.ts", "docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"],
   ["packages/vite/tests/neighbour-guide-vitest.test.ts", "docs/kit/leaving-core.md"],
   ["packages/vite/tests/no-scene-router.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md", "docs/api/vite.md", "docs/fr/api/vite.md"],
   ["packages/vite/tests/optimizer-docs.test.ts", "docs/api/vite.md", "docs/fr/api/vite.md", "docs/advanced/performance.md", "docs/fr/advanced/performance.md", "docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"],
