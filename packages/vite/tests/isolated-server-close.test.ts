@@ -116,6 +116,28 @@ describe("closing an isolated vite test server", () => {
     }
   });
 
+  it("close waits for the build that a restart left writing in a removed folder", async () => {
+    const build = heldBuild();
+    const server = await openApp(2, build.plugin);
+    try {
+      await build.reached;
+      // The restart removes the folder of the held build. Its own build goes through and is
+      // committed, so no temp folder is listed while the first build still has to write.
+      build.arm(false);
+      await server.restart(true);
+      await vi.waitFor(() => expect(existsSync(join(server.config.cacheDir, "deps"))).toBe(true));
+      let released = false;
+      const closedAfterRelease = server.close().then(() => released);
+      await setTimeout(200);
+      released = true;
+      build.release();
+      expect(await closedAfterRelease).toBe(true);
+    } finally {
+      build.release();
+      await server.close();
+    }
+  });
+
   // The runner's timeout is wide: the run takes a few seconds, more on a loaded machine.
   it("many closes during a real write leave the cache folder untouched and reject nothing", async () => {
     const rejections: unknown[] = [];
