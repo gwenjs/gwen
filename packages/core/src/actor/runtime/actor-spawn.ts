@@ -72,8 +72,6 @@ export function createActorSpawn<Props, PublicAPI>(
    */
   function registerTables(engine: ScopeEngine, instance: ActorInstance<PublicAPI>): void {
     const { entityId } = instance;
-    // `despawn` reads the tables of an engine that holds a bucket only.
-    bucketFor(engine);
 
     // Per-engine lookup tables for useChildren() cascade.
     // A freshly spawned entity is never owned or pooled on this engine.

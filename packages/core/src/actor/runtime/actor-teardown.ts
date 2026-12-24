@@ -8,7 +8,7 @@ import type { EntityId } from "../../engine/engine-api";
 import type { ActorInstance } from "./types";
 import { popEngine, pushEngine } from "../../engine/engine-local";
 import { _actorScopes, actorTablesFor } from "./actor-context";
-import { deferEnd, startEnding } from "./end-actor";
+import { deferEnd, madeTablesOf, startEnding } from "./end-actor";
 
 import type { ScopeEngine } from "../../context/scope";
 
@@ -30,14 +30,13 @@ export function createActorTeardown<PublicAPI>(
 ) {
   /** The instance of `entityId` on `engine`. One that still starts is in the engine tables only. */
   function instanceOn(engine: ScopeEngine, entityId: EntityId): ActorInstance<unknown> | undefined {
-    const bucket = _buckets.get(engine);
-    // Never spawned here: no table is made, which a stopped engine would refuse.
-    if (bucket === undefined) return undefined;
-    const listed = bucket.get(entityId);
+    const listed = _buckets.get(engine)?.get(entityId);
     if (listed !== undefined) return listed;
-    const { actors, instances } = actorTablesFor(engine);
+    const tables = madeTablesOf(engine);
     // A plugin name is unique on an engine: it tells the actors of this definition.
-    return actors.get(entityId)?.name === pluginName ? instances.get(entityId) : undefined;
+    return tables?.actors.get(entityId)?.name === pluginName
+      ? tables.instances.get(entityId)
+      : undefined;
   }
 
   /** The current engine when it installed this actor, else the only one that did. */

@@ -8,6 +8,18 @@ import { setEntityOwner } from "../../engine/engine-entities.js";
 import { asFullEngine, popEngine, pushEngine } from "../../engine/engine-local.js";
 import type { ActorTables } from "./actor-context";
 
+/** The actor tables of each engine that made them. */
+const madeTables = new WeakMap<object, ActorTables>();
+
+/**
+ * The tables of `engine`, without making them: a stopped engine refuses new ones. They outlive the
+ * stop, emptied of every actor that ended.
+ * @internal
+ */
+export function madeTablesOf(engine: object): ActorTables | undefined {
+  return madeTables.get(engine);
+}
+
 /** The instances whose teardown has started. None is used again. */
 const ending = new WeakSet<object>();
 
@@ -59,6 +71,7 @@ export function hasEnded(instance: object): boolean {
  */
 export function endActorsOnDestroy(engine: GwenPluginEngine, tables: ActorTables): void {
   const full = asFullEngine(engine);
+  madeTables.set(engine, tables);
   setEntityOwner(engine, (id) => {
     const instance = tables.instances.get(id);
     if (instance === undefined) return undefined;
