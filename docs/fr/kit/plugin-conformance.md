@@ -207,7 +207,7 @@ Un plugin n'importe que des entrées publiques du framework. Le tableau ci-desso
 |--------|-------------------------------------------|----------------------------------------|
 | `@gwenjs/schema` | `@gwenjs/schema` | |
 | `@gwenjs/kit` | `@gwenjs/kit`, `@gwenjs/kit/plugin`, `@gwenjs/kit/module` | |
-| `@gwenjs/core` | `@gwenjs/core`, `@gwenjs/core/system`, `@gwenjs/core/actor`, `@gwenjs/core/scene`, `@gwenjs/core/tween`, `@gwenjs/core/zone`, `@gwenjs/core/system/module`, `@gwenjs/core/actor/module`, `@gwenjs/core/scene/module`, `@gwenjs/core/tween/module` | `@gwenjs/core/node`, `@gwenjs/core/testing` |
+| `@gwenjs/core` | `@gwenjs/core`, `@gwenjs/core/system`, `@gwenjs/core/actor`, `@gwenjs/core/scene`, `@gwenjs/core/tween`, `@gwenjs/core/zone`, `@gwenjs/core/store`, `@gwenjs/core/system/module`, `@gwenjs/core/actor/module`, `@gwenjs/core/scene/module`, `@gwenjs/core/tween/module` | `@gwenjs/core/node`, `@gwenjs/core/testing` |
 | `@gwenjs/math` | `@gwenjs/math` | |
 | `@gwenjs/renderer-core` | `@gwenjs/renderer-core`, `@gwenjs/renderer-core/module` | `@gwenjs/renderer-core/testing` |
 | `@gwenjs/camera-core` | `@gwenjs/camera-core`, `@gwenjs/camera-core/module` | |

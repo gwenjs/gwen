@@ -258,6 +258,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
             "@gwenjs/core/actor",
             "@gwenjs/core/scene",
             "@gwenjs/core/zone",
+            "@gwenjs/core/store",
             "@gwenjs/core/bootstrap",
             "@gwenjs/core/hmr",
             "@gwenjs/core/system/module",

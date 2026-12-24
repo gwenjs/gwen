@@ -31,6 +31,7 @@ const EXPECTED: ReadonlyArray<readonly [string, string, string]> = [
   ["@gwenjs/core/scene", "core", "./scene"],
   ["@gwenjs/core/tween", "core", "./tween"],
   ["@gwenjs/core/zone", "core", "./zone"],
+  ["@gwenjs/core/store", "core", "./store"],
   ["@gwenjs/core/system/module", "core", "./system/module"],
   ["@gwenjs/core/actor/module", "core", "./actor/module"],
   ["@gwenjs/core/scene/module", "core", "./scene/module"],

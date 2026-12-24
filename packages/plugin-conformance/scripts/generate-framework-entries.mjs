@@ -23,7 +23,7 @@ const TABLE = {
   schema: { src: ["."], tests: [] },
   kit: { src: [".", "./plugin", "./module"], tests: [] },
   core: {
-    src: [".", "./system", "./actor", "./scene", "./tween", "./zone"],
+    src: [".", "./system", "./actor", "./scene", "./tween", "./zone", "./store"],
     modules: true,
     tests: ["./testing", "./node"],
   },

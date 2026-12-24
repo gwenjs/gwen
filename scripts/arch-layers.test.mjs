@@ -418,7 +418,8 @@ const KERNEL = `types/ utils/ logger/ internal/ core/ components/ context/ hooks
   engine/wasm-module-handle.ts engine/expected-abi.generated.ts`.split(/\s+/);
 const ENTRIES =
   `index.ts bootstrap.ts hmr-entry.ts node.ts testing.ts errors.ts bridge/index.ts dev-install.ts
-  system-entry.ts actor-entry.ts scene-entry.ts tween-entry.ts zone-entry.ts`.split(/\s+/);
+  system-entry.ts actor-entry.ts scene-entry.ts tween-entry.ts zone-entry.ts
+  store-entry.ts`.split(/\s+/);
 
 test("the committed map holds the core layers in order with record 0009", () => {
   const parsed = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));

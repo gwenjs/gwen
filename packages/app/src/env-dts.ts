@@ -49,4 +49,8 @@ declare module "#gwen/tween" {
 declare module "#gwen/zone" {
   export * from "@gwenjs/core/zone";
 }
+
+declare module "#gwen/store" {
+  export * from "@gwenjs/core/store";
+}
 `;

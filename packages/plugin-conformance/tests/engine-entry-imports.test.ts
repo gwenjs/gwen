@@ -28,6 +28,7 @@ const ENTRY_ROWS: Readonly<Record<string, string>> = {
   "#gwen/system": "@gwenjs/core/system",
   "#gwen/tween": "@gwenjs/core/tween",
   "#gwen/zone": "@gwenjs/core/zone",
+  "#gwen/store": "@gwenjs/core/store",
 };
 
 /** `<code> <file>:<line> <message>` of each import or peer finding, in report order. */

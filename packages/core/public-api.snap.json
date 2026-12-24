@@ -381,5 +381,9 @@
   "./zone": {
     "values": ["defineZone", "useZones"],
     "types": ["UseZonesOptions", "UseZonesStreamer", "ZoneContext", "ZoneDefinition", "ZoneOptions"]
+  },
+  "./store": {
+    "values": ["defineStore", "useStore"],
+    "types": ["Savable", "StoreDefinition", "StoreScope"]
   }
 }

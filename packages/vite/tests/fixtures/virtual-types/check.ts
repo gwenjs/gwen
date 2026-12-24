@@ -11,6 +11,7 @@ export const actor: Same<typeof import("#gwen/actor"), typeof import("@gwenjs/co
 export const scene: Same<typeof import("#gwen/scene"), typeof import("@gwenjs/core/scene")> = true;
 export const tween: Same<typeof import("#gwen/tween"), typeof import("@gwenjs/core/tween")> = true;
 export const zone: Same<typeof import("#gwen/zone"), typeof import("@gwenjs/core/zone")> = true;
+export const store: Same<typeof import("#gwen/store"), typeof import("@gwenjs/core/store")> = true;
 
 // Control: two different targets are not the same type.
 export const control: Same<typeof import("#gwen/core"), typeof import("@gwenjs/core/system")> =
