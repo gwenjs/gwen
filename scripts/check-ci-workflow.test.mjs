@@ -2318,7 +2318,7 @@ test("the test that rust-miri-physics-build runs alone exists in physics3d_build
   // --skip takes every name that contains the text: a second one would run in no leg.
   const tests = [...source.matchAll(/^#\[test\]\r?\nfn (\w+)/gm)].map((match) => match[1] ?? "");
   assert.deepEqual(
-    tests.filter((test) => test.includes(name)),
+    tests.filter((found) => found.includes(name)),
     [name],
   );
 });
