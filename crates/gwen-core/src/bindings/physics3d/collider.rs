@@ -516,6 +516,75 @@ impl Engine {
         Ok(true)
     }
 
+    // ─── Physics 3D — Live collider setters ────────────────────────────────────
+
+    /// Set the friction and the restitution of collider `collider_id` of the body of
+    /// `entity_index`. The new material holds from the next step, sleeping bodies included;
+    /// the values the collider has already change nothing.
+    ///
+    /// # Errors
+    /// [`Physics3DError::WorldNotInitialized`], then `INVALID_COLLIDER` for a value that is not
+    /// finite, then [`Physics3DError::ColliderNotFound`]. The world is unchanged on error.
+    pub fn physics3d_set_collider_material(
+        &mut self,
+        entity_index: u32,
+        collider_id: u32,
+        friction: f32,
+        restitution: f32,
+    ) -> Result<(), Physics3DError> {
+        let world = self.world3d_mut()?;
+        world.set_collider_material(entity_index, collider_id, friction, restitution)
+    }
+
+    /// Set the groups collider `collider_id` of the body of `entity_index` is in (`membership`)
+    /// and the groups it collides with (`filter`). Two colliders touch when each one is in a
+    /// group the other collides with.
+    ///
+    /// # Errors
+    /// [`Physics3DError::WorldNotInitialized`] or [`Physics3DError::ColliderNotFound`].
+    pub fn physics3d_set_collider_groups(
+        &mut self,
+        entity_index: u32,
+        collider_id: u32,
+        membership: u32,
+        filter: u32,
+    ) -> Result<(), Physics3DError> {
+        let world = self.world3d_mut()?;
+        world.set_collider_groups(entity_index, collider_id, membership, filter)
+    }
+
+    /// Disable or enable collider `collider_id` of the body of `entity_index`. On a dormant
+    /// body it takes effect when the body wakes. A dynamic body whose mass comes from its
+    /// colliders only has none while they are disabled, and gravity does not pull it.
+    ///
+    /// # Errors
+    /// [`Physics3DError::WorldNotInitialized`] or [`Physics3DError::ColliderNotFound`].
+    pub fn physics3d_set_collider_enabled(
+        &mut self,
+        entity_index: u32,
+        collider_id: u32,
+        enabled: bool,
+    ) -> Result<(), Physics3DError> {
+        let world = self.world3d_mut()?;
+        world.set_collider_enabled(entity_index, collider_id, enabled)
+    }
+
+    /// Make collider `collider_id` of the body of `entity_index` a sensor, or solid again. The
+    /// contact or overlap that goes away reports its end at the next step, and lowers the
+    /// sensor state then. A sensor made solid keeps its overlap with another sensor.
+    ///
+    /// # Errors
+    /// [`Physics3DError::WorldNotInitialized`] or [`Physics3DError::ColliderNotFound`].
+    pub fn physics3d_set_collider_sensor(
+        &mut self,
+        entity_index: u32,
+        collider_id: u32,
+        is_sensor: bool,
+    ) -> Result<(), Physics3DError> {
+        let world = self.world3d_mut()?;
+        world.set_collider_sensor(entity_index, collider_id, is_sensor)
+    }
+
     /// Bulk-spawn N static box bodies in one call.
     ///
     /// Entity indices must be pre-allocated by the TypeScript caller via
