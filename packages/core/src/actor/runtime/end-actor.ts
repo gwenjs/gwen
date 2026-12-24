@@ -11,6 +11,34 @@ import type { ActorTables } from "./actor-context";
 /** The instances whose teardown has started. None is used again. */
 const ending = new WeakSet<object>();
 
+/** The instances whose factory is running, the innermost last. */
+const inFactory: object[] = [];
+
+/** The instances asked to end while their factory ran. */
+const asked = new WeakSet<object>();
+
+/** Until {@link leaveFactory}, an end of `instance` is a request. @internal */
+export function enterFactory(instance: object): void {
+  inFactory.push(instance);
+}
+
+/** The factory entered last returned or threw. @internal */
+export function leaveFactory(): void {
+  inFactory.pop();
+}
+
+/** Keep an end of `instance` for later when its factory runs. False when it does not. @internal */
+export function deferEnd(instance: object): boolean {
+  if (!inFactory.includes(instance)) return false;
+  asked.add(instance);
+  return true;
+}
+
+/** True when an end was asked while the factory of `instance` ran. @internal */
+export function endAsked(instance: object): boolean {
+  return asked.has(instance);
+}
+
 /** Mark the teardown of `instance` as started. False when it already was. @internal */
 export function startEnding(instance: object): boolean {
   if (ending.has(instance)) return false;
@@ -25,7 +53,8 @@ export function hasEnded(instance: object): boolean {
 
 /**
  * Make `destroyEntity` on an actor of `tables` run its `despawn`, with `engine` current. It
- * returns false on an actor that is ending, so its callbacks still read a live entity.
+ * returns false on an actor that is ending or asked to end, so its callbacks still read a live
+ * entity.
  * @internal
  */
 export function endActorsOnDestroy(engine: GwenPluginEngine, tables: ActorTables): void {
@@ -33,7 +62,7 @@ export function endActorsOnDestroy(engine: GwenPluginEngine, tables: ActorTables
   setEntityOwner(engine, (id) => {
     const instance = tables.instances.get(id);
     if (instance === undefined) return undefined;
-    if (ending.has(instance)) return false;
+    if (ending.has(instance) || asked.has(instance)) return false;
     const previous = pushEngine(full);
     try {
       tables.actors.get(id)?.despawn(id);
@@ -41,6 +70,6 @@ export function endActorsOnDestroy(engine: GwenPluginEngine, tables: ActorTables
       popEngine(full, previous);
     }
     // A despawn that reached no instance leaves the entity to the engine.
-    return ending.has(instance) ? true : undefined;
+    return ending.has(instance) || asked.has(instance) ? true : undefined;
   });
 }

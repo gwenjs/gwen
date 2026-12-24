@@ -1,6 +1,7 @@
 import { _currentActor } from "../../system/runtime/use-component";
 import { uncheckedAt } from "@gwenjs/kit";
 import { _actorCtx } from "./actor-context";
+import { hasEnded } from "./end-actor";
 import type { ActorContext } from "./define-actor";
 import type { ActorInstance } from "./types";
 
@@ -15,7 +16,8 @@ export function runInActor<R>(ctx: ActorContext, fn: () => R): R {
 
 /**
  * Runs the `onFactoryEnd` callbacks of `instance` in order, once, with no current actor in either
- * slot: an actor spawned by another factory does not see that actor. The first throw stops the next ones.
+ * slot: an actor spawned by another factory does not see that actor. The first throw stops the next
+ * ones, and so does the end of the actor.
  * @internal
  */
 export function runFactoryEnd(instance: Pick<ActorInstance<unknown>, "_factoryEnd">): void {
@@ -24,7 +26,9 @@ export function runFactoryEnd(instance: Pick<ActorInstance<unknown>, "_factoryEn
   instance._factoryEnd = undefined;
   _actorCtx.run(null, () =>
     _currentActor.run(null, () => {
-      for (let i = 0; i < callbacks.length; i++) uncheckedAt(callbacks, i)();
+      for (let i = 0; i < callbacks.length && !hasEnded(instance); i++) {
+        uncheckedAt(callbacks, i)();
+      }
     }),
   );
 }

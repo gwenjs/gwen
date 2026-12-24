@@ -8,7 +8,7 @@ import type { EntityId } from "../../engine/engine-api";
 import type { ActorInstance } from "./types";
 import { popEngine, pushEngine } from "../../engine/engine-local";
 import { _actorScopes, actorTablesFor } from "./actor-context";
-import { startEnding } from "./end-actor";
+import { deferEnd, startEnding } from "./end-actor";
 
 import type { ScopeEngine } from "../../context/scope";
 
@@ -28,24 +28,36 @@ export function createActorTeardown<PublicAPI>(
   _buckets: ActorBuckets<PublicAPI>,
   _engines: Set<ScopeEngine>,
 ) {
-  function engineOwning(entityId: EntityId): ScopeEngine | null {
+  /** The instance of `entityId` on `engine`. One that still starts is in the engine tables only. */
+  function instanceOn(engine: ScopeEngine, entityId: EntityId): ActorInstance<unknown> | undefined {
+    const bucket = _buckets.get(engine);
+    // Never spawned here: no table is made, which a stopped engine would refuse.
+    if (bucket === undefined) return undefined;
+    const listed = bucket.get(entityId);
+    if (listed !== undefined) return listed;
+    const { actors, instances } = actorTablesFor(engine);
+    // A plugin name is unique on an engine: it tells the actors of this definition.
+    return actors.get(entityId)?.name === pluginName ? instances.get(entityId) : undefined;
+  }
+
+  /** The current engine when it installed this actor, else the only one that did. */
+  function installedEngine(): ScopeEngine | undefined {
     const current = engineContext.tryUse();
     if (current) {
       const real = unwrapEngine(current);
-      return _buckets.get(real)?.has(entityId) ? real : null;
+      return _engines.has(real) ? real : undefined;
     }
-    if (_engines.size !== 1) return null;
-    for (const engine of _engines) {
-      if (_buckets.get(engine)?.has(entityId)) return engine;
+    if (_engines.size === 1) {
+      for (const only of _engines) return only;
     }
-    return null;
+    return undefined;
   }
 
   /**
    * Undo a spawn whose factory or `onStart` threw: same teardown as despawn().
    * A failure here is logged, so the caller still gets the original error.
    */
-  function abortSpawn(engine: ScopeEngine, instance: ActorInstance<PublicAPI>): void {
+  function abortSpawn(engine: ScopeEngine, instance: ActorInstance<unknown>): void {
     // Already torn down: the actor despawned itself before it threw.
     if (!_actorScopes.has(instance)) return;
     // Child despawn resolves the current engine, and a deferred start has none.
@@ -66,7 +78,7 @@ export function createActorTeardown<PublicAPI>(
    */
   function despawnChildren(
     engine: ScopeEngine,
-    instance: ActorInstance<PublicAPI>,
+    instance: ActorInstance<unknown>,
     message: string,
   ): { error: unknown } | undefined {
     const children = instance._children;
@@ -93,7 +105,7 @@ export function createActorTeardown<PublicAPI>(
   }
 
   function logDespawnError(
-    instance: ActorInstance<PublicAPI>,
+    instance: ActorInstance<unknown>,
     message: string,
     error: unknown,
   ): void {
@@ -107,10 +119,10 @@ export function createActorTeardown<PublicAPI>(
   // ─── despawn ─────────────────────────────────────────────────────────────
 
   function despawn(entityId: EntityId): void {
-    const engine = engineOwning(entityId);
-    const instance = engine ? _buckets.get(engine)?.get(entityId) : undefined;
-    if (!instance || !engine) return;
-    teardown(engine, instance);
+    const engine = installedEngine();
+    if (engine === undefined) return;
+    const instance = instanceOn(engine, entityId);
+    if (instance !== undefined) teardown(engine, instance);
   }
 
   /**
@@ -118,7 +130,9 @@ export function createActorTeardown<PublicAPI>(
    * A child or a cleanup that throws still lets the other children, the entity and the tables go,
    * then the first error goes on (children first, then the own cleanup); later ones are logged.
    */
-  function teardown(engine: ScopeEngine, instance: ActorInstance<PublicAPI>): void {
+  function teardown(engine: ScopeEngine, instance: ActorInstance<unknown>): void {
+    // In its factory an end is a request: the spawn runs it once the factory has returned.
+    if (deferEnd(instance)) return;
     // A second end, from its own callbacks or from those of a child, changes nothing.
     if (!startEnding(instance)) return;
     const { entityId } = instance;
