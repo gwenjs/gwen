@@ -50,7 +50,6 @@ function statesOf(scope: StoreScope): Map<string, object> {
 const kindOf = (value: unknown): string =>
   value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
 
-/** The kind of `value`, then each own key with the kind of its value. */
 const fieldsOf = (value: object): string =>
   String([kindOf(value), ...Object.entries(value).map(([k, v]) => `${k}:${kindOf(v)}`)].sort());
 
@@ -99,11 +98,12 @@ export function defineStore<State extends object & { [K in keyof State]: Savable
     let state = own.get(states);
     if (state !== undefined) return state;
     const fresh = init();
-    const existing = states.get(name);
+    const key = JSON.stringify([name, fieldsOf(fresh)]); // other fields never take this place
+    const existing = states.get(key);
     state = existing !== undefined && sameFields(existing, fresh) ? existing : fresh;
     initFields.set(state, fieldsOf(fresh));
     own.set(states, state);
-    states.set(name, state);
+    states.set(key, state);
     return state;
   };
   return { storeName: name, scope, init, read, reset: () => restore(read(), init()) };
