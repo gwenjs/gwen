@@ -4,7 +4,11 @@
  * directly, so the sync skips an entity that does not own a kinematic body without a service call
  * per entity.
  */
+import type { LayerSelector } from "@gwenjs/physics-core";
 import type { EntityId } from "@gwenjs/schema";
+
+import type { P2State } from "../plugin/plugin-context";
+import type { Physics2DSurface } from "../plugin/wasm-surface";
 
 /** `true` when `entityId` owns a KINEMATIC body in the world of one physics2d service. */
 export type KinematicBodyCheck = (entityId: EntityId) => boolean;
@@ -22,3 +26,12 @@ export function registerKinematicBodyCheck(service: object, check: KinematicBody
 export function kinematicBodyCheckOf(service: object): KinematicBodyCheck | undefined {
   return checks.get(service);
 }
+
+export interface BodySeam {
+  readonly st: P2State;
+  readonly surface: Physics2DSurface;
+  readonly maskOf: (selector: LayerSelector | undefined, role: string) => number;
+}
+
+/** By service. The plugin sets it once per install. @internal */
+export const bodySeams = new WeakMap<object, BodySeam>();

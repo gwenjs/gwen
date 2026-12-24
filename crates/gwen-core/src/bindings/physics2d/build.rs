@@ -19,6 +19,7 @@ impl Engine {
     ///
     /// A `mass` above 0 is the total mass of a dynamic body in kg, whatever its colliders;
     /// with `0`, the density of each collider decides. All bodies are built, or none.
+    /// A build writes the raw body handle of each body in the slot word of its record.
     ///
     /// `WorldNotInitialized` when `physics_init` has not run.
     /// `InvalidBodyRecord` for the first bad record.

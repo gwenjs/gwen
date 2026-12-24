@@ -13,6 +13,7 @@
       "SENSOR_ID_FOOT",
       "SHARED_MATERIAL_PRESETS",
       "clearEngineContacts",
+      "createActorBodies",
       "createContactRegistry",
       "createPhysicsPlugin",
       "createSensorRegistry",
@@ -33,6 +34,9 @@
       "selectResolvedContactsForEntityId"
     ],
     "types": [
+      "ActorBody",
+      "ActorBodyEncoder",
+      "BodyCollider",
       "BodyKind",
       "BodyOptions",
       "BodyOwnership",

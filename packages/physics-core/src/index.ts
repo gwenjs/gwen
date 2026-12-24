@@ -72,3 +72,5 @@ export { decodeDisabledBodyReason, emitDisabledBodies } from "./disabled-bodies.
 export type { DisabledBodyEvent, DisabledBodyHost, DisabledBodyReason } from "./disabled-bodies.js";
 
 export { BodyLifecycle, ForceAccumulator } from "./body-lifecycle.js";
+export { createActorBodies } from "./actor-body.js";
+export type { ActorBody, ActorBodyEncoder, BodyCollider } from "./actor-body.js";

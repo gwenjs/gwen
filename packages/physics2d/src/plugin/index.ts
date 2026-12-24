@@ -20,7 +20,7 @@ import {
   type PhysicsSensorTracker,
 } from "@gwenjs/physics-core";
 import type {} from "../augment";
-import { registerKinematicBodyCheck } from "../internal/body-owner.js";
+import { bodySeams, registerKinematicBodyCheck } from "../internal/body-owner.js";
 
 import type {
   BodyKind,
@@ -429,6 +429,7 @@ function makeAdapter(
 
   const api = createAPI(coreSlot);
   st.physicsService = api;
+  bodySeams.set(api, { st, surface, maskOf });
   // The sync system's check: two Map reads, no service call. This engine's state is made once
   // and `dispose` only clears these maps, so the maps read here are the ones `st` reads.
   const { ownerBySlot: owners, kindBySlot: kinds } = p2States.get(host);
