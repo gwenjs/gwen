@@ -44,7 +44,7 @@ An unknown name is `APP:CONFIG_INVALID`. Two modules that disagree on a core bui
 
 Costs are gzip bytes. The rows `scenePreload`, `sceneHistory` and `hiddenHold` are measured on the `hello-light` example. The rows `sceneStack`, `sceneKeepAlive` and `sceneGuards` are measured on the `scene-lean` fixture: the build with every flag on minus the build with that flag off. The row `prefabInit` is measured the same way on a scene that spawns one actor with `useActor`: the build with `features: { prefabInit: true }` minus the default build. The row `physics3dMeshWorker`, a flag of the physics3d module, is measured on the `hello-3d` example. The row `actorWithoutPrefab` is measured on the `hello-3d` example with its one actor written with no prefab. A flag with no number has no measured cost to quote.
 
-With `physics3dMeshWorker` off, no worker builds big meshes: a mesh of 500 triangles or more that the physics service gets is built at once on the main thread, as a small one is, and a baked `.bin` still loads.
+With `physics3dMeshWorker` off, no worker builds big meshes: a mesh of 500 triangles or more that the physics service gets is built at once on the main thread, as a small one is, and a baked `.bin` still loads. A game that imports `preloadMeshCollider` keeps the worker file.
 
 There is no scope flag. The lean path for a game with one scene is the build with `sceneNavigation` off.
 
