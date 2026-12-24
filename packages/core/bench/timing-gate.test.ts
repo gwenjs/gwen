@@ -1,6 +1,7 @@
 /**
  * Wall-clock gates moved out of the unit suite (D18).
- * Same operations and budgets as the former tests. Run with `vitest run --dir bench`.
+ * Same operations and budgets as the former tests.
+ * Run with `vitest run --config bench/gates.config.ts`.
  */
 
 import { describe, expect, it } from "vitest";
@@ -15,7 +16,7 @@ import type {
   TweenHandle,
   TweenOptions,
 } from "../src/tween/runtime/tween-types";
-import { ciThreshold } from "./perf";
+import { ciThreshold, reportGate } from "./perf";
 
 function claimSlot(
   pool: TweenPool,
@@ -43,7 +44,9 @@ describe("createEngine", () => {
   it("initialises in < 50ms", async () => {
     const t = performance.now();
     await createEngine();
-    expect(performance.now() - t).toBeLessThan(ciThreshold(50));
+    const elapsed = performance.now() - t;
+    reportGate("createEngine", elapsed, ciThreshold(50));
+    expect(elapsed).toBeLessThan(ciThreshold(50));
   });
 });
 
@@ -52,7 +55,9 @@ describe("engine.use / engine.unuse", () => {
     const engine = await createEngine();
     const t = performance.now();
     await engine.use({ name: "Perf", setup() {} });
-    expect(performance.now() - t).toBeLessThan(ciThreshold(5));
+    const elapsed = performance.now() - t;
+    reportGate("engine.use no-op plugin", elapsed, ciThreshold(5));
+    expect(elapsed).toBeLessThan(ciThreshold(5));
   });
 });
 
@@ -72,6 +77,7 @@ describe("Performance", () => {
       }
     });
     const elapsed = performance.now() - start;
+    reportGate("useEngine x10000", elapsed, ciThreshold(0.5, 20));
     expect(elapsed).toBeLessThan(ciThreshold(0.5, 20));
   });
 });
@@ -91,6 +97,7 @@ describe("Performance: 1,000 tweens ticking per frame", () => {
     pool.tick(0.016);
     const elapsed = performance.now() - start;
 
+    reportGate("tween tick 1000", elapsed, ciThreshold(0.5, 2));
     expect(elapsed).toBeLessThan(ciThreshold(0.5, 2));
   });
 });
@@ -107,6 +114,7 @@ describe("Performance: 10,000 tweens ticking per frame", () => {
     pool.tick(0.016);
     const elapsed = performance.now() - start;
 
+    reportGate("tween tick 10000", elapsed, ciThreshold(5, 2));
     expect(elapsed).toBeLessThan(ciThreshold(5, 2));
   });
 });
@@ -149,6 +157,7 @@ describe("Performance: defineSequence with 10 steps × 1,000 instances", () => {
     });
 
     const elapsed = performance.now() - start;
+    reportGate("useSequence 1000x10", elapsed, ciThreshold(5, 10));
     expect(elapsed).toBeLessThan(ciThreshold(5, 10));
   });
 });
@@ -167,6 +176,7 @@ describe("Performance: zero-alloc tick sanity", () => {
     }
     const elapsed = performance.now() - start;
 
+    reportGate("tween tick 100 frames", elapsed, ciThreshold(50));
     expect(elapsed).toBeLessThan(ciThreshold(50));
   });
 });

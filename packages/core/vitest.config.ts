@@ -7,7 +7,7 @@ const shared = {
   globals: true,
   environment: "node" as const,
   // `exclude` replaces Vitest defaults. Keep node_modules, .git, and dist.
-  // `bench/**` is relative to the package root, so `vitest run --dir bench` still matches.
+  // `bench/**` is relative to the package root. The gates run with `bench/gates.config.ts`.
   // measure.test.ts needs --expose-gc. Only vitest.alloc.config.ts sets that flag.
   exclude: [
     ...defaultExclude,
