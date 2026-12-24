@@ -13,7 +13,6 @@
  * @module
  */
 
-import type { Hookable } from "hookable";
 import type { GwenRuntimeHookName, GwenRuntimeHooks } from "@gwenjs/schema";
 import { NAV } from "../context/scope-halt.js";
 import { assertHookName } from "./hook-name.js";
@@ -79,6 +78,11 @@ export function releaseSlots(slots: HookSlots): void {
 }
 
 // ─── ScopedHookable ───────────────────────────────────────────────────────────
+
+/** What a {@link ScopedHookable} subscribes to: the engine bus, or the scope above it. */
+export interface HookParent {
+  hook(name: GwenRuntimeHookName, fn: never): () => void;
+}
 
 /**
  * A lifecycle-scoped wrapper around a parent `Hookable<GwenRuntimeHooks>`.
@@ -160,12 +164,12 @@ export class ScopedHookable {
   private readonly _taken = new Map<string, number>();
 
   /**
-   * @param _parent - The parent hook bus to subscribe to (usually `engine.hooks`).
+   * @param _parent - What to subscribe to: usually `engine.hooks`, or an outer scope.
    * @param adopt - Slots of a scope being hot-swapped. The n-th handler this scope registers for
    *   a hook name re-uses the n-th slot of that name instead of appending to the bus.
    */
   constructor(
-    private readonly _parent: Hookable<GwenRuntimeHooks>,
+    private readonly _parent: HookParent,
     adopt?: HookSlots,
   ) {
     this._adopt = adopt ?? null;
