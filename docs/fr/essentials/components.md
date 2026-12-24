@@ -191,7 +191,7 @@ Après une croissance de la mémoire WASM, une vue de tableau typé prise plus t
 
 Ajouter un composant que l'entité n'a pas encore écrit les défauts, puis les clés que vous passez. L'ajouter à nouveau ne corrige que ces clés. Le retirer supprime la ligne de ce composant. Dans une boucle `for (const chunk of query)` ouverte, l'ajout, le retrait et la destruction attendent la fin de cette boucle.
 
-Sur l'entité d'un acteur, `destroyEntity` exécute le `despawn` complet de l'acteur : ses enfants, `onDestroy`, ses nettoyages, puis l'entité. Les acteurs poolés ne sont pas encore couverts : rendez-en un avec `pool.release(id)`.
+Sur l'entité d'un acteur, `destroyEntity` exécute le `despawn` complet de l'acteur : ses enfants, `onDestroy`, ses nettoyages, puis l'entité. Pour recycler un acteur poolé, utilisez plutôt `pool.release(id)`.
 
 ```ts run
 import assert from "node:assert/strict";

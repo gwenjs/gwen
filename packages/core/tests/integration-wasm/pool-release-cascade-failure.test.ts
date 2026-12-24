@@ -1,4 +1,4 @@
-/** On real wasm, a pool release whose child throws, or a superseded release that throws, still finishes. */
+/** On real wasm, a pool release or a destroy whose child or callback throws still finishes. */
 import { describe, expect, it } from "vitest";
 import type { GwenErrorPayload, GwenLogEntry } from "@gwenjs/schema";
 
@@ -147,7 +147,7 @@ async function withEngine(
   }
 }
 
-describe("a pool release whose child or superseded release throws", () => {
+describe("a pool release or a destroy whose child throws", () => {
   it.each([
     { which: "first", at: 0 },
     { which: "last", at: 1 },
@@ -203,7 +203,7 @@ describe("a pool release whose child or superseded release throws", () => {
       expect([events.map((event) => event.error), logged.length]).toEqual([[boom], 1]);
     }));
 
-  it("a superseded release that throws leaves the new actor acquired and counted and emits the failure on the error bus", () =>
+  it("a destroyed parent runs no release: the next acquire is counted and emits nothing", () =>
     withEngine(async (engine, { events }) => {
       const mode = modeOf({ onRelease: boom });
       const { log, parent, parentPool } = await familyOf(engine, mode, 2);
@@ -223,28 +223,23 @@ describe("a pool release whose child or superseded release throws", () => {
         acquireCount,
         seen,
         log.filter((entry) => entry === "pool:release"),
-      ]).toEqual([
-        true,
-        1,
-        2,
-        [[boom, undefined, `pool:${parentPool.actorName}`, "pool:acquire"]],
-        ["pool:release"],
-      ]);
+      ]).toEqual([true, 1, 2, [], []]);
     }));
 
-  it("a superseded release whose child throws still despawns the other children and fires pool:release", () =>
+  it("destroyEntity on a parent whose child throws despawns the others and throws it", () =>
     withEngine(async (engine, { events }) => {
       const mode = modeOf({ "child cleanup": boom });
       const { log, parent, parentPool, childrenOf } = await familyOf(engine, mode, 2);
       const children = childrenOf(parent, "plain");
       mode.failFor = children[0] ?? null;
-      engine.destroyEntity(parent);
+      const thrown = attempt(() => engine.destroyEntity(parent));
       attempt(() => engine.run(() => parentPool.acquire()));
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect([
+        thrown,
         engine.isAlive(children[1] ?? parent),
         log.filter((entry) => entry === "pool:release"),
         events.length,
-      ]).toEqual([false, ["pool:release"], 1]);
+      ]).toEqual([boom, false, [], 0]);
     }));
 });

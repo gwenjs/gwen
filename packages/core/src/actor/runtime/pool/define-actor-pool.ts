@@ -15,6 +15,7 @@ import { useHook } from "../../../hooks/use-hook";
 import { afterPendingEntityOps } from "../../../engine/engine-entities";
 import { actorTablesFor } from "../define-actor";
 import { _actorScopes } from "../actor-context";
+import { hasEnded } from "../end-actor";
 import { isLonePlace, spawnFromHandle, takesProps } from "../spawn-tuple";
 import { lateFollow } from "../../../context/scope-halt.js";
 import { assertNotInSceneFactory } from "../../../context/scene-factory-mark.js";
@@ -72,9 +73,10 @@ export function actorPluginOf(definition: object): GwenPlugin {
  *
  * - {@link useHook} handlers are **silently skipped**.
  * - ECS queries skip the entity. The component set is unchanged.
- * - `onRelease` callbacks fire when `release()` is flushed, and inside
- *   `acquire()` when a new id replaces the id stored in that slot, and when a reuse
+ * - `onRelease` callbacks fire when `release()` is flushed, and when a reuse
  *   whose `onReset` or `onEnable` throws is undone.
+ * - `destroyEntity` or `despawn` runs `onDestroy`, not `onRelease`, and frees the slot. From a pool
+ *   callback of the actor, the next ones do not run; from a reuse, `acquire()` returns the dead id.
  * - A reuse runs the prefab `init` with the props of this `acquire()`, resets the rows, patches
  *   them and moves the node to `set.at` or `set.at3d` under the place of this `acquire()`, all
  *   before `onReset`. With no `set.at`, no `set.at3d` and no `at` or `rotation` in the place, the
@@ -93,9 +95,7 @@ export function actorPluginOf(definition: object): GwenPlugin {
  *   (`CORE:PLUGIN_RUNTIME_ERROR`, source `pool:<actorName>`, no target), later ones
  *   are logged, and the pool keeps flushing on the next frame.
  * - A child (`useChildren()`) that throws stops neither the other children nor its parent's
- *   release, and its error follows the callback rule. A release that `acquire()` runs when a new
- *   id replaces the id in that slot finishes the same way, emits its first error on the bus (hook
- *   `pool:acquire`), and `acquire()` still returns the new id.
+ *   release, and its error follows the callback rule.
  * - `destroyAll()` flushes every pending release and tries to despawn every slot, each in its
  *   own `try`, always resets the counters, then rethrows the first error; later ones are logged.
  *   When the pool calls it on `engine:stop` (`scope: "global"`) or on scene leave (no `scope`),
@@ -146,8 +146,8 @@ export function createPoolRuntime<Props, PublicAPI>(
   const bus = createPoolHookBus(hookSource, size, () => _engine);
   const hooks = bus.hooks;
   const reuse = createPoolReuse(actor, actorName);
-  const [releaseSuperseded, runReleaseCallbacks, releaseChildren, logCallbackError] =
-    createReleaseCallbacks(actor, bus, actorName, hookSource);
+  const [runReleaseCallbacks, releaseChildren, logCallbackError] =
+    createReleaseCallbacks<PublicAPI>(actorName, hookSource);
 
   let peakActive = 0;
   let acquireCount = 0;
@@ -165,20 +165,15 @@ export function createPoolRuntime<Props, PublicAPI>(
     return slot >= 0 && slot < activeCount && activeIds[slot] === id;
   }
 
-  function activate(engine: ScopeEngine, id: EntityId): void {
+  function activate(id: EntityId): void {
     const flags = activeFlag;
     const slots = activeSlot;
     if (!flags || !slots) return;
     const index = entityIndex(id);
     if (index < flags.length && flags[index] === 1) {
       const slot = slots[index] ?? -1;
-      if (slot >= 0 && slot < activeCount) {
-        const previous = activeIds[slot];
-        if (previous !== undefined && previous !== id) {
-          activeIds[slot] = id;
-          releaseSuperseded(engine, previous);
-        }
-      }
+      // A dead id still in the slot (its actor destroyed itself in `onStart`) is overwritten.
+      if (slot >= 0 && slot < activeCount) activeIds[slot] = id;
       return;
     }
     flags[index] = 1;
@@ -296,18 +291,26 @@ export function createPoolRuntime<Props, PublicAPI>(
         inst._scope.resume();
         // The actor follows the scene that acquires it now: its owner, level, clock and tracking change.
         lateFollow.adopt?.(_actorScopes.get(inst));
-        for (let i = 0; i < inst._reset.length; i += 1) uncheckedAt(inst._reset, i)(props);
-        for (let i = 0; i < inst._enable.length; i += 1) uncheckedAt(inst._enable, i)();
-        // `onReset` may have moved the node: no render reads the previous life from here on.
-        snapTransformHistory(engine.tryInject("wasm:bridge"), entityIndex(candidate));
-        markDormant(candidate, false);
-        emitActorEnable(engine, candidate);
+        for (let i = 0; i < inst._reset.length && !hasEnded(inst); i += 1) {
+          uncheckedAt(inst._reset, i)(props);
+        }
+        for (let i = 0; i < inst._enable.length && !hasEnded(inst); i += 1) {
+          uncheckedAt(inst._enable, i)();
+        }
+        if (!hasEnded(inst)) {
+          // `onReset` may have moved the node: no render reads the previous life from here on.
+          snapTransformHistory(engine.tryInject("wasm:bridge"), entityIndex(candidate));
+          markDormant(candidate, false);
+          emitActorEnable(engine, candidate);
+        }
       } catch (error) {
         // No run when `init` threw or wrote a lost component: nothing was written, nothing to undo.
         if (run !== undefined) {
           reuse.cancel(candidate);
           undoReuse(engine, candidate, inst, logCallbackError);
         }
+        // An ended actor leaves no slot, also while an open chunk loop keeps its entity alive.
+        if (hasEnded(inst)) throw error;
         // The failed acquire counts nothing and fires no hook: the next acquire retries this slot.
         if (setEntityDormant(engine, candidate, true) || engine.isAlive(candidate)) {
           available[availableCount] = candidate;
@@ -315,6 +318,8 @@ export function createPoolRuntime<Props, PublicAPI>(
         }
         throw error;
       }
+      // Its own callbacks ended it: the dead id comes back, never active, counted or announced.
+      if (hasEnded(inst)) return candidate;
       id = candidate;
       break;
     }
@@ -339,7 +344,7 @@ export function createPoolRuntime<Props, PublicAPI>(
       }
     }
 
-    activate(engine, id);
+    activate(id);
     acquireCount += 1;
     if (activeCount > peakActive) peakActive = activeCount;
     _checkThresholds(engine);
@@ -365,6 +370,11 @@ export function createPoolRuntime<Props, PublicAPI>(
     let failure = runReleaseCallbacks(_engine, id, inst);
     if (inst._children && inst._children.size > 0) {
       failure = releaseChildren(_engine, id, inst, failure);
+    }
+    // An ended actor is not released: its teardown destroys the entity, which frees the slot.
+    if (hasEnded(inst)) {
+      if (failure) throw failure.error;
+      return;
     }
 
     inst._scope.forgetIsolation();
@@ -475,8 +485,7 @@ export function createPoolRuntime<Props, PublicAPI>(
     _reader = reader instanceof TransformReader2DImpl ? reader : undefined;
     if (_reader) _reader.dormant ??= new Uint8Array(maxEntities);
     // A dormant actor destroyed by anything else frees its slot: the flag goes with it. So does an
-    // active actor despawned by anything else. An entity destroyed under a live actor keeps its slot:
-    // the next acquire of that index runs the superseded release. `destroyAll` resets its own counters.
+    // active actor despawned or destroyed by anything else. `destroyAll` resets its own counters.
     useHook("entity:destroy", (id) => {
       markDormant(id, false);
       if (destroying || !isActive(id) || actor._instances.has(id)) return;

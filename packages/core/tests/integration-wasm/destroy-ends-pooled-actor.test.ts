@@ -58,7 +58,7 @@ type At = "start" | "reset" | "enable" | "disable" | "release" | "cleanup" | "up
 async function poolOf(engine: GwenEngine, size = 1, body?: () => void) {
   const log: string[] = [];
   const ticks: EntityId[] = [];
-  const made = new Set<EntityId>();
+  const made = new Set<bigint>();
   const on: Partial<Record<At, (self: EntityId) => void>> = {};
   const Actor = defineActor(prefab, () => {
     const self = useEntityId();
@@ -69,14 +69,11 @@ async function poolOf(engine: GwenEngine, size = 1, body?: () => void) {
       if (at) on[at]?.(self);
     };
     onStart(() => on.start?.(self));
-    onReset(step("reset", "reset"));
-    onReset(step("reset2"));
-    onEnable(step("enable", "enable"));
-    onEnable(step("enable2"));
-    onDisable(step("disable", "disable"));
-    onDisable(step("disable2"));
-    onRelease(step("release", "release"));
-    onRelease(step("release2"));
+    const hooks = { reset: onReset, enable: onEnable, disable: onDisable, release: onRelease };
+    for (const at of ["reset", "enable", "disable", "release"] as const) {
+      hooks[at](step(at, at));
+      hooks[at](step(`${at}2`));
+    }
     onDestroy(() => void log.push(`destroy ${core.isAlive(self)}`));
     onCleanup(() => {
       log.push(`cleanup ${core.isAlive(self)}`);
@@ -123,11 +120,10 @@ const sizes = (engine: GwenEngine): number[] => {
   return [actors.size, instances.size, owners.size, poolRelease.size];
 };
 
-/** `"ok"`, the code of the `GwenError` `fn` throws, or what else it throws. */
-function outcome(fn: () => unknown): unknown {
+/** What `fn` returns, or the code of the `GwenError` it throws, or what else it throws. */
+function attempt(fn: () => unknown): unknown {
   try {
-    fn();
-    return "ok";
+    return fn();
   } catch (error) {
     return error instanceof GwenError ? error.code : error;
   }
@@ -160,10 +156,8 @@ describe("destroyEntity on a pooled actor", () => {
       const entityId = child.pool.acquire();
       kids[0]?.adopt({ entityId, api: undefined, moveTo: () => {}, despawn: () => {} });
       parent.log.length = 0;
-      const destroyed = engine.destroyEntity(id);
-      await engine.advance(STEP);
       expect([
-        destroyed,
+        engine.destroyEntity(id),
         parent.log,
         engine.isAlive(id),
         plain.map((one) => engine.isAlive(one)),
@@ -179,8 +173,9 @@ describe("destroyEntity on a pooled actor", () => {
       engine.destroyEntity(first);
       const active = pool.stats().active;
       engine.destroyEntity(second);
-      const next = [1, 2, 3].map(() => outcome(() => pool.acquire()));
-      expect([active, next]).toEqual([1, ["ok", "ok", "CORE:ACTOR_POOL_EXHAUSTED"]]);
+      const next = [1, 2, 3].map(() => attempt(() => pool.acquire()));
+      const kinds = [typeof next[0], typeof next[1], next[2]];
+      expect([active, kinds]).toEqual([1, ["bigint", "bigint", "CORE:ACTOR_POOL_EXHAUSTED"]]);
     }));
 
   it("nothing left", () =>
@@ -191,11 +186,8 @@ describe("destroyEntity on a pooled actor", () => {
       expect([sizes(engine), ticks.length]).toEqual([[0, 0, 0, 0], 0]);
       for (let i = 0; i < 1000; i += 1) engine.destroyEntity(pool.acquire());
       await engine.advance(STEP);
-      expect([engine.run(() => Actor._instances.size), ticks.length, counts()]).toEqual([
-        0,
-        0,
-        [0, 0, 1001],
-      ]);
+      const left = engine.run(() => Actor._instances.size);
+      expect([left, ticks.length, counts()]).toEqual([0, 0, [0, 0, 1001]]);
     }));
 
   it("pending release", () =>
@@ -230,12 +222,8 @@ describe("destroyEntity on a pooled actor", () => {
       pool.release(dead);
       Actor._plugin.despawn(dead);
       await engine.advance(STEP);
-      expect([
-        log,
-        entityIndex(next) === entityIndex(dead),
-        engine.isAlive(next),
-        counts(),
-      ]).toEqual([[], true, true, [1, 0, 2]]);
+      const same = entityIndex(next) === entityIndex(dead);
+      expect([log, same, engine.isAlive(next), counts()]).toEqual([[], true, true, [1, 0, 2]]);
     }));
 
   it("update and loop", async () => {
@@ -269,119 +257,95 @@ describe("destroyEntity on a pooled actor", () => {
         log.length = 0;
         pool.release(id);
         await engine.advance(STEP);
-        expect([log, counts()]).toEqual([
+        const want = [
           ["disable", ...ENDED],
           [0, 0, 1],
-        ]);
+        ];
+        expect([log, counts()]).toEqual(want);
       });
     }
   });
 
   it("in onRelease", async () => {
+    const cases = [
+      ["onRelease", 4],
+      ["actor:disable", 3],
+      ["child", 5],
+    ] as const;
     for (const way of WAYS) {
-      for (const from of ["onRelease", "actor:disable", "child"] as const) {
+      for (const [from, ran] of cases) {
         await withEngine(async (engine) => {
-          const owners: EntityId[] = [];
-          const ends: ((self: EntityId) => void)[] = [];
-          const Child = defineActor(prefab, () => {
-            onDestroy(() => owners.forEach((owner) => ends.forEach((run) => run(owner))));
-            return {};
-          });
+          let endOwner = (): void => {};
+          const Child = defineActor(prefab, () => onDestroy(() => endOwner()));
           await engine.use(Child._plugin);
           const { pool, log, on, counts, end } = await poolOf(engine, 1, () => {
             if (from === "child") useChildren().add(Child);
           });
           const id = pool.acquire();
           if (from === "onRelease") on.release = end(way);
-          else if (from === "actor:disable") engine.hooks.hook("actor:disable", end(way));
-          else {
-            owners.push(id);
-            ends.push(end(way));
-          }
+          else if (from === "actor:disable") engine.hooks.hook(from, () => end(way)(id));
+          else endOwner = () => end(way)(id);
           log.length = 0;
           pool.release(id);
           await engine.advance(STEP);
-          const ran = {
-            onRelease: RELEASING,
-            "actor:disable": RELEASING.slice(0, 3),
-            child: [...RELEASING, "release2"],
-          };
-          expect([log, counts()]).toEqual([
-            [...ran[from], ...ENDED],
+          const want = [
+            [...[...RELEASING, "release2"].slice(0, ran), ...ENDED],
             [0, 0, 1],
-          ]);
+          ];
+          expect([log, counts()]).toEqual(want);
         });
       }
     }
   });
 
   it("in onReset", async () => {
-    for (const way of WAYS) {
-      await withEngine(async (engine) => {
-        const { pool, log, on, counts, end, dormant } = await poolOf(engine);
-        const id = await dormant();
-        on.reset = end(way);
-        const next = pool.acquire();
-        expect([next === id, log, counts()]).toEqual([true, ["reset", ...ENDED], [0, 0, 1]]);
-        expect(outcome(() => pool.acquire())).toBe("ok");
-      });
-      await withEngine(async (engine) => {
-        const { pool, log, on, counts, end, dormant } = await poolOf(engine);
-        await dormant();
-        on.reset = end(way);
-        inLoop(engine, () => pool.acquire());
-        expect([log, counts()]).toEqual([
-          ["reset", ...ENDED],
-          [0, 0, 1],
-        ]);
-      });
-    }
-    for (const looped of [false, true]) {
-      await withEngine(async (engine) => {
-        const { pool, log, on, counts, end, dormant } = await poolOf(engine);
-        await dormant();
-        on.reset = (self) => {
-          end("destroyEntity")(self);
-          throw boom;
-        };
-        const thrown: unknown[] = [];
-        const acquire = () => void thrown.push(outcome(() => pool.acquire()));
-        if (looped) inLoop(engine, acquire);
-        else acquire();
-        expect([thrown, log, counts()]).toEqual([[boom], ["reset", ...ENDED], [0, 0, 1]]);
-      });
+    const runs = [...WAYS.map((way) => [way, false] as const), [WAYS[0], true] as const];
+    for (const [way, throws] of runs) {
+      for (const looped of [false, true]) {
+        await withEngine(async (engine) => {
+          const { pool, log, on, counts, end, dormant } = await poolOf(engine);
+          const id = await dormant();
+          on.reset = (self) => {
+            end(way)(self);
+            if (throws) throw boom;
+          };
+          let got: unknown;
+          const acquire = () => void (got = attempt(() => pool.acquire()));
+          if (looped) inLoop(engine, acquire);
+          else acquire();
+          const want = [throws ? boom : id, ["reset", ...ENDED], [0, 0, 1]];
+          expect([got, log, counts()]).toEqual(want);
+          expect(typeof pool.acquire()).toBe("bigint");
+        });
+      }
     }
   });
 
   it("in onEnable", async () => {
-    const reset = ["reset", "reset2", "enable"];
+    const enabled = ["reset", "reset2", "enable"];
+    // `disable` and `release` end the actor in the rollback of a reuse whose `onReset` threw.
+    const cases = [
+      ["enable", enabled],
+      ["actor:enable", [...enabled, "enable2", "actor:enable"]],
+      ["disable", ["reset", "disable"]],
+      ["release", ["reset", "disable", "disable2", "release"]],
+    ] as const;
     for (const way of WAYS) {
-      for (const from of ["onEnable", "actor:enable"] as const) {
+      for (const [from, ran] of cases) {
         await withEngine(async (engine) => {
           const { pool, log, on, counts, end, dormant } = await poolOf(engine);
           const id = await dormant();
-          if (from === "onEnable") on.enable = end(way);
-          else engine.hooks.hook("actor:enable", end(way));
-          const next = pool.acquire();
-          const ran = from === "onEnable" ? reset : [...reset, "enable2", "actor:enable"];
-          expect([next === id, log, counts()]).toEqual([true, [...ran, ...ENDED], [0, 0, 1]]);
-        });
-      }
-      // In the rollback of a reuse that threw, the end stops the next callbacks too.
-      for (const from of ["disable", "release"] as const) {
-        await withEngine(async (engine) => {
-          const { pool, log, on, counts, end, dormant } = await poolOf(engine);
-          await dormant();
-          on.reset = () => {
-            throw boom;
-          };
-          on[from] = end(way);
-          const ran = from === "disable" ? ["disable"] : ["disable", "disable2", "release"];
-          expect([outcome(() => pool.acquire()), log, counts()]).toEqual([
-            boom,
-            ["reset", ...ran, ...ENDED],
-            [0, 0, 1],
-          ]);
+          const rollback = from === "disable" || from === "release";
+          if (rollback) {
+            on.reset = () => {
+              throw boom;
+            };
+          }
+          if (from === "actor:enable") engine.hooks.hook(from, () => end(way)(id));
+          else on[from] = end(way);
+          const got = attempt(() => pool.acquire());
+          const want = [rollback ? boom : id, [...ran, ...ENDED], [0, 0, 1]];
+          expect([got, log, counts()]).toEqual(want);
         });
       }
     }
@@ -394,10 +358,16 @@ describe("destroyEntity on a pooled actor", () => {
       on.cleanup = () => {
         throw boom;
       };
-      const thrown = outcome(() => engine.destroyEntity(id));
+      const thrown = attempt(() => engine.destroyEntity(id));
       expect([thrown, counts()]).toEqual([boom, [0, 0, 1]]);
-      delete on.cleanup;
-      expect(outcome(() => pool.acquire())).toBe("ok");
+      // From `onDisable`, the error of that teardown is an error of the release.
+      const errors: unknown[] = [];
+      engine.errors.on((event) => void errors.push(event.error));
+      const other = pool.acquire();
+      on.disable = (self) => void engine.destroyEntity(self);
+      pool.release(other);
+      await engine.advance(STEP);
+      expect(errors).toEqual([boom]);
     }));
 
   it("two engines", () =>
@@ -427,11 +397,8 @@ describe("destroyEntity on a pooled actor", () => {
       delete on.start;
       log.length = 0;
       const next = pool.acquire();
-      expect([entityIndex(next) === entityIndex(dead), log, counts()]).toEqual([
-        true,
-        ["pool:acquire"],
-        [1, 0, 2],
-      ]);
+      const same = entityIndex(next) === entityIndex(dead);
+      expect([same, log, counts()]).toEqual([true, ["pool:acquire"], [1, 0, 2]]);
       pool.release(next);
       await engine.advance(STEP);
       expect(counts()).toEqual([0, 1, 2]);

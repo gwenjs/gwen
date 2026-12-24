@@ -10,8 +10,6 @@ export const RELEASE_CANCELLED = createEntityId(0xffffffff, 0xffffffff);
  * callback lands in the other buffer and waits for the next flush.
  * Dedup is a per-slot byte and a queue position, allocated once `maxEntities`
  * is known. A recycled generation replaces the queued id in that slot.
- * `onRelease` also runs inside `acquire()` when that replacement happens,
- * not only when `release()` is flushed.
  *
  * @internal
  */

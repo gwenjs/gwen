@@ -159,7 +159,7 @@ The namespaces `engine`, `entity`, `scene`, `plugin`, `actor`, `prefab`, and `se
 
 `scene:enter`, `scene:leave`, `scene:stack` and `scene:error` notify: the runtime calls each listener and does not wait for it. A listener that throws or rejects goes to the error bus (`CORE:PLUGIN_RUNTIME_ERROR`, `context.hook` is the hook name) and the move goes on. The gates are awaited: `scene:preload`, `scene:beforeLeave`, `scene:transition:leave` and `scene:transition:enter`. `engine:stop` fires after every scene's `onExit`. It is awaited, and no listener can skip an `onExit`.
 
-On the entity of an actor, `destroyEntity` runs the actor's full `despawn`, so `entity:destroy` fires after `onDestroy`. Pooled actors are not covered yet.
+On the entity of an actor, `destroyEntity` runs the actor's full `despawn`, so `entity:destroy` fires after `onDestroy`.
 
 ```ts run
 import assert from "node:assert/strict";

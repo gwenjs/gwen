@@ -478,7 +478,7 @@ describe("core hooks fired", () => {
     });
   });
 
-  it("actor disable fires the old id when a destroyed pooled entity is replaced", async () => {
+  it("actor disable does not fire when a destroyed pooled entity is replaced", async () => {
     await withEngine(32, async (engine, offs) => {
       const Actor = defineActor(plain, () => ({}));
       await engine.use(Actor._plugin);
@@ -491,7 +491,7 @@ describe("core hooks fired", () => {
       offs.push(engine.hooks.hook("actor:disable", (id) => seen.push(id)));
       const next = pool.acquire();
       expect(entityIndex(next)).toBe(entityIndex(oldId));
-      expect(seen).toEqual([oldId]);
+      expect(seen).toEqual([]);
     });
   });
 

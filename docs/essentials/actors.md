@@ -136,7 +136,7 @@ Add the explicit `onExit` call to silence the warning and make the cleanup inten
 | `get()` | Public API of the first live instance (`undefined` if none) |
 | `getAll()` | Public APIs of every live instance |
 
-`engine.destroyEntity(id)` on the entity of an actor does what `despawn(id)` does, and returns `true`. Pooled actors are not covered yet.
+`engine.destroyEntity(id)` on the entity of an actor does what `despawn(id)` does, and returns `true`.
 
 ## Props
 
@@ -689,7 +689,7 @@ export const AudioActor = defineActor(AudioPrefab, () => {
 
 ## Pool Lifecycle Hooks
 
-`destroyEntity` does not cover a pooled actor yet: it destroys the entity and does not despawn the actor. Give a pooled actor back with `pool.release(id)`.
+Destroying a pooled actor (`destroyEntity` or `despawn`) runs `onDestroy`, not `onRelease`, and frees its slot. `pool.release(id)` is the way to recycle it.
 
 When using `defineActorPool`, actors are recycled instead of destroyed. Two extra hooks manage dormancy: `onEnable` (re-acquired from pool) and `onDisable` (released to pool). Use `onReset(props)` to re-initialise component data on re-acquisition, and `onRelease` to clean up external state (physics bodies, audio, tweens).
 
