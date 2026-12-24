@@ -587,6 +587,35 @@ describe("bundle-size", () => {
     expectMarkers(await textOf([]), ["useActorLookup"], true);
   }, 120_000);
 
+  it("useSelf code", async () => {
+    // The same actor app, built with and without its `useSelf` call.
+    const textOf = async (plugins: Plugin[]): Promise<string> => {
+      const out = path.join(tmp, `use-self-app-${plugins.length}`);
+      const built = build({
+        root: path.join(repoRoot, "packages/vite/tests/fixtures/use-self-app"),
+        configFile: false,
+        plugins: [...plugins, ...gwen()],
+        logLevel: "silent",
+        mode: "production",
+        build: { outDir: out, emptyOutDir: true, minify: true },
+      });
+      await expect(built).resolves.toBeDefined();
+      const chunks = walk(out).filter((file) => file.endsWith(".js"));
+      return chunks.map((file) => fs.readFileSync(path.join(out, file), "utf8")).join("\n");
+    };
+    const noCall: Plugin = {
+      name: "test:no-use-self",
+      enforce: "pre",
+      transform(code, id) {
+        if (!id.endsWith("use-self-app/src/scenes/main.ts")) return undefined;
+        return code.replace(", useSelf }", " }").replace("useSelf().release();", "");
+      },
+    };
+    // `useSelf` is the composable its context error names: a minifier keeps the string.
+    expectMarkers(await textOf([noCall]), ["useSelf"], false);
+    expectMarkers(await textOf([]), ["useSelf"], true);
+  }, 120_000);
+
   it("save code", async () => {
     // `saveStorage` is the service `useSave` injects: a minifier keeps the string.
     const markers = ["saveStorage"];
