@@ -11,6 +11,7 @@
 import type { CallExpression, Node, Program } from "oxc-parser";
 import type { GwenFeatureRule } from "@gwenjs/schema";
 import { walk } from "../oxc/index.js";
+import { createScopeIndex, type ScopeIndex } from "../pipeline/scope-index.js";
 import type { DeclaredRule } from "./names.js";
 import { prefabReader, type PrefabRead } from "./no-prefab.js";
 import { literalKey, unwrapped, type Found } from "./scene-options.js";
@@ -93,10 +94,11 @@ function calledName(node: Node): string | null {
   return literalKey(node.property);
 }
 
-/** An identifier that names a declaration, is called or is exported: not a value the scan loses. */
+/** An identifier that names a declaration or a label, is called or is exported: not a lost value. */
 function keepsName(node: Node, parent: Node | null): boolean {
   if (parent === null || parent.type === "ExportSpecifier") return true;
   if (parent.type === "CallExpression") return parent.callee === node;
+  if ("label" in parent && parent.label === node) return true;
   return "id" in parent && parent.id === node;
 }
 
@@ -119,10 +121,11 @@ class Declared {
   private readonly namespaces = new Map<string, string>();
   /** Local names imported from a package no rule follows: not ours, even with the same word. */
   private readonly foreign = new Set<string>();
-  /** The names that read a service here, with the index of the key: an import renames one. */
-  private readonly keyCalls = new Map(KEY_CALLS);
-  /** The names of `useService`, the one read as a bare value too: `inject` is a method. */
-  private readonly serviceNames = new Set(["useService"]);
+  /**
+   * The name an import gives a key function, to the name of the function. A minifier reuses such
+   * a letter for params, locals and members: it counts only where it refers to the import.
+   */
+  private readonly aliases = new Map<string, string>();
 
   private readonly exports: readonly ExportRule[];
   private readonly services: readonly KeyRule[];
@@ -130,6 +133,7 @@ class Declared {
   constructor(
     rules: readonly DeclaredRule[],
     private readonly prefabOf: (call: CallExpression) => PrefabRead,
+    private readonly scope: ScopeIndex,
   ) {
     this.exports = rules.filter(followsExport);
     this.services = rules.filter(readsService);
@@ -171,7 +175,8 @@ class Declared {
           if (spec.type === "ImportNamespaceSpecifier") {
             if (this.rulesFrom(source).length > 0) this.namespaces.set(spec.local.name, source);
           } else if (spec.type === "ImportSpecifier" && spec.importKind !== "type") {
-            this.rename(nameOf(spec.imported), spec.local.name);
+            const imported = nameOf(spec.imported);
+            if (KEY_CALLS.has(imported)) this.aliases.set(spec.local.name, imported);
             const rules = this.rulesOf(nameOf(spec.imported), source);
             if (rules.length === 0) this.foreign.add(spec.local.name);
             for (const rule of rules) {
@@ -202,11 +207,11 @@ class Declared {
     }
   }
 
-  /** A `service` rule: `local` is what an import calls `imported`. */
-  private rename(imported: string, local: string): void {
-    const index = KEY_CALLS.get(imported);
-    if (index !== undefined) this.keyCalls.set(local, index);
-    if (imported === "useService") this.serviceNames.add(local);
+  /** The key function an identifier refers to: its own name, or the one an import renamed. */
+  private keyNameOf(node: Node & { readonly name: string }): string {
+    const imported = this.aliases.get(node.name);
+    if (imported === undefined) return node.name;
+    return this.scope.declarationAt(node.start)?.type === "Import" ? imported : node.name;
   }
 
   /** `node` is a read of the export `rule` follows. `parent` is the node that holds it. */
@@ -294,8 +299,9 @@ class Declared {
   private readKey(call: Node): void {
     if (call.type !== "CallExpression") return;
     const callee = unwrapped(call.callee);
-    const name = calledName(callee);
-    const index = name === null ? undefined : this.keyCalls.get(name);
+    // A member is never an alias: `x.e()` is not the `e` of an import.
+    const name = callee.type === "Identifier" ? this.keyNameOf(callee) : calledName(callee);
+    const index = name === null ? undefined : KEY_CALLS.get(name);
     if (index === undefined) {
       // `engine[method]("key")`: the method is unread, the key is not.
       if (name === null && callee.type === "MemberExpression") {
@@ -413,7 +419,10 @@ class Declared {
       }
       return false;
     }
-    if (this.serviceNames.has(node.name) && !keepsName(node, parent)) this.lose(node.name, node);
+    // `useService` is read as a bare value too: `inject` is a method.
+    if (!keepsName(node, parent) && this.keyNameOf(node) === "useService") {
+      this.lose(node.name, node);
+    }
     for (const rule of this.locals.get(node.name) ?? []) this.reference(rule, node, parent);
     return false;
   }
@@ -431,7 +440,7 @@ class Declared {
 /** The uses the declared rules find in one parsed module. */
 export function declaredUses(program: Program, rules: readonly DeclaredRule[]): Found[] {
   if (rules.length === 0) return [];
-  const declared = new Declared(rules, prefabReader(program));
+  const declared = new Declared(rules, prefabReader(program), createScopeIndex(program));
   declared.readModuleSyntax(program);
   declared.readTree(program);
   return declared.found;
