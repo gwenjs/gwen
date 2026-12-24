@@ -18,7 +18,7 @@
  *
  * A loop that fails a precondition stays byte-identical. The first failing id is recorded in
  * `skips` (module-internal, for the debug log): P1 outer loop, P2 query, P3 definition binding,
- * P4 inner loop, P5 body allow-list, P6 structural call, P7 `@gwen-no-optimize`.
+ * P4 inner loop, P5 body allow-list, P7 `@gwen-no-optimize`.
  * P5 is a closed `switch` on the node type: a type that is not listed fails it.
  * P7 is recorded for the outer loop when it is the opted-out statement, and for an inner loop
  * when the directive is on that `for` or on a statement nested inside it.
@@ -54,7 +54,7 @@ import { isChunkRef } from "./hoist-allow-list.js";
 import { callEdits, collectOpaqueCalls, holdsLazyRead } from "./hoist-opaque-calls.js";
 
 /** A precondition id of the ticket. */
-export type Precondition = "P1" | "P2" | "P3" | "P4" | "P5" | "P6" | "P7";
+export type Precondition = "P1" | "P2" | "P3" | "P4" | "P5" | "P7";
 
 /** One loop that was left alone, and the first precondition it failed. */
 export interface Skip {
@@ -87,8 +87,6 @@ interface Serial {
   readonly prefix: "_gwen_c" | "_gwen_r";
   n: number;
 }
-
-const STRUCTURAL = new Set(["addComponent", "removeComponent", "destroyEntity", "createEntity"]);
 
 function isFactory(callee: GwenCallee | null): boolean {
   return callee === "defineSystem" || callee === "defineActor";
@@ -147,23 +145,6 @@ function lineIndent(code: string, at: number): string {
   let end = lineStart;
   while (end < at && code.charAt(end).trim() === "") end += 1;
   return code.slice(lineStart, end);
-}
-
-/** P6: a call that adds, removes or destroys moves rows, so the columns can go stale. */
-function hasStructuralCall(loop: ForStatement): boolean {
-  let found = false;
-  walk(loop, {
-    enter(node) {
-      if (node.type !== "CallExpression") return;
-      const callee = node.callee;
-      if (callee.type === "Identifier" && STRUCTURAL.has(callee.name)) found = true;
-      if (callee.type !== "MemberExpression" || callee.computed) return;
-      if (callee.property.type === "Identifier" && STRUCTURAL.has(callee.property.name)) {
-        found = true;
-      }
-    },
-  });
-  return found;
 }
 
 /** A definition the hoist may read from outside the loop: an import or a module `const`. */
@@ -364,10 +345,6 @@ export function analyse(program: Program, ctx: TransformContext): Analysis {
     for (const loop of inners) {
       if (hasOptOut(loop)) {
         skip(loop.start, "P7");
-        continue;
-      }
-      if (hasStructuralCall(loop)) {
-        skip(loop.start, "P6");
         continue;
       }
       const env: Env = { ...shared, opaque: new Set() };

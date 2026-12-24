@@ -170,8 +170,8 @@ describe("hoist-chunk-columns allow-list layout", () => {
       ],
       ["hoist-allow-list.ts", "function allowed(env: Env, node: Node): boolean {"],
       [
-        "hoist-chunk-columns.ts",
-        "/** P6: a call that adds, removes or destroys moves rows, so the columns can go stale. */",
+        "hoist-opaque-calls.ts",
+        "function collectOpaqueCalls(env: Env, loop: ForStatement): boolean {",
       ],
       [
         "hoist-chunk-columns.ts",
