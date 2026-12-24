@@ -23,6 +23,16 @@ declare const accessor: EntityAccessor<Defs>;
 declare const Actor: Body;
 declare const Other: ComponentDefinition<{ speed: typeof Types.f32 }>;
 
+expectTypeOf(query.first).returns.toEqualTypeOf<EntityId | undefined>();
+expectTypeOf(query.find).returns.toEqualTypeOf<EntityId | undefined>();
+expectTypeOf(query.some).returns.toEqualTypeOf<boolean>();
+query.find((found, row) => {
+  expectTypeOf(found).toEqualTypeOf<QueryChunk<Defs>>();
+  expectTypeOf(row).toEqualTypeOf<number>();
+  expectTypeOf(Other).not.toExtend<Parameters<typeof found.get>[0]>();
+  return false;
+});
+
 describe("query types in schema", () => {
   it("a plugin names the query types from schema alone", () => {
     expectTypeOf<Query<Defs>>().not.toBeAny();
