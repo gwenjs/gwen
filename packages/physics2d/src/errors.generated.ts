@@ -12,6 +12,8 @@ export const Physics2DErrorCodes = {
   INVALID_COLLIDER: "PHYSICS2D:INVALID_COLLIDER",
   /** The body of the slot has no collider with that id. */
   COLLIDER_NOT_FOUND: "PHYSICS2D:COLLIDER_NOT_FOUND",
+  /** A record of a body build buffer was refused, and no body of the buffer was built. The message gives the index of the body record and the reason. */
+  INVALID_BODY_RECORD: "PHYSICS2D:INVALID_BODY_RECORD",
   /** The active variant is not physics2d. An absent export of the 2D table is not this code: setup fails with `CORE:WASM_EXPORT_MISSING` and the message `Missing WASM exports:`. */
   WASM_VARIANT_MISMATCH: "PHYSICS2D:WASM_VARIANT_MISMATCH",
   /** positionComponent was omitted. */
@@ -48,4 +50,4 @@ export const Physics2DErrorCodes = {
   INVALID_POSITION: "PHYSICS2D:INVALID_POSITION",
 } as const;
 
-export const ENGINE_CODES = [Physics2DErrorCodes.STALE_BODY_HANDLE, Physics2DErrorCodes.INVALID_COLLIDER, Physics2DErrorCodes.COLLIDER_NOT_FOUND, Physics2DErrorCodes.NOT_INITIALIZED, Physics2DErrorCodes.BODY_NOT_FOUND, Physics2DErrorCodes.BODY_ALREADY_EXISTS, Physics2DErrorCodes.INVALID_BODY_KIND, Physics2DErrorCodes.BUFFER_LENGTH_MISMATCH, Physics2DErrorCodes.TILEMAP_CHUNK_ALREADY_LOADED, Physics2DErrorCodes.TILEMAP_CHUNK_NOT_LOADED, Physics2DErrorCodes.INVALID_PATH_REQUEST, Physics2DErrorCodes.INVALID_QUERY, Physics2DErrorCodes.INVALID_STEP_DELTA, Physics2DErrorCodes.INVALID_LENGTH_UNIT, Physics2DErrorCodes.INVALID_POSITION] as const;
+export const ENGINE_CODES = [Physics2DErrorCodes.STALE_BODY_HANDLE, Physics2DErrorCodes.INVALID_COLLIDER, Physics2DErrorCodes.COLLIDER_NOT_FOUND, Physics2DErrorCodes.INVALID_BODY_RECORD, Physics2DErrorCodes.NOT_INITIALIZED, Physics2DErrorCodes.BODY_NOT_FOUND, Physics2DErrorCodes.BODY_ALREADY_EXISTS, Physics2DErrorCodes.INVALID_BODY_KIND, Physics2DErrorCodes.BUFFER_LENGTH_MISMATCH, Physics2DErrorCodes.TILEMAP_CHUNK_ALREADY_LOADED, Physics2DErrorCodes.TILEMAP_CHUNK_NOT_LOADED, Physics2DErrorCodes.INVALID_PATH_REQUEST, Physics2DErrorCodes.INVALID_QUERY, Physics2DErrorCodes.INVALID_STEP_DELTA, Physics2DErrorCodes.INVALID_LENGTH_UNIT, Physics2DErrorCodes.INVALID_POSITION] as const;

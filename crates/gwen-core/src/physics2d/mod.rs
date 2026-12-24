@@ -9,6 +9,7 @@
 //!
 //! This module is only active when the `physics2d` feature is enabled.
 
+pub mod body_record;
 pub mod components;
 pub mod error;
 pub mod events;
@@ -17,7 +18,7 @@ pub mod pose;
 pub mod world;
 
 pub use components::*;
-pub use error::{InvalidColliderReason, PathRequestReject, Physics2DError};
+pub use error::{BodyRecordReject, InvalidColliderReason, PathRequestReject, Physics2DError};
 pub use events::*;
 pub use pathfinding::*;
 pub use world::*;

@@ -1,5 +1,6 @@
 //! The 2D physics state of one engine.
 
+mod build;
 mod bulk;
 
 pub use bulk::{
@@ -25,6 +26,8 @@ pub struct Physics2DLink {
     /// Last 2D body read: `[x, y, rotation]` or `[vx, vy, _]`. Boxed once in
     /// [`Physics2DLink::new`], so its address is fixed for the life of the engine.
     pub(crate) read_scratch: Box<[f32; 3]>,
+    /// The build buffer, at the length last reserved.
+    body_words: Vec<u32>,
 }
 
 impl Physics2DLink {
@@ -35,11 +38,17 @@ impl Physics2DLink {
             pose_book: PoseBook::default(),
             path_buffer: Box::new([PathNode::default(); MAX_PATH_NODES]),
             read_scratch: Box::new([0.0; 3]),
+            body_words: Vec::new(),
         }
     }
 }
 
 impl Physics2DLink {
+    /// The world, for Rust code that reads or edits colliders. `None` before `init`.
+    pub fn world_mut(&mut self) -> Option<&mut PhysicsWorld> {
+        self.world.as_mut()
+    }
+
     /// Replaces the world. The checks switch is kept; the pose book is otherwise reset.
     pub fn init(
         &mut self,

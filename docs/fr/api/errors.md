@@ -476,6 +476,10 @@ Cause. Un collider de prefab n'a pas le rayon, la taille ou une forme connue, ou
 
 Cause. Le corps du slot n'a aucun collider avec cet id. Fix. Ajoutez-le avant l'appel.
 
+### PHYSICS2D:INVALID_BODY_RECORD {#physics2d-invalid-body-record}
+
+Cause. Un enregistrement d'un tampon de construction de corps a été refusé, et aucun corps du tampon n'a été construit. Le message donne l'index de l'enregistrement et la raison. Fix. Corrigez cet enregistrement, puis reconstruisez le tampon.
+
 ### PHYSICS2D:WASM_VARIANT_MISMATCH {#physics2d-wasm-variant-mismatch}
 
 Cause. La variante active n'est pas physics2d. Un export absent de la table 2D n'est pas ce code : le setup échoue avec `CORE:WASM_EXPORT_MISSING` et le message `Missing WASM exports:`. Fix. Passez variant physics2d.
