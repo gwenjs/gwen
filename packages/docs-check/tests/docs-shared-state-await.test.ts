@@ -13,7 +13,7 @@ it("the EN shared state page says an await in a helper loses the scene store", (
   expect(
     missingRules("en", [
       "An `await` in a helper loses the scene.",
-      "After that `await`, a `useStore` in the helper, or the spawn of an actor that calls it, can throw `CORE:OUTSIDE_SCENE_CONTEXT`.",
+      "After that `await`, a `useStore` in the helper, or the spawn of an actor that calls it, throws `CORE:OUTSIDE_SCENE_CONTEXT`.",
       "- Write the `await` in `onEnter`.",
       "in the factory, write its async function directly inside `withAsyncContext(...)`, as for `onEnter`.",
       "A named function passed to it does not work.",
@@ -26,7 +26,7 @@ it("the FR shared state page says an await in a helper loses the scene store", (
   expect(
     missingRules("fr", [
       "Un `await` dans une fonction d'aide perd la scène.",
-      "Après cet `await`, un `useStore` dans la fonction, ou le spawn d'un acteur qui l'appelle, peut lever `CORE:OUTSIDE_SCENE_CONTEXT`.",
+      "Après cet `await`, un `useStore` dans la fonction, ou le spawn d'un acteur qui l'appelle, lève `CORE:OUTSIDE_SCENE_CONTEXT`.",
       "- Écrivez l'`await` dans `onEnter`.",
       "dans la factory, écrivez sa fonction async directement dans `withAsyncContext(...)`, comme pour `onEnter`.",
       "Une fonction nommée qu'on lui passe ne marche pas.",

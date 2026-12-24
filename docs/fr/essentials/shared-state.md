@@ -33,7 +33,7 @@ Un store de scène appartient à la scène que `useOwnerScene()` nomme. Avec une
 
 ### `await` dans une fonction d'aide
 
-Un `await` dans une fonction d'aide perd la scène. Après cet `await`, un `useStore` dans la fonction, ou le spawn d'un acteur qui l'appelle, peut lever `CORE:OUTSIDE_SCENE_CONTEXT`.
+Un `await` dans une fonction d'aide perd la scène. Après cet `await`, un `useStore` dans la fonction, ou le spawn d'un acteur qui l'appelle, lève `CORE:OUTSIDE_SCENE_CONTEXT`.
 
 Deux façons marchent :
 

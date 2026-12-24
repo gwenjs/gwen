@@ -1,8 +1,8 @@
-import { executeAsync as __executeAsync } from "@gwenjs/core/bootstrap";
+import { asyncContext as __asyncContext } from "@gwenjs/core/bootstrap";
 import { onEnter } from "@gwenjs/core/scene";
 
-onEnter(async () => { let __temp, __restore;
-  const value = (([__temp,__restore]=__executeAsync(()=>load(/*@map*/ mark))),__temp=await __temp,__restore(),__temp);
-  ;(([__temp,__restore]=__executeAsync(()=>next())),await __temp,__restore());
+onEnter(async () => { const [__wait, __resume, __leave] = __asyncContext(); try {
+  const value = __resume(await __wait(()=>load(/*@map*/ mark)));
+  __resume(await __wait(()=>next()));
   report(value);
-});
+ } finally { __leave(); }});

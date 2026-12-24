@@ -33,7 +33,7 @@ A scene store belongs to the scene `useOwnerScene()` names. With one scene awake
 
 ### `await` in a helper
 
-An `await` in a helper loses the scene. After that `await`, a `useStore` in the helper, or the spawn of an actor that calls it, can throw `CORE:OUTSIDE_SCENE_CONTEXT`.
+An `await` in a helper loses the scene. After that `await`, a `useStore` in the helper, or the spawn of an actor that calls it, throws `CORE:OUTSIDE_SCENE_CONTEXT`.
 
 Two ways work:
 
