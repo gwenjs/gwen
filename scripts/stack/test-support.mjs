@@ -3,6 +3,7 @@
  * Not a test file: `pnpm test:scripts` only runs `scripts/*.test.mjs`.
  */
 
+import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
@@ -189,4 +190,30 @@ export async function pingOutcome(url, { connect: open = connect } = {}) {
     if (outcome !== "ECONNRESET") return outcome;
   }
   return outcome;
+}
+
+/**
+ * @param {number | undefined} pid
+ * @returns {string} the state `ps` prints for `pid`, "" once the process is gone
+ */
+function processState(pid) {
+  return spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).stdout.trim();
+}
+
+/**
+ * Blocks the event loop until the process `pid` is dead, and fails after 5 s with its state.
+ * @param {number | undefined} pid
+ * @param {{ readState?: typeof processState, now?: () => number }} [options] a test can script both
+ */
+export function waitForDeadProcess(pid, { readState = processState, now = Date.now } = {}) {
+  const deadline = now() + 5000;
+  let state = "alive";
+  while (now() < deadline) {
+    state = readState(pid);
+    if (state === "" || state.startsWith("Z")) break;
+  }
+  assert.ok(
+    state === "" || state.startsWith("Z"),
+    `the stand-in registry is still alive: ${state}`,
+  );
 }
