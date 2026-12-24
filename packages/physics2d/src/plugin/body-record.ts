@@ -1,5 +1,6 @@
 /** Layout of the buffer of `physics_build_bodies`: 32 bit words, the constants of
- * `crates/gwen-core/src/physics2d/body_record.rs`. A body record is followed by its colliders. */
+ * `crates/gwen-core/src/physics2d/body_record.rs`. A body record is followed by its colliders.
+ * A build writes each raw body handle back in the `BODY_SLOT` word of its record. */
 export const BODY_WORDS = 13;
 export const BODY_SLOT = 0;
 export const BODY_KIND = 1;

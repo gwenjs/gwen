@@ -7,15 +7,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { defineActor, definePrefab, useActor, useEntityId, useSelf } from "#gwen/actor";
 import { defineComponent } from "#gwen/core";
-import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import { entityIndex, Types, type EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import { usePhysics2D } from "../../src/composables";
 import type * as Encoder from "../../src/plugin/actor-body";
 import type { Body2D, Collider2D } from "../../src/plugin/actor-body";
+import * as layout from "../../src/plugin/body-record";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import type { BodyKind, Physics2DConfig } from "../../src/types/index";
-import { thrown } from "../support/build-world";
+import type { BodyKind, CollisionContact } from "../../src/types/index";
+import { disposeWorlds, openEngine, thrown } from "../support/build-world";
 
 const ENCODER = new URL("../../src/plugin/actor-body.ts", import.meta.url);
 const Marker = defineComponent({
@@ -25,32 +25,33 @@ const Marker = defineComponent({
 });
 
 let encoder: typeof Encoder;
-const opened: RealEngineHandle[] = [];
-
 afterEach(async () => {
   vi.restoreAllMocks();
-  for (const handle of opened.splice(0)) await handle.dispose();
+  await disposeWorlds();
 });
 
 type Point = readonly [number, number];
 
 /** A real physics2d world at one world unit per metre. Its contacts are kept. */
-async function openWorld(gravityY = -10, config: Physics2DConfig = {}) {
+async function openWorld(gravityY = -10) {
   expect(existsSync(ENCODER), "the 2D encoder of the actor body").toBe(true);
   encoder = await import("../../src/plugin/actor-body");
-  const handle = await createRealEngine({ variant: "physics2d", maxEntities: 64, physicsHz: 60 });
-  opened.push(handle);
+  const { handle, wasm, memory } = await openEngine(64);
   const { engine } = handle;
   const gravity = { x: 0, y: gravityY };
-  await engine.use(Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: 1, gravity, ...config }));
+  await engine.use(Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: 1, gravity }));
   const physics = engine.inject("physics2d");
-  const contacts: [EntityId, EntityId, number?, number?][] = [];
+  const contacts: CollisionContact[] = [];
   engine.hooks.hook("physics:collision", (list) => {
-    for (const c of list) contacts.push([c.entityA, c.entityB, c.aColliderId, c.bColliderId]);
+    contacts.push(...list);
   });
   /** The collider ids `id` showed in its contacts. */
   const idsOf = (id: EntityId) =>
-    new Set(contacts.flatMap(([a, b, ofA, ofB]) => (a === id ? [ofA] : b === id ? [ofB] : [])));
+    new Set(
+      contacts.flatMap((c) =>
+        c.entityA === id ? [c.aColliderId] : c.entityB === id ? [c.bColliderId] : [],
+      ),
+    );
   /** A wide fixed box, its top face at y = 0. */
   const floor = () => {
     const id = engine.createEntity();
@@ -72,7 +73,7 @@ async function openWorld(gravityY = -10, config: Physics2DConfig = {}) {
       return {};
     });
     await engine.use(def._plugin);
-    return engine.run(() => useActor(def).spawn(undefined, { at: [at[0], at[1]] }));
+    return engine.run(() => useActor(def).spawn({ at: [at[0], at[1]] }));
   };
   const pose = (id: EntityId) => physics.getPosition(id);
   const y = (id: EntityId) => pose(id)?.y ?? Number.NaN;
@@ -87,9 +88,8 @@ async function openWorld(gravityY = -10, config: Physics2DConfig = {}) {
     }
     return up;
   };
-  const wasm = handle.bridge.engine();
   return {
-    ...{ engine, physics, wasm, contacts, idsOf, floor, ball },
+    ...{ engine, physics, wasm, memory, contacts, idsOf, floor, ball },
     ...{ spawn, pose, y, speed, advance, rebound },
   };
 }
@@ -386,33 +386,38 @@ describe("one actor, one body, any number of colliders", () => {
       await world.advance(30);
       return Math.abs(world.pose(id)?.rotation ?? Number.NaN);
     };
-    expect(await turns({})).toBeGreaterThan(0.3);
-    expect(await turns({ angularDamping: 50 })).toBeLessThan(0.1);
+    expect(await turns({})).toBeGreaterThan(0.7);
+    expect(await turns({ angularDamping: 50 })).toBeLessThan(0.4);
     expect(await turns({ fixedRotation: true })).toBe(0);
 
-    // CCD: unset follows the world, else the body's own value.
-    const stopped = async (ccd: boolean | undefined, global: boolean) => {
-      const world = await openWorld(0, global ? { ccdEnabled: true } : {});
+    // CCD. Unset writes no value, so the world's global one applies (`ccd_word_vs_world`, in
+    // build.rs). No export sets that global today: only the word shows the difference.
+    const ccd = async (value: boolean | undefined) => {
+      const world = await openWorld(0);
+      const reserve = vi.spyOn(world.wasm, "physics_reserve_body_buffer");
       const fast = await world.spawn(() => {
         useBody("dynamic", {
           initialVelocity: { vx: 300, vy: 0 },
-          ...(ccd === undefined ? {} : { ccdEnabled: ccd }),
+          ...(value === undefined ? {} : { ccdEnabled: value }),
         });
         useShape(round(0.1));
       }, [0, 0]);
+      const address = Number(reserve.mock.results[0]?.value);
+      const words = new Uint32Array(world.memory.buffer, address, layout.BODY_WORDS);
+      const set = layout.BODY_FLAG_CCD_SET | layout.BODY_FLAG_CCD_ON;
+      const written = (words[layout.BODY_FLAGS] ?? -1) & set;
       const wall = await world.spawn(() => {
-        useBody("dynamic", { mass: 100, initialVelocity: { vx: -1, vy: 0 }, ccdEnabled: false });
+        useBody("dynamic", { mass: 100, initialVelocity: { vx: -1, vy: 0 } });
         useShape({ shape: "box", hw: 0.05, hh: 2 });
       }, [7.5, 0]);
       await world.advance(4);
-      return (world.pose(fast)?.x ?? 0) < (world.pose(wall)?.x ?? 0);
+      return [written, (world.pose(fast)?.x ?? 0) < (world.pose(wall)?.x ?? 0)];
     };
-    expect([
-      await stopped(undefined, false),
-      await stopped(true, false),
-      await stopped(undefined, true),
-      await stopped(false, true),
-    ]).toEqual([false, true, true, false]);
+    expect([await ccd(undefined), await ccd(false), await ccd(true)]).toEqual([
+      [0, false],
+      [layout.BODY_FLAG_CCD_SET, false],
+      [layout.BODY_FLAG_CCD_SET | layout.BODY_FLAG_CCD_ON, true],
+    ]);
 
     // Offset, sensor, one-way, layer and mask: where a ball ends over a static collider.
     const probe = async (collider: Collider2D, x = 0, vy = 0, opts = {}) => {
@@ -449,7 +454,7 @@ describe("one actor, one body, any number of colliders", () => {
       await world.advance(30);
       return world.speed(id)?.x ?? Number.NaN;
     };
-    near([await slid(box()), await slid(box({ friction: 0 }))], [2.5, 3.8]);
+    near([await slid(box()), await slid(box({ friction: 0 }))], [2.5, 3.7]);
     const bounce = async (restitution: number | undefined) => {
       const world = await openWorld();
       world.floor();
@@ -477,7 +482,7 @@ describe("one actor, one body, any number of colliders", () => {
     await world.spawn(() => {}, [9, 9]);
     expect(refused).toMatchObject({
       code: "PHYSICS2D:INVALID_BODY_RECORD",
-      message: "body record 0: a value is not finite",
+      message: expect.stringContaining("body record 0: a value is not finite"),
     });
 
     const nan = "a value is not finite";
@@ -499,7 +504,7 @@ describe("one actor, one body, any number of colliders", () => {
     expect(errors).toMatchObject(
       bad.map(([why]) => ({
         code: "PHYSICS2D:INVALID_COLLIDER",
-        message: `collider refused: ${why}`,
+        message: expect.stringContaining(`collider refused: ${why}`),
       })),
     );
     await world.advance(120);

@@ -1,4 +1,5 @@
 //! Layout of the 2D build buffer: 32 bit words, floats as bits; a body, then its colliders.
+//! A build writes each raw body handle back in its `BODY_SLOT` word: write it again to reuse.
 
 pub const BODY_WORDS: usize = 13;
 pub const BODY_SLOT: usize = 0;

@@ -649,7 +649,10 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "wrapAngle",
   ],
   "@gwenjs/physics-core": [
+    "ActorBody",
+    "ActorBodyEncoder",
     "BODY_KIND_CODE",
+    "BodyCollider",
     "BodyKind",
     "BodyLifecycle",
     "BodyOptions",
@@ -693,6 +696,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "SphereColliderOptions",
     "StaticBodyOptions",
     "clearEngineContacts",
+    "createActorBodies",
     "createContactRegistry",
     "createPhysicsPlugin",
     "createSensorRegistry",

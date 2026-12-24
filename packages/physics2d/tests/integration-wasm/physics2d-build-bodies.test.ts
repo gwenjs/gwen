@@ -269,10 +269,12 @@ describe("physics2d build of bodies through the real WASM", () => {
     const read = Object.fromEntries(constants.map(([, name, value]) => [name, Number(value)]));
     expect(read).toEqual({ ...layout });
     const src = new URL("../../src/", import.meta.url);
-    const importers = readdirSync(src, { recursive: true, encoding: "utf8" }).filter(
-      (file) =>
-        file.endsWith(".ts") && /body-record"/.test(readFileSync(new URL(file, src), "utf8")),
-    );
-    expect(importers).toEqual([]);
+    const importersOf = (specifier: RegExp) =>
+      readdirSync(src, { recursive: true, encoding: "utf8" }).filter(
+        (file) => file.endsWith(".ts") && specifier.test(readFileSync(new URL(file, src), "utf8")),
+      );
+    // The encoder alone, and nothing of `src` reaches it.
+    expect(importersOf(/body-record"/)).toEqual(["plugin/actor-body.ts"]);
+    expect(importersOf(/\/actor-body"/)).toEqual([]);
   });
 });

@@ -27,6 +27,7 @@ impl Physics2DLink {
     /// Builds the bodies of the first `words` words of the buffer, all or none (`body_record`).
     /// A `mass` above 0 is the total mass of a dynamic body; without one, density decides.
     /// `WorldNotInitialized` before `init`, then `InvalidBodyRecord` for the first bad record.
+    /// The `BODY_SLOT` word of each built body then holds its raw body handle.
     pub fn build_bodies(
         &mut self,
         words: u32,
@@ -61,6 +62,7 @@ impl Physics2DLink {
                 nodes,
                 entities,
             )?;
+            self.body_words[at + BODY_SLOT] = handle;
             let Some(world) = &mut self.world else {
                 return Err(Physics2DError::WorldNotInitialized);
             };
