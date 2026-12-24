@@ -48,7 +48,7 @@ Un plugin peut ajouter une unité avant `buildStart` avec `register()` sur le pi
 
 ## Remonter les lectures de colonnes {#hoisting-column-lookups}
 
-`chunk.get(Def)` dans une boucle de lignes est rappelé à chaque ligne. Avec `optimizer` activé, `gwen:hoist-chunk-columns` lit une seule fois chaque `chunk.get(Def)` distinct d'un `for` interne, dans une `const` placée juste avant ce `for`, et la boucle utilise la variable locale. Votre propre `const pos = chunk.get(Position)` garde son nom et devient `const pos = _gwen_c0;`. L'unité ne lit pas `chunk.count` dans une variable locale, n'ajoute aucun nombre à la sortie et ne trouve rien à changer dans sa propre sortie. Chaque nom généré `_gwen_c<N>` est unique dans le module : `N` augmente d'un système à l'autre et saute un nom que le module utilise déjà (`packages/vite/src/transforms/hoist-chunk-columns.ts:131`).
+`chunk.get(Def)` dans une boucle de lignes est rappelé à chaque ligne. Avec `optimizer` activé, `gwen:hoist-chunk-columns` lit une seule fois chaque `chunk.get(Def)` distinct d'un `for` interne, dans une `const` placée juste avant ce `for`, et la boucle utilise la variable locale. Votre propre `const pos = chunk.get(Position)` garde son nom et devient `const pos = _gwen_c0;`. L'unité ne lit pas `chunk.count` dans une variable locale, n'ajoute aucun nombre à la sortie et ne trouve rien à changer dans sa propre sortie. Chaque nom généré `_gwen_c<N>` est unique dans le module : `N` augmente d'un système à l'autre et saute un nom que le module utilise déjà (`packages/vite/src/transforms/hoist-chunk-columns.ts:135`).
 
 ```ts
 import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
@@ -101,19 +101,21 @@ for (let i = 0; i < chunk.count; i++) {
 
 Un appel dans une branche rare garde le gain. Un appel à chaque ligne gagne peu.
 
-Une boucle n'est réécrite que si les sept préconditions sont réunies. Sinon elle reste telle que vous l'avez écrite, et le build n'avertit pas :
+Une boucle n'est réécrite que si les sept préconditions sont réunies. Sinon elle reste telle que vous l'avez écrite, et un build de dev peut [avertir](#skipped-loops) :
 
-1. **Boucle externe.** `for (const chunk of q)` avec une seule variable `const` et sans `await`. C'est une instruction directe de la fonction passée à `onBeforeUpdate`, `onUpdate`, `onAfterUpdate` ou `onRender`, et cet appel est une instruction directe d'une fabrique `defineSystem` ou `defineActor` (`packages/vite/src/transforms/hoist-chunk-columns.ts:273`, `packages/vite/src/transforms/hoist-chunk-columns.ts:286`).
-2. **Requête.** `q` est une `const` qui est une instruction directe de la même fabrique, initialisée par `useQuery([A, B])` avec un seul tableau de noms simples (`packages/vite/src/transforms/hoist-chunk-columns.ts:193`).
-3. **Définitions.** Chaque `chunk.get(D)` a un seul nom `D`, pris dans ce tableau, qui est un import ou une `const` de module. `chunk` est la variable de la boucle elle-même, pas une variable locale du même nom (`packages/vite/src/transforms/hoist-chunk-columns.ts:160`).
+1. **Boucle externe.** `for (const chunk of q)` avec une seule variable `const` et sans `await`. C'est une instruction directe de la fonction passée à `onBeforeUpdate`, `onUpdate`, `onAfterUpdate` ou `onRender`, et cet appel est une instruction directe d'une fabrique `defineSystem` ou `defineActor` (`packages/vite/src/transforms/hoist-chunk-columns.ts:280`, `packages/vite/src/transforms/hoist-chunk-columns.ts:293`).
+2. **Requête.** `q` est une `const` qui est une instruction directe de la même fabrique, initialisée par `useQuery([A, B])` avec un seul tableau de noms simples (`packages/vite/src/transforms/hoist-chunk-columns.ts:199`).
+3. **Définitions.** Chaque `chunk.get(D)` a un seul nom `D`, pris dans ce tableau, qui est un import ou une `const` de module. `chunk` est la variable de la boucle elle-même, pas une variable locale du même nom (`packages/vite/src/transforms/hoist-chunk-columns.ts:164`).
 4. **Boucle interne.** Un `for` qui est une instruction directe du corps externe. Chacun est jugé seul.
-5. **Corps.** Seulement les formes d'une boucle numérique simple : arithmétique, `let` et `const`, affectation, `if`, `for` imbriqué, appels (voir la règle suivante), `chunk.count`, et lectures et écritures de membres sur des valeurs `chunk.get(D)`. `as`, `satisfies`, `!` et les parenthèses sont conservés. Toute autre forme, comme une chaîne modèle, `new`, `await`, une fonction hors d'un appel, `try`, une étiquette ou une déstructuration, laisse la boucle inchangée. La liste est fermée : un type de nœud qui n'est pas nommé est refusé (`packages/vite/src/transforms/hoist-allow-list.ts:168`).
+5. **Corps.** Seulement les formes d'une boucle numérique simple : arithmétique, `let` et `const`, affectation, `if`, `for` imbriqué, appels (voir la règle suivante), `chunk.count`, et lectures et écritures de membres sur des valeurs `chunk.get(D)`. `as`, `satisfies`, `!` et les parenthèses sont conservés. Toute autre forme, comme une chaîne modèle, `new`, `await`, une fonction hors d'un appel, `try`, une étiquette ou une déstructuration, laisse la boucle inchangée. La liste est fermée : un type de nœud qui n'est pas nommé est refusé (`packages/vite/src/transforms/hoist-allow-list.ts:174`).
 6. **Appels.** `Math.*` et `chunk.entityId(i)`, sans `?.`, n'exécutent pas votre code et ne déplacent rien : ils ne remettent rien à zéro. Tout autre appel est gardé tel qu'écrit, arguments compris : `addComponent`, `removeComponent`, `destroyEntity` et `createEntity` sont des appels comme les autres. Un appel en instruction entière reçoit la remise à zéro après lui (`emit(i), _gwen_c0 = undefined`). Une valeur utilisée est gardée dans un local généré pendant la remise à zéro, comme `isOut(i)` dans l'exemple ci-dessus ; ces locaux sont numérotés comme ceux des colonnes. Un `await`, un `yield` ou un `eval` dans un appel laisse la boucle inchangée, tout comme un membre de sa valeur (`f().x`). Une boucle qui ne lit des colonnes que dans des appels n'est pas touchée. Une instruction qui commence désormais par `(` reçoit un `;` devant elle quand l'instruction du dessus ne finit pas par un `;`. Une boucle laissée inchangée à cause d'un appel est journalisée `P5` (`packages/vite/src/transforms/hoist-opaque-calls.ts:59`).
 7. **Pas de désactivation.** Voir ci-dessous.
 
-`// @gwen-no-optimize` avant le `for` externe, avant l'appel de frame, avant une instruction qui les englobe, avant un `for` interne ou avant une instruction dans un `for` interne garde la boucle telle qu'écrite ; une boucle interne qui porte la directive, ou dont une instruction imbriquée la porte, reste entière, et ses voisines sont toujours hissées (`packages/vite/src/transforms/hoist-chunk-columns.ts:300`, `packages/vite/src/transforms/hoist-chunk-columns.ts:371`). Voir [Désactiver une optimisation](#opting-out).
+`// @gwen-no-optimize` avant le `for` externe, avant l'appel de frame, avant une instruction qui les englobe, avant un `for` interne ou avant une instruction dans un `for` interne garde la boucle telle qu'écrite ; une boucle interne qui porte la directive, ou dont une instruction imbriquée la porte, reste entière, et ses voisines sont toujours hissées (`packages/vite/src/transforms/hoist-chunk-columns.ts:307`, `packages/vite/src/transforms/hoist-chunk-columns.ts:383`). Voir [Désactiver une optimisation](#opting-out).
 
 ### Boucles ignorées {#skipped-loops}
+
+Quand `NODE_ENV` n'est pas `production`, l'unité avertit avec [`VITE:CHUNK_LOOP_NOT_HOISTED`](/fr/api/errors#vite-chunk-loop-not-hoisted) pour une boucle de lignes qu'elle refuse avec P3 ou P5 et qui lit `chunk.get(Def)` à chaque ligne hors d'un appel. Toute autre boucle reste silencieuse, celles qui manquent P1, P2 ou P4 comprises. L'avertissement est placé sur le `for`. Il donne la ligne et le code de la construction refusée, une raison et une correction, et il est journalisé à chaque transformation du module. `// @gwen-no-optimize` le fait taire.
 
 Avec `optimizer: { debug: true }`, l'unité journalise une ligne pour chaque boucle de lignes de chunk qu'elle inspecte et laisse telle quelle, par le logger de Vite. `vite dev` et `vite build` journalisent les mêmes lignes, dans l'ordre du source :
 
@@ -121,7 +123,7 @@ Avec `optimizer: { debug: true }`, l'unité journalise une ligne pour chaque bou
 [gwen:hot-path] skip src/systems/skipped.ts:8 — P5
 ```
 
-`src/systems/skipped.ts` est le chemin du module relatif à la racine de Vite, `8` est la ligne de la boucle, et `P5` est la première précondition qu'elle a manquée. Une boucle interne est jugée dans l'ordre P7, P3, P5. La ligne est celle du `for...of` externe pour P1, P2 et P4, celle du `for` interne pour P3 et P5, et l'une ou l'autre pour P7. Avec `optimizer: true`, `{ debug: false }` ou sans option, rien n'est journalisé.
+`src/systems/skipped.ts` est le chemin du module relatif à la racine de Vite, `8` est la ligne de la boucle, et `P5` est la première précondition qu'elle a manquée. Une boucle interne est jugée dans l'ordre P7, P3, P5. La ligne est celle du `for...of` externe pour P1, P2 et P4, celle du `for` interne pour P3 et P5, et l'une ou l'autre pour P7. Avec `optimizer: true`, `{ debug: false }` ou sans option, aucune ligne `skip` n'est journalisée.
 
 Certaines boucles ne journalisent rien. Un `// @gwen-no-optimize` avant la première instruction du module, avant l'appel de frame, ou avant l'instruction de la fabrique qui contient la boucle externe cache la boucle à l'unité : aucune ligne n'est journalisée (seule une directive sur le `for...of` externe lui-même journalise P7). Un callback de frame passé par référence, comme `onUpdate(step)`, n'a aucune boucle à inspecter. Une boucle interne sans `chunk.get(Def)` hors d'un appel, qui passe toutes les préconditions, n'a rien à remonter : elle ne journalise rien non plus. Une boucle qui contient déjà une lecture `x ??= chunk.get(Def)` est laissée telle quelle et ne journalise rien.
 
@@ -173,7 +175,7 @@ Chaque transformation d'un module journalise ses propres avertissements (`packag
 
 ## Désactiver une optimisation {#opting-out}
 
-`// @gwen-no-optimize` désactive les unités d'optimisation là où il s'applique (`packages/vite/src/pipeline/opt-out.ts:27`). Seules `gwen:query-hoist` (`packages/vite/src/transforms/query-hoist.ts:191`), `gwen:hot-path-warn` (`packages/vite/src/transforms/hot-path-warn.ts:70`) et `gwen:hoist-chunk-columns` (`packages/vite/src/transforms/hoist-chunk-columns.ts:371`) le lisent.
+`// @gwen-no-optimize` désactive les unités d'optimisation là où il s'applique (`packages/vite/src/pipeline/opt-out.ts:27`). Seules `gwen:query-hoist` (`packages/vite/src/transforms/query-hoist.ts:191`), `gwen:hot-path-warn` (`packages/vite/src/transforms/hot-path-warn.ts:70`) et `gwen:hoist-chunk-columns` (`packages/vite/src/transforms/hoist-chunk-columns.ts:383`) le lisent.
 
 - **Jeton exact.** Le texte du commentaire doit être `@gwen-no-optimize` et rien d'autre. `// @gwen-no-optimize-later` et `// @gwen-no-optimize please` ne sont pas des directives (`packages/vite/src/pipeline/opt-out.ts:32`).
 - **Formes de commentaire.** `// ...` et `/* ... */` fonctionnent. Un JSDoc `/** ... */` ne fonctionne pas.
@@ -203,6 +205,7 @@ Le pipeline lève ou journalise ces codes. Chaque entrée de la page donne la ca
 | [`VITE:TRANSFORM_UNSUPPORTED`](/fr/api/errors#vite-transform-unsupported) | `register()` est appelé après `buildStart`, ou une unité rencontre une forme qu'elle ne sait pas réécrire, comme un `await` imbriqué. |
 | [`VITE:VARIANT_REQUIRED`](/fr/api/errors#vite-variant-required) | Un module importe par valeur un paquet dont le `./module` déclare un build du cœur que le build résolu ou `modules` n'autorise pas. |
 | [`VITE:HOT_PATH_LOOKUP`](/fr/api/errors#vite-hot-path-lookup) | Un avertissement, pas une erreur : une recherche s'exécute dans un callback de frame. Le build continue. |
+| [`VITE:CHUNK_LOOP_NOT_HOISTED`](/fr/api/errors#vite-chunk-loop-not-hoisted) | Un avertissement de dev : une boucle de lignes refusée avec P3 ou P5 lit `chunk.get()` à chaque ligne. |
 
 ## Scanners
 
