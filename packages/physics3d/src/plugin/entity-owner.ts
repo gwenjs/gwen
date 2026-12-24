@@ -38,35 +38,59 @@ export function entitySlot(id: EntityId): number {
   return entityIndex(id);
 }
 
+/** Call before the owner of `slot` changes: the first owner lost since a step is that step's. */
 function noteOwnerChange(ctx: PluginContext, slot: number): void {
+  const owner = ctx.ownerBySlot.get(slot);
+  if (owner !== undefined && !ctx.steppedOwners.has(slot)) ctx.steppedOwners.set(slot, owner);
   ctx.ownerChangedSinceStep.add(slot);
 }
 
+/** A step ran: the owners kept before it name the removed colliders of its events. */
 export function clearOwnerChanges(ctx: PluginContext): void {
+  const spent = ctx.removedOwners;
+  spent.clear();
+  ctx.removedOwners = ctx.steppedOwners;
+  ctx.steppedOwners = spent;
   ctx.ownerChangedSinceStep.clear();
 }
 
 /** The only writer of the owner record. `ownerBySlot` is a view of `bodyByEntity`. */
 export function setBodyOwner(ctx: PluginContext, slot: number, handle: Physics3DBodyHandle): void {
-  ctx.bodyByEntity.set(slot, handle);
   noteOwnerChange(ctx, slot);
+  ctx.bodyByEntity.set(slot, handle);
 }
 
 /** Drops the body of `slot` from the owner record. True when it held one. */
 export function clearBodyOwner(ctx: PluginContext, slot: number): boolean {
-  const removed = ctx.bodyByEntity.delete(slot);
-  if (removed) noteOwnerChange(ctx, slot);
-  return removed;
+  if (!ctx.bodyByEntity.has(slot)) return false;
+  noteOwnerChange(ctx, slot);
+  return ctx.bodyByEntity.delete(slot);
 }
 
 /** Empties the owner record, for engine disposal. */
 export function clearAllBodyOwners(ctx: PluginContext): void {
   ctx.bodyByEntity.clear();
+  ctx.steppedOwners.clear();
+  ctx.removedOwners.clear();
 }
 
 /** Owner record only. Drops slots with no owner or changed since the last step. */
 export function ownerEntityId(ctx: PluginContext, slot: number): EntityId | undefined {
   return ownerOf(ctx, slot);
+}
+
+/** The owner `slot` had at the last step, even when it changed since. */
+export function steppedOwner(ctx: PluginContext, slot: number): EntityId | undefined {
+  return ctx.steppedOwners.get(slot) ?? ctx.ownerBySlot.get(slot);
+}
+
+/**
+ * The owner an event names. A `removed` collider names the owner it had. A slot changed since
+ * the last step names nobody, except on an `ended` pair: the owner it had at that step.
+ */
+export function resolveOwner(ctx: PluginContext, slot: number, removed?: boolean, ended?: boolean) {
+  if (removed === true) return ctx.removedOwners.get(slot) ?? steppedOwner(ctx, slot);
+  return ownerOf(ctx, slot) ?? (ended === true ? ctx.steppedOwners.get(slot) : undefined);
 }
 
 export function ownedSlot(

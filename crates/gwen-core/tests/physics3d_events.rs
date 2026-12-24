@@ -50,6 +50,8 @@ fn event_buffer_fills_then_clears_3d() -> Result<(), gwen_core::physics3d::Physi
     for entity in 0..46 {
         assert_eq!(u8::from(world.remove_body(entity)), 1);
     }
+    // The first step ends the removed pairs, the next one has nothing left to report.
+    world.step(1.0 / 60.0)?;
     world.step(1.0 / 60.0)?;
     assert_eq!(world.get_collision_event_count(), 0);
 

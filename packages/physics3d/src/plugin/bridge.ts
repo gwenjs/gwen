@@ -10,6 +10,8 @@ export type InternalCollisionEvent3D = {
   aColliderId: number | undefined;
   bColliderId: number | undefined;
   started: boolean;
+  aRemoved?: boolean;
+  bRemoved?: boolean;
 };
 
 /** The WASM exports of the physics3d variant, declared once in `./wasm-exports.generated`. */

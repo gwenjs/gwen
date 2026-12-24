@@ -2,6 +2,9 @@
 //!
 //! Each `PhysicsWorld3D` owns one buffer. The free functions are ABI shims.
 
+use rapier3d::geometry::{ColliderHandle, ColliderSet};
+use rustc_hash::FxHashMap;
+
 /// Maximum number of 3D collision events stored per world per step.
 pub const MAX_COLLISION_EVENTS_3D: usize = 1024;
 
@@ -24,7 +27,8 @@ pub struct PhysicsCollisionEvent3D {
     pub entity_a: u32,
     /// Second entity involved in the collision.
     pub entity_b: u32,
-    /// Flags: bit 0 = 1 means collision started, 0 means collision stopped.
+    /// Bit 0 is 1 when the contact started and 0 when it stopped. Bit 1 says the collider of
+    /// side A was removed before the step, bit 2 the one of side B.
     pub flags: u32,
     /// Stable ID of the first collider (`u16::MAX` if absent).
     pub collider_a_id: u16,
@@ -36,6 +40,8 @@ pub struct PhysicsCollisionEvent3D {
 pub struct CollisionEventBuffer3D {
     events: [PhysicsCollisionEvent3D; MAX_COLLISION_EVENTS_3D],
     count: usize,
+    /// User data of the colliders removed since the last step, for their `Stopped` events.
+    pub(crate) removed: FxHashMap<ColliderHandle, u128>,
 }
 
 impl Default for CollisionEventBuffer3D {
@@ -49,6 +55,7 @@ impl CollisionEventBuffer3D {
         Self {
             events: [PhysicsCollisionEvent3D::default(); MAX_COLLISION_EVENTS_3D],
             count: 0,
+            removed: FxHashMap::default(),
         }
     }
 
@@ -60,6 +67,13 @@ impl CollisionEventBuffer3D {
         if self.count < MAX_COLLISION_EVENTS_3D {
             self.events[self.count] = event;
             self.count += 1;
+        }
+    }
+
+    /// Call before a collider is removed: its `Stopped` needs its user data.
+    pub(crate) fn remember_removed(&mut self, colliders: &ColliderSet, handle: ColliderHandle) {
+        if let Some(gone) = colliders.get(handle) {
+            self.removed.insert(handle, gone.user_data);
         }
     }
 

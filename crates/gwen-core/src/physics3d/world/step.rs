@@ -1,25 +1,31 @@
 use super::*;
 
 /// The event the handler stores, or `None` when a collider is unknown or its entity is `u32::MAX`.
+/// A collider in `removed` sets `flags` bit 1 (value 2) for side A, bit 2 (value 4) for side B.
 fn collision_record(
     colliders: &ColliderSet,
+    removed: &FxHashMap<ColliderHandle, u128>,
     event: CollisionEvent,
 ) -> Option<PhysicsCollisionEvent3D> {
-    let (ea, ca) = colliders
-        .get(event.collider1())
-        .map(|c| unpack_user_data(c.user_data))
-        .unwrap_or((u32::MAX, None));
-    let (eb, cb) = colliders
-        .get(event.collider2())
-        .map(|c| unpack_user_data(c.user_data))
-        .unwrap_or((u32::MAX, None));
+    let mut flags = u32::from(event.started());
+    let mut side = |handle: ColliderHandle, bit: u32| {
+        let data = colliders.get(handle).map(|c| c.user_data).or_else(|| {
+            removed.get(&handle).map(|&data| {
+                flags |= bit;
+                data
+            })
+        });
+        data.map_or((u32::MAX, None), unpack_user_data)
+    };
+    let (ea, ca) = side(event.collider1(), 2);
+    let (eb, cb) = side(event.collider2(), 4);
     if ea == u32::MAX || eb == u32::MAX {
         return None;
     }
     Some(PhysicsCollisionEvent3D {
         entity_a: ea,
         entity_b: eb,
-        flags: if event.started() { 1 } else { 0 },
+        flags,
         collider_a_id: match ca {
             Some(id) => id as u16,
             None => u16::MAX,
@@ -39,8 +45,8 @@ impl EventHandler for EventCollector3D<'_> {
         event: CollisionEvent,
         _contact_pair: Option<&ContactPair>,
     ) {
-        if let Some(record) = collision_record(colliders, event) {
-            let mut guard = self.buf.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut guard = self.buf.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(record) = collision_record(colliders, &guard.removed, event) {
             guard.push(record);
         }
     }
@@ -223,6 +229,7 @@ impl PhysicsWorld3D {
                 &collector,
             );
         }
+        self.collision_events.removed.clear();
         self.record_rapier_quarantine();
         if self.disabled_slots.len() > recorded {
             sort_disabled_pairs_by_slot(&mut self.disabled_slots, recorded);

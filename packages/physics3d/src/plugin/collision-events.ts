@@ -6,9 +6,17 @@ import type { InternalCollisionEvent3D } from "./bridge";
 import { EVENT_STRIDE_3D, MAX_EVENTS_3D } from "./constants";
 import { computeColliderAABB, aabbOverlap } from "./physics3d-utils";
 import type { PluginContext } from "./plugin-context";
+import type { Physics3DBodyHandle } from "../types/bodies";
 import { uncheckedAt } from "@gwenjs/kit";
 
 // ─── AABB collision detection (local mode) ────────────────────────────────────
+
+/** True when `body` left `slot`. Its owner is kept for the dispatch, whatever steps ran since. */
+function leftSlot(ctx: PluginContext, slot: number, body: Physics3DBodyHandle): boolean {
+  if (ctx.bodyByEntity.get(slot) === body) return false;
+  ctx.removedOwners.set(slot, body.entityId);
+  return true;
+}
 
 /**
  * Axis-Aligned Bounding Box collision pair detection.
@@ -18,7 +26,9 @@ import { uncheckedAt } from "@gwenjs/kit";
  * produce `started` / ended transition events.
  */
 export function detectLocalCollisions(ctx: PluginContext): InternalCollisionEvent3D[] {
-  const currentKeys = new Set<string>();
+  const currentKeys: PluginContext["previousLocalContactKeys"] = new Map();
+  const previous = ctx.previousLocalContactKeys;
+  const changed = ctx.ownerChangedSinceStep;
   type PairRecord = {
     slotA: number;
     slotB: number;
@@ -36,13 +46,15 @@ export function detectLocalCollisions(ctx: PluginContext): InternalCollisionEven
     const slotA = uncheckedAt(slots, i);
     const stateA = ctx.stateByEntity.get(slotA);
     const collidersA = ctx.localColliders.get(slotA);
-    if (!stateA || !collidersA || collidersA.length === 0) continue;
+    const bodyA = ctx.bodyByEntity.get(slotA);
+    if (!bodyA || !stateA || !collidersA || collidersA.length === 0) continue;
 
     for (let j = i + 1; j < slots.length; j++) {
       const slotB = uncheckedAt(slots, j);
       const stateB = ctx.stateByEntity.get(slotB);
       const collidersB = ctx.localColliders.get(slotB);
-      if (!stateB || !collidersB || collidersB.length === 0) continue;
+      const bodyB = ctx.bodyByEntity.get(slotB);
+      if (!bodyB || !stateB || !collidersB || collidersB.length === 0) continue;
 
       for (const colA of collidersA) {
         const aabbA = computeColliderAABB(stateA.position, colA);
@@ -52,10 +64,13 @@ export function detectLocalCollisions(ctx: PluginContext): InternalCollisionEven
           const cIdA = colA.colliderId;
           const cIdB = colB.colliderId;
           const key = `${slotA}:${cIdA ?? -1}:${slotB}:${cIdB ?? -1}`;
-          if (!currentKeys.has(key)) {
-            currentKeys.add(key);
-            currentPairs.push({ slotA, slotB, colliderIdA: cIdA, colliderIdB: cIdB, key });
-          }
+          if (currentKeys.has(key)) continue;
+          const held = previous.get(key);
+          const same = held?.[0] === bodyA && held[1] === bodyB;
+          // A body changed since the step is found after the next one.
+          if (!same && (changed.has(slotA) || changed.has(slotB))) continue;
+          currentKeys.set(key, same ? held : [bodyA, bodyB]);
+          currentPairs.push({ slotA, slotB, colliderIdA: cIdA, colliderIdB: cIdB, key });
         }
       }
     }
@@ -65,7 +80,7 @@ export function detectLocalCollisions(ctx: PluginContext): InternalCollisionEven
 
   // Newly overlapping pairs → contact started
   for (const pair of currentPairs) {
-    if (!ctx.previousLocalContactKeys.has(pair.key)) {
+    if (previous.get(pair.key) !== currentKeys.get(pair.key)) {
       events.push({
         slotA: pair.slotA,
         slotB: pair.slotB,
@@ -76,20 +91,22 @@ export function detectLocalCollisions(ctx: PluginContext): InternalCollisionEven
     }
   }
 
-  // Previously overlapping pairs that no longer overlap → contact ended
-  for (const prevKey of ctx.previousLocalContactKeys) {
-    if (!currentKeys.has(prevKey)) {
+  // Pairs that no longer overlap, or whose body was replaced → contact ended, before the starts
+  for (const [prevKey, held] of previous) {
+    if (currentKeys.get(prevKey) !== held) {
       const parts = prevKey.split(":");
       const slotA = parseInt(parts[0] ?? "0", 10);
       const rawCIdA = parseInt(parts[1] ?? "-1", 10);
       const slotB = parseInt(parts[2] ?? "0", 10);
       const rawCIdB = parseInt(parts[3] ?? "-1", 10);
-      events.push({
+      events.unshift({
         slotA,
         slotB,
         aColliderId: rawCIdA === -1 ? undefined : rawCIdA,
         bColliderId: rawCIdB === -1 ? undefined : rawCIdB,
         started: false,
+        aRemoved: leftSlot(ctx, slotA, held[0]),
+        bRemoved: leftSlot(ctx, slotB, held[1]),
       });
     }
   }
