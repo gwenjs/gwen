@@ -13,6 +13,7 @@ import { CoreErrorCodes } from "../../errors.generated";
 import { uncheckedAt } from "@gwenjs/kit";
 import { getTweenManager } from "./tween-manager";
 import { GwenScope } from "../../context/scope.js";
+import { _currentActor } from "../../context/current-actor.js";
 import type { SequenceHandle, SequenceStep, TweenHandle } from "./tween-types";
 
 // ── useSequence ────────────────────────────────────────────────────────────
@@ -40,6 +41,9 @@ import type { SequenceHandle, SequenceStep, TweenHandle } from "./tween-types";
  *   step 0.
  * - Each `{ wait }` step claims one pool slot for its duration and releases it
  *   when complete, so no slots are held between steps.
+ * - A sequence made in an actor factory ends with its actor: `play()` then does nothing. It is
+ *   reset when the actor goes back to its pool, and stays silent until `play()`.
+ * - For a delay in each life, call `play()` in `onStart` and in `onEnable`.
  *
  * @param steps - Ordered list of {@link SequenceStep} entries to execute.
  * @returns A {@link SequenceHandle} with `play`, `pause`, `reset`, and
@@ -77,6 +81,9 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
 
   /** Whether the sequence is actively progressing through steps. */
   let _playing = false;
+
+  /** `true` once the actor that made the sequence has ended. */
+  let _ended = false;
 
   /** The active wait slot currently executing (if any), or null. */
   let _activeWaitSlot: TweenHandle<number> | null = null;
@@ -166,6 +173,7 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
      * @since 1.0.0
      */
     play(): void {
+      if (_ended) return;
       _playing = true;
       _currentStep = 0;
       _runStep(0);
@@ -227,6 +235,15 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
       _completeCbs.push(cb);
     },
   };
+
+  const actor = _currentActor.slot?.get();
+  if (actor) {
+    actor.instance._release.push(() => handle.reset());
+    gate?.onCleanup(() => {
+      handle.reset();
+      _ended = true;
+    });
+  }
 
   return handle;
 }

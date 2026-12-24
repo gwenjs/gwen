@@ -91,6 +91,31 @@ export default defineScene("Arena", () => {
 
 With no current scope, a timer runs on the engine clock until it fires or is cancelled.
 
+## A delay in each life
+
+A `useSequence` or a `useTimer` made in an actor factory ends with its actor. When the actor goes back to its pool:
+
+- a factory timer is cancelled: `done` is `true`, with `repeat` too;
+- a factory sequence is reset: it stays silent until `play()`.
+
+So a factory timer does not serve the next life. For a delay in each life, use a sequence: call `play()` in `onStart` for the first life and in `onEnable` for the next ones.
+
+```ts check
+import { defineActor, definePrefab, onEnable, onStart } from "@gwenjs/core/actor";
+import { useSequence } from "@gwenjs/core/tween";
+
+declare function explode(): void;
+
+export const Bomb = defineActor(definePrefab([]), () => {
+  const fuse = useSequence([{ wait: 3 }]);
+  fuse.onComplete(() => explode());
+  onStart(() => fuse.play());
+  onEnable(() => fuse.play());
+});
+```
+
+A paused scope only freezes them: they go on after. Scene and system timers do not change.
+
 ## Hidden tab
 
 When the tab is hidden, the engine holds the simulation with the reason `hidden`. It releases the hold when the tab is visible again. A return takes at most one step.
