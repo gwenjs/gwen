@@ -2,6 +2,7 @@
 internals-docs/structure.md generated
 packages/app/public-api.snap.json generated
 packages/camera-core/public-api.snap.json generated
+packages/core/bench/fixtures/hoist-calls.optimized.ts generated
 packages/core/bench/fixtures/system-iteration.optimized.ts generated
 packages/core/public-api.snap.json generated
 packages/core/src/engine/expected-abi.generated.ts generated
