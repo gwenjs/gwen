@@ -54,6 +54,7 @@ export const fullBridge = {
   physics3d_get_collision_events_ptr: zero,
   physics3d_get_collision_event_count: zero,
   physics3d_consume_events: none,
+  physics3d_take_dropped_events: zero,
   physics3d_add_fixed_joint: zero,
   physics3d_add_revolute_joint: zero,
   physics3d_add_prismatic_joint: zero,

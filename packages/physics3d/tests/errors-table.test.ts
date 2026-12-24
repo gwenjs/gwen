@@ -154,12 +154,16 @@ describe("physics3d errors table", () => {
     expect(page.map((item) => item.anchor)).toEqual(
       names.map((name) => name.toLowerCase().replace(/[:_]/g, "-")),
     );
-    expect(Object.values(Physics3DErrorCodes).sort()).toEqual([...names].sort());
+    const constants = entries(path.join(repo, TABLE)).filter((entry) => entry.constant !== false);
+    expect(Object.values(Physics3DErrorCodes).sort()).toEqual(
+      constants.map((entry) => `PHYSICS3D:${String(entry.name)}`).sort(),
+    );
   });
 
   it("public entry pairs equal the table pairs and the pinned base pairs", () => {
     const pairs = Object.entries(Physics3DErrorCodes).sort(([a], [b]) => (a < b ? -1 : 1));
     const fromTable = entries(path.join(repo, TABLE))
+      .filter((entry) => entry.constant !== false)
       .flatMap((entry) => (typeof entry.name === "string" ? [entry.name] : []))
       .sort()
       .map((name) => [name, `PHYSICS3D:${name}`]);

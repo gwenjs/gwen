@@ -192,6 +192,12 @@ fn every_converted_export_without_a_world_returns_not_initialized() -> Result<()
 }
 
 #[test]
+fn take_dropped_events_without_a_world_returns_zero() -> Result<(), Physics3DError> {
+    assert_eq!(engine()?.physics3d_take_dropped_events(), 0);
+    Ok(())
+}
+
+#[test]
 fn every_slot_export_on_a_missing_body_returns_body_not_found() -> Result<(), Physics3DError> {
     let mut engine = engine()?;
     init(&mut engine);

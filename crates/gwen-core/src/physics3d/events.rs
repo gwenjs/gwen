@@ -40,6 +40,8 @@ pub struct PhysicsCollisionEvent3D {
 pub struct CollisionEventBuffer3D {
     events: [PhysicsCollisionEvent3D; MAX_COLLISION_EVENTS_3D],
     count: usize,
+    /// Events a full buffer refused since [`Self::take_dropped`]. `clear` keeps it.
+    dropped: u32,
     /// User data of the colliders removed since the last step, for their `Stopped` events.
     pub(crate) removed: FxHashMap<ColliderHandle, u128>,
 }
@@ -55,6 +57,7 @@ impl CollisionEventBuffer3D {
         Self {
             events: [PhysicsCollisionEvent3D::default(); MAX_COLLISION_EVENTS_3D],
             count: 0,
+            dropped: 0,
             removed: FxHashMap::default(),
         }
     }
@@ -67,7 +70,14 @@ impl CollisionEventBuffer3D {
         if self.count < MAX_COLLISION_EVENTS_3D {
             self.events[self.count] = event;
             self.count += 1;
+        } else {
+            self.dropped = self.dropped.saturating_add(1);
         }
+    }
+
+    /// The number of refused events, then back to zero.
+    pub(crate) fn take_dropped(&mut self) -> u32 {
+        std::mem::take(&mut self.dropped)
     }
 
     /// Call before a collider is removed: its `Stopped` needs its user data.
