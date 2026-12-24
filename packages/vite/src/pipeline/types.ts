@@ -102,12 +102,18 @@ export interface TransformContext {
   /**
    * Records a build warning. It is deduped by code and position, then logged once
    * after every unit ran. A unit failure drops the warnings of that module.
+   * With `once`, a warning is logged only when the last successful transform of the module on
+   * this pipeline had fewer warnings with the same `once` text.
    */
   warn(
     code: ViteErrorCode,
     node: { start: number; end: number },
     what: string,
-    options?: { readonly composable?: string; readonly hint?: string | undefined },
+    options?: {
+      readonly composable?: string;
+      readonly hint?: string | undefined;
+      readonly once?: string;
+    },
   ): void;
 }
 

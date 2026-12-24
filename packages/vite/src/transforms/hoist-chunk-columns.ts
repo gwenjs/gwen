@@ -20,7 +20,7 @@
  * `skips` (module-internal, for the debug log): P1 outer loop, P2 query, P3 definition binding,
  * P4 inner loop, P5 body allow-list, P7 `@gwen-no-optimize`.
  * P5 is a closed `switch` on the node type: a type that is not listed fails it.
- * A row loop refused P3 or P5 that keeps a `C.get(D)` on each row is warned in dev
+ * A row loop left alone for P1 to P5 that keeps a `C.get(D)` on each row is warned in dev
  * (`hoist-hint.ts`).
  * P7 is recorded for the outer loop when it is the opted-out statement, and for an inner loop
  * when the directive is on that `for` or on a statement nested inside it.
@@ -53,7 +53,7 @@ import { allowed } from "./hoist-allow-list.js";
 import { chunkGetObject } from "./hoist-allow-list.js";
 import { declarationOf } from "./hoist-allow-list.js";
 import { isChunkRef } from "./hoist-allow-list.js";
-import { rowHints, warnRow, type Hint } from "./hoist-hint.js";
+import { chunkHints, findRows, rowHints, warnRow, type Hint } from "./hoist-hint.js";
 import { callEdits, collectOpaqueCalls, holdsLazyRead } from "./hoist-opaque-calls.js";
 
 /** A precondition id of the ticket. */
@@ -300,7 +300,7 @@ export function analyse(program: Program, ctx: TransformContext): Analysis {
   }
 
   /** P7: the directive is on the inner `for` or on a statement nested inside it. */
-  function hasOptOut(loop: ForStatement): boolean {
+  function hasOptOut(loop: Hint["loop"]): boolean {
     let found = false;
     walk(loop, {
       enter(node) {
@@ -311,6 +311,7 @@ export function analyse(program: Program, ctx: TransformContext): Analysis {
   }
 
   function visit(outer: ForOfStatement, site: Site): void {
+    const rows = findRows(ctx, program, scope, outer, hasOptOut);
     const left = outer.left;
     const declarator = left.type === "VariableDeclaration" ? left.declarations[0] : undefined;
     if (
@@ -323,6 +324,7 @@ export function analyse(program: Program, ctx: TransformContext): Analysis {
       outer.right.type !== "Identifier"
     ) {
       skip(outer.start, "P1");
+      if (rows !== null) hints.push(...chunkHints(ctx.code, rows, "P1"));
       return;
     }
     const chunk = declarator.id.name;
@@ -336,8 +338,14 @@ export function analyse(program: Program, ctx: TransformContext): Analysis {
     const query = queryDefinitions(ctx, scope, outer, site);
     if (query === null) {
       // A lazy read marks the unit's own output, whose tuple `query-hoist` moved: no report.
-      if (inners.length === loops.length) skip(outer.start, "P2");
+      if (inners.length !== loops.length) return;
+      skip(outer.start, "P2");
+      if (rows !== null) hints.push(...chunkHints(ctx.code, rows, "P2"));
       return;
+    }
+    if (rows !== null) {
+      const nested = rows.loops.filter((row) => !loops.some((direct) => direct === row));
+      hints.push(...chunkHints(ctx.code, rows, "P4", nested));
     }
     if (loops.length === 0) {
       skip(outer.start, "P4");

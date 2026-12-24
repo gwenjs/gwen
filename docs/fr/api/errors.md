@@ -386,7 +386,7 @@ Cause. `gwen:hot-path-warn` journalise cet avertissement de build, jamais une er
 
 ### VITE:CHUNK_LOOP_NOT_HOISTED {#vite-chunk-loop-not-hoisted}
 
-Cause. `gwen:hoist-chunk-columns` journalise cet avertissement de dev, jamais une erreur, pour une boucle de lignes qu'il refuse avec P3 ou P5 et qui lit `chunk.get(Def)` à chaque ligne hors d'un appel. Toute autre boucle reste silencieuse. Le message nomme la ligne et le code de la construction refusée, la raison et le changement à faire. Il est journalisé quand `NODE_ENV` n'est pas `production`, à chaque transformation du module. Il faut `optimizer` actif. Fix. Faites le changement nommé sur la ligne `Fix:`, ou mettez `// @gwen-no-optimize` au-dessus de la boucle de lignes pour la garder telle quelle.
+Cause. `gwen:hoist-chunk-columns` journalise cet avertissement de dev, jamais une erreur, pour une boucle de lignes qu'il laisse telle quelle et qui lit `chunk.get(Def)` à chaque ligne hors d'un appel. Toute autre boucle reste silencieuse. Le message nomme la ligne et le code de la construction en cause, la raison et le changement à faire. Il est journalisé quand `NODE_ENV` n'est pas `production`, une fois par boucle : une transformation suivante du module ne le répète que si la boucle, cette construction ou la raison change. Il faut `optimizer` actif. Fix. Faites le changement nommé sur la ligne `Fix:`, ou mettez `// @gwen-no-optimize` au-dessus de la boucle de lignes pour la garder telle quelle.
 
 ### VITE:HMR_NO_BOUNDARY {#vite-hmr-no-boundary}
 

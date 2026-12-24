@@ -111,11 +111,13 @@ Une boucle n'est réécrite que si les sept préconditions sont réunies. Sinon 
 6. **Appels.** `Math.*` et `chunk.entityId(i)`, sans `?.`, n'exécutent pas votre code et ne déplacent rien : ils ne remettent rien à zéro. Tout autre appel est gardé tel qu'écrit, arguments compris : `addComponent`, `removeComponent`, `destroyEntity` et `createEntity` sont des appels comme les autres. Un appel en instruction entière reçoit la remise à zéro après lui (`emit(i), _gwen_c0 = undefined`). Une valeur utilisée est gardée dans un local généré pendant la remise à zéro, comme `isOut(i)` dans l'exemple ci-dessus ; ces locaux sont numérotés comme ceux des colonnes. Un `await`, un `yield` ou un `eval` dans un appel laisse la boucle inchangée, tout comme un membre de sa valeur (`f().x`). Une boucle qui ne lit des colonnes que dans des appels n'est pas touchée. Une instruction qui commence désormais par `(` reçoit un `;` devant elle quand l'instruction du dessus ne finit pas par un `;`. Une boucle laissée inchangée à cause d'un appel est journalisée `P5` (`packages/vite/src/transforms/hoist-opaque-calls.ts:59`).
 7. **Pas de désactivation.** Voir ci-dessous.
 
-`// @gwen-no-optimize` avant le `for` externe, avant l'appel de frame, avant une instruction qui les englobe, avant un `for` interne ou avant une instruction dans un `for` interne garde la boucle telle qu'écrite ; une boucle interne qui porte la directive, ou dont une instruction imbriquée la porte, reste entière, et ses voisines sont toujours hissées (`packages/vite/src/transforms/hoist-chunk-columns.ts:307`, `packages/vite/src/transforms/hoist-chunk-columns.ts:383`). Voir [Désactiver une optimisation](#opting-out).
+`// @gwen-no-optimize` avant le `for` externe, avant l'appel de frame, avant une instruction qui les englobe, avant un `for` interne ou avant une instruction dans un `for` interne garde la boucle telle qu'écrite ; une boucle interne qui porte la directive, ou dont une instruction imbriquée la porte, reste entière, et ses voisines sont toujours hissées (`packages/vite/src/transforms/hoist-chunk-columns.ts:307`, `packages/vite/src/transforms/hoist-chunk-columns.ts:391`). Voir [Désactiver une optimisation](#opting-out).
 
 ### Boucles ignorées {#skipped-loops}
 
-Quand `NODE_ENV` n'est pas `production`, l'unité avertit avec [`VITE:CHUNK_LOOP_NOT_HOISTED`](/fr/api/errors#vite-chunk-loop-not-hoisted) pour une boucle de lignes qu'elle refuse avec P3 ou P5 et qui lit `chunk.get(Def)` à chaque ligne hors d'un appel. Toute autre boucle reste silencieuse, celles qui manquent P1, P2 ou P4 comprises. L'avertissement est placé sur le `for`. Il donne la ligne et le code de la construction refusée, une raison et une correction, et il est journalisé à chaque transformation du module. `// @gwen-no-optimize` le fait taire.
+Quand `NODE_ENV` n'est pas `production`, l'unité avertit avec [`VITE:CHUNK_LOOP_NOT_HOISTED`](/fr/api/errors#vite-chunk-loop-not-hoisted), une fois par boucle, pour une boucle de lignes qu'elle laisse telle quelle (P1 à P5) et qui lit `chunk.get(Def)` à chaque ligne hors d'un appel. Pour P1, P2 et P4, la boucle de lignes est une boucle la plus externe du corps d'un `for...of` sur un `const` donné par `useQuery`. L'avertissement est placé sur la boucle de lignes. Il donne la ligne et le code de la construction en cause, une raison et une correction. Une transformation suivante ne le répète pas tant que la boucle de lignes, cette construction et la raison restent les mêmes, même sur une autre ligne. Une boucle modifiée est signalée de nouveau, comme une boucle corrigée puis cassée à nouveau. `// @gwen-no-optimize` le fait taire.
+
+Toute autre boucle reste silencieuse. Une boucle de chunk que l'unité n'inspecte pas, comme sous un `if` dans le callback ou dans une fonction auxiliaire, reste silencieuse.
 
 Avec `optimizer: { debug: true }`, l'unité journalise une ligne pour chaque boucle de lignes de chunk qu'elle inspecte et laisse telle quelle, par le logger de Vite. `vite dev` et `vite build` journalisent les mêmes lignes, dans l'ordre du source :
 
@@ -175,7 +177,7 @@ Chaque transformation d'un module journalise ses propres avertissements (`packag
 
 ## Désactiver une optimisation {#opting-out}
 
-`// @gwen-no-optimize` désactive les unités d'optimisation là où il s'applique (`packages/vite/src/pipeline/opt-out.ts:27`). Seules `gwen:query-hoist` (`packages/vite/src/transforms/query-hoist.ts:191`), `gwen:hot-path-warn` (`packages/vite/src/transforms/hot-path-warn.ts:70`) et `gwen:hoist-chunk-columns` (`packages/vite/src/transforms/hoist-chunk-columns.ts:383`) le lisent.
+`// @gwen-no-optimize` désactive les unités d'optimisation là où il s'applique (`packages/vite/src/pipeline/opt-out.ts:27`). Seules `gwen:query-hoist` (`packages/vite/src/transforms/query-hoist.ts:191`), `gwen:hot-path-warn` (`packages/vite/src/transforms/hot-path-warn.ts:70`) et `gwen:hoist-chunk-columns` (`packages/vite/src/transforms/hoist-chunk-columns.ts:391`) le lisent.
 
 - **Jeton exact.** Le texte du commentaire doit être `@gwen-no-optimize` et rien d'autre. `// @gwen-no-optimize-later` et `// @gwen-no-optimize please` ne sont pas des directives (`packages/vite/src/pipeline/opt-out.ts:32`).
 - **Formes de commentaire.** `// ...` et `/* ... */` fonctionnent. Un JSDoc `/** ... */` ne fonctionne pas.
@@ -205,7 +207,7 @@ Le pipeline lève ou journalise ces codes. Chaque entrée de la page donne la ca
 | [`VITE:TRANSFORM_UNSUPPORTED`](/fr/api/errors#vite-transform-unsupported) | `register()` est appelé après `buildStart`, ou une unité rencontre une forme qu'elle ne sait pas réécrire, comme un `await` imbriqué. |
 | [`VITE:VARIANT_REQUIRED`](/fr/api/errors#vite-variant-required) | Un module importe par valeur un paquet dont le `./module` déclare un build du cœur que le build résolu ou `modules` n'autorise pas. |
 | [`VITE:HOT_PATH_LOOKUP`](/fr/api/errors#vite-hot-path-lookup) | Un avertissement, pas une erreur : une recherche s'exécute dans un callback de frame. Le build continue. |
-| [`VITE:CHUNK_LOOP_NOT_HOISTED`](/fr/api/errors#vite-chunk-loop-not-hoisted) | Un avertissement de dev : une boucle de lignes refusée avec P3 ou P5 lit `chunk.get()` à chaque ligne. |
+| [`VITE:CHUNK_LOOP_NOT_HOISTED`](/fr/api/errors#vite-chunk-loop-not-hoisted) | Un avertissement de dev, une fois par boucle : une boucle de lignes laissée telle quelle lit `chunk.get()` à chaque ligne. |
 
 ## Scanners
 

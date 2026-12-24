@@ -68,6 +68,7 @@ interface PendingWarning {
   readonly code: string;
   readonly id: string;
   readonly loc: SourceLoc;
+  readonly once: string | undefined;
 }
 
 function acceptsModule(id: string): boolean {
@@ -131,6 +132,7 @@ function createContext(
         code: errorCode,
         id,
         loc: { file: id, line: place.line, column: place.column - 1 },
+        once: options?.once,
       });
     },
     raise(errorCode, node, what, hint, cause): never {
@@ -175,6 +177,8 @@ export function createTransformPipeline(options: {
   let command = "serve";
   let logger: { info(message: string): void } | undefined;
   const barrelCache = new Map<string, Barrels>();
+  /** Per module, the `once` counts of its last successful transform on this pipeline. */
+  const told = new Map<string, ReadonlyMap<string, number>>();
 
   function liveNames(): readonly NamedUnit[] {
     return [...builtIns, ...kitUnits, ...registered];
@@ -377,9 +381,16 @@ export function createTransformPipeline(options: {
           }
           for (const edit of produced) tagged.push(tagEdit(edit, unit.name));
         }
-        for (const log of pending) this.warn(log);
+        const counts = new Map<string, number>();
+        for (const { once, ...log } of pending) {
+          const count = once === undefined ? 0 : (counts.get(once) ?? 0) + 1;
+          if (once !== undefined) counts.set(once, count);
+          if (once === undefined || count > (told.get(id)?.get(once) ?? 0)) this.warn(log);
+        }
         for (const line of debugLines ?? []) logger?.info(line);
         const applied = applyEdits(id, code, tagged);
+        // Only now: a transform that failed records nothing.
+        told.set(id, counts);
         if (applied === null) return null;
         return {
           code: applied.code,

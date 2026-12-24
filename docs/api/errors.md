@@ -386,7 +386,7 @@ Cause. `gwen:hot-path-warn` logs this build warning, never an error, when `useQu
 
 ### VITE:CHUNK_LOOP_NOT_HOISTED {#vite-chunk-loop-not-hoisted}
 
-Cause. `gwen:hoist-chunk-columns` logs this dev warning, never an error, for a row loop that it refuses with P3 or P5 and that reads `chunk.get(Def)` on each row outside a call. Every other loop is silent. The message names the line and the source of the refused construct, the reason and the change to make. It is logged when `NODE_ENV` is not `production`, at each transform of the module. It needs `optimizer` on. Fix. Make the change named on the `Fix:` line, or put `// @gwen-no-optimize` above the row loop to keep it as written.
+Cause. `gwen:hoist-chunk-columns` logs this dev warning, never an error, for a row loop that it leaves as written and that reads `chunk.get(Def)` on each row outside a call. Every other loop is silent. The message names the line and the source of the construct at fault, the reason and the change to make. It is logged when `NODE_ENV` is not `production`, once per loop: a later transform of the module repeats it only when the loop, that construct or the reason changes. It needs `optimizer` on. Fix. Make the change named on the `Fix:` line, or put `// @gwen-no-optimize` above the row loop to keep it as written.
 
 ### VITE:HMR_NO_BOUNDARY {#vite-hmr-no-boundary}
 
