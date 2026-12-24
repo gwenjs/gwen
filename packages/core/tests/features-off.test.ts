@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CoreErrorCodes } from "../src/errors.generated.js";
 import type { GwenEngine } from "../src/index.js";
+import type { ActorDefinition } from "../src/actor/runtime/types.js";
 
 declare const __GWEN_DEV__: boolean;
 
@@ -88,6 +89,36 @@ async function spawnWithPrefabInit(flag: boolean): Promise<{ inits: number; x: u
   return { inits, x: engine.getComponent(id, Pos)?.x };
 }
 
+/**
+ * One `defineActor` call per form with `__GWEN_ACTOR_WITHOUT_PREFAB__` set to `flag` (`undefined`:
+ * not set): `"alive"` once the actor spawned, else the code of the refusal.
+ */
+async function actorForms(flag: boolean | undefined): Promise<Record<string, unknown>> {
+  vi.unstubAllGlobals();
+  if (flag !== undefined) vi.stubGlobal("__GWEN_ACTOR_WITHOUT_PREFAB__", flag);
+  vi.resetModules();
+  const node = await import("../src/node.js");
+  const actor = await import("../src/actor/index.js");
+  const engine = await node.createEngine({ maxEntities: 16 });
+  engines.push(engine);
+  await engine.startExternal();
+  const spawned = async (build: () => ActorDefinition<void, unknown>): Promise<unknown> => {
+    let definition: ActorDefinition<void, unknown>;
+    try {
+      definition = build();
+    } catch (error) {
+      return codeOf(error);
+    }
+    await engine.use(definition.plugin);
+    return engine.isAlive(definition._plugin.spawn()) ? "alive" : "dead";
+  };
+  return {
+    prefab: await spawned(() => actor.defineActor(actor.definePrefab([]), () => {})),
+    factory: await spawned(() => actor.defineActor(() => {})),
+    named: await spawned(() => actor.defineActor("features-off-actor", () => {})),
+  };
+}
+
 describe("a use of a feature whose flag is off", () => {
   it("holdSimulation throws CORE:FEATURE_DISABLED with the flag off and holds nothing", async () => {
     const engine = await engineWithoutHold();
@@ -137,5 +168,19 @@ describe("a use of a feature whose flag is off", () => {
     const on = await spawnWithPrefabInit(true);
 
     expect({ off, on }).toEqual({ off: { inits: 0, x: 0 }, on: { inits: 1, x: 3 } });
+  });
+
+  it("actorWithoutPrefab off and on", async () => {
+    const off = await actorForms(false);
+    const on = await actorForms(true);
+    const unset = await actorForms(undefined);
+
+    const refused = CoreErrorCodes.DEFINITION_INCOMPLETE;
+    const works = { prefab: "alive", factory: "alive", named: "alive" };
+    expect({ off, on, unset }).toEqual({
+      off: { prefab: "alive", factory: refused, named: refused },
+      on: works,
+      unset: works,
+    });
   });
 });
