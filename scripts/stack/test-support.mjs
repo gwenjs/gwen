@@ -196,7 +196,7 @@ export async function pingOutcome(url, { connect: open = connect } = {}) {
  * @param {number | undefined} pid
  * @returns {string} the state `ps` prints for `pid`, "" once the process is gone
  */
-function processState(pid) {
+export function processState(pid) {
   return spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).stdout.trim();
 }
 
