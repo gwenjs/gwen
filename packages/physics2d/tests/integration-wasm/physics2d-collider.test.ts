@@ -1,6 +1,5 @@
 /**
- * The capsule collider and the removal of one collider, on the real `gwen-core` WASM.
- * Each case first asserts the export it needs, so a build without it fails on that line.
+ * Capsule and collider removal on the real WASM. Each case first asserts the export it needs.
  */
 import { afterEach, describe, expect, it } from "vitest";
 
