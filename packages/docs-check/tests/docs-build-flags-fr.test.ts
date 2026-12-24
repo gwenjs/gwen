@@ -50,7 +50,7 @@ function flagNames(rows: string[][]): string[] {
 
 /** True when the rows hold exactly the engine features, zones and the module flag. */
 function holdsAllFlags(rows: string[][]): boolean {
-  const expected = [...GWEN_ENGINE_FEATURES, "zones", "physics3dMeshWorker"].sort();
+  const expected = [...GWEN_ENGINE_FEATURES, "zones", "physics3dMeshWorker", "tweens"].sort();
   const names = flagNames(rows);
   return names.length === expected.length && names.every((name, index) => name === expected[index]);
 }
@@ -110,7 +110,7 @@ describe("French build flags page", () => {
     expect(french).toHaveLength(english.length);
     const costs = (rows: string[][]) => rows.map((row) => [row[0], numbersOf(row[2] ?? "")]);
     expect(costs(french)).toEqual(costs(english));
-    expect(english.flatMap((row) => numbersOf(row[2] ?? ""))).toHaveLength(9);
+    expect(english.flatMap((row) => numbersOf(row[2] ?? ""))).toHaveLength(10);
     for (const number of ["+241", "30 s"]) {
       expect([number, page.includes(number)]).toEqual([number, true]);
     }
