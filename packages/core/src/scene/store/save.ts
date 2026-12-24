@@ -32,8 +32,12 @@ function assertOptions({ version, stores }: SaveOptions): void {
 /**
  * Write `stores` to one slot, as the JSON `{"version":n,"stores":{name:state}}`. Call it where
  * {@link useStore} runs: it takes the states there, and its methods need no context. `write()`
- * saves the state as it is at the call. In dev, a bad `version` or twin store names throw
- * `CORE:INVALID_CONFIG`.
+ * saves the state as it is at the call.
+ *
+ * @throws {GwenContextError} `CORE:OUTSIDE_ENGINE_CONTEXT` with no engine,
+ * `CORE:OUTSIDE_SCENE_CONTEXT` for a `scene` store that no scene owns.
+ * @throws {GwenError} `CORE:INVALID_CONFIG`, in dev, for a `version` that is not a positive integer
+ * or for two stores of one name.
  *
  * @example
  * ```ts
