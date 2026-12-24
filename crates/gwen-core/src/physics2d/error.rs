@@ -24,7 +24,7 @@ pub enum PathRequestReject {
     InvalidCellSize,
 }
 
-/// Why a capsule collider is refused.
+/// Why a collider value is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InvalidColliderReason {
     /// A value is NaN or infinite.
@@ -33,6 +33,8 @@ pub enum InvalidColliderReason {
     Negative,
     /// A radius or a half height is past `MAX_WORLD_EXTENT`.
     TooLarge,
+    /// The shape kind is not 0 (box), 1 (ball) or 2 (capsule).
+    UnknownShapeKind,
 }
 
 /// Failure returned by a fallible physics2d export.
@@ -203,6 +205,9 @@ impl fmt::Display for Physics2DError {
                 InvalidColliderReason::Negative => "collider refused: a value must not be negative",
                 InvalidColliderReason::TooLarge => {
                     "collider refused: a value is larger than the accepted magnitude"
+                }
+                InvalidColliderReason::UnknownShapeKind => {
+                    "collider refused: the shape kind is outside 0, 1, and 2"
                 }
             }),
             Self::Core(inner) => write!(f, "{inner}"),

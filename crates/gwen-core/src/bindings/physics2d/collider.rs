@@ -206,6 +206,26 @@ impl Engine {
         world.set_collider_sensor(slot, collider_id, is_sensor)
     }
 
+    /// Give the first collider `collider_id` of `slot` a new shape. `kind` `0` is a box of half
+    /// width `a` and half height `b`, `1` a ball of radius `a` (`b` is not read), `2` a capsule of
+    /// radius `a` and half height `b`.
+    ///
+    /// `WorldNotInitialized`, then `InvalidCollider` (another kind, or a size that is not finite,
+    /// is negative or is past `MAX_WORLD_EXTENT`), then `BodyNotFound` or `ColliderNotFound`.
+    pub fn physics_set_collider_shape(
+        &mut self,
+        slot: u32,
+        collider_id: u32,
+        kind: u32,
+        a: f32,
+        b: f32,
+    ) -> Result<(), Physics2DError> {
+        let Some(world) = self.physics2d.world.as_mut() else {
+            return Err(Physics2DError::WorldNotInitialized);
+        };
+        world.set_collider_shape(slot, collider_id, kind, a, b)
+    }
+
     // A miss leaves every cell as it was.
     /// Writes `[x, y, rotation]` into this engine's read scratch.
     /// `false` means no body. Errors with `PHYSICS2D:NOT_INITIALIZED` before `physics_init`.

@@ -220,7 +220,7 @@ impl PhysicsWorld {
 }
 
 /// Refuses the numbers of a capsule that Rapier must not see.
-fn check_capsule(
+pub(super) fn check_capsule(
     radius: f32,
     half_height: f32,
     opts: &ColliderOptions,

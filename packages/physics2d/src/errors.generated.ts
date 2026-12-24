@@ -8,7 +8,7 @@ export const Physics2DErrorCodes = {
   INVALID_LAYERS: "PHYSICS2D:INVALID_LAYERS",
   /** The layer name is not declared. */
   UNKNOWN_LAYER: "PHYSICS2D:UNKNOWN_LAYER",
-  /** A prefab collider lacks radius, size, or a known shape, or a capsule or material number was refused. */
+  /** A prefab collider lacks radius, size, or a known shape, or a shape or material value was refused. */
   INVALID_COLLIDER: "PHYSICS2D:INVALID_COLLIDER",
   /** The body of the slot has no collider with that id. */
   COLLIDER_NOT_FOUND: "PHYSICS2D:COLLIDER_NOT_FOUND",

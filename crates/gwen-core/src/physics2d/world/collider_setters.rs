@@ -81,7 +81,7 @@ impl PhysicsWorld {
         Ok(())
     }
 
-    fn collider_mut(
+    pub(super) fn collider_mut(
         &mut self,
         slot: u32,
         collider_id: u32,
