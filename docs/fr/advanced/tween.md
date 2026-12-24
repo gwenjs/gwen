@@ -86,6 +86,8 @@ Types d'étapes :
 
 Une étape peut aussi être une fonction, appelée sans argument. Rien ne démarre avant `play()`. `play()` relance depuis la première étape et `reset()` arrête, aussi depuis une étape ou `onComplete`. `pause()` arrête aussi : il n'y a pas de reprise. Une étape qui appelle `play()` sans attente ni tween avant elle relance à la mise à jour suivante. Une étape qui lève une erreur arrête la séquence.
 
+Avec `{ repeat: true }`, la première étape suit la dernière, et `onComplete` s'exécute à la fin de chaque cycle. Un cycle sans temps de jeu s'exécute une fois par mise à jour. Le temps passé après la fin d'une attente compte pour l'attente suivante : un long motif ne dérive pas. Une étape tween efface ce reste : une attente après une étape tween compte à partir de la mise à jour qui termine le tween. [Temps et pause](/fr/essentials/time-and-pause#des-etapes-dans-l-ordre) montre un motif complet.
+
 ### API de séquence
 
 | Méthode | Description |
@@ -93,7 +95,7 @@ Une étape peut aussi être une fonction, appelée sans argument. Rien ne démar
 | `seq.play()` | Démarre depuis l'étape 0 (redémarre si déjà en cours) |
 | `seq.pause()` | Arrête à l'étape active (pas de reprise) |
 | `seq.reset()` | Arrête et revient à l'étape 0 |
-| `seq.onComplete(cb)` | Enregistre un callback déclenché quand toutes les étapes sont terminées |
+| `seq.onComplete(cb)` | Enregistre un callback déclenché quand toutes les étapes sont terminées, à chaque cycle avec `repeat` |
 
 ::: warning
 Enregistrez `onComplete` sur la séquence, et non sur les tweens individuels. Appeler `seq.play()` efface les callbacks `onComplete` des tweens internes.
@@ -247,7 +249,7 @@ Si vous avez besoin d'arrêter un tween tôt, appelez `reset()`. La fente n'est 
 | Fonction | Description |
 |---|---|
 | `useTween<T>(options)` | Créer un tween à l'intérieur d'un système ; renvoie un `TweenHandle<T>`, ou `null` si un pool `drop` est épuisé |
-| `useSequence(steps)` | Enchaîner des tweens, des étapes `{ wait }` et des fonctions dans l'ordre ; renvoie un `SequenceHandle` avec `play`, `pause`, `reset`, `onComplete` |
+| `useSequence(steps, options?)` | Enchaîner des tweens, des étapes `{ wait }` et des fonctions dans l'ordre ; renvoie un `SequenceHandle` avec `play`, `pause`, `reset`, `onComplete` |
 | `tween.play(segment)` | Démarrer l'animation de `from` à `to` sur `duration` |
 | `tween.pause()` | Geler à la valeur actuelle (ne pas réinitialiser) |
 | `tween.reset()` | Arrêter et réinitialiser à l'état initial |

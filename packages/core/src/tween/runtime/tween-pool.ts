@@ -92,7 +92,8 @@ export class TweenSlot implements TweenHandle<TweenableValue> {
   // ─ Configuration (set on play()) ────────────────────────────────────────
   private _from: TweenableValue = 0;
   private _to: TweenableValue = 0;
-  private _duration: number = 1;
+  /** @internal */
+  _duration: number = 1;
   private _easingFn: (t: number) => number = (t: number) => t;
   private _loop: boolean = false;
   private _yoyo: boolean = false;
@@ -104,7 +105,8 @@ export class TweenSlot implements TweenHandle<TweenableValue> {
   declare _new: boolean;
   /** `true` while `tick` fires callbacks: `play()` and a release end the round. */
   declare private _on: boolean;
-  private _elapsed: number = 0;
+  /** Seconds played. A tween with no `loop` and no `yoyo` keeps the time past its end. @internal */
+  _elapsed: number = 0;
   private _completeCbs: Array<() => void> = [];
   private _valueType: ValueType = "number";
   private _onReturnLeg: boolean = false; // True during yoyo reverse
@@ -268,7 +270,6 @@ export class TweenSlot implements TweenHandle<TweenableValue> {
       } else {
         // Non-looping, non-yoyo: stop
         this._playing = false;
-        this._elapsed = this._duration;
       }
       // Fired last: a callback that calls play() or reset() keeps what it set.
       this._on = true;

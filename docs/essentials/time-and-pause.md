@@ -91,6 +91,33 @@ export default defineScene("Arena", () => {
 
 With no current scope, a timer runs on the engine clock until it fires or is cancelled.
 
+## Steps in order
+
+`useSequence(steps, options?)` from `@gwenjs/core/tween` runs steps one after the other. A step is a function, a `{ wait }` in seconds or a tween. With `{ repeat: true }` the first step follows the last one.
+
+```ts check
+import { defineActor, definePrefab, onEnable, onStart } from "@gwenjs/core/actor";
+import { useSequence } from "@gwenjs/core/tween";
+
+declare function fire(shots: number): void;
+
+export const Turret = defineActor(definePrefab([]), () => {
+  const volley = useSequence(
+    [() => fire(3), { wait: 1 }, () => fire(5), { wait: 2 }],
+    { repeat: true },
+  );
+  onStart(() => volley.play());
+  onEnable(() => volley.play());
+  return { ceaseFire: () => volley.reset() };
+});
+```
+
+Nothing starts before `play()`.
+
+- A pause stops the sequence: under a hold, in a covered or sleeping scene, or after `scope.pause()`, it stands still, then goes on. A wait counts game time only.
+- `reset()` stops the sequence and goes back to the first step.
+- `play()` restarts it from the first step. There is no resume.
+
 ## A delay in each life
 
 A `useSequence` or a `useTimer` made in an actor factory ends with its actor. When the actor goes back to its pool:

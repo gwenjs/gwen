@@ -1901,10 +1901,10 @@ import { useSequence } from "@gwenjs/core/tween";
 type Steps = Parameters<typeof useSequence>[0];
 type Handle = ReturnType<typeof useSequence>;
 
-const check: (steps: Steps) => Handle = useSequence;
+const check: (steps: Steps, options?: { readonly repeat?: boolean }) => Handle = useSequence;
 ```
 
-**Description.** Plays tweens and timed waits in order. A step is `{ tween, from, to }` or `{ wait }` (seconds). Calling `play()` again restarts the sequence from the first step. Must be called inside an engine context; throws `GwenContextError` otherwise.
+**Description.** Runs tweens, timed waits and functions in order. A step is `{ tween, from, to }`, `{ wait }` (seconds) or a function, called with no argument. With `{ repeat: true }` the first step follows the last one, and `onComplete` runs at the end of each cycle. The time past the end of a wait counts for the next wait; a wait after a tween step counts from the update that ends the tween. Calling `play()` again restarts the sequence from the first step. Must be called inside an engine context; throws `GwenContextError` otherwise.
 
 **Returns:** `SequenceHandle` — `.play()`, `.pause()`, `.reset()`, `.onComplete(cb)`.
 
