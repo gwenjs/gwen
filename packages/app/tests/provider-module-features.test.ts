@@ -63,9 +63,12 @@ function counted() {
   return { module, setups: () => count };
 }
 
+/** The default modules that declare a feature. */
+const DEFAULTS = ["@gwenjs/core:tween", "@gwenjs/renderer-core"];
+
 /** The list of `app.features`, without the entries of the default modules. */
 const listOf = (app: GwenApp) =>
-  app.features.list().filter((entry) => entry.module !== "@gwenjs/renderer-core");
+  app.features.list().filter((entry) => !DEFAULTS.includes(entry.module));
 
 interface Run {
   app: GwenApp;

@@ -25,9 +25,12 @@ const AUDIO_FLAG = "__GWEN_AUDIO_TIMESCALE__";
  * The list of `app.features`, without the entries of the default modules. The first assertion fails
  * on an app that has no `features`.
  */
+/** The default modules that declare a feature. */
+const DEFAULTS = ["@gwenjs/core:tween", "@gwenjs/renderer-core"];
+
 function listOf(app: GwenApp) {
   expect(app).toHaveProperty("features");
-  return app.features.list().filter((entry) => entry.module !== "@gwenjs/renderer-core");
+  return app.features.list().filter((entry) => !DEFAULTS.includes(entry.module));
 }
 
 /**
@@ -130,7 +133,7 @@ describe("module features", () => {
     ]);
   });
 
-  it("M1 zero features: a default app lists saveStorage only", async () => {
+  it("M1 zero features: a default app lists the default module features only", async () => {
     const app = new GwenApp();
     expect(app.features.list()).toStrictEqual([]);
     const error = await setupOn(app, [
@@ -138,6 +141,21 @@ describe("module features", () => {
     ]);
     expect(error).toBeUndefined();
     expect(app.features.list()).toStrictEqual([
+      {
+        name: "tweens",
+        module: "@gwenjs/core:tween",
+        required: false,
+        flag: "__GWEN_TWEENS__",
+        uses: [
+          { import: "useTween", from: "@gwenjs/core/tween" },
+          { import: "useSequence", from: "@gwenjs/core/tween" },
+          { import: "useTween", from: "#gwen/tween" },
+          { import: "useSequence", from: "#gwen/tween" },
+          { service: "tween:manager" },
+        ],
+        with: [],
+        packages: ["@gwenjs/core"],
+      },
       {
         name: "saveStorage",
         module: "@gwenjs/renderer-core",
