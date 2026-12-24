@@ -21,7 +21,8 @@ import { build } from "./isolated-server.js";
 const packages = fileURLToPath(new URL("../../", import.meta.url));
 const physics3d = join(packages, "physics3d");
 const bvhWasm = join(physics3d, "wasm", "bvh", "gwen_core_bg.wasm");
-const fixture = join(packages, "integration", "tests", "fixtures", "app-physics3d");
+const fixtures = join(packages, "integration", "tests", "fixtures");
+const fixture = join(fixtures, "app-physics3d");
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
@@ -47,6 +48,8 @@ afterAll(() => {
 function installApp(): string {
   const app = join(base, "app");
   cpSync(fixture, app, { recursive: true, filter: (from) => !from.includes("node_modules") });
+  // A game ships the worker only when it can add a mesh.
+  cpSync(join(fixtures, "mesh-ground.ts"), join(app, "src", "ground.ts"));
   // Workspace packages are linked; any other dependency comes from the package's own install.
   const needed = new Set(["@gwenjs/app", "@gwenjs/core", "@gwenjs/vite"]);
   for (const field of ["dependencies", "peerDependencies"]) {

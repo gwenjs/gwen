@@ -118,7 +118,8 @@ export function describeBuildOutput({ example, variant, gate = true }: BuildOutp
       const core = wasm.filter((file) => sha256(path.join(dist, file)) !== bvhSha);
       const bvh = wasm.filter((file) => sha256(path.join(dist, file)) === bvhSha);
       expect(core.map((file) => sha256(path.join(dist, file)))).toEqual([sha256(coreWasm)]);
-      expect(bvh).toHaveLength(variant === "physics3d" ? 1 : 0);
+      // No example has a mesh collider, the only reason to ship the BVH wasm.
+      expect(bvh).toEqual([]);
     });
 
     it("dist index.html loads the entry chunk and no unresolved /@gwenjs/ specifier", () => {

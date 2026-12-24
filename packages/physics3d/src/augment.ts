@@ -27,6 +27,11 @@ declare module "@gwenjs/schema" {
     physics3d: Physics3DProvides["physics3d"];
   }
 
+  interface GwenFeatureRegistry {
+    /** The worker that builds the BVH of a big mesh collider. Off: a mesh is built at once. */
+    physics3dMeshWorker: boolean;
+  }
+
   /**
    * Physics 3D runtime hooks augmenting the engine hook bus.
    * `physics:collision` and `physics:sensor:changed` come from `@gwenjs/physics-core`.
