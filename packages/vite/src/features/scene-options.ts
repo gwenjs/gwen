@@ -30,7 +30,7 @@ export function literalKey(node: Node): string | null {
 }
 
 /** The expression under the wrappers that change no value. */
-function unwrapped(node: Node): Node {
+export function unwrapped(node: Node): Node {
   let inner = node;
   while (
     inner.type === "ParenthesizedExpression" ||

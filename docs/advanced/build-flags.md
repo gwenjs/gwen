@@ -38,6 +38,7 @@ An unknown name is `APP:CONFIG_INVALID`. Two modules that disagree on a core bui
 | `simulationHold` | the name `holdSimulation`; forced by `hiddenHold` and by `scenes` | not quoted |
 | `hiddenHold` | the config only: it is on by default, `false` opts out | −164 gzip when off |
 | `prefabInit` | the option `init` on `definePrefab` | +506 gzip (one actor that spawns) |
+| `actorWithoutPrefab` | a `defineActor` that has, or can have, no prefab | not quoted |
 | `zones` | the import of `@gwenjs/core/zone` | no zone code without the import |
 
 Costs are gzip bytes. The rows `scenePreload`, `sceneHistory` and `hiddenHold` are measured on the `hello-light` example. The rows `sceneStack`, `sceneKeepAlive` and `sceneGuards` are measured on the `scene-lean` fixture: the build with every flag on minus the build with that flag off. The row `prefabInit` is measured the same way on a scene that spawns one actor with `useActor`: the build with `features: { prefabInit: true }` minus the default build. A flag with no number has no measured cost to quote.

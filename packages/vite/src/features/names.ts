@@ -3,6 +3,7 @@
  * one reads at runtime. A module cannot add a row here.
  */
 import type { GwenFeatureRule } from "@gwenjs/schema";
+import { ACTOR_SOURCES } from "./no-prefab.js";
 
 /** One feature: its `features` key and the define its runtime code reads. */
 export interface FeatureEntry {
@@ -39,6 +40,11 @@ export interface DeclaredRule {
   readonly module: string;
   /** Other packages of the module that are not read either. */
   readonly packages: readonly string[];
+  /**
+   * Engine only, with an `import` rule: a call counts unless it is proven to have a prefab, and
+   * `from` is a module id, not a package.
+   */
+  readonly noPrefab?: true;
 }
 
 /** One use of a feature in a module. */
@@ -85,6 +91,8 @@ export const ENGINE_FEATURES: readonly FeatureEntry[] = [
   engine("hiddenHold", "__GWEN_HIDDEN_HOLD__"),
   // `definePrefab` with an `init` option: the spawn path runs the init code.
   engine("prefabInit", "__GWEN_PREFAB_INIT__"),
+  // A `defineActor` with no prefab: the code of that form is in the build.
+  engine("actorWithoutPrefab", "__GWEN_ACTOR_WITHOUT_PREFAB__"),
 ];
 
 const prefabInitRule = (from: string): DeclaredRule => ({
@@ -94,11 +102,20 @@ const prefabInitRule = (from: string): DeclaredRule => ({
   packages: [],
 });
 
+const noPrefabRule = (from: string): DeclaredRule => ({
+  feature: "actorWithoutPrefab",
+  rule: { import: "defineActor", from, what: "a `defineActor` with no prefab" },
+  module: "engine",
+  packages: [],
+  noPrefab: true,
+});
+
 /**
- * The uses of the engine features that are a call with an option. They read like a module rule.
+ * The uses of the engine features that are a call. They read like a module rule.
  * Game code imports `definePrefab` from `@gwenjs/core/actor`; a plugin imports it from `#gwen/actor`.
  */
 export const ENGINE_RULES: readonly DeclaredRule[] = [
   prefabInitRule("@gwenjs/core/actor"),
   prefabInitRule("#gwen/actor"),
+  ...ACTOR_SOURCES.map(noPrefabRule),
 ];
