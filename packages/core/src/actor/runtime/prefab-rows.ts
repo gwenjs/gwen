@@ -75,6 +75,13 @@ function createSlotRow(slot: Slot): SlotRow {
   return { row: {}, fields, lease: 0 };
 }
 
+/** Whether the component of `slots[at]` comes earlier too: a hand-built prefab can list one twice. */
+export function listedBefore(slots: AnyPrefab["components"], at: number): boolean {
+  const { name } = uncheckedAt(slots, at).def;
+  for (let i = 0; i < at; i += 1) if (uncheckedAt(slots, i).def.name === name) return true;
+  return false;
+}
+
 /** The row of `slot`. The first call of a lease resets it: slot default, component default, blank. */
 export function openRow(rows: RunRows, slot: Slot, lease: number): SlotRow {
   let state = rows.get(slot);

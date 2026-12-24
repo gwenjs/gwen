@@ -9,20 +9,42 @@ import { computeSchemaLayout } from "../../../schema.js";
 import { stringPoolFor } from "../../../engine/string-pool-for.js";
 import { entityGeneration, entityIndex } from "../../../types/entity";
 import { uncheckedAt } from "@gwenjs/kit";
-import type { PrefabDefinition } from "../define-prefab";
+import { PREFAB_INIT, type AnyPrefab, type PrefabDefinition } from "../define-prefab";
 import type { ComponentDef } from "../../../system/runtime/define-system";
+import { isRecord } from "../../../utils/guards.js";
+import { initRow, type InitRun } from "../prefab-init";
+import { listedBefore } from "../prefab-rows";
 
 /** The engine type the registry, staging and string pool are keyed by. */
 type RowEngine = GwenPluginEngine & GwenEngineHooksFacet;
 
 /** Writes the rows of one pool's entities. `engine` is the one the pool is installed on. */
 export interface RowWriter {
-  /** Resets the rows of `id` to the component defaults, then the prefab defaults. */
-  reset(engine: RowEngine, id: EntityId): void;
+  /**
+   * Writes each prefab component of `id` once: the component defaults, then the prefab defaults,
+   * then the row `run` holds for it. A component `run` has a row for must be on `id`, unless `id`
+   * is dead.
+   */
+  reset(engine: RowEngine, id: EntityId, run?: InitRun | null): void;
   /** Whether `id` holds the `def` row. True with no `wasm:bridge`: there is no row to lose. */
   holds(engine: RowEngine, id: EntityId, def: ComponentDef): boolean;
-  /** Writes the fields of `row` on the `def` row of `id`. Nothing without that component. */
-  patch(engine: RowEngine, id: EntityId, def: ComponentDef, row: object): void;
+}
+
+function gives(values: unknown, key: string): boolean {
+  return (
+    isRecord(values) &&
+    Object.prototype.hasOwnProperty.call(values, key) &&
+    values[key] !== undefined
+  );
+}
+
+/** Whether `row` and the defaults of `slot` give every field: the stored row is then not needed. */
+function givesEveryField(slot: AnyPrefab["components"][number], row: object): boolean {
+  for (const key in slot.def.schema) {
+    if (gives(row, key) || gives(slot.defaults, key) || gives(slot.def.defaults, key)) continue;
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -71,27 +93,35 @@ export function createRowWriter(
   }
 
   return {
-    reset(engine, id) {
+    reset(engine, id, run) {
       if (bridge === null) bind(engine);
       if (!bridge || !readPtr || !strings || !real) return;
-      // The managed view of the engine: `.array` is rebuilt after a `memory.grow`.
-      const view = componentStaging(real, readPtr);
       const index = entityIndex(id);
       const generation = entityGeneration(id);
       const entries = components();
       for (let i = 0; i < entries.length; i += 1) {
+        if (listedBefore(entries, i)) continue;
         const entry = uncheckedAt(entries, i);
         const typeId = typeOf(real, entry.def);
-        if (!bridge.hasComponent(index, generation, typeId)) continue;
-        const layout = layoutOf(entry.def);
-        const defaults = entry.def.defaults;
-        if (defaults) {
-          bridge.readComponentStaged(index, generation, typeId);
-          layout.patch(view, defaults, strings);
-          bridge.writeComponentStaged(index, generation, typeId);
+        const row = PREFAB_INIT && run ? initRow(run, entry) : undefined;
+        // A whole `init` row needs no read: `refuseLostRows` saw its component. Else the read
+        // keeps the other fields, and is false without the component.
+        if (
+          (row === undefined || !givesEveryField(entry, row)) &&
+          !bridge.readComponentStaged(index, generation, typeId)
+        ) {
+          continue;
         }
-        bridge.readComponentStaged(index, generation, typeId);
-        layout.patch(view, entry.defaults, strings);
+        // The managed view of the engine: `.array` is rebuilt after a `memory.grow`.
+        const view = componentStaging(real, readPtr);
+        const layout = layoutOf(entry.def);
+        for (let j = i; j < entries.length; j += 1) {
+          const listed = uncheckedAt(entries, j);
+          if (listed.def.name !== entry.def.name) continue;
+          if (listed.def.defaults) layout.patch(view, listed.def.defaults, strings);
+          layout.patch(view, listed.defaults, strings);
+        }
+        if (row !== undefined) layout.patch(view, row, strings);
         bridge.writeComponentStaged(index, generation, typeId);
       }
     },
@@ -100,19 +130,6 @@ export function createRowWriter(
       if (bridge === null) bind(engine);
       if (!bridge || !real) return true;
       return bridge.hasComponent(entityIndex(id), entityGeneration(id), typeOf(real, def));
-    },
-
-    patch(engine, id, def, row) {
-      if (bridge === null) bind(engine);
-      if (!bridge || !readPtr || !strings || !real) return;
-      const view = componentStaging(real, readPtr);
-      const index = entityIndex(id);
-      const generation = entityGeneration(id);
-      const typeId = typeOf(real, def);
-      // False without the component: the row is not there to write.
-      if (!bridge.readComponentStaged(index, generation, typeId)) return;
-      layoutOf(def).patch(view, row, strings);
-      bridge.writeComponentStaged(index, generation, typeId);
     },
   };
 }

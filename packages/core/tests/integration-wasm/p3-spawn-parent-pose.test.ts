@@ -215,7 +215,6 @@ it("no parent keeps its bridge calls", () =>
       get_entity_world_rotation: 1,
       get_entity_world_x: 1,
       get_entity_world_y: 1,
-      has_component: 1,
       has_entity_transform: 1,
       write_component_staged: 1,
     });

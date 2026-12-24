@@ -78,7 +78,7 @@ export function createPoolReuse<Props, PublicAPI>(
   }
 
   /**
-   * Resets the rows, patches what `init` set, wakes the slot and writes the pose of `set.at` or
+   * Writes the rows, what `init` set included, wakes the slot and writes the pose of `set.at` or
    * `set.at3d` under `place` and its parent, then releases `run`. With no `set.at`, no `set.at3d`
    * and no `at` or `rotation` in `place`, the nodes go to the origin, unrotated. False when the
    * entity is gone.
@@ -90,15 +90,7 @@ export function createPoolReuse<Props, PublicAPI>(
     place: SpawnPlace | undefined,
   ): boolean {
     try {
-      rows.reset(engine, id);
-      if (PREFAB_INIT && run !== null) {
-        const slots = actor._prefab.components;
-        for (let i = 0; i < slots.length; i += 1) {
-          const slot = uncheckedAt(slots, i);
-          const row = initRow(run, slot);
-          if (row !== undefined) rows.patch(engine, id, slot.def, row);
-        }
-      }
+      rows.reset(engine, id, run);
       if (!setEntityDormant(engine, id, false) && !engine.isAlive(id)) return false;
       const idx = entityIndex(id);
       let scale = place?.scale;
