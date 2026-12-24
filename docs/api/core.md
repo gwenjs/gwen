@@ -608,7 +608,7 @@ export const HealthSystem = defineSystem(() => {
 
 Actor definition, instance lifecycle, and all actor composables.
 
-**Exports:** `defineActor`, `onStart`, `onDestroy`, `onRelease`, `onReset`, `onEnable`, `onDisable`, `onFactoryEnd` (plugin authors), `definePrefab`, `useActor`, `usePrefab`, `useEntityId`, `tryUseEntityId`, `useTransform`, `useTransform3D`, `useChildren`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab`, `defineActorPool`, `useActorPool`, `useActorQuery`, `useActorLookup`, `watchActorLeaks`
+**Exports:** `defineActor`, `onStart`, `onDestroy`, `onRelease`, `onReset`, `onEnable`, `onDisable`, `onFactoryEnd` (plugin authors), `definePrefab`, `useActor`, `usePrefab`, `useEntityId`, `tryUseEntityId`, `useSelf`, `useTransform`, `useTransform3D`, `useChildren`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab`, `defineActorPool`, `useActorPool`, `useActorQuery`, `useActorLookup`, `watchActorLeaks`
 
 The frame phases `onUpdate`, `onBeforeUpdate`, `onAfterUpdate` and `onRender` are exported by `@gwenjs/core/system` only. They are valid in actors and in systems.
 
@@ -1352,6 +1352,27 @@ Must be called during the **setup phase** of a `defineActor()` factory — i.e. 
 **Returns:** `bigint` — the entity ID of the actor being spawned.
 
 **Throws:** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` outside an active `defineActor()` factory. The first line is `[<composable>()] Called outside defineActor().` A call after the factory has returned throws the same error.
+
+#### useSelf()
+
+**Signature:**
+```ts check
+import { useSelf, type ActorSelf } from "@gwenjs/core/actor";
+
+const check: () => ActorSelf = useSelf;
+```
+
+**Description.** The current actor, to release or end itself. Call it in the factory, then call `release()` from any callback. The handle keeps the engine of its actor, and `release` may be destructured.
+
+**Returns:** `ActorSelf`
+
+- `id` is the entity id of the actor.
+- `release(): void` gives a pooled actor back at the end of the frame. An actor with no pool ends now, as `destroyEntity(id)`.
+- A second call in the same life changes nothing. Once the life is over, a call does nothing and a dev build warns. On a stopped engine, nothing.
+
+See [Releasing from Within the Actor](/advanced/actor-pool#releasing-from-within-the-actor) for the limit of a call made by old code.
+
+**Throws:** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` outside an active `defineActor()` factory.
 
 #### tryUseEntityId()
 

@@ -165,6 +165,7 @@
       "useEntityId",
       "useLayout",
       "usePrefab",
+      "useSelf",
       "useTransform",
       "useTransform3D",
       "watchActorLeaks"
@@ -177,6 +178,7 @@
       "ActorPlugin",
       "ActorPool",
       "ActorPoolDefinition",
+      "ActorSelf",
       "ChildrenHandle",
       "CustomScope",
       "LayoutDefinition",

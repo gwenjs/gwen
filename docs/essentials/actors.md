@@ -708,9 +708,27 @@ export const AudioActor = defineActor(AudioPrefab, () => {
 })
 ```
 
+## Release or end itself
+
+`useSelf()` gives an actor its `id` and `release()`. A pooled actor goes back to its pool at the end of the frame. An actor with no pool ends now, as `destroyEntity(self.id)`: its children go and `onDestroy` runs once. In the factory and in `onStart`, `spawn()` then returns the id of a dead entity. See [Releasing from Within the Actor](/advanced/actor-pool#releasing-from-within-the-actor).
+
+```ts check
+import { defineActor, definePrefab, useSelf } from '@gwenjs/core/actor'
+import { onUpdate } from '@gwenjs/core/system'
+
+export const SparkActor = defineActor(definePrefab([]), () => {
+  const { release } = useSelf()
+  let age = 0
+  onUpdate((dt) => {
+    age += dt
+    if (age > 1) release()
+  })
+})
+```
+
 ## Pool Lifecycle Hooks
 
-Destroying a pooled actor (`destroyEntity` or `despawn`) runs `onDestroy`, not `onRelease`, and frees its slot. `pool.release(id)` is the way to recycle it.
+Destroying a pooled actor (`destroyEntity` or `despawn`) runs `onDestroy`, not `onRelease`, and frees its slot. `pool.release(id)`, or `useSelf().release()` from the actor itself, is the way to recycle it.
 
 When using `defineActorPool`, actors are recycled instead of destroyed. Two extra hooks manage dormancy: `onEnable` (re-acquired from pool) and `onDisable` (released to pool). Use `onReset(props)` to re-initialise component data on re-acquisition, and `onRelease` to clean up external state (physics bodies, audio, tweens).
 
@@ -803,6 +821,7 @@ The Vite plugin instruments `await` inside `onEnter`, `onExit`, and `onPreload` 
 | `handle.getAll()` | Public APIs of all awake instances |
 | `useActorLookup(def)` | Find the actor of an entity ID |
 | `useEntityId()` | Stable `bigint` ID for this instance (setup-time) |
+| `useSelf()` | `id` and `release()`: give the actor back to its pool, or end it (setup-time) |
 | `useComponent(def)` | Reactive component proxy — read/write fields, `$set` for batch |
 | `useTransform()` | Spatial transform handle |
 | `useChildren()` | Own child actors — auto-despawned/released with parent |

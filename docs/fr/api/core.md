@@ -614,6 +614,7 @@ import {
   placeActor,
   placeGroup,
   placePrefab,
+  useSelf,
 } from "@gwenjs/core/actor";
 ```
 
@@ -1341,6 +1342,27 @@ Doit être appelé pendant la **phase setup** de la factory `defineActor()` — 
 **Retourne:** `bigint` — l'identifiant d'entité de l'acteur en cours de spawn.
 
 **Lève une exception:** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` hors d'une factory `defineActor()` active. La première ligne est `[<composable>()] Called outside defineActor().` Un appel après le retour de la factory lève la même erreur.
+
+### useSelf()
+
+**Signature:**
+```ts check
+import { useSelf, type ActorSelf } from "@gwenjs/core/actor";
+
+const check: () => ActorSelf = useSelf;
+```
+
+**Description.** L'acteur courant, pour se libérer ou se terminer. Appelez-le dans la factory, puis appelez `release()` depuis n'importe quel callback. Le handle garde le moteur de son acteur, et `release` peut être déstructuré.
+
+**Retourne :** `ActorSelf`
+
+- `id` est l'identifiant d'entité de l'acteur.
+- `release(): void` rend un acteur d'un pool à la fin de la frame. Un acteur sans pool se termine tout de suite, comme `destroyEntity(id)`.
+- Un second appel dans la même vie ne change rien. Une fois la vie finie, un appel ne fait rien et un build de développement avertit. Sur un moteur arrêté, rien.
+
+Voir [Se relâcher soi-même depuis l'acteur](/fr/advanced/actor-pool#se-relacher-soi-meme-depuis-l-acteur) pour la limite d'un appel fait par un ancien code.
+
+**Lève :** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` hors d'une factory `defineActor()` active.
 
 ### tryUseEntityId()
 

@@ -62,7 +62,7 @@ export const BulletPool = defineActorPool(BulletActor, { size: 200 })
 
 Call `useActorPool()` inside a `defineScene` factory. It installs the pool into the scene,
 registers cleanup on exit, and **returns the pool** so you can pass it to the systems and
-actors that need it.
+systems that need it. An actor asks for its own.
 
 ```ts check
 import type { GwenPlugin } from '@gwenjs/core'
@@ -92,7 +92,7 @@ export const GameScene = defineScene('game', () => {
 ::: tip The definition is not the pool
 `defineActorPool()` returns a definition with a `plugin` and an `actorName`. It has no
 `acquire()`. `useActorPool()` is the only way to get the handle that acquires and releases —
-pass that handle to systems and actors.
+pass that handle to systems. An actor asks for its own.
 
 Inside a scene factory, `useActorPool()` also installs the pool. It destroys the pool on scene exit, unless the pool is defined with `scope: 'global'` or a `CustomScope`: such a pool survives scene changes.
 In any other engine context (`engine.run()`, a plugin `setup()`, a system) it only returns the
@@ -151,15 +151,14 @@ export const GameScene = defineScene('game', () => {
 })
 ```
 
-## Passing the Pool to Actors via Props
+## Acquiring from an Actor
 
-When an actor needs to acquire from a pool (e.g. a manager actor that listens for events),
-pass the pool as spawn props:
+An actor that acquires calls `useActorPool(BulletPool)` in its factory. Keep the call in the scene too: it installs the pool, and the one in the actor installs nothing. The scene and the actor then own the pool together, so the bullets stay when the actor ends.
 
 ```ts check
-// actors/ShooterManager.ts
 import { useHook } from '@gwenjs/core'
-import { defineActor, definePrefab, type ActorPool } from '@gwenjs/core/actor'
+import { defineActor, definePrefab, useActor, useActorPool, type ActorPoolDefinition } from '@gwenjs/core/actor'
+import { defineScene, onEnter } from '@gwenjs/core/scene'
 
 declare module '@gwenjs/schema' {
   interface GwenRuntimeHooks {
@@ -168,40 +167,24 @@ declare module '@gwenjs/schema' {
 }
 
 type BulletProps = { speed: number }
-const ShooterManagerPrefab = definePrefab([])
+declare const BulletPool: ActorPoolDefinition<BulletProps, void> // pools/BulletPool.ts
 
-export const ShooterManagerActor = defineActor(
-  ShooterManagerPrefab,
-  (props: { bulletPool: ActorPool<BulletProps, void> }) => {
-    useHook('player:shoot', (x, y) => {
-      try {
-        props.bulletPool.acquire({ speed: 800 }, { at: [x, y] })
-      } catch {
-        // Pool exhausted — shot skipped
-      }
-    })
-    return {}
-  },
-)
-```
-
-```ts check
-// GameScene.ts
-import { useActor, useActorPool, type ActorDefinition, type ActorPool, type ActorPoolDefinition } from '@gwenjs/core/actor'
-import { defineScene, onEnter } from '@gwenjs/core/scene'
-
-type BulletProps = { speed: number }
-type ManagerProps = { bulletPool: ActorPool<BulletProps, void> }
-declare const BulletPool: ActorPoolDefinition<BulletProps, void>
-declare const ShooterManagerActor: ActorDefinition<ManagerProps, void>
+export const ShooterActor = defineActor(definePrefab([]), () => {
+  const bullets = useActorPool(BulletPool)
+  useHook('player:shoot', (x, y) => {
+    try {
+      bullets.acquire({ speed: 800 }, { at: [x, y] })
+    } catch {
+      // Pool exhausted — shot skipped
+    }
+  })
+})
 
 export const GameScene = defineScene('game', () => {
-  const manager = useActor(ShooterManagerActor)
-  const bulletPool = useActorPool(BulletPool)
+  useActorPool(BulletPool) // installs the pool
+  const shooter = useActor(ShooterActor)
 
-  onEnter(() => {
-    manager.spawnOnce({ bulletPool })
-  })
+  onEnter(() => void shooter.spawnOnce())
 })
 ```
 
@@ -256,7 +239,7 @@ export const BulletActor = defineActor(BulletPrefab, () => {
 | Hook | When called |
 |---|---|
 | `onStart` | First spawn only |
-| `onRelease` | Every `pool.release(id)` |
+| `onRelease` | Every release: `pool.release(id)` or `useSelf().release()` |
 | `onReset` | Every `pool.acquire(props)` on a reused slot |
 | `onDestroy` | `pool.destroyAll()`, engine shutdown, `destroyEntity(id)` or `despawn(id)` |
 
@@ -327,30 +310,25 @@ The alloc gate measures an actor with no callbacks, numeric fields and a reused 
 
 ## Releasing from Within the Actor
 
-An actor can release itself back to the pool by calling `pool.release()` — for example when
-it moves off screen. Since `release()` is deferred to `engine:afterTick`, it is safe to call
-from inside an `onUpdate` callback:
+`useSelf()` gives an actor its own handle. `self.release()` gives the actor back to its pool, for example when it moves off screen: it needs no pool in its props.
+
+The release counts at the end of the frame, asked from the factory, `onStart`, `onReset`, `onEnable`, `onUpdate` or a chunk loop. Until then the actor stays active. With no pool, `release()` ends the actor now, as `destroyEntity(self.id)`: its children go and `onDestroy` runs once.
 
 ```ts check
 import { defineComponent, Types } from '@gwenjs/core'
-import { defineActor, defineActorPool, definePrefab, useActorPool, useEntityId, useTransform, type ActorPool } from '@gwenjs/core/actor'
+import { defineActor, defineActorPool, definePrefab, useActorPool, useSelf, useTransform } from '@gwenjs/core/actor'
 import { defineScene, onEnter } from '@gwenjs/core/scene'
 import { onUpdate } from '@gwenjs/core/system'
-
-// The actor takes its own pool as props.
-type BulletProps = { pool: ActorPool<BulletProps, void> }
 
 // A component, so that the pool can mark a released bullet dormant.
 const Bullet = defineComponent({ name: 'PoolSelfRelease', schema: { damage: Types.f32 } })
 
-export const BulletActor = defineActor(definePrefab([Bullet]), (props: BulletProps) => {
-  const id = useEntityId()
+export const BulletActor = defineActor(definePrefab([Bullet]), () => {
+  const self = useSelf()
   const transform = useTransform()
 
   onUpdate(() => {
-    if (transform.world.y < 0) {
-      props.pool.release(id)
-    }
+    if (transform.world.y < 0) self.release()
   })
 })
 
@@ -360,10 +338,14 @@ export const GameScene = defineScene('game', () => {
   const pool = useActorPool(BulletPool)
 
   onEnter(() => {
-    pool.acquire({ pool }, { at: [0, 100] })
+    pool.acquire({ at: [0, 100] })
   })
 })
 ```
+
+A second call in the same life changes nothing. A call once the life is over does nothing, and a dev build warns. A pooled child that releases itself leaves its parent: its next owner is not released with that parent.
+
+The factory runs once per slot, so the handle is the same in every life. A call that old code (a `setTimeout`) makes once the slot is awake again cannot be told from a call of the new life: use `useTimer`, which the release cancels. A timer made in the factory runs in the first life only.
 
 ## Acquire at a place
 

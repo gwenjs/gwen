@@ -5,7 +5,7 @@ import type { EntityId } from "../../engine/engine-api";
 import { _actorCtx, _poolOf, actorTablesFor } from "./actor-context";
 import { hasEnded } from "./end-actor";
 
-/** The actor of the factory that called `useSelf()`. @internal */
+/** The actor of the factory that called `useSelf()`. */
 export interface ActorSelf {
   /** The entity id of the actor. */
   readonly id: EntityId;
@@ -25,9 +25,12 @@ const endedAt = new WeakMap<object, number>();
 /**
  * The handle of the actor whose factory is running.
  *
+ * The factory runs once per slot, so the handle is the same in every life of a pooled actor. A
+ * call that a raw `setTimeout` makes once the slot is awake again releases the new life: use
+ * `useTimer`, which the release cancels.
+ *
  * @returns Its id and its `release()`.
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` when no actor factory is running.
- * @internal
  */
 export function useSelf(): ActorSelf {
   const ctx = _actorCtx.get();

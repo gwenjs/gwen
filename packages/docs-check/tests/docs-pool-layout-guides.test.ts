@@ -244,7 +244,7 @@ it("pool pages prove the self-release pair", () => {
     ).toEqual([true]);
     expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
     const code = fences.map((fence) => fence.code).join("\n");
-    const parts = ["defineActorPool(", "useActorPool(", ".acquire({ pool", "useTransform("];
+    const parts = ["defineActorPool(", "useActorPool(", "useSelf()", ".acquire(", "useTransform("];
     expect(missing([[file, code, [...parts, ".world.y"]]])).toEqual([]);
     expect(code, file).not.toContain("useComponent(");
   }
