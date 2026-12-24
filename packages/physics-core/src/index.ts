@@ -73,4 +73,10 @@ export type { DisabledBodyEvent, DisabledBodyHost, DisabledBodyReason } from "./
 
 export { BodyLifecycle, ForceAccumulator } from "./body-lifecycle.js";
 export { createActorBodies } from "./actor-body.js";
-export type { ActorBody, ActorBodyEncoder, BodyCollider } from "./actor-body.js";
+export type {
+  ActorBody,
+  ActorBodyEncoder,
+  BodyCollider,
+  ColliderMaterial,
+  ColliderSurface,
+} from "./actor-body.js";

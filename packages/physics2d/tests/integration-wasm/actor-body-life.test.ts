@@ -102,7 +102,8 @@ async function openWorld() {
   type Def = ReturnType<typeof define>;
   const pooled = async (def: Def) => {
     await engine.use(def._plugin);
-    const poolDef = defineActorPool(def, { size: 1 });
+    // Room to spare: a full pool logs an error.
+    const poolDef = defineActorPool(def, { size: 4 });
     await engine.use(poolDef.plugin);
     return engine.run(() => useActorPool(poolDef));
   };

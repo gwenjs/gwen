@@ -283,6 +283,7 @@
       "computeSchemaLayout",
       "createDisposable",
       "createRealEngine",
+      "hotReplaceActor",
       "invalidateWasmModule",
       "isFrameBudgetAdvisory",
       "measureAllocations",

@@ -7,7 +7,7 @@ description: "Aides de test : moteur actif, fenêtre d'allocation, schéma et fi
 
 Aucune garantie semver. Importez-le depuis les tests et les benchs, jamais depuis du code de production. L'entrée n'importe pas vitest.
 
-Exports : `setActiveEngine`, `clearActiveEngine`, `measureAllocations`, `computeSchemaLayout`, `componentRegistryFor`, `setEntityDormant`, `NO_MEMORY_WASM`, `wasmDataUrl`, `wasmArtifactPath`, `wasmArtifactDir`, `nodeArtefactUrls`. Types : `AllocationReport`, `MeasureAllocOptions`, `SchemaLayout`.
+Exports : `setActiveEngine`, `clearActiveEngine`, `measureAllocations`, `computeSchemaLayout`, `componentRegistryFor`, `setEntityDormant`, `hotReplaceActor`, `NO_MEMORY_WASM`, `wasmDataUrl`, `wasmArtifactPath`, `wasmArtifactDir`, `nodeArtefactUrls`. Types : `AllocationReport`, `MeasureAllocOptions`, `SchemaLayout`.
 
 ## Moteur actif
 
@@ -28,7 +28,7 @@ afterEach(() => {
 
 ## Aides schéma et moteur
 
-`computeSchemaLayout` renvoie la disposition en octets d'un schéma de composant, typée `SchemaLayout`. `componentRegistryFor(engine)` renvoie le registre de composants d'un moteur. `setEntityDormant(engine, id, dormant)` pose le drapeau de dormance d'une entité du pool et renvoie `false` si le moteur ou l'entité est inconnu.
+`computeSchemaLayout` renvoie la disposition en octets d'un schéma de composant, typée `SchemaLayout`. `componentRegistryFor(engine)` renvoie le registre de composants d'un moteur. `setEntityDormant(engine, id, dormant)` pose le drapeau de dormance d'une entité du pool et renvoie `false` si le moteur ou l'entité est inconnu. `hotReplaceActor(prev, next)` est le remplacement à chaud d'acteur de `@gwenjs/core/hmr` ; dans un build de production, il ne remplace rien.
 
 ## Fixtures WASM
 
