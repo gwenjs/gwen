@@ -134,9 +134,11 @@ Add the explicit `onExit` call to silence the warning and make the cleanup inten
 | `spawnOnce(props?)` | Spawn only if no live instance exists yet |
 | `despawn(id)` | Remove a specific instance |
 | `despawnAll()` | Remove all live instances |
-| `count()` | Number of live instances |
-| `get()` | Public API of the first live instance (`undefined` if none) |
-| `getAll()` | Public APIs of every live instance |
+| `count()` | Number of awake instances |
+| `get()` | Public API of the first awake instance (`undefined` if none) |
+| `getAll()` | Public APIs of every awake instance |
+
+A sleeping pooled actor is skipped: from the end of the frame of its `release()` until `acquire()` wakes it, `count()`, `get()`, `getAll()`, `for...of` and the public methods of the handle ignore it.
 
 `engine.destroyEntity(id)` on the entity of an actor does what `despawn(id)` does, and returns `true`.
 
@@ -779,9 +781,9 @@ The Vite plugin instruments `await` inside `onEnter`, `onExit`, and `onPreload` 
 | `handle.spawnOnce(props?)` | Spawn singleton (noop if already live) |
 | `handle.despawn(id)` | Despawn a specific instance |
 | `handle.despawnAll()` | Despawn all live instances |
-| `handle.count()` | Number of live instances |
-| `handle.get()` | Public API of first live instance |
-| `handle.getAll()` | Public APIs of all live instances |
+| `handle.count()` | Number of awake instances |
+| `handle.get()` | Public API of first awake instance |
+| `handle.getAll()` | Public APIs of all awake instances |
 | `useEntityId()` | Stable `bigint` ID for this instance (setup-time) |
 | `useComponent(def)` | Reactive component proxy — read/write fields, `$set` for batch |
 | `useTransform()` | Spatial transform handle |

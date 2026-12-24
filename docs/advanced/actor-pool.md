@@ -42,6 +42,7 @@ export const ShootingSystem = defineSystem('ShootingSystem', () => {
 A pool keeps a fixed number of entities alive. When you "despawn" one, it becomes **dormant**
 instead of being destroyed. The next `acquire()` call reuses a dormant slot. After warm-up,
 that reuse keeps the entity. What a reuse allocates per actor depends on your code: see [Spawn data without garbage](#spawn-data-without-garbage). A reused actor never renders from its previous pose: the reuse snaps the history of its own transform node to the pose `onReset` sets. `onReset` reads the new pose: the `set.at` pose, under the place of this `acquire()`. The 2D local scale is back to 1, or to the scale of the place, so a scale set in the factory must be set again in `onReset`. `useQuery` skips dormant pooled entities.
+`useActor()` sees only the actors in use: its `count()`, `get()`, `getAll()`, `for...of` and public methods skip a dormant one.
 `isEntityDormant(engine, id)` from `@gwenjs/core` tells whether an entity is dormant. It turns
 `true` at the end of the frame of the `release()`. A pooled actor needs at least one component
 for the pool to mark it dormant. A dev build logs
