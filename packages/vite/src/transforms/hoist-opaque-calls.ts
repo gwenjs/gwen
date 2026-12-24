@@ -15,7 +15,7 @@ import { chunkGetObject, declarationOf, isChunkRef } from "./hoist-allow-list.js
  * `Math.*`, `C.entityId(e)` with no `?.`, or a `get` on the name of `C`, which P3 judges.
  * `entityId` reads the id lanes of the chunk: it neither releases the query nor moves memory.
  */
-function runsNoUserCode(env: Env, call: CallExpression): boolean {
+export function runsNoUserCode(env: Env, call: CallExpression): boolean {
   if (chunkGetObject(call, env.chunk) !== null) return true;
   const callee = call.callee;
   if (callee.type !== "MemberExpression" || callee.computed) return false;
@@ -40,13 +40,13 @@ function isEval(callee: Node): boolean {
   return current.type === "Identifier" && current.name === "eval";
 }
 
-/** An `await`, a `yield` or an `eval` in a call: the loop stays as written. */
-function refusesLoop(call: Node): boolean {
-  let found = false;
+/** The first `await`, `yield` or `eval` in a call: the loop stays as written. */
+function refusingNode(call: Node): Node | undefined {
+  let found: Node | undefined;
   walk(call, {
     enter(node) {
-      if (node.type === "AwaitExpression" || node.type === "YieldExpression") found = true;
-      if (node.type === "CallExpression" && isEval(node.callee)) found = true;
+      if (node.type === "AwaitExpression" || node.type === "YieldExpression") found ??= node;
+      if (node.type === "CallExpression" && isEval(node.callee)) found ??= node;
     },
   });
   return found;
@@ -63,7 +63,11 @@ export function collectOpaqueCalls(env: Env, loop: ForStatement): boolean {
       const call = node.type === "ChainExpression" ? node.expression : node;
       if (call.type !== "CallExpression" || runsNoUserCode(env, call)) return;
       env.opaque.add(node);
-      if (refusesLoop(node)) refused = true;
+      const refusing = refusingNode(node);
+      if (refusing !== undefined) {
+        refused = true;
+        env.call ??= refusing;
+      }
       this.skip();
     },
   });

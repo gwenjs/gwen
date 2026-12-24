@@ -20,6 +20,8 @@
  * `skips` (module-internal, for the debug log): P1 outer loop, P2 query, P3 definition binding,
  * P4 inner loop, P5 body allow-list, P7 `@gwen-no-optimize`.
  * P5 is a closed `switch` on the node type: a type that is not listed fails it.
+ * A row loop refused P3 or P5 that keeps a `C.get(D)` on each row is warned in dev
+ * (`hoist-hint.ts`).
  * P7 is recorded for the outer loop when it is the opted-out statement, and for an inner loop
  * when the directive is on that `for` or on a statement nested inside it.
  * Identity of two references is identity of their `ScopeTracker` declaration
@@ -51,6 +53,7 @@ import { allowed } from "./hoist-allow-list.js";
 import { chunkGetObject } from "./hoist-allow-list.js";
 import { declarationOf } from "./hoist-allow-list.js";
 import { isChunkRef } from "./hoist-allow-list.js";
+import { rowHints, warnRow, type Hint } from "./hoist-hint.js";
 import { callEdits, collectOpaqueCalls, holdsLazyRead } from "./hoist-opaque-calls.js";
 
 /** A precondition id of the ticket. */
@@ -62,10 +65,11 @@ export interface Skip {
   readonly precondition: Precondition;
 }
 
-/** Edits and skips of one module. `run` returns the edits. */
+/** Edits, skips and dev warnings of one module. `run` returns the edits. */
 export interface Analysis {
   readonly edits: readonly TransformEdit[];
   readonly skips: readonly Skip[];
+  readonly hints: readonly Hint[];
 }
 
 type Func = ArrowFunctionExpression | Function;
@@ -176,11 +180,13 @@ function readOccurrences(env: Env, loop: ForStatement): Occurrence[] | null {
         !isChunkRef(env, object)
       ) {
         valid = false;
+        env.refused ??= node;
         return;
       }
       const def = declarationOf(env, only);
       if (def === null || !env.defs.has(def) || !isStableDefinition(def)) {
         valid = false;
+        env.refused ??= node;
         return;
       }
       found.push({ call: node, def, defName: only.name });
@@ -264,6 +270,7 @@ export function analyse(program: Program, ctx: TransformContext): Analysis {
   const sites = new Map<ForOfStatement, Site>();
   const edits: TransformEdit[] = [];
   const skips: Skip[] = [];
+  const hints: Hint[] = [];
   const serials = {
     column: { prefix: "_gwen_c", n: 0 },
     result: { prefix: "_gwen_r", n: 0 },
@@ -320,6 +327,7 @@ export function analyse(program: Program, ctx: TransformContext): Analysis {
     }
     const chunk = declarator.id.name;
     const body = outer.body;
+    const quiet = ctx.isOptedOut(body);
     const loops: ForStatement[] = [];
     for (const statement of body.type === "BlockStatement" ? body.body : []) {
       if (statement.type === "ForStatement") loops.push(statement);
@@ -352,10 +360,14 @@ export function analyse(program: Program, ctx: TransformContext): Analysis {
       const occurrences = readOccurrences(env, loop);
       if (occurrences === null) {
         skip(loop.start, "P3");
+        if (!quiet) hints.push(...rowHints(env, loop, "P3"));
         continue;
       }
-      if (refused || !allowed(env, loop)) {
+      // The allow-list runs on a refused call too: it may refuse an earlier node.
+      const passed = allowed(env, loop);
+      if (refused || !passed) {
         skip(loop.start, "P5");
+        if (!quiet) hints.push(...rowHints(env, loop, "P5"));
         continue;
       }
       if (occurrences.length === 0) continue;
@@ -384,7 +396,7 @@ export function analyse(program: Program, ctx: TransformContext): Analysis {
       if (site !== undefined) visit(node, site);
     },
   });
-  return { edits, skips };
+  return { edits, skips, hints };
 }
 
 export const hoistChunkColumns: GwenSourceTransform = {
@@ -392,6 +404,7 @@ export const hoistChunkColumns: GwenSourceTransform = {
   run(program, ctx) {
     const found = analyse(program, ctx);
     for (const skip of found.skips) ctx.debug(skip, skip.precondition);
+    for (const hint of found.hints) warnRow(ctx, hint);
     return found.edits;
   },
 };

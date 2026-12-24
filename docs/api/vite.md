@@ -74,7 +74,7 @@ The server sends five codes. The page raises the other six. `gwen()` sends all f
 
 The optimizer is on by default. It registers `gwen:hoist-chunk-columns` after the built-in units (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/pipeline/registry.ts:27`). The unit reads each `chunk.get(Def)` of a chunk row loop once, before the loop. See [Hoisting column lookups](/advanced/build-pipeline#hoisting-column-lookups). `optimizer: false` leaves the pipeline unchanged. `true` and an object keep it on. The option accepts `boolean` or `{ debug?: boolean }`. `gwen()` accepts the same option (`GwenPluginOptions.optimizer`).
 
-With `{ debug: true }` the unit logs one line for each chunk row loop it inspects and leaves alone, through the Vite logger, in `vite dev` and in `vite build`. The output does not change. `true` and `{ debug: false }` log nothing.
+With `{ debug: true }` the unit logs one line for each chunk row loop it inspects and leaves alone, through the Vite logger, in `vite dev` and in `vite build`. The output does not change. `true` and `{ debug: false }` log no skip line. With any of them, a dev build warns [`VITE:CHUNK_LOOP_NOT_HOISTED`](/api/errors#vite-chunk-loop-not-hoisted) for a row loop refused with P3 or P5 that keeps a `chunk.get(Def)` on each row. Every other loop is silent.
 
 ```text
 [gwen:hot-path] skip src/systems/skipped.ts:8 — P5

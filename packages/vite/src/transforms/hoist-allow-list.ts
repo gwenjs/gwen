@@ -20,6 +20,10 @@ export interface Env {
   readonly banned: ReadonlySet<ScopeTrackerNode>;
   /** The calls of the loop that run user or engine code (`hoist-opaque-calls.ts`). */
   readonly opaque: Set<Node>;
+  /** The first node that P3 or the allow-list refused. */
+  refused?: Node;
+  /** The first `await`, `yield` or `eval` of a call that leaves the loop as written. */
+  call?: Node;
 }
 
 /** Drops parentheses, `as`, `satisfies` and `!`: they change the type, not the value. */
@@ -121,11 +125,13 @@ function rootedAtColumn(env: Env, root: Node): boolean {
 }
 
 function allowedMember(env: Env, member: Node): boolean {
-  if (!stepsAllowed(env, member)) return false;
+  // The root first: a member that is refused as a whole is met before its indexes.
   const root = chainRoot(member);
-  if (rootedAtColumn(env, root)) return true;
-  if (isCountRead(env, unwrap(member))) return true;
-  return root.type === "Identifier" && root.name === "Math" && declarationOf(env, root) === null;
+  const known =
+    rootedAtColumn(env, root) ||
+    isCountRead(env, unwrap(member)) ||
+    (root.type === "Identifier" && root.name === "Math" && declarationOf(env, root) === null);
+  return known && stepsAllowed(env, member);
 }
 
 /** A write target: a local that is not `C`, `Q` or a definition, or a column member chain. */
@@ -137,7 +143,7 @@ function allowedTarget(env: Env, target: Node): boolean {
     return !isChunkRef(env, node);
   }
   if (node.type !== "MemberExpression") return false;
-  return stepsAllowed(env, node) && rootedAtColumn(env, chainRoot(node));
+  return rootedAtColumn(env, chainRoot(node)) && stepsAllowed(env, node);
 }
 
 /** A call outside `env.opaque`: `C.get(D)`, `C.entityId(e)` or `Math.*`. */
@@ -166,6 +172,13 @@ function allowedOptional(env: Env, node: Node | null): boolean {
  * `env.opaque` is kept as written, so nothing inside it is judged.
  */
 export function allowed(env: Env, node: Node): boolean {
+  const ok = judge(env, node);
+  // The deepest refused node is left first, so it is the one kept.
+  if (!ok) env.refused ??= node;
+  return ok;
+}
+
+function judge(env: Env, node: Node): boolean {
   if (env.opaque.has(node)) return true;
   switch (node.type) {
     case "Identifier":
