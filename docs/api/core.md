@@ -630,7 +630,7 @@ import { defineActor, type ActorDefinition, type PrefabDefinition } from "@gwenj
 import type { ComponentDef } from "@gwenjs/core/system";
 
 type FactoryProps<F extends () => unknown> = Parameters<F> extends [] ? void : Parameters<F>[0];
-// `OneArg` and `BarePrefab` keep `<Props, PublicAPI>` calls off the `<PublicAPI>` overloads.
+// `OneArg`, `BarePrefab` and `BareOnly` keep `<Props, PublicAPI>` calls off the `<PublicAPI>` overloads.
 const oneArg: unique symbol = Symbol();
 interface OneArg {
   readonly [oneArg]: true;
@@ -638,9 +638,24 @@ interface OneArg {
 type BarePrefab<G> = [keyof G] extends [typeof oneArg]
   ? PrefabDefinition<readonly ComponentDef[]>
   : never;
+type BareOnly<G> = [keyof G] extends [typeof oneArg] ? unknown : never;
+// The arguments with no prefab. The type of `options` is written inline.
+type ActorArgs<F, Props, PublicAPI> =
+  | [factory: F, options?: { deps?: ActorDefinition<unknown, unknown>[] }]
+  | [name: string, factory: F, options?: { deps?: ActorDefinition<unknown, unknown>[] }];
 
 // The type of the `options` parameter is not exported, so it is left out of this check.
 interface DefineActorSignature {
+  <
+    PublicAPI,
+    _G extends OneArg = OneArg,
+    F extends () => unknown = () => PublicAPI,
+  >(
+    ...args: ActorArgs<F & (() => PublicAPI) & BareOnly<_G>, FactoryProps<F>, PublicAPI>
+  ): ActorDefinition<FactoryProps<F>, PublicAPI>;
+  <Props, PublicAPI>(
+    ...args: ActorArgs<(props: Props) => PublicAPI, Props, PublicAPI>
+  ): ActorDefinition<Props, PublicAPI>;
   <E extends readonly ComponentDef[], P, P2 extends P, PublicAPI>(
     prefab: PrefabDefinition<E, P>,
     factory: [P] extends [void] ? never : (props: P2) => PublicAPI,
@@ -662,6 +677,10 @@ interface DefineActorSignature {
     prefab: PrefabDefinition<readonly ComponentDef[]>,
     factory: (props: Props) => PublicAPI,
   ): ActorDefinition<Props, PublicAPI>;
+  <E extends readonly ComponentDef[], P, P2 extends P, PublicAPI>(
+    prefab: PrefabDefinition<E, P>,
+    factory: [P] extends [void] ? never : (props: P2) => PublicAPI,
+  ): ActorDefinition<P2, PublicAPI>;
   <
     PublicAPI,
     _G extends OneArg = OneArg,
@@ -683,15 +702,17 @@ const check: DefineActorSignature = defineActor;
 
 **Description.** Defines an actor — an entity template with lifecycle hooks and a public API. The `factory` runs once per spawned instance; register lifecycle hooks (`onStart`, `onUpdate`, `onDestroy`) inside it. The returned object becomes the actor's public API.
 
+`defineActor([name,] factory, options?)` needs no prefab. Its entity holds one hidden component, shared by every such actor, so that a pool release or a sleeping `keepAlive` scene can put it to sleep. It takes one of the 128 component type ids, at the first spawn. The introspection service does not list it. A prefab helps when entities share a component layout, when queries must find them by component, or when its `init` writes the spawn props before the entity exists. The nameless form with `init` is listed twice: TypeScript reports a refused call against the last signature that takes as many arguments.
+
 **Parameters:**
 | Param | Type | Description |
 |---|---|---|
 | `name` | `string` | Optional first argument. Debug name of the actor |
-| `prefab` | `PrefabDefinition` | Component set and defaults, defined with `definePrefab()` |
+| `prefab` | `PrefabDefinition` | Optional. Component set and defaults, defined with `definePrefab()` |
 | `factory` | `() => PublicAPI` or `(props: Props) => PublicAPI` | Runs once per spawn — register lifecycle hooks here, return public API. Take `props` to type the first argument of `spawn(props, place?)`. With a prefab that has an `init`, `props` is the type `init` takes: no annotation needed. An annotated `props` may add fields to it (a callback, say): `spawn()` takes the annotated type |
 | `options` | `DefineActorOptions<Props, PublicAPI>` | Optional. `{ deps: [...] }` declares child actor dependencies |
 
-**Returns:** `ActorDefinition<Props, PublicAPI>` — `Props` is the props of the prefab `init`, `{} | null | undefined` when `init` declares none. With no `init`, it is the type of the factory parameter, or `void` when there is none: `spawn(place?)` then takes only the place. Use its `plugin` to install the actor, and `useActor(definition).spawn(props, place?)` / `.despawn()` to spawn and despawn instances.
+**Returns:** `ActorDefinition<Props, PublicAPI>` — `Props` is the props of the prefab `init`, `{} | null | undefined` when `init` declares none. With no prefab or no `init`, it is the type of the factory parameter, or `void` when there is none: `spawn(place?)` then takes only the place. Use its `plugin` to install the actor, and `useActor(definition).spawn(props, place?)` / `.despawn()` to spawn and despawn instances.
 
 **Example:**
 ```ts check
