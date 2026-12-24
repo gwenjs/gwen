@@ -1,9 +1,9 @@
 /** On real wasm, `useStates()` runs the state machine of one actor through each of its lives. */
 import { describe, expect, it } from "vitest";
-import type { GwenErrorPayload, GwenLogEntry } from "@gwenjs/schema";
+import type { AutoImport, GwenErrorPayload, GwenKit, GwenLogEntry } from "@gwenjs/schema";
 
-import type * as StatesModule from "../../src/actor/runtime/use-states.js";
-import type { State } from "../../src/actor/runtime/use-states.js";
+import type * as StatesModule from "../../src/actor/index.js";
+import type { State } from "../../src/actor/index.js";
 import { defineComponent, Types } from "../../src/schema";
 import type { EntityId } from "../../src/engine/engine-api";
 import type { GwenEngine } from "../../src/engine/types/engine";
@@ -28,6 +28,7 @@ import {
   useSelf,
 } from "../../src/actor/index";
 import type { ActorSelf } from "../../src/actor/index";
+import actorModule from "../../src/actor/module.js";
 import { startScenes, TweenPlugin } from "../../src/bootstrap";
 import { defineScene, onEnter } from "../../src/scene-entry";
 import { manifestOf, navigatorOf } from "../scene/support/scene-nav-harness.js";
@@ -50,9 +51,9 @@ type Loaded = Partial<typeof StatesModule>;
 
 /** `useStates` by a path the compiler does not follow: a missing module fails an assertion. */
 async function loadUseStates(): Promise<UseStates> {
-  const path: string = "../../src/actor/runtime/use-states.js";
+  const path: string = "../../src/actor/index.js";
   const loaded: Loaded = await import(/* @vite-ignore */ path).catch(() => ({}));
-  expect(loaded.useStates, "use-states.ts exports useStates()").toBeTypeOf("function");
+  expect(loaded.useStates, "the actor entry exports useStates()").toBeTypeOf("function");
   if (loaded.useStates === undefined) throw new Error("no useStates()");
   return loaded.useStates;
 }
@@ -766,4 +767,17 @@ describe("useStates", () => {
       }),
     );
   });
+});
+
+const isKit = (value: object): value is GwenKit => "options" in value;
+
+it("states exported, auto-imported", async () => {
+  await loadUseStates();
+  const rows: AutoImport[] = [];
+  const kit = { options: {}, addAutoImports: (added: AutoImport[]) => rows.push(...added) };
+  if (!isKit(kit)) return expect.fail("no kit");
+  await actorModule.setup({}, kit);
+  expect(rows.filter((row) => row.name === "useStates")).toEqual([
+    { name: "useStates", from: "@gwenjs/core/actor" },
+  ]);
 });
