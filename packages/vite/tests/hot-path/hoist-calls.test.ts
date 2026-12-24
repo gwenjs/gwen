@@ -163,7 +163,7 @@ it("second run is idle", async () => {
 });
 
 it("await, yield, eval and a call object still refuse a call loop", async () => {
-  const statements = ["emit(await i);", "emit(yield i);", 'emit(eval("i"));', "destroyEntity(i);"];
+  const statements = ["emit(await i);", "emit(yield i);", 'emit(eval("i"));'];
   const used = [
     "if (emit(await i)) i++;",
     "if (emit(yield i)) i++;",
@@ -174,7 +174,7 @@ it("await, yield, eval and a call object still refuse a call loop", async () => 
     (call) => `${call} chunk.get(Position).x[i] = 0;`,
   );
   const { code, skips } = await transform(system(bodies, "async function* ()"));
-  const refused = ["P5:12", "P5:15", "P5:18", "P6:21", "P5:24", "P5:27", "P5:30", "P5:33"];
+  const refused = ["P5:12", "P5:15", "P5:18", "P5:21", "P5:24", "P5:27", "P5:30"];
   expect(skips).toEqual(refused);
   expect(code).toContain("emit(i), _gwen_c0 = undefined;");
   expect(code).toContain(`if (${held(0, "emit(i)", 1)}) i++;`);
@@ -289,5 +289,55 @@ it("docs show a held call value", () => {
     const section = text.split("{#hoisting-column-lookups}")[1]?.split("\n## ")[0];
     expect(section, page).toContain("(_gwen_r0 = ");
     expect(section, page).toContain("chunk.entityId(");
+  }
+});
+
+it("destroyEntity of the row entity resets the columns", async () => {
+  const body = "destroyEntity(chunk.entityId(i)); chunk.get(Position).x[i] = 0;";
+  const { code, skips } = await transform(system([body]));
+  expect(code).toContain("destroyEntity(chunk.entityId(i)), _gwen_c0 = undefined;");
+  expect(skips).toEqual([]);
+});
+
+it("structural calls are calls like others", async () => {
+  const statements = [
+    "const id = engine.createEntity();",
+    "engine.addComponent(id, Position);",
+    "engine.removeComponent(id, Position);",
+    "chunk.get(Position).x[i] = id;",
+  ];
+  const kept = "// @gwen-no-optimize\n        destroyEntity(i); chunk.get(Position).x[i] = 0;";
+  const { code, skips } = await transform(system([statements.join("\n        "), kept]));
+  const loop = [
+    "      let _gwen_c0;",
+    "      let _gwen_r0;",
+    "      for (let i = 0; i < chunk.count; i++) {",
+    `        const id = ${held(0, "engine.createEntity()")};`,
+    "        engine.addComponent(id, Position), _gwen_c0 = undefined;",
+    "        engine.removeComponent(id, Position), _gwen_c0 = undefined;",
+    "        (_gwen_c0 ??= chunk.get(Position)).x[i] = id;",
+    "      }",
+  ];
+  expect(code).toContain(loop.join("\n"));
+  expect(code).toContain(kept);
+  expect(skips).toEqual(["P7:12"]);
+});
+
+it("the pages name no structural refusal", () => {
+  const pages = [
+    ["advanced/build-pipeline.md", "all seven preconditions", "Calls", "No opt-out"],
+    ["fr/advanced/build-pipeline.md", "les sept préconditions", "Appels", "Pas de désactivation"],
+  ] as const;
+  for (const [page, seven, calls, optOut] of pages) {
+    const text = readFileSync(new URL(`../../../../docs/${page}`, import.meta.url), "utf8");
+    const lines = text.split("\n");
+    const rule = lines.find((line) => line.startsWith(`6. **${calls}.**`)) ?? "";
+    expect(rule, page).toContain("destroyEntity");
+    expect(rule, page).toContain("createEntity");
+    expect(rule, page).toContain("P5");
+    expect(text, page).not.toContain("P6");
+    expect(text, page).toContain(seven);
+    expect(text, page).toContain(`\n7. **${optOut}.**`);
+    expect(text, page).toContain("P7, P3, P5");
   }
 });
