@@ -6,7 +6,7 @@ import { ENGINE_CODES } from "../src/errors.generated.js";
 import { Physics2DErrorCodes } from "../src/errors.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const ENGINE_COUNT = 13;
+const ENGINE_COUNT = 15;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

@@ -62,6 +62,11 @@ impl PhysicsWorld {
             self.body_to_entity.remove(&handle);
             let raw = handle.0.into_raw_parts().0;
             self.handle_by_raw.remove(&raw);
+            if let Some(body) = self.rigid_body_set.get(handle) {
+                for collider in body.colliders() {
+                    self.one_way_colliders.remove(collider);
+                }
+            }
             self.rigid_body_set.remove(
                 handle,
                 &mut self.island_manager,

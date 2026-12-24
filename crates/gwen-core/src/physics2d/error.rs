@@ -24,6 +24,17 @@ pub enum PathRequestReject {
     InvalidCellSize,
 }
 
+/// Why a capsule collider is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InvalidColliderReason {
+    /// A value is NaN or infinite.
+    NonFinite,
+    /// A radius, a half height or the density is negative.
+    Negative,
+    /// A radius or a half height is past `MAX_WORLD_EXTENT`.
+    TooLarge,
+}
+
 /// Failure returned by a fallible physics2d export.
 ///
 /// `Eq` is omitted: [`Self::InvalidQuery`] and [`Self::InvalidStepDelta`] carry
@@ -89,6 +100,10 @@ pub enum Physics2DError {
     },
     /// `physics_teleport_body` was given a position that is not finite or is past the world extent.
     InvalidPosition { field: &'static str, value: f32 },
+    /// The body of the slot has no collider with this id.
+    ColliderNotFound { slot: u32, collider_id: u32 },
+    /// A collider number was refused before reaching Rapier.
+    InvalidCollider { reason: InvalidColliderReason },
     /// A physics2d bulk export is forwarding a core bulk failure.
     Core(CoreError),
 }
@@ -110,6 +125,8 @@ impl Physics2DError {
             Self::InvalidStepDelta { .. } => "PHYSICS2D:INVALID_STEP_DELTA",
             Self::InvalidLengthUnit { .. } => "PHYSICS2D:INVALID_LENGTH_UNIT",
             Self::InvalidPosition { .. } => "PHYSICS2D:INVALID_POSITION",
+            Self::ColliderNotFound { .. } => "PHYSICS2D:COLLIDER_NOT_FOUND",
+            Self::InvalidCollider { .. } => "PHYSICS2D:INVALID_COLLIDER",
             Self::Core(inner) => inner.code(),
         }
     }
@@ -178,6 +195,16 @@ impl fmt::Display for Physics2DError {
                 f,
                 "physics2d teleport field {field} is {value}; it must be finite and within ±MAX_WORLD_EXTENT"
             ),
+            Self::ColliderNotFound { slot, collider_id } => {
+                write!(f, "no collider {collider_id} is registered for slot {slot}")
+            }
+            Self::InvalidCollider { reason } => f.write_str(match reason {
+                InvalidColliderReason::NonFinite => "collider refused: a value is not finite",
+                InvalidColliderReason::Negative => "collider refused: a value must not be negative",
+                InvalidColliderReason::TooLarge => {
+                    "collider refused: a value is larger than the accepted magnitude"
+                }
+            }),
             Self::Core(inner) => write!(f, "{inner}"),
         }
     }

@@ -88,6 +88,60 @@ impl Engine {
         world.add_ball_collider(handle, radius, opts)
     }
 
+    /// Attach a capsule along Y, of half shaft `half_height`. Other arguments as for a box.
+    ///
+    /// `WorldNotInitialized`, then `InvalidCollider` (a number not finite, a negative size or
+    /// density, a size past `MAX_WORLD_EXTENT`), then `StaleBodyHandle`.
+    #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
+    pub fn physics_add_capsule_collider(
+        &mut self,
+        handle: u32,
+        radius: f32,
+        half_height: f32,
+        restitution: f32,
+        friction: f32,
+        is_sensor: u32,
+        density: f32,
+        membership: u32,
+        filter: u32,
+        collider_id: Option<u32>,
+        offset_x: Option<f32>,
+        offset_y: Option<f32>,
+        one_way: Option<u32>,
+    ) -> Result<(), Physics2DError> {
+        let Some(world) = self.physics2d.world.as_mut() else {
+            return Err(Physics2DError::WorldNotInitialized);
+        };
+        let opts = ColliderOptions {
+            material: crate::physics2d::components::PhysicsMaterial {
+                restitution,
+                friction,
+            },
+            is_sensor: is_sensor != 0,
+            density,
+            groups: crate::physics2d::components::CollisionGroups { membership, filter },
+            collider_id: collider_id.unwrap_or(u32::MAX),
+            offset_x: offset_x.unwrap_or(0.0),
+            offset_y: offset_y.unwrap_or(0.0),
+            is_one_way: one_way.unwrap_or(0) != 0,
+        };
+        world.add_capsule_collider(handle, radius, half_height, opts)
+    }
+
+    /// Remove one collider with `collider_id` from the body of `slot`, one per call. The body stays.
+    ///
+    /// `WorldNotInitialized`, `BodyNotFound`, or `ColliderNotFound` (always for `u32::MAX`).
+    pub fn physics_remove_collider(
+        &mut self,
+        slot: u32,
+        collider_id: u32,
+    ) -> Result<(), Physics2DError> {
+        let Some(world) = self.physics2d.world.as_mut() else {
+            return Err(Physics2DError::WorldNotInitialized);
+        };
+        world.remove_collider(slot, collider_id)
+    }
+
     // A miss leaves every cell as it was.
     /// Writes `[x, y, rotation]` into this engine's read scratch.
     /// `false` means no body. Errors with `PHYSICS2D:NOT_INITIALIZED` before `physics_init`.

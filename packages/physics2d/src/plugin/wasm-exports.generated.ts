@@ -125,6 +125,27 @@ export interface Physics2DWasmBridge {
     one_way?: number | null,
   ): void;
   /**
+   * Attach a capsule along Y, of half shaft `half_height`. Other arguments as for a box.
+   *
+   * `WorldNotInitialized`, then `InvalidCollider` (a number not finite, a negative size or
+   * density, a size past `MAX_WORLD_EXTENT`), then `StaleBodyHandle`.
+   */
+  physics_add_capsule_collider(
+    handle: number,
+    radius: number,
+    half_height: number,
+    restitution: number,
+    friction: number,
+    is_sensor: number,
+    density: number,
+    membership: number,
+    filter: number,
+    collider_id?: number | null,
+    offset_x?: number | null,
+    offset_y?: number | null,
+    one_way?: number | null,
+  ): void;
+  /**
    * Add a rigid body of `body_type` (0 fixed, 1 dynamic, 2 kinematic) for `slot`.
    *
    * `x` and `y` both given: that is the pose, and the node moves to it at the first step.
@@ -303,6 +324,12 @@ export interface Physics2DWasmBridge {
    * `false` means no body. Errors with `PHYSICS2D:NOT_INITIALIZED` before `physics_init`.
    */
   physics_read_position(slot: number): boolean;
+  /**
+   * Remove one collider with `collider_id` from the body of `slot`, one per call. The body stays.
+   *
+   * `WorldNotInitialized`, `BodyNotFound`, or `ColliderNotFound` (always for `u32::MAX`).
+   */
+  physics_remove_collider(slot: number, collider_id: number): void;
   /**
    * Remove the rigid body of `slot`.
    *

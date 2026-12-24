@@ -1,4 +1,5 @@
 use super::*;
+use crate::physics2d::error::InvalidColliderReason;
 
 impl PhysicsWorld {
     /// Adds a box collider to an existing rigid body.
@@ -56,6 +57,62 @@ impl PhysicsWorld {
         radius: f32,
         opts: ColliderOptions,
     ) -> Result<(), Physics2DError> {
+        self.insert_collider(body_handle_raw, ColliderBuilder::ball(radius), opts)
+    }
+
+    /// Adds a capsule along Y: `half_height` is the half length of the shaft.
+    ///
+    /// The numbers are checked before the handle. A refusal adds nothing.
+    pub fn add_capsule_collider(
+        &mut self,
+        body_handle_raw: u32,
+        radius: f32,
+        half_height: f32,
+        opts: ColliderOptions,
+    ) -> Result<(), Physics2DError> {
+        check_capsule(radius, half_height, &opts)?;
+        let shape = ColliderBuilder::capsule_y(half_height, radius);
+        self.insert_collider(body_handle_raw, shape, opts)
+    }
+
+    /// Removes one collider with `collider_id` from the body of `slot`. The body stays.
+    ///
+    /// Several colliders with the same id: one is removed per call. A collider added without
+    /// an id (`u32::MAX`) is never found.
+    pub fn remove_collider(&mut self, slot: u32, collider_id: u32) -> Result<(), Physics2DError> {
+        let Some(body) = self
+            .entity_to_body
+            .get(&slot)
+            .and_then(|&handle| self.rigid_body_set.get(handle))
+        else {
+            return Err(Physics2DError::BodyNotFound { slot });
+        };
+        let found = body.colliders().iter().copied().find(|&handle| {
+            self.collider_set.get(handle).is_some_and(|collider| {
+                unpack_collider_user_data(collider.user_data).1 == Some(collider_id)
+            })
+        });
+        let Some(handle) = found else {
+            return Err(Physics2DError::ColliderNotFound { slot, collider_id });
+        };
+        self.one_way_colliders.remove(&handle);
+        self.collider_set.remove(
+            handle,
+            &mut self.island_manager,
+            &mut self.rigid_body_set,
+            &mut self.soft_bodies,
+            true,
+        );
+        Ok(())
+    }
+
+    /// Builds `shape` with `opts` on the body of the raw handle.
+    fn insert_collider(
+        &mut self,
+        body_handle_raw: u32,
+        shape: ColliderBuilder,
+        opts: ColliderOptions,
+    ) -> Result<(), Physics2DError> {
         let Some(handle) = self.handle_by_raw.get(&body_handle_raw).copied() else {
             return Err(Physics2DError::StaleBodyHandle {
                 handle: body_handle_raw,
@@ -68,7 +125,7 @@ impl PhysicsWorld {
             .unwrap_or(u32::MAX);
         let groups = rapier2d::geometry::Group::from_bits_truncate(opts.groups.membership);
         let filter = rapier2d::geometry::Group::from_bits_truncate(opts.groups.filter);
-        let builder = ColliderBuilder::ball(radius)
+        let builder = shape
             .translation(Vector::new(opts.offset_x, opts.offset_y))
             .restitution(opts.material.restitution)
             .friction(opts.material.friction)
@@ -150,4 +207,32 @@ impl PhysicsWorld {
         self.remove_rigid_body(pseudo_entity);
         Ok(())
     }
+}
+
+/// Refuses the numbers of a capsule that Rapier must not see.
+fn check_capsule(
+    radius: f32,
+    half_height: f32,
+    opts: &ColliderOptions,
+) -> Result<(), Physics2DError> {
+    let refused = |reason| Err(Physics2DError::InvalidCollider { reason });
+    let numbers = [
+        radius,
+        half_height,
+        opts.offset_x,
+        opts.offset_y,
+        opts.material.friction,
+        opts.material.restitution,
+        opts.density,
+    ];
+    if numbers.iter().any(|value| !value.is_finite()) {
+        return refused(InvalidColliderReason::NonFinite);
+    }
+    if radius < 0.0 || half_height < 0.0 || opts.density < 0.0 {
+        return refused(InvalidColliderReason::Negative);
+    }
+    if radius > MAX_WORLD_EXTENT || half_height > MAX_WORLD_EXTENT {
+        return refused(InvalidColliderReason::TooLarge);
+    }
+    Ok(())
 }
