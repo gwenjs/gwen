@@ -80,21 +80,7 @@ impl PhysicsWorld {
     /// Several colliders with the same id: one is removed per call. A collider added without
     /// an id (`u32::MAX`) is never found.
     pub fn remove_collider(&mut self, slot: u32, collider_id: u32) -> Result<(), Physics2DError> {
-        let Some(body) = self
-            .entity_to_body
-            .get(&slot)
-            .and_then(|&handle| self.rigid_body_set.get(handle))
-        else {
-            return Err(Physics2DError::BodyNotFound { slot });
-        };
-        let found = body.colliders().iter().copied().find(|&handle| {
-            self.collider_set.get(handle).is_some_and(|collider| {
-                unpack_collider_user_data(collider.user_data).1 == Some(collider_id)
-            })
-        });
-        let Some(handle) = found else {
-            return Err(Physics2DError::ColliderNotFound { slot, collider_id });
-        };
+        let handle = self.find_collider(slot, collider_id)?;
         self.one_way_colliders.remove(&handle);
         self.collider_set.remove(
             handle,
@@ -104,6 +90,30 @@ impl PhysicsWorld {
             true,
         );
         Ok(())
+    }
+
+    /// The first collider `collider_id` of the body of `slot`. `u32::MAX` is never found.
+    pub(super) fn find_collider(
+        &self,
+        slot: u32,
+        collider_id: u32,
+    ) -> Result<ColliderHandle, Physics2DError> {
+        let Some(body) = self
+            .entity_to_body
+            .get(&slot)
+            .and_then(|&handle| self.rigid_body_set.get(handle))
+        else {
+            return Err(Physics2DError::BodyNotFound { slot });
+        };
+        body.colliders()
+            .iter()
+            .copied()
+            .find(|&handle| {
+                self.collider_set.get(handle).is_some_and(|collider| {
+                    unpack_collider_user_data(collider.user_data).1 == Some(collider_id)
+                })
+            })
+            .ok_or(Physics2DError::ColliderNotFound { slot, collider_id })
     }
 
     /// Builds `shape` with `opts` on the body of the raw handle.

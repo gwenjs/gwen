@@ -17,6 +17,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::{Mutex, PoisonError};
 
 mod bodies;
+mod collider_setters;
 mod colliders;
 mod queries;
 mod step;

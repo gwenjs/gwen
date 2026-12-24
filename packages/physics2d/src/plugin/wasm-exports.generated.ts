@@ -337,6 +337,18 @@ export interface Physics2DWasmBridge {
    */
   physics_remove_rigid_body(slot: number): void;
   /**
+   * Set the collision groups of the first collider `collider_id` of the body of `slot`: the
+   * groups it is in (`membership`) and the groups it collides with (`filter`).
+   *
+   * `WorldNotInitialized`, `BodyNotFound`, or `ColliderNotFound` (always for `u32::MAX`).
+   */
+  physics_set_collider_groups(
+    slot: number,
+    collider_id: number,
+    membership: number,
+    filter: number,
+  ): void;
+  /**
    * ABI shim. Does nothing; `_enabled` is ignored.
    * Cannot fail: the body ignores the argument.
    */

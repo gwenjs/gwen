@@ -27,6 +27,7 @@ export const fullBridge = {
   physics_add_ball_collider: none,
   physics_add_capsule_collider: none,
   physics_remove_collider: none,
+  physics_set_collider_groups: none,
   physics_remove_rigid_body: none,
   physics_set_kinematic_position: () => 1,
   physics_bulk_step_kinematics: zero,
