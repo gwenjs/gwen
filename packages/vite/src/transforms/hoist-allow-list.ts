@@ -18,7 +18,7 @@ export interface Env {
   readonly defs: ReadonlySet<ScopeTrackerNode>;
   /** `Q` and the definitions: a write to one of them is refused. */
   readonly banned: ReadonlySet<ScopeTrackerNode>;
-  /** The calls of the loop that are a whole statement and run user or engine code. */
+  /** The calls of the loop that run user or engine code (`hoist-opaque-calls.ts`). */
   readonly opaque: Set<Node>;
 }
 
@@ -140,18 +140,11 @@ function allowedTarget(env: Env, target: Node): boolean {
   return stepsAllowed(env, node) && rootedAtColumn(env, chainRoot(node));
 }
 
+/** A call outside `env.opaque`: `C.get(D)`, `C.entityId(e)` or `Math.*`. */
 function allowedCall(env: Env, call: CallExpression): boolean {
   if (call.optional) return false;
-  if (isColumnCall(env, call)) return true;
-  const callee = call.callee;
-  if (callee.type !== "MemberExpression" || callee.computed || callee.optional) return false;
-  const object = callee.object;
-  if (object.type !== "Identifier" || object.name !== "Math") return false;
-  if (declarationOf(env, object) !== null) return false;
-  for (const argument of call.arguments) {
-    if (argument.type === "SpreadElement" || !allowed(env, argument)) return false;
-  }
-  return true;
+  if (chunkGetObject(call, env.chunk) !== null) return isColumnCall(env, call);
+  return call.arguments.every((item) => item.type !== "SpreadElement" && allowed(env, item));
 }
 
 function allowedDeclaration(env: Env, declaration: VariableDeclaration): boolean {
@@ -169,10 +162,11 @@ function allowedOptional(env: Env, node: Node | null): boolean {
 
 /**
  * The P5 allow-list. A closed `switch`: a node type that is not a case is refused, and so is a
- * type annotation, since only the named children of an allowed node are visited. A statement
- * call of `env.opaque` is kept as written, so nothing inside it is judged.
+ * type annotation, since only the named children of an allowed node are visited. A call of
+ * `env.opaque` is kept as written, so nothing inside it is judged.
  */
 export function allowed(env: Env, node: Node): boolean {
+  if (env.opaque.has(node)) return true;
   switch (node.type) {
     case "Identifier":
       return node.name !== "arguments";
@@ -203,7 +197,7 @@ export function allowed(env: Env, node: Node): boolean {
     case "CallExpression":
       return allowedCall(env, node);
     case "ExpressionStatement":
-      return env.opaque.has(node.expression) || allowed(env, node.expression);
+      return allowed(env, node.expression);
     case "VariableDeclaration":
       return allowedDeclaration(env, node);
     case "IfStatement":

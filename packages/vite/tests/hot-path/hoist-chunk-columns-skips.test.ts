@@ -167,7 +167,7 @@ for (const item of skipCases) {
 }
 
 it("optimizer: true without debug logs no skip line", async () => {
-  const item = named(skipCases, "p5-any-call");
+  const item = named(skipCases, "p5-closure");
   const debug = await transform(item, { debug: true });
   expect(debug.lines).toHaveLength(1);
   expect((await transform(item, true)).lines).toEqual([]);
@@ -175,9 +175,9 @@ it("optimizer: true without debug logs no skip line", async () => {
 });
 
 it("a module with no loop to inspect logs no skip line and stays untouched", async () => {
-  const anchor = named(skipCases, "p5-any-call");
+  const anchor = named(skipCases, "p5-closure");
   expect((await transform(anchor, { debug: true })).lines).toEqual([
-    skipLine(anchor.id, { precondition: "P5", line: 9 }),
+    skipLine(anchor.id, { precondition: "P5", line: 8 }),
   ]);
   for (const item of silentCases) {
     const off = await transform(item, false);
@@ -188,7 +188,7 @@ it("a module with no loop to inspect logs no skip line and stays untouched", asy
 });
 
 it("a second transform of the same module on one pipeline logs its line again, once", async () => {
-  const item = named(skipCases, "p5-any-call");
+  const item = named(skipCases, "p5-closure");
   const lines: string[] = [];
   const pipeline = findPipeline(gwenVitePlugin({ optimizer: { debug: true } }));
   if (pipeline === undefined) throw new Error("the factory built no gwen:transform-pipeline");
@@ -201,7 +201,7 @@ it("a second transform of the same module on one pipeline logs its line again, o
   );
   await applyTransform(pipeline, item.input, item.id, resolveRelativeId);
   await applyTransform(pipeline, item.input, item.id, resolveRelativeId);
-  const line = skipLine(item.id, { precondition: "P5", line: 9 });
+  const line = skipLine(item.id, { precondition: "P5", line: 8 });
   expect(lines).toEqual([line, line]);
 });
 
@@ -220,7 +220,7 @@ export const Mover = defineSystem("Mover", () => {
         chunk.get(Position).x[i] += chunk.get(Velocity).vx[i] * dt;
       }
       for (let i = 0; i < chunk.count; i++) {
-        const _seen = track(i);
+        const _seen = track(i).x;
         chunk.get(Position).y[i] += 1;
       }
       for (let i = 0; i < chunk.count; i++) {

@@ -1,25 +1,29 @@
 /**
  * The calls of a row loop that run user or engine code, for `gwen:hoist-chunk-columns`. Only
- * such a call can release the query or move the memory. A loop is hoisted when each of them is a
- * whole statement: a column local is then `undefined` or what `C.get(D)` would return now,
- * since every call resets the locals and the next read takes the column again.
+ * such a call can release the query or move the memory. In a loop that holds one, a column
+ * local is `undefined` or what `C.get(D)` would return now, since every call resets the locals
+ * and the next read takes the column again. The text of a call is kept as written.
  */
 
-import type { BlockStatement, ForStatement, Node } from "oxc-parser";
+import type { BlockStatement, CallExpression, ForStatement, Node } from "oxc-parser";
 import { walk, type WalkerThisContextEnter } from "../oxc/index.js";
 import type { TransformEdit } from "../pipeline/types.js";
 import type { Env } from "./hoist-allow-list.js";
-import { chunkGetObject, declarationOf } from "./hoist-allow-list.js";
+import { chunkGetObject, declarationOf, isChunkRef } from "./hoist-allow-list.js";
 
-/** A call, or an optional chain that ends in one, other than `C.get(D)` and `Math.*`. */
-function isOpaqueCall(env: Env, node: Node): boolean {
-  const call = node.type === "ChainExpression" ? node.expression : node;
-  if (call.type !== "CallExpression" || chunkGetObject(call, env.chunk) !== null) return false;
+/**
+ * `Math.*`, `C.entityId(e)` with no `?.`, or a `get` on the name of `C`, which P3 judges.
+ * `entityId` reads the id lanes of the chunk: it neither releases the query nor moves memory.
+ */
+function runsNoUserCode(env: Env, call: CallExpression): boolean {
+  if (chunkGetObject(call, env.chunk) !== null) return true;
   const callee = call.callee;
-  if (callee.type !== "MemberExpression" || callee.computed) return true;
+  if (callee.type !== "MemberExpression" || callee.computed) return false;
   const object = callee.object;
-  if (object.type !== "Identifier" || object.name !== "Math") return true;
-  return declarationOf(env, object) !== null;
+  if (object.type !== "Identifier") return false;
+  if (object.name === "Math") return declarationOf(env, object) === null;
+  if (call.optional || callee.optional || callee.property.name !== "entityId") return false;
+  return isChunkRef(env, object);
 }
 
 /** A call of the name `eval`, through parentheses and type wrappers. */
@@ -49,16 +53,17 @@ function refusesLoop(call: Node): boolean {
 }
 
 /**
- * Adds to `env.opaque` each opaque call of `loop` that is a whole statement. A call whose value
- * is used is not added, so the allow list refuses it. True when one of them refuses the loop.
+ * Adds the outermost opaque calls of `loop` to `env.opaque`, in source order: a call, or the
+ * whole optional chain that ends in one. True when one of them refuses the loop.
  */
-export function collectStatementCalls(env: Env, loop: ForStatement): boolean {
+export function collectOpaqueCalls(env: Env, loop: ForStatement): boolean {
   let refused = false;
   walk(loop, {
     enter(this: WalkerThisContextEnter, node) {
-      if (node.type !== "ExpressionStatement" || !isOpaqueCall(env, node.expression)) return;
-      env.opaque.add(node.expression);
-      if (refusesLoop(node.expression)) refused = true;
+      const call = node.type === "ChainExpression" ? node.expression : node;
+      if (call.type !== "CallExpression" || runsNoUserCode(env, call)) return;
+      env.opaque.add(node);
+      if (refusesLoop(node)) refused = true;
       this.skip();
     },
   });
@@ -79,8 +84,9 @@ export function holdsLazyRead(loop: ForStatement, chunk: string): boolean {
 }
 
 /**
- * The reset of the column `locals` after each call, in the comma form. A statement of a list
- * that now starts with a read gets a `;` when the one above does not end with it.
+ * The reset of the column `locals` after each call: the comma form for a whole statement, else
+ * the value is held across it in a name that `hold` declares. A statement of a list that now
+ * starts with `(` gets a `;` when the one above does not end with it.
  */
 export function callEdits(
   code: string,
@@ -88,24 +94,40 @@ export function callEdits(
   loop: ForStatement,
   locals: readonly string[],
   reads: ReadonlySet<number>,
+  hold: () => string,
 ): TransformEdit[] {
   const blocks: BlockStatement[] = [];
+  const statements = new Set<Node>();
   walk(loop, {
     enter(this: WalkerThisContextEnter, node) {
       if (env.opaque.has(node)) return this.skip();
+      if (node.type === "ExpressionStatement") statements.add(node.expression);
       if (node.type === "BlockStatement") blocks.push(node);
     },
   });
+  const reset = `, ${locals.join(" = ")} = undefined`;
+  const opened = new Set(reads);
+  const calls: TransformEdit[] = [];
+  for (const call of env.opaque) {
+    if (statements.has(call)) {
+      calls.push({ kind: "insert", at: call.end, text: reset });
+      continue;
+    }
+    const name = hold();
+    opened.add(call.start);
+    calls.push(
+      { kind: "insert", at: call.start, text: `(${name} = ` },
+      { kind: "insert", at: call.end, text: `${reset}, ${name})` },
+    );
+  }
   const edits: TransformEdit[] = [];
   for (const { body } of blocks) {
     for (const [index, statement] of body.entries()) {
       const previous = body[index - 1];
-      if (previous === undefined || !reads.has(statement.start)) continue;
+      if (previous === undefined || !opened.has(statement.start)) continue;
       if (code.charAt(previous.end - 1) === ";") continue;
       edits.push({ kind: "insert", at: statement.start, text: ";" });
     }
   }
-  const reset = `, ${locals.join(" = ")} = undefined`;
-  for (const call of env.opaque) edits.push({ kind: "insert", at: call.end, text: reset });
-  return edits;
+  return [...edits, ...calls];
 }

@@ -261,7 +261,7 @@ assert.equal(readBack, 11);
 
 ## 4. The optimizer option
 
-On by default (`optimizer: true`), `gwen:hoist-chunk-columns` moves each `chunk.get(Def)` of a chunk row loop out of the loop. It reads it once, in a `const` before the row loop, and the loop uses that local. In a loop with a call that is a whole statement, such as `emit`, the locals are read again after a call that ran: a call in a rare branch keeps the gain, and a call on every row gains little. The rewrite keeps the loop's results. It runs only on loops that pass its preconditions. A loop that fails one stays as you wrote it, and the build does not warn. See [Hoisting column lookups](/advanced/build-pipeline#hoisting-column-lookups) for the preconditions and the generated names, and [`gwenVitePlugin`](/api/vite) for the option.
+On by default (`optimizer: true`), `gwen:hoist-chunk-columns` moves each `chunk.get(Def)` of a chunk row loop out of the loop. It reads it once, in a `const` before the row loop, and the loop uses that local. In a loop with a call, such as `emit`, the locals are read again after a call that ran: a call in a rare branch keeps the gain, and a call on every row gains little. The rewrite keeps the loop's results. It runs only on loops that pass its preconditions. A loop that fails one stays as you wrote it, and the build does not warn. See [Hoisting column lookups](/advanced/build-pipeline#hoisting-column-lookups) for the preconditions and the generated names, and [`gwenVitePlugin`](/api/vite) for the option.
 
 Two tools keep you in control:
 
