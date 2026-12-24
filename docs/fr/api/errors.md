@@ -466,7 +466,11 @@ Cause. Ce nom de calque n'est pas déclaré. Fix. Ajoutez-le à Physics2DConfig.
 
 ### PHYSICS2D:INVALID_COLLIDER {#physics2d-invalid-collider}
 
-Cause. Un collider de prefab n'a pas le rayon, la taille ou une forme connue. Fix. Passez ces champs.
+Cause. Un collider de prefab n'a pas le rayon, la taille ou une forme connue, ou un nombre de capsule a été refusé. Fix. Passez ces champs, avec des valeurs finies dans les bornes.
+
+### PHYSICS2D:COLLIDER_NOT_FOUND {#physics2d-collider-not-found}
+
+Cause. Le corps du slot n'a aucun collider avec cet id. Fix. Ajoutez-le avant l'appel.
 
 ### PHYSICS2D:WASM_VARIANT_MISMATCH {#physics2d-wasm-variant-mismatch}
 

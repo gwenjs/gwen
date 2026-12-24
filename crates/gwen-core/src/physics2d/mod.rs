@@ -17,7 +17,7 @@ pub mod pose;
 pub mod world;
 
 pub use components::*;
-pub use error::{PathRequestReject, Physics2DError};
+pub use error::{InvalidColliderReason, PathRequestReject, Physics2DError};
 pub use events::*;
 pub use pathfinding::*;
 pub use world::*;

@@ -44,7 +44,7 @@ describe("fake table alignment (physics2d)", () => {
     expect(() => fakeTable(tableWithInventedKey())).toThrow(
       "physics_invented: not an export of the physics2d build",
     );
-    expect(Object.keys(fakeTable())).toHaveLength(38);
+    expect(Object.keys(fakeTable())).toHaveLength(40);
     expect(Object.keys(fakeTable(fullBridge))).toHaveLength(PHYSICS2D_WASM_EXPORTS.length);
   });
 
@@ -193,7 +193,7 @@ describe("fake table lock (physics2d)", () => {
   it("member list and parameter count equal the lock", () => {
     const own = interfaceParamCounts();
     expect([...own.keys()].sort()).toEqual([...PHYSICS2D_WASM_EXPORTS].sort());
-    expect(own.size).toBe(38);
+    expect(own.size).toBe(40);
     const lock = lockDtsParamCounts();
     expect(countMismatches(own, lock)).toEqual([]);
     // The comparison bites: one changed count in the lock data is reported.

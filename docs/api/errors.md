@@ -466,7 +466,11 @@ Cause. The layer name is not declared. Fix. Add it to Physics2DConfig.layers.
 
 ### PHYSICS2D:INVALID_COLLIDER {#physics2d-invalid-collider}
 
-Cause. A prefab collider lacks radius, size, or a known shape. Fix. Pass those fields.
+Cause. A prefab collider lacks radius, size, or a known shape, or a capsule number was refused. Fix. Pass those fields, as finite values in range.
+
+### PHYSICS2D:COLLIDER_NOT_FOUND {#physics2d-collider-not-found}
+
+Cause. The body of the slot has no collider with that id. Fix. Add it before the call.
 
 ### PHYSICS2D:WASM_VARIANT_MISMATCH {#physics2d-wasm-variant-mismatch}
 
