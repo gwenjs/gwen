@@ -261,7 +261,7 @@ export const BulletActor = defineActor(BulletPrefab, () => {
 | `onStart` | Premier spawn uniquement |
 | `onRelease` | Chaque `pool.release(id)` |
 | `onReset` | Chaque `pool.acquire(props)` sur un slot réutilisé |
-| `onDestroy` | `pool.destroyAll()` ou arrêt du moteur |
+| `onDestroy` | `pool.destroyAll()`, arrêt du moteur, `destroyEntity(id)` ou `despawn(id)` |
 
 Une réutilisation suit quatre règles. Les lignes, la pose et l'échelle 2D sont alors celles d'un spawn neuf avec les mêmes props et le même emplacement :
 
@@ -285,11 +285,11 @@ Si un callback `onReset` ou `onEnable` lève une erreur pendant `acquire()`, `on
 
 Si un callback `onDisable` ou `onRelease` lève une erreur pendant un release appliqué en fin de frame, les autres callbacks s'exécutent quand même, le slot retourne au pool dormant et disponible, et `pool:release` se déclenche. L'erreur est émise sur le bus d'erreurs du moteur (`CORE:PLUGIN_RUNTIME_ERROR`, source `pool:<name>`) et le pool continue de libérer à la frame suivante.
 
-Si un enfant lève une erreur pendant le release de son parent, les autres enfants sont quand même relâchés ou détruits, le slot du parent retourne au pool dormant et disponible, et l'erreur suit la même règle qu'une erreur de callback. Si un callback lève une erreur pendant que `acquire()` remplace un id détruit dans son slot, le nouvel acteur est quand même acquis et l'erreur est émise sur le bus d'erreurs du moteur.
+Si un enfant lève une erreur pendant le release de son parent, les autres enfants sont quand même relâchés ou détruits, le slot du parent retourne au pool dormant et disponible, et l'erreur suit la même règle qu'une erreur de callback.
 
 Si un release ou un despawn lève une erreur pendant `destroyAll()`, tous les autres slots sont quand même détruits, les compteurs du pool sont remis à zéro, et `destroyAll()` relance la première erreur. Quand le pool appelle lui-même `destroyAll()` (`engine:stop`, sortie de scène), l'erreur est émise sur le bus d'erreurs du moteur.
 
-Un acteur actif d'un pool détruit ailleurs (un `despawn`, un scope détruit) libère son slot : `stats().active` baisse et aucun callback de release ne s'exécute. Une entité détruite sous un acteur vivant garde son slot jusqu'au prochain `acquire()` qui la remplace.
+Un acteur actif d'un pool détruit ailleurs (`destroyEntity`, un `despawn`, un scope détruit) exécute `onDestroy` et libère son slot : `stats().active` baisse et aucun callback de release ne s'exécute. Quand un callback du pool termine son propre acteur, les callbacks suivants ne s'exécutent pas. Depuis `onReset` ou `onEnable`, `acquire()` retourne alors l'id mort, ne compte rien et ne déclenche pas `pool:acquire`.
 
 ## Données de spawn sans déchet
 

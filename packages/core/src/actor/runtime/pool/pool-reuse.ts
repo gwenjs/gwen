@@ -12,6 +12,7 @@ import { setEntityDormant } from "../../../engine/engine-internals";
 import { entityIndex } from "../../../types/entity";
 import { SpawnErrorCodes } from "../../../errors.generated";
 import { PREFAB_INIT } from "../define-prefab";
+import { hasEnded } from "../end-actor";
 import { warnFlatZ } from "../flat-z-warning";
 import { initOf, initRow, releaseRun, runInit, type InitRun } from "../prefab-init";
 import { writeSpawnPose, type PoseEngine } from "../spawn-pose";
@@ -127,7 +128,8 @@ export function createPoolReuse<Props, PublicAPI>(
 /**
  * Undo a reuse whose `onReset` or `onEnable` threw: `onDisable`, then `onRelease`, then the scope
  * pauses. No actor:disable and no pool:release, since neither enable nor acquire fired.
- * An undo callback that throws is logged, so the caller still gets the original error.
+ * An undo callback that throws is logged, so the caller still gets the original error. An actor that
+ * has ended runs none, and one that ends here runs no next one.
  */
 export function undoReuse<Engine, PublicAPI>(
   engine: Engine,
@@ -135,14 +137,14 @@ export function undoReuse<Engine, PublicAPI>(
   inst: ActorInstance<PublicAPI>,
   log: (engine: Engine, id: EntityId, message: string, error: unknown) => void,
 ): void {
-  for (let i = 0; i < inst._disable.length; i += 1) {
+  for (let i = 0; i < inst._disable.length && !hasEnded(inst); i += 1) {
     try {
       uncheckedAt(inst._disable, i)();
     } catch (error) {
       log(engine, id, "pool reuse rollback threw", error);
     }
   }
-  for (let i = 0; i < inst._release.length; i += 1) {
+  for (let i = 0; i < inst._release.length && !hasEnded(inst); i += 1) {
     try {
       uncheckedAt(inst._release, i)();
     } catch (error) {

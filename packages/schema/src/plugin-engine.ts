@@ -82,8 +82,8 @@ export interface GwenPluginEngine extends GwenEngineBase {
   /** Create an entity and return its id. */
   createEntity(): EntityId;
   /**
-   * Destroy an entity. Returns `false` when it was not alive. On the entity of an actor, pooled
-   * ones excepted, it runs the actor's `despawn`: `true` when an actor was ended, and the first error of its teardown is
+   * Destroy an entity. Returns `false` when it was not alive. On the entity of an actor, it runs
+   * the actor's `despawn`: `true` when an actor was ended, and the first error of its teardown is
    * thrown once the teardown is done.
    */
   destroyEntity(id: EntityId): boolean;

@@ -1,6 +1,6 @@
 /**
  * @file The end of an actor: which instances are ending, and what `destroyEntity` does on the
- * entity of a plain actor. A pooled actor is not ended here yet.
+ * entity of an actor, pooled or not.
  */
 
 import type { GwenPluginEngine } from "@gwenjs/schema";
@@ -18,8 +18,13 @@ export function startEnding(instance: object): boolean {
   return true;
 }
 
+/** True once the teardown of `instance` has started: no other callback of it runs. @internal */
+export function hasEnded(instance: object): boolean {
+  return ending.has(instance);
+}
+
 /**
- * Make `destroyEntity` on a plain actor of `tables` run its `despawn`, with `engine` current. It
+ * Make `destroyEntity` on an actor of `tables` run its `despawn`, with `engine` current. It
  * returns false on an actor that is ending, so its callbacks still read a live entity.
  * @internal
  */
@@ -27,8 +32,7 @@ export function endActorsOnDestroy(engine: GwenPluginEngine, tables: ActorTables
   const full = asFullEngine(engine);
   setEntityOwner(engine, (id) => {
     const instance = tables.instances.get(id);
-    // A pooled actor keeps the plain destroy: its pool owns the slot.
-    if (instance === undefined || tables.poolRelease.has(id)) return undefined;
+    if (instance === undefined) return undefined;
     if (ending.has(instance)) return false;
     const previous = pushEngine(full);
     try {

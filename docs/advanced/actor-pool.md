@@ -257,7 +257,7 @@ export const BulletActor = defineActor(BulletPrefab, () => {
 | `onStart` | First spawn only |
 | `onRelease` | Every `pool.release(id)` |
 | `onReset` | Every `pool.acquire(props)` on a reused slot |
-| `onDestroy` | `pool.destroyAll()` or engine shutdown |
+| `onDestroy` | `pool.destroyAll()`, engine shutdown, `destroyEntity(id)` or `despawn(id)` |
 
 A reuse follows four rules. The rows, the pose and the 2D scale are then those of a fresh spawn with the same props and place:
 
@@ -281,11 +281,11 @@ If an `onReset` or `onEnable` callback throws during `acquire()`, `onDisable` th
 
 If an `onDisable` or `onRelease` callback throws during a release flushed at the end of the frame, the other callbacks still run, the slot still goes back to the pool dormant and available, and `pool:release` still fires. The error is emitted on the engine error bus (`CORE:PLUGIN_RUNTIME_ERROR`, source `pool:<name>`) and the pool keeps releasing on the next frame.
 
-If a child throws while its parent is released, the other children are still released or despawned, the parent slot still goes back to the pool dormant and available, and the error follows the same rule as a callback error. If a callback throws while `acquire()` replaces a destroyed id in its slot, the new actor is still acquired and the error is emitted on the engine error bus.
+If a child throws while its parent is released, the other children are still released or despawned, the parent slot still goes back to the pool dormant and available, and the error follows the same rule as a callback error.
 
 If a release or a despawn throws during `destroyAll()`, every other slot is still despawned, the pool counters are reset, and `destroyAll()` rethrows the first error. When the pool calls `destroyAll()` itself (`engine:stop`, scene exit), the error is emitted on the engine error bus instead.
 
-An active pooled actor destroyed elsewhere (a `despawn`, a disposed scope) frees its slot: `stats().active` drops and no release callback runs. An entity destroyed under a live actor keeps its slot until the next `acquire()` replaces it.
+An active pooled actor destroyed elsewhere (`destroyEntity`, a `despawn`, a disposed scope) runs `onDestroy` and frees its slot: `stats().active` drops and no release callback runs. When a pool callback ends its own actor, the callbacks that follow do not run. From `onReset` or `onEnable`, `acquire()` then returns the dead id, counts nothing and fires no `pool:acquire`.
 
 ## Spawn data without garbage
 

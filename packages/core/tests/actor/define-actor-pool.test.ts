@@ -1287,15 +1287,15 @@ describe("defineActorPool — dormancy (#56)", () => {
     const next = pool.acquire();
     expect(next).not.toBe(oldId);
     expect(entityIndex(next)).toBe(entityIndex(oldId));
-    expect(released).toEqual([oldId]);
-    expect(disabled).toEqual([oldId]);
+    expect(released).toEqual([]);
+    expect(disabled).toEqual([]);
 
     await flush(engine);
     expect(pool.stats().active).toBe(1);
     expect(engine.isAlive(next)).toBe(true);
     expect(engine.isAlive(oldId)).toBe(false);
-    expect(released).toEqual([oldId]);
-    expect(disabled).toEqual([oldId]);
+    expect(released).toEqual([]);
+    expect(disabled).toEqual([]);
 
     pool.release(next);
     expect(engine.destroyEntity(next)).toBe(true);
