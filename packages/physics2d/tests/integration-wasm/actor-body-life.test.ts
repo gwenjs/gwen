@@ -141,9 +141,40 @@ async function openWorld() {
     for (const probe of probes) engine.destroyEntity(probe);
     return seen;
   };
+  /** A `keepAlive` scene with one actor of `def`: `sleep` pushes over it, `wake` comes back. */
+  const kept = async (def: Def) => {
+    await engine.use(def._plugin);
+    const ids: EntityId[] = [];
+    const Kept = defineScene(
+      "Kept",
+      () => {
+        const actors = useActor(def);
+        onEnter((_params, { fresh }) => {
+          if (fresh) ids.push(actors.spawn());
+        });
+      },
+      { keepAlive: true },
+    );
+    const Side = defineScene("Side", () => {});
+    await testing.startScenes(
+      engine,
+      (registry) => {
+        registry.register(Kept);
+        registry.register(Side);
+      },
+      "Kept",
+    );
+    await advance(1);
+    const [id] = ids;
+    if (id === undefined) throw new Error("the scene spawned no actor");
+    const scenes = engine.inject("scenes");
+    const sleep = () => engine.run(() => scenes.push("Side"));
+    const wake = () => engine.run(() => scenes.back());
+    return { id, sleep, wake };
+  };
   return {
     ...{ engine, physics, events, logged, builds, advance, pose, speed },
-    ...{ define, pooled, spawn, between, sensor, ball, touched },
+    ...{ define, pooled, spawn, between, sensor, ball, touched, kept },
   };
 }
 
@@ -375,6 +406,33 @@ describe("the life of an actor body", () => {
       1,
     ]);
     expect(await world.touched(id, [0, 4])).toEqual([null, 1]);
+
+    // Asleep with its `keepAlive` scene: no release, the body is only frozen.
+    const asleep = await openWorld();
+    let live: ReturnType<typeof useBody> | undefined;
+    const scene = await asleep.kept(
+      asleep.define(() => {
+        live = useBody("dynamic", { fixedRotation: true });
+        useShape(box());
+      }, "Asleep"),
+    );
+    await scene.sleep();
+    const built = asleep.builds.count;
+    live?.impulse(5, 0);
+    live?.record.disable?.();
+    live?.record.enable?.();
+    expect(live?.record.active).toBe(false);
+    live?.record.disable?.();
+    const state = () => [
+      asleep.physics.hasBody(scene.id),
+      asleep.speed(scene.id)?.x,
+      asleep.builds.count - built,
+    ];
+    expect(state()).toEqual([true, 0, 0]);
+    await scene.wake();
+    await asleep.advance(2);
+    expect([live?.record.active, ...state()]).toEqual([true, true, 0, 0]);
+    expect(await asleep.touched(scene.id, [0])).toEqual([0]);
   });
 
   it("a life that ended disabled starts enabled", async () => {
@@ -450,7 +508,14 @@ describe("the life of an actor body", () => {
       expect([world.physics.hasBody(id), world.builds.count - before]).toEqual(
         released ? [false, 0] : [true, 1],
       );
-      if (released) pool.acquire();
+      if (released) {
+        // The new record saw no release: the dormant entity alone holds it back.
+        record?.build();
+        record?.disable?.();
+        record?.enable?.();
+        expect([record?.active, world.builds.count - before]).toEqual([false, 0]);
+        pool.acquire();
+      }
       expect(world.builds.count - before).toBe(1);
       expect(await world.touched(id, [0, 4])).toEqual([null, 0]);
 
@@ -538,39 +603,16 @@ describe("the life of an actor body", () => {
         useShape(box({ offsetX }));
       }, "Sleeper");
     const [old, next] = [version(0), version(4)];
-    await world.engine.use(old._plugin);
-    const ids: EntityId[] = [];
-    const Kept = defineScene(
-      "Kept",
-      () => {
-        const actors = useActor(old);
-        onEnter((_params, { fresh }) => {
-          if (fresh) ids.push(actors.spawn());
-        });
-      },
-      { keepAlive: true },
-    );
-    const Side = defineScene("Side", () => {});
-    await testing.startScenes(
-      world.engine,
-      (registry) => {
-        registry.register(Kept);
-        registry.register(Side);
-      },
-      "Kept",
-    );
-    await world.advance(1);
-    const [id] = ids;
-    if (id === undefined) throw new Error("the scene spawned no actor");
-    const scenes = world.engine.inject("scenes");
-    await world.engine.run(() => scenes.push("Side"));
+    const scene = await world.kept(old);
+    const { id } = scene;
+    await scene.sleep();
 
     expect(typeof entry.hotReplaceActor).toBe("function");
     const before = world.builds.count;
     await entry.hotReplaceActor?.(old, next);
     await world.advance(2);
     expect([world.physics.hasBody(id), world.builds.count - before]).toEqual([false, 0]);
-    await world.engine.run(() => scenes.back());
+    await scene.wake();
     expect([world.physics.hasBody(id), world.builds.count - before]).toEqual([true, 1]);
     expect(await world.touched(id, [0, 4])).toEqual([null, 0]);
     expect(world.logged).toEqual([]);
