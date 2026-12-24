@@ -318,19 +318,31 @@ describe("the end of contact of a removed 3D body", () => {
     const vertices = new Float32Array([-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5]);
     const indices = new Uint32Array([0, 1, 2, 0, 2, 3]);
     const shape = { type: "mesh" as const, vertices, indices };
-    for (const replaced of ["body", "mesh"] as const) {
+    const touching = async () => {
       const w = await openWorld();
       const sensorId = w.sensor();
       const id = w.engine.createEntity();
       const colliders = [{ shape, colliderId: SOLID }];
       const create = () => w.physics.createBody(id, { gravityScale: 0, colliders });
       create();
+      return { w, sensorId, id, create, heard: pair(sensorId, id) };
+    };
+    for (const replaced of ["body", "mesh"] as const) {
+      const { w, sensorId, id, create, heard } = await touching();
       await w.advance(2);
       if (replaced === "body") create();
       else w.physics.rebuildMeshCollider(id, SOLID, vertices, indices);
       await w.advance(2);
-      const heard = pair(sensorId, id);
       expect([w.starts, w.ends, w.count(sensorId)]).toEqual([[heard, heard], [heard], 1]);
     }
+    // Replaced after the step, before its start is read: that start is unheard, so is its end.
+    const { w, sensorId, create, heard } = await touching();
+    let swapped = false;
+    w.engine.hooks.hook("engine:before-update", () => {
+      if (!swapped) create();
+      swapped = true;
+    });
+    await w.advance(3);
+    expect([w.starts, w.ends, w.count(sensorId)]).toEqual([[heard], [], 1]);
   });
 });
