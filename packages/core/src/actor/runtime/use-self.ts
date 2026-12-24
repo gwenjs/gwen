@@ -1,8 +1,8 @@
-/** @file `useSelf()`: the actor of a factory ends itself. */
+/** @file `useSelf()`: the actor of a factory releases or ends itself. */
 
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context.js";
 import type { EntityId } from "../../engine/engine-api";
-import { _actorCtx, actorTablesFor } from "./actor-context";
+import { _actorCtx, _poolOf, actorTablesFor } from "./actor-context";
 import { hasEnded } from "./end-actor";
 
 /** The actor of the factory that called `useSelf()`. @internal */
@@ -10,15 +10,17 @@ export interface ActorSelf {
   /** The entity id of the actor. */
   readonly id: EntityId;
   /**
-   * End the actor, its children with it. In its factory, the end runs when the factory returns.
-   * A second call in the same frame does nothing. A call once the life is over does nothing
-   * either, and a dev build warns. After `engine.stop()` it does nothing. Needs no `this`.
+   * Give the actor back. From a pool it goes back at the end of the frame. With no pool, or once
+   * that pool is removed, it ends now, its children with it; in its factory, when the factory
+   * returns. A second call in the same life changes nothing. A call once the life is over (asleep
+   * in its pool, or ended) does nothing, and a dev build warns. After `engine.stop()` it does
+   * nothing. Needs no `this`.
    */
   release(): void;
 }
 
-/** The frame in which each instance released itself, shared by all its handles. */
-const releasedAt = new WeakMap<object, number>();
+/** The frame in which an actor with no pool ended itself: a repeat in that frame says nothing. */
+const endedAt = new WeakMap<object, number>();
 
 /**
  * The handle of the actor whose factory is running.
@@ -39,10 +41,11 @@ export function useSelf(): ActorSelf {
   function release(): void {
     // A stopped engine has nothing left to end.
     if ("closed" in engine.disposables && engine.disposables.closed) return;
-    if (releasedAt.get(instance) === engine.frameCount) return;
+    const pool = _poolOf.get(instance);
     // A pool keeps the instance of a sleeping slot, its scope paused.
-    if (hasEnded(instance) || (tables.poolRelease.has(id) && instance._scope.pausedOnItsOwn)) {
+    if (hasEnded(instance) || (pool !== undefined && instance._scope.pausedOnItsOwn)) {
       if (__GWEN_DEV__) {
+        if (endedAt.get(instance) === engine.frameCount) return;
         engine.logger
           .child(`actor:${actorName}`)
           .warn(
@@ -52,7 +55,8 @@ export function useSelf(): ActorSelf {
       }
       return;
     }
-    releasedAt.set(instance, engine.frameCount);
+    if (pool?.(id)) return;
+    endedAt.set(instance, engine.frameCount);
     // The owner of the entity runs the `despawn` of the actor, with this engine current.
     engine.destroyEntity(id);
   }
