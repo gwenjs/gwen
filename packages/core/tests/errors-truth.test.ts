@@ -151,7 +151,7 @@ describe("error codes match what can be emitted", () => {
       expect(doc, `${rel} ${signature}`).toMatch(/@throws[^\n]*CORE:ACTOR_SPAWN_AFTER_SCOPE_END/);
     }
   });
-  it("the scene router codes are gone and each page has 278 anchors", () => {
+  it("the scene router codes are gone and each page has 279 anchors", () => {
     const schemaValues = Object.values(schema).filter((value) => typeof value === "object");
     for (const rel of PAGES) {
       const page = readText(rel);
@@ -159,8 +159,8 @@ describe("error codes match what can be emitted", () => {
         expect(page.includes(code), `${rel} ${code}`).toBe(false);
         expect(page.includes(`{#${anchor}}`), `${rel} ${anchor}`).toBe(false);
       }
-      // The measured count is 278: 276 before SPAWN_POSE_3D_UNAVAILABLE, 277 before INVALID_PREFAB_EXTENSION left, 271 before the two frame-loop rows, 272 before the vite row VITE:HMR_ROUTER_CHANGED left, 273 before SCENE_SPAWN_IN_FACTORY, 274 before the three P3 spawn rows, 277 before PHYSICS2D:COLLISION_EVENTS_DROPPED.
-      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(278);
+      // The measured count is 279: 278 before PHYSICS2D:COLLIDER_NOT_FOUND, 276 before SPAWN_POSE_3D_UNAVAILABLE, 277 before INVALID_PREFAB_EXTENSION left, 271 before the two frame-loop rows, 272 before the vite row VITE:HMR_ROUTER_CHANGED left, 273 before SCENE_SPAWN_IN_FACTORY, 274 before the three P3 spawn rows, 277 before PHYSICS2D:COLLISION_EVENTS_DROPPED.
+      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(279);
       const lines = page.split("\n");
       expect(lines.includes("## @gwenjs/schema"), rel).toBe(false);
       const kitEnd = lines.indexOf("<!-- errors-table:end KIT -->");
