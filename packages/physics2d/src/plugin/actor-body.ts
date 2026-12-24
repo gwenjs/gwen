@@ -1,13 +1,15 @@
 /** The 2D encoder of the actor body of physics-core. The public index does not reach this file. */
-import { createActorBodies, type ActorBody } from "@gwenjs/physics-core";
+import { onDestroy, onFactoryEnd, useEntityId } from "#gwen/actor";
+import { createActorBodies, ownsBody, type ActorBody } from "@gwenjs/physics-core";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics2DErrorCodes } from "../errors";
 import { bodySeams, type BodySeam } from "../internal/body-owner.js";
 import { BODY_KIND_CODE } from "../types/index";
 import type { BodyKind, ColliderOptions, Physics2DAPI } from "../types/index";
 import * as at from "./body-record";
+import { warnSuspectCollider } from "./collider-management";
 import { setOwner } from "./entity-owner";
-import { callPhysicsExport, noBodyError } from "./wasm-errors";
+import { callPhysicsExport } from "./wasm-errors";
 
 type RigidBodyOptions = NonNullable<Parameters<Physics2DAPI["addRigidBody"]>[4]>;
 /** The body of one actor. No `pose`: the body starts at the pose of the actor's node. */
@@ -55,6 +57,14 @@ function checkLate(numbers: ReturnType<typeof partOf>["numbers"]): void {
   throw new GwenError(Physics2DErrorCodes.INVALID_COLLIDER, `collider refused: a value ${why}`);
 }
 
+/** Dev only. The size warning of the service adds, from the two sizes across the collider. */
+function warnSize({ st, cfg }: BodySeam, c: Collider2D): void {
+  if (__GWEN_DEV__) {
+    const [width, height] = c.shape === "box" ? [c.hw, c.hh] : [c.radius, c.radius];
+    warnSuspectCollider(st, cfg, 2 * width, 2 * height);
+  }
+}
+
 function removeCollider({ st, surface }: BodySeam, slot: number, id: number): void {
   callPhysicsExport(st, "physics_remove_collider", () =>
     surface.exports.physics_remove_collider(slot, id),
@@ -71,6 +81,10 @@ function build(
 ): void {
   const { st, surface } = seam;
   const pb = surface.exports;
+  // A body composable of its own, or the service, made a body first.
+  if (ownsBody(st, entityId)) {
+    throw new GwenError(Physics2DErrorCodes.BODY_ALREADY_EXISTS, "the actor already has a body.");
+  }
   // Before the reserve call: an unknown layer throws here.
   const parts = colliders.map((collider) => partOf(seam, collider ?? REMOVED));
   const length = at.BODY_WORDS + parts.length * at.COLLIDER_WORDS;
@@ -109,6 +123,7 @@ function build(
   st.kindBySlot.set(slot, kind);
   colliders.forEach((collider, id) => {
     if (collider === undefined) removeCollider(seam, slot, id);
+    else if (__GWEN_DEV__) warnSize(seam, collider);
   });
 }
 
@@ -139,10 +154,14 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
     },
     add(entityId, id, collider, body) {
       const pb = surface.exports;
+      const handle = st.handleBySlot.get(entityIndex(entityId));
+      // The service removed the body in the factory: this collider makes a new one, alone.
+      if (handle === undefined) {
+        const removed = Array.from({ length: id }, () => undefined);
+        return build(seam, entityId, body, [...removed, collider], false);
+      }
       const { kind, numbers, groups, sensor, oneWay } = partOf(seam, collider);
       checkLate(numbers);
-      const handle = st.handleBySlot.get(entityIndex(entityId));
-      if (handle === undefined) throw noBodyError("addCollider");
       const [a, b, x, y, friction, restitution, density] = numbers;
       // As the build: a dynamic body with a mass takes colliders that weigh nothing.
       const massed = body?.kind === "dynamic" && (body.mass ?? 0) > 0;
@@ -162,6 +181,7 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
           pb.physics_add_capsule_collider(handle, a, b, ...surfaceArgs, ...rest, oneWay),
         );
       }
+      if (__GWEN_DEV__) warnSize(seam, collider);
     },
     remove: (entityId, id) => removeCollider(seam, entityIndex(entityId), id),
     setEnabled(entityId, id, on) {
@@ -182,5 +202,16 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
 
 /** The record of the body of the actor being built, in the world of `physics`. Factory only. */
 export function useActorBody2D(physics: Physics2DAPI): ActorBody<Body2D, Collider2D> {
-  return (bodies.get(physics) ?? bodiesOf(physics))();
+  const record = (bodies.get(physics) ?? bodiesOf(physics))();
+  const entityId = useEntityId("useActorBody2D");
+  // Until the factory ends, a service call that names the actor builds the record first.
+  const pending = bodySeams.get(physics)?.st.pending;
+  if (pending !== undefined && !pending.has(entityId)) {
+    pending.set(entityId, record);
+    const forget = (): void => void pending.delete(entityId);
+    onFactoryEnd(forget);
+    // A factory that throws has no end.
+    onDestroy(forget);
+  }
+  return record;
 }

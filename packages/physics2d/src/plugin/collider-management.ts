@@ -50,7 +50,7 @@ function colliderHandle(
  * dimension keeps a long thin floor quiet: only a collider big in every dimension trips
  * the upper bound. A box passes `2 * hw` and `2 * hh`, a ball passes its diameter twice.
  */
-function warnSuspectCollider(
+export function warnSuspectCollider(
   st: P2State,
   cfg: NormalizedPhysics2DConfig,
   width: number,

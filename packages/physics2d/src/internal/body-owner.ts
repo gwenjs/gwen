@@ -7,6 +7,7 @@
 import type { LayerSelector } from "@gwenjs/physics-core";
 import type { EntityId } from "@gwenjs/schema";
 
+import type { NormalizedPhysics2DConfig } from "../config";
 import type { P2State } from "../plugin/plugin-context";
 import type { Physics2DSurface } from "../plugin/wasm-surface";
 
@@ -31,6 +32,7 @@ export interface BodySeam {
   readonly st: P2State;
   readonly surface: Physics2DSurface;
   readonly maskOf: (selector: LayerSelector | undefined, role: string) => number;
+  readonly cfg: NormalizedPhysics2DConfig;
 }
 
 /** By service. The plugin sets it once per install. @internal */

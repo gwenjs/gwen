@@ -172,7 +172,7 @@ const GroundActor = defineActor(GroundPrefab, () => {
 
 ## Colliders
 
-Chaque composable collider enregistre son propre corps fixe. Il n'attache pas une forme à `useDynamicBody`.
+`useSphereCollider` et `useCapsuleCollider` ajoutent leur forme à l'unique corps de l'acteur. Sans composable de corps, c'est un corps statique, et plusieurs formes le partagent. `useBoxCollider` enregistre encore son propre corps fixe : dans un même acteur avec une sphère ou une capsule, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`, comme un composable de corps.
 
 | Composable | Forme |
 |---|---|
@@ -188,7 +188,7 @@ const CharacterActor = defineActor(CharacterPrefab, () => {
 
 // Balle avec collider capteur (chevauchement uniquement)
 const BallActor = defineActor(BallPrefab, () => {
-  useSphereCollider({ radius: 12, isSensor: true })
+  useSphereCollider({ radius: 12, sensor: true })
 })
 ```
 
@@ -197,20 +197,28 @@ const BallActor = defineActor(BallPrefab, () => {
 **Tous les colliders acceptent :**
 - `offsetX?: number` — Décalage X local du collider par rapport au corps (défaut: 0)
 - `offsetY?: number` — Décalage Y local du collider par rapport au corps (défaut: 0)
-- `isSensor?: boolean` — Génère des événements de chevauchement sans réponse physique (défaut: false)
 - `layer?` — Un nom, un nombre, ou une liste des deux
 - `mask?` — Mêmes formes que `layer`
-- `material?: string` — Accepté par le type partagé et non appliqué par physics2d
 
 `offsetX` et `offsetY` déplacent le collider par rapport au corps, en unités monde. Ils ne déplacent pas le corps, qui démarre à la pose du transform de l'acteur.
+
+**Les colliders sphère et capsule** sont solides par défaut, et acceptent aussi :
+- `sensor?: boolean` — Génère des événements de chevauchement et ne retient rien (défaut : false)
+- `friction?: number` — Coefficient de friction (défaut : 0.5)
+- `restitution?: number` — Rebond, `0` pour aucun (défaut : 0)
+- `oneWay?: boolean` — Ne retient que ce qui vient d'en haut (défaut : false)
+
+Leur handle porte le `colliderId` que rapportent les événements de collision et de capteur, `isSensor`, `enabled`, `setMaterial()` et `remove()`. Le corps est construit au retour de la factory. Un appel `usePhysics2D()` sur l'entité dans la factory le construit à cet appel, et une forme déclarée après le rejoint. Un collider ajouté par cet appel est perdu quand un acteur du pool est réutilisé.
 
 **Collider de boîte :**
 - `w: number` — Largeur en unités du monde
 - `h: number` — Hauteur en unités du monde
+- `isSensor?: boolean` — Génère des événements de chevauchement sans réponse physique (défaut: false)
+- `material?: string` — Accepté par le type partagé et non appliqué par physics2d
 
 **Collider en capsule :**
 - `radius: number` — Rayon en unités du monde
-- `height: number` — Longueur du cylindre. Le collider est une boîte : demi-largeur `radius`, demi-hauteur `height / 2`
+- `height: number` — La hauteur totale en unités du monde, d'un bout à l'autre, comme pour une boîte. Les bouts sont ronds. Sous `2 * radius`, le collider est une boule de rayon `radius`. En 3D, `height` est la longueur du cylindre
 
 **Collider de sphère :**
 - `radius: number` — Rayon en unités du monde
@@ -239,10 +247,10 @@ L'enregistrement WASM fait 20 octets : quatre champs `u32` et un octet de drapea
 
 ### Événements des capteurs
 
-Pour les capteurs (colliders avec `isSensor: true`), utilisez `onSensorEnter` et `onSensorExit` :
+Pour les capteurs (`sensor: true` sur une sphère ou une capsule, `isSensor: true` sur une boîte), utilisez `onSensorEnter` et `onSensorExit` :
 
 ```ts
-const damageZone = useBoxCollider({ w: 64, h: 64, isSensor: true })
+const damageZone = useSphereCollider({ radius: 32, sensor: true })
 
 onSensorEnter(damageZone.colliderId, (entityId) => {
   console.log('Entity entered damage zone:', entityId)
@@ -410,8 +418,8 @@ onUpdate(() => {
 | `useDynamicBody(opts?)` | `DynamicBodyHandle` | Enregistre un corps physique entièrement simulé. |
 | `useKinematicBody(opts?)` | `KinematicBodyHandle` | Enregistre un corps physique cinématique (piloté manuellement). |
 | `useBoxCollider(opts)` | `BoxColliderHandle` | Enregistre un corps fixe et une boîte. |
-| `useCapsuleCollider(opts)` | `CapsuleColliderHandle` | Enregistre un corps fixe et une boîte approximative. |
-| `useSphereCollider(opts)` | `SphereColliderHandle` | Enregistre un corps fixe et un cercle. |
+| `useCapsuleCollider(opts)` | `CapsuleColliderHandle` | Ajoute une capsule au corps de l'acteur. |
+| `useSphereCollider(opts)` | `SphereColliderHandle` | Ajoute un cercle au corps de l'acteur. |
 | `useShape(opts)` | `void` | Définit les dimensions de forme partagées pour l'acteur. |
 | `defineLayers(def)` | `Record<string, number>` | Déclare des couches de collision nommées avec des valeurs de masque de bits. |
 
@@ -448,8 +456,8 @@ onUpdate(() => {
 
 - `CollisionContact` — `{ entityA: bigint, entityB: bigint, aColliderId?: number, bColliderId?: number, started: boolean }`
 - `BoxColliderHandle` — `{ colliderId: number, isSensor: boolean }`
-- `CapsuleColliderHandle` — `{ colliderId: number, isSensor: boolean }`
-- `SphereColliderHandle` — `{ colliderId: number, isSensor: boolean }`
+- `CapsuleColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), remove() }`
+- `SphereColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), remove() }`
 
 ## Helpers Physics
 

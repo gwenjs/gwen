@@ -334,7 +334,7 @@ describe("Physics2D plugin hoist", () => {
     expect(moduleLets).toEqual([]);
   });
 
-  it("the four collider functions are module level declarations of collider-management with only addBoxCollider, addBallCollider, show and suspectColliderWarned exported and none is declared in index", () => {
+  it("the four collider functions are module level declarations of collider-management with only addBoxCollider, addBallCollider, show, suspectColliderWarned and warnSuspectCollider exported and none is declared in index", () => {
     const declared = moduleDeclarations(colliders);
     const colliderFunctions = COLLIDER_QUERY_FUNCTIONS.slice(0, 4);
     const stateFirst = (name: string): boolean =>
@@ -346,6 +346,7 @@ describe("Physics2D plugin hoist", () => {
       "addBoxCollider",
       "show",
       "suspectColliderWarned",
+      "warnSuspectCollider",
     ]);
     const constants = moduleConstants(colliders);
     expect(constants).toContain("SUSPECT_COLLIDER_MIN_METRES");

@@ -5,22 +5,26 @@ import { useEntityId } from "#gwen/actor";
 import type { SphereColliderOptions } from "@gwenjs/physics-core";
 import type { SphereColliderHandle } from "../types/index";
 import { usePhysics2D } from "../composables";
-import { addPooledFixedBody } from "./body-slot";
+import { useActorBody2D } from "../plugin/actor-body";
 
 /**
- * Attaches a circle (sphere) collider to the current actor entity.
+ * Adds a circle (sphere) collider to the one body of the current actor.
  * The name `useSphereCollider` is kept for 2D/3D structural compatibility.
- * The body is fixed and starts at the pose of the actor's transform. `offsetX` and `offsetY`
- * move the collider from the body, in world units; they do not move the body.
+ * With no body composable the body is static, at the pose of the actor's transform, and several
+ * colliders share it. It is built when the factory returns, or at a physics call on the entity in
+ * the factory. `offsetX` and `offsetY` move the collider from the body, in world units; they do
+ * not move the body.
  *
- * @param options - Radius and collider options. `material` is accepted by the shared type and not applied by physics2d yet.
- * @returns A {@link SphereColliderHandle} with the collider ID.
+ * @param options - Radius and collider options. Solid unless `sensor` is true.
+ * @returns A {@link SphereColliderHandle}. Its `colliderId` is the id events report.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics2d` is not registered.
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside a `defineActor()` factory.
+ * @throws {GwenError} `PHYSICS2D:BODY_ALREADY_EXISTS` if the actor also has `useBoxCollider()` or
+ * a body composable.
  *
  * @example
  * ```typescript
- * const zone = useSphereCollider({ radius: 64, isSensor: true })
+ * const zone = useSphereCollider({ radius: 64, sensor: true })
  * onSensorEnter(zone.colliderId, (playerId) => { ... })
  * ```
  *
@@ -28,19 +32,9 @@ import { addPooledFixedBody } from "./body-slot";
  */
 export function useSphereCollider(options: SphereColliderOptions<"2d">): SphereColliderHandle {
   const physics = usePhysics2D();
-  const entityId = useEntityId("useSphereCollider");
+  // Outside an actor, the error names this composable.
+  useEntityId("useSphereCollider");
 
-  const colliderOpts = {
-    ...(options.isSensor !== undefined ? { isSensor: options.isSensor } : {}),
-    ...(options.layer !== undefined ? { layer: options.layer } : {}),
-    ...(options.mask !== undefined ? { mask: options.mask } : {}),
-    ...(options.offsetX !== undefined ? { offsetX: options.offsetX } : {}),
-    ...(options.offsetY !== undefined ? { offsetY: options.offsetY } : {}),
-  };
-  // A release removes the body and an acquire builds it again.
-  const bodyHandle = addPooledFixedBody(physics, entityId, () =>
-    physics.addBallCollider(entityId, options.radius, colliderOpts),
-  );
-
-  return { colliderId: bodyHandle, isSensor: options.isSensor ?? false };
+  const { sensor: isSensor = false, ...circle } = options;
+  return useActorBody2D(physics).add({ ...circle, shape: "ball", isSensor });
 }

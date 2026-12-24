@@ -51,24 +51,23 @@ it("dynamic body options split the dimension fields by D", () => {
   expectTypeOf<Dynamic3d["quality"]>().toEqualTypeOf<QualityPreset | undefined>();
 });
 
-it("3d collider options carry friction and restitution, 2d ones do not", () => {
-  type Box3d = import("../../src/index.js").BoxColliderOptions<"3d">;
-  type Sphere3d = import("../../src/index.js").SphereColliderOptions<"3d">;
-  type Capsule3d = import("../../src/index.js").CapsuleColliderOptions<"3d">;
-  type Box2d = import("../../src/index.js").BoxColliderOptions<"2d">;
-  type Sphere2d = import("../../src/index.js").SphereColliderOptions<"2d">;
-  type Capsule2d = import("../../src/index.js").CapsuleColliderOptions<"2d">;
+// 3D colliders and the 2D sphere and capsule carry friction and restitution; the 2D box does not.
+type Box3d = import("../../src/index.js").BoxColliderOptions<"3d">;
+type Sphere3d = import("../../src/index.js").SphereColliderOptions<"3d">;
+type Capsule3d = import("../../src/index.js").CapsuleColliderOptions<"3d">;
+type Box2d = import("../../src/index.js").BoxColliderOptions<"2d">;
+type Sphere2d = import("../../src/index.js").SphereColliderOptions<"2d">;
+type Capsule2d = import("../../src/index.js").CapsuleColliderOptions<"2d">;
 
-  expectTypeOf<Box3d["friction"]>().toEqualTypeOf<number | undefined>();
-  expectTypeOf<Box3d["restitution"]>().toEqualTypeOf<number | undefined>();
-  expectTypeOf<Sphere3d["friction"]>().toEqualTypeOf<number | undefined>();
-  expectTypeOf<Sphere3d["restitution"]>().toEqualTypeOf<number | undefined>();
-  expectTypeOf<Capsule3d["friction"]>().toEqualTypeOf<number | undefined>();
-  expectTypeOf<Capsule3d["restitution"]>().toEqualTypeOf<number | undefined>();
-  expectTypeOf<Box2d>().not.toHaveProperty("friction");
-  expectTypeOf<Box2d>().not.toHaveProperty("restitution");
-  expectTypeOf<Sphere2d>().not.toHaveProperty("friction");
-  expectTypeOf<Sphere2d>().not.toHaveProperty("restitution");
-  expectTypeOf<Capsule2d>().not.toHaveProperty("friction");
-  expectTypeOf<Capsule2d>().not.toHaveProperty("restitution");
-});
+expectTypeOf<Box3d["friction"]>().toEqualTypeOf<number | undefined>();
+expectTypeOf<Box3d["restitution"]>().toEqualTypeOf<number | undefined>();
+expectTypeOf<Sphere3d["friction"]>().toEqualTypeOf<number | undefined>();
+expectTypeOf<Sphere3d["restitution"]>().toEqualTypeOf<number | undefined>();
+expectTypeOf<Capsule3d["friction"]>().toEqualTypeOf<number | undefined>();
+expectTypeOf<Capsule3d["restitution"]>().toEqualTypeOf<number | undefined>();
+expectTypeOf<Box2d>().not.toHaveProperty("friction");
+expectTypeOf<Box2d>().not.toHaveProperty("restitution");
+expectTypeOf<Sphere2d["friction"]>().toEqualTypeOf<number | undefined>();
+expectTypeOf<Sphere2d["restitution"]>().toEqualTypeOf<number | undefined>();
+expectTypeOf<Capsule2d["friction"]>().toEqualTypeOf<number | undefined>();
+expectTypeOf<Capsule2d["restitution"]>().toEqualTypeOf<number | undefined>();

@@ -324,7 +324,7 @@ describe("physics2d body pose through the real WASM", () => {
     const world = await openWorld();
     const Ball = actor(() => useSphereCollider({ radius: 40, offsetX: 100, offsetY: 50 }));
     const Capsule = actor(() =>
-      useCapsuleCollider({ radius: 40, height: 40, offsetX: -100, offsetY: 50 }),
+      useCapsuleCollider({ radius: 40, height: 80, offsetX: -100, offsetY: 50 }),
     );
     await world.handle.engine.use(Ball._plugin);
     await world.handle.engine.use(Capsule._plugin);
@@ -340,8 +340,8 @@ describe("physics2d body pose through the real WASM", () => {
     await world.handle.advance(240, STEP);
     // Ball centred at (500, -250), radius 40: the face toward screen-up is -290, so the probe centre is -315.
     expect(position(world, onBall).y).toBeCloseTo(-315, 0);
-    // Capsule box centred at (900, -250), half height 20: the face toward screen-up is -270, so the probe centre is -295.
-    expect(position(world, onCapsule).y).toBeCloseTo(-295, 0);
+    // Capsule of total height 80 centred at (900, -250): its round end toward screen-up is -290, so the probe centre is -315.
+    expect(position(world, onCapsule).y).toBeCloseTo(-315, 0);
   });
 
   it("an actor despawned and spawned again in the same slot takes the pose of its new placement", async () => {

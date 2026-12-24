@@ -10,6 +10,8 @@ import type {
 import type { Physics2DSurface } from "./wasm-surface";
 
 export interface P2State {
+  /** The actors in their factory with a collider of the actor body: a service call builds them. */
+  pending: Map<EntityId, { build(): void }>;
   loadedTilemapChunks: Map<string, { chunkId: number; checksum: string; bodyHandle: number }>;
   ownerBySlot: Map<number, EntityId>;
   ownerByHandle: Map<number, EntityId>;

@@ -129,6 +129,20 @@ interface SurfaceOptions {
   restitution?: number;
 }
 
+/** Filter and surface fields of a 2D sphere or capsule collider. */
+interface RoundOptions2D {
+  layer?: LayerSelector;
+  mask?: LayerSelector;
+  /** Generates events and holds nothing. @default false */
+  sensor?: boolean;
+  /** Surface friction coefficient (≥ 0). @default 0.5 */
+  friction?: number;
+  /** Bounciness, `0` for none. @default 0 */
+  restitution?: number;
+  /** Holds only what comes from above. @default false */
+  oneWay?: boolean;
+}
+
 /** Box collider. `d` and `offsetZ` exist only in 3D. */
 export type BoxColliderOptions<D extends Dim> = ColliderFilterOptions & {
   w: number;
@@ -139,24 +153,32 @@ export type BoxColliderOptions<D extends Dim> = ColliderFilterOptions & {
   offsetY?: number;
 } & (D extends "3d" ? { d?: number; offsetZ?: number } & SurfaceOptions : object);
 
-/** Sphere collider. `offsetZ` exists only in 3D. */
-export type SphereColliderOptions<D extends Dim> = ColliderFilterOptions & {
+/** Sphere collider. `offsetZ` exists only in 3D. `sensor` and `oneWay` exist only in 2D. */
+export type SphereColliderOptions<D extends Dim> = {
   radius: number;
   /** Collider offset from the body along X, world units. */
   offsetX?: number;
   /** Collider offset from the body along Y, world units. */
   offsetY?: number;
-} & (D extends "3d" ? { offsetZ?: number } & SurfaceOptions : object);
+} & (D extends "3d"
+  ? ColliderFilterOptions & { offsetZ?: number } & SurfaceOptions
+  : RoundOptions2D);
 
-/** Capsule collider. `offsetZ` and `axis` exist only in 3D. */
-export type CapsuleColliderOptions<D extends Dim> = ColliderFilterOptions & {
+/** Capsule collider. `offsetZ` and `axis` exist only in 3D. `sensor` and `oneWay` only in 2D. */
+export type CapsuleColliderOptions<D extends Dim> = {
   radius: number;
+  /**
+   * 2D: the total height, from end to end. Under `2 * radius` the collider is a ball of radius
+   * `radius`. 3D: the length of the cylinder, without the two round ends.
+   */
   height: number;
   /** Collider offset from the body along X, world units. */
   offsetX?: number;
   /** Collider offset from the body along Y, world units. */
   offsetY?: number;
-} & (D extends "3d" ? { offsetZ?: number; axis?: "x" | "y" | "z" } & SurfaceOptions : object);
+} & (D extends "3d"
+  ? ColliderFilterOptions & { offsetZ?: number; axis?: "x" | "y" | "z" } & SurfaceOptions
+  : RoundOptions2D);
 
 /** Resolved contact delivered to `onContact` and `physics:collision`. */
 export interface CollisionContact {

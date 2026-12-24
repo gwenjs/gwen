@@ -165,6 +165,7 @@ function makeAdapter(
 
   // p59-state-start
   const p2States = createEngineLocal<P2State>(() => ({
+    pending: new Map(),
     loadedTilemapChunks: new Map(),
     ownerBySlot: new Map(),
     ownerByHandle: new Map(),
@@ -429,7 +430,7 @@ function makeAdapter(
 
   const api = createAPI(coreSlot);
   st.physicsService = api;
-  bodySeams.set(api, { st, surface, maskOf });
+  bodySeams.set(api, { st, surface, maskOf, cfg });
   // The sync system's check: two Map reads, no service call. This engine's state is made once
   // and `dispose` only clears these maps, so the maps read here are the ones `st` reads.
   const { ownerBySlot: owners, kindBySlot: kinds } = p2States.get(host);
@@ -519,6 +520,7 @@ function makeAdapter(
         state.steppedOwners.clear();
         state.removedOwners.clear();
         state.loadedTilemapChunks.clear();
+        state.pending.clear();
         state.cachedCollisionBatch = null;
         if (__GWEN_DEV__) suspectColliderWarned.delete(state);
         state.surface = null;
