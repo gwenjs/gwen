@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createEngine } from "../../src/node.js";
 import { withAsyncContext, useEngine, GwenContextError, CoreErrorCodes } from "../../src";
-import { engineContext, executeAsync } from "../../src/engine/context";
+import { asyncContext, engineContext, executeAsync } from "../../src/engine/context";
 import { GwenScope } from "../../src/context/scope.js";
 
 describe("GwenContextError — error codes", () => {
@@ -221,5 +221,28 @@ describe("executeAsync — GwenScope propagation", () => {
     });
 
     expect(capturedScope).toBe(scope);
+  });
+});
+
+describe("asyncContext", () => {
+  it("second resume", async () => {
+    const outer = await createEngine({ maxEntities: 16 });
+    const inner = await createEngine({ maxEntities: 16 });
+    try {
+      const outerScope = new GwenScope(outer, { type: "plugin", name: "outer" });
+      const [, resume, leave] = inner.run(() => asyncContext());
+      outer.activate();
+      GwenScope._setCurrent(outerScope);
+      resume({ value: 1 });
+      resume({ value: 2 });
+      leave();
+      expect(engineContext.tryUse() === outer).toBe(true);
+      expect(GwenScope.current() === outerScope).toBe(true);
+    } finally {
+      engineContext.unset();
+      GwenScope._setCurrent(null);
+      await outer.stop();
+      await inner.stop();
+    }
   });
 });

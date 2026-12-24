@@ -15,6 +15,7 @@ const BOOTSTRAP_VALUES = [
   "TweenPlugin",
   "WasmBridgeImpl",
   "asyncContext",
+  "asyncEach",
   "executeAsync",
   "holdWhenHidden",
   "runScenePreload",
@@ -103,6 +104,11 @@ describe("named core entries", () => {
     expect(sortedKeys(bootstrap)).toEqual(BOOTSTRAP_VALUES);
     expect(sortedKeys(hmr)).toEqual(HMR_VALUES);
     expect(bootstrap?.executeAsync === executeAsync).toBe(true);
+  });
+
+  it("bootstrap exports asyncEach", async () => {
+    const bootstrap = await load("@gwenjs/core/bootstrap");
+    expect(typeof bootstrap?.asyncEach).toBe("function");
   });
 
   it("bootstrap lists startScenes, holdWhenHidden and sceneRuntimeOf and not the old bridge plugin", async () => {

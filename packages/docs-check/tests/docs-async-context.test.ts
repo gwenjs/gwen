@@ -25,34 +25,37 @@ it("each part only", () => {
       "The context is there in each part of the handler, not while it waits.",
       "a timer that fires while the handler waits",
       "throws `CORE:OUTSIDE_SCENE_CONTEXT`",
-      "`for await` is not covered yet",
     ]),
     missing(fr, [
       "Le contexte est là dans chaque partie du handler, pas pendant qu'il attend.",
       "un timer qui se déclenche pendant que le handler attend",
       "lève `CORE:OUTSIDE_SCENE_CONTEXT`",
-      "`for await` n'est pas encore couvert",
     ]),
     [en, fr].filter((file) => prose(file).includes("executeAsync")),
   ]).toEqual([[], [], []]);
 });
 
-it("one limit left", () => {
+it("no limit left", () => {
   const pages = [
-    [
-      "docs/advanced/async-context.md",
-      ["One limit:", "`for await` is not covered yet"],
-      /stays? current/,
-    ],
-    [
-      "docs/fr/advanced/async-context.md",
-      ["Une limite :", "`for await` n'est pas encore couvert"],
-      /rester? actif/,
-    ],
+    ["docs/advanced/async-context.md", /One limit|stays? current|not covered yet/],
+    ["docs/fr/advanced/async-context.md", /Une limite|rester? actif|pas encore couvert/],
   ] as const;
-  expect(
-    pages.map(([file, says, never]) => [file, missing(file, says), never.test(prose(file))]),
-  ).toEqual(pages.map(([file]) => [file, [], false]));
+  expect(pages.filter(([file, never]) => never.test(prose(file)))).toEqual([]);
+});
+
+it("for await works like await", () => {
+  const rows = ["docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"].map(
+    (file) => {
+      const page = readFileSync(path.join(repoRoot, file), "utf8");
+      const row = page.split("\n").find((line) => line.startsWith("| `gwen:async-context` |"));
+      return row?.includes("`for await`") ?? false;
+    },
+  );
+  expect([
+    missing("docs/advanced/async-context.md", ["`for await` works like `await`"]),
+    missing("docs/fr/advanced/async-context.md", ["`for await` fonctionne comme `await`"]),
+    rows,
+  ]).toEqual([[], [], [true, true]]);
 });
 
 it("says throws", () => {
