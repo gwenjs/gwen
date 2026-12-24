@@ -393,7 +393,7 @@ function makeAdapter(
     eventView(): { readonly view: DataView; readonly count: number } {
       ctx.currentFrameContacts = [];
       if (ctx.backendMode === "wasm") {
-        // First: a step that stored no event here may still have refused some.
+        // Before the read: consuming the events sets the count back to 0.
         if (__GWEN_DEV__) warnDroppedEvents(ctx);
         const read = readWasmEventView(ctx);
         if (read === undefined) {
@@ -461,6 +461,7 @@ function makeAdapter(
       ctx.activeSensors.clear();
       ctx.currentFrameContacts = [];
       ctx.lastFrameEventCount = 0;
+      if (__GWEN_DEV__) ctx.droppedEventsWarned = false;
       ctx.previousLocalContactKeys.clear();
       ctx.ownerChangedSinceStep.clear();
       staged.count = 0;

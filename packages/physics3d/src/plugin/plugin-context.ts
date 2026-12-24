@@ -102,7 +102,7 @@ export interface PluginContext {
   collisionEvents: MemoryView<"dataview"> | null;
   lastFrameEventCount: number;
   /** Dev only. `PHYSICS3D:COLLISION_EVENTS_DROPPED` logs once per engine state. */
-  droppedEventsWarned: boolean;
+  droppedEventsWarned?: boolean;
 
   // ── Local simulation state ─────────────────────────────────────────────────
   localForces: Map<number, { x: number; y: number; z: number }>;
@@ -207,7 +207,6 @@ export function createPluginContext(
 
     collisionEvents: null,
     lastFrameEventCount: 0,
-    droppedEventsWarned: false,
 
     localForces: new Map(),
     localTorques: new Map(),

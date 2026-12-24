@@ -27,7 +27,7 @@ const JOINT_EXPORTS: [&str; 9] = [
     "physics3d_set_joint_enabled",
 ];
 
-const EVENT_EXPORTS: [&str; 8] = [
+const EVENT_EXPORTS: [&str; 7] = [
     "physics3d_get_sensor_state",
     "physics3d_update_sensor_state",
     "physics3d_set_quality",
@@ -35,7 +35,6 @@ const EVENT_EXPORTS: [&str; 8] = [
     "physics3d_get_collision_events_ptr",
     "physics3d_get_collision_event_count",
     "physics3d_consume_events",
-    "physics3d_take_dropped_events",
 ];
 
 const JOINTS_HEADER: &str =
@@ -76,7 +75,7 @@ fn joint_holds_the_nine_joint_exports_and_bindings_holds_none() {
 }
 
 #[test]
-fn event_holds_the_eight_event_exports_and_bindings_holds_none() {
+fn event_holds_the_seven_event_exports_and_bindings_holds_none() {
     assert_exports_moved("bindings/physics3d/event.rs", &EVENT_EXPORTS);
 }
 
