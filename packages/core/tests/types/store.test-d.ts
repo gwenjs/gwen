@@ -17,7 +17,6 @@ type Accepts<State> = typeof defineStore extends (name: string, init: () => Stat
   ? true
   : false;
 
-// defineStore refuses what cannot be saved.
 expectTypeOf<Accepts<{ a: Map<string, number> }>>().toEqualTypeOf<false>();
 expectTypeOf<Accepts<{ a: Set<number> }>>().toEqualTypeOf<false>();
 expectTypeOf<Accepts<{ a: () => number }>>().toEqualTypeOf<false>();
@@ -29,7 +28,6 @@ expectTypeOf<Accepts<{ a: { b: { at: Date }[] } }>>().toEqualTypeOf<false>();
 expectTypeOf<Accepts<number>>().toEqualTypeOf<false>();
 expectTypeOf<Accepts<{ hero: Hero; bag: string[]; on: boolean }>>().toEqualTypeOf<true>();
 
-// useStore returns the type of init.
 const Run = defineStore("run", () => ({ score: 0, items: ["a"], hero }));
 const Party = defineStore("party", (): Hero => hero, { scope: "scene" });
 

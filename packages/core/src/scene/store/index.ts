@@ -15,22 +15,21 @@ export type Savable<T> = T extends string | number | boolean | null
     ? never
     : { [K in keyof T]: Savable<T[K]> };
 
-/** A store made by {@link defineStore}. Its name is its identity. */
+/** A store made by {@link defineStore}. Its name and the fields of `init()` are its identity. */
 export interface StoreDefinition<State extends object> {
   readonly storeName: string;
   readonly scope: StoreScope;
   readonly init: () => State;
-  /**
-   * Give the state of the current engine or scene the values of a new `init()`. The object stays
-   * the same, its nested objects and arrays are the new ones.
-   *
-   * @throws {GwenContextError} As {@link useStore}.
-   */
+  /** Give the current state the values of a new `init()`, in place. Throws as {@link useStore}. */
   reset(): void;
+  /** @internal What {@link useStore} returns. */
+  read(): State;
 }
 
 const gameStates = createEngineLocal(() => new Map<string, object>());
 const sceneStates = new WeakMap<IGwenScope, Map<string, object>>();
+/** The fields `init()` gave each state: a later write to the state does not move them. */
+const initFields = new WeakMap<object, string>();
 
 function statesOf(scope: StoreScope): Map<string, object> {
   if (scope === "game") return gameStates.get(useEngine("useStore"));
@@ -48,6 +47,18 @@ function statesOf(scope: StoreScope): Map<string, object> {
   return states;
 }
 
+const kindOf = (value: unknown): string =>
+  value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+
+/** The kind of `value`, then each own key with the kind of its value. */
+const fieldsOf = (value: object): string =>
+  String([kindOf(value), ...Object.entries(value).map(([k, v]) => `${k}:${kindOf(v)}`)].sort());
+
+/** Whether `existing` was made with the own keys and kinds of value that `fresh` has. */
+function sameFields<State extends object>(existing: object, fresh: State): existing is State {
+  return initFields.get(existing) === fieldsOf(fresh);
+}
+
 /**
  * The state of `store`, made by `init()` at the first call. A plain object: read and write it.
  *
@@ -55,10 +66,7 @@ function statesOf(scope: StoreScope): Map<string, object> {
  * `CORE:OUTSIDE_SCENE_CONTEXT` for a `scene` store that no scene owns.
  */
 export function useStore<State extends object>(store: StoreDefinition<State>): State {
-  const states = statesOf(store.scope);
-  let state = states.get(store.storeName);
-  if (state === undefined) states.set(store.storeName, (state = store.init()));
-  return state as State; // boundary: states are keyed by name, and one name stands for one shape
+  return store.read();
 }
 
 function restore<State extends object>(state: State, fresh: State): void {
@@ -70,8 +78,8 @@ function restore<State extends object>(state: State, fresh: State): void {
 }
 
 /**
- * Define a named state. `init` returns a new object each call. Two definitions with the same name
- * and scope read the same state.
+ * Define a named state. `init` returns a new object each call. Two definitions with the same name,
+ * scope and fields read the same state.
  *
  * @example
  * ```ts
@@ -83,11 +91,20 @@ export function defineStore<State extends object & { [K in keyof State]: Savable
   init: () => State,
   options?: { readonly scope?: StoreScope },
 ): StoreDefinition<State> {
-  const store: StoreDefinition<State> = {
-    storeName: name,
-    scope: options?.scope ?? "game",
-    init,
-    reset: () => restore(useStore(store), init()),
+  const scope = options?.scope ?? "game";
+  // Keyed by the names of one engine or scene: it goes when they do.
+  const own = new WeakMap<Map<string, object>, State>();
+  const read = (): State => {
+    const states = statesOf(scope);
+    let state = own.get(states);
+    if (state !== undefined) return state;
+    const fresh = init();
+    const existing = states.get(name);
+    state = existing !== undefined && sameFields(existing, fresh) ? existing : fresh;
+    initFields.set(state, fieldsOf(fresh));
+    own.set(states, state);
+    states.set(name, state);
+    return state;
   };
-  return store;
+  return { storeName: name, scope, init, read, reset: () => restore(read(), init()) };
 }
