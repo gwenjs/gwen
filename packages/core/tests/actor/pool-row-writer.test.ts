@@ -78,17 +78,27 @@ function thrown(run: () => void): string | undefined {
   }
 }
 
+/** No component default: a write keeps every field its prefab does not give. */
+const Loose = defineComponent({
+  name: "PoolRowWriterLoose",
+  schema: { a: Types.i32, b: Types.i32, c: Types.i32 },
+});
+
 it("pool row writer patch writes only the given fields of a held row", async () => {
   const engine = await openEngine();
-  const held = dirtyEntity(engine);
+  const held = engine.createEntity();
+  engine.addComponent(held, Loose, { a: 50, b: 60, c: 70 });
   const bare = engine.createEntity();
-  const writer = createRowWriter(() => prefab.components);
+  const given = createRowWriter(
+    () => definePrefab([{ def: Loose, defaults: { b: 9 } }]).components,
+  );
+  const none = createRowWriter(() => definePrefab([Loose]).components);
   const errors = [
-    thrown(() => writer.patch(engine, held, Pair, { b: 9 })),
-    thrown(() => writer.patch(engine, held, Pair, {})),
-    thrown(() => writer.patch(engine, bare, Pair, { b: 9 })),
+    thrown(() => given.reset(engine, held)),
+    thrown(() => none.reset(engine, held)),
+    thrown(() => given.reset(engine, bare)),
   ];
-  expect([errors, engine.getComponent(held, Pair), engine.hasComponent(bare, Pair)]).toEqual([
+  expect([errors, engine.getComponent(held, Loose), engine.hasComponent(bare, Loose)]).toEqual([
     [undefined, undefined, undefined],
     { a: 50, b: 9, c: 70 },
     false,

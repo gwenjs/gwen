@@ -17,12 +17,20 @@ import {
 import { uncheckedAt } from "@gwenjs/kit";
 
 import type { EntityId } from "../../engine/engine-api";
+import { rowlessEntities } from "../../engine/engine-entities";
 import { isChunkLoopOpen } from "../../engine/engine-internals";
 import { SpawnErrorCodes } from "../../errors.generated";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { ANONYMOUS, PREFAB_INIT, type AnyPrefab } from "./define-prefab";
 import { warnFlatZ } from "./flat-z-warning";
-import { detachRow, openRow, writeRow, writtenRow, type RunRows } from "./prefab-rows";
+import {
+  detachRow,
+  listedBefore,
+  openRow,
+  writeRow,
+  writtenRow,
+  type RunRows,
+} from "./prefab-rows";
 import { writeSpawnPose, type PoseEngine, type SpawnPose } from "./spawn-pose";
 import { pose3DWriter } from "./spawn-pose-3d";
 
@@ -259,9 +267,14 @@ export function spawnPrefabEntity(
     // `createEntity` fires `entity:spawn`: a hook that spawns runs at the next depth.
     const entityId = engine.createEntity();
     try {
+      // Asked after `createEntity`: its hook may have added a component of the prefab.
+      const rowless = rowlessEntities(engine, entityId);
       for (let i = 0; i < prefab.components.length; i++) {
         const entry = uncheckedAt(prefab.components, i);
-        engine.addComponent(entityId, entry.def, rowFor(engine, run, entry));
+        const row = rowFor(engine, run, entry);
+        if (rowless !== undefined && !listedBefore(prefab.components, i)) {
+          rowless.addNewComponent(entityId, entry.def, row);
+        } else engine.addComponent(entityId, entry.def, row);
       }
       writeSpawnPose(engine, entityId, run, false, place);
       // `set.at3d` takes the `z` of the place: only a 2D node drops it.
