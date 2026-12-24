@@ -30,6 +30,7 @@ const SEVEN = [
   { id: "#gwen/scene", target: "@gwenjs/core/scene" },
   { id: "#gwen/tween", target: "@gwenjs/core/tween" },
   { id: "#gwen/zone", target: "@gwenjs/core/zone" },
+  { id: "#gwen/store", target: "@gwenjs/core/store" },
 ] as const;
 
 describe("engine entry table", () => {
@@ -38,7 +39,7 @@ describe("engine entry table", () => {
     const keys = readExportKeys();
     expect(canonical.ENGINE_ENTRIES).toEqual(SEVEN);
     expect(canonical.engineEntriesAgree(SEVEN, keys)).toBe(true);
-    expect(canonical.engineEntriesAgree(SEVEN.slice(0, 6), keys)).toBe(false);
+    expect(canonical.engineEntriesAgree(SEVEN.slice(0, 7), keys)).toBe(false);
     expect(
       canonical.engineEntriesAgree(
         [...SEVEN, { id: "#gwen/missing", target: "@gwenjs/core/missing" }],
@@ -49,16 +50,25 @@ describe("engine entry table", () => {
     expect(canonical.engineEntriesAgree([], keys)).toBe(false);
   });
 
-  it("engine entry table holds seven rows ending with #gwen/zone", () => {
-    expect(canonical.ENGINE_ENTRIES).toHaveLength(7);
+  it("engine entry table holds eight rows ending with #gwen/store", () => {
+    expect(canonical.ENGINE_ENTRIES).toHaveLength(8);
     expect(canonical.ENGINE_ENTRIES.at(-1)).toEqual({
-      id: "#gwen/zone",
-      target: "@gwenjs/core/zone",
+      id: "#gwen/store",
+      target: "@gwenjs/core/store",
     });
   });
 
   it("ignores the bootstrap and hmr core keys", () => {
-    const keys = [".", "./bridge", "./system", "./actor", "./scene", "./tween", "./zone"];
+    const keys = [
+      ".",
+      "./bridge",
+      "./system",
+      "./actor",
+      "./scene",
+      "./tween",
+      "./zone",
+      "./store",
+    ];
     expect(canonical.engineEntriesAgree(SEVEN, [...keys, "./bootstrap", "./hmr"])).toBe(true);
   });
 
@@ -81,6 +91,7 @@ describe("engine entry table", () => {
       "./scene",
       "./tween",
       "./zone",
+      "./store",
       ...excluded,
     ];
     expect(canonical.engineEntriesAgree(SEVEN, keys)).toBe(true);
