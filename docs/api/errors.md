@@ -644,6 +644,10 @@ Cause. The slot already has a rigid body. Fix. Remove it before adding another.
 
 Cause. Body kind is not 0, 1, or 2. Fix. Use fixed, dynamic, or kinematic.
 
+### PHYSICS3D:INVALID_BODY_RECORD {#physics3d-invalid-body-record}
+
+Cause. A record of a body build buffer was refused. The message gives the index of the body record and the reason. Fix. Correct that record, then check the buffer again.
+
 ### PHYSICS3D:BUFFER_LENGTH_MISMATCH {#physics3d-buffer-length-mismatch}
 
 Cause. Parallel slices of a bulk call differ in length. Fix. Pass equal-length buffers.

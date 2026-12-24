@@ -159,7 +159,7 @@ fn buffer_reuse() -> Outcome {
     let mut broken = body(0);
     broken[BODY_KIND] = 3;
     let (elsewhere, _) = write(&mut other, &[broken]);
-    assert_eq!(elsewhere != address, true);
+    assert_ne!(elsewhere, address);
     assert_eq!(link.check_bodies(SIZE), Ok(()));
     assert_eq!(
         other.check_bodies(SIZE),
@@ -180,8 +180,8 @@ fn no_world_and_no_words() -> Outcome {
     assert_eq!(check(&mut link, std::slice::from_ref(&good)), Ok(()));
     // No body was added: the slot is free.
     let (mut nodes, entities) = (TransformSystem3D::new(), EntityManager::new(8));
-    let added = link.add_body(0, 0.0, 0.0, 0.0, 1, 0.0, 0.0, 0.0, &mut nodes, &entities)?;
-    assert_eq!(added, true);
+    let added = link.add_body(0, 0.0, 0.0, 0.0, 1, 0.0, 0.0, 0.0, &mut nodes, &entities);
+    assert_eq!(added, Ok(true));
     assert_eq!(check(&mut link, &[good]), refused(0, Reject::SlotTaken));
     Ok(())
 }

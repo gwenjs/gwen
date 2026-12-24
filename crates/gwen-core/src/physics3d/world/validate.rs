@@ -1,4 +1,5 @@
 use super::*;
+use crate::physics3d::error::BodyRecordReject;
 
 /// Refuse a joint value that is NaN or infinite.
 pub(super) fn check_joint_values(values: &[f32]) -> Result<(), Physics3DError> {
@@ -78,6 +79,18 @@ pub(super) fn check_cc_skin_width(value: f32) -> Result<(), Physics3DError> {
     }
     if value < 0.0 {
         return Err(invalid_collider(InvalidColliderReason::Negative));
+    }
+    Ok(())
+}
+
+/// Refuse the rotation `[x, y, z, w]` of a build record that cannot be normalized.
+pub(super) fn check_rotation(rotation: [f32; 4]) -> Result<(), BodyRecordReject> {
+    if !rotation.iter().all(|v| v.is_finite()) {
+        return Err(BodyRecordReject::Value(InvalidColliderReason::NonFinite));
+    }
+    let squared: f32 = rotation.iter().map(|v| v * v).sum();
+    if squared == 0.0 || squared.is_infinite() {
+        return Err(BodyRecordReject::RotationWithoutLength);
     }
     Ok(())
 }

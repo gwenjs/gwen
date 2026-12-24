@@ -63,6 +63,25 @@ pub enum InvalidColliderReason {
     /// A coordinate, offset, height or size is larger in magnitude than
     /// [`MAX_COLLIDER_MAGNITUDE`](crate::physics3d::world::MAX_COLLIDER_MAGNITUDE).
     TooLarge,
+    /// The shape kind of a build record is not 0 (box), 1 (ball), or 2 (capsule).
+    UnknownShapeKind,
+}
+
+/// Why a body record of a build buffer is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BodyRecordReject {
+    /// The body kind is not 0 (fixed), 1 (dynamic) or 2 (kinematic).
+    UnknownBodyKind,
+    /// A value or a shape kind, refused as a collider export refuses it.
+    Value(InvalidColliderReason),
+    /// The squared length of the posed rotation is 0 or infinite.
+    RotationWithoutLength,
+    /// The slot already has a body.
+    SlotTaken,
+    /// An earlier record of the buffer has the same slot.
+    SlotRepeated,
+    /// The buffer ends inside the record.
+    Cut,
 }
 
 /// Why a joint export refuses a numeric parameter before it reaches Rapier.
@@ -208,6 +227,13 @@ pub enum Physics3DError {
         /// The refused delta, in seconds.
         delta: f32,
     },
+    /// A build buffer was refused: the index of the bad body record, from 0, and why.
+    InvalidBodyRecord {
+        /// Index of the body record.
+        index: u32,
+        /// Which check refused it.
+        reason: BodyRecordReject,
+    },
     /// A physics3d bulk export is forwarding a core bulk failure.
     Core(CoreError),
 }
@@ -239,6 +265,7 @@ impl Physics3DError {
             Self::InvalidJoint { .. } => "PHYSICS3D:INVALID_JOINT",
             Self::InvalidQuery { .. } => "PHYSICS3D:INVALID_QUERY",
             Self::InvalidStepDelta { .. } => "PHYSICS3D:INVALID_STEP_DELTA",
+            Self::InvalidBodyRecord { .. } => "PHYSICS3D:INVALID_BODY_RECORD",
             Self::Core(inner) => inner.code(),
         }
     }
@@ -357,6 +384,9 @@ impl fmt::Display for Physics3DError {
                 InvalidColliderReason::TooLarge => {
                     write!(f, "collider refused: a value is larger than the accepted magnitude")
                 }
+                InvalidColliderReason::UnknownShapeKind => {
+                    write!(f, "collider refused: the shape kind is outside 0, 1, and 2")
+                }
             },
             Self::InvalidJoint { reason } => match reason {
                 InvalidJointReason::NonFinite => {
@@ -371,6 +401,21 @@ impl fmt::Display for Physics3DError {
                 f,
                 "physics3d step delta is {delta}; it must be finite and within 0..=1"
             ),
+            Self::InvalidBodyRecord { index, reason } => {
+                let collider;
+                let text = match *reason {
+                    BodyRecordReject::UnknownBodyKind => "the body kind is outside 0, 1, and 2",
+                    BodyRecordReject::RotationWithoutLength => "the rotation has no length",
+                    BodyRecordReject::SlotTaken => "the slot already has a body",
+                    BodyRecordReject::SlotRepeated => "the slot is twice in the buffer",
+                    BodyRecordReject::Cut => "the record is cut by the end of the buffer",
+                    BodyRecordReject::Value(reason) => {
+                        collider = Self::InvalidCollider { reason }.to_string();
+                        collider.strip_prefix("collider refused: ").unwrap_or(&collider)
+                    }
+                };
+                write!(f, "body record {index}: {text}")
+            }
             Self::Core(inner) => write!(f, "{inner}"),
         }
     }

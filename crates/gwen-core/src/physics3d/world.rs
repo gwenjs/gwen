@@ -47,6 +47,7 @@ use crate::physics_common::quality::{solver_config, QualityPreset, SolverConfig}
 
 mod batch;
 mod bodies;
+mod build;
 mod character;
 mod colliders;
 mod forces;

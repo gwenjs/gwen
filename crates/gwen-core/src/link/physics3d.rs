@@ -1,5 +1,7 @@
 //! The 3D physics state of one engine.
 
+mod build;
+
 use crate::ecs::entity::{EntityId, EntityManager};
 use crate::ecs::error::CoreError;
 use crate::physics3d::pathfinding::NavState3D;
@@ -12,6 +14,8 @@ pub struct Physics3DLink {
     pub(crate) world: Option<PhysicsWorld3D>,
     /// Grid and path buffer. Present exactly when `world` is.
     nav: Option<NavState3D>,
+    /// The build buffer, at the length last reserved.
+    body_words: Vec<u32>,
 }
 
 impl Physics3DLink {
@@ -20,6 +24,7 @@ impl Physics3DLink {
         Self {
             world: None,
             nav: None,
+            body_words: Vec::new(),
         }
     }
 

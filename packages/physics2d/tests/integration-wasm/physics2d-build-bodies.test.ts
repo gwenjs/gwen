@@ -261,7 +261,7 @@ describe("physics2d build of bodies through the real WASM", () => {
   it("layouts match", () => {
     expect(PHYSICS2D_WASM_EXPORTS).toEqual(expect.arrayContaining(BUILD_EXPORTS));
     const rust = new URL(
-      "../../../../crates/gwen-core/src/physics2d/body_record.rs",
+      "../../../../crates/gwen-core/src/physics_common/body_record.rs",
       import.meta.url,
     );
     const source = existsSync(rust) ? readFileSync(rust, "utf8") : "";
