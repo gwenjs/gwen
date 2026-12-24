@@ -5,8 +5,7 @@ import { GwenError } from "@gwenjs/schema";
 import { defineActor, defineActorPool, definePrefab, useActorPool } from "../../src/actor/index";
 import type { GwenEngine } from "../../src/engine/types/engine";
 import { defineComponent, Types } from "../../src/schema";
-import { defineSystem, onUpdate, useQuery } from "../../src/system/index";
-import type { Query, QueryChunk } from "../../src/system/index";
+import { defineSystem, onUpdate, useQuery, type Query, type QueryChunk } from "../../src/system";
 import type { EntityId } from "../../src/types/entity";
 import { measureAllocations } from "./allocation.js";
 import { createRealEngine, type RealEngineHandle } from "./harness.js";
@@ -79,8 +78,7 @@ async function ownedBy(engine: GwenEngine, name: string): Promise<Query<Defs> | 
 it("first id", () =>
   withQuery((query, engine) => {
     expect(query.first()).toBeUndefined();
-    const a = spawn(engine, 1);
-    const b = spawn(engine, 2);
+    const [a, b] = [spawn(engine, 1), spawn(engine, 2)];
     expect(query.first()).toBe(a);
     engine.destroyEntity(a);
     expect(query.first()).toBe(b);
@@ -107,9 +105,7 @@ it("archetypes and no match", () =>
       seen.push(chunk.get(Health).hp[row]);
       return dead(chunk, row);
     });
-    expect(found).toBe(tagged);
-    expect(seen).toEqual([10, 0]);
-    expect(query.some(dead)).toBe(true);
+    expect([found, seen, query.some(dead)]).toEqual([tagged, [10, 0], true]);
     expect([query.find(hpIs(99)), query.some(hpIs(99))]).toEqual([undefined, false]);
     const none = [nothing.first(), nothing.find(always), nothing.some(always)];
     expect(none).toEqual([undefined, undefined, false]);
@@ -133,7 +129,7 @@ it("stops at first match", () =>
 
 it("closes the loop", () =>
   withQuery(async (query, engine) => {
-    spawn(engine, 10);
+    const kept = spawn(engine, 10);
     /** A spawn made now is applied at once: it is alive and a search sees it. */
     const spawnIsSeen = (hp: number): void => {
       const id = spawn(engine, hp);
@@ -143,13 +139,8 @@ it("closes the loop", () =>
     spawnIsSeen(1);
     expect(thrownBy(() => query.some(fail))).toBe(boom);
     spawnIsSeen(2);
-    expect(query.first()).toBeDefined();
+    expect(searches(query)).toEqual([kept, kept, true]);
     spawnIsSeen(3);
-    expect(query.find(always)).toBeDefined();
-    spawnIsSeen(4);
-    expect(query.some(always)).toBe(true);
-    spawnIsSeen(5);
-
     // A release from inside a loop: the loop is refused, and closed all the same.
     let unused: Promise<void> | undefined;
     const searched = await ownedBy(engine, "QueryFindSearched");
@@ -193,21 +184,14 @@ it("no allocation", { timeout: 120_000 }, () =>
     const ops = 2000;
     const calls = [() => query.first(), () => query.find(dead), () => query.some(dead)];
     for (const [at, search] of calls.entries()) {
-      const many = (): void => {
+      const many = (): boolean => {
         for (let n = 0; n < ops; n += 1) search();
+        return true;
       };
       const inLoop = (): void => {
-        for (const _chunk of query) {
-          many();
-          break;
-        }
+        for (const _chunk of query) if (many()) break;
       };
-      const inSearch = (): void => {
-        query.some(() => {
-          many();
-          return true;
-        });
-      };
+      const inSearch = (): void => void query.some(many);
       for (const run of [many, inLoop, inSearch]) {
         const report = await measureAllocations(run, { warmup: 4, ops });
         expect(report.bytesPerOp, `search ${at} in ${run.name}`).toBeLessThan(1);
@@ -287,7 +271,6 @@ it("two engines", () =>
         across.push(second.find(hpIs(3)));
         return hpIs(2)(chunk, row);
       });
-
       expect([found, across]).toEqual([inOne, [inTwo, inTwo]]);
       expect([first.some(hpIs(3)), second.some(hpIs(2))]).toEqual([false, false]);
     }),

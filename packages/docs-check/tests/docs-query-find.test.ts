@@ -16,7 +16,6 @@ function section(file: string, title: string): string {
 }
 
 const missing = (text: string, phrases: string[]) => phrases.filter((one) => !text.includes(one));
-/** What one language lacks, and its run example. */
 function lacks(dir: string, find: string, summary: string, entry: string) {
   const guide = `${dir}/essentials/systems.md`;
   const example = /```ts run\n([\s\S]*?)\n```/.exec(section(guide, find))?.[1] ?? "";
@@ -27,7 +26,6 @@ function lacks(dir: string, find: string, summary: string, entry: string) {
     api: missing(section(`${dir}/api/core.md`, entry), NAMES),
   };
 }
-
 it("docs teach find", () => {
   const en = lacks("docs", "## Find one entity", "## API Summary", "#### useQuery(components)");
   const titles = ["## Trouver une entité", "## Résumé de l'API"] as const;
