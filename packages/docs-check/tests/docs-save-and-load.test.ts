@@ -44,4 +44,14 @@ describe("save and load page", () => {
       expect([file, /automati|\.load\(/i.test(page)]).toEqual([file, false]);
     }
   });
+
+  it("useSave names what it throws in @throws tags", () => {
+    const source = textOf("packages/core/src/scene/store/save.ts");
+    const at = source.indexOf("export function useSave(");
+    const doc = source.slice(source.lastIndexOf("/**", at), at).replace(/\n\s*\*/g, "");
+    expect(doc).toMatch(
+      /@throws \{GwenContextError\} `CORE:OUTSIDE_ENGINE_CONTEXT`[^@]*`CORE:OUTSIDE_SCENE_CONTEXT`/,
+    );
+    expect(doc).toMatch(/@throws \{GwenError\} `CORE:INVALID_CONFIG`/);
+  });
 });
