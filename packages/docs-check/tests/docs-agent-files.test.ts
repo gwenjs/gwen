@@ -97,7 +97,7 @@ describe("agent-facing files name real exports", () => {
       "| `ghostA` `ghostB` | `@gwenjs/core/nowhere` |",
       "| `ghostC` | `@gwenjs/nowhere` |",
       "| `defineScene` … (`ghostD` is skipped) | `@gwenjs/core/scene` |",
-      "| `useShape` … | `@gwenjs/physics2d` |",
+      "| `useStaticBody` … | `@gwenjs/physics2d` |",
       "",
     ].join("\n");
     expect(missingNames(subpathSection(read("CLAUDE.md")) + inline)).toEqual([
