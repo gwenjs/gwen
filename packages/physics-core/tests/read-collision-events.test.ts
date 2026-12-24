@@ -100,6 +100,26 @@ describe("readCollisionEvents", () => {
     });
   });
 
+  it("reads the removed side bits", () => {
+    const view = buffer(60);
+    write20(view, 0, 11, 22, 7, 8, 2);
+    write20(view, 1, 33, 44, 9, 10, 4);
+    write20(view, 2, 55, 66, 9, 10, 7);
+    const pool = [blank(), blank(), blank()];
+    api.readCollisionEvents(view, 3, pool, LAYOUT_20);
+    const bits = pool.map((e) => [e.started, e.aRemoved, e.bRemoved]);
+    expect(bits).toEqual([
+      [false, true, undefined],
+      [false, undefined, true],
+      [true, true, true],
+    ]);
+    // The same pool entry reused for a row with no bit carries none.
+    write20(view, 0, 11, 22, 7, 8, 1);
+    api.readCollisionEvents(view, 1, pool, LAYOUT_20);
+    const plain = { slotA: 11, slotB: 22, aColliderId: 7, bColliderId: 8, started: true };
+    expect(pool[0]).toEqual(plain);
+  });
+
   it("0xffff means absent", () => {
     expect(typeof api.readCollisionEvents).toBe("function");
     const narrow = buffer(16);
