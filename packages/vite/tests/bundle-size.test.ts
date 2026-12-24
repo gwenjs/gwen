@@ -559,26 +559,32 @@ describe("bundle-size", () => {
   }, 120_000);
 
   it("lookup unused", async () => {
+    // The same actor game, built with and without its `useActorLookup` call.
+    const textOf = async (plugins: Plugin[]): Promise<string> => {
+      const out = path.join(tmp, `actor-lookup-app-${plugins.length}`);
+      const built = build({
+        root: path.join(repoRoot, "packages/vite/tests/fixtures/actor-lookup-app"),
+        configFile: false,
+        plugins: [...plugins, ...gwen()],
+        logLevel: "silent",
+        mode: "production",
+        build: { outDir: out, emptyOutDir: true, minify: true },
+      });
+      await expect(built).resolves.toBeDefined();
+      const chunks = walk(out).filter((file) => file.endsWith(".js"));
+      return chunks.map((file) => fs.readFileSync(path.join(out, file), "utf8")).join("\n");
+    };
+    const noCall: Plugin = {
+      name: "test:no-lookup",
+      enforce: "pre",
+      transform(code, id) {
+        if (!id.endsWith("actor-lookup-app/src/scenes/main.ts")) return undefined;
+        return code.replace(", useActorLookup }", " }").replace("useActorLookup(Enemy)", "Enemy");
+      },
+    };
     // `useActorLookup` is the composable its context error names: a minifier keeps the string.
-    const markers = ["useActorLookup"];
-    const light = await distOf("light");
-    expectMarkers(light.text, markers, false);
-    // The control: a build that calls it carries it.
-    const out = path.join(tmp, "actor-lookup-app");
-    const built = build({
-      root: path.join(repoRoot, "packages/vite/tests/fixtures/actor-lookup-app"),
-      configFile: false,
-      plugins: gwen(),
-      logLevel: "silent",
-      mode: "production",
-      build: { outDir: out, emptyOutDir: true, minify: true },
-    });
-    await expect(built).resolves.toBeDefined();
-    const chunks = walk(out).filter((file) => file.endsWith(".js"));
-    const lookupText = chunks
-      .map((file) => fs.readFileSync(path.join(out, file), "utf8"))
-      .join("\n");
-    expectMarkers(lookupText, markers, true);
+    expectMarkers(await textOf([noCall]), ["useActorLookup"], false);
+    expectMarkers(await textOf([]), ["useActorLookup"], true);
   }, 120_000);
 
   it("save code", async () => {
