@@ -64,21 +64,29 @@ function textOf(precondition: Hint["precondition"], chunk: string): { what: stri
   }
   return {
     what: "is not a form the hoist reads in a row loop",
-    fix: `read it before the loop or move it into a function that the loop calls, ${optOut}`,
+    fix:
+      "write the loop without it (for example, read a value before the loop, or move the work into " +
+      `a function that the loop calls), ${optOut}`,
   };
 }
 
-/** Warns at the `for`, with the first line of the refused construct. Silent in production. */
+/** The refused construct on one line, without its semicolon, cut to 60 characters. */
+function quoteOf(code: string, at: Hint["at"]): string {
+  const lines = code.slice(at.start, at.end).split("\n");
+  const line = lines.map((part) => part.trim()).join(" ");
+  const source = line.endsWith(";") ? line.slice(0, -1) : line;
+  return source.length > 60 ? `${source.slice(0, 57)}...` : source;
+}
+
+/** Warns at the `for`, with the source of the refused construct. Silent in production. */
 export function warnRow(ctx: TransformContext, { loop, chunk, precondition, at }: Hint): void {
   if (process.env["NODE_ENV"] === "production") return;
-  const first = (ctx.code.slice(at.start, at.end).split("\n")[0] ?? "").trim();
-  const source = first.endsWith("{") || first.endsWith(";") ? first.slice(0, -1).trim() : first;
   const line = lineColumn(ctx.code, at.start).line;
   const { what, fix } = textOf(precondition, chunk);
   ctx.warn(
     ViteErrorCodes.CHUNK_LOOP_NOT_HOISTED,
     loop,
-    `The row loop reads ${chunk}.get() on every row: line ${line}, "${source}" ${what}.`,
+    `The row loop reads ${chunk}.get() on every row: line ${line}, "${quoteOf(ctx.code, at)}" ${what}.`,
     { hint: fix },
   );
 }
