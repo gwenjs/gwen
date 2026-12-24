@@ -13,6 +13,8 @@ export const PHYSICS3D_WASM_EXPORTS = [
   "physics3d_set_event_coalescing",
   "physics3d_set_body_solver_iterations",
   "physics3d_add_body",
+  "physics3d_reserve_body_buffer",
+  "physics3d_build_bodies",
   "physics3d_remove_body",
   "physics3d_has_body",
   "physics3d_get_body_state",

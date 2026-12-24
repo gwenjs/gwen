@@ -570,6 +570,17 @@ export interface Physics3DWasmBridge {
    */
   physics3d_apply_impulse(entity_index: number, ix: number, iy: number, iz: number): boolean;
   /**
+   * Build the bodies and colliders written in the first `words` words of the build buffer.
+   *
+   * A `mass` above 0 is the total mass of a dynamic body in kg, whatever its colliders;
+   * with `0`, the density of each collider decides. All bodies are built, or none.
+   * The build writes nothing back in the buffer: 3D calls take the entity slot.
+   *
+   * `WorldNotInitialized` when `physics3d_init` has not run.
+   * `InvalidBodyRecord` for the first bad record.
+   */
+  physics3d_build_bodies(words: number): void;
+  /**
    * Bulk-spawn N static box bodies in one call.
    *
    * Entity indices must be pre-allocated by the TypeScript caller via
@@ -1151,6 +1162,15 @@ export interface Physics3DWasmBridge {
    * `JointNotFound` (`PHYSICS3D:JOINT_NOT_FOUND`) when no joint is registered for `id`.
    */
   physics3d_remove_joint(id: number): boolean;
+  /**
+   * Make the build buffer of this engine `words` 32 bit words long and return its address.
+   *
+   * A size already reserved keeps the address. `0` when the room cannot be made; the old
+   * buffer is kept. Take a new view of the memory after this call: it may have grown.
+   *
+   * Cannot fail: it returns `0` and keeps the old buffer when the room cannot be made.
+   */
+  physics3d_reserve_body_buffer(words: number): number;
   /**
    * Set the angular velocity of a 3D body.
    *
