@@ -373,6 +373,21 @@ export interface Physics2DWasmBridge {
    */
   physics_set_collider_sensor(slot: number, collider_id: number, is_sensor: boolean): void;
   /**
+   * Give the first collider `collider_id` of `slot` a new shape. `kind` `0` is a box of half
+   * width `a` and half height `b`, `1` a ball of radius `a` (`b` is not read), `2` a capsule of
+   * radius `a` and half height `b`.
+   *
+   * `WorldNotInitialized`, then `InvalidCollider` (another kind, or a size that is not finite,
+   * is negative or is past `MAX_WORLD_EXTENT`), then `BodyNotFound` or `ColliderNotFound`.
+   */
+  physics_set_collider_shape(
+    slot: number,
+    collider_id: number,
+    kind: number,
+    a: number,
+    b: number,
+  ): void;
+  /**
    * ABI shim. Does nothing; `_enabled` is ignored.
    * Cannot fail: the body ignores the argument.
    */

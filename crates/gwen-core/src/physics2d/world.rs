@@ -18,6 +18,7 @@ use std::sync::{Mutex, PoisonError};
 
 mod bodies;
 mod collider_setters;
+mod collider_shape;
 mod colliders;
 mod queries;
 mod step;
@@ -112,6 +113,8 @@ pub struct PhysicsWorld {
     disabled_slots: Vec<u32>,
     /// Slots whose enabled body a dormant entity froze. A wake enables only these.
     dormant_slots: FxHashSet<u32>,
+    /// A collider changed shape: the next step drops every contact point before it computes them.
+    stale_contacts: bool,
 }
 
 struct OneWayHooks<'a> {
@@ -166,6 +169,7 @@ impl PhysicsWorld {
             length_unit,
             disabled_slots: Vec::with_capacity(DISABLED_SLOT_CAPACITY),
             dormant_slots: FxHashSet::default(),
+            stale_contacts: false,
         };
         world.integration_params.length_unit = length_unit;
         world.set_quality_preset(QualityPreset::Medium);

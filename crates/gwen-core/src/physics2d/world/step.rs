@@ -151,6 +151,7 @@ impl PhysicsWorld {
                 &collector,
             );
         }
+        self.restore_query_dispatcher();
         self.record_rapier_quarantine();
         if self.disabled_slots.len() > recorded {
             sort_disabled_pairs_by_slot(&mut self.disabled_slots, recorded);
