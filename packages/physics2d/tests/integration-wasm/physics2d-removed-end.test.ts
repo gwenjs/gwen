@@ -161,7 +161,7 @@ describe("the end of contact of a removed 2D body", () => {
   });
 
   it("a solid contact ends once", async () => {
-    for (const removed of ["first", "second", "collider"] as const) {
+    for (const removed of ["first", "second", "collider", "live"] as const) {
       // The box rests on the floor under gravity: one stable contact.
       const w = await openWorld(10);
       const floor = w.box(0, "fixed", 1);
@@ -179,7 +179,8 @@ describe("the end of contact of a removed 2D body", () => {
         const wasm = w.handle.bridge.engine();
         if (!isPhysics2d(wasm)) throw new Error("expected the physics2d bridge");
         wasm.physics_remove_collider(entityIndex(id), SOLID);
-      } else if (gone !== undefined) w.engine.destroyEntity(gone);
+      } else if (removed === "live") for (const e of [floor, id]) w.physics.removeBody(e);
+      else if (gone !== undefined) w.engine.destroyEntity(gone);
       await w.advance(3);
       expect([w.ends, survivorEnds]).toEqual([[pair(floor, id)], 1]);
     }
@@ -251,7 +252,7 @@ describe("the end of contact of a removed 2D body", () => {
       w.engine.destroyEntity(sensorId);
       if (both) w.engine.destroyEntity(id);
       await w.advance(3);
-      expect(w.ends).toEqual([pair(sensorId, id)]);
+      expect(w.ends).toEqual(both ? [] : [pair(sensorId, id)]);
       expect([calls, w.exits, w.errors]).toEqual([1, [], []]);
       expect(w.solidExits).toEqual(both ? [] : [id]);
     }
