@@ -100,4 +100,30 @@ describe("time and pause page", () => {
     expect(fences).toHaveLength(1);
     expect(checkFences(fences)).toEqual([]);
   });
+
+  it("steps in order EN FR", () => {
+    const pages = [
+      {
+        file: PAGE,
+        heading: "## Steps in order",
+        says: ["stands still", "`reset()` stops", "`play()` restarts"],
+      },
+      {
+        file: "docs/fr/essentials/time-and-pause.md",
+        heading: "## Des étapes dans l'ordre",
+        says: ["reste immobile", "`reset()` arrête", "`play()` relance"],
+      },
+    ];
+    for (const { file, heading, says } of pages) {
+      const text = readFileSync(path.join(repoRoot, file), "utf8");
+      const section = text.split(`\n${heading}\n`)[1]?.split("\n## ")[0] ?? "";
+      expect([file, says.filter((words) => !section.includes(words))]).toEqual([file, []]);
+      const fences = extractFences(section, file).filter((fence) => fence.tag === "check");
+      expect([file, fences.length]).toEqual([file, 1]);
+      expect(checkFences(fences)).toEqual([]);
+      for (const part of ["() => fire(3)", "{ wait: ", "{ repeat: true }"]) {
+        expect(fences[0]?.code).toContain(part);
+      }
+    }
+  });
 });

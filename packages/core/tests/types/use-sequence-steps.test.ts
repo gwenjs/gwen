@@ -12,14 +12,20 @@ const lines = [
   "useSequence([{ delay: 1 }]);",
   "useSequence([fire]);",
 ];
-function refusedLines(): number[] {
+const optionLines = [
+  'import { useSequence } from "../../src/tween/index.js";',
+  "useSequence([], { repeat: true });",
+  "useSequence([], { repeat: 1 });",
+  "useSequence([], { loop: true });",
+];
+function refusedLines(snippet: string[]): number[] {
   const parsed = ts.getParsedCommandLineOfConfigFile(
     `${packageDir}/tsconfig.json`,
     { noEmit: true, composite: false, rootDir: ts.sys.resolvePath(`${packageDir}/../..`) },
     { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} },
   );
   if (parsed === undefined) throw new Error("no tsconfig");
-  const text = lines.join("\n");
+  const text = snippet.join("\n");
   const host = ts.createCompilerHost(parsed.options, true);
   const { fileExists, readFile } = host;
   host.fileExists = (path) => path === file || fileExists(path);
@@ -35,6 +41,10 @@ function refusedLines(): number[] {
 
 describe("useSequence, compiled against the core sources", () => {
   it("step shapes", () => {
-    expect(refusedLines()).toEqual([4, 5]);
+    expect(refusedLines(lines)).toEqual([4, 5]);
+  }, 120_000);
+
+  it("repeat option", () => {
+    expect(refusedLines(optionLines)).toEqual([3, 4]);
   }, 120_000);
 });
