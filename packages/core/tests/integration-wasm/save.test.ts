@@ -109,6 +109,41 @@ describe("useSave", () => {
     expect([...storage.texts.keys()]).toEqual(["main"]);
   });
 
+  it("the default storage is used until the game gives its own", async () => {
+    const { Run, open } = await kit();
+    const [fallback, own] = [memoryStorage(), memoryStorage()];
+    const { engine, read, save } = await open();
+    engine.provide("saveStorage:default", fallback);
+    const outcome = await save.write().then(
+      () => "written",
+      (error: unknown) => String(error),
+    );
+    expect(outcome).toBe("written");
+    expect(saved(fallback.texts)).toMatchObject({ stores: { run: { score: 0 } } });
+    expect(await save.exists()).toBe(true);
+
+    // The game's storage comes later: every method goes to it from then on.
+    engine.provide("saveStorage", own);
+    expect(await save.exists()).toBe(false);
+    read(Run).score = 5;
+    await save.write();
+    read(Run).score = 9;
+    expect(await save.load()).toStrictEqual({ ok: true });
+    expect(read(Run).score).toBe(5);
+    await save.clear();
+    expect([own.texts.size, fallback.texts.size]).toEqual([0, 1]);
+
+    // With neither, each method names the service a game gives.
+    const bare = await open();
+    const calls = [bare.save.write(), bare.save.load(), bare.save.exists(), bare.save.clear()];
+    for (const call of calls) {
+      const error = await scenes.rejectionOf<unknown>(call);
+      if (!(error instanceof GwenError)) return expect.fail("no GwenError");
+      expect(error.code).toBe("CORE:PLUGIN_NOT_FOUND");
+      expect(error.message).toContain('No plugin provides service "saveStorage".');
+    }
+  });
+
   it("two engines", async () => {
     const { Run, open } = await kit();
     const [left, right] = [memoryStorage(), memoryStorage()];

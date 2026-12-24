@@ -13,7 +13,7 @@ import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { parseSync } from "oxc-parser";
-import { createLogger, type InlineConfig } from "vite";
+import { createLogger, type InlineConfig, type Plugin } from "vite";
 import { build } from "./isolated-server.js";
 import { afterAll, describe, expect, it } from "vitest";
 import { gwen } from "../src/index.js";
@@ -584,6 +584,47 @@ describe("bundle-size", () => {
     // The control: a build that calls `useSave` carries it.
     expectMarkers(await textOf("save-app"), markers, true);
   }, 120_000);
+
+  it("only a game that calls useSave holds IndexedDB code", async () => {
+    // The database name of `indexedDbStorage`, and the platform global it opens it with.
+    const markers = ["gwen:save", "indexedDB"];
+    const textOf = async (
+      fixture: "store-app" | "save-app" | "save-game-app",
+      plugins: Plugin[] = [],
+    ): Promise<string> => {
+      const out = path.join(tmp, `indexed-db-${fixture}-${plugins.length}`);
+      await build({
+        root: path.join(repoRoot, "packages/vite/tests/fixtures", fixture),
+        configFile: false,
+        plugins: [...plugins, ...gwen()],
+        logLevel: "silent",
+        mode: "production",
+        build: { outDir: out, emptyOutDir: true, minify: true },
+      });
+      return walk(out)
+        .filter((file) => file.endsWith(".js"))
+        .map((file) => fs.readFileSync(path.join(out, file), "utf8"))
+        .join("\n");
+    };
+    // `useSave` imported from `@gwenjs/core/store`, then auto-imported.
+    expectMarkers(await textOf("save-app"), markers, true);
+    expectMarkers(await textOf("save-game-app"), markers, true);
+    // Imported from `#gwen/store`, the id of a plugin: the scene is rewritten before the scan.
+    let rewritten = 0;
+    const fromEngineId: Plugin = {
+      name: "test:use-save-from-gwen",
+      enforce: "pre",
+      transform(code, id) {
+        if (!id.endsWith("save-game-app/src/scenes/main.ts")) return undefined;
+        rewritten += 1;
+        return `import { useSave } from "#gwen/store";\n${code}`;
+      },
+    };
+    expectMarkers(await textOf("save-game-app", [fromEngineId]), markers, true);
+    expect(rewritten).toBeGreaterThan(0);
+    // The control: a store game with no `useSave`.
+    expectMarkers(await textOf("store-app"), markers, false);
+  }, 240_000);
 
   it("physics3d dist holds the BVH worker binary next to the core binary", async () => {
     const dist = await distOf("physics3d");
