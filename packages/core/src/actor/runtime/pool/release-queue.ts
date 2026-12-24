@@ -9,6 +9,8 @@ export const RELEASE_CANCELLED = createEntityId(0xffffffff, 0xffffffff);
 const FILL = 1;
 /** Flag of a slot with an id in the batch being drained. A cancel clears it. */
 const DRAIN = 2;
+/** Flag of a queued id that `useSelf()` asked. */
+const SELF = 4;
 
 /**
  * Deferred releases. Two id buffers swap on flush so a release() inside a
@@ -63,6 +65,13 @@ export class DeferredReleaseQueue {
     this._fill[this._fillCount] = id;
     this._fillCount += 1;
     return true;
+  }
+
+  /** `useSelf()` asked the id queued in the slot of `id`: {@link reset} hands it back. */
+  mark(id: EntityId): void {
+    const index = entityIndex(id);
+    const state = this._flags?.[index] ?? 0;
+    if (this._flags && (state & FILL) !== 0) this._flags[index] = state | SELF;
   }
 
   /** Drops the slot of `id` from both buffers: its life has ended. */
@@ -128,9 +137,14 @@ export class DeferredReleaseQueue {
     }
   }
 
-  reset(): void {
+  /** Empties the queue. Returns the marked ids still waiting for a flush. */
+  reset(): EntityId[] {
+    const marked = this._fill
+      .slice(0, this._fillCount)
+      .filter((id) => ((this._flags?.[entityIndex(id)] ?? 0) & SELF) !== 0);
     this._fillCount = 0;
     this._flags?.fill(0);
     this._pos?.fill(-1);
+    return marked;
   }
 }

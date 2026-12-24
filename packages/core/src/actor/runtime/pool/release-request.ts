@@ -41,14 +41,16 @@ export function createReleaseRequest(
     const self: SelfRelease = (id) => {
       if (installed !== self) return false;
       release(id);
+      queue.mark(id);
       return true;
     };
     installed = self;
   }
 
-  function remove(): void {
+  /** `end` takes each actor that asked to go back and still waits: no flush will come. */
+  function remove(end: (id: EntityId) => void): void {
     installed = undefined;
-    queue.reset();
+    for (const id of queue.reset()) end(id);
   }
 
   /** `spawnFromHandle` of a new slot. Cleared also when the spawn never reaches the actor. */
