@@ -166,15 +166,16 @@ const PlatformActor = defineActor(PlatformPrefab, () => {
   })
 })
 
-// Sol immobile
+// Rocher rond immobile
 const GroundActor = defineActor(GroundPrefab, () => {
   useStaticBody()
+  useSphereCollider({ radius: 64 })
 })
 ```
 
 ## Colliders
 
-`useSphereCollider` et `useCapsuleCollider` ajoutent leur forme à l'unique corps de l'acteur. Avec `useKinematicBody`, ce corps est cinématique. Sans composable de corps, c'est un corps statique. Plusieurs formes le partagent. `useBoxCollider` enregistre encore son propre corps fixe : dans un même acteur avec une sphère ou une capsule, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`, comme `useDynamicBody` et `useStaticBody`.
+`useSphereCollider` et `useCapsuleCollider` ajoutent leur forme à l'unique corps de l'acteur. Avec `useKinematicBody`, ce corps est cinématique. Avec `useStaticBody` ou sans composable de corps, c'est un corps statique. Plusieurs formes le partagent. `useBoxCollider` enregistre encore son propre corps fixe : dans un même acteur avec une sphère ou une capsule, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`, comme `useDynamicBody`.
 
 | Composable | Forme |
 |---|---|
@@ -355,7 +356,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 - `linearDamping?: number` — Amortissement de la vélocité linéaire (défaut: 0)
 - `angularDamping?: number` — Amortissement de la vélocité angulaire (défaut: 0)
 - `fixedRotation?: boolean` — Verrouiller la rotation (défaut: false)
-- `shape?` — `"ball"` ou une boîte. Les deux utilisent une demi-taille de `pixelsPerMeter / 2`, 25 unités monde à 50. `useDynamicBody` ne lit pas `useShape`
+- `shape?` — `"ball"` ou une boîte. Les deux utilisent une demi-taille de `pixelsPerMeter / 2`, 25 unités monde à 50
 - `layer?`, `mask?` — Copiés sur cette boîte ou cette balle
 
 **Options du corps cinématique :**
@@ -363,7 +364,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 - `initialRotation?` — Angle de départ
 - `fixedRotation?` — Verrouiller la rotation
 
-**Options du corps statique :** `shape?` (`"box"` ou `"ball"`), `layer?`, `mask?`, `isSensor?`. `useStaticBody` lit `w`, `h` et `radius` de `useShape` quand ce composant est présent.
+**Options du corps statique :** `layer?`, `mask?`, la valeur par défaut de chaque sphère et capsule du corps. Une valeur posée sur une forme l'emporte. Le corps n'a pas de forme à lui. Avec `useBoxCollider` ou `useDynamicBody`, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`.
 
 ### Application des forces
 
@@ -383,16 +384,6 @@ body.applyForce(0, 500)
 // Utilisation : sauts, explosions, reculs
 body.applyImpulse(0, 500)
 ```
-
-### Composable de forme
-
-`useShape()` range `w`, `h`, `radius` et `depth` sur l'acteur. `useStaticBody` lit `w`, `h` et `radius`. `useDynamicBody` ne les lit pas.
-
-```ts
-useShape({ w: 32, h: 48 })
-```
-
-Seul `useStaticBody` les lit aujourd'hui : aucun composable de renderer ne le fait.
 
 ### Activation et désactivation des corps
 
@@ -422,7 +413,6 @@ onUpdate(() => {
 | `useBoxCollider(opts)` | `BoxColliderHandle` | Enregistre un corps fixe et une boîte. |
 | `useCapsuleCollider(opts)` | `CapsuleColliderHandle` | Ajoute une capsule au corps de l'acteur. |
 | `useSphereCollider(opts)` | `SphereColliderHandle` | Ajoute un cercle au corps de l'acteur. |
-| `useShape(opts)` | `void` | Définit les dimensions de forme partagées pour l'acteur. |
 | `defineLayers(def)` | `Record<string, number>` | Déclare des couches de collision nommées avec des valeurs de masque de bits. |
 
 ### Gestionnaires d'événements

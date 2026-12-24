@@ -32,7 +32,7 @@ describe.skipIf(!BENCH_SLOW)("physics2d timing gates", () => {
       await engine.use(Physics2DPlugin({ maxEntities: MAX_ENTITIES }));
       const physics = engine.inject("physics2d");
       const budget = ciThreshold(100);
-      // useStaticBody() forwards to addRigidBody(entityId, "fixed"): no pose, the transform gives it.
+      // The service call: no pose, the transform gives it.
       const sample = measureMedianMs(
         () => {
           const ids: EntityId[] = [];

@@ -46,7 +46,7 @@ export const BallActor = defineActor(BallPrefab, () => {
     initialPosition: { x: 0, y: 2 },
     initialRotation: 0,
   };
-  const ground: StaticBodyOptions<"2d"> = { shape: "box", isSensor: false };
+  const ground: StaticBodyOptions<"2d"> = { layer: 1, mask: 1 };
   onContact((contact) => {
     void contact.started;
     void body;
@@ -99,21 +99,6 @@ In dev, `suspectWarnings` controls three warnings. Two of them catch a metre val
 ## Composables
 
 Use these inside `defineActor` to add physics components to entities.
-
-### useShape(options)
-
-**Signature:**
-```ts check
-import { useShape } from "@gwenjs/physics2d";
-import type { ShapeOptions } from "@gwenjs/physics2d";
-
-const sig: (options: ShapeOptions) => void = useShape;
-void sig;
-```
-
-**Description.** Stores `w`, `h`, `radius` and `depth` on the entity (`ShapeOptions`). `useStaticBody` reads `w`, `h` and `radius`. `useDynamicBody` does not. It always adds a box or a ball with half-extent `pixelsPerMeter / 2` (25 world units at 50).
-
-**Returns:** `void`
 
 ### useDynamicBody(options?)
 
@@ -186,7 +171,7 @@ const sig: Signature = { useStaticBody };
 void sig;
 ```
 
-**Description.** Adds a static body. Fields: `shape?`, `layer?`, `mask?`, `isSensor?`. When a shape component is present, a ball uses its `radius` and a box uses `w / 2` and `h / 2`. Otherwise the half-extent is `pixelsPerMeter / 2` (25 world units at 50). The body starts at the pose of the actor's transform.
+**Description.** Declares the static body of the actor. It has no shape of its own: add `useSphereCollider` or `useCapsuleCollider`, before or after. Fields: `layer?`, `mask?`, the default of each of these shapes. A value set on a shape wins. With no shape, a dev build warns `PHYSICS2D:BODY_WITHOUT_COLLIDER`. While the body is disabled or released, `active` is `false` and `teleport` does nothing. In one actor with `useKinematicBody`, `useBoxCollider` or `useDynamicBody`, it throws `PHYSICS2D:BODY_ALREADY_EXISTS`. The body starts at the pose of the actor's transform.
 
 **Returns:** `StaticBodyHandle` (`bodyId`, `active`, `enable`, `disable`, `teleport`)
 
@@ -194,7 +179,7 @@ void sig;
 ```ts check
 import { defineComponent, Types } from "@gwenjs/core";
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { useShape, useStaticBody } from "@gwenjs/physics2d";
+import { useSphereCollider, useStaticBody } from "@gwenjs/physics2d";
 
 const Position = defineComponent({
   name: "DocsPhysics2dGround",
@@ -205,8 +190,8 @@ const Position = defineComponent({
 const GroundPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 
 export const GroundActor = defineActor(GroundPrefab, () => {
-  useShape({ w: 5000, h: 50 });
   useStaticBody();
+  useSphereCollider({ radius: 64 });
 });
 ```
 
@@ -257,7 +242,7 @@ const sig: (options: SphereColliderOptions<"2d">) => SphereColliderHandle = useS
 void sig;
 ```
 
-**Description.** Adds a circle to the one body of the actor. With `useKinematicBody` that body is kinematic. With no body composable it is a static body. Several shapes share it. Fields: `radius`, and the optional `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. It is solid by default. There is no `isSensor` and no `material`. In one actor with `useBoxCollider`, `useDynamicBody` or `useStaticBody`, it throws `PHYSICS2D:BODY_ALREADY_EXISTS`.
+**Description.** Adds a circle to the one body of the actor. With `useKinematicBody` that body is kinematic. With `useStaticBody` or no body composable it is a static body. Several shapes share it. Fields: `radius`, and the optional `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. It is solid by default. There is no `isSensor` and no `material`. In one actor with `useBoxCollider` or `useDynamicBody`, it throws `PHYSICS2D:BODY_ALREADY_EXISTS`.
 
 **Returns:** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`). `colliderId` is the id that collision and sensor events report.
 

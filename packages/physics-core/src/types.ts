@@ -60,20 +60,17 @@ export interface BodyOptions {
   mask?: LayerSelector;
 }
 
-/** Static body. `shape` exists only in 2D. `material` exists only in 3D. */
+/** Static body. `isSensor` and `material` exist only in 3D. */
 export type StaticBodyOptions<D extends Dim> = {
   /** Collision layer. Name, bitmask, or a list of either. */
   layer?: LayerSelector;
   /** Collision mask. Name, bitmask, or a list of either. */
   mask?: LayerSelector;
-  /** Generates events but no physical response. @default false */
-  isSensor?: boolean;
 } & (D extends "2d"
-  ? {
-      /** Collider shape type. @default 'box' */
-      shape?: "box" | "ball";
-    }
+  ? unknown
   : {
+      /** Generates events but no physical response. @default false */
+      isSensor?: boolean;
       /** Preset name. Not applied yet. */
       material?: string;
     });

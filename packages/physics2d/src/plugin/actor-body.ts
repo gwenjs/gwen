@@ -18,6 +18,8 @@ type RigidBodyOptions = NonNullable<Parameters<Physics2DAPI["addRigidBody"]>[4]>
  */
 export type Body2D = Omit<RigidBodyOptions, "additionalSolverIterations"> & {
   readonly kind: BodyKind;
+  readonly layer?: ColliderOptions["layer"] | undefined; // Default of every collider.
+  readonly mask?: ColliderOptions["mask"] | undefined;
   readonly pose?: { readonly x: number; readonly y: number; readonly angle?: number | undefined };
 };
 /** One collider of an actor, in world units. */
@@ -38,7 +40,7 @@ const ZERO_AIM = 1e-30;
 const REMOVED: Collider2D = { shape: "ball", radius: 0, density: 0 };
 
 /** One collider with the defaults; `numbers` go from `COLLIDER_A` to `COLLIDER_DENSITY`. */
-function partOf({ maskOf }: BodySeam, c: Collider2D) {
+function partOf({ maskOf }: BodySeam, c: Collider2D, body: Body2D | undefined) {
   const [kind, a, b] =
     c.shape === "box"
       ? ([0, c.hw, c.hh] as const)
@@ -46,10 +48,11 @@ function partOf({ maskOf }: BodySeam, c: Collider2D) {
         ? ([1, c.radius, 0] as const)
         : ([2, c.radius, c.halfHeight] as const);
   const { offsetX = 0, offsetY = 0, friction = 0.5, restitution = 0, density = 1 } = c;
+  const { layer = body?.layer, mask = body?.mask } = c; // The collider wins, 0 included.
   return {
     kind,
     numbers: [a, b, offsetX, offsetY, friction, restitution, density] as const,
-    groups: [maskOf(c.layer, "layer"), maskOf(c.mask, "mask")] as const,
+    groups: [maskOf(layer, "layer"), maskOf(mask, "mask")] as const,
     sensor: c.isSensor ? 1 : 0,
     oneWay: c.oneWay ? 1 : 0,
   };
@@ -95,7 +98,7 @@ function build(
     throw new GwenError(Physics2DErrorCodes.BODY_ALREADY_EXISTS, "the actor already has a body.");
   }
   // Before the reserve call: an unknown layer throws here.
-  const parts = colliders.map((collider) => partOf(seam, collider ?? REMOVED));
+  const parts = colliders.map((collider) => partOf(seam, collider ?? REMOVED, body));
   const length = at.BODY_WORDS + parts.length * at.COLLIDER_WORDS;
   const address = pb.physics_reserve_body_buffer(length);
   const memory = surface.memory;
@@ -176,7 +179,7 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
         const removed = Array.from({ length: id }, () => undefined);
         return build(seam, entityId, body, [...removed, collider], false);
       }
-      const { kind, numbers, groups, sensor, oneWay } = partOf(seam, collider);
+      const { kind, numbers, groups, sensor, oneWay } = partOf(seam, collider, body);
       checkLate(numbers);
       const [a, b, x, y, friction, restitution, density] = numbers;
       // As the build: a dynamic body with a mass takes colliders that weigh nothing.

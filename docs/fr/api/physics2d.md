@@ -46,7 +46,7 @@ export const BallActor = defineActor(BallPrefab, () => {
     initialPosition: { x: 0, y: 2 },
     initialRotation: 0,
   };
-  const ground: StaticBodyOptions<"2d"> = { shape: "box", isSensor: false };
+  const ground: StaticBodyOptions<"2d"> = { layer: 1, mask: 1 };
   onContact((contact) => {
     void contact.started;
     void body;
@@ -99,21 +99,6 @@ En dev, `suspectWarnings` pilote trois avertissements. Deux repèrent une valeur
 ## Composables
 
 Utilisez ceux-ci à l'intérieur de `defineActor` pour ajouter des composants de physique aux entités.
-
-### useShape(options)
-
-**Signature:**
-```ts check
-import { useShape } from "@gwenjs/physics2d";
-import type { ShapeOptions } from "@gwenjs/physics2d";
-
-const sig: (options: ShapeOptions) => void = useShape;
-void sig;
-```
-
-**Description.** Range `w`, `h`, `radius` et `depth` sur l'entité (`ShapeOptions`). `useStaticBody` lit `w`, `h` et `radius`. `useDynamicBody` ne les lit pas. Il ajoute toujours une boîte ou une balle de demi-étendue `pixelsPerMeter / 2` (25 unités monde à 50).
-
-**Retourne :** `void`
 
 ### useDynamicBody(options?)
 
@@ -186,7 +171,7 @@ const sig: Signature = { useStaticBody };
 void sig;
 ```
 
-**Description.** Ajoute un corps statique. Champs : `shape?`, `layer?`, `mask?`, `isSensor?`. Quand un composant de forme est présent, une balle utilise son `radius` et une boîte utilise `w / 2` et `h / 2`. Sinon la demi-étendue est `pixelsPerMeter / 2` (25 unités monde à 50). Le corps démarre à la pose du transform de l'acteur.
+**Description.** Déclare le corps statique de l'acteur. Il n'a pas de forme à lui : ajoutez `useSphereCollider` ou `useCapsuleCollider`, avant ou après. Champs : `layer?`, `mask?`, la valeur par défaut de chacune de ces formes. Une valeur posée sur une forme l'emporte. Sans forme, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Quand le corps est désactivé ou relâché, `active` vaut `false` et `teleport` ne fait rien. Dans un même acteur avec `useKinematicBody`, `useBoxCollider` ou `useDynamicBody`, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`. Le corps démarre à la pose du transform de l'acteur.
 
 **Retourne :** `StaticBodyHandle` (`bodyId`, `active`, `enable`, `disable`, `teleport`)
 
@@ -194,7 +179,7 @@ void sig;
 ```ts check
 import { defineComponent, Types } from "@gwenjs/core";
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { useShape, useStaticBody } from "@gwenjs/physics2d";
+import { useSphereCollider, useStaticBody } from "@gwenjs/physics2d";
 
 const Position = defineComponent({
   name: "DocsPhysics2dGround",
@@ -205,8 +190,8 @@ const Position = defineComponent({
 const GroundPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 
 export const GroundActor = defineActor(GroundPrefab, () => {
-  useShape({ w: 5000, h: 50 });
   useStaticBody();
+  useSphereCollider({ radius: 64 });
 });
 ```
 
@@ -257,7 +242,7 @@ const sig: (options: SphereColliderOptions<"2d">) => SphereColliderHandle = useS
 void sig;
 ```
 
-**Description.** Ajoute un cercle à l'unique corps de l'acteur. Avec `useKinematicBody`, ce corps est cinématique. Sans composable de corps, c'est un corps statique. Plusieurs formes le partagent. Champs : `radius`, et en option `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`. Il est solide par défaut. Il n'y a ni `isSensor` ni `material`. Dans un même acteur avec `useBoxCollider`, `useDynamicBody` ou `useStaticBody`, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`.
+**Description.** Ajoute un cercle à l'unique corps de l'acteur. Avec `useKinematicBody`, ce corps est cinématique. Avec `useStaticBody` ou sans composable de corps, c'est un corps statique. Plusieurs formes le partagent. Champs : `radius`, et en option `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`. Il est solide par défaut. Il n'y a ni `isSensor` ni `material`. Dans un même acteur avec `useBoxCollider` ou `useDynamicBody`, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`.
 
 **Retourne :** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`). `colliderId` est l'id que rapportent les événements de collision et de capteur.
 

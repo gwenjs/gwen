@@ -11,6 +11,4 @@ export type {
 export { defineLayers } from "./define-layers";
 export { onContact } from "./on-contact";
 export { onSensorEnter, onSensorExit } from "./on-sensor";
-export { useShape } from "./use-shape";
-export type { ShapeOptions } from "./use-shape";
 export { useKinematicBody } from "./use-kinematic-body";

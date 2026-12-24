@@ -50,15 +50,4 @@ describe("docs and comments — no stale composable", () => {
       "injected by the Vite transform",
     );
   });
-
-  it("use-shape comment names which body composable reads w h radius", () => {
-    const source = read("packages/physics2d/src/composables/use-shape.ts").replace(
-      /\n \*\s*/g,
-      " ",
-    );
-    expect(source).toContain(
-      "`useStaticBody()` reads `w`, `h` and `radius`. `useDynamicBody()` and the renderers do not read them.",
-    );
-    expect(source).not.toContain("useSprite");
-  });
 });

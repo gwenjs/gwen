@@ -20,6 +20,7 @@ import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";
+import { useSphereCollider } from "../../src/composables/use-sphere-collider";
 import { useStaticBody } from "../../src/composables/use-static-body";
 import { Physics2DErrorCodes } from "../../src/errors";
 import { Physics2DPlugin } from "../../src/plugin/index";
@@ -255,7 +256,11 @@ describe("physics2d body handle teleport through the real WASM", () => {
 
   it("teleport on a static handle moves the transform at once and the collider at the next step: a box dropped on the new place lands on it", async () => {
     const world = await openWorld();
-    const Floor = await actor(world, () => ({ body: useStaticBody() }));
+    const Floor = await actor(world, () => {
+      const body = useStaticBody();
+      useSphereCollider({ radius: 25 });
+      return { body };
+    });
     const floor = placed(
       (
         await load(
@@ -280,7 +285,7 @@ describe("physics2d body handle teleport through the real WASM", () => {
     expect(hit(world, floor.entityId, 400, -300)).toBe(true);
     expect(hit(world, floor.entityId, 0, 0)).toBe(false);
     await world.handle.advance(179, STEP);
-    // The floor is a one-metre box centred at -300: the face toward screen-up is at -325, the probe centre 25 above.
+    // The floor is a one-metre ball centred at -300: the face toward screen-up is at -325, the probe centre 25 above.
     expect(position(world, probe).y).toBeCloseTo(-350, 0);
     expect(position(world, probe).x).toBeCloseTo(400, 0);
   });

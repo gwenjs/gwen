@@ -308,7 +308,7 @@ src/
 | `definePlugin` | `@gwenjs/kit/plugin` |
 | `defineGwenModule` | `@gwenjs/kit/module` |
 | `defineConfig` | `@gwenjs/app` |
-| `useDynamicBody` `useStaticBody` `useKinematicBody` `useBoxCollider` `useShape` … | `@gwenjs/physics2d` |
+| `useDynamicBody` `useStaticBody` `useKinematicBody` `useBoxCollider` `useSphereCollider` … | `@gwenjs/physics2d` |
 | `usePhysics3D` … | `@gwenjs/physics3d` |
 
 ---

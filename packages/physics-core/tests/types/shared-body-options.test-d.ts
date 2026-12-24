@@ -5,10 +5,8 @@ it("static body options split the dimension fields by D", () => {
   type Static2d = import("../../src/index.js").StaticBodyOptions<"2d">;
   type Static3d = import("../../src/index.js").StaticBodyOptions<"3d">;
 
-  expectTypeOf<keyof Static2d>().toEqualTypeOf<"shape" | "layer" | "mask" | "isSensor">();
+  expectTypeOf<keyof Static2d>().toEqualTypeOf<"layer" | "mask">();
   expectTypeOf<keyof Static3d>().toEqualTypeOf<"isSensor" | "layer" | "mask" | "material">();
-  expectTypeOf<Static2d["shape"]>().toEqualTypeOf<"box" | "ball" | undefined>();
-  expectTypeOf<{ isSensor: true }>().toMatchTypeOf<Static2d>();
 });
 
 it("dynamic body options split the dimension fields by D", () => {
