@@ -384,6 +384,6 @@
   },
   "./store": {
     "values": ["defineStore", "useSave", "useStore"],
-    "types": ["Savable", "Save", "SaveOptions", "StoreDefinition", "StoreScope"]
+    "types": ["LoadResult", "Savable", "Save", "SaveOptions", "StoreDefinition", "StoreScope"]
   }
 }

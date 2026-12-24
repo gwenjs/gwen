@@ -3,6 +3,7 @@
 import { getCurrentScope } from "@gwenjs/kit";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context";
 import { createEngineLocal, useEngine } from "../../engine/engine-local.js";
+import { kindOf, restore } from "./state.js";
 import { sceneStates } from "./scene-states.js";
 
 /** `game`: one state per engine. `scene`: one per instance of the scene that owns the caller. */
@@ -29,6 +30,8 @@ export interface StoreDefinition<State extends object> {
 const gameStates = createEngineLocal(() => new Map<string, object>());
 /** The fields `init()` gave each state: a later write to the state does not move them. */
 const initFields = new WeakMap<object, string>();
+const fieldsOf = (value: object): string =>
+  String([kindOf(value), ...Object.entries(value).map(([k, v]) => `${k}:${kindOf(v)}`)].sort());
 
 function statesOf(scope: StoreScope): Map<string, object> {
   if (scope === "game") return gameStates.get(useEngine("useStore"));
@@ -46,12 +49,6 @@ function statesOf(scope: StoreScope): Map<string, object> {
   return states;
 }
 
-const kindOf = (value: unknown): string =>
-  value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
-
-const fieldsOf = (value: object): string =>
-  String([kindOf(value), ...Object.entries(value).map(([k, v]) => `${k}:${kindOf(v)}`)].sort());
-
 /** Whether `existing` was made with the own keys and kinds of value that `fresh` has. */
 function sameFields<State extends object>(existing: object, fresh: State): existing is State {
   return initFields.get(existing) === fieldsOf(fresh);
@@ -65,14 +62,6 @@ function sameFields<State extends object>(existing: object, fresh: State): exist
  */
 export function useStore<State extends object>(store: StoreDefinition<State>): State {
   return store.read();
-}
-
-function restore<State extends object>(state: State, fresh: State): void {
-  for (const key in state) {
-    if (!Object.prototype.hasOwnProperty.call(fresh, key)) delete state[key];
-  }
-  if (Array.isArray(state) && Array.isArray(fresh)) state.length = fresh.length;
-  Object.assign(state, fresh);
 }
 
 /**

@@ -599,6 +599,6 @@ Types: `UseZonesOptions`, `UseZonesStreamer`, `ZoneContext`, `ZoneDefinition`, `
 
 Values: `defineStore`, `useSave`, `useStore`
 
-Types: `Savable`, `Save`, `SaveOptions`, `StoreDefinition`, `StoreScope`
+Types: `LoadResult`, `Savable`, `Save`, `SaveOptions`, `StoreDefinition`, `StoreScope`
 
 <!-- readme-exports:end -->
