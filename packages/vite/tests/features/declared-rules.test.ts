@@ -250,6 +250,30 @@ describe("gwen:features — rules declared by a module", () => {
     for (const code of none) expect([code, reachesOf(code)]).toEqual([code, []]);
   });
 
+  it("service rule follows an alias to its import only", () => {
+    const RENAMED = `import { useService as e } from "@gwenjs/core/system";\n`;
+    // Minified code reuses the letter of an alias for params, locals and members.
+    const none = [
+      `function b(e) { return e + 1; }`,
+      `function b(e) { return e(key); }`,
+      `const b = ({ e }) => e(key);`,
+      `function b() { e(key); const e = make(); }`,
+      `function b() { e(key); function e() {} }`,
+      `try { run(); } catch (e) { e(key); }`,
+      `x.e(y);`,
+      `e: for (;;) break e;`,
+    ];
+    for (const code of none) expect([code, reachesOf(`${RENAMED}${code}`)]).toEqual([code, []]);
+    const doubts = [
+      `function b(x) { return e(x); }`,
+      `function b(e) { return e; } e("physics3d");`,
+      `function b(e) { return e; } run([e]);`,
+    ];
+    for (const code of doubts) {
+      expect([code, reachesOf(`${RENAMED}${code}`)]).toEqual([code, [true]]);
+    }
+  });
+
   it("import rule doubt", () => {
     const base = { import: "useMesh", from: "@gwenjs/physics3d" } as const;
     const at = (rule: DeclaredRule["rule"]): readonly DeclaredRule[] => [
