@@ -395,7 +395,7 @@ L'itération saute les entités dormantes d'un pool d'acteurs (relâchées et pa
 |---|---|---|
 | components | `ComponentDef[]` | Composants à requêter |
 
-**Retourne:** `Query` — un itérable de chunks. `each()` retourne les entités correspondantes.
+**Retourne:** `Query` — un itérable de chunks. `first()`, `find(test)` et `some(test)` s'arrêtent à la première entité correspondante (voir [Trouver une entité](/fr/essentials/systems#trouver-une-entite)). `each()` retourne les entités correspondantes.
 
 **Exemple:**
 ```ts check
