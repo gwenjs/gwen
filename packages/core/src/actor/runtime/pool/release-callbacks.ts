@@ -53,7 +53,7 @@ export function createReleaseCallbacks<PublicAPI>(actorName: string, hookSource:
     failure: ReleaseFailure | undefined,
   ): ReleaseFailure | undefined {
     const children = inst._children;
-    if (!children) return failure;
+    if (!children || children.size === 0) return failure;
     const childIds = [...children];
     children.clear();
     const tables = actorTablesFor(engine);
@@ -71,6 +71,15 @@ export function createReleaseCallbacks<PublicAPI>(actorName: string, hookSource:
     return failure;
   }
 
+  // A child its pool took back belongs to no parent: the next life of the slot starts free.
+  function leaveParent(engine: ScopeEngine, id: EntityId): void {
+    const { owners, instances } = actorTablesFor(engine);
+    const ownerId = owners.get(id);
+    if (ownerId === undefined) return;
+    owners.delete(id);
+    instances.get(ownerId)?._children?.delete(id);
+  }
+
   function logCallbackError(
     engine: ScopeEngine,
     id: EntityId,
@@ -84,5 +93,5 @@ export function createReleaseCallbacks<PublicAPI>(actorName: string, hookSource:
     });
   }
 
-  return [runReleaseCallbacks, releaseChildren, logCallbackError] as const;
+  return [runReleaseCallbacks, releaseChildren, logCallbackError, leaveParent] as const;
 }
