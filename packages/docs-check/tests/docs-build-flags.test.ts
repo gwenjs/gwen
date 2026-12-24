@@ -64,6 +64,17 @@ describe("build flags page", () => {
     }
   });
 
+  it("mesh worker flag row", () => {
+    const rows = flagRows(textOf(PAGE));
+    const row = rows.find((cells) => cells[0] === "`physics3dMeshWorker`");
+    expect(row?.[1] ?? "").toContain("`useMeshCollider`");
+    expect(row?.[2] ?? "").toMatch(/^[+−]\d+ gzip when off/);
+    const off = textOf(PAGE)
+      .split("\n")
+      .find((line) => line.startsWith("With `physics3dMeshWorker` off"));
+    expect(off ?? "").toContain("built at once");
+  });
+
   it("the scene sub-flag rows quote bytes measured on scene-lean", () => {
     const page = textOf(PAGE);
     const rows = flagRows(page).slice(2);
