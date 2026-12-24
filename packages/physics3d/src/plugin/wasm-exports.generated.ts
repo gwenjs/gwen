@@ -806,10 +806,11 @@ export interface Physics3DWasmBridge {
    */
   physics3d_get_cc_sab_ptr(): number;
   /**
-   * Return the number of 3D collision events written since the last step.
+   * Return the number of 3D collision events of the last step: the ones the buffer stores,
+   * plus the ones it refused when full. It can pass 1024, and it saturates.
    *
    * Returns `0` if the world is not initialised.
-   * Cannot fail: returns the event buffer length, or 0 when the world is absent.
+   * Cannot fail: returns a saturating sum, or 0 when the world is absent.
    */
   physics3d_get_collision_event_count(): number;
   /**
@@ -817,7 +818,8 @@ export interface Physics3DWasmBridge {
    *
    * The buffer lives in WASM linear memory and remains valid for the
    * lifetime of the module. JavaScript should wrap the result in a typed
-   * array view of length `physics3d_get_collision_event_count() * EVENT_STRIDE_3D`.
+   * array view of length `min(physics3d_get_collision_event_count(), 1024) * EVENT_STRIDE_3D`:
+   * the buffer holds 1024 events, and the count can be higher.
    *
    * Returns `0` if the world is not initialised.
    * Cannot fail: returns the event buffer address, or 0 when the world is absent.
@@ -1420,14 +1422,6 @@ export interface Physics3DWasmBridge {
    * Cannot fail: returns a Vec and has no Result; the world replaces the buffer with mem::replace and does not index it.
    */
   physics3d_take_disabled_slots(): Uint32Array;
-  /**
-   * Return the number of 3D collision events a full buffer refused since the last call,
-   * then set it back to 0. A step keeps the count.
-   *
-   * Returns `0` if the world is not initialised.
-   * Cannot fail: returns the refused event count, or 0 when the world is absent.
-   */
-  physics3d_take_dropped_events(): number;
   /**
    * Replace the height data of an existing heightfield collider.
    *

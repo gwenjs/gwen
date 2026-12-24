@@ -102,7 +102,8 @@ impl Engine {
     ///
     /// The buffer lives in WASM linear memory and remains valid for the
     /// lifetime of the module. JavaScript should wrap the result in a typed
-    /// array view of length `physics3d_get_collision_event_count() * EVENT_STRIDE_3D`.
+    /// array view of length `min(physics3d_get_collision_event_count(), 1024) * EVENT_STRIDE_3D`:
+    /// the buffer holds 1024 events, and the count can be higher.
     ///
     /// Returns `0` if the world is not initialised.
     /// Cannot fail: returns the event buffer address, or 0 when the world is absent.
@@ -116,26 +117,16 @@ impl Engine {
 
     // ─── Physics 3D — Events ─────────────────────────────────────────────────
 
-    /// Return the number of 3D collision events written since the last step.
+    /// Return the number of 3D collision events of the last step: the ones the buffer stores,
+    /// plus the ones it refused when full. It can pass 1024, and it saturates.
     ///
     /// Returns `0` if the world is not initialised.
-    /// Cannot fail: returns the event buffer length, or 0 when the world is absent.
+    /// Cannot fail: returns a saturating sum, or 0 when the world is absent.
     pub fn physics3d_get_collision_event_count(&self) -> u32 {
         if let Some(ref world) = self.physics3d.world {
-            world.get_collision_event_count()
-        } else {
-            0
-        }
-    }
-
-    /// Return the number of 3D collision events a full buffer refused since the last call,
-    /// then set it back to 0. A step keeps the count.
-    ///
-    /// Returns `0` if the world is not initialised.
-    /// Cannot fail: returns the refused event count, or 0 when the world is absent.
-    pub fn physics3d_take_dropped_events(&mut self) -> u32 {
-        if let Some(ref mut world) = self.physics3d.world {
-            world.take_dropped_events()
+            world
+                .get_collision_event_count()
+                .saturating_add(world.get_refused_event_count())
         } else {
             0
         }

@@ -8,8 +8,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import type { EntityId, GwenLogEntry } from "@gwenjs/schema";
 import "../../src/augment";
-import type { WasmEnginePhysics3D } from "../../src/plugin/bridge";
-import { MAX_EVENTS_3D } from "../../src/plugin/constants";
 import { Physics3DPlugin } from "../../src/plugin/index";
 import type { Physics3DAPI } from "../../src/types/api";
 
@@ -96,10 +94,6 @@ function lines(world: World): string[] {
     .map((entry) => entry.message);
 }
 
-function isPhysics3D(engine: object): engine is WasmEnginePhysics3D {
-  return "physics3d_add_body" in engine;
-}
-
 describe("physics3d collision event capacity through the real WASM", () => {
   it.runIf(__GWEN_DEV__)(
     "1024 pairs are delivered in silence and one pair more is reported",
@@ -172,19 +166,5 @@ describe("physics3d collision event capacity through the real WASM", () => {
     await world.handle.advance(1, STEP);
     expect(world.errors).toEqual([]);
     expect(lines(world)).toHaveLength(2);
-  });
-
-  it.runIf(__GWEN_DEV__)("the Rust event limit equals MAX_EVENTS_3D at an overflow", async () => {
-    const world = await openWorld();
-    const raw = world.handle.bridge.engine();
-    if (!isPhysics3D(raw)) throw new Error("expected the physics3d bridge");
-    addPairs(world, 1025);
-    // A raw step: the plugin has not read nor consumed the buffer.
-    raw.physics3d_step(STEP);
-    expect(raw.physics3d_get_collision_event_count()).toBe(MAX_EVENTS_3D);
-    // The next frame reads no event, and still reports the one the raw step refused.
-    await world.handle.advance(1, STEP);
-    expect(lines(world)).toHaveLength(1);
-    expect(lines(world)[0]).toContain("Events lost: 1.");
   });
 });

@@ -334,12 +334,8 @@ describe("bundle-size", () => {
         spellings(hint).some((text) => dist.text.includes(text)),
       );
       expect([v, present]).toEqual([v, []]);
-      // The dropped-events warning: no code of it, and no call of the 3D read that feeds it.
-      expectMarkers(
-        dist.text,
-        ["COLLISION_EVENTS_DROPPED", ".physics3d_take_dropped_events("],
-        false,
-      );
+      // No code of the dropped-events warning.
+      expectMarkers(dist.text, ["COLLISION_EVENTS_DROPPED"], false);
     }
     const dev = await developmentTextOfLight();
     expect(hints.filter((hint) => dev.includes(hint)).length).toBeGreaterThan(0);

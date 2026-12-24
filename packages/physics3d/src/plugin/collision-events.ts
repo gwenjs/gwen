@@ -121,8 +121,10 @@ export function detectLocalCollisions(ctx: PluginContext): InternalCollisionEven
 export function warnDroppedEvents(ctx: PluginContext): void {
   if (__GWEN_DEV__) {
     if (ctx.droppedEventsWarned) return;
-    const lost = ctx.coreBridge?.exports.physics3d_take_dropped_events() ?? 0;
-    if (lost === 0) return;
+    // The count holds the refused events too: what passes the buffer is lost.
+    const count = ctx.coreBridge?.exports.physics3d_get_collision_event_count() ?? 0;
+    const lost = count - MAX_EVENTS_3D;
+    if (lost <= 0) return;
     ctx.droppedEventsWarned = true;
     ctx.log.warn(
       `[PHYSICS3D:COLLISION_EVENTS_DROPPED] Events lost: ${lost}. One physics step stores at ` +
