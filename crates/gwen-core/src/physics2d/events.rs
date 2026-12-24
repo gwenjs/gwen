@@ -4,6 +4,8 @@
 //! `Engine::physics_get_collision_events_ptr`.
 
 use crate::physics_common::events::CollisionEvent;
+use rapier2d::geometry::ColliderHandle;
+use rustc_hash::FxHashMap;
 
 /// Maximum number of collision events stored per world per step.
 pub const MAX_COLLISION_EVENTS: usize = 1024;
@@ -17,6 +19,8 @@ pub struct CollisionEventBuffer {
     count: usize,
     /// Events a full buffer refused since [`Self::take_dropped`]. `clear` keeps it.
     dropped: u32,
+    /// User data of the colliders removed since the last step, for their `Stopped` events.
+    pub(crate) removed: FxHashMap<ColliderHandle, u128>,
 }
 
 impl Default for CollisionEventBuffer {
@@ -31,6 +35,7 @@ impl CollisionEventBuffer {
             events: [PhysicsCollisionEvent::default(); MAX_COLLISION_EVENTS],
             count: 0,
             dropped: 0,
+            removed: FxHashMap::default(),
         }
     }
 

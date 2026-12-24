@@ -19,6 +19,10 @@ export interface P2State {
   /** Chunk body handles. Absent from `ownerBySlot`, so contacts with a chunk are dropped. */
   tilemapHandleBySlot: Map<number, number>;
   ownerChangedSinceStep: Set<number>;
+  /** Owner at the last step of each slot changed since. */
+  steppedOwners: Map<number, EntityId>;
+  /** The same, one step older: the owners the removed colliders of the last step's events had. */
+  removedOwners: Map<number, EntityId>;
   surface: Physics2DSurface | null;
   currentEngine: GwenEngine | null;
   physicsService: Physics2DAPI | null;

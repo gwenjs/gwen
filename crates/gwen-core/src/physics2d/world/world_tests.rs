@@ -481,6 +481,28 @@ fn push_refusals_are_counted_and_reset_by_the_read() {
 }
 
 #[test]
+fn removed_colliders_are_forgotten() -> Result<(), Physics2DError> {
+    let mut world = PhysicsWorld::new(0.0, 0.0);
+    for slot in [0, 1] {
+        // Neither body touches anything: no event reads what is remembered.
+        let x = if slot == 0 { 0.0 } else { 9.0 };
+        let opts = BodyOptions::default();
+        let handle = world.add_rigid_body(slot, x, 0.0, BodyType::Dynamic, opts)?;
+        let opts = ColliderOptions {
+            collider_id: 3,
+            ..ColliderOptions::default()
+        };
+        world.add_ball_collider(handle, 1.0, opts)?;
+    }
+    world.remove_rigid_body(0);
+    world.remove_collider(1, 3)?;
+    assert_eq!(world.collision_events.removed.len(), 2);
+    world.step(1.0 / 60.0)?;
+    assert_eq!(world.collision_events.removed.len(), 0);
+    Ok(())
+}
+
+#[test]
 fn refused_events_add_up_across_steps_until_read() -> Result<(), Physics2DError> {
     let mut world = PhysicsWorld::new(0.0, 0.0);
     push_events(&mut world, MAX_COLLISION_EVENTS + 1);

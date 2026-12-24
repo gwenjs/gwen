@@ -6,7 +6,7 @@ import { asFullEngine, reportRejectedHook } from "#gwen/core";
 import type { GwenEngine } from "#gwen/core";
 import { tryUseEngine } from "@gwenjs/kit";
 import { definePlugin } from "@gwenjs/kit/plugin";
-import { entityGeneration, entityIndex } from "@gwenjs/schema";
+import { entityGeneration, entityIndex, type EntityId } from "@gwenjs/schema";
 import type { GwenConfigIssue, GwenPluginServiceKey, GwenProvides } from "@gwenjs/schema";
 import type { PhysicsAdapter } from "./adapter.js";
 import { createDroppedPairs } from "./dropped-pairs.js";
@@ -35,9 +35,12 @@ import type { CollisionContact, Dim } from "./types.js";
  * A rejected `physics:collision` or `physics:sensor:changed` handler is reported.
  * A `started` that names a dormant entity is dropped, never queued, and so is the `stopped` of that
  * pair: the pair is detected again after the wake if it still touches. A `stopped` of a pair that
- * was delivered passes, asleep or not.
+ * was delivered passes, asleep or not. A `started` whose owner changed before its delivery is
+ * dropped the same way, when the adapter has `steppedEntity`.
+ * A side whose collider was removed is resolved to the owner it had.
  * `entity:destroy` forgets that entity's sensor counts, drops sensor callbacks
- * and contact callbacks bound to that owner, and does not fire an exit.
+ * and contact callbacks bound to that owner, and does not fire an exit. Its dropped pairs are
+ * forgotten after the dispatch of the next step, which ends its colliders.
  * `teardown` clears that engine's contact and sensor callbacks, then calls `dispose`.
  * One plugin object installed on two engines keeps one adapter per engine.
  * Stopping one engine disposes only that engine's adapter.
@@ -98,10 +101,13 @@ export function createPhysicsPlugin<
         const pool: InternalCollisionEvent[] = [];
         const dropped = createDroppedPairs();
         let stepped = false;
+        // Destroyed entities: before the next step, and before the last one.
+        let destroyed: EntityId[] = [];
+        let ending: EntityId[] = [];
         engine.provide(serviceKey, created.api);
         engine.hooks.hook("entity:destroy", (entityId) => {
           tracker.forget(entityId);
-          dropped.forget(entityId);
+          destroyed.push(entityId);
           createSensorRegistry().peek(engine)?.removeOwned(entityId);
           createContactRegistry().peek(engine)?.removeEntity(entityId);
           created.onEntityDestroy(entityId);
@@ -110,6 +116,12 @@ export function createPhysicsPlugin<
           created.beginFrame?.(dt);
           stepped = dt > 0;
           if (!stepped) return;
+          // The last step's events are dispatched: its removed pairs have ended.
+          for (const entityId of ending) dropped.forget(entityId);
+          ending.length = 0;
+          const spent = ending;
+          ending = destroyed;
+          destroyed = spent;
           created.step(dt);
         });
         engine.hooks.hook("engine:update", () => {
@@ -123,8 +135,8 @@ export function createPhysicsPlugin<
           for (let index = 0; index < written; index += 1) {
             const event = pool[index];
             if (event === undefined) continue;
-            noteSide(event.slotA, event.aColliderId, event.started);
-            noteSide(event.slotB, event.bColliderId, event.started);
+            noteSide(event.slotA, event.aColliderId, event.started, event.aRemoved);
+            noteSide(event.slotB, event.bColliderId, event.started, event.bRemoved);
           }
           // An engine with no bridge has no dormant entity.
           const bridge = engine.tryInject("wasm:bridge");
@@ -132,9 +144,16 @@ export function createPhysicsPlugin<
           for (let index = 0; index < written; index += 1) {
             const event = pool[index];
             if (event === undefined) continue;
-            const entityA = created.resolveEntity(event.slotA);
-            const entityB = created.resolveEntity(event.slotB);
-            if (entityA === undefined || entityB === undefined) continue;
+            const entityA = created.resolveEntity(event.slotA, event.aRemoved);
+            const entityB = created.resolveEntity(event.slotB, event.bRemoved);
+            if (entityA === undefined || entityB === undefined) {
+              if (event.started) {
+                const a = entityA ?? created.steppedEntity?.(event.slotA);
+                const b = entityB ?? created.steppedEntity?.(event.slotB);
+                if (a !== undefined && b !== undefined) dropped.add(a, b);
+              }
+              continue;
+            }
             // A body asleep (a dormant entity) starts nothing: the pair is found again after the wake.
             // The `stopped` of a pair whose `started` was dropped goes too; one that was heard passes.
             if (event.started) {
@@ -173,10 +192,15 @@ export function createPhysicsPlugin<
         });
         adapters.set(host, created);
 
-        function noteSide(slot: number, reportedId: number | undefined, started: boolean): void {
+        function noteSide(
+          slot: number,
+          reportedId: number | undefined,
+          started: boolean,
+          removed: boolean | undefined,
+        ): void {
           const sensorId = created.resolveSensorId(slot, reportedId);
           if (sensorId === undefined) return;
-          const entityId = created.resolveEntity(slot);
+          const entityId = created.resolveEntity(slot, removed);
           if (entityId === undefined) return;
           const applied = tracker.apply(entityId, sensorId, started);
           if (!applied.changed) return;

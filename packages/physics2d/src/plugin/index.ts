@@ -50,7 +50,7 @@ import { clearEngineContacts } from "../composables/on-contact";
 import { clearEngineSensors } from "../composables/on-sensor";
 import { PHYSICS2D_SURFACE, type Physics2DSurface, type Physics2DWasmBridge } from "./wasm-surface";
 import type { P2State } from "./plugin-context";
-import { guard, resolveOwner } from "./entity-owner";
+import { guard, resolveOwner, rotateOwners, steppedOwner } from "./entity-owner";
 import {
   addRigidBody,
   applyImpulse,
@@ -172,6 +172,8 @@ function makeAdapter(
     handleBySlot: new Map(),
     tilemapHandleBySlot: new Map(),
     ownerChangedSinceStep: new Set(),
+    steppedOwners: new Map(),
+    removedOwners: new Map(),
     surface: null,
     currentEngine: null,
     physicsService: null,
@@ -452,6 +454,8 @@ function makeAdapter(
       const stepBridge = st.surface === null ? undefined : st.surface.exports;
       if (stepBridge !== undefined) {
         callPhysicsExport(st, "physics_step", () => stepBridge.physics_step(dt));
+        // Before the disabled-body hooks: what they remove is reported by the next step.
+        rotateOwners(st);
         emitDisabledBodies(
           stepBridge.physics_take_disabled_slots(),
           st.ownerBySlot,
@@ -482,7 +486,8 @@ function makeAdapter(
       packedEvents.count = batch.count;
       return packedEvents;
     },
-    resolveEntity: (slot) => resolveOwner(st, slot),
+    resolveEntity: (slot, removed) => resolveOwner(st, slot, removed),
+    steppedEntity: (slot) => steppedOwner(st, slot),
     resolveSensorId(_slot: number, reportedId: number | undefined): number | undefined {
       return reportedId;
     },
@@ -510,6 +515,8 @@ function makeAdapter(
         state.handleBySlot.clear();
         state.tilemapHandleBySlot.clear();
         state.ownerChangedSinceStep.clear();
+        state.steppedOwners.clear();
+        state.removedOwners.clear();
         state.loadedTilemapChunks.clear();
         state.cachedCollisionBatch = null;
         if (__GWEN_DEV__) suspectColliderWarned.delete(state);

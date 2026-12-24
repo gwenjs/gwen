@@ -22,6 +22,8 @@ fn event_buffer_fills_then_clears_2d() -> Result<(), gwen_core::physics2d::Physi
     for entity in 0..46 {
         world.remove_rigid_body(entity);
     }
+    // The first step ends the removed pairs, the next one has nothing left to report.
+    world.step(1.0 / 60.0)?;
     world.step(1.0 / 60.0)?;
     assert_eq!(world.collision_event_count(), 0);
     Ok(())
