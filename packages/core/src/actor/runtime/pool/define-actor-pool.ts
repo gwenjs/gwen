@@ -10,6 +10,7 @@ import type { ActorPoolDefinition, PoolOptions, PoolStats } from "./types";
 import { bindToEngine, createPoolDefinition, type PoolRuntime } from "./pool-engines";
 import { createPoolHookBus } from "./pool-hook-bus";
 import { DeferredReleaseQueue } from "./release-queue";
+import { createReleaseRequest } from "./release-request";
 import { createPoolReuse, undoReuse } from "./pool-reuse";
 import { useHook } from "../../../hooks/use-hook";
 import { afterPendingEntityOps } from "../../../engine/engine-entities";
@@ -308,6 +309,8 @@ export function createPoolRuntime<Props, PublicAPI>(
         if (run !== undefined) {
           reuse.cancel(candidate);
           undoReuse(engine, candidate, inst, logCallbackError);
+          // The failed life ends here, with the release it asked.
+          pendingRelease.cancel(candidate);
         }
         // An ended actor leaves no slot, also while an open chunk loop keeps its entity alive.
         if (hasEnded(inst)) throw error;
@@ -355,10 +358,7 @@ export function createPoolRuntime<Props, PublicAPI>(
     return id;
   }
 
-  function release(id: EntityId): void {
-    if (!isActive(id)) return;
-    pendingRelease.enqueue(id);
-  }
+  const release = createReleaseRequest(actor._plugin, pendingRelease, isActive, () => _engine);
 
   function _doRelease(id: EntityId): void {
     pendingRelease.cancel(id);
@@ -373,6 +373,8 @@ export function createPoolRuntime<Props, PublicAPI>(
     if (inst._children && inst._children.size > 0) {
       failure = releaseChildren(_engine, id, inst, failure);
     }
+    // The life ends: a release its callbacks asked does not reach the next one.
+    pendingRelease.cancel(id);
     // An ended actor is not released: its teardown destroys the entity, which frees the slot.
     if (hasEnded(inst)) {
       if (failure) throw failure.error;

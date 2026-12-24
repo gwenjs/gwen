@@ -5,6 +5,11 @@ import { uncheckedAt } from "@gwenjs/kit";
 /** Marks a cancelled slot in the fill buffer. No real id has this index and generation. */
 export const RELEASE_CANCELLED = createEntityId(0xffffffff, 0xffffffff);
 
+/** Flag of a slot with an id in the fill buffer. */
+const FILL = 1;
+/** Flag of a slot with an id in the batch being drained. A cancel clears it. */
+const DRAIN = 2;
+
 /**
  * Deferred releases. Two id buffers swap on flush so a release() inside a
  * callback lands in the other buffer and waits for the next flush.
@@ -41,7 +46,8 @@ export class DeferredReleaseQueue {
     if (!flags || !pos) return false;
     const index = entityIndex(id);
     if (index >= flags.length) return false;
-    if (flags[index] === 1) {
+    const state = flags[index] ?? 0;
+    if ((state & FILL) !== 0) {
       const at = pos[index] ?? -1;
       if (at < 0 || at >= this._fillCount) return false;
       const queued = this._fill[at];
@@ -52,20 +58,25 @@ export class DeferredReleaseQueue {
       }
       return false;
     }
-    flags[index] = 1;
+    flags[index] = state | FILL;
     pos[index] = this._fillCount;
     this._fill[this._fillCount] = id;
     this._fillCount += 1;
     return true;
   }
 
+  /** Drops the slot of `id` from both buffers: its life has ended. */
   cancel(id: EntityId): void {
     const flags = this._flags;
     const pos = this._pos;
     if (!flags || !pos) return;
     const index = entityIndex(id);
+    if (index >= flags.length) return;
+    const state = flags[index] ?? 0;
+    // A drained id of this slot with another generation is dead: it is dropped too.
+    flags[index] = state & ~DRAIN;
     const at = pos[index] ?? -1;
-    if (index >= flags.length || flags[index] !== 1 || at < 0 || at >= this._fillCount) return;
+    if ((state & FILL) === 0 || at < 0 || at >= this._fillCount) return;
     if (this._fill[at] !== id) return;
     this._fill[at] = RELEASE_CANCELLED;
     flags[index] = 0;
@@ -73,7 +84,8 @@ export class DeferredReleaseQueue {
   }
 
   /**
-   * Swap buffers, clear dedup flags, then call `releaseFn` for each id.
+   * Swap buffers, move the dedup flags to the drained batch, then call `releaseFn` for each id not
+   * cancelled since.
    * A release() from inside `releaseFn` is processed on the next flush.
    * Each id runs in its own `try`: a throw goes to `onFailure` with that id, and the batch drains
    * unless `onFailure` throws.
@@ -95,13 +107,19 @@ export class DeferredReleaseQueue {
         const id = uncheckedAt(draining, i);
         if (id === RELEASE_CANCELLED) continue;
         const index = entityIndex(id);
-        flags[index] = 0;
+        flags[index] = DRAIN;
         if (pos) pos[index] = -1;
       }
     }
     for (let i = 0; i < count; i += 1) {
       const id = uncheckedAt(draining, i);
       if (id === RELEASE_CANCELLED) continue;
+      if (flags) {
+        const index = entityIndex(id);
+        const state = flags[index] ?? 0;
+        if ((state & DRAIN) === 0) continue;
+        flags[index] = state & ~DRAIN;
+      }
       try {
         releaseFn(id);
       } catch (error) {
