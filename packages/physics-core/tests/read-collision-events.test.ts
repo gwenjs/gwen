@@ -100,6 +100,26 @@ describe("readCollisionEvents", () => {
     });
   });
 
+  it("reads the 20-byte 3D row with flags at 8", () => {
+    const view = buffer(60);
+    const rows = [
+      [11, 22, 1, 65_543, 0xfffffffe],
+      [33, 44, 2, 0xffffffff, 65_536],
+      [55, 66, 5, 65_535, 0xffffffff],
+    ];
+    rows.forEach((row, index) => {
+      row.forEach((word, at) => view.setUint32(index * 20 + at * 4, word, true));
+    });
+    const pool = [blank(), blank(), blank()];
+    const layout: CollisionEventLayout = { stride: 20, idWidth: 4, flagsAt: 8 };
+    expect(api.readCollisionEvents(view, 3, pool, layout)).toBe(3);
+    expect(pool).toStrictEqual([
+      { slotA: 11, slotB: 22, aColliderId: 65_543, bColliderId: 4_294_967_294, started: true },
+      { slotA: 33, slotB: 44, bColliderId: 65_536, started: false, aRemoved: true },
+      { slotA: 55, slotB: 66, aColliderId: 65_535, started: true, bRemoved: true },
+    ]);
+  });
+
   it("reads the removed side bits", () => {
     const view = buffer(60);
     write20(view, 0, 11, 22, 7, 8, 2);
