@@ -4,7 +4,7 @@
  * The fixtures load through `import()` after an existence assertion, as in `p69`.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 
@@ -22,7 +22,8 @@ async function load<T>(name: string): Promise<T> {
   return import(/* @vite-ignore */ pathToFileURL(file).href);
 }
 
-type Channel = "hit" | "strike" | "tap";
+type Channel = "hit" | "strike" | "tap" | "loot";
+type System = "Striker" | "Looter";
 
 interface World {
   spawn(row: number): void;
@@ -30,13 +31,18 @@ interface World {
   grow(row: number): void;
 }
 
-/** One frame of `fixture`, with `act` run by the calls of one channel. */
-async function frame(fixture: string, channel: Channel, act: (world: World, row: number) => void) {
+/** One frame of `system` of `fixture`, with `act` run by the calls of one channel. */
+async function frame(
+  fixture: string,
+  channel: Channel,
+  act: (world: World, row: number) => void,
+  system: System = "Striker",
+) {
   const { cadence } = await load<typeof Effects>("hoist-calls.effects");
-  const { Striker } = await load<typeof Source>(fixture);
+  const { [system]: factory } = await load<typeof Source>(fixture);
   const { Position, Velocity } = await load<typeof Components>("system-iteration.components");
   const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
-  const { onStrike, onTap } = cadence;
+  const { onStrike, onTap, onLoot } = cadence;
   try {
     const { engine } = handle;
     const add = (x: number, vy: number): EntityId => {
@@ -68,7 +74,8 @@ async function frame(fixture: string, channel: Channel, act: (world: World, row:
     engine.hooks.hook("hoist:hit", (row) => on("hit", row));
     cadence.onStrike = (row) => on("strike", row);
     cadence.onTap = (row) => on("tap", row);
-    await engine.use(Striker());
+    cadence.onLoot = (row) => on("loot", row);
+    await engine.use(factory());
     await handle.advance(1, 1 / 60);
     const columns = ids.map((id) => {
       const position = engine.getComponent(id, Position);
@@ -78,7 +85,7 @@ async function frame(fixture: string, channel: Channel, act: (world: World, row:
     for (const chunk of engine.createQuery([Position, Velocity])) rows += chunk.count;
     return { columns, events, grown, rows };
   } finally {
-    Object.assign(cadence, { onStrike, onTap });
+    Object.assign(cadence, { onStrike, onTap, onLoot });
     await handle.dispose();
   }
 }
@@ -91,10 +98,11 @@ const EVENTS = [1, 5, 9].flatMap((row) => [`hit ${row}`, `strike ${row + 1}`, `t
 async function both(
   channel: Channel,
   act: (world: World, row: number) => void,
-  expected: { columns?: unknown[]; grown?: number[]; rows?: number },
+  expected: { columns?: unknown[]; events?: string[]; grown?: number[]; rows?: number },
+  system: System = "Striker",
 ): Promise<void> {
-  const generated = await frame("hoist-calls.optimized", channel, act);
-  const written = await frame("hoist-calls.source", channel, act);
+  const generated = await frame("hoist-calls.optimized", channel, act, system);
+  const written = await frame("hoist-calls.source", channel, act, system);
   const wanted = { columns: COLUMNS, events: EVENTS, grown: [], rows: ROWS, ...expected };
   expect(written, "as written").toEqual(wanted);
   expect(generated, "generated").toEqual(wanted);
@@ -119,4 +127,28 @@ it("an import grows memory", async () => {
 
 it("a method grows memory", async () => {
   await both("tap", (world, row) => world.grow(row), { grown: [3, 7, 11] });
+});
+
+/** The text of one system of the committed golden. */
+function golden(system: System): string {
+  const file = new URL("../../bench/fixtures/hoist-calls.optimized.ts", import.meta.url);
+  const after = readFileSync(file, "utf8").split(`export const ${system} =`)[1] ?? "";
+  return after.split("export const ")[0] ?? "";
+}
+
+it("an imported value call grows memory", async () => {
+  expect(golden("Looter")).toMatch(/const bonus = \(_gwen_r\d+ = loot\(row\), /);
+  const rows = Array.from({ length: ROWS }, (_, row) => row);
+  await both(
+    "loot",
+    (world, row) => {
+      if (row % 4 === 2) world.grow(row);
+    },
+    {
+      columns: rows.map((row) => [row, 100 + row + row * 1000]),
+      events: rows.map((row) => `loot ${row}`),
+      grown: [2, 6, 10],
+    },
+    "Looter",
+  );
 });

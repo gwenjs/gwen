@@ -13,6 +13,7 @@ export const cadence = {
   tapped: 4,
   onStrike: (_row: number): void => {},
   onTap: (_row: number): void => {},
+  onLoot: (_row: number): void => {},
 };
 
 export function strike(row: number): void {
@@ -20,3 +21,9 @@ export function strike(row: number): void {
 }
 
 export const sound = { tap: (row: number): void => cadence.onTap(row) };
+
+/** A call whose value the loop uses. */
+export function loot(row: number): number {
+  cadence.onLoot(row);
+  return row * 1000;
+}
