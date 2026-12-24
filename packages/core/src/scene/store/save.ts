@@ -1,4 +1,7 @@
-/** @file `useSave`: the stores of a game, written to the `saveStorage` service and read back. */
+/**
+ * @file `useSave`: the stores of a game, written to the `saveStorage` service, or to the browser's
+ * `saveStorage:default`, and read back.
+ */
 
 import { GwenError, type IGwenLogger } from "@gwenjs/schema";
 import { useEngine } from "../../engine/engine-local.js";
@@ -21,7 +24,10 @@ export type LoadResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: "empty" | "corrupt" | "newer" };
 
-/** Its methods reject when no plugin provides `saveStorage`, or when the storage rejects. */
+/**
+ * Its methods reject when there is no `saveStorage` and no default one (no `indexedDB`), or when
+ * the storage rejects.
+ */
 export interface Save {
   write(): Promise<void>;
   /** Fill the stores from the slot, all of them or none. Bad data is a result, not a rejection. */
@@ -105,7 +111,11 @@ export function useSave(options: SaveOptions): Save {
   if (__GWEN_DEV__) assertOptions(options);
   const { slot, version } = options;
   const taken = options.stores.map((store) => [store, store.read()] as const);
-  const storage = () => engine.inject("saveStorage");
+  // Read at each call. With neither, `inject` names `saveStorage`: the service a game gives.
+  const storage = () =>
+    engine.tryInject("saveStorage") ??
+    engine.tryInject("saveStorage:default") ??
+    engine.inject("saveStorage");
   return {
     async write() {
       const stores = Object.fromEntries(taken.map(([store, state]) => [store.storeName, state]));

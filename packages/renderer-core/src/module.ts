@@ -18,6 +18,20 @@ import { defineGwenModule } from "@gwenjs/kit/module";
 
 export default defineGwenModule({
   meta: { name: "@gwenjs/renderer-core" },
+  // The default storage of saved games is a build feature of this module, on when a module of the
+  // build uses `useSave`. Its own entry in `@gwenjs/core` is not read.
+  features: [
+    {
+      name: "saveStorage",
+      flag: "__GWEN_SAVE_STORAGE__",
+      packages: ["@gwenjs/core"],
+      uses: [
+        { import: "useSave", from: "@gwenjs/core/store", what: "`useSave`" },
+        // The id a plugin imports it from.
+        { import: "useSave", from: "#gwen/store", what: "`useSave`" },
+      ],
+    },
+  ],
   async setup(_options, kit) {
     kit.addAutoImports([
       { name: "useScreen", from: "@gwenjs/renderer-core" },

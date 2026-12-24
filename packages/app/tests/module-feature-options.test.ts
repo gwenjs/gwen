@@ -32,6 +32,10 @@ function optModule(features: unknown) {
 }
 
 /** Sets `app` up with the module `entry`, listed as a value. Gives the error, if any. */
+/** The list of `app.features`, without the entries of the default modules. */
+const listOf = (app: GwenApp) =>
+  app.features.list().filter((entry) => entry.module !== "@gwenjs/renderer-core");
+
 async function setupOn(app: GwenApp, entry: GwenModuleEntry): Promise<unknown> {
   const dir = mkdtempSync(join(tmpdir(), "gwen-module-feature-options-"));
   dirs.push(dir);
@@ -64,7 +68,7 @@ describe("module features as a function of the options", () => {
     const app = new GwenApp();
     expect(await setupOn(app, mod({ o: false }))).toBeUndefined();
     expect(seen).toStrictEqual([{ o: false, n: 1 }]);
-    expect(app.features.list().map((entry) => entry.name)).toStrictEqual(["optFeature"]);
+    expect(listOf(app).map((entry) => entry.name)).toStrictEqual(["optFeature"]);
     // No options: the defaults alone.
     seen.length = 0;
     expect(await setupOn(new GwenApp(), mod)).toBeUndefined();
@@ -78,8 +82,8 @@ describe("module features as a function of the options", () => {
     const [first, second] = [new GwenApp(), new GwenApp()];
     expect(await setupOn(first, mod({ o: true }))).toBeUndefined();
     expect(await setupOn(second, mod({ o: false }))).toBeUndefined();
-    expect(first.features.list().map((entry) => entry.uses)).toStrictEqual([[RULE]]);
-    expect(second.features.list().map((entry) => entry.uses)).toStrictEqual([[]]);
+    expect(listOf(first).map((entry) => entry.uses)).toStrictEqual([[RULE]]);
+    expect(listOf(second).map((entry) => entry.uses)).toStrictEqual([[]]);
   });
 
   it("off not true gives a config issue", async () => {

@@ -85,6 +85,11 @@ export interface GwenProvides extends GwenEngineServices {
   screenSizeProvider: ScreenSizeProvider;
   /** Texts kept by slot, for saved games. Provided by a runtime plugin. Inject via `engine.tryInject('saveStorage')`. */
   saveStorage: SaveStorage;
+  /**
+   * The storage of a game that gives none: in a browser, `gwen:screen` provides it. A game provides
+   * `saveStorage`, never this one.
+   */
+  "saveStorage:default": SaveStorage;
   /** Shared viewport registry. Inject via `engine.inject('viewportManager')`. */
   viewportManager: ViewportStore;
   /** Shared camera state. Inject via `engine.inject('cameraManager')`. */

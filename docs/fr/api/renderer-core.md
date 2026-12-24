@@ -360,7 +360,7 @@ vivent dans `getCameraStores(engine).matrices`.
 
 ### `indexedDbStorage()`
 
-Renvoie un [`SaveStorage`](/fr/api/schema#savestorage) qui garde un texte par emplacement dans IndexedDB, la base du navigateur. Un plugin le fournit comme service `saveStorage` :
+Renvoie un [`SaveStorage`](/fr/api/schema#savestorage) qui garde un texte par emplacement dans IndexedDB, la base du navigateur. Dans un navigateur, `useSave` en utilise un tout seul, sans plugin. Un plugin à vous fournit `saveStorage` :
 
 ```ts check
 import { definePlugin } from '@gwenjs/kit/plugin'

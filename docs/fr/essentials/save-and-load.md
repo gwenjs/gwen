@@ -71,7 +71,9 @@ Seulement les stores de la liste. Le monde, les entités et les composants ne so
 
 ## Où va le texte
 
-Un plugin fournit le service `saveStorage`. Sans lui, chaque méthode rejette. Dans un navigateur, [`indexedDbStorage()`](/fr/api/renderer-core#indexeddbstorage) en crée un :
+Dans un navigateur, il n'y a rien à configurer : sans stockage à vous, le texte va dans IndexedDB. Chaque méthode ne rejette que sans `indexedDB` (Node, un serveur) et sans stockage du jeu. Deux jeux sur la même origine web partagent cette base : ils ont besoin de deux noms d'emplacement.
+
+Pour garder le texte ailleurs, un plugin fournit le service `saveStorage`. Il l'emporte, quelle que soit la place du plugin dans la liste. En voici un, avec [`indexedDbStorage()`](/fr/api/renderer-core#indexeddbstorage) :
 
 ```ts check
 import { definePlugin } from "@gwenjs/kit/plugin";
