@@ -11,7 +11,7 @@
 import type { CallExpression, Node, Program } from "oxc-parser";
 import type { GwenFeatureRule } from "@gwenjs/schema";
 import { walk } from "../oxc/index.js";
-import { createScopeIndex, type ScopeIndex } from "../pipeline/scope-index.js";
+import { createScopeIndex } from "../pipeline/scope-index.js";
 import type { DeclaredRule } from "./names.js";
 import { prefabReader, type PrefabRead } from "./no-prefab.js";
 import { literalKey, unwrapped, type Found } from "./scene-options.js";
@@ -113,6 +113,46 @@ function holdsNoOption(node: Node): boolean {
   );
 }
 
+/**
+ * The starts of the declarations of a block the scope index opens no scope for: a `case` with no
+ * braces, a `namespace`. The index lets such a name cover the code around that block too.
+ */
+function looseDeclarations(program: Program): ReadonlySet<number> {
+  const starts = new Set<number>();
+  walk(program, {
+    enter(node) {
+      const statements =
+        node.type === "SwitchCase"
+          ? node.consequent
+          : node.type === "TSModuleBlock"
+            ? node.body
+            : [];
+      for (const statement of statements) {
+        const own = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+        // The index holds a class at its name, the others at their first character.
+        const at = own?.type === "ClassDeclaration" ? own.id : own;
+        if (at) starts.add(at.start);
+      }
+    },
+  });
+  return starts;
+}
+
+/** True when the identifier at `start` can refer to an import: its binding, or a doubt on it. */
+function importReferences(program: Program): (start: number) => boolean {
+  const scope = createScopeIndex(program);
+  let loose: ReadonlySet<number> | undefined;
+  return (start) => {
+    const binding = scope.declarationAt(start);
+    if (binding === null || binding === undefined) return false;
+    if (binding.type === "Import") return true;
+    // A param starts where its function does, which can be a loose one: the param is not.
+    if (binding.type === "FunctionParam") return false;
+    loose ??= looseDeclarations(program);
+    return loose.has(binding.start);
+  };
+}
+
 class Declared {
   readonly found: Found[] = [];
   /** Local name to the rules that follow it. */
@@ -133,7 +173,7 @@ class Declared {
   constructor(
     rules: readonly DeclaredRule[],
     private readonly prefabOf: (call: CallExpression) => PrefabRead,
-    private readonly scope: ScopeIndex,
+    private readonly canBeImport: (start: number) => boolean,
   ) {
     this.exports = rules.filter(followsExport);
     this.services = rules.filter(readsService);
@@ -211,7 +251,7 @@ class Declared {
   private keyNameOf(node: Node & { readonly name: string }): string {
     const imported = this.aliases.get(node.name);
     if (imported === undefined) return node.name;
-    return this.scope.declarationAt(node.start)?.type === "Import" ? imported : node.name;
+    return this.canBeImport(node.start) ? imported : node.name;
   }
 
   /** `node` is a read of the export `rule` follows. `parent` is the node that holds it. */
@@ -440,7 +480,7 @@ class Declared {
 /** The uses the declared rules find in one parsed module. */
 export function declaredUses(program: Program, rules: readonly DeclaredRule[]): Found[] {
   if (rules.length === 0) return [];
-  const declared = new Declared(rules, prefabReader(program), createScopeIndex(program));
+  const declared = new Declared(rules, prefabReader(program), importReferences(program));
   declared.readModuleSyntax(program);
   declared.readTree(program);
   return declared.found;
