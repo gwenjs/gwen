@@ -1,7 +1,10 @@
 //! The build buffer of one engine: 1..N body records with their colliders.
 
-use super::Physics3DLink;
+use super::{add_node, Physics3DLink};
+use crate::ecs::entity::EntityManager;
+use crate::physics3d::body_record::*;
 use crate::physics3d::Physics3DError;
+use crate::transform3d::TransformSystem3D;
 
 impl Physics3DLink {
     /// Makes the build buffer `words` long and returns its address. A size already reserved
@@ -26,5 +29,32 @@ impl Physics3DLink {
     pub fn check_bodies(&self, words: u32) -> Result<(), Physics3DError> {
         self.world()?
             .check_body_records(&self.body_words, words as usize)
+    }
+
+    /// Builds the bodies of the first `words` words of the buffer, all or none (`body_record`),
+    /// then a root node for each live entity that has none. A `mass` above 0 is the total mass
+    /// of a dynamic body; without one, density decides. A body without a pose takes the world
+    /// pose of its node before its first step.
+    /// `WorldNotInitialized` before `init`, then `InvalidBodyRecord` for the first bad record.
+    pub fn build_bodies(
+        &mut self,
+        words: u32,
+        nodes: &mut TransformSystem3D,
+        entities: &EntityManager,
+    ) -> Result<(), Physics3DError> {
+        let Some(world) = self.world.as_mut() else {
+            return Err(Physics3DError::WorldNotInitialized);
+        };
+        let count = words as usize;
+        world.check_body_records(&self.body_words, count)?;
+        // The check read every record: each is whole and good.
+        let mut at = 0;
+        while let Some(&head) = self.body_words[at..count].first_chunk::<BODY_WORDS>() {
+            let start = at + BODY_WORDS;
+            at = start + head[BODY_COLLIDERS] as usize * COLLIDER_WORDS;
+            let (position, rotation) = world.add_record_body(&head, &self.body_words[start..at])?;
+            add_node(head[BODY_SLOT], position, rotation, nodes, entities);
+        }
+        Ok(())
     }
 }

@@ -36,6 +36,10 @@ impl PhysicsWorld3D {
         };
         let rotation = Rotation::from_xyzw(qx, qy, qz, qw).normalize();
         let iso = Pose::from_parts(Vector::new(px, py, pz), rotation);
+        // Rapier writes a kinematic target alone: only there does it replace the node pose.
+        if body.is_kinematic() {
+            self.pending_poses.remove(&entity_index);
+        }
         body.set_next_kinematic_position(iso);
         true
     }

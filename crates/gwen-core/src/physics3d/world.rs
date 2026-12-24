@@ -253,6 +253,8 @@ pub struct PhysicsWorld3D {
     disabled_slots: Vec<u32>,
     /// Slots whose enabled body a dormant entity froze. A wake enables only these.
     dormant_slots: FxHashSet<u32>,
+    /// Slots built without a pose: the body takes its node pose before its first step.
+    pending_poses: FxHashSet<u32>,
     /// Dynamic poses filled by [`Self::take_filled_dynamic_poses`] and restored after the step.
     dynamic_pose_scratch: Vec<(u32, [f32; 7])>,
 }
@@ -287,6 +289,9 @@ pub const MAX_WORLD_EXTENT: f32 = 1.0e7;
 pub const DEFAULT_MAX_LINEAR_VELOCITY: f32 = 400.0;
 
 const MAX_BODY_ADDITIONAL_SOLVER_ITERATIONS: usize = 16;
+
+/// `user_data` of a body whose own mass is its total: its colliders weigh nothing.
+const TOTAL_MASS: u128 = 1;
 
 const REASON_NON_FINITE: u32 = 0;
 const REASON_OUT_OF_BOUNDS: u32 = 1;
@@ -332,6 +337,7 @@ impl PhysicsWorld3D {
             max_linear_velocity: DEFAULT_MAX_LINEAR_VELOCITY,
             disabled_slots: Vec::with_capacity(DISABLED_SLOT_CAPACITY),
             dormant_slots: FxHashSet::default(),
+            pending_poses: FxHashSet::default(),
             dynamic_pose_scratch: Vec::new(),
         };
         // Apply the default quality preset so solver parameters are consistent.
@@ -491,6 +497,12 @@ impl PhysicsWorld3D {
         check_collider_params(&params)?;
         self.require_free_collider_id(entity_index, params.collider_id)?;
 
+        let body = self.rigid_body_set.get(body_handle);
+        let builder = if body.is_some_and(|body| body.user_data == TOTAL_MASS) {
+            builder.density(0.0)
+        } else {
+            builder
+        };
         let groups = Self::make_interaction_groups(params.layer_bits, params.mask_bits);
         let collider = builder
             .translation(Vector::new(

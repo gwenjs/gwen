@@ -96,13 +96,14 @@ impl Physics3DLink {
     }
 
     /// Mutably borrows the world, or refuses when it has not been initialised.
-    pub(crate) fn world_mut(&mut self) -> Result<&mut PhysicsWorld3D, Physics3DError> {
+    pub fn world_mut(&mut self) -> Result<&mut PhysicsWorld3D, Physics3DError> {
         self.world
             .as_mut()
             .ok_or(Physics3DError::WorldNotInitialized)
     }
 
-    /// Steps by `delta` seconds: each dynamic body writes its pose into an existing 3D node.
+    /// Steps by `delta` seconds: a body built without a pose first takes the world pose of its
+    /// node; then each dynamic body writes its pose into an existing 3D node.
     pub fn step(
         &mut self,
         delta: f32,
@@ -111,6 +112,10 @@ impl Physics3DLink {
     ) -> Result<(), Physics3DError> {
         let poses = {
             let world = self.world_mut()?;
+            world.place_pending(delta, |slot| {
+                let entity = EntityId::from_parts(slot, generation(entities, slot));
+                nodes.folded_pose(entity)
+            })?;
             world.step(delta)?;
             world.take_filled_dynamic_poses()
         };
@@ -166,13 +171,8 @@ impl Physics3DLink {
             linear_damping,
             angular_damping,
         );
-        let entity = EntityId::from_parts(entity_index, generation(entities, entity_index));
-        if entities.is_alive(entity) {
-            nodes.add_transform(
-                entity,
-                Transform3D::new(Vec3::new(x, y, z), Quat::IDENTITY, Vec3::ONE),
-            );
-        }
+        let position = Vec3::new(x, y, z);
+        add_node(entity_index, position, Quat::IDENTITY, nodes, entities);
         Ok(true)
     }
 
@@ -231,6 +231,20 @@ impl Physics3DLink {
             }));
         }
         Ok(())
+    }
+}
+
+/// Adds a root node at the pose when the entity of `slot` is alive and has none.
+fn add_node(
+    slot: u32,
+    position: Vec3,
+    rotation: Quat,
+    nodes: &mut TransformSystem3D,
+    entities: &EntityManager,
+) {
+    let entity = EntityId::from_parts(slot, generation(entities, slot));
+    if entities.is_alive(entity) {
+        nodes.add_transform(entity, Transform3D::new(position, rotation, Vec3::ONE));
     }
 }
 

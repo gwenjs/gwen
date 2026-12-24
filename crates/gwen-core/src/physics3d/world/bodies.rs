@@ -67,6 +67,7 @@ impl PhysicsWorld3D {
     /// `true` if a body was found and removed, `false` if none was registered.
     pub fn remove_body(&mut self, entity_index: u32) -> bool {
         self.dormant_slots.remove(&entity_index);
+        self.pending_poses.remove(&entity_index);
         if let Some(handle) = self.entity_handles.remove(&entity_index) {
             // Keep the reverse map in sync.
             self.handle_to_entity.remove(&handle);
@@ -229,6 +230,8 @@ impl PhysicsWorld3D {
             return false;
         };
 
+        // A written pose wins over the node pose of a body built without one.
+        self.pending_poses.remove(&entity_index);
         let rotation = Rotation::from_xyzw(qx, qy, qz, qw).normalize();
         let iso = Pose::from_parts(Vector::new(px, py, pz), rotation);
         body.set_position(iso, true);

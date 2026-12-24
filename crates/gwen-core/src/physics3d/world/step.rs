@@ -1,4 +1,5 @@
 use super::*;
+use crate::transform3d::{Quat, Vec3};
 
 /// The event the handler stores, or `None` when a collider is unknown or its entity is `u32::MAX`.
 /// A collider in `removed` sets `flags` bit 1 (value 2) for side A, bit 2 (value 4) for side B.
@@ -178,6 +179,27 @@ impl PhysicsWorld3D {
         }
         reject_query_direction(dir_x, dir_y, dir_z)?;
         reject_query_max_dist(max_dist)?;
+        Ok(())
+    }
+
+    /// Before its first step, gives each body built without a pose what `of` answers for its
+    /// slot. A refused `delta` leaves every body waiting.
+    pub(crate) fn place_pending(
+        &mut self,
+        delta: f32,
+        mut of: impl FnMut(u32) -> Option<(Vec3, Quat)>,
+    ) -> Result<(), Physics3DError> {
+        reject_step_delta(delta)?;
+        for slot in std::mem::take(&mut self.pending_poses) {
+            let handle = self.entity_handles.get(&slot);
+            let body = handle.and_then(|&handle| self.rigid_body_set.get_mut(handle));
+            let Some((body, (at, turn))) = body.zip(of(slot)) else {
+                continue;
+            };
+            let rotation = Rotation::from_xyzw(turn.x, turn.y, turn.z, turn.w);
+            let iso = Pose::from_parts(Vector::new(at.x, at.y, at.z), rotation);
+            body.set_position(iso, true);
+        }
         Ok(())
     }
 

@@ -1,4 +1,4 @@
-//! The 3D history snap: recompute one node's ancestors and subtree without a full `update`.
+//! Walks of one ancestor chain without a full `update`: the history snap and the folded pose.
 
 use super::{Quat, TransformNode3D, TransformSystem3D, Vec3};
 use crate::ecs::entity::EntityId;
@@ -52,6 +52,28 @@ impl TransformSystem3D {
             }
         }
         stored
+    }
+
+    /// World position and rotation of `entity`, composed root first from the local poses: no
+    /// world cache is read or written. `None` without a node.
+    #[cfg(feature = "physics3d")]
+    pub(crate) fn folded_pose(&mut self, entity: EntityId) -> Option<(Vec3, Quat)> {
+        let limit = self.transforms.len();
+        self.snap_scratch.clear();
+        let mut cursor = Some(entity);
+        while let Some(id) = cursor.filter(|_| self.snap_scratch.len() < limit) {
+            self.snap_scratch.push(id);
+            cursor = self.transforms.get(&id).and_then(TransformNode3D::parent);
+        }
+        let mut folded: Option<TransformNode3D> = None;
+        while let Some(id) = self.snap_scratch.pop() {
+            let mut node = TransformNode3D::new(self.transforms.get(&id)?.local);
+            if let Some(up) = &folded {
+                node.compose(up.world_position, up.world_rotation, up.world_scale, true);
+            }
+            folded = Some(node);
+        }
+        folded.map(|node| (node.world_position, node.world_rotation))
     }
 
     /// Recomputes the world pose of `id` from its parent as [`Self::update`] would. Returns
