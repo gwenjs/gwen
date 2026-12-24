@@ -10,7 +10,7 @@ import { loadModule } from "../zones/zone-support.js";
 
 const manifestFile = fileURLToPath(new URL("../../package.json", import.meta.url));
 
-type Seam = typeof import("../../src/scene/runtime/dev-seam.js");
+type Seam = typeof import("../../src/scene/runtime/store-seam.js");
 type Store = typeof import("../../src/store-entry.js");
 
 afterEach(stopEngines);
@@ -71,7 +71,7 @@ describe("store entry", () => {
   });
 
   it("the store alone plugs into the scene runtime seam", async () => {
-    const seam = await loadModule("../../src/scene/runtime/dev-seam.js");
+    const seam = await loadModule("../../src/scene/runtime/store-seam.js");
     if (!isSeam(seam)) return expect.fail("the scene runtime has no dev seam");
     const store = await loadModule("../../src/store-entry.js");
     if (!isStore(store)) return expect.fail("no store entry");

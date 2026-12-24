@@ -1,8 +1,7 @@
 /** On real wasm, a dev hot swap keeps the store states of what it replaces. */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { defineActor, defineLayout, definePrefab } from "../../src/actor/index";
-import { useActor, useLayout } from "../../src/actor/index";
+import { defineActor, defineLayout, definePrefab, useActor, useLayout } from "../../src/actor";
 import { startScenes } from "../../src/bootstrap.js";
 import {
   hotReplaceActor,
@@ -14,7 +13,7 @@ import { defineScene, onEnter, useSystem } from "../../src/scene-entry.js";
 import type { SceneFactory } from "../../src/scene-entry.js";
 import { defineStore, useStore } from "../../src/store-entry.js";
 import type { StoreDefinition } from "../../src/store-entry.js";
-import { defineSystem } from "../../src/system/index";
+import { defineSystem, onUpdate } from "../../src/system/index";
 import * as scenes from "../scene/support/scene-nav-harness.js";
 
 afterEach(scenes.stopEngines);
@@ -80,8 +79,7 @@ describe.runIf(__GWEN_DEV__)("a hot swap and the stores", () => {
       return defineScene("Pause", () => void seen.push(useStore(Bag)), { overlay: "modal" });
     };
     const first = pause();
-    const [Base] = scenes.plainScenes("Base");
-    if (Base === undefined) return expect.fail("no base scene");
+    const Base = defineScene("Base", () => {});
     for (const score of [5, 7]) {
       const { navigator } = await start(Base, first);
       await navigator.push("Pause");
@@ -113,10 +111,8 @@ describe.runIf(__GWEN_DEV__)("a hot swap and the stores", () => {
     last(run).score = 5;
     last(other).score = 5;
 
-    await hotReplaceScene(
-      first,
-      level(() => ({ score: 0, lives: 3 })),
-    );
+    const wider = level(() => ({ score: 0, lives: 3 }));
+    await hotReplaceScene(first, wider);
     expect(last(run)).toStrictEqual({ score: 0, lives: 3 });
     expect(other).toHaveLength(2);
     expect(other[1]).toBe(other[0]);
@@ -147,14 +143,11 @@ describe.runIf(__GWEN_DEV__)("a hot swap and the stores", () => {
     const bags: State[] = [];
     const pause = (fails: boolean) => {
       const Bag = sceneStore("bag");
-      return defineScene(
-        "Pause",
-        () => {
-          bags.push(useStore(Bag));
-          if (fails) throw new Error("broken factory");
-        },
-        { overlay: "modal" },
-      );
+      const open = () => {
+        bags.push(useStore(Bag));
+        if (fails) throw new Error("broken factory");
+      };
+      return defineScene("Pause", open, { overlay: "modal" });
     };
     const [open, closed, reopened] = [pause(false), pause(true), pause(false)];
     const { navigator } = await start(first, ...scenes.plainScenes("Menu"), open);
@@ -236,7 +229,7 @@ describe.runIf(__GWEN_DEV__)("a hot swap and the stores", () => {
     expect(state.score).toBe(5);
     await engine.stop();
 
-    // An inline actor: the scene swap hands the instance of the old scene to the new code.
+    // An inline actor that outlives its scene: the swap hands the instance to the new code.
     const arena = (tag: string, fresh: () => State) => {
       const Bag = defineStore("bag", fresh, { scope: "scene" });
       const hero = (version: string) =>
@@ -247,17 +240,25 @@ describe.runIf(__GWEN_DEV__)("a hot swap and the stores", () => {
       const Hero = hero(tag);
       const Arena = defineScene("Arena", () => {
         read(`arena ${tag}`, Bag);
-        const heroes = useActor(Hero);
-        onEnter(() => {
-          if (tag === "v1") heroes.spawn(undefined);
-        });
+        useActor(Hero);
       });
       return { Hero, Arena, hero };
     };
     const one = arena("v1", () => ({ score: 0 }));
     const two = arena("v2", () => ({ score: 0 }));
     const three = arena("v3", () => ({ score: 0, lives: 3 }));
-    await start(one.Arena);
+    const { engine: stage } = await start(one.Arena);
+    // Spawned by a global system in a frame of the scene: the scene owns it, its leave keeps it.
+    let spawned = false;
+    const Spawner = defineSystem("hot-store-spawner", () =>
+      onUpdate(() => {
+        if (spawned) return;
+        spawned = true;
+        one.Hero._plugin.spawn();
+      }),
+    );
+    await stage.use(Spawner());
+    await scenes.frames(stage, 1);
     const bag = firstOf("arena v1") ?? expect.fail("the arena did not run");
     bag.score = 5;
 
