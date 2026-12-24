@@ -21,7 +21,6 @@ import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
-import { useStaticBody } from "../../src/composables/use-static-body";
 import { bodySeams } from "../../src/internal/body-owner";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { CollisionContact, Physics2DAPI } from "../../src/types/index";
@@ -180,11 +179,7 @@ describe("2D round shapes on the body of the actor", () => {
     }
     // An old composable makes its own body: a second one is refused, in either order.
     const world = await openWorld();
-    const olds = [
-      () => void useBoxCollider({ w: 1, h: 1 }),
-      () => void useStaticBody(),
-      () => void useDynamicBody(),
-    ];
+    const olds = [() => void useBoxCollider({ w: 1, h: 1 }), () => void useDynamicBody()];
     for (const old of olds) {
       for (const shape of [leftSphere, rightCapsule]) {
         for (const order of [

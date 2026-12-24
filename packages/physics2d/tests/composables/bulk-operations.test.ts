@@ -5,7 +5,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { physicsRig, type PhysicsRig } from "../support/g5-physics-rig";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body.js";
-import { useStaticBody } from "../../src/composables/use-static-body.js";
 
 describe("Bulk operations", () => {
   let rig: PhysicsRig;
@@ -16,15 +15,6 @@ describe("Bulk operations", () => {
 
   afterEach(async () => {
     await rig.stop();
-  });
-
-  it("creates 1000 static bodies, one rigid body each", async () => {
-    await rig.mount(() => {
-      for (let i = 0; i < 1_000; i++) {
-        useStaticBody();
-      }
-    });
-    expect(rig.log.addRigidBody).toHaveLength(1_000);
   });
 
   it("forwards 1000 impulses to the physics service", async () => {

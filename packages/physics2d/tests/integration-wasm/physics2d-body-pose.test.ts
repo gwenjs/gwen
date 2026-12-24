@@ -171,7 +171,10 @@ describe("physics2d body pose through the real WASM", () => {
 
   it("a fixed body of an actor placed at [400, -300] stops a box dropped on it", async () => {
     const world = await openWorld();
-    const Floor = actor(() => useStaticBody());
+    const Floor = actor(() => {
+      useStaticBody();
+      useSphereCollider({ radius: 25 });
+    });
     await world.handle.engine.use(Floor._plugin);
     await load(
       world,
@@ -179,7 +182,7 @@ describe("physics2d body pose through the real WASM", () => {
     );
     const probe = dropBox(world, 400, -500, 25, 25);
     await world.handle.advance(180, STEP);
-    // The floor is a one-metre box centred at -300: the face toward screen-up is at -325, the probe centre 25 above.
+    // The floor is a one-metre ball centred at -300: the face toward screen-up is at -325, the probe centre 25 above.
     expect(position(world, probe).y).toBeCloseTo(-350, 0);
     expect(position(world, probe).x).toBeCloseTo(400, 0);
   });

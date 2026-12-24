@@ -22,7 +22,6 @@
       "useKinematicBody",
       "usePhysics2D",
       "useRigidBody",
-      "useShape",
       "useSphereCollider",
       "useStaticBody"
     ],
@@ -55,7 +54,6 @@
       "PlatformerGroundedSystemOptions",
       "QualityPreset",
       "SensorState",
-      "ShapeOptions",
       "SphereColliderHandle",
       "SphereColliderOptions",
       "StaticBodyHandle",
@@ -140,12 +138,7 @@
     "types": ["CollisionEvent"]
   },
   "./internal": {
-    "values": [
-      "PHYSICS2D_BRIDGE_SCHEMA_VERSION",
-      "ShapeComponent",
-      "_dispatchSensorEnter",
-      "onSensorEnter"
-    ],
-    "types": ["ShapeData"]
+    "values": ["PHYSICS2D_BRIDGE_SCHEMA_VERSION", "_dispatchSensorEnter", "onSensorEnter"],
+    "types": []
   }
 }

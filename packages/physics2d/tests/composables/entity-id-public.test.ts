@@ -10,7 +10,6 @@ const callers: readonly (readonly [string, string, number])[] = [
   ["use-capsule-collider.ts", 'useEntityId("useCapsuleCollider")', 1],
   ["use-dynamic-body.ts", 'useEntityId("useDynamicBody")', 1],
   ["use-kinematic-body.ts", 'useEntityId("useKinematicBody")', 1],
-  ["use-shape.ts", 'useEntityId("useShape")', 1],
   ["use-sphere-collider.ts", 'useEntityId("useSphereCollider")', 1],
   ["use-static-body.ts", 'useEntityId("useStaticBody")', 1],
 ];

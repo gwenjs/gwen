@@ -21,14 +21,12 @@ export {
   useSphereCollider,
   useCapsuleCollider,
   defineLayers,
-  useShape,
   useKinematicBody,
 } from "./composables/index";
 export type {
   BoxColliderOptions,
   SphereColliderOptions,
   CapsuleColliderOptions,
-  ShapeOptions,
 } from "./composables/index";
 export type {
   StaticBodyOptions,

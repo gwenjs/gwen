@@ -13,7 +13,6 @@ import { useBoxCollider } from "../src/composables/use-box-collider.js";
 import { useCapsuleCollider } from "../src/composables/use-capsule-collider.js";
 import { useDynamicBody } from "../src/composables/use-dynamic-body.js";
 import { useKinematicBody } from "../src/composables/use-kinematic-body.js";
-import { useShape } from "../src/composables/use-shape.js";
 import { useSphereCollider } from "../src/composables/use-sphere-collider.js";
 import { useStaticBody } from "../src/composables/use-static-body.js";
 
@@ -62,7 +61,6 @@ describe("physics2d actor composable names", () => {
       ["useCapsuleCollider", () => useCapsuleCollider({ radius: 1, height: 2 })],
       ["useDynamicBody", () => useDynamicBody()],
       ["useKinematicBody", () => useKinematicBody()],
-      ["useShape", () => useShape({})],
       ["useSphereCollider", () => useSphereCollider({ radius: 1 })],
       ["useStaticBody", () => useStaticBody()],
     ];

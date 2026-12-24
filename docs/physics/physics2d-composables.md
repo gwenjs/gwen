@@ -168,15 +168,16 @@ const PlatformActor = defineActor(PlatformPrefab, () => {
   })
 })
 
-// Immovable ground
+// Immovable round rock
 const GroundActor = defineActor(GroundPrefab, () => {
   useStaticBody()
+  useSphereCollider({ radius: 64 })
 })
 ```
 
 ## Colliders
 
-`useSphereCollider` and `useCapsuleCollider` add their shape to the one body of the actor. With `useKinematicBody` that body is kinematic. With no body composable it is a static body. Several shapes share it. `useBoxCollider` still registers its own fixed body: in one actor with a sphere or a capsule, it throws `PHYSICS2D:BODY_ALREADY_EXISTS`, and so do `useDynamicBody` and `useStaticBody`.
+`useSphereCollider` and `useCapsuleCollider` add their shape to the one body of the actor. With `useKinematicBody` that body is kinematic. With `useStaticBody` or no body composable it is a static body. Several shapes share it. `useBoxCollider` still registers its own fixed body: in one actor with a sphere or a capsule, it throws `PHYSICS2D:BODY_ALREADY_EXISTS`, and so does `useDynamicBody`.
 
 | Composable | Shape |
 |---|---|
@@ -357,7 +358,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 - `linearDamping?: number` — Linear velocity damping (default: 0)
 - `angularDamping?: number` — Angular velocity damping (default: 0)
 - `fixedRotation?: boolean` — Lock rotation (default: false)
-- `shape?` — `"ball"` or a box. Both use half-extent `pixelsPerMeter / 2`, 25 world units at 50. `useDynamicBody` does not read `useShape`
+- `shape?` — `"ball"` or a box. Both use half-extent `pixelsPerMeter / 2`, 25 world units at 50
 - `layer?`, `mask?` — Copied onto that box or ball
 
 **Kinematic body options:**
@@ -365,7 +366,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 - `initialRotation?` — Starting angle
 - `fixedRotation?` — Lock rotation
 
-**Static body options:** `shape?` (`"box"` or `"ball"`), `layer?`, `mask?`, `isSensor?`. `useStaticBody` reads `w`, `h` and `radius` from `useShape` when that component is present.
+**Static body options:** `layer?`, `mask?`, the default of each sphere and capsule on the body. A value set on a shape wins. The body has no shape of its own. With `useBoxCollider` or `useDynamicBody` it throws `PHYSICS2D:BODY_ALREADY_EXISTS`.
 
 ### Applying Forces
 
@@ -385,16 +386,6 @@ body.applyForce(0, 500)
 // Use for: jumps, explosions, knockbacks
 body.applyImpulse(0, 500)
 ```
-
-### Shape Component
-
-`useShape()` stores `w`, `h`, `radius` and `depth` on the actor. `useStaticBody` reads `w`, `h` and `radius`. `useDynamicBody` does not.
-
-```ts
-useShape({ w: 32, h: 48 })
-```
-
-Only `useStaticBody` reads them today: no renderer composable does.
 
 ### Enabling and Disabling Bodies
 
@@ -424,7 +415,6 @@ onUpdate(() => {
 | `useBoxCollider(opts)` | `BoxColliderHandle` | Registers a fixed body and a box. |
 | `useCapsuleCollider(opts)` | `CapsuleColliderHandle` | Adds a capsule to the body of the actor. |
 | `useSphereCollider(opts)` | `SphereColliderHandle` | Adds a circle to the body of the actor. |
-| `useShape(opts)` | `void` | Sets shared shape dimensions for the actor. |
 | `defineLayers(def)` | `Record<string, number>` | Declares named collision layers with bitmask values. |
 
 ### Event Handlers

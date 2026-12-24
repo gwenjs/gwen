@@ -8,7 +8,6 @@ import { LAYER_ERROR_CODES, LayerRegistry, PhysicsStaleEntityError } from "@gwen
 import { usePhysics2D } from "../src/composables";
 import * as contact from "../src/composables/on-contact";
 import * as sensor from "../src/composables/on-sensor";
-import { useShape } from "../src/composables/use-shape";
 import { useStaticBody } from "../src/composables/use-static-body";
 import * as errors from "../src/errors";
 import { Physics2DPlugin } from "../src/index";
@@ -141,7 +140,6 @@ describe("physics2d error messages", () => {
     ],
     ["onContact", () => contact.onContact(() => undefined)],
     ["Physics2DPlugin", () => contact._clearContactCallbacks(1n)],
-    ["useShape", () => useShape({})],
   ] as const)("%s names itself", async (name, call) => {
     const error = await caught(call);
     expect(error).toBeInstanceOf(GwenContextError);

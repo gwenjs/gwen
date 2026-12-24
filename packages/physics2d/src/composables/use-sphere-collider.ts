@@ -20,7 +20,7 @@ import { useActorBody2D } from "../plugin/actor-body";
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics2d` is not registered.
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside a `defineActor()` factory.
  * @throws {GwenError} `PHYSICS2D:BODY_ALREADY_EXISTS` if the actor also has `useBoxCollider()` or
- * a body composable.
+ * `useDynamicBody()`.
  *
  * @example
  * ```typescript
