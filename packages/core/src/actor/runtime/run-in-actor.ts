@@ -1,22 +1,24 @@
-import { _currentActor } from "../../system/runtime/use-component";
+import { _currentActor } from "../../context/current-actor";
 import { uncheckedAt } from "@gwenjs/kit";
 import { _actorCtx } from "./actor-context";
 import { hasEnded } from "./end-actor";
 import type { ActorContext } from "./define-actor";
 import type { ActorInstance } from "./types";
 
+// The layers under this one read the actor slot here: `useComponent(def)`, timers, sequences.
+_currentActor.slot = _actorCtx;
+
 /**
- * Runs `fn` with `ctx` as the current actor, in the actor slot and in the system-layer slot
- * that `useComponent(def)` reads.
+ * Runs `fn` with `ctx` as the current actor.
  * @internal
  */
 export function runInActor<R>(ctx: ActorContext, fn: () => R): R {
-  return _actorCtx.run(ctx, () => _currentActor.run(ctx, fn));
+  return _actorCtx.run(ctx, fn);
 }
 
 /**
- * Runs the `onFactoryEnd` callbacks of `instance` in order, once, with no current actor in either
- * slot: an actor spawned by another factory does not see that actor. The first throw stops the next
+ * Runs the `onFactoryEnd` callbacks of `instance` in order, once, with no current actor: an actor
+ * spawned by another factory does not see that actor. The first throw stops the next
  * ones, and so does the end of the actor.
  * @internal
  */
@@ -24,11 +26,9 @@ export function runFactoryEnd(instance: Pick<ActorInstance<unknown>, "_factoryEn
   const callbacks = instance._factoryEnd;
   if (callbacks === undefined) return;
   instance._factoryEnd = undefined;
-  _actorCtx.run(null, () =>
-    _currentActor.run(null, () => {
-      for (let i = 0; i < callbacks.length && !hasEnded(instance); i++) {
-        uncheckedAt(callbacks, i)();
-      }
-    }),
-  );
+  _actorCtx.run(null, () => {
+    for (let i = 0; i < callbacks.length && !hasEnded(instance); i++) {
+      uncheckedAt(callbacks, i)();
+    }
+  });
 }

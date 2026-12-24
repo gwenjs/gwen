@@ -91,6 +91,31 @@ export default defineScene("Arena", () => {
 
 Sans scope courant, un timer tourne sur l'horloge du moteur jusqu'à ce qu'il se déclenche ou soit annulé.
 
+## Un délai à chaque vie
+
+Un `useSequence` ou un `useTimer` créé dans la factory d'un acteur finit avec son acteur. Quand l'acteur retourne dans son pool :
+
+- un timer de factory est annulé : `done` vaut `true`, avec `repeat` aussi ;
+- une séquence de factory est réinitialisée : elle reste muette jusqu'à `play()`.
+
+Un timer de factory ne sert donc pas la vie suivante. Pour un délai à chaque vie, utilisez une séquence : appelez `play()` dans `onStart` pour la première vie et dans `onEnable` pour les suivantes.
+
+```ts check
+import { defineActor, definePrefab, onEnable, onStart } from "@gwenjs/core/actor";
+import { useSequence } from "@gwenjs/core/tween";
+
+declare function explode(): void;
+
+export const Bomb = defineActor(definePrefab([]), () => {
+  const fuse = useSequence([{ wait: 3 }]);
+  fuse.onComplete(() => explode());
+  onStart(() => fuse.play());
+  onEnable(() => fuse.play());
+});
+```
+
+Un scope en pause les fige seulement : elles reprennent après. Les timers de scène et de système ne changent pas.
+
 ## Onglet caché
 
 Quand l'onglet est caché, le moteur tient la simulation avec la raison `hidden`. Il relâche le hold quand l'onglet redevient visible. Un retour prend au plus un pas.

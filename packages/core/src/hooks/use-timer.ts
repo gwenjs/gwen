@@ -9,6 +9,7 @@
 
 import { requireEngine } from "../engine/context.js";
 import { GwenScope } from "../context/scope.js";
+import { _currentActor } from "../context/current-actor.js";
 
 /** Rounding slack of the countdown: `0.1 - 6 / 60` is a hair above 0 in floating point. */
 const EPS = 1e-9;
@@ -36,6 +37,8 @@ export interface TimerOptions {
  * Call `fn` once `seconds` of scope time have passed, or every `seconds` with `repeat`.
  *
  * A timer fires on the first update at the earliest, also with `seconds` 0.
+ * A timer made in an actor factory is cancelled when that actor goes back to its pool: `done` is
+ * `true`, with `repeat` too. For a delay in each life, use `useSequence` and play it in each life.
  *
  * @param seconds - Time before the call, in seconds of the scope clock.
  * @param fn - Callback, called with no argument.
@@ -84,6 +87,13 @@ export function useTimer(seconds: number, fn: () => void, options?: TimerOptions
   off =
     scope === null ? engine.hooks.hook("engine:update", tick) : scope.hook("engine:update", tick);
 
+  const cancel = (): void => {
+    if (done) return;
+    done = true;
+    off();
+  };
+  _currentActor.slot?.get()?.instance._release.push(cancel);
+
   return {
     get remaining() {
       return left <= EPS ? 0 : left;
@@ -91,10 +101,6 @@ export function useTimer(seconds: number, fn: () => void, options?: TimerOptions
     get done() {
       return done;
     },
-    cancel() {
-      if (done) return;
-      done = true;
-      off();
-    },
+    cancel,
   };
 }
