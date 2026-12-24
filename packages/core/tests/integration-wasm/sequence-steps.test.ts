@@ -336,12 +336,7 @@ describe("useSequence steps", () => {
   it("later slot", () =>
     withRig(async ({ log, note, advance, sequence }) => {
       const long: SequenceHandle = sequence([{ wait: 10 }]);
-      const short = sequence([
-        { wait: 0.49 },
-        () => long.reset(),
-        { wait: 0.49 },
-        () => note("end"),
-      ]);
+      const short = sequence([{ wait: 0.5 }, () => long.reset(), { wait: 0.5 }, () => note("end")]);
       // `short` claims first, so the slot `long` frees comes after it in the tick.
       [short, long].forEach(start);
       await advance(70);

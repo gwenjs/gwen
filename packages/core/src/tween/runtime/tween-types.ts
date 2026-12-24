@@ -272,7 +272,8 @@ export interface SequenceHandle {
   reset(): void;
 
   /**
-   * Register a callback fired when the sequence completes all steps.
+   * Register a callback fired when the sequence completes all steps, at the end of each cycle
+   * with `repeat`.
    *
    * @param cb - Callback function (no arguments)
    * @since 1.0.0

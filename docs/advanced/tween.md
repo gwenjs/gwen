@@ -86,6 +86,8 @@ Each step type:
 
 A step may also be a function, called with no argument. Nothing starts before `play()`. `play()` restarts from the first step and `reset()` stops, also from a step or `onComplete`. `pause()` stops too: there is no resume. A step that calls `play()` with no wait or tween before it restarts on the next update. A step that throws stops the sequence.
 
+With `{ repeat: true }` the first step follows the last one, and `onComplete` runs at the end of each cycle. A cycle that takes no game time runs once per update. The time past the end of a wait counts for the next wait, so a long pattern does not drift. A tween step ends that leftover: a wait after a tween step counts from the update that ends the tween. [Time and Pause](/essentials/time-and-pause#steps-in-order) shows a full pattern.
+
 ### Sequence API
 
 | Method | Description |
@@ -93,7 +95,7 @@ A step may also be a function, called with no argument. Nothing starts before `p
 | `seq.play()` | Start from step 0 (restarts if already playing) |
 | `seq.pause()` | Stop at the active step (no resume) |
 | `seq.reset()` | Stop and go back to step 0 |
-| `seq.onComplete(cb)` | Register a callback fired when all steps finish |
+| `seq.onComplete(cb)` | Register a callback fired when all steps finish, at each cycle with `repeat` |
 
 ::: warning
 Register `onComplete` on the sequence, not on individual tween handles. Calling `seq.play()` clears `onComplete` callbacks on the tween handles internally.
@@ -251,7 +253,7 @@ If you need to stop a tween early, call `reset()`. The slot is not released auto
 | Function | Description |
 |---|---|
 | `useTween<T>(options)` | Create a tween inside a system; returns a `TweenHandle<T>`, or `null` if a `drop` pool is exhausted |
-| `useSequence(steps)` | Chain tweens, `{ wait }` and function steps in order; returns a `SequenceHandle` with `play`, `pause`, `reset`, `onComplete` |
+| `useSequence(steps, options?)` | Chain tweens, `{ wait }` and function steps in order; returns a `SequenceHandle` with `play`, `pause`, `reset`, `onComplete` |
 | `tween.play(segment)` | Start animation from `from` to `to` over `duration` |
 | `tween.pause()` | Freeze at current value (don't reset) |
 | `tween.reset()` | Stop and reset to initial state |

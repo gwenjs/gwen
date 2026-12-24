@@ -12,11 +12,15 @@ import { GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../errors.generated";
 import { uncheckedAt } from "@gwenjs/kit";
 import { getTweenManager } from "./tween-manager";
+import { TweenSlot } from "./tween-pool";
 import { GwenScope } from "../../context/scope.js";
 import { _currentActor } from "../../context/current-actor.js";
 import type { SequenceHandle, SequenceStep, TweenHandle } from "./tween-types";
 
 // ── useSequence ────────────────────────────────────────────────────────────
+
+/** Rounding slack of a wait, as in `useTimer`. A wait within it is a wait of 0. */
+const EPS = 1e-9;
 
 /**
  * Creates a {@link SequenceHandle} that plays a series of tween animations
@@ -32,6 +36,13 @@ import type { SequenceHandle, SequenceStep, TweenHandle } from "./tween-types";
  * - `{ wait }` — waits `wait` seconds in a freshly claimed pool slot that is released
  *   immediately after it completes. `{ wait: 0 }` waits for the next update.
  * - a function, called with no argument. What it returns is ignored.
+ *
+ * **Repeat:** with `{ repeat: true }` the first step follows the last one, and `onComplete` runs at
+ * the end of each cycle. A cycle that takes no game time runs once per update.
+ *
+ * **Time:** the time past the end of a wait counts for the next wait, function steps in between
+ * and the next cycle included, so several steps may run in one update. A tween step and a wait of 0
+ * end that leftover: a wait after a tween step counts from the update that ends the tween.
  *
  * **Notes:**
  * - **Calling `sequence.play()` internally calls `tween.play()` on each step,
@@ -49,6 +60,7 @@ import type { SequenceHandle, SequenceStep, TweenHandle } from "./tween-types";
  * - For a delay in each life, call `play()` in `onStart` and in `onEnable`.
  *
  * @param steps - Ordered list of {@link SequenceStep} entries to execute.
+ * @param options - `repeat`: start again at the first step after the last one.
  * @returns A {@link SequenceHandle} with `play`, `pause`, `reset`, and
  *          `onComplete` methods.
  * @throws {GwenContextError} If called outside an active engine context.
@@ -71,11 +83,15 @@ import type { SequenceHandle, SequenceStep, TweenHandle } from "./tween-types";
  *
  * @since 1.0.0
  */
-export function useSequence(steps: SequenceStep[]): SequenceHandle {
+export function useSequence(
+  steps: SequenceStep[],
+  options?: { readonly repeat?: boolean },
+): SequenceHandle {
   const engine = useEngine("useSequence");
   const manager = getTweenManager(engine);
   // Read once, here: a wait step is claimed later, from a tween callback, outside any scope.
   const gate = GwenScope.current();
+  const repeat = options?.repeat === true;
 
   // ── Internal state ──────────────────────────────────────────────────────────
 
@@ -91,10 +107,16 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
   /** `true` once the actor that made the sequence has ended. */
   let _ended = false;
 
+  /** Seconds the last wait ran past its end: the next wait counts them. */
+  let _carry = 0;
+
+  /** `true` once the cycle met a wait or a tween: it took an update. */
+  let _waited = false;
+
   /** The active wait slot currently executing (if any), or null. */
   let _activeWaitSlot: TweenHandle<number> | null = null;
 
-  /** Registered completion callbacks — fired once when all steps finish. */
+  /** Registered completion callbacks — fired when all steps finish. */
   const _completeCbs: Array<() => void> = [];
 
   /** Leave the current run: what it started moves nothing on, and its wait slot is free. */
@@ -113,7 +135,7 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
     const outer = _instant;
     _instant = index === 0;
     try {
-      _runStep(index);
+      _runSteps(index);
     } catch (error) {
       _leave();
       throw error;
@@ -123,74 +145,87 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
   }
 
   /**
-   * Execute the step at `index`.
-   *
-   * When the step finishes it recursively calls itself with `index + 1`,
-   * forming a lightweight completion-callback chain.  When `index` is past the
-   * end of the steps array the sequence is marked as done and all registered
-   * `onComplete` callbacks are fired.
-   *
-   * For `{ wait }` steps a temporary pool slot is claimed just-in-time and
-   * released as soon as the wait completes, keeping pool pressure minimal.
-   *
-   * @param index - Zero-based index of the step to run.
+   * Claim a slot and run from step `next` once `seconds` have passed. With 0, on the next update,
+   * and not on a held one, whose `dt` is 0. The slot goes back to the pool when it completes.
    */
-  function _runStep(index: number): void {
-    // All steps have finished.
-    if (index >= steps.length) {
-      for (let i = 0; i < _completeCbs.length; i++) {
-        uncheckedAt(_completeCbs, i)();
-      }
-      return;
+  function _sleep(next: number, seconds: number): void {
+    // Under the 'drop' policy with an exhausted pool, claim() returns null.
+    const waitSlot = manager.claim<number>(
+      { duration: seconds > 0 ? seconds - EPS : Number.MIN_VALUE },
+      gate,
+    );
+    if (waitSlot === null) {
+      throw new GwenError(
+        CoreErrorCodes.TWEEN_POOL_EXHAUSTED,
+        "The tween pool dropped the wait step of the sequence.",
+        {
+          composable: "useSequence",
+          hint: __GWEN_DEV__ ? "Do not use the 'drop' pool policy with useSequence." : undefined,
+        },
+      );
     }
+    _carry = 0;
+    _activeWaitSlot = waitSlot;
+    waitSlot.play({ from: 0, to: 1 });
+    waitSlot.onComplete(() => {
+      // Read before the release, which clears the slot.
+      if (seconds > 0 && waitSlot instanceof TweenSlot) _carry = waitSlot._elapsed - seconds;
+      manager.release(waitSlot);
+      _activeWaitSlot = null;
+      _run(next);
+    });
+  }
 
-    _currentStep = index;
-    const step: SequenceStep = index < 0 ? { wait: 0 } : uncheckedAt(steps, index); // -1: restart
+  /**
+   * Run the steps from `from` until one has to wait. Past the last step, fire `onComplete`, then
+   * stop, or go on at step 0 with `repeat`. A loop, so many short cycles do not grow the stack.
+   */
+  function _runSteps(from: number): void {
     const turn = _turn;
-
-    if (typeof step === "function") {
-      step();
-      // The function may have stopped or restarted the sequence.
-      if (turn === _turn) _runStep(index + 1);
-    } else if ("wait" in step) {
-      // ── Wait step ────────────────────────────────────────────────────────────
-      //
-      // Claim a temporary number tween for the wait duration (0 → 1).
-      // Store the slot on the instance so pause()/reset() can access it.
-      // The slot is released immediately after completion so it returns to
-      // the pool without occupying a slot between steps.
-      // A wait of 0 ends on the next update, and not on a held one, whose `dt` is 0.
-      const waitDuration = Math.max(step.wait, Number.MIN_VALUE);
-      // Policy is 'grow' (default) or 'throw' in typical engine usage.
-      // Under 'drop' policy with an exhausted pool, claim() returns null and the
-      // sequence throws CORE:TWEEN_POOL_EXHAUSTED — callers must not use 'drop' policy with useSequence.
-      const waitSlot = manager.claim<number>({ duration: waitDuration }, gate);
-      if (waitSlot === null) {
-        throw new GwenError(
-          CoreErrorCodes.TWEEN_POOL_EXHAUSTED,
-          "The tween pool dropped the wait step of the sequence.",
-          {
-            composable: "useSequence",
-            hint: __GWEN_DEV__ ? "Do not use the 'drop' pool policy with useSequence." : undefined,
-          },
-        );
+    // A step or `onComplete` may stop or restart the sequence: the loop then ends.
+    for (let index = from; turn === _turn; index++) {
+      if (index >= steps.length) {
+        for (let i = 0; i < _completeCbs.length; i++) {
+          uncheckedAt(_completeCbs, i)();
+        }
+        if (!repeat || turn !== _turn) return;
+        // No wait and no tween: the cycle took no update, so the next one waits for one.
+        if (!_waited) return _sleep(0, 0);
+        _waited = false;
+        index = -1;
+        continue;
       }
-      _activeWaitSlot = waitSlot;
-      waitSlot.play({ from: 0, to: 1 });
-      waitSlot.onComplete(() => {
-        manager.release(waitSlot);
-        _activeWaitSlot = null;
-        _run(index + 1);
-      });
-    } else {
-      // ── Tween step ───────────────────────────────────────────────────────────
-      step.tween.play({ from: step.from, to: step.to });
-      step.tween.onComplete(() => {
+
+      _currentStep = index;
+      const step: SequenceStep = uncheckedAt(steps, index);
+
+      if (typeof step === "function") {
+        step();
+        continue;
+      }
+      _waited = true;
+
+      if ("wait" in step) {
+        if (!(step.wait > EPS)) return _sleep(index + 1, 0);
+        const need = step.wait - _carry;
+        if (need > EPS) return _sleep(index + 1, need);
+        _carry = -need;
+        continue;
+      }
+
+      const { tween } = step;
+      _carry = 0;
+      tween.play({ from: step.from, to: step.to });
+      tween.onComplete(() => {
         // Stopped, or a `loop` or `yoyo` tween that completes again: move on once.
         if (turn !== _turn) return;
         _turn++;
-        _run(index + 1);
+        // A tween of 0 s also ends on a held update: with `repeat`, what follows waits.
+        const held = tween instanceof TweenSlot && tween._duration <= 0 && tween._elapsed === 0;
+        if (repeat && held) _sleep(index + 1, 0);
+        else _run(index + 1);
       });
+      return;
     }
   }
 
@@ -209,7 +244,9 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
       // A restart that took no time waits for the next update: no recursion.
       const later = _instant;
       _leave(); // No tween is paused: a finished run may leave it to another owner.
-      _run(later ? -1 : 0);
+      _carry = 0;
+      if (later) _sleep(0, 0);
+      else _run(0);
     },
 
     /**
@@ -247,7 +284,7 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
     },
 
     /**
-     * Register a callback that fires when all steps have completed.
+     * Register a callback that fires when all steps have completed, at each cycle with `repeat`.
      *
      * Multiple callbacks may be registered; they are invoked in registration
      * order after the final step finishes.
