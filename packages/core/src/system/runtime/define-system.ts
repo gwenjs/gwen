@@ -368,6 +368,7 @@ export function defineSystem<Args extends unknown[]>(
               slots: _scope?.handOff() ?? new Map(),
               paused: _scope?.paused === true,
               id: _gwenScope?.meta.id,
+              owner: _gwenScope?.owner ?? null,
             };
             _scope = null;
             const gwenScope = _gwenScope;
@@ -380,10 +381,12 @@ export function defineSystem<Args extends unknown[]>(
             _root = root;
             try {
               _keepId = from.id;
-              begin(from.slots);
+              // Born under the old owner again: a `scene` store read in setup finds its scene.
+              if (from.owner === null) begin(from.slots);
+              else from.owner.run(() => begin(from.slots));
             } catch (error) {
               // The scope may hold a half-run setup. Park every slot and dispose the rest.
-              _parked = { slots: _scope?.park() ?? from.slots, paused: from.paused, id: from.id };
+              _parked = { ...from, slots: _scope?.park() ?? from.slots };
               _scope = null;
               disposeOrReport(_gwenScope, _engine, pluginName);
               track();

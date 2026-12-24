@@ -92,7 +92,9 @@ export function installHotActor<Props, PublicAPI>(
           entityId,
         };
         if (previous !== undefined) meta.id = previous.meta.id;
-        const actorScope = new GwenScope(engine, meta, null, instance._scope);
+        // Born under the old owner again: a `scene` store read by the factory finds its scene.
+        const born = () => new GwenScope(engine, meta, null, instance._scope);
+        const actorScope = previous?.owner ? previous.owner.run(born) : born();
         _actorScopes.set(instance, actorScope);
         try {
           // A component the prefab gained is added; one it lost, or one already there, is left as is.
