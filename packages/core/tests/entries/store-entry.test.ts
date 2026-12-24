@@ -58,7 +58,7 @@ describe("store entry", () => {
     }
   });
 
-  it("the scene module auto-imports the store", async () => {
+  it("auto-imports useSave", async () => {
     const stored: AutoImport[] = [];
     const kit = { options: {}, addAutoImports: (rows: AutoImport[]) => stored.push(...rows) };
     if (!isKit(kit)) return expect.fail("no kit");
@@ -67,6 +67,7 @@ describe("store entry", () => {
     expect(stored.filter((row) => row.from === "@gwenjs/core/store")).toEqual([
       { name: "defineStore", from: "@gwenjs/core/store" },
       { name: "useStore", from: "@gwenjs/core/store" },
+      { name: "useSave", from: "@gwenjs/core/store" },
     ]);
   });
 
