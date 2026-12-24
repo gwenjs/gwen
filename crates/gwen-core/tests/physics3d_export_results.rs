@@ -6,6 +6,7 @@
 #![cfg(feature = "physics3d")]
 
 use gwen_core::bindings::Engine;
+use gwen_core::physics3d::events::MAX_COLLISION_EVENTS_3D;
 use gwen_core::physics3d::Physics3DError;
 use std::cmp::Ordering;
 
@@ -430,6 +431,25 @@ fn event_getters_without_a_world_return_zero() -> Result<(), Physics3DError> {
     let engine = engine()?;
     assert_eq!(engine.physics3d_get_collision_event_count(), 0);
     assert_eq!(engine.physics3d_get_collision_events_ptr(), 0);
+    Ok(())
+}
+
+#[test]
+fn an_overflow_counts_1035_events_with_a_limit_of_1024() -> Result<(), Physics3DError> {
+    assert_eq!(MAX_COLLISION_EVENTS_3D, 1024);
+    let mut engine = Engine::new(64).map_err(Physics3DError::Core)?;
+    engine.physics3d_init(0.0, 0.0, 0.0, 64);
+    // 46 sensors on one spot: 46 * 45 / 2 = 1035 pairs start in the first step.
+    for slot in 0..46 {
+        engine.physics3d_add_body(slot, 0.0, 0.0, 0.0, 1, 1.0, 0.0, 0.0)?;
+        engine.physics3d_add_box_collider(
+            slot, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, true, 0.5, 0.0, ALL_BITS, ALL_BITS, 0,
+        )?;
+    }
+    engine.physics3d_step(1.0 / 60.0)?;
+    assert_eq!(engine.physics3d_get_collision_event_count(), 1035);
+    engine.physics3d_consume_events()?;
+    assert_eq!(engine.physics3d_get_collision_event_count(), 0);
     Ok(())
 }
 
