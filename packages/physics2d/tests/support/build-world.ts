@@ -3,7 +3,11 @@ import { expect } from "vitest";
 
 import { readCollisionEvents } from "@gwenjs/physics-core";
 import { entityIndex } from "@gwenjs/schema";
-import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import {
+  createRealEngine,
+  type CreateRealEngineOptions,
+  type RealEngineHandle,
+} from "@gwenjs/core/testing";
 import "../../src/augment";
 import * as layout from "../../src/plugin/body-record";
 import { Physics2DPlugin } from "../../src/plugin/index";
@@ -24,8 +28,13 @@ function isPhysics2d(engine: object): engine is Physics2DWasmBridge {
   return "physics_step" in engine;
 }
 
-export async function openEngine(maxEntities = 256) {
-  const handle = await createRealEngine({ variant: "physics2d", maxEntities, physicsHz: 60 });
+export async function openEngine(maxEntities = 256, logger?: CreateRealEngineOptions["logger"]) {
+  const handle = await createRealEngine({
+    variant: "physics2d",
+    maxEntities,
+    physicsHz: 60,
+    ...(logger === undefined ? {} : { logger }),
+  });
   opened.push(handle);
   const wasm = handle.bridge.engine();
   const memory = handle.bridge.getLinearMemory();
