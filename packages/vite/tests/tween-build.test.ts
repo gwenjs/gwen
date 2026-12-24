@@ -336,6 +336,22 @@ describe("tweens in a build", { timeout: TIMEOUT }, () => {
     expect(await buildGame(root)).toMatchObject(WITH);
   });
 
+  it("a minified alias shadowed in a package stays out", async () => {
+    const root = game({ imports: `import { run } from "plug";\n`, body: "run({ e: (n) => n });" });
+    write(
+      root,
+      "node_modules/plug/package.json",
+      `{ "name": "plug", "type": "module", "exports": "./index.js" }`,
+    );
+    // A library build names the import `e`, and the same letter elsewhere.
+    write(
+      root,
+      "node_modules/plug/index.js",
+      `import { useService as e } from "@gwenjs/core/system";\nconst b = (e) => e + 1;\nexport const run = (x) => {\n  const e = (n) => b(n);\n  return e(x.e(1));\n};\nexport const read = () => e("audio");\n`,
+    );
+    expect(await buildGame(root)).toMatchObject(WITHOUT);
+  });
+
   it("features tweens forces the runtime on or off", async () => {
     const off = "features: { tweens: false }";
     const forced = await buildGame(game({ config: "features: { tweens: true }" }));
