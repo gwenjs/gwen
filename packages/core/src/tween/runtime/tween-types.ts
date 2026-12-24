@@ -198,8 +198,8 @@ export interface TweenHandle<T extends TweenableValue> {
 // ── Sequence ─────────────────────────────────────────────────────────────────
 
 /**
- * A single step in a sequence: a tween animation, a wait delay, or a function, called with no
- * argument. What the function returns is ignored.
+ * A single step in a tween sequence.
+ * Either a tween animation, a wait delay or a function with no argument.
  *
  * @since 1.0.0
  *
@@ -212,7 +212,6 @@ export interface TweenHandle<T extends TweenableValue> {
  * };
  *
  * const step2: SequenceStep = { wait: 1.5 };
- * const step3: SequenceStep = () => fire();
  * ```
  */
 export type SequenceStep =
@@ -233,7 +232,7 @@ export type SequenceStep =
 /**
  * Runtime handle for a sequence of tweens and delays.
  *
- * A sequence runs tweens, delays and functions in order. Nothing starts before `play()`.
+ * A sequence plays multiple tweens in order, with optional delays between them.
  *
  * @since 1.0.0
  *
@@ -251,7 +250,8 @@ export type SequenceStep =
  */
 export interface SequenceHandle {
   /**
-   * Start the sequence at its first step. `play()` restarts it when it already runs.
+   * Start playing the sequence from the beginning.
+   * Starts the first step if one exists.
    *
    * @since 1.0.0
    */

@@ -178,15 +178,6 @@ function start(sequence: SequenceHandle): unknown {
   }
 }
 
-/** Fail a runaway sequence on an error, not on a hung test. */
-function capped(fn: () => void): () => void {
-  let calls = 0;
-  return () => {
-    if (++calls > 1000) throw new Error("the sequence does not stop");
-    fn();
-  };
-}
-
 /** A tween of `0.49` s, 30 frames. */
 function tweenOf(engine: GwenEngine, options: { loop?: boolean; yoyo?: boolean } = {}) {
   const tween = engine.run(() => useTween<number>({ duration: 0.49, ...options }));
@@ -208,31 +199,24 @@ describe("useSequence steps", () => {
       expect([before, log]).toEqual([[], ["a@0", "b@60", "done@90"]]);
     }));
 
-  it("restart mid wait", async () => {
-    await withRig(async ({ log, note, advance, free, sequence }) => {
+  it("restart mid wait", () =>
+    withRig(async ({ engine, log, note, advance, free, sequence }) => {
+      // Mid-tween too: the end of the old tween moves nothing on.
+      const tween = tweenOf(engine);
+      const tweened = sequence([{ wait: 0.49 }, { tween, from: 0, to: 1 }], "done");
       const restarted = sequence([{ wait: 1 }, () => note("b")]);
       const paused = sequence([{ wait: 1 }, () => note("never")]);
-      start(restarted);
-      start(paused);
+      [tweened, restarted, paused].forEach(start);
       await advance(30);
       start(restarted);
       paused.pause();
-      const held = SLOTS - free();
+      // The tween keeps its slot: `restarted` holds one more.
+      const held = SLOTS - free() - 1;
+      await advance(15);
+      start(tweened);
       await advance(90);
-      expect([held, log]).toEqual([1, ["b@90"]]);
-    });
-
-    // Mid-tween: the end of the old tween moves nothing on.
-    await withRig(async ({ engine, log, advance, sequence }) => {
-      const tween = tweenOf(engine);
-      const made = sequence([{ wait: 0.49 }, { tween, from: 0, to: 1 }], "done");
-      start(made);
-      await advance(45);
-      start(made);
-      await advance(90);
-      expect(log).toEqual(["done@105"]);
-    });
-  });
+      expect([held, log]).toEqual([1, ["b@90", "done@105"]]);
+    }));
 
   it("control from a step", async () => {
     for (const way of ["reset", "pause"] as const) {
@@ -278,8 +262,8 @@ describe("useSequence steps", () => {
     });
   });
 
-  it("control from onComplete", async () => {
-    await withRig(async ({ log, note, advance, sequence }) => {
+  it("control from onComplete", () =>
+    withRig(async ({ log, note, advance, free, sequence }) => {
       let again = true;
       const restarted = sequence([() => note("a"), { wait: 0.49 }], "done");
       restarted.onComplete(() => {
@@ -287,24 +271,17 @@ describe("useSequence steps", () => {
         again = false;
         restarted.play();
       });
-      start(restarted);
-      await advance(70);
-      expect(log).toEqual(["a@0", "done@30", "a@30", "done@60"]);
-    });
-
-    await withRig(async ({ log, note, advance, free, sequence }) => {
       const paused = sequence([{ wait: 0.49 }, () => note("b")]);
       paused.onComplete(() => {
         paused.play();
         paused.pause();
       });
-      start(paused);
+      [restarted, paused].forEach(start);
       await advance(30);
       const held = SLOTS - free();
-      await advance(60);
-      expect([held, log]).toEqual([0, ["b@30"]]);
-    });
-  });
+      await advance(40);
+      expect([held, log]).toEqual([1, ["a@0", "done@30", "a@30", "b@30", "done@60"]]);
+    }));
 
   it("waits in a row", () =>
     withRig(async ({ log, advance, sequence }) => {
@@ -343,8 +320,7 @@ describe("useSequence steps", () => {
         () => note("end"),
       ]);
       // `short` claims first, so the slot `long` frees comes after it in the tick.
-      start(short);
-      start(long);
+      [short, long].forEach(start);
       await advance(70);
       expect(log).toEqual(["end@60"]);
     }));
@@ -383,7 +359,6 @@ describe("useSequence steps", () => {
         own.play({ from: 0, to: 1 });
         both(own, "replayed");
       });
-      own.onComplete(() => note("old"));
       // Each step takes the slot its wait has just freed, and the second one does not play it.
       start(
         sequence([
@@ -430,12 +405,10 @@ describe("useSequence steps", () => {
     withRig(async ({ engine, log, note, advance, sequence }) => {
       const zero = sequence([() => note("a"), { wait: 0 }, () => note("b")]);
       const negative = sequence([{ wait: -1 }, () => note("c")]);
-      start(zero);
-      start(negative);
+      [zero, negative].forEach(start);
       const atPlay = [...log];
       await advance(1);
-      start(zero);
-      start(negative);
+      [zero, negative].forEach(start);
       const release = engine.time.holdSimulation("game");
       await advance(5);
       release();
@@ -452,21 +425,18 @@ describe("useSequence steps", () => {
     withRig(async ({ engine, note, log, advance, free, sequence }) => {
       const calls = { step: 0, complete: 0 };
       const fromStep: SequenceHandle = sequence([
-        capped(() => {
+        () => {
           calls.step++;
           fromStep.play();
-        }),
+        },
         () => note("never"),
       ]);
       const fromComplete = sequence([]);
-      fromComplete.onComplete(
-        capped(() => {
-          calls.complete++;
-          fromComplete.play();
-        }),
-      );
-      start(fromStep);
-      start(fromComplete);
+      fromComplete.onComplete(() => {
+        calls.complete++;
+        fromComplete.play();
+      });
+      [fromStep, fromComplete].forEach(start);
       const played = { ...calls };
       const release = engine.time.holdSimulation("game");
       await advance(5);

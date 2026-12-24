@@ -102,6 +102,8 @@ export class TweenSlot implements TweenHandle<TweenableValue> {
   private _playing: boolean = false;
   /** Claimed since the last tick began: a slot reused inside a tick waits for the next one. */
   declare _new: boolean;
+  /** `true` while `tick` fires callbacks: `play()` and a release end the round. */
+  declare private _on: boolean;
   private _elapsed: number = 0;
   private _completeCbs: Array<() => void> = [];
   private _valueType: ValueType = "number";
@@ -150,6 +152,7 @@ export class TweenSlot implements TweenHandle<TweenableValue> {
    */
   play(targets: { from: TweenableValue; to: TweenableValue }): void {
     this._completeCbs.length = 0;
+    this._on = false;
     this._from = targets.from;
     this._to = targets.to;
     this._value = targets.from;
@@ -267,11 +270,10 @@ export class TweenSlot implements TweenHandle<TweenableValue> {
         this._playing = false;
         this._elapsed = this._duration;
       }
-
       // Fired last: a callback that calls play() or reset() keeps what it set.
-      for (let i = 0; i < this._completeCbs.length; i++) {
-        const cb = this._completeCbs[i];
-        if (cb !== undefined) cb();
+      this._on = true;
+      for (let i = 0; this._on && i < this._completeCbs.length; i++) {
+        uncheckedAt(this._completeCbs, i)();
       }
     }
   }
@@ -318,6 +320,7 @@ export class TweenSlot implements TweenHandle<TweenableValue> {
     this._playing = false;
     this._elapsed = 0;
     this._completeCbs.length = 0;
+    this._on = false;
     this._valueType = "number";
     this._onReturnLeg = false;
   }
@@ -548,8 +551,7 @@ export class TweenPool {
    */
   release<T extends TweenableValue>(slot: TweenHandle<T>): void {
     const stored = this._known.get(slot);
-    if (stored === undefined || !this._active.has(stored)) return;
-    this._active.delete(stored);
+    if (!stored || !this._active.delete(stored)) return;
     stored._reset();
     this._available.push(stored);
   }
@@ -572,8 +574,9 @@ export class TweenPool {
    * ```
    * newSize = Math.min(Math.ceil(currentSize * growthFactor), maxSize)
    * ```
-   * New slots are appended to `_slots` and `_available`. If
-   * `newSize === currentSize` (already at `maxSize`) this is a no-op.
+   * New slots are appended to `_slots` and `_available`.
+   * If `newSize === currentSize` (already at `maxSize`)
+   * this is a no-op.
    *
    * @internal
    */
@@ -583,13 +586,14 @@ export class TweenPool {
       Math.ceil(currentSize * this._policy.growthFactor),
       this._policy.maxSize,
     );
+    const addCount = newSize - currentSize;
 
-    if (newSize <= currentSize) {
+    if (addCount <= 0) {
       // Already at maxSize — cannot grow further
       return;
     }
 
-    for (let i = currentSize; i < newSize; i++) {
+    for (let i = 0; i < addCount; i++) {
       const slot = new TweenSlot();
       this._slots.push(slot);
       this._available.push(slot);
@@ -607,7 +611,7 @@ export class TweenPool {
    * Called automatically by {@link TweenManager.tick} each frame.
    *
    * **Zero-Allocation:**
-   * Uses a pre-allocated buffer — no heap allocation per frame.
+   * Uses a reused buffer — no heap allocation per frame.
    * Copies active slots into the buffer, then iterates the buffer.
    * This allows onComplete callbacks to safely call release() without
    * corrupting Set iteration.
@@ -617,7 +621,7 @@ export class TweenPool {
    * @internal
    */
   tick(dt: number, unscaled: number = dt): void {
-    // Copy active slots into pre-allocated buffer, then iterate buffer.
+    // Copy active slots into the reused buffer, then iterate buffer.
     // This allows onComplete callbacks to safely call release() without
     // corrupting Set iteration.
     let count = 0;
@@ -627,10 +631,8 @@ export class TweenPool {
     }
     for (let i = 0; i < count; i++) {
       const slot = uncheckedAt(this._tickBuffer, i);
-      if (slot._new) continue;
       const gate = slot._gate;
-      if (gate === null) slot.tick(dt);
-      else if (!gate.paused) slot.tick(gate.realTime ? unscaled : dt);
+      if (!slot._new && !gate?.paused) slot.tick(gate?.realTime ? unscaled : dt);
     }
   }
 }
