@@ -17,6 +17,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+// The `features` key knows `tweens` once the tween module is loaded.
+import type {} from "@gwenjs/core/tween/module";
 import { gwen, type GwenPluginOptions } from "../src/index.js";
 import { build, createServer, withoutPrebundle } from "./isolated-server.js";
 

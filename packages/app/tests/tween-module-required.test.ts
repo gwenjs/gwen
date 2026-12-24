@@ -1,7 +1,7 @@
 // The tween module listed in `modules` is asked for: its runtime stays in the build.
 import { describe, expect, it } from "vitest";
 import tween from "@gwenjs/core/tween/module";
-import rendererCore from "@gwenjs/renderer-core/module";
+import type { GwenModuleBare } from "@gwenjs/kit/module";
 import { GwenApp } from "../src/app.js";
 import { resolveLoadedConfig } from "../src/config.js";
 import type { GwenModuleEntry } from "../src/types.js";
@@ -20,10 +20,13 @@ async function requiredWith(modules: GwenModuleEntry[]): Promise<Record<string, 
 
 describe("a default module in modules", () => {
   it("only the listed tween module requires its feature", async () => {
+    // A variable specifier: the app names the renderer base only as a string.
+    const specifier = "@gwenjs/renderer-core/module";
+    const renderer: { default: GwenModuleBare } = await import(/* @vite-ignore */ specifier);
     expect({
       none: await requiredWith([]),
       tween: await requiredWith([tween()]),
-      renderer: await requiredWith([rendererCore]),
+      renderer: await requiredWith([renderer.default]),
     }).toEqual({
       none: { tweens: false, saveStorage: false },
       tween: { tweens: true, saveStorage: false },
