@@ -51,9 +51,9 @@ function listedExports(err: unknown): string[] {
 }
 
 describe("wasm export check", () => {
-  it("each of the 41 exports is refused alone with CORE:WASM_EXPORT_MISSING", () => {
+  it("each of the 44 exports is refused alone with CORE:WASM_EXPORT_MISSING", () => {
     const names = Object.keys(fullBridge);
-    expect(names).toHaveLength(41);
+    expect(names).toHaveLength(44);
     for (const name of names) {
       expect(listedExports(setupMissing([name])), name).toEqual([name]);
     }

@@ -1,10 +1,11 @@
 /**
- * The collider groups setter on the real WASM. Each case first asserts the export it needs.
+ * The collider setters on the real WASM. Each case first asserts the export it needs.
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { entityIndex, type EntityId } from "@gwenjs/schema";
-import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import { defineComponent } from "#gwen/core";
+import { entityIndex, Types, type EntityId } from "@gwenjs/schema";
+import { createRealEngine, setEntityDormant, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import { PHYSICS2D_WASM_EXPORTS } from "../../src/plugin/wasm-export-names";
@@ -13,6 +14,15 @@ import type { ColliderOptions, Physics2DAPI } from "../../src/types/index";
 
 const ALL = 0xffff_ffff;
 const GROUPS = "physics_set_collider_groups";
+const MATERIAL = "physics_set_collider_material";
+const ENABLED = "physics_set_collider_enabled";
+const SENSOR = "physics_set_collider_sensor";
+/** A row for the entity: dormancy lives on it. */
+const Marker = defineComponent({
+  name: "ColliderSetterMarker",
+  schema: { v: Types.u32 },
+  defaults: { v: 0 },
+});
 /** Frames of rest before the change: the box is awake after 10, asleep after 300. */
 const RESTS = [10, 300] as const;
 
@@ -38,10 +48,10 @@ async function openEngine() {
   }
 }
 
-async function openWorld(gravityY = -9.81) {
+async function openWorld(gravityY = -9.81, gravityX = 0) {
   const { handle, wasm } = await openEngine();
   const { engine } = handle;
-  await engine.use(Physics2DPlugin({ pixelsPerMeter: 1, gravity: { x: 0, y: gravityY } }));
+  await engine.use(Physics2DPlugin({ pixelsPerMeter: 1, gravity: { x: gravityX, y: gravityY } }));
   const physics: Physics2DAPI = engine.inject("physics2d");
   /** Every contact that started or stopped, with its two collider ids. */
   const contacts: string[] = [];
@@ -67,7 +77,14 @@ async function openWorld(gravityY = -9.81) {
   };
   const at = (entity: EntityId) => physics.getPosition(entity) ?? { x: Number.NaN, y: Number.NaN };
   const advance = (frames: number) => handle.advance(frames, 1 / 60);
-  return { wasm, physics, contacts, body, box, ball, at, advance };
+  const speed = (entity: EntityId) => physics.getLinearVelocity(entity)?.x ?? Number.NaN;
+  /** Drops the body from 3 m and lets it come to rest. */
+  const redrop = async (entity: EntityId) => {
+    physics.teleportBody(entity, 0, 3);
+    physics.setLinearVelocity(entity, 0, 0);
+    await advance(120);
+  };
+  return { engine, wasm, physics, contacts, body, box, ball, at, advance, speed, redrop };
 }
 
 /** The ground (id 10, top face at y = 0) and a box (id 20) at rest on it. */
@@ -75,8 +92,9 @@ async function openScene(
   rest: number,
   groups: { ground?: ColliderOptions; box?: ColliderOptions } = {},
   gravityY?: number,
+  gravityX?: number,
 ) {
-  const world = await openWorld(gravityY);
+  const world = await openWorld(gravityY, gravityX);
   const floor = world.body("fixed", 0, -0.5);
   const ground = world.box(floor, 20, 0.5, { colliderId: 10, ...groups.ground });
   const crate = world.body("dynamic", 0, 0.5);
@@ -257,6 +275,306 @@ describe("physics2d collider groups setter through the real WASM", () => {
       scene.contacts.length = 0;
       const before = scene.at(entity);
       scene.wasm.physics_set_collider_groups(slot, id, membership, filter);
+      await scene.advance(60);
+      near(scene.at(entity).x, before.x, 1e-3);
+      near(scene.at(entity).y, before.y, 1e-3);
+      expect(scene.contacts).toEqual([]);
+    }
+  });
+});
+
+/** Friction 1 on both sides: the box holds under a sideways gravity of 7 m/s². */
+const GRIP = { ground: { friction: 1 }, box: { friction: 1 } };
+/** Awake or asleep, with the change made on the box or on the ground. */
+const CASES = RESTS.flatMap((rest) => (["box", "ground"] as const).map((on) => ({ rest, on })));
+
+/** The three setters, each with a value the collider was not made with. */
+const SETTERS = [
+  (wasm: Physics2DWasmBridge, slot: number, id: number) =>
+    wasm.physics_set_collider_material(slot, id, 0, 0),
+  (wasm: Physics2DWasmBridge, slot: number, id: number) =>
+    wasm.physics_set_collider_enabled(slot, id, false),
+  (wasm: Physics2DWasmBridge, slot: number, id: number) =>
+    wasm.physics_set_collider_sensor(slot, id, true),
+];
+
+describe("physics2d collider material, enabled and sensor setters through the real WASM", () => {
+  it("material friction", async () => {
+    expect(PHYSICS2D_WASM_EXPORTS).toContain(MATERIAL);
+    for (const { rest, on } of CASES) {
+      const scene = await openScene(rest, GRIP, -9.81, 7);
+      const { slot, id } = on === "box" ? scene.crate : scene.ground;
+      const { entity } = scene.crate;
+      near(scene.speed(entity), 0);
+      scene.wasm.physics_set_collider_material(slot, id, 0, 0);
+      await scene.advance(60);
+      // Friction 0.5 on the pair: 7 - 0.5 * 9.81 = 2.1 m/s² for one second.
+      near(scene.speed(entity), 2.1, 0.15);
+      scene.wasm.physics_set_collider_material(slot, id, 1, 0);
+      await scene.advance(90);
+      near(scene.speed(entity), 0);
+      expect(scene.contacts, `${on} after ${rest}`).toEqual([]);
+    }
+  });
+
+  it("material restitution", async () => {
+    expect(PHYSICS2D_WASM_EXPORTS).toContain(MATERIAL);
+    for (const { rest, on } of CASES) {
+      const world = await openWorld();
+      const floor = world.body("fixed", 0, -0.5);
+      const ground = world.box(floor, 20, 0.5, { colliderId: 10 });
+      const ball = world.ball(0, 0.5, 0.5, { colliderId: 20 });
+      await world.advance(rest);
+      world.contacts.length = 0;
+      const { slot, id } = on === "box" ? { slot: ball.slot, id: 20 } : ground;
+      /** The highest point of the ball after it lands from 3 m. */
+      const peakAfterDrop = async () => {
+        world.physics.teleportBody(ball.entity, 0, 3);
+        world.physics.setLinearVelocity(ball.entity, 0, 0);
+        let peak = 0;
+        let landed = false;
+        for (let frame = 0; frame < 90; frame += 1) {
+          await world.advance(1);
+          const { y } = world.at(ball.entity);
+          landed ||= y < 0.6;
+          if (landed) peak = Math.max(peak, y);
+        }
+        return peak;
+      };
+      world.wasm.physics_set_collider_material(slot, id, 0.5, 1);
+      await world.advance(10);
+      expect(world.contacts, `${on} after ${rest}`).toEqual([]);
+      expect(await peakAfterDrop()).toBeGreaterThan(0.9);
+      world.wasm.physics_set_collider_material(slot, id, 0.5, 0);
+      expect(await peakAfterDrop()).toBeLessThan(0.6);
+    }
+  });
+
+  it("enabled", async () => {
+    expect(PHYSICS2D_WASM_EXPORTS).toContain(ENABLED);
+    for (const { rest, on } of CASES) {
+      const scene = await openScene(rest);
+      const { slot, id } = on === "box" ? scene.crate : scene.ground;
+      const { entity } = scene.crate;
+      scene.wasm.physics_set_collider_enabled(slot, id, false);
+      await scene.advance(60);
+      expect(scene.at(entity).y, `${on} after ${rest}`).toBeLessThan(-1);
+      scene.wasm.physics_set_collider_enabled(slot, id, true);
+      await scene.redrop(entity);
+      near(scene.at(entity).y, 0.5);
+    }
+  });
+
+  it("sensor", async () => {
+    expect(PHYSICS2D_WASM_EXPORTS).toContain(SENSOR);
+    for (const { rest, on } of CASES) {
+      const scene = await openScene(rest);
+      const { slot, id } = on === "box" ? scene.crate : scene.ground;
+      const { entity } = scene.crate;
+      const pair = (key: string) => scene.contacts.filter((contact) => contact.startsWith(key));
+      scene.wasm.physics_set_collider_sensor(slot, id, true);
+      await scene.advance(60);
+      expect(scene.at(entity).y, `${on} after ${rest}`).toBeLessThan(-1);
+      expect(pair("10-20").at(-1)).toBe("10-20 false");
+      if (on === "ground") {
+        const passer = scene.box(scene.body("dynamic", 5, 2), 0.5, 0.5, { colliderId: 30 });
+        await scene.advance(90);
+        expect(scene.at(passer.entity).y).toBeLessThan(-1);
+        expect(pair("10-30")).toEqual(["10-30 true", "10-30 false"]);
+      }
+      scene.wasm.physics_set_collider_sensor(slot, id, false);
+      await scene.redrop(entity);
+      near(scene.at(entity).y, 0.5);
+    }
+  });
+
+  it("setters keep the sibling", async () => {
+    expect(PHYSICS2D_WASM_EXPORTS).toContain(MATERIAL);
+    const made = { slid: -1.1, peak: 1.5, rose: 0.8, stranger: true, touched: true };
+    const slippery = await probe((wasm, slot) => wasm.physics_set_collider_material(slot, 1, 0, 0));
+    expect(slippery).toEqual({ target: { ...made, slid: 0, peak: 0 }, sibling: made });
+    const sensor = await probe((wasm, slot) => wasm.physics_set_collider_sensor(slot, 1, true));
+    const through = { slid: 0, peak: 0, rose: 0, stranger: true, touched: true };
+    expect(sensor).toEqual({ target: through, sibling: made });
+    const disabled = await probe((wasm, slot) => wasm.physics_set_collider_enabled(slot, 1, false));
+    expect(disabled).toEqual({ target: { ...through, touched: false }, sibling: made });
+    const restored = await probe((wasm, slot) => {
+      wasm.physics_set_collider_enabled(slot, 1, false);
+      wasm.physics_set_collider_enabled(slot, 1, true);
+    });
+    expect(restored).toEqual({ target: made, sibling: made });
+    // A setter leaves what the other two set.
+    const stillSensor = await probe((wasm, slot) => {
+      wasm.physics_set_collider_sensor(slot, 1, true);
+      wasm.physics_set_collider_material(slot, 1, 0, 0);
+      wasm.physics_set_collider_enabled(slot, 1, false);
+      wasm.physics_set_collider_enabled(slot, 1, true);
+    });
+    expect(stillSensor).toEqual(sensor);
+    const stillDisabled = await probe((wasm, slot) => {
+      wasm.physics_set_collider_enabled(slot, 1, false);
+      wasm.physics_set_collider_material(slot, 1, 0, 0);
+      wasm.physics_set_collider_sensor(slot, 1, true);
+      wasm.physics_set_collider_sensor(slot, 1, false);
+    });
+    expect(stillDisabled).toEqual(disabled);
+    // Two colliders of 1 kg. A disabled one leaves the body mass, the density stays.
+    const world = await openWorld(0);
+    const pair = world.body("dynamic", 0, 0, 0);
+    world.box(pair, 0.5, 0.5, { colliderId: 1, offsetX: -2 });
+    world.box(pair, 0.5, 0.5, { colliderId: 2, offsetX: 2 });
+    const speedAfterImpulse = async () => {
+      await world.advance(1);
+      world.physics.setLinearVelocity(pair.entity, 0, 0);
+      world.physics.applyImpulse(pair.entity, 2, 0);
+      return world.speed(pair.entity);
+    };
+    world.wasm.physics_set_collider_material(pair.slot, 1, 0, 0);
+    world.wasm.physics_set_collider_sensor(pair.slot, 1, true);
+    near(await speedAfterImpulse(), 1, 0.01);
+    world.wasm.physics_set_collider_enabled(pair.slot, 1, false);
+    near(await speedAfterImpulse(), 2, 0.01);
+    world.wasm.physics_set_collider_enabled(pair.slot, 1, true);
+    near(await speedAfterImpulse(), 1, 0.01);
+  });
+
+  it("enabled on a disabled body", async () => {
+    expect(PHYSICS2D_WASM_EXPORTS).toContain(ENABLED);
+    for (const enabledAgain of [true, false]) {
+      const world = await openWorld();
+      const floor = world.body("fixed", 0, -0.5);
+      world.engine.addComponent(floor.entity, Marker, { v: 0 });
+      const { slot, id } = world.box(floor, 20, 0.5, { colliderId: 10 });
+      await world.advance(1);
+      expect(setEntityDormant(world.engine, floor.entity, true)).toBe(true);
+      await world.advance(1);
+      world.wasm.physics_set_collider_enabled(slot, id, false);
+      if (enabledAgain) world.wasm.physics_set_collider_enabled(slot, id, true);
+      const passer = world.box(world.body("dynamic", 0, 1), 0.5, 0.5, {});
+      await world.advance(60);
+      expect(world.at(passer.entity).y).toBeLessThan(-1);
+      expect(setEntityDormant(world.engine, floor.entity, false)).toBe(true);
+      const late = world.box(world.body("dynamic", 5, 1), 0.5, 0.5, {});
+      await world.advance(60);
+      if (enabledAgain) near(world.at(late.entity).y, 0.5);
+      else expect(world.at(late.entity).y).toBeLessThan(-1);
+    }
+    // The velocity the freeze kept is not lost.
+    const calm = await openWorld(0);
+    const mover = calm.box(calm.body("dynamic", 0, 0), 0.5, 0.5, { colliderId: 20 });
+    calm.engine.addComponent(mover.entity, Marker, { v: 0 });
+    calm.physics.setLinearVelocity(mover.entity, 1, 0);
+    await calm.advance(1);
+    expect(setEntityDormant(calm.engine, mover.entity, true)).toBe(true);
+    await calm.advance(1);
+    calm.wasm.physics_set_collider_enabled(mover.slot, mover.id, false);
+    calm.wasm.physics_set_collider_enabled(mover.slot, mover.id, true);
+    await calm.advance(10);
+    expect(setEntityDormant(calm.engine, mover.entity, false)).toBe(true);
+    await calm.advance(1);
+    near(calm.speed(mover.entity), 1);
+    // A body the step guard stopped, here for a NaN velocity.
+    const world = await openWorld();
+    const lost = world.box(world.body("dynamic", 0, 0), 0.5, 0.5, { colliderId: 10 });
+    world.physics.setLinearVelocity(lost.entity, Number.NaN, 0);
+    await world.advance(1);
+    world.wasm.physics_set_collider_enabled(lost.slot, lost.id, false);
+    world.wasm.physics_set_collider_enabled(lost.slot, lost.id, true);
+    const passer = world.box(world.body("dynamic", 0, 2), 0.5, 0.5, {});
+    await world.advance(60);
+    expect(world.at(passer.entity).y).toBeLessThan(-1);
+  });
+
+  it("setters missing target", async () => {
+    expect(PHYSICS2D_WASM_EXPORTS).toContain(MATERIAL);
+    const scene = await openScene(10, GRIP, -9.81, 7);
+    const { slot, id } = scene.crate;
+    const { wasm: bare } = await openEngine();
+    for (const set of SETTERS) {
+      for (const missing of [99, ALL]) {
+        expect(thrown(() => set(scene.wasm, slot, missing))).toMatchObject({
+          ...failure("COLLIDER_NOT_FOUND"),
+          message: `no collider ${missing} is registered for slot ${slot}`,
+        });
+      }
+      expect(thrown(() => set(scene.wasm, 31, id))).toMatchObject(failure("BODY_NOT_FOUND"));
+      expect(thrown(() => set(bare, slot, id))).toMatchObject(failure("NOT_INITIALIZED"));
+    }
+    await scene.redrop(scene.crate.entity);
+    near(scene.at(scene.crate.entity).y, 0.5);
+    near(scene.speed(scene.crate.entity), 0);
+  });
+
+  it("material not finite", async () => {
+    expect(PHYSICS2D_WASM_EXPORTS).toContain(MATERIAL);
+    const scene = await openScene(10, GRIP, -9.81, 7);
+    const { slot, id } = scene.crate;
+    const { wasm: bare } = await openEngine();
+    const refused = {
+      ...failure("INVALID_COLLIDER"),
+      message: "collider refused: a value is not finite",
+    };
+    for (const value of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      for (const [friction, restitution] of [
+        [value, 0],
+        [0, value],
+      ] as const) {
+        const set = (wasm: Physics2DWasmBridge, at: number) => () =>
+          wasm.physics_set_collider_material(at, id, friction, restitution);
+        expect(thrown(set(scene.wasm, slot))).toMatchObject(refused);
+        // The world is looked at first, then the numbers, then the target.
+        expect(thrown(set(scene.wasm, 31))).toMatchObject(refused);
+        expect(thrown(set(bare, slot))).toMatchObject(failure("NOT_INITIALIZED"));
+      }
+    }
+    await scene.redrop(scene.crate.entity);
+    near(scene.at(scene.crate.entity).y, 0.5);
+    near(scene.speed(scene.crate.entity), 0);
+  });
+
+  it("setters two engines", async () => {
+    expect(PHYSICS2D_WASM_EXPORTS).toContain(MATERIAL);
+    for (const set of SETTERS) {
+      const changed = await openScene(10, GRIP, -9.81, 7);
+      const kept = await openScene(10, GRIP, -9.81, 7);
+      expect(changed.crate.slot).toBe(kept.crate.slot);
+      set(changed.wasm, changed.crate.slot, changed.crate.id);
+      await changed.advance(60);
+      await kept.advance(60);
+      const moved = changed.at(changed.crate.entity);
+      expect(moved.x > 0.5 || moved.y < -1, `${moved.x}, ${moved.y}`).toBe(true);
+      near(kept.at(kept.crate.entity).x, 0);
+      near(kept.at(kept.crate.entity).y, 0.5);
+    }
+  });
+
+  it("setters same value", async () => {
+    expect(PHYSICS2D_WASM_EXPORTS).toContain(MATERIAL);
+    const material = (friction: number) => (wasm: Physics2DWasmBridge, slot: number) =>
+      wasm.physics_set_collider_material(slot, 20, friction, 0);
+    const enabled = (value: boolean) => (wasm: Physics2DWasmBridge, slot: number) =>
+      wasm.physics_set_collider_enabled(slot, 20, value);
+    const sensor = (value: boolean) => (wasm: Physics2DWasmBridge, slot: number) =>
+      wasm.physics_set_collider_sensor(slot, 20, value);
+    // [rest, gravity, set]: the values the box was made with or changed values that hold it,
+    // then, without gravity, changed values that drop its contact.
+    const cases = [
+      [10, -9.81, material(1)],
+      [300, -9.81, material(1)],
+      [300, -9.81, material(0.8)],
+      [300, -9.81, enabled(true)],
+      [300, -9.81, sensor(false)],
+      [10, 0, enabled(false)],
+      [10, 0, sensor(true)],
+    ] as const;
+    for (const [rest, gravityY, set] of cases) {
+      const scene = await openScene(rest, GRIP, gravityY);
+      const { slot, entity } = scene.crate;
+      set(scene.wasm, slot);
+      await scene.advance(rest);
+      scene.contacts.length = 0;
+      const before = scene.at(entity);
+      set(scene.wasm, slot);
       await scene.advance(60);
       near(scene.at(entity).x, before.x, 1e-3);
       near(scene.at(entity).y, before.y, 1e-3);
