@@ -6,7 +6,7 @@ export const Skipped = defineSystem("Skipped", () => {
   onUpdate(() => {
     for (const chunk of q) {
       for (let i = 0; i < chunk.count; i++) {
-        track(chunk.get(Position).x[i]);
+        const seen = track(chunk.get(Position).x[i]);
       }
     }
   });

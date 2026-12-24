@@ -76,3 +76,10 @@ it("the hoist-calls golden is in sync", async () => {
   expect(existsSync(target), "the golden fixture is committed").toBe(true);
   expect(readFileSync(target, "utf8")).toBe(golden);
 });
+
+it("hoist-calls golden is hoisted", () => {
+  const golden = readFileSync(goldenPath.replace("system-iteration", "hoist-calls"), "utf8");
+  expect(golden).toContain("let _gwen_c0;");
+  expect(golden).not.toContain("_gwen_c0 = chunk.get(");
+  expect(golden).toContain('emit("hoist:hit", row), _gwen_c0 = _gwen_c1 = undefined;');
+});

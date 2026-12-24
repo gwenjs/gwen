@@ -8,6 +8,8 @@
     "**/build-tools/**",
     "**/node_modules/**",
     "packages/vite/tests/fixtures/async-context/**",
+    "packages/vite/tests/fixtures/hoist-chunk-columns/calls-*/**",
+    "packages/core/bench/fixtures/hoist-calls.optimized.ts",
     "packages/physics3d/tests/fixtures/bvh-prebake/**/output.*",
     "packages/*/errors.table.json",
     "packages/*/src/errors.generated.ts",
