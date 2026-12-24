@@ -2193,7 +2193,7 @@ test("rust-miri-full-rest runs the binaries before module_direction and tail the
   );
 });
 
-test("rust-miri-full shards keep 82 minutes at most and disable isolation", () => {
+test("rust-miri-full shards keep 82 minutes at most, disable isolation and take deterministic floats", () => {
   const ci = readCi();
   for (const id of MIRI_SHARDS) {
     const job = jobBlock(ci, id);
@@ -2204,7 +2204,13 @@ test("rust-miri-full shards keep 82 minutes at most and disable isolation", () =
     const steps = job.split(/\n {6}- /).filter((step) => step.includes("-p gwen-core"));
     assert.ok(steps.length > 0, `${id} runs no gwen-core binary`);
     for (const step of steps) {
-      assert.match(step, /^ {8}env:\n {10}MIRIFLAGS: -Zmiri-disable-isolation$/m, id);
+      assert.match(
+        step,
+        /^ {8}env:\n {10}MIRIFLAGS: -Zmiri-disable-isolation -Zmiri-deterministic-floats$/m,
+        id,
+      );
+      const why = [...step.matchAll(/^ {8}# (.+)$/gm)].map((match) => match[1] ?? "").join(" ");
+      assert.match(why, /random error to float/, `${id}: the flag has no reason`);
     }
     assert.equal(job.split("MIRIFLAGS:").length - 1, steps.length, `${id}: only those steps`);
   }
@@ -2266,21 +2272,55 @@ test("ci-status waits for rust-miri-physics", () => {
 
 const MIRI_BUILD_JOB = "rust-miri-physics-build";
 
-test("rust-miri-physics-build is a physics2d and physics3d matrix without fail-fast", () => {
+test("rust-miri-physics-build has one 2D leg and two 3D legs without fail-fast", () => {
   const job = jobBlock(readCi(), MIRI_BUILD_JOB);
-  assert.match(job, /^ {4}name: Miri physics build \$\{\{ matrix\.feature \}\}$/m);
   assert.match(
     job,
-    /^ {4}strategy:\n {6}fail-fast: false\n {6}matrix:\n {8}feature: \[physics2d, physics3d\]$/m,
+    /^ {4}name: Miri physics build \$\{\{ matrix\.feature \}\} \$\{\{ matrix\.leg \}\}$/m,
+  );
+  assert.equal(
+    job.match(/^ {4}strategy:\n(?: {6}.*\n)+/m)?.[0],
+    [
+      "    strategy:",
+      "      fail-fast: false",
+      "      matrix:",
+      "        include:",
+      "          - leg: all",
+      "            feature: physics2d",
+      '            filter: ""',
+      "          - leg: solver",
+      "            feature: physics3d",
+      '            filter: "-- --exact solver_iterations_capped"',
+      "          - leg: rest",
+      "            feature: physics3d",
+      '            filter: "-- --skip solver_iterations_capped"',
+      "",
+    ].join("\n"),
   );
 });
 
 test("rust-miri-physics-build runs the build test file of its feature with that feature", () => {
   const job = jobBlock(readCi(), MIRI_BUILD_JOB);
   assert.deepEqual(miriRunLines(job), [
-    `${MIRI_CARGO} --features \${{ matrix.feature }} --test \${{ matrix.feature }}_build`,
+    `${MIRI_CARGO} --features \${{ matrix.feature }} --test \${{ matrix.feature }}_build \${{ matrix.filter }}`,
   ]);
   assert.equal([...job.matchAll(/^\s*(?:- )?run:/gm)].length, 1, "the job has one run");
+});
+
+test("the test that rust-miri-physics-build runs alone exists in physics3d_build.rs", () => {
+  const job = jobBlock(readCi(), MIRI_BUILD_JOB);
+  const name = job.match(/-- --exact (\w+)/)?.[1];
+  assert.ok(name, "no leg runs one test alone");
+  assert.ok(job.includes(`-- --skip ${name}"`), "the other leg does not skip that test");
+  const source = readFileSync(join(root, "crates/gwen-core/tests/physics3d_build.rs"), "utf8");
+  // --exact on a name that no test has runs 0 tests and passes.
+  assert.match(source, new RegExp(`^#\\[test\\]\\r?\\nfn ${name}\\(`, "m"));
+  // --skip takes every name that contains the text: a second one would run in no leg.
+  const tests = [...source.matchAll(/^#\[test\]\r?\nfn (\w+)/gm)].map((match) => match[1] ?? "");
+  assert.deepEqual(
+    tests.filter((test) => test.includes(name)),
+    [name],
+  );
 });
 
 test("rust-miri-physics-build gives deterministic floats to its miri step only", () => {
@@ -2323,15 +2363,11 @@ test("rust-miri-physics-build keeps the physics job limit and says where its tim
   for (const fact of [
     "1475s",
     "run 49488483597",
-    "run 51643772369",
-    "41 min 14 s of 50",
-    "2D build 11 min 58 s",
-    "3D build 9 s",
-    "6 tests",
-    "miri test --target x86_64-unknown-linux-gnu",
-    "b826f62f2",
-    "physics3d_build, 22 tests, about 20 min",
-    "The 3D leg has no CI time yet",
+    "CI run 51665363436",
+    "2D 15 min 36 s",
+    "3D in one leg 48 min 30 s of 50",
+    "solver_iterations_capped 28 min 12 s",
+    "The split legs have no CI time yet",
   ]) {
     assert.ok(comment.includes(fact), `the timeout comment does not say: ${fact}`);
   }
