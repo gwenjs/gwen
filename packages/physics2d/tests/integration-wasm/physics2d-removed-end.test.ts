@@ -1,6 +1,5 @@
 /** A removed 2D body ends its contacts once, with its own id. Real WASM, 60 Hz. */
 import { afterEach, describe, expect, it } from "vitest";
-
 import { defineActor, defineActorPool, definePrefab } from "#gwen/actor";
 import { useActor, useActorPool, useTransform } from "#gwen/actor";
 import { defineComponent } from "#gwen/core";
@@ -13,7 +12,6 @@ import { Physics2DPlugin } from "../../src/plugin/index";
 import type { Physics2DWasmBridge } from "../../src/plugin/wasm-surface";
 import type { DynamicBodyHandle } from "../../src/types/index";
 
-/** Collider ids: the one of a sensor, the one of a solid box. */
 const SENSOR = 0;
 const SOLID = 1;
 const Marker = defineComponent({ name: "RemovedEndMarker", schema: { v: Types.u32 } });
@@ -22,8 +20,7 @@ const Prefab = definePrefab([{ def: Marker, defaults: { v: 0 } }]);
 const opened: RealEngineHandle[] = [];
 
 afterEach(async () => {
-  const handles = opened.splice(0, opened.length);
-  for (const handle of handles) await handle.dispose();
+  for (const handle of opened.splice(0)) await handle.dispose();
 });
 
 const pair = (a: EntityId, b: EntityId): string => [String(a), String(b)].sort().join("+");
@@ -52,7 +49,6 @@ async function openWorld(gravityY = 0) {
     onSensorExit(SENSOR, (id) => exits.push(id));
     onSensorExit(SOLID, (id) => solidExits.push(id));
   });
-  /** A fixed sensor of half-width `hw`: a dynamic box overlaps it and feels no force. */
   const sensor = (x = 0, hw = 1): EntityId => {
     const id = engine.createEntity();
     physics.addRigidBody(id, "fixed", x, 0);
@@ -68,25 +64,12 @@ async function openWorld(gravityY = 0) {
   const count = (id: EntityId, colliderId = SENSOR): number =>
     physics.getSensorState(id, colliderId).contactCount;
   const advance = (frames: number) => handle.advance(frames, 1 / 60);
-  return {
-    handle,
-    engine,
-    physics,
-    sensor,
-    box,
-    count,
-    advance,
-    starts,
-    ends,
-    exits,
-    solidExits,
-    errors,
-  };
+  const seen = { starts, ends, exits, solidExits, errors };
+  return { handle, engine, physics, sensor, box, count, advance, ...seen };
 }
 
 type World = Awaited<ReturnType<typeof openWorld>>;
 
-/** An actor with the default dynamic box at (x, 0). */
 async function spawn(world: World, name: string, x: number): Promise<EntityId> {
   const def = defineActor(name, Prefab, () => {
     useTransform().setPosition(x, 0);
@@ -105,7 +88,6 @@ describe("the end of contact of a removed 2D body", () => {
     await w.advance(2);
     await other.advance(2);
     expect(w.count(sensorId)).toBe(1);
-
     w.engine.destroyEntity(id);
     await w.handle.advance(1, 0);
     await w.advance(3);
@@ -130,12 +112,10 @@ describe("the end of contact of a removed 2D body", () => {
     addSolid();
     await w.advance(2);
     expect([w.count(sensorId), w.count(id, SOLID)]).toEqual([1, 1]);
-
     body?.disable();
     await w.advance(2);
     expect(w.ends).toEqual([pair(sensorId, id)]);
     expect([w.exits, w.solidExits, w.count(sensorId)]).toEqual([[sensorId], [id], 0]);
-
     body?.enable();
     addSolid();
     await w.advance(2);
@@ -156,7 +136,6 @@ describe("the end of contact of a removed 2D body", () => {
     const id = pool.acquire();
     await w.advance(2);
     expect(w.count(sensorId)).toBe(1);
-
     pool.release(id);
     await w.advance(3);
     expect(w.ends).toEqual([pair(sensorId, id)]);
@@ -220,7 +199,6 @@ describe("the end of contact of a removed 2D body", () => {
     late.engine.destroyEntity(second);
     await late.advance(2);
     expect(late.ends).toEqual([pair(lateSensor, second)]);
-
     // The step guard disables the body: its end has no removed bit, and the hook takes the slot.
     const hooked = await openWorld();
     const edge = 9_999_998; // At the speed cap, the next step leaves the world.
@@ -256,13 +234,19 @@ describe("the end of contact of a removed 2D body", () => {
     // The start was never delivered: neither is the end.
     expect([entered.starts, entered.ends]).toEqual([[], []]);
 
-    const left = await openWorld();
-    const [area, leaver] = [left.sensor(), left.box()];
-    left.engine.run(() => onSensorExit(SENSOR, () => void left.engine.destroyEntity(leaver)));
-    await left.advance(2);
-    left.physics.setLinearVelocity(leaver, 600, 0);
-    await left.advance(3);
-    expect(left.ends).toEqual([pair(area, leaver)]);
+    // Killed, or only its body removed: the end is heard, and a live leaver counts 0.
+    for (const kill of [true, false]) {
+      const left = await openWorld();
+      const [area, leaver] = [left.sensor(), left.box()];
+      const drop = () =>
+        kill ? left.engine.destroyEntity(leaver) : left.physics.removeBody(leaver);
+      left.engine.run(() => onSensorExit(SENSOR, () => void drop()));
+      await left.advance(2);
+      left.physics.setLinearVelocity(leaver, 600, 0);
+      await left.advance(3);
+      expect(left.ends).toEqual([pair(area, leaver)]);
+      expect(kill ? 0 : left.count(leaver, SOLID)).toBe(0);
+    }
   });
 
   it("a dead side gets no callback", async () => {
