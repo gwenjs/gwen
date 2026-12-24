@@ -89,6 +89,13 @@ impl PhysicsWorld3D {
                 }
             });
 
+            if let Some(body) = self.rigid_body_set.get(handle) {
+                for &collider in body.colliders() {
+                    let events = &mut self.collision_events;
+                    events.remember_removed(&self.collider_set, collider);
+                }
+            }
+
             self.rigid_body_set.remove(
                 handle,
                 &mut self.island_manager,

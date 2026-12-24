@@ -10,6 +10,7 @@ import type { Physics3DBodyHandle, Physics3DBodyState } from "../types/bodies";
 import type { Physics3DColliderOptions } from "../types/colliders";
 import type { SensorState, CollisionContact } from "../types/events";
 import type { InternalCollisionEvent3D } from "./bridge";
+import type { PluginContext } from "./plugin-context";
 
 /**
  * Mutable plugin state variables. Captured in the plugin closure and updated
@@ -54,7 +55,7 @@ export interface Physics3DPluginState {
   currentFrameContacts: CollisionContact[];
 
   /** Track overlapping AABB pairs from previous frame (local mode only). */
-  previousLocalContactKeys: Set<string>;
+  previousLocalContactKeys: PluginContext["previousLocalContactKeys"];
 
   /** WASM event buffer DataView — invalidated on memory.grow(). */
   eventsView: DataView | null;

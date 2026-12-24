@@ -6,7 +6,7 @@
  * Physics3DPlugin closure. One context is created per engine.
  */
 
-import type { GwenPluginEngine, MemoryView } from "@gwenjs/schema";
+import type { EntityId, GwenPluginEngine, MemoryView } from "@gwenjs/schema";
 import type { Vec3 } from "@gwenjs/math";
 import type { OwnerLookup } from "@gwenjs/physics-core";
 import type { IGwenLogger as GwenLogger } from "@gwenjs/schema";
@@ -74,6 +74,10 @@ export interface PluginContext {
   stateByEntity: Map<number, Physics3DBodyState>;
   /** Slots whose owner was set or cleared after the last physics step. */
   ownerChangedSinceStep: Set<number>;
+  /** Owner at the last step of each slot changed since. */
+  steppedOwners: Map<number, EntityId>;
+  /** The same, one step older: the owners the removed colliders of the last step's events had. */
+  removedOwners: Map<number, EntityId>;
 
   // ── Collider registry ──────────────────────────────────────────────────────
   localColliders: Map<number, Physics3DColliderOptions[]>;
@@ -91,7 +95,8 @@ export interface PluginContext {
 
   // ── Frame contacts ─────────────────────────────────────────────────────────
   currentFrameContacts: ReadonlyArray<CollisionContact>;
-  previousLocalContactKeys: Set<string>;
+  /** Local backend: the two bodies of each pair overlapping at the last read, by pair key. */
+  previousLocalContactKeys: Map<string, readonly [Physics3DBodyHandle, Physics3DBodyHandle]>;
 
   // ── WASM event buffer ──────────────────────────────────────────────────────
   collisionEvents: MemoryView<"dataview"> | null;
@@ -187,6 +192,8 @@ export function createPluginContext(
     ownerBySlot: { get: (slot) => bodyByEntity.get(slot)?.entityId },
     stateByEntity: new Map(),
     ownerChangedSinceStep: new Set(),
+    steppedOwners: new Map(),
+    removedOwners: new Map(),
 
     localColliders: new Map(),
     _pendingBvhLoads: new Map(),
@@ -194,7 +201,7 @@ export function createPluginContext(
     activeSensors: new Map(),
 
     currentFrameContacts: [],
-    previousLocalContactKeys: new Set(),
+    previousLocalContactKeys: new Map(),
 
     collisionEvents: null,
     lastFrameEventCount: 0,

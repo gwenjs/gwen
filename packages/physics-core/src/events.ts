@@ -9,7 +9,7 @@ export interface InternalCollisionEvent {
   aColliderId?: number;
   bColliderId?: number;
   started: boolean;
-  /** The collider of side A was removed before the step. Only the stride 20 layout says it. */
+  /** The collider of side A was removed before the step. */
   aRemoved?: boolean;
   bRemoved?: boolean;
 }
@@ -66,10 +66,10 @@ export function readCollisionEvents(
     const event = pool[index];
     if (event === undefined) return index;
     const base = index * stride;
+    const flags = stride === 16 ? view.getUint32(base + 8, true) : view.getUint8(base + 16);
     if (stride === 16) {
       event.slotA = view.getUint32(base, true);
       event.slotB = view.getUint32(base + 4, true);
-      event.started = (view.getUint32(base + 8, true) & 1) === 1;
       assignId(event, "a", readColliderId(view, base + 12, idWidth));
       assignId(event, "b", readColliderId(view, base + 14, idWidth));
     } else if (stride === 20) {
@@ -77,13 +77,12 @@ export function readCollisionEvents(
       event.slotB = view.getUint32(base + 4, true);
       assignId(event, "a", readColliderId(view, base + 8, idWidth));
       assignId(event, "b", readColliderId(view, base + 12, idWidth));
-      const flags = view.getUint8(base + 16);
-      event.started = (flags & 1) === 1;
-      if ((flags & 2) === 0) delete event.aRemoved;
-      else event.aRemoved = true;
-      if ((flags & 4) === 0) delete event.bRemoved;
-      else event.bRemoved = true;
     }
+    event.started = (flags & 1) === 1;
+    if ((flags & 2) === 0) delete event.aRemoved;
+    else event.aRemoved = true;
+    if ((flags & 4) === 0) delete event.bRemoved;
+    else event.bRemoved = true;
   }
   return count;
 }

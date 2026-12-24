@@ -27,7 +27,8 @@ import {
   clearOwnerChanges,
   entitySlot,
   guardOwned,
-  ownerEntityId,
+  resolveOwner,
+  steppedOwner,
 } from "./entity-owner";
 import { createPluginContext } from "./plugin-context";
 
@@ -373,6 +374,8 @@ function makeAdapter(
     step(dt: number): void {
       if (!ctx.ready || !ctx.stepFn) return;
       ctx.stepFn(dt);
+      // Before the disabled-body hooks: the owners they change are changed since this step.
+      clearOwnerChanges(ctx);
       if (ctx.coreBridge !== null) {
         emitDisabledBodies(
           ctx.coreBridge.exports.physics3d_take_disabled_slots(),
@@ -385,7 +388,6 @@ function makeAdapter(
       if (ctx.backendMode === "local") {
         advanceLocalState(ctx, dt);
       }
-      clearOwnerChanges(ctx);
       evaluateQuerySlots(ctx);
     },
     eventView(): { readonly view: DataView; readonly count: number } {
@@ -411,9 +413,8 @@ function makeAdapter(
       ctx.lastFrameEventCount = local.length;
       return staged;
     },
-    resolveEntity(slot: number) {
-      return ownerEntityId(ctx, slot);
-    },
+    resolveEntity: (slot, removed, ended) => resolveOwner(ctx, slot, removed, ended),
+    steppedEntity: (slot) => steppedOwner(ctx, slot),
     resolveSensorId(_slot: number, reportedId: number | undefined): number | undefined {
       return reportedId;
     },

@@ -57,7 +57,8 @@ export function encodeLocalEvents(
     const base = index * EVENT_STRIDE_3D;
     view.setUint32(base, event.slotA, true);
     view.setUint32(base + 4, event.slotB, true);
-    view.setUint32(base + 8, event.started ? 1 : 0, true);
+    const removed = (event.aRemoved ? 2 : 0) | (event.bRemoved ? 4 : 0);
+    view.setUint32(base + 8, (event.started ? 1 : 0) | removed, true);
     view.setUint16(base + 12, event.aColliderId ?? COLLIDER_ID_ABSENT, true);
     view.setUint16(base + 14, event.bColliderId ?? COLLIDER_ID_ABSENT, true);
   }

@@ -99,6 +99,8 @@ impl PhysicsWorld3D {
         };
         check_collider_params(&params)?;
         if let Some(&ch) = self.collider_handles.get(&(entity_index, collider_id)) {
+            self.collision_events
+                .remember_removed(&self.collider_set, ch);
             self.collider_set.remove(
                 ch,
                 &mut self.island_manager,
@@ -209,6 +211,8 @@ impl PhysicsWorld3D {
         check_collider_params(&params)?;
         // Remove the existing collider if present.
         if let Some(&ch) = self.collider_handles.get(&(entity_index, collider_id)) {
+            self.collision_events
+                .remember_removed(&self.collider_set, ch);
             self.collider_set.remove(
                 ch,
                 &mut self.island_manager,

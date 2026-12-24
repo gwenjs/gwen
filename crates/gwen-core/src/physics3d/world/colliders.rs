@@ -181,6 +181,8 @@ impl PhysicsWorld3D {
         // Also drop any sensor state for this specific collider.
         self.sensor_states.remove(&key);
 
+        self.collision_events
+            .remember_removed(&self.collider_set, ch);
         self.collider_set.remove(
             ch,
             &mut self.island_manager,
