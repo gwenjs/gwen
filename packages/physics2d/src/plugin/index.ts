@@ -531,7 +531,7 @@ function makeAdapter(
 
 /**
  * GWEN plugin providing 2D rigid-body physics via Rapier2D integrated in the core WASM.
- * A dev build also provides `physics2d:debug`, the colliders of its world.
+ * A dev build also provides `physics2d:debug`, the colliders and rays of its world.
  *
  * @throws {GwenError} PHYSICS2D:WASM_VARIANT_MISMATCH
  */

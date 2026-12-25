@@ -820,6 +820,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "CoreErrorCodes",
     "DebugCollider2D",
     "DebugCollider3D",
+    "DebugRay2D",
     "DeepPartial",
     "DisposableRegistryBase",
     "ENGINE_DEFAULTS",

@@ -2,6 +2,7 @@
 import { useEngine } from "#gwen/core";
 
 import { usePhysics2D } from "../composables";
+import { debugRay } from "../plugin/debug-rays";
 import type { RaycastOpts, UseRaycastHandle } from "../types/index";
 import { cast, seamOf } from "./cast-ray";
 import { queryHandle, WORLD_ORIGIN } from "./query-handle";
@@ -29,11 +30,19 @@ export function useRaycast(options: RaycastOpts): UseRaycastHandle {
   const groups = seam.maskOf(options.groups, "groups");
   const reach = { maxDist: options.maxDist };
   const { solid = true } = options;
-  return queryHandle(engine, physics, (answer, resets) => {
-    const before = resets();
-    const from = options.origin === undefined ? WORLD_ORIGIN : options.origin();
-    // `origin` may dispose this ray: nothing is written then.
-    if (resets() !== before) return;
-    cast(seam, from, options.direction, reach, groups, options.ignore, solid, answer);
-  });
+  const debug = __GWEN_DEV__ ? debugRay(seam.st) : undefined;
+  return queryHandle(
+    engine,
+    physics,
+    (answer, resets) => {
+      const before = resets();
+      const from = options.origin === undefined ? WORLD_ORIGIN : options.origin();
+      // `origin` may dispose this ray: nothing is written then.
+      if (resets() !== before) return;
+      const { direction, ignore } = options;
+      cast(seam, from, direction, reach, groups, ignore, solid, answer, undefined, debug?.at);
+      if (__GWEN_DEV__) debug?.note(answer);
+    },
+    debug?.forget,
+  );
 }

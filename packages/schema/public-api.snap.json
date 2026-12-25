@@ -55,6 +55,7 @@
       "ComponentType",
       "DebugCollider2D",
       "DebugCollider3D",
+      "DebugRay2D",
       "DeepPartial",
       "DisposableRegistryBase",
       "EngineErrorBus",

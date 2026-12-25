@@ -63,14 +63,15 @@ When `debug: true`:
 
 ## Collider overlay
 
-A development build draws the colliders of `@gwenjs/physics2d` over the game, through its cameras. A production build has none of it.
+A development build draws the colliders and `useRaycast` rays of `@gwenjs/physics2d` over the game, through its cameras. A production build has none of it.
 
 - `physics2d({ debug: true })` shows it at start. Without it, nothing is drawn until you show it.
 - The **F2** key shows and hides it. A held key, a key with a modifier and a key typed in a field do nothing.
 - In code: `engine.tryInject("colliderOverlay")?.toggle()`. `toggle(true)` shows it, `toggle(false)` hides it, and `visible` reads the state.
 - It needs `@gwenjs/physics2d` in the game. Without it, F2 and `toggle()` do nothing.
 - **Blue**: static. **Green**: dynamic. **Yellow**: kinematic. **Red**: asleep, a dynamic body only. **Magenta**, dashed: sensor, whatever its body.
-- It draws 2D colliders only, each one at the pose of the last step.
+- **Cyan**: each live `useRaycast` ray of the last cast, from its origin to its hit, or as far as `maxDist` on a miss. A hit adds a cross and the normal. `castRay`, `castShape` and `useShapeCast` are not drawn.
+- It draws 2D colliders and `useRaycast` rays only: colliders at the pose of the last step, rays as their last cast.
 - It needs an active camera. Without one it writes `Colliders: no active camera`.
 
 ## Engine Stats

@@ -24,12 +24,14 @@ function report(engine: GwenEngine, error: unknown) {
 /**
  * The handle of a query cast after each physics step. `run` writes the answer of the step in
  * `answer`; when it throws, the answer is a miss. `resets()` changes when the answer is reset: a
- * callback of `run` may dispose the query, and `run` writes nothing then.
+ * callback of `run` may dispose the query, and `run` writes nothing then. A dev build calls
+ * `forget` when the answer is reset or `run` throws.
  */
 export function queryHandle(
   engine: GwenEngine,
   physics: Physics2DAPI,
   run: (answer: RaycastResult, resets: () => number) => void,
+  forget?: () => void,
 ): RaycastHandle & { dispose(): void } {
   const answer = emptyResult();
   let count = 0;
@@ -42,12 +44,14 @@ export function queryHandle(
         run(answer, resets);
       } catch (error) {
         miss(answer);
+        if (__GWEN_DEV__) forget?.();
         report(engine, error);
       }
     },
     () => {
       count += 1;
       miss(answer);
+      if (__GWEN_DEV__) forget?.();
     },
   );
   const read = () => {

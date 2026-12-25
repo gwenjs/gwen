@@ -263,6 +263,7 @@ export type {
   ColliderOverlayService,
   DebugCollider2D,
   DebugCollider3D,
+  DebugRay2D,
   PhysicsDebug2D,
   PhysicsDebug3D,
 } from "./physics-debug";

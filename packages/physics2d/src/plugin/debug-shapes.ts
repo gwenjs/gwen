@@ -6,6 +6,7 @@ import { uncheckedAt } from "@gwenjs/kit";
 import { entityGeneration, type DebugCollider2D } from "@gwenjs/schema";
 import type { GwenPlugin, PhysicsDebug2D } from "@gwenjs/schema";
 import type { ColliderOptions } from "../types/index";
+import { listRays } from "./debug-rays";
 import type { P2State } from "./plugin-context";
 import type { Physics2DWasmBridge } from "./wasm-surface";
 
@@ -137,6 +138,7 @@ export function debugShapes(st: P2State, visible: boolean): PhysicsDebug2D {
     [Symbol.toStringTag]: "physics2d-debug-shapes",
     visible,
     colliders: () => colliders(st),
+    rays: () => listRays(st),
   };
   return service;
 }

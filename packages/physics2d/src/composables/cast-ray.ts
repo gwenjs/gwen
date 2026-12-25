@@ -62,7 +62,8 @@ function viewOf(seam: BodySeam, buffer: ArrayBufferLike): DataView {
  * One ray, or one swept shape, in the world of the last step, written into `out`. The numbers are
  * written in the query words of the engine, and the export takes whole numbers and booleans: a
  * cast allocates nothing. Objects come in, not their numbers, which V8 can box on a call.
- * `shape` holds the kind, the two half sizes and the angle of a shape cast.
+ * `shape` holds the kind, the two half sizes and the angle of a shape cast. A dev build writes in
+ * `noted` the origin, direction and `maxDist` of the cast, for `physics2d:debug`.
  */
 export function cast(
   seam: BodySeam,
@@ -74,6 +75,7 @@ export function cast(
   solid: boolean,
   out: RaycastResult,
   shape?: Float64Array,
+  noted?: Float64Array,
 ): RaycastResult {
   const skipped = ignore !== undefined && ownsBody(seam.st, ignore) ? entityIndex(ignore) : NONE;
   const pb = seam.surface.exports;
@@ -117,6 +119,15 @@ export function cast(
       shape === undefined
         ? pb.physics_cast_ray(groups, skipped, solid)
         : pb.physics_cast_shape(kind, groups, skipped);
+    if (__GWEN_DEV__) {
+      if (noted !== undefined) {
+        noted[0] = x;
+        noted[1] = y;
+        noted[2] = dx;
+        noted[3] = dy;
+        noted[4] = maxDist;
+      }
+    }
   } catch (err) {
     const called = shape === undefined ? "physics_cast_ray" : "physics_cast_shape";
     return failExport(seam.st, called, err);
