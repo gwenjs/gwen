@@ -325,13 +325,15 @@ describe("physics2d:debug rays", () => {
     await advance();
     expect(who(listed(world))).toEqual([1, 2, 3]);
 
-    // Covered: the two rays of the scene stay listed, at their last cast.
+    // Covered: a modal overlay holds the simulation, and each ray stays listed at its last cast.
     await engine.run(() => scenes.push("Menu"));
     for (const { origin } of [inActor, inScene, outside]) origin.y = 0.5;
     await advance(3);
-    const heights = () =>
-      [...listed(world)].sort((a, b) => b.start.x - a.start.x).map((one) => one.start.y);
-    expect(heights()).toEqual([0, 0, 0.5]);
+    const heights = () => listed(world).map((one) => one.start.y);
+    expect([who(listed(world)), heights()]).toEqual([
+      [1, 2, 3],
+      [0, 0, 0],
+    ]);
     await engine.run(() => scenes.back());
     await advance();
     expect(heights()).toEqual([0.5, 0.5, 0.5]);
