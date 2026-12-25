@@ -12,7 +12,7 @@ import type { CastRayOpts, Physics2DAPI, RaycastResult } from "../types/index";
 
 /** `u32::MAX`: no collider id in the answer, no entity to ignore in the query. */
 const NONE = 0xffff_ffff;
-const DEFAULT_METRES = 100;
+export const DEFAULT_METRES = 100;
 
 /** The view on the answer, one per engine. A view reads no element as `undefined`: no boxing. */
 const views = /* @__PURE__ */ new WeakMap<BodySeam, DataView>();
@@ -26,7 +26,7 @@ function viewOf(seam: BodySeam, memory: WebAssembly.Memory): DataView {
   return made;
 }
 
-function seamOf(physics: Physics2DAPI): BodySeam {
+export function seamOf(physics: Physics2DAPI): BodySeam {
   const seam = bodySeams.get(physics);
   if (seam === undefined) {
     throw new GwenError(Physics2DErrorCodes.NOT_INITIALIZED, "no physics2d plugin made it.");
@@ -34,7 +34,7 @@ function seamOf(physics: Physics2DAPI): BodySeam {
   return seam;
 }
 
-function emptyResult(): RaycastResult {
+export function emptyResult(): RaycastResult {
   return {
     hit: false,
     entity: undefined,
@@ -45,7 +45,7 @@ function emptyResult(): RaycastResult {
   };
 }
 
-function miss(out: RaycastResult): RaycastResult {
+export function miss(out: RaycastResult): RaycastResult {
   out.hit = false;
   out.entity = undefined;
   out.colliderId = undefined;
@@ -58,7 +58,7 @@ function miss(out: RaycastResult): RaycastResult {
 }
 
 /** One ray in the world of the last step, written into `out`. Allocates nothing. */
-function cast(
+export function cast(
   seam: BodySeam,
   origin: Vec2,
   direction: Vec2,

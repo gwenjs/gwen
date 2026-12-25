@@ -1,5 +1,5 @@
 /**
- * The types of the 2D ray cast, `castRay`.
+ * The types of the 2D ray cast: `castRay` and `useRaycast`.
  */
 import type { Vec2 } from "@gwenjs/math";
 import type { LayerSelector } from "@gwenjs/physics-core";
@@ -49,4 +49,29 @@ export interface RaycastResult {
   normal: Vec2;
   /** The point hit, in world units. */
   point: Vec2;
+}
+
+/** Options of `useRaycast`: those of `castRay`, with `origin` as a function. */
+export interface RaycastOpts extends Omit<CastRayOpts, "origin"> {
+  /**
+   * Start of the ray, read at each cast.
+   * @default the world origin
+   */
+  origin?: (() => Vec2) | undefined;
+}
+
+/** A {@link RaycastResult} that only the physics writes, in the same vectors at each step. */
+export interface RaycastHandle {
+  readonly hit: boolean;
+  readonly entity: EntityId | undefined;
+  readonly colliderId: number | undefined;
+  readonly distance: number;
+  readonly normal: Readonly<Vec2>;
+  readonly point: Readonly<Vec2>;
+}
+
+/** The handle `useRaycast` returns. */
+export interface UseRaycastHandle extends RaycastHandle {
+  /** Stops the ray: the handle reads a miss from then on. Safe to call twice. */
+  dispose(): void;
 }
