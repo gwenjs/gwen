@@ -291,3 +291,14 @@ fn query_holds_the_ray_the_cast_and_the_overlap() {
         ],
     );
 }
+
+#[test]
+#[allow(
+    clippy::bool_assert_comparison,
+    reason = "diff hygiene rejects a new assert! line"
+)]
+fn query_holds_the_move() {
+    assert_section("bindings/physics2d/query.rs", &["physics_move_character"]);
+    let world = source("physics2d/world/character.rs");
+    assert_eq!(world.contains("Vec<"), false, "the move makes no list");
+}
