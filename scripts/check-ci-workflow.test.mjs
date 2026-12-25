@@ -2270,6 +2270,57 @@ test("ci-status waits for rust-miri-physics", () => {
   assert.match(status, /needs\['rust-miri-physics'\]\.result/);
 });
 
+const MIRI_FILES_JOB = "rust-miri-physics-files";
+
+test("rust-miri-physics-files runs one job per leg of miri-lists", async () => {
+  const ci = readCi();
+  const job = jobBlock(ci, MIRI_FILES_JOB);
+  assert.notEqual(job, "", `${MIRI_FILES_JOB} job is missing`);
+  const { LEGS } = await import("./miri-lists.mjs");
+  assert.match(job, /^ {4}name: Miri physics files \$\{\{ matrix\.leg \}\}$/m);
+  assert.match(job, /^ {4}needs: \[changes\]$/m);
+  assert.match(job, /^ {4}if: needs\.changes\.outputs\.miri_full == 'true'$/m);
+  assert.equal(
+    job.match(/^ {4}strategy:\n(?: {6}.*\n)+/m)?.[0],
+    [
+      "    strategy:",
+      "      fail-fast: false",
+      "      max-parallel: 8",
+      "      matrix:",
+      "        include:",
+      ...LEGS.flatMap((leg) => [
+        `          - leg: ${leg.name}`,
+        `            feature: ${leg.feature}`,
+      ]),
+      "",
+    ].join("\n"),
+  );
+  const physics = jobBlock(ci, "rust-miri-physics");
+  const pins = (block) =>
+    [...block.matchAll(/^\s*(?:- )?(?:uses|MIRI_TOOLCHAIN|toolchain|components): .+$/gm)].map(
+      (match) => match[0],
+    );
+  assert.deepEqual(pins(job), pins(physics));
+  assert.match(job, /^ {4}timeout-minutes: 50$/m);
+  assert.match(job, /^ {10}prefix-key: v1-miri-physics-files-\$\{\{ matrix\.feature \}\}-/m);
+  assert.deepEqual(miriRunLines(job), ["node scripts/miri-lists.mjs --run ${{ matrix.leg }}"]);
+  assert.equal([...job.matchAll(/^\s*(?:- )?run:/gm)].length, 1, "the job has one run");
+  const step = job.split(/\n {6}- /).find((block) => /^ {8}run: /m.test(block)) ?? "";
+  assert.match(
+    step,
+    /^ {8}env:\n {10}MIRIFLAGS: -Zmiri-disable-isolation -Zmiri-deterministic-floats$/m,
+  );
+  const why = [...step.matchAll(/^ {8}# (.+)$/gm)].map((match) => match[1] ?? "").join(" ");
+  assert.match(why, /read source files/);
+  assert.match(why, /random error to float/);
+});
+
+test("ci-status waits for rust-miri-physics-files", () => {
+  const status = jobBlock(readCi(), "ci-status");
+  assert.match(status, /needs: \[[^\]]*\brust-miri-physics-files\b[^\]]*\]/);
+  assert.match(status, /needs\['rust-miri-physics-files'\]\.result/);
+});
+
 const MIRI_BUILD_JOB = "rust-miri-physics-build";
 
 test("rust-miri-physics-build has one 2D leg and two 3D legs without fail-fast", () => {
