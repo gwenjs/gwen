@@ -54,13 +54,17 @@ function rays() {
   return physics2d;
 }
 
+function install(engine: RealEngineHandle["engine"]) {
+  return engine.use(
+    physics2d.Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: 1, gravity: { x: 0, y: 0 } }),
+  );
+}
+
 async function openWorld() {
   const handle = unused.shift();
   if (handle === undefined) throw new Error("a case opens two worlds at most");
   const { engine } = handle;
-  await engine.use(
-    physics2d.Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: 1, gravity: { x: 0, y: 0 } }),
-  );
+  await install(engine);
   const physics = engine.inject("physics2d");
   /** A fixed box of half extents (1, 1): a ray from x = 0 reaches it at `x - 1`. */
   const wall = (x: number, y = 0) => {
@@ -105,8 +109,8 @@ interface Seen {
  * A target that comes 0.5 closer at each step, and `look`, to call from an `onUpdate`: it records
  * what the handle in `ref` reads against where the target is now.
  */
-async function movingTarget() {
-  const world = await openWorld();
+async function movingTarget(opened?: Awaited<ReturnType<typeof openWorld>>) {
+  const world = opened ?? (await openWorld());
   const target = world.engine.createEntity();
   world.physics.addRigidBody(target, "dynamic", 20, 0);
   world.physics.addBoxCollider(target, 1, 1);
@@ -527,5 +531,46 @@ describe("physics2d useRaycast life (real wasm)", () => {
         [true, 8],
       ]);
     }
+  });
+
+  it("fresh ray after a physics reinstall", async () => {
+    const { useRaycast } = rays();
+    const first = await openWorld();
+    first.wall(10);
+    // No scope ends this one: it is still there when the plugin comes back.
+    const old = first.engine.run(() => useRaycast({ direction: RIGHT }));
+    await first.step();
+    expect(old.distance).toBe(9);
+
+    // No frame between the two: nothing ran the old ray since.
+    await first.engine.unuse("@gwenjs/physics2d");
+    await install(first.engine);
+    const world = await movingTarget({ ...first, physics: first.engine.inject("physics2d") });
+    const { casts, options } = watched();
+    await world.engine.use(
+      defineSystem("RayAfterReinstall", () => {
+        onUpdate(world.look);
+      })(),
+    );
+    world.ref.ray = world.engine.run(() => useRaycast(options));
+    await expectFresh(world, casts);
+    expect([old.hit, old.distance]).toEqual([false, 0]);
+  });
+
+  it("unused physics resets the ray", async () => {
+    const { useRaycast } = rays();
+    const { engine, wall, step } = await openWorld();
+    wall(10);
+    const { casts, options } = watched();
+    const ray = engine.run(() => useRaycast(options));
+    await step();
+    expect(ray.distance).toBe(9);
+
+    await engine.unuse("@gwenjs/physics2d");
+    const count = casts.count;
+    const listeners = engine.getStats().hookListeners;
+    await step();
+    expect([ray.hit, ray.distance, ray.entity]).toEqual([false, 0, undefined]);
+    expect([casts.count, engine.getStats().hookListeners]).toEqual([count, listeners - 1]);
   });
 });
