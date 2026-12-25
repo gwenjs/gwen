@@ -4,7 +4,6 @@ import type {
   MaterialValues,
   SharedMaterialPreset,
 } from "@gwenjs/physics-core";
-import type { ColliderHandle3D } from "./bodies";
 
 // ─── Colliders ─────────────────────────────────────────────────────────────────
 
@@ -377,15 +376,18 @@ export interface CompoundColliderHandle3D {
 }
 
 /** Handle returned by {@link useHeightfieldCollider}. */
-export interface HeightfieldColliderHandle3D extends ColliderHandle3D {
+export interface HeightfieldColliderHandle3D extends BodyCollider {
   /**
-   * Replace the height data of the collider.
+   * Replace the heights, with the same `rows`, `cols` and scale. The array is copied. The
+   * collider keeps its `colliderId`, `enabled`, material and filter. No-op after `remove()`.
    *
-   * Rebuilds the underlying Rapier3D heightfield in-place using the same
-   * grid dimensions and scale that were used at construction time.
+   * With no body in the world (in the factory, or while off) the heights are not checked: the
+   * next build throws the code of a refused field. In the world, a refused field throws
+   * `PHYSICS3D:INVALID_SHAPE` or `INVALID_COLLIDER` and the collider is out of the world until a
+   * good `update()`, or a next build, which has the last good heights.
    *
    * @param newHeights - Row-major flat array of `rows × cols` height values.
-   *   Must have exactly the same length as the original heights array.
+   * @throws {GwenError} `PHYSICS3D:STALE_ENTITY` once the actor is gone.
    */
   update(newHeights: Float32Array): void;
 }

@@ -19,7 +19,6 @@ const MOCK_FREE = [
   "bulk-operations.test.ts",
   "composables/use-bulk-static-boxes.test.ts",
   "composables/use-dynamic-body.test.ts",
-  "composables/use-heightfield-collider.test.ts",
   "composables/use-kinematic-body.test.ts",
   "composables/use-mesh-collider.test.ts",
   "composables/use-static-body.test.ts",

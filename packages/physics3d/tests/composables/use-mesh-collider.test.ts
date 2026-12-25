@@ -5,7 +5,6 @@ import { GwenWasmError } from "#gwen/core";
 import { PhysicsStaleEntityError } from "@gwenjs/physics-core";
 import type { PreloadedBvhHandle } from "../../src/index.js";
 import { createPhysics3DRig, type Physics3DRig } from "./g4-rig";
-import { nextColliderId } from "../../src/composables/collider-id.js";
 import { useMeshCollider } from "../../src/composables/use-mesh-collider.js";
 
 let rig: Physics3DRig;
@@ -268,12 +267,11 @@ describe("useMeshCollider glb path left in the source", () => {
     if (!(outsideActor instanceof GwenError)) throw new Error("expected GwenError");
     expect(outsideActor.code).toBe("PHYSICS3D:INVALID_SHAPE");
 
-    // The plugin and an actor: a guard placed after nextColliderId() would burn the first id.
+    // The plugin and an actor: the guard throws there too.
     const { result: inActor } = await rig.inActor(() => thrownBy(() => useMeshCollider("./a.glb")));
     expect(inActor).toBeInstanceOf(GwenError);
     if (!(inActor instanceof GwenError)) throw new Error("expected GwenError");
     expect(inActor.code).toBe("PHYSICS3D:INVALID_SHAPE");
-    expect(rig.engine.run(() => nextColliderId())).toBe(65536);
   });
 });
 

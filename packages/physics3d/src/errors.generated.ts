@@ -60,7 +60,7 @@ export const Physics3DErrorCodes = {
   INVALID_NAVGRID: "PHYSICS3D:INVALID_NAVGRID",
   /** A path coordinate is not finite or is past the cell bound, or the cell size or origin puts a waypoint past f32. */
   INVALID_PATH_REQUEST: "PHYSICS3D:INVALID_PATH_REQUEST",
-  /** A collider size, radius, or skin width was refused. */
+  /** A collider size, radius, material number, shape kind, or skin width was refused. */
   INVALID_COLLIDER: "PHYSICS3D:INVALID_COLLIDER",
   /** A joint anchor, axis, spring, motor, or limit is not finite. */
   INVALID_JOINT: "PHYSICS3D:INVALID_JOINT",

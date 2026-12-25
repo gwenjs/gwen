@@ -414,7 +414,7 @@ export interface Physics3DAPI {
    * @param colliderId - The stable numeric collider id assigned at creation time.
    * @returns Load state object, or `null` when the mesh was built on the main thread.
    *
-   * @internal Used by {@link useMeshCollider} — not part of the public API.
+   * @internal Not part of the public API. No composable reads it.
    */
   _getBvhLoadState(colliderId: number): { ready: Promise<void>; abort(): void } | null;
 

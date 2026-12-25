@@ -52,9 +52,11 @@ export type Collider3D = Omit<
     | {
         readonly shape: Shape<"mesh" | "convex">;
         readonly oneWay?: never;
-        readonly mesh?: MeshHook; // Mesh only.
+        readonly mesh?: MeshHook; // Not for a convex.
       }
-    | ({ readonly shape: Shape<"heightfield"> } & { readonly [K in Never]?: never })
+    | ({ readonly shape: Shape<"heightfield">; readonly mesh?: MeshHook } & {
+        readonly [K in Never]?: never;
+      })
   );
 
 type RoundShape = Shape<"box" | "sphere" | "capsule">;
@@ -79,7 +81,7 @@ function optionsOf(id: number, collider: Collider3D, body: Body3D | undefined) {
   return { ...collider, colliderId: id, layer, mask };
 }
 
-/** `addColliderImpl`, or the hook of a mesh that has one. */
+/** `addColliderImpl`, or the `mesh` hook of a mesh or a heightfield that has one. */
 function addShape(ctx: PluginContext, entityId: EntityId, options: ReturnType<typeof optionsOf>) {
   if ("mesh" in options && options.mesh) return options.mesh(ctx, entityId, options);
   addColliderImpl(ctx, entityId, options);

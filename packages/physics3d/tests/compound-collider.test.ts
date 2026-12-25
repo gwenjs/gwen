@@ -173,7 +173,7 @@ describe("addCompoundCollider — local mode", () => {
       ],
     });
     expect(handle!.colliderIds).toHaveLength(2);
-    // IDs must not collide with each other (uniqueness guaranteed by nextColliderId).
+    // IDs must not collide with each other (uniqueness guaranteed by nextColliderIdFor).
     expect(handle!.colliderIds[0]).not.toEqual(handle!.colliderIds[1]);
   });
 
