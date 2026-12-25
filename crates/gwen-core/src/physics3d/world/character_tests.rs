@@ -256,7 +256,8 @@ fn crate_push(dir: f32, ground: ColliderBuilder, kinematic: bool) -> Checked<f32
     body(&mut world, 3, DYNAMIC, dir, 10.2);
     attach(&mut world, 3, ColliderBuilder::cuboid(0.2, 0.2, 0.2));
     hero(&mut world, 0.0, 10.0 + REST)?;
-    run(&mut world, 3.0 * dir, -3.0, 40)?;
+    let vy = if kinematic { -3.0 } else { 0.0 };
+    run(&mut world, 3.0 * dir, vy, 40)?;
     Ok(pos(&world, 0).x)
 }
 
