@@ -18,6 +18,7 @@ use std::sync::{Mutex, PoisonError};
 
 mod bodies;
 mod build;
+mod ccd;
 mod collider_setters;
 mod collider_shape;
 mod colliders;
@@ -102,6 +103,8 @@ pub struct PhysicsWorld {
     tilemap_chunk_to_entity: FxHashMap<u32, u32>,
     quality_preset: QualityPreset,
     global_ccd_enabled: bool,
+    default_ccd: FxHashSet<RigidBodyHandle>,
+    own_ccd: FxHashSet<RigidBodyHandle>,
     pub one_way_colliders: FxHashSet<ColliderHandle>,
     collision_events: CollisionEventBuffer,
     /// Reused by `physics_step` so a step does not allocate a pose list.
@@ -165,6 +168,8 @@ impl PhysicsWorld {
             tilemap_chunk_to_entity: FxHashMap::default(),
             quality_preset: QualityPreset::Medium,
             global_ccd_enabled: false,
+            default_ccd: FxHashSet::default(),
+            own_ccd: FxHashSet::default(),
             one_way_colliders: FxHashSet::default(),
             collision_events: CollisionEventBuffer::new(),
             pose_scratch: Vec::new(),
@@ -226,3 +231,10 @@ mod multi_engine_collision_tests;
     reason = "diff hygiene rejects a new assert! line"
 )]
 mod fixed_rotation_tests;
+
+#[cfg(test)]
+#[allow(
+    clippy::bool_assert_comparison,
+    reason = "diff hygiene rejects a new assert! line"
+)]
+mod ccd_tests;
