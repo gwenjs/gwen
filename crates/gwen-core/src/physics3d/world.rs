@@ -34,7 +34,7 @@ use std::sync::{Mutex, PoisonError};
 use rapier3d::control::{CharacterAutostep, CharacterLength, KinematicCharacterController};
 use rapier3d::dynamics::RigidBodyHandle;
 use rapier3d::geometry::{ColliderHandle, Group, InteractionGroups};
-use rapier3d::parry::query::ShapeCastOptions;
+use rapier3d::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher, ShapeCastOptions};
 use rapier3d::prelude::*;
 
 use crate::ecs::error::bulk_len_u32;
@@ -250,6 +250,8 @@ pub struct PhysicsWorld3D {
     handle_to_entity: FxHashMap<RigidBodyHandle, u32>,
     collision_events: CollisionEventBuffer3D,
     cc_state: [f32; MAX_CC_ENTITIES * CC_STATE_STRIDE],
+    /// Stays empty: the bodies a character on a kinematic ground shows to Rapier.
+    no_bodies: RigidBodySet,
     /// Linear-speed cap in metres per second. A faster dynamic body is scaled, not disabled.
     max_linear_velocity: f32,
     /// Interleaved `[slot, reason]` pairs recorded by [`Self::guard_dynamic_bodies`].
@@ -342,6 +344,7 @@ impl PhysicsWorld3D {
             handle_to_entity: FxHashMap::default(),
             collision_events: CollisionEventBuffer3D::new(),
             cc_state: [0.0; MAX_CC_ENTITIES * CC_STATE_STRIDE],
+            no_bodies: RigidBodySet::new(),
             max_linear_velocity: DEFAULT_MAX_LINEAR_VELOCITY,
             disabled_slots: Vec::with_capacity(DISABLED_SLOT_CAPACITY),
             dormant_slots: FxHashSet::default(),
