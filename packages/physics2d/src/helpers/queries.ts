@@ -21,7 +21,7 @@ export function getBodySnapshot(physics: Physics2DAPI, entityId: EntityId): Phys
  *
  * @param physics - Physics2D service instance.
  * @param entityId - Packed EntityId.
- * @param sensorId - Stable numeric sensor identifier (e.g. `SENSOR_ID_FOOT`).
+ * @param sensorId - Numeric sensor identifier (e.g. the `colliderId` of a sensor collider).
  */
 export function isSensorActive(
   physics: Physics2DAPI,

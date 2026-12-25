@@ -16,11 +16,13 @@ import { bodyHandleOf, useActorBody2D } from "../plugin/actor-body";
  * the actor's transform (`placeActor({ at })`, `useTransform()`).
  * It has no shape of its own: add `useBoxCollider()`, `useSphereCollider()` or
  * `useCapsuleCollider()`, before or after. With no shape nothing can touch it.
+ * A `mass` above 0 is the total mass of the body; else the densities of its shapes decide.
  *
  * @param options - Dynamic body configuration.
  * @returns A {@link DynamicBodyHandle} for applying impulses and reading velocity.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics2d` is not registered.
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside a `defineActor()` factory.
+ * @throws {GwenError} `PHYSICS2D:BODY_ALREADY_EXISTS` with another body in the actor.
  *
  * @example
  * ```typescript

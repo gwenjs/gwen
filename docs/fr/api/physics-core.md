@@ -22,7 +22,7 @@ const pose: KinematicBodyOptions<'2d'> = {
 }
 ```
 
-`StaticBodyOptions<D>` et `DynamicBodyOptions<D>` sont déclarés ici, avec `D` égal à `'2d'` ou `'3d'`. Les options de collider 3D (`BoxColliderOptions<'3d'>`, `SphereColliderOptions<'3d'>`, `CapsuleColliderOptions<'3d'>`) portent aussi `friction` et `restitution`. Les options 2D `SphereColliderOptions<'2d'>` et `CapsuleColliderOptions<'2d'>` portent `sensor`, `friction`, `restitution` et `oneWay`, et n'ont ni `isSensor` ni `material`. `@gwenjs/physics2d` ré-exporte les deux types de corps sans les déclarer : écrire `StaticBodyOptions<'2d'>` et `DynamicBodyOptions<'2d'>`.
+`StaticBodyOptions<D>` et `DynamicBodyOptions<D>` sont déclarés ici, avec `D` égal à `'2d'` ou `'3d'`. Les options de collider 3D (`BoxColliderOptions<'3d'>`, `SphereColliderOptions<'3d'>`, `CapsuleColliderOptions<'3d'>`) portent aussi `friction` et `restitution`. Les options 2D `BoxColliderOptions<'2d'>`, `SphereColliderOptions<'2d'>` et `CapsuleColliderOptions<'2d'>` portent `sensor`, `friction`, `restitution` et `oneWay`, et n'ont ni `isSensor` ni `material`. `@gwenjs/physics2d` ré-exporte les deux types de corps sans les déclarer : écrire `StaticBodyOptions<'2d'>` et `DynamicBodyOptions<'2d'>`.
 
 ## Calques
 

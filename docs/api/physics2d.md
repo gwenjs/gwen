@@ -738,19 +738,21 @@ declare function createPlatformerGroundedSystem(
 ): { isGrounded(entityId: EntityId): boolean; getSensorState(entityId: EntityId): SensorState };
 ```
 
-**Description.** Not a system definition. It reads the foot sensor through `physics.getSensorState`. `sensorId` defaults to `SENSOR_ID_FOOT`. There is no `groundLayer` and no `raycastDistance`.
+**Description.** Not a system definition. It reads the foot sensor through `physics.getSensorState`. `sensorId` is required: pass the `colliderId` of the foot sensor box. There is no `groundLayer` and no `raycastDistance`.
 
 **Returns:** `{ isGrounded, getSensorState }`
 
 **Example:**
 ```ts check
-import { createPlatformerGroundedSystem, usePhysics2D } from "@gwenjs/physics2d";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { createPlatformerGroundedSystem, useBoxCollider, usePhysics2D } from "@gwenjs/physics2d";
 
-export function setup(): void {
+export const PlayerActor = defineActor(definePrefab([]), () => {
+  const foot = useBoxCollider({ w: 28, h: 4, offsetY: -24, sensor: true });
   const physics = usePhysics2D();
-  const grounded = createPlatformerGroundedSystem({ physics });
+  const grounded = createPlatformerGroundedSystem({ physics, sensorId: foot.colliderId });
   void grounded;
-}
+});
 ```
 
 ## Tilemap Support

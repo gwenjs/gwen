@@ -6,7 +6,6 @@
       "Physics2DPlugin",
       "Physics2DStaleBodyHandleError",
       "QUALITY_PRESET_CODE",
-      "SENSOR_ID_FOOT",
       "buildTilemapPhysicsChunks",
       "createPhysicsKinematicSyncSystem",
       "createPlatformerGroundedSystem",

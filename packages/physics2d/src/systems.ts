@@ -160,26 +160,15 @@ export function createPhysicsKinematicSyncSystem(options?: PhysicsKinematicSyncS
 // ─── Platformer grounded helper ──────────────────────────────────────────────
 
 /**
- * Opaque sensor identifier for the foot sensor in platformer games.
- *
- * Collider IDs in this range (`0xf000`–`0xf0ff`) are reserved for
- * GWEN built-in sensor helpers.
- *
- * @since 1.0.0
- */
-export const SENSOR_ID_FOOT = 0xf007;
-
-/**
  * Configuration options for {@link createPlatformerGroundedSystem}.
  *
  * @since 1.0.0
  */
 export interface PlatformerGroundedSystemOptions {
   /**
-   * Sensor collider ID used to detect ground contacts.
-   * @default SENSOR_ID_FOOT (0xf007)
+   * Sensor collider ID used to detect ground contacts: the `colliderId` of the foot box.
    */
-  sensorId?: number;
+  sensorId: number;
 }
 
 /**
@@ -189,21 +178,22 @@ export interface PlatformerGroundedSystemOptions {
  * This helper is intentionally **not** a full plugin — it is a thin wrapper over
  * the Physics2D sensor API designed to be composed inside your own game system.
  *
- * @param options - Physics API reference and optional sensor ID override.
+ * @param options - Physics API reference and foot sensor ID. `sensorId` is required.
  * @returns An object with `isGrounded(entityId)` and `getSensorState(entityId)`.
  *
  * @example
  * ```typescript
- * import { createPlatformerGroundedSystem } from '@gwenjs/physics2d'
- * import { defineSystem, onUpdate } from '@gwenjs/core'
- * import { usePhysics2D } from '@gwenjs/physics2d'
+ * import { createPlatformerGroundedSystem, useBoxCollider, usePhysics2D } from '@gwenjs/physics2d'
+ * import { defineActor, useEntityId } from '@gwenjs/core/actor'
+ * import { onUpdate } from '@gwenjs/core/system'
  *
- * export const playerSystem = defineSystem(() => {
+ * export const Player = defineActor(PlayerPrefab, () => {
+ *   const foot = useBoxCollider({ w: 28, h: 4, offsetY: -24, sensor: true })
  *   const physics = usePhysics2D()
- *   const grounded = createPlatformerGroundedSystem({ physics })
- *
+ *   const grounded = createPlatformerGroundedSystem({ physics, sensorId: foot.colliderId })
+ *   const id = useEntityId()
  *   onUpdate(() => {
- *     if (grounded.isGrounded(playerId)) {
+ *     if (grounded.isGrounded(id)) {
  *       // allow jump
  *     }
  *   })
@@ -215,8 +205,7 @@ export interface PlatformerGroundedSystemOptions {
 export function createPlatformerGroundedSystem(
   options: PlatformerGroundedSystemOptions & { physics: Physics2DAPI },
 ) {
-  const { physics } = options;
-  const sensorId = options.sensorId ?? SENSOR_ID_FOOT;
+  const { physics, sensorId } = options;
 
   return {
     /**

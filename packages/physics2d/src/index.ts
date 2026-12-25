@@ -42,11 +42,7 @@ export type {
 } from "./types/index";
 
 // ─── Re-export systems & helper utilities ───────────────────────────────────
-export {
-  createPhysicsKinematicSyncSystem,
-  createPlatformerGroundedSystem,
-  SENSOR_ID_FOOT,
-} from "./systems";
+export { createPhysicsKinematicSyncSystem, createPlatformerGroundedSystem } from "./systems";
 export { buildTilemapPhysicsChunks, patchTilemapPhysicsChunk } from "./helpers/tilemap";
 export type { PhysicsKinematicSyncSystemOptions, PlatformerGroundedSystemOptions } from "./systems";
 

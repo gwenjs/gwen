@@ -8,7 +8,7 @@ const EN_FILE = "docs/api/physics2d.md";
 const FR_FILE = "docs/fr/api/physics2d.md";
 const FILES = [EN_FILE, FR_FILE];
 const FENCES_PER_PAGE = 36;
-const GROUNDED_CALL = "createPlatformerGroundedSystem({ physics })";
+const GROUNDED_CALL = "createPlatformerGroundedSystem({ physics, sensorId: foot.colliderId })";
 const FILTER_ALIAS = 'type QueryFilter = NonNullable<Parameters<Physics2DAPI["queryRadius"]>[3]>';
 
 const PAGES = guardedPagesOnDisk().filter((entry) => FILES.includes(entry.file));
@@ -91,7 +91,11 @@ describe("guarded physics2d API pages, whole page", () => {
       const holder = fencesOf(PAGES, file).filter((fence) => fence.code.includes(GROUNDED_CALL));
       expect({ file, fences: holder.length }).toEqual({ file, fences: 1 });
       expect(failuresOf(PAGES, file)).toEqual([]);
-      const drifted = mutated(file, GROUNDED_CALL, "createPlatformerGroundedSystems({ physics })");
+      const drifted = mutated(
+        file,
+        GROUNDED_CALL,
+        "createPlatformerGroundedSystems({ physics, sensorId: foot.colliderId })",
+      );
       const failures = failuresOf(drifted, file);
       expect({ file, failed: failures.length > 0 }).toEqual({ file, failed: true });
     }
