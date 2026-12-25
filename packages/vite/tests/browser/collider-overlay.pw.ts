@@ -191,3 +191,38 @@ test("F2 and toggle show and hide", async ({ page }) => {
   // The key was handled when `press` returns: had it hidden the overlay, no pixel would come back.
   await expect.poll(() => boxTop(page)).toEqual(["001"]);
 });
+
+test("polygon and polyline", async ({ page }) => {
+  await open(page);
+  // The turned polygon, yellow: the middle of each edge, the closing one (last to first) last.
+  // Not turned, it would paint none of the three.
+  await expect
+    .poll(() =>
+      hues(page, [
+        [320, 600],
+        [280, 650],
+        [280, 570],
+      ]),
+    )
+    .toEqual(["110", "110", "110"]);
+  // The polyline, blue: the middle of each segment.
+  await expect
+    .poll(() =>
+      hues(page, [
+        [1000, 600],
+        [1060, 640],
+        [1120, 600],
+      ]),
+    )
+    .toEqual(["001", "001", "001"]);
+  // Where an edge from its last point to its first would be.
+  expect(
+    await hues(page, [
+      [1020, 560],
+      [1060, 560],
+      [1100, 560],
+    ]),
+  ).toEqual(["none", "none", "none"]);
+  // An outline, not a fill: inside the polygon.
+  expect(await painted(page, [280, 590, 30, 30])).toBe(0);
+});
