@@ -16,6 +16,7 @@ const shapeArgs = /* @__PURE__ */ new Float64Array(4);
  * Moves a shape along a direction in the world of the last physics step, and gives its closest
  * hit. Sensors are hit too: leave them out with `groups`. A shape that overlaps or touches a
  * collider at the start hits it at distance 0, with a normal of `(0, 0)` and `origin` as point.
+ * It gives one collider: `useOverlap` lists all that a shape overlaps or touches.
  *
  * @param physics - The service of `usePhysics2D()`.
  * @param options - Shape, `angle` and the options of `castRay`, without `solid`.

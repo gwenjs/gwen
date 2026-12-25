@@ -21,6 +21,7 @@
       "useCollider",
       "useDynamicBody",
       "useKinematicBody",
+      "useOverlap",
       "usePhysics2D",
       "useRaycast",
       "useRigidBody",
@@ -45,6 +46,7 @@
       "InternalCollisionEventsBatch",
       "KinematicBodyHandle",
       "KinematicBodyOptions",
+      "OverlapOpts",
       "Physics2DAPI",
       "Physics2DConfig",
       "Physics2DErrorCode",
@@ -69,6 +71,7 @@
       "StaticBodyHandle",
       "StaticBodyOptions",
       "TilemapPhysicsChunkMap",
+      "UseOverlapHandle",
       "UseRaycastHandle",
       "UseShapeCastHandle"
     ]
