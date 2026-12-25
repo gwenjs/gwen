@@ -73,3 +73,31 @@ it("says throws", () => {
     ]),
   ).toEqual(pages.map(([file]) => [file, true, false]));
 });
+
+it("typed form and await using", () => {
+  expect([
+    missing("docs/advanced/async-context.md", [
+      "`self.onEnter` under any name of the argument, or `onEnter` destructured from it",
+      "It is not followed when the build cannot be sure",
+      "`await using` works too: the code after the block has the context.",
+      "A release has none, from its first line, so read what it needs before.",
+    ]),
+    missing("docs/fr/advanced/async-context.md", [
+      "`self.onEnter` quel que soit le nom de l'argument, ou `onEnter` tiré de lui",
+      "Il n'est pas suivi quand le build ne peut pas être sûr",
+      "`await using` fonctionne aussi : le code après le bloc a le contexte.",
+      "Une libération n'en a aucun, dès sa première ligne : lisez avant ce dont elle a besoin.",
+    ]),
+  ]).toEqual([[], []]);
+});
+
+it("pipeline row", () => {
+  const rows = ["docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"].map(
+    (file) => {
+      const page = readFileSync(path.join(repoRoot, file), "utf8");
+      const row = page.split("\n").find((line) => line.startsWith("| `gwen:async-context` |"));
+      return ["`self.onEnter`", "`await using`"].filter((word) => !row?.includes(word));
+    },
+  );
+  expect(rows).toEqual([[], []]);
+});
