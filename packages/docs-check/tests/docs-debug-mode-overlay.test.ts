@@ -33,11 +33,11 @@ function section(file: string, title: string): string {
 }
 
 const TOGGLE_SECTIONS = [
-  { file: "docs/advanced/debug-mode.md", title: "Collider overlay", says: ["F2", TOGGLE] },
+  { file: "docs/advanced/debug-mode.md", title: "Collider overlay", says: ["**F2**", TOGGLE] },
   {
     file: "docs/fr/advanced/debug-mode.md",
     title: "Superposition des colliseurs",
-    says: ["F2", TOGGLE],
+    says: ["**F2**", TOGGLE],
   },
   {
     file: "docs/api/schema.md",
