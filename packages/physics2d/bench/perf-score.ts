@@ -2,8 +2,8 @@
  * @module perf-score
  * Performance gate evaluation logic for @gwenjs/physics2d benchmarks.
  *
- * Exports the `evaluatePerfGate` function and all related types used by
- * perf-gate.test.ts and playgrounds-e2e.test.ts.
+ * Exports the `evaluatePerfGate` function, the raw bench JSON readers and the
+ * related types used by perf-gate.test.ts and physics2d.gate.ts.
  */
 
 // ---------------------------------------------------------------------------
@@ -16,10 +16,10 @@ export interface SolverResultRow {
   preset: string;
   /** Median step time in milliseconds (optional — may not be emitted by all bench builds). */
   stepP50Ms?: number;
-  /** 95th-percentile step time in milliseconds. */
-  stepP95Ms: number;
-  /** Fraction of bodies that tunnelled through colliders in [0, 1]. */
-  tunnelRate: number;
+  /** 95th-percentile step time in milliseconds, `null` when not measured. */
+  stepP95Ms: number | null;
+  /** Fraction of bodies that tunnelled through colliders in [0, 1], `null` when not measured. */
+  tunnelRate: number | null;
   /** Number of solver iterations per step (optional). */
   solverIterations?: number;
   /** Positional jitter in metres at steady state (optional). */
@@ -29,7 +29,7 @@ export interface SolverResultRow {
 /** Payload emitted by the Rust `bench_solver_presets` binary. */
 export interface SolverPayload {
   /** Scenario identifier, expected to be `'solver-presets'`. */
-  scenario: string;
+  scenario: string | null;
   /** One row per physics preset. */
   results: SolverResultRow[];
 }
@@ -37,9 +37,9 @@ export interface SolverPayload {
 /** Timing payload from the tilemap build/patch benchmark. */
 export interface TilemapPayload {
   /** Wall-clock time in milliseconds to run `buildTilemapPhysicsChunks`. */
-  buildMs: number;
+  buildMs: number | null;
   /** Wall-clock time in milliseconds to run `patchTilemapPhysicsChunk`. */
-  patchMs: number;
+  patchMs: number | null;
 }
 
 /** Combined benchmark payload fed to `evaluatePerfGate`. */
@@ -70,9 +70,9 @@ export interface PerfThresholds {
 
 /** Result for a single metric in a `PerfReport`. */
 export interface MetricResult {
-  /** Measured value, or `null` for reserved/not-yet-measured metrics. */
+  /** Measured value, or `null` for reserved metrics and absent measures. */
   value: number | null;
-  /** Threshold used for comparison, or `null` for reserved metrics. */
+  /** Threshold used for comparison, or `null` for reserved metrics and absent limits. */
   threshold: number | null;
   /** Relative weight of this metric in the composite score. */
   weight: number;
@@ -97,8 +97,67 @@ export interface PerfReport {
   score: number;
   /** Per-metric results, keyed by metric name. */
   metrics: Record<string, MetricResult>;
+  /** One `gate <name>: <measured> <= <limit> <unit> <green|red>` line per measured metric. */
+  lines: string[];
+  /** The red lines of `lines`. */
+  failures: string[];
   /** The raw benchmark payload that was evaluated. */
   payload: PerfPayload;
+}
+
+// ---------------------------------------------------------------------------
+// Raw bench JSON readers
+// ---------------------------------------------------------------------------
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function listOf(value: unknown, key: string): unknown[] {
+  const list = isRecord(value) ? value[key] : undefined;
+  return Array.isArray(list) ? list : [];
+}
+
+function finiteOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** Reads the `bench_solver_presets --json` output. Absent data is `null`. */
+export function readSolverBench(json: unknown): SolverPayload {
+  const results: SolverResultRow[] = [];
+  for (const row of listOf(json, "results")) {
+    if (!isRecord(row) || typeof row["preset"] !== "string") continue;
+    results.push({
+      preset: row["preset"],
+      stepP95Ms: finiteOrNull(row["stepP95Ms"]),
+      tunnelRate: finiteOrNull(row["tunnelRate"]),
+    });
+  }
+  const scenario = isRecord(json) ? json["scenario"] : undefined;
+  return { scenario: typeof scenario === "string" ? scenario : null, results };
+}
+
+/**
+ * Reads the `vitest bench --outputJson` output of `tilemap.bench.ts`.
+ * Each value is the `median` of the slower project (dev or prod), `null` when a run has none.
+ */
+export function readTilemapBench(json: unknown): TilemapPayload {
+  const benchmarks = listOf(json, "files")
+    .flatMap((file) => listOf(file, "groups"))
+    .flatMap((group) => listOf(group, "benchmarks"))
+    .filter(isRecord);
+  const slowerMedian = (fn: string): number | null => {
+    const medians = benchmarks
+      .filter((item) => String(item["name"]).startsWith(`${fn} `))
+      .map((item) => finiteOrNull(item["median"]));
+    const measured = medians.filter((median) => median !== null);
+    if (measured.length === 0 || measured.length !== medians.length) return null;
+    return Math.max(...measured);
+  };
+  return {
+    buildMs: slowerMedian("buildTilemapPhysicsChunks"),
+    patchMs: slowerMedian("patchTilemapPhysicsChunk"),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -107,11 +166,11 @@ export interface PerfReport {
 
 /**
  * Evaluate a performance gate given a benchmark payload and a set of thresholds.
+ * A metric fails when its measure is absent or not finite, or when it has no limit.
  *
  * @param payload   - Combined solver + tilemap benchmark measurements.
  * @param thresholds - Threshold definitions loaded from `physics-perf-thresholds.json`.
- * @returns A `PerfReport` with a verdict, composite score, and per-metric details.
- * @throws {Error} If the payload is missing the required `high` or `esport` solver rows.
+ * @returns A `PerfReport` with a verdict, composite score, gate lines and per-metric details.
  *
  * @example
  * ```ts
@@ -119,58 +178,39 @@ export interface PerfReport {
  * import thresholds from './physics-perf-thresholds.json';
  *
  * const report = evaluatePerfGate(payload, thresholds);
- * console.log(report.verdict); // 'pass' | 'fail'
+ * console.log(report.lines.join('\n'));
  * ```
  */
 export function evaluatePerfGate(payload: PerfPayload, thresholds: PerfThresholds): PerfReport {
   const high = payload.solver.results.find((row) => row.preset === "high");
   const esport = payload.solver.results.find((row) => row.preset === "esport");
 
-  if (!high || !esport) {
-    throw new Error(
-      "[GWEN] Perf score requires `high` and `esport` rows from solver bench payload.",
-    );
-  }
-
-  const defs = thresholds.metrics;
-
-  const measuredMetrics: Record<string, MetricResult> = {
-    solverHighStepP95Ms: {
-      value: high.stepP95Ms,
-      threshold: defs["solverHighStepP95Ms"]?.max ?? null,
-      weight: defs["solverHighStepP95Ms"]?.weight ?? 0,
-      unit: "ms",
-      pass: high.stepP95Ms <= (defs["solverHighStepP95Ms"]?.max ?? Infinity),
-    },
-    solverHighTunnelRate: {
-      value: high.tunnelRate,
-      threshold: defs["solverHighTunnelRate"]?.max ?? null,
-      weight: defs["solverHighTunnelRate"]?.weight ?? 0,
-      unit: "ratio",
-      pass: high.tunnelRate <= (defs["solverHighTunnelRate"]?.max ?? Infinity),
-    },
-    solverEsportStepP95Ms: {
-      value: esport.stepP95Ms,
-      threshold: defs["solverEsportStepP95Ms"]?.max ?? null,
-      weight: defs["solverEsportStepP95Ms"]?.weight ?? 0,
-      unit: "ms",
-      pass: esport.stepP95Ms <= (defs["solverEsportStepP95Ms"]?.max ?? Infinity),
-    },
-    tilemapBuildMs: {
-      value: payload.tilemap.buildMs,
-      threshold: defs["tilemapBuildMs"]?.max ?? null,
-      weight: defs["tilemapBuildMs"]?.weight ?? 0,
-      unit: "ms",
-      pass: payload.tilemap.buildMs <= (defs["tilemapBuildMs"]?.max ?? Infinity),
-    },
-    tilemapPatchMs: {
-      value: payload.tilemap.patchMs,
-      threshold: defs["tilemapPatchMs"]?.max ?? null,
-      weight: defs["tilemapPatchMs"]?.weight ?? 0,
-      unit: "ms",
-      pass: payload.tilemap.patchMs <= (defs["tilemapPatchMs"]?.max ?? Infinity),
-    },
+  const judge = (name: string, measure: unknown, unit: string): [string, MetricResult] => {
+    const def = thresholds.metrics[name];
+    const value = finiteOrNull(measure);
+    const threshold = def?.max ?? null;
+    const pass = value !== null && threshold !== null && value <= threshold;
+    return [name, { value, threshold, weight: def?.weight ?? 0, unit, pass }];
   };
+
+  const measuredMetrics: Record<string, MetricResult> = Object.fromEntries([
+    judge("solverHighStepP95Ms", high?.stepP95Ms, "ms"),
+    judge("solverHighTunnelRate", high?.tunnelRate, "ratio"),
+    judge("solverEsportStepP95Ms", esport?.stepP95Ms, "ms"),
+    judge("solverEsportTunnelRate", esport?.tunnelRate, "ratio"),
+    judge("tilemapBuildMs", payload.tilemap.buildMs, "ms"),
+    judge("tilemapPatchMs", payload.tilemap.patchMs, "ms"),
+  ]);
+
+  const gates = Object.entries(measuredMetrics).map(([name, item]) => {
+    const measured = item.value?.toFixed(6) ?? "absent";
+    const limit = item.threshold ?? "absent";
+    const color = item.pass ? "green" : "red";
+    return {
+      pass: item.pass,
+      line: `gate ${name}: ${measured} <= ${limit} ${item.unit} ${color}`,
+    };
+  });
 
   const reservedMetrics: Record<string, MetricResult> = {
     droppedEvents: {
@@ -205,6 +245,8 @@ export function evaluatePerfGate(payload: PerfPayload, thresholds: PerfThreshold
       ...measuredMetrics,
       ...reservedMetrics,
     },
+    lines: gates.map((gate) => gate.line),
+    failures: gates.filter((gate) => !gate.pass).map((gate) => gate.line),
     payload,
   };
 }
