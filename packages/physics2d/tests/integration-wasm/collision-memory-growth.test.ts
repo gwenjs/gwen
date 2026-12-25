@@ -4,9 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { CoreErrorCodes } from "@gwenjs/core";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
-import type { EntityId } from "@gwenjs/schema";
+import { CoreErrorCodes, type EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { CollisionContact } from "../../src/types/index";
