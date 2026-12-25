@@ -80,4 +80,14 @@ impl Engine {
     ) -> Result<*const u32, Physics2DError> {
         self.physics2d.overlap_shape(kind, groups, ignore)
     }
+
+    /// Moves the kinematic body of `slot` as a character. Query words 0 to 5: `dx`, `dy`, `dt`,
+    /// `slope_limit`, `step_height`, `snap`. Answers 6 words: grounded, ground slot, then the bits
+    /// of the ground normal and of the real move. Errors: `WorldNotInitialized`, `BodyNotFound`,
+    /// `InvalidQuery`, `ColliderNotFound` (no solid collider).
+    pub fn physics_move_character(&mut self, slot: u32) -> Result<*const u32, Physics2DError> {
+        let core = &self.core;
+        self.physics2d
+            .move_character(slot, &core.transform_system, &core.entity_manager)
+    }
 }

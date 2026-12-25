@@ -108,7 +108,7 @@ pub enum Physics2DError {
     /// A query argument is not finite, is negative where a length is required, is past the world
     /// extent, or is a zero direction.
     InvalidQuery {
-        /// `x`, `y`, `hw`, `hh`, `radius`, `angle`, `dx`, `dy`, `direction`, or `max_dist`.
+        /// `x`, `y`, `hw`, `hh`, `radius`, `angle`, `direction`, `max_dist` or a move number.
         field: &'static str,
         /// The value the caller passed.
         value: f32,

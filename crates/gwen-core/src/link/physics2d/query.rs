@@ -1,7 +1,10 @@
 //! The casts and the overlap: one buffer of 32-bit words takes their numbers, then their answer.
 
 use super::Physics2DLink;
+use crate::ecs::entity::EntityManager;
 use crate::physics2d::Physics2DError;
+use crate::transform::TransformSystem;
+use rapier2d::prelude::Vector;
 
 impl Physics2DLink {
     /// The address of the 17 query words. They are boxed once: it lasts as long as the engine.
@@ -52,6 +55,26 @@ impl Physics2DLink {
         };
         let words = &mut self.query_words;
         world.overlap_shape(kind, a, b, x, y, angle, groups, ignore, words)?;
+        Ok(self.query_words.as_ptr())
+    }
+
+    /// The address of the 6 words. It starts where `physics_read_position` says the body is.
+    pub(crate) fn move_character(
+        &mut self,
+        slot: u32,
+        nodes: &TransformSystem,
+        entities: &EntityManager,
+    ) -> Result<*const u32, Physics2DError> {
+        let numbers = self.query_numbers();
+        let pose = self.body_pose(slot, nodes, entities)?;
+        let (Some(world), Some(pose)) = (self.world.as_ref(), pose) else {
+            return Err(Physics2DError::BodyNotFound { slot });
+        };
+        let (words, target) = world.move_character(slot, Vector::new(pose.0, pose.1), numbers)?;
+        if let Some(at) = target {
+            self.set_kinematic_position(slot, at.x, at.y, pose.2)?;
+        }
+        self.query_words[..words.len()].copy_from_slice(&words);
         Ok(self.query_words.as_ptr())
     }
 

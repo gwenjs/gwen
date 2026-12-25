@@ -19,6 +19,7 @@ use std::sync::{Mutex, PoisonError};
 mod bodies;
 mod build;
 mod ccd;
+mod character;
 mod collider_setters;
 mod collider_shape;
 mod colliders;
