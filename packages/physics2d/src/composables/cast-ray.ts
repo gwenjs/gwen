@@ -49,7 +49,8 @@ export function miss(out: RaycastResult): RaycastResult {
 }
 
 /**
- * One ray, or one shape, in the world of the last step, written into `out`. Allocates nothing.
+ * One ray, or one shape, in the world of the last step, written into `out`. A ray allocates
+ * nothing. A shape whose `angle` or fractional `maxDist` changes between casts: 8 to 11 B a call.
  * One function for the calls and the reading, over 460 bytes of bytecode, V8's inlining limit:
  * inlined into a caller, a glue call can be left out of line, and then the numbers of the cast
  * are boxed. `shape` holds the kind, the two half sizes and the angle of a shape cast: passed as
