@@ -14,11 +14,7 @@ import { defineComponent } from "#gwen/core";
 import { Types } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
 import type { ComponentDef } from "@gwenjs/schema";
-import {
-  createPhysicsKinematicSyncSystem,
-  createPlatformerGroundedSystem,
-  SENSOR_ID_FOOT,
-} from "../src/systems";
+import { createPhysicsKinematicSyncSystem, createPlatformerGroundedSystem } from "../src/systems";
 import type { PlatformerGroundedSystemOptions } from "../src/systems";
 import { Physics2DPlugin } from "../src/index.js";
 import type { BodyKind, Physics2DAPI, SensorState } from "../src/types/index";
@@ -231,14 +227,6 @@ describe("Physics2DKinematicSyncSystem", () => {
   });
 });
 
-// ─── SENSOR_ID_FOOT constant ──────────────────────────────────────────────────
-
-describe("SENSOR_ID_FOOT", () => {
-  it("equals 0xf007", () => {
-    expect(SENSOR_ID_FOOT).toBe(0xf007);
-  });
-});
-
 // ─── createPlatformerGroundedSystem ──────────────────────────────────────────
 
 describe("createPlatformerGroundedSystem", () => {
@@ -257,6 +245,7 @@ describe("createPlatformerGroundedSystem", () => {
 
     const grounded = createPlatformerGroundedSystem({
       physics: physics as unknown as Physics2DAPI,
+      sensorId: 7,
     });
     expect(grounded.isGrounded(1n as EntityId)).toBe(true);
   });
@@ -269,6 +258,7 @@ describe("createPlatformerGroundedSystem", () => {
 
     const grounded = createPlatformerGroundedSystem({
       physics: physics as unknown as Physics2DAPI,
+      sensorId: 7,
     });
     expect(grounded.isGrounded(1n as EntityId)).toBe(false);
   });
@@ -279,17 +269,9 @@ describe("createPlatformerGroundedSystem", () => {
 
     const grounded = createPlatformerGroundedSystem({
       physics: physics as unknown as Physics2DAPI,
+      sensorId: 7,
     });
     expect(grounded.getSensorState(1n as EntityId)).toStrictEqual(state);
-  });
-
-  it("uses the default SENSOR_ID_FOOT when no sensorId is supplied", () => {
-    const grounded = createPlatformerGroundedSystem({
-      physics: physics as unknown as Physics2DAPI,
-    });
-    grounded.isGrounded(2n as EntityId);
-
-    expect(physics.getSensorState).toHaveBeenCalledWith(2n as EntityId, SENSOR_ID_FOOT);
   });
 
   it("uses a custom sensorId when one is provided", () => {

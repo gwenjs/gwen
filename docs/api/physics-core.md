@@ -22,7 +22,7 @@ const pose: KinematicBodyOptions<'2d'> = {
 }
 ```
 
-`StaticBodyOptions<D>` and `DynamicBodyOptions<D>` are declared here, with `D` either `'2d'` or `'3d'`. The 3D collider options (`BoxColliderOptions<'3d'>`, `SphereColliderOptions<'3d'>`, `CapsuleColliderOptions<'3d'>`) also carry `friction` and `restitution`. The 2D `SphereColliderOptions<'2d'>` and `CapsuleColliderOptions<'2d'>` carry `sensor`, `friction`, `restitution` and `oneWay`, and have no `isSensor` and no `material`. `@gwenjs/physics2d` re-exports the two body types and does not declare them: write `StaticBodyOptions<'2d'>` and `DynamicBodyOptions<'2d'>`.
+`StaticBodyOptions<D>` and `DynamicBodyOptions<D>` are declared here, with `D` either `'2d'` or `'3d'`. The 3D collider options (`BoxColliderOptions<'3d'>`, `SphereColliderOptions<'3d'>`, `CapsuleColliderOptions<'3d'>`) also carry `friction` and `restitution`. The 2D `BoxColliderOptions<'2d'>`, `SphereColliderOptions<'2d'>` and `CapsuleColliderOptions<'2d'>` carry `sensor`, `friction`, `restitution` and `oneWay`, and have no `isSensor` and no `material`. `@gwenjs/physics2d` re-exports the two body types and does not declare them: write `StaticBodyOptions<'2d'>` and `DynamicBodyOptions<'2d'>`.
 
 ## Layers
 

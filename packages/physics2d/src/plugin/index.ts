@@ -80,11 +80,7 @@ import { pointQuery } from "./spatial-queries";
 import { findPath } from "./spatial-queries";
 
 // Public exports
-export {
-  createPhysicsKinematicSyncSystem,
-  createPlatformerGroundedSystem,
-  SENSOR_ID_FOOT,
-} from "../systems";
+export { createPhysicsKinematicSyncSystem, createPlatformerGroundedSystem } from "../systems";
 export { buildTilemapPhysicsChunks, patchTilemapPhysicsChunk } from "../helpers/tilemap";
 export type {
   PhysicsKinematicSyncSystemOptions,
