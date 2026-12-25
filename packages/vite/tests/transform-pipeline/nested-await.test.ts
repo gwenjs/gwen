@@ -54,6 +54,7 @@ const open = (n: string) => {
   probe.here("call " + n);
   return val(n).then(() => ({ [Symbol.asyncDispose]() { probe.here("release " + n); return probe.next(); } }));
 };
+const base = async (tag: string) => { await probe.next(); return class { static tag = tag; }; };
 const thrown = (error: unknown): string => (error instanceof Error ? error.message : "other");
 `;
 
@@ -224,6 +225,24 @@ it("await using initializer", async () => {
     [WAIT, at("call o"), WAIT, at("body"), `release o: ${NONE}`, WAIT, at("after"), END],
   );
   expect(read).toEqual(expected);
+});
+
+it("class head", async () => {
+  // `extends` and a computed key are code of the handler, not of the class.
+  const { read, expected } = await played(
+    `probe.here("got " + await two((class extends (await base("e")) {}).tag, "x"));
+await two(Object.keys(new (class { [await val("k")] = 1 })()).join(), "y");`,
+    [WAIT, at("call ex"), WAIT, at("got ex"), WAIT, at("call ky"), WAIT, END],
+  );
+  const body = `class A extends (await base("s")) {}\nprobe.here("got " + A.tag);`;
+  const alone = await run(moduleOf("typed", body));
+  // With no nested `await`, the imported form keeps the code of the base.
+  const kept = await written(moduleOf("imported", body));
+  expect({ ...read, alone, kept }).toEqual({
+    ...expected,
+    alone: [WAIT, at("got s"), END],
+    kept: null,
+  });
 });
 
 /** What the build writes before the argument of an `await` that holds another. */
