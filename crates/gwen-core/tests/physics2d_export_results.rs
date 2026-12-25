@@ -804,6 +804,21 @@ fn shape_casts_hit_turned_wall() -> Result<(), Physics2DError> {
         let hit = sweep(&mut engine, shape, (0.0, 0.0, angle), EAST, 100.0)?;
         check(&hit, 1, 7, expected, &format!("{shape:?} turned {angle}"));
     }
+
+    // A ball on a ball, far away: the normal stays unit and the point stays on the collider.
+    let mut engine = still()?;
+    let round = add(&mut engine, 2, 200.0, 0.0, 0)?;
+    ball(&mut engine, round, (EVERY, EVERY), 3, 0.0, 0)?;
+    engine.physics_step(0.1)?;
+    for y in [-0.45, -0.3, -0.15, 0.15, 0.3, 0.45] {
+        let hit = sweep(&mut engine, (BALL, 0.1, 0.0), (0.0, y, 0.0), EAST, 300.0)?;
+        assert_eq!(hit.len(), 7, "from y {y}: a hit is 7 words");
+        let [nx, ny, px, py] = [3, 4, 5, 6].map(|word| f32::from_bits(hit[word]));
+        let length = nx.hypot(ny);
+        assert_eq!((length - 1.0).abs() < 1e-5, true, "{y}: normal {length}");
+        let radius = (px - 200.0).hypot(py);
+        assert_eq!((radius - 0.5).abs() < 1e-4, true, "{y}: point {radius}");
+    }
     Ok(())
 }
 
