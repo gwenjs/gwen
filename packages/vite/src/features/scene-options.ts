@@ -18,6 +18,8 @@ export interface Found {
   readonly at: number;
   readonly what: string;
   readonly doubt: boolean;
+  /** A doubt on the name itself: a sure use of the feature on the same line replaces it. */
+  readonly guess?: boolean;
 }
 
 /** The text of a string literal or of a template with no expression. Null for anything else. */

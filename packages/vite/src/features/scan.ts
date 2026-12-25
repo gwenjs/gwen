@@ -4,6 +4,8 @@
  * A call of `defineScene` turns `scenes` on, a call of `onPreload` turns `scenePreload` on.
  * Names are followed by name, not by scope: an import from any source, an alias, a member,
  * a bare auto-imported name, a local or a shadowed one all count. That can only turn a flag on.
+ * A renamed import is the exception: its short name counts only where it means the import. Where
+ * the scan cannot decide that, the use counts, marked `doubt`.
  * The third argument of a `defineScene` call turns on the option flags it sets. One the scan
  * cannot read turns the four on, marked `doubt`.
  * The scene navigator (the result of `useScenes()`, `sceneRuntimeOf()`, `inject("scenes")`,
@@ -17,6 +19,7 @@ import type { Node, Program } from "oxc-parser";
 import { walk } from "../oxc/index.js";
 import { isScriptModule, lineColumn, parseModule, pathWithoutQuery } from "../pipeline/parse.js";
 import { declaredUses, ruleMayMatch } from "./declared.js";
+import { importReferences, type ImportReference } from "./import-references.js";
 import type { DeclaredRule, FeatureUse } from "./names.js";
 import { literalKey, sceneOptionUses, type Found } from "./scene-options.js";
 
@@ -113,6 +116,8 @@ interface ModuleFacts {
   readonly patterns: Node[];
   /** The word `holdSimulation`, as an identifier or a whole string, outside types. */
   readonly holds: Node[];
+  /** Names a `var` declares, anywhere in the module. */
+  readonly vars: Set<string>;
 }
 
 /** True for an identifier that names a property or a specifier: not a read of a value. */
@@ -162,6 +167,15 @@ function declaredBy(node: Node): object[] {
   return names;
 }
 
+/** Every identifier of a binding pattern, keys and defaults too: a wider set only adds uses. */
+function addNames(pattern: Node, names: Set<string>): void {
+  walk(pattern, {
+    enter(node) {
+      if (node.type === "Identifier") names.add(node.name);
+    },
+  });
+}
+
 function collect(program: Program): ModuleFacts {
   const facts: ModuleFacts = {
     parents: new Map(),
@@ -169,6 +183,7 @@ function collect(program: Program): ModuleFacts {
     members: [],
     patterns: [],
     holds: [],
+    vars: new Set(),
   };
   const declared = new Set<object>();
   walk(program, {
@@ -197,6 +212,10 @@ function collect(program: Program): ModuleFacts {
         case "ObjectPattern":
           facts.patterns.push(node);
           return;
+        case "VariableDeclaration":
+          if (node.kind !== "var") return;
+          for (const one of node.declarations) addNames(one.id, facts.vars);
+          return;
         default:
       }
     },
@@ -219,6 +238,12 @@ function nameOf(node: { readonly name?: string; readonly value?: unknown }): str
 class Scan {
   readonly found: Found[] = [];
   private readonly aliases = new Map<string, Api>();
+  /** The names renamed imports bind. One counts only where it means its import. */
+  private readonly renamed = new Map<string, Api>();
+  /** Names whose every value came from a guess: what they reach is a guess too. */
+  private readonly unsure = new Set<string>();
+  /** True while the reference read is a guess: the scan cannot decide what its name means. */
+  private guessing = false;
   /** Names that hold the scene navigator. */
   private readonly navigators = new Set<string>();
   /** Names waiting for a pass over their references. */
@@ -227,6 +252,7 @@ class Scan {
   constructor(
     private readonly program: Program,
     private readonly facts: ModuleFacts,
+    private readonly importAt: (start: number) => ImportReference,
   ) {}
 
   run(): void {
@@ -238,7 +264,7 @@ class Scan {
       const api = apiOf(memberName(member));
       if (api !== null) this.apiReference(api, member);
     }
-    // A name is queued once. Its pass can queue new names (an alias of an alias).
+    // A pass over a name can queue new names (an alias of an alias).
     for (let index = 0; index < this.queue.length; index += 1) {
       const name = this.queue[index];
       if (name !== undefined) this.readReferences(name);
@@ -247,19 +273,36 @@ class Scan {
   }
 
   private use(feature: string, node: Node, what: string, doubt = false): void {
-    this.found.push({ feature, at: node.start, what, doubt });
+    this.record({ feature, at: node.start, what, doubt });
+  }
+
+  private record(one: Found): void {
+    this.found.push(this.guessing ? { ...one, doubt: true, guess: true } : one);
   }
 
   private alias(name: string, api: Api | null): void {
-    if (api === null || this.aliases.has(name)) return;
-    this.aliases.set(name, api);
-    this.queue.push(name);
+    if (api === null) return;
+    const added = !this.aliases.has(name);
+    this.valued(name, added);
+    if (added) this.aliases.set(name, api);
   }
 
   private navigator(name: string): void {
-    if (this.navigators.has(name)) return;
+    this.valued(name, !this.navigators.has(name));
     this.navigators.add(name);
-    this.queue.push(name);
+  }
+
+  /**
+   * Called before `name` gets a value. A name is a guess while each of its sources is one: the
+   * first sure source queues it again, and that pass records its uses as sure.
+   */
+  private valued(name: string, added: boolean): void {
+    if (!this.guessing) {
+      if (this.unsure.delete(name) || added) this.queue.push(name);
+      return;
+    }
+    if (!this.aliases.has(name) && !this.navigators.has(name)) this.unsure.add(name);
+    if (added) this.queue.push(name);
   }
 
   /** The navigator leaves the code the scan can read: `sceneNavigation` and `sceneHistory` stay on, marked `doubt`. */
@@ -273,7 +316,13 @@ class Scan {
       if (statement.type !== "ImportDeclaration" || statement.importKind === "type") continue;
       for (const spec of statement.specifiers) {
         if (spec.type !== "ImportSpecifier" || spec.importKind === "type") continue;
-        this.alias(spec.local.name, apiOf(nameOf(spec.imported)));
+        const { name } = spec.local;
+        const api = apiOf(nameOf(spec.imported));
+        if (api === null || name === api) this.alias(name, api);
+        else {
+          this.renamed.set(name, api);
+          this.queue.push(name);
+        }
       }
     }
   }
@@ -287,12 +336,14 @@ class Scan {
       if (statement.type !== "ExportNamedDeclaration" || statement.exportKind === "type") continue;
       for (const spec of statement.specifiers) {
         const local = nameOf(spec.local);
-        // With a source the local name is the imported one. Without, it is a binding of this module.
-        if (statement.source === null && this.navigators.has(local)) {
+        // With a source the local name is the imported one. Without, it is a binding of this module:
+        // a renamed import is the only one its name has at the top of the module.
+        const renamed = statement.source === null ? this.renamed.get(local) : undefined;
+        if (statement.source === null && renamed === undefined && this.navigators.has(local)) {
           this.doubt(spec, "a scene navigator exported by its module");
           continue;
         }
-        const api = statement.source === null ? this.aliases.get(local) : apiOf(local);
+        const api = statement.source === null ? (renamed ?? this.aliases.get(local)) : apiOf(local);
         if (api === undefined || api === null || !isNavigatorApi(api)) continue;
         if (nameOf(spec.exported) !== api)
           this.doubt(spec, `\`${api}\` exported under another name`);
@@ -334,11 +385,23 @@ class Scan {
 
   private readReferences(name: string): void {
     const api = this.aliases.get(name);
+    const renamed = this.renamed.get(name);
     const nodes = this.facts.references.get(name) ?? [];
     for (const node of nodes) {
-      if (api !== undefined) this.apiReference(api, node);
-      if (this.navigators.has(name)) this.navigatorValue(node);
+      const means = renamed === undefined ? "no" : this.importAt(node.start);
+      // What another binding of the name holds is not read on the import itself. The scope index
+      // does not take a `var` out of its block: with one, the name can still be that local.
+      if (means !== "import" || this.facts.vars.has(name)) {
+        this.guessing = this.unsure.has(name);
+        if (api !== undefined) this.apiReference(api, node);
+        if (this.navigators.has(name)) this.navigatorValue(node);
+      }
+      if (renamed !== undefined && means !== "no") {
+        this.guessing = means === "doubt";
+        this.apiReference(renamed, node);
+      }
     }
+    this.guessing = false;
   }
 
   /** The node that receives the value of `node`, past the wrappers that change nothing. */
@@ -358,7 +421,7 @@ class Scan {
     if (parent.type === "CallExpression" && parent.callee === value) {
       if (api === "defineScene") {
         this.use("scenes", parent, "`defineScene()`");
-        this.found.push(...sceneOptionUses(parent));
+        for (const one of sceneOptionUses(parent)) this.record(one);
       } else if (api === "onPreload") this.use("scenePreload", parent, "`onPreload()`");
       else if (isKeyed(api)) this.readKeyed(api, parent);
       else this.navigatorValue(parent);
@@ -449,19 +512,20 @@ export function scanProgram(
   file: string,
   rules: readonly DeclaredRule[] = [],
 ): FeatureUse[] {
-  const scan = new Scan(program, collect(program));
+  const importAt = importReferences(program);
+  const scan = new Scan(program, collect(program), importAt);
   scan.run();
-  const found = [...scan.found, ...declaredUses(program, rules)];
-  const seen = new Set<string>();
-  const uses: FeatureUse[] = [];
-  for (const one of found.sort((a, b) => a.at - b.at)) {
-    const line = lineColumn(code, one.at).line;
-    const key = `${one.feature}:${line}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    uses.push({ feature: one.feature, what: one.what, file, line, doubt: one.doubt });
+  const found = [...scan.found, ...declaredUses(program, rules, importAt)];
+  const uses = new Map<string, FeatureUse & { readonly guess: boolean }>();
+  for (const { feature, at, what, doubt, guess } of found.sort((a, b) => a.at - b.at)) {
+    const line = lineColumn(code, at).line;
+    const key = `${feature}:${line}`;
+    const kept = uses.get(key);
+    // The first use of a line stays, but a guess gives way to a sure one.
+    if (kept !== undefined && (!kept.guess || doubt)) continue;
+    uses.set(key, { feature, what, file, line, doubt, guess: guess === true });
   }
-  return uses;
+  return [...uses.values()].map(({ guess: _guess, ...use }) => use);
 }
 
 /**
