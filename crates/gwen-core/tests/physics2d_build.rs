@@ -1971,7 +1971,7 @@ fn polyline_ends() -> Outcome {
                 assert_eq!(near(&[x, out, up], &[tip, 0.0, 0.0], 0.05), true, "{case}");
             } else {
                 // It leaves the tip on the side of its offset, or rides onto the line there.
-                assert_eq!((y - offset) * offset >= -0.01, true, "{case}");
+                assert_eq!((y - offset) * offset.signum() > 0.1, true, "{case}");
             }
         }
     }
