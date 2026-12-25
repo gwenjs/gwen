@@ -159,6 +159,8 @@ impl PhysicsWorld {
         reject_step_delta(delta)?;
         let recorded = self.disabled_slots.len();
         self.guard_dynamic_bodies(delta);
+        // After the guard: a body it disabled takes no part.
+        self.update_default_ccd(delta);
         self.integration_params.dt = delta;
         self.collision_events.clear();
         {
