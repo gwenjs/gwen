@@ -30,12 +30,6 @@ export type Collider2D = Omit<ColliderOptions, "colliderId"> &
     | { readonly shape: "capsule"; readonly radius: number; readonly halfHeight: number }
   );
 
-/**
- * An aim that reads as 0. The WASM drops an aim equal to the built pose, angle 0, and the body
- * then takes the angle of its node at the first step.
- */
-const ZERO_AIM = 1e-30;
-
 /** Keeps the index of a collider removed before the build: no size and no mass. */
 const REMOVED: Collider2D = { shape: "ball", radius: 0, density: 0 };
 
@@ -137,7 +131,7 @@ function build(
   // the service would build this record again.
   if (kind === "kinematic" && pose) {
     callPhysicsExport(st, "physics_set_kinematic_position", () =>
-      pb.physics_set_kinematic_position(slot, pose.x, pose.y, pose.angle || ZERO_AIM),
+      pb.physics_set_kinematic_position(slot, pose.x, pose.y, pose.angle || 0),
     );
   }
   colliders.forEach((collider, id) => {

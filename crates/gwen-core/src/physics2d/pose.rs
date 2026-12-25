@@ -23,6 +23,8 @@ type Bits = [u32; 3];
 struct SlotPose {
     pending: bool,
     from_node: bool,
+    /// Aimed while pending: the start pose keeps the aim, even one equal to the built pose.
+    aimed: bool,
     reported: bool,
     /// The local pose the body left in its node, `None` until the checks are on.
     last: Option<Bits>,
@@ -125,6 +127,7 @@ impl PoseBook {
         let state = SlotPose {
             pending: true,
             from_node,
+            aimed: false,
             reported: false,
             last: None,
         };
@@ -138,6 +141,13 @@ impl PoseBook {
     pub fn forget(&mut self, slot: u32) {
         self.slots.remove(&slot);
         self.conflicts.retain(|reported| *reported != slot);
+    }
+
+    /// The body of `slot` was aimed. Only a body still pending its first step reads it.
+    pub fn mark_aimed(&mut self, slot: u32) {
+        if let Some(state) = self.slots.get_mut(&slot) {
+            state.aimed = true;
+        }
     }
 
     /// `Some(from_node)` while the body of `slot` has not taken its start pose.
@@ -178,9 +188,9 @@ impl PoseBook {
                 continue;
             };
             if state.from_node {
-                world.set_body_pose(slot, nx, ny, rot);
+                world.start_body_pose(slot, nx, ny, rot, state.aimed);
             } else if let Some((x, y, _)) = world.get_position(slot) {
-                world.set_body_pose(slot, x, y, rot);
+                world.start_body_pose(slot, x, y, rot, state.aimed);
                 follow(nodes, entity, (x, y, rot));
             }
             state.last = self.checks.then(|| held(nodes, entity)).flatten();
@@ -247,6 +257,8 @@ impl PoseBook {
         follow(nodes, entity, pose);
         nodes.mark_pending_snap(entity);
         if let Some(state) = self.slots.get_mut(&slot) {
+            // A teleport drops the aim.
+            state.aimed = false;
             state.last = self.checks.then(|| held(nodes, entity)).flatten();
         }
     }
