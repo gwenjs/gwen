@@ -241,8 +241,8 @@ export interface KinematicBodyHandle {
 }
 
 /**
- * Runtime handle for a physics collider attached via useMeshCollider, useConvexCollider or
- * useHeightfieldCollider.
+ * The id and the removal of a physics collider. No composable returns this type: each one
+ * returns its own handle.
  */
 export interface ColliderHandle3D {
   /** Stable numeric collider id used to remove the collider later. */

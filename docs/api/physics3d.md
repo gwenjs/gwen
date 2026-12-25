@@ -109,7 +109,7 @@ import type { DynamicBodyOptions, DynamicBodyHandle } from '@gwenjs/physics3d'
 declare function useDynamicBody(options?: DynamicBodyOptions<"3d">): DynamicBodyHandle
 ```
 
-Adds a dynamic body. Copied fields: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. `layer` and `mask` are the default of the box, sphere, capsule, mesh, convex and compound. `material` and `isSensor` are on the type and are not applied. There is no `restitution` field. `mass` is the total mass of the body, 1 kg with none, shapes added by the service included: the `density` of a shape has no effect on it. Before, each shape added its density x volume: to keep that weight, give `mass` = old mass (1 with none) + density x volume of each shape. A body made by `createBody` of the service still adds them.
+Adds a dynamic body. Copied fields: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. `layer` and `mask` are the default of the box, sphere, capsule, mesh, convex, compound and heightfield. `material` and `isSensor` are on the type and are not applied. There is no `restitution` field. `mass` is the total mass of the body, 1 kg with none, shapes added by the service included: the `density` of a shape has no effect on it. Before, each shape added its density x volume: to keep that weight, give `mass` = old mass (1 with none) + density x volume of each shape. A body made by `createBody` of the service still adds them.
 
 A fast body already stops on static bodies. `ccdEnabled: true` also stops it on kinematic and dynamic bodies, not on another body that has it.
 
@@ -136,7 +136,7 @@ import type { StaticBodyOptions, StaticBodyHandle } from '@gwenjs/physics3d'
 declare function useStaticBody(options?: StaticBodyOptions<"3d">): StaticBodyHandle
 ```
 
-Adds a fixed body. `StaticBodyOptions<"3d">` lists `isSensor`, `layer`, `mask` and `material`. `layer` and `mask` are the default of the box, sphere, capsule, mesh, convex and compound of the actor; the other two are not applied. The handle has `bodyId`, `active`, `enable()` and `disable()`.
+Adds a fixed body. `StaticBodyOptions<"3d">` lists `isSensor`, `layer`, `mask` and `material`. `layer` and `mask` are the default of every shape composable of the actor, the heightfield included; the other two are not applied. The handle has `bodyId`, `active`, `enable()` and `disable()`.
 
 ```ts check
 import { defineActor, definePrefab } from '@gwenjs/core/actor'
@@ -178,7 +178,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 ### Colliders
 
-A box, a sphere, a capsule, a mesh, a convex and a compound go on the one body of the actor, in any order with the body composable, several shapes on one body. Alone, a shape makes a static body at the actor's node. A compound is a short form of several shape calls, in the order of its list; an empty list adds nothing. Only heightfield colliders still need the body first. With a body composable, call it before any of them. Only an actor with no body composable can call them after its first box, sphere, capsule, mesh, convex or compound. Their handles keep their own ids, from 65536; the `colliderId` of the other shapes is its index in the actor.
+A box, a sphere, a capsule, a mesh, a convex and a compound go on the one body of the actor, in any order with the body composable, several shapes on one body. Alone, a shape makes a static body at the actor's node. A heightfield does the same. A compound is a short form of several shape calls, in the order of its list; an empty list adds nothing. The `colliderId` of a shape is its index in the actor.
 
 `useMeshCollider` takes `sensor` (was `isSensor`) and no `oneWay`. The mesh is built after the factory, so `status` is `'loading'` there. `ready` settles once: it resolves when the mesh is first in the world, after the build of the body for a small mesh, after the load for a baked file or a mesh of 500 triangles or more. It rejects when the mesh or a material set during the load is refused, when the load fails, when the actor ends first, or when the engine ends during a load. It stays pending after `remove()` or `abort()`, and when the engine ends while the body is off.
 
@@ -193,8 +193,10 @@ declare function useBoxCollider(options: BoxColliderOptions<"3d">): BoxColliderH
 Puts a box on the body of the actor. `w`, `h` and `d` are full sizes. `d` defaults to `w`. The stored half sizes are those sizes divided by 2. Optional: `offsetX`, `offsetY`, `offsetZ`, `sensor`, `oneWay`, `layer`, `mask`, `material`, `friction`, `restitution`. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included. `oneWay?: boolean` — A one-way platform holds bodies on its upper side only, the side against gravity. A turned platform turns that side. The angle of the other body does not matter.
 
 ```ts check
-import { useBoxCollider } from '@gwenjs/physics3d'
+import { useBoxCollider, useHeightfieldCollider } from '@gwenjs/physics3d'
 
+// Several shapes and no body composable: one static body.
+useHeightfieldCollider({ heights: new Float32Array(16), rows: 4, cols: 4, scaleX: 32, scaleZ: 32 })
 useBoxCollider({ w: 1, h: 2, d: 1 })
 ```
 
@@ -533,7 +535,7 @@ try {
 | `INVALID_MESH_BUFFER` | A mesh positions or indices length is not a multiple of 3 |
 | `INVALID_COMPOUND` | A compound buffer length is not a multiple of 12, or a part has an unknown shape |
 | `BVH_LOAD_FAILED` | A baked BVH is too short, has a bad header, was baked for another Rapier version, or does not decode to a valid mesh |
-| `INVALID_COLLIDER` | A size, radius, offset, density or skin width is NaN, infinite, negative or too large |
+| `INVALID_COLLIDER` | A size, radius, offset, density, material number or skin width is NaN, infinite, negative or too large, or a shape kind is unknown |
 | `JOINT_NOT_FOUND` | No joint is registered for the joint id |
 | `INVALID_JOINT` | A joint anchor, axis, spring value, motor value or limit is NaN or infinite |
 | `CHARACTER_CONTROLLER_NOT_FOUND` | No character controller is registered for the slot |
@@ -643,10 +645,10 @@ type QualityPreset = 'low' | 'medium' | 'high' | 'esport'
 
 ### `DynamicBodyOptions<"3d">`
 
-Fields copied onto the body: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?` (`Partial<Vec3>`), `initialRotation?` (`Partial<Quat>`), `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?` (`QualityPreset`). `layer` and `mask` are the default of the box, sphere, capsule, mesh, convex and compound. `material` and `isSensor` are on the type and are not applied. There is no `restitution` field.
+Fields copied onto the body: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?` (`Partial<Vec3>`), `initialRotation?` (`Partial<Quat>`), `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?` (`QualityPreset`). `layer` and `mask` are the default of the box, sphere, capsule, mesh, convex, compound and heightfield. `material` and `isSensor` are on the type and are not applied. There is no `restitution` field.
 
 ### ColliderHandle3D
 
-The heightfield collider returns a `ColliderHandle3D`, or a type that extends it: `colliderId` and `remove()`. `useMeshCollider` returns a `MeshColliderHandle3D`: a `BodyCollider` with `status`, `ready`, `abort()` and `rebuild()`. `useCompoundCollider` returns a `CompoundColliderHandle3D`: `colliderIds` and `remove()`.
+No composable returns `ColliderHandle3D`; the type stays exported: `colliderId` and `remove()`. `useHeightfieldCollider` returns a `HeightfieldColliderHandle3D`: a `BodyCollider` with `update()`. `update(heights)` copies the heights, keeps `colliderId`, `enabled`, the material and the filter, and does nothing after `remove()`. With no body in the world (in the factory, or while off) the heights are not checked: the next build throws `PHYSICS3D:INVALID_SHAPE` or `INVALID_COLLIDER`. In the world, refused heights throw the same codes and the collider is out of the world until a good `update()`, or a next build with the last good heights. `useMeshCollider` returns a `MeshColliderHandle3D`: a `BodyCollider` with `status`, `ready`, `abort()` and `rebuild()`. `useCompoundCollider` returns a `CompoundColliderHandle3D`: `colliderIds` and `remove()`.
 
 `useBoxCollider`, `useSphereCollider`, `useCapsuleCollider` and `useConvexCollider` return `BoxColliderHandle`, `SphereColliderHandle`, `CapsuleColliderHandle` and `ConvexColliderHandle3D`. Each of those names is `BodyCollider`: `colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove()`.

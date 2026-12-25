@@ -121,7 +121,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 ## Colliders
 
-Une boîte, une sphère, une capsule, un mesh, un convex et un compound vont sur l'unique corps de l'acteur, dans n'importe quel ordre avec le composable de corps, plusieurs formes sur un seul corps. Seule, une forme crée un corps statique au nœud de l'acteur. Un compound est la forme courte de plusieurs appels de formes, dans l'ordre de sa liste ; une liste vide n'ajoute rien. Seuls les colliders heightfield demandent encore le corps d'abord. Avec un composable de corps, appelez-le avant chacun d'eux. Seul un acteur sans composable de corps peut les appeler après sa première boîte, sphère, capsule, son premier mesh, convex ou compound. Leurs ids commencent à 65536 ; le `colliderId` des autres formes est leur index dans l'acteur.
+Une boîte, une sphère, une capsule, un mesh, un convex et un compound vont sur l'unique corps de l'acteur, dans n'importe quel ordre avec le composable de corps, plusieurs formes sur un seul corps. Seule, une forme crée un corps statique au nœud de l'acteur. Un heightfield fait de même. Un compound est la forme courte de plusieurs appels de formes, dans l'ordre de sa liste ; une liste vide n'ajoute rien. Le `colliderId` d'une forme est son index dans l'acteur.
 
 `useMeshCollider` prend `sensor` (`isSensor` avant) et pas de `oneWay`. Le mesh est construit après la factory : `status` y vaut `'loading'`. `ready` se règle une seule fois : elle se résout quand le mesh entre dans le monde pour la première fois, après la construction du corps pour un petit mesh, après le chargement pour un fichier pré-calculé ou un mesh de 500 triangles ou plus. Elle rejette quand le mesh, ou un matériau posé pendant le chargement, est refusé, quand le chargement échoue, quand l'acteur finit avant, ou quand le moteur finit pendant un chargement. Elle reste en attente après `remove()` ou `abort()`, et quand le moteur finit alors que le corps est désactivé.
 
@@ -193,7 +193,15 @@ Un `friction` ou `restitution` explicite remplace ce seul champ du preset `mater
 
 **Convexe** accepte `sensor`, `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Il n'a ni décalage de position ni `oneWay`. Les sommets sont copiés à l'appel.
 
-**Heightfield** accepte `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Il n'a pas de `isSensor` ni de décalage de position.
+**Heightfield** accepte `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Il n'a ni `sensor`, ni `oneWay`, ni décalage de position. Les hauteurs sont copiées à l'appel.
+
+`useHeightfieldCollider` renvoie un `HeightfieldColliderHandle3D` : un `BodyCollider` avec `update()`. `update(heights)` copie les hauteurs, garde `colliderId`, `enabled`, le matériau et le filtre, et ne fait rien après `remove()`. Sans corps dans le monde (dans la factory, ou désactivé) les hauteurs ne sont pas vérifiées : la construction suivante lève `PHYSICS3D:INVALID_SHAPE` ou `INVALID_COLLIDER`. Dans le monde, des hauteurs refusées lèvent les mêmes codes et le collider sort du monde jusqu'à un `update()` valide, ou une construction suivante avec les dernières hauteurs valides.
+
+```ts
+// Plusieurs formes sans composable de corps : un seul corps statique.
+useHeightfieldCollider({ heights: new Float32Array(16), rows: 4, cols: 4, scaleX: 32, scaleZ: 32 })
+useBoxCollider({ w: 1, h: 4, d: 32, offsetX: 16 })
+```
 
 **Mesh** accepte `offsetX`, `offsetY`, `offsetZ`, `sensor`, `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Un `friction` ou `restitution` explicite remplace ce seul champ du preset `material`, `0` compris. La densité du preset n'est pas appliquée à un mesh.
 
@@ -526,7 +534,7 @@ Le chemin doit être un littéral de chaîne dans l'appel, ou un identifiant li�
 - `initialLinearVelocity?: Partial<Vec3>` — Vélocité initiale
 - `initialAngularVelocity?: Partial<Vec3>` — Vélocité angulaire initiale
 - `quality?: QualityPreset` — `'low'`, `'medium'`, `'high'` ou `'esport'` (défaut : `'medium'`)
-- `layer?`, `mask?` — Valeur par défaut de la boîte, de la sphère, de la capsule, du mesh, du convex et du compound de l'acteur ; la forme l'emporte, chacun seul, `0` compris. Aucune action sur les autres formes
+- `layer?`, `mask?` — Valeur par défaut de chaque composable de forme de l'acteur, heightfield compris ; la forme l'emporte, chacun seul, `0` compris
 - `material?`, `isSensor?` — Non appliqués : réglez-les sur chaque forme
 
 **Corps cinématique (`KinematicBodyOptions<"3d">`) :**
@@ -534,7 +542,7 @@ Le chemin doit être un littéral de chaîne dans l'appel, ou un identifiant li�
 - `initialRotation?: Quat`
 - `fixedRotation?` — Quand c'est vrai, les appels de vélocité angulaire sont ignorés
 
-`useStaticBody` accepte `StaticBodyOptions<"3d">` : `layer` et `mask` sont la valeur par défaut de chaque composable de collider sauf le heightfield ; `material` et `isSensor` ne sont pas appliqués.
+`useStaticBody` accepte `StaticBodyOptions<"3d">` : `layer` et `mask` sont la valeur par défaut de chaque composable de collider heightfield compris ; `material` et `isSensor` ne sont pas appliqués.
 
 ### Application des forces
 

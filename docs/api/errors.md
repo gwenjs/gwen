@@ -702,7 +702,7 @@ Cause. A path coordinate is not finite or is past the cell bound, or the cell si
 
 ### PHYSICS3D:INVALID_COLLIDER {#physics3d-invalid-collider}
 
-Cause. A collider size, radius, or skin width was refused. Fix. Pass a finite accepted value.
+Cause. A collider size, radius, material number, shape kind, or skin width was refused. Fix. Pass a finite accepted value.
 
 ### PHYSICS3D:INVALID_JOINT {#physics3d-invalid-joint}
 

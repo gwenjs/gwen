@@ -5,8 +5,12 @@
 import type { LayerSelector } from "@gwenjs/physics-core";
 import type { HeightfieldColliderHandle3D, Physics3DColliderOptions } from "../types/colliders";
 import { usePhysics3D } from "../composables";
-import { useEntityId } from "#gwen/actor";
-import { nextColliderId } from "./collider-id";
+import { onDestroy, useEntityId } from "#gwen/actor";
+import { bodyIdOf, useActorBody3D } from "../plugin/actor-body";
+import type { MeshHook } from "../plugin/actor-mesh";
+import { addColliderImpl } from "../plugin/collider-management";
+import { entitySlot } from "../plugin/entity-owner";
+import { bvhKey, type PluginContext } from "../plugin/plugin-context";
 
 /**
  * Options for configuring a grid-based heightfield 3D collider.
@@ -48,13 +52,16 @@ export interface HeightfieldColliderOptions {
  * The heightfield is 40× more memory-efficient than a trimesh for regular
  * terrain grids. Use it for open-world terrain, RTS maps, and racing tracks.
  *
- * Must be called after {@link useStaticBody} has registered the body for this
- * entity.
+ * The field goes on the one body of the actor, in any order with the body composable, and
+ * takes its `layer` and `mask` as default. With no body composable, that body is static, at
+ * the actor's node. It takes no offset and is never a sensor.
  *
  * @param options - Grid dimensions, height data, scale, and optional material config.
- * @returns A {@link HeightfieldColliderHandle3D} with a stable `colliderId`,
- *   an `update()` method for deformable terrain, and a `remove()` method.
+ * @returns A {@link HeightfieldColliderHandle3D}: the collider of the actor, whose `colliderId`
+ *   is its index, with `update()` for deformable terrain. `heights` is copied at the call.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
+ * @throws {GwenError} When the build of the body refuses the field (`PHYSICS3D:INVALID_SHAPE`,
+ *   `PHYSICS3D:INVALID_COLLIDER`): the spawn or `enable()` throws and no body stays.
  *
  * @example
  * ```typescript
@@ -88,45 +95,96 @@ export function useHeightfieldCollider(
 ): HeightfieldColliderHandle3D {
   const physics = usePhysics3D();
   const entityId = useEntityId("useHeightfieldCollider");
-  const colliderId = nextColliderId();
+  const { rows, cols, scaleX = 1, scaleY = 1, scaleZ = 1 } = options;
+  const { friction, restitution, layer, mask, material } = options;
+  // A copy: the body is built later, and again at each build.
+  const heights = new Float32Array(options.heights);
+  const shape = { type: "heightfield" as const, heights, rows, cols, scaleX, scaleY, scaleZ };
 
-  const scaleX = options.scaleX ?? 1;
-  const scaleY = options.scaleY ?? 1;
-  const scaleZ = options.scaleZ ?? 1;
+  /** The context, the options and the body of the last add. */
+  let plugin: PluginContext | undefined;
+  let added: Physics3DColliderOptions | undefined;
+  let bodyId: number | undefined;
+  /** A refused `update()` left the collider out of the world. */
+  let absent = false;
+  let closed = false;
+  let gone = false;
 
-  const buildColliderOptions = (heights: Float32Array): Physics3DColliderOptions => {
-    const collider: Physics3DColliderOptions = {
-      shape: {
-        type: "heightfield",
-        heights,
-        rows: options.rows,
-        cols: options.cols,
-        scaleX,
-        scaleY,
-        scaleZ,
-      },
-      colliderId,
-      ...(options.friction !== undefined ? { friction: options.friction } : {}),
-      ...(options.restitution !== undefined ? { restitution: options.restitution } : {}),
-      ...(options.layer !== undefined ? { layer: options.layer } : {}),
-      ...(options.mask !== undefined ? { mask: options.mask } : {}),
-      ...(options.material !== undefined ? { material: options.material } : {}),
-    };
-    return collider;
+  const key = (): string => bvhKey(entitySlot(entityId), base.colliderId);
+  const forget = (): void => {
+    if (absent) plugin?._pendingBvhLoads.delete(key());
+    absent = false;
+  };
+  /** Kept as a mesh that has not landed: the record then writes nothing to the world for it. */
+  const markAbsent = (): void => {
+    plugin?._pendingBvhLoads.set(key(), {
+      colliderId: -1, // `_getBvhLoadState` never answers with it.
+      ac: new AbortController(),
+      ready: Promise.resolve(),
+      reject: () => undefined,
+      body: plugin.bodyByEntity.get(entitySlot(entityId)),
+      landed: false,
+    });
+    absent = true;
   };
 
-  physics.addCollider(entityId, buildColliderOptions(options.heights));
+  const add: MeshHook = (ctx, id, colliderOptions) => {
+    addColliderImpl(ctx, id, colliderOptions);
+    forget();
+    plugin = ctx;
+    added = colliderOptions;
+    bodyId = bodyIdOf(physics, id);
+  };
+  const record = useActorBody3D(physics);
+  const base = record.add({
+    ...{ shape, mesh: add, layer, mask },
+    ...(friction === undefined ? {} : { friction }),
+    ...(restitution === undefined ? {} : { restitution }),
+    ...(material === undefined ? {} : { material }),
+  });
+  onDestroy(() => {
+    gone = true;
+    forget();
+  });
 
   return {
-    get colliderId() {
-      return colliderId;
+    colliderId: base.colliderId,
+    isSensor: false,
+    get enabled() {
+      return base.enabled;
     },
-    update(newHeights: Float32Array) {
-      physics.removeCollider(entityId, colliderId);
-      physics.addCollider(entityId, buildColliderOptions(newHeights));
+    set enabled(enabled) {
+      base.enabled = enabled;
     },
+    setMaterial: (next) => base.setMaterial(next),
     remove() {
-      physics.removeCollider(entityId, colliderId);
+      closed = true;
+      base.remove();
+      forget();
+    },
+    update(newHeights) {
+      if (closed) return;
+      const previous = shape.heights;
+      shape.heights = new Float32Array(newHeights);
+      // With no body in the world, only the heights of the next build change. A gone actor,
+      // or a body the service removed, gets the answer of the service.
+      const inWorld = bodyId !== undefined && bodyIdOf(physics, entityId) === bodyId;
+      if (!gone && !inWorld && !(added && record.active)) return;
+      physics.removeCollider(entityId, base.colliderId);
+      try {
+        if (!physics.addCollider(entityId, added ?? { shape })) return;
+      } catch (error: unknown) {
+        if (!gone) {
+          shape.heights = previous;
+          markAbsent();
+        }
+        throw error;
+      }
+      forget();
+      // Rapier added it enabled, with the material of its first add.
+      const { enabled } = base;
+      base.enabled = enabled;
+      base.setMaterial({});
     },
   };
 }

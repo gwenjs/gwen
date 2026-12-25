@@ -702,7 +702,7 @@ Cause. Une coordonnée de chemin n'est pas finie ou dépasse la cellule, ou la t
 
 ### PHYSICS3D:INVALID_COLLIDER {#physics3d-invalid-collider}
 
-Cause. Une taille, un rayon ou une largeur de peau a été refusé. Fix. Passez une valeur finie acceptée.
+Cause. Une taille, un rayon, un nombre de matériau, un genre de forme ou une largeur de peau a été refusé. Fix. Passez une valeur finie acceptée.
 
 ### PHYSICS3D:INVALID_JOINT {#physics3d-invalid-joint}
 

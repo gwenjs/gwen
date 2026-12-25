@@ -1,7 +1,6 @@
 /** The mesh of an actor record. Only a mesh with a source brings this file into a game. */
 import { onDestroy, useEntityId } from "#gwen/actor";
 import { useEngine } from "#gwen/core";
-import type { BodyCollider } from "@gwenjs/physics-core";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
 import type { Physics3DAPI } from "../types/api";
@@ -55,23 +54,6 @@ export function meshHook(source: MeshSource): MeshHook {
   };
 }
 
-export type ActorMeshOptions = Omit<MeshColliderOptions, "isSensor"> & {
-  /** Events only, holds nothing. @default false */
-  readonly sensor?: boolean;
-};
-
-/** A mesh of the actor body, and the state of its load. */
-export type ActorMesh3D = BodyCollider & {
-  /** `"loading"` until the mesh is in the world. A later build of a slow mesh loads again. */
-  readonly status: MeshColliderHandle3D["status"];
-  /** Settles once: when the mesh is first in the world, or with what kept it out. */
-  readonly ready: Promise<void>;
-  /** Removes a mesh that loads: `status` is `"error"`. A mesh in the world stays. */
-  abort(): void;
-  /** Replaces the arrays of the mesh, copied at the call, for this build and every later one. */
-  rebuild(vertices: Float32Array, indices: Uint32Array): Promise<void>;
-};
-
 /**
  * Adds a mesh to the body of the actor being built, in the world of `physics`. Factory only.
  * With no body composable, that body is static, at the actor's node. The mesh is built after the
@@ -92,7 +74,10 @@ export type ActorMesh3D = BodyCollider & {
  * and a refused one leaves it running. It rejects with `PHYSICS3D:STALE_ENTITY` once the actor
  * is gone.
  */
-export function useActorMesh3D(physics: Physics3DAPI, options: ActorMeshOptions): ActorMesh3D {
+export function useActorMesh3D(
+  physics: Physics3DAPI,
+  options: MeshColliderOptions,
+): MeshColliderHandle3D {
   const entityId = useEntityId("useMeshCollider");
   const { __bvhUrl, vertices, indices, sensor: isSensor = false, ...surface } = options;
   // Copies: the mesh is built after the factory, and again at each build.
@@ -103,7 +88,7 @@ export function useActorMesh3D(physics: Physics3DAPI, options: ActorMeshOptions)
   };
   let url = __bvhUrl;
 
-  let status: ActorMesh3D["status"] = "loading";
+  let status: MeshColliderHandle3D["status"] = "loading";
   let resolveReady: () => void = () => undefined;
   let rejectReady: (error: unknown) => void = () => undefined;
   const ready = new Promise<void>((resolve, reject) => {
