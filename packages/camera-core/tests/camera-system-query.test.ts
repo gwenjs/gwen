@@ -361,11 +361,6 @@ describe("CameraSystem — a frame reads no component by entity id", () => {
     return [vi.spyOn(engine, "getComponent"), vi.spyOn(engine, "hasComponent")];
   }
 
-  /** A memory growth during setup warns `CORE:MEMORY_VIEW_DETACHED`: not what these tests look for. */
-  function errorCodes(codes: readonly string[]): string[] {
-    return codes.filter((code) => code !== "CORE:MEMORY_VIEW_DETACHED");
-  }
-
   function readCount(spies: readonly { mock: { calls: unknown[] } }[]): number {
     return spies.reduce((total, spy) => total + spy.mock.calls.length, 0);
   }
@@ -425,7 +420,7 @@ describe("CameraSystem — a frame reads no component by entity id", () => {
     expect(getCameraStores(engine).paths.has(cam)).toBe(false);
     expect(engine.hasComponent(cam, CameraPath)).toBe(false);
     expect(engine.hasComponent(other, Camera)).toBe(true);
-    expect(errorCodes(codes)).toEqual([]);
+    expect(codes).toEqual([]);
     expect(reads).toBe(0);
   });
 
@@ -463,7 +458,7 @@ describe("CameraSystem — a frame reads no component by entity id", () => {
 
     expect(pushedX(engine, "main")).toBeCloseTo(12);
     expect(pushedX(engine, "minimap")).toBeCloseTo(3.14, 2); // 3 + (90 - 3) * 0.016 / 10 = 3.1392
-    expect(errorCodes(codes)).toEqual([]);
+    expect(codes).toEqual([]);
     expect(getCameraStores(engine).paths.get(cam)?.elapsed).toBe(0);
     expect(readCount(spies)).toBe(0);
   });
@@ -505,7 +500,7 @@ describe("CameraSystem — a frame reads no component by entity id", () => {
 
     expect(engine.inject("cameraManager").get("main")).toBeUndefined();
     expect(pushedX(engine, "minimap")).toBeCloseTo(2);
-    expect(errorCodes(codes)).toEqual([]);
+    expect(codes).toEqual([]);
     expect(readCount(spies)).toBe(0);
   });
 
@@ -527,7 +522,7 @@ describe("CameraSystem — a frame reads no component by entity id", () => {
     expect(spawned).toBeDefined();
     expect(pushedX(engine, "main")).toBeCloseTo(40);
     expect(pushedX(engine, "minimap")).toBeCloseTo(6);
-    expect(errorCodes(codes)).toEqual([]);
+    expect(codes).toEqual([]);
     expect(readCount(spies)).toBe(0);
   });
 

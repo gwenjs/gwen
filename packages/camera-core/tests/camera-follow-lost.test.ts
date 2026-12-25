@@ -112,8 +112,7 @@ describe("camera:follow-lost — a destroyed target", () => {
 
     expect(events.map((event) => event.reason)).toEqual(["destroyed"]); // the loss is reported by the hook only
     expect(logged).not.toHaveBeenCalled();
-    // The dev-only staging warning of the `addComponent` calls above is not what this test looks for.
-    expect(codes.filter((code) => code !== "CORE:MEMORY_VIEW_DETACHED")).toEqual([]);
+    expect(codes).toEqual([]);
   });
 });
 
@@ -373,8 +372,7 @@ describe("camera:follow-lost — the frame logs a lost transform", () => {
     expect(fields).toEqual({ code: "CAMERA:FOLLOW_TARGET_NO_TRANSFORM" });
     expect(events).toEqual([{ cameraId: cam, targetId: target, reason: "no-transform" }]);
     expect(pushedX(engine, "main")).toBeCloseTo(5);
-    // The dev-only staging warning of the `addComponent` calls above is not what this test looks for.
-    expect(codes.filter((code) => code !== "CORE:MEMORY_VIEW_DETACHED")).toEqual([]);
+    expect(codes).toEqual([]);
   });
 
   it('a perspective camera that loses the 3D transform of its target logs "it has no 3D transform"', async () => {

@@ -99,6 +99,7 @@ export function readCollisionEvents(
           return liveCore === undefined ? 0 : liveCore.exports.physics_get_collision_events_ptr();
         },
         length,
+        ...(__GWEN_DEV__ && { rereadsArray: true }),
       });
     }
     if (st.collisionEvents === null || length() <= 0) return emptyCollisionBatch();

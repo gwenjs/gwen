@@ -173,7 +173,7 @@ Cause. `computeSchemaLayout` a trouvé un champ numérique dont `read` ou `write
 - `CORE:UNHANDLED_REJECTION` {#core-unhandled-rejection}
 - `CORE:ERROR_HANDLER_FAILED` {#core-error-handler-failed}
 - `CORE:MEMORY_VIEW_INVALID` {#core-memory-view-invalid}
-- `CORE:MEMORY_VIEW_DETACHED` {#core-memory-view-detached}
+- `CORE:MEMORY_VIEW_DETACHED` {#core-memory-view-detached} Cause. Builds de développement seulement. La mémoire WASM a grandi alors qu'une vue tenait encore un tableau construit sur l'ancien buffer : ce tableau est vide. Fix. Relisez `view.array` à chaque usage et ne gardez pas le tableau. Un plugin qui relit `.array` à chaque usage et ne donne le tableau à personne le déclare avec `rereadsArray: true` dans le descripteur de la vue, posé sous `__GWEN_DEV__` ; omettez le champ si l'une des deux conditions est fausse.
 - `CORE:WASM_NOT_INITIALIZED` {#core-wasm-not-initialized}
 - `CORE:WASM_VARIANT_MISMATCH` {#core-wasm-variant-mismatch}
 - `CORE:SHARED_BUFFER_ALLOC_FAILED` {#core-shared-buffer-alloc-failed}

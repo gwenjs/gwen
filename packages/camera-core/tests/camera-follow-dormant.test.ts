@@ -132,8 +132,7 @@ describe("camera:follow-lost — a released pooled target", () => {
 
     expect(events.map((event) => event.reason)).toEqual(["dormant"]); // the loss is reported by the hook only
     expect(logged).not.toHaveBeenCalled();
-    // The dev-only staging warning of the `addComponent` calls above is not what this test looks for.
-    expect(codes.filter((code) => code !== "CORE:MEMORY_VIEW_DETACHED")).toEqual([]);
+    expect(codes).toEqual([]);
   });
 
   it("two engines report a dormant target for their own camera only", async () => {

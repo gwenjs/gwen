@@ -173,7 +173,7 @@ Cause. `computeSchemaLayout` found a numeric field whose `read` or `write` is no
 - `CORE:UNHANDLED_REJECTION` {#core-unhandled-rejection}
 - `CORE:ERROR_HANDLER_FAILED` {#core-error-handler-failed}
 - `CORE:MEMORY_VIEW_INVALID` {#core-memory-view-invalid}
-- `CORE:MEMORY_VIEW_DETACHED` {#core-memory-view-detached}
+- `CORE:MEMORY_VIEW_DETACHED` {#core-memory-view-detached} Cause. Dev builds only. WASM memory grew while a view still held an array built on the old buffer, so that array is empty. Fix. Read `view.array` again at each use and do not keep the array. A plugin that reads `.array` again at each use and gives the array to nobody declares it with `rereadsArray: true` on the view descriptor, set under `__GWEN_DEV__`; leave the field out if one of the two is not true.
 - `CORE:WASM_NOT_INITIALIZED` {#core-wasm-not-initialized}
 - `CORE:WASM_VARIANT_MISMATCH` {#core-wasm-variant-mismatch}
 - `CORE:SHARED_BUFFER_ALLOC_FAILED` {#core-shared-buffer-alloc-failed}
