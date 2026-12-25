@@ -55,7 +55,7 @@ describe("the 3D service on the real WASM", () => {
     const [vx, vy, vz] = [new Float32Array(1), new Float32Array(1), new Float32Array(1)];
     const ray = { direction: { x: 0, y: -1, z: 0 } };
     const ball = { type: "sphere", radius: 1 } as const;
-    const cast = [0, 0, 0, 0, -1, 0, 100, some, some, true];
+    const cast = [0, 0, 0, 0, -1, 0, 100, some, some, true, 4294967295];
     const sweep = { ...ray, shape: ball };
     const around = { origin: () => ({ x: 0, y: 0, z: 0 }), shape: ball };
     /** Registers a slot, drops it when `drop` is given, then runs the step that reads it. */
