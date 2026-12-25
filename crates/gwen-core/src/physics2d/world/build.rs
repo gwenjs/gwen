@@ -109,21 +109,18 @@ impl PhysicsWorld {
                 self.insert_collider(handle, shape, opts)?;
             }
         }
-        // Rapier counts a body's own mass at the next step: count it now.
-        let body = self.handle_by_raw.get(&handle).filter(|_| total_mass);
-        if let Some(body) = body.and_then(|&found| self.rigid_body_set.get_mut(found)) {
-            body.recompute_mass_properties_from_colliders(&self.collider_set);
-        }
-        // Rapier hands a body's disabled state to its colliders only when that state changes:
-        // change it again, or the new colliders of a frozen body touch things before the wake.
         let found = self.handle_by_raw.get(&handle).copied();
-        let frozen = found.filter(|&found| {
-            let body = self.rigid_body_set.get(found);
-            body.is_some_and(|body| !body.is_enabled())
-        });
-        if let Some(body) = frozen.and_then(|found| self.rigid_body_set.get_mut(found)) {
-            body.set_enabled(true);
-            body.set_enabled(false);
+        if let Some(body) = found.and_then(|found| self.rigid_body_set.get_mut(found)) {
+            if !body.is_enabled() {
+                // Rapier hands a body's disabled state to its colliders only when that state
+                // changes: change it again, or the new ones touch things before the wake. No
+                // recount here, it would skip the disabled colliders: the wake counts the mass.
+                body.set_enabled(true);
+                body.set_enabled(false);
+            } else if total_mass {
+                // Rapier counts a body's own mass at the next step: count it now.
+                body.recompute_mass_properties_from_colliders(&self.collider_set);
+            }
         }
         Ok(())
     }
