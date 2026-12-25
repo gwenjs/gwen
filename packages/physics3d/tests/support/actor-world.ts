@@ -2,14 +2,7 @@
 import { existsSync } from "node:fs";
 import { expect } from "vitest";
 
-import {
-  defineActor,
-  defineActorPool,
-  definePrefab,
-  useActor,
-  useActorPool,
-  useEntityId,
-} from "#gwen/actor";
+import { defineActor, defineActorPool, definePrefab, useActor, useActorPool } from "#gwen/actor";
 import { defineComponent } from "#gwen/core";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import { Types, type EntityId, type GwenLogEntry } from "@gwenjs/schema";
@@ -195,8 +188,24 @@ export async function openActorWorld(gravityY = -10) {
     await handle.dispose();
   };
   return {
-    ...{ rests, close, handle, engine, physics, wasm, memory, contacts, sensed, messages },
-    ...{ define, spawn, spawnDef, reused, ball, position, y, velocity, advance, rebounds },
-    selfOf: () => useEntityId(),
+    rests,
+    close,
+    handle,
+    engine,
+    physics,
+    wasm,
+    memory,
+    contacts,
+    sensed,
+    messages,
+    define,
+    spawn,
+    spawnDef,
+    reused,
+    ball,
+    y,
+    velocity,
+    advance,
+    rebounds,
   };
 }
