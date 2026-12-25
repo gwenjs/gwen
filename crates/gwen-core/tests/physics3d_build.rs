@@ -677,7 +677,8 @@ fn one_way_flag_3d() -> Outcome {
     let ball = |slot: u32, position: [f32; 3], velocity: [f32; 2]| {
         let mut words = at(body(slot), position);
         fill(&mut words, BODY_VX, velocity);
-        set(&mut words, BODY_ROTATION_Z, HALF);
+        // Turned about X, across the axis of the platforms: its own frame says nothing of theirs.
+        set(&mut words, BODY_ROTATION_X, HALF);
         set(&mut words, BODY_ROTATION_W, HALF);
         shaped(words, 1, &[(COLLIDER_A, 0.2)])
     };
