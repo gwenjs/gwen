@@ -87,20 +87,10 @@ impl Scene {
         let slot = self.engine.create_entity().map_err(Physics2DError::Core)?;
         let slot = slot.index();
         let (x, y) = self.at(x, y);
-        let handle = self.engine.physics_add_rigid_body(
-            slot,
-            Some(x),
-            Some(y),
-            kind,
-            1.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            None,
-            None,
-        )?;
+        let (x, y) = (Some(x), Some(y));
+        let handle = self
+            .engine
+            .physics_add_rigid_body(slot, x, y, kind, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, None, None)?;
         Ok((slot, handle))
     }
 
@@ -115,20 +105,9 @@ impl Scene {
     ) -> Fallible {
         let (ox, oy) = self.at(offset.0, offset.1);
         let (hw, hh) = (hw * self.unit, hh * self.unit);
+        let (id, ox, oy, (mine, other)) = (Some(id), Some(ox), Some(oy), groups);
         self.engine.physics_add_box_collider(
-            handle,
-            hw,
-            hh,
-            0.0,
-            0.5,
-            sensor,
-            1.0,
-            groups.0,
-            groups.1,
-            Some(id),
-            Some(ox),
-            Some(oy),
-            None,
+            handle, hw, hh, 0.0, 0.5, sensor, 1.0, mine, other, id, ox, oy, None,
         )
     }
 
@@ -174,39 +153,19 @@ impl Scene {
             Shape::Box => self.boxed(handle, (0.3, 0.5), (0.0, 0.0), 0, flags),
             Shape::Capsule => {
                 let (radius, half) = (0.3 * self.unit, 0.2 * self.unit);
+                let (id, (mine, other)) = (Some(0), groups);
                 self.engine.physics_add_capsule_collider(
-                    handle,
-                    radius,
-                    half,
-                    0.0,
-                    0.5,
-                    0,
-                    1.0,
-                    groups.0,
-                    groups.1,
-                    Some(0),
-                    None,
-                    None,
-                    None,
+                    handle, radius, half, 0.0, 0.5, 0, 1.0, mine, other, id, None, None, None,
                 )
             }
             Shape::Balls => {
                 self.boxed(handle, (0.3, 0.35), (0.0, 0.15), 0, flags)?;
                 for (id, x) in [(1, -0.1), (2, 0.1)] {
                     let (ox, oy) = self.at(x, -0.3);
+                    let (id, ox, oy, (mine, other)) = (Some(id), Some(ox), Some(oy), groups);
                     let radius = 0.2 * self.unit;
                     self.engine.physics_add_ball_collider(
-                        handle,
-                        radius,
-                        0.0,
-                        0.5,
-                        0,
-                        1.0,
-                        groups.0,
-                        groups.1,
-                        Some(id),
-                        Some(ox),
-                        Some(oy),
+                        handle, radius, 0.0, 0.5, 0, 1.0, mine, other, id, ox, oy,
                     )?;
                 }
                 Ok(())
@@ -556,6 +515,9 @@ fn rest_no_slide() -> Fallible {
     Ok(())
 }
 
+/// What is done to the wall before the hero walks.
+type Then = fn(&mut Scene, u32) -> Fallible;
+
 /// Where a box hero ends after `frames` moves towards a wall from x = 1 to `1 + thick`.
 fn at_wall(
     thick: f32,
@@ -563,7 +525,7 @@ fn at_wall(
     frames: u32,
     (kind, flags, groups): (u8, u32, (u32, u32)),
     hero_groups: (u32, u32),
-    then: impl Fn(&mut Scene, u32) -> Fallible,
+    then: Then,
 ) -> Result<Trace, Physics2DError> {
     mirrored(|scene| {
         let x = (1.0, 1.0 + thick);
@@ -579,33 +541,24 @@ fn at_wall(
 #[test]
 fn solid_only() -> Fallible {
     let all = (EVERY, EVERY);
-    let keep = |_: &mut Scene, _: u32| Ok(());
+    let keep: Then = |_, _| Ok(());
     let solid = (0, 0, all);
-    let wall = at_wall(0.2, (0.1, 0.0), 20, solid, all, keep)?;
+    let pass = |wall, hero, then: Then| at_wall(0.2, (0.1, 0.0), 20, wall, hero, then);
+    let wall = pass(solid, all, keep)?;
     assert_eq!(close(&wall, &[0.69, 1.0, 0.0]), true, "a wall: {wall:?}");
-    let disabled =
-        |scene: &mut Scene, wall| scene.engine.physics_set_collider_enabled(wall, 0, false);
-    let removed = |scene: &mut Scene, wall| scene.engine.physics_remove_rigid_body(wall);
+    let disabled: Then = |scene, wall| scene.engine.physics_set_collider_enabled(wall, 0, false);
+    let removed: Then = |scene, wall| scene.engine.physics_remove_rigid_body(wall);
     let through = [
+        ("sensor", pass((0, 1, all), all, keep)?),
+        ("disabled", pass(solid, all, disabled)?),
+        ("removed", pass(solid, all, removed)?),
         (
-            "sensor",
-            at_wall(0.2, (0.1, 0.0), 20, (0, 1, all), all, keep)?,
+            "out of the hero's filter",
+            pass((0, 0, (2, EVERY)), (1, 1), keep)?,
         ),
         (
-            "disabled",
-            at_wall(0.2, (0.1, 0.0), 20, solid, all, disabled)?,
-        ),
-        (
-            "removed",
-            at_wall(0.2, (0.1, 0.0), 20, solid, all, removed)?,
-        ),
-        (
-            "not in the filter of the hero",
-            at_wall(0.2, (0.1, 0.0), 20, (0, 0, (2, EVERY)), (1, 1), keep)?,
-        ),
-        (
-            "the hero not in its filter",
-            at_wall(0.2, (0.1, 0.0), 20, (0, 0, (1, 2)), (1, 1), keep)?,
+            "the hero out of its filter",
+            pass((0, 0, (1, 2)), (1, 1), keep)?,
         ),
     ];
     for (name, end) in through {
@@ -685,24 +638,23 @@ fn polyline(scene: &mut Scene, joints: &[f32]) -> Fallible {
 
 #[test]
 fn never_stuck() -> Fallible {
-    // A quarter of its width in a wall, then its centre in it: out, one size at most per move.
-    for x in [0.85, 1.2, 1.9] {
+    // A quarter of its width in a wall, its centre in it, deep in it: it stands, pushes further
+    // in, then walks away. Free at the end, and no move takes it farther than its size.
+    for (shape, x) in shapes().flat_map(|shape| [0.85, 1.2, 1.9].map(|x| (shape, x))) {
         let out = mirrored(|scene| {
             scene.floor()?;
             scene.block((1.0, 3.0), (-1.0, 3.0))?;
-            let hero = scene.hero(Shape::Box, x, REST)?;
-            let mut trace = Trace::new();
-            for _ in 0..3 {
-                let by = scene.walk(hero, 0.0, -0.02)?.by;
-                trace.push(by.0.hypot(by.1));
+            let hero = scene.hero(shape, x, REST)?;
+            let mut most = 0.0_f32;
+            for dx in [0.0, 0.1].into_iter().chain([-0.1; 20]) {
+                let by = scene.walk(hero, dx, -0.02)?.by;
+                most = most.max(by.0.hypot(by.1));
             }
             let (x, y) = scene.place(hero)?;
-            trace.extend([x, y]);
-            Ok(trace)
+            Ok(vec![x, y, most])
         })?;
-        let near = out[..3].iter().all(|&by| by <= 1.001);
-        let free = out[3] < 0.7 || out[3] > 3.3;
-        assert_eq!(near && free, true, "from {x}: {out:?}");
+        let free = out[0] < 0.7 && (out[1] - REST).abs() < 0.02;
+        assert_eq!(free && out[2] <= 1.001, true, "{shape:?} from {x}: {out:?}");
     }
     for shape in shapes() {
         for line in [true, false] {
