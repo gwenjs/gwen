@@ -65,9 +65,21 @@ impl PhysicsHooks for OneWayHooks<'_> {
         if !is_c1 && !is_c2 {
             return;
         }
-        // Platform is c1 → allowed_local_n1 = +Y (normal points up from platform toward character)
-        // Platform is c2 → allowed_local_n1 = -Y (local_n1 is from c1/character perspective, points down)
-        let allowed = if is_c1 { Vector::Y } else { -Vector::Y };
+        // The allowed normal points out of collider 1, in its frame. A platform that is
+        // collider 2 sends its held side there, so the turn of the other body never counts.
+        let allowed = if is_c1 {
+            self.up
+        } else {
+            let colliders = context.colliders;
+            let pair = (
+                colliders.get(context.collider1),
+                colliders.get(context.collider2),
+            );
+            let (Some(first), Some(second)) = pair else {
+                return;
+            };
+            first.rotation().inverse() * (second.rotation() * -self.up)
+        };
         context.update_as_oneway_platform(allowed, std::f32::consts::FRAC_PI_4);
     }
 }
@@ -153,6 +165,12 @@ impl PhysicsWorld {
                 &mut self.ccd_solver,
                 &OneWayHooks {
                     set: &self.one_way_colliders,
+                    // Against the sign of `gravity.y`; +Y when it is zero.
+                    up: if self.gravity.y > 0.0 {
+                        -Vector::Y
+                    } else {
+                        Vector::Y
+                    },
                 },
                 &collector,
             );
