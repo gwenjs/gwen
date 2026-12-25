@@ -52,12 +52,20 @@ export type Collider3D = Omit<
     | ({ readonly shape: Shape<"heightfield"> } & { readonly [K in Never]?: never })
   );
 
-/** Kind and sizes of a shape of the build record, `undefined` for one the record cannot hold. */
-function primitive(shape: Physics3DColliderShape | undefined) {
-  if (shape?.type === "box") return [0, shape.halfX, shape.halfY, shape.halfZ] as const;
-  if (shape?.type === "sphere") return [1, shape.radius, 0, 0] as const;
-  if (shape?.type === "capsule") return [2, shape.radius, shape.halfHeight, 0] as const;
-  return undefined;
+type RoundShape = Shape<"box" | "sphere" | "capsule">;
+/** A collider the build record can hold. */
+type Recorded = Extract<Collider3D, { readonly shape: RoundShape }>;
+
+function isRecorded(collider: Collider3D | undefined): collider is Recorded {
+  const type = collider?.shape.type;
+  return type === "box" || type === "sphere" || type === "capsule";
+}
+
+/** Kind and sizes of a shape in the build record. */
+function sizesOf(shape: RoundShape) {
+  if (shape.type === "box") return [0, shape.halfX, shape.halfY, shape.halfZ] as const;
+  if (shape.type === "sphere") return [1, shape.radius, 0, 0] as const;
+  return [2, shape.radius, shape.halfHeight, 0] as const;
 }
 
 /** The collider with its id and the defaults of the body. The collider wins, 0 included. */
@@ -71,7 +79,7 @@ function writeAndBuild(
   ctx: PluginContext,
   handle: Physics3DBodyHandle,
   body: Body3D | undefined,
-  colliders: readonly (Collider3D | undefined)[],
+  colliders: readonly Recorded[],
 ): void {
   const pb = liveWasmBridge(ctx.wasmBridge);
   const length = at.BODY_WORDS + colliders.length * at.COLLIDER_WORDS;
@@ -103,13 +111,7 @@ function writeAndBuild(
   floats.set([z, qx, qy, qz, w, vz, ax, ay, az], at.BODY_Z);
   colliders.forEach((collider, id) => {
     const base = at.BODY_WORDS + id * at.COLLIDER_WORDS;
-    const sizes = primitive(collider?.shape);
-    // A shape the record cannot hold keeps its id: a sphere of radius 0, which `build` removes.
-    if (collider === undefined || sizes === undefined) {
-      words[base + at.COLLIDER_KIND] = 1;
-      return;
-    }
-    const [kind, a, b, c] = sizes;
+    const [kind, a, b, c] = sizesOf(collider.shape);
     const options = optionsOf(id, collider, body);
     const { friction, restitution, density } = resolveColliderMaterial(options);
     const { offsetX = 0, offsetY = 0, offsetZ = 0, isSensor, oneWay } = collider;
@@ -162,25 +164,20 @@ function build(
       linearDamping: Math.max(0, linearDamping),
       angularDamping: Math.max(0, angularDamping),
     };
-    // The record stops at the first convex: a stand-in of radius 0 would leave its mark on the
-    // CCD thickness of the body. The convex and the shapes after it are added late.
-    const hull = colliders.findIndex((collider) => collider?.shape.type === "convex");
-    const recorded = hull === -1 ? colliders.length : hull;
-    writeAndBuild(ctx, handle, body, colliders.slice(0, recorded));
+    // The record stops at the first entry it cannot hold, a removed one too. The rest is added
+    // late, each at its index: a stand-in would leave its mark on the CCD thickness of the body.
+    const recorded: Recorded[] = [];
+    for (const collider of colliders) {
+      if (!isRecorded(collider)) break;
+      recorded.push(collider);
+    }
+    writeAndBuild(ctx, handle, body, recorded);
     setBodyOwner(ctx, slot, handle);
     colliders.forEach((collider, id) => {
-      const options = collider && optionsOf(id, collider, body);
-      if (id >= recorded) {
-        if (options) addColliderImpl(ctx, entityId, options);
-        return;
-      }
-      if (options && primitive(options.shape)) {
-        return void trackLocalCollider(ctx, slot, options, id);
-      }
-      callPhysics3DExport(ctx, "physics3d_remove_collider", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_remove_collider(slot, id),
-      );
-      if (options) addColliderImpl(ctx, entityId, options);
+      if (collider === undefined) return;
+      const options = optionsOf(id, collider, body);
+      if (id < recorded.length) return void trackLocalCollider(ctx, slot, options, id);
+      addColliderImpl(ctx, entityId, options);
     });
     return handle.bodyId;
   } catch (err: unknown) {
