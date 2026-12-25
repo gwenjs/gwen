@@ -88,6 +88,7 @@ fn add_box(world: &mut PhysicsWorld, entity: u32, x: f32, y: f32, kind: BodyType
 fn setup_stack_world(run: PresetRun) -> PhysicsWorld {
     let mut world = PhysicsWorld::new(0.0, -9.81);
     world.set_quality_preset(run.preset);
+    world.set_global_ccd_enabled(run.global_ccd_enabled);
 
     let ground =
         must_u32(world.add_rigid_body(1, 0.0, -0.75, BodyType::Fixed, BodyOptions::default()));
@@ -174,6 +175,7 @@ fn measure_stack(run: PresetRun) -> (f64, f64, f64, usize, usize) {
 fn setup_tunnel_world(run: PresetRun) -> PhysicsWorld {
     let mut world = PhysicsWorld::new(0.0, 0.0);
     world.set_quality_preset(run.preset);
+    world.set_global_ccd_enabled(run.global_ccd_enabled);
 
     let wall = must_u32(world.add_rigid_body(2, 0.0, 0.0, BodyType::Fixed, BodyOptions::default()));
     must_unit(world.add_box_collider(wall, 0.05, 2.0, ColliderOptions::default()));

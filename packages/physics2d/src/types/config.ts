@@ -37,8 +37,12 @@ export interface Physics2DConfig extends PhysicsConfigBase<"2d"> {
    */
   eventMode?: PhysicsEventMode;
   /**
-   * Global CCD fallback for bodies without local override.
-   * If omitted, the plugin derives a default from `qualityPreset`.
+   * CCD of the bodies with no `ccdEnabled` of their own. The option of a body wins.
+   * A fast body already stops at static bodies; the option also stops it at kinematic and dynamic ones.
+   * Two fast dynamic bodies that both take the world option pass through each other,
+   * like two bodies with their own `ccdEnabled: true`.
+   * Fast: more than half its thickness in one step.
+   * @default `true` with `qualityPreset` `'high'` or `'esport'`, else `false`
    */
   ccdEnabled?: boolean;
 }

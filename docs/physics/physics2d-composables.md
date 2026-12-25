@@ -64,7 +64,7 @@ export default defineConfig({
 | `qualityPreset` | `'low' \| 'medium' \| 'high' \| 'esport'` | `'medium'` | Physics quality preset |
 | `eventMode` | `'pull' \| 'hybrid'` | `'pull'` | Collision event read mode |
 | `coalesceEvents` | `boolean` | `true` | Merge duplicate collision events |
-| `ccdEnabled` | `boolean` | auto | Continuous collision detection (auto-enabled at `'high'`/`'esport'`) |
+| `ccdEnabled` | `boolean` | auto | Continuous collision detection (default: on at `'high'`/`'esport'`). A fast body already stops at static bodies; the option also stops it at kinematic and dynamic ones. The option of a body wins. Two fast dynamic bodies that both take the world option pass through each other, like two bodies with their own `ccdEnabled: true`. Fast: more than half its thickness in one step |
 | `layers` | `Record<string, number>` | `{}` | Collision layers (bit index 0–31) |
 | `debug` | `boolean` | `false` | Enable debug renderer |
 
