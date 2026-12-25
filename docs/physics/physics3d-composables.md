@@ -183,6 +183,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 - `oneWay?: boolean` — A one-way platform holds bodies on its upper side only, the side against gravity. A turned platform turns that side. The angle of the other body does not matter.
 - `layer?: number | string | Array<number | string>` — Membership. A number is a raw bitmask. A string is a bit name from `Physics3DConfig.layers`. An array is OR-ed.
 - `mask?: number | string | Array<number | string>` — Collision filter. Same shapes as `layer`.
+- `group?: PhysicsGroup` — A group from `defineCollisions`, see [Collision groups](#collision-groups). It wins over `layer` and `mask`, and replaces those of the body. Beside a `layer` or `mask` of the same collider, dev warns `PHYSICS:GROUP_AND_LAYER`.
 - `material?: string` — Preset name: `default`, `ice`, `rubber`, or `metal`. An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`. Resolved on the WASM backend only.
 - `friction?: number` — Surface friction, 0 or more. An explicit number replaces the preset friction.
 - `restitution?: number` — Bounciness, `0` for none, for example `0.7`. An explicit number replaces the preset restitution.
@@ -433,6 +434,26 @@ Joint types:
 - `'spring'` — Elastic link with a rest length
 
 A joint with a NaN or infinite anchor, axis, spring, motor value or limit throws `PHYSICS3D:INVALID_JOINT`. See [Errors](/api/physics3d#errors).
+
+## Collision groups
+
+`defineCollisions` makes a table of groups. Each key is a group, and its list names the groups it touches. Give a box, sphere or capsule collider its `group`. The other shapes do not take one yet.
+
+```ts
+import { defineCollisions } from '@gwenjs/physics3d'
+
+export const Groups = defineCollisions({ player: ['ground'], enemy: ['ground'], ground: [] })
+
+// In an actor
+useBoxCollider({ w: 1, h: 2, group: Groups.player })
+```
+
+- One side of a link is enough: `ground` lists nothing and still holds `player`.
+- A group touches itself only when it lists itself.
+- Two groups with no link pass through each other, with no contact and no sensor event.
+- A collider with no `group`, `layer` or `mask`, on a body with none, touches every group.
+- A table holds 32 groups at most.
+- A world uses one table. In dev, a second one throws `PHYSICS:SECOND_COLLISION_TABLE`.
 
 ## Collision Layers
 

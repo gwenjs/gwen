@@ -26,7 +26,7 @@ const snippets = {
     ["export const flags: boolean[] = [polygon.isSensor, polyline.isSensor];"],
     // The options of the 2D sphere, the radius replaced by the points.
     ["type Same<A, B> = [A, B] extends [B, A] ? true : false;"],
-    ['type Shared = Exclude<keyof SphereColliderOptions<"2d">, "radius"> | "points";'],
+    ['type Shared = Exclude<keyof SphereColliderOptions<"2d">, "radius" | "group"> | "points";'],
     ["export const closed: Same<keyof PolygonColliderOptions, Shared> = true;"],
     ["export const open: Same<keyof PolylineColliderOptions, Shared> = true;"],
   ],

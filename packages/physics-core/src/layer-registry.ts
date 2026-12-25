@@ -2,7 +2,17 @@
  * Named collision layers. Error code strings are chosen by the caller.
  */
 
+import { GwenError } from "@gwenjs/schema";
+import { tableId, type PhysicsGroup } from "./collision-groups.js";
+import { PhysicsErrorCodes } from "./errors.generated.js";
 import type { LayerSelector } from "./types.js";
+
+/** What the options of one collider say about who it touches. */
+export interface ColliderBits {
+  readonly group?: PhysicsGroup | undefined;
+  readonly layer?: LayerSelector | undefined;
+  readonly mask?: LayerSelector | undefined;
+}
 
 /** Maximum collision layers. A u32 mask has 32 bits. */
 export const MAX_LAYERS = 32;
@@ -27,6 +37,10 @@ export const LAYER_ERROR_CODES = {
 export class LayerRegistry {
   private readonly bits: Record<string, number>;
   private readonly onError: (code: string, what: string) => never;
+  // Dev only, and `declare`: a production build has no such field.
+  /** The first group used: its table is the one of this world. */
+  declare private first?: PhysicsGroup;
+  declare private warned?: boolean;
 
   constructor(layers: Record<string, number>, onError: (code: string, what: string) => never) {
     this.onError = onError;
@@ -57,6 +71,49 @@ export class LayerRegistry {
     if (typeof sel === "number") return sel >>> 0;
     if (typeof sel === "string") return this.maskOf(sel, role);
     return this.resolveList(sel, role);
+  }
+
+  /**
+   * The membership and the filter of one collider, in both dimensions. A `group` wins over
+   * `layer` and `mask`. With none, an unset one is every layer, and an empty list is `emptyList`.
+   *
+   * @throws {GwenError} Dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of another table
+   * than the first one used here.
+   */
+  bitsOf(
+    { group, layer, mask }: ColliderBits,
+    emptyList: number,
+    owner: { readonly log: { warn(message: string): void } },
+  ): [membership: number, filter: number] {
+    if (group === undefined) {
+      return [this.select(layer, "layer", emptyList), this.select(mask, "mask", emptyList)];
+    }
+    if (__GWEN_DEV__) {
+      this.first ??= group;
+      if (this.first[tableId] !== group[tableId]) {
+        throw new GwenError(
+          PhysicsErrorCodes.SECOND_COLLISION_TABLE,
+          `Group "${group.name}" and group "${this.first.name}" come from two tables, and a ` +
+            `world holds one. Keep one table. After an edit of the table, reload the page.`,
+          { composable: "defineCollisions" },
+        );
+      }
+      if (!this.warned && (layer !== undefined || mask !== undefined)) {
+        this.warned = true;
+        owner.log.warn(
+          `[PHYSICS:GROUP_AND_LAYER] A collider has the group "${group.name}" and a \`layer\` ` +
+            `or a \`mask\`: the group is used. Remove its \`layer\` and \`mask\`.`,
+        );
+      }
+    }
+    return [group.membership, group.filter];
+  }
+
+  /** One side of a collider or of a query: unset is every layer, an empty list is `emptyList`. */
+  select(sel: LayerSelector | undefined, role: string, emptyList: number): number {
+    if (sel === undefined) return LAYER_ALL;
+    if (Array.isArray(sel) && sel.length === 0) return emptyList;
+    return this.resolve(sel, role);
   }
 
   private maskOf(name: string, role: string): number {

@@ -7,6 +7,9 @@ import { PhysicsErrorCodes } from "./errors.generated.js";
 
 const brand: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsGroup");
 
+/** Dev only, on each group: its whole table, as text. */
+export const tableId: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsTable");
+
 /** A membership and a filter are 32 bits wide. */
 const MAX_GROUPS = 32;
 
@@ -18,6 +21,7 @@ export interface PhysicsGroup {
   /** The bits of the groups it touches, unsigned. */
   readonly filter: number;
   readonly [brand]: true;
+  readonly [tableId]?: string;
 }
 
 function invalidGroups(what: string, hint: string | undefined): GwenError {
@@ -73,6 +77,10 @@ export function defineCollisions(
       other.filter |= 1 << group.index;
     }
   }
+  // Names, order and links: two tables with the same ones are one, after a hot reload too.
+  const dev = __GWEN_DEV__
+    ? { [tableId]: JSON.stringify(groups.map(({ name, filter }) => [name, filter])) }
+    : undefined;
   return Object.fromEntries(
     groups.map(({ name, index, filter }) => {
       // The solver tests both sides with AND. A group with no link takes the bit after its own,
@@ -83,6 +91,7 @@ export function defineCollisions(
         membership: (1 << index) >>> 0,
         filter: touched >>> 0,
         [brand]: true,
+        ...dev,
       };
       return [name, Object.freeze(group)];
     }),

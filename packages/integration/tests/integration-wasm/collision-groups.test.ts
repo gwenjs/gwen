@@ -11,12 +11,10 @@ import {
   definePrefab,
   useActor,
   useActorPool,
-  useEntityId,
   useTransform,
 } from "#gwen/actor";
 import { defineComponent } from "#gwen/core";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
-import { defineCollisions, type CollisionContact, type PhysicsGroup } from "@gwenjs/physics-core";
 import * as p2 from "@gwenjs/physics2d";
 import * as p3 from "@gwenjs/physics3d";
 import { Types, type EntityId, type GwenKit } from "@gwenjs/schema";
@@ -27,6 +25,11 @@ declare module "@gwenjs/schema" {
     physics3d: p3.Physics3DAPI;
   }
 }
+
+// The base function, as a game gets it.
+const { defineCollisions } = p2;
+type PhysicsGroup = p2.PhysicsGroup;
+type CollisionContact = p3.CollisionContact;
 
 type Shape = "box" | "sphere" | "capsule";
 const SHAPES: readonly Shape[] = ["box", "sphere", "capsule"];
@@ -138,53 +141,56 @@ const Marker = defineComponent({
 });
 const Prefab = definePrefab([{ def: Marker, defaults: { v: 0 } }]);
 
-const opened: RealEngineHandle[] = [];
-afterEach(async () => {
-  for (const handle of opened.splice(0)) await handle.dispose();
-});
-
-async function openWorld(dim: Dim) {
-  const warnings: string[] = [];
-  const handle = await createRealEngine({
-    variant: dim.name === "2d" ? "physics2d" : "physics3d",
-    maxEntities: 128,
-    physicsHz: 60,
-    logger: {
-      minLevel: "warn",
-      providers: [{ handle: (entry) => void warnings.push(entry.message) }],
-    },
+/** The opener of worlds: every world it opens is disposed after its test. */
+function worldOpener() {
+  const opened: RealEngineHandle[] = [];
+  afterEach(async () => {
+    for (const handle of opened.splice(0)) await handle.dispose();
   });
-  opened.push(handle);
-  await dim.install(handle);
-  const { engine } = handle;
-  const contacts: CollisionContact[] = [];
-  engine.hooks.hook("physics:collision", (list) => {
-    for (const contact of list) contacts.push({ ...contact });
-  });
-  const define = async (setup: () => void) => {
-    const def = defineActor(Prefab, () => {
-      setup();
-      return {};
+  return async (dim: Dim) => {
+    const warnings: string[] = [];
+    const handle = await createRealEngine({
+      variant: dim.name === "2d" ? "physics2d" : "physics3d",
+      maxEntities: 128,
+      physicsHz: 60,
+      logger: {
+        minLevel: "warn",
+        providers: [{ handle: (entry) => void warnings.push(entry.message) }],
+      },
     });
-    await engine.use(def._plugin);
-    return def;
-  };
-  const spawn = async (setup: () => void): Promise<EntityId> => {
-    const def = await define(setup);
-    return engine.run(() => useActor(def).spawn());
-  };
-  const advance = (frames: number) => handle.advance(frames, 1 / 60);
-  const height = (id: EntityId) => dim.height(handle, id);
-  /** The contacts that started with `id` on one side. */
-  const touches = (id: EntityId) =>
-    contacts.filter((c) => c.started && (c.entityA === id || c.entityB === id)).length;
-  const faller = (x: number, shape: Shape, filter: Filter) =>
-    spawn(() => {
-      dim.dynamicBody(x, 2.5);
-      dim.collider(shape, 0, filter);
+    opened.push(handle);
+    await dim.install(handle);
+    const { engine } = handle;
+    const contacts: CollisionContact[] = [];
+    engine.hooks.hook("physics:collision", (list) => {
+      for (const contact of list) contacts.push({ ...contact });
     });
-  return { engine, warnings, define, spawn, faller, advance, height, touches };
+    const define = async (setup: () => void) => {
+      const def = defineActor(Prefab, () => {
+        setup();
+        return {};
+      });
+      await engine.use(def._plugin);
+      return def;
+    };
+    const spawn = async (setup: () => void): Promise<EntityId> => {
+      const def = await define(setup);
+      return engine.run(() => useActor(def).spawn());
+    };
+    const advance = (frames: number) => handle.advance(frames, 1 / 60);
+    const height = (id: EntityId) => dim.height(handle, id);
+    /** The contacts that started with `id` on one side. */
+    const touches = (id: EntityId) =>
+      contacts.filter((c) => c.started && (c.entityA === id || c.entityB === id)).length;
+    const faller = (x: number, shape: Shape, filter: Filter) =>
+      spawn(() => {
+        dim.dynamicBody(x, 2.5);
+        dim.collider(shape, 0, filter);
+      });
+    return { engine, warnings, define, spawn, faller, advance, height, touches };
+  };
 }
+const openWorld = worldOpener();
 
 interface Lane {
   readonly floor: Filter;
@@ -258,12 +264,10 @@ async function autoImportsOf(dim: Dim): Promise<unknown[]> {
 }
 
 const Pair = defineCollisions({ player: ["ground"], ground: [], ghost: [] });
-/** 32 groups, the last two linked to nothing. */
-const Full = defineCollisions({
-  ...Object.fromEntries(Array.from({ length: 30 }, (_, i): [string, []] => [`g${i}`, []])),
-  ground: ["g0"],
-  alone: [],
-});
+/** 32 groups: `ground` links `g0`, `alone` links nothing. */
+const table: Record<string, string[]> = { ground: ["g0"], alone: [] };
+for (let i = 0; i < 30; i += 1) table[`g${i}`] = [];
+const Full = defineCollisions(table);
 
 function full(name: string): PhysicsGroup {
   const group = Full[name];
@@ -312,10 +316,12 @@ describe.each([dim2d, dim3d])("$name collision groups", (dim) => {
       dim.staticBody();
       dim.onSensorEnter(0, { group: Pair.ground }, (id) => void seen.push(id));
     });
-    await world.faller(-1, "sphere", { group: Pair.ghost });
-    const listed = await world.faller(1, "sphere", { group: Pair.player });
+    await world.faller(0, "sphere", { group: Pair.ghost });
     await world.advance(60);
-    expect(seen).toEqual([listed]);
+    expect(seen).toEqual([]);
+    await world.faller(0, "sphere", { group: Pair.player });
+    await world.advance(60);
+    expect(seen).toHaveLength(1);
   });
 
   it("no group", async () => {

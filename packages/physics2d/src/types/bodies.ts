@@ -190,7 +190,7 @@ export type SphereColliderHandle = BodyCollider;
 export type CapsuleColliderHandle = BodyCollider;
 
 /** The options of the 2D sphere collider, the `radius` replaced by points. */
-type PointColliderOptions = Omit<SphereColliderOptions<"2d">, "radius"> & {
+type PointColliderOptions = Omit<SphereColliderOptions<"2d">, "radius" | "group"> & {
   /** World units, relative to the actor, moved by `offsetX` and `offsetY`. Copied at the call. */
   readonly points: readonly { readonly x: number; readonly y: number }[];
 };

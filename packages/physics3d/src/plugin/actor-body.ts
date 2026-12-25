@@ -2,14 +2,15 @@
 import { onDestroy, onEnable, onFactoryEnd, useEntityId } from "#gwen/actor";
 import {
   createActorBodies,
+  LAYER_ALL,
   ownsBody,
   type ActorBody,
   type ColliderSurface,
   type LayerSelector,
+  type PhysicsGroup,
 } from "@gwenjs/physics-core";
 import type { Quat, Vec3 } from "@gwenjs/math";
 import { GwenError, type EntityId } from "@gwenjs/schema";
-import { resolveLayerBits } from "../config";
 import { Physics3DErrorCodes } from "../errors/codes";
 import { liveWasmBridge } from "../internal/unchecked";
 import type { Physics3DAPI } from "../types/api";
@@ -43,8 +44,7 @@ export type Collider3D = Omit<
   Physics3DColliderOptions,
   "colliderId" | "shape" | "__bvhUrl" | keyof ColliderSurface
 > &
-  ColliderSurface &
-  (
+  ColliderSurface & { readonly group?: PhysicsGroup } & (
     | {
         readonly shape: Shape<"box" | "sphere" | "capsule">;
         readonly oneWay?: boolean;
@@ -78,7 +78,9 @@ function sizesOf(shape: RoundShape) {
 
 /** The collider with its id and the defaults of the body. The collider wins, 0 included. */
 function optionsOf(id: number, collider: Collider3D, body: Body3D | undefined) {
-  const { layer = body?.layer, mask = body?.mask } = collider;
+  // A group replaces the body's `layer` and `mask`: beside it, only the collider's own are left.
+  const from = collider.group ? undefined : body;
+  const { layer = from?.layer, mask = from?.mask } = collider;
   return { ...collider, colliderId: id, layer, mask };
 }
 
@@ -102,6 +104,13 @@ function writeAndBuild(
   colliders: readonly Recorded[],
 ): void {
   const pb = liveWasmBridge(ctx.wasmBridge);
+  // All three before the reserve call: an unknown layer throws here, and a warning or the pose
+  // of the node can grow the memory, which detaches the views.
+  const pose = body?.pose?.();
+  const parts = colliders.map((collider, id) => {
+    const options = optionsOf(id, collider, body);
+    return [collider, options, ctx.layerRegistry.bitsOf(options, LAYER_ALL, ctx)] as const;
+  });
   const length = at.BODY_WORDS + colliders.length * at.COLLIDER_WORDS;
   const address = pb.physics3d_reserve_body_buffer(length);
   const memory = ctx.coreBridge?.memory;
@@ -111,7 +120,6 @@ function writeAndBuild(
   }
   const words = new Uint32Array(memory.buffer, address, length).fill(0);
   const floats = new Float32Array(memory.buffer, address, length);
-  const pose = body?.pose?.();
   const ccd = body?.ccdEnabled;
   const flags =
     (pose ? at.BODY_FLAG_POSE : 0) |
@@ -129,10 +137,9 @@ function writeAndBuild(
   const damping = [handle.linearDamping, handle.angularDamping] as const;
   floats.set([x, y, mass, body?.gravityScale ?? 1, ...damping, vx, vy], at.BODY_X);
   floats.set([z, qx, qy, qz, w, vz, ax, ay, az], at.BODY_Z);
-  colliders.forEach((collider, id) => {
+  parts.forEach(([collider, options, groups], id) => {
     const base = at.BODY_WORDS + id * at.COLLIDER_WORDS;
     const [kind, a, b, c] = sizesOf(collider.shape);
-    const options = optionsOf(id, collider, body);
     const { friction, restitution, density } = resolveColliderMaterial(options);
     const { offsetX = 0, offsetY = 0, offsetZ = 0, isSensor, oneWay } = collider;
     const axis = "axis" in collider ? collider.axis : undefined;
@@ -142,8 +149,7 @@ function writeAndBuild(
       (axis === "x" ? at.COLLIDER_FLAG_AXIS_X : axis === "z" ? at.COLLIDER_FLAG_AXIS_Z : 0);
     words.set([kind, bits], base + at.COLLIDER_KIND);
     floats.set([a, b, offsetX, offsetY, friction, restitution, density], base + at.COLLIDER_A);
-    words[base + at.COLLIDER_MEMBERSHIP] = resolveLayerBits(options.layer, ctx.layerRegistry);
-    words[base + at.COLLIDER_FILTER] = resolveLayerBits(options.mask, ctx.layerRegistry, "mask");
+    words.set(groups, base + at.COLLIDER_MEMBERSHIP);
     floats.set([c, offsetZ], base + at.COLLIDER_C);
   });
   callPhysics3DExport(ctx, "physics3d_build_bodies", () => pb.physics3d_build_bodies(length));

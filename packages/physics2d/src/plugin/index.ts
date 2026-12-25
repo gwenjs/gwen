@@ -10,7 +10,6 @@ import { useWasmSurface } from "#gwen/bridge";
 import { tryUseEngine } from "@gwenjs/kit";
 import { createEntityId, entityIndex, GwenError, type GwenPluginEngine } from "@gwenjs/schema";
 import {
-  LAYER_ALL,
   LAYER_ERROR_CODES,
   LayerRegistry,
   createPhysicsPlugin,
@@ -150,8 +149,7 @@ function makeAdapter(
   const layerRegistry = new LayerRegistry(cfg.layers, layerError);
 
   function maskOf(sel: LayerSelector | undefined, role: string): number {
-    if (sel === undefined) return LAYER_ALL;
-    return layerRegistry.resolve(sel, role);
+    return layerRegistry.select(sel, role, 0);
   }
 
   /** One core surface per engine. `dispose` does not clear `surface` — a held service still reads it. */
@@ -428,7 +426,7 @@ function makeAdapter(
 
   const api = createAPI(coreSlot);
   st.physicsService = api;
-  bodySeams.set(api, { st, surface, maskOf, cfg });
+  bodySeams.set(api, { st, surface, maskOf, layers: layerRegistry, cfg });
   // The sync system's check: two Map reads, no service call. This engine's state is made once
   // and `dispose` only clears these maps, so the maps read here are the ones `st` reads.
   const { ownerBySlot: owners, kindBySlot: kinds } = p2States.get(host);

@@ -458,6 +458,14 @@ Cause. `colorFromHex` a reçu une chaîne qui n'est pas `#RGB`, `#RGBA`, `#RRGGB
 ### PHYSICS:INVALID_COLLISION_GROUPS {#physics-invalid-collision-groups}
 
 Cause. `defineCollisions` a reçu une table de plus de 32 groupes, ou un nom listé qui n'est pas une clé de la table. Le message donne le nombre, ou le nom et les groupes connus. Fix. Gardez au plus 32 groupes, et ne listez que des noms qui sont des clés de la table.
+
+### PHYSICS:GROUP_AND_LAYER {#physics-group-and-layer}
+
+Cause. Dev seulement, niveau warn, une fois par moteur. Un collider boîte, sphère ou capsule a un `group` et aussi son propre `layer` ou `mask`. Le groupe est utilisé. Les `layer` et `mask` du corps statique ne comptent pas : un groupe les remplace. Une build de production n'écrit rien. Fix. Retirez `layer` et `mask` du collider.
+
+### PHYSICS:SECOND_COLLISION_TABLE {#physics-second-collision-table}
+
+Cause. Dev seulement. Un collider a un groupe d'une autre table `defineCollisions` que la première utilisée dans ce monde. Deux tables avec les mêmes noms, le même ordre et les mêmes liens n'en font qu'une. Le message nomme les deux groupes. Une build de production ne vérifie pas. Fix. Gardez une seule table. Après une modification de la table, rechargez la page.
 <!-- errors-table:end PHYSICS -->
 
 ## @gwenjs/physics2d

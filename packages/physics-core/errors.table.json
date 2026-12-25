@@ -14,6 +14,33 @@
         "cause": "`defineCollisions` a reçu une table de plus de 32 groupes, ou un nom listé qui n'est pas une clé de la table. Le message donne le nombre, ou le nom et les groupes connus.",
         "fix": "Gardez au plus 32 groupes, et ne listez que des noms qui sont des clés de la table."
       }
+    },
+    {
+      "name": "GROUP_AND_LAYER",
+      "kind": "warning",
+      "constant": false,
+      "engine": false,
+      "en": {
+        "cause": "Dev only, level warn, once per engine. A box, sphere or capsule collider has a `group` and also its own `layer` or `mask`. The group is used. The `layer` and `mask` of the static body do not count: a group replaces them. A production build logs nothing.",
+        "fix": "Remove `layer` and `mask` from the collider."
+      },
+      "fr": {
+        "cause": "Dev seulement, niveau warn, une fois par moteur. Un collider boîte, sphère ou capsule a un `group` et aussi son propre `layer` ou `mask`. Le groupe est utilisé. Les `layer` et `mask` du corps statique ne comptent pas : un groupe les remplace. Une build de production n'écrit rien.",
+        "fix": "Retirez `layer` et `mask` du collider."
+      }
+    },
+    {
+      "name": "SECOND_COLLISION_TABLE",
+      "kind": "error",
+      "engine": false,
+      "en": {
+        "cause": "Dev only. A collider has a group from another `defineCollisions` table than the first one used in this world. Two tables with the same names, order and links are one. The message names both groups. A production build does not check.",
+        "fix": "Keep one table. After an edit of the table, reload the page."
+      },
+      "fr": {
+        "cause": "Dev seulement. Un collider a un groupe d'une autre table `defineCollisions` que la première utilisée dans ce monde. Deux tables avec les mêmes noms, le même ordre et les mêmes liens n'en font qu'une. Le message nomme les deux groupes. Une build de production ne vérifie pas.",
+        "fix": "Gardez une seule table. Après une modification de la table, rechargez la page."
+      }
     }
   ]
 }
