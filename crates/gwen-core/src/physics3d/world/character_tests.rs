@@ -617,6 +617,20 @@ fn airborne_hero_falls_past_a_ledge_it_cannot_climb() -> Checked {
             run(&mut world, 3.0 * dir, -3.0, 90)?;
             holds(pos(&world, 0).y < REST + 0.05, pos(&world, 0));
         }
+        // A step within reach, but from the air: no ground under, so the fall holds.
+        let mut world = floored();
+        solid(&mut world, ledge(dir, (0.6, 40.0), (0.0, 0.8)));
+        hero(&mut world, 0.0, 1.3)?;
+        run(&mut world, 3.0 * dir, -3.0, 180)?;
+        holds(pos(&world, 0).y < REST + 0.05, pos(&world, 0));
+        // Just above the floor, under a ceiling, with no snap: a push alone does not float.
+        let mut world = floored();
+        solid(&mut world, ledge(dir, (0.3, 4.0), (0.0, 0.45)));
+        solid(&mut world, ledge(dir, (-4.0, 4.0), (1.7, 3.0)));
+        let start = (0.0, REST + 0.05);
+        hero_with(&mut world, start, (0.5, 0.0), vec![capsule()])?;
+        run(&mut world, 3.0 * dir, -3.0, 90)?;
+        holds(pos(&world, 0).y < REST + 0.01, pos(&world, 0));
     }
     Ok(())
 }
