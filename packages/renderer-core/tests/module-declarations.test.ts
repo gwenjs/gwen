@@ -68,7 +68,6 @@ describe("@gwenjs/renderer-core module declarations", () => {
       export: "ColliderOverlayPlugin",
       name: "gwen:collider-overlay",
       devOnly: true,
-      provides: ["colliderOverlay"],
       requires: { services: ["layerManager"] },
     });
   });

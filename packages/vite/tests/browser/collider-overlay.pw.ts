@@ -25,18 +25,17 @@ const hues = (page: Page, points: [number, number][]) =>
     [CANVAS, points] as const,
   );
 
-/** How many pixels of a part of the overlay are painted, and whether the canvas is displayed. */
-const painted = (page: Page, area?: [number, number, number, number]) =>
+/** How many pixels of a part of the overlay are painted. */
+const painted = (page: Page, area: [number, number, number, number]) =>
   page.evaluate(
-    ([selector, part]) => {
-      const canvas = document.querySelector<HTMLCanvasElement>(selector);
-      const [x, y, width, height] = part ?? [0, 0, canvas?.width ?? 1, canvas?.height ?? 1];
-      const data = canvas?.getContext("2d")?.getImageData(x, y, width, height).data ?? [];
+    ([selector, [x, y, width, height]]) => {
+      const context = document.querySelector<HTMLCanvasElement>(selector)?.getContext("2d");
+      const data = context?.getImageData(x, y, width, height).data ?? [];
       let pixels = 0;
       for (let i = 3; i < data.length; i += 4) if ((data[i] ?? 0) > 0) pixels += 1;
-      return { display: canvas?.style.display, pixels };
+      return pixels;
     },
-    [CANVAS, area ?? null] as const,
+    [CANVAS, area] as const,
   );
 
 /** The top of the falling ball now: its screen height and the pixel there, read in one task. */
@@ -56,7 +55,12 @@ const ballTop = (page: Page) =>
 const boxTop = (page: Page) => hues(page, [[440, 240]]);
 
 async function open(page: Page): Promise<void> {
-  app = await openApp({ fixture: "collider-overlay-app" });
+  const physics = { debug: true, gravity: { x: 0, y: 30 }, suspectWarnings: false };
+  app = await openApp({
+    fixture: "collider-overlay-app",
+    modules: ["@gwenjs/physics2d"],
+    moduleOptions: { "@gwenjs/physics2d": physics },
+  });
   await page.goto(app.url);
   await expect.poll(() => page.evaluate(() => globalThis.__overlay !== undefined)).toBe(true);
 }
@@ -79,13 +83,15 @@ test("moved and zoomed camera", async ({ page }) => {
     [840, 350],
     [810, 280],
     [870, 280],
-    // Sensor: left and right.
-    [1000, 241],
-    [1080, 241],
   ];
   await expect
     .poll(async () => (await hues(page, outlines)).filter((hue) => hue === "none"))
     .toEqual([]);
+  // The sensor is dashed: each of its sides has paint somewhere along one dash and gap.
+  for (const x of [1000, 1080]) {
+    const side = Array.from({ length: 10 }, (_, i): [number, number] => [x, 275 + i]);
+    expect(await hues(page, side)).toContain("101");
+  }
   // Outlines, not fills.
   expect(
     await hues(page, [
@@ -95,7 +101,7 @@ test("moved and zoomed camera", async ({ page }) => {
     ]),
   ).toEqual(["none", "none", "none"]);
   // Where a camera at the origin with no zoom would draw the four shapes.
-  expect((await painted(page, [600, 390, 500, 70])).pixels).toBe(0);
+  expect(await painted(page, [600, 390, 500, 70])).toBe(0);
 });
 
 test("colours and dash", async ({ page }) => {
@@ -129,29 +135,16 @@ test("falling body", async ({ page }) => {
   expect(await hues(page, [[first.x, first.y]])).toEqual(["none"]);
 });
 
-test("F2 and toggle", async ({ page }) => {
+test("click goes through", async ({ page }) => {
   await open(page);
-  const hidden = { display: "none", pixels: 0 };
-  const toggle = (visible?: boolean) =>
-    page.evaluate((next) => {
-      globalThis.__overlay?.engine.tryInject("colliderOverlay")?.toggle(next ?? undefined);
-    }, visible ?? null);
   await expect.poll(() => boxTop(page)).toEqual(["001"]);
-
-  await page.keyboard.press("F2");
-  await expect.poll(() => painted(page)).toEqual(hidden);
-  await page.keyboard.press("F2");
-  await expect.poll(() => boxTop(page)).toEqual(["001"]);
-  await toggle();
-  await expect.poll(() => painted(page)).toEqual(hidden);
-  await toggle(true);
-  await expect.poll(() => boxTop(page)).toEqual(["001"]);
-
   await page.evaluate(() => {
-    document.getElementById("game")?.addEventListener("click", (event) => {
-      document.body.dataset["clicked"] = `${event.clientX},${event.clientY}`;
+    document.addEventListener("click", ({ target, clientX, clientY }) => {
+      const id = target instanceof Element ? target.id : "";
+      document.body.dataset["clicked"] = `${id} ${clientX},${clientY}`;
     });
   });
+  // A drawn pixel of the box: the game element under the canvas is the target.
   await page.mouse.click(440, 240);
-  expect(await page.evaluate(() => document.body.dataset["clicked"])).toBe("440,240");
+  expect(await page.evaluate(() => document.body.dataset["clicked"])).toBe("game 440,240");
 });
