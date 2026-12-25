@@ -14,15 +14,13 @@ export function createApplyImpulse(ctx: PluginContext): Physics3DAPI["applyImpul
   return (entityId, impulse) => {
     const slot = guardOwned(ctx, entityId, "applyImpulse");
     if (slot === undefined) return false;
+    const x = "x" in impulse ? (impulse.x ?? 0) : 0;
+    const y = "y" in impulse ? (impulse.y ?? 0) : 0;
+    const z = "z" in impulse ? (impulse.z ?? 0) : 0;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
       try {
-        return liveWasmBridge(ctx.wasmBridge).physics3d_apply_impulse(
-          slot,
-          impulse.x ?? 0,
-          impulse.y ?? 0,
-          impulse.z ?? 0,
-        );
+        return liveWasmBridge(ctx.wasmBridge).physics3d_apply_impulse(slot, x, y, z);
       } catch (err: unknown) {
         throw mapPhysics3DError(ctx, err, "physics3d_apply_impulse");
       }
@@ -32,9 +30,9 @@ export function createApplyImpulse(ctx: PluginContext): Physics3DAPI["applyImpul
     if (!state || !handle) return false;
     const invMass = 1 / handle.mass;
     state.linearVelocity = {
-      x: state.linearVelocity.x + (impulse.x ?? 0) * invMass,
-      y: state.linearVelocity.y + (impulse.y ?? 0) * invMass,
-      z: state.linearVelocity.z + (impulse.z ?? 0) * invMass,
+      x: state.linearVelocity.x + x * invMass,
+      y: state.linearVelocity.y + y * invMass,
+      z: state.linearVelocity.z + z * invMass,
     };
     return true;
   };
@@ -44,15 +42,13 @@ export function createApplyAngularImpulse(ctx: PluginContext): Physics3DAPI["app
   return (entityId, impulse) => {
     const slot = guardOwned(ctx, entityId, "applyAngularImpulse");
     if (slot === undefined) return false;
+    const x = "x" in impulse ? (impulse.x ?? 0) : 0;
+    const y = "y" in impulse ? (impulse.y ?? 0) : 0;
+    const z = "z" in impulse ? (impulse.z ?? 0) : 0;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
       try {
-        return liveWasmBridge(ctx.wasmBridge).physics3d_apply_angular_impulse(
-          slot,
-          impulse.x ?? 0,
-          impulse.y ?? 0,
-          impulse.z ?? 0,
-        );
+        return liveWasmBridge(ctx.wasmBridge).physics3d_apply_angular_impulse(slot, x, y, z);
       } catch (err: unknown) {
         throw mapPhysics3DError(ctx, err, "physics3d_apply_angular_impulse");
       }
@@ -62,9 +58,9 @@ export function createApplyAngularImpulse(ctx: PluginContext): Physics3DAPI["app
     if (!state || !handle) return false;
     const invMass = 1 / handle.mass;
     state.angularVelocity = {
-      x: state.angularVelocity.x + (impulse.x ?? 0) * invMass,
-      y: state.angularVelocity.y + (impulse.y ?? 0) * invMass,
-      z: state.angularVelocity.z + (impulse.z ?? 0) * invMass,
+      x: state.angularVelocity.x + x * invMass,
+      y: state.angularVelocity.y + y * invMass,
+      z: state.angularVelocity.z + z * invMass,
     };
     return true;
   };
@@ -77,14 +73,12 @@ export function createApplyTorque(ctx: PluginContext): Physics3DAPI["applyTorque
     const handle = ctx.bodyByEntity.get(slot);
     // Rust takes a torque on a fixed body too: the refusal is here.
     if (!handle || handle.kind === "fixed") return false;
+    const x = "x" in torque ? (torque.x ?? 0) : 0;
+    const y = "y" in torque ? (torque.y ?? 0) : 0;
+    const z = "z" in torque ? (torque.z ?? 0) : 0;
     if (ctx.backendMode === "wasm") {
       try {
-        return liveWasmBridge(ctx.wasmBridge).physics3d_add_torque(
-          slot,
-          torque.x ?? 0,
-          torque.y ?? 0,
-          torque.z ?? 0,
-        );
+        return liveWasmBridge(ctx.wasmBridge).physics3d_add_torque(slot, x, y, z);
       } catch (err: unknown) {
         throw mapPhysics3DError(ctx, err, "physics3d_add_torque");
       }
@@ -93,9 +87,9 @@ export function createApplyTorque(ctx: PluginContext): Physics3DAPI["applyTorque
     if (!state) return false;
     const invMass = 1 / handle.mass;
     state.angularVelocity = {
-      x: state.angularVelocity.x + (torque.x ?? 0) * invMass,
-      y: state.angularVelocity.y + (torque.y ?? 0) * invMass,
-      z: state.angularVelocity.z + (torque.z ?? 0) * invMass,
+      x: state.angularVelocity.x + x * invMass,
+      y: state.angularVelocity.y + y * invMass,
+      z: state.angularVelocity.z + z * invMass,
     };
     return true;
   };
