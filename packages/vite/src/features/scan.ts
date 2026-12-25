@@ -14,6 +14,7 @@
  * the code the scan can read turns both on too, marked `doubt`. `watchService("scenes", cb)` of
  * `@gwenjs/kit` turns `sceneNavigation` on and `sceneHistory` on as a `doubt`: `cb` gets the navigator.
  * `holdSimulation` turns `simulationHold` on, read by its name outside types.
+ * `spawn`, `acquire` and `x.add` are read by name for their place (`place-3d.ts`), when a rule asks.
  */
 import type { Node, Program } from "oxc-parser";
 import { walk } from "../oxc/index.js";
@@ -21,6 +22,7 @@ import { isScriptModule, lineColumn, parseModule, pathWithoutQuery } from "../pi
 import { declaredUses, ruleMayMatch } from "./declared.js";
 import { importReferences, type ImportReference } from "./import-references.js";
 import type { DeclaredRule, FeatureUse } from "./names.js";
+import { mayPlace, placeUses } from "./place-3d.js";
 import { literalKey, sceneOptionUses, type Found } from "./scene-options.js";
 
 type Api =
@@ -513,9 +515,16 @@ export function scanProgram(
   rules: readonly DeclaredRule[] = [],
 ): FeatureUse[] {
   const importAt = importReferences(program);
-  const scan = new Scan(program, collect(program), importAt);
+  const facts = collect(program);
+  const scan = new Scan(program, facts, importAt);
   scan.run();
-  const found = [...scan.found, ...declaredUses(program, rules, importAt)];
+  // The `place` rules share one feature: the calls read by name are read once.
+  const place = rules.find((rule) => rule.place === true);
+  const found = [
+    ...scan.found,
+    ...declaredUses(program, rules, importAt),
+    ...(place === undefined ? [] : placeUses(program, facts, place.feature)),
+  ];
   const uses = new Map<string, FeatureUse & { readonly guess: boolean }>();
   for (const { feature, at, what, doubt, guess } of found.sort((a, b) => a.at - b.at)) {
     const line = lineColumn(code, at).line;
@@ -551,7 +560,9 @@ export function featureUsesIn(
   own: ReadonlySet<string> = new Set(),
 ): FeatureUse[] {
   if ((owner !== undefined && ENGINE_PACKAGES.has(owner)) || !isScriptModule(id)) return [];
-  const active = rules.filter((rule) => ruleMayMatch(code, rule.rule));
+  const active = rules.filter(
+    (rule) => ruleMayMatch(code, rule.rule) || (rule.place === true && mayPlace(code)),
+  );
   if (!mayUseFeatures(code) && active.length === 0) return [];
   const uses = scanProgram(parseModule(id, code).program, code, pathWithoutQuery(id), active);
   return own.size === 0 ? uses : uses.filter((use) => !own.has(use.feature));

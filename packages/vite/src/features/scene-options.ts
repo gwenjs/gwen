@@ -31,6 +31,14 @@ export function literalKey(node: Node): string | null {
   return null;
 }
 
+/** The name of a function, or of the member that holds it. Null when it is computed from a value. */
+export function calledName(node: Node): string | null {
+  if (node.type === "Identifier") return node.name;
+  if (node.type !== "MemberExpression") return null;
+  if (!node.computed && node.property.type === "Identifier") return node.property.name;
+  return literalKey(node.property);
+}
+
 /** The expression under the wrappers that change no value. */
 export function unwrapped(node: Node): Node {
   let inner = node;
@@ -46,7 +54,7 @@ export function unwrapped(node: Node): Node {
   return inner;
 }
 
-function isUndefined(node: Node): boolean {
+export function isUndefined(node: Node): boolean {
   const value = unwrapped(node);
   if (value.type === "Identifier") return value.name === "undefined";
   return value.type === "UnaryExpression" && value.operator === "void";
@@ -62,7 +70,7 @@ function doubts(node: Node, what: string): Found[] {
 }
 
 /** The name of an object key, or null when it is computed from a value. */
-function keyName(property: Node): string | null {
+export function keyName(property: Node): string | null {
   if (property.type !== "Property") return null;
   if (!property.computed && property.key.type === "Identifier") return property.key.name;
   return literalKey(property.key);

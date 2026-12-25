@@ -99,7 +99,8 @@ export function useDynamicBody(options: DynamicBodyOptions<"2d"> = {}): DynamicB
     applyForce(fx: number, fy: number) {
       if (!ready()) return;
       pushed = true;
-      forces.add(fx, fy);
+      // Three arguments: `gwen:features` reads a two-argument `add` as a place.
+      forces.add(fx, fy, 0);
     },
     applyImpulse(ix: number, iy: number) {
       if (ready()) physics.applyImpulse(entityId, ix, iy);
