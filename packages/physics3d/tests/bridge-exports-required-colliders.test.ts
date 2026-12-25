@@ -21,7 +21,7 @@ import {
   createRemoveCollider,
 } from "../src/plugin/collider-management";
 import { _bvhWorkerCallbacks } from "../src/plugin/bvh";
-import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
+import { bvhKey, createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
 import type { Physics3DBodyHandle } from "../src/types/bodies";
 import { fakeEngine } from "./support/fake-engine";
 import { surfaceOf, wasmBridgeService } from "./support/wasm-bridge";
@@ -312,7 +312,7 @@ describe("a bridge that lacks the BVH collider export", () => {
       const ctx = makeWorld();
 
       expect(run(ctx)).toBe(true);
-      const ready = ctx._pendingBvhLoads.get(7)?.ready;
+      const ready = ctx._pendingBvhLoads.get(bvhKey(SLOT, 7))?.ready;
 
       await expect(ready).rejects.toBeInstanceOf(TypeError);
       await expect(ready).rejects.toHaveProperty(

@@ -18,7 +18,7 @@ import { resolveColliderMaterial } from "./physics3d-utils";
 import { guardOwned, ownedSlot, setBodyOwner } from "./entity-owner";
 import { nextColliderIdForEntity } from "./plugin-helpers";
 import { createBodyLocal } from "./body-management";
-import type { PluginContext } from "./plugin-context";
+import { bvhKey, type PluginContext } from "./plugin-context";
 import { callPhysics3DExport, hasPhysics3DCode } from "./wasm-errors";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import { tryUseEntityId } from "#gwen/actor";
@@ -165,10 +165,13 @@ export function createRemoveCollider(ctx: PluginContext): Physics3DAPI["removeCo
       // before, and never reaches Rust, which would answer COLLIDER_NOT_FOUND.
       if (colliders === undefined || at === -1) return false;
       // A BVH load still in flight has no collider in Rust yet. Cancel it, then tolerate the miss.
-      const pending = ctx._pendingBvhLoads.get(colliderId);
+      // The load of a body now gone ends on its own, with `BODY_NOT_FOUND`.
+      const key = bvhKey(slot, colliderId);
+      const load = ctx._pendingBvhLoads.get(key);
+      const pending = load?.body === ctx.bodyByEntity.get(slot) ? load : undefined;
       if (pending) {
         pending.ac.abort();
-        ctx._pendingBvhLoads.delete(colliderId);
+        ctx._pendingBvhLoads.delete(key);
       }
       // Rust first: a rejected call leaves the registry as it was.
       try {
@@ -217,6 +220,9 @@ export function createRebuildMeshCollider(ctx: PluginContext): Physics3DAPI["reb
           filter,
         ),
       );
+      // In a load too: the collider is in the world now.
+      const load = ctx._pendingBvhLoads.get(bvhKey(slot, colliderId));
+      if (load) load.landed = true;
     }
 
     if (entry && entry.shape.type === "mesh") {

@@ -9,8 +9,10 @@ import {
   registerBvhCallback,
 } from "./bvh";
 import { resolveColliderMaterial } from "./physics3d-utils";
-import type { PluginContext } from "./plugin-context";
+import { bvhKey, type BvhLoad, type PluginContext } from "./plugin-context";
 import { callPhysics3DExport } from "./wasm-errors";
+import { GwenError } from "@gwenjs/schema";
+import { Physics3DErrorCodes } from "../errors/codes";
 import { copyForTransfer } from "../internal/array-buffer";
 import { liveWasmBridge } from "../internal/unchecked";
 
@@ -24,6 +26,27 @@ type LateColliderOptions = Physics3DColliderOptions & {
   readonly oneWay?: boolean | undefined;
   readonly axis?: "x" | "y" | "z" | undefined; // Capsule only.
 };
+
+/** Keeps a load under its slot and its id, with the body it started on. */
+function trackLoad(
+  ctx: PluginContext,
+  slot: number,
+  colliderId: number,
+  load: Pick<BvhLoad, "ac" | "ready" | "reject">,
+): BvhLoad {
+  const key = bvhKey(slot, colliderId);
+  const entry = { ...load, colliderId, body: ctx.bodyByEntity.get(slot), landed: false };
+  // Deleted first: the order of the map is the order the loads started.
+  ctx._pendingBvhLoads.delete(key);
+  ctx._pendingBvhLoads.set(key, entry);
+  return entry;
+}
+
+/** Throws when the body of a load is gone: its slot may serve another one. */
+function requireBody(ctx: PluginContext, slot: number, load: BvhLoad): void {
+  if (ctx.bodyByEntity.get(slot) === load.body) return;
+  throw new GwenError(Physics3DErrorCodes.BODY_NOT_FOUND, "the body of the collider is gone.");
+}
 
 /**
  * Add one collider through Rust. Every shape export returns `true` or throws a typed error.
@@ -139,10 +162,13 @@ export function addColliderWasm(
         rejectReady = rej;
       });
 
+      const load = trackLoad(ctx, slot, colliderId, { ac, ready, reject: rejectReady });
+
       // A throw inside `then` reaches `catch`, which rejects `ready`.
       _fetchBvhBuffer(bvhUrl, ctx.serviceEngine)
         .then((ab) => {
           if (ac.signal.aborted) return;
+          requireBody(ctx, slot, load);
           callPhysics3DExport(ctx, "physics3d_load_bvh_collider", () =>
             liveWasmBridge(ctx.wasmBridge).physics3d_load_bvh_collider(
               idx,
@@ -158,11 +184,11 @@ export function addColliderWasm(
               colliderId,
             ),
           );
+          load.landed = true;
           resolveReady();
         })
         .catch(rejectReady);
 
-      ctx._pendingBvhLoads.set(colliderId, { ac, ready, reject: rejectReady });
       return true;
     }
     // ── Sync path: inline vertices + indices ─────────────────────────────
@@ -185,6 +211,8 @@ export function addColliderWasm(
         rejectReady = rej;
       });
 
+      const load = trackLoad(ctx, slot, colliderId, { ac, ready, reject: rejectReady });
+
       registerBvhCallback(
         jobId,
         (bvhBytes: Uint8Array) => {
@@ -192,6 +220,7 @@ export function addColliderWasm(
           // The worker calls this from `onmessage`: a throw here would be lost and `ready`
           // would never settle. Reject `ready` with the typed error instead.
           try {
+            requireBody(ctx, slot, load);
             callPhysics3DExport(ctx, "physics3d_load_bvh_collider", () =>
               liveWasmBridge(ctx.wasmBridge).physics3d_load_bvh_collider(
                 idx,
@@ -207,6 +236,7 @@ export function addColliderWasm(
                 colliderId,
               ),
             );
+            load.landed = true;
             resolveReady();
           } catch (err: unknown) {
             rejectReady(err);
@@ -231,7 +261,6 @@ export function addColliderWasm(
         rejectReady(e);
       }
 
-      ctx._pendingBvhLoads.set(colliderId, { ac, ready, reject: rejectReady });
       return true;
     }
 

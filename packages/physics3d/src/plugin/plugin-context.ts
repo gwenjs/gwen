@@ -32,6 +32,23 @@ export type LayerRegistry = ReturnType<typeof import("../config").buildLayerRegi
 /** Normalised config type returned by `normalizePhysics3DConfig`. */
 export type NormalisedConfig = ReturnType<typeof import("../config").normalizePhysics3DConfig>;
 
+/** A mesh built from a baked url or in the worker, for one collider of one body. */
+export interface BvhLoad {
+  readonly colliderId: number;
+  readonly ac: AbortController;
+  readonly ready: Promise<void>;
+  readonly reject: (err: unknown) => void;
+  /** The body at the start. A late result for another one adds nothing. */
+  readonly body: Physics3DBodyHandle | undefined;
+  /** The collider is in the world: Rust takes its changes. */
+  landed: boolean;
+}
+
+/** The key of a load: a collider id names one collider of one body only. */
+export function bvhKey(slot: number, colliderId: number): string {
+  return `${slot}:${colliderId}`;
+}
+
 /**
  * Shared mutable state for the Physics3D plugin.
  *
@@ -84,11 +101,8 @@ export interface PluginContext {
 
   // ── Collider registry ──────────────────────────────────────────────────────
   localColliders: Map<number, Physics3DColliderOptions[]>;
-  /** Loads in flight. `dispose()` settles each one through `reject`. */
-  _pendingBvhLoads: Map<
-    number,
-    { ac: AbortController; ready: Promise<void>; reject: (err: unknown) => void }
-  >;
+  /** Loads by `bvhKey`, in the order they started. `dispose()` settles each one through `reject`. */
+  _pendingBvhLoads: Map<string, BvhLoad>;
 
   // ── Sensor state ───────────────────────────────────────────────────────────
   /** Collider ids created as sensors, keyed by entity slot. */

@@ -30,7 +30,7 @@ import {
   resolveOwner,
   steppedOwner,
 } from "./entity-owner";
-import { bodySeams, createPluginContext } from "./plugin-context";
+import { bodySeams, createPluginContext, type BvhLoad } from "./plugin-context";
 
 // ─── Sub-module imports ────────────────────────────────────────────────────────
 
@@ -219,7 +219,11 @@ function makeAdapter(
     updateSensorState: _updateSensorState,
 
     _getBvhLoadState: (colliderId: number) => {
-      const pending = ctx._pendingBvhLoads.get(colliderId);
+      // Two bodies can hold one id: the load started last answers.
+      let pending: BvhLoad | undefined;
+      for (const load of ctx._pendingBvhLoads.values()) {
+        if (load.colliderId === colliderId) pending = load;
+      }
       if (!pending) return null;
       return {
         ready: pending.ready,
