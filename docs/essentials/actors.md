@@ -233,12 +233,29 @@ The factory reads the props as its argument, the values `init` wrote with `useCo
 
 | Field | Value |
 |---|---|
-| `at` | `[x, y]`, or `[x, y, z]` in 3D. `z` needs `set.at3d` in the prefab `init`. On a 2D actor it is ignored, and a dev build warns once |
+| `at` | `[x, y]`, or `[x, y, z]` in 3D. `z` needs `set.at3d` in the prefab `init`, or an actor with no prefab on a 3D engine. Else it is ignored, and a dev build warns once |
 | `rotation` | Angle in radians |
 | `scale` | A number, or `[scaleX, scaleY]` |
 | `parent` | An object with an `entityId`. `at` is then relative to the parent |
 
 The place beats `set.at`, field by field. It beats `set.at3d` the same way.
+
+An actor with no prefab needs no `set.at3d`. On a 3D engine, an `at` of three numbers gives it one 3D node and no 2D node. `rotation` is an angle about z. `scale` and `parent` apply too, and the parent needs a 3D transform. The handle of `placeActor` or `useChildren().add` moves it with `moveTo([x, y, z])`. A 2D game on a 3D engine gives two numbers.
+
+```ts run
+import assert from 'node:assert/strict'
+import { defineActor, useActor, useTransform3D } from '@gwenjs/core/actor'
+
+let height = 0
+const RockActor = defineActor(() => {
+  height = useTransform3D().world.z
+})
+
+await engine.use(RockActor.plugin)
+engine.run(() => useActor(RockActor).spawn({ at: [1, 2, 3] }))
+
+assert.equal(height, 3)
+```
 
 ```ts run
 import assert from 'node:assert/strict'

@@ -17,6 +17,7 @@ import { warnFlatZ } from "../flat-z-warning";
 import { initOf, initRow, releaseRun, runInit, type InitRun } from "../prefab-init";
 import { writeSpawnPose, type PoseEngine } from "../spawn-pose";
 import { movePose3D, resetPose3D } from "../spawn-pose-3d";
+import { placesBare3D, reuseBare3D } from "../bare-pose-3d";
 import type { ActorDefinition, ActorInstance } from "../types";
 import { freshenReuseNode } from "./reuse-node";
 import { createReuseParents } from "./reuse-parent";
@@ -69,7 +70,18 @@ export function createPoolReuse<Props, PublicAPI>(
     let accepted = false;
     try {
       if (PREFAB_INIT && run !== null) refuseLostRows(engine, id, run);
-      if (place?.parent) parents.refuse(engine, id, place.parent.entityId, run?.pose === 3);
+      if (place?.parent) {
+        parents.refuse(
+          engine,
+          id,
+          place.parent.entityId,
+          ((typeof __GWEN_ACTOR_PLACE_3D__ === "undefined" || __GWEN_ACTOR_PLACE_3D__) &&
+            (typeof __GWEN_ACTOR_WITHOUT_PREFAB__ === "undefined" ||
+              __GWEN_ACTOR_WITHOUT_PREFAB__) &&
+            placesBare3D(engine, actor._prefab, place)) ||
+            run?.pose === 3,
+        );
+      }
       accepted = true;
     } finally {
       if (!accepted) releaseRun(run);
@@ -97,6 +109,15 @@ export function createPoolReuse<Props, PublicAPI>(
       let deep = false;
       if (PREFAB_INIT && run !== null && run.pose === 3) {
         movePose3D(engine, idx, run, place);
+        scale = undefined;
+        deep = true;
+      } else if (
+        (typeof __GWEN_ACTOR_PLACE_3D__ === "undefined" || __GWEN_ACTOR_PLACE_3D__) &&
+        (typeof __GWEN_ACTOR_WITHOUT_PREFAB__ === "undefined" || __GWEN_ACTOR_WITHOUT_PREFAB__) &&
+        reuseBare3D(engine, id, actor._prefab, place)
+      ) {
+        // The 2D node of an earlier life goes to 0,0.
+        writeSpawnPose(engine, id, null, true);
         scale = undefined;
         deep = true;
       } else {

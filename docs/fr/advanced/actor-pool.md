@@ -261,6 +261,8 @@ Deux exceptions :
 
 Sans `set.at`, sans `set.at3d` et sans `at` ni `rotation` dans l'emplacement, les nœuds 2D et 3D du slot reviennent à l'origine, sans rotation. L'échelle 3D reste. Une pose posée par la factory ne revient pas : utilisez `set.at` ou `onReset`.
 
+Un acteur sans prefab fait exception pour l'échelle 3D. Dès que son slot a reçu un `at` de trois nombres, une vie suivante avec deux nombres, ou aucun, remet son nœud 3D en 0,0,0, sans rotation, à l'échelle 1.
+
 La pose vient de l'emplacement, les autres données d'`init`. Gardez `onReset` pour ce que ni l'un ni l'autre ne fait.
 
 Si `init` écrit un composant retiré, `acquire()` lève [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/fr/api/errors#core-prefab-set-unknown-component) avant toute écriture : aucun callback ne s'exécute, `stats()` ne change pas et le slot reste disponible. Le slot est gardé : le prochain `acquire()` dont `init` écrit ce composant lève de nouveau. Dans un pool, ne retirez pas les composants du prefab d'un acteur du pool, ou écrivez ce composant dans `onReset` après l'avoir rajouté.

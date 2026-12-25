@@ -257,6 +257,8 @@ Two exceptions:
 
 With no `set.at`, no `set.at3d` and no `at` or `rotation` in the place, the 2D and 3D nodes of the slot go back to the origin, unrotated. The 3D scale stays. A pose the factory set itself does not come back: use `set.at` or `onReset`.
 
+An actor with no prefab is the exception for the 3D scale. Once its slot had an `at` of three numbers, a later life with two numbers, or none, puts its 3D node back at 0,0,0, unrotated, at scale 1.
+
 The pose comes from the place, the other data from `init`. Keep `onReset` for what neither does.
 
 If `init` writes a removed component, `acquire()` throws [`CORE:PREFAB_SET_UNKNOWN_COMPONENT`](/api/errors#core-prefab-set-unknown-component) before it writes anything: no callback runs, `stats()` does not change and the slot stays available. The slot is kept, so the next `acquire()` whose `init` writes that component throws again. In a pool, do not remove prefab components from a pooled actor, or write this component in `onReset` after adding it back.

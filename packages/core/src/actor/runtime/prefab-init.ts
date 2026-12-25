@@ -33,6 +33,7 @@ import {
 } from "./prefab-rows";
 import { writeSpawnPose, type PoseEngine, type SpawnPose } from "./spawn-pose";
 import { pose3DWriter } from "./spawn-pose-3d";
+import { placesBare3D, writeBare3D } from "./bare-pose-3d";
 
 /** What one `init` call wrote. Valid until `releaseRun`. @internal */
 export interface InitRun extends SpawnPose {
@@ -252,7 +253,7 @@ function rowFor(
 
 /**
  * Create the entity of one spawn: `init` first, then one row per slot of the prefab, then the
- * spawn pose (see `writeSpawnPose`).
+ * spawn pose (see `writeSpawnPose`, and `bare-pose-3d.ts` for an actor with no prefab).
  * A failure after the entity exists destroys it.
  */
 export function spawnPrefabEntity(
@@ -276,11 +277,19 @@ export function spawnPrefabEntity(
           rowless.addComponent(entityId, entry.def, row, true);
         } else engine.addComponent(entityId, entry.def, row);
       }
-      writeSpawnPose(engine, entityId, run, false, place);
-      // `set.at3d` takes the `z` of the place: only a 2D node drops it.
-      if (__GWEN_DEV__) {
-        if (run?.pose !== 3) {
-          warnFlatZ(engine, actor ?? (prefab.__prefabName__ || ANONYMOUS), place);
+      if (
+        (typeof __GWEN_ACTOR_PLACE_3D__ === "undefined" || __GWEN_ACTOR_PLACE_3D__) &&
+        (typeof __GWEN_ACTOR_WITHOUT_PREFAB__ === "undefined" || __GWEN_ACTOR_WITHOUT_PREFAB__) &&
+        placesBare3D(engine, prefab, place)
+      ) {
+        writeBare3D(engine, entityId, place);
+      } else {
+        writeSpawnPose(engine, entityId, run, false, place);
+        // `set.at3d` takes the `z` of the place: only a 2D node drops it.
+        if (__GWEN_DEV__) {
+          if (run?.pose !== 3) {
+            warnFlatZ(engine, actor ?? (prefab.__prefabName__ || ANONYMOUS), place);
+          }
         }
       }
     } catch (error) {
