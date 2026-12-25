@@ -1,10 +1,11 @@
 /**
- * `castRay` with `out` allocates nothing, with fractional answers that change at each call. Real
- * WASM, Node 22.
+ * `castRay` with `out` and the step of `useRaycast` allocate nothing, with fractional answers that
+ * change at each call. Real WASM, Node 22.
  */
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 import "../../src/augment";
+import * as physics2d from "../../src/index";
 import { castRay } from "../../src/composables/cast-ray";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { RaycastResult } from "../../src/types/index";
@@ -85,4 +86,61 @@ test("castRay into out allocates nothing", async () => {
   console.log(`${bytes.toFixed(2)} B per castRay into out, ${fractional} fractional distances`);
   expect(bytes).toBeLessThanOrEqual(MAX_BYTES_PER_RAY);
   expect(fractional).toBeGreaterThanOrEqual(MIN_FRACTIONAL);
+});
+
+const DT = 1 / 60;
+const FRAMES = 100;
+const RAYS = 64;
+/**
+ * Highest accepted heap bytes per ray per frame, over the same frames with no ray. One boxed number
+ * is 16 B, so one allocation per ray is over it. Lower it from measured runs only.
+ */
+const MAX_BYTES_PER_HELD_RAY = 4;
+
+test("64 rays allocate nothing", async () => {
+  expect(typeof physics2d.useRaycast).toBe("function");
+
+  /** Median heap bytes per frame, over the samples with no collection. */
+  const bytesPerFrame = async () => {
+    const samples: number[] = [];
+    for (let repeat = 0; repeat < REPEATS; repeat++) {
+      const report = await measureAllocations(() => handle.advance(FRAMES, DT), {
+        warmup: WARMUP_LOOPS,
+        ops: FRAMES,
+      });
+      if (report.gcCount === 0) samples.push(report.bytesPerOp);
+    }
+    expect(samples.length).toBeGreaterThanOrEqual(3);
+    return samples.sort((a, b) => a - b)[samples.length >> 1] ?? Number.NaN;
+  };
+
+  const bare = await bytesPerFrame();
+  // A new origin at each cast, not whole, written in the same object.
+  const at = { x: 0.5, y: 0.5 };
+  let casts = 0;
+  const origin = () => {
+    casts += 1;
+    at.x = (casts % 89) * 0.0625 + 0.03;
+    at.y = (casts % 83) * 0.03125 + 0.01;
+    return at;
+  };
+  const rays = handle.engine.run(() =>
+    Array.from({ length: RAYS }, () => physics2d.useRaycast({ origin, direction: DIRECTION })),
+  );
+  const held = await bytesPerFrame();
+
+  const distances = new Set<number>();
+  for (let frame = 0; frame < 20; frame++) {
+    await handle.advance(1, DT);
+    for (const ray of rays) if (!Number.isInteger(ray.distance)) distances.add(ray.distance);
+  }
+  for (const ray of rays) ray.dispose();
+
+  const perRay = (held - bare) / RAYS;
+  console.log(
+    `frame ${bare.toFixed(2)} B with no ray, ${held.toFixed(2)} B with ${RAYS}: ` +
+      `${perRay.toFixed(2)} B per ray, ${distances.size} fractional distances`,
+  );
+  expect(distances.size).toBeGreaterThan(RAYS);
+  expect(perRay).toBeLessThanOrEqual(MAX_BYTES_PER_HELD_RAY);
 });

@@ -7,6 +7,7 @@ import { GwenContextError } from "@gwenjs/kit";
 import { type GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import { createContactRegistry } from "@gwenjs/physics-core";
+import * as physics2d from "../src/index.js";
 import { Physics2DPlugin } from "../src/index.js";
 import { onContact } from "../src/composables/on-contact.js";
 import { useBoxCollider } from "../src/composables/use-box-collider.js";
@@ -71,5 +72,14 @@ describe("physics2d actor composable names", () => {
         expect(error.composable).toBe(name);
       }
     });
+  });
+});
+
+describe("physics2d ray composable name", () => {
+  it("useRaycast names itself", () => {
+    // Read through the namespace: without the function the case fails here, not on the import.
+    expect(typeof physics2d.useRaycast).toBe("function");
+    const error = thrownBy(() => physics2d.useRaycast({ direction: { x: 1, y: 0 } }));
+    expect([error.code, error.composable]).toEqual(["CORE:OUTSIDE_ENGINE_CONTEXT", "useRaycast"]);
   });
 });
