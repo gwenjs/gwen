@@ -47,6 +47,7 @@
       "CameraState",
       "CameraStateStore",
       "ChunkColumns",
+      "ColliderOverlayService",
       "ComponentBody",
       "ComponentDef",
       "ComponentDefinition",

@@ -164,6 +164,6 @@ test("F2 and toggle show and hide", async ({ page }) => {
   await expect.poll(() => boxTop(page)).toEqual(["001"]);
   await page.evaluate(() => document.body.appendChild(document.createElement("input")).focus());
   await page.keyboard.press("F2");
-  // The key was handled when `press` returns, and a hidden overlay has no canvas at once.
-  expect(await boxTop(page)).toEqual(["001"]);
+  // The key was handled when `press` returns: had it hidden the overlay, no pixel would come back.
+  await expect.poll(() => boxTop(page)).toEqual(["001"]);
 });

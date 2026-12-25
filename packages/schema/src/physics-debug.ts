@@ -39,6 +39,17 @@ export interface PhysicsDebug2D {
   colliders(): readonly DebugCollider2D[];
 }
 
+/**
+ * The collider overlay of a running game. A dev build of `@gwenjs/renderer-core` provides it under
+ * `colliderOverlay`. A production build provides nothing there.
+ */
+export interface ColliderOverlayService {
+  /** True while the overlay is shown. False before `engine:init` and with no `physics2d:debug`. */
+  readonly visible: boolean;
+  /** Shows or hides the overlay, or flips it with no argument. Before the start, it sets the start. */
+  toggle(visible?: boolean): void;
+}
+
 /** The keys a dev build of a physics package provides: a tool types them without that package. */
 export interface PhysicsDebugServices {
   "physics2d:debug": PhysicsDebug2D;

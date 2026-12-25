@@ -425,6 +425,13 @@ A dev build of `@gwenjs/physics2d` provides the colliders of its world under `ph
 
 A collider is not listed when it is removed or has `enabled = false`, when its body is removed or disabled, or when its entity is destroyed, released to its pool or dormant.
 
+A dev build of `@gwenjs/renderer-core` provides the [collider overlay](../advanced/debug-mode.md#collider-overlay) under `colliderOverlay`. In a production build `engine.tryInject("colliderOverlay")` gives `undefined`.
+
+| `ColliderOverlayService` | Meaning |
+| --- | --- |
+| `visible` | True while the overlay is shown. False before the start and without `physics2d:debug`. |
+| `toggle(visible?)` | Shows or hides it, or flips it with no argument. Before the start, it sets the start. |
+
 ## Migration
 
 A plugin that imports `@gwenjs/core` moves its imports to `@gwenjs/schema` and the `#gwen/<x>` entries: see [Moving a Plugin Off the Core](/kit/leaving-core).
