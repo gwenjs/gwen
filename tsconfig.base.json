@@ -69,6 +69,7 @@
       "@gwenjs/vite/scanners": ["./packages/vite/src/scanners/index.ts"],
       "@gwenjs/vite/internal": ["./packages/vite/src/internal.ts"],
       "@gwenjs/renderer-core/module": ["./packages/renderer-core/src/module.ts"],
+      "@gwenjs/renderer-core/debug": ["./packages/renderer-core/src/debug.ts"],
       "@gwenjs/renderer-core/testing": ["./packages/renderer-core/src/testing/index.ts"],
       "@gwenjs/renderer-core/internal": ["./packages/renderer-core/src/internal.ts"],
       "@gwenjs/camera-core/module": ["./packages/camera-core/src/module.ts"],

@@ -36,6 +36,6 @@ describe("@gwenjs/renderer-core module", () => {
     expect(loaded.default.meta.configKey).toBeUndefined();
     const calls: string[] = [];
     await loaded.default.setup({}, recordingKit(calls));
-    expect(calls).toEqual(["addAutoImports", "addPlugin", "addPlugin"]);
+    expect(calls).toEqual(["addAutoImports", "addPlugin", "addPlugin", "addPlugin"]);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GwenKit, PluginDeclaration } from "@gwenjs/schema";
+import { ColliderOverlayPlugin } from "../src/debug.js";
 import { RenderHostPlugin, ScreenPlugin } from "../src/index.js";
 
 function isKit(value: object): value is GwenKit {
@@ -46,15 +47,18 @@ describe("@gwenjs/renderer-core module declarations", () => {
         name: "gwen:screen",
         provides: ["screenService"],
       },
+      expect.objectContaining({ name: "gwen:collider-overlay", devOnly: true }),
     ]);
     // The declared names and services are the ones the plugins carry.
     expect(declared.map((entry) => entry.name)).toEqual([
       RenderHostPlugin({}).name,
       ScreenPlugin({}).name,
+      ColliderOverlayPlugin().name,
     ]);
-    expect(declared.map((entry) => entry.provides)).toEqual([
+    expect(declared.map((entry) => entry.provides ?? [])).toEqual([
       RenderHostPlugin({}).provides,
       ScreenPlugin({}).provides,
+      ColliderOverlayPlugin().provides,
     ]);
     expect(loaded.default.meta.configKey).toBeUndefined();
   });

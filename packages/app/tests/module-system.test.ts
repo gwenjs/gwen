@@ -34,6 +34,14 @@ const TWEEN_DECLARATION = {
   provides: ["tween:manager"],
 };
 
+const OVERLAY_DECLARATION = {
+  src: "@gwenjs/renderer-core/debug",
+  export: "ColliderOverlayPlugin",
+  name: "gwen:collider-overlay",
+  devOnly: true,
+  requires: { services: ["layerManager"] },
+};
+
 async function runModule(
   name: string,
   setup: AnyGwenModule["setup"],
@@ -233,7 +241,7 @@ describe("GwenApp.setupModules — options merging via configKey", () => {
     const app = new GwenApp();
     await app.setupModules(config);
 
-    expect(app.pluginDeclarations).toEqual([TWEEN_DECLARATION, decl]);
+    expect(app.pluginDeclarations).toEqual([TWEEN_DECLARATION, OVERLAY_DECLARATION, decl]);
     // The declaration does not become a runtime plugin. GwenApp installs no instance itself.
     expect(app.plugins).toEqual([]);
   });
@@ -395,7 +403,7 @@ describe("GwenApp.setupModules — plugin collection", () => {
     });
     const app = new GwenApp();
     await app.setupModules(resolveConfig({ modules: [modA, modB] }));
-    expect(app.pluginDeclarations).toEqual([TWEEN_DECLARATION, declA, declB]);
+    expect(app.pluginDeclarations).toEqual([TWEEN_DECLARATION, OVERLAY_DECLARATION, declA, declB]);
   });
 
   it("addPlugin with a declaration without export and without options is collected", async () => {
@@ -411,7 +419,7 @@ describe("GwenApp.setupModules — plugin collection", () => {
       () => app.pluginDeclarations,
       () => undefined,
     );
-    expect(listed).toEqual([TWEEN_DECLARATION, decl]);
+    expect(listed).toEqual([TWEEN_DECLARATION, OVERLAY_DECLARATION, decl]);
   });
 
   it("addPlugin with a non-string export fails", async () => {

@@ -32,6 +32,7 @@ export default defineConfig({
     lib: {
       entry: {
         index: resolve(__dirname, "src/index.ts"),
+        debug: resolve(__dirname, "src/debug.ts"),
         internal: resolve(__dirname, "src/internal.ts"),
         module: resolve(__dirname, "src/module.ts"),
         "testing/index": resolve(__dirname, "src/testing/index.ts"),

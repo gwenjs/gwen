@@ -5,7 +5,7 @@ description: Visualize engine state, colliders, and phase timings.
 
 # Debug Mode
 
-Debug mode enables visual and console diagnostics to understand what's happening inside the engine. When enabled, GWEN displays collider wireframes and structured logging. Per-system handler timings (`frameMs`) are in [Introspection](#introspection).
+Debug mode enables visual and console diagnostics to understand what's happening inside the engine. A development build can also draw the 2D colliders: see [Collider overlay](#collider-overlay). Per-system handler timings (`frameMs`) are in [Introspection](#introspection).
 
 ## Enabling Debug Mode
 
@@ -57,27 +57,18 @@ export default defineConfig({
 ```
 
 When `debug: true`:
-- Physics colliders render as colored wireframes
+- The [collider overlay](#collider-overlay) is shown
 - Verbose logging is active
 - The WASM memory sentinel is checked only when `__GWEN_DEV__` is also true. Component arrays are not bounds-checked, and entity IDs are not verified.
 
-## Visual Debugging
+## Collider overlay
 
-### Collider Visualization
+A development build draws the colliders of `@gwenjs/physics2d` over the game, through its cameras. A production build has none of it.
 
-With debug mode on, physics bodies are drawn with wireframes:
-
-```ts
-// Physics automatically renders colliders when debug: true
-const world = usePhysics2D()
-// All boxes, circles, and polygons are now visible
-```
-
-Colors indicate body type:
-- **Blue** — Static bodies (immovable)
-- **Green** — Dynamic bodies
-- **Yellow** — Kinematic bodies (player-controlled)
-- **Red** — Sleeping bodies
+- `physics2d({ debug: true })` shows it. Without it, nothing is drawn.
+- **Blue**: static. **Green**: dynamic. **Yellow**: kinematic. **Magenta**, dashed: sensor, whatever its body.
+- It draws 2D colliders only, each one at the pose of the last step.
+- It needs an active camera. Without one it writes `Colliders: no active camera`.
 
 ## Engine Stats
 
@@ -334,7 +325,7 @@ You've noticed frame rate drops. Debug mode helps:
 
 ### Validating Collisions
 
-Collider wireframes help verify collision geometry:
+The [collider overlay](#collider-overlay) helps verify collision geometry:
 
 ```ts
 import { defineScene, useSystem } from '@gwenjs/core/scene'
@@ -344,7 +335,7 @@ export const TestScene = defineScene('test', () => {
 })
 
 // In your test system, spawn entities normally.
-// When debug: true is set, physics colliders render as wireframes automatically.
+// With physics2d({ debug: true }), their colliders are drawn.
 ```
 
 ### Filtering Logs During Testing
@@ -380,10 +371,6 @@ describe('MySystem', () => {
 ## Deep Dive
 
 ### Performance Impact
-
-Debug mode has measurable overhead:
-- Collider rendering: ~1–2ms per frame
-- Structured logging: Negligible if filtered at runtime
 
 Production builds (`__GWEN_DEV__ === false`) remove dev-only warnings and the per-frame instrumentation, even when `debug` is `true`. When `logger.minLevel` is omitted, logger `debug` and `info` still follow `engine.debug`. A set `logger.minLevel` wins.
 

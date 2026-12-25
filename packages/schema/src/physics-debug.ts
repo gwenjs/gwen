@@ -38,3 +38,8 @@ export interface PhysicsDebug2D {
   /** The colliders that are in the world now. The read changes nothing and wakes no body. */
   colliders(): readonly DebugCollider2D[];
 }
+
+/** The keys a dev build of a physics package provides: a tool types them without that package. */
+export interface PhysicsDebugServices {
+  "physics2d:debug": PhysicsDebug2D;
+}

@@ -245,7 +245,10 @@ describe("framework providers", () => {
     const list = await userDeclarations([moduleOf("@test/plain", [plain])]);
     expect(list).toEqual([plain]);
     const { app } = await run([]);
-    expect(app.pluginDeclarations.map((entry) => entry.export)).toEqual(["TweenPlugin"]);
+    expect(app.pluginDeclarations.map((entry) => entry.export)).toEqual([
+      "TweenPlugin",
+      "ColliderOverlayPlugin",
+    ]);
   });
 
   it("a malformed requires or provides rejects APP:PLUGIN_NOT_DECLARATIVE", async () => {
@@ -496,7 +499,7 @@ describe("plugin requirements of declarations", () => {
     expect(caught).toBeUndefined();
     expect(
       app.pluginDeclarations.map((entry) => ("name" in entry ? entry.name : undefined)),
-    ).toEqual(["gwen:tween", undefined]);
+    ).toEqual(["gwen:tween", "gwen:collider-overlay", undefined]);
   });
 
   it("a declaration named like a framework row replaces the insertion", async () => {

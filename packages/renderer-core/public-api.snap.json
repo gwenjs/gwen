@@ -66,6 +66,10 @@
       "WorldTransform"
     ]
   },
+  "./debug": {
+    "values": ["ColliderOverlayPlugin"],
+    "types": []
+  },
   "./module": {
     "values": ["default"],
     "types": []

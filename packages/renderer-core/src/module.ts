@@ -3,6 +3,7 @@
  *
  * The app loads this module in every project, as a default module. It declares the
  * `gwen:viewports` and `gwen:screen` plugins the entry installs before the `plugins` of the config,
+ * and the dev-only `gwen:collider-overlay`,
  * and it reads the `viewports` key of `gwen.config.ts`, typed by `GwenUserConfig` in the app. The
  * key stays reserved in the app: this module claims no `configKey`. The screen size is not a
  * config key: a runtime plugin provides the `screenSizeProvider` service.
@@ -51,6 +52,14 @@ export default defineGwenModule({
       export: "ScreenPlugin",
       name: "gwen:screen",
       provides: ["screenService"],
+    });
+    // Dev builds only: a production build holds nothing of the overlay.
+    kit.addPlugin({
+      src: "@gwenjs/renderer-core/debug",
+      export: "ColliderOverlayPlugin",
+      name: "gwen:collider-overlay",
+      devOnly: true,
+      requires: { services: ["layerManager"] },
     });
   },
 });
