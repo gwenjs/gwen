@@ -1,6 +1,6 @@
 /**
- * @file `coalesceEvents` has no effect: the 2D docs, the physics2d README and the JSDoc say so, and
- * give the limit of `dedupeContactsByPair`.
+ * @file `coalesceEvents` has no effect: the 2D docs, the 3D API pages, the physics2d README and the
+ * JSDoc say so, and give the limit of `dedupeContactsByPair`.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -129,5 +129,61 @@ describe("2D docs — coalesceEvents has no effect", () => {
   it("the coalesceEvents JSDoc says it has no effect", () => {
     const doc = jsdoc("packages/physics-core/src/types.ts", "coalesceEvents?: boolean;");
     expect(doc).toContain("No effect today: every contact event is given.");
+  });
+});
+
+/** The text of the `onContact` section of a 3D API page. */
+function onContactSection(file: string): string {
+  const after = read(file).split("#### onContact(")[1] ?? "";
+  return (after.split("\n#### ")[0] ?? "").replace(/\s+/g, " ");
+}
+
+const PAGES_3D = [
+  {
+    file: "docs/api/physics3d.md",
+    noEffect: EN.noEffect,
+    row: "| `coalesceEvents` | `boolean` | `true` | No effect today: every event is given |",
+    field: "coalesceEvents?: boolean // no effect today: every event is given",
+    paragraph:
+      "`coalesceEvents` has no effect today: every event is given. A very fast body that crosses a sensor can start or end the same pair more than once in one step. `dedupeContactsByPair`, from `@gwenjs/physics3d`, keeps the first event of each kind: `end, start, end` gives `end, start`. This 3D helper compares both entities and both collider ids. Use it to react once per pair, never to know whether two bodies still touch. Only the last event of that pair in the full list (`getCollisionContacts()`) tells that. Read that list after the physics step: inside a collision or sensor handler it is empty.",
+    stale: "collider ids only",
+  },
+  {
+    file: "docs/fr/api/physics3d.md",
+    noEffect: FR.noEffect,
+    row: "| `coalesceEvents` | `boolean` | `true` | Sans effet aujourd'hui : tous les événements sont donnés |",
+    field: "coalesceEvents?: boolean // sans effet aujourd'hui : tous les événements sont donnés",
+    paragraph:
+      "`coalesceEvents` n'a aucun effet aujourd'hui : tous les événements sont donnés. Un corps très rapide qui traverse un capteur peut démarrer ou terminer la même paire plus d'une fois en un pas. `dedupeContactsByPair`, de `@gwenjs/physics3d`, garde le premier événement de chaque sorte : `end, start, end` donne `end, start`. Ce helper 3D compare les deux entités et les deux ids de collider. Servez-vous-en pour réagir une fois par paire, jamais pour savoir si deux corps se touchent encore. Pour le savoir, lisez le dernier événement de cette paire dans la liste complète (`getCollisionContacts()`). Lisez cette liste après le pas de physique : dans un handler de collision ou de capteur, elle est vide.",
+    stale: "seulement les ids de collider",
+  },
+];
+
+describe("3D API page — coalesceEvents has no effect", () => {
+  it("the two 3D pages say coalesceEvents has no effect", () => {
+    for (const { file, row, noEffect } of PAGES_3D) {
+      expect(page(file), file).toContain(row);
+      expect(page(file), file).toContain(noEffect);
+      expect(page(file), file).not.toMatch(/\bmerg|\bfusionn/i);
+    }
+  });
+
+  it("the two 3D pages do not set coalesceEvents in the config example", () => {
+    for (const { file } of PAGES_3D) {
+      expect(page(file), file).not.toMatch(/coalesceEvents\s*:/);
+    }
+  });
+
+  it("the two 3D type blocks say coalesceEvents has no effect", () => {
+    for (const { file, field } of PAGES_3D) {
+      expect(page(file), file).toContain(field);
+    }
+  });
+
+  it("the two 3D pages give the limit of dedupeContactsByPair", () => {
+    for (const { file, paragraph, stale } of PAGES_3D) {
+      expect(onContactSection(file), file).toContain(paragraph);
+      expect(page(file), file).not.toContain(stale);
+    }
   });
 });
