@@ -149,6 +149,8 @@ describe("actorPlace3d build flag", () => {
       "level.spawn = point;",
       "export class L { spawn() {} }",
       "export const o = { spawn: 1 };",
+      'import { spawn } from "./level";\nspawn({ at: [1, 2] });',
+      'import type { spawn as Spawn } from "./level";',
     ];
     expect(read(rows)).toEqual(all(rows, "off"));
   });
@@ -199,6 +201,8 @@ describe("actorPlace3d build flag", () => {
       "export const f = ({ acquire: take }) => take();",
       "const { spawn } = useActor(A);\nexport { spawn as fire };",
       'export { spawn as fire } from "./level";',
+      'import { spawn as fire } from "./level";\nfire(p, { at: [1, 2, 3] });',
+      'import { acquire as take } from "./level";\ntake(p, { at: pos });',
       `${PLACE}placeActor(A, place);`,
       `${PLACE}placeActor(...args);`,
       `${PLACE}register(placeActor);`,
