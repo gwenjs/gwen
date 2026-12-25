@@ -136,7 +136,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 Le module fait automatiquement :
 - Enregistre le corps avec la simulation physique
-- Donne à `useDynamicBody` une boîte ou une balle de demi-taille `pixelsPerMeter / 2` : un corps d'un mètre, 25 unités monde à 50
+- Met les formes de l'acteur sur cet unique corps
 - Envoie les événements de collision aux callbacks abonnés
 - Nettoie quand l'acteur disparaît
 
@@ -178,7 +178,7 @@ const GroundActor = defineActor(GroundPrefab, () => {
 
 ## Colliders
 
-`useSphereCollider` et `useCapsuleCollider` ajoutent leur forme à l'unique corps de l'acteur. Avec `useKinematicBody`, ce corps est cinématique. Avec `useStaticBody` ou sans composable de corps, c'est un corps statique. Plusieurs formes le partagent. `useBoxCollider` enregistre encore son propre corps fixe : dans un même acteur avec une sphère ou une capsule, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`, comme `useDynamicBody`.
+`useBoxCollider`, `useSphereCollider` et `useCapsuleCollider` ajoutent leur forme à l'unique corps de l'acteur. Avec `useDynamicBody` ou `useKinematicBody`, ce corps est dynamique ou cinématique. Avec `useStaticBody` ou sans composable de corps, c'est un corps statique. Plusieurs formes le partagent, dans n'importe quel ordre d'appel. Un corps dynamique n'a pas de forme à lui : sans forme, rien ne peut le toucher. Une plateforme à sens unique ne retient les corps que par le dessus, le côté opposé à la gravité. Si la plateforme est tournée, ce côté tourne avec elle. L'angle de l'autre corps ne compte pas.
 
 | Composable | Forme |
 |---|---|
@@ -208,7 +208,7 @@ const BallActor = defineActor(BallPrefab, () => {
 
 `offsetX` et `offsetY` déplacent le collider par rapport au corps, en unités monde. Ils ne déplacent pas le corps, qui démarre à la pose du transform de l'acteur.
 
-**Les colliders sphère et capsule** sont solides par défaut, et acceptent aussi :
+**Les colliders boîte, sphère et capsule** sont solides par défaut, et acceptent aussi :
 - `sensor?: boolean` — Génère des événements de chevauchement et ne retient rien (défaut : false)
 - `friction?: number` — Coefficient de friction (défaut : 0.5)
 - `restitution?: number` — Rebond, `0` pour aucun (défaut : 0)
@@ -219,8 +219,6 @@ Leur handle porte le `colliderId` que rapportent les événements de collision e
 **Collider de boîte :**
 - `w: number` — Largeur en unités du monde
 - `h: number` — Hauteur en unités du monde
-- `isSensor?: boolean` — Génère des événements de chevauchement sans réponse physique (défaut: false)
-- `material?: string` — Accepté par le type partagé et non appliqué par physics2d
 
 **Collider en capsule :**
 - `radius: number` — Rayon en unités du monde
@@ -253,7 +251,7 @@ L'enregistrement WASM fait 20 octets : quatre champs `u32` et un octet de drapea
 
 ### Événements des capteurs
 
-Pour les capteurs (`sensor: true` sur une sphère ou une capsule, `isSensor: true` sur une boîte), utilisez `onSensorEnter` et `onSensorExit` :
+Pour les capteurs (`sensor: true` sur une forme), utilisez `onSensorEnter` et `onSensorExit` :
 
 ```ts
 const damageZone = useSphereCollider({ radius: 32, sensor: true })
@@ -302,10 +300,10 @@ const EnemyActor = defineActor(EnemyPrefab, () => {
 // Le projectile entre en collision avec tout sauf les autres projectiles
 const ProjectileActor = defineActor(ProjectilePrefab, () => {
   useDynamicBody({
-    shape: "ball",
     layer: Layers.projectile,
     mask: Layers.player | Layers.enemy | Layers.terrain,
   })
+  useSphereCollider({ radius: 25 })
 })
 ```
 
@@ -357,20 +355,19 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 ### Options du corps
 
 **Options du corps dynamique :**
-- `mass?: number` — Masse en kg (défaut: 1)
+- `mass?: number` — Masse totale du corps en kg. Sans elle, la densité des formes décide
 - `gravityScale?: number` — Multiplicateur de gravité (défaut: 1)
 - `linearDamping?: number` — Amortissement de la vélocité linéaire (défaut: 0)
 - `angularDamping?: number` — Amortissement de la vélocité angulaire (défaut: 0)
 - `fixedRotation?: boolean` — Verrouiller la rotation (défaut: false)
-- `shape?` — `"ball"` ou une boîte. Les deux utilisent une demi-taille de `pixelsPerMeter / 2`, 25 unités monde à 50
-- `layer?`, `mask?` — Copiés sur cette boîte ou cette balle
+- `layer?`, `mask?` — La valeur par défaut de chaque forme du corps
 
 **Options du corps cinématique :**
 - `initialPosition?` — Position de départ. Elle l'emporte sur la pose du transform
 - `initialRotation?` — Angle de départ
 - `fixedRotation?` — Verrouiller la rotation
 
-**Options du corps statique :** `layer?`, `mask?`, la valeur par défaut de chaque sphère et capsule du corps. Une valeur posée sur une forme l'emporte. Le corps n'a pas de forme à lui. Avec `useBoxCollider` ou `useDynamicBody`, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`.
+**Options du corps statique :** `layer?`, `mask?`, la valeur par défaut de chaque forme du corps. Une valeur posée sur une forme l'emporte. Le corps n'a pas de forme à lui. Avec un autre composable de corps, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`.
 
 ### Application des forces
 
@@ -416,7 +413,7 @@ onUpdate(() => {
 | `useStaticBody(opts?)` | `StaticBodyHandle` | Enregistre un corps physique statique (immobile). |
 | `useDynamicBody(opts?)` | `DynamicBodyHandle` | Enregistre un corps physique entièrement simulé. |
 | `useKinematicBody(opts?)` | `KinematicBodyHandle` | Enregistre un corps physique cinématique (piloté manuellement). |
-| `useBoxCollider(opts)` | `BoxColliderHandle` | Enregistre un corps fixe et une boîte. |
+| `useBoxCollider(opts)` | `BoxColliderHandle` | Ajoute une boîte au corps de l'acteur. |
 | `useCapsuleCollider(opts)` | `CapsuleColliderHandle` | Ajoute une capsule au corps de l'acteur. |
 | `useSphereCollider(opts)` | `SphereColliderHandle` | Ajoute un cercle au corps de l'acteur. |
 | `defineLayers(def)` | `Record<string, number>` | Déclare des couches de collision nommées avec des valeurs de masque de bits. |
@@ -453,7 +450,7 @@ onUpdate(() => {
 ### Types
 
 - `CollisionContact` — `{ entityA: bigint, entityB: bigint, aColliderId?: number, bColliderId?: number, started: boolean }`
-- `BoxColliderHandle` — `{ colliderId: number, isSensor: boolean }`
+- `BoxColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), remove() }`
 - `CapsuleColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), remove() }`
 - `SphereColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), remove() }`
 

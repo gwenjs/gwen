@@ -108,7 +108,7 @@ describe("the end of contact of a removed 2D body", () => {
     let body: DynamicBodyHandle | undefined;
     const def = defineActor("RemovedEndDisabled", Prefab, () => {
       useTransform().setPosition(0, 0);
-      // The default box touches nothing: the box with an id is the only one that does.
+      // The box with an id is the only one that touches.
       body = useDynamicBody({ gravityScale: 0, mask: [] });
     });
     await w.engine.use(def._plugin);
@@ -145,7 +145,8 @@ describe("the end of contact of a removed 2D body", () => {
     pool.release(id);
     await w.advance(3);
     expect(w.ends).toEqual([pair(sensorId, id)]);
-    expect([w.exits, w.count(sensorId)]).toEqual([[sensorId], 0]);
+    // The box of the actor has collider id 0, which is `SENSOR`: its side exits once too.
+    expect([w.exits, w.count(sensorId)]).toEqual([[sensorId, id], 0]);
   });
 
   it("a solid contact ends once", async () => {

@@ -30,7 +30,8 @@ const dim2d: Dim = {
   install: (handle) => handle.engine.use(p2.Physics2DPlugin({ gravity: { x: 0, y: 0 } })),
   ballBody() {
     useTransform().setPosition(0, 0);
-    p2.useDynamicBody({ gravityScale: 0, shape: "ball" }).setVelocity(0, 10);
+    p2.useDynamicBody({ gravityScale: 0 }).setVelocity(0, 10);
+    p2.useSphereCollider({ radius: 25 });
   },
   groundBody(far) {
     useTransform().setPosition(0, far ? 3000 : 30);

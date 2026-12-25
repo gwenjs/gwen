@@ -281,12 +281,13 @@ describe("physics2d world units through the real WASM", () => {
     expect(position(world, id).x).toBeCloseTo(100, 0);
   });
 
-  it("useDynamicBody with no shape is a one-metre box: it rests 25 units above a floor top", async () => {
+  it("useDynamicBody with a box of w 50 and h 50 rests 25 units above a floor top", async () => {
     const world = await openWorld();
     fixedBox(world, 0, 100, 500, 25);
     const prefab = definePrefab([{ def: Marker, defaults: { v: 0 } }]);
     const Crate = defineActor(prefab, () => {
       useDynamicBody();
+      useBoxCollider({ w: 50, h: 50 });
       return {};
     });
     await world.handle.engine.use(Crate._plugin);

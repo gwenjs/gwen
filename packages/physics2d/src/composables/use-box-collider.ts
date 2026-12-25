@@ -3,20 +3,18 @@
  */
 import { useEntityId } from "#gwen/actor";
 import type { BoxColliderOptions } from "@gwenjs/physics-core";
-import type { BoxColliderHandle, ColliderOptions } from "../types/index";
+import type { BoxColliderHandle } from "../types/index";
 import { usePhysics2D } from "../composables";
-import { addPooledFixedBody, bodySlotOf } from "./body-slot";
+import { useActorBody2D } from "../plugin/actor-body";
 
 /**
  * Attaches a box collider to the current actor entity.
  *
- * Creates a fixed body at the pose of the actor's transform and attaches an axis-aligned
- * box collider with the specified half-extents. With {@link useDynamicBody} on the same
- * actor, in either call order, the body is the dynamic one and this box replaces its default
- * collider. `offsetX` and `offsetY` move the collider
+ * The box goes on the one body of the actor. With no body composable that body is static, at the
+ * pose of the actor's transform. `offsetX` and `offsetY` move the collider
  * from the body, in world units; they do not move the body.
  *
- * @param options - Box dimensions and collider options. `material` is accepted by the shared type and not applied by physics2d yet.
+ * @param options - Box dimensions and collider options.
  * @returns A {@link BoxColliderHandle} with the collider ID.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics2d` is not registered.
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside a `defineActor()` factory.
@@ -30,37 +28,9 @@ import { addPooledFixedBody, bodySlotOf } from "./body-slot";
  */
 export function useBoxCollider(options: BoxColliderOptions<"2d">): BoxColliderHandle {
   const physics = usePhysics2D();
-  const entityId = useEntityId("useBoxCollider");
+  // Outside an actor, the error names this composable.
+  useEntityId("useBoxCollider");
 
-  const slot = bodySlotOf(physics, entityId);
-  const hw = options.w / 2;
-  const hh = options.h / 2;
-  const colliderOpts: ColliderOptions = {
-    ...(options.isSensor !== undefined ? { isSensor: options.isSensor } : {}),
-    ...(options.layer !== undefined ? { layer: options.layer } : {}),
-    ...(options.mask !== undefined ? { mask: options.mask } : {}),
-    ...(options.offsetX !== undefined ? { offsetX: options.offsetX } : {}),
-    ...(options.offsetY !== undefined ? { offsetY: options.offsetY } : {}),
-  };
-
-  // A dynamic body of this actor exists with its default collider: build it again with this box.
-  if (slot.rebuild !== undefined && slot.box === undefined) {
-    slot.box = { hw, hh, opts: colliderOpts };
-    return { colliderId: slot.rebuild(), isSensor: options.isSensor ?? false };
-  }
-
-  // A release removes the body and an acquire builds it again, until `useDynamicBody()` takes it over.
-  const bodyHandle = addPooledFixedBody(
-    physics,
-    entityId,
-    () => physics.addBoxCollider(entityId, hw, hh, colliderOpts),
-    () => slot.ownsFixedBody,
-  );
-  slot.box = { hw, hh, opts: colliderOpts };
-  slot.ownsFixedBody = true;
-
-  return {
-    colliderId: bodyHandle,
-    isSensor: options.isSensor ?? false,
-  };
+  const { w, h, sensor: isSensor = false, ...box } = options;
+  return useActorBody2D(physics).add({ ...box, shape: "box", hw: w / 2, hh: h / 2, isSensor });
 }

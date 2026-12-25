@@ -145,7 +145,7 @@ async function sensorRig(name: string, otherX: number) {
   const world = await openWorld(NO_GRAVITY);
   const sensor = actor((spot) => {
     placeAt(spot);
-    useBoxCollider({ w: 2, h: 2, isSensor: true });
+    useBoxCollider({ w: 2, h: 2, sensor: true });
   }, name);
   const pool = await openPool(world, sensor, 1);
   const id = pool.acquire();
@@ -275,7 +275,8 @@ describe("a pooled actor and the physics world", () => {
 
       pool.release(id);
       await world.handle.advance(2, STEP);
-      expect(world.physics.hasBody(id)).toBe(false);
+      // The release freezes the body of the actor: it is not removed.
+      expect(world.physics.hasBody(id)).toBe(true);
 
       expect(pool.acquire()).toBe(id);
       expect(world.physics.hasBody(id)).toBe(true);
@@ -314,7 +315,7 @@ describe("a pooled actor and the physics world", () => {
     expect(world.physics.getPosition(id)?.x).toBeCloseTo(200, 0);
   });
 
-  it("a reuse that throws leaves no body and the next acquire restores it once", async () => {
+  it("a reuse that throws leaves nothing to touch and the next acquire restores it once", async () => {
     // `onReset` runs before the body is back; a later `onEnable` runs after it.
     for (const where of ["reset", "enable"] as const) {
       const world = await openWorld(NO_GRAVITY);
@@ -326,7 +327,7 @@ describe("a pooled actor and the physics world", () => {
         world,
         actor((spot) => {
           placeAt(spot);
-          useBoxCollider({ w: 2, h: 2, isSensor: true });
+          useBoxCollider({ w: 2, h: 2, sensor: true });
           if (where === "reset") onReset(fail);
           else onEnable(fail);
         }, `${where}-throws`),
@@ -335,16 +336,15 @@ describe("a pooled actor and the physics world", () => {
       const id = pool.acquire();
       pool.release(id);
       await world.handle.advance(2, STEP);
-      expect(world.physics.hasBody(id)).toBe(false);
 
       failing.value = true;
       expect(() => pool.acquire()).toThrow(`${where} failed`);
-      expect(world.physics.hasBody(id)).toBe(false);
+      addBody(world, 0.5, 0, 0);
+      await world.handle.advance(3, STEP);
+      expect(startsOf(world, id)).toBe(0);
 
       failing.value = false;
       expect(pool.acquire()).toBe(id);
-      expect(world.physics.hasBody(id)).toBe(true);
-      addBody(world, 0.5, 0, 0);
       await world.handle.advance(3, STEP);
       expect(startsOf(world, id)).toBe(1);
     }
@@ -363,7 +363,7 @@ describe("a pooled actor and the physics world", () => {
 
     pool.release(a);
     await world.handle.advance(2, STEP);
-    expect(world.physics.hasBody(a)).toBe(false);
+    expect(world.physics.hasBody(a)).toBe(true);
     expect(world.physics.hasBody(b)).toBe(true);
 
     const overA = addBody(world, 0, -100, 1);

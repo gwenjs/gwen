@@ -17,7 +17,7 @@ const CoinActor = defineActor(
     useBoxCollider({
       w: 30,
       h: 30,
-      isSensor: true,
+      sensor: true,
       offsetX: props.x,
       offsetY: props.y,
     });

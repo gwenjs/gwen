@@ -76,15 +76,12 @@ export type StaticBodyOptions<D extends Dim> = {
     });
 
 /**
- * Dynamic body. `shape` exists only in 2D. `ccdEnabled`, `isSensor`, `material`, the
- * `initial*` fields and `quality` exist only in 3D.
+ * Dynamic body. `ccdEnabled`, `isSensor`, `material`, the `initial*` fields and `quality` exist
+ * only in 3D.
  */
 export type DynamicBodyOptions<D extends Dim> = BodyOptions &
   (D extends "2d"
-    ? {
-        /** Collider shape type. @default 'box' */
-        shape?: "box" | "ball";
-      }
+    ? unknown
     : {
         /**
          * Enable Continuous Collision Detection (CCD). A fast body already stops on static
@@ -126,7 +123,7 @@ interface SurfaceOptions {
   restitution?: number;
 }
 
-/** Filter and surface fields of a 2D sphere or capsule collider. */
+/** Filter and surface fields of a 2D collider. */
 interface RoundOptions2D {
   layer?: LayerSelector;
   mask?: LayerSelector;
@@ -140,15 +137,17 @@ interface RoundOptions2D {
   oneWay?: boolean;
 }
 
-/** Box collider. `d` and `offsetZ` exist only in 3D. */
-export type BoxColliderOptions<D extends Dim> = ColliderFilterOptions & {
+/** Box collider. `d` and `offsetZ` exist only in 3D. `sensor` and `oneWay` exist only in 2D. */
+export type BoxColliderOptions<D extends Dim> = {
   w: number;
   h: number;
   /** Collider offset from the body along X, world units. */
   offsetX?: number;
   /** Collider offset from the body along Y, world units. */
   offsetY?: number;
-} & (D extends "3d" ? { d?: number; offsetZ?: number } & SurfaceOptions : object);
+} & (D extends "3d"
+  ? ColliderFilterOptions & { d?: number; offsetZ?: number } & SurfaceOptions
+  : RoundOptions2D);
 
 /** Sphere collider. `offsetZ` exists only in 3D. `sensor` and `oneWay` exist only in 2D. */
 export type SphereColliderOptions<D extends Dim> = {
