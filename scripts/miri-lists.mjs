@@ -18,7 +18,10 @@ const leg = (name, feature, ...files) => ({ name, feature, files });
 const TURN_3D = "a_turned_body_rests_on_a_one_way_platform_under_positive_gravity";
 const HELD = "the_held_side_faces_against_the_sign_of_gravity_y";
 const ISLAND = "an_island_sleeps_only_when_every_body_is_eligible";
-const SHARED = "instance_state physics_common physics_unsync_callbacks";
+const SHARED = "instance_state physics_common physics_unsync_callbacks unsafe_sites";
+const COLLIDER = "physics3d_collider_results";
+const CC_JOINT = "physics3d_cc_joint_results";
+const CC_JOINT_LONG = "hostile_joint_inputs_never_make_a_body_state_non_finite";
 
 // An entry with `tests` runs those tests only. The entry of a file without `tests` runs the rest,
 // so a new test runs with no change here. Each leg stays under about 30 minutes in CI.
@@ -44,7 +47,7 @@ export const LEGS = [
     "physics3d",
     ...named(
       "physics3d_",
-      "body_node dormant_body errors export_results extended_tests navgrid_path panic_results removed_end world_layout cc_joint_probe",
+      "body_node dormant_body errors export_results extended_tests navgrid_path overlap_bulk panic_results removed_end world_layout cc_joint_probe",
     ),
     ...named("", SHARED),
     { file: "physics3d_step_alloc", release: true },
@@ -55,28 +58,117 @@ export const LEGS = [
   leg("3d-island", "physics3d", { file: "physics3d_rapier_036", tests: [ISLAND] }),
   leg("3d-one-way-turned", "physics3d", { file: "one_way_3d", tests: [TURN_3D] }),
   leg("3d-one-way", "physics3d", { file: "one_way_3d" }),
+  // About 850 s of Mac time per results leg: the long tests are named, the last leg takes the rest.
+  leg("3d-collider-results-1", "physics3d", {
+    file: COLLIDER,
+    tests: [
+      "a_missing_body_is_reported_before_a_registered_id",
+      "rebuild_mesh_with_indices_not_a_multiple_of_three_keeps_the_old_collider",
+      "bulk_spawn_with_a_duplicate_slot_in_the_batch_writes_nothing",
+      "update_heightfield_accepted_replaces_the_old_collider",
+    ],
+  }),
+  leg("3d-collider-results-2", "physics3d", {
+    file: COLLIDER,
+    tests: [
+      "bulk_spawn_on_a_registered_slot_returns_body_already_exists_and_writes_nothing",
+      "bvh_bad_magic_is_reported_before_a_version_mismatch",
+      "remove_collider_not_found_leaves_the_world_unchanged",
+      "mesh_positions_length_is_reported_before_the_indices_length",
+      "bvh_with_an_index_outside_the_vertex_list_is_refused",
+    ],
+  }),
+  leg("3d-collider-results", "physics3d", { file: COLLIDER }),
+  leg("3d-cc-joint-results-long", "physics3d", {
+    file: CC_JOINT,
+    tests: [
+      "add_character_controller_on_a_missing_body_returns_body_not_found",
+      "move_on_a_controller_whose_body_was_removed_returns_body_not_found",
+    ],
+  }),
+  leg("3d-cc-joint-results", "physics3d", { file: CC_JOINT }),
+  leg("3d-joint-hostile", "physics3d", {
+    file: "physics3d_cc_joint_probe",
+    tests: [CC_JOINT_LONG],
+  }),
   leg("build-tools", "build-tools", { file: "build_tools_test" }),
 ];
 
-// Too slow for a leg. Seconds: measured on a Mac under Miri. CI takes about twice as long in 3D.
+// Too slow for a leg. Seconds: measured on a Mac under Miri. CI takes 1.0 to 1.5 times as long in 3D
+// (run 51733709707).
 const OVER = "over the 30 minutes of a leg in CI";
 const STOPPED = "did not finish, stopped at this time";
+const SLOW = "too slow: finished in this time, left out to keep the legs near 850 s";
+/** One entry per name of `tests`, one name per line. */
+const left = (file, seconds, reason, tests) =>
+  tests
+    .trim()
+    .split(/\s+/)
+    .map((test) => ({ file, test, seconds, reason }));
+
 export const LEFT_OUT = [
-  {
-    file: "physics3d_cc_joint_probe",
-    test: "hostile_character_and_joint_inputs_never_panic",
-    seconds: 1850,
-    reason: OVER,
-  },
-  {
-    file: "physics3d_cc_joint_probe",
-    test: "hostile_joint_inputs_never_make_a_body_state_non_finite",
-    seconds: 1225,
-    reason: OVER,
-  },
-  { file: "one_way_3d", test: HELD, seconds: 1490, reason: STOPPED },
-  { file: "physics3d_cc_joint_results", seconds: 5400, reason: STOPPED },
-  { file: "physics3d_collider_results", seconds: 5400, reason: STOPPED },
+  ...left("physics3d_cc_joint_probe", 1850, OVER, "hostile_character_and_joint_inputs_never_panic"),
+  ...left("one_way_3d", 1490, STOPPED, HELD),
+  ...left(COLLIDER, 560, SLOW, "add_heightfield_collider_on_a_registered_id_is_refused"),
+  ...left(COLLIDER, 494, SLOW, "convex_density_is_validated"),
+  ...left(COLLIDER, 385, SLOW, "add_mesh_collider_on_a_registered_id_is_refused"),
+  ...left(COLLIDER, 359, SLOW, "add_sphere_collider_on_a_registered_id_is_refused"),
+  ...left(COLLIDER, 346, SLOW, "add_convex_collider_on_a_registered_id_is_refused"),
+  ...left(COLLIDER, 345, SLOW, "add_compound_collider_with_a_repeated_id_inserts_nothing"),
+  ...left(COLLIDER, 338, SLOW, "add_capsule_collider_on_a_registered_id_is_refused"),
+  ...left(COLLIDER, 307, SLOW, "add_compound_collider_with_a_registered_id_inserts_nothing"),
+  ...left(COLLIDER, 297, SLOW, "add_box_collider_on_a_registered_id_is_refused"),
+  ...left(
+    COLLIDER,
+    2700,
+    STOPPED,
+    `
+      sphere_and_capsule_sizes_are_validated
+      offsets_are_validated_for_every_collider_export
+      friction_and_restitution_are_validated_for_every_collider_export
+      box_half_extents_are_validated`,
+  ),
+  ...left(
+    COLLIDER,
+    300,
+    STOPPED,
+    `
+      bulk_spawn_short_buffers_return_buffer_length_mismatch
+      bulk_spawn_values_are_validated_before_any_body_is_created
+      bulk_step_kinematic_rotations_length_mismatch_names_the_buffer_and_moves_nothing
+      bulk_step_kinematics_length_mismatch_names_the_buffer_and_moves_nothing
+      bvh_header_failures_are_typed
+      bvh_payload_failures_are_typed
+      compound_length_not_a_multiple_of_twelve_is_refused
+      compound_with_an_invalid_part_inserts_nothing
+      compound_with_an_unknown_shape_type_inserts_nothing
+      convex_clouds_rejected_by_try_convex_hull_are_refused
+      convex_coordinates_are_validated
+      convex_with_fewer_than_four_points_is_refused
+      heightfield_sample_count_must_equal_rows_times_columns
+      heightfield_scale_and_heights_are_validated
+      heightfield_with_fewer_than_two_rows_or_columns_is_refused
+      load_bvh_collider_on_a_registered_id_is_refused
+      mesh_index_outside_the_vertex_list_is_refused
+      mesh_indices_length_not_a_multiple_of_three_is_refused
+      mesh_positions_length_not_a_multiple_of_three_is_refused
+      mesh_vertex_coordinates_are_validated
+      mesh_without_vertices_or_triangles_is_refused
+      rebuild_mesh_refused_keeps_the_old_collider
+      update_heightfield_refused_keeps_the_old_collider`,
+  ),
+  ...left(
+    CC_JOINT,
+    300,
+    STOPPED,
+    `
+      a_joint_with_both_ends_on_one_entity_keeps_body_states_finite
+      add_joint_refuses_a_non_finite_value_and_consumes_nothing
+      joint_operations_on_an_unknown_id_return_joint_not_found
+      motor_position_refuses_a_non_finite_value_and_changes_nothing
+      motor_velocity_refuses_a_non_finite_value_and_changes_nothing
+      move_and_remove_on_a_slot_without_a_controller_return_not_found`,
+  ),
 ];
 
 /** The cargo targets of one leg: the feature, `--release` and the name filters of each file. */
@@ -310,12 +402,13 @@ function collect(root, legs, leftOut) {
   );
   const commands = ciCommands(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"));
   const runs = [
-    ...commands.flatMap(({ job, files, features, release, args }) =>
-      files.map((file) => ({ file, features, release, args, where: job, job })),
+    ...commands.flatMap(({ job, full, files, features, release, args }) =>
+      files.map((file) => ({ file, full, features, release, args, where: job, job })),
     ),
     ...legs.flatMap(({ name }) =>
       legRuns(name, legs, leftOut).map(({ feature, ...run }) => ({
         ...run,
+        full: true,
         features: [feature],
         where: `leg ${name}`,
         job: `rust-miri-physics-files ${name}`,
@@ -325,7 +418,7 @@ function collect(root, legs, leftOut) {
   return { sources, commands, runs };
 }
 
-/** What is wrong with the Miri lists of a tree. Empty: every test file runs, and no name is stale. */
+/** What is wrong with the Miri lists of a tree. Empty: the full run has every file, no name is stale. */
 export function miriProblems(root = ROOT, { legs = LEGS, leftOut = LEFT_OUT } = {}) {
   const { sources, commands, runs } = collect(root, legs, leftOut);
   const problems = [];
@@ -336,7 +429,8 @@ export function miriProblems(root = ROOT, { legs = LEGS, leftOut = LEFT_OUT } = 
     }
   }
   for (const file of sources.keys()) {
-    if (runs.some((run) => run.file === file)) continue;
+    // A pull request job runs only a part of some files: it does not count.
+    if (runs.some((run) => run.full && run.file === file)) continue;
     if (leftOut.some((entry) => entry.file === file && !entry.test)) continue;
     problems.push(`${file}: in no Miri list and not left out`);
   }

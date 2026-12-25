@@ -176,15 +176,12 @@ test("split legs run each test once by exact name", async () => {
 
 test("left out tests run in no leg and have a reason and time", async () => {
   const { LEGS, LEFT_OUT, legRuns } = await load();
+  // The results tests are named one by one in "each left out results test has its own time".
   assert.deepEqual(
-    LEFT_OUT.map((entry) => [entry.file, entry.test ?? "*"].join("::")).sort(),
-    [
-      `one_way_3d::${HELD}`,
-      `physics3d_cc_joint_probe::${CC_LONG}`,
-      `physics3d_cc_joint_probe::${CC_JOINT_LONG}`,
-      "physics3d_cc_joint_results::*",
-      "physics3d_collider_results::*",
-    ].sort(),
+    LEFT_OUT.filter(({ file }) => !file.endsWith("_results"))
+      .map((entry) => [entry.file, entry.test ?? "*"].join("::"))
+      .sort(),
+    [`one_way_3d::${HELD}`, `physics3d_cc_joint_probe::${CC_LONG}`].sort(),
   );
   for (const entry of LEFT_OUT) {
     assert.match(entry.reason, /\w/, entry.file);
@@ -221,7 +218,7 @@ test("--run gives cargo the feature, release and name filters", async () => {
     call(
       "physics3d",
       "--test physics3d_cc_joint_probe",
-      ` -- --exact --skip ${CC_LONG} --skip ${CC_JOINT_LONG}`,
+      ` -- --exact --skip ${CC_JOINT_LONG} --skip ${CC_LONG}`,
     ),
   ]) {
     assert.ok(whole.calls.includes(line), line);
@@ -280,6 +277,7 @@ test("every file of every miri list runs at least one test", async () => {
   const ci = [
     shard("--lib"),
     "  build:",
+    "    if: needs.changes.outputs.miri_full == 'true'",
     "    strategy:",
     "      matrix:",
     "        include:",
