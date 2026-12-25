@@ -110,6 +110,9 @@ impl Engine {
 
     /// Set the linear velocity of a 3D body.
     ///
+    /// `keep` names the axes that keep the value the body has now (bit 0 = x,
+    /// 1 = y, 2 = z): their argument is ignored. `0` writes the three axes.
+    ///
     /// Returns `Ok(true)` once the velocity is set.
     ///
     /// # Errors
@@ -121,10 +124,11 @@ impl Engine {
         vx: f32,
         vy: f32,
         vz: f32,
+        keep: u32,
     ) -> Result<bool, Physics3DError> {
         let world = self.world3d_mut()?;
         body_found(
-            world.set_linear_velocity(entity_index, vx, vy, vz),
+            world.set_linear_velocity_keeping(entity_index, [vx, vy, vz], keep),
             entity_index,
         )
     }
@@ -145,6 +149,9 @@ impl Engine {
 
     /// Set the angular velocity of a 3D body.
     ///
+    /// `keep` names the axes that keep the value the body has now (bit 0 = x,
+    /// 1 = y, 2 = z): their argument is ignored. `0` writes the three axes.
+    ///
     /// Returns `Ok(true)` once the velocity is set.
     ///
     /// # Errors
@@ -156,10 +163,11 @@ impl Engine {
         ax: f32,
         ay: f32,
         az: f32,
+        keep: u32,
     ) -> Result<bool, Physics3DError> {
         let world = self.world3d_mut()?;
         body_found(
-            world.set_angular_velocity(entity_index, ax, ay, az),
+            world.set_angular_velocity_keeping(entity_index, [ax, ay, az], keep),
             entity_index,
         )
     }

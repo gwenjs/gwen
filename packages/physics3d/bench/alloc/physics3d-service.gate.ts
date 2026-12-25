@@ -26,13 +26,6 @@ const WARMUP_LOOPS = 10;
 const MAX_BYTES_PER_COMMAND = 16;
 
 /**
- * Highest accepted heap bytes per `setLinearVelocity` call with a vector that lacks an axis: the
- * service reads the current velocity, and wasm-bindgen copies it into a new `Float32Array`.
- * Measured the same way: 313.26 B per call. With the three axes the read is skipped (a command row).
- */
-const MAX_BYTES_PER_PARTIAL_VELOCITY = 329;
-
-/**
  * Highest accepted heap bytes per `getLinearVelocity` or `getAngularVelocity` call: the result
  * object and the `Float32Array` copy of wasm-bindgen. Measured: 409.26 B per call.
  */
@@ -63,8 +56,6 @@ type Id = Parameters<Physics3DAPI["hasBody"]>[0];
 const POSITION = { x: 1, y: 2, z: 3 };
 const ROTATION = { x: 0, y: 0, z: 0, w: 1 };
 const VECTOR = { x: 0.01, y: 0.01, z: 0.01 };
-/** A partial vector: the service reads the current velocity for the missing axes. */
-const PARTIAL = { x: 0.01 };
 /**
  * Vectors with one and two axes. A call that sees several shapes is where V8 boxes a number for
  * each axis it reads on a vector that lacks it.
@@ -168,11 +159,6 @@ const COMMANDS: readonly Row[] = [
 ];
 
 const READS: readonly Row[] = [
-  {
-    name: "setLinearVelocity with a partial vector",
-    limit: MAX_BYTES_PER_PARTIAL_VELOCITY,
-    call: (c) => c.physics.setLinearVelocity(c.dynamic, PARTIAL),
-  },
   {
     name: "getLinearVelocity",
     limit: MAX_BYTES_PER_GET_VELOCITY,

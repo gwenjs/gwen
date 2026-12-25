@@ -136,7 +136,7 @@ fn enabled_label(engine: &Engine, slot: u32) -> &'static str {
 }
 
 fn measured_speed(engine: &mut Engine, vx: f32) -> Result<f32, Physics3DError> {
-    engine.physics3d_set_linear_velocity(0, vx, 0.0, 0.0)?;
+    engine.physics3d_set_linear_velocity(0, vx, 0.0, 0.0, 0)?;
     engine.physics3d_step(DT)?;
     speed(engine, 0)
 }
@@ -203,7 +203,7 @@ fn cast_ray_nan_returns_invalid_query() -> Result<(), Physics3DError> {
 #[test]
 fn cast_ray_nan_leaves_the_body_unmoved() -> Result<(), Physics3DError> {
     let mut engine = with_body()?;
-    engine.physics3d_set_linear_velocity(0, 10.0, 0.0, 0.0)?;
+    engine.physics3d_set_linear_velocity(0, 10.0, 0.0, 0.0, 0)?;
     let before_x = position_x(&engine, 0)?;
     let before_y = position_y(&engine, 0)?;
     let result = cast_ray(&engine, [f32::NAN, 0.0, 0.0], [0.0, -1.0, 0.0], 100.0);
@@ -554,7 +554,7 @@ fn step_delta_one_is_accepted() -> Result<(), Physics3DError> {
 #[test]
 fn step_non_finite_delta_leaves_the_body_unmoved() -> Result<(), Physics3DError> {
     let mut engine = with_body()?;
-    engine.physics3d_set_linear_velocity(0, 10.0, 0.0, 0.0)?;
+    engine.physics3d_set_linear_velocity(0, 10.0, 0.0, 0.0, 0)?;
     let before_x = position_x(&engine, 0)?;
     let before_y = position_y(&engine, 0)?;
     let nan = engine.physics3d_step(f32::NAN);
@@ -591,7 +591,7 @@ fn velocity_above_the_clamp_is_clamped() -> Result<(), Physics3DError> {
 #[test]
 fn velocity_far_above_the_clamp_keeps_speed_and_direction() -> Result<(), Physics3DError> {
     let mut diagonal = with_body()?;
-    diagonal.physics3d_set_linear_velocity(0, 1.0e20, 1.0e20, 0.0)?;
+    diagonal.physics3d_set_linear_velocity(0, 1.0e20, 1.0e20, 0.0, 0)?;
     diagonal.physics3d_step(DT)?;
     let diagonal_velocity = diagonal.physics3d_get_linear_velocity(0)?;
     assert_eq!(diagonal_velocity.len(), 3, "velocity for slot 0");
@@ -603,7 +603,7 @@ fn velocity_far_above_the_clamp_keeps_speed_and_direction() -> Result<(), Physic
     assert_eq!(speed(&diagonal, 0)?, MAX_LINEAR_VELOCITY);
 
     let mut axis = with_body()?;
-    axis.physics3d_set_linear_velocity(0, 1.0e30, 0.0, 0.0)?;
+    axis.physics3d_set_linear_velocity(0, 1.0e30, 0.0, 0.0, 0)?;
     axis.physics3d_step(DT)?;
     let axis_velocity = axis.physics3d_get_linear_velocity(0)?;
     assert_eq!(axis_velocity.len(), 3, "velocity for slot 0");
@@ -617,7 +617,7 @@ fn velocity_far_above_the_clamp_keeps_speed_and_direction() -> Result<(), Physic
 #[test]
 fn clamp_does_not_disable_the_body() -> Result<(), Physics3DError> {
     let mut engine = with_body()?;
-    engine.physics3d_set_linear_velocity(0, 500.0, 0.0, 0.0)?;
+    engine.physics3d_set_linear_velocity(0, 500.0, 0.0, 0.0, 0)?;
     engine.physics3d_step(DT)?;
     assert_eq!(speed(&engine, 0)?, MAX_LINEAR_VELOCITY);
     assert_eq!(
@@ -741,7 +741,7 @@ fn step_after_restitution_1e9_stays_bounded_and_keeps_stepping() -> Result<(), P
 #[test]
 fn non_finite_velocity_disables_the_body() -> Result<(), Physics3DError> {
     let mut engine = with_body()?;
-    engine.physics3d_set_linear_velocity(0, f32::NAN, 0.0, 0.0)?;
+    engine.physics3d_set_linear_velocity(0, f32::NAN, 0.0, 0.0, 0)?;
     engine.physics3d_step(DT)?;
     assert_eq!(
         enabled_label(&engine, 0),
@@ -811,7 +811,7 @@ fn velocity_that_would_leave_the_world_disables_the_body() -> Result<(), Physics
         (0.5, 0.5, 0.5),
         0.0,
     )?;
-    engine.physics3d_set_linear_velocity(0, MAX_LINEAR_VELOCITY, 0.0, 0.0)?;
+    engine.physics3d_set_linear_velocity(0, MAX_LINEAR_VELOCITY, 0.0, 0.0, 0)?;
     engine.physics3d_step(DT)?;
     assert_eq!(
         enabled_label(&engine, 0),

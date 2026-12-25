@@ -11,7 +11,7 @@ const boxes = [-1, 1].map((x) => ({ a: 0.5, b: 0.5, c: 0.5, x }));
 
 /** The speed an impulse gives the body of `slot` from rest. */
 function speed({ wasm }: World, slot: number, impulse: number): number {
-  wasm.physics3d_set_linear_velocity(slot, 0, 0, 0);
+  wasm.physics3d_set_linear_velocity(slot, 0, 0, 0, 0);
   wasm.physics3d_apply_impulse(slot, impulse, 0, 0);
   return wasm.physics3d_get_linear_velocity(slot)[0] ?? Number.NaN;
 }

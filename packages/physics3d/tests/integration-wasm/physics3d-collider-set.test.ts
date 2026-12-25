@@ -67,7 +67,7 @@ describe("physics3d live collider setters", () => {
         const scene = await openRest({ ...at, body, ground });
         // Right after `openRest`: the ball is still asleep, or still awake, as `at` says.
         scene.wasm.physics3d_set_collider_material(scene.slot, 0, 0.5, to);
-        scene.wasm.physics3d_set_linear_velocity(scene.body, 0, -4, 0);
+        scene.wasm.physics3d_set_linear_velocity(scene.body, 0, -4, 0, 0);
         const rises = Array.from({ length: 10 }, () => {
           scene.step(1);
           return scene.vy();

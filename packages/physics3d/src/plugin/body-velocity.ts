@@ -127,28 +127,20 @@ export function createSetLinearVelocity(ctx: PluginContext): Physics3DAPI["setLi
     if (slot === undefined) return false;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
-      let cx = 0;
-      let cy = 0;
-      let cz = 0;
-      // The current velocity is read for an axis the caller leaves out only: the read copies it out of WASM into a new array.
-      if (velocity.x === undefined || velocity.y === undefined || velocity.z === undefined) {
-        let arr: Float32Array;
-        try {
-          arr = liveWasmBridge(ctx.wasmBridge).physics3d_get_linear_velocity(slot);
-        } catch (err: unknown) {
-          throw mapPhysics3DError(ctx, err, "physics3d_get_linear_velocity");
-        }
-        cx = arr[0] ?? 0;
-        cy = arr[1] ?? 0;
-        cz = arr[2] ?? 0;
-      }
+      let x = 0;
+      let y = 0;
+      let z = 0;
+      let keep = 0;
+      // `in` comes before each read: once the call has seen vectors of several shapes, V8 boxes a
+      // number for a plain read of an axis the vector lacks.
+      if ("x" in velocity && velocity.x !== undefined) x = velocity.x;
+      else keep |= 1;
+      if ("y" in velocity && velocity.y !== undefined) y = velocity.y;
+      else keep |= 2;
+      if ("z" in velocity && velocity.z !== undefined) z = velocity.z;
+      else keep |= 4;
       try {
-        return liveWasmBridge(ctx.wasmBridge).physics3d_set_linear_velocity(
-          slot,
-          velocity.x ?? cx,
-          velocity.y ?? cy,
-          velocity.z ?? cz,
-        );
+        return liveWasmBridge(ctx.wasmBridge).physics3d_set_linear_velocity(slot, x, y, z, keep);
       } catch (err: unknown) {
         throw mapPhysics3DError(ctx, err, "physics3d_set_linear_velocity");
       }
@@ -190,28 +182,20 @@ export function createSetAngularVelocity(ctx: PluginContext): Physics3DAPI["setA
     if (slot === undefined) return false;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
-      let cx = 0;
-      let cy = 0;
-      let cz = 0;
-      // The current velocity is read for an axis the caller leaves out only: the read copies it out of WASM into a new array.
-      if (velocity.x === undefined || velocity.y === undefined || velocity.z === undefined) {
-        let arr: Float32Array;
-        try {
-          arr = liveWasmBridge(ctx.wasmBridge).physics3d_get_angular_velocity(slot);
-        } catch (err: unknown) {
-          throw mapPhysics3DError(ctx, err, "physics3d_get_angular_velocity");
-        }
-        cx = arr[0] ?? 0;
-        cy = arr[1] ?? 0;
-        cz = arr[2] ?? 0;
-      }
+      let x = 0;
+      let y = 0;
+      let z = 0;
+      let keep = 0;
+      // `in` comes before each read: once the call has seen vectors of several shapes, V8 boxes a
+      // number for a plain read of an axis the vector lacks.
+      if ("x" in velocity && velocity.x !== undefined) x = velocity.x;
+      else keep |= 1;
+      if ("y" in velocity && velocity.y !== undefined) y = velocity.y;
+      else keep |= 2;
+      if ("z" in velocity && velocity.z !== undefined) z = velocity.z;
+      else keep |= 4;
       try {
-        return liveWasmBridge(ctx.wasmBridge).physics3d_set_angular_velocity(
-          slot,
-          velocity.x ?? cx,
-          velocity.y ?? cy,
-          velocity.z ?? cz,
-        );
+        return liveWasmBridge(ctx.wasmBridge).physics3d_set_angular_velocity(slot, x, y, z, keep);
       } catch (err: unknown) {
         throw mapPhysics3DError(ctx, err, "physics3d_set_angular_velocity");
       }

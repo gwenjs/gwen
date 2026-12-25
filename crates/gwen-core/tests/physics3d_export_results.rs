@@ -55,11 +55,11 @@ fn call_slot_exports(engine: &mut Engine, slot: u32) -> Outcomes {
         ),
         (
             "set_linear_velocity",
-            code(engine.physics3d_set_linear_velocity(slot, 1.0, 0.0, 0.0)),
+            code(engine.physics3d_set_linear_velocity(slot, 1.0, 0.0, 0.0, 0)),
         ),
         (
             "set_angular_velocity",
-            code(engine.physics3d_set_angular_velocity(slot, 1.0, 0.0, 0.0)),
+            code(engine.physics3d_set_angular_velocity(slot, 1.0, 0.0, 0.0, 0)),
         ),
         (
             "apply_impulse",
@@ -306,11 +306,11 @@ fn velocity_setters_return_true_and_the_getters_read_the_values() -> Result<(), 
     init(&mut engine);
     add(&mut engine, 1, 0.0, 1)?;
     assert_eq!(
-        engine.physics3d_set_linear_velocity(1, 3.0, 4.0, 5.0),
+        engine.physics3d_set_linear_velocity(1, 3.0, 4.0, 5.0, 0),
         Ok(true)
     );
     assert_eq!(
-        engine.physics3d_set_angular_velocity(1, 0.5, 0.0, -0.5),
+        engine.physics3d_set_angular_velocity(1, 0.5, 0.0, -0.5, 0),
         Ok(true)
     );
     assert_eq!(

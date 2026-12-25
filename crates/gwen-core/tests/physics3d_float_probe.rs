@@ -137,10 +137,10 @@ fn cases() -> Vec<Case> {
     let big = [("huge", 1e30), ("tiny", 1e-30)];
     for (n, x) in bad.into_iter().chain(big) {
         v.push(on_world(&format!("lin vel {n}"), move |e| {
-            e.physics3d_set_linear_velocity(1, x, x, x)
+            e.physics3d_set_linear_velocity(1, x, x, x, 0)
         }));
         v.push(on_world(&format!("ang vel {n}"), move |e| {
-            e.physics3d_set_angular_velocity(1, x, 0.0, x)
+            e.physics3d_set_angular_velocity(1, x, 0.0, x, 0)
         }));
         v.push(on_world(&format!("impulse {n}"), move |e| {
             e.physics3d_apply_impulse(1, x, 0.0, x)
@@ -785,7 +785,7 @@ fn push_blowups(v: &mut Vec<Case>) {
         "velocity 1e12 then step x120".to_string(),
         Box::new(|| {
             let Some(mut e) = world() else { return };
-            let _ = e.physics3d_set_linear_velocity(1, 0.0, 1.0e12, 0.0);
+            let _ = e.physics3d_set_linear_velocity(1, 0.0, 1.0e12, 0.0, 0);
             for _ in 0..120 {
                 let _ = e.physics3d_step(1.0 / 60.0);
             }
