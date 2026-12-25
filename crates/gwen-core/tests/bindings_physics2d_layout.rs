@@ -277,3 +277,15 @@ fn physics2d_holds_eight_mod_lines() {
         "bindings.rs declares `mod physics2d;` under the physics2d cfg"
     );
 }
+
+#[test]
+fn query_holds_the_ray_the_cast_and_the_overlap() {
+    assert_section(
+        "bindings/physics2d/query.rs",
+        &[
+            "physics_cast_ray",
+            "physics_cast_shape",
+            "physics_overlap_shape",
+        ],
+    );
+}
