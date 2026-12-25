@@ -70,15 +70,21 @@ afterEach(async () => {
 
 async function openWorld(): Promise<World> {
   const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
-  opened.push(handle);
-  await handle.engine.use(Physics3DPlugin({ gravity: ORIGIN, maxEntities: 64, layers: LAYERS }));
-  // The first `advance` starts the engine: do it now, so each later `advance(1)` is one step.
-  await handle.advance(1, DT);
-  const errors: string[] = [];
-  handle.engine.errors.on((event) => {
-    if (event.level === "error" || event.level === "fatal") errors.push(event.code);
-  });
-  return { handle, physics: handle.engine.inject("physics3d"), errors };
+  let installed = false;
+  try {
+    await handle.engine.use(Physics3DPlugin({ gravity: ORIGIN, maxEntities: 64, layers: LAYERS }));
+    // The first `advance` starts the engine: do it now, so each later `advance(1)` is one step.
+    await handle.advance(1, DT);
+    const errors: string[] = [];
+    handle.engine.errors.on((event) => {
+      if (event.level === "error" || event.level === "fatal") errors.push(event.code);
+    });
+    opened.push(handle);
+    installed = true;
+    return { handle, physics: handle.engine.inject("physics3d"), errors };
+  } finally {
+    if (!installed) await handle.dispose();
+  }
 }
 
 /** A static box of half-extent 0.5 centred on `(x, 0, 0)`, seen by the queries on return. */
