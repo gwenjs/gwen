@@ -138,7 +138,10 @@ function build(
   const { kind = "fixed", mass = 1, linearDamping = 0, angularDamping = 0 } = body ?? {};
   try {
     const handle: Physics3DBodyHandle = {
-      ...{ bodyId: ctx.nextBodyId++, entityId, kind, mass: Math.max(0.0001, mass) },
+      bodyId: ctx.nextBodyId++,
+      entityId,
+      kind,
+      mass: Math.max(0.0001, mass),
       linearDamping: Math.max(0, linearDamping),
       angularDamping: Math.max(0, angularDamping),
     };
