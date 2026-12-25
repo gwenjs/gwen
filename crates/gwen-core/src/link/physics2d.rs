@@ -27,8 +27,8 @@ pub struct Physics2DLink {
     /// Last 2D body read: `[x, y, rotation]` or `[vx, vy, _]`. Boxed once in
     /// [`Physics2DLink::new`], so its address is fixed for the life of the engine.
     pub(crate) read_scratch: Box<[f32; 3]>,
-    /// Hit of the last cast. Boxed once, like `read_scratch`.
-    query_words: Box<[u32; 7]>,
+    /// Answer of the last cast or overlap. Boxed once, like `read_scratch`.
+    query_words: Box<[u32; 17]>,
     /// The build buffer, at the length last reserved.
     body_words: Vec<u32>,
 }
@@ -41,7 +41,7 @@ impl Physics2DLink {
             pose_book: PoseBook::default(),
             path_buffer: Box::new([PathNode::default(); MAX_PATH_NODES]),
             read_scratch: Box::new([0.0; 3]),
-            query_words: Box::new([0; 7]),
+            query_words: Box::new([0; 17]),
             body_words: Vec::new(),
         }
     }

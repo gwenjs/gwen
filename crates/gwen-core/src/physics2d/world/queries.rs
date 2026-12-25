@@ -1,4 +1,9 @@
+use super::collider_shape::KindShape;
 use super::*;
+use rapier2d::parry::query::details::ShapeCastOptions;
+
+/// Set in the pseudo slot of a tilemap chunk: an overlap leaves it out.
+const CHUNK_SLOT_BIT: u32 = 1 << 31;
 
 impl PhysicsWorld {
     pub fn query_radius(
@@ -91,17 +96,86 @@ impl PhysicsWorld {
                 // The origin is not tested: rounding can put it just outside the shape.
                 normal = -normal;
             }
-            let (slot, id) = unpack_collider_user_data(collider.user_data);
-            Some([
-                slot,
-                id.unwrap_or(COLLIDER_ID_ABSENT),
-                distance.to_bits(),
-                normal.x.to_bits(),
-                normal.y.to_bits(),
-                point.x.to_bits(),
-                point.y.to_bits(),
-            ])
+            Some(hit_words(collider, distance, normal, point))
         }))
+    }
+
+    /// The closest hit of a moving shape, as the 7 words of `physics_cast_ray`; `None` on a miss.
+    #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
+    pub(crate) fn cast_shape(
+        &self,
+        kind: u32,
+        a: f32,
+        b: f32,
+        x: f32,
+        y: f32,
+        angle: f32,
+        dx: f32,
+        dy: f32,
+        max_dist: f32,
+        groups: u32,
+        ignore: u32,
+    ) -> Result<Option<[u32; 7]>, Physics2DError> {
+        let (shape, pose) = placed_shape(kind, a, b, x, y, angle)?;
+        let direction = unit_direction(dx, dy)?;
+        let options = ShapeCastOptions::with_max_time_of_impact(cast_reach(max_dist)?);
+        let start = (0.0, Vector::ZERO, Vector::new(x, y));
+        Ok(self.seen_by(groups, ignore, |pipeline| {
+            // What overlaps or touches at the start is a hit at 0: the cast alone misses some.
+            let inside = pipeline.intersect_shape(pose, shape.as_shape()).next();
+            let (collider, (distance, normal, point)) = match inside {
+                Some((_, collider)) => (collider, start),
+                None => {
+                    let (handle, hit) =
+                        pipeline.cast_shape(&pose, direction, shape.as_shape(), options)?;
+                    let distance = hit.time_of_impact;
+                    if distance > max_dist {
+                        return None;
+                    }
+                    let impact = if distance == 0.0 {
+                        start
+                    } else {
+                        (distance, hit.normal1, hit.witness1)
+                    };
+                    (self.collider_set.get(handle)?, impact)
+                }
+            };
+            Some(hit_words(collider, distance, normal, point))
+        }))
+    }
+
+    /// Writes the entities a shape overlaps or touches: their number in word 0, then their slots.
+    /// A refused value writes nothing.
+    #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
+    pub(crate) fn overlap_shape(
+        &self,
+        kind: u32,
+        a: f32,
+        b: f32,
+        x: f32,
+        y: f32,
+        angle: f32,
+        groups: u32,
+        ignore: u32,
+        words: &mut [u32; 17],
+    ) -> Result<(), Physics2DError> {
+        let (shape, pose) = placed_shape(kind, a, b, x, y, angle)?;
+        self.seen_by(groups, ignore, |pipeline| {
+            let mut count = 0;
+            for (_, collider) in pipeline.intersect_shape(pose, shape.as_shape()) {
+                let (slot, _) = unpack_collider_user_data(collider.user_data);
+                if slot & CHUNK_SLOT_BIT != 0 || words[1..=count].contains(&slot) {
+                    continue;
+                }
+                count += 1;
+                words[count] = slot;
+                if count == words.len() - 1 {
+                    break;
+                }
+            }
+            words[0] = count as u32;
+        });
+        Ok(())
     }
 
     /// Runs `query` on the colliders a cast sees: a membership bit in `groups`, enabled with its
@@ -201,6 +275,40 @@ impl PhysicsWorld {
         }
         Ok(())
     }
+}
+
+/// The 7 words of a hit on `collider`.
+fn hit_words(collider: &Collider, distance: f32, normal: Vector, point: Vector) -> [u32; 7] {
+    let (slot, id) = unpack_collider_user_data(collider.user_data);
+    [
+        slot,
+        id.unwrap_or(COLLIDER_ID_ABSENT),
+        distance.to_bits(),
+        normal.x.to_bits(),
+        normal.y.to_bits(),
+        point.x.to_bits(),
+        point.y.to_bits(),
+    ]
+}
+
+/// A query shape and its pose. The shape is checked first, then `x`, `y` and `angle`.
+fn placed_shape(
+    kind: u32,
+    a: f32,
+    b: f32,
+    x: f32,
+    y: f32,
+    angle: f32,
+) -> Result<(KindShape, Pose), Physics2DError> {
+    let shape = KindShape::new(kind, a, b)?;
+    PhysicsWorld::reject_point_query(x, y)?;
+    if !angle.is_finite() {
+        return Err(Physics2DError::InvalidQuery {
+            field: "angle",
+            value: angle,
+        });
+    }
+    Ok((shape, Pose::new(Vector::new(x, y), angle)))
 }
 
 /// Refuses `max_dist`, then answers how far Rapier looks: past it, because its bound is
