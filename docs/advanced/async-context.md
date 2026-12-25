@@ -30,6 +30,8 @@ The context is there in each part of the handler, not while it waits. A part run
 
 `for await` works like `await`: its body and the code after the loop have the context, and it is not there while the loop waits.
 
+`await using` works too: the code after the block has the context. A release has none, from its first line, so read what it needs before.
+
 ```ts
 // vite.config.ts — a hand-written config gets the transform through gwenVitePlugin()
 import { defineConfig } from 'vite'

@@ -1,6 +1,6 @@
 /**
- * `gwen:async-context` wraps the body, each `await` and each `for await` of an inline async
- * handler passed to `onEnter`, `onExit`, `onPreload`, or `withAsyncContext`.
+ * `gwen:async-context` wraps the body, each `await`, `for await` and `await using` of an inline
+ * async handler passed to `onEnter`, `onExit`, `onPreload`, or `withAsyncContext`.
  * The callee is the import binding from `ctx.resolveCallee`.
  * A nested `await` in an await argument raises `VITE:TRANSFORM_UNSUPPORTED`.
  */
@@ -10,9 +10,12 @@ import type {
   AwaitExpression,
   CallExpression,
   ForOfStatement,
+  ForStatement,
   Function,
   Node,
   Program,
+  VariableDeclaration,
+  VariableDeclarator,
 } from "oxc-parser";
 import { walk, type WalkerThisContextEnter } from "../oxc/index.js";
 import { ViteErrorCodes } from "../errors.generated.js";
@@ -25,6 +28,8 @@ const CLOSE = " } finally { __leave(); }";
 const LOOP_OPEN = "try { ";
 const LOOP_CLOSE = " } finally { __resume(); }";
 const RESUME = "__resume();";
+// Released first, it ends the part. The key is the one a lowered `await using` reads.
+const LEAVE = '{ [Symbol.asyncDispose ?? Symbol.for("Symbol.asyncDispose")]: __leave }';
 const BOOTSTRAP = "@gwenjs/core/bootstrap";
 const HELPER_IMPORT = `import { asyncContext as __asyncContext } from "${BOOTSTRAP}";\n`;
 const EACH_IMPORT = `import { asyncEach as __each } from "${BOOTSTRAP}";\n`;
@@ -59,11 +64,13 @@ function isFunctionOrClass(node: Node): boolean {
   );
 }
 
+function isNamed(node: Node, name: string): boolean {
+  return node.type === "Identifier" && node.name === name;
+}
+
 /** Whether `node` is a call of the helper `name`: this transform already wrote there. */
 function isCallOf(node: Node, name: string): boolean {
-  return (
-    node.type === "CallExpression" && node.callee.type === "Identifier" && node.callee.name === name
-  );
+  return node.type === "CallExpression" && isNamed(node.callee, name);
 }
 
 function pushAwait(edits: TransformEdit[], node: AwaitExpression): void {
@@ -97,10 +104,40 @@ function pushBinding(
   edits.push({ kind: "insert", at: body.end, text: `${CLOSE} }` });
 }
 
-function openLoop(edits: TransformEdit[], loop: ForOfStatement, at: number): void {
-  const { right, body } = loop;
+/**
+ * The resource this transform writes: its presence says it already wrote there. A resource of the
+ * user may be named the same way, so the `__leave` it holds is what tells.
+ */
+function isLeave({ id, init }: VariableDeclarator): boolean {
+  if (id.type !== "Identifier" || !id.name.startsWith("__end")) return false;
+  if (init?.type !== "ObjectExpression") return false;
+  return init.properties.some((held) => held.type === "Property" && isNamed(held.value, "__leave"));
+}
+
+/** An `await using` this transform has not written in yet. */
+function isUsing(node: Node | null): node is VariableDeclaration {
+  if (node?.type !== "VariableDeclaration" || node.kind !== "await using") return false;
+  return !node.declarations.some(isLeave);
+}
+
+type Loop = ForOfStatement | ForStatement;
+
+function openLoop(edits: TransformEdit[], loop: Loop, at: number, leave: () => string): void {
   edits.push({ kind: "insert", at, text: LOOP_OPEN });
-  edits.push({ kind: "insert", at: right.start, text: "__each(" });
+  // A `for (;;)` keeps the context through its turns: only its end releases.
+  if (loop.type === "ForStatement") return;
+  const { left, right, body } = loop;
+  if (loop.await) edits.push({ kind: "insert", at: right.start, text: "__each(" });
+  if (isUsing(left)) {
+    // Bound in the body, it is released inside the turn: the next pull, or close, has the context.
+    for (const { id } of left.declarations) {
+      if (id.type !== "Identifier") continue;
+      const turn = `{ ${RESUME} try { await using ${id.name} = __item, ${leave()}; `;
+      edits.push({ kind: "overwrite", start: left.start, end: left.end, text: "const __item" });
+      edits.push({ kind: "insert", at: body.start, text: turn });
+    }
+    return;
+  }
   if (body.type === "BlockStatement") {
     edits.push({ kind: "insert", at: body.start + 1, text: ` ${RESUME}` });
     return;
@@ -108,27 +145,34 @@ function openLoop(edits: TransformEdit[], loop: ForOfStatement, at: number): voi
   edits.push({ kind: "insert", at: body.start, text: `{ ${RESUME} ` });
 }
 
-function closeLoop(edits: TransformEdit[], { right, body, end }: ForOfStatement): void {
-  edits.push({ kind: "insert", at: right.end, text: ", __leave)" });
-  if (body.type !== "BlockStatement") edits.push({ kind: "insert", at: body.end, text: " }" });
-  edits.push({ kind: "insert", at: end, text: LOOP_CLOSE });
+function closeLoop(edits: TransformEdit[], loop: Loop): void {
+  if (loop.type === "ForOfStatement") {
+    const { left, right, body } = loop;
+    if (loop.await) edits.push({ kind: "insert", at: right.end, text: ", __leave)" });
+    const turn = isUsing(left) ? `${LOOP_CLOSE} }` : body.type !== "BlockStatement" && " }";
+    if (turn) edits.push({ kind: "insert", at: body.end, text: turn });
+  }
+  edits.push({ kind: "insert", at: loop.end, text: LOOP_CLOSE });
 }
 
-/** The `for await` that `node` is or labels, unless the build already wrote it. */
-function loopOf(node: Node): ForOfStatement | undefined {
+/** The loop that `node` is or labels, when the context must come back in it or after it. */
+function loopOf(node: Node): Loop | undefined {
   if (node.type === "LabeledStatement") return loopOf(node.body);
-  if (node.type !== "ForOfStatement" || !node.await) return undefined;
-  return isCallOf(node.right, "__each") ? undefined : node;
+  if (node.type === "ForStatement") return isUsing(node.init) ? node : undefined;
+  if (node.type !== "ForOfStatement") return undefined;
+  if (node.await) return isCallOf(node.right, "__each") ? undefined : node;
+  return isUsing(node.left) ? node : undefined;
 }
 
+/** `loops` counts the `for await`, which need `__each`. `awaits` counts all the rest. */
 interface Rewritten {
   readonly awaits: number;
   readonly loops: number;
 }
 
 /**
- * Edits at one offset keep the order they are pushed in: a loop opens on `enter` and closes on
- * `leave`, so the texts of what it holds stay inside its own.
+ * Edits at one offset keep the order they are pushed in: a loop or a block opens on `enter` and
+ * closes on `leave`, so the texts of what it holds stay inside its own.
  */
 function collect(
   handler: ArrowFunctionExpression | Function,
@@ -137,7 +181,13 @@ function collect(
 ): Rewritten {
   const loops = new Set<Node>();
   let awaits = 0;
+  let forAwaits = 0;
   let awaitDepth = 0;
+  let ends = 0;
+  const leave = (): string => `__end${(ends += 1)} = ${LEAVE}`;
+  // The body of the handler needs no `try`: the handler ends where it does.
+  const isUsingBlock = (node: Node): boolean =>
+    node.type === "BlockStatement" && node !== handler.body && node.body.some(isUsing);
   walk(handler, {
     enter(this: WalkerThisContextEnter, node) {
       if (node !== handler && isFunctionOrClass(node)) {
@@ -147,9 +197,12 @@ function collect(
       // The outermost label comes first: the `try` goes before it, so the labels stay on the loop.
       const loop = loopOf(node);
       if (loop !== undefined && !loops.has(loop)) {
-        openLoop(edits, loop, node.start);
+        openLoop(edits, loop, node.start, leave);
         loops.add(loop);
+        if (loop.type === "ForOfStatement" && loop.await) forAwaits += 1;
+        else awaits += 1;
       }
+      if (isUsingBlock(node)) edits.push({ kind: "insert", at: node.start + 1, text: " try {" });
       if (node.type !== "AwaitExpression") return;
       if (awaitDepth > 0) {
         ctx.raise(ViteErrorCodes.TRANSFORM_UNSUPPORTED, node, NESTED_WHAT, NESTED_HINT);
@@ -160,11 +213,18 @@ function collect(
       awaits += 1;
     },
     leave(node) {
-      if (node.type === "ForOfStatement" && loops.has(node)) closeLoop(edits, node);
+      // A leave after each resource: a later initializer that throws still leaves the others.
+      for (const { init, end } of isUsing(node) ? node.declarations : []) {
+        if (init !== null) edits.push({ kind: "insert", at: end, text: `, ${leave()}` });
+      }
+      if (isUsingBlock(node)) edits.push({ kind: "insert", at: node.end - 1, text: LOOP_CLOSE });
+      if ((node.type === "ForOfStatement" || node.type === "ForStatement") && loops.has(node)) {
+        closeLoop(edits, node);
+      }
       if (node.type === "AwaitExpression") awaitDepth -= 1;
     },
   });
-  return { awaits, loops: loops.size };
+  return { awaits: awaits + ends, loops: forAwaits };
 }
 
 function instrument(
