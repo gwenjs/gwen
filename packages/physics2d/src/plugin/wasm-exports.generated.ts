@@ -337,10 +337,10 @@ export interface Physics2DWasmBridge {
     y: number,
   ): number;
   /**
-   * Moves the kinematic body of `slot` as a character. Query words 0 to 5: `dx`, `dy`, `dt`,
-   * `slope_limit`, `step_height`, `snap`. Answers 6 words: grounded, ground slot, then the bits
-   * of the ground normal and of the real move. Errors: `WorldNotInitialized`, `BodyNotFound`,
-   * `InvalidQuery`, `ColliderNotFound` (no solid collider).
+   * Moves the kinematic body of `slot` as a character. Query words 0 to 6: `dx`, `dy`, `dt`,
+   * `slope_limit`, `step_height`, `snap`, `was_grounded` (word 0 of the last answer). Answers
+   * 6 words: grounded, ground slot, then the bits of the ground normal and of the real move.
+   * Errors: `WorldNotInitialized`, `BodyNotFound`, `InvalidQuery`, `ColliderNotFound`.
    */
   physics_move_character(slot: number): number;
   /**
