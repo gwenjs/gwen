@@ -552,11 +552,12 @@ describe("convex and compound on the actor body", () => {
     for (const body of [useStaticBody, undefined]) {
       const world = await openActorWorld();
       let pair: ReturnType<typeof useCompoundCollider> | undefined;
+      let solid: BodyCollider | undefined;
       const outcome = await outcomeOf(
         world.spawn(() => {
           pair = blocks(0, 4);
           body?.();
-          hull(8);
+          solid = hull(8);
           useBoxCollider({ w: 1, h: 1, offsetX: 12 });
         }),
       );
@@ -564,6 +565,8 @@ describe("convex and compound on the actor body", () => {
       pair?.remove();
       const heights = await drop(world, [[0], [4], [8], [12]]);
       expect(held(heights)).toEqual([false, false, true, true]);
+      solid?.remove();
+      expect(held(await drop(world, [[8]]))).toEqual([false]);
       await world.close();
     }
   });
