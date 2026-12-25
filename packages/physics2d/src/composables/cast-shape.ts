@@ -4,6 +4,14 @@
 import type { CastShapeOpts, Physics2DAPI, RaycastResult } from "../types/index";
 import { cast, DEFAULT_METRES, emptyResult, seamOf } from "./cast-ray";
 
+/** The `kind` codes of `physics_set_collider_shape`. */
+const BOX = 0;
+const BALL = 1;
+const CAPSULE = 2;
+
+/** The kind, the half sizes and the angle of the cast in hand, as `cast` reads them. */
+const shapeArgs = /* @__PURE__ */ new Float64Array(4);
+
 /**
  * Moves a shape along a direction in the world of the last physics step, and gives its closest
  * hit. Sensors are hit too: leave them out with `groups`. A shape that overlaps or touches a
@@ -31,16 +39,25 @@ export function castShape(
   out: RaycastResult = emptyResult(),
 ): RaycastResult {
   const seam = seamOf(physics);
-  return cast(
-    seam,
-    options.origin,
-    options.direction,
-    options.maxDist ?? DEFAULT_METRES * seam.cfg.pixelsPerMeter,
-    seam.maskOf(options.groups, "groups"),
-    options.ignore,
-    true,
-    out,
-    options.shape,
-    options.angle,
-  );
+  const { origin, direction, ignore } = options;
+  const maxDist = options.maxDist ?? DEFAULT_METRES * seam.cfg.pixelsPerMeter;
+  const groups = seam.maskOf(options.groups, "groups");
+  shapeArgs[3] = options.angle ?? 0;
+  // Keep `options.shape` in each branch: through one variable, V8 reads `w` with the layouts of
+  // every shape the `type` test saw, and boxes the number.
+  if (options.shape.type === "box") {
+    shapeArgs[0] = BOX;
+    shapeArgs[1] = options.shape.w / 2;
+    shapeArgs[2] = options.shape.h / 2;
+  } else if (options.shape.type === "sphere") {
+    shapeArgs[0] = BALL;
+    shapeArgs[1] = options.shape.radius;
+    shapeArgs[2] = 0;
+  } else {
+    shapeArgs[0] = CAPSULE;
+    shapeArgs[1] = options.shape.radius;
+    // As `useCapsuleCollider`: `height` is the total one, and a low capsule is a ball.
+    shapeArgs[2] = Math.max(0, options.shape.height / 2 - options.shape.radius);
+  }
+  return cast(seam, origin, direction, maxDist, groups, ignore, true, out, shapeArgs);
 }
