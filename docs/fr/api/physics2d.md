@@ -668,6 +668,52 @@ export function look(x: number, y: number): void {
 }
 ```
 
+### castRay(physics, options, out?) {#cast-ray}
+
+L'impact le plus proche d'un rayon. À appeler quand la réponse est voulue tout de suite. C'est une fonction, pas une méthode du service : un jeu qui ne lance aucun rayon ne l'embarque pas.
+
+```ts check
+import { castRay, usePhysics2D } from "@gwenjs/physics2d";
+
+export function lineOfSight(x: number, y: number): boolean {
+  const physics = usePhysics2D();
+  const hit = castRay(physics, {
+    origin: { x, y },
+    direction: { x: 1, y: 0 },
+    maxDist: 500,
+    groups: ["wall"],
+  });
+  return !hit.hit;
+}
+```
+
+| Option | Type | Défaut | Description |
+|---|---|---|---|
+| `origin` | `Vec2` | requis | Départ du rayon, en unités monde. |
+| `direction` | `Vec2` | requis | Direction du rayon. Elle n'a pas à être unitaire. |
+| `maxDist` | `number` | `100 * pixelsPerMeter` | Distance la plus longue, en unités monde. |
+| `groups` | masque, nom ou liste | toutes les couches | Les couches que le rayon voit. |
+| `ignore` | `EntityId` | aucun | Une entité dont le corps est traversé. Une entité morte, ou sans corps, n'écarte rien. |
+| `solid` | `boolean` | `true` | `true` : un rayon parti de l'intérieur d'une forme la touche à la distance 0. `false` : il touche la face opposée. |
+
+**Réponse :**
+
+| Champ | Type | Description |
+|---|---|---|
+| `hit` | `boolean` | `true` quand le rayon a touché un collider. |
+| `entity` | `EntityId \| undefined` | L'entité touchée. `undefined` sans impact, sur un chunk de tilemap, qui n'est pas une entité, et sur un corps ajouté depuis le dernier pas. |
+| `colliderId` | `number \| undefined` | Le `colliderId` du collider touché, `undefined` s'il n'en a pas. |
+| `distance` | `number` | Distance depuis l'origine, en unités monde. |
+| `normal` | `Vec2` | Normale sortante de la surface touchée. |
+| `point` | `Vec2` | Le point touché, en unités monde. |
+
+- Sans impact : `hit: false`, les deux identifiants `undefined`, une distance de 0 et des vecteurs à 0. Jamais `null`, jamais d'erreur.
+- Un capteur est touché comme tout collider. `groups` permet d'écarter les capteurs.
+- Le rayon voit le monde du dernier pas de physique.
+- Un rayon parti de l'intérieur d'une forme solide touche à la distance 0, avec une normale de `(0, 0)`.
+- Avec `out`, l'appel remplit et rend cet objet, `normal` et `point` compris, et n'en crée aucun.
+- Une origine, une direction ou un `maxDist` invalide lève [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query). Un nom de couche inconnu lève [`PHYSICS2D:UNKNOWN_LAYER`](/fr/api/errors#physics2d-unknown-layer).
+
 ### findPath(from, to, opts?) {#find-path}
 
 **Signature :**

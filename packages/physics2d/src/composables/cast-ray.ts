@@ -1,0 +1,140 @@
+/**
+ * @file castRay() — the 2D ray cast.
+ */
+import { ownerOf, ownsBody } from "@gwenjs/physics-core";
+import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
+import type { Vec2 } from "@gwenjs/math";
+
+import { Physics2DErrorCodes } from "../errors";
+import { bodySeams, type BodySeam } from "../internal/body-owner.js";
+import { failExport } from "../plugin/wasm-errors";
+import type { CastRayOpts, Physics2DAPI, RaycastResult } from "../types/index";
+
+/** `u32::MAX`: no collider id in the answer, no entity to ignore in the query. */
+const NONE = 0xffff_ffff;
+const DEFAULT_METRES = 100;
+
+/** The view on the answer, one per engine. A view reads no element as `undefined`: no boxing. */
+const views = /* @__PURE__ */ new WeakMap<BodySeam, DataView>();
+
+/** Made again when the linear memory of the engine grows. */
+function viewOf(seam: BodySeam, memory: WebAssembly.Memory): DataView {
+  const held = views.get(seam);
+  if (held !== undefined && held.buffer === memory.buffer) return held;
+  const made = new DataView(memory.buffer);
+  views.set(seam, made);
+  return made;
+}
+
+function seamOf(physics: Physics2DAPI): BodySeam {
+  const seam = bodySeams.get(physics);
+  if (seam === undefined) {
+    throw new GwenError(Physics2DErrorCodes.NOT_INITIALIZED, "no physics2d plugin made it.");
+  }
+  return seam;
+}
+
+function emptyResult(): RaycastResult {
+  return {
+    hit: false,
+    entity: undefined,
+    colliderId: undefined,
+    distance: 0,
+    normal: { x: 0, y: 0 },
+    point: { x: 0, y: 0 },
+  };
+}
+
+function miss(out: RaycastResult): RaycastResult {
+  out.hit = false;
+  out.entity = undefined;
+  out.colliderId = undefined;
+  out.distance = 0;
+  out.normal.x = 0;
+  out.normal.y = 0;
+  out.point.x = 0;
+  out.point.y = 0;
+  return out;
+}
+
+/** One ray in the world of the last step, written into `out`. Allocates nothing. */
+function cast(
+  seam: BodySeam,
+  origin: Vec2,
+  direction: Vec2,
+  maxDist: number,
+  groups: number,
+  ignore: EntityId | undefined,
+  solid: boolean,
+  out: RaycastResult,
+): RaycastResult {
+  const skipped = ignore !== undefined && ownsBody(seam.st, ignore) ? entityIndex(ignore) : NONE;
+  const pb = seam.surface.exports;
+  let address: number;
+  try {
+    address = pb.physics_cast_ray(
+      origin.x,
+      origin.y,
+      direction.x,
+      direction.y,
+      maxDist,
+      groups,
+      skipped,
+      solid,
+    );
+  } catch (err) {
+    return failExport(seam.st, "physics_cast_ray", err);
+  }
+  const memory = seam.surface.memory;
+  if (address === 0 || memory === null) return miss(out);
+  // Read after the call, which may grow the memory. Seven words: slot, collider id, distance,
+  // normal, point.
+  const view = viewOf(seam, memory);
+  const at = address >>> 0;
+  const collider = view.getUint32(at + 4, true);
+  out.hit = true;
+  out.entity = ownerOf(seam.st, view.getUint32(at, true));
+  out.colliderId = collider === NONE ? undefined : collider;
+  out.distance = view.getFloat32(at + 8, true);
+  out.normal.x = view.getFloat32(at + 12, true);
+  out.normal.y = view.getFloat32(at + 16, true);
+  out.point.x = view.getFloat32(at + 20, true);
+  out.point.y = view.getFloat32(at + 24, true);
+  return out;
+}
+
+/**
+ * Casts one ray in the world of the last physics step, and gives its closest hit. Sensors are
+ * hit too: leave them out with `groups`.
+ *
+ * @param physics - The service of `usePhysics2D()`.
+ * @param options - Origin, direction, distance, layers, ignored entity and `solid`.
+ * @param out - Filled and returned when given: the call then allocates nothing.
+ * @returns The answer. On a miss `hit` is `false` and every other field is reset.
+ * @throws {GwenError} `PHYSICS2D:INVALID_QUERY` for a bad origin, direction or `maxDist`.
+ * @throws {GwenError} `PHYSICS2D:UNKNOWN_LAYER` for a layer name the plugin does not declare.
+ *
+ * @example
+ * ```typescript
+ * const physics = usePhysics2D()
+ * const hit = castRay(physics, { origin: { x: 0, y: 0 }, direction: { x: 1, y: 0 }, maxDist: 500 })
+ * if (hit.hit) console.log(hit.entity, hit.distance)
+ * ```
+ */
+export function castRay(
+  physics: Physics2DAPI,
+  options: CastRayOpts,
+  out: RaycastResult = emptyResult(),
+): RaycastResult {
+  const seam = seamOf(physics);
+  return cast(
+    seam,
+    options.origin,
+    options.direction,
+    options.maxDist ?? DEFAULT_METRES * seam.cfg.pixelsPerMeter,
+    seam.maskOf(options.groups, "groups"),
+    options.ignore,
+    options.solid ?? true,
+    out,
+  );
+}

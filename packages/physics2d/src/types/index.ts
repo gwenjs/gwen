@@ -8,3 +8,4 @@ export * from "./events";
 export * from "./materials";
 export * from "./tilemap";
 export * from "./api";
+export * from "./queries";

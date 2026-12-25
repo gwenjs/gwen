@@ -668,6 +668,52 @@ export function look(x: number, y: number): void {
 }
 ```
 
+### castRay(physics, options, out?) {#cast-ray}
+
+The closest hit of one ray. Call it when you need an answer now. It is a function, not a method of the service: a game that casts no ray does not ship it.
+
+```ts check
+import { castRay, usePhysics2D } from "@gwenjs/physics2d";
+
+export function lineOfSight(x: number, y: number): boolean {
+  const physics = usePhysics2D();
+  const hit = castRay(physics, {
+    origin: { x, y },
+    direction: { x: 1, y: 0 },
+    maxDist: 500,
+    groups: ["wall"],
+  });
+  return !hit.hit;
+}
+```
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `origin` | `Vec2` | required | Start of the ray, in world units. |
+| `direction` | `Vec2` | required | Direction of the ray. It does not have to be a unit vector. |
+| `maxDist` | `number` | `100 * pixelsPerMeter` | Longest distance, in world units. |
+| `groups` | mask, name or list | every layer | The layers the ray sees. |
+| `ignore` | `EntityId` | none | An entity whose body the ray passes through. A dead entity, or one with no body, skips nothing. |
+| `solid` | `boolean` | `true` | `true`: a ray that starts inside a shape hits it at distance 0. `false`: it hits the far side. |
+
+**Answer:**
+
+| Field | Type | Description |
+|---|---|---|
+| `hit` | `boolean` | `true` when the ray hit a collider. |
+| `entity` | `EntityId \| undefined` | The entity hit. `undefined` on a miss, on a tilemap chunk, which is no entity, and on a body added since the last step. |
+| `colliderId` | `number \| undefined` | The `colliderId` of the collider hit, `undefined` when it has none. |
+| `distance` | `number` | Distance from the origin, in world units. |
+| `normal` | `Vec2` | Outward normal of the surface hit. |
+| `point` | `Vec2` | The point hit, in world units. |
+
+- A miss gives `hit: false`, both ids `undefined`, a distance of 0 and vectors of 0. It is never `null` and never an error.
+- A sensor is hit like any collider. Leave sensors out with `groups`.
+- The ray sees the world of the last physics step.
+- A ray that starts inside a solid shape hits at distance 0, with a normal of `(0, 0)`.
+- With `out`, the call fills and returns that object, `normal` and `point` included, and makes no new one.
+- A bad origin, direction or `maxDist` throws [`PHYSICS2D:INVALID_QUERY`](/api/errors#physics2d-invalid-query). An unknown layer name throws [`PHYSICS2D:UNKNOWN_LAYER`](/api/errors#physics2d-unknown-layer).
+
 ### findPath(from, to, opts?) {#find-path}
 
 **Signature:**
