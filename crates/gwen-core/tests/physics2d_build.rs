@@ -1817,6 +1817,52 @@ fn polyline_joints_keep_speed() -> Outcome {
 
 #[test]
 #[cfg_attr(miri, ignore = "frames of Rapier alone, too long for the Miri job")]
+fn polyline_rounded_slopes_keep_speed() -> Outcome {
+    let mut bad = Vec::new();
+    // The slope in degrees and the space of the points. `f32` rounds them off the straight line.
+    for (degrees, every) in [
+        (30.0_f32, 0.3_f32),
+        (30.0, 0.1),
+        (133.0, 0.3),
+        (133.0, 0.1),
+        (90.0, 0.3),
+    ] {
+        let turn = degrees.to_radians();
+        let (sin, cos) = turn.sin_cos();
+        let line: Points = (-100..=200)
+            .map(|i| i as f32 * every)
+            .map(|at| (at * cos, at * sin))
+            .collect();
+        for height in 0..10 {
+            // Thrown along the line, and a little onto it.
+            let movers = every_mover(|shape, speed| {
+                let up = MOVERS[shape].3 + 0.001 + height as f32 * 0.02;
+                let (vx, vy) = (speed * cos + 0.5 * sin, speed * sin - 0.5 * cos);
+                (shape, -up * sin, up * cos, vx, vy)
+            });
+            let mut course = course(0.0, &line, 0, false, &movers)?;
+            for (&slot, &(_, x, y, ..)) in course.movers.iter().zip(&movers) {
+                let world = course.rig.world()?;
+                assert_eq!(world.set_body_pose(slot, x, y, turn), true);
+            }
+            course.rig.step(90)?;
+            for (&(shape, ..), (speed, [.., vx, vy])) in movers
+                .iter()
+                .zip(SPEEDS.into_iter().cycle().zip(course.states()?))
+            {
+                let along = vx * cos + vy * sin;
+                if along < 0.99 * speed {
+                    bad.push((degrees, every, height, shape, speed, along));
+                }
+            }
+        }
+    }
+    assert_eq!(bad.first(), None, "{} of 600", bad.len());
+    Ok(())
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "frames of Rapier alone, too long for the Miri job")]
 fn polyline_arch_and_bowl() -> Outcome {
     let energy = |s: [f32; 5]| (s[3] * s[3] + s[4] * s[4]) / 2.0 + 9.81 * s[1];
     // The bend of `y = bend * x * x / 1000`, and where the ball starts.
