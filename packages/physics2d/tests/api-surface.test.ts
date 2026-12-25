@@ -17,8 +17,11 @@ describe("API surface (RFC-V2-013)", () => {
     }
   });
 
-  /** The names the module registers as auto-imports. */
-  async function autoImports(): Promise<string[]> {
+  it("exports the ray functions", () => {
+    expect(Object.keys(physics2d)).toContain("castRay");
+  });
+
+  it("the shape composable is gone", async () => {
     const imported: string[] = [];
     const kit: GwenKit = {
       addPlugin() {},
@@ -30,20 +33,6 @@ describe("API surface (RFC-V2-013)", () => {
       options: {},
     };
     await physicsModule.setup({}, kit);
-    return imported;
-  }
-
-  it("exports the ray functions", async () => {
-    const exported = Object.keys(physics2d).filter(
-      (name) => name === "castRay" || name === "useRaycast",
-    );
-    expect(exported.sort()).toEqual(["castRay", "useRaycast"]);
-    // `castRay` takes the service: only the composable is auto-imported.
-    expect(await autoImports()).toContain("useRaycast");
-  });
-
-  it("the shape composable is gone", async () => {
-    const imported = await autoImports();
     expect(imported).toContain("useStaticBody");
     // The snapshot lists the types too, and `public-api-types.mjs` holds it to the built ones.
     const snapshot = readFileSync(new URL("../public-api.snap.json", import.meta.url), "utf8");

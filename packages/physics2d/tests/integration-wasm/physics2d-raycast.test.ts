@@ -1,5 +1,5 @@
 /**
- * `castRay` and `useRaycast` through the public entry `@gwenjs/physics2d`. Real WASM, 60 Hz, no
+ * `castRay` through the public entry `@gwenjs/physics2d`. Real WASM, 60 Hz, no
  * gravity, one world unit per metre unless a case says otherwise. `vitest.wasm.config.ts` runs
  * each case twice: `__GWEN_DEV__` true, then false.
  */
@@ -28,10 +28,9 @@ afterEach(async () => {
   for (const handle of opened.splice(0)) await handle.dispose();
 });
 
-/** Read through the namespace: without the functions a case fails here, not on the import. */
+/** Read through the namespace: without the function a case fails here, not on the import. */
 function rays() {
-  const found = { castRay: typeof physics2d.castRay, useRaycast: typeof physics2d.useRaycast };
-  expect(found).toEqual({ castRay: "function", useRaycast: "function" });
+  expect(typeof physics2d.castRay).toBe("function");
   return physics2d;
 }
 
@@ -48,8 +47,6 @@ async function openWorld(config: physics2d.Physics2DConfig = {}) {
       ...config,
     }),
   );
-  const errors: string[] = [];
-  engine.hooks.hook("engine:error", (error) => void errors.push(error.code));
   const physics = engine.inject("physics2d");
   /** A fixed box of half extents (hw, hh). */
   const box = (
@@ -65,14 +62,14 @@ async function openWorld(config: physics2d.Physics2DConfig = {}) {
     return id;
   };
   const step = (frames = 1) => handle.advance(frames, STEP);
-  return { handle, engine, physics, box, step, errors };
+  return { handle, engine, physics, box, step };
 }
 
 /** To 3 decimals, with no negative zero: the answer is `f32`. */
 const round = (value: number) => Math.round(value * 1000) / 1000 + 0;
 
 /** The whole answer, copied. */
-function read(ray: physics2d.RaycastHandle) {
+function read(ray: physics2d.RaycastResult) {
   return {
     hit: ray.hit,
     entity: ray.entity,
@@ -114,21 +111,15 @@ function codeOf(run: () => unknown): unknown {
 
 describe("physics2d ray cast (real wasm)", () => {
   it("a wall between actors", async () => {
-    const { castRay, useRaycast } = rays();
+    const { castRay } = rays();
     const world = await openWorld();
     const { engine, physics, step } = world;
-    const handles: physics2d.UseRaycastHandle[] = [];
     const Runner = defineActor(
       "ray-runner",
       definePrefab([{ def: Marker, defaults: { v: 0 } }]),
       (at: { x: number; y: number }) => {
         physics2d.useKinematicBody({ initialPosition: at });
         physics2d.useBoxCollider({ w: 1, h: 1 });
-        if (at.x === 0) {
-          handles.push(
-            useRaycast({ direction: RIGHT, maxDist: 20, ignore: useEntityId("useRaycast") }),
-          );
-        }
       },
     );
     await engine.use(Runner._plugin);
@@ -142,7 +133,6 @@ describe("physics2d ray cast (real wasm)", () => {
     const options = { origin: ORIGIN, direction: { x: 20, y: 0 }, maxDist: 20, ignore: from };
     const out = castRay(physics, options);
     expect(read(out)).toEqual(expected);
-    expect(handles.map(read)).toEqual([expected]);
 
     const { normal, point } = out;
     const down = { origin: ORIGIN, direction: { x: 0, y: 1 }, maxDist: 20, ignore: from };
@@ -154,9 +144,9 @@ describe("physics2d ray cast (real wasm)", () => {
   });
 
   it("groups leaves out a wall", async () => {
-    const { castRay, useRaycast } = rays();
+    const { castRay } = rays();
     const world = await openWorld();
-    const { engine, physics, step } = world;
+    const { physics, step } = world;
     const near = world.box(10, 0, 1, 1, { layer: "wall", colliderId: 1 });
     const far = world.box(20, 0, 1, 1, { layer: "ground", colliderId: 2 });
     const cases: ReadonlyArray<readonly [number | string | string[] | undefined, EntityId]> = [
@@ -166,29 +156,20 @@ describe("physics2d ray cast (real wasm)", () => {
       [1, far],
       [["ground", "wall"], near],
     ];
-    const handles = cases.map(([groups]) =>
-      engine.run(() => useRaycast({ direction: RIGHT, groups })),
-    );
     await step();
 
+    const cast = (groups: number | string | string[] | undefined) =>
+      castRay(physics, { origin: ORIGIN, direction: RIGHT, groups });
     const hit = (entity: EntityId) =>
-      entity === near
-        ? hitOf(near, 1, 9, [-1, 0], [9, 0])
-        : hitOf(far, 2, 19, [-1, 0], [19, 0]);
-    const expected = cases.map(([, entity]) => hit(entity));
-    expect(handles.map(read)).toEqual(expected);
-    expect(
-      cases.map(([groups]) =>
-        read(castRay(physics, { origin: ORIGIN, direction: RIGHT, groups })),
-      ),
-    ).toEqual(expected);
-    expect(
-      codeOf(() => engine.run(() => useRaycast({ direction: RIGHT, groups: ["ground", "no"] }))),
-    ).toBe("PHYSICS2D:UNKNOWN_LAYER");
+      entity === near ? hitOf(near, 1, 9, [-1, 0], [9, 0]) : hitOf(far, 2, 19, [-1, 0], [19, 0]);
+    expect(cases.map(([groups]) => read(cast(groups)))).toEqual(
+      cases.map(([, entity]) => hit(entity)),
+    );
+    expect(codeOf(() => cast(["ground", "no"]))).toBe("PHYSICS2D:UNKNOWN_LAYER");
   });
 
   it("ignore skips a live body", async () => {
-    const { castRay, useRaycast } = rays();
+    const { castRay } = rays();
     const world = await openWorld();
     const { engine, physics, step } = world;
     const self = world.box(0, 0, 0.5, 0.5);
@@ -202,17 +183,14 @@ describe("physics2d ray cast (real wasm)", () => {
     expect(entityIndex(reused)).toBe(entityIndex(old));
 
     let inFactory: EntityId | undefined;
-    let factoryRay: physics2d.UseRaycastHandle | undefined;
     const Self = defineActor(
       "ray-self",
       definePrefab([{ def: Marker, defaults: { v: 0 } }]),
       () => {
         physics2d.useKinematicBody({ initialPosition: { x: 0, y: 20 } });
         physics2d.useBoxCollider({ w: 1, h: 1 });
-        inFactory = useEntityId("useRaycast");
-        const origin = { x: 0, y: 20 };
-        castRay(physics, { origin, direction: RIGHT, ignore: inFactory });
-        factoryRay = useRaycast({ origin: () => origin, direction: RIGHT, ignore: inFactory });
+        inFactory = useEntityId("castRay");
+        castRay(physics, { origin: { x: 0, y: 20 }, direction: RIGHT, ignore: inFactory });
       },
     );
     await engine.use(Self._plugin);
@@ -230,23 +208,18 @@ describe("physics2d ray cast (real wasm)", () => {
     expect(cast(0, bodiless)).toEqual([self, 0]);
     expect(cast(40, old)).toEqual([reused, 0]);
     expect(cast(20, inFactory)).toEqual([behind, 9]);
-    expect(factoryRay && [factoryRay.entity, factoryRay.distance]).toEqual([behind, 9]);
   });
 
   it("solid from inside", async () => {
-    const { castRay, useRaycast } = rays();
+    const { castRay } = rays();
     const world = await openWorld();
-    const { engine, physics, step } = world;
+    const { physics, step } = world;
     const around = world.box(0, 0, 2, 2);
     const origin = { x: 1, y: 0 };
-    const handles = [undefined, true, false].map((solid) =>
-      engine.run(() => useRaycast({ origin: () => origin, direction: RIGHT, solid })),
-    );
     await step();
 
     const inside = hitOf(around, undefined, 0, [0, 0], [1, 0]);
     const farSide = hitOf(around, undefined, 1, [1, 0], [2, 0]);
-    expect(handles.map(read)).toEqual([inside, inside, farSide]);
     expect(
       [undefined, true, false].map((solid) =>
         read(castRay(physics, { origin, direction: RIGHT, solid })),
@@ -255,21 +228,16 @@ describe("physics2d ray cast (real wasm)", () => {
   });
 
   it("miss and bad query", async () => {
-    const { castRay, useRaycast } = rays();
+    const { castRay } = rays();
     const world = await openWorld();
-    const { engine, physics, step, errors } = world;
+    const { physics, step } = world;
     const wall = world.box(10, 0, 1, 1, { colliderId: 7 });
-    const at = { x: 0, y: 0 };
-    const ray = engine.run(() => useRaycast({ origin: () => at, direction: RIGHT }));
     await step();
-    const hit = hitOf(wall, 7, 9, [-1, 0], [9, 0]);
-    const out = castRay(physics, { origin: at, direction: RIGHT });
-    expect([read(out), read(ray)]).toEqual([hit, hit]);
+    const out = castRay(physics, { origin: ORIGIN, direction: RIGHT });
+    expect(read(out)).toEqual(hitOf(wall, 7, 9, [-1, 0], [9, 0]));
 
-    at.y = 100;
-    await step();
-    castRay(physics, { origin: at, direction: RIGHT }, out);
-    expect([read(out), read(ray)]).toEqual([MISS, MISS]);
+    castRay(physics, { origin: { x: 0, y: 100 }, direction: RIGHT }, out);
+    expect(read(out)).toEqual(MISS);
 
     for (const bad of [
       { origin: ORIGIN, direction: { x: 0, y: 0 } },
@@ -278,22 +246,10 @@ describe("physics2d ray cast (real wasm)", () => {
     ]) {
       expect(codeOf(() => castRay(physics, bad))).toBe(INVALID_QUERY);
     }
-    expect(errors).toEqual([]);
-
-    at.y = 0;
-    await step();
-    expect(read(ray)).toEqual(hit);
-    at.x = Number.NaN;
-    await step();
-    expect(errors).toEqual([INVALID_QUERY]);
-    expect(read(ray)).toEqual(MISS);
-    at.x = 0;
-    await step();
-    expect(read(ray)).toEqual(hit);
   });
 
   it("chunk and destroyed", async () => {
-    const { castRay, useRaycast } = rays();
+    const { castRay } = rays();
     const world = await openWorld();
     const { engine, physics, step } = world;
     const map = physics2d.buildTilemapPhysicsChunks({
@@ -306,51 +262,40 @@ describe("physics2d ray cast (real wasm)", () => {
     if (chunk === undefined) throw new Error("expected one chunk");
     physics.loadTilemapPhysicsChunk(chunk, 9, -1);
     const wall = world.box(0, 10, 1, 1);
-    const ray = engine.run(() => useRaycast({ direction: RIGHT }));
     await step();
 
-    for (const answer of [castRay(physics, { origin: ORIGIN, direction: RIGHT }), ray]) {
-      expect([answer.hit, answer.entity, answer.distance]).toEqual([true, undefined, 9]);
-    }
+    const answer = castRay(physics, { origin: ORIGIN, direction: RIGHT });
+    expect([answer.hit, answer.entity, answer.distance]).toEqual([true, undefined, 9]);
     const up = { origin: ORIGIN, direction: { x: 0, y: 1 } };
     expect(castRay(physics, up).entity).toBe(wall);
     engine.destroyEntity(wall);
     expect(read(castRay(physics, up))).toEqual(MISS);
-    // The next body takes the slot, at the same place, with no step: still not an answer.
+    // The next body takes the slot, at the same place, with no step: neither id is given.
     const next = world.box(0, 10, 1, 1);
     expect(entityIndex(next)).toBe(entityIndex(wall));
-    expect(read(castRay(physics, up))).toEqual(MISS);
+    expect(castRay(physics, up).entity).toBeUndefined();
   });
 
   it("default 100 metres", async () => {
-    const { castRay, useRaycast } = rays();
+    const { castRay } = rays();
     const world = await openWorld({ pixelsPerMeter: 50 });
-    const { engine, physics, step } = world;
+    const { physics, step } = world;
     const within = world.box(5009, 0, 10, 10);
     world.box(0, 5011, 10, 10);
     const down = { x: 0, y: 1 };
-    const handles = [RIGHT, down].map((direction) =>
-      engine.run(() => useRaycast({ direction })),
-    );
     await step();
 
-    const answers = [RIGHT, down].map((direction) =>
-      castRay(physics, { origin: ORIGIN, direction }),
-    );
-    for (const [reaching, short] of [answers, handles]) {
-      expect([reaching?.entity, round(reaching?.distance ?? 0)]).toEqual([within, 4999]);
-      expect(short?.hit).toBe(false);
-    }
+    const reaching = castRay(physics, { origin: ORIGIN, direction: RIGHT });
+    expect([reaching.entity, round(reaching.distance)]).toEqual([within, 4999]);
+    expect(castRay(physics, { origin: ORIGIN, direction: down }).hit).toBe(false);
   });
 
   it("memory growth", async () => {
-    const { castRay, useRaycast } = rays();
+    const { castRay } = rays();
     const world = await openWorld();
-    const { handle, engine, physics, step } = world;
+    const { handle, physics, step } = world;
     const wall = world.box(10, 0, 1, 1, { colliderId: 7 });
     const high = world.box(0, 30, 1, 1, { colliderId: 8 });
-    const at = { x: 0, y: 0 };
-    const ray = engine.run(() => useRaycast({ origin: () => at, direction: RIGHT }));
     await step();
     const out = castRay(physics, { origin: ORIGIN, direction: RIGHT });
     expect(read(out)).toEqual(hitOf(wall, 7, 9, [-1, 0], [9, 0]));
@@ -360,8 +305,7 @@ describe("physics2d ray cast (real wasm)", () => {
     memory.grow(1);
     castRay(physics, { origin: ORIGIN, direction: { x: 0, y: 1 } }, out);
     expect(read(out)).toEqual(hitOf(high, 8, 29, [0, -1], [0, 29]));
-    at.x = 1;
-    await step();
-    expect(read(ray)).toEqual(hitOf(wall, 7, 8, [-1, 0], [9, 0]));
+    castRay(physics, { origin: { x: 1, y: 0 }, direction: RIGHT }, out);
+    expect(read(out)).toEqual(hitOf(wall, 7, 8, [-1, 0], [9, 0]));
   });
 });
