@@ -45,6 +45,8 @@ export default definePhysicsModule<Physics2DConfig>({
     { name: "useBoxCollider", from: "@gwenjs/physics2d" },
     { name: "useSphereCollider", from: "@gwenjs/physics2d" },
     { name: "useCapsuleCollider", from: "@gwenjs/physics2d" },
+    { name: "usePolygonCollider", from: "@gwenjs/physics2d" },
+    { name: "usePolylineCollider", from: "@gwenjs/physics2d" },
     { name: "defineLayers", from: "@gwenjs/physics2d" },
     { name: "onContact", from: "@gwenjs/physics2d" },
     { name: "onSensorEnter", from: "@gwenjs/physics2d" },

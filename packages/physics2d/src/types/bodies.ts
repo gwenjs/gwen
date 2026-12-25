@@ -3,7 +3,7 @@
  */
 
 import type { Vec2 } from "@gwenjs/math";
-import type { BodyCollider, LayerSelector } from "@gwenjs/physics-core";
+import type { BodyCollider, LayerSelector, SphereColliderOptions } from "@gwenjs/physics-core";
 
 export type { BodyKind } from "@gwenjs/physics-core";
 export { BODY_KIND_CODE } from "@gwenjs/physics-core";
@@ -188,6 +188,24 @@ export type SphereColliderHandle = BodyCollider;
 
 /** The capsule of `useCapsuleCollider()` on the body of the actor. */
 export type CapsuleColliderHandle = BodyCollider;
+
+/** The options of the 2D sphere collider, the `radius` replaced by points. */
+type PointColliderOptions = Omit<SphereColliderOptions<"2d">, "radius"> & {
+  /** World units, relative to the actor, moved by `offsetX` and `offsetY`. Copied at the call. */
+  readonly points: readonly { readonly x: number; readonly y: number }[];
+};
+
+/** The options of `usePolygonCollider()`: 3 points or more, convex, in either direction. */
+export type PolygonColliderOptions = PointColliderOptions;
+
+/** The options of `usePolylineCollider()`: 2 different points or more, in the order of the line. */
+export type PolylineColliderOptions = PointColliderOptions;
+
+/** The polygon of `usePolygonCollider()` on the body of the actor. */
+export type PolygonColliderHandle = BodyCollider;
+
+/** The polyline of `usePolylineCollider()` on the body of the actor. */
+export type PolylineColliderHandle = BodyCollider;
 
 export interface Physics2DLayerDefinition {
   [key: string]: number;

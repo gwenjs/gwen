@@ -225,13 +225,15 @@ const GroundActor = defineActor(GroundPrefab, () => {
 
 ## Colliders
 
-`useBoxCollider`, `useSphereCollider` et `useCapsuleCollider` ajoutent leur forme au corps de l'acteur. Avec `useDynamicBody` ou `useKinematicBody`, ce corps est dynamique ou cinématique, avec `useStaticBody` il est statique. Un corps dynamique n'a pas de forme à lui. Une plateforme à sens unique ne retient les corps que par le dessus, le côté opposé à la gravité. Si la plateforme est tournée, ce côté tourne avec elle. L'angle de l'autre corps ne compte pas.
+`useBoxCollider`, `useSphereCollider`, `useCapsuleCollider`, `usePolygonCollider` et `usePolylineCollider` ajoutent leur forme au corps de l'acteur. Avec `useDynamicBody` ou `useKinematicBody`, ce corps est dynamique ou cinématique, avec `useStaticBody` il est statique. Un corps dynamique n'a pas de forme à lui. Une plateforme à sens unique ne retient les corps que par le dessus, le côté opposé à la gravité. Si la plateforme est tournée, ce côté tourne avec elle. L'angle de l'autre corps ne compte pas.
 
 | Composable | Forme |
 |---|---|
 | `useBoxCollider(opts)` | Rectangle aligné sur les axes. Parfait pour les personnages, les caisses, les plateformes. |
 | `useCapsuleCollider(opts)` | Capsule (rectangle arrondi). Idéal pour les collisions de personnages lisses. |
 | `useSphereCollider(opts)` | Cercle. Parfait pour les balles, les explosions, les obstacles ronds. |
+| `usePolygonCollider(opts)` | Polygone convexe. Pour les pentes et les formes particulières. |
+| `usePolylineCollider(opts)` | Ligne ouverte passant par des points. Pour les collines et les autres sols. |
 
 ```ts
 // Personnage avec collider en capsule
@@ -244,6 +246,17 @@ const BallActor = defineActor(BallPrefab, () => {
   useSphereCollider({ radius: 12, sensor: true })
 })
 ```
+
+### Polygone et polyligne {#point-colliders}
+
+`usePolygonCollider` et `usePolylineCollider` prennent `points`, une liste de `{ x, y }` en unités monde, par rapport à l'acteur. `offsetX` et `offsetY` les déplacent. Leurs autres options sont celles de `useSphereCollider` sans `radius`.
+
+- Un polygone a 3 points ou plus, dans un sens comme dans l'autre, et se ferme tout seul. Il est convexe : un polygone concave est refusé, pas réparé. Découpez-le en plusieurs polygones.
+- Une polyligne est ouverte et a deux faces. Elle demande 2 points différents. Elle n'a pas de masse : elle sert de sol à un corps statique ou cinématique.
+
+De mauvais points lèvent `PHYSICS2D:INVALID_BODY_RECORD` à la construction du corps, avec la règle dans le message.
+
+Un corps glisse sur les jointures d'une polyligne. Une polyligne à sens unique marche comme une boîte à sens unique, et une capsule qui saute exactement à travers l'une de ses jointures peut finir dessus.
 
 ### Options des colliders
 
@@ -465,6 +478,8 @@ onUpdate(() => {
 | `useBoxCollider(opts)` | `BoxColliderHandle` | Ajoute une boîte au corps de l'acteur. |
 | `useCapsuleCollider(opts)` | `CapsuleColliderHandle` | Ajoute une capsule au corps de l'acteur. |
 | `useSphereCollider(opts)` | `SphereColliderHandle` | Ajoute un cercle au corps de l'acteur. |
+| `usePolygonCollider(opts)` | `PolygonColliderHandle` | Ajoute un polygone convexe au corps de l'acteur. |
+| `usePolylineCollider(opts)` | `PolylineColliderHandle` | Ajoute une polyligne au corps de l'acteur. |
 | `defineLayers(def)` | `Record<string, number>` | Déclare des couches de collision nommées avec des valeurs de masque de bits. |
 
 ### Gestionnaires d'événements
