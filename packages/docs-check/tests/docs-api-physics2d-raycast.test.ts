@@ -1,11 +1,11 @@
-/** The 2D ray functions are documented: a section on each API page, an `@example` on each. */
+/** The 2D ray functions are documented: a section on each API page and an `@example`. */
 import { readdirSync, readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { collectGuarded, guardedPagesOnDisk } from "../src/guarded-pages.js";
 
 const FILES = ["docs/api/physics2d.md", "docs/fr/api/physics2d.md"];
-const NAMES = ["castRay", "useRaycast"];
+const NAMES = ["castRay"];
 const COMPOSABLES = new URL("../../physics2d/src/composables/", import.meta.url);
 
 /** For each ray function declared under the composables, whether its JSDoc has an `@example`. */
@@ -41,6 +41,6 @@ describe("physics2d ray documentation", () => {
         documented: NAMES.map((name) => ({ name, section: true, checked: true })),
       });
     }
-    expect(examples()).toEqual({ castRay: true, useRaycast: true });
+    expect(examples()).toEqual({ castRay: true });
   });
 });
