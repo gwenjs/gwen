@@ -2303,6 +2303,19 @@ fn polyline_one_way_over_joints() -> Outcome {
         }
     }
 
+    // Boxes that start across a roof of the line, on their way up, fall back: at its joints too.
+    let roof: Points = (-50..=50)
+        .map(|i| i as f32 * 0.1)
+        .map(|x| (x, -x.abs() * 0.5774))
+        .collect();
+    let movers: [Mover; 3] =
+        [(-2.041, 3.5), (-1.904, 3.5), (-1.904, 3.71)].map(|(x, vy)| (0, x, -1.4, 0.0, vy));
+    let mut under = course(-9.81, &roof, WAY, false, &movers)?;
+    under.rig.step(120)?;
+    for (i, [x, y, ..]) in under.states()?.into_iter().enumerate() {
+        assert_eq!(y < -8.0, true, "under the roof, box {i}: {x}, {y}");
+    }
+
     // A box that goes through a wall of the line in the air still lands on its floor.
     let step = [
         (-10.0, 0.0),
