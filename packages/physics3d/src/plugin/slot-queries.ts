@@ -62,20 +62,21 @@ export function clearOverlapResult(result: OverlapSlotResult): void {
  */
 export function evaluateQuerySlots(ctx: PluginContext): void {
   if (ctx.backendMode !== "wasm") return;
-  for (const { opts, result } of ctx.raycastSlots.values()) {
+  for (const { opts, result, groups } of ctx.raycastSlots.values()) {
     const raw = callCastRay(
       ctx,
       opts.origin?.() ?? ctx.ZERO_VEC3,
       opts.direction,
       opts.maxDist ?? DEFAULT_MAX_DIST,
       opts.layer ?? ALL_BITS,
-      opts.mask ?? ALL_BITS,
+      groups ?? opts.mask ?? ALL_BITS,
       opts.solid ?? true,
+      opts.ignore,
     );
     if (writeRayHit(ctx, raw, result)) result.hit = true;
     else clearRaycastResult(result);
   }
-  for (const { opts, result, shape } of ctx.shapeCastSlots.values()) {
+  for (const { opts, result, shape, groups } of ctx.shapeCastSlots.values()) {
     const raw = callCastShape(
       ctx,
       opts.origin?.() ?? ctx.ZERO_VEC3,
@@ -84,23 +85,25 @@ export function evaluateQuerySlots(ctx: PluginContext): void {
       shape,
       opts.maxDist ?? DEFAULT_MAX_DIST,
       opts.layer ?? ALL_BITS,
-      opts.mask ?? ALL_BITS,
+      groups ?? opts.mask ?? ALL_BITS,
+      opts.ignore,
     );
     if (writeShapeHit(ctx, raw, result)) result.hit = true;
     else clearShapeCastResult(result);
   }
-  for (const { opts, result, shape } of ctx.overlapSlots.values()) {
+  for (const { opts, result, shape, groups } of ctx.overlapSlots.values()) {
     overlapInto(
       ctx,
       opts.origin(),
       opts.rotation?.() ?? IDENTITY,
       shape,
       opts.layer ?? ALL_BITS,
-      opts.mask ?? ALL_BITS,
+      groups ?? opts.mask ?? ALL_BITS,
       Math.min(
         opts.maxResults ?? ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
         ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
       ),
+      opts.ignore,
       result.entities,
     );
     result.count = result.entities.length;

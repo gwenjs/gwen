@@ -31,10 +31,11 @@ export interface UseRaycastHandle extends RaycastHandle {
  * `engine.run()`, or a plugin lifecycle hook).
  *
  * @param opts - Ray direction, max distance, layer masks, solid flag, and
- *   optional per-frame origin callback.
+ *   optional per-frame origin callback. `groups` is read here, once; `ignore` at each step.
  * @returns A {@link UseRaycastHandle} with the hit properties and a
  *   `dispose()` method.
  * @throws {GwenPluginNotFoundError} If `physics3dPlugin()` is not registered.
+ * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` for an unknown `groups` name.
  *
  * @example
  * ```typescript

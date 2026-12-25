@@ -478,6 +478,35 @@ const hit = physics.castRay(
 const isGrounded = hit !== null
 ```
 
+`castRay`, `castShape`, `overlapShape`, `useRaycast`, `useShapeCast` and `useOverlap` also take two filters:
+
+- `groups`: the layers the query sees, as a mask, a name of `Physics3DConfig.layers` or a list. A collider is seen when one of its own layers is in it. `[]` is every layer, `0` none.
+- `ignore`: an entity whose body is skipped. A dead one, or one with no body, skips nothing.
+
+With both `groups` and `mask`, `groups` is used; `layer` still applies. An unknown name throws `PHYSICS3D:UNKNOWN_LAYER`. A composable reads `groups` once, at its call, and `ignore` at each step.
+
+```ts check
+import { usePhysics3D, useRaycast } from '@gwenjs/physics3d'
+import type { EntityId } from '@gwenjs/schema'
+
+declare const self: EntityId
+
+const at = { x: 0, y: 1, z: 0 }
+const down = { x: 0, y: -1, z: 0 }
+
+// A ray that passes through its own actor
+const ground = useRaycast({
+  origin: () => at,
+  direction: down,
+  maxDist: 2,
+  groups: ['ground'],
+  ignore: self,
+})
+
+// The same filters on a one-time query
+const hit = usePhysics3D().castRay(at, down, 2, { groups: 'ground', ignore: self })
+```
+
 ## Events
 
 ### physics3d:body-disabled

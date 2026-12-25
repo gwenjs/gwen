@@ -6,6 +6,7 @@
 
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
+import type { LayerSelector } from "@gwenjs/physics-core";
 import type { Physics3DColliderShape } from "../types/colliders";
 import type {
   RayHit,
@@ -28,6 +29,7 @@ import { callPhysics3DExport } from "./wasm-errors";
 import {
   callCastRay,
   callCastShape,
+  groupBits,
   isRayHit,
   isShapeHit,
   NO_ENTITY,
@@ -61,11 +63,18 @@ export function createSpatialQueryMethods(
       origin: Vec3,
       direction: Vec3,
       maxDist: number,
-      opts: { layer?: number; mask?: number; solid?: boolean } = {},
+      opts: {
+        layer?: number;
+        mask?: number;
+        solid?: boolean;
+        groups?: LayerSelector | undefined;
+        ignore?: EntityId | undefined;
+      } = {},
     ): RayHit | null {
       if (ctx.backendMode === "wasm") {
-        const { layer = 0xffffffff, mask = 0xffffffff, solid = true } = opts;
-        const raw = callCastRay(ctx, origin, direction, maxDist, layer, mask, solid);
+        const { layer = 0xffffffff, mask = 0xffffffff, solid = true, groups, ignore } = opts;
+        const seen = groupBits(ctx, groups) ?? mask;
+        const raw = callCastRay(ctx, origin, direction, maxDist, layer, seen, solid, ignore);
         if (!isRayHit(raw)) return null;
         const hit: RayHit = {
           entity: NO_ENTITY,
@@ -87,11 +96,18 @@ export function createSpatialQueryMethods(
       dir: Vec3,
       shape: Physics3DColliderShape,
       maxDist: number,
-      opts: { layer?: number; mask?: number } = {},
+      opts: {
+        layer?: number;
+        mask?: number;
+        groups?: LayerSelector | undefined;
+        ignore?: EntityId | undefined;
+      } = {},
     ): ShapeHit | null {
       if (ctx.backendMode === "wasm") {
-        const { layer = 0xffffffff, mask = 0xffffffff } = opts;
-        const raw = callCastShape(ctx, pos, rot, dir, encodeShape(shape), maxDist, layer, mask);
+        const { layer = 0xffffffff, mask = 0xffffffff, groups, ignore } = opts;
+        const seen = groupBits(ctx, groups) ?? mask;
+        const encoded = encodeShape(shape);
+        const raw = callCastShape(ctx, pos, rot, dir, encoded, maxDist, layer, seen, ignore);
         if (!isShapeHit(raw)) return null;
         const hit: ShapeHit = {
           entity: NO_ENTITY,
@@ -113,17 +129,27 @@ export function createSpatialQueryMethods(
       pos: Vec3,
       rot: Quat,
       shape: Physics3DColliderShape,
-      opts: { layer?: number; mask?: number; maxResults?: number } = {},
+      opts: {
+        layer?: number;
+        mask?: number;
+        maxResults?: number;
+        groups?: LayerSelector | undefined;
+        ignore?: EntityId | undefined;
+      } = {},
     ): EntityId[] {
       if (ctx.backendMode === "wasm") {
         const {
           layer = 0xffffffff,
           mask = 0xffffffff,
           maxResults = ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
+          groups,
+          ignore,
         } = opts;
+        const seen = groupBits(ctx, groups) ?? mask;
         const safeMax = Math.min(maxResults, ctx.MAX_COMPOSABLE_OVERLAP_RESULTS);
         const entities: EntityId[] = [];
-        overlapInto(ctx, pos, rot, encodeShape(shape), layer, mask, safeMax, entities);
+        const encoded = encodeShape(shape);
+        overlapInto(ctx, pos, rot, encoded, layer, seen, safeMax, ignore, entities);
         return entities;
       }
       if (__GWEN_DEV__) {
@@ -171,6 +197,7 @@ export function createSpatialQueryMethods(
     // ─── Slot registration ───────────────────────────────────────────────────
 
     registerRaycastSlot(opts: RaycastOpts): RaycastHandle {
+      const groups = groupBits(ctx, opts.groups);
       const id = ctx.nextRaycastSlotId++;
       if (ctx.raycastSlots.size >= ctx.MAX_RAYCAST_SLOTS) {
         ctx.log.warn(`Maximum raycast slot count (${ctx.MAX_RAYCAST_SLOTS}) reached`);
@@ -200,7 +227,7 @@ export function createSpatialQueryMethods(
         },
         _id: id,
       };
-      ctx.raycastSlots.set(id, { opts, result });
+      ctx.raycastSlots.set(id, { opts, result, groups });
       return handle;
     },
 
@@ -212,6 +239,7 @@ export function createSpatialQueryMethods(
     },
 
     registerShapeCastSlot(opts: ShapeCastOpts): ShapeCastHandle {
+      const groups = groupBits(ctx, opts.groups);
       const id = ctx.nextShapeCastSlotId++;
       if (ctx.shapeCastSlots.size >= ctx.MAX_SHAPECAST_SLOTS) {
         ctx.log.warn(`Maximum shape cast slot count (${ctx.MAX_SHAPECAST_SLOTS}) reached`);
@@ -249,7 +277,7 @@ export function createSpatialQueryMethods(
         },
         _id: id,
       };
-      ctx.shapeCastSlots.set(id, { opts, result, shape: encodeShape(opts.shape) });
+      ctx.shapeCastSlots.set(id, { opts, result, shape: encodeShape(opts.shape), groups });
       return handle;
     },
 
@@ -261,6 +289,7 @@ export function createSpatialQueryMethods(
     },
 
     registerOverlapSlot(opts: OverlapOpts): OverlapHandle {
+      const groups = groupBits(ctx, opts.groups);
       const id = ctx.nextOverlapSlotId++;
       if (ctx.overlapSlots.size >= ctx.MAX_OVERLAP_SLOTS) {
         ctx.log.warn(`Maximum overlap slot count (${ctx.MAX_OVERLAP_SLOTS}) reached`);
@@ -275,7 +304,7 @@ export function createSpatialQueryMethods(
         },
         _id: id,
       };
-      ctx.overlapSlots.set(id, { opts, result, shape: encodeShape(opts.shape) });
+      ctx.overlapSlots.set(id, { opts, result, shape: encodeShape(opts.shape), groups });
       return handle;
     },
 
