@@ -35,24 +35,28 @@ export function installHistoryViews3D(
     type: "f32",
     ptr: () => ptr0,
     length,
+    ...(__GWEN_DEV__ && { rereadsArray: true }),
   });
   const f1 = memory.view({
     name: "core:transform3d-history-1",
     type: "f32",
     ptr: () => ptr1,
     length,
+    ...(__GWEN_DEV__ && { rereadsArray: true }),
   });
   const u0 = memory.view({
     name: "core:transform3d-history-0-flags",
     type: "u32",
     ptr: () => ptr0,
     length,
+    ...(__GWEN_DEV__ && { rereadsArray: true }),
   });
   const u1 = memory.view({
     name: "core:transform3d-history-1-flags",
     type: "u32",
     ptr: () => ptr1,
     length,
+    ...(__GWEN_DEV__ && { rereadsArray: true }),
   });
   let current: 0 | 1 = parity === 0 ? 0 : 1;
   const pair: TransformPair3D = {

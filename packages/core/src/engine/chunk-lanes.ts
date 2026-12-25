@@ -145,6 +145,7 @@ export function componentStaging(engine: GwenEngineHooksFacet, readPtr: () => nu
       type: "dataview",
       ptr: readPtr,
       length: () => STAGING_BYTES,
+      ...(__GWEN_DEV__ && { rereadsArray: true }),
     });
     stagingViews.set(engine, view);
   }

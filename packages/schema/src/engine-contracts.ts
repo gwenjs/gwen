@@ -92,6 +92,12 @@ export interface MemoryViewDescriptor<T extends MemoryViewType> {
   type: T;
   ptr: () => number;
   length: () => number;
+  /**
+   * `true` says two things: the owner of the view reads `.array` again at each use, and gives the
+   * array to nobody. Such a view never warns `CORE:MEMORY_VIEW_DETACHED`. Leave it out when an
+   * array can be kept. Set it under `__GWEN_DEV__`: production emits no such warning.
+   */
+  rereadsArray?: boolean;
 }
 
 /** The array class a view of type `T` gives: `"f32"` gives `Float32Array`, `"dataview"` gives `DataView`. */

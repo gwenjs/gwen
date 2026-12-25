@@ -124,16 +124,19 @@ class MemoryViewImpl<T extends MemoryViewType> implements MemoryView<T> {
   }
 
   warnIfDetached(errors: EngineErrorBus, epoch: number, frame: number): void {
-    const desc = this._desc;
-    const cached = this._array;
-    if (desc === null || cached === null || cached.buffer.byteLength !== 0) return;
-    errors.emit({
-      level: "warning",
-      code: CoreErrorCodes.MEMORY_VIEW_DETACHED,
-      message: `[${desc.name}] re-read .array after any WASM call`,
-      source: desc.name,
-      context: { view: desc.name, epoch, frame },
-    });
+    if (__GWEN_DEV__) {
+      const desc = this._desc;
+      const cached = this._array;
+      if (desc === null || desc.rereadsArray || cached === null) return;
+      if (cached.buffer.byteLength !== 0) return;
+      errors.emit({
+        level: "warning",
+        code: CoreErrorCodes.MEMORY_VIEW_DETACHED,
+        message: `[${desc.name}] WASM memory grew: read view.array again, do not use an array kept from before`,
+        source: desc.name,
+        context: { view: desc.name, epoch, frame },
+      });
+    }
   }
 
   private _rebuild(): MemoryViewArray<T> {

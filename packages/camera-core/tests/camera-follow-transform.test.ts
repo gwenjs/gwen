@@ -85,8 +85,7 @@ describe("CameraSystem — follow reads the transform of the target", () => {
 
     expect(pushed(engine, "main")?.x).toBeCloseTo(5);
     expect(pushed(engine, "main")?.y).toBeCloseTo(0);
-    // The dev-only staging warning of the `addComponent` calls above is not what this test looks for.
-    expect(codes.filter((code) => code !== "CORE:MEMORY_VIEW_DETACHED")).toEqual([]);
+    expect(codes).toEqual([]);
   });
 
   it("the z of a 2D target is 0 for an orthographic and a perspective camera", async () => {

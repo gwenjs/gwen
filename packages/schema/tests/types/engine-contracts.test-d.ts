@@ -40,7 +40,14 @@ describe("engine contracts in schema", () => {
       type: "u8";
       ptr: () => number;
       length: () => number;
+      rereadsArray?: boolean;
     }>();
+    expectTypeOf<{
+      name: string;
+      type: "u8";
+      ptr: () => number;
+      length: () => number;
+    }>().toExtend<MemoryViewDescriptor<"u8">>();
     expectTypeOf<MemoryViewArray<"u16">>().toEqualTypeOf<Uint16Array>();
     expectTypeOf<MemoryView<"f64">["name"]>().toEqualTypeOf<string>();
     expectTypeOf<MemoryView<"f64">["array"]>().toEqualTypeOf<Float64Array>();
