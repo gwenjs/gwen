@@ -439,6 +439,33 @@ describe.each([dim2d, dim3d])("touches, $variant", (dim) => {
     expect(seen(a, logA)).toEqual([0, calls]);
   });
 
+  it("dropped start, two colliders", async () => {
+    const world = await open(dim);
+    const { parts } = await world.actor(zone(dim));
+    const log = listen(parts.sensor);
+    // c1 on the body, c2 3 to its right. At 0 only c1 is in the zone, at -1.5 both are.
+    const other = world.other(100, [{ radius: 0.5 }, { radius: 0.5, offsetX: 3 }]);
+    world.service.move(other, 0);
+    await world.step();
+    expect(seen(parts.sensor, log)).toEqual([1, [["enter", other]]]);
+    // c2 starts in a dispatch that drops it; the other wakes before the next step.
+    world.service.move(other, -1.5);
+    world.afterStep(() => void setEntityDormant(world.engine, other, true));
+    await world.step(1);
+    setEntityDormant(world.engine, other, false);
+    // c2 leaves, c1 stays.
+    world.service.move(other, 0);
+    await world.step();
+    expect(seen(parts.sensor, log)).toEqual([1, [["enter", other]]]);
+    world.service.move(other, 100);
+    await world.step();
+    const calls = [
+      ["enter", other],
+      ["exit", other],
+    ];
+    expect(seen(parts.sensor, log)).toEqual([0, calls]);
+  });
+
   it("off or removed", async () => {
     const world = await open(dim);
     const zones = [];
