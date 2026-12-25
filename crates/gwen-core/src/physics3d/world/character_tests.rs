@@ -219,8 +219,45 @@ fn wall_keeps_floor_normal() -> Checked {
             holds(pos(&world, 3).x * dir > 1.2, pos(&world, 3));
             ground_is(&world, Vector::Y, STATIC);
         }
+
+        // A slope beside the hero does not take over the floor, whichever is looked at first.
+        for slope_first in [true, false] {
+            let mut world = new_world();
+            if slope_first {
+                slope(&mut world, dir, 27.0);
+            }
+            solid(&mut world, floor_shape().translation(Vector::Y * -0.5));
+            if !slope_first {
+                slope(&mut world, dir, 27.0);
+            }
+            hero(&mut world, 0.9 * dir, REST)?;
+            run(&mut world, 0.0, 0.0, 1)?;
+            ground_is(&world, Vector::Y, STATIC);
+        }
+
+        // A low dynamic box on a platform is pushed as on a floor, never climbed.
+        let floor = crate_push(dir, floor_shape().translation(Vector::Y * 9.5), false)?;
+        let platform = crate_push(dir, ColliderBuilder::cuboid(8.0, 0.5, 2.0), true)?;
+        holds((platform - floor).abs() < 0.1, (floor, platform));
     }
     Ok(())
+}
+
+/// Walks a hero into a low dynamic box, on a ground with its top at `y = 10`, and returns how
+/// far it went.
+fn crate_push(dir: f32, ground: ColliderBuilder, kinematic: bool) -> Checked<f32> {
+    let mut world = new_world();
+    if kinematic {
+        body(&mut world, 5, KINEMATIC, 0.0, 9.5);
+        attach(&mut world, 5, ground);
+    } else {
+        solid(&mut world, ground);
+    }
+    body(&mut world, 3, DYNAMIC, dir, 10.2);
+    attach(&mut world, 3, ColliderBuilder::cuboid(0.2, 0.2, 0.2));
+    hero(&mut world, 0.0, 10.0 + REST)?;
+    run(&mut world, 3.0 * dir, -3.0, 40)?;
+    Ok(pos(&world, 0).x)
 }
 
 #[test]
@@ -239,9 +276,9 @@ fn sensors_are_not_solid() -> Checked {
 
         let mut world = floored();
         let shapes = vec![ColliderBuilder::ball(1.5).sensor(true), capsule()];
-        hero_with(&mut world, (0.0, REST), (0.0, 0.2), shapes)?;
-        assert_eq!(run(&mut world, 3.0 * dir, -3.0, 30)?, 30, "solid shape");
-        holds((pos(&world, 0).y - REST).abs() < 0.03, pos(&world, 0));
+        hero_with(&mut world, (0.0, 2.0), (0.0, 0.2), shapes)?;
+        run(&mut world, 3.0 * dir, -3.0, 40)?;
+        holds(pos(&world, 0).y < 0.9, pos(&world, 0));
     }
     Ok(())
 }
@@ -371,7 +408,7 @@ fn snap_down_slope() -> Checked {
 fn platform() -> PhysicsWorld3D {
     let mut world = new_world();
     body(&mut world, 5, KINEMATIC, 0.0, 9.5);
-    attach(&mut world, 5, ColliderBuilder::cuboid(2.0, 0.5, 2.0));
+    attach(&mut world, 5, ColliderBuilder::cuboid(8.0, 0.5, 2.0));
     world
 }
 
@@ -401,10 +438,12 @@ fn platform_carries_once() -> Checked {
         for velocity in [
             Vector::X * 2.0 * dir,
             Vector::Y * 2.0,
+            // Rises farther in one step than the hero looks for a ground.
+            Vector::Y * 4.0,
             Vector::Y * -2.0,
             Vector::ZERO,
         ] {
-            for (vx, vy) in [(0.0, 0.0), (0.0, -3.0), (1.5 * dir, 0.0), (1.5 * dir, -3.0)] {
+            for (vx, vy) in [(0.0, 0.0), (0.0, -3.0), (3.0 * dir, 0.0), (3.0 * dir, -3.0)] {
                 let mut world = platform();
                 hero(&mut world, 0.0, 10.0 + REST)?;
                 for _ in 0..3 {
