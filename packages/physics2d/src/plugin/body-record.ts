@@ -1,6 +1,6 @@
 /** Layout of the buffer of `physics_build_bodies`: 32 bit words, the constants of
- * `crates/gwen-core/src/physics_common/body_record.rs`. A body record is followed by its colliders.
- * A build writes each raw body handle back in the `BODY_SLOT` word of its record. */
+ * `body_record.rs` in `crates/gwen-core/src`, `physics_common` then `physics2d`. A body record is
+ * followed by its colliders. A build writes each raw body handle back in the `BODY_SLOT` word. */
 export const BODY_WORDS = 13;
 export const BODY_SLOT = 0;
 export const BODY_KIND = 1;
@@ -19,6 +19,10 @@ export const BODY_FLAG_POSE = 1;
 export const BODY_FLAG_FIXED_ROTATION = 2;
 export const BODY_FLAG_CCD_SET = 4;
 export const BODY_FLAG_CCD_ON = 8;
+/** The record only adds its colliders to the body of its slot. */
+export const BODY_FLAG_ADD = 16;
+/** The id of the first collider of an add record: the word of `BODY_SOLVER_ITERATIONS`. */
+export const BODY_FIRST_COLLIDER = 12;
 export const COLLIDER_WORDS = 11;
 export const COLLIDER_KIND = 0;
 export const COLLIDER_FLAGS = 1;

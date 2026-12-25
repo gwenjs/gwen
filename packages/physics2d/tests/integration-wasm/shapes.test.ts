@@ -354,7 +354,7 @@ describe("2D box and dynamic body on the body of the actor", () => {
     });
     const handle = body.held();
     const { id } = actor;
-    expect(world.calls()).toEqual([1, 0]);
+    expect(world.calls()).toEqual([2, 0]);
     // No `onEnable` on the first life of a pool: the velocity of the factory is kept.
     expect(handle.velocity).toEqual({ x: 0, y: 6 });
     expect(handle.bodyId).toBe(bodySeams.get(world.physics)?.st.handleBySlot.get(entityIndex(id)));

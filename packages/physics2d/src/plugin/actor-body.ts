@@ -53,22 +53,12 @@ function partOf({ maskOf }: BodySeam, c: Collider2D, body: Body2D | undefined) {
   };
 }
 
-/** The box and ball adds check no number: refuse here what the capsule add refuses. */
-function checkLate(numbers: ReturnType<typeof partOf>["numbers"]): void {
-  const [a, b, , , , , density] = numbers;
-  let why: string | undefined;
-  if (numbers.some((value) => !Number.isFinite(Math.fround(value)))) why = "is not finite";
-  else if (a < 0 || b < 0 || density < 0) why = "must not be negative";
-  else if (a > 1e7 || b > 1e7) why = "is larger than the accepted magnitude"; // MAX_WORLD_EXTENT
-  if (why === undefined) return;
-  throw new GwenError(Physics2DErrorCodes.INVALID_COLLIDER, `collider refused: a value ${why}`);
-}
-
-/** Dev only. The size warning of the service adds, from the two sizes across the collider. */
-function warnSize({ st, cfg }: BodySeam, c: Collider2D): void {
+/** Dev only. The size warning of the service adds, from the two sizes across, and the debug list. */
+function noteCollider({ st, cfg }: BodySeam, slot: number, id: number, c: Collider2D): void {
   if (__GWEN_DEV__) {
     const [width, height] = c.shape === "box" ? [c.hw, c.hh] : [c.radius, c.radius];
     warnSuspectCollider(st, cfg, 2 * width, 2 * height);
+    addShape(st, slot, id, c);
   }
 }
 
@@ -79,7 +69,43 @@ function removeCollider({ st, surface }: BodySeam, slot: number, id: number): vo
   if (__GWEN_DEV__) removeShape(st, slot, id);
 }
 
-/** Writes the record in the build buffer, builds it and records the owner of the body. */
+/**
+ * Writes one body record and its colliders in the build buffer, then builds it: all or nothing.
+ * `fill` writes the body words after the collider count. Returns the raw handle of the body.
+ */
+function buildRecord(
+  { st, surface }: BodySeam,
+  head: readonly [slot: number, kind: number, flags: number],
+  parts: readonly ReturnType<typeof partOf>[],
+  fill: (words: Uint32Array, floats: Float32Array) => void,
+): number {
+  const pb = surface.exports;
+  const length = at.BODY_WORDS + parts.length * at.COLLIDER_WORDS;
+  const address = pb.physics_reserve_body_buffer(length);
+  const memory = surface.memory;
+  // Read after the reserve call, which can move it. Address 0: no room, and no write there.
+  if (memory === null || address === 0) {
+    throw new GwenError(Physics2DErrorCodes.INVALID_BODY_RECORD, "no room for the build buffer.");
+  }
+  const words = new Uint32Array(memory.buffer, address, length).fill(0);
+  const floats = new Float32Array(memory.buffer, address, length);
+  // Each `set` follows the order of the layout, from the word it names.
+  words.set([...head, parts.length], at.BODY_SLOT);
+  fill(words, floats);
+  parts.forEach(({ kind, numbers, groups, sensor, oneWay }, index) => {
+    const base = at.BODY_WORDS + index * at.COLLIDER_WORDS;
+    const bits = sensor * at.COLLIDER_FLAG_SENSOR + oneWay * at.COLLIDER_FLAG_ONE_WAY;
+    words.set([kind, bits], base + at.COLLIDER_KIND);
+    floats.set(numbers, base + at.COLLIDER_A);
+    words.set(groups, base + at.COLLIDER_MEMBERSHIP);
+  });
+  callPhysicsExport(st, "physics_build_bodies", () => pb.physics_build_bodies(length));
+  // A new view: the build can grow the memory. The slot word now holds the raw body handle.
+  const [handle = 0] = new Uint32Array(memory.buffer, address + at.BODY_SLOT * 4, 1);
+  return handle;
+}
+
+/** Builds the body of an actor with its colliders and records its owner. */
 function build(
   seam: BodySeam,
   entityId: EntityId,
@@ -95,15 +121,6 @@ function build(
   }
   // Before the reserve call: an unknown layer throws here.
   const parts = colliders.map((collider) => partOf(seam, collider ?? REMOVED, body));
-  const length = at.BODY_WORDS + parts.length * at.COLLIDER_WORDS;
-  const address = pb.physics_reserve_body_buffer(length);
-  const memory = surface.memory;
-  // Read after the reserve call, which can move it. Address 0: no room, and no write there.
-  if (memory === null || address === 0) {
-    throw new GwenError(Physics2DErrorCodes.INVALID_BODY_RECORD, "no room for the build buffer.");
-  }
-  const words = new Uint32Array(memory.buffer, address, length).fill(0);
-  const floats = new Float32Array(memory.buffer, address, length);
   const slot = entityIndex(entityId);
   const { kind = "fixed", ccdEnabled: ccd, initialVelocity: speed } = body ?? {};
   const pose = atNode && kind !== "kinematic" ? undefined : body?.pose;
@@ -112,21 +129,11 @@ function build(
     (body?.fixedRotation ? at.BODY_FLAG_FIXED_ROTATION : 0) |
     (ccd === undefined ? 0 : at.BODY_FLAG_CCD_SET) |
     (ccd ? at.BODY_FLAG_CCD_ON : 0);
-  // Each `set` follows the order of the layout, from the word it names.
-  words.set([slot, BODY_KIND_CODE[kind], flags, parts.length], at.BODY_SLOT);
   const { mass = 0, gravityScale = 1, linearDamping = 0, angularDamping = 0 } = body ?? {};
   const motion = [mass, gravityScale, linearDamping, angularDamping];
-  floats.set([pose?.x ?? 0, pose?.y ?? 0, ...motion, speed?.vx ?? 0, speed?.vy ?? 0], at.BODY_X);
-  parts.forEach(({ kind: shape, numbers, groups, sensor, oneWay }, id) => {
-    const base = at.BODY_WORDS + id * at.COLLIDER_WORDS;
-    const bits = sensor * at.COLLIDER_FLAG_SENSOR + oneWay * at.COLLIDER_FLAG_ONE_WAY;
-    words.set([shape, bits], base + at.COLLIDER_KIND);
-    floats.set(numbers, base + at.COLLIDER_A);
-    words.set(groups, base + at.COLLIDER_MEMBERSHIP);
-  });
-  callPhysicsExport(st, "physics_build_bodies", () => pb.physics_build_bodies(length));
-  // A new view: the build can grow the memory. The slot word now holds the raw body handle.
-  const [handle = 0] = new Uint32Array(memory.buffer, address + at.BODY_SLOT * 4, 1);
+  const values = [pose?.x ?? 0, pose?.y ?? 0, ...motion, speed?.vx ?? 0, speed?.vy ?? 0];
+  const head = [slot, BODY_KIND_CODE[kind], flags] as const;
+  const handle = buildRecord(seam, head, parts, (_, floats) => floats.set(values, at.BODY_X));
   setOwner(st, slot, entityId, handle);
   st.kindBySlot.set(slot, kind);
   // Here, not in the composable: a service call or a scene wake builds too. Through the export:
@@ -138,10 +145,7 @@ function build(
   }
   colliders.forEach((collider, id) => {
     if (collider === undefined) removeCollider(seam, slot, id);
-    else if (__GWEN_DEV__) {
-      warnSize(seam, collider);
-      addShape(st, slot, id, collider);
-    }
+    else if (__GWEN_DEV__) noteCollider(seam, slot, id, collider);
   });
 }
 
@@ -175,38 +179,19 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
       }
     },
     add(entityId, id, collider, body) {
-      const pb = surface.exports;
-      const handle = st.handleBySlot.get(entityIndex(entityId));
+      const slot = entityIndex(entityId);
       // The service removed the body in the factory: this collider makes a new one, alone.
-      if (handle === undefined) {
+      if (!st.handleBySlot.has(slot)) {
         const removed = Array.from({ length: id }, () => undefined);
         return build(seam, entityId, body, [...removed, collider], false);
       }
-      const { kind, numbers, groups, sensor, oneWay } = partOf(seam, collider, body);
-      checkLate(numbers);
-      const [a, b, x, y, friction, restitution, density] = numbers;
-      // As the build: a dynamic body with a mass takes colliders that weigh nothing.
-      const massed = body?.kind === "dynamic" && (body.mass ?? 0) > 0;
-      const surfaceArgs = [restitution, friction, sensor, massed ? 0 : density] as const;
-      const rest = [...groups, id, x, y] as const;
-      if (kind === 0) {
-        callPhysicsExport(st, "physics_add_box_collider", () =>
-          pb.physics_add_box_collider(handle, a, b, ...surfaceArgs, ...rest, oneWay),
-        );
-        // The ball add has no one-way flag: a one-way ball is a capsule of half height `b`, 0.
-      } else if (kind === 1 && oneWay === 0) {
-        callPhysicsExport(st, "physics_add_ball_collider", () =>
-          pb.physics_add_ball_collider(handle, a, ...surfaceArgs, ...rest),
-        );
-      } else {
-        callPhysicsExport(st, "physics_add_capsule_collider", () =>
-          pb.physics_add_capsule_collider(handle, a, b, ...surfaceArgs, ...rest, oneWay),
-        );
-      }
-      if (__GWEN_DEV__) {
-        warnSize(seam, collider);
-        addShape(st, entityIndex(entityId), id, collider);
-      }
+      // An add record: it only adds. The kind and the mass of the body say whether it weighs.
+      const head = [slot, BODY_KIND_CODE[body?.kind ?? "fixed"], at.BODY_FLAG_ADD] as const;
+      buildRecord(seam, head, [partOf(seam, collider, body)], (words, floats) => {
+        floats[at.BODY_MASS] = body?.mass ?? 0;
+        words[at.BODY_FIRST_COLLIDER] = id;
+      });
+      if (__GWEN_DEV__) noteCollider(seam, slot, id, collider);
     },
     remove: (entityId, id) => removeCollider(seam, entityIndex(entityId), id),
     setEnabled(entityId, id, on) {

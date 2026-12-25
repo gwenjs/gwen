@@ -300,7 +300,7 @@ describe("2D round shapes on the body of the actor", () => {
       service({ physics: usePhysics2D() });
       rightCapsule();
     });
-    expect(world.calls()).toEqual([1, 0]);
+    expect(world.calls()).toEqual([2, 0]);
     at(await world.drop(-4), 1.5);
     at(await world.drop(0), 1.5);
     at(await world.drop(4), 2.5);
@@ -369,7 +369,7 @@ describe("2D round shapes on the body of the actor", () => {
       }, [2, 3]);
       // Built at the call, and the later shape is on that body.
       expect(seen).toEqual([name, result, 1]);
-      expect(one.calls()[0]).toBe(1);
+      expect(one.calls()[0]).toBe(2);
       at(await one.drop(6, { from: 9 }), 5.5);
     }
   });
