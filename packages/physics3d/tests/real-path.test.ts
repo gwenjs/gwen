@@ -17,15 +17,12 @@ const SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*["']([^"']+)["']/g;
 /** The composable tests the allowlist let mock, plus the bulk-operations test. */
 const MOCK_FREE = [
   "bulk-operations.test.ts",
-  "composables/use-box-collider.test.ts",
   "composables/use-bulk-static-boxes.test.ts",
-  "composables/use-capsule-collider.test.ts",
   "composables/use-convex-collider.test.ts",
   "composables/use-dynamic-body.test.ts",
   "composables/use-heightfield-collider.test.ts",
   "composables/use-kinematic-body.test.ts",
   "composables/use-mesh-collider.test.ts",
-  "composables/use-sphere-collider.test.ts",
   "composables/use-static-body.test.ts",
 ];
 

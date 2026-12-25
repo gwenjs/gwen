@@ -121,6 +121,8 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 ## Colliders
 
+A box, a sphere and a capsule go on the one body of the actor, in any order with the body composable, several shapes on one body. Alone, a shape makes a static body at the actor's node. Convex, compound, mesh and heightfield colliders still need the body first: after a body composable, or after the first box, sphere or capsule. Their handles keep their own ids, from 65536; the `colliderId` of a box, sphere or capsule is its index in the actor.
+
 Add collision shapes with collider composables. An actor can have multiple colliders:
 
 | Composable | Shape | Best For |
@@ -176,7 +178,8 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 **`BoxColliderOptions<"3d">`, `SphereColliderOptions<"3d">` and `CapsuleColliderOptions<"3d">` accept:**
 - `offsetX?: number`, `offsetY?: number`, `offsetZ?: number` — Local position offset
-- `isSensor?: boolean` — Overlap events only, no physical response
+- `sensor?: boolean` — Events only, holds nothing (was `isSensor`)
+- `oneWay?: boolean` — A one-way platform holds bodies on its upper side only, the side against gravity. A turned platform turns that side. The angle of the other body does not matter.
 - `layer?: number | string | Array<number | string>` — Membership. A number is a raw bitmask. A string is a bit name from `Physics3DConfig.layers`. An array is OR-ed.
 - `mask?: number | string | Array<number | string>` — Collision filter. Same shapes as `layer`.
 - `material?: string` — Preset name: `default`, `ice`, `rubber`, or `metal`. An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`. Resolved on the WASM backend only.
@@ -202,7 +205,8 @@ An explicit `friction` or `restitution` overrides that one field of the `materia
 - `radius: number` — Radius
 
 **Capsule:**
-- `height: number` — Cylinder length. The stored half-height is `height / 2`. `axis` is accepted and not applied
+- `height: number` — Length of the cylinder, without the two round ends; the 2D capsule takes the total height. The stored half-height is `height / 2`.
+- `axis?: 'x' | 'y' | 'z'` — Axis of the capsule. Default `'y'`.
 
 **Convex collider:**
 - `vertices: Float32Array` — Vertex positions [x, y, z, x, y, z, ...]
@@ -248,7 +252,7 @@ onContact((contact) => {
 ### Sensor Events
 
 ```ts
-const sensor = useBoxCollider({ w: 2, h: 2, d: 2, isSensor: true })
+const sensor = useBoxCollider({ w: 2, h: 2, d: 2, sensor: true })
 
 onSensorEnter(sensor.colliderId, (entityId) => {
   console.log('Entity entered:', entityId)
@@ -520,14 +524,15 @@ The path must be a string literal in the call, or an identifier bound by `const`
 - `initialLinearVelocity?: Partial<Vec3>` — Starting velocity
 - `initialAngularVelocity?: Partial<Vec3>` — Starting angular velocity
 - `quality?: QualityPreset` — `'low'`, `'medium'`, `'high'`, or `'esport'` (default: `'medium'`)
-- `layer?`, `mask?`, `material?`, `isSensor?` — No effect on the colliders: set them on each shape
+- `layer?`, `mask?` — Default of the box, sphere and capsule of the actor; a shape wins, each on its own, `0` included. No effect on the other shapes
+- `material?`, `isSensor?` — Not applied: set them on each shape
 
 **Kinematic body (`KinematicBodyOptions<"3d">`):**
 - `initialPosition?: Vec3`
 - `initialRotation?: Quat`
 - `fixedRotation?` — When true, angular velocity calls are ignored
 
-`useStaticBody` accepts `StaticBodyOptions<"3d">` (`isSensor`, `layer`, `mask`, `material`): none of them has an effect on the colliders.
+`useStaticBody` accepts `StaticBodyOptions<"3d">`: `layer` and `mask` are the default of the box, sphere and capsule; `material` and `isSensor` are not applied.
 
 ### Applying Forces
 
@@ -582,7 +587,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 | Function | Returns | Purpose |
 |---|---|---|
-| `useStaticBody(opts?)` | `StaticBodyHandle` | Static (immovable) body. Options have no effect on the colliders. |
+| `useStaticBody(opts?)` | `StaticBodyHandle` | Static (immovable) body. `layer` and `mask`: default of boxes, spheres and capsules. |
 | `useDynamicBody(opts?)` | `DynamicBodyHandle` | Fully simulated body. |
 | `useKinematicBody(opts?)` | `KinematicBodyHandle` | Manually driven body. |
 | `useBoxCollider(opts)` | `BoxColliderHandle` | Box-shaped collider. |

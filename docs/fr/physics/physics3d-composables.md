@@ -121,6 +121,8 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 ## Colliders
 
+Une boîte, une sphère et une capsule vont sur l'unique corps de l'acteur, dans n'importe quel ordre avec le composable de corps, plusieurs formes sur un seul corps. Seule, une forme crée un corps statique au nœud de l'acteur. Les colliders convex, compound, mesh et heightfield demandent encore le corps d'abord : après un composable de corps, ou après la première boîte, sphère ou capsule. Leurs ids commencent à 65536 ; le `colliderId` d'une boîte, sphère ou capsule est son index dans l'acteur.
+
 Ajoutez des formes de collision avec des composables collider. Un acteur peut avoir plusieurs colliders :
 
 | Composable | Forme | Meilleur pour |
@@ -176,7 +178,8 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 **`BoxColliderOptions<"3d">`, `SphereColliderOptions<"3d">` et `CapsuleColliderOptions<"3d">` acceptent :**
 - `offsetX?: number`, `offsetY?: number`, `offsetZ?: number` — Décalage de position locale
-- `isSensor?: boolean` — Événements de chevauchement uniquement, pas de réponse physique
+- `sensor?: boolean` — Événements seuls, ne retient rien (`isSensor` avant)
+- `oneWay?: boolean` — Une plateforme à sens unique ne retient les corps que par le dessus, le côté opposé à la gravité. Si la plateforme est tournée, ce côté tourne avec elle. L'angle de l'autre corps ne compte pas.
 - `layer?: number | string | Array<number | string>` — Appartenance. Un nombre est un masque brut. Une chaîne est un nom de bit de `Physics3DConfig.layers`. Un tableau est combiné par OU.
 - `mask?: number | string | Array<number | string>` — Filtre de collision. Mêmes formes que `layer`.
 - `material?: string` — Nom de preset : `default`, `ice`, `rubber` ou `metal`. Un nom inconnu lève `PHYSICS3D:UNKNOWN_MATERIAL`. Résolu sur le backend WASM seulement.
@@ -202,7 +205,8 @@ Un `friction` ou `restitution` explicite remplace ce seul champ du preset `mater
 - `radius: number` — Rayon
 
 **Capsule :**
-- `height: number` — Longueur du cylindre. La demi-hauteur stockée est `height / 2`. `axis` est accepté et n'est pas appliqué
+- `height: number` — Longueur du cylindre, sans les deux bouts ronds ; la capsule 2D prend la hauteur totale. La demi-hauteur stockée est `height / 2`.
+- `axis?: 'x' | 'y' | 'z'` — Axe de la capsule. `'y'` par défaut.
 
 **Collider convexe :**
 - `vertices: Float32Array` — Positions des sommets [x, y, z, x, y, z, ...]
@@ -248,7 +252,7 @@ Objet `contact` :
 ### Événements des capteurs
 
 ```ts
-const sensor = useBoxCollider({ w: 2, h: 2, d: 2, isSensor: true })
+const sensor = useBoxCollider({ w: 2, h: 2, d: 2, sensor: true })
 
 onSensorEnter(sensor.colliderId, (entityId) => {
   console.log('Entity entered:', entityId)
@@ -519,14 +523,15 @@ Le chemin doit être un littéral de chaîne dans l'appel, ou un identifiant li�
 - `initialLinearVelocity?: Partial<Vec3>` — Vélocité initiale
 - `initialAngularVelocity?: Partial<Vec3>` — Vélocité angulaire initiale
 - `quality?: QualityPreset` — `'low'`, `'medium'`, `'high'` ou `'esport'` (défaut : `'medium'`)
-- `layer?`, `mask?`, `material?`, `isSensor?` — Sans effet sur les colliders : réglez-les sur chaque forme
+- `layer?`, `mask?` — Valeur par défaut de la boîte, de la sphère et de la capsule de l'acteur ; la forme l'emporte, chacun seul, `0` compris. Aucune action sur les autres formes
+- `material?`, `isSensor?` — Non appliqués : réglez-les sur chaque forme
 
 **Corps cinématique (`KinematicBodyOptions<"3d">`) :**
 - `initialPosition?: Vec3`
 - `initialRotation?: Quat`
 - `fixedRotation?` — Quand c'est vrai, les appels de vélocité angulaire sont ignorés
 
-`useStaticBody` accepte `StaticBodyOptions<"3d">` (`isSensor`, `layer`, `mask`, `material`) : aucun n'a d'effet sur les colliders.
+`useStaticBody` accepte `StaticBodyOptions<"3d">` : `layer` et `mask` sont la valeur par défaut de la boîte, de la sphère et de la capsule ; `material` et `isSensor` ne sont pas appliqués.
 
 ### Application des forces
 
@@ -581,7 +586,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 | Fonction | Retours | Objectif |
 |---|---|---|
-| `useStaticBody(opts?)` | `StaticBodyHandle` | Corps statique (immobile). Les options sont sans effet sur les colliders. |
+| `useStaticBody(opts?)` | `StaticBodyHandle` | Corps statique (immobile). `layer` et `mask` : défaut des boîtes, sphères et capsules. |
 | `useDynamicBody(opts?)` | `DynamicBodyHandle` | Corps entièrement simulé. |
 | `useKinematicBody(opts?)` | `KinematicBodyHandle` | Corps piloté manuellement. |
 | `useBoxCollider(opts)` | `BoxColliderHandle` | Collider en forme de boîte. |

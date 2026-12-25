@@ -115,53 +115,41 @@ export interface KinematicBodyOptions<D extends Dim> {
   fixedRotation?: boolean;
 }
 
-/** Surface fields of a 3D collider. An explicit number, `0` included, overrides the `material` preset. */
-interface SurfaceOptions {
-  /** Surface friction coefficient (≥ 0). Left out, the `material` preset (or `default`) applies. */
-  friction?: number;
-  /** Bounciness, `0` for none. Left out, the `material` preset (or `default`) applies. */
-  restitution?: number;
-}
-
-/** Filter and surface fields of a 2D collider. */
-interface RoundOptions2D {
+/** Filter and surface fields of a box, sphere or capsule collider, in both dimensions. */
+interface RoundOptions {
   layer?: LayerSelector;
   mask?: LayerSelector;
   /** Generates events and holds nothing. @default false */
   sensor?: boolean;
-  /** Surface friction coefficient (≥ 0). @default 0.5 */
+  /** Surface friction coefficient (≥ 0). 2D: @default 0.5. 3D: left out, the `material` preset. */
   friction?: number;
-  /** Bounciness, `0` for none. @default 0 */
+  /** Bounciness, `0` for none. 2D: @default 0. 3D: left out, the `material` preset. */
   restitution?: number;
-  /** Holds only what comes from above. @default false */
+  /** Holds only on its upper side, the side against gravity. @default false */
   oneWay?: boolean;
 }
 
-/** Box collider. `d` and `offsetZ` exist only in 3D. `sensor` and `oneWay` exist only in 2D. */
-export type BoxColliderOptions<D extends Dim> = {
+/** Box collider. `d`, `offsetZ` and `material` exist only in 3D. */
+export type BoxColliderOptions<D extends Dim> = RoundOptions & {
   w: number;
   h: number;
   /** Collider offset from the body along X, world units. */
   offsetX?: number;
   /** Collider offset from the body along Y, world units. */
   offsetY?: number;
-} & (D extends "3d"
-  ? ColliderFilterOptions & { d?: number; offsetZ?: number } & SurfaceOptions
-  : RoundOptions2D);
+} & (D extends "3d" ? { d?: number; offsetZ?: number; material?: string } : unknown);
 
-/** Sphere collider. `offsetZ` exists only in 3D. `sensor` and `oneWay` exist only in 2D. */
-export type SphereColliderOptions<D extends Dim> = {
+/** Sphere collider. `offsetZ` and `material` exist only in 3D. */
+export type SphereColliderOptions<D extends Dim> = RoundOptions & {
   radius: number;
   /** Collider offset from the body along X, world units. */
   offsetX?: number;
   /** Collider offset from the body along Y, world units. */
   offsetY?: number;
-} & (D extends "3d"
-  ? ColliderFilterOptions & { offsetZ?: number } & SurfaceOptions
-  : RoundOptions2D);
+} & (D extends "3d" ? { offsetZ?: number; material?: string } : unknown);
 
-/** Capsule collider. `offsetZ` and `axis` exist only in 3D. `sensor` and `oneWay` only in 2D. */
-export type CapsuleColliderOptions<D extends Dim> = {
+/** Capsule collider. `offsetZ`, `axis` and `material` exist only in 3D. */
+export type CapsuleColliderOptions<D extends Dim> = RoundOptions & {
   radius: number;
   /**
    * 2D: the total height, from end to end. Under `2 * radius` the collider is a ball of radius
@@ -172,9 +160,7 @@ export type CapsuleColliderOptions<D extends Dim> = {
   offsetX?: number;
   /** Collider offset from the body along Y, world units. */
   offsetY?: number;
-} & (D extends "3d"
-  ? ColliderFilterOptions & { offsetZ?: number; axis?: "x" | "y" | "z" } & SurfaceOptions
-  : RoundOptions2D);
+} & (D extends "3d" ? { offsetZ?: number; axis?: "x" | "y" | "z"; material?: string } : unknown);
 
 /** Resolved contact delivered to `onContact` and `physics:collision`. */
 export interface CollisionContact {

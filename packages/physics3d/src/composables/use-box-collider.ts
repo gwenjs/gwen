@@ -2,19 +2,19 @@
  * @file useBoxCollider() — attaches a box-shaped collider to the current entity.
  */
 import type { BoxColliderOptions } from "@gwenjs/physics-core";
-import type { BoxColliderHandle, Physics3DColliderOptions } from "../types/colliders";
-import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
-import { nextColliderId } from "./collider-id";
+import { usePhysics3D } from "../composables";
+import { useActorBody3D } from "../plugin/actor-body";
+import type { BoxColliderHandle } from "../types/colliders";
 
 /**
  * Attach a box-shaped collider to the current entity.
  *
- * Must be called after {@link useStaticBody} or {@link useDynamicBody} has
- * registered the body for this entity.
+ * The shape goes on the one body of the actor, in any order with the body composable. With none,
+ * that body is static, at the actor's node.
  *
- * @param options - Box dimensions and optional material, friction, restitution, sensor and layer config.
- * @returns A {@link BoxColliderHandle} with a stable `colliderId` and a `remove()` method.
+ * @param options - Box dimensions and optional material, friction, restitution, `sensor`, `oneWay` and layer config.
+ * @returns A {@link BoxColliderHandle} whose `colliderId` is its index in the actor.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
  * @example
@@ -29,35 +29,10 @@ import { nextColliderId } from "./collider-id";
  */
 export function useBoxCollider(options: BoxColliderOptions<"3d">): BoxColliderHandle {
   const physics = usePhysics3D();
-  const entityId = useEntityId("useBoxCollider");
-  const colliderId = nextColliderId();
+  // Outside an actor, the error names this composable.
+  useEntityId("useBoxCollider");
 
-  const collider: Physics3DColliderOptions = {
-    shape: {
-      type: "box",
-      halfX: options.w / 2,
-      halfY: options.h / 2,
-      halfZ: (options.d ?? options.w) / 2,
-    },
-    colliderId,
-    ...(options.offsetX !== undefined ? { offsetX: options.offsetX } : {}),
-    ...(options.offsetY !== undefined ? { offsetY: options.offsetY } : {}),
-    ...(options.offsetZ !== undefined ? { offsetZ: options.offsetZ } : {}),
-    ...(options.isSensor !== undefined ? { isSensor: options.isSensor } : {}),
-    ...(options.layer !== undefined ? { layer: options.layer } : {}),
-    ...(options.mask !== undefined ? { mask: options.mask } : {}),
-    ...(options.material !== undefined ? { material: options.material } : {}),
-    ...(options.friction !== undefined ? { friction: options.friction } : {}),
-    ...(options.restitution !== undefined ? { restitution: options.restitution } : {}),
-  };
-  physics.addCollider(entityId, collider);
-
-  return {
-    get colliderId() {
-      return colliderId;
-    },
-    remove() {
-      physics.removeCollider(entityId, colliderId);
-    },
-  };
+  const { w, h, d = w, sensor: isSensor = false, ...box } = options;
+  const shape = { type: "box", halfX: w / 2, halfY: h / 2, halfZ: d / 2 } as const;
+  return useActorBody3D(physics).add({ ...box, shape, isSensor });
 }

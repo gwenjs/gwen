@@ -1,4 +1,9 @@
-import type { LayerSelector, MaterialValues, SharedMaterialPreset } from "@gwenjs/physics-core";
+import type {
+  BodyCollider,
+  LayerSelector,
+  MaterialValues,
+  SharedMaterialPreset,
+} from "@gwenjs/physics-core";
 import type { ColliderHandle3D } from "./bodies";
 
 // ─── Colliders ─────────────────────────────────────────────────────────────────
@@ -121,11 +126,11 @@ export interface Physics3DColliderOptions {
 }
 
 /** Handle returned by {@link useBoxCollider}. */
-export type BoxColliderHandle = ColliderHandle3D;
+export type BoxColliderHandle = BodyCollider;
 /** Handle returned by {@link useSphereCollider}. */
-export type SphereColliderHandle = ColliderHandle3D;
+export type SphereColliderHandle = BodyCollider;
 /** Handle returned by {@link useCapsuleCollider}. */
-export type CapsuleColliderHandle = ColliderHandle3D;
+export type CapsuleColliderHandle = BodyCollider;
 
 /**
  * Handle returned by {@link useMeshCollider}.
