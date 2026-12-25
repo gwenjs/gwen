@@ -327,6 +327,122 @@ onSensorExit(damageZone.colliderId, (entityId) => {
 })
 ```
 
+## Lancers de rayons {#raycasts}
+
+Un rayon (`castRay`, `useRaycast`), une forme en mouvement (`castShape`, `useShapeCast`) et une zone (`useOverlap`) demandent ce qu'il y a autour. `castRay` et `castShape` répondent tout de suite, les composables `use*` redemandent après chaque pas de physique. Options et réponses : [API Physics 2D](/fr/api/physics2d#cast-ray). `wall` et `enemy` sont des noms de l'option `layers` du module.
+
+Le joueur est-il au sol ? Un rayon descend du centre du corps et dépasse un peu ses pieds :
+
+```ts check
+import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { onUpdate } from "@gwenjs/core/system";
+import { useCapsuleCollider, useDynamicBody, usePhysics2D, useRaycast } from "@gwenjs/physics2d";
+
+export const Player = defineActor(definePrefab([]), () => {
+  useDynamicBody({ fixedRotation: true });
+  useCapsuleCollider({ radius: 8, height: 32 });
+
+  const id = useEntityId();
+  const physics = usePhysics2D();
+  const pose = { x: 0, y: 0, rotation: 0 };
+  const ground = useRaycast({
+    origin: () => {
+      physics.getPosition(id, pose); // remplit `pose`, et la garde sur `null`
+      return pose;
+    },
+    direction: { x: 0, y: 1 }, // +Y va vers le bas
+    maxDist: 18, // la moitié de la hauteur fait 16
+    ignore: id,
+  });
+
+  onUpdate(() => {
+    if (ground.hit) console.log("grounded", ground.distance);
+  });
+});
+```
+
+Un ennemi voit-il le joueur à travers un mur ? Le rayon s'arrête au joueur et ne voit que les murs :
+
+```ts check
+import { castRay } from "@gwenjs/physics2d";
+import type { Physics2DAPI } from "@gwenjs/physics2d";
+
+type Point = { x: number; y: number };
+
+// `physics` vient de `usePhysics2D()`
+export function canSee(physics: Physics2DAPI, enemy: Point, player: Point): boolean {
+  const direction = { x: player.x - enemy.x, y: player.y - enemy.y };
+  const hit = castRay(physics, {
+    origin: enemy,
+    direction,
+    maxDist: Math.hypot(direction.x, direction.y),
+    groups: ["wall"],
+  });
+  return !hit.hit;
+}
+```
+
+La boîte tient-elle 64 unités à droite ? La boîte part de sa place. Le sol qui la porte n'est pas dans `wall` : un collider touché répond à la distance 0.
+
+```ts check
+import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { onUpdate } from "@gwenjs/core/system";
+import { useBoxCollider, useDynamicBody, usePhysics2D, useShapeCast } from "@gwenjs/physics2d";
+
+export const Crate = defineActor(definePrefab([]), () => {
+  useDynamicBody({ fixedRotation: true });
+  useBoxCollider({ w: 32, h: 32 });
+
+  const id = useEntityId();
+  const physics = usePhysics2D();
+  const pose = { x: 0, y: 0, rotation: 0 };
+  const side = useShapeCast({
+    shape: { type: "box", w: 32, h: 32 },
+    origin: () => {
+      physics.getPosition(id, pose);
+      return pose;
+    },
+    direction: { x: 1, y: 0 },
+    maxDist: 64, // la distance libre à vérifier
+    groups: ["wall"],
+    ignore: id,
+  });
+
+  onUpdate(() => {
+    const fits = !side.hit;
+    if (fits) console.log("room on the right");
+  });
+});
+```
+
+Qui est dans l'explosion ?
+
+```ts check
+import { onUpdate } from "@gwenjs/core/system";
+import { useOverlap } from "@gwenjs/physics2d";
+
+export function watchBlast(at: { x: number; y: number }): void {
+  const blast = useOverlap({
+    shape: { type: "sphere", radius: 80 },
+    origin: () => at,
+    groups: ["enemy"],
+  });
+  onUpdate(() => {
+    for (const id of blast.entities) console.log("in the blast", id);
+  });
+}
+```
+
+Ce qui peut surprendre :
+
+- La réponse est celle du dernier pas de physique.
+- Les vecteurs `normal` et `point` et le tableau `entities` sont réutilisés. Copiez ce que vous gardez.
+- Les capteurs sont touchés comme tout collider. Écartez-les avec `groups`.
+- `hit` peut valoir `true` avec `entity` `undefined` : un chunk de tilemap, ou un corps ajouté depuis le dernier pas.
+- `solid`, pour les rayons, vaut `true` par défaut : un rayon qui part de l'intérieur d'une forme la touche à distance 0. Avec `false` : il touche la face opposée.
+- `distance` est en unités monde.
+- Un overlap liste au plus 16 entités.
+
 ## Couches de collision
 
 Utilisez les couches pour activer/désactiver sélectivement les collisions entre les types d'objets :
@@ -480,6 +596,11 @@ onUpdate(() => {
 | `useSphereCollider(opts)` | `SphereColliderHandle` | Ajoute un cercle au corps de l'acteur. |
 | `usePolygonCollider(opts)` | `PolygonColliderHandle` | Ajoute un polygone convexe au corps de l'acteur. |
 | `usePolylineCollider(opts)` | `PolylineColliderHandle` | Ajoute une polyligne au corps de l'acteur. |
+| `castRay(physics, opts, out?)` | `RaycastResult` | Lance un rayon tout de suite. |
+| `castShape(physics, opts, out?)` | `RaycastResult` | Déplace une forme tout de suite. |
+| `useRaycast(opts)` | `UseRaycastHandle` | Lance un rayon après chaque pas de physique. |
+| `useShapeCast(opts)` | `UseShapeCastHandle` | Déplace une forme après chaque pas de physique. |
+| `useOverlap(opts)` | `UseOverlapHandle` | Liste les entités dans une forme après chaque pas de physique. |
 | `defineLayers(def)` | `Record<string, number>` | Déclare des couches de collision nommées avec des valeurs de masque de bits. |
 
 ### Gestionnaires d'événements
