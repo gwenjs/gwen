@@ -98,9 +98,10 @@ pub enum Physics2DError {
         /// Which bound refused the request.
         reason: PathRequestReject,
     },
-    /// A query argument is not finite, is negative where a length is required, or is past the world extent.
+    /// A query argument is not finite, is negative where a length is required, is past the world
+    /// extent, or is a zero direction.
     InvalidQuery {
-        /// `x`, `y`, `hw`, `hh`, or `radius`.
+        /// `x`, `y`, `hw`, `hh`, `radius`, `dx`, `dy`, `direction`, or `max_dist`.
         field: &'static str,
         /// The value the caller passed.
         value: f32,
@@ -204,7 +205,7 @@ impl fmt::Display for Physics2DError {
             ),
             Self::InvalidQuery { field, value } => write!(
                 f,
-                "physics2d query field {field} is {value}; it must be finite and within ±MAX_WORLD_EXTENT"
+                "physics2d query field {field} is {value}; the query does not accept it"
             ),
             Self::InvalidStepDelta { delta } => write!(
                 f,
