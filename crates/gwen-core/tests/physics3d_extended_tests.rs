@@ -173,6 +173,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 3, // collider_id
                 None,
+                None,
             ),
             Ok(true)
         );
@@ -196,6 +197,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF,
                 3,
+                None,
                 None,
             ),
             Err(Physics3DError::BodyNotFound { slot: 7 })
@@ -311,6 +313,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF,
                 3,
+                None,
                 None,
             ),
             Ok(true)

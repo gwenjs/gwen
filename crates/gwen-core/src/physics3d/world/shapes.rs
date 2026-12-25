@@ -27,6 +27,24 @@ pub(super) fn primitive_shape(
     })
 }
 
+/// A capsule of radius `radius` and half height `half_height` along `axis`: `0` Y, `1` X, `2` Z.
+/// The caller checks the sizes.
+pub(super) fn capsule_shape(
+    axis: u32,
+    radius: f32,
+    half_height: f32,
+) -> Result<SharedShape, Physics3DError> {
+    Ok(match axis {
+        0 => SharedShape::capsule_y(half_height, radius),
+        1 => SharedShape::capsule_x(half_height, radius),
+        2 => SharedShape::capsule_z(half_height, radius),
+        _ => {
+            let reason = InvalidColliderReason::UnknownAxis;
+            return Err(Physics3DError::InvalidCollider { reason });
+        }
+    })
+}
+
 /// Build a heightfield collider after validating the grid, the heights and the scale.
 ///
 /// `rows * cols` is computed with `checked_mul` on `u32`, so an overflow is refused on wasm32

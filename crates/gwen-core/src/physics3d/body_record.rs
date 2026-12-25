@@ -18,3 +18,6 @@ pub const COLLIDER_WORDS: usize = 13;
 /// Third half size of a box.
 pub const COLLIDER_C: usize = 11;
 pub const COLLIDER_OFFSET_Z: usize = 12;
+/// A capsule along X or along Z. No bit, or both, leave it along Y; a box or a ball reads neither.
+pub const COLLIDER_FLAG_AXIS_X: u32 = 4;
+pub const COLLIDER_FLAG_AXIS_Z: u32 = 8;

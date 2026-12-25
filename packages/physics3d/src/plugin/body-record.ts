@@ -45,3 +45,6 @@ export const COLLIDER_C = 11;
 export const COLLIDER_OFFSET_Z = 12;
 export const COLLIDER_FLAG_SENSOR = 1;
 export const COLLIDER_FLAG_ONE_WAY = 2;
+/** A capsule along X or along Z. No bit, or both, leave it along Y. */
+export const COLLIDER_FLAG_AXIS_X = 4;
+export const COLLIDER_FLAG_AXIS_Z = 8;

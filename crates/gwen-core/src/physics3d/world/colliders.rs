@@ -1,3 +1,4 @@
+use super::shapes::capsule_shape;
 use super::*;
 
 impl PhysicsWorld3D {
@@ -102,10 +103,10 @@ impl PhysicsWorld3D {
         self.insert_collider(entity_index, params, builder)
     }
 
-    /// Attach a vertical capsule collider to the rigid body of an entity.
+    /// Attach a capsule collider to the rigid body of an entity.
     ///
-    /// The capsule is oriented along the Y axis: it extends `±half_height`
-    /// metres from the centre, capped by hemispheres of `radius` metres.
+    /// The capsule extends `±half_height` metres from the centre along its axis,
+    /// capped by hemispheres of `radius` metres.
     ///
     /// # Arguments
     /// * `entity_index`  — ECS entity slot index.
@@ -118,9 +119,11 @@ impl PhysicsWorld3D {
     /// * `layer_bits`    — Collision layer bitmask.
     /// * `mask_bits`     — Collision filter bitmask.
     /// * `collider_id`   — Stable ID stored in events and used as the map key.
+    /// * `axis`          — `0` or `None` along Y, `1` along X, `2` along Z.
     ///
     /// # Errors
-    /// Same as [`Self::add_box_collider`], with `radius` and `half_height` as the sizes.
+    /// Same as [`Self::add_box_collider`], with `radius` and `half_height` as the sizes, and
+    /// [`Physics3DError::InvalidCollider`] for another `axis`.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn add_capsule_collider(
         &mut self,
@@ -136,11 +139,13 @@ impl PhysicsWorld3D {
         layer_bits: u32,
         mask_bits: u32,
         collider_id: u32,
+        axis: Option<u32>,
     ) -> Result<(), Physics3DError> {
         self.require_body(entity_index)?;
         check_collider_size(radius)?;
         check_collider_size(half_height)?;
-        let builder = ColliderBuilder::capsule_y(half_height, radius);
+        let shape = capsule_shape(axis.unwrap_or(0), radius, half_height)?;
+        let builder = ColliderBuilder::new(shape);
         let params = ColliderParams {
             offset_x,
             offset_y,

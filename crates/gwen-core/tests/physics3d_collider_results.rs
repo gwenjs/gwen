@@ -208,7 +208,7 @@ fn every_converted_export_without_a_world_returns_not_initialized() -> Outcome {
         (
             "capsule",
             e.physics3d_add_capsule_collider(
-                1, 1.0, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
+                1, 1.0, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None, None,
             )
             .err(),
         ),
@@ -302,7 +302,7 @@ fn every_add_collider_export_on_a_missing_body_returns_body_not_found() -> Outco
         e.physics3d_add_sphere_collider(99, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None)
             .err(),
         e.physics3d_add_capsule_collider(
-            99, 1.0, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
+            99, 1.0, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None, None,
         )
         .err(),
         e.physics3d_add_convex_collider(
@@ -361,7 +361,7 @@ fn add_collider_exports_return_true_and_the_collider_changes_the_simulation() ->
     );
     assert_eq!(
         with.physics3d_add_capsule_collider(
-            3, 0.25, 0.5, 0.0, 1.0, 0.0, false, 0.5, 0.0, ALL, ALL, 10, None,
+            3, 0.25, 0.5, 0.0, 1.0, 0.0, false, 0.5, 0.0, ALL, ALL, 10, None, None,
         ),
         Ok(true)
     );
@@ -534,12 +534,12 @@ fn sphere_and_capsule_sizes_are_validated() -> Outcome {
         }),
         ("capsule radius", |e, v| {
             e.physics3d_add_capsule_collider(
-                2, v, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9, None,
+                2, v, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9, None, None,
             )
         }),
         ("capsule half_height", |e, v| {
             e.physics3d_add_capsule_collider(
-                2, 0.5, v, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9, None,
+                2, 0.5, v, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9, None, None,
             )
         }),
     ];
@@ -562,7 +562,7 @@ fn offsets_are_validated_for_every_collider_export() -> Outcome {
         }),
         ("capsule offset", |e, v| {
             e.physics3d_add_capsule_collider(
-                2, 0.5, 0.5, 0.0, 0.0, v, false, 0.5, 0.0, ALL, ALL, 9, None,
+                2, 0.5, 0.5, 0.0, 0.0, v, false, 0.5, 0.0, ALL, ALL, 9, None, None,
             )
         }),
         ("convex offset", |e, v| {
@@ -607,12 +607,12 @@ fn friction_and_restitution_are_validated_for_every_collider_export() -> Outcome
         }),
         ("capsule friction", |e, v| {
             e.physics3d_add_capsule_collider(
-                2, 0.5, 0.5, 0.0, 0.0, 0.0, false, v, 0.0, ALL, ALL, 9, None,
+                2, 0.5, 0.5, 0.0, 0.0, 0.0, false, v, 0.0, ALL, ALL, 9, None, None,
             )
         }),
         ("capsule restitution", |e, v| {
             e.physics3d_add_capsule_collider(
-                2, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, v, ALL, ALL, 9, None,
+                2, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, v, ALL, ALL, 9, None, None,
             )
         }),
         ("convex friction", |e, v| {
@@ -1587,7 +1587,7 @@ fn add_sphere_collider_on_a_registered_id_is_refused() -> Outcome {
 fn add_capsule_collider_on_a_registered_id_is_refused() -> Outcome {
     duplicate_refused(box_floor, already_exists(), |e| {
         ok(e.physics3d_add_capsule_collider(
-            5, 3.0, 3.0, 0.0, 4.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7, None,
+            5, 3.0, 3.0, 0.0, 4.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7, None, None,
         ))
     })
 }

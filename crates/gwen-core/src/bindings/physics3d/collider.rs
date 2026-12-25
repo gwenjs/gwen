@@ -17,7 +17,8 @@ impl Engine {
     /// * `layer_bits`      — Collision layer membership bitmask.
     /// * `mask_bits`       — Collision filter bitmask (which layers this collider hits).
     /// * `collider_id`     — Stable application-defined ID stored in collision events.
-    /// * `one_way`         — Not `0`: bodies cross the collider from below, along its local +Y.
+    /// * `one_way`         — Not `0`: bodies cross the collider from below and are held on its
+    ///   upper side, the local Y side against gravity.
     ///
     /// # Errors
     /// Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -75,7 +76,8 @@ impl Engine {
     /// * `layer_bits`      — Collision layer membership bitmask.
     /// * `mask_bits`       — Collision filter bitmask.
     /// * `collider_id`     — Stable application-defined ID stored in collision events.
-    /// * `one_way`         — Not `0`: bodies cross the collider from below, along its local +Y.
+    /// * `one_way`         — Not `0`: bodies cross the collider from below and are held on its
+    ///   upper side, the local Y side against gravity.
     ///
     /// # Errors
     /// Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -117,9 +119,9 @@ impl Engine {
         Ok(true)
     }
 
-    /// Attach a Y-axis capsule collider to a 3D body.
+    /// Attach a capsule collider to a 3D body.
     ///
-    /// The capsule extends `±half_height` metres along the Y axis, capped by
+    /// The capsule extends `±half_height` metres along its axis, Y by default, capped by
     /// hemispheres of `radius` metres.
     ///
     /// # Arguments
@@ -133,12 +135,14 @@ impl Engine {
     /// * `layer_bits`      — Collision layer membership bitmask.
     /// * `mask_bits`       — Collision filter bitmask.
     /// * `collider_id`     — Stable application-defined ID stored in collision events.
-    /// * `one_way`         — Not `0`: bodies cross the collider from below, along its local +Y.
+    /// * `one_way`         — Not `0`: bodies cross the collider from below and are held on its
+    ///   upper side, the local Y side against gravity.
+    /// * `axis`            — The capsule axis: `0` or absent Y, `1` X, `2` Z.
     ///
     /// # Errors
     /// Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
     /// [`Physics3DError::BodyNotFound`] when the entity has no body, and typed shape errors:
-    /// INVALID_COLLIDER as for the box.
+    /// INVALID_COLLIDER as for the box, and for an `axis` outside 0, 1, and 2.
     /// COLLIDER_ALREADY_EXISTS when `(entity_index, collider_id)` is already registered; this is checked after the shape and values, and before anything is inserted.
     /// The world is unchanged on error. The success value is `true`.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
@@ -157,6 +161,7 @@ impl Engine {
         mask_bits: u32,
         collider_id: u32,
         one_way: Option<u32>,
+        axis: Option<u32>,
     ) -> Result<bool, Physics3DError> {
         let world = self.world3d_mut()?;
         world.add_capsule_collider(
@@ -172,6 +177,7 @@ impl Engine {
             layer_bits,
             mask_bits,
             collider_id,
+            axis,
         )?;
         world.set_one_way(entity_index, collider_id, one_way)?;
         Ok(true)

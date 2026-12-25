@@ -78,7 +78,8 @@ export interface Physics3DWasmBridge {
    * * `layer_bits`      — Collision layer membership bitmask.
    * * `mask_bits`       — Collision filter bitmask (which layers this collider hits).
    * * `collider_id`     — Stable application-defined ID stored in collision events.
-   * * `one_way`         — Not `0`: bodies cross the collider from below, along its local +Y.
+   * * `one_way`         — Not `0`: bodies cross the collider from below and are held on its
+   *   upper side, the local Y side against gravity.
    *
    * # Errors
    * Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -104,9 +105,9 @@ export interface Physics3DWasmBridge {
     one_way?: number | null,
   ): boolean;
   /**
-   * Attach a Y-axis capsule collider to a 3D body.
+   * Attach a capsule collider to a 3D body.
    *
-   * The capsule extends `±half_height` metres along the Y axis, capped by
+   * The capsule extends `±half_height` metres along its axis, Y by default, capped by
    * hemispheres of `radius` metres.
    *
    * # Arguments
@@ -120,12 +121,14 @@ export interface Physics3DWasmBridge {
    * * `layer_bits`      — Collision layer membership bitmask.
    * * `mask_bits`       — Collision filter bitmask.
    * * `collider_id`     — Stable application-defined ID stored in collision events.
-   * * `one_way`         — Not `0`: bodies cross the collider from below, along its local +Y.
+   * * `one_way`         — Not `0`: bodies cross the collider from below and are held on its
+   *   upper side, the local Y side against gravity.
+   * * `axis`            — The capsule axis: `0` or absent Y, `1` X, `2` Z.
    *
    * # Errors
    * Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
    * [`Physics3DError::BodyNotFound`] when the entity has no body, and typed shape errors:
-   * INVALID_COLLIDER as for the box.
+   * INVALID_COLLIDER as for the box, and for an `axis` outside 0, 1, and 2.
    * COLLIDER_ALREADY_EXISTS when `(entity_index, collider_id)` is already registered; this is checked after the shape and values, and before anything is inserted.
    * The world is unchanged on error. The success value is `true`.
    */
@@ -143,6 +146,7 @@ export interface Physics3DWasmBridge {
     mask_bits: number,
     collider_id: number,
     one_way?: number | null,
+    axis?: number | null,
   ): boolean;
   /**
    * Registers a kinematic character controller for the body at `entity_index`.
@@ -471,7 +475,8 @@ export interface Physics3DWasmBridge {
    * * `layer_bits`      — Collision layer membership bitmask.
    * * `mask_bits`       — Collision filter bitmask.
    * * `collider_id`     — Stable application-defined ID stored in collision events.
-   * * `one_way`         — Not `0`: bodies cross the collider from below, along its local +Y.
+   * * `one_way`         — Not `0`: bodies cross the collider from below and are held on its
+   *   upper side, the local Y side against gravity.
    *
    * # Errors
    * Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,

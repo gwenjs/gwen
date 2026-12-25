@@ -65,6 +65,8 @@ pub enum InvalidColliderReason {
     TooLarge,
     /// The shape kind of a build record is not 0 (box), 1 (ball), or 2 (capsule).
     UnknownShapeKind,
+    /// The capsule axis of an add call is not 0 (Y), 1 (X), or 2 (Z).
+    UnknownAxis,
 }
 
 /// Why a body record of a build buffer is refused.
@@ -386,6 +388,9 @@ impl fmt::Display for Physics3DError {
                 }
                 InvalidColliderReason::UnknownShapeKind => {
                     write!(f, "collider refused: the shape kind is outside 0, 1, and 2")
+                }
+                InvalidColliderReason::UnknownAxis => {
+                    write!(f, "collider refused: the capsule axis is outside 0, 1, and 2")
                 }
             },
             Self::InvalidJoint { reason } => match reason {

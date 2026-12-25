@@ -270,7 +270,7 @@ fn zero_sizes_keep_body_states_and_queries_finite() -> Outcome {
     })?;
     zero_size_state(|e| {
         e.physics3d_add_capsule_collider(
-            1, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2, None,
+            1, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2, None, None,
         )
     })?;
     zero_size_state(|e| {
