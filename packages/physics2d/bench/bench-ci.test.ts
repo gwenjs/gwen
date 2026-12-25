@@ -13,7 +13,8 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { gwenSourceAliases } from "../../../vitest.aliases.ts";
 import { evaluatePerfGate } from "./perf-score";
 import thresholds from "./physics-perf-thresholds.json";
 
@@ -67,6 +68,29 @@ describe("bench infrastructure", () => {
       .find((step) => step.includes("bench/timing-gate.test.ts"));
     expect(gate, "bench:ci has no step for bench/timing-gate.test.ts").toBeDefined();
     expect(gate).toMatch(/^BENCH_SLOW=1 vitest run /);
+  });
+
+  it("bench:ci runs the physics2d gate alone in its own step", async () => {
+    const pkg: unknown = JSON.parse(
+      fs.readFileSync(path.join(benchDir, "..", "package.json"), "utf8"),
+    );
+    const scripts =
+      typeof pkg === "object" && pkg !== null && "scripts" in pkg ? pkg.scripts : undefined;
+    const benchCi =
+      typeof scripts === "object" && scripts !== null && "bench:ci" in scripts
+        ? scripts["bench:ci"]
+        : undefined;
+    const steps = String(benchCi)
+      .split("&&")
+      .map((step) => step.trim());
+    expect(steps).toContain("vitest run --config bench/gate.config.ts");
+
+    const configPath = pathToFileURL(path.join(benchDir, "gate.config.ts")).href;
+    const { default: config } = await import(/* @vite-ignore */ configPath);
+    expect(config.test.projects).toBeUndefined();
+    expect(config.test.root).toBe(path.dirname(benchDir));
+    expect(config.resolve.alias).toEqual(gwenSourceAliases());
+    expect(config.test.include).toEqual(["bench/physics2d.gate.ts"]);
   });
 
   it("physics-perf-thresholds.json has all required metric keys", () => {

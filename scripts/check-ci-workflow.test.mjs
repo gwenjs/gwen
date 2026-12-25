@@ -4073,6 +4073,8 @@ const BENCH_PATTERNS = {
     "packages/physics-core/src/**",
     "packages/kit/src/**",
     "packages/physics2d/bench/**",
+    "packages/physics2d/package.json",
+    "packages/physics2d/vitest.config.ts",
   ],
   bench_physics3d: [
     "packages/physics3d/src/**",
@@ -4252,6 +4254,21 @@ test("Resolve mode selects only the benchmark steps whose input changed", () => 
     assert.equal(rust.bench_physics2d, "true");
     assert.equal(rust.bench_physics3d, "true");
     assert.equal(rust.bench, "true");
+  }
+});
+
+test("the bench_physics2d filter selects the physics2d manifest and vitest config", () => {
+  const yaml = readCi();
+  const owner = filterOwner(jobBlock(yaml, "changes"), "bench_physics2d");
+  const files = ["packages/physics2d/package.json", "packages/physics2d/vitest.config.ts"];
+  for (const file of files) assert.ok(owner.filters.bench_physics2d.includes(file), file);
+  if (picomatch) {
+    const script = resolveModeScript(yaml);
+    for (const file of files) {
+      const out = runResolveMode(script, pullEnv([file]));
+      assert.equal(out.bench_physics2d, "true", file);
+      assert.equal(out.bench, "true", file);
+    }
   }
 });
 

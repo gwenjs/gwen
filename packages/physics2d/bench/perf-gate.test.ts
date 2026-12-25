@@ -5,14 +5,18 @@
  * Tests cover:
  * - Passing payload → verdict=pass, score=100
  * - Degraded payload → verdict=fail with correct metric failures
- * - Missing preset rows → throws
+ * - Absent, null or not finite measure → the metric fails and is named
+ * - Metric with no limit in the file → fails
+ * - One line per metric, red lines kept as failures
+ * - Raw bench JSON readers → `null` for absent data
  * - Reserved metrics → null values and pass=true
  * - Partial failures → score is proportional to passing weight
  */
 
 import { describe, it, expect } from "vitest";
+import * as score from "./perf-score";
 import { evaluatePerfGate } from "./perf-score";
-import type { PerfPayload } from "./perf-score";
+import type { PerfPayload, PerfReport } from "./perf-score";
 import thresholds from "./physics-perf-thresholds.json";
 
 // ---------------------------------------------------------------------------
@@ -67,7 +71,39 @@ describe("evaluatePerfGate", () => {
     expect(report.metrics["tilemapBuildMs"]?.pass).toBe(false);
   });
 
-  it("throws when high/esport preset rows are missing", () => {
+  it("fails and names a metric whose measure is absent, null or not finite", () => {
+    const report = evaluatePerfGate(
+      {
+        solver: {
+          scenario: "solver-presets",
+          results: [
+            { preset: "high", stepP95Ms: null, tunnelRate: Number.NaN },
+            { preset: "esport", stepP95Ms: Number.POSITIVE_INFINITY, tunnelRate: 0 },
+          ],
+        },
+        tilemap: { patchMs: 10 },
+      },
+      thresholds,
+    );
+
+    for (const name of [
+      "solverHighStepP95Ms",
+      "solverHighTunnelRate",
+      "solverEsportStepP95Ms",
+      "tilemapBuildMs",
+    ]) {
+      expect(report.metrics[name], name).toMatchObject({ value: null, pass: false });
+    }
+    expect(report.verdict).toBe("fail");
+    expect(report.failures).toEqual([
+      "gate solverHighStepP95Ms: absent <= 10 ms red",
+      "gate solverHighTunnelRate: absent <= 0 ratio red",
+      "gate solverEsportStepP95Ms: absent <= 12 ms red",
+      "gate tilemapBuildMs: absent <= 1000 ms red",
+    ]);
+  });
+
+  it("fails and names the step times of missing solver rows", () => {
     const incompletePayload: PerfPayload = {
       solver: {
         scenario: "solver-presets",
@@ -79,9 +115,52 @@ describe("evaluatePerfGate", () => {
       tilemap: { buildMs: 100, patchMs: 10 },
     };
 
-    expect(() => evaluatePerfGate(incompletePayload, thresholds)).toThrow(
-      "requires `high` and `esport` rows",
+    let report: PerfReport | undefined;
+    expect(() => {
+      report = evaluatePerfGate(incompletePayload, thresholds);
+    }).not.toThrow();
+
+    expect(report?.verdict).toBe("fail");
+    expect(report?.failures).toContain("gate solverHighStepP95Ms: absent <= 10 ms red");
+    expect(report?.failures).toContain("gate solverEsportStepP95Ms: absent <= 12 ms red");
+  });
+
+  it("fails a metric that has no limit in the file", () => {
+    const { solverHighStepP95Ms: _removed, ...metrics } = thresholds.metrics;
+    const report = evaluatePerfGate(passingPayload, { ...thresholds, metrics });
+
+    expect(report.metrics["solverHighStepP95Ms"]).toMatchObject({ threshold: null, pass: false });
+    expect(report.verdict).toBe("fail");
+    expect(report.failures).toEqual(["gate solverHighStepP95Ms: 5.000000 <= absent ms red"]);
+  });
+
+  it("compares the esport tunnel rate with a limit of 0", () => {
+    const report = evaluatePerfGate(degradedPayload, thresholds);
+
+    expect(report.metrics["solverEsportTunnelRate"]).toMatchObject({
+      value: 0.5,
+      threshold: 0,
+      weight: 4,
+      unit: "ratio",
+      pass: false,
+    });
+  });
+
+  it("gives one line per metric and keeps the red ones as failures", () => {
+    const report = evaluatePerfGate(
+      { ...passingPayload, tilemap: { buildMs: 1000.5, patchMs: 120 } },
+      thresholds,
     );
+
+    expect(report.lines).toEqual([
+      "gate solverHighStepP95Ms: 5.000000 <= 10 ms green",
+      "gate solverHighTunnelRate: 0.000000 <= 0 ratio green",
+      "gate solverEsportStepP95Ms: 6.000000 <= 12 ms green",
+      "gate solverEsportTunnelRate: 0.000000 <= 0 ratio green",
+      "gate tilemapBuildMs: 1000.500000 <= 1000 ms red",
+      "gate tilemapPatchMs: 120.000000 <= 120 ms green",
+    ]);
+    expect(report.failures).toEqual(["gate tilemapBuildMs: 1000.500000 <= 1000 ms red"]);
   });
 
   it("reserved metrics have null values and pass=true", () => {
@@ -118,5 +197,37 @@ describe("evaluatePerfGate", () => {
     const partialReport = evaluatePerfGate(partialPayload, thresholds);
     expect(partialReport.score).toBeGreaterThan(0);
     expect(partialReport.score).toBeLessThan(100);
+  });
+});
+
+describe("bench JSON readers", () => {
+  it("reads the solver rows of unknown JSON with null for absent data", () => {
+    const json: unknown = {
+      scenario: "solver-presets",
+      results: [
+        { preset: "high", stepP95Ms: 2.5, tunnelRate: 0, solverIterations: 6 },
+        { preset: "esport", stepP95Ms: null },
+        "not a row",
+      ],
+    };
+
+    expect(score.readSolverBench?.(json)).toEqual({
+      scenario: "solver-presets",
+      results: [
+        { preset: "high", stepP95Ms: 2.5, tunnelRate: 0 },
+        { preset: "esport", stepP95Ms: null, tunnelRate: null },
+      ],
+    });
+    expect(score.readSolverBench?.(null)).toEqual({ scenario: null, results: [] });
+  });
+
+  it("reads the slower tilemap median and null for a missing bench", () => {
+    const file = (median: number) => ({
+      groups: [{ benchmarks: [{ name: "buildTilemapPhysicsChunks 256×128", median }] }],
+    });
+    const json: unknown = { files: [file(3), file(2)] };
+
+    expect(score.readTilemapBench?.(json)).toEqual({ buildMs: 3, patchMs: null });
+    expect(score.readTilemapBench?.({})).toEqual({ buildMs: null, patchMs: null });
   });
 });
