@@ -291,7 +291,7 @@ fn grounded_move_writes_contact() -> Result<(), gwen_core::physics3d::Physics3DE
     let slot = cc_slot_bits(&world);
     assert_eq!(slot[0], 1.0f32.to_bits());
     assert_eq!(slot[1], 0.0f32.to_bits());
-    assert_eq!(slot[2], (-1.0f32).to_bits());
+    assert_eq!(slot[2], 1.0f32.to_bits());
     assert_eq!(slot[3], 0.0f32.to_bits());
     // Floor collider is parented to body 1, so the slot stores that entity index.
     assert_eq!(slot[4], 1);

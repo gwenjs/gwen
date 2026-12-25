@@ -639,4 +639,6 @@ pub fn max_cc_entities() -> u32 {
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 #[cfg(test)]
+mod character_tests;
+#[cfg(test)]
 mod world_tests;
