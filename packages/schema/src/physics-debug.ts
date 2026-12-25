@@ -33,12 +33,28 @@ export interface DebugCollider2D {
   readonly colliderId?: number;
 }
 
-/** The colliders of one 2D world. */
+/** The last cast of one `useRaycast` ray of the 2D world, in world units. */
+export interface DebugRay2D {
+  /** The origin of that cast. */
+  readonly start: { readonly x: number; readonly y: number };
+  /** The hit point. On a miss, the point `maxDist` away along the direction. */
+  readonly end: { readonly x: number; readonly y: number };
+  /** Absent on a miss. */
+  readonly hit?: {
+    readonly point: { readonly x: number; readonly y: number };
+    /** (0, 0) when a solid ray starts inside a shape. */
+    readonly normal: { readonly x: number; readonly y: number };
+  };
+}
+
+/** The colliders and rays of one 2D world. */
 export interface PhysicsDebug2D {
   /** The `debug` option of the physics config: an overlay starts shown when it is true. */
   readonly visible: boolean;
   /** The colliders that are in the world now. The read changes nothing and wakes no body. */
   colliders(): readonly DebugCollider2D[];
+  /** The live `useRaycast` rays, each as its last cast. The read casts nothing. */
+  rays(): readonly DebugRay2D[];
 }
 
 /** One collider of the 3D world, as it is at the read. */

@@ -23,7 +23,8 @@ describe("collider overlay without a window", () => {
     await engine.use(
       definePlugin({ provides: ["physics2d:debug"] }, () => ({
         name: "test:debug-list",
-        setup: (host) => host.provide("physics2d:debug", { visible: true, colliders: () => [] }),
+        setup: (host) =>
+          host.provide("physics2d:debug", { visible: true, colliders: () => [], rays: () => [] }),
       }))(),
     );
     await engine.use(ColliderOverlayPlugin());

@@ -10,7 +10,7 @@ import { drawColliders } from "./draw.js";
 
 const LAYER = "colliders";
 
-/** A surface above every layer that draws the colliders of `debug`. */
+/** A surface above every layer that draws the colliders and rays of `debug`. */
 function surface(name: string, debug: PhysicsDebug2D): SurfaceRendererService {
   let canvas: HTMLCanvasElement | undefined;
   let context: CanvasRenderingContext2D | null = null;
@@ -42,7 +42,9 @@ function surface(name: string, debug: PhysicsDebug2D): SurfaceRendererService {
     renderViews(views) {
       if (canvas === undefined || context === null) return;
       context.clearRect(0, 0, canvas.width, canvas.height);
-      drawColliders(context, views, views.length === 0 ? [] : debug.colliders(), ratio);
+      // With no view, nothing is read.
+      const world = views.length === 0 ? undefined : debug;
+      drawColliders(context, views, world?.colliders() ?? [], world?.rays() ?? [], ratio);
     },
   };
 }
@@ -61,7 +63,8 @@ function isToggleKey(event: KeyboardEvent): boolean {
 let installs = 0;
 
 /**
- * `gwen:collider-overlay`: draws the `physics2d:debug` colliders over the game, under its cameras.
+ * `gwen:collider-overlay`: draws the `physics2d:debug` colliders and rays over the game, under its
+ * cameras.
  * It provides `colliderOverlay`, which shows and hides them, as the F2 key does.
  * With no debug service at `engine:init` it mounts nothing and listens to no key.
  */

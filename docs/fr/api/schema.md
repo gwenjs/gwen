@@ -399,12 +399,13 @@ Chaque compteur ne fait que croître. Comparez un compteur à la valeur lue la f
 
 ## Contrat de debug physique
 
-Un build de développement de `@gwenjs/physics2d` fournit les colliders de son monde sous `physics2d:debug`. Un build de production ne le fait pas : `engine.tryInject("physics2d:debug")` donne `undefined`.
+Un build de développement de `@gwenjs/physics2d` fournit les colliders et les rayons de son monde sous `physics2d:debug`. Un build de production ne le fait pas : `engine.tryInject("physics2d:debug")` donne `undefined`.
 
 | `PhysicsDebug2D` | Sens |
 | --- | --- |
 | `visible` | L'option `debug` de la config physique. Un overlay démarre affiché quand elle est vraie. |
 | `colliders()` | Une liste de `DebugCollider2D` : les colliders présents dans le monde. La lecture ne change rien. |
+| `rays()` | Une liste de `DebugRay2D` : les rayons `useRaycast` vivants, chacun à son dernier lancer. La lecture ne lance rien. |
 
 | `DebugCollider2D` | Sens |
 | --- | --- |
@@ -424,6 +425,14 @@ Un build de développement de `@gwenjs/physics2d` fournit les colliders de son m
 | `polyline` | `points` : `{ x, y }` locaux, ouvert. |
 
 Un collider n'est pas listé quand il est retiré ou a `enabled = false`, quand son corps est retiré ou désactivé, ou quand son entité est détruite, rendue à son pool ou dormante.
+
+| `DebugRay2D` | Sens |
+| --- | --- |
+| `start` | L'origine `{ x, y }` du dernier lancer, en unités monde. |
+| `end` | Le point d'impact. Sans impact, le point à `maxDist` dans la direction. |
+| `hit` | Absent sans impact. `point` et `normal`, tous deux `{ x, y }`. La normale est `(0, 0)` quand un rayon solide part de l'intérieur d'une forme. |
+
+Un rayon n'est pas listé avant son premier lancer ni après un lancer qui lève une erreur, quand il est libéré par `dispose()`, quand son scope se termine ou est rendu à son pool, quand sa scène dort, ou quand son plugin physique est retiré. Un rayon en erreur, endormi ou rendu à son pool revient à son prochain lancer réussi. `castRay`, `castShape`, `useShapeCast` et les requêtes de recouvrement ne sont jamais listés.
 
 Un build de développement de `@gwenjs/renderer-core` fournit la [superposition des colliseurs](../advanced/debug-mode.md#superposition-des-colliseurs) sous `colliderOverlay`. Dans un build de production, `engine.tryInject("colliderOverlay")` donne `undefined`.
 

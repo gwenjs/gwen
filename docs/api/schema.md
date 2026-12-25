@@ -399,12 +399,13 @@ Each counter only grows. Compare a counter with the value you read last time. A 
 
 ## Physics debug contract
 
-A dev build of `@gwenjs/physics2d` provides the colliders of its world under `physics2d:debug`. A production build does not: `engine.tryInject("physics2d:debug")` gives `undefined`.
+A dev build of `@gwenjs/physics2d` provides the colliders and rays of its world under `physics2d:debug`. A production build does not: `engine.tryInject("physics2d:debug")` gives `undefined`.
 
 | `PhysicsDebug2D` | Meaning |
 | --- | --- |
 | `visible` | The `debug` option of the physics config. An overlay starts shown when it is true. |
 | `colliders()` | A list of `DebugCollider2D`: the colliders in the world now. The read changes nothing. |
+| `rays()` | A list of `DebugRay2D`: the live `useRaycast` rays, each as its last cast. The read casts nothing. |
 
 | `DebugCollider2D` | Meaning |
 | --- | --- |
@@ -424,6 +425,14 @@ A dev build of `@gwenjs/physics2d` provides the colliders of its world under `ph
 | `polyline` | `points`: local `{ x, y }`, open. |
 
 A collider is not listed when it is removed or has `enabled = false`, when its body is removed or disabled, or when its entity is destroyed, released to its pool or dormant.
+
+| `DebugRay2D` | Meaning |
+| --- | --- |
+| `start` | The origin `{ x, y }` of the last cast, in world units. |
+| `end` | The hit point. On a miss, the point `maxDist` away along the direction. |
+| `hit` | Absent on a miss. `point` and `normal`, both `{ x, y }`. The normal is `(0, 0)` when a solid ray starts inside a shape. |
+
+A ray is not listed before its first cast or after one that throws, when it is disposed, when its scope ends or is released to its pool, when its scene sleeps, or when its physics plugin is removed. A ray that threw, slept or was released comes back at its next cast that answers. `castRay`, `castShape`, `useShapeCast` and the overlap queries are never listed.
 
 A dev build of `@gwenjs/renderer-core` provides the [collider overlay](../advanced/debug-mode.md#collider-overlay) under `colliderOverlay`. In a production build `engine.tryInject("colliderOverlay")` gives `undefined`.
 
