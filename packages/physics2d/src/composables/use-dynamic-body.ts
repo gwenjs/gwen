@@ -73,6 +73,9 @@ export function useDynamicBody(options: DynamicBodyOptions<"2d"> = {}): DynamicB
     pushed = false;
     forces.flush(dt);
   });
+  // What no flush has sent does not reach the next life, or the next body.
+  const drop = () => forces.flush(0);
+  onDisable(drop);
 
   return {
     get bodyId() {
@@ -91,7 +94,7 @@ export function useDynamicBody(options: DynamicBodyOptions<"2d"> = {}): DynamicB
      * via `applyImpulse` in the `onBeforeUpdate` hook. The accumulator is reset
      * after each flush, so this must be called every frame to sustain a force.
      * A frame whose `dt` is not finite or not above zero drops the force. Does nothing
-     * while the body is disabled.
+     * while the body is disabled. `disable()` and a pool release drop an unsent force.
      */
     applyForce(fx: number, fy: number) {
       if (!ready()) return;
@@ -108,6 +111,7 @@ export function useDynamicBody(options: DynamicBodyOptions<"2d"> = {}): DynamicB
       if (!released) record.enable();
     },
     disable() {
+      drop();
       if (released) return;
       readHandle();
       record.disable();
