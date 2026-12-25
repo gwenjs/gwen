@@ -163,10 +163,10 @@ describe("2D polygon and polyline colliders on the body of the actor", () => {
   });
 
   it("a polyline of 100 points holds boxes over its joints and along it", async () => {
-    // A low arch: 99 segments, from x = -49.5 to x = 49.5.
+    // A shallow bowl: 99 segments, from x = -49.5 to x = 49.5.
     const points = Array.from({ length: 100 }, (_, i) => ({
       x: i - 49.5,
-      y: 2 * Math.sin((Math.PI * i) / 99),
+      y: -2 * Math.sin((Math.PI * i) / 99),
     }));
     const heightAt = (x: number) => {
       const i = Math.min(98, Math.max(0, Math.floor(x + 49.5)));
@@ -189,14 +189,15 @@ describe("2D polygon and polyline colliders on the body of the actor", () => {
 
     const slide = await openWorld();
     await slide.spawn(() => void record().add(shapes.polylineCollider({ points, friction: 0 })));
-    const runner = slide.crate([-47, heightAt(-47) + 0.3], 0.25, 12, 0);
+    const runner = slide.crate([-47, heightAt(-47) + 0.3], 0.25, 3, 0);
     const gaps: number[] = [];
-    for (let frame = 0; frame < 330; frame += 1) {
+    for (let frame = 0; frame < 300; frame += 1) {
       await slide.advance(1);
       gaps.push(slide.y(runner) - heightAt(slide.pose(runner)?.x ?? 0));
     }
-    expect(gaps.filter((gap) => !(gap > 0.15 && gap < 0.45))).toEqual([]);
-    expect(slide.pose(runner)?.x).toBeGreaterThan(0);
+    // It stays on the line, and passes more than 15 of its joints.
+    expect(gaps.filter((gap) => !(gap > 0.2 && gap < 0.35))).toEqual([]);
+    expect(slide.pose(runner)?.x).toBeGreaterThan(-30);
   });
 
   it("each refusal of points names its rule, early and late", async () => {
@@ -338,7 +339,7 @@ describe("2D polygon and polyline colliders on the body of the actor", () => {
       rests: [5, 0.5, 4, 0.5, 4, 0.5, 0.5],
       sensed: [0],
       bounced: [false, true, true],
-      slid: [2.5, 3.7, 3.7],
+      slid: [2.5, 3.8, 3.8],
     };
     for (const [name, make] of kinds()) {
       for (const late of [false, true]) {

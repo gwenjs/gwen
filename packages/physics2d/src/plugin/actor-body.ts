@@ -23,12 +23,25 @@ export type Body2D = Omit<RigidBodyOptions, "additionalSolverIterations"> & {
   readonly mask?: ColliderOptions["mask"] | undefined;
   readonly pose?: { readonly x: number; readonly y: number; readonly angle?: number | undefined };
 };
+/** The points of one collider in a build record, after the words of the records. */
+export type PointsTail = {
+  /** Its words. */
+  readonly length: number;
+  /** Writes its points from word `start`, and in the record at `base` its kind and where they are. */
+  write(words: Uint32Array, floats: Float32Array, base: number, start: number): void;
+};
 /** One collider of an actor, in world units. */
 export type Collider2D = Omit<ColliderOptions, "colliderId"> &
   (
     | { readonly shape: "box"; readonly hw: number; readonly hh: number }
     | { readonly shape: "ball"; readonly radius: number }
     | { readonly shape: "capsule"; readonly radius: number; readonly halfHeight: number }
+    // Made by `points.ts` alone. The points are from the body, before the offset.
+    | {
+        readonly shape: "polygon" | "polyline";
+        readonly points: readonly { readonly x: number; readonly y: number }[];
+        readonly tail: PointsTail;
+      }
   );
 
 /** Keeps the index of a collider removed before the build: no size and no mass. */
@@ -41,11 +54,14 @@ function partOf({ maskOf }: BodySeam, c: Collider2D, body: Body2D | undefined) {
       ? ([0, c.hw, c.hh] as const)
       : c.shape === "ball"
         ? ([1, c.radius, 0] as const)
-        : ([2, c.radius, c.halfHeight] as const);
+        : c.shape === "capsule"
+          ? ([2, c.radius, c.halfHeight] as const)
+          : ([0, 0, 0] as const); // Its tail writes these three words.
   const { offsetX = 0, offsetY = 0, friction = 0.5, restitution = 0, density = 1 } = c;
   const { layer = body?.layer, mask = body?.mask } = c; // The collider wins, 0 included.
   return {
     kind,
+    tail: "tail" in c ? c.tail : undefined,
     numbers: [a, b, offsetX, offsetY, friction, restitution, density] as const,
     groups: [maskOf(layer, "layer"), maskOf(mask, "mask")] as const,
     sensor: c.isSensor ? 1 : 0,
@@ -53,11 +69,23 @@ function partOf({ maskOf }: BodySeam, c: Collider2D, body: Body2D | undefined) {
   };
 }
 
+/** Dev only. The two sizes across a collider: of a polygon, those of the box around it. */
+function sizesOf(c: Collider2D): readonly [width: number, height: number] | undefined {
+  if (c.shape === "box") return [2 * c.hw, 2 * c.hh];
+  if (c.shape === "ball" || c.shape === "capsule") return [2 * c.radius, 2 * c.radius];
+  // A polyline has no area: a flat one is not a small collider.
+  if (c.shape === "polyline") return undefined;
+  const across = (values: readonly number[]) =>
+    values.reduce((most, value) => Math.max(most, value), -Infinity) -
+    values.reduce((least, value) => Math.min(least, value), Infinity);
+  return [across(c.points.map(({ x }) => x)), across(c.points.map(({ y }) => y))];
+}
+
 /** Dev only. The size warning of the service adds, from the two sizes across, and the debug list. */
 function noteCollider({ st, cfg }: BodySeam, slot: number, id: number, c: Collider2D): void {
   if (__GWEN_DEV__) {
-    const [width, height] = c.shape === "box" ? [c.hw, c.hh] : [c.radius, c.radius];
-    warnSuspectCollider(st, cfg, 2 * width, 2 * height);
+    const sizes = sizesOf(c);
+    if (sizes) warnSuspectCollider(st, cfg, ...sizes);
     addShape(st, slot, id, c);
   }
 }
@@ -80,26 +108,29 @@ function buildRecord(
   fill: (words: Uint32Array, floats: Float32Array) => void,
 ): number {
   const pb = surface.exports;
-  const length = at.BODY_WORDS + parts.length * at.COLLIDER_WORDS;
-  const address = pb.physics_reserve_body_buffer(length);
+  const records = at.BODY_WORDS + parts.length * at.COLLIDER_WORDS;
+  // The points of the polygons and polylines go after the records.
+  let end = parts.reduce((sum, { tail }) => sum + (tail?.length ?? 0), records);
+  const address = pb.physics_reserve_body_buffer(end);
   const memory = surface.memory;
   // Read after the reserve call, which can move it. Address 0: no room, and no write there.
   if (memory === null || address === 0) {
     throw new GwenError(Physics2DErrorCodes.INVALID_BODY_RECORD, "no room for the build buffer.");
   }
-  const words = new Uint32Array(memory.buffer, address, length).fill(0);
-  const floats = new Float32Array(memory.buffer, address, length);
+  const words = new Uint32Array(memory.buffer, address, end).fill(0);
+  const floats = new Float32Array(memory.buffer, address, end);
   // Each `set` follows the order of the layout, from the word it names.
   words.set([...head, parts.length], at.BODY_SLOT);
   fill(words, floats);
-  parts.forEach(({ kind, numbers, groups, sensor, oneWay }, index) => {
+  parts.forEach(({ kind, numbers, groups, sensor, oneWay, tail }, index) => {
     const base = at.BODY_WORDS + index * at.COLLIDER_WORDS;
     const bits = sensor * at.COLLIDER_FLAG_SENSOR + oneWay * at.COLLIDER_FLAG_ONE_WAY;
     words.set([kind, bits], base + at.COLLIDER_KIND);
     floats.set(numbers, base + at.COLLIDER_A);
     words.set(groups, base + at.COLLIDER_MEMBERSHIP);
+    tail?.write(words, floats, base, (end -= tail.length));
   });
-  callPhysicsExport(st, "physics_build_bodies", () => pb.physics_build_bodies(length));
+  callPhysicsExport(st, "physics_build_bodies", () => pb.physics_build_bodies(records));
   // A new view: the build can grow the memory. The slot word now holds the raw body handle.
   const [handle = 0] = new Uint32Array(memory.buffer, address + at.BODY_SLOT * 4, 1);
   return handle;
