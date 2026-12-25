@@ -82,7 +82,14 @@ impl Physics2DLink {
             at = start + head[BODY_COLLIDERS] as usize * COLLIDER_WORDS;
             let total_mass = head[BODY_KIND] == 1 && float(BODY_MASS) > 0.0;
             let first = if add { head[BODY_FIRST_COLLIDER] } else { 0 };
-            world.add_record_colliders(handle, &self.body_words[start..at], first, total_mass)?;
+            world.add_record_colliders(
+                handle,
+                &self.body_words,
+                start..at,
+                count,
+                first,
+                total_mass,
+            )?;
         }
         Ok(())
     }

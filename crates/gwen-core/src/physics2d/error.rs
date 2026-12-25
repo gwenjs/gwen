@@ -31,10 +31,17 @@ pub enum InvalidColliderReason {
     NonFinite,
     /// A radius, a half height or the density is negative.
     Negative,
-    /// A radius or a half height is past `MAX_WORLD_EXTENT`.
+    /// A radius, a half height or a point coordinate is past `MAX_WORLD_EXTENT`.
     TooLarge,
-    /// The shape kind is not 0 (box), 1 (ball) or 2 (capsule).
+    /// The shape kind is not 0 (box), 1 (ball) or 2 (capsule), nor in a build record 3
+    /// (polygon) or 4 (polyline).
     UnknownShapeKind,
+    /// A polygon of fewer than 3 points, or a polyline of fewer than 2 different ones.
+    TooFewPoints,
+    /// All the points of a polygon are on one line.
+    PointsOnOneLine,
+    /// A polygon has a dent, crosses itself or turns more than once.
+    NotConvex,
 }
 
 /// Why a body record of a build buffer is refused.
@@ -231,6 +238,15 @@ impl fmt::Display for Physics2DError {
                 InvalidColliderReason::UnknownShapeKind => {
                     "collider refused: the shape kind is outside 0, 1, and 2"
                 }
+                InvalidColliderReason::TooFewPoints => {
+                    "collider refused: a polygon needs 3 points or more, a polyline 2 different ones"
+                }
+                InvalidColliderReason::PointsOnOneLine => {
+                    "collider refused: the points of a polygon must not all be on one line"
+                }
+                InvalidColliderReason::NotConvex => {
+                    "collider refused: a polygon must be convex and turn once: no dent, no crossing"
+                }
             }),
             Self::InvalidBodyRecord { index, reason } => {
                 let collider;
@@ -239,6 +255,10 @@ impl fmt::Display for Physics2DError {
                     BodyRecordReject::SlotTaken => "the slot already has a body",
                     BodyRecordReject::SlotRepeated => "the slot is twice in the buffer",
                     BodyRecordReject::Cut => "the record is cut by the end of the buffer",
+                    // A record takes more kinds than a collider export.
+                    BodyRecordReject::Value(InvalidColliderReason::UnknownShapeKind) => {
+                        "the shape kind is outside 0, 1, 2, 3, and 4"
+                    }
                     BodyRecordReject::Value(reason) => {
                         collider = Self::InvalidCollider { reason }.to_string();
                         collider.strip_prefix("collider refused: ").unwrap_or(&collider)

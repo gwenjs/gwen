@@ -65,7 +65,7 @@ impl PhysicsWorld {
 
     /// The closest hit of a ray, as the 7 words of `physics_cast_ray`; `None` on a miss.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
-    pub(crate) fn cast_ray(
+    pub fn cast_ray(
         &self,
         x: f32,
         y: f32,
@@ -90,9 +90,14 @@ impl PhysicsWorld {
             let (mut normal, mut point) = (hit.normal, ray.point_at(distance));
             if distance == 0.0 {
                 (normal, point) = (Vector::ZERO, ray.origin);
-            } else if normal.dot(point - collider.translation()) < 0.0 {
+            } else if collider.shape().as_polyline().is_some() {
+                // A polyline has no inside: its normal is on the side of the ray.
+                if normal.dot(direction) > 0.0 {
+                    normal = -normal;
+                }
+            } else if normal.dot(point - inner_point(collider)) < 0.0 {
                 // Rapier's normal points inward on a hollow ray that leaves the shape. Every
-                // shape here is convex and centred, so an outward normal points from the centre.
+                // other shape here is convex, so an outward normal points from inside it.
                 // The origin is not tested: rounding can put it just outside the shape.
                 normal = -normal;
             }
@@ -102,7 +107,7 @@ impl PhysicsWorld {
 
     /// The closest hit of a moving shape, as the 7 words of `physics_cast_ray`; `None` on a miss.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
-    pub(crate) fn cast_shape(
+    pub fn cast_shape(
         &self,
         kind: u32,
         a: f32,
@@ -280,6 +285,18 @@ impl PhysicsWorld {
         }
         Ok(())
     }
+}
+
+/// A point inside a convex collider: the mean of the corners of a polygon, which its origin
+/// need not be in; the centre of any other shape.
+fn inner_point(collider: &Collider) -> Vector {
+    let Some(polygon) = collider.shape().as_convex_polygon() else {
+        return collider.translation();
+    };
+    let corners = polygon.points();
+    let first = corners[0];
+    let spread: Vector = corners.iter().map(|&corner| corner - first).sum();
+    collider.position() * (first + spread / corners.len() as f32)
 }
 
 /// The 7 words of a hit on `collider`.

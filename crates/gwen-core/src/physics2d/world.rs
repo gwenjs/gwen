@@ -22,6 +22,7 @@ mod ccd;
 mod collider_setters;
 mod collider_shape;
 mod colliders;
+mod points;
 mod queries;
 mod step;
 

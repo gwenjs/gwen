@@ -1,9 +1,14 @@
 //! Reads the records of a build buffer (`body_record`): every check, then the colliders.
 
 use super::colliders::check_capsule;
+use super::points::{points_shape, record_points};
 use super::*;
 use crate::physics2d::body_record::*;
 use crate::physics2d::error::{BodyRecordReject as Reject, InvalidColliderReason};
+
+/// The collider kinds over points.
+const POLYGON: u32 = 3;
+const POLYLINE: u32 = 4;
 
 impl PhysicsWorld {
     /// Checks the records of the first `count` words, changing nothing; refuses the first bad one.
@@ -18,7 +23,7 @@ impl PhysicsWorld {
         let (mut at, mut index) = (0, 0);
         while at < count {
             let next = self
-                .check_body_record(given, at, &mut slots)
+                .check_body_record(words, given, at, &mut slots)
                 .map_err(|reason| Physics2DError::InvalidBodyRecord { index, reason })?;
             // After the record's own checks: an add after a build of its slot is `SlotRepeated`.
             let slot = given[at + BODY_SLOT];
@@ -33,6 +38,7 @@ impl PhysicsWorld {
     /// Checks the record at `at` and returns where the next one starts.
     fn check_body_record(
         &self,
+        buffer: &[u32],
         words: &[u32],
         at: usize,
         slots: &mut FxHashSet<u32>,
@@ -76,7 +82,7 @@ impl PhysicsWorld {
             return Err(Reject::Value(InvalidColliderReason::TooLarge));
         }
         for part in words[start..end].as_chunks::<COLLIDER_WORDS>().0 {
-            drop(record_collider(part, 0)?);
+            drop(record_collider(part, 0, buffer, words.len())?);
         }
         if !slots.insert(head[BODY_SLOT]) {
             return Err(Reject::SlotRepeated);
@@ -91,18 +97,23 @@ impl PhysicsWorld {
         Ok(handle.0.into_raw_parts().0)
     }
 
-    /// Adds checked collider records to the body of `handle`; their ids count up from `first`.
+    /// Adds the checked collider records of `buffer[colliders]` to the body of `handle`; their
+    /// ids count up from `first`. Their points are after the `records` words.
     /// A body with its own `total_mass` takes them at density 0, so they only give it a shape.
     pub(crate) fn add_record_colliders(
         &mut self,
         handle: u32,
-        words: &[u32],
+        buffer: &[u32],
+        colliders: std::ops::Range<usize>,
+        records: usize,
         first: u32,
         total_mass: bool,
     ) -> Result<(), Physics2DError> {
-        for (index, part) in words.as_chunks::<COLLIDER_WORDS>().0.iter().enumerate() {
+        let parts = buffer[colliders].as_chunks::<COLLIDER_WORDS>().0;
+        for (index, part) in parts.iter().enumerate() {
             // Checked by `check_body_records`, so no record is refused and no id overflows.
-            if let Ok((shape, mut opts)) = record_collider(part, first + index as u32) {
+            let id = first + index as u32;
+            if let Ok((shape, mut opts)) = record_collider(part, id, buffer, records) {
                 if total_mass {
                     opts.density = 0.0;
                 }
@@ -126,18 +137,27 @@ impl PhysicsWorld {
     }
 }
 
-/// The shape and the options of one collider record. A ball does not read its second size.
+/// The shape and the options of one collider record. A ball does not read its second size; a
+/// polygon and a polyline read their two words as where their points are in `buffer`.
 fn record_collider(
     part: &[u32],
     collider_id: u32,
+    buffer: &[u32],
+    records: usize,
 ) -> Result<(ColliderBuilder, ColliderOptions), Reject> {
     let kind = part[COLLIDER_KIND];
-    if kind > 2 {
+    if kind > POLYLINE {
         return Err(Reject::Value(InvalidColliderReason::UnknownShapeKind));
     }
     let float = |word: usize| f32::from_bits(part[word]);
-    let a = float(COLLIDER_A);
-    let b = if kind == 1 { 0.0 } else { float(COLLIDER_B) };
+    let (a, b, points) = match kind {
+        POLYGON | POLYLINE => {
+            let (start, count) = (part[COLLIDER_A], part[COLLIDER_B]);
+            (0.0, 0.0, record_points(buffer, records, start, count)?)
+        }
+        1 => (float(COLLIDER_A), 0.0, Vec::new()),
+        _ => (float(COLLIDER_A), float(COLLIDER_B), Vec::new()),
+    };
     let opts = ColliderOptions {
         material: crate::physics2d::components::PhysicsMaterial {
             friction: float(COLLIDER_FRICTION),
@@ -160,7 +180,8 @@ fn record_collider(
     let shape = match kind {
         0 => ColliderBuilder::cuboid(a, b),
         1 => ColliderBuilder::ball(a),
-        _ => ColliderBuilder::capsule_y(b, a),
+        2 => ColliderBuilder::capsule_y(b, a),
+        _ => points_shape(kind == POLYGON, points).map_err(Reject::Value)?,
     };
     Ok((shape, opts))
 }

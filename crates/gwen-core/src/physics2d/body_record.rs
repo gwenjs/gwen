@@ -1,5 +1,11 @@
 //! Layout of the 2D build buffer: the shared words, then what only 2D adds to them.
 //! A build writes each raw body handle back in its `BODY_SLOT` word: write it again to reuse.
+//!
+//! A collider kind is 0 a box, 1 a ball, 2 a capsule, 3 a convex polygon (closed) or 4 a
+//! polyline (open). For 3 and 4, `COLLIDER_A` is the index in the buffer of the first point word
+//! and `COLLIDER_B` the number of points, both as `u32`. A point is two words, x then y, as
+//! `f32` bits, from the body and moved by the offset. The points are in the reserved buffer,
+//! after the words the build reads as records.
 
 pub use crate::physics_common::body_record::*;
 
