@@ -221,6 +221,9 @@ fn joint_face(line: &Polyline, segment: usize, out: Vector) -> Option<Vector> {
     }
     let bulges = (far - joint).dot(face) < 0.0;
     let turn = face.perp_dot(beside);
-    let between = face.perp_dot(out) * turn >= 0.0 && out.perp_dot(beside) * turn >= 0.0;
+    // Without a turn there is no corner: `f32` rounds the points of a sloped straight line.
+    let between = turn.abs() > 1.0e-4
+        && face.perp_dot(out) * turn >= 0.0
+        && out.perp_dot(beside) * turn >= 0.0;
     (!(bulges && between)).then_some(face)
 }
