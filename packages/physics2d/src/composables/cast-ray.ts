@@ -49,9 +49,9 @@ export function miss(out: RaycastResult): RaycastResult {
 }
 
 /**
- * One ray in the world of the last step, written into `out`. Allocates nothing.
- * Keep it above V8's inlining limit, 460 bytes of bytecode: hence the miss and the view written
- * here. Inlined into a caller, the glue call can be left out, and then its numbers are boxed.
+ * One ray in the world of the last step, written into `out`. Allocates nothing. Keep it over
+ * 460 bytes of bytecode, V8's inlining limit: inlined into a caller, its glue call can be left
+ * out of line, and then the numbers of the ray are boxed.
  */
 export function cast(
   seam: BodySeam,
@@ -95,7 +95,6 @@ export function cast(
   // Read after the call, which may grow the memory. Seven words: slot, collider id, distance,
   // normal, point.
   let view = views.get(seam);
-  // Made again when the linear memory of the engine grows.
   if (view === undefined || view.buffer !== memory.buffer) {
     view = new DataView(memory.buffer);
     views.set(seam, view);

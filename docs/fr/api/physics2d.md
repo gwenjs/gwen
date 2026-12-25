@@ -716,33 +716,22 @@ export function lineOfSight(x: number, y: number): boolean {
 
 ### useRaycast(options) {#use-raycast}
 
-Un rayon lancé après chaque pas de physique : `onUpdate` lit la réponse de sa propre frame. Il prend les options de `castRay`, avec `origin` sous forme de fonction, qui vaut l'origine du monde par défaut.
+Un rayon lancé après chaque pas de physique : `onUpdate` lit la réponse de sa propre frame. Il prend les options de `castRay`, avec `origin` sous forme de fonction, qui vaut l'origine du monde par défaut. Il rend un handle en lecture seule avec les champs de la réponse ci-dessus, et `dispose()`.
 
 ```ts check
 import { onUpdate } from "@gwenjs/core/system";
-import type { EntityId } from "@gwenjs/core";
 import { useRaycast } from "@gwenjs/physics2d";
 
-export function watchGround(self: EntityId, at: { x: number; y: number }): void {
-  const ground = useRaycast({
-    origin: () => at,
-    direction: { x: 0, y: 1 },
-    maxDist: 20,
-    groups: ["ground"],
-    ignore: self,
-  });
+export function watchGround(at: { x: number; y: number }): void {
+  const ground = useRaycast({ origin: () => at, direction: { x: 0, y: 1 }, maxDist: 20 });
   onUpdate(() => {
     if (ground.hit) console.log(ground.entity, ground.distance, ground.normal.y);
   });
 }
 ```
 
-**Retour :** un handle en lecture seule avec les champs de la réponse ci-dessus, et `dispose()`.
-
 - `groups`, `maxDist` et `solid` sont lus à l'appel : un nom de couche inconnu lève là. `origin`, `direction` et `ignore` sont lus à chaque lancer.
-- Un capteur est touché comme tout collider. `groups` permet d'écarter les capteurs.
-- Une frame sans pas (`dt` 0, simulation retenue) ne lance rien et garde la dernière réponse.
-- Les vecteurs `normal` et `point` sont réutilisés : ce sont les mêmes objets à chaque pas. Copiez une valeur que vous gardez.
+- Un capteur est touché comme tout collider. `groups` permet d'écarter les capteurs. Une frame sans pas (`dt` 0, simulation retenue) ne lance rien et garde la dernière réponse. Les vecteurs `normal` et `point` sont réutilisés : ce sont les mêmes objets à chaque pas. Copiez une valeur que vous gardez.
 - Le rayon s'arrête quand sa portée se termine (acteur, système, plugin), au retrait du plugin physique, à `dispose()` ou à l'arrêt du moteur. Le handle lit alors une absence d'impact. Dans `engine.run()` il n'y a pas de portée : appelez `dispose()`. Un acteur d'un pool, une fois relâché, lit une absence d'impact jusqu'au premier lancer de sa vie suivante.
 - Un lancer qui échoue pendant une frame est signalé sur `engine:error`, et le handle lit une absence d'impact. Une origine ou une direction invalide donne [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query).
 

@@ -1,6 +1,4 @@
-/**
- * @file The life of a query that runs after each physics step.
- */
+/** @file The life of a query that runs after each physics step. */
 import { createEngineLocal, type GwenEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
 
@@ -9,10 +7,9 @@ import type { Physics2DAPI } from "../types/index";
 /** `physics` is the service the query was made with: once unused, its world is gone. */
 type Query = { readonly physics: Physics2DAPI; readonly run: () => void; readonly end: () => void };
 
-/** The queries of one engine, walked by one hook handler. */
+/** One per engine: its queries, its hook handler and the frame of the last physics step. */
 interface Walk {
   readonly queries: Set<Query>;
-  /** The frame of the last physics step. */
   steppedFrame: number;
   unhook: (() => void) | undefined;
 }
@@ -26,8 +23,8 @@ const walks = /* @__PURE__ */ createEngineLocal<Walk>(
 
 /**
  * Calls `run` after each physics step, before every `onUpdate`, while the caller's scope is active.
- * `reset` runs when that scope is released or ends, at `dispose()`, at the engine stop and once
- * `physics` is unused. `run` reports its own errors. `sync`, before a read, runs a query that was paused at this frame's step.
+ * `reset` runs at a release or an end of that scope, at `dispose()`, at the engine stop and once
+ * `physics` is unused. `run` reports its errors. `sync`, before a read, runs a paused query.
  */
 export function afterEachStep(
   engine: GwenEngine,
@@ -59,8 +56,7 @@ export function afterEachStep(
   // With the old queries goes the old handler: the next one hooks after the new physics step.
   for (const old of walk.queries) if (old.physics !== physics) old.end();
   walk.queries.add(query);
-  // The physics plugin hooked its step at install, so this handler runs after it. `useEngine()`
-  // gives the engine itself: the hook does not leave with the plugin of the first query.
+  // Hooked after the physics step, and on the engine: it outlives the plugin of the first query.
   walk.unhook ??= engine.hooks.hook("engine:before-update", (dt) => {
     const stepped = dt > 0;
     if (stepped) walk.steppedFrame = engine.frameCount;
