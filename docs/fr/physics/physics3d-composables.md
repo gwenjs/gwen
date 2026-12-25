@@ -121,7 +121,9 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 ## Colliders
 
-Une boîte, une sphère, une capsule, un convex et un compound vont sur l'unique corps de l'acteur, dans n'importe quel ordre avec le composable de corps, plusieurs formes sur un seul corps. Seule, une forme crée un corps statique au nœud de l'acteur. Un compound est la forme courte de plusieurs appels de formes, dans l'ordre de sa liste ; une liste vide n'ajoute rien. Seuls les colliders mesh et heightfield demandent encore le corps d'abord. Avec un composable de corps, appelez-le avant chacun d'eux. Seul un acteur sans composable de corps peut les appeler après sa première boîte, sphère, capsule, son premier convex ou compound. Leurs ids commencent à 65536 ; le `colliderId` des autres formes est leur index dans l'acteur.
+Une boîte, une sphère, une capsule, un mesh, un convex et un compound vont sur l'unique corps de l'acteur, dans n'importe quel ordre avec le composable de corps, plusieurs formes sur un seul corps. Seule, une forme crée un corps statique au nœud de l'acteur. Un compound est la forme courte de plusieurs appels de formes, dans l'ordre de sa liste ; une liste vide n'ajoute rien. Seuls les colliders heightfield demandent encore le corps d'abord. Avec un composable de corps, appelez-le avant chacun d'eux. Seul un acteur sans composable de corps peut les appeler après sa première boîte, sphère, capsule, son premier mesh, convex ou compound. Leurs ids commencent à 65536 ; le `colliderId` des autres formes est leur index dans l'acteur.
+
+`useMeshCollider` prend `sensor` (`isSensor` avant) et pas de `oneWay`. Le mesh est construit après la factory : `status` y vaut `'loading'`. `ready` se règle une seule fois : elle se résout quand le mesh entre dans le monde pour la première fois, après la construction du corps pour un petit mesh, après le chargement pour un fichier pré-calculé ou un mesh de 500 triangles ou plus. Elle rejette quand le mesh, ou un matériau posé pendant le chargement, est refusé, quand le chargement échoue, quand l'acteur finit avant, ou quand le moteur finit pendant un chargement. Elle reste en attente après `remove()` ou `abort()`, et quand le moteur finit alors que le corps est désactivé.
 
 Ajoutez des formes de collision avec des composables collider. Un acteur peut avoir plusieurs colliders :
 
@@ -193,7 +195,7 @@ Un `friction` ou `restitution` explicite remplace ce seul champ du preset `mater
 
 **Heightfield** accepte `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Il n'a pas de `isSensor` ni de décalage de position.
 
-**Mesh** accepte `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Un `friction` ou `restitution` explicite remplace ce seul champ du preset `material`, `0` compris. La densité du preset n'est pas appliquée à un mesh.
+**Mesh** accepte `offsetX`, `offsetY`, `offsetZ`, `sensor`, `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Un `friction` ou `restitution` explicite remplace ce seul champ du preset `material`, `0` compris. La densité du preset n'est pas appliquée à un mesh.
 
 **Compound** accepte `layer` et `mask` avec le même sens, partagés par toutes les formes. Il n'a pas de `material`. Chaque forme de `shapes` a son propre décalage, son `sensor`, sa `friction` et sa `restitution`. Sans `layer` ou `mask`, ceux du corps valent.
 
@@ -524,7 +526,7 @@ Le chemin doit être un littéral de chaîne dans l'appel, ou un identifiant li�
 - `initialLinearVelocity?: Partial<Vec3>` — Vélocité initiale
 - `initialAngularVelocity?: Partial<Vec3>` — Vélocité angulaire initiale
 - `quality?: QualityPreset` — `'low'`, `'medium'`, `'high'` ou `'esport'` (défaut : `'medium'`)
-- `layer?`, `mask?` — Valeur par défaut de la boîte, de la sphère, de la capsule, du convex et du compound de l'acteur ; la forme l'emporte, chacun seul, `0` compris. Aucune action sur les autres formes
+- `layer?`, `mask?` — Valeur par défaut de la boîte, de la sphère, de la capsule, du mesh, du convex et du compound de l'acteur ; la forme l'emporte, chacun seul, `0` compris. Aucune action sur les autres formes
 - `material?`, `isSensor?` — Non appliqués : réglez-les sur chaque forme
 
 **Corps cinématique (`KinematicBodyOptions<"3d">`) :**
@@ -532,7 +534,7 @@ Le chemin doit être un littéral de chaîne dans l'appel, ou un identifiant li�
 - `initialRotation?: Quat`
 - `fixedRotation?` — Quand c'est vrai, les appels de vélocité angulaire sont ignorés
 
-`useStaticBody` accepte `StaticBodyOptions<"3d">` : `layer` et `mask` sont la valeur par défaut de la boîte, de la sphère et de la capsule ; `material` et `isSensor` ne sont pas appliqués.
+`useStaticBody` accepte `StaticBodyOptions<"3d">` : `layer` et `mask` sont la valeur par défaut de chaque composable de collider sauf le heightfield ; `material` et `isSensor` ne sont pas appliqués.
 
 ### Application des forces
 

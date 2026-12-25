@@ -19,11 +19,10 @@ import type {
   GlbPath,
   MeshColliderHandle3D,
   MeshColliderOptions,
-  Physics3DColliderOptions,
 } from "../types/colliders";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
-import { nextColliderId } from "./collider-id";
+import { useActorMesh3D } from "../plugin/actor-mesh";
 import type { PreloadedBvhHandle } from "../index";
 import { GwenError } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
@@ -38,20 +37,15 @@ function isPreloadedBvhHandle(v: unknown): v is PreloadedBvhHandle {
   return typeof v === "object" && v !== null && "url" in v && "status" in v;
 }
 
-/** True when `err` is the typed error one WASM export threw (`GwenWasmError.exportName`). */
-function isRejectionOf(err: unknown, exportName: string): err is GwenError {
-  return err instanceof GwenError && "exportName" in err && err.exportName === exportName;
-}
-
 /**
  * Attach a trimesh collider to the current entity.
  *
  * **3D only — not available in \@gwenjs/physics2d.**
  *
- * Must be called after {@link useStaticBody} or {@link useDynamicBody} has
- * registered the body for this entity. Mesh colliders are recommended for
- * static bodies only; using them on dynamic bodies incurs significant performance
- * overhead in the Rapier3D solver.
+ * The mesh goes on the one body of the actor, in any order with the body composable, and it is
+ * built after the factory. With no body composable, that body is static, at the actor's node.
+ * Mesh colliders are recommended for static bodies only; using them on dynamic bodies incurs
+ * significant performance overhead in the Rapier3D solver.
  *
  * Three forms. `useMeshCollider(path, options?)` takes a relative `.glb` path that the
  * `gwen:physics3d` Vite plugin rewrites at build time when `vite.bvhPrebake` is `true`.
@@ -65,23 +59,25 @@ function isRejectionOf(err: unknown, exportName: string): err is GwenError {
  * @param options - With a `path`: {@link GlbMeshColliderOptions} (`mesh` names the mesh to bake),
  *   written as an object literal in the call, `mesh` as a string literal. A variable that holds the options is not baked.
  *   With a `handle`: {@link BakedMeshColliderOptions}, kept by `rebuild()`.
- *   Alone: vertex/index arrays or a pre-baked BVH URL. Every form takes `isSensor`, `layer`,
- *   `mask`, the offsets, `material`, `friction` and `restitution`: an explicit `friction` or
+ *   Alone: vertex/index arrays (copied at the call) or a pre-baked BVH URL. Every form takes
+ *   `sensor`, `layer`, `mask`, the offsets, `material`, `friction` and `restitution`: an explicit `friction` or
  *   `restitution` (`0` included) overrides that one field of the `material` preset.
- * @returns A {@link MeshColliderHandle3D} with `colliderId`, `remove()`,
- *   `status`, `ready`, and `abort()`.
+ * @returns A {@link MeshColliderHandle3D}: the collider of the actor, whose `colliderId` is its
+ *   index, with `status`, `ready`, `abort()` and `rebuild()`.
  * @throws {GwenError} `PHYSICS3D:INVALID_SHAPE` when a string reaches the runtime: the build did
  *   not rewrite the path (`vite.bvhPrebake` is off, or the call is not one the transform reads:
  *   the path is held in anything but a literal or a `const` string binding, the options are a variable or hold a spread or a computed key, or
  *   `mesh` is not a string literal or is repeated). Nothing is registered.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
+ * @throws {GwenError} When the build of the body refuses the mesh (`PHYSICS3D:INVALID_SHAPE` or
+ *   `INVALID_MESH_BUFFER`): the spawn throws, no body stays and `ready` rejects with the error.
  *
  * @example
  * ```typescript
  * // Synchronous — inline mesh data
  * const TerrainActor = defineActor(TerrainPrefab, () => {
- *   useStaticBody()
  *   useMeshCollider({ vertices: terrainVerts, indices: terrainIndices })
+ *   useStaticBody()
  * })
  *
  * // Async — pre-baked BVH (needs `vite.bvhPrebake: true`: the Vite plugin rewrites the literal path)
@@ -112,7 +108,7 @@ export function useMeshCollider(
   // or the call is one the transform does not read (readCandidate in packages/vite/src/transforms/
   // bvh-prebake.ts): a path that is neither a literal nor a `const` string binding, options that are not an inline object literal (a variable,
   // a spread, a computed key), or a `mesh` that is not a string literal or is repeated.
-  // This guard comes first: it must throw before usePhysics3D() and nextColliderId() run.
+  // This guard comes first: it must throw before usePhysics3D() runs.
   if (typeof first === "string") {
     throw new GwenError(
       Physics3DErrorCodes.INVALID_SHAPE,
@@ -126,153 +122,8 @@ export function useMeshCollider(
     );
   }
   const physics = usePhysics3D();
-  const entityId = useEntityId("useMeshCollider");
-  const colliderId = nextColliderId();
-
-  // Normalise: PreloadedBvhHandle + its options → MeshColliderOptions. The url comes last: the
-  // handle names the baked file.
-  const opts: MeshColliderOptions = isPreloadedBvhHandle(first)
-    ? { ...second, __bvhUrl: first.url }
-    : first;
-
-  // Tracks the current collider options. rebuild() hands friction, restitution, material, the
-  // offsets, isSensor, layer and mask of these options back to the plugin; the geometry is its own.
-  let currentOptions: MeshColliderOptions = opts;
-
-  // ── Status / ready / abort tracking ──────────────────────────────────────────
-
-  let _status: MeshColliderHandle3D["status"] = "active";
-
-  // With no load in flight, ready is already resolved
-  let _ready: Promise<void> = Promise.resolve();
-  let _abortFn: () => void = () => {
-    // no-op for synchronous colliders
-  };
-
-  const collider: Physics3DColliderOptions = {
-    shape: {
-      type: "mesh",
-      // Provide empty buffers as placeholders when using the async BVH path
-      vertices: opts.vertices ?? new Float32Array(0),
-      indices: opts.indices ?? new Uint32Array(0),
-    },
-    colliderId,
-    ...(opts.isSensor !== undefined ? { isSensor: opts.isSensor } : {}),
-    ...(opts.layer !== undefined ? { layer: opts.layer } : {}),
-    ...(opts.mask !== undefined ? { mask: opts.mask } : {}),
-    ...(opts.offsetX !== undefined ? { offsetX: opts.offsetX } : {}),
-    ...(opts.offsetY !== undefined ? { offsetY: opts.offsetY } : {}),
-    ...(opts.offsetZ !== undefined ? { offsetZ: opts.offsetZ } : {}),
-    ...(opts.friction !== undefined ? { friction: opts.friction } : {}),
-    ...(opts.restitution !== undefined ? { restitution: opts.restitution } : {}),
-    ...(opts.material !== undefined ? { material: opts.material } : {}),
-    ...(opts.__bvhUrl !== undefined ? { __bvhUrl: opts.__bvhUrl } : {}),
-  };
-  physics.addCollider(entityId, collider);
-
-  // A baked BVH url and a mesh built in the worker both leave a load in flight.
-  const pending = physics._getBvhLoadState(colliderId);
-  // Set by rebuild(): the replaced load may still settle later and must not touch `status`.
-  let superseded = false;
-  if (pending) {
-    _status = "loading";
-    _ready = pending.ready.then(
-      () => {
-        if (!superseded) _status = "active";
-      },
-      (err: unknown) => {
-        if (!superseded) _status = "error";
-        throw err;
-      },
-    );
-    // A caller that never reads `ready` must not crash on an unhandled rejection.
-    _ready.catch(() => undefined);
-    _abortFn = () => {
-      // A load that already ended leaves the collider as it is.
-      if (_status !== "loading") return;
-      pending.abort();
-      _status = "error";
-    };
-  }
-
-  return {
-    get colliderId() {
-      return colliderId;
-    },
-    get status() {
-      return _status;
-    },
-    get ready() {
-      return _ready;
-    },
-    abort() {
-      _abortFn();
-    },
-    async rebuild(vertices: Float32Array, indices: Uint32Array): Promise<void> {
-      // RFC-06c (not implemented): build the BVH in a Worker, then call rebuildMeshCollider
-      // with the result.
-      //
-      // Current implementation: one synchronous rebuildMeshCollider call below. It blocks the
-      // main thread for the length of the build, and nothing is awaited.
-      currentOptions = { ...currentOptions, vertices, indices };
-      // A load still in flight would land on this id after the rebuild: cancel it first.
-      if (pending) {
-        pending.abort();
-        superseded = true;
-      }
-      _status = "loading";
-      const rebuildOpts: Pick<
-        Physics3DColliderOptions,
-        | "isSensor"
-        | "friction"
-        | "restitution"
-        | "material"
-        | "layer"
-        | "mask"
-        | "offsetX"
-        | "offsetY"
-        | "offsetZ"
-      > = {};
-      if (currentOptions.isSensor !== undefined) rebuildOpts.isSensor = currentOptions.isSensor;
-      if (currentOptions.layer !== undefined) rebuildOpts.layer = currentOptions.layer;
-      if (currentOptions.mask !== undefined) rebuildOpts.mask = currentOptions.mask;
-      if (currentOptions.friction !== undefined) rebuildOpts.friction = currentOptions.friction;
-      if (currentOptions.restitution !== undefined) {
-        rebuildOpts.restitution = currentOptions.restitution;
-      }
-      if (currentOptions.material !== undefined) rebuildOpts.material = currentOptions.material;
-      if (currentOptions.offsetX !== undefined) rebuildOpts.offsetX = currentOptions.offsetX;
-      if (currentOptions.offsetY !== undefined) rebuildOpts.offsetY = currentOptions.offsetY;
-      if (currentOptions.offsetZ !== undefined) rebuildOpts.offsetZ = currentOptions.offsetZ;
-      let ok: boolean;
-      try {
-        ok = physics.rebuildMeshCollider(entityId, colliderId, vertices, indices, rebuildOpts);
-      } catch (err: unknown) {
-        _status = "error";
-        // The export now throws a typed error where it used to answer `false`. Report the same
-        // MESH_REBUILD_FAILED and keep the typed error as `cause`. Other errors (a dead entity)
-        // pass through unchanged.
-        if (isRejectionOf(err, "physics3d_rebuild_mesh_collider")) {
-          throw new GwenError(
-            Physics3DErrorCodes.MESH_REBUILD_FAILED,
-            "Mesh collider rebuild failed.",
-            { composable: "useMeshCollider", cause: err },
-          );
-        }
-        throw err;
-      }
-      if (!ok) {
-        _status = "error";
-        throw new GwenError(
-          Physics3DErrorCodes.MESH_REBUILD_FAILED,
-          `Mesh collider rebuild failed for entity ${String(entityId)}, collider ${colliderId}.`,
-          { composable: "useMeshCollider" },
-        );
-      }
-      _status = "active";
-    },
-    remove() {
-      physics.removeCollider(entityId, colliderId);
-    },
-  };
+  // Outside an actor, this call throws. Below, the url comes last: the handle names the file.
+  useEntityId("useMeshCollider");
+  const options = isPreloadedBvhHandle(first) ? { ...second, __bvhUrl: first.url } : first;
+  return useActorMesh3D(physics, options);
 }
