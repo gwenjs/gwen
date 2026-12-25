@@ -701,3 +701,470 @@ fn buffer_is_fixed() -> Result<(), Physics2DError> {
     assert_eq!(words(Ok(again))?.first().copied(), Some(3));
     Ok(())
 }
+
+// ─── Shape cast and overlap ──────────────────────────────────────────────────
+
+const BOX: u32 = 0;
+const BALL: u32 = 1;
+const CAPSULE: u32 = 2;
+
+/// `kind`, `a` and `b` of a moving shape.
+type Sized3 = (u32, f32, f32);
+
+/// `x`, `y` and `angle` at the start.
+type Start = (f32, f32, f32);
+
+/// A cast of `shape` from `at` along `dir` that sees every collider.
+fn sweep(
+    engine: &mut Engine,
+    shape: Sized3,
+    at: Start,
+    dir: (f32, f32),
+    max: f32,
+) -> Result<Vec<u32>, Physics2DError> {
+    let (kind, a, b) = shape;
+    words(engine.physics_cast_shape(
+        kind, a, b, at.0, at.1, at.2, dir.0, dir.1, max, EVERY, NOBODY,
+    ))
+}
+
+/// The slots of an overlap answer, sorted: word 0 is their number, at most 16.
+fn listed(answer: Result<*const u32, Physics2DError>) -> Result<Vec<u32>, Physics2DError> {
+    let ptr = answer?;
+    assert_eq!(ptr.is_null(), false, "an overlap is never null");
+    // SAFETY: an overlap answers the query buffer of a live engine, 17 words.
+    let words = unsafe { std::slice::from_raw_parts(ptr, 17) };
+    let count = words[0] as usize;
+    assert_eq!(count <= 16, true, "word 0 is at most 16, got {count}");
+    let mut slots = words[1..=count].to_vec();
+    slots.sort_unstable();
+    Ok(slots)
+}
+
+/// The slots `shape` at `at` overlaps, among every collider.
+fn overlap(engine: &mut Engine, shape: Sized3, at: Start) -> Result<Vec<u32>, Physics2DError> {
+    let (kind, a, b) = shape;
+    listed(engine.physics_overlap_shape(kind, a, b, at.0, at.1, at.2, EVERY, NOBODY))
+}
+
+/// The point of `shape`, turned by `angle`, that is the farthest along the unit vector `to`.
+fn farthest(shape: Sized3, angle: f32, to: (f32, f32)) -> (f32, f32) {
+    let (kind, a, b) = shape;
+    let (sin, cos) = angle.sin_cos();
+    let turn = |x: f32, y: f32| (cos * x - sin * y, sin * x + cos * y);
+    let local = (cos * to.0 + sin * to.1, cos * to.1 - sin * to.0);
+    match kind {
+        BOX => turn(a * local.0.signum(), b * local.1.signum()),
+        BALL => (a * to.0, a * to.1),
+        _ => {
+            let end = turn(0.0, b * local.1.signum());
+            (end.0 + a * to.0, end.1 + a * to.1)
+        }
+    }
+}
+
+#[test]
+fn shape_casts_hit_turned_wall() -> Result<(), Physics2DError> {
+    let mut engine = still()?;
+    let tilt = 0.4_f32;
+    let wall = add(&mut engine, 1, 5.0, 1.0, 2)?;
+    engine.physics_add_box_collider(
+        wall,
+        0.5,
+        4.0,
+        0.0,
+        0.5,
+        0,
+        1.0,
+        EVERY,
+        EVERY,
+        Some(7),
+        Some(1.0),
+        None,
+        None,
+    )?;
+    engine.physics_set_kinematic_position(1, 5.0, 1.0, tilt)?;
+    engine.physics_step(0.1)?;
+    engine.physics_step(0.1)?;
+
+    // Into the face of the wall that looks back at the origin, and how far along it the face is.
+    let into = (tilt.cos(), tilt.sin());
+    let face = (5.0 + into.0) * into.0 + (1.0 + into.1) * into.1 - 0.5;
+    let shapes = [
+        ((BOX, 0.3, 0.5), 0.9_f32),
+        ((BOX, 0.3, 0.5), 0.0),
+        ((BALL, 0.4, 0.0), 0.9),
+        ((CAPSULE, 0.2, 0.6), 0.9),
+        ((CAPSULE, 0.2, 0.6), 0.0),
+    ];
+    for (shape, angle) in shapes {
+        let lead = farthest(shape, angle, into);
+        let along = (face - lead.0 * into.0 - lead.1 * into.1) / into.0;
+        let expected = [along, -into.0, -into.1, along + lead.0, lead.1];
+        let hit = sweep(&mut engine, shape, (0.0, 0.0, angle), EAST, 100.0)?;
+        check(&hit, 1, 7, expected, &format!("{shape:?} turned {angle}"));
+    }
+    Ok(())
+}
+
+#[test]
+fn shape_casts_are_mirrored() -> Result<(), Physics2DError> {
+    let mut engine = still()?;
+    let sides = [(1.0_f32, 0.0_f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)];
+    for (slot, side) in (1..).zip(sides) {
+        block(&mut engine, slot, (4.0 * side.0, 4.0 * side.1), (0.5, 0.5))?;
+    }
+    engine.physics_step(0.1)?;
+    // A ball, and a box turned to lead with a corner: each touches a face at one point.
+    let diagonal = std::f32::consts::FRAC_PI_4;
+    let shapes = [
+        ((BALL, 0.25, 0.0), 0.0, 0.25),
+        ((BOX, 0.25, 0.25), diagonal, 0.25 * 2.0_f32.sqrt()),
+    ];
+    for (shape, angle, ahead) in shapes {
+        for (slot, (dx, dy)) in (1..).zip(sides) {
+            let hit = sweep(&mut engine, shape, (0.0, 0.0, angle), (dx, dy), 10.0)?;
+            let expected = [3.5 - ahead, -dx, -dy, 3.5 * dx, 3.5 * dy];
+            check(&hit, slot, u32::MAX, expected, &format!("{shape:?}"));
+        }
+    }
+    Ok(())
+}
+
+/// Slot 1 at x 3 with the sensors 1 and 2 of group 1, slot 2 at x 6 with the ball 3 of group 2.
+fn pair() -> Result<Engine, Physics2DError> {
+    let mut engine = still()?;
+    let near = add(&mut engine, 1, 3.0, 0.0, 0)?;
+    ball(&mut engine, near, (1, 0), 1, 0.0, 1)?;
+    ball(&mut engine, near, (1, 0), 2, 0.5, 1)?;
+    let far = add(&mut engine, 2, 6.0, 0.0, 0)?;
+    ball(&mut engine, far, (2, EVERY), 3, 0.0, 0)?;
+    engine.physics_step(0.1)?;
+    Ok(engine)
+}
+
+#[test]
+fn shape_cast_filters() -> Result<(), Physics2DError> {
+    let mut engine = pair()?;
+    let mover = (BALL, 0.25, 0.0);
+    let start = (0.0, 0.0, 0.0);
+    let cases = [
+        (EVERY, NOBODY, Some(1)),
+        (1, NOBODY, Some(1)),
+        (2, NOBODY, Some(2)),
+        (0, NOBODY, None),
+        (EVERY, 1, Some(2)),
+        (EVERY, 9, Some(1)),
+    ];
+    for (groups, ignore, slot) in cases {
+        let answer = engine.physics_cast_shape(
+            BALL, 0.25, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 20.0, groups, ignore,
+        );
+        let hit = words(answer)?.first().copied();
+        assert_eq!(hit, slot, "groups {groups}, ignore {ignore}");
+    }
+
+    let exact = distance(&sweep(&mut engine, mover, start, EAST, 20.0)?);
+    assert_eq!((exact - 2.25).abs() < 1e-3, true, "distance {exact}");
+    for (max, slot) in [
+        (exact, Some(1)),
+        (exact.next_up(), Some(1)),
+        (exact - 1e-3, None),
+    ] {
+        let hit = sweep(&mut engine, mover, start, EAST, max)?;
+        assert_eq!(hit.first().copied(), slot, "max_dist {max}");
+    }
+
+    let seen = |engine: &mut Engine| -> Result<Option<u32>, Physics2DError> {
+        let hit = sweep(engine, mover, start, EAST, 20.0)?;
+        Ok(hit.get(1).copied())
+    };
+    engine.physics_set_collider_enabled(1, 1, false)?;
+    assert_eq!(seen(&mut engine)?, Some(2), "collider 1 disabled");
+    engine.physics_set_collider_enabled(1, 2, false)?;
+    assert_eq!(seen(&mut engine)?, Some(3), "both disabled");
+    engine.physics_set_collider_enabled(1, 1, true)?;
+    assert_eq!(seen(&mut engine)?, Some(1), "enabled again");
+    engine.physics_remove_rigid_body(1)?;
+    assert_eq!(seen(&mut engine)?, Some(3), "body removed");
+    engine.physics_remove_rigid_body(2)?;
+    assert_eq!(seen(&mut engine)?, None, "nothing left");
+    Ok(())
+}
+
+#[test]
+fn shape_starts_in_contact_or_empty() -> Result<(), Physics2DError> {
+    let mut engine = still()?;
+    block(&mut engine, 1, (0.0, 0.0), (1.0, 1.0))?;
+    let round = add(&mut engine, 2, 10.0, 0.0, 0)?;
+    engine
+        .physics_add_ball_collider(round, 1.0, 0.0, 0.5, 0, 1.0, EVERY, EVERY, None, None, None)?;
+    let pill = add(&mut engine, 3, 20.0, 0.0, 0)?;
+    engine.physics_add_capsule_collider(
+        pill, 0.5, 0.5, 0.0, 0.5, 0, 1.0, EVERY, EVERY, None, None, None, None,
+    )?;
+    engine.physics_step(0.1)?;
+
+    let shapes = [(BOX, 0.5, 0.5), (BALL, 0.5, 0.0), (CAPSULE, 0.5, 0.5)];
+    // Each start overlaps the target, or touches its left side.
+    let starts = [
+        (1, 0.0),
+        (1, -1.25),
+        (1, -1.5),
+        (2, 8.75),
+        (2, 8.5),
+        (3, 19.5),
+        (3, 19.0),
+    ];
+    for shape in shapes {
+        for (slot, x) in starts {
+            let what = format!("{shape:?} from {x}");
+            let at = (x, 0.0, 0.0);
+            assert_eq!(overlap(&mut engine, shape, at)?, [slot], "{what}");
+            for dir in [EAST, (0.0, 1.0), (-1.0, 0.0)] {
+                for max in [0.0, 5.0] {
+                    let hit = sweep(&mut engine, shape, at, dir, max)?;
+                    check(&hit, slot, u32::MAX, [0.0, 0.0, 0.0, x, 0.0], &what);
+                }
+            }
+        }
+    }
+
+    // A size of 0 hits as a ray does, is listed inside a collider and nowhere else.
+    let mut engine = still()?;
+    block(&mut engine, 1, (4.0, 0.0), (0.5, 0.5))?;
+    engine.physics_step(0.1)?;
+    for kind in [BOX, BALL, CAPSULE] {
+        let shape = (kind, 0.0, 0.0);
+        let hit = sweep(&mut engine, shape, (0.0, 0.0, 0.0), EAST, 10.0)?;
+        check(&hit, 1, u32::MAX, [3.5, -1.0, 0.0, 3.5, 0.0], "size 0");
+        assert_eq!(overlap(&mut engine, shape, (4.0, 0.0, 0.0))?, [1], "{kind}");
+        let outside = overlap(&mut engine, shape, (0.0, 0.0, 0.0))?;
+        assert_eq!(outside, Vec::<u32>::new(), "{kind}");
+    }
+    Ok(())
+}
+
+/// The code of a refusal, then its field or its reason.
+fn why(answer: Result<*const u32, Physics2DError>) -> String {
+    match answer {
+        Err(error @ Physics2DError::InvalidQuery { field, .. }) => {
+            format!("{} {field}", error.code())
+        }
+        Err(error @ Physics2DError::InvalidCollider { reason }) => {
+            format!("{} {reason:?}", error.code())
+        }
+        other => code(other).to_owned(),
+    }
+}
+
+#[test]
+fn shape_queries_refuse_bad_values() -> Result<(), Physics2DError> {
+    let mut engine = engine()?;
+    let cast = |engine: &mut Engine, shape: Sized3, at: Start, dir: (f32, f32), max: f32| {
+        let (kind, a, b) = shape;
+        why(engine.physics_cast_shape(
+            kind, a, b, at.0, at.1, at.2, dir.0, dir.1, max, EVERY, NOBODY,
+        ))
+    };
+    let list = |engine: &mut Engine, shape: Sized3, at: Start| {
+        let (kind, a, b) = shape;
+        why(engine.physics_overlap_shape(kind, a, b, at.0, at.1, at.2, EVERY, NOBODY))
+    };
+    let (unit, zero) = ((BOX, 1.0, 1.0), (0.0, 0.0, 0.0));
+    let missing = "PHYSICS2D:NOT_INITIALIZED";
+    assert_eq!(cast(&mut engine, unit, zero, EAST, 1.0), missing);
+    assert_eq!(list(&mut engine, unit, zero), missing);
+    init(&mut engine)?;
+
+    let (nan, inf, past) = (f32::NAN, f32::INFINITY, EXTENT.next_up());
+    let kind = "PHYSICS2D:INVALID_COLLIDER UnknownShapeKind";
+    let finite = "PHYSICS2D:INVALID_COLLIDER NonFinite";
+    let negative = "PHYSICS2D:INVALID_COLLIDER Negative";
+    let large = "PHYSICS2D:INVALID_COLLIDER TooLarge";
+    let shapes = [
+        ((3, 1.0, 1.0), kind),
+        ((BOX, nan, 1.0), finite),
+        ((BOX, 1.0, inf), finite),
+        ((BOX, -1.0, 1.0), negative),
+        ((CAPSULE, 1.0, -1.0), negative),
+        ((BOX, past, 1.0), large),
+        ((CAPSULE, 1.0, past), large),
+        ((BOX, EXTENT, EXTENT), "OK"),
+        ((BALL, 1.0, nan), "OK"),
+        ((BALL, 1.0, -1.0), "OK"),
+    ];
+    for (shape, want) in shapes {
+        assert_eq!(cast(&mut engine, shape, zero, EAST, 1.0), want, "{shape:?}");
+        assert_eq!(list(&mut engine, shape, zero), want, "{shape:?}");
+    }
+
+    let starts = [
+        ((EXTENT, -EXTENT, f32::MAX), "OK"),
+        ((past, 0.0, 0.0), "PHYSICS2D:INVALID_QUERY x"),
+        ((nan, 0.0, 0.0), "PHYSICS2D:INVALID_QUERY x"),
+        ((0.0, -past, 0.0), "PHYSICS2D:INVALID_QUERY y"),
+        ((0.0, 0.0, nan), "PHYSICS2D:INVALID_QUERY angle"),
+        ((0.0, 0.0, -inf), "PHYSICS2D:INVALID_QUERY angle"),
+    ];
+    for (at, want) in starts {
+        assert_eq!(cast(&mut engine, unit, at, EAST, 1.0), want, "{at:?}");
+        assert_eq!(list(&mut engine, unit, at), want, "{at:?}");
+    }
+
+    let moves = [
+        ((1.0, 0.0), f32::MAX, "OK"),
+        ((1.0, 0.0), 0.0, "OK"),
+        ((nan, 0.0), 1.0, "PHYSICS2D:INVALID_QUERY dx"),
+        ((1.0, inf), 1.0, "PHYSICS2D:INVALID_QUERY dy"),
+        ((0.0, -0.0), 1.0, "PHYSICS2D:INVALID_QUERY direction"),
+        ((1.0, 0.0), -1.0, "PHYSICS2D:INVALID_QUERY max_dist"),
+        ((1.0, 0.0), nan, "PHYSICS2D:INVALID_QUERY max_dist"),
+        ((1.0, 0.0), inf, "PHYSICS2D:INVALID_QUERY max_dist"),
+    ];
+    for (dir, max, want) in moves {
+        assert_eq!(
+            cast(&mut engine, unit, zero, dir, max),
+            want,
+            "{dir:?} {max}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn overlap_lists_at_most_16() -> Result<(), Physics2DError> {
+    let mut engine = still()?;
+    let probe = (BALL, 1.0, 0.0);
+    let start = (0.0, 0.0, 0.0);
+    engine.physics_step(0.1)?;
+    let none = overlap(&mut engine, probe, start)?;
+    assert_eq!(none, Vec::<u32>::new(), "0 entities");
+
+    block(&mut engine, 1, (0.0, 0.0), (0.5, 0.5))?;
+    engine.physics_step(0.1)?;
+    assert_eq!(overlap(&mut engine, probe, start)?, [1], "1 entity");
+
+    for slot in 2..=16 {
+        block(&mut engine, slot, (0.0, 0.0), (0.5, 0.5))?;
+    }
+    engine.physics_step(0.1)?;
+    let all: Vec<u32> = (1..=16).collect();
+    assert_eq!(overlap(&mut engine, probe, start)?, all, "16 entities");
+
+    block(&mut engine, 17, (0.0, 0.0), (0.5, 0.5))?;
+    engine.physics_step(0.1)?;
+    // Which 16 of the 17, and their order, are not specified.
+    let mut kept = overlap(&mut engine, probe, start)?;
+    assert_eq!(kept.len(), 16, "17 entities");
+    kept.dedup();
+    assert_eq!(kept.len(), 16, "no slot twice");
+    assert_eq!(kept.iter().all(|slot| (1..=17).contains(slot)), true);
+    Ok(())
+}
+
+#[test]
+fn overlap_counts_entities_only() -> Result<(), Physics2DError> {
+    let mut engine = still()?;
+    let probe = (BALL, 1.0, 0.0);
+    let start = (0.0, 0.0, 0.0);
+    let twice = add(&mut engine, 1, 0.0, 0.0, 0)?;
+    boxed(&mut engine, twice, (0.5, 0.5))?;
+    boxed(&mut engine, twice, (0.2, 0.2))?;
+    let pseudo = 7_u32 | 0x8000_0000;
+    let chunk = engine.physics_load_tilemap_chunk_body(7, pseudo, 0.0, 0.0)?;
+    boxed(&mut engine, chunk, (0.5, 0.5))?;
+    engine.physics_step(0.1)?;
+    assert_eq!(overlap(&mut engine, probe, start)?, [1], "one entity");
+
+    for slot in 2..=16 {
+        block(&mut engine, slot, (0.0, 0.0), (0.5, 0.5))?;
+    }
+    engine.physics_step(0.1)?;
+    let all: Vec<u32> = (1..=16).collect();
+    assert_eq!(overlap(&mut engine, probe, start)?, all, "16 and a chunk");
+    Ok(())
+}
+
+#[test]
+fn overlap_reads_the_turned_shape() -> Result<(), Physics2DError> {
+    let mut engine = still()?;
+    let diagonal = std::f32::consts::FRAC_PI_4;
+    let beam = add(&mut engine, 1, 0.0, 0.0, 2)?;
+    boxed(&mut engine, beam, (2.0, 0.1))?;
+    engine.physics_set_kinematic_position(1, 0.0, 0.0, diagonal)?;
+    block(&mut engine, 2, (10.0, 0.0), (0.1, 0.1))?;
+    engine.physics_step(0.1)?;
+    engine.physics_step(0.1)?;
+
+    let probe = (BALL, 0.1, 0.0);
+    let on = overlap(&mut engine, probe, (1.0, 1.0, 0.0))?;
+    assert_eq!(on, [1], "on the beam");
+    let corner = overlap(&mut engine, probe, (1.2, -1.2, 0.0))?;
+    assert_eq!(corner, Vec::<u32>::new(), "in the bounds only");
+
+    // The moving shape is turned as well: its bounds hold slot 2, its beam may not.
+    let long = (BOX, 2.0, 0.1);
+    let along = overlap(&mut engine, long, (9.0, -1.0, diagonal))?;
+    assert_eq!(along, [2], "the beam reaches slot 2");
+    let across = overlap(&mut engine, long, (9.0, 1.0, diagonal))?;
+    assert_eq!(across, Vec::<u32>::new(), "in the bounds only");
+    Ok(())
+}
+
+#[test]
+fn overlap_filters() -> Result<(), Physics2DError> {
+    let mut engine = pair()?;
+    // A box over both entities.
+    let cases = [
+        (EVERY, NOBODY, vec![1, 2]),
+        (1, NOBODY, vec![1]),
+        (2, NOBODY, vec![2]),
+        (0, NOBODY, vec![]),
+        (EVERY, 1, vec![2]),
+        (EVERY, 9, vec![1, 2]),
+    ];
+    for (groups, ignore, slots) in cases {
+        let answer = engine.physics_overlap_shape(BOX, 3.0, 1.0, 4.0, 0.0, 0.0, groups, ignore);
+        assert_eq!(listed(answer)?, slots, "groups {groups}, ignore {ignore}");
+    }
+
+    let over = |engine: &mut Engine| overlap(engine, (BOX, 3.0, 1.0), (4.0, 0.0, 0.0));
+    engine.physics_set_collider_enabled(1, 1, false)?;
+    assert_eq!(over(&mut engine)?, [1, 2], "one collider of two disabled");
+    engine.physics_set_collider_enabled(1, 2, false)?;
+    assert_eq!(over(&mut engine)?, [2], "both disabled");
+    engine.physics_set_collider_enabled(1, 2, true)?;
+    assert_eq!(over(&mut engine)?, [1, 2], "enabled again");
+    engine.physics_remove_rigid_body(1)?;
+    assert_eq!(over(&mut engine)?, [2], "body removed");
+    Ok(())
+}
+
+#[test]
+fn shape_queries_share_one_buffer() -> Result<(), Physics2DError> {
+    let (mut first, mut second) = (still()?, still()?);
+    block(&mut first, 1, (3.0, 0.0), (0.5, 0.5))?;
+    block(&mut second, 2, (5.0, 0.0), (0.5, 0.5))?;
+    first.physics_step(0.1)?;
+    second.physics_step(0.1)?;
+    let cast = |engine: &mut Engine| {
+        engine.physics_cast_shape(
+            BALL, 0.25, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 10.0, EVERY, NOBODY,
+        )
+    };
+
+    let one = cast(&mut first)?;
+    let other = cast(&mut second)?;
+    assert_eq!(one == other, false, "one buffer per engine");
+    let kept = words(Ok(one))?.first().copied();
+    assert_eq!(kept, Some(1), "the other engine wrote elsewhere");
+
+    // Read through the newest pointer: each call wrote the buffer, so Miri retires the others.
+    let ray = first.physics_cast_ray(0.0, 0.0, 1.0, 0.0, 10.0, EVERY, NOBODY, true)?;
+    assert_eq!(ray, one, "the ray and the cast");
+    let list = first.physics_overlap_shape(BALL, 1.0, 0.0, 3.0, 0.0, 0.0, EVERY, NOBODY)?;
+    assert_eq!(list, one, "the overlap and the cast");
+    assert_eq!(listed(Ok(list))?, [1]);
+    Ok(())
+}

@@ -202,6 +202,13 @@ describe("fake table lock (physics2d)", () => {
     expect(castExportNames().filter((name) => inEveryGame.has(name))).toEqual([]);
   });
 
+  it("the shape exports are cast exports only", () => {
+    const shapes = ["physics_cast_shape", "physics_overlap_shape"];
+    expect(castExportNames().filter((name) => shapes.includes(name))).toEqual(shapes);
+    const inEveryGame = new Set<string>(PHYSICS2D_WASM_EXPORTS);
+    expect(shapes.filter((name) => inEveryGame.has(name))).toEqual([]);
+  });
+
   it("member list and parameter count equal the lock", () => {
     const own = interfaceParamCounts();
     expect([...own.keys()].sort()).toEqual(
