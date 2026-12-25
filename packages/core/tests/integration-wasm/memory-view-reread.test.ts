@@ -2,6 +2,8 @@
  * `CORE:MEMORY_VIEW_DETACHED` is for a view somebody may keep an array of. A view whose owner reads
  * `.array` at each use, and gives it to nobody, is silent. Real WASM: the memory grows by a Rust
  * allocation and the frame loop sees it. No hand-set epoch, no `noteGrowth` call.
+ * Dev only: production has no such warning, so a silent case there would prove nothing.
+ * `p1-memory-growth.test.ts` and the vite dev-strip test hold the production side.
  */
 import { describe, expect, it } from "vitest";
 
@@ -78,7 +80,7 @@ async function growAndAdvance(handle: RealEngineHandle, dt = STEP): Promise<void
 }
 
 describe("views the framework reads again at each use", () => {
-  it("silent 2D histories", async () => {
+  it.runIf(__GWEN_DEV__)("silent 2D histories", async () => {
     await withEngine(async (handle) => {
       const { engine } = handle;
       const seen = detachedWarnings(handle);
@@ -103,7 +105,7 @@ describe("views the framework reads again at each use", () => {
     }, 60);
   });
 
-  it("silent 3D histories", async () => {
+  it.runIf(__GWEN_DEV__)("silent 3D histories", async () => {
     await withEngine(async (handle) => {
       const { engine } = handle;
       const seen = detachedWarnings(handle);
@@ -145,7 +147,7 @@ describe("views the framework reads again at each use", () => {
     }, 60);
   });
 
-  it("silent 3D world read", async () => {
+  it.runIf(__GWEN_DEV__)("silent 3D world read", async () => {
     await withEngine(async (handle) => {
       const { engine } = handle;
       const seen = detachedWarnings(handle);
@@ -171,7 +173,7 @@ describe("views the framework reads again at each use", () => {
     });
   });
 
-  it("silent staging", async () => {
+  it.runIf(__GWEN_DEV__)("silent staging", async () => {
     await withEngine(async (handle) => {
       const { engine } = handle;
       const seen = detachedWarnings(handle);
@@ -189,7 +191,7 @@ describe("views the framework reads again at each use", () => {
     });
   });
 
-  it("silent module transforms", async () => {
+  it.runIf(__GWEN_DEV__)("silent module transforms", async () => {
     await withEngine(async (handle) => {
       const { engine, bridge } = handle;
       const seen = detachedWarnings(handle);
@@ -219,7 +221,7 @@ describe("views the framework reads again at each use", () => {
     });
   });
 
-  it("a plain view warns per growth", async () => {
+  it.runIf(__GWEN_DEV__)("a plain view warns per growth", async () => {
     await withEngine(async (handle) => {
       const { engine, bridge } = handle;
       const seen = detachedWarnings(handle);
@@ -237,10 +239,6 @@ describe("views the framework reads again at each use", () => {
         epochs.push(engine.memory.epoch);
       }
 
-      if (!__GWEN_DEV__) {
-        expect(seen).toEqual([]);
-        return;
-      }
       expect(seen.map((event) => [event.context?.["view"], event.context?.["epoch"]])).toEqual(
         epochs.flatMap((epoch) => [
           ["test:plain", epoch],
@@ -259,7 +257,7 @@ describe("views the framework reads again at each use", () => {
     });
   });
 
-  it("a marked view is silent", async () => {
+  it.runIf(__GWEN_DEV__)("a marked view is silent", async () => {
     await withEngine(async (handle) => {
       const { engine, bridge } = handle;
       const seen = detachedWarnings(handle);
@@ -274,7 +272,7 @@ describe("views the framework reads again at each use", () => {
       await growAndAdvance(handle);
 
       expect(marked.array[0]).toBe(42);
-      expect(viewsOf(seen)).toEqual(__GWEN_DEV__ ? ["test:plain"] : []);
+      expect(viewsOf(seen)).toEqual(["test:plain"]);
     });
   });
 });
