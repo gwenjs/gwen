@@ -69,7 +69,7 @@ A development build draws the colliders of `@gwenjs/physics2d` over the game, th
 - The **F2** key shows and hides it. A held key, a key with a modifier and a key typed in a field do nothing.
 - In code: `engine.tryInject("colliderOverlay")?.toggle()`. `toggle(true)` shows it, `toggle(false)` hides it, and `visible` reads the state.
 - It needs `@gwenjs/physics2d` in the game. Without it, F2 and `toggle()` do nothing.
-- **Blue**: static. **Green**: dynamic. **Yellow**: kinematic. **Magenta**, dashed: sensor, whatever its body.
+- **Blue**: static. **Green**: dynamic. **Yellow**: kinematic. **Red**: asleep, a dynamic body only. **Magenta**, dashed: sensor, whatever its body.
 - It draws 2D colliders only, each one at the pose of the last step.
 - It needs an active camera. Without one it writes `Colliders: no active camera`.
 

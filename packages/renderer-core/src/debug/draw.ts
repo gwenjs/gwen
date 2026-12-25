@@ -5,6 +5,7 @@ const COLOURS = {
   static: "#0000ff",
   dynamic: "#00ff00",
   kinematic: "#ffff00",
+  asleep: "#ff0000",
 } satisfies Record<DebugCollider2D["state"], string>;
 const SENSOR = "#ff00ff";
 /** Segments of a half circle. */

@@ -316,6 +316,13 @@ export interface Physics2DWasmBridge {
     length_unit?: number | null,
   ): void;
   /**
+   * Whether the body in `slot` sleeps. Reads only: no body wakes.
+   *
+   * `WorldNotInitialized` when `physics_init` has not run.
+   * `BodyNotFound` when the slot has no rigid body.
+   */
+  physics_is_body_sleeping(slot: number): boolean;
+  /**
    * Create a static rigid body for a tilemap chunk at world position `(x, y)`.
    *
    * Tilemap chunks use a `pseudo_entity` index derived from `chunk_id` so they

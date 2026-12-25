@@ -299,6 +299,16 @@ impl Physics2DLink {
         Ok(world.get_linear_velocity(slot))
     }
 
+    /// Whether the body in `slot` sleeps.
+    /// Refused with `WorldNotInitialized`, `BodyNotFound`, in that order.
+    pub fn is_body_sleeping(&self, slot: u32) -> Result<bool, Physics2DError> {
+        let Some(world) = self.world.as_ref() else {
+            return Err(Physics2DError::WorldNotInitialized);
+        };
+        let sleeping = world.is_body_sleeping(slot);
+        sleeping.ok_or(Physics2DError::BodyNotFound { slot })
+    }
+
     /// Reads `is_enabled` for the body in `slot`. A missing world or slot is `false`.
     pub fn is_body_enabled(&self, slot: u32) -> bool {
         let Some(world) = self.world.as_ref() else {

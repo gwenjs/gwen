@@ -59,9 +59,10 @@ const WORLD_EXPORTS: [&str; 9] = [
     "physics_set_global_ccd_enabled",
 ];
 
-const BODY_EXPORTS: [&str; 3] = [
+const BODY_EXPORTS: [&str; 4] = [
     "physics_add_rigid_body",
     "physics_set_fixed_rotation",
+    "physics_is_body_sleeping",
     "physics_remove_rigid_body",
 ];
 
@@ -135,7 +136,7 @@ fn world_holds_the_nine_world_exports_and_bindings_holds_none() {
 }
 
 #[test]
-fn body_holds_the_three_body_exports_and_bindings_holds_none() {
+fn body_holds_the_four_body_exports_and_bindings_holds_none() {
     assert_section("bindings/physics2d/body.rs", &BODY_EXPORTS);
 }
 

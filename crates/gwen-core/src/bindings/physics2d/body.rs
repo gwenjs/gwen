@@ -69,6 +69,14 @@ impl Engine {
         world.lock_body_rotation(slot, fixed)
     }
 
+    /// Whether the body in `slot` sleeps. Reads only: no body wakes.
+    ///
+    /// `WorldNotInitialized` when `physics_init` has not run.
+    /// `BodyNotFound` when the slot has no rigid body.
+    pub fn physics_is_body_sleeping(&self, slot: u32) -> Result<bool, Physics2DError> {
+        self.physics2d.is_body_sleeping(slot)
+    }
+
     /// Remove the rigid body of `slot`.
     ///
     /// `BodyNotFound` when the slot has no rigid body.

@@ -222,9 +222,9 @@ describe("fake table lock (physics2d)", () => {
   it("member list and parameter count equal the lock", () => {
     const own = interfaceParamCounts();
     expect([...own.keys()].sort()).toEqual(
-      [...PHYSICS2D_WASM_EXPORTS, ...castExportNames()].sort(),
+      [...PHYSICS2D_WASM_EXPORTS, ...castExportNames(), "physics_is_body_sleeping"].sort(),
     );
-    expect(own.size).toBe(50);
+    expect(own.size).toBe(51);
     const lock = lockDtsParamCounts();
     expect(countMismatches(own, lock)).toEqual([]);
     // The comparison bites: one changed count in the lock data is reported.
