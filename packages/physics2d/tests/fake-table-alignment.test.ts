@@ -208,6 +208,7 @@ describe("fake table lock (physics2d)", () => {
       "physics_cast_ray",
       "physics_cast_shape",
       "physics_get_query_buffer_ptr",
+      "physics_move_character",
       "physics_overlap_shape",
     ]);
     const inEveryGame = new Set<string>(PHYSICS2D_WASM_EXPORTS);
@@ -220,6 +221,7 @@ describe("fake table lock (physics2d)", () => {
       ["physics_cast_ray", ["groups", "ignore", "solid"]],
       ["physics_cast_shape", ["kind", "groups", "ignore"]],
       ["physics_get_query_buffer_ptr", []],
+      ["physics_move_character", ["slot"]],
       ["physics_overlap_shape", ["kind", "groups", "ignore"]],
     ]);
   });
@@ -229,6 +231,11 @@ describe("fake table lock (physics2d)", () => {
     expect(castExportNames().filter((name) => shapes.includes(name))).toEqual(shapes);
     const inEveryGame = new Set<string>(PHYSICS2D_WASM_EXPORTS);
     expect(shapes.filter((name) => inEveryGame.has(name))).toEqual([]);
+  });
+
+  it("the character move is a cast export", () => {
+    expect(castExportNames()).toContain("physics_move_character");
+    expect(new Set<string>(PHYSICS2D_WASM_EXPORTS).has("physics_move_character")).toBe(false);
   });
 
   it("the sleeping read is in neither export list", () => {
@@ -242,7 +249,7 @@ describe("fake table lock (physics2d)", () => {
     expect([...own.keys()].sort()).toEqual(
       [...PHYSICS2D_WASM_EXPORTS, ...castExportNames(), "physics_is_body_sleeping"].sort(),
     );
-    expect(own.size).toBe(52);
+    expect(own.size).toBe(53);
     const lock = lockDtsParamCounts();
     expect(countMismatches(own, lock)).toEqual([]);
     // The comparison bites: one changed count in the lock data is reported.
