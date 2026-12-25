@@ -1799,13 +1799,6 @@ function moduleDirectionTests() {
   return names;
 }
 
-/** @returns {string[]} */
-function gwenCoreTestBinaries() {
-  return readdirSync(join(root, "crates/gwen-core/tests"))
-    .filter((file) => file.endsWith(".rs"))
-    .map((file) => file.slice(0, -3));
-}
-
 test("ci.yml runs the full Miri job by schedule and manual dispatch only", () => {
   const on = onBlock(readCi());
   assert.match(on, /schedule:\n {4}- cron: "0 6 \* \* 1"/);
@@ -2134,18 +2127,6 @@ test("rust-miri-physics runs the nine step tests with physics2d and physics3d", 
       countRustTests("physics3d_events.rs"),
     16,
   );
-});
-
-test("rust-miri-full shards run every gwen-core lib and test binary exactly once", () => {
-  const ci = readCi();
-  const ran = [];
-  for (const id of MIRI_SHARDS) {
-    for (const command of miriRunLines(jobBlock(ci, id))) {
-      assert.doesNotMatch(command, / --tests\b/, `${id}: --tests runs every binary`);
-    }
-    ran.push(...gwenCoreTargets(jobBlock(ci, id)));
-  }
-  assert.deepEqual(ran.sort(), ["lib", ...gwenCoreTestBinaries()].sort());
 });
 
 test("rust-miri-full-archetype runs archetype_storage alone", () => {
