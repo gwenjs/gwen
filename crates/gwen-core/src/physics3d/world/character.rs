@@ -1,5 +1,94 @@
 use super::*;
 
+/// The contact under a character whose normal is the most along up.
+struct Ground {
+    /// Unit vector out of the ground.
+    normal: Vector,
+    /// Contact point on the character, in world space.
+    point: Vector,
+    /// Body of the ground collider, `None` for a collider of the world.
+    body: Option<RigidBodyHandle>,
+}
+
+/// Looks under `shape` at `pose`, as far as `reach`, at what `queries` lets through.
+/// A contact counts as ground with the threshold of Rapier's own `grounded`.
+fn ground_under(
+    queries: &QueryPipeline,
+    shape: &dyn Shape,
+    pose: &Pose,
+    reach: f32,
+) -> Option<Ground> {
+    let aabb = shape.compute_aabb(pose).loosened(reach);
+    let mut manifolds: Vec<ContactManifold> = Vec::new();
+    let mut ground: Option<Ground> = None;
+    for (_, collider) in queries.intersect_aabb_conservative(aabb) {
+        manifolds.clear();
+        // An unsupported pair of shapes gives no manifold: it is not a ground.
+        let _ = DefaultQueryDispatcher.contact_manifolds(
+            &pose.inv_mul(collider.position()),
+            shape,
+            collider.shape(),
+            reach,
+            &mut manifolds,
+            &mut None,
+        );
+        for manifold in &manifolds {
+            // Subtracted from zero, not negated: a flat floor gives `0.0`, never `-0.0`.
+            let normal = Vector::ZERO - pose.rotation * manifold.local_n1;
+            let best = ground.as_ref().map_or(1.0e-3, |g| g.normal.y);
+            let touch = manifold.points.iter().find(|p| p.dist <= reach);
+            if let Some(touch) = touch.filter(|_| normal.y >= best) {
+                ground = Some(Ground {
+                    normal,
+                    point: pose * touch.local_p1,
+                    body: collider.parent(),
+                });
+            }
+        }
+    }
+    ground
+}
+
+/// Says whether the character stands within one step of a ground, with a step to climb just
+/// ahead along `level`: seen from one step higher and past the edge, a walkable face is above
+/// its feet.
+fn step_ahead(
+    queries: &QueryPipeline,
+    cc: &KinematicCharacterController,
+    shape: &dyn Shape,
+    pose: &Pose,
+    level: Vector,
+) -> bool {
+    let (Some(autostep), Some(dir)) = (cc.autostep, level.try_normalize()) else {
+        return false;
+    };
+    let skin = length(cc.offset);
+    let lift = length(autostep.max_height) + skin;
+    let cast_down = |from: &Pose, reach: f32| {
+        let options = ShapeCastOptions {
+            target_distance: skin,
+            stop_at_penetration: false,
+            max_time_of_impact: reach,
+            compute_impact_geometry_on_penetration: true,
+        };
+        queries.cast_shape(from, -Vector::Y, shape, options)
+    };
+    let half = shape.compute_local_aabb().half_extents();
+    let mut above = *pose;
+    above.translation +=
+        Vector::Y * lift + dir * (half.x.max(half.z) + skin + length(autostep.min_width));
+    cast_down(pose, lift).is_some()
+        && cast_down(&above, lift).is_some_and(|(_, hit)| {
+            hit.time_of_impact < lift - 0.01 && hit.normal1.y >= cc.max_slope_climb_angle.cos()
+        })
+}
+
+/// The lengths of a controller are all set in metres.
+fn length(value: CharacterLength) -> f32 {
+    let (CharacterLength::Absolute(metres) | CharacterLength::Relative(metres)) = value;
+    metres
+}
+
 impl PhysicsWorld3D {
     // ── RFC-09D: Character Controller ─────────────────────────────────────────
 
@@ -133,6 +222,10 @@ impl PhysicsWorld3D {
     ///
     /// [`step`] fills the broad phase. A move before the first step sees no colliders.
     ///
+    /// The shape and the collision groups are those of the first collider of the body that is not a
+    /// sensor. Sensors never stop the character. A character on a kinematic body also moves by the
+    /// motion that body had at the last step.
+    ///
     /// # Arguments
     /// * `entity_index` — ECS entity slot index.
     /// * `vx/vy/vz`     — Desired velocity in world space (m/s).
@@ -141,6 +234,9 @@ impl PhysicsWorld3D {
     /// Results are written to [`CC_STATE_BUFFER`] at the slot index assigned
     /// by [`add_character_controller`]. Buffer layout per slot (stride 5):
     /// `[grounded, normal_x, normal_y, normal_z, ground_entity_bits]`
+    ///
+    /// They describe the ground under the character at the end of the move, with a unit normal out
+    /// of it. A move with `vy > 0` is never grounded.
     pub fn character_controller_move(
         &mut self,
         entity_index: u32,
@@ -166,38 +262,124 @@ impl PhysicsWorld3D {
             return Ok(());
         };
         let position = *body.position();
-        // Use the first collider attached to the body to determine the shape.
-        let Some(collider_handle) = body.colliders().first().copied() else {
+        // The shape and the groups come from the first solid collider of the body.
+        let solid = body.colliders().iter().copied();
+        let Some(collider) = solid
+            .filter_map(|h| self.collider_set.get(h))
+            .find(|c| !c.is_sensor())
+        else {
             debug_warn!(
-                "character_controller_move: entity {} has no collider",
+                "character_controller_move: entity {} has no solid collider",
                 entity_index
             );
-            self.write_cc_no_hit(base);
-            return Ok(());
-        };
-        let Some(collider) = self.collider_set.get(collider_handle) else {
             self.write_cc_no_hit(base);
             return Ok(());
         };
         // The mutable query pipeline borrows the collider set, so the shape is cloned (Arc).
         let shape = collider.shared_shape().clone();
 
-        // Exclude the character's own body from collision queries so the
-        // controller does not collide with itself.
-        let filter = QueryFilter::default().exclude_rigid_body(handle);
+        // Only what is solid for the character: not its own body, no sensor, and its groups.
+        let filter = QueryFilter::default()
+            .exclude_rigid_body(handle)
+            .exclude_sensors()
+            .groups(collider.collision_groups());
+        // How far Rapier looks for `grounded`: the skin and 0.05 more.
+        let reach = length(cc.offset) + 0.05;
 
-        // Collect collisions for optional impulse application and ground detection.
-        let mut collisions: Vec<rapier3d::control::CharacterCollision> = Vec::new();
-        let movement = {
-            let queries = self.broad_phase.as_query_pipeline(
-                self.narrow_phase.query_dispatcher(),
-                &self.rigid_body_set,
-                &self.collider_set,
-                filter,
-            );
-            cc.move_shape(dt, &queries, shape.as_ref(), &position, desired, |c| {
-                collisions.push(c);
-            })
+        let dispatcher = self.narrow_phase.query_dispatcher();
+        let all = self.broad_phase.as_query_pipeline(
+            dispatcher,
+            &self.rigid_body_set,
+            &self.collider_set,
+            filter,
+        );
+        let start = ground_under(&all, shape.as_ref(), &position, reach);
+        // A kinematic ground carries the character by its motion at the last step.
+        let carrier = start.as_ref().and_then(|ground| {
+            let platform = ground.body?;
+            let body = self.rigid_body_set.get(platform)?;
+            body.is_kinematic()
+                .then(|| (platform, body.velocity_at_point(ground.point) * dt))
+        });
+        // On a kinematic ground, Rapier would strip the skin nudge and add a part of that motion.
+        // Its queries see no body then, and the whole motion is added after the own move.
+        let bodies = match carrier {
+            Some(_) => &self.no_bodies,
+            None => &self.rigid_body_set,
+        };
+        let queries = QueryPipeline { bodies, ..all };
+
+        // Collect collisions for optional impulse application.
+        let own_move = |legs: [Option<Vector>; 3]| {
+            let mut collisions: Vec<rapier3d::control::CharacterCollision> = Vec::new();
+            let mut cc = cc;
+            loop {
+                let mut moved = Vector::ZERO;
+                for leg in legs.into_iter().flatten() {
+                    let mut from = position;
+                    from.translation += moved;
+                    let movement = cc.move_shape(dt, &queries, shape.as_ref(), &from, leg, |c| {
+                        collisions.push(c);
+                    });
+                    moved += movement.translation;
+                }
+                // Without bodies, the auto-step cannot tell a dynamic one: do not step then.
+                let dynamic = |c: &rapier3d::control::CharacterCollision| {
+                    let parent = self.collider_set.get(c.handle).and_then(Collider::parent);
+                    parent
+                        .and_then(|h| self.rigid_body_set.get(h))
+                        .is_some_and(RigidBody::is_dynamic)
+                };
+                if carrier.is_none() || cc.autostep.is_none() || !collisions.iter().any(dynamic) {
+                    return (moved, collisions);
+                }
+                cc.autostep = None;
+                collisions.clear();
+            }
+        };
+        // With a fall speed, the cast hits the floor before a step and the climb is lost. On a
+        // platform, the fall is cast after the walk: together, a flat floor can stop both.
+        let level = Vector::new(desired.x, 0.0, desired.z);
+        let climbs = vy < 0.0 && step_ahead(&queries, &cc, shape.as_ref(), &position, level);
+        let fall = carrier.is_some() && vy < 0.0 && level != Vector::ZERO;
+        // A platform that sped up ends the step inside the character: Rapier pushes a move of
+        // zero out, so that one goes first.
+        let unstick = carrier.map(|_| Vector::ZERO);
+        let (mut translation, collisions) = own_move(match () {
+            () if climbs => [unstick, Some(level), None],
+            () if fall => [unstick, Some(level), Some(desired - level)],
+            () => [unstick, Some(desired), None],
+        });
+
+        // The carry is a second cast that ignores the platform: a wall still stops it.
+        let mut rise = 0.0;
+        if let Some((platform, carry)) = carrier.filter(|(_, carry)| *carry != Vector::ZERO) {
+            let others = |_, c: &Collider| c.parent() != Some(platform);
+            let carried = QueryPipeline {
+                filter: filter.predicate(&others),
+                ..queries
+            };
+            let cc = KinematicCharacterController {
+                autostep: None,
+                snap_to_ground: None,
+                slide: true,
+                ..cc
+            };
+            let mut from = position;
+            from.translation += translation;
+            translation += cc
+                .move_shape(dt, &carried, shape.as_ref(), &from, carry, |_| {})
+                .translation;
+            rise = carry.y.max(0.0);
+        }
+
+        // The platform moves at the step: a rising one is that much farther until then.
+        let mut end = position;
+        end.translation += translation;
+        let ground = if vy > 0.0 {
+            None
+        } else {
+            ground_under(&all, shape.as_ref(), &end, reach + rise)
         };
 
         // Apply impulses to dynamic bodies if requested.
@@ -223,30 +405,16 @@ impl PhysicsWorld3D {
             self.write_cc_no_hit(base);
             return Ok(());
         };
-        let mut new_pos = *body_mut.position();
-        new_pos.translation += movement.translation;
-        body_mut.set_next_kinematic_position(new_pos);
+        body_mut.set_next_kinematic_position(end);
 
-        // ── Determine ground contact info and write to CC_STATE_BUFFER ────────
-        if movement.grounded && !collisions.is_empty() {
-            let col = &collisions[0];
-            // `normal2` is the outward normal on the hit (ground) collider.
-            let n = col.hit.normal2;
-            let mut ground_entity_bits = GROUND_ENTITY_STATIC; // default: static world
-
-            if let Some(col_ref) = self.collider_set.get(col.handle) {
-                if let Some(rb_handle) = col_ref.parent() {
-                    // Dynamic / kinematic body — look up entity index in O(1).
-                    if let Some(&ent_idx) = self.handle_to_entity.get(&rb_handle) {
-                        ground_entity_bits = ent_idx;
-                    }
-                }
-                // else: static collider (no parent body) → keep GROUND_ENTITY_STATIC
+        match ground {
+            Some(ground) => {
+                // A collider of the world, with no body, keeps `GROUND_ENTITY_STATIC`.
+                let entity = ground.body.and_then(|h| self.handle_to_entity.get(&h));
+                let bits = entity.copied().unwrap_or(GROUND_ENTITY_STATIC);
+                self.write_cc_hit(base, ground.normal, bits);
             }
-
-            self.write_cc_hit(base, n, ground_entity_bits);
-        } else {
-            self.write_cc_no_hit(base);
+            None => self.write_cc_no_hit(base),
         }
         Ok(())
     }
