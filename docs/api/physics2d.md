@@ -766,6 +766,34 @@ export function watchGround(at: { x: number; y: number }): void {
 - The ray stops when its scope ends (actor, system, plugin), when the physics plugin is unused, at `dispose()` or when the engine stops. The handle then reads a miss. Inside `engine.run()` there is no scope: call `dispose()`. A released pooled actor reads a miss until its next life casts.
 - A cast that fails during a frame is reported on `engine:error`, and the handle reads a miss. A bad origin or direction gives [`PHYSICS2D:INVALID_QUERY`](/api/errors#physics2d-invalid-query).
 
+### useShapeCast(options) {#use-shape-cast}
+
+A shape cast after each physics step: `useRaycast` for a shape. It takes the options of `castShape`, with `origin` and `angle` as functions that default to the world origin and 0. It returns a read-only handle with the fields of the answer above, and `dispose()`.
+
+```ts check
+import { onUpdate } from "@gwenjs/core/system";
+import type { EntityId } from "@gwenjs/core";
+import { useShapeCast } from "@gwenjs/physics2d";
+
+export function watchAhead(at: { x: number; y: number }, self: EntityId): void {
+  const ahead = useShapeCast({
+    shape: { type: "capsule", radius: 8, height: 32 },
+    origin: () => at,
+    direction: { x: 1, y: 0 },
+    maxDist: 16,
+    groups: ["ground"],
+    ignore: self,
+  });
+  onUpdate(() => {
+    if (ahead.hit) console.log(ahead.entity, ahead.distance, ahead.normal, ahead.point);
+  });
+}
+```
+
+- `groups` and `maxDist` are read at the call: an unknown layer name throws there. `shape`, `origin`, `angle`, `direction` and `ignore` are read at each cast.
+- It casts, keeps its answer and stops as [`useRaycast`](#use-raycast) does.
+- A cast that fails during a frame is reported on `engine:error`, and the handle reads a miss. A bad size gives [`PHYSICS2D:INVALID_COLLIDER`](/api/errors#physics2d-invalid-collider), a bad origin, angle or direction [`PHYSICS2D:INVALID_QUERY`](/api/errors#physics2d-invalid-query).
+
 ### findPath(from, to, opts?) {#find-path}
 
 **Signature:**

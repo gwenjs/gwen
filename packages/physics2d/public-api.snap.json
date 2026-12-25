@@ -24,6 +24,7 @@
       "usePhysics2D",
       "useRaycast",
       "useRigidBody",
+      "useShapeCast",
       "useSphereCollider",
       "useStaticBody"
     ],
@@ -62,12 +63,14 @@
       "RaycastOpts",
       "RaycastResult",
       "SensorState",
+      "ShapeCastOpts",
       "SphereColliderHandle",
       "SphereColliderOptions",
       "StaticBodyHandle",
       "StaticBodyOptions",
       "TilemapPhysicsChunkMap",
-      "UseRaycastHandle"
+      "UseRaycastHandle",
+      "UseShapeCastHandle"
     ]
   },
   "./module": {

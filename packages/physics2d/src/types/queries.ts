@@ -90,3 +90,17 @@ export interface UseRaycastHandle extends RaycastHandle {
   /** Stops the ray: the handle reads a miss from then on. Safe to call twice. */
   dispose(): void;
 }
+
+/** Options of `useShapeCast`: those of `castShape`, with `origin` and `angle` as functions. */
+export interface ShapeCastOpts extends Omit<CastShapeOpts, "origin" | "angle"> {
+  /** Start of the shape, read at each cast. Default: the world origin. */
+  origin?: (() => Vec2) | undefined;
+  /** Turn of the shape, in radians, read at each cast. Default: 0. */
+  angle?: (() => number) | undefined;
+}
+
+/** The handle `useShapeCast` returns. */
+export interface UseShapeCastHandle extends RaycastHandle {
+  /** Stops the sweep: the handle reads a miss from then on. Safe to call twice. */
+  dispose(): void;
+}

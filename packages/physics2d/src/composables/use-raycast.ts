@@ -1,25 +1,10 @@
 /** @file useRaycast() — the 2D ray cast after each physics step. */
-import { CoreErrorCodes, useEngine, type GwenEngine } from "#gwen/core";
-import { GwenError } from "@gwenjs/schema";
-import type { Vec2 } from "@gwenjs/math";
+import { useEngine } from "#gwen/core";
 
 import { usePhysics2D } from "../composables";
 import type { RaycastOpts, UseRaycastHandle } from "../types/index";
-import { afterEachStep } from "./after-step";
-import { cast, emptyResult, miss, seamOf } from "./cast-ray";
-
-const WORLD_ORIGIN: Vec2 = /* @__PURE__ */ Object.freeze({ x: 0, y: 0 });
-
-/** A ray runs in a frame hook: its error goes to the engine, and the other rays run. */
-function report(engine: GwenEngine, error: unknown) {
-  engine.errors.emit({
-    level: "error",
-    code: error instanceof GwenError ? error.code : CoreErrorCodes.PLUGIN_RUNTIME_ERROR,
-    message: error instanceof Error ? error.message : String(error),
-    source: "@gwenjs/physics2d",
-    error,
-  });
-}
+import { cast, seamOf } from "./cast-ray";
+import { queryHandle, WORLD_ORIGIN } from "./query-handle";
 
 /**
  * Casts a ray after each physics step, so `onUpdate` reads the answer of its own frame. The ray
@@ -44,51 +29,11 @@ export function useRaycast(options: RaycastOpts): UseRaycastHandle {
   const groups = seam.maskOf(options.groups, "groups");
   const reach = { maxDist: options.maxDist };
   const { solid = true } = options;
-  const answer = emptyResult();
-  let resets = 0;
-  const life = afterEachStep(
-    engine,
-    physics,
-    () => {
-      const before = resets;
-      try {
-        const from = options.origin === undefined ? WORLD_ORIGIN : options.origin();
-        // `origin` may dispose this ray: nothing is written then.
-        if (resets !== before) return;
-        cast(seam, from, options.direction, reach, groups, options.ignore, solid, answer);
-      } catch (error) {
-        miss(answer);
-        report(engine, error);
-      }
-    },
-    () => {
-      resets += 1;
-      miss(answer);
-    },
-  );
-  const read = () => {
-    life.sync();
-    return answer;
-  };
-  return {
-    get hit() {
-      return read().hit;
-    },
-    get entity() {
-      return read().entity;
-    },
-    get colliderId() {
-      return read().colliderId;
-    },
-    get distance() {
-      return read().distance;
-    },
-    get normal() {
-      return read().normal;
-    },
-    get point() {
-      return read().point;
-    },
-    dispose: life.dispose,
-  };
+  return queryHandle(engine, physics, (answer, resets) => {
+    const before = resets();
+    const from = options.origin === undefined ? WORLD_ORIGIN : options.origin();
+    // `origin` may dispose this ray: nothing is written then.
+    if (resets() !== before) return;
+    cast(seam, from, options.direction, reach, groups, options.ignore, solid, answer);
+  });
 }
