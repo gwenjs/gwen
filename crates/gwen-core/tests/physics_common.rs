@@ -126,22 +126,26 @@ fn collision_event_u16_is_24_bytes_and_u32_is_28() -> Result<(), CoreError> {
             std::mem::offset_of!(PhysicsCollisionEvent3D, collider_b_id),
             16
         );
-        assert_eq!(size_of::<PhysicsCollisionEvent3D>(), 20);
+        assert_eq!(std::mem::offset_of!(PhysicsCollisionEvent3D, normal), 20);
+        assert_eq!(size_of::<PhysicsCollisionEvent3D>(), 32);
     }
     Ok(())
 }
 
 #[cfg(feature = "physics3d")]
 #[test]
-fn the_3d_record_is_20_bytes_with_u32_ids_at_12_and_16() {
+fn the_3d_record_is_32_bytes_with_u32_ids_at_12_and_16() {
     use std::mem::{offset_of, size_of_val};
-    assert_eq!(size_of::<PhysicsCollisionEvent3D>(), 20);
+    assert_eq!(size_of::<PhysicsCollisionEvent3D>(), 32);
     assert_eq!(offset_of!(PhysicsCollisionEvent3D, entity_a), 0);
     assert_eq!(offset_of!(PhysicsCollisionEvent3D, entity_b), 4);
     assert_eq!(offset_of!(PhysicsCollisionEvent3D, flags), 8);
     assert_eq!(offset_of!(PhysicsCollisionEvent3D, collider_a_id), 12);
     assert_eq!(offset_of!(PhysicsCollisionEvent3D, collider_b_id), 16);
+    assert_eq!(offset_of!(PhysicsCollisionEvent3D, normal), 20);
     let event = PhysicsCollisionEvent3D::default();
+    // Three `f32`: at offsets 20, 24 and 28.
+    assert_eq!(size_of_val(&event.normal), 12);
     assert_eq!(size_of_val(&event.collider_a_id), 4);
     assert_eq!(size_of_val(&event.collider_b_id), 4);
 }

@@ -66,6 +66,7 @@ import { createGetSensorState, createUpdateSensorState } from "./sensor-manageme
 
 import { detectLocalCollisions, readWasmEventView, warnDroppedEvents } from "./collision-events";
 import { copyWasmEvents, createStagedEventBuffer, encodeLocalEvents } from "./event-staging";
+import { EVENT_STRIDE_3D } from "./constants";
 
 import { createJointMethods } from "./joint-management";
 
@@ -372,7 +373,7 @@ function makeAdapter(
   return {
     dim: "3d",
     api: service,
-    eventLayout: { stride: 20, idWidth: 4, flagsAt: 8 },
+    eventLayout: { stride: EVENT_STRIDE_3D, idWidth: 4, flagsAt: 8 },
     step(dt: number): void {
       if (!ctx.ready || !ctx.stepFn) return;
       ctx.stepFn(dt);

@@ -5,12 +5,22 @@ use crate::transform3d::{Quat, Vec3};
 /// and clears it, so the buffer JavaScript reads never holds it.
 const OVERLAP_END: u32 = 8;
 
+/// The world normal from collider 1 to collider 2: the manifold of the deepest contact, else
+/// the first one, else zero. A mesh or compound pair can have an empty first manifold.
+fn contact_normal(pair: &ContactPair) -> Vector {
+    pair.find_deepest_contact()
+        .map(|(manifold, _)| manifold)
+        .or_else(|| pair.manifolds().first())
+        .map_or(Vector::ZERO, |manifold| manifold.data.normal)
+}
+
 /// The event the handler stores, or `None` when a collider is unknown or its entity is `u32::MAX`.
 /// A collider in `removed` sets `flags` bit 1 (value 2) for side A, bit 2 (value 4) for side B.
 fn collision_record(
     colliders: &ColliderSet,
     removed: &FxHashMap<ColliderHandle, u128>,
     event: CollisionEvent,
+    contact_pair: Option<&ContactPair>,
 ) -> Option<PhysicsCollisionEvent3D> {
     let mut flags = u32::from(event.started());
     if event.stopped() && event.sensor() {
@@ -30,12 +40,17 @@ fn collision_record(
     if ea == u32::MAX || eb == u32::MAX {
         return None;
     }
+    // Zero for an ended contact, so nothing is left over from an old step. A sensor has no pair.
+    let normal = contact_pair
+        .filter(|_| event.started())
+        .map_or(Vector::ZERO, contact_normal);
     Some(PhysicsCollisionEvent3D {
         entity_a: ea,
         entity_b: eb,
         flags,
         collider_a_id: ca.unwrap_or(u32::MAX),
         collider_b_id: cb.unwrap_or(u32::MAX),
+        normal: [normal.x, normal.y, normal.z],
     })
 }
 
@@ -45,10 +60,10 @@ impl EventHandler for EventCollector3D<'_> {
         _bodies: &RigidBodySet,
         colliders: &ColliderSet,
         event: CollisionEvent,
-        _contact_pair: Option<&ContactPair>,
+        contact_pair: Option<&ContactPair>,
     ) {
         let mut guard = self.buf.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(record) = collision_record(colliders, &guard.removed, event) {
+        if let Some(record) = collision_record(colliders, &guard.removed, event, contact_pair) {
             guard.push(record);
         }
     }

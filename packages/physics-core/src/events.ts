@@ -26,13 +26,16 @@ export interface InternalCollisionEvent {
  * - `{ stride: 20, idWidth: 4 }`: collider ids `u32` at +8 and +12, flags `u8` at +16.
  * - `{ stride: 20, idWidth: 4, flagsAt: 8 }`: flags `u32` at +8, collider ids `u32` at +12 and +16.
  * - `{ stride: 28, idWidth: 4 }`: as the first 20 row, then the normal as two `f32` at +20 and +24.
+ * - `{ stride: 32, idWidth: 4, flagsAt: 8 }`: as the 20 row with `flagsAt`, then the normal as
+ *   three `f32` at +20, +24 and +28.
  *
  * An absent collider id is `0xffff` for `idWidth` 2 and `0xffffffff` for `idWidth` 4.
  */
 export type CollisionEventLayout =
   | { readonly stride: 16; readonly idWidth: 2 }
   | { readonly stride: 20; readonly idWidth: 4; readonly flagsAt?: 8 }
-  | { readonly stride: 28; readonly idWidth: 4 };
+  | { readonly stride: 28; readonly idWidth: 4 }
+  | { readonly stride: 32; readonly idWidth: 4; readonly flagsAt: 8 };
 
 const ABSENT_U16 = 0xffff;
 const ABSENT_U32 = 0xffffffff;
@@ -59,9 +62,10 @@ function assignId(event: InternalCollisionEvent, side: "a" | "b", id: number | u
  *
  * Stride 16 has flags `u32` at +8 and ids `u16` at +12/+14.
  * An id of `0xffff` is absent and the field is removed.
- * Stride 28 is the live 2D layout (ids `u32` at +8/+12, flags `u8` at +16, normal at +20). Its
- * `normal` object is made once per pool entry, then written again. Stride 20 is it without the
- * normal. With `flagsAt: 8` it is the live 3D layout (flags `u32` at +8, ids `u32` at +12/+16).
+ * Stride 28 is the live 2D layout (ids `u32` at +8/+12, flags `u8` at +16, normal at +20).
+ * Stride 32 is the live 3D layout (flags `u32` at +8, ids `u32` at +12/+16, normal at +20).
+ * Their `normal` object is made once per pool entry, then written again. Stride 20 is one of
+ * them without the normal: the 2D one, or the 3D one with `flagsAt: 8`.
  * An id of `0xffffffff` is absent and the field is removed.
  * `count` 0 writes nothing. A `count` past `pool.length` stops at the pool.
  */
@@ -73,7 +77,8 @@ export function readCollisionEvents(
 ): number {
   const stride = layout.stride;
   const idWidth = layout.idWidth;
-  const flagsFirst = layout.stride === 16 || (layout.stride === 20 && layout.flagsAt === 8);
+  const flagsFirst =
+    layout.stride === 16 || layout.stride === 32 || (layout.stride === 20 && layout.flagsAt === 8);
   const idsAt = flagsFirst ? 12 : 8;
   for (let index = 0; index < count; index += 1) {
     const event = pool[index];
@@ -89,10 +94,12 @@ export function readCollisionEvents(
     else event.aRemoved = true;
     if ((flags & 4) === 0) delete event.bRemoved;
     else event.bRemoved = true;
-    if (stride === 28) {
+    if (stride === 28 || stride === 32) {
       const normal = (event.normal ??= { x: 0, y: 0, z: 0 });
       normal.x = view.getFloat32(base + 20, true);
       normal.y = view.getFloat32(base + 24, true);
+      // A 2D row writes 0: a pool entry can have held a 3D one.
+      normal.z = stride === 32 ? view.getFloat32(base + 28, true) : 0;
     } else delete event.normal;
   }
   return count;

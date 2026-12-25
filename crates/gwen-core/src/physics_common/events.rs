@@ -5,8 +5,8 @@
 //! `CollisionEvent<u16>` is 24 bytes, with collider ids at offsets 8 and 10,
 //! `flags: u8` at offset 12 and `normal` at offsets 16 and 20.
 //! That layout is not the 3D wire. 3D keeps `PhysicsCollisionEvent3D`
-//! (`crates/gwen-core/src/physics3d/events.rs:22-33`): `flags: u32` at offset 8
-//! and `u32` collider ids at offsets 12 and 16.
+//! (`crates/gwen-core/src/physics3d/events.rs`): `flags: u32` at offset 8, `u32`
+//! collider ids at offsets 12 and 16, and `normal` at offsets 20, 24 and 28.
 
 /// A collision event. `Id` is the collider-id width.
 ///

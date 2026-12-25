@@ -73,8 +73,8 @@ afterEach(() => {
 /**
  * Build a mock WASM event ring buffer for the given events.
  *
- * Matches the Rust `PhysicsCollisionEvent3D` #[repr(C)] layout (20 bytes):
- * [entity_a u32][entity_b u32][flags u32][collider_a_id u32][collider_b_id u32]
+ * Matches the Rust `PhysicsCollisionEvent3D` #[repr(C)] layout (32 bytes), its normal left at 0:
+ * [entity_a u32][entity_b u32][flags u32][collider_a_id u32][collider_b_id u32][normal 3 x f32]
  * Absent collider id sentinel: u32::MAX = 0xFFFFFFFF.
  */
 function buildEventBuffer(
@@ -86,7 +86,7 @@ function buildEventBuffer(
     started: boolean;
   }>,
 ): ArrayBuffer {
-  const EVENT_STRIDE = 20;
+  const EVENT_STRIDE = 32;
   const buf = new ArrayBuffer(events.length * EVENT_STRIDE);
   const view = new DataView(buf);
 

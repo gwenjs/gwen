@@ -140,8 +140,9 @@ export function warnDroppedEvents(ctx: PluginContext, view: DataView): void {
 /**
  * Live WASM collision bytes for this frame.
  *
- * Event layout (20 bytes per slot):
+ * Event layout (32 bytes per slot):
  * [slotA u32 LE][slotB u32 LE][flags u32 LE][colliderIdA u32 LE][colliderIdB u32 LE]
+ * [normal x f32 LE][normal y f32 LE][normal z f32 LE]
  * flags bit 0: 1 = contact started, 0 = contact ended.
  * This does not consume the buffer. The adapter copies, then consumes.
  *

@@ -46,7 +46,9 @@ Le pas de 28 octets est la disposition 2D en vigueur : identifiants `u32` à +8 
 
 Le pas de 20 octets est le même enregistrement sans la normale. Une disposition sans normale laisse `normal` absent.
 
-Le pas de 20 octets avec `flagsAt: 8` est la disposition 3D en vigueur : drapeaux `u32` à +8, identifiants `u32` à +12 et +16. `0xffffffff` signifie absent.
+Le pas de 32 octets avec `flagsAt: 8` est la disposition 3D en vigueur : drapeaux `u32` à +8, identifiants `u32` à +12 et +16, puis la normale en trois `f32` à +20, +24 et +28. `0xffffffff` signifie absent. Le champ `normal` de l'événement suit les mêmes règles qu'en 2D. Dans le mode local de l'adaptateur 3D, sans WASM, il est entièrement nul.
+
+Le pas de 20 octets avec `flagsAt: 8` est l'enregistrement 3D sans la normale.
 
 Un compte de 0 n'écrit rien. Un compte au-delà du pool s'arrête au pool.
 
