@@ -352,20 +352,21 @@ fn step_ignores_fall_speed() -> Checked {
 }
 
 #[test]
-fn slow_walk_climbs_at_144_hz() -> Checked {
-    let dt = 1.0 / 144.0;
+fn slow_walk_climbs_at_high_frame_rates() -> Checked {
     for dir in DIRS {
-        for (speed, vy) in [(0.3, -0.5), (0.3, -3.0), (0.5, -0.5), (0.5, -3.0)] {
-            let mut world = floored();
-            solid(&mut world, ledge(dir, (1.0, 40.0), (0.0, 0.3)));
-            hero(&mut world, 0.0, REST)?;
-            let mut top = REST;
-            for _ in 0..1152 {
-                world.character_controller_move(0, speed * dir, vy, 0.0, dt)?;
-                world.step(dt)?;
-                top = top.max(pos(&world, 0).y);
+        for (hz, speed, step) in [(144.0, 0.3, 0.3), (144.0, 0.5, 0.3), (480.0, 0.3, 0.25)] {
+            for vy in [-0.5, -3.0] {
+                let mut world = floored();
+                solid(&mut world, ledge(dir, (1.0, 40.0), (0.0, step)));
+                hero(&mut world, 0.0, REST)?;
+                let mut top = REST;
+                for _ in 0..(8.0 * hz) as usize {
+                    world.character_controller_move(0, speed * dir, vy, 0.0, 1.0 / hz)?;
+                    world.step(1.0 / hz)?;
+                    top = top.max(pos(&world, 0).y);
+                }
+                holds(top > REST + step - 0.03, (dir, hz, speed, vy, top));
             }
-            holds(top > REST + 0.27, (dir, speed, vy, top));
         }
     }
     Ok(())
