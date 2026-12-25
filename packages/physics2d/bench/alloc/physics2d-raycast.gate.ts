@@ -2,6 +2,7 @@
  * `castRay` with `out` and the step of `useRaycast` allocate nothing, with fractional answers that
  * change at each call. Real WASM, Node 22.
  */
+import { setFlagsFromString } from "node:v8";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 import "../../src/augment";
@@ -10,6 +11,13 @@ import { castRay } from "../../src/composables/cast-ray";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { RaycastResult } from "../../src/types/index";
 import { createRealEngine, measureAllocations, type RealEngineHandle } from "@gwenjs/core/testing";
+
+/**
+ * Which function V8 optimizes first decides what it inlines into `cast`, and a machine under load
+ * changes that order. This threshold gives the order of the bad case at each run: without it a
+ * boxed glue number passes or fails by chance.
+ */
+setFlagsFromString("--invocation-count-for-turbofan=1000");
 
 /** Calls per sample. Large enough that the per-sample cost vanishes in the average. */
 const CALLS = 400;
