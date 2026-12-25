@@ -1,3 +1,4 @@
+use super::points::replace_joint_contacts;
 use super::*;
 
 /// The world normal from collider 1 to collider 2: the manifold of the deepest contact, else
@@ -75,6 +76,12 @@ impl EventHandler for EventCollector<'_> {
 
 impl PhysicsHooks for OneWayHooks<'_> {
     fn modify_solver_contacts(&self, context: &mut ContactModificationContext) {
+        if let Some((line, face, out)) = replace_joint_contacts(context) {
+            if self.set.contains(&line) {
+                hold_face(context, face, out, self.up);
+                return;
+            }
+        }
         let is_c1 = self.set.contains(&context.collider1);
         let is_c2 = self.set.contains(&context.collider2);
         if !is_c1 && !is_c2 {
@@ -97,6 +104,32 @@ impl PhysicsHooks for OneWayHooks<'_> {
         };
         context.update_as_oneway_platform(allowed, std::f32::consts::FRAC_PI_4);
     }
+}
+
+/// One-way at a joint: the line holds a face within 45 degrees of its up, all in its frame.
+/// Rapier's latch reads the normal of Parry, `out`, which at a joint can lie across the line: it
+/// would let a box from above fall through. This one latches on a body that penetrates with `out`
+/// towards the far face, so a jump that barely passes the line falls back, until both part.
+fn hold_face(context: &mut ContactModificationContext, face: Vector, out: Vector, up: Vector) {
+    // The values of `update_as_oneway_platform`, which reads them on the other contacts.
+    const ALLOWED: u32 = 1;
+    const FORBIDDEN: u32 = 2;
+    let Some(rigid) = context.rigid_mut() else {
+        return;
+    };
+    let held = face.dot(up) >= std::f32::consts::FRAC_1_SQRT_2;
+    let apart = rigid.manifold.points.iter().all(|point| point.dist > 0.0);
+    if held && (*rigid.user_data != FORBIDDEN || apart) {
+        if *rigid.user_data == FORBIDDEN {
+            *rigid.user_data = ALLOWED;
+        }
+        return;
+    }
+    // An `out` along the line says nothing of the side the body came from.
+    if !held && !apart && out.dot(face) > 0.1 {
+        *rigid.user_data = FORBIDDEN;
+    }
+    rigid.solver_contacts.clear();
 }
 
 impl PhysicsWorld {
