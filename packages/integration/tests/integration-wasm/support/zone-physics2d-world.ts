@@ -97,6 +97,7 @@ function scenesOf(
   const Box = defineActor(`ZpBox${tag}`, Prefab, () => {
     yard.ids.push(useEntityId());
     p2.useDynamicBody();
+    p2.useBoxCollider({ w: 50, h: 50 });
   });
   const Ball = defineActor(`ZpBall${tag}`, Prefab, () => {
     yard.ids.push(useEntityId());

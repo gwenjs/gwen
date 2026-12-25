@@ -8,7 +8,7 @@ import {
 } from "@gwenjs/core/actor";
 import type { EntityId } from "@gwenjs/core";
 import { onUpdate, useService } from "@gwenjs/core/system";
-import { onContact, useDynamicBody } from "@gwenjs/physics2d";
+import { onContact, useBoxCollider, useDynamicBody } from "@gwenjs/physics2d";
 import type { CoinProps } from "./Coin";
 
 export interface PlayerProps {
@@ -21,6 +21,7 @@ export const Player = defineActor(definePrefab([]), (props: PlayerProps) => {
   const canvas = useService("canvas2d");
   const self = useEntityId();
   const body = useDynamicBody({ fixedRotation: true });
+  useBoxCollider({ w: 50, h: 50 });
   canvas.draw(self, { w: 50, h: 50, color: "#e53935" });
 
   const keys = new Set<string>();

@@ -41,6 +41,8 @@ export interface ActorBodyEncoder<B, C> {
   removeBody(entityId: EntityId): void;
   /** Throws the coded error of the dimension: two body composables, named in call order. */
   refuseSecondBody(first: string, second: string): never;
+  /** Dev only: a call other than `add` of the record put a collider on the body of `entityId`. */
+  hasOtherCollider?(entityId: EntityId): boolean;
   /** Dev only: the factory of `actor` ended with a body composable and no collider. */
   warnNoCollider(actor: string): void;
 }
@@ -182,7 +184,8 @@ export function createActorBodies<B, C extends ColliderSurface>(
     onFactoryEnd(() => {
       factoryEnded = true;
       if (__GWEN_DEV__) {
-        if (body !== undefined && colliders.length === 0 && !warned.has(actor)) {
+        const bare = body !== undefined && colliders.length === 0 && !warned.has(actor);
+        if (bare && !encoder.hasOtherCollider?.(entityId)) {
           warned.add(actor);
           encoder.warnNoCollider(actor);
         }

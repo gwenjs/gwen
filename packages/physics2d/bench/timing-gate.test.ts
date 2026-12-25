@@ -6,8 +6,7 @@
  * timed the composables over a mocked service; these gates time the service
  * calls the composables forward to, on a real WASM engine, with no mocks.
  * Each gate times the operation several times and checks the median against
- * the budget, then prints the numbers to the bench output. The behaviour of
- * the same operations is covered by `tests/composables/bulk-operations.test.ts`.
+ * the budget, then prints the numbers to the bench output.
  *
  * Skipped unless `BENCH_SLOW` is set, like `solver.test.ts`, so the unit suite
  * never asserts elapsed time. The CI Benchmarks job runs it through `bench:ci`.

@@ -18,6 +18,7 @@ import { entityIndex } from "@gwenjs/schema";
 import { onUpdate } from "#gwen/system";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
+import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
@@ -140,7 +141,10 @@ function capture(run: () => unknown): unknown {
 describe("physics2d body handle teleport through the real WASM", () => {
   it("teleport on a dynamic handle moves the body and the transform at once, keeps its velocity, and the collider follows at the next step", async () => {
     const world = await openWorld(NO_GRAVITY);
-    const Crate = await actor(world, () => ({ body: useDynamicBody() }));
+    const Crate = await actor(world, () => {
+      useBoxCollider({ w: 50, h: 50 });
+      return { body: useDynamicBody() };
+    });
     const crate = placed(
       (
         await load(

@@ -7,6 +7,7 @@ import { entityIndex, Types, type EntityId } from "@gwenjs/schema";
 import { createRealEngine, setEntityDormant, type RealEngineHandle } from "@gwenjs/core/testing";
 import { onContact, onSensorEnter, onSensorExit } from "@gwenjs/physics-core";
 import "../../src/augment";
+import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { Physics2DWasmBridge } from "../../src/plugin/wasm-surface";
@@ -77,6 +78,7 @@ async function spawn(world: World, name: string, x: number): Promise<EntityId> {
   const def = defineActor(name, Prefab, () => {
     useTransform().setPosition(x, 0);
     useDynamicBody({ gravityScale: 0 });
+    useBoxCollider({ w: 1, h: 1 });
   });
   await world.engine.use(def._plugin);
   return world.engine.run(() => useActor(def).spawn());
@@ -131,6 +133,7 @@ describe("the end of contact of a removed 2D body", () => {
     const def = defineActor("RemovedEndPooled", Prefab, () => {
       useTransform().setPosition(0, 0);
       useDynamicBody({ gravityScale: 0 });
+      useBoxCollider({ w: 1, h: 1 });
     });
     await w.engine.use(def._plugin);
     const poolDef = defineActorPool(def, { size: 1 });

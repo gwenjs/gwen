@@ -163,6 +163,10 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
         `${first}() and ${second}() in one actor, which holds one body. Keep one body composable.`,
       );
     },
+    // Spread, so a production build has no such property.
+    ...(__GWEN_DEV__
+      ? { hasOtherCollider: (entityId: EntityId) => st.pending.get(entityId)?.shaped === true }
+      : {}),
     warnNoCollider(actor) {
       if (__GWEN_DEV__) {
         st.log.warn(
