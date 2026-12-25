@@ -1118,6 +1118,7 @@ fn hit(words: Option<[u32; 7]>) -> Result<[f32; 5], &'static str> {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "frames of Rapier alone, too long for the Miri job")]
 fn ball_rolls_down_slope() -> Outcome {
     // A wedge: its slope is y = |x| / 2, up to |x| = 10 on the `side` side.
     for side in [1.0_f32, -1.0] {
@@ -1166,6 +1167,7 @@ fn ball_rolls_down_slope() -> Outcome {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "frames of Rapier alone, too long for the Miri job")]
 fn polyline_holds_boxes() -> Outcome {
     // 100 points of hills, every 0.5.
     let line: Points = (0..100)
@@ -1347,7 +1349,7 @@ fn good_points_keep_shape() -> Outcome {
         }
     }
 
-    // A repeated point in a polyline makes no hole in it.
+    // A repeated point in a polyline makes no hole in it. Miri builds it and runs no frame.
     let mut rig = Rig::new(-9.81)?;
     let (ground, loose) = (rig.slot()?, rig.slot()?);
     let records = [
@@ -1356,9 +1358,11 @@ fn good_points_keep_shape() -> Outcome {
     ];
     let points = [(-5.0, 0.0), (0.0, 0.0), (0.0, 0.0), (5.0, 0.0)];
     assert_eq!(shaped(&mut rig, &records, &[&points]), Ok(()));
-    rig.step(90)?;
-    let [x, y, ..] = rig.state(loose)?.ok_or("no box")?;
-    assert_eq!(near(&[x, y], &[0.0, 0.25], 0.05), true, "box at {x}, {y}");
+    if !cfg!(miri) {
+        rig.step(90)?;
+        let [x, y, ..] = rig.state(loose)?.ok_or("no box")?;
+        assert_eq!(near(&[x, y], &[0.0, 0.25], 0.05), true, "box at {x}, {y}");
+    }
 
     // A circle of 360 points keeps its corners: each ray meets it at its radius.
     let circle: Points = (0..360)
@@ -1493,6 +1497,11 @@ fn point_collider_words() -> Outcome {
     let mass = weigh(&mut rig, slot)?;
     assert_eq!(near(&[mass], &[5.0], 0.001), true, "mass {mass}");
 
+    // The rest is frames of Rapier alone, too long for the Miri job.
+    if cfg!(miri) {
+        return Ok(());
+    }
+
     // A ball from above and one from below meet a surface at its offset. `through` says which
     // of the two keeps its speed: solid, sensor, one-way, and a filter without the ball's group.
     let cases = [
@@ -1528,7 +1537,7 @@ fn point_collider_words() -> Outcome {
 
 #[test]
 fn random_points_no_panic() -> Outcome {
-    const CASES: u32 = if cfg!(miri) { 24 } else { 900 };
+    const CASES: u32 = if cfg!(miri) { 60 } else { 900 };
     // Xorshift from a fixed seed.
     let mut seed = 0x2545_f491_u32;
     let mut next = move || {
@@ -1537,12 +1546,15 @@ fn random_points_no_panic() -> Outcome {
         seed ^= seed << 5;
         seed
     };
-    let mut taken = [0, 0];
+    // Polygons and polylines that were taken, then asked for each of their points.
+    let mut checked = [0, 0];
     for case in 0..CASES {
         let kind = [POLYGON, POLYLINE][(case % 2) as usize];
-        let count = next() % 9;
+        let drawn = next() % 9;
         let scale = [1.0e-30_f32, 1.0e-3, 1.0, 1.0e6][(next() % 4) as usize];
-        // Any bits, a coarse grid full of repeats and lines, or corners around a circle.
+        // Any bits, a coarse grid full of repeats and lines, both of 0 to 8 points, or 3 to 8
+        // corners around a circle, which a polygon takes.
+        let count = if case % 6 < 4 { drawn } else { 3 + drawn % 6 };
         let points: Points = (0..count)
             .map(|i| match case % 6 {
                 0 | 1 => (f32::from_bits(next()), f32::from_bits(next())),
@@ -1560,7 +1572,6 @@ fn random_points_no_panic() -> Outcome {
         if shaped(&mut rig, &records, &[&points]).is_err() {
             continue;
         }
-        taken[(case % 2) as usize] += 1;
         rig.step(1)?;
         let largest = points
             .iter()
@@ -1569,13 +1580,14 @@ fn random_points_no_panic() -> Outcome {
         if largest < 0.5 {
             continue;
         }
+        checked[(case % 2) as usize] += 1;
         let slack = 4.0e-6 * largest + 1.0e-3;
         for &(x, y) in &points {
             let found = rig.world()?.query_radius(x, y, slack, ALL, ALL);
             assert_eq!(found, [slot], "case {case}: {x}, {y} of {points:?}");
         }
     }
-    assert_eq!(taken.map(|n| n > CASES / 12), [true, true], "{taken:?}");
+    assert_eq!(checked.map(|n| n > CASES / 20), [true, true], "{checked:?}");
     Ok(())
 }
 
