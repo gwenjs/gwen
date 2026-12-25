@@ -203,6 +203,37 @@ describe("physics2d:debug", () => {
     ]);
   });
 
+  it.runIf(__GWEN_DEV__)("a body at rest is listed asleep until an impulse", async () => {
+    const world = await open();
+    const dynamic = await world.spawn(() => {
+      useDynamicBody();
+      useSphereCollider({ radius: 1 });
+    });
+    const fixed = await world.spawn(
+      () => {
+        useStaticBody();
+        useBoxCollider({ w: 1, h: 1 });
+      },
+      { at: [5, 0] },
+    );
+    const kinematic = await world.spawn(
+      () => {
+        useKinematicBody();
+        useBoxCollider({ w: 1, h: 1 });
+      },
+      { at: [10, 0] },
+    );
+    const states = () => [dynamic, fixed, kinematic].map((id) => world.of(id).map((c) => c.state));
+    await world.advance();
+    expect(states()).toEqual([["dynamic"], ["static"], ["kinematic"]]);
+    // Three seconds: past the two of rest after which the world puts a body to sleep.
+    await world.advance(180);
+    for (let read = 0; read < 10; read += 1) world.listed();
+    expect(states()).toEqual([["asleep"], ["static"], ["kinematic"]]);
+    world.physics.applyImpulse(dynamic, 1, 0);
+    expect(states()).toEqual([["dynamic"], ["static"], ["kinematic"]]);
+  });
+
   it.runIf(__GWEN_DEV__)("falling body", async () => {
     const world = await open({ gravity: { x: 0, y: -10 } });
     const id = await world.spawn(

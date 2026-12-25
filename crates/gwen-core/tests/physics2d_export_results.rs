@@ -1183,3 +1183,69 @@ fn shape_queries_share_one_buffer() -> Result<(), Physics2DError> {
     assert_eq!(listed(Ok(list))?, [1]);
     Ok(())
 }
+
+// ─── Sleep read ──────────────────────────────────────────────────────────────
+
+/// Thirty steps of 0.1 s: past the 2 s of rest after which the world puts a body to sleep.
+fn rest(engine: &mut Engine) -> Result<(), Physics2DError> {
+    for _ in 0..30 {
+        engine.physics_step(0.1)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_resting_body_sleeps_until_an_impulse() -> Result<(), Physics2DError> {
+    let mut engine = still()?;
+    let _handle = add(&mut engine, 1, 0.0, 0.0, 1)?;
+    engine.physics_step(0.1)?;
+    assert_eq!(
+        engine.physics_is_body_sleeping(1)?,
+        false,
+        "awake at speed 0"
+    );
+    rest(&mut engine)?;
+    assert_eq!(engine.physics_is_body_sleeping(1)?, true, "at rest");
+    assert_eq!(
+        engine.physics_is_body_sleeping(1)?,
+        true,
+        "a read wakes nothing"
+    );
+    engine.physics_apply_impulse(1, 1.0, 0.0)?;
+    assert_eq!(
+        engine.physics_is_body_sleeping(1)?,
+        false,
+        "after an impulse"
+    );
+    Ok(())
+}
+
+#[test]
+fn sleep_read_without_a_body_or_world_is_refused() -> Result<(), Physics2DError> {
+    let mut engine = engine()?;
+    let early = engine.physics_is_body_sleeping(1);
+    assert_eq!(code(early), "PHYSICS2D:NOT_INITIALIZED");
+    init(&mut engine)?;
+    let empty = engine.physics_is_body_sleeping(1);
+    assert_eq!(code(empty), "PHYSICS2D:BODY_NOT_FOUND", "empty slot");
+    let _handle = add(&mut engine, 1, 0.0, 0.0, 1)?;
+    engine.physics_remove_rigid_body(1)?;
+    let removed = engine.physics_is_body_sleeping(1);
+    assert_eq!(code(removed), "PHYSICS2D:BODY_NOT_FOUND", "removed body");
+    Ok(())
+}
+
+#[test]
+fn two_engines_do_not_share_sleep() -> Result<(), Physics2DError> {
+    let (mut first, mut second) = (still()?, still()?);
+    let _first = add(&mut first, 1, 0.0, 0.0, 1)?;
+    let _second = add(&mut second, 1, 0.0, 0.0, 1)?;
+    rest(&mut first)?;
+    second.physics_step(0.1)?;
+    let read = (
+        first.physics_is_body_sleeping(1)?,
+        second.physics_is_body_sleeping(1)?,
+    );
+    assert_eq!(read, (true, false));
+    Ok(())
+}
