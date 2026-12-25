@@ -46,9 +46,15 @@ const ORIGIN = { x: 0, y: 0, z: 0 };
 /** A real world with no gravity unless `options` says one. */
 async function open(options: Physics3DConfig = {}) {
   const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64, physicsHz: 60 });
-  opened.push(handle);
   const { engine } = handle;
-  await engine.use(Physics3DPlugin({ maxEntities: 64, gravity: ORIGIN, ...options }));
+  let installed = false;
+  try {
+    await engine.use(Physics3DPlugin({ maxEntities: 64, gravity: ORIGIN, ...options }));
+    opened.push(handle);
+    installed = true;
+  } finally {
+    if (!installed) await handle.dispose();
+  }
   const physics = engine.inject("physics3d");
   const advance = (frames = 1) => handle.advance(frames, 1 / 60);
   /** The service, as a tool takes it. A build without it fails on this line. */
