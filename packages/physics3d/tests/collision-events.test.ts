@@ -55,7 +55,11 @@ const mockBridge = fakeBridge(
 
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import { onContact } from "../src/composables/on-contact";
-import { createStagedEventBuffer, encodeLocalEvents } from "../src/plugin/event-staging";
+import {
+  copyWasmEvents,
+  createStagedEventBuffer,
+  encodeLocalEvents,
+} from "../src/plugin/event-staging";
 import type { CollisionContact } from "../src/types/events";
 import { createEntityId, GwenWasmError, GwenWasmPanicError, type GwenEngine } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
@@ -638,5 +642,27 @@ describe("Physics3D collision events — local mode", () => {
       mockEventCount = 0;
       mockMemoryBuffer = null;
     }
+  });
+});
+
+describe("Physics3D local event encoder", () => {
+  it("a local event writes a zero normal over an older one", () => {
+    // Three WASM events of 32 bytes with a normal, then two local ones in the same buffer.
+    const wasm = new DataView(new ArrayBuffer(3 * 32));
+    for (const base of [0, 32, 64]) {
+      [0.5, -0.25, 0.75].forEach((value, at) => wasm.setFloat32(base + 20 + at * 4, value, true));
+    }
+    const staged = createStagedEventBuffer();
+    copyWasmEvents(staged, wasm, 3);
+    encodeLocalEvents(staged, [
+      { slotA: 7, slotB: 8, started: true },
+      { slotA: 7, slotB: 9, started: false },
+    ]);
+    const normalOf = (index: number) =>
+      [20, 24, 28].map((at) => staged.view.getFloat32(index * 32 + at, true));
+    expect([normalOf(0), normalOf(1)]).toEqual([
+      [0, 0, 0],
+      [0, 0, 0],
+    ]);
   });
 });

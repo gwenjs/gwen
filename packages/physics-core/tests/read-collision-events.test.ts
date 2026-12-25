@@ -150,6 +150,39 @@ describe("readCollisionEvents", () => {
     expect(pool[0]).toStrictEqual({ ...row, started: true });
   });
 
+  it("reads the 32-byte 3D row with its normal", () => {
+    const view = buffer(64);
+    const write32 = (index: number, flags: number, x: number, y: number, z: number): void => {
+      const base = index * 32;
+      [11, 22, flags, 65_543, 65_536].forEach((word, at) =>
+        view.setUint32(base + at * 4, word, true),
+      );
+      [x, y, z].forEach((value, at) => view.setFloat32(base + 20 + at * 4, value, true));
+    };
+    write32(0, 1, 0.5, -0.25, 0.75);
+    write32(1, 0, -0.75, 0.125, -0.5);
+    const pool = [blank(), blank()];
+    const layout: CollisionEventLayout = { stride: 32, idWidth: 4, flagsAt: 8 };
+    expect(api.readCollisionEvents(view, 2, pool, layout)).toBe(2);
+    const row = { slotA: 11, slotB: 22, aColliderId: 65_543, bColliderId: 65_536 };
+    expect(pool).toStrictEqual([
+      { ...row, started: true, normal: { x: 0.5, y: -0.25, z: 0.75 } },
+      { ...row, started: false, normal: { x: -0.75, y: 0.125, z: -0.5 } },
+    ]);
+    const first = pool[0]?.normal;
+    write32(0, 1, 0, 0, 1);
+    api.readCollisionEvents(view, 1, pool, layout);
+    expect(pool[0]?.normal).toBe(first);
+    expect(first).toEqual({ x: 0, y: 0, z: 1 });
+    // The same pool entry read as a 2D row: the same object, with no `z` left over.
+    api.readCollisionEvents(view, 1, pool, { stride: 28, idWidth: 4 });
+    expect(pool[0]?.normal).toBe(first);
+    expect(first?.z).toBe(0);
+    // A layout with no normal carries none.
+    api.readCollisionEvents(view, 1, pool, LAYOUT_20);
+    expect(pool[0]).not.toHaveProperty("normal");
+  });
+
   it("reads the removed side bits", () => {
     const view = buffer(60);
     write20(view, 0, 11, 22, 7, 8, 2);
