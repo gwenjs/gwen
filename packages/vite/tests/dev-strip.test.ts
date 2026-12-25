@@ -512,53 +512,62 @@ describe("dev strip", () => {
     120_000,
   );
 
+  /** A production build of a game with physics2d holds no `markers`; its dev build holds all. */
+  async function checkPhysics2dStripped(markers: string[]): Promise<void> {
+    const previous = process.env.NODE_ENV;
+    try {
+      for (const prod of [true, false]) {
+        const mode = prod ? "production" : "development";
+        process.env.NODE_ENV = mode;
+        // The published dist of physics2d, as a game installs it.
+        const dir = mkdtempSync(join(repoRoot, ".tmp-dev-strip-"));
+        dirs.push(dir);
+        mkdirSync(join(dir, "src"), { recursive: true });
+        writeFileSync(
+          join(dir, "src", "main.ts"),
+          `import { Physics2DPlugin } from "@gwenjs/physics2d";\nconsole.log(Physics2DPlugin);\n`,
+        );
+        installGwenDist(dir);
+        await build({
+          configFile: false,
+          root: dir,
+          mode,
+          logLevel: "silent",
+          plugins: [gwenVitePlugin({ layout: {} })],
+          build: {
+            outDir: "dist",
+            emptyOutDir: true,
+            minify: false,
+            write: true,
+            rollupOptions: {
+              input: join(dir, "src", "main.ts"),
+              output: { entryFileNames: "main.js", format: "es" },
+            },
+          },
+        });
+        const output = readJs(dir);
+        expect(
+          markers.filter((marker) => output.includes(marker)),
+          mode,
+        ).toEqual(prod ? [] : markers);
+      }
+    } finally {
+      if (previous === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous;
+    }
+  }
+
   it.runIf(__GWEN_DEV__)(
     "no physics2d:debug in prod",
-    async () => {
-      const previous = process.env.NODE_ENV;
-      /** The service key, and a literal held only by packages/physics2d/src/plugin/debug-shapes.ts. */
-      const markers = ["physics2d:debug", "physics2d-debug-shapes"];
-      try {
-        for (const prod of [true, false]) {
-          const mode = prod ? "production" : "development";
-          process.env.NODE_ENV = mode;
-          // The published dist of physics2d, as a game installs it.
-          const dir = mkdtempSync(join(repoRoot, ".tmp-dev-strip-"));
-          dirs.push(dir);
-          mkdirSync(join(dir, "src"), { recursive: true });
-          writeFileSync(
-            join(dir, "src", "main.ts"),
-            `import { Physics2DPlugin } from "@gwenjs/physics2d";\nconsole.log(Physics2DPlugin);\n`,
-          );
-          installGwenDist(dir);
-          await build({
-            configFile: false,
-            root: dir,
-            mode,
-            logLevel: "silent",
-            plugins: [gwenVitePlugin({ layout: {} })],
-            build: {
-              outDir: "dist",
-              emptyOutDir: true,
-              minify: false,
-              write: true,
-              rollupOptions: {
-                input: join(dir, "src", "main.ts"),
-                output: { entryFileNames: "main.js", format: "es" },
-              },
-            },
-          });
-          const output = readJs(dir);
-          expect(
-            markers.filter((marker) => output.includes(marker)),
-            mode,
-          ).toEqual(prod ? [] : markers);
-        }
-      } finally {
-        if (previous === undefined) delete process.env.NODE_ENV;
-        else process.env.NODE_ENV = previous;
-      }
-    },
+    // The service key, and a literal held only by packages/physics2d/src/plugin/debug-shapes.ts.
+    () => checkPhysics2dStripped(["physics2d:debug", "physics2d-debug-shapes"]),
+    120_000,
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "the sleep read is in a dev bundle only",
+    // The export name is in the bundle only where the code calls it: the glue is not bundled.
+    () => checkPhysics2dStripped(["physics_is_body_sleeping"]),
     120_000,
   );
 

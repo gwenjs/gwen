@@ -70,4 +70,24 @@ describe("debug mode pages", () => {
       expect({ file, missing, stale }).toEqual({ file, missing: [], stale: [] });
     }
   });
+
+  it("pages say an asleep body is red", () => {
+    for (const [file, title, says] of [
+      ["docs/advanced/debug-mode.md", "Collider overlay", "**Red**: asleep"],
+      ["docs/fr/advanced/debug-mode.md", "Superposition des colliseurs", "**Rouge** : endormi"],
+    ] as const) {
+      expect({ file, says: section(file, title).includes(says) }).toEqual({ file, says: true });
+    }
+  });
+
+  it("schema pages list asleep among the states", () => {
+    for (const [file, title] of [
+      ["docs/api/schema.md", "Physics debug contract"],
+      ["docs/fr/api/schema.md", "Contrat de debug physique"],
+    ] as const) {
+      const rows = section(file, title).split("\n");
+      const row = rows.find((line) => line.startsWith("| `state` |")) ?? "";
+      expect({ file, asleep: row.includes("`asleep`") }).toEqual({ file, asleep: true });
+    }
+  });
 });

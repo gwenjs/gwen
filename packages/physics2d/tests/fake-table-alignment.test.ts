@@ -213,6 +213,12 @@ describe("fake table lock (physics2d)", () => {
     expect(shapes.filter((name) => inEveryGame.has(name))).toEqual([]);
   });
 
+  it("the sleeping read is in neither export list", () => {
+    expect(interfaceParamCounts().get("physics_is_body_sleeping")).toBe(1);
+    const listed: readonly string[] = [...PHYSICS2D_WASM_EXPORTS, ...castExportNames()];
+    expect(listed).not.toContain("physics_is_body_sleeping");
+  });
+
   it("member list and parameter count equal the lock", () => {
     const own = interfaceParamCounts();
     expect([...own.keys()].sort()).toEqual(

@@ -19,6 +19,8 @@ interface Stroke {
   colour: string;
   width: number;
   clip: string;
+  /** The dash pattern at the stroke; empty for a plain line. */
+  dash: number[];
   /** Each segment as "x,y x,y", in device pixels. */
   lines: string[];
 }
@@ -46,6 +48,7 @@ function recordingContext(canvas: HTMLCanvasElement): object {
   let at = "";
   let box = "";
   let clip = "";
+  let dash: number[] = [];
   const context = {
     strokeStyle: "",
     fillStyle: "",
@@ -62,9 +65,10 @@ function recordingContext(canvas: HTMLCanvasElement): object {
       lines.push(`${at} ${to}`);
       at = to;
     },
-    setLineDash: () => {},
+    setLineDash: (pattern: number[]) => void (dash = [...pattern]),
     stroke() {
-      sheet.strokes.push({ colour: context.strokeStyle, width: context.lineWidth, clip, lines });
+      const { strokeStyle: colour, lineWidth: width } = context;
+      sheet.strokes.push({ colour, width, clip, dash, lines });
     },
     fillText: (text: string) => void sheet.texts.push(text),
     clearRect() {
@@ -344,6 +348,19 @@ describe("collider overlay", () => {
     await second.engine.stop();
     engines.delete(second.engine);
     expect(root.querySelectorAll("canvas")).toHaveLength(0);
+  });
+
+  it("asleep is a plain red line", async () => {
+    // The sensor first: its dashes must not stay on the next line.
+    const world = await open({
+      list: [box({ state: "asleep", sensor: true }), box({ state: "asleep" })],
+    });
+    world.look();
+    await world.frames();
+    expect(world.sheet().strokes.map((one) => [one.colour, one.dash])).toEqual([
+      ["#ff00ff", [6, 4]],
+      ["#ff0000", []],
+    ]);
   });
 
   it("service start value", async () => {
