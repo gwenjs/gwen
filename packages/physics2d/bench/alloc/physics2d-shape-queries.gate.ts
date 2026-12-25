@@ -1,7 +1,7 @@
 /**
- * `castShape` with `out` allocates nothing when a game casts the three kinds of shape, with
- * fractional sizes and fractional answers that change at each call, `angle` and `maxDist` left
- * out: with them it can box. Real WASM, Node 22.
+ * `castShape` with `out` and the step of `useShapeCast` allocate nothing when a game casts the
+ * three kinds of shape, with fractional sizes and fractional answers that change at each call.
+ * The first case leaves `angle` and `maxDist` out: with them it can box. Real WASM, Node 22.
  */
 import { setFlagsFromString } from "node:v8";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -145,4 +145,74 @@ test("castShape into out allocates nothing with a changing angle and maxDist", a
   console.log(`${bytes.toFixed(2)} B per aimed castShape into out, ${fractional} fractional`);
   expect(bytes).toBeLessThanOrEqual(MAX_BYTES_PER_CAST);
   expect(fractional).toBeGreaterThanOrEqual(MIN_FRACTIONAL);
+});
+
+const DT = 1 / 60;
+const FRAMES = 100;
+const SHAPES = 64;
+/**
+ * Highest accepted heap bytes per shape cast per frame, over the same frames with no cast. One
+ * boxed number is 16 B, so one allocation per cast is over it. Lower it from measured runs only.
+ */
+const MAX_BYTES_PER_HELD_CAST = 4;
+
+test("64 shape casts allocate nothing", async () => {
+  expect(typeof physics2d.useShapeCast).toBe("function");
+
+  /** Median heap bytes per frame, over the samples with no collection. */
+  const bytesPerFrame = async () => {
+    const samples: number[] = [];
+    for (let repeat = 0; repeat < REPEATS; repeat++) {
+      const report = await measureAllocations(() => handle.advance(FRAMES, DT), {
+        warmup: WARMUP_LOOPS,
+        ops: FRAMES,
+      });
+      if (report.gcCount === 0) samples.push(report.bytesPerOp);
+    }
+    expect(samples.length).toBeGreaterThanOrEqual(3);
+    return samples.sort((a, b) => a - b)[samples.length >> 1] ?? Number.NaN;
+  };
+
+  const bare = await bytesPerFrame();
+  // A new origin and angle at each cast, not whole; the origin written in the same object.
+  const at = { x: 0.5, y: 0.5 };
+  let casts = 0;
+  const origin = () => {
+    casts += 1;
+    at.x = (casts % 89) * 0.0625 + 0.03;
+    at.y = (casts % 83) * 0.03125 + 0.01;
+    return at;
+  };
+  const angle = () => (casts % 79) * 0.03125 + 0.02;
+  // The three kinds mixed, with no whole half size.
+  const sizes: readonly physics2d.QueryShape[] = [
+    { type: "box", w: 2.3, h: 1.7 },
+    { type: "sphere", radius: 0.7 },
+    { type: "capsule", radius: 0.7, height: 3.3 },
+  ];
+  const sweeps = handle.engine.run(() =>
+    Array.from({ length: SHAPES }, (_, index) => {
+      const shape = sizes[index % sizes.length];
+      if (shape === undefined) throw new Error("no shape");
+      return physics2d.useShapeCast({ shape, origin, angle, direction: DIRECTION });
+    }),
+  );
+  const held = await bytesPerFrame();
+
+  const distances = new Set<number>();
+  for (let frame = 0; frame < 20; frame++) {
+    await handle.advance(1, DT);
+    for (const sweep of sweeps) {
+      if (!Number.isInteger(sweep.distance)) distances.add(sweep.distance);
+    }
+  }
+  for (const sweep of sweeps) sweep.dispose();
+
+  const perCast = (held - bare) / SHAPES;
+  console.log(
+    `frame ${bare.toFixed(2)} B with no shape cast, ${held.toFixed(2)} B with ${SHAPES}: ` +
+      `${perCast.toFixed(2)} B per shape cast, ${distances.size} fractional distances`,
+  );
+  expect(distances.size).toBeGreaterThan(SHAPES);
+  expect(perCast).toBeLessThanOrEqual(MAX_BYTES_PER_HELD_CAST);
 });

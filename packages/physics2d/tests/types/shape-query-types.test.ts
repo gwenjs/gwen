@@ -38,6 +38,34 @@ const snippets = {
   ],
 } satisfies Parameters<typeof compileSnippets>[2];
 
+const hook = 'import { useShapeCast } from "../../src/index.js";';
+const handles = 'import type { ShapeCastOpts, UseShapeCastHandle } from "../../src/index.js";';
+const swept = `shape: ${ball}, direction: ${at}`;
+
+const composable = {
+  accepted: [
+    [functions],
+    [hook],
+    [handles],
+    ['import type { RaycastHandle } from "../../src/index.js";'],
+    [`export const all: ShapeCastOpts = { ${swept}, maxDist: 2, groups: ["wall"] };`],
+    [`export const moving: ShapeCastOpts = { ${swept}, origin: () => (${at}), angle: () => 1 };`],
+    ["export const held: UseShapeCastHandle = useShapeCast(all);"],
+    ["export const read: RaycastHandle = held;"],
+    ["held.dispose();"],
+  ],
+  // 2322: not assignable. 2353: unknown property (a vector is no function). 2540: read only.
+  refused: [
+    [hook],
+    [handles],
+    [`useShapeCast({ ${swept}, origin: ${at} });`, 2353],
+    [`useShapeCast({ ${swept}, angle: 1 });`, 2322],
+    [`useShapeCast({ ${swept}, solid: true });`, 2353],
+    [`export const held: UseShapeCastHandle = useShapeCast({ ${swept} });`],
+    ["held.hit = true;", 2540],
+  ],
+} satisfies Parameters<typeof compileSnippets>[2];
+
 describe("physics2d shape query types, compiled against the physics2d sources", () => {
   let compiled: ReturnType<typeof compileSnippets> | undefined;
 
@@ -47,6 +75,18 @@ describe("physics2d shape query types, compiled against the physics2d sources", 
   }, 60_000);
 
   it("shape cast types hold", () => {
+    expect(compiled?.reported).toEqual(compiled?.expected);
+  });
+});
+
+describe("physics2d useShapeCast types, compiled against the physics2d sources", () => {
+  let compiled: ReturnType<typeof compileSnippets> | undefined;
+
+  beforeAll(() => {
+    compiled = compileSnippets(packageDir, "shape-cast-handle-", composable);
+  }, 60_000);
+
+  it("shape cast composable types hold", () => {
     expect(compiled?.reported).toEqual(compiled?.expected);
   });
 });
