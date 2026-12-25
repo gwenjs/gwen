@@ -3,7 +3,7 @@
  * metre, through the public entry `@gwenjs/physics2d`. A cast is counted by its `origin` call.
  * `vitest.wasm.config.ts` runs each case twice: `__GWEN_DEV__` true, then false.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import * as physics2d from "@gwenjs/physics2d";
 import { GwenError, Types, type EntityId, type GwenPlugin } from "@gwenjs/schema";
@@ -29,10 +29,22 @@ const Marker = defineComponent({
 });
 const prefab = definePrefab([{ def: Marker, defaults: { v: 0 } }]);
 
-const opened: RealEngineHandle[] = [];
+const OPTIONS = { variant: "physics2d", maxEntities: 64, physicsHz: 60 } as const;
+
+// A case opens one world or two, each on an engine of its own.
+let one: RealEngineHandle;
+let other: RealEngineHandle;
+let unused: RealEngineHandle[] = [];
+
+beforeEach(async () => {
+  one = await createRealEngine(OPTIONS);
+  other = await createRealEngine(OPTIONS);
+  unused = [one, other];
+});
 
 afterEach(async () => {
-  for (const handle of opened.splice(0)) await handle.dispose();
+  await one.dispose();
+  await other.dispose();
 });
 
 /** Read through the namespace: without the functions a case fails here, not on the import. */
@@ -43,8 +55,8 @@ function rays() {
 }
 
 async function openWorld() {
-  const handle = await createRealEngine({ variant: "physics2d", maxEntities: 64, physicsHz: 60 });
-  opened.push(handle);
+  const handle = unused.shift();
+  if (handle === undefined) throw new Error("a case opens two worlds at most");
   const { engine } = handle;
   await engine.use(
     physics2d.Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: 1, gravity: { x: 0, y: 0 } }),
