@@ -27,7 +27,7 @@ pub struct Physics2DLink {
     /// Last 2D body read: `[x, y, rotation]` or `[vx, vy, _]`. Boxed once in
     /// [`Physics2DLink::new`], so its address is fixed for the life of the engine.
     pub(crate) read_scratch: Box<[f32; 3]>,
-    /// Answer of the last cast or overlap. Boxed once, like `read_scratch`.
+    /// The numbers of a cast or overlap, then its answer. Boxed once, like `read_scratch`.
     query_words: Box<[u32; 17]>,
     /// The build buffer, at the length last reserved.
     body_words: Vec<u32>,

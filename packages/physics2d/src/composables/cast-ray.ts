@@ -1,5 +1,5 @@
 /**
- * @file castRay() — the 2D ray cast, and the one call that reads the answer of a 2D cast.
+ * @file castRay() — the 2D ray cast, and the one function that calls a 2D cast and reads it.
  */
 import { ownerOf, ownsBody } from "@gwenjs/physics-core";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
@@ -12,9 +12,9 @@ import type { CastRayOpts, Physics2DAPI, RaycastResult } from "../types/index";
 
 /** `u32::MAX`: no collider id in the answer, no entity to ignore in the query. */
 const NONE = 0xffff_ffff;
-export const DEFAULT_METRES = 100;
+const DEFAULT_METRES = 100;
 
-/** The view on the answer, one per engine. A view reads no element as `undefined`: no boxing. */
+/** The view on the query words and their answer, one per engine. A view boxes no number. */
 const views = /* @__PURE__ */ new WeakMap<BodySeam, DataView>();
 
 export function seamOf(physics: Physics2DAPI): BodySeam {
@@ -48,19 +48,27 @@ export function miss(out: RaycastResult): RaycastResult {
   return out;
 }
 
+/** The view on `buffer`, made again when the linear memory has grown. */
+function viewOf(seam: BodySeam, buffer: ArrayBufferLike): DataView {
+  let view = views.get(seam);
+  if (view === undefined || view.buffer !== buffer) {
+    view = new DataView(buffer);
+    views.set(seam, view);
+  }
+  return view;
+}
+
 /**
- * One ray, or one shape, in the world of the last step, written into `out`. A ray allocates
- * nothing. A shape whose `angle` or fractional `maxDist` changes between casts: 8 to 11 B a call.
- * One function for the calls and the reading, over 460 bytes of bytecode, V8's inlining limit:
- * inlined into a caller, a glue call can be left out of line, and then the numbers of the cast
- * are boxed. `shape` holds the kind, the two half sizes and the angle of a shape cast: passed as
- * arguments, numbers that differ from one shape to the next are boxed too.
+ * One ray, or one swept shape, in the world of the last step, written into `out`. The numbers are
+ * written in the query words of the engine, and the export takes whole numbers and booleans: a
+ * cast allocates nothing. Objects come in, not their numbers, which V8 can box on a call.
+ * `shape` holds the kind, the two half sizes and the angle of a shape cast.
  */
 export function cast(
   seam: BodySeam,
   origin: Vec2,
   direction: Vec2,
-  maxDist: number,
+  reach: Pick<CastRayOpts, "maxDist">,
   groups: number,
   ignore: EntityId | undefined,
   solid: boolean,
@@ -69,57 +77,51 @@ export function cast(
 ): RaycastResult {
   const skipped = ignore !== undefined && ownsBody(seam.st, ignore) ? entityIndex(ignore) : NONE;
   const pb = seam.surface.exports;
+  const memory = seam.surface.memory;
+  if (memory === null) return miss(out);
   let address: number;
   try {
-    if (shape === undefined) {
-      address = pb.physics_cast_ray(
-        origin.x,
-        origin.y,
-        direction.x,
-        direction.y,
-        maxDist,
-        groups,
-        skipped,
-        solid,
-      );
-    } else {
-      address = pb.physics_cast_shape(
-        shape[0] ?? 0,
-        shape[1] ?? 0,
-        shape[2] ?? 0,
-        origin.x,
-        origin.y,
-        shape[3] ?? 0,
-        direction.x,
-        direction.y,
-        maxDist,
-        groups,
-        skipped,
-      );
+    // Every number is read before the first write: a getter may cast, in the same words.
+    const { x, y } = origin;
+    const { x: dx, y: dy } = direction;
+    const maxDist = reach.maxDist ?? DEFAULT_METRES * seam.cfg.pixelsPerMeter;
+    let at = pb.physics_get_query_buffer_ptr() >>> 0;
+    const view = viewOf(seam, memory.buffer);
+    if (shape !== undefined) {
+      // `a`, `b`, then the origin as for a ray, then `angle`.
+      view.setFloat32(at, shape[1] ?? 0, true);
+      view.setFloat32(at + 4, shape[2] ?? 0, true);
+      view.setFloat32(at + 16, shape[3] ?? 0, true);
+      at += 8;
     }
+    view.setFloat32(at, x, true);
+    view.setFloat32(at + 4, y, true);
+    // The angle of a shape sits between its origin and its direction.
+    at += shape === undefined ? 8 : 12;
+    view.setFloat32(at, dx, true);
+    view.setFloat32(at + 4, dy, true);
+    view.setFloat32(at + 8, maxDist, true);
+    address =
+      shape === undefined
+        ? pb.physics_cast_ray(groups, skipped, solid)
+        : pb.physics_cast_shape(shape[0] ?? 0, groups, skipped);
   } catch (err) {
     const called = shape === undefined ? "physics_cast_ray" : "physics_cast_shape";
     return failExport(seam.st, called, err);
   }
-  const memory = seam.surface.memory;
-  if (address === 0 || memory === null) return miss(out);
-  // Read after the call, which may grow the memory. Seven words: slot, collider id, distance,
-  // normal, point.
-  let view = views.get(seam);
-  if (view === undefined || view.buffer !== memory.buffer) {
-    view = new DataView(memory.buffer);
-    views.set(seam, view);
-  }
-  const at = address >>> 0;
-  const collider = view.getUint32(at + 4, true);
+  if (address === 0) return miss(out);
+  // Seven words: slot, collider id, distance, normal, point. The call may have grown the memory.
+  const view = viewOf(seam, memory.buffer);
+  const hit = address >>> 0;
+  const collider = view.getUint32(hit + 4, true);
   out.hit = true;
-  out.entity = ownerOf(seam.st, view.getUint32(at, true));
+  out.entity = ownerOf(seam.st, view.getUint32(hit, true));
   out.colliderId = collider === NONE ? undefined : collider;
-  out.distance = view.getFloat32(at + 8, true);
-  out.normal.x = view.getFloat32(at + 12, true);
-  out.normal.y = view.getFloat32(at + 16, true);
-  out.point.x = view.getFloat32(at + 20, true);
-  out.point.y = view.getFloat32(at + 24, true);
+  out.distance = view.getFloat32(hit + 8, true);
+  out.normal.x = view.getFloat32(hit + 12, true);
+  out.normal.y = view.getFloat32(hit + 16, true);
+  out.point.x = view.getFloat32(hit + 20, true);
+  out.point.y = view.getFloat32(hit + 24, true);
   return out;
 }
 
@@ -151,7 +153,7 @@ export function castRay(
     seam,
     options.origin,
     options.direction,
-    options.maxDist ?? DEFAULT_METRES * seam.cfg.pixelsPerMeter,
+    options,
     seam.maskOf(options.groups, "groups"),
     options.ignore,
     options.solid ?? true,

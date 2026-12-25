@@ -224,10 +224,11 @@ export interface Physics2DWasmBridge {
   ): number;
   /**
    * Closest hit of a ray from `(x, y)` along `(dx, dy)`, at most `max_dist` world units away.
+   * Reads words 0 to 4 of the query buffer: `x`, `y`, `dx`, `dy`, `max_dist`.
    *
    * Returns null on a miss, else the address of 7 words: slot, collider id (`u32::MAX` for
    * none), then the `f32` bits of distance, normal x, normal y, point x, point y, in world
-   * space. The buffer is one per engine: the next cast or overlap writes it again.
+   * space. They are in the query buffer: the next cast or overlap writes it again.
    *
    * A collider is seen when one of its membership bits is in `groups`, sensors included.
    * `ignore` is an entity slot whose body is skipped; `u32::MAX` skips nothing.
@@ -238,19 +239,12 @@ export interface Physics2DWasmBridge {
    * `WorldNotInitialized` when `physics_init` has not run. `InvalidQuery` for a bad origin,
    * direction or `max_dist`.
    */
-  physics_cast_ray(
-    x: number,
-    y: number,
-    dx: number,
-    dy: number,
-    max_dist: number,
-    groups: number,
-    ignore: number,
-    solid: boolean,
-  ): number;
+  physics_cast_ray(groups: number, ignore: number, solid: boolean): number;
   /**
    * Closest hit of a shape that moves from `(x, y)`, turned by `angle`, along `(dx, dy)`, at
    * most `max_dist` world units. `kind`, `a`, `b` are those of `physics_set_collider_shape`.
+   * Reads words 0 to 7 of the query buffer: `a`, `b`, `x`, `y`, `angle`, `dx`, `dy`,
+   * `max_dist`.
    *
    * Null on a miss, else the 7 words of `physics_cast_ray`, in the same buffer. The point and
    * the unit normal are on the hit collider, in world space; the normal goes toward the shape.
@@ -260,19 +254,7 @@ export interface Physics2DWasmBridge {
    * `groups`, `ignore`, sensors, disabled, removed and `WorldNotInitialized` are as for the
    * ray. `InvalidCollider`: bad kind or size. `InvalidQuery`: origin, angle, direction, reach.
    */
-  physics_cast_shape(
-    kind: number,
-    a: number,
-    b: number,
-    x: number,
-    y: number,
-    angle: number,
-    dx: number,
-    dy: number,
-    max_dist: number,
-    groups: number,
-    ignore: number,
-  ): number;
+  physics_cast_shape(kind: number, groups: number, ignore: number): number;
   /**
    * Returns `[0, 0, refused, 0]` and resets `refused`, the number of events the full collision
    * event buffer refused since the last call. Rust ranks no event, so `refused` is in the
@@ -290,6 +272,16 @@ export interface Physics2DWasmBridge {
    * Cannot fail: returns the event buffer pointer, or null when the world is absent.
    */
   physics_get_collision_events_ptr(): number;
+  /**
+   * The address of the 17 words that the casts and the overlap share. Before a call,
+   * JavaScript writes its numbers there as `f32`, from word 0 on, in the order its export
+   * gives. A word not written since an answer still holds that answer, and is read as a
+   * number. One buffer per engine, at the same address for its life: a view on the linear
+   * memory is made again when the memory grows.
+   *
+   * Cannot fail: returns the address of a buffer the engine owns.
+   */
+  physics_get_query_buffer_ptr(): number;
   /**
    * Pointer to this engine's three-`f32` read scratch. Stable for the engine's life.
    * Cannot fail: returns the address of the scratch boxed in Engine::new, and reads no world.
@@ -346,7 +338,8 @@ export interface Physics2DWasmBridge {
   ): number;
   /**
    * The entities that a shape at `(x, y)`, turned by `angle`, overlaps or touches. `kind`,
-   * `a` and `b` are those of `physics_set_collider_shape`.
+   * `a` and `b` are those of `physics_set_collider_shape`. Reads words 0 to 4 of the query
+   * buffer: `a`, `b`, `x`, `y`, `angle`.
    *
    * Never null: the address of 17 words in the buffer of the casts, the number of entities,
    * then their slots, at most 16. An entity is listed once. A tilemap chunk is not an entity
@@ -356,16 +349,7 @@ export interface Physics2DWasmBridge {
    * `groups`, `ignore`, sensors, disabled, removed and `WorldNotInitialized` are as for the
    * ray. `InvalidCollider`: bad kind or size. `InvalidQuery`: origin or angle.
    */
-  physics_overlap_shape(
-    kind: number,
-    a: number,
-    b: number,
-    x: number,
-    y: number,
-    angle: number,
-    groups: number,
-    ignore: number,
-  ): number;
+  physics_overlap_shape(kind: number, groups: number, ignore: number): number;
   /**
    * Entities whose collider holds the point `(x, y)`, kept by the `membership` and `filter`
    * groups.

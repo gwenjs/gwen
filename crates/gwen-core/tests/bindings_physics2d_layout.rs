@@ -284,6 +284,7 @@ fn query_holds_the_ray_the_cast_and_the_overlap() {
     assert_section(
         "bindings/physics2d/query.rs",
         &[
+            "physics_get_query_buffer_ptr",
             "physics_cast_ray",
             "physics_cast_shape",
             "physics_overlap_shape",
