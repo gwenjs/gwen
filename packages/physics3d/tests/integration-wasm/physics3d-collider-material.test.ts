@@ -4,7 +4,6 @@
  * useConvexCollider. A bounce or a slide on a static ground is the observable effect.
  */
 import { describe, expect, it } from "vitest";
-import { GwenWasmError } from "#gwen/core";
 import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { defineComponent, Types, type EntityId } from "#gwen/core";
 import { createRealEngine } from "@gwenjs/core/testing";
@@ -229,22 +228,6 @@ function trace(traces: Trace[], i: number): Trace {
   const found = traces[i];
   if (found === undefined) throw new Error("expected a trace");
   return found;
-}
-
-function caught(run: () => unknown): unknown {
-  try {
-    run();
-  } catch (err: unknown) {
-    return err;
-  }
-  return undefined;
-}
-
-function requireWasmError(err: unknown, code: string, exportName: string): void {
-  expect(err).toBeInstanceOf(GwenWasmError);
-  if (!(err instanceof GwenWasmError)) throw new Error("expected GwenWasmError");
-  expect(err.code).toBe(code);
-  expect(err.exportName).toBe(exportName);
 }
 
 const BOUNCY = 0.9;
