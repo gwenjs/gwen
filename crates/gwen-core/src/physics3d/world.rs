@@ -256,6 +256,9 @@ pub struct PhysicsWorld3D {
     disabled_slots: Vec<u32>,
     /// Slots whose enabled body a dormant entity froze. A wake enables only these.
     dormant_slots: FxHashSet<u32>,
+    /// Bodies given a force or a torque since the last step of a delta above zero, each once.
+    /// That step clears them.
+    forced_bodies: FxHashSet<RigidBodyHandle>,
     /// Slots built without a pose: the body takes its node pose before its first step.
     pending_poses: FxHashSet<u32>,
     /// Dynamic poses filled by [`Self::take_filled_dynamic_poses`] and restored after the step.
@@ -342,6 +345,7 @@ impl PhysicsWorld3D {
             max_linear_velocity: DEFAULT_MAX_LINEAR_VELOCITY,
             disabled_slots: Vec::with_capacity(DISABLED_SLOT_CAPACITY),
             dormant_slots: FxHashSet::default(),
+            forced_bodies: FxHashSet::default(),
             pending_poses: FxHashSet::default(),
             dynamic_pose_scratch: Vec::new(),
             stale_contacts: false,

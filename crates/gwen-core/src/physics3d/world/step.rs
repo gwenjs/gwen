@@ -263,6 +263,9 @@ impl PhysicsWorld3D {
     /// Pairs appended during this step are then ordered by slot.
     /// The other bodies still step.
     ///
+    /// A step with `delta` above zero uses the forces and torques given since the last one,
+    /// then clears them. A refused `delta` and `delta == 0.0` keep them.
+    ///
     /// Drains Rapier collision events into the static ring buffer defined in
     /// [`crate::physics3d::events`] and updates sensor states from
     /// started/stopped contact events.
@@ -301,6 +304,10 @@ impl PhysicsWorld3D {
                 },
                 &collector,
             );
+        }
+        // A step of no time used no force: the calls wait for the next one.
+        if delta > 0.0 {
+            self.clear_used_forces();
         }
         self.collision_events.removed.clear();
         self.restore_query_dispatcher();

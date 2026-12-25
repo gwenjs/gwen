@@ -277,7 +277,10 @@ export interface Physics3DWasmBridge {
     bz: number,
   ): number;
   /**
-   * Apply a continuous force to a dynamic body for the current simulation step.
+   * Apply a force to a dynamic body for one physics step.
+   *
+   * The next step with a delta above zero uses it, once. Calls before one step add up.
+   * A sleeping body wakes. A disabled body takes none and the call succeeds.
    *
    * # Arguments
    * * `entity_index` — ECS entity slot index of the target body.
@@ -289,7 +292,10 @@ export interface Physics3DWasmBridge {
    */
   physics3d_add_force(entity_index: number, fx: number, fy: number, fz: number): boolean;
   /**
-   * Apply a continuous force at a world-space point on a dynamic body.
+   * Apply a force at a world-space point of a dynamic body for one physics step.
+   *
+   * The next step with a delta above zero uses it, once. Calls before one step add up.
+   * A sleeping body wakes. A disabled body takes none and the call succeeds.
    *
    * # Arguments
    * * `entity_index` — ECS entity slot index of the target body.
@@ -535,7 +541,10 @@ export interface Physics3DWasmBridge {
     damping: number,
   ): number;
   /**
-   * Apply a continuous torque to a dynamic body for the current simulation step.
+   * Apply a torque to a dynamic body for one physics step.
+   *
+   * The next step with a delta above zero uses it, once. Calls before one step add up.
+   * A sleeping body wakes. A disabled body takes none and the call succeeds.
    *
    * # Arguments
    * * `entity_index` — ECS entity slot index of the target body.

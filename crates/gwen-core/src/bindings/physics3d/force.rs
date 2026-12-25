@@ -6,7 +6,10 @@ use wasm_bindgen::prelude::*;
 impl Engine {
     // ─── Physics 3D — RFC-09: Forces, torques, gravity scale, locks, sleep ────
 
-    /// Apply a continuous force to a dynamic body for the current simulation step.
+    /// Apply a force to a dynamic body for one physics step.
+    ///
+    /// The next step with a delta above zero uses it, once. Calls before one step add up.
+    /// A sleeping body wakes. A disabled body takes none and the call succeeds.
     ///
     /// # Arguments
     /// * `entity_index` — ECS entity slot index of the target body.
@@ -26,7 +29,10 @@ impl Engine {
         body_found(world.add_force(entity_index, fx, fy, fz), entity_index)
     }
 
-    /// Apply a continuous torque to a dynamic body for the current simulation step.
+    /// Apply a torque to a dynamic body for one physics step.
+    ///
+    /// The next step with a delta above zero uses it, once. Calls before one step add up.
+    /// A sleeping body wakes. A disabled body takes none and the call succeeds.
     ///
     /// # Arguments
     /// * `entity_index` — ECS entity slot index of the target body.
@@ -46,7 +52,10 @@ impl Engine {
         body_found(world.add_torque(entity_index, tx, ty, tz), entity_index)
     }
 
-    /// Apply a continuous force at a world-space point on a dynamic body.
+    /// Apply a force at a world-space point of a dynamic body for one physics step.
+    ///
+    /// The next step with a delta above zero uses it, once. Calls before one step add up.
+    /// A sleeping body wakes. A disabled body takes none and the call succeeds.
     ///
     /// # Arguments
     /// * `entity_index` — ECS entity slot index of the target body.
