@@ -88,3 +88,64 @@ describe("3D pages of the round shapes", () => {
     expect(wrong).toEqual([]);
   });
 });
+
+/** Both go on the actor body: what each page says, and what it must no longer say. */
+const HULLS = {
+  en: {
+    order: "A box, a sphere, a capsule, a convex and a compound go on the one body of the actor",
+    first: "Only mesh and heightfield colliders still need the body first.",
+    sensor:
+      "`useConvexCollider` and each shape of `useCompoundCollider` take `sensor` (was `isSensor`)",
+  },
+  fr: {
+    order: "Une boîte, une sphère, une capsule, un convex et un compound vont sur l'unique corps",
+    first: "Seuls les colliders mesh et heightfield demandent encore le corps d'abord.",
+    sensor:
+      "`useConvexCollider` et chaque forme de `useCompoundCollider` prennent `sensor` (`isSensor` avant)",
+  },
+};
+
+const STALE = [
+  "Convex, compound, mesh and heightfield",
+  "convex, compound, mesh et heightfield",
+  "**Convex** accepts `isSensor`",
+  "**Convexe** accepte `isSensor`",
+  "offset and `isSensor`",
+  "décalage et son `isSensor`",
+];
+
+/** The text of an API page under `heading`, up to the next heading. */
+const section = (page: string, heading: string) =>
+  (page.split(`#### ${heading}(`)[1] ?? "").split(/^###/m)[0] ?? "";
+
+describe("3D pages of convex and compound", () => {
+  it("convex and compound pages", () => {
+    const wrong = PAGES.flatMap(({ file, lang }) => {
+      const page = read(file);
+      const missing = Object.values(HULLS[lang]).filter((words) => !page.includes(words));
+      const found = STALE.filter((words) => page.includes(words));
+      if (file.includes("/api/")) {
+        const convex = section(page, "useConvexCollider");
+        if (!convex.includes("sensor?: boolean")) missing.push("`sensor` of useConvexCollider");
+        if (convex.includes("isSensor?: boolean")) found.push("isSensor of useConvexCollider");
+      }
+      return [...missing.map((w) => `${file} lacks ${w}`), ...found.map((w) => `${file}: ${w}`)];
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  it("no rigid body is reserved", () => {
+    const table: { codes: { name: string; reserved?: boolean }[] } = JSON.parse(
+      read("packages/physics3d/errors.table.json"),
+    );
+    const row = table.codes.find((error) => error.name === "NO_RIGID_BODY");
+    const sections = ["docs/api/errors.md", "docs/fr/api/errors.md"].map(
+      (file) => read(file).split("{#physics3d-no-rigid-body}")[1]?.split("###")[0]?.trim() ?? "",
+    );
+    expect([row?.reserved, ...sections]).toEqual([
+      true,
+      "Cause. Nothing throws it: `useCompoundCollider` goes on the actor body in any order. Fix. Nothing to fix: the service `addCompoundCollider` returns `null` with no body.",
+      "Cause. Aucun appel ne le lève : `useCompoundCollider` va sur le corps de l'acteur dans n'importe quel ordre. Fix. Rien à corriger : le service `addCompoundCollider` renvoie `null` sans corps.",
+    ]);
+  });
+});

@@ -9,6 +9,8 @@ import type { BodyCollider } from "@gwenjs/physics-core";
 import type { EntityId } from "@gwenjs/schema";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
+import { useCompoundCollider } from "../../src/composables/use-compound-collider";
+import { useConvexCollider } from "../../src/composables/use-convex-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
@@ -75,41 +77,46 @@ function idsOf(world: World, owner: EntityId): number[] {
   return [...new Set(ids)].sort((a, b) => a - b);
 }
 
-describe("round shapes on the actor body", () => {
-  it("shape table", async () => {
-    for (const [kind, body] of Object.entries(BODIES)) {
-      for (const bodyFirst of body ? [true, false] : [false]) {
-        for (const pooled of [false, true]) {
-          const world = await openActorWorld();
-          let builds = 0;
-          const build = world.wasm.physics3d_build_bodies.bind(world.wasm);
-          world.wasm.physics3d_build_bodies = (length) => ((builds += 1), build(length));
-          const places: number[] = [];
-          const seen: unknown[] = [];
-          for (const [row, shape] of Object.values(SHAPES).entries()) {
-            const setup = () => {
-              if (bodyFirst) body?.();
-              shape.add(row * 4);
-              if (!bodyFirst) body?.();
-            };
-            const id = await (pooled ? world.reused(setup) : world.spawn(setup));
-            seen.push(world.physics.getBodyKind(id));
-            places.push(...shape.at.map((x) => row * 4 + x));
-          }
-          const label = `${kind} bodyFirst=${bodyFirst} pooled=${pooled}`;
-          expect([label, seen, builds]).toEqual([
-            label,
-            Array(4).fill(kind === "none" ? "fixed" : kind),
-            4,
-          ]);
-          const balls = places.map((x) => ballAt(world, x, 2));
-          await world.advance(90);
-          expect([label, world.rests(balls)]).toEqual([label, places.map(() => true)]);
-          await world.close();
+/** Every row of `shapes`, with three bodies and none, in both orders, spawned and pooled. */
+async function table(shapes: typeof SHAPES) {
+  const rows = Object.values(shapes);
+  for (const [kind, body] of Object.entries(BODIES)) {
+    for (const bodyFirst of body ? [true, false] : [false]) {
+      for (const pooled of [false, true]) {
+        const world = await openActorWorld();
+        let builds = 0;
+        const build = world.wasm.physics3d_build_bodies.bind(world.wasm);
+        world.wasm.physics3d_build_bodies = (length) => ((builds += 1), build(length));
+        const places: number[] = [];
+        const seen: unknown[] = [];
+        for (const [row, shape] of rows.entries()) {
+          const setup = () => {
+            if (bodyFirst) body?.();
+            shape.add(row * 4);
+            if (!bodyFirst) body?.();
+          };
+          const spawned = pooled ? world.reused(setup) : world.spawn(setup);
+          // A spawn that throws reads as its code.
+          seen.push(await spawned.then((id) => world.physics.getBodyKind(id), codeOf));
+          places.push(...shape.at.map((x) => row * 4 + x));
         }
+        const label = `${kind} bodyFirst=${bodyFirst} pooled=${pooled}`;
+        expect([label, seen, builds]).toEqual([
+          label,
+          rows.map(() => (kind === "none" ? "fixed" : kind)),
+          rows.length,
+        ]);
+        const balls = places.map((x) => ballAt(world, x, 2));
+        await world.advance(90);
+        expect([label, world.rests(balls)]).toEqual([label, places.map(() => true)]);
+        await world.close();
       }
     }
-  });
+  }
+}
+
+describe("round shapes on the actor body", () => {
+  it("shape table", () => table(SHAPES));
 
   it("lone shape", async () => {
     const world = await openActorWorld();
@@ -361,5 +368,367 @@ describe("round shapes on the actor body", () => {
         await world.close();
       }
     }
+  });
+});
+
+/** The corners of a cube of 1 m around `x`: its hull weighs 1 kg. */
+const corners = (x = 0) =>
+  new Float32Array(
+    [-0.5, 0.5].flatMap((dx) =>
+      [-0.5, 0.5].flatMap((y) => [-0.5, 0.5].flatMap((z) => [x + dx, y, z])),
+    ),
+  );
+const hull = (x = 0) => useConvexCollider({ vertices: corners(x) });
+const UNIT = { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 } as const;
+const blocks = (...at: number[]) =>
+  useCompoundCollider({ shapes: at.map((offsetX) => ({ ...UNIT, offsetX })) });
+
+const HULLS: typeof SHAPES = {
+  convex: { at: [0], add: (x) => void hull(x) },
+  compound: {
+    at: [0, 1.5],
+    add: (x) =>
+      void useCompoundCollider({
+        shapes: [
+          { ...UNIT, offsetX: x },
+          { type: "capsule", radius: 0.25, halfHeight: 0.25, offsetX: x + 1.5 },
+        ],
+      }),
+  },
+};
+
+/** `spawned`, or the code of what the factory threw. */
+const outcomeOf = (spawned: Promise<unknown>) => spawned.then(() => "spawned", codeOf);
+
+describe("convex and compound on the actor body", () => {
+  it("convex and compound table", () => table(HULLS));
+
+  it("body after them falls", async () => {
+    for (const shape of [() => void hull(4), () => void blocks(4)]) {
+      const world = await openActorWorld();
+      let id: EntityId | undefined;
+      await world.spawn(() => {
+        id = useEntityId("test");
+        useBoxCollider({ w: 1, h: 1 });
+        shape();
+        useDynamicBody();
+      });
+      await world.advance(60);
+      const own = id ?? world.engine.createEntity();
+      expect([world.physics.getBodyKind(own), world.y(own) < -1]).toEqual(["dynamic", true]);
+      await world.close();
+    }
+  });
+
+  it("compound matches shape calls", async () => {
+    const shapes = [
+      { ...UNIT },
+      { type: "sphere", radius: 0.5, offsetX: 4, restitution: 1 },
+      { type: "capsule", radius: 0.25, halfHeight: 0.25, offsetX: 8, offsetY: 0.5, friction: 2 },
+      { ...UNIT, offsetX: 12, offsetZ: 1, sensor: true },
+    ] as const;
+    const calls = () => [
+      useBoxCollider({ w: 1, h: 1 }).colliderId,
+      useSphereCollider({ radius: 0.5, offsetX: 4, restitution: 1 }).colliderId,
+      useCapsuleCollider({
+        radius: 0.25,
+        height: 0.5,
+        offsetX: 8,
+        offsetY: 0.5,
+        friction: 2,
+      }).colliderId,
+      useBoxCollider({ w: 1, h: 1, offsetX: 12, offsetZ: 1, sensor: true }).colliderId,
+    ];
+    const compound = () => useCompoundCollider({ shapes: [...shapes] }).colliderIds;
+    const measure = async (add: () => readonly number[]) => {
+      const world = await openActorWorld();
+      let builds = 0;
+      const build = world.wasm.physics3d_build_bodies.bind(world.wasm);
+      world.wasm.physics3d_build_bodies = (length) => ((builds += 1), build(length));
+      let ids: readonly number[] = [];
+      let id: EntityId | undefined;
+      const outcome = await outcomeOf(
+        world.spawn(() => {
+          id = useEntityId("test");
+          ids = add();
+          useDynamicBody(HEAVY);
+        }),
+      );
+      expect(outcome).toBe("spawned");
+      const made = builds;
+      const own = id ?? world.engine.createEntity();
+      const balls = [
+        ballAt(world, 0, 2),
+        ballAt(world, 4, 3),
+        // Thrown along the top of the capsule: its friction slows it.
+        ballAt(world, 8, 1.6),
+        ballAt(world, 12, 2, 1),
+      ];
+      world.physics.setLinearVelocity(balls[2] ?? own, { x: 0, y: 0, z: 1 });
+      const up = await world.rebounds(balls, 90);
+      const rests = balls.map((ball) => world.physics.getBodyState(ball)?.position);
+      const named = world.sensed.filter(([owner]) => owner === own).map(([, sensor]) => sensor);
+      for (const ball of balls) world.physics.removeBody(ball);
+      // The mass and the inertia of the body.
+      world.physics.applyImpulse(own, { y: 200_000 });
+      world.physics.applyAngularImpulse(own, { y: 100_000 });
+      const speed = [world.velocity(own)?.y, world.physics.getAngularVelocity(own)?.y];
+      await world.close();
+      return {
+        ids,
+        made,
+        rests,
+        up,
+        named: [...new Set(named)],
+        speed,
+      };
+    };
+    const one = await measure(calls);
+    const all = await measure(compound);
+    expect([all.ids, all.made, all.named]).toEqual([[0, 1, 2, 3], 1, [3]]);
+    expect(all.up[1]).toBeGreaterThan(2);
+    expect(all).toEqual(one);
+  });
+
+  it("their events and sensors", async () => {
+    const world = await openActorWorld();
+    let ids: readonly number[] = [];
+    let id: EntityId | undefined;
+    const outcome = await outcomeOf(
+      world.spawn(() => {
+        id = useEntityId("test");
+        const box = useBoxCollider({ w: 1, h: 1 });
+        const solid = hull(4);
+        const pair = blocks(8);
+        const ghost = useConvexCollider({ vertices: corners(12), sensor: true });
+        const ghosts = useCompoundCollider({
+          shapes: [{ ...UNIT, offsetX: 16, sensor: true }],
+        });
+        ids = [box, solid].map((h) => h.colliderId).concat(pair.colliderIds);
+        ids = ids.concat(ghost.colliderId, ghosts.colliderIds);
+      }),
+    );
+    expect([outcome, ids]).toEqual(["spawned", [0, 1, 2, 3, 4]]);
+    const own = id ?? world.engine.createEntity();
+    const heights = await drop(world, [[0], [4], [8], [12], [16]]);
+    expect(held(heights)).toEqual([true, true, true, false, false]);
+    expect(idsOf(world, own)).toEqual([0, 1, 2]);
+    const named = world.sensed.filter(([owner]) => owner === own).map(([, sensor]) => sensor);
+    expect([...new Set(named)].sort()).toEqual([3, 4]);
+  });
+
+  it("they survive", async () => {
+    const world = await openActorWorld();
+    let convexes: BodyCollider[] = [];
+    let ids: readonly number[] = [];
+    let body: ReturnType<typeof useStaticBody> | undefined;
+    const pool = await world.pooled(() => {
+      body = useStaticBody();
+      convexes = [hull(0), hull(4)];
+      ids = blocks(8).colliderIds;
+    });
+    const first = pool.acquire();
+    expect([...convexes.map((h) => h.colliderId), ...ids]).toEqual([0, 1, 2]);
+    const [off, bouncy] = convexes;
+    if (off) off.enabled = false;
+    bouncy?.setMaterial({ restitution: 1 });
+    const check = async () => {
+      const balls = [0, 4, 8].map((x) => ballAt(world, x, 3));
+      const up = await world.rebounds(balls, 90);
+      expect(up[1]).toBeGreaterThan(2);
+      expect(held(balls.map((b) => world.y(b)))).toEqual([false, true, true]);
+      for (const ball of balls) world.physics.removeBody(ball);
+    };
+    await check();
+    body?.disable();
+    body?.enable();
+    await check();
+    pool.release(first);
+    await world.advance(1);
+    pool.acquire();
+    await check();
+  });
+
+  it("compound remove", async () => {
+    for (const body of [useStaticBody, undefined]) {
+      const world = await openActorWorld();
+      let pair: ReturnType<typeof useCompoundCollider> | undefined;
+      const outcome = await outcomeOf(
+        world.spawn(() => {
+          pair = blocks(0, 4);
+          body?.();
+          hull(8);
+          useBoxCollider({ w: 1, h: 1, offsetX: 12 });
+        }),
+      );
+      expect(outcome).toBe("spawned");
+      pair?.remove();
+      const heights = await drop(world, [[0], [4], [8], [12]]);
+      expect(held(heights)).toEqual([false, false, true, true]);
+      await world.close();
+    }
+  });
+
+  it("compound filter", async () => {
+    const world = await openActorWorld();
+    const pair = (x: number, own: { layer?: number; mask?: number } = {}) =>
+      void useCompoundCollider({
+        shapes: [x, x + 2].map((offsetX) => ({ ...UNIT, offsetX })),
+        ...own,
+      });
+    const actor = (filter: { layer?: number; mask?: number }, x: number, own: object) =>
+      outcomeOf(
+        world.spawn(() => {
+          pair(x);
+          pair(x + 4, own);
+          useStaticBody(filter);
+        }),
+      );
+    expect([
+      await actor({ mask: 0 }, 0, { mask: 1 }),
+      await actor({ layer: 0 }, 8, { layer: 1 }),
+    ]).toEqual(["spawned", "spawned"]);
+    const heights = await drop(
+      world,
+      [0, 2, 4, 6, 8, 10, 12, 14].map((x) => [x] as const),
+    );
+    expect(held(heights)).toEqual([false, false, true, true, false, false, true, true]);
+  });
+
+  it("empty compound", async () => {
+    for (const body of [undefined, useStaticBody]) {
+      const world = await openActorWorld();
+      let ids: readonly number[] | undefined;
+      let id: EntityId | undefined;
+      const outcome = await outcomeOf(
+        world.spawn(() => {
+          id = useEntityId("test");
+          const empty = useCompoundCollider({ shapes: [] });
+          ids = empty.colliderIds;
+          empty.remove();
+          body?.();
+        }),
+      );
+      expect([outcome, ids]).toEqual(["spawned", []]);
+      const own = id ?? world.engine.createEntity();
+      expect(world.physics.hasBody(own)).toBe(body !== undefined);
+      expect(held(await drop(world, [[0]]))).toEqual([false]);
+      await world.close();
+    }
+  });
+
+  it("refused convex", async () => {
+    const clouds = [
+      new Float32Array(0),
+      new Float32Array([0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0]),
+      new Float32Array(12).fill(Number.NaN),
+    ];
+    for (const vertices of clouds) {
+      for (const body of [undefined, useStaticBody, useDynamicBody]) {
+        const world = await openActorWorld();
+        const served = world.ball(20);
+        const shape = { type: "convex", vertices } as const;
+        const code = codeOf(thrown(() => world.physics.addCollider(served, { shape })));
+        let id: EntityId | undefined;
+        const outcome = await outcomeOf(
+          world.spawn(() => {
+            id = useEntityId("test");
+            useConvexCollider({ vertices });
+            body?.();
+          }),
+        );
+        expect([outcome, id && world.physics.hasBody(id)]).toEqual([code, false]);
+        await world.close();
+      }
+    }
+  });
+
+  it("convex moves as served", async () => {
+    const start = { x: 0, y: 2, z: 0 };
+    const spin = { x: 1, y: 2, z: 3 };
+    const fly = async (served: boolean) => {
+      const world = await openActorWorld();
+      const ground = world.engine.createEntity();
+      world.physics.createBody(ground, { kind: "fixed", initialPosition: { x: 0, y: -1 } });
+      world.physics.addCollider(ground, { shape: { ...UNIT, halfX: 10, halfZ: 10 } });
+      let id: EntityId | undefined;
+      const options = { initialPosition: start, initialAngularVelocity: spin };
+      if (served) {
+        id = world.engine.createEntity();
+        // The service adds the 1 kg of the hull to `mass`.
+        world.physics.createBody(id, { kind: "dynamic", mass: 4, ...options });
+        world.physics.addCollider(id, { shape: { type: "convex", vertices: corners() } });
+      } else {
+        await world.spawn(() => {
+          id = useEntityId("test");
+          hull();
+          useDynamicBody({ mass: 5, ...options });
+        });
+      }
+      const frames = [];
+      for (let frame = 0; frame < 180; frame += 1) {
+        await world.advance(1);
+        frames.push(world.physics.getBodyState(id ?? ground));
+      }
+      await world.close();
+      return frames;
+    };
+    expect(await fly(false)).toEqual(await fly(true));
+  });
+
+  it("convex material", async () => {
+    const world = await openActorWorld();
+    await world.spawn(() => {
+      useStaticBody();
+      useBoxCollider({ w: 80, h: 1, d: 40 });
+    });
+    const bodies: EntityId[] = [];
+    const cube = async (
+      lane: number,
+      own: Omit<Parameters<typeof useConvexCollider>[0], "vertices">,
+      move: { y?: number; vx?: number },
+    ) => {
+      await world.spawn(() => {
+        bodies.push(useEntityId("test"));
+        useConvexCollider({ vertices: corners(), ...own });
+        useDynamicBody({
+          initialPosition: { x: 0, y: move.y ?? 1, z: lane * 4 - 12 },
+          initialLinearVelocity: { x: move.vx ?? 0 },
+        });
+      });
+    };
+    await cube(0, { friction: 0 }, { vx: 5 });
+    await cube(1, { friction: 2 }, { vx: 5 });
+    await cube(2, { material: "rubber" }, { y: 3 });
+    await cube(3, { material: "rubber", restitution: 0 }, { y: 3 });
+    await cube(4, { restitution: 1 }, { y: 3 });
+    await cube(5, { mask: 0 }, { y: 3 });
+    const up = await world.rebounds(bodies, 45);
+    const speed = bodies.map((body) => world.velocity(body)?.x ?? 0);
+    expect([(speed[0] ?? 0) > 3, (speed[1] ?? 0) < 1]).toEqual([true, true]);
+    const bounced = [(up[2] ?? 0) > 1, (up[3] ?? 0) < 0.5, (up[4] ?? 0) > 2];
+    expect(bounced).toEqual([true, true, true]);
+    expect(world.y(bodies[5] ?? world.engine.createEntity())).toBeLessThan(-1);
+  });
+
+  it("convex copies vertices", async () => {
+    const world = await openActorWorld();
+    const buffer = corners();
+    await world.spawn(() => {
+      useConvexCollider({ vertices: buffer });
+      buffer.set(corners(4));
+      useConvexCollider({ vertices: buffer });
+    });
+    expect(held(await drop(world, [[0], [4]]))).toEqual([true, true]);
+    const reused = corners(8);
+    let body: ReturnType<typeof useStaticBody> | undefined;
+    await world.spawn(() => {
+      useConvexCollider({ vertices: reused });
+      body = useStaticBody();
+    });
+    reused.set(corners(12));
+    body?.disable();
+    body?.enable();
+    expect(held(await drop(world, [[8], [12]]))).toEqual([true, false]);
   });
 });
