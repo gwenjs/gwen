@@ -1,4 +1,5 @@
-//! One-way platforms let a body through from below and hold it from above.
+//! One-way platforms hold a body on their upper side and let it through from the other.
+//! The upper side is the platform collider's local +Y, or -Y when `gravity.y > 0`.
 //!
 //! Native only. Run with `--features physics2d`. Each test owns one
 //! `PhysicsWorld` and drops it when the function returns.
@@ -181,8 +182,8 @@ fn build(setup: Setup) -> Result<PhysicsWorld, Physics2DError> {
 /// Fixed platform at the origin and a dynamic box.
 ///
 /// `body_first` creates the dynamic body and its collider before the platform.
-/// `OneWayHooks` allows `+Y` when the platform is collider1 and `-Y` when it is
-/// collider2 (`physics2d/world.rs:209`). Slots stay `PLATFORM_SLOT` and `BODY_SLOT`.
+/// The order decides which collider Rapier calls the first, and `OneWayHooks` reads the
+/// held side in that collider's frame. Slots stay `PLATFORM_SLOT` and `BODY_SLOT`.
 fn scene(
     one_way: bool,
     body_first: bool,

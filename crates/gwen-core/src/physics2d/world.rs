@@ -120,6 +120,8 @@ pub struct PhysicsWorld {
 
 struct OneWayHooks<'a> {
     set: &'a FxHashSet<ColliderHandle>,
+    /// The held side of a platform, in the frame of its collider.
+    up: Vector,
 }
 
 impl PhysicsWorld {
