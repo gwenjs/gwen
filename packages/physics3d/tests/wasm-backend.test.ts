@@ -50,25 +50,29 @@ const physics3dSetBodyState = vi.fn(
 const physics3dGetLinearVelocity = vi.fn((idx: number) => {
   return wasmLinVel.get(idx) ?? new Float32Array(3);
 });
-const physics3dSetLinearVelocity = vi.fn((idx: number, vx: number, vy: number, vz: number) => {
-  const v = new Float32Array([vx, vy, vz]);
-  wasmLinVel.set(idx, v);
-  // Sync into body state
-  const s = wasmBodyState.get(idx) ?? new Float32Array(13);
-  s[7] = vx;
-  s[8] = vy;
-  s[9] = vz;
-  wasmBodyState.set(idx, s);
-  return true;
-});
+const physics3dSetLinearVelocity = vi.fn(
+  (idx: number, vx: number, vy: number, vz: number, ..._keep: number[]) => {
+    const v = new Float32Array([vx, vy, vz]);
+    wasmLinVel.set(idx, v);
+    // Sync into body state
+    const s = wasmBodyState.get(idx) ?? new Float32Array(13);
+    s[7] = vx;
+    s[8] = vy;
+    s[9] = vz;
+    wasmBodyState.set(idx, s);
+    return true;
+  },
+);
 const physics3dGetAngularVelocity = vi.fn((idx: number) => {
   return wasmAngVel.get(idx) ?? new Float32Array(3);
 });
-const physics3dSetAngularVelocity = vi.fn((idx: number, ax: number, ay: number, az: number) => {
-  const v = new Float32Array([ax, ay, az]);
-  wasmAngVel.set(idx, v);
-  return true;
-});
+const physics3dSetAngularVelocity = vi.fn(
+  (idx: number, ax: number, ay: number, az: number, ..._keep: number[]) => {
+    const v = new Float32Array([ax, ay, az]);
+    wasmAngVel.set(idx, v);
+    return true;
+  },
+);
 const physics3dApplyImpulse = vi.fn().mockReturnValue(true);
 const physics3dAddForce = vi.fn();
 const physics3dAddTorque = vi.fn();
@@ -313,7 +317,7 @@ describe("Physics3D plugin — WASM backend mode", () => {
     expect(service.getLinearVelocity(createEntityId(40, 0))).toEqual({ x: 3, y: 4, z: 5 });
 
     service.setLinearVelocity(createEntityId(40, 0), { y: 99 });
-    expect(physics3dSetLinearVelocity).toHaveBeenCalledWith(40, 3, 99, 5);
+    expect(physics3dSetLinearVelocity).toHaveBeenCalledWith(40, 0, 99, 0, 5);
   });
 
   it("getAngularVelocity / setAngularVelocity delegate to WASM", () => {
@@ -324,7 +328,52 @@ describe("Physics3D plugin — WASM backend mode", () => {
     expect(service.getAngularVelocity(createEntityId(41, 0))).toEqual({ x: 1, y: 2, z: 3 });
 
     service.setAngularVelocity(createEntityId(41, 0), { z: 9 });
-    expect(physics3dSetAngularVelocity).toHaveBeenCalledWith(41, 1, 2, 9);
+    expect(physics3dSetAngularVelocity).toHaveBeenCalledWith(41, 0, 0, 9, 3);
+  });
+
+  /** Vectors with every kind of axis left out, `undefined` included, and zeros that are written. */
+  function partialVectors() {
+    const undefinedX = { y: 2 };
+    // An own property set to `undefined`, which `Partial<Vec3>` refuses in a literal.
+    Object.assign(undefinedX, { x: undefined });
+    return [{ y: 99 }, {}, { x: 1, y: 2, z: 3 }, { x: 0, z: 0 }, undefinedX];
+  }
+
+  /** `(slot, x, y, z, keep)` of each vector of `partialVectors`: bit 0 = x, 1 = y, 2 = z. */
+  function sentFor(slot: number) {
+    return [
+      [slot, 0, 99, 0, 5],
+      [slot, 0, 0, 0, 7],
+      [slot, 1, 2, 3, 0],
+      [slot, 0, 0, 0, 2],
+      [slot, 0, 2, 0, 5],
+    ];
+  }
+
+  it("setLinearVelocity sends a keep mask", () => {
+    const { service } = setup();
+    const id = createEntityId(42, 0);
+    service.createBody(id);
+
+    for (const velocity of partialVectors()) {
+      expect(service.setLinearVelocity(id, velocity)).toBe(true);
+    }
+
+    expect(physics3dSetLinearVelocity.mock.calls).toEqual(sentFor(42));
+    expect(physics3dGetLinearVelocity).not.toHaveBeenCalled();
+  });
+
+  it("setAngularVelocity sends a keep mask", () => {
+    const { service } = setup();
+    const id = createEntityId(43, 0);
+    service.createBody(id);
+
+    for (const velocity of partialVectors()) {
+      expect(service.setAngularVelocity(id, velocity)).toBe(true);
+    }
+
+    expect(physics3dSetAngularVelocity.mock.calls).toEqual(sentFor(43));
+    expect(physics3dGetAngularVelocity).not.toHaveBeenCalled();
   });
 
   it("applyImpulse delegates to WASM", () => {

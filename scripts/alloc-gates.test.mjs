@@ -35,7 +35,6 @@ const CONSTANTS = {
   },
   "physics3d-service.gate.ts": {
     MAX_BYTES_PER_COMMAND: "16",
-    MAX_BYTES_PER_PARTIAL_VELOCITY: "329",
     MAX_BYTES_PER_GET_VELOCITY: "425",
     MAX_BYTES_PER_GET_BODY_STATE: "834",
     MAX_BYTES_PER_GET_SENSOR_STATE: "105",
@@ -87,7 +86,7 @@ test("core bench holds no physics source import", () => {
   }
 });
 
-test("the ten limits and the sampling constants keep their values", () => {
+test("the nine limits and the sampling constants keep their values", () => {
   for (const [name, constants] of Object.entries(CONSTANTS)) {
     const text = readText(newPath(name));
     for (const [constant, value] of Object.entries(constants)) {
@@ -101,7 +100,12 @@ test("the ten limits and the sampling constants keep their values", () => {
   const limits = Object.values(CONSTANTS).flatMap((constants) =>
     Object.keys(constants).filter((constant) => constant.startsWith("MAX_BYTES_")),
   );
-  assert.equal(limits.length, 10);
+  assert.equal(limits.length, 9);
+  // A partial velocity set is a command: it has no limit of its own.
+  assert.doesNotMatch(
+    readText(newPath("physics3d-service.gate.ts")),
+    /MAX_BYTES_PER_PARTIAL_VELOCITY/,
+  );
 });
 
 test("the physics alloc configs keep the run of core's", () => {
