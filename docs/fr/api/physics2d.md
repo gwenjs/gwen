@@ -766,6 +766,34 @@ export function watchGround(at: { x: number; y: number }): void {
 - Le rayon s'arrête quand sa portée se termine (acteur, système, plugin), au retrait du plugin physique, à `dispose()` ou à l'arrêt du moteur. Le handle lit alors une absence d'impact. Dans `engine.run()` il n'y a pas de portée : appelez `dispose()`. Un acteur d'un pool, une fois relâché, lit une absence d'impact jusqu'au premier lancer de sa vie suivante.
 - Un lancer qui échoue pendant une frame est signalé sur `engine:error`, et le handle lit une absence d'impact. Une origine ou une direction invalide donne [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query).
 
+### useShapeCast(options) {#use-shape-cast}
+
+Une forme lancée après chaque pas de physique : `useRaycast` pour une forme. Il prend les options de `castShape`, avec `origin` et `angle` sous forme de fonctions, qui valent l'origine du monde et 0 par défaut. Il rend un handle en lecture seule avec les champs de la réponse ci-dessus, et `dispose()`.
+
+```ts check
+import { onUpdate } from "@gwenjs/core/system";
+import type { EntityId } from "@gwenjs/core";
+import { useShapeCast } from "@gwenjs/physics2d";
+
+export function watchAhead(at: { x: number; y: number }, self: EntityId): void {
+  const ahead = useShapeCast({
+    shape: { type: "capsule", radius: 8, height: 32 },
+    origin: () => at,
+    direction: { x: 1, y: 0 },
+    maxDist: 16,
+    groups: ["ground"],
+    ignore: self,
+  });
+  onUpdate(() => {
+    if (ahead.hit) console.log(ahead.entity, ahead.distance, ahead.normal, ahead.point);
+  });
+}
+```
+
+- `groups` et `maxDist` sont lus à l'appel : un nom de couche inconnu lève là. `shape`, `origin`, `angle`, `direction` et `ignore` sont lus à chaque lancer.
+- Il lance, garde sa réponse et s'arrête comme [`useRaycast`](#use-raycast).
+- Un lancer qui échoue pendant une frame est signalé sur `engine:error`, et le handle lit une absence d'impact. Une taille invalide donne [`PHYSICS2D:INVALID_COLLIDER`](/fr/api/errors#physics2d-invalid-collider), une origine, un angle ou une direction invalide [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query).
+
 ### findPath(from, to, opts?) {#find-path}
 
 **Signature :**

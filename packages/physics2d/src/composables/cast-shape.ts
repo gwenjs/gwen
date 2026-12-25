@@ -42,6 +42,13 @@ export function castShape(
   const { origin, direction, ignore } = options;
   const groups = seam.maskOf(options.groups, "groups");
   const angle = options.angle ?? 0;
+  const shape = writeShape(options);
+  shape[3] = angle;
+  return cast(seam, origin, direction, options, groups, ignore, true, out, shape);
+}
+
+/** Writes the kind and half sizes of `options.shape` for `cast`, which reads the angle fourth. */
+export function writeShape(options: Pick<CastShapeOpts, "shape">): Float64Array {
   // Each branch reads its sizes before it writes `shapeArgs`: a getter may cast another shape, in
   // the same array. Keep `options.shape` there too: through one variable, V8 reads `w` with the
   // layouts of every shape the `type` test saw, and boxes the number.
@@ -64,6 +71,5 @@ export function castShape(
     // As `useCapsuleCollider`: `height` is the total one, and a low capsule is a ball.
     shapeArgs[2] = Math.max(0, height / 2 - radius);
   }
-  shapeArgs[3] = angle;
-  return cast(seam, origin, direction, options, groups, ignore, true, out, shapeArgs);
+  return shapeArgs;
 }
