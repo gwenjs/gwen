@@ -5,10 +5,17 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Types, type EntityId } from "@gwenjs/schema";
 import { defineComponent, type GwenEngine } from "#gwen/core";
-import { defineActor, defineActorPool, definePrefab, useActorPool } from "#gwen/actor";
-import { createRealEngine, setEntityDormant, type RealEngineHandle } from "@gwenjs/core/testing";
+import { defineActor, defineActorPool, definePrefab, useActorPool, useEntityId } from "#gwen/actor";
+import {
+  createRealEngine,
+  hotReplaceActor,
+  setEntityDormant,
+  type RealEngineHandle,
+} from "@gwenjs/core/testing";
 import * as p2 from "@gwenjs/physics2d";
 import * as p3 from "@gwenjs/physics3d";
+
+declare const __GWEN_DEV__: boolean;
 
 type Handle = p2.SphereColliderHandle;
 
@@ -25,10 +32,15 @@ interface Service {
   add(id: EntityId, kind: "fixed" | "dynamic", x: number, balls: Ball[], vx?: number): void;
   move(id: EntityId, x: number, y?: number): void;
   removeBody(id: EntityId): void;
+  state(id: EntityId, colliderId: number): p2.SensorState;
+  /** `updateSensorState`: 2D counts one more, 3D writes a count of 7. */
+  write(id: EntityId, colliderId: number): void;
 }
 
 interface Dim {
   readonly variant: "physics2d" | "physics3d";
+  /** The count after `write` on a sensor that counts 1. */
+  readonly written: number;
   install(engine: GwenEngine): Promise<Service>;
   fixed(): { disable(): void };
   dynamic(gravityScale: number): void;
@@ -43,6 +55,7 @@ const material = { friction: 0, restitution: 1 };
 
 const dim2d: Dim = {
   variant: "physics2d",
+  written: 2,
   async install(engine) {
     const config = { ...shared, gravity: { x: 0, y: gravity }, pixelsPerMeter: 1 };
     await engine.use(p2.Physics2DPlugin(config));
@@ -63,6 +76,8 @@ const dim2d: Dim = {
         physics.setLinearVelocity(id, 0, 0);
       },
       removeBody: (id) => void physics.removeBody(id),
+      state: (id, colliderId) => physics.getSensorState(id, colliderId),
+      write: (id, colliderId) => physics.updateSensorState(id, colliderId, true),
     };
   },
   fixed: () => p2.useStaticBody(),
@@ -73,6 +88,7 @@ const dim2d: Dim = {
 
 const dim3d: Dim = {
   variant: "physics3d",
+  written: 7,
   async install(engine) {
     await engine.use(p3.Physics3DPlugin({ ...shared, gravity: { x: 0, y: gravity, z: 0 } }));
     const physics = engine.inject("physics3d");
@@ -99,6 +115,8 @@ const dim3d: Dim = {
         physics.setBodyState(id, { position: { x, y, z: 0 }, linearVelocity: still });
       },
       removeBody: (id) => void physics.removeBody(id),
+      state: (id, colliderId) => physics.getSensorState(id, colliderId),
+      write: (id, colliderId) => physics.updateSensorState(id, colliderId, true, 7),
     };
   },
   fixed: () => p3.useStaticBody(),
@@ -144,6 +162,13 @@ async function open(dim: Dim) {
   const { engine } = handle;
   const errors: string[] = [];
   engine.hooks.hook("engine:error", (error) => void errors.push(error.code));
+  // Each call of the hook: entity, sensor id, count, active. And the object it got.
+  const changes: [EntityId, number, number, boolean][] = [];
+  const states: p2.SensorState[] = [];
+  engine.hooks.hook("physics:sensor:changed", (entity, sensorId, state) => {
+    changes.push([entity, sensorId, state.contactCount, state.isActive]);
+    states.push(state);
+  });
   // Registered after the plugin: it runs after the physics step, before its dispatch.
   let afterStep: (() => void) | undefined;
   engine.hooks.hook("engine:before-update", () => {
@@ -161,6 +186,8 @@ async function open(dim: Dim) {
     engine,
     service,
     errors,
+    changes,
+    states,
     step: (frames = 2) => handle.advance(frames, 1 / 60),
     afterStep: (run: () => void) => void (afterStep = run),
     other(x: number, balls: Ball[] = [{ radius: 0.5 }], kind: "fixed" | "dynamic" = "dynamic") {
@@ -246,22 +273,61 @@ describe.each([dim2d, dim3d])("touches, $variant", (dim) => {
       ];
       expect(seen(parts.sensor, log), order).toEqual([0, calls]);
     }
+
+    // A sensor of the service has no handle: it is counted all the same.
+    const world = await open(dim);
+    const area = world.other(0, [{ radius: 2, sensor: true }], "fixed");
+    const near = world.other(100);
+    const far = world.other(-100);
+    const counts: number[] = [];
+    const moves = [
+      [near, 1],
+      [far, -1],
+      [near, 100],
+      [far, -100],
+    ] as const;
+    for (const [id, x] of moves) {
+      world.service.move(id, x);
+      await world.step();
+      counts.push(world.service.state(area, 0).contactCount);
+    }
+    expect(counts).toEqual([1, 2, 1, 0]);
+    // Twice for the entity of the sensor, and for the collider of each other body.
+    expect(world.changes).toEqual([
+      [area, 0, 1, true],
+      [near, 0, 1, true],
+      [far, 0, 1, true],
+      [near, 0, 0, false],
+      [area, 0, 0, false],
+      [far, 0, 0, false],
+    ]);
+    // The hook and `getSensorState` give an object of their own.
+    expect(new Set(world.states).size).toBe(6);
+    expect(world.service.state(area, 0)).not.toBe(world.service.state(area, 0));
   });
 
   it("dead enemy", async () => {
     const world = await open(dim);
-    const { parts } = await world.actor(zone(dim));
+    const { id, parts } = await world.actor(zone(dim));
     const log = listen(parts.sensor);
+    const count = () => world.service.state(id, parts.sensor.colliderId).contactCount;
     const dies = world.other(-1);
     const stays = world.other(1);
     await world.step();
-    expect([parts.sensor.touching, log.length]).toEqual([2, 2]);
+    expect([parts.sensor.touching, log.length, count()]).toEqual([2, 2, 2]);
     world.engine.destroyEntity(dies);
     await world.step();
-    expect([parts.sensor.touching, log.slice(2)]).toEqual([1, [["exit", dies]]]);
+    expect([parts.sensor.touching, log.slice(2), count()]).toEqual([1, [["exit", dies]], 1]);
     world.service.move(stays, 100);
     await world.step();
-    expect([parts.sensor.touching, log.slice(3)]).toEqual([0, [["exit", stays]]]);
+    expect([parts.sensor.touching, log.slice(3), count()]).toEqual([0, [["exit", stays]], 0]);
+    // The owner dies: the hook runs for the other body, not for the sensor.
+    world.service.move(stays, 1);
+    await world.step();
+    const heard = world.changes.length;
+    world.engine.destroyEntity(id);
+    await world.step();
+    expect(world.changes.slice(heard)).toEqual([[stays, 0, 0, false]]);
   });
 
   it("two actors hear", async () => {
@@ -302,11 +368,14 @@ describe.each([dim2d, dim3d])("touches, $variant", (dim) => {
 
   it("two colliders", async () => {
     const world = await open(dim);
-    const { parts } = await world.actor(zone(dim));
+    const { id, parts } = await world.actor(zone(dim));
     const log = listen(parts.sensor);
+    const state = () => world.service.state(id, parts.sensor.colliderId);
     const other = world.other(-1.5, [{ radius: 0.5 }, { radius: 0.5, offsetX: 3 }]);
     await world.step();
     expect(seen(parts.sensor, log)).toEqual([1, [["enter", other]]]);
+    // Pairs of colliders are counted, bodies are touched.
+    expect(state()).toEqual({ contactCount: 2, isActive: true });
     // One collider leaves, the other stays.
     world.service.move(other, -3);
     await world.step();
@@ -318,6 +387,15 @@ describe.each([dim2d, dim3d])("touches, $variant", (dim) => {
       ["exit", other],
     ];
     expect(seen(parts.sensor, log)).toEqual([0, calls]);
+    // `updateSensorState` changes `getSensorState`: the handle and the hook hear nothing.
+    world.service.move(other, -3);
+    await world.step();
+    expect(state()).toEqual({ contactCount: 1, isActive: true });
+    const heard = world.changes.length;
+    world.service.write(id, parts.sensor.colliderId);
+    await world.step();
+    expect(state()).toEqual({ contactCount: dim.written, isActive: true });
+    expect([parts.sensor.touching, log.length, world.changes.length]).toEqual([1, 3, heard]);
   });
 
   it("end start end", async () => {
@@ -376,12 +454,56 @@ describe.each([dim2d, dim3d])("touches, $variant", (dim) => {
     ];
     expect(seen(pooled.parts, log)).toEqual([1, twice]);
     expect(seen(area.parts.sensor, areaLog)).toEqual([1, [...left, ["enter", pooled.id]]]);
+    if (!__GWEN_DEV__) return;
+    // A hot swap drops no count: only the death of the entity does. A body of the service stays
+    // as it is; one of the composables is built again, and its pairs end then start.
+    for (const body of ["service", "composables"] as const) {
+      const swapped = await open(dim);
+      const made = new Set<EntityId>();
+      const factory = () => {
+        if (body === "composables") return void zone(dim)();
+        const id = useEntityId();
+        if (!made.has(id)) swapped.service.add(id, "fixed", 0, [{ radius: 2, sensor: true }]);
+        made.add(id);
+      };
+      const version = () => defineActor("SwappedZone", Prefab, factory);
+      const [old, next] = [version(), version()];
+      await swapped.engine.use(old._plugin);
+      const id = swapped.engine.run(() => old._plugin.spawn());
+      swapped.other(-1);
+      swapped.other(1);
+      await swapped.step();
+      const count = () => swapped.service.state(id, 0).contactCount;
+      const heard = swapped.changes.length;
+      expect(count(), body).toBe(2);
+      expect(await hotReplaceActor(old, next)).toMatchObject({ status: "applied", count: 1 });
+      expect(swapped.changes.length, body).toBe(heard);
+      // In 3D, Rust answers: it dropped the count with the body it built again.
+      const rust = body === "composables" && dim.variant === "physics3d";
+      expect(count(), body).toBe(rust ? 0 : 2);
+      await swapped.step();
+      const own = swapped.changes.slice(heard).filter(([entity]) => entity === id);
+      const calls = own.map(([, , contacts, isActive]) => [contacts, isActive]);
+      const rebuilt = [
+        [0, false],
+        [1, true],
+      ];
+      expect([count(), calls], body).toEqual([2, body === "service" ? [] : rebuilt]);
+    }
   });
 
   it("dropped start", async () => {
     const world = await open(dim);
-    const { parts } = await world.actor(zone(dim));
+    const { id, parts } = await world.actor(zone(dim));
     const log = listen(parts.sensor);
+    // What `getSensorState` counts, and what the hook said of the sensor since the last read.
+    let read = 0;
+    const counted = () => {
+      const calls = world.changes.slice(read).filter(([entity]) => entity === id);
+      read = world.changes.length;
+      const { contactCount } = world.service.state(id, parts.sensor.colliderId);
+      return [contactCount, calls.map(([, , count, isActive]) => [count, isActive])];
+    };
     const sleeper = world.other(100);
     const replaced = world.other(-100);
     await world.step();
@@ -391,13 +513,31 @@ describe.each([dim2d, dim3d])("touches, $variant", (dim) => {
     world.afterStep(() => void setEntityDormant(world.engine, sleeper, true));
     await world.step(1);
     expect(seen(parts.sensor, log)).toEqual([0, []]);
+    // A dropped start is counted, and the hook hears it: only the handle does not.
+    expect(counted()).toEqual([1, [[1, true]]]);
     world.service.move(replaced, 1);
     world.afterStep(() => world.service.removeBody(replaced));
     await world.step(1);
     expect(seen(parts.sensor, log)).toEqual([0, []]);
+    // The sleeper's pair ended, then the other started: its body is gone, its start is counted.
+    expect(counted()).toEqual([
+      1,
+      [
+        [0, false],
+        [1, true],
+      ],
+    ]);
     setEntityDormant(world.engine, sleeper, false);
     await world.step(3);
     expect(seen(parts.sensor, log)).toEqual([1, [["enter", sleeper]]]);
+    // The wake ends the old pair and finds it again.
+    expect(counted()).toEqual([
+      1,
+      [
+        [0, false],
+        [1, true],
+      ],
+    ]);
   });
 
   it("dropped start, two sensors", async () => {
@@ -546,6 +686,28 @@ describe.each([dim2d, dim3d])("touches, $variant", (dim) => {
     const calls = logs.flat().map(([kind]) => kind);
     expect(calls.filter((kind) => kind === "exit")).toHaveLength(2);
     expect(calls.filter((kind) => kind === "enter")).toHaveLength(1);
+
+    // The same in a handler of the hook: one destroys the other, one throws.
+    for (const end of ["destroy", "throw"]) {
+      const heard = await open(dim);
+      const { id, parts } = await heard.actor(zone(dim));
+      const [first, second] = [heard.other(100), heard.other(-100)];
+      heard.engine.hooks.hook("physics:sensor:changed", (entity) => {
+        if (end === "throw") throw new Error("boom");
+        if (entity === id && heard.engine.isAlive(first)) heard.engine.destroyEntity(first);
+      });
+      const count = () => heard.service.state(id, parts.sensor.colliderId).contactCount;
+      heard.service.move(first, -1);
+      heard.service.move(second, 1);
+      await heard.step();
+      const inside = end === "destroy" ? 1 : 2;
+      expect([count(), parts.sensor.touching], end).toEqual([inside, inside]);
+      heard.service.move(second, 100);
+      await heard.step();
+      expect([count(), parts.sensor.touching], end).toEqual([inside - 1, inside - 1]);
+      const codes = new Set(heard.errors);
+      expect([...codes], end).toEqual(end === "throw" ? ["CORE:PLUGIN_RUNTIME_ERROR"] : []);
+    }
   });
 
   it("two engines", async () => {
@@ -563,6 +725,26 @@ describe.each([dim2d, dim3d])("touches, $variant", (dim) => {
     expect([far.actor.id, far.other]).toEqual([near.actor.id, near.other]);
     expect(seen(near.actor.parts.sensor, near.log)).toEqual([1, [["enter", near.other]]]);
     expect(seen(far.actor.parts.sensor, far.log)).toEqual([0, []]);
+    const count = ({ world, actor }: typeof near) =>
+      world.service.state(actor.id, actor.parts.sensor.colliderId).contactCount;
+    expect([count(near), count(far)]).toEqual([1, 0]);
+
+    // The plugin, unused then used again, counts from nothing.
+    const world = await open(dim);
+    const sensor = [{ radius: 2, sensor: true }];
+    const area = world.other(0, sensor, "fixed");
+    const inside = world.other(1);
+    await world.step();
+    expect(world.service.state(area, 0)).toEqual({ contactCount: 1, isActive: true });
+    await world.engine.unuse(`@gwenjs/${dim.variant}`);
+    const service = await dim.install(world.engine);
+    service.add(area, "fixed", 0, sensor);
+    expect(service.state(area, 0)).toEqual({ contactCount: 0, isActive: false });
+    const heard = world.changes.length;
+    service.add(inside, "dynamic", 1, [{ radius: 0.5 }]);
+    await world.step();
+    expect(world.changes.slice(heard)).toContainEqual([area, 0, 1, true]);
+    expect(service.state(area, 0)).toEqual({ contactCount: 1, isActive: true });
   });
 });
 
@@ -587,9 +769,11 @@ it("tilemap", async () => {
   world.service.move(id, 0, 50);
   physics.loadTilemapPhysicsChunk(chunk("0:0"), -1, -0.5);
   physics.loadTilemapPhysicsChunk(chunk("1:0"), 1, -0.5);
+  const counts: number[] = [];
   const at = async (x: number, y = 0) => {
     world.service.move(id, x, y);
     await world.step();
+    counts.push(world.service.state(id, parts.colliderId).contactCount);
     return parts.touching;
   };
 
@@ -603,6 +787,8 @@ it("tilemap", async () => {
   setEntityDormant(world.engine, id, false);
   await world.step(3);
   expect([asleep, parts.touching, await at(0, 50), log]).toEqual([0, 1, 0, []]);
+  // Each chunk is a pair of its own, for `getSensorState`.
+  expect(counts).toEqual([2, 1, 0, 0]);
 });
 
 it("wrapped handles", async () => {
