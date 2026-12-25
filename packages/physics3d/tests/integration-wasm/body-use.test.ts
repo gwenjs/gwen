@@ -292,9 +292,15 @@ describe("the 3D body composables", () => {
 
   it("bare body warns", async () => {
     const world = await openActorWorld(0);
+    const made: string[] = [];
+    const build = world.wasm.physics3d_build_bodies.bind(world.wasm);
+    const add = world.wasm.physics3d_add_body.bind(world.wasm);
+    world.wasm.physics3d_build_bodies = (length) => (made.push("record"), build(length));
+    world.wasm.physics3d_add_body = (...args) => (made.push("add_body"), add(...args));
     const bare = world.define(() => void useDynamicBody(), "Bare");
     await world.spawnDef(bare);
     world.engine.run(() => bare._plugin.spawn());
+    expect(made).toEqual(["record", "record"]); // A body alone is built from its record too.
     const shapes = {
       Box: () => useBoxCollider({ w: 1, h: 1, d: 1 }),
       Sphere: () => useSphereCollider({ radius: 0.5 }),
