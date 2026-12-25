@@ -826,7 +826,7 @@ Use `KinematicBodyOptions<"2d">`. Fields: `initialPosition?` (`Vec2`), `initialR
 
 ### StaticBodyOptions<"2d">
 
-Fields: `shape?` (`"box"` or `"ball"`), `layer?`, `mask?`, `isSensor?`.
+Fields: `layer?`, `mask?`. A sensor is `sensor: true` on the shape.
 
 ### QueryFilter
 
