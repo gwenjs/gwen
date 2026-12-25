@@ -171,12 +171,40 @@ fn own_ccd_stops_at_dynamic_wall() -> Checked {
     Ok(())
 }
 
+/// Slot 3 is a ball with its own `true`, 1000 away: it lands on the floor of slot 4, friction sets
+/// it spinning, then it loses its collider.
+fn add_spinner_with_no_collider(world: &mut PhysicsWorld) -> Checked {
+    let floor = world.add_rigid_body(4, 0.0, 999.0, BodyType::Fixed, BodyOptions::default())?;
+    world.add_box_collider(floor, 50.0, 0.5, ColliderOptions::default())?;
+    let opts = BodyOptions {
+        initial_velocity: (10.0, -10.0),
+        ccd_enabled: Some(true),
+        ..BodyOptions::default()
+    };
+    let ball = world.add_rigid_body(3, 0.0, 1000.0, BodyType::Dynamic, opts)?;
+    let named = ColliderOptions {
+        collider_id: 0,
+        ..ColliderOptions::default()
+    };
+    world.add_ball_collider(ball, 0.1, named)?;
+    run(world, 10)?;
+    world.remove_collider(3, 0)
+}
+
 #[test]
 fn far_own_ccd_takes_nothing() -> Checked {
     let mut world = new_world(Some(true));
     add_ball(&mut world, 3, 1000.0, FAST, Some(true))?;
-    let got = through(&mut world, None, BodyType::Dynamic, -1.0)?;
-    assert_eq!(got, false);
+    let beside_ball = through(&mut world, None, BodyType::Dynamic, -1.0)?;
+
+    // With no collider it can reach nothing, even while it spins.
+    let mut world = new_world(Some(true));
+    add_spinner_with_no_collider(&mut world)?;
+    let angle = pose(&world, 3)?.2;
+    let beside_spinner = through(&mut world, None, BodyType::Dynamic, -1.0)?;
+    let spins = pose(&world, 3)?.2 != angle;
+
+    assert_eq!((beside_ball, beside_spinner, spins), (false, false, true));
     Ok(())
 }
 
