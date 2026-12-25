@@ -1,4 +1,4 @@
-/** The options of the 3D box, sphere and capsule, compiled against the physics3d sources. */
+/** The options of the 3D shapes, compiled against the physics3d sources. */
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
@@ -20,32 +20,62 @@ const calls: [call: string, codes: number[]][] = [
   ['useCapsuleCollider({ radius: 1, height: 1, axis: "w" });', [2322]],
 ];
 
-const file = `${dir}/tests/types/__shape-options.ts`;
-const text = [
+const roundImports = [
   'import { useBoxCollider, useCapsuleCollider, useSphereCollider } from "../../src/index.js";',
-  ...calls.map(([call]) => call),
-].join("\n");
+];
+
+const hullImports = [
+  'import { useCompoundCollider, useConvexCollider, usePhysics3D } from "../../src/index.js";',
+  'import type { CompoundShapeSpec, UseCompoundColliderOptions3D, UseCompoundShape3D } from "../../src/index.js";',
+  "declare const vertices: Float32Array;",
+  "declare const spec: CompoundShapeSpec[];",
+  "declare const id: Parameters<ReturnType<typeof usePhysics3D>['addCompoundCollider']>[0];",
+];
+
+const ball = 'type: "sphere", radius: 1';
+const hulls: typeof calls = [
+  ["useConvexCollider({ vertices, sensor: true });", []],
+  [`useCompoundCollider({ shapes: [{ ${ball}, sensor: true }], layer: 1, mask: 1 });`, []],
+  [`const one: UseCompoundShape3D = { ${ball}, offsetY: 1, friction: 1 };`, []],
+  ["const all: UseCompoundColliderOptions3D = { shapes: [one] };", []],
+  ["useCompoundCollider(all);", []],
+  ["useConvexCollider({ vertices, isSensor: true });", [2322]],
+  [`useCompoundCollider({ shapes: [{ ${ball}, isSensor: true }] });`, [2322]],
+  ["useCompoundCollider({ shapes: spec });", [2322]],
+  ["useConvexCollider({ vertices, oneWay: true });", [2353]],
+  // The service keeps its own name.
+  [`usePhysics3D().addCompoundCollider(id, { shapes: [{ ${ball}, isSensor: true }] });`, []],
+];
+
+/** Compiles `calls` after `imports` and reports each diagnostic against its line. */
+function check(imports: string[], lines: typeof calls) {
+  const file = `${dir}/tests/types/__shape-options.ts`;
+  const text = [...imports, ...lines.map(([call]) => call)].join("\n");
+  const sources = createPackageProgram(dir);
+  const options = sources.getCompilerOptions();
+  const base = ts.createCompilerHost(options, true);
+  const host: ts.CompilerHost = {
+    ...base,
+    fileExists: (path) => path === file || base.fileExists(path),
+    readFile: (path) => (path === file ? text : base.readFile(path)),
+    getSourceFile: (path, version, onError, create) =>
+      path === file
+        ? ts.createSourceFile(path, text, version)
+        : base.getSourceFile(path, version, onError, create),
+  };
+  const program = ts.createProgram([...sources.getRootFileNames(), file], options, host);
+  const source = program.getSourceFile(file);
+  const found = program
+    .getSemanticDiagnostics(source)
+    .map((d) => [source?.getLineAndCharacterOfPosition(d.start ?? 0).line, d.code]);
+  const expected = lines.flatMap(([, codes], i) => codes.map((code) => [i + imports.length, code]));
+  expect(found).toEqual(expected);
+}
 
 describe("3D round shape options", () => {
-  it("round shape options", () => {
-    const sources = createPackageProgram(dir);
-    const options = sources.getCompilerOptions();
-    const base = ts.createCompilerHost(options, true);
-    const host: ts.CompilerHost = {
-      ...base,
-      fileExists: (path) => path === file || base.fileExists(path),
-      readFile: (path) => (path === file ? text : base.readFile(path)),
-      getSourceFile: (path, version, onError, create) =>
-        path === file
-          ? ts.createSourceFile(path, text, version)
-          : base.getSourceFile(path, version, onError, create),
-    };
-    const program = ts.createProgram([...sources.getRootFileNames(), file], options, host);
-    const source = program.getSourceFile(file);
-    const found = program
-      .getSemanticDiagnostics(source)
-      .map((d) => [source?.getLineAndCharacterOfPosition(d.start ?? 0).line, d.code]);
-    const expected = calls.flatMap(([, codes], i) => codes.map((code) => [i + 1, code]));
-    expect(found).toEqual(expected);
-  }, 60_000);
+  it("round shape options", () => check(roundImports, calls), 60_000);
+});
+
+describe("3D convex and compound options", () => {
+  it("convex and compound options", () => check(hullImports, hulls), 60_000);
 });
