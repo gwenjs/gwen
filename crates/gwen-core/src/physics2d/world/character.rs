@@ -4,7 +4,7 @@ use super::queries::CHUNK_SLOT_BIT;
 use super::*;
 use rapier2d::parry::query::details::ShapeCastOptions;
 
-/// The surfaces one slide can turn on, and the overlaps one move gets out of.
+/// The surfaces one slide can turn on.
 const TURNS: usize = 4;
 /// The numbers of the query buffer, in order. The last four are never negative.
 const FIELDS: [&str; 6] = ["dx", "dy", "dt", "slope_limit", "step_height", "snap"];
@@ -62,7 +62,8 @@ impl<'a> Hero<'a> {
     /// The first thing the hero meets from `at` along `delta`.
     fn cast(&self, at: Vector, delta: Vector) -> Option<Hit<'a>> {
         let dispatcher = self.world.narrow_phase.query_dispatcher();
-        let shapes = self.shapes(at).filter_map(|(own, mut pose)| {
+        let mut first: Option<Hit<'a>> = None;
+        for (own, mut pose) in self.shapes(at) {
             let options = ShapeCastOptions {
                 max_time_of_impact: 1.0,
                 // A little nearer than the gap: a cast along a surface the hero rests on is free.
@@ -70,29 +71,35 @@ impl<'a> Hero<'a> {
                 stop_at_penetration: false,
                 compute_impact_geometry_on_penetration: true,
             };
-            let (handle, hit) = self.among(own, |world| {
+            let met = self.among(own, |world| {
                 world.cast_shape(&pose, delta, own.shape(), options)
-            })?;
-            let collider = self.world.collider_set.get(handle)?;
+            });
+            let Some((handle, hit)) = met else { continue };
+            let nearer = first
+                .as_ref()
+                .is_none_or(|first| hit.time_of_impact < first.free);
+            let Some(collider) = self.world.collider_set.get(handle).filter(|_| nearer) else {
+                continue;
+            };
             // A contact where the cast stops: truer than the cast's own normal and point.
             pose.translation += delta * hit.time_of_impact;
             let (met, between) = (collider.shape(), collider.position().inv_mul(&pose));
             let contact = dispatcher.contact(&between, met, own.shape(), 2.0 * self.gap);
-            let contact = contact.ok().flatten()?;
+            let Ok(Some(contact)) = contact else { continue };
             let normal = collider.position().rotation * contact.normal1;
             // Back along `up` on a ground, so that a slope never takes the hero across.
             let along = normal.dot(self.up);
             let off = (along >= self.limit).then(|| self.up / along);
             let back = off.unwrap_or(normal) * (self.gap - contact.dist.max(0.0));
-            Some(Hit {
+            first = Some(Hit {
                 collider,
                 free: hit.time_of_impact,
                 normal,
                 point: collider.position() * contact.point1,
                 end: at + delta * hit.time_of_impact + back,
-            })
-        });
-        shapes.min_by(|a, b| a.free.total_cmp(&b.free))
+            });
+        }
+        first
     }
 
     /// The normal of the ground a hit is, `None` for a wall. `edge`: a step edge counts too.
@@ -158,30 +165,6 @@ impl<'a> Hero<'a> {
             && !body.is_some_and(RigidBody::is_dynamic);
         (taken && self.ground(at, &land, true).is_some()).then_some(land.end)
     }
-
-    /// Out of what the hero is in.
-    fn get_out(&self, mut at: Vector) -> Vector {
-        let dispatcher = self.world.narrow_phase.query_dispatcher();
-        for _ in 0..TURNS {
-            let (mut depth, mut out) = (0.0, Vector::ZERO);
-            for (own, pose) in self.shapes(at) {
-                self.among(own, |world| {
-                    for (_, other) in world.intersect_shape(pose, own.shape()) {
-                        let between = pose.inv_mul(other.position());
-                        let met = dispatcher.contact(&between, own.shape(), other.shape(), 0.0);
-                        if let Some(met) = met.ok().flatten().filter(|met| met.dist < depth) {
-                            (depth, out) = (met.dist, pose.rotation * -met.normal1);
-                        }
-                    }
-                });
-            }
-            if depth == 0.0 {
-                break;
-            }
-            at += out * (self.gap - depth);
-        }
-        at
-    }
 }
 
 impl PhysicsWorld {
@@ -192,9 +175,10 @@ impl PhysicsWorld {
         start: Vector,
         numbers: [f32; 6],
     ) -> Result<([u32; 6], Option<Vector>), Physics2DError> {
-        for (index, (field, value)) in FIELDS.into_iter().zip(numbers).enumerate() {
+        for (index, &value) in numbers.iter().enumerate() {
             let refused = !value.is_finite() || value.abs() > MAX_WORLD_EXTENT;
             if refused || (index > 1 && value < 0.0) {
+                let field = FIELDS[index];
                 return Err(Physics2DError::InvalidQuery { field, value });
             }
         }
@@ -217,20 +201,20 @@ impl PhysicsWorld {
             limit: (slope_limit.min(1.55) + 1.0e-3).cos(),
             step,
         };
-        let bounds = hero
-            .shapes(start)
-            .map(|(own, pose)| own.shape().compute_aabb(&pose));
-        let Some(bounds) = bounds.reduce(|a, b| a.merged(&b)) else {
+        let mut bounds = Aabb::new_invalid();
+        for (own, pose) in hero.shapes(start) {
+            bounds.merge(&own.shape().compute_aabb(&pose));
+        }
+        if bounds.mins.x > bounds.maxs.x {
             let collider_id = COLLIDER_ID_ABSENT;
             return Err(Physics2DError::ColliderNotFound { slot, collider_id });
         };
         let size = bounds.extents().max_element();
         hero.feet = bounds.mins.dot(up).min(bounds.maxs.dot(up)) - start.dot(up);
         hero.gap = size * 0.01;
-        let from = start + (hero.get_out(start) - start).clamp_length_max(size);
-        let stood = hero.under(from, 2.0 * hero.gap).1.is_some();
+        let stood = hero.under(start, 2.0 * hero.gap).1.is_some();
         let rise = dy * up.y;
-        let (mut at, blocked) = hero.slide(from, Vector::new(dx, 0.0), true);
+        let (mut at, blocked) = hero.slide(start, Vector::new(dx, 0.0), true);
         if let Some(blocked) = blocked.filter(|_| rise <= 0.0) {
             at = hero.climb(at, &blocked, stood).unwrap_or(at);
         }

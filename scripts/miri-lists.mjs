@@ -108,6 +108,13 @@ const left = (file, seconds, reason, tests) =>
     .map((test) => ({ file, test, seconds, reason }));
 
 export const LEFT_OUT = [
+  // No unsafe in the character move, and no time of one test: 960 s had not run the whole file.
+  ...left(
+    "physics2d_character",
+    960,
+    "60-frame scenes, more than 16 minutes for the whole file, not finished, measured on a Mac",
+    "step_climb slope_limit ground_snap rest_no_slide solid_only pixel_scale never_stuck",
+  ),
   ...left("physics3d_cc_joint_probe", 1850, OVER, "hostile_character_and_joint_inputs_never_panic"),
   ...left("one_way_3d", 1490, STOPPED, HELD),
   ...left(COLLIDER, 560, SLOW, "add_heightfield_collider_on_a_registered_id_is_refused"),
@@ -171,24 +178,6 @@ export const LEFT_OUT = [
       move_and_remove_on_a_slot_without_a_controller_return_not_found`,
   ),
 ];
-
-// The character move has no unsafe. No time of one of these tests is measured: 960 s is the 16
-// minutes after which the whole file had not finished.
-LEFT_OUT.push(
-  ...left(
-    "physics2d_character",
-    960,
-    "60-frame scenes, more than 16 minutes for the whole file, not finished, measured on a Mac",
-    `
-      step_climb
-      slope_limit
-      ground_snap
-      rest_no_slide
-      solid_only
-      pixel_scale
-      never_stuck`,
-  ),
-);
 
 /** The cargo targets of one leg: the feature, `--release` and the name filters of each file. */
 export function legRuns(name, legs = LEGS, leftOut = LEFT_OUT) {
