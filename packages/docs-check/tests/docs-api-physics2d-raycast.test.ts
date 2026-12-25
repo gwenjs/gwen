@@ -1,4 +1,4 @@
-/** The 2D ray functions are documented: a section on each API page and an `@example`. */
+/** The 2D ray and shape cast functions are documented: a section on each API page and an `@example`. */
 import { readdirSync, readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -50,5 +50,9 @@ describe("physics2d ray documentation", () => {
 
   it("2d useRaycast documented", () => {
     expectDocumented(["useRaycast"]);
+  });
+
+  it("2d castShape documented", () => {
+    expectDocumented(["castShape"]);
   });
 });
