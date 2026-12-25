@@ -69,19 +69,27 @@ describe("physics3d composable inference", () => {
     expectTypeOf<BulkStaticBoxesOptions["layer"]>().toEqualTypeOf<LayerSelector | undefined>();
     expectTypeOf<BulkStaticBoxesOptions["mask"]>().toEqualTypeOf<LayerSelector | undefined>();
     expectTypeOf<keyof RaycastOpts>().toEqualTypeOf<
-      "direction" | "maxDist" | "layer" | "mask" | "solid" | "origin"
+      "direction" | "maxDist" | "layer" | "mask" | "solid" | "origin" | "groups" | "ignore"
     >();
     expectTypeOf<keyof ShapeCastOpts>().toEqualTypeOf<
-      "shape" | "direction" | "maxDist" | "layer" | "mask" | "origin" | "rotation"
+      | "shape"
+      | "direction"
+      | "maxDist"
+      | "layer"
+      | "mask"
+      | "origin"
+      | "rotation"
+      | "groups"
+      | "ignore"
     >();
     expectTypeOf<keyof OverlapOpts>().toEqualTypeOf<
-      "shape" | "layer" | "mask" | "maxResults" | "origin" | "rotation"
+      "shape" | "layer" | "mask" | "maxResults" | "origin" | "rotation" | "groups" | "ignore"
     >();
     expectTypeOf<keyof NonNullable<Parameters<Physics3DAPI["castRay"]>[3]>>().toEqualTypeOf<
-      "layer" | "mask" | "solid"
+      "layer" | "mask" | "solid" | "groups" | "ignore"
     >();
     expectTypeOf<keyof NonNullable<Parameters<Physics3DAPI["overlapShape"]>[3]>>().toEqualTypeOf<
-      "layer" | "mask" | "maxResults"
+      "layer" | "mask" | "maxResults" | "groups" | "ignore"
     >();
   });
 
