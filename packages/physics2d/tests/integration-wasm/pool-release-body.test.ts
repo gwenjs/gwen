@@ -275,7 +275,6 @@ describe("a pooled actor and the physics world", () => {
 
       pool.release(id);
       await world.handle.advance(2, STEP);
-      // The release freezes the body of the actor: it is not removed.
       expect(world.physics.hasBody(id)).toBe(true);
 
       expect(pool.acquire()).toBe(id);
