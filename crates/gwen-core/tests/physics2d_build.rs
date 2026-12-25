@@ -984,3 +984,68 @@ fn an_add_record_bounds_the_collider_ids() -> Outcome {
     }
     Ok(())
 }
+
+#[test]
+fn an_add_record_on_a_frozen_body_counts_at_the_wake() -> Outcome {
+    /// `vx` after an impulse of 6 in the frame of the wake. The body has a box of mass 1 and one
+    /// the caller disabled, then takes a box of mass 3 in an add record of total mass `total`.
+    fn run(
+        built: f32,
+        total: f32,
+        stepped: bool,
+        frozen: bool,
+    ) -> Result<f32, Box<dyn std::error::Error>> {
+        let mut rig = Rig::new(0.0)?;
+        let slot = rig.slot()?;
+        let words = with(posed(body(slot), 0.0, 0.0), 0, 0.5, 0.5, &[]);
+        let mut words = with(words, 0, 0.5, 0.5, &[(COLLIDER_OFFSET_X, -2.0)]);
+        set(&mut words, BODY_MASS, built);
+        rig.build(&[words])?;
+        rig.step(1)?;
+        rig.world()?.set_collider_enabled(slot, 1, false)?;
+        rig.step(1)?;
+        rig.link.set_body_dormant(slot, frozen);
+        rig.step(1)?;
+        let values = [(COLLIDER_DENSITY, 3.0), (COLLIDER_OFFSET_X, 2.0)];
+        let mut words = with(add_to(slot, 2), 0, 0.5, 0.5, &values);
+        set(&mut words, BODY_MASS, total);
+        assert_eq!(rig.build(&[words]), Ok(()));
+        if stepped {
+            rig.step(1)?;
+        }
+        rig.link.set_body_dormant(slot, false);
+        assert_eq!(rig.world()?.apply_impulse(slot, 6.0, 0.0), true);
+        rig.step(1)?;
+        // The box the caller disabled is still out, the two others are there.
+        for (x, there) in [(-2.0, false), (0.0, true), (2.0, true)] {
+            let hit = rig.world()?.point_query(x, 0.0, ALL, ALL);
+            assert_eq!(hit.contains(&slot), there, "box at {x}");
+        }
+        Ok(rig.state(slot)?.ok_or("no body")?[3])
+    }
+    for built in [0.0, 2.0] {
+        for total in [0.0, 5.0] {
+            for stepped in [true, false] {
+                assert_eq!(
+                    run(built, total, stepped, true)?,
+                    run(built, total, stepped, false)?,
+                    "built {built}, add {total}, stepped {stepped}"
+                );
+            }
+        }
+    }
+
+    // No recount on a frozen body: before the wake it answers as before the add.
+    let mut rig = Rig::new(0.0)?;
+    let slot = rig.slot()?;
+    rig.build(&[with(posed(body(slot), 0.0, 0.0), 0, 0.5, 0.5, &[])])?;
+    rig.step(1)?;
+    rig.link.set_body_dormant(slot, true);
+    rig.step(1)?;
+    let mut words = with(add_to(slot, 1), 0, 0.5, 0.5, &[]);
+    set(&mut words, BODY_MASS, 5.0);
+    assert_eq!(rig.build(&[words]), Ok(()));
+    assert_eq!(rig.world()?.apply_impulse(slot, 6.0, 0.0), true);
+    assert_eq!(rig.state(slot)?.map(|state| state[3]), Some(6.0));
+    Ok(())
+}
