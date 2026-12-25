@@ -24,9 +24,7 @@ describe("physics3d bulk operations", () => {
     for (let i = 0; i < 500; i++) {
       ids.push(world.spawn(() => useDynamicBody()).id);
     }
-    const created = world.callsOf("createBody");
-    expect(created).toHaveLength(500);
-    expect(new Set(created.map((call) => call.entityId)).size).toBe(500);
+    expect(new Set(ids).size).toBe(500);
     expect(world.physics.getBodyCount()).toBe(500);
     for (const id of ids) expect(world.physics.hasBody(id)).toBe(true);
   });

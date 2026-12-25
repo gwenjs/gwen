@@ -2,13 +2,13 @@
  * @file useDynamicBody() — registers a fully simulated 3D physics body for the current actor.
  */
 import { onBeforeUpdate } from "#gwen/system";
-import { useEntityId } from "#gwen/actor";
-import { BodyLifecycle, ForceAccumulator } from "@gwenjs/physics-core";
+import { onDisable, useEntityId } from "#gwen/actor";
+import { ForceAccumulator } from "@gwenjs/physics-core";
 import type { DynamicBodyOptions } from "@gwenjs/physics-core";
 import type { Vec3 } from "@gwenjs/math";
-import type { DynamicBodyHandle, Physics3DBodyOptions } from "../types/bodies";
+import type { DynamicBodyHandle } from "../types/bodies";
 import { usePhysics3D } from "../composables";
-import { useBodyPose } from "./body-pose";
+import { useDeclaredBody } from "./body-pose";
 
 /** Zero vector returned when body is inactive. Reused to avoid allocation. */
 const ZERO_VEC3: Vec3 = Object.freeze({ x: 0, y: 0, z: 0 });
@@ -19,7 +19,9 @@ const ZERO_VEC3: Vec3 = Object.freeze({ x: 0, y: 0, z: 0 });
  * Must be called inside an active engine context (inside `defineSystem()`,
  * `engine.run()`, or a plugin lifecycle hook).
  *
- * @param options - Mass, damping, gravity scale, CCD, initial state, and layer config.
+ * One body per actor, built when the factory ends or at a first use. A pool reuse keeps it.
+ *
+ * @param options - Mass (the total, 1 kg with none), damping, gravity, CCD, initial state.
  * @returns A {@link DynamicBodyHandle} for applying forces, reading velocity, and toggling
  *   the body at runtime.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
@@ -40,61 +42,44 @@ export function useDynamicBody(options: DynamicBodyOptions<"3d"> = {}): DynamicB
   const physics = usePhysics3D();
   const entityId = useEntityId("useDynamicBody");
 
-  const creationOptions: Physics3DBodyOptions = {
+  const body = useDeclaredBody(physics, entityId, "useDynamicBody", {
+    ...options,
     kind: "dynamic",
-    ...(options.mass !== undefined ? { mass: options.mass } : {}),
-    ...(options.gravityScale !== undefined ? { gravityScale: options.gravityScale } : {}),
-    ...(options.linearDamping !== undefined ? { linearDamping: options.linearDamping } : {}),
-    ...(options.angularDamping !== undefined ? { angularDamping: options.angularDamping } : {}),
-    ...(options.ccdEnabled !== undefined ? { ccdEnabled: options.ccdEnabled } : {}),
-    ...(options.initialPosition !== undefined ? { initialPosition: options.initialPosition } : {}),
-    ...(options.initialRotation !== undefined ? { initialRotation: options.initialRotation } : {}),
-    ...(options.initialLinearVelocity !== undefined
-      ? { initialLinearVelocity: options.initialLinearVelocity }
-      : {}),
-    ...(options.initialAngularVelocity !== undefined
-      ? { initialAngularVelocity: options.initialAngularVelocity }
-      : {}),
-    ...(options.fixedRotation !== undefined ? { fixedRotation: options.fixedRotation } : {}),
-    ...(options.quality !== undefined ? { quality: options.quality } : {}),
-  };
+  });
+  const { record, ready } = body;
 
-  let _handle: ReturnType<typeof physics.createBody>;
-  // Read by the pool callbacks only, after the body exists.
-  const startOptions = useBodyPose(physics, entityId, options, () => lifecycle.active);
-  const lifecycle = new BodyLifecycle(
-    () => {
-      _handle = physics.createBody(entityId, startOptions(creationOptions));
-    },
-    () => physics.removeBody(entityId),
-  );
   // One object per body, refilled by each flush: a frame allocates no impulse.
   const impulse = { x: 0, y: 0, z: 0 };
-  const forces = new ForceAccumulator(lifecycle, (x, y, z) => {
+  const forces = new ForceAccumulator(record, (x, y, z) => {
     impulse.x = x;
     impulse.y = y;
     impulse.z = z;
     physics.applyImpulse(entityId, impulse);
   });
-
+  // A frame with no force reads nothing of the body.
+  let pushed = false;
   onBeforeUpdate((dt: number) => {
+    if (!pushed) return;
+    pushed = false;
     forces.flush(dt);
   });
+  // The force of the last frame of a life does not reach the next one.
+  onDisable(() => forces.flush(0));
 
   return {
     get bodyId() {
-      return _handle.bodyId;
+      return body.bodyId();
     },
     get active() {
-      return lifecycle.active;
+      return record.active;
     },
 
     enable() {
-      lifecycle.enable();
+      record.enable();
     },
 
     disable() {
-      lifecycle.disable();
+      body.disable();
     },
 
     /**
@@ -108,6 +93,8 @@ export function useDynamicBody(options: DynamicBodyOptions<"3d"> = {}): DynamicB
      * @param fz - Force Z component in N.
      */
     applyForce(fx: number, fy: number, fz: number): void {
+      if (!ready()) return;
+      pushed = true;
       forces.add(fx, fy, fz);
     },
 
@@ -119,8 +106,7 @@ export function useDynamicBody(options: DynamicBodyOptions<"3d"> = {}): DynamicB
      * @param iz - Impulse Z component in N·s.
      */
     applyImpulse(ix: number, iy: number, iz: number): void {
-      if (!lifecycle.active) return;
-      physics.applyImpulse(entityId, { x: ix, y: iy, z: iz });
+      if (ready()) physics.applyImpulse(entityId, { x: ix, y: iy, z: iz });
     },
 
     /**
@@ -131,8 +117,7 @@ export function useDynamicBody(options: DynamicBodyOptions<"3d"> = {}): DynamicB
      * @param tz - Torque Z component in N·m.
      */
     applyTorque(tx: number, ty: number, tz: number): void {
-      if (!lifecycle.active) return;
-      physics.applyTorque(entityId, { x: tx, y: ty, z: tz });
+      if (ready()) physics.applyTorque(entityId, { x: tx, y: ty, z: tz });
     },
 
     /**
@@ -143,8 +128,7 @@ export function useDynamicBody(options: DynamicBodyOptions<"3d"> = {}): DynamicB
      * @param vz - Velocity Z component in m/s.
      */
     setVelocity(vx: number, vy: number, vz: number): void {
-      if (!lifecycle.active) return;
-      physics.setLinearVelocity(entityId, { x: vx, y: vy, z: vz });
+      if (ready()) physics.setLinearVelocity(entityId, { x: vx, y: vy, z: vz });
     },
 
     /**
@@ -152,7 +136,7 @@ export function useDynamicBody(options: DynamicBodyOptions<"3d"> = {}): DynamicB
      * Returns a zero vector when the body is inactive.
      */
     get velocity(): Vec3 {
-      return physics.getLinearVelocity(entityId) ?? ZERO_VEC3;
+      return (ready() && physics.getLinearVelocity(entityId)) || ZERO_VEC3;
     },
 
     /**
@@ -160,7 +144,7 @@ export function useDynamicBody(options: DynamicBodyOptions<"3d"> = {}): DynamicB
      * Returns a zero vector when the body is inactive.
      */
     get angularVelocity(): Vec3 {
-      return physics.getAngularVelocity(entityId) ?? ZERO_VEC3;
+      return (ready() && physics.getAngularVelocity(entityId)) || ZERO_VEC3;
     },
   };
 }

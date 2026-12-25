@@ -396,6 +396,7 @@ A body made by a physics composable (`useDynamicBody`, `useKinematicBody`, `useS
 follows the pool on its own. A release takes the body out of the simulation. An acquire puts it
 back after `onReset`, at the pose of the actor's transform. Write no physics code. The 2D
 `useDynamicBody`, `useKinematicBody` or `useStaticBody` body is not removed at a release: it stays frozen until the next acquire.
+A 3D acquire keeps that body: its joints, its character controller and the colliders added through the service (as the collider composables do) stay. A 2D acquire builds a new body: what the service added to the old one is gone.
 
 A body starts at the place of the `acquire()`, at rest. Three exceptions:
 

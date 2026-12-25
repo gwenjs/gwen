@@ -3,9 +3,8 @@
  */
 import type { StaticBodyHandle } from "../types/bodies";
 import { usePhysics3D } from "../composables";
-import { useBodyPose } from "./body-pose";
+import { useDeclaredBody } from "./body-pose";
 import { useEntityId } from "#gwen/actor";
-import { BodyLifecycle } from "@gwenjs/physics-core";
 import type { StaticBodyOptions } from "@gwenjs/physics-core";
 
 /**
@@ -17,7 +16,9 @@ import type { StaticBodyOptions } from "@gwenjs/physics-core";
  * The body is created with `kind: 'fixed'`, meaning it participates in collision
  * detection but is never moved by the physics simulation.
  *
- * @param options - Optional sensor and layer configuration.
+ * One body per actor, built when the factory ends or at a first use. A pool reuse keeps it.
+ *
+ * @param options - No option has an effect on the colliders of the shape composables.
  * @returns A {@link StaticBodyHandle} for enabling/disabling the body at runtime.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
@@ -31,36 +32,23 @@ import type { StaticBodyOptions } from "@gwenjs/physics-core";
  *
  * @since 1.0.0
  */
-export function useStaticBody(options: StaticBodyOptions<"3d"> = {}): StaticBodyHandle {
+export function useStaticBody({ layer, mask }: StaticBodyOptions<"3d"> = {}): StaticBodyHandle {
   const physics = usePhysics3D();
   const entityId = useEntityId("useStaticBody");
-
-  // isSensor is a collider-level option, not a body option, but we accept it here
-  // for convenience and forward it to any colliders added separately.
-  void options;
-
-  let _handle: ReturnType<typeof physics.createBody>;
-  // Read by the pool callbacks only, after the body exists.
-  const startOptions = useBodyPose(physics, entityId, {}, () => lifecycle.active);
-  const lifecycle = new BodyLifecycle(
-    () => {
-      _handle = physics.createBody(entityId, startOptions({ kind: "fixed" }));
-    },
-    () => physics.removeBody(entityId),
-  );
+  const body = useDeclaredBody(physics, entityId, "useStaticBody", { kind: "fixed", layer, mask });
 
   return {
     get bodyId() {
-      return _handle.bodyId;
+      return body.bodyId();
     },
     get active() {
-      return lifecycle.active;
+      return body.record.active;
     },
     enable() {
-      lifecycle.enable();
+      body.record.enable();
     },
     disable() {
-      lifecycle.disable();
+      body.disable();
     },
   };
 }
