@@ -23,14 +23,9 @@ impl Engine {
         y: f32,
         angle: f32,
     ) -> Result<u32, Physics2DError> {
-        let Some(world) = self.physics2d.world.as_mut() else {
-            return Err(Physics2DError::WorldNotInitialized);
-        };
-        if world.set_kinematic_position(slot, x, y, angle) {
-            Ok(1)
-        } else {
-            Err(Physics2DError::BodyNotFound { slot })
-        }
+        self.physics2d
+            .set_kinematic_position(slot, x, y, angle)
+            .map(|()| 1)
     }
 
     /// Moves the body and its node to `(x, y)` at once (a history snap); rotation and velocity

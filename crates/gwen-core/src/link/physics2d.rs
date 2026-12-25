@@ -200,6 +200,25 @@ impl Physics2DLink {
         self.read_scratch.as_ptr()
     }
 
+    /// Aims the kinematic body in `slot`. A body pending its first step keeps this aim then.
+    /// Refused with `WorldNotInitialized`, `BodyNotFound`, in that order.
+    pub fn set_kinematic_position(
+        &mut self,
+        slot: u32,
+        x: f32,
+        y: f32,
+        angle: f32,
+    ) -> Result<(), Physics2DError> {
+        let Some(world) = self.world.as_mut() else {
+            return Err(Physics2DError::WorldNotInitialized);
+        };
+        if !world.set_kinematic_position(slot, x, y, angle) {
+            return Err(Physics2DError::BodyNotFound { slot });
+        }
+        self.pose_book.mark_aimed(slot);
+        Ok(())
+    }
+
     /// Moves the body and its node to `(x, y)` at once; rotation and velocity are kept.
     /// Refused with `WorldNotInitialized`, `InvalidPosition`, `BodyNotFound`, in that order.
     pub fn teleport_body(

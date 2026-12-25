@@ -302,12 +302,24 @@ impl PhysicsWorld {
     /// Puts the body of `slot` at `(x, y)` with rotation `rot`. A kinematic body keeps the pose
     /// it was aimed at. Returns `false` without a body.
     pub fn set_body_pose(&mut self, slot: u32, x: f32, y: f32, rot: f32) -> bool {
+        self.start_body_pose(slot, x, y, rot, false)
+    }
+
+    /// [`Self::set_body_pose`], where `aimed` also keeps an aim equal to the current pose.
+    pub(crate) fn start_body_pose(
+        &mut self,
+        slot: u32,
+        x: f32,
+        y: f32,
+        rot: f32,
+        aimed: bool,
+    ) -> bool {
         let Some(body) = self.body_mut(slot) else {
             return false;
         };
         let (here, aim) = (*body.position(), *body.next_position());
         body.set_position(Pose::new(Vector::new(x, y), rot), true);
-        if body.is_kinematic() && aim != here {
+        if body.is_kinematic() && (aimed || aim != here) {
             body.set_next_kinematic_position(aim);
         }
         true
