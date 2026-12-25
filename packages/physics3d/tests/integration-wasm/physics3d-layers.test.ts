@@ -17,6 +17,7 @@ import { useStaticBody } from "../../src/composables/use-static-body";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCompoundCollider } from "../../src/composables/use-compound-collider";
 import { useConvexCollider } from "../../src/composables/use-convex-collider";
+import { useMeshCollider } from "../../src/composables/use-mesh-collider";
 import type { Physics3DAPI } from "../../src/types/api";
 
 declare module "@gwenjs/schema" {
@@ -118,6 +119,18 @@ const CompoundGroundActor = defineActor(Prefab, (props: CompoundGroundProps): { 
   useStaticBody();
   useCompoundCollider({
     shapes: [{ type: "box", halfX: 20, halfY: 0.5, halfZ: 20 }],
+    layer: props.layer,
+    mask: props.mask,
+  });
+  return { id };
+});
+
+/** A flat square 40 m wide at y = 0.5. */
+const MeshGroundActor = defineActor(Prefab, (props: CompoundGroundProps): { id: EntityId } => {
+  const id = useEntityId();
+  useMeshCollider({
+    vertices: new Float32Array([-20, 0.5, -20, 20, 0.5, -20, 20, 0.5, 20, -20, 0.5, 20]),
+    indices: new Uint32Array([0, 2, 1, 0, 3, 2]),
     layer: props.layer,
     mask: props.mask,
   });
@@ -238,6 +251,7 @@ async function groundYs(placeGround: (physics: Physics3DAPI) => void): Promise<[
     await engine.use(Physics3DPlugin({ gravity: { x: 0, y: -9.81, z: 0 }, layers: LAYERS }));
     await engine.use(BoxActor._plugin);
     await engine.use(CompoundGroundActor._plugin);
+    await engine.use(MeshGroundActor._plugin);
     const physics = engine.inject("physics3d");
     placeGround(physics);
     const fallingId = spawnFaller(-6, "solid", ["solid"]);
@@ -478,6 +492,14 @@ describe("physics3d layers on a real engine", () => {
   it("a compound collider takes its layer: only a box whose mask holds that layer rests on it", async () => {
     const [falling, resting] = await groundYs(() => {
       CompoundGroundActor._plugin.spawn({ layer: "ghost", mask: [] });
+    });
+    expect(falling).toBeLessThan(0);
+    expect(resting).toBeGreaterThan(0.5);
+  });
+
+  it("a mesh takes layer names: only a box whose mask holds that layer rests on it", async () => {
+    const [falling, resting] = await groundYs(() => {
+      MeshGroundActor._plugin.spawn({ layer: "ghost", mask: ["solid"] });
     });
     expect(falling).toBeLessThan(0);
     expect(resting).toBeGreaterThan(0.5);
