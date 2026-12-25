@@ -1,5 +1,14 @@
 use super::*;
 
+/// `given`, with each axis whose bit is set in `keep` taken from `now`. Bit 0 = x, 1 = y, 2 = z.
+fn keep_axes(now: Vector, [x, y, z]: [f32; 3], keep: u32) -> Vector {
+    Vector::new(
+        if keep & 1 == 0 { x } else { now.x },
+        if keep & 2 == 0 { y } else { now.y },
+        if keep & 4 == 0 { z } else { now.z },
+    )
+}
+
 impl PhysicsWorld3D {
     // ── Body lifecycle ────────────────────────────────────────────────────────
 
@@ -274,6 +283,17 @@ impl PhysicsWorld3D {
     /// # Returns
     /// `true` on success, `false` if the entity has no registered body.
     pub fn set_linear_velocity(&mut self, entity_index: u32, vx: f32, vy: f32, vz: f32) -> bool {
+        self.set_linear_velocity_keeping(entity_index, [vx, vy, vz], 0)
+    }
+
+    /// [`Self::set_linear_velocity`], with the axes of `keep` left as the body has them
+    /// (bit 0 = x, 1 = y, 2 = z).
+    pub(crate) fn set_linear_velocity_keeping(
+        &mut self,
+        entity_index: u32,
+        velocity: [f32; 3],
+        keep: u32,
+    ) -> bool {
         let Some(&handle) = self.entity_handles.get(&entity_index) else {
             debug_warn!(
                 "set_linear_velocity(entity={}): no registered body",
@@ -288,7 +308,7 @@ impl PhysicsWorld3D {
             );
             return false;
         };
-        body.set_linvel(Vector::new(vx, vy, vz), true);
+        body.set_linvel(keep_axes(body.linvel(), velocity, keep), true);
         true
     }
 
@@ -323,6 +343,17 @@ impl PhysicsWorld3D {
     /// # Returns
     /// `true` on success, `false` if the entity has no registered body.
     pub fn set_angular_velocity(&mut self, entity_index: u32, ax: f32, ay: f32, az: f32) -> bool {
+        self.set_angular_velocity_keeping(entity_index, [ax, ay, az], 0)
+    }
+
+    /// [`Self::set_angular_velocity`], with the axes of `keep` left as the body has them
+    /// (bit 0 = x, 1 = y, 2 = z).
+    pub(crate) fn set_angular_velocity_keeping(
+        &mut self,
+        entity_index: u32,
+        velocity: [f32; 3],
+        keep: u32,
+    ) -> bool {
         let Some(&handle) = self.entity_handles.get(&entity_index) else {
             debug_warn!(
                 "set_angular_velocity(entity={}): no registered body",
@@ -337,7 +368,7 @@ impl PhysicsWorld3D {
             );
             return false;
         };
-        body.set_angvel(Vector::new(ax, ay, az), true);
+        body.set_angvel(keep_axes(body.angvel(), velocity, keep), true);
         true
     }
 

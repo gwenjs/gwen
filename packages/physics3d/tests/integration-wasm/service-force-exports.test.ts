@@ -146,12 +146,12 @@ describe("the 3D service on the real WASM", () => {
       setLinearVelocity: {
         call: () => physics.setLinearVelocity(a, xyz),
         reaches: "physics3d_set_linear_velocity",
-        args: [sa, 1, 2, 3],
+        args: [sa, 1, 2, 3, 0],
       },
       setAngularVelocity: {
         call: () => physics.setAngularVelocity(a, xyz),
         reaches: "physics3d_set_angular_velocity",
-        args: [sa, 1, 2, 3],
+        args: [sa, 1, 2, 3, 0],
       },
       setKinematicPosition: {
         call: () => physics.setKinematicPosition(k, xyz),

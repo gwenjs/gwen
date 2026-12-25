@@ -47,7 +47,7 @@ export const LEGS = [
     "physics3d",
     ...named(
       "physics3d_",
-      "body_node dormant_body errors export_results extended_tests navgrid_path overlap_bulk panic_results removed_end world_layout cc_joint_probe",
+      "body_node dormant_body errors export_results extended_tests navgrid_path overlap_bulk panic_results removed_end velocity_axes world_layout cc_joint_probe",
     ),
     ...named("", SHARED),
     { file: "physics3d_step_alloc", release: true },

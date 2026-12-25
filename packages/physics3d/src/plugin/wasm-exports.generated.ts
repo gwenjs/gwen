@@ -1204,13 +1204,22 @@ export interface Physics3DWasmBridge {
   /**
    * Set the angular velocity of a 3D body.
    *
+   * `keep` names the axes that keep the value the body has now (bit 0 = x,
+   * 1 = y, 2 = z): their argument is ignored. `0` writes the three axes.
+   *
    * Returns `Ok(true)` once the velocity is set.
    *
    * # Errors
    * `WorldNotInitialized` when `physics3d_init` has not run.
    * `BodyNotFound` when the slot has no body.
    */
-  physics3d_set_angular_velocity(entity_index: number, ax: number, ay: number, az: number): boolean;
+  physics3d_set_angular_velocity(
+    entity_index: number,
+    ax: number,
+    ay: number,
+    az: number,
+    keep: number,
+  ): boolean;
   /**
    * Change the body kind of an existing 3D body at runtime.
    *
@@ -1487,13 +1496,22 @@ export interface Physics3DWasmBridge {
   /**
    * Set the linear velocity of a 3D body.
    *
+   * `keep` names the axes that keep the value the body has now (bit 0 = x,
+   * 1 = y, 2 = z): their argument is ignored. `0` writes the three axes.
+   *
    * Returns `Ok(true)` once the velocity is set.
    *
    * # Errors
    * `WorldNotInitialized` when `physics3d_init` has not run.
    * `BodyNotFound` when the slot has no body.
    */
-  physics3d_set_linear_velocity(entity_index: number, vx: number, vy: number, vz: number): boolean;
+  physics3d_set_linear_velocity(
+    entity_index: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    keep: number,
+  ): boolean;
   /**
    * Sets the linear-speed cap in metres per second.
    *

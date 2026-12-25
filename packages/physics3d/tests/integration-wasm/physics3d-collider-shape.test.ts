@@ -29,7 +29,7 @@ function ray(
 
 /** The x speed an impulse of 6 gives the body from rest: 6 over its mass. */
 function push(world: World, slot: number): number {
-  world.wasm.physics3d_set_linear_velocity(slot, 0, 0, 0);
+  world.wasm.physics3d_set_linear_velocity(slot, 0, 0, 0, 0);
   world.wasm.physics3d_apply_impulse(slot, 6, 0, 0);
   return world.state(slot)?.[7] ?? Number.NaN;
 }

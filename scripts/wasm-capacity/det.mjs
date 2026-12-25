@@ -77,7 +77,7 @@ function room3d(G) {
     e,
     ex,
     step(k) {
-      e.physics3d_set_linear_velocity?.(s[k % N], inputs[k] - 0.5, inputs[k], 0);
+      e.physics3d_set_linear_velocity?.(s[k % N], inputs[k] - 0.5, inputs[k], 0, 0);
       e.physics3d_step(DT);
     },
     state() {

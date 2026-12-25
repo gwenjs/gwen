@@ -134,7 +134,7 @@ fn a_spinning_dynamic_body_writes_its_quaternion() -> Result<(), Physics3DError>
     let id = engine.create_entity().map_err(Physics3DError::Core)?;
     let index = id.index();
     add_body(&mut engine, index, 0.0, 0.0, 0.0, DYNAMIC)?;
-    engine.physics3d_set_angular_velocity(index, 0.0, 0.0, 3.0)?;
+    engine.physics3d_set_angular_velocity(index, 0.0, 0.0, 3.0, 0)?;
     engine.physics3d_step(0.1)?;
 
     let state = engine.physics3d_get_body_state(index)?;

@@ -63,7 +63,7 @@ fn add_body(
         slot + 1,
         None,
     )?;
-    engine.physics3d_set_linear_velocity(slot, velocity.0, velocity.1, velocity.2)?;
+    engine.physics3d_set_linear_velocity(slot, velocity.0, velocity.1, velocity.2, 0)?;
     Ok(())
 }
 
