@@ -375,7 +375,10 @@ function makeAdapter(
   const staged = createStagedEventBuffer();
 
   bodySeams.set(service, ctx);
-  if (__GWEN_DEV__) engine.provide("physics3d:debug", debugShapes(ctx));
+  // The local backend has no world to list.
+  if (__GWEN_DEV__ && ctx.backendMode === "wasm") {
+    engine.provide("physics3d:debug", debugShapes(ctx));
+  }
 
   return {
     dim: "3d",
