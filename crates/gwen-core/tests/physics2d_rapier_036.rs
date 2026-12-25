@@ -15,10 +15,14 @@
 //! A fixed collider far outside the dynamic-body guard must not abort a step.
 //! The dynamic ball on the ground is the witness that the step still simulated.
 
+use gwen_core::bindings::Engine;
 use gwen_core::physics2d::{
     BodyOptions, BodyType, ColliderOptions, Physics2DError, PhysicsWorld, QualityPreset,
 };
 use std::panic::{catch_unwind, AssertUnwindSafe};
+
+#[path = "support/pose.rs"]
+mod pose;
 
 const DT: f32 = 1.0 / 60.0;
 /// Long enough for a ball dropped from `SPAWN_Y` to sit on the ground.
@@ -344,4 +348,134 @@ fn an_infinite_velocity_body_is_disabled_and_the_other_keeps_stepping() -> Resul
 fn a_nan_velocity_body_is_disabled_and_the_other_keeps_stepping() -> Result<(), Physics2DError> {
     let mut world = bad_velocity_beside_a_witness(f32::NAN)?;
     assert_bad_disabled_witness_steps(&mut world)
+}
+
+const CCD_WALL_SLOT: u32 = 0;
+const DYNAMIC_KIND: u8 = 1;
+const KINEMATIC_KIND: u8 = 2;
+
+/// An engine with no 2D world.
+fn bare_engine() -> Result<Engine, Physics2DError> {
+    Engine::new(8).map_err(Physics2DError::Core)
+}
+
+/// A new weightless world with a thin kinematic wall at x = 0.
+fn world_with_a_kinematic_wall(engine: &mut Engine) -> Result<(), Physics2DError> {
+    engine.physics_init(0.0, 0.0, 8, None)?;
+    let (x, y) = (Some(0.0), Some(0.0));
+    let wall = engine.physics_add_rigid_body(
+        CCD_WALL_SLOT,
+        x,
+        y,
+        KINEMATIC_KIND,
+        1.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        None,
+        None,
+    )?;
+    engine.physics_add_box_collider(
+        wall,
+        0.05,
+        4.0,
+        0.0,
+        0.5,
+        0,
+        1.0,
+        u32::MAX,
+        u32::MAX,
+        None,
+        None,
+        None,
+        None,
+    )
+}
+
+/// Adds a ball with no CCD option, 1 unit per step towards the wall, and steps past it.
+/// `Some(true)` when the ball ends beyond the wall.
+fn a_fast_ball_passes(
+    engine: &mut Engine,
+    slot: u32,
+    y: f32,
+) -> Result<Option<bool>, Physics2DError> {
+    let (x, y) = (Some(-5.5), Some(y));
+    let ball = engine.physics_add_rigid_body(
+        slot,
+        x,
+        y,
+        DYNAMIC_KIND,
+        1.0,
+        1.0,
+        0.0,
+        0.0,
+        120.0,
+        0.0,
+        None,
+        None,
+    )?;
+    engine.physics_add_ball_collider(
+        ball,
+        0.08,
+        0.0,
+        0.5,
+        0,
+        1.0,
+        u32::MAX,
+        u32::MAX,
+        None,
+        None,
+        None,
+    )?;
+    for _ in 0..12 {
+        engine.physics_step(1.0 / 120.0)?;
+    }
+    Ok(pose::of(engine, slot)?.first().map(|&x| x > 0.0))
+}
+
+#[test]
+fn a_non_zero_global_ccd_value_stops_a_fast_ball() -> Result<(), Physics2DError> {
+    let mut passes = Vec::new();
+    for value in [1, u32::MAX, 0] {
+        let mut engine = bare_engine()?;
+        world_with_a_kinematic_wall(&mut engine)?;
+        engine.physics_set_global_ccd_enabled(value);
+        passes.push(a_fast_ball_passes(&mut engine, BALL_SLOT, 0.0)?);
+    }
+    assert_eq!(passes, vec![Some(false), Some(false), Some(true)]);
+    Ok(())
+}
+
+#[test]
+fn two_engines_keep_their_own_global_ccd_value() -> Result<(), Physics2DError> {
+    let (mut on, mut off) = (bare_engine()?, bare_engine()?);
+    world_with_a_kinematic_wall(&mut on)?;
+    world_with_a_kinematic_wall(&mut off)?;
+    on.physics_set_global_ccd_enabled(1);
+    off.physics_set_global_ccd_enabled(0);
+    let passes = (
+        a_fast_ball_passes(&mut on, BALL_SLOT, 0.0)?,
+        a_fast_ball_passes(&mut off, BALL_SLOT, 0.0)?,
+    );
+    assert_eq!(passes, (Some(false), Some(true)));
+    Ok(())
+}
+
+#[test]
+fn a_global_ccd_call_with_no_world_is_dropped() -> Result<(), Physics2DError> {
+    let mut engine = bare_engine()?;
+    engine.physics_set_global_ccd_enabled(1);
+    world_with_a_kinematic_wall(&mut engine)?;
+    let after_the_dropped_call = a_fast_ball_passes(&mut engine, BALL_SLOT, 0.0)?;
+    engine.physics_set_global_ccd_enabled(1);
+    let after_a_later_call = a_fast_ball_passes(&mut engine, FAR_SLOT, 2.0)?;
+    world_with_a_kinematic_wall(&mut engine)?;
+    let after_a_new_init = a_fast_ball_passes(&mut engine, BALL_SLOT, 0.0)?;
+    assert_eq!(
+        (after_the_dropped_call, after_a_later_call, after_a_new_init),
+        (Some(true), Some(false), Some(true))
+    );
+    Ok(())
 }
