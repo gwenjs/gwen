@@ -8,10 +8,10 @@
  * shapes (box, sphere, capsule) do not approximate the geometry closely enough.
  */
 import type { LayerSelector } from "@gwenjs/physics-core";
-import type { ConvexColliderHandle3D, Physics3DColliderOptions } from "../types/colliders";
-import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
-import { nextColliderId } from "./collider-id";
+import { usePhysics3D } from "../composables";
+import { useActorBody3D } from "../plugin/actor-body";
+import type { ConvexColliderHandle3D } from "../types/colliders";
 
 /**
  * Options for configuring a convex hull 3D collider.
@@ -23,11 +23,13 @@ export interface ConvexColliderOptions {
    * Flat array of vertex positions in metres.
    * Layout: `[x0, y0, z0, x1, y1, z1, ...]`.
    * The Rapier3D engine computes the convex hull automatically.
-   * Length must be a multiple of 3.
+   * Length must be a multiple of 3. The array is copied at the call.
    */
   vertices: Float32Array;
-  /** Mark as sensor — generates events but no physical response. @default false */
-  isSensor?: boolean;
+  /** Events only, holds nothing. @default false */
+  sensor?: boolean;
+  /** Renamed to `sensor`. */
+  isSensor?: never;
   /** Collision layer. A number is a raw bitmask, a string is a name, an array is OR-ed. */
   layer?: LayerSelector;
   /** Collision mask. Same shapes as `layer`. */
@@ -54,18 +56,20 @@ export interface ConvexColliderOptions {
  *
  * **3D only — not available in \@gwenjs/physics2d.**
  *
- * Must be called after {@link useStaticBody} or {@link useDynamicBody} has
- * registered the body for this entity.
+ * The hull goes on the one body of the actor, in any order with the body composable. With none,
+ * that body is static, at the actor's node. A hull takes no offset: give the vertices their place.
  *
- * @param options - Vertex point cloud and optional material, friction, restitution, sensor and layer config.
- * @returns A {@link ConvexColliderHandle3D} with a stable `colliderId` and a `remove()` method.
+ * @param options - Vertex point cloud and optional material, friction, restitution, `sensor` and layer config.
+ * @returns A {@link ConvexColliderHandle3D} whose `colliderId` is its index in the actor.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
+ * @throws {GwenError} When the build of the body refuses the hull (`PHYSICS3D:INVALID_SHAPE`,
+ *   `PHYSICS3D:INVALID_COLLIDER`), as `addCollider` of the service does.
  *
  * @example
  * ```typescript
  * const CrateActor = defineActor(CratePrefab, () => {
- *   useDynamicBody({ mass: 50 })
  *   useConvexCollider({ vertices: cratePoints })
+ *   useDynamicBody({ mass: 50 })
  * })
  * ```
  *
@@ -73,30 +77,11 @@ export interface ConvexColliderOptions {
  */
 export function useConvexCollider(options: ConvexColliderOptions): ConvexColliderHandle3D {
   const physics = usePhysics3D();
-  const entityId = useEntityId("useConvexCollider");
-  const colliderId = nextColliderId();
+  // Outside an actor, the error names this composable.
+  useEntityId("useConvexCollider");
 
-  const collider: Physics3DColliderOptions = {
-    shape: {
-      type: "convex",
-      vertices: options.vertices,
-    },
-    colliderId,
-    ...(options.isSensor !== undefined ? { isSensor: options.isSensor } : {}),
-    ...(options.layer !== undefined ? { layer: options.layer } : {}),
-    ...(options.mask !== undefined ? { mask: options.mask } : {}),
-    ...(options.material !== undefined ? { material: options.material } : {}),
-    ...(options.friction !== undefined ? { friction: options.friction } : {}),
-    ...(options.restitution !== undefined ? { restitution: options.restitution } : {}),
-  };
-  physics.addCollider(entityId, collider);
-
-  return {
-    get colliderId() {
-      return colliderId;
-    },
-    remove() {
-      physics.removeCollider(entityId, colliderId);
-    },
-  };
+  const { vertices, sensor: isSensor = false, ...hull } = options;
+  // A copy: the body is built later, and again at each rebuild.
+  const shape = { type: "convex", vertices: new Float32Array(vertices) } as const;
+  return useActorBody3D(physics).add({ ...hull, shape, isSensor });
 }

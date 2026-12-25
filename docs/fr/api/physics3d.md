@@ -109,7 +109,7 @@ import type { DynamicBodyOptions, DynamicBodyHandle } from '@gwenjs/physics3d'
 declare function useDynamicBody(options?: DynamicBodyOptions<"3d">): DynamicBodyHandle
 ```
 
-Ajoute un corps dynamique. Champs copiés : `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. `layer` et `mask` sont la valeur par défaut de la boîte, de la sphère et de la capsule. `material` et `isSensor` sont sur le type et ne sont pas appliqués. Il n'y a pas de champ `restitution`. `mass` est la masse totale du corps, 1 kg sans valeur, formes ajoutées par le service comprises : la `density` d'une forme n'a aucun effet sur lui. Avant, chaque forme ajoutait sa densité x volume : pour garder ce poids, donnez `mass` = ancienne masse (1 sans valeur) + densité x volume de chaque forme. Un corps créé par `createBody` du service les ajoute toujours.
+Ajoute un corps dynamique. Champs copiés : `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. `layer` et `mask` sont la valeur par défaut de la boîte, de la sphère, de la capsule, du convex et du compound. `material` et `isSensor` sont sur le type et ne sont pas appliqués. Il n'y a pas de champ `restitution`. `mass` est la masse totale du corps, 1 kg sans valeur, formes ajoutées par le service comprises : la `density` d'une forme n'a aucun effet sur lui. Avant, chaque forme ajoutait sa densité x volume : pour garder ce poids, donnez `mass` = ancienne masse (1 sans valeur) + densité x volume de chaque forme. Un corps créé par `createBody` du service les ajoute toujours.
 
 Un corps rapide s'arrête déjà sur les corps statiques. `ccdEnabled: true` l'arrête aussi sur les corps cinématiques et dynamiques, pas sur un autre corps qui l'a.
 
@@ -136,7 +136,7 @@ import type { StaticBodyOptions, StaticBodyHandle } from '@gwenjs/physics3d'
 declare function useStaticBody(options?: StaticBodyOptions<"3d">): StaticBodyHandle
 ```
 
-Ajoute un corps fixe. `StaticBodyOptions<"3d">` liste `isSensor`, `layer`, `mask` et `material`. `layer` et `mask` sont la valeur par défaut de la boîte, de la sphère et de la capsule de l'acteur ; les deux autres ne sont pas appliqués. Le handle a `bodyId`, `active`, `enable()` et `disable()`.
+Ajoute un corps fixe. `StaticBodyOptions<"3d">` liste `isSensor`, `layer`, `mask` et `material`. `layer` et `mask` sont la valeur par défaut de la boîte, de la sphère, de la capsule, du convex et du compound de l'acteur ; les deux autres ne sont pas appliqués. Le handle a `bodyId`, `active`, `enable()` et `disable()`.
 
 ```ts check
 import { defineActor, definePrefab } from '@gwenjs/core/actor'
@@ -178,7 +178,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 ### Colliders
 
-Une boîte, une sphère et une capsule vont sur l'unique corps de l'acteur, dans n'importe quel ordre avec le composable de corps, plusieurs formes sur un seul corps. Seule, une forme crée un corps statique au nœud de l'acteur. Les colliders convex, compound, mesh et heightfield demandent encore le corps d'abord. Avec un composable de corps, appelez-le avant chacun d'eux. Seul un acteur sans composable de corps peut les appeler après sa première boîte, sphère ou capsule. Leurs ids commencent à 65536 ; le `colliderId` d'une boîte, sphère ou capsule est son index dans l'acteur.
+Une boîte, une sphère, une capsule, un convex et un compound vont sur l'unique corps de l'acteur, dans n'importe quel ordre avec le composable de corps, plusieurs formes sur un seul corps. Seule, une forme crée un corps statique au nœud de l'acteur. Un compound est la forme courte de plusieurs appels de formes, dans l'ordre de sa liste ; une liste vide n'ajoute rien. Seuls les colliders mesh et heightfield demandent encore le corps d'abord. Avec un composable de corps, appelez-le avant chacun d'eux. Seul un acteur sans composable de corps peut les appeler après sa première boîte, sphère, capsule, son premier convex ou compound. Leurs ids commencent à 65536 ; le `colliderId` des autres formes est leur index dans l'acteur.
 
 #### useBoxCollider(options)
 
@@ -304,16 +304,22 @@ Lance le téléchargement d'un fichier BVH pré-calculé avant l'apparition de l
 ```ts check
 declare function useConvexCollider(options: {
   vertices: Float32Array
-  isSensor?: boolean
+  sensor?: boolean
   layer?: number | string | readonly (number | string)[]
   mask?: number | string | readonly (number | string)[]
   material?: string
   friction?: number
   restitution?: number
-}): { colliderId: number; remove(): void }
+}): {
+  readonly colliderId: number
+  readonly isSensor: boolean
+  enabled: boolean
+  setMaterial(material: { friction?: number; restitution?: number }): void
+  remove(): void
+}
 ```
 
-Ajoute un collider d'enveloppe convexe à partir d'un nuage de sommets (`useConvexCollider` dans `packages/physics3d/src/composables/use-convex-collider.ts`). Plus rapide qu'un trimesh ; adapté aux corps dynamiques. Un chemin `.glb` n'est pas accepté. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
+Ajoute un collider d'enveloppe convexe à partir d'un nuage de sommets (`useConvexCollider` dans `packages/physics3d/src/composables/use-convex-collider.ts`). Plus rapide qu'un trimesh ; adapté aux corps dynamiques. `useConvexCollider` et chaque forme de `useCompoundCollider` prennent `sensor` (`isSensor` avant). Il va sur le corps de l'acteur dans n'importe quel ordre, prend `sensor` (`isSensor` avant) et copie les sommets à l'appel. Une coque refusée lève à la construction du corps, et l'acteur ne garde aucun corps. Un chemin `.glb` n'est pas accepté. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
 
 ```ts check
 import { useConvexCollider } from '@gwenjs/physics3d'
@@ -631,10 +637,10 @@ type QualityPreset = 'low' | 'medium' | 'high' | 'esport'
 
 ### `DynamicBodyOptions<"3d">`
 
-Champs copiés sur le corps : `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?` (`Partial<Vec3>`), `initialRotation?` (`Partial<Quat>`), `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?` (`QualityPreset`). `layer` et `mask` sont la valeur par défaut de la boîte, de la sphère et de la capsule. `material` et `isSensor` sont sur le type et ne sont pas appliqués. Il n'y a pas de champ `restitution`.
+Champs copiés sur le corps : `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?` (`Partial<Vec3>`), `initialRotation?` (`Partial<Quat>`), `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?` (`QualityPreset`). `layer` et `mask` sont la valeur par défaut de la boîte, de la sphère, de la capsule, du convex et du compound. `material` et `isSensor` sont sur le type et ne sont pas appliqués. Il n'y a pas de champ `restitution`.
 
 ### ColliderHandle3D
 
-Les colliders convex, mesh et heightfield renvoient un `ColliderHandle3D`, ou un type qui l'étend : `colliderId` et `remove()`.
+Les colliders mesh et heightfield renvoient un `ColliderHandle3D`, ou un type qui l'étend : `colliderId` et `remove()`. `useCompoundCollider` renvoie un `CompoundColliderHandle3D` : `colliderIds` et `remove()`.
 
-`useBoxCollider`, `useSphereCollider` et `useCapsuleCollider` renvoient `BoxColliderHandle`, `SphereColliderHandle` et `CapsuleColliderHandle`. Chacun de ces noms est `BodyCollider` : `colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove()`.
+`useBoxCollider`, `useSphereCollider`, `useCapsuleCollider` et `useConvexCollider` renvoient `BoxColliderHandle`, `SphereColliderHandle`, `CapsuleColliderHandle` et `ConvexColliderHandle3D`. Chacun de ces noms est `BodyCollider` : `colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove()`.

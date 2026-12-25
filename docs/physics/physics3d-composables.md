@@ -121,7 +121,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 ## Colliders
 
-A box, a sphere and a capsule go on the one body of the actor, in any order with the body composable, several shapes on one body. Alone, a shape makes a static body at the actor's node. Convex, compound, mesh and heightfield colliders still need the body first. With a body composable, call it before any of them. Only an actor with no body composable can call them after its first box, sphere or capsule. Their handles keep their own ids, from 65536; the `colliderId` of a box, sphere or capsule is its index in the actor.
+A box, a sphere, a capsule, a convex and a compound go on the one body of the actor, in any order with the body composable, several shapes on one body. Alone, a shape makes a static body at the actor's node. A compound is a short form of several shape calls, in the order of its list; an empty list adds nothing. Only mesh and heightfield colliders still need the body first. With a body composable, call it before any of them. Only an actor with no body composable can call them after its first box, sphere, capsule, convex or compound. Their handles keep their own ids, from 65536; the `colliderId` of the other shapes is its index in the actor.
 
 Add collision shapes with collider composables. An actor can have multiple colliders:
 
@@ -147,7 +147,6 @@ const AsteroidActor = defineActor(AsteroidPrefab, () => {
   useDynamicBody({ mass: 5 })
   useConvexCollider({
     vertices: asteroidVertices,
-    offsetX: 0, offsetY: 0, offsetZ: 0
   })
 })
 
@@ -188,13 +187,15 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 An explicit `friction` or `restitution` overrides that one field of the `material` preset, `0` included. The other field keeps the preset value. `{ material: 'rubber', friction: 0 }` slides like ice and still bounces like rubber. These composables take no `density`: the density of a preset is not applied to them.
 
-**Convex** accepts `isSensor`, `layer`, `mask`, `material`, `friction`, and `restitution` with the same meaning. It has no position offset.
+`useConvexCollider` and each shape of `useCompoundCollider` take `sensor` (was `isSensor`).
+
+**Convex** accepts `sensor`, `layer`, `mask`, `material`, `friction`, and `restitution` with the same meaning. It has no position offset and no `oneWay`. The vertices are copied at the call.
 
 **Heightfield** accepts `layer`, `mask`, `material`, `friction`, and `restitution` with the same meaning. It has no `isSensor` and no position offset.
 
 **Mesh** accepts `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, and `restitution` with the same meaning. An explicit `friction` or `restitution` overrides that one field of the `material` preset, `0` included. The preset density is not applied to a mesh.
 
-**Compound** accepts `layer` and `mask` with the same meaning, shared by every shape. It has no `material`. Each shape in `shapes` has its own offset and `isSensor`.
+**Compound** accepts `layer` and `mask` with the same meaning, shared by every shape. It has no `material`. Each shape in `shapes` has its own offset, `sensor`, `friction`, and `restitution`. Without `layer` or `mask`, those of the body hold.
 
 **Box collider:**
 - `w: number` — Width (X)
@@ -524,7 +525,7 @@ The path must be a string literal in the call, or an identifier bound by `const`
 - `initialLinearVelocity?: Partial<Vec3>` — Starting velocity
 - `initialAngularVelocity?: Partial<Vec3>` — Starting angular velocity
 - `quality?: QualityPreset` — `'low'`, `'medium'`, `'high'`, or `'esport'` (default: `'medium'`)
-- `layer?`, `mask?` — Default of the box, sphere and capsule of the actor; a shape wins, each on its own, `0` included. No effect on the other shapes
+- `layer?`, `mask?` — Default of the box, sphere, capsule, convex and compound of the actor; a shape wins, each on its own, `0` included. No effect on the other shapes
 - `material?`, `isSensor?` — Not applied: set them on each shape
 
 **Kinematic body (`KinematicBodyOptions<"3d">`):**

@@ -162,10 +162,18 @@ function build(
       linearDamping: Math.max(0, linearDamping),
       angularDamping: Math.max(0, angularDamping),
     };
-    writeAndBuild(ctx, handle, body, colliders);
+    // The record stops at the first convex: a stand-in of radius 0 would leave its mark on the
+    // CCD thickness of the body. The convex and the shapes after it are added late.
+    const hull = colliders.findIndex((collider) => collider?.shape.type === "convex");
+    const recorded = hull === -1 ? colliders.length : hull;
+    writeAndBuild(ctx, handle, body, colliders.slice(0, recorded));
     setBodyOwner(ctx, slot, handle);
     colliders.forEach((collider, id) => {
       const options = collider && optionsOf(id, collider, body);
+      if (id >= recorded) {
+        if (options) addColliderImpl(ctx, entityId, options);
+        return;
+      }
       if (options && primitive(options.shape)) {
         return void trackLocalCollider(ctx, slot, options, id);
       }

@@ -85,6 +85,8 @@
       "SphereColliderOptions",
       "StaticBodyHandle",
       "StaticBodyOptions",
+      "UseCompoundColliderOptions3D",
+      "UseCompoundShape3D",
       "UseJointHandle",
       "UseJointOpts",
       "UseOverlapHandle",

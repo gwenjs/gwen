@@ -121,7 +121,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 ## Colliders
 
-Une boîte, une sphère et une capsule vont sur l'unique corps de l'acteur, dans n'importe quel ordre avec le composable de corps, plusieurs formes sur un seul corps. Seule, une forme crée un corps statique au nœud de l'acteur. Les colliders convex, compound, mesh et heightfield demandent encore le corps d'abord. Avec un composable de corps, appelez-le avant chacun d'eux. Seul un acteur sans composable de corps peut les appeler après sa première boîte, sphère ou capsule. Leurs ids commencent à 65536 ; le `colliderId` d'une boîte, sphère ou capsule est son index dans l'acteur.
+Une boîte, une sphère, une capsule, un convex et un compound vont sur l'unique corps de l'acteur, dans n'importe quel ordre avec le composable de corps, plusieurs formes sur un seul corps. Seule, une forme crée un corps statique au nœud de l'acteur. Un compound est la forme courte de plusieurs appels de formes, dans l'ordre de sa liste ; une liste vide n'ajoute rien. Seuls les colliders mesh et heightfield demandent encore le corps d'abord. Avec un composable de corps, appelez-le avant chacun d'eux. Seul un acteur sans composable de corps peut les appeler après sa première boîte, sphère, capsule, son premier convex ou compound. Leurs ids commencent à 65536 ; le `colliderId` des autres formes est leur index dans l'acteur.
 
 Ajoutez des formes de collision avec des composables collider. Un acteur peut avoir plusieurs colliders :
 
@@ -147,7 +147,6 @@ const AsteroidActor = defineActor(AsteroidPrefab, () => {
   useDynamicBody({ mass: 5 })
   useConvexCollider({
     vertices: asteroidVertices,
-    offsetX: 0, offsetY: 0, offsetZ: 0
   })
 })
 
@@ -188,13 +187,15 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 Un `friction` ou `restitution` explicite remplace ce seul champ du preset `material`, `0` compris. L'autre champ garde la valeur du preset. `{ material: 'rubber', friction: 0 }` glisse comme la glace et rebondit encore comme le caoutchouc. Ces composables n'ont pas de `density` : la densité d'un preset ne leur est pas appliquée.
 
-**Convexe** accepte `isSensor`, `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Il n'a pas de décalage de position.
+`useConvexCollider` et chaque forme de `useCompoundCollider` prennent `sensor` (`isSensor` avant).
+
+**Convexe** accepte `sensor`, `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Il n'a ni décalage de position ni `oneWay`. Les sommets sont copiés à l'appel.
 
 **Heightfield** accepte `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Il n'a pas de `isSensor` ni de décalage de position.
 
 **Mesh** accepte `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Un `friction` ou `restitution` explicite remplace ce seul champ du preset `material`, `0` compris. La densité du preset n'est pas appliquée à un mesh.
 
-**Compound** accepte `layer` et `mask` avec le même sens, partagés par toutes les formes. Il n'a pas de `material`. Chaque forme de `shapes` a son propre décalage et son `isSensor`.
+**Compound** accepte `layer` et `mask` avec le même sens, partagés par toutes les formes. Il n'a pas de `material`. Chaque forme de `shapes` a son propre décalage, son `sensor`, sa `friction` et sa `restitution`. Sans `layer` ou `mask`, ceux du corps valent.
 
 **Collider de boîte :**
 - `w: number` — Largeur (X)
@@ -523,7 +524,7 @@ Le chemin doit être un littéral de chaîne dans l'appel, ou un identifiant li�
 - `initialLinearVelocity?: Partial<Vec3>` — Vélocité initiale
 - `initialAngularVelocity?: Partial<Vec3>` — Vélocité angulaire initiale
 - `quality?: QualityPreset` — `'low'`, `'medium'`, `'high'` ou `'esport'` (défaut : `'medium'`)
-- `layer?`, `mask?` — Valeur par défaut de la boîte, de la sphère et de la capsule de l'acteur ; la forme l'emporte, chacun seul, `0` compris. Aucune action sur les autres formes
+- `layer?`, `mask?` — Valeur par défaut de la boîte, de la sphère, de la capsule, du convex et du compound de l'acteur ; la forme l'emporte, chacun seul, `0` compris. Aucune action sur les autres formes
 - `material?`, `isSensor?` — Non appliqués : réglez-les sur chaque forme
 
 **Corps cinématique (`KinematicBodyOptions<"3d">`) :**

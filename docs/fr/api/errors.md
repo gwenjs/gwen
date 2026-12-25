@@ -630,7 +630,7 @@ Cause. Une longueur de positions ou d'indices n'est pas un multiple de 3. Fix. P
 
 ### PHYSICS3D:NO_RIGID_BODY {#physics3d-no-rigid-body}
 
-Cause. L'entité n'a pas encore de corps rigide. Fix. Appelez useDynamicBody ou useStaticBody d'abord.
+Cause. Aucun appel ne le lève : `useCompoundCollider` va sur le corps de l'acteur dans n'importe quel ordre. Fix. Rien à corriger : le service `addCompoundCollider` renvoie `null` sans corps.
 
 ### PHYSICS3D:MESH_REBUILD_FAILED {#physics3d-mesh-rebuild-failed}
 
