@@ -3,6 +3,8 @@ export { useDynamicBody } from "./use-dynamic-body";
 export { useBoxCollider } from "./use-box-collider";
 export { useSphereCollider } from "./use-sphere-collider";
 export { useCapsuleCollider } from "./use-capsule-collider";
+export { usePolygonCollider } from "./use-polygon-collider";
+export { usePolylineCollider } from "./use-polyline-collider";
 export type {
   BoxColliderOptions,
   SphereColliderOptions,

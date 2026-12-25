@@ -480,7 +480,7 @@ Cause. Le corps du slot n'a aucun collider avec cet id. Fix. Ajoutez-le avant l'
 
 ### PHYSICS2D:INVALID_BODY_RECORD {#physics2d-invalid-body-record}
 
-Cause. Un enregistrement d'un tampon de construction de corps a été refusé, et aucun corps du tampon n'a été construit. Le message donne l'index de l'enregistrement et la raison. Fix. Corrigez cet enregistrement, puis reconstruisez le tampon.
+Cause. Un enregistrement d'un tampon de construction de corps a été refusé, et aucun corps du tampon n'a été construit. Le message donne l'index de l'enregistrement et la raison. Fix. Corrigez cet enregistrement, puis reconstruisez le tampon. Pour les points d'un collider : un polygone demande 3 points ou plus, convexe et pas tous alignés, et une polyligne demande 2 points différents.
 
 ### PHYSICS2D:WASM_VARIANT_MISMATCH {#physics2d-wasm-variant-mismatch}
 

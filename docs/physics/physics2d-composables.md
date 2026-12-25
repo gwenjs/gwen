@@ -227,13 +227,15 @@ const GroundActor = defineActor(GroundPrefab, () => {
 
 ## Colliders
 
-`useBoxCollider`, `useSphereCollider` and `useCapsuleCollider` add their shape to the body of the actor. With `useDynamicBody` or `useKinematicBody` that body is dynamic or kinematic, with `useStaticBody` it is static. A dynamic body has no shape of its own. A one-way platform holds bodies on its upper side only, the side against gravity. A turned platform turns that side. The angle of the other body does not matter.
+`useBoxCollider`, `useSphereCollider`, `useCapsuleCollider`, `usePolygonCollider` and `usePolylineCollider` add their shape to the body of the actor. With `useDynamicBody` or `useKinematicBody` that body is dynamic or kinematic, with `useStaticBody` it is static. A dynamic body has no shape of its own. A one-way platform holds bodies on its upper side only, the side against gravity. A turned platform turns that side. The angle of the other body does not matter.
 
 | Composable | Shape |
 |---|---|
 | `useBoxCollider(opts)` | Axis-aligned rectangle. Great for characters, crates, platforms. |
 | `useCapsuleCollider(opts)` | Capsule (rounded rectangle). Ideal for smooth character collisions. |
 | `useSphereCollider(opts)` | Circle. Perfect for balls, explosions, round obstacles. |
+| `usePolygonCollider(opts)` | Convex polygon. For slopes and odd shapes. |
+| `usePolylineCollider(opts)` | Open line through points. For hills and other ground. |
 
 ```ts
 // Character with capsule collider
@@ -246,6 +248,17 @@ const BallActor = defineActor(BallPrefab, () => {
   useSphereCollider({ radius: 12, sensor: true })
 })
 ```
+
+### Polygon and polyline {#point-colliders}
+
+`usePolygonCollider` and `usePolylineCollider` take `points`, a list of `{ x, y }` in world units, relative to the actor. `offsetX` and `offsetY` move them. Their other options are those of `useSphereCollider` without `radius`.
+
+- A polygon has 3 points or more, in either direction, and closes by itself. It is convex: a concave one is refused, not repaired. Split it in several polygons.
+- A polyline is open and two-sided. It needs 2 different points. It has no mass: use it for the ground of a static or kinematic body.
+
+Bad points throw `PHYSICS2D:INVALID_BODY_RECORD` when the body is built, with the rule in the message.
+
+A body slides over the joints of a polyline. A one-way polyline works as a one-way box, and a capsule that jumps exactly through one of its joints can end on top.
 
 ### Collider Options
 
@@ -467,6 +480,8 @@ onUpdate(() => {
 | `useBoxCollider(opts)` | `BoxColliderHandle` | Adds a box to the body of the actor. |
 | `useCapsuleCollider(opts)` | `CapsuleColliderHandle` | Adds a capsule to the body of the actor. |
 | `useSphereCollider(opts)` | `SphereColliderHandle` | Adds a circle to the body of the actor. |
+| `usePolygonCollider(opts)` | `PolygonColliderHandle` | Adds a convex polygon to the body of the actor. |
+| `usePolylineCollider(opts)` | `PolylineColliderHandle` | Adds a polyline to the body of the actor. |
 | `defineLayers(def)` | `Record<string, number>` | Declares named collision layers with bitmask values. |
 
 ### Event Handlers

@@ -308,17 +308,81 @@ void sig;
 
 **Retourne :** `CapsuleColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`)
 
+### usePolygonCollider(options)
+
+**Signature :**
+```ts check
+import { usePolygonCollider } from "@gwenjs/physics2d";
+import type { PolygonColliderHandle, PolygonColliderOptions } from "@gwenjs/physics2d";
+
+const sig: (options: PolygonColliderOptions) => PolygonColliderHandle = usePolygonCollider;
+void sig;
+```
+
+**Description.** Ajoute un polygone convexe au corps de l'acteur. `points` est une liste de `{ x, y }` en unités monde, par rapport à l'acteur, et `offsetX` et `offsetY` les déplacent. Un polygone a 3 points ou plus, dans un sens comme dans l'autre, et se ferme tout seul. Il est convexe : un polygone concave est refusé, pas réparé. Découpez-le en plusieurs polygones. Les autres options sont celles de `useSphereCollider` sans `radius` : `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`. De mauvais points lèvent `PHYSICS2D:INVALID_BODY_RECORD` à la construction du corps, avec la règle dans le message.
+
+**Retourne :** `PolygonColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`)
+
+**Exemple :** une pente.
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { usePolygonCollider } from "@gwenjs/physics2d";
+
+export const SlopeActor = defineActor(definePrefab([]), () => {
+  usePolygonCollider({
+    points: [
+      { x: 0, y: 0 },
+      { x: 200, y: 0 },
+      { x: 200, y: 80 },
+    ],
+  });
+});
+```
+
+### usePolylineCollider(options)
+
+**Signature :**
+```ts check
+import { usePolylineCollider } from "@gwenjs/physics2d";
+import type { PolylineColliderHandle, PolylineColliderOptions } from "@gwenjs/physics2d";
+
+const sig: (options: PolylineColliderOptions) => PolylineColliderHandle = usePolylineCollider;
+void sig;
+```
+
+**Description.** Ajoute au corps de l'acteur une polyligne, les segments entre ses points. `points` est une liste de `{ x, y }` en unités monde, par rapport à l'acteur, et `offsetX` et `offsetY` les déplacent. Une polyligne demande 2 points différents. Elle est ouverte et a deux faces. Elle n'a pas de masse : elle sert de sol à un corps statique ou cinématique. Les autres options sont celles de `useSphereCollider` sans `radius`. De mauvais points lèvent `PHYSICS2D:INVALID_BODY_RECORD` à la construction du corps, avec la règle dans le message.
+
+Un corps glisse sur les jointures d'une polyligne. Une polyligne à sens unique marche comme une boîte à sens unique, et une capsule qui saute exactement à travers l'une de ses jointures peut finir dessus.
+
+**Retourne :** `PolylineColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`)
+
+**Exemple :** une colline.
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { usePolylineCollider } from "@gwenjs/physics2d";
+
+export const HillActor = defineActor(definePrefab([]), () => {
+  usePolylineCollider({
+    points: [
+      { x: -200, y: 0 },
+      { x: 0, y: 60 },
+      { x: 200, y: 0 },
+    ],
+  });
+});
+```
+
 ## Pose et possession {#pose-and-ownership}
 
 Un corps 2D et le transform de son acteur portent une seule pose. Le corps prend sa pose de départ dans le transform. Après le départ, un corps `dynamic` ou `kinematic` est le seul à écrire cette pose.
 
 ### Pose de départ {#start-pose}
 
-`useDynamicBody`, `useStaticBody`, `useKinematicBody`, `useBoxCollider`, `useSphereCollider` et `useCapsuleCollider` démarrent le corps à la pose monde du transform de l'acteur : position et rotation. La pose est lue au premier pas de physique, pas quand le composable s'exécute, donc un transform posé après la factory compte, `placeActor({ at })` par exemple. `getPosition` la renvoie avant ce pas. Un corps sur une entité enfant démarre à sa pose monde, calculée depuis ses parents. `disable()` puis `enable()` remet le corps à la pose du transform.
+`useDynamicBody`, `useStaticBody`, `useKinematicBody`, `useBoxCollider`, `useSphereCollider`, `useCapsuleCollider`, `usePolygonCollider` et `usePolylineCollider` démarrent le corps à la pose monde du transform de l'acteur : position et rotation. La pose est lue au premier pas de physique, pas quand le composable s'exécute, donc un transform posé après la factory compte, `placeActor({ at })` par exemple. `getPosition` la renvoie avant ce pas. Un corps sur une entité enfant démarre à sa pose monde, calculée depuis ses parents. `disable()` puis `enable()` remet le corps à la pose du transform.
 
 Une position explicite l'emporte. `useKinematicBody({ initialPosition })` démarre là, le transform suit le corps dès le premier pas, et `enable()` revient à cette position. `initialRotation` sans `initialPosition` est visé à la première frame après la création ou l'activation du corps, depuis la position que le corps a alors. `usePhysics2D().addRigidBody(entityId, type, x, y)` avec les deux coordonnées est explicite aussi. `addRigidBody(entityId, type)` prend la pose dans le transform. Un appel avec une seule coordonnée est une erreur de type.
 
-`offsetX` et `offsetY` des trois composables de collider déplacent le collider par rapport au corps, en unités monde. Ils ne déplacent pas le corps, qui démarre à la pose du transform. Pour migrer, ne passez plus la position de l'acteur en `offsetX` et `offsetY`, et placez l'acteur avec `placeActor({ at })`.
+`offsetX` et `offsetY` des composables de collider déplacent le collider par rapport au corps, en unités monde. Ils ne déplacent pas le corps, qui démarre à la pose du transform. Pour migrer, ne passez plus la position de l'acteur en `offsetX` et `offsetY`, et placez l'acteur avec `placeActor({ at })`.
 
 ### Possession {#ownership}
 

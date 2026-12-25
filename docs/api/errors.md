@@ -480,7 +480,7 @@ Cause. The body of the slot has no collider with that id. Fix. Add it before the
 
 ### PHYSICS2D:INVALID_BODY_RECORD {#physics2d-invalid-body-record}
 
-Cause. A record of a body build buffer was refused, and no body of the buffer was built. The message gives the index of the body record and the reason. Fix. Correct that record, then build the buffer again.
+Cause. A record of a body build buffer was refused, and no body of the buffer was built. The message gives the index of the body record and the reason. Fix. Correct that record, then build the buffer again. For the points of a collider: a polygon needs 3 points or more, convex and not all on one line, and a polyline needs 2 different points.
 
 ### PHYSICS2D:WASM_VARIANT_MISMATCH {#physics2d-wasm-variant-mismatch}
 
