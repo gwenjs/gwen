@@ -6,6 +6,7 @@
  * `@gwenjs/schema` with typed physics service keys and hooks.
  */
 
+import type { PhysicsDebug3D } from "@gwenjs/schema";
 import type { Physics3DPluginHooks } from "./types/events";
 import type { Physics3DAPI } from "./types/api";
 
@@ -25,6 +26,8 @@ export interface Physics3DProvides {
 declare module "@gwenjs/schema" {
   interface GwenProvides {
     physics3d: Physics3DProvides["physics3d"];
+    /** The colliders of the world. Dev builds only: `tryInject` gives `undefined` in production. */
+    "physics3d:debug": PhysicsDebug3D;
   }
 
   interface GwenFeatureRegistry {

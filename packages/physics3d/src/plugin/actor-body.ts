@@ -19,6 +19,7 @@ import type { MeshHook } from "./actor-mesh";
 import { applyWasmBodyOptions } from "./body-management";
 import * as at from "./body-record";
 import { addColliderImpl, trackLocalCollider } from "./collider-management";
+import { noteEnabled } from "./debug-shapes";
 import { entitySlot, setBodyOwner } from "./entity-owner";
 import { kindToU8, resolveColliderMaterial } from "./physics3d-utils";
 import { bodySeams, bvhKey, type PluginContext } from "./plugin-context";
@@ -308,6 +309,7 @@ function bodiesOf(physics: Physics3DAPI): Bodies {
       call("physics3d_set_collider_enabled", () =>
         bridge().physics3d_set_collider_enabled(slot, id, on),
       );
+      if (__GWEN_DEV__) noteEnabled(ctx, slot, id, on);
     },
     setMaterial(entityId, id, collider) {
       const { friction, restitution } = resolveColliderMaterial(collider);

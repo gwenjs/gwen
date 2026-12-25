@@ -432,6 +432,34 @@ A dev build of `@gwenjs/renderer-core` provides the [collider overlay](../advanc
 | `visible` | True while the overlay is shown. False before the start and without `physics2d:debug`. |
 | `toggle(visible?)` | Shows or hides it, or flips it with no argument. Before the start, it sets the start. |
 
+### 3D colliders
+
+A dev build of `@gwenjs/physics3d` provides the colliders of its world under `physics3d:debug`. A production build does not. Nothing draws them: the collider overlay shows 2D only.
+
+| `PhysicsDebug3D` | Meaning |
+| --- | --- |
+| `visible` | The `debug` option of the physics config. |
+| `colliders()` | A list of `DebugCollider3D`: the colliders in the world now. The read changes nothing. |
+
+| `DebugCollider3D` | Meaning |
+| --- | --- |
+| `shape` | A union on `kind`. See below. |
+| `x`, `y`, `z` | World position of the collider, in metres. The offset is applied and turned. |
+| `rotation` | World quaternion `{ x, y, z, w }`. It holds the `axis` of a capsule along X or Z. |
+| `state` | `static`, `dynamic`, `kinematic` or `asleep`: a dynamic body that sleeps. |
+| `sensor` | True for a sensor. |
+| `entityId` | The entity of the body. |
+| `colliderId` | Absent for a box of `bulkSpawnStaticBoxes`. |
+
+| `kind` | Other members |
+| --- | --- |
+| `box` | `hw`, `hh`, `hd`: half sizes. |
+| `sphere` | `radius`. |
+| `capsule` | `radius`, `halfHeight`, along local Y. |
+| `convex` | `points`: the local `{ x, y, z }` vertices as given. `addCollider` keeps your array: do not write in it. |
+
+Not listed yet: a `mesh` and a `heightfield` collider. Not listed either: what 2D does not list.
+
 ## Migration
 
 A plugin that imports `@gwenjs/core` moves its imports to `@gwenjs/schema` and the `#gwen/<x>` entries: see [Moving a Plugin Off the Core](/kit/leaving-core).

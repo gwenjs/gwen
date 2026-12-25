@@ -259,7 +259,13 @@ export type {
 
 // ─── Physics debug ───────────────────────────────────────────────────────────
 
-export type { ColliderOverlayService, DebugCollider2D, PhysicsDebug2D } from "./physics-debug";
+export type {
+  ColliderOverlayService,
+  DebugCollider2D,
+  DebugCollider3D,
+  PhysicsDebug2D,
+  PhysicsDebug3D,
+} from "./physics-debug";
 
 // ─── Scope ───────────────────────────────────────────────────────────────────
 
