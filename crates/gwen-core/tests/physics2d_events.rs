@@ -204,3 +204,38 @@ fn a_live_sensor_switch_starts_and_ends_one_pair_2d() -> Result<(), Physics2DErr
     assert_eq!(log, expected);
     Ok(())
 }
+
+/// One step's events as `[low entity, flags]`, sorted.
+fn flags_of_step(world: &mut PhysicsWorld) -> Result<Vec<[u32; 2]>, Physics2DError> {
+    world.step(1.0 / 60.0)?;
+    let len = world.collision_event_count() as usize;
+    // SAFETY: the pointer is this world's event buffer and its first `len` events are written.
+    let events = unsafe { std::slice::from_raw_parts(world.collision_events_ptr(), len) };
+    let mut rows: Vec<[u32; 2]> = events
+        .iter()
+        .map(|e| [e.entity_a.min(e.entity_b), u32::from(e.flags)])
+        .collect();
+    rows.sort_unstable();
+    Ok(rows)
+}
+
+#[test]
+fn a_sensor_pair_carries_bit_3_2d() -> Result<(), Physics2DError> {
+    let mut world = PhysicsWorld::new(0.0, 0.0);
+    let solid = ColliderOptions::default();
+    let sensor = ColliderOptions {
+        is_sensor: true,
+        ..solid
+    };
+    // Pair 1-2 has a sensor, pair 3-4 is solid.
+    add_box(&mut world, 1, 0.0, BodyType::Fixed, sensor)?;
+    add_box(&mut world, 2, 0.0, BodyType::Dynamic, solid)?;
+    add_box(&mut world, 3, 10.0, BodyType::Fixed, solid)?;
+    add_box(&mut world, 4, 10.0, BodyType::Dynamic, solid)?;
+    // Bit 0 is the start, bit 3 the sensor pair.
+    assert_eq!(flags_of_step(&mut world)?, [[1, 9], [3, 1]]);
+    world.teleport_body(2, 0.0, 100.0)?;
+    world.teleport_body(4, 10.0, 100.0)?;
+    assert_eq!(flags_of_step(&mut world)?, [[1, 8], [3, 0]]);
+    Ok(())
+}
