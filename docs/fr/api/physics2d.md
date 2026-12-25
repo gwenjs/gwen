@@ -437,6 +437,8 @@ void sig;
 
 **Description.** Enregistre un gestionnaire pour les événements de collision (quand deux colliders entrent en collision).
 
+`coalesceEvents` n'a aucun effet aujourd'hui : tous les événements sont donnés. Un corps très rapide qui traverse un capteur peut démarrer ou terminer la même paire plus d'une fois en un pas. `dedupeContactsByPair`, de `@gwenjs/physics2d/helpers/contact`, garde le premier événement de chaque sorte : `end, start, end` donne `end, start`. Ce helper 2D compare seulement les ids de collider : deux paires de corps avec les mêmes ids comptent pour une seule paire. Servez-vous-en pour réagir une fois par paire, jamais pour savoir si deux corps se touchent encore. Pour le savoir, lisez le dernier événement de cette paire dans la liste complète (`getCollisionEventsBatch().events`).
+
 **Paramètres:**
 | Paramètre | Type | Description |
 |---|---|---|

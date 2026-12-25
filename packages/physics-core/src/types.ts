@@ -190,6 +190,7 @@ export interface PhysicsConfigBase<D extends Dim> {
   maxEntities?: number;
   qualityPreset?: QualityPreset;
   debug?: boolean;
+  /** No effect today: every contact event is given. */
   coalesceEvents?: boolean;
   /** Layer name to bit index. At most 32 entries. Bits are integers in `0..31`. */
   layers?: Record<string, number>;

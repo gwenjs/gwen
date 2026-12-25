@@ -63,7 +63,7 @@ export default defineConfig({
 | `maxEntities` | `number` | `10_000` | Max physics entities |
 | `qualityPreset` | `'low' \| 'medium' \| 'high' \| 'esport'` | `'medium'` | Physics quality preset |
 | `eventMode` | `'pull' \| 'hybrid'` | `'pull'` | Collision event read mode |
-| `coalesceEvents` | `boolean` | `true` | Merge duplicate collision events |
+| `coalesceEvents` | `boolean` | `true` | No effect today: every event is given |
 | `ccdEnabled` | `boolean` | auto | Continuous collision detection (default: on at `'high'`/`'esport'`). A fast body already stops at static bodies; the option also stops it at kinematic and dynamic ones. The option of a body wins. Two fast dynamic bodies that both take the world option pass through each other, like two bodies with their own `ccdEnabled: true`. Fast: more than half its thickness in one step |
 | `layers` | `Record<string, number>` | `{}` | Collision layers (bit index 0–31) |
 | `debug` | `boolean` | `false` | Enable debug renderer |
@@ -297,6 +297,8 @@ The `contact` object has:
 - `started` — `true` when the contact started this frame
 
 The WASM collision record is `28` bytes: four `u32` fields, a flags byte padded to 4, and the normal as two `f32`. The contact a callback receives does not carry the normal yet. `started` is bit 0 of that flags byte.
+
+`coalesceEvents` has no effect today: every event is given. A very fast body that crosses a sensor can start or end the same pair more than once in one step. `dedupeContactsByPair`, from `@gwenjs/physics2d/helpers/contact`, keeps the first event of each kind: `end, start, end` gives `end, start`. This 2D helper compares collider ids only, so two pairs of bodies with the same ids count as one pair. Use it to react once per pair, never to know whether two bodies still touch. Only the last event of that pair in the full list (`getCollisionEventsBatch().events`) tells that.
 
 ### Sensor Events
 
