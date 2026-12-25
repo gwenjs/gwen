@@ -8,6 +8,7 @@ import { BODY_KIND_CODE } from "../types/index";
 import type { BodyKind, ColliderOptions, Physics2DAPI } from "../types/index";
 import * as at from "./body-record";
 import { warnSuspectCollider } from "./collider-management";
+import { addShape, enableShape, removeShape } from "./debug-shapes";
 import { setOwner } from "./entity-owner";
 import { callPhysicsExport } from "./wasm-errors";
 
@@ -75,6 +76,7 @@ function removeCollider({ st, surface }: BodySeam, slot: number, id: number): vo
   callPhysicsExport(st, "physics_remove_collider", () =>
     surface.exports.physics_remove_collider(slot, id),
   );
+  if (__GWEN_DEV__) removeShape(st, slot, id);
 }
 
 /** Writes the record in the build buffer, builds it and records the owner of the body. */
@@ -136,7 +138,10 @@ function build(
   }
   colliders.forEach((collider, id) => {
     if (collider === undefined) removeCollider(seam, slot, id);
-    else if (__GWEN_DEV__) warnSize(seam, collider);
+    else if (__GWEN_DEV__) {
+      warnSize(seam, collider);
+      addShape(st, slot, id, collider);
+    }
   });
 }
 
@@ -198,13 +203,17 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
           pb.physics_add_capsule_collider(handle, a, b, ...surfaceArgs, ...rest, oneWay),
         );
       }
-      if (__GWEN_DEV__) warnSize(seam, collider);
+      if (__GWEN_DEV__) {
+        warnSize(seam, collider);
+        addShape(st, entityIndex(entityId), id, collider);
+      }
     },
     remove: (entityId, id) => removeCollider(seam, entityIndex(entityId), id),
     setEnabled(entityId, id, on) {
       callPhysicsExport(st, "physics_set_collider_enabled", () =>
         surface.exports.physics_set_collider_enabled(entityIndex(entityId), id, on),
       );
+      if (__GWEN_DEV__) enableShape(st, entityIndex(entityId), id, on);
     },
     setMaterial(entityId, id, { friction = 0.5, restitution = 0 }) {
       const slot = entityIndex(entityId);

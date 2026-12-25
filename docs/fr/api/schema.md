@@ -397,6 +397,34 @@ Chaque compteur ne fait que croître. Comparez un compteur à la valeur lue la f
 | `name` | Nom du hook. |
 | `count` | Écouteurs enregistrés sur ce hook. |
 
+## Contrat de debug physique
+
+Un build de développement de `@gwenjs/physics2d` fournit les colliders de son monde sous `physics2d:debug`. Un build de production ne le fait pas : `engine.tryInject("physics2d:debug")` donne `undefined`.
+
+| `PhysicsDebug2D` | Sens |
+| --- | --- |
+| `visible` | L'option `debug` de la config physique. Un overlay démarre affiché quand elle est vraie. |
+| `colliders()` | Une liste de `DebugCollider2D` : les colliders présents dans le monde. La lecture ne change rien. |
+
+| `DebugCollider2D` | Sens |
+| --- | --- |
+| `shape` | Le contour, une union sur `kind`. Voir ci-dessous. |
+| `x`, `y`, `angle` | Pose monde du collider, en unités monde et en radians. L'offset est appliqué et tourné. |
+| `state` | `static`, `dynamic` ou `kinematic`. |
+| `sensor` | Vrai pour un capteur. |
+| `entityId` | Absent pour un chunk de tilemap. |
+| `colliderId` | Absent quand l'ajout n'en a pas donné. |
+
+| `kind` | Autres membres |
+| --- | --- |
+| `box` | `hw`, `hh` : demi-tailles. |
+| `circle` | `radius`. Une balle à sens unique est un cercle. |
+| `capsule` | `radius`, `halfHeight`, le long de l'axe Y local. |
+| `polygon` | `points` : `{ x, y }` locaux, fermé. |
+| `polyline` | `points` : `{ x, y }` locaux, ouvert. |
+
+Un collider n'est pas listé quand il est retiré ou a `enabled = false`, quand son corps est retiré ou désactivé, ou quand son entité est détruite, rendue à son pool ou dormante.
+
 ## Migration
 
 Un plugin qui importe `@gwenjs/core` déplace ses imports vers `@gwenjs/schema` et les entrées `#gwen/<x>` : voir [Sortir un plugin du core](/fr/kit/leaving-core).

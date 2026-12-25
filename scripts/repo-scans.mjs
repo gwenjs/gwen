@@ -80,7 +80,7 @@ export const SCANS = [
   ["packages/schema/tests/query-types-migration.test.ts", "docs/api/schema.md", "docs/fr/api/schema.md"],
   ["packages/schema/tests/removed-exports.test.ts", "packages/**"],
   ["packages/schema/tests/wasm-surface-source.test.ts", "packages/core/src/**"],
-  ["packages/vite/tests/dev-strip.test.ts", "packages/*/package.json", "packages/physics3d/src/**"],
+  ["packages/vite/tests/dev-strip.test.ts", "packages/*/package.json", "packages/physics2d/src/**", "packages/physics3d/src/**"],
   ["packages/vite/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/vite/tests/hot-path/hint.test.ts", "examples/**", "docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md", "docs/advanced/performance.md", "docs/fr/advanced/performance.md", "docs/api/vite.md", "docs/fr/api/vite.md"],
   ["packages/vite/tests/hot-path/hoist-allow-list-layout.test.ts", "architecture/baseline.json", "docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"],

@@ -7,6 +7,7 @@
  * `@gwenjs/schema` with the physics service key and the runtime hooks.
  */
 
+import type { PhysicsDebug2D } from "@gwenjs/schema";
 import type { Physics2DAPI, Physics2DPluginHooks } from "./types/index";
 
 /**
@@ -25,6 +26,8 @@ export interface Physics2DProvides {
 declare module "@gwenjs/schema" {
   interface GwenProvides {
     physics2d: Physics2DProvides["physics2d"];
+    /** The colliders of the world. Dev builds only: `tryInject` gives `undefined` in production. */
+    "physics2d:debug": PhysicsDebug2D;
   }
 
   /**

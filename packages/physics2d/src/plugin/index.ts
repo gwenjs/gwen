@@ -50,6 +50,7 @@ import { clearEngineContacts } from "../composables/on-contact";
 import { clearEngineSensors } from "../composables/on-sensor";
 import { PHYSICS2D_SURFACE, type Physics2DSurface, type Physics2DWasmBridge } from "./wasm-surface";
 import type { P2State } from "./plugin-context";
+import { debugShapes, declareDebugShapes, forgetShapes, takeDisabled } from "./debug-shapes";
 import { guard, resolveOwner, rotateOwners, steppedOwner } from "./entity-owner";
 import {
   addRigidBody,
@@ -348,6 +349,7 @@ function makeAdapter(
         );
         const pseudoId = createEntityId(pseudoEntityIndex, 0);
         st.tilemapHandleBySlot.set(pseudoEntityIndex, bodyHandle);
+        if (__GWEN_DEV__) forgetShapes(st, pseudoEntityIndex);
         if (!opts.debugNaive) {
           for (const [colliderIndex, collider] of chunk.colliders.entries())
             addPrefabCollider(api, pseudoId, collider, layerRegistry, colliderIndex, 0.5);
@@ -435,6 +437,8 @@ function makeAdapter(
     return owners.get(slot) === entityId && kinds.get(slot) === "kinematic";
   });
 
+  if (__GWEN_DEV__) engine.provide("physics2d:debug", debugShapes(st, cfg.debug));
+
   // Reused every frame. Assigning the fields does not allocate another object.
   const packedEvents: { view: DataView; count: number } = {
     view: new DataView(new ArrayBuffer(0)),
@@ -456,7 +460,7 @@ function makeAdapter(
         rotateOwners(st);
         st.ownerChangedSinceStep.clear();
         emitDisabledBodies(
-          stepBridge.physics_take_disabled_slots(),
+          __GWEN_DEV__ ? takeDisabled(st, stepBridge) : stepBridge.physics_take_disabled_slots(),
           st.ownerBySlot,
           st.currentEngine,
           "@gwenjs/physics2d",
@@ -527,13 +531,16 @@ function makeAdapter(
 
 /**
  * GWEN plugin providing 2D rigid-body physics via Rapier2D integrated in the core WASM.
+ * A dev build also provides `physics2d:debug`, the colliders of its world.
  *
  * @throws {GwenError} PHYSICS2D:WASM_VARIANT_MISMATCH
  */
-export const Physics2DPlugin = createPhysicsPlugin("@gwenjs/physics2d", "physics2d", makeAdapter, {
-  defaults: physics2dDefaults,
-  validate: checkPhysics2DConfig,
-});
+export const Physics2DPlugin = declareDebugShapes(
+  createPhysicsPlugin("@gwenjs/physics2d", "physics2d", makeAdapter, {
+    defaults: physics2dDefaults,
+    validate: checkPhysics2DConfig,
+  }),
+);
 
 export const Physics2D = Physics2DPlugin;
 export function physics2D(config: Physics2DConfig = {}) {

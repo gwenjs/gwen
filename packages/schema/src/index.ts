@@ -257,6 +257,10 @@ export type {
   GwenIntrospectionSystem,
 } from "./introspection";
 
+// ─── Physics debug ───────────────────────────────────────────────────────────
+
+export type { DebugCollider2D, PhysicsDebug2D } from "./physics-debug";
+
 // ─── Scope ───────────────────────────────────────────────────────────────────
 
 export type {
