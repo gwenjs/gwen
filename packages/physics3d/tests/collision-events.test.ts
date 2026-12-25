@@ -53,6 +53,8 @@ const mockBridge = fakeBridge(
   { extra: { getLinearMemory } },
 );
 
+import { readCollisionEvents, type InternalCollisionEvent } from "@gwenjs/physics-core";
+import * as staging from "../src/plugin/event-staging";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import { onContact } from "../src/composables/on-contact";
 import {
@@ -641,6 +643,82 @@ describe("Physics3D collision events — local mode", () => {
     } finally {
       mockEventCount = 0;
       mockMemoryBuffer = null;
+    }
+  });
+});
+
+function isPhysics3D(value: unknown): value is Physics3DAPI {
+  return typeof value === "object" && value !== null && "createBody" in value;
+}
+
+/** Two overlapping local bodies, one frame, then the end of their pair and one more frame. */
+function localPair(sensors: readonly boolean[], end: "apart" | "body" | "collider"): void {
+  mockBridge.useTable(fakeTable({}, { absent: ["physics3d_add_body"] }), 1);
+  const { engine, services, hookMap } = makeEngine();
+  setActiveEngine(engine);
+  Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 } }).setup(engine);
+  const service = services.get("physics3d");
+  if (!isPhysics3D(service)) throw new Error("no physics3d service");
+  const ids = [createEntityId(1, 0), createEntityId(2, 0)];
+  ids.forEach((id, side) => {
+    service.createBody(id, { initialPosition: { x: side * 0.5, y: 0, z: 0 } });
+    const shape = { type: "box" as const, halfX: 1, halfY: 1, halfZ: 1 };
+    service.addCollider(id, { shape, isSensor: sensors[side] === true, colliderId: 0 });
+  });
+  runFrame(hookMap, 1 / 60);
+  // The sensor, or the first body of a solid pair.
+  const gone = createEntityId(sensors[1] === true ? 2 : 1, 0);
+  if (end === "apart") service.setBodyState(gone, { position: { x: 50 } });
+  else if (end === "body") service.removeBody(gone);
+  else service.removeCollider(gone, 0);
+  runFrame(hookMap, 1 / 60);
+}
+
+describe("Physics3D local sensor pairs", () => {
+  it("a local sensor pair carries bit 3", () => {
+    const encode = staging.encodeLocalEvents;
+    // `[started, sensor, aRemoved, bRemoved]` of each record of the frames the plugin encodes.
+    const rows: unknown[][] = [];
+    // Passes through, then reads the frame at once: the plugin reuses its buffer.
+    const spy = vi.spyOn(staging, "encodeLocalEvents").mockImplementation((staged, events) => {
+      encode(staged, events);
+      const pool = events.map((): InternalCollisionEvent => {
+        return { slotA: 0, slotB: 0, started: false };
+      });
+      readCollisionEvents(staged.view, staged.count, pool, {
+        stride: 32,
+        idWidth: 4,
+        flagsAt: 8,
+      });
+      for (const event of pool) {
+        const sensor = "sensor" in event ? event.sensor : "absent";
+        rows.push([event.started, sensor, !!event.aRemoved, !!event.bRemoved]);
+      }
+    });
+    try {
+      const seen: Record<string, unknown[][]> = {};
+      const expected: Record<string, unknown[][]> = {};
+      // The sensor on side A, on side B, then two solids.
+      for (const [name, sensors] of [
+        ["sensor A", [true, false]],
+        ["sensor B", [false, true]],
+        ["solids", [false, false]],
+      ] as const) {
+        for (const end of ["apart", "body", "collider"] as const) {
+          rows.length = 0;
+          localPair(sensors, end);
+          seen[`${name}, ${end}`] = [...rows];
+          const bit = name === "solids" ? "absent" : true;
+          const removed = end === "body";
+          expected[`${name}, ${end}`] = [
+            [true, bit, false, false],
+            [false, bit, removed && name !== "sensor B", removed && name === "sensor B"],
+          ];
+        }
+      }
+      expect(seen).toEqual(expected);
+    } finally {
+      spy.mockRestore();
     }
   });
 });

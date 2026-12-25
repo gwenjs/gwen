@@ -192,3 +192,31 @@ fn a_live_sensor_switch_starts_and_ends_one_pair_3d() -> Result<(), Physics3DErr
     assert_eq!(log, expected);
     Ok(())
 }
+
+/// The `flags` of the events of `frames` steps, in order.
+fn flags_of_steps(world: &mut PhysicsWorld3D, frames: u32) -> Result<Vec<u32>, Physics3DError> {
+    let mut flags = Vec::new();
+    for _ in 0..frames {
+        world.step(1.0 / 60.0)?;
+        let len = world.get_collision_event_count() as usize;
+        let ptr = world.get_collision_events_ptr() as *const PhysicsCollisionEvent3D;
+        // SAFETY: the pointer is this world's event buffer and its first `len` events are written.
+        let events = unsafe { std::slice::from_raw_parts(ptr, len) };
+        flags.extend(events.iter().map(|e| e.flags));
+    }
+    Ok(flags)
+}
+
+#[test]
+fn a_sensor_pair_keeps_bit_3_3d() -> Result<(), Physics3DError> {
+    let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+    add_box(&mut world, 1, 0.0, FIXED, true, ALL)?;
+    add_box(&mut world, 2, 0.0, KINEMATIC, false, ALL)?;
+    // Bit 0 is the start, bit 3 the sensor pair. The state is `count | active << 32`.
+    assert_eq!(flags_of_steps(&mut world, 2)?, [9]);
+    assert_eq!(world.get_sensor_state(1, 0), 1 | (1 << 32));
+    move_to(&mut world, 2, 5.0);
+    assert_eq!(flags_of_steps(&mut world, 2)?, [8]);
+    assert_eq!(world.get_sensor_state(1, 0), 0);
+    Ok(())
+}

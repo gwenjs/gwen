@@ -265,4 +265,27 @@ describe("readCollisionEvents", () => {
     expect(capped.length).toBe(1);
     expect(capped[0]?.slotA).toBe(11);
   });
+
+  it("reads bit 3 as sensor in every layout", () => {
+    // Each layout, with the offset of its `flags`.
+    const layouts: readonly (readonly [CollisionEventLayout, number])[] = [
+      [LAYOUT_16, 8],
+      [LAYOUT_20, 16],
+      [{ stride: 20, idWidth: 4, flagsAt: 8 }, 8],
+      [{ stride: 28, idWidth: 4 }, 16],
+      [{ stride: 32, idWidth: 4, flagsAt: 8 }, 8],
+    ];
+    const seen = layouts.map(([layout, flagsAt]) => {
+      const view = buffer(layout.stride);
+      const pool = [blank()];
+      // One pool entry, read again: a start and an end with bit 3, each then without it.
+      return [9, 1, 8, 0].map((flags) => {
+        view.setUint8(flagsAt, flags);
+        api.readCollisionEvents(view, 1, pool, layout);
+        const event = pool[0] ?? {};
+        return "sensor" in event ? [event.sensor] : [];
+      });
+    });
+    expect(seen).toEqual(layouts.map(() => [[true], [], [true], []]));
+  });
 });
