@@ -77,7 +77,6 @@ impl Scene {
         (self.side * x * self.unit, self.up * y * self.unit)
     }
 
-    /// A body of `kind` with no collider, on a new entity: its slot and its handle.
     fn body(&mut self, kind: u8, x: f32, y: f32) -> Result<(u32, u32), Physics2DError> {
         let slot = self.engine.create_entity().map_err(Physics2DError::Core)?;
         let slot = slot.index();
@@ -89,7 +88,6 @@ impl Scene {
         Ok((slot, handle))
     }
 
-    /// A kinematic body with no collider, placed and turned by its node: its slot and handle.
     fn noded(&mut self, x: f32, y: f32, turn: f32) -> Result<(u32, u32), Physics2DError> {
         let slot = self.engine.create_entity().map_err(Physics2DError::Core)?;
         let slot = slot.index();
@@ -140,7 +138,6 @@ impl Scene {
         self.block((-10.0, 10.0), (-1.0, 0.0))
     }
 
-    /// A fixed ramp whose top leaves `(x, 0)` towards the front, at `degrees` up or down.
     fn ramp(&mut self, x: f32, degrees: f32) -> Result<u32, Physics2DError> {
         let (sin, cos) = degrees.to_radians().sin_cos();
         let centre = (x + 3.0 * cos + 0.5 * sin, 3.0 * sin - 0.5 * cos);
@@ -254,7 +251,6 @@ fn mirrored(
     Ok(first)
 }
 
-/// The end of a walk from the floor towards a step `top` high that starts at x = 1.
 fn at_step(
     shape: Shape,
     top: f32,
@@ -285,8 +281,14 @@ fn at_step(
 fn step_climb() -> Fallible {
     let nothing = |_: &mut Scene| Ok(());
     for shape in shapes() {
-        for walk in [(0.004, 0.0), (0.04, -0.2), (0.15, 0.0), (0.15, -0.2)] {
-            let end = at_step(shape, 0.4, walk, 300, nothing)?;
+        for walk in [
+            (0.002, -0.02),
+            (0.004, 0.0),
+            (0.04, -0.2),
+            (0.15, 0.0),
+            (0.15, -0.2),
+        ] {
+            let end = at_step(shape, 0.4, walk, 600, nothing)?;
             let climbed = end[0] > 1.45 && (end[1] - 0.91).abs() < 0.02 && end[2] == 1.0;
             assert_eq!(climbed, true, "{shape:?} {walk:?}: {end:?}");
         }
@@ -349,9 +351,8 @@ fn step_climb() -> Fallible {
                 trace.extend(scene.play(hero, -0.045, -0.05, 250)?.split_off(1));
                 Ok(trace)
             })?;
-            let up = (end[0] - 2.31).abs() < 0.02 && end[1] == 1.0;
-            let down = (end[2] - REST).abs() < 0.02 && end[3] == 1.0;
-            assert_eq!(up && down, true, "{shape:?} {tread}: {end:?}");
+            let there = close(&end, &[2.31, 1.0, REST, 1.0]);
+            assert_eq!(there, true, "{shape:?} {tread}: {end:?}");
         }
         // A jump lands on a ledge higher than a step, and a walk off it ends in a fall.
         let trip = mirrored(|scene| {
@@ -359,13 +360,12 @@ fn step_climb() -> Fallible {
             scene.block((1.0, 3.0), (-1.0, 1.2))?;
             let hero = scene.hero(shape, 0.0, REST)?;
             scene.play(hero, 0.05, 0.1, 15)?;
-            let mut trace = scene.play(hero, 0.05, -0.05, 30)?;
-            trace.extend(scene.play(hero, 0.05, -0.05, 60)?);
+            let mut trace = scene.play(hero, 0.05, -0.05, 30)?.split_off(1);
+            trace.extend(scene.play(hero, 0.05, -0.05, 60)?.split_off(1));
             Ok(trace)
         })?;
-        let on = (trip[1] - 1.71).abs() < 0.02 && trip[2] == 1.0;
-        let off = (trip[4] - REST).abs() < 0.02 && trip[5] == 1.0;
-        assert_eq!(on && off, true, "{shape:?}: {trip:?}");
+        let there = close(&trip, &[1.71, 1.0, REST, 1.0]);
+        assert_eq!(there, true, "{shape:?}: {trip:?}");
     }
     Ok(())
 }
@@ -504,7 +504,6 @@ fn ground_answer() -> Fallible {
         Ok(answer(&scene.walk(hero, 0.0, -0.02)?, NONE))
     })?;
     assert_eq!(close(&chunk, &flat), true, "chunk: {chunk:?}");
-    // In the air, in a jump, by a wall in the air.
     for (at, dx, dy) in [
         ((0.0, 3.0), 0.0, -0.02),
         ((0.0, REST), 0.0, 0.2),
@@ -523,7 +522,6 @@ fn ground_answer() -> Fallible {
     // Beside a ledge corner, any floor under it: it falls at its speed, down to the floor.
     let floors = [None, Some(-0.6), Some(-0.45)];
     for (shape, floor) in shapes().flat_map(|shape| floors.map(|floor| (shape, floor))) {
-        // The side of the box clears the corner by the gap; a round bottom still reaches it.
         let beside: &[f32] = match shape {
             Shape::Box => &[-0.32],
             _ => &[-0.305, -0.295, -0.28],
@@ -550,7 +548,15 @@ fn ground_answer() -> Fallible {
             assert_eq!(free && end, true, "{shape:?} {x} {floor:?}: {fall:?}");
         }
     }
-    // With no gravity, up is +Y.
+    // A corner more than a step above the feet holds no hero.
+    let low = mirrored(|scene| {
+        scene.step = 0.05;
+        scene.block((-3.0, 0.0), (-1.0, 0.0))?;
+        let hero = scene.hero(Shape::Capsule, 0.25, 0.39)?;
+        scene.was[hero as usize] = 1.0;
+        scene.play(hero, 0.0, -0.05, 9)
+    })?;
+    assert_eq!(low[2], 0.0, "{low:?}");
     let mut still = Scene::new(1.0, 1.0, 1.0, 0.0)?;
     let floor = still.floor()?;
     let hero = still.hero(Shape::Box, 0.0, REST)?;
@@ -587,7 +593,6 @@ fn rest_no_slide() -> Fallible {
 
 type Then = fn(&mut Scene, u32) -> Fallible;
 
-/// Where a box hero ends after `frames` moves towards a wall from x = 1 to `1 + thick`.
 fn at_wall(
     thick: f32,
     (dx, dy): (f32, f32),
@@ -637,7 +642,6 @@ fn solid_only() -> Fallible {
         scene.play(hero, 0.5, 1.0, 1)
     })?;
     assert_eq!(close(&ceiling, &[0.5, 1.49, 0.0]), true, "{ceiling:?}");
-    // A hero turned by a quarter is 1 wide.
     let turned = mirrored(|scene| {
         scene.block((1.0, 1.2), (0.0, 3.0))?;
         let (hero, handle) = scene.body(2, 0.0, 1.0)?;
@@ -701,7 +705,6 @@ fn polyline(scene: &mut Scene, joints: &[f32]) -> Fallible {
 
 #[test]
 fn never_stuck() -> Fallible {
-    // In a wall, a little or deep: it pushes in, walks away free, never farther than its size.
     for (shape, x) in shapes().flat_map(|shape| [0.85, 1.2, 1.9].map(|x| (shape, x))) {
         let out = mirrored(|scene| {
             scene.floor()?;
@@ -814,7 +817,6 @@ fn refused_move() -> Fallible {
 
 #[test]
 fn before_first_step() -> Fallible {
-    // Placed by the call, or by its node: the move starts where the body reads.
     for from_node in [false, true] {
         let end = mirrored(|scene| {
             let (slot, handle) = if from_node {
@@ -826,7 +828,6 @@ fn before_first_step() -> Fallible {
             let start = scene.place(slot)?;
             let by = scene.walk(slot, 0.5, 0.25)?.by;
             let then = scene.place(slot)?;
-            // A teleport of the same frame: the move starts from the new place.
             let (x, y) = scene.at(5.0, 1.0);
             scene.engine.physics_teleport_body(slot, x, y)?;
             scene.walk(slot, 0.5, 0.25)?;
@@ -845,7 +846,6 @@ fn before_first_step() -> Fallible {
         scene.play(slot, 2.0, 0.0, 1)
     })?;
     assert_eq!(close(&turned, &[0.49, 1.0, 0.0]), true, "{turned:?}");
-    // A teleport before the first step too.
     let pending = mirrored(|scene| {
         let (slot, handle) = scene.body(2, 2.0, 3.0)?;
         scene.dress(handle, Shape::Box, (EVERY, EVERY))?;
