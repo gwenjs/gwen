@@ -150,6 +150,8 @@ export function useActorMesh3D(physics: Physics3DAPI, options: ActorMeshOptions)
   const unhookStop = useEngine("useActorMesh3D").hooks.hook("engine:stop", () => {
     heldAtStop = inWorld();
   });
+  // Before the add, which can throw: a factory that throws runs the hooks registered until then.
+  onDestroy(unhookStop);
 
   const hook = meshHook({
     get url() {
@@ -186,7 +188,6 @@ export function useActorMesh3D(physics: Physics3DAPI, options: ActorMeshOptions)
   const base = record.add({ ...surface, shape, isSensor, mesh });
 
   onDestroy(() => {
-    unhookStop();
     gone = true;
     load = undefined;
     if (closed) return;
