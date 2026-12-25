@@ -50,6 +50,18 @@ describe("the rules of a 3D actor body", () => {
       true,
     ]);
 
+    // A declared shape leaves the live body: no rebuild follows.
+    const live = await openActorWorld();
+    const shapes: ReturnType<typeof useShape>[] = [];
+    const car = await live.spawn(() => {
+      shapes.push(useShape(box()), useShape(box(4)), useShape(box(8)));
+    });
+    shapes[0]?.remove();
+    const answered = live.physics.removeCollider(car, 1);
+    const dropped = [0, 4, 8].map((x) => live.ball(x));
+    await live.advance(90);
+    expect([answered, live.rests(dropped)]).toEqual([true, [false, false, true]]);
+
     // Without a body again: the next shape builds one, with that shape alone.
     const falling = await openActorWorld();
     const rebuilt = await falling.spawn(() => {
