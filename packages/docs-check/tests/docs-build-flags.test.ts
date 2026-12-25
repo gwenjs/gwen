@@ -144,11 +144,29 @@ describe("build flags page", () => {
     }
   });
 
-  it("actorPlace3d row is not quoted", () => {
-    const cost = (file: string, heading: string): string | undefined =>
-      flagRows(textOf(file), heading).find((cells) => cells[0] === "`actorPlace3d`")?.[2];
-    expect(cost(PAGE, "## Flag table")).toBe("not quoted");
-    expect(cost("docs/fr/advanced/build-flags.md", "## Table des flags")).toBe("non chiffré");
+  it("actorPlace3d cost row", () => {
+    const pages = [
+      {
+        file: PAGE,
+        heading: "## Flag table",
+        cost: "+559 gzip (a game that uses the form)",
+        measured:
+          "The row `actorPlace3d` is measured on the `hello-3d` example with its one actor written with no prefab: the build with `features: { actorPlace3d: true }` minus the default build.",
+      },
+      {
+        file: "docs/fr/advanced/build-flags.md",
+        heading: "## Table des flags",
+        cost: "+559 gzip (un jeu qui utilise cette forme)",
+        measured:
+          "La ligne `actorPlace3d` est mesurée sur l'exemple `hello-3d` avec son seul acteur écrit sans prefab : le build avec `features: { actorPlace3d: true }` moins le build par défaut.",
+      },
+    ];
+    for (const { file, heading, cost, measured } of pages) {
+      const page = textOf(file);
+      const row = flagRows(page, heading).find((cells) => cells[0] === "`actorPlace3d`");
+      expect([file, row?.[2]]).toEqual([file, cost]);
+      expect([file, page.includes(measured)]).toEqual([file, true]);
+    }
   });
 
   it("the scene sub-flag rows quote bytes measured on scene-lean", () => {

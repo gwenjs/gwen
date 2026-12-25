@@ -119,6 +119,27 @@ async function actorForms(flag: boolean | undefined): Promise<Record<string, unk
   };
 }
 
+/** The nodes an actor with no prefab gets from `at: [1, 2, 3]`, with `__GWEN_ACTOR_PLACE_3D__` set to `flag`. */
+async function barePlaceNodes(flag: boolean | undefined): Promise<Record<string, unknown>> {
+  vi.unstubAllGlobals();
+  if (flag !== undefined) vi.stubGlobal("__GWEN_ACTOR_PLACE_3D__", flag);
+  vi.resetModules();
+  const node = await import("../src/node.js");
+  const actor = await import("../src/actor/index.js");
+  const Unit = actor.defineActor("features-off-place", () => {});
+  const engine = await node.createEngine({ maxEntities: 16 });
+  engines.push(engine);
+  await engine.startExternal();
+  await engine.use(Unit.plugin);
+  const id = engine.run(() => actor.useActor(Unit).spawn({ at: [1, 2, 3] }));
+  const wasm = engine.tryInject("wasm:bridge")?.engine();
+  const { entityIndex } = await import("../src/types/entity.js");
+  return {
+    node2: wasm?.has_entity_transform?.(entityIndex(id)),
+    node3: wasm?.transform3d_has?.(entityIndex(id)),
+  };
+}
+
 describe("a use of a feature whose flag is off", () => {
   it("holdSimulation throws CORE:FEATURE_DISABLED with the flag off and holds nothing", async () => {
     const engine = await engineWithoutHold();
@@ -181,6 +202,19 @@ describe("a use of a feature whose flag is off", () => {
       off: { prefab: "alive", factory: refused, named: refused },
       on: works,
       unset: works,
+    });
+  });
+
+  it("actorPlace3d off and on", async () => {
+    const off = await barePlaceNodes(false);
+    const on = await barePlaceNodes(true);
+    const unset = await barePlaceNodes(undefined);
+
+    const deep = { node2: false, node3: true };
+    expect({ off, on, unset }).toEqual({
+      off: { node2: true, node3: false },
+      on: deep,
+      unset: deep,
     });
   });
 });
