@@ -11,7 +11,8 @@ use rapier2d::parry::bounding_volume::BoundingVolume;
 /// The box `body` can reach in a step of `dt` seconds, or `None` when no point of it moves more
 /// than half its thickness. The box grows in every direction: a body can bounce inside the step.
 fn fast_reach(body: &RigidBody, colliders: &ColliderSet, gravity: Vector, dt: f32) -> Option<Aabb> {
-    if !body.is_enabled() || body.is_sleeping() {
+    // A body with no collider touches nothing: the box of no shape would cover the whole world.
+    if !body.is_enabled() || body.is_sleeping() || body.colliders().is_empty() {
         return None;
     }
     let from = body.position();
