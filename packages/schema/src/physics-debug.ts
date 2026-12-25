@@ -59,7 +59,10 @@ export interface PhysicsDebug2D {
 
 /** One collider of the 3D world, as it is at the read. */
 export interface DebugCollider3D {
-  /** In the collider frame: `hw`, `hh`, `hd` are half sizes and a capsule lies along Y. */
+  /**
+   * In the collider frame: `hw`, `hh`, `hd` are half sizes and a capsule lies along Y. A tool
+   * does not write in the arrays of a mesh or a heightfield.
+   */
   readonly shape:
     | { readonly kind: "box"; readonly hw: number; readonly hh: number; readonly hd: number }
     | { readonly kind: "sphere"; readonly radius: number }
@@ -72,6 +75,27 @@ export interface DebugCollider3D {
           readonly y: number;
           readonly z: number;
         }[];
+      }
+    | {
+        readonly kind: "mesh";
+        /** `[x0, y0, z0, x1, …]`, in metres. Empty for a baked mesh: none is held in JS. */
+        readonly vertices: Float32Array;
+        /** Three vertex numbers for each triangle. Empty for a baked mesh. */
+        readonly indices: Uint32Array;
+      }
+    | {
+        /**
+         * A grid of heights, centred on the position of the collider. `heights` is row-major, with
+         * rows along Z and cols along X: sample `[r * cols + c]` is at local
+         * `((c / (cols - 1) - 0.5) * scaleX, h * scaleY, (r / (rows - 1) - 0.5) * scaleZ)`.
+         */
+        readonly kind: "heightfield";
+        readonly rows: number;
+        readonly cols: number;
+        readonly heights: Float32Array;
+        readonly scaleX: number;
+        readonly scaleY: number;
+        readonly scaleZ: number;
       };
   /** World position of the collider, in metres: the offset is applied and turned. */
   readonly x: number;
@@ -92,7 +116,7 @@ export interface DebugCollider3D {
   readonly colliderId?: number;
 }
 
-/** The colliders of one 3D world. A mesh and a heightfield are not listed. */
+/** The colliders of one 3D world. */
 export interface PhysicsDebug3D {
   /** The `debug` option of the physics config. */
   readonly visible: boolean;

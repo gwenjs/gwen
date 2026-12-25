@@ -1,6 +1,7 @@
 /**
  * Dev only: `physics3d:debug`. Every use sits under `__GWEN_DEV__`. The shapes and their options
- * come from `ctx.localColliders`: noted here is only what that record lacks.
+ * come from `ctx.localColliders`: noted here is only what that record lacks, or holds in a form
+ * that is not the world's (a mesh, a heightfield).
  */
 import { uncheckedAt } from "@gwenjs/kit";
 import { quatMultiply, quatRotateVec3, type Quat } from "@gwenjs/math";
@@ -15,6 +16,13 @@ import type { PluginContext } from "./plugin-context";
 const off = new WeakSet<Physics3DColliderOptions | Physics3DBodyHandle>();
 /** The box of a body of `bulkSpawnStaticBoxes`: the WASM backend keeps no record of it. */
 const bulk = new WeakMap<Physics3DBodyHandle, Physics3DColliderOptions>();
+/** Where a collider sits on its body, and whether it is a sensor. */
+type Placement = Pick<Physics3DColliderOptions, "offsetX" | "offsetY" | "offsetZ" | "isSensor">;
+/** What the world got at the last accepted add, load or rebuild of a mesh or a heightfield. */
+const held = new WeakMap<
+  Physics3DColliderOptions,
+  Placement & { readonly shape: DebugCollider3D["shape"] }
+>();
 
 /** The turns that take +Y, the axis of a capsule, onto X and onto Z. */
 const ALONG_X: Quat = { x: 0, y: 0, z: -Math.SQRT1_2, w: Math.SQRT1_2 };
@@ -27,6 +35,39 @@ export function noteBulkBox(body: Physics3DBodyHandle, halves: Float32Array, ind
   const halfY = uncheckedAt(halves, first + 1);
   const halfZ = uncheckedAt(halves, first + 2);
   bulk.set(body, { shape: { type: "box", halfX, halfY, halfZ } });
+}
+
+function hold(
+  record: Physics3DColliderOptions,
+  shape: DebugCollider3D["shape"],
+  { offsetX, offsetY, offsetZ, isSensor }: Placement,
+): void {
+  // The world adds it enabled, over a disabled one too.
+  off.delete(record);
+  // The tag is in a production bundle only if a call of a note is not under `__GWEN_DEV__`.
+  const note = { [Symbol.toStringTag]: "physics3d-debug-geometry", shape };
+  held.set(record, { ...note, offsetX, offsetY, offsetZ, isSensor });
+}
+
+/** Copied: the arrays are the caller's, or go to the worker. Empty for a baked mesh. */
+export function noteMesh(
+  record: Physics3DColliderOptions,
+  vertices: Float32Array,
+  indices: Uint32Array,
+  placement: Placement = record,
+): void {
+  const arrays = { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
+  hold(record, { kind: "mesh", ...arrays }, placement);
+}
+
+/** No placement: the world reads neither an offset nor `isSensor` for a heightfield. */
+export function noteHeightfield(
+  record: Physics3DColliderOptions,
+  field: Extract<Physics3DColliderShape, { type: "heightfield" }>,
+): void {
+  const { rows, cols, scaleX = 1, scaleY = 1, scaleZ = 1 } = field;
+  const heights = new Float32Array(field.heights);
+  hold(record, { kind: "heightfield", rows, cols, heights, scaleX, scaleY, scaleZ }, {});
 }
 
 export function noteEnabled(ctx: PluginContext, slot: number, id: number, enabled: boolean): void {
@@ -44,7 +85,7 @@ export function noteDisabled(ctx: PluginContext, pairs: Uint32Array): void {
   }
 }
 
-/** `undefined` for a shape that is not listed: a mesh or a heightfield. */
+/** `undefined` for a mesh or a heightfield: its note holds it, once the world has it. */
 function shapeOf(shape: Physics3DColliderShape): DebugCollider3D["shape"] | undefined {
   if (shape.type === "box") {
     return { kind: "box", hw: shape.halfX, hh: shape.halfY, hd: shape.halfZ };
@@ -81,9 +122,12 @@ function colliders(ctx: PluginContext): DebugCollider3D[] {
     const box = bulk.get(body);
     const records = ctx.localColliders.get(slot) ?? [];
     for (const record of box === undefined ? records : [box, ...records]) {
-      const shape = off.has(record) ? undefined : shapeOf(record.shape);
+      // A note wins: a rebuild can put a mesh under the id of another shape.
+      const note = held.get(record);
+      const shape = off.has(record) ? undefined : (note?.shape ?? shapeOf(record.shape));
       if (shape === undefined) continue;
-      const { offsetX = 0, offsetY = 0, offsetZ = 0, isSensor = false, colliderId } = record;
+      const { offsetX = 0, offsetY = 0, offsetZ = 0, isSensor = false } = note ?? record;
+      const { colliderId } = record;
       const offset = quatRotateVec3(rotation, { x: offsetX, y: offsetY, z: offsetZ });
       const axis = shape.kind === "capsule" && "axis" in record ? record.axis : undefined;
       const along = axis === "x" ? ALONG_X : axis === "z" ? ALONG_Z : undefined;
