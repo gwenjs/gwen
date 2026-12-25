@@ -9,11 +9,11 @@ description: How GWEN rewrites your source at build time, which calls it recogni
 
 ## How it works
 
-- **One parse per module.** The `gwen:transform-pipeline` plugin parses each script module once (`packages/vite/src/pipeline/transform-pipeline.ts:182`). Every unit reads that same program.
-- **Pure units.** A unit reads the program and returns a list of edits. It never writes the file and never parses again (`packages/vite/src/pipeline/transform-pipeline.ts:209-212`).
-- **Edits applied together.** The pipeline collects the edits of every unit, then applies them in one step (`packages/vite/src/pipeline/transform-pipeline.ts:213`). Two edits on the same range raise `VITE:TRANSFORM_EDIT_CONFLICT`.
-- **Runs first.** The plugin uses `enforce: "pre"` (`packages/vite/src/pipeline/transform-pipeline.ts:169`), so units see your source before other plugins.
-- **Serve equals build.** The `transform` hook runs the same units in `vite dev` and `vite build`. Only the emitted asset files differ: they exist in a build (`packages/vite/src/pipeline/transform-pipeline.ts:195`).
+- **One parse per module.** The `gwen:transform-pipeline` plugin parses each script module once (`packages/vite/src/pipeline/transform-pipeline.ts:290`). Every unit reads that same program.
+- **Pure units.** A unit reads the program and returns a list of edits. It never writes the file and never parses again (`packages/vite/src/pipeline/transform-pipeline.ts:331-339`).
+- **Edits applied together.** The pipeline collects the edits of every unit, then applies them in one step (`packages/vite/src/pipeline/transform-pipeline.ts:392`). Two edits on the same range raise `VITE:TRANSFORM_EDIT_CONFLICT`.
+- **Runs first.** The plugin uses `enforce: "pre"` (`packages/vite/src/pipeline/transform-pipeline.ts:272`), so units see your source before other plugins.
+- **Serve equals build.** The `transform` hook runs the same units in `vite dev` and `vite build`. Only the emitted asset files differ: they exist in a build (`packages/vite/src/pipeline/transform-pipeline.ts:303-307`).
 - **No skipped module.** A module that cannot be parsed fails the build with `VITE:TRANSFORM_PARSE_FAILED` (`packages/vite/src/pipeline/parse.ts:69`).
 
 ## Units
@@ -22,7 +22,7 @@ description: How GWEN rewrites your source at build time, which calls it recogni
 
 | Unit | What it does |
 |---|---|
-| `gwen:async-context` | Wraps each `await`, `for await` and `await using` inside an async `onEnter`, `onExit`, `onPreload` or `withAsyncContext` handler. |
+| `gwen:async-context` | Wraps each `await`, `for await` and `await using` inside an async `onEnter`, `onExit`, `onPreload` or `withAsyncContext` handler. The typed `self.onEnter` of a scene factory counts as `onEnter`. |
 | `gwen:system-name` | Inserts the variable name into `const Name = defineSystem(setup)`. |
 | `gwen:actor-name` | Inserts the variable name into a `defineActor` declaration. |
 | `gwen:prefab-name` | Gives `const Bullet = definePrefab(list)` the option `name: "Bullet"`. A `name` you wrote and options that are not an object literal are left as is. `prefab.disableNameInjection` of `gwenVitePlugin()` turns it off. |
@@ -144,7 +144,7 @@ A unit never matches a call by its text. It resolves the callee through the impo
 | Member of another object | `utils.defineSystem(...)` where `utils` is not a namespace import | No |
 | Another package | `import { defineSystem } from 'some-lib'` | No |
 
-The rules live in `packages/vite/src/pipeline/resolve-callee.ts`: a namespace member needs a namespace import (`:113-115`), a local declaration wins over the import (`:123`), and an auto-import applies only to a name with no declaration (`:122`). A source outside `CANONICAL` never matches (`packages/vite/src/pipeline/canonical.ts:81-88`). The pipeline follows project barrels before units run (`packages/vite/src/pipeline/transform-pipeline.ts:187`). The scanners do not (see below).
+The rules live in `packages/vite/src/pipeline/resolve-callee.ts`: a namespace member needs a namespace import (`:188-195`), a local declaration wins over the import (`:211`), and an auto-import applies only to a name with no declaration (`:210`). A source outside `CANONICAL` never matches (`packages/vite/src/pipeline/canonical.ts:81-88`). The pipeline follows project barrels before units run (`packages/vite/src/pipeline/transform-pipeline.ts:295`). The scanners do not (see below).
 
 ## Per-frame lookups {#per-frame-lookups}
 
@@ -173,7 +173,7 @@ export const Audio = defineSystem("Audio", () => {
 });
 ```
 
-Each transform of a module logs its own lookup warnings (`packages/vite/src/pipeline/transform-pipeline.ts:335`), so a re-transform in `vite dev` logs them again.
+Each transform of a module logs its own lookup warnings (`packages/vite/src/pipeline/transform-pipeline.ts:386-390`), so a re-transform in `vite dev` logs them again.
 
 ## Opting out {#opting-out}
 
@@ -194,7 +194,7 @@ export const Audio = defineSystem("Audio", () => {
 });
 ```
 
-The other units do not read the directive: `gwen:async-context` wraps `await`, the name units insert names and `gwen:variant-guard` protects the build, so they are not optimisations. Kit source transforms do not see it: only the internal pipeline context has `isOptedOut` (`packages/vite/src/pipeline/types.ts:86`).
+The other units do not read the directive: `gwen:async-context` wraps `await`, the name units insert names and `gwen:variant-guard` protects the build, so they are not optimisations. Kit source transforms do not see it: only the internal pipeline context has `isOptedOut` (`packages/vite/src/pipeline/types.ts:99`).
 
 ## Errors
 
@@ -204,7 +204,7 @@ The pipeline raises or logs these codes. Each page entry gives the cause and the
 |---|---|
 | [`VITE:TRANSFORM_PARSE_FAILED`](/api/errors#vite-transform-parse-failed) | A module has a syntax error. The message starts with `<file>:<line>:<column>`. |
 | [`VITE:TRANSFORM_EDIT_CONFLICT`](/api/errors#vite-transform-edit-conflict) | Two units edit overlapping ranges in one module. |
-| [`VITE:TRANSFORM_UNSUPPORTED`](/api/errors#vite-transform-unsupported) | `register()` is called after `buildStart`, or a unit meets a shape it cannot rewrite, such as a nested `await`. |
+| [`VITE:TRANSFORM_UNSUPPORTED`](/api/errors#vite-transform-unsupported) | `register()` is called after `buildStart`, or a unit meets a shape it cannot rewrite, such as a `useActor(Y)` whose `Y` is not at module scope. |
 | [`VITE:VARIANT_REQUIRED`](/api/errors#vite-variant-required) | A module value-imports a package whose `./module` declares a core build that the resolved build or `modules` does not allow. |
 | [`VITE:HOT_PATH_LOOKUP`](/api/errors#vite-hot-path-lookup) | A warning, not an error: a lookup runs inside a frame callback. The build goes on. |
 | [`VITE:CHUNK_LOOP_NOT_HOISTED`](/api/errors#vite-chunk-loop-not-hoisted) | A dev warning, once per loop: a row loop left as written reads `chunk.get()` on each row. |

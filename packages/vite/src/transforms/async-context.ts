@@ -1,8 +1,7 @@
 /**
  * `gwen:async-context` wraps the body, each `await`, `for await` and `await using` of an inline
- * async handler passed to `onEnter`, `onExit`, `onPreload`, or `withAsyncContext`.
- * The callee is the import binding from `ctx.resolveCallee`.
- * A nested `await` in an await argument raises `VITE:TRANSFORM_UNSUPPORTED`.
+ * async handler passed to `onEnter`, `onExit`, `onPreload`, `withAsyncContext` (imports, by
+ * `ctx.resolveCallee`) or the `onEnter` of a scene factory argument (`scene-self.ts`).
  */
 
 import type {
@@ -18,7 +17,7 @@ import type {
   VariableDeclarator,
 } from "oxc-parser";
 import { walk, type WalkerThisContextEnter } from "../oxc/index.js";
-import { ViteErrorCodes } from "../errors.generated.js";
+import { sceneSelf } from "./scene-self.js";
 import type { GwenSourceTransform, TransformContext, TransformEdit } from "../pipeline/types.js";
 
 const PREFIX = "__resume(await __wait(()=>";
@@ -33,9 +32,6 @@ const LEAVE = '{ [Symbol.asyncDispose ?? Symbol.for("Symbol.asyncDispose")]: __l
 const BOOTSTRAP = "@gwenjs/core/bootstrap";
 const HELPER_IMPORT = `import { asyncContext as __asyncContext } from "${BOOTSTRAP}";\n`;
 const EACH_IMPORT = `import { asyncEach as __each } from "${BOOTSTRAP}";\n`;
-
-const NESTED_WHAT = "Nested await inside an await argument.";
-const NESTED_HINT = "Assign the inner await to a const first.";
 
 function isAsyncCallee(call: CallExpression, ctx: TransformContext): boolean {
   const bound = ctx.resolveCallee(call);
@@ -73,7 +69,26 @@ function isCallOf(node: Node, name: string): boolean {
   return node.type === "CallExpression" && isNamed(node.callee, name);
 }
 
+/** Whether an `await` of the handler itself is under `node`: it cannot move in a thunk. */
+function holdsAwait(node: Node): boolean {
+  let found = false;
+  walk(node, {
+    enter(this: WalkerThisContextEnter, child) {
+      if (child.type === "AwaitExpression") found = true;
+      if (found || isFunctionOrClass(child)) this.skip();
+    },
+  });
+  return found;
+}
+
 function pushAwait(edits: TransformEdit[], node: AwaitExpression): void {
+  // The handler evaluates such an argument, then hands the value to `__wait`.
+  if (holdsAwait(node.argument)) {
+    const text = `__resume(await __wait(((it) => () => it)(`;
+    edits.push({ kind: "overwrite", start: node.start, end: node.argument.start, text });
+    edits.push({ kind: "insert", at: node.argument.end, text: `)${SUFFIX}` });
+    return;
+  }
   const objectLiteral = node.argument.type === "ObjectExpression";
   edits.push({
     kind: "overwrite",
@@ -174,15 +189,10 @@ interface Rewritten {
  * Edits at one offset keep the order they are pushed in: a loop or a block opens on `enter` and
  * closes on `leave`, so the texts of what it holds stay inside its own.
  */
-function collect(
-  handler: ArrowFunctionExpression | Function,
-  edits: TransformEdit[],
-  ctx: TransformContext,
-): Rewritten {
+function collect(handler: ArrowFunctionExpression | Function, edits: TransformEdit[]): Rewritten {
   const loops = new Set<Node>();
   let awaits = 0;
   let forAwaits = 0;
-  let awaitDepth = 0;
   let ends = 0;
   const leave = (): string => `__end${(ends += 1)} = ${LEAVE}`;
   // The body of the handler needs no `try`: the handler ends where it does.
@@ -203,12 +213,7 @@ function collect(
         else awaits += 1;
       }
       if (isUsingBlock(node)) edits.push({ kind: "insert", at: node.start + 1, text: " try {" });
-      if (node.type !== "AwaitExpression") return;
-      if (awaitDepth > 0) {
-        ctx.raise(ViteErrorCodes.TRANSFORM_UNSUPPORTED, node, NESTED_WHAT, NESTED_HINT);
-      }
-      awaitDepth += 1;
-      if (isCallOf(node.argument, "__wait")) return;
+      if (node.type !== "AwaitExpression" || isCallOf(node.argument, "__wait")) return;
       pushAwait(edits, node);
       awaits += 1;
     },
@@ -221,7 +226,6 @@ function collect(
       if ((node.type === "ForOfStatement" || node.type === "ForStatement") && loops.has(node)) {
         closeLoop(edits, node);
       }
-      if (node.type === "AwaitExpression") awaitDepth -= 1;
     },
   });
   return { awaits: awaits + ends, loops: forAwaits };
@@ -230,10 +234,9 @@ function collect(
 function instrument(
   handler: ArrowFunctionExpression | Function,
   edits: TransformEdit[],
-  ctx: TransformContext,
 ): Rewritten {
   const inner: TransformEdit[] = [];
-  const found = collect(handler, inner, ctx);
+  const found = collect(handler, inner);
   if (found.awaits + found.loops > 0) pushBinding(edits, handler.body, inner);
   return found;
 }
@@ -265,15 +268,17 @@ export const asyncContext: GwenSourceTransform = {
   name: "gwen:async-context",
   run(program, ctx) {
     const edits: TransformEdit[] = [];
+    const isSelfEnter = sceneSelf(program, ctx);
     let awaits = 0;
     let loops = 0;
     walk(program, {
       enter(node) {
         if (node.type !== "CallExpression") return;
-        if (!isAsyncCallee(node, ctx)) return;
+        const typed = node.arguments.some(isAsyncHandler) && isSelfEnter(node);
+        if (!typed && !isAsyncCallee(node, ctx)) return;
         for (const argument of node.arguments) {
           if (!isAsyncHandler(argument)) continue;
-          const found = instrument(argument, edits, ctx);
+          const found = instrument(argument, edits);
           awaits += found.awaits;
           loops += found.loops;
         }
