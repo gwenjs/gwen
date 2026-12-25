@@ -2272,14 +2272,14 @@ fn polyline_one_way_over_joints() -> Outcome {
     // speed, the box lands, as on that line.
     let halves: Points = (-100..=100).map(|i| (i as f32 * 0.5, 0.0)).collect();
     let two = [(-50.0, 0.0), (50.0, 0.0)];
-    // A closed outline whose top runs over its closing joint.
+    // A closed outline with its closing joint in the top, where a jump crosses it.
     let closed = [
-        (0.0, 0.0),
+        (0.5, 0.0),
         (50.0, 0.0),
         (50.0, -30.0),
         (-50.0, -30.0),
         (-50.0, 0.0),
-        (0.0, 0.0),
+        (0.5, 0.0),
     ];
     for points in [&line[..], &back[..], &halves[..], &two[..], &closed[..]] {
         for (vx, vy) in [0.0, 2.0, 5.0, -5.0]
@@ -2325,19 +2325,29 @@ fn polyline_one_way_over_joints() -> Outcome {
         assert_eq!(y < -8.0, true, "under the roof, box {i}: {x}, {y}");
     }
 
-    // A box that goes through a wall of the line in the air still lands on its floor.
-    let step = [
+    // A box that goes through a wall of the line in the air, upright or steep, still lands on
+    // its floor.
+    let upright = [
         (-10.0, 0.0),
         (0.0, 0.0),
         (0.0, 3.0),
         (0.0, 0.0),
         (10.0, 0.0),
     ];
-    let movers: [Mover; 3] = std::array::from_fn(|i| (0, 0.55 + i as f32 * 0.05, 0.7, -1.5, 0.0));
-    let mut course = course(-9.81, &step, WAY, false, &movers)?;
-    course.rig.step(90)?;
-    for (i, [x, y, ..]) in course.states()?.into_iter().enumerate() {
-        assert_eq!(y > 0.2 && y < 0.3, true, "box {i}: {x}, {y}");
+    let steep = [(-10.0, 0.0), (0.0, 0.0), (0.5, 3.0)];
+    for wall in [&upright[..], &steep[..]] {
+        let movers: [Mover; 3] =
+            std::array::from_fn(|i| (0, 0.55 + i as f32 * 0.05, 0.7, -1.5, 0.0));
+        let mut course = course(-9.81, wall, WAY, false, &movers)?;
+        course.rig.step(90)?;
+        for (i, [x, y, ..]) in course.states()?.into_iter().enumerate() {
+            assert_eq!(
+                y > 0.2 && y < 0.3,
+                true,
+                "{} points, box {i}: {x}, {y}",
+                wall.len()
+            );
+        }
     }
     Ok(())
 }
@@ -2356,10 +2366,11 @@ fn polyline_one_way_floor_under_roof() -> Outcome {
             .chain(steps.rev().map(|x| (x, gap)))
             .collect();
         for points in [&four, &halves] {
-            for vy in [1.0, 2.5] {
+            for (vx, vy) in [(0.0, 1.0), (0.0, 2.5), (2.0, 1.0), (-2.0, 2.5)] {
+                // Between two points: a capsule across a joint is another matter.
                 let movers: [Mover; 3] = std::array::from_fn(|i| {
-                    let x = i as f32 * 2.0 - 2.0;
-                    (i, x, MOVERS[i].3 + 0.001, 0.0, vy)
+                    let x = i as f32 * 2.0 - 1.8;
+                    (i, x, MOVERS[i].3 + 0.001, vx, vy)
                 });
                 let mut course = course(-9.81, points, COLLIDER_FLAG_ONE_WAY, false, &movers)?;
                 course.rig.step(180)?;
@@ -2367,7 +2378,7 @@ fn polyline_one_way_floor_under_roof() -> Outcome {
                     assert_eq!(
                         near(&[y], &[MOVERS[shape].3], 0.05),
                         true,
-                        "gap {gap}, {} points, vy {vy}, shape {shape}: {y}",
+                        "gap {gap}, {} points, vx {vx}, vy {vy}, shape {shape}: {y}",
                         points.len()
                     );
                 }
