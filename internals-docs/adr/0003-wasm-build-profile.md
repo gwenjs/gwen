@@ -124,12 +124,12 @@ Not changed: physics3d-bvh, physics3d-fracture and build-tools keep `P1:S0`, and
 
 `crates/gwen-core-wasm` applies LTO. It is the crate split of D-93-c: a `cdylib`-only crate that re-exports `gwen-core`. The five `gwen_core` rows of `wasm-size.json` and `scripts/build-wasm-tools.sh` build it. `gwen-core` stays `cdylib` and `rlib` for its tests and benches. The size baselines and budgets did not move.
 
-Sizes in bytes, gzip / brotli, before and after. Measured locally on macOS arm64 with the whole `scripts/build-wasm.sh` at the pinned toolchain. The CI numbers are in the `WASM size budget` job of the pull request of #1866.
+Sizes in bytes, gzip / brotli, before and after. Measured locally on macOS arm64 with the whole `scripts/build-wasm.sh` at the pinned toolchain. The CI numbers come from CI on the pull request of #1866, job `WASM size budget`: [run 51787008161, job 160104233911](https://github.com/gwenjs/gwen/actions/runs/51787008161/job/160104233911).
 
-| variant | before | after |
-|---|---|---|
-| light | 41540 / 34549 | 36340 / 30693 |
-| physics2d | 441839 / 350434 | 406068 / 328891 |
-| physics3d | 567614 / 440424 | 517760 / 412075 |
-| physics3d-bvh | 687143 / 526363 | 623179 / 491048 |
-| build-tools | 654924 / 505085 | 618664 / 487911 |
+| variant | before | after | after, CI |
+|---|---|---|---|
+| light | 41540 / 34549 | 36340 / 30693 | 36273 / 30613 |
+| physics2d | 441839 / 350434 | 406068 / 328891 | 406387 / 328986 |
+| physics3d | 567614 / 440424 | 517760 / 412075 | 517829 / 412032 |
+| physics3d-bvh | 687143 / 526363 | 623179 / 491048 | 623496 / 491335 |
+| build-tools | 654924 / 505085 | 618664 / 487911 | 618808 / 488278 |
