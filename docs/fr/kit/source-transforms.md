@@ -288,7 +288,7 @@ Les raisons de `KIT:SOURCE_TRANSFORM_INVALID` sont :
 - `the "gwen:" namespace is reserved for built-in transforms`
 - `run is not a function`
 
-Un code que vous levez avec `raise` ou signalez avec `warn` doit suivre `NAMESPACE:REASON`. Ces préfixes appartiennent au framework et sont refusés : `CORE`, `SCHEMA`, `KIT`, `APP`, `VITE`, `MATH`, `RENDERER`, `CAMERA`, `PHYSICS2D`, `PHYSICS3D` et `CONFORMANCE`. Choisissez votre propre préfixe, comme l'exemple avec `TINT`. Une unité des namespaces `physics2d` ou `physics3d` peut utiliser son propre préfixe `PHYSICS2D` ou `PHYSICS3D`. Un nom comme `physics3d-extra` ou `physics3dx` ne le peut pas.
+Un code que vous levez avec `raise` ou signalez avec `warn` doit suivre `NAMESPACE:REASON`. Ces préfixes appartiennent au framework et sont refusés : `CORE`, `SCHEMA`, `KIT`, `APP`, `VITE`, `MATH`, `RENDERER`, `CAMERA`, `PHYSICS`, `PHYSICS2D`, `PHYSICS3D` et `CONFORMANCE`. Choisissez votre propre préfixe, comme l'exemple avec `TINT`. Une unité des namespaces `physics2d` ou `physics3d` peut utiliser son propre préfixe `PHYSICS2D` ou `PHYSICS3D`. Un nom comme `physics3d-extra` ou `physics3dx` ne le peut pas.
 
 ## Tester une transformation {#testing}
 

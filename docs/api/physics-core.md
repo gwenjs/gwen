@@ -10,11 +10,18 @@ description: Shared physics types, layer masks and collision-event readers for b
 One declaration of a collider option, a sensor callback and a layer mask. `@gwenjs/physics2d` and `@gwenjs/physics3d` adapt this package. They do not declare those shapes again.
 
 ```ts check
-import { defineLayers } from '@gwenjs/physics-core'
+import { defineCollisions, defineLayers } from '@gwenjs/physics-core'
 import type { KinematicBodyOptions } from '@gwenjs/physics-core'
 
 const masks = defineLayers({ ground: 1 << 0, player: 1 << 1 })
 const player: number = masks.player
+
+const Groups = defineCollisions({
+  player: ['ground', 'enemy'],
+  enemy: ['ground'],
+  ground: [],
+})
+const filter: number = Groups.player.filter
 
 const pose: KinematicBodyOptions<'2d'> = {
   initialPosition: { x: 0, y: 2 },
@@ -29,6 +36,15 @@ const pose: KinematicBodyOptions<'2d'> = {
 `defineLayers` returns its input. Its values are masks (`1 << 0`, `1 << 1`). The values of `LayerRegistry` and `PhysicsConfigBase.layers` are bit indices. `LayerRegistry.resolve` turns a name into `1 << bit`, keeps a number, and OR-s an array. The registry accepts at most 32 layers. A bit must be an integer from 0 to 31. An unknown name is an error.
 
 The codes passed to `onError` are `LAYER_ERROR_CODES`. They have no dimension prefix. The dimension package maps them onto its own codes.
+
+## Collision groups
+
+`defineCollisions` takes a table: each key is a group, its list names the groups it touches. The example at the top of the page builds one.
+
+- `Groups.player` is a frozen `PhysicsGroup`: `name`, `membership` (one bit, in key order) and `filter` (the bits it touches), both unsigned.
+- One side of a link is enough. A group touches itself only when it lists itself.
+- A group with no link also holds the next bit in `filter`: it touches no group of the table, and still matches masks `0xffffffff`.
+- A name that is not a key is a type error. It throws `PHYSICS:INVALID_COLLISION_GROUPS` at run time, as more than 32 groups do.
 
 ## Stale entity
 

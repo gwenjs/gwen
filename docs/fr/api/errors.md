@@ -31,6 +31,7 @@ onStart(async () => {
 | `APP`            | `@gwenjs/app` (gwen)                             | `AppErrorCodes`           | `https://gwenjs.github.io/gwen`           |
 | `VITE`           | `@gwenjs/vite` (gwen)                            | `ViteErrorCodes`          | `https://gwenjs.github.io/gwen`           |
 | `MATH`           | `@gwenjs/math` (gwen)                            | `MathErrorCodes`          | `https://gwenjs.github.io/gwen`           |
+| `PHYSICS`        | `@gwenjs/physics-core` (gwen)                    | `PhysicsErrorCodes`       | `https://gwenjs.github.io/gwen`           |
 | `PHYSICS2D`      | `@gwenjs/physics2d` (gwen)                       | `Physics2DErrorCodes`     | `https://gwenjs.github.io/gwen`           |
 | `PHYSICS3D`      | `@gwenjs/physics3d` (gwen)                       | `Physics3DErrorCodes`     | `https://gwenjs.github.io/gwen`           |
 | `RENDERER`       | `@gwenjs/renderer-core` (gwen)                   | `RendererErrorCodes`      | `https://gwenjs.github.io/gwen`           |
@@ -450,6 +451,14 @@ Cause. Une fonctionnalité que la config met à `false` est quand même nécessa
 
 Cause. `colorFromHex` a reçu une chaîne qui n'est pas `#RGB`, `#RGBA`, `#RRGGBB` ou `#RRGGBBAA`. Fix. Utilisez l'une de ces formes.
 <!-- errors-table:end MATH -->
+
+## @gwenjs/physics-core
+
+<!-- errors-table:start PHYSICS | node scripts/errors-table.mjs --write -->
+### PHYSICS:INVALID_COLLISION_GROUPS {#physics-invalid-collision-groups}
+
+Cause. `defineCollisions` a reçu une table de plus de 32 groupes, ou un nom listé qui n'est pas une clé de la table. Le message donne le nombre, ou le nom et les groupes connus. Fix. Gardez au plus 32 groupes, et ne listez que des noms qui sont des clés de la table.
+<!-- errors-table:end PHYSICS -->
 
 ## @gwenjs/physics2d
 
