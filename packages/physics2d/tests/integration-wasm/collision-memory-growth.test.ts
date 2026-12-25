@@ -1,6 +1,7 @@
 /**
  * The collision events view is read again at each use. A game that only read a collision gets no
  * `CORE:MEMORY_VIEW_DETACHED` when the core memory grows. Real WASM, real growth.
+ * Dev only: production has no such warning.
  */
 import { describe, expect, it } from "vitest";
 
@@ -44,7 +45,7 @@ function pairOf(contact: CollisionContact | undefined): EntityId[] {
 }
 
 describe("physics2d collision events across a linear memory growth (real wasm)", () => {
-  it("a growth after a collision is silent", async () => {
+  it.runIf(__GWEN_DEV__)("a growth after a collision is silent", async () => {
     const handle = await createRealEngine({ variant: "physics2d", maxEntities: 32 });
     try {
       const { engine } = handle;
