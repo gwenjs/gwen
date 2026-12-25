@@ -5,7 +5,7 @@ description: Visualiser l'état du moteur, les colliseurs et les minutages de ph
 
 # Mode debug
 
-Le mode debug active les diagnostics visuels et console pour comprendre ce qui se passe à l'intérieur du moteur. Lorsqu'il est activé, GWEN affiche les wireframes de colliseurs et la journalisation structurée. Les minutages par système (`frameMs`) sont dans [Introspection](#introspection).
+Le mode debug active les diagnostics visuels et console pour comprendre ce qui se passe à l'intérieur du moteur. Un build de développement peut aussi dessiner les colliseurs 2D : voir [Superposition des colliseurs](#superposition-des-colliseurs). Les minutages par système (`frameMs`) sont dans [Introspection](#introspection).
 
 ## Activer le mode debug
 
@@ -55,27 +55,18 @@ export default defineConfig({
 ```
 
 Quand `debug: true` :
-- Les colliseurs de physique s'affichent comme des wireframes colorés
+- La [superposition des colliseurs](#superposition-des-colliseurs) est montrée
 - La journalisation détaillée est active
 - La sentinelle de mémoire WASM n'est vérifiée que si `__GWEN_DEV__` est aussi vrai. Les tableaux de composants ne sont pas vérifiés aux bornes, et les ID d'entités ne sont pas vérifiés.
 
-## Débogage visuel
+## Superposition des colliseurs
 
-### Visualisation des colliseurs
+Un build de développement dessine les colliseurs de `@gwenjs/physics2d` par-dessus le jeu, à travers ses caméras. Un build de production n'en contient rien.
 
-Avec le mode debug activé, les corps de physique sont dessinés avec des wireframes :
-
-```ts
-// Physics affiche automatiquement les colliseurs quand debug: true
-const world = usePhysics2D()
-// Tous les boîtes, cercles et polygones sont maintenant visibles
-```
-
-Les couleurs indiquent le type de corps :
-- **Bleu** — Corps statiques (immobiles)
-- **Vert** — Corps dynamiques
-- **Jaune** — Corps cinématiques (contrôlés par le joueur)
-- **Rouge** — Corps en sommeil
+- `physics2d({ debug: true })` la montre. Sans lui, rien n'est dessiné.
+- **Bleu** : statique. **Vert** : dynamique. **Jaune** : cinématique. **Magenta**, en tirets : capteur, quel que soit son corps.
+- Elle ne dessine que les colliseurs 2D, chacun à la pose du dernier pas.
+- Il lui faut une caméra active. Sans elle, elle écrit `Colliders: no active camera`.
 
 ## Statistiques du moteur
 
@@ -334,7 +325,7 @@ Vous avez remarqué des baisses de fréquence d'images. Le mode debug aide :
 
 ### Validation des collisions
 
-Les wireframes de colliseur aident à vérifier la géométrie de collision :
+La [superposition des colliseurs](#superposition-des-colliseurs) aide à vérifier la géométrie de collision :
 
 ```ts
 import { defineScene, useSystem } from '@gwenjs/core/scene'
@@ -344,7 +335,7 @@ export const TestScene = defineScene('test', () => {
 })
 
 // Dans le système de test, créez les entités comme d'habitude.
-// Avec debug: true, les colliseurs de physique s'affichent en wireframes.
+// Avec physics2d({ debug: true }), leurs colliseurs sont dessinés.
 ```
 
 ### Filtrage des journaux lors des tests

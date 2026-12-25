@@ -138,6 +138,7 @@ describe("the generated entry install order", () => {
       "ScreenPlugin",
       "ConfigPlugin",
       "TweenPlugin",
+      "_gwenMod1.ColliderOverlayPlugin()",
       "HudPlugin",
       "local plugins",
     ]);

@@ -256,7 +256,8 @@ describe("a devOnly plugin declaration follows the dev flag", () => {
     const dev = await devOnlyChunks("development");
     expect(joined(dev)).toContain(DEV_ONLY_SENTINEL);
     expect(joined(dev)).toContain("dev-only-option");
-    expect(dev.size).toBe(2);
+    // The entry, the fixture's plugin and the collider overlay of the default modules.
+    expect(dev.size).toBe(3);
     const prod = await devOnlyChunks("production");
     expect(joined(prod)).not.toContain(DEV_ONLY_SENTINEL);
     expect(joined(prod)).not.toContain("dev-only-option");

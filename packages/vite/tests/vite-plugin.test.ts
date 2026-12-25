@@ -862,9 +862,9 @@ describe("generateEntryModule — devOnly declarations", () => {
       const code = (await loadHook(plugin)(RESOLVED_ENTRY_ID)) ?? "";
       const open = code.indexOf("if (__GWEN_DEV__) {");
       expect(code).not.toContain('from "dev-pkg"');
-      expect(code).toContain('import { LatePlugin as _gwenPlugin2 } from "late-pkg";');
+      expect(code).toContain('import { LatePlugin as _gwenPlugin3 } from "late-pkg";');
       expect(code.indexOf('await import("dev-pkg")', open)).toBeGreaterThan(open);
-      expect(code.indexOf("engine.use(_gwenPlugin2(", open)).toBeGreaterThan(open);
+      expect(code.indexOf("engine.use(_gwenPlugin3(", open)).toBeGreaterThan(open);
     });
   });
 });
@@ -1180,15 +1180,15 @@ describe("resolved config is the build source", () => {
       const plugin = pluginNamed("gwen");
       await configHook(plugin)({ root }, serveEnv);
       const code = await loadHook(plugin)(RESOLVED_ENTRY_ID);
-      const provider = 'import { CameraCorePlugin as _gwenPlugin1 } from "@gwenjs/camera-core";';
-      const consumer = 'import { CamPlugin as _gwenPlugin2 } from "cam-pkg";';
+      const provider = 'import { CameraCorePlugin as _gwenPlugin2 } from "@gwenjs/camera-core";';
+      const consumer = 'import { CamPlugin as _gwenPlugin3 } from "cam-pkg";';
       expect(code).toContain(provider);
       expect(code?.indexOf(provider)).toBeLessThan(code?.indexOf(consumer) ?? -1);
       const installs = [...(code ?? "").matchAll(/await engine\.use\((_gwenPlugin\d+)\(/g)];
       expect(installs.map((match) => match[1])).toEqual([
         "_gwenPlugin0",
-        "_gwenPlugin1",
         "_gwenPlugin2",
+        "_gwenPlugin3",
       ]);
     });
   });
@@ -1217,7 +1217,7 @@ describe("resolved config is the build source", () => {
         const loaded = await server.pluginContainer.load(RESOLVED_ENTRY_ID);
         const code = typeof loaded === "string" ? loaded : loaded?.code;
         expect(code).toContain(
-          'import { CameraCorePlugin as _gwenPlugin1 } from "@gwenjs/camera-core";',
+          'import { CameraCorePlugin as _gwenPlugin2 } from "@gwenjs/camera-core";',
         );
         const resolved = await server.pluginContainer.resolveId(
           "@gwenjs/camera-core",
@@ -1276,10 +1276,10 @@ describe("resolved config is the build source", () => {
       const installs = [...(code ?? "").matchAll(/await engine\.use\((_gwenPlugin\d+)\(/g)];
       expect(installs.map((match) => match[1])).toEqual([
         "_gwenPlugin0",
-        "_gwenPlugin1",
         "_gwenPlugin2",
+        "_gwenPlugin3",
       ]);
-      expect(code).toContain('import { ExtPlugin as _gwenPlugin2 } from "ext-pkg";');
+      expect(code).toContain('import { ExtPlugin as _gwenPlugin3 } from "ext-pkg";');
     });
   });
 

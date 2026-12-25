@@ -24,6 +24,7 @@ import type {
 import type { TransformReader2D, TransformReader3D } from "./transforms.js";
 import type { SaveStorage } from "./save-storage.js";
 import type { AssetsService } from "./assets.js";
+import type { PhysicsDebugServices } from "./physics-debug.js";
 import type { GwenConfigIssue } from "./engine-config.js";
 import type { GwenIntrospection } from "./introspection.js";
 import type { EngineErrorBus, EngineMemory } from "./engine-contracts.js";
@@ -76,7 +77,7 @@ export interface GwenEngineServices {
  * }
  * ```
  */
-export interface GwenProvides extends GwenEngineServices {
+export interface GwenProvides extends GwenEngineServices, PhysicsDebugServices {
   /** Shared layer host. Inject via `engine.inject('layerManager')`. */
   layerManager: LayerHost;
   /** Shared screen info. Inject via `engine.inject('screenService')`. */

@@ -82,6 +82,7 @@ export class GwenApp {
   private _coreBuild: CoreBuildResolution = defaultCoreBuild();
   /** `meta.name` of the module that registered each declaration, same index. */
   private _pluginDeclarationOwners: string[] = [];
+  private _defaultModuleNames: ReadonlySet<string> = new Set();
   private readonly _providers: FrameworkProviderTable;
 
   /**
@@ -120,8 +121,8 @@ export class GwenApp {
   }
 
   /**
-   * The `src` of every framework provider row, plugins and services, and of every bootstrap declaration.
-   * The build resolves these specifiers from `@gwenjs/app`, not from the project root.
+   * The `src` of every framework provider row, plugins and services, of every bootstrap declaration
+   * and of every declaration of a default module. The build resolves these specifiers from `@gwenjs/app`, not from the project root.
    * Each call returns a fresh set — safe to mutate.
    */
   get frameworkProviderSources(): ReadonlySet<string> {
@@ -129,6 +130,9 @@ export class GwenApp {
       ...Object.values(this._providers.plugins),
       ...Object.values(this._providers.services),
       ...this._bootstrapDeclarations,
+      ...this._pluginDeclarations.filter((_, index) =>
+        this._defaultModuleNames.has(this._pluginDeclarationOwners[index] ?? ""),
+      ),
     ];
     return new Set(rows.map((row) => row.src));
   }
@@ -241,6 +245,7 @@ export class GwenApp {
       const mod = await loadDefaultModule(row.module);
       defaults.push({ name: mod.meta.name, mod });
     }
+    this._defaultModuleNames = new Set(defaults.map((each) => each.name));
 
     const sources = await loadProviderModules(this._providers);
     const prepared = prepareModules(config, defaults, loaded, this.features, sources);
