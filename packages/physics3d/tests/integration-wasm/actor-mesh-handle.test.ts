@@ -174,6 +174,10 @@ async function spawnMesh(
   return { id, body, mesh, ready };
 }
 
+/** How many `engine:stop` listeners the engine holds. It reads them and calls none. */
+const stopListeners = (world: World) =>
+  world.engine.hooks.callHookWith((listeners) => listeners.length, "engine:stop", []);
+
 /** Which of fresh balls at `places` rest on a top 0.5 high. They are removed after. */
 async function holds(world: World, ...places: number[]) {
   const balls = places.map((x) => world.ball(x));
@@ -287,6 +291,7 @@ describe("mesh handle of the actor body", () => {
         const world = await openActorWorld();
         let mesh: Mesh | undefined;
         let ready = watch(undefined);
+        let listening = 0;
         const outcome = await world
           .spawn(() => {
             const body = late ? useBody("fixed") : useRecord();
@@ -294,12 +299,15 @@ describe("mesh handle of the actor body", () => {
               useShape(box(8));
               body.build();
             }
+            listening = stopListeners(world);
             mesh = useMesh(options);
             ready = watch(mesh);
           })
           .then(() => "spawned", codeOf);
         await tick();
         expect([late, outcome, world.physics.getBodyCount()]).toEqual([late, code, 0]);
+        // The spawn that failed leaves no listener.
+        expect([late, stopListeners(world)]).toEqual([late, listening]);
         // A late add throws out of the composable: no handle comes back.
         if (!late) expect([mesh?.status, ready.is]).toEqual(["error", code]);
         await world.close();
@@ -383,10 +391,19 @@ describe("mesh handle of the actor body", () => {
     gateLoads();
     for (const form of SLOW) {
       const world = await openActorWorld();
-      const { id, mesh, ready } = await spawnMesh(world, optionsOf(form));
+      let mesh: Mesh | undefined;
+      let ready = watch(undefined);
+      let listening = 0;
+      const id = await world.spawn(() => {
+        listening = stopListeners(world);
+        mesh = useMesh(optionsOf(form));
+        ready = watch(mesh);
+      });
+      expect([form, stopListeners(world)]).toEqual([form, listening + 1]);
       world.engine.destroyEntity(id);
       await tick();
       expect([form, ready.is]).toEqual([form, "PHYSICS3D:BODY_NOT_FOUND"]);
+      expect([form, stopListeners(world)]).toEqual([form, listening]);
       const next: EntityId = await world.spawn(() => void useShape(box(8)));
       expect(entityIndex(next)).toBe(entityIndex(id));
       await answer();
