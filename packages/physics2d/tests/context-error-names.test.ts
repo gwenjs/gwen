@@ -111,3 +111,37 @@ describe("physics2d overlap composable name", () => {
     expect([error.code, error.composable]).toEqual(["CORE:OUTSIDE_ENGINE_CONTEXT", "useOverlap"]);
   });
 });
+
+describe("physics2d point collider names", () => {
+  const engines: GwenEngine[] = [];
+
+  afterEach(async () => {
+    for (const engine of engines.splice(0)) await engine.stop();
+  });
+
+  it("the point colliders name themselves", async () => {
+    // Read through the namespace: without the functions the case fails here, not on the import.
+    expect([typeof physics2d.usePolygonCollider, typeof physics2d.usePolylineCollider]).toEqual([
+      "function",
+      "function",
+    ]);
+    const engine = await createEngine({ variant: "physics2d", maxEntities: 8 });
+    engines.push(engine);
+    await engine.use(Physics2DPlugin());
+    const points = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+    ];
+    const calls: readonly [string, () => void][] = [
+      ["usePolygonCollider", () => physics2d.usePolygonCollider({ points })],
+      ["usePolylineCollider", () => physics2d.usePolylineCollider({ points })],
+    ];
+    engine.run(() => {
+      for (const [name, call] of calls) {
+        const error = thrownBy(() => call());
+        expect([error.code, error.composable]).toEqual(["CORE:OUTSIDE_ACTOR_CONTEXT", name]);
+      }
+    });
+  });
+});
