@@ -26,7 +26,6 @@ impl Physics2DLink {
         Ok(self.write_hit(hit))
     }
 
-    /// The address of the 7 words of the hit, null on a miss.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub(crate) fn cast_shape(
         &mut self,
@@ -46,13 +45,9 @@ impl Physics2DLink {
             return Err(Physics2DError::WorldNotInitialized);
         };
         let hit = world.cast_shape(kind, a, b, x, y, angle, dx, dy, max_dist, groups, ignore)?;
-        let Some(hit) = hit else {
-            return Ok(std::ptr::null());
-        };
-        Ok(self.write_hit(hit))
+        Ok(hit.map_or(std::ptr::null(), |hit| self.write_hit(hit)))
     }
 
-    /// The address of the 17 words of the overlap.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub(crate) fn overlap_shape(
         &mut self,
