@@ -1142,6 +1142,62 @@ jobs:
           MIRIFLAGS: -Zmiri-deterministic-floats
         run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features ${{ matrix.feature }} --test ${{ matrix.feature }}_build ${{ matrix.filter }}
 
+  rust-miri-physics-files:
+    name: Miri physics files ${{ matrix.leg }}
+    runs-on: ubuntu-latest
+    needs: [changes]
+    if: needs.changes.outputs.miri_full == 'true'
+    # The test files that need a feature run 0 tests without it: one job per leg of scripts/miri-lists.mjs.
+    # 50 is the limit of rust-miri-physics, not above it. A leg over about 30 minutes is split. No CI time yet.
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - leg: 2d
+            feature: physics2d
+          - leg: 2d-one-way-long
+            feature: physics2d
+          - leg: 2d-one-way
+            feature: physics2d
+          - leg: 3d
+            feature: physics3d
+          - leg: 3d-magnitude
+            feature: physics3d
+          - leg: 3d-collider
+            feature: physics3d
+          - leg: 3d-floats
+            feature: physics3d
+          - leg: 3d-island
+            feature: physics3d
+          - leg: 3d-one-way-turned
+            feature: physics3d
+          - leg: 3d-one-way
+            feature: physics3d
+          - leg: build-tools
+            feature: build-tools
+    env:
+      MIRI_TOOLCHAIN: nightly-2026-10-01
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # master
+        with:
+          toolchain: ${{ env.MIRI_TOOLCHAIN }}
+          components: miri, rust-src
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          # The key does not read the matrix: one cache per feature.
+          prefix-key: v1-miri-physics-files-${{ matrix.feature }}-2026-12-25
+          workspaces: '. -> target'
+          cache-on-failure: true
+      - name: Miri ${{ matrix.leg }} test files
+        # The world_layout tests read source files: Miri isolation blocks open. Miri adds a random error to
+        # float functions, and these tests compare floats exactly: the floats stay deterministic.
+        env:
+          MIRIFLAGS: -Zmiri-disable-isolation -Zmiri-deterministic-floats
+        run: node scripts/miri-lists.mjs --run ${{ matrix.leg }}
+
   wasm-size:
     name: WASM size budget
     runs-on: ubuntu-latest
@@ -1615,7 +1671,7 @@ jobs:
   ci-status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [changes, lint, rust, rust-lint, script-tests, typescript, ts-plan, typescript-tests, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, rust-miri-full-archetype, rust-miri-full-rest, rust-miri-full-direction, rust-miri-full-tail, rust-miri-physics, rust-miri-physics-build, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix, one-copy, wasm-repro, bundle-gate]
+    needs: [changes, lint, rust, rust-lint, script-tests, typescript, ts-plan, typescript-tests, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, rust-miri-full-archetype, rust-miri-full-rest, rust-miri-full-direction, rust-miri-full-tail, rust-miri-physics, rust-miri-physics-build, rust-miri-physics-files, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix, one-copy, wasm-repro, bundle-gate]
     if: always()
     steps:
       # A skipped job (draft, or a path this run did not select) is not a failure.
@@ -1645,6 +1701,7 @@ jobs:
             "${{ needs['rust-miri-full-tail'].result }}" \
             "${{ needs['rust-miri-physics'].result }}" \
             "${{ needs['rust-miri-physics-build'].result }}" \
+            "${{ needs['rust-miri-physics-files'].result }}" \
             "${{ needs['wasm-size'].result }}" \
             "${{ needs['rust-deny'].result }}" \
             "${{ needs['docs-check'].result }}" \
