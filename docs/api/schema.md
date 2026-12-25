@@ -466,8 +466,14 @@ A dev build of `@gwenjs/physics3d` provides the colliders of its world under `ph
 | `sphere` | `radius`. |
 | `capsule` | `radius`, `halfHeight`, along local Y. |
 | `convex` | `points`: the local `{ x, y, z }` vertices as given. `addCollider` keeps your array: do not write in it. |
+| `mesh` | `vertices`: `[x0, y0, z0, …]`, local. `indices`: three per triangle. Both are empty for a baked mesh: none is held in JS. |
+| `heightfield` | `rows`, `cols`, `heights`, `scaleX`, `scaleY`, `scaleZ`. See below. |
 
-Not listed yet: a `mesh` and a `heightfield` collider. Not listed either: what 2D does not list.
+The `heights` of a heightfield are row-major: rows along Z, cols along X. The grid is centred on the position of the collider. Sample `[r * cols + c]`, of height `h`, is at local `((c / (cols - 1) - 0.5) * scaleX, h * scaleY, (r / (rows - 1) - 0.5) * scaleZ)`.
+
+The arrays of a mesh and of a heightfield are those of the list, the same at each read: do not write in them.
+
+Not listed: what 2D does not list.
 
 ## Migration
 

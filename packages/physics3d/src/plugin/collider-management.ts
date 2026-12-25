@@ -14,7 +14,7 @@ import { resolveLayerBits } from "../config";
 import { encodeCompoundShapes } from "../helpers/compound";
 import { nextColliderIdFor } from "../composables/collider-id";
 import { addColliderWasm } from "./collider-wasm";
-import { noteBulkBox } from "./debug-shapes";
+import { noteBulkBox, noteMesh } from "./debug-shapes";
 import { resolveColliderMaterial } from "./physics3d-utils";
 import { guardOwned, ownedSlot, setBodyOwner } from "./entity-owner";
 import { nextColliderIdForEntity } from "./plugin-helpers";
@@ -224,6 +224,7 @@ export function createRebuildMeshCollider(ctx: PluginContext): Physics3DAPI["reb
       // In a load too: the collider is in the world now.
       const load = ctx._pendingBvhLoads.get(bvhKey(slot, colliderId));
       if (load) load.landed = true;
+      if (__GWEN_DEV__ && entry) noteMesh(entry, vertices, indices, options ?? {});
     }
 
     if (entry && entry.shape.type === "mesh") {

@@ -466,8 +466,14 @@ Un build de développement de `@gwenjs/physics3d` fournit les colliders de son m
 | `sphere` | `radius`. |
 | `capsule` | `radius`, `halfHeight`, le long de l'axe Y local. |
 | `convex` | `points` : les sommets `{ x, y, z }` locaux tels que donnés. `addCollider` garde votre tableau : n'y écrivez pas. |
+| `mesh` | `vertices` : `[x0, y0, z0, …]`, en local. `indices` : trois par triangle. Les deux sont vides pour un mesh précalculé : aucun n'est gardé en JS. |
+| `heightfield` | `rows`, `cols`, `heights`, `scaleX`, `scaleY`, `scaleZ`. Voir ci-dessous. |
 
-Pas encore listés : un collider `mesh` et un collider `heightfield`. Non listés aussi : ce que la 2D ne liste pas.
+Les `heights` d'un heightfield sont rangées ligne par ligne : lignes selon Z, colonnes selon X. La grille est centrée sur la position du collider. L'échantillon `[r * cols + c]`, de hauteur `h`, est en local à `((c / (cols - 1) - 0.5) * scaleX, h * scaleY, (r / (rows - 1) - 0.5) * scaleZ)`.
+
+Les tableaux d'un mesh et d'un heightfield sont ceux de la liste, les mêmes à chaque lecture : n'y écrivez pas.
+
+Non listé : ce que la 2D ne liste pas.
 
 ## Migration
 

@@ -9,6 +9,7 @@ import {
   registerBvhCallback,
 } from "./bvh";
 import { resolveColliderMaterial } from "./physics3d-utils";
+import { noteHeightfield, noteMesh } from "./debug-shapes";
 import { bvhKey, type BvhLoad, type PluginContext } from "./plugin-context";
 import { callPhysics3DExport } from "./wasm-errors";
 import { GwenError } from "@gwenjs/schema";
@@ -133,7 +134,7 @@ export function addColliderWasm(
     );
   }
   if (shape.type === "heightfield") {
-    return callPhysics3DExport(ctx, "physics3d_add_heightfield_collider", () =>
+    const added = callPhysics3DExport(ctx, "physics3d_add_heightfield_collider", () =>
       liveWasmBridge(ctx.wasmBridge).physics3d_add_heightfield_collider(
         idx,
         shape.heights,
@@ -149,6 +150,8 @@ export function addColliderWasm(
         colliderId,
       ),
     );
+    if (__GWEN_DEV__) noteHeightfield(finalOptions, shape);
+    return added;
   }
   if (shape.type === "mesh") {
     // ── Async path: pre-baked BVH URL ───────────────────────────────────
@@ -185,6 +188,8 @@ export function addColliderWasm(
             ),
           );
           load.landed = true;
+          // A baked file: its geometry is in no JS array.
+          if (__GWEN_DEV__) noteMesh(finalOptions, new Float32Array(0), new Uint32Array(0));
           resolveReady();
         })
         .catch(rejectReady);
@@ -212,6 +217,8 @@ export function addColliderWasm(
       });
 
       const load = trackLoad(ctx, slot, colliderId, { ac, ready, reject: rejectReady });
+      /** Dev: copies of what the worker gets. The posted buffers leave this thread. */
+      let sent: [Float32Array, Uint32Array] | undefined;
 
       registerBvhCallback(
         jobId,
@@ -237,6 +244,7 @@ export function addColliderWasm(
               ),
             );
             load.landed = true;
+            if (__GWEN_DEV__ && sent) noteMesh(finalOptions, ...sent);
             resolveReady();
           } catch (err: unknown) {
             rejectReady(err);
@@ -248,6 +256,9 @@ export function addColliderWasm(
       try {
         const vBuf = copyForTransfer(shape.vertices.buffer);
         const iBuf = copyForTransfer(shape.indices.buffer);
+        if (__GWEN_DEV__) {
+          sent = [new Float32Array(vBuf.slice(0)), new Uint32Array(iBuf.slice(0))];
+        }
         getBvhWorker().postMessage(
           {
             id: jobId,
@@ -264,7 +275,7 @@ export function addColliderWasm(
       return true;
     }
 
-    return callPhysics3DExport(ctx, "physics3d_add_mesh_collider", () =>
+    const added = callPhysics3DExport(ctx, "physics3d_add_mesh_collider", () =>
       liveWasmBridge(ctx.wasmBridge).physics3d_add_mesh_collider(
         idx,
         shape.vertices,
@@ -280,6 +291,8 @@ export function addColliderWasm(
         colliderId,
       ),
     );
+    if (__GWEN_DEV__) noteMesh(finalOptions, shape.vertices, shape.indices);
+    return added;
   }
   if (shape.type === "convex") {
     return callPhysics3DExport(ctx, "physics3d_add_convex_collider", () =>
