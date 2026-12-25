@@ -89,7 +89,19 @@ fn on_world(name: String, f: impl FnOnce(&mut Engine) + 'static) -> Case {
         f(&mut e);
         let _ = e.physics3d_step(0.016);
         let _ = e.physics3d_step(0.016);
-        let _ = e.physics3d_cast_ray(0.0, 5.0, 0.0, 0.0, -1.0, 0.0, 100.0, ALL, ALL, true);
+        let _ = e.physics3d_cast_ray(
+            0.0,
+            5.0,
+            0.0,
+            0.0,
+            -1.0,
+            0.0,
+            100.0,
+            ALL,
+            ALL,
+            true,
+            u32::MAX,
+        );
         let _ = e.physics3d_project_point(0.0, 5.0, 0.0, ALL, ALL, true);
     };
     (name, Box::new(run))

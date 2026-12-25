@@ -75,7 +75,19 @@ fn fingerprint(e: &mut Engine) -> Result<Vec<u32>, Physics3DError> {
         );
     }
     for x in [-8.0, 0.0, 3.0, 8.0] {
-        let hit = e.physics3d_cast_ray(x, 50.0, 0.0, 0.0, -1.0, 0.0, 100.0, ALL, ALL, true)?;
+        let hit = e.physics3d_cast_ray(
+            x,
+            50.0,
+            0.0,
+            0.0,
+            -1.0,
+            0.0,
+            100.0,
+            ALL,
+            ALL,
+            true,
+            u32::MAX,
+        )?;
         bits.extend(hit.iter().map(|v| v.to_bits()));
     }
     Ok(bits)
@@ -768,7 +780,7 @@ fn heightfield_sample_xz(
 fn downward_ray(e: &Engine, x: f32, z: f32) -> Result<Vec<f32>, Physics3DError> {
     // Hit layout is 9 floats: [1, entity, toi, nx, ny, nz, px, py, pz]
     // (`physics3d/world.rs:2859-2868`). A miss is `[0]` (`:2851`).
-    e.physics3d_cast_ray(x, 20.0, z, 0.0, -1.0, 0.0, 100.0, ALL, ALL, true)
+    e.physics3d_cast_ray(x, 20.0, z, 0.0, -1.0, 0.0, 100.0, ALL, ALL, true, u32::MAX)
 }
 
 fn assert_ray_height(hit: &[f32], entity: f32, y: f32, tol: f32) {

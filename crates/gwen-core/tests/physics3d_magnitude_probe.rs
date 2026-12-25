@@ -189,7 +189,19 @@ fn engine_run(m: f32) -> Result<(Vec<f32>, bool, Vec<f32>), Physics3DError> {
     );
     let enabled = e.physics3d_is_body_enabled(1);
     // x = 5 misses the ball. 256 is the distance down to the top at y = 0.
-    let ray = e.physics3d_cast_ray(5.0, 256.0, 0.0, 0.0, -1.0, 0.0, 1000.0, ALL, ALL, true)?;
+    let ray = e.physics3d_cast_ray(
+        5.0,
+        256.0,
+        0.0,
+        0.0,
+        -1.0,
+        0.0,
+        1000.0,
+        ALL,
+        ALL,
+        true,
+        u32::MAX,
+    )?;
     Ok((state, enabled, ray))
 }
 
@@ -253,7 +265,19 @@ fn zero_size_state(attach: fn(&mut Engine) -> Result<bool, Physics3DError>) -> O
     }
     let state = e.physics3d_get_body_state(1)?;
     assert_eq!(non_finite(&state), Vec::<usize>::new(), "state {state:?}");
-    let ray = e.physics3d_cast_ray(0.0, 9.0, 0.0, 0.0, -1.0, 0.0, 50.0, ALL, ALL, true)?;
+    let ray = e.physics3d_cast_ray(
+        0.0,
+        9.0,
+        0.0,
+        0.0,
+        -1.0,
+        0.0,
+        50.0,
+        ALL,
+        ALL,
+        true,
+        u32::MAX,
+    )?;
     assert_eq!(non_finite(&ray), Vec::<usize>::new(), "ray {ray:?}");
     Ok(())
 }
@@ -431,7 +455,7 @@ fn scan_magnitude(m: f32) -> [bool; 4] {
         let Ok(world) = direct_query_world() else {
             return;
         };
-        let _ = world.cast_ray(0.0, m, 0.0, 0.0, -1.0, 0.0, 100.0, ALL, ALL, true);
+        let _ = world.cast_ray(0.0, m, 0.0, 0.0, -1.0, 0.0, 100.0, ALL, ALL, true, u32::MAX);
     });
     let project = panicked(|| {
         let Ok(world) = direct_query_world() else {
@@ -444,7 +468,24 @@ fn scan_magnitude(m: f32) -> [bool; 4] {
             return;
         };
         let _ = world.cast_shape(
-            0.0, m, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0, 0.5, 0.5, 0.5, 100.0, ALL, ALL,
+            0.0,
+            m,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            -1.0,
+            0.0,
+            0,
+            0.5,
+            0.5,
+            0.5,
+            100.0,
+            ALL,
+            ALL,
+            u32::MAX,
         );
     });
     [step, ray, project, shape]
@@ -564,11 +605,39 @@ fn direction_outcome(kind: &'static str, dir: [f32; 3]) -> &'static str {
     };
     let did_panic = panicked(move || {
         if kind == "ray" {
-            let _ = world.cast_ray(0.0, 1.0, 0.0, dir[0], dir[1], dir[2], 100.0, ALL, ALL, true);
+            let _ = world.cast_ray(
+                0.0,
+                1.0,
+                0.0,
+                dir[0],
+                dir[1],
+                dir[2],
+                100.0,
+                ALL,
+                ALL,
+                true,
+                u32::MAX,
+            );
         } else {
             let _ = world.cast_shape(
-                0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, dir[0], dir[1], dir[2], 0, 0.5, 0.5, 0.5, 100.0,
-                ALL, ALL,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                dir[0],
+                dir[1],
+                dir[2],
+                0,
+                0.5,
+                0.5,
+                0.5,
+                100.0,
+                ALL,
+                ALL,
+                u32::MAX,
             );
         }
     });

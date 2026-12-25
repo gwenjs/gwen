@@ -6,7 +6,7 @@
 #![cfg(feature = "physics3d")]
 
 use gwen_core::bindings::Engine;
-use gwen_core::physics3d::Physics3DError;
+use gwen_core::physics3d::{Physics3DError, PhysicsWorld3D};
 use std::cmp::Ordering;
 
 const NOT_INITIALIZED: &str = "PHYSICS3D:NOT_INITIALIZED";
@@ -161,14 +161,14 @@ fn call_world_exports(engine: &mut Engine) -> Outcomes {
         (
             "cast_ray",
             code(engine.physics3d_cast_ray(
-                0.0, 5.0, 0.0, 0.0, -1.0, 0.0, 100.0, ALL_BITS, ALL_BITS, true,
+                0.0, 5.0, 0.0, 0.0, -1.0, 0.0, 100.0, ALL_BITS, ALL_BITS, true, NONE,
             )),
         ),
         (
             "cast_shape",
             code(engine.physics3d_cast_shape(
                 0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1, 0.5, 0.0, 0.0, 100.0,
-                ALL_BITS, ALL_BITS,
+                ALL_BITS, ALL_BITS, NONE,
             )),
         ),
         (
@@ -472,7 +472,7 @@ fn queries_return_the_miss_array_and_hit_arrays() -> Result<(), Physics3DError> 
     let mut engine = engine()?;
     init(&mut engine);
     let miss = engine.physics3d_cast_ray(
-        0.0, 8.0, 3.0, 0.0, -1.0, 0.0, 100.0, ALL_BITS, ALL_BITS, true,
+        0.0, 8.0, 3.0, 0.0, -1.0, 0.0, 100.0, ALL_BITS, ALL_BITS, true, NONE,
     )?;
     assert_eq!(miss, vec![0.0]);
     add(&mut engine, 1, 0.0, 0)?;
@@ -482,7 +482,7 @@ fn queries_return_the_miss_array_and_hit_arrays() -> Result<(), Physics3DError> 
     assert_eq!(u8::from(attached), 1);
     engine.physics3d_step(0.016)?;
     let hit = engine.physics3d_cast_ray(
-        0.0, 8.0, 3.0, 0.0, -1.0, 0.0, 100.0, ALL_BITS, ALL_BITS, true,
+        0.0, 8.0, 3.0, 0.0, -1.0, 0.0, 100.0, ALL_BITS, ALL_BITS, true, NONE,
     )?;
     assert_eq!(hit.len(), 9);
     assert_eq!(hit[0], 1.0);
@@ -492,12 +492,206 @@ fn queries_return_the_miss_array_and_hit_arrays() -> Result<(), Physics3DError> 
     assert_eq!(projected[0], 1.0);
     let swept = engine.physics3d_cast_shape(
         0.0, 8.0, 3.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1, 0.25, 0.0, 0.0, 100.0, ALL_BITS,
-        ALL_BITS,
+        ALL_BITS, NONE,
     )?;
     assert_eq!(swept.len(), 15);
     let far = engine.physics3d_cast_ray(
-        50.0, 8.0, 3.0, 0.0, -1.0, 0.0, 100.0, ALL_BITS, ALL_BITS, true,
+        50.0, 8.0, 3.0, 0.0, -1.0, 0.0, 100.0, ALL_BITS, ALL_BITS, true, NONE,
     )?;
     assert_eq!(far, vec![0.0]);
+    Ok(())
+}
+
+// ── The body a cast or an overlap skips ──────────────────────────────────────
+
+/// The `ignore` value that skips nothing.
+const NONE: u32 = u32::MAX;
+
+/// Entity slot and distance of a hit; `None` on a miss.
+type Hit = Option<(f32, f32)>;
+
+fn hit_of(row: &[f32]) -> Hit {
+    match row {
+        [_, entity, distance, ..] => Some((*entity, *distance)),
+        _ => None,
+    }
+}
+
+/// The slot and the distance, to a hundredth.
+fn assert_hit(hit: Hit, slot: u32, distance: f32) {
+    let hundredths = |d: f32| (d * 100.0).round();
+    assert_eq!(
+        hit.map(|(entity, d)| (entity, hundredths(d))),
+        Some((slot as f32, hundredths(distance))),
+        "{hit:?}"
+    );
+}
+
+/// A fixed body at `(x, 2, 3)` with a box of half size 0.5.
+fn add_box(engine: &mut Engine, slot: u32, x: f32) -> Result<(), Physics3DError> {
+    add(engine, slot, x, 0)?;
+    engine.physics3d_add_box_collider(
+        slot, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL_BITS, ALL_BITS, 1, None,
+    )?;
+    Ok(())
+}
+
+/// A stepped engine with one box per `(slot, x)`.
+fn engine_with_boxes(boxes: &[(u32, f32)]) -> Result<Engine, Physics3DError> {
+    let mut engine = engine()?;
+    init(&mut engine);
+    for &(slot, x) in boxes {
+        add_box(&mut engine, slot, x)?;
+    }
+    engine.physics3d_step(0.016)?;
+    Ok(engine)
+}
+
+/// A ray along +x from `(0, 2, 3)`, inside a box at x = 0.
+fn ray(engine: &Engine, ignore: u32) -> Result<Hit, Physics3DError> {
+    let row = engine.physics3d_cast_ray(
+        0.0, 2.0, 3.0, 1.0, 0.0, 0.0, 100.0, ALL_BITS, ALL_BITS, true, ignore,
+    )?;
+    Ok(hit_of(&row))
+}
+
+/// A ball of radius 0.25 cast along +x from `(0, 2, 3)`.
+fn sweep(engine: &Engine, ignore: u32) -> Result<Hit, Physics3DError> {
+    let row = engine.physics3d_cast_shape(
+        0.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1, 0.25, 0.0, 0.0, 100.0, ALL_BITS,
+        ALL_BITS, ignore,
+    )?;
+    Ok(hit_of(&row))
+}
+
+/// The same scene without the engine: `physics3d_overlap_shape` writes through a `u32`
+/// pointer, which a 64-bit host cannot pass.
+fn world_with_boxes(boxes: &[(u32, f32)]) -> Result<PhysicsWorld3D, Physics3DError> {
+    let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+    for &(slot, x) in boxes {
+        world.add_body(slot, x, 2.0, 3.0, 0, 1.0, 0.0, 0.0);
+        add_world_box(&mut world, slot, 0.0, 1)?;
+    }
+    world.step(0.016)?;
+    Ok(world)
+}
+
+fn add_world_box(
+    world: &mut PhysicsWorld3D,
+    slot: u32,
+    offset_x: f32,
+    collider_id: u32,
+) -> Result<(), Physics3DError> {
+    world.add_box_collider(
+        slot,
+        0.5,
+        0.5,
+        0.5,
+        offset_x,
+        0.0,
+        0.0,
+        false,
+        0.5,
+        0.0,
+        ALL_BITS,
+        ALL_BITS,
+        collider_id,
+    )
+}
+
+/// The sorted slots a box spanning x = -10 to 10 writes into `N` places.
+fn overlap<const N: usize>(world: &PhysicsWorld3D, ignore: u32) -> Vec<u32> {
+    let mut out = [0; N];
+    let count = world.overlap_shape(
+        0.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0, 0, 10.0, 0.5, 0.5, ALL_BITS, ALL_BITS, &mut out, ignore,
+    );
+    let mut slots: Vec<u32> = out.into_iter().take(count as usize).collect();
+    slots.sort_unstable();
+    slots
+}
+
+/// The near box holds the origin of the casts; the far one is 4.5 units away.
+const NEAR_AND_FAR: [(u32, f32); 2] = [(1, 0.0), (2, 5.0)];
+
+#[test]
+fn cast_ray_skips_the_ignored_body_and_hits_the_one_behind() -> Result<(), Physics3DError> {
+    let engine = engine_with_boxes(&NEAR_AND_FAR)?;
+    assert_hit(ray(&engine, NONE)?, 1, 0.0);
+    assert_hit(ray(&engine, 1)?, 2, 4.5);
+    Ok(())
+}
+
+#[test]
+fn cast_shape_skips_the_ignored_body_and_hits_the_one_behind() -> Result<(), Physics3DError> {
+    let engine = engine_with_boxes(&NEAR_AND_FAR)?;
+    assert_hit(sweep(&engine, NONE)?, 1, 0.0);
+    assert_hit(sweep(&engine, 1)?, 2, 4.25);
+    Ok(())
+}
+
+#[test]
+fn overlap_shape_leaves_out_the_ignored_body() -> Result<(), Physics3DError> {
+    let world = world_with_boxes(&[(1, 0.0), (2, 2.0), (3, 4.0)])?;
+    assert_eq!(overlap::<8>(&world, NONE), vec![1, 2, 3]);
+    assert_eq!(overlap::<8>(&world, 2), vec![1, 3]);
+    Ok(())
+}
+
+#[test]
+fn an_ignore_slot_with_no_body_skips_nothing() -> Result<(), Physics3DError> {
+    let boxes = [(1, 0.0), (2, 5.0), (3, -5.0)];
+    let mut engine = engine_with_boxes(&boxes)?;
+    engine.physics3d_remove_body(3)?;
+    engine.physics3d_step(0.016)?;
+    let mut world = world_with_boxes(&boxes)?;
+    world.remove_body(3);
+    world.step(0.016)?;
+    // None, a slot never used, the first slot past the capacity of 8, a removed body.
+    for ignore in [NONE, 0, 8, 3] {
+        assert_hit(ray(&engine, ignore)?, 1, 0.0);
+        assert_hit(sweep(&engine, ignore)?, 1, 0.0);
+        assert_eq!(overlap::<8>(&world, ignore), vec![1, 2], "ignore {ignore}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_body_at_slot_u32_max_is_still_found_when_ignore_is_u32_max() -> Result<(), Physics3DError> {
+    let boxes = [(u32::MAX, 0.0), (2, 5.0)];
+    let engine = engine_with_boxes(&boxes)?;
+    let world = world_with_boxes(&boxes)?;
+    assert_hit(ray(&engine, NONE)?, u32::MAX, 0.0);
+    assert_hit(sweep(&engine, NONE)?, u32::MAX, 0.0);
+    assert_eq!(overlap::<8>(&world, NONE), vec![2, u32::MAX]);
+    Ok(())
+}
+
+#[test]
+fn an_ignored_body_with_two_colliders_is_skipped_whole() -> Result<(), Physics3DError> {
+    let mut engine = engine_with_boxes(&NEAR_AND_FAR)?;
+    engine.physics3d_add_box_collider(
+        1, 0.5, 0.5, 0.5, 2.0, 0.0, 0.0, false, 0.5, 0.0, ALL_BITS, ALL_BITS, 2, None,
+    )?;
+    engine.physics3d_step(0.016)?;
+    let mut world = world_with_boxes(&NEAR_AND_FAR)?;
+    add_world_box(&mut world, 1, 2.0, 2)?;
+    world.step(0.016)?;
+    assert_hit(ray(&engine, 1)?, 2, 4.5);
+    assert_hit(sweep(&engine, 1)?, 2, 4.25);
+    assert_eq!(overlap::<8>(&world, 1), vec![2]);
+    Ok(())
+}
+
+#[test]
+fn the_ignored_body_takes_no_place_in_the_overlap_limit() -> Result<(), Physics3DError> {
+    let world = world_with_boxes(&[(1, 0.0), (2, 2.0), (3, 4.0)])?;
+    // Each body in turn: one of them is the first the broad phase visits.
+    for (ignore, others) in [(1, [2, 3]), (2, [1, 3]), (3, [1, 2])] {
+        assert_eq!(
+            overlap::<2>(&world, ignore),
+            others.to_vec(),
+            "ignore {ignore}"
+        );
+    }
     Ok(())
 }

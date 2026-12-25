@@ -102,7 +102,19 @@ fn on_world<R>(name: &str, f: impl FnOnce(&mut Engine) -> R + 'static) -> Case {
         for _ in 0..3 {
             let _ = e.physics3d_step(0.016);
         }
-        let _ = e.physics3d_cast_ray(0.0, 5.0, 0.0, 0.0, -1.0, 0.0, 100.0, ALL, ALL, true);
+        let _ = e.physics3d_cast_ray(
+            0.0,
+            5.0,
+            0.0,
+            0.0,
+            -1.0,
+            0.0,
+            100.0,
+            ALL,
+            ALL,
+            true,
+            u32::MAX,
+        );
         states_finite(&mut e)
     };
     (name.to_string(), Box::new(run))

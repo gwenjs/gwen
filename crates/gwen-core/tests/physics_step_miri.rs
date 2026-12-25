@@ -196,6 +196,7 @@ fn overlap_after_step_writes_the_entity() -> Result<(), gwen_core::physics3d::Ph
         0xFFFF_FFFF,
         0xFFFF_FFFF,
         &mut buf,
+        u32::MAX,
     );
     assert_eq!(count, 1);
     assert_eq!(buf[0], 4);

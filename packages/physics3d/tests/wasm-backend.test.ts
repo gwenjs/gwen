@@ -866,6 +866,7 @@ describe("Group C — RFC-07: spatial queries", () => {
       getEntityGeneration: vi.fn(() => 0),
       query: vi.fn(() => []),
       getComponent: vi.fn(),
+      memory: { view: () => ({ array: new Uint32Array(16), dispose() {} }) },
       isAlive: () => true,
       wasmBridge: null,
       disposables: { add() {} },
@@ -914,7 +915,7 @@ describe("Group C — RFC-07: spatial queries", () => {
 
     api.castRay({ x: 0, y: 10, z: 0 }, { x: 0, y: -1, z: 0 }, 50, { solid: false });
 
-    // args: ox, oy, oz, dx, dy, dz, maxDist, layers, mask, solid
+    // args: ox, oy, oz, dx, dy, dz, maxDist, layers, mask, solid, ignore
     expect(physics3dCastRay).toHaveBeenCalledWith(
       0,
       10,
@@ -926,6 +927,7 @@ describe("Group C — RFC-07: spatial queries", () => {
       expect.any(Number),
       expect.any(Number),
       false, // solid=false
+      0xffffffff, // ignore=none
     );
   });
 
@@ -1017,6 +1019,29 @@ describe("Group C — RFC-07: spatial queries", () => {
     expect(args[11]).toBe(0.5); // radius
     expect(args[12]).toBe(0);
     expect(args[13]).toBe(0);
+  });
+
+  it("the casts and the overlap pass 0xffffffff as the ignored slot", () => {
+    physics3dCastRay.mockReturnValue([0]);
+    physics3dCastShape.mockReturnValue([0]);
+    const { api } = setup();
+    const pos = { x: 0, y: 0, z: 0 };
+    const rot = { x: 0, y: 0, z: 0, w: 1 };
+    const dir = { x: 1, y: 0, z: 0 };
+    const shape = { type: "sphere", radius: 0.5 } as const;
+
+    api.castRay(pos, dir, 10);
+    api.castShape(pos, rot, dir, shape, 10);
+    api.overlapShape(pos, rot, shape);
+
+    const calls = [physics3dCastRay, physics3dCastShape, physics3dOverlapShape].map(
+      (query) => query.mock.calls[0] ?? [],
+    );
+    expect(calls.map((args) => [args.length, args.at(-1)])).toEqual([
+      [11, 0xffffffff],
+      [18, 0xffffffff],
+      [16, 0xffffffff],
+    ]);
   });
 
   // ─── projectPoint ────────────────────────────────────────────────────────

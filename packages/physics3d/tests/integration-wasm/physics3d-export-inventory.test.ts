@@ -96,7 +96,9 @@ describe("physics3d export inventory", () => {
     try {
       engine.physics3d_init(0, -9.81, 0, 32);
       expect(
-        thrownWasmCode(() => engine.physics3d_cast_ray(Number.NaN, 0, 0, 0, -1, 0, 10, 0, 0, true)),
+        thrownWasmCode(() =>
+          engine.physics3d_cast_ray(Number.NaN, 0, 0, 0, -1, 0, 10, 0, 0, true, 0xffffffff),
+        ),
       ).toBe("PHYSICS3D:INVALID_QUERY");
       expect(
         thrownWasmCode(() => engine.physics3d_project_point(Number.NaN, 0, 0, 0, 0, true)),
@@ -139,6 +141,7 @@ interface Physics3dEngine {
     layers: number,
     mask: number,
     solid: boolean,
+    ignore: number,
   ): Float32Array;
   physics3d_project_point(
     px: number,

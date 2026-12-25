@@ -55,7 +55,19 @@ fn on_world<R>(name: &str, f: impl FnOnce(&mut Engine) -> R + 'static) -> Case {
         let _ = f(&mut e);
         let _ = e.physics3d_step(0.016);
         let _ = e.physics3d_step(0.016);
-        let _ = e.physics3d_cast_ray(0.0, 5.0, 0.0, 0.0, -1.0, 0.0, 100.0, ALL, ALL, true);
+        let _ = e.physics3d_cast_ray(
+            0.0,
+            5.0,
+            0.0,
+            0.0,
+            -1.0,
+            0.0,
+            100.0,
+            ALL,
+            ALL,
+            true,
+            u32::MAX,
+        );
     };
     (name.to_string(), Box::new(run))
 }
@@ -200,7 +212,17 @@ fn cases() -> Vec<Case> {
                 Box::new(move || {
                     let Some(e) = world() else { return };
                     let _ = e.physics3d_cast_ray(
-                        r[0], r[1], r[2], r[3], r[4], r[5], r[6], ALL, ALL, solid,
+                        r[0],
+                        r[1],
+                        r[2],
+                        r[3],
+                        r[4],
+                        r[5],
+                        r[6],
+                        ALL,
+                        ALL,
+                        solid,
+                        u32::MAX,
                     );
                 }),
             ));
@@ -260,8 +282,24 @@ fn cases() -> Vec<Case> {
             Box::new(move || {
                 let Some(e) = world() else { return };
                 let _ = e.physics3d_cast_shape(
-                    p[0], p[1], p[2], qq[0], qq[1], qq[2], qq[3], dir[0], dir[1], dir[2], t, pp[0],
-                    pp[1], pp[2], m, ALL, ALL,
+                    p[0],
+                    p[1],
+                    p[2],
+                    qq[0],
+                    qq[1],
+                    qq[2],
+                    qq[3],
+                    dir[0],
+                    dir[1],
+                    dir[2],
+                    t,
+                    pp[0],
+                    pp[1],
+                    pp[2],
+                    m,
+                    ALL,
+                    ALL,
+                    u32::MAX,
                 );
             }),
         ));
@@ -306,7 +344,17 @@ fn push_extent_matrix(v: &mut Vec<Case>) {
                 Box::new(move || {
                     let Some(e) = world() else { return };
                     let _ = e.physics3d_cast_ray(
-                        origin[0], origin[1], origin[2], 0.0, -1.0, 0.0, 100.0, ALL, ALL, true,
+                        origin[0],
+                        origin[1],
+                        origin[2],
+                        0.0,
+                        -1.0,
+                        0.0,
+                        100.0,
+                        ALL,
+                        ALL,
+                        true,
+                        u32::MAX,
                     );
                 }),
             ));
@@ -321,7 +369,17 @@ fn push_extent_matrix(v: &mut Vec<Case>) {
                 Box::new(move || {
                     let Some(e) = world() else { return };
                     let _ = e.physics3d_cast_ray(
-                        0.0, 5.0, 0.0, dir[0], dir[1], dir[2], 100.0, ALL, ALL, true,
+                        0.0,
+                        5.0,
+                        0.0,
+                        dir[0],
+                        dir[1],
+                        dir[2],
+                        100.0,
+                        ALL,
+                        ALL,
+                        true,
+                        u32::MAX,
                     );
                 }),
             ));
@@ -330,7 +388,19 @@ fn push_extent_matrix(v: &mut Vec<Case>) {
             format!("matrix ray max_dist={label}"),
             Box::new(move || {
                 let Some(e) = world() else { return };
-                let _ = e.physics3d_cast_ray(0.0, 5.0, 0.0, 0.0, -1.0, 0.0, value, ALL, ALL, true);
+                let _ = e.physics3d_cast_ray(
+                    0.0,
+                    5.0,
+                    0.0,
+                    0.0,
+                    -1.0,
+                    0.0,
+                    value,
+                    ALL,
+                    ALL,
+                    true,
+                    u32::MAX,
+                );
             }),
         ));
         for (axis, point) in [
@@ -356,8 +426,24 @@ fn push_extent_matrix(v: &mut Vec<Case>) {
                 Box::new(move || {
                     let Some(e) = world() else { return };
                     let _ = e.physics3d_cast_shape(
-                        pos[0], pos[1], pos[2], 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0, 0.5, 0.5,
-                        0.5, 100.0, ALL, ALL,
+                        pos[0],
+                        pos[1],
+                        pos[2],
+                        0.0,
+                        0.0,
+                        0.0,
+                        1.0,
+                        0.0,
+                        -1.0,
+                        0.0,
+                        0,
+                        0.5,
+                        0.5,
+                        0.5,
+                        100.0,
+                        ALL,
+                        ALL,
+                        u32::MAX,
                     );
                 }),
             ));
@@ -373,8 +459,24 @@ fn push_extent_matrix(v: &mut Vec<Case>) {
                 Box::new(move || {
                     let Some(e) = world() else { return };
                     let _ = e.physics3d_cast_shape(
-                        0.0, 5.0, 0.0, rot[0], rot[1], rot[2], rot[3], 0.0, -1.0, 0.0, 0, 0.5, 0.5,
-                        0.5, 100.0, ALL, ALL,
+                        0.0,
+                        5.0,
+                        0.0,
+                        rot[0],
+                        rot[1],
+                        rot[2],
+                        rot[3],
+                        0.0,
+                        -1.0,
+                        0.0,
+                        0,
+                        0.5,
+                        0.5,
+                        0.5,
+                        100.0,
+                        ALL,
+                        ALL,
+                        u32::MAX,
                     );
                 }),
             ));
@@ -389,8 +491,24 @@ fn push_extent_matrix(v: &mut Vec<Case>) {
                 Box::new(move || {
                     let Some(e) = world() else { return };
                     let _ = e.physics3d_cast_shape(
-                        0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, dir[0], dir[1], dir[2], 0, 0.5, 0.5,
-                        0.5, 100.0, ALL, ALL,
+                        0.0,
+                        5.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        1.0,
+                        dir[0],
+                        dir[1],
+                        dir[2],
+                        0,
+                        0.5,
+                        0.5,
+                        0.5,
+                        100.0,
+                        ALL,
+                        ALL,
+                        u32::MAX,
                     );
                 }),
             ));
@@ -405,8 +523,24 @@ fn push_extent_matrix(v: &mut Vec<Case>) {
                 Box::new(move || {
                     let Some(e) = world() else { return };
                     let _ = e.physics3d_cast_shape(
-                        0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0, params[0], params[1],
-                        params[2], 100.0, ALL, ALL,
+                        0.0,
+                        5.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        1.0,
+                        0.0,
+                        -1.0,
+                        0.0,
+                        0,
+                        params[0],
+                        params[1],
+                        params[2],
+                        100.0,
+                        ALL,
+                        ALL,
+                        u32::MAX,
                     );
                 }),
             ));
@@ -416,8 +550,24 @@ fn push_extent_matrix(v: &mut Vec<Case>) {
             Box::new(move || {
                 let Some(e) = world() else { return };
                 let _ = e.physics3d_cast_shape(
-                    0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0, 0.5, 0.5, 0.5, value,
-                    ALL, ALL,
+                    0.0,
+                    5.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    -1.0,
+                    0.0,
+                    0,
+                    0.5,
+                    0.5,
+                    0.5,
+                    value,
+                    ALL,
+                    ALL,
+                    u32::MAX,
                 );
             }),
         ));
@@ -463,8 +613,22 @@ fn overlap_shape_case(pos: [f32; 3], rot: [f32; 4], params: [f32; 3]) {
         let ptr = engine.alloc_shared_buffer(16);
         if let Ok(out_ptr) = u32::try_from(ptr) {
             let _ = engine.physics3d_overlap_shape(
-                pos[0], pos[1], pos[2], rot[0], rot[1], rot[2], rot[3], 0, params[0], params[1],
-                params[2], ALL, ALL, out_ptr, 4,
+                pos[0],
+                pos[1],
+                pos[2],
+                rot[0],
+                rot[1],
+                rot[2],
+                rot[3],
+                0,
+                params[0],
+                params[1],
+                params[2],
+                ALL,
+                ALL,
+                out_ptr,
+                4,
+                u32::MAX,
             );
         }
         let _ = engine.free_shared_buffer(ptr, 16);
@@ -474,8 +638,21 @@ fn overlap_shape_case(pos: [f32; 3], rot: [f32; 4], params: [f32; 3]) {
     let Ok(world) = built else { return };
     let mut out = [0u32; 4];
     let _ = world.overlap_shape(
-        pos[0], pos[1], pos[2], rot[0], rot[1], rot[2], rot[3], 0, params[0], params[1], params[2],
-        ALL, ALL, &mut out,
+        pos[0],
+        pos[1],
+        pos[2],
+        rot[0],
+        rot[1],
+        rot[2],
+        rot[3],
+        0,
+        params[0],
+        params[1],
+        params[2],
+        ALL,
+        ALL,
+        &mut out,
+        u32::MAX,
     );
 }
 
@@ -537,7 +714,17 @@ fn push_large_directions(v: &mut Vec<Case>) {
             Box::new(move || {
                 let Some(e) = floor_and_mesh() else { return };
                 let _ = e.physics3d_cast_ray(
-                    0.0, 1.0, 0.0, dir[0], dir[1], dir[2], 100.0, ALL, ALL, true,
+                    0.0,
+                    1.0,
+                    0.0,
+                    dir[0],
+                    dir[1],
+                    dir[2],
+                    100.0,
+                    ALL,
+                    ALL,
+                    true,
+                    u32::MAX,
                 );
             }),
         ));
@@ -546,8 +733,24 @@ fn push_large_directions(v: &mut Vec<Case>) {
             Box::new(move || {
                 let Some(e) = floor_and_mesh() else { return };
                 let _ = e.physics3d_cast_shape(
-                    0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, dir[0], dir[1], dir[2], 0, 0.5, 0.5, 0.5,
-                    100.0, ALL, ALL,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    dir[0],
+                    dir[1],
+                    dir[2],
+                    0,
+                    0.5,
+                    0.5,
+                    0.5,
+                    100.0,
+                    ALL,
+                    ALL,
+                    u32::MAX,
                 );
             }),
         ));
@@ -664,7 +867,19 @@ fn mesh_pose_case(x: f32, kind: u8, kinematic: bool, vertices: [f32; 9]) {
     let state: Vec<f32> = engine.physics3d_get_body_state(0).unwrap_or_default();
     assert_eq!(state.first().copied(), Some(x), "pose {state:?}");
     let _ = engine.physics3d_project_point(0.0, 0.0, 0.0, ALL, ALL, true);
-    let _ = engine.physics3d_cast_ray(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 100.0, ALL, ALL, true);
+    let _ = engine.physics3d_cast_ray(
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        100.0,
+        ALL,
+        ALL,
+        true,
+        u32::MAX,
+    );
 }
 
 /// Panic message and source location, or `None` when `f` returns.
