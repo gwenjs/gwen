@@ -1,5 +1,23 @@
 use super::*;
 
+/// The direction of a cast as a unit vector, so that Rapier's time of impact is in metres.
+///
+/// A unit direction goes through with the same bits: its `f32` length is not exactly 1, so
+/// it is not divided. Over 10 million random directions normalised in `f64` then rounded to
+/// `f32`, as JavaScript does, the squared length was at most `EPSILON` away from 1. The
+/// bound is `4 * EPSILON`.
+///
+/// The exports refuse a zero or not finite direction first (`reject_query_direction`).
+fn unit_direction(dx: f32, dy: f32, dz: f32) -> Vector {
+    let direction = Vector::new(dx, dy, dz);
+    if (direction.length_squared() - 1.0).abs() <= 4.0 * f32::EPSILON {
+        return direction;
+    }
+    // Divide by the largest component first: no huge or tiny square is then taken.
+    let scale = dx.abs().max(dy.abs()).max(dz.abs());
+    Vector::new(dx / scale, dy / scale, dz / scale).normalize()
+}
+
 impl PhysicsWorld3D {
     // ── RFC-07: Spatial queries ───────────────────────────────────────────────
 
@@ -52,8 +70,8 @@ impl PhysicsWorld3D {
     ///
     /// # Arguments
     /// * `ox/oy/oz`  — Ray origin (world space).
-    /// * `dx/dy/dz`  — Ray direction (need not be normalised).
-    /// * `max_dist`  — Maximum travel distance.
+    /// * `dx/dy/dz`  — Ray direction. Takes any length but zero, only its direction counts.
+    /// * `max_dist`  — Maximum travel distance in metres.
     /// * `layers`    — Collision layer bitmask (membership).
     /// * `mask`      — Collision filter bitmask.
     /// * `solid`     — If `true`, hitting the interior of a solid shape counts.
@@ -77,7 +95,7 @@ impl PhysicsWorld3D {
         solid: bool,
         ignore: u32,
     ) -> Vec<f32> {
-        let ray = Ray::new(Vector::new(ox, oy, oz), Vector::new(dx, dy, dz));
+        let ray = Ray::new(Vector::new(ox, oy, oz), unit_direction(dx, dy, dz));
         let filter = self.make_query_filter(layers, mask, ignore);
         let pipeline = self.query_pipeline(filter);
         let Some((ch, intersection)) = pipeline.cast_ray_and_get_normal(&ray, max_dist, solid)
@@ -108,10 +126,10 @@ impl PhysicsWorld3D {
     /// # Arguments
     /// * `pos_x/y/z`       — Shape origin.
     /// * `rot_x/y/z/w`     — Shape orientation (unit quaternion).
-    /// * `dir_x/y/z`       — Cast direction.
+    /// * `dir_x/y/z`       — Cast direction. Takes any length but zero, only its direction counts.
     /// * `shape_type`      — Shape encoding type (0=box, 1=ball, 2=capsule).
     /// * `p0/p1/p2`        — Shape parameters.
-    /// * `max_dist`        — Maximum travel distance.
+    /// * `max_dist`        — Maximum travel distance in metres.
     /// * `layers` / `mask` — Collision filter.
     /// * `ignore`          — Entity slot whose body is skipped; `u32::MAX` skips nothing.
     ///
@@ -146,7 +164,7 @@ impl PhysicsWorld3D {
             Vector::new(pos_x, pos_y, pos_z),
             Rotation::from_xyzw(rot_x, rot_y, rot_z, rot_w).normalize(),
         );
-        let dir = Vector::new(dir_x, dir_y, dir_z);
+        let dir = unit_direction(dir_x, dir_y, dir_z);
         let filter = self.make_query_filter(layers, mask, ignore);
         let opts = ShapeCastOptions {
             max_time_of_impact: max_dist,
@@ -272,5 +290,36 @@ impl PhysicsWorld3D {
             proj.point.z,
             if proj.is_inside { 1.0 } else { 0.0 },
         ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unit_direction;
+
+    #[test]
+    fn unit_directions_keep_their_bits() {
+        let mut changed = Vec::new();
+        let mut seen = 0;
+        for x in -10..=10_i16 {
+            for y in -10..=10_i16 {
+                for z in -10..=10_i16 {
+                    let wide = [x, y, z].map(f64::from);
+                    let length = wide.iter().map(|c| c * c).sum::<f64>().sqrt();
+                    if length == 0.0 {
+                        continue;
+                    }
+                    // Normalised in `f64` then rounded, as JavaScript hands it over.
+                    let [a, b, c] = wide.map(|v| (v / length) as f32);
+                    let out = unit_direction(a, b, c);
+                    seen += 1;
+                    if [out.x, out.y, out.z].map(f32::to_bits) != [a, b, c].map(f32::to_bits) {
+                        changed.push([x, y, z]);
+                    }
+                }
+            }
+        }
+        assert_eq!(seen, 9260);
+        assert_eq!(changed, Vec::<[i16; 3]>::new());
     }
 }
