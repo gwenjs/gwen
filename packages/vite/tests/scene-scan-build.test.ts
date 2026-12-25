@@ -21,7 +21,7 @@ let apps = 0;
 beforeAll(() => {
   base = realpathSync(mkdtempSync(join(tmpdir(), "gwen-vite-scan-")));
   mkdirSync(join(base, "node_modules", "@gwenjs"), { recursive: true });
-  for (const name of ["app", "core", "kit", "physics2d", "physics3d", "vite"]) {
+  for (const name of ["app", "core", "kit", "vite"]) {
     symlinkSync(join(packages, name), join(base, "node_modules", "@gwenjs", name), "dir");
   }
 });
