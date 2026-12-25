@@ -672,7 +672,9 @@ fn buffer_is_fixed() -> Result<(), Physics2DError> {
     init(&mut first)?;
     block(&mut first, 3, (3.0, 0.0), (0.5, 0.5))?;
     first.physics_step(0.1)?;
-    assert_eq!(cast(&mut first)?, one, "the address outlives the world");
-    assert_eq!(words(Ok(one))?.first().copied(), Some(3));
+    // Read through the new pointer: the cast wrote the buffer, so Miri retires `one`.
+    let again = cast(&mut first)?;
+    assert_eq!(again, one, "the address outlives the world");
+    assert_eq!(words(Ok(again))?.first().copied(), Some(3));
     Ok(())
 }
