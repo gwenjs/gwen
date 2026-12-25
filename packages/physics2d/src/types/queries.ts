@@ -1,5 +1,5 @@
 /**
- * The types of the 2D ray cast, `castRay`.
+ * The types of the 2D queries, `castRay` and `castShape`.
  */
 import type { Vec2 } from "@gwenjs/math";
 import type { LayerSelector } from "@gwenjs/physics-core";
@@ -32,7 +32,25 @@ export interface CastRayOpts {
   solid?: boolean | undefined;
 }
 
-/** The answer of one ray. `castRay` returns it, and fills the one you give it. */
+/** The shape of a query, with the sizes of the 2D collider composables, in world units. */
+export type QueryShape =
+  | { type: "box"; w: number; h: number }
+  | { type: "sphere"; radius: number }
+  /** `height` is the TOTAL height: under `2 * radius` the shape is a ball. */
+  | { type: "capsule"; radius: number; height: number };
+
+/** Options of `castShape`: those of `castRay` but `solid`, plus the shape. */
+export interface CastShapeOpts extends Omit<CastRayOpts, "solid"> {
+  /** The shape that moves from `origin` along `direction`. */
+  shape: QueryShape;
+  /**
+   * Turn of the shape, in radians.
+   * @default 0
+   */
+  angle?: number | undefined;
+}
+
+/** The answer of one cast. `castRay` and `castShape` return it, and fill the one you give them. */
 export interface RaycastResult {
   /** `true` when the ray hit a collider. Every other field is reset on a miss. */
   hit: boolean;

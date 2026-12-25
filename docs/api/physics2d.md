@@ -714,6 +714,37 @@ export function lineOfSight(x: number, y: number): boolean {
 - With `out`, the call fills and returns that object, `normal` and `point` included, and makes no new one.
 - A bad origin, direction or `maxDist` throws [`PHYSICS2D:INVALID_QUERY`](/api/errors#physics2d-invalid-query). An unknown layer name throws [`PHYSICS2D:UNKNOWN_LAYER`](/api/errors#physics2d-unknown-layer).
 
+### castShape(physics, options, out?) {#cast-shape}
+
+The closest hit of a shape that moves along a direction: it finds what a ray passes beside. Like `castRay`, it is a function, and the answer and `out` are the same.
+
+```ts check
+import { castShape, usePhysics2D } from "@gwenjs/physics2d";
+
+export function roomAhead(x: number, y: number): number {
+  const physics = usePhysics2D();
+  const hit = castShape(physics, {
+    shape: { type: "box", w: 16, h: 32 },
+    origin: { x, y },
+    direction: { x: 1, y: 0 },
+    maxDist: 8,
+    groups: ["wall"],
+  });
+  return hit.hit ? hit.distance : 8;
+}
+```
+
+It takes the options of `castRay` but `solid`, plus:
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `shape` | `QueryShape` | required | `{ type: "box", w, h }`, `{ type: "sphere", radius }` or `{ type: "capsule", radius, height }`, in world units. `height` is the total height: under `2 * radius` the shape is a ball. |
+| `angle` | `number` | `0` | Turn of the shape, in radians. |
+
+- A shape that overlaps or touches a collider at the start hits it at distance 0, whatever the direction, with a normal of `(0, 0)` and `origin` as point.
+- `distance` is how far `origin` moves. `point` and `normal` are on the collider hit.
+- A negative size, or one that is not a number, throws [`PHYSICS2D:INVALID_COLLIDER`](/api/errors#physics2d-invalid-collider). A bad origin, angle, direction or `maxDist` throws [`PHYSICS2D:INVALID_QUERY`](/api/errors#physics2d-invalid-query). An unknown layer name throws [`PHYSICS2D:UNKNOWN_LAYER`](/api/errors#physics2d-unknown-layer).
+
 ### useRaycast(options) {#use-raycast}
 
 A ray cast after each physics step, so `onUpdate` reads the answer of its own frame. It takes the options of `castRay`, with `origin` as a function that defaults to the world origin. It returns a read-only handle with the fields of the answer above, and `dispose()`.

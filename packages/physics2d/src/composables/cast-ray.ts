@@ -1,5 +1,5 @@
 /**
- * @file castRay() — the 2D ray cast.
+ * @file castRay() — the 2D ray cast, and the one call that reads the answer of a 2D cast.
  */
 import { ownerOf, ownsBody } from "@gwenjs/physics-core";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
@@ -8,7 +8,7 @@ import type { Vec2 } from "@gwenjs/math";
 import { Physics2DErrorCodes } from "../errors";
 import { bodySeams, type BodySeam } from "../internal/body-owner.js";
 import { failExport } from "../plugin/wasm-errors";
-import type { CastRayOpts, Physics2DAPI, RaycastResult } from "../types/index";
+import type { CastRayOpts, Physics2DAPI, QueryShape, RaycastResult } from "../types/index";
 
 /** `u32::MAX`: no collider id in the answer, no entity to ignore in the query. */
 const NONE = 0xffff_ffff;
@@ -49,9 +49,10 @@ export function miss(out: RaycastResult): RaycastResult {
 }
 
 /**
- * One ray in the world of the last step, written into `out`. Allocates nothing. Keep it over
- * 460 bytes of bytecode, V8's inlining limit: inlined into a caller, its glue call can be left
- * out of line, and then the numbers of the ray are boxed.
+ * One ray, or one `shape` turned by `angle`, in the world of the last step, written into `out`.
+ * Allocates nothing. One function for the calls and the reading, over 460 bytes of bytecode, V8's
+ * inlining limit: inlined into a caller, a glue call can be left out of line, and then the numbers
+ * of the cast are boxed.
  */
 export function cast(
   seam: BodySeam,
@@ -62,36 +63,61 @@ export function cast(
   ignore: EntityId | undefined,
   solid: boolean,
   out: RaycastResult,
+  shape?: QueryShape,
+  angle = 0,
 ): RaycastResult {
   const skipped = ignore !== undefined && ownsBody(seam.st, ignore) ? entityIndex(ignore) : NONE;
   const pb = seam.surface.exports;
   let address: number;
   try {
-    address = pb.physics_cast_ray(
-      origin.x,
-      origin.y,
-      direction.x,
-      direction.y,
-      maxDist,
-      groups,
-      skipped,
-      solid,
-    );
+    if (shape === undefined) {
+      address = pb.physics_cast_ray(
+        origin.x,
+        origin.y,
+        direction.x,
+        direction.y,
+        maxDist,
+        groups,
+        skipped,
+        solid,
+      );
+    } else {
+      // The `kind` codes and half sizes of `physics_set_collider_shape`.
+      let kind = 1;
+      let a: number;
+      let b = 0;
+      if (shape.type === "box") {
+        kind = 0;
+        a = shape.w / 2;
+        b = shape.h / 2;
+      } else {
+        a = shape.radius;
+        if (shape.type === "capsule") {
+          kind = 2;
+          // As `useCapsuleCollider`: `height` is the total one, and a low capsule is a ball.
+          b = Math.max(0, shape.height / 2 - a);
+        }
+      }
+      address = pb.physics_cast_shape(
+        kind,
+        a,
+        b,
+        origin.x,
+        origin.y,
+        angle,
+        direction.x,
+        direction.y,
+        maxDist,
+        groups,
+        skipped,
+      );
+    }
   } catch (err) {
-    return failExport(seam.st, "physics_cast_ray", err);
+    const called = shape === undefined ? "physics_cast_ray" : "physics_cast_shape";
+    return failExport(seam.st, called, err);
   }
   const memory = seam.surface.memory;
-  if (address === 0 || memory === null) {
-    out.hit = false;
-    out.entity = undefined;
-    out.colliderId = undefined;
-    out.distance = 0;
-    out.normal.x = 0;
-    out.normal.y = 0;
-    out.point.x = 0;
-    out.point.y = 0;
-    return out;
-  }
+  if (address === 0 || memory === null) return miss(out);
   // Read after the call, which may grow the memory. Seven words: slot, collider id, distance,
   // normal, point.
   let view = views.get(seam);
