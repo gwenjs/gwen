@@ -743,7 +743,7 @@ export function watchGround(self: EntityId, at: { x: number; y: number }): void 
 - Un capteur est touché comme tout collider. `groups` permet d'écarter les capteurs.
 - Une frame sans pas (`dt` 0, simulation retenue) ne lance rien et garde la dernière réponse.
 - Les vecteurs `normal` et `point` sont réutilisés : ce sont les mêmes objets à chaque pas. Copiez une valeur que vous gardez.
-- Le rayon s'arrête quand sa portée se termine (acteur, système, plugin), à `dispose()` ou à l'arrêt du moteur. Le handle lit alors une absence d'impact. Dans `engine.run()` il n'y a pas de portée : appelez `dispose()`. Un acteur d'un pool, une fois relâché, lit une absence d'impact jusqu'au premier lancer de sa vie suivante.
+- Le rayon s'arrête quand sa portée se termine (acteur, système, plugin), au retrait du plugin physique, à `dispose()` ou à l'arrêt du moteur. Le handle lit alors une absence d'impact. Dans `engine.run()` il n'y a pas de portée : appelez `dispose()`. Un acteur d'un pool, une fois relâché, lit une absence d'impact jusqu'au premier lancer de sa vie suivante.
 - Un lancer qui échoue pendant une frame est signalé sur `engine:error`, et le handle lit une absence d'impact. Une origine ou une direction invalide donne [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query).
 
 ### findPath(from, to, opts?) {#find-path}

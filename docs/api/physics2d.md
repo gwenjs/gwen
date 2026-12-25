@@ -743,7 +743,7 @@ export function watchGround(self: EntityId, at: { x: number; y: number }): void 
 - A sensor is hit like any collider. Leave sensors out with `groups`.
 - A frame with no step (`dt` 0, a held simulation) casts nothing and keeps the last answer.
 - The `normal` and `point` vectors are reused: they are the same objects at each step. Copy a value you keep.
-- The ray stops when its scope ends (actor, system, plugin), at `dispose()` or when the engine stops. The handle then reads a miss. Inside `engine.run()` there is no scope: call `dispose()`. A released pooled actor reads a miss until its next life casts.
+- The ray stops when its scope ends (actor, system, plugin), when the physics plugin is unused, at `dispose()` or when the engine stops. The handle then reads a miss. Inside `engine.run()` there is no scope: call `dispose()`. A released pooled actor reads a miss until its next life casts.
 - A cast that fails during a frame is reported on `engine:error`, and the handle reads a miss. A bad origin or direction gives [`PHYSICS2D:INVALID_QUERY`](/api/errors#physics2d-invalid-query).
 
 ### findPath(from, to, opts?) {#find-path}
