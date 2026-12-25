@@ -169,6 +169,11 @@ function holder() {
 /** A sphere of radius 1, on the body. */
 const round = () => void useSphereCollider({ radius: 1 });
 const leftSphere = () => void useSphereCollider({ radius: 1, offsetX: -4 });
+/** The shapes the service puts on the body, each one as high as `round`. */
+const serviceShapes = [
+  (id: EntityId) => usePhysics2D().addBoxCollider(id, 1, 1),
+  (id: EntityId) => usePhysics2D().addBallCollider(id, 1),
+];
 const rightCapsule = () => void useCapsuleCollider({ radius: 0.5, height: 4, offsetX: 4 });
 
 /** Where a ball rests on a shape: its x, then its height. */
@@ -209,6 +214,17 @@ describe("the 2D static body of the actor", () => {
         expect(world.calls()).toEqual([1, 0]);
         expect(world.physics.getBodyKind(id)).toBe("fixed");
         for (const [x, rest] of rests) near(await world.drop(x), rest);
+      }
+    }
+    // A shape of the service is in the world too. A kinematic body that stands still holds alike.
+    for (const actorBody of [useStaticBody, useKinematicBody]) {
+      for (const shape of serviceShapes) {
+        const world = await openWorld();
+        await world.spawn(() => {
+          actorBody();
+          shape(useEntityId());
+        });
+        near(await world.drop(0), 1.5);
       }
     }
   });
@@ -444,11 +460,10 @@ describe("the 2D static body of the actor", () => {
     }
   });
 
-  it("no false warning", async () => {
-    const box = (id: EntityId) => usePhysics2D().addBoxCollider(id, 1, 1);
-    const ball = (id: EntityId) => usePhysics2D().addBallCollider(id, 1);
+  it.runIf(__GWEN_DEV__)("no false warning", async () => {
+    // Dev only: production logs no such warning, with or without the fix.
     for (const body of [useStaticBody, useKinematicBody]) {
-      for (const shape of [box, ball]) {
+      for (const shape of serviceShapes) {
         const world = await openWorld();
         let shaped = true;
         const { spawn, despawn } = await world.actorOf(() => {
@@ -465,7 +480,7 @@ describe("the 2D static body of the actor", () => {
         // The same actor with no shape still warns.
         shaped = false;
         spawned(spawn);
-        expect(bare()).toHaveLength(__GWEN_DEV__ ? 1 : 0);
+        expect(bare()).toHaveLength(1);
       }
     }
   });
