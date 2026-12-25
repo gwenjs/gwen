@@ -204,6 +204,30 @@ function listen(handle: Handle): [string, EntityId][] {
 
 const seen = (handle: Handle, log: [string, EntityId][]) => [handle.touching, log];
 
+/** A static actor with sensors `a` at x 0 and `b` at x 3, of radius 2; `a` heard `other`. */
+async function twoSensors(dim: Dim) {
+  const world = await open(dim);
+  const { parts } = await world.actor(() => {
+    dim.fixed();
+    const sensor = { radius: 2, sensor: true };
+    return { a: dim.ball(sensor), b: dim.ball({ ...sensor, offsetX: 3 }) };
+  });
+  const { a, b } = parts;
+  const logA = listen(a);
+  const logB = listen(b);
+  const other = world.other(100);
+  // First in the box of `b` only, then in `a`: the two ends then come in the order `a`, `b`.
+  world.service.move(other, 5.3, 2.3);
+  await world.step();
+  world.service.move(other, 1.2, 1.9);
+  await world.step();
+  expect([seen(a, logA), seen(b, logB)]).toEqual([
+    [1, [["enter", other]]],
+    [0, []],
+  ]);
+  return { world, a, b, logA, logB, other };
+}
+
 describe.each([dim2d, dim3d])("touches, $variant", (dim) => {
   it("sensor", async () => {
     for (const order of ["other first", "actor first"]) {
@@ -374,6 +398,45 @@ describe.each([dim2d, dim3d])("touches, $variant", (dim) => {
     setEntityDormant(world.engine, sleeper, false);
     await world.step(3);
     expect(seen(parts.sensor, log)).toEqual([1, [["enter", sleeper]]]);
+  });
+
+  it("dropped start, two sensors", async () => {
+    for (const drop of ["asleep", "no body", "destroyed"]) {
+      const { world, a, b, logA, logB, other } = await twoSensors(dim);
+      // `b` starts in a step whose dispatch drops it.
+      world.service.move(other, 1.5, 0.5);
+      world.afterStep(() => {
+        if (drop === "asleep") void setEntityDormant(world.engine, other, true);
+        else if (drop === "no body") world.service.removeBody(other);
+        else world.engine.destroyEntity(other);
+      });
+      await world.step(3);
+      const calls = [
+        ["enter", other],
+        ["exit", other],
+      ];
+      expect([seen(a, logA), seen(b, logB)], drop).toEqual([
+        [0, calls],
+        [0, []],
+      ]);
+    }
+  });
+
+  it("dropped start, the heard end alone", async () => {
+    const { world, a, logA, other } = await twoSensors(dim);
+    // Asleep for one dispatch only: the world keeps the pair of `b`, which nothing heard.
+    world.service.move(other, 1.5, 0.5);
+    world.afterStep(() => void setEntityDormant(world.engine, other, true));
+    await world.step(1);
+    setEntityDormant(world.engine, other, false);
+    // Out of `a`, still in `b`.
+    world.service.move(other, 4);
+    await world.step();
+    const calls = [
+      ["enter", other],
+      ["exit", other],
+    ];
+    expect(seen(a, logA)).toEqual([0, calls]);
   });
 
   it("off or removed", async () => {
