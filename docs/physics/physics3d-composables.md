@@ -303,7 +303,7 @@ onUpdate(() => {
 })
 ```
 
-`castRay(origin, direction, maxDist, opts?)` returns the nearest `RayHit` (`entity`, `distance`, `normal`, `point`) or `null`. `opts` takes `layer`, `mask` and `solid`.
+`castRay(origin, direction, maxDist, opts?)` returns the nearest `RayHit` (`entity`, `distance`, `normal`, `point`) or `null`. `opts` takes `layer`, `mask` and `solid`, plus the [query filters](#query-filters).
 
 ### Shape Casts
 
@@ -372,6 +372,37 @@ const GroundSensor = defineActor(PlayerPrefab, () => {
 ```
 
 The handle reports `hit`, `entity`, `distance`, `normal` and `point` (`useShapeCast` adds `witnessA` and `witnessB`; `useOverlap` reports `count` and `entities`). A miss, a destroyed hit entity, `dispose()` and the engine teardown reset it: `hit` is `false` and `count` is `0`. The vectors and the `entities` array are reused each step: copy what you keep. A slot made in an actor, a system or a plugin is released when that scope ends. Inside `engine.run()`, call `dispose()`.
+
+### Query filters
+
+`castRay`, `castShape`, `overlapShape`, `useRaycast`, `useShapeCast` and `useOverlap` also take two filters:
+
+- `groups`: the layers the query sees, as a mask, a name of `Physics3DConfig.layers` or a list. A collider is seen when one of its own layers is in it. `[]` is every layer, `0` none.
+- `ignore`: an entity whose body is skipped. A dead one, or one with no body, skips nothing.
+
+With both `groups` and `mask`, `groups` is used; `layer` still applies. An unknown name throws `PHYSICS3D:UNKNOWN_LAYER`. A composable reads `groups` once, at its call, and `ignore` at each step.
+
+```ts check
+import { usePhysics3D, useRaycast } from '@gwenjs/physics3d'
+import type { EntityId } from '@gwenjs/schema'
+
+declare const self: EntityId
+
+const at = { x: 0, y: 1, z: 0 }
+const down = { x: 0, y: -1, z: 0 }
+
+// A ray that passes through its own actor
+const ground = useRaycast({
+  origin: () => at,
+  direction: down,
+  maxDist: 2,
+  groups: ['ground'],
+  ignore: self,
+})
+
+// The same filters on a one-time query
+const hit = usePhysics3D().castRay(at, down, 2, { groups: 'ground', ignore: self })
+```
 
 ## Joints
 

@@ -31,10 +31,11 @@ export interface UseShapeCastHandle extends ShapeCastHandle {
  * `engine.run()`, or a plugin lifecycle hook).
  *
  * @param opts - Cast shape, direction, max distance, layer masks, and optional
- *   per-frame origin/rotation callbacks.
+ *   per-frame origin/rotation callbacks. `groups` is read here, once; `ignore` at each step.
  * @returns A {@link UseShapeCastHandle} with the hit properties and a
  *   `dispose()` method.
  * @throws {GwenPluginNotFoundError} If `physics3dPlugin()` is not registered.
+ * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` for an unknown `groups` name.
  *
  * @example
  * ```typescript

@@ -1,5 +1,6 @@
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
+import type { LayerSelector } from "@gwenjs/physics-core";
 
 import type { Physics3DColliderShape } from "./colliders";
 
@@ -292,6 +293,18 @@ export interface RaycastOpts {
    */
   mask?: number;
   /**
+   * The layers the query sees: a mask, a layer name or a list. A collider is seen when one of
+   * its own layers is in it; `[]` is every layer. Used instead of `mask` when both are given.
+   * A composable reads it once, at its call.
+   * @default every layer
+   */
+  groups?: LayerSelector | undefined;
+  /**
+   * An entity whose body is skipped. A dead one, or one with no body, skips nothing. A
+   * composable reads it at each step.
+   */
+  ignore?: EntityId | undefined;
+  /**
    * Whether a ray starting inside a solid collider registers a hit.
    * @default true
    */
@@ -365,6 +378,18 @@ export interface ShapeCastOpts {
    * @default 0xFFFFFFFF
    */
   mask?: number;
+  /**
+   * The layers the query sees: a mask, a layer name or a list. A collider is seen when one of
+   * its own layers is in it; `[]` is every layer. Used instead of `mask` when both are given.
+   * A composable reads it once, at its call.
+   * @default every layer
+   */
+  groups?: LayerSelector | undefined;
+  /**
+   * An entity whose body is skipped. A dead one, or one with no body, skips nothing. A
+   * composable reads it at each step.
+   */
+  ignore?: EntityId | undefined;
   /**
    * Callback returning the cast origin each frame.
    * @default () => \{ x: 0, y: 0, z: 0 \}
@@ -440,6 +465,18 @@ export interface OverlapOpts {
    * @default 0xFFFFFFFF
    */
   mask?: number;
+  /**
+   * The layers the query sees: a mask, a layer name or a list. A collider is seen when one of
+   * its own layers is in it; `[]` is every layer. Used instead of `mask` when both are given.
+   * A composable reads it once, at its call.
+   * @default every layer
+   */
+  groups?: LayerSelector | undefined;
+  /**
+   * An entity whose body is skipped. A dead one, or one with no body, skips nothing. A
+   * composable reads it at each step.
+   */
+  ignore?: EntityId | undefined;
   /**
    * Maximum number of overlapping entities returned per step. Values above 16 are capped at 16.
    * @default 16

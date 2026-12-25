@@ -32,9 +32,11 @@ export interface UseOverlapHandle extends OverlapHandle {
  *
  * @param opts - Query shape, layer masks, max results, and per-frame origin
  *   callback (required). An optional rotation callback may also be supplied.
+ *   `groups` is read here, once; `ignore` at each step.
  * @returns A {@link UseOverlapHandle} with the entity list and a
  *   `dispose()` method.
  * @throws {GwenPluginNotFoundError} If `physics3dPlugin()` is not registered.
+ * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` for an unknown `groups` name.
  *
  * @example
  * ```typescript

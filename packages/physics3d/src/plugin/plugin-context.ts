@@ -139,18 +139,34 @@ export interface PluginContext {
 
   // ── Raycast slots ──────────────────────────────────────────────────────────
   nextRaycastSlotId: number;
-  raycastSlots: Map<number, { opts: RaycastOpts; result: RaycastSlotResult }>;
+  raycastSlots: Map<
+    number,
+    { opts: RaycastOpts; result: RaycastSlotResult; groups: number | undefined }
+  >;
 
   // ── Shape-cast slots ───────────────────────────────────────────────────────
   nextShapeCastSlotId: number;
   shapeCastSlots: Map<
     number,
-    { opts: ShapeCastOpts; result: ShapeCastSlotResult; shape: EncodedShape }
+    {
+      opts: ShapeCastOpts;
+      result: ShapeCastSlotResult;
+      shape: EncodedShape;
+      groups: number | undefined;
+    }
   >;
 
   // ── Overlap slots ──────────────────────────────────────────────────────────
   nextOverlapSlotId: number;
-  overlapSlots: Map<number, { opts: OverlapOpts; result: OverlapSlotResult; shape: EncodedShape }>;
+  overlapSlots: Map<
+    number,
+    {
+      opts: OverlapOpts;
+      result: OverlapSlotResult;
+      shape: EncodedShape;
+      groups: number | undefined;
+    }
+  >;
   overlapScratch: MemoryView<"u32"> | null;
   overlapScratchPtr: number;
 

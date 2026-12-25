@@ -7,7 +7,10 @@
  */
 
 import type { Quat, Vec3 } from "@gwenjs/math";
-import { createEntityId, type EntityId } from "@gwenjs/schema";
+import { createEntityId, entityIndex, type EntityId } from "@gwenjs/schema";
+import { ownsBody } from "@gwenjs/physics-core";
+import type { LayerSelector } from "@gwenjs/physics-core";
+import { resolveLayerBits } from "../config";
 import type { RayHit, ShapeHit } from "../types/joints";
 import { entityIndexToId } from "./plugin-helpers";
 import type { PluginContext } from "./plugin-context";
@@ -29,6 +32,19 @@ const SHAPE_ROW = 15;
 /** The `ignore` slot that skips no body. */
 const IGNORE_NONE = 0xffffffff;
 
+/** The body slot of `ignore`. A dead entity, or one with no body, skips nothing. */
+function ignoredSlot(ctx: PluginContext, ignore: EntityId | undefined): number {
+  return ignore !== undefined && ownsBody(ctx, ignore) ? entityIndex(ignore) : IGNORE_NONE;
+}
+
+/** The mask bits of `groups`, `undefined` without it. An unknown name throws. */
+export function groupBits(
+  ctx: PluginContext,
+  groups: LayerSelector | undefined,
+): number | undefined {
+  return groups === undefined ? undefined : resolveLayerBits(groups, ctx.layerRegistry, "groups");
+}
+
 /** Run `physics3d_cast_ray`. A miss is `[0]`. A missing world or a Rapier trap throws. */
 export function callCastRay(
   ctx: PluginContext,
@@ -38,7 +54,9 @@ export function callCastRay(
   layer: number,
   mask: number,
   solid: boolean,
+  ignore: EntityId | undefined,
 ): Float32Array {
+  const skipped = ignoredSlot(ctx, ignore);
   try {
     return liveWasmBridge(ctx.wasmBridge).physics3d_cast_ray(
       origin.x,
@@ -51,7 +69,7 @@ export function callCastRay(
       layer,
       mask,
       solid,
-      IGNORE_NONE,
+      skipped,
     );
   } catch (err: unknown) {
     throw mapPhysics3DError(ctx, err, "physics3d_cast_ray");
@@ -89,7 +107,9 @@ export function callCastShape(
   maxDist: number,
   layer: number,
   mask: number,
+  ignore: EntityId | undefined,
 ): Float32Array {
+  const skipped = ignoredSlot(ctx, ignore);
   try {
     return liveWasmBridge(ctx.wasmBridge).physics3d_cast_shape(
       pos.x,
@@ -109,7 +129,7 @@ export function callCastShape(
       maxDist,
       layer,
       mask,
-      IGNORE_NONE,
+      skipped,
     );
   } catch (err: unknown) {
     throw mapPhysics3DError(ctx, err, "physics3d_cast_shape");
@@ -151,8 +171,10 @@ export function overlapInto(
   layer: number,
   mask: number,
   maxResults: number,
+  ignore: EntityId | undefined,
   out: EntityId[],
 ): void {
+  const skipped = ignoredSlot(ctx, ignore);
   const scratch = openOverlapScratch(ctx);
   let count: number;
   try {
@@ -172,7 +194,7 @@ export function overlapInto(
       mask,
       ctx.overlapScratchPtr,
       maxResults,
-      IGNORE_NONE,
+      skipped,
     );
   } catch (err: unknown) {
     throw mapPhysics3DError(ctx, err, "physics3d_overlap_shape");
