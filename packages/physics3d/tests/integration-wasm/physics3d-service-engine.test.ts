@@ -169,12 +169,12 @@ describe("physics3d service and the current engine (real wasm)", () => {
     const second = a.physics.addCompoundCollider(idA, {
       shapes: [{ type: "box", halfX: 0.2, halfY: 0.2, halfZ: 0.2 }],
     });
-    expect(first?.colliderIds).toEqual([1, 2]);
-    expect(second?.colliderIds).toEqual([3]);
+    expect(first?.colliderIds).toEqual([65536, 65537]);
+    expect(second?.colliderIds).toEqual([65538]);
     const onB = b.physics.addCompoundCollider(idB, {
       shapes: [{ type: "box", halfX: 0.2, halfY: 0.2, halfZ: 0.2 }],
     });
-    expect(onB?.colliderIds).toEqual([1]);
+    expect(onB?.colliderIds).toEqual([65536]);
   });
 
   it("addCompoundCollider ids come from engine A while engine B is current", async () => {
@@ -195,12 +195,12 @@ describe("physics3d service and the current engine (real wasm)", () => {
     const second = a.physics.addCompoundCollider(idA, {
       shapes: [{ type: "box", halfX: 0.2, halfY: 0.2, halfZ: 0.2 }],
     });
-    expect(first?.colliderIds).toEqual([1, 2]);
-    expect(second?.colliderIds).toEqual([3]);
+    expect(first?.colliderIds).toEqual([65536, 65537]);
+    expect(second?.colliderIds).toEqual([65538]);
     const onB = b.physics.addCompoundCollider(idB, {
       shapes: [{ type: "box", halfX: 0.2, halfY: 0.2, halfZ: 0.2 }],
     });
-    expect(onB?.colliderIds).toEqual([1]);
+    expect(onB?.colliderIds).toEqual([65536]);
   });
 
   it("a baked mesh collider loads through engine A cache when no engine is current", async () => {

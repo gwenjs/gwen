@@ -64,10 +64,10 @@ export const encodeShape = (shape: Physics3DColliderShape): [number, number, num
   }
 };
 
-/**
- * Generate the next stable collider id for an entity.
- */
+/** The default id of a service collider: its array index, else the next free one. */
 export const nextColliderIdForEntity = (ctx: PluginContext, entityId: number): number => {
   const existing = ctx.localColliders.get(entityId);
-  return existing ? existing.length : 0;
+  let id = existing?.length ?? 0;
+  while (existing?.some((collider) => collider.colliderId === id)) id += 1;
+  return id;
 };

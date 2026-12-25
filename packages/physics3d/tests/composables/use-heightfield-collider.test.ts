@@ -53,8 +53,8 @@ describe("useHeightfieldCollider", () => {
     const { result: handle } = await rig.inActor(() =>
       useHeightfieldCollider({ heights: makeHeights(4), rows: 2, cols: 2 }),
     );
-    // The engine counter starts at 1 and the handle took its first id: the next one follows it.
-    expect(handle.colliderId).toBe(1);
+    // The engine counter starts at 65536 and the handle took its first id: the next one follows it.
+    expect(handle.colliderId).toBe(65536);
     expect(added(0).colliderId).toBe(handle.colliderId);
     expect(rig.engine.run(() => nextColliderId())).toBe(handle.colliderId + 1);
   });

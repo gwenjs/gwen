@@ -22,6 +22,7 @@ declare global {
 /** The options of a collider of a built body. `oneWay`: box, sphere and capsule only. */
 type LateColliderOptions = Physics3DColliderOptions & {
   readonly oneWay?: boolean | undefined;
+  readonly axis?: "x" | "y" | "z" | undefined; // Capsule only.
 };
 
 /**
@@ -87,6 +88,9 @@ export function addColliderWasm(
     );
   }
   if (shape.type === "capsule") {
+    // The argument after `oneWay`. Left out for Y.
+    const axis = finalOptions.axis === "x" ? 1 : finalOptions.axis === "z" ? 2 : 0;
+    const last: [] | [number] | [number, number] = axis ? [oneWay[0] ?? 0, axis] : oneWay;
     return callPhysics3DExport(ctx, "physics3d_add_capsule_collider", () =>
       liveWasmBridge(ctx.wasmBridge).physics3d_add_capsule_collider(
         idx,
@@ -101,7 +105,7 @@ export function addColliderWasm(
         membership,
         filter,
         colliderId,
-        ...oneWay,
+        ...last,
       ),
     );
   }
