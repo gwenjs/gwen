@@ -329,6 +329,122 @@ onSensorExit(damageZone.colliderId, (entityId) => {
 })
 ```
 
+## Raycasts {#raycasts}
+
+A ray (`castRay`, `useRaycast`), a moving shape (`castShape`, `useShapeCast`) and an area (`useOverlap`) ask what is around. `castRay` and `castShape` answer at once, the `use*` composables ask again after each physics step. Options and answers: [Physics 2D API](/api/physics2d#cast-ray). `wall` and `enemy` are names of the `layers` option of the module.
+
+Is the player on the ground? A ray goes down from the centre of the body, a little past its feet:
+
+```ts check
+import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { onUpdate } from "@gwenjs/core/system";
+import { useCapsuleCollider, useDynamicBody, usePhysics2D, useRaycast } from "@gwenjs/physics2d";
+
+export const Player = defineActor(definePrefab([]), () => {
+  useDynamicBody({ fixedRotation: true });
+  useCapsuleCollider({ radius: 8, height: 32 });
+
+  const id = useEntityId();
+  const physics = usePhysics2D();
+  const pose = { x: 0, y: 0, rotation: 0 };
+  const ground = useRaycast({
+    origin: () => {
+      physics.getPosition(id, pose); // fills `pose`, and keeps it on `null`
+      return pose;
+    },
+    direction: { x: 0, y: 1 }, // +Y is down
+    maxDist: 18, // half the height is 16
+    ignore: id,
+  });
+
+  onUpdate(() => {
+    if (ground.hit) console.log("grounded", ground.distance);
+  });
+});
+```
+
+Does an enemy see the player through a wall? The ray stops at the player and sees only walls:
+
+```ts check
+import { castRay } from "@gwenjs/physics2d";
+import type { Physics2DAPI } from "@gwenjs/physics2d";
+
+type Point = { x: number; y: number };
+
+// `physics` comes from `usePhysics2D()`
+export function canSee(physics: Physics2DAPI, enemy: Point, player: Point): boolean {
+  const direction = { x: player.x - enemy.x, y: player.y - enemy.y };
+  const hit = castRay(physics, {
+    origin: enemy,
+    direction,
+    maxDist: Math.hypot(direction.x, direction.y),
+    groups: ["wall"],
+  });
+  return !hit.hit;
+}
+```
+
+Will the box fit 64 units to the right? The box moves from its place. The ground it rests on is not in `wall`: a touched collider hits at distance 0.
+
+```ts check
+import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { onUpdate } from "@gwenjs/core/system";
+import { useBoxCollider, useDynamicBody, usePhysics2D, useShapeCast } from "@gwenjs/physics2d";
+
+export const Crate = defineActor(definePrefab([]), () => {
+  useDynamicBody({ fixedRotation: true });
+  useBoxCollider({ w: 32, h: 32 });
+
+  const id = useEntityId();
+  const physics = usePhysics2D();
+  const pose = { x: 0, y: 0, rotation: 0 };
+  const side = useShapeCast({
+    shape: { type: "box", w: 32, h: 32 },
+    origin: () => {
+      physics.getPosition(id, pose);
+      return pose;
+    },
+    direction: { x: 1, y: 0 },
+    maxDist: 64, // the free distance to check
+    groups: ["wall"],
+    ignore: id,
+  });
+
+  onUpdate(() => {
+    const fits = !side.hit;
+    if (fits) console.log("room on the right");
+  });
+});
+```
+
+Who is in the blast?
+
+```ts check
+import { onUpdate } from "@gwenjs/core/system";
+import { useOverlap } from "@gwenjs/physics2d";
+
+export function watchBlast(at: { x: number; y: number }): void {
+  const blast = useOverlap({
+    shape: { type: "sphere", radius: 80 },
+    origin: () => at,
+    groups: ["enemy"],
+  });
+  onUpdate(() => {
+    for (const id of blast.entities) console.log("in the blast", id);
+  });
+}
+```
+
+What can surprise:
+
+- The answer is that of the last physics step.
+- The `normal` and `point` vectors and the `entities` array are reused. Copy what you keep.
+- Sensors are hit like any collider. Leave them out with `groups`.
+- `hit` can be `true` with `entity` `undefined`: a tilemap chunk, or a body added since the last step.
+- `solid`, for rays, is `true` by default: a ray that starts inside a shape hits it at distance 0. With `false`: it hits the far side.
+- `distance` is in world units.
+- An overlap lists entities, 16 at most.
+
 ## Collision Layers
 
 Use layers to selectively enable/disable collisions between types of objects:
@@ -482,6 +598,11 @@ onUpdate(() => {
 | `useSphereCollider(opts)` | `SphereColliderHandle` | Adds a circle to the body of the actor. |
 | `usePolygonCollider(opts)` | `PolygonColliderHandle` | Adds a convex polygon to the body of the actor. |
 | `usePolylineCollider(opts)` | `PolylineColliderHandle` | Adds a polyline to the body of the actor. |
+| `castRay(physics, opts, out?)` | `RaycastResult` | Casts one ray now. |
+| `castShape(physics, opts, out?)` | `RaycastResult` | Moves a shape now. |
+| `useRaycast(opts)` | `UseRaycastHandle` | Casts a ray after each physics step. |
+| `useShapeCast(opts)` | `UseShapeCastHandle` | Moves a shape after each physics step. |
+| `useOverlap(opts)` | `UseOverlapHandle` | Lists the entities in a shape after each physics step. |
 | `defineLayers(def)` | `Record<string, number>` | Declares named collision layers with bitmask values. |
 
 ### Event Handlers
