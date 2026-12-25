@@ -2305,6 +2305,28 @@ test("rust-miri-physics-files runs one job per leg of miri-lists", async () => {
   assert.match(why, /random error to float/);
 });
 
+test("the miri files job comment gives the times of run 51733709707", () => {
+  const job = jobBlock(readCi(), MIRI_FILES_JOB);
+  const comment = [...job.matchAll(/^ {4}# (.+)$/gm)].map((match) => match[1] ?? "").join(" ");
+  for (const fact of [
+    "run 51733709707",
+    "2d 1525 s",
+    "2d-one-way-long 1556 s",
+    "2d-one-way 1392 s",
+    "3d 1170 s",
+    "3d-magnitude 610 s",
+    "3d-collider 842 s",
+    "3d-floats 759 s",
+    "3d-island 865 s",
+    "3d-one-way-turned 740 s",
+    "3d-one-way 452 s",
+    "build-tools 103 s",
+  ]) {
+    assert.ok(comment.includes(fact), `the job comment does not say: ${fact}`);
+  }
+  assert.doesNotMatch(comment, /No CI time yet/);
+});
+
 test("ci-status waits for rust-miri-physics-files", () => {
   const status = jobBlock(readCi(), "ci-status");
   assert.match(status, /needs: \[[^\]]*\brust-miri-physics-files\b[^\]]*\]/);
