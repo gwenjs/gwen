@@ -288,6 +288,8 @@ describe("physics2d build of bodies through the real WASM", () => {
       "composables/use-capsule-collider.ts",
       "composables/use-dynamic-body.ts",
       "composables/use-kinematic-body.ts",
+      "composables/use-polygon-collider.ts",
+      "composables/use-polyline-collider.ts",
       "composables/use-sphere-collider.ts",
       "composables/use-static-body.ts",
       "plugin/points.ts",
