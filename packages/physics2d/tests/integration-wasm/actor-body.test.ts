@@ -434,7 +434,7 @@ describe("one actor, one body, any number of colliders", () => {
     expect(await turns({ fixedRotation: true })).toBe(0);
 
     // CCD. Unset writes no value, so the world's global one applies (`ccd_word_vs_world`, in
-    // build.rs). No export sets that global today: only the word shows the difference.
+    // build.rs). `physics_set_global_ccd_enabled` sets it, off here: only the word differs.
     const ccd = async (value: boolean | undefined) => {
       const world = await openWorld(0);
       const reserve = watched(world.wasm.physics_reserve_body_buffer.bind(world.wasm));

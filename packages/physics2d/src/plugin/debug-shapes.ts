@@ -15,6 +15,10 @@ type Added = Pick<ColliderOptions, "offsetX" | "offsetY" | "isSensor"> &
     | { readonly shape: "box"; readonly hw: number; readonly hh: number }
     | { readonly shape: "ball"; readonly radius: number }
     | { readonly shape: "capsule"; readonly radius: number; readonly halfHeight: number }
+    | {
+        readonly shape: "polygon" | "polyline";
+        readonly points: readonly { readonly x: number; readonly y: number }[];
+      }
   );
 
 interface Part {
@@ -59,7 +63,9 @@ export function addShape(
       ? { kind: "box", hw: c.hw, hh: c.hh }
       : c.shape === "ball"
         ? { kind: "circle", radius: c.radius }
-        : { kind: "capsule", radius: c.radius, halfHeight: c.halfHeight };
+        : c.shape === "capsule"
+          ? { kind: "capsule", radius: c.radius, halfHeight: c.halfHeight }
+          : { kind: c.shape, points: c.points };
   const { offsetX = 0, offsetY = 0, isSensor: sensor = false } = c;
   bodyAt(st, slot).parts.push({ shape, offsetX, offsetY, sensor, colliderId, enabled: true });
 }

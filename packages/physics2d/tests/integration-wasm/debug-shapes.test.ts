@@ -190,14 +190,20 @@ describe("physics2d:debug", () => {
       { x: 0, y: 1 },
       { x: 1, y: 0 },
     ];
+    const given = [structuredClone(outline), structuredClone(line)] as const;
     const id = await world.spawn(
       () => {
         const record = useActorBody2D(usePhysics2D());
-        record.add(polygonCollider({ points: outline, offsetX: 10 }));
-        record.add(polylineCollider({ points: line, offsetY: 10, isSensor: true }));
+        record.add(polygonCollider({ points: given[0], offsetX: 10 }));
+        record.add(polylineCollider({ points: given[1], offsetY: 10, isSensor: true }));
       },
       { rotation: turned },
     );
+    // Changed after the calls: the list keeps the points of the declaration.
+    for (const points of given) {
+      for (const point of points) point.x += 3;
+      points.length = 1;
+    }
     world.physics.teleportBody(id, 30, 20);
     await world.advance();
     const list = world.listed();
