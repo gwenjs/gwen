@@ -31,6 +31,34 @@ function localNameOf(code: string, exported: string, source: string): string | u
   return line.exec(code)?.[1];
 }
 
+/** What `resolveId` gives for `id` imported by the entry of an empty project, from `@gwenjs/app`. */
+async function resolvedFromEntry(id: string): Promise<unknown> {
+  const root = emptyProject();
+  const plugin = gwen()[0];
+  if (!plugin) throw new Error("gwen() returned no plugin");
+  const config = plugin.config;
+  const resolveId = plugin.resolveId;
+  if (typeof config !== "function" || typeof resolveId !== "function") {
+    throw new Error("the plugin has no config or resolveId hook");
+  }
+  await (config as ConfigHook)({ root }, { command: "serve", mode: "development" });
+  const asked: unknown[][] = [];
+  const context = {
+    resolve: async (...args: unknown[]) => {
+      asked.push(args);
+      return { id: "resolved-from-app" };
+    },
+  };
+  const entry = "\0/@gwenjs/gwen-entry";
+  const result = await (resolveId as ResolveHook).call(context, id, entry);
+  if (result !== null) {
+    expect(asked.map((args) => args.slice(0, 2))).toEqual([
+      [id, createRequire(import.meta.url).resolve("@gwenjs/app/package.json")],
+    ]);
+  }
+  return result;
+}
+
 describe("the entry built from the default modules", () => {
   it("the entry installs both renderer plugins before config plugins", async () => {
     const root = emptyProject();
@@ -61,27 +89,11 @@ describe("the entry built from the default modules", () => {
   });
 
   it("resolveId sends the entry's renderer-core import through the app", async () => {
-    const root = emptyProject();
-    const plugin = gwen()[0];
-    if (!plugin) throw new Error("gwen() returned no plugin");
-    const config = plugin.config;
-    const resolveId = plugin.resolveId;
-    if (typeof config !== "function" || typeof resolveId !== "function") {
-      throw new Error("the plugin has no config or resolveId hook");
-    }
-    await (config as ConfigHook)({ root }, { command: "serve", mode: "development" });
-    const asked: unknown[][] = [];
-    const context = {
-      resolve: async (...args: unknown[]) => {
-        asked.push(args);
-        return { id: "resolved-from-app" };
-      },
-    };
-    const entry = "\0/@gwenjs/gwen-entry";
-    const result = await (resolveId as ResolveHook).call(context, "@gwenjs/renderer-core", entry);
-    expect(result).toEqual({ id: "resolved-from-app" });
-    expect(asked).toHaveLength(1);
-    expect(asked[0]?.[0]).toBe("@gwenjs/renderer-core");
-    expect(asked[0]?.[1]).toBe(createRequire(import.meta.url).resolve("@gwenjs/app/package.json"));
+    expect(await resolvedFromEntry("@gwenjs/renderer-core")).toEqual({ id: "resolved-from-app" });
+  });
+
+  it("debug entry resolves through the app", async () => {
+    const id = "@gwenjs/renderer-core/debug";
+    expect(await resolvedFromEntry(id)).toEqual({ id: "resolved-from-app" });
   });
 });

@@ -58,4 +58,18 @@ describe("@gwenjs/renderer-core module declarations", () => {
     ]);
     expect(loaded.default.meta.configKey).toBeUndefined();
   });
+
+  it("declares the overlay devOnly", async () => {
+    const loaded = await import("@gwenjs/renderer-core/module");
+    const declared: PluginDeclaration[] = [];
+    await loaded.default.setup({}, declarationKit(declared));
+    expect(declared.find((entry) => entry.name === "gwen:collider-overlay")).toEqual({
+      src: "@gwenjs/renderer-core/debug",
+      export: "ColliderOverlayPlugin",
+      name: "gwen:collider-overlay",
+      devOnly: true,
+      provides: ["colliderOverlay"],
+      requires: { services: ["layerManager"] },
+    });
+  });
 });

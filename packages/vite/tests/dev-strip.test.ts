@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { createLogger, type Logger, type Plugin } from "vite";
 import { build } from "./isolated-server.js";
 import { afterEach, describe, expect, it } from "vitest";
+import { gwen } from "../src/index.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
 
 declare const __GWEN_DEV__: boolean;
@@ -546,6 +547,44 @@ describe("dev strip", () => {
                 output: { entryFileNames: "main.js", format: "es" },
               },
             },
+          });
+          const output = readJs(dir);
+          expect(
+            markers.filter((marker) => output.includes(marker)),
+            mode,
+          ).toEqual(prod ? [] : markers);
+        }
+      } finally {
+        if (previous === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previous;
+      }
+    },
+    120_000,
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "no collider overlay in prod",
+    async () => {
+      const fixtures = join(repoRoot, "packages/vite/tests/fixtures");
+      /** The service key, and the plugin name held only by the overlay chunk and the entry. */
+      const markers = ["colliderOverlay", "gwen:collider-overlay"];
+      // A game with physics2d: the fixture of the browser test, with the modules of `app-hmr`.
+      const dir = mkdtempSync(join(repoRoot, ".tmp-dev-strip-"));
+      dirs.push(dir);
+      cpSync(join(fixtures, "collider-overlay-app"), dir, { recursive: true });
+      symlinkSync(join(fixtures, "app-hmr", "node_modules"), join(dir, "node_modules"));
+      const previous = process.env.NODE_ENV;
+      try {
+        for (const prod of [true, false]) {
+          const mode = prod ? "production" : "development";
+          process.env.NODE_ENV = mode;
+          await build({
+            configFile: false,
+            root: dir,
+            mode,
+            logLevel: "silent",
+            plugins: gwen(),
+            build: { outDir: "dist", emptyOutDir: true, minify: false, write: true },
           });
           const output = readJs(dir);
           expect(
