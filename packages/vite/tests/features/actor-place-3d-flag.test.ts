@@ -238,6 +238,10 @@ describe("actorPlace3d build flag", () => {
       "children.add(A, { at: pos });",
       'children["add"](A, place);',
       "children.add(...args);",
+      "const { add } = useChildren();\nadd(A, { at: [1, 2, 3] });",
+      "const { add: put } = useChildren();\nput(A);",
+      'const { "add": put } = useChildren();',
+      "export const f = ({ add }) => add(A);",
     ];
     expect(read([...off, ...sure, ...doubt])).toEqual([
       ...all(off, "off"),
@@ -312,7 +316,7 @@ describe("actorPlace3d build flag", () => {
   it(
     "physics stays off",
     async () => {
-      // Their own `add` calls are not `useChildren().add`: a 3D game that places nothing is off.
+      // The physics packages have their own `add`: a game that places nothing in 3D stays off.
       const sources = [
         "physics-core/src/plugin.ts",
         "physics2d/src/composables/use-dynamic-body.ts",
