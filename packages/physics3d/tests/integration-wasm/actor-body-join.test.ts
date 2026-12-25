@@ -9,6 +9,7 @@ import type { EntityId } from "@gwenjs/schema";
 import { usePhysics3D } from "../../src/composables";
 import { useCompoundCollider } from "../../src/composables/use-compound-collider";
 import { useConvexCollider } from "../../src/composables/use-convex-collider";
+import { useKinematicBody } from "../../src/composables/use-kinematic-body";
 import {
   box,
   codeOf,
@@ -111,6 +112,37 @@ describe("the actor body next to the service", () => {
       }),
     );
     expect(await reuse(served)).toEqual([7, 0, 0]);
+  });
+
+  it("start position places the node", async () => {
+    // A kinematic body writes no node: the one made for it must be at its start position.
+    for (const shapeFirst of [false, true]) {
+      const world = await openActorWorld();
+      let id: EntityId | undefined;
+      await world.spawn(() => {
+        id = useEntityId("test");
+        if (shapeFirst) useShape(box());
+        useKinematicBody({ initialPosition: { x: 5, y: 1, z: 2 } });
+      });
+      const reader = world.engine.inject("transform:3d");
+      const ref = id === undefined ? undefined : reader.track(id);
+      await world.advance(3);
+      const node = {
+        x: 0,
+        y: 0,
+        z: 0,
+        qx: 0,
+        qy: 0,
+        qz: 0,
+        qw: 1,
+        scaleX: 1,
+        scaleY: 1,
+        scaleZ: 1,
+      };
+      const read = ref !== undefined && reader.read(ref, node);
+      expect([shapeFirst, read, node.x, node.y, node.z]).toEqual([shapeFirst, true, 5, 1, 2]);
+      await world.close();
+    }
   });
 
   it("service body joined", async () => {
