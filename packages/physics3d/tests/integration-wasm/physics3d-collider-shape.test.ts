@@ -217,7 +217,8 @@ describe("physics3d collider shape setter through the real WASM", () => {
       wasm.physics3d_set_collider_shape(high ?? Number.NaN, 0, BOX, 0.4, 0.5, 0.4);
       wasm.physics3d_set_collider_shape(zone, 0, BOX, 3, 3, 3);
       expect(world.step(60)).toEqual([]);
-      expect(wasm.physics3d_get_sensor_state(zone, 0)).toBe((1n << 32n) | 2n);
+      // Active with 3 contacts: the two cubes, and the fixed ground, which a sensor reports too.
+      expect(wasm.physics3d_get_sensor_state(zone, 0)).toBe((1n << 32n) | 3n);
       pile.forEach((slot, at) => expect(world.y(slot)).toBeCloseTo(heights[at] ?? 0, 3));
     }
   });

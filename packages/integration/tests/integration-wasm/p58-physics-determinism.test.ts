@@ -75,8 +75,9 @@ describe("P-58-0 physics determinism", () => {
       expect(kinematicPos.x).toBeCloseTo(3.999998092651367, 5);
       expect(kinematicPos.y).toBeCloseTo(1, 5);
       expect(kinematicPos.rotation).toBeCloseTo(0, 5);
-      expect(collisions).toBe(2);
-      expect(started).toBe(2);
+      // 3 since a sensor reports fixed bodies: the fixed sensor touches the fixed ground.
+      expect(collisions).toBe(3);
+      expect(started).toBe(3);
       expect(sensors).toBe(1);
     } finally {
       await handle.dispose();
@@ -148,8 +149,9 @@ describe("P-58-0 physics determinism", () => {
       expect(kinematicState.position.x).toBeCloseTo(3.999998092651367, 5);
       expect(kinematicState.position.y).toBeCloseTo(1, 5);
       expect(kinematicState.position.z).toBeCloseTo(0, 5);
-      expect(collisions).toBe(2);
-      expect(started).toBe(2);
+      // 3 since a sensor reports fixed bodies: the fixed sensor touches the fixed ground.
+      expect(collisions).toBe(3);
+      expect(started).toBe(3);
       expect(sensors).toBe(3);
     } finally {
       await handle.dispose();

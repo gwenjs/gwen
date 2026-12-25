@@ -2127,12 +2127,12 @@ test("rust-miri-physics runs the nine step tests with physics2d and physics3d", 
   for (const command of MIRI_FULL_PHYSICS_COMMANDS) {
     assert.ok(commands.includes(command), `rust-miri-physics has no step running: ${command}`);
   }
-  // 7 tests of physics_step_miri (both features) + one event test per feature.
+  // 7 tests of physics_step_miri (both features), 4 event tests in 2D and 5 in 3D.
   assert.equal(
     countRustTests("physics_step_miri.rs") +
       countRustTests("physics2d_events.rs") +
       countRustTests("physics3d_events.rs"),
-    9,
+    16,
   );
 });
 

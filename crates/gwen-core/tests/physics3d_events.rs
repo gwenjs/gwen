@@ -1,9 +1,65 @@
-//! The collision event buffer fills to its cap and clears after the bodies are removed.
+//! The collision events of a 3D world: the cap of the buffer, and which pairs a sensor reports.
 //!
-//! Native only by design: 46 bodies make the step too slow under Miri, so `rust-miri-step` does
-//! not run this file. Run with `--features physics3d`.
+//! Run with `--features physics3d`. `rust-miri-physics` runs this file under Miri: keep the
+//! worlds small. `rust-miri-step` does not run it.
 
 #![cfg(feature = "physics3d")]
+
+use gwen_core::physics3d::{Physics3DError, PhysicsCollisionEvent3D, PhysicsWorld3D};
+
+const FIXED: u8 = 0;
+const KINEMATIC: u8 = 2;
+/// `(layer bits, mask bits)`: the collider meets every other one.
+const ALL: (u32, u32) = (u32::MAX, u32::MAX);
+
+/// Adds a body of `kind` at `(x, 0, 0)` with one box of half size 0.5 and collider id 0.
+fn add_box(
+    world: &mut PhysicsWorld3D,
+    slot: u32,
+    x: f32,
+    kind: u8,
+    is_sensor: bool,
+    (layers, mask): (u32, u32),
+) -> Result<(), Physics3DError> {
+    assert_eq!(
+        u8::from(world.add_body(slot, x, 0.0, 0.0, kind, 0.0, 0.0, 0.0)),
+        1
+    );
+    world.add_box_collider(
+        slot, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, is_sensor, 0.5, 0.0, layers, mask, 0,
+    )
+}
+
+/// Aims the kinematic body of `slot` at `(x, 0, 0)`, not turned.
+fn move_to(world: &mut PhysicsWorld3D, slot: u32, x: f32) {
+    assert_eq!(
+        u8::from(world.set_kinematic_position(slot, x, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0)),
+        1
+    );
+}
+
+/// The events of `frames` steps as `[low slot, high slot, started]`, sorted within each step.
+fn steps(world: &mut PhysicsWorld3D, frames: u32) -> Result<Vec<[u32; 3]>, Physics3DError> {
+    let mut seen = Vec::new();
+    for _ in 0..frames {
+        world.step(1.0 / 60.0)?;
+        let len = world.get_collision_event_count() as usize;
+        let ptr = world.get_collision_events_ptr() as *const PhysicsCollisionEvent3D;
+        // SAFETY: the pointer is this world's event buffer and its first `len` events are written.
+        let events = unsafe { std::slice::from_raw_parts(ptr, len) };
+        let mut rows: Vec<[u32; 3]> = events
+            .iter()
+            .map(|e| {
+                let low = e.entity_a.min(e.entity_b);
+                let high = e.entity_a.max(e.entity_b);
+                [low, high, e.flags & 1]
+            })
+            .collect();
+        rows.sort_unstable();
+        seen.append(&mut rows);
+    }
+    Ok(seen)
+}
 
 fn add_dynamic_box(world: &mut gwen_core::physics3d::PhysicsWorld3D, entity: u32, x: f32) {
     assert_eq!(
@@ -33,7 +89,6 @@ fn add_dynamic_box(world: &mut gwen_core::physics3d::PhysicsWorld3D, entity: u32
 #[test]
 fn event_buffer_fills_then_clears_3d() -> Result<(), gwen_core::physics3d::Physics3DError> {
     use gwen_core::physics3d::events::MAX_COLLISION_EVENTS_3D;
-    use gwen_core::physics3d::PhysicsWorld3D;
 
     let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
     for entity in 0..46 {
@@ -55,5 +110,85 @@ fn event_buffer_fills_then_clears_3d() -> Result<(), gwen_core::physics3d::Physi
     world.step(1.0 / 60.0)?;
     assert_eq!(world.get_collision_event_count(), 0);
 
+    Ok(())
+}
+
+#[test]
+fn a_kinematic_hero_starts_and_ends_one_coin_contact_3d() -> Result<(), Physics3DError> {
+    let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+    // Coin 1 is a fixed sensor, hero 2 a solid kinematic box.
+    add_box(&mut world, 1, 0.0, FIXED, true, ALL)?;
+    add_box(&mut world, 2, 5.0, KINEMATIC, false, ALL)?;
+    assert_eq!(steps(&mut world, 2)?, [[0_u32; 3]; 0], "apart");
+
+    move_to(&mut world, 2, 0.0);
+    assert_eq!(steps(&mut world, 2)?, [[1, 2, 1]], "moved into the coin");
+
+    move_to(&mut world, 2, 5.0);
+    assert_eq!(steps(&mut world, 2)?, [[1, 2, 0]], "moved away");
+    Ok(())
+}
+
+#[test]
+fn a_sensor_on_a_kinematic_hero_reports_still_bodies_3d() -> Result<(), Physics3DError> {
+    let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+    add_box(&mut world, 1, 0.0, KINEMATIC, true, ALL)?;
+    add_box(&mut world, 2, 0.0, FIXED, false, ALL)?;
+    add_box(&mut world, 3, 0.0, KINEMATIC, false, ALL)?;
+    assert_eq!(
+        steps(&mut world, 2)?,
+        [[1, 2, 1], [1, 3, 1]],
+        "sensor hero 1, fixed wall 2, kinematic platform 3"
+    );
+    Ok(())
+}
+
+#[test]
+fn only_the_sensor_reports_among_still_bodies_3d() -> Result<(), Physics3DError> {
+    let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+    add_box(&mut world, 1, 0.0, KINEMATIC, false, ALL)?;
+    add_box(&mut world, 2, 0.0, KINEMATIC, false, ALL)?;
+    add_box(&mut world, 3, 10.0, KINEMATIC, false, ALL)?;
+    add_box(&mut world, 4, 10.0, FIXED, false, ALL)?;
+    add_box(&mut world, 5, 20.0, FIXED, false, ALL)?;
+    add_box(&mut world, 6, 20.0, FIXED, false, ALL)?;
+    add_box(&mut world, 7, 30.0, FIXED, true, ALL)?;
+    add_box(&mut world, 8, 30.0, KINEMATIC, false, ALL)?;
+    assert_eq!(
+        steps(&mut world, 2)?,
+        [[7, 8, 1]],
+        "solid pairs: 1-2 kinematic+kinematic, 3-4 kinematic+fixed, 5-6 fixed+fixed; \
+         7-8 is the sensor"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_live_sensor_switch_starts_and_ends_one_pair_3d() -> Result<(), Physics3DError> {
+    let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+    // Box 1 collides with the layer of body 2 and not with the layer of body 3.
+    add_box(&mut world, 1, 0.0, FIXED, false, (0b001, 0b010))?;
+    add_box(&mut world, 2, 0.0, KINEMATIC, false, (0b010, 0b001))?;
+    add_box(&mut world, 3, 0.0, KINEMATIC, false, (0b100, 0b001))?;
+
+    let mut log = vec![steps(&mut world, 1)?];
+    world.set_collider_sensor(1, 0, true)?;
+    log.push(steps(&mut world, 1)?);
+    world.set_collider_sensor(1, 0, true)?;
+    log.push(steps(&mut world, 1)?);
+    world.set_collider_sensor(1, 0, false)?;
+    log.push(steps(&mut world, 1)?);
+    log.push(steps(&mut world, 1)?);
+    world.set_collider_sensor(1, 0, true)?;
+    log.push(steps(&mut world, 1)?);
+    let expected: [&[[u32; 3]]; 6] = [
+        &[],          // solid: nothing
+        &[[1, 2, 1]], // made a sensor, nothing moved
+        &[],          // made a sensor again
+        &[[1, 2, 0]], // made solid
+        &[],          // still solid
+        &[[1, 2, 1]], // a sensor once more
+    ];
+    assert_eq!(log, expected);
     Ok(())
 }
