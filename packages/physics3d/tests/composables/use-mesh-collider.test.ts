@@ -356,7 +356,7 @@ describe("useMeshCollider glb path left in the source", () => {
     expect(inActor).toBeInstanceOf(GwenError);
     if (!(inActor instanceof GwenError)) throw new Error("expected GwenError");
     expect(inActor.code).toBe("PHYSICS3D:INVALID_SHAPE");
-    expect(rig.engine.run(() => nextColliderId())).toBe(1);
+    expect(rig.engine.run(() => nextColliderId())).toBe(65536);
   });
 });
 
@@ -424,8 +424,8 @@ describe("useMeshCollider with a preloaded handle", () => {
     }));
 
     expect(rig.calls.addCollider).toHaveLength(2);
-    expect(added(0)).toMatchObject({ __bvhUrl: "/bvh/twice.bin", friction: 1, colliderId: 1 });
-    expect(added(1)).toMatchObject({ __bvhUrl: "/bvh/twice.bin", friction: 3, colliderId: 2 });
+    expect(added(0)).toMatchObject({ __bvhUrl: "/bvh/twice.bin", friction: 1, colliderId: 65536 });
+    expect(added(1)).toMatchObject({ __bvhUrl: "/bvh/twice.bin", friction: 3, colliderId: 65537 });
     expect(second.colliderId).not.toBe(first.colliderId);
   });
 

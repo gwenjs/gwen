@@ -114,8 +114,8 @@ impl PhysicsWorld3D {
         Ok(())
     }
 
-    /// Lets bodies cross collider `collider_id` of `slot` from below, along its local +Y, when
-    /// `one_way` is given and is not `0`. A new collider under the same pair starts solid.
+    /// Makes collider `collider_id` of `slot` hold only on its upper side, the side against
+    /// gravity, when `one_way` is given and is not `0`. A new collider under the same pair starts solid.
     ///
     /// # Errors
     /// [`Physics3DError::ColliderNotFound`].

@@ -43,6 +43,11 @@ export interface ActorBodyEncoder<B, C> {
   refuseSecondBody(first: string, second: string): never;
   /** A pool reuse keeps the body of `entityId`; a use in a dormant factory builds it, then freezes. */
   keeps?(entityId: EntityId): boolean;
+  /**
+   * The index of the next collider: `from`, else a later one that no other collider of the body
+   * of `entityId` holds. An index passed over stays `undefined`.
+   */
+  freeIndex?(entityId: EntityId, from: number): number;
   /** Dev only: a call other than `add` of the record put a collider on the body of `entityId`. */
   hasOtherCollider?(entityId: EntityId): boolean;
   /** Dev only: the factory of `actor` ended with a body composable and no collider. */
@@ -152,8 +157,9 @@ export function createActorBodies<B, C extends ColliderSurface>(
         body = declared;
       },
       add(collider) {
-        const id = colliders.length;
+        const id = encoder.freeIndex?.(entityId, colliders.length) ?? colliders.length;
         if (inWorld()) encoder.add(entityId, id, collider, body);
+        while (colliders.length < id) colliders.push(undefined);
         colliders.push(collider);
         return handleOf(id, collider.isSensor === true);
       },

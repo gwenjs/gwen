@@ -1,5 +1,5 @@
 /** The 3D encoder of the actor body of physics-core. The public index does not reach this file. */
-import { onDestroy, onFactoryEnd, useEntityId } from "#gwen/actor";
+import { onDestroy, onEnable, onFactoryEnd, useEntityId, useTransform3D } from "#gwen/actor";
 import {
   createActorBodies,
   ownsBody,
@@ -43,7 +43,11 @@ export type Collider3D = Omit<
 > &
   ColliderSurface &
   (
-    | { readonly shape: Shape<"box" | "sphere" | "capsule">; readonly oneWay?: boolean }
+    | {
+        readonly shape: Shape<"box" | "sphere" | "capsule">;
+        readonly oneWay?: boolean;
+        readonly axis?: "x" | "y" | "z"; // Capsule only.
+      }
     | { readonly shape: Shape<"mesh" | "convex">; readonly oneWay?: never }
     | ({ readonly shape: Shape<"heightfield"> } & { readonly [K in Never]?: never })
   );
@@ -109,7 +113,11 @@ function writeAndBuild(
     const options = optionsOf(id, collider, body);
     const { friction, restitution, density } = resolveColliderMaterial(options);
     const { offsetX = 0, offsetY = 0, offsetZ = 0, isSensor, oneWay } = collider;
-    const bits = (isSensor ? at.COLLIDER_FLAG_SENSOR : 0) | (oneWay ? at.COLLIDER_FLAG_ONE_WAY : 0);
+    const axis = "axis" in collider ? collider.axis : undefined;
+    const bits =
+      (isSensor ? at.COLLIDER_FLAG_SENSOR : 0) |
+      (oneWay ? at.COLLIDER_FLAG_ONE_WAY : 0) |
+      (axis === "x" ? at.COLLIDER_FLAG_AXIS_X : axis === "z" ? at.COLLIDER_FLAG_AXIS_Z : 0);
     words.set([kind, bits], base + at.COLLIDER_KIND);
     floats.set([a, b, offsetX, offsetY, friction, restitution, density], base + at.COLLIDER_A);
     words[base + at.COLLIDER_MEMBERSHIP] = resolveLayerBits(options.layer, ctx.layerRegistry);
@@ -120,20 +128,29 @@ function writeAndBuild(
   applyWasmBodyOptions(ctx, slot, body?.quality ? { quality: body.quality } : {});
 }
 
+/** The id of the body it makes, `undefined` when the shapes join a body of the service. */
 function build(
   ctx: PluginContext,
   physics: Physics3DAPI,
   entityId: EntityId,
   body: Body3D | undefined,
   colliders: readonly (Collider3D | undefined)[],
-): void {
-  // A body composable of its own, or the service, made a body first.
-  if (ownsBody(ctx, entityId)) {
+): number | undefined {
+  const served = ownsBody(ctx, entityId);
+  // A body composable and `physics.createBody` in one actor.
+  if (served && body !== undefined) {
     throw new GwenError(Physics3DErrorCodes.BODY_ALREADY_EXISTS, "the actor already has a body.");
   }
   // The late adds below name the actor: they must not build it again.
   const record = ctx.pending.get(entityId);
   ctx.pending.delete(entityId);
+  if (served) {
+    colliders.forEach((collider, id) => {
+      if (collider) addColliderImpl(ctx, entityId, optionsOf(id, collider, body));
+    });
+    if (record) ctx.pending.set(entityId, record);
+    return undefined;
+  }
   const slot = entitySlot(entityId);
   const { kind = "fixed", mass = 1, linearDamping = 0, angularDamping = 0 } = body ?? {};
   try {
@@ -157,6 +174,7 @@ function build(
       );
       if (options) addColliderImpl(ctx, entityId, options);
     });
+    return handle.bodyId;
   } catch (err: unknown) {
     physics.removeBody(entityId);
     throw err;
@@ -165,17 +183,32 @@ function build(
   }
 }
 
-const bodies = new WeakMap<Physics3DAPI, () => ActorBody<Body3D, Collider3D>>();
+type Bodies = {
+  readonly use: () => ActorBody<Body3D, Collider3D>;
+  /** The id of the last body a record with no body composable made, by actor. */
+  readonly lone: Map<EntityId, number>;
+};
 
-function bodiesOf(physics: Physics3DAPI): () => ActorBody<Body3D, Collider3D> {
+const bodies = new WeakMap<Physics3DAPI, Bodies>();
+
+function bodiesOf(physics: Physics3DAPI): Bodies {
   const ctx = bodySeams.get(physics);
   if (ctx === undefined) {
     throw new GwenError(Physics3DErrorCodes.NOT_INITIALIZED, "no physics3d plugin made it.");
   }
   const call = (name: string, run: () => unknown) => void callPhysics3DExport(ctx, name, run);
   const bridge = () => liveWasmBridge(ctx.wasmBridge);
+  const lone = new Map<EntityId, number>();
+  const make = (
+    entityId: EntityId,
+    body: Body3D | undefined,
+    colliders: readonly (Collider3D | undefined)[],
+  ): void => {
+    const made = build(ctx, physics, entityId, body, colliders);
+    if (body === undefined && made !== undefined) lone.set(entityId, made);
+  };
   const use = createActorBodies<Body3D, Collider3D>({
-    build: (entityId, body, colliders) => build(ctx, physics, entityId, body, colliders),
+    build: make,
     removeBody: (entityId) => void physics.removeBody(entityId),
     // With its joints, its character controller and the shapes of the service.
     keeps: (entityId) => ownsBody(ctx, entityId),
@@ -211,7 +244,15 @@ function bodiesOf(physics: Physics3DAPI): () => ActorBody<Body3D, Collider3D> {
       }
       // The service removed the body in the factory: this collider makes a new one, alone.
       const removed = Array.from({ length: id }, () => undefined);
-      build(ctx, physics, entityId, body, [...removed, collider]);
+      make(entityId, body, [...removed, collider]);
+    },
+    // Without a build: a service call reads this too.
+    freeIndex(entityId, from) {
+      if (!ownsBody(ctx, entityId)) return from;
+      const held = ctx.localColliders.get(entitySlot(entityId));
+      let id = from;
+      while (held?.some((collider) => collider.colliderId === id)) id += 1;
+      return id;
     },
     remove: (entityId, id) => void physics.removeCollider(entityId, id),
     setEnabled(entityId, id, on) {
@@ -227,8 +268,9 @@ function bodiesOf(physics: Physics3DAPI): () => ActorBody<Body3D, Collider3D> {
       );
     },
   });
-  bodies.set(physics, use);
-  return use;
+  const made = { use, lone };
+  bodies.set(physics, made);
+  return made;
 }
 
 /** The id of the body `entityId` has in the world of `physics`, `undefined` with none. */
@@ -241,7 +283,8 @@ export function bodyIdOf(physics: Physics3DAPI, entityId: EntityId): number | un
 
 /** The record of the body of the actor being built, in the world of `physics`. Factory only. */
 export function useActorBody3D(physics: Physics3DAPI): ActorBody<Body3D, Collider3D> {
-  const record = (bodies.get(physics) ?? bodiesOf(physics))();
+  const { use, lone } = bodies.get(physics) ?? bodiesOf(physics);
+  const record = use();
   const entityId = useEntityId("useActorBody3D");
   // Until the factory ends, a service call that names the actor builds the record first.
   const pending = bodySeams.get(physics)?.pending;
@@ -251,6 +294,16 @@ export function useActorBody3D(physics: Physics3DAPI): ActorBody<Body3D, Collide
     onFactoryEnd(forget);
     // A factory that throws has no end.
     onDestroy(forget);
+    // A lone body is kept over a pool reuse: it moves to the node, where a new one starts.
+    const node = useTransform3D();
+    onEnable(() => {
+      const made = lone.get(entityId);
+      if (made === undefined || bodyIdOf(physics, entityId) !== made) return;
+      const { x, y, z, qx, qy, qz, qw } = node.world;
+      const rotation = { x: qx, y: qy, z: qz, w: qw };
+      physics.setBodyState(entityId, { position: { x, y, z }, rotation });
+    });
+    onDestroy(() => void lone.delete(entityId));
   }
   return record;
 }
