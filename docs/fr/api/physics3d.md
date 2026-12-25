@@ -441,6 +441,8 @@ physics.applyImpulse(entityId, { x: 0, y: 500, z: 0 })
 | `applyAngularImpulse` | `(entityId: EntityId, impulse: Partial<Vec3>) => boolean` | Applique une impulsion angulaire instantanée |
 | `addForce` | `(entityId: EntityId, force: Partial<Vec3>) => void` | Accumule une force continue pour ce step (N) |
 | `addTorque` | `(entityId: EntityId, torque: Partial<Vec3>) => void` | Accumule un couple continu pour ce step (N·m) |
+| `addForceAtPoint` | `(entityId: EntityId, force: Partial<Vec3>, point: Partial<Vec3>) => void` | Accumule une force en un point du monde pour ce step (N) |
+| `applyTorque` | `(entityId: EntityId, torque: Partial<Vec3>) => boolean` | Applique un couple pour ce step (N·m). `false` pour un corps fixe ou sans corps |
 | `setLinearVelocity` | `(entityId: EntityId, velocity: Partial<Vec3>) => boolean` | Remplace la vélocité linéaire (m/s) |
 | `getLinearVelocity` | `(entityId: EntityId) => Vec3 \| undefined` | Lit la vélocité linéaire actuelle |
 | `setAngularVelocity` | `(entityId: EntityId, velocity: Partial<Vec3>) => boolean` | Remplace la vélocité angulaire (rad/s) |
@@ -449,6 +451,8 @@ physics.applyImpulse(entityId, { x: 0, y: 500, z: 0 })
 | `getGravityScale` | `(entityId: EntityId) => number` | Lit l'échelle de gravité actuelle d'un corps |
 | `setKinematicPosition` | `(entityId: EntityId, position: Vec3, rotation?: Quat) => boolean` | Vise une position avec un corps cinématique. Le corps l'atteint au pas suivant. Renvoie `false` si l'entité n'a pas de corps. Lève `PHYSICS3D:BODY_NOT_KINEMATIC` si le corps est fixe ou dynamique |
 | `castRay` | `(origin: Vec3, direction: Vec3, maxDist: number, opts?) => RayHit \| null` | Lance un rayon, retourne l'impact le plus proche ou `null` |
+
+Une force ou un couple du service (`addForce`, `addTorque`, `addForceAtPoint`, `applyTorque`) tient un seul pas physique. Une frame exécute zéro, un ou plusieurs pas. Pour maintenir une poussée, appelez `applyForce` ou `applyTorque` du composable dans `onUpdate`. Un corps endormi se réveille. Un corps désactivé n'en reçoit aucun.
 
 ```ts check
 import { usePhysics3D } from '@gwenjs/physics3d'

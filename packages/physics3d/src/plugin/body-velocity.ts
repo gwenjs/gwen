@@ -74,11 +74,23 @@ export function createApplyTorque(ctx: PluginContext): Physics3DAPI["applyTorque
   return (entityId, torque) => {
     const slot = guardOwned(ctx, entityId, "applyTorque");
     if (slot === undefined) return false;
-    if (ctx.backendMode === "wasm") return false;
-    const state = ctx.stateByEntity.get(slot);
     const handle = ctx.bodyByEntity.get(slot);
-    if (!state || !handle) return false;
-    if (handle.kind === "fixed") return false;
+    // Rust takes a torque on a fixed body too: the refusal is here.
+    if (!handle || handle.kind === "fixed") return false;
+    if (ctx.backendMode === "wasm") {
+      try {
+        return liveWasmBridge(ctx.wasmBridge).physics3d_add_torque(
+          slot,
+          torque.x ?? 0,
+          torque.y ?? 0,
+          torque.z ?? 0,
+        );
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_add_torque");
+      }
+    }
+    const state = ctx.stateByEntity.get(slot);
+    if (!state) return false;
     const invMass = 1 / handle.mass;
     state.angularVelocity = {
       x: state.angularVelocity.x + (torque.x ?? 0) * invMass,
