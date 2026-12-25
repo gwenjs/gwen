@@ -219,3 +219,69 @@ test("build-wasm.sh holds no build name", () => {
     .flatMap((line, i) => (names.test(line) ? [`${i + 1}: ${line}`] : []));
   assert.deepEqual(hits, []);
 });
+
+// The next tests read the real files: a fixture row would carry the fix in the test itself.
+const realText = (file) => fs.readFileSync(join(root, file), "utf8");
+const realManifest = () => JSON.parse(realText("wasm-size.json"));
+const coreRows = () => realManifest().builds.filter((entry) => entry.outName === "gwen_core");
+
+/** The lines of the `[name]` table of a TOML text, up to the next table header. */
+function tomlTable(toml, name) {
+  const lines = toml.split("\n");
+  const start = lines.indexOf(`[${name}]`);
+  if (start < 0) return [];
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => line.startsWith("["));
+  return end < 0 ? rest : rest.slice(0, end);
+}
+
+test("every gwen_core build comes from a cdylib-only crate and the release profile sets lto", () => {
+  const rows = coreRows();
+  assert.equal(rows.length, 5);
+  const crateTypes = rows.map((entry) => [
+    entry.name,
+    tomlTable(realText(`${entry.crate}/Cargo.toml`), "lib").filter((line) =>
+      line.startsWith("crate-type"),
+    ),
+  ]);
+  assert.deepEqual(
+    crateTypes,
+    rows.map((entry) => [entry.name, ['crate-type = ["cdylib"]']]),
+  );
+  assert.equal(tomlTable(realText("Cargo.toml"), "profile.release").includes("lto = true"), true);
+});
+
+test("the dry run passes crates/gwen-core-wasm to every gwen_core wasm-pack run", () => {
+  const result = dryRun(realManifest());
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const packs = result.runs.filter(
+    (run) => isPack(run) && /--out-name gwen_core(\s|$)/.test(run.argv),
+  );
+  assert.equal(packs.length, 8);
+  const elsewhere = packs.filter((run) => !/\/crates\/gwen-core-wasm(\s|$)/.test(run.argv));
+  assert.deepEqual(
+    elsewhere.map((run) => run.argv),
+    [],
+  );
+});
+
+test("the gwen_core crate forwards every feature a build row asks to gwen-core", () => {
+  const rows = coreRows();
+  assert.equal(rows.length, 5);
+  const asked = rows.flatMap((entry) =>
+    [...entry.features, ...(entry.simdFeature ? [entry.simdFeature] : [])].map((feature) => ({
+      crate: entry.crate,
+      feature,
+    })),
+  );
+  assert.notEqual(asked.length, 0);
+  const declared = asked.map(({ crate, feature }) =>
+    tomlTable(realText(`${crate}/Cargo.toml`), "features").filter((line) =>
+      line.startsWith(`${feature} = `),
+    ),
+  );
+  assert.deepEqual(
+    declared,
+    asked.map(({ feature }) => [`${feature} = ["gwen-core/${feature}"]`]),
+  );
+});

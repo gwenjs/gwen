@@ -270,3 +270,38 @@ test("the release profile sets no panic key, so a native release test builds one
   assert.notEqual(release, null);
   assert.deepEqual(release?.[1].match(/^panic\s*=.*$/gm) ?? [], []);
 });
+
+test("build-wasm-tools.sh builds crates/gwen-core-wasm under the name gwen_core", () => {
+  const tmp = fs.mkdtempSync(join(tmpdir(), "gwen-wasm-tools-"));
+  try {
+    const bin = join(tmp, "bin");
+    const argsFile = join(tmp, "wasm-pack-args");
+    fs.mkdirSync(join(tmp, "scripts"));
+    fs.mkdirSync(bin);
+    for (const name of ["build-wasm-tools.sh", "lib-wasm-pin.sh"]) {
+      fs.copyFileSync(join(root, "scripts", name), join(tmp, "scripts", name));
+    }
+    fs.copyFileSync(join(root, "wasm-size.json"), join(tmp, "wasm-size.json"));
+    const pin = JSON.parse(fs.readFileSync(join(root, "wasm-size.json"), "utf8")).toolchain
+      .wasmPack;
+    // The stub answers the version check and records the argv of the build.
+    const stub = `#!/bin/sh
+if [ "$1" = "--version" ]; then echo "wasm-pack ${pin}"; exit 0; fi
+printf '%s\\n' "$@" > "${argsFile}"
+`;
+    fs.writeFileSync(join(bin, "wasm-pack"), stub, { mode: 0o755 });
+    const result = spawnSync("bash", ["scripts/build-wasm-tools.sh"], {
+      cwd: tmp,
+      encoding: "utf8",
+      timeout: 30_000,
+      env: { PATH: `${bin}:/usr/bin:/bin`, HOME: tmp, TMPDIR: tmp },
+    });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const argv = fs.readFileSync(argsFile, "utf8").trim().split("\n");
+    const options = argv.slice(0, argv.indexOf("--"));
+    assert.match(argv[1] ?? "", /\/crates\/gwen-core-wasm$/);
+    assert.equal(options[options.indexOf("--out-name") + 1], "gwen_core");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

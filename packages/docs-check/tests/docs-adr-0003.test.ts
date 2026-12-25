@@ -8,6 +8,9 @@ const ADR_FILE = "internals-docs/adr/0003-wasm-build-profile.md";
 const README_FILE = "internals-docs/README.md";
 const SCRIPT_FILE = "scripts/wasm-profile-table.mjs";
 const SIZE_FILE = "wasm-size.json";
+const CRATE_BUILDS_FILE = "internals-docs/crate-builds.md";
+const CARGO_FILE = "Cargo.toml";
+const APPLIES_LTO = /`crates\/gwen-core-wasm`[^\n]*\bapplies LTO\b/;
 const SIZE_JOB = "actions/runs/49489739781/job/152357057709";
 const SOURCE_LINK = "https://github.com/gwenjs/gwen/issues/93#issuecomment-7708078450";
 
@@ -268,5 +271,16 @@ describe("ADR 0003 wasm build profile", () => {
     expect(existsSync(path.join(repoRoot, "internals-docs/adr/0003-wasm-build-profile.md"))).toBe(
       true,
     );
+  });
+
+  it("ADR 0003 and crate-builds.md say crates/gwen-core-wasm applies lto", () => {
+    const adr = readAdr();
+    const note = adr.split("\n").find((line) => /^## Note \d{4}-\d{2}-\d{2}\b/.test(line));
+    expect(note, "the ADR has no dated note").toBeDefined();
+    expect(section(adr, note?.slice("## ".length) ?? "")).toMatch(APPLIES_LTO);
+    expect(read(CRATE_BUILDS_FILE)).toMatch(APPLIES_LTO);
+    for (const file of [CRATE_BUILDS_FILE, CARGO_FILE]) {
+      expect(read(file), `${file} still calls lto inert`).not.toMatch(/\binert\b/i);
+    }
   });
 });
