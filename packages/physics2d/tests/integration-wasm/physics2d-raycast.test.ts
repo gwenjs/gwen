@@ -3,7 +3,7 @@
  * gravity, one world unit per metre unless a case says otherwise. `vitest.wasm.config.ts` runs
  * each case twice: `__GWEN_DEV__` true, then false.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import * as physics2d from "@gwenjs/physics2d";
 import { entityIndex, Types, type EntityId } from "@gwenjs/schema";
@@ -22,10 +22,14 @@ const Marker = defineComponent({
   defaults: { v: 0 },
 });
 
-const opened: RealEngineHandle[] = [];
+let handle: RealEngineHandle;
+
+beforeEach(async () => {
+  handle = await createRealEngine({ variant: "physics2d", maxEntities: 64, physicsHz: 60 });
+});
 
 afterEach(async () => {
-  for (const handle of opened.splice(0)) await handle.dispose();
+  await handle.dispose();
 });
 
 /** Read through the namespace: without the function a case fails here, not on the import. */
@@ -35,8 +39,6 @@ function rays() {
 }
 
 async function openWorld(config: physics2d.Physics2DConfig = {}) {
-  const handle = await createRealEngine({ variant: "physics2d", maxEntities: 64, physicsHz: 60 });
-  opened.push(handle);
   const { engine } = handle;
   await engine.use(
     physics2d.Physics2DPlugin({
