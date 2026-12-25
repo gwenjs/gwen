@@ -20,7 +20,7 @@ declare global {
 }
 
 /** The options of a collider of a built body. `oneWay`: box, sphere and capsule only. */
-export type LateColliderOptions = Physics3DColliderOptions & {
+type LateColliderOptions = Physics3DColliderOptions & {
   readonly oneWay?: boolean | undefined;
 };
 

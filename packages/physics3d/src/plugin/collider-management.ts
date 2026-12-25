@@ -13,7 +13,7 @@ import type { LayerSelector } from "@gwenjs/physics-core";
 import { resolveLayerBits } from "../config";
 import { encodeCompoundShapes } from "../helpers/compound";
 import { nextColliderIdFor } from "../composables/collider-id";
-import { addColliderWasm, type LateColliderOptions } from "./collider-wasm";
+import { addColliderWasm } from "./collider-wasm";
 import { resolveColliderMaterial } from "./physics3d-utils";
 import { guardOwned, ownedSlot, setBodyOwner } from "./entity-owner";
 import { nextColliderIdForEntity } from "./plugin-helpers";
@@ -24,6 +24,8 @@ import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
 import { uncheckedAt } from "@gwenjs/kit";
 import { liveWasmBridge } from "../internal/unchecked";
+
+type LateColliderOptions = Parameters<typeof addColliderWasm>[2];
 
 // ─── Helper ────────────────────────────────────────────────────────────────────
 
