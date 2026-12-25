@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
+import type { Vec3 } from "@gwenjs/math";
 import { entityIndex } from "@gwenjs/schema";
 
 import "../../src/augment";
@@ -57,16 +58,24 @@ const POSITION = { x: 1, y: 2, z: 3 };
 const ROTATION = { x: 0, y: 0, z: 0, w: 1 };
 const VECTOR = { x: 0.01, y: 0.01, z: 0.01 };
 /**
- * Vectors with one and two axes. A call that sees several shapes is where V8 boxes a number for
- * each axis it reads on a vector that lacks it.
+ * The two vectors of the ticket, one and two axes, for every partial row: with `VECTOR`, one call
+ * sees three shapes. Add none: with five, `applyImpulse` rows were over the limit in 10 runs of
+ * 200. Fractions on purpose: V8 does not box a small integer.
  */
-const ONE_AXIS = { x: 0.01 };
-const TWO_AXES = { y: 0.01, z: 0.01 };
+const ONE_AXIS = { y: 60.5 };
+const TWO_AXES = { x: 1.5, z: 2.5 };
+
+/** Bodies of the row that pushes many of them. */
+const BODIES = 100;
+/** Those bodies sit apart, and apart from the two bodies of the other rows. */
+const startOf = (column: number): Vec3 => ({ x: 4 * column, y: -20, z: 0 });
 
 interface Context {
   readonly physics: Physics3DAPI;
   readonly kinematic: Id;
   readonly dynamic: Id;
+  /** Empty in a group that has no row for them. */
+  readonly bodies: readonly Id[];
   readonly slots: Uint32Array;
   readonly vx: Float32Array;
   readonly vy: Float32Array;
@@ -77,6 +86,14 @@ interface Row {
   readonly name: string;
   readonly limit: number;
   readonly call: (context: Context) => unknown;
+}
+
+/** Pushes of the many-bodies row so far: picks the body and the vector of the next one. */
+let pushes = 0;
+
+/** One function for every push, as in a game: one `applyImpulse` call site. */
+function push(physics: Physics3DAPI, id: Id, impulse: Partial<Vec3>): boolean {
+  return physics.applyImpulse(id, impulse);
 }
 
 const COMMANDS: readonly Row[] = [
@@ -147,6 +164,89 @@ const COMMANDS: readonly Row[] = [
     call: (c) => c.physics.addForce(c.dynamic, VECTOR),
   },
   {
+    name: "addTorque",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.addTorque(c.dynamic, VECTOR),
+  },
+  {
+    name: "addForceAtPoint",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.addForceAtPoint(c.dynamic, VECTOR, VECTOR),
+  },
+  {
+    name: "applyImpulse with one axis",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.applyImpulse(c.dynamic, ONE_AXIS),
+  },
+  {
+    name: "applyImpulse with two axes",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.applyImpulse(c.dynamic, TWO_AXES),
+  },
+  {
+    name: "applyAngularImpulse with one axis",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.applyAngularImpulse(c.dynamic, ONE_AXIS),
+  },
+  {
+    name: "applyAngularImpulse with two axes",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.applyAngularImpulse(c.dynamic, TWO_AXES),
+  },
+  {
+    name: "applyTorque with one axis",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.applyTorque(c.dynamic, ONE_AXIS),
+  },
+  {
+    name: "applyTorque with two axes",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.applyTorque(c.dynamic, TWO_AXES),
+  },
+  {
+    name: "addForce with one axis",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.addForce(c.dynamic, ONE_AXIS),
+  },
+  {
+    name: "addForce with two axes",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.addForce(c.dynamic, TWO_AXES),
+  },
+  {
+    name: "addTorque with one axis",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.addTorque(c.dynamic, ONE_AXIS),
+  },
+  {
+    name: "addTorque with two axes",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.addTorque(c.dynamic, TWO_AXES),
+  },
+  {
+    name: "addForceAtPoint with one axis",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.addForceAtPoint(c.dynamic, ONE_AXIS, ONE_AXIS),
+  },
+  {
+    name: "addForceAtPoint with two axes",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.addForceAtPoint(c.dynamic, TWO_AXES, TWO_AXES),
+  },
+  {
+    name: "applyImpulse on 100 bodies with two shapes",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => {
+      // One push per call: one axis on each of the 100 bodies, then two axes on each, and again.
+      const turn = pushes++ % (2 * BODIES);
+      return push(
+        c.physics,
+        c.bodies[turn % BODIES] ?? c.dynamic,
+        turn < BODIES ? ONE_AXIS : TWO_AXES,
+      );
+    },
+  },
+  {
     name: "bulkStepKinematics",
     limit: MAX_BYTES_PER_COMMAND,
     call: (c) => c.physics.bulkStepKinematics(c.slots, c.vx, c.vy, c.vz, 1 / 60),
@@ -206,13 +306,14 @@ let context: Context;
  * rounded up. This file is what CI runs.
  * Follow-up row PHY3D-KINEMATIC-PAIR-ALLOC (requested).
  */
-function defineGroup(title: string, rows: readonly Row[]): void {
+function defineGroup(title: string, rows: readonly Row[], bodyCount = 0): void {
   describe(title, () => {
     let handle: RealEngineHandle | undefined;
 
     beforeAll(async () => {
-      handle = await createRealEngine({ variant: "physics3d", maxEntities: 64, physicsHz: 60 });
-      await handle.engine.use(Physics3DPlugin({ maxEntities: 64, gravity: { x: 0, y: 0, z: 0 } }));
+      const maxEntities = 64 + bodyCount;
+      handle = await createRealEngine({ variant: "physics3d", maxEntities, physicsHz: 60 });
+      await handle.engine.use(Physics3DPlugin({ maxEntities, gravity: { x: 0, y: 0, z: 0 } }));
       const physics = handle.engine.inject("physics3d");
       const kinematic = handle.engine.createEntity();
       physics.createBody(kinematic, { kind: "kinematic" });
@@ -222,10 +323,21 @@ function defineGroup(title: string, rows: readonly Row[]): void {
         initialPosition: { x: 5, y: 5, z: 5 },
         colliders: [{ shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 } }],
       });
+      const bodies: Id[] = [];
+      for (let column = 0; column < bodyCount; column++) {
+        const id = handle.engine.createEntity();
+        physics.createBody(id, {
+          kind: "dynamic",
+          initialPosition: startOf(column),
+          colliders: [{ shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 } }],
+        });
+        bodies.push(id);
+      }
       context = {
         physics,
         kinematic,
         dynamic,
+        bodies,
         slots: new Uint32Array([entityIndex(kinematic)]),
         vx: new Float32Array([1]),
         vy: new Float32Array([0]),
@@ -263,10 +375,24 @@ function defineGroup(title: string, rows: readonly Row[]): void {
       },
       300_000,
     );
+
+    if (bodyCount > 0) {
+      test("the 100 bodies moved on the three axes after a step", async () => {
+        await handle?.advance(1, 1 / 60);
+        expect(context.bodies.length).toBe(BODIES);
+        for (const [column, id] of context.bodies.entries()) {
+          const start = startOf(column);
+          const position = context.physics.getBodyState(id)?.position;
+          expect(position?.x).toBeGreaterThan(start.x);
+          expect(position?.y).toBeGreaterThan(start.y);
+          expect(position?.z).toBeGreaterThan(start.z);
+        }
+      });
+    }
   });
 }
 
-defineGroup("physics3d commands", COMMANDS);
+defineGroup("physics3d commands", COMMANDS, BODIES);
 defineGroup("physics3d reads", READS);
 defineGroup("physics3d own engine", OWN_ENGINE);
 
