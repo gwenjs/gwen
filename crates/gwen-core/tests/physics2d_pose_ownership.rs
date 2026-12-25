@@ -581,7 +581,9 @@ fn an_aim_at_angle_0_before_the_first_step_wins_over_the_node_angle() -> Test {
     let slot = turned_kinematic(&mut e, 5.0, 3.0)?;
     e.physics_set_kinematic_position(slot, 5.0, 3.0, 0.0)?;
     // A refused step keeps the aim for the next one.
-    assert!(e.physics_step(f32::NAN).is_err());
+    let message = "physics2d step delta is NaN; it must be finite and within 0..=1".to_string();
+    let refused = Some(("PHYSICS2D:INVALID_STEP_DELTA", message));
+    assert_eq!(refusal(e.physics_step(f32::NAN)), refused);
     e.physics_step(DT)?;
     assert_eq!(pose(&mut e, slot)?, vec![5.0, 3.0, 0.0]);
     Ok(())
