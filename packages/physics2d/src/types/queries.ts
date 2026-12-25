@@ -1,0 +1,52 @@
+/**
+ * The types of the 2D ray cast, `castRay`.
+ */
+import type { Vec2 } from "@gwenjs/math";
+import type { LayerSelector } from "@gwenjs/physics-core";
+import type { EntityId } from "@gwenjs/schema";
+
+/** Options of `castRay`. */
+export interface CastRayOpts {
+  /** Start of the ray. */
+  origin: Vec2;
+  /** Direction of the ray. It does not have to be a unit vector. */
+  direction: Vec2;
+  /**
+   * Longest distance in world units.
+   * @default 100 metres, that is `100 * pixelsPerMeter`
+   */
+  maxDist?: number | undefined;
+  /**
+   * The layers the ray sees: a mask, a layer name or a list. A collider is seen when one of its
+   * own layers is in it.
+   * @default every layer
+   */
+  groups?: LayerSelector | undefined;
+  /** An entity whose body the ray passes through. A dead one, or one with no body, skips nothing. */
+  ignore?: EntityId | undefined;
+  /**
+   * `true`: a ray that starts inside a shape hits it at distance 0, with a normal of 0.
+   * `false`: it hits the far side.
+   * @default true
+   */
+  solid?: boolean | undefined;
+}
+
+/** The answer of one ray. `castRay` returns it, and fills the one you give it. */
+export interface RaycastResult {
+  /** `true` when the ray hit a collider. Every other field is reset on a miss. */
+  hit: boolean;
+  /**
+   * The entity hit. `undefined` on a miss, on a tilemap chunk, which is no entity, and on a body
+   * added since the last step.
+   */
+  entity: EntityId | undefined;
+  /** The `colliderId` of the collider hit, `undefined` when it has none or on a miss. */
+  colliderId: number | undefined;
+  /** Distance from the origin to the hit, in world units. */
+  distance: number;
+  /** Outward normal of the surface hit. `(0, 0)` when the ray starts inside a solid shape. */
+  normal: Vec2;
+  /** The point hit, in world units. */
+  point: Vec2;
+}
