@@ -18,9 +18,7 @@ import {
   useCompoundCollider,
   useConvexCollider,
   useDynamicBody,
-  useHeightfieldCollider,
   useKinematicBody,
-  useMeshCollider,
   useSphereCollider,
   useStaticBody,
 } from "../../src/composables/index";
@@ -96,13 +94,6 @@ const QUAT = [0.5, 0.5, -0.5, 0.5];
 
 const ball = (radius = 0.5) => ({ shape: { type: "sphere", radius } }) as const;
 const cube = { shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 } } as const;
-/** A flat square 1 m wide. */
-const square = () => ({
-  vertices: new Float32Array([-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5]),
-  indices: new Uint32Array([0, 2, 1, 0, 3, 2]),
-});
-const flat = () => ({ heights: new Float32Array(4), rows: 2, cols: 2 });
-
 const TETRA = [0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3];
 const POINTS = [
   { x: 0, y: 0, z: 0 },
@@ -382,26 +373,6 @@ describe("physics3d:debug", () => {
     expect(rows()).toEqual([]);
     world.physics.addCollider(second, cube);
     expect(rows()).toEqual([[second, "box"]]);
-  });
-
-  it.runIf(__GWEN_DEV__)("unlisted shapes", async () => {
-    const world = await open();
-    const actor = await world.spawn(() => {
-      useMeshCollider(square());
-      useHeightfieldCollider(flat());
-      useBoxCollider({ w: 1, h: 1 });
-    });
-    const served = world.body();
-    world.physics.addCollider(served, { shape: { type: "mesh", ...square() }, colliderId: 1 });
-    world.physics.addCollider(served, {
-      shape: { type: "heightfield", ...flat() },
-      colliderId: 2,
-    });
-    world.physics.addCollider(served, ball());
-    expect(world.listed().map((c) => [c.entityId, c.shape.kind])).toEqual([
-      [actor, "box"],
-      [served, "sphere"],
-    ]);
   });
 
   it.runIf(__GWEN_DEV__)("factory read", async () => {

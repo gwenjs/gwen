@@ -25,12 +25,40 @@ const PAGES_3D = [
   ["docs/fr/api/schema.md", "### Colliders 3D"],
 ] as const;
 
-/** The same for the 3D contract, with the shapes it does not list yet. */
+/** The same for the 3D contract. */
 const TERMS_3D = [
   ...["physics3d:debug", "PhysicsDebug3D", "DebugCollider3D", "visible", "colliders()"],
   ...["shape", "kind", "x", "y", "z", "rotation", "state", "sensor", "entityId", "colliderId"],
   ...["box", "hw", "hh", "hd", "sphere", "radius", "capsule", "halfHeight", "convex", "points"],
   ...["static", "dynamic", "kinematic", "asleep", "mesh", "heightfield"],
+];
+
+/** The members of a mesh and of a heightfield. */
+const MESH_TERMS = [
+  ...["mesh", "vertices", "indices", "heightfield", "rows", "cols", "heights"],
+  ...["scaleX", "scaleY", "scaleZ"],
+];
+
+/** What each page says of the layout, the origin, the arrays and a baked mesh, in page order. */
+const LAYOUT = [
+  ["row-major", "rows along Z", "cols along X", "centred on", "do not write", "baked"],
+  [
+    "ligne par ligne",
+    "lignes selon Z",
+    "colonnes selon X",
+    "centrée sur",
+    "n'y écrivez pas",
+    "précalculé",
+  ],
+];
+const STALE = ["Not listed yet", "Pas encore listés"];
+const SCHEMA_WORDS = [
+  "row-major",
+  "rows along Z",
+  "cols along X",
+  "centred on",
+  "not write",
+  "baked",
 ];
 
 /** The text of the section under `heading`, up to the next `## `. */
@@ -52,4 +80,29 @@ describe("schema API pages", () => {
   it.runIf(__GWEN_DEV__)("physics debug contract", () => expectTerms(PAGES, TERMS));
 
   it.runIf(__GWEN_DEV__)("3D debug contract", () => expectTerms(PAGES_3D, TERMS_3D));
+
+  it.runIf(__GWEN_DEV__)("3D debug mesh members", () => {
+    expectTerms(PAGES_3D, MESH_TERMS);
+    for (const [index, [file, heading]] of PAGES_3D.entries()) {
+      const text = section(file, heading);
+      const [layout = [], stale] = [LAYOUT[index], STALE[index]];
+      const missing = layout.filter((words) => !text.includes(words));
+      expect({ file, missing, stale: text.includes(stale ?? "") }).toEqual({
+        file,
+        missing: [],
+        stale: false,
+      });
+    }
+    const contract = readFileSync(
+      path.join(repoRoot, "packages/schema/src/physics-debug.ts"),
+      "utf8",
+    )
+      .replace(/\s*\*\s+/g, " ")
+      .replace(/\s+/g, " ");
+    const missing = SCHEMA_WORDS.filter((words) => !contract.includes(words));
+    expect({ missing, stale: contract.includes("are not listed") }).toEqual({
+      missing: [],
+      stale: false,
+    });
+  });
 });

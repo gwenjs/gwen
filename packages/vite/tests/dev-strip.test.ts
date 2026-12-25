@@ -584,6 +584,13 @@ describe("dev strip", () => {
   );
 
   it.runIf(__GWEN_DEV__)(
+    "no physics3d:debug geometry in prod",
+    // A literal held only by the note code of the meshes, which the adds and the rebuild call.
+    () => checkPhysicsStripped(["physics3d-debug-geometry"], 3),
+    120_000,
+  );
+
+  it.runIf(__GWEN_DEV__)(
     "the sleep read is in a dev bundle only",
     // The export name is in the bundle only where the code calls it: the glue is not bundled.
     () => checkPhysicsStripped(["physics_is_body_sleeping"]),
