@@ -21,6 +21,7 @@ import { createBodyLocal } from "./body-management";
 import type { PluginContext } from "./plugin-context";
 import { callPhysics3DExport, hasPhysics3DCode } from "./wasm-errors";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
+import { tryUseEntityId } from "#gwen/actor";
 import { Physics3DErrorCodes } from "../errors/codes";
 import { uncheckedAt } from "@gwenjs/kit";
 import { liveWasmBridge } from "../internal/unchecked";
@@ -242,6 +243,9 @@ export function createBulkSpawnStaticBoxes(
   ctx: PluginContext,
 ): (options: BulkStaticBoxesOptions) => BulkStaticBoxesResult {
   return (options) => {
+    // Dev: a bulk call in a factory counts as a shape of that actor.
+    const id = __GWEN_DEV__ ? tryUseEntityId() : undefined;
+    if (id !== undefined) Object.assign(ctx.pending.get(id) ?? {}, { shaped: true });
     if (options.positions.length % 3 !== 0) {
       throw new GwenError(
         Physics3DErrorCodes.INVALID_MESH_BUFFER,

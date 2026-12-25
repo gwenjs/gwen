@@ -80,7 +80,7 @@ export interface PluginContext {
   removedOwners: Map<number, EntityId>;
 
   /** Actors in their factory with a declared body: a service call builds it. */
-  pending: Map<EntityId, { build(): void }>;
+  pending: Map<EntityId, { build(): void; shaped?: boolean }>; // `shaped`: dev, a bulk call.
 
   // ── Collider registry ──────────────────────────────────────────────────────
   localColliders: Map<number, Physics3DColliderOptions[]>;

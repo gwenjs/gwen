@@ -86,6 +86,10 @@ Each actor needs exactly one body composable:
 | `useKinematicBody(opts?)` | Manually driven: moves on command, doesn't respond to forces. Elevators, sliding doors, moving platforms. |
 | `useStaticBody()` | Never moves: terrain, walls, immovable structures. |
 
+A second body composable throws `PHYSICS3D:BODY_ALREADY_EXISTS`. The body is built when the factory ends, or at a first use of it. A pool reuse keeps the same 3D body: joints, character controller and shapes added by the service stay. 2D builds a new one: what the service added is gone.
+
+`mass` is the total mass of a dynamic body, 1 kg with none, whatever shapes it holds: the `density` of a shape has no effect on it. Before, each shape added its density x volume: to keep that weight, give `mass` = old mass (1 with none) + density x volume of each shape. A body made by `physics.createBody` still adds them.
+
 A body starts at the pose of the actor's 3D node, or at its `initialPosition` and `initialRotation` when you give them. A pool acquire puts it at the node pose again, and a reused `dynamic` or `kinematic` body starts still.
 
 ```ts
@@ -505,7 +509,7 @@ The path must be a string literal in the call, or an identifier bound by `const`
 ### Body Options
 
 **Dynamic body (`DynamicBodyOptions<"3d">`):**
-- `mass?: number` — Mass in kg (default: 1)
+- `mass?: number` — Total mass in kg, shapes included (default: 1)
 - `gravityScale?: number` — Gravity multiplier (default: 1)
 - `linearDamping?: number` — Velocity damping (default: 0)
 - `angularDamping?: number` — Rotation damping (default: 0)
@@ -516,14 +520,14 @@ The path must be a string literal in the call, or an identifier bound by `const`
 - `initialLinearVelocity?: Partial<Vec3>` — Starting velocity
 - `initialAngularVelocity?: Partial<Vec3>` — Starting angular velocity
 - `quality?: QualityPreset` — `'low'`, `'medium'`, `'high'`, or `'esport'` (default: `'medium'`)
-- `layer?`, `mask?`, `material?`, `isSensor?` — On the type and not copied onto the body
+- `layer?`, `mask?`, `material?`, `isSensor?` — No effect on the colliders: set them on each shape
 
 **Kinematic body (`KinematicBodyOptions<"3d">`):**
 - `initialPosition?: Vec3`
 - `initialRotation?: Quat`
 - `fixedRotation?` — When true, angular velocity calls are ignored
 
-`useStaticBody` accepts `StaticBodyOptions<"3d">` (`isSensor`, `layer`, `mask`, `material`) and does not read those fields.
+`useStaticBody` accepts `StaticBodyOptions<"3d">` (`isSensor`, `layer`, `mask`, `material`): none of them has an effect on the colliders.
 
 ### Applying Forces
 
@@ -578,7 +582,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 | Function | Returns | Purpose |
 |---|---|---|
-| `useStaticBody(opts?)` | `StaticBodyHandle` | Static (immovable) body. Options are not read. |
+| `useStaticBody(opts?)` | `StaticBodyHandle` | Static (immovable) body. Options have no effect on the colliders. |
 | `useDynamicBody(opts?)` | `DynamicBodyHandle` | Fully simulated body. |
 | `useKinematicBody(opts?)` | `KinematicBodyHandle` | Manually driven body. |
 | `useBoxCollider(opts)` | `BoxColliderHandle` | Box-shaped collider. |

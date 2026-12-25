@@ -23,7 +23,7 @@ import { kindToU8, resolveColliderMaterial } from "./physics3d-utils";
 import { bodySeams, type PluginContext } from "./plugin-context";
 import { callPhysics3DExport } from "./wasm-errors";
 
-type Pose = { readonly position: Partial<Vec3>; readonly rotation?: Partial<Quat> };
+type Pose = { readonly position: Partial<Vec3>; readonly rotation?: Partial<Quat> | undefined };
 /** With no `pose`, the body starts at the actor's node. `mass` is the total mass. */
 export type Body3D = Omit<
   Physics3DBodyOptions,
@@ -177,6 +177,16 @@ function bodiesOf(physics: Physics3DAPI): () => ActorBody<Body3D, Collider3D> {
   const use = createActorBodies<Body3D, Collider3D>({
     build: (entityId, body, colliders) => build(ctx, physics, entityId, body, colliders),
     removeBody: (entityId) => void physics.removeBody(entityId),
+    // With its joints, its character controller and the shapes of the service.
+    keeps: (entityId) => ownsBody(ctx, entityId),
+    // Spread, so a production build has no such property.
+    ...(__GWEN_DEV__
+      ? {
+          hasOtherCollider: (entityId: EntityId) =>
+            ctx.pending.get(entityId)?.shaped === true ||
+            (ctx.localColliders.get(entitySlot(entityId))?.length ?? 0) > 0,
+        }
+      : {}),
     refuseSecondBody(first, second) {
       throw new GwenError(
         Physics3DErrorCodes.BODY_ALREADY_EXISTS,
@@ -215,6 +225,14 @@ function bodiesOf(physics: Physics3DAPI): () => ActorBody<Body3D, Collider3D> {
   });
   bodies.set(physics, use);
   return use;
+}
+
+/** The id of the body `entityId` has in the world of `physics`, `undefined` with none. */
+export function bodyIdOf(physics: Physics3DAPI, entityId: EntityId): number | undefined {
+  const ctx = bodySeams.get(physics);
+  // By owner: the slot of a destroyed actor serves another entity.
+  if (ctx === undefined || !ownsBody(ctx, entityId)) return undefined;
+  return ctx.bodyByEntity.get(entitySlot(entityId))?.bodyId;
 }
 
 /** The record of the body of the actor being built, in the world of `physics`. Factory only. */

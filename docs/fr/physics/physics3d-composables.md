@@ -86,6 +86,10 @@ Chaque acteur a besoin d'exactement un composable de corps :
 | `useKinematicBody(opts?)` | Piloté manuellement : se déplace sur commande, ne répond pas aux forces. Ascenseurs, portes coulissantes, plateformes mobiles. |
 | `useStaticBody()` | Ne bouge jamais : terrain, murs, structures immobiles. |
 
+Un second composable de corps lève `PHYSICS3D:BODY_ALREADY_EXISTS`. Le corps est construit à la fin de la factory, ou à son premier usage. Une réutilisation de pool garde le même corps 3D : joints, contrôleur de personnage et formes ajoutées par le service restent. La 2D en construit un nouveau : ce que le service avait ajouté disparaît.
+
+`mass` est la masse totale d'un corps dynamique, 1 kg sans valeur, quelles que soient ses formes : la `density` d'une forme n'a aucun effet sur lui. Avant, chaque forme ajoutait sa densité x volume : pour garder ce poids, donnez `mass` = ancienne masse (1 sans valeur) + densité x volume de chaque forme. Un corps créé par `physics.createBody` les ajoute toujours.
+
 Un corps démarre à la pose du nœud 3D de l'acteur, ou à son `initialPosition` et son `initialRotation` quand vous les donnez. Un `acquire` du pool le remet à la pose du nœud, et un corps `dynamic` ou `kinematic` réutilisé démarre à l'arrêt.
 
 ```ts
@@ -504,7 +508,7 @@ Le chemin doit être un littéral de chaîne dans l'appel, ou un identifiant li�
 ### Options du corps
 
 **Corps dynamique (`DynamicBodyOptions<"3d">`) :**
-- `mass?: number` — Masse en kg (défaut: 1)
+- `mass?: number` — Masse totale en kg, formes comprises (défaut: 1)
 - `gravityScale?: number` — Multiplicateur de gravité (défaut: 1)
 - `linearDamping?: number` — Amortissement de la vélocité (défaut: 0)
 - `angularDamping?: number` — Amortissement de la rotation (défaut: 0)
@@ -515,14 +519,14 @@ Le chemin doit être un littéral de chaîne dans l'appel, ou un identifiant li�
 - `initialLinearVelocity?: Partial<Vec3>` — Vélocité initiale
 - `initialAngularVelocity?: Partial<Vec3>` — Vélocité angulaire initiale
 - `quality?: QualityPreset` — `'low'`, `'medium'`, `'high'` ou `'esport'` (défaut : `'medium'`)
-- `layer?`, `mask?`, `material?`, `isSensor?` — Sur le type, et non copiés sur le corps
+- `layer?`, `mask?`, `material?`, `isSensor?` — Sans effet sur les colliders : réglez-les sur chaque forme
 
 **Corps cinématique (`KinematicBodyOptions<"3d">`) :**
 - `initialPosition?: Vec3`
 - `initialRotation?: Quat`
 - `fixedRotation?` — Quand c'est vrai, les appels de vélocité angulaire sont ignorés
 
-`useStaticBody` accepte `StaticBodyOptions<"3d">` (`isSensor`, `layer`, `mask`, `material`) et ne lit pas ces champs.
+`useStaticBody` accepte `StaticBodyOptions<"3d">` (`isSensor`, `layer`, `mask`, `material`) : aucun n'a d'effet sur les colliders.
 
 ### Application des forces
 
@@ -577,7 +581,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 | Fonction | Retours | Objectif |
 |---|---|---|
-| `useStaticBody(opts?)` | `StaticBodyHandle` | Corps statique (immobile). Les options ne sont pas lues. |
+| `useStaticBody(opts?)` | `StaticBodyHandle` | Corps statique (immobile). Les options sont sans effet sur les colliders. |
 | `useDynamicBody(opts?)` | `DynamicBodyHandle` | Corps entièrement simulé. |
 | `useKinematicBody(opts?)` | `KinematicBodyHandle` | Corps piloté manuellement. |
 | `useBoxCollider(opts)` | `BoxColliderHandle` | Collider en forme de boîte. |

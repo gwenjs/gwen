@@ -99,6 +99,8 @@ Tous les composables sont importés depuis `@gwenjs/physics3d` et doivent être 
 
 ### Corps
 
+Un acteur porte un seul corps : un second composable de corps lève `PHYSICS3D:BODY_ALREADY_EXISTS`. Le corps est construit à la fin de la factory, ou à son premier usage. Une réutilisation de pool garde le même corps 3D : joints, contrôleur de personnage et formes ajoutées par le service restent. La 2D en construit un nouveau : ce que le service avait ajouté disparaît.
+
 #### useDynamicBody(options?)
 
 ```ts check
@@ -107,7 +109,9 @@ import type { DynamicBodyOptions, DynamicBodyHandle } from '@gwenjs/physics3d'
 declare function useDynamicBody(options?: DynamicBodyOptions<"3d">): DynamicBodyHandle
 ```
 
-Ajoute un corps dynamique. Champs copiés : `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. `layer`, `mask`, `material` et `isSensor` sont sur le type et ne sont pas copiés. Il n'y a pas de champ `restitution`.
+Ajoute un corps dynamique. Champs copiés : `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. `layer`, `mask`, `material` et `isSensor` sont sur le type et n'ont pas d'effet sur les colliders. Il n'y a pas de champ `restitution`.
+
+`mass` est la masse totale du corps, 1 kg sans valeur, formes ajoutées par le service comprises : la `density` d'une forme n'a aucun effet sur lui. Avant, chaque forme ajoutait sa densité x volume : pour garder ce poids, donnez `mass` = ancienne masse (1 sans valeur) + densité x volume de chaque forme. Un corps créé par `createBody` du service les ajoute toujours.
 
 Un corps rapide s'arrête déjà sur les corps statiques. `ccdEnabled: true` l'arrête aussi sur les corps cinématiques et dynamiques, pas sur un autre corps qui l'a.
 
@@ -134,7 +138,7 @@ import type { StaticBodyOptions, StaticBodyHandle } from '@gwenjs/physics3d'
 declare function useStaticBody(options?: StaticBodyOptions<"3d">): StaticBodyHandle
 ```
 
-Ajoute un corps fixe. `StaticBodyOptions<"3d">` liste `isSensor`, `layer`, `mask` et `material`. `useStaticBody` ne les lit pas. Le handle a `bodyId`, `active`, `enable()` et `disable()`.
+Ajoute un corps fixe. `StaticBodyOptions<"3d">` liste `isSensor`, `layer`, `mask` et `material`. Aucun n'a d'effet sur les colliders. Le handle a `bodyId`, `active`, `enable()` et `disable()`.
 
 ```ts check
 import { defineActor, definePrefab } from '@gwenjs/core/actor'
@@ -627,7 +631,7 @@ type QualityPreset = 'low' | 'medium' | 'high' | 'esport'
 
 ### `DynamicBodyOptions<"3d">`
 
-Champs copiés sur le corps : `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?` (`Partial<Vec3>`), `initialRotation?` (`Partial<Quat>`), `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?` (`QualityPreset`). `layer`, `mask`, `material` et `isSensor` sont sur le type et ne sont pas copiés. Il n'y a pas de champ `restitution`.
+Champs copiés sur le corps : `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?` (`Partial<Vec3>`), `initialRotation?` (`Partial<Quat>`), `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?` (`QualityPreset`). `layer`, `mask`, `material` et `isSensor` sont sur le type et n'ont pas d'effet sur les colliders. Il n'y a pas de champ `restitution`.
 
 ### ColliderHandle3D
 

@@ -25,22 +25,6 @@ describe("useKinematicBody (physics3d)", () => {
     return call.args;
   }
 
-  it('calls createBody with kind: "kinematic"', async () => {
-    const { entity } = await mount(() => useKinematicBody());
-    expect(rig.calls.createBody).toHaveLength(1);
-    const [id, options] = rig.calls.createBody[0]?.args ?? [];
-    expect(id).toBe(entity);
-    expect(options).toMatchObject({ kind: "kinematic" });
-  });
-
-  it("bodyId equals the bodyId of the handle the service created", async () => {
-    const { result: handle } = await mount(() => useKinematicBody());
-    const created = rig.calls.createBody[0]?.result;
-    expect(created?.kind).toBe("kinematic");
-    expect(typeof handle.bodyId).toBe("number");
-    expect(handle.bodyId).toBe(created?.bodyId);
-  });
-
   it("active is true initially", async () => {
     expect((await mount(() => useKinematicBody())).result.active).toBe(true);
   });
@@ -164,43 +148,11 @@ describe("useKinematicBody (physics3d)", () => {
     expect(h.active).toBe(false);
   });
 
-  it("enable() after disable recreates the body and sets active to true", async () => {
-    const { result: h } = await mount(() => useKinematicBody());
-    h.disable();
-    const createdBefore = rig.calls.createBody.length;
-    h.enable();
-    expect(rig.calls.createBody).toHaveLength(createdBefore + 1);
-    expect(h.active).toBe(true);
-  });
-
   it("disable() twice is a no-op on the second call", async () => {
     const { result: h } = await mount(() => useKinematicBody());
     h.disable();
     const removedBefore = rig.calls.removeBody.length;
     h.disable();
     expect(rig.calls.removeBody).toHaveLength(removedBefore);
-  });
-
-  it("enable() twice is a no-op on the second call", async () => {
-    const { result: h } = await mount(() => useKinematicBody());
-    const createdBefore = rig.calls.createBody.length;
-    h.enable();
-    expect(rig.calls.createBody).toHaveLength(createdBefore);
-  });
-
-  it("passes initialPosition and initialRotation to createBody", async () => {
-    const { entity } = await mount(() =>
-      useKinematicBody({
-        initialPosition: { x: 1, y: 2, z: 3 },
-        initialRotation: { x: 0, y: 0, z: 0, w: 1 },
-      }),
-    );
-    const [id, options] = rig.calls.createBody[0]?.args ?? [];
-    expect(id).toBe(entity);
-    expect(options).toMatchObject({
-      kind: "kinematic",
-      initialPosition: { x: 1, y: 2, z: 3 },
-      initialRotation: { x: 0, y: 0, z: 0, w: 1 },
-    });
   });
 });

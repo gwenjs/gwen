@@ -8,19 +8,20 @@
  */
 import { onBeforeUpdate } from "#gwen/system";
 import { onDisable, useEntityId } from "#gwen/actor";
-import { BodyLifecycle } from "@gwenjs/physics-core";
 import type { KinematicBodyOptions } from "@gwenjs/physics-core";
 import type { Quat, Vec3 } from "@gwenjs/math";
-import type { KinematicBodyHandle, Physics3DBodyOptions } from "../types/bodies";
+import type { KinematicBodyHandle } from "../types/bodies";
 
 import { usePhysics3D } from "../composables";
-import { useBodyPose } from "./body-pose";
+import { useDeclaredBody } from "./body-pose";
 
 /**
  * Registers the current actor's entity as a kinematic 3D physics body.
  *
  * Must be called inside a `defineActor()` factory function or any active
  * engine context (`defineSystem()`, `engine.run()`).
+ *
+ * One body per actor, built when the factory ends or at a first use. A pool reuse keeps it.
  *
  * @param options - Initial position, rotation, and rotation lock configuration.
  * @returns A {@link KinematicBodyHandle} for controlling position and velocity.
@@ -44,23 +45,15 @@ import { useBodyPose } from "./body-pose";
 export function useKinematicBody(options: KinematicBodyOptions<"3d"> = {}): KinematicBodyHandle {
   const physics = usePhysics3D();
   const entityId = useEntityId("useKinematicBody");
-  const _fixedRotation = options.fixedRotation ?? false;
+  // The body takes no rotation lock: the composable keeps it.
+  const { fixedRotation: _fixedRotation = false, ...start } = options;
 
-  const creationOptions: Physics3DBodyOptions = {
+  const body = useDeclaredBody(physics, entityId, "useKinematicBody", {
+    ...start,
     kind: "kinematic",
-    ...(options.initialPosition !== undefined ? { initialPosition: options.initialPosition } : {}),
-    ...(options.initialRotation !== undefined ? { initialRotation: options.initialRotation } : {}),
-  };
+  });
+  const { record, ready } = body;
 
-  let _handle: ReturnType<typeof physics.createBody>;
-  // Read by the pool callbacks only, after the body exists.
-  const startOptions = useBodyPose(physics, entityId, options, () => lifecycle.active);
-  const lifecycle = new BodyLifecycle(
-    () => {
-      _handle = physics.createBody(entityId, startOptions(creationOptions));
-    },
-    () => physics.removeBody(entityId),
-  );
   let _vx = 0,
     _vy = 0,
     _vz = 0;
@@ -74,7 +67,8 @@ export function useKinematicBody(options: KinematicBodyOptions<"3d"> = {}): Kine
   });
 
   onBeforeUpdate((dt: number) => {
-    if (!lifecycle.active || !Number.isFinite(dt) || dt <= 0) return;
+    // A disabled body is removed: the read finds none.
+    if (!Number.isFinite(dt) || dt <= 0) return;
     const state = physics.getBodyState(entityId);
     if (!state) return;
 
@@ -107,10 +101,10 @@ export function useKinematicBody(options: KinematicBodyOptions<"3d"> = {}): Kine
 
   return {
     get bodyId() {
-      return _handle.bodyId;
+      return body.bodyId();
     },
     get active() {
-      return lifecycle.active;
+      return record.active;
     },
     get velocity(): Vec3 {
       return { x: _vx, y: _vy, z: _vz };
@@ -120,7 +114,7 @@ export function useKinematicBody(options: KinematicBodyOptions<"3d"> = {}): Kine
     },
 
     moveTo(x: number, y: number, z: number, qx = 0, qy = 0, qz = 0, qw = 1): void {
-      if (!lifecycle.active) return;
+      if (!ready()) return;
       physics.setKinematicPosition(entityId, { x, y, z }, { x: qx, y: qy, z: qz, w: qw });
     },
 
@@ -138,11 +132,11 @@ export function useKinematicBody(options: KinematicBodyOptions<"3d"> = {}): Kine
     },
 
     enable(): void {
-      lifecycle.enable();
+      record.enable();
     },
 
     disable(): void {
-      lifecycle.disable();
+      body.disable();
     },
   };
 }

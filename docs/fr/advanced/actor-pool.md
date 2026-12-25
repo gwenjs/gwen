@@ -401,6 +401,7 @@ Un corps créé par un composable physique (`useDynamicBody`, `useKinematicBody`
 acquisition le remet après `onReset`, à la pose du transform de l'acteur. N'écrivez aucun code
 physique. Les corps 2D de `useDynamicBody`, `useKinematicBody` et `useStaticBody` ne sont pas retirés à une libération : ils restent gelés
 jusqu'à l'acquisition suivante.
+Une acquisition 3D garde ce corps : ses joints, son contrôleur de personnage et les colliders ajoutés par le service (comme le font les composables de collider) restent. Une acquisition 2D construit un nouveau corps : ce que le service avait ajouté à l'ancien disparaît.
 
 Un corps démarre à l'emplacement de l'`acquire()`, au repos. Trois exceptions :
 

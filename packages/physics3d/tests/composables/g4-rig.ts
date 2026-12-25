@@ -110,9 +110,10 @@ export async function createPhysics3DRig(
   };
   try {
     await engine.use(Physics3DPlugin(config));
-    const physics = engine.inject("physics3d");
-    engine.provide("physics3d", {
-      ...physics,
+    // Recorded on the service itself: the actor record knows that object only.
+    const service = engine.inject("physics3d");
+    const physics = { ...service };
+    Object.assign(service, {
       createBody: record(physics.createBody, calls.createBody),
       removeBody: record(physics.removeBody, calls.removeBody),
       addCollider: record(physics.addCollider, calls.addCollider),

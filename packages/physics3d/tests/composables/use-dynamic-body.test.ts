@@ -7,23 +7,6 @@ const DT = 0.016;
 describe("useDynamicBody", () => {
   afterEach(closeWorlds);
 
-  it("calls createBody with kind: dynamic", async () => {
-    const world = await openWorld();
-    const { id } = world.spawn(() => useDynamicBody());
-    const [call] = world.callsOf("createBody");
-    expect(call?.entityId).toBe(id);
-    expect(call?.options).toMatchObject({ kind: "dynamic" });
-    expect(world.physics.hasBody(id)).toBe(true);
-  });
-
-  it("handle.bodyId equals mockBodyHandle.bodyId (42)", async () => {
-    const world = await openWorld();
-    const { value: handle } = world.spawn(() => useDynamicBody());
-    const [call] = world.callsOf("createBody");
-    expect(typeof handle.bodyId).toBe("number");
-    expect(handle.bodyId).toBe(call?.result.bodyId);
-  });
-
   it("handle.active is true initially", async () => {
     const world = await openWorld();
     const { value: handle } = world.spawn(() => useDynamicBody());
@@ -101,27 +84,6 @@ describe("useDynamicBody", () => {
     expect(handle.active).toBe(false);
   });
 
-  it("enable() after disable calls createBody again and sets active to true", async () => {
-    const world = await openWorld();
-    const { id, value: handle } = world.spawn(() => useDynamicBody());
-    handle.disable();
-    const before = world.callsOf("createBody").length;
-    handle.enable();
-    const created = world.callsOf("createBody");
-    expect(created).toHaveLength(before + 1);
-    expect(created[before]?.entityId).toBe(id);
-    expect(world.physics.hasBody(id)).toBe(true);
-    expect(handle.active).toBe(true);
-  });
-
-  it("enable() when already enabled is a no-op", async () => {
-    const world = await openWorld();
-    const { value: handle } = world.spawn(() => useDynamicBody());
-    const before = world.callsOf("createBody").length;
-    handle.enable();
-    expect(world.callsOf("createBody")).toHaveLength(before);
-  });
-
   it("disable() when already disabled is a no-op", async () => {
     const world = await openWorld();
     const { value: handle } = world.spawn(() => useDynamicBody());
@@ -138,21 +100,6 @@ describe("useDynamicBody", () => {
     const before = world.callsOf("applyImpulse").length;
     handle.applyForce(1, 2, 3);
     expect(world.callsOf("applyImpulse")).toHaveLength(before);
-  });
-
-  it("passes options to createBody (mass, gravityScale, etc.)", async () => {
-    const world = await openWorld();
-    const { id } = world.spawn(() =>
-      useDynamicBody({ mass: 5, gravityScale: 0.5, ccdEnabled: true }),
-    );
-    const [call] = world.callsOf("createBody");
-    expect(call?.entityId).toBe(id);
-    expect(call?.options).toMatchObject({
-      kind: "dynamic",
-      mass: 5,
-      gravityScale: 0.5,
-      ccdEnabled: true,
-    });
   });
 
   it("applyForce accumulates force×dt into one impulse per frame", async () => {

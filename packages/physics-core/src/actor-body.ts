@@ -41,6 +41,8 @@ export interface ActorBodyEncoder<B, C> {
   removeBody(entityId: EntityId): void;
   /** Throws the coded error of the dimension: two body composables, named in call order. */
   refuseSecondBody(first: string, second: string): never;
+  /** The world still holds the body of `entityId`: a pool reuse keeps it. Left out, none is kept. */
+  keeps?(entityId: EntityId): boolean;
   /** Dev only: a call other than `add` of the record put a collider on the body of `entityId`. */
   hasOtherCollider?(entityId: EntityId): boolean;
   /** Dev only: the factory of `actor` ended with a body composable and no collider. */
@@ -49,8 +51,8 @@ export interface ActorBodyEncoder<B, C> {
 
 /**
  * The body of one actor over its lives. A pool release leaves it to the freeze of core. The next
- * life builds a new one at the node, enabled, with the colliders as the last life left them: the
- * factory does not run again. An `onReset` registered before the actor's first physics composable
+ * life takes it back when the encoder `keeps` it, else builds a new one at the node, enabled, with
+ * the colliders as the last life left them: the factory does not run again. An `onReset` registered before the actor's first physics composable
  * runs before that new life: the body is still the released one there.
  */
 export interface ActorBody<B, C> {
@@ -107,7 +109,8 @@ export function createActorBodies<B, C extends ColliderSurface>(
     let stopWake: (() => void) | undefined;
     const alive = (): boolean => !gone && !released && !dormant();
     /** A collider change reaches the world only when no later build replaces the body. */
-    const inWorld = (): boolean => built && !past && !released;
+    const inWorld = (): boolean =>
+      built && ((!past && !released) || encoder.keeps?.(entityId) === true);
     const drop = (): void => {
       if (built) encoder.removeBody(entityId);
       built = false;
@@ -171,6 +174,7 @@ export function createActorBodies<B, C extends ColliderSurface>(
       },
       build() {
         if ((built && !past) || bodyOff || !alive()) return;
+        if (built && encoder.keeps?.(entityId)) return void (past = false);
         drop();
         encoder.build(entityId, body, colliders, atNode);
         built = true;
