@@ -496,7 +496,7 @@ export class WasmModuleRunner {
         type: "u8",
         ptr: () => ptr,
         length: () => byteLength,
-        ...(__GWEN_DEV__ && { rereadsArray: true }),
+        ...(__GWEN_DEV__ ? { rereadsArray: true } : {}),
       });
       this.deps.disposables.add(
         "wasm:module-transforms",
