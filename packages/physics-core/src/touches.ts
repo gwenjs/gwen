@@ -18,16 +18,10 @@ export interface Touch {
   readonly exit: Listener[];
 }
 
-/** The last one takes the place: no array is made. */
-function takeOut<T>(list: T[], index: number): void {
-  const last = list.pop();
-  if (index < list.length && last !== undefined) list[index] = last;
-}
-
 function createTouches() {
   const rows = new Map<EntityId, Touch[]>();
   /** The calls of one dispatch, in the order of the buffer. */
-  const touched: (Touch | undefined)[] = [];
+  const touched: Touch[] = [];
   const whom: EntityId[] = [];
   const called: Listener[][] = [];
   let queued = 0;
@@ -56,7 +50,8 @@ function createTouches() {
       const index = others.indexOf(other);
       if (start) others.push(other);
       else if (index < 0) return;
-      else takeOut(others, index);
+      // The last one takes its place: no array is made.
+      else others.copyWithin(index, -1).pop();
       // Only the first pair of `other` and its last one say something.
       if (start ? index >= 0 : others.indexOf(other) >= 0) return;
       const step = start ? 1 : -1;
@@ -71,7 +66,6 @@ function createTouches() {
       for (let index = 0; index < queued; index += 1) {
         const touch = touched[index];
         const other = whom[index];
-        touched[index] = undefined;
         // Asked once: a listener that ends the collider does not stop the next ones.
         if (other === undefined || !touch?.live()) continue;
         for (const listener of called[index] ?? []) listener(other);
