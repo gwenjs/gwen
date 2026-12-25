@@ -1,10 +1,5 @@
 import { definePlugin } from "@gwenjs/kit/plugin";
-import type {
-  GwenPluginEngine,
-  LayerHost,
-  PhysicsDebug2D,
-  SurfaceRendererService,
-} from "@gwenjs/schema";
+import type { LayerHost, PhysicsDebug2D, SurfaceRendererService } from "@gwenjs/schema";
 import { UnknownLayerError } from "../errors.js";
 import { RENDERER_CONTRACT_VERSION } from "../types.js";
 import { drawColliders } from "./draw.js";
@@ -20,7 +15,6 @@ function surface(name: string, debug: PhysicsDebug2D): SurfaceRendererService {
     name,
     contractVersion: RENDERER_CONTRACT_VERSION,
     kind: "surface",
-    // The highest z-index a page takes: above every layer.
     layers: { [LAYER]: { order: 2_147_483_647, coordinate: "world" } },
     mount(container) {
       canvas = container.ownerDocument.createElement("canvas");
@@ -63,7 +57,7 @@ export const ColliderOverlayPlugin = definePlugin(() => {
   return {
     name: "gwen:collider-overlay",
     requires: { services: ["layerManager"] },
-    setup(engine: GwenPluginEngine) {
+    setup(engine) {
       layers = engine.inject("layerManager");
       engine.hooks.hook("engine:init", () => {
         const debug = engine.tryInject("physics2d:debug");

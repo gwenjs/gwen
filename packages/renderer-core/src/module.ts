@@ -53,7 +53,6 @@ export default defineGwenModule({
       name: "gwen:screen",
       provides: ["screenService"],
     });
-    // Dev builds only: a production build holds nothing of the overlay.
     kit.addPlugin({
       src: "@gwenjs/renderer-core/debug",
       export: "ColliderOverlayPlugin",
