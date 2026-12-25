@@ -331,6 +331,7 @@ fn test_physics3d_add_capsule_collider_happy_path() {
         u32::MAX,
         u32::MAX,
         3,
+        None,
     );
     assert_eq!(ok, Ok(()));
 }
@@ -456,6 +457,7 @@ fn test_physics3d_add_multiple_collider_types_same_body() {
             u32::MAX,
             u32::MAX,
             3,
+            None,
         ),
         Ok(())
     );

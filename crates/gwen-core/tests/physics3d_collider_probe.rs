@@ -167,13 +167,13 @@ fn cases() -> Vec<Case> {
         for (label, r, hh) in [("radius", x, 0.5), ("half_height", 0.5, x), ("both", x, x)] {
             v.push(on_world(format!("capsule {label} {n}"), move |e| {
                 let _ = e.physics3d_add_capsule_collider(
-                    3, r, hh, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 5, None,
+                    3, r, hh, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 5, None, None,
                 );
             }));
         }
         v.push(on_world(format!("capsule offset+material {n}"), move |e| {
             let _ = e.physics3d_add_capsule_collider(
-                3, 0.5, 0.5, x, x, x, false, x, x, ALL, ALL, 5, None,
+                3, 0.5, 0.5, x, x, x, false, x, x, ALL, ALL, 5, None, None,
             );
         }));
         // convex: one coordinate, density, offset, material.
@@ -390,6 +390,7 @@ fn cases() -> Vec<Case> {
                 ALL,
                 ALL,
                 5,
+                None,
                 None,
             );
         }));

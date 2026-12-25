@@ -791,6 +791,7 @@ fn separately(rig: &mut Rig, words: &[u32]) -> Result<(), Physics3DError> {
                 member,
                 filter,
                 id,
+                None,
             )?,
         }
     }

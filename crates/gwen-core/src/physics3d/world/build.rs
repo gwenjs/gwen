@@ -1,6 +1,6 @@
 //! Reads the records of a build buffer (`body_record`): every check, then one body at a time.
 
-use super::shapes::primitive_shape;
+use super::shapes::{capsule_shape, primitive_shape};
 use super::validate::{check_collider_density, check_rotation};
 use super::*;
 use crate::physics3d::body_record::*;
@@ -164,7 +164,16 @@ fn record_collider(
 ) -> Result<(ColliderBuilder, ColliderParams), Reject> {
     let float = |word: usize| f32::from_bits(part[word]);
     let sizes = [COLLIDER_A, COLLIDER_B, COLLIDER_C].map(float);
-    let shape = value_reject(primitive_shape(part[COLLIDER_KIND], sizes))?;
+    let mut shape = value_reject(primitive_shape(part[COLLIDER_KIND], sizes))?;
+    let axis = match part[COLLIDER_FLAGS] & (COLLIDER_FLAG_AXIS_X | COLLIDER_FLAG_AXIS_Z) {
+        COLLIDER_FLAG_AXIS_X => 1,
+        COLLIDER_FLAG_AXIS_Z => 2,
+        _ => 0,
+    };
+    // Only a capsule has an axis.
+    if part[COLLIDER_KIND] == 2 {
+        shape = value_reject(capsule_shape(axis, sizes[0], sizes[1]))?;
+    }
     let params = ColliderParams {
         offset_x: float(COLLIDER_OFFSET_X),
         offset_y: float(COLLIDER_OFFSET_Y),
