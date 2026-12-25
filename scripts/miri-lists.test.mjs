@@ -79,6 +79,30 @@ const HELD = "the_held_side_faces_against_the_sign_of_gravity_y";
 const CC_LONG = "hostile_character_and_joint_inputs_never_panic";
 const CC_JOINT_LONG = "hostile_joint_inputs_never_make_a_body_state_non_finite";
 
+const sourceOf = (file) => readFileSync(join(root, "crates/gwen-core/tests", `${file}.rs`), "utf8");
+
+/** The names each leg executes: one `file::test` list per leg, from the real tables and files. */
+function legNames({ LEGS, legRuns, testsRun }) {
+  return LEGS.map((leg) => ({
+    ...leg,
+    names: legRuns(leg.name).flatMap(({ file, feature, release, args }) =>
+      testsRun(sourceOf(file), { features: [feature], release, args }).map(
+        (name) => `${file}::${name}`,
+      ),
+    ),
+  }));
+}
+
+/** Runs `body` on a copy of the real test files with this ci.yml. */
+function withRealTree(ci, body) {
+  return withTree(ci, {}, (dir) => {
+    cpSync(join(root, "crates/gwen-core/tests"), join(dir, "crates/gwen-core/tests"), {
+      recursive: true,
+    });
+    return body(dir);
+  });
+}
+
 /** The names libtest runs among `names` for the arguments after `--`. */
 function libtest(names, args) {
   const skips = args.filter((_, at) => args[at - 1] === "--skip");
@@ -284,12 +308,7 @@ test("a feature file added to a featureless list is named", async () => {
     "--test no_global_state --test physics2d_errors ",
   );
   assert.notEqual(ci, real, "the tail list moved");
-  const found = withTree(ci, {}, (dir) => {
-    cpSync(join(root, "crates/gwen-core/tests"), join(dir, "crates/gwen-core/tests"), {
-      recursive: true,
-    });
-    return miriProblems(dir);
-  });
+  const found = withRealTree(ci, (dir) => miriProblems(dir));
   assert.deepEqual(found, ["rust-miri-full-tail: physics2d_errors runs 0 tests"]);
 });
 
@@ -423,4 +442,199 @@ test("the miri check names a stale table entry", async () => {
     "left out: no test split::removed",
     "left out: no file deleted.rs",
   ]);
+});
+
+// Seconds on a Mac under Miri, fbb7221ed: the whole run of the tests that are not left out, and the
+// tests over 100 s. The other tests are short.
+const RESULTS = [
+  {
+    file: "physics3d_collider_results",
+    legs: 3,
+    seconds: 2540,
+    long: {
+      a_missing_body_is_reported_before_a_registered_id: 277,
+      a_value_error_is_reported_before_a_registered_id: 266,
+      rebuild_mesh_with_indices_not_a_multiple_of_three_keeps_the_old_collider: 200,
+      rebuild_mesh_accepted_replaces_the_old_collider: 197,
+      bulk_spawn_with_a_duplicate_slot_in_the_batch_writes_nothing: 196,
+      bulk_spawn_on_a_registered_slot_returns_body_already_exists_and_writes_nothing: 195,
+      bvh_bad_magic_is_reported_before_a_version_mismatch: 179,
+      update_heightfield_accepted_replaces_the_old_collider: 176,
+      bvh_with_this_build_version_is_accepted: 173,
+      remove_collider_not_found_leaves_the_world_unchanged: 169,
+      mesh_positions_length_is_reported_before_the_indices_length: 159,
+      add_collider_exports_return_true_and_the_collider_changes_the_simulation: 156,
+      bvh_with_an_index_outside_the_vertex_list_is_refused: 141,
+    },
+  },
+  {
+    file: "physics3d_cc_joint_results",
+    legs: 2,
+    seconds: 1070,
+    long: {
+      add_character_controller_on_a_missing_body_returns_body_not_found: 276,
+      an_accepted_joint_changes_the_simulation: 268,
+      move_on_a_controller_whose_body_was_removed_returns_body_not_found: 249,
+      a_refused_joint_leaves_the_simulation_untouched: 227,
+    },
+  },
+];
+
+test("the results files run in three and two legs", async () => {
+  const lists = await load();
+  const legs = legNames(lists);
+  for (const { file, legs: count, seconds, long } of RESULTS) {
+    const holders = legs.filter((leg) => leg.files.some((entry) => entry.file === file));
+    assert.equal(holders.length, count, `${file}: legs`);
+    const entries = holders.map((leg) => leg.files.find((entry) => entry.file === file));
+    assert.equal(entries.filter((entry) => !entry.tests).length, 1, `${file}: one takes the rest`);
+    const run = holders.flatMap((leg) => leg.names.filter((name) => name.startsWith(`${file}::`)));
+    assert.equal(run.length, 27, `${file}: tests run`);
+    assert.equal(new Set(run).size, 27, `${file}: a test runs twice`);
+    for (const name of Object.keys(long)) assert.ok(run.includes(`${file}::${name}`), name);
+    const named = entries.flatMap((entry) =>
+      entry.tests ? [entry.tests.reduce((sum, name) => sum + (long[name] ?? 0), 0)] : [],
+    );
+    const rest = seconds - named.reduce((sum, time) => sum + time, 0);
+    for (const time of [...named, rest]) assert.ok(time <= 850, `${file}: a leg of ${time} s`);
+  }
+});
+
+test("the hostile joint test runs alone in its leg", async () => {
+  const hostile = `physics3d_cc_joint_probe::${CC_JOINT_LONG}`;
+  const holders = legNames(await load()).filter((leg) => leg.names.includes(hostile));
+  assert.deepEqual(
+    holders.map((leg) => leg.names),
+    [[hostile]],
+  );
+});
+
+test("each left out results test has its own time and reason", async () => {
+  const { LEFT_OUT } = await load();
+  const finished = {
+    add_heightfield_collider_on_a_registered_id_is_refused: 560,
+    convex_density_is_validated: 494,
+    add_mesh_collider_on_a_registered_id_is_refused: 385,
+    add_sphere_collider_on_a_registered_id_is_refused: 359,
+    add_convex_collider_on_a_registered_id_is_refused: 346,
+    add_compound_collider_with_a_repeated_id_inserts_nothing: 345,
+    add_capsule_collider_on_a_registered_id_is_refused: 338,
+    add_compound_collider_with_a_registered_id_inserts_nothing: 307,
+    add_box_collider_on_a_registered_id_is_refused: 297,
+  };
+  const at2700 = [
+    "sphere_and_capsule_sizes_are_validated",
+    "offsets_are_validated_for_every_collider_export",
+    "friction_and_restitution_are_validated_for_every_collider_export",
+    "box_half_extents_are_validated",
+  ];
+  const at300 = {
+    physics3d_collider_results: `
+      bulk_spawn_short_buffers_return_buffer_length_mismatch
+      bulk_spawn_values_are_validated_before_any_body_is_created
+      bulk_step_kinematic_rotations_length_mismatch_names_the_buffer_and_moves_nothing
+      bulk_step_kinematics_length_mismatch_names_the_buffer_and_moves_nothing
+      bvh_header_failures_are_typed
+      bvh_payload_failures_are_typed
+      compound_length_not_a_multiple_of_twelve_is_refused
+      compound_with_an_invalid_part_inserts_nothing
+      compound_with_an_unknown_shape_type_inserts_nothing
+      convex_clouds_rejected_by_try_convex_hull_are_refused
+      convex_coordinates_are_validated
+      convex_with_fewer_than_four_points_is_refused
+      heightfield_sample_count_must_equal_rows_times_columns
+      heightfield_scale_and_heights_are_validated
+      heightfield_with_fewer_than_two_rows_or_columns_is_refused
+      load_bvh_collider_on_a_registered_id_is_refused
+      mesh_index_outside_the_vertex_list_is_refused
+      mesh_indices_length_not_a_multiple_of_three_is_refused
+      mesh_positions_length_not_a_multiple_of_three_is_refused
+      mesh_vertex_coordinates_are_validated
+      mesh_without_vertices_or_triangles_is_refused
+      rebuild_mesh_refused_keeps_the_old_collider
+      update_heightfield_refused_keeps_the_old_collider`,
+    physics3d_cc_joint_results: `
+      a_joint_with_both_ends_on_one_entity_keeps_body_states_finite
+      add_joint_refuses_a_non_finite_value_and_consumes_nothing
+      joint_operations_on_an_unknown_id_return_joint_not_found
+      motor_position_refuses_a_non_finite_value_and_changes_nothing
+      motor_velocity_refuses_a_non_finite_value_and_changes_nothing
+      move_and_remove_on_a_slot_without_a_controller_return_not_found`,
+  };
+  const left = new Map(
+    LEFT_OUT.filter(({ file }) => RESULTS.some((results) => results.file === file)).map((entry) => [
+      `${entry.file}::${entry.test ?? "*"}`,
+      entry,
+    ]),
+  );
+  const collider = (name) => `physics3d_collider_results::${name}`;
+  const stopped = [
+    ...at2700.map((name) => [collider(name), 2700]),
+    ...Object.entries(at300).flatMap(([file, names]) =>
+      names
+        .trim()
+        .split(/\s+/)
+        .map((name) => [`${file}::${name}`, 300]),
+    ),
+  ];
+  assert.equal(stopped.length, 33);
+  assert.deepEqual(
+    [...left.keys()].sort(),
+    [...Object.keys(finished).map(collider), ...stopped.map(([key]) => key)].sort(),
+  );
+  for (const [name, seconds] of Object.entries(finished)) {
+    const entry = left.get(collider(name));
+    assert.equal(entry.seconds, seconds, name);
+    assert.equal(
+      entry.reason,
+      "too slow: finished in this time, left out to keep the legs near 850 s",
+      name,
+    );
+    assert.doesNotMatch(entry.reason, /did not finish|over the 30 minutes/, name);
+  }
+  for (const [key, seconds] of stopped) {
+    assert.equal(left.get(key).seconds, seconds, key);
+    assert.match(left.get(key).reason, /did not finish/, key);
+  }
+});
+
+test("the CI times comment says 1.0 to 1.5 times", () => {
+  const comments = [...readFileSync(script, "utf8").matchAll(/^\/\/ (.+)$/gm)]
+    .map((match) => match[1])
+    .join(" ");
+  assert.match(comments, /CI takes 1\.0 to 1\.5 times/);
+  assert.doesNotMatch(comments, /twice/);
+});
+
+test("a file named only in a pull request job is not listed", async () => {
+  const miriProblems = await exported("miriProblems");
+  const real = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
+  // The list of rust-miri-full-rest only: the pull request job still names the file.
+  const ci = real.replace(
+    "--test chunk_exports --test doc_plain_exports",
+    "--test doc_plain_exports",
+  );
+  assert.notEqual(ci, real, "the rest list moved");
+  assert.match(ci, /--test chunk_exports /, "no pull request job names the file");
+  const found = withRealTree(ci, (dir) => miriProblems(dir));
+  assert.deepEqual(found, ["chunk_exports: in no Miri list and not left out"]);
+});
+
+test("the full run has overlap bulk and the unsafe sites of both features", async () => {
+  const legs = legNames(await load());
+  const { testsRun } = await load();
+  for (const [name, file] of [
+    ["3d", "physics3d_overlap_bulk"],
+    ["2d", "unsafe_sites"],
+    ["3d", "unsafe_sites"],
+  ]) {
+    const leg = legs.find((candidate) => candidate.name === name);
+    const all = testsRun(sourceOf(file), { features: [leg.feature] });
+    assert.ok(all.length > 0, `${file}: no test`);
+    assert.deepEqual(
+      leg.names.filter((found) => found.startsWith(`${file}::`)),
+      all.map((test) => `${file}::${test}`),
+      `leg ${name}: ${file}`,
+    );
+  }
 });
