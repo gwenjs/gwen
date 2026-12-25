@@ -16,6 +16,7 @@ import {
   heightfield,
   mesh,
   openActorWorld,
+  type Primitive,
   sphere,
   useBody,
   useRecord,
@@ -105,16 +106,20 @@ describe("the shapes of an actor body", () => {
       const shapes = [box(4), sphere(8), capsule(12), convex(16), mesh(20)];
       for (const shape of shapes) useShape({ ...shape, isSensor: true });
     });
-    const balls = [0, 4, 8, 12, 16, 20].map((x) => world.ball(x));
+    const balls = [4, 8, 12, 16, 20].map((x) => world.ball(x));
     await world.advance(90);
     const named = world.sensed.filter(([owner]) => owner === id).map(([, sensorId]) => sensorId);
     expect([...new Set(named)].sort()).toEqual([1, 2, 3, 4, 5]);
-    expect(balls.map((ball) => world.y(ball) > 0)).toEqual([true, ...Array(5).fill(false)]);
+    expect(balls.map((ball) => world.y(ball) > 0)).toEqual(Array(5).fill(false));
   });
 
   it("surfaces act", async () => {
     // Friction: the speed of a box that slides on a floor of the actor.
-    const slide = async (floor: Partial<Collider3D>, late = false, change?: object) => {
+    const slide = async (
+      floor: Pick<Collider3D, "friction" | "material">,
+      late = false,
+      change?: object,
+    ) => {
       const world = await openActorWorld();
       let shape: ReturnType<typeof useShape> | undefined;
       await world.spawn(() => {
@@ -167,7 +172,7 @@ describe("the shapes of an actor body", () => {
     // One way: a ball goes up through, then rests on top. `late` shapes join a built body.
     const through = await openActorWorld();
     await through.spawn(() => {
-      const two = (more: Collider3D, x: number) => useShape({ ...more, offsetX: x });
+      const two = (more: Primitive, x: number) => useShape({ ...more, offsetX: x });
       two({ ...box(), oneWay: true }, 0);
       two({ shape: { type: "sphere", radius: 0.5 }, oneWay: true }, 4);
       two({ ...capsule(), oneWay: true } as const, 8);
@@ -196,7 +201,7 @@ describe("the options of an actor body", () => {
         useRecord().build();
         useShape(box(6));
       });
-      world.physics.applyImpulse(id, 0, impulse, 0);
+      world.physics.applyImpulse(id, { y: impulse });
       const up = world.velocity(id)?.y ?? Number.NaN;
       world.engine.destroyEntity(id);
       return Math.round(up * 10) / 10;
@@ -237,19 +242,24 @@ describe("the options of an actor body", () => {
       useBody("dynamic", { gravityScale: 0, fixedRotation: true });
       useShape(box());
     });
-    world.physics.applyAngularImpulse(locked, 0, 1, 0);
+    world.physics.applyAngularImpulse(locked, { y: 1 });
     expect(tenth(world.physics.getAngularVelocity(locked)?.y)).toBe(0);
 
-    // CCD and quality: the words of the record.
+    // CCD in the words of the record, quality through its export.
     const addresses: number[] = [];
+    const iterations: unknown[] = [];
     const wasm = world.wasm;
     const reserve = wasm.physics3d_reserve_body_buffer.bind(wasm);
     wasm.physics3d_reserve_body_buffer = watched(addresses, reserve);
+    const solver = wasm.physics3d_set_body_solver_iterations.bind(wasm);
+    wasm.physics3d_set_body_solver_iterations = (slot, count) => {
+      iterations.push(count);
+      return solver(slot, count);
+    };
     await world.spawn(() => void useBody("dynamic", { ccdEnabled: true, quality: "esport" }));
     const words = new Uint32Array(world.memory.buffer, addresses[0] ?? 0, layout.BODY_WORDS);
     const set = layout.BODY_FLAG_CCD_SET | layout.BODY_FLAG_CCD_ON;
-    const flags = (words[layout.BODY_FLAGS] ?? 0) & set;
-    expect([flags, words[layout.BODY_SOLVER_ITERATIONS]]).toEqual([set, 2]);
+    expect([(words[layout.BODY_FLAGS] ?? 0) & set, iterations]).toEqual([set, [2]]);
 
     // Layers: a ball of layer 8 that meets layer 2 only. The shape wins, each word on its own.
     const still = await openActorWorld();

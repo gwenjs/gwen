@@ -54,23 +54,27 @@ export function useBody(kind: BodyKind, options: Omit<Body3D, "kind"> = {}, name
 /** A collider composable. */
 export const useShape = (collider: Collider3D) => useRecord().add(collider);
 
-export const box = (x = 0, more: { isSensor?: boolean; oneWay?: boolean } = {}): Collider3D => ({
+/** A shape the build record holds: it takes `oneWay`. */
+export type Primitive = Extract<Collider3D, { shape: { type: "box" | "sphere" | "capsule" } }>;
+
+type Mesh = Extract<Collider3D, { shape: { type: "mesh" | "convex" } }>;
+
+export const box = (x = 0): Primitive => ({
   shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 },
   offsetX: x,
-  ...more,
 });
-export const sphere = (x = 0): Collider3D => ({
+export const sphere = (x = 0): Primitive => ({
   shape: { type: "sphere", radius: 0.5 },
   offsetX: x,
 });
-export const capsule = (x = 0): Collider3D => ({
+export const capsule = (x = 0): Primitive => ({
   shape: { type: "capsule", radius: 0.25, halfHeight: 0.25 },
   offsetX: x,
 });
 const corners = [-0.5, 0.5].flatMap((x) =>
   [-0.5, 0.5].flatMap((y) => [-0.5, 0.5].flatMap((z) => [x, y, z])),
 );
-export const convex = (x = 0): Collider3D => ({
+export const convex = (x = 0): Mesh => ({
   shape: { type: "convex", vertices: new Float32Array(corners) },
   offsetX: x,
 });
@@ -79,7 +83,7 @@ export const square = () => ({
   vertices: new Float32Array([-0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5]),
   indices: new Uint32Array([0, 2, 1, 0, 3, 2]),
 });
-export const mesh = (x = 0): Collider3D => ({
+export const mesh = (x = 0): Mesh => ({
   shape: { type: "mesh", ...square() },
   offsetX: x,
 });
@@ -108,7 +112,7 @@ function isPhysics3d(engine: object): engine is Physics3DWasmBridge {
   return "physics3d_step" in engine;
 }
 
-export async function openActorWorld(gravityY = -10, local = false) {
+export async function openActorWorld(gravityY = -10) {
   await loadEncoder();
   const logged: GwenLogEntry[] = [];
   const provider = { handle: (line: GwenLogEntry) => void logged.push(line) };
@@ -123,8 +127,6 @@ export async function openActorWorld(gravityY = -10, local = false) {
   const wasm = handle.bridge.engine();
   const memory = handle.bridge.getLinearMemory();
   if (!isPhysics3d(wasm) || !(memory instanceof WebAssembly.Memory)) throw new Error("no 3D");
-  // A bridge with no body export: the local backend.
-  if (local) Object.assign(wasm, { physics3d_add_body: undefined });
   await engine.use(Physics3DPlugin({ maxEntities: 128, gravity: { x: 0, y: gravityY, z: 0 } }));
   const physics = engine.inject("physics3d");
   const contacts: CollisionContact[] = [];
