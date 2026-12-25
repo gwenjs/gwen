@@ -1,4 +1,4 @@
-/** What `await using` keeps of the context: the EN and FR pages. */
+/** What `await using`, the typed `onEnter` and a nested `await` keep: the EN and FR pages. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,4 +38,55 @@ it("pipeline row", () => {
     },
   );
   expect(rows).toEqual([true, true]);
+});
+
+it("typed form words", () => {
+  expect([
+    missing("docs/advanced/async-context.md", [
+      "`self.onEnter` under any name of the argument, or `onEnter` destructured from it",
+      "It is not followed when the build cannot be sure",
+      "the argument or the name is shadowed or written again",
+      "the call goes through `?.`, `[...]` or a copy of the argument",
+      "the parameter has a default or is a rest parameter",
+      "a factory passed by name is exported or used for something else",
+    ]),
+    missing("docs/fr/advanced/async-context.md", [
+      "`self.onEnter` quel que soit le nom de l'argument, ou `onEnter` tiré de lui",
+      "Il n'est pas suivi quand le build ne peut pas être sûr",
+      "l'argument ou le nom est masqué ou réécrit",
+      "l'appel passe par `?.`, par `[...]` ou par une copie de l'argument",
+      "le paramètre a une valeur par défaut ou est un paramètre de reste",
+      "une factory passée par son nom est exportée ou sert à autre chose",
+    ]),
+  ]).toEqual([[], []]);
+});
+
+it("pipeline row typed", () => {
+  const rows = ["docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"].map(
+    (file) => {
+      const lines = page(file).split("\n");
+      const row = lines.find((line) => line.startsWith("| `gwen:async-context` |"));
+      return row?.includes("`self.onEnter`") ?? false;
+    },
+  );
+  expect(rows).toEqual([true, true]);
+});
+
+it("nested await words", () => {
+  const refusals = [
+    "such as a nested `await`",
+    "A nested `await` inside an await argument",
+    "the inner await to a const",
+    "comme un `await` imbriqué",
+    "Un `await` imbriqué dans l'argument",
+    "l'await intérieur à un const",
+  ];
+  const files = [
+    "packages/vite/errors.table.json",
+    ...["advanced/async-context.md", "advanced/build-pipeline.md", "api/errors.md"].flatMap(
+      (file) => [`docs/${file}`, `docs/fr/${file}`],
+    ),
+  ];
+  const read = files.map((file) => [file, refusals.filter((words) => page(file).includes(words))]);
+  expect(read).toEqual(files.map((file) => [file, []]));
 });
