@@ -63,7 +63,7 @@ export interface PhysicsAdapter<D extends Dim, Api> {
    *
    * @param slot - Body slot that owns the collider.
    * @param reportedId - Collider id from the event, or `undefined` when the event left it out.
-   * @returns The sensor id the shared tracker should use, or `undefined` to ignore the collider.
+   * @returns The sensor id to count, or `undefined` to ignore the collider.
    */
   resolveSensorId(slot: number, reportedId: number | undefined): number | undefined;
 

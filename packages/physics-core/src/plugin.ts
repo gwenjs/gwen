@@ -13,9 +13,7 @@ import { createDroppedPairs } from "./dropped-pairs.js";
 import { readCollisionEvents } from "./events.js";
 import type { InternalCollisionEvent } from "./events.js";
 import { clearEngineContacts, createContactRegistry, createSensorRegistry } from "./registries.js";
-import { createSensorTracker } from "./sensor-tracker.js";
-import type { PhysicsSensorTracker } from "./sensor-tracker.js";
-import { touchTables, type Touches } from "./touches.js";
+import { touchTables, type PhysicsSensorTracker } from "./touches.js";
 import type { CollisionContact, Dim } from "./types.js";
 
 /**
@@ -39,6 +37,7 @@ import type { CollisionContact, Dim } from "./types.js";
  * was delivered passes, asleep or not. A `started` whose owner changed before its delivery is
  * dropped the same way, when the adapter has `steppedEntity`.
  * A removed collider resolves to the owner it had. Two destroyed entities get no end.
+ * `setup` starts the engine from no sensor count.
  * `entity:destroy` forgets that entity's sensor counts, drops sensor callbacks
  * and contact callbacks bound to that owner, and does not fire an exit. Its dropped pairs are
  * forgotten after the dispatch of the next step, which ends its colliders.
@@ -56,7 +55,7 @@ import type { CollisionContact, Dim } from "./types.js";
  * @param name - Plugin name. `engine.unuse` takes this string.
  * @param serviceKey - Key of `engine.provide` and of `provides`.
  * @param makeAdapter - Builds the adapter for one engine and one resolved config.
- *   The third argument is that plugin instance's sensor tracker.
+ *   The third argument holds the sensor counts of that engine.
  * @param declaration - Defaults, and an optional check of the resolved options.
  * @returns A factory. Each call returns a new plugin instance.
  */
@@ -97,8 +96,10 @@ export function createPhysicsPlugin<
           clearEngineContacts(host);
         };
         releases.set(host, release);
-        const tracker = createSensorTracker();
-        const created = makeAdapter(engine, config, { sensors: tracker.sensors });
+        const touches = touchTables().get(engine);
+        // A plugin used again starts from no count.
+        touches.counts.clear();
+        const created = makeAdapter(engine, config, { sensors: touches.sensors });
         const pool: InternalCollisionEvent[] = [];
         const dropped = createDroppedPairs();
         let stepped = false;
@@ -107,7 +108,7 @@ export function createPhysicsPlugin<
         let ending = new Set<EntityId>();
         engine.provide(serviceKey, created.api);
         engine.hooks.hook("entity:destroy", (entityId) => {
-          tracker.forget(entityId);
+          touches.counts.delete(entityId);
           destroyed.add(entityId);
           createSensorRegistry().peek(engine)?.removeOwned(entityId);
           createContactRegistry().peek(engine)?.removeEntity(entityId);
@@ -139,8 +140,7 @@ export function createPhysicsPlugin<
             noteSide(event.slotA, event.aColliderId, event.started, event.aRemoved);
             noteSide(event.slotB, event.bColliderId, event.started, event.bRemoved);
           }
-          const touches = touchTables().peek(engine);
-          touches?.begin();
+          touches.begin();
           const contacts: CollisionContact[] = [];
           for (let index = 0; index < written; index += 1) {
             const event = pool[index];
@@ -153,7 +153,7 @@ export function createPhysicsPlugin<
                 const b = entityB ?? created.steppedEntity?.(event.slotB);
                 if (a !== undefined && b !== undefined) dropped.add(a, b, event);
               }
-              if (touches !== undefined) noteChunk(touches, event, entityA, entityB);
+              noteChunk(event, entityA, entityB);
               continue;
             }
             // Both destroyed before the step: nobody is left to tell.
@@ -168,8 +168,8 @@ export function createPhysicsPlugin<
             } else if (dropped.take(entityA, entityB, event)) {
               continue;
             }
-            touches?.note(entityA, event.aColliderId, entityB, event.started);
-            touches?.note(entityB, event.bColliderId, entityA, event.started);
+            touches.note(entityA, event.aColliderId, entityB, event.started);
+            touches.note(entityB, event.bColliderId, entityA, event.started);
             const contact: CollisionContact = {
               entityA,
               entityB,
@@ -191,7 +191,7 @@ export function createPhysicsPlugin<
             for (const contact of contacts) contactRegistry.emit(contact);
           }
           created.onContacts?.(contacts);
-          touches?.flush();
+          touches.flush();
         });
         adapters.set(host, created);
 
@@ -203,7 +203,6 @@ export function createPhysicsPlugin<
 
         /** A side with no entity, now or at the last step, is a tilemap chunk. */
         function noteChunk(
-          touches: Touches,
           event: InternalCollisionEvent,
           entityA: EntityId | undefined,
           entityB: EntityId | undefined,
@@ -227,16 +226,15 @@ export function createPhysicsPlugin<
           if (sensorId === undefined) return;
           const entityId = created.resolveEntity(slot, removed, !started);
           if (entityId === undefined) return;
-          const applied = tracker.apply(entityId, sensorId, started);
-          if (!applied.changed) return;
+          const state = touches.sensors.update(entityId, sensorId, started);
+          if (state === undefined) return;
           const sensorRegistry = createSensorRegistry().peek(engine);
-          if (applied.state.isActive) sensorRegistry?.emit(sensorId, entityId, "enter");
-          else sensorRegistry?.emit(sensorId, entityId, "exit");
+          sensorRegistry?.emit(sensorId, entityId, state.isActive ? "enter" : "exit");
           reportRejectedHook(
             engine,
             name,
             "physics:sensor:changed",
-            engine.hooks.callHook("physics:sensor:changed", entityId, sensorId, applied.state),
+            engine.hooks.callHook("physics:sensor:changed", entityId, sensorId, state),
           );
         }
       },

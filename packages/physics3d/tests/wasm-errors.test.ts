@@ -29,9 +29,22 @@ import { fakeEngine } from "./support/fake-engine";
 import { surfaceOf, wasmBridgeService } from "./support/wasm-bridge";
 import { fullBridge } from "./support/full-bridge";
 import { partialBridge } from "./support/partial-bridge";
-import { createSensorTracker } from "@gwenjs/physics-core/testing";
+import type { PhysicsSensorTracker, SensorState } from "@gwenjs/physics-core";
 import { createGetSensorState, createUpdateSensorState } from "../src/plugin/sensor-management";
 import type { Physics3DBodyHandle } from "../src/types/bodies";
+
+/** A `ctx.sensors` that keeps each pair as `set` gives it. */
+function storedSensors(): PhysicsSensorTracker {
+  const pairs = new Map<string, SensorState>();
+  const none: SensorState = { contactCount: 0, isActive: false };
+  return {
+    read: (entityId, sensorId) => ({ ...(pairs.get(`${entityId}:${sensorId}`) ?? none) }),
+    set: (entityId, sensorId, state) => void pairs.set(`${entityId}:${sensorId}`, { ...state }),
+    update: () => {
+      throw new Error("sensor management never counts");
+    },
+  };
+}
 
 /** An `Error` with the `code` property a wasm-bindgen `Result` throw carries. */
 function codedError(code: string, message: string): Error {
@@ -442,7 +455,7 @@ describe("sensor state", () => {
   it("decodes the packed bigint: count in bits 0-31, active flag in bit 32", () => {
     const ctx = makeContext({ physics3d_get_sensor_state: () => 3n | (1n << 32n) });
     ownBody(ctx, ENTITY_A, SLOT_A);
-    const sensors = createSensorTracker().sensors;
+    const sensors = storedSensors();
 
     expect(createGetSensorState(ctx, sensors)(ENTITY_A, 1)).toEqual({
       contactCount: 3,
@@ -453,7 +466,7 @@ describe("sensor state", () => {
   it("reads 0n from Rust as no contact and not active, even when the local mirror disagrees", () => {
     const ctx = makeContext({ physics3d_get_sensor_state: () => 0n });
     ownBody(ctx, ENTITY_A, SLOT_A);
-    const sensors = createSensorTracker().sensors;
+    const sensors = storedSensors();
     sensors.set(ENTITY_A, 1, { contactCount: 9, isActive: true });
 
     expect(createGetSensorState(ctx, sensors)(ENTITY_A, 1)).toEqual({
@@ -470,7 +483,7 @@ describe("sensor state", () => {
       },
     });
     ownBody(ctx, ENTITY_A, SLOT_A);
-    const sensors = createSensorTracker().sensors;
+    const sensors = storedSensors();
     sensors.set(ENTITY_A, 1, { contactCount: 9, isActive: true });
 
     const err = caught(() => createGetSensorState(ctx, sensors)(ENTITY_A, 1));
@@ -486,7 +499,7 @@ describe("sensor state", () => {
       },
     });
     ownBody(ctx, ENTITY_A, SLOT_A);
-    const sensors = createSensorTracker().sensors;
+    const sensors = storedSensors();
     sensors.set(ENTITY_A, 1, { contactCount: 4, isActive: false });
 
     const err = caught(() => createUpdateSensorState(ctx, sensors)(ENTITY_A, 1, true, 2));
@@ -498,7 +511,7 @@ describe("sensor state", () => {
     const local = makeContext({});
     local.backendMode = "local";
     ownBody(local, ENTITY_A, SLOT_A);
-    const localSensors = createSensorTracker().sensors;
+    const localSensors = storedSensors();
     createUpdateSensorState(local, localSensors)(ENTITY_A, 1, true, 2);
     expect(createGetSensorState(local, localSensors)(ENTITY_A, 1)).toEqual({
       contactCount: 2,
@@ -506,7 +519,7 @@ describe("sensor state", () => {
     });
 
     // Rust runs before the tracker write (`packages/physics3d/src/plugin/sensor-management.ts:47`).
-    const wasmSensors = createSensorTracker().sensors;
+    const wasmSensors = storedSensors();
     wasmSensors.set(ENTITY_A, 1, { contactCount: 4, isActive: false });
     const during: number[] = [];
     const wasm = makeContext({
