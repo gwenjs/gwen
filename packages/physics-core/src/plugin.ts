@@ -15,6 +15,7 @@ import type { InternalCollisionEvent } from "./events.js";
 import { clearEngineContacts, createContactRegistry, createSensorRegistry } from "./registries.js";
 import { createSensorTracker } from "./sensor-tracker.js";
 import type { PhysicsSensorTracker } from "./sensor-tracker.js";
+import { touchTables, type Touches } from "./touches.js";
 import type { CollisionContact, Dim } from "./types.js";
 
 /**
@@ -31,7 +32,7 @@ import type { CollisionContact, Dim } from "./types.js";
  * When the resolved contact list is empty, the plugin calls neither
  * `physics:collision`, nor `onContact`, nor `onContacts`. Sensor transitions of
  * that frame still run. Otherwise the order continues with `physics:collision`,
- * `onContact`, then `onContacts`.
+ * `onContact`, `onContacts`, then the `onEnter` / `onExit` of actor colliders.
  * A rejected `physics:collision` or `physics:sensor:changed` handler is reported.
  * A `started` that names a dormant entity is dropped, never queued, and so is the `stopped` of that
  * pair: the pair is detected again after the wake if it still touches. A `stopped` of a pair that
@@ -138,8 +139,8 @@ export function createPhysicsPlugin<
             noteSide(event.slotA, event.aColliderId, event.started, event.aRemoved);
             noteSide(event.slotB, event.bColliderId, event.started, event.bRemoved);
           }
-          // An engine with no bridge has no dormant entity.
-          const bridge = engine.tryInject("wasm:bridge");
+          const touches = touchTables().peek(engine);
+          touches?.begin();
           const contacts: CollisionContact[] = [];
           for (let index = 0; index < written; index += 1) {
             const event = pool[index];
@@ -152,6 +153,7 @@ export function createPhysicsPlugin<
                 const b = entityB ?? created.steppedEntity?.(event.slotB);
                 if (a !== undefined && b !== undefined) dropped.add(a, b);
               }
+              if (touches !== undefined) noteChunk(touches, event, entityA, entityB);
               continue;
             }
             // Both destroyed before the step: nobody is left to tell.
@@ -159,17 +161,15 @@ export function createPhysicsPlugin<
             // A body asleep (a dormant entity) starts nothing: the pair is found again after the wake.
             // The `stopped` of a pair whose `started` was dropped goes too; one that was heard passes.
             if (event.started) {
-              const asleep =
-                bridge !== undefined &&
-                (bridge.isEntityDormant(entityIndex(entityA), entityGeneration(entityA)) ||
-                  bridge.isEntityDormant(entityIndex(entityB), entityGeneration(entityB)));
-              if (asleep) {
+              if (dormant(entityA) || dormant(entityB)) {
                 dropped.add(entityA, entityB);
                 continue;
               }
             } else if (dropped.take(entityA, entityB)) {
               continue;
             }
+            touches?.note(entityA, event.aColliderId, entityB, event.started);
+            touches?.note(entityB, event.bColliderId, entityA, event.started);
             const contact: CollisionContact = {
               entityA,
               entityB,
@@ -191,8 +191,32 @@ export function createPhysicsPlugin<
             for (const contact of contacts) contactRegistry.emit(contact);
           }
           created.onContacts?.(contacts);
+          // Only a contact queues a call: with none, there is nothing to run.
+          touches?.flush();
         });
         adapters.set(host, created);
+
+        /** An engine with no bridge has no dormant entity. */
+        function dormant(id: EntityId): boolean | undefined {
+          const bridge = engine.tryInject("wasm:bridge");
+          return bridge?.isEntityDormant(entityIndex(id), entityGeneration(id));
+        }
+
+        /** A side with no entity, now or at the last step, is a tilemap chunk. */
+        function noteChunk(
+          touches: Touches,
+          event: InternalCollisionEvent,
+          entityA: EntityId | undefined,
+          entityB: EntityId | undefined,
+        ): void {
+          const entity = entityA ?? entityB;
+          const aIsChunk = entityA === undefined;
+          const slot = aIsChunk ? event.slotA : event.slotB;
+          // An owner at the last step is a changed owner, not a chunk.
+          if (entity === undefined || created.steppedEntity?.(slot) !== undefined) return;
+          const own = aIsChunk ? event.bColliderId : event.aColliderId;
+          if (!event.started || !dormant(entity)) touches.note(entity, own, slot, event.started);
+        }
 
         function noteSide(
           slot: number,

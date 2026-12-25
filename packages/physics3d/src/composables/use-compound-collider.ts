@@ -15,6 +15,7 @@
  * > `useCompoundCollider`.
  */
 import { useEntityId } from "#gwen/actor";
+import type { BodyCollider } from "@gwenjs/physics-core";
 import { usePhysics3D } from "../composables";
 import { useActorBody3D } from "../plugin/actor-body";
 import type { CompoundColliderHandle3D, UseCompoundColliderOptions3D } from "../types/colliders";
@@ -31,7 +32,8 @@ export type { CompoundColliderOptions3D } from "../types/colliders";
  * @param options - Ordered list of primitive shapes and optional shared layer/mask. Without them,
  *   each shape takes those of the body.
  * @returns A {@link CompoundColliderHandle3D} with the index in the actor of each shape, in
- *   `options.shapes` order, and a `remove()` method that detaches them all.
+ *   `options.shapes` order, and a `remove()` method that detaches them all. `colliders` holds
+ *   the handle of each shape, in the same order.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
  * @example
@@ -72,7 +74,7 @@ export type { CompoundColliderOptions3D } from "../types/colliders";
  */
 export function useCompoundCollider(
   options: UseCompoundColliderOptions3D,
-): CompoundColliderHandle3D {
+): CompoundColliderHandle3D & { readonly colliders: readonly BodyCollider[] } {
   const physics = usePhysics3D();
   // Outside an actor, the error names this composable.
   useEntityId("useCompoundCollider");
@@ -90,6 +92,7 @@ export function useCompoundCollider(
 
   return {
     colliderIds: added.map((collider) => collider.colliderId),
+    colliders: added,
     remove() {
       for (const collider of added) collider.remove();
     },

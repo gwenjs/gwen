@@ -226,6 +226,11 @@ export function useActorMesh3D(
     },
     setMaterial: (material) => base.setMaterial(material),
     remove,
+    get touching() {
+      return base.touching;
+    },
+    onEnter: base.onEnter,
+    onExit: base.onExit,
     get status() {
       return status;
     },

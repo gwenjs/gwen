@@ -257,7 +257,7 @@ void sig;
 
 **Description.** Adds a box to the body of the actor. `w` and `h` are full sizes. The collider half-extents are `w / 2` and `h / 2`. Optional fields: `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. There is no `isSensor` and no `material`. `offsetX` and `offsetY` move the collider from the body. They do not move the body.
 
-**Returns:** `BoxColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`)
+**Returns:** `BoxColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`, `touching`, `onEnter`, `onExit`)
 
 **Example:**
 ```ts check
@@ -291,7 +291,7 @@ void sig;
 
 **Description.** Adds a circle to the body of the actor. Fields: `radius`, and the optional `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. It is solid by default. There is no `isSensor` and no `material`.
 
-**Returns:** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`). `colliderId` is the id that collision and sensor events report.
+**Returns:** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`, `touching`, `onEnter`, `onExit`). `colliderId` is the id that collision and sensor events report.
 
 ### useCapsuleCollider(options)
 
@@ -306,7 +306,7 @@ void sig;
 
 **Description.** Adds a vertical capsule, with round ends, to the body of the actor. `height` is the total height, from end to end. Under `2 * radius`, the collider is a ball of radius `radius`. In 3D, `height` is the cylinder length. Fields: `radius`, `height`, and the optional `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `layer`, `mask`.
 
-**Returns:** `CapsuleColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`)
+**Returns:** `CapsuleColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`, `touching`, `onEnter`, `onExit`)
 
 ### usePolygonCollider(options)
 
@@ -321,7 +321,7 @@ void sig;
 
 **Description.** Adds a convex polygon to the body of the actor. `points` is a list of `{ x, y }` in world units, relative to the actor, and `offsetX` and `offsetY` move them. A polygon has 3 points or more, in either direction, and closes by itself. It is convex: a concave one is refused, not repaired. Split it in several polygons. The other options are those of `useSphereCollider` without `radius`: `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. Bad points throw `PHYSICS2D:INVALID_BODY_RECORD` when the body is built, with the rule in the message.
 
-**Returns:** `PolygonColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`)
+**Returns:** `PolygonColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`, `touching`, `onEnter`, `onExit`)
 
 **Example:** a slope.
 ```ts check
@@ -354,7 +354,7 @@ void sig;
 
 A body slides over the joints of a polyline. A one-way polyline works as a one-way box, and a capsule that jumps exactly through one of its joints can end on top.
 
-**Returns:** `PolylineColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`)
+**Returns:** `PolylineColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`, `touching`, `onEnter`, `onExit`)
 
 **Example:** a hill.
 ```ts check
@@ -369,6 +369,23 @@ export const HillActor = defineActor(definePrefab([]), () => {
       { x: 200, y: 0 },
     ],
   });
+});
+```
+
+### Trigger zones {#trigger-zones}
+
+Every collider handle of an actor, sensor or solid, says who touches it. `touching` is how many others touch it after the last step. `onEnter(fn)` runs `fn(other)` when the entity `other` starts to touch it, `onExit(fn)` when it touches it no more, also when it dies. An entity with several colliders counts once. The functions run after `physics:collision` and `onContact`, and stay for every life of a pooled actor. After `remove()`, a release or a despawn, `touching` is 0 and they do not run. A throw in one does what a throw in `onContact` does. All the tilemap chunks count as one in `touching` and call no function: `touching > 0` says that a foot is on the ground.
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider } from "@gwenjs/physics2d";
+
+export const PlateActor = defineActor(definePrefab([]), () => {
+  const plate = useBoxCollider({ w: 64, h: 16, sensor: true });
+  let pressed = false;
+  plate.onEnter(() => (pressed = true));
+  plate.onExit(() => (pressed = plate.touching > 0));
+  return { pressed: () => pressed };
 });
 ```
 
