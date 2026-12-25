@@ -5,7 +5,7 @@ import { expect } from "vitest";
 import { defineActor, defineActorPool, definePrefab, useActor, useActorPool } from "#gwen/actor";
 import { defineComponent } from "#gwen/core";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
-import { Types, type EntityId, type GwenLogEntry } from "@gwenjs/schema";
+import { GwenError, Types, type EntityId, type GwenLogEntry } from "@gwenjs/schema";
 import "../../src/augment";
 import { usePhysics3D } from "../../src/composables";
 import type * as Encoder from "../../src/plugin/actor-body";
@@ -101,6 +101,9 @@ export function thrown(run: () => void): unknown {
   return undefined;
 }
 
+/** The code of an engine error, else its text: a failed spawn reads as an assertion. */
+export const codeOf = (error: unknown) => (error instanceof GwenError ? error.code : String(error));
+
 function isPhysics3d(engine: object): engine is Physics3DWasmBridge {
   return "physics3d_step" in engine;
 }
@@ -144,17 +147,24 @@ export async function openActorWorld(gravityY = -10) {
   };
   /** Spawns an actor whose factory is `setup`. */
   const spawn = (setup: () => void, name?: string) => spawnDef(define(setup, name));
-  /** The second life of a pooled actor whose factory is `setup`. */
-  const reused = async (setup: () => void) => {
+  /** A pool of one actor whose factory is `setup`. */
+  const pooled = async (setup: () => void) => {
     const def = define(setup);
     await engine.use(def._plugin);
-    const poolDef = defineActorPool(def, { size: 4 });
+    const poolDef = defineActorPool(def, { size: 1 });
     await engine.use(poolDef.plugin);
     const pool = engine.run(() => useActorPool(poolDef));
-    const first = engine.run(() => pool.acquire());
-    pool.release(first);
+    return {
+      acquire: () => engine.run(() => pool.acquire()),
+      release: (id: EntityId) => void pool.release(id),
+    };
+  };
+  /** The second life of a pooled actor whose factory is `setup`. */
+  const reused = async (setup: () => void) => {
+    const pool = await pooled(setup);
+    pool.release(pool.acquire());
     await handle.advance(1, 1 / 60);
-    return engine.run(() => pool.acquire());
+    return pool.acquire();
   };
   /** A ball of radius 0.25 made by the service, not by a record. */
   const ball = (x: number, y = 2, vy = 0) => {
@@ -201,6 +211,7 @@ export async function openActorWorld(gravityY = -10) {
     define,
     spawn,
     spawnDef,
+    pooled,
     reused,
     ball,
     y,
