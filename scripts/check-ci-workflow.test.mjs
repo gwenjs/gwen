@@ -2193,6 +2193,15 @@ test("rust-miri-full-rest runs the binaries before module_direction and tail the
   );
 });
 
+test("the rest and tail comments give the number of binaries they run", () => {
+  const ci = readCi();
+  for (const id of ["rust-miri-full-rest", "rust-miri-full-tail"]) {
+    const job = jobBlock(ci, id);
+    const said = job.match(/^ {4}# Shard \d of 5: the (\d+) binaries /m)?.[1];
+    assert.equal(Number(said), gwenCoreTargets(job).length, id);
+  }
+});
+
 test("rust-miri-full shards keep 82 minutes at most, disable isolation and take deterministic floats", () => {
   const ci = readCi();
   for (const id of MIRI_SHARDS) {
