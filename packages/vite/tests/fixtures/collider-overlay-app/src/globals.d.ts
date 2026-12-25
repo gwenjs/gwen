@@ -2,5 +2,5 @@
 import type { GwenEngine } from "@gwenjs/core";
 
 declare global {
-  var __overlay: { engine: GwenEngine; drop(): void } | undefined;
+  var __overlay: { engine: GwenEngine; drop(): void; cast(): void } | undefined;
 }

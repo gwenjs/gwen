@@ -11,13 +11,29 @@ const read = (file: string): string => readFileSync(path.join(repoRoot, file), "
 const PAGES = [
   {
     file: "docs/advanced/debug-mode.md",
-    says: ["Blue", "Green", "Yellow", "Magenta", "dashed", "2D colliders only", "active camera"],
+    says: [
+      "Blue",
+      "Green",
+      "Yellow",
+      "Magenta",
+      "dashed",
+      "2D colliders and `useRaycast` rays only",
+      "active camera",
+    ],
     more: ["production build has none", "last step"],
     gone: ["1–2ms", "usePhysics2D", "wireframes"],
   },
   {
     file: "docs/fr/advanced/debug-mode.md",
-    says: ["Bleu", "Vert", "Jaune", "Magenta", "tirets", "colliseurs 2D", "caméra active"],
+    says: [
+      "Bleu",
+      "Vert",
+      "Jaune",
+      "Magenta",
+      "tirets",
+      "colliseurs 2D et les rayons",
+      "caméra active",
+    ],
     more: ["build de production n'en contient rien", "dernier pas"],
     gone: ["1–2ms", "usePhysics2D", "wireframes"],
   },
@@ -77,6 +93,24 @@ describe("debug mode pages", () => {
       ["docs/fr/advanced/debug-mode.md", "Superposition des colliseurs", "**Rouge** : endormi"],
     ] as const) {
       expect({ file, says: section(file, title).includes(says) }).toEqual({ file, says: true });
+    }
+  });
+
+  it("pages say a ray is drawn", () => {
+    const members = ["`rays()`", "`DebugRay2D`", "| `start`", "| `end`", "| `hit`"];
+    for (const [file, title, says] of [
+      ["docs/advanced/debug-mode.md", "Collider overlay", ["**Cyan**", "`useRaycast`"]],
+      [
+        "docs/fr/advanced/debug-mode.md",
+        "Superposition des colliseurs",
+        ["**Cyan**", "`useRaycast`"],
+      ],
+      ["docs/api/schema.md", "Physics debug contract", [...members, "`point`", "`normal`"]],
+      ["docs/fr/api/schema.md", "Contrat de debug physique", [...members, "`point`", "`normal`"]],
+    ] as const) {
+      const text = section(file, title);
+      const missing = says.filter((term) => !text.includes(term));
+      expect({ file, missing }).toEqual({ file, missing: [] });
     }
   });
 
