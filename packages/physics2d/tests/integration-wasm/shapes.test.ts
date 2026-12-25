@@ -424,7 +424,6 @@ describe("2D box and dynamic body on the body of the actor", () => {
     const bare = () => world.warnings.filter((message) => message.includes(code));
     spawned(spawn);
     expect(bare()).toEqual([]);
-    // The same actor with no shape at all still warns.
     shaped = false;
     spawned(spawn);
     expect(bare()).toHaveLength(1);
