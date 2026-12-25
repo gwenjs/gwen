@@ -32,6 +32,8 @@ const FACTORIES: readonly {
   readonly factories: readonly string[];
   /** `createPhysicsPlugin` also accepts the kit `definePlugin(` form, so the check stays green before adoption. */
   readonly builder?: "definePlugin" | "createPhysicsPlugin";
+  /** `declareDebugShapes` adds the dev key to `provides`. */
+  readonly wrapper?: "declareDebugShapes";
 }[] = [
   { repoPath: "packages/renderer-core/src/render-host-plugin.ts", factories: ["RenderHostPlugin"] },
   { repoPath: "packages/renderer-core/src/screen-plugin.ts", factories: ["ScreenPlugin"] },
@@ -43,6 +45,7 @@ const FACTORIES: readonly {
     repoPath: "packages/physics2d/src/plugin/index.ts",
     factories: ["Physics2DPlugin"],
     builder: "createPhysicsPlugin",
+    wrapper: "declareDebugShapes",
   },
   {
     repoPath: "packages/physics2d/src/systems.ts",
@@ -115,21 +118,37 @@ function factoryCallsCreatePhysicsPlugin(source: string, name: string): boolean 
   return new RegExp(`export\\s+const\\s+${name}\\s*=\\s*createPhysicsPlugin\\s*\\(`).test(source);
 }
 
+/** `export const Name = declareDebugShapes(createPhysicsPlugin(`, both names from their own module. */
+function factoryWrapsCreatePhysicsPlugin(source: string, name: string): boolean {
+  return (
+    /import\s*\{[^}]*\bdeclareDebugShapes\b[^}]*\}\s*from\s*["']\.\/debug-shapes["']/.test(
+      source,
+    ) &&
+    /import\s*\{[^}]*\bcreatePhysicsPlugin\b[^}]*\}\s*from\s*["']@gwenjs\/physics-core["']/.test(
+      source,
+    ) &&
+    new RegExp(
+      `export\\s+const\\s+${name}\\s*=\\s*declareDebugShapes\\s*\\(\\s*createPhysicsPlugin\\s*\\(`,
+    ).test(source)
+  );
+}
+
 /**
  * A kit factory calls `definePlugin`.
  * A shared-physics factory calls `createPhysicsPlugin` and imports it from `@gwenjs/physics-core`.
- * The physics2d entry accepts either form.
+ * The physics2d entry accepts either form, and its `declareDebugShapes` wrapper.
  */
 function factoryIsBuilt(
   source: string,
   name: string,
-  builder: "definePlugin" | "createPhysicsPlugin" | undefined,
+  { builder, wrapper }: (typeof FACTORIES)[number],
 ): boolean {
   const kit = importsDefinePlugin(source) && factoryCallsDefinePlugin(source, name);
   if (builder !== "createPhysicsPlugin") return kit;
   const shared =
     importsCreatePhysicsPlugin(source) && factoryCallsCreatePhysicsPlugin(source, name);
-  return kit || shared;
+  const wrapped = wrapper === "declareDebugShapes" && factoryWrapsCreatePhysicsPlugin(source, name);
+  return kit || shared || wrapped;
 }
 
 function strayKeys(plugin: object): string[] {
@@ -154,7 +173,7 @@ describe("official plugin shape", () => {
     const offending: string[] = [];
     for (const entry of FACTORIES) {
       const source = sourceText(entry.repoPath);
-      const built = entry.factories.every((name) => factoryIsBuilt(source, name, entry.builder));
+      const built = entry.factories.every((name) => factoryIsBuilt(source, name, entry));
       if (!built) offending.push(entry.repoPath);
     }
     expect(offending).toEqual([]);
