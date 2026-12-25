@@ -609,3 +609,378 @@ fn refusal_keeps_end_events() -> Outcome {
     assert_eq!(rig.world()?.collision_event_count(), 1);
     Ok(())
 }
+
+/// `BODY_FLAG_ADD`.
+const ADD: u32 = 16;
+/// `BODY_FIRST_COLLIDER`.
+const FIRST: usize = 12;
+
+/// An add record for `slot`: its first collider takes the id `first`.
+fn add_to(slot: u32, first: u32) -> Vec<u32> {
+    let mut words = body(slot);
+    words[BODY_FLAGS] = ADD;
+    words[FIRST] = first;
+    words
+}
+
+/// Appends a solid box, a one-way ball and a sensor capsule, apart from the body.
+fn three_more(words: Vec<u32>) -> Vec<u32> {
+    let material = [
+        (COLLIDER_FRICTION, 0.9),
+        (COLLIDER_RESTITUTION, 0.8),
+        (COLLIDER_OFFSET_X, -3.0),
+    ];
+    let mut words = with(words, 0, 0.5, 0.25, &material);
+    let filter = words.len() - COLLIDER_WORDS + COLLIDER_FILTER;
+    words[filter] = ALL & !2;
+    let mut words = with(words, 1, 0.5, 0.0, &[(COLLIDER_OFFSET_X, 3.0)]);
+    let flags = words.len() - COLLIDER_WORDS + COLLIDER_FLAGS;
+    words[flags] = COLLIDER_FLAG_ONE_WAY;
+    let mut words = with(words, 2, 0.25, 0.5, &[(COLLIDER_OFFSET_Y, 3.0)]);
+    let flags = words.len() - COLLIDER_WORDS + COLLIDER_FLAGS;
+    words[flags] = COLLIDER_FLAG_SENSOR;
+    words
+}
+
+/// A ball of radius 0.2 at `at`, going at `velocity`.
+fn probe(slot: u32, at: (f32, f32), velocity: (f32, f32)) -> Vec<u32> {
+    let mut words = posed(body(slot), at.0, at.1);
+    set(&mut words, BODY_VX, velocity.0);
+    set(&mut words, BODY_VY, velocity.1);
+    with(words, 1, 0.2, 0.0, &[])
+}
+
+#[test]
+fn an_add_record_acts_as_one_build() -> Outcome {
+    /// Five balls meet a body of four colliders. `unset` is one word of the three added ones.
+    fn run(split: bool, unset: Option<(usize, u32)>) -> States {
+        let mut rig = Rig::new(0.0)?;
+        // Three slots with no body: the raw handle of the body is then not its slot.
+        let slots = (0..9).map(|_| rig.slot()).collect::<Result<Vec<_>, _>>()?;
+        let mut main = with(posed(body(slots[3]), 0.0, 0.0), 0, 0.5, 0.5, &[]);
+        set(&mut main, BODY_VX, 0.5);
+        let mut grouped = probe(slots[5], (-3.0, -1.5), (0.5, 3.0));
+        let membership = grouped.len() - COLLIDER_WORDS + COLLIDER_MEMBERSHIP;
+        grouped[membership] = 2;
+        let mut scene = vec![
+            probe(slots[4], (-6.0, 1.5), (9.0, -3.0)),
+            grouped,
+            probe(slots[6], (3.0, 1.5), (0.0, -3.0)),
+            probe(slots[7], (6.0, -0.4), (-2.0, 0.0)),
+            probe(slots[8], (0.0, 4.5), (0.0, -2.0)),
+        ];
+        let mut more = three_more(if split {
+            add_to(slots[3], 1)
+        } else {
+            main.clone()
+        });
+        if let Some((word, value)) = unset {
+            let added = more.len() - 3 * COLLIDER_WORDS;
+            more[added + word] = value;
+        }
+        if split {
+            scene.push(main);
+            rig.build(&scene)?;
+            let at = 5 * (BODY_WORDS + COLLIDER_WORDS) + BODY_SLOT;
+            let handle = rig.link.body_buffer_mut()[at];
+            assert_eq!(rig.build(&[more]), Ok(()));
+            assert_eq!(
+                (handle, rig.link.body_buffer_mut()[BODY_SLOT], slots[3]),
+                (5, 5, 3)
+            );
+        } else {
+            scene.push(more);
+            rig.build(&scene)?;
+        }
+        rig.step(75)?;
+        Ok(slots[3..]
+            .iter()
+            .map(|&slot| rig.state(slot))
+            .collect::<Result<_, _>>()?)
+    }
+    let reference = run(false, None)?;
+    assert_eq!(run(true, None)?, reference);
+    let velocity = |ball: usize| reference[ball].map(|state| (state[3], state[4]));
+    // The filtered ball and the ball from the open side fly on; the held one does not.
+    assert_eq!(velocity(2), Some((0.5, 3.0)));
+    assert_eq!(velocity(4), Some((-2.0, 0.0)));
+    assert_eq!(velocity(3) != Some((0.0, -3.0)), true);
+    // Sensor, one-way, groups, friction, restitution and offset each show in the scene.
+    let unsets = [
+        (2 * COLLIDER_WORDS + COLLIDER_FLAGS, 0),
+        (COLLIDER_WORDS + COLLIDER_FLAGS, 0),
+        (COLLIDER_FILTER, ALL),
+        (COLLIDER_FRICTION, 0),
+        (COLLIDER_RESTITUTION, 0),
+        (COLLIDER_OFFSET_X, 0),
+    ];
+    for unset in unsets {
+        assert_eq!(
+            run(false, Some(unset))? != reference,
+            true,
+            "word {unset:?}"
+        );
+    }
+
+    // Each added id removes its collider.
+    let mut rig = Rig::new(0.0)?;
+    let slot = rig.slot()?;
+    rig.build(&[with(posed(body(slot), 0.0, 0.0), 0, 0.5, 0.5, &[])])?;
+    assert_eq!(rig.build(&[three_more(add_to(slot, 7))]), Ok(()));
+    rig.step(1)?;
+    for (id, (x, y)) in [(7, (-3.0, 0.0)), (8, (3.0, 0.0)), (9, (0.0, 3.0))] {
+        assert_eq!(rig.world()?.point_query(x, y, ALL, ALL), [slot], "id {id}");
+        assert_eq!(rig.world()?.remove_collider(slot, id), Ok(()));
+        rig.step(1)?;
+        assert_eq!(
+            rig.world()?.point_query(x, y, ALL, ALL),
+            Vec::<u32>::new(),
+            "id {id}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn an_add_record_keeps_the_total_mass() -> Outcome {
+    /// The mass that answers an impulse of 6, on a body built with a box of mass 1 and the total
+    /// mass `built`, after an add record of a box of mass 3 with `add` as `(kind, mass)`.
+    fn mass(built: f32, add: Option<(u32, f32)>) -> Result<f32, Box<dyn std::error::Error>> {
+        let mut rig = Rig::new(0.0)?;
+        let slot = rig.slot()?;
+        let mut words = with(posed(body(slot), 0.0, 0.0), 0, 0.5, 0.5, &[]);
+        set(&mut words, BODY_MASS, built);
+        rig.build(&[words])?;
+        rig.step(1)?;
+        if let Some((kind, total)) = add {
+            let values = [(COLLIDER_DENSITY, 3.0), (COLLIDER_OFFSET_X, 2.0)];
+            let mut words = with(add_to(slot, 1), 0, 0.5, 0.5, &values);
+            words[BODY_KIND] = kind;
+            set(&mut words, BODY_MASS, total);
+            assert_eq!(rig.build(&[words]), Ok(()));
+            rig.step(1)?;
+        }
+        assert_eq!(rig.world()?.apply_impulse(slot, 6.0, 0.0), true);
+        let velocity = rig.state(slot)?.ok_or("no body")?[3];
+        Ok((6.0 / velocity * 1000.0).round() / 1000.0)
+    }
+    // With a total mass the added box weighs nothing; only a dynamic record gives one.
+    let cases = [
+        (2.0, None, 2.0),
+        (2.0, Some((1, 5.0)), 2.0),
+        (2.0, Some((1, 0.0)), 5.0),
+        (0.0, None, 1.0),
+        (0.0, Some((1, 5.0)), 1.0),
+        (0.0, Some((1, 0.0)), 4.0),
+        (0.0, Some((2, 5.0)), 4.0),
+    ];
+    for (built, add, want) in cases {
+        assert_eq!(mass(built, add)?, want, "built {built}, add {add:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn an_add_record_moves_nothing() -> Outcome {
+    let mut rig = Rig::new(0.0)?;
+    let [fast, loose, locked, free, aimed] = [
+        rig.entity()?,
+        rig.entity()?,
+        rig.entity()?,
+        rig.entity()?,
+        rig.entity()?,
+    ];
+    let ids = [fast, loose, locked, free, aimed];
+    let slots = ids.map(|id| id.index());
+    let ccd = |slot: u32, y: f32, flags: u32| {
+        let mut words = probe(slot, (0.0, y), (300.0, 0.0));
+        words[BODY_FLAGS] |= flags;
+        words
+    };
+    let boxed = |slot: u32, x: f32, flags: u32| {
+        let mut words = with(posed(body(slot), x, 20.0), 0, 0.5, 0.5, &[]);
+        words[BODY_FLAGS] |= flags;
+        words
+    };
+    // CCD shows against a dynamic body only: one thin heavy wall for each fast ball.
+    let walls = [rig.slot()?, rig.slot()?];
+    let wall = |slot: u32, y: f32| {
+        let mut words = posed(body(slot), 7.5, y);
+        set(&mut words, BODY_MASS, 100.0);
+        set(&mut words, BODY_VX, -1.0);
+        with(words, 0, 0.05, 2.0, &[])
+    };
+    let mut shelf = with(posed(body(slots[4]), 30.0, 0.0), 0, 0.5, 0.5, &[]);
+    shelf[BODY_KIND] = 2;
+    rig.build(&[
+        wall(walls[0], 0.0),
+        wall(walls[1], 10.0),
+        ccd(slots[0], 0.0, BODY_FLAG_CCD_SET | BODY_FLAG_CCD_ON),
+        ccd(slots[1], 10.0, BODY_FLAG_CCD_SET),
+        boxed(slots[2], 10.0, BODY_FLAG_FIXED_ROTATION),
+        boxed(slots[3], 20.0, 0),
+        shelf,
+    ])?;
+    assert_eq!(
+        rig.world()?
+            .set_kinematic_position(slots[4], 31.0, 1.0, 0.0),
+        true
+    );
+
+    // Every word the add record does not read says something else than the build did.
+    let other = |slot: u32, flags: u32, offset: f32| {
+        let mut words = with(add_to(slot, 1), 1, 0.2, 0.0, &[(COLLIDER_OFFSET_X, offset)]);
+        words[BODY_FLAGS] |= BODY_FLAG_POSE | flags;
+        words[BODY_KIND] = 0;
+        for field in [BODY_X, BODY_Y, BODY_VX, BODY_VY, BODY_GRAVITY_SCALE] {
+            set(&mut words, field, -40.0);
+        }
+        for field in [BODY_LINEAR_DAMPING, BODY_ANGULAR_DAMPING] {
+            set(&mut words, field, 50.0);
+        }
+        words
+    };
+    let before = slots.map(|slot| rig.state(slot));
+    let nodes = |rig: &Rig| {
+        ids.map(|id| {
+            rig.nodes
+                .get_transform(id)
+                .map(|node| (node.position(), node.rotation()))
+        })
+    };
+    let placed = nodes(&rig);
+    assert_eq!(
+        rig.build(&[
+            other(slots[0], BODY_FLAG_CCD_SET, 0.0),
+            other(slots[1], BODY_FLAG_CCD_SET | BODY_FLAG_CCD_ON, 0.0),
+            other(slots[2], 0, 1.0),
+            other(slots[3], BODY_FLAG_FIXED_ROTATION, 1.0),
+            other(slots[4], 0, 1.0),
+        ]),
+        Ok(())
+    );
+    assert_eq!(slots.map(|slot| rig.state(slot)), before);
+    assert_eq!(nodes(&rig), placed);
+
+    // A ball falls on the added collider of each box, off its centre.
+    let balls = [(11.2, 2), (21.2, 3)];
+    for (x, _) in balls {
+        let ball = probe(rig.slot()?, (x, 21.0), (0.0, -3.0));
+        rig.build(&[ball])?;
+    }
+    rig.step(30)?;
+    let at = |rig: &Rig, body: usize| {
+        rig.state(slots[body])?
+            .ok_or(Physics2DError::BodyNotFound { slot: slots[body] })
+    };
+    // CCD: the fast body still stops at its wall, the loose one still passes it.
+    let x = |slot: u32| Ok::<_, Physics2DError>(rig.state(slot)?.map(|state| state[0]));
+    assert_eq!(x(slots[0])? < x(walls[0])?, true);
+    assert_eq!(x(slots[1])? > x(walls[1])?, true);
+    // The rotation lock: kept on one box, still off on the other.
+    assert_eq!(at(&rig, 2)?[2], 0.0);
+    assert_eq!(at(&rig, 3)?[2] != 0.0, true);
+    assert_eq!(at(&rig, 4)?[..3], [31.0, 1.0, 0.0]);
+    Ok(())
+}
+
+#[test]
+fn an_add_record_keeps_a_dormant_body_frozen() -> Outcome {
+    let mut rig = Rig::new(0.0)?;
+    let (slot, first, second) = (rig.slot()?, rig.slot()?, rig.slot()?);
+    let mut words = with(posed(body(slot), 0.0, 0.0), 0, 0.5, 0.5, &[]);
+    set(&mut words, BODY_VX, 0.5);
+    rig.build(&[words])?;
+    rig.link.set_body_dormant(slot, true);
+    rig.step(1)?;
+    let frozen = rig.state(slot)?;
+    let added = with(add_to(slot, 1), 0, 0.5, 0.25, &[(COLLIDER_OFFSET_X, 3.0)]);
+    assert_eq!(rig.build(&[added]), Ok(()));
+    rig.build(&[probe(first, (3.0, 2.0), (0.0, -2.0))])?;
+    rig.step(90)?;
+    assert_eq!(rig.state(slot)?, frozen);
+    let velocity = |rig: &Rig, slot: u32| Ok::<_, Physics2DError>(rig.state(slot)?.map(|s| s[4]));
+    assert_eq!(velocity(&rig, first)?, Some(-2.0));
+
+    rig.link.set_body_dormant(slot, false);
+    rig.build(&[probe(second, (3.2, 2.0), (0.0, -2.0))])?;
+    rig.step(60)?;
+    assert_eq!(velocity(&rig, second)? != Some(-2.0), true);
+    Ok(())
+}
+
+#[test]
+fn a_bad_add_record_changes_nothing() -> Outcome {
+    let mut rig = Rig::new(0.0)?;
+    // `kept` and `other` have a body; `new` and `none` have no body.
+    let (kept, other, new, none) = (rig.slot()?, rig.slot()?, rig.slot()?, rig.slot()?);
+    rig.build(&[body(kept), body(other)])?;
+    let add = |slot: u32| with(add_to(slot, 1), 1, 0.5, 0.0, &[]);
+    let built = |slot: u32| with(posed(body(slot), 5.0, 5.0), 1, 0.5, 0.0, &[]);
+    let mut spoiled = add(other);
+    spoiled[BODY_WORDS + COLLIDER_KIND] = 3;
+    let refused = |index: u32, reason: Reject| Physics2DError::InvalidBodyRecord { index, reason };
+    let repeated = refused(3, Reject::SlotRepeated);
+    let cases = [
+        (vec![add(none)], Physics2DError::BodyNotFound { slot: none }),
+        (vec![add(other), add(other)], repeated),
+        (vec![built(none), add(none)], repeated),
+        (vec![add(other), built(other)], repeated),
+        (
+            vec![spoiled],
+            refused(2, Reject::Value(Value::UnknownShapeKind)),
+        ),
+    ];
+    for (bad, want) in cases {
+        let mut records = vec![add(kept), built(new)];
+        records.extend(bad);
+        assert_eq!(rig.build(&records), Err(want));
+        for slot in [kept, other] {
+            let collider_id = 1;
+            assert_eq!(
+                rig.world()?.remove_collider(slot, collider_id),
+                Err(Physics2DError::ColliderNotFound { slot, collider_id })
+            );
+        }
+        assert_eq!((rig.state(new)?, rig.state(none)?), (None, None));
+    }
+    assert_eq!(rig.build(&[add(kept), built(new)]), Ok(()));
+    assert_eq!(rig.world()?.remove_collider(kept, 1), Ok(()));
+    Ok(())
+}
+
+#[test]
+fn an_add_record_bounds_the_collider_ids() -> Outcome {
+    let too_large = Err(Physics2DError::InvalidBodyRecord {
+        index: 0,
+        reason: Reject::Value(Value::TooLarge),
+    });
+    let cases = [
+        (ALL - 1, 1, Ok(())),
+        (ALL - 3, 3, Ok(())),
+        (ALL, 0, Ok(())),
+        (ALL, 1, too_large),
+        (ALL - 1, 2, too_large),
+        (ALL - 2, 3, too_large),
+        (ALL, 2, too_large),
+    ];
+    for (first, colliders, want) in cases {
+        let mut rig = Rig::new(0.0)?;
+        let slot = rig.slot()?;
+        rig.build(&[body(slot)])?;
+        let mut words = add_to(slot, first);
+        for _ in 0..colliders {
+            words = with(words, 1, 0.5, 0.0, &[]);
+        }
+        assert_eq!(rig.build(&[words]), want, "{colliders} from {first}");
+        // The last id of a taken record is there; a refused record leaves no id.
+        let last = first.wrapping_add(colliders).wrapping_sub(1);
+        let found = rig.world()?.remove_collider(slot, last).is_ok();
+        assert_eq!(
+            found,
+            want.is_ok() && colliders > 0,
+            "{colliders} from {first}"
+        );
+    }
+    Ok(())
+}
