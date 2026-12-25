@@ -258,16 +258,21 @@ describe("physics2d build of bodies through the real WASM", () => {
     expect(all.read()).toEqual(all.expected);
   });
 
-  it("layouts match", () => {
-    expect(PHYSICS2D_WASM_EXPORTS).toEqual(expect.arrayContaining(BUILD_EXPORTS));
-    const rust = new URL(
-      "../../../../crates/gwen-core/src/physics_common/body_record.rs",
-      import.meta.url,
-    );
-    const source = existsSync(rust) ? readFileSync(rust, "utf8") : "";
-    const constants = [...source.matchAll(/^pub const (\w+): \w+ = (\d+);$/gm)];
+  it("the constants of both record files match", () => {
+    const constants = ["physics_common", "physics2d"].flatMap((folder) => {
+      const rust = new URL(
+        `../../../../crates/gwen-core/src/${folder}/body_record.rs`,
+        import.meta.url,
+      );
+      const source = existsSync(rust) ? readFileSync(rust, "utf8") : "";
+      return [...source.matchAll(/^pub const (\w+): \w+ = (\d+);$/gm)];
+    });
     const read = Object.fromEntries(constants.map(([, name, value]) => [name, Number(value)]));
     expect(read).toEqual({ ...layout });
+  });
+
+  it("layouts match", () => {
+    expect(PHYSICS2D_WASM_EXPORTS).toEqual(expect.arrayContaining(BUILD_EXPORTS));
     const src = new URL("../../src/", import.meta.url);
     const importersOf = (specifier: RegExp) =>
       readdirSync(src, { recursive: true, encoding: "utf8" }).filter(
