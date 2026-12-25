@@ -1,5 +1,5 @@
 /**
- * Packed collision rows. Stride 16 is the 3D layout. Stride 20 is the live 2D layout.
+ * Packed collision rows. Stride 16 and 20 are narrower layouts. Stride 28 is the live 2D one.
  */
 
 import { describe, expect, it } from "vitest";
@@ -118,6 +118,36 @@ describe("readCollisionEvents", () => {
       { slotA: 33, slotB: 44, bColliderId: 65_536, started: false, aRemoved: true },
       { slotA: 55, slotB: 66, aColliderId: 65_535, started: true, bRemoved: true },
     ]);
+  });
+
+  it("reads the 28-byte layout with its normal", () => {
+    const view = buffer(56);
+    const write28 = (index: number, flags: number, x: number, y: number): void => {
+      const base = index * 28;
+      [11, 22, 7, 8].forEach((word, at) => view.setUint32(base + at * 4, word, true));
+      view.setUint8(base + 16, flags);
+      view.setFloat32(base + 20, x, true);
+      view.setFloat32(base + 24, y, true);
+    };
+    write28(0, 1, 0.5, -0.25);
+    write28(1, 0, -0.75, 0.125);
+    const pool = [blank(), blank()];
+    const layout: CollisionEventLayout = { stride: 28, idWidth: 4 };
+    expect(api.readCollisionEvents(view, 2, pool, layout)).toBe(2);
+    const row = { slotA: 11, slotB: 22, aColliderId: 7, bColliderId: 8 };
+    expect(pool).toStrictEqual([
+      { ...row, started: true, normal: { x: 0.5, y: -0.25, z: 0 } },
+      { ...row, started: false, normal: { x: -0.75, y: 0.125, z: 0 } },
+    ]);
+    const first = pool[0]?.normal;
+    write28(0, 1, 1, 0);
+    api.readCollisionEvents(view, 1, pool, layout);
+    expect(pool[0]?.normal).toBe(first);
+    expect(first).toEqual({ x: 1, y: 0, z: 0 });
+    // The same pool entry read with a layout that has no normal carries none.
+    write20(view, 0, 11, 22, 7, 8, 1);
+    api.readCollisionEvents(view, 1, pool, LAYOUT_20);
+    expect(pool[0]).toStrictEqual({ ...row, started: true });
   });
 
   it("reads the removed side bits", () => {
