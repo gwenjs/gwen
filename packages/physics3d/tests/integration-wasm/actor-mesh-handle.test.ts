@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { setEntityDormant } from "@gwenjs/core/testing";
 import { entityIndex, type EntityId } from "@gwenjs/schema";
 import { usePhysics3D } from "../../src/composables";
 import { _bvhWorkerCallbacks } from "../../src/plugin/bvh";
@@ -106,6 +107,18 @@ function ground(x = 0, cells = 1) {
     }
   }
   return { vertices, indices };
+}
+
+/** Squares around `x` and `x + 8`, drawn the first only. `spoil()` moves it and draws the other. */
+function twin(x: number, cells: number) {
+  const [first, other] = [ground(x, cells), ground(x + 8, cells)];
+  const vertices = new Float32Array([...first.vertices, ...other.vertices]);
+  const indices = first.indices.slice();
+  const spoil = () => {
+    vertices.set(ground(x + 4, cells).vertices);
+    indices.set(other.indices.map((index) => index + first.vertices.length / 3));
+  };
+  return { vertices, indices, spoil };
 }
 
 type Form = "small" | "big" | "url";
@@ -387,19 +400,38 @@ describe("mesh handle of the actor body", () => {
   it("engine ends first", async () => {
     gateLoads();
     const gone = "PHYSICS3D:NOT_INITIALIZED";
+    // A released actor and one of a sleeping scene keep their body in the world.
+    const states = [
+      ["on", true],
+      ["released", true],
+      ["asleep", true],
+      ["off", false],
+      ["off released", false],
+      ["answered", false],
+      ["factory", false],
+    ] as const;
     for (const form of SLOW) {
-      for (const state of ["on", "off", "answered", "factory"] as const) {
+      for (const [state, held] of states) {
         const world = await openActorWorld();
-        const { body, mesh, ready } = await spawnMesh(
-          world,
-          optionsOf(form),
-          state === "factory" ? (_mesh, record) => record.disable() : undefined,
-        );
-        if (state === "off" || state === "answered") body?.disable();
+        let body: Body | undefined;
+        let mesh: Mesh | undefined;
+        let ready = watch(undefined);
+        const pool = await world.pooled(() => {
+          body = useRecord();
+          mesh = useMesh(optionsOf(form));
+          ready = watch(mesh);
+          if (state === "factory") body.disable();
+        });
+        const id = pool.acquire();
+        if (state.startsWith("off") || state === "answered") body?.disable();
+        if (state.endsWith("released")) pool.release(id);
+        if (state === "asleep") setEntityDormant(world.engine, id, true);
+        await world.advance(1);
         if (state === "answered") await answer();
+        expect([form, state, world.physics.hasBody(id)]).toEqual([form, state, held]);
         await world.close();
         await tick();
-        const expected = state === "on" ? ["error", gone] : ["loading", "pending"];
+        const expected = held ? ["error", gone] : ["loading", "pending"];
         expect([form, state, mesh?.status, ready.is]).toEqual([form, state, ...expected]);
         waiting.length = 0;
       }
@@ -412,21 +444,18 @@ describe("mesh handle of the actor body", () => {
       for (const inFactory of [true, false]) {
         const world = await openActorWorld();
         const cells = cellsOf(form);
-        const given = ground(0, cells);
         const next = ground(4, cells);
         let body: Body | undefined;
         let mesh: Mesh | undefined;
         let done: Promise<string> | undefined;
         const pool = await world.pooled(() => {
           body = useBody("fixed");
-          mesh = useMesh(form === "url" ? optionsOf(form) : given);
+          mesh = useMesh(optionsOf(form));
           // Set before the rebuild, it holds after.
           if (inFactory) mesh?.setMaterial({ restitution: 1 });
           if (inFactory) done = rebuild(mesh, next);
         });
         const id = pool.acquire();
-        // Copied at the call.
-        given.vertices.set(ground(12, cells).vertices);
         await answer();
         // Here on a mesh that is in the world already.
         if (!inFactory) mesh?.setMaterial({ restitution: 1 });
@@ -441,8 +470,8 @@ describe("mesh handle of the actor body", () => {
         const check = async (step: string) => {
           await answer();
           const at = `${label} ${step}`;
-          const seen = [mesh?.status, await bounces(world, 0, 4, 8, 12)];
-          expect([at, ...seen]).toEqual([at, "active", [false, true, false, false]]);
+          const seen = [mesh?.status, await bounces(world, 0, 4, 8)];
+          expect([at, ...seen]).toEqual([at, "active", [false, true, false]]);
         };
         await check("rebuilt");
         rebuildBody();
@@ -476,6 +505,33 @@ describe("mesh handle of the actor body", () => {
         expect([label, mesh?.enabled, await holds(world, 4)]).toEqual([label, false, [false]]);
         await world.close();
       }
+    }
+    // Copied at each call: the arrays of the caller change, the mesh does not.
+    for (const cells of [1, cellsOf("big")]) {
+      const world = await openActorWorld();
+      const [first, second] = [twin(0, cells), twin(20, cells)];
+      let body: Body | undefined;
+      let mesh: Mesh | undefined;
+      await world.spawn(() => {
+        body = useBody("fixed");
+        mesh = useMesh(first);
+        first.spoil();
+      });
+      const built = async (at: number) => {
+        await answer();
+        const held = await holds(world, at, at + 4, at + 8);
+        expect([cells, at, held]).toEqual([cells, at, [true, false, false]]);
+        body?.disable();
+        body?.enable();
+        await answer();
+        expect([cells, at, await holds(world, at, at + 4, at + 8)]).toEqual([cells, at, held]);
+      };
+      await built(0);
+      const done = rebuild(mesh, second);
+      second.spoil();
+      expect(await done).toBe("resolved");
+      await built(20);
+      await world.close();
     }
     // The filter of the body and the sensor stay. With neither, the same ball rests.
     for (const [filter, sensor, held] of [
@@ -616,6 +672,25 @@ describe("mesh handle of the actor body", () => {
       if (off) off.enabled = true;
       expect([form, await holds(world, 0)]).toEqual([form, [true]]);
       await world.close();
+
+      // A coefficient the world refuses: the mesh is there with its own, and `ready` tells it.
+      const refused = "PHYSICS3D:INVALID_COLLIDER";
+      for (const disabled of [false, true]) {
+        for (const rebuilt of [false, true]) {
+          const other = await openActorWorld();
+          const { mesh, ready } = await spawnMesh(other, optionsOf(form));
+          mesh?.setMaterial({ friction: Number.NaN });
+          if (disabled && mesh) mesh.enabled = false;
+          const label = `${form} disabled=${disabled} rebuilt=${rebuilt}`;
+          const done = rebuilt ? await rebuild(mesh, ground()) : "no rebuild";
+          expect([label, done]).toEqual([label, rebuilt ? "resolved" : "no rebuild"]);
+          await answer();
+          expect([label, mesh?.status, ready.is]).toEqual([label, "error", refused]);
+          mesh?.abort();
+          expect([label, await holds(other, 0)]).toEqual([label, [!disabled]]);
+          await other.close();
+        }
+      }
     }
   });
 
