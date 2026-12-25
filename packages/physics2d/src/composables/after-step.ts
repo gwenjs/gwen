@@ -3,14 +3,11 @@
  */
 import { createEngineLocal, type GwenEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
-import type { GwenPluginEngine } from "@gwenjs/schema";
 
 type Query = { readonly run: () => void; readonly end: () => void };
 
 /** The queries of one engine, walked by one hook handler. */
 interface Walk {
-  /** The bus of the engine itself: a hook taken in a plugin setup would leave with that plugin. */
-  readonly hooks: GwenPluginEngine["hooks"];
   readonly queries: Set<Query>;
   /** The frame of the last physics step. */
   steppedFrame: number;
@@ -18,7 +15,7 @@ interface Walk {
 }
 
 const walks = /* @__PURE__ */ createEngineLocal<Walk>(
-  ({ hooks }) => ({ hooks, queries: new Set(), steppedFrame: -1, unhook: undefined }),
+  () => ({ queries: new Set(), steppedFrame: -1, unhook: undefined }),
   (walk) => {
     for (const query of walk.queries) query.end();
   },
@@ -55,8 +52,9 @@ export function afterEachStep(
     },
   };
   walk.queries.add(query);
-  // The physics plugin hooked its step at install, so this handler runs after it.
-  walk.unhook ??= walk.hooks.hook("engine:before-update", (dt) => {
+  // The physics plugin hooked its step at install, so this handler runs after it. `useEngine()`
+  // gives the engine itself: the hook does not leave with the plugin of the first query.
+  walk.unhook ??= engine.hooks.hook("engine:before-update", (dt) => {
     if (!(dt > 0)) return;
     walk.steppedFrame = engine.frameCount;
     for (const each of walk.queries) each.run();
