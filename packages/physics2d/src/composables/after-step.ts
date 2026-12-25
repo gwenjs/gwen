@@ -17,7 +17,7 @@ interface Walk {
   unhook: (() => void) | undefined;
 }
 
-const walks = createEngineLocal<Walk>(
+const walks = /* @__PURE__ */ createEngineLocal<Walk>(
   ({ hooks }) => ({ hooks, queries: new Set(), steppedFrame: -1, unhook: undefined }),
   (walk) => {
     for (const query of walk.queries) query.end();

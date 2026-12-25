@@ -10,7 +10,7 @@ import type { RaycastOpts, UseRaycastHandle } from "../types/index";
 import { afterEachStep } from "./after-step";
 import { cast, DEFAULT_METRES, emptyResult, miss, seamOf } from "./cast-ray";
 
-const WORLD_ORIGIN: Vec2 = Object.freeze({ x: 0, y: 0 });
+const WORLD_ORIGIN: Vec2 = /* @__PURE__ */ Object.freeze({ x: 0, y: 0 });
 
 /** A ray runs in a frame hook: its error goes to the engine, and the other rays run. */
 function report(engine: GwenEngine, error: unknown) {
