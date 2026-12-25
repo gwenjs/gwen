@@ -1,6 +1,7 @@
 /**
  * @file Physics debug contract, types only. A dev build of `@gwenjs/physics2d` provides
- * {@link PhysicsDebug2D} under `physics2d:debug`. A production build provides nothing there.
+ * {@link PhysicsDebug2D} under `physics2d:debug`, one of `@gwenjs/physics3d` provides
+ * {@link PhysicsDebug3D} under `physics3d:debug`. A production build provides nothing there.
  *
  * @module
  */
@@ -40,6 +41,49 @@ export interface PhysicsDebug2D {
   colliders(): readonly DebugCollider2D[];
 }
 
+/** One collider of the 3D world, as it is at the read. */
+export interface DebugCollider3D {
+  /** In the collider frame: `hw`, `hh`, `hd` are half sizes and a capsule lies along Y. */
+  readonly shape:
+    | { readonly kind: "box"; readonly hw: number; readonly hh: number; readonly hd: number }
+    | { readonly kind: "sphere"; readonly radius: number }
+    | { readonly kind: "capsule"; readonly radius: number; readonly halfHeight: number }
+    | {
+        readonly kind: "convex";
+        /** The vertices as given, not only those of the hull. */
+        readonly points: readonly {
+          readonly x: number;
+          readonly y: number;
+          readonly z: number;
+        }[];
+      };
+  /** World position of the collider, in metres: the offset is applied and turned. */
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** World rotation, a unit quaternion. It holds the axis of a capsule along X or Z. */
+  readonly rotation: {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly w: number;
+  };
+  /** `asleep`: a dynamic body that the world put to sleep. */
+  readonly state: DebugCollider2D["state"];
+  readonly sensor: boolean;
+  readonly entityId?: EntityId;
+  /** Absent for a box of `bulkSpawnStaticBoxes`. */
+  readonly colliderId?: number;
+}
+
+/** The colliders of one 3D world. A mesh and a heightfield are not listed. */
+export interface PhysicsDebug3D {
+  /** The `debug` option of the physics config. */
+  readonly visible: boolean;
+  /** The colliders that are in the world now. The read changes nothing and wakes no body. */
+  colliders(): readonly DebugCollider3D[];
+}
+
 /**
  * The collider overlay of a running game. A dev build of `@gwenjs/renderer-core` provides it under
  * `colliderOverlay`. A production build provides nothing there.
@@ -54,4 +98,5 @@ export interface ColliderOverlayService {
 /** The keys a dev build of a physics package provides: a tool types them without that package. */
 export interface PhysicsDebugServices {
   "physics2d:debug": PhysicsDebug2D;
+  "physics3d:debug": PhysicsDebug3D;
 }

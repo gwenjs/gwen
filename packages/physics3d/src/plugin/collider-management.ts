@@ -14,6 +14,7 @@ import { resolveLayerBits } from "../config";
 import { encodeCompoundShapes } from "../helpers/compound";
 import { nextColliderIdFor } from "../composables/collider-id";
 import { addColliderWasm } from "./collider-wasm";
+import { noteBulkBox } from "./debug-shapes";
 import { resolveColliderMaterial } from "./physics3d-utils";
 import { guardOwned, ownedSlot, setBodyOwner } from "./entity-owner";
 import { nextColliderIdForEntity } from "./plugin-helpers";
@@ -313,6 +314,7 @@ export function createBulkSpawnStaticBoxes(
           angularDamping: 0,
         };
         setBodyOwner(ctx, slot, handle);
+        if (__GWEN_DEV__) noteBulkBox(handle, options.halfExtents, i);
       }
       return { entityIds: entityIds.slice(0, spawned), count: spawned };
     }

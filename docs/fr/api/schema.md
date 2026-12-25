@@ -432,6 +432,34 @@ Un build de développement de `@gwenjs/renderer-core` fournit la [superposition 
 | `visible` | Vrai tant que la superposition est affichée. Faux avant le démarrage et sans `physics2d:debug`. |
 | `toggle(visible?)` | La montre ou la cache, ou l'inverse sans argument. Avant le démarrage, fixe l'état de départ. |
 
+### Colliders 3D
+
+Un build de développement de `@gwenjs/physics3d` fournit les colliders de son monde sous `physics3d:debug`. Un build de production ne le fait pas. Rien ne les dessine : la superposition des colliseurs ne montre que la 2D.
+
+| `PhysicsDebug3D` | Sens |
+| --- | --- |
+| `visible` | L'option `debug` de la config physique. |
+| `colliders()` | Une liste de `DebugCollider3D` : les colliders présents dans le monde. La lecture ne change rien. |
+
+| `DebugCollider3D` | Sens |
+| --- | --- |
+| `shape` | Une union sur `kind`. Voir ci-dessous. |
+| `x`, `y`, `z` | Position monde du collider, en mètres. L'offset est appliqué et tourné. |
+| `rotation` | Quaternion monde `{ x, y, z, w }`. Il porte l'`axis` d'une capsule selon X ou Z. |
+| `state` | `static`, `dynamic`, `kinematic` ou `asleep` : un corps dynamique endormi. |
+| `sensor` | Vrai pour un capteur. |
+| `entityId` | L'entité du corps. |
+| `colliderId` | Absent pour une boîte de `bulkSpawnStaticBoxes`. |
+
+| `kind` | Autres membres |
+| --- | --- |
+| `box` | `hw`, `hh`, `hd` : demi-tailles. |
+| `sphere` | `radius`. |
+| `capsule` | `radius`, `halfHeight`, le long de l'axe Y local. |
+| `convex` | `points` : les sommets `{ x, y, z }` locaux tels que donnés. `addCollider` garde votre tableau : n'y écrivez pas. |
+
+Pas encore listés : un collider `mesh` et un collider `heightfield`. Non listés aussi : ce que la 2D ne liste pas.
+
 ## Migration
 
 Un plugin qui importe `@gwenjs/core` déplace ses imports vers `@gwenjs/schema` et les entrées `#gwen/<x>` : voir [Sortir un plugin du core](/fr/kit/leaving-core).

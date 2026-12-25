@@ -187,7 +187,7 @@ describe("physics3d:debug", () => {
       useSphereCollider({ radius: 1 });
     });
     const kinematic = await world.spawn(() => {
-      useKinematicBody({ initialPosition: { x: 10 } });
+      useKinematicBody({ initialPosition: { x: 10, y: 0, z: 0 } });
       useBoxCollider({ w: 1, h: 1 });
     });
     const states = () => [fixed, dynamic, kinematic].map((id) => world.of(id).map((c) => c.state));
@@ -197,7 +197,7 @@ describe("physics3d:debug", () => {
     await world.advance(180);
     for (let read = 0; read < 10; read += 1) world.listed();
     expect(states()).toEqual([["static"], ["asleep"], ["kinematic"]]);
-    world.physics.applyImpulse(dynamic, { x: 1 });
+    world.physics.applyImpulse(dynamic, { x: 1, y: 0, z: 0 });
     expect(states()).toEqual([["static"], ["dynamic"], ["kinematic"]]);
   });
 

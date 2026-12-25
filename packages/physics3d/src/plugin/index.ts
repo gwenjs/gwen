@@ -21,6 +21,7 @@ import {
 } from "../config";
 
 import type { Physics3DWasmBridge } from "./bridge";
+import { debugShapes, declareDebugShapes, noteDisabled } from "./debug-shapes";
 import { PHYSICS3D_SURFACE } from "./wasm-surface";
 import {
   clearAllBodyOwners,
@@ -374,6 +375,7 @@ function makeAdapter(
   const staged = createStagedEventBuffer();
 
   bodySeams.set(service, ctx);
+  if (__GWEN_DEV__) engine.provide("physics3d:debug", debugShapes(ctx));
 
   return {
     dim: "3d",
@@ -385,8 +387,11 @@ function makeAdapter(
       // Before the disabled-body hooks: the owners they change are changed since this step.
       clearOwnerChanges(ctx);
       if (ctx.coreBridge !== null) {
+        const disabled = ctx.coreBridge.exports.physics3d_take_disabled_slots();
+        // Noted first: a `physics3d:body-disabled` handler reads the list.
+        if (__GWEN_DEV__) noteDisabled(ctx, disabled);
         emitDisabledBodies(
-          ctx.coreBridge.exports.physics3d_take_disabled_slots(),
+          disabled,
           ctx.ownerBySlot,
           ctx._engine === null ? null : asFullEngine(ctx._engine),
           "@gwenjs/physics3d",
@@ -484,7 +489,10 @@ function makeAdapter(
  * GWEN plugin providing 3D rigid-body physics via Rapier3D integrated in the
  * core WASM. Falls back to a deterministic TypeScript simulation when the WASM
  * physics3d variant is not loaded (e.g. during tests).
+ * A dev build also provides `physics3d:debug`, the colliders of its world.
  */
-export const Physics3DPlugin = createPhysicsPlugin("@gwenjs/physics3d", "physics3d", makeAdapter, {
-  defaults: physics3dDefaults,
-});
+export const Physics3DPlugin = declareDebugShapes(
+  createPhysicsPlugin("@gwenjs/physics3d", "physics3d", makeAdapter, {
+    defaults: physics3dDefaults,
+  }),
+);

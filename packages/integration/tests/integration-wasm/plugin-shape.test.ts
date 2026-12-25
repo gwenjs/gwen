@@ -55,6 +55,7 @@ const FACTORIES: readonly {
     repoPath: "packages/physics3d/src/plugin/index.ts",
     factories: ["Physics3DPlugin"],
     builder: "createPhysicsPlugin",
+    wrapper: "declareDebugShapes",
   },
   {
     repoPath: "packages/physics3d/src/systems.ts",
