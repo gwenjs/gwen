@@ -148,3 +148,22 @@ test("click goes through", async ({ page }) => {
   await page.mouse.click(440, 240);
   expect(await page.evaluate(() => document.body.dataset["clicked"])).toBe("game 440,240");
 });
+
+test("F2 and toggle show and hide", async ({ page }) => {
+  await open(page);
+  await expect.poll(() => boxTop(page)).toEqual(["001"]);
+  await page.keyboard.press("F2");
+  await expect.poll(() => boxTop(page)).toEqual(["none"]);
+  await page.keyboard.press("F2");
+  await expect.poll(() => boxTop(page)).toEqual(["001"]);
+  const toggle = () =>
+    page.evaluate(() => globalThis.__overlay?.engine.tryInject("colliderOverlay")?.toggle());
+  await toggle();
+  await expect.poll(() => boxTop(page)).toEqual(["none"]);
+  await toggle();
+  await expect.poll(() => boxTop(page)).toEqual(["001"]);
+  await page.evaluate(() => document.body.appendChild(document.createElement("input")).focus());
+  await page.keyboard.press("F2");
+  // The key was handled when `press` returns, and a hidden overlay has no canvas at once.
+  expect(await boxTop(page)).toEqual(["001"]);
+});

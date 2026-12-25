@@ -28,6 +28,8 @@ interface Sheet {
 }
 
 const sheets = new WeakMap<HTMLCanvasElement, Sheet>();
+/** Every `clearRect`, on any canvas: each draw starts with one. */
+let clears = 0;
 
 function sheetOf(canvas: HTMLCanvasElement): Sheet {
   const sheet = sheets.get(canvas) ?? { strokes: [], texts: [] };
@@ -66,6 +68,7 @@ function recordingContext(canvas: HTMLCanvasElement): object {
     },
     fillText: (text: string) => void sheet.texts.push(text),
     clearRect() {
+      clears += 1;
       sheet.strokes = [];
       sheet.texts = [];
     },
@@ -74,9 +77,22 @@ function recordingContext(canvas: HTMLCanvasElement): object {
 }
 
 const platformContext = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext");
+const platformListen = window.addEventListener;
+const platformUnlisten = window.removeEventListener;
+/** The `keydown` listeners that are on `window` now: the platform records them. */
+const keyListeners = new Set<EventListenerOrEventListenerObject>();
 const engines = new Set<GwenEngine>();
 
 beforeEach(() => {
+  keyListeners.clear();
+  window.addEventListener = (type: string, listener: EventListenerOrEventListenerObject) => {
+    if (type === "keydown") keyListeners.add(listener);
+    platformListen.call(window, type, listener);
+  };
+  window.removeEventListener = (type: string, listener: EventListenerOrEventListenerObject) => {
+    if (type === "keydown") keyListeners.delete(listener);
+    platformUnlisten.call(window, type, listener);
+  };
   Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
     configurable: true,
     value(this: HTMLCanvasElement) {
@@ -88,6 +104,8 @@ beforeEach(() => {
 afterEach(async () => {
   for (const engine of engines) await engine.stop();
   engines.clear();
+  window.addEventListener = platformListen;
+  window.removeEventListener = platformUnlisten;
   document.body.replaceChildren();
   if (platformContext !== undefined) {
     Object.defineProperty(HTMLCanvasElement.prototype, "getContext", platformContext);
@@ -111,6 +129,13 @@ interface Options {
   debug?: boolean;
   root?: HTMLElement;
   viewports?: Record<string, ViewportRegion>;
+  /** Runs after the installs and before `engine:init`. */
+  beforeStart?: (engine: GwenEngine) => void;
+}
+
+/** What a key press of the toggle key sends, from `target`. */
+function press(init: KeyboardEventInit = {}, target: EventTarget = document.body): void {
+  target.dispatchEvent(new KeyboardEvent("keydown", { key: "F2", bubbles: true, ...init }));
 }
 
 /** A started engine with the render host, a 200x100 screen and the overlay. */
@@ -137,13 +162,20 @@ async function open(options: Options = {}) {
   }
   const load = entry["../src/debug.ts"];
   if (load !== undefined) await engine.use((await load()).ColliderOverlayPlugin());
+  options.beforeStart?.(engine);
   await engine.startExternal();
   const canvas = [...root.querySelectorAll("canvas")].at(-1);
+  const overlay = () => engine.tryInject("colliderOverlay");
+  const canvases = () => [...root.querySelectorAll("canvas")];
   return {
     engine,
     root,
     screen,
     canvas,
+    overlay,
+    canvases,
+    /** The `visible` of the service and the canvases in the root. */
+    state: () => [overlay()?.visible, canvases().length],
     reads: () => reads,
     sheet: (): Sheet => (canvas === undefined ? { strokes: [], texts: [] } : sheetOf(canvas)),
     lines: () => (canvas === undefined ? [] : sheetOf(canvas).strokes.map((one) => one.lines)),
@@ -312,5 +344,152 @@ describe("collider overlay", () => {
     await second.engine.stop();
     engines.delete(second.engine);
     expect(root.querySelectorAll("canvas")).toHaveLength(0);
+  });
+
+  it("service start value", async () => {
+    const shown = await open();
+    const hidden = await open({ visible: false });
+    expect([shown.overlay()?.visible, hidden.overlay()?.visible]).toEqual([true, false]);
+  });
+
+  it("toggle shows and hides", async () => {
+    const world = await open({ visible: false });
+    world.look();
+    await world.frames();
+    world.overlay()?.toggle();
+    // The next frame draws.
+    await world.engine.advance(1 / 60);
+    const [first] = world.canvases();
+    expect([world.state(), first && sheetOf(first).strokes.length]).toEqual([[true, 1], 1]);
+
+    world.overlay()?.toggle(true);
+    world.overlay()?.toggle(true);
+    expect(world.canvases()).toEqual([first]);
+    expect(world.state()).toEqual([true, 1]);
+    const states = [false, false, undefined, undefined].map((wanted) => {
+      world.overlay()?.toggle(wanted);
+      return world.state();
+    });
+    expect(states).toEqual([
+      [false, 0],
+      [false, 0],
+      [true, 1],
+      [false, 0],
+    ]);
+  });
+
+  it("hidden leaves nothing", async () => {
+    const world = await open();
+    world.look();
+    await world.frames();
+    world.overlay()?.toggle(false);
+    // No frame ran: the canvas and its pixels are already off the page.
+    expect([world.canvas?.isConnected, world.canvases()]).toEqual([false, []]);
+    const before = [world.reads(), clears];
+    await world.frames();
+    expect([world.reads(), clears]).toEqual(before);
+  });
+
+  it("toggle before start", async () => {
+    const early: (boolean | undefined)[] = [];
+    const shown = await open({
+      visible: false,
+      beforeStart(engine) {
+        const overlay = engine.tryInject("colliderOverlay");
+        overlay?.toggle();
+        early.push(overlay?.visible);
+      },
+    });
+    const hidden = await open({
+      beforeStart: (engine) => engine.tryInject("colliderOverlay")?.toggle(false),
+    });
+    expect(early).toEqual([false]);
+    expect([shown.state(), hidden.state()]).toEqual([
+      [true, 1],
+      [false, 0],
+    ]);
+  });
+
+  it("F2 toggles", async () => {
+    const world = await open();
+    press();
+    const first = world.state();
+    press();
+    expect([first, world.state()]).toEqual([
+      [false, 0],
+      [true, 1],
+    ]);
+  });
+
+  it("F2 ignored", async () => {
+    const world = await open();
+    const editable = document.createElement("div");
+    editable.setAttribute("contenteditable", "true");
+    const inside = editable.appendChild(document.createElement("span"));
+    const input = document.createElement("input");
+    const area = document.createElement("textarea");
+    document.body.append(input, area, editable);
+    const modifiers = ["repeat", "ctrlKey", "altKey", "metaKey", "shiftKey"];
+    const seen: (boolean | undefined)[] = [];
+    for (const modifier of modifiers) {
+      press({ [modifier]: true });
+      seen.push(world.overlay()?.visible);
+    }
+    for (const field of [input, area, editable, inside]) {
+      press({}, field);
+      seen.push(world.overlay()?.visible);
+    }
+    expect(seen).toEqual(Array.from({ length: 9 }, () => true));
+    // The control: the same key, alone, does toggle.
+    press();
+    expect(world.state()).toEqual([false, 0]);
+  });
+
+  it("without debug the service stays off", async () => {
+    const without = await open({
+      debug: false,
+      beforeStart: (engine) => engine.tryInject("colliderOverlay")?.toggle(true),
+    });
+    without.overlay()?.toggle();
+    without.overlay()?.toggle(true);
+    expect([without.state(), keyListeners.size]).toEqual([[false, 0], 0]);
+    await open();
+    expect(keyListeners.size).toBe(1);
+  });
+
+  it("stop and unuse remove the key", async () => {
+    const first = await open();
+    const second = await open();
+    expect(keyListeners.size).toBe(2);
+    const unused = first.overlay();
+    await first.engine.unuse("gwen:collider-overlay");
+    expect(keyListeners.size).toBe(1);
+    unused?.toggle(true);
+    expect([unused?.visible, first.canvases()]).toEqual([false, []]);
+
+    const stopped = second.overlay();
+    await second.engine.stop();
+    engines.delete(second.engine);
+    expect(keyListeners.size).toBe(0);
+    stopped?.toggle(true);
+    expect([stopped?.visible, second.canvases()]).toEqual([false, []]);
+  });
+
+  it("F2 on two engines", async () => {
+    const first = await open();
+    const second = await open();
+    press();
+    const both = [first.state(), second.state()];
+    first.overlay()?.toggle();
+    expect([both, [first.state(), second.state()]]).toEqual([
+      [
+        [false, 0],
+        [false, 0],
+      ],
+      [
+        [true, 1],
+        [false, 0],
+      ],
+    ]);
   });
 });

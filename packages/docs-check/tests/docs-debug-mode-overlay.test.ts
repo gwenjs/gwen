@@ -23,7 +23,43 @@ const PAGES = [
   },
 ];
 
+const TOGGLE = 'engine.tryInject("colliderOverlay")?.toggle()';
+
+/** The part of a page from the heading `title` to the next heading of the same level. */
+function section(file: string, title: string): string {
+  const [, rest = ""] = read(file).split(`\n## ${title}\n`);
+  const [body = ""] = rest.split("\n## ");
+  return body;
+}
+
+const TOGGLE_SECTIONS = [
+  { file: "docs/advanced/debug-mode.md", title: "Collider overlay", says: ["F2", TOGGLE] },
+  {
+    file: "docs/fr/advanced/debug-mode.md",
+    title: "Superposition des colliseurs",
+    says: ["F2", TOGGLE],
+  },
+  {
+    file: "docs/api/schema.md",
+    title: "Physics debug contract",
+    says: ["`colliderOverlay`", "`visible`", "`toggle(visible?)`"],
+  },
+  {
+    file: "docs/fr/api/schema.md",
+    title: "Contrat de debug physique",
+    says: ["`colliderOverlay`", "`visible`", "`toggle(visible?)`"],
+  },
+];
+
 describe("debug mode pages", () => {
+  it("pages say how to toggle the overlay", () => {
+    for (const { file, title, says } of TOGGLE_SECTIONS) {
+      const text = section(file, title);
+      const missing = says.filter((term) => !text.includes(term));
+      expect({ file, missing }).toEqual({ file, missing: [] });
+    }
+  });
+
   it("pages describe the overlay", () => {
     for (const { file, says, more, gone } of PAGES) {
       const text = read(file);

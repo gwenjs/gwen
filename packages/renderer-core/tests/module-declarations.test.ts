@@ -63,6 +63,17 @@ describe("@gwenjs/renderer-core module declarations", () => {
     expect(loaded.default.meta.configKey).toBeUndefined();
   });
 
+  it("overlay provides colliderOverlay", async () => {
+    const loaded = await import("@gwenjs/renderer-core/module");
+    const declared: PluginDeclaration[] = [];
+    await loaded.default.setup({}, declarationKit(declared));
+    const overlay = declared.find((entry) => entry.name === "gwen:collider-overlay");
+    expect([overlay?.provides, ColliderOverlayPlugin().provides]).toEqual([
+      ["colliderOverlay"],
+      ["colliderOverlay"],
+    ]);
+  });
+
   it("declares the overlay devOnly", async () => {
     const loaded = await import("@gwenjs/renderer-core/module");
     const declared: PluginDeclaration[] = [];
