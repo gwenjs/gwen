@@ -11,6 +11,7 @@ import {
   box,
   disposeActorWorlds,
   openActorWorld,
+  thrown,
   useBody,
   useRecord,
   useShape,
@@ -141,6 +142,16 @@ describe("the rules of a 3D actor body", () => {
       [true, 0],
       [true, 0],
     ]);
+
+    // A factory that catches the late add finds no body left behind.
+    let left = -1;
+    await fails(() => {
+      useShape(box());
+      useShape(bad);
+      thrown(() => useRecord().build());
+      left = world.physics.getBodyCount();
+    });
+    expect(left).toBe(0);
 
     // Two engines stay apart: the same actor, one of them changed.
     const one = await openActorWorld();
