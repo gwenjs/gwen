@@ -65,6 +65,12 @@ const ROTATION = { x: 0, y: 0, z: 0, w: 1 };
 const VECTOR = { x: 0.01, y: 0.01, z: 0.01 };
 /** A partial vector: the service reads the current velocity for the missing axes. */
 const PARTIAL = { x: 0.01 };
+/**
+ * Vectors with one and two axes. A call that sees several shapes is where V8 boxes a number for
+ * each axis it reads on a vector that lacks it.
+ */
+const ONE_AXIS = { x: 0.01 };
+const TWO_AXES = { y: 0.01, z: 0.01 };
 
 interface Context {
   readonly physics: Physics3DAPI;
@@ -123,6 +129,26 @@ const COMMANDS: readonly Row[] = [
     name: "setAngularVelocity",
     limit: MAX_BYTES_PER_COMMAND,
     call: (c) => c.physics.setAngularVelocity(c.dynamic, VECTOR),
+  },
+  {
+    name: "setLinearVelocity with one axis",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.setLinearVelocity(c.dynamic, ONE_AXIS),
+  },
+  {
+    name: "setLinearVelocity with two axes",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.setLinearVelocity(c.dynamic, TWO_AXES),
+  },
+  {
+    name: "setAngularVelocity with one axis",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.setAngularVelocity(c.dynamic, ONE_AXIS),
+  },
+  {
+    name: "setAngularVelocity with two axes",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.setAngularVelocity(c.dynamic, TWO_AXES),
   },
   {
     name: "addForce",
