@@ -132,20 +132,25 @@ impl PhysicsWorld {
                     if distance > max_dist {
                         return None;
                     }
+                    let collider = self.collider_set.get(handle)?;
                     let impact = if distance == 0.0 {
                         start
                     } else {
-                        (distance, hit.normal1, hit.witness1)
+                        // Parry's ball on ball normal is off unit length far away, so is its point.
+                        let normal = hit.normal1.normalize_or(-direction);
+                        let ball = collider.shape().as_ball();
+                        let on_ball =
+                            ball.map(|ball| collider.translation() + normal * ball.radius);
+                        (distance, normal, on_ball.unwrap_or(hit.witness1))
                     };
-                    (self.collider_set.get(handle)?, impact)
+                    (collider, impact)
                 }
             };
             Some(hit_words(collider, distance, normal, point))
         }))
     }
 
-    /// Writes the entities a shape overlaps or touches: their number in word 0, then their slots.
-    /// A refused value writes nothing.
+    /// Writes into `words` the number of entities a shape overlaps or touches, then their slots.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub(crate) fn overlap_shape(
         &self,
