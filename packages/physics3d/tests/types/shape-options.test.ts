@@ -114,3 +114,34 @@ const meshes: typeof calls = [
 describe("3D mesh options", () => {
   it("mesh options", () => check(meshImports, meshes), 60_000);
 });
+
+const fieldImports = [
+  'import { useHeightfieldCollider } from "../../src/index.js";',
+  'import type { BodyCollider } from "@gwenjs/physics-core";',
+  "declare const heights: Float32Array;",
+];
+
+const grid = "heights, rows: 2, cols: 2";
+const fields: typeof calls = [
+  [
+    `const field = useHeightfieldCollider({ ${grid}, friction: 1, restitution: 1, material: "ice", layer: 1, mask: 1 });`,
+    [],
+  ],
+  ["const handle: BodyCollider = field;", []],
+  ["field.update(heights);", []],
+  ...[
+    "isSensor: true",
+    "sensor: true",
+    "oneWay: true",
+    "offsetX: 1",
+    "offsetY: 1",
+    "offsetZ: 1",
+  ].map((option): [string, number[]] => [
+    `useHeightfieldCollider({ ${grid}, ${option} });`,
+    [2353],
+  ]),
+];
+
+describe("3D heightfield options", () => {
+  it("heightfield options", () => check(fieldImports, fields), 60_000);
+});

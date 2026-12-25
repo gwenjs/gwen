@@ -198,3 +198,66 @@ describe("3D pages of the mesh", () => {
     expect(wrong).toEqual([]);
   });
 });
+
+/** The heightfield goes on the actor body too: the last shape of the 3D table. */
+const FIELD = {
+  en: [
+    "A heightfield does the same.",
+    "The `colliderId` of a shape is its index in the actor.",
+    "`useHeightfieldCollider` returns a `HeightfieldColliderHandle3D`: a `BodyCollider` with `update()`",
+    "the heightfield included",
+  ],
+  fr: [
+    "Un heightfield fait de même.",
+    "Le `colliderId` d'une forme est son index dans l'acteur.",
+    "`useHeightfieldCollider` renvoie un `HeightfieldColliderHandle3D` : un `BodyCollider` avec `update()`",
+    "heightfield compris",
+  ],
+};
+
+const FIELD_STALE = [
+  "body first",
+  "le corps d'abord",
+  "65536",
+  "but the heightfield",
+  "sauf le heightfield",
+  "heightfield collider returns a `ColliderHandle3D`",
+  "collider heightfield renvoie un `ColliderHandle3D`",
+  "mesh, convex and compound",
+  "du mesh, du convex et du compound",
+  "No effect on the other shapes",
+  "Aucune action sur les autres formes",
+];
+
+/** One example holds several shapes, the heightfield among them, and no body composable. */
+const loneExample = (page: string) =>
+  [...page.matchAll(/^```ts.*\n([\s\S]*?)^```$/gm)].some(
+    ([, code = ""]) =>
+      code.includes("useHeightfieldCollider(") &&
+      code.includes("useBoxCollider(") &&
+      !/use(Static|Dynamic|Kinematic)Body/.test(code),
+  );
+
+describe("3D pages of the heightfield", () => {
+  it("heightfield pages", () => {
+    const wrong = PAGES.flatMap(({ file, lang }) => {
+      const page = read(file);
+      const missing = FIELD[lang].filter((words) => !page.includes(words));
+      if (!loneExample(page)) missing.push("an example of several shapes with no body composable");
+      const found = FIELD_STALE.filter((words) => page.includes(words));
+      return [...missing.map((w) => `${file} lacks ${w}`), ...found.map((w) => `${file}: ${w}`)];
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  it("invalid collider page", () => {
+    const sections = ["docs/api/errors.md", "docs/fr/api/errors.md"].map(
+      (file) =>
+        read(file).split("{#physics3d-invalid-collider}")[1]?.split("###")[0]?.trim() ?? "",
+    );
+    expect(sections).toEqual([
+      "Cause. A collider size, radius, material number, shape kind, or skin width was refused. Fix. Pass a finite accepted value.",
+      "Cause. Une taille, un rayon, un nombre de matériau, un genre de forme ou une largeur de peau a été refusé. Fix. Passez une valeur finie acceptée.",
+    ]);
+  });
+});
