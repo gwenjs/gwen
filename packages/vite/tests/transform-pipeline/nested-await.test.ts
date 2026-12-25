@@ -104,19 +104,18 @@ async function written(source: string): Promise<string | null> {
   return result?.code ?? null;
 }
 
-/** What one module reads while it runs. A failed build is all it reads. */
+/** What one module reads while it runs. A build or a load that fails is all it reads. */
 async function run(source: string): Promise<string[]> {
-  let code: string;
+  let game: unknown;
   try {
-    code = (await written(source)) ?? source;
+    const dir = mkdtempSync(join(testsRoot, "async-context-runtime-"));
+    dirs.push(dir);
+    const file = join(dir, "game.ts");
+    writeFileSync(file, (await written(source)) ?? source);
+    game = await import(pathToFileURL(file).href);
   } catch (error) {
     return [`build: ${String(error)}`];
   }
-  const dir = mkdtempSync(join(testsRoot, "async-context-runtime-"));
-  dirs.push(dir);
-  const file = join(dir, "game.ts");
-  writeFileSync(file, code);
-  const game: unknown = await import(pathToFileURL(file).href);
   if (!isGame(game)) throw new Error("runtime module is not the game");
 
   _engineSlot.unset();
