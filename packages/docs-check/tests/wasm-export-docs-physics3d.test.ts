@@ -89,7 +89,7 @@ describe("physics3d wasm export docs", () => {
     const expected = lockEngineNames("physics3d").filter(
       (name) => !lockEngineNames("light").includes(name),
     );
-    expect(expected, "the locks name 78 physics3d exports").toHaveLength(78);
+    expect(expected, "the locks name 79 physics3d exports").toHaveLength(79);
     const docs = rustDocs(bindingTexts());
     expect(docs, "the bindings hold a closed block").toBeDefined();
     const found = [...(docs?.keys() ?? [])];

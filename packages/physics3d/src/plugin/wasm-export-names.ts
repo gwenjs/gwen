@@ -41,6 +41,7 @@ export const PHYSICS3D_WASM_EXPORTS = [
   "physics3d_set_collider_groups",
   "physics3d_set_collider_enabled",
   "physics3d_set_collider_sensor",
+  "physics3d_set_collider_shape",
   "physics3d_add_mesh_collider",
   "physics3d_rebuild_mesh_collider",
   "physics3d_load_bvh_collider",

@@ -435,7 +435,7 @@ fn an_overflow_keeps_the_count_at_1024() -> Result<(), Physics3DError> {
     for slot in 0..46 {
         engine.physics3d_add_body(slot, 0.0, 0.0, 0.0, 1, 1.0, 0.0, 0.0)?;
         engine.physics3d_add_box_collider(
-            slot, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, true, 0.5, 0.0, ALL_BITS, ALL_BITS, 0,
+            slot, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, true, 0.5, 0.0, ALL_BITS, ALL_BITS, 0, None,
         )?;
     }
     engine.physics3d_step(1.0 / 60.0)?;
@@ -477,7 +477,7 @@ fn queries_return_the_miss_array_and_hit_arrays() -> Result<(), Physics3DError> 
     assert_eq!(miss, vec![0.0]);
     add(&mut engine, 1, 0.0, 0)?;
     let attached = engine.physics3d_add_box_collider(
-        1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL_BITS, ALL_BITS, 1,
+        1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL_BITS, ALL_BITS, 1, None,
     )?;
     assert_eq!(u8::from(attached), 1);
     engine.physics3d_step(0.016)?;

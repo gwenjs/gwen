@@ -50,6 +50,7 @@ export const fullBridge = {
   physics3d_set_collider_groups: none,
   physics3d_set_collider_enabled: none,
   physics3d_set_collider_sensor: none,
+  physics3d_set_collider_shape: none,
   physics3d_add_mesh_collider: yes,
   physics3d_rebuild_mesh_collider: yes,
   physics3d_load_bvh_collider: yes,

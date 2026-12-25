@@ -53,6 +53,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF, // layer_bits, mask_bits
                 1,           // collider_id
+                None,
             ),
             Ok(true)
         );
@@ -78,6 +79,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF,
                 1,
+                None,
             ),
             Err(Physics3DError::BodyNotFound { slot: 99 })
         );
@@ -102,6 +104,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF,
                 1,
+                None,
             ),
             Err(Physics3DError::WorldNotInitialized)
         );
@@ -123,6 +126,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF,
                 2, // collider_id
+                None,
             ),
             Ok(true)
         );
@@ -145,6 +149,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF,
                 2,
+                None,
             ),
             Err(Physics3DError::BodyNotFound { slot: 5 })
         );
@@ -167,6 +172,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF,
                 3, // collider_id
+                None,
             ),
             Ok(true)
         );
@@ -190,6 +196,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF,
                 3,
+                None,
             ),
             Err(Physics3DError::BodyNotFound { slot: 7 })
         );
@@ -213,6 +220,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF,
                 10,
+                None,
             ),
             Ok(true)
         );
@@ -268,6 +276,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF,
                 1,
+                None,
             ),
             Ok(true)
         );
@@ -284,6 +293,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF,
                 2,
+                None,
             ),
             Ok(true)
         );
@@ -301,6 +311,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF,
                 3,
+                None,
             ),
             Ok(true)
         );
@@ -523,6 +534,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF,
                 1,
+                None,
             ),
             Ok(true)
         );
@@ -541,6 +553,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 0xFFFF_FFFF,
                 2,
+                None,
             ),
             Ok(true)
         );

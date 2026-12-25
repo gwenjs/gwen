@@ -78,6 +78,7 @@ export interface Physics3DWasmBridge {
    * * `layer_bits`      — Collision layer membership bitmask.
    * * `mask_bits`       — Collision filter bitmask (which layers this collider hits).
    * * `collider_id`     — Stable application-defined ID stored in collision events.
+   * * `one_way`         — Not `0`: bodies cross the collider from below, along its local +Y.
    *
    * # Errors
    * Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -100,6 +101,7 @@ export interface Physics3DWasmBridge {
     layer_bits: number,
     mask_bits: number,
     collider_id: number,
+    one_way?: number | null,
   ): boolean;
   /**
    * Attach a Y-axis capsule collider to a 3D body.
@@ -118,6 +120,7 @@ export interface Physics3DWasmBridge {
    * * `layer_bits`      — Collision layer membership bitmask.
    * * `mask_bits`       — Collision filter bitmask.
    * * `collider_id`     — Stable application-defined ID stored in collision events.
+   * * `one_way`         — Not `0`: bodies cross the collider from below, along its local +Y.
    *
    * # Errors
    * Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -139,6 +142,7 @@ export interface Physics3DWasmBridge {
     layer_bits: number,
     mask_bits: number,
     collider_id: number,
+    one_way?: number | null,
   ): boolean;
   /**
    * Registers a kinematic character controller for the body at `entity_index`.
@@ -467,6 +471,7 @@ export interface Physics3DWasmBridge {
    * * `layer_bits`      — Collision layer membership bitmask.
    * * `mask_bits`       — Collision filter bitmask.
    * * `collider_id`     — Stable application-defined ID stored in collision events.
+   * * `one_way`         — Not `0`: bodies cross the collider from below, along its local +Y.
    *
    * # Errors
    * Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -487,6 +492,7 @@ export interface Physics3DWasmBridge {
     layer_bits: number,
     mask_bits: number,
     collider_id: number,
+    one_way?: number | null,
   ): boolean;
   /**
    * Attach two bodies with a spring joint.
@@ -1323,6 +1329,25 @@ export interface Physics3DWasmBridge {
     entity_index: number,
     collider_id: number,
     is_sensor: boolean,
+  ): void;
+  /**
+   * Give collider `collider_id` of the body of `entity_index` a new shape: `kind` 0 is a box
+   * of half extents `a`, `b`, `c`, 1 a ball of radius `a`, 2 a capsule along Y of radius `a`
+   * and half height `b`. The rest of the collider stays. The mass follows at the next step,
+   * unless the body was built with its own.
+   *
+   * # Errors
+   * [`Physics3DError::WorldNotInitialized`], then `INVALID_COLLIDER` for an unknown kind or a
+   * size the kind reads that is not finite, negative or above `MAX_COLLIDER_MAGNITUDE`, then
+   * [`Physics3DError::ColliderNotFound`]. The world is unchanged on error.
+   */
+  physics3d_set_collider_shape(
+    entity_index: number,
+    collider_id: number,
+    kind: number,
+    a: number,
+    b: number,
+    c: number,
   ): void;
   /**
    * Enable or disable collision event coalescing for the 3D world.

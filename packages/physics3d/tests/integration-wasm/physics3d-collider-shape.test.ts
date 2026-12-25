@@ -68,6 +68,13 @@ describe("physics3d collider shape setter through the real WASM", () => {
     for (const mesh of [false, true]) {
       for (const asleep of [false, true]) {
         const scene = await openRest({ target: "body", asleep, mesh });
+        // Off the edge the two triangles share: Rapier gives no contact to a capsule across it.
+        const [x, z] = mesh ? [5, 1] : [0, 0];
+        if (mesh) {
+          scene.wasm.physics3d_set_body_state(scene.body, x, 0.5, z, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0);
+          scene.step(asleep ? 240 : 30);
+        }
+        expect(scene.asleep()).toBe(asleep);
         // Kind, sizes, height at rest, then half widths along x and z at that height.
         for (const [kind, a, b, c, rest, wide, deep] of [
           [BALL, 0.3, 0, 0, 0.3, 0.3, 0.3],
@@ -79,8 +86,8 @@ describe("physics3d collider shape setter through the real WASM", () => {
           scene.wasm.physics3d_set_collider_shape(scene.body, 0, kind, a, b, c);
           scene.step(120);
           expect(scene.y()).toBeCloseTo(rest, 2);
-          expect(ray(scene.wasm, [-5, rest, 0], [1, 0, 0])).toBeCloseTo(5 - wide, 1);
-          expect(ray(scene.wasm, [0, rest, -5], [0, 0, 1])).toBeCloseTo(5 - deep, 1);
+          expect(ray(scene.wasm, [x - 5, rest, z], [1, 0, 0])).toBeCloseTo(5 - wide, 1);
+          expect(ray(scene.wasm, [x, rest, z - 5], [0, 0, 1])).toBeCloseTo(5 - deep, 1);
         }
       }
     }

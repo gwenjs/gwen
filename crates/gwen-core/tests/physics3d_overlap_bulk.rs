@@ -28,7 +28,7 @@ fn engine_with_box() -> Result<Engine, Physics3DError> {
     e.physics3d_init(0.0, 0.0, 0.0, 8);
     e.physics3d_add_body(4, 0.0, 0.0, 0.0, 1, 1.0, 0.0, 0.0)?;
     e.physics3d_add_box_collider(
-        4, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1,
+        4, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
     )?;
     e.physics3d_step(1.0 / 60.0)?;
     Ok(e)

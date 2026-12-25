@@ -50,6 +50,7 @@ mod bodies;
 mod build;
 mod character;
 mod collider_setters;
+mod collider_shape;
 mod colliders;
 mod forces;
 mod joints;
@@ -258,6 +259,8 @@ pub struct PhysicsWorld3D {
     pending_poses: FxHashSet<u32>,
     /// Dynamic poses filled by [`Self::take_filled_dynamic_poses`] and restored after the step.
     dynamic_pose_scratch: Vec<(u32, [f32; 7])>,
+    /// A collider changed shape: the next step drops every contact point before it computes them.
+    stale_contacts: bool,
 }
 
 // ─── Shape type constants for the compound batch buffer ─────────────────────
@@ -340,6 +343,7 @@ impl PhysicsWorld3D {
             dormant_slots: FxHashSet::default(),
             pending_poses: FxHashSet::default(),
             dynamic_pose_scratch: Vec::new(),
+            stale_contacts: false,
         };
         // Apply the default quality preset so solver parameters are consistent.
         world.apply_quality_config(solver_config(QualityPreset::Medium));

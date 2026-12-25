@@ -52,6 +52,7 @@ fn add_box(
         ALL,
         ALL,
         slot + 1,
+        None,
     )?;
     Ok(())
 }
