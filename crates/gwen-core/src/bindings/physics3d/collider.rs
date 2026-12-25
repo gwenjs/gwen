@@ -17,6 +17,7 @@ impl Engine {
     /// * `layer_bits`      — Collision layer membership bitmask.
     /// * `mask_bits`       — Collision filter bitmask (which layers this collider hits).
     /// * `collider_id`     — Stable application-defined ID stored in collision events.
+    /// * `one_way`         — Not `0`: bodies cross the collider from below, along its local +Y.
     ///
     /// # Errors
     /// Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -40,6 +41,7 @@ impl Engine {
         layer_bits: u32,
         mask_bits: u32,
         collider_id: u32,
+        one_way: Option<u32>,
     ) -> Result<bool, Physics3DError> {
         let world = self.world3d_mut()?;
         world.add_box_collider(
@@ -57,6 +59,7 @@ impl Engine {
             mask_bits,
             collider_id,
         )?;
+        world.set_one_way(entity_index, collider_id, one_way)?;
         Ok(true)
     }
 
@@ -72,6 +75,7 @@ impl Engine {
     /// * `layer_bits`      — Collision layer membership bitmask.
     /// * `mask_bits`       — Collision filter bitmask.
     /// * `collider_id`     — Stable application-defined ID stored in collision events.
+    /// * `one_way`         — Not `0`: bodies cross the collider from below, along its local +Y.
     ///
     /// # Errors
     /// Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -93,6 +97,7 @@ impl Engine {
         layer_bits: u32,
         mask_bits: u32,
         collider_id: u32,
+        one_way: Option<u32>,
     ) -> Result<bool, Physics3DError> {
         let world = self.world3d_mut()?;
         world.add_sphere_collider(
@@ -108,6 +113,7 @@ impl Engine {
             mask_bits,
             collider_id,
         )?;
+        world.set_one_way(entity_index, collider_id, one_way)?;
         Ok(true)
     }
 
@@ -127,6 +133,7 @@ impl Engine {
     /// * `layer_bits`      — Collision layer membership bitmask.
     /// * `mask_bits`       — Collision filter bitmask.
     /// * `collider_id`     — Stable application-defined ID stored in collision events.
+    /// * `one_way`         — Not `0`: bodies cross the collider from below, along its local +Y.
     ///
     /// # Errors
     /// Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -149,6 +156,7 @@ impl Engine {
         layer_bits: u32,
         mask_bits: u32,
         collider_id: u32,
+        one_way: Option<u32>,
     ) -> Result<bool, Physics3DError> {
         let world = self.world3d_mut()?;
         world.add_capsule_collider(
@@ -165,6 +173,7 @@ impl Engine {
             mask_bits,
             collider_id,
         )?;
+        world.set_one_way(entity_index, collider_id, one_way)?;
         Ok(true)
     }
 
@@ -583,6 +592,28 @@ impl Engine {
     ) -> Result<(), Physics3DError> {
         let world = self.world3d_mut()?;
         world.set_collider_sensor(entity_index, collider_id, is_sensor)
+    }
+
+    /// Give collider `collider_id` of the body of `entity_index` a new shape: `kind` 0 is a box
+    /// of half extents `a`, `b`, `c`, 1 a ball of radius `a`, 2 a capsule along Y of radius `a`
+    /// and half height `b`. The rest of the collider stays. The mass follows at the next step,
+    /// unless the body was built with its own.
+    ///
+    /// # Errors
+    /// [`Physics3DError::WorldNotInitialized`], then `INVALID_COLLIDER` for an unknown kind or a
+    /// size the kind reads that is not finite, negative or above `MAX_COLLIDER_MAGNITUDE`, then
+    /// [`Physics3DError::ColliderNotFound`]. The world is unchanged on error.
+    pub fn physics3d_set_collider_shape(
+        &mut self,
+        entity_index: u32,
+        collider_id: u32,
+        kind: u32,
+        a: f32,
+        b: f32,
+        c: f32,
+    ) -> Result<(), Physics3DError> {
+        let world = self.world3d_mut()?;
+        world.set_collider_shape(entity_index, collider_id, kind, a, b, c)
     }
 
     /// Bulk-spawn N static box bodies in one call.

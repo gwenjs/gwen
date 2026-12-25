@@ -1,6 +1,32 @@
 use super::validate::check_collider_density;
 use super::*;
 
+/// The shape of one kind of the build record: `0` a box of half extents `a`, `b`, `c`, `1` a
+/// ball of radius `a`, `2` a capsule along Y of radius `a` and half height `b`. Only the sizes
+/// the kind reads are checked.
+pub(super) fn primitive_shape(
+    kind: u32,
+    [a, b, c]: [f32; 3],
+) -> Result<SharedShape, Physics3DError> {
+    let read = match kind {
+        0 => 3,
+        1 => 1,
+        2 => 2,
+        _ => {
+            let reason = InvalidColliderReason::UnknownShapeKind;
+            return Err(Physics3DError::InvalidCollider { reason });
+        }
+    };
+    for &size in &[a, b, c][..read] {
+        check_collider_size(size)?;
+    }
+    Ok(match kind {
+        0 => SharedShape::cuboid(a, b, c),
+        1 => SharedShape::ball(a),
+        _ => SharedShape::capsule_y(b, a),
+    })
+}
+
 /// Build a heightfield collider after validating the grid, the heights and the scale.
 ///
 /// `rows * cols` is computed with `checked_mul` on `u32`, so an overflow is refused on wasm32

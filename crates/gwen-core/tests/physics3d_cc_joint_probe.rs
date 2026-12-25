@@ -65,20 +65,22 @@ fn world() -> Option<Engine> {
     e.physics3d_init(0.0, -9.81, 0.0, 16);
     let _ = e.physics3d_add_body(0, 0.0, -0.5, 0.0, 0, 1.0, 0.0, 0.0);
     let _ = e.physics3d_add_box_collider(
-        0, 20.0, 0.5, 20.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1,
+        0, 20.0, 0.5, 20.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
     );
     let _ = e.physics3d_add_body(1, 0.0, 0.6, 0.0, 2, 1.0, 0.0, 0.0);
     let _ = e.physics3d_add_box_collider(
-        1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2,
+        1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2, None,
     );
     let _ = e.physics3d_add_body(2, 1.2, 0.6, 0.0, 1, 1.0, 0.0, 0.0);
     let _ = e.physics3d_add_box_collider(
-        2, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 3,
+        2, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 3, None,
     );
     let _ = e.physics3d_add_body(3, 4.0, 3.0, 0.0, 1, 1.0, 0.0, 0.0);
-    let _ = e.physics3d_add_sphere_collider(3, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 4);
+    let _ =
+        e.physics3d_add_sphere_collider(3, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 4, None);
     let _ = e.physics3d_add_body(4, 5.0, 3.0, 0.0, 1, 1.0, 0.0, 0.0);
-    let _ = e.physics3d_add_sphere_collider(4, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 5);
+    let _ =
+        e.physics3d_add_sphere_collider(4, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 5, None);
     let _ = e.physics3d_add_body(5, 8.0, 3.0, 0.0, 0, 1.0, 0.0, 0.0);
     let _ = e.physics3d_step(0.016);
     Some(e)

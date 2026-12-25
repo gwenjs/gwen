@@ -93,9 +93,28 @@ impl PhysicsWorld3D {
         Ok(())
     }
 
+    /// Lets bodies cross collider `collider_id` of `slot` from below, along its local +Y, when
+    /// `one_way` is given and is not `0`. A new collider under the same pair starts solid.
+    ///
+    /// # Errors
+    /// [`Physics3DError::ColliderNotFound`].
+    pub(crate) fn set_one_way(
+        &mut self,
+        slot: u32,
+        collider_id: u32,
+        one_way: Option<u32>,
+    ) -> Result<(), Physics3DError> {
+        if one_way.unwrap_or(0) != 0 {
+            let hooks = ActiveHooks::MODIFY_SOLVER_CONTACTS;
+            self.collider_mut(slot, collider_id)?
+                .set_active_hooks(hooks);
+        }
+        Ok(())
+    }
+
     /// # Errors
     /// [`Physics3DError::ColliderNotFound`] when no collider is registered under the pair.
-    fn collider_mut(
+    pub(super) fn collider_mut(
         &mut self,
         slot: u32,
         collider_id: u32,

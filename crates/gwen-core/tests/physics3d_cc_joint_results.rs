@@ -30,16 +30,16 @@ fn scene() -> Result<Engine, Physics3DError> {
     e.physics3d_init(0.0, -9.81, 0.0, 16);
     e.physics3d_add_body(0, 0.0, -0.5, 0.0, 0, 1.0, 0.0, 0.0)?;
     e.physics3d_add_box_collider(
-        0, 20.0, 0.5, 20.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1,
+        0, 20.0, 0.5, 20.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
     )?;
     e.physics3d_add_body(1, 0.0, 3.0, 0.0, 2, 1.0, 0.0, 0.0)?;
     e.physics3d_add_box_collider(
-        1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2,
+        1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2, None,
     )?;
     e.physics3d_add_body(2, 6.0, 3.0, 0.0, 1, 1.0, 0.0, 0.0)?;
-    e.physics3d_add_sphere_collider(2, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 3)?;
+    e.physics3d_add_sphere_collider(2, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 3, None)?;
     e.physics3d_add_body(3, 7.0, 3.0, 0.0, 1, 1.0, 0.0, 0.0)?;
-    e.physics3d_add_sphere_collider(3, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 4)?;
+    e.physics3d_add_sphere_collider(3, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 4, None)?;
     e.physics3d_add_body(4, -6.0, 3.0, 0.0, 2, 1.0, 0.0, 0.0)?;
     Ok(e)
 }

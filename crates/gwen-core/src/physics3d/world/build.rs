@@ -1,5 +1,6 @@
 //! Reads the records of a build buffer (`body_record`): every check, then one body at a time.
 
+use super::shapes::primitive_shape;
 use super::validate::{check_collider_density, check_rotation};
 use super::*;
 use crate::physics3d::body_record::*;
@@ -116,7 +117,7 @@ impl PhysicsWorld3D {
 }
 
 /// The reason of a collider check, as the reason of a record.
-fn value_reject(checked: Result<(), Physics3DError>) -> Result<(), Reject> {
+fn value_reject<T>(checked: Result<T, Physics3DError>) -> Result<T, Reject> {
     checked.map_err(|error| match error {
         Physics3DError::InvalidCollider { reason } => Reject::Value(reason),
         // The collider checks raise no other error; one would still refuse the record.
@@ -156,23 +157,14 @@ fn check_body_values(head: &[u32; BODY_WORDS]) -> Result<(), Reject> {
 }
 
 /// The shape and the params of one collider record. A ball reads one size, a capsule two, a box
-/// three; the one-way bit is not read.
+/// three.
 fn record_collider(
     part: &[u32; COLLIDER_WORDS],
     collider_id: u32,
 ) -> Result<(ColliderBuilder, ColliderParams), Reject> {
     let float = |word: usize| f32::from_bits(part[word]);
-    let kind = part[COLLIDER_KIND];
-    let read = match kind {
-        0 => 3,
-        1 => 1,
-        2 => 2,
-        _ => return Err(Reject::Value(InvalidColliderReason::UnknownShapeKind)),
-    };
-    let [a, b, c] = [COLLIDER_A, COLLIDER_B, COLLIDER_C].map(float);
-    for &size in &[a, b, c][..read] {
-        value_reject(check_collider_size(size))?;
-    }
+    let sizes = [COLLIDER_A, COLLIDER_B, COLLIDER_C].map(float);
+    let shape = value_reject(primitive_shape(part[COLLIDER_KIND], sizes))?;
     let params = ColliderParams {
         offset_x: float(COLLIDER_OFFSET_X),
         offset_y: float(COLLIDER_OFFSET_Y),
@@ -187,10 +179,11 @@ fn record_collider(
     value_reject(check_collider_params(&params))?;
     let density = float(COLLIDER_DENSITY);
     value_reject(check_collider_density(density))?;
-    let shape = match kind {
-        0 => ColliderBuilder::cuboid(a, b, c),
-        1 => ColliderBuilder::ball(a),
-        _ => ColliderBuilder::capsule_y(b, a),
+    let hooks = if part[COLLIDER_FLAGS] & COLLIDER_FLAG_ONE_WAY != 0 {
+        ActiveHooks::MODIFY_SOLVER_CONTACTS
+    } else {
+        ActiveHooks::empty()
     };
-    Ok((shape.density(density), params))
+    let builder = ColliderBuilder::new(shape).density(density);
+    Ok((builder.active_hooks(hooks), params))
 }

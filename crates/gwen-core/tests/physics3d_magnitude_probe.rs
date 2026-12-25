@@ -172,9 +172,11 @@ fn engine_run(m: f32) -> Result<(Vec<f32>, bool, Vec<f32>), Physics3DError> {
     let mut e = Engine::new(16).map_err(Physics3DError::Core)?;
     e.physics3d_init(0.0, -9.81, 0.0, 16);
     e.physics3d_add_body(0, 0.0, -m, 0.0, 0, 1.0, 0.0, 0.0)?;
-    e.physics3d_add_box_collider(0, m, m, m, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1)?;
+    e.physics3d_add_box_collider(
+        0, m, m, m, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
+    )?;
     e.physics3d_add_body(1, 0.0, 3.0, 0.0, 1, 1.0, 0.0, 0.0)?;
-    e.physics3d_add_sphere_collider(1, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2)?;
+    e.physics3d_add_sphere_collider(1, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2, None)?;
     for _ in 0..120 {
         e.physics3d_step(1.0 / 60.0)?;
     }
@@ -242,7 +244,7 @@ fn zero_size_state(attach: fn(&mut Engine) -> Result<bool, Physics3DError>) -> O
     e.physics3d_init(0.0, -9.81, 0.0, 16);
     e.physics3d_add_body(0, 0.0, 0.0, 0.0, 0, 1.0, 0.0, 0.0)?;
     e.physics3d_add_box_collider(
-        0, 20.0, 0.5, 20.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1,
+        0, 20.0, 0.5, 20.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
     )?;
     e.physics3d_add_body(1, 0.0, 3.0, 0.0, 1, 1.0, 0.0, 0.0)?;
     attach(&mut e)?;
@@ -260,14 +262,16 @@ fn zero_size_state(attach: fn(&mut Engine) -> Result<bool, Physics3DError>) -> O
 fn zero_sizes_keep_body_states_and_queries_finite() -> Outcome {
     zero_size_state(|e| {
         e.physics3d_add_box_collider(
-            1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2,
+            1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2, None,
         )
     })?;
     zero_size_state(|e| {
-        e.physics3d_add_sphere_collider(1, 0.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2)
+        e.physics3d_add_sphere_collider(1, 0.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2, None)
     })?;
     zero_size_state(|e| {
-        e.physics3d_add_capsule_collider(1, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2)
+        e.physics3d_add_capsule_collider(
+            1, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2, None,
+        )
     })?;
     zero_size_state(|e| {
         e.physics3d_add_heightfield_collider(
@@ -502,11 +506,11 @@ fn restitution_1e9_through_the_exports_does_not_panic() {
         engine.physics3d_init(0.0, -9.81, 0.0, 8);
         let _ = engine.physics3d_add_body(0, 0.0, 0.0, 0.0, 0, 1.0, 0.0, 0.0);
         let _ = engine.physics3d_add_box_collider(
-            0, 20.0, 0.5, 20.0, 0.0, 0.0, 0.0, false, 0.0, 1.0e9, ALL, ALL, 1,
+            0, 20.0, 0.5, 20.0, 0.0, 0.0, 0.0, false, 0.0, 1.0e9, ALL, ALL, 1, None,
         );
         let _ = engine.physics3d_add_body(1, 0.0, 2.0, 0.0, 1, 1.0, 0.0, 0.0);
         let _ = engine.physics3d_add_box_collider(
-            1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.0, 1.0e9, ALL, ALL, 2,
+            1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.0, 1.0e9, ALL, ALL, 2, None,
         );
         for _ in 0..200 {
             let _ = engine.physics3d_step(1.0 / 60.0);

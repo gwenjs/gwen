@@ -38,11 +38,11 @@ fn world() -> Option<Engine> {
     e.physics3d_init(0.0, -9.81, 0.0, 16);
     let _ = e.physics3d_add_body(0, 0.0, -1.0, 0.0, 0, 1.0, 0.0, 0.0);
     let _ = e.physics3d_add_box_collider(
-        0, 10.0, 0.5, 10.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1,
+        0, 10.0, 0.5, 10.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
     );
     let _ = e.physics3d_add_body(1, 0.0, 1.0, 0.0, 1, 1.0, 0.0, 0.0);
     let _ = e.physics3d_add_box_collider(
-        1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2,
+        1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2, None,
     );
     let _ = e.physics3d_step(0.016);
     Some(e)
@@ -177,7 +177,7 @@ fn cases() -> Vec<Case> {
         v.push(on_world(&format!("add_body {n}"), move |e| {
             let _ = e.physics3d_add_body(5, 0.0, 3.0, 0.0, 1, m, d, d);
             let _ = e.physics3d_add_box_collider(
-                5, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 3,
+                5, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 3, None,
             );
         }));
     }
@@ -500,7 +500,7 @@ fn floor_and_mesh() -> Option<Engine> {
     e.physics3d_init(0.0, -9.81, 0.0, 16);
     let _ = e.physics3d_add_body(0, 0.0, -0.5, 0.0, 0, 1.0, 0.0, 0.0);
     let _ = e.physics3d_add_box_collider(
-        0, 10.0, 0.5, 10.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1,
+        0, 10.0, 0.5, 10.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
     );
     let _ = e.physics3d_add_body(1, 0.0, 0.0, 0.0, 0, 1.0, 0.0, 0.0);
     let vertices = [1.0, -1.0, -1.0, 1.0, -1.0, 1.0, 1.0, 2.0, 0.0];
@@ -563,11 +563,11 @@ fn push_blowups(v: &mut Vec<Case>) {
                 e.physics3d_init(0.0, -9.81, 0.0, 16);
                 e.physics3d_add_body(0, 0.0, 0.0, 0.0, 0, 1.0, 0.0, 0.0)?;
                 e.physics3d_add_box_collider(
-                    0, 20.0, 0.5, 20.0, 0.0, 0.0, 0.0, false, 0.0, 1.0e9, ALL, ALL, 1,
+                    0, 20.0, 0.5, 20.0, 0.0, 0.0, 0.0, false, 0.0, 1.0e9, ALL, ALL, 1, None,
                 )?;
                 e.physics3d_add_body(1, 0.0, 2.0, 0.0, 1, 1.0, 0.0, 0.0)?;
                 e.physics3d_add_box_collider(
-                    1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.0, 1.0e9, ALL, ALL, 2,
+                    1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.0, 1.0e9, ALL, ALL, 2, None,
                 )?;
                 Ok(e)
             })() else {

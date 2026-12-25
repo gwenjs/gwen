@@ -48,11 +48,11 @@ fn scene() -> Result<Engine, Physics3DError> {
     e.physics3d_init(0.0, -9.81, 0.0, 16);
     e.physics3d_add_body(0, 0.0, 0.0, 0.0, 0, 1.0, 0.0, 0.0)?;
     e.physics3d_add_box_collider(
-        0, 20.0, 0.5, 20.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1,
+        0, 20.0, 0.5, 20.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
     )?;
     e.physics3d_add_body(1, 0.0, 3.0, 0.0, 1, 1.0, 0.0, 0.0)?;
     e.physics3d_add_box_collider(
-        1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2,
+        1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2, None,
     )?;
     e.physics3d_add_body(2, 3.0, 3.0, 0.0, 1, 1.0, 0.0, 0.0)?;
     e.physics3d_add_body(3, 8.0, 1.0, 0.0, 0, 1.0, 0.0, 0.0)?;
@@ -105,7 +105,7 @@ fn heightfield_floor(e: &mut Engine) -> Outcome {
     e.physics3d_add_body(5, 30.0, 0.0, 0.0, 0, 1.0, 0.0, 0.0)?;
     e.physics3d_add_heightfield_collider(5, &FLAT_3X3, 3, 3, 8.0, 1.0, 8.0, 0.5, 0.0, ALL, ALL, 7)?;
     e.physics3d_add_body(6, 30.0, 4.0, 0.0, 1, 1.0, 0.0, 0.0)?;
-    e.physics3d_add_sphere_collider(6, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 8)?;
+    e.physics3d_add_sphere_collider(6, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 8, None)?;
     Ok(())
 }
 
@@ -116,7 +116,7 @@ fn mesh_floor(e: &mut Engine) -> Outcome {
         5, &QUAD, &QUAD_IDX, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7,
     )?;
     e.physics3d_add_body(6, 30.0, 4.0, 0.0, 1, 1.0, 0.0, 0.0)?;
-    e.physics3d_add_sphere_collider(6, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 8)?;
+    e.physics3d_add_sphere_collider(6, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 8, None)?;
     Ok(())
 }
 
@@ -194,19 +194,21 @@ fn every_converted_export_without_a_world_returns_not_initialized() -> Outcome {
         (
             "box",
             e.physics3d_add_box_collider(
-                1, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1,
+                1, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
             )
             .err(),
         ),
         (
             "sphere",
-            e.physics3d_add_sphere_collider(1, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1)
-                .err(),
+            e.physics3d_add_sphere_collider(
+                1, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
+            )
+            .err(),
         ),
         (
             "capsule",
             e.physics3d_add_capsule_collider(
-                1, 1.0, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1,
+                1, 1.0, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
             )
             .err(),
         ),
@@ -294,13 +296,15 @@ fn every_add_collider_export_on_a_missing_body_returns_body_not_found() -> Outco
     let missing = Physics3DError::BodyNotFound { slot: 99 };
     let outcomes: Vec<Option<Physics3DError>> = vec![
         e.physics3d_add_box_collider(
-            99, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1,
+            99, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
         )
         .err(),
-        e.physics3d_add_sphere_collider(99, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1)
+        e.physics3d_add_sphere_collider(99, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None)
             .err(),
-        e.physics3d_add_capsule_collider(99, 1.0, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1)
-            .err(),
+        e.physics3d_add_capsule_collider(
+            99, 1.0, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
+        )
+        .err(),
         e.physics3d_add_convex_collider(
             99, &TETRA, 0.0, 0.0, 0.0, false, 0.5, 0.0, 1.0, ALL, ALL, 1,
         )
@@ -345,17 +349,19 @@ fn add_collider_exports_return_true_and_the_collider_changes_the_simulation() ->
     .concat();
     assert_eq!(
         with.physics3d_add_box_collider(
-            2, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9
+            2, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9, None,
         ),
         Ok(true)
     );
     assert_eq!(
-        with.physics3d_add_sphere_collider(3, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9),
+        with.physics3d_add_sphere_collider(
+            3, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9, None
+        ),
         Ok(true)
     );
     assert_eq!(
         with.physics3d_add_capsule_collider(
-            3, 0.25, 0.5, 0.0, 1.0, 0.0, false, 0.5, 0.0, ALL, ALL, 10
+            3, 0.25, 0.5, 0.0, 1.0, 0.0, false, 0.5, 0.0, ALL, ALL, 10, None,
         ),
         Ok(true)
     );
@@ -500,17 +506,17 @@ fn box_half_extents_are_validated() -> Outcome {
     let adds: [(&str, Add); 3] = [
         ("half_x", |e, v| {
             e.physics3d_add_box_collider(
-                2, v, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9,
+                2, v, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9, None,
             )
         }),
         ("half_y", |e, v| {
             e.physics3d_add_box_collider(
-                2, 0.5, v, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9,
+                2, 0.5, v, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9, None,
             )
         }),
         ("half_z", |e, v| {
             e.physics3d_add_box_collider(
-                2, 0.5, 0.5, v, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9,
+                2, 0.5, 0.5, v, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9, None,
             )
         }),
     ];
@@ -524,13 +530,17 @@ fn box_half_extents_are_validated() -> Outcome {
 fn sphere_and_capsule_sizes_are_validated() -> Outcome {
     let adds: [(&str, Add); 3] = [
         ("sphere radius", |e, v| {
-            e.physics3d_add_sphere_collider(2, v, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9)
+            e.physics3d_add_sphere_collider(2, v, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9, None)
         }),
         ("capsule radius", |e, v| {
-            e.physics3d_add_capsule_collider(2, v, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9)
+            e.physics3d_add_capsule_collider(
+                2, v, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9, None,
+            )
         }),
         ("capsule half_height", |e, v| {
-            e.physics3d_add_capsule_collider(2, 0.5, v, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9)
+            e.physics3d_add_capsule_collider(
+                2, 0.5, v, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9, None,
+            )
         }),
     ];
     for (name, add) in adds {
@@ -544,14 +554,16 @@ fn offsets_are_validated_for_every_collider_export() -> Outcome {
     let adds: [(&str, Add); 6] = [
         ("box offset", |e, v| {
             e.physics3d_add_box_collider(
-                2, 0.5, 0.5, 0.5, 0.0, v, 0.0, false, 0.5, 0.0, ALL, ALL, 9,
+                2, 0.5, 0.5, 0.5, 0.0, v, 0.0, false, 0.5, 0.0, ALL, ALL, 9, None,
             )
         }),
         ("sphere offset", |e, v| {
-            e.physics3d_add_sphere_collider(2, 0.5, v, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9)
+            e.physics3d_add_sphere_collider(2, 0.5, v, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 9, None)
         }),
         ("capsule offset", |e, v| {
-            e.physics3d_add_capsule_collider(2, 0.5, 0.5, 0.0, 0.0, v, false, 0.5, 0.0, ALL, ALL, 9)
+            e.physics3d_add_capsule_collider(
+                2, 0.5, 0.5, 0.0, 0.0, v, false, 0.5, 0.0, ALL, ALL, 9, None,
+            )
         }),
         ("convex offset", |e, v| {
             e.physics3d_add_convex_collider(
@@ -579,25 +591,29 @@ fn friction_and_restitution_are_validated_for_every_collider_export() -> Outcome
     let adds: [(&str, Add); 10] = [
         ("box friction", |e, v| {
             e.physics3d_add_box_collider(
-                2, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, v, 0.0, ALL, ALL, 9,
+                2, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, v, 0.0, ALL, ALL, 9, None,
             )
         }),
         ("box restitution", |e, v| {
             e.physics3d_add_box_collider(
-                2, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, v, ALL, ALL, 9,
+                2, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, v, ALL, ALL, 9, None,
             )
         }),
         ("sphere friction", |e, v| {
-            e.physics3d_add_sphere_collider(2, 0.5, 0.0, 0.0, 0.0, false, v, 0.0, ALL, ALL, 9)
+            e.physics3d_add_sphere_collider(2, 0.5, 0.0, 0.0, 0.0, false, v, 0.0, ALL, ALL, 9, None)
         }),
         ("sphere restitution", |e, v| {
-            e.physics3d_add_sphere_collider(2, 0.5, 0.0, 0.0, 0.0, false, 0.5, v, ALL, ALL, 9)
+            e.physics3d_add_sphere_collider(2, 0.5, 0.0, 0.0, 0.0, false, 0.5, v, ALL, ALL, 9, None)
         }),
         ("capsule friction", |e, v| {
-            e.physics3d_add_capsule_collider(2, 0.5, 0.5, 0.0, 0.0, 0.0, false, v, 0.0, ALL, ALL, 9)
+            e.physics3d_add_capsule_collider(
+                2, 0.5, 0.5, 0.0, 0.0, 0.0, false, v, 0.0, ALL, ALL, 9, None,
+            )
         }),
         ("capsule restitution", |e, v| {
-            e.physics3d_add_capsule_collider(2, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, v, ALL, ALL, 9)
+            e.physics3d_add_capsule_collider(
+                2, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, v, ALL, ALL, 9, None,
+            )
         }),
         ("convex friction", |e, v| {
             e.physics3d_add_convex_collider(
@@ -1522,10 +1538,10 @@ fn already_exists() -> Physics3DError {
 fn box_floor(e: &mut Engine) -> Outcome {
     e.physics3d_add_body(5, 30.0, 0.0, 0.0, 0, 1.0, 0.0, 0.0)?;
     e.physics3d_add_box_collider(
-        5, 8.0, 0.5, 8.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7,
+        5, 8.0, 0.5, 8.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7, None,
     )?;
     e.physics3d_add_body(6, 30.0, 4.0, 0.0, 1, 1.0, 0.0, 0.0)?;
-    e.physics3d_add_sphere_collider(6, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 8)?;
+    e.physics3d_add_sphere_collider(6, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 8, None)?;
     Ok(())
 }
 
@@ -1553,7 +1569,7 @@ fn duplicate_refused(
 fn add_box_collider_on_a_registered_id_is_refused() -> Outcome {
     duplicate_refused(box_floor, already_exists(), |e| {
         ok(e.physics3d_add_box_collider(
-            5, 3.0, 3.0, 3.0, 0.0, 4.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7,
+            5, 3.0, 3.0, 3.0, 0.0, 4.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7, None,
         ))
     })
 }
@@ -1561,7 +1577,9 @@ fn add_box_collider_on_a_registered_id_is_refused() -> Outcome {
 #[test]
 fn add_sphere_collider_on_a_registered_id_is_refused() -> Outcome {
     duplicate_refused(box_floor, already_exists(), |e| {
-        ok(e.physics3d_add_sphere_collider(5, 3.0, 0.0, 4.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7))
+        ok(e.physics3d_add_sphere_collider(
+            5, 3.0, 0.0, 4.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7, None,
+        ))
     })
 }
 
@@ -1569,7 +1587,7 @@ fn add_sphere_collider_on_a_registered_id_is_refused() -> Outcome {
 fn add_capsule_collider_on_a_registered_id_is_refused() -> Outcome {
     duplicate_refused(box_floor, already_exists(), |e| {
         ok(e.physics3d_add_capsule_collider(
-            5, 3.0, 3.0, 0.0, 4.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7,
+            5, 3.0, 3.0, 0.0, 4.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7, None,
         ))
     })
 }
@@ -1676,7 +1694,7 @@ fn a_value_error_is_reported_before_a_registered_id() -> Outcome {
         invalid_collider(InvalidColliderReason::NonFinite),
         |e| {
             ok(e.physics3d_add_box_collider(
-                5, NAN, 3.0, 3.0, 0.0, 4.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7,
+                5, NAN, 3.0, 3.0, 0.0, 4.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7, None,
             ))
         },
     )
@@ -1686,7 +1704,7 @@ fn a_value_error_is_reported_before_a_registered_id() -> Outcome {
 fn a_missing_body_is_reported_before_a_registered_id() -> Outcome {
     refused(box_floor, Physics3DError::BodyNotFound { slot: 77 }, |e| {
         ok(e.physics3d_add_box_collider(
-            77, 3.0, 3.0, 3.0, 0.0, 4.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7,
+            77, 3.0, 3.0, 3.0, 0.0, 4.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7, None,
         ))
     })
 }
@@ -1697,13 +1715,15 @@ fn the_same_id_on_another_slot_and_a_removed_id_are_accepted() -> Outcome {
     box_floor(&mut e)?;
     // Slot 6 has no collider 7.
     assert_eq!(
-        e.physics3d_add_box_collider(6, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7),
+        e.physics3d_add_box_collider(
+            6, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7, None
+        ),
         Ok(true)
     );
     // Once removed, slot 5 can take id 7 again.
     assert_eq!(e.physics3d_remove_collider(5, 7), Ok(true));
     assert_eq!(
-        e.physics3d_add_sphere_collider(5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7),
+        e.physics3d_add_sphere_collider(5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 7, None),
         Ok(true)
     );
     Ok(())

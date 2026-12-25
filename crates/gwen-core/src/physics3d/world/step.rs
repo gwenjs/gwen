@@ -66,6 +66,31 @@ impl EventHandler for EventCollector3D<'_> {
     fn handle_soft_body_tear_event(&self, _soft_bodies: &SoftBodySet, _event: &SoftBodyTearEvent) {}
 }
 
+/// Gives a contact of a one-way collider its solid side: the local +Y of that collider. Only a
+/// one-way collider has the hook on, so no list of them is kept.
+struct OneWayHooks;
+
+impl PhysicsHooks for OneWayHooks {
+    fn modify_solver_contacts(&self, context: &mut ContactModificationContext) {
+        let colliders = context.colliders;
+        let pair = (
+            colliders.get(context.collider1),
+            colliders.get(context.collider2),
+        );
+        let (Some(first), Some(second)) = pair else {
+            return;
+        };
+        // The allowed normal points out of the first collider, in its frame.
+        let hooks = first.active_hooks();
+        let allowed = if hooks.contains(ActiveHooks::MODIFY_SOLVER_CONTACTS) {
+            Vector::Y
+        } else {
+            first.rotation().inverse() * (second.rotation() * -Vector::Y)
+        };
+        context.update_as_oneway_platform(allowed, std::f32::consts::FRAC_PI_4);
+    }
+}
+
 impl PhysicsWorld3D {
     // ── Simulation step ───────────────────────────────────────────────────────
 
@@ -248,11 +273,12 @@ impl PhysicsWorld3D {
                 &mut self.multibody_joint_set,
                 &mut self.soft_bodies,
                 &mut self.ccd_solver,
-                &(),
+                &OneWayHooks,
                 &collector,
             );
         }
         self.collision_events.removed.clear();
+        self.restore_query_dispatcher();
         self.record_rapier_quarantine();
         if self.disabled_slots.len() > recorded {
             sort_disabled_pairs_by_slot(&mut self.disabled_slots, recorded);
