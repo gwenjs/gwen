@@ -145,19 +145,10 @@ describe("build flags page", () => {
   });
 
   it("actorPlace3d row is not quoted", () => {
-    const pages = [
-      { file: PAGE, heading: "## Flag table", cost: "not quoted" },
-      {
-        file: "docs/fr/advanced/build-flags.md",
-        heading: "## Table des flags",
-        cost: "non chiffré",
-      },
-    ];
-    for (const { file, heading, cost } of pages) {
-      const rows = flagRows(textOf(file), heading);
-      const row = rows.find((cells) => cells[0] === "`actorPlace3d`");
-      expect([file, row?.[2]]).toEqual([file, cost]);
-    }
+    const cost = (file: string, heading: string): string | undefined =>
+      flagRows(textOf(file), heading).find((cells) => cells[0] === "`actorPlace3d`")?.[2];
+    expect(cost(PAGE, "## Flag table")).toBe("not quoted");
+    expect(cost("docs/fr/advanced/build-flags.md", "## Table des flags")).toBe("non chiffré");
   });
 
   it("the scene sub-flag rows quote bytes measured on scene-lean", () => {
