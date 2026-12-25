@@ -242,7 +242,8 @@ describe("Physics2DPlugin", () => {
 
   it("declares provides physics2d and no providesHooks or extensions", () => {
     const plugin = Physics2DPlugin();
-    expect(plugin.provides).toEqual(["physics2d"]);
+    const debugKeys = __GWEN_DEV__ ? ["physics2d:debug"] : [];
+    expect(plugin.provides).toEqual(["physics2d", ...debugKeys]);
     expect("providesHooks" in plugin).toBe(false);
     expect("extensions" in plugin).toBe(false);
   });

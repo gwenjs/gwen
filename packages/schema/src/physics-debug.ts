@@ -1,0 +1,40 @@
+/**
+ * @file Physics debug contract, types only. A dev build of `@gwenjs/physics2d` provides
+ * {@link PhysicsDebug2D} under `physics2d:debug`. A production build provides nothing there.
+ *
+ * @module
+ */
+
+import type { EntityId } from "./entity.js";
+
+/** One collider of the 2D world, as it is at the read. */
+export interface DebugCollider2D {
+  /** Outline in the collider frame: a capsule lies along Y, a polygon is closed. */
+  readonly shape:
+    | { readonly kind: "box"; readonly hw: number; readonly hh: number }
+    | { readonly kind: "circle"; readonly radius: number }
+    | { readonly kind: "capsule"; readonly radius: number; readonly halfHeight: number }
+    | {
+        readonly kind: "polygon" | "polyline";
+        readonly points: readonly { readonly x: number; readonly y: number }[];
+      };
+  /** World position of the collider, in world units: the offset is applied and turned. */
+  readonly x: number;
+  readonly y: number;
+  /** World angle, in radians. */
+  readonly angle: number;
+  readonly state: "static" | "dynamic" | "kinematic";
+  readonly sensor: boolean;
+  /** Absent for a tilemap chunk. */
+  readonly entityId?: EntityId;
+  /** Absent when the add gave none. */
+  readonly colliderId?: number;
+}
+
+/** The colliders of one 2D world. */
+export interface PhysicsDebug2D {
+  /** The `debug` option of the physics config: an overlay starts shown when it is true. */
+  readonly visible: boolean;
+  /** The colliders that are in the world now. The read changes nothing and wakes no body. */
+  colliders(): readonly DebugCollider2D[];
+}

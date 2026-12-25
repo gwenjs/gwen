@@ -397,6 +397,34 @@ Each counter only grows. Compare a counter with the value you read last time. A 
 | `name` | Hook name. |
 | `count` | Listeners registered on that hook. |
 
+## Physics debug contract
+
+A dev build of `@gwenjs/physics2d` provides the colliders of its world under `physics2d:debug`. A production build does not: `engine.tryInject("physics2d:debug")` gives `undefined`.
+
+| `PhysicsDebug2D` | Meaning |
+| --- | --- |
+| `visible` | The `debug` option of the physics config. An overlay starts shown when it is true. |
+| `colliders()` | A list of `DebugCollider2D`: the colliders in the world now. The read changes nothing. |
+
+| `DebugCollider2D` | Meaning |
+| --- | --- |
+| `shape` | The outline, a union on `kind`. See below. |
+| `x`, `y`, `angle` | World pose of the collider, in world units and radians. The offset is applied and turned. |
+| `state` | `static`, `dynamic` or `kinematic`. |
+| `sensor` | True for a sensor. |
+| `entityId` | Absent for a tilemap chunk. |
+| `colliderId` | Absent when the add gave none. |
+
+| `kind` | Other members |
+| --- | --- |
+| `box` | `hw`, `hh`: half sizes. |
+| `circle` | `radius`. A one-way ball is a circle. |
+| `capsule` | `radius`, `halfHeight`, along local Y. |
+| `polygon` | `points`: local `{ x, y }`, closed. |
+| `polyline` | `points`: local `{ x, y }`, open. |
+
+A collider is not listed when it is removed or has `enabled = false`, when its body is removed or disabled, or when its entity is destroyed, released to its pool or dormant.
+
 ## Migration
 
 A plugin that imports `@gwenjs/core` moves its imports to `@gwenjs/schema` and the `#gwen/<x>` entries: see [Moving a Plugin Off the Core](/kit/leaving-core).

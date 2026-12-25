@@ -3,6 +3,7 @@ import { entityIndex, type EntityId } from "@gwenjs/schema";
 import type { LayerSelector } from "@gwenjs/physics-core";
 import type { ColliderOptions } from "../types/index";
 import type { NormalizedPhysics2DConfig } from "../config";
+import { addShape } from "./debug-shapes";
 import { guard } from "./entity-owner";
 import type { P2State } from "./plugin-context";
 import { callPhysicsExport, noBodyError } from "./wasm-errors";
@@ -120,6 +121,7 @@ export function addBoxCollider(
   if (__GWEN_DEV__) {
     markShaped(st, entityId);
     warnSuspectCollider(st, cfg, 2 * hw, 2 * hh);
+    addShape(st, entityIndex(entityId), opts.colliderId, { ...opts, shape: "box", hw, hh });
   }
 }
 
@@ -154,5 +156,6 @@ export function addBallCollider(
   if (__GWEN_DEV__) {
     markShaped(st, entityId);
     warnSuspectCollider(st, cfg, 2 * radius, 2 * radius);
+    addShape(st, entityIndex(entityId), opts.colliderId, { ...opts, shape: "ball", radius });
   }
 }

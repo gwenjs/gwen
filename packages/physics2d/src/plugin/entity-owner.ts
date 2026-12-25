@@ -2,6 +2,7 @@ import { isStaleEntity, ownerOf, ownsBody, PhysicsStaleEntityError } from "@gwen
 import { entityIndex, type EntityId } from "@gwenjs/schema";
 
 import { Physics2DErrorCodes } from "../errors";
+import { forgetShapes } from "./debug-shapes";
 import type { P2State } from "./plugin-context";
 
 export function entityIsDead(st: P2State, id: EntityId): boolean {
@@ -30,6 +31,7 @@ export function setOwner(st: P2State, slot: number, id: EntityId, handle: number
   st.ownerByHandle.set(handle, id);
   st.handleBySlot.set(slot, handle);
   st.ownerChangedSinceStep.add(slot);
+  if (__GWEN_DEV__) forgetShapes(st, slot);
 }
 
 export function clearOwner(st: P2State, slot: number): void {
