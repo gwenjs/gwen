@@ -80,6 +80,17 @@ const trio = () => [opened("1"), opened("2"), opened("3")];
 async function* stream(items = pair()) {
   yield* items;
 }
+/** Reads its context each time the loop pulls it, and when it ends or is closed. */
+function* pulled() {
+  try {
+    probe.here("pull 1");
+    yield opened("1");
+    probe.here("pull 2");
+    yield opened("2");
+  } finally {
+    probe.here("closed");
+  }
+}
 `;
 
 interface Case {
@@ -309,7 +320,16 @@ it("loop heads", async () => {
   const once = (loop: string): string => `let n = 0;\n${loop}\nprobe.here("after");`;
   const opening = `for (await using x = opened("x");`;
   const two = after(at("turn 0"), at("turn 1"), ...released("x"));
+  const run = (head: string, body = `probe.here("turn " + x.tag);`): string =>
+    `${head}) ${body}\nprobe.here("after");`;
+  const all = after(at("pull 1"), ...turn("1"), at("pull 2"), ...turn("2"), at("closed"));
   const heads: Readonly<Record<string, Case>> = {
+    source: { body: run("for (await using x of pulled()"), log: all },
+    sourceEach: { body: run("for await (await using x of stream(pulled())"), log: all },
+    sourceLeft: {
+      body: run("for (await using x of pulled()", "break;"),
+      log: after(at("pull 1"), ...released("1"), at("closed")),
+    },
     ...turns("of", "for", (items) => items),
     ...turns("each", "for await", (items) => `stream(${items})`),
     branch: {
