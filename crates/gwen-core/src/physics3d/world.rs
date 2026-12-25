@@ -61,6 +61,7 @@ mod shapes;
 mod step;
 mod validate;
 
+use collider_setters::active_collision_types;
 use shapes::{bvh_builder, compound_part, convex_builder, heightfield_builder, trimesh_builder};
 use validate::sort_disabled_pairs_by_slot;
 use validate::translation_leaves_world;
@@ -516,6 +517,7 @@ impl PhysicsWorld3D {
                 params.offset_z,
             ))
             .sensor(params.is_sensor)
+            .active_collision_types(active_collision_types(params.is_sensor))
             .friction(params.friction)
             .restitution(params.restitution)
             .collision_groups(groups)

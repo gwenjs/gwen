@@ -1,3 +1,4 @@
+use super::collider_setters::active_collision_types;
 use super::*;
 use crate::physics2d::error::InvalidColliderReason;
 
@@ -28,6 +29,7 @@ impl PhysicsWorld {
             .friction(opts.material.friction)
             .density(opts.density / (self.length_unit * self.length_unit))
             .sensor(opts.is_sensor)
+            .active_collision_types(active_collision_types(opts.is_sensor))
             .collision_groups(rapier2d::geometry::InteractionGroups::new(
                 groups,
                 filter,
@@ -144,6 +146,7 @@ impl PhysicsWorld {
             .friction(opts.material.friction)
             .density(opts.density / (self.length_unit * self.length_unit))
             .sensor(opts.is_sensor)
+            .active_collision_types(active_collision_types(opts.is_sensor))
             .collision_groups(rapier2d::geometry::InteractionGroups::new(
                 groups,
                 filter,
