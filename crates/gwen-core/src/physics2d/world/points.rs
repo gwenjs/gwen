@@ -137,6 +137,18 @@ fn on_edge(points: &[DVec2], from: usize, to: usize, slack: f64) -> bool {
     })
 }
 
+/// Whether segment `to` is reached from segment `from` along a run that never turns back across
+/// `up`, over the closing joint of an outline too. No segment of such a run lies over another.
+pub(super) fn same_run(line: &Polyline, from: u32, to: u32, up: Vector) -> bool {
+    let points = line.vertices();
+    let count = points.len() - 1;
+    let (from, to) = (from as usize, to as usize);
+    let way = |at: usize| (points[at + 1] - points[at]).dot(up.perp());
+    let ahead = |at: usize| way(at) * way(from) > 0.0;
+    let (low, high) = (from.min(to), from.max(to));
+    (low..=high).all(ahead) || points[0] == points[count] && (high..count).chain(0..=low).all(ahead)
+}
+
 /// The end of a segment can give a normal across the line, which stops a sliding body. There,
 /// the contact takes the face of the segment instead. Returns the line, that face and the normal
 /// of Parry it replaced, both out of the line and in its frame.

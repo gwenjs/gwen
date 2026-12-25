@@ -1,4 +1,4 @@
-use super::points::replace_joint_contacts;
+use super::points::{replace_joint_contacts, same_run};
 use super::*;
 
 /// The world normal from collider 1 to collider 2: the manifold of the deepest contact, else
@@ -80,61 +80,86 @@ const ALLOWED: u32 = 1;
 const FORBIDDEN: u32 = 2;
 const BELOW: u32 = 3;
 
-/// The pairs of a one-way polyline whose body passes through it from below. A segment it reaches
-/// next is latched too, as the only one of a line of 2 points is. Empty most steps.
-fn passing_pairs(
+/// A one-way polyline, the other collider, and a segment that collider met from below.
+type Passing = (ColliderHandle, ColliderHandle, u32);
+
+/// The segments met from below by the bodies that pass through a one-way polyline, which no
+/// segment of it holds. A segment of the same run is latched when reached, as the only one of a
+/// line of 2 points is. A floor under a roof of the line is not in its run. Empty most steps.
+fn passing_segments(
     narrow_phase: &NarrowPhase,
     colliders: &ColliderSet,
     one_way: &FxHashSet<ColliderHandle>,
     up: Vector,
-) -> Vec<(ColliderHandle, ColliderHandle)> {
-    let is_line = |handle: &&ColliderHandle| {
-        let shape = colliders.get(**handle).map(Collider::shape);
-        shape.is_some_and(|shape| shape.as_polyline().is_some())
-    };
-    // No segment holds the body, and it overlaps one it met from below.
-    let passes = |line: ColliderHandle, pair: &ContactPair| {
-        let mut under = false;
-        for manifold in pair.manifolds() {
-            if !manifold.data.solver_contacts.is_empty() {
-                return false;
-            }
-            let out = if pair.collider1 == line {
-                manifold.local_n1
-            } else {
-                manifold.local_n2
-            };
-            let below = match manifold.data.user_data {
-                BELOW => true,
-                FORBIDDEN => out.dot(up) <= -std::f32::consts::FRAC_1_SQRT_2,
-                _ => false,
-            };
-            under |= below && manifold.points.iter().any(|point| point.dist <= 0.0);
+) -> Vec<Passing> {
+    let mut passing = Vec::new();
+    for &line in one_way {
+        let shape = colliders.get(line).map(Collider::shape);
+        if shape.and_then(|shape| shape.as_polyline()).is_none() {
+            continue;
         }
-        under
-    };
-    one_way
-        .iter()
-        .filter(is_line)
-        .flat_map(|&line| {
-            let pairs = narrow_phase.contact_pairs_with(line);
-            pairs.filter(move |pair| passes(line, pair))
-        })
-        .map(|pair| (pair.collider1, pair.collider2))
-        .collect()
+        for pair in narrow_phase.contact_pairs_with(line) {
+            let held = |manifold: &ContactManifold| !manifold.data.solver_contacts.is_empty();
+            if pair.manifolds().iter().any(held) {
+                continue;
+            }
+            let is_first = pair.collider1 == line;
+            let other = if is_first {
+                pair.collider2
+            } else {
+                pair.collider1
+            };
+            for manifold in pair.manifolds() {
+                let (segment, out) = if is_first {
+                    (manifold.subshape1, manifold.local_n1)
+                } else {
+                    (manifold.subshape2, manifold.local_n2)
+                };
+                let below = match manifold.data.user_data {
+                    BELOW => true,
+                    FORBIDDEN => out.dot(up) <= -std::f32::consts::FRAC_1_SQRT_2,
+                    _ => false,
+                };
+                if below && manifold.points.iter().any(|point| point.dist <= 0.0) {
+                    passing.push((line, other, segment));
+                }
+            }
+        }
+    }
+    passing
 }
 
-/// The hooks of a step: the one-way ones, for the pairs that do not pass through.
+/// The hooks of a step: the one-way ones, for the segments that are not passed through.
 struct StepHooks<'a> {
     one_way: OneWayHooks<'a>,
-    passing: Vec<(ColliderHandle, ColliderHandle)>,
+    passing: Vec<Passing>,
+}
+
+impl StepHooks<'_> {
+    /// Whether the manifold is on a segment in the run of one its body met from below.
+    fn passes(&self, context: &ContactModificationContext, segments: [u32; 2]) -> bool {
+        let pair = (context.collider1, context.collider2);
+        self.passing.iter().any(|&(line, other, from)| {
+            let segment = if pair == (line, other) {
+                segments[0]
+            } else if pair == (other, line) {
+                segments[1]
+            } else {
+                return false;
+            };
+            let shape = context.colliders.get(line).map(Collider::shape);
+            let line = shape.and_then(|shape| shape.as_polyline());
+            line.is_some_and(|line| same_run(line, from, segment, self.one_way.up))
+        })
+    }
 }
 
 impl PhysicsHooks for StepHooks<'_> {
     fn modify_solver_contacts(&self, context: &mut ContactModificationContext) {
-        let passing = self
-            .passing
-            .contains(&(context.collider1, context.collider2));
+        let segments = context
+            .rigid_mut()
+            .map(|rigid| [rigid.manifold.subshape1, rigid.manifold.subshape2]);
+        let passing = segments.is_some_and(|segments| self.passes(context, segments));
         if let Some(rigid) = context.rigid_mut() {
             if passing {
                 *rigid.user_data = BELOW;
@@ -275,7 +300,7 @@ impl PhysicsWorld {
             Vector::Y
         };
         let hooks = StepHooks {
-            passing: passing_pairs(
+            passing: passing_segments(
                 &self.narrow_phase,
                 &self.collider_set,
                 &self.one_way_colliders,
