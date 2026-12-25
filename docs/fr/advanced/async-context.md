@@ -30,6 +30,8 @@ Le contexte est là dans chaque partie du handler, pas pendant qu'il attend. Une
 
 `for await` fonctionne comme `await` : son corps et le code après la boucle ont le contexte, et il n'est pas là pendant que la boucle attend.
 
+`await using` fonctionne aussi : le code après le bloc a le contexte. Une libération n'en a aucun, dès sa première ligne : lisez avant ce dont elle a besoin.
+
 ```ts
 // vite.config.ts — une config écrite à la main reçoit le transform par gwenVitePlugin()
 import { defineConfig } from 'vite'
