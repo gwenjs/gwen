@@ -304,8 +304,8 @@ describe("collider overlay", () => {
     const colours = (sheet: Sheet) => sheet.strokes.map((one) => one.colour);
     expect([colours(first.sheet()), colours(second.sheet())]).toEqual([["#0000ff"], ["#00ff00"]]);
 
-    await first.engine.stop();
-    engines.delete(first.engine);
+    // Removing the plugin alone removes its canvas, and the other engine keeps drawing.
+    await first.engine.unuse("gwen:collider-overlay");
     expect([...root.querySelectorAll("canvas")]).toEqual([second.canvas]);
     await second.frames();
     expect(colours(second.sheet())).toEqual(["#00ff00"]);
