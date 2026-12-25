@@ -1,14 +1,11 @@
 use super::*;
 
-/// The contact under a character whose normal is the most along up.
+/// The most upward contact under a character: unit normal out of the ground, world point on the
+/// character, body of the ground collider (`None` for a collider of the world) and distance.
 struct Ground {
-    /// Unit vector out of the ground.
     normal: Vector,
-    /// Contact point on the character, in world space.
     point: Vector,
-    /// Body of the ground collider, `None` for a collider of the world.
     body: Option<RigidBodyHandle>,
-    /// Distance of the contact.
     dist: f32,
 }
 
@@ -296,14 +293,14 @@ impl PhysicsWorld3D {
         // How far Rapier looks for `grounded`: the skin and 0.05 more.
         let reach = length(cc.offset) + 0.05;
 
-        let dispatcher = self.narrow_phase.query_dispatcher();
         let all = self.broad_phase.as_query_pipeline(
-            dispatcher,
+            self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
             &self.collider_set,
             filter,
         );
-        let start = ground_under(&all, shape.as_ref(), &position, reach);
+        let hull: &dyn Shape = shape.as_ref();
+        let start = ground_under(&all, hull, &position, reach);
         // A kinematic ground carries the character by its motion at the last step.
         let carrier = start.as_ref().and_then(|ground| {
             let platform = ground.body?;
@@ -311,31 +308,23 @@ impl PhysicsWorld3D {
             body.is_kinematic()
                 .then(|| (platform, body.velocity_at_point(ground.point) * dt))
         });
-        // On a kinematic ground, Rapier would strip the skin nudge and add a part of that motion.
-        // Its queries see no body then, and the whole motion is added after the own move.
-        let bodies = match carrier {
-            Some(_) => &self.no_bodies,
-            None => &self.rigid_body_set,
+        // For the casts that only move the character: no auto-step, and no snap to cancel a jump.
+        let bare = KinematicCharacterController {
+            autostep: None,
+            snap_to_ground: None,
+            slide: true,
+            ..cc
         };
-        let queries = QueryPipeline { bodies, ..all };
-
-        // A platform that sped up ends the step inside the character: Rapier pushes a move of
-        // zero out, so that one goes first. With no snap: a snap would cancel a jump.
+        let mut queries = all;
         let mut from = position;
         if carrier.is_some() {
-            let still = KinematicCharacterController {
-                snap_to_ground: None,
-                ..cc
-            };
-            from.translation += still
-                .move_shape(
-                    dt,
-                    &queries,
-                    shape.as_ref(),
-                    &position,
-                    Vector::ZERO,
-                    |_| {},
-                )
+            // On a kinematic ground, Rapier would strip the skin nudge and add a part of that
+            // motion. Its queries see no body then; the whole motion is added after the own move.
+            queries.bodies = &self.no_bodies;
+            // A platform that sped up ends the step inside the character: Rapier pushes a move of
+            // zero out, so that one goes first.
+            from.translation += bare
+                .move_shape(dt, &queries, hull, &position, Vector::ZERO, |_| {})
                 .translation;
         }
 
@@ -348,7 +337,7 @@ impl PhysicsWorld3D {
                 for leg in legs.into_iter().flatten() {
                     let mut at = position;
                     at.translation += moved;
-                    let movement = cc.move_shape(dt, &queries, shape.as_ref(), &at, leg, |c| {
+                    let movement = cc.move_shape(dt, &queries, hull, &at, leg, |c| {
                         collisions.push(c);
                     });
                     moved += movement.translation;
@@ -371,27 +360,23 @@ impl PhysicsWorld3D {
         // platform, the fall is cast after the walk: together, a flat floor can stop both.
         let level = Vector::new(desired.x, 0.0, desired.z);
         let fall = carrier.is_some() && vy < 0.0 && level != Vector::ZERO;
-        let whole = || {
-            own_move(match () {
-                () if fall => [Some(level), Some(desired - level)],
-                () => [Some(desired), None],
-            })
+        let whole = match fall {
+            true => [Some(level), Some(desired - level)],
+            false => [Some(desired), None],
         };
         // The level move is kept only if it raised the character, or did a few moves ago:
         // Rapier climbs a rounded edge in bursts. A character that only pushes falls.
         let footed = start.is_some() || grace > 0;
-        let climb = (footed && vy < 0.0 && step_ahead(&all, &cc, shape.as_ref(), &position, level))
+        let climb = (footed && vy < 0.0 && step_ahead(&all, &cc, hull, &position, level))
             .then(|| own_move([Some(level), None]))
-            .and_then(|(moved, hits)| {
-                let left = if moved.y > 1.0e-3 {
-                    CLIMB_GRACE
-                } else {
-                    grace.saturating_sub(1)
-                };
-                (left > 0).then_some((moved, hits, left))
-            });
+            .map(|(moved, hits)| {
+                let spent = grace.saturating_sub(1);
+                let left = if moved.y > 1.0e-3 { CLIMB_GRACE } else { spent };
+                (moved, hits, left)
+            })
+            .filter(|(_, _, left)| *left > 0);
         let (mut translation, collisions, left) = climb.unwrap_or_else(|| {
-            let (moved, hits) = whole();
+            let (moved, hits) = own_move(whole);
             (moved, hits, 0)
         });
 
@@ -403,16 +388,10 @@ impl PhysicsWorld3D {
                 filter: filter.predicate(&others),
                 ..queries
             };
-            let cc = KinematicCharacterController {
-                autostep: None,
-                snap_to_ground: None,
-                slide: true,
-                ..cc
-            };
             let mut from = position;
             from.translation += translation;
-            translation += cc
-                .move_shape(dt, &carried, shape.as_ref(), &from, carry, |_| {})
+            translation += bare
+                .move_shape(dt, &carried, hull, &from, carry, |_| {})
                 .translation;
             rise = carry.y.max(0.0);
         }
@@ -423,7 +402,7 @@ impl PhysicsWorld3D {
         let ground = if vy > 0.0 {
             None
         } else {
-            ground_under(&all, shape.as_ref(), &end, reach + rise)
+            ground_under(&all, hull, &end, reach + rise)
         };
 
         // Apply impulses to dynamic bodies if requested.

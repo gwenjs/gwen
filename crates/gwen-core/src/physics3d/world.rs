@@ -227,8 +227,7 @@ pub struct PhysicsWorld3D {
     /// Mapping from stable joint ID (u32) to Rapier ImpulseJointHandle.
     joint_handles: FxHashMap<u32, ImpulseJointHandle>,
     /// Mapping from ECS entity index → [`KinematicCharacterController`] instance
-    /// paired with the `apply_impulses_to_dynamic` flag, and the moves for which a climb
-    /// that just rose still keeps the fall dropped.
+    /// paired with the `apply_impulses_to_dynamic` flag and the climb grace left, in moves.
     ///
     /// Populated by [`add_character_controller`] and cleared by
     /// [`remove_character_controller`]. One controller per entity is supported;
