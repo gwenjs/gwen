@@ -315,7 +315,7 @@ describe("a pooled actor and the physics world", () => {
     expect(world.physics.getPosition(id)?.x).toBeCloseTo(200, 0);
   });
 
-  it("a reuse that throws leaves nothing to touch and the next acquire restores it once", async () => {
+  it("a reuse that throws keeps a body with nothing to touch and the next acquire restores it once", async () => {
     // `onReset` runs before the body is back; a later `onEnable` runs after it.
     for (const where of ["reset", "enable"] as const) {
       const world = await openWorld(NO_GRAVITY);
@@ -339,6 +339,7 @@ describe("a pooled actor and the physics world", () => {
 
       failing.value = true;
       expect(() => pool.acquire()).toThrow(`${where} failed`);
+      expect(world.physics.hasBody(id)).toBe(true);
       addBody(world, 0.5, 0, 0);
       await world.handle.advance(3, STEP);
       expect(startsOf(world, id)).toBe(0);
