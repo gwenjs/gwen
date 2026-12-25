@@ -151,7 +151,7 @@ export function createPhysicsPlugin<
               if (event.started) {
                 const a = entityA ?? created.steppedEntity?.(event.slotA);
                 const b = entityB ?? created.steppedEntity?.(event.slotB);
-                if (a !== undefined && b !== undefined) dropped.add(a, b);
+                if (a !== undefined && b !== undefined) dropped.add(a, b, event);
               }
               if (touches !== undefined) noteChunk(touches, event, entityA, entityB);
               continue;
@@ -160,15 +160,16 @@ export function createPhysicsPlugin<
             if (ending.has(entityA) && ending.has(entityB)) continue;
             // A body asleep (a dormant entity) starts nothing: the pair is found again after the wake.
             // The `stopped` of a pair whose `started` was dropped goes too; one that was heard passes.
-            if (event.started && (dormant(entityA) || dormant(entityB))) {
-              dropped.add(entityA, entityB);
+            if (event.started) {
+              if (dormant(entityA) || dormant(entityB)) {
+                dropped.add(entityA, entityB, event);
+                continue;
+              }
+            } else if (dropped.take(entityA, entityB, event)) {
               continue;
             }
-            // Before `dropped.take`, which counts per entity pair and could take the end of another
-            // collider. The table counts per collider, and ignores an end with no start kept.
             touches?.note(entityA, event.aColliderId, entityB, event.started);
             touches?.note(entityB, event.bColliderId, entityA, event.started);
-            if (!event.started && dropped.take(entityA, entityB)) continue;
             const contact: CollisionContact = {
               entityA,
               entityB,
@@ -178,8 +179,7 @@ export function createPhysicsPlugin<
             if (event.bColliderId !== undefined) contact.bColliderId = event.bColliderId;
             contacts.push(contact);
           }
-          // An end that `dropped` took is no contact, and may still have queued an exit.
-          if (contacts.length === 0) return void touches?.flush();
+          if (contacts.length === 0) return;
           reportRejectedHook(
             engine,
             name,
