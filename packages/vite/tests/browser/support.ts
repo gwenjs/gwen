@@ -22,6 +22,7 @@ const ZONE_FIXTURE = fileURLToPath(new URL("../fixtures/zone-hmr-app", import.me
 const STORE_FIXTURE = fileURLToPath(new URL("../fixtures/store-hmr-app", import.meta.url));
 const SAVE_FIXTURE = fileURLToPath(new URL("../fixtures/save-storage-app", import.meta.url));
 const SAVE_GAME_FIXTURE = fileURLToPath(new URL("../fixtures/save-game-app", import.meta.url));
+const OVERLAY_FIXTURE = fileURLToPath(new URL("../fixtures/collider-overlay-app", import.meta.url));
 const RENDERER_CORE = fileURLToPath(new URL("../../../renderer-core", import.meta.url));
 const LINKED = fileURLToPath(new URL("../fixtures/app-hmr-linked-plugin", import.meta.url));
 
@@ -31,6 +32,7 @@ const FIXTURES = {
   "store-hmr-app": STORE_FIXTURE,
   "save-storage-app": SAVE_FIXTURE,
   "save-game-app": SAVE_GAME_FIXTURE,
+  "collider-overlay-app": OVERLAY_FIXTURE,
 };
 
 /** A real `node_modules` of links to the workspace packages the app resolves. */
@@ -221,7 +223,10 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
     // so the flag is set here and a local run under an agent behaves like CI.
     // Workspace links: pre-bundle `@gwenjs/app` or its `node:fs` helper reaches the page,
     // and pre-bundle a physics package or auto-imports inject it into `physics-core` (F1, F2).
-    const physics = (options.modules ?? []).filter((name) => name.startsWith("@gwenjs/physics"));
+    // The config of the collider overlay fixture lists physics2d itself.
+    const listed =
+      options.fixture === "collider-overlay-app" ? ["@gwenjs/physics2d"] : (options.modules ?? []);
+    const physics = listed.filter((name) => name.startsWith("@gwenjs/physics"));
     const started: ViteDevServer = await createServer({
       root,
       configFile: false,
