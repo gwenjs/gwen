@@ -35,8 +35,16 @@ const TERMS_3D = [
 
 /** The members of a mesh and of a heightfield. */
 const MESH_TERMS = [
-  ...["mesh", "vertices", "indices", "heightfield", "rows", "cols", "heights"],
-  ...["scaleX", "scaleY", "scaleZ"],
+  "mesh",
+  "vertices",
+  "indices",
+  "heightfield",
+  "rows",
+  "cols",
+  "heights",
+  "scaleX",
+  "scaleY",
+  "scaleZ",
 ];
 
 /** What each page says of the layout, the origin, the arrays and a baked mesh, in page order. */
