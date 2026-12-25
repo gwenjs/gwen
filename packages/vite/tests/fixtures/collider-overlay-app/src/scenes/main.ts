@@ -1,15 +1,8 @@
 import { useEngine } from "@gwenjs/core";
 import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
 import { defineScene, onEnter } from "@gwenjs/core/scene";
-import {
-  useBoxCollider,
-  useCapsuleCollider,
-  useDynamicBody,
-  useKinematicBody,
-  useSphereCollider,
-  useStaticBody,
-} from "@gwenjs/physics2d";
 
+// The physics composables are the auto-imports of the physics2d module.
 const Box = defineActor(definePrefab([]), () => {
   useStaticBody();
   useBoxCollider({ w: 40, h: 40 });

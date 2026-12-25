@@ -566,13 +566,17 @@ describe("dev strip", () => {
     "no collider overlay in prod",
     async () => {
       const fixtures = join(repoRoot, "packages/vite/tests/fixtures");
-      /** The service key, and the plugin name held only by the overlay chunk and the entry. */
-      const markers = ["colliderOverlay", "gwen:collider-overlay"];
+      /** The plugin name, and the text that only the overlay chunk holds. */
+      const markers = ["gwen:collider-overlay", "Colliders: no active camera"];
       // A game with physics2d: the fixture of the browser test, with the modules of `app-hmr`.
       const dir = mkdtempSync(join(repoRoot, ".tmp-dev-strip-"));
       dirs.push(dir);
       cpSync(join(fixtures, "collider-overlay-app"), dir, { recursive: true });
       symlinkSync(join(fixtures, "app-hmr", "node_modules"), join(dir, "node_modules"));
+      writeFileSync(
+        join(dir, "gwen.config.ts"),
+        `import { defineConfig } from "@gwenjs/app";\nimport physics2d from "@gwenjs/physics2d/module";\nexport default defineConfig({ mainScene: "main", modules: [physics2d()] });\n`,
+      );
       const previous = process.env.NODE_ENV;
       try {
         for (const prod of [true, false]) {

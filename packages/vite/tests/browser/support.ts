@@ -167,6 +167,8 @@ export interface AppOptions {
   readonly fixture?: keyof typeof FIXTURES;
   /** Replaces the module list of the copied `gwen.config.ts` with the `<pkg>/module` of each package, e.g. `["@gwenjs/physics2d"]`. */
   readonly modules?: readonly string[];
+  /** By package of `modules`: the listed module is called with these options. */
+  readonly moduleOptions?: Readonly<Record<string, object>>;
   /** Sets the `plugins` of a `gwen.config.ts` that has none. */
   readonly plugins?: readonly { readonly src: string; readonly export: string }[];
   /** Installs `fixture-prebundled-plugin` before listen and pre-bundles it. */
@@ -196,7 +198,12 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
       const imports = options.modules.map(
         (name, index) => `import module${index} from ${JSON.stringify(`${name}/module`)};\n`,
       );
-      const listed = options.modules.map((_name, index) => `module${index}`).join(", ");
+      const listed = options.modules
+        .map((name, index) => {
+          const call = options.moduleOptions?.[name];
+          return call === undefined ? `module${index}` : `module${index}(${JSON.stringify(call)})`;
+        })
+        .join(", ");
       writeFileSync(
         config,
         imports.join("") +
@@ -223,10 +230,7 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
     // so the flag is set here and a local run under an agent behaves like CI.
     // Workspace links: pre-bundle `@gwenjs/app` or its `node:fs` helper reaches the page,
     // and pre-bundle a physics package or auto-imports inject it into `physics-core` (F1, F2).
-    // The config of the collider overlay fixture lists physics2d itself.
-    const listed =
-      options.fixture === "collider-overlay-app" ? ["@gwenjs/physics2d"] : (options.modules ?? []);
-    const physics = listed.filter((name) => name.startsWith("@gwenjs/physics"));
+    const physics = (options.modules ?? []).filter((name) => name.startsWith("@gwenjs/physics"));
     const started: ViteDevServer = await createServer({
       root,
       configFile: false,

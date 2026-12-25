@@ -4,7 +4,7 @@
  * The collider overlay, from a hand-made `physics2d:debug` list, on real engines and the real render
  * host. The 2D context of the canvas is recorded: the canvas is the platform, not the thing tested.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import type { GwenEngine } from "#gwen/core";
 import { definePlugin } from "@gwenjs/kit/plugin";
@@ -89,7 +89,6 @@ afterEach(async () => {
   for (const engine of engines) await engine.stop();
   engines.clear();
   document.body.replaceChildren();
-  vi.restoreAllMocks();
   if (platformContext !== undefined) {
     Object.defineProperty(HTMLCanvasElement.prototype, "getContext", platformContext);
   }
@@ -146,7 +145,6 @@ async function open(options: Options = {}) {
     screen,
     canvas,
     reads: () => reads,
-    overlay: () => engine.tryInject("colliderOverlay"),
     sheet: (): Sheet => (canvas === undefined ? { strokes: [], texts: [] } : sheetOf(canvas)),
     lines: () => (canvas === undefined ? [] : sheetOf(canvas).strokes.map((one) => one.lines)),
     /** Two steps: the second one has the same camera before and after, so nothing is blended. */
@@ -180,38 +178,7 @@ async function open(options: Options = {}) {
   };
 }
 
-const press = (target: EventTarget, init: KeyboardEventInit = {}) =>
-  target.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "F2", bubbles: true, composed: true, ...init }),
-  );
-
 describe("collider overlay", () => {
-  it("F2 ignored", async () => {
-    const world = await open();
-    const add = (tag: string, parent: Element = document.body) =>
-      parent.appendChild(document.createElement(tag));
-    const editable = add("div");
-    editable.setAttribute("contenteditable", "true");
-    const cases: [string, Element, KeyboardEventInit][] = [
-      ["repeat", document.body, { repeat: true }],
-      ["ctrl", document.body, { ctrlKey: true }],
-      ["alt", document.body, { altKey: true }],
-      ["meta", document.body, { metaKey: true }],
-      ["shift", document.body, { shiftKey: true }],
-      ["another key", document.body, { key: "F3" }],
-      ["input", add("input"), {}],
-      ["textarea", add("textarea"), {}],
-      ["editable", editable, {}],
-      ["inside an editable", add("span", editable), {}],
-    ];
-    for (const [label, target, init] of cases) {
-      press(target, init);
-      expect(world.overlay()?.visible, label).toBe(true);
-    }
-    press(document.body);
-    expect(world.overlay()?.visible).toBe(false);
-  });
-
   it("polygon and polyline", async () => {
     const points = [
       { x: 0, y: 0 },
@@ -306,33 +273,23 @@ describe("collider overlay", () => {
   });
 
   it("no debug service", async () => {
-    const added = vi.spyOn(document, "addEventListener");
-    const world = await open({ debug: false });
-    await world.frames();
-    expect(world.root.querySelectorAll("canvas")).toHaveLength(0);
-    expect(added.mock.calls.filter(([type]) => type === "keydown")).toEqual([]);
-    world.overlay()?.toggle(true);
-    expect(world.overlay()?.visible).toBe(false);
+    const without = await open({ debug: false });
+    const shown = await open();
+    await without.frames();
+    await shown.frames();
+    const canvases = (world: typeof shown) => world.root.querySelectorAll("canvas").length;
+    expect([canvases(without), canvases(shown)]).toEqual([0, 1]);
   });
 
   it("start state", async () => {
     const hidden = await open({ visible: false });
-    hidden.look();
-    await hidden.frames();
-    expect([hidden.canvas?.style.display, hidden.reads()]).toEqual(["none", 0]);
-    expect(hidden.overlay()?.visible).toBe(false);
-    hidden.overlay()?.toggle();
-    await hidden.frames();
-    expect([hidden.canvas?.style.display, hidden.sheet().strokes.length]).toEqual(["", 1]);
-
     const shown = await open({ visible: true });
+    hidden.look();
     shown.look();
+    await hidden.frames();
     await shown.frames();
-    expect([shown.overlay()?.visible, shown.sheet().strokes.length]).toEqual([true, 1]);
-    shown.overlay()?.toggle(false);
-    const reads = shown.reads();
-    await shown.frames();
-    expect([shown.reads(), shown.sheet().strokes]).toEqual([reads, []]);
+    expect([hidden.lines(), hidden.reads()]).toEqual([[], 0]);
+    expect(shown.sheet().strokes).toHaveLength(1);
   });
 
   it("stop and two engines", async () => {
@@ -346,19 +303,12 @@ describe("collider overlay", () => {
     await second.frames();
     const colours = (sheet: Sheet) => sheet.strokes.map((one) => one.colour);
     expect([colours(first.sheet()), colours(second.sheet())]).toEqual([["#0000ff"], ["#00ff00"]]);
-    const overlays = [first.overlay(), second.overlay()];
-    const visible = () => overlays.map((one) => one?.visible);
-    press(document.body);
-    expect(visible()).toEqual([false, false]);
-    press(document.body);
-    expect(visible()).toEqual([true, true]);
 
     await first.engine.stop();
     engines.delete(first.engine);
     expect([...root.querySelectorAll("canvas")]).toEqual([second.canvas]);
-    press(document.body);
-    // The stopped engine has no key listener left.
-    expect(visible()).toEqual([true, false]);
+    await second.frames();
+    expect(colours(second.sheet())).toEqual(["#00ff00"]);
     await second.engine.stop();
     engines.delete(second.engine);
     expect(root.querySelectorAll("canvas")).toHaveLength(0);

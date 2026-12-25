@@ -1,7 +1,4 @@
 import { defineConfig } from "@gwenjs/app";
-import physics2d from "@gwenjs/physics2d/module";
 
-export default defineConfig({
-  mainScene: "main",
-  modules: [physics2d({ debug: true, gravity: { x: 0, y: 30 }, suspectWarnings: false })],
-});
+// The test lists physics2d: the vite package imports no physics package (architecture map).
+export default defineConfig({ mainScene: "main" });
