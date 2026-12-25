@@ -81,7 +81,19 @@ export function cast(
   if (memory === null) return miss(out);
   let address: number;
   try {
-    // Every number is read before the first write: a getter may cast, in the same words.
+    // The shape first, as a getter read below may cast another one, in the same array. Then every
+    // number is read before the first write: that cast writes in the same words.
+    // Not `shape?.[0]`: a value that can be `undefined` is boxed.
+    let kind = 0;
+    let a = 0;
+    let b = 0;
+    let angle = 0;
+    if (shape !== undefined) {
+      kind = shape[0] ?? 0;
+      a = shape[1] ?? 0;
+      b = shape[2] ?? 0;
+      angle = shape[3] ?? 0;
+    }
     const { x, y } = origin;
     const { x: dx, y: dy } = direction;
     const maxDist = reach.maxDist ?? DEFAULT_METRES * seam.cfg.pixelsPerMeter;
@@ -89,9 +101,9 @@ export function cast(
     const view = viewOf(seam, memory.buffer);
     if (shape !== undefined) {
       // `a`, `b`, then the origin as for a ray, then `angle`.
-      view.setFloat32(at, shape[1] ?? 0, true);
-      view.setFloat32(at + 4, shape[2] ?? 0, true);
-      view.setFloat32(at + 16, shape[3] ?? 0, true);
+      view.setFloat32(at, a, true);
+      view.setFloat32(at + 4, b, true);
+      view.setFloat32(at + 16, angle, true);
       at += 8;
     }
     view.setFloat32(at, x, true);
@@ -104,7 +116,7 @@ export function cast(
     address =
       shape === undefined
         ? pb.physics_cast_ray(groups, skipped, solid)
-        : pb.physics_cast_shape(shape[0] ?? 0, groups, skipped);
+        : pb.physics_cast_shape(kind, groups, skipped);
   } catch (err) {
     const called = shape === undefined ? "physics_cast_ray" : "physics_cast_shape";
     return failExport(seam.st, called, err);
