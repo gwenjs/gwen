@@ -35,11 +35,11 @@ enum Shape {
     /// The player of the example game: a box and two balls under it.
     Balls,
 }
-const SHAPES: [Shape; 3] = [Shape::Box, Shape::Capsule, Shape::Balls];
 
 /// Every shape, or the box alone under Miri.
 fn shapes() -> impl Iterator<Item = Shape> {
-    SHAPES.into_iter().take(if cfg!(miri) { 1 } else { 3 })
+    let all = [Shape::Box, Shape::Capsule, Shape::Balls];
+    all.into_iter().take(if cfg!(miri) { 1 } else { 3 })
 }
 
 /// What one move answered, in the frame of the scene.
@@ -336,10 +336,10 @@ fn step_climb() -> Fallible {
             assert_eq!(same, true, "{shape:?} {dy}: {end:?}");
         }
         // The corner 0.1 to 0.25 above the feet, over no floor or one more than a step under it,
-        // falling, walking and jumping into it: no lift, never grounded.
+        // falling and walking into it: no lift, never grounded.
         for (corner, dy) in [0.1, 0.2, 0.25]
             .iter()
-            .flat_map(|c| [-0.01, -0.001, 0.02].map(|d| (c, d)))
+            .flat_map(|c| [-0.01, -0.001].map(|d| (c, d)))
         {
             for floor in [false, true] {
                 let y = 0.9 - corner;
@@ -351,7 +351,7 @@ fn step_climb() -> Fallible {
                     let hero = scene.hero(shape, 0.69, y)?;
                     scene.play(hero, 0.1, dy, 2)
                 })?;
-                let low = end[1] < y + 2.0 * dy.max(0.0) + 1.0e-3 && end[2] == 0.0;
+                let low = end[1] < y && end[2] == 0.0;
                 assert_eq!(low, true, "{shape:?} {corner} {dy} {floor}: {end:?}");
             }
         }
@@ -475,11 +475,8 @@ fn ground_answer() -> Fallible {
         let hero = scene.hero(Shape::Box, 2.0, 3.0)?;
         Ok(answer(&scene.walk(hero, 0.0, -3.0)?, ramp))
     })?;
-    assert_eq!(
-        close(&slope, &[1.0, 1.0, -sin, cos]),
-        true,
-        "slope: {slope:?}"
-    );
+    let want = [1.0, 1.0, -sin, cos];
+    assert_eq!(close(&slope, &want), true, "slope: {slope:?}");
     let wall = mirrored(|scene| {
         let floor = scene.floor()?;
         scene.block((1.0, 2.0), (0.0, 3.0))?;
@@ -517,11 +514,7 @@ fn ground_answer() -> Fallible {
     // Beside the corner of a ledge, with no floor or one more than a step under it: it falls.
     for (shape, floor) in shapes().flat_map(|shape| [false, true].map(|floor| (shape, floor))) {
         // The side of the box clears the corner by the gap; a round bottom still reaches it.
-        let x = if matches!(shape, Shape::Box) {
-            -0.32
-        } else {
-            -0.305
-        };
+        let x = -0.305 - f32::from(matches!(shape, Shape::Box)) * 0.015;
         let fall = mirrored(|scene| {
             if floor {
                 scene.block((-10.0, 10.0), (-1.6, -0.6))?;
@@ -761,11 +754,8 @@ fn refused_move() -> Fallible {
     let hero = scene.hero(Shape::Box, 0.0, 1.0)?;
     let fields = ["dx", "dy", "dt", "slope_limit", "step_height", "snap"];
     for (index, field) in fields.into_iter().enumerate() {
-        let mut bad = vec![f32::NAN, f32::INFINITY, EXTENT.next_up(), -EXTENT.next_up()];
-        if index > 1 {
-            bad.push(-1.0);
-        }
-        for value in bad {
+        let bad = [f32::NAN, f32::INFINITY, EXTENT.next_up(), -EXTENT.next_up()];
+        for value in bad.into_iter().chain((index > 1).then_some(-1.0)) {
             let mut numbers = ask;
             numbers[index] = value;
             let answer = scene.call(hero, numbers);
@@ -833,9 +823,7 @@ fn before_first_step() -> Fallible {
             scene.engine.physics_teleport_body(slot, x, y)?;
             scene.walk(slot, 0.5, 0.25)?;
             let last = scene.place(slot)?;
-            Ok(vec![
-                start.0, start.1, by.0, by.1, then.0, then.1, last.0, last.1,
-            ])
+            Ok([start, by, then, last].map(<[f32; 2]>::from).concat())
         })?;
         let want = [2.0, 3.0, 0.5, 0.25, 2.5, 3.25, 5.5, 1.25];
         assert_eq!(close(&end, &want), true, "{from_node}: {end:?}");

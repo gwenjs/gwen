@@ -11,6 +11,8 @@ const FIELDS: [&str; 6] = ["dx", "dy", "dt", "slope_limit", "step_height", "snap
 
 /// What a cast met, the part of the way that is free, and where the hero stands at its gap.
 struct Hit<'a> {
+    /// The collider of the hero that met `collider`.
+    own: &'a Collider,
     collider: &'a Collider,
     free: f32,
     normal: Vector,
@@ -24,8 +26,10 @@ type Slide<'a> = (Vector, Option<(Hit<'a>, Vector)>);
 struct Hero<'a> {
     world: &'a PhysicsWorld,
     body: &'a RigidBody,
+    angle: f32,
     up: Vector,
-    feet: f32,
+    /// From the body to the middle of the bottom of its shapes.
+    foot: Vector,
     gap: f32,
     /// The cosine of the steepest ground.
     limit: f32,
@@ -35,7 +39,7 @@ struct Hero<'a> {
 impl<'a> Hero<'a> {
     /// The solid colliders of the body, placed with the body at `at`.
     fn shapes(&self, at: Vector) -> impl Iterator<Item = (&'a Collider, Pose)> {
-        let body = Pose::new(at, self.body.rotation().angle());
+        let body = Pose::new(at, self.angle);
         let set = &self.world.collider_set;
         let own = self.body.colliders().iter().filter_map(|&own| set.get(own));
         own.filter(|own| !own.is_sensor() && own.is_enabled())
@@ -92,6 +96,7 @@ impl<'a> Hero<'a> {
             let off = (along >= self.limit).then(|| self.up / along);
             let back = off.unwrap_or(normal) * (self.gap - contact.dist.max(0.0));
             first = Some(Hit {
+                own,
                 collider,
                 free: hit.time_of_impact,
                 normal,
@@ -102,14 +107,23 @@ impl<'a> Hero<'a> {
         first
     }
 
-    /// The normal of the ground a hit is, `None` for a wall. `edge`: a step edge counts too.
+    /// The normal of the ground a hit is, `None` for a wall. `edge`: the edge of a step counts
+    /// too, with a ground under the hero at most a step under the edge.
     fn ground(&self, at: Vector, hit: &Hit<'_>, edge: bool) -> Option<Vector> {
         let rise = hit.normal.dot(self.up);
         if rise >= self.limit {
             return Some(hit.normal);
         }
-        let height = (hit.point - at).dot(self.up) - self.feet;
-        if !edge || rise <= 0.05 || height > self.step + self.gap {
+        if !edge || rise <= 0.05 {
+            return None;
+        }
+        let foot = at + self.foot;
+        let reach = self.step + self.gap - (hit.point - foot).dot(self.up);
+        let below = Ray::new(foot, -self.up);
+        let (_, floor) = self.among(hit.own, |world| {
+            world.cast_ray_and_get_normal(&below, reach, true)
+        })?;
+        if floor.normal.dot(self.up) < self.limit {
             return None;
         }
         let into = (self.up * rise - hit.normal).normalize_or_zero();
@@ -158,7 +172,7 @@ impl<'a> Hero<'a> {
         let over = *across * free(at + lift, *across);
         let land = self.cast(at + lift + over, -lift - self.up * self.gap)?;
         // There was room to go over it: a low ceiling leaves the hero where it was.
-        let height = (land.point - at).dot(self.up) - self.feet;
+        let height = (land.point - at - self.foot).dot(self.up);
         let body = self.body_of(land.collider);
         let taken = height <= lift.dot(self.up) + self.gap
             && over.length() > self.gap * 0.01
@@ -172,7 +186,7 @@ impl PhysicsWorld {
     pub(crate) fn move_character(
         &self,
         slot: u32,
-        start: Vector,
+        (x, y, angle): (f32, f32, f32),
         numbers: [f32; 6],
     ) -> Result<([u32; 6], Option<Vector>), Physics2DError> {
         for (index, &value) in numbers.iter().enumerate() {
@@ -190,13 +204,15 @@ impl PhysicsWorld {
         if !body.is_kinematic() {
             return Ok(([0, COLLIDER_ID_ABSENT, 0, 0, 0, 0], None));
         }
+        let start = Vector::new(x, y);
         // Against the sign of `gravity.y`, +Y at zero, as the one-way platforms.
         let up = Vector::Y * if self.gravity.y > 0.0 { -1.0 } else { 1.0 };
         let mut hero = Hero {
             world: self,
             body,
+            angle,
             up,
-            feet: 0.0,
+            foot: Vector::ZERO,
             gap: 0.0,
             limit: (slope_limit.min(1.55) + 1.0e-3).cos(),
             step,
@@ -210,7 +226,8 @@ impl PhysicsWorld {
             return Err(Physics2DError::ColliderNotFound { slot, collider_id });
         };
         let size = bounds.extents().max_element();
-        hero.feet = bounds.mins.dot(up).min(bounds.maxs.dot(up)) - start.dot(up);
+        let feet = bounds.mins.dot(up).min(bounds.maxs.dot(up)) - start.dot(up);
+        hero.foot = Vector::new(bounds.center().x - start.x, 0.0) + up * feet;
         hero.gap = size * 0.01;
         let stood = hero.under(start, 2.0 * hero.gap).1.is_some();
         let rise = dy * up.y;

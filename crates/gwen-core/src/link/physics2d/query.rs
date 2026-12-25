@@ -4,7 +4,6 @@ use super::Physics2DLink;
 use crate::ecs::entity::EntityManager;
 use crate::physics2d::Physics2DError;
 use crate::transform::TransformSystem;
-use rapier2d::prelude::Vector;
 
 impl Physics2DLink {
     /// The address of the 17 query words. They are boxed once: it lasts as long as the engine.
@@ -70,7 +69,7 @@ impl Physics2DLink {
         let (Some(world), Some(pose)) = (self.world.as_ref(), pose) else {
             return Err(Physics2DError::BodyNotFound { slot });
         };
-        let (words, target) = world.move_character(slot, Vector::new(pose.0, pose.1), numbers)?;
+        let (words, target) = world.move_character(slot, pose, numbers)?;
         if let Some(at) = target {
             self.set_kinematic_position(slot, at.x, at.y, pose.2)?;
         }
