@@ -183,11 +183,19 @@ export interface PlatformerGroundedSystemOptions {
  *
  * @example
  * ```typescript
- * import { createPlatformerGroundedSystem, useBoxCollider, usePhysics2D } from '@gwenjs/physics2d'
+ * import {
+ *   createPlatformerGroundedSystem,
+ *   useBoxCollider,
+ *   useCapsuleCollider,
+ *   useDynamicBody,
+ *   usePhysics2D,
+ * } from '@gwenjs/physics2d'
  * import { defineActor, useEntityId } from '@gwenjs/core/actor'
  * import { onUpdate } from '@gwenjs/core/system'
  *
  * export const Player = defineActor(PlayerPrefab, () => {
+ *   useDynamicBody({ fixedRotation: true })
+ *   useCapsuleCollider({ radius: 8, height: 32, friction: 0 })
  *   const foot = useBoxCollider({ w: 12, h: 4, offsetY: 18, sensor: true })
  *   const physics = usePhysics2D()
  *   const grounded = createPlatformerGroundedSystem({ physics, sensorId: foot.colliderId })
