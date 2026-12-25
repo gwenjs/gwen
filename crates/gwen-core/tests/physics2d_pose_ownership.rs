@@ -567,3 +567,62 @@ fn a_refused_step_does_not_give_a_pending_body_its_pose() -> Test {
     }
     Ok(())
 }
+
+/// A kinematic body built at `(x, y)` with angle 0, on a node turned by 1 rad.
+fn turned_kinematic(e: &mut Engine, x: f32, y: f32) -> Result<u32, Physics2DError> {
+    let slot = at(e, x, y, 1.0)?;
+    body(e, slot, (Some(x), Some(y)), KINEMATIC, 0.0)?;
+    Ok(slot)
+}
+
+#[test]
+fn an_aim_at_angle_0_before_the_first_step_wins_over_the_node_angle() -> Test {
+    let mut e = world()?;
+    let slot = turned_kinematic(&mut e, 5.0, 3.0)?;
+    e.physics_set_kinematic_position(slot, 5.0, 3.0, 0.0)?;
+    // A refused step keeps the aim for the next one.
+    assert!(e.physics_step(f32::NAN).is_err());
+    e.physics_step(DT)?;
+    assert_eq!(pose(&mut e, slot)?, vec![5.0, 3.0, 0.0]);
+    Ok(())
+}
+
+#[test]
+fn an_aim_at_the_origin_wins_over_the_node_of_a_body_added_without_a_pose() -> Test {
+    let mut e = world()?;
+    let slot = at(&mut e, 3.0, 4.0, 1.0)?;
+    body(&mut e, slot, NONE, KINEMATIC, 0.0)?;
+    e.physics_set_kinematic_position(slot, 0.0, 0.0, 0.0)?;
+    e.physics_step(DT)?;
+    assert_eq!(pose(&mut e, slot)?, vec![0.0, 0.0, 0.0]);
+    Ok(())
+}
+
+#[test]
+fn a_new_body_on_the_slot_of_an_aimed_body_has_no_aim() -> Test {
+    let mut e = world()?;
+    let reused = turned_kinematic(&mut e, 5.0, 3.0)?;
+    let aimed = turned_kinematic(&mut e, 8.0, 9.0)?;
+    e.physics_set_kinematic_position(reused, 5.0, 3.0, 0.0)?;
+    e.physics_set_kinematic_position(aimed, 8.0, 9.0, 0.0)?;
+    e.physics_remove_rigid_body(reused)?;
+    body(&mut e, reused, (Some(5.0), Some(3.0)), KINEMATIC, 0.0)?;
+    e.physics_step(DT)?;
+    assert_eq!(pose(&mut e, reused)?, vec![5.0, 3.0, 1.0]);
+    assert_eq!(pose(&mut e, aimed)?, vec![8.0, 9.0, 0.0]);
+    Ok(())
+}
+
+#[test]
+fn a_teleport_before_the_first_step_drops_the_aim() -> Test {
+    let mut e = world()?;
+    let moved = turned_kinematic(&mut e, 5.0, 3.0)?;
+    let aimed = turned_kinematic(&mut e, 8.0, 9.0)?;
+    e.physics_set_kinematic_position(moved, 5.0, 3.0, 0.0)?;
+    e.physics_set_kinematic_position(aimed, 8.0, 9.0, 0.0)?;
+    e.physics_teleport_body(moved, 20.0, 30.0)?;
+    e.physics_step(DT)?;
+    assert_eq!(pose(&mut e, moved)?, vec![20.0, 30.0, 1.0]);
+    assert_eq!(pose(&mut e, aimed)?, vec![8.0, 9.0, 0.0]);
+    Ok(())
+}
