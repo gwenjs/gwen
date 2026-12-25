@@ -444,6 +444,28 @@ describe("bundle-size", () => {
     expectMarkers(flat, OPS_3D, false);
   });
 
+  it("3D place ships the writer", async () => {
+    const textOf = async (game: "flat" | "deep"): Promise<string> => {
+      const out = path.join(tmp, `place-3d-${game}`);
+      await build({
+        root: path.join(repoRoot, "packages/vite/tests/fixtures/place-3d", game),
+        configFile: false,
+        plugins: gwen(),
+        logLevel: "silent",
+        mode: "production",
+        build: { outDir: out, emptyOutDir: true, minify: true },
+      });
+      const js = walk(out).filter((f) => f.endsWith(".js"));
+      return js.map((f) => fs.readFileSync(path.join(out, f), "utf8")).join("\n");
+    };
+    const flat = await textOf("flat");
+    const deep = await textOf("deep");
+    // Positive controls: the actor is in both builds, and its 2D writer in the two-number one.
+    expectMarkers(flat, ["place-3d-rock", "addEntityTransform"], true);
+    expectMarkers(flat, ["transform3dAdd"], false);
+    expectMarkers(deep, ["place-3d-rock", "transform3dAdd"], true);
+  });
+
   it("physics3d dist has no 2D marker", async () => {
     const dist = await distOf("physics3d");
     // Positive control, as for the 2D test.
