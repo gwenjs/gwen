@@ -227,12 +227,12 @@ pub struct PhysicsWorld3D {
     /// Mapping from stable joint ID (u32) to Rapier ImpulseJointHandle.
     joint_handles: FxHashMap<u32, ImpulseJointHandle>,
     /// Mapping from ECS entity index → [`KinematicCharacterController`] instance
-    /// paired with the `apply_impulses_to_dynamic` flag and the climb grace left, in moves.
+    /// paired with the `apply_impulses_to_dynamic` flag and the climb grace left, in seconds.
     ///
     /// Populated by [`add_character_controller`] and cleared by
     /// [`remove_character_controller`]. One controller per entity is supported;
     /// inserting a second controller for the same entity replaces the first.
-    cc_controllers: FxHashMap<u32, (KinematicCharacterController, bool, u8)>,
+    cc_controllers: FxHashMap<u32, (KinematicCharacterController, bool, f32)>,
     /// Compact slot index for each CC entity (entity_index → 0..MAX_CC_ENTITIES).
     cc_slot_indices: FxHashMap<u32, u32>,
     /// Counter for assigning compact CC slot indices.

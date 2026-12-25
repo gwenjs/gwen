@@ -56,8 +56,8 @@ fn ground_under(
     ground
 }
 
-/// Moves for which the fall stays dropped after a climb rose.
-const CLIMB_GRACE: u8 = 4;
+/// Seconds for which the fall stays dropped after a climb rose.
+const CLIMB_GRACE: f32 = 0.1;
 
 /// Says whether a step the character can climb is just ahead along `level`: seen from one step
 /// higher and past the edge, a walkable face is above its feet.
@@ -168,7 +168,7 @@ impl PhysicsWorld3D {
             ..KinematicCharacterController::default()
         };
         self.cc_controllers
-            .insert(entity_index, (cc, apply_impulses_to_dynamic, 0));
+            .insert(entity_index, (cc, apply_impulses_to_dynamic, 0.0));
         self.cc_slot_indices.insert(entity_index, slot);
         Ok(slot)
     }
@@ -361,20 +361,22 @@ impl PhysicsWorld3D {
             true => [Some(level), Some(desired - level)],
             false => [Some(desired), None],
         };
-        // The level move is kept only if it raised the character, or did a few moves ago:
+        // The level move is kept only if it raised the character, or did a moment ago:
         // Rapier climbs a rounded edge in bursts. A character that only pushes falls.
-        let footed = start.is_some() || grace > 0;
+        let footed = start.is_some() || grace > 0.0;
         let climb = (footed && vy < 0.0 && step_ahead(&all, &cc, hull, &position, level))
             .then(|| own_move([Some(level), None]))
             .map(|(moved, hits)| {
-                let spent = grace.saturating_sub(1);
-                let left = if moved.y > 1.0e-3 { CLIMB_GRACE } else { spent };
+                let spent = grace - dt;
+                // Above the skin nudge of a cast: a slow climb rises very little at each move.
+                let rose = moved.y > 2.0 * cc.normal_nudge_factor;
+                let left = if rose { CLIMB_GRACE } else { spent };
                 (moved, hits, left)
             })
-            .filter(|(_, _, left)| *left > 0);
+            .filter(|(_, _, left)| *left > 0.0);
         let (mut translation, collisions, left) = climb.unwrap_or_else(|| {
             let (moved, hits) = own_move(whole);
-            (moved, hits, 0)
+            (moved, hits, 0.0)
         });
 
         // The carry is a second cast that ignores the platform: a wall still stops it.
