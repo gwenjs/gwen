@@ -204,12 +204,12 @@ describe("physics2d:debug rays", () => {
     const held = engine.tryInject("physics2d:debug");
 
     const disposed = world.ray(labelled(1).options);
-    let ending: (() => void) | undefined;
+    const armed: { end?(): void } = {};
     const second = labelled(2);
     const within = world.ray({
       direction: RIGHT,
       origin: () => {
-        ending?.();
+        armed.end?.();
         return second.origin;
       },
     });
@@ -240,7 +240,7 @@ describe("physics2d:debug rays", () => {
 
     disposed.dispose();
     expect(who(listed(world))).toEqual([2, 3, 4, 5, 6, 7]);
-    ending = () => within.dispose();
+    armed.end = () => within.dispose();
     await advance();
     expect(who(listed(world))).toEqual([3, 4, 5, 6, 7]);
 
