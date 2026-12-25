@@ -13,7 +13,7 @@ const WORDS = {
     order: "in any order",
     lone: "Alone, a shape makes a static body",
     bodyFirst:
-      "still need the body first. With a body composable, call it before any of them. Only an actor with no body composable can call them after its first box, sphere, capsule, convex or compound.",
+      "still need the body first. With a body composable, call it before any of them. Only an actor with no body composable can call them after its first box, sphere, capsule, mesh, convex or compound.",
     total: "2D capsule takes the total height",
   },
   fr: {
@@ -22,7 +22,7 @@ const WORDS = {
     order: "n'importe quel ordre",
     lone: "Seule, une forme crée un corps statique",
     bodyFirst:
-      "demandent encore le corps d'abord. Avec un composable de corps, appelez-le avant chacun d'eux. Seul un acteur sans composable de corps peut les appeler après sa première boîte, sphère, capsule, son premier convex ou compound.",
+      "demandent encore le corps d'abord. Avec un composable de corps, appelez-le avant chacun d'eux. Seul un acteur sans composable de corps peut les appeler après sa première boîte, sphère, capsule, son premier mesh, convex ou compound.",
     total: "capsule 2D prend la hauteur totale",
   },
 };
@@ -78,8 +78,8 @@ describe("3D pages of the round shapes", () => {
         missing.push(...HANDLE.filter((member) => !line.includes(member)));
         if (line.includes("`ColliderHandle3D`"))
           missing.push("handles other than ColliderHandle3D");
-        const others = /mesh.*heightfield.*`ColliderHandle3D`/i;
-        if (!others.test(page)) missing.push("ColliderHandle3D of mesh, heightfield");
+        const others = /heightfield.*`ColliderHandle3D`/i;
+        if (!others.test(page)) missing.push("ColliderHandle3D of heightfield");
       }
       const stale = GONE.filter((words) => page.includes(words));
       return [...missing.map((w) => `${file} lacks ${w}`), ...stale.map((w) => `${file}: ${w}`)];
@@ -93,14 +93,16 @@ describe("3D pages of the round shapes", () => {
 /** Both go on the actor body: what each page says, and what it must no longer say. */
 const HULLS = {
   en: {
-    order: "A box, a sphere, a capsule, a convex and a compound go on the one body of the actor",
-    first: "Only mesh and heightfield colliders still need the body first.",
+    order:
+      "A box, a sphere, a capsule, a mesh, a convex and a compound go on the one body of the actor",
+    first: "Only heightfield colliders still need the body first.",
     sensor:
       "`useConvexCollider` and each shape of `useCompoundCollider` take `sensor` (was `isSensor`)",
   },
   fr: {
-    order: "Une boîte, une sphère, une capsule, un convex et un compound vont sur l'unique corps",
-    first: "Seuls les colliders mesh et heightfield demandent encore le corps d'abord.",
+    order:
+      "Une boîte, une sphère, une capsule, un mesh, un convex et un compound vont sur l'unique corps",
+    first: "Seuls les colliders heightfield demandent encore le corps d'abord.",
     sensor:
       "`useConvexCollider` et chaque forme de `useCompoundCollider` prennent `sensor` (`isSensor` avant)",
   },
@@ -148,5 +150,51 @@ describe("3D pages of convex and compound", () => {
       "Cause. Nothing throws it: `useCompoundCollider` goes on the actor body in any order. Fix. Nothing to fix: the service `addCompoundCollider` returns `null` with no body.",
       "Cause. Aucun appel ne le lève : `useCompoundCollider` va sur le corps de l'acteur dans n'importe quel ordre. Fix. Rien à corriger : le service `addCompoundCollider` renvoie `null` sans corps.",
     ]);
+  });
+});
+
+/** The mesh goes on the actor body too: what each page says, and what it must no longer say. */
+const MESH = {
+  en: {
+    order: "A box, a sphere, a capsule, a mesh, a convex and a compound go on the one body",
+    first: "Only heightfield colliders still need the body first.",
+    sensor: "`useMeshCollider` takes `sensor` (was `isSensor`)",
+    ready: "`ready` settles once: it resolves when the mesh is first in the world",
+  },
+  fr: {
+    order: "Une boîte, une sphère, une capsule, un mesh, un convex et un compound vont sur",
+    first: "Seuls les colliders heightfield demandent encore le corps d'abord.",
+    sensor: "`useMeshCollider` prend `sensor` (`isSensor` avant)",
+    ready: "`ready` se règle une seule fois : elle se résout quand le mesh entre dans le monde",
+  },
+};
+
+/** The members the mesh handle adds to a `BodyCollider`. */
+const MESH_HANDLE = ["`BodyCollider`", "`status`", "`ready`", "`abort()`", "`rebuild()`"];
+
+const MESH_STALE = [
+  "The mesh and heightfield colliders return",
+  "Les colliders mesh et heightfield renvoient",
+  "Only mesh and heightfield",
+  "Seuls les colliders mesh et heightfield",
+  "`offsetZ`, `isSensor`",
+];
+
+describe("3D pages of the mesh", () => {
+  it("mesh pages", () => {
+    const wrong = PAGES.flatMap(({ file, lang }) => {
+      const page = read(file);
+      const missing = Object.values(MESH[lang]).filter((words) => !page.includes(words));
+      const found = MESH_STALE.filter((words) => page.includes(words));
+      if (file.includes("/api/")) {
+        const call = section(page, "useMeshCollider");
+        if (!call.includes("sensor?: boolean")) missing.push("`sensor` of useMeshCollider");
+        if (call.includes("isSensor?: boolean")) found.push("isSensor of useMeshCollider");
+        const handle = page.split("\n").find((line) => /`MeshColliderHandle3D`/.test(line)) ?? "";
+        missing.push(...MESH_HANDLE.filter((member) => !handle.includes(member)));
+      }
+      return [...missing.map((w) => `${file} lacks ${w}`), ...found.map((w) => `${file}: ${w}`)];
+    });
+    expect(wrong).toEqual([]);
   });
 });

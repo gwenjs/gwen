@@ -79,3 +79,38 @@ describe("3D round shape options", () => {
 describe("3D convex and compound options", () => {
   it("convex and compound options", () => check(hullImports, hulls), 60_000);
 });
+
+const meshImports = [
+  'import { preloadMeshCollider, useMeshCollider, usePhysics3D } from "../../src/index.js";',
+  "declare const vertices: Float32Array;",
+  "declare const indices: Uint32Array;",
+  "declare const bvh: ReturnType<typeof preloadMeshCollider>;",
+  "declare const id: Parameters<ReturnType<typeof usePhysics3D>['addCollider']>[0];",
+  // Options held in a variable: an extra name is no excess property there.
+  "declare const old: { vertices: Float32Array; indices: Uint32Array; isSensor: boolean };",
+  "declare const oldBaked: { friction: number; isSensor: boolean };",
+];
+
+const meshes: typeof calls = [
+  ["useMeshCollider({ vertices, indices, sensor: true });", []],
+  ["useMeshCollider(bvh, { sensor: true, friction: 1 });", []],
+  ['useMeshCollider("./a.glb", { sensor: true, mesh: "Ground" });', []],
+  ["useMeshCollider({ vertices, indices, isSensor: true });", [2769]],
+  ["useMeshCollider(bvh, { isSensor: true });", [2769]],
+  ['useMeshCollider("./a.glb", { isSensor: true });', [2769]],
+  ["useMeshCollider(old);", [2769]],
+  ["useMeshCollider(bvh, oldBaked);", [2769]],
+  ['useMeshCollider("./a.glb", oldBaked);', [2769]],
+  ["useMeshCollider({ vertices, indices, oneWay: true });", [2769]],
+  ["useMeshCollider(bvh, { oneWay: true });", [2769]],
+  ['useMeshCollider("./a.glb", { oneWay: true });', [2769]],
+  // The service keeps its own name.
+  [
+    'usePhysics3D().addCollider(id, { shape: { type: "mesh", vertices, indices }, isSensor: true });',
+    [],
+  ],
+];
+
+describe("3D mesh options", () => {
+  it("mesh options", () => check(meshImports, meshes), 60_000);
+});

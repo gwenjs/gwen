@@ -2,7 +2,10 @@
  * The public box, sphere and capsule composables on the body of their actor: real WASM, real
  * `defineActor` and `defineActorPool`, dev and production.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { onReset, useEntityId, useTransform3D } from "#gwen/actor";
 import type { BodyCollider } from "@gwenjs/physics-core";
@@ -13,9 +16,12 @@ import { useCompoundCollider } from "../../src/composables/use-compound-collider
 import { useConvexCollider } from "../../src/composables/use-convex-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";
+import { useMeshCollider } from "../../src/composables/use-mesh-collider";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
 import { useStaticBody } from "../../src/composables/use-static-body";
-import type { Physics3DColliderShape } from "../../src/types/colliders";
+import { _bvhWorkerCallbacks, preloadMeshCollider } from "../../src/plugin/bvh";
+import type { MeshColliderHandle3D, Physics3DColliderShape } from "../../src/types/colliders";
+import { build_bvh_buffer, initSync } from "../../wasm/bvh/gwen_core.js";
 import { codeOf, disposeActorWorlds, openActorWorld, thrown } from "../support/actor-world";
 
 afterEach(disposeActorWorlds);
@@ -757,5 +763,438 @@ describe("convex and compound on the actor body", () => {
     body?.disable();
     body?.enable();
     expect(held(await drop(world, [[8], [12]]))).toEqual([true, false]);
+  });
+});
+
+/** A square 1 m wide with its top at 0.5, centred on `x`, cut in `cells` x `cells`. */
+function ground(x = 0, cells = 1) {
+  const side = cells + 1;
+  const vertices = new Float32Array(side * side * 3);
+  for (let row = 0; row < side; row += 1) {
+    for (let col = 0; col < side; col += 1) {
+      vertices.set([x - 0.5 + col / cells, 0.5, -0.5 + row / cells], (row * side + col) * 3);
+    }
+  }
+  const indices = new Uint32Array(cells * cells * 6);
+  for (let row = 0; row < cells; row += 1) {
+    for (let col = 0; col < cells; col += 1) {
+      const a = row * side + col;
+      indices.set([a, a + side, a + 1, a + 1, a + side, a + side + 1], (row * cells + col) * 6);
+    }
+  }
+  return { vertices, indices };
+}
+/** 512 triangles: built in the worker. */
+const BIG = 16;
+
+type Job = { id: number; vertices: Float32Array; indices: Uint32Array };
+/** The loads that answer only when the test says so, in the order they started. */
+const waiting: (() => void)[] = [];
+const fetched = new Set<string>();
+
+/** Runs on the real `build_bvh_buffer`: only the thread and the network are stand-ins. */
+function gateLoads(): void {
+  vi.stubGlobal("fetch", (url: string) => {
+    const first = !fetched.has(url);
+    fetched.add(url);
+    return new Promise<Response>((resolve) => {
+      waiting.push(() => {
+        const { vertices, indices } = ground();
+        // A "missing" url is a 404 the first time only.
+        const missing = first && url.includes("missing");
+        resolve(
+          missing
+            ? new Response(null, { status: 404 })
+            : new Response(new Uint8Array(build_bvh_buffer(vertices, indices))),
+        );
+      });
+    });
+  });
+  vi.stubGlobal(
+    "Worker",
+    class {
+      onmessage: ((event: { data: unknown }) => void) | null = null;
+      postMessage({ id, vertices, indices }: Job): void {
+        waiting.push(() => {
+          const bvhBytes = build_bvh_buffer(vertices, indices);
+          this.onmessage?.({ data: { id, bvhBytes, error: null } });
+        });
+      }
+    },
+  );
+}
+
+/** Ends the first `count` loads and runs what waits for them. */
+async function answer(count = waiting.length): Promise<void> {
+  for (const end of waiting.splice(0, count)) end();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** What `ready` has done so far: `"pending"`, `"resolved"` or the code of the rejection. */
+function watch(handle: { readonly ready: Promise<void> } | undefined) {
+  const seen = { is: handle ? "pending" : "no handle" };
+  handle?.ready.then(
+    () => (seen.is = "resolved"),
+    (error: unknown) => (seen.is = codeOf(error)),
+  );
+  return seen;
+}
+
+type MeshOptions = { sensor?: boolean; friction?: number; layer?: number; mask?: number };
+/** The three ways a mesh gets into the world, each around `x`. */
+const FORMS = {
+  small: (x = 0, options: MeshOptions = {}) => useMeshCollider({ ...ground(x), ...options }),
+  big: (x = 0, options: MeshOptions = {}) => useMeshCollider({ ...ground(x, BIG), ...options }),
+  url: (x = 0, options: MeshOptions = {}) =>
+    useMeshCollider({ __bvhUrl: "/bvh/flat.bin", offsetX: x, ...options }),
+};
+const SLOW = [FORMS.big, FORMS.url];
+
+/** `rests` of fresh balls at `places`, removed after. */
+async function holds(world: World, ...places: number[]) {
+  const balls = places.map((x) => ballAt(world, x, 2));
+  await world.advance(90);
+  const held = world.rests(balls);
+  for (const ball of balls) world.physics.removeBody(ball);
+  return held;
+}
+
+describe("mesh on the actor body", () => {
+  beforeAll(() => {
+    const wasm = new URL("../../wasm/bvh/gwen_core_bg.wasm", import.meta.url);
+    initSync({ module: readFileSync(fileURLToPath(wasm)) });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    for (const job of _bvhWorkerCallbacks.values()) clearTimeout(job.timeoutId);
+    _bvhWorkerCallbacks.clear();
+    waiting.length = 0;
+    fetched.clear();
+  });
+
+  it("mesh table", () =>
+    table({
+      mesh: { at: [0], add: (x) => void useMeshCollider({ ...ground(), offsetX: x }) },
+    }));
+
+  it("lone meshes", async () => {
+    const world = await openActorWorld();
+    let ids: number[] = [];
+    let id: EntityId | undefined;
+    await world.spawn(() => {
+      id = useEntityId("test");
+      ids = [FORMS.small(0).colliderId, FORMS.small(4).colliderId];
+    });
+    const own = id ?? world.engine.createEntity();
+    expect([world.physics.getBodyKind(own), ids]).toEqual(["fixed", [0, 1]]);
+    expect(await holds(world, 0, 4)).toEqual([true, true]);
+    // The filter of the body is the default of a mesh declared before or after it.
+    for (const bodyFirst of [true, false]) {
+      const x = bodyFirst ? 8 : 20;
+      await world.spawn(() => {
+        if (bodyFirst) useStaticBody({ mask: 0 });
+        FORMS.small(x);
+        FORMS.small(x + 4, { mask: 1 });
+        if (!bodyFirst) useStaticBody({ mask: 0 });
+      });
+      await world.spawn(() => {
+        if (bodyFirst) useStaticBody({ layer: 0 });
+        FORMS.small(x + 2);
+        FORMS.small(x + 6, { layer: 1 });
+        if (!bodyFirst) useStaticBody({ layer: 0 });
+      });
+      expect(await holds(world, x, x + 2, x + 4, x + 6)).toEqual([false, false, true, true]);
+    }
+  });
+
+  it("sensor mesh", async () => {
+    gateLoads();
+    const world = await openActorWorld();
+    let meshes: MeshColliderHandle3D[] = [];
+    let id: EntityId | undefined;
+    await world.spawn(() => {
+      id = useEntityId("test");
+      meshes = [FORMS.small(0, { sensor: true }), FORMS.url(4, { sensor: true })];
+    });
+    await answer();
+    expect(await holds(world, 0, 4)).toEqual([false, false]);
+    const named = world.sensed.filter(([owner]) => owner === id).map(([, sensor]) => sensor);
+    expect([...new Set(named)].sort()).toEqual([0, 1]);
+    expect(meshes.map((mesh) => mesh.isSensor)).toEqual([true, true]);
+  });
+
+  it("two big meshes", async () => {
+    gateLoads();
+    const world = await openActorWorld();
+    const meshes: MeshColliderHandle3D[] = [];
+    const first = await world.spawn(() => void meshes.push(FORMS.big(0)));
+    await world.spawn(() => void meshes.push(FORMS.big(4)));
+    await answer();
+    expect(meshes.map((mesh) => [mesh.colliderId, mesh.status])).toEqual([
+      [0, "active"],
+      [0, "active"],
+    ]);
+    expect(await holds(world, 0, 4)).toEqual([true, true]);
+    world.engine.destroyEntity(first);
+    expect(await holds(world, 0, 4)).toEqual([false, true]);
+  });
+
+  it("mesh ready", async () => {
+    gateLoads();
+    const forms = [
+      ["small", FORMS.small],
+      ["big", FORMS.big],
+      ["url", FORMS.url],
+    ] as const;
+    for (const [name, form] of forms) {
+      const world = await openActorWorld();
+      let mesh: MeshColliderHandle3D | undefined;
+      let atFactory: unknown;
+      let ready = { is: "no handle" };
+      await world.spawn(() => {
+        mesh = form();
+        ready = watch(mesh);
+        atFactory = mesh.status;
+      });
+      const late = name === "small" ? "resolved" : "pending";
+      const state = name === "small" ? "active" : "loading";
+      expect([name, atFactory, mesh?.status, ready.is]).toEqual([name, "loading", state, late]);
+      await answer();
+      expect([name, mesh?.status, ready.is]).toEqual([name, "active", "resolved"]);
+      expect(await holds(world, 0)).toEqual([true]);
+      await world.close();
+    }
+  });
+
+  it("disabled load", async () => {
+    gateLoads();
+    const handle = (world: World) => world.engine.run(() => preloadMeshCollider("/bvh/flat.bin"));
+    for (const oldAfter of [false, true]) {
+      for (const form of ["big", "url", "handle"] as const) {
+        const world = await openActorWorld();
+        const preloaded = form === "handle" ? handle(world) : undefined;
+        let body: ReturnType<typeof useStaticBody> | undefined;
+        let mesh: MeshColliderHandle3D | undefined;
+        let ready = { is: "no handle" };
+        await world.spawn(() => {
+          body = useStaticBody();
+          mesh = preloaded ? useMeshCollider(preloaded) : FORMS[form === "big" ? "big" : "url"]();
+          ready = watch(mesh);
+        });
+        body?.disable();
+        if (!oldAfter) await answer();
+        const label = `${form} oldAfter=${oldAfter}`;
+        expect([label, ready.is]).toEqual([label, "pending"]);
+        body?.enable();
+        await answer();
+        expect([label, ready.is, mesh?.status]).toEqual([label, "resolved", "active"]);
+        expect([label, await holds(world, 0)]).toEqual([label, [true]]);
+        mesh?.remove();
+        // One mesh only: none is left.
+        expect([label, await holds(world, 0)]).toEqual([label, [false]]);
+        await world.close();
+      }
+    }
+  });
+
+  it("reused slot", async () => {
+    gateLoads();
+    for (const form of SLOW) {
+      const world = await openActorWorld();
+      let ready = { is: "no handle" };
+      const first = await world.spawn(() => void (ready = watch(form())));
+      world.engine.destroyEntity(first);
+      await world.spawn(() => void useBoxCollider({ w: 1, h: 1, offsetX: 8 }));
+      await answer();
+      expect(ready.is).toBe("PHYSICS3D:BODY_NOT_FOUND");
+      expect(await holds(world, 0, 8)).toEqual([false, true]);
+      await world.close();
+    }
+  });
+
+  it("ended load", async () => {
+    gateLoads();
+    for (const [name, form] of Object.entries(FORMS)) {
+      for (const end of ["remove", "abort"] as const) {
+        // A small mesh has no load after the build: `remove()` is not one of its cases.
+        if (name === "small" && end === "remove") continue;
+        const world = await openActorWorld();
+        let mesh: MeshColliderHandle3D | undefined;
+        let body: ReturnType<typeof useStaticBody> | undefined;
+        let ready = { is: "no handle" };
+        await world.spawn(() => {
+          mesh = form();
+          ready = watch(mesh);
+          if (end === "abort") mesh.abort();
+          body = useStaticBody();
+        });
+        if (end === "remove") mesh?.remove();
+        await answer();
+        body?.disable();
+        body?.enable();
+        await answer();
+        const label = `${name} ${end}`;
+        expect([label, await holds(world, 0), ready.is]).toEqual([label, [false], "pending"]);
+        if (end === "abort") expect([label, mesh?.status]).toEqual([label, "error"]);
+        await world.close();
+      }
+    }
+  });
+
+  it("changes during load", async () => {
+    gateLoads();
+    for (const form of SLOW) {
+      const world = await openActorWorld();
+      let body: ReturnType<typeof useStaticBody> | undefined;
+      let off: MeshColliderHandle3D | undefined;
+      let bouncy: MeshColliderHandle3D | undefined;
+      await world.spawn(() => {
+        body = useStaticBody();
+        off = form(0);
+        bouncy = form(4);
+        off.enabled = false;
+      });
+      bouncy?.setMaterial?.({ restitution: 1 });
+      await answer();
+      const check = async () => {
+        const balls = [ballAt(world, 0, 3), ballAt(world, 4, 3)];
+        const up = await world.rebounds(balls, 90);
+        expect(world.rests(balls)[0]).toBe(false);
+        expect(up[1]).toBeGreaterThan(2);
+        for (const ball of balls) world.physics.removeBody(ball);
+      };
+      await check();
+      body?.disable();
+      body?.enable();
+      await answer();
+      await check();
+      await world.close();
+    }
+  });
+
+  it("released load", async () => {
+    gateLoads();
+    for (const form of SLOW) {
+      const world = await openActorWorld();
+      const pool = await world.pooled(() => {
+        useStaticBody();
+        form();
+      });
+      const id = pool.acquire();
+      pool.release(id);
+      await world.advance(3);
+      await answer();
+      expect(await holds(world, 0)).toEqual([false]);
+      pool.acquire();
+      await answer();
+      expect(await holds(world, 0)).toEqual([true]);
+      await world.close();
+    }
+  });
+
+  it("rebuilt mesh", async () => {
+    gateLoads();
+    for (const [name, form] of [
+      ["small", FORMS.small],
+      ["url", FORMS.url],
+    ] as const) {
+      for (const inFactory of [true, false]) {
+        const world = await openActorWorld();
+        const next = ground(4);
+        let mesh: MeshColliderHandle3D | undefined;
+        let body: ReturnType<typeof useStaticBody> | undefined;
+        let done: Promise<void> | undefined;
+        const pool = await world.pooled(() => {
+          body = useStaticBody();
+          mesh = form();
+          if (inFactory) done = mesh.rebuild(next.vertices, next.indices);
+        });
+        const id = pool.acquire();
+        await answer();
+        if (!inFactory) done = mesh?.rebuild(next.vertices, next.indices);
+        await done;
+        next.vertices.set(ground(8).vertices);
+        const label = `${name} inFactory=${inFactory}`;
+        const check = async (step: string) => {
+          await answer();
+          const at = `${label} ${step}`;
+          expect([at, await holds(world, 0, 4, 8)]).toEqual([at, [false, true, false]]);
+        };
+        await check("rebuilt");
+        body?.disable();
+        body?.enable();
+        await check("enabled");
+        pool.release(id);
+        await world.advance(1);
+        pool.acquire();
+        await check("reused");
+        const empty = mesh?.rebuild(new Float32Array(0), new Uint32Array(0));
+        expect(await empty?.then(() => "resolved", codeOf)).toBe("PHYSICS3D:MESH_REBUILD_FAILED");
+        body?.disable();
+        body?.enable();
+        await check("after a refused rebuild");
+        // A rebuild keeps what the mesh was told.
+        if (mesh) mesh.enabled = false;
+        const again = ground(4);
+        await mesh?.rebuild(again.vertices, again.indices);
+        expect([label, mesh?.enabled, await holds(world, 4)]).toEqual([label, false, [false]]);
+        await world.close();
+      }
+    }
+    const world = await openActorWorld();
+    let mesh: MeshColliderHandle3D | undefined;
+    await world.spawn(() => {
+      mesh = FORMS.small();
+      useStaticBody({ mask: 0 });
+    });
+    const next = ground(4);
+    await mesh?.rebuild(next.vertices, next.indices);
+    mesh?.setMaterial({ restitution: 1 });
+    expect(await holds(world, 4)).toEqual([false]);
+    // The arrays of the first call are copied too.
+    const given = ground(8);
+    let body: ReturnType<typeof useStaticBody> | undefined;
+    await world.spawn(() => {
+      useMeshCollider(given);
+      body = useStaticBody();
+    });
+    given.vertices.set(ground(12).vertices);
+    body?.disable();
+    body?.enable();
+    expect(await holds(world, 8, 12)).toEqual([true, false]);
+  });
+
+  it("failed fetch", async () => {
+    gateLoads();
+    for (const form of ["url", "handle"] as const) {
+      const world = await openActorWorld();
+      const url = `/bvh/missing-${form}.bin`;
+      const preloaded =
+        form === "handle" ? world.engine.run(() => preloadMeshCollider(url)) : undefined;
+      let body: ReturnType<typeof useStaticBody> | undefined;
+      let mesh: MeshColliderHandle3D | undefined;
+      let ready = { is: "no handle" };
+      // The handle fetches first: its 404 leaves the cache before the collider asks.
+      if (preloaded) {
+        fetched.delete(url);
+        await answer();
+      }
+      await world.spawn(() => {
+        body = useStaticBody();
+        mesh = preloaded ? useMeshCollider(preloaded) : useMeshCollider({ __bvhUrl: url });
+        ready = watch(mesh);
+      });
+      await answer();
+      const failed = "PHYSICS3D:BVH_LOAD_FAILED";
+      expect([form, ready.is, mesh?.status]).toEqual([form, failed, "error"]);
+      body?.disable();
+      body?.enable();
+      expect([form, mesh?.status]).toEqual([form, "loading"]);
+      await answer();
+      expect([form, ready.is, mesh?.status]).toEqual([form, failed, "active"]);
+      expect(await holds(world, 0)).toEqual([true]);
+      await world.close();
+    }
   });
 });

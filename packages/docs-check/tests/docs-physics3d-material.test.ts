@@ -103,8 +103,8 @@ describe("physics3d collider material docs", () => {
       expect(signature, file).toContain("  friction?: number\n");
       expect(signature, file).toContain("  restitution?: number\n");
       expect(signature, file).toContain("  material?: string\n");
-      expect(signature, file).toContain("  isSensor?: boolean\n");
-      expect(signature, file).not.toContain("  sensor?: boolean");
+      expect(signature, file).toContain("  sensor?: boolean\n");
+      expect(signature, file).not.toContain("  isSensor?: boolean");
       expect(signature, file).not.toContain("source: string |");
     }
   });
