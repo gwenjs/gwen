@@ -343,10 +343,8 @@ import { useBoxCollider } from "@gwenjs/physics3d";
 
 export const PlateActor = defineActor(definePrefab([]), () => {
   const plate = useBoxCollider({ w: 2, h: 0.5, d: 2, sensor: true });
-  let pressed = false;
-  plate.onEnter(() => (pressed = true));
-  plate.onExit(() => (pressed = plate.touching > 0));
-  return { pressed: () => pressed };
+  plate.onEnter((other) => console.log("enter", other));
+  plate.onExit(() => console.log("left on it", plate.touching));
 });
 ```
 

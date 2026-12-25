@@ -20,7 +20,6 @@ export interface Touch {
 
 function createTouches() {
   const rows = new Map<EntityId, Touch[]>();
-  /** The calls of one dispatch, in the order of the buffer. */
   const touched: Touch[] = [];
   const whom: EntityId[] = [];
   const called: Listener[][] = [];
@@ -33,9 +32,7 @@ function createTouches() {
     },
     forget: (entityId: EntityId) => rows.delete(entityId),
     /** Starts a dispatch: a call that a throw left is dropped. */
-    begin(): void {
-      queued = 0;
-    },
+    begin: () => void (queued = 0),
     /** One collider pair with `other` starts or ends. An end with no start kept does nothing. */
     note(
       entityId: EntityId,
@@ -61,7 +58,6 @@ function createTouches() {
       whom[queued] = other;
       called[queued++] = start ? touch.enter : touch.exit;
     },
-    /** Runs the listeners of the dispatch. */
     flush(): void {
       for (let index = 0; index < queued; index += 1) {
         const touch = touched[index];
@@ -74,13 +70,11 @@ function createTouches() {
   };
 }
 
-/** The table of one engine. */
 export type Touches = ReturnType<typeof createTouches>;
 
 // Made on first use, not when this module loads: a test may mock `@gwenjs/core` without it.
 let local: EngineLocal<Touches> | undefined;
 
-/** The table of each engine. `get` makes it, at the first actor collider. */
 export function touchTables(): EngineLocal<Touches> {
   return (local ??= createEngineLocal(createTouches));
 }
