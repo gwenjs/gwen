@@ -1,6 +1,6 @@
 /**
- * `castShape` with `out` allocates nothing, with fractional answers that change at each call.
- * Real WASM, Node 22.
+ * `castShape` with `out` allocates nothing when a game casts the three kinds of shape, with
+ * fractional sizes and fractional answers that change at each call. Real WASM, Node 22.
  */
 import { setFlagsFromString } from "node:v8";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -24,9 +24,12 @@ const WARMUP_LOOPS = 10;
  */
 const MAX_BYTES_PER_CAST = 4;
 /** An integer is stored in the field itself and hides an allocation: most answers are not. */
-const MIN_FRACTIONAL = 300;
+const MIN_FRACTIONAL = 900;
 
-/** Integer inputs, as in the ray gate. The answers are fractional: a ball, hit off its centre. */
+/**
+ * Integer origins and directions, as in the ray gate. The answers are fractional: a ball, hit off
+ * its centre.
+ */
 const ORIGIN = { x: 0, y: 0 };
 const DIRECTION = { x: 1, y: 0 };
 
@@ -71,21 +74,29 @@ async function bytesPerCall(run: () => void): Promise<number> {
 test("castShape into out allocates nothing", async () => {
   expect(typeof physics2d.castShape).toBe("function");
   const physics = handle.engine.inject("physics2d");
-  const options = {
-    shape: { type: "box", w: 2, h: 2 },
-    origin: ORIGIN,
-    direction: DIRECTION,
-  } satisfies physics2d.CastShapeOpts;
-  const out: RaycastResult = physics2d.castShape(physics, options);
-  const bytes = await bytesPerCall(() => {
+  // One object layout per kind, and no whole half size: what V8 can box when the kinds mix.
+  const at = { origin: ORIGIN, direction: DIRECTION };
+  const box: physics2d.CastShapeOpts = { ...at, shape: { type: "box", w: 2.3, h: 1.7 } };
+  const ball: physics2d.CastShapeOpts = { ...at, shape: { type: "sphere", radius: 0.7 } };
+  const capsule: physics2d.CastShapeOpts = {
+    ...at,
+    shape: { type: "capsule", radius: 0.7, height: 3.3 },
+  };
+  const out: RaycastResult = physics2d.castShape(physics, box);
+  const perThree = await bytesPerCall(() => {
     moving();
-    physics2d.castShape(physics, options, out);
+    physics2d.castShape(physics, box, out);
+    physics2d.castShape(physics, ball, out);
+    physics2d.castShape(physics, capsule, out);
   });
+  const bytes = perThree / 3;
   let fractional = 0;
   for (let i = 0; i < CALLS; i++) {
     moving();
-    physics2d.castShape(physics, options, out);
-    if (out.hit && !Number.isInteger(out.distance)) fractional += 1;
+    for (const options of [box, ball, capsule]) {
+      physics2d.castShape(physics, options, out);
+      if (out.hit && !Number.isInteger(out.distance)) fractional += 1;
+    }
   }
   console.log(`${bytes.toFixed(2)} B per castShape into out, ${fractional} fractional distances`);
   expect(bytes).toBeLessThanOrEqual(MAX_BYTES_PER_CAST);
