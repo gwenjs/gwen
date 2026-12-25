@@ -38,6 +38,7 @@ const EN = {
     "react once per pair, never to know whether two bodies still touch",
     "the last event of that pair in the full list",
   ],
+  list: "the last event of that pair in the full list (`getCollisionContacts()`) tells that. Each contact of that list holds `entityA` and `entityB`: there, a pair is both entities and both collider ids.",
 };
 
 const FR = {
@@ -50,6 +51,7 @@ const FR = {
     "réagir une fois par paire, jamais pour savoir si deux corps se touchent encore",
     "le dernier événement de cette paire dans la liste complète",
   ],
+  list: "le dernier événement de cette paire dans la liste complète (`getCollisionContacts()`). Chaque contact de cette liste porte `entityA` et `entityB` : une paire y est faite des deux entités et des deux ids de collider.",
 };
 
 const OPTION_ROWS = [
@@ -91,6 +93,14 @@ describe("2D docs — coalesceEvents has no effect", () => {
         for (const sentence of limit) {
           expect(page(file), file).toContain(sentence);
         }
+      }
+    }
+  });
+
+  it("the four 2D pages read the last event in the list that holds the entities", () => {
+    for (const { pages, list } of [EN, FR]) {
+      for (const file of pages) {
+        expect(page(file), file).toContain(list);
       }
     }
   });
