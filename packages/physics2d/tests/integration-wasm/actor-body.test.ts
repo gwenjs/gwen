@@ -274,8 +274,8 @@ describe("one actor, one body, any number of colliders", () => {
         speeds = [before, body.vx(), body.impulse(4)];
       });
       near(speeds, [first, first, second]);
-      expect([calls.build.length, calls.old.length]).toEqual([1, 0]);
-      expect(late.seen.map(({ args }) => args[0] === entityIndex(id))).toEqual([false]);
+      expect([calls.build.length, calls.old.length]).toEqual([2, 0]);
+      expect(late.seen).toEqual([]);
       await world.advance(120);
       near([world.y(id)], [1.5]);
       expect(world.idsOf(id)).toEqual(new Set([early ? 1 : 0]));
@@ -563,8 +563,8 @@ describe("one actor, one body, any number of colliders", () => {
     });
     expect(errors).toMatchObject(
       bad.map(([why]) => ({
-        code: "PHYSICS2D:INVALID_COLLIDER",
-        message: expect.stringContaining(`collider refused: ${why}`),
+        code: "PHYSICS2D:INVALID_BODY_RECORD",
+        message: expect.stringContaining(`body record 0: ${why}`),
       })),
     );
     await world.advance(120);

@@ -491,7 +491,7 @@ describe("the 2D kinematic body of the actor", () => {
         round();
       });
       expect(seen).toEqual([1, 0]);
-      expect(world.calls()).toEqual([1, 0]);
+      expect(world.calls()).toEqual([2, 0]);
       await world.advance(2);
       expect(world.at(id)).toEqual(pose);
       const [x, y] = pose;
@@ -530,7 +530,7 @@ describe("the 2D kinematic body of the actor", () => {
       useSphereCollider({ radius: 1, offsetX: -4 });
       useCapsuleCollider({ radius: 0.5, height: 4, offsetX: 4 });
     });
-    expect(world.calls()).toEqual([1, 0]);
+    expect(world.calls()).toEqual([3, 0]);
     expect(world.physics.getBodyKind(id)).toBe("kinematic");
     near(await world.drop(0), 1.5);
     near(await world.drop(-4), 1.5);

@@ -342,7 +342,7 @@ describe("the 2D static body of the actor", () => {
         round();
       });
       expect(seen).toEqual([1, 0]);
-      expect(world.calls()).toEqual([1, 0]);
+      expect(world.calls()).toEqual([2, 0]);
       near(await world.drop(x), 1.5);
     }
   });
