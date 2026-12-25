@@ -16,12 +16,24 @@
 import { describe, it, expect } from "vitest";
 import * as score from "./perf-score";
 import { evaluatePerfGate } from "./perf-score";
-import type { PerfPayload, PerfReport } from "./perf-score";
-import thresholds from "./physics-perf-thresholds.json";
+import type { PerfPayload, PerfReport, PerfThresholds } from "./perf-score";
 
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
+
+/** Example limits. The real ones are checked against real measures by `physics2d.gate.ts`. */
+const thresholds: PerfThresholds = {
+  version: 1,
+  metrics: {
+    solverHighStepP95Ms: { max: 10, weight: 3 },
+    solverHighTunnelRate: { max: 0, weight: 4 },
+    solverEsportStepP95Ms: { max: 12, weight: 2 },
+    solverEsportTunnelRate: { max: 0, weight: 4 },
+    tilemapBuildMs: { max: 1000, weight: 2 },
+    tilemapPatchMs: { max: 120, weight: 2 },
+  },
+};
 
 /** A payload where all metrics are well under their thresholds. */
 const passingPayload: PerfPayload = {
