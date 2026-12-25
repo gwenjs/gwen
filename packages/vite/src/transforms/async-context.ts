@@ -1,7 +1,7 @@
 /**
- * `gwen:async-context` wraps the body, each `await` and each `for await` of an inline async
- * handler passed to `onEnter`, `onExit`, `onPreload`, or `withAsyncContext`.
- * The callee is the import binding from `ctx.resolveCallee`.
+ * `gwen:async-context` wraps the body, each `await`, `for await` and `await using` of an inline
+ * async handler passed to `onEnter`, `onExit`, `onPreload`, `withAsyncContext` (imports, by
+ * `ctx.resolveCallee`) or the `onEnter` of a scene factory argument (`scene-self.ts`).
  * A nested `await` in an await argument raises `VITE:TRANSFORM_UNSUPPORTED`.
  */
 
@@ -10,12 +10,16 @@ import type {
   AwaitExpression,
   CallExpression,
   ForOfStatement,
+  ForStatement,
   Function,
   Node,
   Program,
+  VariableDeclaration,
+  VariableDeclarator,
 } from "oxc-parser";
 import { walk, type WalkerThisContextEnter } from "../oxc/index.js";
 import { ViteErrorCodes } from "../errors.generated.js";
+import { sceneSelf } from "./scene-self.js";
 import type { GwenSourceTransform, TransformContext, TransformEdit } from "../pipeline/types.js";
 
 const PREFIX = "__resume(await __wait(()=>";
@@ -25,6 +29,8 @@ const CLOSE = " } finally { __leave(); }";
 const LOOP_OPEN = "try { ";
 const LOOP_CLOSE = " } finally { __resume(); }";
 const RESUME = "__resume();";
+// Released first, it ends the part. The key is the one a lowered `await using` reads.
+const LEAVE = '{ [Symbol.asyncDispose ?? Symbol.for("Symbol.asyncDispose")]: __leave }';
 const BOOTSTRAP = "@gwenjs/core/bootstrap";
 const HELPER_IMPORT = `import { asyncContext as __asyncContext } from "${BOOTSTRAP}";\n`;
 const EACH_IMPORT = `import { asyncEach as __each } from "${BOOTSTRAP}";\n`;
@@ -97,38 +103,64 @@ function pushBinding(
   edits.push({ kind: "insert", at: body.end, text: `${CLOSE} }` });
 }
 
-function openLoop(edits: TransformEdit[], loop: ForOfStatement, at: number): void {
-  const { right, body } = loop;
+/** The resource this transform writes: its presence says it already wrote there. */
+function isLeave({ id }: VariableDeclarator): boolean {
+  return id.type === "Identifier" && id.name.startsWith("__end");
+}
+
+/** An `await using` this transform has not written in yet. */
+function isUsing(node: Node | null): node is VariableDeclaration {
+  if (node?.type !== "VariableDeclaration" || node.kind !== "await using") return false;
+  return !node.declarations.some(isLeave);
+}
+
+type Loop = ForOfStatement | ForStatement;
+
+function openLoop(edits: TransformEdit[], loop: Loop, at: number, leave: () => string): void {
   edits.push({ kind: "insert", at, text: LOOP_OPEN });
-  edits.push({ kind: "insert", at: right.start, text: "__each(" });
+  // A `for (;;)` keeps the context through its turns: only its end releases.
+  if (loop.type === "ForStatement") return;
+  const { left, right, body } = loop;
+  if (loop.await) edits.push({ kind: "insert", at: right.start, text: "__each(" });
+  // Released at the end of each turn, before the loop variable.
+  const turn = isUsing(left) ? `${RESUME} await using ${leave()};` : RESUME;
   if (body.type === "BlockStatement") {
-    edits.push({ kind: "insert", at: body.start + 1, text: ` ${RESUME}` });
+    edits.push({ kind: "insert", at: body.start + 1, text: ` ${turn}` });
     return;
   }
-  edits.push({ kind: "insert", at: body.start, text: `{ ${RESUME} ` });
+  edits.push({ kind: "insert", at: body.start, text: `{ ${turn} ` });
 }
 
-function closeLoop(edits: TransformEdit[], { right, body, end }: ForOfStatement): void {
-  edits.push({ kind: "insert", at: right.end, text: ", __leave)" });
-  if (body.type !== "BlockStatement") edits.push({ kind: "insert", at: body.end, text: " }" });
-  edits.push({ kind: "insert", at: end, text: LOOP_CLOSE });
+function closeLoop(edits: TransformEdit[], loop: Loop): void {
+  if (loop.type === "ForOfStatement") {
+    const { right, body } = loop;
+    if (loop.await) edits.push({ kind: "insert", at: right.end, text: ", __leave)" });
+    if (body.type !== "BlockStatement") edits.push({ kind: "insert", at: body.end, text: " }" });
+  }
+  edits.push({ kind: "insert", at: loop.end, text: LOOP_CLOSE });
 }
 
-/** The `for await` that `node` is or labels, unless the build already wrote it. */
-function loopOf(node: Node): ForOfStatement | undefined {
+/** The loop that `node` is or labels, when the context must come back in it or after it. */
+function loopOf(node: Node): Loop | undefined {
   if (node.type === "LabeledStatement") return loopOf(node.body);
-  if (node.type !== "ForOfStatement" || !node.await) return undefined;
-  return isCallOf(node.right, "__each") ? undefined : node;
+  if (node.type === "ForStatement") return isUsing(node.init) ? node : undefined;
+  if (node.type !== "ForOfStatement") return undefined;
+  if (node.await) return isCallOf(node.right, "__each") ? undefined : node;
+  const written =
+    node.body.type === "BlockStatement" &&
+    node.body.body.some((s) => s.type === "VariableDeclaration" && s.declarations.some(isLeave));
+  return isUsing(node.left) && !written ? node : undefined;
 }
 
+/** `loops` counts the `for await`, which need `__each`. `awaits` counts all the rest. */
 interface Rewritten {
   readonly awaits: number;
   readonly loops: number;
 }
 
 /**
- * Edits at one offset keep the order they are pushed in: a loop opens on `enter` and closes on
- * `leave`, so the texts of what it holds stay inside its own.
+ * Edits at one offset keep the order they are pushed in: a loop or a block opens on `enter` and
+ * closes on `leave`, so the texts of what it holds stay inside its own.
  */
 function collect(
   handler: ArrowFunctionExpression | Function,
@@ -137,7 +169,13 @@ function collect(
 ): Rewritten {
   const loops = new Set<Node>();
   let awaits = 0;
+  let forAwaits = 0;
   let awaitDepth = 0;
+  let ends = 0;
+  const leave = (): string => `__end${(ends += 1)} = ${LEAVE}`;
+  // The body of the handler needs no `try`: the handler ends where it does.
+  const isUsingBlock = (node: Node): boolean =>
+    node.type === "BlockStatement" && node !== handler.body && node.body.some(isUsing);
   walk(handler, {
     enter(this: WalkerThisContextEnter, node) {
       if (node !== handler && isFunctionOrClass(node)) {
@@ -147,9 +185,12 @@ function collect(
       // The outermost label comes first: the `try` goes before it, so the labels stay on the loop.
       const loop = loopOf(node);
       if (loop !== undefined && !loops.has(loop)) {
-        openLoop(edits, loop, node.start);
+        openLoop(edits, loop, node.start, leave);
         loops.add(loop);
+        if (loop.type === "ForOfStatement" && loop.await) forAwaits += 1;
+        else awaits += 1;
       }
+      if (isUsingBlock(node)) edits.push({ kind: "insert", at: node.start + 1, text: " try {" });
       if (node.type !== "AwaitExpression") return;
       if (awaitDepth > 0) {
         ctx.raise(ViteErrorCodes.TRANSFORM_UNSUPPORTED, node, NESTED_WHAT, NESTED_HINT);
@@ -160,11 +201,18 @@ function collect(
       awaits += 1;
     },
     leave(node) {
-      if (node.type === "ForOfStatement" && loops.has(node)) closeLoop(edits, node);
+      // A leave after each resource: a later initializer that throws still leaves the others.
+      for (const { init, end } of isUsing(node) ? node.declarations : []) {
+        if (init !== null) edits.push({ kind: "insert", at: end, text: `, ${leave()}` });
+      }
+      if (isUsingBlock(node)) edits.push({ kind: "insert", at: node.end - 1, text: LOOP_CLOSE });
+      if ((node.type === "ForOfStatement" || node.type === "ForStatement") && loops.has(node)) {
+        closeLoop(edits, node);
+      }
       if (node.type === "AwaitExpression") awaitDepth -= 1;
     },
   });
-  return { awaits, loops: loops.size };
+  return { awaits: awaits + ends, loops: forAwaits };
 }
 
 function instrument(
@@ -205,12 +253,14 @@ export const asyncContext: GwenSourceTransform = {
   name: "gwen:async-context",
   run(program, ctx) {
     const edits: TransformEdit[] = [];
+    const isSelfEnter = sceneSelf(program, ctx);
     let awaits = 0;
     let loops = 0;
     walk(program, {
       enter(node) {
         if (node.type !== "CallExpression") return;
-        if (!isAsyncCallee(node, ctx)) return;
+        const typed = node.arguments.some(isAsyncHandler) && isSelfEnter(node);
+        if (!typed && !isAsyncCallee(node, ctx)) return;
         for (const argument of node.arguments) {
           if (!isAsyncHandler(argument)) continue;
           const found = instrument(argument, edits, ctx);
