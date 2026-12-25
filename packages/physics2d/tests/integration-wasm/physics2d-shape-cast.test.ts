@@ -225,6 +225,64 @@ describe("physics2d shape cast (real wasm)", () => {
     }
   });
 
+  it("a getter that casts another shape", async () => {
+    const { castShape } = shapes();
+    const { physics, box, step } = await openWorld();
+    box(10, 0, 1, 15); // left face at x = 9
+    await step();
+
+    // A ball of radius 3 stops at 6, a shape of half width 1 at 8.
+    const big: physics2d.QueryShape = { type: "sphere", radius: 3 };
+    /** Casts the big ball, then gives `value`: a getter that aims with a cast of its own. */
+    const after = (value: number) => {
+      castShape(physics, { shape: big, origin: ORIGIN, direction: RIGHT });
+      return value;
+    };
+    const good: physics2d.CastShapeOpts = { shape: BALL, origin: ORIGIN, direction: RIGHT };
+    const getters: readonly physics2d.CastShapeOpts[] = [
+      {
+        ...good,
+        origin: {
+          get x() {
+            return after(0);
+          },
+          y: 0,
+        },
+      },
+      {
+        ...good,
+        direction: {
+          get x() {
+            return after(1);
+          },
+          y: 0,
+        },
+      },
+      {
+        shape: BALL,
+        origin: ORIGIN,
+        direction: RIGHT,
+        get maxDist() {
+          return after(100);
+        },
+      },
+      {
+        ...good,
+        shape: {
+          type: "box",
+          w: 2,
+          get h() {
+            return after(2);
+          },
+        },
+      },
+    ];
+
+    expect(getters.map((options) => round(castShape(physics, options).distance))).toEqual([
+      8, 8, 8, 8,
+    ]);
+  });
+
   it("shape cast max distance", async () => {
     const { castShape } = shapes();
     const { physics, box, step } = await openWorld({ pixelsPerMeter: 50 });
