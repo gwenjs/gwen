@@ -93,7 +93,7 @@ export type ActorMesh3D = BodyCollider & {
  * is gone.
  */
 export function useActorMesh3D(physics: Physics3DAPI, options: ActorMeshOptions): ActorMesh3D {
-  const entityId = useEntityId("useActorMesh3D");
+  const entityId = useEntityId("useMeshCollider");
   const { __bvhUrl, vertices, indices, sensor: isSensor = false, ...surface } = options;
   // Copies: the mesh is built after the factory, and again at each build.
   const shape = {
@@ -147,7 +147,7 @@ export function useActorMesh3D(physics: Physics3DAPI, options: ActorMeshOptions)
 
   // Read before the plugins go: a body that is off then has no mesh to miss.
   let heldAtStop = false;
-  const unhookStop = useEngine("useActorMesh3D").hooks.hook("engine:stop", () => {
+  const unhookStop = useEngine("useMeshCollider").hooks.hook("engine:stop", () => {
     heldAtStop = inWorld();
   });
   // Before the add, which can throw: a factory that throws runs the hooks registered until then.
@@ -220,8 +220,12 @@ export function useActorMesh3D(physics: Physics3DAPI, options: ActorMeshOptions)
     // Another error (a dead entity) passes through as it is.
     const refused = cause instanceof GwenError && "exportName" in cause;
     if (cause !== undefined && !refused) throw cause;
-    throw new GwenError(Physics3DErrorCodes.MESH_REBUILD_FAILED, "Mesh collider rebuild failed.", {
-      composable: "useActorMesh3D",
+    const message =
+      cause === undefined
+        ? `Mesh collider rebuild failed for entity ${String(entityId)}, collider ${base.colliderId}.`
+        : "Mesh collider rebuild failed.";
+    throw new GwenError(Physics3DErrorCodes.MESH_REBUILD_FAILED, message, {
+      composable: "useMeshCollider",
       cause,
     });
   };

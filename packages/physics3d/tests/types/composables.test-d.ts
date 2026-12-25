@@ -109,7 +109,7 @@ describe("physics3d composable inference", () => {
     expectTypeOf(useMeshCollider).returns.toEqualTypeOf<MeshColliderHandle3D>();
     useMeshCollider("./a.glb");
     useMeshCollider("../maps/a.glb");
-    useMeshCollider("./a.glb", { mesh: "T", friction: 1, isSensor: true, layer: "ground" });
+    useMeshCollider("./a.glb", { mesh: "T", friction: 1, sensor: true, layer: "ground" });
     useMeshCollider({ vertices });
     useMeshCollider(handle);
     // The build reads only a literal that starts with ./ or ../ and ends in .glb.
@@ -129,7 +129,7 @@ describe("physics3d composable inference", () => {
     const handle = preloadMeshCollider("bvh-1.bin");
     expectTypeOf(useMeshCollider).returns.toEqualTypeOf<MeshColliderHandle3D>();
     useMeshCollider(handle);
-    useMeshCollider(handle, { friction: 1, layer: "ground", isSensor: true });
+    useMeshCollider(handle, { friction: 1, layer: "ground", sensor: true });
     useMeshCollider(handle, {});
     useMeshCollider({ vertices });
     useMeshCollider("./a.glb", { mesh: "T" });

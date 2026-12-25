@@ -121,7 +121,9 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 ## Colliders
 
-A box, a sphere, a capsule, a convex and a compound go on the one body of the actor, in any order with the body composable, several shapes on one body. Alone, a shape makes a static body at the actor's node. A compound is a short form of several shape calls, in the order of its list; an empty list adds nothing. Only mesh and heightfield colliders still need the body first. With a body composable, call it before any of them. Only an actor with no body composable can call them after its first box, sphere, capsule, convex or compound. Their handles keep their own ids, from 65536; the `colliderId` of the other shapes is its index in the actor.
+A box, a sphere, a capsule, a mesh, a convex and a compound go on the one body of the actor, in any order with the body composable, several shapes on one body. Alone, a shape makes a static body at the actor's node. A compound is a short form of several shape calls, in the order of its list; an empty list adds nothing. Only heightfield colliders still need the body first. With a body composable, call it before any of them. Only an actor with no body composable can call them after its first box, sphere, capsule, mesh, convex or compound. Their handles keep their own ids, from 65536; the `colliderId` of the other shapes is its index in the actor.
+
+`useMeshCollider` takes `sensor` (was `isSensor`) and no `oneWay`. The mesh is built after the factory, so `status` is `'loading'` there. `ready` settles once: it resolves when the mesh is first in the world, after the build of the body for a small mesh, after the load for a baked file or a mesh of 500 triangles or more. It rejects when the mesh or a material set during the load is refused, when the load fails, when the actor ends first, or when the engine ends during a load. It stays pending after `remove()` or `abort()`, and when the engine ends while the body is off.
 
 Add collision shapes with collider composables. An actor can have multiple colliders:
 
@@ -193,7 +195,7 @@ An explicit `friction` or `restitution` overrides that one field of the `materia
 
 **Heightfield** accepts `layer`, `mask`, `material`, `friction`, and `restitution` with the same meaning. It has no `isSensor` and no position offset.
 
-**Mesh** accepts `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, and `restitution` with the same meaning. An explicit `friction` or `restitution` overrides that one field of the `material` preset, `0` included. The preset density is not applied to a mesh.
+**Mesh** accepts `offsetX`, `offsetY`, `offsetZ`, `sensor`, `layer`, `mask`, `material`, `friction`, and `restitution` with the same meaning. An explicit `friction` or `restitution` overrides that one field of the `material` preset, `0` included. The preset density is not applied to a mesh.
 
 **Compound** accepts `layer` and `mask` with the same meaning, shared by every shape. It has no `material`. Each shape in `shapes` has its own offset, `sensor`, `friction`, and `restitution`. Without `layer` or `mask`, those of the body hold.
 
@@ -525,7 +527,7 @@ The path must be a string literal in the call, or an identifier bound by `const`
 - `initialLinearVelocity?: Partial<Vec3>` — Starting velocity
 - `initialAngularVelocity?: Partial<Vec3>` — Starting angular velocity
 - `quality?: QualityPreset` — `'low'`, `'medium'`, `'high'`, or `'esport'` (default: `'medium'`)
-- `layer?`, `mask?` — Default of the box, sphere, capsule, convex and compound of the actor; a shape wins, each on its own, `0` included. No effect on the other shapes
+- `layer?`, `mask?` — Default of the box, sphere, capsule, mesh, convex and compound of the actor; a shape wins, each on its own, `0` included. No effect on the other shapes
 - `material?`, `isSensor?` — Not applied: set them on each shape
 
 **Kinematic body (`KinematicBodyOptions<"3d">`):**
@@ -533,7 +535,7 @@ The path must be a string literal in the call, or an identifier bound by `const`
 - `initialRotation?: Quat`
 - `fixedRotation?` — When true, angular velocity calls are ignored
 
-`useStaticBody` accepts `StaticBodyOptions<"3d">`: `layer` and `mask` are the default of the box, sphere and capsule; `material` and `isSensor` are not applied.
+`useStaticBody` accepts `StaticBodyOptions<"3d">`: `layer` and `mask` are the default of every collider composable but the heightfield; `material` and `isSensor` are not applied.
 
 ### Applying Forces
 

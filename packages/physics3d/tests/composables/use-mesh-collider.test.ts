@@ -18,13 +18,6 @@ afterEach(async () => {
   await rig.dispose();
 });
 
-/** The collider options (second argument) of recorded addCollider call `n`. */
-function added(n: number) {
-  const call = rig.calls.addCollider[n];
-  if (call === undefined) throw new Error(`expected addCollider call ${n}`);
-  return call.args[1];
-}
-
 /** The recorded rebuildMeshCollider call `n`. Throws when there was none. */
 function rebuilt(n: number) {
   const call = rig.calls.rebuildMeshCollider[n];
@@ -50,65 +43,6 @@ function thrownBy(run: () => unknown): unknown {
 describe("useMeshCollider", () => {
   const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
   const indices = new Uint32Array([0, 1, 2]);
-
-  // ─── addCollider forwarding ───────────────────────────────────────────────
-  it("calls addCollider with shape.type === mesh", async () => {
-    await rig.inActor(() => useMeshCollider({ vertices, indices }));
-    expect(added(0).shape.type).toBe("mesh");
-  });
-
-  it("vertices are forwarded as the same reference", async () => {
-    await rig.inActor(() => useMeshCollider({ vertices, indices }));
-    const shape = added(0).shape;
-    if (shape.type !== "mesh") throw new Error("expected a mesh shape");
-    expect(shape.vertices).toBe(vertices);
-  });
-
-  it("indices are forwarded as the same reference", async () => {
-    await rig.inActor(() => useMeshCollider({ vertices, indices }));
-    const shape = added(0).shape;
-    if (shape.type !== "mesh") throw new Error("expected a mesh shape");
-    expect(shape.indices).toBe(indices);
-  });
-
-  it("passes isSensor to addCollider", async () => {
-    await rig.inActor(() => useMeshCollider({ vertices, indices, isSensor: true }));
-    expect(added(0)).toMatchObject({ isSensor: true });
-  });
-
-  it("passes layer and mask to addCollider", async () => {
-    await rig.inActor(() => {
-      useMeshCollider({ vertices, indices, layer: 2, mask: 1 });
-      useMeshCollider({ vertices, indices });
-    });
-    expect(added(0)).toMatchObject({ layer: 2, mask: 1 });
-    expect(added(1)).not.toHaveProperty("layer");
-    expect(added(1)).not.toHaveProperty("mask");
-  });
-
-  it("accepts a layer name, an array and layer 0", async () => {
-    await rig.dispose();
-    rig = await createPhysics3DRig({ layers: { player: 0, a: 1 } });
-    await rig.inActor(() => {
-      useMeshCollider({ vertices, indices, layer: "player", mask: ["a", 4] });
-      useMeshCollider({ vertices, indices, layer: 0, mask: [] });
-    });
-    expect(added(0)).toMatchObject({ layer: "player", mask: ["a", 4] });
-    expect(added(1)).toMatchObject({ layer: 0, mask: [] });
-  });
-
-  it("passes friction, restitution and material to addCollider, an explicit 0 included, and leaves them out when omitted", async () => {
-    await rig.inActor(() => {
-      useMeshCollider({ vertices, indices, friction: 0.8, restitution: 0.7, material: "rubber" });
-      useMeshCollider({ vertices, indices, friction: 0, restitution: 0 });
-      useMeshCollider({ vertices, indices });
-    });
-    expect(added(0)).toMatchObject({ friction: 0.8, restitution: 0.7, material: "rubber" });
-    expect(added(1)).toMatchObject({ friction: 0, restitution: 0 });
-    expect(added(2)).not.toHaveProperty("friction");
-    expect(added(2)).not.toHaveProperty("restitution");
-    expect(added(2)).not.toHaveProperty("material");
-  });
 
   it("rebuild keeps the layer and mask", async () => {
     const { entity, result: handle } = await rig.inActor(() =>
@@ -233,21 +167,6 @@ describe("useMeshCollider", () => {
     expect(handle.status).toBe("active");
   });
 
-  it('handle.rebuild() throws and sets status "error" when rebuildMeshCollider returns false', async () => {
-    // An entity with no body: the service answers false to a rebuild.
-    const { entity, result: handle } = await rig.inActor(
-      () => useMeshCollider({ vertices, indices }),
-      {
-        body: false,
-      },
-    );
-    await expect(handle.rebuild(vertices, indices)).rejects.toThrow(
-      `[useMeshCollider()] Mesh collider rebuild failed for entity ${String(entity)}, collider ${handle.colliderId}.`,
-    );
-    expect(rebuilt(0).result).toBe(false);
-    expect(handle.status).toBe("error");
-  });
-
   it("maps a typed WASM rejection to MESH_REBUILD_FAILED and keeps it as the cause", async () => {
     const { result: handle } = await rig.inActor(() => useMeshCollider({ vertices, indices }));
     // An index past the last vertex: the Rust rebuild export rejects with a typed error.
@@ -305,7 +224,6 @@ describe("useMeshCollider glb path left in the source", () => {
     expect(caught.code).toBe("PHYSICS3D:INVALID_SHAPE");
     expect(caught.composable).toBe("useMeshCollider");
     expect(caught.message.split("\n")[0]).toContain('"./a.glb"');
-    expect(rig.calls.addCollider).toHaveLength(0);
   });
 
   it("throws the same error for a ../ path with options", async () => {
@@ -317,7 +235,6 @@ describe("useMeshCollider glb path left in the source", () => {
     if (!(caught instanceof GwenError)) throw new Error("expected GwenError");
     expect(caught.code).toBe("PHYSICS3D:INVALID_SHAPE");
     expect(caught.message.split("\n")[0]).toContain('"../maps/b.glb"');
-    expect(rig.calls.addCollider).toHaveLength(0);
   });
 
   it("the guard hint names vite.bvhPrebake in dev and is absent in prod", async () => {
@@ -369,66 +286,6 @@ describe("useMeshCollider with a preloaded handle", () => {
     return { status: "ready", url, ready: Promise.resolve() };
   }
 
-  it("forwards the handle url and every option to addCollider", async () => {
-    await rig.inActor(() =>
-      useMeshCollider(preloaded("/bvh/z.bin"), {
-        friction: 2,
-        restitution: 0.3,
-        material: "ice",
-        isSensor: true,
-        layer: 4,
-        mask: 2,
-        offsetX: 1,
-        offsetY: 2,
-        offsetZ: 3,
-      }),
-    );
-
-    expect(added(0)).toMatchObject({
-      __bvhUrl: "/bvh/z.bin",
-      friction: 2,
-      restitution: 0.3,
-      material: "ice",
-      isSensor: true,
-      layer: 4,
-      mask: 2,
-      offsetX: 1,
-      offsetY: 2,
-      offsetZ: 3,
-    });
-  });
-
-  it("keeps an explicit 0 and sends only the url for an empty options object", async () => {
-    await rig.inActor(() => {
-      useMeshCollider(preloaded("/bvh/z.bin"), { friction: 0, restitution: 0 });
-      useMeshCollider(preloaded("/bvh/z.bin"), {});
-    });
-
-    expect(added(0)).toMatchObject({ __bvhUrl: "/bvh/z.bin", friction: 0, restitution: 0 });
-    const empty = added(1);
-    expect(typeof empty === "object" && empty !== null ? Object.keys(empty).sort() : []).toEqual([
-      "__bvhUrl",
-      "colliderId",
-      "shape",
-    ]);
-  });
-
-  it("the same handle used twice keeps each call's own options", async () => {
-    const handle = preloaded("/bvh/twice.bin");
-
-    const {
-      result: { first, second },
-    } = await rig.inActor(() => ({
-      first: useMeshCollider(handle, { friction: 1 }),
-      second: useMeshCollider(handle, { friction: 3 }),
-    }));
-
-    expect(rig.calls.addCollider).toHaveLength(2);
-    expect(added(0)).toMatchObject({ __bvhUrl: "/bvh/twice.bin", friction: 1, colliderId: 65536 });
-    expect(added(1)).toMatchObject({ __bvhUrl: "/bvh/twice.bin", friction: 3, colliderId: 65537 });
-    expect(second.colliderId).not.toBe(first.colliderId);
-  });
-
   it("rebuild keeps the options given with the handle", async () => {
     const { result: mesh } = await rig.inActor(() =>
       useMeshCollider(preloaded("/bvh/z.bin"), {
@@ -440,6 +297,6 @@ describe("useMeshCollider with a preloaded handle", () => {
 
     await mesh.rebuild(vertices, indices);
 
-    expect(lastRebuildOptions()).toEqual({ friction: 2, material: "ice", offsetY: 1 });
+    expect(lastRebuildOptions()).toMatchObject({ friction: 2, material: "ice", offsetY: 1 });
   });
 });

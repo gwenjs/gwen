@@ -889,7 +889,7 @@ it("a changed glb is baked again on the next transform", async () => {
 it("a glb call keeps its options in the built bundle", async () => {
   fixedLoader();
   const source = `import { useMeshCollider } from "@gwenjs/physics3d";
-export const anchor = useMeshCollider("./x.glb", { mesh: "T", friction: 2, isSensor: true });
+export const anchor = useMeshCollider("./x.glb", { mesh: "T", friction: 2, sensor: true });
 `;
   const root = project({ "src/game.ts": source, "src/x.glb": GLB });
   const built = bundleParts(
@@ -897,7 +897,7 @@ export const anchor = useMeshCollider("./x.glb", { mesh: "T", friction: 2, isSen
   );
   const flat = built.code.replace(/\s+/g, " ");
   expect(flat).toContain(
-    `useMeshCollider({ __bvhUrl: ${builtUrl(assetName(BAKED))}, friction: 2, isSensor: true`,
+    `useMeshCollider({ __bvhUrl: ${builtUrl(assetName(BAKED))}, friction: 2, sensor: true`,
   );
   expect(flat).not.toContain("mesh:");
 });

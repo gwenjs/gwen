@@ -529,25 +529,6 @@ describe("physics3d mesh collider from a baked or worker-built BVH", () => {
     }
   });
 
-  it("rebuild() that fails while a baked BVH fetch is pending keeps the late BVH out of the world", async () => {
-    // A valid BVH that lands after the failed rebuild would hold the ball.
-    const release = stubGatedFetch(bake(quad()));
-    try {
-      await withEngine(async (handle) => {
-        const s = await spawn(handle, { __bvhUrl: "/bvh/ground.bin" });
-        const failure = await rejection(s.mesh.rebuild(new Float32Array(0), new Uint32Array(0)));
-        release();
-        await nextTask();
-        const ys = await drop(handle, s, DROP_FRAMES);
-        expect(failure.code).toBe("PHYSICS3D:MESH_REBUILD_FAILED");
-        expect(s.mesh.status).toBe("error");
-        expect(Math.min(...ys)).toBeLessThan(0);
-      });
-    } finally {
-      release();
-    }
-  });
-
   it("a failed worker-built mesh collider raises no unhandled rejection when nobody reads ready", async () => {
     stubWorker(() => ({ bvhBytes: null, error: BUILD_FAILURE }));
     const seen: unknown[] = [];

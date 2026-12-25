@@ -135,41 +135,40 @@ export type CapsuleColliderHandle = BodyCollider;
 /**
  * Handle returned by {@link useMeshCollider}.
  *
- * Extends {@link ColliderHandle3D} with async lifecycle properties for a BVH
- * load: a pre-baked BVH url, or a mesh large enough to be built in the BVH worker.
- * When the mesh is built on the main thread, `status` is immediately `'active'`
- * and `ready` is already resolved.
+ * The {@link BodyCollider} of the mesh, built after the factory, with the state of its build.
  */
-export interface MeshColliderHandle3D extends ColliderHandle3D {
+export interface MeshColliderHandle3D extends BodyCollider {
   /**
-   * Current load state. `'loading'` while a BVH load is in flight, `'active'` once the
-   * collider is live in Rapier, `'error'` after a failed or aborted load.
+   * `'loading'` until the mesh is in the world, and again while a later build loads it, then
+   * `'active'`. `'error'` after a refused mesh, material or rebuild, a failed load or `abort()`.
    */
-  status: "loading" | "active" | "error";
+  readonly status: "loading" | "active" | "error";
   /**
-   * Resolves when the collider becomes active in Rapier.
-   * Already resolved when the mesh is built on the main thread.
-   * Rejects with `PHYSICS3D:BVH_LOAD_FAILED` when the BVH load fails, with
-   * `PHYSICS3D:NOT_INITIALIZED` when the engine is disposed before the load ends, and with a
-   * `TypeError` that names `physics3d_load_bvh_collider` when the bridge lacks it.
+   * Settles once: it resolves when the mesh is first in the world.
+   * It rejects with `PHYSICS3D:BVH_LOAD_FAILED` on a failed load (`enable()` loads again), with
+   * the code of a refused mesh, with `PHYSICS3D:BODY_NOT_FOUND` when the actor ends first, with
+   * `PHYSICS3D:NOT_INITIALIZED` when the engine ends during a load, and with a `TypeError` that
+   * names `physics3d_load_bvh_collider` when the bridge lacks it. A material set during the load
+   * and refused (`PHYSICS3D:INVALID_COLLIDER`) rejects it too: the mesh keeps that of its add.
+   * It stays pending after `remove()` or `abort()`, and when the engine ends while the body is
+   * off (disabled, not released or asleep). Unread, a rejection is not an unhandled one.
    */
-  ready: Promise<void>;
-  /**
-   * Cancel a pending async BVH load (e.g., when the actor is destroyed before
-   * the collider becomes active). No-op when load already completed.
-   */
+  readonly ready: Promise<void>;
+  /** Removes a mesh that loads: `status` is `'error'`. A mesh in the world stays. */
   abort(): void;
   /**
    * Swap the collider geometry with new vertex and index data.
    *
-   * The collider options of the first build are kept: `friction`, `restitution`, `material`,
-   * the offsets, `isSensor`, `layer` and `mask`.
+   * The collider keeps its options (`friction`, `restitution`, `material`, the offsets,
+   * `sensor`, `layer`, `mask`) and `enabled`. The arrays are copied, and later builds use them.
+   * With no body in the world (in the factory, or while off) they are not checked: the next
+   * build throws the code of a refused mesh. No-op after `remove()` or `abort()`.
    *
    * Under the hood this makes one synchronous call to `physics3d_rebuild_mesh_collider` on
    * the WASM bridge. It removes the old collider and inserts the new trimesh in the Rapier3D
    * world. The call blocks the main thread for the length of the build. The returned promise is
-   * already settled when `rebuild()` returns. A BVH load still in flight is cancelled first:
-   * it no longer changes `status`.
+   * already settled when `rebuild()` returns. During a load, an accepted rebuild replaces the
+   * load and resolves `ready`, and a refused one leaves it running.
    *
    * RFC-06c (build the BVH in a Web Worker) is not implemented. Nothing is sent to a Worker.
    *
@@ -178,9 +177,9 @@ export interface MeshColliderHandle3D extends ColliderHandle3D {
    * @returns A promise that resolves once the WASM swap is complete.
    * @throws {GwenError} `PHYSICS3D:MESH_REBUILD_FAILED` when `physics3d_rebuild_mesh_collider`
    *   rejects the rebuild (the typed WASM error is the `cause`) or when the entity has no body.
-   *   `status` is `'error'` then.
+   *   The old geometry stays. With no load in flight, `status` is `'error'`.
+   * @throws {GwenError} `PHYSICS3D:STALE_ENTITY` once the actor is gone.
    * @throws {TypeError} Naming `physics3d_rebuild_mesh_collider` when the bridge lacks it.
-   *   `status` is `'error'` then.
    */
   rebuild(vertices: Float32Array, indices: Uint32Array): Promise<void>;
 }
@@ -210,8 +209,10 @@ export interface MeshColliderOptions {
    * @internal
    */
   __bvhUrl?: string;
-  /** Mark as sensor — generates events but no physical response. @default false */
-  isSensor?: boolean;
+  /** Events only, holds nothing. @default false */
+  sensor?: boolean;
+  /** Renamed to `sensor`. The service call keeps `isSensor`. */
+  isSensor?: never;
   /** Collision layer. A number is a raw bitmask, a string is a name, an array is OR-ed. */
   layer?: LayerSelector;
   /** Collision mask. Same shapes as `layer`. */

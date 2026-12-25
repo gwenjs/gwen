@@ -109,7 +109,7 @@ import type { DynamicBodyOptions, DynamicBodyHandle } from '@gwenjs/physics3d'
 declare function useDynamicBody(options?: DynamicBodyOptions<"3d">): DynamicBodyHandle
 ```
 
-Adds a dynamic body. Copied fields: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. `layer` and `mask` are the default of the box, sphere, capsule, convex and compound. `material` and `isSensor` are on the type and are not applied. There is no `restitution` field. `mass` is the total mass of the body, 1 kg with none, shapes added by the service included: the `density` of a shape has no effect on it. Before, each shape added its density x volume: to keep that weight, give `mass` = old mass (1 with none) + density x volume of each shape. A body made by `createBody` of the service still adds them.
+Adds a dynamic body. Copied fields: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. `layer` and `mask` are the default of the box, sphere, capsule, mesh, convex and compound. `material` and `isSensor` are on the type and are not applied. There is no `restitution` field. `mass` is the total mass of the body, 1 kg with none, shapes added by the service included: the `density` of a shape has no effect on it. Before, each shape added its density x volume: to keep that weight, give `mass` = old mass (1 with none) + density x volume of each shape. A body made by `createBody` of the service still adds them.
 
 A fast body already stops on static bodies. `ccdEnabled: true` also stops it on kinematic and dynamic bodies, not on another body that has it.
 
@@ -136,7 +136,7 @@ import type { StaticBodyOptions, StaticBodyHandle } from '@gwenjs/physics3d'
 declare function useStaticBody(options?: StaticBodyOptions<"3d">): StaticBodyHandle
 ```
 
-Adds a fixed body. `StaticBodyOptions<"3d">` lists `isSensor`, `layer`, `mask` and `material`. `layer` and `mask` are the default of the box, sphere, capsule, convex and compound of the actor; the other two are not applied. The handle has `bodyId`, `active`, `enable()` and `disable()`.
+Adds a fixed body. `StaticBodyOptions<"3d">` lists `isSensor`, `layer`, `mask` and `material`. `layer` and `mask` are the default of the box, sphere, capsule, mesh, convex and compound of the actor; the other two are not applied. The handle has `bodyId`, `active`, `enable()` and `disable()`.
 
 ```ts check
 import { defineActor, definePrefab } from '@gwenjs/core/actor'
@@ -178,7 +178,9 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 ### Colliders
 
-A box, a sphere, a capsule, a convex and a compound go on the one body of the actor, in any order with the body composable, several shapes on one body. Alone, a shape makes a static body at the actor's node. A compound is a short form of several shape calls, in the order of its list; an empty list adds nothing. Only mesh and heightfield colliders still need the body first. With a body composable, call it before any of them. Only an actor with no body composable can call them after its first box, sphere, capsule, convex or compound. Their handles keep their own ids, from 65536; the `colliderId` of the other shapes is its index in the actor.
+A box, a sphere, a capsule, a mesh, a convex and a compound go on the one body of the actor, in any order with the body composable, several shapes on one body. Alone, a shape makes a static body at the actor's node. A compound is a short form of several shape calls, in the order of its list; an empty list adds nothing. Only heightfield colliders still need the body first. With a body composable, call it before any of them. Only an actor with no body composable can call them after its first box, sphere, capsule, mesh, convex or compound. Their handles keep their own ids, from 65536; the `colliderId` of the other shapes is its index in the actor.
+
+`useMeshCollider` takes `sensor` (was `isSensor`) and no `oneWay`. The mesh is built after the factory, so `status` is `'loading'` there. `ready` settles once: it resolves when the mesh is first in the world, after the build of the body for a small mesh, after the load for a baked file or a mesh of 500 triangles or more. It rejects when the mesh or a material set during the load is refused, when the load fails, when the actor ends first, or when the engine ends during a load. It stays pending after `remove()` or `abort()`, and when the engine ends while the body is off.
 
 #### useBoxCollider(options)
 
@@ -246,7 +248,7 @@ declare function useMeshCollider(handle: PreloadedBvhHandle, options?: BakedMesh
 declare function useMeshCollider(options: {
   vertices?: Float32Array
   indices?: Uint32Array
-  isSensor?: boolean
+  sensor?: boolean
   layer?: number | string | readonly (number | string)[]
   mask?: number | string | readonly (number | string)[]
   offsetX?: number
@@ -264,7 +266,7 @@ declare function useMeshCollider(options: {
 // mesh?: string (the name of the mesh to bake, read at build time: a string literal in an inline object)
 ```
 
-Adds a trimesh (arbitrary polygon mesh) collider. Intended for static geometry only. Takes explicit vertex/index data, a relative `.glb` path, or a handle from `preloadMeshCollider(url)` as first argument. The path form needs `vite.bvhPrebake: true`: the build bakes the file and rewrites the call, keeping the other options. `mesh` names the mesh to bake: the mesh of that name, or a mesh whose name ends in `_col`, `_collision` or `_phys`. Omit `mesh` and the build bakes the first triangle mesh of the file. The build rewrites a call only when the path is a string literal or an identifier bound by `const` to one visible at the call (the same or an enclosing scope of the same module; a name also declared with `var`, `enum`, `namespace` or `import name =` is not followed; for example `const path = "./terrain.glb"`: the declaration stays, only the argument changes), the options (if any) are an inline object literal with no spread and no computed key, and `mesh` (if any) is a string literal written once. A path that reaches the runtime without being rewritten throws `PHYSICS3D:INVALID_SHAPE`, with a fix line in dev: the option is off, the path is held in anything but such a `const` (a `let`, a parameter, an import, a destructured name, a template, another identifier), the options are a variable (`const opts: GlbMeshColliderOptions = { friction: 1 }`), the options hold a spread or a computed key, or `mesh` is not a string literal or is repeated. A path in a `let` or `string`-typed variable does not type-check. A `const` binding of a literal path type-checks and the build follows it. A typed options variable type-checks too, but the build does not rewrite it, so write the options in the call. Optional: `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included. The handle form takes the handle `preloadMeshCollider(url)` returned, and the same options without `mesh`: the mesh was chosen when the file was baked. `rebuild()` keeps them.
+Adds a trimesh (arbitrary polygon mesh) collider. Intended for static geometry only. Takes explicit vertex/index data, a relative `.glb` path, or a handle from `preloadMeshCollider(url)` as first argument. The path form needs `vite.bvhPrebake: true`: the build bakes the file and rewrites the call, keeping the other options. `mesh` names the mesh to bake: the mesh of that name, or a mesh whose name ends in `_col`, `_collision` or `_phys`. Omit `mesh` and the build bakes the first triangle mesh of the file. The build rewrites a call only when the path is a string literal or an identifier bound by `const` to one visible at the call (the same or an enclosing scope of the same module; a name also declared with `var`, `enum`, `namespace` or `import name =` is not followed; for example `const path = "./terrain.glb"`: the declaration stays, only the argument changes), the options (if any) are an inline object literal with no spread and no computed key, and `mesh` (if any) is a string literal written once. A path that reaches the runtime without being rewritten throws `PHYSICS3D:INVALID_SHAPE`, with a fix line in dev: the option is off, the path is held in anything but such a `const` (a `let`, a parameter, an import, a destructured name, a template, another identifier), the options are a variable (`const opts: GlbMeshColliderOptions = { friction: 1 }`), the options hold a spread or a computed key, or `mesh` is not a string literal or is repeated. A path in a `let` or `string`-typed variable does not type-check. A `const` binding of a literal path type-checks and the build follows it. A typed options variable type-checks too, but the build does not rewrite it, so write the options in the call. Optional: `offsetX`, `offsetY`, `offsetZ`, `sensor`, `layer`, `mask`, `material`, `friction`, `restitution`. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included. The handle form takes the handle `preloadMeshCollider(url)` returned, and the same options without `mesh`: the mesh was chosen when the file was baked. `rebuild()` keeps them.
 
 ```ts check
 import { preloadMeshCollider, useMeshCollider } from '@gwenjs/physics3d'
@@ -641,10 +643,10 @@ type QualityPreset = 'low' | 'medium' | 'high' | 'esport'
 
 ### `DynamicBodyOptions<"3d">`
 
-Fields copied onto the body: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?` (`Partial<Vec3>`), `initialRotation?` (`Partial<Quat>`), `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?` (`QualityPreset`). `layer` and `mask` are the default of the box, sphere, capsule, convex and compound. `material` and `isSensor` are on the type and are not applied. There is no `restitution` field.
+Fields copied onto the body: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?` (`Partial<Vec3>`), `initialRotation?` (`Partial<Quat>`), `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?` (`QualityPreset`). `layer` and `mask` are the default of the box, sphere, capsule, mesh, convex and compound. `material` and `isSensor` are on the type and are not applied. There is no `restitution` field.
 
 ### ColliderHandle3D
 
-The mesh and heightfield colliders return a `ColliderHandle3D`, or a type that extends it: `colliderId` and `remove()`. `useCompoundCollider` returns a `CompoundColliderHandle3D`: `colliderIds` and `remove()`.
+The heightfield collider returns a `ColliderHandle3D`, or a type that extends it: `colliderId` and `remove()`. `useMeshCollider` returns a `MeshColliderHandle3D`: a `BodyCollider` with `status`, `ready`, `abort()` and `rebuild()`. `useCompoundCollider` returns a `CompoundColliderHandle3D`: `colliderIds` and `remove()`.
 
 `useBoxCollider`, `useSphereCollider`, `useCapsuleCollider` and `useConvexCollider` return `BoxColliderHandle`, `SphereColliderHandle`, `CapsuleColliderHandle` and `ConvexColliderHandle3D`. Each of those names is `BodyCollider`: `colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove()`.

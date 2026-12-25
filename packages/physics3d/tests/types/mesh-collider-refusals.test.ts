@@ -72,7 +72,7 @@ const snippets = {
   accepted: [
     ...header,
     ["useMeshCollider(handle);"],
-    ['useMeshCollider(handle, { friction: 1, layer: "ground", isSensor: true });'],
+    ['useMeshCollider(handle, { friction: 1, layer: "ground", sensor: true });'],
     ["useMeshCollider(handle, {});"],
     ["useMeshCollider({ vertices, indices });"],
     ['useMeshCollider("./a.glb", { mesh: "T" });'],
@@ -96,7 +96,7 @@ const snippets = {
     ['useMeshCollider("./a.glb", { placeholder: { halfX: 1, halfY: 1, halfZ: 1 } });', 2769],
     // Every other option of the options form stays accepted, an explicit 0 included.
     [
-      'useMeshCollider({ vertices, indices, isSensor: true, layer: "ground", mask: [1, "wall"], offsetX: 0, offsetY: 0, offsetZ: 0, friction: 0, restitution: 0, material: "ice" });',
+      'useMeshCollider({ vertices, indices, sensor: true, layer: "ground", mask: [1, "wall"], offsetX: 0, offsetY: 0, offsetZ: 0, friction: 0, restitution: 0, material: "ice" });',
     ],
   ],
 } satisfies Record<string, SnippetLine[]>;
