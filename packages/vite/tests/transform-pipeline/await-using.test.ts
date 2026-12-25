@@ -116,14 +116,15 @@ const twins = (cases: Readonly<Record<string, Case>>): [string, Case][] =>
   ]);
 
 /** Where the handler of a case is written. */
-type Place = "onEnter" | "onExit" | "onPreload" | "withAsyncContext";
+type Place = "onEnter" | "self.onEnter" | "onExit" | "onPreload" | "withAsyncContext";
 
 function declared(place: Place, name: string, body: string): string {
   if (place === "withAsyncContext") {
     return `const ${name}Run = () => withAsyncContext(async () => {\n${body}\n});`;
   }
-  const owned = place === "onEnter" ? ` own("Cave");` : "";
-  return `const ${name}Scene = defineScene("${name}", () => { ${place}(async () => {${owned}\n${body}\n}); });`;
+  const owned = place.endsWith("onEnter") ? ` own("Cave");` : "";
+  const self = place === "self.onEnter" ? "self" : "";
+  return `const ${name}Scene = defineScene("${name}", (${self}) => { ${place}(async () => {${owned}\n${body}\n}); });`;
 }
 
 /** A module of one handler per case, inline in `place`. */
@@ -475,4 +476,15 @@ it("preload handler", async () => {
 it("wrapper handler", async () => {
   const { read, expected } = await outsideScene("withAsyncContext");
   expect(read).toEqual(expected);
+});
+
+it("typed handler", async () => {
+  const { read, expected } = await played(USED, "self.onEnter");
+  expect(read).toEqual(expected);
+});
+
+it("typed second run", async () => {
+  const source = `import { defineScene } from "@gwenjs/core/scene";\n\ndefineScene("s", (self) => { self.onEnter(async () => { { await using a = open(); } await load(); }); });\n`;
+  const first = await written(source);
+  expect([first?.includes(LEAVE) ?? false, await written(first ?? source)]).toEqual([true, null]);
 });
