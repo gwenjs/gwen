@@ -2302,5 +2302,20 @@ fn polyline_one_way_over_joints() -> Outcome {
             }
         }
     }
+
+    // A box that goes through a wall of the line in the air still lands on its floor.
+    let step = [
+        (-10.0, 0.0),
+        (0.0, 0.0),
+        (0.0, 3.0),
+        (0.0, 0.0),
+        (10.0, 0.0),
+    ];
+    let movers: [Mover; 3] = std::array::from_fn(|i| (0, 0.55 + i as f32 * 0.05, 0.7, -1.5, 0.0));
+    let mut course = course(-9.81, &step, WAY, false, &movers)?;
+    course.rig.step(90)?;
+    for (i, [x, y, ..]) in course.states()?.into_iter().enumerate() {
+        assert_eq!(y > 0.2 && y < 0.3, true, "box {i}: {x}, {y}");
+    }
     Ok(())
 }

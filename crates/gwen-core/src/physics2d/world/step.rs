@@ -74,6 +74,81 @@ impl EventHandler for EventCollector<'_> {
     fn handle_soft_body_tear_event(&self, _soft_bodies: &SoftBodySet, _event: &SoftBodyTearEvent) {}
 }
 
+/// The latches of `update_as_oneway_platform`, which `hold_face` shares. `BELOW` is for a pair
+/// that passes through: `StepHooks` gives it back as `FORBIDDEN`, so Rapier never reads it.
+const ALLOWED: u32 = 1;
+const FORBIDDEN: u32 = 2;
+const BELOW: u32 = 3;
+
+/// The pairs of a one-way polyline whose body passes through it from below. A segment it reaches
+/// next is latched too, as the only one of a line of 2 points is. Empty most steps.
+fn passing_pairs(
+    narrow_phase: &NarrowPhase,
+    colliders: &ColliderSet,
+    one_way: &FxHashSet<ColliderHandle>,
+    up: Vector,
+) -> Vec<(ColliderHandle, ColliderHandle)> {
+    let is_line = |handle: &&ColliderHandle| {
+        let shape = colliders.get(**handle).map(Collider::shape);
+        shape.is_some_and(|shape| shape.as_polyline().is_some())
+    };
+    // No segment holds the body, and it overlaps one it met from below.
+    let passes = |line: ColliderHandle, pair: &ContactPair| {
+        let mut under = false;
+        for manifold in pair.manifolds() {
+            if !manifold.data.solver_contacts.is_empty() {
+                return false;
+            }
+            let out = if pair.collider1 == line {
+                manifold.local_n1
+            } else {
+                manifold.local_n2
+            };
+            let below = match manifold.data.user_data {
+                BELOW => true,
+                FORBIDDEN => out.dot(up) <= -std::f32::consts::FRAC_1_SQRT_2,
+                _ => false,
+            };
+            under |= below && manifold.points.iter().any(|point| point.dist <= 0.0);
+        }
+        under
+    };
+    one_way
+        .iter()
+        .filter(is_line)
+        .flat_map(|&line| {
+            let pairs = narrow_phase.contact_pairs_with(line);
+            pairs.filter(move |pair| passes(line, pair))
+        })
+        .map(|pair| (pair.collider1, pair.collider2))
+        .collect()
+}
+
+/// The hooks of a step: the one-way ones, for the pairs that do not pass through.
+struct StepHooks<'a> {
+    one_way: OneWayHooks<'a>,
+    passing: Vec<(ColliderHandle, ColliderHandle)>,
+}
+
+impl PhysicsHooks for StepHooks<'_> {
+    fn modify_solver_contacts(&self, context: &mut ContactModificationContext) {
+        let passing = self
+            .passing
+            .contains(&(context.collider1, context.collider2));
+        if let Some(rigid) = context.rigid_mut() {
+            if passing {
+                *rigid.user_data = BELOW;
+                rigid.solver_contacts.clear();
+                return;
+            }
+            if *rigid.user_data == BELOW {
+                *rigid.user_data = FORBIDDEN;
+            }
+        }
+        self.one_way.modify_solver_contacts(context);
+    }
+}
+
 impl PhysicsHooks for OneWayHooks<'_> {
     fn modify_solver_contacts(&self, context: &mut ContactModificationContext) {
         if let Some((line, face, out)) = replace_joint_contacts(context) {
@@ -111,9 +186,6 @@ impl PhysicsHooks for OneWayHooks<'_> {
 /// would let a box from above fall through. This one latches on a body that penetrates with `out`
 /// towards the far face, so a jump that barely passes the line falls back, until both part.
 fn hold_face(context: &mut ContactModificationContext, face: Vector, out: Vector, up: Vector) {
-    // The values of `update_as_oneway_platform`, which reads them on the other contacts.
-    const ALLOWED: u32 = 1;
-    const FORBIDDEN: u32 = 2;
     let Some(rigid) = context.rigid_mut() else {
         return;
     };
@@ -196,6 +268,24 @@ impl PhysicsWorld {
         self.update_default_ccd(delta);
         self.integration_params.dt = delta;
         self.collision_events.clear();
+        // Against the sign of `gravity.y`; +Y when it is zero.
+        let up = if self.gravity.y > 0.0 {
+            -Vector::Y
+        } else {
+            Vector::Y
+        };
+        let hooks = StepHooks {
+            passing: passing_pairs(
+                &self.narrow_phase,
+                &self.collider_set,
+                &self.one_way_colliders,
+                up,
+            ),
+            one_way: OneWayHooks {
+                set: &self.one_way_colliders,
+                up,
+            },
+        };
         {
             let collector = EventCollector {
                 buf: Mutex::new(&mut self.collision_events),
@@ -213,15 +303,7 @@ impl PhysicsWorld {
                 &mut self.multibody_joint_set,
                 &mut self.soft_bodies,
                 &mut self.ccd_solver,
-                &OneWayHooks {
-                    set: &self.one_way_colliders,
-                    // Against the sign of `gravity.y`; +Y when it is zero.
-                    up: if self.gravity.y > 0.0 {
-                        -Vector::Y
-                    } else {
-                        Vector::Y
-                    },
-                },
+                &hooks,
                 &collector,
             );
         }
