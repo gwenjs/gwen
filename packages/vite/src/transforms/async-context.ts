@@ -122,20 +122,29 @@ function openLoop(edits: TransformEdit[], loop: Loop, at: number, leave: () => s
   if (loop.type === "ForStatement") return;
   const { left, right, body } = loop;
   if (loop.await) edits.push({ kind: "insert", at: right.start, text: "__each(" });
-  // Released at the end of each turn, before the loop variable.
-  const turn = isUsing(left) ? `${RESUME} await using ${leave()};` : RESUME;
-  if (body.type === "BlockStatement") {
-    edits.push({ kind: "insert", at: body.start + 1, text: ` ${turn}` });
+  if (isUsing(left)) {
+    // Bound in the body, it is released inside the turn: the next pull, or close, has the context.
+    for (const { id } of left.declarations) {
+      if (id.type !== "Identifier") continue;
+      const turn = `{ ${RESUME} try { await using ${id.name} = __item, ${leave()}; `;
+      edits.push({ kind: "overwrite", start: left.start, end: left.end, text: "const __item" });
+      edits.push({ kind: "insert", at: body.start, text: turn });
+    }
     return;
   }
-  edits.push({ kind: "insert", at: body.start, text: `{ ${turn} ` });
+  if (body.type === "BlockStatement") {
+    edits.push({ kind: "insert", at: body.start + 1, text: ` ${RESUME}` });
+    return;
+  }
+  edits.push({ kind: "insert", at: body.start, text: `{ ${RESUME} ` });
 }
 
 function closeLoop(edits: TransformEdit[], loop: Loop): void {
   if (loop.type === "ForOfStatement") {
-    const { right, body } = loop;
+    const { left, right, body } = loop;
     if (loop.await) edits.push({ kind: "insert", at: right.end, text: ", __leave)" });
-    if (body.type !== "BlockStatement") edits.push({ kind: "insert", at: body.end, text: " }" });
+    const turn = isUsing(left) ? `${LOOP_CLOSE} }` : body.type !== "BlockStatement" && " }";
+    if (turn) edits.push({ kind: "insert", at: body.end, text: turn });
   }
   edits.push({ kind: "insert", at: loop.end, text: LOOP_CLOSE });
 }
@@ -146,10 +155,7 @@ function loopOf(node: Node): Loop | undefined {
   if (node.type === "ForStatement") return isUsing(node.init) ? node : undefined;
   if (node.type !== "ForOfStatement") return undefined;
   if (node.await) return isCallOf(node.right, "__each") ? undefined : node;
-  const written =
-    node.body.type === "BlockStatement" &&
-    node.body.body.some((s) => s.type === "VariableDeclaration" && s.declarations.some(isLeave));
-  return isUsing(node.left) && !written ? node : undefined;
+  return isUsing(node.left) ? node : undefined;
 }
 
 /** `loops` counts the `for await`, which need `__each`. `awaits` counts all the rest. */

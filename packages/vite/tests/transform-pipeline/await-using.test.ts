@@ -80,16 +80,10 @@ const trio = () => [opened("1"), opened("2"), opened("3")];
 async function* stream(items = pair()) {
   yield* items;
 }
-/** Reads its context each time the loop pulls it, and when it ends or is closed. */
+/** Reads its context at each pull, and when it ends or is closed. */
 function* pulled() {
-  try {
-    probe.here("pull 1");
-    yield opened("1");
-    probe.here("pull 2");
-    yield opened("2");
-  } finally {
-    probe.here("closed");
-  }
+  try { for (const n of ["1", "2"]) { probe.here("pull " + n); yield opened(n); } }
+  finally { probe.here("closed"); }
 }
 `;
 
