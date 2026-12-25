@@ -2272,7 +2272,16 @@ fn polyline_one_way_over_joints() -> Outcome {
     // speed, the box lands, as on that line.
     let halves: Points = (-100..=100).map(|i| (i as f32 * 0.5, 0.0)).collect();
     let two = [(-50.0, 0.0), (50.0, 0.0)];
-    for points in [&line[..], &back[..], &halves[..], &two[..]] {
+    // A closed outline whose top runs over its closing joint.
+    let closed = [
+        (0.0, 0.0),
+        (50.0, 0.0),
+        (50.0, -30.0),
+        (-50.0, -30.0),
+        (-50.0, 0.0),
+        (0.0, 0.0),
+    ];
+    for points in [&line[..], &back[..], &halves[..], &two[..], &closed[..]] {
         for (vx, vy) in [0.0, 2.0, 5.0, -5.0]
             .into_iter()
             .flat_map(|vx| [(vx, 4.5), (vx, 5.0)])
@@ -2329,6 +2338,41 @@ fn polyline_one_way_over_joints() -> Outcome {
     course.rig.step(90)?;
     for (i, [x, y, ..]) in course.states()?.into_iter().enumerate() {
         assert_eq!(y > 0.2 && y < 0.3, true, "box {i}: {x}, {y}");
+    }
+    Ok(())
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "frames of Rapier alone, too long for the Miri job")]
+fn polyline_one_way_floor_under_roof() -> Outcome {
+    // A floor and a roof in one line. A hop through the roof lands on the floor again: the latch
+    // of the roof never reaches it.
+    for gap in [0.4, 0.45, 0.55] {
+        let four = vec![(-10.0, 0.0), (10.0, 0.0), (10.0, gap), (-10.0, gap)];
+        let steps = (0..=40).map(|i| i as f32 * 0.5 - 10.0);
+        let halves: Points = steps
+            .clone()
+            .map(|x| (x, 0.0))
+            .chain(steps.rev().map(|x| (x, gap)))
+            .collect();
+        for points in [&four, &halves] {
+            for vy in [1.0, 2.5] {
+                let movers: [Mover; 3] = std::array::from_fn(|i| {
+                    let x = i as f32 * 2.0 - 2.0;
+                    (i, x, MOVERS[i].3 + 0.001, 0.0, vy)
+                });
+                let mut course = course(-9.81, points, COLLIDER_FLAG_ONE_WAY, false, &movers)?;
+                course.rig.step(180)?;
+                for (shape, [_, y, ..]) in course.states()?.into_iter().enumerate() {
+                    assert_eq!(
+                        near(&[y], &[MOVERS[shape].3], 0.05),
+                        true,
+                        "gap {gap}, {} points, vy {vy}, shape {shape}: {y}",
+                        points.len()
+                    );
+                }
+            }
+        }
     }
     Ok(())
 }
