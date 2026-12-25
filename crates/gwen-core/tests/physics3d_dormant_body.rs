@@ -361,3 +361,63 @@ fn sleep_before_world_init_keeps_result_and_leaves_no_record() -> Result<(), Phy
     );
     Ok(())
 }
+
+/// The three calls that give a force or a torque, with the point above a body at the origin.
+const PUSHES: [&str; 3] = ["force", "torque", "force at point"];
+
+fn push(engine: &mut Engine, slot: u32, kind: &str) -> Result<bool, Physics3DError> {
+    match kind {
+        "force" => engine.physics3d_add_force(slot, 10.0, 0.0, 0.0),
+        "torque" => engine.physics3d_add_torque(slot, 0.0, 10.0, 0.0),
+        _ => engine.physics3d_add_force_at_point(slot, 10.0, 0.0, 0.0, 0.0, 1.0, 0.0),
+    }
+}
+
+/// Whether the body has no linear and no angular velocity.
+fn is_still(engine: &Engine, slot: u32) -> Result<bool, Physics3DError> {
+    let linear = engine.physics3d_get_linear_velocity(slot)?;
+    let angular = engine.physics3d_get_angular_velocity(slot)?;
+    assert_eq!((linear.len(), angular.len()), (3, 3), "slot {slot}");
+    Ok(linear.iter().chain(&angular).all(|v| v.abs() <= 1.0e-4))
+}
+
+/// A still body at the origin of a world without gravity.
+fn still_body() -> Result<(Engine, (u32, u32)), Physics3DError> {
+    let (mut engine, type_id) = world(0.0)?;
+    let id = bodied(&mut engine, type_id, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0))?;
+    Ok((engine, id))
+}
+
+#[test]
+fn a_freeze_drops_pending_forces() -> Result<(), Physics3DError> {
+    for kind in PUSHES {
+        let (mut engine, id) = still_body()?;
+        assert_eq!(push(&mut engine, id.0, kind)?, true);
+        assert_eq!(sleep(&mut engine, id, true)?, true);
+        assert_eq!(sleep(&mut engine, id, false)?, true);
+        steps(&mut engine, 1)?;
+        assert_eq!(is_still(&engine, id.0)?, true, "{kind} outlived the freeze");
+        // The thawed body takes a new call.
+        assert_eq!(push(&mut engine, id.0, kind)?, true);
+        steps(&mut engine, 1)?;
+        assert_eq!(is_still(&engine, id.0)?, false, "{kind} after the thaw");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_frozen_body_takes_no_force() -> Result<(), Physics3DError> {
+    for kind in PUSHES {
+        let (mut engine, id) = still_body()?;
+        assert_eq!(sleep(&mut engine, id, true)?, true);
+        assert_eq!(push(&mut engine, id.0, kind)?, true, "{kind} was refused");
+        assert_eq!(sleep(&mut engine, id, false)?, true);
+        steps(&mut engine, 1)?;
+        assert_eq!(
+            is_still(&engine, id.0)?,
+            true,
+            "{kind} pushed after the thaw"
+        );
+    }
+    Ok(())
+}

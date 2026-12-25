@@ -2839,3 +2839,213 @@ fn the_refused_count_follows_1024_records_of_32_bytes() {
     push_events(&mut world, 1);
     assert_eq!(world.collision_events.dropped, 1);
 }
+
+// ── Forces hold for one step ──────────────────────────────────────────────
+
+const STEP: f32 = 1.0 / 60.0;
+
+/// Linear velocity, then angular velocity.
+type Velocities = [f32; 6];
+
+#[derive(Debug, Clone, Copy)]
+enum Push {
+    Force,
+    Torque,
+    AtPoint,
+}
+
+const PUSHES: [Push; 3] = [Push::Force, Push::Torque, Push::AtPoint];
+
+/// A dynamic box in slot 0, without gravity or damping: only a call moves it.
+fn world_with_a_box() -> Result<PhysicsWorld3D, Physics3DError> {
+    let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+    assert_eq!(world.add_body(0, 0.0, 0.0, 0.0, 1, 1.0, 0.0, 0.0), true);
+    world.add_box_collider(
+        0,
+        0.5,
+        0.5,
+        0.5,
+        0.0,
+        0.0,
+        0.0,
+        false,
+        0.0,
+        0.0,
+        u32::MAX,
+        u32::MAX,
+        1,
+    )?;
+    Ok(world)
+}
+
+/// One call on slot 0. The point is one metre above where the body is now.
+fn push(world: &mut PhysicsWorld3D, kind: Push) -> bool {
+    match kind {
+        Push::Force => world.add_force(0, 10.0, 0.0, 0.0),
+        Push::Torque => world.add_torque(0, 0.0, 10.0, 0.0),
+        Push::AtPoint => {
+            let at = world.get_body_state(0);
+            world.add_force_at_point(0, 10.0, 0.0, 0.0, at[0], at[1] + 1.0, at[2])
+        }
+    }
+}
+
+fn velocities(world: &PhysicsWorld3D) -> Velocities {
+    let linear = world.get_linear_velocity(0);
+    let angular = world.get_angular_velocity(0);
+    [
+        linear[0], linear[1], linear[2], angular[0], angular[1], angular[2],
+    ]
+}
+
+/// Whether `actual` is `times` the change `one`, far below one step's change.
+fn is_times(actual: Velocities, one: Velocities, times: f32) -> bool {
+    actual
+        .iter()
+        .zip(one)
+        .all(|(value, change)| (value - change * times).abs() <= 1.0e-4)
+}
+
+/// The change one call gives in one step.
+fn one_change(kind: Push) -> Result<Velocities, Physics3DError> {
+    let mut world = world_with_a_box()?;
+    assert_eq!(push(&mut world, kind), true);
+    world.step(STEP)?;
+    let change = velocities(&world);
+    assert_eq!(
+        is_times(change, change, 0.0),
+        false,
+        "{kind:?} did not push"
+    );
+    Ok(change)
+}
+
+#[test]
+fn each_call_holds_one_step() -> Result<(), Physics3DError> {
+    for kind in PUSHES {
+        let one = one_change(kind)?;
+        let mut world = world_with_a_box()?;
+        push(&mut world, kind);
+        world.step(STEP)?;
+        world.step(STEP)?;
+        let after = velocities(&world);
+        assert_eq!(is_times(after, one, 1.0), true, "{kind:?}: {after:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_force_each_step_accelerates_evenly() -> Result<(), Physics3DError> {
+    for kind in PUSHES {
+        let one = one_change(kind)?;
+        let mut world = world_with_a_box()?;
+        for step in 1..=5u8 {
+            push(&mut world, kind);
+            world.step(STEP)?;
+            let after = velocities(&world);
+            let times = f32::from(step);
+            assert_eq!(
+                is_times(after, one, times),
+                true,
+                "{kind:?}, step {step}: {after:?}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn two_calls_add_up_for_one_step() -> Result<(), Physics3DError> {
+    for kind in PUSHES {
+        let one = one_change(kind)?;
+        let mut world = world_with_a_box()?;
+        push(&mut world, kind);
+        push(&mut world, kind);
+        for step in 1..=2u8 {
+            world.step(STEP)?;
+            let after = velocities(&world);
+            assert_eq!(
+                is_times(after, one, 2.0),
+                true,
+                "{kind:?}, step {step}: {after:?}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_force_waits_for_a_moving_step() -> Result<(), Physics3DError> {
+    let one = one_change(Push::Force)?;
+    let mut world = world_with_a_box()?;
+    push(&mut world, Push::Force);
+    for refused in [-1.0, 2.0, f32::NAN, f32::INFINITY] {
+        let answer = world.step(refused);
+        assert_eq!(
+            matches!(answer, Err(Physics3DError::InvalidStepDelta { .. })),
+            true,
+            "step({refused}) gave {answer:?}"
+        );
+    }
+    world.step(0.0)?;
+    assert_eq!(is_times(velocities(&world), one, 0.0), true);
+    for step in 1..=2u8 {
+        world.step(STEP)?;
+        let after = velocities(&world);
+        assert_eq!(is_times(after, one, 1.0), true, "step {step}: {after:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_force_wakes_a_body_once() -> Result<(), Physics3DError> {
+    let one = one_change(Push::Force)?;
+    let mut world = world_with_a_box()?;
+    world.step(STEP)?;
+    assert_eq!(world.set_body_sleeping(0, true), true);
+    push(&mut world, Push::Force);
+    assert_eq!(world.is_body_sleeping(0), false);
+    for step in 1..=2u8 {
+        world.step(STEP)?;
+        let after = velocities(&world);
+        assert_eq!(is_times(after, one, 1.0), true, "step {step}: {after:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn clearing_does_not_wake_a_body() -> Result<(), Physics3DError> {
+    let one = one_change(Push::Force)?;
+    let mut world = world_with_a_box()?;
+    world.step(STEP)?;
+    push(&mut world, Push::Force);
+    assert_eq!(world.set_body_sleeping(0, true), true);
+    world.step(STEP)?;
+    assert_eq!(world.is_body_sleeping(0), true, "the step woke the body");
+    assert_eq!(world.set_body_sleeping(0, false), true);
+    world.step(STEP)?;
+    let after = velocities(&world);
+    assert_eq!(is_times(after, one, 0.0), true, "woken: {after:?}");
+    Ok(())
+}
+
+#[test]
+fn a_kinematic_turn_drops_forces() -> Result<(), Physics3DError> {
+    for kind in PUSHES {
+        let one = one_change(kind)?;
+        let mut world = world_with_a_box()?;
+        push(&mut world, kind);
+        assert_eq!(world.set_body_kind(0, 2), true);
+        world.step(STEP)?;
+        assert_eq!(world.set_body_kind(0, 1), true);
+        world.step(STEP)?;
+        let after = velocities(&world);
+        assert_eq!(is_times(after, one, 0.0), true, "{kind:?}: {after:?}");
+        // The body is dynamic again: a new call pushes it.
+        push(&mut world, kind);
+        world.step(STEP)?;
+        let after = velocities(&world);
+        assert_eq!(is_times(after, one, 1.0), true, "{kind:?}: {after:?}");
+    }
+    Ok(())
+}
