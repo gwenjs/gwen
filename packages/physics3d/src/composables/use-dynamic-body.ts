@@ -18,7 +18,6 @@ const ZERO_VEC3: Vec3 = Object.freeze({ x: 0, y: 0, z: 0 });
  *
  * Must be called inside an active engine context (inside `defineSystem()`,
  * `engine.run()`, or a plugin lifecycle hook).
- *
  * One body per actor, built when the factory ends or at a first use. A pool reuse keeps it.
  *
  * @param options - Mass (the total, 1 kg with none), damping, gravity, CCD, initial state.

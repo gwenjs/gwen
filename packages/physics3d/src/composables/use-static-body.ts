@@ -15,7 +15,6 @@ import type { StaticBodyOptions } from "@gwenjs/physics-core";
  *
  * The body is created with `kind: 'fixed'`, meaning it participates in collision
  * detection but is never moved by the physics simulation.
- *
  * One body per actor, built when the factory ends or at a first use. A pool reuse keeps it.
  *
  * @param options - No option has an effect on the colliders of the shape composables.
