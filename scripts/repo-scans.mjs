@@ -83,6 +83,7 @@ export const SCANS = [
   ["packages/vite/tests/dev-strip-memory-view.test.ts", "packages/core/src/**", "packages/physics2d/src/**", "packages/schema/src/**"],
   ["packages/vite/tests/dev-strip.test.ts", "packages/*/package.json", "packages/physics2d/src/**", "packages/physics3d/src/**"],
   ["packages/vite/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
+  ["packages/vite/tests/features/actor-place-3d-flag.test.ts", "packages/physics-core/src/plugin.ts", "packages/physics2d/src/composables/use-dynamic-body.ts", "packages/physics3d/src/composables/use-dynamic-body.ts"],
   ["packages/vite/tests/hot-path/hint.test.ts", "examples/**", "docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md", "docs/advanced/performance.md", "docs/fr/advanced/performance.md", "docs/api/vite.md", "docs/fr/api/vite.md"],
   ["packages/vite/tests/hot-path/hoist-allow-list-layout.test.ts", "architecture/baseline.json", "docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"],
   ["packages/vite/tests/hot-path/hoist-calls.test.ts", "docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"],
