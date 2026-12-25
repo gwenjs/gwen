@@ -41,22 +41,29 @@ export function castShape(
   const seam = seamOf(physics);
   const { origin, direction, ignore } = options;
   const groups = seam.maskOf(options.groups, "groups");
-  shapeArgs[3] = options.angle ?? 0;
-  // Keep `options.shape` in each branch: through one variable, V8 reads `w` with the layouts of
-  // every shape the `type` test saw, and boxes the number.
+  const angle = options.angle ?? 0;
+  // Each branch reads its sizes before it writes `shapeArgs`: a getter may cast another shape, in
+  // the same array. Keep `options.shape` there too: through one variable, V8 reads `w` with the
+  // layouts of every shape the `type` test saw, and boxes the number.
   if (options.shape.type === "box") {
+    const w = options.shape.w;
+    const h = options.shape.h;
     shapeArgs[0] = BOX;
-    shapeArgs[1] = options.shape.w / 2;
-    shapeArgs[2] = options.shape.h / 2;
+    shapeArgs[1] = w / 2;
+    shapeArgs[2] = h / 2;
   } else if (options.shape.type === "sphere") {
+    const radius = options.shape.radius;
     shapeArgs[0] = BALL;
-    shapeArgs[1] = options.shape.radius;
+    shapeArgs[1] = radius;
     shapeArgs[2] = 0;
   } else {
+    const radius = options.shape.radius;
+    const height = options.shape.height;
     shapeArgs[0] = CAPSULE;
-    shapeArgs[1] = options.shape.radius;
+    shapeArgs[1] = radius;
     // As `useCapsuleCollider`: `height` is the total one, and a low capsule is a ball.
-    shapeArgs[2] = Math.max(0, options.shape.height / 2 - options.shape.radius);
+    shapeArgs[2] = Math.max(0, height / 2 - radius);
   }
+  shapeArgs[3] = angle;
   return cast(seam, origin, direction, options, groups, ignore, true, out, shapeArgs);
 }
