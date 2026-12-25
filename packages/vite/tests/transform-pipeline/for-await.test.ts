@@ -416,18 +416,18 @@ it("body", async () => {
   const called = await run.drive(wrapped());
 
   // `onExit` has no scene scope, neither after an `await`; `withAsyncContext` here is outside a
-  // scene. The hook dispatcher holds the engine while `onPreload` waits.
-  const reads = (held: string, waiting = NONE): string[] => [
-    `wait: ${waiting}`,
+  // scene.
+  const reads = (held: string): string[] => [
+    WAIT,
     `body 1: ${held}`,
-    `wait: ${waiting}`,
+    WAIT,
     `body 2: ${held}`,
     `after: ${held}`,
     `ok: ${NONE}`,
   ];
   expect({ entered, preloaded, left, called }).toEqual({
     entered: LOOPED,
-    preloaded: reads(`A ${NO_SCENE} no-scope`, `A ${NO_SCENE} no-scope`),
+    preloaded: reads(`A ${NO_SCENE} no-scope`),
     left: reads(`A ${NO_SCENE} no-scope`),
     called: reads(`A ${NO_SCENE} no-scope`),
   });
