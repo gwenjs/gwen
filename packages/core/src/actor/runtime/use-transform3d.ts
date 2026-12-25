@@ -82,7 +82,7 @@ function openScratch(engine: EngineParts, bridge: WasmBridge): RawScratch {
       type: "f32",
       ptr: () => ptr,
       length: () => SCRATCH_FLOATS,
-      ...(__GWEN_DEV__ && { rereadsArray: true }),
+      ...(__GWEN_DEV__ ? { rereadsArray: true } : {}),
     });
   } catch (error: unknown) {
     bridge.freeSharedBuffer(ptr, SCRATCH_BYTES);
