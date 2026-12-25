@@ -39,14 +39,14 @@ describe("api physics3d guarded sections", () => {
 
   it("api physics3d: the handle reference lists the members of the handles", () => {
     for (const file of [API_EN, API_FR]) {
-      const lineWith = (text: string): string =>
+      const lineWith = (text: RegExp): string =>
         markdownOf(file)
           .split("\n")
-          .find((line) => line.includes(text)) ?? "";
+          .find((line) => text.test(line)) ?? "";
       for (const member of ["`touching`", "`onEnter`", "`onExit`"]) {
-        expect(lineWith("`BodyCollider`: `colliderId`"), file).toContain(member);
+        expect(lineWith(/`BodyCollider` ?: `colliderId`/), file).toContain(member);
       }
-      expect(lineWith("`CompoundColliderHandle3D`"), file).toContain("`colliders`");
+      expect(lineWith(/`CompoundColliderHandle3D`/), file).toContain("`colliders`");
     }
   });
 
