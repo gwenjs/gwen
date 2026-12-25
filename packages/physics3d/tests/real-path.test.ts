@@ -18,7 +18,6 @@ const SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*["']([^"']+)["']/g;
 const MOCK_FREE = [
   "bulk-operations.test.ts",
   "composables/use-bulk-static-boxes.test.ts",
-  "composables/use-convex-collider.test.ts",
   "composables/use-dynamic-body.test.ts",
   "composables/use-heightfield-collider.test.ts",
   "composables/use-kinematic-body.test.ts",

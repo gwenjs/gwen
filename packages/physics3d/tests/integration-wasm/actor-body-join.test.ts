@@ -7,8 +7,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { onReset, useEntityId, useTransform3D } from "#gwen/actor";
 import type { EntityId } from "@gwenjs/schema";
 import { usePhysics3D } from "../../src/composables";
-import { useCompoundCollider } from "../../src/composables/use-compound-collider";
-import { useConvexCollider } from "../../src/composables/use-convex-collider";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";
 import {
   box,
@@ -216,18 +214,17 @@ describe("the actor body next to the service", () => {
   });
 
   it("counter past indices", async () => {
-    // Around x = 8: a convex takes no offset.
-    const corners = new Float32Array(
-      [7.5, 8.5].flatMap((x) => [-0.5, 0.5].flatMap((y) => [-0.5, 0.5].flatMap((z) => [x, y, z]))),
-    );
     const world = await openActorWorld();
     const ids: number[] = [];
     const { id, outcome } = await spawned(world, () => {
       useBody("fixed");
       useShape(box());
       useShape(box(4));
-      ids.push(useConvexCollider({ vertices: corners }).colliderId);
-      ids.push(...useCompoundCollider({ shapes: [{ ...UNIT, offsetX: 12 }] }).colliderIds);
+      const self = useEntityId("test");
+      for (const offsetX of [8, 12]) {
+        const shapes = [{ ...UNIT, offsetX }];
+        ids.push(...(usePhysics3D().addCompoundCollider(self, { shapes })?.colliderIds ?? []));
+      }
     });
     expect([outcome, ids]).toEqual(["spawned", [65536, 65537]]);
     expect(await held(world, [[0], [4], [8], [12]])).toEqual([true, true, true, true]);

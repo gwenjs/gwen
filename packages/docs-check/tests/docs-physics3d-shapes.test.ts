@@ -13,7 +13,7 @@ const WORDS = {
     order: "in any order",
     lone: "Alone, a shape makes a static body",
     bodyFirst:
-      "still need the body first. With a body composable, call it before any of them. Only an actor with no body composable can call them after its first box, sphere or capsule.",
+      "still need the body first. With a body composable, call it before any of them. Only an actor with no body composable can call them after its first box, sphere, capsule, convex or compound.",
     total: "2D capsule takes the total height",
   },
   fr: {
@@ -22,7 +22,7 @@ const WORDS = {
     order: "n'importe quel ordre",
     lone: "Seule, une forme crée un corps statique",
     bodyFirst:
-      "demandent encore le corps d'abord. Avec un composable de corps, appelez-le avant chacun d'eux. Seul un acteur sans composable de corps peut les appeler après sa première boîte, sphère ou capsule.",
+      "demandent encore le corps d'abord. Avec un composable de corps, appelez-le avant chacun d'eux. Seul un acteur sans composable de corps peut les appeler après sa première boîte, sphère, capsule, son premier convex ou compound.",
     total: "capsule 2D prend la hauteur totale",
   },
 };
@@ -76,9 +76,10 @@ describe("3D pages of the round shapes", () => {
       if (file.includes("/api/")) {
         const line = handleParagraph(page);
         missing.push(...HANDLE.filter((member) => !line.includes(member)));
-        if (line.includes("ColliderHandle3D")) missing.push("handles other than ColliderHandle3D");
-        const others = /convex.*mesh.*heightfield.*`ColliderHandle3D`|`ColliderHandle3D`.*convex/i;
-        if (!others.test(page)) missing.push("ColliderHandle3D of convex, mesh, heightfield");
+        if (line.includes("`ColliderHandle3D`"))
+          missing.push("handles other than ColliderHandle3D");
+        const others = /mesh.*heightfield.*`ColliderHandle3D`/i;
+        if (!others.test(page)) missing.push("ColliderHandle3D of mesh, heightfield");
       }
       const stale = GONE.filter((words) => page.includes(words));
       return [...missing.map((w) => `${file} lacks ${w}`), ...stale.map((w) => `${file}: ${w}`)];

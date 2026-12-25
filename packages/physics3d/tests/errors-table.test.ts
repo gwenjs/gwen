@@ -29,7 +29,7 @@ const OTHERS = [
 const FILES = [TABLE, GENERATED, EN_PAGE, FR_PAGE, RUST, ...OTHERS];
 const START = "<!-- errors-table:start PHYSICS3D";
 const END = "<!-- errors-table:end PHYSICS3D -->";
-const RESERVED = ["BVH_CALLBACK_HANG", "MESH_FALLBACK", "CONVEX_FALLBACK"];
+const RESERVED = ["BVH_CALLBACK_HANG", "MESH_FALLBACK", "CONVEX_FALLBACK", "NO_RIGID_BODY"];
 
 const dirs: string[] = [];
 

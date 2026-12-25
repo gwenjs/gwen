@@ -283,7 +283,7 @@ export type GlbMeshColliderOptions = BakedMeshColliderOptions & {
 };
 
 /** Handle returned by {@link useConvexCollider}. */
-export type ConvexColliderHandle3D = ColliderHandle3D;
+export type ConvexColliderHandle3D = BodyCollider;
 
 // ─── Compound collider ────────────────────────────────────────────────────────
 
@@ -332,10 +332,8 @@ export type CompoundShapeSpec =
     };
 
 /**
- * Options for {@link useCompoundCollider}.
- *
- * At least one shape must be provided. `layer` and `mask` are shared across
- * all shapes in the compound body.
+ * Options of `addCompoundCollider` of the service. `layer` and `mask` are shared across all
+ * shapes in the compound body.
  */
 export interface CompoundColliderOptions3D {
   /** Ordered list of primitive shapes to attach to the body. */
@@ -346,11 +344,29 @@ export interface CompoundColliderOptions3D {
   mask?: LayerSelector;
 }
 
+type WithSensor<S> = S extends unknown
+  ? Omit<S, "isSensor"> & {
+      /** Events only, holds nothing. @default false */
+      sensor?: boolean;
+      /** Renamed to `sensor`. The service call keeps `isSensor`. */
+      isSensor?: never;
+    }
+  : never;
+
+/** A shape of {@link useCompoundCollider}: a {@link CompoundShapeSpec} with `sensor`. */
+export type UseCompoundShape3D = WithSensor<CompoundShapeSpec>;
+
+/** Options for {@link useCompoundCollider}. */
+export interface UseCompoundColliderOptions3D extends Omit<CompoundColliderOptions3D, "shapes"> {
+  /** Primitive shapes of the body, added in this order. */
+  shapes: UseCompoundShape3D[];
+}
+
 /**
  * Handle returned by {@link useCompoundCollider}.
  *
- * Holds stable IDs for every shape collider, in the same order as
- * `options.shapes`. Call `remove()` to detach all shapes at once.
+ * Holds the id of every shape collider, in the same order as `options.shapes`: from the
+ * composable, its index in the actor. Call `remove()` to detach all shapes at once.
  */
 export interface CompoundColliderHandle3D {
   /** Stable numeric IDs for each shape collider, in `options.shapes` order. */

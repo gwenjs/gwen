@@ -98,6 +98,8 @@ export type {
   CompoundColliderHandle3D,
   CompoundShapeSpec,
   CompoundColliderOptions3D,
+  UseCompoundShape3D,
+  UseCompoundColliderOptions3D,
 } from "./types/colliders";
 
 export type { BulkStaticBoxesOptions, BulkStaticBoxesResult } from "./types/bulk";

@@ -9,7 +9,6 @@ import { defineComponent, GwenContextError, Types, type GwenEngine } from "#gwen
 import { defineActor, definePrefab } from "#gwen/actor";
 import { createEntityId, GwenError } from "@gwenjs/schema";
 import { usePhysics3D } from "../src/composables";
-import { useCompoundCollider } from "../src/composables/use-compound-collider";
 import { useMeshCollider } from "../src/composables/use-mesh-collider";
 import { useStaticBody } from "../src/composables/use-static-body";
 import { Physics3DErrorCodes } from "../src/errors/codes";
@@ -63,20 +62,6 @@ function makeActor(name: string, run: () => void) {
 }
 
 describe("physics3d error messages", () => {
-  it("useCompoundCollider without a rigid body throws PHYSICS3D:NO_RIGID_BODY naming useCompoundCollider", async () => {
-    const engine = await open();
-    const Actor = makeActor("P64CompoundBody", () => {
-      useCompoundCollider({ shapes: [{ type: "box", halfX: 1, halfY: 1, halfZ: 1 }] });
-    });
-    await engine.use(Actor._plugin);
-    const error = gwen(() => engine.run(() => Actor._plugin.spawn()));
-    expect(error.code).toBe(Physics3DErrorCodes.NO_RIGID_BODY);
-    expect(error.composable).toBe("useCompoundCollider");
-    const line = head(error);
-    expect(line).toBe("[useCompoundCollider()] No rigid body found for this entity.");
-    expect(line).not.toContain("[GWEN:");
-  });
-
   it("an invalid compound throws PHYSICS3D:INVALID_COMPOUND", () => {
     const error = gwen(() => encodeCompoundShapes([{ type: "sphere", radius: 1 }], []));
     expect(error.code).toBe(Physics3DErrorCodes.INVALID_COMPOUND);

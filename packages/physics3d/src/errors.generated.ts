@@ -26,7 +26,7 @@ export const Physics3DErrorCodes = {
   WASM_VARIANT_MISMATCH: "PHYSICS3D:WASM_VARIANT_MISMATCH",
   /** A mesh positions or indices length is not a multiple of 3. */
   INVALID_MESH_BUFFER: "PHYSICS3D:INVALID_MESH_BUFFER",
-  /** The entity has no rigid body yet. */
+  /** Nothing throws it: `useCompoundCollider` goes on the actor body in any order. */
   NO_RIGID_BODY: "PHYSICS3D:NO_RIGID_BODY",
   /** Rebuilding the mesh collider failed. */
   MESH_REBUILD_FAILED: "PHYSICS3D:MESH_REBUILD_FAILED",

@@ -630,7 +630,7 @@ Cause. A mesh positions or indices length is not a multiple of 3. Fix. Pass trip
 
 ### PHYSICS3D:NO_RIGID_BODY {#physics3d-no-rigid-body}
 
-Cause. The entity has no rigid body yet. Fix. Call useDynamicBody or useStaticBody first.
+Cause. Nothing throws it: `useCompoundCollider` goes on the actor body in any order. Fix. Nothing to fix: the service `addCompoundCollider` returns `null` with no body.
 
 ### PHYSICS3D:MESH_REBUILD_FAILED {#physics3d-mesh-rebuild-failed}
 
