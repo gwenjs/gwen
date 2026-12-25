@@ -85,13 +85,10 @@ impl PhysicsWorld {
             let (mut normal, mut point) = (hit.normal, ray.point_at(distance));
             if distance == 0.0 {
                 (normal, point) = (Vector::ZERO, ray.origin);
-            } else if !solid
-                && normal.dot(direction) < 0.0
-                && collider
-                    .shape()
-                    .contains_point(collider.position(), ray.origin)
-            {
-                // Rapier's normal points inward on a ray that leaves the shape it started in.
+            } else if normal.dot(point - collider.translation()) < 0.0 {
+                // Rapier's normal points inward on a hollow ray that leaves the shape. Every
+                // shape here is convex and centred, so an outward normal points from the centre.
+                // The origin is not tested: rounding can put it just outside the shape.
                 normal = -normal;
             }
             let (slot, id) = unpack_collider_user_data(collider.user_data);
