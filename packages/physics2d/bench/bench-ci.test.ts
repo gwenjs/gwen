@@ -14,7 +14,7 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { gwenSourceAliases } from "../../../vitest.aliases.ts";
+import unitConfig from "../vitest.config.ts";
 import { evaluatePerfGate } from "./perf-score";
 import thresholds from "./physics-perf-thresholds.json";
 
@@ -89,7 +89,9 @@ describe("bench infrastructure", () => {
     const { default: config } = await import(/* @vite-ignore */ configPath);
     expect(config.test.projects).toBeUndefined();
     expect(config.test.root).toBe(path.dirname(benchDir));
-    expect(config.resolve.alias).toEqual(gwenSourceAliases());
+    // The package config takes its aliases from `gwenSourceAliases()`.
+    expect(unitConfig.resolve?.alias).not.toHaveLength(0);
+    expect(config.resolve.alias).toEqual(unitConfig.resolve?.alias);
     expect(config.test.include).toEqual(["bench/physics2d.gate.ts"]);
   });
 
