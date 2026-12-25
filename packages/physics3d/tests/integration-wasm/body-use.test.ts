@@ -4,7 +4,9 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { onReset, useEntityId, useTransform3D } from "#gwen/actor";
+import { onReset, useActor, useEntityId, useTransform3D } from "#gwen/actor";
+import { defineScene, onEnter } from "#gwen/scene";
+import { hotReplaceActor, startScenes } from "@gwenjs/core/testing";
 import type { EntityId } from "@gwenjs/schema";
 import { usePhysics3D } from "../../src/composables";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
@@ -31,6 +33,8 @@ import {
 
 afterEach(disposeActorWorlds);
 
+/** Half a turn about y: a box looks the same. */
+const TURN = { x: 0, y: 1, z: 0, w: 0 };
 const BOX = { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 } as const;
 const EXISTS = "PHYSICS3D:BODY_ALREADY_EXISTS";
 /** Gravity does not move it, and a resting ball does not push it away. */
@@ -84,6 +88,48 @@ describe("the 3D body composables", () => {
       }
     }
     expect(seen).toEqual(wanted);
+
+    if (!__GWEN_DEV__) return;
+    // A hot swap of a dormant actor: the service box is on its body, frozen until the wake.
+    const world = await openActorWorld();
+    const version = () =>
+      world.define(() => {
+        useStaticBody();
+        useBoxCollider({ w: 1, h: 1, d: 1 });
+      }, "Swapped");
+    const [first, next] = [version(), version()];
+    await world.engine.use(first._plugin);
+    const Kept = defineScene(
+      "Kept",
+      () => {
+        const actors = useActor(first);
+        onEnter((_params, { fresh }) => void (fresh && actors.spawn()));
+      },
+      { keepAlive: true },
+    );
+    const Side = defineScene("Side", () => {});
+    await startScenes(
+      world.engine,
+      (registry) => {
+        registry.register(Kept);
+        registry.register(Side);
+      },
+      "Kept",
+    );
+    await world.advance(1);
+    const scenes = world.engine.inject("scenes");
+    await world.engine.run(() => scenes.push("Side"));
+    await world.advance(1);
+    await hotReplaceActor(first, next);
+    const early = world.ball(0);
+    await world.advance(60);
+    expect(world.y(early)).toBeLessThan(-1);
+    world.engine.destroyEntity(early);
+    await world.engine.run(() => scenes.back());
+    const ball = world.ball(0);
+    await world.advance(90);
+    expect(world.rests([ball])).toEqual([true]);
+    expect(world.messages("warn").filter((text) => text.includes("WITHOUT_COLLIDER"))).toEqual([]);
   });
 
   it("two composables", async () => {
@@ -245,7 +291,8 @@ describe("the 3D body composables", () => {
           const node = useTransform3D();
           node.setPosition(1, 0, 0);
           moveNode = (x) => node.setPosition(x, 0, 0);
-          const body = useDynamicBody(start ? { ...HEAVY, initialPosition: start } : HEAVY);
+          const place = start && { initialPosition: start };
+          const body = useDynamicBody({ ...HEAVY, initialRotation: TURN, ...place });
           useShape(box());
           bodies.push(body);
           onReset(() => {
@@ -260,8 +307,14 @@ describe("the 3D body composables", () => {
       }
       const body = bodies[0];
       const at = () => round(world.physics.getBodyState(id)?.position.x);
+      const turn = () => round(world.physics.getBodyState(id)?.rotation.y);
       const first = body?.bodyId;
-      expect([at(), typeof first, body?.active]).toEqual([start?.x ?? 1, "number", true]);
+      expect([at(), turn(), typeof first, body?.active]).toEqual([
+        start?.x ?? 1,
+        1,
+        "number",
+        true,
+      ]);
       body?.enable();
       expect(body?.bodyId).toBe(first);
 
@@ -273,7 +326,7 @@ describe("the 3D body composables", () => {
       ]);
       moveNode?.(3);
       body?.enable();
-      expect([at(), body?.active, body?.bodyId !== first]).toEqual([start?.x ?? 3, true, true]);
+      expect([at(), turn(), body?.bodyId !== first]).toEqual([start?.x ?? 3, 1, true]);
       const ball = world.ball(start?.x ?? 3);
       await world.advance(90);
       expect(world.rests([ball])).toEqual([true]);
@@ -285,7 +338,7 @@ describe("the 3D body composables", () => {
         await world.advance(1); // A release takes effect at the end of a frame.
         expect(body?.active).toBe(false);
         id = pool.acquire();
-        expect([at(), body?.active]).toEqual([start?.x ?? 7, true]);
+        expect([at(), turn(), body?.active]).toEqual([start?.x ?? 7, 1, true]);
       }
     }
   });
