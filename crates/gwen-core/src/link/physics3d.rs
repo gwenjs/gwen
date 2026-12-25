@@ -196,6 +196,7 @@ impl Physics3DLink {
         mask: u32,
         out_ptr: u32,
         max_results: u32,
+        ignore: u32,
         buffers: &mut SharedBuffers,
     ) -> Result<u32, Physics3DError> {
         let Some(world) = self.world.as_ref() else {
@@ -206,7 +207,7 @@ impl Physics3DLink {
             .map_err(Physics3DError::Core)?;
         Ok(world.overlap_shape(
             pos_x, pos_y, pos_z, rot_x, rot_y, rot_z, rot_w, shape_type, p0, p1, p2, layers, mask,
-            out,
+            out, ignore,
         ))
     }
 
