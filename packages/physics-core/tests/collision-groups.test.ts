@@ -1,0 +1,145 @@
+/**
+ * defineCollisions builds the bit masks of a table of groups.
+ */
+
+import { GwenError } from "@gwenjs/schema";
+import { describe, expect, it } from "vitest";
+import * as api from "../src/index.js";
+
+/** The masks of a collider with no group. */
+const NO_GROUP = { membership: 0xffffffff, filter: 0xffffffff };
+
+interface Masks {
+  readonly membership: number;
+  readonly filter: number;
+}
+
+/** The rule of the solver: both sides of the pair accept the other. */
+function touches(a: Masks, b: Masks): boolean {
+  return (a.membership & b.filter) !== 0 && (b.membership & a.filter) !== 0;
+}
+
+/** Builds the table, after the check that the function exists. */
+function define(table: Record<string, readonly string[]>) {
+  expect(typeof api.defineCollisions).toBe("function");
+  return api.defineCollisions(table);
+}
+
+/** Every pair of groups that touch, a group with itself included. */
+function linkedPairs(table: Record<string, readonly string[]>): string[] {
+  const groups = Object.values(define(table));
+  return groups.flatMap((a, index) =>
+    groups
+      .slice(index)
+      .filter((b) => touches(a, b))
+      .map((b) => `${a.name}+${b.name}`),
+  );
+}
+
+/** `count` groups with no link, named `g0`, `g1`, … */
+function unlinked(count: number): Record<string, readonly string[]> {
+  return Object.fromEntries(Array.from({ length: count }, (_, index) => [`g${index}`, []]));
+}
+
+function thrownBy(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
+
+/** The error of a refused table, after the checks on its class and code. */
+function refusal(table: Record<string, readonly string[]>): string {
+  expect(typeof api.defineCollisions).toBe("function");
+  const error = thrownBy(() => api.defineCollisions(table));
+  expect(error).toBeInstanceOf(GwenError);
+  expect(error).toMatchObject({ code: "PHYSICS:INVALID_COLLISION_GROUPS" });
+  return error instanceof Error ? error.message : "";
+}
+
+describe("defineCollisions", () => {
+  it("one side of the table links both groups", () => {
+    const groups = define({
+      player: ["ground", "enemy"],
+      enemy: ["player"],
+      bullet: ["enemy"],
+      ground: [],
+    });
+    const expected = {
+      player: { name: "player", membership: 1, filter: 2 | 8 },
+      enemy: { name: "enemy", membership: 2, filter: 1 | 4 },
+      bullet: { name: "bullet", membership: 4, filter: 2 },
+      ground: { name: "ground", membership: 8, filter: 1 },
+    };
+    expect(groups).toEqual(
+      Object.fromEntries(
+        Object.entries(expected).map(([key, value]) => [key, expect.objectContaining(value)]),
+      ),
+    );
+    for (const group of Object.values(groups)) {
+      expect(Object.isFrozen(group)).toBe(true);
+      expect(Object.keys(group)).toEqual(["name", "membership", "filter"]);
+    }
+    const bothSides = define({
+      player: ["ground", "enemy"],
+      enemy: ["player", "bullet"],
+      bullet: ["enemy"],
+      ground: ["player"],
+    });
+    expect(bothSides).toEqual(groups);
+  });
+
+  it("a group that is not listed is not linked", () => {
+    expect(linkedPairs({ player: ["ground"], ground: [], ghost: ["ghost"], pickup: [] })).toEqual([
+      "player+ground",
+      "ghost+ghost",
+    ]);
+  });
+
+  it("a group linked to nothing still matches a collider with no group", () => {
+    const table = unlinked(32);
+    expect(linkedPairs(table)).toEqual([]);
+    const groups = Object.values(define(table));
+    expect(groups.filter((group) => touches(group, NO_GROUP))).toHaveLength(32);
+    expect(groups.map((group) => group.filter)).toEqual(
+      groups.map((_, index) => (1 << ((index + 1) % 32)) >>> 0),
+    );
+
+    const mixed = { pickup: [], player: ["ground"], ground: [], wall: ["wall"], decor: [] };
+    expect(linkedPairs(mixed)).toEqual(["player+ground", "wall+wall"]);
+    expect(Object.values(define(mixed)).filter((group) => touches(group, NO_GROUP))).toHaveLength(
+      5,
+    );
+  });
+
+  it("33 groups throw INVALID_COLLISION_GROUPS, 32 work", () => {
+    expect(refusal(unlinked(33))).toContain("33");
+    expect(Object.keys(define(unlinked(0)))).toEqual([]);
+    expect(Object.keys(define(unlinked(1)))).toEqual(["g0"]);
+    expect(Object.keys(define(unlinked(32)))).toHaveLength(32);
+
+    const full = define({ ...unlinked(32), g0: ["g31"] });
+    expect(full["g31"]?.membership).toBe(0x80000000);
+    expect(full["g31"]?.filter).toBe(1);
+    expect(full["g0"]?.filter).toBe(0x80000000);
+    expect(define(unlinked(32))["g30"]?.filter).toBe(0x80000000);
+  });
+
+  it("an unknown linked name throws", () => {
+    const misspelt = refusal({ player: ["groud"], ground: [] });
+    expect(misspelt).toContain('"groud"');
+    expect(misspelt).toContain('"player", "ground"');
+    for (const inherited of ["constructor", "toString"]) {
+      expect(refusal({ player: [inherited] })).toContain(`"${inherited}"`);
+    }
+
+    const declared = define({ constructor: ["toString"], toString: [] });
+    expect(Object.keys(declared)).toEqual(["constructor", "toString"]);
+    expect(Object.values(declared).map((group) => [group.membership, group.filter])).toEqual([
+      [1, 2],
+      [2, 1],
+    ]);
+  });
+});

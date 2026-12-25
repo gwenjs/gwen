@@ -256,4 +256,9 @@ describe("kit transform context", () => {
       expect(reported(outcome)).toEqual([refusal(unitName, code)]);
     }
   });
+
+  it("a kit unit is refused the PHYSICS prefix", async () => {
+    const outcome = await runUnit("tint:x", raiseEach(["PHYSICS:X"]), "export const c = 1;\n");
+    expect(reported(outcome)).toEqual([refusal("tint:x", "PHYSICS:X")]);
+  });
 });

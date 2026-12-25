@@ -16,6 +16,7 @@ const SECTIONS = [
   ["APP", "app"],
   ["VITE", "vite"],
   ["MATH", "math"],
+  ["PHYSICS", "physics-core"],
   ["PHYSICS2D", "physics2d"],
   ["PHYSICS3D", "physics3d"],
   ["RENDERER", "renderer-core"],
@@ -66,7 +67,7 @@ test("each section of both pages holds one region pair", () => {
       previous = starts[0];
     }
     const markers = lines.filter((line) => line.includes("errors-table:"));
-    assert.equal(markers.length, 22, `${rel} marker lines`);
+    assert.equal(markers.length, 24, `${rel} marker lines`);
   }
 });
 
