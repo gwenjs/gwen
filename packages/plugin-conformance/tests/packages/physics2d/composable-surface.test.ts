@@ -12,6 +12,7 @@ import * as physics2d from "@gwenjs/physics2d";
 const ALLOW: Readonly<Record<string, string>> = {
   Physics2DPlugin: "plugin factory, named after the plugin",
   buildTilemapPhysicsChunks: "helper function, not a composable",
+  castRay: "tree-shaken query that takes the physics service first, not a composable",
   patchTilemapPhysicsChunk: "helper function, not a composable",
 };
 
