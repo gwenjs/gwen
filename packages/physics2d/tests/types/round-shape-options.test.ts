@@ -3,15 +3,10 @@
  * collider options they leave alone, proven by the TypeScript compiler: each snippet is compiled
  * against the physics2d sources, and the test asserts the diagnostic code on each line.
  */
-import ts from "typescript";
 import { beforeAll, describe, expect, it } from "vitest";
-import { createPackageProgram, packageDirOf } from "../support/ts-program";
+import { compileSnippets, packageDirOf } from "../support/ts-program";
 
 const packageDir = packageDirOf(import.meta.url, "../..");
-
-/** One snippet line, and the diagnostic code TypeScript must report on it (none when absent). */
-type SnippetLine = readonly [source: string, code?: number];
-type Reported = { line: number; code: number };
 
 const all =
   "offsetX: 1, offsetY: 1, sensor: true, friction: 1, restitution: 1, oneWay: true, layer: 1, mask: 1";
@@ -50,63 +45,17 @@ const snippets = {
     ["useCapsuleCollider({ radius: 1, height: 2, isSensor: true });", 2561],
     ['useCapsuleCollider({ radius: 1, height: 2, material: "ice" });', 2353],
   ],
-} satisfies Record<string, SnippetLine[]>;
-
-const files = Object.entries(snippets).map(([name, lines]) => ({
-  name,
-  path: `${packageDir}/tests/types/__round-shape-${name}.ts`,
-  text: lines.map(([source]) => source).join("\n"),
-  expected: lines.flatMap(([, code], index) =>
-    code === undefined ? [] : [{ line: index + 1, code }],
-  ),
-}));
-
-/** Compiles every snippet in one program over the package sources, and returns what each reports. */
-function compileSnippets(): Record<string, Reported[]> {
-  const sources = createPackageProgram(packageDir);
-  const options = sources.getCompilerOptions();
-  const base = ts.createCompilerHost(options, true);
-  const textOf = (file: string) => files.find((snippet) => snippet.path === file)?.text;
-  const host: ts.CompilerHost = {
-    ...base,
-    fileExists: (file) => textOf(file) !== undefined || base.fileExists(file),
-    readFile: (file) => textOf(file) ?? base.readFile(file),
-    getSourceFile: (file, languageVersion, onError, shouldCreate) => {
-      const text = textOf(file);
-      return text === undefined
-        ? base.getSourceFile(file, languageVersion, onError, shouldCreate)
-        : ts.createSourceFile(file, text, languageVersion);
-    },
-  };
-  const roots = [...sources.getRootFileNames(), ...files.map((snippet) => snippet.path)];
-  const program = ts.createProgram(roots, options, host);
-  return Object.fromEntries(
-    files.map(({ name, path }) => {
-      const file = program.getSourceFile(path);
-      if (file === undefined) throw new Error(`snippet ${name} is not in the program`);
-      const found = [
-        ...program.getSyntacticDiagnostics(file),
-        ...program.getSemanticDiagnostics(file),
-      ].map((d) => ({
-        line: file.getLineAndCharacterOfPosition(d.start ?? 0).line + 1,
-        code: d.code,
-      }));
-      return [name, found.sort((a, b) => a.line - b.line || a.code - b.code)];
-    }),
-  );
-}
+} satisfies Record<string, [source: string, code?: number][]>;
 
 describe("2D round shape options, compiled against the physics2d sources", () => {
-  let reported: Record<string, Reported[]> = {};
+  let compiled: ReturnType<typeof compileSnippets> | undefined;
 
   // One program for every snippet; building it type-loads the package sources.
   beforeAll(() => {
-    reported = compileSnippets();
+    compiled = compileSnippets(packageDir, "__round-shape-", snippets);
   }, 60_000);
 
   it("2D options", () => {
-    expect(reported).toEqual(
-      Object.fromEntries(files.map(({ name, expected }) => [name, expected])),
-    );
+    expect(compiled?.reported).toEqual(compiled?.expected);
   });
 });

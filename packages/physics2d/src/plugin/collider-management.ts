@@ -29,6 +29,12 @@ export function show(value: number): string {
   return String(Number(value.toPrecision(6)));
 }
 
+/** A service shape on an actor still in its factory: its body is not a bare one. */
+function markShaped(st: P2State, entityId: EntityId): void {
+  const actor = st.pending.get(entityId);
+  if (actor !== undefined) actor.shaped = true;
+}
+
 function colliderHandle(
   st: P2State,
   entityId: EntityId,
@@ -111,7 +117,10 @@ export function addBoxCollider(
       opts.oneWay ? 1 : 0,
     ),
   );
-  if (__GWEN_DEV__) warnSuspectCollider(st, cfg, 2 * hw, 2 * hh);
+  if (__GWEN_DEV__) {
+    markShaped(st, entityId);
+    warnSuspectCollider(st, cfg, 2 * hw, 2 * hh);
+  }
 }
 
 export function addBallCollider(
@@ -142,5 +151,8 @@ export function addBallCollider(
       opts.offsetY,
     ),
   );
-  if (__GWEN_DEV__) warnSuspectCollider(st, cfg, 2 * radius, 2 * radius);
+  if (__GWEN_DEV__) {
+    markShaped(st, entityId);
+    warnSuspectCollider(st, cfg, 2 * radius, 2 * radius);
+  }
 }

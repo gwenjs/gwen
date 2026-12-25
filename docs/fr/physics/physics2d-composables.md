@@ -12,7 +12,7 @@ Les composables physiques sont des fonctions composables appelées à l'intérie
 ```ts check
 import { defineComponent, Types } from "@gwenjs/core";
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { useCapsuleCollider, useDynamicBody } from "@gwenjs/physics2d";
+import { useBoxCollider, useCapsuleCollider, useDynamicBody } from "@gwenjs/physics2d";
 import type { CapsuleColliderHandle, DynamicBodyHandle } from "@gwenjs/physics2d";
 
 const Position = defineComponent({
@@ -25,6 +25,7 @@ const CratePrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 
 export const CrateActor = defineActor(CratePrefab, () => {
   const body: DynamicBodyHandle = useDynamicBody({ mass: 1, fixedRotation: true });
+  useBoxCollider({ w: 50, h: 50 });
   void body;
 });
 
@@ -113,12 +114,13 @@ Déclarez la physique à l'intérieur de `defineActor()` — une fois par type d
 ```ts
 import { defineActor, definePrefab } from '@gwenjs/core/actor'
 import { onUpdate } from '@gwenjs/core/system'
-import { onContact, useDynamicBody } from '@gwenjs/physics2d'
+import { onContact, useBoxCollider, useDynamicBody } from '@gwenjs/physics2d'
 
 const PlayerPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }])
 
 export const PlayerActor = defineActor(PlayerPrefab, () => {
   useDynamicBody({ gravityScale: 1 })
+  useBoxCollider({ w: 50, h: 50 })
 
   onContact((contact) => {
     if (contact.started) {
@@ -156,6 +158,7 @@ Un corps démarre à la pose du transform de l'acteur, et un corps `dynamic` ou 
 // Caisse en chute libre entièrement simulée
 const CrateActor = defineActor(CratePrefab, () => {
   useDynamicBody({ mass: 5, linearDamping: 0.1 })
+  useBoxCollider({ w: 50, h: 50 })
 })
 
 // Plateforme qui se déplace sur commande
@@ -284,6 +287,7 @@ const PlayerActor = defineActor(PlayerPrefab, () => {
     layer: Layers.player,
     mask: Layers.terrain, // Entre en collision uniquement avec le terrain
   })
+  useBoxCollider({ w: 50, h: 50 })
 })
 
 // L'ennemi entre en collision avec le terrain et les projectiles (pas le joueur)
@@ -292,6 +296,7 @@ const EnemyActor = defineActor(EnemyPrefab, () => {
     layer: Layers.enemy,
     mask: Layers.terrain | Layers.projectile,
   })
+  useBoxCollider({ w: 50, h: 50 })
 })
 
 // Le projectile entre en collision avec tout sauf les autres projectiles
@@ -313,7 +318,7 @@ Voici un motif courant : un personnage qui tombe avec la gravité, entre en coll
 ```ts
 import { defineActor } from '@gwenjs/core/actor'
 import { onUpdate } from '@gwenjs/core/system'
-import { onContact, useDynamicBody } from '@gwenjs/physics2d'
+import { onContact, useBoxCollider, useDynamicBody } from '@gwenjs/physics2d'
 
 export const PlayerActor = defineActor(PlayerPrefab, () => {
   const body = useDynamicBody({
@@ -321,6 +326,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
     gravityScale: 3,
     linearDamping: 0.2
   })
+  useBoxCollider({ w: 50, h: 50 })
 
   let grounded = false
 

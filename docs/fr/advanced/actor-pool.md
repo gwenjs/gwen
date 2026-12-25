@@ -410,10 +410,11 @@ Un corps démarre à l'emplacement de l'`acquire()`, au repos. Trois exceptions 
 
 ```ts check
 import { defineActor, defineActorPool, definePrefab, type ActorPool } from '@gwenjs/core/actor'
-import { useDynamicBody } from '@gwenjs/physics2d'
+import { useBoxCollider, useDynamicBody } from '@gwenjs/physics2d'
 
 const EnemyActor = defineActor(definePrefab([]), () => {
   useDynamicBody()
+  useBoxCollider({ w: 50, h: 50 })
 })
 
 export const EnemyPool = defineActorPool(EnemyActor, { size: 50 })

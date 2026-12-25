@@ -42,6 +42,7 @@ const BallPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 export const BallActor = defineActor(BallPrefab, () => {
   const bodyOptions: DynamicBodyOptions<"2d"> = { mass: 2, fixedRotation: true };
   const body: DynamicBodyHandle = useDynamicBody(bodyOptions);
+  useBoxCollider({ w: 50, h: 50 });
   const pose: KinematicBodyOptions<"2d"> = {
     initialPosition: { x: 0, y: 2 },
     initialRotation: 0,
@@ -123,7 +124,7 @@ void sig;
 ```ts check
 import { defineComponent, Types } from "@gwenjs/core";
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { useDynamicBody } from "@gwenjs/physics2d";
+import { useBoxCollider, useDynamicBody } from "@gwenjs/physics2d";
 
 const Position = defineComponent({
   name: "DocsPhysics2dBall",
@@ -135,6 +136,7 @@ const BallPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 
 export const BallActor = defineActor(BallPrefab, () => {
   const body = useDynamicBody({ mass: 2, fixedRotation: true });
+  useBoxCollider({ w: 50, h: 50 });
   void body;
 });
 ```
@@ -326,7 +328,7 @@ export function teleportSignatures(
 ```ts check
 import { defineComponent, Types } from "@gwenjs/core";
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { useDynamicBody, useKinematicBody } from "@gwenjs/physics2d";
+import { useBoxCollider, useDynamicBody, useKinematicBody } from "@gwenjs/physics2d";
 
 const Position = defineComponent({
   name: "DocsPhysics2dPose",
@@ -338,6 +340,7 @@ const Prefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 
 export const CrateActor = defineActor(Prefab, () => {
   const crate = useDynamicBody();
+  useBoxCollider({ w: 50, h: 50 });
   crate.teleport(400, 300);
 });
 

@@ -4,7 +4,7 @@ import { Types, type EntityId } from "@gwenjs/schema";
 import { defineComponent } from "#gwen/core";
 import { defineActor, definePrefab, useActor } from "#gwen/actor";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
-import { Physics2DPlugin, useDynamicBody } from "@gwenjs/physics2d";
+import { Physics2DPlugin, useBoxCollider, useDynamicBody } from "@gwenjs/physics2d";
 
 const DT = 1 / 60;
 
@@ -18,6 +18,7 @@ const Prefab = definePrefab([{ def: Marker, defaults: { v: 0 } }]);
 
 const Ball = defineActor(Prefab, () => {
   useDynamicBody();
+  useBoxCollider({ w: 1, h: 1 });
   return {};
 });
 
