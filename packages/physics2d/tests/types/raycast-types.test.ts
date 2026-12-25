@@ -65,7 +65,7 @@ const handleSnippets = {
     [`export const options: RaycastOpts = { origin: () => (${at}), direction: ${at} };`],
     ["ray.dispose();"],
   ],
-  // 2540: read-only. 2322: not assignable. 2339: no such property.
+  // 2540: read-only. 2339: no such property. 2353: a vector is no `origin` function.
   refused: [
     [functions2],
     [handle],
@@ -78,7 +78,7 @@ const handleSnippets = {
     ["ray.normal.x = 1;", 2540],
     ["ray.point.x = 1;", 2540],
     ["export const id = ray._id;", 2339],
-    [`useRaycast({ direction: ${at}, origin: ${at} });`, 2322],
+    [`useRaycast({ direction: ${at}, origin: ${at} });`, 2353],
   ],
 } satisfies Parameters<typeof compileSnippets>[2];
 

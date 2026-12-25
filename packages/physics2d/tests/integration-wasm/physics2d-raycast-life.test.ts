@@ -307,9 +307,11 @@ describe("physics2d useRaycast life (real wasm)", () => {
       await step(2);
       seen.length = 0;
     };
-    const alive = casts.count;
     await release();
-    expect([ray?.hit, casts.count]).toEqual([false, alive]);
+    // The release applies at the end of its frame: from then on nothing is cast.
+    const released = casts.count;
+    await step();
+    expect([ray?.hit, casts.count]).toEqual([false, released]);
     command = () => void pool.acquire({ x: 0, y: 30 });
     await step();
     expect(seen).toEqual([{ frame: commandFrame, distance: 14, entity: second }]);
