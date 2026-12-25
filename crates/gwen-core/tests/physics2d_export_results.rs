@@ -525,6 +525,29 @@ fn inside_follows_solid() -> Result<(), Physics2DError> {
     let answer = engine.physics_cast_ray(-5.0, 0.0, 1.0, 0.0, 9.0, EVERY, NOBODY, false);
     let entry = [4.0, -1.0, 0.0, -1.0, 0.0];
     check(&words(answer)?, 1, u32::MAX, entry, "entry");
+
+    // Across a ball: from the point a first ray hit, which rounding puts just outside it.
+    let mut engine = still()?;
+    let round = add(&mut engine, 4, 5.0, 0.0, 0)?;
+    engine.physics_add_ball_collider(
+        round, 0.69, 0.0, 0.5, 0, 1.0, EVERY, EVERY, None, None, None,
+    )?;
+    engine.physics_step(0.1)?;
+    let slope = (1.0, -0.06);
+    let first = ray(&mut engine, ORIGIN, slope, 100.0)?;
+    check(
+        &first,
+        4,
+        u32::MAX,
+        [4.3694, -0.925_497, -0.378_756, 4.3615, -0.2617],
+        "near side",
+    );
+    let point = (f32::from_bits(first[5]), f32::from_bits(first[6]));
+    let answer = engine.physics_cast_ray(
+        point.0, point.1, slope.0, slope.1, 5.0, EVERY, NOBODY, false,
+    );
+    let far = [1.2433, 0.873_304, -0.487_182, 5.6026, -0.3362];
+    check(&words(answer)?, 4, u32::MAX, far, "far side");
     Ok(())
 }
 
