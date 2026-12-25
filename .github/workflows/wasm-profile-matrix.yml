@@ -10,7 +10,7 @@ jobs:
   matrix:
     name: ${{ matrix.variant }}
     runs-on: ubuntu-latest
-    # Every L0 cell, then the winning profile at S0 and S1, three bench passes.
+    # Every L0 cell, three bench passes.
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -67,7 +67,7 @@ jobs:
           else
             cells="P1:S0 P1:S1 P2:S0 P2:S1 P2:S1R P3:S0 P3:S1 P3:S1R"
           fi
-          mkdir -p cells out lto
+          mkdir -p cells out
           set -- $cells
           while [ "$#" -gt 0 ]; do
             cell="$1"
@@ -115,98 +115,12 @@ jobs:
               fi
             done
           done
-      - name: Build and bench L1 cells
-        run: |
-          variant="${{ matrix.variant }}"
-          toml="crates/gwen-core/Cargo.toml"
-          restore_toml() {
-            if [ -f "$toml.profile-matrix-bak" ]; then
-              cp "$toml.profile-matrix-bak" "$toml"
-              rm -f "$toml.profile-matrix-bak"
-            fi
-          }
-          trap restore_toml EXIT
-          winner=$(node scripts/wasm-profile-table.mjs --variant "$variant" --out out --cells cells --lto lto --winner)
-          profile="${winner%%:*}"
-          l1_cells="${profile}:S0 ${profile}:S1"
-          cp "$toml" "$toml.profile-matrix-bak"
-          python3 - "$toml" <<'PY'
-          import pathlib, sys
-          path = pathlib.Path(sys.argv[1])
-          text = path.read_text()
-          old = 'crate-type = ["cdylib", "rlib"]'
-          new = 'crate-type = ["cdylib"]'
-          if old not in text:
-              raise SystemExit("crate-type line missing")
-          path.write_text(text.replace(old, new, 1))
-          PY
-          for cell in $l1_cells; do
-            token="${cell/:/-}"
-            simd="${cell#*:}"
-            # Features match scripts/build-wasm.sh:321. Light is --no-default-features.
-            # S1 does not add the rapier simd feature (scripts/build-wasm.sh:351). That feature is S1R.
-            unset RUSTFLAGS
-            if [ "$simd" = "S1" ]; then
-              RUSTFLAGS="-C target-feature=+simd128"
-              export RUSTFLAGS
-            fi
-            case "$variant" in
-              light)
-                cargo build -v --release --lib --target wasm32-unknown-unknown -p gwen-core --no-default-features > "lto/${token}-L1.log" 2>&1
-                ;;
-              physics2d)
-                cargo build -v --release --lib --target wasm32-unknown-unknown -p gwen-core --features physics2d > "lto/${token}-L1.log" 2>&1
-                ;;
-              physics3d)
-                cargo build -v --release --lib --target wasm32-unknown-unknown -p gwen-core --features physics3d > "lto/${token}-L1.log" 2>&1
-                ;;
-              *)
-                echo "unknown variant ${variant}" >&2
-                exit 1
-                ;;
-            esac
-            unset RUSTFLAGS
-            ./scripts/build-wasm.sh --cell "$cell" --only "$variant"
-            cp "packages/core/wasm/$variant/gwen_core_bg.wasm" "cells/${token}-L1.wasm"
-            cp "packages/core/wasm/$variant/gwen_core.js" "cells/${token}-L1.js"
-            cp "packages/core/wasm/$variant/gwen_core_factory.js" "cells/${token}-L1-factory.js"
-          done
-          restore_toml
-          for r in 1 2 3; do
-            for cell in $l1_cells; do
-              token="${cell/:/-}"
-              cp "cells/${token}-L1.wasm" "packages/core/wasm/$variant/gwen_core_bg.wasm"
-              if ! cmp -s "cells/${token}-L1.js" "packages/core/wasm/$variant/gwen_core.js"; then
-                echo "gwen_core.js for ${token}-L1 differs from the glue in use" >&2
-                exit 1
-              fi
-              cp "cells/${token}-L1-factory.js" "packages/core/wasm/$variant/gwen_core_factory.js"
-              if ! cmp -s "cells/${token}-L1-factory.js" "packages/core/wasm/$variant/gwen_core_factory.js"; then
-                echo "gwen_core_factory.js for ${token}-L1 differs from the saved factory glue" >&2
-                exit 1
-              fi
-              if command -v sha256sum >/dev/null 2>&1; then
-                sha256sum "packages/core/wasm/$variant/gwen_core_bg.wasm"
-              else
-                shasum -a 256 "packages/core/wasm/$variant/gwen_core_bg.wasm"
-              fi
-              if [ "$variant" = light ]; then
-                pnpm --filter @gwenjs/core exec vitest bench --run --project prod bench/simulation-wasm.bench.ts --outputJson "$PWD/out/${token}-L1-sim-r${r}.json"
-                pnpm --filter @gwenjs/core exec vitest bench --run --project prod bench/shared-memory.bench.ts --outputJson "$PWD/out/${token}-L1-shared-r${r}.json"
-                if [ -f packages/core/bench/system-iteration.bench.ts ]; then
-                  pnpm --filter @gwenjs/core exec vitest bench --run --project prod bench/system-iteration.bench.ts --outputJson "$PWD/out/${token}-L1-iter-r${r}.json"
-                fi
-              else
-                pnpm --filter @gwenjs/core exec vitest bench --run --project prod bench/physics-step-wasm.bench.ts -t "$variant" --outputJson "$PWD/out/${token}-L1-r${r}.json"
-              fi
-            done
-          done
       - name: Write the profile table
         if: always()
         run: |
           set -o pipefail
-          mkdir -p out cells lto
-          node scripts/wasm-profile-table.mjs --variant "${{ matrix.variant }}" --out out --cells cells --lto lto | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p out cells
+          node scripts/wasm-profile-table.mjs --variant "${{ matrix.variant }}" --out out --cells cells | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload profile matrix artifacts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -215,6 +129,5 @@ jobs:
           path: |
             out/
             cells/
-            lto/
           retention-days: 7
           if-no-files-found: warn

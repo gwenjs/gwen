@@ -133,7 +133,7 @@ const BASELINE: Readonly<Record<string, number>> = {
   "internals-docs/adr/0004-trust-model.md": 123,
   "internals-docs/adr/0005-asset-management.md": 25,
   "internals-docs/adr/0006-wasm-size-baselines-rapier-0-36.md": 51,
-  "internals-docs/crate-builds.md": 66,
+  "internals-docs/crate-builds.md": 56,
 };
 
 function read(file: string): string {

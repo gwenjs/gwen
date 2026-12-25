@@ -114,6 +114,8 @@ Measured in gzip by the same research agent, same date. Not re-run in this PR.
 | avoid `wide` | impossible without a fork: Rapier requires `simba` with `wide` (`rapier2d-0.36.1/Cargo.toml:339-341`) | rejected |
 | `wasm-opt -Oz --converge` | -0.3 %: 2D -1 346 bytes gzip, 3D -1 528 | possible later, see Follow-ups |
 
+Correction, 2026-12-25: `lto` was set but never applied to `gwen-core` before #1866, see the [dated note of ADR 0003](./0003-wasm-build-profile.md).
+
 Not verified: the runtime performance of `block-solver` and of `--converge`. `--converge` was not tested in a browser.
 
 ## Consequences

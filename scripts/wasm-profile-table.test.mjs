@@ -556,7 +556,7 @@ test("the matrix workflow triggers on workflow_dispatch only", () => {
 test("the matrix workflow interleaves the runs and logs the swapped binary sha256", () => {
   const text = readFileSync(workflowPath, "utf8");
   const bodies = runScripts(text).flatMap((script) => cellBodies(script));
-  assert.equal(bodies.length, 2);
+  assert.equal(bodies.length, 1);
   for (const body of bodies) {
     const shaAt = body.search(/sha256sum|shasum -a 256/);
     const benchAt = body.indexOf("vitest bench");
@@ -567,7 +567,7 @@ test("the matrix workflow interleaves the runs and logs the swapped binary sha25
 test("the matrix workflow compares each cell glue before the bench", () => {
   const text = readFileSync(workflowPath, "utf8");
   const bodies = runScripts(text).flatMap((script) => cellBodies(script));
-  assert.equal(bodies.length, 2);
+  assert.equal(bodies.length, 1);
   for (const body of bodies) {
     const cmpAt = body.indexOf("cmp -s");
     const glueAt = body.indexOf("gwen_core.js");
@@ -580,7 +580,7 @@ test("the matrix workflow compares each cell glue before the bench", () => {
 const FACTORY_LIVE = String.raw`packages/core/wasm/\$variant/gwen_core_factory\.js`;
 
 /**
- * Scripts that build a cell with build-wasm.sh --cell (L0 and L1 build steps).
+ * Scripts that build a cell with build-wasm.sh --cell (the L0 build step).
  * @param {string} text
  */
 function buildScripts(text) {
@@ -589,7 +589,7 @@ function buildScripts(text) {
 
 test("the matrix workflow saves the factory glue of every built cell", () => {
   const scripts = buildScripts(readFileSync(workflowPath, "utf8")).map(stripBashComments);
-  assert.equal(scripts.length, 2);
+  assert.equal(scripts.length, 1);
   const save = new RegExp(`\\bcp\\s+"${FACTORY_LIVE}"\\s+"cells/[^"]*factory[^"]*\\.js"`);
   for (const script of scripts) {
     const buildAt = script.lastIndexOf("build-wasm.sh --cell");
@@ -602,7 +602,7 @@ test("the matrix workflow saves the factory glue of every built cell", () => {
 test("the matrix workflow restores the factory glue before each bench", () => {
   const text = readFileSync(workflowPath, "utf8");
   const bodies = runScripts(text).flatMap((script) => cellBodies(script));
-  assert.equal(bodies.length, 2);
+  assert.equal(bodies.length, 1);
   const restore = new RegExp(`\\bcp\\s+"cells/[^"]*factory[^"]*\\.js"\\s+"${FACTORY_LIVE}"`);
   for (const body of bodies) {
     const restored = restore.exec(body);
@@ -614,7 +614,7 @@ test("the matrix workflow restores the factory glue before each bench", () => {
 test("the matrix workflow compares the restored factory glue before the bench", () => {
   const text = readFileSync(workflowPath, "utf8");
   const bodies = runScripts(text).flatMap((script) => cellBodies(script));
-  assert.equal(bodies.length, 2);
+  assert.equal(bodies.length, 1);
   const restore = new RegExp(`\\bcp\\s+"cells/[^"]*factory[^"]*\\.js"\\s+"${FACTORY_LIVE}"`);
   const compare = new RegExp(
     `if ! cmp -s "cells/[^"]*factory[^"]*\\.js" "${FACTORY_LIVE}"; then[^]*?\\bfi\\b`,
