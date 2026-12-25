@@ -1,6 +1,4 @@
-/**
- * @file useRaycast() — the 2D ray cast after each physics step.
- */
+/** @file useRaycast() — the 2D ray cast after each physics step. */
 import { CoreErrorCodes, useEngine, type GwenEngine } from "#gwen/core";
 import { GwenError } from "@gwenjs/schema";
 import type { Vec2 } from "@gwenjs/math";
@@ -24,29 +22,18 @@ function report(engine: GwenEngine, error: unknown) {
 }
 
 /**
- * Casts a ray after each physics step, so `onUpdate` reads the answer of its own frame. A frame
- * with no step (`dt` 0, a held simulation) casts nothing and keeps the last answer. Sensors are
- * hit too. The `normal` and `point` objects are reused: copy a value you keep. The ray stops with
- * its scope or its physics plugin, at `dispose()` or at the engine stop. `engine.run()` gives no
- * scope.
- * `groups`, `maxDist` and `solid` are read here, once. `origin`, `direction` and `ignore` are read
- * at each cast. A cast that fails is reported on `engine:error`, and the handle reads a miss.
+ * Casts a ray after each physics step, so `onUpdate` reads the answer of its own frame. The ray
+ * stops with its scope or its physics plugin, at `dispose()` or at the engine stop.
+ * `groups`, `maxDist` and `solid` are read here, once; `origin`, `direction`, `ignore` at each cast.
  *
- * @param options - Like `castRay`, with `origin` as a function. It defaults to the world origin.
- * @returns A {@link UseRaycastHandle}.
+ * @param options - Like `castRay`, with `origin` as a function (default: the world origin).
  * @throws {GwenContextError} Outside an engine context.
  * @throws {GwenPluginNotFoundError} If `physics2dPlugin()` is not registered.
  * @throws {GwenError} `PHYSICS2D:UNKNOWN_LAYER` for a layer name the plugin does not declare.
  *
  * @example
  * ```typescript
- * const ground = useRaycast({
- *   origin: () => at,
- *   direction: { x: 0, y: 1 },
- *   maxDist: 20,
- *   groups: ["ground"],
- *   ignore: self,
- * })
+ * const ground = useRaycast({ origin: () => at, direction: { x: 0, y: 1 }, maxDist: 20 })
  * onUpdate(() => { if (ground.hit) console.log(ground.distance) })
  * ```
  */
@@ -83,7 +70,6 @@ export function useRaycast(options: RaycastOpts): UseRaycastHandle {
     life.sync();
     return answer;
   };
-
   return {
     get hit() {
       return read().hit;

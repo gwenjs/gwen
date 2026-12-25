@@ -1,5 +1,5 @@
 /**
- * The types of the 2D ray cast: `castRay` and `useRaycast`.
+ * The types of the 2D ray cast, `castRay`.
  */
 import type { Vec2 } from "@gwenjs/math";
 import type { LayerSelector } from "@gwenjs/physics-core";
@@ -53,10 +53,7 @@ export interface RaycastResult {
 
 /** Options of `useRaycast`: those of `castRay`, with `origin` as a function. */
 export interface RaycastOpts extends Omit<CastRayOpts, "origin"> {
-  /**
-   * Start of the ray, read at each cast.
-   * @default the world origin
-   */
+  /** Start of the ray, read at each cast. Default: the world origin. */
   origin?: (() => Vec2) | undefined;
 }
 
