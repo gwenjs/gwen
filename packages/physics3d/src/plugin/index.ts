@@ -357,6 +357,7 @@ function makeAdapter(
       ctx.ccState = engine.memory.view({
         name: "physics3d:cc-state",
         type: "f32",
+        ...(__GWEN_DEV__ ? { rereadsArray: true } : {}),
         ptr: () => ctx.coreBridge?.exports.physics3d_get_cc_sab_ptr() ?? 0,
         // `pb` is the core's glue engine: one object from init to dispose.
         length: () => pb.physics3d_get_max_cc_entities() * ctx.CC_STATE_STRIDE,

@@ -39,6 +39,7 @@ export function openOverlapScratch(ctx: PluginContext): MemoryView<"u32"> {
     ctx.overlapScratch = engine.memory.view({
       name: "physics3d:overlap-scratch",
       type: "u32",
+      ...(__GWEN_DEV__ ? { rereadsArray: true } : {}),
       ptr: () => ctx.overlapScratchPtr,
       length: () => ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
     });

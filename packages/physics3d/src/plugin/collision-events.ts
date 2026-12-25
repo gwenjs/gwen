@@ -169,6 +169,7 @@ export function readWasmEventView(
     ctx.collisionEvents = engine.memory.view({
       name: "physics3d:collision-events",
       type: "dataview",
+      ...(__GWEN_DEV__ ? { rereadsArray: true } : {}),
       ptr: () => ctx.coreBridge?.exports.physics3d_get_collision_events_ptr() ?? 0,
       length: () => {
         const livePb = ctx.coreBridge?.exports;
