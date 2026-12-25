@@ -1,5 +1,5 @@
 /** The 3D encoder of the actor body of physics-core. The public index does not reach this file. */
-import { onDestroy, onEnable, onFactoryEnd, useEntityId, useTransform3D } from "#gwen/actor";
+import { onDestroy, onEnable, onFactoryEnd, useEntityId } from "#gwen/actor";
 import {
   createActorBodies,
   ownsBody,
@@ -183,6 +183,30 @@ function build(
   }
 }
 
+/** One world pose of `transform3d_read_world`: ten floats, position then rotation then scale. */
+const NODE_BYTES = 40;
+
+/**
+ * Moves the body of `entityId` to the world pose of its node. No `useTransform3D()`: it makes a
+ * node, and one made before the build of a body with a start pose would stay at the origin.
+ */
+function moveToNode(ctx: PluginContext, physics: Physics3DAPI, entityId: EntityId): void {
+  const core = ctx._engine?.tryInject("wasm:bridge");
+  if (!core) return;
+  const address = core.allocSharedBuffer(NODE_BYTES);
+  try {
+    const memory = core.getLinearMemory();
+    if (!memory || !core.engine().transform3d_read_world(entitySlot(entityId), address)) return;
+    // Read after the call, which can move the memory.
+    const world = new Float32Array(memory.buffer, address, NODE_BYTES / 4);
+    const [x = 0, y = 0, z = 0, qx = 0, qy = 0, qz = 0, qw = 1] = world;
+    const rotation = { x: qx, y: qy, z: qz, w: qw };
+    physics.setBodyState(entityId, { position: { x, y, z }, rotation });
+  } finally {
+    core.freeSharedBuffer(address, NODE_BYTES);
+  }
+}
+
 type Bodies = {
   readonly use: () => ActorBody<Body3D, Collider3D>;
   /** The id of the last body a record with no body composable made, by actor. */
@@ -295,13 +319,11 @@ export function useActorBody3D(physics: Physics3DAPI): ActorBody<Body3D, Collide
     // A factory that throws has no end.
     onDestroy(forget);
     // A lone body is kept over a pool reuse: it moves to the node, where a new one starts.
-    const node = useTransform3D();
     onEnable(() => {
       const made = lone.get(entityId);
-      if (made === undefined || bodyIdOf(physics, entityId) !== made) return;
-      const { x, y, z, qx, qy, qz, qw } = node.world;
-      const rotation = { x: qx, y: qy, z: qz, w: qw };
-      physics.setBodyState(entityId, { position: { x, y, z }, rotation });
+      const ctx = bodySeams.get(physics);
+      if (made === undefined || !ctx || bodyIdOf(physics, entityId) !== made) return;
+      moveToNode(ctx, physics, entityId);
     });
     onDestroy(() => void lone.delete(entityId));
   }
