@@ -203,7 +203,11 @@ function bodiesOf(physics: Physics3DAPI): () => ActorBody<Body3D, Collider3D> {
     },
     add(entityId, id, collider, body) {
       if (ownsBody(ctx, entityId)) {
-        return void addColliderImpl(ctx, entityId, optionsOf(id, collider, body));
+        const loading = ctx._pendingBvhLoads.get(id);
+        addColliderImpl(ctx, entityId, optionsOf(id, collider, body));
+        // Rapier adds it enabled even on a body that is off. A mesh still loading is not there yet.
+        if (ctx._pendingBvhLoads.get(id) === loading) this.setEnabled(entityId, id, true);
+        return;
       }
       // The service removed the body in the factory: this collider makes a new one, alone.
       const removed = Array.from({ length: id }, () => undefined);

@@ -41,7 +41,7 @@ export interface ActorBodyEncoder<B, C> {
   removeBody(entityId: EntityId): void;
   /** Throws the coded error of the dimension: two body composables, named in call order. */
   refuseSecondBody(first: string, second: string): never;
-  /** The world still holds the body of `entityId`: a pool reuse keeps it. Left out, none is kept. */
+  /** A pool reuse keeps the body of `entityId`; a use in a dormant factory builds it, then freezes. */
   keeps?(entityId: EntityId): boolean;
   /** Dev only: a call other than `add` of the record put a collider on the body of `entityId`. */
   hasOtherCollider?(entityId: EntityId): boolean;
@@ -93,6 +93,7 @@ export function createActorBodies<B, C extends ColliderSurface>(
     const engine = useEngine("createActorBodies");
     const bridge = engine.tryInject("wasm:bridge");
     const dormant = (): boolean =>
+      (factoryEnded || !encoder.keeps) &&
       bridge?.isEntityDormant(entityIndex(entityId), entityGeneration(entityId)) === true;
     let body: B | undefined;
     let declaredBy: string | undefined;
@@ -195,6 +196,8 @@ export function createActorBodies<B, C extends ColliderSurface>(
         }
       }
       if (!dormant()) return record.build();
+      // Set again, the dormant flag freezes the body a use built, with the shapes of the service.
+      if (built) bridge?.setEntityDormant(entityIndex(entityId), entityGeneration(entityId), true);
       // A hot swap of a dormant actor: a sleeping scene wakes it with no actor callback.
       stopWake = engine.hooks.hook("scene:wake", (_scene, woke) => {
         if (woke.has(entityId)) record.build();

@@ -7,7 +7,7 @@
  * `onBeforeUpdate` integration, or by explicit {@link KinematicBodyHandle.moveTo} calls.
  */
 import { onBeforeUpdate } from "#gwen/system";
-import { onDisable, useEntityId } from "#gwen/actor";
+import { onDisable, onReset, useEntityId } from "#gwen/actor";
 import type { KinematicBodyOptions } from "@gwenjs/physics-core";
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { KinematicBodyHandle } from "../types/bodies";
@@ -20,7 +20,6 @@ import { useDeclaredBody } from "./body-pose";
  *
  * Must be called inside a `defineActor()` factory function or any active
  * engine context (`defineSystem()`, `engine.run()`).
- *
  * One body per actor, built when the factory ends or at a first use. A pool reuse keeps it.
  *
  * @param options - Initial position, rotation, and rotation lock configuration.
@@ -65,6 +64,9 @@ export function useKinematicBody(options: KinematicBodyOptions<"3d"> = {}): Kine
     _vx = _vy = _vz = 0;
     _wx = _wy = _wz = 0;
   });
+
+  // And again at the reuse: a released actor may have set one since.
+  onReset(() => void (_vx = _vy = _vz = _wx = _wy = _wz = 0));
 
   onBeforeUpdate((dt: number) => {
     // A disabled body is removed: the read finds none.
