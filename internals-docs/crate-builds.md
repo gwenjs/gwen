@@ -4,6 +4,9 @@
 
 GWEN compiles Rust crates to WebAssembly (`.wasm`) for use in the TypeScript layer. Three build variants exist, controlled by Cargo feature flags.
 
+The shipped `gwen_core` binaries are built from `crates/gwen-core-wasm`, a `cdylib`-only crate that re-exports `gwen-core`.
+`crates/gwen-core-wasm` applies LTO.
+
 ## Build Variants
 
 ### light
@@ -128,17 +131,16 @@ pnpm dev
 ### Building a Specific Variant
 
 ```bash
+cd crates/gwen-core-wasm
+
 # Build only core ECS (light variant)
-cd crates/gwen-core
-wasm-pack build --target web
+wasm-pack build --target web --out-name gwen_core
 
 # Build physics2d
-cd crates/gwen-physics2d
-wasm-pack build --target web
+wasm-pack build --target web --out-name gwen_core -- --features physics2d
 
 # Build physics3d with tools
-cd crates/gwen-physics3d
-wasm-pack build --target web --features build-tools
+wasm-pack build --target web --out-name gwen_core -- --features build-tools
 ```
 
 ## Binary Size
@@ -175,7 +177,9 @@ Runs are interleaved: `for r in 1 2 3` encloses the cell loop (`.github/workflow
 
 The cell metric is the sum of the medians of the included rows (`scripts/wasm-profile-table.mjs:5`, `scripts/wasm-profile-table.mjs:257`). A row is one file, one group and one bench name (`scripts/wasm-profile-table.mjs:136`). Rows whose file, group or name contains `Flat JS Float32Array` are excluded (`scripts/wasm-profile-table.mjs:35`, `scripts/wasm-profile-table.mjs:134`). That label is the pure JS path (`packages/core/bench/shared-memory.bench.ts:154`, `packages/core/bench/shared-memory.bench.ts:175`).
 
-Each variant job (`.github/workflows/wasm-profile-matrix.yml:18`) builds L1 for the winning profile at S0 and at S1 (`.github/workflows/wasm-profile-matrix.yml:125`). That is six L1 cells. Each one runs `cargo build -v --lib` into its own log (`.github/workflows/wasm-profile-matrix.yml:149`). `[profile.release]` sets `lto = true` (`Cargo.toml:15`). That setting is inert while `crate-type` is `cdylib` and `rlib` (`Cargo.toml:31`, `crates/gwen-core/Cargo.toml:9`). The L1 step rewrites `crate-type` to `["cdylib"]` (`.github/workflows/wasm-profile-matrix.yml:132`). An L1 row is void unless the log matches `-C lto` or `-C lto=fat` (`scripts/wasm-profile-table.mjs:38`, `scripts/wasm-profile-table.mjs:74`). Light uses `--no-default-features` (`crates/gwen-core/Cargo.toml:72`, `.github/workflows/wasm-profile-matrix.yml:149`). A non-empty feature list replaces that with `--features` (`scripts/build-wasm.sh:322`). S1 adds `-C target-feature=+simd128` (`scripts/build-wasm.sh:193`). S1R is the only simd feature (`scripts/build-wasm.sh:351`). L1 does not build S1R (`.github/workflows/wasm-profile-matrix.yml:125`).
+Each variant job (`.github/workflows/wasm-profile-matrix.yml:18`) builds L1 for the winning profile at S0 and at S1 (`.github/workflows/wasm-profile-matrix.yml:125`). That is six L1 cells. Each one runs `cargo build -v --lib` into its own log (`.github/workflows/wasm-profile-matrix.yml:149`). `[profile.release]` sets `lto = true` (`Cargo.toml:20`). Cargo skips it for `gwen-core`, whose `crate-type` is `cdylib` and `rlib` (`crates/gwen-core/Cargo.toml:9`), and applies it to `crates/gwen-core-wasm`, so L0 cells now carry LTO. The L1 step rewrites the `crate-type` of `gwen-core` to `["cdylib"]` (`.github/workflows/wasm-profile-matrix.yml:132`). An L1 row is void unless the log matches `-C lto` or `-C lto=fat` (`scripts/wasm-profile-table.mjs:38`, `scripts/wasm-profile-table.mjs:74`). Light uses `--no-default-features` (`crates/gwen-core/Cargo.toml:72`, `.github/workflows/wasm-profile-matrix.yml:149`). A non-empty feature list replaces that with `--features` (`scripts/build-wasm.sh:322`). S1 adds `-C target-feature=+simd128` (`scripts/build-wasm.sh:193`). S1R is the only simd feature (`scripts/build-wasm.sh:351`). L1 does not build S1R (`.github/workflows/wasm-profile-matrix.yml:125`).
+
+The L1 step no longer means anything and no longer builds: `crates/gwen-core-wasm` needs the rlib that the step removes. Editing the workflow is a follow-up.
 
 The table shows median ns/op, p99 ns, spread %, raw, gzip and brotli (`scripts/wasm-profile-table.mjs:396`). ns/op is the vitest median in milliseconds times 1e6 (`scripts/wasm-profile-table.mjs:12`, `scripts/wasm-profile-table.mjs:169`). Byte counts come from `measureBuffer` (`scripts/check-wasm-size.mjs:55`, `scripts/wasm-profile-table.mjs:239`). Report mode exits 0 (`scripts/wasm-profile-table.mjs:6`). A missing cell is a `missing` row and `winner: incomplete` (`scripts/wasm-profile-table.mjs:405`, `scripts/wasm-profile-table.mjs:441`). `--winner` exits 1 when a needed L0 row, its wasm file, or a finite median is missing (`scripts/wasm-profile-table.mjs:7`, `scripts/wasm-profile-table.mjs:445`). Malformed JSON exits 1 (`scripts/wasm-profile-table.mjs:8`, `scripts/wasm-profile-table.mjs:189`). The table step and the upload use `if: always()` (`.github/workflows/wasm-profile-matrix.yml:193`, `.github/workflows/wasm-profile-matrix.yml:198`).
 

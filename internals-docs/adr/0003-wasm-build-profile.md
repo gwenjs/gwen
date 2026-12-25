@@ -119,3 +119,17 @@ The maintainer decided on 2026-12-14. Three decisions:
 Effect on the physics results: `simd128` changes the result of physics3d bit for bit. The golden state hash of the integration test moves from 2972392379 (`P1:S0`) to 70152735 (`P1:S1`), measured on a local physics3d build in the dev and the prod project. The replays recorded with an older physics3d build do not match the new build. One build stays deterministic in every instance mode: alone, interleaved, shared, auto and isolated give the same hash. The physics2d hash 1648044585 is unchanged. The size baselines of `wasm-size.json` are re-recorded from the CI measure of the `P1:S1` build (`https://github.com/gwenjs/gwen/actions/runs/49489739781/job/152357057709`, job `WASM size budget`). physics3d: raw 1299348, gzip 558545 (was 568084), brotli 434123 (was 439634). physics2d is +0.2 % brotli on CI (339834 against 339179), within budget, so its baseline is kept.
 
 Not changed: physics3d-bvh, physics3d-fracture and build-tools keep `P1:S0`, and so does every `-dev` build. The Rapier `simd8` feature (`S1R`) stays off. `L1` waits for the D-93-c crate split.
+
+## Note 2026-12-25: L1 applied by #1866
+
+`crates/gwen-core-wasm` applies LTO. It is the crate split of D-93-c: a `cdylib`-only crate that re-exports `gwen-core`. The five `gwen_core` rows of `wasm-size.json` and `scripts/build-wasm-tools.sh` build it. `gwen-core` stays `cdylib` and `rlib` for its tests and benches. The size baselines and budgets did not move.
+
+Sizes in bytes, gzip / brotli, before and after. Measured locally on macOS arm64 with the whole `scripts/build-wasm.sh` at the pinned toolchain. The CI numbers are in the `WASM size budget` job of the pull request of #1866.
+
+| variant | before | after |
+|---|---|---|
+| light | 41540 / 34549 | 36340 / 30693 |
+| physics2d | 441839 / 350434 | 406068 / 328891 |
+| physics3d | 567614 / 440424 | 517760 / 412075 |
+| physics3d-bvh | 687143 / 526363 | 623179 / 491048 |
+| build-tools | 654924 / 505085 | 618664 / 487911 |

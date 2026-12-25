@@ -1,7 +1,7 @@
 #!/bin/bash
 # build-wasm-tools.sh — Build ONLY the physics3d build-tools WASM (Node.js target)
 #
-# This builds gwen-core with --features build-tools --target nodejs.
+# This builds gwen-core, through crates/gwen-core-wasm, with --features build-tools --target nodejs.
 # Used by the physics3d Vite plugin at build time (not at runtime).
 #
 # Run this once after cloning, or whenever crates/gwen-core changes.
@@ -10,7 +10,7 @@
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CRATE_DIR="$PROJECT_ROOT/crates/gwen-core"
+CRATE_DIR="$PROJECT_ROOT/crates/gwen-core-wasm"
 OUT_DIR="$PROJECT_ROOT/packages/physics3d/build-tools"
 
 # shellcheck source=lib-wasm-pin.sh
@@ -36,6 +36,7 @@ wasm-pack build "$CRATE_DIR" \
   --target nodejs \
   --release \
   --out-dir "$OUT_DIR" \
+  --out-name gwen_core \
   -- --features "build-tools" --no-default-features
 
 rm -f "$OUT_DIR/.gitignore"

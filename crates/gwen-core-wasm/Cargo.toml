@@ -1,0 +1,31 @@
+[package]
+name = "gwen-core-wasm"
+version.workspace = true
+edition.workspace = true
+license = "MPL-2.0"
+description = "The shipped gwen_core WASM, linked with LTO from gwen-core"
+
+# cdylib only: cargo skips LTO for a crate that is also an rlib.
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+gwen-core = { path = "../gwen-core" }
+
+# Each feature of a `builds` row of wasm-size.json forwards to gwen-core.
+[features]
+physics2d = ["gwen-core/physics2d"]
+physics3d = ["gwen-core/physics3d"]
+physics2d-simd = ["gwen-core/physics2d-simd"]
+physics3d-simd = ["gwen-core/physics3d-simd"]
+build-tools = ["gwen-core/build-tools"]
+
+# Same as gwen-core: scripts/build-wasm.sh runs the pinned wasm-opt itself.
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false
+
+[package.metadata.wasm-pack.profile.dev]
+wasm-opt = false
+
+[lints]
+workspace = true

@@ -7,7 +7,7 @@ import test, { afterEach } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const CORE = "crates/gwen-core";
+const CORE = "crates/gwen-core-wasm";
 const FRACTURE = "crates/gwen-physics3d-fracture";
 const TOOLCHAIN = { rust: "1.99.0", wasmPack: "0.13.1", wasmOpt: "133" };
 const PLAIN = { dev: false, factory: false, lock: false };
