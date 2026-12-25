@@ -66,9 +66,12 @@ impl EventHandler for EventCollector3D<'_> {
     fn handle_soft_body_tear_event(&self, _soft_bodies: &SoftBodySet, _event: &SoftBodyTearEvent) {}
 }
 
-/// Gives a contact of a one-way collider its solid side: the local +Y of that collider. Only a
+/// Gives a contact of a one-way collider its solid side: the local `up` of that collider. Only a
 /// one-way collider has the hook on, so no list of them is kept.
-struct OneWayHooks;
+struct OneWayHooks {
+    /// The held side of a platform, in the frame of its collider.
+    up: Vector,
+}
 
 impl PhysicsHooks for OneWayHooks {
     fn modify_solver_contacts(&self, context: &mut ContactModificationContext) {
@@ -83,9 +86,9 @@ impl PhysicsHooks for OneWayHooks {
         // The allowed normal points out of the first collider, in its frame.
         let hooks = first.active_hooks();
         let allowed = if hooks.contains(ActiveHooks::MODIFY_SOLVER_CONTACTS) {
-            Vector::Y
+            self.up
         } else {
-            first.rotation().inverse() * (second.rotation() * -Vector::Y)
+            first.rotation().inverse() * (second.rotation() * -self.up)
         };
         context.update_as_oneway_platform(allowed, std::f32::consts::FRAC_PI_4);
     }
@@ -273,7 +276,14 @@ impl PhysicsWorld3D {
                 &mut self.multibody_joint_set,
                 &mut self.soft_bodies,
                 &mut self.ccd_solver,
-                &OneWayHooks,
+                &OneWayHooks {
+                    // Against the sign of `gravity.y`; +Y when it is zero.
+                    up: if self.gravity.y > 0.0 {
+                        -Vector::Y
+                    } else {
+                        Vector::Y
+                    },
+                },
                 &collector,
             );
         }
