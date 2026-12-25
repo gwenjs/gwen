@@ -271,3 +271,61 @@ fn main() {
         );
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Adds only a thin dynamic wall, after the setup, so the CCD value can only come from a
+    /// body the setup made. `true` when body `shot` ends beyond the wall, which it pushes.
+    fn passes_a_dynamic_wall(
+        world: &mut PhysicsWorld,
+        shot: u32,
+        wall: (f32, f32),
+        steps: u32,
+        dt: f32,
+    ) -> Result<bool, Physics2DError> {
+        const WALL_SLOT: u32 = 4;
+        let handle = world.add_rigid_body(
+            WALL_SLOT,
+            wall.0,
+            wall.1,
+            BodyType::Dynamic,
+            BodyOptions::default(),
+        )?;
+        world.add_box_collider(handle, 0.05, 2.0, ColliderOptions::default())?;
+        for _ in 0..steps {
+            world.step(dt)?;
+        }
+        let x_of = |slot| {
+            world
+                .get_position(slot)
+                .map(|(x, _, _)| x)
+                .ok_or(Physics2DError::BodyNotFound { slot })
+        };
+        Ok(x_of(shot)? > x_of(WALL_SLOT)?)
+    }
+
+    #[test]
+    fn each_bench_world_takes_the_ccd_value_of_its_preset() -> Result<(), Physics2DError> {
+        /// The last box of the stack: top row, right column.
+        const TOP_RIGHT: u32 = 100 + (STACK_ROWS * STACK_COLS) as u32 - 1;
+        const PROJECTILE: u32 = 3;
+        let (mut stack, mut tunnel) = (Vec::new(), Vec::new());
+        for run in preset_runs() {
+            let mut world = setup_stack_world(run);
+            world.set_linear_velocity(TOP_RIGHT, 300.0, 0.0);
+            let wall = (14.8, 6.69);
+            stack.push(passes_a_dynamic_wall(&mut world, TOP_RIGHT, wall, 4, DT)?);
+            let mut world = setup_tunnel_world(run);
+            let wall = (-3.5, 0.0);
+            tunnel.push(passes_a_dynamic_wall(
+                &mut world, PROJECTILE, wall, 5, TUNNEL_DT,
+            )?);
+        }
+        // Low, medium, high, esport.
+        let expected = vec![true, true, false, false];
+        assert_eq!((stack, tunnel), (expected.clone(), expected));
+        Ok(())
+    }
+}
