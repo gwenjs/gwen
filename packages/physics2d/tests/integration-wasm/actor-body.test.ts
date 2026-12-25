@@ -10,6 +10,8 @@ import { defineComponent } from "#gwen/core";
 import { entityIndex, Types, type EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import { usePhysics2D } from "../../src/composables";
+import { useBoxCollider } from "../../src/composables/use-box-collider";
+import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import type * as Encoder from "../../src/plugin/actor-body";
 import type { Body2D, Collider2D } from "../../src/plugin/actor-body";
 import * as layout from "../../src/plugin/body-record";
@@ -30,13 +32,13 @@ afterEach(disposeWorlds);
 type Point = readonly [number, number];
 
 /** A real physics2d world at one world unit per metre. Its contacts are kept. */
-async function openWorld(gravityY = -10) {
+async function openWorld(gravityY = -10, maxEntities = 64) {
   expect(existsSync(ENCODER), "the 2D encoder of the actor body").toBe(true);
   encoder = await import("../../src/plugin/actor-body");
-  const { handle, wasm, memory } = await openEngine(64);
+  const { handle, wasm, memory } = await openEngine(maxEntities);
   const { engine } = handle;
   const gravity = { x: 0, y: gravityY };
-  await engine.use(Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: 1, gravity }));
+  await engine.use(Physics2DPlugin({ maxEntities, pixelsPerMeter: 1, gravity }));
   const physics = engine.inject("physics2d");
   const contacts: CollisionContact[] = [];
   engine.hooks.hook("physics:collision", (list) => {
@@ -179,6 +181,34 @@ describe("one actor, one body, any number of colliders", () => {
         await world.advance(180);
         near([id, ...probes].map(world.y), expected[kind]);
       }
+    }
+
+    // 1,000 actors of the public composables: one build call each, and no other body call.
+    const body = () => void useDynamicBody({ fixedRotation: true });
+    const shape = () => void useBoxCollider({ w: 1, h: 1 });
+    for (const [first, second] of [
+      [body, shape],
+      [shape, body],
+    ] as const) {
+      const world = await openWorld(-10, 1024);
+      const calls = counted(world);
+      const added = watched(world.wasm.physics_add_box_collider.bind(world.wasm));
+      const removed = watched(world.wasm.physics_remove_rigid_body.bind(world.wasm));
+      world.wasm.physics_add_box_collider = added.call;
+      world.wasm.physics_remove_rigid_body = removed.call;
+      const def = defineActor(definePrefab([{ def: Marker, defaults: { v: 0 } }]), () => {
+        first();
+        second();
+        return {};
+      });
+      await world.engine.use(def._plugin);
+      const ids = Array.from({ length: 1000 }, (_, at) =>
+        world.engine.run(() => useActor(def).spawn({ at: [at * 2, 3] })),
+      );
+      await world.advance(1);
+      const counts = [calls.build, calls.old, added.seen, removed.seen].map((seen) => seen.length);
+      expect(counts, `${first === body ? "body" : "shape"} first`).toEqual([1000, 0, 0, 0]);
+      expect(ids.filter((id) => world.physics.getBodyKind(id) !== "dynamic")).toEqual([]);
     }
   });
 

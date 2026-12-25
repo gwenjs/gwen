@@ -140,7 +140,8 @@ async function openWorld({ floor = false } = {}) {
 }
 
 /** Rest places are read to 0.05 world units. */
-const near = (value: number, expected: number) => expect(value).toBeCloseTo(expected, 1);
+const near = (value: number, expected: number, name?: string) =>
+  expect(value, name).toBeCloseTo(expected, 1);
 /** A ball that nothing held is far under the actor. */
 const fell = (value: number) => expect(value).toBeLessThan(-5);
 const all = (parts: readonly Part[]) => () => {
@@ -171,37 +172,66 @@ const box = () => useBoxCollider({ w: 2, h: 2 });
 
 describe("2D box and dynamic body on the body of the actor", () => {
   it("each shape rests", async () => {
-    const body = () => void useDynamicBody({ fixedRotation: true });
-    // The shapes, where the body rests on the floor, and where a ball rests on the body.
-    const cases: [shapes: Part[], rest: number, top: number][] = [
-      [[box], 1, 2.5],
-      [[() => useSphereCollider({ radius: 1 })], 1, 2.5],
-      [[() => useCapsuleCollider({ radius: 0.5, height: 4 })], 2, 4.5],
+    // The shapes, where the actor rests on a floor, and where a ball rests on each top.
+    const shapes: [name: string, parts: Part[], rest: number, tops: Point[]][] = [
+      ["box", [box], 1, [[0, 2.5]]],
+      ["sphere", [() => useSphereCollider({ radius: 1 })], 1, [[0, 2.5]]],
+      ["capsule", [() => useCapsuleCollider({ radius: 0.5, height: 4 })], 2, [[0, 4.5]]],
       [
-        [() => useBoxCollider({ w: 1, h: 1 }), () => useBoxCollider({ w: 1, h: 1, offsetY: -1 })],
-        1.5,
-        2.5,
+        "two boxes",
+        [
+          () => useBoxCollider({ w: 2, h: 2, offsetX: -4 }),
+          () => useBoxCollider({ w: 2, h: 4, offsetX: 4 }),
+        ],
+        2,
+        [
+          [-4, 3.5],
+          [4, 4.5],
+        ],
       ],
     ];
-    for (const [shapes, rest, top] of cases) {
-      for (const parts of [
-        [body, ...shapes],
-        [...shapes, body],
-      ]) {
-        const setup = all([() => placed(() => [0, 3]), ...parts]);
-        const world = await openWorld({ floor: true });
-        const id = await world.spawn(setup);
-        expect(world.calls()).toEqual([1, 0]);
-        await world.advance(120);
-        near(world.y(id), rest);
-        near(await world.drop(0, { from: top + 1, frames: 90 }), top);
-
-        const reused = await openWorld({ floor: true });
-        const actor = await reused.pooled(setup);
+    const bodies: [name: string, kind: string, part?: Part][] = [
+      ["no body", "fixed"],
+      ["static", "fixed", () => useStaticBody()],
+      ["kinematic", "kinematic", () => useKinematicBody()],
+      ["dynamic", "dynamic", () => useDynamicBody({ fixedRotation: true })],
+    ];
+    const cases = bodies.flatMap(([body, kind, part]) =>
+      shapes.flatMap(([shape, parts, rest, tops]) => {
+        const orders: [string, Part[]][] =
+          part === undefined
+            ? [["shape", parts]]
+            : [
+                ["body, shape", [part, ...parts]],
+                ["shape, body", [...parts, part]],
+              ];
+        return orders.flatMap(([order, calls]) =>
+          [false, true].map((reused) => {
+            const name = `${body}, ${shape}, ${order}, ${reused ? "pooled" : "spawned"}`;
+            return { name, kind, calls, rest, tops, reused };
+          }),
+        );
+      }),
+    );
+    for (const { name, kind, calls, rest, tops, reused } of cases) {
+      // A dynamic actor falls on the floor first. The others are put at the same height.
+      const dynamic = kind === "dynamic";
+      const setup = all([() => placed(() => [0, dynamic ? 3 : rest]), ...calls]);
+      const world = await openWorld({ floor: true });
+      let id: EntityId;
+      if (reused) {
+        const actor = await world.pooled(setup);
         await actor.again();
-        expect(reused.calls()).toEqual([2, 0]);
-        await reused.advance(120);
-        near(reused.y(actor.id), rest);
+        id = actor.id;
+      } else {
+        id = await world.spawn(setup);
+      }
+      expect(world.calls(), name).toEqual([reused ? 2 : 1, 0]);
+      expect(world.physics.getBodyKind(id), name).toBe(kind);
+      if (dynamic) await world.advance(120);
+      near(world.y(id), rest, name);
+      for (const [x, top] of tops) {
+        near(await world.drop(x, { from: top + 1, frames: 90 }), top, name);
       }
     }
   });
