@@ -2,19 +2,19 @@
  * @file useSphereCollider() — attaches a sphere-shaped collider to the current entity.
  */
 import type { SphereColliderOptions } from "@gwenjs/physics-core";
-import type { SphereColliderHandle, Physics3DColliderOptions } from "../types/colliders";
-import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
-import { nextColliderId } from "./collider-id";
+import { usePhysics3D } from "../composables";
+import { useActorBody3D } from "../plugin/actor-body";
+import type { SphereColliderHandle } from "../types/colliders";
 
 /**
  * Attach a sphere-shaped collider to the current entity.
  *
- * Must be called after {@link useStaticBody} or {@link useDynamicBody} has
- * registered the body for this entity.
+ * The shape goes on the one body of the actor, in any order with the body composable. With none,
+ * that body is static, at the actor's node.
  *
- * @param options - Sphere radius and optional material, friction, restitution, sensor and layer config.
- * @returns A {@link SphereColliderHandle} with a stable `colliderId` and a `remove()` method.
+ * @param options - Sphere radius and optional material, friction, restitution, `sensor`, `oneWay` and layer config.
+ * @returns A {@link SphereColliderHandle} whose `colliderId` is its index in the actor.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
  * @example
@@ -29,33 +29,9 @@ import { nextColliderId } from "./collider-id";
  */
 export function useSphereCollider(options: SphereColliderOptions<"3d">): SphereColliderHandle {
   const physics = usePhysics3D();
-  const entityId = useEntityId("useSphereCollider");
-  const colliderId = nextColliderId();
+  // Outside an actor, the error names this composable.
+  useEntityId("useSphereCollider");
 
-  const collider: Physics3DColliderOptions = {
-    shape: {
-      type: "sphere",
-      radius: options.radius,
-    },
-    colliderId,
-    ...(options.offsetX !== undefined ? { offsetX: options.offsetX } : {}),
-    ...(options.offsetY !== undefined ? { offsetY: options.offsetY } : {}),
-    ...(options.offsetZ !== undefined ? { offsetZ: options.offsetZ } : {}),
-    ...(options.isSensor !== undefined ? { isSensor: options.isSensor } : {}),
-    ...(options.layer !== undefined ? { layer: options.layer } : {}),
-    ...(options.mask !== undefined ? { mask: options.mask } : {}),
-    ...(options.material !== undefined ? { material: options.material } : {}),
-    ...(options.friction !== undefined ? { friction: options.friction } : {}),
-    ...(options.restitution !== undefined ? { restitution: options.restitution } : {}),
-  };
-  physics.addCollider(entityId, collider);
-
-  return {
-    get colliderId() {
-      return colliderId;
-    },
-    remove() {
-      physics.removeCollider(entityId, colliderId);
-    },
-  };
+  const { radius, sensor: isSensor = false, ...sphere } = options;
+  return useActorBody3D(physics).add({ ...sphere, shape: { type: "sphere", radius }, isSensor });
 }

@@ -2,10 +2,10 @@
  * @file useCapsuleCollider() — attaches a capsule-shaped collider to the current entity.
  */
 import type { CapsuleColliderOptions } from "@gwenjs/physics-core";
-import type { CapsuleColliderHandle, Physics3DColliderOptions } from "../types/colliders";
-import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
-import { nextColliderId } from "./collider-id";
+import { usePhysics3D } from "../composables";
+import { useActorBody3D } from "../plugin/actor-body";
+import type { CapsuleColliderHandle } from "../types/colliders";
 
 /**
  * Attach a capsule-shaped collider to the current entity.
@@ -13,11 +13,11 @@ import { nextColliderId } from "./collider-id";
  * A capsule is ideal for character controllers because it avoids snagging on
  * flat surfaces that boxes encounter at corners.
  *
- * Must be called after {@link useStaticBody} or {@link useDynamicBody} has
- * registered the body for this entity.
+ * The shape goes on the one body of the actor, in any order with the body composable. With none,
+ * that body is static, at the actor's node.
  *
- * @param options - Capsule dimensions and optional material, friction, restitution, sensor and layer config.
- * @returns A {@link CapsuleColliderHandle} with a stable `colliderId` and a `remove()` method.
+ * @param options - Capsule dimensions and optional material, friction, restitution, `sensor`, `oneWay` and layer config.
+ * @returns A {@link CapsuleColliderHandle} whose `colliderId` is its index in the actor.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
  * @example
@@ -32,37 +32,10 @@ import { nextColliderId } from "./collider-id";
  */
 export function useCapsuleCollider(options: CapsuleColliderOptions<"3d">): CapsuleColliderHandle {
   const physics = usePhysics3D();
-  const entityId = useEntityId("useCapsuleCollider");
-  const colliderId = nextColliderId();
+  // Outside an actor, the error names this composable.
+  useEntityId("useCapsuleCollider");
 
-  // axis is stored for future WASM bridge use; the current bridge uses Y-up by default
-  void options.axis;
-
-  const collider: Physics3DColliderOptions = {
-    shape: {
-      type: "capsule",
-      radius: options.radius,
-      halfHeight: options.height / 2,
-    },
-    colliderId,
-    ...(options.offsetX !== undefined ? { offsetX: options.offsetX } : {}),
-    ...(options.offsetY !== undefined ? { offsetY: options.offsetY } : {}),
-    ...(options.offsetZ !== undefined ? { offsetZ: options.offsetZ } : {}),
-    ...(options.isSensor !== undefined ? { isSensor: options.isSensor } : {}),
-    ...(options.layer !== undefined ? { layer: options.layer } : {}),
-    ...(options.mask !== undefined ? { mask: options.mask } : {}),
-    ...(options.material !== undefined ? { material: options.material } : {}),
-    ...(options.friction !== undefined ? { friction: options.friction } : {}),
-    ...(options.restitution !== undefined ? { restitution: options.restitution } : {}),
-  };
-  physics.addCollider(entityId, collider);
-
-  return {
-    get colliderId() {
-      return colliderId;
-    },
-    remove() {
-      physics.removeCollider(entityId, colliderId);
-    },
-  };
+  const { radius, height, sensor: isSensor = false, ...capsule } = options;
+  const shape = { type: "capsule", radius, halfHeight: height / 2 } as const;
+  return useActorBody3D(physics).add({ ...capsule, shape, isSensor });
 }

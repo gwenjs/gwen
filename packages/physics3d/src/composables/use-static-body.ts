@@ -17,7 +17,7 @@ import type { StaticBodyOptions } from "@gwenjs/physics-core";
  * detection but is never moved by the physics simulation.
  * One body per actor, built when the factory ends or at a first use. A pool reuse keeps it.
  *
- * @param options - No option has an effect on the colliders of the shape composables.
+ * @param options - `layer` and `mask`: the default of the box, sphere and capsule of the actor.
  * @returns A {@link StaticBodyHandle} for enabling/disabling the body at runtime.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *

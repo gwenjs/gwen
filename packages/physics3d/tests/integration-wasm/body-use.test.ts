@@ -379,11 +379,7 @@ describe("the 3D body composables", () => {
       useStaticBody();
     }, "Early");
     const warned = world.messages("warn").filter((text) => text.includes("BODY_WITHOUT_COLLIDER"));
-    expect(warned).toEqual(
-      __GWEN_DEV__
-        ? [expect.stringContaining('actor "Bare"'), expect.stringContaining('actor "Early"')]
-        : [],
-    );
+    expect(warned).toEqual(__GWEN_DEV__ ? [expect.stringContaining('actor "Bare"')] : []);
   });
 });
 

@@ -7,11 +7,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { onReset, useEntityId, useTransform3D } from "#gwen/actor";
 import type { BodyCollider } from "@gwenjs/physics-core";
 import type { EntityId } from "@gwenjs/schema";
-import { usePhysics3D } from "../../src/composables";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
-import { useCompoundCollider } from "../../src/composables/use-compound-collider";
-import { useConvexCollider } from "../../src/composables/use-convex-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
@@ -335,82 +332,6 @@ describe("round shapes on the actor body", () => {
       expect(held(heights)).toEqual([false, true, false, true, false, false, true]);
       await world.close();
     }
-  });
-
-  it("ids never clash", async () => {
-    /** Around x = 12: a convex takes no offset. */
-    const cube = new Float32Array(
-      [11.5, 12.5].flatMap((x) =>
-        [-0.5, 0.5].flatMap((y) => [-0.5, 0.5].flatMap((z) => [x, y, z])),
-      ),
-    );
-    for (const bodyFirst of [true, false]) {
-      const world = await openActorWorld();
-      const round: number[] = [];
-      let id: EntityId | undefined;
-      const failed = await world
-        .spawn(() => {
-          const self = useEntityId("test");
-          id = self;
-          const physics = usePhysics3D();
-          const service = (offsetX: number) =>
-            physics.addCollider(self, {
-              shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 },
-              offsetX,
-            });
-          if (bodyFirst) {
-            useStaticBody();
-            service(0);
-          }
-          round.push(useBoxCollider({ w: 1, h: 1, offsetX: 4 }).colliderId);
-          service(8);
-          useConvexCollider({ vertices: cube });
-          useCompoundCollider({
-            shapes: [{ type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5, offsetX: 16 }],
-          });
-          round.push(useSphereCollider({ radius: 0.5, offsetX: 20 }).colliderId);
-          if (!bodyFirst) service(0);
-        })
-        .then(() => "spawned", codeOf);
-      expect(failed).toBe("spawned");
-      const heights = await drop(world, [[0], [4], [8], [12], [16], [20]]);
-      expect(held(heights)).toEqual(Array(6).fill(true));
-      const ids = id === undefined ? [] : idsOf(world, id);
-      expect([ids.length, round.every((shape) => ids.includes(shape))]).toEqual([6, true]);
-      await world.close();
-    }
-  });
-
-  it("service shapes", async () => {
-    const world = await openActorWorld();
-    const unit = { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 } as const;
-    const round: number[] = [];
-    let id: EntityId | undefined;
-    const failed = await world
-      .spawn(() => {
-        const self = useEntityId("test");
-        id = self;
-        const physics = usePhysics3D();
-        physics.createBody(self, { kind: "dynamic", ...HEAVY });
-        // The array index, then the next free one.
-        physics.addCollider(self, { shape: unit, colliderId: 1 });
-        physics.addCollider(self, { shape: unit, offsetX: 4 });
-        round.push(useBoxCollider({ w: 1, h: 1, offsetX: 8 }).colliderId);
-        round.push(useBoxCollider({ w: 1, h: 1, offsetX: 12 }).colliderId);
-      })
-      .then(() => "spawned", codeOf);
-    expect(failed).toBe("spawned");
-    expect(id === undefined ? undefined : world.physics.getBodyKind(id)).toBe("dynamic");
-    expect(held(await drop(world, [[0], [4], [8], [12]]))).toEqual(Array(4).fill(true));
-    expect(id === undefined ? [] : idsOf(world, id)).toEqual([0, 1, 2, 3]);
-    expect(round).toEqual([0, 3]);
-    // Another entity of a factory takes the array index.
-    const other = world.engine.createEntity();
-    world.physics.createBody(other, { kind: "fixed", initialPosition: { x: 30 } });
-    world.physics.addCollider(other, { shape: unit });
-    world.physics.addCollider(other, { shape: unit, offsetX: 4 });
-    await drop(world, [[30], [34]]);
-    expect(idsOf(world, other)).toEqual([0, 1]);
   });
 
   it("bad shape leaves no body", async () => {

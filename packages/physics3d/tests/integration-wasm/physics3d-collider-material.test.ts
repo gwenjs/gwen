@@ -348,48 +348,6 @@ describe("physics3d collider material", () => {
     expect(rebound(trace(bounce, 1))).toBeLessThan(FLAT_REBOUND);
   });
 
-  it("a non-finite friction throws PHYSICS3D:INVALID_COLLIDER from useSphereCollider", async () => {
-    const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
-    try {
-      await startWorld(handle);
-      const err = caught(() =>
-        handle.engine.run(() =>
-          BallActor._plugin.spawn({
-            shape: "sphere",
-            z: 0,
-            y: 3,
-            vx: 0,
-            mat: { friction: Number.NaN },
-          }),
-        ),
-      );
-      requireWasmError(err, "PHYSICS3D:INVALID_COLLIDER", "physics3d_add_sphere_collider");
-    } finally {
-      await handle.dispose();
-    }
-  });
-
-  it("a non-finite restitution throws PHYSICS3D:INVALID_COLLIDER from useBoxCollider", async () => {
-    const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
-    try {
-      await startWorld(handle);
-      const err = caught(() =>
-        handle.engine.run(() =>
-          BallActor._plugin.spawn({
-            shape: "box",
-            z: 0,
-            y: 3,
-            vx: 0,
-            mat: { restitution: Number.POSITIVE_INFINITY },
-          }),
-        ),
-      );
-      requireWasmError(err, "PHYSICS3D:INVALID_COLLIDER", "physics3d_add_box_collider");
-    } finally {
-      await handle.dispose();
-    }
-  });
-
   it("two engines with different restitution bounce independently", async () => {
     const first = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
     try {

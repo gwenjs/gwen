@@ -237,8 +237,8 @@ export interface KinematicBodyHandle {
 }
 
 /**
- * Runtime handle for a physics collider attached via useBoxCollider,
- * useSphereCollider, useCapsuleCollider, useMeshCollider, or useConvexCollider.
+ * Runtime handle for a physics collider attached via useMeshCollider, useConvexCollider or
+ * useHeightfieldCollider.
  */
 export interface ColliderHandle3D {
   /** Stable numeric collider id used to remove the collider later. */
