@@ -46,7 +46,9 @@ Stride 28 is the live 2D layout: collider ids `u32` at +8 and +12, flags `u8` at
 
 Stride 20 is the same record without the normal. A layout with no normal leaves `normal` absent.
 
-Stride 20 with `flagsAt: 8` is the live 3D layout: flags `u32` at +8, collider ids `u32` at +12 and +16. An id of `0xffffffff` is absent.
+Stride 32 with `flagsAt: 8` is the live 3D layout: flags `u32` at +8, collider ids `u32` at +12 and +16, then the normal as three `f32` at +20, +24 and +28. An id of `0xffffffff` is absent. The event's `normal` follows the same rules as in 2D. In the local mode of the 3D adapter, without WASM, it is all zero.
+
+Stride 20 with `flagsAt: 8` is the 3D record without the normal.
 
 A count of 0 writes nothing. A count past the pool stops at the pool.
 

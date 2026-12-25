@@ -174,6 +174,8 @@ export const Lift = defineActor(definePrefab([]), () => {
 });
 ```
 
+Un capteur signale tous les types de corps, sol statique compris. Filtrez avec `layer` et `mask`.
+
 Une boîte capteur seule, statique :
 
 ```ts check
@@ -292,7 +294,7 @@ L'objet `contact` a :
 - `bColliderId` — Id de collider du côté B quand il est présent
 - `started` — `true` quand le contact commence dans cette frame
 
-L'enregistrement WASM fait 20 octets : quatre champs `u32` et un octet de drapeaux. Il n'a pas de point de contact, de normale, ni de vitesse relative. `started` est le bit 0 de cet octet.
+L'enregistrement WASM fait 28 octets : quatre champs `u32`, un octet de drapeaux complété à 4, et la normale en deux `f32`. Le contact reçu par un callback ne porte pas encore la normale. `started` est le bit 0 de cet octet.
 
 ### Événements des capteurs
 
@@ -374,7 +376,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
   let grounded = false
 
   onContact((contact) => {
-    // L'enregistrement n'a pas de normale. Tout contact compte comme au sol.
+    // Le contact reçu n'a pas de normale. Tout contact compte comme au sol.
     if (contact.started) grounded = true
   })
 

@@ -10,8 +10,8 @@ pub const MAX_COLLISION_EVENTS_3D: usize = 1024;
 
 /// A single 3D collision event.
 ///
-/// Memory layout is exactly 20 bytes (`#[repr(C)]`), matching the TypeScript
-/// `EVENT_STRIDE_3D = 20` constant used to walk the buffer from JS.
+/// Memory layout is exactly 32 bytes (`#[repr(C)]`), matching the TypeScript
+/// `EVENT_STRIDE_3D = 32` constant used to walk the buffer from JS.
 ///
 /// | Offset | Type | Field          |
 /// |--------|------|----------------|
@@ -20,6 +20,9 @@ pub const MAX_COLLISION_EVENTS_3D: usize = 1024;
 /// | 8      | u32  | flags          |
 /// | 12     | u32  | collider_a_id  |
 /// | 16     | u32  | collider_b_id  |
+/// | 20     | f32  | normal x       |
+/// | 24     | f32  | normal y       |
+/// | 28     | f32  | normal z       |
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PhysicsCollisionEvent3D {
@@ -34,6 +37,9 @@ pub struct PhysicsCollisionEvent3D {
     pub collider_a_id: u32,
     /// Stable ID of the second collider (`u32::MAX` if absent).
     pub collider_b_id: u32,
+    /// World normal `[x, y, z]`, unit length, from A to B. Zero for a sensor pair and for an
+    /// ended contact.
+    pub normal: [f32; 3],
 }
 
 /// Collision events for one 3D physics world.

@@ -2827,11 +2827,11 @@ fn a_step_resets_the_refused_count() -> Result<(), Physics3DError> {
 }
 
 #[test]
-fn the_refused_count_follows_1024_records_of_20_bytes() {
+fn the_refused_count_follows_1024_records_of_32_bytes() {
     assert_eq!(std::mem::offset_of!(CollisionEventBuffer3D, events), 0);
     assert_eq!(
         std::mem::offset_of!(CollisionEventBuffer3D, dropped),
-        1024 * 20
+        1024 * 32
     );
     let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
     push_events(&mut world, MAX_COLLISION_EVENTS_3D);

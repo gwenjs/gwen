@@ -176,6 +176,8 @@ export const Lift = defineActor(definePrefab([]), () => {
 });
 ```
 
+A sensor reports every kind of body, the static ground included. Filter with `layer` and `mask`.
+
 A sensor box alone, static:
 
 ```ts check
@@ -294,7 +296,7 @@ The `contact` object has:
 - `bColliderId` — Collider id on B when present
 - `started` — `true` when the contact started this frame
 
-The WASM collision record is `20` bytes: four `u32` fields and a flags byte. It has no contact point, normal, or relative velocity. `started` is bit 0 of that flags byte.
+The WASM collision record is `28` bytes: four `u32` fields, a flags byte padded to 4, and the normal as two `f32`. The contact a callback receives does not carry the normal yet. `started` is bit 0 of that flags byte.
 
 ### Sensor Events
 
