@@ -37,6 +37,19 @@ describe("api physics3d guarded sections", () => {
     ).toEqual([]);
   });
 
+  it("api physics3d: the handle reference lists the members of the handles", () => {
+    for (const file of [API_EN, API_FR]) {
+      const lineWith = (text: string): string =>
+        markdownOf(file)
+          .split("\n")
+          .find((line) => line.includes(text)) ?? "";
+      for (const member of ["`touching`", "`onEnter`", "`onExit`"]) {
+        expect(lineWith("`BodyCollider`: `colliderId`"), file).toContain(member);
+      }
+      expect(lineWith("`CompoundColliderHandle3D`"), file).toContain("`colliders`");
+    }
+  });
+
   it("api physics3d: the 80 guarded fences compile with no problem", () => {
     const fences = [...fencesOf(API_EN), ...fencesOf(API_FR)];
     expect(fences).toHaveLength(FENCES * 2);
