@@ -363,6 +363,55 @@ fn words(answer: Result<*const u32, Physics2DError>) -> Result<Vec<u32>, Physics
     Ok(unsafe { std::slice::from_raw_parts(ptr, 7) }.to_vec())
 }
 
+/// Writes `bits` in the query words, from word 0 on, as JavaScript does.
+fn fill(engine: &mut Engine, bits: &[u32]) {
+    let words = engine.physics_get_query_buffer_ptr();
+    // SAFETY: the query buffer of a live engine is 17 words, and no reference to it is held.
+    let words = unsafe { std::slice::from_raw_parts_mut(words, 17) };
+    words[..bits.len()].copy_from_slice(bits);
+}
+
+fn write(engine: &mut Engine, numbers: &[f32]) {
+    let bits: Vec<u32> = numbers.iter().map(|number| number.to_bits()).collect();
+    fill(engine, &bits);
+}
+
+/// `physics_cast_ray` after `x`, `y`, `dx`, `dy` and `max_dist` are written.
+fn cast_ray(
+    engine: &mut Engine,
+    numbers: [f32; 5],
+    groups: u32,
+    ignore: u32,
+    solid: bool,
+) -> Result<*const u32, Physics2DError> {
+    write(engine, &numbers);
+    engine.physics_cast_ray(groups, ignore, solid)
+}
+
+/// `physics_cast_shape` after `a`, `b`, `x`, `y`, `angle`, `dx`, `dy` and `max_dist` are written.
+fn cast_shape(
+    engine: &mut Engine,
+    kind: u32,
+    numbers: [f32; 8],
+    groups: u32,
+    ignore: u32,
+) -> Result<*const u32, Physics2DError> {
+    write(engine, &numbers);
+    engine.physics_cast_shape(kind, groups, ignore)
+}
+
+/// `physics_overlap_shape` after `a`, `b`, `x`, `y` and `angle` are written.
+fn overlap_shape(
+    engine: &mut Engine,
+    kind: u32,
+    numbers: [f32; 5],
+    groups: u32,
+    ignore: u32,
+) -> Result<*const u32, Physics2DError> {
+    write(engine, &numbers);
+    engine.physics_overlap_shape(kind, groups, ignore)
+}
+
 /// A solid ray that sees every collider.
 fn ray(
     engine: &mut Engine,
@@ -1181,6 +1230,154 @@ fn shape_queries_share_one_buffer() -> Result<(), Physics2DError> {
     let list = first.physics_overlap_shape(BALL, 1.0, 0.0, 3.0, 0.0, 0.0, EVERY, NOBODY)?;
     assert_eq!(list, one, "the overlap and the cast");
     assert_eq!(listed(Ok(list))?, [1]);
+    Ok(())
+}
+
+// ─── Query buffer ────────────────────────────────────────────────────────────
+
+const RAY: [f32; 5] = [0.0, 0.1, 1.0, 0.0, 20.0];
+const SWEEP: [f32; 8] = [0.25, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 20.0];
+const OVER: [f32; 5] = [3.0, 1.0, 4.0, 0.0, 0.0];
+
+#[test]
+fn query_buffer_ptr_is_the_answer_buffer() -> Result<(), Physics2DError> {
+    let (mut first, mut second) = (engine()?, still()?);
+    let early = first.physics_get_query_buffer_ptr();
+    init(&mut first)?;
+    assert_eq!(
+        first.physics_get_query_buffer_ptr(),
+        early,
+        "physics_init keeps it"
+    );
+    let other = second.physics_get_query_buffer_ptr();
+    assert_eq!(other == early, false, "one per engine");
+
+    block(&mut first, 1, (3.0, 0.0), (0.5, 0.5))?;
+    first.physics_step(0.1)?;
+    let ray = cast_ray(&mut first, RAY, EVERY, NOBODY, true)?;
+    assert_eq!(
+        ray,
+        first.physics_get_query_buffer_ptr().cast_const(),
+        "ray"
+    );
+    let cast = cast_shape(&mut first, BALL, SWEEP, EVERY, NOBODY)?;
+    assert_eq!(
+        cast,
+        first.physics_get_query_buffer_ptr().cast_const(),
+        "cast"
+    );
+    let list = overlap_shape(&mut first, BOX, OVER, EVERY, NOBODY)?;
+    assert_eq!(
+        list,
+        first.physics_get_query_buffer_ptr().cast_const(),
+        "list"
+    );
+    Ok(())
+}
+
+#[test]
+fn queries_read_only_their_own_words() -> Result<(), Physics2DError> {
+    // Each expected answer comes from an engine that no query has written in.
+    let ray = words(cast_ray(&mut pair()?, RAY, EVERY, NOBODY, true))?;
+    let cast = words(cast_shape(&mut pair()?, BALL, SWEEP, EVERY, NOBODY))?;
+    let list = listed(overlap_shape(&mut pair()?, BOX, OVER, EVERY, NOBODY))?;
+    assert_eq!((ray.first(), cast.first()), (Some(&1), Some(&1)));
+    assert_eq!(list, [1, 2]);
+
+    let mut used = pair()?;
+    let stale = [f32::NAN.to_bits(); 17];
+    fill(&mut used, &stale);
+    let got = words(cast_ray(&mut used, RAY, EVERY, NOBODY, true))?;
+    assert_eq!(got, ray, "ray over 17 stale words");
+    fill(&mut used, &stale);
+    let got = words(cast_shape(&mut used, BALL, SWEEP, EVERY, NOBODY))?;
+    assert_eq!(got, cast, "cast over 17 stale words");
+    fill(&mut used, &stale);
+    let got = listed(overlap_shape(&mut used, BOX, OVER, EVERY, NOBODY))?;
+    assert_eq!(got, list, "overlap over 17 stale words");
+
+    // A cast, an overlap, then a cast again: no word of the one is read by the other.
+    let before = words(cast_shape(&mut used, BALL, SWEEP, EVERY, NOBODY))?;
+    let between = listed(overlap_shape(&mut used, BOX, OVER, EVERY, NOBODY))?;
+    let after = words(cast_shape(&mut used, BALL, SWEEP, EVERY, NOBODY))?;
+    assert_eq!((before, between, after), (cast.clone(), list, cast));
+    Ok(())
+}
+
+/// The export `which` (0 to 2) on the words as they are.
+fn unwritten(engine: &mut Engine, which: u32, kind: u32, solid: bool) -> &'static str {
+    let answer = match which {
+        0 => engine.physics_cast_ray(EVERY, NOBODY, solid),
+        1 => engine.physics_cast_shape(kind, EVERY, NOBODY),
+        _ => engine.physics_overlap_shape(kind, EVERY, NOBODY),
+    };
+    code(answer)
+}
+
+#[test]
+fn any_words_never_trap() -> Result<(), Physics2DError> {
+    let mut engine = pair()?;
+    let mut seen = std::collections::BTreeSet::new();
+    // A left answer: each export reads the answer of each, with nothing written since.
+    for left in 0..3 {
+        for which in 0..3 {
+            for kind in [BOX, BALL, CAPSULE] {
+                match left {
+                    0 => cast_ray(&mut engine, RAY, EVERY, NOBODY, true)?,
+                    1 => cast_shape(&mut engine, BALL, SWEEP, EVERY, NOBODY)?,
+                    _ => overlap_shape(&mut engine, BOX, OVER, EVERY, NOBODY)?,
+                };
+                seen.insert(unwritten(&mut engine, which, kind, true));
+            }
+        }
+    }
+
+    // Any words: every limit, what is past it, and the small integers of an answer.
+    let any = [
+        0,
+        1,
+        2,
+        u32::MAX,
+        (-0.0_f32).to_bits(),
+        0.5_f32.to_bits(),
+        1.0_f32.to_bits(),
+        (-1.0_f32).to_bits(),
+        1e-30_f32.to_bits(),
+        1e30_f32.to_bits(),
+        EXTENT.to_bits(),
+        (-EXTENT).to_bits(),
+        EXTENT.next_up().to_bits(),
+        f32::MAX.to_bits(),
+        f32::MIN.to_bits(),
+        f32::INFINITY.to_bits(),
+        f32::NEG_INFINITY.to_bits(),
+        f32::NAN.to_bits(),
+    ];
+    // Xorshift from a fixed seed: the same words at each run.
+    let mut state = 0x9E37_79B9_u32;
+    let mut next = || {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        state as usize
+    };
+    for round in 0..3000_u32 {
+        for which in 0..3 {
+            let bits: [u32; 17] = std::array::from_fn(|_| any[next() % any.len()]);
+            fill(&mut engine, &bits);
+            let kind = [BOX, BALL, CAPSULE, 3, u32::MAX][next() % 5];
+            seen.insert(unwritten(&mut engine, which, kind, round % 2 == 0));
+        }
+    }
+    let answers: Vec<&str> = seen.into_iter().collect();
+    assert_eq!(
+        answers,
+        [
+            "OK",
+            "PHYSICS2D:INVALID_COLLIDER",
+            "PHYSICS2D:INVALID_QUERY"
+        ]
+    );
     Ok(())
 }
 

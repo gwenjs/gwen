@@ -103,3 +103,46 @@ test("castShape into out allocates nothing", async () => {
   expect(bytes).toBeLessThanOrEqual(MAX_BYTES_PER_CAST);
   expect(fractional).toBeGreaterThanOrEqual(MIN_FRACTIONAL);
 });
+
+let turn = 0;
+
+/** Writes in `options` a fractional `angle` and `maxDist`, others than those of the cast before. */
+function aim(options: physics2d.CastShapeOpts) {
+  turn = (turn + 1) % 11;
+  options.angle = turn * 0.1 + 0.05;
+  options.maxDist = 99.5 + turn * 0.25;
+}
+
+test("castShape into out allocates nothing with a changing angle and maxDist", async () => {
+  const physics = handle.engine.inject("physics2d");
+  const at = { origin: ORIGIN, direction: DIRECTION, angle: 0.5, maxDist: 99.5 };
+  const box: physics2d.CastShapeOpts = { ...at, shape: { type: "box", w: 2.3, h: 1.7 } };
+  const ball: physics2d.CastShapeOpts = { ...at, shape: { type: "sphere", radius: 0.7 } };
+  const capsule: physics2d.CastShapeOpts = {
+    ...at,
+    shape: { type: "capsule", radius: 0.7, height: 3.3 },
+  };
+  const out: RaycastResult = physics2d.castShape(physics, box);
+  const perThree = await bytesPerCall(() => {
+    moving();
+    aim(box);
+    physics2d.castShape(physics, box, out);
+    aim(ball);
+    physics2d.castShape(physics, ball, out);
+    aim(capsule);
+    physics2d.castShape(physics, capsule, out);
+  });
+  const bytes = perThree / 3;
+  let fractional = 0;
+  for (let i = 0; i < CALLS; i++) {
+    moving();
+    for (const options of [box, ball, capsule]) {
+      aim(options);
+      physics2d.castShape(physics, options, out);
+      if (out.hit && !Number.isInteger(out.distance)) fractional += 1;
+    }
+  }
+  console.log(`${bytes.toFixed(2)} B per aimed castShape into out, ${fractional} fractional`);
+  expect(bytes).toBeLessThanOrEqual(MAX_BYTES_PER_CAST);
+  expect(fractional).toBeGreaterThanOrEqual(MIN_FRACTIONAL);
+});

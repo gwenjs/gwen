@@ -96,6 +96,32 @@ test("castRay into out allocates nothing", async () => {
   expect(fractional).toBeGreaterThanOrEqual(MIN_FRACTIONAL);
 });
 
+test("castRay into out allocates nothing with a changing maxDist", async () => {
+  const physics = handle.engine.inject("physics2d");
+  const options = { origin: ORIGIN, direction: DIRECTION, maxDist: 99.5 };
+  const out: RaycastResult = castRay(physics, options);
+  let turn = 0;
+  /** A new origin, and a fractional `maxDist` that differs from the one of the cast before. */
+  const next = () => {
+    moving();
+    turn = (turn + 1) % 11;
+    options.maxDist = 99.5 + turn * 0.25;
+  };
+  const bytes = await bytesPerCall(() => {
+    next();
+    castRay(physics, options, out);
+  });
+  let hits = 0;
+  for (let i = 0; i < CALLS; i++) {
+    next();
+    castRay(physics, options, out);
+    if (out.hit && !Number.isInteger(out.distance)) hits += 1;
+  }
+  console.log(`${bytes.toFixed(2)} B per castRay with a changing maxDist, ${hits} fractional`);
+  expect(bytes).toBeLessThanOrEqual(MAX_BYTES_PER_RAY);
+  expect(hits).toBeGreaterThanOrEqual(MIN_FRACTIONAL);
+});
+
 const DT = 1 / 60;
 const FRAMES = 100;
 const RAYS = 64;

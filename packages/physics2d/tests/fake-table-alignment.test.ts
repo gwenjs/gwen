@@ -163,8 +163,8 @@ describe("fake table alignment (physics2d)", () => {
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-/** The members of `Physics2DWasmBridge` and their parameter counts, optional ones counted. */
-function interfaceParamCounts(): ReadonlyMap<string, number> {
+/** The members of `Physics2DWasmBridge` and the names of their parameters, optional ones too. */
+function interfaceParams(): ReadonlyMap<string, readonly string[]> {
   const file = `${ROOT}src/plugin/wasm-exports.generated.ts`;
   const source = ts.createSourceFile(
     file,
@@ -172,15 +172,22 @@ function interfaceParamCounts(): ReadonlyMap<string, number> {
     ts.ScriptTarget.Latest,
     true,
   );
-  const counts = new Map<string, number>();
+  const params = new Map<string, readonly string[]>();
   source.forEachChild((node) => {
     if (!ts.isInterfaceDeclaration(node) || node.name.text !== "Physics2DWasmBridge") return;
     for (const member of node.members) {
-      if (ts.isMethodSignature(member))
-        counts.set(member.name.getText(source), member.parameters.length);
+      if (ts.isMethodSignature(member)) {
+        const names = member.parameters.map((parameter) => parameter.name.getText(source));
+        params.set(member.name.getText(source), names);
+      }
     }
   });
-  return counts;
+  return params;
+}
+
+/** The members of `Physics2DWasmBridge` and their parameter counts, optional ones counted. */
+function interfaceParamCounts(): ReadonlyMap<string, number> {
+  return new Map([...interfaceParams()].map(([name, params]) => [name, params.length]));
 }
 
 /** One line per name of `own` whose count differs from the lock's, or that the lock lacks. */
@@ -204,6 +211,16 @@ describe("fake table lock (physics2d)", () => {
     ]);
     const inEveryGame = new Set<string>(PHYSICS2D_WASM_EXPORTS);
     expect(castExportNames().filter((name) => inEveryGame.has(name))).toEqual([]);
+  });
+
+  it("the cast exports take no fraction", () => {
+    const params = interfaceParams();
+    expect(castExportNames().map((name) => [name, params.get(name)])).toEqual([
+      ["physics_cast_ray", ["groups", "ignore", "solid"]],
+      ["physics_cast_shape", ["kind", "groups", "ignore"]],
+      ["physics_get_query_buffer_ptr", []],
+      ["physics_overlap_shape", ["kind", "groups", "ignore"]],
+    ]);
   });
 
   it("the shape exports are cast exports only", () => {
