@@ -1703,3 +1703,544 @@ fn record_names_kinds() -> Outcome {
     );
     Ok(())
 }
+
+/// A box of half 0.25, a ball of radius 0.25 and a capsule of radius 0.25 and half height 0.1:
+/// kind, sizes, and the height of the centre over a floor.
+const MOVERS: [(u32, f32, f32, f32); 3] = [
+    (0, 0.25, 0.25, 0.25),
+    (1, 0.25, 0.0, 0.25),
+    (2, 0.25, 0.1, 0.35),
+];
+const SPEEDS: [f32; 4] = [1.0, 3.0, 6.0, 12.0];
+
+/// The index in `MOVERS`, then `x`, `y`, `vx` and `vy`.
+type Mover = (usize, f32, f32, f32, f32);
+
+struct Course {
+    rig: Rig,
+    line: u32,
+    movers: Vec<u32>,
+}
+
+/// One fixed polyline and movers without friction, which ignore each other. The line is built
+/// before the movers, or after them.
+fn course(
+    gravity: f32,
+    points: &[(f32, f32)],
+    flags: u32,
+    line_last: bool,
+    movers: &[Mover],
+) -> Result<Course, Box<dyn std::error::Error>> {
+    let mut rig = Rig::new(gravity)?;
+    let line = rig.slot()?;
+    let mut records = Vec::new();
+    let mut slots = Vec::new();
+    for &(shape, x, y, vx, vy) in movers {
+        let (kind, a, b, _) = MOVERS[shape];
+        let slot = rig.slot()?;
+        slots.push(slot);
+        let mut words = posed(body(slot), x, y);
+        set(&mut words, BODY_VX, vx);
+        set(&mut words, BODY_VY, vy);
+        let mut words = with(words, kind, a, b, &[(COLLIDER_FRICTION, 0.0)]);
+        words[BODY_WORDS + COLLIDER_MEMBERSHIP] = 2;
+        words[BODY_WORDS + COLLIDER_FILTER] = 1;
+        records.push(words);
+    }
+    let ground = with(still(line), POLYLINE, 0.0, 0.0, &[(COLLIDER_FRICTION, 0.0)]);
+    let at = if line_last { records.len() } else { 0 };
+    records.insert(at, flagged(ground, flags));
+    shaped(&mut rig, &records, &[points])?;
+    Ok(Course {
+        rig,
+        line,
+        movers: slots,
+    })
+}
+
+impl Course {
+    fn states(&self) -> Result<Vec<[f32; 5]>, Box<dyn std::error::Error>> {
+        let state = |&slot: &u32| Ok(self.rig.state(slot)?.ok_or("no mover")?);
+        self.movers.iter().map(state).collect()
+    }
+}
+
+/// Every shape at every speed.
+fn every_mover(mover: impl Fn(usize, f32) -> Mover) -> Vec<Mover> {
+    (0..MOVERS.len())
+        .flat_map(|shape| SPEEDS.map(|speed| (shape, speed)))
+        .map(|(shape, speed)| mover(shape, speed))
+        .collect()
+}
+
+/// A flat line with a point every 1 from `from`.
+fn flat(from: f32, count: u32) -> Points {
+    (0..count).map(|i| (from + i as f32, 0.0)).collect()
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "frames of Rapier alone, too long for the Miri job")]
+fn polyline_joints_keep_speed() -> Outcome {
+    let line = flat(-49.5, 100);
+    let back: Points = line.iter().rev().copied().collect();
+    let mut bad = Vec::new();
+    // Side of the line, its points, and whether it is turned by half a turn and built last.
+    for (side, points, turned) in [
+        (1.0_f32, &line, false),
+        (1.0, &back, false),
+        (-1.0, &line, false),
+        (-1.0, &back, false),
+        (1.0, &line, true),
+    ] {
+        for height in 0..10 {
+            let movers = every_mover(|shape, speed| {
+                let up = MOVERS[shape].3 + 0.001 + height as f32 * 0.02;
+                (shape, -47.0, side * up, speed, 0.0)
+            });
+            let mut course = course(-9.81 * side, points, 0, turned, &movers)?;
+            if turned {
+                let half = std::f32::consts::PI;
+                let world = course.rig.world()?;
+                assert_eq!(world.set_body_pose(course.line, 0.0, 0.0, half), true);
+            }
+            course.rig.step(240)?;
+            for (&(shape, .., speed, _), [x, y, _, vx, _]) in movers.iter().zip(course.states()?) {
+                if vx < 0.99 * speed || side * y > 1.0 || side * y < 0.2 {
+                    bad.push((side, turned, height, shape, speed, x, y, vx));
+                }
+            }
+        }
+    }
+    assert_eq!(bad.first(), None, "{} of 600", bad.len());
+    Ok(())
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "frames of Rapier alone, too long for the Miri job")]
+fn polyline_arch_and_bowl() -> Outcome {
+    let energy = |s: [f32; 5]| (s[3] * s[3] + s[4] * s[4]) / 2.0 + 9.81 * s[1];
+    // The bend of `y = bend * x * x / 1000`, and where the ball starts.
+    for (bend, from) in [(-1.0_f32, -1.0_f32), (1.0, -20.0)] {
+        let points: Points = (0..100)
+            .map(|i| i as f32 - 49.5)
+            .map(|x| (x, bend * x * x / 1000.0))
+            .collect();
+        let slope = bend * from / 500.0;
+        let long = slope.hypot(1.0);
+        let movers = SPEEDS.map(|speed| {
+            let x = from - 0.25 * slope / long;
+            let y = bend * from * from / 1000.0 + 0.25 / long;
+            (1, x, y, speed / long, speed * slope / long)
+        });
+        let mut course = course(-9.81, &points, 0, false, &movers)?;
+        course.rig.step(20)?;
+        let first: Vec<f32> = course.states()?.into_iter().map(energy).collect();
+        for frame in 0..160 {
+            course.rig.step(1)?;
+            for ((state, first), speed) in course.states()?.into_iter().zip(&first).zip(SPEEDS) {
+                let moved = (energy(state) - first) / (speed * speed / 2.0);
+                assert_eq!(
+                    moved.abs() <= 0.1,
+                    true,
+                    "bend {bend}, speed {speed}, frame {frame}: {moved}"
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "frames of Rapier alone, too long for the Miri job")]
+fn polyline_closed_joint() -> Outcome {
+    // The first point is the last one: the joint at (0, 0) closes the outline.
+    let outline = [
+        (0.0, 0.0),
+        (10.0, 0.0),
+        (10.0, 20.0),
+        (-10.0, 20.0),
+        (-10.0, 0.0),
+        (0.0, 0.0),
+    ];
+    let mut bad = Vec::new();
+    // Inside on the floor, then outside under it.
+    for side in [1.0_f32, -1.0] {
+        for height in 0..10 {
+            let movers = every_mover(|shape, speed| {
+                let up = MOVERS[shape].3 + 0.001 + height as f32 * 0.02;
+                (shape, -6.0, side * up, speed, 0.0)
+            });
+            let mut course = course(-9.81 * side, &outline, 0, false, &movers)?;
+            // The speed of each mover when it is first at x = 6.
+            let mut there = vec![None; movers.len()];
+            for _ in 0..780 {
+                course.rig.step(1)?;
+                for (there, [x, _, _, vx, _]) in there.iter_mut().zip(course.states()?) {
+                    if x >= 6.0 {
+                        there.get_or_insert(vx);
+                    }
+                }
+                if there.iter().all(Option::is_some) {
+                    break;
+                }
+            }
+            for (&(shape, .., speed, _), there) in movers.iter().zip(there) {
+                if there.is_none_or(|vx| vx < 0.99 * speed) {
+                    bad.push((side, height, shape, speed, there));
+                }
+            }
+        }
+    }
+    assert_eq!(bad.first(), None, "{} of 240", bad.len());
+    Ok(())
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "frames of Rapier alone, too long for the Miri job")]
+fn polyline_ends() -> Outcome {
+    let line = flat(0.0, 11);
+    // From beyond an end, without gravity: the movers at one height, at both ends.
+    for offset in [0.0_f32, 0.1, -0.1, 0.2, -0.2] {
+        let mut movers = every_mover(|shape, speed| (shape, -1.0, offset, speed, 0.0));
+        movers.extend(every_mover(|shape, speed| {
+            (shape, 11.0, offset, -speed, 0.0)
+        }));
+        let mut course = course(0.0, &line, 0, false, &movers)?;
+        for frame in 0..150 {
+            course.rig.step(1)?;
+            for (&(shape, .., vx, _), state) in movers.iter().zip(course.states()?) {
+                let speed = state[3].hypot(state[4]);
+                assert_eq!(
+                    speed <= 1.01 * vx.abs(),
+                    true,
+                    "offset {offset}, shape {shape}, {vx}, frame {frame}: {state:?}"
+                );
+            }
+        }
+        for (&(shape, from, .., vx, _), [x, y, _, out, up]) in movers.iter().zip(course.states()?) {
+            let case = format!("offset {offset}, shape {shape}, {vx}: {x}, {y}, {out}, {up}");
+            if offset == 0.0 {
+                // It stops at the tip: the end of the line, less its half width.
+                let tip = if from < 0.0 { -0.25 } else { 10.25 };
+                assert_eq!(near(&[x, out, up], &[tip, 0.0, 0.0], 0.05), true, "{case}");
+            } else {
+                // It leaves the tip on the side of its offset, or rides onto the line there.
+                assert_eq!((y - offset) * offset >= -0.01, true, "{case}");
+            }
+        }
+    }
+
+    // Sliding off an end, to each side.
+    let movers: Vec<Mover> = [1.0_f32, -1.0]
+        .into_iter()
+        .flat_map(|way| {
+            every_mover(move |shape, speed| (shape, 5.0, MOVERS[shape].3 + 0.001, way * speed, 0.0))
+        })
+        .collect();
+    let mut course = course(-9.81, &line, 0, false, &movers)?;
+    let mut fell = vec![None; movers.len()];
+    for _ in 0..420 {
+        course.rig.step(1)?;
+        for (fell, [_, y, _, vx, _]) in fell.iter_mut().zip(course.states()?) {
+            if y < -1.0 {
+                fell.get_or_insert(vx);
+            }
+        }
+    }
+    for (&(shape, .., speed, _), fell) in movers.iter().zip(fell) {
+        assert_eq!(
+            fell.is_some_and(|vx| vx / speed >= 0.99),
+            true,
+            "shape {shape}, {speed}: {fell:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "frames of Rapier alone, too long for the Miri job")]
+fn polyline_peaks_and_fast() -> Outcome {
+    // Peaks and valleys: a point every 0.5, up to 0.8.
+    let zigzag: Points = (0..41)
+        .map(|i| (i as f32 * 0.5 - 10.0, (i % 2) as f32 * 0.8))
+        .collect();
+    let under = |x: f32| {
+        let at = ((x + 10.0) * 2.0).clamp(0.0, 39.0) as usize;
+        let ((x0, y0), (x1, y1)) = (zigzag[at], zigzag[at + 1]);
+        y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    };
+    for side in [1.0_f32, -1.0] {
+        for x in [-3.1, 0.0, 2.25, 4.5] {
+            for thrown in [0.0, 1.0, 3.0, 6.0, 12.0, 30.0, 100.0] {
+                let movers: [Mover; 3] = std::array::from_fn(|shape| {
+                    let y = if side > 0.0 { 1.6 } else { -0.8 };
+                    (shape, x, y, 0.0, -side * thrown)
+                });
+                let mut course = course(-9.81 * side, &zigzag, 0, false, &movers)?;
+                for frame in 0..90 {
+                    course.rig.step(1)?;
+                    for (shape, [x, y, ..]) in course.states()?.into_iter().enumerate() {
+                        assert_eq!(
+                            side * (y - under(x)) > 0.0,
+                            true,
+                            "side {side}, shape {shape}, {thrown}, frame {frame}: {x}, {y}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    // A real corner of 30 degrees. Without gravity, what runs off it goes straight on: the
+    // face of the next segment does not reach before the corner.
+    let kink = [(-5.0, 0.0), (0.0, 0.0), (5.0, -2.887)];
+    let movers = every_mover(|shape, speed| (shape, -1.0, MOVERS[shape].3, speed, 0.0));
+    let mut off = course(0.0, &kink, 0, false, &movers)?;
+    off.rig.step(90)?;
+    for (&(shape, .., speed, _), [_, y, _, vx, vy]) in movers.iter().zip(off.states()?) {
+        assert_eq!(
+            near(&[y, vx, vy], &[MOVERS[shape].3, speed, 0.0], 0.01),
+            true,
+            "shape {shape}, {speed}: {y}, {vx}, {vy}"
+        );
+    }
+    // Thrown up over the top of a roof, it flies on: the corner does not pull it onto a face.
+    let roof = [(-5.0, -2.887), (0.0, 0.0), (5.0, -2.887)];
+    let movers: [Mover; 3] = std::array::from_fn(|shape| {
+        let y = MOVERS[shape].3 + 0.001;
+        (shape, -0.3, y, 1.5, 0.866)
+    });
+    let mut over = course(-9.81, &roof, 0, false, &movers)?;
+    over.rig.step(20)?;
+    for (shape, [x, _, _, vx, _]) in over.states()?.into_iter().enumerate() {
+        assert_eq!(vx > 1.25, true, "shape {shape}: {x}, {vx}");
+    }
+
+    // Head-on at the tip of a line that turns back on itself.
+    for spike in [
+        [(0.0, 0.0), (5.0, 0.0), (0.0, 0.0)],
+        [(0.0, 0.0), (5.0, 0.0), (2.0, 0.0)],
+    ] {
+        let movers = every_mover(|shape, speed| (shape, 6.0, 0.0, -speed, 0.0));
+        let mut course = course(0.0, &spike, 0, false, &movers)?;
+        for frame in 0..90 {
+            course.rig.step(1)?;
+            for (&(shape, .., speed, _), [x, ..]) in movers.iter().zip(course.states()?) {
+                assert_eq!(
+                    x > 5.0,
+                    true,
+                    "{spike:?}, shape {shape}, {speed}, frame {frame}: {x}"
+                );
+            }
+        }
+    }
+
+    // Fast over a flat line, falling on it.
+    let line = flat(-5.0, 120);
+    for fall in [3.0, 12.0, 40.0] {
+        let movers: Vec<Mover> = (0..MOVERS.len())
+            .flat_map(|shape| [12.0, 30.0, 100.0].map(|speed| (shape, 0.0, 1.0, speed, -fall)))
+            .collect();
+        let mut course = course(-9.81, &line, 0, false, &movers)?;
+        for frame in 0..60 {
+            course.rig.step(1)?;
+            for (&(shape, .., speed, _), [x, y, _, vx, _]) in movers.iter().zip(course.states()?) {
+                assert_eq!(
+                    y > 0.0 && vx >= 0.99 * speed,
+                    true,
+                    "fall {fall}, shape {shape}, {speed}, frame {frame}: {x}, {y}, {vx}"
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The two entities, the two collider ids, started, and the normal.
+type Seen = ([u32; 4], bool, [f32; 2]);
+
+/// The events of one step.
+fn events(rig: &mut Rig) -> Result<Vec<Seen>, Physics2DError> {
+    rig.step(1)?;
+    let world = rig.world()?;
+    let count = world.collision_event_count() as usize;
+    // SAFETY: the pointer is this world's event buffer and its first `count` events are written.
+    let events = unsafe { std::slice::from_raw_parts(world.collision_events_ptr(), count) };
+    let row = events.iter().map(|e| {
+        let ids = [e.entity_a, e.entity_b, e.collider_a_id, e.collider_b_id];
+        (ids, e.flags & 1 == 1, e.normal)
+    });
+    Ok(row.collect())
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "frames of Rapier alone, too long for the Miri job")]
+fn polyline_reads_as_one_line() -> Outcome {
+    // Casts and overlaps. A ball in the bounds of a bent line, off it, sees no line there.
+    let bent = [(0.0, 0.0), (5.0, 0.0), (5.0, 8.0)];
+    let square = [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0), (0.0, 0.0)];
+    let mut open = course(0.0, &bent, 0, false, &[])?;
+    open.rig.step(1)?;
+    let line = open.line;
+    let world = open.rig.world()?;
+    assert_eq!(world.query_radius(2.0, 3.0, 0.2, ALL, ALL), []);
+    assert_eq!(world.query_rect(2.0, 3.0, 0.2, 0.2, ALL, ALL), []);
+    assert_eq!(world.query_radius(5.0, 0.0, 0.2, ALL, ALL), [line]);
+    let cast = world.cast_shape(1, 0.2, 0.0, 2.0, 3.0, 0.0, 0.0, -1.0, 9.0, ALL, ALL)?;
+    let [distance, nx, ny, ..] = hit(cast)?;
+    assert_eq!(near(&[distance, nx, ny], &[2.8, 0.0, 1.0], 0.002), true);
+    for solid in [true, false] {
+        let ray = world.cast_ray(2.0, 3.0, 0.0, -1.0, 9.0, ALL, ALL, solid)?;
+        let [distance, nx, ny, ..] = hit(ray)?;
+        assert_eq!(near(&[distance, nx, ny], &[3.0, 0.0, 1.0], 0.002), true);
+    }
+    // On a segment, on a joint and on both ends, then just off.
+    for (x, y) in [(2.0, 0.0), (5.0, 0.0), (0.0, 0.0), (5.0, 8.0)] {
+        assert_eq!(world.point_query(x, y, ALL, ALL), [line], "{x}, {y}");
+    }
+    assert_eq!(world.point_query(2.0, 0.001, ALL, ALL), []);
+    let mut closed = course(0.0, &square, 0, false, &[])?;
+    closed.rig.step(1)?;
+    let world = closed.rig.world()?;
+    assert_eq!(world.point_query(2.0, 2.0, ALL, ALL), []);
+    assert_eq!(world.query_radius(2.0, 2.0, 0.2, ALL, ALL), []);
+
+    // A sensor event starts on touch, with the line or with the ball as the sensor.
+    for line_is_sensor in [true, false] {
+        let mut course = course(
+            0.0,
+            &bent,
+            if line_is_sensor {
+                COLLIDER_FLAG_SENSOR
+            } else {
+                0
+            },
+            false,
+            &[(1, 2.0, 3.0, 0.0, -3.0)],
+        )?;
+        if !line_is_sensor {
+            let world = course.rig.world()?;
+            assert_eq!(world.remove_collider(course.movers[0], 0), Ok(()));
+            let mut ball = with(add_to(course.movers[0], 0), 1, 0.25, 0.0, &[]);
+            ball[BODY_WORDS + COLLIDER_FLAGS] = COLLIDER_FLAG_SENSOR;
+            course.rig.build(&[ball])?;
+        }
+        let mut started = None;
+        for _ in 0..90 {
+            if !events(&mut course.rig)?.is_empty() {
+                started = started.or(Some(course.states()?[0][1]));
+            }
+        }
+        assert_eq!(
+            started.is_some_and(|y| y > 0.15 && y < 0.3),
+            true,
+            "sensor line {line_is_sensor}: {started:?}"
+        );
+    }
+
+    // A ball over 20 joints, then off the end: one start and one end.
+    let points = flat(0.0, 22);
+    for flags in [0, COLLIDER_FLAG_ONE_WAY, COLLIDER_FLAG_SENSOR] {
+        let sensor = flags == COLLIDER_FLAG_SENSOR;
+        let (gravity, x, y) = if sensor {
+            (0.0, -1.0, 0.2)
+        } else {
+            (-9.81, 0.5, 0.251)
+        };
+        let mut rig = Rig::new(gravity)?;
+        let (ground, ball) = (rig.slot()?, rig.slot()?);
+        // The line is collider 1 of its body, after a ball far away.
+        let far = with(still(ground), 1, 0.1, 0.0, &[(COLLIDER_OFFSET_Y, -90.0)]);
+        let line = with(far, POLYLINE, 0.0, 0.0, &[(COLLIDER_FRICTION, 0.0)]);
+        let mut mover = posed(body(ball), x, y);
+        set(&mut mover, BODY_VX, 6.0);
+        let mover = with(mover, 1, 0.25, 0.0, &[(COLLIDER_FRICTION, 0.0)]);
+        shaped(&mut rig, &[flagged(line, flags), mover], &[&points])?;
+        let mut seen = Vec::new();
+        for _ in 0..300 {
+            for (ids, started, [nx, ny]) in events(&mut rig)? {
+                // The normal from the line to the ball, whichever side it is on.
+                let way = if ids[0] == ground { 1.0 } else { -1.0 };
+                let id = if ids[0] == ground { ids[2] } else { ids[3] };
+                seen.push((id, started, [way * nx, way * ny]));
+            }
+        }
+        let up = if sensor { [0.0, 0.0] } else { [0.0, 1.0] };
+        let want = [(1, true, up), (1, false, [0.0, 0.0])];
+        assert_eq!(seen, want, "flags {flags}");
+        let [x, ..] = rig.state(ball)?.ok_or("no ball")?;
+        assert_eq!(x > 25.0, true, "flags {flags}: ball at {x}");
+    }
+    Ok(())
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "frames of Rapier alone, too long for the Miri job")]
+fn polyline_one_way_over_joints() -> Outcome {
+    const WAY: u32 = COLLIDER_FLAG_ONE_WAY;
+    let line = flat(-49.5, 100);
+    let back: Points = line.iter().rev().copied().collect();
+    for (points, line_last) in [(&line, false), (&back, false), (&line, true)] {
+        // A box from above slides over the joints and stays on the line.
+        for height in 0..10 {
+            let movers: [Mover; 2] = [1.0, 3.0].map(|speed| {
+                let y = 0.251 + height as f32 * 0.02;
+                (0, -47.0, y, speed, 0.0)
+            });
+            let mut course = course(-9.81, points, WAY, line_last, &movers)?;
+            course.rig.step(240)?;
+            for (speed, [x, y, _, vx, _]) in [1.0, 3.0].into_iter().zip(course.states()?) {
+                assert_eq!(
+                    y > 0.2 && y < 0.6 && vx >= 0.99 * speed,
+                    true,
+                    "{line_last}, height {height}, speed {speed}: {x}, {y}, {vx}"
+                );
+            }
+        }
+
+        // Boxes that start around a joint, at rest and falling, do not fall through either.
+        for (speed, fall) in [(1.0, 0.0), (3.0, 1.0), (-1.0, 3.0)] {
+            let movers: [Mover; 20] = std::array::from_fn(|i| {
+                let (x, y) = (-1.0 + i as f32 * 0.05, 0.251 + i as f32 * 0.013);
+                (0, x, y, speed, -fall)
+            });
+            let mut course = course(-9.81, points, WAY, line_last, &movers)?;
+            course.rig.step(60)?;
+            for (i, [_, y, ..]) in course.states()?.into_iter().enumerate() {
+                assert_eq!(y > 0.2, true, "{line_last}, {speed}, {fall}, box {i}: {y}");
+            }
+        }
+
+        // From below a body passes and lands on the line.
+        let movers: [Mover; 6] =
+            std::array::from_fn(|i| (i % 3, i as f32 * 1.3 - 4.0, -1.0, (i / 3) as f32, 8.0));
+        let mut course = course(-9.81, points, WAY, line_last, &movers)?;
+        course.rig.step(180)?;
+        for (i, [x, y, ..]) in course.states()?.into_iter().enumerate() {
+            assert_eq!(y > 0.2 && y < 0.6, true, "{line_last}, mover {i}: {x}, {y}");
+        }
+    }
+
+    // A jump whose centre barely passes the line falls back, over a joint or between two.
+    for points in [&line[..], &back[..], &[(-2.0, 0.0), (2.0, 0.0)]] {
+        for vy in [4.5, 5.0] {
+            let movers: Vec<Mover> = (0..MOVERS.len())
+                .flat_map(|shape| {
+                    [-0.55, -0.45, -0.27, 0.0, 0.45].map(|x| (shape, x, -1.0, 0.0, vy))
+                })
+                .filter(|&(shape, ..)| vy < 5.0 || shape == 0)
+                .collect();
+            let mut course = course(-9.81, points, WAY, false, &movers)?;
+            // At 4.5 as low as in free fall, so nothing held it on the way down. At 5 the box
+            // reaches the top of the line, which may slow it.
+            for (frames, floor) in [(80, -2.5), (100, -5.0)] {
+                course.rig.step(frames)?;
+                for (&(shape, from, ..), [_, y, ..]) in movers.iter().zip(course.states()?) {
+                    let fell = y < floor || (vy == 5.0 && frames == 80);
+                    assert_eq!(fell, true, "vy {vy}, shape {shape} at {from}: {y}");
+                }
+            }
+        }
+    }
+    Ok(())
+}
