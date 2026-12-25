@@ -410,7 +410,7 @@ Un build de développement de `@gwenjs/physics2d` fournit les colliders de son m
 | --- | --- |
 | `shape` | Le contour, une union sur `kind`. Voir ci-dessous. |
 | `x`, `y`, `angle` | Pose monde du collider, en unités monde et en radians. L'offset est appliqué et tourné. |
-| `state` | `static`, `dynamic` ou `kinematic`. |
+| `state` | `static`, `dynamic`, `kinematic` ou `asleep` : un corps dynamique endormi. |
 | `sensor` | Vrai pour un capteur. |
 | `entityId` | Absent pour un chunk de tilemap. |
 | `colliderId` | Absent quand l'ajout n'en a pas donné. |

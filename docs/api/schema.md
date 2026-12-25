@@ -410,7 +410,7 @@ A dev build of `@gwenjs/physics2d` provides the colliders of its world under `ph
 | --- | --- |
 | `shape` | The outline, a union on `kind`. See below. |
 | `x`, `y`, `angle` | World pose of the collider, in world units and radians. The offset is applied and turned. |
-| `state` | `static`, `dynamic` or `kinematic`. |
+| `state` | `static`, `dynamic`, `kinematic` or `asleep`: a dynamic body that sleeps. |
 | `sensor` | True for a sensor. |
 | `entityId` | Absent for a tilemap chunk. |
 | `colliderId` | Absent when the add gave none. |

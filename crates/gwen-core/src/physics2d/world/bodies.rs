@@ -167,6 +167,12 @@ impl PhysicsWorld {
         })
     }
 
+    /// Whether the world put the body of this slot to sleep. `None` without one.
+    pub fn is_body_sleeping(&self, entity_index: u32) -> Option<bool> {
+        let &handle = self.entity_to_body.get(&entity_index)?;
+        self.rigid_body_set.get(handle).map(RigidBody::is_sleeping)
+    }
+
     /// Set the linear velocity of a dynamic 2D rigid body.
     ///
     /// Immediately overwrites the body's current velocity and wakes it if sleeping.

@@ -55,8 +55,8 @@ export const PHYSICS2D_WASM_EXPORTS = [
 ] as const satisfies readonly (keyof Physics2DWasmBridge)[];
 
 /**
- * The cast export names: the rest of `Physics2DWasmBridge`. A second list, so that a bundle
- * drops it when nothing casts.
+ * The cast export names. A second list, so that a bundle drops it when nothing casts.
+ * `physics_is_body_sleeping` is in neither list: only the dev source of `physics2d:debug` calls it.
  */
 export const PHYSICS2D_CAST_EXPORTS = [
   "physics_cast_ray",

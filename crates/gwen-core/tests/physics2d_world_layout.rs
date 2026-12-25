@@ -28,13 +28,14 @@ const STEP_ITEMS: [&str; 17] = [
     "disable_recorded",
 ];
 
-const BODY_ITEMS: [&str; 14] = [
+const BODY_ITEMS: [&str; 15] = [
     "add_rigid_body",
     "remove_rigid_body",
     "contains_body",
     "lock_body_rotation",
     "get_position",
     "get_linear_velocity",
+    "is_body_sleeping",
     "set_linear_velocity",
     "apply_impulse",
     "set_kinematic_position",

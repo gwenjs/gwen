@@ -23,7 +23,8 @@ export interface DebugCollider2D {
   readonly y: number;
   /** World angle, in radians. */
   readonly angle: number;
-  readonly state: "static" | "dynamic" | "kinematic";
+  /** `asleep`: a dynamic body that the world put to sleep. */
+  readonly state: "static" | "dynamic" | "kinematic" | "asleep";
   readonly sensor: boolean;
   /** Absent for a tilemap chunk. */
   readonly entityId?: EntityId;

@@ -13,13 +13,13 @@ const PAGES = [
     file: "docs/advanced/debug-mode.md",
     says: ["Blue", "Green", "Yellow", "Magenta", "dashed", "2D colliders only", "active camera"],
     more: ["production build has none", "last step"],
-    gone: ["**Red**", "1–2ms", "Sleeping", "usePhysics2D", "wireframes"],
+    gone: ["1–2ms", "usePhysics2D", "wireframes"],
   },
   {
     file: "docs/fr/advanced/debug-mode.md",
     says: ["Bleu", "Vert", "Jaune", "Magenta", "tirets", "colliseurs 2D", "caméra active"],
     more: ["build de production n'en contient rien", "dernier pas"],
-    gone: ["**Rouge**", "1–2ms", "sommeil", "usePhysics2D", "wireframes"],
+    gone: ["1–2ms", "usePhysics2D", "wireframes"],
   },
 ];
 

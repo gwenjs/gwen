@@ -107,7 +107,8 @@ function colliders(st: P2State): DebugCollider2D[] {
     const [x, y, angle] = [uncheckedAt(pose, 0), uncheckedAt(pose, 1), uncheckedAt(pose, 2)];
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     const kind = st.kindBySlot.get(slot) ?? "fixed";
-    const state = kind === "fixed" ? "static" : kind;
+    const asleep = kind === "dynamic" && pb.physics_is_body_sleeping(slot);
+    const state = kind === "fixed" ? "static" : asleep ? "asleep" : kind;
     for (const { shape, offsetX, offsetY, sensor, colliderId, enabled } of body.parts) {
       if (!enabled) continue;
       listed.push({
