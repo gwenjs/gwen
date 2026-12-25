@@ -55,6 +55,24 @@ describe("error codes match what can be emitted", () => {
       expect(body, rel).toContain("Fix. ");
     }
   });
+  it("detached view has cause and fix", () => {
+    const value = new Map(Object.entries(CoreErrorCodes)).get("MEMORY_VIEW_DETACHED");
+    expect(value).toBe("CORE:MEMORY_VIEW_DETACHED");
+    const conditions = [
+      ["docs/api/errors.md", "reads `.array` again at each use", "gives the array to nobody"],
+      ["docs/fr/api/errors.md", "relit `.array` à chaque usage", "ne donne le tableau à personne"],
+    ] as const;
+    for (const [rel, reads, keeps] of conditions) {
+      const entry = readText(rel)
+        .split("\n")
+        .find((line) => line.includes("{#core-memory-view-detached}"));
+      expect(entry, rel).toContain("Cause. ");
+      const fix = entry?.split("Fix. ")[1] ?? "";
+      expect(fix, rel).toContain("rereadsArray");
+      expect(fix, rel).toContain(reads);
+      expect(fix, rel).toContain(keeps);
+    }
+  });
   it("scene navigation codes have a constant and a fix in both pages", () => {
     const names = [
       "SCENE_UNKNOWN",
