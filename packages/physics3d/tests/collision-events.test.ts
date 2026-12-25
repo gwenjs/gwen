@@ -654,9 +654,10 @@ describe("Physics3D local event encoder", () => {
     }
     const staged = createStagedEventBuffer();
     copyWasmEvents(staged, wasm, 3);
+    const noIds = { aColliderId: undefined, bColliderId: undefined };
     encodeLocalEvents(staged, [
-      { slotA: 7, slotB: 8, started: true },
-      { slotA: 7, slotB: 9, started: false },
+      { slotA: 7, slotB: 8, started: true, ...noIds },
+      { slotA: 7, slotB: 9, started: false, ...noIds },
     ]);
     const normalOf = (index: number) =>
       [20, 24, 28].map((at) => staged.view.getFloat32(index * 32 + at, true));
