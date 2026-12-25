@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
+import * as exportNames from "../src/plugin/wasm-export-names";
 import { PHYSICS2D_WASM_EXPORTS } from "../src/plugin/wasm-export-names";
 import { engineWithTable } from "./support/engine-bridge";
 import { dropExport, fakeBridge, fakeTable } from "./support/fake-table";
@@ -189,11 +190,24 @@ function countMismatches(own: ReadonlyMap<string, number>, lock: ReadonlyMap<str
     .map(([name, count]) => `${name}: interface ${count}, lock ${lock.get(name)}`);
 }
 
+/** The export names a bundle keeps only when something uses them; empty when the list is absent. */
+function castExportNames(): readonly string[] {
+  return new Map(Object.entries(exportNames)).get("PHYSICS2D_CAST_EXPORTS") ?? [];
+}
+
 describe("fake table lock (physics2d)", () => {
+  it("the cast exports are a second list", () => {
+    expect(castExportNames()).toEqual(["physics_cast_ray"]);
+    const inEveryGame = new Set<string>(PHYSICS2D_WASM_EXPORTS);
+    expect(castExportNames().filter((name) => inEveryGame.has(name))).toEqual([]);
+  });
+
   it("member list and parameter count equal the lock", () => {
     const own = interfaceParamCounts();
-    expect([...own.keys()].sort()).toEqual([...PHYSICS2D_WASM_EXPORTS].sort());
-    expect(own.size).toBe(47);
+    expect([...own.keys()].sort()).toEqual(
+      [...PHYSICS2D_WASM_EXPORTS, ...castExportNames()].sort(),
+    );
+    expect(own.size).toBe(48);
     const lock = lockDtsParamCounts();
     expect(countMismatches(own, lock)).toEqual([]);
     // The comparison bites: one changed count in the lock data is reported.
