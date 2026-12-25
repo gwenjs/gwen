@@ -1437,6 +1437,43 @@ describe("heightfield on the actor body", () => {
     expect(codeOf(thrown(() => gone?.update(flat(1))))).toBe("PHYSICS3D:STALE_ENTITY");
   });
 
+  it("heightfield material and scales", async () => {
+    const world = await openActorWorld();
+    const wide = { rows: 2, cols: 2, scaleX: 20, scaleY: 2, scaleZ: 4 };
+    const cubes: EntityId[] = [];
+    for (const [x, friction] of [
+      [0, 0],
+      [40, 2],
+    ] as const) {
+      await world.spawn(() => {
+        nodeAt(x);
+        useHeightfieldCollider({ heights: flat(0.25), friction, ...wide });
+      });
+      // A cube that slides on the field.
+      await world.spawn(() => {
+        cubes.push(useEntityId("test"));
+        useConvexCollider({ vertices: corners(), friction: 0 });
+        useDynamicBody({ initialPosition: { x, y: 1.1 }, initialLinearVelocity: { x: 5 } });
+      });
+    }
+    await world.advance(45);
+    const [slid = 0, braked = 0] = cubes.map((cube) => world.velocity(cube)?.x ?? 0);
+    expect(slid - braked).toBeGreaterThan(1);
+    // `scaleY` doubles the height, `scaleX` and `scaleZ` widen the field. Each is 1 left out.
+    await world.spawn(() => {
+      nodeAt(80);
+      field();
+    });
+    const places = [[-9, 1.5], [80], [80.9]] as const;
+    expect(held(await drop(world, places))).toEqual([true, true, false]);
+    await world.spawn(() => {
+      nodeAt(120);
+      useHeightfieldCollider({ heights: flat(0.5), rows: 2, cols: 2, restitution: 1 });
+    });
+    const [up = 0] = await world.rebounds([ballAt(world, 120, 3)], 90);
+    expect(up).toBeGreaterThan(2);
+  });
+
   it("heightfield refused at build", async () => {
     const bad: [shape: () => void, code: string][] = [
       [
