@@ -62,7 +62,7 @@ export default defineConfig({
 | `maxEntities` | `number` | `10_000` | Nombre max d'entités physiques |
 | `qualityPreset` | `'low' \| 'medium' \| 'high' \| 'esport'` | `'medium'` | Préréglage de qualité physique |
 | `eventMode` | `'pull' \| 'hybrid'` | `'pull'` | Mode de lecture des événements de collision |
-| `coalesceEvents` | `boolean` | `true` | Fusionner les événements de collision dupliqués |
+| `coalesceEvents` | `boolean` | `true` | Sans effet aujourd'hui : tous les événements sont donnés |
 | `ccdEnabled` | `boolean` | auto | Détection de collision continue (par défaut : activée à `'high'`/`'esport'`). Un corps rapide s'arrête déjà sur les corps statiques ; l'option l'arrête aussi sur les corps cinématiques et dynamiques. L'option d'un corps l'emporte. Deux corps dynamiques rapides qui prennent tous deux l'option du monde se traversent, comme deux corps avec leur propre `ccdEnabled: true`. Rapide : plus de la moitié de son épaisseur en un pas |
 | `layers` | `Record<string, number>` | `{}` | Couches de collision (index de bit 0–31) |
 | `debug` | `boolean` | `false` | Activer le renderer de débogage |
@@ -295,6 +295,8 @@ L'objet `contact` a :
 - `started` — `true` quand le contact commence dans cette frame
 
 L'enregistrement WASM fait 28 octets : quatre champs `u32`, un octet de drapeaux complété à 4, et la normale en deux `f32`. Le contact reçu par un callback ne porte pas encore la normale. `started` est le bit 0 de cet octet.
+
+`coalesceEvents` n'a aucun effet aujourd'hui : tous les événements sont donnés. Un corps très rapide qui traverse un capteur peut démarrer ou terminer la même paire plus d'une fois en un pas. `dedupeContactsByPair`, de `@gwenjs/physics2d/helpers/contact`, garde le premier événement de chaque sorte : `end, start, end` donne `end, start`. Ce helper 2D compare seulement les ids de collider : deux paires de corps avec les mêmes ids comptent pour une seule paire. Servez-vous-en pour réagir une fois par paire, jamais pour savoir si deux corps se touchent encore. Pour le savoir, lisez le dernier événement de cette paire dans la liste complète (`getCollisionEventsBatch().events`).
 
 ### Événements des capteurs
 

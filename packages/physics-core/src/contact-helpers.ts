@@ -39,6 +39,11 @@ export function selectContactsForEntityId(
  * Contacts without collider ids share a sentinel key per `started` state —
  * only the first such event per state is kept.
  *
+ * A very fast body that crosses a sensor can start or end the same pair more than once in one
+ * step. Only the first event of each kind is kept: `end, start, end` gives `end, start`. Use the
+ * result to react once per pair, never to know whether two bodies still touch: the last event of
+ * that pair in the full list tells that.
+ *
  * @param contacts - Input contacts, typically from `getCollisionContacts()`.
  * @returns A new deduplicated array preserving source order of first occurrences.
  *

@@ -39,12 +39,14 @@ export function selectContactsForEntityId(
  * The **first** occurrence is kept; subsequent duplicates are dropped.
  * Output order is deterministic and matches input order of surviving events.
  *
- * Pair identity is keyed on `aColliderId` / `bColliderId` when present.
- * Events without collider ids fall back to a shared sentinel key — only the first
- * such event per `started` state is retained.
+ * Pair identity is keyed on the collider ids only, not on the entities: two pairs of bodies with
+ * the same ids count as one pair. Events without collider ids fall back to a shared sentinel
+ * key — only the first such event per `started` state is retained.
  *
- * Use this when `coalesceEvents` is disabled at the plugin level, or when
- * consuming events from multiple sources.
+ * A very fast body that crosses a sensor can start or end the same pair more than once in one
+ * step. Only the first event of each kind is kept: `end, start, end` gives `end, start`. Use the
+ * result to react once per pair, never to know whether two bodies still touch: the last event of
+ * that pair in the full list tells that.
  *
  * @param events - Raw collision events, typically from a batch or filtered set.
  * @returns A new deduplicated array, preserving source order of first occurrences.
