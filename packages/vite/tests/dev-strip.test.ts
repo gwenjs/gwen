@@ -513,7 +513,11 @@ describe("dev strip", () => {
   );
 
   /** A production build of a game with physics holds no `markers`; its dev build holds all. */
-  async function checkPhysicsStripped(markers: string[], dim: 2 | 3 = 2): Promise<void> {
+  async function checkPhysicsStripped(
+    markers: string[],
+    dim: 2 | 3 = 2,
+    uses: string[] = [],
+  ): Promise<void> {
     const previous = process.env.NODE_ENV;
     try {
       for (const prod of [true, false]) {
@@ -523,9 +527,11 @@ describe("dev strip", () => {
         const dir = mkdtempSync(join(repoRoot, ".tmp-dev-strip-"));
         dirs.push(dir);
         mkdirSync(join(dir, "src"), { recursive: true });
+        // What the game imports is all that the bundle keeps of the package.
+        const names = [`Physics${dim}DPlugin`, ...uses].join(", ");
         writeFileSync(
           join(dir, "src", "main.ts"),
-          `import { Physics${dim}DPlugin } from "@gwenjs/physics${dim}d";\nconsole.log(Physics${dim}DPlugin);\n`,
+          `import { ${names} } from "@gwenjs/physics${dim}d";\nconsole.log(${names});\n`,
         );
         installGwenDist(dir);
         await build({
@@ -561,6 +567,13 @@ describe("dev strip", () => {
     "no physics2d:debug in prod",
     // The service key, and a literal held only by packages/physics2d/src/plugin/debug-shapes.ts.
     () => checkPhysicsStripped(["physics2d:debug", "physics2d-debug-shapes"]),
+    120_000,
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "no physics2d:debug rays in prod",
+    // A literal held only by packages/physics2d/src/plugin/debug-rays.ts.
+    () => checkPhysicsStripped(["physics2d-debug-rays"], 2, ["useRaycast"]),
     120_000,
   );
 

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import type { GwenEngine } from "#gwen/core";
 import { definePlugin } from "@gwenjs/kit/plugin";
-import type { CameraProjection, DebugCollider2D, ViewportRegion } from "@gwenjs/schema";
+import type { CameraProjection, DebugCollider2D, DebugRay2D, ViewportRegion } from "@gwenjs/schema";
 import { RenderHostPlugin, ScreenPlugin } from "../src/index.js";
 import { MockSizeProvider } from "../src/testing/mock-size-provider.js";
 
@@ -128,6 +128,7 @@ const box = (over: Partial<DebugCollider2D> = {}): DebugCollider2D => ({
 
 interface Options {
   list?: DebugCollider2D[];
+  rays?: DebugRay2D[];
   visible?: boolean;
   /** `false`: no `physics2d:debug` service. */
   debug?: boolean;
@@ -144,7 +145,7 @@ function press(init: KeyboardEventInit = {}, target: EventTarget = document.body
 
 /** A started engine with the render host, a 200x100 screen and the overlay. */
 async function open(options: Options = {}) {
-  const { list = [box()], visible = true, debug = true, viewports } = options;
+  const { list = [box()], rays = [], visible = true, debug = true, viewports } = options;
   const engine = await createEngine({ maxEntities: 32, physicsHz: 60 });
   engines.add(engine);
   const root = options.root ?? document.body.appendChild(document.createElement("div"));
@@ -160,7 +161,7 @@ async function open(options: Options = {}) {
     await engine.use(
       definePlugin({ provides: ["physics2d:debug"] }, () => ({
         name: "test:debug-list",
-        setup: (host) => host.provide("physics2d:debug", { visible, colliders }),
+        setup: (host) => host.provide("physics2d:debug", { visible, colliders, rays: () => rays }),
       }))(),
     );
   }
@@ -507,6 +508,109 @@ describe("collider overlay", () => {
         [true, 1],
         [false, 0],
       ],
+    ]);
+  });
+
+  const CYAN = "#00ffff";
+  /** A ray from `start` to `end`, with a hit at `end` when a normal is given. */
+  const ray = (
+    start: [number, number],
+    end: [number, number],
+    normal?: [number, number],
+  ): DebugRay2D => ({
+    start: { x: start[0], y: start[1] },
+    end: { x: end[0], y: end[1] },
+    ...(normal === undefined
+      ? {}
+      : { hit: { point: { x: end[0], y: end[1] }, normal: { x: normal[0], y: normal[1] } } }),
+  });
+  const drawn = (sheet: Sheet) =>
+    sheet.strokes.map(({ colour, width, dash, lines }) => ({ colour, width, dash, lines }));
+
+  it("a ray with its hit", async () => {
+    // The sensor is drawn first: its dashes must not stay on the ray.
+    const world = await open({
+      list: [box({ sensor: true, x: 500 })],
+      rays: [ray([-20, 0], [10, 0], [0, -1]), ray([-20, 0], [10, 0], [0, 0])],
+    });
+    world.look();
+    await world.frames();
+    const cross = ["106,50 114,50", "110,46 110,54"];
+    const line = "80,50 110,50";
+    expect(drawn(world.sheet()).slice(1)).toEqual([
+      { colour: CYAN, width: 2, dash: [], lines: [line, ...cross, "110,50 110,34"] },
+      { colour: CYAN, width: 2, dash: [], lines: [line, ...cross] },
+    ]);
+
+    // The cross and the normal keep their size on screen under a zoom.
+    world.look({ zoom: 4 });
+    await world.frames();
+    expect(world.lines()[1]).toEqual([
+      "20,50 140,50",
+      "136,50 144,50",
+      "140,46 140,54",
+      "140,50 140,34",
+    ]);
+
+    // Twice the device pixels per CSS pixel: twice the sizes.
+    world.look();
+    world.screen.emit(200, 100, 2);
+    await world.frames();
+    expect(drawn(world.sheet())[1]).toEqual({
+      colour: CYAN,
+      width: 4,
+      dash: [],
+      lines: ["160,100 220,100", "212,100 228,100", "220,92 220,108", "220,100 220,68"],
+    });
+  });
+
+  it("a ray that misses", async () => {
+    const world = await open({ list: [], rays: [ray([0, 0], [30, 40])] });
+    world.look();
+    await world.frames();
+    expect(drawn(world.sheet())).toEqual([
+      { colour: CYAN, width: 2, dash: [], lines: ["100,50 130,90"] },
+    ]);
+  });
+
+  it("rays under the cameras", async () => {
+    const split = await open({
+      list: [],
+      rays: [ray([0, 0], [20, 0], [1, 0])],
+      viewports: {
+        left: { x: 0, y: 0, width: 0.5, height: 1 },
+        right: { x: 0.5, y: 0, width: 0.5, height: 1 },
+      },
+    });
+    split.look({ id: "left" });
+    // A quarter turn: a world point (x, y) is at the region centre + (y, -x).
+    split.look({ id: "right", turn: Math.PI / 2 });
+    await split.frames();
+    expect(split.sheet().strokes.map((one) => [one.clip, one.lines])).toEqual([
+      ["0,0,100,100", ["50,50 70,50", "66,50 74,50", "70,46 70,54", "70,50 86,50"]],
+      ["100,0,100,100", ["150,50 150,30", "146,30 154,30", "150,26 150,34", "150,30 150,14"]],
+    ]);
+
+    // The camera is 10 above the plane and looks along +y: what has y below 0 is behind it.
+    const world = await open({
+      list: [],
+      rays: [
+        ray([0, 20], [0, -20], [1, 0]),
+        ray([0, -30], [0, -20], [1, 0]),
+        ray([0, -20], [0, 20], [1, 0]),
+      ],
+    });
+    world.look({
+      z: 10,
+      pitch: Math.PI / 2,
+      projection: { type: "perspective", fov: Math.PI / 2, near: 0.1, far: 1000 },
+    });
+    await world.frames();
+    // A cut point gets no mark; a visible one does, of the same size on screen.
+    expect(world.lines()).toEqual([
+      ["100,75 100,50050"],
+      [],
+      ["100,50050 100,75", "96,75 104,75", "100,71 100,79", "100,75 116,75"],
     ]);
   });
 });

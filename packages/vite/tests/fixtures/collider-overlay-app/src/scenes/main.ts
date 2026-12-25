@@ -3,6 +3,14 @@ import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
 import { defineScene, onEnter } from "@gwenjs/core/scene";
 
 // The physics composables are the auto-imports of the physics2d module.
+/** Two rays: one to the right into the box, one that misses, down and to the right. */
+const Rays = defineActor(definePrefab([]), () => {
+  useRaycast({ origin: () => ({ x: 20, y: 60 }), direction: { x: 1, y: 0 } });
+  const from = () => ({ x: 200, y: 100 });
+  useRaycast({ origin: from, direction: { x: 3, y: 4 }, maxDist: 1e30 });
+  return {};
+});
+
 const Box = defineActor(definePrefab([]), () => {
   useStaticBody();
   useBoxCollider({ w: 40, h: 40 });
@@ -40,6 +48,7 @@ export const Main = defineScene("main", () => {
   const pill = useActor(Pill);
   const trigger = useActor(Trigger);
   const falling = useActor(Falling);
+  const rays = useActor(Rays);
 
   onEnter(() => {
     // Moved and zoomed: a world point is at the screen centre + (point - (200, 100)) * 2.
@@ -57,6 +66,7 @@ export const Main = defineScene("main", () => {
     globalThis.__overlay = {
       engine,
       drop: () => void engine.run(() => falling.spawn({ at: [200, 100] })),
+      cast: () => void engine.run(() => rays.spawn()),
     };
   });
 });

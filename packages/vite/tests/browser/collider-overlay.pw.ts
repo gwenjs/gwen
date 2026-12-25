@@ -135,6 +135,30 @@ test("falling body", async ({ page }) => {
   expect(await hues(page, [[first.x, first.y]])).toEqual(["none"]);
 });
 
+test("a ray and its hit", async ({ page }) => {
+  await open(page);
+  await expect.poll(() => boxTop(page)).toEqual(["001"]);
+  await page.evaluate(() => globalThis.__overlay?.cast());
+  // From (280, 280) to the left side of the box, at x = 400: the line, then an arm of the cross.
+  await expect
+    .poll(() =>
+      hues(page, [
+        [290, 280],
+        [370, 280],
+        [400, 277],
+      ]),
+    )
+    .toEqual(["011", "011", "011"]);
+  // Not past the box side.
+  expect(await painted(page, [406, 270, 68, 20])).toBe(0);
+  // The miss, from (640, 360) along (3, 4), reaches the bottom of the 720 px canvas.
+  const edge = await hues(
+    page,
+    Array.from({ length: 9 }, (_, i): [number, number] => [904 + i, 718]),
+  );
+  expect(edge).toContain("011");
+});
+
 test("click goes through", async ({ page }) => {
   await open(page);
   await expect.poll(() => boxTop(page)).toEqual(["001"]);
