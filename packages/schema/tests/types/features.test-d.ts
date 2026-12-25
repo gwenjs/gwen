@@ -36,6 +36,7 @@ describe("features types", () => {
       | "hiddenHold"
       | "prefabInit"
       | "actorWithoutPrefab"
+      | "actorPlace3d"
     >();
     expectTypeOf<keyof GwenFeatureRegistry>().toEqualTypeOf<GwenFeatureName>();
     expectTypeOf<GwenFeatureRegistry[GwenFeatureName]>().toEqualTypeOf<boolean>();
