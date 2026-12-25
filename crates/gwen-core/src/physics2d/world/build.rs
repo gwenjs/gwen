@@ -7,6 +7,7 @@ use crate::physics2d::error::{BodyRecordReject as Reject, InvalidColliderReason}
 
 impl PhysicsWorld {
     /// Checks the records of the first `count` words, changing nothing; refuses the first bad one.
+    /// An add record with no body is `BodyNotFound`.
     pub(crate) fn check_body_records(
         &self,
         words: &[u32],
@@ -16,10 +17,15 @@ impl PhysicsWorld {
         let mut slots = FxHashSet::default();
         let (mut at, mut index) = (0, 0);
         while at < count {
-            at = self
+            let next = self
                 .check_body_record(given, at, &mut slots)
                 .map_err(|reason| Physics2DError::InvalidBodyRecord { index, reason })?;
-            index += 1;
+            // After the record's own checks: an add after a build of its slot is `SlotRepeated`.
+            let slot = given[at + BODY_SLOT];
+            if given[at + BODY_FLAGS] & BODY_FLAG_ADD != 0 && !self.contains_body(slot) {
+                return Err(Physics2DError::BodyNotFound { slot });
+            }
+            (at, index) = (next, index + 1);
         }
         Ok(())
     }
@@ -38,7 +44,9 @@ impl PhysicsWorld {
             .and_then(|length| start.checked_add(length))
             .filter(|&end| end <= words.len())
             .ok_or(Reject::Cut)?;
-        if self.contains_body(head[BODY_SLOT]) {
+        let add = head[BODY_FLAGS] & BODY_FLAG_ADD != 0;
+        // A slot the buffer already has is `SlotRepeated`, below.
+        if !add && !slots.contains(&head[BODY_SLOT]) && self.contains_body(head[BODY_SLOT]) {
             return Err(Reject::SlotTaken);
         }
         if head[BODY_KIND] > 2 {
@@ -59,6 +67,14 @@ impl PhysicsWorld {
         if position.iter().any(|value| value.abs() > MAX_WORLD_EXTENT) {
             return Err(Reject::Value(InvalidColliderReason::TooLarge));
         }
+        // The last id stays under `u32::MAX`, which means "no id".
+        if add
+            && head[BODY_FIRST_COLLIDER]
+                .checked_add(head[BODY_COLLIDERS])
+                .is_none()
+        {
+            return Err(Reject::Value(InvalidColliderReason::TooLarge));
+        }
         for part in words[start..end].as_chunks::<COLLIDER_WORDS>().0 {
             drop(record_collider(part, 0)?);
         }
@@ -68,17 +84,25 @@ impl PhysicsWorld {
         Ok(end)
     }
 
-    /// Adds checked collider records to the body of `handle`; the id of a collider is its index.
+    /// The raw handle of the body of `slot`.
+    pub(crate) fn raw_body_handle(&self, slot: u32) -> Result<u32, Physics2DError> {
+        let handle = self.entity_to_body.get(&slot);
+        let handle = handle.ok_or(Physics2DError::BodyNotFound { slot })?;
+        Ok(handle.0.into_raw_parts().0)
+    }
+
+    /// Adds checked collider records to the body of `handle`; their ids count up from `first`.
     /// A body with its own `total_mass` takes them at density 0, so they only give it a shape.
     pub(crate) fn add_record_colliders(
         &mut self,
         handle: u32,
         words: &[u32],
+        first: u32,
         total_mass: bool,
     ) -> Result<(), Physics2DError> {
-        for (id, part) in words.as_chunks::<COLLIDER_WORDS>().0.iter().enumerate() {
-            // Checked by `check_body_records`, so no record is refused here.
-            if let Ok((shape, mut opts)) = record_collider(part, id as u32) {
+        for (index, part) in words.as_chunks::<COLLIDER_WORDS>().0.iter().enumerate() {
+            // Checked by `check_body_records`, so no record is refused and no id overflows.
+            if let Ok((shape, mut opts)) = record_collider(part, first + index as u32) {
                 if total_mass {
                     opts.density = 0.0;
                 }
@@ -89,6 +113,17 @@ impl PhysicsWorld {
         let body = self.handle_by_raw.get(&handle).filter(|_| total_mass);
         if let Some(body) = body.and_then(|&found| self.rigid_body_set.get_mut(found)) {
             body.recompute_mass_properties_from_colliders(&self.collider_set);
+        }
+        // Rapier hands a body's disabled state to its colliders only when that state changes:
+        // change it again, or the new colliders of a frozen body touch things before the wake.
+        let found = self.handle_by_raw.get(&handle).copied();
+        let frozen = found.filter(|&found| {
+            let body = self.rigid_body_set.get(found);
+            body.is_some_and(|body| !body.is_enabled())
+        });
+        if let Some(body) = frozen.and_then(|found| self.rigid_body_set.get_mut(found)) {
+            body.set_enabled(true);
+            body.set_enabled(false);
         }
         Ok(())
     }
