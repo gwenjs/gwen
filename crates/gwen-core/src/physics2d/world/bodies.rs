@@ -105,6 +105,21 @@ impl PhysicsWorld {
         } else if self.dormant_slots.remove(&entity_index) {
             body.set_enabled(true);
             body.wake_up(true);
+            // Rapier enables the colliders and counts their mass at the next step only. Do both
+            // now: an impulse before it needs the mass of a collider added during the freeze.
+            for &handle in body.colliders() {
+                let Some(collider) = self.collider_set.get_mut(handle) else {
+                    continue;
+                };
+                // Only one the caller disabled answers to an enable: the others follow the body.
+                let mut own = collider.clone();
+                own.set_enabled(true);
+                if !own.is_enabled() {
+                    collider.set_enabled(false);
+                    collider.set_enabled(true);
+                }
+            }
+            body.recompute_mass_properties_from_colliders(&self.collider_set);
         }
     }
 
