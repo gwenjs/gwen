@@ -23,6 +23,7 @@ export {
   defineLayers,
   useKinematicBody,
   castRay,
+  castShape,
   useRaycast,
 } from "./composables/index";
 export type {
@@ -42,6 +43,8 @@ export type {
   CapsuleColliderHandle,
   Physics2DLayerDefinition,
   CastRayOpts,
+  CastShapeOpts,
+  QueryShape,
   RaycastOpts,
   RaycastResult,
   RaycastHandle,

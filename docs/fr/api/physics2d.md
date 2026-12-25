@@ -714,6 +714,37 @@ export function lineOfSight(x: number, y: number): boolean {
 - Avec `out`, l'appel remplit et rend cet objet, `normal` et `point` compris, et n'en crée aucun.
 - Une origine, une direction ou un `maxDist` invalide lève [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query). Un nom de couche inconnu lève [`PHYSICS2D:UNKNOWN_LAYER`](/fr/api/errors#physics2d-unknown-layer).
 
+### castShape(physics, options, out?) {#cast-shape}
+
+L'impact le plus proche d'une forme qui avance dans une direction : elle trouve ce qu'un rayon frôle sans toucher. Comme `castRay`, c'est une fonction, avec la même réponse et le même `out`.
+
+```ts check
+import { castShape, usePhysics2D } from "@gwenjs/physics2d";
+
+export function roomAhead(x: number, y: number): number {
+  const physics = usePhysics2D();
+  const hit = castShape(physics, {
+    shape: { type: "box", w: 16, h: 32 },
+    origin: { x, y },
+    direction: { x: 1, y: 0 },
+    maxDist: 8,
+    groups: ["wall"],
+  });
+  return hit.hit ? hit.distance : 8;
+}
+```
+
+Elle prend les options de `castRay` sauf `solid`, et en plus :
+
+| Option | Type | Défaut | Description |
+|---|---|---|---|
+| `shape` | `QueryShape` | requis | `{ type: "box", w, h }`, `{ type: "sphere", radius }` ou `{ type: "capsule", radius, height }`, en unités monde. `height` est la hauteur totale : sous `2 * radius`, la forme est une boule. |
+| `angle` | `number` | `0` | Rotation de la forme, en radians. |
+
+- Une forme qui recouvre ou touche un collider au départ le touche à la distance 0, quelle que soit la direction, avec une normale de `(0, 0)` et `origin` comme point.
+- `distance` est le chemin parcouru par `origin`. `point` et `normal` sont sur le collider touché.
+- Une taille négative, ou qui n'est pas un nombre, lève [`PHYSICS2D:INVALID_COLLIDER`](/fr/api/errors#physics2d-invalid-collider). Une origine, un angle, une direction ou un `maxDist` invalide lève [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query). Un nom de couche inconnu lève [`PHYSICS2D:UNKNOWN_LAYER`](/fr/api/errors#physics2d-unknown-layer).
+
 ### useRaycast(options) {#use-raycast}
 
 Un rayon lancé après chaque pas de physique : `onUpdate` lit la réponse de sa propre frame. Il prend les options de `castRay`, avec `origin` sous forme de fonction, qui vaut l'origine du monde par défaut. Il rend un handle en lecture seule avec les champs de la réponse ci-dessus, et `dispose()`.

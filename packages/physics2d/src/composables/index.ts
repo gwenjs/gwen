@@ -13,4 +13,5 @@ export { onContact } from "./on-contact";
 export { onSensorEnter, onSensorExit } from "./on-sensor";
 export { useKinematicBody } from "./use-kinematic-body";
 export { castRay } from "./cast-ray";
+export { castShape } from "./cast-shape";
 export { useRaycast } from "./use-raycast";
