@@ -337,6 +337,13 @@ export interface Physics2DWasmBridge {
     y: number,
   ): number;
   /**
+   * Moves the kinematic body of `slot` as a character. Query words 0 to 5: `dx`, `dy`, `dt`,
+   * `slope_limit`, `step_height`, `snap`. Answers 6 words: grounded, ground slot, then the bits
+   * of the ground normal and of the real move. Errors: `WorldNotInitialized`, `BodyNotFound`,
+   * `InvalidQuery`, `ColliderNotFound` (no solid collider).
+   */
+  physics_move_character(slot: number): number;
+  /**
    * The entities that a shape at `(x, y)`, turned by `angle`, overlaps or touches. `kind`,
    * `a` and `b` are those of `physics_set_collider_shape`. Reads words 0 to 4 of the query
    * buffer: `a`, `b`, `x`, `y`, `angle`.
