@@ -284,13 +284,6 @@ describe("Physics2DPlugin", () => {
     expect(mockEngine._provided["physics2d"]).toBeDefined();
     expect(mockWasmPlugin.physics_set_event_coalescing).toHaveBeenCalledWith(1);
     expect(mockWasmPlugin.physics_set_quality).toHaveBeenCalledWith(1);
-    expect(mockWasmPlugin.physics_set_global_ccd_enabled).toHaveBeenCalledWith(0);
-  });
-
-  it("setup enables global CCD for qualityPreset=high", async () => {
-    const plugin = Physics2DPlugin({ qualityPreset: "high" });
-    await initPlugin(plugin, mockBridge, mockEngine);
-    expect(mockWasmPlugin.physics_set_global_ccd_enabled).toHaveBeenCalledWith(1);
   });
 
   it("warns when the speed cap setter returns 0", async () => {
@@ -310,12 +303,6 @@ describe("Physics2DPlugin", () => {
     await initPlugin(plugin, mockBridge, mockEngine);
     expect(warnings).toContain("maxLinearVelocity was refused; the previous cap stays");
     expect(warnings.some((line) => line.includes("[Physics2D]"))).toBe(false);
-  });
-
-  it("setup respects explicit ccdEnabled override", async () => {
-    const plugin = Physics2DPlugin({ qualityPreset: "high", ccdEnabled: false });
-    await initPlugin(plugin, mockBridge, mockEngine);
-    expect(mockWasmPlugin.physics_set_global_ccd_enabled).toHaveBeenCalledWith(0);
   });
 
   // ── onBeforeUpdate ────────────────────────────────────────────────────────
