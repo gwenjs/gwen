@@ -2267,23 +2267,37 @@ fn polyline_one_way_over_joints() -> Outcome {
         }
     }
 
-    // A jump whose centre barely passes the line falls back, over a joint or between two.
-    for points in [&line[..], &back[..], &[(-2.0, 0.0), (2.0, 0.0)]] {
-        for vy in [4.5, 5.0] {
+    // A jump whose centre barely passes the line falls back, over a joint or between two,
+    // straight up or with a sideways speed, as from a line of 2 points. At 5 with a sideways
+    // speed, the box lands, as on that line.
+    let halves: Points = (-100..=100).map(|i| (i as f32 * 0.5, 0.0)).collect();
+    let two = [(-50.0, 0.0), (50.0, 0.0)];
+    for points in [&line[..], &back[..], &halves[..], &two[..]] {
+        for (vx, vy) in [0.0, 2.0, 5.0, -5.0]
+            .into_iter()
+            .flat_map(|vx| [(vx, 4.5), (vx, 5.0)])
+        {
             let movers: Vec<Mover> = (0..MOVERS.len())
                 .flat_map(|shape| {
-                    [-0.55, -0.45, -0.27, 0.0, 0.45].map(|x| (shape, x, -1.0, 0.0, vy))
+                    [-0.55, -0.45, -0.27, 0.0, 0.45].map(|x| (shape, x, -1.0, vx, vy))
                 })
                 .filter(|&(shape, ..)| vy < 5.0 || shape == 0)
                 .collect();
             let mut course = course(-9.81, points, WAY, false, &movers)?;
             // At 4.5 as low as in free fall, so nothing held it on the way down. At 5 the box
             // reaches the top of the line, which may slow it.
+            let lands = vy == 5.0 && vx != 0.0;
             for (frames, floor) in [(80, -2.5), (100, -5.0)] {
                 course.rig.step(frames)?;
                 for (&(shape, from, ..), [_, y, ..]) in movers.iter().zip(course.states()?) {
                     let fell = y < floor || (vy == 5.0 && frames == 80);
-                    assert_eq!(fell, true, "vy {vy}, shape {shape} at {from}: {y}");
+                    let landed = frames == 80 || (y > 0.2 && y < 0.3);
+                    let joints = points.len();
+                    assert_eq!(
+                        if lands { landed } else { fell },
+                        true,
+                        "{joints} points, vx {vx}, vy {vy}, shape {shape} at {from}: {y}"
+                    );
                 }
             }
         }
