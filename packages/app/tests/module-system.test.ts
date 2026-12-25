@@ -39,6 +39,7 @@ const OVERLAY_DECLARATION = {
   export: "ColliderOverlayPlugin",
   name: "gwen:collider-overlay",
   devOnly: true,
+  provides: ["colliderOverlay"],
   requires: { services: ["layerManager"] },
 };
 

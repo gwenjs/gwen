@@ -58,6 +58,7 @@ export default defineGwenModule({
       export: "ColliderOverlayPlugin",
       name: "gwen:collider-overlay",
       devOnly: true,
+      provides: ["colliderOverlay"],
       requires: { services: ["layerManager"] },
     });
   },

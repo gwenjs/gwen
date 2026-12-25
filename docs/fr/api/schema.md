@@ -425,6 +425,13 @@ Un build de développement de `@gwenjs/physics2d` fournit les colliders de son m
 
 Un collider n'est pas listé quand il est retiré ou a `enabled = false`, quand son corps est retiré ou désactivé, ou quand son entité est détruite, rendue à son pool ou dormante.
 
+Un build de développement de `@gwenjs/renderer-core` fournit la [superposition des colliseurs](../advanced/debug-mode.md#superposition-des-colliseurs) sous `colliderOverlay`. Dans un build de production, `engine.tryInject("colliderOverlay")` donne `undefined`.
+
+| `ColliderOverlayService` | Sens |
+| --- | --- |
+| `visible` | Vrai tant que la superposition est affichée. Faux avant le démarrage et sans `physics2d:debug`. |
+| `toggle(visible?)` | La montre ou la cache, ou l'inverse sans argument. Avant le démarrage, fixe l'état de départ. |
+
 ## Migration
 
 Un plugin qui importe `@gwenjs/core` déplace ses imports vers `@gwenjs/schema` et les entrées `#gwen/<x>` : voir [Sortir un plugin du core](/fr/kit/leaving-core).

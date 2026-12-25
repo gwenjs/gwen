@@ -811,6 +811,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "CameraState",
     "CameraStateStore",
     "ChunkColumns",
+    "ColliderOverlayService",
     "ComponentBody",
     "ComponentDef",
     "ComponentDefinition",
@@ -1073,6 +1074,7 @@ export const FRAMEWORK_HOOK_OWNERS: Readonly<Record<FrameworkHookNamespace, stri
 export const FRAMEWORK_PROVIDES_KEYS: Readonly<Record<string, string>> = {
   assets: "@gwenjs/schema",
   cameraManager: "@gwenjs/schema",
+  colliderOverlay: "@gwenjs/schema",
   errors: "@gwenjs/schema",
   introspection: "@gwenjs/schema",
   layerManager: "@gwenjs/schema",

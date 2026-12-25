@@ -63,7 +63,10 @@ Quand `debug: true` :
 
 Un build de développement dessine les colliseurs de `@gwenjs/physics2d` par-dessus le jeu, à travers ses caméras. Un build de production n'en contient rien.
 
-- `physics2d({ debug: true })` la montre. Sans lui, rien n'est dessiné.
+- `physics2d({ debug: true })` la montre au démarrage. Sans lui, rien n'est dessiné tant que vous ne la montrez pas.
+- La touche **F2** la montre et la cache. Une touche maintenue, avec un modificateur ou tapée dans un champ ne fait rien.
+- Dans le code : `engine.tryInject("colliderOverlay")?.toggle()`. `toggle(true)` la montre, `toggle(false)` la cache, et `visible` lit l'état.
+- Il lui faut `@gwenjs/physics2d` dans le jeu. Sans lui, F2 et `toggle()` ne font rien.
 - **Bleu** : statique. **Vert** : dynamique. **Jaune** : cinématique. **Magenta**, en tirets : capteur, quel que soit son corps.
 - Elle ne dessine que les colliseurs 2D, chacun à la pose du dernier pas.
 - Il lui faut une caméra active. Sans elle, elle écrit `Colliders: no active camera`.
