@@ -178,7 +178,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 ### Colliders
 
-A box, a sphere and a capsule go on the one body of the actor, in any order with the body composable, several shapes on one body. Alone, a shape makes a static body at the actor's node. Convex, compound, mesh and heightfield colliders still need the body first: after a body composable, or after the first box, sphere or capsule. Their handles keep their own ids, from 65536; the `colliderId` of a box, sphere or capsule is its index in the actor.
+A box, a sphere and a capsule go on the one body of the actor, in any order with the body composable, several shapes on one body. Alone, a shape makes a static body at the actor's node. Convex, compound, mesh and heightfield colliders still need the body first. With a body composable, call it before any of them. Only an actor with no body composable can call them after its first box, sphere or capsule. Their handles keep their own ids, from 65536; the `colliderId` of a box, sphere or capsule is its index in the actor.
 
 #### useBoxCollider(options)
 

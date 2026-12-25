@@ -121,7 +121,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 ## Colliders
 
-Une boîte, une sphère et une capsule vont sur l'unique corps de l'acteur, dans n'importe quel ordre avec le composable de corps, plusieurs formes sur un seul corps. Seule, une forme crée un corps statique au nœud de l'acteur. Les colliders convex, compound, mesh et heightfield demandent encore le corps d'abord : après un composable de corps, ou après la première boîte, sphère ou capsule. Leurs ids commencent à 65536 ; le `colliderId` d'une boîte, sphère ou capsule est son index dans l'acteur.
+Une boîte, une sphère et une capsule vont sur l'unique corps de l'acteur, dans n'importe quel ordre avec le composable de corps, plusieurs formes sur un seul corps. Seule, une forme crée un corps statique au nœud de l'acteur. Les colliders convex, compound, mesh et heightfield demandent encore le corps d'abord. Avec un composable de corps, appelez-le avant chacun d'eux. Seul un acteur sans composable de corps peut les appeler après sa première boîte, sphère ou capsule. Leurs ids commencent à 65536 ; le `colliderId` d'une boîte, sphère ou capsule est son index dans l'acteur.
 
 Ajoutez des formes de collision avec des composables collider. Un acteur peut avoir plusieurs colliders :
 
