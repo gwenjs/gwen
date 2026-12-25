@@ -1,5 +1,5 @@
 import type { Physics3DColliderOptions } from "../types/colliders";
-import { resolveLayerBits } from "../config";
+import { LAYER_ALL, type PhysicsGroup } from "@gwenjs/physics-core";
 import { _fetchBvhBuffer } from "./bvh-fetch";
 import {
   getBvhWorker,
@@ -26,6 +26,7 @@ declare global {
 type LateColliderOptions = Physics3DColliderOptions & {
   readonly oneWay?: boolean | undefined;
   readonly axis?: "x" | "y" | "z" | undefined; // Capsule only.
+  readonly group?: PhysicsGroup | undefined; // Box, sphere and capsule only.
 };
 
 /** Keeps a load under its slot and its id, with the body it started on. */
@@ -64,8 +65,7 @@ export function addColliderWasm(
   const idx = slot;
   const { friction, restitution, density } = resolveColliderMaterial(finalOptions);
   const isSensor = finalOptions.isSensor ?? false;
-  const membership = resolveLayerBits(finalOptions.layer, ctx.layerRegistry);
-  const filter = resolveLayerBits(finalOptions.mask, ctx.layerRegistry, "mask");
+  const [membership, filter] = ctx.layerRegistry.bitsOf(finalOptions, LAYER_ALL, ctx);
   const ox = finalOptions.offsetX ?? 0;
   const oy = finalOptions.offsetY ?? 0;
   const oz = finalOptions.offsetZ ?? 0;

@@ -183,6 +183,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 - `oneWay?: boolean` — Une plateforme à sens unique ne retient les corps que par le dessus, le côté opposé à la gravité. Si la plateforme est tournée, ce côté tourne avec elle. L'angle de l'autre corps ne compte pas.
 - `layer?: number | string | Array<number | string>` — Appartenance. Un nombre est un masque brut. Une chaîne est un nom de bit de `Physics3DConfig.layers`. Un tableau est combiné par OU.
 - `mask?: number | string | Array<number | string>` — Filtre de collision. Mêmes formes que `layer`.
+- `group?: PhysicsGroup` — Un groupe de `defineCollisions`, voir [Groupes de collision](#groupes-de-collision). Il l'emporte sur `layer` et `mask`, et remplace ceux du corps. À côté d'un `layer` ou d'un `mask` du même collider, le dev avertit `PHYSICS:GROUP_AND_LAYER`.
 - `material?: string` — Nom de preset : `default`, `ice`, `rubber` ou `metal`. Un nom inconnu lève `PHYSICS3D:UNKNOWN_MATERIAL`. Résolu sur le backend WASM seulement.
 - `friction?: number` — Frottement de surface, 0 ou plus. Un nombre explicite remplace le frottement du preset.
 - `restitution?: number` — Rebond, `0` pour aucun, par exemple `0.7`. Un nombre explicite remplace la restitution du preset.
@@ -433,6 +434,26 @@ Types d'articulations :
 - `'spring'` — Lien élastique avec une longueur au repos
 
 Une articulation dont un ancrage, un axe, un ressort, une valeur de moteur ou une limite est NaN ou infini lève `PHYSICS3D:INVALID_JOINT`. Voir [Erreurs](/fr/api/physics3d#erreurs).
+
+## Groupes de collision
+
+`defineCollisions` crée une table de groupes. Chaque clé est un groupe, et sa liste nomme les groupes qu'il touche. Donnez son `group` à un collider boîte, sphère ou capsule. Les autres formes n'en prennent pas encore.
+
+```ts
+import { defineCollisions } from '@gwenjs/physics3d'
+
+export const Groups = defineCollisions({ player: ['ground'], enemy: ['ground'], ground: [] })
+
+// Dans un acteur
+useBoxCollider({ w: 1, h: 2, group: Groups.player })
+```
+
+- Un seul côté du lien suffit : `ground` ne liste rien et retient quand même `player`.
+- Un groupe ne se touche lui-même que s'il se liste.
+- Deux groupes sans lien se traversent, sans événement de contact ni de capteur.
+- Un collider sans `group`, `layer` ni `mask`, sur un corps qui n'en a pas, touche tous les groupes.
+- Une table contient 32 groupes au plus.
+- Un monde utilise une seule table. En dev, une seconde lève `PHYSICS:SECOND_COLLISION_TABLE`.
 
 ## Couches de collision
 

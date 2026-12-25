@@ -4,7 +4,7 @@
  * directly, so the sync skips an entity that does not own a kinematic body without a service call
  * per entity.
  */
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { LayerRegistry, LayerSelector } from "@gwenjs/physics-core";
 import type { EntityId } from "@gwenjs/schema";
 
 import type { NormalizedPhysics2DConfig } from "../config";
@@ -32,6 +32,7 @@ export interface BodySeam {
   readonly st: P2State;
   readonly surface: Physics2DSurface;
   readonly maskOf: (selector: LayerSelector | undefined, role: string) => number;
+  readonly layers: LayerRegistry;
   readonly cfg: NormalizedPhysics2DConfig;
 }
 

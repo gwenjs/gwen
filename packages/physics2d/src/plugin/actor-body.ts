@@ -1,6 +1,11 @@
 /** The 2D encoder of the actor body of physics-core. The public index does not reach this file. */
 import { onDestroy, onFactoryEnd, useEntityId } from "#gwen/actor";
-import { createActorBodies, ownsBody, type ActorBody } from "@gwenjs/physics-core";
+import {
+  createActorBodies,
+  ownsBody,
+  type ActorBody,
+  type PhysicsGroup,
+} from "@gwenjs/physics-core";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics2DErrorCodes } from "../errors";
 import { bodySeams, type BodySeam } from "../internal/body-owner.js";
@@ -31,8 +36,7 @@ export type PointsTail = {
   write(words: Uint32Array, floats: Float32Array, base: number, start: number): void;
 };
 /** One collider of an actor, in world units. */
-export type Collider2D = Omit<ColliderOptions, "colliderId"> &
-  (
+export type Collider2D = Omit<ColliderOptions, "colliderId"> & { readonly group?: PhysicsGroup } & (
     | { readonly shape: "box"; readonly hw: number; readonly hh: number }
     | { readonly shape: "ball"; readonly radius: number }
     | { readonly shape: "capsule"; readonly radius: number; readonly halfHeight: number }
@@ -48,7 +52,7 @@ export type Collider2D = Omit<ColliderOptions, "colliderId"> &
 const REMOVED: Collider2D = { shape: "ball", radius: 0, density: 0 };
 
 /** One collider with the defaults; `numbers` go from `COLLIDER_A` to `COLLIDER_DENSITY`. */
-function partOf({ maskOf }: BodySeam, c: Collider2D, body: Body2D | undefined) {
+function partOf({ layers, st }: BodySeam, c: Collider2D, body: Body2D | undefined) {
   const [kind, a, b] =
     c.shape === "box"
       ? ([0, c.hw, c.hh] as const)
@@ -58,12 +62,14 @@ function partOf({ maskOf }: BodySeam, c: Collider2D, body: Body2D | undefined) {
           ? ([2, c.radius, c.halfHeight] as const)
           : ([0, 0, 0] as const); // Its tail writes these three words.
   const { offsetX = 0, offsetY = 0, friction = 0.5, restitution = 0, density = 1 } = c;
-  const { layer = body?.layer, mask = body?.mask } = c; // The collider wins, 0 included.
+  // A group replaces the body's `layer` and `mask`: beside it, only the collider's own are left.
+  const from = c.group ? undefined : body;
+  const { layer = from?.layer, mask = from?.mask } = c; // The collider wins, 0 included.
   return {
     kind,
     tail: "tail" in c ? c.tail : undefined,
     numbers: [a, b, offsetX, offsetY, friction, restitution, density] as const,
-    groups: [maskOf(layer, "layer"), maskOf(mask, "mask")] as const,
+    groups: layers.bitsOf({ ...c, layer, mask }, 0, st),
     sensor: c.isSensor ? 1 : 0,
     oneWay: c.oneWay ? 1 : 0,
   };

@@ -4,6 +4,7 @@
 
 import type { Quat, Vec2, Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
+import type { PhysicsGroup } from "./collision-groups.js";
 
 /** Physics dimension. */
 export type Dim = "2d" | "3d";
@@ -117,6 +118,11 @@ export interface KinematicBodyOptions<D extends Dim> {
 
 /** Filter and surface fields of a box, sphere or capsule collider, in both dimensions. */
 interface RoundOptions {
+  /**
+   * The group of the collider, from `defineCollisions`. It wins over `layer` and `mask`, and
+   * replaces those of the body.
+   */
+  group?: PhysicsGroup;
   layer?: LayerSelector;
   mask?: LayerSelector;
   /** Generates events and holds nothing. @default false */

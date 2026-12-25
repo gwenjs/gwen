@@ -9,8 +9,7 @@ import type { Physics3DColliderOptions, CompoundShapeSpec } from "../types/colli
 import type { BulkStaticBoxesOptions, BulkStaticBoxesResult } from "../types/bulk";
 import type { Physics3DAPI } from "../types/api";
 import type { GwenPluginEngine } from "@gwenjs/schema";
-import type { LayerSelector } from "@gwenjs/physics-core";
-import { resolveLayerBits } from "../config";
+import { LAYER_ALL, type LayerSelector } from "@gwenjs/physics-core";
 import { encodeCompoundShapes } from "../helpers/compound";
 import { nextColliderIdFor } from "../composables/collider-id";
 import { addColliderWasm } from "./collider-wasm";
@@ -201,8 +200,7 @@ export function createRebuildMeshCollider(ctx: PluginContext): Physics3DAPI["reb
     if (ctx.backendMode === "wasm") {
       const { friction, restitution } = resolveColliderMaterial({ ...options });
       const isSensor = options?.isSensor ?? false;
-      const membership = resolveLayerBits(options?.layer, ctx.layerRegistry);
-      const filter = resolveLayerBits(options?.mask, ctx.layerRegistry, "mask");
+      const [membership, filter] = ctx.layerRegistry.bitsOf(options ?? {}, LAYER_ALL, ctx);
 
       // Rust first: a rejected rebuild leaves the registry geometry as it was.
       callPhysics3DExport(ctx, "physics3d_rebuild_mesh_collider", () =>
@@ -265,8 +263,7 @@ export function createBulkSpawnStaticBoxes(
     const n = options.positions.length / 3;
     const friction = options.friction ?? 0.5;
     const restitution = options.restitution ?? 0.0;
-    const membership = resolveLayerBits(options.layer, ctx.layerRegistry);
-    const filter = resolveLayerBits(options.mask, ctx.layerRegistry, "mask");
+    const [membership, filter] = ctx.layerRegistry.bitsOf(options, LAYER_ALL, ctx);
 
     const entityIds: EntityId[] = [];
     const entityIndices = new Uint32Array(n);
@@ -371,8 +368,7 @@ export function createAddCompoundCollider(ctx: PluginContext): Physics3DAPI["add
     const colliderIds = shapes.map(() => nextColliderIdFor(engine));
 
     if (ctx.backendMode === "wasm") {
-      const layerBits = resolveLayerBits(layer, ctx.layerRegistry);
-      const maskBits = resolveLayerBits(mask, ctx.layerRegistry, "mask");
+      const [layerBits, maskBits] = ctx.layerRegistry.bitsOf(options, LAYER_ALL, ctx);
       const buf = encodeCompoundShapes(shapes, colliderIds);
       // Rust inserts every part or throws (INVALID_COMPOUND, COLLIDER_ALREADY_EXISTS, ...).
       const count = callPhysics3DExport(ctx, "physics3d_add_compound_collider", () =>

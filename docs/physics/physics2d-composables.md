@@ -105,7 +105,7 @@ export default defineConfig({
 Use `defineLayers()` inside a system or actor to build bitmask filters:
 
 ```typescript
-const layers = defineLayers({ player: 0, enemy: 1, terrain: 2 })
+const layers = defineLayers({ player: 1 << 0, enemy: 1 << 1, terrain: 1 << 2 })
 // layers.player === 0b001, layers.enemy === 0b010, etc.
 ```
 
@@ -275,6 +275,7 @@ A body slides over the joints of a polyline. A one-way polyline works as a one-w
 - `friction?: number` — Friction coefficient (default: 0.5)
 - `restitution?: number` — Bounciness, `0` for none (default: 0)
 - `oneWay?: boolean` — Holds only what comes from above (default: false)
+- `group?: PhysicsGroup` — A group from `defineCollisions`, see [Collision groups](#collision-groups). It wins over `layer` and `mask`, and replaces those of the body. Beside a `layer` or `mask` of the same collider, dev warns `PHYSICS:GROUP_AND_LAYER`.
 
 Their handle has the `colliderId` that collision and sensor events report, `isSensor`, `enabled`, `setMaterial()` and `remove()`. The body is built when the factory returns. A `usePhysics2D()` call on the entity inside the factory builds it at that call, and a shape declared after it joins the same body. In a pool, each life builds a new 2D body with the shapes of the factory. A shape added by a `usePhysics2D()` call is gone in the next life.
 
@@ -328,6 +329,26 @@ onSensorExit(damageZone.colliderId, (entityId) => {
   console.log('Entity left damage zone:', entityId)
 })
 ```
+
+## Collision groups
+
+`defineCollisions` makes a table of groups. Each key is a group, and its list names the groups it touches. Give a box, sphere or capsule collider its `group`. The other shapes do not take one yet.
+
+```ts
+import { defineCollisions } from '@gwenjs/physics2d'
+
+export const Groups = defineCollisions({ player: ['ground'], enemy: ['ground'], ground: [] })
+
+// In an actor
+useBoxCollider({ w: 1, h: 2, group: Groups.player })
+```
+
+- One side of a link is enough: `ground` lists nothing and still holds `player`.
+- A group touches itself only when it lists itself.
+- Two groups with no link pass through each other, with no contact and no sensor event.
+- A collider with no `group`, `layer` or `mask`, on a body with none, touches every group.
+- A table holds 32 groups at most.
+- A world uses one table. In dev, a second one throws `PHYSICS:SECOND_COLLISION_TABLE`.
 
 ## Raycasts {#raycasts}
 

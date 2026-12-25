@@ -104,9 +104,8 @@ export function buildLayerRegistry(layers: Record<string, number>): LayerRegistr
 /**
  * Resolve a layer selector to a combined bitmask.
  *
- * Returns `0xFFFFFFFF` when `selector` is `undefined` or an empty array, before
- * the registry is asked. An empty list would otherwise resolve to 0. A scalar
- * string has a `.length`, so the empty check uses `Array.isArray`.
+ * Returns `0xFFFFFFFF` when `selector` is `undefined` or an empty array, which
+ * the registry would otherwise resolve to 0.
  *
  * @param selector - Name, raw bitmask, or a list of either.
  * @param registry - Layer registry built by {@link buildLayerRegistry}.
@@ -119,7 +118,5 @@ export function resolveLayerBits(
   registry: LayerRegistry,
   role = "layer",
 ): number {
-  if (selector === undefined) return 0xffffffff;
-  if (Array.isArray(selector) && selector.length === 0) return 0xffffffff;
-  return registry.resolve(selector, role);
+  return registry.select(selector, role, 0xffffffff);
 }

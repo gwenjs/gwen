@@ -103,7 +103,7 @@ export default defineConfig({
 Utilisez `defineLayers()` dans un système ou un acteur pour construire des filtres en bitmask :
 
 ```typescript
-const layers = defineLayers({ player: 0, enemy: 1, terrain: 2 })
+const layers = defineLayers({ player: 1 << 0, enemy: 1 << 1, terrain: 1 << 2 })
 // layers.player === 0b001, layers.enemy === 0b010, etc.
 ```
 
@@ -273,6 +273,7 @@ Un corps glisse sur les jointures d'une polyligne. Une polyligne à sens unique 
 - `friction?: number` — Coefficient de friction (défaut : 0.5)
 - `restitution?: number` — Rebond, `0` pour aucun (défaut : 0)
 - `oneWay?: boolean` — Ne retient que ce qui vient d'en haut (défaut : false)
+- `group?: PhysicsGroup` — Un groupe de `defineCollisions`, voir [Groupes de collision](#groupes-de-collision). Il l'emporte sur `layer` et `mask`, et remplace ceux du corps. À côté d'un `layer` ou d'un `mask` du même collider, le dev avertit `PHYSICS:GROUP_AND_LAYER`.
 
 Leur handle porte le `colliderId` que rapportent les événements de collision et de capteur, `isSensor`, `enabled`, `setMaterial()` et `remove()`. Le corps est construit au retour de la factory. Un appel `usePhysics2D()` sur l'entité dans la factory le construit à cet appel, et une forme déclarée après le rejoint. Dans un pool, chaque vie construit un nouveau corps 2D avec les formes de la factory. Une forme ajoutée par un appel à `usePhysics2D()` a disparu à la vie suivante.
 
@@ -326,6 +327,26 @@ onSensorExit(damageZone.colliderId, (entityId) => {
   console.log('Entity left damage zone:', entityId)
 })
 ```
+
+## Groupes de collision
+
+`defineCollisions` crée une table de groupes. Chaque clé est un groupe, et sa liste nomme les groupes qu'il touche. Donnez son `group` à un collider boîte, sphère ou capsule. Les autres formes n'en prennent pas encore.
+
+```ts
+import { defineCollisions } from '@gwenjs/physics2d'
+
+export const Groups = defineCollisions({ player: ['ground'], enemy: ['ground'], ground: [] })
+
+// Dans un acteur
+useBoxCollider({ w: 1, h: 2, group: Groups.player })
+```
+
+- Un seul côté du lien suffit : `ground` ne liste rien et retient quand même `player`.
+- Un groupe ne se touche lui-même que s'il se liste.
+- Deux groupes sans lien se traversent, sans événement de contact ni de capteur.
+- Un collider sans `group`, `layer` ni `mask`, sur un corps qui n'en a pas, touche tous les groupes.
+- Une table contient 32 groupes au plus.
+- Un monde utilise une seule table. En dev, une seconde lève `PHYSICS:SECOND_COLLISION_TABLE`.
 
 ## Lancers de rayons {#raycasts}
 

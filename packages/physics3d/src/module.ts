@@ -57,6 +57,7 @@ const physics = definePhysicsModule<Physics3DConfig>({
     { name: "useMeshCollider", from: "@gwenjs/physics3d" },
     { name: "useConvexCollider", from: "@gwenjs/physics3d" },
     { name: "defineLayers", from: "@gwenjs/physics3d" },
+    { name: "defineCollisions", from: "@gwenjs/physics3d" },
     { name: "onContact", from: "@gwenjs/physics3d" },
     { name: "onSensorEnter", from: "@gwenjs/physics3d" },
     { name: "onSensorExit", from: "@gwenjs/physics3d" },

@@ -13,6 +13,8 @@ export type { Physics2DErrorCode } from "./errors";
 // ─── Module, composables & type augmentations ───────────────────────────────
 export * from "./augment";
 export { onContact, onSensorEnter, onSensorExit } from "@gwenjs/physics-core";
+export { defineCollisions } from "@gwenjs/physics-core";
+export type { PhysicsGroup } from "@gwenjs/physics-core";
 export { usePhysics2D, useRigidBody, useCollider } from "./composables";
 export {
   useStaticBody,

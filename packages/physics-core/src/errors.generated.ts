@@ -2,6 +2,8 @@
 export const PhysicsErrorCodes = {
   /** `defineCollisions` got a table with more than 32 groups, or a listed name that is not a key of the table. The message gives the count, or the name and the known groups. */
   INVALID_COLLISION_GROUPS: "PHYSICS:INVALID_COLLISION_GROUPS",
+  /** Dev only. A collider has a group from another `defineCollisions` table than the first one used in this world. Two tables with the same names, order and links are one. The message names both groups. A production build does not check. */
+  SECOND_COLLISION_TABLE: "PHYSICS:SECOND_COLLISION_TABLE",
 } as const;
 
 export const ENGINE_CODES = [] as const;
