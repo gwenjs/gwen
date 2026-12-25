@@ -352,7 +352,11 @@ describe("defineActor with no prefab, placed with three numbers", () => {
         pool.acquire(place);
         lives.push(nodes(handle, id));
       };
-      const tilted = { at: [1, 2, 3] as [number, number, number], rotation: Math.PI / 2, scale: 3 };
+      const tilted: Parameters<typeof next>[0] = {
+        at: [1, 2, 3],
+        rotation: Math.PI / 2,
+        scale: 3,
+      };
       const later: Parameters<typeof next>[0][] = [
         { at: [7, 8] },
         undefined,
