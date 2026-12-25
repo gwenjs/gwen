@@ -10,6 +10,7 @@ const require = createRequire(import.meta.url);
 const tscBin = require.resolve("typescript/bin/tsc");
 const fixtureRoot = fileURLToPath(new URL("./fixtures/features-augmentation/", import.meta.url));
 const featuresSourcePath = fileURLToPath(new URL("../src/features.ts", import.meta.url));
+const errorsSourcePath = fileURLToPath(new URL("../src/errors.ts", import.meta.url));
 const snapshotPath = fileURLToPath(new URL("../public-api.snap.json", import.meta.url));
 const TSC_TIMEOUT_MS = 120_000;
 
@@ -25,6 +26,7 @@ const ENGINE_FEATURES = [
   "hiddenHold",
   "prefabInit",
   "actorWithoutPrefab",
+  "actorPlace3d",
 ];
 
 /** The pre-push hook exports `GIT_*`: a child process must not inherit them. */
@@ -118,6 +120,16 @@ describe("schema features", () => {
     expect(Object.isFrozen(GWEN_ENGINE_FEATURES)).toBe(true);
     expect(() => Array.prototype.push.call(GWEN_ENGINE_FEATURES, "extra")).toThrow(TypeError);
     expect(GWEN_ENGINE_FEATURES).toHaveLength(ENGINE_FEATURES.length);
+  });
+
+  it("actorPlace3d is an engine feature with its global", () => {
+    expect(GWEN_ENGINE_FEATURES.at(-1)).toBe("actorPlace3d");
+    const source = readFileSync(featuresSourcePath, "utf8");
+    expect(source).toContain("\n * - `actorPlace3d`: ");
+    expect(source).toContain("\n  actorPlace3d: boolean;\n");
+    expect(readFileSync(errorsSourcePath, "utf8")).toContain(
+      "\n  var __GWEN_ACTOR_PLACE_3D__: boolean | undefined;\n",
+    );
   });
 
   it("GWEN_ENGINE_FEATURES freeze call is marked pure", () => {
