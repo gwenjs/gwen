@@ -12,6 +12,7 @@ export type InternalCollisionEvent3D = {
   started: boolean;
   aRemoved?: boolean;
   bRemoved?: boolean;
+  sensor?: boolean;
 };
 
 /** The WASM exports of the physics3d variant, declared once in `./wasm-exports.generated`. */

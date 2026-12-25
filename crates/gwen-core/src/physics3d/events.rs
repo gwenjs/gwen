@@ -31,7 +31,8 @@ pub struct PhysicsCollisionEvent3D {
     /// Second entity involved in the collision.
     pub entity_b: u32,
     /// Bit 0 is 1 when the contact started and 0 when it stopped. Bit 1 says the collider of
-    /// side A was removed before the step, bit 2 the one of side B.
+    /// side A was removed before the step, bit 2 the one of side B. Bit 3 says one of the two
+    /// colliders is a sensor.
     pub flags: u32,
     /// Stable ID of the first collider (`u32::MAX` if absent).
     pub collider_a_id: u32,

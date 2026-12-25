@@ -12,6 +12,8 @@ export interface InternalCollisionEvent {
   /** The collider of side A was removed before the step. */
   aRemoved?: boolean;
   bRemoved?: boolean;
+  /** One of the two colliders is a sensor: said for the start and for the end of the pair. */
+  sensor?: boolean;
   /**
    * World space, unit length, from A to B; `z` is 0 in 2D. All zero for a sensor pair and an
    * ended contact. For the callback of an actor, toward me is `+n` when it is B and `-n` when
@@ -94,6 +96,8 @@ export function readCollisionEvents(
     else event.aRemoved = true;
     if ((flags & 4) === 0) delete event.bRemoved;
     else event.bRemoved = true;
+    if ((flags & 8) === 0) delete event.sensor;
+    else event.sensor = true;
     if (stride === 28 || stride === 32) {
       const normal = (event.normal ??= { x: 0, y: 0, z: 0 });
       normal.x = view.getFloat32(base + 20, true);

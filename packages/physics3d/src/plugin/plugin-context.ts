@@ -112,8 +112,14 @@ export interface PluginContext {
 
   // ── Frame contacts ─────────────────────────────────────────────────────────
   currentFrameContacts: ReadonlyArray<CollisionContact>;
-  /** Local backend: the two bodies of each pair overlapping at the last read, by pair key. */
-  previousLocalContactKeys: Map<string, readonly [Physics3DBodyHandle, Physics3DBodyHandle]>;
+  /**
+   * Local backend: each pair overlapping at the last read, by pair key: its two bodies, and
+   * whether one collider is a sensor. The end of the pair reads it: its colliders may be gone.
+   */
+  previousLocalContactKeys: Map<
+    string,
+    readonly [Physics3DBodyHandle, Physics3DBodyHandle, boolean]
+  >;
 
   // ── WASM event buffer ──────────────────────────────────────────────────────
   collisionEvents: MemoryView<"dataview"> | null;

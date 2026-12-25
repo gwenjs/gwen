@@ -8,6 +8,9 @@
 //! (`crates/gwen-core/src/physics3d/events.rs`): `flags: u32` at offset 8, `u32`
 //! collider ids at offsets 12 and 16, and `normal` at offsets 20, 24 and 28.
 
+/// Bit 3 of `flags`, 2D and 3D: the pair is a sensor pair, for a start and for an end.
+pub(crate) const SENSOR_PAIR: u8 = 8;
+
 /// A collision event. `Id` is the collider-id width.
 ///
 /// `Id::MAX` means the collider id is absent. The 2D value is `u32::MAX`
@@ -24,7 +27,8 @@ pub struct CollisionEvent<Id> {
     /// Stable id of the second collider. `Id::MAX` means absent.
     pub collider_b_id: Id,
     /// Bit 0 is 1 when the contact started and 0 when it stopped. 2D: bit 1 says the
-    /// collider of side A was removed before the step, bit 2 the one of side B.
+    /// collider of side A was removed before the step, bit 2 the one of side B. Bit 3 says
+    /// one of the two colliders is a sensor.
     pub flags: u8,
     /// World normal `[x, y]`, unit length, from A to B. Zero for a sensor pair and for an
     /// ended contact.
