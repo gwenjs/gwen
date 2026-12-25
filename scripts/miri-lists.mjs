@@ -42,6 +42,7 @@ export const LEGS = [
     tests: ["a_turned_platform_holds_on_its_own_upper_side", HELD],
   }),
   leg("2d-one-way", "physics2d", { file: "physics2d_one_way" }),
+  leg("2d-character", "physics2d", { file: "physics2d_character" }),
   leg(
     "3d",
     "physics3d",
@@ -170,6 +171,24 @@ export const LEFT_OUT = [
       move_and_remove_on_a_slot_without_a_controller_return_not_found`,
   ),
 ];
+
+// The character move has no unsafe. No time of one of these tests is measured: 960 s is the 16
+// minutes after which the whole file had not finished.
+LEFT_OUT.push(
+  ...left(
+    "physics2d_character",
+    960,
+    "60-frame scenes, more than 16 minutes for the whole file, not finished, measured on a Mac",
+    `
+      step_climb
+      slope_limit
+      ground_snap
+      rest_no_slide
+      solid_only
+      pixel_scale
+      never_stuck`,
+  ),
+);
 
 /** The cargo targets of one leg: the feature, `--release` and the name filters of each file. */
 export function legRuns(name, legs = LEGS, leftOut = LEFT_OUT) {
