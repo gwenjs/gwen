@@ -254,6 +254,7 @@ export function placeGroup(options: Omit<PlaceOptions<unknown>, "props"> = {}): 
  * The place is written before the actor factory, so the factory reads it. `at` and `rotation`
  * beat the `set.at` pose of the prefab `init`, field by field; a field with neither is 0.
  * For a prefab with `set.at3d`, the place sets the 3D transform, field by field over that pose.
+ * With no prefab, a three-number `at` sets it too, over identity, on an engine with a 3D transform.
  * A placement that fails creates no actor: no factory and no `onDestroy` run.
  * A plugin not built by `defineActor` is placed after its spawn.
  *

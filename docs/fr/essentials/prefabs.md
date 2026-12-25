@@ -251,6 +251,8 @@ Un placement (`placeActor`, `placePrefab`, `useChildren().add`, `spawn`, `acquir
 
 Un pool d'acteurs applique `set.at3d` quand il crée une instance et quand il la réutilise. À la réutilisation, l'échelle est le `scale` de l'emplacement, sinon 1.
 
+Un acteur sans prefab n'a pas besoin de `set.at3d` : un `at` de trois nombres le place en 3D, voir [Générer à un emplacement](/fr/essentials/actors#generer-a-un-emplacement). Un `definePrefab([])` est un prefab : donnez-lui `set.at3d`. Un jeu 2D sur un moteur 3D donne deux nombres.
+
 Sur un moteur physics2d, `set.at3d` lève [`CORE:SPAWN_POSE_3D_UNAVAILABLE`](/fr/api/errors#core-spawn-pose-3d-unavailable) et rien n'est créé.
 
 ## Surcharges de spawn

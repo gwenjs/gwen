@@ -21,6 +21,11 @@ function markerPrefab(): AnyPrefab {
   return marker;
 }
 
+/** True for the prefab of an actor defined with none. */
+export function isMarkerPrefab(prefab: AnyPrefab): boolean {
+  return prefab === marker;
+}
+
 function isPrefab(value: unknown): value is AnyPrefab {
   return typeof value === "object" && value !== null && "__prefabName__" in value;
 }

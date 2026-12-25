@@ -251,6 +251,8 @@ A place (`placeActor`, `placePrefab`, `useChildren().add`, `spawn`, `acquire`) s
 
 An actor pool applies `set.at3d` when it creates an instance and when it reuses one. On reuse, the scale is the `scale` of the place, else 1.
 
+An actor with no prefab needs no `set.at3d`: an `at` of three numbers places it in 3D, see [Spawn at a place](/essentials/actors#spawn-at-a-place). A `definePrefab([])` is a prefab: give it `set.at3d`. A 2D game on a 3D engine gives two numbers.
+
 On a physics2d engine, `set.at3d` throws [`CORE:SPAWN_POSE_3D_UNAVAILABLE`](/api/errors#core-spawn-pose-3d-unavailable) and nothing is created.
 
 ## Spawn Overrides
