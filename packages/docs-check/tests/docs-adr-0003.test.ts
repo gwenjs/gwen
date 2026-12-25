@@ -10,6 +10,7 @@ const SCRIPT_FILE = "scripts/wasm-profile-table.mjs";
 const SIZE_FILE = "wasm-size.json";
 const CRATE_BUILDS_FILE = "internals-docs/crate-builds.md";
 const CARGO_FILE = "Cargo.toml";
+const WORKFLOW_FILE = ".github/workflows/wasm-profile-matrix.yml";
 const APPLIES_LTO = /`crates\/gwen-core-wasm`[^\n]*\bapplies LTO\b/;
 const SIZE_JOB = "actions/runs/49489739781/job/152357057709";
 const SOURCE_LINK = "https://github.com/gwenjs/gwen/issues/93#issuecomment-7708078450";
@@ -24,6 +25,21 @@ const RULE_CONSTANTS = [
   "P2_BROTLI_MAX",
   "S1R_BENCH_MAX",
   "S1R_BROTLI_MAX",
+];
+/** A claim of the matrix section, and what the workflow line cited after it must hold. */
+const MATRIX_CITES: readonly (readonly [claim: string, needle: string])[] = [
+  ["workflow_dispatch", "workflow_dispatch:"],
+  ["permissions", "contents: read"],
+  ["timeout-minutes: 360", "timeout-minutes:"],
+  ["variant job", "variant: ["],
+  ["does not compile TypeScript", "does not compile TypeScript"],
+  ["for `light`", 'P3:S0 P3:S1"'],
+  ["`P3:S1R`", 'P3:S1R"'],
+  ["for r in 1 2 3", "for r in 1 2 3"],
+  ["cmp -s", "cmp -s"],
+  ["sha256", "sha256sum"],
+  ["--project prod", "--project prod"],
+  ["if: always()", "if: always()"],
 ];
 const AXES = ["P1", "P2", "P3", "S0", "S1", "S1R", "L0", "L1"];
 /** One table per variant: its data row count and one cell that must be copied unchanged. */
@@ -282,5 +298,55 @@ describe("ADR 0003 wasm build profile", () => {
     for (const file of [CRATE_BUILDS_FILE, CARGO_FILE]) {
       expect(read(file), `${file} still calls lto inert`).not.toMatch(/\binert\b/i);
     }
+  });
+
+  it("crate-builds.md says every matrix cell carries LTO and no L1 cell exists", () => {
+    const matrix = section(read(CRATE_BUILDS_FILE), "Profile matrix");
+    expect(matrix).toContain("Every cell carries LTO");
+    expect(matrix).toContain("There is no L1 cell");
+    expect(matrix).not.toContain("L1 step");
+    expect(matrix).not.toContain("builds L1");
+    expect(matrix.length).toBeLessThan(5000);
+  });
+
+  it("crate-builds.md cites matrix workflow lines that hold what it says", () => {
+    const matrix = section(read(CRATE_BUILDS_FILE), "Profile matrix");
+    const workflow = read(WORKFLOW_FILE).split("\n");
+    const cites = [...matrix.matchAll(/wasm-profile-matrix\.yml:(\d+)/g)];
+    expect(cites.length, "the section cites no workflow line").toBeGreaterThan(0);
+    let from = 0;
+    let pair: (typeof MATRIX_CITES)[number] | undefined;
+    for (const cite of cites) {
+      const before = matrix.slice(from, cite.index);
+      let last = -1;
+      for (const candidate of MATRIX_CITES) {
+        const at = before.lastIndexOf(candidate[0]);
+        if (at <= last) continue;
+        last = at;
+        pair = candidate;
+      }
+      expect(pair, `${cite[0]} follows no known claim`).toBeDefined();
+      const line = workflow[Number(cite[1]) - 1] ?? "";
+      expect(line, `${cite[0]} does not show "${pair?.[0]}"`).toContain(pair?.[1]);
+      from = cite.index + cite[0].length;
+    }
+  });
+
+  it("ADR 0003 note records the CI sizes of the LTO build", () => {
+    const adr = readAdr();
+    const heading = adr.split("\n").find((line) => /^## Note \d{4}-\d{2}-\d{2}\b/.test(line));
+    expect(heading, "the ADR has no dated note").toBeDefined();
+    const note = section(adr, heading?.slice("## ".length) ?? "");
+    for (const token of [
+      "51787008161",
+      "160104233911",
+      "36273 / 30613",
+      "406387 / 328986",
+      "517829 / 412032",
+      "623496 / 491335",
+    ]) {
+      expect(note, `the note does not hold ${token}`).toContain(token);
+    }
+    expect(note).not.toContain("job of the pull request");
   });
 });

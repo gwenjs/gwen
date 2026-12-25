@@ -53,3 +53,25 @@ describe("ADR 0006 soft body sites", () => {
     }
   });
 });
+
+describe("ADR 0006 levers table", () => {
+  it("ADR 0006 dates a lto correction under the levers table", () => {
+    const adr = read(ADR);
+    const lines = adr
+      .slice(adr.indexOf("## Levers tested"), adr.indexOf("## Consequences"))
+      .split("\n");
+    expect(lines, "the lto row of the table changed").toContain(
+      "| `lto`, `strip` | already tuned (`Cargo.toml:19`, `:21`) | nothing to gain |",
+    );
+    const lastRow = lines.reduce((found, line, at) => (line.startsWith("|") ? at : found), -1);
+    const corrections = lines
+      .slice(lastRow + 1)
+      .filter(
+        (line) =>
+          /\b\d{4}-\d{2}-\d{2}\b/.test(line) &&
+          line.includes("`lto`") &&
+          line.includes("](./0003-wasm-build-profile.md)"),
+      );
+    expect(corrections, "no dated lto correction under the table").toHaveLength(1);
+  });
+});
