@@ -68,8 +68,12 @@ fn each_mask_keeps_its_axes((set, get): (Set, Get)) -> Result<(), Physics3DError
     write(&mut engine, set, OTHER_SLOT, OTHER, 0)?;
     for (keep, expected) in CASES {
         write(&mut engine, set, SLOT, BEFORE, 0)?;
-        assert!(write(&mut engine, set, SLOT, GIVEN, keep)?);
-        assert_eq!(get(&engine, SLOT)?, expected, "keep = {keep}");
+        let answer = write(&mut engine, set, SLOT, GIVEN, keep)?;
+        assert_eq!(
+            (answer, get(&engine, SLOT)?),
+            (true, expected.to_vec()),
+            "keep = {keep}"
+        );
     }
     assert_eq!(get(&engine, OTHER_SLOT)?, OTHER);
     // Every axis kept writes nothing, and a slot with no body is still an error.
@@ -107,14 +111,10 @@ fn nan_only_on_a_free_axis() -> Result<(), Physics3DError> {
 
             write(&mut engine, set, SLOT, BEFORE, 0)?;
             write(&mut engine, set, SLOT, given, 7 & !bit)?;
-            let written = get(&engine, SLOT)?;
-            for (at, value) in written.into_iter().enumerate() {
-                if at == axis {
-                    assert!(value.is_nan(), "free axis {axis} holds {value}");
-                } else {
-                    assert_eq!(value.to_bits(), BEFORE[at].to_bits(), "kept axis {at}");
-                }
-            }
+            let written: Vec<u32> = get(&engine, SLOT)?.into_iter().map(f32::to_bits).collect();
+            let mut free = BEFORE;
+            free[axis] = f32::NAN;
+            assert_eq!(written, free.map(f32::to_bits), "free axis {axis}");
         }
     }
     Ok(())
