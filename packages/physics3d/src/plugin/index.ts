@@ -30,7 +30,7 @@ import {
   resolveOwner,
   steppedOwner,
 } from "./entity-owner";
-import { createPluginContext } from "./plugin-context";
+import { bodySeams, createPluginContext } from "./plugin-context";
 
 // ─── Sub-module imports ────────────────────────────────────────────────────────
 
@@ -366,6 +366,8 @@ function makeAdapter(
   }
 
   const staged = createStagedEventBuffer();
+
+  bodySeams.set(service, ctx);
 
   return {
     dim: "3d",

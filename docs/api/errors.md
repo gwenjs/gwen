@@ -648,6 +648,10 @@ Cause. `setKinematicPosition` targets a fixed or dynamic body (`packages/physics
 
 Cause. The slot already has a rigid body. Fix. Remove it before adding another.
 
+### PHYSICS3D:BODY_WITHOUT_COLLIDER {#physics3d-body-without-collider}
+
+Cause. Dev only, level warn, once per actor name and engine (`packages/physics3d/src/plugin/actor-body.ts#bodiesOf`). The factory of an actor ended with a body composable and no collider. The body is built and moves, but nothing can touch it. A production build logs nothing. Fix. Add a collider in the factory of the actor. Keep it as it is for a body that must touch nothing.
+
 ### PHYSICS3D:INVALID_BODY_KIND {#physics3d-invalid-body-kind}
 
 Cause. Body kind is not 0, 1, or 2. Fix. Use fixed, dynamic, or kinematic.

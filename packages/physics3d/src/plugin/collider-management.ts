@@ -13,7 +13,7 @@ import type { LayerSelector } from "@gwenjs/physics-core";
 import { resolveLayerBits } from "../config";
 import { encodeCompoundShapes } from "../helpers/compound";
 import { nextColliderIdFor } from "../composables/collider-id";
-import { addColliderWasm } from "./collider-wasm";
+import { addColliderWasm, type LateColliderOptions } from "./collider-wasm";
 import { resolveColliderMaterial } from "./physics3d-utils";
 import { guardOwned, ownedSlot, setBodyOwner } from "./entity-owner";
 import { nextColliderIdForEntity } from "./plugin-helpers";
@@ -65,7 +65,7 @@ export function shapeSpecToColliderOptions(
  * Record a collider in the TypeScript registry. Returns the function that undoes
  * exactly what this call added, for a Rust rejection.
  */
-function trackLocalCollider(
+export function trackLocalCollider(
   ctx: PluginContext,
   slot: number,
   options: Physics3DColliderOptions,
@@ -104,13 +104,13 @@ function trackLocalCollider(
 export function addColliderImpl(
   ctx: PluginContext,
   entityId: EntityId,
-  options: Physics3DColliderOptions,
+  options: LateColliderOptions,
 ): boolean {
   const slot = guardOwned(ctx, entityId, "addCollider");
   if (slot === undefined) return false;
 
   const colliderId = options.colliderId ?? nextColliderIdForEntity(ctx, slot);
-  const finalOptions: Physics3DColliderOptions = { ...options, colliderId };
+  const finalOptions: LateColliderOptions = { ...options, colliderId };
 
   // Always track in the local collider registry for inspection
   const undo = trackLocalCollider(ctx, slot, finalOptions, colliderId);

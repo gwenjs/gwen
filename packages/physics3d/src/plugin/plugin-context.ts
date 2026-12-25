@@ -79,6 +79,9 @@ export interface PluginContext {
   /** The same, one step older: the owners the removed colliders of the last step's events had. */
   removedOwners: Map<number, EntityId>;
 
+  /** Actors in their factory with a declared body: a service call builds it. */
+  pending: Map<EntityId, { build(): void }>;
+
   // ── Collider registry ──────────────────────────────────────────────────────
   localColliders: Map<number, Physics3DColliderOptions[]>;
   /** Loads in flight. `dispose()` settles each one through `reject`. */
@@ -154,6 +157,9 @@ export interface PluginContext {
   readonly MAX_COMPOSABLE_OVERLAP_RESULTS: number;
 }
 
+/** By service: the context its actor body encoder writes to. The plugin sets it. @internal */
+export const bodySeams = new WeakMap<object, PluginContext>();
+
 /**
  * Create a fresh {@link PluginContext} with the given normalised config.
  */
@@ -196,6 +202,8 @@ export function createPluginContext(
     ownerChangedSinceStep: new Set(),
     steppedOwners: new Map(),
     removedOwners: new Map(),
+
+    pending: new Map(),
 
     localColliders: new Map(),
     _pendingBvhLoads: new Map(),
