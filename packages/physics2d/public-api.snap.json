@@ -21,6 +21,7 @@
       "useDynamicBody",
       "useKinematicBody",
       "usePhysics2D",
+      "useRaycast",
       "useRigidBody",
       "useSphereCollider",
       "useStaticBody"
@@ -54,13 +55,16 @@
       "PhysicsKinematicSyncSystemOptions",
       "PlatformerGroundedSystemOptions",
       "QualityPreset",
+      "RaycastHandle",
+      "RaycastOpts",
       "RaycastResult",
       "SensorState",
       "SphereColliderHandle",
       "SphereColliderOptions",
       "StaticBodyHandle",
       "StaticBodyOptions",
-      "TilemapPhysicsChunkMap"
+      "TilemapPhysicsChunkMap",
+      "UseRaycastHandle"
     ]
   },
   "./module": {

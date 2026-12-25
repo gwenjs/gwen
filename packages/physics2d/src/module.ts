@@ -50,5 +50,6 @@ export default definePhysicsModule<Physics2DConfig>({
     { name: "onSensorEnter", from: "@gwenjs/physics2d" },
     { name: "onSensorExit", from: "@gwenjs/physics2d" },
     { name: "useKinematicBody", from: "@gwenjs/physics2d" },
+    { name: "useRaycast", from: "@gwenjs/physics2d" },
   ],
 });

@@ -714,6 +714,38 @@ export function lineOfSight(x: number, y: number): boolean {
 - With `out`, the call fills and returns that object, `normal` and `point` included, and makes no new one.
 - A bad origin, direction or `maxDist` throws [`PHYSICS2D:INVALID_QUERY`](/api/errors#physics2d-invalid-query). An unknown layer name throws [`PHYSICS2D:UNKNOWN_LAYER`](/api/errors#physics2d-unknown-layer).
 
+### useRaycast(options) {#use-raycast}
+
+A ray cast after each physics step, so `onUpdate` reads the answer of its own frame. It takes the options of `castRay`, with `origin` as a function that defaults to the world origin.
+
+```ts check
+import { onUpdate } from "@gwenjs/core/system";
+import type { EntityId } from "@gwenjs/core";
+import { useRaycast } from "@gwenjs/physics2d";
+
+export function watchGround(self: EntityId, at: { x: number; y: number }): void {
+  const ground = useRaycast({
+    origin: () => at,
+    direction: { x: 0, y: 1 },
+    maxDist: 20,
+    groups: ["ground"],
+    ignore: self,
+  });
+  onUpdate(() => {
+    if (ground.hit) console.log(ground.entity, ground.distance, ground.normal.y);
+  });
+}
+```
+
+**Returns:** a read-only handle with the fields of the answer above, and `dispose()`.
+
+- `groups`, `maxDist` and `solid` are read at the call: an unknown layer name throws there. `origin`, `direction` and `ignore` are read at each cast.
+- A sensor is hit like any collider. Leave sensors out with `groups`.
+- A frame with no step (`dt` 0, a held simulation) casts nothing and keeps the last answer.
+- The `normal` and `point` vectors are reused: they are the same objects at each step. Copy a value you keep.
+- The ray stops when its scope ends (actor, system, plugin), at `dispose()` or when the engine stops. The handle then reads a miss. Inside `engine.run()` there is no scope: call `dispose()`. A released pooled actor reads a miss until its next life casts.
+- A cast that fails during a frame is reported on `engine:error`, and the handle reads a miss. A bad origin or direction gives [`PHYSICS2D:INVALID_QUERY`](/api/errors#physics2d-invalid-query).
+
 ### findPath(from, to, opts?) {#find-path}
 
 **Signature:**

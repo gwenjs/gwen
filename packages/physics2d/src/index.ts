@@ -23,6 +23,7 @@ export {
   defineLayers,
   useKinematicBody,
   castRay,
+  useRaycast,
 } from "./composables/index";
 export type {
   BoxColliderOptions,
@@ -41,7 +42,10 @@ export type {
   CapsuleColliderHandle,
   Physics2DLayerDefinition,
   CastRayOpts,
+  RaycastOpts,
   RaycastResult,
+  RaycastHandle,
+  UseRaycastHandle,
 } from "./types/index";
 
 // ─── Re-export systems & helper utilities ───────────────────────────────────
