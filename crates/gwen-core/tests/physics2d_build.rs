@@ -1125,8 +1125,8 @@ fn ball_rolls_down_slope() -> Outcome {
         let back: Points = wedge.iter().rev().copied().collect();
         for points in [&wedge[..], &back[..]] {
             let mut rig = Rig::new(-9.81)?;
-            let (ground, ball) = (rig.slot()?, rig.slot()?);
-            // The ball of radius 0.5 touches the slope at |x| = 6.
+            let (ground, ball, held) = (rig.slot()?, rig.slot()?, rig.slot()?);
+            // The ball of radius 0.5 touches the slope at |x| = 6; a box with friction is above.
             let out = 0.51 / 5.0_f32.sqrt();
             let records = [
                 with(still(ground), POLYGON, 0.0, 0.0, &[]),
@@ -1136,6 +1136,13 @@ fn ball_rolls_down_slope() -> Outcome {
                     0.5,
                     0.0,
                     &[],
+                ),
+                with(
+                    posed(body(held), side * 8.0, 4.5),
+                    0,
+                    0.25,
+                    0.25,
+                    &[(COLLIDER_FRICTION, 1.0)],
                 ),
             ];
             assert_eq!(shaped(&mut rig, &records, &[points]), Ok(()));
@@ -1149,6 +1156,10 @@ fn ball_rolls_down_slope() -> Outcome {
                 true,
                 "side {side}: rotation {rotation}"
             );
+            let [x, y, ..] = rig.state(held)?.ok_or("no box")?;
+            let gap = (2.0 * y - side * x) / 5.0_f32.sqrt();
+            assert_eq!(side * x > 7.0, true, "side {side}: box at {x}");
+            assert_eq!(near(&[gap], &[0.25], 0.05), true, "side {side}: box {gap}");
         }
     }
     Ok(())
