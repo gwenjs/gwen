@@ -2,7 +2,7 @@
  * @file castShape() — the 2D shape cast.
  */
 import type { CastShapeOpts, Physics2DAPI, RaycastResult } from "../types/index";
-import { cast, DEFAULT_METRES, emptyResult, seamOf } from "./cast-ray";
+import { cast, emptyResult, seamOf } from "./cast-ray";
 
 /** The `kind` codes of `physics_set_collider_shape`. */
 const BOX = 0;
@@ -40,7 +40,6 @@ export function castShape(
 ): RaycastResult {
   const seam = seamOf(physics);
   const { origin, direction, ignore } = options;
-  const maxDist = options.maxDist ?? DEFAULT_METRES * seam.cfg.pixelsPerMeter;
   const groups = seam.maskOf(options.groups, "groups");
   shapeArgs[3] = options.angle ?? 0;
   // Keep `options.shape` in each branch: through one variable, V8 reads `w` with the layouts of
@@ -59,5 +58,5 @@ export function castShape(
     // As `useCapsuleCollider`: `height` is the total one, and a low capsule is a ball.
     shapeArgs[2] = Math.max(0, options.shape.height / 2 - options.shape.radius);
   }
-  return cast(seam, origin, direction, maxDist, groups, ignore, true, out, shapeArgs);
+  return cast(seam, origin, direction, options, groups, ignore, true, out, shapeArgs);
 }

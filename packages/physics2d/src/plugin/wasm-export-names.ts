@@ -61,5 +61,6 @@ export const PHYSICS2D_WASM_EXPORTS = [
 export const PHYSICS2D_CAST_EXPORTS = [
   "physics_cast_ray",
   "physics_cast_shape",
+  "physics_get_query_buffer_ptr",
   "physics_overlap_shape",
 ] as const satisfies readonly (keyof Physics2DWasmBridge)[];

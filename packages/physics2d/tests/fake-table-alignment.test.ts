@@ -207,6 +207,7 @@ describe("fake table lock (physics2d)", () => {
     expect(castExportNames()).toEqual([
       "physics_cast_ray",
       "physics_cast_shape",
+      "physics_get_query_buffer_ptr",
       "physics_overlap_shape",
     ]);
     const inEveryGame = new Set<string>(PHYSICS2D_WASM_EXPORTS);
@@ -241,7 +242,7 @@ describe("fake table lock (physics2d)", () => {
     expect([...own.keys()].sort()).toEqual(
       [...PHYSICS2D_WASM_EXPORTS, ...castExportNames(), "physics_is_body_sleeping"].sort(),
     );
-    expect(own.size).toBe(51);
+    expect(own.size).toBe(52);
     const lock = lockDtsParamCounts();
     expect(countMismatches(own, lock)).toEqual([]);
     // The comparison bites: one changed count in the lock data is reported.

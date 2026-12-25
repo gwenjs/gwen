@@ -419,7 +419,13 @@ fn ray(
     dir: (f32, f32),
     max: f32,
 ) -> Result<Vec<u32>, Physics2DError> {
-    words(engine.physics_cast_ray(from.0, from.1, dir.0, dir.1, max, EVERY, NOBODY, true))
+    words(cast_ray(
+        engine,
+        [from.0, from.1, dir.0, dir.1, max],
+        EVERY,
+        NOBODY,
+        true,
+    ))
 }
 
 fn distance(hit: &[u32]) -> f32 {
@@ -520,7 +526,13 @@ fn cast_filters() -> Result<(), Physics2DError> {
         (EVERY, 9, Some(1)),
     ];
     for (groups, ignore, slot) in cases {
-        let answer = engine.physics_cast_ray(0.0, 0.0, 1.0, 0.0, 20.0, groups, ignore, true);
+        let answer = cast_ray(
+            &mut engine,
+            [0.0, 0.0, 1.0, 0.0, 20.0],
+            groups,
+            ignore,
+            true,
+        );
         let hit = words(answer)?.first().copied();
         assert_eq!(hit, slot, "groups {groups}, ignore {ignore}");
     }
@@ -559,7 +571,7 @@ fn inside_follows_solid() -> Result<(), Physics2DError> {
             let hit = ray(&mut engine, (x, y), EAST, max)?;
             check(&hit, slot, u32::MAX, [0.0, 0.0, 0.0, x, y], "solid");
         }
-        let answer = engine.physics_cast_ray(x, y, 1.0, 0.0, 5.0, EVERY, NOBODY, false);
+        let answer = cast_ray(&mut engine, [x, y, 1.0, 0.0, 5.0], EVERY, NOBODY, false);
         let far = [out, 1.0, 0.0, x + out, y];
         check(&words(answer)?, slot, u32::MAX, far, "hollow");
     }
@@ -571,7 +583,13 @@ fn inside_follows_solid() -> Result<(), Physics2DError> {
     }
 
     // From outside, a hollow ray keeps the normal of the side it enters.
-    let answer = engine.physics_cast_ray(-5.0, 0.0, 1.0, 0.0, 9.0, EVERY, NOBODY, false);
+    let answer = cast_ray(
+        &mut engine,
+        [-5.0, 0.0, 1.0, 0.0, 9.0],
+        EVERY,
+        NOBODY,
+        false,
+    );
     let entry = [4.0, -1.0, 0.0, -1.0, 0.0];
     check(&words(answer)?, 1, u32::MAX, entry, "entry");
 
@@ -592,8 +610,12 @@ fn inside_follows_solid() -> Result<(), Physics2DError> {
         "near side",
     );
     let point = (f32::from_bits(first[5]), f32::from_bits(first[6]));
-    let answer = engine.physics_cast_ray(
-        point.0, point.1, slope.0, slope.1, 5.0, EVERY, NOBODY, false,
+    let answer = cast_ray(
+        &mut engine,
+        [point.0, point.1, slope.0, slope.1, 5.0],
+        EVERY,
+        NOBODY,
+        false,
     );
     let far = [1.2433, 0.873_304, -0.487_182, 5.6026, -0.3362];
     check(&words(answer)?, 4, u32::MAX, far, "far side");
@@ -648,7 +670,7 @@ fn refused(answer: Result<*const u32, Physics2DError>) -> &'static str {
 #[test]
 fn refusals() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    let answer = engine.physics_cast_ray(0.0, 0.0, 1.0, 0.0, 1.0, EVERY, NOBODY, true);
+    let answer = cast_ray(&mut engine, [0.0, 0.0, 1.0, 0.0, 1.0], EVERY, NOBODY, true);
     assert_eq!(refused(answer), "PHYSICS2D:NOT_INITIALIZED");
     init(&mut engine)?;
 
@@ -668,11 +690,11 @@ fn refusals() -> Result<(), Physics2DError> {
         ([0.0, 0.0, 1.0, 0.0, inf], "max_dist"),
     ];
     for ([x, y, dx, dy, max], want) in rays {
-        let answer = engine.physics_cast_ray(x, y, dx, dy, max, EVERY, NOBODY, true);
+        let answer = cast_ray(&mut engine, [x, y, dx, dy, max], EVERY, NOBODY, true);
         assert_eq!(refused(answer), want, "{x} {y} {dx} {dy} {max}");
     }
 
-    let zero = engine.physics_cast_ray(0.0, 0.0, 0.0, 0.0, 1.0, EVERY, NOBODY, true);
+    let zero = cast_ray(&mut engine, [0.0, 0.0, 0.0, 0.0, 1.0], EVERY, NOBODY, true);
     assert_eq!(
         zero.err().map(|error| (error.code(), error.to_string())),
         Some((
@@ -731,9 +753,8 @@ fn buffer_is_fixed() -> Result<(), Physics2DError> {
     block(&mut second, 2, (5.0, 0.0), (0.5, 0.5))?;
     first.physics_step(0.1)?;
     second.physics_step(0.1)?;
-    let cast = |engine: &mut Engine| {
-        engine.physics_cast_ray(0.0, 0.0, 1.0, 0.0, 10.0, EVERY, NOBODY, true)
-    };
+    let cast =
+        |engine: &mut Engine| cast_ray(engine, [0.0, 0.0, 1.0, 0.0, 10.0], EVERY, NOBODY, true);
 
     let one = cast(&mut first)?;
     let other = cast(&mut second)?;
@@ -772,9 +793,8 @@ fn sweep(
     max: f32,
 ) -> Result<Vec<u32>, Physics2DError> {
     let (kind, a, b) = shape;
-    words(engine.physics_cast_shape(
-        kind, a, b, at.0, at.1, at.2, dir.0, dir.1, max, EVERY, NOBODY,
-    ))
+    let numbers = [a, b, at.0, at.1, at.2, dir.0, dir.1, max];
+    words(cast_shape(engine, kind, numbers, EVERY, NOBODY))
 }
 
 /// The slots of an overlap answer, sorted: word 0 is their number, at most 16.
@@ -793,7 +813,8 @@ fn listed(answer: Result<*const u32, Physics2DError>) -> Result<Vec<u32>, Physic
 /// The slots `shape` at `at` overlaps, among every collider.
 fn overlap(engine: &mut Engine, shape: Sized3, at: Start) -> Result<Vec<u32>, Physics2DError> {
     let (kind, a, b) = shape;
-    listed(engine.physics_overlap_shape(kind, a, b, at.0, at.1, at.2, EVERY, NOBODY))
+    let numbers = [a, b, at.0, at.1, at.2];
+    listed(overlap_shape(engine, kind, numbers, EVERY, NOBODY))
 }
 
 /// The point of `shape`, turned by `angle`, that is the farthest along the unit vector `to`.
@@ -921,8 +942,12 @@ fn shape_cast_filters() -> Result<(), Physics2DError> {
         (EVERY, 9, Some(1)),
     ];
     for (groups, ignore, slot) in cases {
-        let answer = engine.physics_cast_shape(
-            BALL, 0.25, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 20.0, groups, ignore,
+        let answer = cast_shape(
+            &mut engine,
+            BALL,
+            [0.25, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 20.0],
+            groups,
+            ignore,
         );
         let hit = words(answer)?.first().copied();
         assert_eq!(hit, slot, "groups {groups}, ignore {ignore}");
@@ -1027,13 +1052,13 @@ fn shape_queries_refuse_bad_values() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
     let cast = |engine: &mut Engine, shape: Sized3, at: Start, dir: (f32, f32), max: f32| {
         let (kind, a, b) = shape;
-        why(engine.physics_cast_shape(
-            kind, a, b, at.0, at.1, at.2, dir.0, dir.1, max, EVERY, NOBODY,
-        ))
+        let numbers = [a, b, at.0, at.1, at.2, dir.0, dir.1, max];
+        why(cast_shape(engine, kind, numbers, EVERY, NOBODY))
     };
     let list = |engine: &mut Engine, shape: Sized3, at: Start| {
         let (kind, a, b) = shape;
-        why(engine.physics_overlap_shape(kind, a, b, at.0, at.1, at.2, EVERY, NOBODY))
+        let numbers = [a, b, at.0, at.1, at.2];
+        why(overlap_shape(engine, kind, numbers, EVERY, NOBODY))
     };
     let (unit, zero) = ((BOX, 1.0, 1.0), (0.0, 0.0, 0.0));
     let missing = "PHYSICS2D:NOT_INITIALIZED";
@@ -1189,7 +1214,7 @@ fn overlap_filters() -> Result<(), Physics2DError> {
         (EVERY, 9, vec![1, 2]),
     ];
     for (groups, ignore, slots) in cases {
-        let answer = engine.physics_overlap_shape(BOX, 3.0, 1.0, 4.0, 0.0, 0.0, groups, ignore);
+        let answer = overlap_shape(&mut engine, BOX, [3.0, 1.0, 4.0, 0.0, 0.0], groups, ignore);
         assert_eq!(listed(answer)?, slots, "groups {groups}, ignore {ignore}");
     }
 
@@ -1213,8 +1238,12 @@ fn shape_queries_share_one_buffer() -> Result<(), Physics2DError> {
     first.physics_step(0.1)?;
     second.physics_step(0.1)?;
     let cast = |engine: &mut Engine| {
-        engine.physics_cast_shape(
-            BALL, 0.25, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 10.0, EVERY, NOBODY,
+        cast_shape(
+            engine,
+            BALL,
+            [0.25, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 10.0],
+            EVERY,
+            NOBODY,
         )
     };
 
@@ -1225,9 +1254,9 @@ fn shape_queries_share_one_buffer() -> Result<(), Physics2DError> {
     assert_eq!(kept, Some(1), "the other engine wrote elsewhere");
 
     // Read through the newest pointer: each call wrote the buffer, so Miri retires the others.
-    let ray = first.physics_cast_ray(0.0, 0.0, 1.0, 0.0, 10.0, EVERY, NOBODY, true)?;
+    let ray = cast_ray(&mut first, [0.0, 0.0, 1.0, 0.0, 10.0], EVERY, NOBODY, true)?;
     assert_eq!(ray, one, "the ray and the cast");
-    let list = first.physics_overlap_shape(BALL, 1.0, 0.0, 3.0, 0.0, 0.0, EVERY, NOBODY)?;
+    let list = overlap_shape(&mut first, BALL, [1.0, 0.0, 3.0, 0.0, 0.0], EVERY, NOBODY)?;
     assert_eq!(list, one, "the overlap and the cast");
     assert_eq!(listed(Ok(list))?, [1]);
     Ok(())

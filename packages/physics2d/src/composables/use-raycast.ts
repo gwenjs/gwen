@@ -6,7 +6,7 @@ import type { Vec2 } from "@gwenjs/math";
 import { usePhysics2D } from "../composables";
 import type { RaycastOpts, UseRaycastHandle } from "../types/index";
 import { afterEachStep } from "./after-step";
-import { cast, DEFAULT_METRES, emptyResult, miss, seamOf } from "./cast-ray";
+import { cast, emptyResult, miss, seamOf } from "./cast-ray";
 
 const WORLD_ORIGIN: Vec2 = /* @__PURE__ */ Object.freeze({ x: 0, y: 0 });
 
@@ -42,7 +42,7 @@ export function useRaycast(options: RaycastOpts): UseRaycastHandle {
   const physics = usePhysics2D();
   const seam = seamOf(physics);
   const groups = seam.maskOf(options.groups, "groups");
-  const maxDist = options.maxDist ?? DEFAULT_METRES * seam.cfg.pixelsPerMeter;
+  const reach = { maxDist: options.maxDist };
   const { solid = true } = options;
   const answer = emptyResult();
   let resets = 0;
@@ -55,7 +55,7 @@ export function useRaycast(options: RaycastOpts): UseRaycastHandle {
         const from = options.origin === undefined ? WORLD_ORIGIN : options.origin();
         // `origin` may dispose this ray: nothing is written then.
         if (resets !== before) return;
-        cast(seam, from, options.direction, maxDist, groups, options.ignore, solid, answer);
+        cast(seam, from, options.direction, reach, groups, options.ignore, solid, answer);
       } catch (error) {
         miss(answer);
         report(engine, error);
