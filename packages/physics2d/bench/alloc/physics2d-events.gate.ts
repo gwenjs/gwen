@@ -4,7 +4,6 @@ import { measureAllocations } from "@gwenjs/core/testing";
 import { readCollisionEvents } from "@gwenjs/physics-core";
 
 import { PHYSICS2D_WASM_EVENT_STRIDE, type InternalCollisionEvent } from "../../src/types/index";
-import type { Body } from "../../tests/support/body-record";
 import { disposeWorlds, openWorld } from "../../tests/support/build-world";
 
 const EVENTS = 1024;
@@ -21,17 +20,25 @@ afterAll(disposeWorlds);
 
 test("reading 1,024 events with normals allocates nothing", async () => {
   const world = await openWorld(0, { maxEntities: 2 * EVENTS });
-  const bodies: Body[] = [];
+  const physics = world.engine.inject("physics2d");
+  // Colliders with and without an id, as in a game: the reader adds and drops those fields.
+  const ball = (kind: "fixed" | "dynamic", x: number, y: number, colliderId?: number) => {
+    const id = world.engine.createEntity();
+    physics.addRigidBody(id, kind, x, y);
+    physics.addBallCollider(id, 1, colliderId === undefined ? {} : { colliderId });
+  };
   for (let pair = 0; pair < EVENTS; pair += 1) {
     const x = (pair % 32) * 10;
     const y = Math.floor(pair / 32) * 10;
-    // Two balls offset on both axes: an oblique normal.
-    const at = [x + 0.3 + (pair % 7) * 0.1, y + 0.5 + (pair % 5) * 0.1] as const;
-    const colliders = [{ kind: 1, a: 1 }];
-    bodies.push({ slot: world.slot(), kind: 0, pose: [x, y], colliders });
-    bodies.push({ slot: world.slot(), kind: 1, pose: at, colliders });
+    ball("fixed", x, y, pair % 3 === 0 ? undefined : 1);
+    // Offset on both axes: an oblique normal.
+    ball(
+      "dynamic",
+      x + 0.3 + (pair % 7) * 0.1,
+      y + 0.5 + (pair % 5) * 0.1,
+      pair % 2 ? undefined : 2,
+    );
   }
-  world.build(bodies);
   await world.advance(1);
   expect(world.wasm.physics_get_collision_event_count()).toBe(EVENTS);
 
