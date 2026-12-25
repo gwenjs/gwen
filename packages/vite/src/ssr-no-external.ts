@@ -56,14 +56,33 @@ function peersOnCore(dir: string): boolean {
   }
 }
 
+/** True when `error` says the path is gone: removed, or one of its folders became a file. */
+function isGone(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("code" in error)) return false;
+  return error.code === "ENOENT" || error.code === "ENOTDIR";
+}
+
+/**
+ * The result of `read`, or `gone` when its path went away after the listing that named it: a linked
+ * package can change while it is read. Every other error goes up.
+ */
+function unlessGone<T>(read: () => T, gone: T): T {
+  try {
+    return read();
+  } catch (error) {
+    if (isGone(error)) return gone;
+    throw error;
+  }
+}
+
 /** True when a `.js` or `.mjs` file under `dir` (nested `node_modules` skipped) names an engine entry. */
 function importsEngineEntry(dir: string): boolean {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+  for (const entry of unlessGone(() => readdirSync(dir, { withFileTypes: true }), [])) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
       if (entry.name !== "node_modules" && importsEngineEntry(path)) return true;
     } else if (entry.isFile() && (entry.name.endsWith(".js") || entry.name.endsWith(".mjs"))) {
-      if (namesEngineEntry(readFileSync(path, "utf8"))) return true;
+      if (namesEngineEntry(unlessGone(() => readFileSync(path, "utf8"), ""))) return true;
     }
   }
   return false;
@@ -97,7 +116,7 @@ export function enginePluginPackages(root: string): string[] {
       if (isEnginePlugin(dir)) found.push(name);
       continue;
     }
-    for (const inner of readdirSync(dir)) {
+    for (const inner of unlessGone(() => readdirSync(dir), [])) {
       const scoped = `${name}/${inner}`;
       if (scoped === CORE) continue;
       if (isDirectory(join(dir, inner)) && isEnginePlugin(join(dir, inner))) found.push(scoped);
