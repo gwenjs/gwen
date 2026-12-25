@@ -310,4 +310,18 @@ describe("physics3d errors table", () => {
       expect(section, page).toContain("CORE:WASM_EXPORT_MISSING");
     }
   });
+
+  it("INVALID_COLLIDER says all", () => {
+    const entry = entries(path.join(repo, TABLE)).find((row) => row.name === "INVALID_COLLIDER");
+    const words = {
+      en: ["friction", "restitution", "unknown shape"],
+      fr: ["friction", "restitution", "forme inconnue"],
+    };
+    const causes = Object.entries(words).map(([lang, expected]) => {
+      const text = entry?.[lang];
+      const cause = isRecord(text) && typeof text.cause === "string" ? text.cause : "";
+      return expected.filter((word) => cause.includes(word));
+    });
+    expect(causes).toEqual(Object.values(words));
+  });
 });
