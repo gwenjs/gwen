@@ -4,11 +4,15 @@ import { useEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
 import { entityGeneration, entityIndex, type EntityId } from "@gwenjs/schema";
 import type { MaterialValues } from "./materials.js";
+import { touchTables, type Touch } from "./touches.js";
 
 export type ColliderMaterial = Partial<Pick<MaterialValues, "friction" | "restitution">>;
 export type ColliderSurface = ColliderMaterial & { readonly isSensor?: boolean };
 
-/** After `remove()`, or once the actor is gone, a change does nothing and `enabled` is `false`. */
+/**
+ * After `remove()`, or once the actor is gone, a change does nothing, `enabled` is `false`,
+ * `touching` is 0 and no listener runs. A released actor hears nothing until its next life.
+ */
 export interface BodyCollider {
   /** The id that collision and sensor events report: the index of the collider in the actor. */
   readonly colliderId: number;
@@ -16,6 +20,12 @@ export interface BodyCollider {
   enabled: boolean;
   setMaterial(material: ColliderMaterial): void;
   remove(): void;
+  /** How many others touch it now, after the last step. All the tilemap chunks count as one. */
+  readonly touching: number;
+  /** `fn` runs when `other`, never a tilemap chunk, starts to touch this collider. */
+  onEnter(fn: (other: EntityId) => void): void;
+  /** `fn` runs when `other` touches it no more. */
+  onExit(fn: (other: EntityId) => void): void;
 }
 
 /** The world calls of one dimension, for one engine. An `id` is the index in the actor. */
@@ -97,6 +107,7 @@ export function createActorBodies<B, C extends ColliderSurface>(
     if (known !== undefined) return known;
     const engine = useEngine("createActorBodies");
     const bridge = engine.tryInject("wasm:bridge");
+    const touches = touchTables().get(engine);
     const dormant = (): boolean =>
       (factoryEnded || !encoder.keeps) &&
       bridge?.isEntityDormant(entityIndex(entityId), entityGeneration(entityId)) === true;
@@ -125,7 +136,7 @@ export function createActorBodies<B, C extends ColliderSurface>(
     const colliders: (C | undefined)[] = [];
     const disabled = new Set<number>();
     const liveOf = (id: number): C | undefined => (gone ? undefined : colliders[id]);
-    const handleOf = (id: number, isSensor: boolean): BodyCollider => ({
+    const handleOf = (id: number, isSensor: boolean, touch: Touch): BodyCollider => ({
       colliderId: id,
       isSensor,
       get enabled() {
@@ -149,6 +160,11 @@ export function createActorBodies<B, C extends ColliderSurface>(
         if (inWorld()) encoder.remove(entityId, id);
         colliders[id] = undefined;
       },
+      get touching() {
+        return touch.live() ? touch.bodies + (touch.chunks && 1) : 0;
+      },
+      onEnter: (fn) => void touch.enter.push(fn),
+      onExit: (fn) => void touch.exit.push(fn),
     });
     const record: ActorBody<B, C> = {
       declare(declared, composable) {
@@ -161,7 +177,8 @@ export function createActorBodies<B, C extends ColliderSurface>(
         if (inWorld()) encoder.add(entityId, id, collider, body);
         while (colliders.length < id) colliders.push(undefined);
         colliders.push(collider);
-        return handleOf(id, collider.isSensor === true);
+        const touch = touches.open(entityId, id, () => !released && liveOf(id) !== undefined);
+        return handleOf(id, collider.isSensor === true, touch);
       },
       get active() {
         return !bodyOff && alive();
@@ -223,6 +240,7 @@ export function createActorBodies<B, C extends ColliderSurface>(
       gone = true;
       stopWake?.();
       records.delete(entityId);
+      touches.forget(entityId);
       drop();
     });
     return record;

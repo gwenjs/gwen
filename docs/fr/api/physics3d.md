@@ -319,6 +319,9 @@ declare function useConvexCollider(options: {
   enabled: boolean
   setMaterial(material: { friction?: number; restitution?: number }): void
   remove(): void
+  readonly touching: number
+  onEnter(fn: (other: bigint) => void): void
+  onExit(fn: (other: bigint) => void): void
 }
 ```
 
@@ -328,6 +331,23 @@ Ajoute un collider d'enveloppe convexe à partir d'un nuage de sommets (`useConv
 import { useConvexCollider } from '@gwenjs/physics3d'
 
 useConvexCollider({ vertices: new Float32Array(12) })
+```
+
+#### Zones de déclenchement {#trigger-zones}
+
+Chaque poignée de collider d'un acteur, capteur ou solide, dit qui le touche. `touching` est le nombre d'autres qui le touchent après le dernier pas. `onEnter(fn)` exécute `fn(other)` quand l'entité `other` commence à le toucher, `onExit(fn)` quand elle ne le touche plus, même si elle meurt. Une entité avec plusieurs colliders compte une fois. Les fonctions s'exécutent après `physics:collision` et `onContact`, et restent d'une vie à l'autre d'un acteur en pool. Après `remove()`, un retour au pool ou un despawn, `touching` vaut 0 et elles ne s'exécutent pas. Une exception dans l'une d'elles fait comme une exception dans `onContact`. `useCompoundCollider` retourne aussi `colliders` : la poignée de chaque forme, dans l'ordre de `colliderIds`.
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider } from "@gwenjs/physics3d";
+
+export const PlateActor = defineActor(definePrefab([]), () => {
+  const plate = useBoxCollider({ w: 2, h: 0.5, d: 2, sensor: true });
+  let pressed = false;
+  plate.onEnter(() => (pressed = true));
+  plate.onExit(() => (pressed = plate.touching > 0));
+  return { pressed: () => pressed };
+});
 ```
 
 ### Événements

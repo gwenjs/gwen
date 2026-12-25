@@ -157,6 +157,11 @@ export function useHeightfieldCollider(
       base.enabled = enabled;
     },
     setMaterial: (next) => base.setMaterial(next),
+    get touching() {
+      return base.touching;
+    },
+    onEnter: base.onEnter,
+    onExit: base.onExit,
     remove() {
       closed = true;
       base.remove();

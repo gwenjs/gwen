@@ -319,6 +319,9 @@ declare function useConvexCollider(options: {
   enabled: boolean
   setMaterial(material: { friction?: number; restitution?: number }): void
   remove(): void
+  readonly touching: number
+  onEnter(fn: (other: bigint) => void): void
+  onExit(fn: (other: bigint) => void): void
 }
 ```
 
@@ -328,6 +331,23 @@ Adds a convex hull collider from a vertex cloud (`useConvexCollider` in `package
 import { useConvexCollider } from '@gwenjs/physics3d'
 
 useConvexCollider({ vertices: new Float32Array(12) })
+```
+
+#### Trigger zones {#trigger-zones}
+
+Every collider handle of an actor, sensor or solid, says who touches it. `touching` is how many others touch it after the last step. `onEnter(fn)` runs `fn(other)` when the entity `other` starts to touch it, `onExit(fn)` when it touches it no more, also when it dies. An entity with several colliders counts once. The functions run after `physics:collision` and `onContact`, and stay for every life of a pooled actor. After `remove()`, a release or a despawn, `touching` is 0 and they do not run. A throw in one does what a throw in `onContact` does. `useCompoundCollider` also returns `colliders`: the handle of each shape, in the order of `colliderIds`.
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider } from "@gwenjs/physics3d";
+
+export const PlateActor = defineActor(definePrefab([]), () => {
+  const plate = useBoxCollider({ w: 2, h: 0.5, d: 2, sensor: true });
+  let pressed = false;
+  plate.onEnter(() => (pressed = true));
+  plate.onExit(() => (pressed = plate.touching > 0));
+  return { pressed: () => pressed };
+});
 ```
 
 ### Events
