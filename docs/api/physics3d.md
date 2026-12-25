@@ -497,6 +497,10 @@ const hit = physics.castRay(
 const isGrounded = hit !== null
 ```
 
+The direction of a cast (`castRay`, `castShape`, `useRaycast`, `useShapeCast`) can have any length but zero: only its direction counts. `distance` and `maxDist` are in metres.
+
+For a shape cast, `witnessA` is on the collider that was hit, in world space: the same as `point`. `witnessB` is on the moving shape, in its local space (before its rotation and position).
+
 `castRay`, `castShape`, `overlapShape`, `useRaycast`, `useShapeCast` and `useOverlap` also take two filters:
 
 - `groups`: the layers the query sees, as a mask, a name of `Physics3DConfig.layers` or a list. A collider is seen when one of its own layers is in it. `[]` is every layer, `0` none.

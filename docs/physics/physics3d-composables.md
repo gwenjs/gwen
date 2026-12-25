@@ -283,6 +283,8 @@ Query the physics world through `usePhysics3D()`. Each call answers now, so call
 `useRaycast`, `useShapeCast` and `useOverlap` return a handle that the physics step fills after each step with the answer of `castRay`, `castShape` and `overlapShape`. See [Per-step slots](#per-step-slots). In local-simulation mode the handle stays empty.
 :::
 
+The direction of a cast (`castRay`, `castShape`, `useRaycast`, `useShapeCast`) can have any length but zero: only its direction counts. `distance` and `maxDist` are in metres.
+
 ### Raycasts
 
 Cast rays for hit detection (ground checks, line-of-sight, etc.):
@@ -327,6 +329,8 @@ onUpdate(() => {
   }
 })
 ```
+
+`castShape` returns the first `ShapeHit` or `null`. `witnessA` is on the collider that was hit, in world space: the same as `point`. `witnessB` is on the moving shape, in its local space (before its rotation and position).
 
 ### Overlaps
 

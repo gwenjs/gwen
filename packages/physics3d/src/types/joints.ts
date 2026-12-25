@@ -131,9 +131,9 @@ export interface ShapeHit {
   normal: Vec3;
   /** World-space contact point in metres. */
   point: Vec3;
-  /** Closest witness point on the cast shape (world space). */
+  /** Witness point on the hit collider, in world space: the same as `point`. */
   witnessA: Vec3;
-  /** Closest witness point on the hit collider (world space). */
+  /** Witness point on the moving shape, in its local space (before its rotation and position). */
   witnessB: Vec3;
 }
 
@@ -275,7 +275,7 @@ export interface CharacterControllerHandle {
  * `registerRaycastSlot`.
  */
 export interface RaycastOpts {
-  /** Ray direction (should be normalized). */
+  /** Ray direction. Takes any length but zero, only its direction counts. */
   direction: Vec3;
   /**
    * Maximum ray travel distance in metres.
@@ -361,7 +361,7 @@ export interface RaycastHandle {
 export interface ShapeCastOpts {
   /** Shape to sweep through the scene. */
   shape: Physics3DColliderShape;
-  /** Sweep direction. */
+  /** Sweep direction. Takes any length but zero, only its direction counts. */
   direction: Vec3;
   /**
    * Maximum sweep distance in metres.
@@ -417,9 +417,9 @@ export interface ShapeCastSlotResult {
   normal: Vec3;
   /** World-space contact point. */
   point: Vec3;
-  /** Witness point on the cast shape. */
+  /** Witness point on the hit collider, in world space: the same as `point`. */
   witnessA: Vec3;
-  /** Witness point on the hit collider. */
+  /** Witness point on the moving shape, in its local space (before its rotation and position). */
   witnessB: Vec3;
 }
 
@@ -440,9 +440,9 @@ export interface ShapeCastHandle {
   readonly normal: Vec3;
   /** World-space contact point from the last hit. */
   readonly point: Vec3;
-  /** Witness point on the cast shape. */
+  /** Witness point on the hit collider, in world space: the same as `point`. */
   readonly witnessA: Vec3;
-  /** Witness point on the hit collider. */
+  /** Witness point on the moving shape, in its local space (before its rotation and position). */
   readonly witnessB: Vec3;
   /** @internal Slot id used by `unregisterShapeCastSlot`. */
   readonly _id: number;

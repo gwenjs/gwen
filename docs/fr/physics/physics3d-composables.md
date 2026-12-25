@@ -283,6 +283,8 @@ Interrogez le monde physique avec `usePhysics3D()`. Chaque appel répond tout de
 `useRaycast`, `useShapeCast` et `useOverlap` renvoient un handle que le pas physique remplit après chaque pas avec la réponse de `castRay`, `castShape` et `overlapShape`. Voir [Slots par pas](#slots-par-pas). En mode simulation locale, le handle reste vide.
 :::
 
+La direction d'un cast (`castRay`, `castShape`, `useRaycast`, `useShapeCast`) peut avoir n'importe quelle longueur sauf zéro : seule son orientation compte. `distance` et `maxDist` sont en mètres.
+
 ### Raycasts
 
 Lancez des rayons pour la détection de coups (détection du sol, ligne de vue, etc.) :
@@ -327,6 +329,8 @@ onUpdate(() => {
   }
 })
 ```
+
+`castShape` renvoie le premier `ShapeHit` ou `null`. `witnessA` est sur le collider touché, en espace monde : c'est le même point que `point`. `witnessB` est sur la forme déplacée, dans son espace local (avant sa rotation et sa position).
 
 ### Chevauchements
 

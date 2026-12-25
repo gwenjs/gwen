@@ -764,7 +764,7 @@ export interface Physics3DAPI {
    * Not available in local-simulation mode (returns `null`).
    *
    * @param origin    - Ray origin in world space.
-   * @param direction - Ray direction (should be normalized).
+   * @param direction - Ray direction. Takes any length but zero, only its direction counts.
    * @param maxDist   - Maximum travel distance in metres.
    * @param opts      - Optional layer filter and solid-hit flag. `groups` (a mask, a layer name
    *   or a list) takes the place of `mask`; `ignore` is an entity whose body is skipped.
@@ -791,7 +791,7 @@ export interface Physics3DAPI {
    *
    * @param pos     - Starting position of the shape in world space.
    * @param rot     - Starting rotation of the shape.
-   * @param dir     - Sweep direction.
+   * @param dir     - Sweep direction. Takes any length but zero, only its direction counts.
    * @param shape   - Convex shape to cast.
    * @param maxDist - Maximum sweep distance in metres.
    * @param opts    - Optional layer filter. `groups` (a mask, a layer name or a list) takes the
