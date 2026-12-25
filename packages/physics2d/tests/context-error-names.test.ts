@@ -83,3 +83,17 @@ describe("physics2d ray composable name", () => {
     expect([error.code, error.composable]).toEqual(["CORE:OUTSIDE_ENGINE_CONTEXT", "useRaycast"]);
   });
 });
+
+describe("physics2d shape composable name", () => {
+  it("useShapeCast names itself", () => {
+    // Read through the namespace: without the function the case fails here, not on the import.
+    expect(typeof physics2d.useShapeCast).toBe("function");
+    const error = thrownBy(() =>
+      physics2d.useShapeCast({
+        shape: { type: "sphere", radius: 1 },
+        direction: { x: 1, y: 0 },
+      }),
+    );
+    expect([error.code, error.composable]).toEqual(["CORE:OUTSIDE_ENGINE_CONTEXT", "useShapeCast"]);
+  });
+});

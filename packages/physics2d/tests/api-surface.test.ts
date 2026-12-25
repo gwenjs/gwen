@@ -42,6 +42,11 @@ describe("API surface (RFC-V2-013)", () => {
     expect(await autoImports()).toContain("useRaycast");
   });
 
+  it("useShapeCast is auto-imported", async () => {
+    expect(Object.keys(physics2d)).toContain("useShapeCast");
+    expect(await autoImports()).toContain("useShapeCast");
+  });
+
   it("the shape composable is gone", async () => {
     const imported = await autoImports();
     expect(imported).toContain("useStaticBody");

@@ -55,4 +55,8 @@ describe("physics2d ray documentation", () => {
   it("2d castShape documented", () => {
     expectDocumented(["castShape"]);
   });
+
+  it("2d useShapeCast documented", () => {
+    expectDocumented(["useShapeCast"]);
+  });
 });
