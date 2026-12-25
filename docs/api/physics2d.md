@@ -97,6 +97,51 @@ In dev, `suspectWarnings` controls three warnings. Two of them catch a metre val
 4. Delete your own `* 50` and `/ 50` between physics and the DOM: positions are already pixels.
 5. Fix the cause of a `PHYSICS2D:SUSPECT_*` warning. `suspectWarnings: false` only hides it.
 
+## Body and shapes {#body-and-shapes}
+
+- An actor has at most one body composable, and none means static. A second one throws `PHYSICS2D:BODY_ALREADY_EXISTS`.
+- That body takes any number of shapes, in any order.
+- A body with no shape touches nothing.
+- A given `mass` is the total mass of the body.
+
+A dynamic body with a capsule and a foot sensor box:
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider, useCapsuleCollider, useDynamicBody } from "@gwenjs/physics2d";
+
+export const Player = defineActor(definePrefab([]), () => {
+  useDynamicBody({ fixedRotation: true });
+  useCapsuleCollider({ radius: 8, height: 32, friction: 0 });
+  const foot = useBoxCollider({ w: 12, h: 4, offsetY: 18, sensor: true });
+  void foot;
+});
+```
+
+A kinematic lift with a one-way box:
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider, useKinematicBody } from "@gwenjs/physics2d";
+
+export const Lift = defineActor(definePrefab([]), () => {
+  const lift = useKinematicBody();
+  useBoxCollider({ w: 96, h: 12, oneWay: true });
+  void lift;
+});
+```
+
+A sensor box alone, static:
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider } from "@gwenjs/physics2d";
+
+export const Zone = defineActor(definePrefab([]), () => {
+  useBoxCollider({ w: 200, h: 200, sensor: true });
+});
+```
+
 ## Composables
 
 Use these inside `defineActor` to add physics components to entities.
@@ -116,7 +161,7 @@ const sig: Signature = { useDynamicBody };
 void sig;
 ```
 
-**Description.** Declares the dynamic body of the actor. It has no shape of its own: add `useBoxCollider`, `useSphereCollider` or `useCapsuleCollider`, before or after. With no shape nothing can touch it, and a dev build warns `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Fields: `layer?`, `mask?`, the default of each shape, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. A given `mass` is the total mass of the body; with none, the density of the shapes decides. With another body composable in the actor, it throws `PHYSICS2D:BODY_ALREADY_EXISTS`. The body starts at the pose of the actor's transform (see [Pose and ownership](#pose-and-ownership)).
+**Description.** Declares the dynamic body of the actor. It has no shape of its own: add `useBoxCollider`, `useSphereCollider` or `useCapsuleCollider`. With none, a dev build warns `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Fields: `layer?`, `mask?`, the default of each shape, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. Without `mass`, the density of the shapes decides. The body starts at the pose of the actor's transform (see [Pose and ownership](#pose-and-ownership)).
 
 **Returns:** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`, `teleport`). While the body is disabled, `applyImpulse` and `setVelocity` do nothing. `applyForce` does nothing either, and a frame whose `dt` is not finite or not above zero drops the force.
 
@@ -154,7 +199,7 @@ void sig;
 
 **Description.** Adds a kinematic body. Fields: `initialPosition?`, `initialRotation?`, `fixedRotation?`. Gravity does not move it. Drive it with `setVelocity` or `moveTo`. Without `initialPosition` the body starts at the pose of the actor's transform. With it, that position wins, at the angle `initialRotation`, 0 without one.
 
-It is the one body of the actor: `useSphereCollider` and `useCapsuleCollider` put their shapes on it. It is built when the factory returns, or at a first `moveTo`, `teleport` or `bodyId` there. A pool release freezes it until the next acquire. While it is disabled or released, `active` is `false` and `moveTo` and `teleport` do nothing. With no collider, a dev build warns `PHYSICS2D:BODY_WITHOUT_COLLIDER`.
+The body is built when the factory returns, or at a first `moveTo`, `teleport` or `bodyId` there. A pool release freezes it until the next acquire. While it is disabled or released, `active` is `false` and `moveTo` and `teleport` do nothing. With no collider, a dev build warns `PHYSICS2D:BODY_WITHOUT_COLLIDER`.
 
 **Returns:** `KinematicBodyHandle` (`bodyId`, `active`, `moveTo`, `setVelocity`, `setAngularVelocity`, `velocity`, `angularVelocity`, `enable`, `disable`, `teleport`)
 
@@ -173,7 +218,7 @@ const sig: Signature = { useStaticBody };
 void sig;
 ```
 
-**Description.** Declares the static body of the actor. It has no shape of its own: add `useBoxCollider`, `useSphereCollider` or `useCapsuleCollider`, before or after. Fields: `layer?`, `mask?`, the default of each of these shapes. A value set on a shape wins. With no shape, a dev build warns `PHYSICS2D:BODY_WITHOUT_COLLIDER`. While the body is disabled or released, `active` is `false` and `teleport` does nothing. In one actor with `useKinematicBody` or `useDynamicBody`, it throws `PHYSICS2D:BODY_ALREADY_EXISTS`. The body starts at the pose of the actor's transform.
+**Description.** Declares the static body of the actor. It has no shape of its own: add `useBoxCollider`, `useSphereCollider` or `useCapsuleCollider`. Fields: `layer?`, `mask?`, the default of each of these shapes. A value set on a shape wins. With no shape, a dev build warns `PHYSICS2D:BODY_WITHOUT_COLLIDER`. While the body is disabled or released, `active` is `false` and `teleport` does nothing. The body starts at the pose of the actor's transform.
 
 **Returns:** `StaticBodyHandle` (`bodyId`, `active`, `enable`, `disable`, `teleport`)
 
@@ -210,7 +255,7 @@ const sig: (options: BoxColliderOptions<"2d">) => BoxColliderHandle = useBoxColl
 void sig;
 ```
 
-**Description.** Adds a box to the one body of the actor, as `useSphereCollider` does. `w` and `h` are full sizes. The collider half-extents are `w / 2` and `h / 2`. Optional fields: `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. There is no `isSensor` and no `material`. `offsetX` and `offsetY` move the collider from the body. They do not move the body.
+**Description.** Adds a box to the body of the actor. `w` and `h` are full sizes. The collider half-extents are `w / 2` and `h / 2`. Optional fields: `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. There is no `isSensor` and no `material`. `offsetX` and `offsetY` move the collider from the body. They do not move the body.
 
 **Returns:** `BoxColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`)
 
@@ -244,7 +289,7 @@ const sig: (options: SphereColliderOptions<"2d">) => SphereColliderHandle = useS
 void sig;
 ```
 
-**Description.** Adds a circle to the one body of the actor. With `useKinematicBody` that body is kinematic. With `useStaticBody` or no body composable it is a static body. Several shapes share it. Fields: `radius`, and the optional `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. It is solid by default. There is no `isSensor` and no `material`.
+**Description.** Adds a circle to the body of the actor. Fields: `radius`, and the optional `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. It is solid by default. There is no `isSensor` and no `material`.
 
 **Returns:** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`). `colliderId` is the id that collision and sensor events report.
 
@@ -259,7 +304,7 @@ const sig: (options: CapsuleColliderOptions<"2d">) => CapsuleColliderHandle = us
 void sig;
 ```
 
-**Description.** Adds a vertical capsule, with round ends, to the one body of the actor, as `useSphereCollider` does. `height` is the total height, from end to end. Under `2 * radius`, the collider is a ball of radius `radius`. In 3D, `height` is the cylinder length. Fields: `radius`, `height`, and the optional `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `layer`, `mask`.
+**Description.** Adds a vertical capsule, with round ends, to the body of the actor. `height` is the total height, from end to end. Under `2 * radius`, the collider is a ball of radius `radius`. In 3D, `height` is the cylinder length. Fields: `radius`, `height`, and the optional `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `layer`, `mask`.
 
 **Returns:** `CapsuleColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`)
 
@@ -745,9 +790,17 @@ declare function createPlatformerGroundedSystem(
 **Example:**
 ```ts check
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { createPlatformerGroundedSystem, useBoxCollider, usePhysics2D } from "@gwenjs/physics2d";
+import {
+  createPlatformerGroundedSystem,
+  useBoxCollider,
+  useCapsuleCollider,
+  useDynamicBody,
+  usePhysics2D,
+} from "@gwenjs/physics2d";
 
 export const PlayerActor = defineActor(definePrefab([]), () => {
+  useDynamicBody({ fixedRotation: true });
+  useCapsuleCollider({ radius: 8, height: 32, friction: 0 });
   const foot = useBoxCollider({ w: 12, h: 4, offsetY: 18, sensor: true });
   const physics = usePhysics2D();
   const grounded = createPlatformerGroundedSystem({ physics, sensorId: foot.colliderId });

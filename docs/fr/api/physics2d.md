@@ -97,6 +97,51 @@ En dev, `suspectWarnings` pilote trois avertissements. Deux repèrent une valeur
 4. Supprimer vos propres `* 50` et `/ 50` entre la physique et le DOM : les positions sont déjà en pixels.
 5. Corriger la cause d'un avertissement `PHYSICS2D:SUSPECT_*`. `suspectWarnings: false` ne fait que le masquer.
 
+## Corps et formes {#body-and-shapes}
+
+- Un acteur a au plus un composable de corps ; aucun veut dire statique. Un second lance `PHYSICS2D:BODY_ALREADY_EXISTS`.
+- Ce corps prend autant de formes qu'il veut, dans n'importe quel ordre.
+- Un corps sans forme ne touche rien.
+- Une `mass` donnée est la masse totale du corps.
+
+Un corps dynamique avec une capsule et une boîte capteur au pied :
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider, useCapsuleCollider, useDynamicBody } from "@gwenjs/physics2d";
+
+export const Player = defineActor(definePrefab([]), () => {
+  useDynamicBody({ fixedRotation: true });
+  useCapsuleCollider({ radius: 8, height: 32, friction: 0 });
+  const foot = useBoxCollider({ w: 12, h: 4, offsetY: 18, sensor: true });
+  void foot;
+});
+```
+
+Un ascenseur cinématique avec une boîte à sens unique :
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider, useKinematicBody } from "@gwenjs/physics2d";
+
+export const Lift = defineActor(definePrefab([]), () => {
+  const lift = useKinematicBody();
+  useBoxCollider({ w: 96, h: 12, oneWay: true });
+  void lift;
+});
+```
+
+Une boîte capteur seule, statique :
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider } from "@gwenjs/physics2d";
+
+export const Zone = defineActor(definePrefab([]), () => {
+  useBoxCollider({ w: 200, h: 200, sensor: true });
+});
+```
+
 ## Composables
 
 Utilisez ceux-ci à l'intérieur de `defineActor` pour ajouter des composants de physique aux entités.
@@ -116,7 +161,7 @@ const sig: Signature = { useDynamicBody };
 void sig;
 ```
 
-**Description.** Déclare le corps dynamique de l'acteur. Il n'a pas de forme à lui : ajoutez `useBoxCollider`, `useSphereCollider` ou `useCapsuleCollider`, avant ou après. Sans forme, rien ne peut le toucher, et un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Champs : `layer?`, `mask?`, la valeur par défaut de chaque forme, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. Une `mass` donnée est la masse totale du corps ; sans elle, la densité des formes décide. Avec un autre composable de corps dans l'acteur, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`. Le corps démarre à la pose du transform de l'acteur (voir [Pose et possession](#pose-and-ownership)).
+**Description.** Déclare le corps dynamique de l'acteur. Il n'a pas de forme à lui : ajoutez `useBoxCollider`, `useSphereCollider` ou `useCapsuleCollider`. Sans elles, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Champs : `layer?`, `mask?`, la valeur par défaut de chaque forme, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. Sans `mass`, la densité des formes décide. Le corps démarre à la pose du transform de l'acteur (voir [Pose et possession](#pose-and-ownership)).
 
 **Retourne :** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`, `teleport`). Tant que le corps est désactivé, `applyImpulse` et `setVelocity` ne font rien. `applyForce` non plus, et une frame dont le `dt` n'est pas fini ou n'est pas au-dessus de zéro perd la force.
 
@@ -154,7 +199,7 @@ void sig;
 
 **Description.** Ajoute un corps cinématique. Champs : `initialPosition?`, `initialRotation?`, `fixedRotation?`. La gravité ne le déplace pas. On le pilote avec `setVelocity` ou `moveTo`. Sans `initialPosition`, le corps démarre à la pose du transform de l'acteur. Avec elle, cette position l'emporte, à l'angle `initialRotation`, 0 sans lui.
 
-C'est l'unique corps de l'acteur : `useSphereCollider` et `useCapsuleCollider` y posent leurs formes. Il est construit au retour de la factory, ou à un premier `moveTo`, `teleport` ou `bodyId` dans celle-ci. Une libération du pool le gèle jusqu'à l'acquisition suivante. Désactivé ou libéré, `active` vaut `false`, et `moveTo` et `teleport` ne font rien. Sans collider, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`.
+Le corps est construit au retour de la factory, ou à un premier `moveTo`, `teleport` ou `bodyId` dans celle-ci. Une libération du pool le gèle jusqu'à l'acquisition suivante. Désactivé ou libéré, `active` vaut `false`, et `moveTo` et `teleport` ne font rien. Sans collider, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`.
 
 **Retourne :** `KinematicBodyHandle` (`bodyId`, `active`, `moveTo`, `setVelocity`, `setAngularVelocity`, `velocity`, `angularVelocity`, `enable`, `disable`, `teleport`)
 
@@ -173,7 +218,7 @@ const sig: Signature = { useStaticBody };
 void sig;
 ```
 
-**Description.** Déclare le corps statique de l'acteur. Il n'a pas de forme à lui : ajoutez `useBoxCollider`, `useSphereCollider` ou `useCapsuleCollider`, avant ou après. Champs : `layer?`, `mask?`, la valeur par défaut de chacune de ces formes. Une valeur posée sur une forme l'emporte. Sans forme, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Quand le corps est désactivé ou relâché, `active` vaut `false` et `teleport` ne fait rien. Dans un même acteur avec `useKinematicBody` ou `useDynamicBody`, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`. Le corps démarre à la pose du transform de l'acteur.
+**Description.** Déclare le corps statique de l'acteur. Il n'a pas de forme à lui : ajoutez `useBoxCollider`, `useSphereCollider` ou `useCapsuleCollider`. Champs : `layer?`, `mask?`, la valeur par défaut de chacune de ces formes. Une valeur posée sur une forme l'emporte. Sans forme, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Quand le corps est désactivé ou relâché, `active` vaut `false` et `teleport` ne fait rien. Le corps démarre à la pose du transform de l'acteur.
 
 **Retourne :** `StaticBodyHandle` (`bodyId`, `active`, `enable`, `disable`, `teleport`)
 
@@ -210,7 +255,7 @@ const sig: (options: BoxColliderOptions<"2d">) => BoxColliderHandle = useBoxColl
 void sig;
 ```
 
-**Description.** Ajoute une boîte à l'unique corps de l'acteur, comme `useSphereCollider`. `w` et `h` sont les tailles complètes. Les demi-étendues du collider sont `w / 2` et `h / 2`. Champs optionnels : `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`. Il n'y a ni `isSensor` ni `material`. `offsetX` et `offsetY` déplacent le collider par rapport au corps. Ils ne déplacent pas le corps.
+**Description.** Ajoute une boîte au corps de l'acteur. `w` et `h` sont les tailles complètes. Les demi-étendues du collider sont `w / 2` et `h / 2`. Champs optionnels : `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`. Il n'y a ni `isSensor` ni `material`. `offsetX` et `offsetY` déplacent le collider par rapport au corps. Ils ne déplacent pas le corps.
 
 **Retourne :** `BoxColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`)
 
@@ -244,7 +289,7 @@ const sig: (options: SphereColliderOptions<"2d">) => SphereColliderHandle = useS
 void sig;
 ```
 
-**Description.** Ajoute un cercle à l'unique corps de l'acteur. Avec `useKinematicBody`, ce corps est cinématique. Avec `useStaticBody` ou sans composable de corps, c'est un corps statique. Plusieurs formes le partagent. Champs : `radius`, et en option `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`. Il est solide par défaut. Il n'y a ni `isSensor` ni `material`.
+**Description.** Ajoute un cercle au corps de l'acteur. Champs : `radius`, et en option `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`. Il est solide par défaut. Il n'y a ni `isSensor` ni `material`.
 
 **Retourne :** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`). `colliderId` est l'id que rapportent les événements de collision et de capteur.
 
@@ -259,7 +304,7 @@ const sig: (options: CapsuleColliderOptions<"2d">) => CapsuleColliderHandle = us
 void sig;
 ```
 
-**Description.** Ajoute une capsule verticale, aux bouts ronds, à l'unique corps de l'acteur, comme `useSphereCollider`. `height` est la hauteur totale, d'un bout à l'autre. Sous `2 * radius`, le collider est une boule de rayon `radius`. En 3D, `height` est la longueur du cylindre. Champs : `radius`, `height`, et en option `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `layer`, `mask`.
+**Description.** Ajoute une capsule verticale, aux bouts ronds, au corps de l'acteur. `height` est la hauteur totale, d'un bout à l'autre. Sous `2 * radius`, le collider est une boule de rayon `radius`. En 3D, `height` est la longueur du cylindre. Champs : `radius`, `height`, et en option `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `layer`, `mask`.
 
 **Retourne :** `CapsuleColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`)
 
@@ -745,9 +790,17 @@ declare function createPlatformerGroundedSystem(
 **Exemple :**
 ```ts check
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { createPlatformerGroundedSystem, useBoxCollider, usePhysics2D } from "@gwenjs/physics2d";
+import {
+  createPlatformerGroundedSystem,
+  useBoxCollider,
+  useCapsuleCollider,
+  useDynamicBody,
+  usePhysics2D,
+} from "@gwenjs/physics2d";
 
 export const PlayerActor = defineActor(definePrefab([]), () => {
+  useDynamicBody({ fixedRotation: true });
+  useCapsuleCollider({ radius: 8, height: 32, friction: 0 });
   const foot = useBoxCollider({ w: 12, h: 4, offsetY: 18, sensor: true });
   const physics = usePhysics2D();
   const grounded = createPlatformerGroundedSystem({ physics, sensorId: foot.colliderId });

@@ -138,13 +138,58 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 The module automatically:
 - Registers the body with the physics simulation
-- Puts the shapes of the actor on that one body
+- Puts the shapes of the actor on its body
 - Dispatches collision events to subscribed callbacks
 - Cleans up when the actor is despawned
 
+## Body and shapes {#body-and-shapes}
+
+- An actor has at most one body composable, and none means static. A second one throws `PHYSICS2D:BODY_ALREADY_EXISTS`.
+- That body takes any number of shapes, in any order.
+- A body with no shape touches nothing.
+- A given `mass` is the total mass of the body.
+
+A dynamic body with a capsule and a foot sensor box:
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider, useCapsuleCollider, useDynamicBody } from "@gwenjs/physics2d";
+
+export const Player = defineActor(definePrefab([]), () => {
+  useDynamicBody({ fixedRotation: true });
+  useCapsuleCollider({ radius: 8, height: 32, friction: 0 });
+  const foot = useBoxCollider({ w: 12, h: 4, offsetY: 18, sensor: true });
+  void foot;
+});
+```
+
+A kinematic lift with a one-way box:
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider, useKinematicBody } from "@gwenjs/physics2d";
+
+export const Lift = defineActor(definePrefab([]), () => {
+  const lift = useKinematicBody();
+  useBoxCollider({ w: 96, h: 12, oneWay: true });
+  void lift;
+});
+```
+
+A sensor box alone, static:
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider } from "@gwenjs/physics2d";
+
+export const Zone = defineActor(definePrefab([]), () => {
+  useBoxCollider({ w: 200, h: 200, sensor: true });
+});
+```
+
 ## Bodies
 
-Each actor needs exactly one body composable. Choose based on how the body should move:
+Choose based on how the body should move:
 
 | Composable | Use case |
 |---|---|
@@ -154,7 +199,7 @@ Each actor needs exactly one body composable. Choose based on how the body shoul
 
 A body starts at the pose of the actor's transform, and a `dynamic` or `kinematic` body owns that pose afterwards. Move a body with `teleport(x, y)`, not by writing the transform. See [pose and ownership](/api/physics2d#pose-and-ownership). A reused `kinematic` body starts still: its velocities are zero at each pool acquire, and a velocity set in `onReset` is kept.
 
-`useKinematicBody` is the one body of the actor: `useSphereCollider` and `useCapsuleCollider` put their shapes on it. It is built when the factory returns, or at a first use of the body there. A pool release freezes it until the next acquire.
+A `useKinematicBody` body is built when the factory returns, or at a first use of the body there. A pool release freezes it until the next acquire.
 
 ```ts
 // Fully simulated falling crate
@@ -180,7 +225,7 @@ const GroundActor = defineActor(GroundPrefab, () => {
 
 ## Colliders
 
-`useBoxCollider`, `useSphereCollider` and `useCapsuleCollider` add their shape to the one body of the actor. With `useDynamicBody` or `useKinematicBody` that body is dynamic or kinematic. With `useStaticBody` or no body composable it is a static body. Several shapes share it, in any call order. A dynamic body has no shape of its own: with none, nothing can touch it. A one-way platform holds bodies on its upper side only, the side against gravity. A turned platform turns that side. The angle of the other body does not matter.
+`useBoxCollider`, `useSphereCollider` and `useCapsuleCollider` add their shape to the body of the actor. With `useDynamicBody` or `useKinematicBody` that body is dynamic or kinematic, with `useStaticBody` it is static. A dynamic body has no shape of its own. A one-way platform holds bodies on its upper side only, the side against gravity. A turned platform turns that side. The angle of the other body does not matter.
 
 | Composable | Shape |
 |---|---|
@@ -216,7 +261,7 @@ const BallActor = defineActor(BallPrefab, () => {
 - `restitution?: number` — Bounciness, `0` for none (default: 0)
 - `oneWay?: boolean` — Holds only what comes from above (default: false)
 
-Their handle has the `colliderId` that collision and sensor events report, `isSensor`, `enabled`, `setMaterial()` and `remove()`. The body is built when the factory returns. A `usePhysics2D()` call on the entity inside the factory builds it at that call, and a shape declared after it joins the same body. A collider added by that call is lost when a pooled actor is reused.
+Their handle has the `colliderId` that collision and sensor events report, `isSensor`, `enabled`, `setMaterial()` and `remove()`. The body is built when the factory returns. A `usePhysics2D()` call on the entity inside the factory builds it at that call, and a shape declared after it joins the same body. In a pool, each life builds a new 2D body with the shapes of the factory. A shape added by a `usePhysics2D()` call is gone in the next life.
 
 **Box collider:**
 - `w: number` — Width in world units
@@ -357,7 +402,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 ### Body Options
 
 **Dynamic body options:**
-- `mass?: number` — Total mass of the body in kg. Left out, the density of the shapes decides
+- `mass?: number` — Mass of the body in kg. Left out, the density of the shapes decides
 - `gravityScale?: number` — Gravity multiplier (default: 1)
 - `linearDamping?: number` — Linear velocity damping (default: 0)
 - `angularDamping?: number` — Angular velocity damping (default: 0)
@@ -369,7 +414,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 - `initialRotation?` — Starting angle
 - `fixedRotation?` — Lock rotation
 
-**Static body options:** `layer?`, `mask?`, the default of each shape on the body. A value set on a shape wins. The body has no shape of its own. With another body composable it throws `PHYSICS2D:BODY_ALREADY_EXISTS`.
+**Static body options:** `layer?`, `mask?`, the default of each shape on the body. A value set on a shape wins. The body has no shape of its own.
 
 ### Applying Forces
 

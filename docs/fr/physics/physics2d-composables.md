@@ -136,13 +136,58 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 Le module fait automatiquement :
 - Enregistre le corps avec la simulation physique
-- Met les formes de l'acteur sur cet unique corps
+- Met les formes de l'acteur sur son corps
 - Envoie les événements de collision aux callbacks abonnés
 - Nettoie quand l'acteur disparaît
 
+## Corps et formes {#body-and-shapes}
+
+- Un acteur a au plus un composable de corps ; aucun veut dire statique. Un second lance `PHYSICS2D:BODY_ALREADY_EXISTS`.
+- Ce corps prend autant de formes qu'il veut, dans n'importe quel ordre.
+- Un corps sans forme ne touche rien.
+- Une `mass` donnée est la masse totale du corps.
+
+Un corps dynamique avec une capsule et une boîte capteur au pied :
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider, useCapsuleCollider, useDynamicBody } from "@gwenjs/physics2d";
+
+export const Player = defineActor(definePrefab([]), () => {
+  useDynamicBody({ fixedRotation: true });
+  useCapsuleCollider({ radius: 8, height: 32, friction: 0 });
+  const foot = useBoxCollider({ w: 12, h: 4, offsetY: 18, sensor: true });
+  void foot;
+});
+```
+
+Un ascenseur cinématique avec une boîte à sens unique :
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider, useKinematicBody } from "@gwenjs/physics2d";
+
+export const Lift = defineActor(definePrefab([]), () => {
+  const lift = useKinematicBody();
+  useBoxCollider({ w: 96, h: 12, oneWay: true });
+  void lift;
+});
+```
+
+Une boîte capteur seule, statique :
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider } from "@gwenjs/physics2d";
+
+export const Zone = defineActor(definePrefab([]), () => {
+  useBoxCollider({ w: 200, h: 200, sensor: true });
+});
+```
+
 ## Corps
 
-Chaque acteur a besoin d'exactement un composable de corps. Choisissez selon la façon dont le corps doit se déplacer :
+Choisissez selon la façon dont le corps doit se déplacer :
 
 | Composable | Cas d'usage |
 |---|---|
@@ -152,7 +197,7 @@ Chaque acteur a besoin d'exactement un composable de corps. Choisissez selon la 
 
 Un corps démarre à la pose du transform de l'acteur, et un corps `dynamic` ou `kinematic` possède cette pose ensuite. Déplacez un corps avec `teleport(x, y)`, pas en écrivant le transform. Voir [pose et possession](/fr/api/physics2d#pose-and-ownership). Un corps `kinematic` réutilisé démarre à l'arrêt : ses vitesses sont nulles à chaque `acquire` du pool, et une vitesse posée dans `onReset` est conservée.
 
-`useKinematicBody` est l'unique corps de l'acteur : `useSphereCollider` et `useCapsuleCollider` y posent leurs formes. Il est construit au retour de la factory, ou à un premier usage du corps dans celle-ci. Une libération du pool le gèle jusqu'à l'acquisition suivante.
+Un corps `useKinematicBody` est construit au retour de la factory, ou à un premier usage du corps dans celle-ci. Une libération du pool le gèle jusqu'à l'acquisition suivante.
 
 ```ts
 // Caisse en chute libre entièrement simulée
@@ -178,7 +223,7 @@ const GroundActor = defineActor(GroundPrefab, () => {
 
 ## Colliders
 
-`useBoxCollider`, `useSphereCollider` et `useCapsuleCollider` ajoutent leur forme à l'unique corps de l'acteur. Avec `useDynamicBody` ou `useKinematicBody`, ce corps est dynamique ou cinématique. Avec `useStaticBody` ou sans composable de corps, c'est un corps statique. Plusieurs formes le partagent, dans n'importe quel ordre d'appel. Un corps dynamique n'a pas de forme à lui : sans forme, rien ne peut le toucher. Une plateforme à sens unique ne retient les corps que par le dessus, le côté opposé à la gravité. Si la plateforme est tournée, ce côté tourne avec elle. L'angle de l'autre corps ne compte pas.
+`useBoxCollider`, `useSphereCollider` et `useCapsuleCollider` ajoutent leur forme au corps de l'acteur. Avec `useDynamicBody` ou `useKinematicBody`, ce corps est dynamique ou cinématique, avec `useStaticBody` il est statique. Un corps dynamique n'a pas de forme à lui. Une plateforme à sens unique ne retient les corps que par le dessus, le côté opposé à la gravité. Si la plateforme est tournée, ce côté tourne avec elle. L'angle de l'autre corps ne compte pas.
 
 | Composable | Forme |
 |---|---|
@@ -214,7 +259,7 @@ const BallActor = defineActor(BallPrefab, () => {
 - `restitution?: number` — Rebond, `0` pour aucun (défaut : 0)
 - `oneWay?: boolean` — Ne retient que ce qui vient d'en haut (défaut : false)
 
-Leur handle porte le `colliderId` que rapportent les événements de collision et de capteur, `isSensor`, `enabled`, `setMaterial()` et `remove()`. Le corps est construit au retour de la factory. Un appel `usePhysics2D()` sur l'entité dans la factory le construit à cet appel, et une forme déclarée après le rejoint. Un collider ajouté par cet appel est perdu quand un acteur du pool est réutilisé.
+Leur handle porte le `colliderId` que rapportent les événements de collision et de capteur, `isSensor`, `enabled`, `setMaterial()` et `remove()`. Le corps est construit au retour de la factory. Un appel `usePhysics2D()` sur l'entité dans la factory le construit à cet appel, et une forme déclarée après le rejoint. Dans un pool, chaque vie construit un nouveau corps 2D avec les formes de la factory. Une forme ajoutée par un appel à `usePhysics2D()` a disparu à la vie suivante.
 
 **Collider de boîte :**
 - `w: number` — Largeur en unités du monde
@@ -355,7 +400,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 ### Options du corps
 
 **Options du corps dynamique :**
-- `mass?: number` — Masse totale du corps en kg. Sans elle, la densité des formes décide
+- `mass?: number` — Masse du corps en kg. Sans elle, la densité des formes décide
 - `gravityScale?: number` — Multiplicateur de gravité (défaut: 1)
 - `linearDamping?: number` — Amortissement de la vélocité linéaire (défaut: 0)
 - `angularDamping?: number` — Amortissement de la vélocité angulaire (défaut: 0)
@@ -367,7 +412,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 - `initialRotation?` — Angle de départ
 - `fixedRotation?` — Verrouiller la rotation
 
-**Options du corps statique :** `layer?`, `mask?`, la valeur par défaut de chaque forme du corps. Une valeur posée sur une forme l'emporte. Le corps n'a pas de forme à lui. Avec un autre composable de corps, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`.
+**Options du corps statique :** `layer?`, `mask?`, la valeur par défaut de chaque forme du corps. Une valeur posée sur une forme l'emporte. Le corps n'a pas de forme à lui.
 
 ### Application des forces
 
