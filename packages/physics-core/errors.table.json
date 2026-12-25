@@ -1,0 +1,19 @@
+{
+  "prefix": "PHYSICS",
+  "const": "PhysicsErrorCodes",
+  "codes": [
+    {
+      "name": "INVALID_COLLISION_GROUPS",
+      "kind": "error",
+      "engine": false,
+      "en": {
+        "cause": "`defineCollisions` got a table with more than 32 groups, or a listed name that is not a key of the table. The message gives the count, or the name and the known groups.",
+        "fix": "Keep 32 groups at most, and list only names that are keys of the table."
+      },
+      "fr": {
+        "cause": "`defineCollisions` a reçu une table de plus de 32 groupes, ou un nom listé qui n'est pas une clé de la table. Le message donne le nombre, ou le nom et les groupes connus.",
+        "fix": "Gardez au plus 32 groupes, et ne listez que des noms qui sont des clés de la table."
+      }
+    }
+  ]
+}

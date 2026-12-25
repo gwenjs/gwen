@@ -32,6 +32,10 @@ export {
   defineLayers,
 } from "./layer-registry.js";
 
+export { defineCollisions } from "./collision-groups.js";
+export type { PhysicsGroup } from "./collision-groups.js";
+export { PhysicsErrorCodes } from "./errors.generated.js";
+
 export { readCollisionEvents } from "./events.js";
 export type { CollisionEventLayout, InternalCollisionEvent } from "./events.js";
 

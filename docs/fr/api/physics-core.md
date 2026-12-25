@@ -10,11 +10,18 @@ description: Types physiques partagés, masques de calques et lecture des évén
 Une seule déclaration pour une option de collider, un callback de capteur et un masque de calques. `@gwenjs/physics2d` et `@gwenjs/physics3d` adaptent ce paquet.
 
 ```ts check
-import { defineLayers } from '@gwenjs/physics-core'
+import { defineCollisions, defineLayers } from '@gwenjs/physics-core'
 import type { KinematicBodyOptions } from '@gwenjs/physics-core'
 
 const masks = defineLayers({ ground: 1 << 0, player: 1 << 1 })
 const player: number = masks.player
+
+const Groups = defineCollisions({
+  player: ['ground', 'enemy'],
+  enemy: ['ground'],
+  ground: [],
+})
+const filter: number = Groups.player.filter
 
 const pose: KinematicBodyOptions<'2d'> = {
   initialPosition: { x: 0, y: 2 },
@@ -29,6 +36,15 @@ const pose: KinematicBodyOptions<'2d'> = {
 `defineLayers` renvoie le même objet. Ses valeurs sont des masques (`1 << 0`, `1 << 1`). Les valeurs de `LayerRegistry` et de `PhysicsConfigBase.layers` sont des indices de bit. `LayerRegistry.resolve` transforme un nom en `1 << bit`, conserve un nombre, et combine un tableau par OU. Le registre accepte au plus 32 calques. Un bit est un entier de 0 à 31. Un nom inconnu est une erreur.
 
 Les codes passés à `onError` sont `LAYER_ERROR_CODES`. Ils n'ont pas de préfixe de dimension. Le paquet de dimension les transforme en ses propres codes.
+
+## Groupes de collision
+
+`defineCollisions` prend une table : chaque clé est un groupe, sa liste nomme les groupes qu'il touche. L'exemple en haut de la page en construit une.
+
+- `Groups.player` est un `PhysicsGroup` gelé : `name`, `membership` (un bit, dans l'ordre des clés) et `filter` (les bits touchés), tous deux non signés.
+- Un seul côté du lien suffit. Un groupe ne se touche que s'il se liste.
+- Un groupe sans lien garde aussi le bit suivant dans `filter` : il ne touche aucun groupe de la table, et répond encore aux masques `0xffffffff`.
+- Un nom qui n'est pas une clé est une erreur de type. À l'exécution, il lève `PHYSICS:INVALID_COLLISION_GROUPS`, comme plus de 32 groupes.
 
 ## Entité périmée
 

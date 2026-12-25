@@ -71,6 +71,7 @@ export const GWEN_ERROR_NAMESPACES: Readonly<
   APP: /* @__PURE__ */ namespaceRow("app", GWEN_DOCS_BASE),
   VITE: /* @__PURE__ */ namespaceRow("vite", GWEN_DOCS_BASE),
   MATH: /* @__PURE__ */ namespaceRow("math", GWEN_DOCS_BASE),
+  PHYSICS: /* @__PURE__ */ namespaceRow("physics-core", GWEN_DOCS_BASE),
   PHYSICS2D: /* @__PURE__ */ namespaceRow("physics2d", GWEN_DOCS_BASE),
   PHYSICS3D: /* @__PURE__ */ namespaceRow("physics3d", GWEN_DOCS_BASE),
   RENDERER: /* @__PURE__ */ namespaceRow("renderer-core", GWEN_DOCS_BASE),
