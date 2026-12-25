@@ -352,6 +352,26 @@ fn step_ignores_fall_speed() -> Checked {
 }
 
 #[test]
+fn slow_walk_climbs_at_144_hz() -> Checked {
+    let dt = 1.0 / 144.0;
+    for dir in DIRS {
+        for (speed, vy) in [(0.3, -0.5), (0.3, -3.0), (0.5, -0.5), (0.5, -3.0)] {
+            let mut world = floored();
+            solid(&mut world, ledge(dir, (1.0, 40.0), (0.0, 0.3)));
+            hero(&mut world, 0.0, REST)?;
+            let mut top = REST;
+            for _ in 0..1152 {
+                world.character_controller_move(0, speed * dir, vy, 0.0, dt)?;
+                world.step(dt)?;
+                top = top.max(pos(&world, 0).y);
+            }
+            holds(top > REST + 0.27, (dir, speed, vy, top));
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn slopes_follow_limit() -> Checked {
     for dir in DIRS {
         for vy in [0.0, -3.0] {
