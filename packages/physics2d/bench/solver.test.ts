@@ -12,18 +12,13 @@
  */
 
 import { describe, it, expect, beforeAll } from "vitest";
-import { execFileSync } from "node:child_process";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { runNativeSolverBench } from "./native-solver";
 
 // ---------------------------------------------------------------------------
 // Config
 // ---------------------------------------------------------------------------
 
 const BENCH_SLOW = Boolean(process.env["BENCH_SLOW"]);
-
-const repoRoot = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "../../..");
-const manifestPath = path.join(repoRoot, "crates/gwen-core/Cargo.toml");
 
 // ---------------------------------------------------------------------------
 // Types
@@ -63,41 +58,11 @@ let byPreset: Record<string, SolverRow>;
  * benchmark output.
  */
 describe("solver bench (cargo)", () => {
-  beforeAll(() => {
+  beforeAll(async () => {
     if (!BENCH_SLOW) return;
 
-    try {
-      const raw = execFileSync(
-        "cargo",
-        [
-          "run",
-          "--quiet",
-          "--manifest-path",
-          manifestPath,
-          "--bin",
-          "bench_solver_presets",
-          "--features",
-          "physics2d",
-          "--",
-          "--json",
-        ],
-        {
-          cwd: repoRoot,
-          encoding: "utf8",
-          stdio: ["pipe", "pipe", "pipe"], // prevent stderr bleed into stdout
-        },
-      ).trim();
-
-      const jsonStart = raw.indexOf("{");
-      if (jsonStart === -1) throw new Error(`No JSON in cargo output:\n${raw}`);
-      payload = JSON.parse(raw.slice(jsonStart)) as SolverBenchPayload;
-      byPreset = Object.fromEntries(payload.results.map((row) => [row.preset, row])) as Record<
-        string,
-        SolverRow
-      >;
-    } catch (err) {
-      throw new Error(`[GWEN] cargo bench_solver_presets failed: ${(err as Error).message}`);
-    }
+    payload = JSON.parse(await runNativeSolverBench());
+    byPreset = Object.fromEntries(payload.results.map((row) => [row.preset, row]));
   }, 300_000);
 
   it.skipIf(!BENCH_SLOW)(

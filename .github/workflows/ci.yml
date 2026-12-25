@@ -128,6 +128,8 @@ jobs:
               - 'packages/physics-core/src/**'
               - 'packages/kit/src/**'
               - 'packages/physics2d/bench/**'
+              - 'packages/physics2d/package.json'
+              - 'packages/physics2d/vitest.config.ts'
             bench_physics3d:
               - 'packages/physics3d/src/**'
               - 'packages/physics-core/src/**'

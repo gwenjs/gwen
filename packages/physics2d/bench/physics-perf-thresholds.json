@@ -4,6 +4,7 @@
     "solverHighStepP95Ms": { "max": 10, "weight": 3 },
     "solverHighTunnelRate": { "max": 0, "weight": 4 },
     "solverEsportStepP95Ms": { "max": 12, "weight": 2 },
+    "solverEsportTunnelRate": { "max": 0, "weight": 4 },
     "tilemapBuildMs": { "max": 1000, "weight": 2 },
     "tilemapPatchMs": { "max": 120, "weight": 2 }
   },
