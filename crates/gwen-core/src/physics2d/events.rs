@@ -10,7 +10,7 @@ use rustc_hash::FxHashMap;
 /// Maximum number of collision events stored per world per step.
 pub const MAX_COLLISION_EVENTS: usize = 1024;
 
-/// 2D collision event. `u32` ids, 20 bytes.
+/// 2D collision event. `u32` ids, 28 bytes.
 pub type PhysicsCollisionEvent = CollisionEvent<u32>;
 
 /// Collision events for one physics world.

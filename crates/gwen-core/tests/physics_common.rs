@@ -90,11 +90,13 @@ fn collision_event_u16_is_24_bytes_and_u32_is_28() -> Result<(), CoreError> {
     assert_eq!(std::mem::offset_of!(CollisionEvent<u16>, collider_a_id), 8);
     assert_eq!(std::mem::offset_of!(CollisionEvent<u16>, collider_b_id), 10);
     assert_eq!(std::mem::offset_of!(CollisionEvent<u16>, flags), 12);
+    assert_eq!(std::mem::offset_of!(CollisionEvent<u16>, normal), 16);
     assert_eq!(std::mem::offset_of!(CollisionEvent<u32>, entity_a), 0);
     assert_eq!(std::mem::offset_of!(CollisionEvent<u32>, entity_b), 4);
     assert_eq!(std::mem::offset_of!(CollisionEvent<u32>, collider_a_id), 8);
     assert_eq!(std::mem::offset_of!(CollisionEvent<u32>, collider_b_id), 12);
     assert_eq!(std::mem::offset_of!(CollisionEvent<u32>, flags), 16);
+    assert_eq!(std::mem::offset_of!(CollisionEvent<u32>, normal), 20);
     #[cfg(feature = "physics2d")]
     {
         assert_eq!(std::mem::offset_of!(PhysicsCollisionEvent, entity_a), 0);
@@ -108,6 +110,7 @@ fn collision_event_u16_is_24_bytes_and_u32_is_28() -> Result<(), CoreError> {
             12
         );
         assert_eq!(std::mem::offset_of!(PhysicsCollisionEvent, flags), 16);
+        assert_eq!(std::mem::offset_of!(PhysicsCollisionEvent, normal), 20);
         assert_eq!(size_of::<PhysicsCollisionEvent>(), 28);
     }
     #[cfg(feature = "physics3d")]

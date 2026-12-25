@@ -827,7 +827,7 @@ describe("Physics2DPlugin", () => {
     mockWasmPlugin.physics_get_collision_events_ptr.mockReturnValue(0);
     mockWasmPlugin.physics_get_collision_event_count.mockReturnValue(2);
 
-    // Event 0 — PhysicsCollisionEvent, 20 bytes, flags bit 0 = started
+    // Event 0 — PhysicsCollisionEvent, 28 bytes, flags bit 0 = started
     view.setUint32(0, 1, true);
     view.setUint32(4, 2, true);
     view.setUint32(8, 0xffffffff, true);
@@ -835,11 +835,11 @@ describe("Physics2DPlugin", () => {
     view.setUint8(16, 1);
 
     // Event 1
-    view.setUint32(20, 3, true);
-    view.setUint32(24, 4, true);
-    view.setUint32(28, 0xffffffff, true);
-    view.setUint32(32, 0xffffffff, true);
-    view.setUint8(36, 0);
+    view.setUint32(28, 3, true);
+    view.setUint32(32, 4, true);
+    view.setUint32(36, 0xffffffff, true);
+    view.setUint32(40, 0xffffffff, true);
+    view.setUint8(44, 0);
 
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);

@@ -42,7 +42,9 @@ The codes passed to `onError` are `LAYER_ERROR_CODES`. They have no dimension pr
 
 Stride 16: flags `u32` at +8, collider ids `u16` at +12 and +14. An id of `0xffff` is absent.
 
-Stride 20 is the live 2D layout: collider ids `u32` at +8 and +12, flags `u8` at +16. An id of `0xffffffff` is absent.
+Stride 28 is the live 2D layout: collider ids `u32` at +8 and +12, flags `u8` at +16, then the normal as two `f32` at +20 and +24. An id of `0xffffffff` is absent. The event's `normal` is `{ x, y, z }` with `z` 0, in world space, from A to B. It is all zero for a sensor pair and an ended contact. The reader makes the object once per pool entry and writes it again on the next read.
+
+Stride 20 is the same record without the normal. A layout with no normal leaves `normal` absent.
 
 Stride 20 with `flagsAt: 8` is the live 3D layout: flags `u32` at +8, collider ids `u32` at +12 and +16. An id of `0xffffffff` is absent.
 
