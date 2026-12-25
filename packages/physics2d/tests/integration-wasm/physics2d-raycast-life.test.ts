@@ -380,6 +380,17 @@ describe("physics2d useRaycast life (real wasm)", () => {
     await first.handle.dispose();
     await second.step();
     expect([a.hit, b.distance]).toEqual([false, 4]);
+
+    // A cast of the disposed engine writes nothing, in `out` or in the memory.
+    const from = { origin: { x: 0, y: 0 }, direction: RIGHT };
+    const out = castRay(second.physics, from);
+    const kept = structuredClone(out);
+    const shaped = { ...from, shape: { type: "sphere", radius: 0.5 } } as const;
+    expect([
+      codeOf(() => castRay(first.physics, from, out)),
+      codeOf(() => physics2d.castShape(first.physics, shaped, out)),
+    ]).toEqual(["CORE:ENGINE_DISPOSED", "CORE:ENGINE_DISPOSED"]);
+    expect(out).toEqual(kept);
   });
 
   it("unknown group at the call", async () => {
