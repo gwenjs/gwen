@@ -7,7 +7,7 @@ import { checkFences } from "../src/snippets.js";
 const EN_FILE = "docs/api/physics2d.md";
 const FR_FILE = "docs/fr/api/physics2d.md";
 const FILES = [EN_FILE, FR_FILE];
-const FENCES_PER_PAGE = 48;
+const FENCES_PER_PAGE = 49;
 const GROUNDED_CALL = "createPlatformerGroundedSystem({ physics, sensorId: foot.colliderId })";
 const FILTER_ALIAS = 'type QueryFilter = NonNullable<Parameters<Physics2DAPI["queryRadius"]>[3]>';
 
@@ -53,7 +53,7 @@ describe("guarded physics2d API pages, whole page", () => {
     expect(problems).toEqual([]);
   });
 
-  it("the physics2d pages guard 48 check fences each with the same tags", () => {
+  it("the physics2d pages guard 49 check fences each with the same tags", () => {
     const tags = (file: string): (Fence["tag"] | undefined)[] =>
       fencesOf(PAGES, file).map((fence) => fence.tag);
     for (const file of FILES) {
