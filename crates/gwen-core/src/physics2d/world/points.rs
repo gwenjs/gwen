@@ -1,4 +1,5 @@
-//! The shapes of a build record over points: a convex polygon or a polyline (`body_record`).
+//! The shapes of a build record over points: a convex polygon or a polyline (`body_record`),
+//! and the contacts of a polyline at its joints.
 //!
 //! A polygon is refused, never repaired: a hull would change in silence what was asked.
 //! Its tolerance is 1e-6 of its largest coordinate. An `f32` is off by up to 6e-8 of its value,
@@ -7,6 +8,7 @@
 use super::*;
 use crate::physics2d::error::{BodyRecordReject as Reject, InvalidColliderReason as Reason};
 use rapier2d::math::glamx::DVec2;
+use rapier2d::parry::shape::Polyline;
 
 /// The `count` points from word `start`, which are after the `records` words and in the buffer.
 pub(super) fn record_points(
@@ -49,6 +51,9 @@ pub(super) fn points_shape(
         return Err(Reason::TooLarge);
     }
     if !polygon {
+        // Parry takes each segment alone, `replace_joint_contacts` joins them. The two ends of
+        // an open line stay: from the side, a body meets a point there. Head-on it stops; off
+        // the middle it slides round the tip or rides onto the line.
         return Ok(ColliderBuilder::polyline(points, None));
     }
     let wide: Vec<DVec2> = points.iter().map(|point| point.as_dvec2()).collect();
@@ -130,4 +135,92 @@ fn on_edge(points: &[DVec2], from: usize, to: usize, slack: f64) -> bool {
         let part = (point.dot(edge) / length).clamp(0.0, 1.0);
         point.distance_squared(edge * part) <= slack * slack
     })
+}
+
+/// The end of a segment can give a normal across the line, which stops a sliding body. There,
+/// the contact takes the face of the segment instead. Returns the line, that face and the normal
+/// of Parry it replaced, both out of the line and in its frame.
+pub(super) fn replace_joint_contacts(
+    context: &mut ContactModificationContext,
+) -> Option<(ColliderHandle, Vector, Vector)> {
+    let colliders = context.colliders;
+    let line_of = |handle| {
+        let collider: &Collider = colliders.get(handle)?;
+        Some((handle, collider, collider.shape().as_polyline()?))
+    };
+    let first = line_of(context.collider1);
+    let is_first = first.is_some();
+    let (handle, collider, line) = first.or_else(|| line_of(context.collider2))?;
+    let rigid = context.rigid_mut()?;
+    let manifold = rigid.manifold;
+    let (segment, out) = if is_first {
+        (manifold.subshape1, manifold.local_n1)
+    } else {
+        (manifold.subshape2, manifold.local_n2)
+    };
+    let face = joint_face(line, segment as usize, out)?;
+
+    let ends = line.segment(segment);
+    let along = ends.b - ends.a;
+    let pose = *collider.position();
+    rigid.solver_contacts.retain(|contact| {
+        let body = if is_first {
+            contact.anchor2
+        } else {
+            contact.anchor1
+        };
+        let from = pose.inverse_transform_point(body) - ends.a;
+        contact.dist = from.dot(face);
+        // A point past the segment is the next one's to hold.
+        (0.0..=along.length_squared()).contains(&from.dot(along))
+    });
+    let normal = pose.rotation * face;
+    *rigid.normal = if is_first { normal } else { -normal };
+    Some((handle, face, out))
+}
+
+/// The face of `segment` on the side of `out`, the contact normal out of the line, when it
+/// replaces `out`. `None` keeps `out`: it is the face, or the line ends there, turns by 90
+/// degrees or more, or has a real corner there with `out` between its two faces.
+fn joint_face(line: &Polyline, segment: usize, out: Vector) -> Option<Vector> {
+    let points = line.vertices();
+    let count = points.len() - 1;
+    let way = |at: usize| points[at + 1] - points[at];
+    let along = way(segment);
+    let toward = |normal: Vector| {
+        if normal.dot(out) < 0.0 {
+            -normal
+        } else {
+            normal
+        }
+    };
+    let face = toward(along.perp().normalize_or_zero());
+    // Two bodies that only touch can have no normal yet.
+    if out == Vector::ZERO || out.distance_squared(face) <= 1.0e-8 {
+        return None;
+    }
+
+    // The neighbour at the end `out` leans to, and its far point from the joint.
+    let closed = points[0] == points[count];
+    let (next, joint, far) = if out.dot(along) > 0.0 {
+        let next = (segment + 1 < count)
+            .then_some(segment + 1)
+            .or(closed.then_some(0))?;
+        (next, points[segment + 1], points[next + 1])
+    } else {
+        let next = segment.checked_sub(1).or(closed.then_some(count - 1))?;
+        (next, points[segment], points[next])
+    };
+    let turned = way(next);
+    if along.dot(turned) <= 0.0 {
+        return None;
+    }
+    let mut beside = turned.perp().normalize_or_zero();
+    if beside.dot(face) < 0.0 {
+        beside = -beside;
+    }
+    let bulges = (far - joint).dot(face) < 0.0;
+    let turn = face.perp_dot(beside);
+    let between = face.perp_dot(out) * turn >= 0.0 && out.perp_dot(beside) * turn >= 0.0;
+    (!(bulges && between)).then_some(face)
 }

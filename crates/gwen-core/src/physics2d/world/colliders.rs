@@ -140,6 +140,8 @@ impl PhysicsWorld {
             .unwrap_or(u32::MAX);
         let groups = rapier2d::geometry::Group::from_bits_truncate(opts.groups.membership);
         let filter = rapier2d::geometry::Group::from_bits_truncate(opts.groups.filter);
+        // A one-way platform and the joints of a polyline change the contacts of the solver.
+        let hooked = opts.is_one_way || shape.shape.as_polyline().is_some();
         let builder = shape
             .translation(Vector::new(opts.offset_x, opts.offset_y))
             .restitution(opts.material.restitution)
@@ -154,7 +156,7 @@ impl PhysicsWorld {
             ))
             .user_data(pack_collider_user_data(entity_index, opts.collider_id))
             .active_events(ActiveEvents::COLLISION_EVENTS)
-            .active_hooks(if opts.is_one_way {
+            .active_hooks(if hooked {
                 ActiveHooks::MODIFY_SOLVER_CONTACTS
             } else {
                 ActiveHooks::empty()
