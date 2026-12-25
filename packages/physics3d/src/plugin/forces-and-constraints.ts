@@ -29,14 +29,14 @@ export function createForcesAndConstraints(
     addForce(entityId: EntityId, force: Partial<Vec3>): void {
       const slot = guardOwned(ctx, entityId, "addForce");
       if (slot === undefined) return;
+      // `in` comes before each axis read of the pushes: without it, once a call has seen vectors of
+      // several shapes, V8 boxes each fractional axis it reads.
+      const x = "x" in force ? (force.x ?? 0) : 0;
+      const y = "y" in force ? (force.y ?? 0) : 0;
+      const z = "z" in force ? (force.z ?? 0) : 0;
       if (ctx.backendMode === "wasm") {
         try {
-          liveWasmBridge(ctx.wasmBridge).physics3d_add_force(
-            slot,
-            force.x ?? 0,
-            force.y ?? 0,
-            force.z ?? 0,
-          );
+          liveWasmBridge(ctx.wasmBridge).physics3d_add_force(slot, x, y, z);
         } catch (err: unknown) {
           throw mapPhysics3DError(ctx, err, "physics3d_add_force");
         }
@@ -44,23 +44,21 @@ export function createForcesAndConstraints(
       }
       const acc = ctx.localForces.get(slot) ?? { x: 0, y: 0, z: 0 };
       ctx.localForces.set(slot, {
-        x: acc.x + (force.x ?? 0),
-        y: acc.y + (force.y ?? 0),
-        z: acc.z + (force.z ?? 0),
+        x: acc.x + x,
+        y: acc.y + y,
+        z: acc.z + z,
       });
     },
 
     addTorque(entityId: EntityId, torque: Partial<Vec3>): void {
       const slot = guardOwned(ctx, entityId, "addTorque");
       if (slot === undefined) return;
+      const x = "x" in torque ? (torque.x ?? 0) : 0;
+      const y = "y" in torque ? (torque.y ?? 0) : 0;
+      const z = "z" in torque ? (torque.z ?? 0) : 0;
       if (ctx.backendMode === "wasm") {
         try {
-          liveWasmBridge(ctx.wasmBridge).physics3d_add_torque(
-            slot,
-            torque.x ?? 0,
-            torque.y ?? 0,
-            torque.z ?? 0,
-          );
+          liveWasmBridge(ctx.wasmBridge).physics3d_add_torque(slot, x, y, z);
         } catch (err: unknown) {
           throw mapPhysics3DError(ctx, err, "physics3d_add_torque");
         }
@@ -68,26 +66,24 @@ export function createForcesAndConstraints(
       }
       const acc = ctx.localTorques.get(slot) ?? { x: 0, y: 0, z: 0 };
       ctx.localTorques.set(slot, {
-        x: acc.x + (torque.x ?? 0),
-        y: acc.y + (torque.y ?? 0),
-        z: acc.z + (torque.z ?? 0),
+        x: acc.x + x,
+        y: acc.y + y,
+        z: acc.z + z,
       });
     },
 
     addForceAtPoint(entityId: EntityId, force: Partial<Vec3>, point: Partial<Vec3>): void {
       const slot = guardOwned(ctx, entityId, "addForceAtPoint");
       if (slot === undefined) return;
+      const x = "x" in force ? (force.x ?? 0) : 0;
+      const y = "y" in force ? (force.y ?? 0) : 0;
+      const z = "z" in force ? (force.z ?? 0) : 0;
       if (ctx.backendMode === "wasm") {
+        const px = "x" in point ? (point.x ?? 0) : 0;
+        const py = "y" in point ? (point.y ?? 0) : 0;
+        const pz = "z" in point ? (point.z ?? 0) : 0;
         try {
-          liveWasmBridge(ctx.wasmBridge).physics3d_add_force_at_point(
-            slot,
-            force.x ?? 0,
-            force.y ?? 0,
-            force.z ?? 0,
-            point.x ?? 0,
-            point.y ?? 0,
-            point.z ?? 0,
-          );
+          liveWasmBridge(ctx.wasmBridge).physics3d_add_force_at_point(slot, x, y, z, px, py, pz);
         } catch (err: unknown) {
           throw mapPhysics3DError(ctx, err, "physics3d_add_force_at_point");
         }
@@ -95,9 +91,9 @@ export function createForcesAndConstraints(
       }
       const acc = ctx.localForces.get(slot) ?? { x: 0, y: 0, z: 0 };
       ctx.localForces.set(slot, {
-        x: acc.x + (force.x ?? 0),
-        y: acc.y + (force.y ?? 0),
-        z: acc.z + (force.z ?? 0),
+        x: acc.x + x,
+        y: acc.y + y,
+        z: acc.z + z,
       });
     },
 
