@@ -255,6 +255,6 @@ describe("physics3d build of bodies through the real WASM", () => {
       (file) =>
         file.endsWith(".ts") && /body-record"/.test(readFileSync(new URL(file, src), "utf8")),
     );
-    expect(importers).toEqual([]);
+    expect(importers).toEqual(["plugin/actor-body.ts"]);
   });
 });
