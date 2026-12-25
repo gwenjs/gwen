@@ -15,6 +15,7 @@ import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
 import { useStaticBody } from "../../src/composables/use-static-body";
+import type { Physics3DColliderShape } from "../../src/types/colliders";
 import { codeOf, disposeActorWorlds, openActorWorld, thrown } from "../support/actor-world";
 
 afterEach(disposeActorWorlds);
@@ -648,22 +649,23 @@ describe("convex and compound on the actor body", () => {
   it("convex moves as served", async () => {
     const start = { x: 0, y: 2, z: 0 };
     const spin = { x: 1, y: 2, z: 3 };
-    const fly = async (served: boolean) => {
+    /** 180 frames of the body of `add`, else of the body the service makes with `shape`. */
+    const fly = async (shape: Physics3DColliderShape, add?: () => void) => {
       const world = await openActorWorld();
       const ground = world.engine.createEntity();
       world.physics.createBody(ground, { kind: "fixed", initialPosition: { x: 0, y: -1 } });
       world.physics.addCollider(ground, { shape: { ...UNIT, halfX: 10, halfZ: 10 } });
       let id: EntityId | undefined;
       const options = { initialPosition: start, initialAngularVelocity: spin };
-      if (served) {
+      if (add === undefined) {
         id = world.engine.createEntity();
-        // The service adds the 1 kg of the hull to `mass`.
+        // The service adds the 1 kg of the shape to `mass`.
         world.physics.createBody(id, { kind: "dynamic", mass: 4, ...options });
-        world.physics.addCollider(id, { shape: { type: "convex", vertices: corners() } });
+        world.physics.addCollider(id, { shape });
       } else {
         await world.spawn(() => {
           id = useEntityId("test");
-          hull();
+          add();
           useDynamicBody({ mass: 5, ...options });
         });
       }
@@ -675,7 +677,29 @@ describe("convex and compound on the actor body", () => {
       await world.close();
       return frames;
     };
-    expect(await fly(false)).toEqual(await fly(true));
+    const convex = { type: "convex", vertices: corners() } as const;
+    const solid = await fly(convex);
+    expect(await fly(convex, () => void hull())).toEqual(solid);
+    // A shape removed before the build leaves nothing behind.
+    const cube = () => useBoxCollider({ w: 1, h: 1 });
+    expect(
+      await fly(convex, () => {
+        hull().remove();
+        hull();
+      }),
+    ).toEqual(solid);
+    expect(
+      await fly(convex, () => {
+        cube().remove();
+        hull();
+      }),
+    ).toEqual(solid);
+    expect(
+      await fly(UNIT, () => {
+        hull().remove();
+        cube();
+      }),
+    ).toEqual(await fly(UNIT));
   });
 
   it("convex material", async () => {
