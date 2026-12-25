@@ -94,6 +94,20 @@ impl Scene {
         Ok((slot, handle))
     }
 
+    /// A kinematic body with no collider, placed and turned by its node: its slot and handle.
+    fn noded(&mut self, x: f32, y: f32, turn: f32) -> Result<(u32, u32), Physics2DError> {
+        let slot = self.engine.create_entity().map_err(Physics2DError::Core)?;
+        let slot = slot.index();
+        let (x, y) = self.at(x, y);
+        self.engine
+            .add_entity_transform(slot, x, y, turn * self.side * self.up, 1.0, 1.0)
+            .map_err(Physics2DError::Core)?;
+        let handle = self.engine.physics_add_rigid_body(
+            slot, None, None, 2, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, None, None,
+        )?;
+        Ok((slot, handle))
+    }
+
     /// A box collider, id `id`, of half sizes `hw`, `hh` at `offset` from its body.
     fn boxed(
         &mut self,
@@ -321,6 +335,26 @@ fn step_climb() -> Fallible {
             let same = close(&end, &[0.69, 0.56 + dy, 0.0]);
             assert_eq!(same, true, "{shape:?} {dy}: {end:?}");
         }
+        // The corner 0.1 to 0.25 above the feet, over no floor or one more than a step under it,
+        // falling, walking and jumping into it: no lift, never grounded.
+        for (corner, dy) in [0.1, 0.2, 0.25]
+            .iter()
+            .flat_map(|c| [-0.01, -0.001, 0.02].map(|d| (c, d)))
+        {
+            for floor in [false, true] {
+                let y = 0.9 - corner;
+                let end = mirrored(|scene| {
+                    if floor {
+                        scene.block((-10.0, 10.0), (-1.2, -0.2))?;
+                    }
+                    scene.block((1.0, 6.0), (-1.0, 0.4))?;
+                    let hero = scene.hero(shape, 0.69, y)?;
+                    scene.play(hero, 0.1, dy, 2)
+                })?;
+                let low = end[1] < y + 2.0 * dy.max(0.0) + 1.0e-3 && end[2] == 0.0;
+                assert_eq!(low, true, "{shape:?} {corner} {dy} {floor}: {end:?}");
+            }
+        }
     }
     Ok(())
 }
@@ -479,6 +513,30 @@ fn ground_answer() -> Fallible {
             Ok(answer(&moved, NONE))
         })?;
         assert_eq!(air, [0.0, 1.0, 0.0, 0.0], "{at:?} {dy}");
+    }
+    // Beside the corner of a ledge, with no floor or one more than a step under it: it falls.
+    for (shape, floor) in shapes().flat_map(|shape| [false, true].map(|floor| (shape, floor))) {
+        // The side of the box clears the corner by the gap; a round bottom still reaches it.
+        let x = if matches!(shape, Shape::Box) {
+            -0.32
+        } else {
+            -0.305
+        };
+        let fall = mirrored(|scene| {
+            if floor {
+                scene.block((-10.0, 10.0), (-1.6, -0.6))?;
+            }
+            scene.block((0.0, 2.0), (-1.0, 0.0))?;
+            let hero = scene.hero(shape, x, 0.6)?;
+            let mut trace = Trace::new();
+            for _ in 0..5 {
+                trace.extend(answer(&scene.walk(hero, 0.0, -0.1)?, NONE));
+            }
+            trace.push(scene.place(hero)?.1);
+            Ok(trace)
+        })?;
+        let free = fall[..20] == [0.0, 1.0, 0.0, 0.0].repeat(5)[..] && fall[20] < 0.2;
+        assert_eq!(free, true, "{shape:?} {floor}: {fall:?}");
     }
     // With no gravity, up is +Y.
     let mut still = Scene::new(1.0, 1.0, 1.0, 0.0)?;
@@ -762,17 +820,7 @@ fn before_first_step() -> Fallible {
     for from_node in [false, true] {
         let end = mirrored(|scene| {
             let (slot, handle) = if from_node {
-                let slot = scene.engine.create_entity().map_err(Physics2DError::Core)?;
-                let slot = slot.index();
-                let (x, y) = scene.at(2.0, 3.0);
-                scene
-                    .engine
-                    .add_entity_transform(slot, x, y, 0.0, 1.0, 1.0)
-                    .map_err(Physics2DError::Core)?;
-                let handle = scene.engine.physics_add_rigid_body(
-                    slot, None, None, 2, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, None, None,
-                )?;
-                (slot, handle)
+                scene.noded(2.0, 3.0, 0.0)?
             } else {
                 scene.body(2, 2.0, 3.0)?
             };
@@ -792,6 +840,15 @@ fn before_first_step() -> Fallible {
         let want = [2.0, 3.0, 0.5, 0.25, 2.5, 3.25, 5.5, 1.25];
         assert_eq!(close(&end, &want), true, "{from_node}: {end:?}");
     }
+    // A node turned by a quarter before the first step: the move casts the pose it reads, 1 wide.
+    let turned = mirrored(|scene| {
+        scene.block((1.0, 1.2), (0.0, 3.0))?;
+        scene.engine.physics_step(DT)?;
+        let (slot, handle) = scene.noded(0.0, 1.0, std::f32::consts::FRAC_PI_2)?;
+        scene.dress(handle, Shape::Box, (EVERY, EVERY))?;
+        scene.play(slot, 2.0, 0.0, 1)
+    })?;
+    assert_eq!(close(&turned, &[0.49, 1.0, 0.0]), true, "{turned:?}");
     // A teleport before the first step too.
     let pending = mirrored(|scene| {
         let (slot, handle) = scene.body(2, 2.0, 3.0)?;
