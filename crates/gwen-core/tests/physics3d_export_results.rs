@@ -695,3 +695,149 @@ fn the_ignored_body_takes_no_place_in_the_overlap_limit() -> Result<(), Physics3
     }
     Ok(())
 }
+
+// ── A cast answers in metres for any length of direction ─────────────────────
+
+/// The lengths each direction is given in.
+const LENGTHS: [f32; 3] = [1.0, 2.0, 0.5];
+
+const ALONG_X: [f32; 3] = [1.0, 0.0, 0.0];
+
+/// A stepped engine with a flat wall, the body 1, its face at `x - 0.5`.
+fn engine_with_wall(x: f32) -> Result<Engine, Physics3DError> {
+    let mut engine = engine()?;
+    init(&mut engine);
+    add(&mut engine, 1, x, 0)?;
+    engine.physics3d_add_box_collider(
+        1, 0.5, 10.0, 10.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL_BITS, ALL_BITS, 1, None,
+    )?;
+    engine.physics3d_step(0.016)?;
+    Ok(engine)
+}
+
+/// The row of a ray from `(0, 2, 3)`.
+fn wall_ray(
+    engine: &Engine,
+    [dx, dy, dz]: [f32; 3],
+    max_dist: f32,
+) -> Result<Vec<f32>, Physics3DError> {
+    engine.physics3d_cast_ray(
+        0.0, 2.0, 3.0, dx, dy, dz, max_dist, ALL_BITS, ALL_BITS, true, NONE,
+    )
+}
+
+/// The row of a ball of radius 0.25 cast from `(0, 2, 3)`.
+fn wall_ball(
+    engine: &Engine,
+    [dx, dy, dz]: [f32; 3],
+    max_dist: f32,
+) -> Result<Vec<f32>, Physics3DError> {
+    engine.physics3d_cast_shape(
+        0.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0, dx, dy, dz, 1, 0.25, 0.0, 0.0, max_dist, ALL_BITS,
+        ALL_BITS, NONE,
+    )
+}
+
+/// The unit vector along `(2, 1, 0.5)`, a direction off every axis.
+fn off_axis() -> [f32; 3] {
+    let length = 5.25_f32.sqrt();
+    [2.0 / length, 1.0 / length, 0.5 / length]
+}
+
+/// The distance, the normal and the point of `seen` are those of `want`.
+fn assert_same_answer(seen: &[f32], want: &[f32], tolerance: f32, length: f32) {
+    let answer = |row: &[f32]| row.iter().skip(2).take(7).copied().collect::<Vec<_>>();
+    let (seen, want) = (answer(seen), answer(want));
+    let close = seen
+        .iter()
+        .zip(&want)
+        .filter(|(a, b)| (*a - *b).abs() <= tolerance)
+        .count();
+    // Seven numbers each: a miss has none.
+    assert_eq!(
+        (seen.len(), close),
+        (7, 7),
+        "length {length}: {seen:?} is not {want:?}"
+    );
+}
+
+#[test]
+fn ray_answers_the_same_wall_for_any_direction_length() -> Result<(), Physics3DError> {
+    let engine = engine_with_wall(4.0)?;
+    let off_axis_distance = 3.5 * 5.25_f32.sqrt() / 2.0;
+    for (direction, tolerance, distance) in
+        [(ALONG_X, 0.0, 3.5), (off_axis(), 1e-4, off_axis_distance)]
+    {
+        let unit = wall_ray(&engine, direction, 100.0)?;
+        assert_hit(hit_of(&unit), 1, distance);
+        for length in LENGTHS {
+            let row = wall_ray(&engine, direction.map(|c| c * length), 100.0)?;
+            assert_same_answer(&row, &unit, tolerance, length);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn shape_answers_the_same_wall_for_any_direction_length() -> Result<(), Physics3DError> {
+    let engine = engine_with_wall(4.0)?;
+    let off_axis_distance = 3.25 * 5.25_f32.sqrt() / 2.0;
+    for (direction, tolerance, distance) in
+        [(ALONG_X, 0.0, 3.25), (off_axis(), 1e-4, off_axis_distance)]
+    {
+        let unit = wall_ball(&engine, direction, 100.0)?;
+        assert_hit(hit_of(&unit), 1, distance);
+        for length in LENGTHS {
+            let row = wall_ball(&engine, direction.map(|c| c * length), 100.0)?;
+            assert_same_answer(&row, &unit, tolerance, length);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn ray_max_dist_is_metres_for_any_direction_length() -> Result<(), Physics3DError> {
+    // The faces are 6 and 4 metres away.
+    let (far, near) = (engine_with_wall(6.5)?, engine_with_wall(4.5)?);
+    for length in LENGTHS {
+        let direction = ALONG_X.map(|c| c * length);
+        assert_eq!(
+            hit_of(&wall_ray(&far, direction, 5.0)?),
+            None,
+            "length {length}"
+        );
+        assert_hit(hit_of(&wall_ray(&near, direction, 5.0)?), 1, 4.0);
+    }
+    Ok(())
+}
+
+#[test]
+fn shape_max_dist_is_metres_for_any_direction_length() -> Result<(), Physics3DError> {
+    // The ball reaches the faces after 6 and 4 metres.
+    let (far, near) = (engine_with_wall(6.75)?, engine_with_wall(4.75)?);
+    for length in LENGTHS {
+        let direction = ALONG_X.map(|c| c * length);
+        assert_eq!(
+            hit_of(&wall_ball(&far, direction, 5.0)?),
+            None,
+            "length {length}"
+        );
+        assert_hit(hit_of(&wall_ball(&near, direction, 5.0)?), 1, 4.0);
+    }
+    Ok(())
+}
+
+#[test]
+fn huge_and_tiny_directions_answer_in_metres() -> Result<(), Physics3DError> {
+    let engine = engine_with_wall(4.0)?;
+    // Along the diagonal of x and y, then along x with a subnormal length.
+    let diagonal = std::f32::consts::SQRT_2;
+    for (direction, ray, ball) in [
+        ([f32::MAX, f32::MAX, 0.0], 3.5 * diagonal, 3.25 * diagonal),
+        ([1e-40, 0.0, 0.0], 3.5, 3.25),
+    ] {
+        assert_hit(hit_of(&wall_ray(&engine, direction, 100.0)?), 1, ray);
+        assert_hit(hit_of(&wall_ball(&engine, direction, 100.0)?), 1, ball);
+    }
+    Ok(())
+}
