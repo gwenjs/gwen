@@ -1,8 +1,9 @@
 //! Collision record shared by width.
 //!
-//! `CollisionEvent<u32>` matches the 2D wire: 20 bytes, collider ids at
-//! offsets 8 and 12, `flags: u8` at offset 16. `CollisionEvent<u16>` is 16
-//! bytes, with collider ids at offsets 8 and 10 and `flags: u8` at offset 12.
+//! `CollisionEvent<u32>` matches the 2D wire: 28 bytes, collider ids at
+//! offsets 8 and 12, `flags: u8` at offset 16, `normal` at offsets 20 and 24.
+//! `CollisionEvent<u16>` is 24 bytes, with collider ids at offsets 8 and 10,
+//! `flags: u8` at offset 12 and `normal` at offsets 16 and 20.
 //! That layout is not the 3D wire. 3D keeps `PhysicsCollisionEvent3D`
 //! (`crates/gwen-core/src/physics3d/events.rs:22-33`): `flags: u32` at offset 8
 //! and `u32` collider ids at offsets 12 and 16.
@@ -25,4 +26,7 @@ pub struct CollisionEvent<Id> {
     /// Bit 0 is 1 when the contact started and 0 when it stopped. 2D: bit 1 says the
     /// collider of side A was removed before the step, bit 2 the one of side B.
     pub flags: u8,
+    /// World normal `[x, y]`, unit length, from A to B. Zero for a sensor pair and for an
+    /// ended contact.
+    pub normal: [f32; 2],
 }

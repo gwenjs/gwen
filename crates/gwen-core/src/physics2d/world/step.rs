@@ -1,11 +1,21 @@
 use super::*;
 
+/// The world normal from collider 1 to collider 2: the manifold of the deepest contact, else
+/// the first one, else zero. A compound pair can have an empty first manifold.
+fn contact_normal(pair: &ContactPair) -> Vector {
+    pair.find_deepest_contact()
+        .map(|(manifold, _)| manifold)
+        .or_else(|| pair.manifolds().first())
+        .map_or(Vector::ZERO, |manifold| manifold.data.normal)
+}
+
 /// The event the handler stores, or `None` when a collider is unknown or its entity is `u32::MAX`.
 /// A collider in `removed` sets `flags` bit 1 (value 2) for side A, bit 2 (value 4) for side B.
 fn collision_record(
     colliders: &ColliderSet,
     removed: &FxHashMap<ColliderHandle, u128>,
     event: CollisionEvent,
+    contact_pair: Option<&ContactPair>,
 ) -> Option<StaticCollisionEvent> {
     let mut flags = u8::from(event.started());
     let mut side = |handle: ColliderHandle, bit: u8| {
@@ -22,12 +32,17 @@ fn collision_record(
     if ea == u32::MAX || eb == u32::MAX {
         return None;
     }
+    // Zero for an ended contact, so nothing is left over from an old step. A sensor has no pair.
+    let normal = contact_pair
+        .filter(|_| event.started())
+        .map_or(Vector::ZERO, contact_normal);
     Some(StaticCollisionEvent {
         entity_a: ea,
         entity_b: eb,
         collider_a_id: ca.unwrap_or(u32::MAX),
         collider_b_id: cb.unwrap_or(u32::MAX),
         flags,
+        normal: [normal.x, normal.y],
     })
 }
 
@@ -37,10 +52,10 @@ impl EventHandler for EventCollector<'_> {
         _bodies: &RigidBodySet,
         colliders: &ColliderSet,
         event: CollisionEvent,
-        _contact_pair: Option<&ContactPair>,
+        contact_pair: Option<&ContactPair>,
     ) {
         let mut guard = self.buf.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(record) = collision_record(colliders, &guard.removed, event) {
+        if let Some(record) = collision_record(colliders, &guard.removed, event, contact_pair) {
             guard.push(record);
         }
     }

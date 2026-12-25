@@ -42,7 +42,9 @@ Les codes passés à `onError` sont `LAYER_ERROR_CODES`. Ils n'ont pas de préfi
 
 Le pas de 16 octets : drapeaux `u32` à +8, identifiants `u16` à +12 et +14. `0xffff` signifie absent.
 
-Le pas de 20 octets est la disposition 2D en vigueur : identifiants `u32` à +8 et +12, drapeaux `u8` à +16. `0xffffffff` signifie absent.
+Le pas de 28 octets est la disposition 2D en vigueur : identifiants `u32` à +8 et +12, drapeaux `u8` à +16, puis la normale en deux `f32` à +20 et +24. `0xffffffff` signifie absent. Le champ `normal` de l'événement vaut `{ x, y, z }` avec `z` à 0, dans le repère du monde, de A vers B. Il est entièrement nul pour une paire avec capteur et pour un contact terminé. Le lecteur crée l'objet une fois par entrée du pool et le réécrit à la lecture suivante.
+
+Le pas de 20 octets est le même enregistrement sans la normale. Une disposition sans normale laisse `normal` absent.
 
 Le pas de 20 octets avec `flagsAt: 8` est la disposition 3D en vigueur : drapeaux `u32` à +8, identifiants `u32` à +12 et +16. `0xffffffff` signifie absent.
 
