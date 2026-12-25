@@ -15,12 +15,13 @@ import { liveWasmBridge } from "../internal/unchecked";
 import type { Physics3DAPI } from "../types/api";
 import type { BodyKind, Physics3DBodyHandle, Physics3DBodyOptions } from "../types/bodies";
 import type { Physics3DColliderOptions, Physics3DColliderShape } from "../types/colliders";
+import type { MeshHook } from "./actor-mesh";
 import { applyWasmBodyOptions } from "./body-management";
 import * as at from "./body-record";
 import { addColliderImpl, trackLocalCollider } from "./collider-management";
 import { entitySlot, setBodyOwner } from "./entity-owner";
 import { kindToU8, resolveColliderMaterial } from "./physics3d-utils";
-import { bodySeams, type PluginContext } from "./plugin-context";
+import { bodySeams, bvhKey, type PluginContext } from "./plugin-context";
 import { callPhysics3DExport } from "./wasm-errors";
 
 type Pose = { readonly position: Partial<Vec3>; readonly rotation?: Partial<Quat> | undefined };
@@ -48,7 +49,11 @@ export type Collider3D = Omit<
         readonly oneWay?: boolean;
         readonly axis?: "x" | "y" | "z"; // Capsule only.
       }
-    | { readonly shape: Shape<"mesh" | "convex">; readonly oneWay?: never }
+    | {
+        readonly shape: Shape<"mesh" | "convex">;
+        readonly oneWay?: never;
+        readonly mesh?: MeshHook; // Mesh only.
+      }
     | ({ readonly shape: Shape<"heightfield"> } & { readonly [K in Never]?: never })
   );
 
@@ -72,6 +77,18 @@ function sizesOf(shape: RoundShape) {
 function optionsOf(id: number, collider: Collider3D, body: Body3D | undefined) {
   const { layer = body?.layer, mask = body?.mask } = collider;
   return { ...collider, colliderId: id, layer, mask };
+}
+
+/** `addColliderImpl`, or the hook of a mesh that has one. */
+function addShape(ctx: PluginContext, entityId: EntityId, options: ReturnType<typeof optionsOf>) {
+  if ("mesh" in options && options.mesh) return options.mesh(ctx, entityId, options);
+  addColliderImpl(ctx, entityId, options);
+}
+
+/** A mesh still loading, failed or aborted: Rust holds no collider to write. */
+function isAbsent(ctx: PluginContext, slot: number, id: number): boolean {
+  const load = ctx._pendingBvhLoads.get(bvhKey(slot, id));
+  return load?.landed === false && load.body === ctx.bodyByEntity.get(slot);
 }
 
 /** Writes the record in the build buffer and builds it. */
@@ -148,7 +165,7 @@ function build(
   ctx.pending.delete(entityId);
   if (served) {
     colliders.forEach((collider, id) => {
-      if (collider) addColliderImpl(ctx, entityId, optionsOf(id, collider, body));
+      if (collider) addShape(ctx, entityId, optionsOf(id, collider, body));
     });
     if (record) ctx.pending.set(entityId, record);
     return undefined;
@@ -177,7 +194,7 @@ function build(
       if (collider === undefined) return;
       const options = optionsOf(id, collider, body);
       if (id < recorded.length) return void trackLocalCollider(ctx, slot, options, id);
-      addColliderImpl(ctx, entityId, options);
+      addShape(ctx, entityId, options);
     });
     return handle.bodyId;
   } catch (err: unknown) {
@@ -265,10 +282,9 @@ function bodiesOf(physics: Physics3DAPI): Bodies {
     },
     add(entityId, id, collider, body) {
       if (ownsBody(ctx, entityId)) {
-        const loading = ctx._pendingBvhLoads.get(id);
-        addColliderImpl(ctx, entityId, optionsOf(id, collider, body));
-        // Rapier adds it enabled even on a body that is off. A mesh still loading is not there yet.
-        if (ctx._pendingBvhLoads.get(id) === loading) this.setEnabled(entityId, id, true);
+        addShape(ctx, entityId, optionsOf(id, collider, body));
+        // Rapier adds it enabled even on a body that is off.
+        this.setEnabled(entityId, id, true);
         return;
       }
       // The service removed the body in the factory: this collider makes a new one, alone.
@@ -285,13 +301,16 @@ function bodiesOf(physics: Physics3DAPI): Bodies {
     },
     remove: (entityId, id) => void physics.removeCollider(entityId, id),
     setEnabled(entityId, id, on) {
+      const slot = entitySlot(entityId);
+      if (isAbsent(ctx, slot, id)) return;
       call("physics3d_set_collider_enabled", () =>
-        bridge().physics3d_set_collider_enabled(entitySlot(entityId), id, on),
+        bridge().physics3d_set_collider_enabled(slot, id, on),
       );
     },
     setMaterial(entityId, id, collider) {
       const { friction, restitution } = resolveColliderMaterial(collider);
       const slot = entitySlot(entityId);
+      if (isAbsent(ctx, slot, id)) return;
       call("physics3d_set_collider_material", () =>
         bridge().physics3d_set_collider_material(slot, id, friction, restitution),
       );

@@ -22,7 +22,7 @@ import {
 import { createForcesAndConstraints } from "../src/plugin/forces-and-constraints";
 import { createJointMethods } from "../src/plugin/joint-management";
 import { createPathfindingMethods } from "../src/plugin/pathfinding-service";
-import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
+import { bvhKey, createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
 import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { engineWithTable } from "./support/engine-bridge";
 import { fakeEngine } from "./support/fake-engine";
@@ -345,11 +345,18 @@ describe("colliders", () => {
       { colliderId: 7, shape: { type: "box", halfX: 1, halfY: 1, halfZ: 1 } },
     ]);
     const ac = new AbortController();
-    ctx._pendingBvhLoads.set(7, { ac, ready: Promise.resolve(), reject: () => undefined });
+    ctx._pendingBvhLoads.set(bvhKey(SLOT_A, 7), {
+      colliderId: 7,
+      ac,
+      ready: Promise.resolve(),
+      reject: () => undefined,
+      body: ctx.bodyByEntity.get(SLOT_A),
+      landed: false,
+    });
 
     expect(createRemoveCollider(ctx)(ENTITY_A, 7)).toBe(true);
     expect(ac.signal.aborted).toBe(true);
-    expect(ctx._pendingBvhLoads.has(7)).toBe(false);
+    expect(ctx._pendingBvhLoads.has(bvhKey(SLOT_A, 7))).toBe(false);
     expect(ctx.localColliders.get(SLOT_A)).toHaveLength(0);
   });
 

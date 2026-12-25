@@ -334,6 +334,7 @@ describe("mesh loads of the actor body", () => {
           true,
         ]);
         await world.close();
+        brokenWorker = false;
       }
     }
   });
@@ -410,6 +411,17 @@ describe("mesh loads of the actor body", () => {
         brokenWorker = false;
       }
     }
+
+    // A rebuild in a load puts the mesh in the world: it takes changes from then.
+    const rebuilt = await openActorWorld();
+    const { handles, id } = await spawnWith(rebuilt, meshAt("url").collider);
+    const next = ground(4);
+    if (id !== undefined) rebuilt.physics.rebuildMeshCollider(id, 0, next.vertices, next.indices);
+    expect(await holds(rebuilt, 4)).toEqual([true]);
+    if (handles[0]) handles[0].enabled = false;
+    expect(await holds(rebuilt, 4)).toEqual([false]);
+    await answer();
+    await rebuilt.close();
 
     // Written again once the mesh is there, the values hold.
     for (const form of SLOW) {

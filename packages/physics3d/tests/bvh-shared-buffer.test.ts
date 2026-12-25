@@ -13,7 +13,7 @@ import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";
 import { Physics3DErrorCodes } from "../src/errors/codes";
 import { copyForTransfer, isArrayBuffer } from "../src/internal/array-buffer";
 import { addColliderImpl } from "../src/plugin/collider-management";
-import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
+import { bvhKey, createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
 import { fakeEngine } from "./support/fake-engine";
 import { surfaceOf, wasmBridgeService } from "./support/wasm-bridge";
 import { partialBridge } from "./support/partial-bridge";
@@ -99,7 +99,7 @@ describe("mesh collider BVH job — buffers handed to the worker", () => {
     expect(
       addColliderImpl(ctx, ENTITY, { shape: { type: "mesh", vertices, indices }, colliderId: 1 }),
     ).toBe(true);
-    await ctx._pendingBvhLoads.get(1)?.ready;
+    await ctx._pendingBvhLoads.get(bvhKey(SLOT, 1))?.ready;
 
     expect(posted).toHaveLength(1);
     expect(posted[0]?.vertices.length).toBe(vertices.length);
@@ -120,7 +120,7 @@ describe("mesh collider BVH job — buffers handed to the worker", () => {
       expect(
         addColliderImpl(ctx, ENTITY, { shape: { type: "mesh", vertices, indices }, colliderId: 2 }),
       ).toBe(true);
-      const ready = ctx._pendingBvhLoads.get(2)?.ready;
+      const ready = ctx._pendingBvhLoads.get(bvhKey(SLOT, 2))?.ready;
 
       await expect(ready).rejects.toMatchObject({ code: Physics3DErrorCodes.BVH_LOAD_FAILED });
       expect(posted).toHaveLength(0);
@@ -141,7 +141,7 @@ describe("mesh collider BVH job — buffers handed to the worker", () => {
       expect(
         addColliderImpl(ctx, ENTITY, { shape: { type: "mesh", vertices, indices }, colliderId: 3 }),
       ).toBe(true);
-      const ready = ctx._pendingBvhLoads.get(3)?.ready;
+      const ready = ctx._pendingBvhLoads.get(bvhKey(SLOT, 3))?.ready;
 
       await expect(ready).rejects.toMatchObject({ code: Physics3DErrorCodes.BVH_LOAD_FAILED });
       expect(posted).toHaveLength(0);
