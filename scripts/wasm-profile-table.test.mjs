@@ -702,3 +702,26 @@ test("the matrix workflow does not run build:ts", () => {
     .join("\n");
   assert.equal(code.includes("pnpm build:ts"), false);
 });
+
+/**
+ * Lines of the workflow that match, comment lines left out.
+ * This covers every `run:` form: block, folded and one line.
+ * @param {RegExp} pattern
+ */
+function workflowLines(pattern) {
+  return readFileSync(workflowPath, "utf8")
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#") && pattern.test(line));
+}
+
+test("no step of the matrix workflow edits a Cargo.toml", () => {
+  assert.deepEqual(workflowLines(/Cargo\.toml/), []);
+});
+
+test("no step of the matrix workflow builds the crate alone", () => {
+  assert.deepEqual(workflowLines(/\bcargo\s+(?:\+\S+\s+)?(?:build|rustc)\b/), []);
+});
+
+test("the matrix workflow makes and uploads no lto folder", () => {
+  assert.deepEqual(workflowLines(/\blto\b/i), []);
+});
