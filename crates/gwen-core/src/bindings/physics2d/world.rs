@@ -86,9 +86,12 @@ impl Engine {
         // Coalescing logic is handled in the event buffer or world
     }
 
-    /// ABI shim. Does nothing; `_enabled` is ignored.
-    /// Cannot fail: the body ignores the argument.
-    pub fn physics_set_global_ccd_enabled(&mut self, _enabled: u32) {
-        // CCD logic handled in the world
+    /// CCD of the bodies created after this call with no option of their own: on (any value
+    /// but `0`) or off. See `PhysicsWorld::set_global_ccd_enabled`.
+    /// Cannot fail: sets a flag of the world; no world does nothing.
+    pub fn physics_set_global_ccd_enabled(&mut self, enabled: u32) {
+        if let Some(world) = self.physics2d.world.as_mut() {
+            world.set_global_ccd_enabled(enabled != 0);
+        }
     }
 }

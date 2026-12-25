@@ -63,7 +63,7 @@ export default defineConfig({
 | `qualityPreset` | `'low' \| 'medium' \| 'high' \| 'esport'` | `'medium'` | Préréglage de qualité physique |
 | `eventMode` | `'pull' \| 'hybrid'` | `'pull'` | Mode de lecture des événements de collision |
 | `coalesceEvents` | `boolean` | `true` | Fusionner les événements de collision dupliqués |
-| `ccdEnabled` | `boolean` | auto | Détection de collision continue (activée automatiquement à `'high'`/`'esport'`) |
+| `ccdEnabled` | `boolean` | auto | Détection de collision continue (par défaut : activée à `'high'`/`'esport'`). Un corps rapide s'arrête déjà sur les corps statiques ; l'option l'arrête aussi sur les corps cinématiques et dynamiques. L'option d'un corps l'emporte. Deux corps dynamiques rapides qui prennent tous deux l'option du monde se traversent, comme deux corps avec leur propre `ccdEnabled: true`. Rapide : plus de la moitié de son épaisseur en un pas |
 | `layers` | `Record<string, number>` | `{}` | Couches de collision (index de bit 0–31) |
 | `debug` | `boolean` | `false` | Activer le renderer de débogage |
 

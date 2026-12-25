@@ -493,10 +493,11 @@ export interface Physics2DWasmBridge {
    */
   physics_set_fixed_rotation(slot: number, fixed: boolean): void;
   /**
-   * ABI shim. Does nothing; `_enabled` is ignored.
-   * Cannot fail: the body ignores the argument.
+   * CCD of the bodies created after this call with no option of their own: on (any value
+   * but `0`) or off. See `PhysicsWorld::set_global_ccd_enabled`.
+   * Cannot fail: sets a flag of the world; no world does nothing.
    */
-  physics_set_global_ccd_enabled(_enabled: number): void;
+  physics_set_global_ccd_enabled(enabled: number): void;
   /**
    * Set the next kinematic position (with angle) of a 2D body.
    *
