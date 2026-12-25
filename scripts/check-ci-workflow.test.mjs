@@ -2463,6 +2463,7 @@ test("no other job can start in a miri-only run", () => {
     "rust-miri-full-tail",
     "rust-miri-physics",
     "rust-miri-physics-build",
+    "rust-miri-physics-files",
     "ci-status",
     "agent-hygiene",
   ]);
@@ -2539,7 +2540,7 @@ test("rust-miri-step runs the step tests on x86_64 under Stacked Borrows", () =>
     assert.ok(job.includes(`run: ${command}\n`), command);
   }
   assert.equal(ci.split("-Zmiri-tree-borrows").length - 1, 0, "no -Zmiri-tree-borrows in ci.yml");
-  // Only step 1 of rust-miri-full may disable isolation: it reads source files.
+  // Only the full shards and the physics files legs disable isolation: they read source files.
   for (const id of ["rust-miri", "rust-miri-step", "rust-miri-physics"]) {
     assert.equal(
       jobBlock(ci, id).includes("-Zmiri-disable"),
@@ -2549,8 +2550,11 @@ test("rust-miri-step runs the step tests on x86_64 under Stacked Borrows", () =>
   }
   assert.equal(
     ci.split("-Zmiri-disable").length - 1,
-    MIRI_SHARDS.reduce((sum, id) => sum + jobBlock(ci, id).split("-Zmiri-disable").length - 1, 0),
-    "-Zmiri-disable appears only in the rust-miri-full shards",
+    [...MIRI_SHARDS, "rust-miri-physics-files"].reduce(
+      (sum, id) => sum + jobBlock(ci, id).split("-Zmiri-disable").length - 1,
+      0,
+    ),
+    "-Zmiri-disable appears only in the rust-miri-full shards and the physics files legs",
   );
   assert.doesNotMatch(jobBlock(ci, "rust-miri"), /MIRIFLAGS/);
   const status = jobBlock(ci, "ci-status");
