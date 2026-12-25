@@ -62,6 +62,8 @@ export interface MetricThreshold {
 export interface PerfThresholds {
   /** Threshold file format version. */
   version: number;
+  /** Margin of the limits over the measures, and the source of these measures. */
+  margin?: string;
   /** Map of metric name → threshold definition. */
   metrics: Record<string, MetricThreshold>;
   /** Reserved metric names and their status strings. */

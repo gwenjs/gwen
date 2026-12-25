@@ -16,10 +16,27 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import unitConfig from "../vitest.config.ts";
 import { evaluatePerfGate } from "./perf-score";
-import type { PerfPayload } from "./perf-score";
+import type { PerfPayload, PerfThresholds } from "./perf-score";
 import thresholds from "./physics-perf-thresholds.json";
 
 const benchDir = path.resolve(fileURLToPath(new URL(".", import.meta.url)));
+
+// ---------------------------------------------------------------------------
+// Example limits
+// ---------------------------------------------------------------------------
+
+/** Limits for the hand-written payloads, not the real ones. */
+const EXAMPLE_LIMITS: PerfThresholds = {
+  version: 1,
+  metrics: {
+    solverHighStepP95Ms: { max: 10, weight: 3 },
+    solverHighTunnelRate: { max: 0, weight: 4 },
+    solverEsportStepP95Ms: { max: 12, weight: 2 },
+    solverEsportTunnelRate: { max: 0, weight: 4 },
+    tilemapBuildMs: { max: 1000, weight: 2 },
+    tilemapPatchMs: { max: 120, weight: 2 },
+  },
+};
 
 // ---------------------------------------------------------------------------
 // CI measures
@@ -200,7 +217,7 @@ describe("bench infrastructure", () => {
       tilemap: { buildMs: 200, patchMs: 10 },
     };
 
-    const report = evaluatePerfGate(payload, thresholds);
+    const report = evaluatePerfGate(payload, EXAMPLE_LIMITS);
     expect(report.verdict).toBe("pass");
     expect(report.score).toBe(100);
   });
@@ -231,7 +248,7 @@ describe("bench infrastructure", () => {
       tilemap: { buildMs: 200, patchMs: 10 },
     };
 
-    const report = evaluatePerfGate(payload, thresholds);
+    const report = evaluatePerfGate(payload, EXAMPLE_LIMITS);
     expect(report.verdict).toBe("fail");
   });
 });

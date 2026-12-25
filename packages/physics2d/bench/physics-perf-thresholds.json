@@ -1,12 +1,13 @@
 {
   "version": 1,
+  "margin": "Time limits are 4x the slowest of 18 CI jobs (Benchmarks) on 2026-12-25, rounded up.",
   "metrics": {
-    "solverHighStepP95Ms": { "max": 10, "weight": 3 },
+    "solverHighStepP95Ms": { "max": 0.45, "weight": 3 },
     "solverHighTunnelRate": { "max": 0, "weight": 4 },
-    "solverEsportStepP95Ms": { "max": 12, "weight": 2 },
+    "solverEsportStepP95Ms": { "max": 0.46, "weight": 2 },
     "solverEsportTunnelRate": { "max": 0, "weight": 4 },
-    "tilemapBuildMs": { "max": 1000, "weight": 2 },
-    "tilemapPatchMs": { "max": 120, "weight": 2 }
+    "tilemapBuildMs": { "max": 4.6, "weight": 2 },
+    "tilemapPatchMs": { "max": 0.052, "weight": 2 }
   },
   "reserved": {
     "droppedEvents": "not-measured-yet",
