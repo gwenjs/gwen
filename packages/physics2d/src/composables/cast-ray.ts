@@ -17,15 +17,6 @@ export const DEFAULT_METRES = 100;
 /** The view on the answer, one per engine. A view reads no element as `undefined`: no boxing. */
 const views = /* @__PURE__ */ new WeakMap<BodySeam, DataView>();
 
-/** Made again when the linear memory of the engine grows. */
-function viewOf(seam: BodySeam, memory: WebAssembly.Memory): DataView {
-  const held = views.get(seam);
-  if (held !== undefined && held.buffer === memory.buffer) return held;
-  const made = new DataView(memory.buffer);
-  views.set(seam, made);
-  return made;
-}
-
 export function seamOf(physics: Physics2DAPI): BodySeam {
   const seam = bodySeams.get(physics);
   if (seam === undefined) {
@@ -57,7 +48,11 @@ export function miss(out: RaycastResult): RaycastResult {
   return out;
 }
 
-/** One ray in the world of the last step, written into `out`. Allocates nothing. */
+/**
+ * One ray in the world of the last step, written into `out`. Allocates nothing.
+ * Keep it above V8's inlining limit, 460 bytes of bytecode: hence the miss and the view written
+ * here. Inlined into a caller, the glue call can be left out, and then its numbers are boxed.
+ */
 export function cast(
   seam: BodySeam,
   origin: Vec2,
@@ -86,10 +81,25 @@ export function cast(
     return failExport(seam.st, "physics_cast_ray", err);
   }
   const memory = seam.surface.memory;
-  if (address === 0 || memory === null) return miss(out);
+  if (address === 0 || memory === null) {
+    out.hit = false;
+    out.entity = undefined;
+    out.colliderId = undefined;
+    out.distance = 0;
+    out.normal.x = 0;
+    out.normal.y = 0;
+    out.point.x = 0;
+    out.point.y = 0;
+    return out;
+  }
   // Read after the call, which may grow the memory. Seven words: slot, collider id, distance,
   // normal, point.
-  const view = viewOf(seam, memory);
+  let view = views.get(seam);
+  // Made again when the linear memory of the engine grows.
+  if (view === undefined || view.buffer !== memory.buffer) {
+    view = new DataView(memory.buffer);
+    views.set(seam, view);
+  }
   const at = address >>> 0;
   const collider = view.getUint32(at + 4, true);
   out.hit = true;
