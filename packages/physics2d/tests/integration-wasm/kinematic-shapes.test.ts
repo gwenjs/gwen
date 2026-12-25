@@ -25,7 +25,6 @@ import {
 import { entityIndex, Types, type EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import { usePhysics2D } from "../../src/composables";
-import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";
@@ -562,11 +561,7 @@ describe("the 2D kinematic body of the actor", () => {
       code: "PHYSICS2D:BODY_ALREADY_EXISTS",
       message: expect.stringContaining("useKinematicBody() and useKinematicBody()"),
     });
-    const others = [
-      () => void useBoxCollider({ w: 1, h: 1 }),
-      () => void useStaticBody(),
-      () => void useDynamicBody(),
-    ];
+    const others = [() => void useStaticBody(), () => void useDynamicBody()];
     for (const other of others) {
       for (const order of [
         [kinematic, other],

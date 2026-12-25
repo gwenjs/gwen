@@ -29,12 +29,10 @@ describe("useDynamicBody force dt rule", () => {
     engine = running;
     await running.use(Physics2DPlugin({ gravity: { x: 0, y: 0 } }));
     const impulses: Array<readonly [EntityId, number, number]> = [];
-    running.provide("physics2d", {
-      ...running.inject("physics2d"),
-      applyImpulse: (id: EntityId, x: number, y: number): void => {
-        impulses.push([id, x, y]);
-      },
-    });
+    // On the service itself: the actor body finds its world by that object.
+    running.inject("physics2d").applyImpulse = (id: EntityId, x: number, y: number): void => {
+      impulses.push([id, x, y]);
+    };
     await running.use(Pusher._plugin);
     const body = Pusher._instances.get(Pusher._plugin.spawn())?.api;
     if (body === undefined) throw new Error("expected the actor instance");

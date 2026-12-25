@@ -173,13 +173,12 @@ describe("physics2d unit docs", () => {
   );
 
   it.each(["docs/physics/physics2d-composables.md", "docs/fr/physics/physics2d-composables.md"])(
-    "physics2d composables page %s states world units, pixelsPerMeter 50 and the one-metre default of 25 units",
+    "physics2d composables page %s states world units and pixelsPerMeter 50",
     (rel) => {
       const page = pageText(rel);
       const worldUnits = rel.startsWith("docs/fr/") ? /unités (du )?monde/ : /world units/;
       expect(page).toMatch(worldUnits);
       expect(page).toMatch(DEFAULT_PPM_LINE);
-      expect(page).toMatch(/\b25\b[^\n]*(unit|unité)|(unit|unité)[^\n]*\b25\b/);
     },
   );
 });

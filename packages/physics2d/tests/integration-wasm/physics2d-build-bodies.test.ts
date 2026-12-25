@@ -276,7 +276,9 @@ describe("physics2d build of bodies through the real WASM", () => {
     // The encoder alone, reached by the composables on the actor body only: never the service.
     expect(importersOf(/body-record"/)).toEqual(["plugin/actor-body.ts"]);
     expect(importersOf(/\/actor-body"/).sort()).toEqual([
+      "composables/use-box-collider.ts",
       "composables/use-capsule-collider.ts",
+      "composables/use-dynamic-body.ts",
       "composables/use-kinematic-body.ts",
       "composables/use-sphere-collider.ts",
       "composables/use-static-body.ts",

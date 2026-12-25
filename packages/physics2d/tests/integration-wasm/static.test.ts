@@ -19,7 +19,6 @@ import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import { entityIndex, Types, type EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import { usePhysics2D } from "../../src/composables";
-import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";
@@ -449,15 +448,9 @@ describe("the 2D static body of the actor", () => {
         message: expect.stringContaining(calls),
       });
     }
-    const olds = [() => void useBoxCollider({ w: 1, h: 1 }), () => void useDynamicBody()];
-    for (const old of olds) {
-      for (const order of [
-        [fixed, old],
-        [old, fixed],
-      ]) {
-        expect(await refused(order)).toMatchObject({ code: "PHYSICS2D:BODY_ALREADY_EXISTS" });
-      }
-    }
+    expect(await refused([fixed, () => void useDynamicBody()])).toMatchObject({
+      code: "PHYSICS2D:BODY_ALREADY_EXISTS",
+    });
   });
 
   it.runIf(__GWEN_DEV__)("no false warning", async () => {

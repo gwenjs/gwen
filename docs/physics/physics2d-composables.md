@@ -138,7 +138,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 The module automatically:
 - Registers the body with the physics simulation
-- Gives `useDynamicBody` a box or a ball of half-extent `pixelsPerMeter / 2`: a one-metre body, 25 world units at 50
+- Puts the shapes of the actor on that one body
 - Dispatches collision events to subscribed callbacks
 - Cleans up when the actor is despawned
 
@@ -180,7 +180,7 @@ const GroundActor = defineActor(GroundPrefab, () => {
 
 ## Colliders
 
-`useSphereCollider` and `useCapsuleCollider` add their shape to the one body of the actor. With `useKinematicBody` that body is kinematic. With `useStaticBody` or no body composable it is a static body. Several shapes share it. `useBoxCollider` still registers its own fixed body: in one actor with a sphere or a capsule, it throws `PHYSICS2D:BODY_ALREADY_EXISTS`, and so does `useDynamicBody`.
+`useBoxCollider`, `useSphereCollider` and `useCapsuleCollider` add their shape to the one body of the actor. With `useDynamicBody` or `useKinematicBody` that body is dynamic or kinematic. With `useStaticBody` or no body composable it is a static body. Several shapes share it, in any call order. A dynamic body has no shape of its own: with none, nothing can touch it. A one-way platform holds bodies on its upper side only, the side against gravity. A turned platform turns that side. The angle of the other body does not matter.
 
 | Composable | Shape |
 |---|---|
@@ -210,7 +210,7 @@ const BallActor = defineActor(BallPrefab, () => {
 
 `offsetX` and `offsetY` move the collider from the body, in world units. They do not move the body, which starts at the pose of the actor's transform.
 
-**Sphere and capsule colliders** are solid by default, and also accept:
+**Box, sphere and capsule colliders** are solid by default, and also accept:
 - `sensor?: boolean` — Generates overlap events and holds nothing (default: false)
 - `friction?: number` — Friction coefficient (default: 0.5)
 - `restitution?: number` — Bounciness, `0` for none (default: 0)
@@ -221,8 +221,6 @@ Their handle has the `colliderId` that collision and sensor events report, `isSe
 **Box collider:**
 - `w: number` — Width in world units
 - `h: number` — Height in world units
-- `isSensor?: boolean` — Generates overlap events with no physical response (default: false)
-- `material?: string` — Accepted by the shared type and not applied by physics2d
 
 **Capsule collider:**
 - `radius: number` — Radius in world units
@@ -255,7 +253,7 @@ The WASM collision record is `20` bytes: four `u32` fields and a flags byte. It 
 
 ### Sensor Events
 
-For sensors (`sensor: true` on a sphere or a capsule, `isSensor: true` on a box), use `onSensorEnter` and `onSensorExit`:
+For sensors (`sensor: true` on a shape), use `onSensorEnter` and `onSensorExit`:
 
 ```ts
 const damageZone = useSphereCollider({ radius: 32, sensor: true })
@@ -304,10 +302,10 @@ const EnemyActor = defineActor(EnemyPrefab, () => {
 // Projectile collides with everything except other projectiles
 const ProjectileActor = defineActor(ProjectilePrefab, () => {
   useDynamicBody({
-    shape: "ball",
     layer: Layers.projectile,
     mask: Layers.player | Layers.enemy | Layers.terrain,
   })
+  useSphereCollider({ radius: 25 })
 })
 ```
 
@@ -359,20 +357,19 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 ### Body Options
 
 **Dynamic body options:**
-- `mass?: number` — Mass in kg (default: 1)
+- `mass?: number` — Total mass of the body in kg. Left out, the density of the shapes decides
 - `gravityScale?: number` — Gravity multiplier (default: 1)
 - `linearDamping?: number` — Linear velocity damping (default: 0)
 - `angularDamping?: number` — Angular velocity damping (default: 0)
 - `fixedRotation?: boolean` — Lock rotation (default: false)
-- `shape?` — `"ball"` or a box. Both use half-extent `pixelsPerMeter / 2`, 25 world units at 50
-- `layer?`, `mask?` — Copied onto that box or ball
+- `layer?`, `mask?` — The default of each shape on the body
 
 **Kinematic body options:**
 - `initialPosition?` — Starting position. It wins over the pose of the transform
 - `initialRotation?` — Starting angle
 - `fixedRotation?` — Lock rotation
 
-**Static body options:** `layer?`, `mask?`, the default of each sphere and capsule on the body. A value set on a shape wins. The body has no shape of its own. With `useBoxCollider` or `useDynamicBody` it throws `PHYSICS2D:BODY_ALREADY_EXISTS`.
+**Static body options:** `layer?`, `mask?`, the default of each shape on the body. A value set on a shape wins. The body has no shape of its own. With another body composable it throws `PHYSICS2D:BODY_ALREADY_EXISTS`.
 
 ### Applying Forces
 
@@ -418,7 +415,7 @@ onUpdate(() => {
 | `useStaticBody(opts?)` | `StaticBodyHandle` | Registers a static (immovable) physics body. |
 | `useDynamicBody(opts?)` | `DynamicBodyHandle` | Registers a fully simulated physics body. |
 | `useKinematicBody(opts?)` | `KinematicBodyHandle` | Registers a kinematic (manually driven) physics body. |
-| `useBoxCollider(opts)` | `BoxColliderHandle` | Registers a fixed body and a box. |
+| `useBoxCollider(opts)` | `BoxColliderHandle` | Adds a box to the body of the actor. |
 | `useCapsuleCollider(opts)` | `CapsuleColliderHandle` | Adds a capsule to the body of the actor. |
 | `useSphereCollider(opts)` | `SphereColliderHandle` | Adds a circle to the body of the actor. |
 | `defineLayers(def)` | `Record<string, number>` | Declares named collision layers with bitmask values. |
@@ -455,7 +452,7 @@ onUpdate(() => {
 ### Types
 
 - `CollisionContact` — `{ entityA: bigint, entityB: bigint, aColliderId?: number, bColliderId?: number, started: boolean }`
-- `BoxColliderHandle` — `{ colliderId: number, isSensor: boolean }`
+- `BoxColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), remove() }`
 - `CapsuleColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), remove() }`
 - `SphereColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), remove() }`
 

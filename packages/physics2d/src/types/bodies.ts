@@ -180,12 +180,8 @@ export interface KinematicBodyHandle {
   teleport(x: number, y: number): void;
 }
 
-export interface BoxColliderHandle {
-  /** Unique collider ID assigned by the physics engine. */
-  readonly colliderId: number;
-  /** Whether this collider is a sensor. */
-  readonly isSensor: boolean;
-}
+/** The box of `useBoxCollider()` on the body of the actor. */
+export type BoxColliderHandle = BodyCollider;
 
 /** The circle of `useSphereCollider()` on the body of the actor. */
 export type SphereColliderHandle = BodyCollider;

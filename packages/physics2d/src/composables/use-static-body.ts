@@ -14,7 +14,8 @@ import { bodyHandleOf, useActorBody2D } from "../plugin/actor-body";
  * Must be called inside a `defineActor()` factory function so that the entity ID
  * can be resolved from the active actor spawn context. The body starts at the pose of the
  * actor's transform (`placeActor({ at })`, `useTransform()`).
- * It has no shape of its own: add `useSphereCollider()` or `useCapsuleCollider()`, before or after.
+ * It has no shape of its own: add `useBoxCollider()`, `useSphereCollider()` or
+ * `useCapsuleCollider()`, before or after.
  *
  * @param options - `layer` and `mask`, the default of each shape. A value set on a shape wins.
  * @returns A {@link StaticBodyHandle} for enabling/disabling the body at runtime.

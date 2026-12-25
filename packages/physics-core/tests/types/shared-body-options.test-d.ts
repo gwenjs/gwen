@@ -15,7 +15,6 @@ it("dynamic body options split the dimension fields by D", () => {
   type QualityPreset = import("../../src/index.js").QualityPreset;
 
   expectTypeOf<keyof Dynamic2d>().toEqualTypeOf<
-    | "shape"
     | "layer"
     | "mask"
     | "mass"
@@ -41,7 +40,6 @@ it("dynamic body options split the dimension fields by D", () => {
     | "initialAngularVelocity"
     | "quality"
   >();
-  expectTypeOf<Dynamic2d["shape"]>().toEqualTypeOf<"box" | "ball" | undefined>();
   expectTypeOf<Dynamic3d["initialPosition"]>().toEqualTypeOf<Partial<Vec3> | undefined>();
   expectTypeOf<Dynamic3d["initialRotation"]>().toEqualTypeOf<Partial<Quat> | undefined>();
   expectTypeOf<Dynamic3d["initialLinearVelocity"]>().toEqualTypeOf<Partial<Vec3> | undefined>();
@@ -49,7 +47,7 @@ it("dynamic body options split the dimension fields by D", () => {
   expectTypeOf<Dynamic3d["quality"]>().toEqualTypeOf<QualityPreset | undefined>();
 });
 
-// 3D colliders and the 2D sphere and capsule carry friction and restitution; the 2D box does not.
+// Every collider of both dimensions carries friction and restitution.
 type Box3d = import("../../src/index.js").BoxColliderOptions<"3d">;
 type Sphere3d = import("../../src/index.js").SphereColliderOptions<"3d">;
 type Capsule3d = import("../../src/index.js").CapsuleColliderOptions<"3d">;
@@ -63,8 +61,8 @@ expectTypeOf<Sphere3d["friction"]>().toEqualTypeOf<number | undefined>();
 expectTypeOf<Sphere3d["restitution"]>().toEqualTypeOf<number | undefined>();
 expectTypeOf<Capsule3d["friction"]>().toEqualTypeOf<number | undefined>();
 expectTypeOf<Capsule3d["restitution"]>().toEqualTypeOf<number | undefined>();
-expectTypeOf<Box2d>().not.toHaveProperty("friction");
-expectTypeOf<Box2d>().not.toHaveProperty("restitution");
+expectTypeOf<Box2d["friction"]>().toEqualTypeOf<number | undefined>();
+expectTypeOf<Box2d["restitution"]>().toEqualTypeOf<number | undefined>();
 expectTypeOf<Sphere2d["friction"]>().toEqualTypeOf<number | undefined>();
 expectTypeOf<Sphere2d["restitution"]>().toEqualTypeOf<number | undefined>();
 expectTypeOf<Capsule2d["friction"]>().toEqualTypeOf<number | undefined>();

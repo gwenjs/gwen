@@ -17,9 +17,7 @@ import { Types, type EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import { usePhysics2D } from "../../src/composables";
 import { onSensorEnter, onSensorExit } from "../../src/composables/on-sensor";
-import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
-import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
 import { bodySeams } from "../../src/internal/body-owner";
 import { Physics2DPlugin } from "../../src/plugin/index";
@@ -176,22 +174,6 @@ describe("2D round shapes on the body of the actor", () => {
       expect(world.physics.getBodyKind(id)).toBe("fixed");
       at(await world.drop(-4), 1.5);
       at(await world.drop(4), 2.5);
-    }
-    // An old composable makes its own body: a second one is refused, in either order.
-    const world = await openWorld();
-    const olds = [() => void useBoxCollider({ w: 1, h: 1 }), () => void useDynamicBody()];
-    for (const old of olds) {
-      for (const shape of [leftSphere, rightCapsule]) {
-        for (const order of [
-          [old, shape],
-          [shape, old],
-        ]) {
-          const spawn = await world.spawner(() => {
-            for (const part of order) part();
-          });
-          expect(thrown(spawn)).toMatchObject({ code: "PHYSICS2D:BODY_ALREADY_EXISTS" });
-        }
-      }
     }
   });
 

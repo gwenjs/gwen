@@ -101,7 +101,8 @@ function scenesOf(
   });
   const Ball = defineActor(`ZpBall${tag}`, Prefab, () => {
     yard.ids.push(useEntityId());
-    p2.useDynamicBody({ gravityScale: 0, shape: "ball" }).setVelocity(0, 10);
+    p2.useDynamicBody({ gravityScale: 0 }).setVelocity(0, 10);
+    p2.useSphereCollider({ radius: 25 });
   });
   const Ground = defineActor(`ZpGround${tag}`, Prefab, () => {
     yard.ids.push(useEntityId());

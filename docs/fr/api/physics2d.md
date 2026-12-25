@@ -57,7 +57,7 @@ export const BallActor = defineActor(BallPrefab, () => {
 });
 
 export const BoxActor = defineActor(BallPrefab, () => {
-  const boxOptions: BoxColliderOptions<"2d"> = { w: 50, h: 50, isSensor: false };
+  const boxOptions: BoxColliderOptions<"2d"> = { w: 50, h: 50, sensor: false };
   const box: BoxColliderHandle = useBoxCollider(boxOptions);
   void box;
 });
@@ -86,7 +86,7 @@ export default defineConfig({
 
 ### Unités du monde {#world-units}
 
-`physics2d` prend et renvoie des unités monde (pixels à zoom 1), pas des mètres. `pixelsPerMeter` est le nombre d'unités monde dans un mètre. Il se règle par monde, le défaut est 50, et `usePhysics2D().pixelsPerMeter` le lit (lecture seule). C'est aussi l'unité de longueur de Rapier (`physics_init` dans `packages/physics2d/src/plugin/index.ts`). Les défauts le suivent : gravité `+490.5` (9.81 × `pixelsPerMeter`), `maxLinearVelocity` `20000` (400 × `pixelsPerMeter`), et un corps ou un collider sans forme est une boîte d'un mètre, de demi-étendue 25 unités monde (`physics.pixelsPerMeter / 2` dans `packages/physics2d/src/composables/use-dynamic-body.ts`).
+`physics2d` prend et renvoie des unités monde (pixels à zoom 1), pas des mètres. `pixelsPerMeter` est le nombre d'unités monde dans un mètre. Il se règle par monde, le défaut est 50, et `usePhysics2D().pixelsPerMeter` le lit (lecture seule). C'est aussi l'unité de longueur de Rapier (`physics_init` dans `packages/physics2d/src/plugin/index.ts`). Les défauts le suivent : gravité `+490.5` (9.81 × `pixelsPerMeter`) et `maxLinearVelocity` `20000` (400 × `pixelsPerMeter`). Un corps n'a pas de forme par défaut.
 
 En dev, `suspectWarnings` pilote trois avertissements. Deux repèrent une valeur en mètres. `PHYSICS2D:SUSPECT_COLLIDER_SIZE` part quand la plus petite dimension d'un collider (le plus petit côté d'une boîte, ou le diamètre d'une balle) est sous `0.04 * pixelsPerMeter` (2 à 50) ou au-dessus de `200 * pixelsPerMeter`. `PHYSICS2D:SUSPECT_GRAVITY` part à l'init quand la norme de la gravité n'est pas 0 et reste sous `2 * pixelsPerMeter`. Chacun de ces deux s'écrit une fois par moteur. Le troisième, `PHYSICS2D:TRANSFORM_OWNED_BY_BODY`, ne concerne pas les unités : il s'écrit une fois par corps quand un autre code écrit le transform de ce corps (voir [Pose et possession](#pose-and-ownership)). La production n'écrit rien. `suspectWarnings: false` coupe les trois pour ce monde. Une valeur qui n'est pas un booléen est refusée dans les builds de développement seulement, car la production ne lit jamais l'option. Mesuré sur le vrai WASM à 60 Hz (`SUSPECT_COLLIDER_MIN_METRES` dans `packages/physics2d/src/plugin/collider-management.ts`) : une pile de 3 boîtes de 0,04 m dérive d'environ 10 % de la demi-étendue, une de 0,02 m d'environ 20 %. Deux sondes divergent sur le côté haut (aucun tremblement jusqu'à 10000 m pour l'une, tremblement à 1000 m pour l'autre), donc 200 est la valeur de conception, gardée volontairement. Sous la borne, la correction est de multiplier par `pixelsPerMeter` ou de mettre `pixelsPerMeter: 1` ; au-dessus, il faut augmenter `pixelsPerMeter` ou réduire le collider.
 
@@ -116,7 +116,7 @@ const sig: Signature = { useDynamicBody };
 void sig;
 ```
 
-**Description.** Ajoute un corps rigide dynamique. Champs : `shape?`, `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. `shape: "ball"` ajoute une balle. Toute autre forme ajoute une boîte. Les deux utilisent une demi-étendue de `pixelsPerMeter / 2` (25 unités monde à 50). Il n'y a pas de champ `restitution`. Le corps démarre à la pose du transform de l'acteur (voir [Pose et possession](#pose-and-ownership)).
+**Description.** Déclare le corps dynamique de l'acteur. Il n'a pas de forme à lui : ajoutez `useBoxCollider`, `useSphereCollider` ou `useCapsuleCollider`, avant ou après. Sans forme, rien ne peut le toucher, et un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Champs : `layer?`, `mask?`, la valeur par défaut de chaque forme, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. Une `mass` donnée est la masse totale du corps ; sans elle, la densité des formes décide. Avec un autre composable de corps dans l'acteur, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`. Le corps démarre à la pose du transform de l'acteur (voir [Pose et possession](#pose-and-ownership)).
 
 **Retourne :** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`, `teleport`). Tant que le corps est désactivé, `applyImpulse` et `setVelocity` ne font rien. `applyForce` non plus, et une frame dont le `dt` n'est pas fini ou n'est pas au-dessus de zéro perd la force.
 
@@ -173,7 +173,7 @@ const sig: Signature = { useStaticBody };
 void sig;
 ```
 
-**Description.** Déclare le corps statique de l'acteur. Il n'a pas de forme à lui : ajoutez `useSphereCollider` ou `useCapsuleCollider`, avant ou après. Champs : `layer?`, `mask?`, la valeur par défaut de chacune de ces formes. Une valeur posée sur une forme l'emporte. Sans forme, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Quand le corps est désactivé ou relâché, `active` vaut `false` et `teleport` ne fait rien. Dans un même acteur avec `useKinematicBody`, `useBoxCollider` ou `useDynamicBody`, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`. Le corps démarre à la pose du transform de l'acteur.
+**Description.** Déclare le corps statique de l'acteur. Il n'a pas de forme à lui : ajoutez `useBoxCollider`, `useSphereCollider` ou `useCapsuleCollider`, avant ou après. Champs : `layer?`, `mask?`, la valeur par défaut de chacune de ces formes. Une valeur posée sur une forme l'emporte. Sans forme, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Quand le corps est désactivé ou relâché, `active` vaut `false` et `teleport` ne fait rien. Dans un même acteur avec `useKinematicBody` ou `useDynamicBody`, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`. Le corps démarre à la pose du transform de l'acteur.
 
 **Retourne :** `StaticBodyHandle` (`bodyId`, `active`, `enable`, `disable`, `teleport`)
 
@@ -210,9 +210,9 @@ const sig: (options: BoxColliderOptions<"2d">) => BoxColliderHandle = useBoxColl
 void sig;
 ```
 
-**Description.** Enregistre un corps fixe et un collider boîte sur l'entité de l'acteur. Il n'attache pas une forme à `useDynamicBody`. `w` et `h` sont les tailles complètes. Les demi-étendues du collider sont `w / 2` et `h / 2`. Champs optionnels : `offsetX`, `offsetY`, `isSensor`, `layer`, `mask`, `material`. `material` est accepté et n'est pas appliqué. `oneWay` n'est pas un champ de ce type d'options. `offsetX` et `offsetY` déplacent le collider par rapport au corps. Ils ne déplacent pas le corps.
+**Description.** Ajoute une boîte à l'unique corps de l'acteur, comme `useSphereCollider`. `w` et `h` sont les tailles complètes. Les demi-étendues du collider sont `w / 2` et `h / 2`. Champs optionnels : `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`. Il n'y a ni `isSensor` ni `material`. `offsetX` et `offsetY` déplacent le collider par rapport au corps. Ils ne déplacent pas le corps.
 
-**Retourne :** `BoxColliderHandle` (`colliderId`, `isSensor`)
+**Retourne :** `BoxColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`)
 
 **Exemple:**
 ```ts check
@@ -229,7 +229,7 @@ const Position = defineComponent({
 const BoxPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 
 export const BoxActor = defineActor(BoxPrefab, () => {
-  useBoxCollider({ w: 100, h: 100, isSensor: false });
+  useBoxCollider({ w: 100, h: 100, sensor: false });
 });
 ```
 
@@ -244,7 +244,7 @@ const sig: (options: SphereColliderOptions<"2d">) => SphereColliderHandle = useS
 void sig;
 ```
 
-**Description.** Ajoute un cercle à l'unique corps de l'acteur. Avec `useKinematicBody`, ce corps est cinématique. Avec `useStaticBody` ou sans composable de corps, c'est un corps statique. Plusieurs formes le partagent. Champs : `radius`, et en option `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`. Il est solide par défaut. Il n'y a ni `isSensor` ni `material`. Dans un même acteur avec `useBoxCollider` ou `useDynamicBody`, il lance `PHYSICS2D:BODY_ALREADY_EXISTS`.
+**Description.** Ajoute un cercle à l'unique corps de l'acteur. Avec `useKinematicBody`, ce corps est cinématique. Avec `useStaticBody` ou sans composable de corps, c'est un corps statique. Plusieurs formes le partagent. Champs : `radius`, et en option `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`. Il est solide par défaut. Il n'y a ni `isSensor` ni `material`.
 
 **Retourne :** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`). `colliderId` est l'id que rapportent les événements de collision et de capteur.
 
@@ -671,7 +671,7 @@ export function setSurface(entityId: EntityId, inWater: boolean): void {
 
 ### Plates-formes à sens unique
 
-`oneWay` est un champ de `ColliderOptions`. `addBoxCollider` le lit et le passe au collider boîte. `useBoxCollider` ne l'accepte pas.
+`oneWay` est un champ de `ColliderOptions`. `addBoxCollider` le lit et le passe au collider boîte. `useBoxCollider` l'accepte aussi. Une plateforme à sens unique ne retient les corps que par le dessus, le côté opposé à la gravité. Si la plateforme est tournée, ce côté tourne avec elle. L'angle de l'autre corps ne compte pas.
 
 ```ts check
 import type { EntityId } from "@gwenjs/core";
@@ -809,7 +809,7 @@ Des itérations de solveur en plus ajoutent des sous-pas pour toute l'île qui c
 
 ### BoxColliderOptions
 
-`BoxColliderOptions<"2d">` est le filtre partagé (`layer?`, `mask?`, `isSensor?`, `material?`) plus `w`, `h`, `offsetX?` et `offsetY?`. Il n'y a pas de champ `width`. `d` n'existe que sur la forme 3D.
+`BoxColliderOptions<"2d">` est `w`, `h`, `offsetX?`, `offsetY?`, `sensor?`, `friction?`, `restitution?`, `oneWay?`, `layer?` et `mask?`. Il n'y a pas de champ `width`. `d`, `isSensor` et `material` n'existent que sur la forme 3D.
 
 ### SphereColliderOptions
 
@@ -821,7 +821,7 @@ Des itérations de solveur en plus ajoutent des sous-pas pour toute l'île qui c
 
 ### DynamicBodyOptions<"2d">
 
-Champs : `shape?` (`"box"` ou `"ball"`), `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`.
+Champs : `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`.
 
 ### KinematicBodyOptions<"2d">
 
