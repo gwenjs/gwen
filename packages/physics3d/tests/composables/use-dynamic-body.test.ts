@@ -22,13 +22,24 @@ describe("useDynamicBody", () => {
     expect(call?.vector).toEqual({ x: 4, y: 5, z: 6 });
   });
 
-  it("applyTorque(7,8,9) calls applyTorque with {x:7, y:8, z:9}", async () => {
+  it("applyTorque sends one angular impulse, none with no torque", async () => {
     const world = await openWorld();
     const { id, value: handle } = world.spawn(() => useDynamicBody());
     handle.applyTorque(7, 8, 9);
-    const [call] = world.callsOf("applyTorque");
-    expect(call?.entityId).toBe(id);
-    expect(call?.vector).toEqual({ x: 7, y: 8, z: 9 });
+    handle.applyTorque(1, 0, 0);
+    expect(world.callsOf("applyAngularImpulse")).toHaveLength(0);
+    await world.advance(DT);
+    await world.advance(DT); // No torque since the flush.
+    handle.applyTorque(0, 0, 0);
+    await world.advance(DT);
+    expect(world.callsOf("applyAngularImpulse")).toEqual([
+      {
+        method: "applyAngularImpulse",
+        entityId: id,
+        vector: { x: 8 * DT, y: 8 * DT, z: 9 * DT },
+      },
+    ]);
+    expect(world.callsOf("applyTorque")).toHaveLength(0);
   });
 
   it("setVelocity(1,2,3) calls setLinearVelocity with {x:1, y:2, z:3}", async () => {
