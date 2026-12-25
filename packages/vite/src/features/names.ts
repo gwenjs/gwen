@@ -4,6 +4,7 @@
  */
 import type { GwenFeatureRule } from "@gwenjs/schema";
 import { ACTOR_SOURCES } from "./no-prefab.js";
+import { PLACE_EXPORT, PLACE_WHAT } from "./place-3d.js";
 
 /** One feature: its `features` key and the define its runtime code reads. */
 export interface FeatureEntry {
@@ -45,6 +46,11 @@ export interface DeclaredRule {
    * `from` is a module id, not a package.
    */
   readonly noPrefab?: true;
+  /**
+   * Engine only, with the `import` rule of `placeActor`: a call counts when its place can hold
+   * three numbers, and `from` is a module id. The calls read by name come with it.
+   */
+  readonly place?: true;
 }
 
 /** One use of a feature in a module. */
@@ -93,6 +99,8 @@ export const ENGINE_FEATURES: readonly FeatureEntry[] = [
   engine("prefabInit", "__GWEN_PREFAB_INIT__"),
   // A `defineActor` with no prefab: the code of that form is in the build.
   engine("actorWithoutPrefab", "__GWEN_ACTOR_WITHOUT_PREFAB__"),
+  // A place with a three-number `at`: the 3D writer of that path is in the build.
+  engine("actorPlace3d", "__GWEN_ACTOR_PLACE_3D__"),
 ];
 
 const prefabInitRule = (from: string): DeclaredRule => ({
@@ -110,6 +118,15 @@ const noPrefabRule = (from: string): DeclaredRule => ({
   noPrefab: true,
 });
 
+const placeRule = (from: string): DeclaredRule => ({
+  feature: "actorPlace3d",
+  rule: { import: PLACE_EXPORT, from, what: PLACE_WHAT },
+  module: "engine",
+  // Its `add(a, b)` records a dropped pair, not a child: every physics game would turn the flag on.
+  packages: ["@gwenjs/physics-core"],
+  place: true,
+});
+
 /**
  * The uses of the engine features that are a call. They read like a module rule.
  * Game code imports `definePrefab` from `@gwenjs/core/actor`; a plugin imports it from `#gwen/actor`.
@@ -118,4 +135,5 @@ export const ENGINE_RULES: readonly DeclaredRule[] = [
   prefabInitRule("@gwenjs/core/actor"),
   prefabInitRule("#gwen/actor"),
   ...ACTOR_SOURCES.map(noPrefabRule),
+  ...ACTOR_SOURCES.map(placeRule),
 ];

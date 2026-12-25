@@ -39,6 +39,7 @@ An unknown name is `APP:CONFIG_INVALID`. Two modules that disagree on a core bui
 | `hiddenHold` | the config only: it is on by default, `false` opts out | −164 gzip when off |
 | `prefabInit` | the option `init` on `definePrefab` | +506 gzip (one actor that spawns) |
 | `actorWithoutPrefab` | a `defineActor` that has, or can have, no prefab | +455 gzip (a game that uses the form) |
+| `actorPlace3d` | `spawn`, `acquire`, `placeActor` or `useChildren().add` with a place whose `at` has, or can have, three numbers | not quoted |
 | `zones` | the import of `@gwenjs/core/zone` | no zone code without the import |
 | `tweens` | the import of `useTween` or `useSequence` from `@gwenjs/core/tween` or `#gwen/tween`, or `modules: [tween()]`; in doubt, the service `"tween:manager"` | −2083 gzip when off |
 | `physics3dMeshWorker` | the import of `useMeshCollider` from `@gwenjs/physics3d`; in doubt, `usePhysics3D` or the service `"physics3d"` | −5907 gzip when off, and no second WASM file |

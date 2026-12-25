@@ -6,7 +6,8 @@
  * names of that export (import, alias, namespace member, a bare auto-imported name) and reads
  * only those: the same word on another function or in a plain object is not a use.
  * A `service` rule reads a service key: listed in an array, or given to a function that reads one.
- * It also runs the engine rule of a `defineActor` with no prefab (`no-prefab.ts`).
+ * It also runs the engine rules of a `defineActor` with no prefab (`no-prefab.ts`) and of the
+ * place of a `placeActor` call (`place-3d.ts`).
  */
 import type { CallExpression, Node, Program } from "oxc-parser";
 import type { GwenFeatureRule } from "@gwenjs/schema";
@@ -14,7 +15,8 @@ import { walk } from "../oxc/index.js";
 import { importReferences, type ImportReference } from "./import-references.js";
 import type { DeclaredRule } from "./names.js";
 import { prefabReader, type PrefabRead } from "./no-prefab.js";
-import { literalKey, unwrapped, type Found } from "./scene-options.js";
+import { PLACE_UNREAD, placeRead } from "./place-3d.js";
+import { calledName, literalKey, unwrapped, type Found } from "./scene-options.js";
 
 type ServiceRule = Extract<GwenFeatureRule, { readonly service: string }>;
 /** A rule that follows one export of one package. */
@@ -54,14 +56,20 @@ export function ruleMayMatch(code: string, rule: DeclaredRule["rule"]): boolean 
   return code.includes(exportOf(rule)) || code.includes(rule.from);
 }
 
-/** A `noPrefab` rule names one module id: `#gwen` is not `#gwen/scene`. */
-function matches(source: string, { rule, noPrefab }: ExportRule): boolean {
-  return source === rule.from || (noPrefab !== true && source.startsWith(`${rule.from}/`));
+/** An engine rule that reads the call of an `import` rule. */
+function isEngineCall({ noPrefab, place }: DeclaredRule): boolean {
+  return noPrefab === true || place === true;
 }
 
-/** An `import` rule counts every reference. A `call` rule and a `noPrefab` rule read the call. */
-function readsCall({ rule, noPrefab }: DeclaredRule): boolean {
-  return "call" in rule || noPrefab === true;
+/** An engine call rule names one module id: `#gwen` is not `#gwen/scene`. */
+function matches(source: string, declared: ExportRule): boolean {
+  const { from } = declared.rule;
+  return source === from || (!isEngineCall(declared) && source.startsWith(`${from}/`));
+}
+
+/** An `import` rule counts every reference. A `call` rule and an engine call rule read the call. */
+function readsCall(declared: DeclaredRule): boolean {
+  return "call" in declared.rule || isEngineCall(declared);
 }
 
 function whatOf(rule: DeclaredRule): string {
@@ -84,14 +92,6 @@ function keyOf(property: Node): string | null {
   if (!property.computed && key.type === "Identifier") return key.name;
   if (key.type === "Literal" && typeof key.value === "string") return key.value;
   return null;
-}
-
-/** The name of a function, or of the member that holds it. Null when it is computed from a value. */
-function calledName(node: Node): string | null {
-  if (node.type === "Identifier") return node.name;
-  if (node.type !== "MemberExpression") return null;
-  if (!node.computed && node.property.type === "Identifier") return node.property.name;
-  return literalKey(node.property);
 }
 
 /** An identifier that names a declaration or a label, is called or is exported: not a lost value. */
@@ -234,6 +234,12 @@ class Declared {
       const read = this.prefabOf(call);
       if (read === "sure") this.add(rule, call, false);
       else if (read === "doubt") this.add(rule, call, true, "no proven prefab");
+      return;
+    }
+    if (rule.place === true) {
+      const read = placeRead(call);
+      if (read === "sure") this.add(rule, call, false);
+      else if (read === "doubt") this.add(rule, call, true, PLACE_UNREAD);
       return;
     }
     if (!("call" in rule.rule)) return;

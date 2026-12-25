@@ -41,7 +41,7 @@ export class BodyLifecycle {
 
 /**
  * The continuous forces of one body, summed over a frame and applied once as force times `dt`.
- * `add` does nothing while the body is inactive. A 2D body adds with no `z`.
+ * `add` does nothing while the body is inactive. A 2D body adds a `z` of 0.
  */
 export class ForceAccumulator {
   private x = 0;
