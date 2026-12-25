@@ -745,6 +745,7 @@ It takes the options of `castRay` but `solid`, plus:
 
 - A shape that overlaps or touches a collider at the start hits it at distance 0, whatever the direction, with a normal of `(0, 0)` and `origin` as point.
 - `distance` is how far `origin` moves. `point` and `normal` are on the collider hit.
+- The answer names one collider. [`useOverlap`](#use-overlap) lists all that a shape overlaps or touches.
 - A negative size, or one that is not a number, throws [`PHYSICS2D:INVALID_COLLIDER`](/api/errors#physics2d-invalid-collider). A bad origin, angle, direction or `maxDist` throws [`PHYSICS2D:INVALID_QUERY`](/api/errors#physics2d-invalid-query). An unknown layer name throws [`PHYSICS2D:UNKNOWN_LAYER`](/api/errors#physics2d-unknown-layer).
 
 ### useRaycast(options) {#use-raycast}
@@ -795,6 +796,44 @@ export function watchAhead(at: { x: number; y: number }, self: EntityId): void {
 - `groups` and `maxDist` are read at the call: an unknown layer name throws there. `shape`, `origin`, `angle`, `direction` and `ignore` are read at each cast.
 - It casts, keeps its answer and stops as [`useRaycast`](#use-raycast) does.
 - A cast that fails during a frame is reported on `engine:error`, and the handle reads a miss. A bad size gives [`PHYSICS2D:INVALID_COLLIDER`](/api/errors#physics2d-invalid-collider), a bad origin, angle or direction [`PHYSICS2D:INVALID_QUERY`](/api/errors#physics2d-invalid-query).
+
+### useOverlap(options) {#use-overlap}
+
+The entities that a shape overlaps or touches, listed after each physics step, so `onUpdate` reads the list of its own frame. It returns a read-only handle with `count`, `entities` and `dispose()`.
+
+```ts check
+import { onUpdate } from "@gwenjs/core/system";
+import type { EntityId } from "@gwenjs/core";
+import { useOverlap } from "@gwenjs/physics2d";
+
+export function watchZone(at: { x: number; y: number }, self: EntityId): void {
+  const zone = useOverlap({
+    shape: { type: "sphere", radius: 40 },
+    origin: () => at,
+    groups: ["enemy"],
+    ignore: self,
+    maxResults: 4,
+  });
+  onUpdate(() => {
+    for (const id of zone.entities) console.log(zone.count, id);
+  });
+}
+```
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `shape` | `QueryShape` | required | As for [`castShape`](#cast-shape). |
+| `origin` | `() => Vec2` | required | Centre of the shape, in world units. |
+| `angle` | `() => number` | 0 | Turn of the shape, in radians. |
+| `groups` | mask, name or list | every layer | The layers the overlap sees. |
+| `ignore` | `EntityId` | none | An entity that is not listed, the actor itself for example. A dead entity, or one with no body, skips nothing. |
+| `maxResults` | `number` | 16 | Most entities listed, a whole number from 0. More than 16 is 16. |
+
+- `entities` is one array, written again at each step, and `count` is its length. Read it through the handle, and copy the ids you keep. An entity is there once, a tilemap chunk never. A sensor is listed like any collider. A body added since the last step is not listed, and takes no place of `maxResults`.
+- Which entities are kept when there are more than `maxResults`, and their order, are not specified.
+- `groups` and `maxResults` are read at the call: an unknown layer name throws there. `shape`, `origin`, `angle` and `ignore` are read at each step.
+- It runs, keeps its list and stops as [`useRaycast`](#use-raycast) does: once stopped, the list is empty.
+- A query that fails during a frame is reported on `engine:error`, and the list is empty. A bad size gives [`PHYSICS2D:INVALID_COLLIDER`](/api/errors#physics2d-invalid-collider), a bad origin or angle [`PHYSICS2D:INVALID_QUERY`](/api/errors#physics2d-invalid-query).
 
 ### findPath(from, to, opts?) {#find-path}
 

@@ -1,5 +1,5 @@
 /**
- * The types of the 2D queries, `castRay` and `castShape`.
+ * The types of the 2D queries: `castRay`, `castShape` and their composables.
  */
 import type { Vec2 } from "@gwenjs/math";
 import type { LayerSelector } from "@gwenjs/physics-core";
@@ -102,5 +102,37 @@ export interface ShapeCastOpts extends Omit<CastShapeOpts, "origin" | "angle"> {
 /** The handle `useShapeCast` returns. */
 export interface UseShapeCastHandle extends RaycastHandle {
   /** Stops the sweep: the handle reads a miss from then on. Safe to call twice. */
+  dispose(): void;
+}
+
+/** Options of `useOverlap`, with `origin` and `angle` as functions. */
+export interface OverlapOpts {
+  /** The shape of the area. */
+  shape: QueryShape;
+  /** Centre of the shape, read at each step. */
+  origin: () => Vec2;
+  /** Turn of the shape, in radians, read at each step. Default: 0. */
+  angle?: (() => number) | undefined;
+  /**
+   * The layers the overlap sees: a mask, a layer name or a list.
+   * @default every layer
+   */
+  groups?: LayerSelector | undefined;
+  /** An entity that is not listed. A dead one, or one with no body, skips nothing. */
+  ignore?: EntityId | undefined;
+  /**
+   * Most entities listed, a whole number from 0. More than 16 is 16.
+   * @default 16
+   */
+  maxResults?: number | undefined;
+}
+
+/** The handle `useOverlap` returns. */
+export interface UseOverlapHandle {
+  /** The length of `entities`. */
+  readonly count: number;
+  /** The entities of the area, each once, in no specified order. One array, reused at each step. */
+  readonly entities: readonly EntityId[];
+  /** Stops the overlap: the list is empty from then on. Safe to call twice. */
   dispose(): void;
 }

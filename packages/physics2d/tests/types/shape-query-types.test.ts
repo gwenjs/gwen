@@ -119,7 +119,7 @@ const overlap = {
     [`useOverlap({ ${area}, direction: ${at} });`, 2353],
     [`export const held: UseOverlapHandle = useOverlap({ ${area} });`],
     ["held.entities.pop();", 2339],
-    ["held.entities[0] = held.entities[1];", 2542],
+    ["for (const id of held.entities) held.entities[0] = id;", 2542],
     ["held.entities = [];", 2540],
     ["held.count = 1;", 2540],
   ],

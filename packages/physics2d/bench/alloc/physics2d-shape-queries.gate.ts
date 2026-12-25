@@ -249,12 +249,13 @@ test("64 overlaps allocate nothing", async () => {
   };
 
   const bare = await bytesPerFrame();
-  // A new origin at each query, not whole, written in the same object: from 990 to 1012.
+  // A new origin at each query, not whole, written in the same object: from 992 to 1009. With 67
+  // places for 64 overlaps, each one moves back 0.75 per frame: its list shrinks, empties, fills.
   const at = { x: 0.5, y: 0.5 };
   let queries = 0;
   const origin = () => {
     queries += 1;
-    at.x = 990 + (queries % 89) * 0.25 + 0.03;
+    at.x = 992 + (queries % 67) * 0.25 + 0.03;
     at.y = (queries % 83) * 0.001 + 0.01;
     return at;
   };
@@ -278,7 +279,7 @@ test("64 overlaps allocate nothing", async () => {
   let emptied = 0;
   let filled = 0;
   let shrunk = 0;
-  for (let frame = 0; frame < 89; frame++) {
+  for (let frame = 0; frame < 67; frame++) {
     await handle.advance(1, DT);
     zones.forEach((zone, index) => {
       const before = counts[index] ?? 0;

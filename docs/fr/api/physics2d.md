@@ -745,6 +745,7 @@ Elle prend les options de `castRay` sauf `solid`, et en plus :
 
 - Une forme qui recouvre ou touche un collider au départ le touche à la distance 0, quelle que soit la direction, avec une normale de `(0, 0)` et `origin` comme point.
 - `distance` est le chemin parcouru par `origin`. `point` et `normal` sont sur le collider touché.
+- La réponse nomme un seul collider. [`useOverlap`](#use-overlap) liste tout ce qu'une forme recouvre ou touche.
 - Une taille négative, ou qui n'est pas un nombre, lève [`PHYSICS2D:INVALID_COLLIDER`](/fr/api/errors#physics2d-invalid-collider). Une origine, un angle, une direction ou un `maxDist` invalide lève [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query). Un nom de couche inconnu lève [`PHYSICS2D:UNKNOWN_LAYER`](/fr/api/errors#physics2d-unknown-layer).
 
 ### useRaycast(options) {#use-raycast}
@@ -795,6 +796,44 @@ export function watchAhead(at: { x: number; y: number }, self: EntityId): void {
 - `groups` et `maxDist` sont lus à l'appel : un nom de couche inconnu lève là. `shape`, `origin`, `angle`, `direction` et `ignore` sont lus à chaque lancer.
 - Il lance, garde sa réponse et s'arrête comme [`useRaycast`](#use-raycast).
 - Un lancer qui échoue pendant une frame est signalé sur `engine:error`, et le handle lit une absence d'impact. Une taille invalide donne [`PHYSICS2D:INVALID_COLLIDER`](/fr/api/errors#physics2d-invalid-collider), une origine, un angle ou une direction invalide [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query).
+
+### useOverlap(options) {#use-overlap}
+
+Les entités qu'une forme recouvre ou touche, listées après chaque pas de physique : `onUpdate` lit la liste de sa propre frame. Il renvoie un handle en lecture seule avec `count`, `entities` et `dispose()`.
+
+```ts check
+import { onUpdate } from "@gwenjs/core/system";
+import type { EntityId } from "@gwenjs/core";
+import { useOverlap } from "@gwenjs/physics2d";
+
+export function watchZone(at: { x: number; y: number }, self: EntityId): void {
+  const zone = useOverlap({
+    shape: { type: "sphere", radius: 40 },
+    origin: () => at,
+    groups: ["enemy"],
+    ignore: self,
+    maxResults: 4,
+  });
+  onUpdate(() => {
+    for (const id of zone.entities) console.log(zone.count, id);
+  });
+}
+```
+
+| Option | Type | Défaut | Description |
+|---|---|---|---|
+| `shape` | `QueryShape` | requis | Comme pour [`castShape`](#cast-shape). |
+| `origin` | `() => Vec2` | requis | Centre de la forme, en unités du monde. |
+| `angle` | `() => number` | 0 | Rotation de la forme, en radians. |
+| `groups` | masque, nom ou liste | toutes les couches | Les couches que la zone voit. |
+| `ignore` | `EntityId` | aucune | Une entité qui n'est pas listée, l'acteur lui-même par exemple. Une entité morte, ou sans corps, n'écarte rien. |
+| `maxResults` | `number` | 16 | Nombre maximal d'entités listées, un entier à partir de 0. Plus de 16 vaut 16. |
+
+- `entities` est un seul tableau, réécrit à chaque pas, et `count` est sa longueur. Lisez-le par le handle, et copiez les identifiants que vous gardez. Une entité y figure une fois, un chunk de tilemap jamais. Un capteur est listé comme tout collider. Un corps ajouté depuis le dernier pas n'est pas listé, et ne prend aucune place de `maxResults`.
+- Quand il y a plus de `maxResults` entités, celles qui sont gardées, et leur ordre, ne sont pas spécifiés.
+- `groups` et `maxResults` sont lus à l'appel : un nom de couche inconnu lève là. `shape`, `origin`, `angle` et `ignore` sont lus à chaque pas.
+- Il tourne, garde sa liste et s'arrête comme [`useRaycast`](#use-raycast) : une fois arrêté, la liste est vide.
+- Une requête qui échoue pendant une frame est signalée sur `engine:error`, et la liste est vide. Une taille invalide donne [`PHYSICS2D:INVALID_COLLIDER`](/fr/api/errors#physics2d-invalid-collider), une origine ou un angle invalide [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query).
 
 ### findPath(from, to, opts?) {#find-path}
 
