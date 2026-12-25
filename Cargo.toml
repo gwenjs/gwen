@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/gwen-core",
+    "crates/gwen-core-wasm",
     "crates/gwen-wasm-utils",
     "crates/gwen-physics3d-fracture",
 ]
@@ -31,8 +32,8 @@ strip = false
 
 # wasm-pack 0.13 cannot select these profiles. scripts/build-wasm.sh applies the
 # same settings with CARGO_PROFILE_RELEASE_*. `lto = true` on [profile.release]
-# is inert: crates/gwen-core/Cargo.toml sets crate-type cdylib and rlib, and
-# cargo skips LTO for that pair.
+# applies to crates/gwen-core-wasm, which is cdylib only and ships gwen_core.
+# Cargo skips it for a cdylib and rlib pair such as crates/gwen-core.
 [profile.release-fast]
 inherits = "release"
 opt-level = 3

@@ -473,6 +473,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "gwen-core-wasm"
+version = "0.1.0"
+dependencies = [
+ "gwen-core",
+]
+
+[[package]]
 name = "gwen-physics3d-fracture"
 version = "0.1.0"
 dependencies = [

@@ -61,6 +61,7 @@
     { "id": "@gwenjs/schema", "kind": "package", "path": "packages/schema", "role": "schema" },
     { "id": "@gwenjs/vite", "kind": "package", "path": "packages/vite", "role": "tooling" },
     { "id": "gwen-core", "kind": "crate", "path": "crates/gwen-core", "role": "core" },
+    { "id": "gwen-core-wasm", "kind": "crate", "path": "crates/gwen-core-wasm", "role": "core" },
     {
       "id": "gwen-physics3d-fracture",
       "kind": "crate",

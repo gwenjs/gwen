@@ -8,7 +8,7 @@
   "builds": [
     {
       "name": "light",
-      "crate": "crates/gwen-core",
+      "crate": "crates/gwen-core-wasm",
       "features": [],
       "target": "web",
       "outDir": "packages/core/wasm/light",
@@ -20,7 +20,7 @@
     },
     {
       "name": "physics2d",
-      "crate": "crates/gwen-core",
+      "crate": "crates/gwen-core-wasm",
       "features": ["physics2d"],
       "simdFeature": "physics2d-simd",
       "targetFeature": "+simd128",
@@ -34,7 +34,7 @@
     },
     {
       "name": "physics3d",
-      "crate": "crates/gwen-core",
+      "crate": "crates/gwen-core-wasm",
       "features": ["physics3d"],
       "simdFeature": "physics3d-simd",
       "targetFeature": "+simd128",
@@ -48,7 +48,7 @@
     },
     {
       "name": "build-tools",
-      "crate": "crates/gwen-core",
+      "crate": "crates/gwen-core-wasm",
       "features": ["build-tools"],
       "target": "nodejs",
       "outDir": "packages/physics3d/build-tools",
@@ -60,7 +60,7 @@
     },
     {
       "name": "physics3d-bvh",
-      "crate": "crates/gwen-core",
+      "crate": "crates/gwen-core-wasm",
       "features": ["build-tools"],
       "target": "web",
       "outDir": "packages/physics3d/wasm/bvh",

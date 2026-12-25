@@ -24,5 +24,6 @@
 ## Crates
 
 - `gwen-core` `crates/gwen-core` core allows
+- `gwen-core-wasm` `crates/gwen-core-wasm` core allows
 - `gwen-physics3d-fracture` `crates/gwen-physics3d-fracture` plugin allows
 - `gwen-wasm-utils` `crates/gwen-wasm-utils` bridge allows
