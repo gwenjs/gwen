@@ -1,0 +1,496 @@
+//! The 3D character controller on a real world with real steps, to +x and to -x.
+
+use super::*;
+
+type Checked<T = ()> = Result<T, Physics3DError>;
+/// `(grounded, normal, ground entity)` of one controller slot.
+type Look = (f32, Vector, u32);
+
+const DT: f32 = 1.0 / 60.0;
+const DIRS: [f32; 2] = [1.0, -1.0];
+/// Centre height of a resting hero: radius 0.3, half height 0.5, skin 0.02.
+const REST: f32 = 0.82;
+const STATIC: u32 = GROUND_ENTITY_STATIC;
+const NO_HIT: Look = (0.0, Vector::Y, u32::MAX);
+const FIXED: u8 = 0;
+const DYNAMIC: u8 = 1;
+const KINEMATIC: u8 = 2;
+
+fn new_world() -> PhysicsWorld3D {
+    PhysicsWorld3D::new(0.0, -9.81, 0.0)
+}
+
+fn floor_shape() -> ColliderBuilder {
+    ColliderBuilder::cuboid(50.0, 0.5, 50.0)
+}
+
+/// A world with a static floor, its top at `y = 0`.
+fn floored() -> PhysicsWorld3D {
+    let mut world = new_world();
+    solid(&mut world, floor_shape().translation(Vector::Y * -0.5));
+    world
+}
+
+fn solid(world: &mut PhysicsWorld3D, shape: ColliderBuilder) {
+    world.collider_set.insert(shape);
+}
+
+/// A static box of half sizes `(hx, hy, 5)` centred on `(x, y)`.
+fn block(x: f32, y: f32, hx: f32, hy: f32) -> ColliderBuilder {
+    ColliderBuilder::cuboid(hx, hy, 5.0).translation(Vector::new(x, y, 0.0))
+}
+
+fn body(world: &mut PhysicsWorld3D, entity: u32, kind: u8, x: f32, y: f32) {
+    assert_eq!(
+        u8::from(world.add_body(entity, x, y, 0.0, kind, 1.0, 0.0, 0.0)),
+        1
+    );
+}
+
+fn attach(world: &mut PhysicsWorld3D, entity: u32, shape: ColliderBuilder) {
+    let handle = world.entity_handles[&entity];
+    world
+        .collider_set
+        .insert_with_parent(shape, handle, &mut world.rigid_body_set);
+}
+
+fn capsule() -> ColliderBuilder {
+    ColliderBuilder::capsule_y(0.5, 0.3)
+}
+
+fn control(world: &mut PhysicsWorld3D, entity: u32, step: f32, snap: f32) -> Checked<u32> {
+    world.add_character_controller(entity, step, 46.0, 0.02, snap, true, true)
+}
+
+/// A hero of entity 0 at `(x, y)` with the given colliders, then one step.
+fn hero_with(
+    world: &mut PhysicsWorld3D,
+    (x, y): (f32, f32),
+    (step, snap): (f32, f32),
+    shapes: Vec<ColliderBuilder>,
+) -> Checked {
+    body(world, 0, KINEMATIC, x, y);
+    for shape in shapes {
+        attach(world, 0, shape);
+    }
+    control(world, 0, step, snap)?;
+    world.step(DT)
+}
+
+fn hero(world: &mut PhysicsWorld3D, x: f32, y: f32) -> Checked {
+    hero_with(world, (x, y), (0.5, 0.2), vec![capsule()])
+}
+
+fn look(world: &PhysicsWorld3D, slot: usize) -> Look {
+    let s = &world.cc_state[slot * CC_STATE_STRIDE..][..CC_STATE_STRIDE];
+    (s[0], Vector::new(s[1], s[2], s[3]), s[4].to_bits())
+}
+
+fn pos(world: &PhysicsWorld3D, entity: u32) -> Vector {
+    world.rigid_body_set[world.entity_handles[&entity]].translation()
+}
+
+/// Moves entity 0 and steps the world, `frames` times. Returns the count of grounded frames.
+fn run(world: &mut PhysicsWorld3D, vx: f32, vy: f32, frames: usize) -> Checked<usize> {
+    let mut grounded = 0;
+    for _ in 0..frames {
+        world.character_controller_move(0, vx, vy, 0.0, DT)?;
+        grounded += usize::from(look(world, 0).0 == 1.0);
+        world.step(DT)?;
+    }
+    Ok(grounded)
+}
+
+#[track_caller]
+fn holds(condition: bool, seen: impl std::fmt::Debug) {
+    assert_eq!(u8::from(condition), 1, "seen: {seen:?}");
+}
+
+#[track_caller]
+fn ground_is(world: &PhysicsWorld3D, normal: Vector, ground: u32) {
+    let seen = look(world, 0);
+    holds(
+        seen.0 == 1.0 && (seen.1 - normal).length() < 0.01 && seen.2 == ground,
+        seen,
+    );
+}
+
+/// A slope of `degrees` that starts at `x = dir` and goes up toward `dir`.
+fn slope(world: &mut PhysicsWorld3D, dir: f32, degrees: f32) {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let centre = Vector::new(
+        dir * (1.0 + 5.0 * cos + 0.5 * sin),
+        5.0 * sin - 0.5 * cos,
+        0.0,
+    );
+    let turn = Vector::Z * (dir * degrees.to_radians());
+    solid(
+        world,
+        block(0.0, 0.0, 5.0, 0.5).translation(centre).rotation(turn),
+    );
+}
+
+fn slope_normal(dir: f32, degrees: f32) -> Vector {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    Vector::new(-dir * sin, cos, 0.0)
+}
+
+/// Centre height of a hero that rests on [`slope`] at `dir * x`.
+fn on_slope(x: f32, degrees: f32) -> f32 {
+    let a = degrees.to_radians();
+    (x - 1.0) * a.tan() + 0.32 / a.cos() + 0.5
+}
+
+#[test]
+fn normal_and_entity() -> Checked {
+    for dir in DIRS {
+        let mut world = floored();
+        hero(&mut world, 0.0, REST)?;
+        run(&mut world, 0.0, -3.0, 1)?;
+        ground_is(&world, Vector::Y, STATIC);
+        run(&mut world, 3.0 * dir, -3.0, 5)?;
+        ground_is(&world, Vector::Y, STATIC);
+
+        let mut world = new_world();
+        body(&mut world, 7, FIXED, 0.0, -0.5);
+        attach(&mut world, 7, floor_shape());
+        hero(&mut world, 0.0, REST)?;
+        run(&mut world, 3.0 * dir, -3.0, 5)?;
+        ground_is(&world, Vector::Y, 7);
+
+        let mut world = floored();
+        slope(&mut world, dir, 27.0);
+        hero(&mut world, 4.0 * dir, on_slope(4.0, 27.0))?;
+        run(&mut world, 0.0, -3.0, 2)?;
+        ground_is(&world, slope_normal(dir, 27.0), STATIC);
+        run(&mut world, 3.0 * dir, -3.0, 5)?;
+        ground_is(&world, slope_normal(dir, 27.0), STATIC);
+    }
+    Ok(())
+}
+
+#[test]
+fn air_and_jump_not_grounded() -> Checked {
+    for dir in DIRS {
+        for jump in [0.5, 3.0] {
+            let mut world = floored();
+            hero(&mut world, 0.0, REST)?;
+            assert_eq!(run(&mut world, 0.0, 0.0, 3)?, 3, "at rest first");
+            assert_eq!(run(&mut world, 3.0 * dir, jump, 10)?, 0, "jump {jump}");
+        }
+        let mut world = floored();
+        solid(&mut world, block(2.0 * dir, 5.0, 0.5, 5.0));
+        hero(&mut world, 0.0, 5.0)?;
+        assert_eq!(run(&mut world, 0.0, 0.0, 3)?, 0, "in the air");
+        assert_eq!(run(&mut world, 6.0 * dir, -0.5, 30)?, 0, "by a wall");
+        holds(pos(&world, 0).x * dir > 1.1, pos(&world, 0));
+    }
+    Ok(())
+}
+
+#[test]
+fn grounded_with_no_fall_speed() -> Checked {
+    for dir in DIRS {
+        for (vx, vy) in [(0.0, 0.0), (3.0 * dir, 0.0), (0.0, -3.0), (3.0 * dir, -3.0)] {
+            let mut world = floored();
+            hero(&mut world, 0.0, REST)?;
+            assert_eq!(run(&mut world, vx, vy, 30)?, 30, "vx {vx} vy {vy}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn wall_keeps_floor_normal() -> Checked {
+    for dir in DIRS {
+        for vy in [0.0, -3.0] {
+            let mut world = floored();
+            solid(&mut world, block(2.0 * dir, 5.0, 0.5, 5.0));
+            hero(&mut world, 0.0, REST)?;
+            run(&mut world, 3.0 * dir, vy, 60)?;
+            holds(pos(&world, 0).x * dir > 1.1, pos(&world, 0));
+            ground_is(&world, Vector::Y, STATIC);
+
+            let mut world = floored();
+            body(&mut world, 3, DYNAMIC, dir, 0.4);
+            attach(&mut world, 3, ColliderBuilder::cuboid(0.4, 0.4, 0.4));
+            hero(&mut world, 0.0, REST)?;
+            assert_eq!(run(&mut world, 3.0 * dir, vy, 40)?, 40, "vy {vy}");
+            holds(pos(&world, 3).x * dir > 1.2, pos(&world, 3));
+            ground_is(&world, Vector::Y, STATIC);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn sensors_are_not_solid() -> Checked {
+    for dir in DIRS {
+        let mut world = floored();
+        solid(&mut world, block(2.0 * dir, 5.0, 0.5, 5.0).sensor(true));
+        hero(&mut world, 0.0, REST)?;
+        run(&mut world, 3.0 * dir, -3.0, 80)?;
+        holds(pos(&world, 0).x * dir > 3.5, pos(&world, 0));
+
+        let mut world = new_world();
+        solid(&mut world, block(0.0, -0.5, 50.0, 0.5).sensor(true));
+        hero(&mut world, 0.0, REST)?;
+        assert_eq!(run(&mut world, 3.0 * dir, 0.0, 3)?, 0, "a sensor floor");
+
+        let mut world = floored();
+        let shapes = vec![ColliderBuilder::ball(1.5).sensor(true), capsule()];
+        hero_with(&mut world, (0.0, REST), (0.0, 0.2), shapes)?;
+        assert_eq!(run(&mut world, 3.0 * dir, -3.0, 30)?, 30, "solid shape");
+        holds((pos(&world, 0).y - REST).abs() < 0.03, pos(&world, 0));
+    }
+    Ok(())
+}
+
+#[test]
+fn groups_filter_both_ways() -> Checked {
+    let groups =
+        |of: Group, with: Group| InteractionGroups::new(of, with, InteractionTestMode::And);
+    let (one, two, three) = (Group::GROUP_1, Group::GROUP_2, Group::GROUP_3);
+    let cases = [
+        (groups(two, Group::ALL), false),
+        (groups(three, Group::ALL - one), false),
+        (groups(three, Group::ALL), true),
+    ];
+    for dir in DIRS {
+        for (wall, stops) in cases {
+            let mut world = floored();
+            let shape = block(2.0 * dir, 5.0, 0.5, 5.0).collision_groups(wall);
+            solid(&mut world, shape);
+            let shapes = vec![capsule().collision_groups(groups(one, Group::ALL - two))];
+            hero_with(&mut world, (0.0, REST), (0.5, 0.2), shapes)?;
+            run(&mut world, 3.0 * dir, -3.0, 80)?;
+            holds(
+                (pos(&world, 0).x * dir < 1.3) == stops,
+                (wall, pos(&world, 0)),
+            );
+
+            let mut world = new_world();
+            solid(
+                &mut world,
+                floor_shape()
+                    .translation(Vector::Y * -0.5)
+                    .collision_groups(wall),
+            );
+            let shapes = vec![capsule().collision_groups(groups(one, Group::ALL - two))];
+            hero_with(&mut world, (0.0, REST), (0.5, 0.2), shapes)?;
+            let grounded = if stops { 3 } else { 0 };
+            assert_eq!(run(&mut world, 0.0, 0.0, 3)?, grounded, "floor {wall:?}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn step_ignores_fall_speed() -> Checked {
+    for dir in DIRS {
+        for (speed, vy) in [3.0, 6.0]
+            .into_iter()
+            .flat_map(|v| [(v, 0.0), (v, -0.5), (v, -3.0)])
+        {
+            for from in [0.0, 0.013, 0.03, 0.05, 0.07, 0.09] {
+                for (height, climbs) in [(0.4, true), (0.6, false)] {
+                    let mut world = floored();
+                    solid(
+                        &mut world,
+                        block(3.0 * dir, height / 2.0, 1.0, height / 2.0),
+                    );
+                    hero(&mut world, -dir * from, REST)?;
+                    // Three metres of walk: onto the step, never past it.
+                    run(&mut world, speed * dir, vy, (180.0 / speed) as usize)?;
+                    let at = pos(&world, 0);
+                    let up = at.x * dir > 2.0 && at.y > REST + 0.35;
+                    let case = (dir, speed, vy, from, height, at);
+                    holds(up == climbs && (climbs || at.x * dir < 1.7), case);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn slopes_follow_limit() -> Checked {
+    for dir in DIRS {
+        for vy in [0.0, -3.0] {
+            let mut world = floored();
+            slope(&mut world, dir, 27.0);
+            hero(&mut world, 0.0, REST)?;
+            assert_eq!(run(&mut world, 3.0 * dir, vy, 80)?, 80, "27, vy {vy}");
+            holds(pos(&world, 0).y > 1.5, pos(&world, 0));
+
+            let mut world = floored();
+            slope(&mut world, dir, 56.0);
+            hero(&mut world, 0.0, REST)?;
+            run(&mut world, 3.0 * dir, vy, 80)?;
+            holds(pos(&world, 0).y < 1.2, pos(&world, 0));
+        }
+        let mut world = floored();
+        slope(&mut world, dir, 56.0);
+        hero(&mut world, 3.0 * dir, on_slope(3.0, 56.0))?;
+        run(&mut world, 0.0, 0.0, 2)?;
+        ground_is(&world, slope_normal(dir, 56.0), STATIC);
+        let from = pos(&world, 0);
+        run(&mut world, 0.0, -3.0, 30)?;
+        holds(from.y - pos(&world, 0).y > 0.5, (from, pos(&world, 0)));
+    }
+    Ok(())
+}
+
+#[test]
+fn snap_down_slope() -> Checked {
+    for dir in DIRS {
+        for (snap, vy, stays) in [
+            (0.2, 0.0, true),
+            (0.2, -3.0, true),
+            (0.0, 0.0, false),
+            (0.0, -3.0, true),
+        ] {
+            let mut world = floored();
+            slope(&mut world, dir, 27.0);
+            let start = (5.0 * dir, on_slope(5.0, 27.0));
+            hero_with(&mut world, start, (0.5, snap), vec![capsule()])?;
+            let grounded = run(&mut world, -3.0 * dir, vy, 40)?;
+            let down = start.1 - pos(&world, 0).y;
+            let kept = grounded == 40 && down > 0.8;
+            let left = grounded < 5 && down < 0.1;
+            holds(
+                if stays { kept } else { left },
+                (dir, snap, vy, grounded, down),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// A platform of entity 5 with its top at `y = 10`, and nothing else.
+fn platform() -> PhysicsWorld3D {
+    let mut world = new_world();
+    body(&mut world, 5, KINEMATIC, 0.0, 9.5);
+    attach(&mut world, 5, ColliderBuilder::cuboid(2.0, 0.5, 2.0));
+    world
+}
+
+/// Moves the platform at `velocity`, the heroes at `(vx, vy)`, then steps. Returns how many
+/// heroes are grounded.
+fn ride(
+    world: &mut PhysicsWorld3D,
+    velocity: Vector,
+    (vx, vy): (f32, f32),
+    heroes: u32,
+) -> Checked<usize> {
+    let handle = world.entity_handles[&5];
+    let next = world.rigid_body_set[handle].translation() + velocity * DT;
+    world.rigid_body_set[handle].set_next_kinematic_translation(next);
+    let mut grounded = 0;
+    for entity in 0..heroes {
+        world.character_controller_move(entity, vx, vy, 0.0, DT)?;
+        grounded += usize::from(look(world, entity as usize).0 == 1.0);
+    }
+    world.step(DT)?;
+    Ok(grounded)
+}
+
+#[test]
+fn platform_carries_once() -> Checked {
+    for dir in DIRS {
+        for velocity in [
+            Vector::X * 2.0 * dir,
+            Vector::Y * 2.0,
+            Vector::Y * -2.0,
+            Vector::ZERO,
+        ] {
+            for (vx, vy) in [(0.0, 0.0), (0.0, -3.0), (1.5 * dir, 0.0), (1.5 * dir, -3.0)] {
+                let mut world = platform();
+                hero(&mut world, 0.0, 10.0 + REST)?;
+                for _ in 0..3 {
+                    ride(&mut world, velocity, (vx, vy), 1)?;
+                }
+                let from = pos(&world, 0);
+                let mut grounded = 0;
+                for _ in 0..60 {
+                    grounded += ride(&mut world, velocity, (vx, vy), 1)?;
+                }
+                let moved = pos(&world, 0) - from;
+                let wanted = velocity + Vector::X * vx;
+                let case = (velocity, vx, vy, moved, grounded);
+                holds(
+                    (moved - wanted).abs().max_element() < 0.01 && grounded == 60,
+                    case,
+                );
+                assert_eq!(look(&world, 0).2, 5);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn carried_wall_and_pair() -> Checked {
+    for dir in DIRS {
+        let velocity = Vector::X * 2.0 * dir;
+        let mut world = platform();
+        solid(&mut world, block(1.5 * dir, 11.1, 0.1, 1.0));
+        hero(&mut world, 0.0, 10.0 + REST)?;
+        for _ in 0..60 {
+            ride(&mut world, velocity, (0.0, 0.0), 1)?;
+        }
+        let x = pos(&world, 0).x * dir;
+        holds(x > 1.0 && x < 1.09, x);
+
+        let mut world = platform();
+        hero(&mut world, -0.8, 10.0 + REST)?;
+        body(&mut world, 1, KINEMATIC, 0.8, 10.0 + REST);
+        attach(&mut world, 1, capsule());
+        assert_eq!(control(&mut world, 1, 0.5, 0.2), Ok(1));
+        world.step(DT)?;
+        for _ in 0..3 {
+            ride(&mut world, velocity, (0.0, 0.0), 2)?;
+        }
+        let from = [pos(&world, 0), pos(&world, 1)];
+        for _ in 0..60 {
+            assert_eq!(ride(&mut world, velocity, (0.0, 0.0), 2)?, 2);
+        }
+        for (entity, from) in (0..).zip(from) {
+            let moved = pos(&world, entity) - from;
+            holds((moved - velocity).length() < 0.01, (entity, moved));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn lost_ground_gives_no_hit() -> Checked {
+    for dir in DIRS {
+        let mut world = new_world();
+        body(&mut world, 7, FIXED, 0.0, -0.5);
+        attach(&mut world, 7, floor_shape());
+        hero(&mut world, 0.0, REST)?;
+        assert_eq!(control(&mut world, 0, 0.5, 0.2), Ok(0), "the same slot");
+        assert_eq!(run(&mut world, 3.0 * dir, 0.0, 2)?, 2, "at rest first");
+        assert_eq!(u8::from(world.remove_body(7)), 1);
+        world.step(DT)?;
+        run(&mut world, 3.0 * dir, -3.0, 1)?;
+        assert_eq!(look(&world, 0), NO_HIT, "the ground is gone");
+
+        for shapes in [vec![], vec![capsule().sensor(true)]] {
+            let mut world = floored();
+            hero_with(&mut world, (0.0, REST), (0.5, 0.2), vec![capsule()])?;
+            assert_eq!(run(&mut world, 0.0, 0.0, 1)?, 1, "at rest first");
+            assert_eq!(u8::from(world.remove_body(0)), 1);
+            body(&mut world, 0, KINEMATIC, 0.0, REST);
+            for shape in shapes {
+                attach(&mut world, 0, shape);
+            }
+            world.step(DT)?;
+            run(&mut world, 3.0 * dir, -3.0, 3)?;
+            assert_eq!(look(&world, 0), NO_HIT, "nothing solid on the hero");
+            assert_eq!(pos(&world, 0), Vector::new(0.0, REST, 0.0));
+        }
+    }
+    Ok(())
+}
