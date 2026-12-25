@@ -1,8 +1,8 @@
 import type { Physics2DWasmBridge } from "./wasm-exports.generated";
 
 /**
- * `Physics2DWasmBridge` export names, in interface order (`wasm-exports.generated.ts`, sorted).
- * Setup checks this list once through the surface.
+ * `Physics2DWasmBridge` export names every game needs, in interface order
+ * (`wasm-exports.generated.ts`, sorted). Setup checks this list once through the surface.
  */
 export const PHYSICS2D_WASM_EXPORTS = [
   "path_find_2d",
@@ -52,4 +52,12 @@ export const PHYSICS2D_WASM_EXPORTS = [
   "physics_teleport_body",
   "physics_unload_tilemap_chunk_body",
   "physics_update_sensor_state",
+] as const satisfies readonly (keyof Physics2DWasmBridge)[];
+
+/**
+ * The cast export names: the rest of `Physics2DWasmBridge`. A second list, so that a bundle
+ * drops it when nothing casts.
+ */
+export const PHYSICS2D_CAST_EXPORTS = [
+  "physics_cast_ray",
 ] as const satisfies readonly (keyof Physics2DWasmBridge)[];

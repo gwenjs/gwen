@@ -58,6 +58,82 @@ impl PhysicsWorld {
         results
     }
 
+    /// The closest hit of a ray, as the 7 words of `physics_cast_ray`; `None` on a miss.
+    #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
+    pub(crate) fn cast_ray(
+        &self,
+        x: f32,
+        y: f32,
+        dx: f32,
+        dy: f32,
+        max_dist: f32,
+        groups: u32,
+        ignore: u32,
+        solid: bool,
+    ) -> Result<Option<[u32; 7]>, Physics2DError> {
+        Self::reject_point_query(x, y)?;
+        let direction = unit_direction(dx, dy)?;
+        let reach = cast_reach(max_dist)?;
+        let ray = Ray::new(Vector::new(x, y), direction);
+        Ok(self.seen_by(groups, ignore, |pipeline| {
+            let (handle, hit) = pipeline.cast_ray_and_get_normal(&ray, reach, solid)?;
+            let collider = self.collider_set.get(handle)?;
+            let distance = hit.time_of_impact;
+            if distance > max_dist {
+                return None;
+            }
+            let (mut normal, mut point) = (hit.normal, ray.point_at(distance));
+            if distance == 0.0 {
+                (normal, point) = (Vector::ZERO, ray.origin);
+            } else if !solid
+                && normal.dot(direction) < 0.0
+                && collider
+                    .shape()
+                    .contains_point(collider.position(), ray.origin)
+            {
+                // Rapier's normal points inward on a ray that leaves the shape it started in.
+                normal = -normal;
+            }
+            let (slot, id) = unpack_collider_user_data(collider.user_data);
+            Some([
+                slot,
+                id.unwrap_or(COLLIDER_ID_ABSENT),
+                distance.to_bits(),
+                normal.x.to_bits(),
+                normal.y.to_bits(),
+                point.x.to_bits(),
+                point.y.to_bits(),
+            ])
+        }))
+    }
+
+    /// Runs `query` on the colliders a cast sees: a membership bit in `groups`, enabled with its
+    /// body, and not of the body of `ignore`. `u32::MAX` ignores nothing.
+    fn seen_by<T>(
+        &self,
+        groups: u32,
+        ignore: u32,
+        query: impl FnOnce(&QueryPipeline<'_>) -> T,
+    ) -> T {
+        // Rapier keeps a body disabled since the last step in its broad phase, and marks its
+        // colliders off only at the next one.
+        let seen = |_: ColliderHandle, collider: &Collider| {
+            collider.collision_groups().memberships.bits() & groups != 0
+                && collider.is_enabled()
+                && collider
+                    .parent()
+                    .and_then(|handle| self.rigid_body_set.get(handle))
+                    .is_none_or(RigidBody::is_enabled)
+        };
+        let mut filter = QueryFilter::new().predicate(&seen);
+        if ignore != u32::MAX {
+            if let Some(&body) = self.entity_to_body.get(&ignore) {
+                filter = filter.exclude_rigid_body(body);
+            }
+        }
+        query(&self.query_pipeline(filter))
+    }
+
     fn query_pipeline<'a>(&'a self, filter: QueryFilter<'a>) -> QueryPipeline<'a> {
         self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
@@ -128,6 +204,35 @@ impl PhysicsWorld {
         }
         Ok(())
     }
+}
+
+/// Refuses `max_dist`, then answers how far Rapier looks: past it, because its bound is
+/// exclusive and its broad phase rounds. The cast keeps `distance <= max_dist`.
+fn cast_reach(max_dist: f32) -> Result<f32, Physics2DError> {
+    if !max_dist.is_finite() || max_dist < 0.0 {
+        return Err(Physics2DError::InvalidQuery {
+            field: "max_dist",
+            value: max_dist,
+        });
+    }
+    Ok((max_dist * 2.0 + 1.0).min(f32::MAX))
+}
+
+/// The unit vector along `(dx, dy)`, for lengths as small or as large as an `f32` holds.
+fn unit_direction(dx: f32, dy: f32) -> Result<Vector, Physics2DError> {
+    for (field, value) in [("dx", dx), ("dy", dy)] {
+        if !value.is_finite() {
+            return Err(Physics2DError::InvalidQuery { field, value });
+        }
+    }
+    let scale = dx.abs().max(dy.abs());
+    if scale == 0.0 {
+        return Err(Physics2DError::InvalidQuery {
+            field: "direction",
+            value: scale,
+        });
+    }
+    Ok(Vector::new(dx / scale, dy / scale).normalize())
 }
 
 fn reject_query_coordinate(field: &'static str, value: f32) -> Result<(), Physics2DError> {
