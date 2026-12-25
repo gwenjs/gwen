@@ -562,45 +562,53 @@ describe("dev strip", () => {
     120_000,
   );
 
+  /** A production build of a game with the overlay holds no `markers`; its dev build holds all. */
+  async function checkOverlayStripped(markers: string[]): Promise<void> {
+    const fixtures = join(repoRoot, "packages/vite/tests/fixtures");
+    // A game with physics2d: the fixture of the browser test, with the modules of `app-hmr`.
+    const dir = mkdtempSync(join(repoRoot, ".tmp-dev-strip-"));
+    dirs.push(dir);
+    cpSync(join(fixtures, "collider-overlay-app"), dir, { recursive: true });
+    symlinkSync(join(fixtures, "app-hmr", "node_modules"), join(dir, "node_modules"));
+    writeFileSync(
+      join(dir, "gwen.config.ts"),
+      `import { defineConfig } from "@gwenjs/app";\nimport physics2d from "@gwenjs/physics2d/module";\nexport default defineConfig({ mainScene: "main", modules: [physics2d()] });\n`,
+    );
+    const previous = process.env.NODE_ENV;
+    try {
+      for (const prod of [true, false]) {
+        const mode = prod ? "production" : "development";
+        process.env.NODE_ENV = mode;
+        await build({
+          configFile: false,
+          root: dir,
+          mode,
+          logLevel: "silent",
+          plugins: gwen(),
+          build: { outDir: "dist", emptyOutDir: true, minify: false, write: true },
+        });
+        const output = readJs(dir);
+        expect(
+          markers.filter((marker) => output.includes(marker)),
+          mode,
+        ).toEqual(prod ? [] : markers);
+      }
+    } finally {
+      if (previous === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous;
+    }
+  }
+
   it.runIf(__GWEN_DEV__)(
     "no collider overlay in prod",
-    async () => {
-      const fixtures = join(repoRoot, "packages/vite/tests/fixtures");
-      /** The plugin name, and the text that only the overlay chunk holds. */
-      const markers = ["gwen:collider-overlay", "Colliders: no active camera"];
-      // A game with physics2d: the fixture of the browser test, with the modules of `app-hmr`.
-      const dir = mkdtempSync(join(repoRoot, ".tmp-dev-strip-"));
-      dirs.push(dir);
-      cpSync(join(fixtures, "collider-overlay-app"), dir, { recursive: true });
-      symlinkSync(join(fixtures, "app-hmr", "node_modules"), join(dir, "node_modules"));
-      writeFileSync(
-        join(dir, "gwen.config.ts"),
-        `import { defineConfig } from "@gwenjs/app";\nimport physics2d from "@gwenjs/physics2d/module";\nexport default defineConfig({ mainScene: "main", modules: [physics2d()] });\n`,
-      );
-      const previous = process.env.NODE_ENV;
-      try {
-        for (const prod of [true, false]) {
-          const mode = prod ? "production" : "development";
-          process.env.NODE_ENV = mode;
-          await build({
-            configFile: false,
-            root: dir,
-            mode,
-            logLevel: "silent",
-            plugins: gwen(),
-            build: { outDir: "dist", emptyOutDir: true, minify: false, write: true },
-          });
-          const output = readJs(dir);
-          expect(
-            markers.filter((marker) => output.includes(marker)),
-            mode,
-          ).toEqual(prod ? [] : markers);
-        }
-      } finally {
-        if (previous === undefined) delete process.env.NODE_ENV;
-        else process.env.NODE_ENV = previous;
-      }
-    },
+    // The plugin name, and the text that only the overlay chunk holds.
+    () => checkOverlayStripped(["gwen:collider-overlay", "Colliders: no active camera"]),
+    120_000,
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "no colliderOverlay service in prod",
+    () => checkOverlayStripped(["colliderOverlay"]),
     120_000,
   );
 });
