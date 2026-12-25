@@ -533,3 +533,126 @@ fn lost_ground_gives_no_hit() -> Checked {
     }
     Ok(())
 }
+
+/// Walks at `vx` and jumps at `vy` under gravity. Returns the highest and the last centre.
+fn leap(
+    world: &mut PhysicsWorld3D,
+    vx: f32,
+    mut vy: f32,
+    dt: f32,
+    frames: usize,
+) -> Checked<(f32, f32)> {
+    let mut top = f32::MIN;
+    for _ in 0..frames {
+        world.character_controller_move(0, vx, vy, 0.0, dt)?;
+        world.step(dt)?;
+        vy -= 9.81 * dt;
+        top = top.max(pos(world, 0).y);
+    }
+    Ok((top, pos(world, 0).y))
+}
+
+#[test]
+fn platform_lets_a_jump_leave() -> Checked {
+    for dir in DIRS {
+        for (hz, jump) in [(60.0, 3.0), (120.0, 5.0), (144.0, 6.0)] {
+            let mut world = floored();
+            hero(&mut world, 0.0, REST)?;
+            let floor = leap(&mut world, 3.0 * dir, jump, 1.0 / hz, hz as usize / 3)?.0 - REST;
+            let mut world = platform();
+            hero(&mut world, 0.0, 10.0 + REST)?;
+            let top = leap(&mut world, 3.0 * dir, jump, 1.0 / hz, hz as usize / 3)?.0;
+            let rise = top - 10.0 - REST;
+            holds(
+                floor > 0.4 && (rise - floor).abs() < 0.05,
+                (hz, floor, rise),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// A static box between `from` and `to` in `dir * x`, and between `low` and `high` in `y`.
+fn ledge(dir: f32, (from, to): (f32, f32), (low, high): (f32, f32)) -> ColliderBuilder {
+    let (x, y) = (dir * (from + to) / 2.0, (low + high) / 2.0);
+    block(x, y, (to - from) / 2.0, (high - low) / 2.0)
+}
+
+#[test]
+fn airborne_hero_falls_past_a_ledge_it_cannot_climb() -> Checked {
+    for dir in DIRS {
+        // Heavy dynamic boxes: the auto-step refuses them, whatever their height.
+        for height in [0.8, 0.9, 1.0] {
+            let mut world = floored();
+            body(&mut world, 3, DYNAMIC, 1.6 * dir, height / 2.0);
+            let shape = ColliderBuilder::cuboid(0.5, height / 2.0, 0.5).density(1000.0);
+            attach(&mut world, 3, shape);
+            hero(&mut world, 0.0, REST)?;
+            let last = leap(&mut world, 3.0 * dir, 3.0, DT, 180)?.1;
+            holds(last < REST + 0.05, ("dynamic", height, last));
+        }
+        for gap in [0.5, 0.8, 1.1] {
+            let mut world = floored();
+            solid(&mut world, ledge(dir, (0.3 + gap, 4.0), (0.0, 1.0)));
+            hero(&mut world, 0.0, REST)?;
+            let last = leap(&mut world, 3.0 * dir, 3.0, DT, 180)?.1;
+            holds(last < REST + 0.05, ("static", gap, last));
+        }
+        // A sill too narrow to stand on, then a ledge under a ceiling too low to step.
+        let sill = [
+            ledge(dir, (1.0, 2.0), (0.0, 10.0)),
+            ledge(dir, (0.95, 1.0), (0.85, 0.9)),
+        ];
+        let ceiling = [
+            ledge(dir, (1.0, 4.0), (0.0, 0.8)),
+            ledge(dir, (-4.0, 4.0), (2.05, 3.0)),
+        ];
+        for shapes in [sill, ceiling] {
+            let mut world = floored();
+            for shape in shapes {
+                solid(&mut world, shape);
+            }
+            hero(&mut world, 0.0, 1.22)?;
+            run(&mut world, 3.0 * dir, -3.0, 90)?;
+            holds(pos(&world, 0).y < REST + 0.05, pos(&world, 0));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn equal_grounds_give_the_nearest() -> Checked {
+    for dir in DIRS {
+        for (thick, plate_first) in [0.02, 0.04, 0.045]
+            .into_iter()
+            .flat_map(|t| [(t, true), (t, false)])
+        {
+            let mut world = new_world();
+            if !plate_first {
+                solid(&mut world, floor_shape().translation(Vector::Y * -0.5));
+            }
+            body(&mut world, 5, KINEMATIC, 0.0, thick / 2.0);
+            attach(
+                &mut world,
+                5,
+                ColliderBuilder::cuboid(8.0, thick / 2.0, 2.0),
+            );
+            if plate_first {
+                solid(&mut world, floor_shape().translation(Vector::Y * -0.5));
+            }
+            hero(&mut world, 0.0, thick + REST)?;
+            let velocity = Vector::X * dir;
+            for _ in 0..3 {
+                ride(&mut world, velocity, (0.0, 0.0), 1)?;
+            }
+            let from = pos(&world, 0).x;
+            for _ in 0..60 {
+                ride(&mut world, velocity, (0.0, 0.0), 1)?;
+            }
+            let moved = (pos(&world, 0).x - from) * dir;
+            let case = (thick, plate_first, moved, look(&world, 0));
+            holds((moved - 1.0).abs() < 0.01 && look(&world, 0).2 == 5, case);
+        }
+    }
+    Ok(())
+}
