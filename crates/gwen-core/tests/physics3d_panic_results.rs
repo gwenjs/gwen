@@ -148,7 +148,17 @@ fn cast_ray(
     max_dist: f32,
 ) -> Result<Vec<f32>, Physics3DError> {
     engine.physics3d_cast_ray(
-        origin[0], origin[1], origin[2], dir[0], dir[1], dir[2], max_dist, ALL, ALL, true,
+        origin[0],
+        origin[1],
+        origin[2],
+        dir[0],
+        dir[1],
+        dir[2],
+        max_dist,
+        ALL,
+        ALL,
+        true,
+        u32::MAX,
     )
 }
 
@@ -160,8 +170,24 @@ fn cast_box(
     max_dist: f32,
 ) -> Result<Vec<f32>, Physics3DError> {
     engine.physics3d_cast_shape(
-        pos[0], pos[1], pos[2], 0.0, 0.0, 0.0, 1.0, dir[0], dir[1], dir[2], 0, half[0], half[1],
-        half[2], max_dist, ALL, ALL,
+        pos[0],
+        pos[1],
+        pos[2],
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        dir[0],
+        dir[1],
+        dir[2],
+        0,
+        half[0],
+        half[1],
+        half[2],
+        max_dist,
+        ALL,
+        ALL,
+        u32::MAX,
     )
 }
 

@@ -2026,6 +2026,7 @@ fn test_rfc07_cast_ray_hits_box_collider() -> Result<(), Physics3DError> {
         0xFFFF_FFFF,
         0xFFFF_FFFF,
         true,
+        u32::MAX,
     );
     assert_eq!(result.len(), 9, "hit should produce 9 floats");
     assert_eq!(result[0], 1.0, "hit flag should be 1.0");
@@ -2054,6 +2055,7 @@ fn test_rfc07_cast_ray_misses_returns_zero() -> Result<(), Physics3DError> {
         0xFFFF_FFFF,
         0xFFFF_FFFF,
         true,
+        u32::MAX,
     );
     assert_eq!(result, vec![0.0], "miss should return [0.0]");
     Ok(())
@@ -2094,6 +2096,7 @@ fn test_rfc07_cast_ray_no_query_pipeline_update_returns_miss() {
         0xFFFF_FFFF,
         0xFFFF_FFFF,
         true,
+        u32::MAX,
     );
     assert_eq!(
         result,
@@ -2149,6 +2152,7 @@ fn test_rfc07_cast_shape_hits_box() -> Result<(), Physics3DError> {
         20.0,
         0xFFFF_FFFF,
         0xFFFF_FFFF,
+        u32::MAX,
     );
     assert_eq!(result.len(), 15, "hit should produce 15 floats");
     assert_eq!(result[0], 1.0, "hit flag should be 1.0");
@@ -2183,6 +2187,7 @@ fn a_non_unit_query_rotation_matches_the_unit_rotation() -> Result<(), Physics3D
             10.0,
             0xFFFF_FFFF,
             0xFFFF_FFFF,
+            u32::MAX,
         )
     };
     let unit_cast = cast(1.0);
@@ -2225,6 +2230,7 @@ fn a_non_unit_query_rotation_matches_the_unit_rotation() -> Result<(), Physics3D
             0xFFFF_FFFF,
             0xFFFF_FFFF,
             &mut hits,
+            u32::MAX,
         );
         (count, hits)
     };
@@ -2255,6 +2261,7 @@ fn test_rfc07_cast_shape_misses_empty_world() {
         20.0,
         0xFFFF_FFFF,
         0xFFFF_FFFF,
+        u32::MAX,
     );
     assert_eq!(result, vec![0.0], "empty world should miss");
 }
@@ -2278,6 +2285,7 @@ fn test_rfc07_overlap_shape_empty_world_returns_zero() {
         0xFFFF_FFFF,
         0xFFFF_FFFF,
         &mut buf,
+        u32::MAX,
     );
     assert_eq!(count, 0);
 }

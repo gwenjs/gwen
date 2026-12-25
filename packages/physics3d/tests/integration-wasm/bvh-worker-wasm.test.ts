@@ -127,6 +127,7 @@ function castRay(raw: WasmEnginePhysics3D): Float32Array {
     ALL_BITS,
     ALL_BITS,
     true,
+    0xffffffff,
   );
 }
 

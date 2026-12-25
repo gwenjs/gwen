@@ -495,7 +495,21 @@ impl Rig {
     fn hits(&mut self, [x, y, z]: [f32; 3]) -> Result<Vec<u32>, Physics3DError> {
         let mut out = [0; 8];
         let found = self.world()?.overlap_shape(
-            x, y, z, 0.0, 0.0, 0.0, 1.0, 1, 0.01, 0.0, 0.0, ALL, ALL, &mut out,
+            x,
+            y,
+            z,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            1,
+            0.01,
+            0.0,
+            0.0,
+            ALL,
+            ALL,
+            &mut out,
+            u32::MAX,
         );
         Ok(out[..found as usize].to_vec())
     }

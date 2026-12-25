@@ -23,7 +23,7 @@ function ray(
   from: readonly [number, number, number],
   to: readonly [number, number, number],
 ): number | null {
-  const [hit, , distance] = wasm.physics3d_cast_ray(...from, ...to, 20, ALL, ALL, true);
+  const [hit, , distance] = wasm.physics3d_cast_ray(...from, ...to, 20, ALL, ALL, true, 0xffffffff);
   return hit === 1 && distance !== undefined ? Math.round(distance * 100) / 100 : null;
 }
 

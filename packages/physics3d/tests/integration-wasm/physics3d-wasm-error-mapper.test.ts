@@ -209,6 +209,7 @@ describe("physics3d WASM errors through the plugin mapper", () => {
             0xffffffff,
             4,
             4,
+            0xffffffff,
           ),
         ),
       );

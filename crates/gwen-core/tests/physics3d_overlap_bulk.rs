@@ -71,6 +71,7 @@ fn overlap(e: &mut Engine, out_ptr: u32, max_results: u32) -> Result<u32, Physic
         ALL,
         out_ptr,
         max_results,
+        u32::MAX,
     )
 }
 

@@ -25,7 +25,7 @@ const snippets = {
     ["declare const bridge: Physics3DWasmBridge;"],
     ["export const added: boolean = bridge.physics3d_add_force(0, 0, 0, 0);"],
     [
-      "export const found: Float32Array = bridge.physics3d_cast_ray(0, 0, 0, 0, 0, 1, 1, 0, 0, true);",
+      "export const found: Float32Array = bridge.physics3d_cast_ray(0, 0, 0, 0, 0, 1, 1, 0, 0, true, 0xffffffff);",
     ],
     ["export const partial: Physics3DWasmBridge = { physics3d_init() {} };", 2740],
   ],
