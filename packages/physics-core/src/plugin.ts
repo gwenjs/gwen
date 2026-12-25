@@ -160,16 +160,15 @@ export function createPhysicsPlugin<
             if (ending.has(entityA) && ending.has(entityB)) continue;
             // A body asleep (a dormant entity) starts nothing: the pair is found again after the wake.
             // The `stopped` of a pair whose `started` was dropped goes too; one that was heard passes.
-            if (event.started) {
-              if (dormant(entityA) || dormant(entityB)) {
-                dropped.add(entityA, entityB);
-                continue;
-              }
-            } else if (dropped.take(entityA, entityB)) {
+            if (event.started && (dormant(entityA) || dormant(entityB))) {
+              dropped.add(entityA, entityB);
               continue;
             }
+            // Before `dropped.take`, which counts per entity pair and could take the end of another
+            // collider. The table counts per collider, and ignores an end with no start kept.
             touches?.note(entityA, event.aColliderId, entityB, event.started);
             touches?.note(entityB, event.bColliderId, entityA, event.started);
+            if (!event.started && dropped.take(entityA, entityB)) continue;
             const contact: CollisionContact = {
               entityA,
               entityB,
@@ -179,7 +178,8 @@ export function createPhysicsPlugin<
             if (event.bColliderId !== undefined) contact.bColliderId = event.bColliderId;
             contacts.push(contact);
           }
-          if (contacts.length === 0) return;
+          // An end that `dropped` took is no contact, and may still have queued an exit.
+          if (contacts.length === 0) return void touches?.flush();
           reportRejectedHook(
             engine,
             name,
@@ -191,7 +191,6 @@ export function createPhysicsPlugin<
             for (const contact of contacts) contactRegistry.emit(contact);
           }
           created.onContacts?.(contacts);
-          // Only a contact queues a call: with none, there is nothing to run.
           touches?.flush();
         });
         adapters.set(host, created);
