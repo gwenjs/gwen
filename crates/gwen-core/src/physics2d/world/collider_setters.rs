@@ -3,6 +3,16 @@
 use super::*;
 use crate::physics2d::error::InvalidColliderReason;
 
+/// A sensor keeps every kind of pair. A solid collider keeps the default of Rapier, which drops
+/// the pairs where neither body is dynamic.
+pub(super) fn active_collision_types(is_sensor: bool) -> ActiveCollisionTypes {
+    if is_sensor {
+        ActiveCollisionTypes::all()
+    } else {
+        ActiveCollisionTypes::default()
+    }
+}
+
 impl PhysicsWorld {
     /// Sets the groups the first collider `collider_id` of `slot` is in (`membership`) and the
     /// groups it collides with (`filter`). Nothing else of the collider changes.
@@ -77,7 +87,18 @@ impl PhysicsWorld {
         collider_id: u32,
         is_sensor: bool,
     ) -> Result<(), Physics2DError> {
-        self.collider_mut(slot, collider_id)?.set_sensor(is_sensor);
+        let collider = self.collider_mut(slot, collider_id)?;
+        if collider.is_sensor() == is_sensor {
+            return Ok(());
+        }
+        collider.set_sensor(is_sensor);
+        collider.set_active_collision_types(active_collision_types(is_sensor));
+        // Rapier reports a pair it refused again only after a change of the groups, not of the
+        // sensor state: write other groups, then the groups of the collider.
+        let groups = collider.collision_groups();
+        let others = InteractionGroups::new(!groups.memberships, groups.filter, groups.test_mode);
+        collider.set_collision_groups(others);
+        collider.set_collision_groups(groups);
         Ok(())
     }
 
