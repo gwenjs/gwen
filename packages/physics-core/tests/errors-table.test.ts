@@ -30,9 +30,11 @@ describe("physics-core errors table", () => {
     expect(table).toMatchObject({
       prefix: "PHYSICS",
       const: "PhysicsErrorCodes",
-      codes: [{ name: "INVALID_COLLISION_GROUPS" }],
+      codes: expect.arrayContaining([
+        expect.objectContaining({ name: "INVALID_COLLISION_GROUPS" }),
+      ]),
     });
-    expect(api.PhysicsErrorCodes).toEqual({
+    expect(api.PhysicsErrorCodes).toMatchObject({
       INVALID_COLLISION_GROUPS: "PHYSICS:INVALID_COLLISION_GROUPS",
     });
     expect(GWEN_ERROR_NAMESPACES["PHYSICS"]).toEqual({
@@ -46,5 +48,27 @@ describe("physics-core errors table", () => {
       encoding: "utf8",
     });
     expect(check.status, check.stdout).toBe(0);
+  });
+
+  it("group codes", () => {
+    const table: unknown = JSON.parse(readFileSync(TABLE, "utf8"));
+    expect(table).toMatchObject({
+      codes: [
+        { name: "INVALID_COLLISION_GROUPS" },
+        { name: "GROUP_AND_LAYER", kind: "warning", constant: false },
+        { name: "SECOND_COLLISION_TABLE", kind: "error" },
+      ],
+    });
+    // A warning has no constant: a production build ships none of its text.
+    expect(api.PhysicsErrorCodes).toEqual({
+      INVALID_COLLISION_GROUPS: "PHYSICS:INVALID_COLLISION_GROUPS",
+      SECOND_COLLISION_TABLE: "PHYSICS:SECOND_COLLISION_TABLE",
+    });
+    for (const rel of PAGES) {
+      expect(region(rel), rel).toContain("### PHYSICS:GROUP_AND_LAYER {#physics-group-and-layer}");
+      expect(region(rel), rel).toContain(
+        "### PHYSICS:SECOND_COLLISION_TABLE {#physics-second-collision-table}",
+      );
+    }
   });
 });

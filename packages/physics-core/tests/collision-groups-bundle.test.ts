@@ -28,8 +28,10 @@ async function bundle(root: string, lines: readonly string[]): Promise<string> {
       write: false,
       minify: false,
       lib: { entry, formats: ["es"] },
-      rollupOptions: { external: [/^@gwenjs\//, /^#gwen\//] },
+      // The root of physics-core is bundled: its dist says that a table can leave.
+      rollupOptions: { external: [/^@gwenjs\/(?!physics-core$)/, /^#gwen\//] },
     },
+    resolve: { alias: [{ find: /^@gwenjs\/physics-core$/, replacement: dist }] },
   });
   const outputs = Array.isArray(result) ? result : [result];
   return outputs
@@ -64,6 +66,37 @@ describe("defineCollisions in a bundle", () => {
       expect(unused).toBe(bare);
       expect(used).toContain("usedRight");
       expect(used).toContain("PHYSICS:INVALID_COLLISION_GROUPS");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("unused package table", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "gwen-collision-bundle-"));
+    try {
+      for (const name of ["physics2d", "physics3d"]) {
+        const entry = path.join(pkgRoot, "..", name, "dist/index.js");
+        expect(existsSync(entry), `${entry} is missing: run pnpm build first`).toBe(true);
+        expect(readFileSync(entry, "utf8"), name).toMatch(/\bdefineCollisions\b/);
+        const load = `import { defineCollisions } from ${JSON.stringify(entry)};`;
+        const game = 'console.log("game");';
+
+        const bare = await bundle(root, [load, game]);
+        const unused = await bundle(root, [
+          load,
+          'const Unused = defineCollisions({ unusedLeft: ["unusedRight"], unusedRight: [] });',
+          game,
+        ]);
+        const used = await bundle(root, [
+          load,
+          'const Used = defineCollisions({ usedLeft: ["usedRight"], usedRight: [] });',
+          'console.log("game", Used.usedLeft.filter);',
+        ]);
+
+        expect(unused, name).toBe(bare);
+        expect(used, name).toContain("usedRight");
+        expect(used, name).toContain("PHYSICS:INVALID_COLLISION_GROUPS");
+      }
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
