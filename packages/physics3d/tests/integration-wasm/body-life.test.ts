@@ -2,7 +2,7 @@
  * A pooled 3D actor keeps its body, and nothing of the first life reaches the second: real WASM,
  * real `defineActorPool`, dev and production.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { onReset, useEntityId, useTransform3D } from "#gwen/actor";
 import { onUpdate } from "#gwen/system";
@@ -10,7 +10,13 @@ import type { EntityId } from "@gwenjs/schema";
 import { usePhysics3D } from "../../src/composables";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";
-import type { DynamicBodyHandle, KinematicBodyHandle } from "../../src/types/bodies";
+import { useStaticBody } from "../../src/composables/use-static-body";
+import { _bvhWorkerCallbacks } from "../../src/plugin/bvh";
+import type {
+  DynamicBodyHandle,
+  KinematicBodyHandle,
+  StaticBodyHandle,
+} from "../../src/types/bodies";
 import type { CharacterControllerHandle } from "../../src/types/joints";
 import {
   box,
@@ -22,6 +28,7 @@ import {
 } from "../support/actor-world";
 
 afterEach(disposeActorWorlds);
+afterEach(() => vi.unstubAllGlobals());
 
 const BOX = { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 } as const;
 const HEAVY = { gravityScale: 0, mass: 100_000 };
@@ -165,6 +172,10 @@ describe("a pooled 3D body", () => {
       mover.release(moved);
     };
     await world.advance(2);
+    // Given by a released actor.
+    movers[0]?.setVelocity(3, 0, 0);
+    movers[0]?.setAngularVelocity(0, 2, 0);
+    await world.advance(1);
     mover.acquire();
     await world.advance(5);
     expect(stateOf(world, moved)).toEqual(still(0));
@@ -213,12 +224,12 @@ describe("a pooled 3D body", () => {
     const world = await openActorWorld();
     const shapes: ReturnType<typeof useShape>[] = [];
     let record: ReturnType<typeof useRecord> | undefined;
-    let body: DynamicBodyHandle | undefined;
+    let body: StaticBodyHandle | undefined;
     let pool: Awaited<ReturnType<typeof world.pooled>>;
     let id: EntityId;
     try {
       pool = await world.pooled(() => {
-        body = useDynamicBody(HEAVY);
+        body = useStaticBody();
         record = useRecord();
         shapes.push(useShape(box(0)), useShape(box(4)), useShape(box(8)));
       });
@@ -229,12 +240,30 @@ describe("a pooled 3D body", () => {
     }
     const [off, bouncy, removed] = shapes;
     pool.release(id);
-    await world.advance(1); // Released from here to the next acquire.
+    await world.advance(2); // Released, and a step ran since: Rapier has handled the disable.
     if (off) off.enabled = false;
     bouncy?.setMaterial({ restitution: 1 });
     removed?.remove();
     record?.add(box(12));
+    // A mesh of 500 triangles loads in a worker: the add asks nothing of Rust for it.
+    vi.stubGlobal(
+      "Worker",
+      class {
+        postMessage(): void {}
+      },
+    );
+    const [vertices, indices] = [new Float32Array(9), new Uint32Array(1500)];
+    const big = record?.add({ shape: { type: "mesh", vertices, indices } });
+    expect(world.physics._getBvhLoadState(big?.colliderId ?? -1)).not.toBeNull();
+    big?.remove();
+    for (const job of _bvhWorkerCallbacks.values()) clearTimeout(job.timeoutId);
+    _bvhWorkerCallbacks.clear();
     await world.advance(1);
+    // Nothing holds a ball on a released actor, not even a collider added since the release.
+    const early = world.ball(12);
+    await world.advance(60);
+    expect(world.y(early)).toBeLessThan(-1);
+    world.engine.destroyEntity(early);
     pool.acquire();
     const dropped = async () => {
       const balls = [0, 4, 8, 12].map((x) => world.ball(x));
