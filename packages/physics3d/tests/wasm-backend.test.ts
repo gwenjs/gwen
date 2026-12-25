@@ -50,29 +50,25 @@ const physics3dSetBodyState = vi.fn(
 const physics3dGetLinearVelocity = vi.fn((idx: number) => {
   return wasmLinVel.get(idx) ?? new Float32Array(3);
 });
-const physics3dSetLinearVelocity = vi.fn(
-  (idx: number, vx: number, vy: number, vz: number, ..._keep: number[]) => {
-    const v = new Float32Array([vx, vy, vz]);
-    wasmLinVel.set(idx, v);
-    // Sync into body state
-    const s = wasmBodyState.get(idx) ?? new Float32Array(13);
-    s[7] = vx;
-    s[8] = vy;
-    s[9] = vz;
-    wasmBodyState.set(idx, s);
-    return true;
-  },
-);
+const physics3dSetLinearVelocity = vi.fn((idx: number, vx: number, vy: number, vz: number) => {
+  const v = new Float32Array([vx, vy, vz]);
+  wasmLinVel.set(idx, v);
+  // Sync into body state
+  const s = wasmBodyState.get(idx) ?? new Float32Array(13);
+  s[7] = vx;
+  s[8] = vy;
+  s[9] = vz;
+  wasmBodyState.set(idx, s);
+  return true;
+});
 const physics3dGetAngularVelocity = vi.fn((idx: number) => {
   return wasmAngVel.get(idx) ?? new Float32Array(3);
 });
-const physics3dSetAngularVelocity = vi.fn(
-  (idx: number, ax: number, ay: number, az: number, ..._keep: number[]) => {
-    const v = new Float32Array([ax, ay, az]);
-    wasmAngVel.set(idx, v);
-    return true;
-  },
-);
+const physics3dSetAngularVelocity = vi.fn((idx: number, ax: number, ay: number, az: number) => {
+  const v = new Float32Array([ax, ay, az]);
+  wasmAngVel.set(idx, v);
+  return true;
+});
 const physics3dApplyImpulse = vi.fn().mockReturnValue(true);
 const physics3dAddForce = vi.fn();
 const physics3dAddTorque = vi.fn();
