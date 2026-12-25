@@ -1,5 +1,6 @@
 /** The mesh of an actor record. Only a mesh with a source brings this file into a game. */
 import { onDestroy, useEntityId } from "#gwen/actor";
+import { useEngine } from "#gwen/core";
 import type { BodyCollider } from "@gwenjs/physics-core";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
@@ -78,9 +79,11 @@ export type ActorMesh3D = BodyCollider & {
  *
  * `ready` rejects with `PHYSICS3D:BVH_LOAD_FAILED` on a failed load (`enable()` loads again),
  * with the code of a refused mesh, with `PHYSICS3D:BODY_NOT_FOUND` when the actor ends first, and
- * with `PHYSICS3D:NOT_INITIALIZED` when the engine ends during a load. It stays pending after
- * `remove()` or `abort()`, and when the engine ends while the body is off. A rejection that
- * nothing reads is not an unhandled one.
+ * with `PHYSICS3D:NOT_INITIALIZED` when the engine ends during a load. A material set during the
+ * load that the world refuses (`PHYSICS3D:INVALID_COLLIDER`) rejects it too: the mesh is there,
+ * with the material of its add. It stays pending after `remove()` or `abort()`, and when the
+ * engine ends while the body is off: disabled, not released or asleep. A rejection that nothing
+ * reads is not an unhandled one.
  *
  * `rebuild()` does nothing after `remove()` or `abort()`. With no body in the world (in the
  * factory, or while it is off) the arrays are not checked: the next build throws the code of a
@@ -127,14 +130,26 @@ export function useActorMesh3D(physics: Physics3DAPI, options: ActorMeshOptions)
   const inWorld = (): boolean => bodyId !== undefined && bodyIdOf(physics, entityId) === bodyId;
 
   /**
-   * A load or a rebuild adds the collider enabled: the record writes its material and `enabled`
-   * again. On the body of a released actor too, where it holds from the next life.
+   * A load or a rebuild put the mesh in the world, enabled: the record writes its `enabled` and
+   * its material. On the body of a released actor too, where they hold from the next life. A
+   * material set during the load is refused only now, and ends `ready` with its code.
    */
-  const sync = (): void => {
-    base.setMaterial({});
+  const land = (): void => {
     const { enabled } = base;
     base.enabled = enabled;
+    try {
+      base.setMaterial({});
+    } catch (error: unknown) {
+      return settle("error", error);
+    }
+    settle("active");
   };
+
+  // Read before the plugins go: a body that is off then has no mesh to miss.
+  let heldAtStop = false;
+  const unhookStop = useEngine("useActorMesh3D").hooks.hook("engine:stop", () => {
+    heldAtStop = inWorld();
+  });
 
   const hook = meshHook({
     get url() {
@@ -149,15 +164,13 @@ export function useActorMesh3D(physics: Physics3DAPI, options: ActorMeshOptions)
         () => {
           if (load !== next) return;
           load = undefined;
-          sync();
-          settle("active");
+          land();
         },
         (error: unknown) => {
           if (load !== next) return;
-          // A body that left the world ended its load. The end of the engine takes every body:
-          // the record tells one that was off before.
+          // A body that left the world ended its load. The end of the engine takes every body.
           const ended = hasPhysics3DCode(error, Physics3DErrorCodes.NOT_INITIALIZED);
-          if (!(ended ? record.active : inWorld())) return;
+          if (!(ended ? heldAtStop : inWorld())) return;
           load = undefined;
           settle("error", error);
         },
@@ -173,6 +186,7 @@ export function useActorMesh3D(physics: Physics3DAPI, options: ActorMeshOptions)
   const base = record.add({ ...surface, shape, isSensor, mesh });
 
   onDestroy(() => {
+    unhookStop();
     gone = true;
     load = undefined;
     if (closed) return;
@@ -248,8 +262,7 @@ export function useActorMesh3D(physics: Physics3DAPI, options: ActorMeshOptions)
       // The load of the replaced arrays, if one runs: its result adds nothing.
       load?.abort();
       load = undefined;
-      sync();
-      settle("active");
+      land();
     },
   };
 }
