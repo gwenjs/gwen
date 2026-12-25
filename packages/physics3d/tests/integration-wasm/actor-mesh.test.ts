@@ -392,11 +392,16 @@ describe("mesh loads of the actor body", () => {
         );
         const { collider } = meshAt(form, 0, told);
         brokenWorker = state === "failed";
-        const { record, handles } = await spawnWith(world, collider);
-        const [mesh] = handles;
+        const second = meshAt(form, 4, told).collider;
+        const { record, handles } = await spawnWith(world, collider, second);
+        const [mesh, removed] = handles;
         if (state === "failed") await answer();
-        if (state === "aborted") told.loads[0]?.abort();
+        if (state === "aborted") for (const load of told.loads) load?.abort();
+        const ended = state === "failed" ? "PHYSICS3D:BVH_LOAD_FAILED" : "pending";
+        expect([state, form, told.ready(1)]).toEqual([state, form, ended]);
         const error = thrown(() => {
+          // Before any rebuild: it meets the mesh in the state under test.
+          removed?.remove();
           if (mesh) mesh.enabled = false;
           mesh?.setMaterial({ restitution: 1 });
           record?.disable();
