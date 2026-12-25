@@ -1,7 +1,25 @@
-/** Who touches each actor collider, per engine: the dispatch writes it, then calls. */
+/** Who touches whom, per engine, and each sensor count: the dispatch writes, then calls. */
 
 import { createEngineLocal } from "#gwen/core";
 import type { EngineLocal, EntityId } from "@gwenjs/schema";
+import type { SensorState } from "./types.js";
+
+/**
+ * The sensor counts of one engine, as an adapter reads and writes them. The same object stays
+ * current after each `engine:update`. A pair never written reads as count 0, inactive.
+ * `set` and `update` emit nothing.
+ */
+export interface PhysicsSensorTracker {
+  /** A new object with the stored count and active flag of one entity and sensor id. */
+  read(entityId: EntityId, sensorId: number): SensorState;
+  /** Stores `state` as given, even when its `contactCount` and `isActive` disagree. */
+  set(entityId: EntityId, sensorId: number, state: SensorState): void;
+  /**
+   * Counts one overlap as the dispatch does: a start adds 1, an end takes 1 away and stops at 0.
+   * Then `isActive` is `contactCount > 0`.
+   */
+  update(entityId: EntityId, sensorId: number, started: boolean): void;
+}
 
 type Listener = (other: EntityId) => void;
 
@@ -18,17 +36,48 @@ export interface Touch {
   readonly exit: Listener[];
 }
 
+function rowOf<T>(rows: Map<EntityId, T[]>, entityId: EntityId): T[] {
+  const row = rows.get(entityId) ?? [];
+  rows.set(entityId, row);
+  return row;
+}
+
 function createTouches() {
   const rows = new Map<EntityId, Touch[]>();
+  // By entity, then sensor id. It lives as long as the entity: no actor life drops it.
+  const counts = new Map<EntityId, SensorState[]>();
+  const sensors = {
+    read: (entityId: EntityId, sensorId: number): SensorState => ({
+      contactCount: 0,
+      isActive: false,
+      ...counts.get(entityId)?.[sensorId],
+    }),
+    set(entityId: EntityId, sensorId: number, { contactCount, isActive }: SensorState): void {
+      rowOf(counts, entityId)[sensorId] = { contactCount, isActive };
+    },
+    /** A new state when `isActive` flips. With no flip, a kept count is written in place. */
+    update(entityId: EntityId, sensorId: number, started: boolean): SensorState | undefined {
+      // An end with no count kept stores nothing.
+      if (!started && counts.get(entityId)?.[sensorId] === undefined) return;
+      const state = (rowOf(counts, entityId)[sensorId] ??= { contactCount: 0, isActive: false });
+      if (started) state.contactCount += 1;
+      else if (state.contactCount > 0) state.contactCount -= 1;
+      const isActive = state.contactCount > 0;
+      if (isActive === state.isActive) return;
+      state.isActive = isActive;
+      return { ...state };
+    },
+  };
   const touched: Touch[] = [];
   const whom: EntityId[] = [];
   const called: Listener[][] = [];
   let queued = 0;
   return {
+    counts,
+    sensors,
     open(entityId: EntityId, colliderId: number, live: () => boolean): Touch {
-      const row = rows.get(entityId) ?? [];
-      rows.set(entityId, row);
-      return (row[colliderId] = { live, others: [], bodies: 0, chunks: 0, enter: [], exit: [] });
+      const touch: Touch = { live, others: [], bodies: 0, chunks: 0, enter: [], exit: [] };
+      return (rowOf(rows, entityId)[colliderId] = touch);
     },
     forget: (entityId: EntityId) => rows.delete(entityId),
     /** Starts a dispatch: a call that a throw left is dropped. */

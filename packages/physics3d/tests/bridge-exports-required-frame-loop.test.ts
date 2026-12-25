@@ -16,7 +16,7 @@ import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
 import { createGetSensorState, createUpdateSensorState } from "../src/plugin/sensor-management";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
-import { createSensorTracker } from "@gwenjs/physics-core/testing";
+import type { PhysicsSensorTracker, SensorState } from "@gwenjs/physics-core";
 import type { Physics3DBodyHandle } from "../src/types/bodies";
 import { fakeEngine } from "./support/fake-engine";
 import { wasmBridgeService } from "./support/wasm-bridge";
@@ -27,6 +27,19 @@ type ViewDesc = { name: string; ptr: () => number; length: () => number };
 afterEach(() => {
   clearActiveEngine();
 });
+
+/** A `ctx.sensors` that keeps each pair as `set` gives it. */
+function storedSensors(): PhysicsSensorTracker {
+  const pairs = new Map<string, SensorState>();
+  const none: SensorState = { contactCount: 0, isActive: false };
+  return {
+    read: (entityId, sensorId) => ({ ...(pairs.get(`${entityId}:${sensorId}`) ?? none) }),
+    set: (entityId, sensorId, state) => void pairs.set(`${entityId}:${sensorId}`, { ...state }),
+    update: () => {
+      throw new Error("sensor management never counts");
+    },
+  };
+}
 
 /** The error a call raised, or `undefined` when it returned. */
 function caught(run: () => unknown): unknown {
@@ -269,7 +282,7 @@ describe("a bridge that lacks a sensor export", () => {
   }
 
   it("getSensorState throws a TypeError naming physics3d_get_sensor_state instead of reading the JS tracker", () => {
-    const sensors = createSensorTracker().sensors;
+    const sensors = storedSensors();
     sensors.set(ENTITY, 1, { contactCount: 9, isActive: true });
 
     const present = sensorContext({ physics3d_get_sensor_state: () => 3n | (1n << 32n) });
@@ -284,7 +297,7 @@ describe("a bridge that lacks a sensor export", () => {
   });
 
   it("updateSensorState throws a TypeError naming physics3d_update_sensor_state and leaves the tracker as it was", () => {
-    const sensors = createSensorTracker().sensors;
+    const sensors = storedSensors();
     sensors.set(ENTITY, 1, { contactCount: 4, isActive: false });
 
     const calls: number[] = [];

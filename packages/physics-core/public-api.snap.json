@@ -85,9 +85,5 @@
       "definePhysicsModule"
     ],
     "types": ["LayerSelector", "PhysicsModuleDefinition"]
-  },
-  "./testing": {
-    "values": ["createSensorTracker"],
-    "types": ["PhysicsSensorTracker", "SensorTracker"]
   }
 }
