@@ -38,6 +38,11 @@ export type RecordedCall =
   | { readonly method: "applyImpulse"; readonly entityId: EntityId; readonly vector: Partial<Vec3> }
   | { readonly method: "applyTorque"; readonly entityId: EntityId; readonly vector: Partial<Vec3> }
   | {
+      readonly method: "applyAngularImpulse";
+      readonly entityId: EntityId;
+      readonly vector: Partial<Vec3>;
+    }
+  | {
       readonly method: "setLinearVelocity";
       readonly entityId: EntityId;
       readonly vector: Partial<Vec3>;
@@ -192,6 +197,11 @@ function record(physics: Physics3DAPI, calls: RecordedCall[]): void {
     // A copy: the caller may refill the same object on its next frame.
     calls.push({ method: "applyImpulse", entityId, vector: { ...impulse } });
     return applyImpulse(entityId, impulse);
+  };
+  const applyAngularImpulse = physics.applyAngularImpulse;
+  physics.applyAngularImpulse = (entityId, impulse) => {
+    calls.push({ method: "applyAngularImpulse", entityId, vector: { ...impulse } });
+    return applyAngularImpulse(entityId, impulse);
   };
   const applyTorque = physics.applyTorque;
   physics.applyTorque = (entityId, torque) => {
