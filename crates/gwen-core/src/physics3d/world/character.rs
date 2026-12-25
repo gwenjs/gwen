@@ -77,16 +77,13 @@ fn step_ahead(
     let mut above = *pose;
     above.translation +=
         Vector::Y * lift + dir * (half.x.max(half.z) + skin + length(autostep.min_width));
-    // The auto-step refuses a dynamic body.
-    let mut steps = *queries;
-    steps.filter.flags |= QueryFilterFlags::EXCLUDE_DYNAMIC;
     let options = ShapeCastOptions {
         target_distance: skin,
         stop_at_penetration: false,
         max_time_of_impact: lift,
         compute_impact_geometry_on_penetration: true,
     };
-    let below = steps.cast_shape(&above, -Vector::Y, shape, options);
+    let below = queries.cast_shape(&above, -Vector::Y, shape, options);
     below.is_some_and(|(_, hit)| {
         hit.time_of_impact < lift - 0.01 && hit.normal1.y >= cc.max_slope_climb_angle.cos()
     })
