@@ -624,8 +624,7 @@ fn box_capsule_sensor_act() -> Outcome {
     let mut walls = posed(body(zone));
     walls[BODY_KIND] = 0;
     let floor = [(COLLIDER_B, 0.2), (COLLIDER_OFFSET_X, -4.0)];
-    let mut walls = shaped(walls, 0, &floor);
-    flag(&mut walls, COLLIDER_FLAG_ONE_WAY);
+    let walls = shaped(walls, 0, &floor);
     let walls = shaped(walls, 2, &[(COLLIDER_A, 0.3), (COLLIDER_B, 1.0)]);
     let mut walls = shaped(walls, 0, &[(COLLIDER_OFFSET_X, 4.0)]);
     flag(&mut walls, COLLIDER_FLAG_SENSOR | COLLIDER_FLAG_ONE_WAY);
@@ -642,7 +641,6 @@ fn box_capsule_sensor_act() -> Outcome {
     ])?;
     assert_eq!(rig.state(through)?.len(), 13);
     rig.step(30)?;
-    // The box holds a ball that comes from below: the one-way bit is ignored.
     assert_eq!(rig.state(under)?[1] < -0.3, true);
     // Along Y the capsule ends at 1.3: its half height of 1 and its radius.
     assert_eq!(rig.state(over)?[1] > 1.4, true);
@@ -651,6 +649,60 @@ fn box_capsule_sensor_act() -> Outcome {
     let world = rig.world()?;
     let seen = [0, 1, 2].map(|id| world.get_sensor_state(zone, id));
     assert_eq!(seen, [0, 0, 1 | (1 << 32)]);
+    Ok(())
+}
+
+#[test]
+fn one_way_flag_3d() -> Outcome {
+    let mut rig = Rig::new(0.0);
+    let [flat, first, last] = rig.slots()?;
+    let [under, over, stopped] = rig.slots()?;
+    let [down_a, up_a, down_b, up_b] = rig.slots()?;
+    // A one-way box and its plain sibling.
+    let mut ground = posed(body(flat));
+    ground[BODY_KIND] = 0;
+    let mut ground = shaped(ground, 0, &[(COLLIDER_B, 0.2), (COLLIDER_OFFSET_X, -4.0)]);
+    flag(&mut ground, COLLIDER_FLAG_ONE_WAY);
+    let ground = shaped(ground, 0, &[(COLLIDER_B, 0.2), (COLLIDER_OFFSET_X, 4.0)]);
+    // A one-way box turned a quarter turn about Z: its local +Y is -X.
+    let turned = |slot: u32, z: f32| {
+        let mut words = at(body(slot), [0.0, 0.0, z]);
+        words[BODY_KIND] = 0;
+        set(&mut words, BODY_ROTATION_Z, HALF);
+        set(&mut words, BODY_ROTATION_W, HALF);
+        let mut words = shaped(words, 0, &[(COLLIDER_B, 0.2)]);
+        flag(&mut words, COLLIDER_FLAG_ONE_WAY);
+        words
+    };
+    let ball = |slot: u32, position: [f32; 3], velocity: [f32; 2]| {
+        let mut words = at(body(slot), position);
+        fill(&mut words, BODY_VX, velocity);
+        set(&mut words, BODY_ROTATION_Z, HALF);
+        set(&mut words, BODY_ROTATION_W, HALF);
+        shaped(words, 1, &[(COLLIDER_A, 0.2)])
+    };
+    // The platform is built before its balls at z = 10, and after them at z = -10.
+    rig.build(&[
+        ground,
+        ball(under, [-4.0, -1.0, 0.0], [0.0, 5.0]),
+        ball(over, [-4.0, 1.0, 0.7], [0.0, -5.0]),
+        ball(stopped, [4.0, -1.0, 0.0], [0.0, 5.0]),
+        turned(first, 10.0),
+        ball(down_a, [-1.0, 0.0, 10.0], [5.0, 0.0]),
+        ball(up_a, [1.0, 0.6, 10.0], [-5.0, 0.0]),
+        ball(down_b, [-1.0, 0.0, -10.0], [5.0, 0.0]),
+        ball(up_b, [1.0, 0.6, -10.0], [-5.0, 0.0]),
+        turned(last, -10.0),
+    ])?;
+    rig.step(30)?;
+    assert_eq!(rig.state(under)?[1] > 0.4, true);
+    assert_eq!(rig.state(over)?[1] > 0.3, true);
+    assert_eq!(rig.state(stopped)?[1] < -0.3, true);
+    // Along the platform's +Y, which is -X: stopped at 0.4 before it, or gone past it.
+    for (from_above, from_below) in [(down_a, up_a), (down_b, up_b)] {
+        assert_eq!(near(&rig.state(from_above)?[..1])[0] / 100, -40);
+        assert_eq!(rig.state(from_below)?[0] < -1.0, true);
+    }
     Ok(())
 }
 
