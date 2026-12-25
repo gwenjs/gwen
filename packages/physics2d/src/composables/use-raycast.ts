@@ -27,7 +27,8 @@ function report(engine: GwenEngine, error: unknown) {
  * Casts a ray after each physics step, so `onUpdate` reads the answer of its own frame. A frame
  * with no step (`dt` 0, a held simulation) casts nothing and keeps the last answer. Sensors are
  * hit too. The `normal` and `point` objects are reused: copy a value you keep. The ray stops with
- * its scope, at `dispose()` or at the engine stop. Inside `engine.run()` there is no scope.
+ * its scope or its physics plugin, at `dispose()` or at the engine stop. `engine.run()` gives no
+ * scope.
  * `groups`, `maxDist` and `solid` are read here, once. `origin`, `direction` and `ignore` are read
  * at each cast. A cast that fails is reported on `engine:error`, and the handle reads a miss.
  *
@@ -51,7 +52,8 @@ function report(engine: GwenEngine, error: unknown) {
  */
 export function useRaycast(options: RaycastOpts): UseRaycastHandle {
   const engine = useEngine("useRaycast");
-  const seam = seamOf(usePhysics2D());
+  const physics = usePhysics2D();
+  const seam = seamOf(physics);
   const groups = seam.maskOf(options.groups, "groups");
   const maxDist = options.maxDist ?? DEFAULT_METRES * seam.cfg.pixelsPerMeter;
   const { solid = true } = options;
@@ -59,6 +61,7 @@ export function useRaycast(options: RaycastOpts): UseRaycastHandle {
   let resets = 0;
   const life = afterEachStep(
     engine,
+    physics,
     () => {
       const before = resets;
       try {
