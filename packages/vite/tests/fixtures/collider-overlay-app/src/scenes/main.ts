@@ -41,6 +41,33 @@ const Falling = defineActor(definePrefab([]), () => {
   return {};
 });
 
+/** A triangle, turned a quarter. */
+const Wedge = defineActor(definePrefab([]), () => {
+  useKinematicBody({ initialPosition: { x: 30, y: 220 }, initialRotation: Math.PI / 2 });
+  usePolygonCollider({
+    points: [
+      { x: -40, y: -10 },
+      { x: 40, y: -10 },
+      { x: 10, y: 30 },
+    ],
+  });
+  return {};
+});
+
+/** An open line: nothing joins its two ends. */
+const Ground = defineActor(definePrefab([]), () => {
+  useStaticBody();
+  usePolylineCollider({
+    points: [
+      { x: -40, y: -20 },
+      { x: -20, y: 20 },
+      { x: 20, y: 20 },
+      { x: 40, y: -20 },
+    ],
+  });
+  return {};
+});
+
 export const Main = defineScene("main", () => {
   const engine = useEngine();
   const box = useActor(Box);
@@ -49,6 +76,8 @@ export const Main = defineScene("main", () => {
   const trigger = useActor(Trigger);
   const falling = useActor(Falling);
   const rays = useActor(Rays);
+  const wedge = useActor(Wedge);
+  const ground = useActor(Ground);
 
   onEnter(() => {
     // Moved and zoomed: a world point is at the screen centre + (point - (200, 100)) * 2.
@@ -63,6 +92,8 @@ export const Main = defineScene("main", () => {
     ball.spawn({ at: [200, 60] });
     pill.spawn({ at: [300, 60] });
     trigger.spawn({ at: [400, 60] });
+    wedge.spawn();
+    ground.spawn({ at: [410, 220] });
     globalThis.__overlay = {
       engine,
       drop: () => void engine.run(() => falling.spawn({ at: [200, 100] })),
