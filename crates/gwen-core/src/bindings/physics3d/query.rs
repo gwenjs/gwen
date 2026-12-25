@@ -7,6 +7,8 @@ impl Engine {
 
     /// Cast a ray and return the first hit.
     ///
+    /// `ignore` is an entity slot whose body is skipped; `u32::MAX` skips nothing.
+    ///
     /// # Returns
     /// 9 floats on hit `[1.0, entity, toi, nx, ny, nz, px, py, pz]`, or `[0.0]` on miss.
     ///
@@ -27,13 +29,18 @@ impl Engine {
         layers: u32,
         mask: u32,
         solid: bool,
+        ignore: u32,
     ) -> Result<Vec<f32>, Physics3DError> {
         let world = self.world3d()?;
         PhysicsWorld3D::reject_cast_ray(ox, oy, oz, dx, dy, dz, max_dist)?;
-        Ok(world.cast_ray(ox, oy, oz, dx, dy, dz, max_dist, layers, mask, solid))
+        Ok(world.cast_ray(
+            ox, oy, oz, dx, dy, dz, max_dist, layers, mask, solid, ignore,
+        ))
     }
 
     /// Cast a shape along a direction and return the first collision.
+    ///
+    /// `ignore` is an entity slot whose body is skipped; `u32::MAX` skips nothing.
     ///
     /// # Returns
     /// 15 floats on hit or `[0.0]` on miss. See [`PhysicsWorld3D::cast_shape`].
@@ -63,6 +70,7 @@ impl Engine {
         max_dist: f32,
         layers: u32,
         mask: u32,
+        ignore: u32,
     ) -> Result<Vec<f32>, Physics3DError> {
         let world = self.world3d()?;
         PhysicsWorld3D::reject_cast_shape(
@@ -70,11 +78,14 @@ impl Engine {
         )?;
         Ok(world.cast_shape(
             pos_x, pos_y, pos_z, rot_x, rot_y, rot_z, rot_w, dir_x, dir_y, dir_z, shape_type, p0,
-            p1, p2, max_dist, layers, mask,
+            p1, p2, max_dist, layers, mask, ignore,
         ))
     }
 
     /// Find all colliders overlapping a shape, writing entity indices to a WASM memory pointer.
+    ///
+    /// `ignore` is an entity slot whose body is skipped; `u32::MAX` skips nothing.
+    /// The skipped body takes no place in `max_results`.
     ///
     /// `out_ptr` must be the start of a live [`Self::alloc_shared_buffer`] allocation of at
     /// least `max_results * 4` bytes. The check runs before the output slice is built.
@@ -105,6 +116,7 @@ impl Engine {
         mask: u32,
         out_ptr: u32,
         max_results: u32,
+        ignore: u32,
     ) -> Result<u32, Physics3DError> {
         self.physics3d.overlap_shape(
             pos_x,
@@ -122,6 +134,7 @@ impl Engine {
             mask,
             out_ptr,
             max_results,
+            ignore,
             &mut self.core.shared_buffers,
         )
     }

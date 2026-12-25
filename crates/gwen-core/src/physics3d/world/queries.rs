@@ -23,13 +23,20 @@ impl PhysicsWorld3D {
     /// Build a [`QueryFilter`] from layer/mask bitmasks.
     ///
     /// An [`InteractionGroups`] is used so that only colliders whose membership
-    /// bits overlap the filter mask are considered.
-    fn make_query_filter(layers: u32, mask: u32) -> QueryFilter<'static> {
-        QueryFilter::new().groups(InteractionGroups::new(
+    /// bits overlap the filter mask are considered, and not those of the body of `ignore`.
+    /// `u32::MAX` ignores nothing.
+    fn make_query_filter(&self, layers: u32, mask: u32, ignore: u32) -> QueryFilter<'static> {
+        let mut filter = QueryFilter::new().groups(InteractionGroups::new(
             Group::from_bits_truncate(layers),
             Group::from_bits_truncate(mask),
             InteractionTestMode::And,
-        ))
+        ));
+        if ignore != u32::MAX {
+            if let Some(&body) = self.entity_handles.get(&ignore) {
+                filter = filter.exclude_rigid_body(body);
+            }
+        }
+        filter
     }
 
     fn query_pipeline<'a>(&'a self, filter: QueryFilter<'a>) -> QueryPipeline<'a> {
@@ -50,6 +57,7 @@ impl PhysicsWorld3D {
     /// * `layers`    — Collision layer bitmask (membership).
     /// * `mask`      — Collision filter bitmask.
     /// * `solid`     — If `true`, hitting the interior of a solid shape counts.
+    /// * `ignore`    — Entity slot whose body is skipped; `u32::MAX` skips nothing.
     ///
     /// # Returns
     /// A `Vec<f32>` of 9 elements on hit, or a single `[0.0]` on miss:
@@ -67,9 +75,10 @@ impl PhysicsWorld3D {
         layers: u32,
         mask: u32,
         solid: bool,
+        ignore: u32,
     ) -> Vec<f32> {
         let ray = Ray::new(Vector::new(ox, oy, oz), Vector::new(dx, dy, dz));
-        let filter = Self::make_query_filter(layers, mask);
+        let filter = self.make_query_filter(layers, mask, ignore);
         let pipeline = self.query_pipeline(filter);
         let Some((ch, intersection)) = pipeline.cast_ray_and_get_normal(&ray, max_dist, solid)
         else {
@@ -104,6 +113,7 @@ impl PhysicsWorld3D {
     /// * `p0/p1/p2`        — Shape parameters.
     /// * `max_dist`        — Maximum travel distance.
     /// * `layers` / `mask` — Collision filter.
+    /// * `ignore`          — Entity slot whose body is skipped; `u32::MAX` skips nothing.
     ///
     /// # Returns
     /// 15 floats on hit:
@@ -129,6 +139,7 @@ impl PhysicsWorld3D {
         max_dist: f32,
         layers: u32,
         mask: u32,
+        ignore: u32,
     ) -> Vec<f32> {
         let shape = Self::decode_shape(shape_type, p0, p1, p2);
         let iso = Pose::from_parts(
@@ -136,7 +147,7 @@ impl PhysicsWorld3D {
             Rotation::from_xyzw(rot_x, rot_y, rot_z, rot_w).normalize(),
         );
         let dir = Vector::new(dir_x, dir_y, dir_z);
-        let filter = Self::make_query_filter(layers, mask);
+        let filter = self.make_query_filter(layers, mask, ignore);
         let opts = ShapeCastOptions {
             max_time_of_impact: max_dist,
             stop_at_penetration: true,
@@ -178,6 +189,7 @@ impl PhysicsWorld3D {
     /// * `shape_type` / `p0/p1/p2` — Shape encoding.
     /// * `layers` / `mask` — Collision filter.
     /// * `out`         - Destination for entity indices. Its length is the result cap.
+    /// * `ignore`      - Entity slot whose body is skipped; `u32::MAX` skips nothing.
     ///
     /// # Returns
     /// Number of overlapping entities written to `out`.
@@ -198,13 +210,14 @@ impl PhysicsWorld3D {
         layers: u32,
         mask: u32,
         out: &mut [u32],
+        ignore: u32,
     ) -> u32 {
         let shape = Self::decode_shape(shape_type, p0, p1, p2);
         let iso = Pose::from_parts(
             Vector::new(pos_x, pos_y, pos_z),
             Rotation::from_xyzw(rot_x, rot_y, rot_z, rot_w).normalize(),
         );
-        let filter = Self::make_query_filter(layers, mask);
+        let filter = self.make_query_filter(layers, mask, ignore);
         let mut count: u32 = 0;
         let pipeline = self.query_pipeline(filter);
         for (_, collider) in pipeline.intersect_shape(iso, shape.as_ref()) {
@@ -240,7 +253,7 @@ impl PhysicsWorld3D {
         mask: u32,
         solid: bool,
     ) -> Vec<f32> {
-        let filter = Self::make_query_filter(layers, mask);
+        let filter = self.make_query_filter(layers, mask, u32::MAX);
         let pipeline = self.query_pipeline(filter);
         let Some((ch, proj)) = pipeline.project_point(Vector::new(px, py, pz), f32::MAX, solid)
         else {

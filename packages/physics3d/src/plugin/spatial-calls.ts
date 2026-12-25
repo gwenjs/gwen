@@ -26,6 +26,9 @@ export type EncodedShape = readonly [number, number, number, number];
 const RAY_ROW = 9;
 const SHAPE_ROW = 15;
 
+/** The `ignore` slot that skips no body. */
+const IGNORE_NONE = 0xffffffff;
+
 /** Run `physics3d_cast_ray`. A miss is `[0]`. A missing world or a Rapier trap throws. */
 export function callCastRay(
   ctx: PluginContext,
@@ -48,6 +51,7 @@ export function callCastRay(
       layer,
       mask,
       solid,
+      IGNORE_NONE,
     );
   } catch (err: unknown) {
     throw mapPhysics3DError(ctx, err, "physics3d_cast_ray");
@@ -105,6 +109,7 @@ export function callCastShape(
       maxDist,
       layer,
       mask,
+      IGNORE_NONE,
     );
   } catch (err: unknown) {
     throw mapPhysics3DError(ctx, err, "physics3d_cast_shape");
@@ -167,6 +172,7 @@ export function overlapInto(
       mask,
       ctx.overlapScratchPtr,
       maxResults,
+      IGNORE_NONE,
     );
   } catch (err: unknown) {
     throw mapPhysics3DError(ctx, err, "physics3d_overlap_shape");

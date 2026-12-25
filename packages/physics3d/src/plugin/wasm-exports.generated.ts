@@ -689,6 +689,8 @@ export interface Physics3DWasmBridge {
   /**
    * Cast a ray and return the first hit.
    *
+   * `ignore` is an entity slot whose body is skipped; `u32::MAX` skips nothing.
+   *
    * # Returns
    * 9 floats on hit `[1.0, entity, toi, nx, ny, nz, px, py, pz]`, or `[0.0]` on miss.
    *
@@ -708,9 +710,12 @@ export interface Physics3DWasmBridge {
     layers: number,
     mask: number,
     solid: boolean,
+    ignore: number,
   ): Float32Array;
   /**
    * Cast a shape along a direction and return the first collision.
+   *
+   * `ignore` is an entity slot whose body is skipped; `u32::MAX` skips nothing.
    *
    * # Returns
    * 15 floats on hit or `[0.0]` on miss. See [`PhysicsWorld3D::cast_shape`].
@@ -739,6 +744,7 @@ export interface Physics3DWasmBridge {
     max_dist: number,
     layers: number,
     mask: number,
+    ignore: number,
   ): Float32Array;
   /**
    * Drive a character controller for one frame.
@@ -1040,6 +1046,9 @@ export interface Physics3DWasmBridge {
   /**
    * Find all colliders overlapping a shape, writing entity indices to a WASM memory pointer.
    *
+   * `ignore` is an entity slot whose body is skipped; `u32::MAX` skips nothing.
+   * The skipped body takes no place in `max_results`.
+   *
    * `out_ptr` must be the start of a live [`Self::alloc_shared_buffer`] allocation of at
    * least `max_results * 4` bytes. The check runs before the output slice is built.
    *
@@ -1068,6 +1077,7 @@ export interface Physics3DWasmBridge {
     mask: number,
     out_ptr: number,
     max_results: number,
+    ignore: number,
   ): number;
   /**
    * Project a world-space point onto the nearest collider.
