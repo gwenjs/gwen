@@ -1,7 +1,6 @@
 //! `physics_move_character` through a real `Engine`. Each scene is written once, with x forward
 //! and y up, and played to the right and to the left, with Y up and down: the four answers agree.
 //! Miri plays the first of the four only, and the box only.
-//!
 //! Native only. `verify-red` runs this target without `--features physics2d`.
 
 #![cfg(feature = "physics2d")]
@@ -23,26 +22,21 @@ type Trace = Vec<f32>;
 const DT: f32 = 1.0 / 60.0;
 const EVERY: u32 = u32::MAX;
 const NONE: u32 = u32::MAX;
-/// The centre of a hero of height 1 that stands on the floor at 0, its gap of 1% above it.
 const REST: f32 = 0.51;
 
 #[derive(Clone, Copy, Debug)]
 enum Shape {
-    /// 0.6 wide, 1 high.
     Box,
-    /// Radius 0.3, 1 high.
     Capsule,
     /// The player of the example game: a box and two balls under it.
     Balls,
 }
 
-/// Every shape, or the box alone under Miri.
 fn shapes() -> impl Iterator<Item = Shape> {
     let all = [Shape::Box, Shape::Capsule, Shape::Balls];
     all.into_iter().take(if cfg!(miri) { 1 } else { 3 })
 }
 
-/// What one move answered, in the frame of the scene.
 struct Moved {
     grounded: f32,
     slot: u32,
@@ -52,14 +46,15 @@ struct Moved {
 
 struct Scene {
     engine: Engine,
-    /// 1 to the right, -1 to the left.
+    /// 1 to the right, -1 to the left; then 1 with Y up, -1 with Y down.
     side: f32,
-    /// 1 with Y up, -1 with Y down.
     up: f32,
     unit: f32,
     limit: f32,
     step: f32,
     snap: f32,
+    /// Word 0 of each slot's last answer, given back as a game does.
+    was: [f32; 32],
 }
 
 impl Scene {
@@ -74,10 +69,10 @@ impl Scene {
             limit: 46.0_f32.to_radians(),
             step: 0.5,
             snap: 0.0,
+            was: [0.0; 32],
         })
     }
 
-    /// A point or an offset of the scene, in the world.
     fn at(&self, x: f32, y: f32) -> (f32, f32) {
         (self.side * x * self.unit, self.up * y * self.unit)
     }
@@ -108,7 +103,6 @@ impl Scene {
         Ok((slot, handle))
     }
 
-    /// A box collider, id `id`, of half sizes `hw`, `hh` at `offset` from its body.
     fn boxed(
         &mut self,
         handle: u32,
@@ -125,7 +119,6 @@ impl Scene {
         )
     }
 
-    /// A body of `kind` with one box from `x0` to `x1` and from `y0` to `y1`.
     fn block_of(
         &mut self,
         kind: u8,
@@ -139,12 +132,10 @@ impl Scene {
         Ok(slot)
     }
 
-    /// A fixed box.
     fn block(&mut self, x: (f32, f32), y: (f32, f32)) -> Result<u32, Physics2DError> {
         self.block_of(0, x, y, (0, (EVERY, EVERY)))
     }
 
-    /// The floor, its top at 0.
     fn floor(&mut self) -> Result<u32, Physics2DError> {
         self.block((-10.0, 10.0), (-1.0, 0.0))
     }
@@ -160,7 +151,6 @@ impl Scene {
         Ok(slot)
     }
 
-    /// The colliders of a hero of height 1 on the body of `handle`.
     fn dress(&mut self, handle: u32, shape: Shape, groups: (u32, u32)) -> Fallible {
         let flags = (0, groups);
         match shape {
@@ -187,7 +177,6 @@ impl Scene {
         }
     }
 
-    /// A kinematic hero, after the step that puts the scene in the world.
     fn hero(&mut self, shape: Shape, x: f32, y: f32) -> Result<u32, Physics2DError> {
         let (slot, handle) = self.body(2, x, y)?;
         self.dress(handle, shape, (EVERY, EVERY))?;
@@ -195,11 +184,10 @@ impl Scene {
         Ok(slot)
     }
 
-    /// Writes the six numbers as JavaScript does, moves, and answers the six words.
-    fn call(&mut self, slot: u32, numbers: [f32; 6]) -> Result<[u32; 6], Physics2DError> {
+    fn call(&mut self, slot: u32, numbers: [f32; 7]) -> Result<[u32; 6], Physics2DError> {
         let buffer = self.engine.physics_get_query_buffer_ptr();
         // SAFETY: the query buffer of a live engine is 17 words, and no reference to it is held.
-        let words = unsafe { std::slice::from_raw_parts_mut(buffer, 6) };
+        let words = unsafe { std::slice::from_raw_parts_mut(buffer, 7) };
         words.copy_from_slice(&numbers.map(f32::to_bits));
         let answer = self.engine.physics_move_character(slot)?;
         // SAFETY: the answer of a move is 6 words of the query buffer of this live engine.
@@ -207,38 +195,34 @@ impl Scene {
         Ok(std::array::from_fn(|word| words[word]))
     }
 
-    fn numbers(&self, dx: f32, dy: f32) -> [f32; 6] {
+    fn numbers(&self, dx: f32, dy: f32) -> [f32; 7] {
         let (dx, dy) = self.at(dx, dy);
         let (step, snap) = (self.step * self.unit, self.snap * self.unit);
-        [dx, dy, DT, self.limit, step, snap]
+        [dx, dy, DT, self.limit, step, snap, 0.0]
     }
 
-    /// One frame: the move, then the step.
     fn walk(&mut self, slot: u32, dx: f32, dy: f32) -> Result<Moved, Physics2DError> {
-        let words = self.call(slot, self.numbers(dx, dy))?;
+        let mut ask = self.numbers(dx, dy);
+        ask[6] = self.was[slot as usize];
+        let words = self.call(slot, ask)?;
+        self.was[slot as usize] = words[0] as f32;
         self.engine.physics_step(DT)?;
         let float = |word: usize| f32::from_bits(words[word]);
+        let (side, up) = (self.side / self.unit, self.up / self.unit);
         Ok(Moved {
             grounded: words[0] as f32,
             slot: words[1],
             normal: (self.side * float(2), self.up * float(3)),
-            by: (
-                self.side * float(4) / self.unit,
-                self.up * float(5) / self.unit,
-            ),
+            by: (side * float(4), up * float(5)),
         })
     }
 
-    /// Where the body of `slot` is, in the frame of the scene.
     fn place(&mut self, slot: u32) -> Result<(f32, f32), Physics2DError> {
         let world = pose::of(&mut self.engine, slot)?;
-        Ok((
-            self.side * world[0] / self.unit,
-            self.up * world[1] / self.unit,
-        ))
+        let (side, up) = (self.side / self.unit, self.up / self.unit);
+        Ok((side * world[0], up * world[1]))
     }
 
-    /// `frames` frames of the same move; the traced position and ground of the last one.
     fn play(&mut self, slot: u32, dx: f32, dy: f32, frames: u32) -> Result<Trace, Physics2DError> {
         let mut grounded = 0.0;
         for _ in 0..frames {
@@ -249,12 +233,10 @@ impl Scene {
     }
 }
 
-/// Whether two traces agree to a thousandth of the hero.
 fn close(a: &[f32], b: &[f32]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1.0e-3)
 }
 
-/// Plays `scene` to the right and to the left, with Y up and down, and answers the common trace.
 fn mirrored(
     scene: impl Fn(&mut Scene) -> Result<Trace, Physics2DError>,
 ) -> Result<Trace, Physics2DError> {
@@ -335,26 +317,55 @@ fn step_climb() -> Fallible {
             let same = close(&end, &[0.69, 0.56 + dy, 0.0]);
             assert_eq!(same, true, "{shape:?} {dy}: {end:?}");
         }
-        // The corner 0.1 to 0.25 above the feet, over no floor or one more than a step under it,
-        // falling and walking into it: no lift, never grounded.
-        for (corner, dy) in [0.1, 0.2, 0.25]
-            .iter()
-            .flat_map(|c| [-0.01, -0.001].map(|d| (c, d)))
-        {
-            for floor in [false, true] {
-                let y = 0.9 - corner;
-                let end = mirrored(|scene| {
-                    if floor {
-                        scene.block((-10.0, 10.0), (-1.2, -0.2))?;
-                    }
-                    scene.block((1.0, 6.0), (-1.0, 0.4))?;
-                    let hero = scene.hero(shape, 0.69, y)?;
-                    scene.play(hero, 0.1, dy, 2)
-                })?;
-                let low = end[1] < y && end[2] == 0.0;
-                assert_eq!(low, true, "{shape:?} {corner} {dy} {floor}: {end:?}");
+        // A corner 0.1 to 0.25 above the feet, any floor under it: no lift, never grounded.
+        for corner in [0.1, 0.2, 0.25] {
+            for dy in [-0.01, -0.001] {
+                for floor in [None, Some(-0.2), Some(0.0)] {
+                    let y = 0.9 - corner;
+                    let end = mirrored(|scene| {
+                        if let Some(top) = floor {
+                            scene.block((-10.0, 10.0), (-1.2, top))?;
+                        }
+                        scene.block((1.0, 6.0), (-1.0, 0.4))?;
+                        let hero = scene.hero(shape, 0.69, y)?;
+                        scene.play(hero, 0.1, dy, 2)
+                    })?;
+                    let low = end[1] < y && end[2] == 0.0;
+                    assert_eq!(low, true, "{shape:?} {corner} {dy} {floor:?}: {end:?}");
+                }
             }
         }
+        // Stairs of rise 0.3 with a tread of half the hero width or less: up, then down.
+        for tread in [0.15, 0.2, 0.3] {
+            let end = mirrored(|scene| {
+                scene.floor()?;
+                for n in 0..6_u8 {
+                    let (x, top) = (1.0 + tread * f32::from(n), 0.3 * f32::from(n + 1));
+                    scene.block((x, 20.0), (-1.0, top))?;
+                }
+                let hero = scene.hero(shape, 0.6, REST)?;
+                // Heights and ground only: where a stair is met differs by a hair between ways.
+                let mut trace = scene.play(hero, 0.045, -0.05, 200)?.split_off(1);
+                trace.extend(scene.play(hero, -0.045, -0.05, 250)?.split_off(1));
+                Ok(trace)
+            })?;
+            let up = (end[0] - 2.31).abs() < 0.02 && end[1] == 1.0;
+            let down = (end[2] - REST).abs() < 0.02 && end[3] == 1.0;
+            assert_eq!(up && down, true, "{shape:?} {tread}: {end:?}");
+        }
+        // A jump lands on a ledge higher than a step, and a walk off it ends in a fall.
+        let trip = mirrored(|scene| {
+            scene.floor()?;
+            scene.block((1.0, 3.0), (-1.0, 1.2))?;
+            let hero = scene.hero(shape, 0.0, REST)?;
+            scene.play(hero, 0.05, 0.1, 15)?;
+            let mut trace = scene.play(hero, 0.05, -0.05, 30)?;
+            trace.extend(scene.play(hero, 0.05, -0.05, 60)?);
+            Ok(trace)
+        })?;
+        let on = (trip[1] - 1.71).abs() < 0.02 && trip[2] == 1.0;
+        let off = (trip[4] - REST).abs() < 0.02 && trip[5] == 1.0;
+        assert_eq!(on && off, true, "{shape:?}: {trip:?}");
     }
     Ok(())
 }
@@ -403,7 +414,6 @@ fn slope_limit() -> Fallible {
                 scene.block((-10.0, 1.0), (-1.0, 0.0))?;
                 scene.ramp(1.0, degrees)?;
                 let hero = scene.hero(Shape::Box, 0.5, REST)?;
-                scene.snap = 0.0;
                 scene.play(hero, 0.02, dy, 60)
             })
         });
@@ -454,7 +464,6 @@ fn ground_snap() -> Fallible {
     Ok(())
 }
 
-/// Grounded, whether the slot is `ground`, and the normal.
 fn answer(moved: &Moved, ground: u32) -> Trace {
     let named = f32::from(moved.slot == ground);
     vec![moved.grounded, named, moved.normal.0, moved.normal.1]
@@ -511,25 +520,35 @@ fn ground_answer() -> Fallible {
         })?;
         assert_eq!(air, [0.0, 1.0, 0.0, 0.0], "{at:?} {dy}");
     }
-    // Beside the corner of a ledge, with no floor or one more than a step under it: it falls.
-    for (shape, floor) in shapes().flat_map(|shape| [false, true].map(|floor| (shape, floor))) {
+    // Beside a ledge corner, any floor under it: it falls at its speed, down to the floor.
+    let floors = [None, Some(-0.6), Some(-0.45)];
+    for (shape, floor) in shapes().flat_map(|shape| floors.map(|floor| (shape, floor))) {
         // The side of the box clears the corner by the gap; a round bottom still reaches it.
-        let x = -0.305 - f32::from(matches!(shape, Shape::Box)) * 0.015;
-        let fall = mirrored(|scene| {
-            if floor {
-                scene.block((-10.0, 10.0), (-1.6, -0.6))?;
-            }
-            scene.block((0.0, 2.0), (-1.0, 0.0))?;
-            let hero = scene.hero(shape, x, 0.6)?;
-            let mut trace = Trace::new();
-            for _ in 0..5 {
-                trace.extend(answer(&scene.walk(hero, 0.0, -0.1)?, NONE));
-            }
-            trace.push(scene.place(hero)?.1);
-            Ok(trace)
-        })?;
-        let free = fall[..20] == [0.0, 1.0, 0.0, 0.0].repeat(5)[..] && fall[20] < 0.2;
-        assert_eq!(free, true, "{shape:?} {floor}: {fall:?}");
+        let beside: &[f32] = match shape {
+            Shape::Box => &[-0.32],
+            _ => &[-0.305, -0.295, -0.28],
+        };
+        for &x in beside {
+            let fall = mirrored(|scene| {
+                if let Some(top) = floor {
+                    scene.block((-10.0, 10.0), (-1.6, top))?;
+                }
+                scene.block((0.0, 2.0), (-1.0, 0.0))?;
+                let hero = scene.hero(shape, x, 0.6)?;
+                let mut trace = Trace::new();
+                for _ in 0..5 {
+                    trace.extend(answer(&scene.walk(hero, 0.0, -0.1)?, NONE));
+                }
+                trace.push(scene.place(hero)?.1);
+                trace.extend(scene.play(hero, 0.0, -0.1, 25)?);
+                Ok(trace)
+            })?;
+            let free = fall[..20] == [0.0, 1.0, 0.0, 0.0].repeat(5)[..] && fall[20] < 0.2;
+            let end = floor.map_or(fall[23] == 0.0 && fall[22] < -1.0, |top| {
+                fall[23] == 1.0 && (fall[22] - top - REST).abs() < 0.02
+            });
+            assert_eq!(free && end, true, "{shape:?} {x} {floor:?}: {fall:?}");
+        }
     }
     // With no gravity, up is +Y.
     let mut still = Scene::new(1.0, 1.0, 1.0, 0.0)?;
@@ -566,7 +585,6 @@ fn rest_no_slide() -> Fallible {
     Ok(())
 }
 
-/// What is done to the wall before the hero walks.
 type Then = fn(&mut Scene, u32) -> Fallible;
 
 /// Where a box hero ends after `frames` moves towards a wall from x = 1 to `1 + thick`.
@@ -603,14 +621,8 @@ fn solid_only() -> Fallible {
         ("sensor", pass((0, 1, all), all, keep)?),
         ("disabled", pass(solid, all, disabled)?),
         ("removed", pass(solid, all, removed)?),
-        (
-            "out of the hero's filter",
-            pass((0, 0, (2, EVERY)), (1, 1), keep)?,
-        ),
-        (
-            "the hero out of its filter",
-            pass((0, 0, (1, 2)), (1, 1), keep)?,
-        ),
+        ("filtered", pass((0, 0, (2, EVERY)), (1, 1), keep)?),
+        ("filtering", pass((0, 0, (1, 2)), (1, 1), keep)?),
     ];
     for (name, end) in through {
         assert_eq!(close(&end, &[2.0, 1.0, 0.0]), true, "{name}: {end:?}");
@@ -689,8 +701,7 @@ fn polyline(scene: &mut Scene, joints: &[f32]) -> Fallible {
 
 #[test]
 fn never_stuck() -> Fallible {
-    // A quarter of its width in a wall, its centre in it, deep in it: it stands, pushes further
-    // in, then walks away. Free at the end, and no move takes it farther than its size.
+    // In a wall, a little or deep: it pushes in, walks away free, never farther than its size.
     for (shape, x) in shapes().flat_map(|shape| [0.85, 1.2, 1.9].map(|x| (shape, x))) {
         let out = mirrored(|scene| {
             scene.floor()?;
@@ -750,10 +761,9 @@ fn refused_move() -> Fallible {
     scene.boxed(handle, (0.3, 0.5), (0.0, 0.0), 0, (1, (EVERY, EVERY)))?;
     let empty = scene.call(ghost, ask);
     assert_eq!(refusal(empty), ("PHYSICS2D:COLLIDER_NOT_FOUND", ""));
-
     let hero = scene.hero(Shape::Box, 0.0, 1.0)?;
-    let fields = ["dx", "dy", "dt", "slope_limit", "step_height", "snap"];
-    for (index, field) in fields.into_iter().enumerate() {
+    let fields = "dx dy dt slope_limit step_height snap was_grounded";
+    for (index, field) in fields.split(' ').enumerate() {
         let bad = [f32::NAN, f32::INFINITY, EXTENT.next_up(), -EXTENT.next_up()];
         for value in bad.into_iter().chain((index > 1).then_some(-1.0)) {
             let mut numbers = ask;
@@ -765,17 +775,16 @@ fn refused_move() -> Fallible {
     }
     scene.engine.physics_step(DT)?;
     assert_eq!(scene.place(hero)?, (0.0, 1.0), "a refusal moves nothing");
-    for index in 0..6 {
+    for index in 0..7 {
         let mut numbers = ask;
         numbers[index] = EXTENT;
         let words = scene.call(hero, numbers)?;
         let finite = [2, 3, 4, 5].map(|word| f32::from_bits(words[word]).is_finite());
-        assert_eq!(finite, [true; 4], "{} at the extent", fields[index]);
+        assert_eq!(finite, [true; 4], "word {index} at the extent");
         scene.engine.physics_step(DT)?;
         let (x, y) = scene.place(hero)?;
         assert_eq!(x.is_finite() && y.is_finite(), true, "{x} {y}");
     }
-
     for kind in [0, 1] {
         let (slot, handle) = scene.body(kind, -5.0, 5.0 + f32::from(kind) * 3.0)?;
         scene.dress(handle, Shape::Box, (EVERY, EVERY))?;
@@ -786,7 +795,6 @@ fn refused_move() -> Fallible {
         scene.engine.physics_step(DT)?;
         assert_eq!(scene.place(slot)?, before, "kind {kind}");
     }
-
     // Two engines keep their own buffer and hero; two heroes of one engine too.
     let mut other = Scene::new(1.0, 1.0, 1.0, 9.81)?;
     let first = other.hero(Shape::Box, 0.0, 0.0)?;
