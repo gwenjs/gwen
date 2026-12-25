@@ -3,11 +3,50 @@ use super::*;
 impl PhysicsWorld3D {
     // ── RFC-09: Continuous forces ──────────────────────────────────────────────
 
-    /// Apply a continuous force to a dynamic body for the current simulation step.
+    /// Gives `push` the body of this slot and keeps its handle: the step that uses the force
+    /// clears it. A disabled body takes none. `false` when the slot has no body.
+    fn push_body(
+        &mut self,
+        _call: &str,
+        entity_index: u32,
+        push: impl FnOnce(&mut RigidBody),
+    ) -> bool {
+        let Some(&handle) = self.entity_handles.get(&entity_index) else {
+            debug_warn!("{}(entity={}): no registered body", _call, entity_index);
+            return false;
+        };
+        let Some(body) = self.rigid_body_set.get_mut(handle) else {
+            debug_warn!(
+                "{}(entity={}): body handle became invalid",
+                _call,
+                entity_index
+            );
+            return false;
+        };
+        if body.is_enabled() {
+            push(body);
+            self.forced_bodies.insert(handle);
+        }
+        true
+    }
+
+    /// Clears the forces and torques the last step used. No body is woken.
     ///
-    /// Unlike an impulse, this force accumulates in Rapier's force buffer and is
-    /// cleared automatically after each [`step`] call.  Call this every frame
-    /// before stepping to simulate a sustained push (e.g. thruster, wind).
+    /// `get_mut` on those bodies only: `iter_mut` would mark every body as modified.
+    pub(super) fn clear_used_forces(&mut self) {
+        for handle in self.forced_bodies.drain() {
+            if let Some(body) = self.rigid_body_set.get_mut(handle) {
+                body.reset_forces(false);
+                body.reset_torques(false);
+            }
+        }
+    }
+
+    /// Apply a force to a dynamic body for one physics step.
+    ///
+    /// The next [`step`] with a delta above zero uses it, then clears it: call this before
+    /// each step for a sustained push (e.g. thruster, wind). Calls before one step add up.
+    /// A sleeping body wakes. A disabled body takes none.
     ///
     /// # Arguments
     /// * `entity_index` — ECS entity slot index of the target body.
@@ -16,29 +55,18 @@ impl PhysicsWorld3D {
     /// * `fz` — Force component along the world Z axis (Newtons).
     ///
     /// # Returns
-    /// `true` if the force was applied; `false` if no body is registered for
-    /// `entity_index` or if the body handle has been invalidated.
+    /// `true` if a body is registered for `entity_index`, disabled or not.
     pub fn add_force(&mut self, entity_index: u32, fx: f32, fy: f32, fz: f32) -> bool {
-        let Some(&handle) = self.entity_handles.get(&entity_index) else {
-            debug_warn!("add_force(entity={}): no registered body", entity_index);
-            return false;
-        };
-        let Some(body) = self.rigid_body_set.get_mut(handle) else {
-            debug_warn!(
-                "add_force(entity={}): body handle became invalid",
-                entity_index
-            );
-            return false;
-        };
-        body.add_force(Vector::new(fx, fy, fz), true);
-        true
+        self.push_body("add_force", entity_index, |body| {
+            body.add_force(Vector::new(fx, fy, fz), true);
+        })
     }
 
-    /// Apply a continuous torque to a dynamic body for the current simulation step.
+    /// Apply a torque to a dynamic body for one physics step.
     ///
-    /// The torque accumulates in Rapier's torque buffer and is cleared after each
-    /// [`step`].  Apply every frame before stepping for sustained rotational
-    /// forces (e.g. spin-up, gyroscopic effect).
+    /// The next [`step`] with a delta above zero uses it, then clears it: call this before
+    /// each step for a sustained turn (e.g. spin-up). Calls before one step add up.
+    /// A sleeping body wakes. A disabled body takes none.
     ///
     /// # Arguments
     /// * `entity_index` — ECS entity slot index of the target body.
@@ -47,29 +75,17 @@ impl PhysicsWorld3D {
     /// * `tz` — Torque component about the world Z axis (Newton-metres).
     ///
     /// # Returns
-    /// `true` if the torque was applied; `false` if no body is registered for
-    /// `entity_index` or if the body handle has been invalidated.
+    /// `true` if a body is registered for `entity_index`, disabled or not.
     pub fn add_torque(&mut self, entity_index: u32, tx: f32, ty: f32, tz: f32) -> bool {
-        let Some(&handle) = self.entity_handles.get(&entity_index) else {
-            debug_warn!("add_torque(entity={}): no registered body", entity_index);
-            return false;
-        };
-        let Some(body) = self.rigid_body_set.get_mut(handle) else {
-            debug_warn!(
-                "add_torque(entity={}): body handle became invalid",
-                entity_index
-            );
-            return false;
-        };
-        body.add_torque(Vector::new(tx, ty, tz), true);
-        true
+        self.push_body("add_torque", entity_index, |body| {
+            body.add_torque(Vector::new(tx, ty, tz), true);
+        })
     }
 
-    /// Apply a continuous force at a specific world-space point on a dynamic body.
+    /// Apply a force at a world-space point of a dynamic body for one physics step.
     ///
-    /// The force is decomposed by Rapier into a linear component and a torque
-    /// about the body's centre of mass.  Like [`add_force`], the contribution is
-    /// cleared after each [`step`].
+    /// The force is decomposed by Rapier into a linear component and a torque about the
+    /// body's centre of mass. Both last as long as a force of [`add_force`].
     ///
     /// # Arguments
     /// * `entity_index` — ECS entity slot index of the target body.
@@ -81,7 +97,7 @@ impl PhysicsWorld3D {
     /// * `pz` — World-space application point Z coordinate.
     ///
     /// # Returns
-    /// `true` on success; `false` if the entity is not registered.
+    /// `true` if a body is registered for `entity_index`, disabled or not.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn add_force_at_point(
         &mut self,
@@ -93,22 +109,9 @@ impl PhysicsWorld3D {
         py: f32,
         pz: f32,
     ) -> bool {
-        let Some(&handle) = self.entity_handles.get(&entity_index) else {
-            debug_warn!(
-                "add_force_at_point(entity={}): no registered body",
-                entity_index
-            );
-            return false;
-        };
-        let Some(body) = self.rigid_body_set.get_mut(handle) else {
-            debug_warn!(
-                "add_force_at_point(entity={}): body handle became invalid",
-                entity_index
-            );
-            return false;
-        };
-        body.add_force_at_point(Vector::new(fx, fy, fz), Vector::new(px, py, pz), true);
-        true
+        self.push_body("add_force_at_point", entity_index, |body| {
+            body.add_force_at_point(Vector::new(fx, fy, fz), Vector::new(px, py, pz), true);
+        })
     }
 
     /// Override the gravity scale multiplier for a body.

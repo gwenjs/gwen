@@ -115,7 +115,8 @@ impl PhysicsWorld3D {
 
     /// Freezes (`dormant`) or unfreezes the body in this slot. A slot with no body does nothing.
     ///
-    /// A freeze disables an enabled body and keeps its velocity. A body the step guard
+    /// A freeze disables an enabled body and keeps its velocity. It drops the forces and
+    /// torques no step has used yet. A body the step guard
     /// disabled is not recorded, so the wake leaves it disabled. The wake enables only a
     /// body this call froze, then wakes it with its velocity.
     pub fn set_body_dormant(&mut self, entity_index: u32, dormant: bool) {
@@ -126,6 +127,8 @@ impl PhysicsWorld3D {
             return;
         };
         if dormant {
+            body.reset_forces(false);
+            body.reset_torques(false);
             if body.is_enabled() {
                 body.set_enabled(false);
                 self.dormant_slots.insert(entity_index);

@@ -615,9 +615,12 @@ export interface Physics3DAPI {
   // ─── RFC-09: Continuous forces ────────────────────────────────────────────────
 
   /**
-   * Apply a continuous linear force to a body in N (accumulates each step).
+   * Apply a linear force to a body in N, for one physics step.
    *
-   * In WASM mode delegates to Rapier's force accumulator.
+   * Calls before one step add up. Call this before each step for a sustained push.
+   *
+   * In WASM mode the next step with a delta above zero uses the force, once. A sleeping body
+   * wakes and a disabled body takes none.
    * In local mode accumulates the force internally and applies it next step.
    *
    * @param entityId - Target entity.
@@ -626,7 +629,12 @@ export interface Physics3DAPI {
   addForce(entityId: EntityId, force: Partial<Vec3>): void;
 
   /**
-   * Apply a continuous torque to a body in N·m (accumulates each step).
+   * Apply a torque to a body in N·m, for one physics step.
+   *
+   * Calls before one step add up. Call this before each step for a sustained turn.
+   *
+   * In WASM mode the next step with a delta above zero uses the torque, once. A sleeping body
+   * wakes and a disabled body takes none.
    *
    * @param entityId - Target entity.
    * @param torque   - Torque vector in N·m. Missing components default to `0`.
@@ -635,8 +643,12 @@ export interface Physics3DAPI {
 
   /**
    * Apply a force at a specific world-space point, generating both a linear
-   * force and a torque around the centre of mass.
+   * force and a torque around the centre of mass, for one physics step.
    *
+   * Calls before one step add up.
+   *
+   * In WASM mode the next step with a delta above zero uses both, once. A sleeping body wakes and
+   * a disabled body takes none.
    * In local mode approximated as a centre-of-mass force (no torque contribution).
    *
    * @param entityId - Target entity.
