@@ -3,6 +3,7 @@
  * public composables and the service. A production bundle proves its absence
  * (`packages/vite/tests/dev-strip.test.ts`).
  */
+import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { defineActor, defineActorPool, definePrefab } from "#gwen/actor";
@@ -20,6 +21,7 @@ import {
   useSphereCollider,
   useStaticBody,
 } from "../../src/composables/index";
+import { useActorBody2D } from "../../src/plugin/actor-body";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { BodyKind, Physics2DConfig, TilemapPhysicsChunkMap } from "../../src/types/index";
 import { disposeWorlds, openEngine, thrown } from "../support/build-world";
@@ -170,6 +172,43 @@ describe("physics2d:debug", () => {
       expect(inside.map(hit)).toEqual(inside.map(() => true));
       expect(outside.map(hit)).toEqual(outside.map(() => false));
     }
+  });
+
+  it.runIf(__GWEN_DEV__)("a polygon and a polyline are listed at their pose", async () => {
+    const source = new URL("../../src/plugin/points.ts", import.meta.url);
+    expect(existsSync(source), "the colliders over points").toBe(true);
+    const { polygonCollider, polylineCollider } = await import("../../src/plugin/points");
+    const world = await open();
+    const turned = 0.7;
+    const outline = [
+      { x: 0, y: 0 },
+      { x: 2, y: 0 },
+      { x: 0, y: 1 },
+    ];
+    const line = [
+      { x: -1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 1, y: 0 },
+    ];
+    const id = await world.spawn(
+      () => {
+        const record = useActorBody2D(usePhysics2D());
+        record.add(polygonCollider({ points: outline, offsetX: 10 }));
+        record.add(polylineCollider({ points: line, offsetY: 10, isSensor: true }));
+      },
+      { rotation: turned },
+    );
+    world.physics.teleportBody(id, 30, 20);
+    await world.advance();
+    const list = world.listed();
+    expect(list.map((c) => [c.shape, c.colliderId, c.sensor, c.entityId])).toEqual([
+      [{ kind: "polygon", points: outline }, 0, false, id],
+      [{ kind: "polyline", points: line }, 1, true, id],
+    ]);
+    expect(list.map((c) => round([c.x, c.y, c.angle]))).toEqual([
+      round([30 + 10 * Math.cos(turned), 20 + 10 * Math.sin(turned), turned]),
+      round([30 - 10 * Math.sin(turned), 20 + 10 * Math.cos(turned), turned]),
+    ]);
   });
 
   it.runIf(__GWEN_DEV__)("state and sensor", async () => {
