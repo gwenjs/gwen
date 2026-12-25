@@ -147,7 +147,7 @@ mod tests {
         let world = link
             .world_mut()
             .ok_or(Physics2DError::WorldNotInitialized)?;
-        world.global_ccd_enabled = true;
+        world.set_global_ccd_enabled(true);
         // Slot 0 says nothing, slot 1 says off, slot 2 says on.
         let flags = [0, BODY_FLAG_CCD_SET, BODY_FLAG_CCD_SET | BODY_FLAG_CCD_ON];
         let mut words = [0; 3 * BODY_WORDS];

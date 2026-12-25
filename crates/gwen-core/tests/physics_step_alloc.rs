@@ -21,7 +21,7 @@ use std::cell::Cell;
 use std::sync::Mutex;
 
 use gwen_core::bindings::Engine;
-use gwen_core::physics2d::Physics2DError;
+use gwen_core::physics2d::{BodyOptions, BodyType, ColliderOptions, Physics2DError, PhysicsWorld};
 
 struct CountingAlloc;
 
@@ -146,5 +146,109 @@ fn physics_step_allocates_at_most_one_small_block_per_worker_after_warmup(
         true,
         "allocations {allocations}, max layout {max_layout}"
     );
+    Ok(())
+}
+
+const DT: f32 = 1.0 / 60.0;
+
+/// A world with no gravity and 40 balls of radius 0.1, 20 apart, made with `opts`.
+fn ball_world(ccd: bool, opts: fn(u32) -> BodyOptions) -> Result<PhysicsWorld, Physics2DError> {
+    let mut world = PhysicsWorld::new(0.0, 0.0);
+    world.set_global_ccd_enabled(ccd);
+    for slot in 0..40 {
+        let x = slot as f32 * 20.0;
+        let handle = world.add_rigid_body(slot, x, 0.0, BodyType::Dynamic, opts(slot))?;
+        world.add_ball_collider(handle, 0.1, ColliderOptions::default())?;
+    }
+    Ok(world)
+}
+
+/// 39 fast balls with their own CCD and one slow ball with none.
+fn one_slow_among_own(slot: u32) -> BodyOptions {
+    let own = slot < 39;
+    BodyOptions {
+        initial_velocity: (0.0, if own { 50.0 } else { 1.0 }),
+        ccd_enabled: own.then_some(true),
+        ..BodyOptions::default()
+    }
+}
+
+/// Balls with no CCD option that all slow below 3, half their thickness a step, at once.
+fn slowing(_slot: u32) -> BodyOptions {
+    BodyOptions {
+        linear_damping: 5.0,
+        initial_velocity: (0.0, 4.5),
+        ..BodyOptions::default()
+    }
+}
+
+fn step_allocations(world: &mut PhysicsWorld) -> Result<usize, Physics2DError> {
+    let mut stepped = Ok(());
+    let (allocations, _) = allocs_during(|| stepped = world.step(DT));
+    stepped.map(|()| allocations)
+}
+
+/// Whether a ball at 300 passes a thin dynamic wall with no option, in a world with the value on.
+fn ball_passes_wall() -> Result<bool, Physics2DError> {
+    let mut world = PhysicsWorld::new(0.0, 0.0);
+    world.set_global_ccd_enabled(true);
+    let fast = BodyOptions {
+        initial_velocity: (300.0, 0.0),
+        ..BodyOptions::default()
+    };
+    let ball = world.add_rigid_body(1, 0.0, 0.0, BodyType::Dynamic, fast)?;
+    world.add_ball_collider(ball, 0.1, ColliderOptions::default())?;
+    let wall = world.add_rigid_body(2, 7.5, 0.0, BodyType::Dynamic, BodyOptions::default())?;
+    world.add_box_collider(wall, 0.05, 2.0, ColliderOptions::default())?;
+    for _ in 0..4 {
+        world.step(DT)?;
+    }
+    let x = |slot| world.get_position(slot).map(|pose| pose.0);
+    Ok(x(1) > x(2))
+}
+
+/// The CCD rule of the world value, with no contact, step by step against the value off.
+///
+/// Its own buffer is sized when a body is added, so no step allocates more for it. A step where
+/// bodies gain or lose CCD writes on them, and Rapier empties its list of modified bodies at
+/// each step (`rapier2d-0.36.1` `rigid_body_set.rs:113` and `:307`): that list grows again.
+/// Maintainer exception, 2026-12-25: at most 5 more for 40 bodies in that step.
+#[test]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "debug builds clone solver-graph tables (rapier solver_graph.rs:386 and :706)"
+)]
+fn world_ccd_step_allocations() -> Result<(), Physics2DError> {
+    let _guard = hold_lock();
+    let mut on = ball_world(true, one_slow_among_own)?;
+    let mut off = ball_world(false, one_slow_among_own)?;
+    for step in 1..=12 {
+        let (with, without) = (step_allocations(&mut on)?, step_allocations(&mut off)?);
+        assert_eq!(
+            with <= without,
+            true,
+            "own balls, step {step}: {with} allocations on, {without} off"
+        );
+    }
+
+    let mut on = ball_world(true, slowing)?;
+    let mut off = ball_world(false, slowing)?;
+    let mut losing = None;
+    for step in 1..=12 {
+        let speed = on.get_linear_velocity(0).map(|velocity| velocity.1);
+        if losing.is_none() && speed <= Some(3.0) {
+            losing = Some(step);
+        }
+        let allowed = if losing == Some(step) { 5 } else { 0 };
+        let (with, without) = (step_allocations(&mut on)?, step_allocations(&mut off)?);
+        assert_eq!(
+            with <= without + allowed,
+            true,
+            "slowing balls, step {step}: {with} allocations on, {without} off"
+        );
+    }
+    assert_eq!(losing.is_some(), true, "the balls never slowed below 3");
+
+    assert_eq!(ball_passes_wall()?, false);
     Ok(())
 }
