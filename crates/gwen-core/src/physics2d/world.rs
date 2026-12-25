@@ -102,9 +102,14 @@ pub struct PhysicsWorld {
     /// Maps tilemap chunk IDs to their pseudo-entity indices for unload/lookup.
     tilemap_chunk_to_entity: FxHashMap<u32, u32>,
     quality_preset: QualityPreset,
+    /// Read when a body is added. See [`Self::set_global_ccd_enabled`].
     global_ccd_enabled: bool,
+    /// Dynamic bodies with no CCD option, added while the value was on: each step sets their CCD.
     default_ccd: FxHashSet<RigidBodyHandle>,
+    /// Dynamic bodies with their own CCD `true`.
     own_ccd: FxHashSet<RigidBodyHandle>,
+    /// The boxes the fast bodies of `own_ccd` can reach in the step. Sized when a body is added.
+    own_reach: Vec<Aabb>,
     pub one_way_colliders: FxHashSet<ColliderHandle>,
     collision_events: CollisionEventBuffer,
     /// Reused by `physics_step` so a step does not allocate a pose list.
@@ -170,6 +175,7 @@ impl PhysicsWorld {
             global_ccd_enabled: false,
             default_ccd: FxHashSet::default(),
             own_ccd: FxHashSet::default(),
+            own_reach: Vec::new(),
             one_way_colliders: FxHashSet::default(),
             collision_events: CollisionEventBuffer::new(),
             pose_scratch: Vec::new(),

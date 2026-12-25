@@ -46,6 +46,7 @@ impl PhysicsWorld {
         }
 
         let handle = self.rigid_body_set.insert(rb);
+        self.track_ccd(handle, body_type, opts.ccd_enabled);
         let raw = handle.0.into_raw_parts().0;
 
         self.entity_to_body.insert(entity_index, handle);
@@ -60,6 +61,7 @@ impl PhysicsWorld {
         self.dormant_slots.remove(&entity_index);
         if let Some(handle) = self.entity_to_body.remove(&entity_index) {
             self.body_to_entity.remove(&handle);
+            self.forget_ccd(handle);
             let raw = handle.0.into_raw_parts().0;
             self.handle_by_raw.remove(&raw);
             if let Some(body) = self.rigid_body_set.get(handle) {
