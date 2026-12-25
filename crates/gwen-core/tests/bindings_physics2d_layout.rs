@@ -1,6 +1,6 @@
-//! Layout of the 2D physics, path and bulk exports: `bindings/physics2d.rs` declares the seven
-//! modules `world`, `body`, `build`, `collider`, `event`, `path` and `bulk`. Each holds its section of
-//! `Engine`.
+//! Layout of the 2D physics, path, bulk and cast exports: `bindings/physics2d.rs` declares the
+//! eight modules `world`, `body`, `build`, `collider`, `event`, `path`, `bulk` and `query`. Each
+//! holds its section of `Engine`.
 //!
 //! The tests read the source files. They need no feature and no engine.
 
@@ -108,6 +108,26 @@ const BULK_EXPORTS: [&str; 3] = [
     "physics2d_bulk_sync_to_rapier",
     "physics2d_bulk_apply_impulse",
 ];
+
+const QUERY_EXPORTS: [&str; 1] = ["physics_cast_ray"];
+
+#[test]
+#[allow(
+    clippy::bool_assert_comparison,
+    reason = "diff hygiene rejects a new assert! line"
+)]
+fn query_exports_without_vec() {
+    assert_section("bindings/physics2d/query.rs", &QUERY_EXPORTS);
+    for file in ["bindings/physics2d/query.rs", "link/physics2d/query.rs"] {
+        let text = source(file);
+        assert_eq!(text.is_empty(), false, "{file} exists");
+        let vecs: Vec<&str> = ["Vec<", "Vec::", "vec!"]
+            .into_iter()
+            .filter(|form| text.contains(form))
+            .collect();
+        assert_eq!(vecs, Vec::<&str>::new(), "{file} holds no `Vec`");
+    }
+}
 
 #[test]
 fn world_holds_the_nine_world_exports_and_bindings_holds_none() {
@@ -225,7 +245,7 @@ fn bulk_holds_its_header_and_no_physics2d_cfg_line() {
 }
 
 #[test]
-fn physics2d_holds_seven_mod_lines_and_bindings_declares_it_under_cfg() {
+fn physics2d_holds_eight_mod_lines() {
     let physics2d = source("bindings/physics2d.rs");
     let bindings = source("bindings.rs");
     let mut lines = code_lines(&physics2d);
@@ -239,9 +259,10 @@ fn physics2d_holds_seven_mod_lines_and_bindings_declares_it_under_cfg() {
             "mod collider;",
             "mod event;",
             "mod path;",
+            "mod query;",
             "mod world;"
         ],
-        "bindings/physics2d.rs holds the seven module declarations"
+        "bindings/physics2d.rs holds the eight module declarations"
     );
     assert_eq!(
         physics2d.matches("wasm_bindgen").count(),
