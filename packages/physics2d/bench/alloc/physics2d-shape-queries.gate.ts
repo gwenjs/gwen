@@ -1,6 +1,7 @@
 /**
  * `castShape` with `out` allocates nothing when a game casts the three kinds of shape, with
- * fractional sizes and fractional answers that change at each call. Real WASM, Node 22.
+ * fractional sizes and fractional answers that change at each call, `angle` and `maxDist` left
+ * out: with them it can box. Real WASM, Node 22.
  */
 import { setFlagsFromString } from "node:v8";
 import { afterAll, beforeAll, expect, test } from "vitest";
