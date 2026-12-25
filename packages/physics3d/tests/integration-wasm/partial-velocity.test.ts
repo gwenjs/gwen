@@ -57,19 +57,25 @@ afterEach(async () => {
 
 async function openWorld(gravityY = -20): Promise<World> {
   const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
-  opened.push(handle);
-  await handle.engine.use(
-    Physics3DPlugin({ gravity: { x: 0, y: gravityY, z: 0 }, maxEntities: 64 }),
-  );
-  const disabled: World["disabled"] = [];
-  const contacts = { count: 0 };
-  handle.engine.hooks.hook("physics3d:body-disabled", ({ entity, reason }) => {
-    disabled.push({ entity, reason });
-  });
-  handle.engine.hooks.hook("physics:collision", (events) => {
-    contacts.count += events.length;
-  });
-  return { handle, physics: handle.engine.inject("physics3d"), disabled, contacts };
+  let installed = false;
+  try {
+    await handle.engine.use(
+      Physics3DPlugin({ gravity: { x: 0, y: gravityY, z: 0 }, maxEntities: 64 }),
+    );
+    const disabled: World["disabled"] = [];
+    const contacts = { count: 0 };
+    handle.engine.hooks.hook("physics3d:body-disabled", ({ entity, reason }) => {
+      disabled.push({ entity, reason });
+    });
+    handle.engine.hooks.hook("physics:collision", (events) => {
+      contacts.count += events.length;
+    });
+    opened.push(handle);
+    installed = true;
+    return { handle, physics: handle.engine.inject("physics3d"), disabled, contacts };
+  } finally {
+    if (!installed) await handle.dispose();
+  }
 }
 
 /** A box body on `id`. Dynamic unless the options say otherwise. */
