@@ -1148,7 +1148,10 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.miri_full == 'true'
     # The test files that need a feature run 0 tests without it: one job per leg of scripts/miri-lists.mjs.
-    # 50 is the limit of rust-miri-physics, not above it. A leg over about 30 minutes is split. No CI time yet.
+    # 50 is the limit of rust-miri-physics, not above it. A leg over about 30 minutes is split.
+    # CI run 51733709707, job times: 2d 1525 s, 2d-one-way-long 1556 s, 2d-one-way 1392 s, 3d 1170 s,
+    # 3d-magnitude 610 s, 3d-collider 842 s, 3d-floats 759 s, 3d-island 865 s, 3d-one-way-turned 740 s,
+    # 3d-one-way 452 s, build-tools 103 s. The results legs and 3d-joint-hostile came after that run.
     timeout-minutes: 50
     strategy:
       fail-fast: false
@@ -1174,6 +1177,18 @@ jobs:
           - leg: 3d-one-way-turned
             feature: physics3d
           - leg: 3d-one-way
+            feature: physics3d
+          - leg: 3d-collider-results-1
+            feature: physics3d
+          - leg: 3d-collider-results-2
+            feature: physics3d
+          - leg: 3d-collider-results
+            feature: physics3d
+          - leg: 3d-cc-joint-results-long
+            feature: physics3d
+          - leg: 3d-cc-joint-results
+            feature: physics3d
+          - leg: 3d-joint-hostile
             feature: physics3d
           - leg: build-tools
             feature: build-tools
