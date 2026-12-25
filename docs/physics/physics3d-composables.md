@@ -552,7 +552,7 @@ body.applyImpulse(0, 10, 0)
 // A force applied in `onUpdate` is flushed on the next frame, after that frame's physics step.
 body.applyForce(0, 20, 0)
 
-// Apply torque (N·m) — rotational force
+// Apply torque (N·m) — call it in `onUpdate`; applied as torque × dt of that update.
 body.applyTorque(1, 0, 0)
 
 // Current velocity and angular velocity
@@ -620,7 +620,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 - `setVelocity(vx, vy, vz): void` — Set velocity.
 - `applyForce(fx, fy, fz): void` — Newtons, applied as force × dt each frame. Call it every frame. A force applied in `onUpdate` is flushed on the next frame, after that frame's physics step.
 - `applyImpulse(ix, iy, iz): void` — Apply instantaneous impulse.
-- `applyTorque(tx, ty, tz): void` — Apply rotational force.
+- `applyTorque(tx, ty, tz): void` — Torque in N·m. Call it in `onUpdate`: it is applied as torque × dt of that update.
 - `enable(): void` — Re-enable if disabled.
 - `disable(): void` — Remove from simulation.
 - `get active(): boolean` — Whether body is active.

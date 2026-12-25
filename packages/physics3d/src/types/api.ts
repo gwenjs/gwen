@@ -210,17 +210,20 @@ export interface Physics3DAPI {
   applyAngularImpulse(entityId: EntityId, impulse: Partial<Vec3>): boolean;
 
   /**
-   * Apply a continuous torque to a body in N·m.
+   * Apply a torque to a body in N·m, for one physics step.
    *
+   * A frame runs zero, one or several steps: to hold a turn, call the `applyTorque` of the
+   * `useDynamicBody` handle in `onUpdate`.
+   *
+   * In **WASM mode** it does what {@link addTorque} does: the next step with a delta above zero
+   * uses the torque, once. A sleeping body wakes and a disabled body takes none.
    * In **fallback mode** directly increments angular velocity by `torque / mass`.
    * Has no effect on `'fixed'` bodies.
    *
-   * In **WASM mode** this method is not forwarded to the Rapier3D bridge and
-   * returns `false` — use `applyAngularImpulse` as an alternative.
-   *
    * @param entityId - Target entity identifier.
    * @param torque   - Torque vector in N·m. Missing components default to `0`.
-   * @returns `true` when applied; `false` when no body exists, body is fixed, or WASM mode.
+   * @returns `true` for a dynamic or a kinematic body (a kinematic one does not turn);
+   *   `false` when no body exists or the body is fixed.
    *
    * @example
    * ```ts
@@ -617,7 +620,8 @@ export interface Physics3DAPI {
   /**
    * Apply a linear force to a body in N, for one physics step.
    *
-   * Calls before one step add up. Call this before each step for a sustained push.
+   * Calls before one step add up. A frame runs zero, one or several steps: to hold a push, call
+   * the `applyForce` of the `useDynamicBody` handle in `onUpdate`.
    *
    * In WASM mode the next step with a delta above zero uses the force, once. A sleeping body
    * wakes and a disabled body takes none.
@@ -631,7 +635,8 @@ export interface Physics3DAPI {
   /**
    * Apply a torque to a body in N·m, for one physics step.
    *
-   * Calls before one step add up. Call this before each step for a sustained turn.
+   * Calls before one step add up. A frame runs zero, one or several steps: to hold a turn, call
+   * the `applyTorque` of the `useDynamicBody` handle in `onUpdate`.
    *
    * In WASM mode the next step with a delta above zero uses the torque, once. A sleeping body
    * wakes and a disabled body takes none.
@@ -645,7 +650,8 @@ export interface Physics3DAPI {
    * Apply a force at a specific world-space point, generating both a linear
    * force and a torque around the centre of mass, for one physics step.
    *
-   * Calls before one step add up.
+   * Calls before one step add up. A frame runs zero, one or several steps: to hold a push, call
+   * `applyForce` and `applyTorque` of the `useDynamicBody` handle in `onUpdate`.
    *
    * In WASM mode the next step with a delta above zero uses both, once. A sleeping body wakes and
    * a disabled body takes none.

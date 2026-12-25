@@ -441,6 +441,8 @@ physics.applyImpulse(entityId, { x: 0, y: 500, z: 0 })
 | `applyAngularImpulse` | `(entityId: EntityId, impulse: Partial<Vec3>) => boolean` | Apply an instantaneous angular impulse |
 | `addForce` | `(entityId: EntityId, force: Partial<Vec3>) => void` | Accumulate a continuous force for this step (N) |
 | `addTorque` | `(entityId: EntityId, torque: Partial<Vec3>) => void` | Accumulate a continuous torque for this step (N·m) |
+| `addForceAtPoint` | `(entityId: EntityId, force: Partial<Vec3>, point: Partial<Vec3>) => void` | Accumulate a force at a world-space point for this step (N) |
+| `applyTorque` | `(entityId: EntityId, torque: Partial<Vec3>) => boolean` | Apply a torque for this step (N·m). `false` for a fixed body or no body |
 | `setLinearVelocity` | `(entityId: EntityId, velocity: Partial<Vec3>) => boolean` | Override linear velocity (m/s) |
 | `getLinearVelocity` | `(entityId: EntityId) => Vec3 \| undefined` | Read current linear velocity |
 | `setAngularVelocity` | `(entityId: EntityId, velocity: Partial<Vec3>) => boolean` | Override angular velocity (rad/s) |
@@ -449,6 +451,8 @@ physics.applyImpulse(entityId, { x: 0, y: 500, z: 0 })
 | `getGravityScale` | `(entityId: EntityId) => number` | Read current gravity scale for a body |
 | `setKinematicPosition` | `(entityId: EntityId, position: Vec3, rotation?: Quat) => boolean` | Aim a kinematic body at a position. The body reaches it at the next step. Returns `false` when the entity has no body. Throws `PHYSICS3D:BODY_NOT_KINEMATIC` when the body is fixed or dynamic |
 | `castRay` | `(origin: Vec3, direction: Vec3, maxDist: number, opts?) => RayHit \| null` | Cast a ray, returns nearest hit or `null` |
+
+A force or a torque of the service (`addForce`, `addTorque`, `addForceAtPoint`, `applyTorque`) holds for one physics step. A frame runs zero, one or several steps. To hold a push, call the composable `applyForce` or `applyTorque` in `onUpdate`. A sleeping body wakes. A disabled body takes none.
 
 ```ts check
 import { usePhysics3D } from '@gwenjs/physics3d'

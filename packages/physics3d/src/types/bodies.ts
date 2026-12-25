@@ -160,7 +160,11 @@ export interface DynamicBodyHandle extends StaticBodyHandle {
   applyForce(fx: number, fy: number, fz: number): void;
   /** Apply an instantaneous linear impulse in N·s. */
   applyImpulse(ix: number, iy: number, iz: number): void;
-  /** Apply a continuous torque in N·m. */
+  /**
+   * Accumulate a continuous torque in N·m.
+   * Call it in `onUpdate`: applied as one angular impulse, torque × dt of that update.
+   * Call it every update to sustain the turn.
+   */
   applyTorque(tx: number, ty: number, tz: number): void;
   /** Set the linear velocity directly in m/s. */
   setVelocity(vx: number, vy: number, vz: number): void;

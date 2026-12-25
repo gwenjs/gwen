@@ -551,7 +551,7 @@ body.applyImpulse(0, 10, 0)
 // Une force appliquée dans `onUpdate` est vidée à la frame suivante, après le pas physique de cette frame.
 body.applyForce(0, 20, 0)
 
-// Appliquer un couple (N·m) — force rotationnelle
+// Appliquer un couple (N·m) — l'appeler dans `onUpdate` ; appliqué comme couple × dt de cette mise à jour.
 body.applyTorque(1, 0, 0)
 
 // Vélocité actuelle et vélocité angulaire
@@ -619,7 +619,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 - `setVelocity(vx, vy, vz): void` — Définir la vélocité.
 - `applyForce(fx, fy, fz): void` — Newtons, appliquée comme force × dt à chaque frame. L'appeler chaque frame. Une force appliquée dans `onUpdate` est vidée à la frame suivante, après le pas physique de cette frame.
 - `applyImpulse(ix, iy, iz): void` — Appliquer une impulsion instantanée.
-- `applyTorque(tx, ty, tz): void` — Appliquer une force rotationnelle.
+- `applyTorque(tx, ty, tz): void` — Couple en N·m. L'appeler dans `onUpdate` : il est appliqué comme couple × dt de cette mise à jour.
 - `enable(): void` — Réactiver si désactivé.
 - `disable(): void` — Supprimer de la simulation.
 - `get active(): boolean` — Si le corps est actif.

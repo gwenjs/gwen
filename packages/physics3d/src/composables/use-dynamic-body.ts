@@ -55,15 +55,26 @@ export function useDynamicBody(options: DynamicBodyOptions<"3d"> = {}): DynamicB
     impulse.z = z;
     physics.applyImpulse(entityId, impulse);
   });
-  // A frame with no force reads nothing of the body.
+  const torques = new ForceAccumulator(record, (x, y, z) => {
+    impulse.x = x;
+    impulse.y = y;
+    impulse.z = z;
+    physics.applyAngularImpulse(entityId, impulse);
+  });
+  // A frame with no force and no torque reads nothing of the body.
   let pushed = false;
   onBeforeUpdate((dt: number) => {
     if (!pushed) return;
     pushed = false;
     forces.flush(dt);
+    torques.flush(dt);
   });
-  // The force of the last frame of a life does not reach the next one.
-  onDisable(() => forces.flush(0));
+  // What no flush has sent does not reach the next life, or the next body.
+  const drop = () => {
+    forces.flush(0);
+    torques.flush(0);
+  };
+  onDisable(drop);
 
   return {
     get bodyId() {
@@ -78,6 +89,7 @@ export function useDynamicBody(options: DynamicBodyOptions<"3d"> = {}): DynamicB
     },
 
     disable() {
+      drop();
       body.disable();
     },
 
@@ -111,12 +123,17 @@ export function useDynamicBody(options: DynamicBodyOptions<"3d"> = {}): DynamicB
     /**
      * Apply a continuous torque to the body in N·m.
      *
+     * Accumulated and applied as one angular impulse, torque × dt of the update that called it.
+     * Call it in `onUpdate` to sustain the turn. No-op when the body is inactive.
+     *
      * @param tx - Torque X component in N·m.
      * @param ty - Torque Y component in N·m.
      * @param tz - Torque Z component in N·m.
      */
     applyTorque(tx: number, ty: number, tz: number): void {
-      if (ready()) physics.applyTorque(entityId, { x: tx, y: ty, z: tz });
+      if (!ready()) return;
+      pushed = true;
+      torques.add(tx, ty, tz);
     },
 
     /**
