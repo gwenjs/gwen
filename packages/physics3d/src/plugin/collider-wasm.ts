@@ -244,7 +244,9 @@ export function addColliderWasm(
               ),
             );
             load.landed = true;
-            if (__GWEN_DEV__ && sent) noteMesh(finalOptions, ...sent);
+            if (__GWEN_DEV__) {
+              if (sent) noteMesh(finalOptions, ...sent);
+            }
             resolveReady();
           } catch (err: unknown) {
             rejectReady(err);

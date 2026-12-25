@@ -224,7 +224,9 @@ export function createRebuildMeshCollider(ctx: PluginContext): Physics3DAPI["reb
       // In a load too: the collider is in the world now.
       const load = ctx._pendingBvhLoads.get(bvhKey(slot, colliderId));
       if (load) load.landed = true;
-      if (__GWEN_DEV__ && entry) noteMesh(entry, vertices, indices, options ?? {});
+      if (__GWEN_DEV__) {
+        if (entry) noteMesh(entry, vertices, indices, options ?? {});
+      }
     }
 
     if (entry && entry.shape.type === "mesh") {
