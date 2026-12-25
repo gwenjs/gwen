@@ -1,9 +1,19 @@
 /** The mesh of an actor record. Only a mesh with a source brings this file into a game. */
-import type { EntityId } from "@gwenjs/schema";
-import type { Physics3DColliderOptions } from "../types/colliders";
+import { onDestroy, useEntityId } from "#gwen/actor";
+import type { BodyCollider } from "@gwenjs/physics-core";
+import { GwenError, type EntityId } from "@gwenjs/schema";
+import { Physics3DErrorCodes } from "../errors/codes";
+import type { Physics3DAPI } from "../types/api";
+import type {
+  MeshColliderHandle3D,
+  MeshColliderOptions,
+  Physics3DColliderOptions,
+} from "../types/colliders";
+import { bodyIdOf, useActorBody3D } from "./actor-body";
 import { addColliderImpl } from "./collider-management";
 import { entitySlot } from "./entity-owner";
 import { bvhKey, type PluginContext } from "./plugin-context";
+import { hasPhysics3DCode } from "./wasm-errors";
 
 /** A mesh being built from a baked url or in the BVH worker. */
 export type MeshLoad = { readonly ready: Promise<void>; abort(): void };
@@ -41,5 +51,205 @@ export function meshHook(source: MeshSource): MeshHook {
     // The entry of before: this add made no load.
     if (load === undefined || load === before) return source.added();
     source.added({ ready: load.ready, abort: () => load.ac.abort() });
+  };
+}
+
+export type ActorMeshOptions = Omit<MeshColliderOptions, "isSensor"> & {
+  /** Events only, holds nothing. @default false */
+  readonly sensor?: boolean;
+};
+
+/** A mesh of the actor body, and the state of its load. */
+export type ActorMesh3D = BodyCollider & {
+  /** `"loading"` until the mesh is in the world. A later build of a slow mesh loads again. */
+  readonly status: MeshColliderHandle3D["status"];
+  /** Settles once: when the mesh is first in the world, or with what kept it out. */
+  readonly ready: Promise<void>;
+  /** Removes a mesh that loads: `status` is `"error"`. A mesh in the world stays. */
+  abort(): void;
+  /** Replaces the arrays of the mesh, copied at the call, for this build and every later one. */
+  rebuild(vertices: Float32Array, indices: Uint32Array): Promise<void>;
+};
+
+/**
+ * Adds a mesh to the body of the actor being built, in the world of `physics`. Factory only.
+ * With no body composable, that body is static, at the actor's node. The mesh is built after the
+ * factory, from a baked url (`__bvhUrl`) or from copies of `vertices` and `indices`.
+ *
+ * `ready` rejects with `PHYSICS3D:BVH_LOAD_FAILED` on a failed load (`enable()` loads again),
+ * with the code of a refused mesh, with `PHYSICS3D:BODY_NOT_FOUND` when the actor ends first, and
+ * with `PHYSICS3D:NOT_INITIALIZED` when the engine ends during a load. It stays pending after
+ * `remove()` or `abort()`, and when the engine ends while the body is off. A rejection that
+ * nothing reads is not an unhandled one.
+ *
+ * `rebuild()` does nothing after `remove()` or `abort()`. With no body in the world (in the
+ * factory, or while it is off) the arrays are not checked: the next build throws the code of a
+ * refused mesh. In the world, a refused rebuild rejects with `PHYSICS3D:MESH_REBUILD_FAILED` and
+ * keeps the old geometry. During a load, an accepted one replaces the load and resolves `ready`,
+ * and a refused one leaves it running. It rejects with `PHYSICS3D:STALE_ENTITY` once the actor
+ * is gone.
+ */
+export function useActorMesh3D(physics: Physics3DAPI, options: ActorMeshOptions): ActorMesh3D {
+  const entityId = useEntityId("useActorMesh3D");
+  const { __bvhUrl, vertices, indices, sensor: isSensor = false, ...surface } = options;
+  // Copies: the mesh is built after the factory, and again at each build.
+  const shape = {
+    type: "mesh" as const,
+    vertices: new Float32Array(vertices ?? []),
+    indices: new Uint32Array(indices ?? []),
+  };
+  let url = __bvhUrl;
+
+  let status: ActorMesh3D["status"] = "loading";
+  let resolveReady: () => void = () => undefined;
+  let rejectReady: (error: unknown) => void = () => undefined;
+  const ready = new Promise<void>((resolve, reject) => {
+    resolveReady = resolve;
+    rejectReady = reject;
+  });
+  ready.catch(() => undefined);
+  const settle = (next: "active" | "error", error?: unknown): void => {
+    status = next;
+    if (next === "active") resolveReady();
+    else rejectReady(error);
+  };
+
+  /** The load in flight. A replaced one is no longer heard. */
+  let load: MeshLoad | undefined;
+  /** The options and the body of the last add. */
+  let added: Physics3DColliderOptions | undefined;
+  let bodyId: number | undefined;
+  /** `remove()` or `abort()` ran: nothing adds the mesh again. */
+  let closed = false;
+  let gone = false;
+
+  /** The body of the last add is still the one of the actor. */
+  const inWorld = (): boolean => bodyId !== undefined && bodyIdOf(physics, entityId) === bodyId;
+
+  /**
+   * A load or a rebuild adds the collider enabled: the record writes its material and `enabled`
+   * again. On the body of a released actor too, where it holds from the next life.
+   */
+  const sync = (): void => {
+    base.setMaterial({});
+    const { enabled } = base;
+    base.enabled = enabled;
+  };
+
+  const hook = meshHook({
+    get url() {
+      return url;
+    },
+    added(next) {
+      bodyId = bodyIdOf(physics, entityId);
+      load = next;
+      if (next === undefined) return settle("active");
+      status = "loading";
+      next.ready.then(
+        () => {
+          if (load !== next) return;
+          load = undefined;
+          sync();
+          settle("active");
+        },
+        (error: unknown) => {
+          if (load !== next) return;
+          // A body that left the world ended its load. The end of the engine takes every body:
+          // the record tells one that was off before.
+          const ended = hasPhysics3DCode(error, Physics3DErrorCodes.NOT_INITIALIZED);
+          if (!(ended ? record.active : inWorld())) return;
+          load = undefined;
+          settle("error", error);
+        },
+      );
+    },
+    refused: (error) => settle("error", error),
+  });
+  const mesh: MeshHook = (ctx, id, colliderOptions) => {
+    hook(ctx, id, colliderOptions);
+    added = colliderOptions;
+  };
+  const record = useActorBody3D(physics);
+  const base = record.add({ ...surface, shape, isSensor, mesh });
+
+  onDestroy(() => {
+    gone = true;
+    load = undefined;
+    if (closed) return;
+    // A settled `ready` keeps its answer.
+    rejectReady(
+      new GwenError(Physics3DErrorCodes.BODY_NOT_FOUND, "the actor ended before its mesh."),
+    );
+  });
+
+  const remove = (): void => {
+    closed = true;
+    // First the collider: its removal knows the load. Then a load of a body that is off.
+    base.remove();
+    load?.abort();
+    load = undefined;
+  };
+
+  /** One synchronous rebuild, which blocks for the length of the build. */
+  const rebuildInWorld = (nextVertices: Float32Array, nextIndices: Uint32Array): void => {
+    let cause: unknown;
+    try {
+      // The rebuild takes no option from the collider it replaces: hand it all of them.
+      const id = base.colliderId;
+      if (physics.rebuildMeshCollider(entityId, id, nextVertices, nextIndices, added)) return;
+    } catch (err: unknown) {
+      cause = err;
+    }
+    // A load still in flight goes on: its mesh is the old geometry.
+    if (load === undefined) status = "error";
+    // Another error (a dead entity) passes through as it is.
+    const refused = cause instanceof GwenError && "exportName" in cause;
+    if (cause !== undefined && !refused) throw cause;
+    throw new GwenError(Physics3DErrorCodes.MESH_REBUILD_FAILED, "Mesh collider rebuild failed.", {
+      composable: "useActorMesh3D",
+      cause,
+    });
+  };
+
+  return {
+    colliderId: base.colliderId,
+    isSensor,
+    get enabled() {
+      return base.enabled;
+    },
+    set enabled(enabled) {
+      base.enabled = enabled;
+    },
+    setMaterial: (material) => base.setMaterial(material),
+    remove,
+    get status() {
+      return status;
+    },
+    ready,
+    abort() {
+      if (status !== "loading") return;
+      remove();
+      status = "error";
+    },
+    async rebuild(nextVertices, nextIndices) {
+      if (closed) return;
+      const next = {
+        vertices: new Float32Array(nextVertices),
+        indices: new Uint32Array(nextIndices),
+      };
+      // With no body in the world, only the geometry of the next build changes. A dead actor, or
+      // a body the service removed, gets the answer of the service.
+      const live = gone || inWorld() || (added !== undefined && record.active);
+      if (live) rebuildInWorld(next.vertices, next.indices);
+      shape.vertices = next.vertices;
+      shape.indices = next.indices;
+      url = undefined;
+      if (!live) return;
+      // The load of the replaced arrays, if one runs: its result adds nothing.
+      load?.abort();
+      load = undefined;
+      sync();
+      settle("active");
+    },
   };
 }
