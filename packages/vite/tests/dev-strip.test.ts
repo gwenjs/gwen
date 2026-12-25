@@ -512,20 +512,20 @@ describe("dev strip", () => {
     120_000,
   );
 
-  /** A production build of a game with physics2d holds no `markers`; its dev build holds all. */
-  async function checkPhysics2dStripped(markers: string[]): Promise<void> {
+  /** A production build of a game with physics holds no `markers`; its dev build holds all. */
+  async function checkPhysicsStripped(markers: string[], dim: 2 | 3 = 2): Promise<void> {
     const previous = process.env.NODE_ENV;
     try {
       for (const prod of [true, false]) {
         const mode = prod ? "production" : "development";
         process.env.NODE_ENV = mode;
-        // The published dist of physics2d, as a game installs it.
+        // The published dist of the physics package, as a game installs it.
         const dir = mkdtempSync(join(repoRoot, ".tmp-dev-strip-"));
         dirs.push(dir);
         mkdirSync(join(dir, "src"), { recursive: true });
         writeFileSync(
           join(dir, "src", "main.ts"),
-          `import { Physics2DPlugin } from "@gwenjs/physics2d";\nconsole.log(Physics2DPlugin);\n`,
+          `import { Physics${dim}DPlugin } from "@gwenjs/physics${dim}d";\nconsole.log(Physics${dim}DPlugin);\n`,
         );
         installGwenDist(dir);
         await build({
@@ -560,14 +560,20 @@ describe("dev strip", () => {
   it.runIf(__GWEN_DEV__)(
     "no physics2d:debug in prod",
     // The service key, and a literal held only by packages/physics2d/src/plugin/debug-shapes.ts.
-    () => checkPhysics2dStripped(["physics2d:debug", "physics2d-debug-shapes"]),
+    () => checkPhysicsStripped(["physics2d:debug", "physics2d-debug-shapes"]),
+    120_000,
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "no physics3d:debug in prod",
+    () => checkPhysicsStripped(["physics3d:debug", "physics3d-debug-shapes"], 3),
     120_000,
   );
 
   it.runIf(__GWEN_DEV__)(
     "the sleep read is in a dev bundle only",
     // The export name is in the bundle only where the code calls it: the glue is not bundled.
-    () => checkPhysics2dStripped(["physics_is_body_sleeping"]),
+    () => checkPhysicsStripped(["physics_is_body_sleeping"]),
     120_000,
   );
 
