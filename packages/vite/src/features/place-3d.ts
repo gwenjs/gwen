@@ -85,7 +85,13 @@ interface ModuleReads {
   readonly patterns: readonly Node[];
 }
 
-function exportName(node: { readonly name?: string; readonly value?: unknown }): string {
+/** A name of an import or export specifier: an identifier or a string. */
+interface SpecName {
+  readonly name?: string;
+  readonly value?: unknown;
+}
+
+function specName(node: SpecName): string {
   if (typeof node.name === "string") return node.name;
   return typeof node.value === "string" ? node.value : "";
 }
@@ -136,13 +142,19 @@ export function placeUses(program: Program, reads: ModuleReads, feature: string)
       }
     }
   }
+  /** `spawn as fire` in an import or an export: the calls of `fire` are not read. */
+  const specifier = (spec: Node, from: SpecName, to: SpecName): void => {
+    const name = specName(from);
+    const call = NAMED_CALLS.get(name);
+    if (call !== undefined && call.memberOnly !== true && specName(to) !== name) lost(spec);
+  };
   for (const statement of program.body) {
-    if (statement.type !== "ExportNamedDeclaration" || statement.exportKind === "type") continue;
-    for (const spec of statement.specifiers) {
-      const name = exportName(spec.local);
-      const call = NAMED_CALLS.get(name);
-      if (call === undefined || call.memberOnly === true) continue;
-      if (exportName(spec.exported) !== name) lost(spec);
+    if (statement.type === "ImportDeclaration" && statement.importKind !== "type") {
+      for (const spec of statement.specifiers) {
+        if (spec.type === "ImportSpecifier") specifier(spec, spec.imported, spec.local);
+      }
+    } else if (statement.type === "ExportNamedDeclaration" && statement.exportKind !== "type") {
+      for (const spec of statement.specifiers) specifier(spec, spec.local, spec.exported);
     }
   }
   return found;
