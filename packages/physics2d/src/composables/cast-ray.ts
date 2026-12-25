@@ -8,7 +8,7 @@ import type { Vec2 } from "@gwenjs/math";
 import { Physics2DErrorCodes } from "../errors";
 import { bodySeams, type BodySeam } from "../internal/body-owner.js";
 import { failExport } from "../plugin/wasm-errors";
-import type { CastRayOpts, Physics2DAPI, QueryShape, RaycastResult } from "../types/index";
+import type { CastRayOpts, Physics2DAPI, RaycastResult } from "../types/index";
 
 /** `u32::MAX`: no collider id in the answer, no entity to ignore in the query. */
 const NONE = 0xffff_ffff;
@@ -49,10 +49,11 @@ export function miss(out: RaycastResult): RaycastResult {
 }
 
 /**
- * One ray, or one `shape` turned by `angle`, in the world of the last step, written into `out`.
- * Allocates nothing. One function for the calls and the reading, over 460 bytes of bytecode, V8's
- * inlining limit: inlined into a caller, a glue call can be left out of line, and then the numbers
- * of the cast are boxed.
+ * One ray, or one shape, in the world of the last step, written into `out`. Allocates nothing.
+ * One function for the calls and the reading, over 460 bytes of bytecode, V8's inlining limit:
+ * inlined into a caller, a glue call can be left out of line, and then the numbers of the cast
+ * are boxed. `shape` holds the kind, the two half sizes and the angle of a shape cast: passed as
+ * arguments, numbers that differ from one shape to the next are boxed too.
  */
 export function cast(
   seam: BodySeam,
@@ -63,8 +64,7 @@ export function cast(
   ignore: EntityId | undefined,
   solid: boolean,
   out: RaycastResult,
-  shape?: QueryShape,
-  angle = 0,
+  shape?: Float64Array,
 ): RaycastResult {
   const skipped = ignore !== undefined && ownsBody(seam.st, ignore) ? entityIndex(ignore) : NONE;
   const pb = seam.surface.exports;
@@ -82,29 +82,13 @@ export function cast(
         solid,
       );
     } else {
-      // The `kind` codes and half sizes of `physics_set_collider_shape`.
-      let kind = 1;
-      let a: number;
-      let b = 0;
-      if (shape.type === "box") {
-        kind = 0;
-        a = shape.w / 2;
-        b = shape.h / 2;
-      } else {
-        a = shape.radius;
-        if (shape.type === "capsule") {
-          kind = 2;
-          // As `useCapsuleCollider`: `height` is the total one, and a low capsule is a ball.
-          b = Math.max(0, shape.height / 2 - a);
-        }
-      }
       address = pb.physics_cast_shape(
-        kind,
-        a,
-        b,
+        shape[0] ?? 0,
+        shape[1] ?? 0,
+        shape[2] ?? 0,
         origin.x,
         origin.y,
-        angle,
+        shape[3] ?? 0,
         direction.x,
         direction.y,
         maxDist,
