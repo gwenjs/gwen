@@ -12,7 +12,8 @@ const WORDS = {
       "`oneWay?: boolean` — A one-way platform holds bodies on its upper side only, the side against gravity. A turned platform turns that side. The angle of the other body does not matter.",
     order: "in any order",
     lone: "Alone, a shape makes a static body",
-    bodyFirst: "still need the body first",
+    bodyFirst:
+      "still need the body first. With a body composable, call it before any of them. Only an actor with no body composable can call them after its first box, sphere or capsule.",
     total: "2D capsule takes the total height",
   },
   fr: {
@@ -20,7 +21,8 @@ const WORDS = {
       "`oneWay?: boolean` — Une plateforme à sens unique ne retient les corps que par le dessus, le côté opposé à la gravité. Si la plateforme est tournée, ce côté tourne avec elle. L'angle de l'autre corps ne compte pas.",
     order: "n'importe quel ordre",
     lone: "Seule, une forme crée un corps statique",
-    bodyFirst: "demandent encore le corps d'abord",
+    bodyFirst:
+      "demandent encore le corps d'abord. Avec un composable de corps, appelez-le avant chacun d'eux. Seul un acteur sans composable de corps peut les appeler après sa première boîte, sphère ou capsule.",
     total: "capsule 2D prend la hauteur totale",
   },
 };
