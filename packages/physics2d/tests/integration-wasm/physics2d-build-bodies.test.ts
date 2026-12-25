@@ -278,8 +278,11 @@ describe("physics2d build of bodies through the real WASM", () => {
       readdirSync(src, { recursive: true, encoding: "utf8" }).filter(
         (file) => file.endsWith(".ts") && specifier.test(readFileSync(new URL(file, src), "utf8")),
       );
-    // The encoder alone, reached by the composables on the actor body only: never the service.
-    expect(importersOf(/body-record"/)).toEqual(["plugin/actor-body.ts"]);
+    // The encoder and the point colliders, on the actor body only: never the service.
+    expect(importersOf(/body-record"/).sort()).toEqual([
+      "plugin/actor-body.ts",
+      "plugin/points.ts",
+    ]);
     expect(importersOf(/\/actor-body"/).sort()).toEqual([
       "composables/use-box-collider.ts",
       "composables/use-capsule-collider.ts",
@@ -287,6 +290,7 @@ describe("physics2d build of bodies through the real WASM", () => {
       "composables/use-kinematic-body.ts",
       "composables/use-sphere-collider.ts",
       "composables/use-static-body.ts",
+      "plugin/points.ts",
     ]);
   });
 });
