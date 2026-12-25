@@ -18,6 +18,40 @@ const BOX: u32 = 0;
 const BALL: u32 = 1;
 const CAPSULE: u32 = 2;
 
+/// The shape of `kind`, `a` and `b`, held by value: a query builds it on the stack.
+pub(super) enum KindShape {
+    Box(Cuboid),
+    Ball(Ball),
+    Capsule(Capsule),
+}
+
+impl KindShape {
+    /// `kind` 0 is a box of half width `a` and half height `b`, 1 a ball of radius `a`, 2 a
+    /// capsule of radius `a` and half height `b`. Refuses another kind, then a bad size.
+    pub(super) fn new(kind: u32, a: f32, b: f32) -> Result<Self, Physics2DError> {
+        if kind > CAPSULE {
+            let reason = InvalidColliderReason::UnknownShapeKind;
+            return Err(Physics2DError::InvalidCollider { reason });
+        }
+        // A ball does not read `b`. The sizes have the bounds of a capsule.
+        let read_b = if kind == BALL { 0.0 } else { b };
+        check_capsule(a, read_b, &ColliderOptions::default())?;
+        Ok(match kind {
+            BOX => Self::Box(Cuboid::new(Vector::new(a, b))),
+            BALL => Self::Ball(Ball::new(a)),
+            _ => Self::Capsule(Capsule::new_y(b, a)),
+        })
+    }
+
+    pub(super) fn as_shape(&self) -> &dyn Shape {
+        match self {
+            Self::Box(shape) => shape,
+            Self::Ball(shape) => shape,
+            Self::Capsule(shape) => shape,
+        }
+    }
+}
+
 impl PhysicsWorld {
     /// Gives the first collider `collider_id` of `slot` a new shape: `kind` 0 is a box of half
     /// width `a` and half height `b`, 1 a ball of radius `a`, 2 a capsule of radius `a` and half
@@ -30,17 +64,10 @@ impl PhysicsWorld {
         a: f32,
         b: f32,
     ) -> Result<(), Physics2DError> {
-        if kind > CAPSULE {
-            let reason = InvalidColliderReason::UnknownShapeKind;
-            return Err(Physics2DError::InvalidCollider { reason });
-        }
-        // A ball does not read `b`. The sizes have the bounds of a capsule.
-        let read_b = if kind == BALL { 0.0 } else { b };
-        check_capsule(a, read_b, &ColliderOptions::default())?;
-        let shape = match kind {
-            BOX => SharedShape::cuboid(a, b),
-            BALL => SharedShape::ball(a),
-            _ => SharedShape::capsule_y(b, a),
+        let shape = match KindShape::new(kind, a, b)? {
+            KindShape::Box(shape) => SharedShape::new(shape),
+            KindShape::Ball(shape) => SharedShape::new(shape),
+            KindShape::Capsule(shape) => SharedShape::new(shape),
         };
         self.collider_mut(slot, collider_id)?.set_shape(shape);
         // Rapier keeps the contact points of the old shape: the next step drops them all.

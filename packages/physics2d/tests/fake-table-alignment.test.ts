@@ -197,7 +197,11 @@ function castExportNames(): readonly string[] {
 
 describe("fake table lock (physics2d)", () => {
   it("the cast exports are a second list", () => {
-    expect(castExportNames()).toEqual(["physics_cast_ray"]);
+    expect(castExportNames()).toEqual([
+      "physics_cast_ray",
+      "physics_cast_shape",
+      "physics_overlap_shape",
+    ]);
     const inEveryGame = new Set<string>(PHYSICS2D_WASM_EXPORTS);
     expect(castExportNames().filter((name) => inEveryGame.has(name))).toEqual([]);
   });
@@ -214,7 +218,7 @@ describe("fake table lock (physics2d)", () => {
     expect([...own.keys()].sort()).toEqual(
       [...PHYSICS2D_WASM_EXPORTS, ...castExportNames()].sort(),
     );
-    expect(own.size).toBe(48);
+    expect(own.size).toBe(50);
     const lock = lockDtsParamCounts();
     expect(countMismatches(own, lock)).toEqual([]);
     // The comparison bites: one changed count in the lock data is reported.
