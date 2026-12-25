@@ -3,7 +3,7 @@ use super::*;
 use rapier2d::parry::query::details::ShapeCastOptions;
 
 /// Set in the pseudo slot of a tilemap chunk: an overlap leaves it out.
-const CHUNK_SLOT_BIT: u32 = 1 << 31;
+pub(super) const CHUNK_SLOT_BIT: u32 = 1 << 31;
 
 impl PhysicsWorld {
     pub fn query_radius(
@@ -215,7 +215,7 @@ impl PhysicsWorld {
         query(&self.query_pipeline(filter))
     }
 
-    fn query_pipeline<'a>(&'a self, filter: QueryFilter<'a>) -> QueryPipeline<'a> {
+    pub(super) fn query_pipeline<'a>(&'a self, filter: QueryFilter<'a>) -> QueryPipeline<'a> {
         self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
