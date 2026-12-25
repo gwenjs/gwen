@@ -274,8 +274,6 @@ it("inner function", async () => {
   }).toEqual({
     // An `await` of a nested function does not count: the code of the base.
     inner: wrapped("__resume(await __wait(()=>f(async () => { await g(); })))"),
-    nested: wrapped(
-      `__resume(await __wait(${HANDED}f(__resume(await __wait(()=>g()))))))`,
-    ),
+    nested: wrapped(`__resume(await __wait(${HANDED}f(__resume(await __wait(()=>g()))))))`),
   });
 });

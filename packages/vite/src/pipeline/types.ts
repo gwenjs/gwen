@@ -5,6 +5,7 @@
  */
 
 import type { CallExpression, Comment, Node, Program } from "oxc-parser";
+import type { ScopeTrackerNode } from "oxc-walker";
 import type {
   GwenAstArgument,
   GwenAstNode,
@@ -80,6 +81,8 @@ export interface TransformContext {
    * A use in the temporal dead zone of the const is followed too: that module throws a ReferenceError at runtime anyway.
    */
   resolveConstString(node: { readonly name: string; readonly start: number }): string | undefined;
+  /** The declaration of an identifier. `null` when none is known for sure. */
+  bindingOf(node: { readonly name: string; readonly start: number }): ScopeTrackerNode | null;
   emitFile?(asset: { type: "asset"; fileName: string; source: Uint8Array }): string;
   raise(
     code: ViteErrorCode,

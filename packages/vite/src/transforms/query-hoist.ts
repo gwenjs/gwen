@@ -3,9 +3,9 @@
  * The const is inserted at the start of the top-level statement S that contains
  * the call, and the call becomes `useQuery(_gwen_qN)` with no second argument.
  * The callee is the import binding from `ctx.resolveCallee`
- * (`packages/vite/src/pipeline/resolve-callee.ts:145`).
+ * (`packages/vite/src/pipeline/resolve-callee.ts:233`).
  * An element is kept only when `ctx.isModuleScopeBinding` is true
- * (`packages/vite/src/pipeline/resolve-callee.ts:179`) and the name is an import
+ * (`packages/vite/src/pipeline/resolve-callee.ts:267`) and the name is an import
  * local or a module `const` whose declaration ends at or before S.
  * `N` skips every identifier name already present in the module.
  * A JSDoc on S stays above the hoisted const: S starts at the first token,

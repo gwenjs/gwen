@@ -32,6 +32,8 @@ The context is there in each part of the handler, not while it waits. A part run
 
 `await using` works too: the code after the block has the context. A release has none, from its first line, so read what it needs before.
 
+The typed `onEnter` of a scene factory works the same: `self.onEnter` under any name of the argument, or `onEnter` destructured from it, renamed or not. It is not followed when the build cannot be sure: the argument or the name is shadowed or written again, the call goes through `?.`, `[...]` or a copy of the argument, the parameter has a default or is a rest parameter, or a factory passed by name is exported or used for something else.
+
 ```ts
 // vite.config.ts — a hand-written config gets the transform through gwenVitePlugin()
 import { defineConfig } from 'vite'

@@ -32,6 +32,8 @@ Le contexte est là dans chaque partie du handler, pas pendant qu'il attend. Une
 
 `await using` fonctionne aussi : le code après le bloc a le contexte. Une libération n'en a aucun, dès sa première ligne : lisez avant ce dont elle a besoin.
 
+L'`onEnter` typé d'une factory de scène fonctionne pareil : `self.onEnter` quel que soit le nom de l'argument, ou `onEnter` tiré de lui par déstructuration, renommé ou non. Il n'est pas suivi quand le build ne peut pas être sûr : l'argument ou le nom est masqué ou réécrit, l'appel passe par `?.`, par `[...]` ou par une copie de l'argument, le paramètre a une valeur par défaut ou est un paramètre de reste, ou une factory passée par son nom est exportée ou sert à autre chose.
+
 ```ts
 // vite.config.ts — une config écrite à la main reçoit le transform par gwenVitePlugin()
 import { defineConfig } from 'vite'

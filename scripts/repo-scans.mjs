@@ -140,6 +140,7 @@ export const EXEMPT = [
   ["packages/vite/tests/gwen-debug-option.test.ts", "climbs to `packages/`, reads only its dependencies"],
   ["packages/vite/tests/renderer-scenes-flag.test.ts", "imports the shared vitest aliases, a config"],
   ["packages/vite/tests/scene-scan-build.test.ts", "climbs to `packages/`, reads only its dependencies"],
+  ["packages/vite/tests/self-enter-build.test.ts", "climbs to `packages/`, reads only its dependencies"],
   ["packages/vite/tests/virtual-types.test.ts", "outside it reads only paths of the `root` filter, which runs every package"],
 ];
 

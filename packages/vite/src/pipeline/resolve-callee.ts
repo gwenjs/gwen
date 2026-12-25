@@ -39,6 +39,7 @@ export interface ModuleResolver {
   calls(): readonly GwenCallSite[];
   isModuleScopeBinding(name: string, at: number): boolean;
   resolveConstString(node: NamedStart): string | undefined;
+  bindingOf(node: NamedStart): ScopeTrackerNode | null;
 }
 
 interface NamedStart {
@@ -288,5 +289,10 @@ export function createModuleResolver(input: ModuleResolverInput): ModuleResolver
     return undefined;
   }
 
-  return { resolveCallee, resolveImport, calls, isModuleScopeBinding, resolveConstString };
+  function bindingOf(node: NamedStart): ScopeTrackerNode | null {
+    return loadUnseen().has(node.name) ? null : (scope.declarationAt(node.start) ?? null);
+  }
+
+  const found = { resolveCallee, resolveImport, calls, isModuleScopeBinding, resolveConstString };
+  return { ...found, bindingOf };
 }

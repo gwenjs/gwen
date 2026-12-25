@@ -107,6 +107,7 @@ function createContext(
     resolveImport: resolver.resolveImport,
     isModuleScopeBinding: resolver.isModuleScopeBinding,
     resolveConstString: resolver.resolveConstString,
+    bindingOf: resolver.bindingOf,
     isOptedOut,
     debug(node, what): void {
       if (debugLines === undefined) return;
