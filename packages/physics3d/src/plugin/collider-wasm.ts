@@ -19,6 +19,11 @@ declare global {
   var __GWEN_PHYSICS3D_MESH_WORKER__: boolean | undefined;
 }
 
+/** The options of a collider of a built body. `oneWay`: box, sphere and capsule only. */
+export type LateColliderOptions = Physics3DColliderOptions & {
+  readonly oneWay?: boolean | undefined;
+};
+
 /**
  * Add one collider through Rust. Every shape export returns `true` or throws a typed error.
  * A bridge that lacks a shape export throws a `TypeError` that names it at the call.
@@ -28,7 +33,7 @@ declare global {
 export function addColliderWasm(
   ctx: PluginContext,
   slot: number,
-  finalOptions: Physics3DColliderOptions,
+  finalOptions: LateColliderOptions,
   colliderId: number,
 ): boolean {
   const idx = slot;
@@ -40,6 +45,8 @@ export function addColliderWasm(
   const oy = finalOptions.offsetY ?? 0;
   const oz = finalOptions.offsetZ ?? 0;
   const shape = finalOptions.shape;
+  // The last, optional argument of the three primitive exports.
+  const oneWay: [] | [number] = finalOptions.oneWay ? [1] : [];
 
   if (shape.type === "box") {
     return callPhysics3DExport(ctx, "physics3d_add_box_collider", () =>
@@ -57,6 +64,7 @@ export function addColliderWasm(
         membership,
         filter,
         colliderId,
+        ...oneWay,
       ),
     );
   }
@@ -74,6 +82,7 @@ export function addColliderWasm(
         membership,
         filter,
         colliderId,
+        ...oneWay,
       ),
     );
   }
@@ -92,6 +101,7 @@ export function addColliderWasm(
         membership,
         filter,
         colliderId,
+        ...oneWay,
       ),
     );
   }

@@ -4,7 +4,7 @@
  * Handles both local (TypeScript) and WASM (Rapier3D) backend modes.
  */
 
-import type { EntityId } from "@gwenjs/schema";
+import { GwenError, type EntityId } from "@gwenjs/schema";
 import type { QualityPreset } from "../types/config";
 import type { Physics3DBodyHandle, Physics3DBodyOptions } from "../types/bodies";
 import type { Physics3DColliderOptions } from "../types/colliders";
@@ -233,7 +233,7 @@ export function createBodyWasm(
 }
 
 /** Initial state, gravity scale, CCD, rotation lock and solver iterations of a new Rust body. */
-function applyWasmBodyOptions(
+export function applyWasmBodyOptions(
   ctx: PluginContext,
   idx: number,
   options: Physics3DBodyOptions,
@@ -346,6 +346,9 @@ export function createBody(
   options: Physics3DBodyOptions = {},
   addColliderFn: (entityId: EntityId, opts: Physics3DColliderOptions) => boolean,
 ): Physics3DBodyHandle {
+  if (ctx.pending.has(entityId)) {
+    throw new GwenError(Physics3DErrorCodes.BODY_ALREADY_EXISTS, "the actor declares its body.");
+  }
   const { eid, slot } = guardAlive(ctx, entityId, "createBody");
   // Replace any previous owner on this slot. A live id keeps today's replace behaviour.
   if (ctx.bodyByEntity.has(slot)) {

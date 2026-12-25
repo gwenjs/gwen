@@ -1,0 +1,231 @@
+/** The 3D encoder of the actor body of physics-core. The public index does not reach this file. */
+import { onDestroy, onFactoryEnd, useEntityId } from "#gwen/actor";
+import {
+  createActorBodies,
+  ownsBody,
+  type ActorBody,
+  type ColliderSurface,
+  type LayerSelector,
+} from "@gwenjs/physics-core";
+import type { Quat, Vec3 } from "@gwenjs/math";
+import { GwenError, type EntityId } from "@gwenjs/schema";
+import { resolveLayerBits } from "../config";
+import { Physics3DErrorCodes } from "../errors/codes";
+import { liveWasmBridge } from "../internal/unchecked";
+import type { Physics3DAPI } from "../types/api";
+import type { BodyKind, Physics3DBodyHandle, Physics3DBodyOptions } from "../types/bodies";
+import type { Physics3DColliderOptions, Physics3DColliderShape } from "../types/colliders";
+import { applyWasmBodyOptions } from "./body-management";
+import * as at from "./body-record";
+import { addColliderImpl, trackLocalCollider } from "./collider-management";
+import { entitySlot, setBodyOwner } from "./entity-owner";
+import { kindToU8, resolveColliderMaterial } from "./physics3d-utils";
+import { bodySeams, type PluginContext } from "./plugin-context";
+import { callPhysics3DExport } from "./wasm-errors";
+
+type Pose = { readonly position: Partial<Vec3>; readonly rotation?: Partial<Quat> };
+/** With no `pose`, the body starts at the actor's node. `mass` is the total mass. */
+export type Body3D = Omit<
+  Physics3DBodyOptions,
+  "kind" | "colliders" | "initialPosition" | "initialRotation"
+> & {
+  readonly kind: BodyKind;
+  readonly layer?: LayerSelector | undefined; // Default of every collider.
+  readonly mask?: LayerSelector | undefined;
+  readonly pose?: () => Pose | undefined; // Read at each build.
+};
+type Shape<T> = Extract<Physics3DColliderShape, { type: T }>;
+type Never = "isSensor" | "offsetX" | "offsetY" | "offsetZ" | "oneWay";
+/** One collider of an actor. The types refuse what the exports of its shape cannot do. */
+export type Collider3D = Omit<
+  Physics3DColliderOptions,
+  "colliderId" | "shape" | "__bvhUrl" | keyof ColliderSurface
+> &
+  ColliderSurface &
+  (
+    | { readonly shape: Shape<"box" | "sphere" | "capsule">; readonly oneWay?: boolean }
+    | { readonly shape: Shape<"mesh" | "convex">; readonly oneWay?: never }
+    | ({ readonly shape: Shape<"heightfield"> } & { readonly [K in Never]?: never })
+  );
+
+/** Kind and sizes of a shape of the build record, `undefined` for one the record cannot hold. */
+function primitive(shape: Physics3DColliderShape | undefined) {
+  if (shape?.type === "box") return [0, shape.halfX, shape.halfY, shape.halfZ] as const;
+  if (shape?.type === "sphere") return [1, shape.radius, 0, 0] as const;
+  if (shape?.type === "capsule") return [2, shape.radius, shape.halfHeight, 0] as const;
+  return undefined;
+}
+
+/** The collider with its id and the defaults of the body. The collider wins, 0 included. */
+function optionsOf(id: number, collider: Collider3D, body: Body3D | undefined) {
+  const { layer = body?.layer, mask = body?.mask } = collider;
+  return { ...collider, colliderId: id, layer, mask };
+}
+
+/** Writes the record in the build buffer and builds it. */
+function writeAndBuild(
+  ctx: PluginContext,
+  handle: Physics3DBodyHandle,
+  body: Body3D | undefined,
+  colliders: readonly (Collider3D | undefined)[],
+): void {
+  const pb = liveWasmBridge(ctx.wasmBridge);
+  const length = at.BODY_WORDS + colliders.length * at.COLLIDER_WORDS;
+  const address = pb.physics3d_reserve_body_buffer(length);
+  const memory = ctx.coreBridge?.memory;
+  // Read after the reserve call, which can move it. Address 0: no room, and no write there.
+  if (!memory || address === 0) {
+    throw new GwenError(Physics3DErrorCodes.INVALID_BODY_RECORD, "no room for the build buffer.");
+  }
+  const words = new Uint32Array(memory.buffer, address, length).fill(0);
+  const floats = new Float32Array(memory.buffer, address, length);
+  const pose = body?.pose?.();
+  const ccd = body?.ccdEnabled;
+  const flags =
+    (pose ? at.BODY_FLAG_POSE : 0) |
+    (body?.fixedRotation ? at.BODY_FLAG_FIXED_ROTATION : 0) |
+    (ccd === undefined ? 0 : at.BODY_FLAG_CCD_SET) |
+    (ccd ? at.BODY_FLAG_CCD_ON : 0);
+  const slot = entitySlot(handle.entityId);
+  words.set([slot, kindToU8(handle.kind), flags, colliders.length], at.BODY_SLOT);
+  const { x = 0, y = 0, z = 0 } = pose?.position ?? {};
+  const { x: qx = 0, y: qy = 0, z: qz = 0, w = 1 } = pose?.rotation ?? {};
+  const { x: vx = 0, y: vy = 0, z: vz = 0 } = body?.initialLinearVelocity ?? {};
+  const { x: ax = 0, y: ay = 0, z: az = 0 } = body?.initialAngularVelocity ?? {};
+  // A dynamic body always has a mass, so its shapes weigh nothing.
+  const mass = handle.kind === "dynamic" ? handle.mass : 0;
+  const damping = [handle.linearDamping, handle.angularDamping] as const;
+  floats.set([x, y, mass, body?.gravityScale ?? 1, ...damping, vx, vy], at.BODY_X);
+  floats.set([z, qx, qy, qz, w, vz, ax, ay, az], at.BODY_Z);
+  colliders.forEach((collider, id) => {
+    const base = at.BODY_WORDS + id * at.COLLIDER_WORDS;
+    const sizes = primitive(collider?.shape);
+    // A shape the record cannot hold keeps its id: a sphere of radius 0, which `build` removes.
+    if (collider === undefined || sizes === undefined) {
+      words[base + at.COLLIDER_KIND] = 1;
+      return;
+    }
+    const [kind, a, b, c] = sizes;
+    const options = optionsOf(id, collider, body);
+    const { friction, restitution, density } = resolveColliderMaterial(options);
+    const { offsetX = 0, offsetY = 0, offsetZ = 0, isSensor, oneWay } = collider;
+    const bits = (isSensor ? at.COLLIDER_FLAG_SENSOR : 0) | (oneWay ? at.COLLIDER_FLAG_ONE_WAY : 0);
+    words.set([kind, bits], base + at.COLLIDER_KIND);
+    floats.set([a, b, offsetX, offsetY, friction, restitution, density], base + at.COLLIDER_A);
+    words[base + at.COLLIDER_MEMBERSHIP] = resolveLayerBits(options.layer, ctx.layerRegistry);
+    words[base + at.COLLIDER_FILTER] = resolveLayerBits(options.mask, ctx.layerRegistry, "mask");
+    floats.set([c, offsetZ], base + at.COLLIDER_C);
+  });
+  callPhysics3DExport(ctx, "physics3d_build_bodies", () => pb.physics3d_build_bodies(length));
+  applyWasmBodyOptions(ctx, slot, body?.quality ? { quality: body.quality } : {});
+}
+
+function build(
+  ctx: PluginContext,
+  physics: Physics3DAPI,
+  entityId: EntityId,
+  body: Body3D | undefined,
+  colliders: readonly (Collider3D | undefined)[],
+): void {
+  // A body composable of its own, or the service, made a body first.
+  if (ownsBody(ctx, entityId)) {
+    throw new GwenError(Physics3DErrorCodes.BODY_ALREADY_EXISTS, "the actor already has a body.");
+  }
+  // The late adds below name the actor: they must not build it again.
+  const record = ctx.pending.get(entityId);
+  ctx.pending.delete(entityId);
+  const slot = entitySlot(entityId);
+  const { kind = "fixed", mass = 1, linearDamping = 0, angularDamping = 0 } = body ?? {};
+  try {
+    const handle: Physics3DBodyHandle = {
+      ...{ bodyId: ctx.nextBodyId++, entityId, kind, mass: Math.max(0.0001, mass) },
+      linearDamping: Math.max(0, linearDamping),
+      angularDamping: Math.max(0, angularDamping),
+    };
+    writeAndBuild(ctx, handle, body, colliders);
+    setBodyOwner(ctx, slot, handle);
+    colliders.forEach((collider, id) => {
+      const options = collider && optionsOf(id, collider, body);
+      if (options && primitive(options.shape)) {
+        return void trackLocalCollider(ctx, slot, options, id);
+      }
+      callPhysics3DExport(ctx, "physics3d_remove_collider", () =>
+        liveWasmBridge(ctx.wasmBridge).physics3d_remove_collider(slot, id),
+      );
+      if (options) addColliderImpl(ctx, entityId, options);
+    });
+  } catch (err: unknown) {
+    physics.removeBody(entityId);
+    throw err;
+  } finally {
+    if (record) ctx.pending.set(entityId, record);
+  }
+}
+
+const bodies = new WeakMap<Physics3DAPI, () => ActorBody<Body3D, Collider3D>>();
+
+function bodiesOf(physics: Physics3DAPI): () => ActorBody<Body3D, Collider3D> {
+  const ctx = bodySeams.get(physics);
+  if (ctx === undefined) {
+    throw new GwenError(Physics3DErrorCodes.NOT_INITIALIZED, "no physics3d plugin made it.");
+  }
+  const call = (name: string, run: () => unknown) => void callPhysics3DExport(ctx, name, run);
+  const bridge = () => liveWasmBridge(ctx.wasmBridge);
+  const use = createActorBodies<Body3D, Collider3D>({
+    build: (entityId, body, colliders) => build(ctx, physics, entityId, body, colliders),
+    removeBody: (entityId) => void physics.removeBody(entityId),
+    refuseSecondBody(first, second) {
+      throw new GwenError(
+        Physics3DErrorCodes.BODY_ALREADY_EXISTS,
+        `${first}() and ${second}() in one actor, which holds one body. Keep one body composable.`,
+      );
+    },
+    warnNoCollider(actor) {
+      if (__GWEN_DEV__) {
+        ctx.log.warn(
+          `[PHYSICS3D:BODY_WITHOUT_COLLIDER] The body of actor "${actor}" has no collider: ` +
+            `nothing can touch it. Add a collider in the factory of the actor.`,
+        );
+      }
+    },
+    add(entityId, id, collider, body) {
+      if (ownsBody(ctx, entityId)) {
+        return void addColliderImpl(ctx, entityId, optionsOf(id, collider, body));
+      }
+      // The service removed the body in the factory: this collider makes a new one, alone.
+      const removed = Array.from({ length: id }, () => undefined);
+      build(ctx, physics, entityId, body, [...removed, collider]);
+    },
+    remove: (entityId, id) => void physics.removeCollider(entityId, id),
+    setEnabled(entityId, id, on) {
+      call("physics3d_set_collider_enabled", () =>
+        bridge().physics3d_set_collider_enabled(entitySlot(entityId), id, on),
+      );
+    },
+    setMaterial(entityId, id, collider) {
+      const { friction, restitution } = resolveColliderMaterial(collider);
+      const slot = entitySlot(entityId);
+      call("physics3d_set_collider_material", () =>
+        bridge().physics3d_set_collider_material(slot, id, friction, restitution),
+      );
+    },
+  });
+  bodies.set(physics, use);
+  return use;
+}
+
+/** The record of the body of the actor being built, in the world of `physics`. Factory only. */
+export function useActorBody3D(physics: Physics3DAPI): ActorBody<Body3D, Collider3D> {
+  const record = (bodies.get(physics) ?? bodiesOf(physics))();
+  const entityId = useEntityId("useActorBody3D");
+  // Until the factory ends, a service call that names the actor builds the record first.
+  const pending = bodySeams.get(physics)?.pending;
+  if (pending !== undefined && !pending.has(entityId)) {
+    pending.set(entityId, record);
+    const forget = (): void => void pending.delete(entityId);
+    onFactoryEnd(forget);
+    // A factory that throws has no end.
+    onDestroy(forget);
+  }
+  return record;
+}

@@ -97,6 +97,7 @@ export function ownedSlot(
   ctx: PluginContext,
   id: EntityId,
 ): { eid: EntityId; slot: number; handle: Physics3DBodyHandle } | null {
+  ctx.pending.get(id)?.build();
   const slot = entitySlot(id);
   const handle = ctx.bodyByEntity.get(slot);
   if (!handle || !ownsSlot(ctx, id)) return null;
@@ -105,6 +106,7 @@ export function ownedSlot(
 
 /** True when `id` owns its slot. Allocates nothing. */
 export function ownsBody(ctx: PluginContext, id: EntityId): boolean {
+  ctx.pending.get(id)?.build();
   return ownsSlot(ctx, id);
 }
 
@@ -118,6 +120,8 @@ export function guardOwned(
   id: EntityId,
   operation: string,
 ): number | undefined {
+  // An actor still in its factory: its declared body is built first.
+  ctx.pending.get(id)?.build();
   if (ownsSlot(ctx, id)) return entitySlot(id);
   if (isStaleEntity(ctx._engine, id)) throw staleEntityError(id, operation);
   return undefined;
