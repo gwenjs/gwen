@@ -59,7 +59,8 @@ export function encodeLocalEvents(
     view.setUint32(base, event.slotA, true);
     view.setUint32(base + 4, event.slotB, true);
     const removed = (event.aRemoved ? 2 : 0) | (event.bRemoved ? 4 : 0);
-    view.setUint32(base + 8, (event.started ? 1 : 0) | removed, true);
+    const sensor = event.sensor ? 8 : 0;
+    view.setUint32(base + 8, (event.started ? 1 : 0) | removed | sensor, true);
     view.setUint32(base + 12, event.aColliderId ?? COLLIDER_ID_ABSENT, true);
     view.setUint32(base + 16, event.bColliderId ?? COLLIDER_ID_ABSENT, true);
     view.setFloat32(base + 20, 0, true);

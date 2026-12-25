@@ -1,5 +1,6 @@
 use super::points::{replace_joint_contacts, same_run};
 use super::*;
+use crate::physics_common::events::SENSOR_PAIR;
 
 /// The world normal from collider 1 to collider 2: the manifold of the deepest contact, else
 /// the first one, else zero. A compound pair can have an empty first manifold.
@@ -12,6 +13,7 @@ fn contact_normal(pair: &ContactPair) -> Vector {
 
 /// The event the handler stores, or `None` when a collider is unknown or its entity is `u32::MAX`.
 /// A collider in `removed` sets `flags` bit 1 (value 2) for side A, bit 2 (value 4) for side B.
+/// A sensor pair sets [`SENSOR_PAIR`].
 fn collision_record(
     colliders: &ColliderSet,
     removed: &FxHashMap<ColliderHandle, u128>,
@@ -19,6 +21,9 @@ fn collision_record(
     contact_pair: Option<&ContactPair>,
 ) -> Option<StaticCollisionEvent> {
     let mut flags = u8::from(event.started());
+    if event.sensor() {
+        flags |= SENSOR_PAIR;
+    }
     let mut side = |handle: ColliderHandle, bit: u8| {
         let data = colliders.get(handle).map(|c| c.user_data).or_else(|| {
             removed.get(&handle).map(|&data| {

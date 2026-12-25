@@ -34,6 +34,7 @@ export function detectLocalCollisions(ctx: PluginContext): InternalCollisionEven
     slotB: number;
     colliderIdA: number | undefined;
     colliderIdB: number | undefined;
+    sensor: boolean;
     key: string;
   };
   const currentPairs: PairRecord[] = [];
@@ -69,8 +70,9 @@ export function detectLocalCollisions(ctx: PluginContext): InternalCollisionEven
           const same = held?.[0] === bodyA && held[1] === bodyB;
           // A body changed since the step is found after the next one.
           if (!same && (changed.has(slotA) || changed.has(slotB))) continue;
-          currentKeys.set(key, same ? held : [bodyA, bodyB]);
-          currentPairs.push({ slotA, slotB, colliderIdA: cIdA, colliderIdB: cIdB, key });
+          const sensor = colA.isSensor === true || colB.isSensor === true;
+          currentKeys.set(key, same ? held : [bodyA, bodyB, sensor]);
+          currentPairs.push({ slotA, slotB, colliderIdA: cIdA, colliderIdB: cIdB, sensor, key });
         }
       }
     }
@@ -87,6 +89,7 @@ export function detectLocalCollisions(ctx: PluginContext): InternalCollisionEven
         aColliderId: pair.colliderIdA,
         bColliderId: pair.colliderIdB,
         started: true,
+        sensor: pair.sensor,
       });
     }
   }
@@ -107,6 +110,7 @@ export function detectLocalCollisions(ctx: PluginContext): InternalCollisionEven
         started: false,
         aRemoved: leftSlot(ctx, slotA, held[0]),
         bRemoved: leftSlot(ctx, slotB, held[1]),
+        sensor: held[2],
       });
     }
   }
