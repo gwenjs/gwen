@@ -826,7 +826,7 @@ Utilisez `KinematicBodyOptions<"2d">`. Champs : `initialPosition?` (`Vec2`), `in
 
 ### StaticBodyOptions<"2d">
 
-Champs : `shape?` (`"box"` ou `"ball"`), `layer?`, `mask?`, `isSensor?`.
+Champs : `layer?`, `mask?`. Un capteur est `sensor: true` sur la forme.
 
 ### QueryFilter
 
