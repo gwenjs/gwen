@@ -97,3 +97,17 @@ describe("physics2d shape composable name", () => {
     expect([error.code, error.composable]).toEqual(["CORE:OUTSIDE_ENGINE_CONTEXT", "useShapeCast"]);
   });
 });
+
+describe("physics2d overlap composable name", () => {
+  it("useOverlap names itself", () => {
+    // Read through the namespace: without the function the case fails here, not on the import.
+    expect(typeof physics2d.useOverlap).toBe("function");
+    const error = thrownBy(() =>
+      physics2d.useOverlap({
+        shape: { type: "sphere", radius: 1 },
+        origin: () => ({ x: 0, y: 0 }),
+      }),
+    );
+    expect([error.code, error.composable]).toEqual(["CORE:OUTSIDE_ENGINE_CONTEXT", "useOverlap"]);
+  });
+});

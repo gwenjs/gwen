@@ -1,5 +1,5 @@
 /**
- * The types of `castShape`, proven by the TypeScript compiler: each snippet is compiled against
+ * The types of the 2D shape queries, proven by the TypeScript compiler: each snippet is compiled against
  * the physics2d sources, and the test asserts its diagnostic codes.
  */
 import { beforeAll, describe, expect, it } from "vitest";
@@ -87,6 +87,52 @@ describe("physics2d useShapeCast types, compiled against the physics2d sources",
   }, 60_000);
 
   it("shape cast composable types hold", () => {
+    expect(compiled?.reported).toEqual(compiled?.expected);
+  });
+});
+
+const lister = 'import { useOverlap } from "../../src/index.js";';
+const lists = 'import type { OverlapOpts, UseOverlapHandle } from "../../src/index.js";';
+const area = `shape: ${ball}, origin: () => (${at})`;
+
+const overlap = {
+  accepted: [
+    [functions],
+    [lister],
+    [lists],
+    ['import type { EntityId } from "../../../schema/src/index.js";'],
+    [`export const all: OverlapOpts = { ${area}, angle: () => 1, groups: ["wall"] };`],
+    ['export const more: Pick<OverlapOpts, "ignore" | "maxResults"> = { maxResults: 2 };'],
+    ["export const held: UseOverlapHandle = useOverlap(all);"],
+    ["export const count: number = held.count;"],
+    ["export const ids: readonly EntityId[] = held.entities;"],
+    ["held.dispose();"],
+  ],
+  // 2322: not assignable. 2339: no such property. 2345: a bad argument. 2353: unknown property.
+  // 2540: read only.
+  refused: [
+    [lister],
+    [lists],
+    [`useOverlap({ shape: ${ball} });`, 2345],
+    [`useOverlap({ shape: ${ball}, origin: ${at} });`, 2353],
+    [`useOverlap({ ${area}, angle: 1 });`, 2322],
+    [`useOverlap({ ${area}, direction: ${at} });`, 2353],
+    [`export const held: UseOverlapHandle = useOverlap({ ${area} });`],
+    ["held.entities.pop();", 2339],
+    ["held.entities[0] = held.entities[1];", 2542],
+    ["held.entities = [];", 2540],
+    ["held.count = 1;", 2540],
+  ],
+} satisfies Parameters<typeof compileSnippets>[2];
+
+describe("physics2d useOverlap types, compiled against the physics2d sources", () => {
+  let compiled: ReturnType<typeof compileSnippets> | undefined;
+
+  beforeAll(() => {
+    compiled = compileSnippets(packageDir, "overlap-handle-", overlap);
+  }, 60_000);
+
+  it("overlap types hold", () => {
     expect(compiled?.reported).toEqual(compiled?.expected);
   });
 });

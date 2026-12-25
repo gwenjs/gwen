@@ -59,4 +59,21 @@ describe("physics2d ray documentation", () => {
   it("2d useShapeCast documented", () => {
     expectDocumented(["useShapeCast"]);
   });
+
+  it("2d useOverlap documented", () => {
+    expectDocumented(["useOverlap"]);
+  });
+
+  it("2d castShape names useOverlap", () => {
+    const named = guardedPagesOnDisk()
+      .filter((page) => FILES.includes(page.file))
+      .map(({ file, markdown }) => {
+        const section = markdown.split(/^### /m).find((part) => part.startsWith("castShape("));
+        return { file, named: section?.includes("useOverlap") };
+      });
+    expect(named).toEqual(FILES.map((file) => ({ file, named: true })));
+    const source = readFileSync(new URL("cast-shape.ts", COMPOSABLES), "utf8");
+    const doc = /\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\nexport function castShape\(/.exec(source)?.[1];
+    expect(doc).toContain("useOverlap");
+  });
 });

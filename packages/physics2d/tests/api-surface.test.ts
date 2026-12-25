@@ -47,6 +47,11 @@ describe("API surface (RFC-V2-013)", () => {
     expect(await autoImports()).toContain("useShapeCast");
   });
 
+  it("useOverlap is auto-imported", async () => {
+    expect(Object.keys(physics2d)).toContain("useOverlap");
+    expect(await autoImports()).toContain("useOverlap");
+  });
+
   it("the shape composable is gone", async () => {
     const imported = await autoImports();
     expect(imported).toContain("useStaticBody");
