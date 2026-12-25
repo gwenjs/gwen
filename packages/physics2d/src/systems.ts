@@ -188,7 +188,7 @@ export interface PlatformerGroundedSystemOptions {
  * import { onUpdate } from '@gwenjs/core/system'
  *
  * export const Player = defineActor(PlayerPrefab, () => {
- *   const foot = useBoxCollider({ w: 28, h: 4, offsetY: -24, sensor: true })
+ *   const foot = useBoxCollider({ w: 12, h: 4, offsetY: 18, sensor: true })
  *   const physics = usePhysics2D()
  *   const grounded = createPlatformerGroundedSystem({ physics, sensorId: foot.colliderId })
  *   const id = useEntityId()

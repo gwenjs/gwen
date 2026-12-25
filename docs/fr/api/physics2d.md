@@ -748,7 +748,7 @@ import { defineActor, definePrefab } from "@gwenjs/core/actor";
 import { createPlatformerGroundedSystem, useBoxCollider, usePhysics2D } from "@gwenjs/physics2d";
 
 export const PlayerActor = defineActor(definePrefab([]), () => {
-  const foot = useBoxCollider({ w: 28, h: 4, offsetY: -24, sensor: true });
+  const foot = useBoxCollider({ w: 12, h: 4, offsetY: 18, sensor: true });
   const physics = usePhysics2D();
   const grounded = createPlatformerGroundedSystem({ physics, sensorId: foot.colliderId });
   void grounded;
