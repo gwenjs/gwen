@@ -15,12 +15,17 @@ import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
 import { useCompoundCollider } from "../../src/composables/use-compound-collider";
 import { useConvexCollider } from "../../src/composables/use-convex-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
+import { useHeightfieldCollider } from "../../src/composables/use-heightfield-collider";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";
 import { useMeshCollider } from "../../src/composables/use-mesh-collider";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
 import { useStaticBody } from "../../src/composables/use-static-body";
 import { _bvhWorkerCallbacks, preloadMeshCollider } from "../../src/plugin/bvh";
-import type { MeshColliderHandle3D, Physics3DColliderShape } from "../../src/types/colliders";
+import type {
+  HeightfieldColliderHandle3D,
+  MeshColliderHandle3D,
+  Physics3DColliderShape,
+} from "../../src/types/colliders";
 import { build_bvh_buffer, initSync } from "../../wasm/bvh/gwen_core.js";
 import { codeOf, disposeActorWorlds, openActorWorld, thrown } from "../support/actor-world";
 
@@ -1195,6 +1200,268 @@ describe("mesh on the actor body", () => {
       expect([form, ready.is, mesh?.status]).toEqual([form, failed, "active"]);
       expect(await holds(world, 0)).toEqual([true]);
       await world.close();
+    }
+  });
+});
+
+/** Four equal samples: a flat 1 m x 1 m field at the body, `top` high. */
+const flat = (top: number) => new Float32Array(4).fill(top);
+type Filter = { layer?: number; mask?: number };
+const field = (top = 0.5, own: Filter = {}) =>
+  useHeightfieldCollider({ heights: flat(top), rows: 2, cols: 2, ...own });
+
+/** Puts the node of the actor at `x`: its body starts there. */
+const nodeAt = (x: number) => useTransform3D().setPosition(x, 0, 0);
+
+/** Where a ball dropped from 3 on `x` is after 90 frames: on a field, its `top` + 0.25. */
+async function landing(world: World, x = 0) {
+  const ball = ballAt(world, x, 3);
+  await world.advance(90);
+  const y = world.y(ball);
+  world.physics.removeBody(ball);
+  return y;
+}
+
+/** The highest upward speed of a ball dropped from 3 on the field. */
+async function bounce(world: World) {
+  const ball = ballAt(world, 0, 3);
+  const [up = 0] = await world.rebounds([ball], 90);
+  world.physics.removeBody(ball);
+  return up;
+}
+
+describe("heightfield on the actor body", () => {
+  it("heightfield table", () => table({ heightfield: { at: [0], add: () => void field() } }));
+
+  it("every shape survives", async () => {
+    const world = await openActorWorld();
+    let body: ReturnType<typeof useStaticBody> | undefined;
+    await world.spawn(() => {
+      body = useStaticBody();
+      field();
+      useBoxCollider({ w: 1, h: 1, offsetX: 4 });
+      useSphereCollider({ radius: 0.5, offsetX: 8 });
+      useCapsuleCollider({ radius: 0.25, height: 0.5, offsetX: 12 });
+      hull(16);
+      blocks(20);
+      useMeshCollider(ground(24));
+    });
+    body?.disable();
+    body?.enable();
+    const all = [0, 4, 8, 12, 16, 20, 24];
+    expect(await holds(world, ...all)).toEqual(all.map(() => true));
+  });
+
+  it("heightfield shares the body", async () => {
+    const world = await openActorWorld();
+    let handles: BodyCollider[] = [];
+    const id = await world.spawn(() => {
+      const box = useBoxCollider({ w: 1, h: 1, offsetX: 4 });
+      const top = field();
+      useStaticBody();
+      handles = [box, top, field(0.25)];
+    });
+    expect(handles.map((h) => [h.colliderId, h.isSensor, h.enabled])).toEqual([
+      [0, false, true],
+      [1, false, true],
+      [2, false, true],
+    ]);
+    expect(await holds(world, 0, 4)).toEqual([true, true]);
+    expect(idsOf(world, id)).toEqual([0, 1]);
+    const [, top, low] = handles;
+    if (top) top.enabled = false;
+    expect([top?.enabled, await landing(world)]).toEqual([false, 0.5]);
+    if (top) top.enabled = true;
+    top?.setMaterial({ restitution: 1 });
+    expect(await bounce(world)).toBeGreaterThan(2);
+    top?.remove();
+    expect([top?.enabled, await landing(world)]).toEqual([false, 0.5]);
+    low?.remove();
+    expect(await landing(world)).toBeLessThan(0);
+  });
+
+  it("heightfield filter", async () => {
+    const world = await openActorWorld();
+    const cases: [body: Filter, own: Filter][] = [
+      [{ mask: 0 }, {}],
+      [{ mask: 0 }, { mask: 1 }],
+      [{ layer: 0 }, {}],
+      [{ layer: 0 }, { layer: 1 }],
+      [{ layer: 1, mask: 1 }, { mask: 0 }],
+    ];
+    for (const [i, [body, own]] of cases.entries()) {
+      await world.spawn(() => {
+        nodeAt(i * 4);
+        useStaticBody(body);
+        field(0.5, own);
+      });
+    }
+    const heights = await drop(
+      world,
+      cases.map((_, i) => [i * 4] as const),
+    );
+    expect(held(heights)).toEqual([false, true, false, true, false]);
+  });
+
+  it("heightfield update", async () => {
+    const world = await openActorWorld();
+    const given = flat(0.25);
+    await world.spawn(() => {
+      nodeAt(12);
+      const body = useStaticBody();
+      useHeightfieldCollider({ heights: given, rows: 2, cols: 2 });
+      given.fill(9);
+      void body.bodyId;
+      body.disable();
+      body.enable();
+    });
+    expect(await landing(world, 12)).toBe(0.5);
+    const filtered: HeightfieldColliderHandle3D[] = [];
+    for (const [x, body, own] of [
+      [4, { mask: 0 }, {}],
+      [8, {}, { layer: 0 }],
+    ] as const) {
+      await world.spawn(() => {
+        nodeAt(x);
+        useStaticBody(body);
+        filtered.push(field(0.5, own));
+      });
+    }
+    let handle: HeightfieldColliderHandle3D | undefined;
+    let body: ReturnType<typeof useStaticBody> | undefined;
+    const pool = await world.pooled(() => {
+      body = useStaticBody();
+      useBoxCollider({ w: 1, h: 1, offsetX: 16 });
+      handle = field(0.25);
+      const inFactory = flat(0.75);
+      handle.update(inFactory);
+      inFactory.fill(9);
+    });
+    const id = pool.acquire();
+    const update = (top: number) => {
+      const next = flat(top);
+      handle?.update(next);
+      next.fill(9);
+    };
+    expect([handle?.colliderId, await landing(world)]).toEqual([1, 1]);
+    update(1.25);
+    for (const other of filtered) other.update(flat(0.5));
+    expect([await landing(world, 4), await landing(world, 8)].map((y) => y < 0)).toEqual([
+      true,
+      true,
+    ]);
+    const before = world.contacts.length;
+    expect(await landing(world)).toBe(1.5);
+    expect(world.contacts.slice(before).flatMap((c) => [c.aColliderId, c.bColliderId])).toContain(
+      1,
+    );
+    if (handle) handle.enabled = false;
+    update(1.25);
+    expect([handle?.enabled, (await landing(world)) < 0]).toEqual([false, true]);
+    if (handle) handle.enabled = true;
+    handle?.setMaterial({ restitution: 1 });
+    update(1.25);
+    expect(await bounce(world)).toBeGreaterThan(2);
+    body?.disable();
+    body?.enable();
+    expect(await bounce(world)).toBeGreaterThan(2);
+    handle?.setMaterial({ restitution: 0 });
+    pool.release(id);
+    await world.advance(1);
+    pool.acquire();
+    expect(await landing(world)).toBe(1.5);
+    body?.disable();
+    update(1.75);
+    body?.enable();
+    expect(await landing(world)).toBe(2);
+    handle?.remove();
+    update(0.75);
+    expect([handle?.enabled, (await landing(world)) < 0]).toEqual([false, true]);
+    body?.disable();
+    body?.enable();
+    expect(await landing(world)).toBeLessThan(0);
+  });
+
+  it("heightfield bad update", async () => {
+    const world = await openActorWorld();
+    let handle: HeightfieldColliderHandle3D | undefined;
+    let body: ReturnType<typeof useStaticBody> | undefined;
+    const pool = await world.pooled(() => {
+      body = useStaticBody();
+      useBoxCollider({ w: 1, h: 1, offsetX: 4 });
+      handle = field(0.75);
+    });
+    const id = pool.acquire();
+    const update = (heights: Float32Array) => codeOf(thrown(() => handle?.update(heights)));
+    const short = () => update(new Float32Array(3));
+    const enable = (on: boolean) => {
+      if (handle) handle.enabled = on;
+    };
+    const rebuild = () => {
+      body?.disable();
+      body?.enable();
+    };
+    expect([short(), handle?.enabled]).toEqual(["PHYSICS3D:INVALID_SHAPE", true]);
+    expect(await landing(world)).toBeLessThan(0);
+    enable(false);
+    handle?.setMaterial({ restitution: 1 });
+    expect(handle?.enabled).toBe(false);
+    handle?.update(flat(1.25));
+    expect(await landing(world)).toBeLessThan(0);
+    enable(true);
+    expect(await bounce(world)).toBeGreaterThan(2);
+    expect(update(flat(Number.NaN))).toBe("PHYSICS3D:INVALID_COLLIDER");
+    pool.release(id);
+    await world.advance(1);
+    pool.acquire();
+    enable(true);
+    handle?.setMaterial({ restitution: 0 });
+    expect(await landing(world)).toBeLessThan(0);
+    rebuild();
+    expect([handle?.enabled, await landing(world)]).toEqual([true, 1.5]);
+    // While the body is off, the next build refuses the heights: a good update repairs it.
+    body?.disable();
+    handle?.update(new Float32Array(3));
+    expect(codeOf(thrown(() => body?.enable()))).toBe("PHYSICS3D:INVALID_SHAPE");
+    handle?.update(flat(1.25));
+    rebuild();
+    expect([await landing(world), await holds(world, 4)]).toEqual([1.5, [true]]);
+    short();
+    handle?.remove();
+    handle?.update(flat(1.25));
+    expect([handle?.enabled, (await landing(world)) < 0]).toEqual([false, true]);
+    rebuild();
+    expect(await landing(world)).toBeLessThan(0);
+    let gone: HeightfieldColliderHandle3D | undefined;
+    world.engine.destroyEntity(await world.spawn(() => void (gone = field())));
+    expect(codeOf(thrown(() => gone?.update(flat(1))))).toBe("PHYSICS3D:STALE_ENTITY");
+  });
+
+  it("heightfield refused at build", async () => {
+    const bad: [shape: () => void, code: string][] = [
+      [
+        () => void useHeightfieldCollider({ heights: flat(0), rows: 1, cols: 4 }),
+        "PHYSICS3D:INVALID_SHAPE",
+      ],
+      [() => field().update(new Float32Array(3)), "PHYSICS3D:INVALID_SHAPE"],
+      [() => field().update(flat(Number.NaN)), "PHYSICS3D:INVALID_COLLIDER"],
+    ];
+    for (const [shape, code] of bad) {
+      for (const bodyFirst of [false, true]) {
+        const world = await openActorWorld();
+        let id: EntityId | undefined;
+        const outcome = await outcomeOf(
+          world.spawn(() => {
+            id = useEntityId("test");
+            if (bodyFirst) useStaticBody();
+            shape();
+            if (!bodyFirst) useStaticBody();
+          }),
+        );
+        const hasBody = id === undefined ? undefined : world.physics.hasBody(id);
+        expect([bodyFirst, outcome, hasBody]).toEqual([bodyFirst, code, false]);
+        await world.close();
+      }
     }
   });
 });
