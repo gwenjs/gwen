@@ -149,14 +149,14 @@ describe("build flags page", () => {
       {
         file: PAGE,
         heading: "## Flag table",
-        cost: "+559 gzip (a game that uses the form)",
+        cost: "+590 gzip (a game that uses the form)",
         measured:
           "The row `actorPlace3d` is measured on the `hello-3d` example with its one actor written with no prefab: the build with `features: { actorPlace3d: true }` minus the default build.",
       },
       {
         file: "docs/fr/advanced/build-flags.md",
         heading: "## Table des flags",
-        cost: "+559 gzip (un jeu qui utilise cette forme)",
+        cost: "+590 gzip (un jeu qui utilise cette forme)",
         measured:
           "La ligne `actorPlace3d` est mesurée sur l'exemple `hello-3d` avec son seul acteur écrit sans prefab : le build avec `features: { actorPlace3d: true }` moins le build par défaut.",
       },

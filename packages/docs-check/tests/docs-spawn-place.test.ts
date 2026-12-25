@@ -100,12 +100,12 @@ it("place: actors page says z is ignored on a 2D actor", () => {
   expect({
     en: missing(row(ACTORS.en, ACTOR_SECTION.en), [
       "`z` needs `set.at3d`",
-      "On a 2D actor it is ignored",
+      "Else it is ignored",
       "a dev build warns once",
     ]),
     fr: missing(row(ACTORS.fr, ACTOR_SECTION.fr), [
       "`z` demande `set.at3d`",
-      "Sur un acteur 2D, il est ignoré",
+      "Sinon il est ignoré",
       "un build de dev avertit une fois",
     ]),
   }).toEqual({ en: [], fr: [] });

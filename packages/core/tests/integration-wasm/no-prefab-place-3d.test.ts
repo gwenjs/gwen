@@ -353,9 +353,15 @@ describe("defineActor with no prefab, placed with three numbers", () => {
         lives.push(nodes(handle, id));
       };
       const tilted = { at: [1, 2, 3] as [number, number, number], rotation: Math.PI / 2, scale: 3 };
-      for (const place of [{ at: [7, 8] }, undefined, { rotation: 1 }, { scale: 4 }] as const) {
+      const later: Parameters<typeof next>[0][] = [
+        { at: [7, 8] },
+        undefined,
+        { rotation: 1 },
+        { scale: 4 },
+      ];
+      for (const place of later) {
         await next(tilted);
-        await next(place === undefined ? undefined : { ...place });
+        await next(place);
       }
       // A later life of the same kind keeps none either.
       await next({ at: [7, 8] });
