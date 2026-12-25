@@ -56,7 +56,7 @@ describe("physics2d build of bodies through the real WASM", () => {
     world.build([{ slot: taken, kind: 0 }]);
     const reasons: [string, (body: Body, first: number) => Body][] = [
       ["the body kind is outside 0, 1, and 2", (b) => ({ ...b, kind: 3 })],
-      ["the shape kind is outside 0, 1, and 2", (b) => ({ ...b, colliders: [{ kind: 3 }] })],
+      ["the shape kind is outside 0, 1, 2, 3, and 4", (b) => ({ ...b, colliders: [{ kind: 5 }] })],
       ["a value is not finite", (b) => ({ ...b, vx: Number.NaN })],
       ["a value must not be negative", (b) => ({ ...b, mass: -1 })],
       ["a value is larger than the accepted magnitude", (b) => ({ ...b, pose: [0, 2e7] })],

@@ -372,9 +372,9 @@ fn a_bad_record_builds_nothing() -> Outcome {
         ),
         (
             Reject::Value(Value::UnknownShapeKind),
-            "the shape kind is outside 0, 1, and 2",
+            "the shape kind is outside 0, 1, 2, 3, and 4",
             |w, _, _| {
-                w[BODY_WORDS + COLLIDER_KIND] = 3;
+                w[BODY_WORDS + COLLIDER_KIND] = 5;
             },
         ),
         (
@@ -918,7 +918,7 @@ fn a_bad_add_record_changes_nothing() -> Outcome {
     let add = |slot: u32| with(add_to(slot, 1), 1, 0.5, 0.0, &[]);
     let built = |slot: u32| with(posed(body(slot), 5.0, 5.0), 1, 0.5, 0.0, &[]);
     let mut spoiled = add(other);
-    spoiled[BODY_WORDS + COLLIDER_KIND] = 3;
+    spoiled[BODY_WORDS + COLLIDER_KIND] = 5;
     let refused = |index: u32, reason: Reject| Physics2DError::InvalidBodyRecord { index, reason };
     let repeated = refused(3, Reject::SlotRepeated);
     let cases = [
@@ -1047,5 +1047,629 @@ fn an_add_record_on_a_frozen_body_counts_at_the_wake() -> Outcome {
     assert_eq!(rig.build(&[words]), Ok(()));
     assert_eq!(rig.world()?.apply_impulse(slot, 6.0, 0.0), true);
     assert_eq!(rig.state(slot)?.map(|state| state[3]), Some(6.0));
+    Ok(())
+}
+
+/// A convex polygon over points, closed.
+const POLYGON: u32 = 3;
+/// A polyline over points, open.
+const POLYLINE: u32 = 4;
+
+type Points = Vec<(f32, f32)>;
+
+/// Writes `records`, then each set of points, and builds. The colliders of kind 3 and 4 take the
+/// sets in order.
+fn shaped(
+    rig: &mut Rig,
+    records: &[Vec<u32>],
+    sets: &[&[(f32, f32)]],
+) -> Result<(), Physics2DError> {
+    let mut words = records.concat();
+    let count = words.len();
+    let mut sets = sets.iter();
+    let mut at = 0;
+    for record in records {
+        for part in 0..record[BODY_COLLIDERS] as usize {
+            let start = at + BODY_WORDS + part * COLLIDER_WORDS;
+            if !matches!(words[start + COLLIDER_KIND], POLYGON | POLYLINE) {
+                continue;
+            }
+            let Some(set) = sets.next() else { continue };
+            words[start + COLLIDER_A] = words.len() as u32;
+            words[start + COLLIDER_B] = set.len() as u32;
+            words.extend(set.iter().flat_map(|&(x, y)| [x.to_bits(), y.to_bits()]));
+        }
+        at += record.len();
+    }
+    rig.link.reserve_body_buffer(words.len() as u32);
+    rig.link.body_buffer_mut().copy_from_slice(&words);
+    rig.call(count as u32)
+}
+
+/// A fixed body at the origin.
+fn still(slot: u32) -> Vec<u32> {
+    let mut words = posed(body(slot), 0.0, 0.0);
+    words[BODY_KIND] = 0;
+    words
+}
+
+/// Sets the flags of the last collider.
+fn flagged(mut words: Vec<u32>, flags: u32) -> Vec<u32> {
+    let at = words.len() - COLLIDER_WORDS + COLLIDER_FLAGS;
+    words[at] = flags;
+    words
+}
+
+/// The mass that answers an impulse.
+fn weigh(rig: &mut Rig, slot: u32) -> Result<f32, Box<dyn std::error::Error>> {
+    rig.step(1)?;
+    assert_eq!(rig.world()?.apply_impulse(slot, 6.0, 0.0), true);
+    Ok(6.0 / rig.state(slot)?.ok_or("no body")?[3])
+}
+
+fn near(got: &[f32], want: &[f32], slack: f32) -> bool {
+    got.iter().zip(want).all(|(g, w)| (g - w).abs() <= slack)
+}
+
+/// `[distance, normal x, normal y, point x, point y]` of a hit.
+fn hit(words: Option<[u32; 7]>) -> Result<[f32; 5], &'static str> {
+    let [_, _, hit @ ..] = words.ok_or("no hit")?;
+    Ok(hit.map(f32::from_bits))
+}
+
+#[test]
+fn ball_rolls_down_slope() -> Outcome {
+    // A wedge: its slope is y = |x| / 2, up to |x| = 10 on the `side` side.
+    for side in [1.0_f32, -1.0] {
+        let wedge = [(0.0, 0.0), (10.0 * side, 0.0), (10.0 * side, 5.0)];
+        let back: Points = wedge.iter().rev().copied().collect();
+        for points in [&wedge[..], &back[..]] {
+            let mut rig = Rig::new(-9.81)?;
+            let (ground, ball) = (rig.slot()?, rig.slot()?);
+            // The ball of radius 0.5 touches the slope at |x| = 6.
+            let out = 0.51 / 5.0_f32.sqrt();
+            let records = [
+                with(still(ground), POLYGON, 0.0, 0.0, &[]),
+                with(
+                    posed(body(ball), side * (6.0 - out), 3.0 + 2.0 * out),
+                    1,
+                    0.5,
+                    0.0,
+                    &[],
+                ),
+            ];
+            assert_eq!(shaped(&mut rig, &records, &[points]), Ok(()));
+            rig.step(60)?;
+            let [x, y, rotation, ..] = rig.state(ball)?.ok_or("no ball")?;
+            let gap = (2.0 * y - side * x) / 5.0_f32.sqrt();
+            assert_eq!(side * x < 5.0, true, "side {side}: x {x}");
+            assert_eq!(near(&[gap], &[0.5], 0.05), true, "side {side}: gap {gap}");
+            assert_eq!(
+                side * rotation > 1.0,
+                true,
+                "side {side}: rotation {rotation}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn polyline_holds_boxes() -> Outcome {
+    // 100 points of hills, every 0.5.
+    let line: Points = (0..100)
+        .map(|i| (i as f32 * 0.5, (i as f32 * 0.25).sin() * 0.5))
+        .collect();
+    let under = |x: f32| {
+        let at = ((x * 2.0) as usize).min(line.len() - 2);
+        let ((x0, y0), (x1, y1)) = (line[at], line[at + 1]);
+        y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    };
+    let mut rig = Rig::new(-9.81)?;
+    let ground = rig.slot()?;
+    let mut records = vec![with(still(ground), POLYLINE, 0.0, 0.0, &[])];
+    // Over a segment, over a joint, twice each; then a box that slides, without friction.
+    let starts = [5.25, 12.0, 18.25, 25.0, 30.25];
+    let mut boxes = Vec::new();
+    for x in starts {
+        let slot = rig.slot()?;
+        boxes.push(slot);
+        let words = posed(body(slot), x, under(x) + 0.6);
+        records.push(with(words, 0, 0.25, 0.25, &[]));
+    }
+    let slider = boxes[4];
+    set(&mut records[5], BODY_VX, 6.0);
+    let friction = BODY_WORDS + COLLIDER_FRICTION;
+    set(&mut records[5], friction, 0.0);
+    assert_eq!(shaped(&mut rig, &records, &[&line]), Ok(()));
+    for frame in 0..120 {
+        rig.step(1)?;
+        for &slot in &boxes {
+            let [x, y, ..] = rig.state(slot)?.ok_or("no box")?;
+            assert_eq!(y - under(x) > 0.2, true, "frame {frame}: box at {x}, {y}");
+        }
+    }
+    for (&slot, start) in boxes.iter().zip(starts) {
+        let [x, y, ..] = rig.state(slot)?.ok_or("no box")?;
+        assert_eq!(y - under(x) < 0.6, true, "box of {start} at {x}, {y}");
+        if slot == slider {
+            assert_eq!(x > start + 5.0, true, "slider at {x}");
+        } else {
+            assert_eq!((x - start).abs() < 0.5, true, "box of {start} at {x}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn bad_points_build_nothing() -> Outcome {
+    const MAX: f32 = MAX_WORLD_EXTENT;
+    type Refusal = Option<(&'static str, &'static str)>;
+    let few: Refusal = Some((
+        "TooFewPoints",
+        "a polygon needs 3 points or more, a polyline 2 different ones",
+    ));
+    let line: Refusal = Some((
+        "PointsOnOneLine",
+        "the points of a polygon must not all be on one line",
+    ));
+    let bent: Refusal = Some((
+        "NotConvex",
+        "a polygon must be convex and turn once: no dent, no crossing",
+    ));
+    let finite: Refusal = Some(("NonFinite", "a value is not finite"));
+    let large: Refusal = Some(("TooLarge", "a value is larger than the accepted magnitude"));
+    let square = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)];
+    // A point `dent` above the bottom edge of the square. The tolerance there is 1e-5.
+    let dented = |dent: f32| {
+        let mut points = square.clone();
+        points.insert(1, (5.0, dent));
+        points
+    };
+    let star: Points = vec![
+        (0.0, 10.0),
+        (-6.0, -8.0),
+        (9.5, 3.0),
+        (-9.5, 3.0),
+        (6.0, -8.0),
+    ];
+    let cases: Vec<(u32, Points, Refusal)> = vec![
+        (POLYGON, vec![], few),
+        (POLYGON, square[..2].to_vec(), few),
+        (POLYGON, square[..3].to_vec(), None),
+        (POLYLINE, vec![], few),
+        (POLYLINE, square[..1].to_vec(), few),
+        (POLYLINE, vec![(1.0, 1.0); 3], few),
+        (POLYLINE, square[..2].to_vec(), None),
+        (POLYGON, vec![(1.0, 1.0); 4], line),
+        (POLYGON, vec![(0.0, 0.0); 3], line),
+        (POLYGON, vec![(0.0, 0.0), (5.0, 0.0), (10.0, 0.0)], line),
+        (POLYGON, vec![(0.0, 0.0), (0.1, 0.3), (0.3, 0.9)], line),
+        (
+            POLYGON,
+            vec![(0.0, 0.0), (10.0, 0.0), (2.0, 2.0), (0.0, 10.0)],
+            bent,
+        ),
+        (
+            POLYGON,
+            vec![(0.0, 0.0), (10.0, 10.0), (10.0, 0.0), (0.0, 10.0)],
+            bent,
+        ),
+        (POLYGON, star, bent),
+        (POLYGON, square.repeat(2), bent),
+        (POLYGON, dented(3.0e-5), bent),
+        (POLYGON, dented(3.0e-6), None),
+        (POLYGON, dented(-3.0e-6), None),
+        (
+            POLYGON,
+            vec![(0.0, 0.0), (f32::NAN, 0.0), (0.0, 1.0)],
+            finite,
+        ),
+        (POLYLINE, vec![(0.0, 0.0), (0.0, f32::INFINITY)], finite),
+        (POLYGON, vec![(0.0, 0.0), (MAX, 0.0), (0.0, MAX)], None),
+        (
+            POLYGON,
+            vec![(0.0, 0.0), (MAX.next_up(), 0.0), (0.0, 1.0)],
+            large,
+        ),
+        (POLYLINE, vec![(0.0, 0.0), (0.0, -MAX.next_up())], large),
+    ];
+    for (case, (kind, points, want)) in cases.into_iter().enumerate() {
+        let mut rig = Rig::new(0.0)?;
+        let (first, second) = (rig.slot()?, rig.slot()?);
+        let records = [
+            with(posed(body(first), 50.0, 50.0), 1, 1.0, 0.0, &[]),
+            with(still(second), kind, 0.0, 0.0, &[]),
+        ];
+        let result = shaped(&mut rig, &records, &[&points]);
+        let Some((name, text)) = want else {
+            assert_eq!(result, Ok(()), "case {case}");
+            continue;
+        };
+        let Err(error @ Physics2DError::InvalidBodyRecord { index, reason }) = result else {
+            assert_eq!(
+                result.err().map(|error| error.to_string()),
+                Some(text.into()),
+                "case {case}"
+            );
+            continue;
+        };
+        assert_eq!(
+            (index, format!("{reason:?}")),
+            (1, format!("Value({name})")),
+            "case {case}"
+        );
+        assert_eq!(error.code(), "PHYSICS2D:INVALID_BODY_RECORD");
+        assert_eq!(error.to_string(), format!("body record 1: {text}"));
+        assert_eq!((rig.state(first)?, rig.state(second)?), (None, None));
+    }
+    Ok(())
+}
+
+#[test]
+fn good_points_keep_shape() -> Outcome {
+    // A slanted quad of area 7, away from the origin so that `f32` rounding bends its edges.
+    for (dx, dy) in [(0.0, 0.0), (500.3, 300.7)] {
+        let corners = [(0.0, 0.0), (3.0, 1.0), (2.0, 3.0), (-1.0, 2.0)];
+        let [a, b, c, d] = corners.map(|(x, y): (f32, f32)| (x + dx, y + dy));
+        let on = |t: f32| (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+        let many: Points = (0..50)
+            .map(|i| on(i as f32 / 50.0))
+            .chain([b, c, d])
+            .collect();
+        let shapes: [Points; 7] = [
+            vec![a, b, c, d],
+            vec![d, c, b, a],
+            vec![a, a, b, b, b, c, d, d],
+            vec![a, b, c, d, a],
+            vec![a, on(0.001), b, c, d],
+            vec![on(0.999), b, c, d, a],
+            many,
+        ];
+        for (case, points) in shapes.iter().enumerate() {
+            let mut rig = Rig::new(0.0)?;
+            let slot = rig.slot()?;
+            let records = [with(posed(body(slot), 0.0, 0.0), POLYGON, 0.0, 0.0, &[])];
+            assert_eq!(shaped(&mut rig, &records, &[points]), Ok(()), "case {case}");
+            let mass = weigh(&mut rig, slot)?;
+            assert_eq!(near(&[mass], &[7.0], 0.01), true, "case {case}: {mass}");
+        }
+    }
+
+    // A repeated point in a polyline makes no hole in it.
+    let mut rig = Rig::new(-9.81)?;
+    let (ground, loose) = (rig.slot()?, rig.slot()?);
+    let records = [
+        with(still(ground), POLYLINE, 0.0, 0.0, &[]),
+        with(posed(body(loose), 0.0, 1.0), 0, 0.25, 0.25, &[]),
+    ];
+    let points = [(-5.0, 0.0), (0.0, 0.0), (0.0, 0.0), (5.0, 0.0)];
+    assert_eq!(shaped(&mut rig, &records, &[&points]), Ok(()));
+    rig.step(90)?;
+    let [x, y, ..] = rig.state(loose)?.ok_or("no box")?;
+    assert_eq!(near(&[x, y], &[0.0, 0.25], 0.05), true, "box at {x}, {y}");
+
+    // A circle of 360 points keeps its corners: each ray meets it at its radius.
+    let circle: Points = (0..360)
+        .map(|i| {
+            let (sin, cos) = (i as f32).to_radians().sin_cos();
+            (10.0 * cos, 10.0 * sin)
+        })
+        .collect();
+    let mut rig = Rig::new(0.0)?;
+    let slot = rig.slot()?;
+    let records = [with(posed(body(slot), 0.0, 0.0), POLYGON, 0.0, 0.0, &[])];
+    assert_eq!(shaped(&mut rig, &records, &[&circle]), Ok(()));
+    let mass = weigh(&mut rig, slot)?;
+    assert_eq!(near(&[mass], &[314.14], 0.1), true, "mass {mass}");
+    let mut fresh = Rig::new(0.0)?;
+    let slot = fresh.slot()?;
+    assert_eq!(
+        shaped(
+            &mut fresh,
+            &[with(still(slot), POLYGON, 0.0, 0.0, &[])],
+            &[&circle]
+        ),
+        Ok(())
+    );
+    fresh.step(1)?;
+    for degrees in [0.5_f32, 33.5, 90.5, 181.5, 275.5] {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let world = fresh.world()?;
+        let [distance, nx, ny, ..] =
+            hit(world.cast_ray(20.0 * cos, 20.0 * sin, -cos, -sin, 30.0, ALL, ALL, true)?)?;
+        assert_eq!(
+            near(&[distance, nx, ny], &[10.0, cos, sin], 0.02),
+            true,
+            "{degrees}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn point_range_bounds() -> Outcome {
+    const WORDS: u32 = (BODY_WORDS + COLLIDER_WORDS) as u32;
+    // Point words of the start, point count, buffer length, verdict.
+    let taken = None;
+    let cut = Some(Reject::Cut);
+    let few = Some("Value(TooFewPoints)");
+    let cases = [
+        (WORDS, 3, WORDS + 6, taken),
+        (WORDS + 2, 3, WORDS + 8, taken),
+        (WORDS + 1, 3, WORDS + 6, cut),
+        (WORDS, 4, WORDS + 6, cut),
+        (WORDS - 1, 3, WORDS + 6, cut),
+        (0, 0, WORDS + 6, cut),
+        (WORDS + 7, 0, WORDS + 6, cut),
+        (WORDS, ALL, WORDS + 6, cut),
+        (WORDS, 1 << 31, WORDS + 6, cut),
+        (ALL, 3, WORDS + 6, cut),
+        (ALL, ALL, WORDS + 6, cut),
+    ];
+    let points: [f32; 6] = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0];
+    for kind in [POLYGON, POLYLINE] {
+        for (start, count, length, want) in cases {
+            let mut rig = Rig::new(0.0)?;
+            let slot = rig.slot()?;
+            let mut words = with(still(slot), kind, 0.0, 0.0, &[]);
+            words[BODY_WORDS + COLLIDER_A] = start;
+            words[BODY_WORDS + COLLIDER_B] = count;
+            words.resize(length as usize, 0);
+            let from = if count == 3 && start <= length - 6 {
+                start
+            } else {
+                WORDS
+            };
+            for (word, value) in words[from as usize..].iter_mut().zip(points) {
+                *word = value.to_bits();
+            }
+            rig.link.reserve_body_buffer(length);
+            rig.link.body_buffer_mut().copy_from_slice(&words);
+            let got = match rig.call(WORDS) {
+                Ok(()) => None,
+                Err(Physics2DError::InvalidBodyRecord { reason, .. }) => Some(reason),
+                Err(other) => return Err(other.into()),
+            };
+            assert_eq!(
+                got, want,
+                "kind {kind}: {count} points from {start} of {length}"
+            );
+            assert_eq!(rig.state(slot)?.is_some(), want.is_none());
+        }
+        // An empty range at the very end is inside the buffer: it is only too short.
+        let mut rig = Rig::new(0.0)?;
+        let slot = rig.slot()?;
+        let result = shaped(&mut rig, &[with(still(slot), kind, 0.0, 0.0, &[])], &[&[]]);
+        let reason = match result {
+            Err(Physics2DError::InvalidBodyRecord { reason, .. }) => Some(format!("{reason:?}")),
+            _ => None,
+        };
+        assert_eq!(reason.as_deref(), few);
+    }
+    Ok(())
+}
+
+#[test]
+fn point_collider_words() -> Outcome {
+    let slab = [(-2.0, -0.2), (2.0, -0.2), (2.0, 0.2), (-2.0, 0.2)];
+    let edge = [(-2.0, 0.0), (2.0, 0.0)];
+    // An add record puts both kinds on a body of one box of mass 1. The polygon of area 1.6 and
+    // density 3 weighs 4.8; the polyline weighs nothing.
+    let mut rig = Rig::new(0.0)?;
+    let slot = rig.slot()?;
+    rig.build(&[with(posed(body(slot), 0.0, 0.0), 0, 0.5, 0.5, &[])])?;
+    let values = [(COLLIDER_DENSITY, 3.0), (COLLIDER_OFFSET_Y, 5.0)];
+    let more = with(add_to(slot, 1), POLYGON, 0.0, 0.0, &values);
+    let more = with(more, POLYLINE, 0.0, 0.0, &[(COLLIDER_OFFSET_Y, -5.0)]);
+    assert_eq!(shaped(&mut rig, &[more], &[&slab, &edge]), Ok(()));
+    let mass = weigh(&mut rig, slot)?;
+    assert_eq!(near(&[mass], &[5.8], 0.001), true, "mass {mass}");
+    for (id, y) in [(1, 5.0), (2, -5.0)] {
+        let x = rig.state(slot)?.ok_or("no body")?[0];
+        let found = rig.world()?.query_radius(x + 1.5, y, 0.01, ALL, ALL);
+        assert_eq!(found, [slot], "offset {y}");
+        assert_eq!(rig.world()?.remove_collider(slot, id), Ok(()));
+    }
+
+    // A total mass stands for every collider.
+    let mut rig = Rig::new(0.0)?;
+    let slot = rig.slot()?;
+    let words = with(posed(body(slot), 0.0, 0.0), POLYGON, 0.0, 0.0, &values);
+    let mut words = with(words, POLYLINE, 0.0, 0.0, &[]);
+    set(&mut words, BODY_MASS, 5.0);
+    assert_eq!(shaped(&mut rig, &[words], &[&slab, &edge]), Ok(()));
+    let mass = weigh(&mut rig, slot)?;
+    assert_eq!(near(&[mass], &[5.0], 0.001), true, "mass {mass}");
+
+    // A ball from above and one from below meet a surface at its offset. `through` says which
+    // of the two keeps its speed: solid, sensor, one-way, and a filter without the ball's group.
+    let cases = [
+        (0, ALL, [false, false]),
+        (COLLIDER_FLAG_SENSOR, ALL, [true, true]),
+        (COLLIDER_FLAG_ONE_WAY, ALL, [false, true]),
+        (0, ALL & !1, [true, true]),
+    ];
+    for (kind, points) in [(POLYGON, &slab[..]), (POLYLINE, &edge[..])] {
+        for (flags, filter, through) in cases {
+            let mut rig = Rig::new(0.0)?;
+            let (ground, high, low) = (rig.slot()?, rig.slot()?, rig.slot()?);
+            let surface = with(still(ground), kind, 0.0, 0.0, &[(COLLIDER_OFFSET_X, 10.0)]);
+            let mut surface = flagged(surface, flags);
+            surface[BODY_WORDS + COLLIDER_FILTER] = filter;
+            let records = [
+                surface,
+                probe(high, (9.0, 1.5), (0.0, -3.0)),
+                probe(low, (11.0, -1.5), (0.0, 3.0)),
+            ];
+            assert_eq!(shaped(&mut rig, &records, &[points]), Ok(()));
+            rig.step(60)?;
+            let speed = |slot: u32| Ok::<_, Physics2DError>(rig.state(slot)?.map(|s| s[4]));
+            let kept = [speed(high)? == Some(-3.0), speed(low)? == Some(3.0)];
+            assert_eq!(kept, through, "kind {kind}, flags {flags}, filter {filter}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn random_points_no_panic() -> Outcome {
+    const CASES: u32 = if cfg!(miri) { 24 } else { 900 };
+    // Xorshift from a fixed seed.
+    let mut seed = 0x2545_f491_u32;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        seed
+    };
+    let mut taken = [0, 0];
+    for case in 0..CASES {
+        let kind = [POLYGON, POLYLINE][(case % 2) as usize];
+        let count = next() % 9;
+        let scale = [1.0e-30_f32, 1.0e-3, 1.0, 1.0e6][(next() % 4) as usize];
+        // Any bits, a coarse grid full of repeats and lines, or corners around a circle.
+        let points: Points = (0..count)
+            .map(|i| match case % 6 {
+                0 | 1 => (f32::from_bits(next()), f32::from_bits(next())),
+                2 | 3 => ((next() % 4) as f32 * scale, (next() % 4) as f32 * scale),
+                _ => {
+                    let turn = (i as f32 + (next() % 8) as f32 / 10.0) / count as f32;
+                    let (sin, cos) = (turn * std::f32::consts::TAU).sin_cos();
+                    ((cos + 0.5) * scale, sin * scale)
+                }
+            })
+            .collect();
+        let mut rig = Rig::new(0.0)?;
+        let slot = rig.slot()?;
+        let records = [with(still(slot), kind, 0.0, 0.0, &[])];
+        if shaped(&mut rig, &records, &[&points]).is_err() {
+            continue;
+        }
+        taken[(case % 2) as usize] += 1;
+        rig.step(1)?;
+        let largest = points
+            .iter()
+            .fold(0.0_f32, |m, &(x, y)| m.max(x.abs()).max(y.abs()));
+        let slack = 4.0e-6 * largest + 1.0e-4;
+        for &(x, y) in &points {
+            let found = rig.world()?.query_radius(x, y, slack, ALL, ALL);
+            assert_eq!(found, [slot], "case {case}: {x}, {y} of {points:?}");
+        }
+    }
+    assert_eq!(taken.map(|n| n > CASES / 12), [true, true], "{taken:?}");
+    Ok(())
+}
+
+#[test]
+fn casts_on_points() -> Outcome {
+    // A right triangle and an L, both far from their body. The centre of the triangle's box is on
+    // its long edge, and the origin of the body is past two of its edges.
+    let triangle = [(100.0, 50.0), (104.0, 50.0), (100.0, 53.0)];
+    let bend = [(100.0, 50.0), (104.0, 50.0), (104.0, 53.0)];
+    // From, direction, distance, normal, point; all in the frame of the body.
+    type Ray = ([f32; 2], [f32; 2], f32, [f32; 2], [f32; 2]);
+    let outside: [Ray; 3] = [
+        ([90.0, 51.0], [1.0, 0.0], 10.0, [-1.0, 0.0], [100.0, 51.0]),
+        ([102.0, 40.0], [0.0, 1.0], 10.0, [0.0, -1.0], [102.0, 50.0]),
+        ([105.0, 55.5], [-0.6, -0.8], 5.0, [0.6, 0.8], [102.0, 51.5]),
+    ];
+    let inside: Ray = ([101.0, 51.0], [-1.0, 0.0], 1.0, [-1.0, 0.0], [100.0, 51.0]);
+    let sides: [Ray; 4] = [
+        ([102.0, 40.0], [0.0, 1.0], 10.0, [0.0, -1.0], [102.0, 50.0]),
+        ([102.0, 60.0], [0.0, -1.0], 10.0, [0.0, 1.0], [102.0, 50.0]),
+        ([90.0, 51.0], [1.0, 0.0], 14.0, [-1.0, 0.0], [104.0, 51.0]),
+        ([110.0, 51.0], [-1.0, 0.0], 6.0, [1.0, 0.0], [104.0, 51.0]),
+    ];
+    // A ball of radius 0.5 cast on each: the same columns.
+    let onto_triangle: [Ray; 1] = [([90.0, 51.0], [1.0, 0.0], 9.5, [-1.0, 0.0], [100.0, 51.0])];
+    let onto_bend: [Ray; 2] = [
+        ([102.0, 45.0], [0.0, 1.0], 4.5, [0.0, -1.0], [102.0, 50.0]),
+        ([102.0, 55.0], [0.0, -1.0], 4.5, [0.0, 1.0], [102.0, 50.0]),
+    ];
+    for angle in [0.0_f32, 2.5] {
+        let (sin, cos) = angle.sin_cos();
+        let turn = |[x, y]: [f32; 2]| [x * cos - y * sin, x * sin + y * cos];
+        let scene = |kind: u32, points: &[(f32, f32)]| -> Result<Rig, Box<dyn std::error::Error>> {
+            let mut rig = Rig::new(0.0)?;
+            let slot = rig.slot()?;
+            let mut words = with(posed(body(slot), 0.0, 0.0), kind, 0.0, 0.0, &[]);
+            words[BODY_KIND] = 2;
+            assert_eq!(shaped(&mut rig, &[words], &[points]), Ok(()));
+            assert_eq!(
+                rig.world()?.set_kinematic_position(slot, 0.0, 0.0, angle),
+                true
+            );
+            rig.step(2)?;
+            Ok(rig)
+        };
+        let check = |got: [f32; 5], (from, _, distance, normal, point): Ray| {
+            let ([nx, ny], [px, py]) = (turn(normal), turn(point));
+            let want = [distance, nx, ny, px, py];
+            assert_eq!(
+                near(&got, &want, 0.002),
+                true,
+                "{angle} from {from:?}: {got:?}"
+            );
+        };
+        let ray = |rig: &mut Rig,
+                   (from, to, ..): Ray,
+                   solid: bool|
+         -> Result<[f32; 5], Box<dyn std::error::Error>> {
+            let ([x, y], [dx, dy]) = (turn(from), turn(to));
+            let world = rig.world()?;
+            Ok(hit(world.cast_ray(x, y, dx, dy, 100.0, ALL, ALL, solid)?)?)
+        };
+        let ball =
+            |rig: &mut Rig, (from, to, ..): Ray| -> Result<[f32; 5], Box<dyn std::error::Error>> {
+                let ([x, y], [dx, dy]) = (turn(from), turn(to));
+                let world = rig.world()?;
+                Ok(hit(world.cast_shape(
+                    1, 0.5, 0.0, x, y, 0.0, dx, dy, 100.0, ALL, ALL,
+                )?)?)
+            };
+        let mut solid_shape = scene(POLYGON, &triangle)?;
+        for case in outside {
+            for solid in [true, false] {
+                check(ray(&mut solid_shape, case, solid)?, case);
+            }
+        }
+        check(ray(&mut solid_shape, inside, false)?, inside);
+        let [x, y] = turn(inside.0);
+        let [distance, nx, ny, px, py] = ray(&mut solid_shape, inside, true)?;
+        assert_eq!([distance, nx, ny, px, py], [0.0, 0.0, 0.0, x, y]);
+        for case in onto_triangle {
+            check(ball(&mut solid_shape, case)?, case);
+        }
+        let mut open_shape = scene(POLYLINE, &bend)?;
+        for case in sides {
+            for solid in [true, false] {
+                check(ray(&mut open_shape, case, solid)?, case);
+            }
+        }
+        for case in onto_bend {
+            check(ball(&mut open_shape, case)?, case);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn record_names_kinds() -> Outcome {
+    let mut rig = Rig::new(0.0)?;
+    let slot = rig.slot()?;
+    for kind in [5, ALL] {
+        let result = rig.build(&[with(posed(body(slot), 0.0, 0.0), kind, 1.0, 1.0, &[])]);
+        assert_eq!(
+            result.err().map(|error| error.to_string()),
+            Some("body record 0: the shape kind is outside 0, 1, 2, 3, and 4".into())
+        );
+    }
+    rig.build(&[with(posed(body(slot), 0.0, 0.0), 0, 1.0, 1.0, &[])])?;
+    let result = rig.world()?.set_collider_shape(slot, 0, POLYGON, 1.0, 1.0);
+    assert_eq!(
+        result.err().map(|error| error.to_string()),
+        Some("collider refused: the shape kind is outside 0, 1, and 2".into())
+    );
     Ok(())
 }
