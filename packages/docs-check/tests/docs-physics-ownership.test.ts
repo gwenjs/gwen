@@ -371,3 +371,22 @@ describe("physics2d pose, ownership and teleport docs", () => {
     ]);
   });
 });
+
+describe("2D static body docs", () => {
+  it.each(API_PAGES)("%s lists layer and mask only for the static body options", (file) => {
+    const text = section(read(file), '### StaticBodyOptions<"2d">');
+    expect([...text.matchAll(/`(\w+)\?`/g)].map((match) => match[1])).toEqual(["layer", "mask"]);
+    expect(text).toContain("`sensor: true`");
+  });
+
+  it.each(["docs/advanced/actor-pool.md", "docs/fr/advanced/actor-pool.md"])(
+    "%s names the static body among the 2D bodies a release leaves frozen",
+    (file) => {
+      const sentences = read(file).replace(/\n/g, " ").split(". ");
+      const frozen = sentences.filter((line) => /stays? frozen|reste(?:nt)? gelé/.test(line));
+      expect(frozen).toHaveLength(1);
+      expect(frozen[0]).toContain("`useKinematicBody`");
+      expect(frozen[0]).toContain("`useStaticBody`");
+    },
+  );
+});
