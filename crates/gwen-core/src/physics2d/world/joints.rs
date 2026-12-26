@@ -1,12 +1,10 @@
-//! Joints between two bodies. Rapier keeps them and drops them with either body: nothing here
-//! holds a joint. The id of a joint is in its `user_data`.
-
 use super::queries::{reject_query_coordinate, unit_direction};
 use super::*;
 
 /// The damping of a velocity motor, per second: under a load of acceleration `a`, it stays
 /// `a / gain` short of its speed (a 0.1 m/s lift: 0.090 at 1e3). `max_force` bounds the push.
 const VELOCITY_GAIN: f32 = 1.0e6;
+const USER_OFF: u128 = 1 << 32; // In `user_data`, over the id: the game disabled the joint.
 
 impl PhysicsWorld {
     /// Adds joint `id`. `words` are the two anchors, then the numbers of `kind`.
@@ -31,12 +29,12 @@ impl PhysicsWorld {
         }
         let mut data = joint_data(kind, words)?;
         data.user_data = u128::from(id);
-        data.enabled = self.enabled_between(a, b);
+        data.enabled = state_of(&self.rigid_body_set, data.user_data, [a, b]);
         self.impulse_joint_set.insert(a, b, data, true);
         Ok(())
     }
 
-    /// Changes joint `id`. `false` when it is gone. Wakes its bodies when something changed.
+    /// Changes joint `id`; the next step turns it on or off. `false` when it is gone.
     pub(crate) fn change_joint(
         &mut self,
         id: u32,
@@ -47,21 +45,17 @@ impl PhysicsWorld {
             return Err(refused("change", change as f32));
         }
         let found = self.impulse_joint_set.iter().find_map(|(handle, joint)| {
-            let same = joint.data.user_data == u128::from(id);
-            same.then(|| (handle, joint.data, joint.body1(), joint.body2()))
+            let same = joint.data.user_data & !USER_OFF == u128::from(id);
+            same.then_some((handle, joint.data))
         });
-        let Some((handle, before, a, b)) = found else {
+        let Some((handle, before)) = found else {
             return Ok(false);
         };
         let mut data = before;
         match change {
             0 => return Ok(self.impulse_joint_set.remove(handle, true).is_some()),
-            // Not `is_enabled`: a joint of a frozen body is off, and still takes a disable.
-            1 if data.enabled == JointEnabled::Disabled => {
-                data.enabled = self.enabled_between(a, b);
-            }
-            1 => {}
-            2 => data.set_enabled(false),
+            1 => data.user_data &= !USER_OFF,
+            2 => data.user_data |= USER_OFF,
             _ => drive(&mut data, change == 3, words)?,
         }
         if let Some(joint) = self.impulse_joint_set.get_mut(handle, data != before) {
@@ -70,9 +64,21 @@ impl PhysicsWorld {
         Ok(true)
     }
 
-    /// Rapier puts a slow body to sleep, motor or not: wakes, before a step, the bodies of each
-    /// motor that pushes them somewhere.
-    pub(crate) fn wake_driven(&mut self) {
+    /// Before a step: Rapier would turn a joint on when one body thaws, the other still frozen,
+    /// and would let a slow driven body sleep.
+    pub(crate) fn prepare_joints(&mut self) {
+        loop {
+            let bodies = &self.rigid_body_set;
+            let stale = self.impulse_joint_set.iter().find_map(|(handle, joint)| {
+                let ends = [joint.body1(), joint.body2()];
+                let state = state_of(bodies, joint.data.user_data, ends);
+                (state != joint.data.enabled).then_some((handle, state))
+            });
+            let Some((handle, state)) = stale else { break };
+            if let Some(joint) = self.impulse_joint_set.get_mut(handle, true) {
+                joint.data.enabled = state;
+            }
+        }
         for (_, joint) in self.impulse_joint_set.iter() {
             let data = &joint.data;
             let motor = motor_axis(data).and_then(|axis| data.motor(axis));
@@ -87,16 +93,15 @@ impl PhysicsWorld {
             }
         }
     }
+}
 
-    /// The state of a joint that is on: Rapier turns it on again when a frozen body thaws.
-    fn enabled_between(&self, a: RigidBodyHandle, b: RigidBodyHandle) -> JointEnabled {
-        let bodies = &self.rigid_body_set;
-        let off = |handle| bodies.get(handle).is_some_and(|body| !body.is_enabled());
-        if off(a) || off(b) {
-            JointEnabled::DisabledByAttachedBody
-        } else {
-            JointEnabled::Enabled
-        }
+/// Off while the game disabled it, or a body of it is frozen.
+fn state_of(bodies: &RigidBodySet, user_data: u128, ends: [RigidBodyHandle; 2]) -> JointEnabled {
+    let off = |handle| bodies.get(handle).is_some_and(|body| !body.is_enabled());
+    if user_data & USER_OFF != 0 || ends.into_iter().any(off) {
+        JointEnabled::Disabled
+    } else {
+        JointEnabled::Enabled
     }
 }
 
@@ -104,7 +109,6 @@ fn refused(field: &'static str, value: f32) -> Physics2DError {
     Physics2DError::InvalidQuery { field, value }
 }
 
-/// A length, a stiffness, a damping or a force: a query number that is not negative.
 fn reject_size(field: &'static str, value: f32) -> Result<(), Physics2DError> {
     reject_query_coordinate(field, value)?;
     let size = (value >= 0.0).then_some(());
@@ -113,9 +117,11 @@ fn reject_size(field: &'static str, value: f32) -> Result<(), Physics2DError> {
 
 /// Limits are query numbers, but for the infinite side that means no limit.
 fn reject_limits(min: f32, max: f32) -> Result<(), Physics2DError> {
-    let sides = [("min", min, -f32::INFINITY), ("max", max, f32::INFINITY)];
-    for (field, value, _) in sides.into_iter().filter(|(_, value, open)| value != open) {
-        reject_query_coordinate(field, value)?;
+    if min != -f32::INFINITY {
+        reject_query_coordinate("min", min)?;
+    }
+    if max != f32::INFINITY {
+        reject_query_coordinate("max", max)?;
     }
     if min > max {
         return Err(refused("max", max));
@@ -132,7 +138,6 @@ fn max_force_of(stiffness: f32, damping: f32) -> f32 {
     }
 }
 
-/// The joint of `kind`, its numbers checked in the order of `words`.
 fn joint_data(kind: u32, words: [f32; 8]) -> Result<GenericJoint, Physics2DError> {
     let [ax, ay, bx, by, first, second, third, fourth] = words;
     for (field, value) in [("ax", ax), ("ay", ay), ("bx", bx), ("by", by)] {
@@ -173,8 +178,7 @@ fn joint_data(kind: u32, words: [f32; 8]) -> Result<GenericJoint, Physics2DError
     Ok(data)
 }
 
-/// The axis a motor drives. Only a revolute and a prismatic have one: a spring is a motor for
-/// Rapier, and keeps its numbers.
+/// Only a revolute and a prismatic have a motor: a spring is one for Rapier, and keeps its own.
 fn motor_axis(data: &GenericJoint) -> Option<JointAxis> {
     match data.locked_axes {
         JointAxesMask::LOCKED_REVOLUTE_AXES => Some(JointAxis::AngX),
@@ -183,8 +187,7 @@ fn motor_axis(data: &GenericJoint) -> Option<JointAxis> {
     }
 }
 
-/// Sets the motor to a speed (`velocity`, `max_force`), or to a position (`target`, `stiffness`,
-/// `damping`). The numbers are checked for a joint of any kind.
+/// A motor speed, or a motor position. The numbers are checked for a joint of any kind.
 fn drive(data: &mut GenericJoint, speed: bool, words: [f32; 3]) -> Result<(), Physics2DError> {
     let axis = motor_axis(data);
     let [mut target, second, third] = words;

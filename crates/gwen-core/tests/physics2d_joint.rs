@@ -29,10 +29,7 @@ fn pendulum_holds() -> Fallible {
             off = off.max((x.hypot(y) - 1.0).abs());
         }
         let back = scene.pose(1)?[0];
-        check(
-            left < -0.9 && low < -0.9 && back > 0.0,
-            (up, left, low, back),
-        );
+        check(left < -0.9 && low < -0.9 && back > 0.0, up);
         // Measured: 0.00015 m at most.
         close(off, 0.0, 0.001, ("radius", up));
     }
@@ -215,10 +212,7 @@ fn velocity_respects_max_force() -> Fallible {
             let id = scene.add(kind, (0, 1), CENTRES, numbers)?;
             check(!driven || scene.change(id, VELOCITY, &[5.0, 100.0])?, kind);
             scene.step(10)?;
-            check(
-                !driven || scene.change(id, POSITION, &[5.0, 100.0, 10.0])?,
-                kind,
-            );
+            check(!driven || scene.change(id, POSITION, &[5.0; 3])?, kind);
             scene.step(30)?;
             ends.push(scene.pose(1)?);
         }
@@ -300,8 +294,7 @@ fn freeze(scene: &mut Scene, (slot, generation): (u32, u32), on: bool) -> Fallib
     Ok(())
 }
 
-/// A body of `kind` at `x` and a dynamic one 1 m on, on entities with a component row: only
-/// those freeze.
+/// A body of `kind` at `x` and a dynamic one 1 m on, on entities that can freeze.
 fn entities(scene: &mut Scene, kind: u8, x: f32) -> Result<[(u32, u32); 2], Physics2DError> {
     let core = Physics2DError::Core;
     let type_id = scene.engine.register_component(&[0]).map_err(core)?;
@@ -376,12 +369,7 @@ fn changes_wake_and_freeze() -> Fallible {
     check(scene.change(id, ENABLE, &[])?, "enable");
     scene.step(5)?;
     freeze(&mut scene, b, false)?;
-    close(
-        height(&mut scene)?,
-        0.0,
-        0.05,
-        "disabled and enabled while frozen",
-    );
+    close(height(&mut scene)?, 0.0, 0.05, "toggled");
 
     // Both frozen, one thaws: the joint stays off until the other does, away from the origin.
     let mut scene = Scene::new(0.0, 1.0)?;
@@ -398,10 +386,7 @@ fn changes_wake_and_freeze() -> Fallible {
     scene.engine.physics_apply_impulse(b.0, 0.0, 5.0)?;
     scene.step(60)?;
     let ([_, low, _], [_, high, _]) = (scene.pose(a.0)?, scene.pose(b.0)?);
-    check(
-        low > 0.5 && high - low < 1.1,
-        ("a follows b again", low, high),
-    );
+    check(low > 0.5 && high - low < 1.1, (low, high));
     Ok(())
 }
 
