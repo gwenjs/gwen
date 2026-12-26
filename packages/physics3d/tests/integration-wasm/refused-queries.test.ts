@@ -83,17 +83,24 @@ afterEach(async () => {
 
 async function openWorld(gravity: Vec3 = ZERO): Promise<World> {
   const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
-  opened.push(handle);
-  await handle.engine.use(Physics3DPlugin({ gravity, maxEntities: 32 }));
-  // The first `advance` starts the engine: do it now, so each later `advance(1)` is one step.
-  await handle.advance(1, DT);
-  const reports: Report[] = [];
-  handle.engine.errors.on(({ level, code, message, source, error }) => {
-    if (level === "error" || level === "fatal") {
-      reports.push({ level, code, message, source, error });
-    }
-  });
-  return { handle, physics: handle.engine.inject("physics3d"), reports };
+  let installed = false;
+  try {
+    await handle.engine.use(Physics3DPlugin({ gravity, maxEntities: 32 }));
+    // The first `advance` starts the engine: do it now, so each later `advance(1)` is one step.
+    await handle.advance(1, DT);
+    const reports: Report[] = [];
+    handle.engine.errors.on(({ level, code, message, source, error }) => {
+      if (level === "error" || level === "fatal") {
+        reports.push({ level, code, message, source, error });
+      }
+    });
+    const physics = handle.engine.inject("physics3d");
+    opened.push(handle);
+    installed = true;
+    return { handle, physics, reports };
+  } finally {
+    if (!installed) await handle.dispose();
+  }
 }
 
 function addBox(world: World, at: Vec3): EntityId {
