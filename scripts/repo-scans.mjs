@@ -66,7 +66,6 @@ export const SCANS = [
   ["packages/physics3d/tests/docs-path-waypoint.test.ts", "docs/api/physics3d.md", "docs/fr/api/physics3d.md"],
   ["packages/physics3d/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/physics3d/tests/fake-table-alignment.test.ts", "architecture/baseline.json"],
-  ["packages/physics3d/tests/layer-inline-output.test.ts", "packages/physics2d/tests/**"],
   ["packages/physics3d/tests/real-path.test.ts", "architecture/baseline.json"],
   ["packages/plugin-conformance/tests/composable-surface.test.ts", "docs/kit/custom-plugin.md", "docs/fr/kit/custom-plugin.md"],
   ["packages/plugin-conformance/tests/docs-conformance.test.ts", "docs/kit/plugin-conformance.md", "docs/fr/kit/plugin-conformance.md", "CONTRIBUTING.md", "packages/*/package.json"],
