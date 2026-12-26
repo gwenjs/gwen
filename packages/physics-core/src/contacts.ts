@@ -35,33 +35,43 @@ function createContacts() {
     normalZ: 0,
   };
   let contact: Contact3D = fields;
-  // Dev only: the fields are read through getters, closed outside a callback.
+  // Dev only: the fields are read through getters, closed outside a callback. `onAnyContact` has
+  // its own object, so a kept one names the composable that gave it.
+  let anyContact: Contact3D = fields;
   let open = false;
   if (__GWEN_DEV__) {
-    const read = (): ContactFields => {
-      if (open) return fields;
-      throw new GwenError(ContactCodes.CONTACT_EXPIRED, "A contact was read after its callback.", {
-        composable: "onAnyContact",
-        hint: __GWEN_DEV__ ? "Copy the fields you keep inside the callback." : undefined,
-      });
+    const closed = (composable: "onContact" | "onAnyContact"): Contact3D => {
+      const read = (): ContactFields => {
+        if (open) return fields;
+        throw new GwenError(
+          ContactCodes.CONTACT_EXPIRED,
+          "A contact was read after its callback.",
+          {
+            composable,
+            hint: __GWEN_DEV__ ? "Copy the fields you keep inside the callback." : undefined,
+          },
+        );
+      };
+      return {
+        get self() {
+          return read().self;
+        },
+        get otherCollider() {
+          return read().otherCollider;
+        },
+        get normalX() {
+          return read().normalX;
+        },
+        get normalY() {
+          return read().normalY;
+        },
+        get normalZ() {
+          return read().normalZ;
+        },
+      };
     };
-    contact = {
-      get self() {
-        return read().self;
-      },
-      get otherCollider() {
-        return read().otherCollider;
-      },
-      get normalX() {
-        return read().normalX;
-      },
-      get normalY() {
-        return read().normalY;
-      },
-      get normalZ() {
-        return read().normalZ;
-      },
-    };
+    contact = closed("onContact");
+    anyContact = closed("onAnyContact");
   }
 
   /** The other side of the pair: the colliders change places and the normal turns. No `-0`. */
@@ -123,7 +133,8 @@ function createContacts() {
             start(ofB, a);
             turn();
           }
-          for (const listener of any) if (!listener.off) listener.call(a, b, contact);
+          for (const listener of any)
+            if (!listener.off) listener.call(a, b, __GWEN_DEV__ ? anyContact : contact);
         } finally {
           if (__GWEN_DEV__) open = false;
         }
@@ -174,8 +185,8 @@ function ofActor<F>(rows: Rows<F>, entityId: EntityId, call: F): void {
 
 /**
  * Calls `cb` for each solid collider pair of this actor that starts, with the other entity.
- * `contact` is the one of {@link onAnyContact}, seen from this actor: `self` is its collider and
- * the normal points toward it. A sensor pair calls `onEnter`, never `cb`. A released actor hears
+ * `contact` has the fields of {@link onAnyContact}, seen from this actor: `self` is its collider
+ * and the normal points toward it. A sensor pair calls `onEnter`, never `cb`. A released actor hears
  * nothing until its next life.
  *
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` outside an actor factory: a system or a

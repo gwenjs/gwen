@@ -11,7 +11,7 @@ import { createRealEngine } from "@gwenjs/core/testing";
 import { onAnyContact } from "@gwenjs/physics-core";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import { onContact } from "../../src/composables/on-contact.js";
+import { onContact } from "../../src/index.js";
 import { tilemapChunkIdFromKey, tilemapPseudoEntityFromChunkId } from "../../src/utils";
 import type { CollisionContact, Physics2DAPI } from "../../src/types/index";
 

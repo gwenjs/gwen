@@ -12,7 +12,6 @@ import type { PhysicsAdapter } from "./adapter.js";
 import { createDroppedPairs } from "./dropped-pairs.js";
 import { readCollisionEvents } from "./events.js";
 import type { InternalCollisionEvent } from "./events.js";
-import { clearEngineContacts, createContactRegistry } from "./registries.js";
 import { touchTables, type PhysicsSensorTracker, type PooledEvent } from "./touches.js";
 import type { CollisionContact, Dim, SensorState } from "./types.js";
 
@@ -32,14 +31,12 @@ import type { CollisionContact, Dim, SensorState } from "./types.js";
  * When the resolved contact list is empty, the plugin calls neither
  * `physics:collision`, nor `onContacts`, nor `onContactsLazy`, nor a contact callback. Sensor
  * transitions of that frame still run. Otherwise the order continues with `physics:collision`,
- * the entries of the contact registry, `onContacts`, `onContactsLazy`, then pair by pair
- * `onContact` and `onAnyContact`, or `onContactEnd` for a pair that ends, then the
- * `onEnter` / `onExit` of actor colliders.
- * The list is built only for a listener of `physics:collision`, an entry of the registry,
- * `onContacts` or a call of the `onContactsLazy` reader, once per frame. The plugin asks with
- * `callHookWith` if the hook has a listener: a `beforeEach` / `afterEach` spy sees that call,
- * with an empty frozen list. With a listener the spy then sees the `callHook` call too, with
- * the contacts.
+ * `onContacts`, `onContactsLazy`, then pair by pair `onContact` and `onAnyContact`, or
+ * `onContactEnd` for a pair that ends, then the `onEnter` / `onExit` of actor colliders.
+ * The list is built only for a listener of `physics:collision`, `onContacts` or a call of the
+ * `onContactsLazy` reader, once per frame. The plugin asks with `callHookWith` if the hook has
+ * a listener: a `beforeEach` / `afterEach` spy sees that call, with an empty frozen list. With
+ * a listener the spy then sees the `callHook` call too, with the contacts.
  * A rejected `physics:collision` or `physics:sensor:changed` handler is reported.
  * A `started` that names a dormant entity is dropped, never queued, and so is the `stopped` of that
  * pair: the pair is detected again after the wake if it still touches. A `stopped` of a pair that
@@ -47,14 +44,12 @@ import type { CollisionContact, Dim, SensorState } from "./types.js";
  * dropped the same way, when the adapter has `steppedEntity`.
  * A removed collider resolves to the owner it had. Two destroyed entities get no end.
  * `setup` starts the engine from no sensor count.
- * `entity:destroy` forgets that entity's sensor counts, drops contact callbacks bound to that
- * owner, and does not fire an exit. Its dropped pairs are forgotten after the dispatch of the
- * next step, which ends its colliders.
- * `teardown` clears that engine's contact callbacks, then calls `dispose`.
+ * `entity:destroy` forgets that entity's sensor counts and does not fire an exit. Its dropped
+ * pairs are forgotten after the dispatch of the next step, which ends its colliders.
+ * `teardown` calls `dispose`.
  * One plugin object installed on two engines keeps one adapter per engine.
  * Stopping one engine disposes only that engine's adapter.
- * A second call, or a call with no current engine, does not clear callbacks registered
- * after the first, and does not call `dispose` again.
+ * A second call, or a call with no current engine, does not call `dispose` again.
  * A throw from `makeAdapter` is the error `engine.use` rejects with.
  *
  * @typeParam D - Physics dimension.
@@ -95,16 +90,11 @@ export function createPhysicsPlugin<
 
   return definePlugin({ provides: [serviceKey], options }, (config) => {
     const adapters = new WeakMap<GwenEngine, PhysicsAdapter<D, Api>>();
-    const releases = new WeakMap<GwenEngine, () => void>();
     return {
       name,
       setup(engine: GwenEngine) {
         const slot = tryUseEngine();
         const host = slot === undefined ? engine : asFullEngine(slot);
-        const release = (): void => {
-          clearEngineContacts(host);
-        };
-        releases.set(host, release);
         const touches = touchTables().get(engine);
         // A plugin used again starts from no count.
         touches.counts.clear();
@@ -157,7 +147,6 @@ export function createPhysicsPlugin<
         engine.hooks.hook("entity:destroy", (entityId) => {
           touches.counts.delete(entityId);
           destroyed.add(entityId);
-          createContactRegistry().peek(engine)?.removeEntity(entityId);
           created.onEntityDestroy(entityId);
         });
         engine.hooks.hook("engine:before-update", (dt) => {
@@ -227,11 +216,6 @@ export function createPhysicsPlugin<
             "physics:collision",
             engine.hooks.callHookWith(callCollision, "physics:collision", [none]),
           );
-          // Asked after the hook: it may have added the first entry.
-          const listening = createContactRegistry().peek(engine);
-          if (listening?.entries.length) {
-            for (const contact of read()) listening.emit(contact);
-          }
           created.onContacts?.(read());
           created.onContactsLazy?.(read);
           touches.flush(records, count);
@@ -294,11 +278,8 @@ export function createPhysicsPlugin<
         const slot = tryUseEngine();
         if (slot === undefined) return;
         const host = asFullEngine(slot);
-        const release = releases.get(host);
         const current = adapters.get(host);
-        releases.delete(host);
         adapters.delete(host);
-        release?.();
         current?.dispose();
       },
     };
