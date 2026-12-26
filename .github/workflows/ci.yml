@@ -1196,6 +1196,8 @@ jobs:
             feature: physics3d
           - leg: 3d-joint-hostile
             feature: physics3d
+          - leg: 3d-joint
+            feature: physics3d
           - leg: build-tools
             feature: build-tools
     env:

@@ -188,6 +188,10 @@ test("left out tests run in no leg and have a reason and time", async () => {
     "limits_stop full_turn_is_free velocity_respects_max_force position_reaches_and_stays no_accepted_number_panics"
       .split(" ")
       .map((name) => `physics2d_joint::${name}`);
+  const motors =
+    "slider_velocity_follows_its_axis slider_reaches_its_target motor_respects_its_maximum speed_zero_holds_a_slider only_a_pushing_motor_wakes hinge_position_ends_as_before other_kinds_answer_as_before"
+      .split(" ")
+      .map((name) => `physics3d_joint::${name}`);
   // The results tests are named one by one in "each left out results test has its own time".
   assert.deepEqual(
     LEFT_OUT.filter(({ file }) => !file.endsWith("_results"))
@@ -199,6 +203,7 @@ test("left out tests run in no leg and have a reason and time", async () => {
       ...character,
       ...platform,
       ...joint,
+      ...motors,
     ].sort(),
   );
   for (const entry of LEFT_OUT) {
@@ -466,6 +471,7 @@ const RESULTS = [
   {
     file: "physics3d_collider_results",
     legs: 3,
+    tests: 27,
     seconds: 2540,
     long: {
       a_missing_body_is_reported_before_a_registered_id: 277,
@@ -486,6 +492,7 @@ const RESULTS = [
   {
     file: "physics3d_cc_joint_results",
     legs: 2,
+    tests: 28,
     seconds: 1070,
     long: {
       add_character_controller_on_a_missing_body_returns_body_not_found: 276,
@@ -499,14 +506,14 @@ const RESULTS = [
 test("the results files run in three and two legs", async () => {
   const lists = await load();
   const legs = legNames(lists);
-  for (const { file, legs: count, seconds, long } of RESULTS) {
+  for (const { file, legs: count, tests, seconds, long } of RESULTS) {
     const holders = legs.filter((leg) => leg.files.some((entry) => entry.file === file));
     assert.equal(holders.length, count, `${file}: legs`);
     const entries = holders.map((leg) => leg.files.find((entry) => entry.file === file));
     assert.equal(entries.filter((entry) => !entry.tests).length, 1, `${file}: one takes the rest`);
     const run = holders.flatMap((leg) => leg.names.filter((name) => name.startsWith(`${file}::`)));
-    assert.equal(run.length, 27, `${file}: tests run`);
-    assert.equal(new Set(run).size, 27, `${file}: a test runs twice`);
+    assert.equal(run.length, tests, `${file}: tests run`);
+    assert.equal(new Set(run).size, tests, `${file}: a test runs twice`);
     for (const name of Object.keys(long)) assert.ok(run.includes(`${file}::${name}`), name);
     const named = entries.flatMap((entry) =>
       entry.tests ? [entry.tests.reduce((sum, name) => sum + (long[name] ?? 0), 0)] : [],

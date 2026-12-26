@@ -37,18 +37,26 @@ export interface UseJointHandle {
   /** The numeric joint identifier. Pass to raw `Physics3DAPI` methods if needed. */
   readonly id: JointHandle3D;
   /**
-   * Sets a motor target velocity on a revolute or prismatic joint.
+   * Sets a motor target velocity. A motor is for `revolute` and `prismatic` joints.
    *
-   * @param velocity - Desired angular (rad/s) or linear (m/s) velocity.
-   * @param maxForce - Maximum torque or force the motor may apply.
+   * A speed of 0 holds only a slider whose axis goes through the centre of its load.
+   * A motor that pushes keeps its bodies awake.
+   *
+   * @param velocity - Target speed: rad/s (revolute) or m/s (prismatic).
+   * @param maxForce - Maximum torque or force, in N·m (revolute) or N (prismatic). It is
+   *   a real maximum: it must beat the weight of the load. A negative value counts as 0.
    */
   setMotorVelocity(velocity: number, maxForce: number): void;
   /**
-   * Sets a motor target position on a revolute or prismatic joint.
+   * Sets a motor target position. A motor is for `revolute` and `prismatic` joints.
    *
-   * @param target   - Target angle (radians) or translation (metres).
-   * @param stiffness - Spring stiffness driving toward the target.
-   * @param damping   - Damping coefficient opposing motion.
+   * A stiffness and a damping of 0 and 0 brake a hinge and do not push a slider.
+   * A motor that pushes keeps its bodies awake.
+   *
+   * @param target    - Target in radians (revolute) or metres (prismatic). A hinge takes
+   *   a target from -PI to PI.
+   * @param stiffness - Pull toward the target (1/s²). It does not depend on the mass.
+   * @param damping   - Brake on the speed (1/s). It does not depend on the mass.
    */
   setMotorPosition(target: number, stiffness: number, damping: number): void;
   /**
