@@ -26,7 +26,7 @@
  *   trigger: 0b1000,  // 8
  * })
  *
- * useDynamicBody({ layer: Layers.player, mask: Layers.ground | Layers.enemy })
+ * useBoxCollider({ w: 1, h: 1, layer: Layers.player, mask: Layers.ground | Layers.enemy })
  * ```
  *
  * @since 1.0.0

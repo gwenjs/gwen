@@ -39,7 +39,7 @@ export interface HeightfieldColliderOptions {
   layer?: LayerSelector;
   /** Collision mask. Same shapes as `layer`. */
   mask?: LayerSelector;
-  /** A group of `defineCollisions`. It wins over `layer` and `mask`, and those of the body. */
+  /** A group of `defineCollisions`. It wins over `layer` and `mask`. */
   group?: PhysicsGroup;
   /**
    * Material preset name. Built-in names are `default`, `ice`, `rubber`, and `metal`.
@@ -54,9 +54,9 @@ export interface HeightfieldColliderOptions {
  * The heightfield is 40× more memory-efficient than a trimesh for regular
  * terrain grids. Use it for open-world terrain, RTS maps, and racing tracks.
  *
- * The field goes on the one body of the actor, in any order with the body composable, and
- * takes its `layer` and `mask` as default. With no body composable, that body is static, at
- * the actor's node. It takes no offset and is never a sensor.
+ * The field goes on the one body of the actor, in any order with the body composable. With no
+ * body composable, that body is static, at the actor's node. It takes no offset and is never a
+ * sensor.
  *
  * @param options - Grid dimensions, height data, scale, and optional material config.
  * @returns A {@link HeightfieldColliderHandle3D}: the collider of the actor, whose `colliderId`

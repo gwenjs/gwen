@@ -17,7 +17,7 @@ import { bodyHandleOf, useActorBody2D } from "../plugin/actor-body";
  * It has no shape of its own: add `useBoxCollider()`, `useSphereCollider()` or
  * `useCapsuleCollider()`, before or after.
  *
- * @param options - `layer` and `mask`, the default of each shape. A value set on a shape wins.
+ * @param options - No field. A body has no `layer` and no `mask`: put a `group` on each collider.
  * @returns A {@link StaticBodyHandle} for enabling/disabling the body at runtime.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics2d` is not registered.
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside a `defineActor()` factory.
@@ -26,19 +26,19 @@ import { bodyHandleOf, useActorBody2D } from "../plugin/actor-body";
  * @example
  * ```typescript
  * const GroundActor = defineActor(GroundPrefab, () => {
- *   const body = useStaticBody({ layer: Layers.wall })
- *   useSphereCollider({ radius: 32 })
+ *   const body = useStaticBody()
+ *   useSphereCollider({ radius: 32, group: Groups.ground })
  * })
  * ```
  *
  * @since 1.0.0
  */
-export function useStaticBody({ layer, mask }: StaticBodyOptions<"2d"> = {}): StaticBodyHandle {
+export function useStaticBody(_options?: StaticBodyOptions<"2d">): StaticBodyHandle {
   useEngine("useStaticBody"); // First: outside an engine, the error names this composable.
   const physics = usePhysics2D();
   const entityId = useEntityId("useStaticBody");
   const record = useActorBody2D(physics);
-  record.declare({ kind: "fixed", layer, mask }, "useStaticBody");
+  record.declare({ kind: "fixed" }, "useStaticBody");
 
   let handle = 0; // The last one: a disabled body has none.
   const readHandle = () => (handle = bodyHandleOf(physics, entityId) ?? handle);

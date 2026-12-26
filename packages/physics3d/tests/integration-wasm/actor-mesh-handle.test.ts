@@ -550,25 +550,23 @@ describe("mesh handle of the actor body", () => {
       await built(20);
       await world.close();
     }
-    // The filter of the body and the sensor stay. With neither, the same ball rests.
-    for (const [filter, sensor, held] of [
-      [{}, false, true],
-      [{ mask: 0 }, false, false],
-      [{ layer: 0 }, false, false],
-      [{}, true, false],
+    // The sensor stays. Without it, the same ball rests.
+    for (const [sensor, held] of [
+      [false, true],
+      [true, false],
     ] as const) {
       const world = await openActorWorld();
       let body: Body | undefined;
       let mesh: Mesh | undefined;
       await world.spawn(() => {
-        body = useBody("fixed", filter);
+        body = useBody("fixed");
         mesh = useMesh({ ...ground(), sensor });
       });
       expect(await rebuild(mesh, ground(4))).toBe("resolved");
-      expect([filter, sensor, await holds(world, 4)]).toEqual([filter, sensor, [held]]);
+      expect([sensor, await holds(world, 4)]).toEqual([sensor, [held]]);
       body?.disable();
       body?.enable();
-      expect([filter, sensor, await holds(world, 4)]).toEqual([filter, sensor, [held]]);
+      expect([sensor, await holds(world, 4)]).toEqual([sensor, [held]]);
       await world.close();
     }
   });

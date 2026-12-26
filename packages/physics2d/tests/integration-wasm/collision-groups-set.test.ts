@@ -252,30 +252,25 @@ describe("setGroup on a 2D collider", () => {
   it("set over layer", async () => {
     const world = await openWorld();
     const lists = { layer: "g", mask: "p" };
-    const made: { body: ReturnType<typeof useStaticBody>; collider: BodyCollider }[] = [];
-    const onCollider = await world.define(() => {
-      made.push({ body: useStaticBody(), collider: useGround(lists) });
+    let body: ReturnType<typeof useStaticBody> | undefined;
+    let collider: BodyCollider | undefined;
+    const def = await world.define(() => {
+      body = useStaticBody();
+      collider = useGround(lists);
     });
-    const onBody = await world.define(() => {
-      made.push({ body: useStaticBody(lists), collider: useGround({}) });
-    });
-    world.spawn(onCollider, 0);
-    world.spawn(onBody, 10);
-    const each = async () => [await world.holds(0), await world.holds(10)];
-    const before = await each();
-    for (const { collider } of made) regroup(collider, Groups.water);
-    const set = await each();
-    for (const { body } of made) {
-      world.engine.run(() => body.disable());
-      world.engine.run(() => body.enable());
-    }
-    const later = await each();
+    world.spawn(def, 0);
+    const before = await world.holds();
+    regroup(kept(collider), Groups.water);
+    const set = await world.holds();
+    world.engine.run(() => kept(body).disable());
+    world.engine.run(() => kept(body).enable());
+    const later = await world.holds();
     const warned = world.warnings.filter((text) => text.includes("PHYSICS:GROUP_AND_LAYER"));
 
     expect({ before, set, later, warned }).toEqual({
-      before: [["player"], ["player"]],
-      set: [["ghost"], ["ghost"]],
-      later: [["ghost"], ["ghost"]],
+      before: ["player"],
+      set: ["ghost"],
+      later: ["ghost"],
       warned: [],
     });
   });

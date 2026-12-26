@@ -22,11 +22,11 @@
       "constant": false,
       "engine": false,
       "en": {
-        "cause": "Dev only, level warn, once per engine. A box, sphere or capsule collider has a `group` and also its own `layer` or `mask`. The group is used. The `layer` and `mask` of the static body do not count: a group replaces them. A production build logs nothing.",
+        "cause": "Dev only, level warn, once per engine. A box, sphere or capsule collider has a `group` and also its own `layer` or `mask`. The group is used. A production build logs nothing.",
         "fix": "Remove `layer` and `mask` from the collider."
       },
       "fr": {
-        "cause": "Dev seulement, niveau warn, une fois par moteur. Un collider boîte, sphère ou capsule a un `group` et aussi son propre `layer` ou `mask`. Le groupe est utilisé. Les `layer` et `mask` du corps statique ne comptent pas : un groupe les remplace. Une build de production n'écrit rien.",
+        "cause": "Dev seulement, niveau warn, une fois par moteur. Un collider boîte, sphère ou capsule a un `group` et aussi son propre `layer` ou `mask`. Le groupe est utilisé. Une build de production n'écrit rien.",
         "fix": "Retirez `layer` et `mask` du collider."
       }
     },

@@ -47,7 +47,7 @@ export const BallActor = defineActor(BallPrefab, () => {
     initialPosition: { x: 0, y: 2 },
     initialRotation: 0,
   };
-  const ground: StaticBodyOptions<"2d"> = { layer: 1, mask: 1 };
+  const ground: StaticBodyOptions<"2d"> = {};
   onContact((other, contact) => {
     void [other, contact.normalY];
     void body;
@@ -161,7 +161,7 @@ const sig: Signature = { useDynamicBody };
 void sig;
 ```
 
-**Description.** Déclare le corps dynamique de l'acteur. Il n'a pas de forme à lui : ajoutez `useBoxCollider`, `useSphereCollider` ou `useCapsuleCollider`. Sans elles, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Champs : `layer?`, `mask?`, la valeur par défaut de chaque forme, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. Sans `mass`, la densité des formes décide. Le corps démarre à la pose du transform de l'acteur (voir [Pose et possession](#pose-and-ownership)).
+**Description.** Déclare le corps dynamique de l'acteur. Il n'a pas de forme à lui : ajoutez `useBoxCollider`, `useSphereCollider` ou `useCapsuleCollider`. Sans elles, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Champs : `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. Un corps n'a ni `layer` ni `mask` : posez un `group` sur chaque collider. Sans `mass`, la densité des formes décide. Le corps démarre à la pose du transform de l'acteur (voir [Pose et possession](#pose-and-ownership)).
 
 **Retourne :** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`, `teleport`). Tant que le corps est désactivé, `applyImpulse` et `setVelocity` ne font rien. `applyForce` non plus, et une frame dont le `dt` n'est pas fini ou n'est pas au-dessus de zéro perd la force.
 
@@ -230,7 +230,7 @@ const sig: Signature = { useStaticBody };
 void sig;
 ```
 
-**Description.** Déclare le corps statique de l'acteur. Il n'a pas de forme à lui : ajoutez `useBoxCollider`, `useSphereCollider` ou `useCapsuleCollider`. Champs : `layer?`, `mask?`, la valeur par défaut de chacune de ces formes. Une valeur posée sur une forme l'emporte. Sans forme, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Quand le corps est désactivé ou relâché, `active` vaut `false` et `teleport` ne fait rien. Le corps démarre à la pose du transform de l'acteur.
+**Description.** Déclare le corps statique de l'acteur. Il n'a pas de forme à lui : ajoutez `useBoxCollider`, `useSphereCollider` ou `useCapsuleCollider`. Il n'a pas d'option : un corps n'a ni `layer` ni `mask`, posez donc un `group` sur chaque collider. Sans forme, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Quand le corps est désactivé ou relâché, `active` vaut `false` et `teleport` ne fait rien. Le corps démarre à la pose du transform de l'acteur.
 
 **Retourne :** `StaticBodyHandle` (`bodyId`, `active`, `enable`, `disable`, `teleport`)
 
@@ -1075,7 +1075,7 @@ Des itérations de solveur en plus ajoutent des sous-pas pour toute l'île qui c
 
 ### DynamicBodyOptions<"2d">
 
-Champs : `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`.
+Champs : `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`.
 
 ### KinematicBodyOptions<"2d">
 
@@ -1083,7 +1083,7 @@ Utilisez `KinematicBodyOptions<"2d">`. Champs : `initialPosition?` (`Vec2`), `in
 
 ### StaticBodyOptions<"2d">
 
-Champs : `layer?`, `mask?`. Un capteur est `sensor: true` sur la forme.
+Aucun champ : posez un `group` sur chaque collider. Un capteur est `sensor: true` sur la forme.
 
 ### ColliderOptions
 

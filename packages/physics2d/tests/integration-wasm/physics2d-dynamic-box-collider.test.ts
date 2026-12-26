@@ -171,46 +171,4 @@ describe("useDynamicBody with useBoxCollider through the real WASM", () => {
     await world.handle.advance(5, STEP);
     expect(world.started()).toBeGreaterThan(0);
   });
-
-  describe("layer and mask", () => {
-    const LAYERS: Physics2DConfig = { gravity: { x: 0, y: 0 }, layers: { solid: 0, ghost: 1 } };
-
-    /** Starts contacts between the actor and a body of `otherLayer` that overlaps its box. */
-    async function contactsWith(
-      factory: () => void,
-      otherLayer: "solid" | "ghost",
-    ): Promise<number> {
-      const world = await openWorld(LAYERS);
-      await spawn(world, actor(factory));
-      const other = world.handle.engine.createEntity();
-      world.physics.addRigidBody(other, "dynamic", 0.5, 0);
-      world.physics.addBoxCollider(other, 1, 1, { layer: otherLayer, mask: [otherLayer] });
-      await world.handle.advance(5, STEP);
-      return world.started();
-    }
-
-    it("the layer and mask of the dynamic body filter the box collider that has none", async () => {
-      const dynamicThenPlainBox = () => {
-        useDynamicBody({ layer: "solid", mask: ["solid"] });
-        useBoxCollider({ w: 2, h: 2 });
-      };
-      const plainBoxThenDynamic = () => {
-        useBoxCollider({ w: 2, h: 2 });
-        useDynamicBody({ layer: "solid", mask: ["solid"] });
-      };
-      expect(await contactsWith(dynamicThenPlainBox, "ghost")).toBe(0);
-      expect(await contactsWith(dynamicThenPlainBox, "solid")).toBeGreaterThan(0);
-      expect(await contactsWith(plainBoxThenDynamic, "ghost")).toBe(0);
-      expect(await contactsWith(plainBoxThenDynamic, "solid")).toBeGreaterThan(0);
-    });
-
-    it("the layer and mask of the box collider win over those of the dynamic body", async () => {
-      const boxWins = () => {
-        useDynamicBody({ layer: "solid", mask: ["solid"] });
-        useBoxCollider({ w: 2, h: 2, layer: "ghost", mask: ["ghost"] });
-      };
-      expect(await contactsWith(boxWins, "ghost")).toBeGreaterThan(0);
-      expect(await contactsWith(boxWins, "solid")).toBe(0);
-    });
-  });
 });

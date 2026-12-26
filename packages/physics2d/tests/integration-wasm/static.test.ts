@@ -46,7 +46,6 @@ function isPhysics2d(engine: object): engine is Physics2DWasmBridge {
 }
 
 type Options = Parameters<typeof useStaticBody>[0];
-type Filter = NonNullable<Options>;
 
 /** The id `run` returns. A factory that throws fails here, on the error. */
 function spawned(run: () => EntityId): EntityId {
@@ -266,57 +265,19 @@ describe("the 2D static body of the actor", () => {
     expect(bare).toHaveLength(__GWEN_DEV__ ? 1 : 0);
   });
 
-  it("body layer and mask reach every shape", async () => {
-    // The ball is in group 1 and meets group 2.
-    const cases = [
-      [{ layer: 2, mask: 1 }, true],
-      [{ layer: 4, mask: 1 }, false],
-      [{ layer: 2, mask: 4 }, false],
+  it("a filter on a shape wins", async () => {
+    const cases: [shape: { layer?: number; mask?: number }, holding: boolean][] = [
+      [{ layer: 2 }, true],
+      [{ mask: 1 }, true],
+      // Zero is a value, not a missing one.
       [{ mask: 0 }, false],
       [{ layer: 0 }, false],
-    ] as const;
-    for (const [filter, holding] of cases) {
-      const body = () => void useStaticBody(filter);
-      const late = () => {
-        // A use of the body builds it: the shapes join a built body.
-        useStaticBody(filter).teleport(0, 0);
-        leftSphere();
-        rightCapsule();
-      };
-      for (const parts of [
-        [body, leftSphere, rightCapsule],
-        [leftSphere, rightCapsule, body],
-        [late],
-      ]) {
-        const world = await openWorld();
-        const actor = await world.pooled(() => {
-          for (const part of parts) part();
-        });
-        for (const life of [1, 2]) {
-          if (life === 2) await actor.again();
-          for (const [x, rest] of [LEFT, RIGHT]) holds(await world.drop(x), holding && rest);
-        }
-      }
-    }
-  });
-
-  it("a filter on a shape wins", async () => {
-    const cases: [body: Filter, shape: Filter, holding: boolean][] = [
-      // Its own layer, the mask of the body.
-      [{ layer: 4, mask: 1 }, { layer: 2 }, true],
-      [{ layer: 2, mask: 4 }, { layer: 2 }, false],
-      // Its own mask, the layer of the body.
-      [{ layer: 2, mask: 4 }, { mask: 1 }, true],
-      [{ layer: 4, mask: 1 }, { mask: 1 }, false],
-      // Zero is a value, not a missing one.
-      [{ layer: 2, mask: 1 }, { mask: 0 }, false],
-      [{ layer: 2, mask: 1 }, { layer: 0 }, false],
     ];
-    for (const [body, shape, holding] of cases) {
+    for (const [shape, holding] of cases) {
       for (const early of [false, true]) {
         const world = await openWorld();
         await world.spawn(() => {
-          const handle = useStaticBody(body);
+          const handle = useStaticBody();
           if (early) handle.teleport(0, 0);
           useSphereCollider({ radius: 1, ...shape });
         });

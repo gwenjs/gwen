@@ -229,26 +229,4 @@ describe("3D collision groups on every collider", () => {
     const once = __GWEN_DEV__ ? [expect.stringContaining('group "ground"')] : [];
     expect(found).toEqual(each(paths, { alone: [], beside: { ...HELD, warnings: once } }));
   });
-
-  it("a group replaces the body layer and mask of a mesh and a compound", async () => {
-    const bodies = { shut: { layer: 0, mask: 0 }, open: { layer: 0xffffffff, mask: 0xffffffff } };
-    const colliders = {
-      mesh: () => void useMeshCollider({ ...plane(), group: Groups.ground }),
-      compound: () => void useCompoundCollider({ shapes: halves(), group: Groups.ground }),
-    };
-    const found: Record<string, unknown> = {};
-    const expected: Record<string, unknown> = {};
-    for (const [body, lists] of Object.entries(bodies)) {
-      for (const [name, collider] of Object.entries(colliders)) {
-        const world = await openActorWorld();
-        await world.spawn(() => {
-          useStaticBody(lists);
-          collider();
-        });
-        found[`${name}, ${body} body`] = await drop(world);
-        expected[`${name}, ${body} body`] = HELD;
-      }
-    }
-    expect(found).toEqual(expected);
-  });
 });

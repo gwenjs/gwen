@@ -461,7 +461,7 @@ Cause. `defineCollisions` got a table with more than 32 groups, or a listed name
 
 ### PHYSICS:GROUP_AND_LAYER {#physics-group-and-layer}
 
-Cause. Dev only, level warn, once per engine. A box, sphere or capsule collider has a `group` and also its own `layer` or `mask`. The group is used. The `layer` and `mask` of the static body do not count: a group replaces them. A production build logs nothing. Fix. Remove `layer` and `mask` from the collider.
+Cause. Dev only, level warn, once per engine. A box, sphere or capsule collider has a `group` and also its own `layer` or `mask`. The group is used. A production build logs nothing. Fix. Remove `layer` and `mask` from the collider.
 
 ### PHYSICS:SECOND_COLLISION_TABLE {#physics-second-collision-table}
 

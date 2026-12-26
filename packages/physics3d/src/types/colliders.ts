@@ -219,7 +219,7 @@ export interface MeshColliderOptions {
   layer?: LayerSelector;
   /** Collision mask. Same shapes as `layer`. */
   mask?: LayerSelector;
-  /** A group of `defineCollisions`. It wins over `layer` and `mask`, and those of the body. */
+  /** A group of `defineCollisions`. It wins over `layer` and `mask`. */
   group?: PhysicsGroup;
   /** Local-space X offset from the body origin. @default 0 */
   offsetX?: number;

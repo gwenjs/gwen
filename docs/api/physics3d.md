@@ -107,7 +107,7 @@ import type { DynamicBodyOptions, DynamicBodyHandle } from '@gwenjs/physics3d'
 declare function useDynamicBody(options?: DynamicBodyOptions<"3d">): DynamicBodyHandle
 ```
 
-Adds a dynamic body. Copied fields: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. `layer` and `mask` are the default of the box, sphere, capsule, mesh, convex, compound and heightfield. `material` and `isSensor` are on the type and are not applied. There is no `restitution` field. `mass` is the total mass of the body, 1 kg with none, shapes added by the service included: the `density` of a shape has no effect on it. Before, each shape added its density x volume: to keep that weight, give `mass` = old mass (1 with none) + density x volume of each shape. A body made by `createBody` of the service still adds them.
+Adds a dynamic body. Copied fields: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. A body has no `layer` and no `mask`: put a `group` on each collider. `material` and `isSensor` are on the type and are not applied. There is no `restitution` field. `mass` is the total mass of the body, 1 kg with none, shapes added by the service included: the `density` of a shape has no effect on it. Before, each shape added its density x volume: to keep that weight, give `mass` = old mass (1 with none) + density x volume of each shape. A body made by `createBody` of the service still adds them.
 
 A fast body already stops on static bodies. `ccdEnabled: true` also stops it on kinematic and dynamic bodies, not on another body that has it.
 
@@ -134,7 +134,7 @@ import type { StaticBodyOptions, StaticBodyHandle } from '@gwenjs/physics3d'
 declare function useStaticBody(options?: StaticBodyOptions<"3d">): StaticBodyHandle
 ```
 
-Adds a fixed body. `StaticBodyOptions<"3d">` lists `isSensor`, `layer`, `mask` and `material`. `layer` and `mask` are the default of every shape composable of the actor, the heightfield included; the other two are not applied. The handle has `bodyId`, `active`, `enable()` and `disable()`.
+Adds a fixed body. `StaticBodyOptions<"3d">` lists `isSensor` and `material`, which are not applied. A body has no `layer` and no `mask`: put a `group` on each collider, the heightfield included. The handle has `bodyId`, `active`, `enable()` and `disable()`.
 
 ```ts check
 import { defineActor, definePrefab } from '@gwenjs/core/actor'
@@ -685,7 +685,7 @@ type QualityPreset = 'low' | 'medium' | 'high' | 'esport'
 
 ### `DynamicBodyOptions<"3d">`
 
-Fields copied onto the body: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?` (`Partial<Vec3>`), `initialRotation?` (`Partial<Quat>`), `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?` (`QualityPreset`). `layer` and `mask` are the default of the box, sphere, capsule, mesh, convex, compound and heightfield. `material` and `isSensor` are on the type and are not applied. There is no `restitution` field.
+Fields copied onto the body: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?` (`Partial<Vec3>`), `initialRotation?` (`Partial<Quat>`), `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?` (`QualityPreset`). A body has no `layer` and no `mask`: put a `group` on each collider. `material` and `isSensor` are on the type and are not applied. There is no `restitution` field.
 
 ### ColliderHandle3D
 

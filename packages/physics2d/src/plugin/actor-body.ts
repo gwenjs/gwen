@@ -19,8 +19,6 @@ type RigidBodyOptions = NonNullable<Parameters<Physics2DAPI["addRigidBody"]>[4]>
  */
 export type Body2D = Omit<RigidBodyOptions, "additionalSolverIterations"> & {
   readonly kind: BodyKind;
-  readonly layer?: ColliderOptions["layer"] | undefined; // Default of every collider.
-  readonly mask?: ColliderOptions["mask"] | undefined;
   readonly pose?: { readonly x: number; readonly y: number; readonly angle?: number | undefined };
 };
 /** The points of one collider in a build record, after the words of the records. */
@@ -48,7 +46,7 @@ export type Collider2D = Omit<ColliderOptions, "colliderId"> &
 const REMOVED: Collider2D = { shape: "ball", radius: 0, density: 0 };
 
 /** One collider with the defaults; `numbers` go from `COLLIDER_A` to `COLLIDER_DENSITY`. */
-function partOf({ layers, st }: BodySeam, c: Collider2D, body: Body2D | undefined) {
+function partOf({ layers, st }: BodySeam, c: Collider2D) {
   const [kind, a, b] =
     c.shape === "box"
       ? ([0, c.hw, c.hh] as const)
@@ -58,14 +56,11 @@ function partOf({ layers, st }: BodySeam, c: Collider2D, body: Body2D | undefine
           ? ([2, c.radius, c.halfHeight] as const)
           : ([0, 0, 0] as const); // Its tail writes these three words.
   const { offsetX = 0, offsetY = 0, friction = 0.5, restitution = 0, density = 1 } = c;
-  // A group replaces the body's `layer` and `mask`: beside it, only the collider's own are left.
-  const from = c.group ? undefined : body;
-  const { layer = from?.layer, mask = from?.mask } = c; // The collider wins, 0 included.
   return {
     kind,
     tail: "tail" in c ? c.tail : undefined,
     numbers: [a, b, offsetX, offsetY, friction, restitution, density] as const,
-    groups: layers.bitsOf({ ...c, layer, mask }, 0, st),
+    groups: layers.bitsOf(c, 0, st),
     sensor: c.isSensor ? 1 : 0,
     oneWay: c.oneWay ? 1 : 0,
   };
@@ -153,7 +148,7 @@ function build(
     throw new GwenError(Physics2DErrorCodes.BODY_ALREADY_EXISTS, "the actor already has a body.");
   }
   // Before the reserve call: an unknown layer throws here.
-  const parts = colliders.map((collider) => partOf(seam, collider ?? REMOVED, body));
+  const parts = colliders.map((collider) => partOf(seam, collider ?? REMOVED));
   const slot = entityIndex(entityId);
   const { kind = "fixed", ccdEnabled: ccd, initialVelocity: speed } = body ?? {};
   const pose = atNode && kind !== "kinematic" ? undefined : body?.pose;
@@ -221,7 +216,7 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
       }
       // An add record: it only adds. The kind and the mass of the body say whether it weighs.
       const head = [slot, BODY_KIND_CODE[body?.kind ?? "fixed"], at.BODY_FLAG_ADD] as const;
-      buildRecord(seam, head, [partOf(seam, collider, body)], (words, floats) => {
+      buildRecord(seam, head, [partOf(seam, collider)], (words, floats) => {
         floats[at.BODY_MASS] = body?.mass ?? 0;
         words[at.BODY_FIRST_COLLIDER] = id;
       });

@@ -21,13 +21,13 @@ const snippets = {
     ["useDynamicBody({ mass: 1 });"],
     ["useKinematicBody({ fixedRotation: true });"],
   ],
-  // 2322: a wrong type. 2353: an unknown property. 2561: the same, with a near name (`mass`).
+  // 2322: a wrong type. 2353: an unknown property.
   refused: [
     [imports],
     ["useStaticBody({ layer: 1 });", 2322],
     ["useStaticBody({ mask: 1 });", 2322],
     ["useDynamicBody({ layer: 1 });", 2353],
-    ["useDynamicBody({ mask: 1 });", 2561],
+    ["useDynamicBody({ mask: 1 });", 2353],
     ["useKinematicBody({ layer: 1 });", 2353],
     ["useKinematicBody({ mask: 1 });", 2353],
   ],

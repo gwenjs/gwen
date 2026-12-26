@@ -12,10 +12,7 @@ const head = [
   'declare const options: StaticBodyOptions<"3d">;',
 ];
 
-/**
- * Each call and the codes it must report. 2353: an unknown property. 2561: the same, with a near
- * name (`mass`).
- */
+/** Each call and the codes it must report. 2353: an unknown property. */
 const calls: [call: string, codes: number[]][] = [
   ["useStaticBody();", []],
   ["useStaticBody({});", []],
@@ -26,7 +23,7 @@ const calls: [call: string, codes: number[]][] = [
   ["useStaticBody({ layer: 1 });", [2353]],
   ["useStaticBody({ mask: 1 });", [2353]],
   ["useDynamicBody({ layer: 1 });", [2353]],
-  ["useDynamicBody({ mask: 1 });", [2561]],
+  ["useDynamicBody({ mask: 1 });", [2353]],
   ["useKinematicBody({ layer: 1 });", [2353]],
   ["useKinematicBody({ mask: 1 });", [2353]],
 ];

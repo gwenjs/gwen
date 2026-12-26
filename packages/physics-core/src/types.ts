@@ -68,24 +68,20 @@ export interface BodyOptions {
   linearDamping?: number;
   angularDamping?: number;
   fixedRotation?: boolean;
-  layer?: LayerSelector;
-  mask?: LayerSelector;
 }
 
-/** Static body. `isSensor` and `material` exist only in 3D. */
-export type StaticBodyOptions<D extends Dim> = {
-  /** Collision layer. Name, bitmask, or a list of either. */
-  layer?: LayerSelector;
-  /** Collision mask. Name, bitmask, or a list of either. */
-  mask?: LayerSelector;
-} & (D extends "2d"
-  ? unknown
+/**
+ * Static body. `isSensor` and `material` exist only in 3D: the 2D options have no field.
+ * A body has no `layer` and no `mask`: put a `group` on each collider.
+ */
+export type StaticBodyOptions<D extends Dim> = D extends "2d"
+  ? Record<string, never>
   : {
       /** Generates events but no physical response. @default false */
       isSensor?: boolean;
       /** Preset name. Not applied yet. */
       material?: string;
-    });
+    };
 
 /**
  * Dynamic body. `ccdEnabled`, `isSensor`, `material`, the `initial*` fields and `quality` exist
@@ -130,8 +126,7 @@ export interface KinematicBodyOptions<D extends Dim> {
 /** Filter and surface fields of a box, sphere or capsule collider, in both dimensions. */
 interface RoundOptions {
   /**
-   * The group of the collider, from `defineCollisions`. It wins over `layer` and `mask`, and
-   * replaces those of the body.
+   * The group of the collider, from `defineCollisions`. It wins over `layer` and `mask`.
    *
    * @throws {GwenError} Dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of another table
    * than the first one used in the world, by a collider or by a query.

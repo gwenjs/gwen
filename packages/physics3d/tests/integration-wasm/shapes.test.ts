@@ -326,32 +326,20 @@ describe("round shapes on the actor body", () => {
   });
 
   it("body filter default", async () => {
-    for (const composable of [useStaticBody, useDynamicBody]) {
+    for (const body of [BODIES.fixed, BODIES.dynamic]) {
       const world = await openActorWorld();
-      const body = (filter: { layer?: number; mask?: number }) =>
-        void (composable === useStaticBody
-          ? useStaticBody(filter)
-          : useDynamicBody({ ...HEAVY, ...filter }));
       const box = (offsetX: number, own: { layer?: number; mask?: number } = {}) =>
         void useBoxCollider({ w: 1, h: 1, offsetX, ...own });
       await world.spawn(() => {
-        body({ mask: 0 });
-        box(0);
-        box(4, { mask: 1 });
+        body();
+        box(0, { mask: 1 });
+        box(4, { layer: 1 });
+        box(8, { mask: 0 });
+        box(12, { layer: 0 });
+        box(16);
       });
-      await world.spawn(() => {
-        body({ layer: 0 });
-        box(8);
-        box(12, { layer: 1 });
-      });
-      await world.spawn(() => {
-        body({ layer: 1, mask: 1 });
-        box(16, { mask: 0 });
-        box(20, { layer: 0 });
-        box(24);
-      });
-      const heights = await drop(world, [[0], [4], [8], [12], [16], [20], [24]]);
-      expect(held(heights)).toEqual([false, true, false, true, false, false, true]);
+      const heights = await drop(world, [[0], [4], [8], [12], [16]]);
+      expect(held(heights)).toEqual([true, true, false, false, true]);
       await world.close();
     }
   });
@@ -604,32 +592,6 @@ describe("convex and compound on the actor body", () => {
     }
   });
 
-  it("compound filter", async () => {
-    const world = await openActorWorld();
-    const pair = (x: number, own: { layer?: number; mask?: number } = {}) =>
-      void useCompoundCollider({
-        shapes: [x, x + 2].map((offsetX) => ({ ...UNIT, offsetX })),
-        ...own,
-      });
-    const actor = (filter: { layer?: number; mask?: number }, x: number, own: object) =>
-      outcomeOf(
-        world.spawn(() => {
-          pair(x);
-          pair(x + 4, own);
-          useStaticBody(filter);
-        }),
-      );
-    expect([
-      await actor({ mask: 0 }, 0, { mask: 1 }),
-      await actor({ layer: 0 }, 8, { layer: 1 }),
-    ]).toEqual(["spawned", "spawned"]);
-    const heights = await drop(
-      world,
-      [0, 2, 4, 6, 8, 10, 12, 14].map((x) => [x] as const),
-    );
-    expect(held(heights)).toEqual([false, false, true, true, false, false, true, true]);
-  });
-
   it("empty compound", async () => {
     for (const body of [undefined, useStaticBody]) {
       const world = await openActorWorld();
@@ -866,7 +828,7 @@ function watch(handle: { readonly ready: Promise<void> } | undefined) {
   return seen;
 }
 
-type MeshOptions = { sensor?: boolean; friction?: number; layer?: number; mask?: number };
+type MeshOptions = { sensor?: boolean; friction?: number; group?: PhysicsGroup };
 /** The three ways a mesh gets into the world, each around `x`. */
 const FORMS = {
   small: (x = 0, options: MeshOptions = {}) => useMeshCollider({ ...ground(x), ...options }),
@@ -915,23 +877,6 @@ describe("mesh on the actor body", () => {
     const own = id ?? world.engine.createEntity();
     expect([world.physics.getBodyKind(own), ids]).toEqual(["fixed", [0, 1]]);
     expect(await holds(world, 0, 4)).toEqual([true, true]);
-    // The filter of the body is the default of a mesh declared before or after it.
-    for (const bodyFirst of [true, false]) {
-      const x = bodyFirst ? 8 : 20;
-      await world.spawn(() => {
-        if (bodyFirst) useStaticBody({ mask: 0 });
-        FORMS.small(x);
-        FORMS.small(x + 4, { mask: 1 });
-        if (!bodyFirst) useStaticBody({ mask: 0 });
-      });
-      await world.spawn(() => {
-        if (bodyFirst) useStaticBody({ layer: 0 });
-        FORMS.small(x + 2);
-        FORMS.small(x + 6, { layer: 1 });
-        if (!bodyFirst) useStaticBody({ layer: 0 });
-      });
-      expect(await holds(world, x, x + 2, x + 4, x + 6)).toEqual([false, false, true, true]);
-    }
   });
 
   it("sensor mesh", async () => {
@@ -1171,13 +1116,15 @@ describe("mesh on the actor body", () => {
     const world = await openActorWorld();
     let mesh: MeshColliderHandle3D | undefined;
     await world.spawn(() => {
-      mesh = FORMS.small();
-      useStaticBody({ mask: 0 });
+      mesh = FORMS.small(0, { group: Groups.ground });
+      useStaticBody();
     });
     const next = ground(4);
     await mesh?.rebuild(next.vertices, next.indices);
     mesh?.setMaterial({ restitution: 1 });
-    expect(await holds(world, 4)).toEqual([false]);
+    // The rebuilt mesh keeps its group.
+    const landed = [await landing(world, 4, Groups.apart), await landing(world, 4)];
+    expect(landed.map((y) => y > 0)).toEqual([false, true]);
     // The arrays of the first call are copied too.
     const given = ground(8);
     let body: ReturnType<typeof useStaticBody> | undefined;
@@ -1227,8 +1174,7 @@ describe("mesh on the actor body", () => {
 
 /** Four equal samples: a flat 1 m x 1 m field at the body, `top` high. */
 const flat = (top: number) => new Float32Array(4).fill(top);
-type Filter = { layer?: number; mask?: number };
-const field = (top = 0.5, own: Filter & { group?: PhysicsGroup } = {}) =>
+const field = (top = 0.5, own: { group?: PhysicsGroup } = {}) =>
   useHeightfieldCollider({ heights: flat(top), rows: 2, cols: 2, ...own });
 
 /** Puts the node of the actor at `x`: its body starts there. */
@@ -1301,29 +1247,6 @@ describe("heightfield on the actor body", () => {
     expect(await landing(world)).toBeLessThan(0);
   });
 
-  it("heightfield filter", async () => {
-    const world = await openActorWorld();
-    const cases: [body: Filter, own: Filter][] = [
-      [{ mask: 0 }, {}],
-      [{ mask: 0 }, { mask: 1 }],
-      [{ layer: 0 }, {}],
-      [{ layer: 0 }, { layer: 1 }],
-      [{ layer: 1, mask: 1 }, { mask: 0 }],
-    ];
-    for (const [i, [body, own]] of cases.entries()) {
-      await world.spawn(() => {
-        nodeAt(i * 4);
-        useStaticBody(body);
-        field(0.5, own);
-      });
-    }
-    const heights = await drop(
-      world,
-      cases.map((_, i) => [i * 4] as const),
-    );
-    expect(held(heights)).toEqual([false, true, false, true, false]);
-  });
-
   it("heightfield update", async () => {
     const world = await openActorWorld();
     const given = flat(0.25);
@@ -1337,17 +1260,12 @@ describe("heightfield on the actor body", () => {
       body.enable();
     });
     expect(await landing(world, 12)).toBe(0.5);
-    const filtered: HeightfieldColliderHandle3D[] = [];
-    for (const [x, body, own] of [
-      [4, { mask: 0 }, {}],
-      [8, {}, { group: Groups.ground }],
-    ] as const) {
-      await world.spawn(() => {
-        nodeAt(x);
-        useStaticBody(body);
-        filtered.push(field(0.5, own));
-      });
-    }
+    let grouped: HeightfieldColliderHandle3D | undefined;
+    await world.spawn(() => {
+      nodeAt(8);
+      useStaticBody();
+      grouped = field(0.5, { group: Groups.ground });
+    });
     let handle: HeightfieldColliderHandle3D | undefined;
     let body: ReturnType<typeof useStaticBody> | undefined;
     const pool = await world.pooled(() => {
@@ -1366,9 +1284,8 @@ describe("heightfield on the actor body", () => {
     };
     expect([handle?.colliderId, await landing(world)]).toEqual([1, 1]);
     update(1.25);
-    for (const other of filtered) other.update(flat(0.5));
-    const fell = [await landing(world, 4), await landing(world, 8, Groups.apart)];
-    expect(fell.map((y) => y < 0)).toEqual([true, true]);
+    grouped?.update(flat(0.5));
+    expect(await landing(world, 8, Groups.apart)).toBeLessThan(0);
     const before = world.contacts.length;
     expect(await landing(world)).toBe(1.5);
     expect(world.contacts.slice(before).flatMap((c) => [c.aColliderId, c.bColliderId])).toContain(

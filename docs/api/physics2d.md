@@ -47,7 +47,7 @@ export const BallActor = defineActor(BallPrefab, () => {
     initialPosition: { x: 0, y: 2 },
     initialRotation: 0,
   };
-  const ground: StaticBodyOptions<"2d"> = { layer: 1, mask: 1 };
+  const ground: StaticBodyOptions<"2d"> = {};
   onContact((other, contact) => {
     void [other, contact.normalY];
     void body;
@@ -161,7 +161,7 @@ const sig: Signature = { useDynamicBody };
 void sig;
 ```
 
-**Description.** Declares the dynamic body of the actor. It has no shape of its own: add `useBoxCollider`, `useSphereCollider` or `useCapsuleCollider`. With none, a dev build warns `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Fields: `layer?`, `mask?`, the default of each shape, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. Without `mass`, the density of the shapes decides. The body starts at the pose of the actor's transform (see [Pose and ownership](#pose-and-ownership)).
+**Description.** Declares the dynamic body of the actor. It has no shape of its own: add `useBoxCollider`, `useSphereCollider` or `useCapsuleCollider`. With none, a dev build warns `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Fields: `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. A body has no `layer` and no `mask`: put a `group` on each collider. Without `mass`, the density of the shapes decides. The body starts at the pose of the actor's transform (see [Pose and ownership](#pose-and-ownership)).
 
 **Returns:** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`, `teleport`). While the body is disabled, `applyImpulse` and `setVelocity` do nothing. `applyForce` does nothing either, and a frame whose `dt` is not finite or not above zero drops the force.
 
@@ -230,7 +230,7 @@ const sig: Signature = { useStaticBody };
 void sig;
 ```
 
-**Description.** Declares the static body of the actor. It has no shape of its own: add `useBoxCollider`, `useSphereCollider` or `useCapsuleCollider`. Fields: `layer?`, `mask?`, the default of each of these shapes. A value set on a shape wins. With no shape, a dev build warns `PHYSICS2D:BODY_WITHOUT_COLLIDER`. While the body is disabled or released, `active` is `false` and `teleport` does nothing. The body starts at the pose of the actor's transform.
+**Description.** Declares the static body of the actor. It has no shape of its own: add `useBoxCollider`, `useSphereCollider` or `useCapsuleCollider`. It has no option: a body has no `layer` and no `mask`, so put a `group` on each collider. With no shape, a dev build warns `PHYSICS2D:BODY_WITHOUT_COLLIDER`. While the body is disabled or released, `active` is `false` and `teleport` does nothing. The body starts at the pose of the actor's transform.
 
 **Returns:** `StaticBodyHandle` (`bodyId`, `active`, `enable`, `disable`, `teleport`)
 
@@ -1075,7 +1075,7 @@ Extra solver iterations add substeps for the whole island that contains the body
 
 ### DynamicBodyOptions<"2d">
 
-Fields: `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`.
+Fields: `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`.
 
 ### KinematicBodyOptions<"2d">
 
@@ -1083,7 +1083,7 @@ Use `KinematicBodyOptions<"2d">`. Fields: `initialPosition?` (`Vec2`), `initialR
 
 ### StaticBodyOptions<"2d">
 
-Fields: `layer?`, `mask?`. A sensor is `sensor: true` on the shape.
+No field: put a `group` on each collider. A sensor is `sensor: true` on the shape.
 
 ### ColliderOptions
 

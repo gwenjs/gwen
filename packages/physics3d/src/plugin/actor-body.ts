@@ -6,7 +6,6 @@ import {
   ownsBody,
   type ActorBody,
   type ColliderSurface,
-  type LayerSelector,
 } from "@gwenjs/physics-core";
 import type { Quat, Vec3 } from "@gwenjs/math";
 import { GwenError, type EntityId } from "@gwenjs/schema";
@@ -32,8 +31,6 @@ export type Body3D = Omit<
   "kind" | "colliders" | "initialPosition" | "initialRotation"
 > & {
   readonly kind: BodyKind;
-  readonly layer?: LayerSelector | undefined; // Default of every collider.
-  readonly mask?: LayerSelector | undefined;
   readonly pose?: () => Pose | undefined; // Read at each build.
 };
 type Shape<T> = Extract<Physics3DColliderShape, { type: T }>;
@@ -76,12 +73,9 @@ function sizesOf(shape: RoundShape) {
   return [2, shape.radius, shape.halfHeight, 0] as const;
 }
 
-/** The collider with its id and the defaults of the body. The collider wins, 0 included. */
-function optionsOf(id: number, collider: Collider3D, body: Body3D | undefined) {
-  // A group replaces the body's `layer` and `mask`: beside it, only the collider's own are left.
-  const from = collider.group ? undefined : body;
-  const { layer = from?.layer, mask = from?.mask } = collider;
-  return { ...collider, colliderId: id, layer, mask };
+/** The collider with its id. */
+function optionsOf(id: number, collider: Collider3D) {
+  return { ...collider, colliderId: id };
 }
 
 /** `addColliderImpl`, or the `mesh` hook of a mesh or a heightfield that has one. */
@@ -108,7 +102,7 @@ function writeAndBuild(
   // of the node can grow the memory, which detaches the views.
   const pose = body?.pose?.();
   const parts = colliders.map((collider, id) => {
-    const options = optionsOf(id, collider, body);
+    const options = optionsOf(id, collider);
     return [collider, options, ctx.layerRegistry.bitsOf(options, LAYER_ALL, ctx)] as const;
   });
   const length = at.BODY_WORDS + colliders.length * at.COLLIDER_WORDS;
@@ -174,7 +168,7 @@ function build(
   ctx.pending.delete(entityId);
   if (served) {
     colliders.forEach((collider, id) => {
-      if (collider) addShape(ctx, entityId, optionsOf(id, collider, body));
+      if (collider) addShape(ctx, entityId, optionsOf(id, collider));
     });
     if (record) ctx.pending.set(entityId, record);
     return undefined;
@@ -201,7 +195,7 @@ function build(
     setBodyOwner(ctx, slot, handle);
     colliders.forEach((collider, id) => {
       if (collider === undefined) return;
-      const options = optionsOf(id, collider, body);
+      const options = optionsOf(id, collider);
       if (id < recorded.length) {
         ctx.group(entityId, id, options.group);
         return void trackLocalCollider(ctx, slot, options, id);
@@ -294,7 +288,7 @@ function bodiesOf(physics: Physics3DAPI): Bodies {
     },
     add(entityId, id, collider, body) {
       if (ownsBody(ctx, entityId)) {
-        addShape(ctx, entityId, optionsOf(id, collider, body));
+        addShape(ctx, entityId, optionsOf(id, collider));
         // Rapier adds it enabled even on a body that is off.
         this.setEnabled(entityId, id, true);
         return;

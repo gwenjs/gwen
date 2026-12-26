@@ -261,17 +261,17 @@ describe("the options of an actor body", () => {
     const set = layout.BODY_FLAG_CCD_SET | layout.BODY_FLAG_CCD_ON;
     expect([(words[layout.BODY_FLAGS] ?? 0) & set, iterations]).toEqual([set, [2]]);
 
-    // Layers: a ball of layer 8 that meets layer 2 only. The shape wins, each word on its own.
+    // Layers: a ball of layer 8 that meets layer 2 only. Each word of a shape counts on its own.
     const still = await openActorWorld();
     await still.spawn(() => {
-      useBody("fixed", { layer: 4, mask: 8 });
-      useShape(box(0));
+      useBody("fixed");
+      useShape({ ...box(0), layer: 4 });
       useShape({ ...box(4), layer: 2 });
       useShape({ ...box(8), layer: 2, mask: 1 });
       useShape({ ...box(12), mask: 8 });
       useRecord().build();
       useShape({ ...convex(16), layer: 2 });
-      useShape(convex(20));
+      useShape({ ...convex(20), layer: 4 });
     });
     const balls = [0, 4, 8, 12, 16, 20].map((x) => {
       const id = still.engine.createEntity();
@@ -285,7 +285,7 @@ describe("the options of an actor body", () => {
     });
     await still.advance(90);
     const held = balls.map((ball) => still.y(ball) > 0);
-    expect(held).toEqual([false, true, false, false, true, false]);
+    expect(held).toEqual([false, true, false, true, true, false]);
 
     // The pose is read at each build.
     let at = 1;
