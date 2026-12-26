@@ -5,13 +5,12 @@
  */
 import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
-import type { LayerSelector } from "@gwenjs/physics-core";
+import { onAnyContact, type LayerSelector } from "@gwenjs/physics-core";
 import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { defineComponent, Types, type EntityId } from "#gwen/core";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics3DPlugin } from "../../src/plugin/index";
-import { onContact } from "../../src/composables/on-contact.js";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useStaticBody } from "../../src/composables/use-static-body";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
@@ -167,8 +166,8 @@ async function countStarted(
     await engine.use(BoxActor._plugin);
     let started = 0;
     engine.run(() => {
-      onContact((contact) => {
-        if (contact.started) started += 1;
+      onAnyContact(() => {
+        started += 1;
       });
     });
     spawn(engine);
@@ -460,8 +459,8 @@ describe("physics3d layers on a real engine", () => {
         const other: LayerSelector = includeOther ? ["solid", "ghost"] : ["ghost"];
         let started = 0;
         engine.run(() => {
-          onContact((contact) => {
-            if (contact.started) started += 1;
+          onAnyContact(() => {
+            started += 1;
           });
         });
         ConvexActor._plugin.spawn({ x: 0, layer: "solid", mask });

@@ -1,4 +1,4 @@
-/** A Town scene (ball, ground) and its three listeners: global `physics:collision`, a system, `onContact`. */
+/** A Town scene (ball, ground) and its three `physics:collision` listeners: global, a system, the ball actor. */
 import { Types, type EntityId } from "@gwenjs/schema";
 import type { GwenEngine } from "#gwen/core";
 import type { SceneFactory } from "#gwen/scene";
@@ -31,7 +31,6 @@ export interface Dim {
   install(handle: RealEngineHandle): Promise<void>;
   ballBody(): void;
   groundBody(far: boolean): void;
-  onContact(listener: (contact: Contact) => void): void;
   moveAway(handle: RealEngineHandle, ball: EntityId): void;
 }
 
@@ -113,7 +112,7 @@ function heard(world: World, contact: Contact, afterExit: boolean): Heard {
   };
 }
 
-/** A scene with a ball, a ground (a `far` one is never touched), a system and the ball's `onContact`. */
+/** A scene with a ball, a ground (a `far` one is never touched), a system and the ball's own hook. */
 export async function makeTown(
   world: World,
   name: string,
@@ -126,9 +125,15 @@ export async function makeTown(
   const ids: EntityId[] = [];
   const flags = { exited: false };
   const Ball = defineActor(`ScBall${tag}`, Prefab, () => {
-    ids.push(useEntityId());
+    const ball = useEntityId();
+    ids.push(ball);
     world.dim.ballBody();
-    world.dim.onContact((contact) => void actor.push(heard(world, contact, flags.exited)));
+    useHook("physics:collision", (contacts) => {
+      for (const contact of contacts) {
+        if (contact.entityA !== ball && contact.entityB !== ball) continue;
+        actor.push(heard(world, contact, flags.exited));
+      }
+    });
   });
   const Ground = defineActor(`ScGround${tag}`, Prefab, () => {
     ids.push(useEntityId());

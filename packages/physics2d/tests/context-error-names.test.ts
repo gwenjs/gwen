@@ -9,7 +9,7 @@ import { createEngine } from "@gwenjs/core/node";
 import { createContactRegistry } from "@gwenjs/physics-core";
 import * as physics2d from "../src/index.js";
 import { Physics2DPlugin } from "../src/index.js";
-import { onContact } from "../src/composables/on-contact.js";
+import { onContact } from "@gwenjs/physics-core";
 import { useBoxCollider } from "../src/composables/use-box-collider.js";
 import { useCapsuleCollider } from "../src/composables/use-capsule-collider.js";
 import { useDynamicBody } from "../src/composables/use-dynamic-body.js";

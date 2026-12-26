@@ -72,7 +72,7 @@ describe("physics3d with the mesh worker off (real wasm)", () => {
     await handle.engine.use(p3.Physics3DPlugin({ gravity: { x: 0, y: -9.81, z: 0 } }));
     const physics = handle.engine.inject("physics3d");
     const contacts: p3.CollisionContact[] = [];
-    handle.engine.run(() => p3.onContact((contact) => contacts.push(contact)));
+    handle.engine.hooks.hook("physics:collision", (list) => void contacts.push(...list));
 
     /** A fixed floor at `x` and a ball 1 m above it. */
     const drop = (x: number, colliderId: number, bvhUrl?: string): [EntityId, EntityId] => {

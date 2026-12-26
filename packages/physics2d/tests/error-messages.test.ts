@@ -120,12 +120,7 @@ describe("physics2d error messages", () => {
   it.each([
     ["usePhysics2D", () => usePhysics2D()],
     ["useStaticBody", () => useStaticBody()],
-    [
-      "Physics2DPlugin",
-      () => contact._dispatchContactEvent({ entityA: 1n, entityB: 2n, started: true }),
-    ],
     ["onContact", () => contact.onContact(() => undefined)],
-    ["Physics2DPlugin", () => contact._clearContactCallbacks(1n)],
   ] as const)("%s names itself", async (name, call) => {
     const error = await caught(call);
     expect(error).toBeInstanceOf(GwenContextError);

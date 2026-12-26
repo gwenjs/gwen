@@ -176,8 +176,8 @@ describe("physics3dMeshWorker in a build", { timeout: TIMEOUT }, () => {
   it("no mesh ships no worker", async () => {
     const built = await buildGame(
       actor(
-        physics("useStaticBody, useBoxCollider, onContact"),
-        "useStaticBody();\n  useBoxCollider({ w: 1, h: 1, d: 1 });\n  onContact(() => {});",
+        physics("useStaticBody, useBoxCollider, onAnyContact"),
+        "useStaticBody();\n  useBoxCollider({ w: 1, h: 1, d: 1 });\n  onAnyContact(() => {});",
       ),
     );
     expect(built).toMatchObject(NONE);

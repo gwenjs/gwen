@@ -56,13 +56,11 @@ const mockBridge = fakeBridge(
 import { readCollisionEvents, type InternalCollisionEvent } from "@gwenjs/physics-core";
 import * as staging from "../src/plugin/event-staging";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
-import { onContact } from "../src/composables/on-contact";
 import {
   copyWasmEvents,
   createStagedEventBuffer,
   encodeLocalEvents,
 } from "../src/plugin/event-staging";
-import type { CollisionContact } from "../src/types/events";
 import { createEntityId, GwenWasmError, GwenWasmPanicError, type GwenEngine } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
@@ -314,11 +312,6 @@ describe("Physics3D collision events — WASM backend mode", () => {
     service.createBody(createEntityId(5, 0));
     service.createBody(createEntityId(6, 0));
 
-    const seen: CollisionContact[] = [];
-    onContact((contact) => {
-      seen.push(contact);
-    });
-
     // A consume that wipes the ring must not erase a payload already copied.
     physics3dConsumeEvents.mockImplementation(() => {
       mockEventCount = 0;
@@ -345,7 +338,6 @@ describe("Physics3D collision events — WASM backend mode", () => {
       expect(engine.hooks.callHook).toHaveBeenCalledWith("physics:collision", [
         expect.objectContaining(contact),
       ]);
-      expect(seen).toEqual([expect.objectContaining(contact)]);
     } finally {
       physics3dConsumeEvents.mockImplementation(() => undefined);
     }
@@ -623,10 +615,6 @@ describe("Physics3D collision events — local mode", () => {
     const deliveredService = delivered.services.get("physics3d") as Physics3DAPI;
     deliveredService.createBody(createEntityId(7, 0));
     deliveredService.createBody(createEntityId(8, 0));
-    const seen: CollisionContact[] = [];
-    onContact((contact) => {
-      seen.push(contact);
-    });
     mockMemoryBuffer = staged.view.buffer;
     mockEventsPtr = 0;
     mockEventCount = staged.count;
@@ -641,9 +629,6 @@ describe("Physics3D collision events — local mode", () => {
       expect(contacts[0]?.aColliderId).toBeUndefined();
       expect(contacts[0]?.bColliderId).toBeUndefined();
       expect(contacts).toEqual([contact]);
-      expect(seen[0]?.aColliderId).toBeUndefined();
-      expect(seen[0]?.bColliderId).toBeUndefined();
-      expect(seen).toEqual([contact]);
       expect(delivered.engine.hooks.callHook).toHaveBeenCalledWith("physics:collision", [contact]);
     } finally {
       mockEventCount = 0;
