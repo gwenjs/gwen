@@ -1,11 +1,6 @@
 import { describe, expectTypeOf, it } from "vitest";
 
-import type {
-  CollisionContact,
-  LayerSelector,
-  PhysicsConfigBase,
-  SensorState,
-} from "@gwenjs/physics-core";
+import type { CollisionContact, PhysicsConfigBase, SensorState } from "@gwenjs/physics-core";
 import { useHook, type GwenProvides } from "#gwen/core";
 import type { EntityId } from "@gwenjs/schema";
 import { useService } from "#gwen/system";
@@ -59,17 +54,11 @@ describe("physics3d composable inference", () => {
     expectTypeOf<Physics3DConfig>().toExtend<PhysicsConfigBase<"3d">>();
   });
 
-  it("compound and bulk options name their filters layer and mask", () => {
-    expectTypeOf<keyof CompoundColliderOptions3D>().toEqualTypeOf<
-      "shapes" | "layer" | "mask" | "group"
-    >();
+  it("compound and bulk options name their filter group", () => {
+    expectTypeOf<keyof CompoundColliderOptions3D>().toEqualTypeOf<"shapes" | "group">();
     expectTypeOf<keyof BulkStaticBoxesOptions>().toEqualTypeOf<
-      "positions" | "halfExtents" | "friction" | "restitution" | "layer" | "mask" | "group"
+      "positions" | "halfExtents" | "friction" | "restitution" | "group"
     >();
-    expectTypeOf<CompoundColliderOptions3D["layer"]>().toEqualTypeOf<LayerSelector | undefined>();
-    expectTypeOf<CompoundColliderOptions3D["mask"]>().toEqualTypeOf<LayerSelector | undefined>();
-    expectTypeOf<BulkStaticBoxesOptions["layer"]>().toEqualTypeOf<LayerSelector | undefined>();
-    expectTypeOf<BulkStaticBoxesOptions["mask"]>().toEqualTypeOf<LayerSelector | undefined>();
     expectTypeOf<keyof RaycastOpts>().toEqualTypeOf<
       "direction" | "maxDist" | "solid" | "origin" | "groups" | "ignore"
     >();
@@ -111,7 +100,7 @@ describe("physics3d composable inference", () => {
     expectTypeOf(useMeshCollider).returns.toEqualTypeOf<MeshColliderHandle3D>();
     useMeshCollider("./a.glb");
     useMeshCollider("../maps/a.glb");
-    useMeshCollider("./a.glb", { mesh: "T", friction: 1, sensor: true, layer: "ground" });
+    useMeshCollider("./a.glb", { mesh: "T", friction: 1, sensor: true });
     useMeshCollider({ vertices });
     useMeshCollider(handle);
     // The build reads only a literal that starts with ./ or ../ and ends in .glb.
@@ -131,7 +120,7 @@ describe("physics3d composable inference", () => {
     const handle = preloadMeshCollider("bvh-1.bin");
     expectTypeOf(useMeshCollider).returns.toEqualTypeOf<MeshColliderHandle3D>();
     useMeshCollider(handle);
-    useMeshCollider(handle, { friction: 1, layer: "ground", sensor: true });
+    useMeshCollider(handle, { friction: 1, sensor: true });
     useMeshCollider(handle, {});
     useMeshCollider({ vertices });
     useMeshCollider("./a.glb", { mesh: "T" });

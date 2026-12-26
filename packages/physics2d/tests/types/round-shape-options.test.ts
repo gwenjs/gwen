@@ -8,11 +8,10 @@ import { compileSnippets, packageDirOf } from "../support/ts-program";
 
 const packageDir = packageDirOf(import.meta.url, "../..");
 
-const all =
-  "offsetX: 1, offsetY: 1, sensor: true, friction: 1, restitution: 1, oneWay: true, layer: 1, mask: 1";
+const all = "offsetX: 1, offsetY: 1, sensor: true, friction: 1, restitution: 1, oneWay: true";
 /** The names every 3D collider option bag has. */
 const shared =
-  '"layer" | "mask" | "sensor" | "oneWay" | "material" | "offsetX" | "offsetY" | "offsetZ" | "friction" | "restitution" | "group"';
+  '"sensor" | "oneWay" | "material" | "offsetX" | "offsetY" | "offsetZ" | "friction" | "restitution" | "group"';
 const names = 'import { useCapsuleCollider, useSphereCollider } from "../../src/index.js";';
 const boxNames =
   'import { useBoxCollider, useDynamicBody, usePhysics2D } from "../../src/index.js";';

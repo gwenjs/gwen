@@ -21,11 +21,9 @@ const snippets = {
     ["useBoxCollider({ w: 1, h: 1, group: player });"],
     ["useSphereCollider({ radius: 1, group: Groups.ground });"],
     ["useCapsuleCollider({ radius: 1, height: 2, group: Groups.ground });"],
-    // Valid before `group`, and still valid beside it.
     ['declare const options: BoxColliderOptions<"2d">;'],
-    ["useBoxCollider({ ...options, mask: 4 });"],
+    ["useBoxCollider({ ...options });"],
     ['export interface Crate extends BoxColliderOptions<"2d"> { readonly hp: number }'],
-    ["useBoxCollider({ w: 1, h: 1, group: Groups.player, layer: 1, mask: 1 });"],
   ],
   // 2551: no such property, a near one exists. 2322: a wrong type. 2561: an unknown option, near.
   refused: [
@@ -76,7 +74,57 @@ const others = {
   ],
 } satisfies Record<string, [source: string, code?: number][]>;
 
+/** Each `[before, after]` call with a `layer`, then a `mask`. 2353: an unknown property. */
+function removed(prefix: string, head: string[], options: readonly (readonly string[])[]) {
+  const lines = head.map((source): [source: string, code?: number] => [source]);
+  const refused = options.flatMap(([open, close]) =>
+    ["layer: 1", 'mask: "wall"'].map((option): [string, number] => [
+      `${open}${option}${close}`,
+      2353,
+    ]),
+  );
+  return compileSnippets(packageDir, prefix, { refused: [...lines, ...refused] });
+}
+
 describe("2D collision group types, compiled against the physics2d sources", () => {
+  it("2d composables refuse layer and mask", () => {
+    const { reported, expected } = removed(
+      "__collision-group-composable-",
+      [
+        'import { useBoxCollider, useCapsuleCollider, useSphereCollider } from "../../src/index.js";',
+        'import { usePolygonCollider, usePolylineCollider } from "../../src/index.js";',
+        "declare const points: readonly { x: number; y: number }[];",
+      ],
+      [
+        ["useBoxCollider({ w: 1, h: 1, ", " });"],
+        ["useSphereCollider({ radius: 1, ", " });"],
+        ["useCapsuleCollider({ radius: 1, height: 2, ", " });"],
+        ["usePolygonCollider({ points, ", " });"],
+        ["usePolylineCollider({ points, ", " });"],
+      ],
+    );
+    expect(reported).toEqual(expected);
+  }, 60_000);
+
+  it("2d service and tilemap refuse layer and mask", () => {
+    const { reported, expected } = removed(
+      "__collision-group-service-",
+      [
+        'import type { Physics2DAPI, PhysicsColliderDef } from "../../src/index.js";',
+        'import type { ColliderFilterOptions } from "@gwenjs/physics-core";',
+        "declare const physics: Physics2DAPI;",
+        'declare const id: Parameters<Physics2DAPI["addBallCollider"]>[0];',
+      ],
+      [
+        ["physics.addBoxCollider(id, 1, 1, { ", " });"],
+        ["physics.addBallCollider(id, 1, { ", " });"],
+        ['({ shape: "box", ', " }) satisfies PhysicsColliderDef;"],
+        ["({ ", " }) satisfies ColliderFilterOptions;"],
+      ],
+    );
+    expect(reported).toEqual(expected);
+  }, 60_000);
+
   it("2d type error", () => {
     const { reported, expected } = compileSnippets(packageDir, "__collision-group-", snippets);
     expect(reported).toEqual(expected);

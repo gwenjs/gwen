@@ -40,15 +40,22 @@ const filtered = (text: string): string[] =>
 const queryFilter = (text: string): string =>
   text.split("\n### QueryFilter\n")[1]?.split("\n## ")[0]?.split("\n### ")[0] ?? "";
 
+// The 2D pages still name the `layer` a collider had: a later part rewrites them.
 const LANGUAGES = [
   {
     root: "docs",
-    says: "A collider with no `group` and no `layer` is in every group: a query that names a group sees it.",
+    says: {
+      "2d": "A collider with no `group` and no `layer` is in every group: a query that names a group sees it.",
+      "3d": "A collider with no `group` is in every group: a query that names a group sees it.",
+    },
     never: ["`layer` still applies", "instead of `mask`", "both fields default"],
   },
   {
     root: "docs/fr",
-    says: "Un collider sans `group` ni `layer` est dans tous les groupes : une requête qui nomme un groupe le voit.",
+    says: {
+      "2d": "Un collider sans `group` ni `layer` est dans tous les groupes : une requête qui nomme un groupe le voit.",
+      "3d": "Un collider sans `group` est dans tous les groupes : une requête qui nomme un groupe le voit.",
+    },
     never: ["`layer` s'applique toujours", "à la place de `mask`", "les deux champs valent"],
   },
 ];
@@ -56,13 +63,13 @@ const LANGUAGES = [
 describe("physics API pages on the filter of a query", () => {
   it("the physics API pages filter a query with groups only", () => {
     const found = LANGUAGES.flatMap(({ root, says, never }) =>
-      ["2d", "3d"].map((dim) => {
+      (["2d", "3d"] as const).map((dim) => {
         const page = `${root}/api/physics${dim}.md`;
         const text = read(page);
         return {
           page,
           calls: filtered(text),
-          says: text.includes(says),
+          says: text.includes(says[dim]),
           stale: never.filter((phrase) => text.includes(phrase)),
           // Only the 2D pages have the section.
           filterSection: dim === "3d" || queryFilter(text).includes("`groups`"),

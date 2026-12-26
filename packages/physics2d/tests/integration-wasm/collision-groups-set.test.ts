@@ -45,7 +45,11 @@ function kept<T>(value: T | undefined): T {
 }
 
 async function openWorld() {
-  const { handle, wasm } = await openEngine(64);
+  const warnings: string[] = [];
+  const { handle, wasm } = await openEngine(64, {
+    minLevel: "warn",
+    providers: [{ handle: (entry) => void warnings.push(entry.message) }],
+  });
   const { engine } = handle;
   const gravity = { x: 0, y: -10 };
   await engine.use(Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: 1, gravity }));
@@ -82,12 +86,14 @@ async function openWorld() {
     return held;
   };
   const asleep = (id: EntityId) => wasm.physics_is_body_sleeping(entityIndex(id));
-  return { engine, physics, advance, y, define, spawn, holds, asleep };
+  return { engine, physics, advance, y, define, spawn, holds, asleep, warnings };
 }
 
 /** A box 4 units wide around `offsetX`, its top at the height of its actor. */
-const useGround = (options: { group?: PhysicsGroup }, offsetX = 0) =>
-  useBoxCollider({ w: 4, h: 1, offsetX, offsetY: -0.5, ...options });
+const useGround = (
+  options: { group?: PhysicsGroup; layer?: unknown; mask?: unknown },
+  offsetX = 0,
+) => useBoxCollider({ w: 4, h: 1, offsetX, offsetY: -0.5, ...options });
 
 describe("setGroup on a 2D collider", () => {
   it("set touches", async () => {
@@ -242,6 +248,33 @@ describe("setGroup on a 2D collider", () => {
       old: ["player"],
       own: ["ghost"],
     });
+  });
+
+  it("set warns for a removed mask only", async () => {
+    const found = [];
+    // A `mask` is what plain JS can still leave: the types have none.
+    for (const options of [{}, { layer: undefined, mask: undefined }, { mask: 0 }]) {
+      const world = await openWorld();
+      let body: ReturnType<typeof useStaticBody> | undefined;
+      let collider: BodyCollider | undefined;
+      const def = await world.define(() => {
+        body = useStaticBody();
+        collider = useGround(options);
+      });
+      world.spawn(def, 0);
+      const before = await world.holds();
+      regroup(kept(collider), Groups.water);
+      const set = await world.holds();
+      world.engine.run(() => kept(body).disable());
+      world.engine.run(() => kept(body).enable());
+      const later = await world.holds();
+      const warned = world.warnings.filter((text) => text.includes("PHYSICS:LAYER_OPTION_REMOVED"));
+      found.push({ before, set, later, warned });
+    }
+
+    const quiet = { before: ["player", "ghost"], set: ["ghost"], later: ["ghost"], warned: [] };
+    const once = __GWEN_DEV__ ? [expect.stringContaining("`group` of `defineCollisions`")] : [];
+    expect(found).toEqual([quiet, quiet, { ...quiet, warned: once }]);
   });
 
   it("set 2nd table", async () => {

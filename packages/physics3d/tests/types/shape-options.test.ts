@@ -7,7 +7,7 @@ import { createPackageProgram, packageDirOf } from "../support/ts-program";
 const dir = packageDirOf(import.meta.url, "../..");
 
 const all =
-  'sensor: true, oneWay: true, offsetX: 1, offsetY: 1, offsetZ: 1, friction: 1, restitution: 1, material: "ice", layer: 1, mask: 1';
+  'sensor: true, oneWay: true, offsetX: 1, offsetY: 1, offsetZ: 1, friction: 1, restitution: 1, material: "ice"';
 
 /** Each call and the codes it must report. 2322: a wrong value. 2561: an unknown name, near. */
 const calls: [call: string, codes: number[]][] = [
@@ -35,7 +35,7 @@ const hullImports = [
 const ball = 'type: "sphere", radius: 1';
 const hulls: typeof calls = [
   ["useConvexCollider({ vertices, sensor: true });", []],
-  [`useCompoundCollider({ shapes: [{ ${ball}, sensor: true }], layer: 1, mask: 1 });`, []],
+  [`useCompoundCollider({ shapes: [{ ${ball}, sensor: true }] });`, []],
   [`const one: UseCompoundShape3D = { ${ball}, offsetY: 1, friction: 1 };`, []],
   ["const all: UseCompoundColliderOptions3D = { shapes: [one] };", []],
   ["useCompoundCollider(all);", []],
@@ -124,7 +124,7 @@ const fieldImports = [
 const grid = "heights, rows: 2, cols: 2";
 const fields: typeof calls = [
   [
-    `const field = useHeightfieldCollider({ ${grid}, friction: 1, restitution: 1, material: "ice", layer: 1, mask: 1 });`,
+    `const field = useHeightfieldCollider({ ${grid}, friction: 1, restitution: 1, material: "ice" });`,
     [],
   ],
   ["const handle: BodyCollider = field;", []],
