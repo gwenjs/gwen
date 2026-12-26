@@ -179,9 +179,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 - `offsetX?: number`, `offsetY?: number`, `offsetZ?: number` — Local position offset
 - `sensor?: boolean` — Events only, holds nothing (was `isSensor`)
 - `oneWay?: boolean` — A one-way platform holds bodies on its upper side only, the side against gravity. A turned platform turns that side. The angle of the other body does not matter.
-- `layer?: number | string | Array<number | string>` — Membership. A number is a raw bitmask. A string is a bit name from `Physics3DConfig.layers`. An array is OR-ed.
-- `mask?: number | string | Array<number | string>` — Collision filter. Same shapes as `layer`.
-- `group?: PhysicsGroup` — A group from `defineCollisions`, see [Collision groups](#collision-groups). It wins over `layer` and `mask`, and replaces those of the body. Beside a `layer` or `mask` of the same collider, dev warns `PHYSICS:GROUP_AND_LAYER`.
+- `group?: PhysicsGroup` — A group from `defineCollisions`, see [Collision groups](#collision-groups).
 - `material?: string` — Preset name: `default`, `ice`, `rubber`, or `metal`. An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`. Resolved on the WASM backend only.
 - `friction?: number` — Surface friction, 0 or more. An explicit number replaces the preset friction.
 - `restitution?: number` — Bounciness, `0` for none, for example `0.7`. An explicit number replaces the preset restitution.
@@ -190,9 +188,9 @@ An explicit `friction` or `restitution` overrides that one field of the `materia
 
 `useConvexCollider` and each shape of `useCompoundCollider` take `sensor` (was `isSensor`).
 
-**Convex** accepts `sensor`, `layer`, `mask`, `group`, `material`, `friction`, and `restitution` with the same meaning. It has no position offset and no `oneWay`. The vertices are copied at the call.
+**Convex** accepts `sensor`, `group`, `material`, `friction`, and `restitution` with the same meaning. It has no position offset and no `oneWay`. The vertices are copied at the call.
 
-**Heightfield** accepts `layer`, `mask`, `group`, `material`, `friction`, and `restitution` with the same meaning. It has no `sensor`, no `oneWay` and no position offset. The heights are copied at the call.
+**Heightfield** accepts `group`, `material`, `friction`, and `restitution` with the same meaning. It has no `sensor`, no `oneWay` and no position offset. The heights are copied at the call.
 
 `useHeightfieldCollider` returns a `HeightfieldColliderHandle3D`: a `BodyCollider` with `update()`. `update(heights)` copies the heights, keeps `colliderId`, `enabled`, the material and the filter, and does nothing after `remove()`. With no body in the world (in the factory, or while off) the heights are not checked: the next build throws `PHYSICS3D:INVALID_SHAPE` or `INVALID_COLLIDER`. In the world, refused heights throw the same codes and the collider is out of the world until a good `update()`, or a next build with the last good heights.
 
@@ -202,9 +200,9 @@ useHeightfieldCollider({ heights: new Float32Array(16), rows: 4, cols: 4, scaleX
 useBoxCollider({ w: 1, h: 4, d: 32, offsetX: 16 })
 ```
 
-**Mesh** accepts `offsetX`, `offsetY`, `offsetZ`, `sensor`, `layer`, `mask`, `group`, `material`, `friction`, and `restitution` with the same meaning. An explicit `friction` or `restitution` overrides that one field of the `material` preset, `0` included. The preset density is not applied to a mesh.
+**Mesh** accepts `offsetX`, `offsetY`, `offsetZ`, `sensor`, `group`, `material`, `friction`, and `restitution` with the same meaning. An explicit `friction` or `restitution` overrides that one field of the `material` preset, `0` included. The preset density is not applied to a mesh.
 
-**Compound** accepts `layer`, `mask` and `group` with the same meaning, shared by every shape. It has no `material`. Each shape in `shapes` has its own offset, `sensor`, `friction`, and `restitution`. Without `layer`, `mask` or `group`, those of the body hold.
+**Compound** accepts `group` with the same meaning, shared by every shape. It has no `material`. Each shape in `shapes` has its own offset, `sensor`, `friction`, and `restitution`. A compound with no `group` touches every group.
 
 **Box collider:**
 - `w: number` — Width (X)
@@ -305,7 +303,13 @@ The direction of a cast (`castRay`, `castShape`, `useRaycast`, `useShapeCast`) c
 
 Cast rays for hit detection (ground checks, line-of-sight, etc.):
 
-```ts
+```ts check
+import { onUpdate } from '@gwenjs/core/system'
+import { defineCollisions, usePhysics3D } from '@gwenjs/physics3d'
+
+declare const player: { x: number; y: number; z: number }
+// The ray starts inside the player: its collider takes `Groups.player`
+const Groups = defineCollisions({ player: ['terrain'], terrain: [] })
 const physics = usePhysics3D()
 
 onUpdate(() => {
@@ -313,7 +317,7 @@ onUpdate(() => {
     { x: player.x, y: player.y + 0.1, z: player.z },
     { x: 0, y: -1, z: 0 },
     0.5,
-    { layer: Layers.player, mask: Layers.terrain },
+    { groups: [Groups.terrain] },
   )
   if (hit) {
     console.log('On ground, distance:', hit.distance)
@@ -322,13 +326,18 @@ onUpdate(() => {
 })
 ```
 
-`castRay(origin, direction, maxDist, opts?)` returns the nearest `RayHit` (`entity`, `distance`, `normal`, `point`) or `null`. `opts` takes `layer`, `mask` and `solid`, plus the [query filters](#query-filters).
+`castRay(origin, direction, maxDist, opts?)` returns the nearest `RayHit` (`entity`, `distance`, `normal`, `point`) or `null`. `opts` takes `solid`, plus the [query filters](#query-filters).
 
 ### Shape Casts
 
 Cast a shape (box, sphere, capsule) to check for collisions along a path:
 
-```ts
+```ts check
+import { onUpdate } from '@gwenjs/core/system'
+import { defineCollisions, usePhysics3D } from '@gwenjs/physics3d'
+
+// The sphere starts on the player: its collider takes `Groups.player`
+const Groups = defineCollisions({ player: ['terrain'], enemy: ['terrain'], terrain: [] })
 const physics = usePhysics3D()
 
 onUpdate(() => {
@@ -338,7 +347,7 @@ onUpdate(() => {
     { x: 1, y: 0, z: 0 },
     { type: 'sphere', radius: 0.5 },
     10,
-    { mask: Layers.terrain | Layers.enemy },
+    { groups: [Groups.terrain, Groups.enemy] },
   )
   if (hit) {
     console.log('Obstacle ahead at distance:', hit.distance)
@@ -352,7 +361,13 @@ onUpdate(() => {
 
 Check what's currently overlapping a shape:
 
-```ts
+```ts check
+import { onUpdate } from '@gwenjs/core/system'
+import { defineCollisions, usePhysics3D } from '@gwenjs/physics3d'
+
+declare const explosionPos: { x: number; y: number; z: number }
+// The walls take `Groups.terrain`: the query does not list it
+const Groups = defineCollisions({ player: ['terrain'], enemy: ['terrain'], terrain: [] })
 const physics = usePhysics3D()
 
 onUpdate(() => {
@@ -360,7 +375,7 @@ onUpdate(() => {
     explosionPos,
     { x: 0, y: 0, z: 0, w: 1 },
     { type: 'sphere', radius: 5 },
-    { layer: Layers.projectile, mask: Layers.enemy | Layers.player },
+    { groups: [Groups.enemy, Groups.player] },
   )
   inBlast.forEach((entityId) => {
     console.log('Entity in blast radius:', entityId)
@@ -398,18 +413,20 @@ The handle reports `hit`, `entity`, `distance`, `normal` and `point` (`useShapeC
 
 `castRay`, `castShape`, `overlapShape`, `useRaycast`, `useShapeCast` and `useOverlap` also take two filters:
 
-- `groups`: the layers and groups the query sees, as a `PhysicsGroup`, a mask, a name of `Physics3DConfig.layers` or a list. A collider is seen when one of its own layers, or its group, is in it. `[]` is every layer, `0` none.
+- `groups`: the groups the query sees, as a `PhysicsGroup` or a list. A collider is seen when its `group` is in it, or when it has none. `[]` is every group.
 - `ignore`: an entity whose body is skipped. A dead one, or one with no body, skips nothing.
 
-With both `groups` and `mask`, `groups` is used; `layer` still applies. An unknown name throws `PHYSICS3D:UNKNOWN_LAYER`. A composable reads `groups` once, at its call, and `ignore` at each step.
+A composable reads `groups` once, at its call, and `ignore` at each step.
 
-`projectPoint` takes `groups` too, instead of `mask`, and no `ignore`.
+`projectPoint` takes `groups` too, and no `ignore`.
 
 ```ts check
-import { usePhysics3D, useRaycast } from '@gwenjs/physics3d'
+import { defineCollisions, usePhysics3D, useRaycast } from '@gwenjs/physics3d'
 import type { EntityId } from '@gwenjs/schema'
 
 declare const self: EntityId
+
+const Groups = defineCollisions({ player: ['ground'], ground: [] })
 
 const at = { x: 0, y: 1, z: 0 }
 const down = { x: 0, y: -1, z: 0 }
@@ -419,12 +436,12 @@ const ground = useRaycast({
   origin: () => at,
   direction: down,
   maxDist: 2,
-  groups: ['ground'],
+  groups: [Groups.ground],
   ignore: self,
 })
 
 // The same filters on a one-time query
-const hit = usePhysics3D().castRay(at, down, 2, { groups: 'ground', ignore: self })
+const hit = usePhysics3D().castRay(at, down, 2, { groups: Groups.ground, ignore: self })
 ```
 
 ## Joints
@@ -516,7 +533,7 @@ export const Groups = defineCollisions({ player: ['ground'], enemy: ['ground'], 
 useBoxCollider({ w: 1, h: 2, group: Groups.player })
 ```
 
-`setGroup(group)` on the handle of a collider composable changes who it touches, at any time. It replaces its `group`, `layer` and `mask`; on a compound, `colliders[i].setGroup` changes that shape only.
+`setGroup(group)` on the handle of a collider composable changes who it touches, at any time. It replaces its `group`; on a compound, `colliders[i].setGroup` changes that shape only.
 A contact with no link left ends at the next step. The group holds over `enabled`, `disable()`, `enable()` and a pool reuse; after `remove()` the call does nothing.
 
 ```ts check
@@ -537,11 +554,11 @@ export const HeroActor = defineActor(definePrefab([]), () => {
 - One side of a link is enough: `ground` lists nothing and still holds `player`.
 - A group touches itself only when it lists itself.
 - Two groups with no link pass through each other, with no contact and no sensor event.
-- A collider with no `group`, `layer` or `mask`, on a body with none, touches every group.
+- A collider with no `group` touches every group.
 - A table holds 32 groups at most.
 - A world uses one table. In dev, a second one throws `PHYSICS:SECOND_COLLISION_TABLE`.
 
-A query takes a group too, in `groups`, alone or in a list with layer names and masks. It sees the colliders whose `group` is that one, whatever they touch, and those with no `group` and no `layer`, which are in every group. A layer and a group on the same bit are seen alike.
+A query takes a group too, in `groups`, alone or in a list. It sees the colliders whose `group` is that one, whatever they touch, and those with no `group`, which are in every group.
 
 ```ts check
 import { defineCollisions, usePhysics3D } from "@gwenjs/physics3d";
@@ -552,46 +569,6 @@ export function enemyAhead(at: { x: number; y: number; z: number }): boolean {
   const ahead = { x: 1, y: 0, z: 0 };
   return usePhysics3D().castRay(at, ahead, 10, { groups: [Groups.enemy] }) !== null;
 }
-```
-
-## Collision Layers
-
-A collider `layer` or `mask` is a number, a string, or an array. A number is a raw bitmask. A string is a bit name from `Physics3DConfig.layers` (the value there is a bit index, and the mask is `1 << index`). An array is OR-ed. An omitted filter, or an empty array, is every bit.
-
-`defineLayers` returns a shallow copy of the mask map you pass (bitmasks such as `1 << 0`), ready to use as a numeric `layer` or `mask`.
-
-Use layers to control which objects collide:
-
-```ts
-import { defineLayers } from '@gwenjs/physics3d'
-
-export const Layers = defineLayers({
-  player:    1 << 0,
-  enemy:     1 << 1,
-  terrain:   1 << 2,
-  projectile: 1 << 3,
-  debris:    1 << 4,
-})
-
-// Player collides with terrain only
-const PlayerActor = defineActor(PlayerPrefab, () => {
-  useDynamicBody()
-  useCapsuleCollider({
-    radius: 0.4, height: 1.8,
-    layer: Layers.player,
-    mask: Layers.terrain
-  })
-})
-
-// Projectile collides with everything except other projectiles
-const ProjectileActor = defineActor(ProjectilePrefab, () => {
-  useDynamicBody()
-  useSphereCollider({
-    radius: 0.1,
-    layer: Layers.projectile,
-    mask: Layers.player | Layers.enemy | Layers.terrain | Layers.debris
-  })
-})
 ```
 
 ## In Practice
@@ -638,7 +615,6 @@ The path must be a string literal in the call, or an identifier bound by `const`
 - `initialLinearVelocity?: Partial<Vec3>` — Starting velocity
 - `initialAngularVelocity?: Partial<Vec3>` — Starting angular velocity
 - `quality?: QualityPreset` — `'low'`, `'medium'`, `'high'`, or `'esport'` (default: `'medium'`)
-- `layer?`, `mask?` — Default of every shape composable of the actor, the heightfield included; a shape wins, each on its own, `0` included
 - `material?`, `isSensor?` — Not applied: set them on each shape
 
 **Kinematic body (`KinematicBodyOptions<"3d">`):**
@@ -646,7 +622,7 @@ The path must be a string literal in the call, or an identifier bound by `const`
 - `initialRotation?: Quat`
 - `fixedRotation?` — When true, angular velocity calls are ignored
 
-`useStaticBody` accepts `StaticBodyOptions<"3d">`: `layer` and `mask` are the default of every collider composable, the heightfield included; `material` and `isSensor` are not applied.
+`useStaticBody` accepts `StaticBodyOptions<"3d">`: `material` and `isSensor` are not applied. Put a `group` on each collider, the heightfield included.
 
 ### Applying Forces
 
@@ -677,8 +653,14 @@ const angVel = body.angularVelocity
 
 For large mesh colliders, preload the BVH to avoid stutters during gameplay. With `vite.bvhPrebake: true`, pass a relative `.glb` path as a string literal: the build bakes the file and rewrites the call to the url of the baked `.bin` (`mesh` is the only option, as in `useMeshCollider`). Otherwise pass the url of a baked `.bin` file that you serve. A `.glb` path the build did not rewrite throws `PHYSICS3D:INVALID_SHAPE`.
 
-```ts
-import { preloadMeshCollider } from '@gwenjs/physics3d'
+```ts check
+import type { GwenEngine } from '@gwenjs/core'
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
+import { defineCollisions, preloadMeshCollider, useMeshCollider, useStaticBody } from '@gwenjs/physics3d'
+
+declare const engine: GwenEngine
+
+const Groups = defineCollisions({ player: ['ground'], ground: [] })
 
 // The call needs a current engine. Outside one it throws
 // GwenContextError CORE:OUTSIDE_ENGINE_CONTEXT.
@@ -689,9 +671,9 @@ const servedBvh = engine.run(() => preloadMeshCollider('/bvh/terrain.bin'))
 await terrainBvh.ready
 
 // Later, in an actor:
-const TerrainActor = defineActor(TerrainPrefab, () => {
+export const TerrainActor = defineActor(definePrefab([]), () => {
   useStaticBody()
-  useMeshCollider(terrainBvh, { friction: 0.8, layer: 'ground' })  // No second fetch
+  useMeshCollider(terrainBvh, { friction: 0.8, group: Groups.ground })  // No second fetch
 })
 ```
 
@@ -701,7 +683,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 | Function | Returns | Purpose |
 |---|---|---|
-| `useStaticBody(opts?)` | `StaticBodyHandle` | Static (immovable) body. `layer` and `mask`: default of boxes, spheres and capsules. |
+| `useStaticBody(opts?)` | `StaticBodyHandle` | Static (immovable) body. |
 | `useDynamicBody(opts?)` | `DynamicBodyHandle` | Fully simulated body. |
 | `useKinematicBody(opts?)` | `KinematicBodyHandle` | Manually driven body. |
 | `useBoxCollider(opts)` | `BoxColliderHandle` | Box-shaped collider. |
@@ -715,7 +697,6 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 | `useShapeCast(opts)` | `UseShapeCastHandle` | Shape-cast slot. The physics step writes the handle after each step, with the answer of `castShape`. |
 | `useOverlap(opts)` | `UseOverlapHandle` | Overlap slot. The physics step writes the handle after each step, with the answer of `overlapShape`. |
 | `useJoint(opts)` | `UseJointHandle` | Physics constraint joint. |
-| `defineLayers(def)` | `Record<string, number>` | Named collision layers. |
 
 ### Event Handlers
 
