@@ -240,6 +240,7 @@ useBoxCollider({ w: 1, h: 4, d: 32, offsetX: 16 })
 - `scaleX?: number` — Largeur du heightfield dans le monde, en mètres. Vaut `1` par défaut
 - `scaleY?: number` — Multiplicateur de hauteur maximale dans le monde, en mètres. Vaut `1` par défaut
 - `scaleZ?: number` — Profondeur du heightfield dans le monde, en mètres. Vaut `1` par défaut
+- `group?: PhysicsGroup` — Voir [Groupes de collision](#groupes-de-collision)
 
 ## Événements
 

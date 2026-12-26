@@ -240,6 +240,7 @@ useBoxCollider({ w: 1, h: 4, d: 32, offsetX: 16 })
 - `scaleX?: number` — World-space width of the heightfield in metres. Defaults to `1`
 - `scaleY?: number` — World-space maximum height multiplier in metres. Defaults to `1`
 - `scaleZ?: number` — World-space depth of the heightfield in metres. Defaults to `1`
+- `group?: PhysicsGroup` — See [Collision groups](#collision-groups)
 
 ## Events
 
