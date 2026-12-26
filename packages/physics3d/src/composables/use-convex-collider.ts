@@ -34,7 +34,7 @@ export interface ConvexColliderOptions {
   layer?: LayerSelector;
   /** Collision mask. Same shapes as `layer`. */
   mask?: LayerSelector;
-  /** A group of `defineCollisions`. It wins over `layer` and `mask`, and those of the body. */
+  /** A group of `defineCollisions`. It wins over `layer` and `mask`. */
   group?: PhysicsGroup;
   /**
    * Material preset name. Built-in names are `default`, `ice`, `rubber`, and `metal`.

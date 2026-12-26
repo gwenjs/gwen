@@ -305,30 +305,25 @@ describe("setGroup on a 3D collider", () => {
 
   it("set over layer", async () => {
     const world = await openActorWorld();
-    const { define, place, spawn, holds, warned } = helpersOf(world);
-    const made: { body: ReturnType<typeof useStaticBody>; collider: BodyCollider }[] = [];
-    const onCollider = await define(() => {
-      made.push({ body: useStaticBody(), collider: useGround(LISTS, place.x) });
+    const { define, spawn, holds, warned } = helpersOf(world);
+    let body: ReturnType<typeof useStaticBody> | undefined;
+    let collider: BodyCollider | undefined;
+    const def = await define(() => {
+      body = useStaticBody();
+      collider = useGround(LISTS);
     });
-    const onBody = await define(() => {
-      made.push({ body: useStaticBody(LISTS), collider: useGround({}, place.x) });
-    });
-    spawn(onCollider, 0);
-    spawn(onBody, 10);
-    const each = async () => [await holds(0), await holds(10)];
-    const before = await each();
-    for (const { collider } of made) regroup(collider, Groups.water);
-    const set = await each();
-    for (const { body } of made) {
-      world.engine.run(() => body.disable());
-      world.engine.run(() => body.enable());
-    }
-    const later = await each();
+    spawn(def, 0);
+    const before = await holds();
+    regroup(kept(collider), Groups.water);
+    const set = await holds();
+    world.engine.run(() => kept(body).disable());
+    world.engine.run(() => kept(body).enable());
+    const later = await holds();
 
     expect({ before, set, later, warned: warned() }).toEqual({
-      before: [["player"], ["player"]],
-      set: [["ghost"], ["ghost"]],
-      later: [["ghost"], ["ghost"]],
+      before: ["player"],
+      set: ["ghost"],
+      later: ["ghost"],
       warned: [],
     });
   });
@@ -388,58 +383,50 @@ describe("setGroup on a 3D collider", () => {
     const world = await openActorWorld(0);
     const { define, place, spawn, touchers, warned } = helpersOf(world);
     const meshes: ReturnType<typeof useMeshCollider>[] = [];
-    const onCollider = await define(() => {
+    const def = await define(() => {
       useStaticBody();
       meshes.push(useMeshCollider({ __bvhUrl: "/bvh/own.bin", offsetX: place.x, ...LISTS }));
     });
-    const onBody = await define(() => {
-      useStaticBody(LISTS);
-      meshes.push(useMeshCollider({ __bvhUrl: "/bvh/body.bin", offsetX: place.x }));
-    });
-    spawn(onCollider, 0);
-    spawn(onBody, 10);
+    spawn(def, 0);
     const status = meshes.map((mesh) => mesh.status);
     for (const mesh of meshes) regroup(mesh, Groups.water);
     // The balls are across the mesh when it lands: a step under the old group would touch them.
-    const atLanding = touchers([0, 10]);
+    const atLanding = touchers([0]);
     answer();
     await Promise.all(meshes.map((mesh) => mesh.ready));
     const loaded = await atLanding();
-    const atRebuild = touchers([0, 10]);
+    const atRebuild = touchers([0]);
     const { vertices, indices } = plane();
     await Promise.all(meshes.map((mesh) => mesh.rebuild(vertices, indices)));
     const rebuilt = await atRebuild();
 
     expect({ status, loaded, rebuilt, warned: warned() }).toEqual({
-      status: ["loading", "loading"],
-      loaded: [["ghost"], ["ghost"]],
-      rebuilt: [["ghost"], ["ghost"]],
+      status: ["loading"],
+      loaded: [["ghost"]],
+      rebuilt: [["ghost"]],
       warned: [],
     });
   });
 
   it("set on heightfield", async () => {
-    // A heightfield takes no offset, and a static body no start pose: one world for each.
-    const bodies = { "its own layer and mask": [{}, LISTS], "those of its body": [LISTS, {}] };
-    const found: Record<string, unknown> = {};
-    for (const [name, [onBody, onCollider]] of Object.entries(bodies)) {
-      const world = await openActorWorld(0);
-      const { define, spawn, touchers, warned } = helpersOf(world);
-      let terrain: ReturnType<typeof useHeightfieldCollider> | undefined;
-      const def = await define(() => {
-        useStaticBody(onBody);
-        terrain = useHeightfieldCollider({ ...field(), ...onCollider });
-      });
-      spawn(def, 0);
-      regroup(kept(terrain), Groups.water);
-      const set = await touchers([0])();
-      const atUpdate = touchers([0]);
-      world.engine.run(() => kept(terrain).update(field().heights));
-      found[name] = { set, updated: await atUpdate(), warned: warned() };
-    }
+    const world = await openActorWorld(0);
+    const { define, spawn, touchers, warned } = helpersOf(world);
+    let terrain: ReturnType<typeof useHeightfieldCollider> | undefined;
+    const def = await define(() => {
+      useStaticBody();
+      terrain = useHeightfieldCollider({ ...field(), ...LISTS });
+    });
+    spawn(def, 0);
+    regroup(kept(terrain), Groups.water);
+    const set = await touchers([0])();
+    const atUpdate = touchers([0]);
+    world.engine.run(() => kept(terrain).update(field().heights));
 
-    const expected = { set: [["ghost"]], updated: [["ghost"]], warned: [] };
-    expect(found).toEqual({ "its own layer and mask": expected, "those of its body": expected });
+    expect({ set, updated: await atUpdate(), warned: warned() }).toEqual({
+      set: [["ghost"]],
+      updated: [["ghost"]],
+      warned: [],
+    });
   });
 
   it("set on compound", async () => {

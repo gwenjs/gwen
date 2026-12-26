@@ -30,7 +30,6 @@ export type { CompoundColliderOptions3D } from "../types/colliders";
  * that body is static, at the actor's node. An empty list adds nothing.
  *
  * @param options - Ordered list of primitive shapes and optional shared layer/mask or group.
- *   Without them, each shape takes the layer and mask of the body.
  * @returns A {@link CompoundColliderHandle3D} with the index in the actor of each shape, in
  *   `options.shapes` order, and a `remove()` method that detaches them all. `colliders` holds
  *   the handle of each shape, in the same order.

@@ -248,35 +248,6 @@ describe("the 3D body composables", () => {
       expect(round(physics.getAngularVelocity(locked)?.y)).toBe(0);
     }
     expect(iterations).toEqual([2, 2]);
-
-    // `layer` and `mask` are the default of record shapes, not of service shapes. The ball is of
-    // layer 8 and meets layer 2 only.
-    const holds = async (composable: () => void, byService: boolean) => {
-      const still = await openActorWorld();
-      await still.spawn(() => {
-        composable();
-        if (byService) usePhysics3D().addCollider(useEntityId(), { shape: BOX });
-        else useShape(box());
-      });
-      const ball = still.engine.createEntity();
-      still.physics.createBody(ball, { initialPosition: { x: 0, y: 2, z: 0 } });
-      still.physics.addCollider(ball, {
-        shape: { type: "sphere", radius: 0.25 },
-        layer: 8,
-        mask: 2,
-      });
-      await still.advance(90);
-      return still.y(ball) > 0;
-    };
-    const heavy = (filter: object) => () => void useDynamicBody({ ...HEAVY, ...filter });
-    expect([
-      await holds(() => void useStaticBody({ layer: 2 }), false),
-      await holds(() => void useStaticBody({ layer: 4 }), false),
-      await holds(() => void useStaticBody({ layer: 2, mask: 1 }), false),
-      await holds(() => void useStaticBody({ layer: 4 }), true),
-      await holds(heavy({ layer: 2 }), false),
-      await holds(heavy({ layer: 4 }), false),
-    ]).toEqual([true, false, false, true, true, false]);
   });
 
   it("through the record", async () => {

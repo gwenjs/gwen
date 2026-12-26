@@ -40,7 +40,6 @@ interface Filter {
   readonly mask?: number | readonly number[];
   readonly sensor?: boolean;
 }
-type BodyFilter = Pick<Filter, "layer" | "mask">;
 
 interface Body {
   /** A use of the body: it builds it in the factory, so the next collider is a late add. */
@@ -52,10 +51,8 @@ interface Body {
 interface Dim {
   readonly name: "2d" | "3d";
   readonly pkg: string;
-  /** `[]` as a layer or a mask of its own: no bit in 2D, every bit in 3D. */
-  readonly emptyListTouches: boolean;
   install(handle: RealEngineHandle): Promise<void>;
-  staticBody(filter?: BodyFilter): Body;
+  staticBody(): Body;
   dynamicBody(x: number, y: number): void;
   /** A shape one unit high. A floor is a box four units wide. */
   collider(shape: Shape, offsetX: number, filter: Filter): void;
@@ -67,13 +64,12 @@ interface Dim {
 const dim2d: Dim = {
   name: "2d",
   pkg: "@gwenjs/physics2d",
-  emptyListTouches: false,
   async install(handle) {
     const gravity = { x: 0, y: -10 };
     await handle.engine.use(p2.Physics2DPlugin({ maxEntities: 128, pixelsPerMeter: 1, gravity }));
   },
-  staticBody(filter) {
-    const body = p2.useStaticBody(filter);
+  staticBody() {
+    const body = p2.useStaticBody();
     return {
       build: () => void body.bodyId,
       enable: () => body.enable(),
@@ -101,13 +97,12 @@ const dim2d: Dim = {
 const dim3d: Dim = {
   name: "3d",
   pkg: "@gwenjs/physics3d",
-  emptyListTouches: true,
   async install(handle) {
     const gravity = { x: 0, y: -10, z: 0 };
     await handle.engine.use(p3.Physics3DPlugin({ maxEntities: 128, gravity }));
   },
-  staticBody(filter) {
-    const body = p3.useStaticBody(filter);
+  staticBody() {
+    const body = p3.useStaticBody();
     return {
       build: () => void body.bodyId,
       enable: () => body.enable(),
@@ -194,8 +189,6 @@ interface Lane {
   readonly floor: Filter;
   readonly faller: Filter;
   readonly shape?: Shape;
-  /** The filter of the floor's static body. */
-  readonly body?: BodyFilter;
   /** The floor's collider joins a built body. */
   readonly late?: boolean;
 }
@@ -210,7 +203,7 @@ async function run(dim: Dim, lanes: readonly Lane[]) {
   for (const [index, lane] of lanes.entries()) {
     const x = index * 10;
     await world.spawn(() => {
-      const body = dim.staticBody(lane.body);
+      const body = dim.staticBody();
       if (lane.late) body.build();
       dim.floor(x, lane.floor);
     });
@@ -347,26 +340,6 @@ describe.each([dim2d, dim3d])("$name collision groups", (dim) => {
         ]);
         expect({ shape, rests, touched }).toEqual({ shape, rests: [meets], touched: [meets] });
       }
-    }
-  });
-
-  it("group beats body", async () => {
-    const shut = { layer: 0, mask: 0 };
-    const open = { layer: 0xffffffff, mask: 0xffffffff };
-    const linked = { floor: { group: Pair.ground }, faller: { group: Pair.player } };
-    const unlinked = { floor: { group: Pair.ground }, faller: { group: Pair.ghost } };
-    for (const late of [false, true]) {
-      const { rests, warnings } = await run(dim, [
-        { ...linked, body: shut, late },
-        { ...unlinked, body: open, late },
-        // With no group, the body's lists hold as before.
-        { floor: {}, faller: {}, body: { layer: [], mask: [] }, late },
-      ]);
-      expect({ late, rests, warnings }).toEqual({
-        late,
-        rests: [true, false, dim.emptyListTouches],
-        warnings: [],
-      });
     }
   });
 

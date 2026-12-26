@@ -5,8 +5,8 @@ it("static body options split the dimension fields by D", () => {
   type Static2d = import("../../src/index.js").StaticBodyOptions<"2d">;
   type Static3d = import("../../src/index.js").StaticBodyOptions<"3d">;
 
-  expectTypeOf<keyof Static2d>().toEqualTypeOf<"layer" | "mask">();
-  expectTypeOf<keyof Static3d>().toEqualTypeOf<"isSensor" | "layer" | "mask" | "material">();
+  expectTypeOf<Static2d>().toEqualTypeOf<Record<string, never>>();
+  expectTypeOf<keyof Static3d>().toEqualTypeOf<"isSensor" | "material">();
 });
 
 it("dynamic body options split the dimension fields by D", () => {
@@ -15,17 +15,9 @@ it("dynamic body options split the dimension fields by D", () => {
   type QualityPreset = import("../../src/index.js").QualityPreset;
 
   expectTypeOf<keyof Dynamic2d>().toEqualTypeOf<
-    | "layer"
-    | "mask"
-    | "mass"
-    | "linearDamping"
-    | "angularDamping"
-    | "fixedRotation"
-    | "gravityScale"
+    "mass" | "linearDamping" | "angularDamping" | "fixedRotation" | "gravityScale"
   >();
   expectTypeOf<keyof Dynamic3d>().toEqualTypeOf<
-    | "layer"
-    | "mask"
     | "mass"
     | "linearDamping"
     | "angularDamping"

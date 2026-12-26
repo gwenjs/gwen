@@ -17,7 +17,8 @@ import type { StaticBodyOptions } from "@gwenjs/physics-core";
  * detection but is never moved by the physics simulation.
  * One body per actor, built when the factory ends or at a first use. A pool reuse keeps it.
  *
- * @param options - `layer` and `mask`: the default of the box, sphere and capsule of the actor.
+ * @param options - `isSensor` and `material`, not applied yet. A body has no `layer` and no `mask`:
+ *   put a `group` on each collider.
  * @returns A {@link StaticBodyHandle} for enabling/disabling the body at runtime.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
@@ -31,10 +32,10 @@ import type { StaticBodyOptions } from "@gwenjs/physics-core";
  *
  * @since 1.0.0
  */
-export function useStaticBody({ layer, mask }: StaticBodyOptions<"3d"> = {}): StaticBodyHandle {
+export function useStaticBody(_options?: StaticBodyOptions<"3d">): StaticBodyHandle {
   const physics = usePhysics3D();
   const entityId = useEntityId("useStaticBody");
-  const body = useDeclaredBody(physics, entityId, "useStaticBody", { kind: "fixed", layer, mask });
+  const body = useDeclaredBody(physics, entityId, "useStaticBody", { kind: "fixed" });
 
   return {
     get bodyId() {
