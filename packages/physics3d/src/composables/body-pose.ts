@@ -1,5 +1,5 @@
 /**
- * @file Where a 3D body starts, shared by the three body composables: its `initialPosition` and
+ * @file Where a 3D body starts, shared by the four body composables: its `initialPosition` and
  * `initialRotation`, else the world pose of the actor's 3D node, at spawn and at each pool acquire.
  */
 import { onDestroy, onDisable, onEnable, useTransform3D } from "#gwen/actor";

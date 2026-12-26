@@ -92,10 +92,13 @@ export const HeroActor = defineActor(definePrefab([]), () => {
 
 Options, en degrés et en unités du monde : `slopeLimit` (45), `stepHeight` (0.35 fois `pixelsPerMeter`) et `snapToGround` (0.2 fois `pixelsPerMeter`). Il n'y a ni `skinWidth`, ni `slideOnSteepSlopes`, ni poussée des corps dynamiques. Une pente jusqu'à `slopeLimit` se parcourt, une marche jusqu'à `stepHeight` est franchie. Un nombre refusé lève `PHYSICS2D:INVALID_QUERY`, un corps sans collider solide `PHYSICS2D:COLLIDER_NOT_FOUND`.
 
+Une plateforme se crée comme en 3D, avec `useKinematicBody()` et `setVelocity`, et elle porte le héros debout dessus. Une plateforme à sens unique (`oneWay: true` sur son collider) laisse le héros la traverser en montant puis se poser dessus.
+
 Limites connues :
 
 - Un héros qui démarre dans un mur n'en est pas repoussé.
 - Sous 0.002 de sa hauteur par frame, une capsule peut rester collée à une marche.
+- Sur une même polyline à sens unique dont un plafond revient au-dessus du sol, un héros qui touche le plafond de la tête perd le sol : utilisez deux polylines.
 
 ## Ce qu'il ne fait pas
 
