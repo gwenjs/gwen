@@ -280,4 +280,13 @@ describe("physics2d errors table", () => {
       expect(section, page).toContain("`CORE:WASM_EXPORT_MISSING`");
     }
   });
+
+  it("the query cause names joints and the character", () => {
+    for (const page of [EN_PAGE, FR_PAGE]) {
+      const region = regionOf(readText(page));
+      const entry = region.split("### PHYSICS2D:INVALID_QUERY ")[1]?.split("\n### ")[0] ?? "";
+      expect(entry, page).toContain("`useJoint`");
+      expect(entry, page).toContain("`useCharacterController`");
+    }
+  });
 });

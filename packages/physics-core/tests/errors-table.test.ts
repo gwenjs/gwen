@@ -74,4 +74,17 @@ describe("physics-core errors table", () => {
       );
     }
   });
+
+  it("causes name every caller", () => {
+    /** The text of one code in a page, up to the next one. */
+    const entry = (rel: string, code: string): string => {
+      const text = region(rel).join("\n");
+      return text.split(`### PHYSICS:${code} `)[1]?.split("\n### ")[0] ?? "";
+    };
+    for (const rel of PAGES) {
+      expect(entry(rel, "SECOND_COLLISION_TABLE"), rel).toContain("`groups`");
+      expect(entry(rel, "SECOND_COLLISION_TABLE"), rel).toContain("`setGroup`");
+      expect(entry(rel, "CONTACT_EXPIRED"), rel).toContain("`onContact`");
+    }
+  });
 });
