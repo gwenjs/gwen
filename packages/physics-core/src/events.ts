@@ -6,20 +6,20 @@
 export interface InternalCollisionEvent {
   slotA: number;
   slotB: number;
-  aColliderId?: number;
-  bColliderId?: number;
+  aColliderId?: number | undefined;
+  bColliderId?: number | undefined;
   started: boolean;
   /** The collider of side A was removed before the step. */
-  aRemoved?: boolean;
-  bRemoved?: boolean;
+  aRemoved?: boolean | undefined;
+  bRemoved?: boolean | undefined;
   /** One of the two colliders is a sensor: said for the start and for the end of the pair. */
-  sensor?: boolean;
+  sensor?: boolean | undefined;
   /**
    * World space, unit length, from A to B; `z` is 0 in 2D. All zero for a sensor pair and an
    * ended contact. For the callback of an actor, toward me is `+n` when it is B and `-n` when
-   * it is A. Absent when the layout has no normal.
+   * it is A. `undefined` when the layout has no normal.
    */
-  normal?: { x: number; y: number; z: number };
+  normal?: { x: number; y: number; z: number } | undefined;
 }
 
 /**
@@ -49,26 +49,17 @@ function readColliderId(view: DataView, offset: number, idWidth: 2 | 4): number 
   return raw;
 }
 
-function assignId(event: InternalCollisionEvent, side: "a" | "b", id: number | undefined): void {
-  if (side === "a") {
-    if (id === undefined) delete event.aColliderId;
-    else event.aColliderId = id;
-    return;
-  }
-  if (id === undefined) delete event.bColliderId;
-  else event.bColliderId = id;
-}
-
 /**
  * Fill `pool` from `view` and return how many events were written.
  *
+ * Every field of an entry is written at each read and none is deleted: an absent one is `undefined`.
  * Stride 16 has flags `u32` at +8 and ids `u16` at +12/+14.
- * An id of `0xffff` is absent and the field is removed.
+ * An id of `0xffff` is absent.
  * Stride 28 is the live 2D layout (ids `u32` at +8/+12, flags `u8` at +16, normal at +20).
  * Stride 32 is the live 3D layout (flags `u32` at +8, ids `u32` at +12/+16, normal at +20).
  * Their `normal` object is made once per pool entry, then written again. Stride 20 is one of
  * them without the normal: the 2D one, or the 3D one with `flagsAt: 8`.
- * An id of `0xffffffff` is absent and the field is removed.
+ * An id of `0xffffffff` is absent.
  * `count` 0 writes nothing. A `count` past `pool.length` stops at the pool.
  */
 export function readCollisionEvents(
@@ -89,22 +80,19 @@ export function readCollisionEvents(
     const flags = flagsFirst ? view.getUint32(base + 8, true) : view.getUint8(base + 16);
     event.slotA = view.getUint32(base, true);
     event.slotB = view.getUint32(base + 4, true);
-    assignId(event, "a", readColliderId(view, base + idsAt, idWidth));
-    assignId(event, "b", readColliderId(view, base + idsAt + idWidth, idWidth));
+    event.aColliderId = readColliderId(view, base + idsAt, idWidth);
+    event.bColliderId = readColliderId(view, base + idsAt + idWidth, idWidth);
     event.started = (flags & 1) === 1;
-    if ((flags & 2) === 0) delete event.aRemoved;
-    else event.aRemoved = true;
-    if ((flags & 4) === 0) delete event.bRemoved;
-    else event.bRemoved = true;
-    if ((flags & 8) === 0) delete event.sensor;
-    else event.sensor = true;
+    event.aRemoved = (flags & 2) === 0 ? undefined : true;
+    event.bRemoved = (flags & 4) === 0 ? undefined : true;
+    event.sensor = (flags & 8) === 0 ? undefined : true;
     if (stride === 28 || stride === 32) {
       const normal = (event.normal ??= { x: 0, y: 0, z: 0 });
       normal.x = view.getFloat32(base + 20, true);
       normal.y = view.getFloat32(base + 24, true);
       // A 2D row writes 0: a pool entry can have held a 3D one.
       normal.z = stride === 32 ? view.getFloat32(base + 28, true) : 0;
-    } else delete event.normal;
+    } else event.normal = undefined;
   }
   return count;
 }

@@ -55,7 +55,10 @@ function createTouches() {
     set(entityId: EntityId, sensorId: number, { contactCount, isActive }: SensorState): void {
       rowOf(counts, entityId)[sensorId] = { contactCount, isActive };
     },
-    /** A new state when `isActive` flips. With no flip, a kept count is written in place. */
+    /**
+     * The stored state when `isActive` flips: the next event writes it again, so copy it to keep
+     * it. With no flip, a kept count is written in place and nothing is returned.
+     */
     update(entityId: EntityId, sensorId: number, started: boolean): SensorState | undefined {
       // An end with no count kept stores nothing.
       if (!started && counts.get(entityId)?.[sensorId] === undefined) return;
@@ -65,7 +68,7 @@ function createTouches() {
       const isActive = state.contactCount > 0;
       if (isActive === state.isActive) return;
       state.isActive = isActive;
-      return { ...state };
+      return state;
     },
   };
   const touched: Touch[] = [];
