@@ -6,11 +6,14 @@ import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import { describe, expect, it } from "vitest";
 
-const composables = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/composables");
+const sources = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src");
+const composables = path.join(sources, "composables");
+const entryFile = path.join(sources, "index.ts");
 const source = path.join(composables, "use-joint.ts");
 const neighbour = path.join(composables, "use-character-controller.ts"); // Shares its modules.
 
-async function bundle(root: string, lines: readonly string[]): Promise<string> {
+/** The chunks of a game. `forced` names the modules whose top-level side effects must stay. */
+async function chunksOf(root: string, lines: readonly string[], forced: (id: string) => boolean) {
   const entry = path.join(root, "game.js");
   writeFileSync(entry, lines.join("\n"));
   const result = await build({
@@ -22,7 +25,7 @@ async function bundle(root: string, lines: readonly string[]): Promise<string> {
       {
         // `sideEffects: false` would drop a top-level side effect of the file, and hide it here.
         name: "joint-side-effects",
-        transform: (code, id) => (id === source ? { code, moduleSideEffects: true } : null),
+        transform: (code, id) => (forced(id) ? { code, moduleSideEffects: true } : null),
       },
     ],
     build: {
@@ -38,8 +41,12 @@ async function bundle(root: string, lines: readonly string[]): Promise<string> {
   const outputs = Array.isArray(result) ? result : [result];
   return outputs
     .flatMap((output) => ("output" in output ? output.output : []))
-    .map((chunk) => (chunk.type === "chunk" ? chunk.code : ""))
-    .join("\n");
+    .flatMap((chunk) => (chunk.type === "chunk" ? [chunk] : []));
+}
+
+async function bundle(root: string, lines: readonly string[]): Promise<string> {
+  const chunks = await chunksOf(root, lines, (id) => id === source);
+  return chunks.map((chunk) => chunk.code).join("\n");
 }
 
 describe("useJoint in a 2D bundle", () => {
@@ -59,6 +66,26 @@ describe("useJoint in a 2D bundle", () => {
       expect(imported).toBe(unused);
       expect(unused).not.toContain("physics_add_joint(");
       expect(used).toContain("physics_add_joint(");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("unused entry joint leaves the bundle", async () => {
+    expect(Object.keys(await import("../src/index"))).toContain("useJoint");
+    const root = mkdtempSync(path.join(tmpdir(), "gwen-joint-entry-"));
+    try {
+      // Every module of the chain keeps its side effects, the barrels too.
+      const rendered = async (name: string) => {
+        const lines = [
+          `import { ${name} } from ${JSON.stringify(entryFile)};`,
+          `console.log(${name});`,
+        ];
+        const chunks = await chunksOf(root, lines, (id) => id.startsWith(sources));
+        return chunks.reduce((sum, chunk) => sum + (chunk.modules[source]?.renderedLength ?? 0), 0);
+      };
+      expect(await rendered("useCharacterController")).toBe(0);
+      expect(await rendered("useJoint")).toBeGreaterThan(0);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
