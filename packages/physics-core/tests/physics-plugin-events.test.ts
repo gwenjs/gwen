@@ -1002,7 +1002,7 @@ it("a spy sees what consumers ask", async () => {
 });
 
 it("onContacts alone is a consumer", async () => {
-  const { box, step, last } = await spied("on-contacts-alone");
+  const { engine, box, lists, step, last } = await spied("on-contacts-alone");
   await step();
   const given = { batch: box.contactBatches.at(-1)?.length, spy: last() };
   delete box.adapter.onContacts;
@@ -1013,19 +1013,17 @@ it("onContacts alone is a consumer", async () => {
     batches: 1,
     gone: [[0], [0]],
   });
-});
 
-it("onContacts gets the array of the hook", async () => {
-  const { engine, box, step, lists } = await spied("shared-array");
-  let given: readonly CollisionContact[] | undefined;
+  // With a hook listener, `onContacts` gets the very array of the hook call. The question comes
+  // first: the last list a `beforeEach` sees is the one of the call.
+  let shared: readonly CollisionContact[] | undefined;
   box.adapter.onContacts = (contacts) => {
-    given = contacts;
+    shared = contacts;
   };
   engine.hooks.hook("physics:collision", () => {});
   await step();
 
-  // The question comes first: the last list a `beforeEach` sees is the one of the call.
-  expect([given === lists.at(-1), given?.length]).toEqual([true, 1]);
+  expect([shared === lists.at(-1), shared?.length]).toEqual([true, 1]);
 });
 
 it("onContact alone is a consumer", async () => {
