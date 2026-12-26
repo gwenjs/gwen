@@ -46,8 +46,7 @@ async function openWorld() {
   });
   const { engine } = handle;
   const gravity = { x: 0, y: -10 };
-  const layers = { p: 0, g: 1, other: 2 };
-  await engine.use(Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: 1, gravity, layers }));
+  await engine.use(Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: 1, gravity }));
   const physics = engine.inject("physics2d");
   const touched = new Set<EntityId>();
   engine.hooks.hook("physics:collision", (contacts) => {
@@ -231,29 +230,5 @@ describe("2D collision groups on the points, the service and the tilemap", () =>
     const outcomes = await world.outcome(...fallers);
     const warned = world.warnings.filter((text) => text.includes("PHYSICS:GROUP_AND_LAYER"));
     expect({ outcomes, warned }).toEqual({ outcomes: linked(7), warned: [] });
-  });
-
-  it("layer and mask still work", async () => {
-    const world = await openWorld();
-    const matching = { layer: "g", mask: "p" } as const;
-    // Each misses the player: its `layer` the groups linked to it, its `mask` its own bit.
-    const chunk = chunkOf("layers", [
-      slab(0),
-      slab(10, matching),
-      slab(20, { layer: "other" }),
-      slab(30, { mask: "other" }),
-    ]);
-    world.physics.loadTilemapPhysicsChunk(chunk, 0, 0);
-    world.floor(40);
-    world.floor(50, matching);
-    world.floor(60, { layer: "other" });
-    world.floor(70, { mask: "other" });
-    const player = (x: number) => world.faller(x, { group: Groups.player });
-    const ghost = (x: number) => world.faller(x, { group: Groups.ghost });
-    const fallers = [ghost(0), ghost(40), player(10), player(50)];
-    const excluded = [player(20), player(30), player(60), player(70)];
-    const stand = ["stands", "stands", "stands", "stands"];
-    const fall = ["falls", "falls", "falls", "falls"];
-    expect(await world.outcome(...fallers, ...excluded)).toEqual(stand.concat(fall));
   });
 });

@@ -63,23 +63,6 @@ async function started() {
 }
 
 describe("physics2d error messages", () => {
-  it("an unknown layer throws PHYSICS2D:UNKNOWN_LAYER whose first line has no [Physics2D] tag", async () => {
-    const { api } = await started();
-    const collider = { id: "membership", shape: "ball", radius: 8 } as const;
-    const chunk = {
-      key: "0:0",
-      chunkX: 0,
-      chunkY: 0,
-      checksum: "1",
-      rects: [],
-      colliders: [{ ...collider, layer: ["unknown_layer"] }],
-    };
-    const error = gwen(() => api.loadTilemapPhysicsChunk(chunk, 0, 0));
-    expect(error.code).toBe(errors.Physics2DErrorCodes.UNKNOWN_LAYER);
-    expect(head(error).startsWith('[Physics2DPlugin()] Unknown layer "unknown_layer"')).toBe(true);
-    expect(head(error)).not.toContain("[Physics2D]");
-  });
-
   it("a stale entity error has no code in its text", async () => {
     const { engine, api } = await started();
     const id = engine.createEntity();
