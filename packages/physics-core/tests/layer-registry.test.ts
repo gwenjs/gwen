@@ -80,10 +80,7 @@ describe("LayerRegistry", () => {
     expect(registry.select(["ground", 4], "membership", 0)).toBe(5);
     const full = new api.LayerRegistry(namedLayers(32), failLayer);
     expect(full.select("l31", "membership", 0)).toBe(2147483648);
-  });
-
-  it("an unset item of a list throws", () => {
-    const registry = new api.LayerRegistry({ ground: 0 }, failLayer);
+    // Only a whole selector may be unset: an unset item of a list throws.
     const hole: string[] = [];
     hole.length = 1;
     const names = ["ground"];
