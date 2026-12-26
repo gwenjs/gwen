@@ -272,7 +272,8 @@ fn at_step(
             }
         }
         let (x, y) = scene.place(hero)?;
-        Ok(vec![x.min(1.45), y, grounded]) // past the face, the crossing frame differs by way
+        let x = if dy == -0.02 { x.min(1.45) } else { x }; // slow: the crossing frame differs by way
+        Ok(vec![x, y, grounded])
     })
 }
 
