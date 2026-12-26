@@ -32,6 +32,11 @@ function makeEngine() {
         return () => undefined;
       },
       callHook: () => undefined,
+      callHookWith: (
+        caller: (listeners: unknown[], args: unknown[]) => unknown,
+        _name: string,
+        args: unknown[],
+      ) => caller([() => undefined], args),
     },
     getEntityGeneration: () => 0,
     query: () => [],

@@ -56,6 +56,11 @@ function makeEngine() {
         return vi.fn();
       }),
       callHook,
+      callHookWith: (
+        caller: (listeners: unknown[], args: unknown[]) => unknown,
+        _name: string,
+        args: unknown[],
+      ) => caller([() => undefined], args),
     },
     getEntityGeneration: vi.fn(() => 0),
     query: vi.fn(() => []),

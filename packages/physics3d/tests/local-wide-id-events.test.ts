@@ -20,6 +20,11 @@ function openLocal() {
     hooks: {
       hook: (name: string, run: (dt: number) => void) => void hooks.set(name, run),
       callHook: () => undefined,
+      callHookWith: (
+        caller: (listeners: unknown[], args: unknown[]) => unknown,
+        _name: string,
+        args: unknown[],
+      ) => caller([() => undefined], args),
     },
     tryInject: bridge.tryInject,
     isAlive: () => true,

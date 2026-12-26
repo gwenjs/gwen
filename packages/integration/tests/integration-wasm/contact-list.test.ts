@@ -1,8 +1,8 @@
 /**
  * The public contact list is built only for a consumer: a `physics:collision` listener, an
  * `onContact` callback, an adapter's `onContacts`, or a `getCollisionContacts` call. A spy of
- * `physics:collision` sees `[]` when there is none. Real engine, real WASM, real plugins. Neither
- * plugin has `onContacts`: physics-core tests it.
+ * `physics:collision` sees `[]` when the hook has no listener. Real engine, real WASM, real
+ * plugins. Neither plugin has `onContacts`: physics-core tests it.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { Types, type EntityId } from "@gwenjs/schema";
@@ -76,7 +76,7 @@ describe("contact list", () => {
     unhook();
     off?.();
     await step();
-    expect(lengths).toEqual([1, 1, 0]);
+    expect(lengths).toEqual([1, 0, 1, 0, 0]);
   });
 
   it("no list after the last leaves", async () => {
@@ -90,21 +90,22 @@ describe("contact list", () => {
     unhook();
     await step();
 
-    expect(lengths).toEqual([1, 0, 1, 0]);
+    // With a hook listener the spy sees the call, then the empty question around it.
+    expect(lengths).toEqual([0, 0, 1, 0, 0]);
   });
 
   it("only the listening engine builds", async () => {
     const listening = await world2d();
     const quiet = await world2d();
-    const off = listening.engine.run(() => p2.onContact(() => {}));
+    const off = listening.engine.hooks.hook("physics:collision", () => {});
     await listening.step();
     await quiet.step();
     const both = [listening.lengths, quiet.lengths].map((lengths) => [...lengths]);
     off();
     await listening.step();
 
-    expect(both).toEqual([[1], [0]]);
-    expect(listening.lengths).toEqual([1, 0]);
+    expect(both).toEqual([[1, 0], [0]]);
+    expect(listening.lengths).toEqual([1, 0, 0]);
   });
 
   it("serial listeners keep the engine", async () => {
@@ -130,7 +131,7 @@ describe("contact list", () => {
     expect([await failure, seen]).toEqual(["second failed", ["first", true]]);
     for (const unhook of unhooks) unhook();
     await step();
-    expect(lengths).toEqual([1, 0]);
+    expect(lengths).toEqual([1, 0, 0]);
   });
 
   describe("3D", () => {

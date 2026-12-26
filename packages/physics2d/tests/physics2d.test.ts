@@ -114,6 +114,11 @@ function makeMockEngine(_wasm: any) {
         hookHandlers[name].push(handler);
       }),
       callHook: vi.fn(async (_name: string, ..._args: any[]) => undefined),
+      callHookWith: (
+        caller: (listeners: unknown[], args: unknown[]) => unknown,
+        _name: string,
+        args: unknown[],
+      ) => caller([() => undefined], args),
       /** Trigger a registered hook from tests. */
       _trigger: async (name: string, ...args: any[]) => {
         for (const h of hookHandlers[name] ?? []) await h(...args);
