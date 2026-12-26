@@ -361,18 +361,25 @@ export const PlateActor = defineActor(definePrefab([]), () => {
 
 ### Événements
 
-Les callbacks de contact inscrits dans un acteur sont retirés à la destruction de cet acteur. Un callback inscrit ailleurs reste jusqu'à l'appel de la fonction qu'il renvoie, ou jusqu'au teardown du plugin.
+`onContact` suit la vie de son acteur. `onAnyContact` renvoie une fonction qui retire son callback.
 
-#### onContact(callback, entityId?)
+#### onContact(callback)
 
 ```ts check
-import type { CollisionContact } from '@gwenjs/physics3d'
+import type { Contact3D } from '@gwenjs/physics3d'
 import type { EntityId } from '@gwenjs/schema'
 
-declare function onContact(callback: (contact: CollisionContact) => void, entityId?: EntityId): () => void
+declare function onContact(callback: (other: EntityId, contact: Contact3D) => void): void
 ```
 
-Dans un acteur, le callback est lié à cet acteur : il ne reçoit que les contacts qui l'incluent. `entityId` le limite à une entité. Ailleurs, il reçoit chaque contact de ce moteur. Le callback reçoit `entityA`, `entityB`, `aColliderId` et `bColliderId` optionnels, et `started`.
+`callback(other, contact)` s'exécute quand un contact solide de l'acteur commence, une fois par paire de colliders, quel que soit le côté de l'acteur. Appelez-le dans un acteur. Ailleurs il lève `CORE:OUTSIDE_ACTOR_CONTEXT` : un système ou une scène utilise `onAnyContact((a, b, contact) => {})`.
+
+- `contact` est un seul objet réutilisé : `self` et `otherCollider` (ids de collider), puis `normalX`, `normalY` et `normalZ`, la normale unitaire vers l'acteur. Sur un sol, `normalY` est positif. Lisez-le pendant l'appel : en dev, une lecture plus tard lève `PHYSICS:CONTACT_EXPIRED`.
+- Une fin ne l'appelle pas : utilisez `onContactEnd((other) => {})`. Une paire avec un capteur n'appelle ni l'un ni l'autre : utilisez `onEnter` et `onExit` de la poignée du collider.
+- Un chunk de tilemap n'a pas d'entité : `onContact` ne s'exécute pas pour lui, `touching` le compte.
+- Un acteur relâché n'entend rien avant sa prochaine vie.
+
+`physics:collision` et `getCollisionContacts()` donnent chaque début et chaque fin comme un `CollisionContact`.
 
 `coalesceEvents` n'a aucun effet aujourd'hui : tous les événements sont donnés. Un corps très rapide qui traverse un capteur peut démarrer ou terminer la même paire plus d'une fois en un pas. `dedupeContactsByPair`, de `@gwenjs/physics3d`, garde le premier événement de chaque sorte : `end, start, end` donne `end, start`. Ce helper 3D compare les deux entités et les deux ids de collider. Servez-vous-en pour réagir une fois par paire, jamais pour savoir si deux corps se touchent encore. Pour le savoir, lisez le dernier événement de cette paire dans la liste complète (`getCollisionContacts()`). Lisez cette liste après le pas de physique : dans un handler de collision ou de capteur, elle est vide.
 
@@ -383,10 +390,8 @@ import { onContact } from '@gwenjs/physics3d'
 const EnemyPrefab = definePrefab([])
 
 export const EnemyActor = defineActor(EnemyPrefab, () => {
-  onContact((event) => {
-    if (event.started) {
-      console.log('Contact', event.entityA, event.entityB, event.aColliderId, event.bColliderId)
-    }
+  onContact((other, contact) => {
+    console.log('Contact', other, contact.self, contact.otherCollider, contact.normalY)
   })
 })
 ```

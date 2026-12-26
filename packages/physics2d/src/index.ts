@@ -6,7 +6,11 @@
  */
 
 import type { EntityId } from "@gwenjs/schema";
-import { onAnyContact as anyContact, type Contact2D } from "@gwenjs/physics-core";
+import {
+  onAnyContact as anyContact,
+  onContact as ownContact,
+  type Contact2D,
+} from "@gwenjs/physics-core";
 
 // ─── Plugin exports ─────────────────────────────────────────────────────────
 export { Physics2DPlugin } from "./plugin/index";
@@ -15,9 +19,11 @@ export type { Physics2DErrorCode } from "./errors";
 
 // ─── Module, composables & type augmentations ───────────────────────────────
 export * from "./augment";
-export { onContact } from "@gwenjs/physics-core";
 export { onContactEnd } from "@gwenjs/physics-core";
 export type { Contact2D } from "@gwenjs/physics-core";
+
+/** `onContact` of `@gwenjs/physics-core`, with the contact of a 2D world. */
+export const onContact: (cb: (other: EntityId, contact: Contact2D) => void) => void = ownContact;
 
 /** `onAnyContact` of `@gwenjs/physics-core`, with the contact of a 2D world. */
 export const onAnyContact: (

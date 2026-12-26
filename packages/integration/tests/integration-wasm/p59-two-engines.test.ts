@@ -4,12 +4,12 @@ import type { EntityId } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "@gwenjs/physics3d";
 import { Physics3DPlugin } from "@gwenjs/physics3d";
-import { onContact as onContact3d } from "@gwenjs/physics3d";
+import { onAnyContact as onContact3d } from "@gwenjs/physics3d";
 import type { Physics3DAPI, Physics3DColliderOptions } from "@gwenjs/physics3d";
 import type { Physics2DAPI } from "@gwenjs/physics2d";
 import "@gwenjs/physics2d";
 import { Physics2DPlugin } from "@gwenjs/physics2d";
-import { onContact as onContact2d } from "@gwenjs/physics2d";
+import { onAnyContact as onContact2d } from "@gwenjs/physics2d";
 import { useEngine } from "#gwen/core";
 
 declare module "@gwenjs/schema" {
@@ -61,10 +61,11 @@ describe("p59 two engines", () => {
       const leftA = a.createEntity();
       const rightA = a.createEntity();
       a.run(() => {
-        onContact2d(() => {
+        onContact2d((one, two) => {
+          if (one !== leftA && two !== leftA) return;
           contactsA += 1;
           if (useEngine() === a) hookEngineA += 1;
-        }, leftA);
+        });
       });
       const seenA = new Set<EntityId>();
       const seenB = new Set<EntityId>();
@@ -75,10 +76,11 @@ describe("p59 two engines", () => {
       const leftB = b.createEntity();
       const rightB = b.createEntity();
       b.run(() => {
-        onContact2d(() => {
+        onContact2d((one, two) => {
+          if (one !== leftB && two !== leftB) return;
           contactsB += 1;
           if (useEngine() === b) hookEngineB += 1;
-        }, leftB);
+        });
       });
       b.hooks.hook("physics:collision", (contacts) => {
         if (useEngine() === b) hookEngineB += 1;
@@ -119,9 +121,9 @@ describe("p59 two engines", () => {
       physicsB.addRigidBody(nearRight, "dynamic", 0.2, 0);
       physicsB.addBoxCollider(nearRight, 0.5, 0.5);
       b.run(() => {
-        onContact2d(() => {
-          contactsB += 1;
-        }, nearB);
+        onContact2d((one, two) => {
+          if (one === nearB || two === nearB) contactsB += 1;
+        });
       });
       await advanceB(5, 1 / 60);
       expect(contactsB).toBeGreaterThan(0);

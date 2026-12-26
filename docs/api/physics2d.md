@@ -48,8 +48,8 @@ export const BallActor = defineActor(BallPrefab, () => {
     initialRotation: 0,
   };
   const ground: StaticBodyOptions<"2d"> = { layer: 1, mask: 1 };
-  onContact((contact) => {
-    void contact.started;
+  onContact((other, contact) => {
+    void [other, contact.normalY];
     void body;
     void pose;
     void ground;
@@ -513,50 +513,44 @@ export function watchDisabledBodies(engine: GwenEngine): void {
 
 The default cap of 20000 world units per second (400 × `pixelsPerMeter`) slows a faster dynamic body. A step delta above 1 s is refused with `PHYSICS2D:INVALID_STEP_DELTA`.
 
-### onContact(handler, entityId?)
+### onContact(handler)
 
 **Signature:**
 ```ts check
 import type { EntityId } from "@gwenjs/core";
 import { onContact } from "@gwenjs/physics2d";
-import type { CollisionContact } from "@gwenjs/physics2d";
+import type { Contact2D } from "@gwenjs/physics2d";
 
-const sig: (callback: (contact: CollisionContact) => void, entityId?: EntityId) => () => void =
-  onContact;
+const sig: (handler: (other: EntityId, contact: Contact2D) => void) => void = onContact;
 void sig;
 ```
 
-**Description.** Registers a handler for collision events (when two colliders collide).
+**Description.** `handler(other, contact)` runs when a solid contact of the actor starts, once per collider pair, whichever side the actor is on. Call it in an actor. Anywhere else it throws `CORE:OUTSIDE_ACTOR_CONTEXT`: a system or a scene uses `onAnyContact((a, b, contact) => {})`.
+
+- `contact` is one reused object: `self` and `otherCollider` (collider ids), then `normalX` and `normalY`, the unit normal toward the actor. On a floor `normalY` is below 0, as y goes down. Read it during the call: a dev build throws `PHYSICS:CONTACT_EXPIRED` later.
+- An end does not call it: use `onContactEnd((other) => {})`. A sensor pair calls neither: use `onEnter` and `onExit` of the collider handle.
+- A tilemap chunk has no entity: `onContact` does not run for it, `touching` counts it.
+- A released actor hears nothing until its next life.
+
+`physics:collision` and `getCollisionContacts()` give each start and end as a `CollisionContact`.
 
 `coalesceEvents` has no effect today: every event is given. A very fast body that crosses a sensor can start or end the same pair more than once in one step. `dedupeContactsByPair`, from `@gwenjs/physics2d/helpers/contact`, keeps the first event of each kind: `end, start, end` gives `end, start`. This 2D helper compares collider ids only, so two pairs of bodies with the same ids count as one pair. Use it to react once per pair, never to know whether two bodies still touch. Only the last event of that pair in the full list (`getCollisionContacts()`) tells that. Each contact of that list holds `entityA` and `entityB`: there, a pair is both entities and both collider ids.
 
 **Parameters:**
 | Param | Type | Description |
 |---|---|---|
-| callback | `(contact: CollisionContact) => void` | Called with one contact. `entityA`, `entityB`, optional `aColliderId` and `bColliderId`, and `started`. |
-| entityId | `EntityId` | Optional. Limits the callback to contacts that include this entity. Inside `defineActor`, the actor entity is used when this is omitted. Anywhere else the callback receives every contact of the engine. |
+| handler | `(other: EntityId, contact: Contact2D) => void` | Called with the other entity and the contact seen from the actor. |
 
-**Returns:** `() => void`
+**Returns:** `void`
 
 **Example:**
 ```ts check
-import { defineComponent, Types } from "@gwenjs/core";
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
 import { onContact } from "@gwenjs/physics2d";
 
-const Position = defineComponent({
-  name: "DocsPhysics2dPlayer",
-  schema: { x: Types.f32, y: Types.f32 },
-  defaults: { x: 0, y: 0 },
-});
-
-const PlayerPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
-
-export const PlayerActor = defineActor(PlayerPrefab, () => {
-  onContact((event) => {
-    if (event.started) {
-      // Contact began this frame
-    }
+export const PlayerActor = defineActor(definePrefab([]), () => {
+  onContact((other, contact) => {
+    if (contact.normalY < -0.7) console.log("landed on", other);
   });
 });
 ```

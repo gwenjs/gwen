@@ -1,4 +1,4 @@
-/** `onAnyContact`, `onContactEnd` and the one contact object of each engine. */
+/** `onContact`, `onContactEnd`, `onAnyContact` and the one contact object of each engine. */
 
 import { onDestroy, onDisable, onReset, useEntityId } from "#gwen/actor";
 import { useEngine } from "#gwen/core";
@@ -9,6 +9,7 @@ import { touchTables, type PooledEvent } from "./touches.js";
 import type { Contact3D } from "./types.js";
 
 type AnyListener = (a: EntityId, b: EntityId, contact: Contact3D) => void;
+type OwnListener = (other: EntityId, contact: Contact3D) => void;
 type EndListener = (other: EntityId) => void;
 type ContactFields = { -readonly [K in keyof Contact3D]: Contact3D[K] };
 
@@ -18,10 +19,14 @@ interface Subscription<F> {
   off: boolean;
 }
 
+/** By entity. A list is copied at each change. */
+type Rows<F> = Map<EntityId, readonly Subscription<F>[]>;
+
 function createContacts() {
   // Copied at each change: a walk keeps the list it started with.
   let any: readonly Subscription<AnyListener>[] = [];
-  const ends = new Map<EntityId, readonly Subscription<EndListener>[]>();
+  const starts: Rows<OwnListener> = new Map();
+  const ends: Rows<EndListener> = new Map();
   const fields: ContactFields = {
     self: undefined,
     otherCollider: undefined,
@@ -59,6 +64,20 @@ function createContacts() {
     };
   }
 
+  /** The other side of the pair: the colliders change places and the normal turns. No `-0`. */
+  function turn(): void {
+    const { self } = fields;
+    fields.self = fields.otherCollider;
+    fields.otherCollider = self;
+    fields.normalX = 0 - fields.normalX;
+    fields.normalY = 0 - fields.normalY;
+    fields.normalZ = 0 - fields.normalZ;
+  }
+
+  function start(walked: readonly Subscription<OwnListener>[], other: EntityId): void {
+    for (const { off, call } of walked) if (!off) call(other, contact);
+  }
+
   function end(own: EntityId, other: EntityId): void {
     const walked = ends.get(own);
     if (walked === undefined) return;
@@ -66,6 +85,7 @@ function createContacts() {
   }
 
   return {
+    starts,
     ends,
     addAny(call: AnyListener): () => void {
       const added = { call, off: false };
@@ -74,11 +94,6 @@ function createContacts() {
         added.off = true;
         any = any.filter((kept) => kept !== added);
       };
-    },
-    addEnd(entityId: EntityId, call: EndListener): Subscription<EndListener> {
-      const added = { call, off: false };
-      ends.set(entityId, [...(ends.get(entityId) ?? []), added]);
-      return added;
     },
     /** Calls for the first `count` records of a step. A sensor pair calls nothing. */
     hear(records: readonly PooledEvent[], count: number): void {
@@ -100,6 +115,14 @@ function createContacts() {
         fields.normalZ = 0 - (normal?.z ?? 0);
         if (__GWEN_DEV__) open = true;
         try {
+          const ofA = starts.get(a);
+          if (ofA !== undefined) start(ofA, b);
+          const ofB = starts.get(b);
+          if (ofB !== undefined) {
+            turn();
+            start(ofB, a);
+            turn();
+          }
           for (const listener of any) if (!listener.off) listener.call(a, b, contact);
         } finally {
           if (__GWEN_DEV__) open = false;
@@ -133,6 +156,36 @@ export function onAnyContact(
   return off;
 }
 
+/** Adds `call` to the list of this actor, for the life of the actor. */
+function ofActor<F>(rows: Rows<F>, entityId: EntityId, call: F): void {
+  const added = { call, off: false };
+  rows.set(entityId, [...(rows.get(entityId) ?? []), added]);
+  onDisable(() => {
+    added.off = true;
+  });
+  onReset(() => {
+    added.off = false;
+  });
+  onDestroy(() => {
+    added.off = true;
+    rows.delete(entityId);
+  });
+}
+
+/**
+ * Calls `cb` for each solid collider pair of this actor that starts, with the other entity.
+ * `contact` is the one of {@link onAnyContact}, seen from this actor: `self` is its collider and
+ * the normal points toward it. A sensor pair calls `onEnter`, never `cb`. A released actor hears
+ * nothing until its next life.
+ *
+ * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` outside an actor factory: a system or a
+ * scene has no contact of its own.
+ */
+export function onContact(cb: (other: EntityId, contact: Contact3D) => void): void {
+  const entityId = useEntityId("onContact: use onAnyContact");
+  ofActor(contactsOf("onContact").starts, entityId, cb);
+}
+
 /**
  * Calls `cb` for each solid collider pair of this actor that ends, with the other entity, dead or
  * alive. A released actor hears nothing until its next life.
@@ -142,16 +195,5 @@ export function onAnyContact(
  */
 export function onContactEnd(cb: (other: EntityId) => void): void {
   const entityId = useEntityId("onContactEnd: use onAnyContact");
-  const contacts = contactsOf("onContactEnd");
-  const added = contacts.addEnd(entityId, cb);
-  onDisable(() => {
-    added.off = true;
-  });
-  onReset(() => {
-    added.off = false;
-  });
-  onDestroy(() => {
-    added.off = true;
-    contacts.ends.delete(entityId);
-  });
+  ofActor(contactsOf("onContactEnd").ends, entityId, cb);
 }

@@ -8,7 +8,7 @@ import {
 } from "@gwenjs/core/actor";
 import type { EntityId } from "@gwenjs/core";
 import { onUpdate, useService } from "@gwenjs/core/system";
-import { onContact, useBoxCollider, useDynamicBody } from "@gwenjs/physics2d";
+import { useBoxCollider, useDynamicBody } from "@gwenjs/physics2d";
 import type { CoinProps } from "./Coin";
 
 export interface PlayerProps {
@@ -21,7 +21,7 @@ export const Player = defineActor(definePrefab([]), (props: PlayerProps) => {
   const canvas = useService("canvas2d");
   const self = useEntityId();
   const body = useDynamicBody({ fixedRotation: true });
-  useBoxCollider({ w: 50, h: 50 });
+  const box = useBoxCollider({ w: 50, h: 50 });
   canvas.draw(self, { w: 50, h: 50, color: "#e53935" });
 
   const keys = new Set<string>();
@@ -39,9 +39,8 @@ export const Player = defineActor(definePrefab([]), (props: PlayerProps) => {
   });
 
   let total = 0;
-  onContact((contact) => {
-    if (!contact.started) return;
-    const other = contact.entityA === self ? contact.entityB : contact.entityA;
+  // The coins are sensors: they enter the box, they touch nothing.
+  box.onEnter((other) => {
     if (!props.coinIds.delete(other)) return;
     props.coins.release(other);
     total += 1;

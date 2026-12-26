@@ -1,12 +1,12 @@
 /**
- * One 3D frame records the sensor hook, the collision hook and onContact: the base plugin runs
+ * One 3D frame records the sensor hook, the collision hook and onAnyContact: the base plugin runs
  * them in that order.
  */
 import { describe, expect, it } from "vitest";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics3DPlugin } from "../../src/plugin/index";
-import { onContact } from "@gwenjs/physics-core";
+import { onAnyContact } from "@gwenjs/physics-core";
 import type { Physics3DAPI } from "../../src/types/api";
 
 declare module "@gwenjs/schema" {
@@ -24,7 +24,7 @@ const FRAMES = 8;
 type Order = string[];
 
 describe("physics3d contact dispatch order", () => {
-  it("runs sensor transitions before physics:collision and onContact", async () => {
+  it("runs sensor transitions before physics:collision and onAnyContact", async () => {
     const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
     try {
       const { engine, advance } = handle;
@@ -38,7 +38,7 @@ describe("physics3d contact dispatch order", () => {
         order.push("collision");
       });
       engine.run(() => {
-        onContact(() => {
+        onAnyContact(() => {
           order.push("contact");
         });
       });
@@ -59,6 +59,13 @@ describe("physics3d contact dispatch order", () => {
         colliderId: ABSENT_COLLIDER_ID,
         shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 },
       });
+      // `onAnyContact` hears no sensor pair: two solid bodies, away from the sensor, make one.
+      const shape = { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 } as const;
+      for (const kind of ["fixed", "dynamic"] as const) {
+        const id = engine.createEntity();
+        physics.createBody(id, { kind, gravityScale: 0, initialPosition: { x: 10, y: 0, z: 0 } });
+        expect(physics.addCollider(id, { colliderId: ABSENT_COLLIDER_ID, shape })).toBe(true);
+      }
       expect(sensorAdded).toBe(true);
       expect(solidAdded).toBe(true);
       for (let frame = 0; frame < FRAMES; frame += 1) {

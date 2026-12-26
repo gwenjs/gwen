@@ -59,6 +59,7 @@ function addBody(
   x: number,
   vx: number,
   collider: boolean,
+  isSensor = true,
 ): void {
   if (variant === "physics2d") {
     const api = physics as Physics2DAPI;
@@ -67,7 +68,7 @@ function addBody(
       linearDamping: 0,
       initialVelocity: { vx, vy: 0 },
     });
-    if (collider) api.addBoxCollider(id, 0.5, 0.5, { isSensor: true, colliderId: 0 });
+    if (collider) api.addBoxCollider(id, 0.5, 0.5, { isSensor, colliderId: 0 });
     return;
   }
   const api = physics as Physics3DAPI;
@@ -77,7 +78,7 @@ function addBody(
     linearDamping: 0,
     initialPosition: { x, y: 0, z: 0 },
     initialLinearVelocity: { x: vx, y: 0, z: 0 },
-    ...(collider ? { colliders: [{ shape: BOX, isSensor: true, colliderId: 0 }] } : {}),
+    ...(collider ? { colliders: [{ shape: BOX, isSensor, colliderId: 0 }] } : {}),
   });
 }
 
@@ -262,13 +263,12 @@ describe.each(["physics2d", "physics3d"] as const)("p54 stale physics handles (%
   it("(f) a destroyed prefab onCollision never fires for the reused slot", async () => {
     const handle = await boot(variant);
     const physics = physicsOf(handle, variant);
-    const first = handle.engine.createEntity();
     const calls: EntityId[] = [];
-    handle.engine.run(() => {
-      onContact((contact) => {
-        calls.push(contact.entityA);
-      }, first);
+    const Listener = defineActor(definePrefab([]), () => {
+      onContact((other) => void calls.push(other));
     });
+    await handle.engine.use(Listener._plugin);
+    const first = handle.engine.run(() => Listener._plugin.spawn());
 
     if (variant === "physics2d") {
       const api = physicsOf(handle, "physics2d");
@@ -294,8 +294,9 @@ describe.each(["physics2d", "physics3d"] as const)("p54 stale physics handles (%
     const second = handle.engine.createEntity();
     const other = handle.engine.createEntity();
     expect(entityIndex(second)).toBe(entityIndex(first));
-    addBody(variant, physics, second, 0, 0, true);
-    addBody(variant, physics, other, 0.2, 0, true);
+    // Solid: a sensor pair would call nothing anyway.
+    addBody(variant, physics, second, 0, 0, true, false);
+    addBody(variant, physics, other, 0.2, 0, true, false);
 
     await handle.advance(8, 1 / 60);
     expect(calls).toEqual([]);

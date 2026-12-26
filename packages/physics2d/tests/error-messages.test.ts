@@ -6,10 +6,9 @@ import { createEngine } from "@gwenjs/core/node";
 import { createEntityId, GwenError } from "@gwenjs/schema";
 import { PhysicsStaleEntityError } from "@gwenjs/physics-core";
 import { usePhysics2D } from "../src/composables";
-import * as contact from "../src/composables/on-contact";
 import { useStaticBody } from "../src/composables/use-static-body";
 import * as errors from "../src/errors";
-import { Physics2DPlugin } from "../src/index";
+import { onAnyContact, Physics2DPlugin } from "../src/index";
 import { physics2dVitePlugin } from "../src/vite-plugin.js";
 import { addPrefabCollider } from "../src/prefab";
 import * as systems from "../src/systems";
@@ -120,7 +119,7 @@ describe("physics2d error messages", () => {
   it.each([
     ["usePhysics2D", () => usePhysics2D()],
     ["useStaticBody", () => useStaticBody()],
-    ["onContact", () => contact.onContact(() => undefined)],
+    ["onAnyContact", () => onAnyContact(() => undefined)],
   ] as const)("%s names itself", async (name, call) => {
     const error = await caught(call);
     expect(error).toBeInstanceOf(GwenContextError);

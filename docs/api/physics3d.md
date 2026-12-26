@@ -361,18 +361,25 @@ export const PlateActor = defineActor(definePrefab([]), () => {
 
 ### Events
 
-Contact callbacks registered inside an actor are dropped when that actor is destroyed. A callback registered anywhere else stays until the function it returns runs, or until the plugin tears down.
+`onContact` follows the life of its actor. `onAnyContact` returns a function that removes its callback.
 
-#### onContact(callback, entityId?)
+#### onContact(callback)
 
 ```ts check
-import type { CollisionContact } from '@gwenjs/physics3d'
+import type { Contact3D } from '@gwenjs/physics3d'
 import type { EntityId } from '@gwenjs/schema'
 
-declare function onContact(callback: (contact: CollisionContact) => void, entityId?: EntityId): () => void
+declare function onContact(callback: (other: EntityId, contact: Contact3D) => void): void
 ```
 
-Inside an actor the callback is bound to that actor: it receives only the contacts that include it. `entityId` limits it to one entity. Anywhere else it receives every contact on this engine. The callback receives `entityA`, `entityB`, optional `aColliderId` and `bColliderId`, and `started`.
+`callback(other, contact)` runs when a solid contact of the actor starts, once per collider pair, whichever side the actor is on. Call it in an actor. Anywhere else it throws `CORE:OUTSIDE_ACTOR_CONTEXT`: a system or a scene uses `onAnyContact((a, b, contact) => {})`.
+
+- `contact` is one reused object: `self` and `otherCollider` (collider ids), then `normalX`, `normalY` and `normalZ`, the unit normal toward the actor. On a floor `normalY` is above 0. Read it during the call: a dev build throws `PHYSICS:CONTACT_EXPIRED` later.
+- An end does not call it: use `onContactEnd((other) => {})`. A sensor pair calls neither: use `onEnter` and `onExit` of the collider handle.
+- A tilemap chunk has no entity: `onContact` does not run for it, `touching` counts it.
+- A released actor hears nothing until its next life.
+
+`physics:collision` and `getCollisionContacts()` give each start and end as a `CollisionContact`.
 
 `coalesceEvents` has no effect today: every event is given. A very fast body that crosses a sensor can start or end the same pair more than once in one step. `dedupeContactsByPair`, from `@gwenjs/physics3d`, keeps the first event of each kind: `end, start, end` gives `end, start`. This 3D helper compares both entities and both collider ids. Use it to react once per pair, never to know whether two bodies still touch. Only the last event of that pair in the full list (`getCollisionContacts()`) tells that. Read that list after the physics step: inside a collision or sensor handler it is empty.
 
@@ -383,10 +390,8 @@ import { onContact } from '@gwenjs/physics3d'
 const EnemyPrefab = definePrefab([])
 
 export const EnemyActor = defineActor(EnemyPrefab, () => {
-  onContact((event) => {
-    if (event.started) {
-      console.log('Contact', event.entityA, event.entityB, event.aColliderId, event.bColliderId)
-    }
+  onContact((other, contact) => {
+    console.log('Contact', other, contact.self, contact.otherCollider, contact.normalY)
   })
 })
 ```

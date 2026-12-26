@@ -6,10 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { GwenContextError } from "@gwenjs/kit";
 import { type GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
-import { createContactRegistry } from "@gwenjs/physics-core";
 import * as physics2d from "../src/index.js";
 import { Physics2DPlugin } from "../src/index.js";
-import { onContact } from "@gwenjs/physics-core";
 import { useBoxCollider } from "../src/composables/use-box-collider.js";
 import { useCapsuleCollider } from "../src/composables/use-capsule-collider.js";
 import { useDynamicBody } from "../src/composables/use-dynamic-body.js";
@@ -29,20 +27,18 @@ function thrownBy(fn: () => unknown): GwenContextError {
   return error;
 }
 
-describe("onContact context", () => {
+describe("onAnyContact context", () => {
   const engines: GwenEngine[] = [];
 
   afterEach(async () => {
     for (const engine of engines.splice(0)) await engine.stop();
   });
 
-  it("onContact without an actor is global and does not throw CORE:OUTSIDE_ACTOR_CONTEXT", async () => {
+  it("onAnyContact needs no actor and does not throw CORE:OUTSIDE_ACTOR_CONTEXT", async () => {
     const engine = await createEngine();
     engines.push(engine);
-    const received: bigint[] = [];
-    engine.run(() => onContact((contact) => received.push(contact.entityA)));
-    createContactRegistry().get(engine).emit({ entityA: 3n, entityB: 4n, started: true });
-    expect(received).toEqual([3n]);
+    const off = engine.run(() => physics2d.onAnyContact(() => {}));
+    expect(off).toBeTypeOf("function");
   });
 });
 

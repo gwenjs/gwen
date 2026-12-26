@@ -1,6 +1,6 @@
 /**
  * The public contact list is built only for a consumer: a `physics:collision` listener, an
- * `onContact` callback, an adapter's `onContacts`, or a `getCollisionContacts` call. A spy of
+ * adapter's `onContacts`, or a `getCollisionContacts` call. A spy of
  * `physics:collision` sees `[]` when the hook has no listener. Real engine, real WASM, real
  * plugins. Neither plugin has `onContacts`: physics-core tests it.
  */
@@ -58,12 +58,11 @@ describe("contact list", () => {
     const { engine, step, lengths } = await world2d();
     let hooked: ReadonlyArray<p2.CollisionContact> = [];
     const late: p2.CollisionContact[] = [];
-    let off: (() => void) | undefined;
-    // `onContact` added inside the hook hears the step of that hook.
-    const unhook = engine.hooks.hook("physics:collision", (contacts) => {
-      hooked = contacts;
-      off ??= engine.run(() => p2.onContact((contact) => void late.push(contact)));
-    });
+    const unhook = engine.hooks.hook("physics:collision", (contacts) => void (hooked = contacts));
+    const unhookNext = engine.hooks.hook(
+      "physics:collision",
+      (contacts) => void late.push(...contacts),
+    );
 
     await step();
     const kept = hooked;
@@ -74,16 +73,13 @@ describe("contact list", () => {
     expect(shared).toEqual([1, true]);
     expect([hooked === kept, kept]).toEqual([false, copy]);
     unhook();
-    off?.();
+    unhookNext();
     await step();
     expect(lengths).toEqual([1, 0, 1, 0, 0]);
   });
 
   it("no list after the last leaves", async () => {
     const { engine, step, lengths } = await world2d();
-    const off = engine.run(() => p2.onContact(() => {}));
-    await step();
-    off();
     await step();
     const unhook = engine.hooks.hook("physics:collision", () => {});
     await step();
@@ -91,7 +87,7 @@ describe("contact list", () => {
     await step();
 
     // With a hook listener the spy sees the call, then the empty question around it.
-    expect(lengths).toEqual([0, 0, 1, 0, 0]);
+    expect(lengths).toEqual([0, 1, 0, 0]);
   });
 
   it("only the listening engine builds", async () => {
