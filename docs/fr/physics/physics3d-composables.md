@@ -46,10 +46,8 @@ export const BallActor = defineActor(BallPrefab, () => {
   const body = useDynamicBody({ mass: 2, ccdEnabled: true })
   useSphereCollider({ radius: 0.5 })
 
-  onContact((contact) => {
-    if (contact.started) {
-      console.log('Contact', contact.entityA, contact.entityB)
-    }
+  onContact((other) => {
+    console.log('Contact', other)
   })
 
   onUpdate(() => {
@@ -244,23 +242,37 @@ useBoxCollider({ w: 1, h: 4, d: 32, offsetX: 16 })
 
 ## Événements
 
-### Événements de contact
+### Contacts
 
-```ts
-onContact((contact) => {
-  if (contact.started) {
-    console.log('Entités :', contact.entityA, contact.entityB)
-    console.log('Colliders :', contact.aColliderId, contact.bColliderId)
-  }
-})
+Dans un acteur, appelez `onContact((other, contact) => {})` au début, et `onContactEnd((other) => {})` pour les fins. `onContact` ne s'emploie que dans un acteur : ailleurs il lève `CORE:OUTSIDE_ACTOR_CONTEXT`. Un système ou une scène appelle `onAnyContact((a, b, contact) => {})`. Pour les zones, utilisez `onEnter`, `onExit` et `touching` : voir [Zones de déclenchement](#zones-de-declenchement).
+
+`contact` porte les ids de collider `self` et `otherCollider`, et une normale unitaire. Il est réutilisé : copiez ce que vous gardez. En dev, une lecture plus tard lève `PHYSICS:CONTACT_EXPIRED`. La normale pointe vers l'acteur (dans `onAnyContact`, vers `a`) : sur un sol, `normalY` est au-dessus de 0. Une paire avec un capteur n'appelle jamais `onContact`. Un tilemap n'a pas d'entité : `onContact` ne s'exécute pas pour lui, `touching` le compte.
+
+Ordre : `physics:collision`, puis `onContact` et `onAnyContact` d'une paire, puis ceux de la paire suivante, puis `onEnter` / `onExit`.
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { onContact, useBoxCollider, useDynamicBody } from "@gwenjs/physics3d";
+
+export const Hero = defineActor(definePrefab([]), () => {
+  useDynamicBody();
+  useBoxCollider({ w: 1, h: 2, d: 1 });
+  onContact((other, contact) => {
+    // Le héros est tombé sur `other`, un ennemi : le haut est `+y`.
+    if (contact.normalY > 0.7) console.log("stomped", other);
+  });
+});
 ```
 
-Objet `contact` :
-- `entityA` — Identifiant d'entité compacté du premier participant
-- `entityB` — Identifiant d'entité compacté du second participant
-- `aColliderId` — Identifiant de collider du côté A, s'il est présent
-- `bColliderId` — Identifiant de collider du côté B, s'il est présent
-- `started` — `true` quand le contact commence cette frame, `false` quand il se termine
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider } from "@gwenjs/physics3d";
+
+export const Coin = defineActor(definePrefab([]), () => {
+  const coin = useBoxCollider({ w: 1, h: 1, d: 1, sensor: true });
+  coin.onEnter((other) => console.log("taken by", other));
+});
+```
 
 ### Zones de déclenchement
 
@@ -705,7 +717,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 | Fonction | Signature du callback | Objectif |
 |---|---|---|
-| `onContact(callback, entityId?)` | `(contact: CollisionContact) => void` | Dans un acteur, les contacts de cet acteur. Ailleurs, chaque contact de ce moteur. Retourne `() => void`. |
+| `onContact(callback)` | `(other: EntityId, contact: Contact3D) => void` | Dans un acteur, quand un contact solide de l'acteur commence. |
 
 ### Méthodes du handle de corps
 

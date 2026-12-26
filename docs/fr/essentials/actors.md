@@ -150,13 +150,13 @@ Un acteur de pool endormi est ignoré : de la fin de la frame de son `release()`
 Un contact donne un ID d'entité. `useActorLookup` redonne son acteur :
 
 ```ts check
-import type { EntityId } from "@gwenjs/core";
 import { defineActor, definePrefab, useActorLookup } from "@gwenjs/core/actor";
+import { onContact } from "@gwenjs/physics2d";
 
 const Enemy = defineActor(definePrefab([]), () => ({ hit: (damage: number) => damage }));
 export const Bullet = defineActor(definePrefab([]), () => {
   const enemies = useActorLookup(Enemy);
-  return { onContact: (other: EntityId) => enemies.get(other)?.hit(1) };
+  onContact((other) => enemies.get(other)?.hit(1));
 });
 ```
 

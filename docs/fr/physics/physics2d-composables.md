@@ -122,10 +122,8 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
   useDynamicBody({ gravityScale: 1 })
   useBoxCollider({ w: 50, h: 50 })
 
-  onContact((contact) => {
-    if (contact.started) {
-      console.log('Hit something hard!')
-    }
+  onContact((other) => {
+    console.log('Hit', other)
   })
 
   onUpdate(() => {
@@ -290,25 +288,37 @@ Leur handle porte le `colliderId` que rapportent les événements de collision e
 
 ## Événements
 
-### Événements de contact
+### Contacts
 
-Abonnez-vous aux événements de contact de collision avec `onContact()` :
+Dans un acteur, appelez `onContact((other, contact) => {})` au début, et `onContactEnd((other) => {})` pour les fins. `onContact` ne s'emploie que dans un acteur : ailleurs il lève `CORE:OUTSIDE_ACTOR_CONTEXT`. Un système ou une scène appelle `onAnyContact((a, b, contact) => {})`. Pour les zones, utilisez `onEnter`, `onExit` et `touching` : voir [Zones de déclenchement](#zones-de-declenchement).
 
-```ts
-onContact((contact) => {
-  if (!contact.started) return
-  console.log('Entités :', contact.entityA, contact.entityB)
-})
+`contact` porte les ids de collider `self` et `otherCollider`, et une normale unitaire. Il est réutilisé : copiez ce que vous gardez. En dev, une lecture plus tard lève `PHYSICS:CONTACT_EXPIRED`. La normale pointe vers l'acteur (dans `onAnyContact`, vers `a`) : sur un sol, `normalY` est sous 0. Une paire avec un capteur n'appelle jamais `onContact`. Un tilemap n'a pas d'entité : `onContact` ne s'exécute pas pour lui, `touching` le compte.
+
+Ordre : `physics:collision`, puis `onContact` et `onAnyContact` d'une paire, puis ceux de la paire suivante, puis `onEnter` / `onExit`.
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { onContact, useBoxCollider, useDynamicBody } from "@gwenjs/physics2d";
+
+export const Hero = defineActor(definePrefab([]), () => {
+  useDynamicBody();
+  useBoxCollider({ w: 16, h: 24 });
+  onContact((other, contact) => {
+    // Le héros est tombé sur `other`, un ennemi : le haut est `-y`.
+    if (contact.normalY < -0.7) console.log("stomped", other);
+  });
+});
 ```
 
-L'objet `contact` a :
-- `entityA` — ID de la première entité participante
-- `entityB` — ID de la deuxième entité participante
-- `aColliderId` — Id de collider du côté A quand il est présent
-- `bColliderId` — Id de collider du côté B quand il est présent
-- `started` — `true` quand le contact commence dans cette frame
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider } from "@gwenjs/physics2d";
 
-L'enregistrement WASM fait 28 octets : quatre champs `u32`, un octet de drapeaux complété à 4, et la normale en deux `f32`. Le contact reçu par un callback ne porte pas encore la normale. `started` est le bit 0 de cet octet.
+export const Coin = defineActor(definePrefab([]), () => {
+  const coin = useBoxCollider({ w: 16, h: 16, sensor: true });
+  coin.onEnter((other) => console.log("taken by", other));
+});
+```
 
 `coalesceEvents` n'a aucun effet aujourd'hui : tous les événements sont donnés. Un corps très rapide qui traverse un capteur peut démarrer ou terminer la même paire plus d'une fois en un pas. `dedupeContactsByPair`, de `@gwenjs/physics2d/helpers/contact`, garde le premier événement de chaque sorte : `end, start, end` donne `end, start`. Ce helper 2D compare seulement les ids de collider : deux paires de corps avec les mêmes ids comptent pour une seule paire. Servez-vous-en pour réagir une fois par paire, jamais pour savoir si deux corps se touchent encore. Pour le savoir, lisez le dernier événement de cette paire dans la liste complète (`getCollisionContacts()`). Chaque contact de cette liste porte `entityA` et `entityB` : une paire y est faite des deux entités et des deux ids de collider.
 
@@ -642,9 +652,8 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
   let grounded = false
 
-  onContact((contact) => {
-    // Le contact reçu n'a pas de normale. Tout contact compte comme au sol.
-    if (contact.started) grounded = true
+  onContact((_other, contact) => {
+    if (contact.normalY < -0.7) grounded = true
   })
 
   onUpdate(({ input }) => {
@@ -744,7 +753,7 @@ onUpdate(() => {
 
 | Fonction | Signature du callback | Objectif |
 |---|---|---|
-| `onContact(callback, entityId?)` | `(contact: CollisionContact) => void` | Se déclenche sur ce moteur quand cette entité entre en collision. Dans un acteur, l'entité est implicite. Hors d'un acteur, il reçoit tous les contacts du moteur, ou passez `entityId` pour le limiter à une entité. Retourne `() => void`. |
+| `onContact(callback)` | `(other: EntityId, contact: Contact2D) => void` | Dans un acteur, quand un contact solide de l'acteur commence. |
 
 ### Méthodes du handle de corps {#body-handle-methods}
 
