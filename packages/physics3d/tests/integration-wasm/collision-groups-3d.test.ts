@@ -199,11 +199,13 @@ async function dropOnEach(paths: Record<string, Path>) {
   return found;
 }
 
-/** The warnings of a world whose floor `build` made with `filter`. */
-async function warned(build: Path, filter: Filter) {
+/** What the balls do on the floor `build` made with `filter`, and what the world warned. */
+async function onFloor(build: Path, filter: Filter) {
   const world = await openActorWorld();
   await build(world, filter);
-  return world.messages("warn").filter((m) => m.includes("PHYSICS:GROUP_AND_LAYER"));
+  const balls = await drop(world);
+  const warnings = world.messages("warn").filter((m) => m.includes("PHYSICS:GROUP_AND_LAYER"));
+  return { ...balls, warnings };
 }
 
 describe("3D collision groups on every collider", () => {
@@ -219,12 +221,13 @@ describe("3D collision groups on every collider", () => {
     const paths = { ...PATHS, ...LATER };
     const found: Record<string, unknown> = {};
     for (const [name, build] of Object.entries(paths)) {
-      const alone = await warned(build, { group: Groups.ground });
-      const beside = await warned(build, { group: Groups.ground, layer: 1 });
-      found[name] = { alone, beside };
+      const alone = await onFloor(build, { group: Groups.ground });
+      // The group wins: the layer of no bit alone would hold no ball.
+      const beside = await onFloor(build, { group: Groups.ground, layer: 0 });
+      found[name] = { alone: alone.warnings, beside };
     }
     const once = __GWEN_DEV__ ? [expect.stringContaining('group "ground"')] : [];
-    expect(found).toEqual(each(paths, { alone: [], beside: once }));
+    expect(found).toEqual(each(paths, { alone: [], beside: { ...HELD, warnings: once } }));
   });
 
   it("a group replaces the body layer and mask of a mesh and a compound", async () => {
