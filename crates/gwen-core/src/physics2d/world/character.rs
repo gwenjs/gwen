@@ -35,8 +35,6 @@ struct Hero<'a> {
     step: f32,
     /// It was grounded and does not go up: the corner of a step holds it.
     held: bool,
-    /// The share of the gap at which a cast stops.
-    near: f32,
 }
 
 impl<'a> Hero<'a> {
@@ -69,7 +67,7 @@ impl<'a> Hero<'a> {
             let options = ShapeCastOptions {
                 max_time_of_impact: 1.0,
                 // A little nearer than the gap: a cast along a surface the hero rests on is free.
-                target_distance: self.gap * self.near,
+                target_distance: self.gap * 0.925,
                 stop_at_penetration: false,
                 compute_impact_geometry_on_penetration: true,
             };
@@ -167,9 +165,7 @@ impl<'a> Hero<'a> {
         let taken = height <= lift.dot(self.up) + self.gap
             && over.length() > self.gap * 0.01
             && !body.is_some_and(RigidBody::is_dynamic);
-        // Not pushed back along the corner: the next fall has to meet it again.
-        let end = at + lift + over + (-lift - self.up * self.gap) * land.free;
-        (taken && self.ground(at, &land, true).is_some()).then_some(end)
+        (taken && self.ground(at, &land, true).is_some()).then_some(land.end)
     }
 }
 
@@ -209,7 +205,6 @@ impl PhysicsWorld {
             limit: (slope_limit.min(1.55) + 1.0e-3).cos(),
             step,
             held: was_grounded == 1.0 && dy * up.y <= 0.0,
-            near: 0.925,
         };
         let mut bounds = Aabb::new_invalid();
         for (own, pose) in hero.shapes(start) {
@@ -222,9 +217,7 @@ impl PhysicsWorld {
         let size = bounds.extents().max_element();
         hero.feet = bounds.mins.dot(up).min(bounds.maxs.dot(up)) - start.dot(up);
         hero.gap = size * 0.01;
-        // A probe reaches past the gap: it meets the corner that the hero rests against.
-        let probe = Hero { near: 1.05, ..hero };
-        let stood = probe.under(start, 2.0 * hero.gap).1.is_some();
+        let stood = hero.under(start, 2.0 * hero.gap).1.is_some();
         let rise = dy * up.y;
         let (mut at, blocked) = hero.slide(start, Vector::new(dx, 0.0), true);
         if let Some((_, across)) = blocked.filter(|_| stood && rise <= 0.0) {
@@ -236,7 +229,7 @@ impl PhysicsWorld {
         if stood && rise <= 0.0 && met.is_some() {
             at = down;
         }
-        let ground = probe.under(at, 2.0 * hero.gap).1.filter(|_| rise <= 0.0);
+        let ground = hero.under(at, 2.0 * hero.gap).1.filter(|_| rise <= 0.0);
         let (entity, normal) = ground
             .as_ref()
             .map_or((COLLIDER_ID_ABSENT, Vector::ZERO), |(hit, normal)| {
