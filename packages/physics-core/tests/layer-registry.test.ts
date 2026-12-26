@@ -81,4 +81,17 @@ describe("LayerRegistry", () => {
     const full = new api.LayerRegistry(namedLayers(32), failLayer);
     expect(full.select("l31", "membership", 0)).toBe(2147483648);
   });
+
+  it("an unset item of a list throws", () => {
+    const registry = new api.LayerRegistry({ ground: 0 }, failLayer);
+    const hole: string[] = [];
+    hole.length = 1;
+    const names = ["ground"];
+    names.length = 2;
+    const groups = [api.defineCollisions({ enemy: [] }).enemy];
+    groups.length = 2;
+    for (const list of [hole, names, groups]) {
+      expect(() => registry.select(list, "mask", 0)).toThrow(TypeError);
+    }
+  });
 });
