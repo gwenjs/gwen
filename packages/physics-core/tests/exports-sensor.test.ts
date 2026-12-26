@@ -71,3 +71,26 @@ describe("physics-core without the sensor list", () => {
     }
   });
 });
+
+describe("physics-core without the contact registry", () => {
+  const DROPPED = ["createContactRegistry", "clearEngineContacts", "ContactRegistry"];
+  const found = (text: string): string[] => DROPPED.filter((name) => text.includes(name));
+
+  it("the entries drop the contact registry", async () => {
+    const built: object = await import(pathToFileURL(path.join(root, "dist/index.js")).href);
+    for (const entry of [source, built]) {
+      const dropped = DROPPED.filter((name) => name in entry);
+      expect({ dropped, foot: surface(entry).foot }).toEqual({ dropped: [], foot: 0xf007 });
+    }
+    // The type has no runtime export: only the text of the two entries shows it.
+    for (const file of ["src/index.ts", "dist/index.d.ts"]) {
+      expect(found(read(file)), file).toEqual([]);
+    }
+  });
+
+  it("the README drops the contact registry", () => {
+    const readme = read("README.md");
+    expect(readme).toContain("onContact((other, contact)");
+    expect(found(readme)).toEqual([]);
+  });
+});
