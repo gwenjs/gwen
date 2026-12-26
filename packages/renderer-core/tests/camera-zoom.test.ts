@@ -79,7 +79,7 @@ describe("camera zoom", () => {
       const widths = rig.frames.map(widthOf);
       const moves = widths.slice(1).map((width, i) => Math.abs(Math.log(width / (widths[i] ?? 0))));
       const first = moves.findIndex((move) => move > 1e-6);
-      const last = moves.findLastIndex((move) => move > 1e-6);
+      const last = moves.reduce((at, move, i) => (move > 1e-6 ? i : at), 0);
       // The first and last changing frames are only partly inside the zoom.
       const inside = moves.slice(first + 1, last);
       expect(inside.length, `${hz} Hz`).toBeGreaterThanOrEqual(6);
@@ -91,7 +91,7 @@ describe("camera zoom", () => {
     for (const [from, to] of [
       [2, 1],
       [1, 2],
-    ]) {
+    ] as const) {
       const frame = (await zoomHalfWay({ zoom: from }, { zoom: to })).last();
       expect(rounded(frame.pose), `${from} to ${to}`).toEqual([0, 0, 0, 0, 0, 0, 1.3333]);
       expect(widthOf(frame), `${from} to ${to}`).toBeCloseTo(600, 2);
@@ -125,7 +125,7 @@ describe("camera zoom", () => {
       [-1, 2],
       [2, -1],
       [0, 0],
-    ];
+    ] as const;
     const seen: unknown[] = [];
     for (const [from, to] of cases) {
       const { pose, projection } = (await zoomHalfWay({ zoom: from }, { zoom: to })).last();
