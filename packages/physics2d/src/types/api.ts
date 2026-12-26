@@ -280,6 +280,13 @@ export interface Physics2DAPI {
    * @throws {PhysicsStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
    */
   getLinearVelocity(entityId: EntityId, out?: Physics2DVelocity): Physics2DVelocity | null;
+  /**
+   * Read the contact events of the current frame.
+   *
+   * @param opts - `max` limits the number of events. `coalesced` changes nothing: the events are
+   * merged at the physics step, by the `coalesceEvents` option of the plugin, and a read cannot
+   * undo it.
+   */
   getCollisionEventsBatch(opts?: { max?: number; coalesced?: boolean }): CollisionEventsBatch;
   getCollisionContacts(opts?: { max?: number }): ReadonlyArray<ResolvedCollisionContact>;
   queryRadius(x: number, y: number, radius: number, opts?: QueryFilterOpts): EntityId[];

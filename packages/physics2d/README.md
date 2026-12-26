@@ -70,7 +70,7 @@ import { createTilemapChunkOrchestrator } from "@gwenjs/physics2d/helpers/orches
 - `qualityPreset?: 'low' | 'medium' | 'high' | 'esport'`
 - `maxLinearVelocity?: number` (default `400 * pixelsPerMeter`, world units per second)
 - `ccdEnabled?: boolean` (on by default in `high` and `esport`; a fast body already stops at static bodies, the option also stops it at kinematic and dynamic ones; the option of a body wins)
-- `coalesceEvents?: boolean` (no effect today: every event is given)
+- `coalesceEvents?: boolean` (on by default: in one physics step, a pair of colliders keeps its first event, and the last one when it is of the other kind; `false` gives each crossing)
 - `eventMode?: 'pull' | 'hybrid'`
 - `compat?: { legacyPrefabColliderProps?: boolean; legacyCollisionJsonParser?: boolean }`
 

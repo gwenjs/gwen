@@ -75,7 +75,7 @@ export default defineConfig({
 | `maxEntities` | `number` | `10_000` | Nombre maximum d'entités physiques |
 | `qualityPreset` | `QualityPreset` | `'medium'` | Qualité du solveur : `'low'`, `'medium'`, `'high'` ou `'esport'` |
 | `debug` | `boolean` | `false` | Active les journaux de débogage physique à l'exécution |
-| `coalesceEvents` | `boolean` | `true` | Sans effet aujourd'hui : tous les événements sont donnés |
+| `coalesceEvents` | `boolean` | `true` | Fusionne les événements d'une paire de colliders en un pas de physique : le premier, et le dernier quand il est de l'autre sorte. `false` donne chaque traversée |
 | `maxLinearVelocity` | `number` | `400` | Plafond de vitesse linéaire (m/s). Aussi le plafond Rapier après chaque sous-pas. Un corps dynamique plus rapide est ramené à ce plafond et reste actif |
 | `layers` | `Record<string, number>` | `{}` | Nom de calque vers un indice de bit, entiers `0..31`, 32 au plus |
 | `vite` | `object` | — | Options du plugin Vite au moment du build (voir ci-dessous) |
@@ -381,7 +381,9 @@ declare function onContact(callback: (other: EntityId, contact: Contact3D) => vo
 
 `physics:collision` et `getCollisionContacts()` donnent chaque début et chaque fin comme un `CollisionContact`.
 
-`coalesceEvents` n'a aucun effet aujourd'hui : tous les événements sont donnés. Un corps très rapide qui traverse un capteur peut démarrer ou terminer la même paire plus d'une fois en un pas. `dedupeContactsByPair`, de `@gwenjs/physics3d`, garde le premier événement de chaque sorte : `end, start, end` donne `end, start`. Ce helper 3D compare les deux entités et les deux ids de collider. Servez-vous-en pour réagir une fois par paire, jamais pour savoir si deux corps se touchent encore. Pour le savoir, lisez le dernier événement de cette paire dans la liste complète (`getCollisionContacts()`). Lisez cette liste après le pas de physique : dans un handler de collision ou de capteur, elle est vide.
+`coalesceEvents` est actif par défaut. En un pas de physique, les événements d'une paire de colliders sont fusionnés : le premier est gardé, et le dernier quand il est de l'autre sorte. Ainsi `end, start, end` donne `end`. `onContact` s'exécute aux débuts qui restent, et `onContactEnd` aux fins. `coalesceEvents: false` donne chaque traversée.
+
+Avec `coalesceEvents: false`, un corps très rapide qui traverse un capteur peut démarrer ou terminer la même paire plus d'une fois en un pas. `dedupeContactsByPair`, de `@gwenjs/physics3d`, garde le premier événement de chaque sorte : `end, start, end` donne `end, start`. Ce helper 3D compare les deux entités et les deux ids de collider. Servez-vous-en pour réagir une fois par paire, jamais pour savoir si deux corps se touchent encore. Pour le savoir, lisez le dernier événement de cette paire dans la liste complète (`getCollisionContacts()`). Lisez cette liste après le pas de physique : dans un handler de collision ou de capteur, elle est vide.
 
 ```ts check
 import { defineActor, definePrefab } from '@gwenjs/core/actor'
@@ -665,7 +667,7 @@ interface Physics3DConfig extends PhysicsConfigBase<'3d'> {
   maxEntities?: number
   qualityPreset?: QualityPreset
   debug?: boolean
-  coalesceEvents?: boolean // sans effet aujourd'hui : tous les événements sont donnés
+  coalesceEvents?: boolean // fusion par paire de colliders et par pas ; false : chaque traversée
   maxLinearVelocity?: number
   layers?: Record<string, number>
   vite?: {

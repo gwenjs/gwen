@@ -80,10 +80,14 @@ impl Engine {
         }
     }
 
-    /// ABI shim. Does nothing; `_enabled` is ignored.
-    /// Cannot fail: the body ignores the argument.
-    pub fn physics_set_event_coalescing(&mut self, _enabled: u32) {
-        // Coalescing logic is handled in the event buffer or world
+    /// Merge of the contact events of a step: on (any value but `0`) or off. On, per pair of
+    /// colliders and per step, the first event stays, and the last one when it is of the other
+    /// kind. It applies from the next step. See `PhysicsWorld::set_event_coalescing`.
+    /// Cannot fail: sets a flag of the world; no world does nothing.
+    pub fn physics_set_event_coalescing(&mut self, enabled: u32) {
+        if let Some(world) = self.physics2d.world.as_mut() {
+            world.set_event_coalescing(enabled != 0);
+        }
     }
 
     /// CCD of the bodies created after this call with no option of their own: on (any value

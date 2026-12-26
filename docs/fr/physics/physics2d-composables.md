@@ -62,7 +62,7 @@ export default defineConfig({
 | `maxEntities` | `number` | `10_000` | Nombre max d'entités physiques |
 | `qualityPreset` | `'low' \| 'medium' \| 'high' \| 'esport'` | `'medium'` | Préréglage de qualité physique |
 | `eventMode` | `'pull' \| 'hybrid'` | `'pull'` | Mode de lecture des événements de collision |
-| `coalesceEvents` | `boolean` | `true` | Sans effet aujourd'hui : tous les événements sont donnés |
+| `coalesceEvents` | `boolean` | `true` | Fusionne les événements d'une paire de colliders en un pas de physique : le premier, et le dernier quand il est de l'autre sorte. `false` donne chaque traversée |
 | `ccdEnabled` | `boolean` | auto | Détection de collision continue (par défaut : activée à `'high'`/`'esport'`). Un corps rapide s'arrête déjà sur les corps statiques ; l'option l'arrête aussi sur les corps cinématiques et dynamiques. L'option d'un corps l'emporte. Deux corps dynamiques rapides qui prennent tous deux l'option du monde se traversent, comme deux corps avec leur propre `ccdEnabled: true`. Rapide : plus de la moitié de son épaisseur en un pas |
 | `layers` | `Record<string, number>` | `{}` | Couches de collision (index de bit 0–31) |
 | `debug` | `boolean` | `false` | Activer le renderer de débogage |
@@ -320,7 +320,9 @@ export const Coin = defineActor(definePrefab([]), () => {
 });
 ```
 
-`coalesceEvents` n'a aucun effet aujourd'hui : tous les événements sont donnés. Un corps très rapide qui traverse un capteur peut démarrer ou terminer la même paire plus d'une fois en un pas. `dedupeContactsByPair`, de `@gwenjs/physics2d/helpers/contact`, garde le premier événement de chaque sorte : `end, start, end` donne `end, start`. Ce helper 2D compare seulement les ids de collider : deux paires de corps avec les mêmes ids comptent pour une seule paire. Servez-vous-en pour réagir une fois par paire, jamais pour savoir si deux corps se touchent encore. Pour le savoir, lisez le dernier événement de cette paire dans la liste complète (`getCollisionContacts()`). Chaque contact de cette liste porte `entityA` et `entityB` : une paire y est faite des deux entités et des deux ids de collider.
+`coalesceEvents` est actif par défaut. En un pas de physique, les événements d'une paire de colliders sont fusionnés : le premier est gardé, et le dernier quand il est de l'autre sorte. Ainsi `end, start, end` donne `end`. `onContact` s'exécute aux débuts qui restent, et `onContactEnd` aux fins. `coalesceEvents: false` donne chaque traversée.
+
+Avec `coalesceEvents: false`, un corps très rapide qui traverse un capteur peut démarrer ou terminer la même paire plus d'une fois en un pas. `dedupeContactsByPair`, de `@gwenjs/physics2d/helpers/contact`, garde le premier événement de chaque sorte : `end, start, end` donne `end, start`. Ce helper 2D compare seulement les ids de collider : deux paires de corps avec les mêmes ids comptent pour une seule paire. Servez-vous-en pour réagir une fois par paire, jamais pour savoir si deux corps se touchent encore. Pour le savoir, lisez le dernier événement de cette paire dans la liste complète (`getCollisionContacts()`). Chaque contact de cette liste porte `entityA` et `entityB` : une paire y est faite des deux entités et des deux ids de collider.
 
 ### Zones de déclenchement
 

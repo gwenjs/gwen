@@ -228,7 +228,10 @@ export interface PhysicsConfigBase<D extends Dim> {
   maxEntities?: number;
   qualityPreset?: QualityPreset;
   debug?: boolean;
-  /** No effect today: every contact event is given. */
+  /**
+   * Merges the contact events of one physics step, per pair of colliders: the first one is kept,
+   * and the last one when it is of the other kind. `false` gives each crossing. Default `true`.
+   */
   coalesceEvents?: boolean;
   /** Layer name to bit index. At most 32 entries. Bits are integers in `0..31`. */
   layers?: Record<string, number>;
