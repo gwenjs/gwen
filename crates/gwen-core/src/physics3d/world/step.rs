@@ -468,7 +468,7 @@ impl PhysicsWorld3D {
     /// a sensor, and an overlap that ends counts for any collider with a state, so that a sensor
     /// made solid or disabled leaves no overlap behind. The end of a solid contact counts for
     /// none: its start did not.
-    fn update_sensor_states_from_events(&mut self) {
+    pub(super) fn update_sensor_states_from_events(&mut self) {
         for i in 0..self.collision_events.len() {
             let event = self.collision_events.get(i);
             let sides = [
