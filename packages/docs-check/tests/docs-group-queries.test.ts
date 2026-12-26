@@ -139,11 +139,11 @@ describe("the pages on the groups of a query", () => {
     expect(pages).toEqual(
       pages.map(({ page }) => ({ page, examples: true, values: [], offering: [], unknown: [] })),
     );
-    expect(
-      LANGUAGES.filter(({ root }) =>
-        read(`${root}/api/physics-core.md`).includes("LayerRegistry.resolve"),
-      ),
-    ).toEqual([]);
+    const registryPages = [
+      ...LANGUAGES.map(({ root }) => `${root}/api/physics-core.md`),
+      "packages/physics-core/README.md",
+    ];
+    expect(registryPages.filter((page) => /[Rr]egistry\.resolve\b/.test(read(page)))).toEqual([]);
   });
 
   it("no query TSDoc names a layer", () => {
