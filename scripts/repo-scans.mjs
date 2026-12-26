@@ -64,6 +64,7 @@ export const SCANS = [
   ["packages/physics3d/tests/contact-seams.test.ts", "packages/physics2d/src/**"],
   ["packages/physics3d/tests/docs-collider-group.test.ts", "docs/api/physics3d.md", "docs/fr/api/physics3d.md", "docs/physics/physics3d-composables.md", "docs/fr/physics/physics3d-composables.md"],
   ["packages/physics3d/tests/docs-path-waypoint.test.ts", "docs/api/physics3d.md", "docs/fr/api/physics3d.md"],
+  ["packages/physics3d/tests/docs-query-groups-only.test.ts", "docs/api/physics2d.md", "docs/fr/api/physics2d.md", "docs/api/physics3d.md", "docs/fr/api/physics3d.md"],
   ["packages/physics3d/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/physics3d/tests/fake-table-alignment.test.ts", "architecture/baseline.json"],
   ["packages/physics3d/tests/real-path.test.ts", "architecture/baseline.json"],
