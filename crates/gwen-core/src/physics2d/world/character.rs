@@ -1,6 +1,7 @@
 //! `physics_move_character`: the colliders of one kinematic body, cast as one through the world.
 
 use super::queries::CHUNK_SLOT_BIT;
+use super::step::holds;
 use super::*;
 use rapier2d::parry::query::details::ShapeCastOptions;
 
@@ -35,6 +36,10 @@ struct Hero<'a> {
     step: f32,
     /// It was grounded and does not go up: the corner of a step holds it.
     held: bool,
+    /// A body the casts do not see: its own, or the platform that carries it.
+    skip: Option<RigidBodyHandle>,
+    /// The casts meet a one-way collider from any side.
+    any_side: bool,
 }
 
 impl<'a> Hero<'a> {
@@ -51,19 +56,34 @@ impl<'a> Hero<'a> {
         self.world.rigid_body_set.get(collider.parent()?)
     }
 
+    /// A one-way collider stops the move from `at` along `delta` when no shape of the hero is
+    /// inside it and `own`, at `pose`, comes down on its holding side.
+    fn lands(
+        &self,
+        at: Vector,
+        (own, pose): (&Collider, &Pose),
+        delta: Vector,
+        other: &Collider,
+        options: ShapeCastOptions,
+    ) -> bool {
+        let dispatcher = self.world.narrow_phase.query_dispatcher();
+        let (met, place) = (other.shape(), other.position());
+        for (own, pose) in self.shapes(at) {
+            let inside = dispatcher.intersection_test(&place.inv_mul(&pose), met, own.shape());
+            if inside.is_ok_and(|test| test.intersecting) {
+                return false;
+            }
+        }
+        let (between, way) = (place.inv_mul(pose), place.rotation.inverse() * delta);
+        let hit = dispatcher.cast_shapes(&between, way, met, own.shape(), options);
+        matches!(hit, Ok(Some(hit)) if holds(hit.normal1, self.up))
+    }
+
     /// The first thing the hero meets from `at` along `delta`.
     fn cast(&self, at: Vector, delta: Vector) -> Option<Hit<'a>> {
         let dispatcher = self.world.narrow_phase.query_dispatcher();
         let mut first: Option<Hit<'a>> = None;
         for (own, mut pose) in self.shapes(at) {
-            // Solid for `own`. A body disabled since the last step is still in the broad phase.
-            let on = |_: ColliderHandle, other: &Collider| {
-                !other.is_sensor()
-                    && other.parent() != own.parent()
-                    && other.is_enabled()
-                    && self.body_of(other).is_none_or(RigidBody::is_enabled)
-            };
-            let filter = QueryFilter::new().groups(own.collision_groups());
             let options = ShapeCastOptions {
                 max_time_of_impact: 1.0,
                 // A little nearer than the gap: a cast along a surface the hero rests on is free.
@@ -71,6 +91,18 @@ impl<'a> Hero<'a> {
                 stop_at_penetration: false,
                 compute_impact_geometry_on_penetration: true,
             };
+            // Solid for `own`. A body disabled since the last step is still in the broad phase.
+            let on = |handle: ColliderHandle, other: &Collider| {
+                !other.is_sensor()
+                    && other.parent() != own.parent()
+                    && other.parent() != self.skip
+                    && other.is_enabled()
+                    && self.body_of(other).is_none_or(RigidBody::is_enabled)
+                    && (self.any_side
+                        || !self.world.one_way_colliders.contains(&handle)
+                        || self.lands(at, (own, &pose), delta, other, options))
+            };
+            let filter = QueryFilter::new().groups(own.collision_groups());
             let world = self.world.query_pipeline(filter.predicate(&on));
             let met = world.cast_shape(&pose, delta, own.shape(), options);
             let Some((handle, hit)) = met else { continue };
@@ -149,6 +181,24 @@ impl<'a> Hero<'a> {
         self.slide(at, self.up * -reach, false)
     }
 
+    /// The kinematic body the hero stood on before the last step, and its move at it: that of
+    /// the contact times `dt`. Looks `reach` down, as far as a platform can fall in a step.
+    fn carrier(&mut self, at: Vector, reach: f32, dt: f32) -> Option<(RigidBodyHandle, Vector)> {
+        // A platform that rose may hold the hero inside it now.
+        self.any_side = true;
+        let under = self.under(at, reach).1;
+        self.any_side = false;
+        let (hit, _) = under?;
+        let platform = hit.collider.parent()?;
+        let body = self
+            .body_of(hit.collider)
+            .filter(|body| body.is_kinematic())?;
+        let by = body.velocity_at_point(hit.point) * dt;
+        // The platform was `by` back then: the same as the hero `by` on from here.
+        let stood = self.under(at + by, 2.0 * self.gap).1?.0;
+        (stood.collider.parent() == Some(platform)).then_some((platform, by))
+    }
+
     /// Up, over and down: where the step that blocks a walk with `across` left leaves the hero.
     fn climb(&self, at: Vector, across: Vector) -> Option<Vector> {
         let free = |from, way| self.cast(from, way).map_or(1.0, |hit| hit.free);
@@ -184,17 +234,15 @@ impl PhysicsWorld {
                 return Err(Physics2DError::InvalidQuery { field, value });
             }
         }
-        // `dt` is for the carry of a platform, which the move does not do yet.
-        let [dx, dy, _, slope_limit, step, snap, was_grounded] = numbers;
-        let body = self.entity_to_body.get(&slot);
-        let body = body.and_then(|&handle| self.rigid_body_set.get(handle));
+        let [dx, dy, dt, slope_limit, step, snap, was_grounded] = numbers;
+        let own = self.entity_to_body.get(&slot).copied();
+        let body = own.and_then(|handle| self.rigid_body_set.get(handle));
         let body = body.ok_or(Physics2DError::BodyNotFound { slot })?;
         if !body.is_kinematic() {
             return Ok(([0, COLLIDER_ID_ABSENT, 0, 0, 0, 0], None));
         }
         let start = Vector::new(x, y);
-        // Against the sign of `gravity.y`, +Y at zero, as the one-way platforms.
-        let up = Vector::Y * if self.gravity.y > 0.0 { -1.0 } else { 1.0 };
+        let up = self.up();
         let mut hero = Hero {
             world: self,
             body,
@@ -205,6 +253,8 @@ impl PhysicsWorld {
             limit: (slope_limit.min(1.55) + 1.0e-3).cos(),
             step,
             held: was_grounded == 1.0 && dy * up.y <= 0.0,
+            skip: own,
+            any_side: false,
         };
         let mut bounds = Aabb::new_invalid();
         for (own, pose) in hero.shapes(start) {
@@ -217,15 +267,27 @@ impl PhysicsWorld {
         let size = bounds.extents().max_element();
         hero.feet = bounds.mins.dot(up).min(bounds.maxs.dot(up)) - start.dot(up);
         hero.gap = size * 0.01;
-        let stood = hero.under(start, 2.0 * hero.gap).1.is_some();
         let rise = dy * up.y;
-        let (mut at, blocked) = hero.slide(start, Vector::new(dx, 0.0), true);
+        // The carry, before its own move. A jump leaves the platform, and does not see one that
+        // rose into the hero.
+        let mut from = start;
+        if let Some((platform, by)) = hero.carrier(start, size, dt) {
+            if rise <= 0.0 {
+                hero.skip = Some(platform);
+                from = hero.slide(start, by, false).0;
+                hero.skip = own;
+            } else if by.dot(up) > hero.gap {
+                hero.skip = Some(platform);
+            }
+        }
+        let stood = hero.under(from, 2.0 * hero.gap).1.is_some();
+        let (mut at, blocked) = hero.slide(from, Vector::new(dx, 0.0), true);
         if let Some((_, across)) = blocked.filter(|_| stood && rise <= 0.0) {
             at = hero.climb(at, across).unwrap_or(at);
         }
         at = hero.slide(at, up * rise, false).0;
         // Down onto the ground: a snap, or back from a walk up the edge of a step.
-        let (down, met) = hero.under(at, snap.max((at - start).dot(up)));
+        let (down, met) = hero.under(at, snap.max((at - from).dot(up)));
         if stood && rise <= 0.0 && met.is_some() {
             at = down;
         }
