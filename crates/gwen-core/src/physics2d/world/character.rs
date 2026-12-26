@@ -155,8 +155,11 @@ impl<'a> Hero<'a> {
     fn climb(&self, at: Vector, across: Vector) -> Option<Vector> {
         let free = |from, way| self.cast(from, way).map_or(1.0, |hit| hit.free);
         let up = self.up * self.step;
-        let lift = up * free(at, up);
-        let over = across * free(at + lift, across);
+        // Parry's casts err near a flush face: lift a gap back from it, then reach two gaps over.
+        let dir = across.normalize_or_zero();
+        let lift = up * free(at - dir * self.gap, up);
+        let over = dir * across.length().max(2.0 * self.gap);
+        let over = over * free(at + lift, over);
         let land = self.cast(at + lift + over, -lift - self.up * self.gap)?;
         // There was room to go over it: a low ceiling leaves the hero where it was.
         let height = (land.point - at).dot(self.up) - self.feet;
