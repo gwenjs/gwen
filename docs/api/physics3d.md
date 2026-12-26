@@ -374,7 +374,7 @@ declare function onContact(callback: (other: EntityId, contact: Contact3D) => vo
 
 `callback(other, contact)` runs when a solid contact of the actor starts, once per collider pair, whichever side the actor is on. Call it in an actor. Anywhere else it throws `CORE:OUTSIDE_ACTOR_CONTEXT`: a system or a scene uses `onAnyContact((a, b, contact) => {})`.
 
-- `contact` is one reused object: `self` and `otherCollider` (collider ids), then `normalX`, `normalY` and `normalZ`, the unit normal toward the actor. On a floor `normalY` is above 0. Read it during the call: a dev build throws `PHYSICS:CONTACT_EXPIRED` later.
+- `contact` is one reused object: `self` and `otherCollider` (collider ids), `otherGroup` (the group `otherCollider` has now, `undefined` with none), then `normalX`, `normalY` and `normalZ`, the unit normal toward the actor. On a floor `normalY` is above 0. Read it during the call: a dev build throws `PHYSICS:CONTACT_EXPIRED` later.
 - An end does not call it: use `onContactEnd((other) => {})`. A sensor pair calls neither: use `onEnter` and `onExit` of the collider handle.
 - A tilemap chunk has no entity: `onContact` does not run for it, `touching` counts it.
 - A released actor hears nothing until its next life.

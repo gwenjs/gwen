@@ -1,4 +1,5 @@
 import type { GwenEngine } from "#gwen/core";
+import type { createPhysicsPlugin } from "@gwenjs/physics-core";
 import type { EntityId, IGwenLogger, MemoryView } from "@gwenjs/schema";
 
 import type {
@@ -9,7 +10,10 @@ import type {
 } from "../types/index";
 import type { Physics2DSurface } from "./wasm-surface";
 
-export interface P2State {
+/** What `createPhysicsPlugin` hands to its adapter. */
+export type AdapterContext = Parameters<Parameters<typeof createPhysicsPlugin>[2]>[2];
+
+export interface P2State extends Pick<AdapterContext, "group"> {
   /** The actors in their factory with a collider of the actor body: a service call builds them. */
   pending: Map<EntityId, { build(): void; shaped?: boolean }>; // `shaped`: dev, a service shape.
   loadedTilemapChunks: Map<string, { chunkId: number; checksum: string; bodyHandle: number }>;

@@ -465,11 +465,11 @@ Cause. Dev only, level warn, once per engine. A box, sphere or capsule collider 
 
 ### PHYSICS:SECOND_COLLISION_TABLE {#physics-second-collision-table}
 
-Cause. Dev only. A collider has a group from another `defineCollisions` table than the first one used in this world. Two tables with the same names, order and links are one. The message names both groups. A production build does not check. Fix. Keep one table. After an edit of the table, reload the page.
+Cause. Dev only. A collider, a query (`groups`) or `setGroup` got a group from another `defineCollisions` table than the first one used in this world. Two tables with the same names, order and links are one. The message names both groups. A production build does not check. Fix. Keep one table. After an edit of the table, reload the page.
 
 ### PHYSICS:CONTACT_EXPIRED {#physics-contact-expired}
 
-Cause. Dev only. A field of the contact of `onAnyContact` was read after its callback returned. One object serves every contact. A production build does not check. Fix. Copy the fields you keep inside the callback.
+Cause. Dev only. A field of the contact of `onAnyContact` or `onContact` was read after its callback returned. One object serves every contact. A production build does not check. Fix. Copy the fields you keep inside the callback.
 <!-- errors-table:end PHYSICS -->
 
 ## @gwenjs/physics2d
@@ -555,7 +555,7 @@ Cause. A path coordinate, distance or cell size is refused (`crates/gwen-core/sr
 
 ### PHYSICS2D:INVALID_QUERY {#physics2d-invalid-query}
 
-Cause. A query coordinate or radius is not accepted. Fix. Use a finite in-range value.
+Cause. A query got a value it does not accept. `useJoint` throws it too, for a refused number, the same body twice or a refused motor number, and so does `useCharacterController` for a bad number. Fix. Use a finite in-range value. A joint takes two different bodies.
 
 ### PHYSICS2D:INVALID_STEP_DELTA {#physics2d-invalid-step-delta}
 

@@ -16,7 +16,6 @@ import {
   emitDisabledBodies,
   type GroupSelector,
   type PhysicsAdapter,
-  type PhysicsSensorTracker,
 } from "@gwenjs/physics-core";
 import type {} from "../augment";
 import { bodySeams, registerKinematicBodyCheck } from "../internal/body-owner.js";
@@ -46,7 +45,7 @@ import { addPrefabCollider } from "../prefab";
 import { Physics2DErrorCodes } from "../errors";
 import { tilemapChunkIdFromKey, tilemapPseudoEntityFromChunkId } from "../utils";
 import { PHYSICS2D_SURFACE, type Physics2DSurface, type Physics2DWasmBridge } from "./wasm-surface";
-import type { P2State } from "./plugin-context";
+import type { AdapterContext, P2State } from "./plugin-context";
 import { debugShapes, declareDebugShapes, forgetShapes, takeDisabled } from "./debug-shapes";
 import { guard, resolveOwner, rotateOwners, steppedOwner } from "./entity-owner";
 import {
@@ -138,7 +137,7 @@ const physics2dDefaults: Physics2DConfig = PHYSICS2D_DEFAULTS;
 function makeAdapter(
   engine: GwenEngine,
   config: Readonly<Physics2DConfig>,
-  ctx: { readonly sensors: PhysicsSensorTracker },
+  ctx: AdapterContext,
 ): PhysicsAdapter<"2d", Physics2DAPI> {
   const cfg = normalizeConfig(config);
   const sensorTracker = ctx.sensors;
@@ -158,6 +157,7 @@ function makeAdapter(
 
   // p59-state-start
   const p2States = createEngineLocal<P2State>(() => ({
+    group: ctx.group,
     pending: new Map(),
     loadedTilemapChunks: new Map(),
     ownerBySlot: new Map(),
@@ -360,7 +360,10 @@ function makeAdapter(
         const pb = live();
         const loaded = st.loadedTilemapChunks.get(key);
         if (!loaded) return;
-        st.tilemapHandleBySlot.delete(tilemapPseudoEntityFromChunkId(loaded.chunkId));
+        const pseudoIndex = tilemapPseudoEntityFromChunkId(loaded.chunkId);
+        st.tilemapHandleBySlot.delete(pseudoIndex);
+        // No entity ends for a chunk: a streamed map would keep every row.
+        st.group(createEntityId(pseudoIndex, 0));
         callPhysicsExport(st, "physics_unload_tilemap_chunk_body", () =>
           pb.physics_unload_tilemap_chunk_body(loaded.chunkId),
         );

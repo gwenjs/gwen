@@ -1,7 +1,4 @@
-/**
- * `contact.otherGroup` in 2D: the group the other collider has now. Real plugin and WASM, no
- * gravity, 60 Hz. The `dev` and `prod` projects of vitest.wasm.config.ts both run this file.
- */
+/** `contact.otherGroup` in 2D: real plugin and WASM, no gravity, 60 Hz, dev and prod. */
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -113,10 +110,11 @@ describe("2D contact.otherGroup", () => {
       useSphereCollider({ radius: 0.5, offsetX: 1, group: Groups.wall });
       onContact((_other, contact) => void heard.push(["two", ...heardOf(contact)]));
     });
-    const any: { ofFoe: boolean; heard: Heard }[] = [];
+    const any: [got: string | undefined, wanted: string][] = [];
     world.engine.run(() =>
       onAnyContact((_a, b, contact) => {
-        any.push({ ofFoe: b === foe.id, heard: heardOf(contact) });
+        const [collider, group] = heardOf(contact);
+        any.push([group, b === foe.id ? "enemy" : collider === 0 ? "player" : "wall"]);
       }),
     );
     await world.advance(1);
@@ -127,12 +125,7 @@ describe("2D contact.otherGroup", () => {
       ["two", 0, "enemy"],
     ]);
     expect(any).toHaveLength(2);
-    for (const {
-      ofFoe,
-      heard: [collider, group],
-    } of any) {
-      expect(group).toBe(ofFoe ? "enemy" : collider === 0 ? "player" : "wall");
-    }
+    for (const [got, wanted] of any) expect(got).toBe(wanted);
   });
 
   it("otherGroup follows setGroup", async () => {

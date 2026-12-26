@@ -115,6 +115,7 @@ export function addBoxCollider(
       opts.oneWay ? 1 : 0,
     ),
   );
+  st.group(entityId, opts.colliderId ?? -1, opts.group);
   if (__GWEN_DEV__) {
     markShaped(st, entityId);
     warnSuspectCollider(st, cfg, 2 * hw, 2 * hh);
@@ -149,6 +150,7 @@ export function addBallCollider(
       opts.offsetY,
     ),
   );
+  st.group(entityId, opts.colliderId ?? -1, opts.group);
   if (__GWEN_DEV__) {
     markShaped(st, entityId);
     warnSuspectCollider(st, cfg, 2 * radius, 2 * radius);

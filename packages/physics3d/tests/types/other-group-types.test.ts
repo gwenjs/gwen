@@ -6,24 +6,21 @@ import { createPackageProgram, packageDirOf } from "../support/ts-program";
 const packageDir = packageDirOf(import.meta.url, "../..");
 const snippet = `${packageDir}/tests/types/__other-group.ts`;
 
-/** One line, and the diagnostic TypeScript must report on it (none when absent). */
+/** Each line, and the diagnostic TypeScript must report on it (none when absent). */
 const lines: [source: string, code?: number][] = [
-  [
-    'import { defineCollisions, onAnyContact, onContact, type PhysicsGroup } from "../../src/index.js";',
-  ],
+  ['import { defineCollisions, onAnyContact, onContact, type PhysicsGroup } from "../../src";'],
   ["const Groups = defineCollisions({ enemy: [] });"],
   ["declare const own: Parameters<Parameters<typeof onContact>[0]>[1];"],
   ["declare const any: Parameters<Parameters<typeof onAnyContact>[0]>[2];"],
-  ["export const a: boolean = own.otherGroup === Groups.enemy;"],
-  ["export const b: boolean = any.otherGroup === Groups.enemy;"],
-  ["export const c: PhysicsGroup | undefined = own.otherGroup;"],
-  ["export const d: PhysicsGroup | undefined = any.otherGroup;"],
-  // 2540: a read-only property. 2322: a type that is not assignable.
-  ["own.otherGroup = Groups.enemy;", 2540],
-  ["any.otherGroup = Groups.enemy;", 2540],
-  ["export const e: string | undefined = own.otherGroup;", 2322],
-  ["export const f: string | undefined = any.otherGroup;", 2322],
+  // Before the writes: TypeScript narrows a property after one, even a refused one.
   ["export const g: PhysicsGroup = own.otherGroup;", 2322],
+  // 2540: a read-only property. 2322: a type that is not assignable.
+  ...["own", "any"].flatMap((c): [source: string, code?: number][] => [
+    [`export const ${c}Same: boolean = ${c}.otherGroup === Groups.enemy;`],
+    [`export const ${c}Held: PhysicsGroup | undefined = ${c}.otherGroup;`],
+    [`export const ${c}Text: string | undefined = ${c}.otherGroup;`, 2322],
+    [`${c}.otherGroup = Groups.enemy;`, 2540],
+  ]),
 ];
 
 /** The line and the code of each diagnostic of the snippet, over the package sources. */

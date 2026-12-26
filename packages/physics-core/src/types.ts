@@ -207,6 +207,8 @@ export interface Contact2D {
   /** With `normalY`: the unit normal toward the side of `self`, in world space. */
   readonly normalX: number;
   readonly normalY: number;
+  /** The group `otherCollider` has now, `undefined` with none. Looked up at each read. */
+  readonly otherGroup: PhysicsGroup | undefined;
 }
 
 /** The contact of a 3D world. */
