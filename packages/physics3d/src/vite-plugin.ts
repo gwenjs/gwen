@@ -1,6 +1,6 @@
 /**
  * @file gwen:physics3d — dev middleware of the BVH pre-bake, and the baker. The prebake unit
- * `physics3d:bvh-prebake` and layer inlining are units of the physics module.
+ * `physics3d:bvh-prebake` is a unit of the physics module.
  */
 import type { Plugin } from "vite";
 import { GwenError } from "@gwenjs/schema";
@@ -131,9 +131,8 @@ function hasPipelineApi(plugins: readonly Plugin[]): boolean {
 /**
  * `gwen:physics3d` — Vite plugin for Physics 3D build-time optimizations.
  *
- * It registers no unit. The physics module registers `physics:layer-inline`, and
- * `physics3d:bvh-prebake` when `vite.bvhPrebake` is true. A manual Vite config needs the module
- * for both.
+ * It registers no unit. The physics module registers `physics3d:bvh-prebake` when
+ * `vite.bvhPrebake` is true, so a manual Vite config needs the module too. Layers are not inlined.
  *
  * - **BVH pre-baking** (opt-in via `bvhPrebake: true`): the dev middleware serves the baked files
  *   from memory. The unit `physics3d:bvh-prebake` rewrites a relative `useMeshCollider("./f.glb", options?)`

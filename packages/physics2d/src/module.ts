@@ -12,7 +12,7 @@
  * ```
  */
 
-import { definePhysicsModule } from "@gwenjs/physics-core/module";
+import { createLayerInlineTransform, definePhysicsModule } from "@gwenjs/physics-core/module";
 import { PHYSICS2D_DEFAULTS, checkPhysics2DConfig } from "./config";
 import type { Physics2DConfig } from "./types/index";
 import { physics2dVitePlugin } from "./vite-plugin";
@@ -35,6 +35,7 @@ export default definePhysicsModule<Physics2DConfig>({
   validate: checkPhysics2DConfig,
   plugin: { src: "@gwenjs/physics2d", export: "Physics2DPlugin" },
   vitePlugin: () => ({ ...physics2dVitePlugin() }),
+  sourceTransforms: () => [createLayerInlineTransform("@gwenjs/physics2d")],
   autoImports: [
     { name: "usePhysics2D", from: "@gwenjs/physics2d" },
     { name: "useRigidBody", from: "@gwenjs/physics2d" },
