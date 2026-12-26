@@ -157,14 +157,17 @@ describe("the end of contact of a removed 2D body", () => {
       const floor = w.box(0, "fixed", 1);
       const id = w.box();
       let sides: readonly EntityId[] = [];
-      w.engine.run(() =>
-        onContact((c) => void (sides = c.started ? [c.entityA, c.entityB] : sides)),
-      );
+      w.engine.hooks.hook("physics:collision", (contacts) => {
+        for (const c of contacts) if (c.started) sides = [c.entityA, c.entityB];
+      });
       await w.advance(3);
       const gone = removed === "second" ? sides[1] : sides[0];
       const left = gone === floor ? id : floor;
       let survivorEnds = 0;
-      w.engine.run(() => onContact((c) => void (survivorEnds += c.started ? 0 : 1), left));
+      w.engine.hooks.hook("physics:collision", (contacts) => {
+        for (const c of contacts)
+          if (!c.started && (c.entityA === left || c.entityB === left)) survivorEnds += 1;
+      });
       if (removed === "collider") {
         const wasm = w.handle.bridge.engine();
         if (!isPhysics2d(wasm)) throw new Error("expected the physics2d bridge");
@@ -226,7 +229,9 @@ describe("the end of contact of a removed 2D body", () => {
   it("a kill in a callback", async () => {
     const w = await openWorld();
     const [sensorId, id] = [w.sensor(), w.box()];
-    w.engine.run(() => onContact((c) => void (c.started && w.engine.destroyEntity(id))));
+    w.engine.hooks.hook("physics:collision", (contacts) => {
+      for (const c of contacts) if (c.started) w.engine.destroyEntity(id);
+    });
     await w.advance(3);
     expect(w.ends).toEqual([pair(sensorId, id)]);
     expect([w.exits, w.count(sensorId)]).toEqual([[sensorId], 0]);
