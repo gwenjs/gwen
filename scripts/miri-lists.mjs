@@ -42,7 +42,11 @@ export const LEGS = [
     tests: ["a_turned_platform_holds_on_its_own_upper_side", HELD],
   }),
   leg("2d-one-way", "physics2d", { file: "physics2d_one_way" }),
-  leg("2d-character", "physics2d", { file: "physics2d_character" }),
+  leg(
+    "2d-character",
+    "physics2d",
+    ...named("", "physics2d_character physics2d_character_platform"),
+  ),
   leg(
     "3d",
     "physics3d",
@@ -114,6 +118,15 @@ export const LEFT_OUT = [
     960,
     "60-frame scenes, more than 16 minutes for the whole file, not finished, measured on a Mac",
     "step_climb slope_limit ground_snap rest_no_slide solid_only pixel_scale never_stuck",
+  ),
+  // Not timed one by one: the three tests with the fewest frames stay in the leg.
+  ...left(
+    "physics2d_character_platform",
+    41,
+    "not timed, more frames than carried_into_wall, which took this time on a Mac",
+    `
+      carried_sideways carried_up carried_down two_heroes_carried one_way_from_below
+      one_way_from_side one_way_from_above one_way_turned one_way_moving`,
   ),
   ...left("physics3d_cc_joint_probe", 1850, OVER, "hostile_character_and_joint_inputs_never_panic"),
   ...left("one_way_3d", 1490, STOPPED, HELD),

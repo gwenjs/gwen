@@ -180,12 +180,21 @@ test("left out tests run in no leg and have a reason and time", async () => {
     "step_climb slope_limit ground_snap rest_no_slide solid_only pixel_scale never_stuck"
       .split(" ")
       .map((name) => `physics2d_character::${name}`);
+  const platform =
+    "carried_sideways carried_up carried_down two_heroes_carried one_way_from_below one_way_from_side one_way_from_above one_way_turned one_way_moving"
+      .split(" ")
+      .map((name) => `physics2d_character_platform::${name}`);
   // The results tests are named one by one in "each left out results test has its own time".
   assert.deepEqual(
     LEFT_OUT.filter(({ file }) => !file.endsWith("_results"))
       .map((entry) => [entry.file, entry.test ?? "*"].join("::"))
       .sort(),
-    [`one_way_3d::${HELD}`, `physics3d_cc_joint_probe::${CC_LONG}`, ...character].sort(),
+    [
+      `one_way_3d::${HELD}`,
+      `physics3d_cc_joint_probe::${CC_LONG}`,
+      ...character,
+      ...platform,
+    ].sort(),
   );
   for (const entry of LEFT_OUT) {
     assert.match(entry.reason, /\w/, entry.file);
