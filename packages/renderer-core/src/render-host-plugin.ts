@@ -71,6 +71,8 @@ export const RenderHostPlugin = definePlugin(renderHostDeclaration, (opts) => {
       engine.hooks.hook("engine:afterTick", () => {
         if (engine.frame.fixedStep) history.record(managers.cameraManager.getAll());
       });
+      // Another camera is not a move of the last one. Emitted before the record of its step.
+      engine.hooks.hook("camera:switch", ({ viewportId }) => history.forget(viewportId));
       engine.hooks.hook("engine:stop", history.clear);
       const host = managers.layerManager;
       layers = host;

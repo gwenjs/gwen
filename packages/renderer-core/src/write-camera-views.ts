@@ -6,7 +6,7 @@
  */
 
 import type { EngineFrame, GwenPluginEngine } from "@gwenjs/schema";
-import { cameraHistoryOf, type CameraHistory, type Pose } from "./camera-history.js";
+import { cameraHistoryOf, type CameraHistory, type CameraPose } from "./camera-history.js";
 import type { CameraState, ViewportContext } from "./camera-types.js";
 import type { ScreenService } from "./screen-service.js";
 import type { RenderView } from "./types.js";
@@ -65,7 +65,7 @@ function writeOne(
   slot.pixelRect.width = cssW * dpr;
   slot.pixelRect.height = cssH * dpr;
 
-  writeViewMatrix(history.read(viewport.id, frame, camera), slot.viewMatrix);
+  writeViewMatrix(history.read(viewport.id, frame, camera, cssW, cssH), slot.viewMatrix);
 
   slot.projectionMatrix.fill(0, 0, 16);
   const projection = camera.projection;
@@ -84,7 +84,7 @@ function writeOne(
 }
 
 /** Column-major world→view. Euler order is YXZ, matching `quatFromEuler`. */
-function writeViewMatrix(pose: Pose, out: Float32Array): void {
+function writeViewMatrix(pose: CameraPose, out: Float32Array): void {
   const [px, py, pz, ex, ey, ez] = pose;
   const cx = Math.cos(ex);
   const sx = Math.sin(ex);

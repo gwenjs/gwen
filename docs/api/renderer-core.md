@@ -187,7 +187,39 @@ both matrices before reading the slots. Euler `WorldTransform` rotation is YXZ, 
 as a column-major view matrix. Projection aspect comes from viewport pixels.
 `@gwenjs/math` `Mat4` is not used on this seam.
 
+The view matrix holds the blend of the last two fixed steps of the camera at `frame.alpha`.
+A step is a cut, drawn at the state itself, for a new camera, after a `camera:switch`, and for
+an orthographic camera that moves more than a quarter of the view in one step (on x against
+the width, on y against the height, in CSS pixels divided by `zoom`). Exactly a quarter blends,
+and a view of size 0 never cuts. A camera may set `pixelPerfect` on its `CameraState`.
+With `pixelPerfect: true`, the drawn x and y are whole numbers.
+
 XR eyes are not copied. `writeCameraViews` stays non-XR. Eye matrices live in `getCameraStores(engine).matrices`.
+
+### `readCameraPose()`
+
+```ts check
+import { readCameraPose as real } from '@gwenjs/renderer-core'
+import type { CameraPose as Real, CameraState } from '@gwenjs/renderer-core'
+import type { GwenPluginEngine } from '@gwenjs/schema'
+
+type CameraPose = readonly [number, number, number, number, number, number] // x y z, then euler x y z
+
+declare function readCameraPose(
+  engine: Pick<GwenPluginEngine, 'tryInject' | 'frame'>,
+  camera: CameraState): CameraPose
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+
+const same: Same<typeof readCameraPose, typeof real> = true
+const sameTuple: Same<CameraPose, Real> = true
+```
+
+The pose `camera` is drawn with in this render, for a renderer that needs the pose and not the
+matrices. It returns a `CameraPose`: the one the view matrix of `writeCameraViews` holds, blend,
+cut and whole pixels included, looked up by `camera.viewportId`. Outside a render, with no fixed
+step or with no camera store, it is the state itself. It never throws.
+The next call reuses the tuple. Copy what you keep.
 
 ### `HTMLHandle`
 
@@ -529,6 +561,7 @@ interface CameraState {
   viewportId: string   // which viewport this camera is bound to
   active: boolean
   priority: number     // higher wins when multiple cameras target the same viewport
+  pixelPerfect?: boolean // drawn at a whole x and y
 }
 
 declare const real: Real

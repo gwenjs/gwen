@@ -326,6 +326,8 @@ export interface CameraState {
    * priority wins. Equal priority: last write wins.
    */
   priority: number;
+  /** `true`: the camera is drawn at a whole x and y. This state itself is not rounded. */
+  pixelPerfect?: boolean;
 }
 
 /**
