@@ -267,6 +267,7 @@ A body slides over the joints of a polyline. A one-way polyline works as a one-w
 - `offsetY?: number` — Local Y offset of the collider from the body (default: 0)
 - `layer?` — A name, a number, or a list of either
 - `mask?` — Same shapes as `layer`
+- `group?: PhysicsGroup` — A group from `defineCollisions`, see [Collision groups](#collision-groups). It wins over `layer` and `mask`, and replaces those of the body. Beside a `layer` or `mask` of the same collider, dev warns `PHYSICS:GROUP_AND_LAYER`.
 
 `offsetX` and `offsetY` move the collider from the body, in world units. They do not move the body, which starts at the pose of the actor's transform.
 
@@ -275,7 +276,6 @@ A body slides over the joints of a polyline. A one-way polyline works as a one-w
 - `friction?: number` — Friction coefficient (default: 0.5)
 - `restitution?: number` — Bounciness, `0` for none (default: 0)
 - `oneWay?: boolean` — Holds only what comes from above (default: false)
-- `group?: PhysicsGroup` — A group from `defineCollisions`, see [Collision groups](#collision-groups). It wins over `layer` and `mask`, and replaces those of the body. Beside a `layer` or `mask` of the same collider, dev warns `PHYSICS:GROUP_AND_LAYER`.
 
 Their handle has the `colliderId` that collision and sensor events report, `isSensor`, `enabled`, `setMaterial()` and `remove()`. The body is built when the factory returns. A `usePhysics2D()` call on the entity inside the factory builds it at that call, and a shape declared after it joins the same body. In a pool, each life builds a new 2D body with the shapes of the factory. A shape added by a `usePhysics2D()` call is gone in the next life.
 
@@ -332,7 +332,7 @@ onSensorExit(damageZone.colliderId, (entityId) => {
 
 ## Collision groups
 
-`defineCollisions` makes a table of groups. Each key is a group, and its list names the groups it touches. Give a box, sphere or capsule collider its `group`. The other shapes do not take one yet.
+`defineCollisions` makes a table of groups. Each key is a group, and its list names the groups it touches. Every 2D collider takes a `group`: the five composables, `addBoxCollider`, `addBallCollider` and the tilemap chunks.
 
 ```ts
 import { defineCollisions } from '@gwenjs/physics2d'
@@ -342,6 +342,15 @@ export const Groups = defineCollisions({ player: ['ground'], enemy: ['ground'], 
 // In an actor
 useBoxCollider({ w: 1, h: 2, group: Groups.player })
 ```
+
+A tilemap takes one group for its chunks, loaded or patched:
+
+```ts
+physics.loadTilemapPhysicsChunk(chunk, 0, 0, { group: Groups.ground })
+createTilemapChunkOrchestrator(physics, { source, group: Groups.ground })
+```
+
+A `group` on one collider of a chunk wins over the one of the chunk. A collider of a grouped chunk with its own `layer` or `mask` takes the group, and dev warns `PHYSICS:GROUP_AND_LAYER`. A chunk with the same checksum is not loaded again: unload it first to change its group. A chunk baked to JSON keeps no group. `loadStaticGeometryChunk` takes none: use `loadTilemapPhysicsChunk`.
 
 - One side of a link is enough: `ground` lists nothing and still holds `player`.
 - A group touches itself only when it lists itself.

@@ -1,6 +1,6 @@
 import { createEntityId } from "@gwenjs/schema";
 import { entityIndex, type EntityId } from "@gwenjs/schema";
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { LayerRegistry } from "@gwenjs/physics-core";
 import type { ColliderOptions } from "../types/index";
 import type { NormalizedPhysics2DConfig } from "../config";
 import { addShape } from "./debug-shapes";
@@ -22,8 +22,6 @@ export const suspectColliderWarned = new WeakSet<object>();
 
 /** The bridge of this engine. It throws when the engine is torn down, so each method calls it first. */
 type BridgeGetter = () => Physics2DWasmBridge;
-/** The layer selector of a collider or a query, as a bit mask. */
-type MaskOf = (sel: LayerSelector | undefined, role: string) => number;
 
 /** Rounds a value for a message: 0.1962, not 0.19620000000000001. */
 export function show(value: number): string {
@@ -90,7 +88,7 @@ export function warnSuspectCollider(
 export function addBoxCollider(
   st: P2State,
   live: BridgeGetter,
-  maskOf: MaskOf,
+  layers: LayerRegistry,
   cfg: NormalizedPhysics2DConfig,
   entityId: EntityId,
   hw: number,
@@ -99,8 +97,7 @@ export function addBoxCollider(
 ): void {
   const pb = live();
   const handle = colliderHandle(st, entityId, "addBoxCollider");
-  const layer = maskOf(opts.layer, "layer");
-  const mask = maskOf(opts.mask, "mask");
+  const [layer, mask] = layers.bitsOf(opts, 0, st);
   callPhysicsExport(st, "physics_add_box_collider", () =>
     pb.physics_add_box_collider(
       handle,
@@ -128,7 +125,7 @@ export function addBoxCollider(
 export function addBallCollider(
   st: P2State,
   live: BridgeGetter,
-  maskOf: MaskOf,
+  layers: LayerRegistry,
   cfg: NormalizedPhysics2DConfig,
   entityId: EntityId,
   radius: number,
@@ -136,8 +133,7 @@ export function addBallCollider(
 ): void {
   const pb = live();
   const handle = colliderHandle(st, entityId, "addBallCollider");
-  const layer = maskOf(opts.layer, "layer");
-  const mask = maskOf(opts.mask, "mask");
+  const [layer, mask] = layers.bitsOf(opts, 0, st);
   callPhysicsExport(st, "physics_add_ball_collider", () =>
     pb.physics_add_ball_collider(
       handle,

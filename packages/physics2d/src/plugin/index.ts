@@ -263,9 +263,9 @@ function makeAdapter(
       addRigidBody: (id, type, x, y, opts) =>
         addRigidBody(st, live, cfg.debug, id, type, x, y, opts),
       addBoxCollider: (entityId, hw, hh, opts) =>
-        addBoxCollider(st, live, maskOf, cfg, entityId, hw, hh, opts),
+        addBoxCollider(st, live, layerRegistry, cfg, entityId, hw, hh, opts),
       addBallCollider: (entityId, radius, opts) =>
-        addBallCollider(st, live, maskOf, cfg, entityId, radius, opts),
+        addBallCollider(st, live, layerRegistry, cfg, entityId, radius, opts),
       removeBody: (entityId) => removeBody(st, live, entityId),
       hasBody: (entityId) => hasBody(st, live, entityId),
       getBodyKind: (entityId) => getBodyKind(st, live, entityId),
@@ -350,7 +350,7 @@ function makeAdapter(
         if (__GWEN_DEV__) forgetShapes(st, pseudoEntityIndex);
         if (!opts.debugNaive) {
           for (const [colliderIndex, collider] of chunk.colliders.entries())
-            addPrefabCollider(api, pseudoId, collider, layerRegistry, colliderIndex, 0.5);
+            addPrefabCollider(api, pseudoId, collider, colliderIndex, 0.5, opts.group);
         }
         // `dispose` cleared the map: a held service must not leave an entry that a later setup
         // would read as a chunk it already loaded.

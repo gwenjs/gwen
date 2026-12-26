@@ -1,3 +1,4 @@
+import type { PhysicsGroup } from "@gwenjs/physics-core";
 import type {
   BuildTilemapPhysicsChunksInput,
   Physics2DAPI,
@@ -41,6 +42,7 @@ function getChunk(
  * @param options.source - Tilemap bake input used to build the initial chunk map.
  * @param options.initial - Pre-built chunk map. If omitted, baked from `source`.
  * @param options.origin - World origin of the entire tilemap in world units. Default `{ x: 0, y: 0 }`.
+ * @param options.group - The group of each chunk it loads or patches, from `defineCollisions`.
  * @returns A {@link TilemapChunkOrchestrator} with `syncVisibleChunks`, `patchChunk`, and `dispose`.
  *
  * @example
@@ -63,11 +65,13 @@ export function createTilemapChunkOrchestrator(
     source: BuildTilemapPhysicsChunksInput;
     initial?: TilemapPhysicsChunkMap;
     origin?: { x: number; y: number };
+    group?: PhysicsGroup;
   },
 ): TilemapChunkOrchestrator {
   let chunkMap = options.initial ?? buildTilemapPhysicsChunks(options.source);
   const origin = options.origin ?? { x: 0, y: 0 };
   const loaded = new Set<string>();
+  const load = options.group && { group: options.group };
 
   function getChunkWorldSize(): number {
     return chunkMap.chunkSizeTiles * chunkMap.tileSizePx;
@@ -92,7 +96,7 @@ export function createTilemapChunkOrchestrator(
         const chunkWorldSize = getChunkWorldSize();
         const worldX = origin.x + chunk.chunkX * chunkWorldSize;
         const worldY = origin.y + chunk.chunkY * chunkWorldSize;
-        physics.loadTilemapPhysicsChunk(chunk, worldX, worldY);
+        physics.loadTilemapPhysicsChunk(chunk, worldX, worldY, load);
         loaded.add(chunk.key);
       }
     },
@@ -112,7 +116,7 @@ export function createTilemapChunkOrchestrator(
       const chunkWorldSize = getChunkWorldSize();
       const worldX = origin.x + next.chunkX * chunkWorldSize;
       const worldY = origin.y + next.chunkY * chunkWorldSize;
-      physics.patchTilemapPhysicsChunk(next, worldX, worldY);
+      physics.patchTilemapPhysicsChunk(next, worldX, worldY, load);
     },
 
     dispose() {
