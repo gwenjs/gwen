@@ -84,12 +84,13 @@ Un compte de 0 n'écrit rien. Un compte au-delà du pool s'arrête au pool.
 
 Une paire avec un capteur n'appelle ni l'un ni l'autre. Un chunk de tilemap n'a pas d'entité : un contact avec lui n'appelle rien non plus. Ordre : `physics:collision`, puis `onContact` et `onAnyContact` d'une paire, puis ceux de la paire suivante, puis `onEnter` / `onExit`. Une paire qui se termine appelle `onContactEnd` à son tour. Un callback qui lève isole le plugin physique, comme avec `onContact`.
 
-`contact` est **un seul objet, réutilisé à chaque contact**. Lisez-le pendant l'appel, et copiez ce que vous gardez. En build dev, une lecture plus tard lève `PHYSICS:CONTACT_EXPIRED`. Une build de production a des champs simples et aucune vérification.
+`contact` est **un seul objet, réutilisé à chaque contact**. Lisez-le pendant l'appel, et copiez ce que vous gardez. En build dev, une lecture plus tard lève `PHYSICS:CONTACT_EXPIRED`. Une build de production n'a aucune vérification. Seul `otherGroup` est cherché à chaque lecture : après un `setGroup` dans un callback précédent il donne le nouveau groupe, après un retrait `undefined`.
 
 | Champ | Type | Sens |
 | --- | --- | --- |
 | `self` | `number \| undefined` | Id du collider de `a` |
 | `otherCollider` | `number \| undefined` | Id du collider de `b` |
+| `otherGroup` | `PhysicsGroup \| undefined` | Groupe qu'a `otherCollider` maintenant, `undefined` sans groupe |
 | `normalX`, `normalY` | `number` | Normale unitaire, vers `a` |
 | `normalZ` | `number` | 3D seulement |
 

@@ -187,6 +187,7 @@ export function addColliderWasm(
             ),
           );
           load.landed = true;
+          if (load.body) ctx.group?.(load.body.entityId, colliderId, finalOptions.group);
           // A baked file: its geometry is in no JS array.
           if (__GWEN_DEV__) noteMesh(finalOptions, new Float32Array(0), new Uint32Array(0));
           resolveReady();
@@ -243,6 +244,7 @@ export function addColliderWasm(
               ),
             );
             load.landed = true;
+            if (load.body) ctx.group?.(load.body.entityId, colliderId, finalOptions.group);
             if (__GWEN_DEV__) {
               if (sent) noteMesh(finalOptions, ...sent);
             }

@@ -35,11 +35,11 @@
       "kind": "error",
       "engine": false,
       "en": {
-        "cause": "Dev only. A collider has a group from another `defineCollisions` table than the first one used in this world. Two tables with the same names, order and links are one. The message names both groups. A production build does not check.",
+        "cause": "Dev only. A collider, a query (`groups`) or `setGroup` got a group from another `defineCollisions` table than the first one used in this world. Two tables with the same names, order and links are one. The message names both groups. A production build does not check.",
         "fix": "Keep one table. After an edit of the table, reload the page."
       },
       "fr": {
-        "cause": "Dev seulement. Un collider a un groupe d'une autre table `defineCollisions` que la première utilisée dans ce monde. Deux tables avec les mêmes noms, le même ordre et les mêmes liens n'en font qu'une. Le message nomme les deux groupes. Une build de production ne vérifie pas.",
+        "cause": "Dev seulement. Un collider, une requête (`groups`) ou `setGroup` a reçu un groupe d'une autre table `defineCollisions` que la première utilisée dans ce monde. Deux tables avec les mêmes noms, le même ordre et les mêmes liens n'en font qu'une. Le message nomme les deux groupes. Une build de production ne vérifie pas.",
         "fix": "Gardez une seule table. Après une modification de la table, rechargez la page."
       }
     },
@@ -49,11 +49,11 @@
       "const": "ContactCodes",
       "engine": false,
       "en": {
-        "cause": "Dev only. A field of the contact of `onAnyContact` was read after its callback returned. One object serves every contact. A production build does not check.",
+        "cause": "Dev only. A field of the contact of `onAnyContact` or `onContact` was read after its callback returned. One object serves every contact. A production build does not check.",
         "fix": "Copy the fields you keep inside the callback."
       },
       "fr": {
-        "cause": "Dev seulement. Un champ du contact de `onAnyContact` a été lu après le retour de son callback. Un seul objet sert à tous les contacts. Une build de production ne vérifie pas.",
+        "cause": "Dev seulement. Un champ du contact de `onAnyContact` ou de `onContact` a été lu après le retour de son callback. Un seul objet sert à tous les contacts. Une build de production ne vérifie pas.",
         "fix": "Copiez dans le callback les champs que vous gardez."
       }
     }

@@ -70,6 +70,7 @@ export function removeBody(st: P2State, live: LiveBridge, entityId: EntityId): v
   if (!ownsBuiltBody(st, entityId)) return;
   callPhysicsExport(st, "physics_remove_rigid_body", () => pb.physics_remove_rigid_body(s));
   clearOwner(st, s);
+  st.group(entityId);
 }
 
 export function hasBody(st: P2State, live: LiveBridge, entityId: EntityId): boolean {

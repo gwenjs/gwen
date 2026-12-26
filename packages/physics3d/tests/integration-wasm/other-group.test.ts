@@ -1,10 +1,7 @@
-/**
- * `contact.otherGroup` in 3D: the group the other collider has now. Real plugin and WASM, no
- * gravity, 60 Hz. The `dev` and `prod` projects of vitest.wasm.config.ts both run this file.
- */
+/** `contact.otherGroup` in 3D: real plugin and WASM, no gravity, 60 Hz, dev and prod. */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useEntityId } from "#gwen/actor";
 import type { BodyCollider } from "@gwenjs/physics-core";
@@ -46,10 +43,8 @@ const heardOf = (contact: Contact3D): Heard => [contact.otherCollider, nameOf(co
 /** The meshes in the BVH worker or behind a url: they answer when the test says so. */
 const waiting: (() => void)[] = [];
 
-beforeAll(() => {
-  const wasm = new URL("../../wasm/bvh/gwen_core_bg.wasm", import.meta.url);
-  initSync({ module: readFileSync(fileURLToPath(wasm)) });
-});
+const wasm = new URL("../../wasm/bvh/gwen_core_bg.wasm", import.meta.url);
+initSync({ module: readFileSync(fileURLToPath(wasm)) });
 
 afterEach(async () => {
   await disposeActorWorlds();
@@ -62,26 +57,19 @@ afterEach(async () => {
 /** A square 4 m wide at y = 0.5, in `cells` x `cells`: 16 cells are built in the worker. */
 function plane(cells = 1) {
   const side = cells + 1;
-  const vertices = new Float32Array(side * side * 3);
-  for (let row = 0; row < side; row += 1) {
-    for (let col = 0; col < side; col += 1) {
-      const point = [(4 * col) / cells - 2, 0.5, (4 * row) / cells - 2];
-      vertices.set(point, (row * side + col) * 3);
-    }
-  }
-  const indices = new Uint32Array(cells * cells * 6);
-  for (let row = 0; row < cells; row += 1) {
-    for (let col = 0; col < cells; col += 1) {
-      const a = row * side + col;
-      indices.set([a, a + side, a + 1, a + 1, a + side, a + side + 1], (row * cells + col) * 6);
-    }
-  }
-  return { vertices, indices };
+  const points = Array.from({ length: side * side }, (_, i) => {
+    return [(4 * (i % side)) / cells - 2, 0.5, (4 * Math.floor(i / side)) / cells - 2];
+  });
+  const quads = Array.from({ length: cells * cells }, (_, i) => {
+    const a = i + Math.floor(i / cells);
+    return [a, a + side, a + 1, a + 1, a + side, a + side + 1];
+  });
+  return { vertices: new Float32Array(points.flat()), indices: new Uint32Array(quads.flat()) };
 }
 
 /** `fetch` and `Worker` that bake the plane, when `answer` runs. */
 function gateLoads(): () => Promise<void> {
-  type Job = { id: number; vertices: Float32Array; indices: Uint32Array };
+  type Job = { id: number } & ReturnType<typeof plane>;
   const baked = ({ vertices, indices } = plane()) =>
     new Uint8Array(build_bvh_buffer(vertices, indices));
   vi.stubGlobal(
@@ -174,10 +162,11 @@ describe("3D contact.otherGroup", () => {
       useSphereCollider({ radius: 0.5, offsetX: 1, group: Groups.wall });
       onContact((_other, contact) => void heard.push(["two", ...heardOf(contact)]));
     });
-    const any: { ofFoe: boolean; heard: Heard }[] = [];
+    const any: [got: string | undefined, wanted: string][] = [];
     world.engine.run(() =>
       onAnyContact((_a, b, contact) => {
-        any.push({ ofFoe: b === foe.id, heard: heardOf(contact) });
+        const [collider, group] = heardOf(contact);
+        any.push([group, b === foe.id ? "enemy" : collider === 0 ? "player" : "wall"]);
       }),
     );
     await world.advance(1);
@@ -188,12 +177,7 @@ describe("3D contact.otherGroup", () => {
       ["two", 0, "enemy"],
     ]);
     expect(any).toHaveLength(2);
-    for (const {
-      ofFoe,
-      heard: [collider, group],
-    } of any) {
-      expect(group).toBe(ofFoe ? "enemy" : collider === 0 ? "player" : "wall");
-    }
+    for (const [got, wanted] of any) expect(got).toBe(wanted);
   });
 
   it("otherGroup follows setGroup", async () => {
@@ -311,7 +295,9 @@ describe("3D contact.otherGroup", () => {
     expect(codeOf(thrown(() => box(first, 1, Groups.item)))).toBe(refused);
     const big = { type: "mesh", ...plane(16) } as const;
     physics.addCollider(first, { shape: big, colliderId: 1, group: Groups.item });
+    const landing = physics._getBvhLoadState(1)?.ready.catch(codeOf);
     await answer();
+    expect(await landing).toBe(refused);
     expect(await touch(0)).toEqual([[1, "wall"]]);
     // The first compound id of an engine is 65536.
     const second = fixed(10);

@@ -1,9 +1,4 @@
-import {
-  createPhysicsPlugin,
-  emitDisabledBodies,
-  type PhysicsAdapter,
-  type PhysicsSensorTracker,
-} from "@gwenjs/physics-core";
+import { createPhysicsPlugin, emitDisabledBodies, type PhysicsAdapter } from "@gwenjs/physics-core";
 import { useWasmSurface } from "#gwen/bridge";
 import { asFullEngine, createEngineLocal, useEngine } from "#gwen/core";
 import type { GwenPluginEngine } from "@gwenjs/schema";
@@ -30,7 +25,8 @@ import {
   resolveOwner,
   steppedOwner,
 } from "./entity-owner";
-import { bodySeams, createPluginContext, type BvhLoad } from "./plugin-context";
+import { bodySeams, createPluginContext } from "./plugin-context";
+import type { AdapterContext, BvhLoad } from "./plugin-context";
 
 // ─── Sub-module imports ────────────────────────────────────────────────────────
 
@@ -94,7 +90,7 @@ const physics3dDefaults: Physics3DConfig = DEFAULT_PHYSICS3D_CONFIG;
 function makeAdapter(
   engine: GwenPluginEngine,
   config: Readonly<Physics3DConfig>,
-  adapterCtx: { readonly sensors: PhysicsSensorTracker },
+  adapterCtx: AdapterContext,
 ): PhysicsAdapter<"3d", Physics3DAPI> {
   const real = useEngine("Physics3DPlugin.setup");
   const sensors = adapterCtx.sensors;
@@ -109,6 +105,7 @@ function makeAdapter(
    * and keeps the object, so a held service still reads the one `ctx`.
    */
   const ctx = contexts.get(real);
+  ctx.group = adapterCtx.group;
 
   /**
    * Glue for this call, or null when this engine has no core bridge yet.

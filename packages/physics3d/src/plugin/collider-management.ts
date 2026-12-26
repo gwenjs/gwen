@@ -120,7 +120,14 @@ export function addColliderImpl(
 
   if (ctx.backendMode === "wasm") {
     try {
-      return addColliderWasm(ctx, slot, finalOptions, colliderId);
+      const key = bvhKey(slot, colliderId);
+      const before = ctx._pendingBvhLoads.get(key);
+      const added = addColliderWasm(ctx, slot, finalOptions, colliderId);
+      // A mesh that loads writes its group when it lands: a refused one changes nothing.
+      if (ctx._pendingBvhLoads.get(key) === before) {
+        ctx.group?.(entityId, colliderId, finalOptions.group);
+      }
+      return added;
     } catch (err: unknown) {
       undo();
       throw err;
@@ -185,6 +192,7 @@ export function createRemoveCollider(ctx: PluginContext): Physics3DAPI["removeCo
 
     if (colliders !== undefined && at !== -1) colliders.splice(at, 1);
     ctx.activeSensors.get(slot)?.delete(colliderId);
+    ctx.group?.(entityId, colliderId);
     return removed;
   };
 }
@@ -219,6 +227,7 @@ export function createRebuildMeshCollider(ctx: PluginContext): Physics3DAPI["reb
           filter,
         ),
       );
+      ctx.group?.(entityId, colliderId, options?.group);
       // In a load too: the collider is in the world now.
       const load = ctx._pendingBvhLoads.get(bvhKey(slot, colliderId));
       if (load) load.landed = true;
@@ -314,6 +323,8 @@ export function createBulkSpawnStaticBoxes(
           angularDamping: 0,
         };
         setBodyOwner(ctx, slot, handle);
+        // The one collider of a box has id 0.
+        ctx.group?.(spawnedId, 0, options.group);
         if (__GWEN_DEV__) noteBulkBox(handle, options.halfExtents, i);
       }
       return { entityIds: entityIds.slice(0, spawned), count: spawned };
@@ -391,9 +402,9 @@ export function createAddCompoundCollider(ctx: PluginContext): Physics3DAPI["add
       const registered = existing ?? [];
       if (existing === undefined) ctx.localColliders.set(slot, registered);
       shapes.forEach((shape, i) => {
-        registered.push(
-          shapeSpecToColliderOptions(shape, uncheckedAt(colliderIds, i), layer, mask),
-        );
+        const id = uncheckedAt(colliderIds, i);
+        registered.push(shapeSpecToColliderOptions(shape, id, layer, mask));
+        ctx.group?.(entityId, id, options.group);
       });
     } else {
       shapes.forEach((shape, i) => {

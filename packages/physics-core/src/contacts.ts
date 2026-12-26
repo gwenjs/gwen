@@ -5,7 +5,7 @@ import { useEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import * as ContactCodes from "./contact-codes.generated.js";
-import { touchTables, type PooledEvent } from "./touches.js";
+import { touchTables, type PooledEvent, type Touches } from "./touches.js";
 import type { Contact3D } from "./types.js";
 
 type AnyListener = (a: EntityId, b: EntityId, contact: Contact3D) => void;
@@ -22,17 +22,25 @@ interface Subscription<F> {
 /** By entity. A list is copied at each change. */
 type Rows<F> = Map<EntityId, readonly Subscription<F>[]>;
 
-function createContacts() {
+function createContacts(groups: Touches["groups"]) {
   // Copied at each change: a walk keeps the list it started with.
   let any: readonly Subscription<AnyListener>[] = [];
   const starts: Rows<OwnListener> = new Map();
   const ends: Rows<EndListener> = new Map();
+  // The entity of `otherCollider`.
+  let other: EntityId | undefined;
   const fields: ContactFields = {
     self: undefined,
     otherCollider: undefined,
     normalX: 0,
     normalY: 0,
     normalZ: 0,
+    // Looked up at each read: a callback sees what an earlier one of the pair changed.
+    get otherGroup() {
+      const { otherCollider } = fields;
+      if (other === undefined || otherCollider === undefined) return undefined;
+      return groups.get(other)?.[otherCollider];
+    },
   };
   let contact: Contact3D = fields;
   // Dev only: the fields are read through getters, closed outside a callback. `onAnyContact` has
@@ -68,6 +76,9 @@ function createContacts() {
         get normalZ() {
           return read().normalZ;
         },
+        get otherGroup() {
+          return read().otherGroup;
+        },
       };
     };
     contact = closed("onContact");
@@ -75,7 +86,8 @@ function createContacts() {
   }
 
   /** The other side of the pair: the colliders change places and the normal turns. No `-0`. */
-  function turn(): void {
+  function turn(to: EntityId): void {
+    other = to;
     const { self } = fields;
     fields.self = fields.otherCollider;
     fields.otherCollider = self;
@@ -125,13 +137,14 @@ function createContacts() {
         fields.normalZ = 0 - (normal?.z ?? 0);
         if (__GWEN_DEV__) open = true;
         try {
+          other = b;
           const ofA = starts.get(a);
           if (ofA !== undefined) start(ofA, b);
           const ofB = starts.get(b);
           if (ofB !== undefined) {
-            turn();
+            turn(a);
             start(ofB, a);
-            turn();
+            turn(b);
           }
           for (const listener of any)
             if (!listener.off) listener.call(a, b, __GWEN_DEV__ ? anyContact : contact);
@@ -147,7 +160,8 @@ export type Contacts = ReturnType<typeof createContacts>;
 
 /** Made by the first subscriber: a game with none ships none of this file. */
 function contactsOf(composable: string): Contacts {
-  return (touchTables().get(useEngine(composable)).slot.contacts ??= createContacts());
+  const touches = touchTables().get(useEngine(composable));
+  return (touches.slot.contacts ??= createContacts(touches.groups));
 }
 
 /**

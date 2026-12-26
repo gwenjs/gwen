@@ -1,6 +1,4 @@
-/**
- * The composables and API pages, English and French, document `otherGroup` of a contact.
- */
+/** The composables and API pages, English and French, document `otherGroup` of a contact. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,54 +8,35 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 
 const read = (page: string): string => readFileSync(path.join(repoRoot, page), "utf8");
 
-/** The text under `heading`, up to the next heading of its level or above. */
+/** The text under `heading`, up to the next heading of level 2 or 3. */
 const section = (page: string, heading: string): string =>
   read(page)
     .split(`\n${heading}\n`)[1]
     ?.split(/\n#{2,3} /)[0] ?? "";
 
-const COMPARED = "contact.otherGroup === Groups.enemy";
-
+/** Each language: its folder, its groups heading, and the sentence that is no longer true. */
 const LANGUAGES = [
-  {
-    root: "docs",
-    headings: ["### Contacts", "## Collision groups"],
-    stale: "A production build has plain fields and no check.",
-  },
-  {
-    root: "docs/fr",
-    headings: ["### Contacts", "## Groupes de collision"],
-    stale: "Une build de production a des champs simples et aucune vérification.",
-  },
-];
+  ["docs", "## Collision groups", "A production build has plain fields and no check."],
+  ["docs/fr", "## Groupes de collision", "a des champs simples et aucune vérification."],
+] as const;
 
 describe("the pages on otherGroup", () => {
   it("other group pages", () => {
-    const found = LANGUAGES.map(({ root, headings, stale }) => {
+    const wrong: string[] = [];
+    for (const [root, groups, stale] of LANGUAGES) {
       const core = read(`${root}/api/physics-core.md`);
-      return {
-        root,
-        composables: ["2d", "3d"].flatMap((dim) =>
-          headings.map((heading) =>
-            section(`${root}/physics/physics${dim}-composables.md`, heading).includes(COMPARED),
-          ),
-        ),
-        row: core.includes("\n| `otherGroup` | `PhysicsGroup \\| undefined` |"),
-        stale: core.includes(stale),
-        api: ["2d", "3d"].map((dim) =>
-          read(`${root}/api/physics${dim}.md`).includes("`otherGroup`"),
-        ),
-      };
-    });
-
-    expect(found).toEqual(
-      LANGUAGES.map(({ root }) => ({
-        root,
-        composables: [true, true, true, true],
-        row: true,
-        stale: false,
-        api: [true, true],
-      })),
-    );
+      const row = "\n| `otherGroup` | `PhysicsGroup \\| undefined` |";
+      if (!core.includes(row) || core.includes(stale)) wrong.push(`${root}/api/physics-core.md`);
+      for (const dim of ["2d", "3d"]) {
+        const api = `${root}/api/physics${dim}.md`;
+        if (!read(api).includes("`otherGroup`")) wrong.push(api);
+        const page = `${root}/physics/physics${dim}-composables.md`;
+        for (const heading of ["### Contacts", groups]) {
+          const compared = "contact.otherGroup === Groups.enemy";
+          if (!section(page, heading).includes(compared)) wrong.push(`${page} ${heading}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 });

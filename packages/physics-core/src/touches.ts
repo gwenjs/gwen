@@ -2,6 +2,7 @@
 
 import { createEngineLocal } from "#gwen/core";
 import type { EngineLocal, EntityId } from "@gwenjs/schema";
+import type { PhysicsGroup } from "./collision-groups.js";
 import type { Contacts } from "./contacts.js";
 import type { InternalCollisionEvent } from "./events.js";
 import type { SensorState } from "./types.js";
@@ -51,6 +52,8 @@ function createTouches() {
   const rows = new Map<EntityId, Touch[]>();
   // By entity, then sensor id. It lives as long as the entity: no actor life drops it.
   const counts = new Map<EntityId, SensorState[]>();
+  // By entity, then collider id: what `contact.otherGroup` reads. It lives as `counts`.
+  const groups = new Map<EntityId, (PhysicsGroup | undefined)[]>();
   const sensors = {
     read: (entityId: EntityId, sensorId: number): SensorState => ({
       contactCount: 0,
@@ -86,6 +89,15 @@ function createTouches() {
     slot,
     counts,
     sensors,
+    groups,
+    /**
+     * Call at each add, with or without a group: a used id keeps no old one. With no
+     * `colliderId`, the entity has no collider left.
+     */
+    group(entityId: EntityId, colliderId?: number, group?: PhysicsGroup): void {
+      if (colliderId === undefined) groups.delete(entityId);
+      else rowOf(groups, entityId)[colliderId] = group;
+    },
     open(entityId: EntityId, colliderId: number, live: () => boolean): Touch {
       const touch: Touch = { live, others: [], bodies: 0, chunks: 0, enter: [], exit: [] };
       return (rowOf(rows, entityId)[colliderId] = touch);
