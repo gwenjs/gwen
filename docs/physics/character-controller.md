@@ -92,10 +92,13 @@ export const HeroActor = defineActor(definePrefab([]), () => {
 
 Options, in degrees and world units: `slopeLimit` (45), `stepHeight` (0.35 times `pixelsPerMeter`) and `snapToGround` (0.2 times `pixelsPerMeter`). There is no `skinWidth`, no `slideOnSteepSlopes` and no push of dynamic bodies. A slope up to `slopeLimit` is walked, a step up to `stepHeight` is climbed. A bad number throws `PHYSICS2D:INVALID_QUERY`, a body with no solid collider `PHYSICS2D:COLLIDER_NOT_FOUND`.
 
+A platform is made as in 3D, with `useKinematicBody()` and `setVelocity`, and it carries the hero that stands on it. A one-way platform (`oneWay: true` on its collider) lets the hero go up through it and stand on top.
+
 Known limits:
 
 - A hero that starts inside a wall is not pushed out.
 - Under 0.002 of its height per frame, a capsule may stick on a step.
+- On one one-way polyline with a floor and a roof back over it, a head that touches the roof loses the floor: use two polylines.
 
 ## What it does not do
 

@@ -1,5 +1,5 @@
 /** @file useCharacterController() — the actor's kinematic body, moved as a 2D character. */
-import { onDisable, useEntityId } from "#gwen/actor";
+import { onDestroy, onDisable, useEntityId } from "#gwen/actor";
 import type { Vec2 } from "@gwenjs/math";
 import { ownerOf, ownsBody } from "@gwenjs/physics-core";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
@@ -9,9 +9,30 @@ import { Physics2DErrorCodes } from "../errors";
 import { useActorBody2D } from "../plugin/actor-body";
 import { failExport } from "../plugin/wasm-errors";
 import { seamOf, viewOf } from "./cast-ray";
+import type { Physics2DAPI } from "../types/index";
 
 /** `u32::MAX`: the ground has no entity, a tilemap chunk for one. */
 const NONE = 0xffff_ffff;
+
+/** For each service, what each of its heroes forgets when its body is removed. */
+const removals = /* @__PURE__ */ new WeakMap<Physics2DAPI, Map<EntityId, () => void>>();
+
+/**
+ * The next body can have the raw handle of the removed one: only the call tells them apart.
+ * `removeBody` is wrapped once for each service, at its first hero.
+ */
+function removalsOf(physics: Physics2DAPI): Map<EntityId, () => void> {
+  const known = removals.get(physics);
+  if (known !== undefined) return known;
+  const heroes = new Map<EntityId, () => void>();
+  const { removeBody } = physics;
+  physics.removeBody = (id) => {
+    removeBody(id);
+    heroes.get(id)?.();
+  };
+  removals.set(physics, heroes);
+  return heroes;
+}
 
 /** Options of {@link useCharacterController}. */
 export interface CharacterControllerOpts {
@@ -91,12 +112,10 @@ export function useCharacterController(
     walkable = false;
   };
   onDisable(forget);
-  // The next body can have the raw handle of this one: only the call tells them apart.
-  const disable = record.disable;
-  record.disable = () => {
-    forget();
-    disable();
-  };
+  // `record.disable()` removes the body through the service, as a game can.
+  const heroes = removalsOf(physics);
+  heroes.set(entityId, forget);
+  onDestroy(() => void heroes.delete(entityId));
 
   /** True on a walkable ground, after a move of the body the actor has now. */
   const standing = (): boolean => walkable && ownsBody(st, entityId) && record.active;

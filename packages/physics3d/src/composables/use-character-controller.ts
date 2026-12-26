@@ -35,7 +35,8 @@ export interface UseCharacterControllerHandle {
    * there after the next physics step. Does nothing while the actor has no live body.
    * @param velocity - Wanted velocity in m/s. Add the gravity yourself. `y > 0` is a jump.
    * @param dt - Frame time in seconds.
-   * @throws {GwenError} `PHYSICS3D:NOT_INITIALIZED` after the plugin teardown.
+   * @throws {GwenError} `PHYSICS3D:NOT_INITIALIZED` after the plugin teardown,
+   * `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED` for a new body when the world is full.
    */
   move(velocity: Vec3, dt: number): void;
 }

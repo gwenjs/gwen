@@ -507,55 +507,7 @@ const ProjectileActor = defineActor(ProjectilePrefab, () => {
 
 ### 3D Character Controller
 
-A complete example: character with gravity, ground detection via raycast, and jumping.
-
-```ts
-import { defineActor } from '@gwenjs/core/actor'
-import { useComponent } from '@gwenjs/core/system'
-import { useService } from '@gwenjs/core/system'
-import { onUpdate } from '@gwenjs/core/system'
-import { useDynamicBody, useCapsuleCollider, usePhysics3D } from '@gwenjs/physics3d'
-import { Position } from './components'
-import { Layers } from './layers'
-
-export const PlayerActor = defineActor(PlayerPrefab, () => {
-  // Read entity position each frame (physics3d writes to this component)
-  const pos = useComponent(Position)
-
-  // input comes from your input plugin (registered via engine.provide)
-  const input = useService('input')
-
-  const body = useDynamicBody({ mass: 1, gravityScale: 2, linearDamping: 0.1 })
-
-  useCapsuleCollider({
-    radius: 0.4,
-    height: 1.8,
-    offsetY: 0.9,
-    layer: Layers.player,
-    mask: Layers.terrain | Layers.enemy,
-  })
-
-  const physics = usePhysics3D()
-
-  onUpdate((dt) => {
-    // Ground detection: cast from the entity's feet each frame
-    const grounded =
-      physics.castRay({ x: pos.x, y: pos.y - 0.9, z: pos.z }, { x: 0, y: -1, z: 0 }, 0.1, {
-        mask: Layers.terrain,
-      }) !== null
-
-    const forward = input.axis('forward') ?? 0  // W/S
-    const right = input.axis('right') ?? 0      // A/D
-
-    const vel = body.velocity
-    body.setVelocity(right * 5, vel.y, forward * 10)
-
-    if (input.justPressed('Space') && grounded) {
-      body.applyImpulse(0, 10, 0)
-    }
-  })
-})
-```
+Use `useCharacterController`: it walks on slopes and steps, tells the ground and rides moving platforms. See [Character controller](/physics/character-controller).
 
 ### Mesh Colliders with BVH
 
