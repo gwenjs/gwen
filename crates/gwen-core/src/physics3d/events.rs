@@ -2,6 +2,7 @@
 //!
 //! Each `PhysicsWorld3D` owns one buffer. The free functions are ABI shims.
 
+use crate::physics_common::event_merge::EventMerge;
 use rapier3d::geometry::{ColliderHandle, ColliderSet};
 use rustc_hash::FxHashMap;
 
@@ -54,6 +55,8 @@ pub struct CollisionEventBuffer3D {
     count: usize,
     /// User data of the colliders removed since the last step, for their `Stopped` events.
     pub(crate) removed: FxHashMap<ColliderHandle, u128>,
+    /// See `PhysicsWorld3D::set_event_coalescing`.
+    pub(crate) merge: EventMerge<PhysicsCollisionEvent3D>,
 }
 
 impl Default for CollisionEventBuffer3D {
@@ -69,12 +72,14 @@ impl CollisionEventBuffer3D {
             count: 0,
             dropped: 0,
             removed: FxHashMap::default(),
+            merge: EventMerge::default(),
         }
     }
 
     pub fn clear(&mut self) {
         self.count = 0;
         self.dropped = 0;
+        self.merge.clear();
     }
 
     pub fn push(&mut self, event: PhysicsCollisionEvent3D) {
@@ -84,6 +89,31 @@ impl CollisionEventBuffer3D {
         } else {
             self.dropped = self.dropped.saturating_add(1);
         }
+    }
+
+    /// [`Self::push`] for an event of the colliders `a` and `b`, by the merge when it is on.
+    pub(crate) fn push_of(
+        &mut self,
+        a: ColliderHandle,
+        b: ColliderHandle,
+        event: PhysicsCollisionEvent3D,
+    ) {
+        if !self.merge.is_on() {
+            return self.push(event);
+        }
+        self.merge.push(
+            [a.into_raw_parts(), b.into_raw_parts()],
+            event.flags & 1 == 1,
+            event,
+            &mut self.events,
+            &mut self.count,
+            &mut self.dropped,
+        );
+    }
+
+    /// Closes the places a merge freed. The events are read only after it.
+    pub(crate) fn close_merged(&mut self) {
+        self.merge.close(&mut self.events, self.count);
     }
 
     /// Call before a collider is removed: its `Stopped` needs its user data.

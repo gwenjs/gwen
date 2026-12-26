@@ -187,6 +187,14 @@ struct EventCollector3D<'a> {
     buf: Mutex<&'a mut CollisionEventBuffer3D>,
 }
 
+/// The collection ends with the collector: the places a merge freed are then closed, once.
+impl Drop for EventCollector3D<'_> {
+    fn drop(&mut self) {
+        let buf = self.buf.get_mut().unwrap_or_else(PoisonError::into_inner);
+        buf.close_merged();
+    }
+}
+
 // ─── World ────────────────────────────────────────────────────────────────────
 
 /// Manages a Rapier3D simulation world, including a mapping from ECS entity
@@ -217,9 +225,6 @@ pub struct PhysicsWorld3D {
     collider_handles: FxHashMap<(u32, u32), ColliderHandle>,
     /// Per-sensor tracking: `(entity_index, sensor_id)` → `(contact_count, is_active)`.
     sensor_states: FxHashMap<(u32, u32), (u32, bool)>,
-    /// When `true`, duplicate (entity_a, entity_b) pairs within the same step
-    /// are coalesced into a single event before writing to the ring buffer.
-    coalesce_events: bool,
     /// Current quality preset (cached to allow re-applying after init).
     quality_preset: QualityPreset,
     /// Monotonically increasing counter used to assign stable integer IDs to joints.
@@ -333,7 +338,6 @@ impl PhysicsWorld3D {
             entity_handles: FxHashMap::default(),
             collider_handles: FxHashMap::default(),
             sensor_states: FxHashMap::default(),
-            coalesce_events: false,
             quality_preset: QualityPreset::Medium,
             next_joint_id: 0,
             joint_handles: FxHashMap::default(),
@@ -392,17 +396,10 @@ impl PhysicsWorld3D {
 
     // ── Event coalescing ──────────────────────────────────────────────────────
 
-    /// Enable or disable collision event coalescing.
-    ///
-    /// When enabled, multiple events for the same `(entity_a, entity_b)` pair
-    /// generated within a single step are deduplicated — only the most recent
-    /// one is kept in the ring buffer. This reduces event volume at the cost of
-    /// losing intermediate state transitions.
-    ///
-    /// # Arguments
-    /// * `enabled` — `true` to enable coalescing, `false` to disable.
+    /// Merges the contact events of a step, per pair of colliders: the first one stays, and the
+    /// last one when it is of the other kind. Off until called; it applies from the next step.
     pub fn set_event_coalescing(&mut self, enabled: bool) {
-        self.coalesce_events = enabled;
+        self.collision_events.merge.set_on(enabled);
     }
 
     // ── Collision event buffer API ────────────────────────────────────────────
