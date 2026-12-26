@@ -9,7 +9,8 @@ import { DoorActor, PostActor, spawnDoor } from "../support/joint-door";
 
 afterEach(disposeWorlds);
 
-const OPEN = Math.PI / 2; // The upper limit of the guide door.
+/** The upper limit of the guide door. */
+const OPEN = Math.PI / 2;
 
 describe("the 2D joint guide", () => {
   it("the guide door stops at its limit", async () => {
