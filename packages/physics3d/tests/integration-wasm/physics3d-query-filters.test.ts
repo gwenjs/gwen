@@ -4,7 +4,7 @@
  * `useOverlap`.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import type { LayerSelector } from "@gwenjs/physics-core";
+import { defineCollisions, type LayerSelector, type PhysicsGroup } from "@gwenjs/physics-core";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import { defineActor, definePrefab, useActor, useEntityId } from "#gwen/actor";
 import { defineComponent, Types } from "#gwen/core";
@@ -38,6 +38,8 @@ const HALF = { halfX: 0.5, halfY: 0.5, halfZ: 0.5 } as const;
 const LAYERS = { ground: 0, enemy: 1 };
 const GROUND = 0b01;
 const ENEMY = 0b10;
+/** The table order gives `ground` the bit of `GROUND` and `enemy` the bit of `ENEMY`. */
+const Groups = defineCollisions({ ground: [], enemy: [] });
 const CAP = 16;
 
 interface World {
@@ -91,7 +93,7 @@ async function openWorld(): Promise<World> {
 async function box(
   world: World,
   x: number,
-  filter: { layer?: LayerSelector; mask?: LayerSelector } = {},
+  filter: { layer?: LayerSelector; mask?: LayerSelector; group?: PhysicsGroup } = {},
 ): Promise<EntityId> {
   const id = world.handle.engine.createEntity();
   world.physics.createBody(id, { kind: "fixed", initialPosition: { x, y: 0, z: 0 } });
@@ -102,8 +104,8 @@ async function box(
 
 /** A near body on `enemy` and a far one on `ground`, both on the path of the casts. */
 async function pair(world: World): Promise<{ near: EntityId; far: EntityId }> {
-  const near = await box(world, 0, { layer: "enemy" });
-  const far = await box(world, 2, { layer: "ground" });
+  const near = await box(world, 0, { group: Groups.enemy });
+  const far = await box(world, 2, { group: Groups.ground });
   return { near, far };
 }
 
@@ -274,7 +276,7 @@ describe("physics3d query filters on the real engine", () => {
     expect(await six(world, { ignore: bodiless })).toEqual(sees([near], [near, far]));
     expect(engine.destroyEntity(near)).toBe(true);
     await world.handle.advance(1, DT);
-    const reused = await box(world, 0, { layer: "enemy" });
+    const reused = await box(world, 0, { group: Groups.enemy });
     expect([entityIndex(reused), reused === near]).toEqual([entityIndex(near), false]);
     expect(await six(world, { ignore: near })).toEqual(sees([reused], [reused, far]));
     expect(await six(world, { ignore: reused })).toEqual(sees([far]));

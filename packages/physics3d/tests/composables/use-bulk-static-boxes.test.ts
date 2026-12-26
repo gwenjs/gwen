@@ -1,8 +1,9 @@
 import { describe, it, expect, afterEach } from "vitest";
+import { defineCollisions } from "@gwenjs/physics-core";
 import { useBulkStaticBoxes } from "../../src/composables/use-bulk-static-boxes.js";
 import { closeWorlds, openWorld } from "./g3-world";
 
-const LAYERS = { ground: 0, player: 1, enemy: 2 };
+const Groups = defineCollisions({ ground: ["player"], player: [] });
 
 describe("useBulkStaticBoxes", () => {
   const positions = new Float32Array([0, 0, 0, 5, 0, 0]);
@@ -37,17 +38,10 @@ describe("useBulkStaticBoxes", () => {
     expect(call?.options).toMatchObject({ friction: 0.9, restitution: 0.2 });
   });
 
-  it("forwards layers and mask to the service", async () => {
-    const world = await openWorld({ layers: LAYERS });
-    world.engine.run(() =>
-      useBulkStaticBoxes({
-        positions,
-        halfExtents,
-        layer: ["ground"],
-        mask: ["player", "enemy"],
-      }),
-    );
+  it("forwards the group to the service", async () => {
+    const world = await openWorld();
+    world.engine.run(() => useBulkStaticBoxes({ positions, halfExtents, group: Groups.ground }));
     const [call] = world.callsOf("bulkSpawnStaticBoxes");
-    expect(call?.options).toMatchObject({ layer: ["ground"], mask: ["player", "enemy"] });
+    expect(call?.options).toMatchObject({ group: Groups.ground });
   });
 });

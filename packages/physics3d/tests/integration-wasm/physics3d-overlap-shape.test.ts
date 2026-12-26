@@ -3,6 +3,7 @@
  * allocated by the plugin, so the entities it finds come back as ids.
  */
 import { describe, expect, it } from "vitest";
+import { defineCollisions } from "@gwenjs/physics-core";
 import type { EntityId } from "@gwenjs/schema";
 import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { defineComponent, Types } from "#gwen/core";
@@ -23,6 +24,7 @@ const DT = 1 / 60;
 const IDENTITY = { x: 0, y: 0, z: 0, w: 1 };
 const BALL = { type: "sphere", radius: 1 } as const;
 const CAP = 16;
+const Groups = defineCollisions({ wall: ["wall"] });
 
 const Marker = defineComponent({ name: "Physics3dOverlapMarker", schema: { v: Types.u32 } });
 const Prefab = definePrefab([{ def: Marker, defaults: { v: 1 } }]);
@@ -30,16 +32,14 @@ const Prefab = definePrefab([{ def: Marker, defaults: { v: 1 } }]);
 const WallActor = defineActor(Prefab, (props: { x: number }): { id: EntityId } => {
   const id = useEntityId();
   useStaticBody();
-  useBoxCollider({ w: 1, h: 1, d: 1, layer: "wall", mask: ["wall"], offsetX: props.x });
+  useBoxCollider({ w: 1, h: 1, d: 1, group: Groups.wall, offsetX: props.x });
   return { id };
 });
 
 async function withWalls(xs: number[], check: (physics: Physics3DAPI, ids: EntityId[]) => void) {
   const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
   try {
-    await handle.engine.use(
-      Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 }, layers: { wall: 0 } }),
-    );
+    await handle.engine.use(Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 } }));
     await handle.engine.use(WallActor._plugin);
     const ids = xs.map((x) => {
       const api = WallActor._instances.get(WallActor._plugin.spawn({ x }))?.api;
@@ -128,7 +128,7 @@ describe("physics3d overlapShape on the real engine", () => {
     const second = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
     try {
       const use = async (handle: typeof first, x: number): Promise<Physics3DAPI> => {
-        await handle.engine.use(Physics3DPlugin({ gravity: ORIGIN, layers: { wall: 0 } }));
+        await handle.engine.use(Physics3DPlugin({ gravity: ORIGIN }));
         await handle.engine.use(WallActor._plugin);
         handle.engine.run(() => WallActor._plugin.spawn({ x }));
         await handle.advance(1, DT);
@@ -152,7 +152,7 @@ describe("physics3d overlapShape on the real engine", () => {
       const boot = async (handle: RealEngineHandle) => {
         const scratch = recordScratchAllocations(handle.bridge);
         const errors = recordErrors(handle.engine);
-        await handle.engine.use(Physics3DPlugin({ gravity: ORIGIN, layers: { wall: 0 } }));
+        await handle.engine.use(Physics3DPlugin({ gravity: ORIGIN }));
         await handle.engine.use(WallActor._plugin);
         handle.engine.run(() => WallActor._plugin.spawn({ x: 0 }));
         await handle.advance(1, DT);

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { onReset, useEntityId, useTransform3D } from "#gwen/actor";
-import type { BodyCollider } from "@gwenjs/physics-core";
+import { defineCollisions, type BodyCollider, type PhysicsGroup } from "@gwenjs/physics-core";
 import type { EntityId } from "@gwenjs/schema";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
@@ -32,6 +32,9 @@ import { codeOf, disposeActorWorlds, openActorWorld, thrown } from "../support/a
 afterEach(disposeActorWorlds);
 
 type World = Awaited<ReturnType<typeof openActorWorld>>;
+
+/** No link: the two groups stay apart. A collider with no group touches both. */
+const Groups = defineCollisions({ ground: [], apart: [] });
 
 /** Each row holds a ball at its `x` offsets: top face at 0.5. The next parts add rows. */
 const SHAPES: Record<string, { at: number[]; add: (x: number) => void }> = {
@@ -60,13 +63,13 @@ const BODIES = {
 };
 
 /** A ball of radius 0.25 made by the service, at any place. */
-function ballAt(world: World, x: number, y: number, z = 0, vy = 0): EntityId {
+function ballAt(world: World, x: number, y: number, z = 0, vy = 0, group?: PhysicsGroup): EntityId {
   const id = world.engine.createEntity();
   world.physics.createBody(id, {
     initialPosition: { x, y, z },
     initialLinearVelocity: { x: 0, y: vy, z: 0 },
   });
-  world.physics.addCollider(id, { shape: { type: "sphere", radius: 0.25 } });
+  world.physics.addCollider(id, { shape: { type: "sphere", radius: 0.25 }, group });
   return id;
 }
 
@@ -717,7 +720,7 @@ describe("convex and compound on the actor body", () => {
     const world = await openActorWorld();
     await world.spawn(() => {
       useStaticBody();
-      useBoxCollider({ w: 80, h: 1, d: 40 });
+      useBoxCollider({ w: 80, h: 1, d: 40, group: Groups.ground });
     });
     const bodies: EntityId[] = [];
     const cube = async (
@@ -739,7 +742,7 @@ describe("convex and compound on the actor body", () => {
     await cube(2, { material: "rubber" }, { y: 3 });
     await cube(3, { material: "rubber", restitution: 0 }, { y: 3 });
     await cube(4, { restitution: 1 }, { y: 3 });
-    await cube(5, { mask: 0 }, { y: 3 });
+    await cube(5, { group: Groups.apart }, { y: 3 });
     const up = await world.rebounds(bodies, 45);
     const speed = bodies.map((body) => world.velocity(body)?.x ?? 0);
     // Friction 0 keeps the slide that friction 2 brakes.
@@ -1207,15 +1210,15 @@ describe("mesh on the actor body", () => {
 /** Four equal samples: a flat 1 m x 1 m field at the body, `top` high. */
 const flat = (top: number) => new Float32Array(4).fill(top);
 type Filter = { layer?: number; mask?: number };
-const field = (top = 0.5, own: Filter = {}) =>
+const field = (top = 0.5, own: Filter & { group?: PhysicsGroup } = {}) =>
   useHeightfieldCollider({ heights: flat(top), rows: 2, cols: 2, ...own });
 
 /** Puts the node of the actor at `x`: its body starts there. */
 const nodeAt = (x: number) => useTransform3D().setPosition(x, 0, 0);
 
 /** Where a ball dropped from 3 on `x` is after 90 frames: on a field, its `top` + 0.25. */
-async function landing(world: World, x = 0) {
-  const ball = ballAt(world, x, 3);
+async function landing(world: World, x = 0, group?: PhysicsGroup) {
+  const ball = ballAt(world, x, 3, 0, 0, group);
   await world.advance(90);
   const y = world.y(ball);
   world.physics.removeBody(ball);
@@ -1319,7 +1322,7 @@ describe("heightfield on the actor body", () => {
     const filtered: HeightfieldColliderHandle3D[] = [];
     for (const [x, body, own] of [
       [4, { mask: 0 }, {}],
-      [8, {}, { layer: 0 }],
+      [8, {}, { group: Groups.ground }],
     ] as const) {
       await world.spawn(() => {
         nodeAt(x);
@@ -1346,10 +1349,8 @@ describe("heightfield on the actor body", () => {
     expect([handle?.colliderId, await landing(world)]).toEqual([1, 1]);
     update(1.25);
     for (const other of filtered) other.update(flat(0.5));
-    expect([await landing(world, 4), await landing(world, 8)].map((y) => y < 0)).toEqual([
-      true,
-      true,
-    ]);
+    const fell = [await landing(world, 4), await landing(world, 8, Groups.apart)];
+    expect(fell.map((y) => y < 0)).toEqual([true, true]);
     const before = world.contacts.length;
     expect(await landing(world)).toBe(1.5);
     expect(world.contacts.slice(before).flatMap((c) => [c.aColliderId, c.bColliderId])).toContain(

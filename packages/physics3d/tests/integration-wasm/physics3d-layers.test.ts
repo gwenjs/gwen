@@ -1,11 +1,16 @@
 /**
- * Collider layer and mask on a real physics3d engine.
+ * Collision groups, layers and masks on a real physics3d engine.
  * Actors pass the filter through useBoxCollider and useConvexCollider.
- * An excluded mask produces no contact. An included mask does.
+ * A filter that excludes produces no contact. One that includes does.
  */
 import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
-import { onAnyContact, type LayerSelector } from "@gwenjs/physics-core";
+import {
+  defineCollisions,
+  onAnyContact,
+  type LayerSelector,
+  type PhysicsGroup,
+} from "@gwenjs/physics-core";
 import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { defineComponent, Types, type EntityId } from "#gwen/core";
 import { createRealEngine } from "@gwenjs/core/testing";
@@ -29,6 +34,9 @@ const LAYER_HINT = "Add it to Physics3DConfig.layers or fix the typo.";
 const DT = 1 / 60;
 const CONTACT_FRAMES = 8;
 
+/** `ghost` touches no other group here. `friend` touches `solid`. */
+const Groups = defineCollisions({ solid: ["solid"], ghost: ["ghost"], friend: ["solid"] });
+
 const Marker = defineComponent({
   name: "Physics3dLayersMarker",
   schema: { v: Types.u32 },
@@ -36,12 +44,17 @@ const Marker = defineComponent({
 
 const Prefab = definePrefab([{ def: Marker, defaults: { v: 1 } }]);
 
-interface BoxProps {
+/** What a box filters with: a group, or a layer and a mask. */
+interface Filter {
+  layer?: LayerSelector;
+  mask?: LayerSelector;
+  group?: PhysicsGroup;
+}
+
+interface BoxProps extends Filter {
   x: number;
   y: number;
   z: number;
-  layer: LayerSelector;
-  mask: LayerSelector;
   gravityScale: number;
   dynamic: boolean;
   w: number;
@@ -51,23 +64,13 @@ interface BoxProps {
 
 const BoxActor = defineActor(Prefab, (props: BoxProps): { id: EntityId } => {
   const id = useEntityId();
-  if (props.dynamic) {
-    useDynamicBody({
-      mass: 1,
-      gravityScale: props.gravityScale,
-      linearDamping: 0,
-      initialPosition: { x: props.x, y: props.y, z: props.z },
-    });
+  const { x, y, z, gravityScale, dynamic, w, h, d, ...filter } = props;
+  if (dynamic) {
+    useDynamicBody({ mass: 1, gravityScale, linearDamping: 0, initialPosition: { x, y, z } });
   } else {
     useStaticBody();
   }
-  useBoxCollider({
-    w: props.w,
-    h: props.h,
-    d: props.d,
-    layer: props.layer,
-    mask: props.mask,
-  });
+  useBoxCollider({ w, h, d, ...filter });
   return { id };
 });
 
@@ -178,15 +181,14 @@ async function countStarted(
   }
 }
 
-function spawnPair(left: { layer: LayerSelector; mask: LayerSelector }, right: typeof left) {
+function spawnPair(left: Filter, right: Filter) {
   return (engine: Awaited<ReturnType<typeof createRealEngine>>["engine"]): void => {
     void engine;
     BoxActor._plugin.spawn({
       x: 0,
       y: 2,
       z: 0,
-      layer: left.layer,
-      mask: left.mask,
+      ...left,
       gravityScale: 0,
       dynamic: true,
       w: 1,
@@ -197,8 +199,7 @@ function spawnPair(left: { layer: LayerSelector; mask: LayerSelector }, right: t
       x: 0.2,
       y: 2,
       z: 0,
-      layer: right.layer,
-      mask: right.mask,
+      ...right,
       gravityScale: 0,
       dynamic: true,
       w: 1,
@@ -296,18 +297,15 @@ async function withSolidBox(check: (physics: Physics3DAPI) => void): Promise<voi
 }
 
 describe("physics3d layers on a real engine", () => {
-  it("an excluded mask produces no contact and an included mask does", async () => {
+  it("unlinked groups produce no contact and linked groups do", async () => {
     const excluded = await countStarted(
       zeroGravity(),
-      spawnPair({ layer: "solid", mask: ["solid"] }, { layer: "ghost", mask: ["ghost"] }),
+      spawnPair({ group: Groups.solid }, { group: Groups.ghost }),
       CONTACT_FRAMES,
     );
     const included = await countStarted(
       zeroGravity(),
-      spawnPair(
-        { layer: "solid", mask: ["solid", "ghost"] },
-        { layer: "ghost", mask: ["solid", "ghost"] },
-      ),
+      spawnPair({ group: Groups.solid }, { group: Groups.friend }),
       CONTACT_FRAMES,
     );
     expect(excluded).toBe(0);
@@ -345,23 +343,17 @@ describe("physics3d layers on a real engine", () => {
     expect(emptyMask).toBeGreaterThan(0);
   });
 
-  it("a dynamic box whose mask excludes the ground falls through it", async () => {
+  it("a dynamic box whose group excludes the ground falls through it", async () => {
     const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
     try {
       const { engine, advance } = handle;
-      await engine.use(
-        Physics3DPlugin({
-          gravity: { x: 0, y: -9.81, z: 0 },
-          layers: LAYERS,
-        }),
-      );
+      await engine.use(Physics3DPlugin({ gravity: { x: 0, y: -9.81, z: 0 } }));
       await engine.use(BoxActor._plugin);
       BoxActor._plugin.spawn({
         x: 0,
         y: 0,
         z: 0,
-        layer: "solid",
-        mask: ["solid"],
+        group: Groups.solid,
         gravityScale: 0,
         dynamic: false,
         w: 40,
@@ -372,8 +364,7 @@ describe("physics3d layers on a real engine", () => {
         x: -6,
         y: 2,
         z: 0,
-        layer: "solid",
-        mask: ["ghost"],
+        group: Groups.ghost,
         gravityScale: 1,
         dynamic: true,
         w: 1,
@@ -384,8 +375,7 @@ describe("physics3d layers on a real engine", () => {
         x: 6,
         y: 2,
         z: 0,
-        layer: "solid",
-        mask: ["solid"],
+        group: Groups.solid,
         gravityScale: 1,
         dynamic: true,
         w: 1,
