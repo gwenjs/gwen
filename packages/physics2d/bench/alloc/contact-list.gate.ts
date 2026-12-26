@@ -1,11 +1,13 @@
-/** 400 contacts a frame that nobody listens to cost no memory per contact. Real WASM, Node 22. */
+/** A contact nobody listens to costs no memory: 800 a frame cost what 400 do. Real WASM, Node 22. */
 import { afterAll, expect, test } from "vitest";
 import { measureAllocations } from "@gwenjs/core/testing";
 import { entityIndex } from "@gwenjs/schema";
 
 import { disposeWorlds, openWorld } from "../../tests/support/build-world";
 
-const PAIRS = 400;
+const PAIRS = 800;
+/** The two scenes compared: the difference is per contact, the fixed cost of a frame cancels. */
+const FEW = 400;
 /** Even: a sample ends with every pair apart, as it started. */
 const FRAMES = 2;
 const REPEATS = 15;
@@ -33,26 +35,27 @@ test("2d unheard cost", async () => {
 
   let frames = 0;
   let events = 0;
-  /** One frame: every mover goes to `near`, or back to 5 away, then one step. */
-  const frame = async (near: number) => {
-    const offset = frames % 2 === 0 ? near : 5;
+  /** One frame, then one step: every mover moves, and the first `touching` ones meet and part. */
+  const frame = async (touching: number) => {
+    const meet = frames % 2 === 0;
     frames += 1;
     for (let pair = 0; pair < PAIRS; pair += 1) {
       const home = homes[pair];
       const slot = movers[pair];
       if (home === undefined || slot === undefined) continue;
+      const offset = meet ? (pair < touching ? 0.5 : 4) : 5;
       world.wasm.physics_teleport_body(slot, home.x + offset, home.y);
     }
     await world.advance(1);
     events += world.wasm.physics_get_collision_event_count();
   };
 
-  /** Heap bytes of one frame, and its events. `near` 0.5 touches; 4 moves as much and misses. */
-  const sample = async (near: number) => {
+  /** Heap bytes of one frame with `touching` contacts, and its events. */
+  const sample = async (touching: number) => {
     events = 0;
     const report = await measureAllocations(
       async () => {
-        for (let index = 0; index < FRAMES; index += 1) await frame(near);
+        for (let index = 0; index < FRAMES; index += 1) await frame(touching);
       },
       { warmup: WARMUP, ops: FRAMES },
     );
@@ -60,24 +63,24 @@ test("2d unheard cost", async () => {
     return { bytes: report.bytesPerOp, clean: report.gcCount === 0, perFrame };
   };
 
-  await sample(0.5);
-  await sample(4);
-  const touching: number[] = [];
-  const missing: number[] = [];
+  const scenes = [0, FEW, PAIRS].map((touching) => ({ touching, bytes: [] as number[] }));
+  for (const { touching } of scenes) await sample(touching);
   for (let repeat = 0; repeat < REPEATS; repeat += 1) {
-    const touched = await sample(0.5);
-    const missed = await sample(4);
-    expect([touched.perFrame, missed.perFrame]).toEqual([PAIRS, 0]);
-    if (touched.clean) touching.push(touched.bytes);
-    if (missed.clean) missing.push(missed.bytes);
+    for (const scene of scenes) {
+      const { bytes, clean, perFrame } = await sample(scene.touching);
+      expect(perFrame).toBe(scene.touching);
+      if (clean) scene.bytes.push(bytes);
+    }
   }
-  expect(Math.min(touching.length, missing.length)).toBeGreaterThanOrEqual(3);
-  const median = (values: number[]) =>
-    [...values].sort((a, b) => a - b)[values.length >> 1] ?? Number.NaN;
-  const perContact = (median(touching) - median(missing)) / PAIRS;
+  const [none, few, many] = scenes.map(({ bytes }) => {
+    expect(bytes.length).toBeGreaterThanOrEqual(3);
+    return [...bytes].sort((a, b) => a - b)[bytes.length >> 1] ?? Number.NaN;
+  });
+  const perContact = ((many ?? Number.NaN) - (few ?? Number.NaN)) / (PAIRS - FEW);
+  const fixed = (few ?? Number.NaN) - (none ?? Number.NaN) - FEW * perContact;
   console.log(
-    `${perContact.toFixed(2)} B per contact; a frame with none ${median(missing).toFixed(0)} B, ` +
-      `with ${PAIRS} ${median(touching).toFixed(0)} B`,
+    `${perContact.toFixed(2)} B per contact, ${fixed.toFixed(0)} B fixed for a frame with contacts; ` +
+      `frame bytes at 0, ${FEW}, ${PAIRS}: ${[none, few, many].join(", ")}`,
   );
   expect(perContact).toBeLessThan(MAX_BYTES_PER_CONTACT);
 });
