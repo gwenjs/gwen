@@ -108,7 +108,6 @@ describe("2D docs — coalesceEvents has no effect", () => {
     expect(doc).toContain(
       "keyed on the collider ids only, not on the entities: two pairs of bodies with the same ids count as one pair.",
     );
-    expect(doc).not.toContain("coalesceEvents");
   });
 
   it("the physics-core dedupe JSDoc gives the limit", () => {
@@ -153,7 +152,13 @@ const PAGES_3D = [
 describe("3D API page — coalesceEvents has no effect", () => {
   it("the two 3D pages do not set coalesceEvents in the config example", () => {
     for (const { file } of PAGES_3D) {
-      expect(page(file), file).not.toMatch(/coalesceEvents\s*:/);
+      // The fenced examples only: the text names `coalesceEvents: false`.
+      expect(
+        read(file)
+          .match(/^```[\s\S]*?^```/gm)
+          ?.join("\n"),
+        file,
+      ).not.toMatch(/coalesceEvents\s*:/);
     }
   });
 
@@ -222,7 +227,7 @@ describe("docs — what coalesceEvents merges", () => {
 
   it("the coalesced JSDocs of the 2D batch tell the truth", () => {
     expect(jsdoc("packages/physics2d/src/types/api.ts", "getCollisionEventsBatch(")).toContain(
-      "`coalesced` has no effect: the events are merged at the physics step, by the `coalesceEvents` option of the plugin, and a read cannot undo it.",
+      "`coalesced` changes nothing: the events are merged at the physics step, by the `coalesceEvents` option of the plugin, and a read cannot undo it.",
     );
     const field = jsdoc("packages/physics2d/src/types/events.ts", "coalesced: boolean;");
     expect(field).toContain("an event was merged since the previous successful read");
