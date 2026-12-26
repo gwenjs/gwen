@@ -691,7 +691,7 @@ describe("Physics3D local sensor pairs", () => {
         flagsAt: 8,
       });
       for (const event of pool) {
-        const sensor = "sensor" in event ? event.sensor : "absent";
+        const sensor = event.sensor !== undefined ? event.sensor : "absent";
         rows.push([event.started, sensor, !!event.aRemoved, !!event.bRemoved]);
       }
     });

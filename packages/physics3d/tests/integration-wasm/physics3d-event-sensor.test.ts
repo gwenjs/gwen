@@ -8,9 +8,9 @@ import { disposeWorlds, openWorld, type World } from "../support/build-world";
 
 afterEach(disposeWorlds);
 
-/** `[started, sensor]`, or `[started]` when the event has no `sensor` field. */
+/** `[started, sensor]`, or `[started]` when the event's `sensor` is `undefined`. */
 const read = (event: InternalCollisionEvent) =>
-  "sensor" in event ? [event.started, event.sensor] : [event.started];
+  event.sensor !== undefined ? [event.started, event.sensor] : [event.started];
 
 /** A body with one collider: a box, or a ball for a dynamic body. */
 function add(world: World, kind: "fixed" | "dynamic", x: number, y: number, isSensor = false) {
