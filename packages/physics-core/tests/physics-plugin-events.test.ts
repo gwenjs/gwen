@@ -999,6 +999,18 @@ it("onContacts alone is a consumer", async () => {
   expect({ given, gone: last() }).toEqual({ given: { batch: 1, spy: [1, 1] }, gone: [0, 0] });
 });
 
+it("onContacts gets the array of the hook", async () => {
+  const { engine, box, step, lists } = await spied("shared-array");
+  let given: readonly CollisionContact[] | undefined;
+  box.adapter.onContacts = (contacts) => {
+    given = contacts;
+  };
+  engine.hooks.hook("physics:collision", () => {});
+  await step();
+
+  expect([given === lists.at(-1), given?.length]).toEqual([true, 1]);
+});
+
 it("onContact alone is a consumer", async () => {
   const { engine, box, step, last } = await spied("on-contact-alone");
   delete box.adapter.onContacts;
