@@ -238,6 +238,18 @@ describe("fake table lock (physics2d)", () => {
     expect(new Set<string>(PHYSICS2D_WASM_EXPORTS).has("physics_move_character")).toBe(false);
   });
 
+  it("the joint exports are cast exports", () => {
+    const joints = ["physics_add_joint", "physics_change_joint"];
+    expect(castExportNames().filter((name) => joints.includes(name))).toEqual(joints);
+    const inEveryGame = new Set<string>(PHYSICS2D_WASM_EXPORTS);
+    expect(joints.filter((name) => inEveryGame.has(name))).toEqual([]);
+    const params = interfaceParams();
+    expect(joints.map((name) => [name, params.get(name)])).toEqual([
+      ["physics_add_joint", ["kind", "slot_a", "slot_b"]],
+      ["physics_change_joint", ["id", "change"]],
+    ]);
+  });
+
   it("the sleeping read is in neither export list", () => {
     expect(interfaceParamCounts().get("physics_is_body_sleeping")).toBe(1);
     const listed: readonly string[] = [...PHYSICS2D_WASM_EXPORTS, ...castExportNames()];
