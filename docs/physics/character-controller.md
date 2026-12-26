@@ -1,15 +1,17 @@
 ---
 title: Character controller
-description: A 3D character that walks on slopes, steps and moving platforms with useCharacterController.
+description: A 2D or 3D character that walks on slopes and steps with useCharacterController.
 ---
 
 # Character controller
 
-**Package:** `@gwenjs/physics3d`. 3D only for now.
+**Packages:** `@gwenjs/physics3d` and `@gwenjs/physics2d`.
 
 `useCharacterController(opts?: CharacterControllerOpts): UseCharacterControllerHandle`
 
-It is the body of the actor: a kinematic body that only `move()` drives. Call it in `defineActor()`, with a collider before or after it. With `useKinematicBody()` or another body composable in the same actor, it throws `PHYSICS3D:BODY_ALREADY_EXISTS`.
+It is the body of the actor: a kinematic body that only `move()` drives. Call it in `defineActor()`, with a collider before or after it. With `useKinematicBody()` or another body composable in the same actor, it throws `PHYSICS3D:BODY_ALREADY_EXISTS` (`PHYSICS2D:` in 2D).
+
+## In 3D
 
 ```ts check
 import { defineComponent, Types } from "@gwenjs/core";
@@ -37,11 +39,11 @@ export const HeroActor = defineActor(definePrefab([{ def: Position, defaults: { 
 });
 ```
 
-`move(velocity, dt)` moves the body by `velocity * dt`, stopped and deflected by what it touches. The body is there after the next physics step. You add the gravity and the jump.
+`move(velocity, dt)` moves the body by `velocity * dt`, stopped and deflected by what it touches. The body is there after the next physics step. You add the gravity and the jump. Call it once per frame.
 
 ## Options
 
-All are optional. Lengths are in metres.
+These are the 3D options. All are optional. Lengths are in metres.
 
 - `stepHeight` (0.35): the highest step it climbs. `0` climbs none.
 - `slopeLimit` (45): the steepest ground it walks on, in degrees.
@@ -52,18 +54,49 @@ All are optional. Lengths are in metres.
 
 ## Grounded
 
-- `grounded`: `true` on a ground no steeper than `slopeLimit`. It is never `true` after a move with `velocity.y > 0`.
+- `grounded`: `true` on a ground no steeper than `slopeLimit`. It is never `true` after a move that goes up.
 - `groundNormal`: the normal of that ground, else `null`.
 - `groundEntity`: the entity of that ground, else `null`. A collider with no entity gives `null`.
 
-The three describe the end of the last `move()`. They are `false` and `null` before the first one, and again after a disable, a pool release or a hot swap. While the actor has no live body, `move()` does nothing. After the plugin teardown it throws `PHYSICS3D:NOT_INITIALIZED`. A world holds 32 character controllers. The spawn of the 33rd throws `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`.
+The three describe the end of the last `move()`. They are `false` and `null` before the first one, and again after a disable, a pool release or a hot swap. While the actor has no live body, `move()` does nothing. After the plugin teardown it throws `PHYSICS3D:NOT_INITIALIZED` or `PHYSICS2D:NOT_INITIALIZED`. In 3D a world holds 32 character controllers. The spawn of the 33rd throws `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`.
 
-## Slopes, steps, platforms, pushing
+## Slopes, steps, platforms, pushing in 3D
 
 - A slope up to `slopeLimit` is walked up and down. A steeper one stops the character, and `grounded` is `false` on it. A step up to `stepHeight` is climbed.
 - Make a moving platform with `useKinematicBody()` and drive it with `setVelocity`. A character that stands on it moves with it.
 - The character pushes the dynamic bodies it walks into. `applyImpulsesToDynamic: false` turns this off.
+- A hero released to a pool keeps its controller, one of the 32.
+
+## In 2D
+
+In 2D, `+Y` is down with the default gravity. The signs of the loop flip when `gravity.y < 0`.
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { onUpdate } from "@gwenjs/core/system";
+import { useBoxCollider, useCharacterController } from "@gwenjs/physics2d";
+
+declare const jump: { readonly pressed: boolean };
+
+export const HeroActor = defineActor(definePrefab([]), () => {
+  const hero = useCharacterController({ slopeLimit: 45, stepHeight: 8, snapToGround: 4 });
+  useBoxCollider({ w: 16, h: 32 });
+  const velocity = { x: 120, y: 0 };
+
+  onUpdate((dt) => {
+    velocity.y = hero.grounded ? (jump.pressed ? -300 : 0) : velocity.y + 900 * dt;
+    hero.move(velocity, dt);
+  });
+});
+```
+
+Options, in degrees and world units: `slopeLimit` (45), `stepHeight` (0.35 times `pixelsPerMeter`) and `snapToGround` (0.2 times `pixelsPerMeter`). There is no `skinWidth`, no `slideOnSteepSlopes` and no push of dynamic bodies. A slope up to `slopeLimit` is walked, a step up to `stepHeight` is climbed. A bad number throws `PHYSICS2D:INVALID_QUERY`, a body with no solid collider `PHYSICS2D:COLLIDER_NOT_FOUND`.
+
+Known limits:
+
+- A hero that starts inside a wall is not pushed out.
+- Under 0.002 of its height per frame, a capsule may stick on a step.
 
 ## What it does not do
 
-No gravity, no jump and no input: the velocity is yours. It does not turn the actor. It has no one-way platforms, and no 2D yet.
+No gravity, no jump and no input: the velocity is yours. It does not turn the actor. In 3D it has no one-way platforms.

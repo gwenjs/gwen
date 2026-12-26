@@ -203,6 +203,12 @@ Le corps est construit au retour de la factory, ou à un premier `moveTo`, `tele
 
 **Retourne :** `KinematicBodyHandle` (`bodyId`, `active`, `moveTo`, `setVelocity`, `setAngularVelocity`, `velocity`, `angularVelocity`, `enable`, `disable`, `teleport`)
 
+### useCharacterController(options?)
+
+`useCharacterController(options?: CharacterControllerOpts): UseCharacterControllerHandle`
+
+Fait de l'acteur un personnage : son corps cinématique, piloté par `move(velocity, dt)` sur les pentes et les marches. Options : `slopeLimit` (45, degrés), `stepHeight` (0.35 fois `pixelsPerMeter`) et `snapToGround` (0.2 fois `pixelsPerMeter`), en unités du monde. Le handle donne `grounded`, `groundNormal` et `groundEntity`. Guide : [Contrôleur de personnage](/fr/physics/character-controller).
+
 ### useStaticBody(options?)
 
 **Signature :**

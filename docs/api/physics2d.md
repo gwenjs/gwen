@@ -203,6 +203,12 @@ The body is built when the factory returns, or at a first `moveTo`, `teleport` o
 
 **Returns:** `KinematicBodyHandle` (`bodyId`, `active`, `moveTo`, `setVelocity`, `setAngularVelocity`, `velocity`, `angularVelocity`, `enable`, `disable`, `teleport`)
 
+### useCharacterController(options?)
+
+`useCharacterController(options?: CharacterControllerOpts): UseCharacterControllerHandle`
+
+Makes the actor a character: its kinematic body, driven by `move(velocity, dt)` over slopes and steps. Options: `slopeLimit` (45, degrees), `stepHeight` (0.35 times `pixelsPerMeter`) and `snapToGround` (0.2 times `pixelsPerMeter`), in world units. The handle reads `grounded`, `groundNormal` and `groundEntity`. Guide: [Character controller](/physics/character-controller).
+
 ### useStaticBody(options?)
 
 **Signature:**

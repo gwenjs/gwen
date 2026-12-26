@@ -49,7 +49,7 @@ export function miss(out: RaycastResult): RaycastResult {
 }
 
 /** The view on `buffer`, made again when the linear memory has grown. */
-function viewOf(seam: BodySeam, buffer: ArrayBufferLike): DataView {
+export function viewOf(seam: BodySeam, buffer: ArrayBufferLike): DataView {
   let view = views.get(seam);
   if (view === undefined || view.buffer !== buffer) {
     view = new DataView(buffer);
