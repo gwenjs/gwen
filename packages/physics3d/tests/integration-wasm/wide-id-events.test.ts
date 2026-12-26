@@ -1,7 +1,7 @@
 /** A 3D collider id above 65,535 arrives whole in an event. Real WASM, through the plugin. */
 import { afterEach, describe, expect, it } from "vitest";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
-import { onSensorEnter, onSensorExit, type CollisionContact } from "@gwenjs/physics-core";
+import type { CollisionContact } from "@gwenjs/physics-core";
 import type { EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import { Physics3DPlugin } from "../../src/plugin/index";
@@ -108,11 +108,8 @@ describe("physics3d collider ids above 65,535 through the real WASM", () => {
     physics.createBody(intruder, { kind: "dynamic", initialPosition: at(0) });
     physics.addCollider(intruder, { shape: BOX, colliderId: 1 });
     const heard: string[] = [];
-    engine.run(() => {
-      for (const id of [65_543, 7]) {
-        onSensorEnter(id, () => void heard.push(`enter ${id}`));
-        onSensorExit(id, () => void heard.push(`exit ${id}`));
-      }
+    engine.hooks.hook("physics:sensor:changed", (entity, id, state) => {
+      if (entity === zone) heard.push(`${state.isActive ? "enter" : "exit"} ${id}`);
     });
     const states = () => [65_543, 7].map((id) => physics.getSensorState(zone, id));
     const idle = { contactCount: 0, isActive: false };
