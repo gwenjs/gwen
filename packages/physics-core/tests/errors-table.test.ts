@@ -53,12 +53,13 @@ describe("physics-core errors table", () => {
   it("group codes", () => {
     const table: unknown = JSON.parse(readFileSync(TABLE, "utf8"));
     expect(table).toMatchObject({
+      shake: ["ContactCodes"],
       codes: [
         { name: "INVALID_COLLISION_GROUPS" },
         { name: "GROUP_AND_LAYER", kind: "warning", constant: false },
         { name: "SECOND_COLLISION_TABLE", kind: "error" },
-        // Dev only too, and no constant: a production build ships no byte of the check.
-        { name: "CONTACT_EXPIRED", kind: "error", constant: false },
+        // Dev only too: its constant has a module of its own, which a production build drops.
+        { name: "CONTACT_EXPIRED", kind: "error", const: "ContactCodes" },
       ],
     });
     // A warning has no constant: a production build ships none of its text.
