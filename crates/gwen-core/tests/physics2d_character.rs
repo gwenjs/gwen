@@ -273,7 +273,8 @@ fn at_step(
             }
         }
         let (x, y) = scene.place(hero)?;
-        Ok(vec![x, y, grounded])
+        // Past the face, where the frame crosses it differs by a hair between ways.
+        Ok(vec![x.min(1.45), y, grounded])
     })
 }
 
@@ -281,16 +282,18 @@ fn at_step(
 fn step_climb() -> Fallible {
     let nothing = |_: &mut Scene| Ok(());
     for shape in shapes() {
-        for walk in [
-            (0.002, -0.02),
-            (0.004, 0.0),
-            (0.04, -0.2),
-            (0.15, 0.0),
-            (0.15, -0.2),
-        ] {
-            let end = at_step(shape, 0.4, walk, 600, nothing)?;
-            let climbed = end[0] > 1.45 && (end[1] - 0.91).abs() < 0.02 && end[2] == 1.0;
-            assert_eq!(climbed, true, "{shape:?} {walk:?}: {end:?}");
+        // Walks onto 0.4, then slow ones onto low, middle and high steps under `step_height`.
+        let walks = [(0.004, 0.0), (0.04, -0.2), (0.15, 0.0), (0.15, -0.2)].map(|walk| (walk, 0.4));
+        let tops = [
+            0.01, 0.11, 0.25, 0.27, 0.31, 0.32, 0.38, 0.4, 0.41, 0.42, 0.48, 0.49,
+        ];
+        let slow = [0.002, 0.003, 0.004, 0.0045, 0.006, 0.0095, 0.01, 0.02]
+            .into_iter()
+            .flat_map(|dx| tops.map(|top| ((dx, -0.02), top)));
+        for (walk, top) in walks.into_iter().chain(slow) {
+            let end = at_step(shape, top, walk, 600, nothing)?;
+            let climbed = end[0] >= 1.45 && (end[1] - top - REST).abs() < 0.02 && end[2] == 1.0;
+            assert_eq!(climbed, true, "{shape:?} {walk:?} {top}: {end:?}");
         }
         let high = at_step(shape, 0.6, (0.04, -0.2), 40, nothing)?;
         let ceiling = at_step(shape, 0.4, (0.04, -0.2), 40, |scene| {
