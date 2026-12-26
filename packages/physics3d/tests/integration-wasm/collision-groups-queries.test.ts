@@ -1,6 +1,6 @@
 /**
  * `groups` of every 3D query takes the groups of `defineCollisions`. Real plugin and WASM, dev and
- * production, no gravity. On one line, west to east: a box on the layer `wall`, one of the group
+ * production, no gravity. On one line, west to east: a box of the group `wall`, one of the group
  * `ground` and one of the group `enemy`.
  */
 import { afterEach, describe, expect, it } from "vitest";
@@ -24,9 +24,8 @@ declare module "@gwenjs/schema" {
 
 const STEP = 1 / 60;
 /** `enemy` is linked to nothing: it touches neither `ground` nor the table's other groups. */
-const Groups = defineCollisions({ enemy: [], ground: ["player"], player: [] });
+const Groups = defineCollisions({ enemy: [], ground: ["player"], player: [], wall: [] });
 const Other = defineCollisions({ spy: [] });
-const LAYERS = { wall: 8 };
 /** A layer no group touches. */
 const NOWHERE = 1 << 20;
 const IDENTITY = { x: 0, y: 0, z: 0, w: 1 };
@@ -58,16 +57,12 @@ afterEach(disposeWorlds);
 async function openEmpty() {
   const { handle } = await openEngine(64);
   const { engine } = handle;
-  await engine.use(Physics3DPlugin({ gravity: at(0), maxEntities: 64, layers: LAYERS }));
+  await engine.use(Physics3DPlugin({ gravity: at(0), maxEntities: 64 }));
   // The first `advance` starts the engine: each later `advance(1)` is one step.
   await handle.advance(1, STEP);
   const physics = engine.inject("physics3d");
   const names = new Map<EntityId, string>();
-  const box = (
-    name: string,
-    x: number,
-    filter: { layer?: string; group?: (typeof Groups)["enemy"] },
-  ) => {
+  const box = (name: string, x: number, filter: { group?: (typeof Groups)["enemy"] }) => {
     const id = engine.createEntity();
     physics.createBody(id, { kind: "fixed", initialPosition: at(x) });
     physics.addCollider(id, { shape: { type: "box", ...HALF }, ...filter });
@@ -78,7 +73,7 @@ async function openEmpty() {
 
 async function openWorld() {
   const world = await openEmpty();
-  world.box("wall", 0, { layer: "wall" });
+  world.box("wall", 0, { group: Groups.wall });
   world.box("ground", 5, { group: Groups.ground });
   world.box("enemy", 10, { group: Groups.enemy });
   await world.handle.advance(1, STEP);

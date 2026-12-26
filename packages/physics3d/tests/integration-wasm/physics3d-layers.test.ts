@@ -1,16 +1,10 @@
 /**
- * Collision groups, layers and masks on a real physics3d engine.
+ * Collision groups on a real physics3d engine.
  * Actors pass the filter through useBoxCollider and useConvexCollider.
  * A filter that excludes produces no contact. One that includes does.
  */
 import { describe, expect, it } from "vitest";
-import { GwenError } from "@gwenjs/schema";
-import {
-  defineCollisions,
-  onAnyContact,
-  type LayerSelector,
-  type PhysicsGroup,
-} from "@gwenjs/physics-core";
+import { defineCollisions, onAnyContact, type PhysicsGroup } from "@gwenjs/physics-core";
 import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { defineComponent, Types, type EntityId } from "#gwen/core";
 import { createRealEngine } from "@gwenjs/core/testing";
@@ -30,7 +24,6 @@ declare module "@gwenjs/schema" {
   }
 }
 
-const LAYER_HINT = "Add it to Physics3DConfig.layers or fix the typo.";
 const DT = 1 / 60;
 const CONTACT_FRAMES = 8;
 
@@ -44,10 +37,8 @@ const Marker = defineComponent({
 
 const Prefab = definePrefab([{ def: Marker, defaults: { v: 1 } }]);
 
-/** What a box filters with: a group, or a layer and a mask. */
+/** What a box filters with. */
 interface Filter {
-  layer?: LayerSelector;
-  mask?: LayerSelector;
   group?: PhysicsGroup;
 }
 
@@ -107,13 +98,11 @@ function boxCorners(half: number): Float32Array {
 
 interface ConvexProps {
   x: number;
-  layer: LayerSelector;
-  mask: LayerSelector;
+  group: PhysicsGroup;
 }
 
 interface CompoundGroundProps {
-  layer: LayerSelector;
-  mask: LayerSelector;
+  group: PhysicsGroup;
 }
 
 const CompoundGroundActor = defineActor(Prefab, (props: CompoundGroundProps): { id: EntityId } => {
@@ -121,8 +110,7 @@ const CompoundGroundActor = defineActor(Prefab, (props: CompoundGroundProps): { 
   useStaticBody();
   useCompoundCollider({
     shapes: [{ type: "box", halfX: 20, halfY: 0.5, halfZ: 20 }],
-    layer: props.layer,
-    mask: props.mask,
+    group: props.group,
   });
   return { id };
 });
@@ -133,8 +121,7 @@ const MeshGroundActor = defineActor(Prefab, (props: CompoundGroundProps): { id: 
   useMeshCollider({
     vertices: new Float32Array([-20, 0.5, -20, 20, 0.5, -20, 20, 0.5, 20, -20, 0.5, 20]),
     indices: new Uint32Array([0, 2, 1, 0, 3, 2]),
-    layer: props.layer,
-    mask: props.mask,
+    group: props.group,
   });
   return { id };
 });
@@ -149,13 +136,10 @@ const ConvexActor = defineActor(Prefab, (props: ConvexProps): { id: EntityId } =
   });
   useConvexCollider({
     vertices: boxCorners(0.5),
-    layer: props.layer,
-    mask: props.mask,
+    group: props.group,
   });
   return { id };
 });
-
-const LAYERS = { solid: 0, ghost: 1 } as const;
 
 async function countStarted(
   plugin: ReturnType<typeof Physics3DPlugin>,
@@ -210,7 +194,7 @@ function spawnPair(left: Filter, right: Filter) {
 }
 
 function zeroGravity(): ReturnType<typeof Physics3DPlugin> {
-  return Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 }, layers: LAYERS });
+  return Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 } });
 }
 
 function positionY(physics: Physics3DAPI, id: EntityId): number {
@@ -222,13 +206,12 @@ function positionY(physics: Physics3DAPI, id: EntityId): number {
 }
 
 /** Dynamic 1×1×1 box at `x`, two metres up. */
-function spawnFaller(x: number, layer: LayerSelector, mask: LayerSelector): EntityId {
+function spawnFaller(x: number, group: PhysicsGroup): EntityId {
   return BoxActor._plugin.spawn({
     x,
     y: 2,
     z: 0,
-    layer,
-    mask,
+    group,
     gravityScale: 1,
     dynamic: true,
     w: 1,
@@ -248,14 +231,14 @@ async function groundYs(placeGround: (physics: Physics3DAPI) => void): Promise<[
   const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
   try {
     const { engine, advance } = handle;
-    await engine.use(Physics3DPlugin({ gravity: { x: 0, y: -9.81, z: 0 }, layers: LAYERS }));
+    await engine.use(Physics3DPlugin({ gravity: { x: 0, y: -9.81, z: 0 } }));
     await engine.use(BoxActor._plugin);
     await engine.use(CompoundGroundActor._plugin);
     await engine.use(MeshGroundActor._plugin);
     const physics = engine.inject("physics3d");
     placeGround(physics);
-    const fallingId = spawnFaller(-6, "solid", ["solid"]);
-    const restingId = spawnFaller(6, "solid", ["ghost"]);
+    const fallingId = spawnFaller(-6, Groups.solid);
+    const restingId = spawnFaller(6, Groups.ghost);
     await advance(120, DT);
     return [positionY(physics, instanceId(fallingId)), positionY(physics, instanceId(restingId))];
   } finally {
@@ -277,37 +260,6 @@ describe("physics3d layers on a real engine", () => {
     );
     expect(excluded).toBe(0);
     expect(included).toBeGreaterThan(0);
-  });
-
-  it("a raw numeric layer and mask filter the same way", async () => {
-    const solid = 1 << 0;
-    const ghost = 1 << 1;
-    const both = solid | ghost;
-    const excluded = await countStarted(
-      zeroGravity(),
-      spawnPair({ layer: solid, mask: solid }, { layer: ghost, mask: ghost }),
-      CONTACT_FRAMES,
-    );
-    const included = await countStarted(
-      zeroGravity(),
-      spawnPair({ layer: solid, mask: both }, { layer: ghost, mask: both }),
-      CONTACT_FRAMES,
-    );
-    // Membership of every bit, filter of solid only: a ghost does not pass.
-    const fullLayer = await countStarted(
-      zeroGravity(),
-      spawnPair({ layer: 0xffffffff, mask: solid }, { layer: ghost, mask: 0xffffffff }),
-      CONTACT_FRAMES,
-    );
-    const emptyMask = await countStarted(
-      zeroGravity(),
-      spawnPair({ layer: "solid", mask: [] }, { layer: "ghost", mask: [] }),
-      CONTACT_FRAMES,
-    );
-    expect(excluded).toBe(0);
-    expect(included).toBeGreaterThan(0);
-    expect(fullLayer).toBe(0);
-    expect(emptyMask).toBeGreaterThan(0);
   });
 
   it("a dynamic box whose group excludes the ground falls through it", async () => {
@@ -365,46 +317,6 @@ describe("physics3d layers on a real engine", () => {
     }
   });
 
-  it("an unknown layer name throws PHYSICS3D:UNKNOWN_LAYER from useBoxCollider", async () => {
-    const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
-    try {
-      const { engine } = handle;
-      await engine.use(
-        Physics3DPlugin({
-          gravity: { x: 0, y: 0, z: 0 },
-          layers: { solid: 0 },
-        }),
-      );
-      await engine.use(BoxActor._plugin);
-      let caught: unknown;
-      try {
-        BoxActor._plugin.spawn({
-          x: 0,
-          y: 2,
-          z: 0,
-          layer: "missing",
-          mask: "solid",
-          gravityScale: 0,
-          dynamic: true,
-          w: 1,
-          h: 1,
-          d: 1,
-        });
-      } catch (error) {
-        caught = error;
-      }
-      expect(caught).toBeInstanceOf(GwenError);
-      if (!(caught instanceof GwenError)) return;
-      expect(caught.code).toBe("PHYSICS3D:UNKNOWN_LAYER");
-      expect(caught.message).toContain(
-        'Unknown layer "missing" in layer. Declared layers: [solid].',
-      );
-      expect(caught.hint).toBe(__GWEN_DEV__ ? LAYER_HINT : undefined);
-    } finally {
-      await handle.dispose();
-    }
-  });
-
   it("a convex collider with an excluded mask produces no contact", async () => {
     async function convexContacts(includeOther: boolean): Promise<number> {
       const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
@@ -412,16 +324,15 @@ describe("physics3d layers on a real engine", () => {
         const { engine, advance } = handle;
         await engine.use(zeroGravity());
         await engine.use(ConvexActor._plugin);
-        const mask: LayerSelector = includeOther ? ["solid", "ghost"] : ["solid"];
-        const other: LayerSelector = includeOther ? ["solid", "ghost"] : ["ghost"];
+        const other = includeOther ? Groups.friend : Groups.ghost;
         let started = 0;
         engine.run(() => {
           onAnyContact(() => {
             started += 1;
           });
         });
-        ConvexActor._plugin.spawn({ x: 0, layer: "solid", mask });
-        ConvexActor._plugin.spawn({ x: 0.2, layer: "ghost", mask: other });
+        ConvexActor._plugin.spawn({ x: 0, group: Groups.solid });
+        ConvexActor._plugin.spawn({ x: 0.2, group: other });
         await advance(CONTACT_FRAMES, DT);
         return started;
       } finally {
@@ -433,64 +344,31 @@ describe("physics3d layers on a real engine", () => {
     expect(await convexContacts(true)).toBeGreaterThan(0);
   });
 
-  it("a bulk static box takes its layer: only a box whose mask holds that layer rests on it", async () => {
+  it("a bulk static box takes its group: only a box of that group rests on it", async () => {
     const [falling, resting] = await groundYs((physics) => {
       physics.bulkSpawnStaticBoxes({
         positions: new Float32Array([0, 0, 0]),
         halfExtents: new Float32Array([20, 0.5, 20]),
-        layer: "ghost",
+        group: Groups.ghost,
       });
     });
     expect(falling).toBeLessThan(0);
     expect(resting).toBeGreaterThan(0.5);
   });
 
-  it("a compound collider takes its layer: only a box whose mask holds that layer rests on it", async () => {
+  it("a compound collider takes its group: only a box of that group rests on it", async () => {
     const [falling, resting] = await groundYs(() => {
-      CompoundGroundActor._plugin.spawn({ layer: "ghost", mask: [] });
+      CompoundGroundActor._plugin.spawn({ group: Groups.ghost });
     });
     expect(falling).toBeLessThan(0);
     expect(resting).toBeGreaterThan(0.5);
   });
 
-  it("a mesh takes layer names: only a box whose mask holds that layer rests on it", async () => {
+  it("a mesh takes its group: only a box of that group rests on it", async () => {
     const [falling, resting] = await groundYs(() => {
-      MeshGroundActor._plugin.spawn({ layer: "ghost", mask: ["solid"] });
+      MeshGroundActor._plugin.spawn({ group: Groups.ghost });
     });
     expect(falling).toBeLessThan(0);
     expect(resting).toBeGreaterThan(0.5);
-  });
-
-  it("an unknown layer in a bulk spawn or a compound collider names the layer option", async () => {
-    const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
-    try {
-      const { engine } = handle;
-      await engine.use(Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 }, layers: { solid: 0 } }));
-      await engine.use(CompoundGroundActor._plugin);
-      const physics = engine.inject("physics3d");
-      const messages: string[] = [];
-      const record = (run: () => unknown): void => {
-        try {
-          run();
-          messages.push("did not throw");
-        } catch (error) {
-          messages.push(error instanceof GwenError ? error.message : "not a GwenError");
-        }
-      };
-      record(() =>
-        physics.bulkSpawnStaticBoxes({
-          positions: new Float32Array([0, 0, 0]),
-          halfExtents: new Float32Array([0.5, 0.5, 0.5]),
-          layer: "missing",
-        }),
-      );
-      record(() => CompoundGroundActor._plugin.spawn({ layer: "missing", mask: [] }));
-      expect(messages).toEqual([
-        expect.stringContaining('Unknown layer "missing" in layer. Declared layers: [solid].'),
-        expect.stringContaining('Unknown layer "missing" in layer. Declared layers: [solid].'),
-      ]);
-    } finally {
-      await handle.dispose();
-    }
   });
 });
