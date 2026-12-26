@@ -2,6 +2,7 @@
 
 mod build;
 mod bulk;
+mod joint;
 mod query;
 
 pub use bulk::{
@@ -31,6 +32,8 @@ pub struct Physics2DLink {
     query_words: Box<[u32; 17]>,
     /// The build buffer, at the length last reserved.
     body_words: Vec<u32>,
+    /// The last joint id, kept by `init`: an id comes back only after 2^32 adds.
+    last_joint: u32,
 }
 
 impl Physics2DLink {
@@ -43,6 +46,7 @@ impl Physics2DLink {
             read_scratch: Box::new([0.0; 3]),
             query_words: Box::new([0; 17]),
             body_words: Vec::new(),
+            last_joint: 0,
         }
     }
 }
@@ -80,6 +84,7 @@ impl Physics2DLink {
         };
         crate::physics2d::world::reject_step_delta(delta)?;
         self.pose_book.resolve_pending(world, nodes, entities);
+        world.wake_driven();
         world.step(delta)?;
         let mut poses = world.take_filled_poses(self.pose_book.checks);
         self.pose_book.write_back(&mut poses, nodes, entities);

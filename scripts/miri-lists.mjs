@@ -47,6 +47,7 @@ export const LEGS = [
     "physics2d",
     ...named("", "physics2d_character physics2d_character_platform"),
   ),
+  leg("2d-joint", "physics2d", { file: "physics2d_joint" }),
   leg(
     "3d",
     "physics3d",
@@ -112,6 +113,13 @@ const left = (file, seconds, reason, tests) =>
     .map((test) => ({ file, test, seconds, reason }));
 
 export const LEFT_OUT = [
+  ...left(
+    "physics2d_joint",
+    180,
+    SLOW,
+    "limits_stop full_turn_is_free velocity_respects_max_force",
+  ),
+  ...left("physics2d_joint", 420, STOPPED, "position_reaches_and_stays no_accepted_number_panics"),
   // No unsafe in the character move, and no time of one test: 960 s had not run the whole file.
   ...left(
     "physics2d_character",

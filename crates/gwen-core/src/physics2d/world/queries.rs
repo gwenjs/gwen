@@ -346,7 +346,7 @@ fn cast_reach(max_dist: f32) -> Result<f32, Physics2DError> {
 }
 
 /// The unit vector along `(dx, dy)`, for lengths as small or as large as an `f32` holds.
-fn unit_direction(dx: f32, dy: f32) -> Result<Vector, Physics2DError> {
+pub(super) fn unit_direction(dx: f32, dy: f32) -> Result<Vector, Physics2DError> {
     for (field, value) in [("dx", dx), ("dy", dy)] {
         if !value.is_finite() {
             return Err(Physics2DError::InvalidQuery { field, value });
@@ -362,7 +362,10 @@ fn unit_direction(dx: f32, dy: f32) -> Result<Vector, Physics2DError> {
     Ok(Vector::new(dx / scale, dy / scale).normalize())
 }
 
-fn reject_query_coordinate(field: &'static str, value: f32) -> Result<(), Physics2DError> {
+pub(super) fn reject_query_coordinate(
+    field: &'static str,
+    value: f32,
+) -> Result<(), Physics2DError> {
     if !value.is_finite() {
         return Err(Physics2DError::InvalidQuery { field, value });
     }

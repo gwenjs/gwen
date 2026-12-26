@@ -1,5 +1,5 @@
 /**
- * Every physics2d wasm export carries its doc in Rust (`///` above `pub fn`). The Rust side is the eight
+ * Every physics2d wasm export carries its doc in Rust (`///` above `pub fn`). The Rust side is the nine
  * `crates/gwen-core/src/bindings/physics2d/*.rs` files; the export names are the `Engine.` lines
  * of `physics2d.lock.json` that `light.lock.json` does not hold.
  */
@@ -89,7 +89,7 @@ describe("physics2d wasm export docs", () => {
     const expected = lockEngineNames("physics2d").filter(
       (name) => !lockEngineNames("light").includes(name),
     );
-    expect(expected, "the locks name 53 physics2d exports").toHaveLength(53);
+    expect(expected, "the locks name 55 physics2d exports").toHaveLength(55);
     const docs = rustDocs(bindingTexts());
     expect(docs, "the bindings hold a closed block").toBeDefined();
     const found = [...(docs?.keys() ?? [])];

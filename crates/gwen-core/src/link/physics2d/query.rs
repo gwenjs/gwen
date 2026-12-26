@@ -79,7 +79,7 @@ impl Physics2DLink {
 
     /// The query words from 0 on, read as `f32` bits: every word is a number. Copied, as the
     /// answer is written over them.
-    fn query_numbers<const N: usize>(&self) -> [f32; N] {
+    pub(super) fn query_numbers<const N: usize>(&self) -> [f32; N] {
         std::array::from_fn(|word| f32::from_bits(self.query_words[word]))
     }
 

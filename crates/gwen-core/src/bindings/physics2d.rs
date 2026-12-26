@@ -3,6 +3,7 @@ mod build;
 mod bulk;
 mod collider;
 mod event;
+mod joint;
 mod path;
 mod query;
 mod world;

@@ -146,6 +146,23 @@ export interface Physics2DWasmBridge {
     one_way?: number | null,
   ): void;
   /**
+   * Joins the bodies of `slot_a` and `slot_b`, which still touch each other, and returns the
+   * joint's id. Query words 0 to 3 are the anchor on `a`, then on `b`, each local to its body.
+   * The next words are the numbers of `kind`:
+   *
+   * - 0 fixed: none. `b` takes the angle of `a`.
+   * - 1 revolute: `min`, `max`, the angle of `b` minus that of `a`, in radians. A range of a
+   *   full turn or more, or with one infinite side, is free.
+   * - 2 prismatic: `axis_x`, `axis_y` local to `a`, `min`, `max`. `b` takes the angle of `a`.
+   * - 3 distance: the largest length, of a rope.
+   * - 4 spring: rest `length`, `stiffness`, `damping` (both 0: no force).
+   *
+   * An infinite `min` or `max` is no limit. The joint goes with either body. Errors:
+   * `WorldNotInitialized`; `InvalidQuery` `kind`; `BodyNotFound` for `a`, then `b`;
+   * `InvalidQuery` `slot_b` for twice the same body, then for a number.
+   */
+  physics_add_joint(kind: number, slot_a: number, slot_b: number): number;
+  /**
    * Add a rigid body of `body_type` (0 fixed, 1 dynamic, 2 kinematic) for `slot`.
    *
    * `x` and `y` both given: that is the pose, and the node moves to it at the first step.
@@ -255,6 +272,16 @@ export interface Physics2DWasmBridge {
    * ray. `InvalidCollider`: bad kind or size. `InvalidQuery`: origin, angle, direction, reach.
    */
   physics_cast_shape(kind: number, groups: number, ignore: number): number;
+  /**
+   * Changes the joint `id`: `change` 0 removes it, 1 enables it, 2 disables it, 3 drives its
+   * motor at a speed (words `velocity`, `max_force`), 4 to a position (words `target`,
+   * `stiffness`, `damping`; both 0: no force). Only a revolute and a prismatic have a motor.
+   * A revolute `target` is taken modulo a full turn. A motor that pushes keeps its bodies awake.
+   *
+   * `false` when the joint is gone, removed or with a body. Errors: `WorldNotInitialized`;
+   * `InvalidQuery` `change`, then, for a joint that is there, a number.
+   */
+  physics_change_joint(id: number, change: number): boolean;
   /**
    * Returns `[0, 0, refused, 0]` and resets `refused`, the number of events the full collision
    * event buffer refused since the last call. Rust ranks no event, so `refused` is in the
