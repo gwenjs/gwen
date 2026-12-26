@@ -312,13 +312,12 @@ fn merged_events_take_no_place_at_the_cap() {
     assert_eq!(kept(&world), starts(0..CAP));
     assert_eq!(world.take_dropped_events(), 0);
 
-    // Two pairs with a second kept, in a full buffer, replaced far more times than it has places.
+    // Two pairs with a second kept, in a full buffer, replaced far more times than it has places,
+    // in one step: one collector, so its holes pile up until the merge closes them.
     let mut world = merging();
     pairs.feed(&mut world, &[(0, s), (0, e), (1, s), (1, e)]);
     pairs.feed(&mut world, &starts(2..CAP - 2));
-    for _ in 0..3000 {
-        pairs.feed(&mut world, &[(0, e), (1, e)]);
-    }
+    pairs.feed(&mut world, &[(0, e), (1, e)].repeat(3000));
     let mut expected = starts(0..CAP - 2);
     expected.extend([(0, e), (1, e)]);
     assert_eq!(kept(&world), expected);
