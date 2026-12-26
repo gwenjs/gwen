@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { entityIndex } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
+import { defineCollisions } from "../../src/index";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import { PHYSICS2D_WASM_EXPORTS } from "../../src/plugin/wasm-export-names";
 import type { Physics2DWasmBridge } from "../../src/plugin/wasm-surface";
@@ -18,6 +19,8 @@ const BALL = 1;
 const CAPSULE = 2;
 /** Frames of rest before the change: the box is awake after 10, asleep after 300. */
 const RESTS = [10, 300] as const;
+/** The platform holds the visitors, which pass each other. The stranger touches nothing. */
+const Groups = defineCollisions({ platform: ["visitor"], visitor: [], stranger: [] });
 
 const opened: RealEngineHandle[] = [];
 
@@ -104,13 +107,13 @@ function near(actual: number, expected: number, tolerance = 0.02): void {
 async function probe(change: (wasm: Physics2DWasmBridge, slot: number) => void) {
   const world = await openWorld();
   const platform = world.body("fixed", 0, 0);
-  const made = { friction: 0.6, restitution: 0.8, layer: 2, mask: 4, oneWay: true };
+  const made = { friction: 0.6, restitution: 0.8, group: Groups.platform, oneWay: true };
   world.box(platform, 2, 0.5, { ...made, colliderId: 1, offsetX: -6 });
   world.box(platform, 2, 0.5, { ...made, colliderId: 2, offsetX: 6 });
   await world.advance(1);
   change(world.wasm, platform.slot);
   await world.advance(1);
-  const other = { friction: 0, restitution: 0, layer: 4, mask: 2 };
+  const other = { friction: 0, restitution: 0, group: Groups.visitor };
   const ball = (x: number, y: number, opts: ColliderOptions) => {
     const at = world.body("dynamic", x, y);
     world.physics.addBallCollider(at.entity, 0.25, opts);
@@ -120,7 +123,7 @@ async function probe(change: (wasm: Physics2DWasmBridge, slot: number) => void) 
     const slider = world.box(world.body("dynamic", x - 1.5, 0.76), 0.25, 0.25, other);
     const dropped = ball(x, 2, { ...other, restitution: 1, colliderId: 7 });
     const rising = ball(x + 1.5, -3, other);
-    const stranger = ball(x + 0.75, 2, { layer: 8 });
+    const stranger = ball(x + 0.75, 2, { group: Groups.stranger });
     return { x, slider, dropped, rising, stranger, low: Number.POSITIVE_INFINITY, peak: 0 };
   });
   await world.advance(5);

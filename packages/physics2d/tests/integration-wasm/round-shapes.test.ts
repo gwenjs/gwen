@@ -18,9 +18,10 @@ import "../../src/augment";
 import { usePhysics2D } from "../../src/composables";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
+import { defineCollisions } from "../../src/index";
 import { bodySeams } from "../../src/internal/body-owner";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import type { CollisionContact, Physics2DAPI } from "../../src/types/index";
+import type { ColliderOptions, CollisionContact, Physics2DAPI } from "../../src/types/index";
 import { disposeWorlds, openEngine, thrown } from "../support/build-world";
 
 const Marker = defineComponent({
@@ -29,10 +30,12 @@ const Marker = defineComponent({
   defaults: { v: 0 },
 });
 
+/** `round` and `stray` do not touch. */
+const Groups = defineCollisions({ round: [], stray: [] });
+
 afterEach(disposeWorlds);
 
 type Point = readonly [number, number];
-type Groups = { layer?: number; mask?: number; friction?: number };
 
 /** The id `run` returns. A factory that throws fails here, on the error. */
 function spawned(run: () => EntityId): EntityId {
@@ -72,7 +75,7 @@ async function openWorld({ ppm = 1 } = {}) {
   const calls = () => [build.seen.calls, old.seen.calls];
   const advance = (frames: number) => handle.advance(frames, 1 / 60);
   /** A dynamic ball of radius 0.5 made by the service. */
-  const ball = ([x, y]: Point, vy = 0, opts: Groups = {}) => {
+  const ball = ([x, y]: Point, vy = 0, opts: ColliderOptions = {}) => {
     const id = engine.createEntity();
     const initialVelocity = { vx: 0, vy };
     physics.addRigidBody(id, "dynamic", x, y, { fixedRotation: true, initialVelocity });
@@ -88,7 +91,7 @@ async function openWorld({ ppm = 1 } = {}) {
       vy = 0,
       frames = 180,
       opts = {},
-    }: { from?: number; vy?: number; frames?: number; opts?: Groups } = {},
+    }: { from?: number; vy?: number; frames?: number; opts?: ColliderOptions } = {},
   ) => {
     const id = ball([x, from], vy, opts);
     await advance(frames);
@@ -277,12 +280,13 @@ describe("2D round shapes on the body of the actor", () => {
   it("filters act", async () => {
     const world = await openWorld();
     await world.spawn(() => {
-      useSphereCollider({ radius: 1, offsetX: -4, offsetY: 1, layer: 4 });
-      useCapsuleCollider({ radius: 1, height: 4, offsetX: 4, offsetY: -1, mask: 4 });
+      const group = Groups.round;
+      useSphereCollider({ radius: 1, offsetX: -4, offsetY: 1, group });
+      useCapsuleCollider({ radius: 1, height: 4, offsetX: 4, offsetY: -1, group });
     });
-    // The sphere is on layer 4, which this ball does not meet. The capsule meets layer 4 only.
-    fell(await world.drop(-4, { opts: { mask: 2 } }));
-    fell(await world.drop(4, { opts: { layer: 2 } }));
+    // Neither shape touches the group of these balls.
+    fell(await world.drop(-4, { opts: { group: Groups.stray } }));
+    fell(await world.drop(4, { opts: { group: Groups.stray } }));
     // Solid by default, at its offset.
     at(await world.drop(-4), 2.5);
     at(await world.drop(4), 1.5);

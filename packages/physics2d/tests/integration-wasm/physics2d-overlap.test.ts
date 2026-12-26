@@ -23,6 +23,7 @@ const STEP = 1 / 60;
 const ORIGIN = { x: 0, y: 0 };
 const BALL: physics2d.QueryShape = { type: "sphere", radius: 1 };
 const origin = () => ORIGIN;
+const Groups = physics2d.defineCollisions({ ground: [], wall: [] });
 
 const Marker = defineComponent({
   name: "OverlapMarker",
@@ -302,11 +303,11 @@ describe("physics2d useOverlap (real wasm)", () => {
     physics.setLinearVelocity(target, 0, 0);
 
     const near = ball(20);
-    const high = ball(20, 4, 0.5, { layer: "wall" });
+    const high = ball(20, 4, 0.5, { group: Groups.wall });
     const options: physics2d.OverlapOpts = {
       shape: BALL,
       origin: () => ({ x: 20, y: 0 }),
-      groups: ["ground", "wall"],
+      groups: [Groups.ground, Groups.wall],
       maxResults: 2,
     };
     const zone = engine.run(() => useOverlap(options));
@@ -325,7 +326,7 @@ describe("physics2d useOverlap (real wasm)", () => {
     await list();
     // `groups` and `maxResults` stay those of the call.
     options.ignore = undefined;
-    options.groups = 0;
+    options.groups = [];
     options.maxResults = 0;
     await list();
     options.origin = () => ({ x: 40, y: 0 });

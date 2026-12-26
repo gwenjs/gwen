@@ -11,10 +11,11 @@ import { defineComponent } from "#gwen/core";
 import { Types, type EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import { usePhysics2D } from "../../src/composables";
+import { defineCollisions } from "../../src/index";
 import { useActorBody2D, type Body2D, type Collider2D } from "../../src/plugin/actor-body";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type * as Points from "../../src/plugin/points";
-import type { CollisionContact } from "../../src/types/index";
+import type { ColliderOptions, CollisionContact } from "../../src/types/index";
 import { disposeWorlds, openEngine, thrown } from "../support/build-world";
 
 const POINTS = new URL("../../src/plugin/points.ts", import.meta.url);
@@ -29,7 +30,8 @@ let shapes: typeof Points;
 afterEach(disposeWorlds);
 
 type At = readonly [number, number];
-type Groups = { layer?: number; mask?: number };
+/** `apart` touches neither `ball` nor itself, and `ball` does not touch itself. */
+const Groups = defineCollisions({ ball: [], apart: [] });
 
 /** A real physics2d world at one world unit per metre. Its contacts and warnings are kept. */
 async function openWorld(gravityY = -10, maxEntities = 64) {
@@ -60,11 +62,11 @@ async function openWorld(gravityY = -10, maxEntities = 64) {
   const y = (id: EntityId) => pose(id)?.y ?? Number.NaN;
   const speed = (id: EntityId) => physics.getLinearVelocity(id)?.x ?? Number.NaN;
   /** A dynamic ball of radius 0.5 made by the service. */
-  const ball = ([x, h]: At, vy = 0, groups: Groups = {}) => {
+  const ball = ([x, h]: At, vy = 0, options: ColliderOptions = {}) => {
     const id = engine.createEntity();
     const initialVelocity = { vx: 0, vy };
     physics.addRigidBody(id, "dynamic", x, h, { fixedRotation: true, initialVelocity });
-    physics.addBallCollider(id, 0.5, groups);
+    physics.addBallCollider(id, 0.5, options);
     return id;
   };
   /** A dynamic box of half size `half` made by the service, moving at `vx`. */
@@ -295,18 +297,18 @@ describe("2D polygon and polyline colliders on the body of the actor", () => {
       };
       // Where a ball ends: dropped on the collider, or thrown up from under it.
       const probes: EntityId[] = [];
-      const probe = async (more: More, vy = 0, groups: Groups = {}, dx = 0) => {
+      const probe = async (more: More, vy = 0, options: ColliderOptions = {}, dx = 0) => {
         const { x, id } = await place(0.5, more);
-        probes.push(world.ball([x + dx, vy === 0 ? 8 : 1], vy, groups));
+        probes.push(world.ball([x + dx, vy === 0 ? 8 : 1], vy, options));
         return id;
       };
       await probe({ offsetX: 3, offsetY: 1 }, 0, {}, 3);
       const sensor = await probe({ isSensor: true });
       await probe({ oneWay: true }, 12);
       await probe({}, 12);
-      await probe({}, 0, { layer: 2 });
-      await probe({ mask: 4 }, 0, { layer: 2 });
-      await probe({ layer: 4 }, 0, { mask: 2 });
+      await probe({}, 0, { group: Groups.ball });
+      await probe({ group: Groups.apart }, 0, { group: Groups.ball });
+      await probe({ group: Groups.ball }, 0, { group: Groups.ball });
       // Restitution: the highest upward speed of a ball dropped on the collider.
       const bouncers = [];
       for (const [more, material] of [[{}], [{ restitution: 1 }], [{}, { restitution: 1 }]]) {

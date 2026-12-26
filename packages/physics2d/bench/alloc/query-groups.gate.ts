@@ -1,5 +1,5 @@
 /**
- * `castRay` with `out` and a `groups` list of a group and a layer name allocates nothing.
+ * `castRay` with `out` and a `groups` list of two groups allocates nothing.
  * Real WASM, Node 22.
  */
 import { setFlagsFromString } from "node:v8";
@@ -33,8 +33,7 @@ let handle: RealEngineHandle;
 
 beforeAll(async () => {
   handle = await createRealEngine({ variant: "physics2d", maxEntities: 64, physicsHz: 60 });
-  const layers = { wall: 8 };
-  await handle.engine.use(Physics2DPlugin({ maxEntities: 64, gravity: { x: 0, y: 0 }, layers }));
+  await handle.engine.use(Physics2DPlugin({ maxEntities: 64, gravity: { x: 0, y: 0 } }));
   const physics = handle.engine.inject("physics2d");
   const ball = handle.engine.createEntity();
   physics.addRigidBody(ball, "fixed", 20, 0);
@@ -49,7 +48,7 @@ afterAll(async () => {
 test("castRay with a group list allocates nothing", async () => {
   const physics = handle.engine.inject("physics2d");
   const out = castRay(physics, { origin: ORIGIN, direction: DIRECTION });
-  const options = { origin: ORIGIN, direction: DIRECTION, groups: [Groups.enemy, "wall"] };
+  const options = { origin: ORIGIN, direction: DIRECTION, groups: [Groups.enemy, Groups.ground] };
   /** A new origin at each cast, written in the same object. */
   const cast = () => {
     ORIGIN.x = (ORIGIN.x + 1) % 7;

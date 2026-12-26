@@ -108,8 +108,7 @@ describe("the end of contact of a removed 2D body", () => {
     let body: DynamicBodyHandle | undefined;
     const def = defineActor("RemovedEndDisabled", Prefab, () => {
       useTransform().setPosition(0, 0);
-      // The box with an id is the only one that touches.
-      body = useDynamicBody({ gravityScale: 0, mask: [] });
+      body = useDynamicBody({ gravityScale: 0 });
     });
     await w.engine.use(def._plugin);
     const id = w.engine.run(() => useActor(def).spawn());
