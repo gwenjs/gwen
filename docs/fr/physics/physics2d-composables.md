@@ -64,7 +64,6 @@ export default defineConfig({
 | `eventMode` | `'pull' \| 'hybrid'` | `'pull'` | Mode de lecture des événements de collision |
 | `coalesceEvents` | `boolean` | `true` | Fusionne les événements d'une paire de colliders en un pas de physique : le premier, et le dernier quand il est de l'autre sorte. `false` donne chaque traversée |
 | `ccdEnabled` | `boolean` | auto | Détection de collision continue (par défaut : activée à `'high'`/`'esport'`). Un corps rapide s'arrête déjà sur les corps statiques ; l'option l'arrête aussi sur les corps cinématiques et dynamiques. L'option d'un corps l'emporte. Deux corps dynamiques rapides qui prennent tous deux l'option du monde se traversent, comme deux corps avec leur propre `ccdEnabled: true`. Rapide : plus de la moitié de son épaisseur en un pas |
-| `layers` | `Record<string, number>` | `{}` | Couches de collision (index de bit 0–31) |
 | `debug` | `boolean` | `false` | Activer le renderer de débogage |
 
 :::tip Plugin Vite
@@ -80,32 +79,6 @@ Un corps s'endort après une demi-seconde sous le seuil de sommeil (`default_tim
 Avec un sous-pas de CCD, une boîte dynamique rapide ne traverse pas un mur fixe mince, même si son propre drapeau CCD est éteint (le test `low_preset_does_not_tunnel_a_fast_box` dans `crates/gwen-core/tests/physics2d_rapier_036.rs`). Le préréglage Low garde ce sous-pas (`solver_config` dans `crates/gwen-core/src/physics_common/quality.rs`). Zéro sous-pas coupe cette CCD, et la même boîte traverse le mur (le test `ccd_off_with_zero_substeps_tunnels` dans `crates/gwen-core/src/physics2d/world.rs`).
 
 Des itérations de solveur en plus ajoutent des sous-pas pour toute l'île qui contient le corps. En 2D, `additionalSolverIterations` est stocké à 16 au plus (`additionalSolverIterations` dans `packages/physics2d/src/types/api.ts`, `MAX_BODY_ADDITIONAL_SOLVER_ITERATIONS` dans `crates/gwen-core/src/physics2d/world.rs`). En 3D, `set_body_solver_iterations` utilise le même plafond 0–16 (`MAX_BODY_ADDITIONAL_SOLVER_ITERATIONS` et `set_body_solver_iterations` dans `crates/gwen-core/src/physics3d/world.rs`). 0 n'ajoute aucun sous-pas. 17 et au-dessus sont stockés comme 16. Le plugin physics3d invoque `physics3d_set_body_solver_iterations` seulement quand le nombre choisi est supérieur à 0 (`QUALITY_ITER_MAP` dans `packages/physics3d/src/plugin/body-management.ts`).
-
-### Couches de collision
-
-```typescript
-import physics2d from '@gwenjs/physics2d/module'
-
-export default defineConfig({
-  modules: [
-    physics2d({
-      layers: {
-        player:  0,
-        enemy:   1,
-        terrain: 2,
-        sensor:  3,
-      },
-    }),
-  ],
-})
-```
-
-Utilisez `defineLayers()` dans un système ou un acteur pour construire des filtres en bitmask :
-
-```typescript
-const layers = defineLayers({ player: 1 << 0, enemy: 1 << 1, terrain: 1 << 2 })
-// layers.player === 0b001, layers.enemy === 0b010, etc.
-```
 
 ## Les bases
 
@@ -172,7 +145,7 @@ export const Lift = defineActor(definePrefab([]), () => {
 });
 ```
 
-Un capteur signale tous les types de corps, sol statique compris. Filtrez avec `layer` et `mask`.
+Un capteur signale tous les types de corps, sol statique compris. Filtrez avec `group`.
 
 Une boîte capteur seule, statique :
 
@@ -261,9 +234,7 @@ Un corps glisse sur les jointures d'une polyligne. Une polyligne à sens unique 
 **Tous les colliders acceptent :**
 - `offsetX?: number` — Décalage X local du collider par rapport au corps (défaut: 0)
 - `offsetY?: number` — Décalage Y local du collider par rapport au corps (défaut: 0)
-- `layer?` — Un nom, un nombre, ou une liste des deux
-- `mask?` — Mêmes formes que `layer`
-- `group?: PhysicsGroup` — Un groupe de `defineCollisions`, voir [Groupes de collision](#groupes-de-collision). Il l'emporte sur `layer` et `mask`, et remplace ceux du corps. À côté d'un `layer` ou d'un `mask` du même collider, le dev avertit `PHYSICS:GROUP_AND_LAYER`.
+- `group?: PhysicsGroup` — Un groupe de `defineCollisions`, voir [Groupes de collision](#groupes-de-collision)
 
 `offsetX` et `offsetY` déplacent le collider par rapport au corps, en unités monde. Ils ne déplacent pas le corps, qui démarre à la pose du transform de l'acteur.
 
@@ -354,7 +325,7 @@ export const Groups = defineCollisions({ player: ['ground'], enemy: ['ground'], 
 useBoxCollider({ w: 1, h: 2, group: Groups.player })
 ```
 
-`setGroup(group)`, sur le handle d'un composable de collider, change ce qu'il touche, à tout moment. Il remplace son `group`, son `layer` et son `mask`.
+`setGroup(group)`, sur le handle d'un composable de collider, change ce qu'il touche, à tout moment. Il remplace son `group`.
 Un contact qui n'a plus de lien se termine au pas suivant. Le groupe reste après `enabled`, `disable()`, `enable()` et une réutilisation du pool ; après `remove()`, l'appel ne fait rien.
 
 ```ts check
@@ -379,16 +350,16 @@ physics.loadTilemapPhysicsChunk(chunk, 0, 0, { group: Groups.ground })
 createTilemapChunkOrchestrator(physics, { source, group: Groups.ground })
 ```
 
-Le `group` d'un collider de chunk l'emporte sur celui du chunk. Un collider d'un chunk groupé avec son propre `layer` ou `mask` prend le groupe, et le dev avertit `PHYSICS:GROUP_AND_LAYER`. Un chunk de même checksum n'est pas rechargé : déchargez-le d'abord pour changer son groupe. Un chunk sauvé en JSON ne garde aucun groupe. `loadStaticGeometryChunk` n'en prend pas : utilisez `loadTilemapPhysicsChunk`.
+Le `group` d'un collider de chunk l'emporte sur celui du chunk. Un chunk de même checksum n'est pas rechargé : déchargez-le d'abord pour changer son groupe. Un chunk sauvé en JSON ne garde aucun groupe. `loadStaticGeometryChunk` n'en prend pas : utilisez `loadTilemapPhysicsChunk`.
 
 - Un seul côté du lien suffit : `ground` ne liste rien et retient quand même `player`.
 - Un groupe ne se touche lui-même que s'il se liste.
 - Deux groupes sans lien se traversent, sans événement de contact ni de capteur.
-- Un collider sans `group`, `layer` ni `mask`, sur un corps qui n'en a pas, touche tous les groupes.
+- Un collider sans `group` touche tous les groupes.
 - Une table contient 32 groupes au plus.
 - Un monde utilise une seule table. En dev, une seconde lève `PHYSICS:SECOND_COLLISION_TABLE`.
 
-Une requête prend aussi un groupe, dans `groups`, seul ou dans une liste avec des noms de couches et des masques. Elle voit les colliders de ce `group`, quoi qu'ils touchent, et ceux sans `group` ni `layer`, présents dans tous les groupes. Une couche et un groupe sur le même bit sont vus pareil.
+Une requête prend aussi un groupe, dans `groups`, seul ou dans une liste. Elle voit les colliders de ce `group`, quoi qu'ils touchent, et ceux sans `group`, présents dans tous les groupes.
 
 ```ts check
 import { castRay, defineCollisions } from "@gwenjs/physics2d";
@@ -480,7 +451,7 @@ Les règles :
 
 ## Lancers de rayons {#raycasts}
 
-Un rayon (`castRay`, `useRaycast`), une forme en mouvement (`castShape`, `useShapeCast`) et une zone (`useOverlap`) demandent ce qu'il y a autour. `castRay` et `castShape` répondent tout de suite, les composables `use*` redemandent après chaque pas de physique. Options et réponses : [API Physics 2D](/fr/api/physics2d#cast-ray). `wall` et `enemy` sont des noms de l'option `layers` du module.
+Un rayon (`castRay`, `useRaycast`), une forme en mouvement (`castShape`, `useShapeCast`) et une zone (`useOverlap`) demandent ce qu'il y a autour. `castRay` et `castShape` répondent tout de suite, les composables `use*` redemandent après chaque pas de physique. Options et réponses : [API Physics 2D](/fr/api/physics2d#cast-ray).
 
 Le joueur est-il au sol ? Un rayon descend du centre du corps et dépasse un peu ses pieds :
 
@@ -512,13 +483,15 @@ export const Player = defineActor(definePrefab([]), () => {
 });
 ```
 
-Un ennemi voit-il le joueur à travers un mur ? Le rayon s'arrête au joueur et ne voit que les murs :
+Un ennemi voit-il le joueur à travers un mur ? Le rayon s'arrête au joueur et ne voit que les murs. L'ennemi et le joueur ont chacun leur groupe, pas `wall` : un collider sans groupe est vu par toute requête de groupe.
 
 ```ts check
-import { castRay } from "@gwenjs/physics2d";
+import { castRay, defineCollisions } from "@gwenjs/physics2d";
 import type { Physics2DAPI } from "@gwenjs/physics2d";
 
 type Point = { x: number; y: number };
+
+const Groups = defineCollisions({ wall: [], enemy: ["wall"], player: ["wall"] });
 
 // `physics` vient de `usePhysics2D()`
 export function canSee(physics: Physics2DAPI, enemy: Point, player: Point): boolean {
@@ -527,18 +500,26 @@ export function canSee(physics: Physics2DAPI, enemy: Point, player: Point): bool
     origin: enemy,
     direction,
     maxDist: Math.hypot(direction.x, direction.y),
-    groups: ["wall"],
+    groups: [Groups.wall],
   });
   return !hit.hit;
 }
 ```
 
-La boîte tient-elle 64 unités à droite ? La boîte part de sa place. Le sol qui la porte n'est pas dans `wall` : un collider touché répond à la distance 0.
+La boîte tient-elle 64 unités à droite ? La boîte part de sa place. Le sol qui la porte a son propre groupe, pas `wall` : un collider touché répond à la distance 0.
 
 ```ts check
 import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
 import { onUpdate } from "@gwenjs/core/system";
-import { useBoxCollider, useDynamicBody, usePhysics2D, useShapeCast } from "@gwenjs/physics2d";
+import {
+  defineCollisions,
+  useBoxCollider,
+  useDynamicBody,
+  usePhysics2D,
+  useShapeCast,
+} from "@gwenjs/physics2d";
+
+const Groups = defineCollisions({ wall: [], ground: [] });
 
 export const Crate = defineActor(definePrefab([]), () => {
   useDynamicBody({ fixedRotation: true });
@@ -555,7 +536,7 @@ export const Crate = defineActor(definePrefab([]), () => {
     },
     direction: { x: 1, y: 0 },
     maxDist: 64, // la distance libre à vérifier
-    groups: ["wall"],
+    groups: [Groups.wall],
     ignore: id,
   });
 
@@ -570,13 +551,15 @@ Qui est dans l'explosion ?
 
 ```ts check
 import { onUpdate } from "@gwenjs/core/system";
-import { useOverlap } from "@gwenjs/physics2d";
+import { defineCollisions, useOverlap } from "@gwenjs/physics2d";
+
+const Groups = defineCollisions({ enemy: [] });
 
 export function watchBlast(at: { x: number; y: number }): void {
   const blast = useOverlap({
     shape: { type: "sphere", radius: 80 },
     origin: () => at,
-    groups: ["enemy"],
+    groups: [Groups.enemy],
   });
   onUpdate(() => {
     for (const id of blast.entities) console.log("in the blast", id);
@@ -593,48 +576,6 @@ Ce qui peut surprendre :
 - `solid`, pour les rayons, vaut `true` par défaut : un rayon qui part de l'intérieur d'une forme la touche à distance 0. Avec `false` : il touche la face opposée.
 - `distance` est en unités monde.
 - Un overlap liste au plus 16 entités.
-
-## Couches de collision
-
-Utilisez les couches pour activer/désactiver sélectivement les collisions entre les types d'objets :
-
-```ts
-import { defineLayers } from '@gwenjs/physics2d'
-
-export const Layers = defineLayers({
-  player:   1 << 0,  // bit 0
-  enemy:    1 << 1,  // bit 1
-  terrain:  1 << 2,  // bit 2
-  projectile: 1 << 3, // bit 3
-})
-
-// Le joueur entre en collision avec le terrain uniquement (pas les ennemis)
-const PlayerActor = defineActor(PlayerPrefab, () => {
-  useDynamicBody({
-    layer: Layers.player,
-    mask: Layers.terrain, // Entre en collision uniquement avec le terrain
-  })
-  useBoxCollider({ w: 50, h: 50 })
-})
-
-// L'ennemi entre en collision avec le terrain et les projectiles (pas le joueur)
-const EnemyActor = defineActor(EnemyPrefab, () => {
-  useDynamicBody({
-    layer: Layers.enemy,
-    mask: Layers.terrain | Layers.projectile,
-  })
-  useBoxCollider({ w: 50, h: 50 })
-})
-
-// Le projectile entre en collision avec tout sauf les autres projectiles
-const ProjectileActor = defineActor(ProjectilePrefab, () => {
-  useDynamicBody({
-    layer: Layers.projectile,
-    mask: Layers.player | Layers.enemy | Layers.terrain,
-  })
-  useSphereCollider({ radius: 25 })
-})
-```
 
 ## En pratique
 
@@ -688,14 +629,13 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 - `linearDamping?: number` — Amortissement de la vélocité linéaire (défaut: 0)
 - `angularDamping?: number` — Amortissement de la vélocité angulaire (défaut: 0)
 - `fixedRotation?: boolean` — Verrouiller la rotation (défaut: false)
-- `layer?`, `mask?` — La valeur par défaut de chaque forme du corps
 
 **Options du corps cinématique :**
 - `initialPosition?` — Position de départ. Elle l'emporte sur la pose du transform
 - `initialRotation?` — Angle de départ
 - `fixedRotation?` — Verrouiller la rotation
 
-**Options du corps statique :** `layer?`, `mask?`, la valeur par défaut de chaque forme du corps. Une valeur posée sur une forme l'emporte. Le corps n'a pas de forme à lui.
+**Options du corps statique :** Le corps n'a pas de forme à lui.
 
 ### Application des forces
 
@@ -752,7 +692,6 @@ onUpdate(() => {
 | `useRaycast(opts)` | `UseRaycastHandle` | Lance un rayon après chaque pas de physique. |
 | `useShapeCast(opts)` | `UseShapeCastHandle` | Déplace une forme après chaque pas de physique. |
 | `useOverlap(opts)` | `UseOverlapHandle` | Liste les entités dans une forme après chaque pas de physique. |
-| `defineLayers(def)` | `Record<string, number>` | Déclare des couches de collision nommées avec des valeurs de masque de bits. |
 
 ### Gestionnaires d'événements
 
