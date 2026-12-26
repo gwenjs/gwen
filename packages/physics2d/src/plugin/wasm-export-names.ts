@@ -59,8 +59,10 @@ export const PHYSICS2D_WASM_EXPORTS = [
  * `physics_is_body_sleeping` is in neither list: only the dev source of `physics2d:debug` calls it.
  */
 export const PHYSICS2D_CAST_EXPORTS = [
+  "physics_add_joint",
   "physics_cast_ray",
   "physics_cast_shape",
+  "physics_change_joint",
   "physics_get_query_buffer_ptr",
   "physics_move_character",
   "physics_overlap_shape",

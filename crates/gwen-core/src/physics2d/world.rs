@@ -23,6 +23,7 @@ mod character;
 mod collider_setters;
 mod collider_shape;
 mod colliders;
+mod joints;
 mod points;
 mod queries;
 mod step;

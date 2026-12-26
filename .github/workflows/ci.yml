@@ -1168,6 +1168,8 @@ jobs:
             feature: physics2d
           - leg: 2d-character
             feature: physics2d
+          - leg: 2d-joint
+            feature: physics2d
           - leg: 3d
             feature: physics3d
           - leg: 3d-magnitude

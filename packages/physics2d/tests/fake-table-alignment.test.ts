@@ -205,8 +205,10 @@ function castExportNames(): readonly string[] {
 describe("fake table lock (physics2d)", () => {
   it("the cast exports are a second list", () => {
     expect(castExportNames()).toEqual([
+      "physics_add_joint",
       "physics_cast_ray",
       "physics_cast_shape",
+      "physics_change_joint",
       "physics_get_query_buffer_ptr",
       "physics_move_character",
       "physics_overlap_shape",
@@ -218,8 +220,10 @@ describe("fake table lock (physics2d)", () => {
   it("the cast exports take no fraction", () => {
     const params = interfaceParams();
     expect(castExportNames().map((name) => [name, params.get(name)])).toEqual([
+      ["physics_add_joint", ["kind", "slot_a", "slot_b"]],
       ["physics_cast_ray", ["groups", "ignore", "solid"]],
       ["physics_cast_shape", ["kind", "groups", "ignore"]],
+      ["physics_change_joint", ["id", "change"]],
       ["physics_get_query_buffer_ptr", []],
       ["physics_move_character", ["slot"]],
       ["physics_overlap_shape", ["kind", "groups", "ignore"]],
@@ -261,7 +265,7 @@ describe("fake table lock (physics2d)", () => {
     expect([...own.keys()].sort()).toEqual(
       [...PHYSICS2D_WASM_EXPORTS, ...castExportNames(), "physics_is_body_sleeping"].sort(),
     );
-    expect(own.size).toBe(53);
+    expect(own.size).toBe(55);
     const lock = lockDtsParamCounts();
     expect(countMismatches(own, lock)).toEqual([]);
     // The comparison bites: one changed count in the lock data is reported.

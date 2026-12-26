@@ -1,6 +1,6 @@
 //! Layout of the 2D physics, path, bulk and cast exports: `bindings/physics2d.rs` declares the
-//! eight modules `world`, `body`, `build`, `collider`, `event`, `path`, `bulk` and `query`. Each
-//! holds its section of `Engine`.
+//! nine modules `world`, `body`, `build`, `collider`, `event`, `joint`, `path`, `bulk` and
+//! `query`. Each holds its section of `Engine`.
 //!
 //! The tests read the source files. They need no feature and no engine.
 
@@ -246,7 +246,7 @@ fn bulk_holds_its_header_and_no_physics2d_cfg_line() {
 }
 
 #[test]
-fn physics2d_holds_eight_mod_lines() {
+fn physics2d_holds_nine_mod_lines() {
     let physics2d = source("bindings/physics2d.rs");
     let bindings = source("bindings.rs");
     let mut lines = code_lines(&physics2d);
@@ -259,11 +259,12 @@ fn physics2d_holds_eight_mod_lines() {
             "mod bulk;",
             "mod collider;",
             "mod event;",
+            "mod joint;",
             "mod path;",
             "mod query;",
             "mod world;"
         ],
-        "bindings/physics2d.rs holds the eight module declarations"
+        "bindings/physics2d.rs holds the nine module declarations"
     );
     assert_eq!(
         physics2d.matches("wasm_bindgen").count(),
