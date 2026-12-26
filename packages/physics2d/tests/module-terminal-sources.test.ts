@@ -1,10 +1,10 @@
-/** The 2D module registers, through the real `definePhysicsModule` setup, its terminal sources. */
+/** The 2D module registers, through the real `definePhysicsModule` setup, no build unit. */
 
 import { expect, it } from "vitest";
 import type { GwenKit, GwenSourceTransform } from "@gwenjs/schema";
 import mod from "../src/module";
 
-it("the 2D module declares its terminal sources", () => {
+it("the 2D module registers no build unit", () => {
   const units: GwenSourceTransform[] = [];
   const kit: GwenKit = {
     addPlugin() {},
@@ -16,7 +16,5 @@ it("the 2D module declares its terminal sources", () => {
     options: {},
   };
   mod.setup({}, kit);
-  expect(units.map((unit) => unit.terminalSources)).toEqual([
-    { "@gwenjs/physics2d": ["defineLayers"], "@gwenjs/physics-core": ["defineLayers"] },
-  ]);
+  expect(units.map((unit) => unit.name)).toEqual([]);
 });

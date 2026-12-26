@@ -17,14 +17,9 @@ const REMOVED = {
   en: "`physics2dVitePlugin` is removed",
   fr: "`physics2dVitePlugin` est supprimé",
 };
-const MODULE_ROW = {
-  en: "`definePhysicsModule` through `kit.addSourceTransform`",
-  fr: "`definePhysicsModule` via `kit.addSourceTransform`",
-};
-
 const PAGES = [
-  { file: "docs/advanced/build-pipeline.md", kept: [MODULE_ROW.en] },
-  { file: "docs/fr/advanced/build-pipeline.md", kept: [MODULE_ROW.fr] },
+  { file: "docs/advanced/build-pipeline.md", kept: [] },
+  { file: "docs/fr/advanced/build-pipeline.md", kept: [] },
   { file: "docs/api/physics2d.md", kept: [NEEDS_MODULE.en] },
   { file: "docs/fr/api/physics2d.md", kept: [NEEDS_MODULE.fr] },
   { file: "docs/api/physics3d.md", kept: [NEEDS_MODULE.en] },
@@ -38,9 +33,12 @@ describe("layer inlining docs", () => {
     expect(PAGES).toHaveLength(8);
     for (const page of PAGES) {
       const text = pageText(page.file);
-      expect(text, page.file).toContain("physics:layer-inline");
       expect(text, page.file).not.toContain("gwen:layer-inline");
       for (const fragment of page.kept) expect(text, page.file).toContain(fragment);
+    }
+    // Only a Migration row may name the unit that left.
+    for (const file of ["docs/api/vite.md", "docs/fr/api/vite.md"]) {
+      expect(pageText(file), file).toContain("physics:layer-inline");
     }
   });
 });
@@ -98,16 +96,6 @@ const THREE_D = [
     says: "Le module physics3d n'enregistre aucune unité d'inlining de calques",
   },
   {
-    file: "docs/advanced/build-pipeline.md",
-    stale: ["the `physics2d` and `physics3d` modules: `definePhysicsModule`"],
-    says: "the `physics2d` module only",
-  },
-  {
-    file: "docs/fr/advanced/build-pipeline.md",
-    stale: ["les modules `physics2d` et `physics3d` : `definePhysicsModule`"],
-    says: "le module `physics2d` seul",
-  },
-  {
     file: "docs/api/vite.md",
     stale: ["gwen:layer-inline", "**Layer inlining**", "The physics modules register it"],
     says: "The 3D module registers no layer inlining unit",
@@ -126,5 +114,57 @@ describe("3D layer inlining docs", () => {
       for (const fragment of page.stale) expect(text, page.file).not.toContain(fragment);
       expect(text, page.file).toContain(page.says);
     }
+  });
+});
+
+/** Text a page may no longer hold, per page name under `docs/` then `docs/fr/`. */
+const UNREGISTERED: readonly (readonly [string, readonly string[], readonly string[]])[] = [
+  [
+    "api/physics2d.md",
+    ["inlines layer values", "registers the `physics:layer-inline`"],
+    ["intègre les valeurs de couche", "enregistre l'unité `physics:layer-inline`"],
+  ],
+  [
+    "physics/physics2d-composables.md",
+    ["registers the `physics:layer-inline`", "tip Layer inlining"],
+    ["enregistre l'unité `physics:layer-inline`", "tip Intégration des couches"],
+  ],
+  ["api/physics3d.md", ["belongs to physics2d"], ["appartient à physics2d"]],
+  ["advanced/build-pipeline.md", ["| `physics:layer-inline` |"], ["| `physics:layer-inline` |"]],
+  [
+    "api/vite.md",
+    ["The layer-inline and BVH", "registered by the `physics2d`", "module registers it"],
+    ["Les unités layer-inline", "enregistrée par le module `physics2d`", "l'enregistre"],
+  ],
+];
+
+const NO_REPLACEMENT = [
+  { file: "docs/api/vite.md", says: ["Removed", "No replacement"] },
+  { file: "docs/fr/api/vite.md", says: ["Supprimé", "Aucun remplacement"] },
+];
+
+describe("2D layer inlining docs", () => {
+  it("no page says a module registers physics:layer-inline", () => {
+    const found: string[] = [];
+    for (const [name, en, fr] of UNREGISTERED) {
+      for (const [file, stale] of [
+        [`docs/${name}`, en],
+        [`docs/fr/${name}`, fr],
+      ] as const) {
+        const text = pageText(file);
+        for (const fragment of stale) {
+          if (text.includes(fragment)) found.push(`${file}: ${fragment}`);
+        }
+      }
+    }
+    for (const page of NO_REPLACEMENT) {
+      const row = pageText(page.file)
+        .split("\n")
+        .find((line) => line.startsWith("|") && line.includes("`layerInlineTransform`"));
+      for (const words of page.says) {
+        if (!row?.includes(words)) found.push(`${page.file}: layerInlineTransform lacks ${words}`);
+      }
+    }
+    expect(found).toEqual([]);
   });
 });
