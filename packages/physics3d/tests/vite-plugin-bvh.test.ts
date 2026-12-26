@@ -902,7 +902,7 @@ export const anchor = useMeshCollider("./x.glb", { mesh: "T", friction: 2, senso
   expect(flat).not.toContain("mesh:");
 });
 
-it("a named layer in the options is inlined next to the baked url in dev", async () => {
+it("a named layer in the options stays as written next to the baked url in dev", async () => {
   fixedLoader();
   const source = `import { defineLayers, useMeshCollider } from "@gwenjs/physics3d";
 const Layers = defineLayers({ ground: 1, player: 2 });
@@ -917,9 +917,9 @@ export const anchor = useMeshCollider("./x.glb", { friction: 2, layer: Layers.gr
         .transformRequest("/src/game.ts")
         .then((result) => (result?.code ?? "").replace(/\s+/g, " "));
       await expect(code).resolves.toContain(
-        `__bvhUrl: ${devUrl(assetName(BAKED))}, friction: 2, layer: 1`,
+        `__bvhUrl: ${devUrl(assetName(BAKED))}, friction: 2, layer: Layers.ground`,
       );
-      await expect(code).resolves.not.toContain("Layers.");
+      await expect(code).resolves.toContain("const Layers = defineLayers(");
     },
     { moduleUnits: true },
   );

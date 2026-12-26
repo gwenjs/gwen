@@ -253,6 +253,24 @@ it("bvhPrebake registers physics3d:bvh-prebake once, and off registers none", ()
   }
 });
 
+it("the prebake unit alone bakes mesh calls behind a barrel export star", async () => {
+  const glb = new Uint8Array([1, 2, 3, 4]);
+  const root = project({
+    "barrel.ts": `export * from "${SPECIFIER}";\n`,
+    "input.ts": `import { preloadMeshCollider, useMeshCollider } from "./barrel";
+export const mesh = useMeshCollider("./x.glb");
+export const url = preloadMeshCollider("./x.glb");
+`,
+    "x.glb": glb,
+  });
+  installBaker();
+  const alone = moduleUnits({ vite: { bvhPrebake: true } }).filter((unit) => unit.name === UNIT);
+  const built = await buildInputs(root, ["input.ts"], alone);
+  const code = built.codes.get("input.ts") ?? "";
+  expect(code).toContain("useMeshCollider({ __bvhUrl: import.meta.env.BASE_URL + ");
+  expect(code).toContain("preloadMeshCollider(import.meta.env.BASE_URL + ");
+});
+
 it("every fixture output and asset name equals output.ts", async () => {
   const cases = readCases().filter((item) => item.output !== undefined);
   expect(cases).toHaveLength(27);

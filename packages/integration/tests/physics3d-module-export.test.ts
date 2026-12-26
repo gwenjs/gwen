@@ -86,6 +86,13 @@ describe("@gwenjs/physics3d module export", () => {
     const calls: string[] = [];
     const loaded = await import("@gwenjs/physics3d/module");
     await loaded.default.setup({}, recordingKit(calls));
-    expect(calls).toEqual(["addPlugin", "addAutoImports", "addVitePlugin", "addSourceTransform"]);
+    expect(calls).toEqual(["addPlugin", "addAutoImports", "addVitePlugin"]);
+  });
+
+  it("the module setup with no option registers no build unit", async () => {
+    const calls: string[] = [];
+    const loaded = await import("@gwenjs/physics3d/module");
+    await loaded.default.setup({}, recordingKit(calls));
+    expect(calls).toEqual(["addPlugin", "addAutoImports", "addVitePlugin"]);
   });
 });
