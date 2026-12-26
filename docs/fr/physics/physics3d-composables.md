@@ -380,7 +380,7 @@ const GroundSensor = defineActor(PlayerPrefab, () => {
 })
 ```
 
-Le handle expose `hit`, `entity`, `distance`, `normal` et `point` (`useShapeCast` ajoute `witnessA` et `witnessB` ; `useOverlap` expose `count` et `entities`). Un tir manqué, une entité touchée détruite, `dispose()` et l'arrêt du moteur le remettent à zéro : `hit` vaut `false` et `count` vaut `0`. Les vecteurs et le tableau `entities` sont réutilisés à chaque pas : copiez ce que vous gardez. Un slot créé dans un acteur, un système ou un plugin est libéré à la fin de cette portée. Dans `engine.run()`, appelez `dispose()`.
+Le handle expose `hit`, `entity`, `distance`, `normal` et `point` (`useShapeCast` ajoute `witnessA` et `witnessB` ; `useOverlap` expose `count` et `entities`). Un tir manqué, une entité touchée détruite, `dispose()` et l'arrêt du moteur le remettent à zéro : `hit` vaut `false` et `count` vaut `0`. Les vecteurs et le tableau `entities` sont réutilisés à chaque pas : copiez ce que vous gardez. Un slot créé dans un acteur, un système ou un plugin est libéré à la fin de cette portée. Dans `engine.run()`, appelez `dispose()`. Une requête refusée, ou un callback qui lève, compte comme un tir manqué pour ce pas, et son erreur est signalée sur `engine.errors`.
 
 ### Filtres de requête
 
