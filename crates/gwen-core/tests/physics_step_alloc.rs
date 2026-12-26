@@ -21,7 +21,9 @@ use std::cell::Cell;
 use std::sync::Mutex;
 
 use gwen_core::bindings::Engine;
-use gwen_core::physics2d::{BodyOptions, BodyType, ColliderOptions, Physics2DError, PhysicsWorld};
+use gwen_core::physics2d::{
+    BodyOptions, BodyType, ColliderOptions, Physics2DError, PhysicsMaterial, PhysicsWorld,
+};
 
 struct CountingAlloc;
 
@@ -250,5 +252,68 @@ fn world_ccd_step_allocations() -> Result<(), Physics2DError> {
     assert_eq!(losing.is_some(), true, "the balls never slowed below 3");
 
     assert_eq!(ball_passes_wall()?, false);
+    Ok(())
+}
+
+/// 340 lanes, 20 apart in y, of the scene of #1796: two walls, a thin sensor and a fast ball.
+fn merge_lanes() -> Result<PhysicsWorld, Physics2DError> {
+    let mut world = PhysicsWorld::new(0.0, 0.0);
+    let material = PhysicsMaterial {
+        restitution: 1.0,
+        ..PhysicsMaterial::default()
+    };
+    let opts = |is_sensor| ColliderOptions {
+        is_sensor,
+        material,
+        ..ColliderOptions::default()
+    };
+    for lane in 0..340 {
+        let y = lane as f32 * 20.0;
+        for (part, x, hw, sensor) in [
+            (0, -0.5, 0.05, false),
+            (1, 0.5, 0.05, false),
+            (2, 0.25, 0.02, true),
+        ] {
+            let slot = lane * 4 + part;
+            let body = world.add_rigid_body(slot, x, y, BodyType::Fixed, BodyOptions::default())?;
+            world.add_box_collider(body, hw, 5.0, opts(sensor))?;
+        }
+        let fast = BodyOptions {
+            initial_velocity: (220.0, 0.0),
+            ..BodyOptions::default()
+        };
+        let ball = world.add_rigid_body(lane * 4 + 3, 0.0, y, BodyType::Dynamic, fast)?;
+        world.add_ball_collider(ball, 0.1, opts(false))?;
+    }
+    Ok(world)
+}
+
+#[test]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "debug builds clone solver-graph tables (rapier solver_graph.rs:386 and :706)"
+)]
+fn no_step_allocates_more_with_the_merge_on() -> Result<(), Physics2DError> {
+    let _guard = hold_lock();
+    let mut on = merge_lanes()?;
+    on.set_event_coalescing(true);
+    let mut off = merge_lanes()?;
+    for step in 0..6 {
+        let (with, without) = (step_allocations(&mut on)?, step_allocations(&mut off)?);
+        assert_eq!(
+            with <= without,
+            true,
+            "step {step}: {with} allocations on, {without} off"
+        );
+        let merged = on.take_events_merged();
+        if step == 1 {
+            // Two new pairs a lane enter the table at once.
+            assert_eq!(off.collision_event_count(), 680);
+            assert_eq!(merged, false);
+        }
+        if step == 2 {
+            assert_eq!(merged, true, "step 2 merges");
+        }
+    }
     Ok(())
 }

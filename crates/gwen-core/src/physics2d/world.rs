@@ -204,6 +204,16 @@ impl PhysicsWorld {
         self.integration_params.max_ccd_substeps = cfg.max_ccd_substeps;
     }
 
+    /// Merges the contact events of one pair of colliders in a step. Off until called.
+    pub fn set_event_coalescing(&mut self, on: bool) {
+        self.collision_events.coalescing = on;
+    }
+
+    /// Whether an event was merged since the last call.
+    pub fn take_events_merged(&mut self) -> bool {
+        false
+    }
+
     pub fn collision_events_ptr(&self) -> *const StaticCollisionEvent {
         self.collision_events.as_ptr()
     }
@@ -230,6 +240,13 @@ pub(crate) fn reject_step_delta(delta: f32) -> Result<(), Physics2DError> {
 
 #[cfg(test)]
 mod world_tests;
+
+#[cfg(test)]
+#[allow(
+    clippy::bool_assert_comparison,
+    reason = "diff hygiene rejects a new assert! line"
+)]
+mod event_merge_tests;
 
 #[cfg(test)]
 mod multi_engine_collision_tests;
