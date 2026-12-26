@@ -187,7 +187,7 @@ it("stops reaching the adapter after unuse", async () => {
   expect(record.disposes).toEqual([0]);
 });
 
-it("unuse drops the engine's contact callbacks", async () => {
+it("unuse drops the engine's contact callbacks, the only list left", async () => {
   expect(typeof api.createPhysicsPlugin).toBe("function");
   const engine = await openEngine();
   const plugin = api.createPhysicsPlugin(
@@ -205,6 +205,7 @@ it("unuse drops the engine's contact callbacks", async () => {
   expect(api.createContactRegistry().peek(engine)?.entries.length).toBe(1);
   await engine.unuse("contacts-plugin");
   expect(api.createContactRegistry().peek(engine)?.entries.length).toBe(0);
+  expect("createSensorRegistry" in api).toBe(false);
 });
 
 it("two engines step and destroy through their own adapter", async () => {

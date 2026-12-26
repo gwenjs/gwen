@@ -24,7 +24,7 @@ function contactPair(entity: bigint): {
   return { entityA: entity, entityB: entity, started: true };
 }
 
-describe("contact registry", () => {
+describe("contact and sensor registries", () => {
   it("two engines are isolated", async () => {
     expect(typeof api.createContactRegistry).toBe("function");
     expect(typeof api.onContact).toBe("function");
