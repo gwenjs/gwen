@@ -54,7 +54,7 @@ describe("readCameraPose", () => {
         expect(
           drawn.map(({ pose }) => pose && round(pose)),
           `${name} at ${hz} Hz`,
-        ).toEqual(drawn.map(({ view }) => round([view.x, view.y, view.z, 0, 0, view.roll])));
+        ).toEqual(drawn.map(({ view }) => round([view.x, view.y, view.z, 0, 0, view.roll, 1])));
       }
     }
   });
@@ -64,18 +64,18 @@ describe("readCameraPose", () => {
     const rig = await makeRig((step) => ({ x: 10 * step }));
     await rig.run(2, 60);
     await rig.run(1, 120);
-    expect(poseOf(rig.engine, cameraOf(rig))).toEqual([10, 0, 0, 0, 0, 0]);
+    expect(poseOf(rig.engine, cameraOf(rig))).toEqual([10, 0, 0, 0, 0, 0, 1]);
     const fraction = stateOf({ x: 10.7, y: 3.2, pixelPerfect: true });
-    expect(poseOf(rig.engine, fraction)).toEqual([11, 3, 0, 0, 0, 0]);
+    expect(poseOf(rig.engine, fraction)).toEqual([11, 3, 0, 0, 0, 0, 1]);
 
     // No fixed step.
     const variable = await makeRig((step) => ({ x: 10 * step }), { physicsHz: 0 });
     await variable.run(3, 60);
-    expect(variable.frames.at(-1)?.poses.main).toEqual([20, 0, 0, 0, 0, 0]);
+    expect(variable.frames.at(-1)?.poses.main).toEqual([20, 0, 0, 0, 0, 0, 1]);
 
     // No camera store.
     const bare = await bareEngine();
-    expect(poseOf(bare, stateOf({ x: 7, roll: 1 }))).toEqual([7, 0, 0, 0, 0, 1]);
+    expect(poseOf(bare, stateOf({ x: 7, roll: 1 }))).toEqual([7, 0, 0, 0, 0, 1, 1]);
   });
 
   it("the tuple is reused per engine", async () => {
@@ -85,7 +85,7 @@ describe("readCameraPose", () => {
     for (const rig of [first, second]) await rig.run(2, 60);
 
     const tuple = tupleOf(first.engine, cameraOf(first));
-    expect(tuple).toEqual([10, 0, 0, 0, 0, 0]);
+    expect(tuple).toEqual([10, 0, 0, 0, 0, 0, 1]);
     expect(tupleOf(first.engine, cameraOf(first))).toBe(tuple);
     const other = tupleOf(second.engine, cameraOf(second));
     expect(other).not.toBe(tuple);

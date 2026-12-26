@@ -45,9 +45,10 @@
  * ```typescript
  * const KartActor = defineActor(KartPrefab, () => {
  *   const t = useTransform()
+ *   const id = useEntityId()
+ *   html.follow(id)  // the element is placed on every display frame, under a moving camera too
  *   onUpdate((dt) => {
  *     t.translate(velocity.x * dt, velocity.y * dt)
- *     html.syncWorldPosition(t.world.x, t.world.y)  // one frame behind translate
  *   })
  * })
  * ```

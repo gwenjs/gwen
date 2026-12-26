@@ -57,7 +57,7 @@ describe("camera cut", () => {
     const warn = vi.spyOn(console, "warn");
     const rig = await makeRig((step) => ({ x: 1000 * step }));
     await rig.run(3, 60);
-    expect(poseOf(rig.engine, stateOf({ x: 5 }, "ghost"))).toEqual([5, 0, 0, 0, 0, 0]);
+    expect(poseOf(rig.engine, stateOf({ x: 5 }, "ghost"))).toEqual([5, 0, 0, 0, 0, 0, 1]);
     expect(warn.mock.calls.filter((call) => String(call).includes("ghost"))).toEqual([]);
   });
 

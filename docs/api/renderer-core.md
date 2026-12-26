@@ -188,11 +188,17 @@ as a column-major view matrix. Projection aspect comes from viewport pixels.
 `@gwenjs/math` `Mat4` is not used on this seam.
 
 The view matrix holds the blend of the last two fixed steps of the camera at `frame.alpha`.
+The zoom of an orthographic camera is blended too, and the projection matrix holds it. It blends
+as the size of the view does, `z0 / (1 + (z0 / z1 - 1) * alpha)` from zoom `z0` to zoom `z1`, so a
+world point held at one place on screen stays there. The same zoom on both steps gives that zoom,
+and a zoom of 0 or less on either step is not blended.
 A step is a cut, drawn at the state itself, for a new camera, after a `camera:switch`, and for
 an orthographic camera that moves more than a quarter of the view in one step (on x against
-the width, on y against the height, in CSS pixels divided by `zoom`). Exactly a quarter blends,
-and a view of size 0 never cuts. A camera may set `pixelPerfect` on its `CameraState`.
+the width, on y against the height, in CSS pixels divided by the `zoom` of the new step).
+A cut takes the new zoom at once. Exactly a quarter blends, and a view of size 0 never cuts.
+A camera may set `pixelPerfect` on its `CameraState`.
 With `pixelPerfect: true`, the drawn x and y are whole numbers.
+The zoom is never rounded, so while it blends a held point may be off by up to half a world unit.
 
 XR eyes are not copied. `writeCameraViews` stays non-XR. Eye matrices live in `getCameraStores(engine).matrices`.
 
@@ -203,7 +209,7 @@ import { readCameraPose as real } from '@gwenjs/renderer-core'
 import type { CameraPose as Real, CameraState } from '@gwenjs/renderer-core'
 import type { GwenPluginEngine } from '@gwenjs/schema'
 
-type CameraPose = readonly [number, number, number, number, number, number] // x y z, then euler x y z
+type CameraPose = readonly [number, number, number, number, number, number, number] // x y z, euler x y z, zoom
 
 declare function readCameraPose(
   engine: Pick<GwenPluginEngine, 'tryInject' | 'frame'>,
@@ -219,6 +225,7 @@ The pose `camera` is drawn with in this render, for a renderer that needs the po
 matrices. It returns a `CameraPose`: the one the view matrix of `writeCameraViews` holds, blend,
 cut and whole pixels included, looked up by `camera.viewportId`. Outside a render, with no fixed
 step or with no camera store, it is the state itself. It never throws.
+Its 7th value is the drawn zoom, 1 for a perspective camera.
 The next call reuses the tuple. Copy what you keep.
 
 ### `HTMLHandle`

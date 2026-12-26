@@ -353,12 +353,20 @@ Les yeux XR ne sont pas copiés. `writeCameraViews` reste hors XR. Les matrices 
 vivent dans `getCameraStores(engine).matrices`.
 
 La matrice de vue contient l'interpolation des deux derniers pas fixes de la caméra à
-`frame.alpha`. Un pas est une coupure, dessinée à l'état lui-même, pour une nouvelle caméra,
+`frame.alpha`. Le zoom d'une caméra orthographique est lui aussi interpolé, et la matrice de
+projection le contient. Il s'interpole comme la taille de la vue,
+`z0 / (1 + (z0 / z1 - 1) * alpha)` du zoom `z0` au zoom `z1` : un point du monde tenu à la même
+place à l'écran y reste. Le même zoom aux deux pas donne ce zoom, et un zoom de 0 ou moins à
+l'un des deux pas n'est pas interpolé.
+Un pas est une coupure, dessinée à l'état lui-même, pour une nouvelle caméra,
 après un `camera:switch`, et pour une caméra orthographique qui avance de
 plus d'un quart de la vue en un pas (en x par rapport à la largeur, en y par rapport à la
-hauteur, en pixels CSS divisés par `zoom`). Un quart exact est interpolé, et une vue de taille
-0 ne coupe jamais. Une caméra peut poser `pixelPerfect` sur son `CameraState`.
+hauteur, en pixels CSS divisés par le `zoom` du nouveau pas).
+Une coupure prend le nouveau zoom tout de suite. Un quart exact est interpolé, et une vue de taille
+0 ne coupe jamais.
+Une caméra peut poser `pixelPerfect` sur son `CameraState`.
 Avec `pixelPerfect: true`, les x et y dessinés sont des nombres entiers.
+Le zoom n'est jamais arrondi : pendant qu'il s'interpole, un point tenu peut s'écarter d'une demi-unité monde au plus.
 
 ### `readCameraPose()`
 
@@ -367,7 +375,7 @@ import { readCameraPose as real } from '@gwenjs/renderer-core'
 import type { CameraPose as Real, CameraState } from '@gwenjs/renderer-core'
 import type { GwenPluginEngine } from '@gwenjs/schema'
 
-type CameraPose = readonly [number, number, number, number, number, number] // x y z, puis euler x y z
+type CameraPose = readonly [number, number, number, number, number, number, number] // x y z, euler x y z, puis le zoom
 
 declare function readCameraPose(
   engine: Pick<GwenPluginEngine, 'tryInject' | 'frame'>,
@@ -384,6 +392,7 @@ non les matrices. Elle renvoie une `CameraPose` : celle que contient la matrice 
 `writeCameraViews`, interpolation, coupure et pixels entiers compris, cherchée par
 `camera.viewportId`. Hors d'un rendu, sans pas fixe ou sans magasin de caméras, c'est l'état
 lui-même. Elle ne lève jamais.
+Sa 7e valeur est le zoom dessiné, 1 pour une caméra perspective.
 L'appel suivant réutilise le tuple. Copiez ce que vous gardez.
 
 ### ManagedRendererService

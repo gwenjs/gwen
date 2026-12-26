@@ -154,7 +154,9 @@ cam.shake(0.4)
 
 A camera is drawn between its last two fixed steps, so at most one step late. With `physicsHz: 0` there is no fixed step and no delay.
 
-A jump is not blended. An orthographic camera that moves more than a quarter of the view in one step, on x or on y, is drawn at its new place at once. The view is the CSS pixels of the viewport divided by the zoom. So is a new camera, or a switch to another camera of the viewport. A perspective camera blends a move of any size.
+The zoom of an orthographic camera is drawn between these two steps too, by the size of the view: a world point that the game holds at one place on screen during a zoom stays there. With `pixelPerfect: true` on the `CameraState`, x and y stay whole numbers while the zoom blends, so a held point may be off by up to half a world unit.
+
+A jump is not blended. An orthographic camera that moves more than a quarter of the view in one step, on x or on y, is drawn at its new place at once. The view is the CSS pixels of the viewport divided by the zoom of the new step. So is a new camera, or a switch to another camera of the viewport. A cut takes the new zoom at once. A perspective camera blends a move of any size.
 
 ## Screen Shake
 

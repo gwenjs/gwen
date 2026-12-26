@@ -65,7 +65,8 @@ function writeOne(
   slot.pixelRect.width = cssW * dpr;
   slot.pixelRect.height = cssH * dpr;
 
-  writeViewMatrix(history.read(viewport.id, frame, camera, cssW, cssH), slot.viewMatrix);
+  const pose = history.read(viewport.id, frame, camera, cssW, cssH);
+  writeViewMatrix(pose, slot.viewMatrix);
 
   slot.projectionMatrix.fill(0, 0, 16);
   const projection = camera.projection;
@@ -80,7 +81,7 @@ function writeOne(
     );
     return;
   }
-  writeOrtho(cssW, cssH, projection.zoom, projection.near, projection.far, slot.projectionMatrix);
+  writeOrtho(cssW, cssH, pose[6], projection.near, projection.far, slot.projectionMatrix);
 }
 
 /** Column-major world→view. Euler order is YXZ, matching `quatFromEuler`. */
