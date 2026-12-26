@@ -3,7 +3,6 @@ import { afterAll, expect, test } from "vitest";
 import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { measureAllocations } from "@gwenjs/core/testing";
 import { entityIndex } from "@gwenjs/schema";
-
 import * as physics3d from "../../src/index";
 import { disposeWorlds, openWorld } from "../../tests/support/build-world";
 
@@ -15,7 +14,6 @@ const FRAMES = 2;
 const REPEATS = 15;
 const WARMUP = 30;
 const MAX_BYTES_PER_CONTACT = 1;
-
 afterAll(disposeWorlds);
 
 test("3d any contact cost", async () => {
@@ -55,7 +53,6 @@ test("3d any contact cost", async () => {
     world.engine.run(() => Mover._plugin.spawn());
   }
   const homes = movers.map((_slot, pair) => at(pair));
-
   let frames = 0;
   let events = 0;
   /** One frame, then one step: every mover moves, and the first `touching` ones meet and part. */

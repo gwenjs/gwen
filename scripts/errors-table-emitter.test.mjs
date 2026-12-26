@@ -77,8 +77,12 @@ function copyRepo(root) {
     for (const rel of own) if (existsSync(path.join(repo, rel))) copy(root, rel);
     const table = path.join(repo, own[0]);
     if (!existsSync(table)) continue;
-    const emitted = JSON.parse(readFileSync(table, "utf8")).emitTo ?? {};
+    const { emitTo: emitted = {}, shake = [] } = JSON.parse(readFileSync(table, "utf8"));
     for (const rel of Object.values(emitted)) copy(root, rel);
+    for (const group of shake.filter((name) => !emitted[name])) {
+      const file = group.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+      copy(root, `packages/${pkg}/src/${file}.generated.ts`);
+    }
   }
   for (const rel of PAGES) copy(root, rel);
   for (const crate of readdirSync(path.join(repo, "crates"))) {
