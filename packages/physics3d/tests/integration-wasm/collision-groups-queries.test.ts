@@ -37,7 +37,8 @@ const AREA = { type: "sphere", radius: 10 } as const;
 const HALF = { halfX: 0.5, halfY: 0.5, halfZ: 0.5 } as const;
 const at = (x: number) => ({ x, y: 0, z: 0 });
 const CENTRE = at(5);
-const AT = [0, 5, 10];
+/** Where the boxes are: 7.5 is the place of the box with no filter, in the one test that has it. */
+const AT = [0, 5, 7.5, 10];
 /** The two ends of the casts: each one hits the nearest box it sees. */
 const ENDS = [
   { origin: at(-5), direction: at(1) },
@@ -47,6 +48,11 @@ const SECOND = __GWEN_DEV__ ? "PHYSICS:SECOND_COLLISION_TABLE" : "no throw";
 
 type Groups3d = OverlapOpts["groups"];
 type Projection = Parameters<Physics3DAPI["projectPoint"]>[1];
+/** Filter fields no query takes, on a bit nothing uses. */
+const STRAY = { layer: NOWHERE, mask: NOWHERE };
+type Stray = typeof STRAY;
+/** `options` plus `stray`, in a variable: no excess property check refuses it. */
+const passed = <T>(options: T, stray: Stray | undefined) => ({ ...options, ...stray });
 
 afterEach(disposeWorlds);
 
@@ -82,7 +88,11 @@ async function openWorld() {
 
 type World = Awaited<ReturnType<typeof openEmpty>>;
 /** Registers what the query needs before a step, and returns what reads its answer after it. */
-type Query = (world: World, groups: Groups3d) => () => readonly (EntityId | undefined)[];
+type Query = (
+  world: World,
+  groups: Groups3d,
+  stray?: Stray,
+) => () => readonly (EntityId | undefined)[];
 
 /** `projectPoint` from the place of each box. */
 function project(world: World, opts: Projection): (EntityId | undefined)[] {
@@ -91,41 +101,46 @@ function project(world: World, opts: Projection): (EntityId | undefined)[] {
 
 const EVERY: Record<string, Query> = {
   castRay:
-    ({ physics }, groups) =>
-    () =>
-      ENDS.map((end) => physics.castRay(end.origin, end.direction, 30, { groups })?.entity),
-  castShape:
-    ({ physics }, groups) =>
+    ({ physics }, groups, stray) =>
     () =>
       ENDS.map(
-        (end) =>
-          physics.castShape(end.origin, IDENTITY, end.direction, PROBE, 30, { groups })?.entity,
+        (end) => physics.castRay(end.origin, end.direction, 30, passed({ groups }, stray))?.entity,
       ),
-  overlapShape:
-    ({ physics }, groups) =>
+  castShape:
+    ({ physics }, groups, stray) =>
     () =>
-      physics.overlapShape(CENTRE, IDENTITY, AREA, { groups }),
-  useRaycast: ({ engine }, groups) => {
+      ENDS.map((end) => {
+        const opts = passed({ groups }, stray);
+        return physics.castShape(end.origin, IDENTITY, end.direction, PROBE, 30, opts)?.entity;
+      }),
+  overlapShape:
+    ({ physics }, groups, stray) =>
+    () =>
+      physics.overlapShape(CENTRE, IDENTITY, AREA, passed({ groups }, stray)),
+  useRaycast: ({ engine }, groups, stray) => {
     const rays = engine.run(() =>
       ENDS.map(({ origin, direction }) =>
-        useRaycast({ origin: () => origin, direction, maxDist: 30, groups }),
+        useRaycast(passed({ origin: () => origin, direction, maxDist: 30, groups }, stray)),
       ),
     );
     return () => rays.map((ray) => (ray.hit ? ray.entity : undefined));
   },
-  useShapeCast: ({ engine }, groups) => {
+  useShapeCast: ({ engine }, groups, stray) => {
     const casts = engine.run(() =>
-      ENDS.map(({ origin, direction }) =>
-        useShapeCast({ shape: PROBE, origin: () => origin, direction, maxDist: 30, groups }),
-      ),
+      ENDS.map(({ origin, direction }) => {
+        const opts = { shape: PROBE, origin: () => origin, direction, maxDist: 30, groups };
+        return useShapeCast(passed(opts, stray));
+      }),
     );
     return () => casts.map((cast) => (cast.hit ? cast.entity : undefined));
   },
-  useOverlap: ({ engine }, groups) => {
-    const zone = engine.run(() => useOverlap({ shape: AREA, origin: () => CENTRE, groups }));
+  useOverlap: ({ engine }, groups, stray) => {
+    const zone = engine.run(() =>
+      useOverlap(passed({ shape: AREA, origin: () => CENTRE, groups }, stray)),
+    );
     return () => zone.entities;
   },
-  projectPoint: (world, groups) => () => project(world, { groups }),
+  projectPoint: (world, groups, stray) => () => project(world, passed({ groups }, stray)),
 };
 
 /** The code of what `run` throws, or its name. */
@@ -150,10 +165,10 @@ function answer(world: World, run: () => readonly (EntityId | undefined)[]): str
 }
 
 /** What each query sees with `groups`, after one step. */
-async function look(world: World, groups: Groups3d) {
+async function look(world: World, groups: Groups3d, stray?: Stray) {
   const reads = Object.entries(EVERY).map(([name, query]) => {
     let read: ReturnType<Query> = () => [];
-    const code = codeOf(() => (read = query(world, groups)));
+    const code = codeOf(() => (read = query(world, groups, stray)));
     return { name, code, read };
   });
   await world.handle.advance(1, STEP);
@@ -186,6 +201,29 @@ describe("3D collision groups in queries", () => {
     const found: unknown[] = [];
     for (const [groups] of cases) found.push(await look(world, groups));
     expect(found).toEqual(cases.map(([, seen]) => each(seen)));
+  });
+
+  it("3d a query filters with groups only", async () => {
+    const world = await openWorld();
+    world.box("open", 7.5, {});
+    await world.handle.advance(1, STEP);
+    const all = ["enemy", "ground", "open", "wall"];
+    const casts = ["castRay", "castShape", "useRaycast", "useShapeCast"];
+    /** `groups`, what a query sees with it, and the nearest of those from each end. */
+    const cases: [Groups3d, string[], string[]][] = [
+      [undefined, all, ["enemy", "wall"]],
+      [Groups.enemy, ["enemy", "open"], ["enemy", "open"]],
+      [Groups.ground, ["ground", "open"], ["ground", "open"]],
+      [[], all, ["enemy", "wall"]],
+    ];
+    const found: unknown[] = [];
+    for (const [groups] of cases) found.push(await look(world, groups, STRAY));
+    expect(found).toEqual(
+      cases.map(([, seen, nearest]) => ({
+        ...each(seen),
+        ...Object.fromEntries(casts.map((name) => [name, nearest])),
+      })),
+    );
   });
 
   it("3d groups over mask", async () => {

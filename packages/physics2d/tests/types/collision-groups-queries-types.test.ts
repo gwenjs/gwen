@@ -61,4 +61,17 @@ describe("2D query group types, compiled against the physics2d sources", () => {
     const { reported, expected } = compileSnippets(packageDir, "__query-group-", snippets);
     expect(reported).toEqual(expected);
   }, 60_000);
+
+  it("2d query layer and mask types", () => {
+    const { reported, expected } = compileSnippets(packageDir, "__query-layer-mask-", {
+      layerAndMask: [
+        ...head,
+        ...[...swept, ...points].flatMap((call): [string, number][] => [
+          [call("layer: 1"), 2353],
+          [call('mask: "wall"'), 2353],
+        ]),
+      ],
+    });
+    expect(reported).toEqual(expected);
+  }, 60_000);
 });
