@@ -85,17 +85,6 @@ describe("normalizePhysics3DConfig", () => {
     expect(cfg.coalesceEvents).toBe(false);
   });
 
-  it("defaults layers to an empty record", () => {
-    const cfg = normalizePhysics3DConfig();
-    expect(cfg.layers).toEqual({});
-    expect(DEFAULT_PHYSICS3D_CONFIG.layers).toEqual({});
-  });
-
-  it("stores provided layer names", () => {
-    const cfg = normalizePhysics3DConfig({ layers: { default: 0, player: 1, enemy: 2 } });
-    expect(cfg.layers).toEqual({ default: 0, player: 1, enemy: 2 });
-  });
-
   it("rejects a cap that is not finite or not positive", () => {
     for (const value of [0, -5, Number.NaN, Number.POSITIVE_INFINITY]) {
       let caught: unknown;
@@ -153,8 +142,7 @@ describe("layer record", () => {
       'Layer "fraction" bit 1.5 is outside 0..31.',
     );
 
-    const cfg = normalizePhysics3DConfig({ layers: { ground: 3 } });
-    const registry = buildLayerRegistry(cfg.layers);
+    const registry = buildLayerRegistry({ ground: 3 });
     expect(resolveLayerBits(["ground"], registry)).toBe(8);
     requireGwenError(
       caughtError(() => {
@@ -284,9 +272,7 @@ describe("layer own keys", () => {
     const error = caughtError(() => resolveLayerBits(["missing"], reg));
     requireGwenError(error, Physics3DErrorCodes.UNKNOWN_LAYER, "missing");
     if (!(error instanceof GwenError)) throw new Error("expected GwenError");
-    expect(error.hint).toBe(
-      __GWEN_DEV__ ? "Add it to Physics3DConfig.layers or fix the typo." : undefined,
-    );
+    expect(error.hint).toBe(__GWEN_DEV__ ? "Use a group of `defineCollisions`." : undefined);
     const parsed: unknown = JSON.parse('{"__proto__": 1}');
     if (!isBitRecord(parsed)) throw new Error("expected a layer record");
     const before = Object.getOwnPropertyDescriptor(Object.prototype, "__proto__")?.get;

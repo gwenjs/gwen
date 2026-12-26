@@ -71,7 +71,7 @@ void plugin;
 
 `Physics2DPlugin` est la valeur que `createPhysicsPlugin` construit pour `@gwenjs/physics2d` et la clé de service `physics2d`. Les options sont `Physics2DConfig`. Voir [Plugin](./physics-core#plugin).
 
-`options.layers` associe chaque nom à un indice de bit dans `[0, 31]`, au plus 32 noms. Un bit hors de cet intervalle, ou plus de 32 couches, fait rejeter `CORE:PLUGIN_OPTIONS_INVALID` par `engine.use(Physics2DPlugin(...))`. Le chemin est `layers.<name>` pour un bit et `layers` pour le nombre. L'appel `Physics2DPlugin(...)` ne lève pas pour les couches.
+L'option `layers` a été retirée. Toute valeur autre que `undefined` fait échouer le build, et `engine.use(Physics2DPlugin(...))` rejette `CORE:PLUGIN_OPTIONS_INVALID` au chemin `layers`. Déclarez les groupes avec `defineCollisions` et donnez son `group` à chaque collider. Voir [Groupes de collision](./physics-core#collision-groups).
 
 **Exemple :**
 ```ts check
@@ -562,8 +562,6 @@ export const PlayerActor = defineActor(definePrefab([]), () => {
 `CollisionContact` vient de `@gwenjs/physics-core`. Champs : `entityA`, `entityB`, `aColliderId` et `bColliderId` optionnels, et `started`.
 
 ## Couches
-
-`Physics2DPlugin({ layers })` prend des indices de bit. Un bit hors de `[0, 31]`, ou plus de 32 couches, fait rejeter `CORE:PLUGIN_OPTIONS_INVALID` par `engine.use(Physics2DPlugin(...))` (chemins `layers.<name>` et `layers`). L'appel de la fabrique ne lève pas pour les couches.
 
 ### defineLayers(definition)
 

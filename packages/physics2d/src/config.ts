@@ -20,32 +20,8 @@ export const PHYSICS2D_DEFAULTS = Object.freeze({
   debug: false,
 } as const);
 
-type InvalidLayerBit = {
-  name: string;
-  bit: unknown;
-};
-
-function invalidLayerBits(config: Readonly<Physics2DConfig>): InvalidLayerBit[] {
-  const layers = config.layers;
-  if (layers === undefined || layers === null) return [];
-  const found: InvalidLayerBit[] = [];
-  for (const [name, bit] of Object.entries(layers)) {
-    if (typeof bit === "number" && bit >= 0 && bit < MAX_LAYERS && Number.isInteger(bit)) {
-      continue;
-    }
-    found.push({ name, bit });
-  }
-  return found;
-}
-
 function issue(path: string, expected: string, value: unknown): GwenConfigIssue {
   return { path, expected, received: formatReceived(value), owner: "@gwenjs/physics2d" };
-}
-
-function layerBitIssues(config: Readonly<Physics2DConfig>): GwenConfigIssue[] {
-  return invalidLayerBits(config).map((layer) =>
-    issue(`layers.${layer.name}`, `an integer in [0, ${MAX_LAYERS - 1}]`, layer.bit),
-  );
 }
 
 function componentIssue(
@@ -72,8 +48,7 @@ function assertPositiveFinite(path: string, value: unknown, hint: string | undef
 }
 
 /**
- * Layer rules. A bad bit uses path `layers.<name>`.
- * More than {@link MAX_LAYERS} layers uses path `layers`.
+ * A `layers` other than `undefined` uses path `layers`, in every build.
  * A non-finite `gravity.x` or `gravity.y` uses that path.
  * A `pixelsPerMeter` that is not a finite number above 0 uses path `pixelsPerMeter`.
  * A `suspectWarnings` that is not a boolean uses path `suspectWarnings`. Development builds only:
@@ -91,10 +66,8 @@ export function checkPhysics2DConfig(config: Readonly<Physics2DConfig>): GwenCon
       issues.push(issue("suspectWarnings", "a boolean", warnings));
     }
   }
-  issues.push(...layerBitIssues(config));
-  const layers = config.layers;
-  if (layers !== undefined && layers !== null && Object.keys(layers).length > MAX_LAYERS) {
-    issues.push(issue("layers", `at most ${MAX_LAYERS} layers`, Object.keys(layers).length));
+  if ("layers" in config && config.layers !== undefined) {
+    issues.push(issue("layers", "no value: use `defineCollisions`", config.layers));
   }
   return issues;
 }
@@ -120,23 +93,15 @@ export type NormalizedPhysics2DConfig = {
    */
   suspectWarnings: boolean;
   ccdEnabled?: boolean;
-  layers: Record<string, number>;
 };
 
 /**
  * Normalizes user-provided configuration.
- * Layer bits are copied as given. {@link checkPhysics2DConfig} reports bad bits and counts.
  * Gravity defaults to `+9.81 * pixelsPerMeter` on y and `maxLinearVelocity` to
  * `400 * pixelsPerMeter`, both in world units.
  * @throws {GwenConfigError} If `pixelsPerMeter` or `maxLinearVelocity` is not finite or not positive.
  */
 export function normalizeConfig(config: Physics2DConfig): NormalizedPhysics2DConfig {
-  const layers: Record<string, number> = {};
-  if (config.layers) {
-    for (const [name, bit] of Object.entries(config.layers)) {
-      layers[name] = bit;
-    }
-  }
   const pixelsPerMeter = config.pixelsPerMeter ?? PHYSICS2D_DEFAULTS.pixelsPerMeter;
   assertPositiveFinite(
     "pixelsPerMeter",
@@ -169,7 +134,6 @@ export function normalizeConfig(config: Physics2DConfig): NormalizedPhysics2DCon
     coalesceEvents: config.coalesceEvents ?? true,
     suspectWarnings: config.suspectWarnings ?? true,
     ...(config.ccdEnabled !== undefined ? { ccdEnabled: config.ccdEnabled } : {}),
-    layers,
   };
 }
 

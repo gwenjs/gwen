@@ -58,7 +58,6 @@ export default defineConfig({
       qualityPreset: 'medium',
       debug: false,
       maxLinearVelocity: 400,
-      layers: { default: 0, player: 1, enemy: 2 },
       vite: {
         bvhPrebake: false,
       },
@@ -77,9 +76,10 @@ export default defineConfig({
 | `debug` | `boolean` | `false` | Active les journaux de débogage physique à l'exécution |
 | `coalesceEvents` | `boolean` | `true` | Fusionne les événements d'une paire de colliders en un pas de physique : le premier, et le dernier quand il est de l'autre sorte. `false` donne chaque traversée |
 | `maxLinearVelocity` | `number` | `400` | Plafond de vitesse linéaire (m/s). Aussi le plafond Rapier après chaque sous-pas. Un corps dynamique plus rapide est ramené à ce plafond et reste actif |
-| `layers` | `Record<string, number>` | `{}` | Nom de calque vers un indice de bit, entiers `0..31`, 32 au plus |
 | `vite` | `object` | — | Options du plugin Vite au moment du build (voir ci-dessous) |
 | `vite.bvhPrebake` | `boolean` | `false` | Pré-compile le BVH pour `useMeshCollider('./x.glb')` et `preloadMeshCollider('./x.glb')` au moment du build |
+
+Le champ `layers` a été retiré. Toute valeur autre que `undefined` est refusée au chemin `layers`, par le build et par `engine.use`. Déclarez les groupes avec `defineCollisions` et donnez son `group` à chaque collider.
 
 ## Comportement Rapier 0.36
 
@@ -402,7 +402,7 @@ export const EnemyActor = defineActor(EnemyPrefab, () => {
 declare function defineLayers(definition: Record<string, number>): Record<string, number>
 ```
 
-Renvoie une copie superficielle du dictionnaire de masques. Si deux valeurs partagent des bits, elle écrit un avertissement dans la console. `defineLayers` travaille avec des masques, tandis que `Physics3DConfig.layers` prend des index de bits 0..31.
+Renvoie une copie superficielle du dictionnaire de masques. Si deux valeurs partagent des bits, elle écrit un avertissement dans la console.
 
 ```ts check
 import { defineLayers, useBoxCollider } from '@gwenjs/physics3d'
@@ -667,7 +667,6 @@ interface Physics3DConfig extends PhysicsConfigBase<'3d'> {
   debug?: boolean
   coalesceEvents?: boolean // fusion par paire de colliders et par pas ; false : chaque traversée
   maxLinearVelocity?: number
-  layers?: Record<string, number>
   vite?: {
     bvhPrebake?: boolean
   }

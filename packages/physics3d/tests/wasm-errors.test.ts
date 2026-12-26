@@ -54,7 +54,7 @@ function codedError(code: string, message: string): Error {
 function makeContext(exports: Partial<Physics3DWasmBridge>): PluginContext {
   const bridge = partialBridge(exports);
   const cfg = normalizePhysics3DConfig({});
-  const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
+  const ctx = createPluginContext(cfg, buildLayerRegistry({}), fakeEngine({}));
   const memory = new WebAssembly.Memory({ initial: 1 });
   const runtime = wasmBridgeService(bridge, { memory });
   ctx.backendMode = "wasm";

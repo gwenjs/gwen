@@ -53,7 +53,7 @@ function makeContext(): PluginContext {
     },
   });
   const cfg = normalizePhysics3DConfig({});
-  const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
+  const ctx = createPluginContext(cfg, buildLayerRegistry({}), fakeEngine({}));
   const memory = new WebAssembly.Memory({ initial: 1 });
   const runtime = wasmBridgeService(bridge, { memory });
   ctx.backendMode = "wasm";

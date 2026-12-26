@@ -119,7 +119,7 @@ function layerError(code: string, what: string): never {
       composable: "Physics2DPlugin",
       ...(code === LAYER_ERROR_CODES.LAYER_UNKNOWN
         ? {
-            hint: __GWEN_DEV__ ? "Add it to Physics2DConfig.layers or fix the typo." : undefined,
+            hint: __GWEN_DEV__ ? "Use a group of `defineCollisions`." : undefined,
           }
         : {}),
     },
@@ -143,7 +143,7 @@ function makeAdapter(
   const sensorTracker = ctx.sensors;
   const slot = tryUseEngine();
   const host = slot === undefined ? engine : asFullEngine(slot);
-  const layerRegistry = new LayerRegistry(cfg.layers, layerError);
+  const layerRegistry = new LayerRegistry({}, layerError);
 
   function maskOf(sel: GroupSelector | undefined, role: string): number {
     return layerRegistry.select(sel, role, 0);

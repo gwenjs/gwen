@@ -6,7 +6,6 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { checkPhysics2DConfig } from "../src/config";
 import { PHYSICS2D_WASM_EXPORTS } from "../src/plugin/wasm-export-names";
 
 // ─── Helpers & mocks ─────────────────────────────────────────────────────────
@@ -1168,73 +1167,6 @@ describe("LayerRegistry — layer resolution", () => {
       undefined,
       0,
     );
-  });
-
-  it("setup throws PHYSICS2D:INVALID_LAYERS for 33 layers and for bit 32", async () => {
-    const tooMany: Record<string, number> = {};
-    for (let i = 0; i < 33; i += 1) tooMany[`l${i}`] = i % 32;
-    const over = Physics2DPlugin({ layers: tooMany });
-    expect(over.validateOptions()[0]?.path).toBe("layers");
-    let overError: unknown;
-    try {
-      await initPlugin(over, mockBridge, makeMockEngine(mockWasmPlugin));
-    } catch (error) {
-      overError = error;
-    } finally {
-      clearActiveEngine();
-    }
-    expect(overError).toMatchObject({ code: "PHYSICS2D:INVALID_LAYERS" });
-    expect(overError instanceof Error ? overError.message : "").toContain(
-      "A layer registry accepts at most 32 layers, received 33.",
-    );
-
-    const badBit = Physics2DPlugin({ layers: { bad: 32 } });
-    expect(badBit.validateOptions()[0]?.path).toBe("layers.bad");
-    let bitError: unknown;
-    try {
-      await initPlugin(badBit, mockBridge, makeMockEngine(mockWasmPlugin));
-    } catch (error) {
-      bitError = error;
-    } finally {
-      clearActiveEngine();
-    }
-    expect(bitError).toMatchObject({ code: "PHYSICS2D:INVALID_LAYERS" });
-    expect(bitError instanceof Error ? bitError.message : "").toContain("outside 0..31");
-  });
-
-  it("invalid layer bits are options issues and the factory does not throw", () => {
-    let over: string | undefined;
-    let overPlugin: ReturnType<typeof Physics2DPlugin> | undefined;
-    try {
-      overPlugin = Physics2DPlugin({ layers: { bad: 32 } });
-      over = overPlugin.validateOptions()[0]?.path;
-    } catch {
-      over = undefined;
-    }
-    expect(over).toBe("layers.bad");
-
-    let under: string | undefined;
-    let underPlugin: ReturnType<typeof Physics2DPlugin> | undefined;
-    try {
-      underPlugin = Physics2DPlugin({ layers: { bad: -1 } });
-      under = underPlugin.validateOptions()[0]?.path;
-    } catch {
-      under = undefined;
-    }
-    expect(under).toBe("layers.bad");
-  });
-
-  it("more than 32 layers are an options issue at path layers and the factory does not throw", () => {
-    const tooMany: Record<string, number> = {};
-    for (let i = 0; i < 33; i++) tooMany[`l${i}`] = i % 32;
-    expect(checkPhysics2DConfig({ layers: tooMany })[0]?.path).toBe("layers");
-    let path: string | undefined;
-    try {
-      path = Physics2DPlugin({ layers: tooMany }).validateOptions()[0]?.path;
-    } catch {
-      path = undefined;
-    }
-    expect(path).toBe("layers");
   });
 });
 

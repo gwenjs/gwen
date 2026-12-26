@@ -37,51 +37,6 @@ describe("@gwenjs/physics2d module", () => {
     expect(calls).toEqual(["addPlugin", "addAutoImports", "addVitePlugin"]);
   });
 
-  it("validate reports a bad layer bit as physics2d.layers.player", async () => {
-    const { GwenApp, GwenAppConfigError } = await import("@gwenjs/app/resolve");
-    const loaded = await import("@gwenjs/physics2d/module");
-    const resolved = {
-      ...(await resolveConfigOf({})),
-      modules: [loaded.default({ layers: { player: 99 } })],
-    };
-    const app = new GwenApp();
-    let issues: ReadonlyArray<{ path: string; expected: string; received: string }> = [];
-    let caughtConfig = false;
-    try {
-      await app.setupModules(resolved);
-    } catch (error) {
-      if (!(error instanceof GwenAppConfigError)) throw error;
-      caughtConfig = true;
-      issues = error.issues;
-    }
-    expect(caughtConfig).toBe(true);
-    const issue = issues.find((item) => item.path === "modules.0.layers.player");
-    expect(issue?.path).toBe("modules.0.layers.player");
-    expect(issue?.expected).toBe("an integer in [0, 31]");
-    expect(issue?.received).toBe("99");
-  });
-
-  it("null layers pass setupModules", async () => {
-    const { GwenApp } = await import("@gwenjs/app/resolve");
-    const loaded = await import("@gwenjs/physics2d/module");
-    let failure = "";
-    let declared = 0;
-    try {
-      const resolved = {
-        ...(await resolveConfigOf({})),
-        modules: [loaded.default({ layers: JSON.parse("null") })],
-      };
-      const app = new GwenApp();
-      await app.setupModules(resolved);
-      declared = app.pluginDeclarations.filter(
-        (item) => item.src === "@gwenjs/physics2d" && item.export === "Physics2DPlugin",
-      ).length;
-    } catch (error) {
-      failure = error instanceof Error ? `${error.name}: ${error.message}` : "unknown";
-    }
-    expect({ failure, declared }).toEqual({ failure: "", declared: 1 });
-  });
-
   it("setup declares Physics2DPlugin with JSON-serializable options", async () => {
     const { GwenApp } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics2d/module");

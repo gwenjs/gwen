@@ -29,41 +29,19 @@ async function withPhysics2D(body: (handle: RealEngineHandle) => Promise<void>):
   }
 }
 
-function tooManyLayers(): Record<string, number> {
-  const layers: Record<string, number> = {};
-  for (let i = 0; i < 33; i += 1) layers[`l${i}`] = i % 32;
-  return layers;
-}
-
 describe("official physics plugin provides", () => {
-  it("physics2d with an invalid layer bit rejects CORE:PLUGIN_OPTIONS_INVALID and provides nothing", async () => {
+  it("physics2d with an invalid option rejects CORE:PLUGIN_OPTIONS_INVALID and provides nothing", async () => {
     await withPhysics2D(async (handle) => {
       let caught: unknown;
       try {
-        await handle.engine.use(Physics2DPlugin({ layers: { enemy: 99 } }));
+        await handle.engine.use(Physics2DPlugin({ pixelsPerMeter: 0 }));
       } catch (error) {
         caught = error;
       }
       expect(caught).toBeInstanceOf(GwenPluginOptionsError);
       if (!(caught instanceof GwenPluginOptionsError)) return;
       expect(caught.code).toBe("CORE:PLUGIN_OPTIONS_INVALID");
-      expect(caught.issues[0]?.path).toBe("layers.enemy");
-      expect(handle.engine.tryInject("physics2d")).toBeUndefined();
-    });
-  });
-
-  it("physics2d with more than 32 layers rejects CORE:PLUGIN_OPTIONS_INVALID", async () => {
-    await withPhysics2D(async (handle) => {
-      let caught: unknown;
-      try {
-        await handle.engine.use(Physics2DPlugin({ layers: tooManyLayers() }));
-      } catch (error) {
-        caught = error;
-      }
-      expect(caught).toBeInstanceOf(GwenPluginOptionsError);
-      if (!(caught instanceof GwenPluginOptionsError)) return;
-      expect(caught.code).toBe("CORE:PLUGIN_OPTIONS_INVALID");
-      expect(caught.issues[0]?.path).toBe("layers");
+      expect(caught.issues[0]?.path).toBe("pixelsPerMeter");
       expect(handle.engine.tryInject("physics2d")).toBeUndefined();
     });
   });

@@ -33,7 +33,7 @@ const pose: KinematicBodyOptions<'2d'> = {
 
 ## Calques
 
-`defineLayers` renvoie le même objet. Ses valeurs sont des masques (`1 << 0`, `1 << 1`). Les valeurs de `LayerRegistry` et de `PhysicsConfigBase.layers` sont des indices de bit. `LayerRegistry.select` transforme un nom en `1 << bit`, conserve un nombre, et combine un tableau par OU. Le registre accepte au plus 32 calques. Un bit est un entier de 0 à 31. Un nom inconnu est une erreur.
+`defineLayers` renvoie le même objet. Ses valeurs sont des masques (`1 << 0`, `1 << 1`). Les valeurs de `LayerRegistry` sont des indices de bit. `LayerRegistry.select` transforme un nom en `1 << bit`, conserve un nombre, et combine un tableau par OU. Le registre accepte au plus 32 calques. Un bit est un entier de 0 à 31. Un nom inconnu est une erreur.
 
 Les codes passés à `onError` sont `LAYER_ERROR_CODES`. Ils n'ont pas de préfixe de dimension. Le paquet de dimension les transforme en ses propres codes.
 
@@ -124,7 +124,7 @@ Noms livrés avec la couche physique partagée. L'ordre des hooks, la règle du 
 | option | `initialAngle` (cinématique 2D) | `initialRotation` |
 | option | champ de prefab `initialVelocity` avec les composantes vx et vy (2D) | `initialLinearVelocity` |
 | option | une gravité numérique plus `gravityX` (2D) | `gravity` sous forme de `Vec2` partiel |
-| option | config 3D `layers` typé comme une liste de chaînes | `layers` en `Record<string, number>`. Au-delà de 32 noms, ou un bit hors de 0..31, l'appel lève `PHYSICS3D:INVALID_LAYERS` |
+| option | config 3D `layers` typé comme une liste de chaînes | retiré. Déclarez les groupes avec `defineCollisions` |
 | option | `BoxColliderOptions.d` (2D) | retiré |
 | hook | `physics3d:collision`, `physics3d:sensor:changed` | `physics:collision`, `physics:sensor:changed` |
 | hook | `physics3d:step`, `physics3d:collisionStart`, `physics3d:collisionEnd` (jamais émis) | retiré |

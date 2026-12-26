@@ -481,10 +481,6 @@ describe("Physics3D TypeScript fallback", () => {
       expect(velocity?.x).toBeCloseTo(1 / 60, 5);
       expect(velocity?.y).toBeCloseTo(-9.81 / 60, 5);
     });
-    it("surfaces PHYSICS3D:INVALID_LAYERS when a layer bit is 40", () => {
-      expect(() => setup({ layers: { a: 40 } })).toThrow("(PHYSICS3D:INVALID_LAYERS)");
-    });
-
     it("addForce accelerates a dynamic body (F=ma → Δv=F/m·dt)", () => {
       const { service, hookMap } = setup({ gravity: { x: 0, y: 0, z: 0 } });
       service.createBody(createEntityId(1, 0), { kind: "dynamic", mass: 2 });

@@ -15,6 +15,7 @@
 import { defineGwenModule } from "@gwenjs/kit/module";
 import { definePhysicsModule } from "@gwenjs/physics-core/module";
 import type { GwenFeatureDeclaration } from "@gwenjs/schema";
+import { checkPhysics3DConfig } from "./config";
 import type { Physics3DConfig } from "./types/config";
 import {
   bvhPrebakeTransform,
@@ -93,5 +94,6 @@ export default defineGwenModule<Physics3DConfig>({
   meta: physics.meta,
   defaults,
   features: [MESH_WORKER],
+  validate: checkPhysics3DConfig,
   setup: (options, kit) => physics.setup(options, kit),
 });

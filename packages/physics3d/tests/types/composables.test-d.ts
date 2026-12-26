@@ -50,7 +50,6 @@ describe("physics3d composable inference", () => {
     expectTypeOf<"physics2d">().not.toExtend<keyof GwenProvides>();
   });
   it("shared names", () => {
-    expectTypeOf<Physics3DConfig["layers"]>().toEqualTypeOf<Record<string, number> | undefined>();
     expectTypeOf<Physics3DConfig>().toExtend<PhysicsConfigBase<"3d">>();
   });
 

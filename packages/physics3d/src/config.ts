@@ -3,7 +3,7 @@
  */
 
 import type { Vec3 } from "@gwenjs/math";
-import { GwenConfigError } from "@gwenjs/schema";
+import { GwenConfigError, formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
 import {
   LAYER_ERROR_CODES,
   LayerRegistry,
@@ -34,7 +34,6 @@ export const DEFAULT_PHYSICS3D_CONFIG: ResolvedPhysics3DConfig = {
   debug: false,
   coalesceEvents: true,
   maxLinearVelocity: 400,
-  layers: {},
 };
 
 /**
@@ -67,8 +66,20 @@ export function normalizePhysics3DConfig(config: Physics3DConfig = {}): Resolved
     debug: config.debug ?? DEFAULT_PHYSICS3D_CONFIG.debug,
     coalesceEvents: config.coalesceEvents ?? DEFAULT_PHYSICS3D_CONFIG.coalesceEvents,
     maxLinearVelocity: config.maxLinearVelocity ?? DEFAULT_PHYSICS3D_CONFIG.maxLinearVelocity,
-    layers: config.layers ?? DEFAULT_PHYSICS3D_CONFIG.layers,
   };
+}
+
+/** A `layers` other than `undefined` uses path `layers`, in every build. */
+export function checkPhysics3DConfig(config: Readonly<Physics3DConfig>): GwenConfigIssue[] {
+  if (!("layers" in config) || config.layers === undefined) return [];
+  return [
+    {
+      path: "layers",
+      expected: "no value: use `defineCollisions`",
+      received: formatReceived(config.layers),
+      owner: "@gwenjs/physics3d",
+    },
+  ];
 }
 
 /**
@@ -85,7 +96,7 @@ function layerError(code: string, what: string): never {
       composable: "Physics3DPlugin",
       ...(code === LAYER_ERROR_CODES.LAYER_UNKNOWN
         ? {
-            hint: __GWEN_DEV__ ? "Add it to Physics3DConfig.layers or fix the typo." : undefined,
+            hint: __GWEN_DEV__ ? "Use a group of `defineCollisions`." : undefined,
           }
         : {}),
     },

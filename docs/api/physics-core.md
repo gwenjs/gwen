@@ -33,7 +33,7 @@ const pose: KinematicBodyOptions<'2d'> = {
 
 ## Layers
 
-`defineLayers` returns its input. Its values are masks (`1 << 0`, `1 << 1`). The values of `LayerRegistry` and `PhysicsConfigBase.layers` are bit indices. `LayerRegistry.select` turns a name into `1 << bit`, keeps a number, and OR-s an array. The registry accepts at most 32 layers. A bit must be an integer from 0 to 31. An unknown name is an error.
+`defineLayers` returns its input. Its values are masks (`1 << 0`, `1 << 1`). The values of `LayerRegistry` are bit indices. `LayerRegistry.select` turns a name into `1 << bit`, keeps a number, and OR-s an array. The registry accepts at most 32 layers. A bit must be an integer from 0 to 31. An unknown name is an error.
 
 The codes passed to `onError` are `LAYER_ERROR_CODES`. They have no dimension prefix. The dimension package maps them onto its own codes.
 
@@ -124,7 +124,7 @@ Names that landed with the shared physics layer. Hook order, the empty-contact r
 | option | `initialAngle` (2D kinematic) | `initialRotation` |
 | option | prefab field `initialVelocity` with components vx and vy (2D) | `initialLinearVelocity` |
 | option | a numeric gravity plus `gravityX` (2D) | `gravity` as a partial `Vec2` |
-| option | 3D config `layers` typed as a list of strings | `layers` as `Record<string, number>`. Past 32 names, or a bit outside 0..31, the call throws `PHYSICS3D:INVALID_LAYERS` |
+| option | 3D config `layers` typed as a list of strings | removed. Declare the groups with `defineCollisions` |
 | option | `BoxColliderOptions.d` (2D) | removed |
 | hook | `physics3d:collision`, `physics3d:sensor:changed` | `physics:collision`, `physics:sensor:changed` |
 | hook | `physics3d:step`, `physics3d:collisionStart`, `physics3d:collisionEnd` (never fired) | removed |
