@@ -126,7 +126,7 @@ export const LEFT_OUT = [
     "not timed, more frames than carried_into_wall, which took this time on a Mac",
     `
       carried_sideways carried_up carried_down two_heroes_carried one_way_from_below
-      one_way_from_side one_way_from_above one_way_turned one_way_moving`,
+      one_way_from_side one_way_from_above one_way_turned one_way_moving jump_on_rising_platform`,
   ),
   ...left("physics3d_cc_joint_probe", 1850, OVER, "hostile_character_and_joint_inputs_never_panic"),
   ...left("one_way_3d", 1490, STOPPED, HELD),

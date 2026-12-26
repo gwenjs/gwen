@@ -284,6 +284,55 @@ fn jump_off_platform() -> Fallible {
 }
 
 #[test]
+fn jump_on_rising_platform() -> Fallible {
+    // The speed of the platform, and the first moves up of the jump; then 0.008 less a frame.
+    let jumps: [(f32, &[f32]); 5] = [
+        (0.05, &[0.05]),
+        (0.05, &[0.07]),
+        (0.05, &[0.09]),
+        (0.03, &[0.05]),
+        (0.05, &[0.12, 0.03]),
+    ];
+    // Solid, then one-way: a box and a polyline.
+    let platforms = [None, Some(false), Some(true)];
+    for ((shape, platform), (speed, jump)) in shapes()
+        .flat_map(|shape| platforms.map(|platform| (shape, platform)))
+        .flat_map(|case| jumps.map(|jump| (case, jump)))
+    {
+        let end = mirrored(|scene| {
+            let lift = match platform {
+                None => scene.lift(WIDE)?,
+                Some(line) => scene.shelf(line, 2, (-3.0, 3.0), 0.0)?,
+            };
+            let hero = scene.hero(shape, 0.0, REST)?;
+            scene.ride(lift, &[hero], &each((0.0, speed), 10), (0.0, -0.02))?;
+            // How low the hero went, and where it is, over the platform of its last move.
+            let (mut low, mut over, mut dy, mut stands) = (0.0_f32, 0.0, 0.0, false);
+            for n in 0..40_u8 {
+                let was = speed * f32::from(10 + n);
+                dy = match jump.get(usize::from(n)) {
+                    Some(&up) => up,
+                    None if stands => -0.02,
+                    None => dy - 0.008,
+                };
+                scene.aim(lift, (0.0, was + speed), 0.0)?;
+                let moved = scene.walk(hero, 0.0, dy)?;
+                stands = moved.grounded == 1.0 && moved.slot == lift.slot;
+                over = scene.place(hero)?.1 - was - REST;
+                low = low.min(over);
+            }
+            Ok(vec![low, over, f32::from(stands)])
+        })?;
+        let there = close(&end, &[0.0, 0.0, 1.0]);
+        assert_eq!(
+            there, true,
+            "{shape:?} {platform:?} {speed} {jump:?}: {end:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn two_heroes_carried() -> Fallible {
     for (shape, speed) in shapes().flat_map(|shape| [(0.02, 0.0), (0.01, 0.01)].map(|s| (shape, s)))
     {
