@@ -17,7 +17,6 @@ import {
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import { onContact } from "../../src/composables/on-contact.js";
-import { onSensorEnter } from "../../src/composables/on-sensor.js";
 import { tilemapChunkIdFromKey, tilemapPseudoEntityFromChunkId } from "../../src/utils";
 import type { CollisionContact, Physics2DAPI } from "../../src/types/index";
 
@@ -173,7 +172,7 @@ describe("a destroy inside a 2D callback still reaches the other listener", () =
       let enterCountDuringDestroy = 0;
       const Actor = defineActor(Prefab, () => {
         const id = useEntityId();
-        onSensorEnter(0, () => {
+        coreOnSensorEnter(0, () => {
           engine.destroyEntity(id);
           const entries = createSensorRegistry().peek(engine)?.entries ?? [];
           enterCountDuringDestroy = entries.filter(

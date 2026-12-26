@@ -14,8 +14,6 @@
       "defineCollisions",
       "defineLayers",
       "onContact",
-      "onSensorEnter",
-      "onSensorExit",
       "patchTilemapPhysicsChunk",
       "useBoxCollider",
       "useCapsuleCollider",
@@ -164,7 +162,7 @@
     "types": ["CollisionEvent"]
   },
   "./internal": {
-    "values": ["PHYSICS2D_BRIDGE_SCHEMA_VERSION", "_dispatchSensorEnter", "onSensorEnter"],
+    "values": ["PHYSICS2D_BRIDGE_SCHEMA_VERSION"],
     "types": []
   }
 }

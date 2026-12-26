@@ -1,10 +1,9 @@
-/** `onContact` and the 2D sensor call bind to the actor inside an actor, global elsewhere. */
+/** `onContact` binds to the actor inside an actor, global elsewhere. A handle hears its sensor. */
 import { afterEach, describe, expect, it } from "vitest";
 import type { EntityId } from "@gwenjs/schema";
 import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import * as p2 from "@gwenjs/physics2d";
-import { _dispatchSensorEnter as dispatch2d } from "@gwenjs/physics2d/internal";
 import * as p3 from "@gwenjs/physics3d";
 
 type Contact = p2.CollisionContact;
@@ -137,53 +136,34 @@ describe("contact and sensor callbacks follow the actor rule", () => {
     }
   });
   it("onSensorEnter in an actor gets only its own entity and leaves on destroy, 2D and 3D", async () => {
-    for (const dim of dims.filter((d) => d.variant === "physics2d")) {
+    // No global call: each actor hears the sensor of its own handle.
+    for (const dim of dims) {
       const h = await open(dim);
-      const hits = new Map<EntityId, bigint[]>();
-      const watched: bigint[] = [];
+      const hits = new Map<EntityId, EntityId[]>();
       const Actor = defineActor(Prefab, () => {
-        const list: bigint[] = [];
+        const list: EntityId[] = [];
+        const offsetX = hits.size * 10;
         hits.set(useEntityId(), list);
-        p2.onSensorEnter(0, (id) => list.push(id));
-        p2.onSensorEnter(99, (id) => watched.push(id));
+        dim.lib.useStaticBody();
+        const zone = dim.lib.useSphereCollider({ radius: 1, sensor: true, offsetX });
+        zone.onEnter((id) => list.push(id));
       });
       await h.engine.use(Actor._plugin);
       const a = h.engine.run(() => Actor._plugin.spawn());
       const b = h.engine.run(() => Actor._plugin.spawn());
-      h.engine.run(() => [a, b].forEach((id) => dispatch2d(0, id)));
-      expect([hits.get(a), hits.get(b)], dim.variant).toEqual([[a], [b]]);
-      // Sensor 99 belongs to no entity of the watcher: a zone spawned elsewhere.
-      h.engine.run(() => dispatch2d(99, a));
-      expect(watched, dim.variant).toEqual([a]);
+      const visit = (x: number): EntityId => {
+        const id = h.engine.createEntity();
+        dim.box(h, id, x, 0.5);
+        return id;
+      };
+      const [inA, inB] = [visit(0), visit(10)];
+      await h.advance(2, 1 / 60);
+      expect([hits.get(a), hits.get(b)], dim.variant).toEqual([[inA], [inB]]);
       h.engine.destroyEntity(a);
-      h.engine.run(() => [0, 99].forEach((sensor) => dispatch2d(sensor, a)));
-      expect([hits.get(a), watched], dim.variant).toEqual([[a], [a]]);
+      visit(0);
+      const late = visit(10);
+      await h.advance(2, 1 / 60);
+      expect([hits.get(a), hits.get(b)], dim.variant).toEqual([[inA], [inB, late]]);
     }
-    // 3D has no global call: each actor hears the sensor of its own handle.
-    const h = await open(dims[1]);
-    const hits = new Map<EntityId, EntityId[]>();
-    const Actor = defineActor(Prefab, () => {
-      const list: EntityId[] = [];
-      const offsetX = hits.size * 10;
-      hits.set(useEntityId(), list);
-      p3.useStaticBody();
-      p3.useSphereCollider({ radius: 1, sensor: true, offsetX }).onEnter((id) => list.push(id));
-    });
-    await h.engine.use(Actor._plugin);
-    const a = h.engine.run(() => Actor._plugin.spawn());
-    const b = h.engine.run(() => Actor._plugin.spawn());
-    const visit = (x: number): EntityId => {
-      const id = h.engine.createEntity();
-      dims[1].box(h, id, x, 0.5);
-      return id;
-    };
-    const [inA, inB] = [visit(0), visit(10)];
-    await h.advance(2, 1 / 60);
-    expect([hits.get(a), hits.get(b)]).toEqual([[inA], [inB]]);
-    h.engine.destroyEntity(a);
-    visit(0);
-    const late = visit(10);
-    await h.advance(2, 1 / 60);
-    expect([hits.get(a), hits.get(b)]).toEqual([[inA], [inB, late]]);
   });
 });

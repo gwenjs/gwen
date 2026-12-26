@@ -20,7 +20,6 @@ import { onUpdate } from "#gwen/system";
 import { entityIndex, Types, type EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import { usePhysics2D } from "../../src/composables";
-import { onSensorEnter, onSensorExit } from "../../src/composables/on-sensor";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
@@ -286,9 +285,10 @@ describe("2D box and dynamic body on the body of the actor", () => {
     let zone: { colliderId: number; isSensor: boolean } | undefined;
     await world.spawn(() => {
       useSphereCollider({ radius: 1, offsetX: -4 });
-      zone = useBoxCollider({ w: 2, h: 2, sensor: true });
-      onSensorEnter(zone.colliderId, () => void seen.push("enter"));
-      onSensorExit(zone.colliderId, () => void seen.push("exit"));
+      const box = useBoxCollider({ w: 2, h: 2, sensor: true });
+      box.onEnter(() => void seen.push("enter"));
+      box.onExit(() => void seen.push("exit"));
+      zone = box;
     });
     fell(await world.drop(0, { from: 4 }));
     expect(seen).toEqual(["enter", "exit"]);

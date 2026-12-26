@@ -50,8 +50,6 @@ export default definePhysicsModule<Physics2DConfig>({
     { name: "defineLayers", from: "@gwenjs/physics2d" },
     { name: "defineCollisions", from: "@gwenjs/physics2d" },
     { name: "onContact", from: "@gwenjs/physics2d" },
-    { name: "onSensorEnter", from: "@gwenjs/physics2d" },
-    { name: "onSensorExit", from: "@gwenjs/physics2d" },
     { name: "useKinematicBody", from: "@gwenjs/physics2d" },
     { name: "useCharacterController", from: "@gwenjs/physics2d" },
     { name: "useRaycast", from: "@gwenjs/physics2d" },

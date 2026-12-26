@@ -93,8 +93,7 @@ const dim2d: Dim = {
     p2.useBoxCollider({ w: 4, h: 1, offsetX, ...filter });
   },
   onSensorEnter(offsetX, filter, seen) {
-    const zone = p2.useBoxCollider({ w: 4, h: 1, offsetX, ...filter, sensor: true });
-    p2.onSensorEnter(zone.colliderId, seen);
+    p2.useBoxCollider({ w: 4, h: 1, offsetX, ...filter, sensor: true }).onEnter(seen);
   },
   height: (handle, id) => handle.engine.inject("physics2d").getPosition(id)?.y ?? Number.NaN,
 };

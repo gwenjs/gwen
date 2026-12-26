@@ -16,29 +16,9 @@ const manifest = JSON.parse(readFileSync(path.join(pkgRoot, "package.json"), "ut
   name: string;
 };
 
-// Findings the repository accepts for now, shared with scripts/public-api-types.mjs.
-const known: unknown = JSON.parse(
-  readFileSync(path.join(pkgRoot, "../../scripts/snapshot-known-findings.json"), "utf8"),
-);
-
-const knownEntry: unknown =
-  typeof known === "object" && known !== null
-    ? Object.entries(known).find(([key]) => key === manifest.name)?.[1]
-    : undefined;
-const knownFindings: string[] = Array.isArray(knownEntry)
-  ? knownEntry.filter((item): item is string => typeof item === "string")
-  : [];
-
 describe(`${manifest.name} public API`, () => {
-  it("finds its entry without a helper", () => {
-    expect(knownEntry).toEqual([
-      'CONFORMANCE:PRIVATE_EXPORT value "_dispatchSensorEnter" of subpath "./internal" starts with "_"',
-    ]);
-  });
-
   it("value names match public-api.snap.json", async () => {
     const report = await checkSnapshot(pkgRoot);
-    const actual = report.findings.map((finding) => `${finding.code} ${finding.message}`);
-    expect(actual.sort()).toEqual(knownFindings.sort());
+    expect(report.findings.map((finding) => `${finding.code} ${finding.message}`)).toEqual([]);
   });
 });
