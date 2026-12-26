@@ -86,7 +86,7 @@ interface Harness {
     resolveSensorId(slot: number, reportedId: number | undefined): number | undefined;
     onEntityDestroy(entityId: bigint): void;
     dispose(): void;
-    onContacts(contacts: readonly CollisionContact[]): void;
+    onContacts?(contacts: readonly CollisionContact[]): void;
   };
 }
 
@@ -928,4 +928,144 @@ it("an absolute update changes the next transition", async () => {
   await update(engine);
   expect(sensors.read(entity, 4)).toEqual({ contactCount: 2, isActive: true });
   expect(entered).toEqual([]);
+});
+
+/** One contact of two owned slots, and what a spy sees in `args[0]` of `physics:collision`. */
+async function spied(name: string) {
+  const engine = await openEngine();
+  const box = harness(LAYOUT_16);
+  await usePlugin(engine, name, box);
+  box.owners.set(1, engine.createEntity());
+  box.owners.set(2, engine.createEntity());
+  const lists: (readonly CollisionContact[])[] = [];
+  const atBefore: number[] = [];
+  const atAfter: number[] = [];
+  engine.hooks.beforeEach((event) => {
+    if (event.name !== "physics:collision") return;
+    lists.push(event.args[0]);
+    atBefore.push(event.args[0].length);
+  });
+  engine.hooks.afterEach((event) => {
+    if (event.name === "physics:collision") atAfter.push(event.args[0].length);
+  });
+  const step = async () => {
+    box.frames.push(frame16([[1, 2, 7, 8, true]]));
+    await update(engine);
+  };
+  /** `[length at beforeEach, length at afterEach]` of the last step. */
+  const last = () => [atBefore.at(-1), atAfter.at(-1)];
+  return { engine, box, lists, step, last };
+}
+
+it("a spy sees what consumers ask", async () => {
+  const { engine, box, lists, step, last } = await spied("asked-list");
+  const onContacts = box.adapter.onContacts;
+  delete box.adapter.onContacts;
+  await step();
+  const none = last();
+  const off = engine.run(() => api.onContact(() => {}));
+  await step();
+  const onContactOnly = last();
+  off();
+  box.adapter.onContacts = onContacts;
+  await step();
+  const onContactsOnly = last();
+  delete box.adapter.onContacts;
+  let got: readonly CollisionContact[] = [];
+  const unhook = engine.hooks.hook("physics:collision", (contacts) => {
+    got = contacts;
+  });
+  await step();
+  const hooked = { sameArray: got === lists.at(-1), atAfter: last()[1] };
+  unhook();
+  await step();
+
+  expect({ none, onContactOnly, onContactsOnly, hooked, gone: last() }).toEqual({
+    none: [0, 0],
+    onContactOnly: [1, 1],
+    onContactsOnly: [1, 1],
+    hooked: { sameArray: true, atAfter: 1 },
+    gone: [0, 0],
+  });
+});
+
+it("onContacts alone is a consumer", async () => {
+  const { box, step, last } = await spied("on-contacts-alone");
+  await step();
+  const given = { batch: box.contactBatches.at(-1)?.length, spy: last() };
+  delete box.adapter.onContacts;
+  await step();
+
+  expect({ given, gone: last() }).toEqual({ given: { batch: 1, spy: [1, 1] }, gone: [0, 0] });
+});
+
+it("onContact alone is a consumer", async () => {
+  const { engine, box, step, last } = await spied("on-contact-alone");
+  delete box.adapter.onContacts;
+  const received: CollisionContact[] = [];
+  const off = engine.run(() => api.onContact((contact) => void received.push(contact)));
+  await step();
+  const given = { received: received.length, spy: last() };
+  off();
+  await step();
+
+  expect({ given, received: received.length, gone: last() }).toEqual({
+    given: { received: 1, spy: [1, 1] },
+    received: 1,
+    gone: [0, 0],
+  });
+});
+
+it("an unheard sensor hook runs once a step", async () => {
+  const engine = await openEngine();
+  const box = harness(LAYOUT_16);
+  delete box.adapter.onContacts;
+  await usePlugin(engine, "unheard-sensor", box);
+  const entityA = engine.createEntity();
+  const entityB = engine.createEntity();
+  box.owners.set(1, entityA);
+  box.owners.set(2, entityB);
+  box.sensors.set(1, 4);
+  box.sensors.set(2, 4);
+  let calls: unknown[] = [];
+  const contacts: number[] = [];
+  engine.hooks.beforeEach((event) => {
+    if (event.name === "physics:sensor:changed") calls.push([...event.args]);
+    if (event.name === "physics:collision") contacts.push(event.args[0].length);
+  });
+  /** Both sides flip: a start, then an end. The calls of that step. */
+  const flip = async (started: boolean) => {
+    calls = [];
+    box.frames.push(frame16([[1, 2, 4, 4, started]]));
+    await update(engine);
+    return calls.length;
+  };
+
+  const unheard = await flip(true);
+  const first = calls[0];
+  const kept: SensorState[] = [];
+  const unhook = engine.hooks.hook("physics:sensor:changed", (_entityId, _sensorId, state) => {
+    kept.push(state);
+  });
+  const hooked = await flip(false);
+  unhook();
+  const off = engine.run(() => api.onSensorEnter(4, () => {}));
+  const entered = await flip(true);
+  off();
+  const gone = await flip(false);
+
+  expect({ unheard, first, hooked, kept, entered, gone, contacts }).toEqual({
+    unheard: 1,
+    first: [entityA, 4, { contactCount: 1, isActive: true }],
+    hooked: 2,
+    // A new object per flip: the next start wrote none of them.
+    kept: [
+      { contactCount: 0, isActive: false },
+      { contactCount: 0, isActive: false },
+    ],
+    entered: 2,
+    gone: 1,
+    contacts: [0, 0, 0, 0],
+  });
+  expect(kept[0]).not.toBe(kept[1]);
 });

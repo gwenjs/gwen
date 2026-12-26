@@ -113,7 +113,7 @@ describe("readCollisionEvents", () => {
     const pool = [blank(), blank(), blank()];
     const layout: CollisionEventLayout = { stride: 20, idWidth: 4, flagsAt: 8 };
     expect(api.readCollisionEvents(view, 3, pool, layout)).toBe(3);
-    expect(pool).toStrictEqual([
+    expect(pool).toEqual([
       { slotA: 11, slotB: 22, aColliderId: 65_543, bColliderId: 4_294_967_294, started: true },
       { slotA: 33, slotB: 44, bColliderId: 65_536, started: false, aRemoved: true },
       { slotA: 55, slotB: 66, aColliderId: 65_535, started: true, bRemoved: true },
@@ -135,7 +135,7 @@ describe("readCollisionEvents", () => {
     const layout: CollisionEventLayout = { stride: 28, idWidth: 4 };
     expect(api.readCollisionEvents(view, 2, pool, layout)).toBe(2);
     const row = { slotA: 11, slotB: 22, aColliderId: 7, bColliderId: 8 };
-    expect(pool).toStrictEqual([
+    expect(pool).toEqual([
       { ...row, started: true, normal: { x: 0.5, y: -0.25, z: 0 } },
       { ...row, started: false, normal: { x: -0.75, y: 0.125, z: 0 } },
     ]);
@@ -147,7 +147,8 @@ describe("readCollisionEvents", () => {
     // The same pool entry read with a layout that has no normal carries none.
     write20(view, 0, 11, 22, 7, 8, 1);
     api.readCollisionEvents(view, 1, pool, LAYOUT_20);
-    expect(pool[0]).toStrictEqual({ ...row, started: true });
+    expect(pool[0]?.normal).toBeUndefined();
+    expect(pool[0]).toEqual({ ...row, started: true });
   });
 
   it("reads the 32-byte 3D row with its normal", () => {
@@ -165,7 +166,7 @@ describe("readCollisionEvents", () => {
     const layout: CollisionEventLayout = { stride: 32, idWidth: 4, flagsAt: 8 };
     expect(api.readCollisionEvents(view, 2, pool, layout)).toBe(2);
     const row = { slotA: 11, slotB: 22, aColliderId: 65_543, bColliderId: 65_536 };
-    expect(pool).toStrictEqual([
+    expect(pool).toEqual([
       { ...row, started: true, normal: { x: 0.5, y: -0.25, z: 0.75 } },
       { ...row, started: false, normal: { x: -0.75, y: 0.125, z: -0.5 } },
     ]);
@@ -180,7 +181,7 @@ describe("readCollisionEvents", () => {
     expect(first?.z).toBe(0);
     // A layout with no normal carries none.
     api.readCollisionEvents(view, 1, pool, LAYOUT_20);
-    expect(pool[0]).not.toHaveProperty("normal");
+    expect(pool[0]?.normal).toBeUndefined();
   });
 
   it("reads the removed side bits", () => {
@@ -283,9 +284,47 @@ describe("readCollisionEvents", () => {
         view.setUint8(flagsAt, flags);
         api.readCollisionEvents(view, 1, pool, layout);
         const event = pool[0] ?? {};
-        return "sensor" in event ? [event.sensor] : [];
+        return "sensor" in event && event.sensor !== undefined ? [event.sensor] : [];
       });
     });
     expect(seen).toEqual(layouts.map(() => [[true], [], [true], []]));
+  });
+
+  it("an absent field is undefined", () => {
+    // Each layout, with its offsets: flags, then the two collider ids.
+    const layouts: readonly (readonly [CollisionEventLayout, number, number])[] = [
+      [LAYOUT_16, 8, 12],
+      [LAYOUT_20, 16, 8],
+      [{ stride: 20, idWidth: 4, flagsAt: 8 }, 8, 12],
+      [{ stride: 28, idWidth: 4 }, 16, 8],
+      [{ stride: 32, idWidth: 4, flagsAt: 8 }, 8, 12],
+    ];
+    const fields = ["aColliderId", "bColliderId", "aRemoved", "bRemoved", "sensor"] as const;
+    const seen = layouts.map(([layout, flagsAt, idsAt]) => {
+      // One pool entry, full after a row with a normal, both ids and every flag bit.
+      const pool = [blank()];
+      const full = buffer(28);
+      full.setUint32(8, 7, true);
+      full.setUint32(12, 8, true);
+      full.setUint8(16, 15);
+      api.readCollisionEvents(full, 1, pool, { stride: 28, idWidth: 4 });
+      const view = buffer(layout.stride);
+      view.setUint8(flagsAt, 1);
+      // Both ids absent: `0xffff` twice for the narrow row, `0xffffffff` twice for a wide one.
+      view.setUint32(idsAt, 0xffffffff, true);
+      if (layout.idWidth === 4) view.setUint32(idsAt + 4, 0xffffffff, true);
+      api.readCollisionEvents(view, 1, pool, layout);
+      const event = pool[0] ?? blank();
+      const absent =
+        layout.stride === 28 || layout.stride === 32 ? fields : ([...fields, "normal"] as const);
+      return absent.map((field) => [field, field in event, event[field]]);
+    });
+    expect(seen).toEqual(
+      layouts.map(([layout]) => {
+        const absent =
+          layout.stride === 28 || layout.stride === 32 ? fields : ([...fields, "normal"] as const);
+        return absent.map((field) => [field, true, undefined]);
+      }),
+    );
   });
 });
