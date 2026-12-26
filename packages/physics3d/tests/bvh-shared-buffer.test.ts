@@ -169,6 +169,19 @@ describe("isArrayBuffer and copyForTransfer", () => {
     expect(Array.from(new Uint8Array(copy))).toEqual([1, 2, 3, 4]);
   });
 
+  it("copies only the range it is given", () => {
+    const source = new Uint8Array([1, 2, 3, 4, 5, 6]).buffer;
+    const range = (byteOffset: number, byteLength: number) => {
+      const copy = copyForTransfer(source, byteOffset, byteLength);
+      expect(isArrayBuffer(copy)).toBe(true);
+      expect(copy).not.toBe(source);
+      return Array.from(new Uint8Array(copy));
+    };
+    expect(range(1, 3)).toEqual([2, 3, 4]);
+    expect(range(0, 6)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(range(6, 0)).toEqual([]);
+  });
+
   it("throws PHYSICS3D:BVH_LOAD_FAILED for a SharedArrayBuffer", () => {
     let caught: unknown;
     try {
