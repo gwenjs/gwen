@@ -373,9 +373,9 @@ describe("physics2d pose, ownership and teleport docs", () => {
 });
 
 describe("2D static body docs", () => {
-  it.each(API_PAGES)("%s lists layer and mask only for the static body options", (file) => {
+  it.each(API_PAGES)("%s: the static body options list no field", (file) => {
     const text = section(read(file), '### StaticBodyOptions<"2d">');
-    expect([...text.matchAll(/`(\w+)\?`/g)].map((match) => match[1])).toEqual(["layer", "mask"]);
+    expect([...text.matchAll(/`(\w+)\?`/g)].map((match) => match[1])).toEqual([]);
     expect(text).toContain("`sensor: true`");
   });
 
