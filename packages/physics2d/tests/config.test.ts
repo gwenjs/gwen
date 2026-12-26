@@ -4,23 +4,6 @@ import { GwenConfigError } from "@gwenjs/schema";
 import * as config from "../src/config";
 
 describe("checkPhysics2DConfig", () => {
-  it("normalizeConfig fills each default", () => {
-    expect(config.PHYSICS2D_DEFAULTS).toBeDefined();
-    const defaults = config.PHYSICS2D_DEFAULTS;
-    const normalized = config.normalizeConfig({});
-    expect(normalized.gravity).toEqual({ x: 0, y: 490.5 });
-    expect(normalized.pixelsPerMeter).toBe(50);
-    expect(normalized.pixelsPerMeter).toBe(defaults.pixelsPerMeter);
-    expect(normalized.maxEntities).toBe(10_000);
-    expect(normalized.maxEntities).toBe(defaults.maxEntities);
-    expect(normalized.qualityPreset).toBe("medium");
-    expect(normalized.qualityPreset).toBe(defaults.qualityPreset);
-    expect(normalized.eventMode).toBe("pull");
-    expect(normalized.eventMode).toBe(defaults.eventMode);
-    expect(normalized.debug).toBe(false);
-    expect(normalized.debug).toBe(defaults.debug);
-  });
-
   it("normalizeConfig gravity is a Vec2 and the horizontal key is absent", () => {
     expect(config.normalizeConfig({}).gravity).toEqual({ x: 0, y: 490.5 });
     expect(config.normalizeConfig({ gravity: { y: -1 } }).gravity).toEqual({ x: 0, y: -1 });
@@ -56,6 +39,22 @@ describe("checkPhysics2DConfig", () => {
     expect(Object.isFrozen(config.PHYSICS2D_DEFAULTS)).toBe(true);
     expect(config.PHYSICS2D_DEFAULTS.pixelsPerMeter).toBe(50);
     expect("gravity" in config.PHYSICS2D_DEFAULTS).toBe(false);
+
+    const { pixelsPerMeter, maxEntities, qualityPreset, eventMode, debug } =
+      config.PHYSICS2D_DEFAULTS;
+    expect(config.normalizeConfig({})).toMatchObject({
+      pixelsPerMeter,
+      maxEntities,
+      qualityPreset,
+      eventMode,
+      debug,
+    });
+    expect([maxEntities, qualityPreset, eventMode, debug]).toEqual([
+      10_000,
+      "medium",
+      "pull",
+      false,
+    ]);
   });
 
   it("reports pixelsPerMeter 0 on the path pixelsPerMeter", () => {

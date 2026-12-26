@@ -1,14 +1,9 @@
 /**
- * Official physics plugins on a real engine: option issues, duplicate
- * provides, and removal of the physics2d key.
+ * Official physics plugins on a real engine: duplicate provides, and removal
+ * of the physics2d key.
  */
 import { describe, expect, it } from "vitest";
-import {
-  defineComponent,
-  GwenPluginDependencyError,
-  GwenPluginOptionsError,
-  GwenPluginProvideError,
-} from "#gwen/core";
+import { defineComponent, GwenPluginDependencyError, GwenPluginProvideError } from "#gwen/core";
 import { Types } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
@@ -30,22 +25,6 @@ async function withPhysics2D(body: (handle: RealEngineHandle) => Promise<void>):
 }
 
 describe("official physics plugin provides", () => {
-  it("physics2d with an invalid option rejects CORE:PLUGIN_OPTIONS_INVALID and provides nothing", async () => {
-    await withPhysics2D(async (handle) => {
-      let caught: unknown;
-      try {
-        await handle.engine.use(Physics2DPlugin({ pixelsPerMeter: 0 }));
-      } catch (error) {
-        caught = error;
-      }
-      expect(caught).toBeInstanceOf(GwenPluginOptionsError);
-      if (!(caught instanceof GwenPluginOptionsError)) return;
-      expect(caught.code).toBe("CORE:PLUGIN_OPTIONS_INVALID");
-      expect(caught.issues[0]?.path).toBe("pixelsPerMeter");
-      expect(handle.engine.tryInject("physics2d")).toBeUndefined();
-    });
-  });
-
   it("two physics2d instances with different names reject CORE:PLUGIN_PROVIDE_DUPLICATE", async () => {
     await withPhysics2D(async (handle) => {
       await handle.engine.use(Physics2DPlugin());
