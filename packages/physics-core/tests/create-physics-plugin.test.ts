@@ -2,12 +2,13 @@
  * `createPhysicsPlugin` wires one adapter to the engine that installs it.
  */
 
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { afterEach, expect, it } from "vitest";
 import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import { GwenError } from "@gwenjs/schema";
 import * as api from "../src/index.js";
-import { onContact } from "../src/registries.js";
 
 const SERVICE_KEY = "physics-test";
 
@@ -20,6 +21,17 @@ afterEach(async () => {
   const pending = engines.splice(0);
   for (const engine of pending) await engine.stop();
 });
+
+setFlagsFromString("--expose-gc");
+const collect: unknown = runInNewContext("gc");
+
+async function collectGarbage(): Promise<void> {
+  if (typeof collect !== "function") throw new Error("gc is not available");
+  for (let round = 0; round < 6; round += 1) {
+    collect();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
 
 async function openEngine(): Promise<GwenEngine> {
   const engine = await createEngine({ maxEntities: 8 });
@@ -188,27 +200,6 @@ it("stops reaching the adapter after unuse", async () => {
   expect(record.disposes).toEqual([0]);
 });
 
-it("unuse drops the engine's contact callbacks, the only list left", async () => {
-  expect(typeof api.createPhysicsPlugin).toBe("function");
-  const engine = await openEngine();
-  const plugin = api.createPhysicsPlugin(
-    "contacts-plugin",
-    SERVICE_KEY,
-    () => recording("contacts").adapter,
-    {
-      defaults: {},
-    },
-  )();
-  await engine.use(plugin);
-  await engine.run(() => {
-    onContact(() => undefined);
-  });
-  expect(api.createContactRegistry().peek(engine)?.entries.length).toBe(1);
-  await engine.unuse("contacts-plugin");
-  expect(api.createContactRegistry().peek(engine)?.entries.length).toBe(0);
-  expect("createSensorRegistry" in api).toBe(false);
-});
-
 it("two engines step and destroy through their own adapter", async () => {
   expect(typeof api.createPhysicsPlugin).toBe("function");
   const engineA = await openEngine();
@@ -342,38 +333,16 @@ it("stopping the engine with the plugin installed disposes the adapter once", as
     defaults: {},
   })();
   await engine.use(plugin);
+  // The engine stays held below: only `stop()` can let go of a callback with no owner.
+  const released = (() => {
+    const callback = () => undefined;
+    engine.run(() => api.onAnyContact(callback));
+    return new WeakRef(callback);
+  })();
   await engine.stop();
   expect(record.disposes).toEqual([0]);
-});
-
-it("a second teardown call does not clear callbacks registered after the first", async () => {
-  expect(typeof api.createPhysicsPlugin).toBe("function");
-  const engine = await openEngine();
-  const plugin = api.createPhysicsPlugin(
-    "second-teardown-callbacks",
-    SERVICE_KEY,
-    () => recording("second-teardown").adapter,
-    { defaults: {} },
-  )();
-  await engine.use(plugin);
-  await engine.unuse("second-teardown-callbacks");
-  let count = 0;
-  await engine.run(() => {
-    onContact(() => {
-      count += 1;
-    });
-  });
-  const teardown = plugin.teardown;
-  expect(typeof teardown).toBe("function");
-  if (typeof teardown !== "function") return;
-  teardown();
-  const entity = engine.createEntity();
-  api.createContactRegistry().get(engine).emit({
-    entityA: entity,
-    entityB: entity,
-    started: true,
-  });
-  expect(count).toBe(1);
+  await collectGarbage();
+  expect([released.deref(), engine.tryInject(SERVICE_KEY)]).toEqual([undefined, undefined]);
 });
 
 it("a second teardown call does not dispose the adapter twice", async () => {
@@ -393,38 +362,6 @@ it("a second teardown call does not dispose the adapter twice", async () => {
   if (typeof teardown !== "function") return;
   teardown();
   expect(record.disposes).toEqual([0]);
-});
-
-it("a second teardown call inside the engine does not clear callbacks registered after the first", async () => {
-  expect(typeof api.createPhysicsPlugin).toBe("function");
-  const engine = await openEngine();
-  const plugin = api.createPhysicsPlugin(
-    "second-teardown-callbacks-inside",
-    SERVICE_KEY,
-    () => recording("second-teardown-inside").adapter,
-    { defaults: {} },
-  )();
-  await engine.use(plugin);
-  await engine.unuse("second-teardown-callbacks-inside");
-  let count = 0;
-  await engine.run(() => {
-    onContact(() => {
-      count += 1;
-    });
-  });
-  const teardown = plugin.teardown;
-  expect(typeof teardown).toBe("function");
-  if (typeof teardown !== "function") return;
-  await engine.run(() => {
-    teardown();
-  });
-  const entity = engine.createEntity();
-  api.createContactRegistry().get(engine).emit({
-    entityA: entity,
-    entityB: entity,
-    started: true,
-  });
-  expect(count).toBe(1);
 });
 
 it("a second teardown call inside the engine does not dispose the adapter twice", async () => {
@@ -471,36 +408,7 @@ it("one plugin object installed on two engines disposes only the stopped engine'
   )();
   await engineA.use(plugin);
   await engineB.use(plugin);
-  let count = 0;
-  await engineB.run(() => {
-    onContact(() => {
-      count += 1;
-    });
-  });
   await engineA.stop();
-  const entity = engineB.createEntity();
-  api.createContactRegistry().get(engineB).emit({
-    entityA: entity,
-    entityB: entity,
-    started: true,
-  });
   expect(recordA.disposes).toEqual([0]);
   expect(recordB.disposes).toEqual([]);
-  expect(count).toBe(1);
-});
-
-it("entity:destroy drops the contact entries of that entity", async () => {
-  expect(typeof api.createPhysicsPlugin).toBe("function");
-  const engine = await openEngine();
-  const adapter = () => recording("contact-destroy").adapter;
-  await engine.use(
-    api.createPhysicsPlugin("contact-destroy", SERVICE_KEY, adapter, { defaults: {} })(),
-  );
-  const [doomed, kept] = [engine.createEntity(), engine.createEntity()];
-  engine.run(() => {
-    for (const id of [doomed, doomed, kept, undefined]) onContact(() => undefined, id);
-  });
-  const entries = api.createContactRegistry().get(engine).entries;
-  await engine.hooks.callHook("entity:destroy", doomed);
-  expect(entries.map((entry) => entry.entityId)).toEqual([kept, undefined]);
 });

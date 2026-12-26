@@ -45,7 +45,6 @@ import {
 import { addPrefabCollider } from "../prefab";
 import { Physics2DErrorCodes } from "../errors";
 import { tilemapChunkIdFromKey, tilemapPseudoEntityFromChunkId } from "../utils";
-import { clearEngineContacts } from "../composables/on-contact";
 import { PHYSICS2D_SURFACE, type Physics2DSurface, type Physics2DWasmBridge } from "./wasm-surface";
 import type { P2State } from "./plugin-context";
 import { debugShapes, declareDebugShapes, forgetShapes, takeDisabled } from "./debug-shapes";
@@ -498,7 +497,6 @@ function makeAdapter(
       if (owner === entityId) st.physicsService?.removeBody(entityId);
     },
     dispose(): void {
-      clearEngineContacts(host);
       packedEvents.view = new DataView(new ArrayBuffer(0));
       packedEvents.count = 0;
       const state = p2States.peek(host);

@@ -1,6 +1,6 @@
 /**
- * The physics packages keep no contact test seam: `onContact` and
- * `clearEngineContacts` are the ones of `@gwenjs/physics-core`.
+ * The physics packages keep no contact test seam: `onContact` is the one of
+ * `@gwenjs/physics-core`, and nothing clears its list.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -46,8 +46,9 @@ describe("contact test seams", () => {
 
   it("neither physics package declares its own contact clear", () => {
     expect(matching(/\b(function|const|let|var)\s+clearEngineContacts\b/)).toEqual([]);
-    expect(statements("physics2d/src/composables/on-contact.ts")).toBe(
-      'export { clearEngineContacts, onContact } from "@gwenjs/physics-core";',
+    expect(existsSync(join(packages, "physics2d/src/composables/on-contact.ts"))).toBe(false);
+    expect(statements("physics2d/src/composables/index.ts")).toContain(
+      "export const onContact: (cb: (other: EntityId, contact: Contact2D) => void) => void = ownContact;",
     );
   });
 });

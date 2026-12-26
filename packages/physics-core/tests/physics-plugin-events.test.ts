@@ -8,7 +8,6 @@ import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import type { GwenErrorPayload } from "@gwenjs/schema";
 import * as api from "../src/index.js";
-import { onContact } from "../src/registries.js";
 import type { CollisionContact, CollisionEventLayout, SensorState } from "../src/index.js";
 
 const SERVICE_KEY = "physics-test";
@@ -169,19 +168,6 @@ async function usePlugin(
   await engine.use(plugin);
 }
 
-async function listenContacts(
-  engine: GwenEngine,
-  into: CollisionContact[],
-  order?: string[],
-): Promise<void> {
-  await engine.run(() => {
-    onContact((contact) => {
-      order?.push("onContact");
-      into.push(contact);
-    });
-  });
-}
-
 /** Every contact of `engine`, starts and ends, for a test that only needs to know of them. */
 function hearContacts(engine: GwenEngine, into: CollisionContact[]): void {
   engine.hooks.hook("physics:collision", (contacts) => void into.push(...contacts));
@@ -197,28 +183,6 @@ async function update(engine: GwenEngine): Promise<void> {
   }
   await engine.advance(0.016);
 }
-
-it("dispatches contacts on engine:update through the per-engine registry", async () => {
-  const engine = await openEngine();
-  const box = harness(LAYOUT_16);
-  await usePlugin(engine, "dispatch-plugin", box);
-  const entityA = engine.createEntity();
-  const entityB = engine.createEntity();
-  box.owners.set(1, entityA);
-  box.owners.set(2, entityB);
-  const received: CollisionContact[] = [];
-  await listenContacts(engine, received);
-  box.frames.push(frame16([[1, 2, 7, 8, true]]));
-  await update(engine);
-  expect(received.length).toBe(1);
-  expect(received[0]).toEqual({
-    entityA,
-    entityB,
-    aColliderId: 7,
-    bColliderId: 8,
-    started: true,
-  });
-});
 
 it("a frame queued during a freeze is not dispatched and is delivered once after resume", async () => {
   const engine = await openEngine();
@@ -360,17 +324,14 @@ it("physics:collision receives the resolved contacts", async () => {
   box.owners.set(1, entityA);
   box.owners.set(2, entityB);
   box.sensors.set(1, 4);
-  const order: string[] = [];
   const batches: CollisionContact[][] = [];
   engine.hooks.hook("physics:sensor:changed", () => {
-    order.push("sensor");
+    box.order.push("sensor");
   });
   engine.hooks.hook("physics:collision", (contacts) => {
-    order.push("collision");
+    box.order.push("collision");
     batches.push([...contacts]);
   });
-  const received: CollisionContact[] = [];
-  await listenContacts(engine, received, order);
   box.frames.push(frame16([[1, 2, 4, 9, true]]));
   await update(engine);
   expect(batches.length).toBe(1);
@@ -383,7 +344,7 @@ it("physics:collision receives the resolved contacts", async () => {
       started: true,
     },
   ]);
-  expect(order).toEqual(["sensor", "collision", "onContact"]);
+  expect(box.order).toEqual(["sensor", "collision", "onContacts"]);
 });
 
 it("reads the 20-byte layout when the adapter declares it", async () => {
@@ -572,10 +533,13 @@ it("onContacts receives the resolved contacts after the hooks", async () => {
   box.owners.set(1, entityA);
   box.owners.set(2, entityB);
   const received: CollisionContact[] = [];
-  await listenContacts(engine, received, box.order);
+  engine.hooks.hook("physics:collision", (contacts) => {
+    box.order.push("collision");
+    received.push(...contacts);
+  });
   box.frames.push(frame16([[1, 2, 7, 8, true]]));
   await update(engine);
-  expect(box.order).toEqual(["onContact", "onContacts"]);
+  expect(box.order).toEqual(["collision", "onContacts"]);
   expect(box.contactBatches.length).toBe(1);
   expect(box.contactBatches[0]).toEqual([
     {
@@ -653,13 +617,10 @@ it("a frame whose slots have no owner does not call physics:collision or onConta
   engine.hooks.hook("physics:collision", () => {
     collisionCalls += 1;
   });
-  const received: CollisionContact[] = [];
-  await listenContacts(engine, received);
   box.frames.push(frame16([[1, 2, 4, 9, true]]));
   await update(engine);
   expect(entered).toEqual([entityA]);
   expect(collisionCalls).toBe(0);
-  expect(received.length).toBe(0);
   expect(box.contactBatches.length).toBe(0);
 });
 
@@ -709,33 +670,6 @@ it("a rejected physics:sensor:changed handler is reported, not thrown", async ()
   expect(hit?.code).toBe("CORE:PLUGIN_RUNTIME_ERROR");
   expect(hit?.message).toBe("sensor hook failed");
   expect(hit?.source).toBe("reject-sensor-plugin");
-});
-
-it("a callback that removes an entity's callbacks mid-frame still delivers the contact to the next listener", async () => {
-  const engine = await openEngine();
-  const box = harness(LAYOUT_16);
-  await usePlugin(engine, "remove-mid-frame", box);
-  const entityE = engine.createEntity();
-  const other = engine.createEntity();
-  box.owners.set(1, entityE);
-  box.owners.set(2, other);
-  const registry = api.createContactRegistry().get(engine);
-  expect(typeof registry.removeEntity).toBe("function");
-  if (typeof registry.removeEntity !== "function") return;
-  const order: string[] = [];
-  await engine.run(() => {
-    onContact(() => {
-      order.push("a");
-      registry.removeEntity(entityE);
-    }, entityE);
-    onContact(() => {
-      order.push("b");
-    }, entityE);
-  });
-  box.frames.push(frame16([[1, 2, 7, 8, true]]));
-  await update(engine);
-  expect(order).toEqual(["a", "b"]);
-  expect(registry.entries.length).toBe(0);
 });
 
 it("a manual sensor update is read back and forgotten with the entity", async () => {
@@ -886,7 +820,7 @@ it("a spy sees what consumers ask", async () => {
   delete box.adapter.onContacts;
   await step();
   const none = last();
-  const off = engine.run(() => onContact(() => {}));
+  const off = engine.run(() => api.onAnyContact(() => {}));
   await step();
   const onContactOnly = last();
   off();
@@ -962,8 +896,8 @@ it("onContacts gets the array of the hook", async () => {
 it("onContact alone is a consumer", async () => {
   const { engine, box, step, last } = await spied("on-contact-alone");
   delete box.adapter.onContacts;
-  const received: CollisionContact[] = [];
-  const off = engine.run(() => onContact((contact) => void received.push(contact)));
+  const received: bigint[] = [];
+  const off = engine.run(() => api.onAnyContact((a) => void received.push(a)));
   await step();
   const given = { received: received.length, spy: last() };
   off();

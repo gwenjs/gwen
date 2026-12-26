@@ -18,10 +18,6 @@ describe("physics-core entry", () => {
     expect(typeof api.readCollisionEvents).toBe("function");
   });
 
-  it("clearEngineContacts is a function", () => {
-    expect(typeof api.clearEngineContacts).toBe("function");
-  });
-
   it("LAYER_ERROR_CODES is data", () => {
     expect(typeof api.LAYER_ERROR_CODES).toBe("object");
     expect(api.LAYER_ERROR_CODES.LAYER_LIMIT).toBe("LAYER_LIMIT");

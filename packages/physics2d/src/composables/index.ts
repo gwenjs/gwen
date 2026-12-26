@@ -1,3 +1,6 @@
+import { onContact as ownContact, type Contact2D } from "@gwenjs/physics-core";
+import type { EntityId } from "@gwenjs/schema";
+
 export { useStaticBody } from "./use-static-body";
 export { useDynamicBody } from "./use-dynamic-body";
 export { useBoxCollider } from "./use-box-collider";
@@ -11,7 +14,9 @@ export type {
   CapsuleColliderOptions,
 } from "@gwenjs/physics-core";
 export { defineLayers } from "./define-layers";
-export { onContact } from "./on-contact";
+
+/** `onContact` of `@gwenjs/physics-core`, with the contact of a 2D world. */
+export const onContact: (cb: (other: EntityId, contact: Contact2D) => void) => void = ownContact;
 export { useKinematicBody } from "./use-kinematic-body";
 export { useCharacterController } from "./use-character-controller";
 export type {

@@ -45,8 +45,7 @@ export type { CollisionEventLayout, InternalCollisionEvent } from "./events.js";
 export { resolveMaterial, SHARED_MATERIAL_PRESETS } from "./materials.js";
 export type { MaterialTable, MaterialValues, SharedMaterialPreset } from "./materials.js";
 
-export { SENSOR_ID_FOOT, clearEngineContacts, createContactRegistry } from "./registries.js";
-export type { ContactRegistry } from "./registries.js";
+export { SENSOR_ID_FOOT } from "./sensor-id.js";
 export { onAnyContact, onContact, onContactEnd } from "./contacts.js";
 
 export {
