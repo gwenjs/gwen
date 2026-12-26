@@ -1,11 +1,6 @@
 /** The 2D encoder of the actor body of physics-core. The public index does not reach this file. */
 import { onDestroy, onFactoryEnd, useEntityId } from "#gwen/actor";
-import {
-  createActorBodies,
-  ownsBody,
-  type ActorBody,
-  type PhysicsGroup,
-} from "@gwenjs/physics-core";
+import { createActorBodies, ownsBody, type ActorBody } from "@gwenjs/physics-core";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics2DErrorCodes } from "../errors";
 import { bodySeams, type BodySeam } from "../internal/body-owner.js";
@@ -36,7 +31,8 @@ export type PointsTail = {
   write(words: Uint32Array, floats: Float32Array, base: number, start: number): void;
 };
 /** One collider of an actor, in world units. */
-export type Collider2D = Omit<ColliderOptions, "colliderId"> & { readonly group?: PhysicsGroup } & (
+export type Collider2D = Omit<ColliderOptions, "colliderId"> &
+  (
     | { readonly shape: "box"; readonly hw: number; readonly hh: number }
     | { readonly shape: "ball"; readonly radius: number }
     | { readonly shape: "capsule"; readonly radius: number; readonly halfHeight: number }

@@ -265,6 +265,7 @@ Un corps glisse sur les jointures d'une polyligne. Une polyligne à sens unique 
 - `offsetY?: number` — Décalage Y local du collider par rapport au corps (défaut: 0)
 - `layer?` — Un nom, un nombre, ou une liste des deux
 - `mask?` — Mêmes formes que `layer`
+- `group?: PhysicsGroup` — Un groupe de `defineCollisions`, voir [Groupes de collision](#groupes-de-collision). Il l'emporte sur `layer` et `mask`, et remplace ceux du corps. À côté d'un `layer` ou d'un `mask` du même collider, le dev avertit `PHYSICS:GROUP_AND_LAYER`.
 
 `offsetX` et `offsetY` déplacent le collider par rapport au corps, en unités monde. Ils ne déplacent pas le corps, qui démarre à la pose du transform de l'acteur.
 
@@ -273,7 +274,6 @@ Un corps glisse sur les jointures d'une polyligne. Une polyligne à sens unique 
 - `friction?: number` — Coefficient de friction (défaut : 0.5)
 - `restitution?: number` — Rebond, `0` pour aucun (défaut : 0)
 - `oneWay?: boolean` — Ne retient que ce qui vient d'en haut (défaut : false)
-- `group?: PhysicsGroup` — Un groupe de `defineCollisions`, voir [Groupes de collision](#groupes-de-collision). Il l'emporte sur `layer` et `mask`, et remplace ceux du corps. À côté d'un `layer` ou d'un `mask` du même collider, le dev avertit `PHYSICS:GROUP_AND_LAYER`.
 
 Leur handle porte le `colliderId` que rapportent les événements de collision et de capteur, `isSensor`, `enabled`, `setMaterial()` et `remove()`. Le corps est construit au retour de la factory. Un appel `usePhysics2D()` sur l'entité dans la factory le construit à cet appel, et une forme déclarée après le rejoint. Dans un pool, chaque vie construit un nouveau corps 2D avec les formes de la factory. Une forme ajoutée par un appel à `usePhysics2D()` a disparu à la vie suivante.
 
@@ -330,7 +330,7 @@ onSensorExit(damageZone.colliderId, (entityId) => {
 
 ## Groupes de collision
 
-`defineCollisions` crée une table de groupes. Chaque clé est un groupe, et sa liste nomme les groupes qu'il touche. Donnez son `group` à un collider boîte, sphère ou capsule. Les autres formes n'en prennent pas encore.
+`defineCollisions` crée une table de groupes. Chaque clé est un groupe, et sa liste nomme les groupes qu'il touche. Tous les colliders 2D prennent un `group` : les cinq composables, `addBoxCollider`, `addBallCollider` et les chunks de tilemap.
 
 ```ts
 import { defineCollisions } from '@gwenjs/physics2d'
@@ -340,6 +340,15 @@ export const Groups = defineCollisions({ player: ['ground'], enemy: ['ground'], 
 // Dans un acteur
 useBoxCollider({ w: 1, h: 2, group: Groups.player })
 ```
+
+Une tilemap prend un groupe pour ses chunks, chargés ou corrigés :
+
+```ts
+physics.loadTilemapPhysicsChunk(chunk, 0, 0, { group: Groups.ground })
+createTilemapChunkOrchestrator(physics, { source, group: Groups.ground })
+```
+
+Le `group` d'un collider de chunk l'emporte sur celui du chunk. Un collider d'un chunk groupé avec son propre `layer` ou `mask` prend le groupe, et le dev avertit `PHYSICS:GROUP_AND_LAYER`. Un chunk de même checksum n'est pas rechargé : déchargez-le d'abord pour changer son groupe. Un chunk sauvé en JSON ne garde aucun groupe. `loadStaticGeometryChunk` n'en prend pas : utilisez `loadTilemapPhysicsChunk`.
 
 - Un seul côté du lien suffit : `ground` ne liste rien et retient quand même `player`.
 - Un groupe ne se touche lui-même que s'il se liste.

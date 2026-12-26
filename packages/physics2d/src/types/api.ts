@@ -5,7 +5,7 @@
 import type { Vec2 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
 import type { CollisionEvent, CollisionEventsBatch, SensorState } from "./events";
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { LayerSelector, PhysicsGroup } from "@gwenjs/physics-core";
 import type { BodyKind, ColliderOptions } from "./bodies";
 import type { TilemapPhysicsChunk, ResolvedCollisionContact } from "./tilemap";
 import { PHYSICS2D_EVENTS_RING_FORMAT_VERSION } from "./tilemap";
@@ -313,17 +313,23 @@ export interface Physics2DAPI {
    * valid, or the request is past the bounds of {@link FindPathOptions.cellSize}.
    */
   findPath(from: Vec2, to: Vec2, opts?: FindPathOptions): Vec2[];
+  /**
+   * Load the colliders of a chunk at a world position. A chunk already loaded with the same
+   * checksum stays as it is: unload it first to change its `group`.
+   *
+   * @param opts.group - The group of every collider of the chunk that has none of its own.
+   */
   loadTilemapPhysicsChunk(
     chunk: TilemapPhysicsChunk,
     x: number,
     y: number,
-    opts?: { debugNaive?: boolean },
+    opts?: { debugNaive?: boolean; group?: PhysicsGroup },
   ): void;
   unloadTilemapPhysicsChunk(key: string): void;
   patchTilemapPhysicsChunk(
     chunk: TilemapPhysicsChunk,
     x: number,
     y: number,
-    opts?: { debugNaive?: boolean },
+    opts?: { debugNaive?: boolean; group?: PhysicsGroup },
   ): void;
 }

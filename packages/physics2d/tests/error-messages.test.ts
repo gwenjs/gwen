@@ -4,7 +4,7 @@ import { GwenContextError } from "@gwenjs/kit";
 import { type GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import { createEntityId, GwenError } from "@gwenjs/schema";
-import { LAYER_ERROR_CODES, LayerRegistry, PhysicsStaleEntityError } from "@gwenjs/physics-core";
+import { PhysicsStaleEntityError } from "@gwenjs/physics-core";
 import { usePhysics2D } from "../src/composables";
 import * as contact from "../src/composables/on-contact";
 import * as sensor from "../src/composables/on-sensor";
@@ -51,16 +51,6 @@ function head(error: GwenError): string {
   return error.message.split("\n")[0] ?? "";
 }
 
-/** Direct registry call. No composable, so the message stays `[GWEN]`. */
-function layerOnError(code: string, what: string): never {
-  throw new GwenError(
-    code === LAYER_ERROR_CODES.LAYER_UNKNOWN
-      ? errors.Physics2DErrorCodes.UNKNOWN_LAYER
-      : errors.Physics2DErrorCodes.INVALID_LAYERS,
-    what,
-  );
-}
-
 function seeCode(error: GwenError, operation: string, code: string): void {
   expect(head(error)).toContain(operation);
   expect(head(error)).not.toContain("PHYSICS2D:");
@@ -75,17 +65,16 @@ async function started() {
 }
 
 describe("physics2d error messages", () => {
-  it("an unknown layer throws PHYSICS2D:UNKNOWN_LAYER whose first line has no [Physics2D] tag", () => {
-    const error = gwen(() =>
-      addPrefabCollider(
-        bare(),
-        1,
-        { id: "membership", shape: "ball", radius: 8, layer: ["unknown_layer"] },
-        new LayerRegistry({ player: 0, ground: 1 }, layerOnError),
-      ),
-    );
+  it("an unknown layer throws PHYSICS2D:UNKNOWN_LAYER whose first line has no [Physics2D] tag", async () => {
+    const { api } = await started();
+    const collider = { id: "membership", shape: "ball", radius: 8 } as const;
+    const chunk = {
+      ...{ key: "0:0", chunkX: 0, chunkY: 0, checksum: "1", rects: [] },
+      colliders: [{ ...collider, layer: ["unknown_layer"] }],
+    };
+    const error = gwen(() => api.loadTilemapPhysicsChunk(chunk, 0, 0));
     expect(error.code).toBe(errors.Physics2DErrorCodes.UNKNOWN_LAYER);
-    expect(head(error).startsWith('[GWEN] Unknown layer "unknown_layer"')).toBe(true);
+    expect(head(error).startsWith('[Physics2DPlugin()] Unknown layer "unknown_layer"')).toBe(true);
     expect(head(error)).not.toContain("[Physics2D]");
   });
 
@@ -110,10 +99,7 @@ describe("physics2d error messages", () => {
   });
 
   it("an invalid collider throws PHYSICS2D:INVALID_COLLIDER with no composable", () => {
-    const registry = new LayerRegistry({}, layerOnError);
-    const error = gwen(() =>
-      addPrefabCollider(bare(), 1, { id: "ball-1", shape: "ball" }, registry),
-    );
+    const error = gwen(() => addPrefabCollider(bare(), 1, { id: "ball-1", shape: "ball" }));
     expect(error.code).toBe(errors.Physics2DErrorCodes.INVALID_COLLIDER);
     expect(error.composable).toBeUndefined();
     expect(head(error).startsWith("[GWEN] Invalid collider config")).toBe(true);

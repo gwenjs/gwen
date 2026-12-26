@@ -9,7 +9,7 @@ import type {
   PhysicsMaterialPreset,
   PhysicsMaterialPresetName,
 } from "./materials";
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { LayerSelector, PhysicsGroup } from "@gwenjs/physics-core";
 import type { PhysicsGroundedRole } from "./bodies";
 import type { CollisionContact } from "./events";
 import type { Physics2DAPI } from "./api";
@@ -89,6 +89,8 @@ export interface PhysicsColliderDef extends PhysicsMaterialPreset {
   groundedRole?: PhysicsGroundedRole;
   layer?: LayerSelector;
   mask?: LayerSelector;
+  /** The group of this collider. It wins over the one of the chunk. Lost when baked to JSON. */
+  group?: PhysicsGroup;
 }
 
 export const PHYSICS2D_BRIDGE_SCHEMA_VERSION = 2;

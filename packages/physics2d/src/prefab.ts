@@ -1,7 +1,6 @@
 import type { PhysicsColliderDef, ColliderOptions, Physics2DAPI } from "./types/index";
 import { PHYSICS_MATERIAL_PRESETS } from "./types/index";
-import type { LayerRegistry } from "@gwenjs/physics-core";
-import { LAYER_ALL } from "./config";
+import type { PhysicsGroup } from "@gwenjs/physics-core";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics2DErrorCodes } from "./errors";
 
@@ -29,9 +28,9 @@ export function addPrefabCollider(
   service: Physics2DAPI,
   entityId: EntityId,
   collider: PhysicsColliderDef,
-  registry: LayerRegistry,
   colliderId?: number,
   defaultFriction = 0,
+  defaultGroup?: PhysicsGroup,
 ): void {
   const material = resolveMaterial(collider.material, collider, {
     friction: defaultFriction,
@@ -43,10 +42,14 @@ export function addPrefabCollider(
     friction: material.friction,
     isSensor: collider.isSensor ?? false,
     density: material.density,
-    layer: collider.layer === undefined ? LAYER_ALL : registry.resolve(collider.layer, "layer"),
-    mask: collider.mask === undefined ? LAYER_ALL : registry.resolve(collider.mask, "mask"),
     ...(colliderId !== undefined ? { colliderId } : {}),
   };
+
+  // As written: the service alone resolves them, and warns when a group comes with the others.
+  if (collider.layer !== undefined) colliderOpts.layer = collider.layer;
+  if (collider.mask !== undefined) colliderOpts.mask = collider.mask;
+  const group = collider.group ?? defaultGroup;
+  if (group !== undefined) colliderOpts.group = group;
 
   if (collider.offsetX !== undefined) {
     colliderOpts.offsetX = collider.offsetX;

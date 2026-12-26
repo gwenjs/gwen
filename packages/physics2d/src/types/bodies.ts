@@ -3,7 +3,12 @@
  */
 
 import type { Vec2 } from "@gwenjs/math";
-import type { BodyCollider, LayerSelector, SphereColliderOptions } from "@gwenjs/physics-core";
+import type {
+  BodyCollider,
+  LayerSelector,
+  PhysicsGroup,
+  SphereColliderOptions,
+} from "@gwenjs/physics-core";
 
 export type { BodyKind } from "@gwenjs/physics-core";
 export { BODY_KIND_CODE } from "@gwenjs/physics-core";
@@ -30,6 +35,8 @@ export interface ColliderOptions {
    * @default 0xFFFFFFFF (all layers)
    */
   mask?: LayerSelector;
+  /** The group of the collider, from `defineCollisions`. It wins over `layer` and `mask`. */
+  group?: PhysicsGroup;
   /**
    * Stable collider id propagated to collision events.
    * `undefined` means absent (legacy mono-collider fallback).
@@ -190,7 +197,7 @@ export type SphereColliderHandle = BodyCollider;
 export type CapsuleColliderHandle = BodyCollider;
 
 /** The options of the 2D sphere collider, the `radius` replaced by points. */
-type PointColliderOptions = Omit<SphereColliderOptions<"2d">, "radius" | "group"> & {
+type PointColliderOptions = Omit<SphereColliderOptions<"2d">, "radius"> & {
   /** World units, relative to the actor, moved by `offsetX` and `offsetY`. Copied at the call. */
   readonly points: readonly { readonly x: number; readonly y: number }[];
 };

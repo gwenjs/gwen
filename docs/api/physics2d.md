@@ -255,7 +255,7 @@ const sig: (options: BoxColliderOptions<"2d">) => BoxColliderHandle = useBoxColl
 void sig;
 ```
 
-**Description.** Adds a box to the body of the actor. `w` and `h` are full sizes. The collider half-extents are `w / 2` and `h / 2`. Optional fields: `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. There is no `isSensor` and no `material`. `offsetX` and `offsetY` move the collider from the body. They do not move the body.
+**Description.** Adds a box to the body of the actor. `w` and `h` are full sizes. The collider half-extents are `w / 2` and `h / 2`. Optional fields: `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`, `group`. There is no `isSensor` and no `material`. `offsetX` and `offsetY` move the collider from the body. They do not move the body.
 
 **Returns:** `BoxColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`, `touching`, `onEnter`, `onExit`)
 
@@ -289,7 +289,7 @@ const sig: (options: SphereColliderOptions<"2d">) => SphereColliderHandle = useS
 void sig;
 ```
 
-**Description.** Adds a circle to the body of the actor. Fields: `radius`, and the optional `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. It is solid by default. There is no `isSensor` and no `material`.
+**Description.** Adds a circle to the body of the actor. Fields: `radius`, and the optional `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`, `group`. It is solid by default. There is no `isSensor` and no `material`.
 
 **Returns:** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`, `touching`, `onEnter`, `onExit`). `colliderId` is the id that collision and sensor events report.
 
@@ -304,7 +304,7 @@ const sig: (options: CapsuleColliderOptions<"2d">) => CapsuleColliderHandle = us
 void sig;
 ```
 
-**Description.** Adds a vertical capsule, with round ends, to the body of the actor. `height` is the total height, from end to end. Under `2 * radius`, the collider is a ball of radius `radius`. In 3D, `height` is the cylinder length. Fields: `radius`, `height`, and the optional `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `layer`, `mask`.
+**Description.** Adds a vertical capsule, with round ends, to the body of the actor. `height` is the total height, from end to end. Under `2 * radius`, the collider is a ball of radius `radius`. In 3D, `height` is the cylinder length. Fields: `radius`, `height`, and the optional `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `layer`, `mask`, `group`.
 
 **Returns:** `CapsuleColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`, `touching`, `onEnter`, `onExit`)
 
@@ -319,7 +319,7 @@ const sig: (options: PolygonColliderOptions) => PolygonColliderHandle = usePolyg
 void sig;
 ```
 
-**Description.** Adds a convex polygon to the body of the actor. `points` is a list of `{ x, y }` in world units, relative to the actor, and `offsetX` and `offsetY` move them. A polygon has 3 points or more, in either direction, and closes by itself. It is convex: a concave one is refused, not repaired. Split it in several polygons. The other options are those of `useSphereCollider` without `radius`: `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`. Bad points throw `PHYSICS2D:INVALID_BODY_RECORD` when the body is built, with the rule in the message.
+**Description.** Adds a convex polygon to the body of the actor. `points` is a list of `{ x, y }` in world units, relative to the actor, and `offsetX` and `offsetY` move them. A polygon has 3 points or more, in either direction, and closes by itself. It is convex: a concave one is refused, not repaired. Split it in several polygons. The other options are those of `useSphereCollider` without `radius`: `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`, `group`. Bad points throw `PHYSICS2D:INVALID_BODY_RECORD` when the body is built, with the rule in the message.
 
 **Returns:** `PolygonColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`, `touching`, `onEnter`, `onExit`)
 
@@ -350,7 +350,7 @@ const sig: (options: PolylineColliderOptions) => PolylineColliderHandle = usePol
 void sig;
 ```
 
-**Description.** Adds a polyline, the segments between its points, to the body of the actor. `points` is a list of `{ x, y }` in world units, relative to the actor, and `offsetX` and `offsetY` move them. A polyline needs 2 different points. It is open and two-sided. It has no mass: use it for the ground of a static or kinematic body. The other options are those of `useSphereCollider` without `radius`. Bad points throw `PHYSICS2D:INVALID_BODY_RECORD` when the body is built, with the rule in the message.
+**Description.** Adds a polyline, the segments between its points, to the body of the actor. `points` is a list of `{ x, y }` in world units, relative to the actor, and `offsetX` and `offsetY` move them. A polyline needs 2 different points. It is open and two-sided. It has no mass: use it for the ground of a static or kinematic body. The other options are those of `useSphereCollider` without `radius`, `group` included. Bad points throw `PHYSICS2D:INVALID_BODY_RECORD` when the body is built, with the rule in the message.
 
 A body slides over the joints of a polyline. A one-way polyline works as a one-way box, and a capsule that jumps exactly through one of its joints can end on top.
 
@@ -689,8 +689,8 @@ export function push(entityId: EntityId): void {
 | `setLinearDamping` | `(entityId: EntityId, damping: number) => void` | Update linear damping coefficient at runtime (≥ 0). Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body |
 | `getLinearVelocity` | `(entityId: EntityId, out?: Physics2DVelocity) => Physics2DVelocity \| null` | Read current linear velocity. With `out`, fills and returns it: no allocation. Without it, returns a new object. `null` without a body, `out` unchanged |
 | `addRigidBody` | `(entityId: EntityId, type: BodyKind, x: number, y: number, opts?) => number`, or `(entityId: EntityId, type: BodyKind, x?: undefined, y?: undefined, opts?) => number` with no `x`, `y` | Add a body. With `x` and `y` it starts there. Without them it starts at the pose of the transform |
-| `addBoxCollider` | `(entityId: EntityId, hw: number, hh: number, opts?) => void` | Add a box collider of half-sizes `hw` and `hh` to the body of an entity. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body. `opts.oneWay` makes a one-way platform |
-| `addBallCollider` | `(entityId: EntityId, radius: number, opts?) => void` | Add a circle collider to the body of an entity. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body |
+| `addBoxCollider` | `(entityId: EntityId, hw: number, hh: number, opts?) => void` | Add a box collider of half-sizes `hw` and `hh` to the body of an entity. `opts.group` is a group of `defineCollisions`. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body. `opts.oneWay` makes a one-way platform |
+| `addBallCollider` | `(entityId: EntityId, radius: number, opts?) => void` | Add a circle collider to the body of an entity. `opts.group` is a group of `defineCollisions`. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body |
 | `removeBody` | `(entityId: EntityId) => void` | Remove the body of an entity. Nothing happens when the entity owns no body |
 | `hasBody` | `(entityId: EntityId) => boolean` | `true` when the entity owns a body in this world. `false` for a live entity with no body and for a dead entity, with no throw. Use it to avoid `PHYSICS2D:BODY_NOT_FOUND` |
 | `getBodyKind` | `(entityId: EntityId) => BodyKind \| undefined` | The kind of the body the entity owns: `"fixed"`, `"dynamic"` or `"kinematic"`. `undefined` for a live entity with no body. Throws `PHYSICS2D:STALE_ENTITY` for a dead entity |
@@ -707,9 +707,9 @@ export function push(entityId: EntityId): void {
 | `queryRect` | `(x, y, hw, hh, opts?) => EntityId[]` | Return all entities whose colliders intersect an AABB |
 | `pointQuery` | `(x, y, opts?) => EntityId[]` | Return all entities whose colliders contain a point |
 | `findPath` | `(from: { x: number; y: number }, to: { x: number; y: number }, opts?: FindPathOptions) => Array<{ x: number; y: number }>` | Find a 4-connected grid path in world units. See [findPath](#find-path) |
-| `loadTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Load a baked tilemap chunk at the offset `x`, `y`. A chunk with the same `key` and `checksum` is kept. The same `key` with another `checksum` replaces it |
+| `loadTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Load a baked tilemap chunk at the offset `x`, `y`. `opts.group` is the group of each collider with none of its own. A chunk with the same `key` and `checksum` is kept. The same `key` with another `checksum` replaces it |
 | `unloadTilemapPhysicsChunk` | `(key: string) => void` | Unload the chunk loaded under `key`. An unknown key does nothing |
-| `patchTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Unload the chunk with the same `key`, then load `chunk`. Not to be confused with the `patchTilemapPhysicsChunk(opts)` function of Tilemap Support, which only bakes a chunk |
+| `patchTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Unload the chunk with the same `key`, then load `chunk` with `opts`, its `group` included. Not to be confused with the `patchTilemapPhysicsChunk(opts)` function of Tilemap Support, which only bakes a chunk |
 
 :::tip
 Most body manipulation (forces, velocities, impulses) is done through the handle returned by `useDynamicBody()` — not through `usePhysics2D()` directly. The service API is primarily used for collision event polling and spatial queries.
@@ -1110,7 +1110,7 @@ Extra solver iterations add substeps for the whole island that contains the body
 
 ### BoxColliderOptions
 
-`BoxColliderOptions<"2d">` is `w`, `h`, `offsetX?`, `offsetY?`, `sensor?`, `friction?`, `restitution?`, `oneWay?`, `layer?` and `mask?`. There is no `width` field. `d`, `isSensor` and `material` exist only on the 3D form.
+`BoxColliderOptions<"2d">` is `w`, `h`, `offsetX?`, `offsetY?`, `sensor?`, `friction?`, `restitution?`, `oneWay?`, `layer?`, `mask?` and `group?`. There is no `width` field. `d`, `isSensor` and `material` exist only on the 3D form.
 
 ### SphereColliderOptions
 
@@ -1131,6 +1131,10 @@ Use `KinematicBodyOptions<"2d">`. Fields: `initialPosition?` (`Vec2`), `initialR
 ### StaticBodyOptions<"2d">
 
 Fields: `layer?`, `mask?`. A sensor is `sensor: true` on the shape.
+
+### ColliderOptions
+
+The options of `addBoxCollider` and `addBallCollider`: `restitution?`, `friction?`, `isSensor?`, `density?`, `layer?`, `mask?`, `group?`, `colliderId?`, `offsetX?`, `offsetY?` and `oneWay?`.
 
 ### QueryFilter
 
