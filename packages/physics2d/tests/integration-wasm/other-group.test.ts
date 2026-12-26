@@ -190,10 +190,11 @@ describe("2D contact.otherGroup", () => {
     expect(await twinTouch(0)).toEqual([[1, "item"]]);
     expect(await touch(0)).toEqual([[1, "wall"]]);
     // A pool reuse keeps the group.
+    let own: BodyCollider | undefined;
     physics.removeBody(next);
     const Pooled = defineActor(definePrefab([]), () => {
       useStaticBody();
-      useSphereCollider({ radius: 0.5, group: Groups.player });
+      own = useSphereCollider({ radius: 0.5, group: Groups.player });
     });
     await engine.use(Pooled._plugin);
     const Pool = defineActorPool(Pooled, { size: 1 });
@@ -203,8 +204,26 @@ describe("2D contact.otherGroup", () => {
     expect(await touch(0)).toEqual([[0, "player"]]);
     pool.release(id);
     await world.advance();
+    // Released: it hears no more, and its frozen body still gives its group.
+    expect(await touch(0)).toEqual([[0, "player"]]);
+    expect(own?.touching).toBe(0);
     expect(engine.run(() => pool.acquire())).toBe(id);
     expect(await touch(0)).toEqual([[0, "player"]]);
+    // The actor frees an id, then the service takes it.
+    const freed = await world.actor(20, () => {
+      useStaticBody();
+      return useSphereCollider({ radius: 0.5, group: Groups.player });
+    });
+    freed.parts.remove();
+    physics.addBallCollider(freed.id, 0.5, { colliderId: 0 });
+    expect(await touch(20)).toEqual([[0, undefined]]);
+    // A collider of the actor added once its body is built.
+    await world.actor(30, (id) => {
+      useStaticBody();
+      physics.addBallCollider(id, 0.5, { colliderId: 7, offsetY: 50 });
+      useSphereCollider({ radius: 0.5, group: Groups.wall });
+    });
+    expect(await touch(30)).toEqual([[0, "wall"]]);
   });
 
   it("otherGroup throws after its callback", async () => {
