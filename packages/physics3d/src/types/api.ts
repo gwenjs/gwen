@@ -380,7 +380,7 @@ export interface Physics3DAPI {
    *   previous one: an omitted field takes its default, it does not keep its previous value.
    *   Defaults: `friction` and `restitution` from the `default` material preset (`0.5` and `0`)
    *   or from `material` when given, `isSensor` `false`, `layer` and `mask` `0xFFFFFFFF`
-   *   (every layer), `offsetX`, `offsetY` and `offsetZ` `0`.
+   *   (every layer), `offsetX`, `offsetY` and `offsetZ` `0`. A `group` wins over `layer` and `mask`.
    * @returns `true` on success; `false` if the entity has no body.
    * @throws {GwenWasmError} A typed error when Rust rejects the rebuild. The registry geometry is
    *   left as it was.
@@ -401,6 +401,7 @@ export interface Physics3DAPI {
       | "material"
       | "layer"
       | "mask"
+      | "group"
       | "offsetX"
       | "offsetY"
       | "offsetZ"

@@ -192,9 +192,9 @@ Un `friction` ou `restitution` explicite remplace ce seul champ du preset `mater
 
 `useConvexCollider` et chaque forme de `useCompoundCollider` prennent `sensor` (`isSensor` avant).
 
-**Convexe** accepte `sensor`, `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Il n'a ni décalage de position ni `oneWay`. Les sommets sont copiés à l'appel.
+**Convexe** accepte `sensor`, `layer`, `mask`, `group`, `material`, `friction` et `restitution` avec le même sens. Il n'a ni décalage de position ni `oneWay`. Les sommets sont copiés à l'appel.
 
-**Heightfield** accepte `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Il n'a ni `sensor`, ni `oneWay`, ni décalage de position. Les hauteurs sont copiées à l'appel.
+**Heightfield** accepte `layer`, `mask`, `group`, `material`, `friction` et `restitution` avec le même sens. Il n'a ni `sensor`, ni `oneWay`, ni décalage de position. Les hauteurs sont copiées à l'appel.
 
 `useHeightfieldCollider` renvoie un `HeightfieldColliderHandle3D` : un `BodyCollider` avec `update()`. `update(heights)` copie les hauteurs, garde `colliderId`, `enabled`, le matériau et le filtre, et ne fait rien après `remove()`. Sans corps dans le monde (dans la factory, ou désactivé) les hauteurs ne sont pas vérifiées : la construction suivante lève `PHYSICS3D:INVALID_SHAPE` ou `INVALID_COLLIDER`. Dans le monde, des hauteurs refusées lèvent les mêmes codes et le collider sort du monde jusqu'à un `update()` valide, ou une construction suivante avec les dernières hauteurs valides.
 
@@ -204,9 +204,9 @@ useHeightfieldCollider({ heights: new Float32Array(16), rows: 4, cols: 4, scaleX
 useBoxCollider({ w: 1, h: 4, d: 32, offsetX: 16 })
 ```
 
-**Mesh** accepte `offsetX`, `offsetY`, `offsetZ`, `sensor`, `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Un `friction` ou `restitution` explicite remplace ce seul champ du preset `material`, `0` compris. La densité du preset n'est pas appliquée à un mesh.
+**Mesh** accepte `offsetX`, `offsetY`, `offsetZ`, `sensor`, `layer`, `mask`, `group`, `material`, `friction` et `restitution` avec le même sens. Un `friction` ou `restitution` explicite remplace ce seul champ du preset `material`, `0` compris. La densité du preset n'est pas appliquée à un mesh.
 
-**Compound** accepte `layer` et `mask` avec le même sens, partagés par toutes les formes. Il n'a pas de `material`. Chaque forme de `shapes` a son propre décalage, son `sensor`, sa `friction` et sa `restitution`. Sans `layer` ou `mask`, ceux du corps valent.
+**Compound** accepte `layer`, `mask` et `group` avec le même sens, partagés par toutes les formes. Il n'a pas de `material`. Chaque forme de `shapes` a son propre décalage, son `sensor`, sa `friction` et sa `restitution`. Sans `layer`, `mask` ni `group`, ceux du corps valent.
 
 **Collider de boîte :**
 - `w: number` — Largeur (X)
@@ -441,7 +441,7 @@ Une articulation dont un ancrage, un axe, un ressort, une valeur de moteur ou un
 
 ## Groupes de collision
 
-`defineCollisions` crée une table de groupes. Chaque clé est un groupe, et sa liste nomme les groupes qu'il touche. Donnez son `group` à un collider boîte, sphère ou capsule. Les autres formes n'en prennent pas encore.
+`defineCollisions` crée une table de groupes. Chaque clé est un groupe, et sa liste nomme les groupes qu'il touche. Chaque collider 3D prend un `group` ; un compound en prend un seul pour toutes ses formes. Les appels de service `addCollider`, `addCompoundCollider`, `rebuildMeshCollider` et `bulkSpawnStaticBoxes` le prennent aussi.
 
 ```ts
 import { defineCollisions } from '@gwenjs/physics3d'

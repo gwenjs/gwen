@@ -1,5 +1,5 @@
 import type { Physics3DColliderOptions } from "../types/colliders";
-import { LAYER_ALL, type PhysicsGroup } from "@gwenjs/physics-core";
+import { LAYER_ALL } from "@gwenjs/physics-core";
 import { _fetchBvhBuffer } from "./bvh-fetch";
 import {
   getBvhWorker,
@@ -26,7 +26,6 @@ declare global {
 type LateColliderOptions = Physics3DColliderOptions & {
   readonly oneWay?: boolean | undefined;
   readonly axis?: "x" | "y" | "z" | undefined; // Capsule only.
-  readonly group?: PhysicsGroup | undefined; // Box, sphere and capsule only.
 };
 
 /** Keeps a load under its slot and its id, with the body it started on. */

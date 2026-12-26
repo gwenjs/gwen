@@ -7,7 +7,6 @@ import {
   type ActorBody,
   type ColliderSurface,
   type LayerSelector,
-  type PhysicsGroup,
 } from "@gwenjs/physics-core";
 import type { Quat, Vec3 } from "@gwenjs/math";
 import { GwenError, type EntityId } from "@gwenjs/schema";
@@ -44,7 +43,8 @@ export type Collider3D = Omit<
   Physics3DColliderOptions,
   "colliderId" | "shape" | "__bvhUrl" | keyof ColliderSurface
 > &
-  ColliderSurface & { readonly group?: PhysicsGroup } & (
+  ColliderSurface &
+  (
     | {
         readonly shape: Shape<"box" | "sphere" | "capsule">;
         readonly oneWay?: boolean;

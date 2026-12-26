@@ -2,7 +2,7 @@
  * @file useHeightfieldCollider() — attaches a grid-based heightfield collider
  * to the current entity for efficient terrain collision.
  */
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { LayerSelector, PhysicsGroup } from "@gwenjs/physics-core";
 import type { HeightfieldColliderHandle3D, Physics3DColliderOptions } from "../types/colliders";
 import { usePhysics3D } from "../composables";
 import { onDestroy, useEntityId } from "#gwen/actor";
@@ -39,6 +39,8 @@ export interface HeightfieldColliderOptions {
   layer?: LayerSelector;
   /** Collision mask. Same shapes as `layer`. */
   mask?: LayerSelector;
+  /** A group of `defineCollisions`. It wins over `layer` and `mask`, and those of the body. */
+  group?: PhysicsGroup;
   /**
    * Material preset name. Built-in names are `default`, `ice`, `rubber`, and `metal`.
    * An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`. Resolved on the WASM backend only.
@@ -96,7 +98,7 @@ export function useHeightfieldCollider(
   const physics = usePhysics3D();
   const entityId = useEntityId("useHeightfieldCollider");
   const { rows, cols, scaleX = 1, scaleY = 1, scaleZ = 1 } = options;
-  const { friction, restitution, layer, mask, material } = options;
+  const { friction, restitution, layer, mask, group, material } = options;
   // A copy: the body is built later, and again at each build.
   const heights = new Float32Array(options.heights);
   const shape = { type: "heightfield" as const, heights, rows, cols, scaleX, scaleY, scaleZ };
@@ -137,7 +139,7 @@ export function useHeightfieldCollider(
   };
   const record = useActorBody3D(physics);
   const base = record.add({
-    ...{ shape, mesh: add, layer, mask },
+    ...{ shape, mesh: add, layer, mask, group },
     ...(friction === undefined ? {} : { friction }),
     ...(restitution === undefined ? {} : { restitution }),
     ...(material === undefined ? {} : { material }),

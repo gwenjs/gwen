@@ -29,8 +29,8 @@ export type { CompoundColliderOptions3D } from "../types/colliders";
  * The shapes go on the one body of the actor, in any order with the body composable. With none,
  * that body is static, at the actor's node. An empty list adds nothing.
  *
- * @param options - Ordered list of primitive shapes and optional shared layer/mask. Without them,
- *   each shape takes those of the body.
+ * @param options - Ordered list of primitive shapes and optional shared layer/mask or group.
+ *   Without them, each shape takes the layer and mask of the body.
  * @returns A {@link CompoundColliderHandle3D} with the index in the actor of each shape, in
  *   `options.shapes` order, and a `remove()` method that detaches them all. `colliders` holds
  *   the handle of each shape, in the same order.
@@ -79,12 +79,12 @@ export function useCompoundCollider(
   // Outside an actor, the error names this composable.
   useEntityId("useCompoundCollider");
 
-  const { shapes, layer, mask } = options;
+  const { shapes, layer, mask, group } = options;
   // With no shape, no record: an empty list alone makes no body.
   const added = shapes.map((spec) => {
     const { offsetX, offsetY, offsetZ, sensor = false, friction, restitution, ...shape } = spec;
     return useActorBody3D(physics).add({
-      ...{ shape, offsetX, offsetY, offsetZ, layer, mask, isSensor: sensor },
+      ...{ shape, offsetX, offsetY, offsetZ, layer, mask, group, isSensor: sensor },
       ...(friction === undefined ? {} : { friction }),
       ...(restitution === undefined ? {} : { restitution }),
     });
