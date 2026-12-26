@@ -4,28 +4,67 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const EN = "docs/api/physics-core.md";
-const FR = "docs/fr/api/physics-core.md";
 
-/** The lines of the `## Migration` section of `rel`, up to the next `## ` heading. */
-const migration = (rel: string): string[] =>
-  (readFileSync(path.join(root, rel), "utf8").split("\n## Migration")[1] ?? "")
-    .split("\n## ")[0]
-    ?.split("\n") ?? [];
+/** One page: the four rows as words in reading order, and the texts of the old rows. */
+const PAGES = [
+  {
+    file: "docs/api/physics-core.md",
+    heading: "### Behaviour changes",
+    rows: [
+      ["`contact.entityA`", "`contact.entityB`", "->", "`other`"],
+      ["second argument", "`entityId`", "->", "`onAnyContact"],
+      ["`started: false`", "->", "`onContactEnd"],
+      ["`onContact` on a sensor", "->", "`onEnter`", "`onExit`"],
+    ],
+    old: [
+      "Registry callbacks receive",
+      "Removing an `onContact` callback",
+      "no longer throws `CORE:OUTSIDE_ACTOR_CONTEXT`",
+      "`onContact` (3D) called inside an actor",
+    ],
+    kept: "A frame with no owned contact emits no `physics:collision`.",
+  },
+  {
+    file: "docs/fr/api/physics-core.md",
+    heading: "### Changements de comportement",
+    rows: [
+      ["`contact.entityA`", "`contact.entityB`", "->", "`other`"],
+      ["second argument", "`entityId`", "->", "`onAnyContact"],
+      ["`started: false`", "->", "`onContactEnd"],
+      ["`onContact` sur un capteur", "->", "`onEnter`", "`onExit`"],
+    ],
+    old: [
+      "Les callbacks du registre",
+      "Retirer un callback `onContact`",
+      "ne lève plus `CORE:OUTSIDE_ACTOR_CONTEXT`",
+      "`onContact` (3D) appelé dans un acteur",
+    ],
+    kept: "Une frame sans contact possédé n'émet pas `physics:collision`.",
+  },
+];
 
-/** A page, then the words one Migration row must hold: the 2D change, then the 3D change. */
-const ROWS = [
-  [EN, "`onContact` (2D)", "outside an actor", "OUTSIDE_ACTOR_CONTEXT"],
-  [EN, "`onContact` (3D)", "inside an actor", "`entityId`"],
-  [FR, "`onContact` (2D)", "hors d'un acteur", "OUTSIDE_ACTOR_CONTEXT"],
-  [FR, "`onContact` (3D)", "dans un acteur", "`entityId`"],
-] as const;
+/** True when `line` holds the words, each after the one before. */
+function inOrder(line: string, words: readonly string[]): boolean {
+  let from = 0;
+  return words.every((word) => {
+    const at = line.indexOf(word, from);
+    from = at + word.length;
+    return at >= 0;
+  });
+}
 
 describe("physics-core contact migration", () => {
-  it("Migration names both onContact behaviour changes, EN and FR", () => {
-    const missing = ROWS.filter(
-      ([rel, ...words]) => !migration(rel).some((line) => words.every((w) => line.includes(w))),
-    ).map(([rel, first]) => `${rel}: ${first}`);
-    expect(missing).toEqual([]);
+  it("Migration gives the four onContact changes, old to new, EN and FR", () => {
+    for (const { file, heading, rows, old, kept } of PAGES) {
+      const migration =
+        readFileSync(path.join(root, file), "utf8").split("\n## Migration")[1] ?? "";
+      const behaviour = migration.split(`\n${heading}`)[1]?.split("\n## ")[0] ?? "";
+      const lines = behaviour.split("\n").filter((line) => line.startsWith("|"));
+      const missing = rows.filter((words) => !lines.some((line) => inOrder(line, words)));
+      expect({ file, missing }).toEqual({ file, missing: [] });
+      const left = old.filter((text) => migration.includes(text));
+      expect({ file, left }).toEqual({ file, left: [] });
+      expect(behaviour, file).toContain(kept);
+    }
   });
 });
