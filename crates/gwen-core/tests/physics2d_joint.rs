@@ -300,18 +300,19 @@ fn freeze(scene: &mut Scene, (slot, generation): (u32, u32), on: bool) -> Fallib
     Ok(())
 }
 
-/// A still and a dynamic body on entities with a component row: only those freeze.
-fn entities(scene: &mut Scene) -> Result<[(u32, u32); 2], Physics2DError> {
+/// A body of `kind` at `x` and a dynamic one 1 m on, on entities with a component row: only
+/// those freeze.
+fn entities(scene: &mut Scene, kind: u8, x: f32) -> Result<[(u32, u32); 2], Physics2DError> {
     let core = Physics2DError::Core;
     let type_id = scene.engine.register_component(&[0]).map_err(core)?;
     let mut ids = [(0, 0); 2];
-    for (x, id) in ids.iter_mut().enumerate() {
+    for (at, id) in ids.iter_mut().enumerate() {
         let entity = scene.engine.create_entity().map_err(core)?;
         *id = (entity.index(), entity.generation());
         let added = scene.engine.add_component(id.0, id.1, type_id, &[0; 4]);
         added.map_err(core)?;
-        let kind = if x == 0 { STILL } else { DYNAMIC };
-        scene.body(id.0, kind, x as f32, 1.0)?;
+        let kind = if at == 0 { kind } else { DYNAMIC };
+        scene.body(id.0, kind, x + at as f32, 1.0)?;
     }
     Ok(ids)
 }
@@ -348,7 +349,7 @@ fn changes_wake_and_freeze() -> Fallible {
 
     // A fixed joint holds body b up from a still body, unless it is off.
     let mut scene = Scene::new(-G, 1.0)?;
-    let [a, b] = entities(&mut scene)?;
+    let [a, b] = entities(&mut scene, STILL, 0.0)?;
     let height = |scene: &mut Scene| -> Result<f32, Physics2DError> {
         scene.step(30)?;
         Ok(scene.pose(b.0)?[1])
@@ -382,6 +383,25 @@ fn changes_wake_and_freeze() -> Fallible {
         "disabled and enabled while frozen",
     );
 
+    // Both frozen, one thaws: the joint stays off until the other does, away from the origin.
+    let mut scene = Scene::new(0.0, 1.0)?;
+    let [a, b] = entities(&mut scene, DYNAMIC, 100.0)?;
+    scene.add(FIXED, (a.0, b.0), HALVES, &[])?;
+    scene.step(5)?;
+    freeze(&mut scene, a, true)?;
+    freeze(&mut scene, b, true)?;
+    scene.step(5)?;
+    freeze(&mut scene, a, false)?;
+    scene.step(60)?;
+    close(scene.pose(a.0)?[0], 100.0, 0.05, "a thawed alone");
+    freeze(&mut scene, b, false)?;
+    scene.engine.physics_apply_impulse(b.0, 0.0, 5.0)?;
+    scene.step(60)?;
+    let ([_, low, _], [_, high, _]) = (scene.pose(a.0)?, scene.pose(b.0)?);
+    check(
+        low > 0.5 && high - low < 1.1,
+        ("a follows b again", low, high),
+    );
     Ok(())
 }
 
