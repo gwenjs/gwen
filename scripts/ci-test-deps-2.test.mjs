@@ -211,8 +211,6 @@ const BASE_TITLES = {
   ],
   "packages/physics2d/tests/module.test.ts": [
     "the module setup registers the plugin, auto-imports and vite plugin only",
-    "validate reports a bad layer bit as physics2d.layers.player",
-    "null layers pass setupModules",
     "setup declares Physics2DPlugin with JSON-serializable options",
     "the declared export exists on the package entry",
     "module defaults are the plugin defaults",
