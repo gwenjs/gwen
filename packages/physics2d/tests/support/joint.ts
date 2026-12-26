@@ -61,15 +61,12 @@ export async function openJoints(gravityY = -10) {
   /** The ids still in the world. The probe enables them: not for a test on a disabled joint. */
   const alive = (): number[] => made.filter((id) => wasm.physics_change_joint(id, 1));
   const advance = (frames: number) => handle.advance(frames, 1 / 60);
-  const define = (setup: () => void, name?: string) => {
-    const factory = () => {
+  let defined = 0;
+  const define = (setup: () => void, name = `Joint${(defined += 1)}`) =>
+    actors.defineActor(name, Prefab, () => {
       setup();
       return {};
-    };
-    return name === undefined
-      ? actors.defineActor(Prefab, factory)
-      : actors.defineActor(name, Prefab, factory);
-  };
+    });
   const spawn = async (setup: () => void, at: Point = [0, 0]) => {
     const def = define(setup);
     await engine.use(def._plugin);
