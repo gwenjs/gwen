@@ -1,0 +1,155 @@
+/** @file useCharacterController() — the actor's kinematic body, moved as a 2D character. */
+import { onDisable, useEntityId } from "#gwen/actor";
+import type { Vec2 } from "@gwenjs/math";
+import { ownerOf, ownsBody } from "@gwenjs/physics-core";
+import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
+
+import { usePhysics2D } from "../composables";
+import { Physics2DErrorCodes } from "../errors";
+import { useActorBody2D } from "../plugin/actor-body";
+import { failExport } from "../plugin/wasm-errors";
+import { seamOf, viewOf } from "./cast-ray";
+
+/** `u32::MAX`: the ground has no entity, a tilemap chunk for one. */
+const NONE = 0xffff_ffff;
+
+/** Options of {@link useCharacterController}. */
+export interface CharacterControllerOpts {
+  /** Steepest ground it walks on, in degrees. Default 45. */
+  readonly slopeLimit?: number;
+  /** Highest step it climbs, in world units. Default 0.35 times `pixelsPerMeter`. */
+  readonly stepHeight?: number;
+  /** How far down it sticks to the ground, in world units. Default 0.2 times `pixelsPerMeter`. */
+  readonly snapToGround?: number;
+}
+
+/**
+ * Handle returned by {@link useCharacterController}.
+ * The three reads describe the ground at the end of the last `move()`. They are `false` and
+ * `null` before the first one, and again after a disable, a pool release, a hot swap or the
+ * plugin teardown.
+ */
+export interface UseCharacterControllerHandle {
+  /** `true` on a ground no steeper than `slopeLimit`. */
+  readonly grounded: boolean;
+  /** Normal of that ground, `null` when not grounded. A new object for each move that is read. */
+  readonly groundNormal: Vec2 | null;
+  /** Entity of that ground. `null` when not grounded, or on a collider with no entity. */
+  readonly groundEntity: EntityId | null;
+  /**
+   * Moves the body by `velocity * dt`, stopped and deflected by what it touches. It is there
+   * after the next physics step: call it once per frame. Nothing while there is no live body.
+   * @param velocity - Wanted velocity in world units per second. Add the gravity yourself.
+   * @param dt - Frame time in seconds.
+   * @throws {GwenError} `PHYSICS2D:NOT_INITIALIZED` after the plugin teardown, `INVALID_QUERY`
+   * for a refused number, `COLLIDER_NOT_FOUND` for a body with no solid collider.
+   */
+  move(velocity: Vec2, dt: number): void;
+}
+
+/**
+ * Makes the current actor a character: a kinematic 2D body that the character controller moves.
+ * Call it in a `defineActor()` factory, with a collider before or after it. It is the body of
+ * the actor: another body composable beside it throws.
+ * @param options - Ground, step and snap settings.
+ * @returns A {@link UseCharacterControllerHandle}.
+ * @throws {GwenError} `PHYSICS2D:BODY_ALREADY_EXISTS` with another body composable.
+ * @throws {GwenPluginNotFoundError} If `@gwenjs/physics2d` is not registered.
+ *
+ * @example
+ * ```typescript
+ * const hero = useCharacterController({ stepHeight: 8 })
+ * useBoxCollider({ w: 16, h: 32 })
+ * onUpdate((dt) => {
+ *   // The signs flip when `gravity.y < 0`.
+ *   velocity.y = hero.grounded ? (jump.pressed ? -300 : 0) : velocity.y + 900 * dt
+ *   hero.move(velocity, dt)
+ * })
+ * ```
+ */
+export function useCharacterController(
+  options: CharacterControllerOpts = {},
+): UseCharacterControllerHandle {
+  const physics = usePhysics2D();
+  const entityId = useEntityId("useCharacterController");
+  const seam = seamOf(physics);
+  const { st, surface, cfg } = seam;
+  const record = useActorBody2D(physics);
+  record.declare({ kind: "kinematic" }, "useCharacterController");
+  const slot = entityIndex(entityId);
+  const limit = ((options.slopeLimit ?? 45) * Math.PI) / 180;
+  const step = options.stepHeight ?? 0.35 * cfg.pixelsPerMeter;
+  const snap = options.snapToGround ?? 0.2 * cfg.pixelsPerMeter;
+
+  // The answer of the last move. A typed array: a fraction kept in a variable is boxed.
+  const normal = new Float32Array(2);
+  let walkable = false;
+  let under: EntityId | null = null;
+  let read: Vec2 | null = null;
+
+  const forget = (): void => {
+    walkable = false;
+  };
+  onDisable(forget);
+  // The next body can have the raw handle of this one: only the call tells them apart.
+  const disable = record.disable;
+  record.disable = () => {
+    forget();
+    disable();
+  };
+
+  /** True on a walkable ground, after a move of the body the actor has now. */
+  const standing = (): boolean => walkable && ownsBody(st, entityId) && record.active;
+
+  return {
+    get grounded() {
+      return standing();
+    },
+    get groundNormal() {
+      if (!standing()) return null;
+      read ??= { x: normal[0] ?? 0, y: normal[1] ?? 0 };
+      return read;
+    },
+    get groundEntity() {
+      return standing() ? under : null;
+    },
+    move(velocity: Vec2, dt: number): void {
+      if (st.currentEngine === null) {
+        throw new GwenError(
+          Physics2DErrorCodes.NOT_INITIALIZED,
+          "useCharacterController: move() after the plugin teardown.",
+        );
+      }
+      if (!record.active) return;
+      record.build();
+      const memory = surface.memory;
+      if (memory === null || !ownsBody(st, entityId)) return;
+      // Read before the first write: a getter may cast, in the same words.
+      const { x, y } = velocity;
+      let address: number;
+      try {
+        const pb = surface.exports;
+        const at = pb.physics_get_query_buffer_ptr() >>> 0;
+        const words = viewOf(seam, memory.buffer);
+        words.setFloat32(at, x * dt, true);
+        words.setFloat32(at + 4, y * dt, true);
+        words.setFloat32(at + 8, dt, true);
+        words.setFloat32(at + 12, limit, true);
+        words.setFloat32(at + 16, step, true);
+        words.setFloat32(at + 20, snap, true);
+        words.setFloat32(at + 24, walkable ? 1 : 0, true);
+        address = pb.physics_move_character(slot) >>> 0;
+      } catch (err) {
+        return failExport(st, "physics_move_character", err);
+      }
+      // Grounded, ground slot, then the normal. The call may have grown the memory.
+      const answer = viewOf(seam, memory.buffer);
+      walkable = answer.getUint32(address, true) === 1;
+      const ground = answer.getUint32(address + 4, true);
+      under = ground === NONE ? null : (ownerOf(st, ground) ?? null);
+      normal[0] = answer.getFloat32(address + 8, true);
+      normal[1] = answer.getFloat32(address + 12, true);
+      read = null;
+    },
+  };
+}

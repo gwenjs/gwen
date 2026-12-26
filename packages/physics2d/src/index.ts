@@ -26,6 +26,7 @@ export {
   usePolylineCollider,
   defineLayers,
   useKinematicBody,
+  useCharacterController,
   castRay,
   castShape,
   useRaycast,
@@ -36,6 +37,8 @@ export type {
   BoxColliderOptions,
   SphereColliderOptions,
   CapsuleColliderOptions,
+  CharacterControllerOpts,
+  UseCharacterControllerHandle,
 } from "./composables/index";
 export type {
   StaticBodyOptions,

@@ -174,6 +174,12 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 })
 ```
 
+#### useCharacterController(options?)
+
+`useCharacterController(options?: CharacterControllerOpts): UseCharacterControllerHandle`
+
+Fait de l'acteur un personnage : son corps cinématique, piloté par `move(velocity, dt)` sur les pentes, les marches et les plateformes mobiles. Options : `stepHeight` (0.35 m), `slopeLimit` (45, degrés), `skinWidth` (0.02 m), `snapToGround` (0.2 m), `slideOnSteepSlopes` et `applyImpulsesToDynamic` (true). Le handle donne `grounded`, `groundNormal` et `groundEntity`. Un monde en contient 32. Guide : [Contrôleur de personnage](/fr/physics/character-controller).
+
 ### Colliders
 
 Une boîte, une sphère, une capsule, un mesh, un convex et un compound vont sur l'unique corps de l'acteur, dans n'importe quel ordre avec le composable de corps, plusieurs formes sur un seul corps. Seule, une forme crée un corps statique au nœud de l'acteur. Un heightfield fait de même. Un compound est la forme courte de plusieurs appels de formes, dans l'ordre de sa liste ; une liste vide n'ajoute rien. Le `colliderId` d'une forme est son index dans l'acteur.

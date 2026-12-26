@@ -14,6 +14,11 @@ export { defineLayers } from "./define-layers";
 export { onContact } from "./on-contact";
 export { onSensorEnter, onSensorExit } from "./on-sensor";
 export { useKinematicBody } from "./use-kinematic-body";
+export { useCharacterController } from "./use-character-controller";
+export type {
+  CharacterControllerOpts,
+  UseCharacterControllerHandle,
+} from "./use-character-controller";
 export { castRay } from "./cast-ray";
 export { castShape } from "./cast-shape";
 export { useRaycast } from "./use-raycast";

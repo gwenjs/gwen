@@ -1,15 +1,17 @@
 ---
 title: Contrôleur de personnage
-description: Un personnage 3D qui franchit pentes, marches et plateformes mobiles avec useCharacterController.
+description: Un personnage 2D ou 3D qui franchit pentes et marches avec useCharacterController.
 ---
 
 # Contrôleur de personnage
 
-**Paquet :** `@gwenjs/physics3d`. En 3D seulement pour l'instant.
+**Paquets :** `@gwenjs/physics3d` et `@gwenjs/physics2d`.
 
 `useCharacterController(opts?: CharacterControllerOpts): UseCharacterControllerHandle`
 
-C'est le corps de l'acteur : un corps cinématique que seul `move()` pilote. Appelez-le dans `defineActor()`, avec un collider avant ou après. Avec `useKinematicBody()` ou un autre composable de corps dans le même acteur, il lève `PHYSICS3D:BODY_ALREADY_EXISTS`.
+C'est le corps de l'acteur : un corps cinématique que seul `move()` pilote. Appelez-le dans `defineActor()`, avec un collider avant ou après. Avec `useKinematicBody()` ou un autre composable de corps dans le même acteur, il lève `PHYSICS3D:BODY_ALREADY_EXISTS` (`PHYSICS2D:` en 2D).
+
+## En 3D
 
 ```ts check
 import { defineComponent, Types } from "@gwenjs/core";
@@ -37,11 +39,11 @@ export const HeroActor = defineActor(definePrefab([{ def: Position, defaults: { 
 });
 ```
 
-`move(velocity, dt)` déplace le corps de `velocity * dt`, arrêté et dévié par ce qu'il touche. Le corps y est après le pas physique suivant. La gravité et le saut sont à votre charge.
+`move(velocity, dt)` déplace le corps de `velocity * dt`, arrêté et dévié par ce qu'il touche. Le corps y est après le pas physique suivant. La gravité et le saut sont à votre charge. Appelez-le une fois par frame.
 
 ## Options
 
-Toutes sont facultatives. Les longueurs sont en mètres.
+Ce sont les options 3D. Toutes sont facultatives. Les longueurs sont en mètres.
 
 - `stepHeight` (0.35) : la plus haute marche franchie. `0` n'en franchit aucune.
 - `slopeLimit` (45) : le sol le plus raide sur lequel il marche, en degrés.
@@ -52,18 +54,49 @@ Toutes sont facultatives. Les longueurs sont en mètres.
 
 ## Au sol
 
-- `grounded` : `true` sur un sol pas plus raide que `slopeLimit`. Jamais `true` après un déplacement avec `velocity.y > 0`.
+- `grounded` : `true` sur un sol pas plus raide que `slopeLimit`. Jamais `true` après un déplacement qui monte.
 - `groundNormal` : la normale de ce sol, sinon `null`.
 - `groundEntity` : l'entité de ce sol, sinon `null`. Un collider sans entité donne `null`.
 
-Les trois décrivent la fin du dernier `move()`. Ils valent `false` et `null` avant le premier, puis de nouveau après une désactivation, un retour au pool ou un remplacement à chaud. Tant que l'acteur n'a pas de corps actif, `move()` ne fait rien. Après le démontage du plugin, il lève `PHYSICS3D:NOT_INITIALIZED`. Un monde contient 32 contrôleurs de personnage. L'apparition du 33e lève `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`.
+Les trois décrivent la fin du dernier `move()`. Ils valent `false` et `null` avant le premier, puis de nouveau après une désactivation, un retour au pool ou un remplacement à chaud. Tant que l'acteur n'a pas de corps actif, `move()` ne fait rien. Après le démontage du plugin, il lève `PHYSICS3D:NOT_INITIALIZED` ou `PHYSICS2D:NOT_INITIALIZED`. En 3D, un monde contient 32 contrôleurs de personnage. L'apparition du 33e lève `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`.
 
-## Pentes, marches, plateformes, poussée
+## Pentes, marches, plateformes, poussée en 3D
 
 - Une pente jusqu'à `slopeLimit` se monte et se descend. Une pente plus raide arrête le personnage, et `grounded` y vaut `false`. Une marche jusqu'à `stepHeight` est franchie.
 - Créez une plateforme mobile avec `useKinematicBody()` et pilotez-la avec `setVelocity`. Un personnage debout dessus se déplace avec elle.
 - Le personnage pousse les corps dynamiques qu'il rencontre. `applyImpulsesToDynamic: false` le désactive.
+- Un héros rendu au pool garde son contrôleur, l'un des 32.
+
+## En 2D
+
+En 2D, `+Y` va vers le bas avec la gravité par défaut. Les signes de la boucle s'inversent quand `gravity.y < 0`.
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { onUpdate } from "@gwenjs/core/system";
+import { useBoxCollider, useCharacterController } from "@gwenjs/physics2d";
+
+declare const jump: { readonly pressed: boolean };
+
+export const HeroActor = defineActor(definePrefab([]), () => {
+  const hero = useCharacterController({ slopeLimit: 45, stepHeight: 8, snapToGround: 4 });
+  useBoxCollider({ w: 16, h: 32 });
+  const velocity = { x: 120, y: 0 };
+
+  onUpdate((dt) => {
+    velocity.y = hero.grounded ? (jump.pressed ? -300 : 0) : velocity.y + 900 * dt;
+    hero.move(velocity, dt);
+  });
+});
+```
+
+Options, en degrés et en unités du monde : `slopeLimit` (45), `stepHeight` (0.35 fois `pixelsPerMeter`) et `snapToGround` (0.2 fois `pixelsPerMeter`). Il n'y a ni `skinWidth`, ni `slideOnSteepSlopes`, ni poussée des corps dynamiques. Une pente jusqu'à `slopeLimit` se parcourt, une marche jusqu'à `stepHeight` est franchie. Un nombre refusé lève `PHYSICS2D:INVALID_QUERY`, un corps sans collider solide `PHYSICS2D:COLLIDER_NOT_FOUND`.
+
+Limites connues :
+
+- Un héros qui démarre dans un mur n'en est pas repoussé.
+- Sous 0.002 de sa hauteur par frame, une capsule peut rester collée à une marche.
 
 ## Ce qu'il ne fait pas
 
-Ni gravité, ni saut, ni entrées : la vitesse est la vôtre. Il ne fait pas tourner l'acteur. Il n'a pas de plateformes à sens unique, et pas encore de 2D.
+Ni gravité, ni saut, ni entrées : la vitesse est la vôtre. Il ne fait pas tourner l'acteur. En 3D, il n'a pas de plateformes à sens unique.

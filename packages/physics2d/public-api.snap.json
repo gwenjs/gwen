@@ -19,6 +19,7 @@
       "patchTilemapPhysicsChunk",
       "useBoxCollider",
       "useCapsuleCollider",
+      "useCharacterController",
       "useCollider",
       "useDynamicBody",
       "useKinematicBody",
@@ -40,6 +41,7 @@
       "CapsuleColliderOptions",
       "CastRayOpts",
       "CastShapeOpts",
+      "CharacterControllerOpts",
       "ColliderOptions",
       "CollisionContact",
       "CollisionEvent",
@@ -79,6 +81,7 @@
       "StaticBodyHandle",
       "StaticBodyOptions",
       "TilemapPhysicsChunkMap",
+      "UseCharacterControllerHandle",
       "UseOverlapHandle",
       "UseRaycastHandle",
       "UseShapeCastHandle"

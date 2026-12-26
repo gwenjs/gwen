@@ -174,6 +174,12 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 })
 ```
 
+#### useCharacterController(options?)
+
+`useCharacterController(options?: CharacterControllerOpts): UseCharacterControllerHandle`
+
+Makes the actor a character: its kinematic body, driven by `move(velocity, dt)` over slopes, steps and moving platforms. Options: `stepHeight` (0.35 m), `slopeLimit` (45, degrees), `skinWidth` (0.02 m), `snapToGround` (0.2 m), `slideOnSteepSlopes` and `applyImpulsesToDynamic` (true). The handle reads `grounded`, `groundNormal` and `groundEntity`. A world holds 32. Guide: [Character controller](/physics/character-controller).
+
 ### Colliders
 
 A box, a sphere, a capsule, a mesh, a convex and a compound go on the one body of the actor, in any order with the body composable, several shapes on one body. Alone, a shape makes a static body at the actor's node. A heightfield does the same. A compound is a short form of several shape calls, in the order of its list; an empty list adds nothing. The `colliderId` of a shape is its index in the actor.
