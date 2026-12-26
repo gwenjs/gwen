@@ -14,48 +14,10 @@ import { readCollisionEvents } from "./events.js";
 import type { InternalCollisionEvent } from "./events.js";
 import { clearEngineContacts, createContactRegistry, createSensorRegistry } from "./registries.js";
 import { touchTables, type PhysicsSensorTracker } from "./touches.js";
-import type { CollisionContact, Dim } from "./types.js";
+import type { CollisionContact, Dim, SensorState } from "./types.js";
 
-/** One resolved contact of the last dispatch, written again each step. It never reaches a game. */
-interface StepContact {
-  entityA: EntityId;
-  entityB: EntityId;
-  started: boolean;
-  aColliderId: number | undefined;
-  bColliderId: number | undefined;
-}
-
-/** `callHook` for a caller of `callHookWith`: one listener after another, `engine` current. */
-function serial<A extends unknown[]>(
-  engine: GwenEngine,
-  listeners: readonly ((...args: A) => unknown)[],
-  args: A,
-  from = 0,
-): unknown {
-  for (let index = from; index < listeners.length; index += 1) {
-    const listener = listeners[index];
-    if (listener === undefined) continue;
-    let result: unknown;
-    try {
-      result = engine.run(() => listener(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-    if (isThenable(result)) {
-      return Promise.resolve(result).then(() => serial(engine, listeners, args, index + 1));
-    }
-  }
-  return undefined;
-}
-
-function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "then" in value &&
-    typeof value.then === "function"
-  );
-}
+/** A pool entry of the dispatch. A kept contact has its two entities written on it. */
+type PooledEvent = InternalCollisionEvent & { entityA?: EntityId; entityB?: EntityId };
 
 /**
  * Builds a plugin that steps one {@link PhysicsAdapter} on the engine that installs it.
@@ -68,16 +30,19 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
  * dispatch, and the queued events stay for the next step. No view, or a count of 0, emits nothing.
  * Otherwise sensor transitions run first. Inside one transition the registry
  * callbacks (`onSensorEnter` / `onSensorExit`) run, then `physics:sensor:changed`.
- * With no listener of that hook and no `onSensorEnter` / `onSensorExit` callback on the engine,
- * only the first transition of a frame calls the hook.
+ * At the first transition of a frame the plugin asks, with `callHookWith`, if that hook has a
+ * listener, and with one calls it with `callHook`: a `beforeEach` / `afterEach` spy sees that
+ * transition twice. With no listener and no `onSensorEnter` / `onSensorExit` callback on the
+ * engine, the later transitions of the frame call nothing.
  * When the resolved contact list is empty, the plugin calls neither
  * `physics:collision`, nor `onContact`, nor `onContacts`, nor `onContactsLazy`. Sensor
  * transitions of that frame still run. Otherwise the order continues with `physics:collision`,
  * `onContact`, `onContacts`, `onContactsLazy`, then the `onEnter` / `onExit` of actor colliders.
  * The list is built only for a listener of `physics:collision`, an `onContact` callback,
- * `onContacts` or a call of the `onContactsLazy` reader, once per frame. With none of them a
- * `beforeEach` / `afterEach` spy of the hook sees `[]`. With only a hook listener, `beforeEach`
- * gets the array before it is filled.
+ * `onContacts` or a call of the `onContactsLazy` reader, once per frame. The plugin asks with
+ * `callHookWith` if the hook has a listener: a `beforeEach` / `afterEach` spy sees that call,
+ * with an empty frozen list. With a listener the spy then sees the `callHook` call too, with
+ * the contacts.
  * A rejected `physics:collision` or `physics:sensor:changed` handler is reported.
  * A `started` that names a dormant entity is dropped, never queued, and so is the `stopped` of that
  * pair: the pair is detected again after the wake if it still touches. A `stopped` of a pair that
@@ -147,50 +112,46 @@ export function createPhysicsPlugin<
         // A plugin used again starts from no count.
         touches.counts.clear();
         const created = makeAdapter(engine, config, { sensors: touches.sensors });
-        const pool: InternalCollisionEvent[] = [];
+        const pool: PooledEvent[] = [];
         const dropped = createDroppedPairs();
         let stepped = false;
-        // The contacts of the last dispatch: the first `count` records.
-        const records: StepContact[] = [];
+        // The contacts of the last dispatch: the first `count` pool entries that were kept.
+        const records: PooledEvent[] = [];
         let count = 0;
         // Their public list, once something asked for it.
         let list: CollisionContact[] | undefined;
-        /** Fills `into` with the public list, unless this step has one already. */
-        const build = (into: CollisionContact[]): CollisionContact[] => {
+        /** The public list of this step, built at the first call. */
+        const read = (): CollisionContact[] => {
           if (list !== undefined) return list;
+          list = [];
           for (let index = 0; index < count; index += 1) {
             const record = records[index];
-            if (record === undefined) continue;
-            const { entityA, entityB, started, aColliderId, bColliderId } = record;
-            const contact: CollisionContact = { entityA, entityB, started };
+            if (record?.entityA === undefined || record.entityB === undefined) continue;
+            const { started, aColliderId, bColliderId } = record;
+            const contact: CollisionContact = {
+              entityA: record.entityA,
+              entityB: record.entityB,
+              started,
+            };
             if (aColliderId !== undefined) contact.aColliderId = aColliderId;
             if (bColliderId !== undefined) contact.bColliderId = bColliderId;
-            into.push(contact);
+            list.push(contact);
           }
-          return (list = into);
+          return list;
         };
-        const read = (): CollisionContact[] => build([]);
-        // The array the `physics:collision` call of this step got.
-        let shown: CollisionContact[] = [];
-        // The last `physics:sensor:changed` call of this dispatch found no listener.
-        let unheard = false;
-        // `callHookWith` shows the listeners. A test double has `callHook` alone.
-        const asks = typeof engine.hooks.callHookWith === "function";
-        // Made once, not at each step.
-        const callCollision = <A extends unknown[]>(
-          listeners: readonly ((...args: A) => unknown)[],
-          args: A,
+        // `callHookWith` shows if a hook has a listener: then `callHook` runs them, as always.
+        // These callers are made once, not at each step.
+        const none: ReadonlyArray<CollisionContact> = Object.freeze([]);
+        const callCollision = (listeners: { readonly length: number }): unknown =>
+          listeners.length > 0 ? engine.hooks.callHook("physics:collision", read()) : undefined;
+        // For `physics:sensor:changed`, asked at the first transition of a step.
+        let heard: boolean | undefined;
+        const callSensor = (
+          listeners: { readonly length: number },
+          args: [EntityId, number, SensorState],
         ): unknown => {
-          if (listeners.length === 0) return undefined;
-          build(shown);
-          return serial(engine, listeners, args);
-        };
-        const callSensor = <A extends unknown[]>(
-          listeners: readonly ((...args: A) => unknown)[],
-          args: A,
-        ): unknown => {
-          unheard = listeners.length === 0;
-          return unheard ? undefined : serial(engine, listeners, args);
+          heard = listeners.length > 0;
+          return heard ? engine.hooks.callHook("physics:sensor:changed", ...args) : undefined;
         };
         // Destroyed entities: before the next step, and before the last one.
         let destroyed = new Set<EntityId>();
@@ -223,7 +184,7 @@ export function createPhysicsPlugin<
             pool.push({ slotA: 0, slotB: 0, started: false });
           }
           const written = readCollisionEvents(packed.view, packed.count, pool, created.eventLayout);
-          unheard = false;
+          heard = undefined;
           for (let index = 0; index < written; index += 1) {
             const event = pool[index];
             if (event === undefined) continue;
@@ -261,44 +222,21 @@ export function createPhysicsPlugin<
             }
             touches.note(entityA, event.aColliderId, entityB, event.started);
             touches.note(entityB, event.bColliderId, entityA, event.started);
-            const record = (records[count++] ??= {
-              entityA,
-              entityB,
-              started: event.started,
-              aColliderId: undefined,
-              bColliderId: undefined,
-            });
-            record.entityA = entityA;
-            record.entityB = entityB;
-            record.started = event.started;
-            record.aColliderId = event.aColliderId;
-            record.bColliderId = event.bColliderId;
+            event.entityA = entityA;
+            event.entityB = entityB;
+            records[count++] = event;
           }
           if (count === 0) return;
-          const contacts: CollisionContact[] = [];
-          shown = contacts;
-          const registry = createContactRegistry().peek(engine);
-          // Whole before any spy runs when the plugin can name a consumer. Without `asks` it
-          // cannot tell whether the hook has a listener: the hook gets the list.
-          if (
-            !asks ||
-            created.onContacts !== undefined ||
-            (registry !== undefined && registry.entries.length > 0)
-          ) {
-            build(contacts);
-          }
           report(
             "physics:collision",
-            asks
-              ? engine.hooks.callHookWith(callCollision, "physics:collision", [contacts])
-              : engine.hooks.callHook("physics:collision", contacts),
+            engine.hooks.callHookWith(callCollision, "physics:collision", [none]),
           );
-          // Asked again: the hook may have added the first `onContact`.
+          // Asked after the hook: it may have added the first `onContact`.
           const listening = createContactRegistry().peek(engine);
-          if (listening !== undefined && listening.entries.length > 0) {
-            for (const contact of build(contacts)) listening.emit(contact);
+          if (listening?.entries.length) {
+            for (const contact of read()) listening.emit(contact);
           }
-          created.onContacts?.(build(contacts));
+          created.onContacts?.(read());
           created.onContactsLazy?.(read);
           touches.flush();
         });
@@ -343,19 +281,19 @@ export function createPhysicsPlugin<
           const state = touches.sensors.update(entityId, sensorId, started);
           if (state === undefined) return;
           const sensorRegistry = createSensorRegistry().peek(engine);
-          // Nobody to tell: past the first flip of a step, no copy and no call.
-          if (unheard && !sensorRegistry?.entries.length) return;
+          // Nobody to tell: past the first transition of a step, no copy and no call.
+          if (heard === false && !sensorRegistry?.entries.length) return;
           const told = { ...state };
           sensorRegistry?.emit(sensorId, entityId, told.isActive ? "enter" : "exit");
           report(
             "physics:sensor:changed",
-            asks
-              ? engine.hooks.callHookWith(callSensor, "physics:sensor:changed", [
+            heard
+              ? engine.hooks.callHook("physics:sensor:changed", entityId, sensorId, told)
+              : engine.hooks.callHookWith(callSensor, "physics:sensor:changed", [
                   entityId,
                   sensorId,
                   told,
-                ])
-              : engine.hooks.callHook("physics:sensor:changed", entityId, sensorId, told),
+                ]),
           );
         }
       },
