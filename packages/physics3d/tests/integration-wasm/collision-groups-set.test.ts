@@ -64,8 +64,10 @@ const field = () => ({
   scaleZ: 4,
 });
 /** A box 4 m wide around `offsetX`, its top 0.5 above its actor. */
-const useGround = (options: { group?: PhysicsGroup }, offsetX = 0) =>
-  useBoxCollider({ w: 4, h: 0.5, d: 4, offsetX, offsetY: 0.25, ...options });
+const useGround = (
+  options: { group?: PhysicsGroup; layer?: unknown; mask?: unknown },
+  offsetX = 0,
+) => useBoxCollider({ w: 4, h: 0.5, d: 4, offsetX, offsetY: 0.25, ...options });
 
 /** Loads of a baked mesh that answer only when the test says so. */
 function gatedLoads(): () => void {
@@ -138,7 +140,8 @@ function helpersOf(world: World) {
       return found;
     };
   };
-  const warned = () => world.messages("warn").filter((m) => m.includes("PHYSICS:GROUP_AND_LAYER"));
+  const warned = () =>
+    world.messages("warn").filter((m) => m.includes("PHYSICS:LAYER_OPTION_REMOVED"));
   return { define, place, spawn, holds, touchers, warned };
 }
 
@@ -299,6 +302,36 @@ describe("setGroup on a 3D collider", () => {
       old: ["player"],
       own: ["ghost"],
     });
+  });
+
+  it("3d set warns for a removed mask only", async () => {
+    const found = [];
+    // A `mask` is what plain JS can still leave: the types have none.
+    for (const options of [{}, { layer: undefined, mask: undefined }, { mask: 0 }]) {
+      const world = await openActorWorld();
+      const { define, spawn, holds } = helpersOf(world);
+      let body: ReturnType<typeof useStaticBody> | undefined;
+      let collider: BodyCollider | undefined;
+      const def = await define(() => {
+        body = useStaticBody();
+        collider = useGround(options);
+      });
+      spawn(def, 0);
+      const before = await holds();
+      regroup(kept(collider), Groups.water);
+      const set = await holds();
+      world.engine.run(() => kept(body).disable());
+      world.engine.run(() => kept(body).enable());
+      const later = await holds();
+      const warned = world
+        .messages("warn")
+        .filter((m) => m.includes("PHYSICS:LAYER_OPTION_REMOVED"));
+      found.push({ before, set, later, warned });
+    }
+
+    const quiet = { before: ["player", "ghost"], set: ["ghost"], later: ["ghost"], warned: [] };
+    const once = __GWEN_DEV__ ? [expect.stringContaining("`group` of `defineCollisions`")] : [];
+    expect(found).toEqual([quiet, quiet, { ...quiet, warned: once }]);
   });
 
   it("set 2nd table", async () => {

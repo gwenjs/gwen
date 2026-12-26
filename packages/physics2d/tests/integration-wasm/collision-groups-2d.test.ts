@@ -15,6 +15,7 @@ import {
   defineCollisions,
   usePolygonCollider,
   usePolylineCollider,
+  useBoxCollider,
   useStaticBody,
 } from "../../src/index";
 import { Physics2DPlugin } from "../../src/plugin/index";
@@ -134,6 +135,18 @@ const slab = (x: number, extra: Partial<PhysicsColliderDef> = {}): PhysicsCollid
   ...extra,
 });
 
+/** What plain JS can still leave on a collider: the types have neither. */
+const OLD_LAYER = { layer: 0 };
+const OLD_MASK = { mask: 0 };
+const UNSET = { layer: undefined, mask: undefined };
+
+/** The one warning of an engine, in dev. Production says nothing. */
+const ONCE = __GWEN_DEV__
+  ? [expect.stringMatching(/\[PHYSICS:LAYER_OPTION_REMOVED\].*`group` of `defineCollisions`/)]
+  : [];
+const removedWarnings = (warnings: readonly string[]) =>
+  warnings.filter((text) => text.includes("PHYSICS:LAYER_OPTION_REMOVED"));
+
 /** Both fallers of each pair, in the order given. */
 const linked = (pairs: number) => Array.from({ length: pairs }, () => ["stands", "falls"]).flat();
 
@@ -228,7 +241,71 @@ describe("2D collision groups on the points, the service and the tilemap", () =>
     await world.spawn(60, () => void usePolylineCollider({ points: EDGE, group }));
     const fallers = [0, 10, 20, 30, 40, 50, 60].flatMap(world.pair);
     const outcomes = await world.outcome(...fallers);
-    const warned = world.warnings.filter((text) => text.includes("PHYSICS:GROUP_AND_LAYER"));
+    const warned = world.warnings.filter((text) => text.includes("PHYSICS:LAYER_OPTION_REMOVED"));
     expect({ outcomes, warned }).toEqual({ outcomes: linked(7), warned: [] });
+  });
+
+  it("removed layer or mask warns once", async () => {
+    type World = Awaited<ReturnType<typeof openWorld>>;
+    const composable = async (world: World, x: number, filter: object) => {
+      const box = { w: 4, h: 1, offsetY: -0.5 };
+      await world.spawn(x, () => void useBoxCollider({ ...box, ...filter }));
+    };
+    const service = (world: World, x: number, filter: object) =>
+      world.floor(x, { restitution: 0, ...filter });
+    // No effect: a floor with no group holds both. A group beside the old option decides.
+    const bare = ["stands", "stands"];
+    const grouped = { group: Groups.ground, ...OLD_LAYER };
+    for (const { paths, filter, held } of [
+      { paths: [composable], filter: OLD_LAYER, held: bare },
+      { paths: [service], filter: OLD_MASK, held: bare },
+      { paths: [composable], filter: grouped, held: linked(1) },
+      { paths: [service], filter: grouped, held: linked(1) },
+      // Both paths in one engine: it still warns once.
+      { paths: [composable, service], filter: OLD_LAYER, held: bare },
+    ]) {
+      const world = await openWorld();
+      const xs = paths.map((_, at) => 10 * at);
+      for (const [at, path] of paths.entries()) await path(world, 10 * at, filter);
+      const outcomes = await world.outcome(...xs.flatMap(world.pair));
+      const warned = removedWarnings(world.warnings);
+      expect({ outcomes, warned }).toEqual({ outcomes: xs.flatMap(() => held), warned: ONCE });
+    }
+    const silent = await openWorld();
+    silent.floor(0);
+    silent.floor(10, { restitution: 0, ...UNSET });
+    await silent.spawn(20, () => void useBoxCollider({ w: 4, h: 1, offsetY: -0.5, ...UNSET }));
+    const outcomes = await silent.outcome(...[0, 10, 20].flatMap(silent.pair));
+    expect({ outcomes, warned: removedWarnings(silent.warnings) }).toEqual({
+      outcomes: Array.from({ length: 6 }, () => "stands"),
+      warned: [],
+    });
+  });
+
+  it("removed layer warns from chunk and prefab", async () => {
+    const loaded = await openWorld();
+    const chunk = chunkOf("loaded", [{ ...slab(0), ...OLD_LAYER }]);
+    loaded.physics.loadTilemapPhysicsChunk(chunk, 0, 0);
+    const patched = await openWorld();
+    patched.physics.loadTilemapPhysicsChunk(chunkOf("patched", [slab(0)]), 0, 0);
+    const next = chunkOf("patched", [slab(0), { ...slab(10), ...OLD_MASK }]);
+    patched.physics.patchTilemapPhysicsChunk(next, 0, 0);
+    const silent = await openWorld();
+    silent.physics.loadTilemapPhysicsChunk(chunkOf("unset", [{ ...slab(0), ...UNSET }]), 0, 0);
+    const found = [];
+    for (const [world, xs] of [
+      [loaded, [0]],
+      [patched, [0, 10]],
+      [silent, [0]],
+    ] as const) {
+      const outcomes = await world.outcome(...xs.flatMap(world.pair));
+      found.push({ outcomes, warned: removedWarnings(world.warnings) });
+    }
+    const two = Array.from({ length: 2 }, () => "stands");
+    expect(found).toEqual([
+      { outcomes: two, warned: ONCE },
+      { outcomes: [...two, ...two], warned: ONCE },
+      { outcomes: two, warned: [] },
+    ]);
   });
 });

@@ -36,8 +36,6 @@ const SHAPES: readonly Shape[] = ["box", "sphere", "capsule"];
 
 interface Filter {
   readonly group?: PhysicsGroup;
-  readonly layer?: number | readonly number[];
-  readonly mask?: number | readonly number[];
   readonly sensor?: boolean;
 }
 
@@ -141,15 +139,10 @@ function worldOpener() {
     for (const handle of opened.splice(0)) await handle.dispose();
   });
   return async (dim: Dim) => {
-    const warnings: string[] = [];
     const handle = await createRealEngine({
       variant: dim.name === "2d" ? "physics2d" : "physics3d",
       maxEntities: 128,
       physicsHz: 60,
-      logger: {
-        minLevel: "warn",
-        providers: [{ handle: (entry) => void warnings.push(entry.message) }],
-      },
     });
     opened.push(handle);
     await dim.install(handle);
@@ -180,7 +173,7 @@ function worldOpener() {
         dim.dynamicBody(x, 2.5);
         dim.collider(shape, 0, filter);
       });
-    return { engine, warnings, define, spawn, faller, advance, height, touches };
+    return { engine, define, spawn, faller, advance, height, touches };
   };
 }
 const openWorld = worldOpener();
@@ -189,8 +182,6 @@ interface Lane {
   readonly floor: Filter;
   readonly faller: Filter;
   readonly shape?: Shape;
-  /** The floor's collider joins a built body. */
-  readonly late?: boolean;
 }
 
 /**
@@ -203,8 +194,7 @@ async function run(dim: Dim, lanes: readonly Lane[]) {
   for (const [index, lane] of lanes.entries()) {
     const x = index * 10;
     await world.spawn(() => {
-      const body = dim.staticBody();
-      if (lane.late) body.build();
+      dim.staticBody();
       dim.floor(x, lane.floor);
     });
     fallers.push(await world.faller(x, lane.shape ?? "box", lane.faller));
@@ -213,7 +203,6 @@ async function run(dim: Dim, lanes: readonly Lane[]) {
   return {
     rests: fallers.map((id) => world.height(id) > 0.5),
     touched: fallers.map((id) => world.touches(id) > 0),
-    warnings: world.warnings.filter((m) => m.includes("PHYSICS:GROUP_AND_LAYER")),
   };
 }
 
@@ -341,31 +330,6 @@ describe.each([dim2d, dim3d])("$name collision groups", (dim) => {
         expect({ shape, rests, touched }).toEqual({ shape, rests: [meets], touched: [meets] });
       }
     }
-  });
-
-  it("warns once", async () => {
-    const open = { layer: 0xffffffff, mask: 0xffffffff };
-    const lanes: Lane[] = [
-      { floor: { group: Pair.ground, ...open }, faller: { group: Pair.ghost, ...open } },
-      { floor: { group: Pair.ground, layer: 0 }, faller: { group: Pair.player, mask: 0 } },
-    ];
-    const once = __GWEN_DEV__
-      ? [expect.stringMatching(/"ground".*Remove its `layer` and `mask`/)]
-      : [];
-    // The group decides. Two engines each warn once.
-    for (const _ of [1, 2]) {
-      const { rests, warnings } = await run(dim, lanes);
-      expect({ rests, warnings }).toEqual({ rests: [false, true], warnings: once });
-    }
-    // A mask alone warns, and a late add warns.
-    const late = await run(dim, [
-      { floor: { group: Pair.ground, mask: 0 }, faller: { group: Pair.player }, late: true },
-    ]);
-    expect([late.rests, late.warnings]).toEqual([[true], once]);
-    const alone = await run(dim, [
-      { floor: { group: Pair.ground }, faller: { group: Pair.player } },
-    ]);
-    expect(alone.warnings).toEqual([]);
   });
 
   it("second table", async () => {

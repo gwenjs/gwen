@@ -56,7 +56,7 @@ describe("physics-core errors table", () => {
       shake: ["ContactCodes"],
       codes: [
         { name: "INVALID_COLLISION_GROUPS" },
-        { name: "GROUP_AND_LAYER", kind: "warning", constant: false },
+        { name: "LAYER_OPTION_REMOVED", kind: "warning", constant: false },
         { name: "SECOND_COLLISION_TABLE", kind: "error" },
         // Dev only too: its constant has a module of its own, which a production build drops.
         { name: "CONTACT_EXPIRED", kind: "error", const: "ContactCodes" },
@@ -68,10 +68,33 @@ describe("physics-core errors table", () => {
       SECOND_COLLISION_TABLE: "PHYSICS:SECOND_COLLISION_TABLE",
     });
     for (const rel of PAGES) {
-      expect(region(rel), rel).toContain("### PHYSICS:GROUP_AND_LAYER {#physics-group-and-layer}");
+      expect(region(rel), rel).toContain(
+        "### PHYSICS:LAYER_OPTION_REMOVED {#physics-layer-option-removed}",
+      );
       expect(region(rel), rel).toContain(
         "### PHYSICS:SECOND_COLLISION_TABLE {#physics-second-collision-table}",
       );
+    }
+  });
+
+  it("removed layer option code", () => {
+    const table: unknown = JSON.parse(readFileSync(TABLE, "utf8"));
+    expect(table).toMatchObject({
+      codes: expect.arrayContaining([
+        expect.objectContaining({
+          name: "LAYER_OPTION_REMOVED",
+          kind: "warning",
+          constant: false,
+        }),
+      ]),
+    });
+    expect(JSON.stringify(table)).not.toContain("GROUP_AND_LAYER");
+    expect(api.PhysicsErrorCodes).not.toHaveProperty("LAYER_OPTION_REMOVED");
+    for (const rel of PAGES) {
+      expect(region(rel), rel).toContain(
+        "### PHYSICS:LAYER_OPTION_REMOVED {#physics-layer-option-removed}",
+      );
+      expect(region(rel).join("\n"), rel).not.toContain("GROUP_AND_LAYER");
     }
   });
 

@@ -14,6 +14,8 @@ import type { EntityId } from "@gwenjs/schema";
 import {
   defineCollisions,
   preloadMeshCollider,
+  useBoxCollider,
+  useCapsuleCollider,
   useCompoundCollider,
   useConvexCollider,
   useDynamicBody,
@@ -33,7 +35,9 @@ const Groups = defineCollisions({ player: ["ground"], ground: [], ghost: ["other
 
 interface Filter {
   readonly group?: PhysicsGroup;
-  readonly layer?: number;
+  /** What plain JS can still leave on a collider: the types have neither. */
+  readonly layer?: number | undefined;
+  readonly mask?: number | undefined;
 }
 
 beforeAll(() => {
@@ -204,7 +208,7 @@ async function onFloor(build: Path, filter: Filter) {
   const world = await openActorWorld();
   await build(world, filter);
   const balls = await drop(world);
-  const warnings = world.messages("warn").filter((m) => m.includes("PHYSICS:GROUP_AND_LAYER"));
+  const warnings = world.messages("warn").filter((m) => m.includes("PHYSICS:LAYER_OPTION_REMOVED"));
   return { ...balls, warnings };
 }
 
@@ -217,16 +221,124 @@ describe("3D collision groups on every collider", () => {
     expect(await dropOnEach(LATER)).toEqual(each(LATER, HELD));
   });
 
-  it("a layer beside a 3d group warns once on each path", async () => {
-    const paths = { ...PATHS, ...LATER };
+  it("removed layer warns once on each 3d path", async () => {
+    const rest = { offsetY: 0.25 };
+    const paths: Record<string, Path> = {
+      ...PATHS,
+      ...LATER,
+      box: (world, filter) =>
+        world.spawn(() => void useBoxCollider({ w: 4, h: 0.5, d: 4, ...rest, ...filter })),
+      sphere: (world, filter) =>
+        world.spawn(() => void useSphereCollider({ radius: 2, offsetY: -1.5, ...filter })),
+      capsule: (world, filter) =>
+        world.spawn(
+          () => void useCapsuleCollider({ radius: 2, height: 1, offsetY: -2, ...filter }),
+        ),
+    };
     const found: Record<string, unknown> = {};
     for (const [name, build] of Object.entries(paths)) {
-      const alone = await onFloor(build, { group: Groups.ground });
-      // The group wins: the layer of no bit alone would hold no ball.
+      // No bit at all: were it used, the floor would hold no ball.
+      const stale = await onFloor(build, { layer: 0, mask: 0 });
       const beside = await onFloor(build, { group: Groups.ground, layer: 0 });
-      found[name] = { alone: alone.warnings, beside };
+      const alone = await onFloor(build, { group: Groups.ground });
+      const unset = await onFloor(build, { layer: undefined, mask: undefined });
+      // A round floor holds no ball level: its contacts say that it touches.
+      const round = name === "sphere" || name === "capsule";
+      const floor = ({ rests, touched, warnings }: typeof stale) => ({
+        held: round ? touched : rests,
+        warnings,
+      });
+      found[name] = {
+        stale: floor(stale),
+        beside: floor(beside),
+        silent: [alone.warnings, unset.warnings],
+      };
     }
-    const once = __GWEN_DEV__ ? [expect.stringContaining('group "ground"')] : [];
-    expect(found).toEqual(each(paths, { alone: [], beside: { ...HELD, warnings: once } }));
+    const once = __GWEN_DEV__ ? [expect.stringContaining("`group` of `defineCollisions`")] : [];
+    const stale = { held: [true, true, true, true], warnings: once };
+    // With a group beside the layer, the group decides.
+    const beside = { held: HELD.rests, warnings: once };
+    expect(found).toEqual(each(paths, { stale, beside, silent: [[], []] }));
+  }, 60_000);
+});
+
+/**
+ * Every object below is a variable, not a literal: TypeScript lets its extra keys through, as
+ * plain JS does. Its stale `layer` and `mask` still warn, and no key of it changes the physics.
+ */
+describe("a wider object on the 3d heightfield and compound colliders", () => {
+  const stale = { layer: 0, mask: 0 };
+  const once = __GWEN_DEV__ ? [expect.stringContaining("PHYSICS:LAYER_OPTION_REMOVED")] : [];
+  const removed = (world: World) =>
+    world.messages("warn").filter((m) => m.includes("PHYSICS:LAYER_OPTION_REMOVED"));
+
+  it("a wider object moves no heightfield and makes it no sensor", async () => {
+    /** Two balls over the field of `options`. `sensed` also counts the touches of a plain one. */
+    const fieldOf = async (options: Parameters<typeof useHeightfieldCollider>[0]) => {
+      const world = await openActorWorld();
+      await world.spawn(() => void useHeightfieldCollider(options));
+      const balls = [world.ball(-1), world.ball(1)];
+      await world.advance(90);
+      const [rests, sensed] = [world.rests(balls), world.sensed.length];
+      return { rests, sensed, warnings: removed(world) };
+    };
+    const plain = await fieldOf(field(0.5));
+    // The height field of the world takes no offset and is no sensor: what was read says whether
+    // an extra key got into the collider at all.
+    const read: string[] = [];
+    const wide = {
+      ...field(0.5),
+      ...stale,
+      get offsetX() {
+        read.push("offsetX");
+        return 5;
+      },
+      get isSensor() {
+        read.push("isSensor");
+        return true;
+      },
+    };
+    const found = await fieldOf(wide);
+    expect({ ...found, read }).toEqual({ ...plain, warnings: once, read: [] });
+    expect(plain).toMatchObject({ rests: [true, true], warnings: [] });
+  });
+
+  it("a wider object changes no shape of a compound", async () => {
+    /** What a compound floor does to a dropped ball, a ball from below and a sliding box. */
+    const floorOf = async (extra: object) => {
+      const world = await openActorWorld();
+      const wide = { shapes: halves(), ...extra };
+      await world.spawn(() => void useCompoundCollider(wide));
+      const dropped = world.ball(-1);
+      const below = world.ball(1, -1, 8);
+      const slider = world.engine.createEntity();
+      world.physics.createBody(slider, {
+        initialPosition: { x: -1.5, y: 0.7, z: 1.5 },
+        initialLinearVelocity: { x: 3, y: 0, z: 0 },
+      });
+      world.physics.addCollider(slider, {
+        shape: { type: "box", halfX: 0.2, halfY: 0.2, halfZ: 0.2 },
+      });
+      const [up] = await world.rebounds([dropped], 90);
+      return {
+        bounces: (up ?? 0) > 0.5,
+        passed: world.y(below) > 0.5,
+        slid: Math.round((world.physics.getBodyState(slider)?.position.x ?? Number.NaN) * 10) / 10,
+        warnings: removed(world),
+      };
+    };
+    const plain = await floorOf({});
+    const found: Record<string, unknown> = {};
+    for (const extra of [
+      { restitution: 1 },
+      { oneWay: true },
+      { friction: 0 },
+      { material: "ice" },
+    ]) {
+      found[Object.keys(extra).join()] = await floorOf({ ...stale, ...extra });
+    }
+    const same = { ...plain, warnings: once };
+    expect(found).toEqual({ restitution: same, oneWay: same, friction: same, material: same });
+    expect(plain).toMatchObject({ bounces: false, passed: false, warnings: [] });
   });
 });

@@ -102,3 +102,41 @@ describe("defineCollisions in a bundle", () => {
     }
   }, 60_000);
 });
+
+/** The bundle of the sources of the package `name`, every dependency left out. */
+async function sources(name: string, dev: boolean): Promise<string> {
+  const result = await build({
+    configFile: false,
+    root: path.join(pkgRoot, "..", name),
+    logLevel: "silent",
+    define: { __GWEN_DEV__: String(dev) },
+    build: {
+      write: false,
+      minify: false,
+      lib: { entry: "src/index.ts", formats: ["es"] },
+      rollupOptions: { external: [/^@gwenjs\//, /^#gwen\//] },
+    },
+  });
+  const outputs = Array.isArray(result) ? result : [result];
+  return outputs
+    .flatMap((output) => ("output" in output ? output.output : []))
+    .map((chunk) => (chunk.type === "chunk" ? chunk.code : ""))
+    .join("\n");
+}
+
+describe("a removed collider option in a bundle", () => {
+  it("removed option leaves production bundles", async () => {
+    const read = /["'](layer|mask)["'] in /;
+    // What the check looks for is there in dev, so its absence says something.
+    const core = await sources("physics-core", true);
+    expect(core).toContain("LAYER_OPTION_REMOVED");
+    expect(core).toMatch(read);
+    expect(await sources("physics2d", true)).toMatch(read);
+    expect(await sources("physics3d", true)).toMatch(read);
+    for (const name of ["physics-core", "physics2d", "physics3d"]) {
+      const code = await sources(name, false);
+      expect(code, name).not.toContain("LAYER_OPTION_REMOVED");
+      expect(code, name).not.toMatch(read);
+    }
+  }, 120_000);
+});

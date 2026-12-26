@@ -8,8 +8,7 @@ import { compileSnippets, packageDirOf } from "../support/ts-program";
 
 const packageDir = packageDirOf(import.meta.url, "../..");
 
-const all =
-  "offsetX: 1, offsetY: 1, sensor: true, friction: 1, restitution: 1, oneWay: true, layer: 1, mask: 1";
+const all = "offsetX: 1, offsetY: 1, sensor: true, friction: 1, restitution: 1, oneWay: true";
 const names = 'import { usePolygonCollider, usePolylineCollider } from "../../src/index.js";';
 const groups = 'import { defineCollisions } from "../../src/index.js";';
 const table = 'const Groups = defineCollisions({ player: ["ground"], ground: [] });';
