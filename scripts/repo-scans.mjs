@@ -74,6 +74,7 @@ export const SCANS = [
   ["packages/plugin-conformance/tests/packages/physics3d-fracture/public-api.test.ts", "packages/physics3d-fracture/**"],
   ["packages/renderer-core/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/schema/tests/deps-graph.test.ts", "packages/**"],
+  ["packages/schema/tests/camera-switch-hook.test.ts", "packages/*/src/**"],
   ["packages/schema/tests/dev-gate-scan.test.ts", "packages/*/src/**", "packages/*/vitest*.config.ts"],
   ["packages/schema/tests/error-namespaces.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/schema/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
