@@ -21,7 +21,6 @@ import {
   useMeshCollider,
   useSphereCollider,
   useStaticBody,
-  type CompoundShapeSpec,
   type PhysicsGroup,
 } from "../../src/index";
 import { build_bvh_buffer, initSync } from "../../wasm/bvh/gwen_core.js";
@@ -58,9 +57,9 @@ const slab = () =>
     [-2, 2].flatMap((x) => [0, 0.5].flatMap((y) => [-2, 2].flatMap((z) => [x, y, z]))),
   );
 /** The two halves of the same slab. */
-const halves = (): CompoundShapeSpec[] =>
+const halves = () =>
   [-1, 1].map((offsetX) => {
-    return { type: "box", halfX: 1, halfY: 0.25, halfZ: 2, offsetX, offsetY: 0.25 };
+    return { type: "box" as const, halfX: 1, halfY: 0.25, halfZ: 2, offsetX, offsetY: 0.25 };
   });
 const box = { type: "box", halfX: 2, halfY: 0.25, halfZ: 2 } as const;
 /** A flat heightfield 4 m wide at the height `top`. */
