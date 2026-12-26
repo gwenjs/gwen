@@ -3,8 +3,9 @@
 import { expect, it } from "vitest";
 import type { GwenKit, GwenSourceTransform } from "@gwenjs/schema";
 import mod from "../src/module";
+import type { Physics3DConfig } from "../src/types/config";
 
-it("the 3D module declares its terminal sources", () => {
+function terminalSourcesOf(options: Physics3DConfig): GwenSourceTransform["terminalSources"][] {
   const units: GwenSourceTransform[] = [];
   const kit: GwenKit = {
     addPlugin() {},
@@ -16,11 +17,13 @@ it("the 3D module declares its terminal sources", () => {
     hook() {},
     options: {},
   };
-  mod.setup({}, kit);
-  expect(units.map((unit) => unit.terminalSources)).toEqual([
-    {
-      "@gwenjs/physics3d": ["defineLayers", "useMeshCollider", "preloadMeshCollider"],
-      "@gwenjs/physics-core": ["defineLayers"],
-    },
+  mod.setup(options, kit);
+  return units.map((unit) => unit.terminalSources);
+}
+
+it("the 3D module declares terminal sources for the mesh calls only with bvhPrebake", () => {
+  expect(terminalSourcesOf({})).toEqual([]);
+  expect(terminalSourcesOf({ vite: { bvhPrebake: true } })).toEqual([
+    { "@gwenjs/physics3d": ["useMeshCollider", "preloadMeshCollider"] },
   ]);
 });

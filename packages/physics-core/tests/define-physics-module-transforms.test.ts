@@ -1,9 +1,11 @@
 /**
- * `definePhysicsModule` registers the layer unit first, then the units of `sourceTransforms`.
+ * `definePhysicsModule` registers only the units of `sourceTransforms`; the module entry exports
+ * the layer unit factory.
  */
 
 import { expect, it } from "vitest";
 import type { GwenKit, GwenSourceTransform } from "@gwenjs/schema";
+import * as entry from "../src/module/index.js";
 import { definePhysicsModule } from "../src/module/index.js";
 
 interface Options {
@@ -45,7 +47,7 @@ function unitsOf(
   return names;
 }
 
-it("setup registers the layer unit then those of sourceTransforms, and only the layer unit without the field", () => {
+it("setup registers only the units of sourceTransforms, and none without the field", () => {
   const seen: Options[] = [];
   const given = unitsOf(
     (options) => {
@@ -54,8 +56,16 @@ it("setup registers the layer unit then those of sourceTransforms, and only the 
     },
     { extra: true },
   );
-  expect(given).toEqual(["physics:layer-inline", "physics3d:a", "physics3d:b"]);
+  expect(given).toEqual(["physics3d:a", "physics3d:b"]);
   expect(seen).toEqual([{ extra: true }]);
-  expect(unitsOf(undefined, { extra: true })).toEqual(["physics:layer-inline"]);
-  expect(unitsOf(() => [], { extra: true })).toEqual(["physics:layer-inline"]);
+  expect(unitsOf(undefined, { extra: true })).toEqual([]);
+  expect(unitsOf(() => [], { extra: true })).toEqual([]);
+});
+
+it("the module entry exports createLayerInlineTransform with defineLayers as its only terminal name", () => {
+  expect(Object.keys(entry)).toContain("createLayerInlineTransform");
+  expect(entry.createLayerInlineTransform("@acme/physics-x").terminalSources).toEqual({
+    "@acme/physics-x": ["defineLayers"],
+    "@gwenjs/physics-core": ["defineLayers"],
+  });
 });
