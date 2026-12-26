@@ -1,4 +1,4 @@
-/** The guide of the 3D character controller, EN and FR. */
+/** The guide of the 2D and 3D character controllers, EN and FR, and what points to it. */
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -15,13 +15,67 @@ const API_PAGES = ["api/physics2d", "api/physics3d", "fr/api/physics2d", "fr/api
 /** The game loop of the 2D guide: it holds with the default gravity, +Y down. */
 const LOOP_2D = "velocity.y = hero.grounded ? (jump.pressed ? -300 : 0) : velocity.y + 900 * dt;";
 
-const at = (file: string): URL => new URL(`../../../${file}`, import.meta.url);
-
 function fencesOf(file: string) {
   expect(existsSync(at(file)), file).toBe(true);
   return extractFences(readFileSync(at(file), "utf8"), file).filter(
     (fence) => fence.language === "ts",
   );
+}
+
+/** What the 2D section of each guide says: the platforms, the options and the limits. */
+const SAID_2D = [
+  [
+    PAGES[0],
+    "## In 2D",
+    [
+      "A platform is made as in 3D, with `useKinematicBody()` and `setVelocity`, and it carries the hero that stands on it.",
+      "A one-way platform (`oneWay: true` on its collider) lets the hero go up through it and stand on top.",
+      "a head that touches the roof loses the floor: use two polylines.",
+      "`slopeLimit` (45)",
+      "`stepHeight` (0.35 times `pixelsPerMeter`)",
+      "`snapToGround` (0.2 times `pixelsPerMeter`)",
+      "A hero that starts inside a wall is not pushed out.",
+      "Under 0.002 of its height per frame",
+    ],
+  ],
+  [
+    PAGES[1],
+    "## En 2D",
+    [
+      "Une plateforme se crée comme en 3D, avec `useKinematicBody()` et `setVelocity`, et elle porte le héros debout dessus.",
+      "Une plateforme à sens unique (`oneWay: true` sur son collider) laisse le héros la traverser en montant puis se poser dessus.",
+      "un héros qui touche le plafond de la tête perd le sol : utilisez deux polylines.",
+      "`slopeLimit` (45)",
+      "`stepHeight` (0.35 fois `pixelsPerMeter`)",
+      "`snapToGround` (0.2 fois `pixelsPerMeter`)",
+      "Un héros qui démarre dans un mur n'en est pas repoussé.",
+      "Sous 0.002 de sa hauteur par frame",
+    ],
+  ],
+] as const;
+const CONTROLLER_SECTIONS = [
+  [
+    "docs/physics/physics3d-composables.md",
+    "### 3D Character Controller",
+    "(/physics/character-controller)",
+  ],
+  [
+    "docs/fr/physics/physics3d-composables.md",
+    "### Contrôleur de personnage 3D",
+    "(/fr/physics/character-controller)",
+  ],
+] as const;
+
+const at = (file: string): URL => new URL(`../../../${file}`, import.meta.url);
+const textOf = (file: string): string => readFileSync(at(file), "utf8");
+
+/** The section under `heading`, up to the next heading of its level or above. */
+function sectionOf(file: string, heading: string): string {
+  const [, after] = textOf(file).split(`\n${heading}\n`);
+  expect(after, `${file}: ${heading}`).toBeDefined();
+  const level = heading.indexOf(" ");
+  const [own = ""] = (after ?? "").split(new RegExp(`^#{1,${level}} `, "m"));
+  return own;
 }
 
 describe("character controller guide", () => {
@@ -62,5 +116,30 @@ describe("character controller guide", () => {
       expect(own, page).toContain("/physics/character-controller");
       expect(own, page).not.toContain("```");
     }
+  });
+
+  it("tells 2D platforms and limits", () => {
+    for (const [file, heading, said] of SAID_2D) {
+      const section = sectionOf(file, heading);
+      for (const words of said) expect(section, file).toContain(words);
+    }
+  });
+
+  it("3D composables page sends to the guide", () => {
+    for (const [file, heading, link] of CONTROLLER_SECTIONS) {
+      const section = sectionOf(file, heading);
+      expect(section, file).toContain(link);
+      expect(section, file).not.toContain("```");
+      expect(section, file).not.toContain("castRay");
+    }
+  });
+
+  it("controller sources are current", () => {
+    const source = textOf("packages/physics3d/src/composables/use-character-controller.ts");
+    const [above = ""] = source.split("move(velocity: Vec3, dt: number): void;");
+    const doc = above.slice(above.lastIndexOf("/**"));
+    expect(doc).toContain("PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED");
+    const pose = textOf("packages/physics3d/src/composables/body-pose.ts");
+    expect(pose).toContain("the four body composables");
   });
 });

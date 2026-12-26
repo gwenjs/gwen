@@ -161,6 +161,13 @@ async function open(config: physics2d.Physics2DConfig = {}) {
   };
 }
 
+/** The body of `id` leaves and a new one takes its place, by the service alone. */
+function remake(physics: physics2d.Physics2DAPI, id: EntityId): void {
+  physics.removeBody(id);
+  physics.addRigidBody(id, "kinematic");
+  physics.addBoxCollider(id, 8, 16);
+}
+
 /** A walk of one second down a slope of 27 degrees: what `grounded` reads after each move. */
 async function downhill(dir: number, options: physics2d.CharacterControllerOpts = {}) {
   const world = await open();
@@ -540,5 +547,137 @@ describe("useCharacterController 2D", () => {
     );
     await world.advance(1);
     expect(walker.at().x).toBeCloseTo(2, 3);
+  });
+
+  it("rides a platform", async () => {
+    const world = await open();
+    const lifts: { id: EntityId; body: physics2d.KinematicBodyHandle }[] = [];
+    await world.spawn(
+      () => {
+        lifts.push({ id: useEntityId(), body: physics2d.useKinematicBody() });
+        physics2d.useBoxCollider({ w: 200, h: 16 });
+      },
+      0,
+      TOP + 8,
+    );
+    const [lift] = lifts;
+    if (lift === undefined) throw new Error("no platform");
+    const rider = await world.spawnHero();
+    await rider.walk(30, 0);
+    const carrier = () => world.physics.getPosition(lift.id) ?? { x: Number.NaN, y: Number.NaN };
+    /** The hero seen from the platform. */
+    const place = () => ({ x: rider.at().x - carrier().x, y: rider.at().y - carrier().y });
+    const rest = place();
+
+    for (const [vx, vy] of [
+      [60, 0],
+      [-60, 0],
+      [0, -60],
+    ] as const) {
+      const from = { ...carrier() };
+      lift.body.setVelocity(vx, vy);
+      const rides: { grounded: boolean; ground: EntityId | null; x: number; y: number }[] = [];
+      for (let frame = 0; frame < 70; frame += 1) {
+        await rider.walk(1, 0);
+        const { grounded, groundEntity: ground } = rider.hero;
+        rides.push({ grounded, ground, ...place() });
+      }
+      const way = `${vx} ${vy}`;
+      expect(Math.abs(carrier().x - from.x) + Math.abs(carrier().y - from.y), way).toBeGreaterThan(
+        60,
+      );
+      expect(
+        rides.map((ride) => [ride.grounded, ride.ground]),
+        way,
+      ).toEqual(rides.map(() => [true, lift.id]));
+      // It trails by at most one frame of travel, and no more from the second frame on.
+      const [, settled = rest] = rides;
+      expect(Math.abs(settled.x - rest.x), way).toBeLessThan(1.1);
+      expect(Math.abs(settled.y - rest.y), way).toBeLessThan(1.1);
+      for (const ride of rides.slice(1)) {
+        expect(ride.x, way).toBeCloseTo(settled.x, 2);
+        expect(ride.y, way).toBeCloseTo(settled.y, 2);
+      }
+    }
+
+    // The platform still rises: a jump leaves it.
+    rider.drive.jump = true;
+    await rider.walk(1, 0);
+    rider.drive.jump = false;
+    const jumped: unknown[] = [];
+    for (let frame = 0; frame < 10; frame += 1) {
+      await rider.walk(1, 0);
+      jumped.push([rider.hero.grounded, rider.hero.groundEntity]);
+    }
+    expect(jumped).toEqual(jumped.map(() => [false, null]));
+    lift.body.setVelocity(0, 0);
+    await rider.walk(90, 0);
+    expect(rider.hero.groundEntity).toBe(lift.id);
+
+    remake(world.physics, rider.id);
+    expect(reads(rider.hero)).toEqual(AIR);
+  });
+
+  it("crosses a one-way platform", async () => {
+    for (const shape of ["box", "polyline"] as const) {
+      const world = await open();
+      const ground = await world.floor();
+      let shelf: EntityId | undefined;
+      // Its top at -26, over the head of a hero at rest and under the top of its jump.
+      await world.spawn(
+        () => {
+          shelf = useEntityId();
+          physics2d.useStaticBody();
+          if (shape === "box") {
+            physics2d.useBoxCollider({ w: 100, h: 8, oneWay: true });
+          } else {
+            const points = [
+              { x: -50, y: -4 },
+              { x: 50, y: -4 },
+            ];
+            physics2d.usePolylineCollider({ points, oneWay: true });
+          }
+        },
+        0,
+        -22,
+      );
+      const jumper = await world.spawnHero();
+      await jumper.walk(30, 0);
+      expect(jumper.hero.groundEntity, shape).toBe(ground);
+      jumper.drive.jump = true;
+      await jumper.walk(1, 0);
+      jumper.drive.jump = false;
+      await jumper.walk(90, 0);
+      expect([jumper.hero.grounded, jumper.hero.groundEntity], shape).toEqual([true, shelf]);
+      expect(jumper.at().y, shape).toBeCloseTo(-26 - TOP, 0);
+
+      remake(world.physics, jumper.id);
+      expect(reads(jumper.hero), shape).toEqual(AIR);
+    }
+  });
+
+  it("forgets the ground of a removed body", async () => {
+    const world = await open();
+    const ground = await world.floor();
+    const other = await world.spawnHero(-200, 0);
+    const { removeBody } = world.physics;
+    const walker = await world.spawnHero();
+    await other.walk(10, 0);
+
+    // With no step between, then after one, then after several: no read or move until then.
+    for (const steps of [0, 1, 3]) {
+      await walker.walk(10, 0);
+      expect(walker.hero.groundEntity, `${steps} steps`).toBe(ground);
+      remake(world.physics, walker.id);
+      if (steps > 0) await world.advance(steps);
+      expect(reads(walker.hero), `${steps} steps`).toEqual(AIR);
+      walker.hero.move(ZERO, DT);
+      expect(world.ran.at(-1)?.[6], `${steps} steps`).toBe(0);
+      expect([other.hero.grounded, other.hero.groundEntity]).toEqual([true, ground]);
+    }
+
+    const third = await world.spawnHero(200, 0);
+    world.engine.destroyEntity(third.id);
+    expect(world.physics.removeBody).toBe(removeBody);
   });
 });
