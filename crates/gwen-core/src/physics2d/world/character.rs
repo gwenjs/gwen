@@ -68,9 +68,10 @@ impl<'a> Hero<'a> {
     ) -> bool {
         let dispatcher = self.world.narrow_phase.query_dispatcher();
         let (met, place) = (other.shape(), other.position());
+        // By the contact: the intersection test of a long box says yes to a capsule a gap over it.
         for (own, pose) in self.shapes(at) {
-            let inside = dispatcher.intersection_test(&place.inv_mul(&pose), met, own.shape());
-            if inside.is_ok_and(|test| test.intersecting) {
+            let inside = dispatcher.contact(&place.inv_mul(&pose), met, own.shape(), 0.0);
+            if matches!(inside, Ok(Some(contact)) if contact.dist < 0.0) {
                 return false;
             }
         }
@@ -194,8 +195,10 @@ impl<'a> Hero<'a> {
             .body_of(hit.collider)
             .filter(|body| body.is_kinematic())?;
         let by = body.velocity_at_point(hit.point) * dt;
-        // The platform was `by` back then: the same as the hero `by` on from here.
-        let stood = self.under(at + by, 2.0 * self.gap).1?.0;
+        // The platform was `by` back then: the same as the hero `by` on from here. One that rose
+        // also meets a hero that fell to less than its rise over it.
+        let reach = (2.0 * self.gap).max(by.dot(self.up));
+        let stood = self.under(at + by, reach).1?.0;
         (stood.collider.parent() == Some(platform)).then_some((platform, by))
     }
 
@@ -276,7 +279,7 @@ impl PhysicsWorld {
                 hero.skip = Some(platform);
                 from = hero.slide(start, by, false).0;
                 hero.skip = own;
-            } else if by.dot(up) > hero.gap {
+            } else if by.dot(up) > 0.0 {
                 hero.skip = Some(platform);
             }
         }
