@@ -6,7 +6,9 @@
  * answer into the slot's own result object, so the handle that reads it never allocates.
  */
 
+import { CoreErrorCodes } from "#gwen/core";
 import type { Quat, Vec3 } from "@gwenjs/math";
+import { GwenError } from "@gwenjs/schema";
 import type { OverlapSlotResult, RaycastSlotResult, ShapeCastSlotResult } from "../types/joints";
 import type { PluginContext } from "./plugin-context";
 import {
@@ -54,59 +56,85 @@ export function clearOverlapResult(result: OverlapSlotResult): void {
   result.entities.length = 0;
 }
 
+/** The slots run in a frame hook: an error goes to the engine, and the other slots run. */
+function report(ctx: PluginContext, error: unknown): void {
+  ctx.serviceEngine.errors.emit({
+    level: "error",
+    code: error instanceof GwenError ? error.code : CoreErrorCodes.PLUGIN_RUNTIME_ERROR,
+    message: error instanceof Error ? error.message : String(error),
+    source: "@gwenjs/physics3d",
+    error,
+  });
+}
+
 /**
  * Run every registered slot and write its result. Called after each physics step.
  *
- * A local-simulation engine has no spatial query: its slots keep their reset state. A rejected
- * export throws out of the step, as a rejected `physics3d_step` does.
+ * A local-simulation engine has no spatial query: its slots keep their reset state. A slot whose
+ * query or callback throws is a miss for this step, and its error goes to `engine.errors`.
  */
 export function evaluateQuerySlots(ctx: PluginContext): void {
   if (ctx.backendMode !== "wasm") return;
   for (const { opts, result, groups } of ctx.raycastSlots.values()) {
-    const raw = callCastRay(
-      ctx,
-      opts.origin?.() ?? ctx.ZERO_VEC3,
-      opts.direction,
-      opts.maxDist ?? DEFAULT_MAX_DIST,
-      opts.layer ?? ALL_BITS,
-      groups ?? opts.mask ?? ALL_BITS,
-      opts.solid ?? true,
-      opts.ignore,
-    );
-    if (writeRayHit(ctx, raw, result)) result.hit = true;
-    else clearRaycastResult(result);
+    try {
+      const raw = callCastRay(
+        ctx,
+        opts.origin?.() ?? ctx.ZERO_VEC3,
+        opts.direction,
+        opts.maxDist ?? DEFAULT_MAX_DIST,
+        opts.layer ?? ALL_BITS,
+        groups ?? opts.mask ?? ALL_BITS,
+        opts.solid ?? true,
+        opts.ignore,
+      );
+      if (writeRayHit(ctx, raw, result)) result.hit = true;
+      else clearRaycastResult(result);
+    } catch (error) {
+      clearRaycastResult(result);
+      report(ctx, error);
+    }
   }
   for (const { opts, result, shape, groups } of ctx.shapeCastSlots.values()) {
-    const raw = callCastShape(
-      ctx,
-      opts.origin?.() ?? ctx.ZERO_VEC3,
-      opts.rotation?.() ?? IDENTITY,
-      opts.direction,
-      shape,
-      opts.maxDist ?? DEFAULT_MAX_DIST,
-      opts.layer ?? ALL_BITS,
-      groups ?? opts.mask ?? ALL_BITS,
-      opts.ignore,
-    );
-    if (writeShapeHit(ctx, raw, result)) result.hit = true;
-    else clearShapeCastResult(result);
+    try {
+      const raw = callCastShape(
+        ctx,
+        opts.origin?.() ?? ctx.ZERO_VEC3,
+        opts.rotation?.() ?? IDENTITY,
+        opts.direction,
+        shape,
+        opts.maxDist ?? DEFAULT_MAX_DIST,
+        opts.layer ?? ALL_BITS,
+        groups ?? opts.mask ?? ALL_BITS,
+        opts.ignore,
+      );
+      if (writeShapeHit(ctx, raw, result)) result.hit = true;
+      else clearShapeCastResult(result);
+    } catch (error) {
+      clearShapeCastResult(result);
+      report(ctx, error);
+    }
   }
   for (const { opts, result, shape, groups } of ctx.overlapSlots.values()) {
-    overlapInto(
-      ctx,
-      opts.origin(),
-      opts.rotation?.() ?? IDENTITY,
-      shape,
-      opts.layer ?? ALL_BITS,
-      groups ?? opts.mask ?? ALL_BITS,
-      Math.min(
-        opts.maxResults ?? ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
-        ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
-      ),
-      opts.ignore,
-      result.entities,
-    );
-    result.count = result.entities.length;
+    try {
+      overlapInto(
+        ctx,
+        opts.origin(),
+        opts.rotation?.() ?? IDENTITY,
+        shape,
+        opts.layer ?? ALL_BITS,
+        groups ?? opts.mask ?? ALL_BITS,
+        Math.min(
+          opts.maxResults ?? ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
+          ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
+        ),
+        opts.ignore,
+        result.entities,
+      );
+      result.count = result.entities.length;
+    } catch (error) {
+      clearOverlapResult(result);
+      report(ctx, error);
+    }
   }
 }
 

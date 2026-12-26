@@ -380,7 +380,7 @@ const GroundSensor = defineActor(PlayerPrefab, () => {
 })
 ```
 
-The handle reports `hit`, `entity`, `distance`, `normal` and `point` (`useShapeCast` adds `witnessA` and `witnessB`; `useOverlap` reports `count` and `entities`). A miss, a destroyed hit entity, `dispose()` and the engine teardown reset it: `hit` is `false` and `count` is `0`. The vectors and the `entities` array are reused each step: copy what you keep. A slot made in an actor, a system or a plugin is released when that scope ends. Inside `engine.run()`, call `dispose()`.
+The handle reports `hit`, `entity`, `distance`, `normal` and `point` (`useShapeCast` adds `witnessA` and `witnessB`; `useOverlap` reports `count` and `entities`). A miss, a destroyed hit entity, `dispose()` and the engine teardown reset it: `hit` is `false` and `count` is `0`. The vectors and the `entities` array are reused each step: copy what you keep. A slot made in an actor, a system or a plugin is released when that scope ends. Inside `engine.run()`, call `dispose()`. A refused query, or a callback that throws, is a miss for that step, and its error is reported on `engine.errors`.
 
 ### Query filters
 
