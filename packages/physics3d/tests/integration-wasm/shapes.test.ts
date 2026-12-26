@@ -356,6 +356,24 @@ describe("round shapes on the actor body", () => {
     }
   });
 
+  it("a wider object gives the 3d body no filter", async () => {
+    // Variables, not literals: TypeScript lets the extra `mask` through.
+    const dynamic = { ...HEAVY, mask: 0 };
+    const kinematic = { fixedRotation: true, mask: 0 };
+    const bodies = [() => void useDynamicBody(dynamic), () => void useKinematicBody(kinematic)];
+    const heights: number[] = [];
+    for (const body of bodies) {
+      const world = await openActorWorld();
+      await world.spawn(() => {
+        body();
+        useBoxCollider({ w: 1, h: 1 });
+      });
+      heights.push(...(await drop(world, [[0]])));
+      await world.close();
+    }
+    expect(held(heights)).toEqual([true, true]);
+  });
+
   it("bad shape leaves no body", async () => {
     const bad = [
       () => void useBoxCollider({ w: 1, h: 1, friction: Number.NaN }),

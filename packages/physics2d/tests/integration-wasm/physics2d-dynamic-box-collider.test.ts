@@ -154,6 +154,24 @@ describe("useDynamicBody with useBoxCollider through the real WASM", () => {
     expect(centreY(world, id)).toBeCloseTo(GROUND_TOP - 1, 0);
   });
 
+  it("a wider object gives the 2d body no filter", async () => {
+    const world = await openWorld({ gravity: { x: 0, y: 0 } });
+    // A variable, not a literal: TypeScript lets the extra `mask` through.
+    const wide = { fixedRotation: true, mask: 0 };
+    await spawn(
+      world,
+      actor(() => {
+        useDynamicBody(wide);
+        useBoxCollider({ w: 2, h: 2 });
+      }),
+    );
+    const other = world.handle.engine.createEntity();
+    world.physics.addRigidBody(other, "dynamic", 0.5, 0);
+    world.physics.addBoxCollider(other, 1, 1);
+    await world.handle.advance(5, STEP);
+    expect(world.started()).toBeGreaterThan(0);
+  });
+
   describe("layer and mask", () => {
     const LAYERS: Physics2DConfig = { gravity: { x: 0, y: 0 }, layers: { solid: 0, ghost: 1 } };
 
