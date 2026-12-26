@@ -9,6 +9,7 @@ packages/core/src/engine/expected-abi.generated.ts generated
 packages/kit/public-api.snap.json generated
 packages/math/public-api.snap.json generated
 packages/physics-core/public-api.snap.json generated
+packages/physics-core/src/contact-codes.generated.ts generated
 packages/physics2d/public-api.snap.json generated
 packages/physics3d-fracture/public-api.snap.json generated
 packages/physics3d/public-api.snap.json generated
