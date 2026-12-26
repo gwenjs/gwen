@@ -181,6 +181,11 @@ async function listenContacts(
   });
 }
 
+/** Every contact of `engine`, starts and ends, for a test that only needs to know of them. */
+function hearContacts(engine: GwenEngine, into: CollisionContact[]): void {
+  engine.hooks.hook("physics:collision", (contacts) => void into.push(...contacts));
+}
+
 const started = new WeakSet<GwenEngine>();
 
 /** One real frame: before-update steps the adapter, then update dispatches its events. */
@@ -223,7 +228,7 @@ it("a frame queued during a freeze is not dispatched and is delivered once after
   box.owners.set(1, entityA);
   box.owners.set(2, entityB);
   const received: CollisionContact[] = [];
-  await listenContacts(engine, received);
+  hearContacts(engine, received);
   await engine.startExternal();
   engine.timeScale = 0;
   box.frames.push(frame16([[1, 2, 7, 8, true]]));
@@ -276,8 +281,8 @@ it("one plugin object on two engines: the frozen engine dispatches nothing, the 
   boxB?.owners.set(2, entityB2);
   const receivedA: CollisionContact[] = [];
   const receivedB: CollisionContact[] = [];
-  await listenContacts(engineA, receivedA);
-  await listenContacts(engineB, receivedB);
+  hearContacts(engineA, receivedA);
+  hearContacts(engineB, receivedB);
   await engineA.startExternal();
   await engineB.startExternal();
   engineA.timeScale = 0;
@@ -328,8 +333,8 @@ it("two engines dispatch to their own callbacks", async () => {
   boxB?.owners.set(2, entityB2);
   const receivedA: CollisionContact[] = [];
   const receivedB: CollisionContact[] = [];
-  await listenContacts(engineA, receivedA);
-  await listenContacts(engineB, receivedB);
+  hearContacts(engineA, receivedA);
+  hearContacts(engineB, receivedB);
   boxA?.frames.push(frame16([[1, 2, 5, 6, true]]));
   boxB?.frames.push({ view: new DataView(new ArrayBuffer(0)), count: 0 });
   await update(engineA);
@@ -389,7 +394,7 @@ it("reads the 20-byte layout when the adapter declares it", async () => {
   box.owners.set(1, entityA);
   box.owners.set(2, entityB);
   const received: CollisionContact[] = [];
-  await listenContacts(engine, received);
+  hearContacts(engine, received);
   box.frames.push(frame20([[1, 2, 0xffffffff, 9, true]]));
   await update(engine);
   expect(received.length).toBe(1);
@@ -412,7 +417,7 @@ it("a slot with no owner is skipped", async () => {
   box.owners.set(2, entityB);
   box.owners.set(3, entityC);
   const received: CollisionContact[] = [];
-  await listenContacts(engine, received);
+  hearContacts(engine, received);
   box.frames.push(
     frame16([
       [1, 2, 1, 2, true],
@@ -439,7 +444,7 @@ it("a frame with count 0 emits nothing", async () => {
   box.owners.set(1, entityA);
   box.owners.set(2, entityB);
   const received: CollisionContact[] = [];
-  await listenContacts(engine, received);
+  hearContacts(engine, received);
   let collisionCalls = 0;
   engine.hooks.hook("physics:collision", () => {
     collisionCalls += 1;

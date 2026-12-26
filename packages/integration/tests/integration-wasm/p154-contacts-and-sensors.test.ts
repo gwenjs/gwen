@@ -59,11 +59,7 @@ describe("physics2d contact payload", () => {
       const seen: { started?: boolean }[] = [];
       const left = engine.createEntity();
       const right = engine.createEntity();
-      engine.run(() => {
-        onContact((event) => {
-          seen.push(event);
-        }, left);
-      });
+      engine.hooks.hook("physics:collision", (batch) => void seen.push(...batch));
       physics.addRigidBody(left, "dynamic", 0, 0);
       physics.addBoxCollider(left, 0.5, 0.5);
       physics.addRigidBody(right, "dynamic", 0.2, 0);
@@ -126,10 +122,8 @@ describe("physics2d contact payload", () => {
       const sensors: EntityId[] = [];
       const sensor = engine.createEntity();
       const visitor = engine.createEntity();
-      engine.run(() => {
-        onContact((event) => {
-          contacts.push(event.started);
-        }, sensor);
+      engine.hooks.hook("physics:collision", (batch) => {
+        contacts.push(...batch.map((event) => event.started));
       });
       engine.hooks.hook("physics:sensor:changed", (entityId, sensorId, state) => {
         if (sensorId === 0 && state.isActive) sensors.push(entityId);

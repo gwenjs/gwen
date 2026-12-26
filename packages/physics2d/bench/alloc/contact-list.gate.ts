@@ -3,7 +3,6 @@ import { afterAll, expect, test } from "vitest";
 import { measureAllocations } from "@gwenjs/core/testing";
 import { entityIndex } from "@gwenjs/schema";
 
-import { onContact } from "../../src/index";
 import { disposeWorlds, openWorld } from "../../tests/support/build-world";
 
 const PAIRS = 800;
@@ -21,7 +20,7 @@ test("2d unheard cost", async () => {
   const world = await openWorld(0, { maxEntities: 2 * PAIRS });
   const physics = world.engine.inject("physics2d");
   // A consumer that left: the list is not built for it any more.
-  world.engine.run(() => onContact(() => {}))();
+  world.engine.hooks.hook("physics:collision", () => {})();
   const movers: number[] = [];
   const at = (pair: number) => ({ x: (pair % 20) * 10, y: Math.floor(pair / 20) * 10 });
   for (let pair = 0; pair < PAIRS; pair += 1) {

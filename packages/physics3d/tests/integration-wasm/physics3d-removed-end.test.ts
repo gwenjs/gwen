@@ -144,14 +144,17 @@ describe("the end of contact of a removed 3D body", () => {
       const floor = w.body(0, "fixed", -1);
       const id = w.body();
       let sides: readonly EntityId[] = [];
-      w.engine.run(() =>
-        onContact((c) => void (sides = c.started ? [c.entityA, c.entityB] : sides)),
-      );
+      w.engine.hooks.hook("physics:collision", (contacts) => {
+        for (const c of contacts) if (c.started) sides = [c.entityA, c.entityB];
+      });
       await w.advance(3);
       const gone = removed === "second" ? sides[1] : sides[0];
       const left = gone === floor ? id : floor;
       let survivorEnds = 0;
-      w.engine.run(() => onContact((c) => void (survivorEnds += c.started ? 0 : 1), left));
+      w.engine.hooks.hook("physics:collision", (contacts) => {
+        for (const c of contacts)
+          if (!c.started && (c.entityA === left || c.entityB === left)) survivorEnds += 1;
+      });
       if (removed === "collider") w.physics.removeCollider(id, SOLID);
       else if (removed === "live") for (const e of [floor, id]) w.physics.removeBody(e);
       else if (gone !== undefined) w.engine.destroyEntity(gone);
@@ -212,7 +215,9 @@ describe("the end of contact of a removed 3D body", () => {
   it("a kill in a callback", async () => {
     const w = await openWorld();
     const [sensorId, id] = [w.sensor(), w.body()];
-    w.engine.run(() => onContact((c) => void (c.started && w.engine.destroyEntity(id))));
+    w.engine.hooks.hook("physics:collision", (contacts) => {
+      for (const c of contacts) if (c.started) w.engine.destroyEntity(id);
+    });
     await w.advance(3);
     expect(w.ends).toEqual([pair(sensorId, id)]);
     expect([w.exits, w.count(sensorId)]).toEqual([[sensorId], 0]);
