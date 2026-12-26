@@ -127,7 +127,7 @@ Names that landed with the shared physics layer. Hook order, the empty-contact r
 | 3D readback | `getCollisionContacts` is empty inside collision and sensor handlers. |
 | Contact list | Built only for a consumer. A spy of `physics:collision` sees an empty list, then, when the hook has a listener, the contacts. See [Plugin](#plugin). |
 | Sensor hook | With nobody listening, one `physics:sensor:changed` call per frame. With a listener, a spy sees the first transition of a frame twice. See [Plugin](#plugin). |
-| Event fields | `readCollisionEvents` writes `undefined` in place of deleting a field. 2D `CollisionEvent` collider ids are typed `number \| undefined`. |
+| Event fields | `readCollisionEvents` writes `undefined` in place of deleting a field. 2D `CollisionEvent` collider ids are typed `number \| undefined`. `"sensor" in event` is now always true: test `event.sensor !== undefined`. |
 | 2D `onContact` | `onContact` (2D) called outside an actor no longer throws `CORE:OUTSIDE_ACTOR_CONTEXT`. Without `entityId` it receives every contact of the engine. |
 | 2D disabled body | `physics2d:body-disabled` fires only when the plugin has a current engine, as in 3D. With no engine, the disabled bodies of that step are drained and dropped: no hook call, no error-bus report. |
 | 3D `onContact` | `onContact` (3D) called inside an actor binds to that actor: it receives only the contacts that include its `entityId`. It no longer receives every contact. |
