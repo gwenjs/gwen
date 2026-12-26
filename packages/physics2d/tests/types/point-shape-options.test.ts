@@ -11,6 +11,8 @@ const packageDir = packageDirOf(import.meta.url, "../..");
 const all =
   "offsetX: 1, offsetY: 1, sensor: true, friction: 1, restitution: 1, oneWay: true, layer: 1, mask: 1";
 const names = 'import { usePolygonCollider, usePolylineCollider } from "../../src/index.js";';
+const groups = 'import { defineCollisions } from "../../src/index.js";';
+const table = 'const Groups = defineCollisions({ player: ["ground"], ground: [] });';
 const list = "const points = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }] as const;";
 
 const snippets = {
@@ -22,11 +24,15 @@ const snippets = {
     [list],
     [`const polygon: PolygonColliderHandle = usePolygonCollider({ points, ${all} });`],
     [`const polyline: PolylineColliderHandle = usePolylineCollider({ points, ${all} });`],
+    [groups],
+    [table],
+    ["usePolygonCollider({ points, group: Groups.player });"],
+    ["usePolylineCollider({ points, group: Groups.ground });"],
     ["export const ids: number[] = [polygon.colliderId, polyline.colliderId];"],
     ["export const flags: boolean[] = [polygon.isSensor, polyline.isSensor];"],
     // The options of the 2D sphere, the radius replaced by the points.
     ["type Same<A, B> = [A, B] extends [B, A] ? true : false;"],
-    ['type Shared = Exclude<keyof SphereColliderOptions<"2d">, "radius" | "group"> | "points";'],
+    ['type Shared = Exclude<keyof SphereColliderOptions<"2d">, "radius"> | "points";'],
     ["export const closed: Same<keyof PolygonColliderOptions, Shared> = true;"],
     ["export const open: Same<keyof PolylineColliderOptions, Shared> = true;"],
   ],
@@ -54,7 +60,7 @@ describe("2D point collider options, compiled against the physics2d sources", ()
     compiled = compileSnippets(packageDir, "__point-shape-", snippets);
   }, 60_000);
 
-  it("the point collider types take a constant list", () => {
+  it("the point collider options take a group", () => {
     expect([compiled?.reported.accepted, compiled?.reported.refused]).toEqual([
       compiled?.expected.accepted,
       compiled?.expected.refused,
