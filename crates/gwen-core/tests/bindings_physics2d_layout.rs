@@ -280,6 +280,14 @@ fn physics2d_holds_eight_mod_lines() {
 }
 
 #[test]
+fn joint_holds_the_joint_exports() {
+    assert_section(
+        "bindings/physics2d/joint.rs",
+        &["physics_add_joint", "physics_change_joint"],
+    );
+}
+
+#[test]
 fn query_holds_the_ray_the_cast_and_the_overlap() {
     assert_section(
         "bindings/physics2d/query.rs",
