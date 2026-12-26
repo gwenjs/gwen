@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import * as physics2d from "@gwenjs/physics2d";
 import { GwenError, type EntityId } from "@gwenjs/schema";
-import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import { disposeWorlds, openEngine } from "../support/build-world";
 
 const STEP = 1 / 60;
 /** `enemy` is linked to nothing: it touches neither `ground` nor the table's other groups. */
@@ -32,15 +32,10 @@ const SECOND = __GWEN_DEV__ ? "PHYSICS:SECOND_COLLISION_TABLE" : "no throw";
 type Groups2d = physics2d.OverlapOpts["groups"];
 type Filter = Parameters<physics2d.Physics2DAPI["pointQuery"]>[2];
 
-const opened: RealEngineHandle[] = [];
-
-afterEach(async () => {
-  for (const handle of opened.splice(0)) await handle.dispose();
-});
+afterEach(disposeWorlds);
 
 async function openEmpty() {
-  const handle = await createRealEngine({ variant: "physics2d", maxEntities: 64, physicsHz: 60 });
-  opened.push(handle);
+  const { handle } = await openEngine(64);
   const { engine } = handle;
   const gravity = { x: 0, y: 0 };
   await engine.use(
