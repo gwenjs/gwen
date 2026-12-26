@@ -553,63 +553,6 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 `CollisionContact` comes from `@gwenjs/physics-core`. Fields: `entityA`, `entityB`, optional `aColliderId` and `bColliderId`, and `started`.
 
-### onSensorEnter(sensorId, callback)
-
-**Signature:**
-```ts check
-import type { EntityId } from "@gwenjs/core";
-import { onSensorEnter } from "@gwenjs/physics2d";
-
-const sig: (
-  sensorId: number,
-  callback: (entityId: EntityId) => void,
-  ownerEntityId?: EntityId,
-) => () => void = onSensorEnter;
-void sig;
-```
-
-**Description.** Called when another entity enters a sensor collider. Use the `colliderId` from the collider handle as `sensorId`. Inside an actor, the callback is removed when the actor's entity is destroyed. Outside an actor, call the returned function to remove it.
-
-**Example:**
-```ts check
-import { defineComponent, Types } from "@gwenjs/core";
-import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { onSensorEnter, useSphereCollider } from "@gwenjs/physics2d";
-
-const Position = defineComponent({
-  name: "DocsPhysics2dCoin",
-  schema: { x: Types.f32, y: Types.f32 },
-  defaults: { x: 0, y: 0 },
-});
-
-const CoinPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
-
-export const CoinActor = defineActor(CoinPrefab, () => {
-  const zone = useSphereCollider({ radius: 25, sensor: true });
-  onSensorEnter(zone.colliderId, (entityId) => {
-    // Entity entered the coin zone
-    console.log("Collected by entity:", entityId);
-  });
-});
-```
-
-### onSensorExit(sensorId, callback)
-
-**Signature:**
-```ts check
-import type { EntityId } from "@gwenjs/core";
-import { onSensorExit } from "@gwenjs/physics2d";
-
-const sig: (
-  sensorId: number,
-  callback: (entityId: EntityId) => void,
-  ownerEntityId?: EntityId,
-) => () => void = onSensorExit;
-void sig;
-```
-
-**Description.** Called when another entity leaves a sensor collider. Returns a function that removes the callback.
-
 ## Layers
 
 `Physics2DPlugin({ layers })` takes bit indices. A bit outside `[0, 31]`, or more than 32 layers, makes `engine.use(Physics2DPlugin(...))` reject `CORE:PLUGIN_OPTIONS_INVALID` (paths `layers.<name>` and `layers`). The factory call itself does not throw for layers.

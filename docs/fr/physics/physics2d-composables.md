@@ -312,20 +312,21 @@ L'enregistrement WASM fait 28 octets : quatre champs `u32`, un octet de drapeaux
 
 `coalesceEvents` n'a aucun effet aujourd'hui : tous les événements sont donnés. Un corps très rapide qui traverse un capteur peut démarrer ou terminer la même paire plus d'une fois en un pas. `dedupeContactsByPair`, de `@gwenjs/physics2d/helpers/contact`, garde le premier événement de chaque sorte : `end, start, end` donne `end, start`. Ce helper 2D compare seulement les ids de collider : deux paires de corps avec les mêmes ids comptent pour une seule paire. Servez-vous-en pour réagir une fois par paire, jamais pour savoir si deux corps se touchent encore. Pour le savoir, lisez le dernier événement de cette paire dans la liste complète (`getCollisionContacts()`). Chaque contact de cette liste porte `entityA` et `entityB` : une paire y est faite des deux entités et des deux ids de collider.
 
-### Événements des capteurs
+### Zones de déclenchement
 
-Pour les capteurs (`sensor: true` sur une forme), utilisez `onSensorEnter` et `onSensorExit` :
+Chaque poignée de collider d'un acteur dit qui le touche. Dans `onEnter(fn)`, `other` est l'entité qui est entrée. `onExit(fn)` s'exécute quand une entité ne touche plus le collider, même si elle meurt. `touching` compte les autres qui touchent le collider maintenant. Une tilemap compte dans `touching`, mais n'appelle aucun `onEnter`.
 
-```ts
-const damageZone = useSphereCollider({ radius: 32, sensor: true })
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider } from "@gwenjs/physics2d";
 
-onSensorEnter(damageZone.colliderId, (entityId) => {
-  console.log('Entity entered damage zone:', entityId)
-})
-
-onSensorExit(damageZone.colliderId, (entityId) => {
-  console.log('Entity left damage zone:', entityId)
-})
+export const Door = defineActor(definePrefab([]), () => {
+  const zone = useBoxCollider({ w: 64, h: 96, sensor: true });
+  zone.onEnter((other) => console.log("open for", other));
+  zone.onExit(() => {
+    if (zone.touching === 0) console.log("close");
+  });
+});
 ```
 
 ## Groupes de collision
@@ -638,8 +639,6 @@ onUpdate(() => {
 | Fonction | Signature du callback | Objectif |
 |---|---|---|
 | `onContact(callback, entityId?)` | `(contact: CollisionContact) => void` | Se déclenche sur ce moteur quand cette entité entre en collision. Dans un acteur, l'entité est implicite. Hors d'un acteur, il reçoit tous les contacts du moteur, ou passez `entityId` pour le limiter à une entité. Retourne `() => void`. |
-| `onSensorEnter(sensorId, callback)` | `(entityId: bigint) => void` | Se déclenche lorsqu'une entité entre dans un collider capteur. |
-| `onSensorExit(sensorId, callback)` | `(entityId: bigint) => void` | Se déclenche lorsqu'une entité quitte un collider capteur. |
 
 ### Méthodes du handle de corps {#body-handle-methods}
 
