@@ -1,7 +1,7 @@
 /**
- * Heap bytes of the 3D casts: `castRay`, and one step of a `useRaycast` slot and of a
- * `useShapeCast` slot. Each one is a hit, with a fractional distance and an origin that changes at
- * each cast. Real WASM, Node 22.
+ * Heap bytes of the 3D queries: `castRay`, and one step of a `useRaycast`, a `useShapeCast` and a
+ * `useOverlap` slot. Each cast is a hit with a fractional distance, each overlap holds an entity,
+ * and the origin changes at each query. Real WASM, Node 22.
  *
  * `castShape` has no row: it does not measure the same at each run (898.26 B in most, 913.32 or
  * 929.46 B in others, with or without `--invocation-count-for-turbofan=1000`). Its WASM call is
@@ -10,6 +10,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 import "../../src/augment";
+import { useOverlap } from "../../src/composables/use-overlap";
 import { useRaycast } from "../../src/composables/use-raycast";
 import { useShapeCast } from "../../src/composables/use-shape-cast";
 import { Physics3DPlugin } from "../../src/plugin/index";
@@ -35,19 +36,25 @@ const MIN_FRACTIONAL = 300;
  * Measured on Node v22.23.2, median of 15 GC-free samples, 12 runs of this file:
  * - `castRay`: 601.26 B, 12 times;
  * - `useRaycast`: 336.10 B 11 times, 336.22 B once;
- * - `useShapeCast`: 359.94 B 11 times, 360.10 B once.
+ * - `useShapeCast`: 359.94 B 11 times, 360.10 B once;
+ * - `useOverlap`: 0.00 B, 12 times.
  * Each limit is at most 16 B over the lowest of them. Lower a limit from measured runs only.
  */
 const MAX_BYTES = {
   castRay: 617,
   useRaycast: 352,
   useShapeCast: 375,
+  useOverlap: 8,
 };
 
 /** Integers: a fractional number passed to the wasm glue may be boxed by the caller. */
 const ORIGIN = { x: 0, y: 0, z: 0 };
 const DIRECTION = { x: 1, y: 0, z: 0 };
 const PROBE: Physics3DColliderShape = { type: "sphere", radius: 0.5 };
+/** Reaches the ball from each origin. */
+const AREA: Physics3DColliderShape = { type: "sphere", radius: 16 };
+/** The steps after a measure at which each slot is read. */
+const CHECKED = 20;
 
 /** A new origin at each cast, written in the same object. */
 function moving() {
@@ -119,53 +126,73 @@ function fractionalHits(cast: () => number | undefined): number {
 
 /**
  * Heap bytes per slot per step of `SLOTS` slots made by `register`, over `bare`, the step with none,
- * and the fractional hits the slots hold after it.
+ * and how many times a slot `answers` at the `CHECKED` steps after it.
  */
-async function held(
+async function held<Slot extends { dispose(): void }>(
   bare: number,
-  register: () => { readonly hit: boolean; readonly distance: number; dispose(): void },
-): Promise<{ bytes: number; fractional: number }> {
+  register: () => Slot,
+  answers: (slot: Slot) => boolean,
+): Promise<{ bytes: number; answered: number }> {
   const slots = handle.engine.run(() => Array.from({ length: SLOTS }, register));
   const bytes = ((await bytesPerFrame()) - bare) / SLOTS;
-  let fractional = 0;
-  for (let frame = 0; frame < 20; frame++) {
+  let answered = 0;
+  for (let frame = 0; frame < CHECKED; frame++) {
     await handle.advance(1, DT);
     for (const slot of slots) {
-      if (slot.hit && !Number.isInteger(slot.distance)) fractional += 1;
+      if (answers(slot)) answered += 1;
     }
   }
   for (const slot of slots) slot.dispose();
-  return { bytes, fractional };
+  return { bytes, answered };
+}
+
+/** A hit with a fractional distance. */
+function fractionalHit(slot: { readonly hit: boolean; readonly distance: number }): boolean {
+  return slot.hit && !Number.isInteger(slot.distance);
 }
 
 test("a 3d cast stays within its bytes-per-call budget", async () => {
   const physics = handle.engine.inject("physics3d");
   const ray = () => physics.castRay(moving(), DIRECTION, MAX_DIST);
   const direct = {
-    castRay: { bytes: await bytesPerCall(ray), fractional: fractionalHits(() => ray()?.distance) },
+    castRay: { bytes: await bytesPerCall(ray), answered: fractionalHits(() => ray()?.distance) },
   };
 
   const bare = await bytesPerFrame();
   const measured = {
     ...direct,
-    useRaycast: await held(bare, () => useRaycast({ origin: moving, direction: DIRECTION })),
-    useShapeCast: await held(bare, () =>
-      useShapeCast({ shape: PROBE, origin: moving, direction: DIRECTION }),
+    useRaycast: await held(
+      bare,
+      () => useRaycast({ origin: moving, direction: DIRECTION }),
+      fractionalHit,
+    ),
+    useShapeCast: await held(
+      bare,
+      () => useShapeCast({ shape: PROBE, origin: moving, direction: DIRECTION }),
+      fractionalHit,
     ),
   };
+  const overlaps = await held(
+    bare,
+    () => useOverlap({ shape: AREA, origin: moving }),
+    (slot) => slot.count > 0,
+  );
 
   console.log(
-    Object.entries(measured)
-      .map(([name, { bytes, fractional }]) => `${name} ${bytes.toFixed(2)} B, ${fractional}`)
+    Object.entries({ ...measured, useOverlap: overlaps })
+      .map(([name, { bytes, answered }]) => `${name} ${bytes.toFixed(2)} B, ${answered}`)
       .join("; "),
   );
-  for (const { fractional } of Object.values(measured)) {
-    expect(fractional).toBeGreaterThanOrEqual(MIN_FRACTIONAL);
+  for (const { answered } of Object.values(measured)) {
+    expect(answered).toBeGreaterThanOrEqual(MIN_FRACTIONAL);
   }
+  // Each slot holds the ball at each checked step.
+  expect(overlaps.answered).toBe(SLOTS * CHECKED);
   const { castRay, useRaycast: heldRay, useShapeCast: heldSweep } = measured;
   expect({
     castRay: Math.max(castRay.bytes, MAX_BYTES.castRay),
     useRaycast: Math.max(heldRay.bytes, MAX_BYTES.useRaycast),
     useShapeCast: Math.max(heldSweep.bytes, MAX_BYTES.useShapeCast),
+    useOverlap: Math.max(overlaps.bytes, MAX_BYTES.useOverlap),
   }).toEqual(MAX_BYTES);
 });
