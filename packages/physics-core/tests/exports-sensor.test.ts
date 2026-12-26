@@ -29,7 +29,7 @@ const named = (text: string): string[] => NAMED.filter((name) => text.includes(n
 function split(text: string, heading: string): { rows: string[]; rest: string } {
   const lines = text.split("\n");
   const start = lines.indexOf(heading);
-  const after = lines.findIndex((line, index) => index > start && /^##/.test(line));
+  const after = lines.findIndex((line, index) => index > start && line.startsWith("##"));
   const end = after < 0 ? lines.length : after;
   if (start < 0) return { rows: [], rest: text };
   return {
