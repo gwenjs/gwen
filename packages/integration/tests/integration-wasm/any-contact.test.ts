@@ -16,6 +16,7 @@ declare const __GWEN_DEV__: boolean;
 
 type Contact = p2.Contact2D;
 type Any = (a: EntityId, b: EntityId, contact: Contact) => void;
+type Kind = "fixed" | "dynamic";
 
 /** A solid box, or a sensor, of one body. */
 interface Box {
@@ -26,7 +27,7 @@ interface Box {
 }
 
 interface Service {
-  add(id: EntityId, kind: "fixed" | "dynamic", x: number, y: number, boxes: readonly Box[]): void;
+  add(id: EntityId, kind: Kind, x: number, y: number, boxes: readonly Box[], z?: number): void;
   move(id: EntityId, x: number, y: number): void;
 }
 
@@ -104,8 +105,8 @@ const dim3d: Dim = {
     await engine.use(p3.Physics3DPlugin({ ...shared, gravity: { x: 0, y: -10, z: 0 } }));
     const physics = engine.inject("physics3d");
     return {
-      add(id, kind, x, y, boxes) {
-        const initialPosition = { x, y, z: 0 };
+      add(id, kind, x, y, boxes, z = 0) {
+        const initialPosition = { x, y, z };
         physics.createBody(id, { kind, initialPosition, fixedRotation: true });
         for (const { hx = 0.5, offsetX = 0, sensor = false, id: colliderId = 0 } of boxes) {
           const shape = { type: "box", halfX: hx, halfY: 0.5, halfZ: 0.5 } as const;
@@ -145,22 +146,20 @@ async function open(dim: Dim) {
   expect(dim.lib).toMatchObject(CALLS);
   const handle = await createRealEngine({ variant: dim.variant, maxEntities: 32 });
   const { engine } = handle;
-  let service: Service;
-  let kept = false;
+  let service: Service | undefined;
   try {
     service = await dim.install(engine);
     opened.push(handle);
-    kept = true;
   } finally {
-    if (!kept) await handle.dispose();
+    if (!service) await handle.dispose();
   }
   const errors: string[] = [];
   engine.hooks.hook("engine:error", (error) => void errors.push(error.code));
   /** A body of the service at height `h`. */
-  const add = (kind: "fixed" | "dynamic", x: number, h: number, boxes: readonly Box[] = [{}]) => {
+  const add = (kind: Kind, x: number, h: number, boxes: readonly Box[] = [{}], z = 0) => {
     const id = engine.createEntity();
     engine.addComponent(id, Marker, { v: 0 });
-    service.add(id, kind, x, dim.up * h, boxes);
+    service.add(id, kind, x, dim.up * h, boxes, z);
     return id;
   };
   return {
@@ -241,33 +240,34 @@ describe.each([dim2d, dim3d])("any contact, $variant", (dim) => {
   });
 
   it("normal", async () => {
-    for (const order of ["floor first", "box first"]) {
-      const world = await open(dim);
-      const heard: object[] = [];
-      world.any((a, b, contact) => {
-        const { self, otherCollider, normalX: x, normalY: y } = contact;
-        const z = "normalZ" in contact ? Number(contact.normalZ) : 0;
-        heard.push({ a, b, self, otherCollider, x, y, z });
-      });
-      // The box has the collider id 0: not the same as no id.
-      const floor = () => world.add("fixed", 0, -0.5, [{ hx: 5, id: 3 }]);
-      const box = () => world.add("dynamic", 0, 0.45);
-      const early = order === "floor first" ? floor() : box();
-      const late = order === "floor first" ? box() : floor();
-      const [ground, faller] = order === "floor first" ? [early, late] : [late, early];
-      await world.step();
-      expect(heard, order).toHaveLength(1);
-      // Toward `a`: up when `a` is the box, down when it is the floor.
-      const boxIsA = expect.objectContaining({ a: faller, b: ground, self: 0, otherCollider: 3 });
-      const floorIsA = expect.objectContaining({ a: ground, b: faller, self: 3, otherCollider: 0 });
-      const [got] = heard;
-      const toBox = got !== undefined && "a" in got && got.a === faller ? 1 : -1;
-      expect(got, order).toEqual(toBox === 1 ? boxIsA : floorIsA);
-      expect(got, order).toMatchObject({
-        x: expect.closeTo(0),
-        y: expect.closeTo(toBox * dim.up),
-        z: expect.closeTo(0),
-      });
+    // A mover (collider id 0, not the same as no id) on a fixed box, then beside it on x and z.
+    const sides = [[0, 1, 0] as const, [1, 0, 0] as const, [0, 0, 1] as const];
+    for (const [dx, dh, dz] of sides.slice(0, dim.variant === "physics3d" ? 3 : 2)) {
+      for (const order of ["fixed first", "mover first"]) {
+        const at = `${order}, side ${dx} ${dh} ${dz}`;
+        const world = await open(dim);
+        const heard: { a: EntityId }[] = [];
+        world.any((a, b, contact) => {
+          const { self, otherCollider, normalX: x, normalY: y } = contact;
+          const z = "normalZ" in contact ? Number(contact.normalZ) : 0;
+          heard.push(Object.assign({ a }, { b, self, otherCollider, x, y, z }));
+        });
+        const fixed = () => world.add("fixed", 0, 0, [{ id: 3 }]);
+        const mover = () => world.add("dynamic", 0.95 * dx, 0.95 * dh, [{}], 0.95 * dz);
+        const made = order === "fixed first" ? [fixed(), mover()] : [mover(), fixed()];
+        const [still, moved] = order === "fixed first" ? made : made.reverse();
+        await world.step();
+        expect(heard, at).toHaveLength(1);
+        const toward = heard[0]?.a === moved ? 1 : -1;
+        const movedIsA = { a: moved, b: still, self: 0, otherCollider: 3 };
+        const stillIsA = { a: still, b: moved, self: 3, otherCollider: 0 };
+        expect(heard[0], at).toMatchObject({
+          ...(toward === 1 ? movedIsA : stillIsA),
+          x: expect.closeTo(toward * dx),
+          y: expect.closeTo(toward * dh * dim.up),
+          z: expect.closeTo(toward * dz),
+        });
+      }
     }
   });
 
