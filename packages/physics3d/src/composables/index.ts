@@ -41,8 +41,6 @@ export { defineLayers } from "./define-layers";
 
 export { onContact } from "./on-contact";
 
-export { onSensorEnter, onSensorExit } from "./on-sensor";
-
 export { useBulkStaticBoxes } from "./use-bulk-static-boxes";
 
 export { useRaycast } from "./use-raycast";

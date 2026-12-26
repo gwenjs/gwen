@@ -19,8 +19,6 @@
       "isSensorActive",
       "moveKinematicByVelocity",
       "onContact",
-      "onSensorEnter",
-      "onSensorExit",
       "preloadMeshCollider",
       "selectContactsForEntityId",
       "selectResolvedContactsForEntityId",
@@ -109,9 +107,7 @@
       "EVENT_STRIDE_3D",
       "MAX_EVENTS_3D",
       "QUALITY_PRESET_CODE",
-      "_dispatchSensorEnter",
-      "normalizePhysics3DConfig",
-      "onSensorEnter"
+      "normalizePhysics3DConfig"
     ],
     "types": []
   }

@@ -1,4 +1,4 @@
-/** `onContact` and the sensors bind to the actor inside an actor, and are global elsewhere. */
+/** `onContact` and the 2D sensor call bind to the actor inside an actor, global elsewhere. */
 import { afterEach, describe, expect, it } from "vitest";
 import type { EntityId } from "@gwenjs/schema";
 import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
@@ -6,7 +6,6 @@ import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import * as p2 from "@gwenjs/physics2d";
 import { _dispatchSensorEnter as dispatch2d } from "@gwenjs/physics2d/internal";
 import * as p3 from "@gwenjs/physics3d";
-import { _dispatchSensorEnter as dispatch3d } from "@gwenjs/physics3d/internal";
 
 type Contact = p2.CollisionContact;
 const Prefab = definePrefab([]);
@@ -15,15 +14,13 @@ interface Dim {
   variant: "physics2d" | "physics3d";
   install(h: RealEngineHandle): Promise<void>;
   lib: typeof p2 | typeof p3;
-  dispatchSensor(sensorId: number, id: EntityId): void;
   box(h: RealEngineHandle, id: EntityId, x: number, half: number): void;
 }
-const dims: readonly Dim[] = [
+const dims: readonly [Dim, Dim] = [
   {
     variant: "physics2d",
     install: (h) => h.engine.use(p2.Physics2DPlugin({ gravity: { x: 0, y: 0 } })),
     lib: p2,
-    dispatchSensor: dispatch2d,
     box(h, id, x, half) {
       h.engine.inject("physics2d").addRigidBody(id, "dynamic", x, 0, { gravityScale: 0 });
       h.engine.inject("physics2d").addBoxCollider(id, half, half);
@@ -33,7 +30,6 @@ const dims: readonly Dim[] = [
     variant: "physics3d",
     install: (h) => h.engine.use(p3.Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 } })),
     lib: p3,
-    dispatchSensor: dispatch3d,
     box(h, id, x, half) {
       const body = {
         kind: "dynamic",
@@ -141,27 +137,53 @@ describe("contact and sensor callbacks follow the actor rule", () => {
     }
   });
   it("onSensorEnter in an actor gets only its own entity and leaves on destroy, 2D and 3D", async () => {
-    for (const dim of dims) {
+    for (const dim of dims.filter((d) => d.variant === "physics2d")) {
       const h = await open(dim);
       const hits = new Map<EntityId, bigint[]>();
       const watched: bigint[] = [];
       const Actor = defineActor(Prefab, () => {
         const list: bigint[] = [];
         hits.set(useEntityId(), list);
-        dim.lib.onSensorEnter(0, (id) => list.push(id));
-        dim.lib.onSensorEnter(99, (id) => watched.push(id));
+        p2.onSensorEnter(0, (id) => list.push(id));
+        p2.onSensorEnter(99, (id) => watched.push(id));
       });
       await h.engine.use(Actor._plugin);
       const a = h.engine.run(() => Actor._plugin.spawn());
       const b = h.engine.run(() => Actor._plugin.spawn());
-      h.engine.run(() => [a, b].forEach((id) => dim.dispatchSensor(0, id)));
+      h.engine.run(() => [a, b].forEach((id) => dispatch2d(0, id)));
       expect([hits.get(a), hits.get(b)], dim.variant).toEqual([[a], [b]]);
       // Sensor 99 belongs to no entity of the watcher: a zone spawned elsewhere.
-      h.engine.run(() => dim.dispatchSensor(99, a));
+      h.engine.run(() => dispatch2d(99, a));
       expect(watched, dim.variant).toEqual([a]);
       h.engine.destroyEntity(a);
-      h.engine.run(() => [0, 99].forEach((sensor) => dim.dispatchSensor(sensor, a)));
+      h.engine.run(() => [0, 99].forEach((sensor) => dispatch2d(sensor, a)));
       expect([hits.get(a), watched], dim.variant).toEqual([[a], [a]]);
     }
+    // 3D has no global call: each actor hears the sensor of its own handle.
+    const h = await open(dims[1]);
+    const hits = new Map<EntityId, EntityId[]>();
+    const Actor = defineActor(Prefab, () => {
+      const list: EntityId[] = [];
+      const offsetX = hits.size * 10;
+      hits.set(useEntityId(), list);
+      p3.useStaticBody();
+      p3.useSphereCollider({ radius: 1, sensor: true, offsetX }).onEnter((id) => list.push(id));
+    });
+    await h.engine.use(Actor._plugin);
+    const a = h.engine.run(() => Actor._plugin.spawn());
+    const b = h.engine.run(() => Actor._plugin.spawn());
+    const visit = (x: number): EntityId => {
+      const id = h.engine.createEntity();
+      dims[1].box(h, id, x, 0.5);
+      return id;
+    };
+    const [inA, inB] = [visit(0), visit(10)];
+    await h.advance(2, 1 / 60);
+    expect([hits.get(a), hits.get(b)]).toEqual([[inA], [inB]]);
+    h.engine.destroyEntity(a);
+    visit(0);
+    const late = visit(10);
+    await h.advance(2, 1 / 60);
+    expect([hits.get(a), hits.get(b)]).toEqual([[inA], [inB, late]]);
   });
 });

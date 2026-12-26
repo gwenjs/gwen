@@ -11,8 +11,8 @@ import { describe, expect, it } from "vitest";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics3DPlugin } from "../../src/plugin/index";
+import { onSensorEnter } from "@gwenjs/physics-core";
 import { onContact } from "../../src/composables/on-contact.js";
-import { onSensorEnter } from "../../src/composables/on-sensor.js";
 import type { Physics3DAPI } from "../../src/types/api";
 
 declare module "@gwenjs/schema" {
