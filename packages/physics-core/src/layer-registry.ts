@@ -112,15 +112,20 @@ export class LayerRegistry {
    */
   select(sel: LayerSelector | GroupSelector | undefined, role: string, emptyList: number): number {
     if (sel === undefined) return LAYER_ALL;
+    if (Array.isArray(sel) && sel.length === 0) return emptyList;
+    return this.combine(sel, role);
+  }
+
+  /** `select` past an unset or empty selector: an unset item of a list throws. */
+  private combine(sel: LayerSelector | GroupSelector, role: string): number {
     if (typeof sel === "number") return sel >>> 0;
     if (typeof sel === "string") return this.maskOf(sel, role);
     if ("membership" in sel) {
       if (__GWEN_DEV__) checkTable((this.first ??= sel), sel);
       return sel.membership;
     }
-    if (sel.length === 0) return emptyList;
     let mask = 0;
-    for (const item of sel) mask |= this.select(item, role, emptyList);
+    for (const item of sel) mask |= this.combine(item, role);
     return mask >>> 0;
   }
 
