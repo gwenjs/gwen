@@ -24,7 +24,6 @@ const shapeArgs = /* @__PURE__ */ new Float64Array(4);
  * @returns The answer. On a miss `hit` is `false` and every other field is reset.
  * @throws {GwenError} `PHYSICS2D:INVALID_COLLIDER` for a size that is negative or not a number.
  * @throws {GwenError} `PHYSICS2D:INVALID_QUERY` for a bad origin, angle, direction or `maxDist`.
- * @throws {GwenError} `PHYSICS2D:UNKNOWN_LAYER` for a layer name the plugin does not declare.
  *
  * @example
  * ```typescript

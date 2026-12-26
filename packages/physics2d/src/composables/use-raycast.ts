@@ -15,7 +15,6 @@ import { queryHandle, WORLD_ORIGIN } from "./query-handle";
  * @param options - Like `castRay`, with `origin` as a function (default: the world origin).
  * @throws {GwenContextError} Outside an engine context.
  * @throws {GwenPluginNotFoundError} If `physics2dPlugin()` is not registered.
- * @throws {GwenError} `PHYSICS2D:UNKNOWN_LAYER` for a layer name the plugin does not declare.
  *
  * @example
  * ```typescript

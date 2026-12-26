@@ -33,7 +33,7 @@ const pose: KinematicBodyOptions<'2d'> = {
 
 ## Calques
 
-`defineLayers` renvoie le même objet. Ses valeurs sont des masques (`1 << 0`, `1 << 1`). Les valeurs de `LayerRegistry` et de `PhysicsConfigBase.layers` sont des indices de bit. `LayerRegistry.resolve` transforme un nom en `1 << bit`, conserve un nombre, et combine un tableau par OU. Le registre accepte au plus 32 calques. Un bit est un entier de 0 à 31. Un nom inconnu est une erreur.
+`defineLayers` renvoie le même objet. Ses valeurs sont des masques (`1 << 0`, `1 << 1`). Les valeurs de `LayerRegistry` et de `PhysicsConfigBase.layers` sont des indices de bit. `LayerRegistry.select` transforme un nom en `1 << bit`, conserve un nombre, et combine un tableau par OU. Le registre accepte au plus 32 calques. Un bit est un entier de 0 à 31. Un nom inconnu est une erreur.
 
 Les codes passés à `onError` sont `LAYER_ERROR_CODES`. Ils n'ont pas de préfixe de dimension. Le paquet de dimension les transforme en ses propres codes.
 

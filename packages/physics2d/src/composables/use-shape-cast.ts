@@ -17,7 +17,6 @@ import { queryHandle, WORLD_ORIGIN } from "./query-handle";
  *   origin and 0).
  * @throws {GwenContextError} Outside an engine context.
  * @throws {GwenPluginNotFoundError} If `physics2dPlugin()` is not registered.
- * @throws {GwenError} `PHYSICS2D:UNKNOWN_LAYER` for a layer name the plugin does not declare.
  *
  * @example
  * ```typescript

@@ -15,6 +15,7 @@ const STEP = 1 / 60;
 const ORIGIN = { x: 0, y: 0 };
 const RIGHT = { x: 1, y: 0 };
 const INVALID_QUERY = "PHYSICS2D:INVALID_QUERY";
+const Groups = physics2d.defineCollisions({ ground: [], wall: [] });
 
 const Marker = defineComponent({
   name: "RaycastMarker",
@@ -149,25 +150,23 @@ describe("physics2d ray cast (real wasm)", () => {
     const { castRay } = rays();
     const world = await openWorld();
     const { physics, step } = world;
-    const near = world.box(10, 0, 1, 1, { layer: "wall", colliderId: 1 });
-    const far = world.box(20, 0, 1, 1, { layer: "ground", colliderId: 2 });
-    const cases: ReadonlyArray<readonly [number | string | string[] | undefined, EntityId]> = [
+    const near = world.box(10, 0, 1, 1, { group: Groups.wall, colliderId: 1 });
+    const far = world.box(20, 0, 1, 1, { group: Groups.ground, colliderId: 2 });
+    const cases: ReadonlyArray<readonly [physics2d.CastRayOpts["groups"], EntityId]> = [
       [undefined, near],
-      ["ground", far],
-      [["ground"], far],
-      [1, far],
-      [["ground", "wall"], near],
+      [Groups.ground, far],
+      [[Groups.ground], far],
+      [[Groups.ground, Groups.wall], near],
     ];
     await step();
 
-    const cast = (groups: number | string | string[] | undefined) =>
+    const cast = (groups: physics2d.CastRayOpts["groups"]) =>
       castRay(physics, { origin: ORIGIN, direction: RIGHT, groups });
     const hit = (entity: EntityId) =>
       entity === near ? hitOf(near, 1, 9, [-1, 0], [9, 0]) : hitOf(far, 2, 19, [-1, 0], [19, 0]);
     expect(cases.map(([groups]) => read(cast(groups)))).toEqual(
       cases.map(([, entity]) => hit(entity)),
     );
-    expect(codeOf(() => cast(["ground", "no"]))).toBe("PHYSICS2D:UNKNOWN_LAYER");
   });
 
   it("ignore skips a live body", async () => {

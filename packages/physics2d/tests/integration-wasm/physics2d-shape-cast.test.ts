@@ -16,6 +16,7 @@ const ORIGIN = { x: 0, y: 0 };
 const RIGHT = { x: 1, y: 0 };
 const DOWN = { x: 0, y: 1 };
 const BALL: physics2d.QueryShape = { type: "sphere", radius: 1 };
+const Groups = physics2d.defineCollisions({ ground: [], wall: [] });
 
 const Marker = defineComponent({
   name: "ShapeCastMarker",
@@ -190,8 +191,8 @@ describe("physics2d shape cast (real wasm)", () => {
     );
     await engine.use(Self._plugin);
     const self = Self._plugin.spawn();
-    const first = box(10, 0, 1, 1, { layer: "wall", colliderId: 1 });
-    const far = box(20, 0, 1, 1, { layer: "ground", colliderId: 2 });
+    const first = box(10, 0, 1, 1, { group: Groups.wall, colliderId: 1 });
+    const far = box(20, 0, 1, 1, { group: Groups.ground, colliderId: 2 });
     await step();
 
     const cast = (options: Partial<physics2d.CastShapeOpts>, out?: physics2d.RaycastResult) =>
@@ -200,14 +201,14 @@ describe("physics2d shape cast (real wasm)", () => {
     const atFar = hitOf(far, 2, 18, [-1, 0], [19, 0]);
     expect(read(cast({})).entity).toBe(self);
     expect(read(cast({ ignore: self }))).toEqual(atNear);
-    for (const groups of ["ground", ["ground"], 1]) {
+    for (const groups of [Groups.ground, [Groups.ground]]) {
       expect(read(cast({ ignore: self, groups }))).toEqual(atFar);
     }
 
     const out = cast({ ignore: self });
     expect(read(cast({ direction: DOWN, ignore: self }, out))).toEqual(MISS);
     cast({ ignore: self }, out);
-    expect(read(cast({ groups: 0 }, out))).toEqual(MISS);
+    expect(read(cast({ groups: [] }, out))).toEqual(MISS);
   });
 
   it("touching at the start", async () => {
@@ -323,7 +324,6 @@ describe("physics2d shape cast (real wasm)", () => {
       [{ origin: { x: nan, y: 0 } }, "PHYSICS2D:INVALID_QUERY"],
       [{ angle: nan }, "PHYSICS2D:INVALID_QUERY"],
       [{ maxDist: -1 }, "PHYSICS2D:INVALID_QUERY"],
-      [{ groups: ["no"] }, "PHYSICS2D:UNKNOWN_LAYER"],
     ];
 
     expect(

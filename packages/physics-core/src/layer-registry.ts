@@ -75,25 +75,6 @@ export class LayerRegistry {
   }
 
   /**
-   * Resolve `sel` to a mask.
-   * A name becomes `1 << bit`. A number is kept. A group is its `membership`. An array is OR-ed.
-   *
-   * @throws {GwenError} Dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of another table
-   * than the first one used here.
-   */
-  resolve(sel: GroupSelector, role: string): number {
-    if (typeof sel === "number") return sel >>> 0;
-    if (typeof sel === "string") return this.maskOf(sel, role);
-    if ("membership" in sel) {
-      if (__GWEN_DEV__) checkTable((this.first ??= sel), sel);
-      return sel.membership;
-    }
-    let mask = 0;
-    for (const item of sel) mask |= this.resolve(item, role);
-    return mask >>> 0;
-  }
-
-  /**
    * The membership and the filter of one collider, in both dimensions. A `group` wins over
    * `layer` and `mask`. With none, an unset one is every layer, and an empty list is `emptyList`.
    *
@@ -121,11 +102,26 @@ export class LayerRegistry {
     return [group.membership, group.filter];
   }
 
-  /** One side of a collider or of a query: unset is every layer, an empty list is `emptyList`. */
-  select(sel: GroupSelector | undefined, role: string, emptyList: number): number {
+  /**
+   * The mask of one side of a collider or of a query. Unset is every layer, an empty list is
+   * `emptyList`. A name becomes `1 << bit`, a number is kept, a group is its `membership`, and a
+   * list is OR-ed.
+   *
+   * @throws {GwenError} Dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of another table
+   * than the first one used here.
+   */
+  select(sel: LayerSelector | GroupSelector | undefined, role: string, emptyList: number): number {
     if (sel === undefined) return LAYER_ALL;
-    if (Array.isArray(sel) && sel.length === 0) return emptyList;
-    return this.resolve(sel, role);
+    if (typeof sel === "number") return sel >>> 0;
+    if (typeof sel === "string") return this.maskOf(sel, role);
+    if ("membership" in sel) {
+      if (__GWEN_DEV__) checkTable((this.first ??= sel), sel);
+      return sel.membership;
+    }
+    if (sel.length === 0) return emptyList;
+    let mask = 0;
+    for (const item of sel) mask |= this.select(item, role, emptyList);
+    return mask >>> 0;
   }
 
   private maskOf(name: string, role: string): number {

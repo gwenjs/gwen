@@ -283,11 +283,10 @@ export interface RaycastOpts {
    */
   maxDist?: number;
   /**
-   * The layers the query sees: a group, a mask, a layer name or a list. A collider is seen when
-   * one of its own layers, or its group, is in it; `[]` is every layer. A collider with no
-   * `group` and no `layer` is in every group: a query that names a group sees it.
-   * A composable reads it once, at its call.
-   * @default every layer
+   * The groups the query sees: a group of `defineCollisions` or a list of them; `[]` is every
+   * collider. A collider with no `group` and no `layer` is in every group: a query that names a
+   * group sees it. A composable reads it once, at its call.
+   * @default every collider
    */
   groups?: GroupSelector | undefined;
   /**
@@ -360,11 +359,10 @@ export interface ShapeCastOpts {
    */
   maxDist?: number;
   /**
-   * The layers the query sees: a group, a mask, a layer name or a list. A collider is seen when
-   * one of its own layers, or its group, is in it; `[]` is every layer. A collider with no
-   * `group` and no `layer` is in every group: a query that names a group sees it.
-   * A composable reads it once, at its call.
-   * @default every layer
+   * The groups the query sees: a group of `defineCollisions` or a list of them; `[]` is every
+   * collider. A collider with no `group` and no `layer` is in every group: a query that names a
+   * group sees it. A composable reads it once, at its call.
+   * @default every collider
    */
   groups?: GroupSelector | undefined;
   /**
@@ -438,11 +436,10 @@ export interface OverlapOpts {
   /** Shape to test for overlap against all colliders. */
   shape: Physics3DColliderShape;
   /**
-   * The layers the query sees: a group, a mask, a layer name or a list. A collider is seen when
-   * one of its own layers, or its group, is in it; `[]` is every layer. A collider with no
-   * `group` and no `layer` is in every group: a query that names a group sees it.
-   * A composable reads it once, at its call.
-   * @default every layer
+   * The groups the query sees: a group of `defineCollisions` or a list of them; `[]` is every
+   * collider. A collider with no `group` and no `layer` is in every group: a query that names a
+   * group sees it. A composable reads it once, at its call.
+   * @default every collider
    */
   groups?: GroupSelector | undefined;
   /**

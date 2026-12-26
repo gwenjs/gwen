@@ -7,13 +7,14 @@ import { createPackageProgram, packageDirOf } from "../support/ts-program";
 const dir = packageDirOf(import.meta.url, "../..");
 
 const imports = [
-  'import { useOverlap, usePhysics3D, useRaycast, useShapeCast } from "../../src/index.js";',
+  'import { defineCollisions, useOverlap, usePhysics3D, useRaycast, useShapeCast } from "../../src/index.js";',
   'import type { EntityId } from "@gwenjs/schema";',
   "declare const self: EntityId;",
   "declare const at: { x: number; y: number; z: number };",
   "declare const turn: { x: number; y: number; z: number; w: number };",
   'const shape = { type: "sphere", radius: 1 } as const;',
   "const physics = usePhysics3D();",
+  "const Groups = defineCollisions({ enemy: [], ground: [] });",
 ];
 
 /** Each of the six calls, with `filter` in its options. */
@@ -27,9 +28,9 @@ const six: ((filter: string) => string)[] = [
 ];
 
 const accepted = [
-  "groups: 1, ignore: self",
-  'groups: "ground"',
-  'groups: ["ground", 2]',
+  "groups: Groups.enemy, ignore: self",
+  "groups: Groups.ground",
+  "groups: [Groups.ground, Groups.enemy]",
   "groups: undefined, ignore: undefined",
 ];
 

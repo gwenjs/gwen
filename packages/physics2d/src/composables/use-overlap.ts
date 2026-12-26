@@ -29,12 +29,11 @@ const MAX_LISTED = 16;
  *   read it through the handle and copy the ids you keep. `count` is its length.
  * @throws {GwenContextError} Outside an engine context.
  * @throws {GwenPluginNotFoundError} If `physics2dPlugin()` is not registered.
- * @throws {GwenError} `PHYSICS2D:UNKNOWN_LAYER` for a layer name the plugin does not declare.
  *
  * @example
  * ```typescript
  * const shape = { type: "sphere", radius: 40 } as const
- * const zone = useOverlap({ shape, origin: () => at, groups: ["enemy"] })
+ * const zone = useOverlap({ shape, origin: () => at, groups: Groups.enemy })
  * onUpdate(() => { for (const id of zone.entities) console.log(id) })
  * ```
  */

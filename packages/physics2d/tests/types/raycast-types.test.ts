@@ -7,7 +7,8 @@ import { compileSnippets, packageDirOf } from "../support/ts-program";
 
 const packageDir = packageDirOf(import.meta.url, "../..");
 
-const functions = 'import { castRay, usePhysics2D } from "../../src/index.js";';
+const functions = 'import { castRay, defineCollisions, usePhysics2D } from "../../src/index.js";';
+const groups = "const Groups = defineCollisions({ wall: [] });";
 const entityId = 'import type { EntityId } from "@gwenjs/schema";';
 const at = "{ x: 0, y: 0 }";
 const ray = `const ray = castRay(usePhysics2D(), { origin: ${at}, direction: ${at} });`;
@@ -18,10 +19,11 @@ const snippets = {
     [entityId],
     ['import type { CastRayOpts, RaycastResult } from "../../src/index.js";'],
     [ray],
+    [groups],
     ["type Same<A, B> = [A, B] extends [B, A] ? true : false;"],
     ["export const entity: Same<typeof ray.entity, EntityId | undefined> = true;"],
     ["export const collider: Same<typeof ray.colliderId, number | undefined> = true;"],
-    ['export const selectors: CastRayOpts["groups"][] = [1, "wall", ["wall", 2]];'],
+    ['export const selectors: CastRayOpts["groups"][] = [Groups.wall, [Groups.wall]];'],
     [`export const query: CastRayOpts = { origin: ${at}, direction: ${at}, solid: false };`],
     ["export const out: RaycastResult = castRay(usePhysics2D(), query, ray);"],
   ],

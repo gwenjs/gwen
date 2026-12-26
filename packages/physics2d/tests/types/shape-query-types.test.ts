@@ -12,9 +12,13 @@ const types = 'import type { CastShapeOpts, QueryShape } from "../../src/index.j
 const at = "{ x: 0, y: 0 }";
 const ball = '{ type: "sphere", radius: 1 } as const';
 const base = `origin: ${at}, direction: ${at}`;
+const table = 'import { defineCollisions } from "../../src/index.js";';
+const groups = "const Groups = defineCollisions({ wall: [] });";
 
 const snippets = {
   accepted: [
+    [table],
+    [groups],
     [functions],
     [types],
     ['import type { RaycastResult } from "../../src/index.js";'],
@@ -22,7 +26,7 @@ const snippets = {
     ['export const sphere: QueryShape = { type: "sphere", radius: 1 };'],
     ['export const capsule: QueryShape = { type: "capsule", radius: 1, height: 4 };'],
     [`export const query: CastShapeOpts = { shape: ${ball}, ${base}, angle: 1, maxDist: 2 };`],
-    ['export const more: Pick<CastShapeOpts, "groups" | "ignore"> = { groups: ["wall", 2] };'],
+    ['export const more: Pick<CastShapeOpts, "groups" | "ignore"> = { groups: [Groups.wall] };'],
     ["export const out: RaycastResult = castShape(usePhysics2D(), query);"],
     ["export const same: RaycastResult = castShape(usePhysics2D(), query, out);"],
   ],
@@ -44,11 +48,13 @@ const swept = `shape: ${ball}, direction: ${at}`;
 
 const composable = {
   accepted: [
+    [table],
+    [groups],
     [functions],
     [hook],
     [handles],
     ['import type { RaycastHandle } from "../../src/index.js";'],
-    [`export const all: ShapeCastOpts = { ${swept}, maxDist: 2, groups: ["wall"] };`],
+    [`export const all: ShapeCastOpts = { ${swept}, maxDist: 2, groups: [Groups.wall] };`],
     [`export const moving: ShapeCastOpts = { ${swept}, origin: () => (${at}), angle: () => 1 };`],
     ["export const held: UseShapeCastHandle = useShapeCast(all);"],
     ["export const read: RaycastHandle = held;"],
@@ -97,11 +103,13 @@ const area = `shape: ${ball}, origin: () => (${at})`;
 
 const overlap = {
   accepted: [
+    [table],
+    [groups],
     [functions],
     [lister],
     [lists],
     ['import type { EntityId } from "../../../schema/src/index.js";'],
-    [`export const all: OverlapOpts = { ${area}, angle: () => 1, groups: ["wall"] };`],
+    [`export const all: OverlapOpts = { ${area}, angle: () => 1, groups: [Groups.wall] };`],
     ['export const more: Pick<OverlapOpts, "ignore" | "maxResults"> = { maxResults: 2 };'],
     ["export const held: UseOverlapHandle = useOverlap(all);"],
     ["export const count: number = held.count;"],

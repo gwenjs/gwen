@@ -490,20 +490,21 @@ For a shape cast, `witnessA` is on the collider that was hit, in world space: th
 
 `castRay`, `castShape`, `overlapShape`, `useRaycast`, `useShapeCast` and `useOverlap` also take two filters:
 
-- `groups`: the layers and groups the query sees, as a `PhysicsGroup`, a mask, a name of `Physics3DConfig.layers` or a list. A collider is seen when one of its own layers, or its group, is in it. `[]` is every layer, `0` none.
+- `groups`: the groups the query sees, as a `PhysicsGroup` or a list of them. `[]` is every collider.
 - `ignore`: an entity whose body is skipped. A dead one, or one with no body, skips nothing.
 
 A collider with no `group` and no `layer` is in every group: a query that names a group sees it.
 
-No query takes `layer` or `mask`: both are type errors. With both `groups` and `mask`, `groups` is used, as a `mask` is never read. An unknown name throws `PHYSICS3D:UNKNOWN_LAYER`. A composable reads `groups` once, at its call, and `ignore` at each step.
+No query takes `layer` or `mask`: both are type errors. With both `groups` and `mask`, `groups` is used, as a `mask` is never read. A composable reads `groups` once, at its call, and `ignore` at each step.
 
 `projectPoint` takes `groups` too, and no `ignore`.
 
 ```ts check
-import { usePhysics3D, useRaycast } from '@gwenjs/physics3d'
+import { defineCollisions, usePhysics3D, useRaycast } from '@gwenjs/physics3d'
 import type { EntityId } from '@gwenjs/schema'
 
 declare const self: EntityId
+const Groups = defineCollisions({ ground: [] })
 
 const at = { x: 0, y: 1, z: 0 }
 const down = { x: 0, y: -1, z: 0 }
@@ -513,12 +514,12 @@ const ground = useRaycast({
   origin: () => at,
   direction: down,
   maxDist: 2,
-  groups: ['ground'],
+  groups: [Groups.ground],
   ignore: self,
 })
 
 // The same filters on a one-time query
-const hit = usePhysics3D().castRay(at, down, 2, { groups: 'ground', ignore: self })
+const hit = usePhysics3D().castRay(at, down, 2, { groups: Groups.ground, ignore: self })
 ```
 
 ## Events

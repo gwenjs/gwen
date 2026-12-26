@@ -43,15 +43,11 @@ export const QUALITY_PRESET_CODE = {
 export type LayerSelector = string | number | readonly (string | number)[];
 
 /**
- * What the `groups` option of a query takes: a group of `defineCollisions`, a layer name, a mask,
- * or a list that mixes them. A group is its own bit: `[Groups.enemy]` sees the colliders whose
- * `group` is `enemy`, whatever they touch.
+ * What the `groups` option of a query takes: a group of `defineCollisions`, or a list of them.
+ * A group is its own bit: `[Groups.enemy]` sees the colliders whose `group` is `enemy`, whatever
+ * they touch.
  */
-export type GroupSelector =
-  | PhysicsGroup
-  | string
-  | number
-  | readonly (PhysicsGroup | string | number)[];
+export type GroupSelector = PhysicsGroup | readonly PhysicsGroup[];
 
 /** Filter fields shared by collider options. */
 export interface ColliderFilterOptions {

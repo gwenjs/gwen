@@ -17,9 +17,8 @@ export interface CastRayOpts {
    */
   maxDist?: number | undefined;
   /**
-   * The layers the ray sees: a group, a mask, a layer name or a list. A collider is seen when one
-   * of its own layers, or its group, is in it.
-   * @default every layer
+   * The groups the ray sees: a group of `defineCollisions` or a list of them.
+   * @default every collider
    */
   groups?: GroupSelector | undefined;
   /** An entity whose body the ray passes through. A dead one, or one with no body, skips nothing. */
@@ -114,8 +113,8 @@ export interface OverlapOpts {
   /** Turn of the shape, in radians, read at each step. Default: 0. */
   angle?: (() => number) | undefined;
   /**
-   * The layers the overlap sees: a group, a mask, a layer name or a list.
-   * @default every layer
+   * The groups the overlap sees: a group of `defineCollisions` or a list of them.
+   * @default every collider
    */
   groups?: GroupSelector | undefined;
   /** An entity that is not listed. A dead one, or one with no body, skips nothing. */

@@ -393,15 +393,6 @@ describe("physics2d useRaycast life (real wasm)", () => {
     expect(out).toEqual(kept);
   });
 
-  it("unknown group at the call", async () => {
-    const { useRaycast } = rays();
-    const { engine } = await openWorld();
-    const before = engine.getStats().hookListeners;
-    const open = () => useRaycast({ direction: RIGHT, groups: ["nope"] });
-    expect(codeOf(() => engine.run(open))).toBe("PHYSICS2D:UNKNOWN_LAYER");
-    expect(engine.getStats().hookListeners).toBe(before);
-  });
-
   it("an actor ignores itself", async () => {
     const { useRaycast } = rays();
     const { engine, physics, wall, step } = await openWorld();

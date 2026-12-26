@@ -33,7 +33,7 @@ const pose: KinematicBodyOptions<'2d'> = {
 
 ## Layers
 
-`defineLayers` returns its input. Its values are masks (`1 << 0`, `1 << 1`). The values of `LayerRegistry` and `PhysicsConfigBase.layers` are bit indices. `LayerRegistry.resolve` turns a name into `1 << bit`, keeps a number, and OR-s an array. The registry accepts at most 32 layers. A bit must be an integer from 0 to 31. An unknown name is an error.
+`defineLayers` returns its input. Its values are masks (`1 << 0`, `1 << 1`). The values of `LayerRegistry` and `PhysicsConfigBase.layers` are bit indices. `LayerRegistry.select` turns a name into `1 << bit`, keeps a number, and OR-s an array. The registry accepts at most 32 layers. A bit must be an integer from 0 to 31. An unknown name is an error.
 
 The codes passed to `onError` are `LAYER_ERROR_CODES`. They have no dimension prefix. The dimension package maps them onto its own codes.
 

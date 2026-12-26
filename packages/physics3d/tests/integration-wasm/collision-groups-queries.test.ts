@@ -27,7 +27,6 @@ const STEP = 1 / 60;
 const Groups = defineCollisions({ enemy: [], ground: ["player"], player: [] });
 const Other = defineCollisions({ spy: [] });
 const LAYERS = { wall: 8 };
-const WALL = 1 << LAYERS.wall;
 /** A layer no group touches. */
 const NOWHERE = 1 << 20;
 const IDENTITY = { x: 0, y: 0, z: 0, w: 1 };
@@ -189,14 +188,6 @@ describe("3D collision groups in queries", () => {
         [Groups.enemy, Groups.ground],
         ["enemy", "ground"],
       ],
-      [
-        [Groups.enemy, "wall"],
-        ["enemy", "wall"],
-      ],
-      [
-        [Groups.enemy, WALL],
-        ["enemy", "wall"],
-      ],
     ];
     const found: unknown[] = [];
     for (const [groups] of cases) found.push(await look(world, groups));
@@ -229,7 +220,7 @@ describe("3D collision groups in queries", () => {
   it("3d query second table", async () => {
     // A collider sets the table of the first world.
     const world = await openWorld();
-    const listed: Groups3d[] = [Other.spy, ["wall", Other.spy]];
+    const listed: Groups3d[] = [Other.spy, [Groups.ground, Other.spy]];
     const found = listed.map((groups) =>
       Object.fromEntries(
         Object.entries(EVERY).map(([name, query]) => [name, codeOf(() => query(world, groups)())]),

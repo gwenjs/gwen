@@ -4,7 +4,12 @@
 
 import type { Vec3 } from "@gwenjs/math";
 import { GwenConfigError } from "@gwenjs/schema";
-import { LAYER_ERROR_CODES, LayerRegistry, type GroupSelector } from "@gwenjs/physics-core/module";
+import {
+  LAYER_ERROR_CODES,
+  LayerRegistry,
+  type GroupSelector,
+  type LayerSelector,
+} from "@gwenjs/physics-core/module";
 import { GwenError } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "./errors/codes";
 import type { Physics3DConfig, QualityPreset, ResolvedPhysics3DConfig } from "./types/config";
@@ -114,7 +119,7 @@ export function buildLayerRegistry(layers: Record<string, number>): LayerRegistr
  * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` when a name is not declared.
  */
 export function resolveLayerBits(
-  selector: GroupSelector | undefined,
+  selector: LayerSelector | GroupSelector | undefined,
   registry: LayerRegistry,
   role = "layer",
 ): number {

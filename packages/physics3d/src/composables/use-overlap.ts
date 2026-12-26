@@ -36,7 +36,6 @@ export interface UseOverlapHandle extends OverlapHandle {
  * @returns A {@link UseOverlapHandle} with the entity list and a
  *   `dispose()` method.
  * @throws {GwenPluginNotFoundError} If `physics3dPlugin()` is not registered.
- * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` for an unknown `groups` name.
  *
  * @example
  * ```typescript

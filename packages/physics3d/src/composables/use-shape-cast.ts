@@ -35,7 +35,6 @@ export interface UseShapeCastHandle extends ShapeCastHandle {
  * @returns A {@link UseShapeCastHandle} with the hit properties and a
  *   `dispose()` method.
  * @throws {GwenPluginNotFoundError} If `physics3dPlugin()` is not registered.
- * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` for an unknown `groups` name.
  *
  * @example
  * ```typescript
