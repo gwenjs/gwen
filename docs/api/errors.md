@@ -485,11 +485,11 @@ Cause. The code stays in `Physics2DErrorCodes` (`packages/physics2d/src/errors.g
 
 ### PHYSICS2D:INVALID_LAYERS {#physics2d-invalid-layers}
 
-Cause. The code remains in `Physics2DErrorCodes` (`packages/physics2d/src/errors.generated.ts#INVALID_LAYERS`). A bad layer bit or more than 32 layers is no longer thrown as this code. `checkPhysics2DConfig` (`packages/physics2d/src/config.ts#checkPhysics2DConfig`) reports those as issues of `CORE:PLUGIN_OPTIONS_INVALID`: path `layers.<name>` for a bit (`packages/physics2d/src/config.ts#layerBitIssues`), path `layers` when the count exceeds 32 (`packages/physics2d/src/config.ts#checkPhysics2DConfig`). `engine.use` rejects before `setup`. Fix. Use an integer bit from 0 to 31, and at most 32 layers.
+Cause. The code remains in `Physics2DErrorCodes` (`packages/physics2d/src/errors.generated.ts#INVALID_LAYERS`). The plugin takes no `layers`, so no layer bit or count reaches it. `checkPhysics2DConfig` (`packages/physics2d/src/config.ts#checkPhysics2DConfig`) refuses the option as an issue of `CORE:PLUGIN_OPTIONS_INVALID` at path `layers`, before `setup`. Fix. Remove `layers`, and declare the groups with `defineCollisions`.
 
 ### PHYSICS2D:UNKNOWN_LAYER {#physics2d-unknown-layer}
 
-Cause. The layer name is not declared. Fix. Add it to Physics2DConfig.layers.
+Cause. The layer name is not declared. Fix. Use a group of `defineCollisions`.
 
 ### PHYSICS2D:INVALID_COLLIDER {#physics2d-invalid-collider}
 
@@ -619,11 +619,11 @@ Cause. The entity is not alive, or its id was recycled by a newer entity. The gu
 
 ### PHYSICS3D:INVALID_LAYERS {#physics3d-invalid-layers}
 
-Cause. `buildLayerRegistry` (`packages/physics3d/src/config.ts`) received more than 32 layers, or a bit that is not an integer in `0..31`. The shared registry reports `LAYER_LIMIT` or `LAYER_BIT_RANGE` (`packages/physics-core/src/layer-registry.ts:34-46`). The plugin maps both to this code (`packages/physics3d/src/config.ts:78-80`, `packages/physics3d/src/errors/codes.ts:13`). Fix. Use an integer bit from 0 to 31, and at most 32 layers.
+Cause. `buildLayerRegistry` (`packages/physics3d/src/config.ts`) received more than 32 layers, or a bit that is not an integer in `0..31`. The shared registry reports `LAYER_LIMIT` or `LAYER_BIT_RANGE` (`packages/physics-core/src/layer-registry.ts:34-46`). The plugin maps both to this code (`packages/physics3d/src/config.ts#layerError`, `packages/physics3d/src/errors/codes.ts:13`). Fix. Use an integer bit from 0 to 31, and at most 32 layers.
 
 ### PHYSICS3D:UNKNOWN_LAYER {#physics3d-unknown-layer}
 
-Cause. The layer name is not in the registry. Fix. Declare it before resolving bits.
+Cause. The layer name is not in the registry. Fix. Use a group of `defineCollisions`.
 
 ### PHYSICS3D:UNKNOWN_MATERIAL {#physics3d-unknown-material}
 

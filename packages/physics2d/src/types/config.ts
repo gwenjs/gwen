@@ -8,7 +8,7 @@ export { QUALITY_PRESET_CODE } from "@gwenjs/physics-core";
 export type PhysicsEventMode = "pull" | "hybrid";
 
 /**
- * 2D plugin options. Gravity, layers, quality and the speed cap come from
+ * 2D plugin options. Gravity, quality and the speed cap come from
  * {@link PhysicsConfigBase}. Every length is in world units (the pixel at zoom 1).
  * Gravity defaults to `{ x: 0, y: 9.81 * pixelsPerMeter }` and the speed cap to
  * `400 * pixelsPerMeter`.

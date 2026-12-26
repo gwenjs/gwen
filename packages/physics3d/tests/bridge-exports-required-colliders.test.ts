@@ -39,7 +39,7 @@ function makeWorld(exports?: Partial<Physics3DWasmBridge>): PluginContext {
   const bridge = partialBridge(exports ?? {});
   const cfg = normalizePhysics3DConfig({});
   const serviceEngine = fakeEngine({ disposables: { closed: false, add: () => undefined } });
-  const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), serviceEngine);
+  const ctx = createPluginContext(cfg, buildLayerRegistry({}), serviceEngine);
   const memory = new WebAssembly.Memory({ initial: 1 });
   const runtime = wasmBridgeService(bridge, { memory });
   ctx.backendMode = "wasm";

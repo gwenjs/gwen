@@ -58,7 +58,6 @@ export default defineConfig({
       qualityPreset: 'medium',
       debug: false,
       maxLinearVelocity: 400,
-      layers: { default: 0, player: 1, enemy: 2 },
       vite: {
         bvhPrebake: false,
       },
@@ -77,9 +76,10 @@ export default defineConfig({
 | `debug` | `boolean` | `false` | Enable runtime physics debug logs |
 | `coalesceEvents` | `boolean` | `true` | Merges the events of one pair of colliders in one physics step: the first, and the last one when it is of the other kind. `false` gives each crossing |
 | `maxLinearVelocity` | `number` | `400` | Linear speed cap (m/s). Also Rapier's per-substep cap. A faster dynamic body is scaled and stays enabled |
-| `layers` | `Record<string, number>` | `{}` | Layer name to bit index, integers `0..31`, at most 32 |
 | `vite` | `object` | — | Build-time Vite plugin options (see below) |
 | `vite.bvhPrebake` | `boolean` | `false` | Pre-bake BVH for `useMeshCollider('./x.glb')` and `preloadMeshCollider('./x.glb')` at build time |
+
+The `layers` field was removed. Any value of it but `undefined` is refused at path `layers`, by the build and by `engine.use`. Declare the groups with `defineCollisions` and give each collider its `group`.
 
 ## Rapier 0.36
 
@@ -402,7 +402,7 @@ export const EnemyActor = defineActor(EnemyPrefab, () => {
 declare function defineLayers(definition: Record<string, number>): Record<string, number>
 ```
 
-Returns a shallow copy of the mask map. When two values share bits, it writes a console warning. `defineLayers` works with masks while `Physics3DConfig.layers` takes bit indexes 0..31.
+Returns a shallow copy of the mask map. When two values share bits, it writes a console warning.
 
 ```ts check
 import { defineLayers, useBoxCollider } from '@gwenjs/physics3d'
@@ -667,7 +667,6 @@ interface Physics3DConfig extends PhysicsConfigBase<'3d'> {
   debug?: boolean
   coalesceEvents?: boolean // merges per pair of colliders and per step; false: each crossing
   maxLinearVelocity?: number
-  layers?: Record<string, number>
   vite?: {
     bvhPrebake?: boolean
   }

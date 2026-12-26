@@ -485,11 +485,11 @@ Cause. Le code reste dans `Physics2DErrorCodes` (`packages/physics2d/src/errors.
 
 ### PHYSICS2D:INVALID_LAYERS {#physics2d-invalid-layers}
 
-Cause. Le code reste dans `Physics2DErrorCodes` (`packages/physics2d/src/errors.generated.ts#INVALID_LAYERS`). Un bit de calque invalide, ou plus de 32 calques, n'est plus levé sous ce code. `checkPhysics2DConfig` (`packages/physics2d/src/config.ts#checkPhysics2DConfig`) les signale comme problèmes de `CORE:PLUGIN_OPTIONS_INVALID` : chemin `layers.<name>` pour un bit (`packages/physics2d/src/config.ts#layerBitIssues`), chemin `layers` au-delà de 32 calques (`packages/physics2d/src/config.ts#checkPhysics2DConfig`). `engine.use` rejette avant `setup`. Fix. Bits entiers de 0 à 31, et au plus 32 calques.
+Cause. Le code reste dans `Physics2DErrorCodes` (`packages/physics2d/src/errors.generated.ts#INVALID_LAYERS`). Le plugin ne prend pas de `layers` : aucun bit ni nombre de calques ne lui parvient. `checkPhysics2DConfig` (`packages/physics2d/src/config.ts#checkPhysics2DConfig`) refuse l'option comme problème de `CORE:PLUGIN_OPTIONS_INVALID` au chemin `layers`, avant `setup`. Fix. Retirez `layers`, et déclarez les groupes avec `defineCollisions`.
 
 ### PHYSICS2D:UNKNOWN_LAYER {#physics2d-unknown-layer}
 
-Cause. Ce nom de calque n'est pas déclaré. Fix. Ajoutez-le à Physics2DConfig.layers.
+Cause. Ce nom de calque n'est pas déclaré. Fix. Utilisez un groupe de `defineCollisions`.
 
 ### PHYSICS2D:INVALID_COLLIDER {#physics2d-invalid-collider}
 
@@ -619,11 +619,11 @@ Cause. L'entité n'est plus vivante, ou son id a été recyclé par une entité 
 
 ### PHYSICS3D:INVALID_LAYERS {#physics3d-invalid-layers}
 
-Cause. `buildLayerRegistry` (`packages/physics3d/src/config.ts`) a reçu plus de 32 calques, ou un bit qui n'est pas un entier de `0` à `31`. Le registre partagé signale `LAYER_LIMIT` ou `LAYER_BIT_RANGE` (`packages/physics-core/src/layer-registry.ts:34-46`). Le plugin mappe les deux sur ce code (`packages/physics3d/src/config.ts:78-80`, `packages/physics3d/src/errors/codes.ts:13`). Fix. Utilisez un bit entier de 0 à 31, et 32 calques au plus.
+Cause. `buildLayerRegistry` (`packages/physics3d/src/config.ts`) a reçu plus de 32 calques, ou un bit qui n'est pas un entier de `0` à `31`. Le registre partagé signale `LAYER_LIMIT` ou `LAYER_BIT_RANGE` (`packages/physics-core/src/layer-registry.ts:34-46`). Le plugin mappe les deux sur ce code (`packages/physics3d/src/config.ts#layerError`, `packages/physics3d/src/errors/codes.ts:13`). Fix. Utilisez un bit entier de 0 à 31, et 32 calques au plus.
 
 ### PHYSICS3D:UNKNOWN_LAYER {#physics3d-unknown-layer}
 
-Cause. Ce nom de calque n'est pas dans le registre. Fix. Déclarez-le avant de résoudre les bits.
+Cause. Ce nom de calque n'est pas dans le registre. Fix. Utilisez un groupe de `defineCollisions`.
 
 ### PHYSICS3D:UNKNOWN_MATERIAL {#physics3d-unknown-material}
 

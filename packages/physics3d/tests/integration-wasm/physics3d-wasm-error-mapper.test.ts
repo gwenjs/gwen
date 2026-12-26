@@ -112,7 +112,7 @@ describe("physics3d WASM errors through the plugin mapper", () => {
 
   function mapped<T>(exportName: string, run: () => T): T {
     const cfg = normalizePhysics3DConfig({});
-    const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
+    const ctx = createPluginContext(cfg, buildLayerRegistry({}), fakeEngine({}));
     ctx.bridgeRuntime = surfaceOfLiveBridge();
     try {
       return run();

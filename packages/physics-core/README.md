@@ -20,7 +20,7 @@ function membership(registry: LayerRegistry): number {
 }
 ```
 
-`defineLayers` returns the same object. Its values are masks. `LayerRegistry` and `PhysicsConfigBase.layers` hold bit indices. A name resolves to `1 << bit`. A number stays a raw mask. An array is combined with OR.
+`defineLayers` returns the same object. Its values are masks. `LayerRegistry` holds bit indices. A name resolves to `1 << bit`. A number stays a raw mask. An array is combined with OR.
 
 ## Collision groups
 

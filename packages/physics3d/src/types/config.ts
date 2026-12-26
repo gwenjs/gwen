@@ -6,7 +6,7 @@ export { QUALITY_PRESET_CODE } from "@gwenjs/physics-core";
 
 /**
  * Configuration accepted by the Physics3D plugin constructor.
- * Gravity, layers, quality and the speed cap come from {@link PhysicsConfigBase}.
+ * Gravity, quality and the speed cap come from {@link PhysicsConfigBase}.
  * A missing component uses the default component (x 0, y -9.81, z 0) (`packages/physics3d/src/config.ts:21`).
  * Defaults: gravity `{ x: 0, y: -9.81, z: 0 }`, maxEntities `10_000`, qualityPreset `'medium'`, debug `false`, coalesceEvents `true`, maxLinearVelocity `400`.
  */
@@ -38,5 +38,4 @@ export interface ResolvedPhysics3DConfig {
   coalesceEvents: boolean;
   /** Linear speed cap in m/s. A faster dynamic body is scaled and stays enabled. */
   maxLinearVelocity: number;
-  layers: Record<string, number>;
 }

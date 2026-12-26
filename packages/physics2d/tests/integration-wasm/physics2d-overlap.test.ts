@@ -65,7 +65,6 @@ async function openWorld() {
       maxEntities: 64,
       pixelsPerMeter: 1,
       gravity: { x: 0, y: 0 },
-      layers: { ground: 0, wall: 1 },
     }),
   );
   const physics = engine.inject("physics2d");

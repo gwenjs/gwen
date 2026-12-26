@@ -35,7 +35,7 @@ const BALL = { type: "sphere", radius: 1 } as const;
 function makeContext(exports: Partial<Physics3DWasmBridge>) {
   const bridge = partialBridge(exports);
   const cfg = normalizePhysics3DConfig({});
-  const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
+  const ctx = createPluginContext(cfg, buildLayerRegistry({}), fakeEngine({}));
   const memory = new WebAssembly.Memory({ initial: 1 });
   const runtime = wasmBridgeService(bridge, { memory });
   ctx.backendMode = "wasm";

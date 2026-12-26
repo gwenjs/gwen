@@ -20,7 +20,7 @@ function codedError(code: string, message: string): Error {
 
 function makeContext(): PluginContext {
   const cfg = normalizePhysics3DConfig({});
-  const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
+  const ctx = createPluginContext(cfg, buildLayerRegistry({}), fakeEngine({}));
   ctx.bridgeRuntime = surfaceOf(wasmBridgeService(partialBridge({})));
   return ctx;
 }

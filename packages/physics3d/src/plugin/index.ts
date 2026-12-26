@@ -10,6 +10,7 @@ import {
   DEFAULT_PHYSICS3D_CONFIG,
   normalizePhysics3DConfig,
   buildLayerRegistry,
+  checkPhysics3DConfig,
   QUALITY_PRESET_CODE,
   readGravityAxis,
 } from "../config";
@@ -96,7 +97,7 @@ function makeAdapter(
   const sensors = adapterCtx.sensors;
   const contexts = createEngineLocal(() => {
     const cfg = normalizePhysics3DConfig(config);
-    const layerRegistry = buildLayerRegistry(cfg.layers);
+    const layerRegistry = buildLayerRegistry({});
     return createPluginContext(cfg, layerRegistry, real, adapterCtx.group);
   });
   /**
@@ -494,5 +495,6 @@ function makeAdapter(
 export const Physics3DPlugin = declareDebugShapes(
   createPhysicsPlugin("@gwenjs/physics3d", "physics3d", makeAdapter, {
     defaults: physics3dDefaults,
+    validate: checkPhysics3DConfig,
   }),
 );

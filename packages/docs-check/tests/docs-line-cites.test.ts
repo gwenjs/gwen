@@ -125,7 +125,7 @@ const BASELINE: Readonly<Record<string, number>> = {
   "docs/api/app.md": 8,
   "docs/api/camera-core.md": 4,
   "docs/api/core.md": 1,
-  "docs/api/errors.md": 116,
+  "docs/api/errors.md": 115,
   "docs/api/vite.md": 34,
   "docs/essentials/engine.md": 93,
   "docs/kit/custom-module.md": 7,
@@ -231,9 +231,9 @@ describe("doc cites name a symbol, not a line", () => {
 
 describe("line cite ratchet", () => {
   it("errors pages hold 118 line cites", () => {
-    // The title keeps its base name: the count is 116 since the scene router row left.
-    expect(citeCount(read("docs/api/errors.md"))).toBe(116);
-    expect(citeCount(read("docs/fr/api/errors.md"))).toBe(116);
+    // The title keeps its base name: the count is 115 since a physics3d row pins a symbol.
+    expect(citeCount(read("docs/api/errors.md"))).toBe(115);
+    expect(citeCount(read("docs/fr/api/errors.md"))).toBe(115);
   });
 
   it("no page gains a line cite, and a page that lost one lowers its baseline", () => {

@@ -47,7 +47,6 @@ async function openWorld(config: physics2d.Physics2DConfig = {}) {
       maxEntities: 64,
       pixelsPerMeter: 1,
       gravity: { x: 0, y: 0 },
-      layers: { ground: 0, wall: 1 },
       ...config,
     }),
   );
