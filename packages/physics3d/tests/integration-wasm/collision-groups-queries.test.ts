@@ -6,8 +6,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { GwenError, type EntityId } from "@gwenjs/schema";
-import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
+import { disposeWorlds, openEngine } from "../support/build-world";
 import { defineCollisions } from "../../src/index";
 import { Physics3DPlugin } from "../../src/plugin/index";
 import { useOverlap } from "../../src/composables/use-overlap";
@@ -48,15 +48,10 @@ const SECOND = __GWEN_DEV__ ? "PHYSICS:SECOND_COLLISION_TABLE" : "no throw";
 type Groups3d = OverlapOpts["groups"];
 type Projection = Parameters<Physics3DAPI["projectPoint"]>[1];
 
-const opened: RealEngineHandle[] = [];
-
-afterEach(async () => {
-  for (const handle of opened.splice(0)) await handle.dispose();
-});
+afterEach(disposeWorlds);
 
 async function openEmpty() {
-  const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
-  opened.push(handle);
+  const { handle } = await openEngine(64);
   const { engine } = handle;
   await engine.use(Physics3DPlugin({ gravity: at(0), maxEntities: 64, layers: LAYERS }));
   // The first `advance` starts the engine: each later `advance(1)` is one step.
