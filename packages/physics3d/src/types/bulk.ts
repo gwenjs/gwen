@@ -1,4 +1,4 @@
-import type { LayerSelector, PhysicsGroup } from "@gwenjs/physics-core";
+import type { PhysicsGroup } from "@gwenjs/physics-core";
 import type { EntityId } from "@gwenjs/schema";
 
 // ─── Bulk spawn ───────────────────────────────────────────────────────────────
@@ -21,11 +21,7 @@ export interface BulkStaticBoxesOptions {
   friction?: number;
   /** Bounciness coefficient in [0, 1]. @default 0.0 */
   restitution?: number;
-  /** Collision layer each box belongs to. A name, a raw bitmask, or a list OR-ed together. */
-  layer?: LayerSelector;
-  /** Layers each box collides with. Same shapes as `layer`. */
-  mask?: LayerSelector;
-  /** A group of `defineCollisions`, for every box. It wins over `layer` and `mask`. */
+  /** A group of `defineCollisions`, for every box. */
   group?: PhysicsGroup;
 }
 

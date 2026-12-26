@@ -21,7 +21,7 @@ import { useActorBody2D } from "../plugin/actor-body";
  *
  * @example
  * ```typescript
- * useBoxCollider({ w: 32, h: 32, layer: Layers.player, mask: Layers.wall })
+ * useBoxCollider({ w: 32, h: 32, group: Groups.player })
  * ```
  *
  * @since 1.0.0

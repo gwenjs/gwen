@@ -145,7 +145,7 @@ export interface PreloadedBvhHandle {
  *
  * Useful for open-world streaming: preload Zone 2 while the player is still in Zone 1.
  * The returned handle can be passed directly to `useMeshCollider(handle, options?)`, with the
- * friction, restitution, material, sensor, layer, mask and offsets of the collider. The
+ * friction, restitution, material, sensor, group and offsets of the collider. The
  * collider fetches the url again through the same per-engine cache, so a preloaded file
  * costs no second network round-trip.
  *
@@ -174,7 +174,7 @@ export interface PreloadedBvhHandle {
  * // Later, when the player approaches Zone 2
  * const Zone2Terrain = defineActor(Zone2Prefab, () => {
  *   useStaticBody()
- *   useMeshCollider(zone2Bvh, { friction: 0.8, layer: 'ground' }) // no second fetch
+ *   useMeshCollider(zone2Bvh, { friction: 0.8 }) // no second fetch
  * })
  * ```
  *

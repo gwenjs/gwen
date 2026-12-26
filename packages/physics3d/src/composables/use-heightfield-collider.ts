@@ -2,9 +2,10 @@
  * @file useHeightfieldCollider() — attaches a grid-based heightfield collider
  * to the current entity for efficient terrain collision.
  */
-import type { LayerSelector, PhysicsGroup } from "@gwenjs/physics-core";
+import type { PhysicsGroup } from "@gwenjs/physics-core";
 import type { HeightfieldColliderHandle3D, Physics3DColliderOptions } from "../types/colliders";
 import { usePhysics3D } from "../composables";
+import { removedOptions } from "../helpers/removed-options";
 import { onDestroy, useEntityId } from "#gwen/actor";
 import { bodyIdOf, useActorBody3D } from "../plugin/actor-body";
 import type { MeshHook } from "../plugin/actor-mesh";
@@ -35,11 +36,7 @@ export interface HeightfieldColliderOptions {
   friction?: number;
   /** Bounciness [0, 1]. @default 0 */
   restitution?: number;
-  /** Collision layer. A number is a raw bitmask, a string is a name, an array is OR-ed. */
-  layer?: LayerSelector;
-  /** Collision mask. Same shapes as `layer`. */
-  mask?: LayerSelector;
-  /** A group of `defineCollisions`. It wins over `layer` and `mask`. */
+  /** A group of `defineCollisions`. */
   group?: PhysicsGroup;
   /**
    * Material preset name. Built-in names are `default`, `ice`, `rubber`, and `metal`.
@@ -98,7 +95,7 @@ export function useHeightfieldCollider(
   const physics = usePhysics3D();
   const entityId = useEntityId("useHeightfieldCollider");
   const { rows, cols, scaleX = 1, scaleY = 1, scaleZ = 1 } = options;
-  const { friction, restitution, layer, mask, group, material } = options;
+  const { friction, restitution, group, material } = options;
   // A copy: the body is built later, and again at each build.
   const heights = new Float32Array(options.heights);
   const shape = { type: "heightfield" as const, heights, rows, cols, scaleX, scaleY, scaleZ };
@@ -141,7 +138,7 @@ export function useHeightfieldCollider(
   };
   const record = useActorBody3D(physics);
   const base = record.add({
-    ...{ shape, mesh: add, layer, mask, group },
+    ...{ ...removedOptions(options), shape, mesh: add, group },
     ...(friction === undefined ? {} : { friction }),
     ...(restitution === undefined ? {} : { restitution }),
     ...(material === undefined ? {} : { material }),

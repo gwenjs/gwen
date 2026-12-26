@@ -9,7 +9,6 @@ import type { Physics3DColliderOptions, CompoundShapeSpec } from "../types/colli
 import type { BulkStaticBoxesOptions, BulkStaticBoxesResult } from "../types/bulk";
 import type { Physics3DAPI } from "../types/api";
 import type { GwenPluginEngine } from "@gwenjs/schema";
-import { LAYER_ALL, type LayerSelector } from "@gwenjs/physics-core";
 import { encodeCompoundShapes } from "../helpers/compound";
 import { nextColliderIdFor } from "../composables/collider-id";
 import { addColliderWasm } from "./collider-wasm";
@@ -34,8 +33,6 @@ type LateColliderOptions = Parameters<typeof addColliderWasm>[2];
 export function shapeSpecToColliderOptions(
   shape: CompoundShapeSpec,
   colliderId: number,
-  layer: LayerSelector | undefined,
-  mask: LayerSelector | undefined,
 ): Physics3DColliderOptions {
   const base: Physics3DColliderOptions =
     shape.type === "box"
@@ -57,8 +54,6 @@ export function shapeSpecToColliderOptions(
     ...(shape.isSensor !== undefined ? { isSensor: shape.isSensor } : {}),
     ...(shape.friction !== undefined ? { friction: shape.friction } : {}),
     ...(shape.restitution !== undefined ? { restitution: shape.restitution } : {}),
-    ...(layer !== undefined ? { layer } : {}),
-    ...(mask !== undefined ? { mask } : {}),
   };
 }
 
@@ -205,7 +200,7 @@ export function createRebuildMeshCollider(ctx: PluginContext): Physics3DAPI["reb
     if (ctx.backendMode === "wasm") {
       const { friction, restitution } = resolveColliderMaterial({ ...options });
       const isSensor = options?.isSensor ?? false;
-      const [membership, filter] = ctx.layerRegistry.bitsOf(options ?? {}, LAYER_ALL, ctx);
+      const [membership, filter] = ctx.layerRegistry.bitsOf(options ?? {}, ctx);
 
       // Rust first: a rejected rebuild leaves the registry geometry as it was.
       callPhysics3DExport(ctx, "physics3d_rebuild_mesh_collider", () =>
@@ -269,7 +264,7 @@ export function createBulkSpawnStaticBoxes(
     const n = options.positions.length / 3;
     const friction = options.friction ?? 0.5;
     const restitution = options.restitution ?? 0.0;
-    const [membership, filter] = ctx.layerRegistry.bitsOf(options, LAYER_ALL, ctx);
+    const [membership, filter] = ctx.layerRegistry.bitsOf(options, ctx);
 
     const entityIds: EntityId[] = [];
     const entityIndices = new Uint32Array(n);
@@ -349,8 +344,6 @@ export function createBulkSpawnStaticBoxes(
         shape: { type: "box", halfX: hx, halfY: hy, halfZ: hz },
         friction,
         restitution,
-        ...(options.layer !== undefined ? { layer: options.layer } : {}),
-        ...(options.mask !== undefined ? { mask: options.mask } : {}),
       };
       createBodyLocal(ctx, localId, {
         kind: "fixed",
@@ -371,12 +364,12 @@ export function createAddCompoundCollider(ctx: PluginContext): Physics3DAPI["add
     const slot = guardOwned(ctx, entityId, "addCompoundCollider");
     if (slot === undefined) return null;
 
-    const { shapes, layer, mask } = options;
+    const { shapes } = options;
     const engine = ctx.serviceEngine;
     const colliderIds = shapes.map(() => nextColliderIdFor(engine));
 
     if (ctx.backendMode === "wasm") {
-      const [layerBits, maskBits] = ctx.layerRegistry.bitsOf(options, LAYER_ALL, ctx);
+      const [layerBits, maskBits] = ctx.layerRegistry.bitsOf(options, ctx);
       const buf = encodeCompoundShapes(shapes, colliderIds);
       // Rust inserts every part or throws (INVALID_COMPOUND, COLLIDER_ALREADY_EXISTS, ...).
       const count = callPhysics3DExport(ctx, "physics3d_add_compound_collider", () =>
@@ -399,9 +392,7 @@ export function createAddCompoundCollider(ctx: PluginContext): Physics3DAPI["add
       const registered = existing ?? [];
       if (existing === undefined) ctx.localColliders.set(slot, registered);
       shapes.forEach((shape, i) => {
-        registered.push(
-          shapeSpecToColliderOptions(shape, uncheckedAt(colliderIds, i), layer, mask),
-        );
+        registered.push(shapeSpecToColliderOptions(shape, uncheckedAt(colliderIds, i)));
         ctx.group(entityId, uncheckedAt(colliderIds, i), options.group);
       });
     } else {
@@ -409,7 +400,7 @@ export function createAddCompoundCollider(ctx: PluginContext): Physics3DAPI["add
         addColliderImpl(
           ctx,
           entityId,
-          shapeSpecToColliderOptions(shape, uncheckedAt(colliderIds, i), layer, mask),
+          shapeSpecToColliderOptions(shape, uncheckedAt(colliderIds, i)),
         );
       });
     }

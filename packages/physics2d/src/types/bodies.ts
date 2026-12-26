@@ -3,12 +3,7 @@
  */
 
 import type { Vec2 } from "@gwenjs/math";
-import type {
-  BodyCollider,
-  LayerSelector,
-  PhysicsGroup,
-  SphereColliderOptions,
-} from "@gwenjs/physics-core";
+import type { BodyCollider, PhysicsGroup, SphereColliderOptions } from "@gwenjs/physics-core";
 
 export type { BodyKind } from "@gwenjs/physics-core";
 export { BODY_KIND_CODE } from "@gwenjs/physics-core";
@@ -22,20 +17,7 @@ export interface ColliderOptions {
   isSensor?: boolean;
   /** Collider density in kg/m². Used when mass is 0. @default 1.0 */
   density?: number;
-  /**
-   * Named layer this collider belongs to. Resolved to a bitmask via the
-   * layer registry initialized from `Physics2DConfig.layers`.
-   * Accepts either a layer name or a raw bitmask `number`.
-   * @default 0xFFFFFFFF (all layers)
-   */
-  layer?: LayerSelector;
-  /**
-   * Named layers this collider can collide with. Resolved to a bitmask.
-   * Accepts a name, a raw bitmask, or a list of either.
-   * @default 0xFFFFFFFF (all layers)
-   */
-  mask?: LayerSelector;
-  /** The group of the collider, from `defineCollisions`. It wins over `layer` and `mask`. */
+  /** The group of the collider, from `defineCollisions`. */
   group?: PhysicsGroup;
   /**
    * Stable collider id propagated to collision events.

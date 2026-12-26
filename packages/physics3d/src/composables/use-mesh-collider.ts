@@ -60,7 +60,7 @@ function isPreloadedBvhHandle(v: unknown): v is PreloadedBvhHandle {
  *   written as an object literal in the call, `mesh` as a string literal. A variable that holds the options is not baked.
  *   With a `handle`: {@link BakedMeshColliderOptions}, kept by `rebuild()`.
  *   Alone: vertex/index arrays (copied at the call) or a pre-baked BVH URL. Every form takes
- *   `sensor`, `layer`, `mask`, the offsets, `material`, `friction` and `restitution`: an explicit `friction` or
+ *   `sensor`, `group`, the offsets, `material`, `friction` and `restitution`: an explicit `friction` or
  *   `restitution` (`0` included) overrides that one field of the `material` preset.
  * @returns A {@link MeshColliderHandle3D}: the collider of the actor, whose `colliderId` is its
  *   index, with `status`, `ready`, `abort()` and `rebuild()`.

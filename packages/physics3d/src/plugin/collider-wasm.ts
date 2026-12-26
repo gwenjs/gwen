@@ -1,5 +1,4 @@
 import type { Physics3DColliderOptions } from "../types/colliders";
-import { LAYER_ALL } from "@gwenjs/physics-core";
 import { _fetchBvhBuffer } from "./bvh-fetch";
 import {
   getBvhWorker,
@@ -66,7 +65,7 @@ export function addColliderWasm(
   const idx = slot;
   const { friction, restitution, density } = resolveColliderMaterial(finalOptions);
   const isSensor = finalOptions.isSensor ?? false;
-  const [membership, filter] = ctx.layerRegistry.bitsOf(finalOptions, LAYER_ALL, ctx);
+  const [membership, filter] = ctx.layerRegistry.bitsOf(finalOptions, ctx);
   const ox = finalOptions.offsetX ?? 0;
   const oy = finalOptions.offsetY ?? 0;
   const oz = finalOptions.offsetZ ?? 0;

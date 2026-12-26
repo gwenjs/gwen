@@ -21,7 +21,7 @@ export interface BodyCollider {
   enabled: boolean;
   setMaterial(material: ColliderMaterial): void;
   /**
-   * Replaces the group of the collider, and its own `layer` and `mask`. In dev, a group of a
+   * Replaces the group of the collider. In dev, a group of a
    * second table throws `PHYSICS:SECOND_COLLISION_TABLE` and the collider keeps the old one.
    */
   setGroup(group: PhysicsGroup): void;
@@ -166,8 +166,7 @@ export function createActorBodies<B, C extends ColliderSurface>(
       setGroup(group) {
         const current = liveOf(id);
         if (current === undefined) return;
-        // With no `layer` and `mask` left beside the group, no later build warns about them.
-        const next = { ...current, group, layer: undefined, mask: undefined };
+        const next = { ...current, group };
         encoder.setGroup(entityId, id, next, inWorld());
         colliders[id] = next;
       },

@@ -17,17 +17,17 @@
       }
     },
     {
-      "name": "GROUP_AND_LAYER",
+      "name": "LAYER_OPTION_REMOVED",
       "kind": "warning",
       "constant": false,
       "engine": false,
       "en": {
-        "cause": "Dev only, level warn, once per engine. A box, sphere or capsule collider has a `group` and also its own `layer` or `mask`. The group is used. A production build logs nothing.",
-        "fix": "Remove `layer` and `mask` from the collider."
+        "cause": "Dev only, level warn, once per engine. A collider has a `layer` or a `mask`, left by plain JS: a collider takes neither, and they have no effect. A production build logs nothing.",
+        "fix": "Remove `layer` and `mask`, and give the collider a `group` of `defineCollisions`."
       },
       "fr": {
-        "cause": "Dev seulement, niveau warn, une fois par moteur. Un collider boîte, sphère ou capsule a un `group` et aussi son propre `layer` ou `mask`. Le groupe est utilisé. Une build de production n'écrit rien.",
-        "fix": "Retirez `layer` et `mask` du collider."
+        "cause": "Dev seulement, niveau warn, une fois par moteur. Un collider a un `layer` ou un `mask`, laissé par du JS non typé : un collider n'en prend aucun, et ils sont sans effet. Une build de production n'écrit rien.",
+        "fix": "Retirez `layer` et `mask`, et donnez au collider un `group` de `defineCollisions`."
       }
     },
     {
