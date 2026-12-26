@@ -283,9 +283,9 @@ impl PhysicsWorld {
         let size = bounds.extents().max_element();
         hero.feet = bounds.mins.dot(up).min(bounds.maxs.dot(up)) - start.dot(up);
         hero.gap = size * 0.01;
-        let rise = dy * up.y;
+        let mut rise = dy * up.y;
         // The carry, before its own move. A jump leaves the platform, and does not see one that
-        // rose into the hero.
+        // rose into the hero. One that rises faster than the jump still lifts it.
         let mut from = start;
         if let Some((platform, by)) = hero.carrier(start, size, dt) {
             if rise <= 0.0 {
@@ -294,6 +294,9 @@ impl PhysicsWorld {
                 hero.skip = own;
             } else if by.dot(up) > 0.0 {
                 hero.skip = Some(platform);
+                if by.dot(up) > rise {
+                    rise = by.dot(up);
+                }
             }
         }
         let stood = hero.under(from, 2.0 * hero.gap).1.is_some();
