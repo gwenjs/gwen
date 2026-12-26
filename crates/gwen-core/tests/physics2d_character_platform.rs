@@ -417,5 +417,21 @@ fn one_way_moving() -> Fallible {
         })?;
         rode(&ride, &format!("{shape:?} {line} {speed:?}"));
     }
+    // It lands on one that rises into its slow fall, faster than the reach of a standing hero.
+    for (shape, line) in shelves() {
+        let end = mirrored(|scene| {
+            let lift = scene.shelf(line, 2, (-3.0, 3.0), 0.0)?;
+            let hero = scene.hero(shape, 0.0, REST + 0.15)?;
+            let mut stands = false;
+            for n in 1..=30_u8 {
+                scene.aim(lift, (0.0, 0.05 * f32::from(n)), 0.0)?;
+                let moved = scene.walk(hero, 0.0, -0.004)?;
+                stands = moved.grounded == 1.0 && moved.slot == lift.slot;
+            }
+            Ok(vec![scene.place(hero)?.1 - 0.05 * 29.0, f32::from(stands)])
+        })?;
+        let there = close(&end, &[REST, 1.0]);
+        assert_eq!(there, true, "{shape:?} {line}: {end:?}");
+    }
     Ok(())
 }
