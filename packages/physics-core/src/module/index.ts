@@ -18,7 +18,7 @@ import { createLayerInlineTransform } from "../transforms/layer-inline.js";
  * build tool reads them without the engine.
  */
 export { LAYER_ALL, LAYER_ERROR_CODES, LayerRegistry, MAX_LAYERS } from "../layer-registry.js";
-export type { LayerSelector } from "../types.js";
+export type { GroupSelector, LayerSelector } from "../types.js";
 
 /**
  * Input of {@link definePhysicsModule}.

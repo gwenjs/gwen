@@ -1,6 +1,6 @@
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { GroupSelector } from "@gwenjs/physics-core";
 
 import type {
   BodyKind,
@@ -767,8 +767,9 @@ export interface Physics3DAPI {
    * @param origin    - Ray origin in world space.
    * @param direction - Ray direction. Takes any length but zero, only its direction counts.
    * @param maxDist   - Maximum travel distance in metres.
-   * @param opts      - Optional layer filter and solid-hit flag. `groups` (a mask, a layer name
-   *   or a list) takes the place of `mask`; `ignore` is an entity whose body is skipped.
+   * @param opts      - Optional layer filter and solid-hit flag. `groups` (a group, a mask, a
+   *   layer name or a list) takes the place of `mask`; `ignore` is an entity whose body is
+   *   skipped.
    * @returns The nearest {@link RayHit}, or `null` when nothing was struck.
    * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` for an unknown `groups` name.
    */
@@ -780,7 +781,7 @@ export interface Physics3DAPI {
       layer?: number;
       mask?: number;
       solid?: boolean;
-      groups?: LayerSelector | undefined;
+      groups?: GroupSelector | undefined;
       ignore?: EntityId | undefined;
     },
   ): RayHit | null;
@@ -795,8 +796,8 @@ export interface Physics3DAPI {
    * @param dir     - Sweep direction. Takes any length but zero, only its direction counts.
    * @param shape   - Convex shape to cast.
    * @param maxDist - Maximum sweep distance in metres.
-   * @param opts    - Optional layer filter. `groups` (a mask, a layer name or a list) takes the
-   *   place of `mask`; `ignore` is an entity whose body is skipped.
+   * @param opts    - Optional layer filter. `groups` (a group, a mask, a layer name or a list)
+   *   takes the place of `mask`; `ignore` is an entity whose body is skipped.
    * @returns The first {@link ShapeHit}, or `null` when nothing was struck.
    * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` for an unknown `groups` name.
    */
@@ -809,7 +810,7 @@ export interface Physics3DAPI {
     opts?: {
       layer?: number;
       mask?: number;
-      groups?: LayerSelector | undefined;
+      groups?: GroupSelector | undefined;
       ignore?: EntityId | undefined;
     },
   ): ShapeHit | null;
@@ -822,8 +823,8 @@ export interface Physics3DAPI {
    * @param pos   - Query position in world space.
    * @param rot   - Query rotation.
    * @param shape - Shape to test for overlap.
-   * @param opts  - Optional layer filter and result cap. `groups` (a mask, a layer name or a
-   *   list) takes the place of `mask`; `ignore` is an entity whose body is skipped.
+   * @param opts  - Optional layer filter and result cap. `groups` (a group, a mask, a layer name
+   *   or a list) takes the place of `mask`; `ignore` is an entity whose body is skipped.
    * @returns Array of overlapping entity IDs.
    * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` for an unknown `groups` name.
    */
@@ -835,7 +836,7 @@ export interface Physics3DAPI {
       layer?: number;
       mask?: number;
       maxResults?: number;
-      groups?: LayerSelector | undefined;
+      groups?: GroupSelector | undefined;
       ignore?: EntityId | undefined;
     },
   ): EntityId[];
@@ -846,12 +847,19 @@ export interface Physics3DAPI {
    * Not available in local-simulation mode (returns `null`).
    *
    * @param point - World-space point to project.
-   * @param opts  - Optional layer filter and solid-hit flag.
+   * @param opts  - Optional layer filter and solid-hit flag. `groups` (a group, a mask, a layer
+   *   name or a list) takes the place of `mask`.
    * @returns A {@link PointProjection} with the projected position, or `null`.
+   * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` for an unknown `groups` name.
    */
   projectPoint(
     point: Vec3,
-    opts?: { layer?: number; mask?: number; solid?: boolean },
+    opts?: {
+      layer?: number;
+      mask?: number;
+      solid?: boolean;
+      groups?: GroupSelector | undefined;
+    },
   ): PointProjection | null;
 
   // ─── RFC-09: Character Controller ────────────────────────────────────────────

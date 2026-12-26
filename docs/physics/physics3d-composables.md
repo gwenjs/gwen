@@ -386,10 +386,12 @@ The handle reports `hit`, `entity`, `distance`, `normal` and `point` (`useShapeC
 
 `castRay`, `castShape`, `overlapShape`, `useRaycast`, `useShapeCast` and `useOverlap` also take two filters:
 
-- `groups`: the layers the query sees, as a mask, a name of `Physics3DConfig.layers` or a list. A collider is seen when one of its own layers is in it. `[]` is every layer, `0` none.
+- `groups`: the layers and groups the query sees, as a `PhysicsGroup`, a mask, a name of `Physics3DConfig.layers` or a list. A collider is seen when one of its own layers, or its group, is in it. `[]` is every layer, `0` none.
 - `ignore`: an entity whose body is skipped. A dead one, or one with no body, skips nothing.
 
 With both `groups` and `mask`, `groups` is used; `layer` still applies. An unknown name throws `PHYSICS3D:UNKNOWN_LAYER`. A composable reads `groups` once, at its call, and `ignore` at each step.
+
+`projectPoint` takes `groups` too, instead of `mask`, and no `ignore`.
 
 ```ts check
 import { usePhysics3D, useRaycast } from '@gwenjs/physics3d'
@@ -477,6 +479,19 @@ export const HeroActor = defineActor(definePrefab([]), () => {
 - A collider with no `group`, `layer` or `mask`, on a body with none, touches every group.
 - A table holds 32 groups at most.
 - A world uses one table. In dev, a second one throws `PHYSICS:SECOND_COLLISION_TABLE`.
+
+A query takes a group too, in `groups`, alone or in a list with layer names and masks. It sees the colliders whose `group` is that one, whatever they touch, and those with no `group` and no `layer`, which are in every group. A layer and a group on the same bit are seen alike.
+
+```ts check
+import { defineCollisions, usePhysics3D } from "@gwenjs/physics3d";
+
+const Groups = defineCollisions({ player: ["ground"], enemy: ["ground"], ground: [] });
+
+export function enemyAhead(at: { x: number; y: number; z: number }): boolean {
+  const ahead = { x: 1, y: 0, z: 0 };
+  return usePhysics3D().castRay(at, ahead, 10, { groups: [Groups.enemy] }) !== null;
+}
+```
 
 ## Collision Layers
 

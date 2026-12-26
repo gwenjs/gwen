@@ -375,6 +375,22 @@ A `group` on one collider of a chunk wins over the one of the chunk. A collider 
 - A table holds 32 groups at most.
 - A world uses one table. In dev, a second one throws `PHYSICS:SECOND_COLLISION_TABLE`.
 
+A query takes a group too, in `groups`, alone or in a list with layer names and masks. It sees the colliders whose `group` is that one, whatever they touch, and those with no `group` and no `layer`, which are in every group. A layer and a group on the same bit are seen alike.
+
+```ts check
+import { castRay, defineCollisions } from "@gwenjs/physics2d";
+import type { Physics2DAPI } from "@gwenjs/physics2d";
+
+const Groups = defineCollisions({ player: ["ground"], enemy: ["ground"], ground: [] });
+
+// `physics` comes from `usePhysics2D()`
+export function enemyAhead(physics: Physics2DAPI, x: number, y: number): boolean {
+  const origin = { x, y };
+  const hit = castRay(physics, { origin, direction: { x: 1, y: 0 }, groups: [Groups.enemy] });
+  return hit.hit;
+}
+```
+
 ## Raycasts {#raycasts}
 
 A ray (`castRay`, `useRaycast`), a moving shape (`castShape`, `useShapeCast`) and an area (`useOverlap`) ask what is around. `castRay` and `castShape` answer at once, the `use*` composables ask again after each physics step. Options and answers: [Physics 2D API](/api/physics2d#cast-ray). `wall` and `enemy` are names of the `layers` option of the module.

@@ -386,10 +386,12 @@ Le handle expose `hit`, `entity`, `distance`, `normal` et `point` (`useShapeCast
 
 `castRay`, `castShape`, `overlapShape`, `useRaycast`, `useShapeCast` et `useOverlap` prennent aussi deux filtres :
 
-- `groups` : les couches que la requête voit, sous forme de masque, de nom de `Physics3DConfig.layers` ou de liste. Un collider est vu quand l'une de ses couches y figure. `[]` désigne toutes les couches, `0` aucune.
+- `groups` : les couches et groupes que la requête voit, sous forme de `PhysicsGroup`, de masque, de nom de `Physics3DConfig.layers` ou de liste. Un collider est vu quand l'une de ses couches, ou son groupe, y figure. `[]` désigne toutes les couches, `0` aucune.
 - `ignore` : une entité dont le corps est sauté. Une entité détruite, ou sans corps, ne saute rien.
 
 Avec `groups` et `mask`, c'est `groups` qui est utilisé ; `layer` s'applique toujours. Un nom inconnu lève `PHYSICS3D:UNKNOWN_LAYER`. Un composable lit `groups` une seule fois, à son appel, et `ignore` à chaque pas.
+
+`projectPoint` prend aussi `groups`, à la place de `mask`, mais pas `ignore`.
 
 ```ts check
 import { usePhysics3D, useRaycast } from '@gwenjs/physics3d'
@@ -477,6 +479,19 @@ export const HeroActor = defineActor(definePrefab([]), () => {
 - Un collider sans `group`, `layer` ni `mask`, sur un corps qui n'en a pas, touche tous les groupes.
 - Une table contient 32 groupes au plus.
 - Un monde utilise une seule table. En dev, une seconde lève `PHYSICS:SECOND_COLLISION_TABLE`.
+
+Une requête prend aussi un groupe, dans `groups`, seul ou dans une liste avec des noms de couches et des masques. Elle voit les colliders de ce `group`, quoi qu'ils touchent, et ceux sans `group` ni `layer`, présents dans tous les groupes. Une couche et un groupe sur le même bit sont vus pareil.
+
+```ts check
+import { defineCollisions, usePhysics3D } from "@gwenjs/physics3d";
+
+const Groups = defineCollisions({ player: ["ground"], enemy: ["ground"], ground: [] });
+
+export function enemyAhead(at: { x: number; y: number; z: number }): boolean {
+  const ahead = { x: 1, y: 0, z: 0 };
+  return usePhysics3D().castRay(at, ahead, 10, { groups: [Groups.enemy] }) !== null;
+}
+```
 
 ## Couches de collision
 

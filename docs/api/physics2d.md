@@ -684,6 +684,8 @@ export function launch(entityId: EntityId): void {
 
 `queryRadius`, `queryRect`, and `pointQuery` return all entities overlapping the given shape. All three accept an optional `QueryFilter` to restrict results by collision layer.
 
+`queryRadius`, `queryRect` and `pointQuery` take `groups` too: a `PhysicsGroup` of `defineCollisions`, a mask, a layer name or a list. It is used instead of `mask`, `layer` still applies, and `[]` is none. In dev, a group of a second table throws `PHYSICS:SECOND_COLLISION_TABLE`.
+
 ```ts check
 import { usePhysics2D } from "@gwenjs/physics2d";
 
@@ -722,7 +724,7 @@ export function lineOfSight(x: number, y: number): boolean {
 | `origin` | `Vec2` | required | Start of the ray, in world units. |
 | `direction` | `Vec2` | required | Direction of the ray. It does not have to be a unit vector. |
 | `maxDist` | `number` | `100 * pixelsPerMeter` | Longest distance, in world units. |
-| `groups` | mask, name or list | every layer | The layers the ray sees. |
+| `groups` | `PhysicsGroup`, mask, name or list | every layer | The layers and groups the ray sees. |
 | `ignore` | `EntityId` | none | An entity whose body the ray passes through. A dead entity, or one with no body, skips nothing. |
 | `solid` | `boolean` | `true` | `true`: a ray that starts inside a shape hits it at distance 0. `false`: it hits the far side. |
 
@@ -853,7 +855,7 @@ export function watchZone(at: { x: number; y: number }, self: EntityId): void {
 | `shape` | `QueryShape` | required | As for [`castShape`](#cast-shape). |
 | `origin` | `() => Vec2` | required | Centre of the shape, in world units. |
 | `angle` | `() => number` | 0 | Turn of the shape, in radians. |
-| `groups` | mask, name or list | every layer | The layers the overlap sees. |
+| `groups` | `PhysicsGroup`, mask, name or list | every layer | The layers and groups the overlap sees. |
 | `ignore` | `EntityId` | none | An entity that is not listed, the actor itself for example. A dead entity, or one with no body, skips nothing. |
 | `maxResults` | `number` | 16 | Most entities listed, a whole number from 0. More than 16 is 16. |
 

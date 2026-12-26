@@ -40,7 +40,7 @@ Each list names the groups that one group touches. One side is enough. Each `Gro
 
 Values: `BODY_KIND_CODE`, `BodyLifecycle`, `ForceAccumulator`, `LAYER_ALL`, `LAYER_ERROR_CODES`, `LayerRegistry`, `MAX_LAYERS`, `PhysicsErrorCodes`, `PhysicsStaleEntityError`, `QUALITY_PRESET_CODE`, `SENSOR_ID_FOOT`, `SHARED_MATERIAL_PRESETS`, `clearEngineContacts`, `createActorBodies`, `createContactRegistry`, `createPhysicsPlugin`, `decodeDisabledBodyReason`, `dedupeContactsByPair`, `defineCollisions`, `defineLayers`, `emitDisabledBodies`, `guardOwner`, `isStaleEntity`, `onAnyContact`, `onContact`, `onContactEnd`, `ownerOf`, `ownsBody`, `readCollisionEvents`, `resolveMaterial`, `selectContactsForEntityId`, `selectResolvedContactsForEntityId`
 
-Types: `ActorBody`, `ActorBodyEncoder`, `BodyCollider`, `BodyKind`, `BodyOptions`, `BodyOwnership`, `BoxColliderOptions`, `CapsuleColliderOptions`, `ColliderFilterOptions`, `ColliderMaterial`, `ColliderSurface`, `CollisionContact`, `CollisionEventLayout`, `Contact2D`, `Contact3D`, `ContactRegistry`, `Dim`, `DimRot`, `DimVec`, `DisabledBodyEvent`, `DisabledBodyHost`, `DisabledBodyReason`, `DynamicBodyOptions`, `EntityLiveness`, `InternalCollisionEvent`, `KinematicBodyOptions`, `LayerSelector`, `MaterialTable`, `MaterialValues`, `OwnerLookup`, `PhysicsAdapter`, `PhysicsConfigBase`, `PhysicsGroup`, `PhysicsSensorTracker`, `QualityPreset`, `SensorState`, `SharedMaterialPreset`, `SphereColliderOptions`, `StaticBodyOptions`
+Types: `ActorBody`, `ActorBodyEncoder`, `BodyCollider`, `BodyKind`, `BodyOptions`, `BodyOwnership`, `BoxColliderOptions`, `CapsuleColliderOptions`, `ColliderFilterOptions`, `ColliderMaterial`, `ColliderSurface`, `CollisionContact`, `CollisionEventLayout`, `Contact2D`, `Contact3D`, `ContactRegistry`, `Dim`, `DimRot`, `DimVec`, `DisabledBodyEvent`, `DisabledBodyHost`, `DisabledBodyReason`, `DynamicBodyOptions`, `EntityLiveness`, `GroupSelector`, `InternalCollisionEvent`, `KinematicBodyOptions`, `LayerSelector`, `MaterialTable`, `MaterialValues`, `OwnerLookup`, `PhysicsAdapter`, `PhysicsConfigBase`, `PhysicsGroup`, `PhysicsSensorTracker`, `QualityPreset`, `SensorState`, `SharedMaterialPreset`, `SphereColliderOptions`, `StaticBodyOptions`
 
 <!-- readme-exports:end -->
 
@@ -50,7 +50,7 @@ Types: `ActorBody`, `ActorBodyEncoder`, `BodyCollider`, `BodyKind`, `BodyOptions
 
 Values: `LAYER_ALL`, `LAYER_ERROR_CODES`, `LayerRegistry`, `MAX_LAYERS`, `definePhysicsModule`
 
-Types: `LayerSelector`, `PhysicsModuleDefinition`
+Types: `GroupSelector`, `LayerSelector`, `PhysicsModuleDefinition`
 
 <!-- readme-exports:end -->
 

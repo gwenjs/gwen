@@ -483,10 +483,12 @@ For a shape cast, `witnessA` is on the collider that was hit, in world space: th
 
 `castRay`, `castShape`, `overlapShape`, `useRaycast`, `useShapeCast` and `useOverlap` also take two filters:
 
-- `groups`: the layers the query sees, as a mask, a name of `Physics3DConfig.layers` or a list. A collider is seen when one of its own layers is in it. `[]` is every layer, `0` none.
+- `groups`: the layers and groups the query sees, as a `PhysicsGroup`, a mask, a name of `Physics3DConfig.layers` or a list. A collider is seen when one of its own layers, or its group, is in it. `[]` is every layer, `0` none.
 - `ignore`: an entity whose body is skipped. A dead one, or one with no body, skips nothing.
 
 With both `groups` and `mask`, `groups` is used; `layer` still applies. An unknown name throws `PHYSICS3D:UNKNOWN_LAYER`. A composable reads `groups` once, at its call, and `ignore` at each step.
+
+`projectPoint` takes `groups` too, instead of `mask`, and no `ignore`.
 
 ```ts check
 import { usePhysics3D, useRaycast } from '@gwenjs/physics3d'

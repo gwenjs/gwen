@@ -5,7 +5,7 @@
 import { GwenError } from "@gwenjs/schema";
 import { tableId, type PhysicsGroup } from "./collision-groups.js";
 import { PhysicsErrorCodes } from "./errors.generated.js";
-import type { LayerSelector } from "./types.js";
+import type { GroupSelector, LayerSelector } from "./types.js";
 
 /** What the options of one collider say about who it touches. */
 export interface ColliderBits {
@@ -29,6 +29,17 @@ export const LAYER_ERROR_CODES = {
   LAYER_UNKNOWN: "LAYER_UNKNOWN",
   LAYER_BIT_RANGE: "LAYER_BIT_RANGE",
 } as const;
+
+/** Dev only: a world holds one table, that of the first group used in it. */
+function checkTable(first: PhysicsGroup, group: PhysicsGroup): void {
+  if (first[tableId] === group[tableId]) return;
+  throw new GwenError(
+    PhysicsErrorCodes.SECOND_COLLISION_TABLE,
+    `Group "${group.name}" and group "${first.name}" come from two tables, and a ` +
+      `world holds one. Keep one table. After an edit of the table, reload the page.`,
+    { composable: "defineCollisions" },
+  );
+}
 
 /**
  * Resolves layer names to a u32 mask.
@@ -65,12 +76,21 @@ export class LayerRegistry {
 
   /**
    * Resolve `sel` to a mask.
-   * A name becomes `1 << bit`. A number is kept. An array is OR-ed.
+   * A name becomes `1 << bit`. A number is kept. A group is its `membership`. An array is OR-ed.
+   *
+   * @throws {GwenError} Dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of another table
+   * than the first one used here.
    */
-  resolve(sel: LayerSelector, role: string): number {
+  resolve(sel: GroupSelector, role: string): number {
     if (typeof sel === "number") return sel >>> 0;
     if (typeof sel === "string") return this.maskOf(sel, role);
-    return this.resolveList(sel, role);
+    if ("membership" in sel) {
+      if (__GWEN_DEV__) checkTable((this.first ??= sel), sel);
+      return sel.membership;
+    }
+    let mask = 0;
+    for (const item of sel) mask |= this.resolve(item, role);
+    return mask >>> 0;
   }
 
   /**
@@ -89,15 +109,7 @@ export class LayerRegistry {
       return [this.select(layer, "layer", emptyList), this.select(mask, "mask", emptyList)];
     }
     if (__GWEN_DEV__) {
-      this.first ??= group;
-      if (this.first[tableId] !== group[tableId]) {
-        throw new GwenError(
-          PhysicsErrorCodes.SECOND_COLLISION_TABLE,
-          `Group "${group.name}" and group "${this.first.name}" come from two tables, and a ` +
-            `world holds one. Keep one table. After an edit of the table, reload the page.`,
-          { composable: "defineCollisions" },
-        );
-      }
+      checkTable((this.first ??= group), group);
       if (!this.warned && (layer !== undefined || mask !== undefined)) {
         this.warned = true;
         owner.log.warn(
@@ -110,7 +122,7 @@ export class LayerRegistry {
   }
 
   /** One side of a collider or of a query: unset is every layer, an empty list is `emptyList`. */
-  select(sel: LayerSelector | undefined, role: string, emptyList: number): number {
+  select(sel: GroupSelector | undefined, role: string, emptyList: number): number {
     if (sel === undefined) return LAYER_ALL;
     if (Array.isArray(sel) && sel.length === 0) return emptyList;
     return this.resolve(sel, role);
@@ -128,14 +140,6 @@ export class LayerRegistry {
       LAYER_ERROR_CODES.LAYER_UNKNOWN,
       `Unknown layer "${name}" in ${role}. Declared layers: [${known}].`,
     );
-  }
-
-  private resolveList(items: readonly (string | number)[], role: string): number {
-    let mask = 0;
-    for (const item of items) {
-      mask |= typeof item === "number" ? item >>> 0 : this.maskOf(item, role);
-    }
-    return mask >>> 0;
   }
 }
 
