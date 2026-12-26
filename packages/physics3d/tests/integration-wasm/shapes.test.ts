@@ -325,25 +325,6 @@ describe("round shapes on the actor body", () => {
     }
   });
 
-  it("body filter default", async () => {
-    for (const body of [BODIES.fixed, BODIES.dynamic]) {
-      const world = await openActorWorld();
-      const box = (offsetX: number, own: { layer?: number; mask?: number } = {}) =>
-        void useBoxCollider({ w: 1, h: 1, offsetX, ...own });
-      await world.spawn(() => {
-        body();
-        box(0, { mask: 1 });
-        box(4, { layer: 1 });
-        box(8, { mask: 0 });
-        box(12, { layer: 0 });
-        box(16);
-      });
-      const heights = await drop(world, [[0], [4], [8], [12], [16]]);
-      expect(held(heights)).toEqual([true, true, false, false, true]);
-      await world.close();
-    }
-  });
-
   it("a wider object gives the 3d body no filter", async () => {
     // Variables, not literals: TypeScript lets the extra `mask` through.
     const dynamic = { ...HEAVY, mask: 0 };

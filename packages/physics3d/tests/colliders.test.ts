@@ -217,59 +217,6 @@ describe("Physics3D colliders — local mode", () => {
     expect(service.getBodyCount()).toBe(4);
   });
 
-  // ─── Layer resolution ─────────────────────────────────────────────────────────
-
-  it("accepts layer and mask options on collider", () => {
-    const memberships: number[] = [];
-    const filters: number[] = [];
-    const table = fakeTable({
-      physics3d_init: physics3dInit,
-      physics3d_step: physics3dStep,
-      physics3d_add_body: () => true,
-      physics3d_get_cc_sab_ptr: () => 0,
-      physics3d_add_box_collider: (
-        _idx: number,
-        _halfX: number,
-        _halfY: number,
-        _halfZ: number,
-        _ox: number,
-        _oy: number,
-        _oz: number,
-        _isSensor: boolean,
-        _friction: number,
-        _restitution: number,
-        membership: number,
-        filter: number,
-      ) => {
-        memberships.push(membership);
-        filters.push(filter);
-        return true;
-      },
-    });
-    // Setup reads the table twice: once for `exports`, once for `requireExports()`.
-    mockBridge.useTable(table, 2);
-    const plugin = Physics3DPlugin({
-      layers: { default: 0, player: 1, enemy: 2 },
-    });
-    const { engine, services } = makeEngine();
-    setActiveEngine(engine);
-    plugin.setup(engine);
-    const service = services.get("physics3d") as Physics3DAPI;
-
-    service.createBody(createEntityId(30, 0));
-    expect(
-      service.addCollider(createEntityId(30, 0), {
-        shape: { type: "box", halfX: 1, halfY: 1, halfZ: 1 },
-        layer: "player",
-        mask: ["enemy", "default"],
-        colliderId: 1,
-      }),
-    ).toBe(true);
-    // player is bit 1 -> 2. enemy is bit 2 -> 4. default is bit 0 -> 1.
-    expect(memberships).toEqual([2]);
-    expect(filters).toEqual([4 | 1]);
-  });
-
   it("rebuildMeshCollider applies the group bits", () => {
     const bits: number[] = [];
     const table = fakeTable({

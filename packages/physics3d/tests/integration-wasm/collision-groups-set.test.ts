@@ -31,8 +31,6 @@ type World = Awaited<ReturnType<typeof openActorWorld>>;
 const Groups = defineCollisions({ player: ["ground"], ground: [], ghost: ["water"], water: [] });
 /** A second table, the same names: its `wet` holds the balls of `ghost`. */
 const OtherTable = defineCollisions({ player: [], ground: [], ghost: [], wet: ["ghost"] });
-/** A `layer` and a `mask` that hold the balls of `player`. */
-const LISTS = { layer: 2, mask: 1 };
 
 beforeAll(() => {
   const wasm = new URL("../../wasm/bvh/gwen_core_bg.wasm", import.meta.url);
@@ -66,7 +64,7 @@ const field = () => ({
   scaleZ: 4,
 });
 /** A box 4 m wide around `offsetX`, its top 0.5 above its actor. */
-const useGround = (options: { group?: PhysicsGroup; layer?: number; mask?: number }, offsetX = 0) =>
+const useGround = (options: { group?: PhysicsGroup }, offsetX = 0) =>
   useBoxCollider({ w: 4, h: 0.5, d: 4, offsetX, offsetY: 0.25, ...options });
 
 /** Loads of a baked mesh that answer only when the test says so. */
@@ -303,31 +301,6 @@ describe("setGroup on a 3D collider", () => {
     });
   });
 
-  it("set over layer", async () => {
-    const world = await openActorWorld();
-    const { define, spawn, holds, warned } = helpersOf(world);
-    let body: ReturnType<typeof useStaticBody> | undefined;
-    let collider: BodyCollider | undefined;
-    const def = await define(() => {
-      body = useStaticBody();
-      collider = useGround(LISTS);
-    });
-    spawn(def, 0);
-    const before = await holds();
-    regroup(kept(collider), Groups.water);
-    const set = await holds();
-    world.engine.run(() => kept(body).disable());
-    world.engine.run(() => kept(body).enable());
-    const later = await holds();
-
-    expect({ before, set, later, warned: warned() }).toEqual({
-      before: ["player"],
-      set: ["ghost"],
-      later: ["ghost"],
-      warned: [],
-    });
-  });
-
   it("set 2nd table", async () => {
     const world = await openActorWorld();
     const { define, place, spawn, holds } = helpersOf(world);
@@ -385,7 +358,9 @@ describe("setGroup on a 3D collider", () => {
     const meshes: ReturnType<typeof useMeshCollider>[] = [];
     const def = await define(() => {
       useStaticBody();
-      meshes.push(useMeshCollider({ __bvhUrl: "/bvh/own.bin", offsetX: place.x, ...LISTS }));
+      meshes.push(
+        useMeshCollider({ __bvhUrl: "/bvh/own.bin", offsetX: place.x, group: Groups.ground }),
+      );
     });
     spawn(def, 0);
     const status = meshes.map((mesh) => mesh.status);
@@ -414,7 +389,7 @@ describe("setGroup on a 3D collider", () => {
     let terrain: ReturnType<typeof useHeightfieldCollider> | undefined;
     const def = await define(() => {
       useStaticBody();
-      terrain = useHeightfieldCollider({ ...field(), ...LISTS });
+      terrain = useHeightfieldCollider({ ...field(), group: Groups.ground });
     });
     spawn(def, 0);
     regroup(kept(terrain), Groups.water);

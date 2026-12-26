@@ -4,12 +4,7 @@
  * `useOverlap`.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  defineCollisions,
-  type GroupSelector,
-  type LayerSelector,
-  type PhysicsGroup,
-} from "@gwenjs/physics-core";
+import { defineCollisions, type GroupSelector, type PhysicsGroup } from "@gwenjs/physics-core";
 import { entityIndex, type EntityId } from "@gwenjs/schema";
 import { defineActor, definePrefab, useActor, useEntityId } from "#gwen/actor";
 import { defineComponent, Types } from "#gwen/core";
@@ -40,7 +35,6 @@ const PROBE = { type: "sphere", radius: 0.25 } as const;
 /** The shape of the overlaps: it covers both bodies of `pair`. */
 const WIDE = { type: "sphere", radius: 4 } as const;
 const HALF = { halfX: 0.5, halfY: 0.5, halfZ: 0.5 } as const;
-const LAYERS = { ground: 0, enemy: 1 };
 const Groups = defineCollisions({ ground: [], enemy: [] });
 const CAP = 16;
 
@@ -74,7 +68,7 @@ async function openWorld(): Promise<World> {
   const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
   let installed = false;
   try {
-    await handle.engine.use(Physics3DPlugin({ gravity: ORIGIN, maxEntities: 64, layers: LAYERS }));
+    await handle.engine.use(Physics3DPlugin({ gravity: ORIGIN, maxEntities: 64 }));
     // The first `advance` starts the engine: do it now, so each later `advance(1)` is one step.
     await handle.advance(1, DT);
     const errors: string[] = [];
@@ -93,7 +87,7 @@ async function openWorld(): Promise<World> {
 async function box(
   world: World,
   x: number,
-  filter: { layer?: LayerSelector; mask?: LayerSelector; group?: PhysicsGroup } = {},
+  filter: { group?: PhysicsGroup } = {},
 ): Promise<EntityId> {
   const id = world.handle.engine.createEntity();
   world.physics.createBody(id, { kind: "fixed", initialPosition: { x, y: 0, z: 0 } });
