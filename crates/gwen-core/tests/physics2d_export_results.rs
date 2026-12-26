@@ -10,7 +10,7 @@
 )]
 
 use gwen_core::bindings::Engine;
-use gwen_core::physics2d::Physics2DError;
+use gwen_core::physics2d::{Physics2DError, PhysicsCollisionEvent};
 
 #[path = "support/pose.rs"]
 mod pose;
@@ -1473,5 +1473,108 @@ fn two_engines_do_not_share_sleep() -> Result<(), Physics2DError> {
         second.physics_is_body_sleeping(1)?,
     );
     assert_eq!(read, (true, false));
+    Ok(())
+}
+
+// ── Event merge ──────────────────────────────────────────────────────────────
+
+/// Entities, collider ids, flags and the normal as bits of one contact event.
+type Contact = (u32, u32, u32, u32, u8, [u32; 2]);
+
+/// Two walls, a thin sensor and a fast ball, built through the exports on `engine`: the scene of
+/// #1796, in which a pair starts and ends more than once in a step. A collider id is its entity.
+fn crossing(mut engine: Engine) -> Result<Engine, Physics2DError> {
+    engine.physics_init(0.0, 0.0, 8, None)?;
+    let all = u32::MAX;
+    for (slot, x, hw, sensor) in [(1, -0.5, 0.05, 0), (2, 0.5, 0.05, 0), (3, 0.25, 0.02, 1)] {
+        let body = add(&mut engine, slot, x, 0.0, 0)?;
+        let id = Some(slot);
+        engine.physics_add_box_collider(
+            body, hw, 5.0, 1.0, 0.0, sensor, 1.0, all, all, id, None, None, None,
+        )?;
+    }
+    let ball = add(&mut engine, 4, 0.0, 0.0, 1)?;
+    engine.physics_add_ball_collider(ball, 0.1, 1.0, 0.0, 0, 1.0, all, all, Some(4), None, None)?;
+    engine.physics_set_linear_velocity(4, 220.0, 0.0)?;
+    Ok(engine)
+}
+
+fn contacts(engine: &Engine) -> Vec<Contact> {
+    let len = engine.physics_get_collision_event_count() as usize;
+    let ptr = engine.physics_get_collision_events_ptr() as *const PhysicsCollisionEvent;
+    // SAFETY: the engine has a world, so `ptr` is its event buffer, which holds `len` events.
+    let events = unsafe { std::slice::from_raw_parts(ptr, len) };
+    let row = |e: &PhysicsCollisionEvent| {
+        let normal = e.normal.map(f32::to_bits);
+        let (ca, cb) = (e.collider_a_id, e.collider_b_id);
+        (e.entity_a, e.entity_b, ca, cb, e.flags, normal)
+    };
+    events.iter().map(row).collect()
+}
+
+/// Per pair of colliders, the first event, and the last one when it is of the other kind.
+fn merged_of(all: &[Contact]) -> Vec<Contact> {
+    let pair = |c: &Contact| {
+        let (a, b) = ((c.0, c.2), (c.1, c.3));
+        (a.min(b), a.max(b))
+    };
+    let kept = |(index, row): (usize, &Contact)| {
+        let same = |other: &Contact| pair(other) == pair(row);
+        let first = all.iter().position(same)?;
+        let last = all.iter().rposition(same)?;
+        let other_kind = all[first].4 & 1 != row.4 & 1;
+        (index == first || (index == last && other_kind)).then_some(*row)
+    };
+    all.iter().enumerate().filter_map(kept).collect()
+}
+
+#[test]
+fn the_2d_export_turns_the_merge_on_and_off() -> Result<(), Physics2DError> {
+    // Any value but 0 turns it on.
+    let mut on = crossing(engine()?)?;
+    on.physics_set_event_coalescing(2);
+    let mut off = crossing(engine()?)?;
+    off.physics_set_event_coalescing(1);
+    off.physics_set_event_coalescing(0);
+    // Asked before its world: nothing happens, and the world it then gets is off.
+    let mut early = engine()?;
+    early.physics_set_event_coalescing(1);
+    let mut early = crossing(early)?;
+    let mut duplicates = 0;
+    for step in 0..4 {
+        on.physics_step(1.0 / 60.0)?;
+        off.physics_step(1.0 / 60.0)?;
+        early.physics_step(1.0 / 60.0)?;
+        let all = contacts(&early);
+        let expected = merged_of(&all);
+        duplicates += all.len() - expected.len();
+        assert_eq!(contacts(&on), expected, "step {step}");
+        assert_eq!(contacts(&off), all, "step {step}");
+    }
+    assert_ne!(duplicates, 0, "the scene has no duplicate");
+    Ok(())
+}
+
+#[test]
+fn the_metrics_word_says_merged() -> Result<(), Physics2DError> {
+    let mut on = crossing(engine()?)?;
+    on.physics_set_event_coalescing(1);
+    let mut off = crossing(engine()?)?;
+    let none = vec![0, 0, 0, 0];
+    assert_eq!(on.physics_consume_event_metrics(), none, "before a step");
+    let mut merges = 0;
+    for step in 0..4 {
+        on.physics_step(1.0 / 60.0)?;
+        off.physics_step(1.0 / 60.0)?;
+        let fewer =
+            on.physics_get_collision_event_count() < off.physics_get_collision_event_count();
+        let merged = u32::from(fewer);
+        merges += merged;
+        let word = vec![0, 0, 0, merged];
+        assert_eq!(on.physics_consume_event_metrics(), word, "step {step}");
+        assert_eq!(on.physics_consume_event_metrics(), none, "read twice");
+        assert_eq!(off.physics_consume_event_metrics(), none, "step {step}");
+    }
+    assert_ne!(merges, 0, "no step merged an event");
     Ok(())
 }

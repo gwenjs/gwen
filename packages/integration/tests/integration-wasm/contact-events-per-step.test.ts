@@ -1,6 +1,7 @@
 /**
- * The contact events of one physics step on a real engine, in 2D and 3D: one event per event of
- * Rapier, none merged.
+ * The contact events of one physics step on a real engine, in 2D and 3D. By default a pair of
+ * colliders keeps its first event, and the last one when it is of the other kind.
+ * `coalesceEvents: false` gives one event per event of Rapier.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import type { EntityId } from "@gwenjs/schema";
@@ -129,6 +130,9 @@ const MET_AND_PARTED = [["left.1+right.2 start"], ["left.1+right.2 end"]];
 
 const CROSSED = ["ball.9+sensor.3 end", "ball.9+sensor.3 start", "ball.9+sensor.3 end"];
 
+/** The same step, merged: the last event is of the same kind as the first. */
+const MERGED = ["ball.9+sensor.3 end"];
+
 describe.each([dim2d, dim3d])("contact events of one step, $name", (dim) => {
   const handles: RealEngineHandle[] = [];
   afterEach(async () => {
@@ -213,28 +217,27 @@ describe.each([dim2d, dim3d])("contact events of one step, $name", (dim) => {
   });
 
   it("a very fast ball can cross a sensor more than once in one step, and every event is given", async () => {
-    const { step } = await crossSensor();
+    const step = async (options?: Options) => (await crossSensor(options)).step;
 
-    expect(step).toEqual([CROSSED]);
+    expect({
+      off: await step({ coalesceEvents: false }),
+      on: await step({ coalesceEvents: true }),
+      leftOut: await step(),
+    }).toEqual({ off: [CROSSED], on: [MERGED], leftOut: [MERGED] });
   });
 
   it("dedupeContactsByPair keeps the first of each kind, so its last event says started", async () => {
-    const { world } = await crossSensor();
+    const { world } = await crossSensor({ coalesceEvents: false });
 
     expect(world.dedupe()).toEqual(dim.kept);
   });
 
   it("coalesceEvents true, false or left out gives the same events", async () => {
-    const run = async (options?: Options) => ({
-      met: await meetAndPart(options),
-      crossed: (await crossSensor(options)).step,
-    });
-    const same = { met: MET_AND_PARTED, crossed: [CROSSED] };
-
+    // A step with no pair twice: nothing to merge.
     expect({
-      on: await run({ coalesceEvents: true }),
-      off: await run({ coalesceEvents: false }),
-      leftOut: await run(),
-    }).toEqual({ on: same, off: same, leftOut: same });
+      on: await meetAndPart({ coalesceEvents: true }),
+      off: await meetAndPart({ coalesceEvents: false }),
+      leftOut: await meetAndPart(),
+    }).toEqual({ on: MET_AND_PARTED, off: MET_AND_PARTED, leftOut: MET_AND_PARTED });
   });
 });

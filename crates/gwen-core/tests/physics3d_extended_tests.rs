@@ -17,9 +17,7 @@
 #[cfg(feature = "physics3d")]
 mod physics3d_extended {
     use gwen_core::bindings::Engine;
-    use gwen_core::physics3d::{
-        InvalidCompoundReason, Physics3DError, PhysicsCollisionEvent3D, PhysicsWorld3D,
-    };
+    use gwen_core::physics3d::{InvalidCompoundReason, Physics3DError, PhysicsCollisionEvent3D};
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -474,23 +472,7 @@ mod physics3d_extended {
     ];
 
     /// The scene of #1796, in which a pair starts and ends more than once in a step: the
-    /// plates and a fast ball. The collider id of each is its entity.
-    fn world_scene() -> Result<PhysicsWorld3D, Physics3DError> {
-        let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
-        let all = u32::MAX;
-        for (slot, x, hw, sensor) in PLATES {
-            world.add_body(slot, x, 0.0, 0.0, 0, 1.0, 0.0, 0.0);
-            world.add_box_collider(
-                slot, hw, 5.0, 5.0, 0.0, 0.0, 0.0, sensor, 0.5, 1.0, all, all, slot,
-            )?;
-        }
-        world.add_body(4, 0.0, 0.0, 0.0, 1, 1.0, 0.0, 0.0);
-        world.add_sphere_collider(4, 0.1, 0.0, 0.0, 0.0, false, 0.5, 1.0, all, all, 4)?;
-        world.set_linear_velocity(4, 220.0, 0.0, 0.0);
-        Ok(world)
-    }
-
-    /// [`world_scene`], built through the exports.
+    /// plates and a fast ball, built through the exports. The collider id of each is its entity.
     fn engine_scene() -> Result<Engine, Physics3DError> {
         let mut engine = Engine::new(32).map_err(Physics3DError::Core)?;
         engine.physics3d_init(0.0, 0.0, 0.0, 32);
@@ -509,8 +491,11 @@ mod physics3d_extended {
         Ok(engine)
     }
 
+    /// Entities, collider ids, flags and the normal as bits of one contact event.
+    type Record = (u32, u32, u32, u32, u32, [u32; 3]);
+
     /// Every field of each record the Engine gives, the normal as bits.
-    fn engine_records(engine: &Engine) -> Vec<(u32, u32, u32, u32, u32, [u32; 3])> {
+    fn engine_records(engine: &Engine) -> Vec<Record> {
         let ptr = engine.physics3d_get_collision_events_ptr() as *const PhysicsCollisionEvent3D;
         (0..engine.physics3d_get_collision_event_count() as usize)
             .map(|index| {
@@ -523,37 +508,50 @@ mod physics3d_extended {
             .collect()
     }
 
-    #[test]
-    fn only_the_world_turns_the_merge_on() -> Result<(), Physics3DError> {
-        let mut none = Engine::new(32).map_err(Physics3DError::Core)?;
-        assert_eq!(
-            none.physics3d_set_event_coalescing(true),
-            Err(Physics3DError::WorldNotInitialized)
-        );
+    /// Per pair of colliders, the first record, and the last one when it is of the other kind.
+    fn merged_of(all: &[Record]) -> Vec<Record> {
+        let pair = |r: &Record| {
+            let (a, b) = ((r.0, r.2), (r.1, r.3));
+            (a.min(b), a.max(b))
+        };
+        let kept = |(index, row): (usize, &Record)| {
+            let same = |other: &Record| pair(other) == pair(row);
+            let first = all.iter().position(same)?;
+            let last = all.iter().rposition(same)?;
+            let other_kind = all[first].4 & 1 != row.4 & 1;
+            (index == first || (index == last && other_kind)).then_some(*row)
+        };
+        all.iter().enumerate().filter_map(kept).collect()
+    }
 
-        let mut asked = engine_scene()?;
-        asked.physics3d_set_event_coalescing(true)?;
-        let mut plain = engine_scene()?;
-        let mut world = world_scene()?;
-        world.set_event_coalescing(true);
-        let (mut given, mut merged) = (0, 0);
-        for step in 0..6 {
-            asked.physics3d_step(DT)?;
-            plain.physics3d_step(DT)?;
-            world.step(DT)?;
+    #[test]
+    fn the_export_turns_the_merge_on_and_off() -> Result<(), Physics3DError> {
+        let mut none = Engine::new(32).map_err(Physics3DError::Core)?;
+        for enabled in [true, false] {
             assert_eq!(
-                engine_records(&asked),
-                engine_records(&plain),
-                "step {step}"
+                none.physics3d_set_event_coalescing(enabled),
+                Err(Physics3DError::WorldNotInitialized)
             );
-            given += asked.physics3d_get_collision_event_count();
-            merged += world.get_collision_event_count();
         }
-        assert_eq!(
-            merged.cmp(&given),
-            std::cmp::Ordering::Less,
-            "{merged} merged of {given}"
-        );
+
+        let mut on = engine_scene()?;
+        on.physics3d_set_event_coalescing(true)?;
+        let mut off = engine_scene()?;
+        off.physics3d_set_event_coalescing(true)?;
+        off.physics3d_set_event_coalescing(false)?;
+        let mut plain = engine_scene()?;
+        let mut duplicates = 0;
+        for step in 0..6 {
+            on.physics3d_step(DT)?;
+            off.physics3d_step(DT)?;
+            plain.physics3d_step(DT)?;
+            let all = engine_records(&plain);
+            let expected = merged_of(&all);
+            duplicates += all.len() - expected.len();
+            assert_eq!(engine_records(&on), expected, "step {step}");
+            assert_eq!(engine_records(&off), all, "step {step}");
+        }
+        assert_ne!(duplicates, 0, "the scene has no duplicate");
         Ok(())
     }
 
