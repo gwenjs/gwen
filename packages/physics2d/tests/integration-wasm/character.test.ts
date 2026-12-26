@@ -16,9 +16,9 @@ import {
 } from "#gwen/actor";
 import { defineComponent } from "#gwen/core";
 import { onUpdate } from "#gwen/system";
-import { createRealEngine, hotReplaceActor, type RealEngineHandle } from "@gwenjs/core/testing";
+import { hotReplaceActor } from "@gwenjs/core/testing";
 import { useActorBody2D } from "../../src/plugin/actor-body";
-import type { Physics2DWasmBridge } from "../../src/plugin/wasm-surface";
+import { disposeWorlds, openEngine } from "../support/build-world";
 
 const DT = 1 / 60;
 /** The top face of the floor: a hero at y 0 rests on it, its gap of 0.32 over it. */
@@ -31,13 +31,9 @@ const Marker = defineComponent({
   defaults: { v: 0 },
 });
 const prefab = definePrefab([{ def: Marker, defaults: { v: 0 } }]);
-const opened: RealEngineHandle[] = [];
 
-afterEach(async () => {
-  for (const handle of opened.splice(0)) await handle.dispose();
-});
+afterEach(disposeWorlds);
 
-const isPhysics2d = (engine: object): engine is Physics2DWasmBridge => "physics_step" in engine;
 const tan = (degrees: number) => Math.tan((degrees * Math.PI) / 180);
 const reads = (hero: physics2d.UseCharacterControllerHandle) => [
   hero.grounded,
@@ -57,14 +53,10 @@ function codeOf(run: () => void): unknown {
 
 async function open(config: physics2d.Physics2DConfig = {}) {
   expect(typeof physics2d.useCharacterController, "the composable").toBe("function");
-  const handle = await createRealEngine({ variant: "physics2d", maxEntities: 64, physicsHz: 60 });
-  opened.push(handle);
+  const { handle, wasm, memory } = await openEngine(64);
   const { engine } = handle;
   await engine.use(physics2d.Physics2DPlugin({ maxEntities: 64, ...config }));
   const physics = engine.inject("physics2d");
-  const wasm = handle.bridge.engine();
-  const memory = handle.bridge.getLinearMemory();
-  if (!isPhysics2d(wasm) || !(memory instanceof WebAssembly.Memory)) throw new Error("no 2D");
   /** The 7 query words of each move Rust ran. */
   const ran: number[][] = [];
   const move = wasm.physics_move_character.bind(wasm);
@@ -161,10 +153,8 @@ async function open(config: physics2d.Physics2DConfig = {}) {
     };
     return { ...parts, drive, at, walk };
   };
-  const close = async () => {
-    opened.splice(opened.indexOf(handle), 1);
-    await handle.dispose();
-  };
+  /** Disposes this world before the end of the test. */
+  const close = () => handle.dispose();
   return {
     ...{ engine, physics, memory, ran, down, define, spawnDef, spawn, advance, close },
     ...{ solid, box, floor, ramp, heroSetup, spawnHero },
