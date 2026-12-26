@@ -493,9 +493,11 @@ Pour un shape cast, `witnessA` est sur le collider touché, en espace monde : c'
 - `groups` : les couches et groupes que la requête voit, sous forme de `PhysicsGroup`, de masque, de nom de `Physics3DConfig.layers` ou de liste. Un collider est vu quand l'une de ses couches, ou son groupe, y figure. `[]` désigne toutes les couches, `0` aucune.
 - `ignore` : une entité dont le corps est sauté. Une entité détruite, ou sans corps, ne saute rien.
 
-Avec `groups` et `mask`, c'est `groups` qui est utilisé ; `layer` s'applique toujours. Un nom inconnu lève `PHYSICS3D:UNKNOWN_LAYER`. Un composable lit `groups` une seule fois, à son appel, et `ignore` à chaque pas.
+Un collider sans `group` ni `layer` est dans tous les groupes : une requête qui nomme un groupe le voit.
 
-`projectPoint` prend aussi `groups`, à la place de `mask`, mais pas `ignore`.
+Aucune requête ne prend `layer` ni `mask` : les deux sont des erreurs de type. Avec `groups` et `mask`, c'est `groups` qui est utilisé, car un `mask` n'est jamais lu. Un nom inconnu lève `PHYSICS3D:UNKNOWN_LAYER`. Un composable lit `groups` une seule fois, à son appel, et `ignore` à chaque pas.
+
+`projectPoint` prend aussi `groups`, mais pas `ignore`.
 
 ```ts check
 import { usePhysics3D, useRaycast } from '@gwenjs/physics3d'

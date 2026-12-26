@@ -226,25 +226,6 @@ describe("3D collision groups in queries", () => {
     );
   });
 
-  it("3d groups over mask", async () => {
-    const world = await openWorld();
-    const all = ["enemy", "ground", "wall"];
-    const cases: [Projection, string[]][] = [
-      [{ groups: Groups.enemy, mask: WALL }, ["enemy"]],
-      [{ groups: [Groups.ground], mask: WALL }, ["ground"]],
-      [{ groups: Groups.enemy, layer: NOWHERE }, []],
-      // The link bit of `enemy`, which is linked to nothing.
-      [{ groups: Groups.enemy, layer: Groups.enemy.filter }, ["enemy"]],
-      [{ groups: [] }, all],
-      [{ groups: [], mask: WALL }, all],
-      [{}, all],
-      [{ mask: WALL }, ["wall"]],
-      [{ groups: undefined, mask: WALL }, ["wall"]],
-    ];
-    const found = cases.map(([opts]) => answer(world, () => project(world, opts)));
-    expect(found).toEqual(cases.map(([, seen]) => seen));
-  });
-
   it("3d query second table", async () => {
     // A collider sets the table of the first world.
     const world = await openWorld();

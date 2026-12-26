@@ -30,7 +30,7 @@ export interface UseShapeCastHandle extends ShapeCastHandle {
  * Must be called inside an active engine context (inside `defineSystem()`,
  * `engine.run()`, or a plugin lifecycle hook).
  *
- * @param opts - Cast shape, direction, max distance, layer masks, and optional
+ * @param opts - Cast shape, direction, max distance, groups, and optional
  *   per-frame origin/rotation callbacks. `groups` is read here, once; `ignore` at each step.
  * @returns A {@link UseShapeCastHandle} with the hit properties and a
  *   `dispose()` method.

@@ -771,9 +771,9 @@ export interface Physics3DAPI {
    * @param origin    - Ray origin in world space.
    * @param direction - Ray direction. Takes any length but zero, only its direction counts.
    * @param maxDist   - Maximum travel distance in metres.
-   * @param opts      - Optional layer filter and solid-hit flag. `groups` (a group, a mask, a
-   *   layer name or a list) takes the place of `mask`; `ignore` is an entity whose body is
-   *   skipped.
+   * @param opts      - Optional group filter and solid-hit flag. `groups` (a group, a mask, a
+   *   layer name or a list) is what the ray sees, colliders with no `group` and no `layer`
+   *   included; `ignore` is an entity whose body is skipped.
    * @returns The nearest {@link RayHit}, or `null` when nothing was struck.
    * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` for an unknown `groups` name.
    */
@@ -782,8 +782,6 @@ export interface Physics3DAPI {
     direction: Vec3,
     maxDist: number,
     opts?: {
-      layer?: number;
-      mask?: number;
       solid?: boolean;
       groups?: GroupSelector | undefined;
       ignore?: EntityId | undefined;
@@ -800,8 +798,9 @@ export interface Physics3DAPI {
    * @param dir     - Sweep direction. Takes any length but zero, only its direction counts.
    * @param shape   - Convex shape to cast.
    * @param maxDist - Maximum sweep distance in metres.
-   * @param opts    - Optional layer filter. `groups` (a group, a mask, a layer name or a list)
-   *   takes the place of `mask`; `ignore` is an entity whose body is skipped.
+   * @param opts    - Optional group filter. `groups` (a group, a mask, a layer name or a list)
+   *   is what the sweep sees, colliders with no `group` and no `layer` included; `ignore` is an
+   *   entity whose body is skipped.
    * @returns The first {@link ShapeHit}, or `null` when nothing was struck.
    * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` for an unknown `groups` name.
    */
@@ -812,8 +811,6 @@ export interface Physics3DAPI {
     shape: Physics3DColliderShape,
     maxDist: number,
     opts?: {
-      layer?: number;
-      mask?: number;
       groups?: GroupSelector | undefined;
       ignore?: EntityId | undefined;
     },
@@ -827,8 +824,9 @@ export interface Physics3DAPI {
    * @param pos   - Query position in world space.
    * @param rot   - Query rotation.
    * @param shape - Shape to test for overlap.
-   * @param opts  - Optional layer filter and result cap. `groups` (a group, a mask, a layer name
-   *   or a list) takes the place of `mask`; `ignore` is an entity whose body is skipped.
+   * @param opts  - Optional group filter and result cap. `groups` (a group, a mask, a layer name
+   *   or a list) is what the query sees, colliders with no `group` and no `layer` included;
+   *   `ignore` is an entity whose body is skipped.
    * @returns Array of overlapping entity IDs.
    * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` for an unknown `groups` name.
    */
@@ -837,8 +835,6 @@ export interface Physics3DAPI {
     rot: Quat,
     shape: Physics3DColliderShape,
     opts?: {
-      layer?: number;
-      mask?: number;
       maxResults?: number;
       groups?: GroupSelector | undefined;
       ignore?: EntityId | undefined;
@@ -851,16 +847,14 @@ export interface Physics3DAPI {
    * Not available in local-simulation mode (returns `null`).
    *
    * @param point - World-space point to project.
-   * @param opts  - Optional layer filter and solid-hit flag. `groups` (a group, a mask, a layer
-   *   name or a list) takes the place of `mask`.
+   * @param opts  - Optional group filter and solid-hit flag. `groups` (a group, a mask, a layer
+   *   name or a list) is what the query sees, colliders with no `group` and no `layer` included.
    * @returns A {@link PointProjection} with the projected position, or `null`.
    * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` for an unknown `groups` name.
    */
   projectPoint(
     point: Vec3,
     opts?: {
-      layer?: number;
-      mask?: number;
       solid?: boolean;
       groups?: GroupSelector | undefined;
     },

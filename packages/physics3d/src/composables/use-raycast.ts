@@ -30,7 +30,7 @@ export interface UseRaycastHandle extends RaycastHandle {
  * Must be called inside an active engine context (inside `defineSystem()`,
  * `engine.run()`, or a plugin lifecycle hook).
  *
- * @param opts - Ray direction, max distance, layer masks, solid flag, and
+ * @param opts - Ray direction, max distance, groups, solid flag, and
  *   optional per-frame origin callback. `groups` is read here, once; `ignore` at each step.
  * @returns A {@link UseRaycastHandle} with the hit properties and a
  *   `dispose()` method.

@@ -304,7 +304,7 @@ function makeAdapter(
        * @param x      - World-space centre X in world units.
        * @param y      - World-space centre Y in world units.
        * @param radius - Radius in world units.
-       * @param opts   - Optional layer and group filter.
+       * @param opts   - Optional group filter.
        */
       queryRadius: (x, y, radius, opts) => queryRadius(st, live, maskOf, x, y, radius, opts),
 
@@ -314,7 +314,7 @@ function makeAdapter(
        * @param y  - World-space centre Y in world units.
        * @param hw - Half-width in world units.
        * @param hh - Half-height in world units.
-       * @param opts - Optional layer and group filter.
+       * @param opts - Optional group filter.
        */
       queryRect: (x, y, hw, hh, opts) => queryRect(st, live, maskOf, x, y, hw, hh, opts),
 
@@ -322,7 +322,7 @@ function makeAdapter(
        * Return all entities whose colliders contain the given point.
        * @param x    - World-space X in world units.
        * @param y    - World-space Y in world units.
-       * @param opts - Optional layer and group filter.
+       * @param opts - Optional group filter.
        */
       pointQuery: (x, y, opts) => pointQuery(st, live, maskOf, x, y, opts),
       findPath: (from, to, opts) =>

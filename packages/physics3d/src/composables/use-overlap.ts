@@ -30,7 +30,7 @@ export interface UseOverlapHandle extends OverlapHandle {
  * Must be called inside an active engine context (inside `defineSystem()`,
  * `engine.run()`, or a plugin lifecycle hook).
  *
- * @param opts - Query shape, layer masks, max results, and per-frame origin
+ * @param opts - Query shape, groups, max results, and per-frame origin
  *   callback (required). An optional rotation callback may also be supplied.
  *   `groups` is read here, once; `ignore` at each step.
  * @returns A {@link UseOverlapHandle} with the entity list and a

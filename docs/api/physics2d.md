@@ -684,17 +684,17 @@ export function launch(entityId: EntityId): void {
 
 ### Spatial queries
 
-`queryRadius`, `queryRect`, and `pointQuery` return all entities overlapping the given shape. All three accept an optional `QueryFilter` to restrict results by collision layer.
+`queryRadius`, `queryRect`, and `pointQuery` return all entities overlapping the given shape. All three accept an optional `QueryFilter` to restrict results by collision group.
 
-`queryRadius`, `queryRect` and `pointQuery` take `groups` too: a `PhysicsGroup` of `defineCollisions`, a mask, a layer name or a list. It is used instead of `mask`, `layer` still applies, and `[]` is none. In dev, a group of a second table throws `PHYSICS:SECOND_COLLISION_TABLE`.
+`queryRadius`, `queryRect` and `pointQuery` take `groups`: a `PhysicsGroup` of `defineCollisions`, a mask, a layer name or a list. `[]` is none. A collider with no `group` and no `layer` is in every group: a query that names a group sees it. No query takes `layer` or `mask`: each is a type error. In dev, a group of a second table throws `PHYSICS:SECOND_COLLISION_TABLE`.
 
 ```ts check
 import { usePhysics2D } from "@gwenjs/physics2d";
 
 export function look(x: number, y: number): void {
   const physics = usePhysics2D();
-  const nearby = physics.queryRadius(x, y, 250, { mask: ["enemy"] });
-  const inZone = physics.queryRect(x, y, 100, 50, { mask: ["player", "item"] });
+  const nearby = physics.queryRadius(x, y, 250, { groups: ["enemy"] });
+  const inZone = physics.queryRect(x, y, 100, 50, { groups: ["player", "item"] });
   const underCursor = physics.pointQuery(x, y);
   void nearby;
   void inZone;
@@ -1091,7 +1091,7 @@ The options of `addBoxCollider` and `addBallCollider`: `restitution?`, `friction
 
 ### QueryFilter
 
-Optional layer filter accepted by `queryRadius`, `queryRect`, and `pointQuery`.
+Optional filter accepted by `queryRadius`, `queryRect`, and `pointQuery`. Its one field is `groups`.
 
 ```ts check
 import type { Physics2DAPI } from "@gwenjs/physics2d";
@@ -1099,4 +1099,4 @@ import type { Physics2DAPI } from "@gwenjs/physics2d";
 export type QueryFilter = NonNullable<Parameters<Physics2DAPI["queryRadius"]>[3]>;
 ```
 
-When omitted, both fields default to `0xFFFFFFFF` (all layers).
+When `groups` is omitted, the query sees every layer.

@@ -19,7 +19,6 @@ import {
   writeShapeHit,
 } from "./spatial-calls";
 
-const ALL_BITS = 0xffffffff;
 const DEFAULT_MAX_DIST = 100;
 const IDENTITY: Quat = { x: 0, y: 0, z: 0, w: 1 };
 
@@ -81,8 +80,7 @@ export function evaluateQuerySlots(ctx: PluginContext): void {
         opts.origin?.() ?? ctx.ZERO_VEC3,
         opts.direction,
         opts.maxDist ?? DEFAULT_MAX_DIST,
-        opts.layer ?? ALL_BITS,
-        groups ?? opts.mask ?? ALL_BITS,
+        groups,
         opts.solid ?? true,
         opts.ignore,
       );
@@ -102,8 +100,7 @@ export function evaluateQuerySlots(ctx: PluginContext): void {
         opts.direction,
         shape,
         opts.maxDist ?? DEFAULT_MAX_DIST,
-        opts.layer ?? ALL_BITS,
-        groups ?? opts.mask ?? ALL_BITS,
+        groups,
         opts.ignore,
       );
       if (writeShapeHit(ctx, raw, result)) result.hit = true;
@@ -120,8 +117,7 @@ export function evaluateQuerySlots(ctx: PluginContext): void {
         opts.origin(),
         opts.rotation?.() ?? IDENTITY,
         shape,
-        opts.layer ?? ALL_BITS,
-        groups ?? opts.mask ?? ALL_BITS,
+        groups,
         Math.min(
           opts.maxResults ?? ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
           ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,

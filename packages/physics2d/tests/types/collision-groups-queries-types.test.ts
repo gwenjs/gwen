@@ -23,7 +23,7 @@ const swept: ((filter: string) => string)[] = [
   (filter) => `useOverlap({ shape, origin: () => at, ${filter} });`,
 ];
 
-/** The point queries of the service, which take `layer` and `mask` too. */
+/** The point queries of the service. */
 const points: ((filter: string) => string)[] = [
   (filter) => `physics.queryRadius(0, 0, 1, { ${filter} });`,
   (filter) => `physics.queryRect(0, 0, 1, 1, { ${filter} });`,
@@ -48,10 +48,6 @@ const snippets = {
     ...[...swept, ...points].flatMap((call): [string, number][] => [
       [call("groups: Groups.enmy"), 2551],
       [call("groups: true"), 2322],
-    ]),
-    ...points.flatMap((call): [string, number][] => [
-      [call("layer: Groups.enemy"), 2322],
-      [call("mask: Groups.enemy"), 2322],
     ]),
   ],
 } satisfies Record<string, [source: string, code?: number][]>;

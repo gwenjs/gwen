@@ -283,19 +283,9 @@ export interface RaycastOpts {
    */
   maxDist?: number;
   /**
-   * Collision layer membership bitmask.
-   * @default 0xFFFFFFFF
-   */
-  layer?: number;
-  /**
-   * Collision filter bitmask (which layers to hit).
-   * @default 0xFFFFFFFF
-   */
-  mask?: number;
-  /**
    * The layers the query sees: a group, a mask, a layer name or a list. A collider is seen when
-   * one of its own layers, or its group, is in it; `[]` is every layer. Used instead of `mask`
-   * when both are given.
+   * one of its own layers, or its group, is in it; `[]` is every layer. A collider with no
+   * `group` and no `layer` is in every group: a query that names a group sees it.
    * A composable reads it once, at its call.
    * @default every layer
    */
@@ -370,19 +360,9 @@ export interface ShapeCastOpts {
    */
   maxDist?: number;
   /**
-   * Collision layer membership bitmask.
-   * @default 0xFFFFFFFF
-   */
-  layer?: number;
-  /**
-   * Collision filter bitmask.
-   * @default 0xFFFFFFFF
-   */
-  mask?: number;
-  /**
    * The layers the query sees: a group, a mask, a layer name or a list. A collider is seen when
-   * one of its own layers, or its group, is in it; `[]` is every layer. Used instead of `mask`
-   * when both are given.
+   * one of its own layers, or its group, is in it; `[]` is every layer. A collider with no
+   * `group` and no `layer` is in every group: a query that names a group sees it.
    * A composable reads it once, at its call.
    * @default every layer
    */
@@ -458,19 +438,9 @@ export interface OverlapOpts {
   /** Shape to test for overlap against all colliders. */
   shape: Physics3DColliderShape;
   /**
-   * Collision layer membership bitmask.
-   * @default 0xFFFFFFFF
-   */
-  layer?: number;
-  /**
-   * Collision filter bitmask.
-   * @default 0xFFFFFFFF
-   */
-  mask?: number;
-  /**
    * The layers the query sees: a group, a mask, a layer name or a list. A collider is seen when
-   * one of its own layers, or its group, is in it; `[]` is every layer. Used instead of `mask`
-   * when both are given.
+   * one of its own layers, or its group, is in it; `[]` is every layer. A collider with no
+   * `group` and no `layer` is in every group: a query that names a group sees it.
    * A composable reads it once, at its call.
    * @default every layer
    */

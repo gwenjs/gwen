@@ -39,8 +39,6 @@ const accepted = [
 const calls: [call: string, codes: number[]][] = queries.flatMap((call) => [
   ...accepted.map((filter): [string, number[]] => [call(filter), []]),
   [call("groups: Groups.enmy"), [2551]],
-  [call("layer: Groups.enemy"), [2322]],
-  [call("mask: Groups.enemy"), [2322]],
 ]);
 
 /** Compiles the head, then one line per call: what is reported, and what must be. */

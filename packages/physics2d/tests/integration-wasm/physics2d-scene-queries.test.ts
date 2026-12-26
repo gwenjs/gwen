@@ -31,25 +31,16 @@ function ball(
   x: number,
   y: number,
   radius: number,
-  opts?: { layer?: string; mask?: string[] },
 ): EntityId {
   const id = handle.engine.createEntity();
   physics.addRigidBody(id, "fixed", x, y);
-  physics.addBallCollider(id, radius, opts);
+  physics.addBallCollider(id, radius);
   return id;
 }
 
-async function openPhysics(
-  handle: RealEngineHandle,
-  layers?: Record<string, number>,
-): Promise<Physics2DAPI> {
+async function openPhysics(handle: RealEngineHandle): Promise<Physics2DAPI> {
   await handle.engine.use(
-    Physics2DPlugin({
-      pixelsPerMeter: 1,
-      gravity: { x: 0, y: 0 },
-      maxEntities: 32,
-      ...(layers === undefined ? {} : { layers }),
-    }),
+    Physics2DPlugin({ pixelsPerMeter: 1, gravity: { x: 0, y: 0 }, maxEntities: 32 }),
   );
   return handle.engine.inject("physics2d");
 }
@@ -58,11 +49,10 @@ async function openPhysics(
 async function withScene<Ids, Result>(
   build: (handle: RealEngineHandle, physics: Physics2DAPI) => Ids,
   run: (physics: Physics2DAPI, ids: Ids) => Result,
-  layers?: Record<string, number>,
 ): Promise<Result> {
   const handle = await createRealEngine({ variant: "physics2d", maxEntities: 32, physicsHz: 60 });
   try {
-    const physics = await openPhysics(handle, layers);
+    const physics = await openPhysics(handle);
     const ids = build(handle, physics);
     await handle.advance(1, DT);
     return run(physics, ids);
@@ -78,19 +68,6 @@ function buildScene(handle: RealEngineHandle, physics: Physics2DAPI): Scene {
     up: ball(handle, physics, 0, 1.5, 0.25),
     side: ball(handle, physics, 1.5, 0, 0.25),
     far: ball(handle, physics, 5, 5, 0.5),
-  };
-}
-
-const layers = { solid: 0, ghost: 1 };
-
-/** Two overlapping balls: `solid` takes the default mask, `ghost` accepts only `solid`. */
-function buildLayers(
-  handle: RealEngineHandle,
-  physics: Physics2DAPI,
-): Record<"solidBody" | "ghostBody", EntityId> {
-  return {
-    solidBody: ball(handle, physics, 0, 0, 0.5, { layer: "solid" }),
-    ghostBody: ball(handle, physics, 1, 0, 0.5, { layer: "ghost", mask: ["solid"] }),
   };
 }
 
@@ -199,34 +176,6 @@ describe("physics2d scene queries on the real wasm", () => {
     expect(result.caught.code).toBe(Physics2DErrorCodes.INVALID_QUERY);
     expect(result.caught.message).toContain("radius");
     expect(result.caught.message).toContain("-1");
-  });
-
-  it("a mask selects colliders by their layer: mask solid finds only the solid body", async () => {
-    const result = await withScene(
-      buildLayers,
-      (physics, s) => ({
-        circle: physics.queryRadius(0, 0, 3, { mask: "solid" }),
-        rect: physics.queryRect(0, 0, 3, 3, { mask: "solid" }),
-        expected: [s.solidBody],
-      }),
-      layers,
-    );
-    expect(sorted(result.circle)).toEqual(sorted(result.expected));
-    expect(sorted(result.rect)).toEqual(sorted(result.expected));
-  });
-
-  it("a layer selects colliders by their mask: layer ghost finds the body that accepts ghost", async () => {
-    const result = await withScene(
-      buildLayers,
-      (physics, s) => ({
-        circle: physics.queryRadius(0, 0, 3, { layer: "ghost" }),
-        rect: physics.queryRect(0, 0, 3, 3, { layer: "ghost" }),
-        expected: [s.solidBody],
-      }),
-      layers,
-    );
-    expect(sorted(result.circle)).toEqual(sorted(result.expected));
-    expect(sorted(result.rect)).toEqual(sorted(result.expected));
   });
 
   it("two engines keep their own bodies on the same slot: a query in one never returns the body of the other, before or after the other is disposed", async () => {
