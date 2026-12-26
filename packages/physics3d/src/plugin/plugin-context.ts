@@ -140,7 +140,6 @@ export interface PluginContext {
   // ── Character Controller ───────────────────────────────────────────────────
   ccRegistrations: Map<number, { slotIndex: number; entityIndex: number }>;
   ccState: MemoryView<"f32"> | null;
-  ccDescriptorBuffer: { view: Float32Array | null };
   _emittedCCLocalWarning: boolean;
 
   // ── Raycast slots ──────────────────────────────────────────────────────────
@@ -260,7 +259,6 @@ export function createPluginContext(
 
     ccRegistrations: new Map(),
     ccState: null,
-    ccDescriptorBuffer: { view: null },
     _emittedCCLocalWarning: false,
 
     nextRaycastSlotId: 0,

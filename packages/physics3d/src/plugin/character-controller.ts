@@ -95,11 +95,12 @@ export function createCharacterControllerMethods(
         );
         ctx.ccRegistrations.set(entityIndex, { slotIndex, entityIndex });
 
-        const descBuf = ctx.ccDescriptorBuffer;
-
-        let lastTranslation: Vec3 = { x: 0, y: 0, z: 0 };
+        // Numbers of the last move, as doubles: translation x, y, z, then ground normal x, y, z.
+        // `move` writes them here and builds no object: a getter does, at its first read.
+        const last = new Float64Array(6);
+        let _translation: Vec3 | undefined;
         let _grounded = false;
-        let _groundNormal: Vec3 | null = null;
+        let _groundNormal: Vec3 | undefined;
         let _groundEntity: EntityId | null = null;
 
         const handle: CharacterControllerHandle = {
@@ -107,33 +108,27 @@ export function createCharacterControllerMethods(
             return _grounded;
           },
           get groundNormal() {
+            if (!_grounded) return null;
+            _groundNormal ??= {
+              x: uncheckedAt(last, 3),
+              y: uncheckedAt(last, 4),
+              z: uncheckedAt(last, 5),
+            };
             return _groundNormal;
           },
           get groundEntity() {
             return _groundEntity;
           },
           get lastTranslation() {
-            return lastTranslation;
+            _translation ??= {
+              x: uncheckedAt(last, 0),
+              y: uncheckedAt(last, 1),
+              z: uncheckedAt(last, 2),
+            };
+            return _translation;
           },
           move: (desiredVelocity: Vec3, dt: number) => {
             requireLiveController(ctx, entityId);
-            let myDescSlot = -1;
-            let _ccSlotIdx = 0;
-            for (const _ccEntry of ctx.ccRegistrations.values()) {
-              if (_ccEntry.entityIndex === entityIndex) {
-                myDescSlot = _ccSlotIdx;
-                break;
-              }
-              _ccSlotIdx++;
-            }
-            if (descBuf.view && myDescSlot >= 0) {
-              const di = myDescSlot * 4;
-              const tmp = new DataView(descBuf.view.buffer, descBuf.view.byteOffset + di * 4, 4);
-              tmp.setUint32(0, entityIndex, true);
-              descBuf.view[di + 1] = desiredVelocity.x;
-              descBuf.view[di + 2] = desiredVelocity.y;
-              descBuf.view[di + 3] = desiredVelocity.z;
-            }
             // Per-frame call: `try` here, no closure. A controller that was removed is
             // skipped, as before; a registered one that Rust rejects throws.
             if (ctx.ccRegistrations.get(entityIndex)?.slotIndex === slotIndex) {
@@ -153,13 +148,9 @@ export function createCharacterControllerMethods(
             if (view !== null) {
               const base = slotIndex * ctx.CC_STATE_STRIDE;
               _grounded = view[base] !== 0;
-              _groundNormal = _grounded
-                ? {
-                    x: uncheckedAt(view, base + 1),
-                    y: uncheckedAt(view, base + 2),
-                    z: uncheckedAt(view, base + 3),
-                  }
-                : null;
+              last[3] = uncheckedAt(view, base + 1);
+              last[4] = uncheckedAt(view, base + 2);
+              last[5] = uncheckedAt(view, base + 3);
               const groundBits = uncheckedAt(view, base + 4);
               ctx._castF32[0] = groundBits;
               const groundIdx = uncheckedAt(ctx._castU32, 0);
@@ -170,15 +161,14 @@ export function createCharacterControllerMethods(
               _groundEntity = groundId ?? null;
             } else {
               _grounded = false;
-              _groundNormal = null;
               _groundEntity = null;
             }
+            _groundNormal = undefined;
 
-            lastTranslation = {
-              x: desiredVelocity.x * dt,
-              y: desiredVelocity.y * dt,
-              z: desiredVelocity.z * dt,
-            };
+            last[0] = desiredVelocity.x * dt;
+            last[1] = desiredVelocity.y * dt;
+            last[2] = desiredVelocity.z * dt;
+            _translation = undefined;
           },
         };
         return handle;
