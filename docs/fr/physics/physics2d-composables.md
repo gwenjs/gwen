@@ -389,6 +389,80 @@ export function enemyAhead(physics: Physics2DAPI, x: number, y: number): boolean
 }
 ```
 
+## Joints {#joints}
+
+Un joint lie les corps de deux entités. `useJoint(options)` en crée un, et `type` choisit sa sorte. Chaque sorte prend `bodyA`, `bodyB`, `anchorA` et `anchorB`.
+
+| Type | À quoi il sert | Ses options |
+|---|---|---|
+| `fixed` | Une soudure : les deux corps bougent comme un seul | aucune |
+| `revolute` | Une charnière : une porte, une roue, un pendule | `limits` |
+| `prismatic` | Une glissière : un ascenseur, un piston | `axis`, `limits` |
+| `distance` | Une corde : les ancres ne s'éloignent jamais de plus que sa longueur | `maxLength` |
+| `spring` | Un ressort : il tire vers sa longueur au repos | `restLength`, `stiffness`, `damping` |
+
+Une porte sur une charnière, vue de dessus. `spawnDoor` crée le poteau et la porte. Dans une app GWEN, `#gwen/actor` est `@gwenjs/core/actor`.
+
+```ts check
+// A door seen from above: a post, and a board on a hinge. Nothing falls in this view:
+// `physics2d({ gravity: { x: 0, y: 0 } })` in `gwen.config.ts`.
+import { defineActor, definePrefab, useActor, useEntityId } from "#gwen/actor";
+import {
+  defineCollisions,
+  useBoxCollider,
+  useDynamicBody,
+  useJoint,
+  useStaticBody,
+} from "@gwenjs/physics2d";
+import type { EntityId } from "@gwenjs/schema";
+
+// The post and the door overlap at the hinge. No link between their groups: no contact.
+const Groups = defineCollisions({ hero: ["post", "door"], post: [], door: [] });
+
+export const PostActor = defineActor(definePrefab([]), () => {
+  useStaticBody();
+  useBoxCollider({ w: 10, h: 10, group: Groups.post });
+});
+
+export const DoorActor = defineActor(definePrefab([]), (props: { post: EntityId }) => {
+  useDynamicBody();
+  useBoxCollider({ w: 100, h: 10, group: Groups.door });
+  const hinge = useJoint({
+    type: "revolute",
+    bodyA: props.post,
+    bodyB: useEntityId(),
+    anchorB: { x: -50 }, // The left end of the door, on the centre of the post.
+    limits: [0, Math.PI / 2], // Shut at 0, open at a quarter turn, in radians.
+  });
+  return {
+    // A motor: 2 radians per second, with a `maxForce` of 100000.
+    open: () => hinge.setMotorVelocity(2, 100_000),
+    close: () => hinge.setMotorVelocity(-2, 100_000),
+  };
+});
+
+/** Call it from `onEnter`. Returns the door. */
+export function spawnDoor(x: number, y: number): EntityId {
+  const post = useActor(PostActor).spawn({ at: [x, y] });
+  return useActor(DoorActor).spawn({ post }, { at: [x + 50, y] });
+}
+```
+
+`useActor(DoorActor).get()?.open()` lance le moteur. La porte tourne jusqu'à sa limite et y reste.
+
+Les règles :
+
+- Les corps joints se touchent encore : séparez-les avec un `group`.
+- Dans la factory d'un acteur, le joint est créé à la fin de la factory, part avec cet acteur, et une réutilisation du pool le recrée. Ailleurs, il est créé une seule fois.
+- Il disparaît quand un de ses corps est détruit, relâché ou désactivé. Un appel ne fait alors rien ; un handle créé dans une factory garde le dernier moteur et `setEnabled` pour la vie suivante.
+- `maxForce` est un vrai maximum, en unités du monde : le nombre qu'il faut dépend de `pixelsPerMeter`.
+- Un moteur agit sur `revolute` et `prismatic` seulement.
+- Sur une charnière dont la charge est loin de l'ancre, une vitesse de 0 ne fait que freiner : la charge descend lentement, plus avec un bras long, moins avec un `qualityPreset` élevé.
+- Pour la tenir, utilisez `setMotorPosition(target, 10_000, 2_000)` (un bras de 2 m plie d'environ 0,06 rad ; une raideur de 100 ne le tient pas) ou `limits`, qui tiennent exactement.
+- Les ancres, l'axe et les longueurs sont en unités du monde, locaux à leur corps. Les limites d'une charnière sont en radians.
+- En dev, un remplacement à chaud d'un acteur de corps qui n'a pas déclaré le joint le retire, jusqu'à la prochaine vie de l'acteur qui le déclare.
+- Un acteur de pool relâché sans composant de prefab ne dort pas : une réutilisation de l'acteur qui déclare le joint le joint de nouveau.
+
 ## Lancers de rayons {#raycasts}
 
 Un rayon (`castRay`, `useRaycast`), une forme en mouvement (`castShape`, `useShapeCast`) et une zone (`useOverlap`) demandent ce qu'il y a autour. `castRay` et `castShape` répondent tout de suite, les composables `use*` redemandent après chaque pas de physique. Options et réponses : [API Physics 2D](/fr/api/physics2d#cast-ray). `wall` et `enemy` sont des noms de l'option `layers` du module.
@@ -658,6 +732,7 @@ onUpdate(() => {
 | `useSphereCollider(opts)` | `SphereColliderHandle` | Ajoute un cercle au corps de l'acteur. |
 | `usePolygonCollider(opts)` | `PolygonColliderHandle` | Ajoute un polygone convexe au corps de l'acteur. |
 | `usePolylineCollider(opts)` | `PolylineColliderHandle` | Ajoute une polyligne au corps de l'acteur. |
+| `useJoint(opts)` | `UseJointHandle` | Joint deux corps. Voir [Joints](#joints). |
 | `castRay(physics, opts, out?)` | `RaycastResult` | Lance un rayon tout de suite. |
 | `castShape(physics, opts, out?)` | `RaycastResult` | Déplace une forme tout de suite. |
 | `useRaycast(opts)` | `UseRaycastHandle` | Lance un rayon après chaque pas de physique. |

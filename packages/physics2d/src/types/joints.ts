@@ -62,6 +62,7 @@ export interface UseJointHandle {
   readonly id: JointHandle2D;
   /**
    * Speed motor of a revolute (rad/s) or a prismatic (units/s); other kinds do not move.
+   * A speed of 0 under load only brakes: hold the load with `setMotorPosition` or `limits`.
    * @throws {GwenError} `PHYSICS2D:INVALID_QUERY` for a refused number. The motor stays.
    */
   setMotorVelocity(velocity: number, maxForce: number): void;

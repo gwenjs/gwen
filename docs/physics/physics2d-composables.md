@@ -391,6 +391,80 @@ export function enemyAhead(physics: Physics2DAPI, x: number, y: number): boolean
 }
 ```
 
+## Joints {#joints}
+
+A joint ties the bodies of two entities. `useJoint(options)` makes one, and `type` picks its kind. Every kind takes `bodyA`, `bodyB`, `anchorA` and `anchorB`.
+
+| Type | Use it for | Its own options |
+|---|---|---|
+| `fixed` | A weld: the two bodies move as one | none |
+| `revolute` | A hinge: a door, a wheel, a pendulum | `limits` |
+| `prismatic` | A slider: a lift, a piston | `axis`, `limits` |
+| `distance` | A rope: the anchors are never further apart than its length | `maxLength` |
+| `spring` | A spring: it pulls toward its rest length | `restLength`, `stiffness`, `damping` |
+
+A door on a hinge, seen from above. `spawnDoor` makes the post and the door. In a GWEN app, `#gwen/actor` is `@gwenjs/core/actor`.
+
+```ts check
+// A door seen from above: a post, and a board on a hinge. Nothing falls in this view:
+// `physics2d({ gravity: { x: 0, y: 0 } })` in `gwen.config.ts`.
+import { defineActor, definePrefab, useActor, useEntityId } from "#gwen/actor";
+import {
+  defineCollisions,
+  useBoxCollider,
+  useDynamicBody,
+  useJoint,
+  useStaticBody,
+} from "@gwenjs/physics2d";
+import type { EntityId } from "@gwenjs/schema";
+
+// The post and the door overlap at the hinge. No link between their groups: no contact.
+const Groups = defineCollisions({ hero: ["post", "door"], post: [], door: [] });
+
+export const PostActor = defineActor(definePrefab([]), () => {
+  useStaticBody();
+  useBoxCollider({ w: 10, h: 10, group: Groups.post });
+});
+
+export const DoorActor = defineActor(definePrefab([]), (props: { post: EntityId }) => {
+  useDynamicBody();
+  useBoxCollider({ w: 100, h: 10, group: Groups.door });
+  const hinge = useJoint({
+    type: "revolute",
+    bodyA: props.post,
+    bodyB: useEntityId(),
+    anchorB: { x: -50 }, // The left end of the door, on the centre of the post.
+    limits: [0, Math.PI / 2], // Shut at 0, open at a quarter turn, in radians.
+  });
+  return {
+    // A motor: 2 radians per second, with a `maxForce` of 100000.
+    open: () => hinge.setMotorVelocity(2, 100_000),
+    close: () => hinge.setMotorVelocity(-2, 100_000),
+  };
+});
+
+/** Call it from `onEnter`. Returns the door. */
+export function spawnDoor(x: number, y: number): EntityId {
+  const post = useActor(PostActor).spawn({ at: [x, y] });
+  return useActor(DoorActor).spawn({ post }, { at: [x + 50, y] });
+}
+```
+
+`useActor(DoorActor).get()?.open()` starts the motor. The door turns until its limit and stays there.
+
+The rules:
+
+- The joined bodies still touch each other: use a `group` to separate them.
+- In an actor factory the joint is made when the factory ends, goes with that actor, and a pool reuse makes it again. Elsewhere it is made once.
+- It goes when one of its bodies is destroyed, released or disabled. A call then does nothing; a handle made in a factory keeps the last motor and `setEnabled` for the next life.
+- `maxForce` is a real maximum, in world units: the number you need depends on `pixelsPerMeter`.
+- A motor acts on `revolute` and `prismatic` only.
+- On a hinge with a load away from the anchor, a speed of 0 only brakes: the load drifts down slowly, more with a longer arm, less with a higher `qualityPreset`.
+- To hold it, use `setMotorPosition(target, 10_000, 2_000)` (an arm of 2 m sags about 0.06 rad; a stiffness of 100 does not hold it) or `limits`, which hold exactly.
+- Anchors, axis and lengths are in world units, local to their body. The limits of a hinge are in radians.
+- In dev, a hot swap of a body actor that did not declare the joint removes it, until the next life of the declaring actor.
+- A released pooled actor with no prefab component is not dormant: a reuse of the declaring actor joins it again.
+
 ## Raycasts {#raycasts}
 
 A ray (`castRay`, `useRaycast`), a moving shape (`castShape`, `useShapeCast`) and an area (`useOverlap`) ask what is around. `castRay` and `castShape` answer at once, the `use*` composables ask again after each physics step. Options and answers: [Physics 2D API](/api/physics2d#cast-ray). `wall` and `enemy` are names of the `layers` option of the module.
@@ -660,6 +734,7 @@ onUpdate(() => {
 | `useSphereCollider(opts)` | `SphereColliderHandle` | Adds a circle to the body of the actor. |
 | `usePolygonCollider(opts)` | `PolygonColliderHandle` | Adds a convex polygon to the body of the actor. |
 | `usePolylineCollider(opts)` | `PolylineColliderHandle` | Adds a polyline to the body of the actor. |
+| `useJoint(opts)` | `UseJointHandle` | Joins two bodies. See [Joints](#joints). |
 | `castRay(physics, opts, out?)` | `RaycastResult` | Casts one ray now. |
 | `castShape(physics, opts, out?)` | `RaycastResult` | Moves a shape now. |
 | `useRaycast(opts)` | `UseRaycastHandle` | Casts a ray after each physics step. |

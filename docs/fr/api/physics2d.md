@@ -209,6 +209,12 @@ Le corps est construit au retour de la factory, ou à un premier `moveTo`, `tele
 
 Fait de l'acteur un personnage : son corps cinématique, piloté par `move(velocity, dt)` sur les pentes et les marches. Options : `slopeLimit` (45, degrés), `stepHeight` (0.35 fois `pixelsPerMeter`) et `snapToGround` (0.2 fois `pixelsPerMeter`), en unités du monde. Le handle donne `grounded`, `groundNormal` et `groundEntity`. Guide : [Contrôleur de personnage](/fr/physics/character-controller).
 
+### useJoint(options)
+
+`useJoint(options: UseJointOpts): UseJointHandle`
+
+Joint les corps de deux entités : `type` vaut `fixed`, `revolute` (charnière), `prismatic` (glissière), `distance` (corde) ou `spring`. Le handle donne `id` et a `setMotorVelocity`, `setMotorPosition`, `setEnabled` et `dispose`. Une entité morte, une entité sans corps ou un nombre refusé lève `PHYSICS2D:STALE_ENTITY`, `PHYSICS2D:BODY_NOT_FOUND` ou `PHYSICS2D:INVALID_QUERY`. Guide : [Joints](/fr/physics/physics2d-composables#joints).
+
 ### useStaticBody(options?)
 
 **Signature :**

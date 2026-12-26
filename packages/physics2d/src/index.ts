@@ -42,6 +42,7 @@ export {
   useRaycast,
   useShapeCast,
   useOverlap,
+  useJoint,
 } from "./composables/index";
 export type {
   BoxColliderOptions,
@@ -76,6 +77,14 @@ export type {
   UseShapeCastHandle,
   OverlapOpts,
   UseOverlapHandle,
+  JointHandle2D,
+  UseJointOpts,
+  UseJointHandle,
+  FixedJointOpts,
+  RevoluteJointOpts,
+  PrismaticJointOpts,
+  DistanceJointOpts,
+  SpringJointOpts,
 } from "./types/index";
 
 // ─── Re-export systems & helper utilities ───────────────────────────────────
