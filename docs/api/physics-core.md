@@ -84,12 +84,13 @@ A count of 0 writes nothing. A count past the pool stops at the pool.
 
 A sensor pair calls neither. A tilemap chunk has no entity: a contact with one calls neither. Order: `physics:collision`, then `onContact` and `onAnyContact` of one pair, then those of the next pair, then `onEnter` / `onExit`. A pair that ends calls `onContactEnd` at its turn. A callback that throws isolates the physics plugin, as in `onContact`.
 
-`contact` is **one object, reused for every contact**. Read it during the call, and copy what you keep. In a dev build, a later read throws `PHYSICS:CONTACT_EXPIRED`. A production build has plain fields and no check.
+`contact` is **one object, reused for every contact**. Read it during the call, and copy what you keep. In a dev build, a later read throws `PHYSICS:CONTACT_EXPIRED`. A production build has no check. `otherGroup` alone is looked up at each read: after a `setGroup` in an earlier callback it gives the new group, after a removal `undefined`.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `self` | `number \| undefined` | Collider id of `a` |
 | `otherCollider` | `number \| undefined` | Collider id of `b` |
+| `otherGroup` | `PhysicsGroup \| undefined` | Group `otherCollider` has now, `undefined` with none |
 | `normalX`, `normalY` | `number` | Unit normal, toward `a` |
 | `normalZ` | `number` | 3D only |
 

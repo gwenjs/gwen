@@ -465,11 +465,11 @@ Cause. Dev seulement, niveau warn, une fois par moteur. Un collider boîte, sph�
 
 ### PHYSICS:SECOND_COLLISION_TABLE {#physics-second-collision-table}
 
-Cause. Dev seulement. Un collider a un groupe d'une autre table `defineCollisions` que la première utilisée dans ce monde. Deux tables avec les mêmes noms, le même ordre et les mêmes liens n'en font qu'une. Le message nomme les deux groupes. Une build de production ne vérifie pas. Fix. Gardez une seule table. Après une modification de la table, rechargez la page.
+Cause. Dev seulement. Un collider, une requête (`groups`) ou `setGroup` a reçu un groupe d'une autre table `defineCollisions` que la première utilisée dans ce monde. Deux tables avec les mêmes noms, le même ordre et les mêmes liens n'en font qu'une. Le message nomme les deux groupes. Une build de production ne vérifie pas. Fix. Gardez une seule table. Après une modification de la table, rechargez la page.
 
 ### PHYSICS:CONTACT_EXPIRED {#physics-contact-expired}
 
-Cause. Dev seulement. Un champ du contact de `onAnyContact` a été lu après le retour de son callback. Un seul objet sert à tous les contacts. Une build de production ne vérifie pas. Fix. Copiez dans le callback les champs que vous gardez.
+Cause. Dev seulement. Un champ du contact de `onAnyContact` ou de `onContact` a été lu après le retour de son callback. Un seul objet sert à tous les contacts. Une build de production ne vérifie pas. Fix. Copiez dans le callback les champs que vous gardez.
 <!-- errors-table:end PHYSICS -->
 
 ## @gwenjs/physics2d
@@ -555,7 +555,7 @@ Cause. Une coordonnée, une distance ou une taille de cellule de chemin est refu
 
 ### PHYSICS2D:INVALID_QUERY {#physics2d-invalid-query}
 
-Cause. Une coordonnée ou un rayon de requête est refusé. Fix. Utilisez une valeur finie dans les bornes.
+Cause. Une requête a reçu une valeur refusée. `useJoint` le lève aussi, pour un nombre refusé, deux fois le même corps ou un nombre de moteur refusé, et `useCharacterController` pour un mauvais nombre. Fix. Utilisez une valeur finie dans les bornes. Un joint prend deux corps différents.
 
 ### PHYSICS2D:INVALID_STEP_DELTA {#physics2d-invalid-step-delta}
 

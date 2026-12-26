@@ -331,6 +331,7 @@ export function removeBodyWasm(ctx: PluginContext, entityId: EntityId): boolean 
   );
   clearBodyOwner(ctx, slot);
   ctx.localColliders.delete(slot);
+  ctx.group(entityId);
   return true;
 }
 

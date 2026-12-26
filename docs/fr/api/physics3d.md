@@ -374,7 +374,7 @@ declare function onContact(callback: (other: EntityId, contact: Contact3D) => vo
 
 `callback(other, contact)` s'exécute quand un contact solide de l'acteur commence, une fois par paire de colliders, quel que soit le côté de l'acteur. Appelez-le dans un acteur. Ailleurs il lève `CORE:OUTSIDE_ACTOR_CONTEXT` : un système ou une scène utilise `onAnyContact((a, b, contact) => {})`.
 
-- `contact` est un seul objet réutilisé : `self` et `otherCollider` (ids de collider), puis `normalX`, `normalY` et `normalZ`, la normale unitaire vers l'acteur. Sur un sol, `normalY` est positif. Lisez-le pendant l'appel : en dev, une lecture plus tard lève `PHYSICS:CONTACT_EXPIRED`.
+- `contact` est un seul objet réutilisé : `self` et `otherCollider` (ids de collider), `otherGroup` (le groupe qu'a `otherCollider` maintenant, `undefined` sans groupe), puis `normalX`, `normalY` et `normalZ`, la normale unitaire vers l'acteur. Sur un sol, `normalY` est positif. Lisez-le pendant l'appel : en dev, une lecture plus tard lève `PHYSICS:CONTACT_EXPIRED`.
 - Une fin ne l'appelle pas : utilisez `onContactEnd((other) => {})`. Une paire avec un capteur n'appelle ni l'un ni l'autre : utilisez `onEnter` et `onExit` de la poignée du collider.
 - Un chunk de tilemap n'a pas d'entité : `onContact` ne s'exécute pas pour lui, `touching` le compte.
 - Un acteur relâché n'entend rien avant sa prochaine vie.

@@ -246,7 +246,7 @@ useBoxCollider({ w: 1, h: 4, d: 32, offsetX: 16 })
 
 Dans un acteur, appelez `onContact((other, contact) => {})` au début, et `onContactEnd((other) => {})` pour les fins. `onContact` ne s'emploie que dans un acteur : ailleurs il lève `CORE:OUTSIDE_ACTOR_CONTEXT`. Un système ou une scène appelle `onAnyContact((a, b, contact) => {})`. Pour les zones, utilisez `onEnter`, `onExit` et `touching` : voir [Zones de déclenchement](#zones-de-declenchement).
 
-`contact` porte les ids de collider `self` et `otherCollider`, et une normale unitaire. Il est réutilisé : copiez ce que vous gardez. En dev, une lecture plus tard lève `PHYSICS:CONTACT_EXPIRED`. La normale pointe vers l'acteur (dans `onAnyContact`, vers `a`) : sur un sol, `normalY` est au-dessus de 0. Une paire avec un capteur n'appelle jamais `onContact`. Un tilemap n'a pas d'entité : `onContact` ne s'exécute pas pour lui, `touching` le compte.
+`contact` porte les ids de collider `self` et `otherCollider`, et une normale unitaire. Il est réutilisé : copiez ce que vous gardez. En dev, une lecture plus tard lève `PHYSICS:CONTACT_EXPIRED`. La normale pointe vers l'acteur (dans `onAnyContact`, vers `a`) : sur un sol, `normalY` est au-dessus de 0. `contact.otherGroup` est le groupe qu'a `otherCollider` maintenant : `contact.otherGroup === Groups.enemy` dit ce qui a été touché, voir [Groupes de collision](#groupes-de-collision). Une paire avec un capteur n'appelle jamais `onContact`. Un tilemap n'a pas d'entité : `onContact` ne s'exécute pas pour lui, `touching` le compte.
 
 Ordre : `physics:collision`, puis `onContact` et `onAnyContact` d'une paire, puis ceux de la paire suivante, puis `onEnter` / `onExit`.
 
@@ -521,12 +521,15 @@ Un contact qui n'a plus de lien se termine au pas suivant. Le groupe reste aprè
 
 ```ts check
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { defineCollisions, useBoxCollider } from "@gwenjs/physics3d";
+import { defineCollisions, onContact, useBoxCollider } from "@gwenjs/physics3d";
 
 const Groups = defineCollisions({ hero: ["ground", "enemy"], ghost: ["ground"], enemy: [], ground: [] });
 
 export const HeroActor = defineActor(definePrefab([]), () => {
   const hero = useBoxCollider({ w: 1, h: 2, d: 1, group: Groups.hero });
+  onContact((other, contact) => {
+    if (contact.otherGroup === Groups.enemy) console.log("hit an enemy", other);
+  });
   return { vanish: () => hero.setGroup(Groups.ghost) };
 });
 ```

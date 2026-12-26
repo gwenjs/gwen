@@ -36,7 +36,7 @@ export const Physics2DErrorCodes = {
   TILEMAP_CHUNK_NOT_LOADED: "PHYSICS2D:TILEMAP_CHUNK_NOT_LOADED",
   /** A path coordinate, distance or cell size is refused (`crates/gwen-core/src/physics2d/error.rs#InvalidCellSize` for the cell size). A coordinate is not finite or is past 16777215 cells, the distance is over 255 cells, or the `cellSize` of `findPath` is not finite or not above 0. Bounds are counted in cells of `cellSize`, which defaults to `pixelsPerMeter`. */
   INVALID_PATH_REQUEST: "PHYSICS2D:INVALID_PATH_REQUEST",
-  /** A query coordinate or radius is not accepted. */
+  /** A query got a value it does not accept. `useJoint` throws it too, for a refused number, the same body twice or a refused motor number, and so does `useCharacterController` for a bad number. */
   INVALID_QUERY: "PHYSICS2D:INVALID_QUERY",
   /** A step delta is not finite or is outside 0 to 1. */
   INVALID_STEP_DELTA: "PHYSICS2D:INVALID_STEP_DELTA",

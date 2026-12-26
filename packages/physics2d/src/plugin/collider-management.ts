@@ -115,6 +115,8 @@ export function addBoxCollider(
       opts.oneWay ? 1 : 0,
     ),
   );
+  // A tilemap chunk has a pseudo entity, with bit 31: it has no contact, so no row.
+  if (entityIndex(entityId) < 0x80000000) st.group(entityId, opts.colliderId ?? -1, opts.group);
   if (__GWEN_DEV__) {
     markShaped(st, entityId);
     warnSuspectCollider(st, cfg, 2 * hw, 2 * hh);
@@ -149,6 +151,7 @@ export function addBallCollider(
       opts.offsetY,
     ),
   );
+  if (entityIndex(entityId) < 0x80000000) st.group(entityId, opts.colliderId ?? -1, opts.group);
   if (__GWEN_DEV__) {
     markShaped(st, entityId);
     warnSuspectCollider(st, cfg, 2 * radius, 2 * radius);

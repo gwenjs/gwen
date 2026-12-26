@@ -4,6 +4,7 @@
 
 import { asFullEngine, reportRejectedHook } from "#gwen/core";
 import type { GwenEngine } from "#gwen/core";
+import type { PhysicsGroup } from "./collision-groups.js";
 import { tryUseEngine } from "@gwenjs/kit";
 import { definePlugin } from "@gwenjs/kit/plugin";
 import { entityGeneration, entityIndex, type EntityId } from "@gwenjs/schema";
@@ -59,7 +60,8 @@ import type { CollisionContact, Dim, SensorState } from "./types.js";
  * @param name - Plugin name. `engine.unuse` takes this string.
  * @param serviceKey - Key of `engine.provide` and of `provides`.
  * @param makeAdapter - Builds the adapter for one engine and one resolved config.
- *   The third argument holds the sensor counts of that engine.
+ *   The third argument holds the sensor counts of that engine, and `group`, which keeps what
+ *   `contact.otherGroup` reads: at each collider added or removed, and for a removed body.
  * @param declaration - Defaults, and an optional check of the resolved options.
  * @returns A factory. Each call returns a new plugin instance.
  */
@@ -74,7 +76,10 @@ export function createPhysicsPlugin<
   makeAdapter: (
     engine: GwenEngine,
     config: Readonly<O>,
-    ctx: { readonly sensors: PhysicsSensorTracker },
+    ctx: {
+      readonly sensors: PhysicsSensorTracker;
+      readonly group: (entityId: EntityId, colliderId?: number, group?: PhysicsGroup) => void;
+    },
   ) => PhysicsAdapter<D, Api>,
   declaration: {
     readonly defaults: O;
@@ -98,7 +103,8 @@ export function createPhysicsPlugin<
         const touches = touchTables().get(engine);
         // A plugin used again starts from no count.
         touches.counts.clear();
-        const created = makeAdapter(engine, config, { sensors: touches.sensors });
+        touches.groups.clear();
+        const created = makeAdapter(engine, config, touches);
         const pool: PooledEvent[] = [];
         const dropped = createDroppedPairs();
         let stepped = false;

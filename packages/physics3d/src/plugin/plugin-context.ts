@@ -8,7 +8,7 @@
 
 import type { EntityId, GwenPluginEngine, MemoryView } from "@gwenjs/schema";
 import type { Vec3 } from "@gwenjs/math";
-import type { OwnerLookup } from "@gwenjs/physics-core";
+import type { createPhysicsPlugin, OwnerLookup } from "@gwenjs/physics-core";
 import type { IGwenLogger as GwenLogger } from "@gwenjs/schema";
 import type { Physics3DBodyHandle, Physics3DBodyState } from "../types/bodies";
 import type { Physics3DColliderOptions } from "../types/colliders";
@@ -49,6 +49,9 @@ export function bvhKey(slot: number, colliderId: number): string {
   return `${slot}:${colliderId}`;
 }
 
+/** What `createPhysicsPlugin` hands to its adapter. */
+export type AdapterContext = Parameters<Parameters<typeof createPhysicsPlugin>[2]>[2];
+
 /**
  * Shared mutable state for the Physics3D plugin.
  *
@@ -57,6 +60,8 @@ export function bvhKey(slot: number, colliderId: number): string {
  * is never exposed to user code.
  */
 export interface PluginContext {
+  /** Keeps what `contact.otherGroup` reads. `makeAdapter` sets it. */
+  group: AdapterContext["group"];
   // ── Configuration ──────────────────────────────────────────────────────────
   cfg: NormalisedConfig;
   layerRegistry: LayerRegistry;
@@ -204,6 +209,7 @@ export function createPluginContext(
   cfg: NormalisedConfig,
   layerRegistry: LayerRegistry,
   engine: GwenPluginEngine,
+  group: AdapterContext["group"] = () => {},
 ): PluginContext {
   const bodyByEntity = new Map<number, Physics3DBodyHandle>();
   const _castU32 = new Uint32Array(1);
@@ -212,6 +218,7 @@ export function createPluginContext(
   return {
     cfg,
     layerRegistry,
+    group,
 
     ready: false,
     _variant: "light",
