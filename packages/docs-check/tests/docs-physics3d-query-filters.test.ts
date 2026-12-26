@@ -7,11 +7,16 @@ import { checkFences } from "../src/snippets.js";
 const EN_RULE = "With both `groups` and `mask`, `groups` is used";
 const FR_RULE = "Avec `groups` et `mask`, c'est `groups` qui est utilisé";
 
+/** The guide pages name no mask: their rule is when a composable reads each filter. */
+const EN_GUIDE_RULE = "A composable reads `groups` once, at its call, and `ignore` at each step.";
+const FR_GUIDE_RULE =
+  "Un composable lit `groups` une seule fois, à son appel, et `ignore` à chaque pas.";
+
 const PAGES: readonly (readonly [file: string, rule: string])[] = [
   ["docs/api/physics3d.md", EN_RULE],
   ["docs/fr/api/physics3d.md", FR_RULE],
-  ["docs/physics/physics3d-composables.md", EN_RULE],
-  ["docs/fr/physics/physics3d-composables.md", FR_RULE],
+  ["docs/physics/physics3d-composables.md", EN_GUIDE_RULE],
+  ["docs/fr/physics/physics3d-composables.md", FR_GUIDE_RULE],
 ];
 
 const read = (file: string): string =>
