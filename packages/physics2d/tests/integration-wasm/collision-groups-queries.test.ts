@@ -114,7 +114,7 @@ const SWEPT: Record<string, Query> = {
   },
 };
 
-/** The point queries of the service, which take `layer` and `mask` too. */
+/** The point queries of the service. */
 const POINTS: Record<string, (world: World, filter: Filter) => EntityId[]> = {
   queryRadius: ({ physics }, filter) => physics.queryRadius(CENTRE.x, CENTRE.y, 10, filter),
   queryRect: ({ physics }, filter) => physics.queryRect(CENTRE.x, CENTRE.y, 10, 2, filter),
@@ -197,7 +197,7 @@ describe("2D collision groups in queries", () => {
     world.box("open", 7.5, {});
     await world.handle.advance(1, STEP);
     const all = ["enemy", "ground", "open", "wall"];
-    const { useOverlap, ...casts } = SWEPT;
+    const casts = ["castRay", "castShape", "useRaycast", "useShapeCast"];
     /** `groups`, what a query sees with it, and the nearest of those from each end. */
     const cases: [Groups2d, string[], string[]][] = [
       [undefined, all, ["enemy", "wall"]],
@@ -208,39 +208,11 @@ describe("2D collision groups in queries", () => {
     const found: unknown[] = [];
     for (const [groups] of cases) found.push(await look(world, EVERY, groups, STRAY));
     expect(found).toEqual(
-      cases.map(([, seen, nearest]) => ({ ...each(EVERY, seen), ...each(casts, nearest) })),
+      cases.map(([, seen, nearest]) => ({
+        ...each(EVERY, seen),
+        ...Object.fromEntries(casts.map((name) => [name, nearest])),
+      })),
     );
-  });
-
-  it("2d groups over mask", async () => {
-    const world = await openWorld();
-    const all = ["enemy", "ground", "wall"];
-    const cases: [Filter, string[]][] = [
-      [{ groups: Groups.enemy, mask: "wall" }, ["enemy"]],
-      [{ groups: [Groups.ground], mask: "wall" }, ["ground"]],
-      [{ groups: Groups.enemy, layer: NOWHERE }, []],
-      // The link bit of `enemy`, which is linked to nothing.
-      [{ groups: Groups.enemy, layer: Groups.enemy.filter }, ["enemy"]],
-      [{ groups: [] }, []],
-      [{ groups: [], mask: "wall" }, []],
-      [{}, all],
-      [{ mask: "wall" }, ["wall"]],
-      [{ groups: undefined, mask: "wall" }, ["wall"]],
-    ];
-    const found = cases.map(([filter]) =>
-      Object.fromEntries(
-        Object.entries(POINTS).map(([name, query]) => [
-          name,
-          answer(world, () => query(world, filter)),
-        ]),
-      ),
-    );
-    expect(found).toEqual(cases.map(([, seen]) => each(POINTS, seen)));
-    // The casts see the nearest box from each end.
-    expect([await look(world, SWEPT, []), await look(world, SWEPT, undefined)]).toEqual([
-      each(SWEPT, []),
-      { ...each(SWEPT, ["enemy", "wall"]), useOverlap: all },
-    ]);
   });
 
   it("2d query second table", async () => {

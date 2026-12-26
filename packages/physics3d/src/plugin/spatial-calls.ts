@@ -8,7 +8,7 @@
 
 import type { Quat, Vec3 } from "@gwenjs/math";
 import { createEntityId, entityIndex, type EntityId } from "@gwenjs/schema";
-import { ownsBody } from "@gwenjs/physics-core";
+import { LAYER_ALL, ownsBody } from "@gwenjs/physics-core";
 import type { GroupSelector } from "@gwenjs/physics-core";
 import { resolveLayerBits } from "../config";
 import type { RayHit, ShapeHit } from "../types/joints";
@@ -51,8 +51,7 @@ export function callCastRay(
   origin: Vec3,
   direction: Vec3,
   maxDist: number,
-  layer: number,
-  mask: number,
+  groups: number | undefined,
   solid: boolean,
   ignore: EntityId | undefined,
 ): Float32Array {
@@ -66,8 +65,8 @@ export function callCastRay(
       direction.y,
       direction.z,
       maxDist,
-      layer,
-      mask,
+      LAYER_ALL,
+      groups ?? LAYER_ALL,
       solid,
       skipped,
     );
@@ -105,8 +104,7 @@ export function callCastShape(
   direction: Vec3,
   shape: EncodedShape,
   maxDist: number,
-  layer: number,
-  mask: number,
+  groups: number | undefined,
   ignore: EntityId | undefined,
 ): Float32Array {
   const skipped = ignoredSlot(ctx, ignore);
@@ -127,8 +125,8 @@ export function callCastShape(
       shape[2],
       shape[3],
       maxDist,
-      layer,
-      mask,
+      LAYER_ALL,
+      groups ?? LAYER_ALL,
       skipped,
     );
   } catch (err: unknown) {
@@ -168,8 +166,7 @@ export function overlapInto(
   pos: Vec3,
   rot: Quat,
   shape: EncodedShape,
-  layer: number,
-  mask: number,
+  groups: number | undefined,
   maxResults: number,
   ignore: EntityId | undefined,
   out: EntityId[],
@@ -190,8 +187,8 @@ export function overlapInto(
       shape[1],
       shape[2],
       shape[3],
-      layer,
-      mask,
+      LAYER_ALL,
+      groups ?? LAYER_ALL,
       ctx.overlapScratchPtr,
       maxResults,
       skipped,

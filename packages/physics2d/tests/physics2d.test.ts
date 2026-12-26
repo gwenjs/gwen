@@ -1504,21 +1504,6 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
     }
   });
 
-  it("queryRadius forwards numeric layer filters to WASM", async () => {
-    (mockWasmPlugin as any).physics_query_radius = vi.fn().mockReturnValue([]);
-    const plugin = Physics2DPlugin();
-    await initPlugin(plugin, mockBridge, mockEngine);
-    const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
-    physics.queryRadius(0, 0, 1.0, { layer: 0b0011, mask: 0b0101 });
-    expect((mockWasmPlugin as any).physics_query_radius).toHaveBeenCalledWith(
-      0,
-      0,
-      1.0,
-      0b0011,
-      0b0101,
-    );
-  });
-
   it("queryRadius drops slots that have no owner", async () => {
     (mockWasmPlugin as any).physics_query_radius = vi.fn().mockReturnValue([42, 99]);
     const plugin = Physics2DPlugin();
@@ -1563,22 +1548,6 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
     }
   });
 
-  it("queryRect forwards named layer filters via layerRegistry", async () => {
-    (mockWasmPlugin as any).physics_query_rect = vi.fn().mockReturnValue([]);
-    const plugin = Physics2DPlugin({ layers: { ground: 0, player: 1 } });
-    await initPlugin(plugin, mockBridge, mockEngine);
-    const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
-    physics.queryRect(0, 0, 1.0, 1.0, { layer: ["ground"], mask: ["player"] });
-    expect((mockWasmPlugin as any).physics_query_rect).toHaveBeenCalledWith(
-      0,
-      0,
-      1.0,
-      1.0,
-      0b01,
-      0b10,
-    );
-  });
-
   // ── Physics2DAPI — pointQuery ─────────────────────────────────────────────
 
   it("pointQuery returns EntityIds converted from WASM slots", async () => {
@@ -1608,15 +1577,6 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
     } finally {
       plugin.teardown?.();
     }
-  });
-
-  it("pointQuery forwards named layer filters via layerRegistry", async () => {
-    (mockWasmPlugin as any).physics_point_query = vi.fn().mockReturnValue([]);
-    const plugin = Physics2DPlugin({ layers: { ground: 0, player: 1 } });
-    await initPlugin(plugin, mockBridge, mockEngine);
-    const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
-    physics.pointQuery(0, 0, { layer: ["ground"], mask: ["player"] });
-    expect((mockWasmPlugin as any).physics_point_query).toHaveBeenCalledWith(0, 0, 0b01, 0b10);
   });
 
   // ── Physics2DAPI — addBoxCollider oneWay ──────────────────────────────────

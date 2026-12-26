@@ -263,39 +263,6 @@ async function groundYs(placeGround: (physics: Physics3DAPI) => void): Promise<[
   }
 }
 
-const QUERY_DOWN = { x: 0, y: -1, z: 0 };
-const QUERY_QUAT = { x: 0, y: 0, z: 0, w: 1 };
-const QUERY_SHAPE = { type: "box", halfX: 0.25, halfY: 0.25, halfZ: 0.25 } as const;
-// Box mask is ghost (bit 1): query membership bit 0 misses, bit 1 hits.
-const QUERY_EXCLUDED = 1 << 0;
-const QUERY_INCLUDED = 1 << 1;
-
-/** One static box on layer solid with mask ghost, after one step so a query can name its owner. */
-async function withSolidBox(check: (physics: Physics3DAPI) => void): Promise<void> {
-  const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
-  try {
-    const { engine, advance } = handle;
-    await engine.use(zeroGravity());
-    await engine.use(BoxActor._plugin);
-    BoxActor._plugin.spawn({
-      x: 0,
-      y: 0,
-      z: 0,
-      layer: "solid",
-      mask: ["ghost"],
-      gravityScale: 0,
-      dynamic: false,
-      w: 1,
-      h: 1,
-      d: 1,
-    });
-    await advance(1, DT);
-    check(engine.inject("physics3d"));
-  } finally {
-    await handle.dispose();
-  }
-}
-
 describe("physics3d layers on a real engine", () => {
   it("unlinked groups produce no contact and linked groups do", async () => {
     const excluded = await countStarted(
@@ -525,33 +492,5 @@ describe("physics3d layers on a real engine", () => {
     } finally {
       await handle.dispose();
     }
-  });
-
-  it("castRay layer excludes a collider whose mask lacks that bit", async () => {
-    await withSolidBox((physics) => {
-      const origin = { x: 0, y: 2, z: 0 };
-      expect(physics.castRay(origin, QUERY_DOWN, 10, { layer: QUERY_EXCLUDED })).toBeNull();
-      expect(physics.castRay(origin, QUERY_DOWN, 10, { layer: QUERY_INCLUDED })).not.toBeNull();
-    });
-  });
-
-  it("castShape layer excludes a collider whose mask lacks that bit", async () => {
-    await withSolidBox((physics) => {
-      const from = { x: 0, y: 2, z: 0 };
-      expect(
-        physics.castShape(from, QUERY_QUAT, QUERY_DOWN, QUERY_SHAPE, 10, { layer: QUERY_EXCLUDED }),
-      ).toBeNull();
-      expect(
-        physics.castShape(from, QUERY_QUAT, QUERY_DOWN, QUERY_SHAPE, 10, { layer: QUERY_INCLUDED }),
-      ).not.toBeNull();
-    });
-  });
-
-  it("projectPoint layer excludes a collider whose mask lacks that bit", async () => {
-    await withSolidBox((physics) => {
-      const point = { x: 0, y: 0, z: 0 };
-      expect(physics.projectPoint(point, { layer: QUERY_EXCLUDED })).toBeNull();
-      expect(physics.projectPoint(point, { layer: QUERY_INCLUDED })).not.toBeNull();
-    });
   });
 });

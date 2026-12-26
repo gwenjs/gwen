@@ -116,13 +116,6 @@ describe("physics3d overlapShape on the real engine", () => {
     });
   });
 
-  it("the layer and mask filter drops a collider whose bits do not match", async () => {
-    await withWalls([0], (physics, [wall]) => {
-      expect(physics.overlapShape(ORIGIN, IDENTITY, BALL, { layer: 1, mask: 1 })).toEqual([wall]);
-      expect(physics.overlapShape(ORIGIN, IDENTITY, BALL, { layer: 2, mask: 2 })).toEqual([]);
-    });
-  });
-
   it("two engines each answer their own entity", async () => {
     const first = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
     const second = await createRealEngine({ variant: "physics3d", maxEntities: 64 });

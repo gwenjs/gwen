@@ -1,5 +1,5 @@
 import type { EntityId } from "@gwenjs/schema";
-import type { GroupSelector } from "@gwenjs/physics-core";
+import { LAYER_ALL, type GroupSelector } from "@gwenjs/physics-core";
 import type { FindPathOptions, QueryFilterOpts } from "../types/index";
 import { resolveOwner } from "./entity-owner";
 import type { P2State } from "./plugin-context";
@@ -8,12 +8,6 @@ import type { Physics2DSurface, Physics2DWasmBridge } from "./wasm-surface";
 
 type BridgeGetter = () => Physics2DWasmBridge;
 type MaskOf = (sel: GroupSelector | undefined, role: string) => number;
-
-/** The filter of a point query: `groups` when given, `mask` otherwise. */
-function filterOf(maskOf: MaskOf, opts: QueryFilterOpts | undefined): number {
-  const groups = opts?.groups;
-  return groups === undefined ? maskOf(opts?.mask, "mask") : maskOf(groups, "groups");
-}
 
 export function queryRadius(
   st: P2State,
@@ -25,11 +19,10 @@ export function queryRadius(
   opts?: QueryFilterOpts,
 ): EntityId[] {
   const pb = live();
-  const membership = maskOf(opts?.layer, "layer");
-  const filter = filterOf(maskOf, opts);
+  const filter = maskOf(opts?.groups, "groups");
   return Array.from(
     callPhysicsExport(st, "physics_query_radius", () =>
-      pb.physics_query_radius(x, y, radius, membership, filter),
+      pb.physics_query_radius(x, y, radius, LAYER_ALL, filter),
     ),
   ).flatMap((s) => {
     const id = resolveOwner(st, s);
@@ -48,11 +41,10 @@ export function queryRect(
   opts?: QueryFilterOpts,
 ): EntityId[] {
   const pb = live();
-  const membership = maskOf(opts?.layer, "layer");
-  const filter = filterOf(maskOf, opts);
+  const filter = maskOf(opts?.groups, "groups");
   return Array.from(
     callPhysicsExport(st, "physics_query_rect", () =>
-      pb.physics_query_rect(x, y, hw, hh, membership, filter),
+      pb.physics_query_rect(x, y, hw, hh, LAYER_ALL, filter),
     ),
   ).flatMap((s) => {
     const id = resolveOwner(st, s);
@@ -69,11 +61,10 @@ export function pointQuery(
   opts?: QueryFilterOpts,
 ): EntityId[] {
   const pb = live();
-  const membership = maskOf(opts?.layer, "layer");
-  const filter = filterOf(maskOf, opts);
+  const filter = maskOf(opts?.groups, "groups");
   return Array.from(
     callPhysicsExport(st, "physics_point_query", () =>
-      pb.physics_point_query(x, y, membership, filter),
+      pb.physics_point_query(x, y, LAYER_ALL, filter),
     ),
   ).flatMap((s) => {
     const id = resolveOwner(st, s);

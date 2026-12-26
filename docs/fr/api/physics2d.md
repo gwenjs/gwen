@@ -684,17 +684,17 @@ export function launch(entityId: EntityId): void {
 
 ### Requêtes spatiales
 
-`queryRadius`, `queryRect` et `pointQuery` renvoient toutes les entités qui chevauchent la forme donnée. Les trois acceptent un `QueryFilter` optionnel pour restreindre par couche.
+`queryRadius`, `queryRect` et `pointQuery` renvoient toutes les entités qui chevauchent la forme donnée. Les trois acceptent un `QueryFilter` optionnel pour restreindre par groupe de collision.
 
-`queryRadius`, `queryRect` et `pointQuery` prennent aussi `groups` : un `PhysicsGroup` de `defineCollisions`, un masque, un nom de couche ou une liste. Il est utilisé à la place de `mask`, `layer` s'applique toujours, et `[]` ne désigne aucune couche. En dev, un groupe d'une seconde table lève `PHYSICS:SECOND_COLLISION_TABLE`.
+`queryRadius`, `queryRect` et `pointQuery` prennent `groups` : un `PhysicsGroup` de `defineCollisions`, un masque, un nom de couche ou une liste. `[]` ne désigne aucune couche. Un collider sans `group` ni `layer` est dans tous les groupes : une requête qui nomme un groupe le voit. Aucune requête ne prend `layer` ni `mask` : chacun est une erreur de type. En dev, un groupe d'une seconde table lève `PHYSICS:SECOND_COLLISION_TABLE`.
 
 ```ts check
 import { usePhysics2D } from "@gwenjs/physics2d";
 
 export function look(x: number, y: number): void {
   const physics = usePhysics2D();
-  const nearby = physics.queryRadius(x, y, 250, { mask: ["enemy"] });
-  const inZone = physics.queryRect(x, y, 100, 50, { mask: ["player", "item"] });
+  const nearby = physics.queryRadius(x, y, 250, { groups: ["enemy"] });
+  const inZone = physics.queryRect(x, y, 100, 50, { groups: ["player", "item"] });
   const underCursor = physics.pointQuery(x, y);
   void nearby;
   void inZone;
@@ -1091,7 +1091,7 @@ Les options de `addBoxCollider` et `addBallCollider` : `restitution?`, `friction
 
 ### QueryFilter
 
-Filtre de couches optionnel accepté par `queryRadius`, `queryRect` et `pointQuery`.
+Filtre optionnel accepté par `queryRadius`, `queryRect` et `pointQuery`. Son seul champ est `groups`.
 
 ```ts check
 import type { Physics2DAPI } from "@gwenjs/physics2d";
@@ -1099,5 +1099,5 @@ import type { Physics2DAPI } from "@gwenjs/physics2d";
 export type QueryFilter = NonNullable<Parameters<Physics2DAPI["queryRadius"]>[3]>;
 ```
 
-Quand ils sont omis, les deux champs valent `0xFFFFFFFF` (toutes les couches).
+Quand `groups` est omis, la requête voit toutes les couches.
 

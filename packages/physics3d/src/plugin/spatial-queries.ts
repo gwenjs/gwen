@@ -6,7 +6,7 @@
 
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
-import type { GroupSelector } from "@gwenjs/physics-core";
+import { LAYER_ALL, type GroupSelector } from "@gwenjs/physics-core";
 import type { Physics3DColliderShape } from "../types/colliders";
 import type {
   RayHit,
@@ -64,17 +64,15 @@ export function createSpatialQueryMethods(
       direction: Vec3,
       maxDist: number,
       opts: {
-        layer?: number;
-        mask?: number;
         solid?: boolean;
         groups?: GroupSelector | undefined;
         ignore?: EntityId | undefined;
       } = {},
     ): RayHit | null {
       if (ctx.backendMode === "wasm") {
-        const { layer = 0xffffffff, mask = 0xffffffff, solid = true, groups, ignore } = opts;
-        const seen = groupBits(ctx, groups) ?? mask;
-        const raw = callCastRay(ctx, origin, direction, maxDist, layer, seen, solid, ignore);
+        const { solid = true, groups, ignore } = opts;
+        const seen = groupBits(ctx, groups);
+        const raw = callCastRay(ctx, origin, direction, maxDist, seen, solid, ignore);
         if (!isRayHit(raw)) return null;
         const hit: RayHit = {
           entity: NO_ENTITY,
@@ -97,17 +95,15 @@ export function createSpatialQueryMethods(
       shape: Physics3DColliderShape,
       maxDist: number,
       opts: {
-        layer?: number;
-        mask?: number;
         groups?: GroupSelector | undefined;
         ignore?: EntityId | undefined;
       } = {},
     ): ShapeHit | null {
       if (ctx.backendMode === "wasm") {
-        const { layer = 0xffffffff, mask = 0xffffffff, groups, ignore } = opts;
-        const seen = groupBits(ctx, groups) ?? mask;
+        const { groups, ignore } = opts;
+        const seen = groupBits(ctx, groups);
         const encoded = encodeShape(shape);
-        const raw = callCastShape(ctx, pos, rot, dir, encoded, maxDist, layer, seen, ignore);
+        const raw = callCastShape(ctx, pos, rot, dir, encoded, maxDist, seen, ignore);
         if (!isShapeHit(raw)) return null;
         const hit: ShapeHit = {
           entity: NO_ENTITY,
@@ -130,26 +126,18 @@ export function createSpatialQueryMethods(
       rot: Quat,
       shape: Physics3DColliderShape,
       opts: {
-        layer?: number;
-        mask?: number;
         maxResults?: number;
         groups?: GroupSelector | undefined;
         ignore?: EntityId | undefined;
       } = {},
     ): EntityId[] {
       if (ctx.backendMode === "wasm") {
-        const {
-          layer = 0xffffffff,
-          mask = 0xffffffff,
-          maxResults = ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
-          groups,
-          ignore,
-        } = opts;
-        const seen = groupBits(ctx, groups) ?? mask;
+        const { maxResults = ctx.MAX_COMPOSABLE_OVERLAP_RESULTS, groups, ignore } = opts;
+        const seen = groupBits(ctx, groups);
         const safeMax = Math.min(maxResults, ctx.MAX_COMPOSABLE_OVERLAP_RESULTS);
         const entities: EntityId[] = [];
         const encoded = encodeShape(shape);
-        overlapInto(ctx, pos, rot, encoded, layer, seen, safeMax, ignore, entities);
+        overlapInto(ctx, pos, rot, encoded, seen, safeMax, ignore, entities);
         return entities;
       }
       if (__GWEN_DEV__) {
@@ -161,21 +149,19 @@ export function createSpatialQueryMethods(
     projectPoint(
       point: Vec3,
       opts: {
-        layer?: number;
-        mask?: number;
         solid?: boolean;
         groups?: GroupSelector | undefined;
       } = {},
     ): PointProjection | null {
       if (ctx.backendMode === "wasm") {
-        const { layer = 0xffffffff, mask = 0xffffffff, solid = true, groups } = opts;
-        const seen = groupBits(ctx, groups) ?? mask;
+        const { solid = true, groups } = opts;
+        const seen = groupBits(ctx, groups) ?? LAYER_ALL;
         const result = callPhysics3DExport(ctx, "physics3d_project_point", () =>
           liveWasmBridge(ctx.wasmBridge).physics3d_project_point(
             point.x,
             point.y,
             point.z,
-            layer,
+            LAYER_ALL,
             seen,
             solid,
           ),

@@ -51,8 +51,6 @@ interface World {
 interface Filter {
   groups?: LayerSelector | undefined;
   ignore?: EntityId | undefined;
-  layer?: number;
-  mask?: number;
 }
 
 const opened: RealEngineHandle[] = [];
@@ -320,33 +318,5 @@ describe("physics3d query filters on the real engine", () => {
     const answered = world.physics.overlapShape(ORIGIN, IDENTITY, WIDE, { ignore: skipped });
     expect([sorted(answered), sorted(slot.entities)]).toEqual([others, others]);
     expect(slot.count).toBe(CAP);
-  });
-
-  it("layer and mask still filter and groups wins over mask", async () => {
-    const world = await openWorld();
-    // `near` answers only a query whose `layer` holds `ground`.
-    const near = await box(world, 0, { layer: "enemy", mask: "ground" });
-    const far = await box(world, 2, { layer: "ground" });
-
-    // Without `groups`, a composable reads `mask` and `layer` at each step.
-    const opts = options({});
-    const slots = world.handle.engine.run(() => register(opts));
-    const steps: Filter[] = [{}, { mask: GROUND }, { layer: ENEMY }, { mask: ENEMY }];
-    const seen: EntityId[][][] = [];
-    for (const step of steps) {
-      for (const one of [opts.ray, opts.cast, opts.overlap]) {
-        one.mask = step.mask ?? 0xffffffff;
-        one.layer = step.layer ?? 0xffffffff;
-      }
-      await world.handle.advance(1, DT);
-      seen.push([...direct(world, step), ...held(slots)]);
-    }
-    const open = sees([near], [near, far]);
-    expect(seen).toEqual([open, sees([far]), sees([far]), sees([near])]);
-
-    // With `groups`, `mask` is not read; `layer` still applies.
-    expect(await six(world, { groups: "ground", mask: ENEMY })).toEqual(sees([far]));
-    expect(await six(world, { groups: "enemy", mask: GROUND })).toEqual(sees([near]));
-    expect(await six(world, { groups: "enemy", layer: ENEMY })).toEqual(sees([]));
   });
 });
