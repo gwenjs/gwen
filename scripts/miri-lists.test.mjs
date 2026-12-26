@@ -181,7 +181,7 @@ test("left out tests run in no leg and have a reason and time", async () => {
       .split(" ")
       .map((name) => `physics2d_character::${name}`);
   const platform =
-    "carried_sideways carried_up carried_down two_heroes_carried one_way_from_below one_way_from_side one_way_from_above one_way_turned one_way_moving"
+    "carried_sideways carried_up carried_down two_heroes_carried one_way_from_below one_way_from_side one_way_from_above one_way_turned one_way_moving jump_on_rising_platform"
       .split(" ")
       .map((name) => `physics2d_character_platform::${name}`);
   // The results tests are named one by one in "each left out results test has its own time".
