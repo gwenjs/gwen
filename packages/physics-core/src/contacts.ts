@@ -37,7 +37,7 @@ function createContacts() {
       if (open) return fields;
       throw new GwenError(ContactCodes.CONTACT_EXPIRED, "A contact was read after its callback.", {
         composable: "onAnyContact",
-        hint: "Copy the fields you keep inside the callback.",
+        hint: __GWEN_DEV__ ? "Copy the fields you keep inside the callback." : undefined,
       });
     };
     contact = {
