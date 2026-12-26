@@ -277,7 +277,7 @@ A body slides over the joints of a polyline. A one-way polyline works as a one-w
 - `restitution?: number` — Bounciness, `0` for none (default: 0)
 - `oneWay?: boolean` — Holds only what comes from above (default: false)
 
-Their handle has the `colliderId` that collision and sensor events report, `isSensor`, `enabled`, `setMaterial()` and `remove()`. The body is built when the factory returns. A `usePhysics2D()` call on the entity inside the factory builds it at that call, and a shape declared after it joins the same body. In a pool, each life builds a new 2D body with the shapes of the factory. A shape added by a `usePhysics2D()` call is gone in the next life.
+Their handle has the `colliderId` that collision and sensor events report, `isSensor`, `enabled`, `setMaterial()`, `setGroup()` and `remove()`. The body is built when the factory returns. A `usePhysics2D()` call on the entity inside the factory builds it at that call, and a shape declared after it joins the same body. In a pool, each life builds a new 2D body with the shapes of the factory. A shape added by a `usePhysics2D()` call is gone in the next life.
 
 **Box collider:**
 - `w: number` — Width in world units
@@ -342,6 +342,21 @@ export const Groups = defineCollisions({ player: ['ground'], enemy: ['ground'], 
 
 // In an actor
 useBoxCollider({ w: 1, h: 2, group: Groups.player })
+```
+
+`setGroup(group)` on the handle of a collider composable changes who it touches, at any time. It replaces its `group`, `layer` and `mask`.
+A contact with no link left ends at the next step. The group holds over `enabled`, `disable()`, `enable()` and a pool reuse; after `remove()` the call does nothing.
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { defineCollisions, useBoxCollider } from "@gwenjs/physics2d";
+
+const Groups = defineCollisions({ hero: ["ground", "enemy"], ghost: ["ground"], enemy: [], ground: [] });
+
+export const HeroActor = defineActor(definePrefab([]), () => {
+  const hero = useBoxCollider({ w: 1, h: 2, group: Groups.hero });
+  return { vanish: () => hero.setGroup(Groups.ghost) };
+});
 ```
 
 A tilemap takes one group for its chunks, loaded or patched:
@@ -666,9 +681,9 @@ onUpdate(() => {
 ### Types
 
 - `CollisionContact` — `{ entityA: bigint, entityB: bigint, aColliderId?: number, bColliderId?: number, started: boolean }`
-- `BoxColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), remove() }`
-- `CapsuleColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), remove() }`
-- `SphereColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), remove() }`
+- `BoxColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), setGroup(), remove() }`
+- `CapsuleColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), setGroup(), remove() }`
+- `SphereColliderHandle` — `{ colliderId: number, isSensor: boolean, enabled: boolean, setMaterial(), setGroup(), remove() }`
 
 ## Physics Helpers
 

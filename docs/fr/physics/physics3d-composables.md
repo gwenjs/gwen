@@ -456,6 +456,21 @@ export const Groups = defineCollisions({ player: ['ground'], enemy: ['ground'], 
 useBoxCollider({ w: 1, h: 2, group: Groups.player })
 ```
 
+`setGroup(group)`, sur le handle d'un composable de collider, change ce qu'il touche, à tout moment. Il remplace son `group`, son `layer` et son `mask` ; sur un compound, `colliders[i].setGroup` ne change que cette forme.
+Un contact qui n'a plus de lien se termine au pas suivant. Le groupe reste après `enabled`, `disable()`, `enable()` et une réutilisation du pool ; après `remove()`, l'appel ne fait rien.
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { defineCollisions, useBoxCollider } from "@gwenjs/physics3d";
+
+const Groups = defineCollisions({ hero: ["ground", "enemy"], ghost: ["ground"], enemy: [], ground: [] });
+
+export const HeroActor = defineActor(definePrefab([]), () => {
+  const hero = useBoxCollider({ w: 1, h: 2, d: 1, group: Groups.hero });
+  return { vanish: () => hero.setGroup(Groups.ghost) };
+});
+```
+
 - Un seul côté du lien suffit : `ground` ne liste rien et retient quand même `player`.
 - Un groupe ne se touche lui-même que s'il se liste.
 - Deux groupes sans lien se traversent, sans événement de contact ni de capteur.

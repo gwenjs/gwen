@@ -239,6 +239,14 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
         surface.exports.physics_set_collider_material(slot, id, friction, restitution),
       );
     },
+    setGroup(entityId, id, collider, inWorld) {
+      // Before the test: a group of a second table throws with no body in the world too.
+      const [membership, filter] = seam.layers.bitsOf(collider, 0, st);
+      if (!inWorld) return;
+      callPhysicsExport(st, "physics_set_collider_groups", () =>
+        surface.exports.physics_set_collider_groups(entityIndex(entityId), id, membership, filter),
+      );
+    },
   });
   bodies.set(physics, use);
   return use;
