@@ -1,6 +1,7 @@
 /** The mesh of an actor record. Only a mesh with a source brings this file into a game. */
 import { onDestroy, useEntityId } from "#gwen/actor";
 import { useEngine } from "#gwen/core";
+import type { PhysicsGroup } from "@gwenjs/physics-core";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
 import type { Physics3DAPI } from "../types/api";
@@ -107,6 +108,8 @@ export function useActorMesh3D(
   /** The options and the body of the last add. */
   let added: Physics3DColliderOptions | undefined;
   let bodyId: number | undefined;
+  /** The last `setGroup`: `added` still has the filter of its add. */
+  let regrouped: PhysicsGroup | undefined;
   /** `remove()` or `abort()` ran: nothing adds the mesh again. */
   let closed = false;
   let gone = false;
@@ -115,13 +118,14 @@ export function useActorMesh3D(
   const inWorld = (): boolean => bodyId !== undefined && bodyIdOf(physics, entityId) === bodyId;
 
   /**
-   * A load or a rebuild put the mesh in the world, enabled: the record writes its `enabled` and
-   * its material. On the body of a released actor too, where they hold from the next life. A
+   * A load or a rebuild put the mesh in the world, enabled: the record writes its `enabled`, its
+   * group and its material. On the body of a released actor too, where they hold from the next life. A
    * material set during the load is refused only now, and ends `ready` with its code.
    */
   const land = (): void => {
     const { enabled } = base;
     base.enabled = enabled;
+    if (regrouped) base.setGroup(regrouped);
     try {
       base.setMaterial({});
     } catch (error: unknown) {
@@ -225,6 +229,10 @@ export function useActorMesh3D(
       base.enabled = enabled;
     },
     setMaterial: (material) => base.setMaterial(material),
+    setGroup(group) {
+      base.setGroup(group);
+      regrouped = group;
+    },
     remove,
     get touching() {
       return base.touching;

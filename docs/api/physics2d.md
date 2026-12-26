@@ -263,7 +263,7 @@ void sig;
 
 **Description.** Adds a box to the body of the actor. `w` and `h` are full sizes. The collider half-extents are `w / 2` and `h / 2`. Optional fields: `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`, `group`. There is no `isSensor` and no `material`. `offsetX` and `offsetY` move the collider from the body. They do not move the body.
 
-**Returns:** `BoxColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`, `touching`, `onEnter`, `onExit`)
+**Returns:** `BoxColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`)
 
 **Example:**
 ```ts check
@@ -297,7 +297,7 @@ void sig;
 
 **Description.** Adds a circle to the body of the actor. Fields: `radius`, and the optional `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`, `group`. It is solid by default. There is no `isSensor` and no `material`.
 
-**Returns:** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`, `touching`, `onEnter`, `onExit`). `colliderId` is the id that collision and sensor events report.
+**Returns:** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`). `colliderId` is the id that collision and sensor events report.
 
 ### useCapsuleCollider(options)
 
@@ -312,7 +312,7 @@ void sig;
 
 **Description.** Adds a vertical capsule, with round ends, to the body of the actor. `height` is the total height, from end to end. Under `2 * radius`, the collider is a ball of radius `radius`. In 3D, `height` is the cylinder length. Fields: `radius`, `height`, and the optional `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `layer`, `mask`, `group`.
 
-**Returns:** `CapsuleColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`, `touching`, `onEnter`, `onExit`)
+**Returns:** `CapsuleColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`)
 
 ### usePolygonCollider(options)
 
@@ -327,7 +327,7 @@ void sig;
 
 **Description.** Adds a convex polygon to the body of the actor. `points` is a list of `{ x, y }` in world units, relative to the actor, and `offsetX` and `offsetY` move them. A polygon has 3 points or more, in either direction, and closes by itself. It is convex: a concave one is refused, not repaired. Split it in several polygons. The other options are those of `useSphereCollider` without `radius`: `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `layer`, `mask`, `group`. Bad points throw `PHYSICS2D:INVALID_BODY_RECORD` when the body is built, with the rule in the message.
 
-**Returns:** `PolygonColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`, `touching`, `onEnter`, `onExit`)
+**Returns:** `PolygonColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`)
 
 **Example:** a slope.
 ```ts check
@@ -360,7 +360,7 @@ void sig;
 
 A body slides over the joints of a polyline. A one-way polyline works as a one-way box, and a capsule that jumps exactly through one of its joints can end on top.
 
-**Returns:** `PolylineColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove`, `touching`, `onEnter`, `onExit`)
+**Returns:** `PolylineColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`)
 
 **Example:** a hill.
 ```ts check

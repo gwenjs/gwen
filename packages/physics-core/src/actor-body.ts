@@ -3,6 +3,7 @@ import { onDestroy, onDisable, onEnable, onFactoryEnd, onReset, useEntityId } fr
 import { useEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
 import { entityGeneration, entityIndex, type EntityId } from "@gwenjs/schema";
+import type { PhysicsGroup } from "./collision-groups.js";
 import type { MaterialValues } from "./materials.js";
 import { touchTables, type Touch } from "./touches.js";
 
@@ -19,6 +20,11 @@ export interface BodyCollider {
   readonly isSensor: boolean;
   enabled: boolean;
   setMaterial(material: ColliderMaterial): void;
+  /**
+   * Replaces the group of the collider, and its own `layer` and `mask`. In dev, a group of a
+   * second table throws `PHYSICS:SECOND_COLLISION_TABLE` and the collider keeps the old one.
+   */
+  setGroup(group: PhysicsGroup): void;
   remove(): void;
   /** How many others touch it now, after the last step. All the tilemap chunks count as one. */
   readonly touching: number;
@@ -47,6 +53,8 @@ export interface ActorBodyEncoder<B, C> {
   remove(entityId: EntityId, id: number): void;
   setEnabled(entityId: EntityId, id: number, enabled: boolean): void;
   setMaterial(entityId: EntityId, id: number, collider: C): void;
+  /** Dev: throws for a group of a second table. Writes the group only when `inWorld`. */
+  setGroup(entityId: EntityId, id: number, collider: C, inWorld: boolean): void;
   /** Removes the body and its colliders. An entity with no body is left as it is. */
   removeBody(entityId: EntityId): void;
   /** Throws the coded error of the dimension: two body composables, named in call order. */
@@ -153,6 +161,14 @@ export function createActorBodies<B, C extends ColliderSurface>(
         if (current === undefined) return;
         const next = { ...current, ...material };
         if (inWorld()) encoder.setMaterial(entityId, id, next);
+        colliders[id] = next;
+      },
+      setGroup(group) {
+        const current = liveOf(id);
+        if (current === undefined) return;
+        // With no `layer` and `mask` left beside the group, no later build warns about them.
+        const next = { ...current, group, layer: undefined, mask: undefined };
+        encoder.setGroup(entityId, id, next, inWorld());
         colliders[id] = next;
       },
       remove() {

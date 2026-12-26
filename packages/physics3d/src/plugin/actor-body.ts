@@ -325,6 +325,15 @@ function bodiesOf(physics: Physics3DAPI): Bodies {
         bridge().physics3d_set_collider_material(slot, id, friction, restitution),
       );
     },
+    setGroup(entityId, id, collider, inWorld) {
+      // Before the tests: a group of a second table throws for a mesh still loading too.
+      const [membership, filter] = ctx.layerRegistry.bitsOf(collider, LAYER_ALL, ctx);
+      const slot = entitySlot(entityId);
+      if (!inWorld || isAbsent(ctx, slot, id)) return;
+      call("physics3d_set_collider_groups", () =>
+        bridge().physics3d_set_collider_groups(slot, id, membership, filter),
+      );
+    },
   });
   const made = { use, lone };
   bodies.set(physics, made);

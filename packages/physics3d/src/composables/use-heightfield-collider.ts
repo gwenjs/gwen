@@ -107,6 +107,8 @@ export function useHeightfieldCollider(
   let plugin: PluginContext | undefined;
   let added: Physics3DColliderOptions | undefined;
   let bodyId: number | undefined;
+  /** The last `setGroup`: `added` still has the filter of its add. */
+  let regrouped: PhysicsGroup | undefined;
   /** A refused `update()` left the collider out of the world. */
   let absent = false;
   let closed = false;
@@ -159,6 +161,10 @@ export function useHeightfieldCollider(
       base.enabled = enabled;
     },
     setMaterial: (next) => base.setMaterial(next),
+    setGroup(next) {
+      base.setGroup(next);
+      regrouped = next;
+    },
     get touching() {
       return base.touching;
     },
@@ -188,9 +194,10 @@ export function useHeightfieldCollider(
         throw error;
       }
       forget();
-      // Rapier added it enabled, with the material of its first add.
+      // Rapier added it enabled, with the material and the filter of its first add.
       const { enabled } = base;
       base.enabled = enabled;
+      if (regrouped) base.setGroup(regrouped);
       base.setMaterial({});
     },
   };

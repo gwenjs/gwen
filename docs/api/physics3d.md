@@ -328,6 +328,7 @@ declare function useConvexCollider(options: {
   readonly isSensor: boolean
   enabled: boolean
   setMaterial(material: { friction?: number; restitution?: number }): void
+  setGroup(group: PhysicsGroup): void
   remove(): void
   readonly touching: number
   onEnter(fn: (other: bigint) => void): void
@@ -682,4 +683,4 @@ Fields copied onto the body: `mass?`, `gravityScale?`, `linearDamping?`, `angula
 
 No composable returns `ColliderHandle3D`; the type stays exported: `colliderId` and `remove()`. `useHeightfieldCollider` returns a `HeightfieldColliderHandle3D`: a `BodyCollider` with `update()`. `update(heights)` copies the heights, keeps `colliderId`, `enabled`, the material and the filter, and does nothing after `remove()`. With no body in the world (in the factory, or while off) the heights are not checked: the next build throws `PHYSICS3D:INVALID_SHAPE` or `INVALID_COLLIDER`. In the world, refused heights throw the same codes and the collider is out of the world until a good `update()`, or a next build with the last good heights. `useMeshCollider` returns a `MeshColliderHandle3D`: a `BodyCollider` with `status`, `ready`, `abort()` and `rebuild()`. `useCompoundCollider` returns a `CompoundColliderHandle3D`: `colliderIds` and `remove()`, plus `colliders`.
 
-`useBoxCollider`, `useSphereCollider`, `useCapsuleCollider` and `useConvexCollider` return `BoxColliderHandle`, `SphereColliderHandle`, `CapsuleColliderHandle` and `ConvexColliderHandle3D`. Each of those names is `BodyCollider`: `colliderId`, `isSensor`, `enabled`, `setMaterial`, `remove()`, `touching`, `onEnter`, `onExit`.
+`useBoxCollider`, `useSphereCollider`, `useCapsuleCollider` and `useConvexCollider` return `BoxColliderHandle`, `SphereColliderHandle`, `CapsuleColliderHandle` and `ConvexColliderHandle3D`. Each of those names is `BodyCollider`: `colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove()`, `touching`, `onEnter`, `onExit`.
