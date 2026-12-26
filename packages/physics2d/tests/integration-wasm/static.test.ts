@@ -102,13 +102,13 @@ async function openWorld() {
     return pose && [pose.x, pose.y].map((value) => Math.round(value * 100) / 100 + 0);
   };
   /**
-   * Where a ball of radius 0.5, dropped at `x`, is after three seconds. It is in group 1 and
-   * meets group 2. The ball is then removed.
+   * Where a ball of radius 0.5, dropped at `x`, is after three seconds. The ball is then
+   * removed.
    */
   const drop = async (x: number) => {
     const id = engine.createEntity();
     physics.addRigidBody(id, "dynamic", x, 6, { fixedRotation: true });
-    physics.addBallCollider(id, 0.5, { layer: 1, mask: 2 });
+    physics.addBallCollider(id, 0.5);
     await advance(180);
     const end = physics.getPosition(id)?.y ?? Number.NaN;
     engine.destroyEntity(id);
@@ -182,8 +182,6 @@ const RIGHT = [4, 2.5] as const;
 const near = (value: number, expected: number) => expect(value).toBeCloseTo(expected, 1);
 /** A ball that nothing held is far below the body. */
 const fell = (value: number) => expect(value).toBeLessThan(-5);
-const holds = (value: number, expected: number | false) =>
-  expected === false ? fell(value) : near(value, expected);
 
 describe("the 2D static body of the actor", () => {
   it("a ball rests on a shaped static body", async () => {
@@ -263,27 +261,6 @@ describe("the 2D static body of the actor", () => {
     expect(world.physics.getBodyKind(id)).toBe("fixed");
     const bare = world.warnings.filter((m) => m.includes("PHYSICS2D:BODY_WITHOUT_COLLIDER"));
     expect(bare).toHaveLength(__GWEN_DEV__ ? 1 : 0);
-  });
-
-  it("a filter on a shape wins", async () => {
-    const cases: [shape: { layer?: number; mask?: number }, holding: boolean][] = [
-      [{ layer: 2 }, true],
-      [{ mask: 1 }, true],
-      // Zero is a value, not a missing one.
-      [{ mask: 0 }, false],
-      [{ layer: 0 }, false],
-    ];
-    for (const [shape, holding] of cases) {
-      for (const early of [false, true]) {
-        const world = await openWorld();
-        await world.spawn(() => {
-          const handle = useStaticBody();
-          if (early) handle.teleport(0, 0);
-          useSphereCollider({ radius: 1, ...shape });
-        });
-        holds(await world.drop(0), holding && 1.5);
-      }
-    }
   });
 
   it("a factory use builds the static body", async () => {

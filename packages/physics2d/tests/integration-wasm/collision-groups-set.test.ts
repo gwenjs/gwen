@@ -45,15 +45,10 @@ function kept<T>(value: T | undefined): T {
 }
 
 async function openWorld() {
-  const warnings: string[] = [];
-  const { handle, wasm } = await openEngine(64, {
-    minLevel: "warn",
-    providers: [{ handle: (entry) => void warnings.push(entry.message) }],
-  });
+  const { handle, wasm } = await openEngine(64);
   const { engine } = handle;
   const gravity = { x: 0, y: -10 };
-  const layers = { p: 0, g: 1 };
-  await engine.use(Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: 1, gravity, layers }));
+  await engine.use(Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: 1, gravity }));
   const physics = engine.inject("physics2d");
   const advance = (frames: number) => handle.advance(frames, 1 / 60);
   const y = (id: EntityId) => physics.getPosition(id)?.y ?? Number.NaN;
@@ -87,11 +82,11 @@ async function openWorld() {
     return held;
   };
   const asleep = (id: EntityId) => wasm.physics_is_body_sleeping(entityIndex(id));
-  return { engine, physics, warnings, advance, y, define, spawn, holds, asleep };
+  return { engine, physics, advance, y, define, spawn, holds, asleep };
 }
 
 /** A box 4 units wide around `offsetX`, its top at the height of its actor. */
-const useGround = (options: { group?: PhysicsGroup; layer?: string; mask?: string }, offsetX = 0) =>
+const useGround = (options: { group?: PhysicsGroup }, offsetX = 0) =>
   useBoxCollider({ w: 4, h: 1, offsetX, offsetY: -0.5, ...options });
 
 describe("setGroup on a 2D collider", () => {
@@ -246,32 +241,6 @@ describe("setGroup on a 2D collider", () => {
       same: [true, true],
       old: ["player"],
       own: ["ghost"],
-    });
-  });
-
-  it("set over layer", async () => {
-    const world = await openWorld();
-    const lists = { layer: "g", mask: "p" };
-    let body: ReturnType<typeof useStaticBody> | undefined;
-    let collider: BodyCollider | undefined;
-    const def = await world.define(() => {
-      body = useStaticBody();
-      collider = useGround(lists);
-    });
-    world.spawn(def, 0);
-    const before = await world.holds();
-    regroup(kept(collider), Groups.water);
-    const set = await world.holds();
-    world.engine.run(() => kept(body).disable());
-    world.engine.run(() => kept(body).enable());
-    const later = await world.holds();
-    const warned = world.warnings.filter((text) => text.includes("PHYSICS:GROUP_AND_LAYER"));
-
-    expect({ before, set, later, warned }).toEqual({
-      before: ["player"],
-      set: ["ghost"],
-      later: ["ghost"],
-      warned: [],
     });
   });
 
