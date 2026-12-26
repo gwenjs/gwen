@@ -56,7 +56,9 @@ test("3d unheard cost", async () => {
       const home = homes[pair];
       const slot = movers[pair];
       if (home === undefined || slot === undefined) continue;
-      const x = home.x + (meet ? (pair < touching ? 0.5 : 4) : 5);
+      // Never an integer: V8 may box the number passed to WASM, and every pair has to pay for it
+      // the same, touching or not.
+      const x = home.x + (meet ? (pair < touching ? 0.5 : 4.1) : 5.1);
       world.wasm.physics3d_set_body_state(slot, x, home.y, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0);
     }
     await world.handle.advance(1, 1 / 60);
