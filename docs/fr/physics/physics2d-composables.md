@@ -67,8 +67,8 @@ export default defineConfig({
 | `layers` | `Record<string, number>` | `{}` | Couches de collision (index de bit 0–31) |
 | `debug` | `boolean` | `false` | Activer le renderer de débogage |
 
-:::tip Intégration des couches
-Le module physics2d enregistre l'unité `physics:layer-inline` sur le pipeline de transformation. `physics2dVitePlugin` est supprimé. Une config Vite manuelle exige le module physics et `gwen()` dans la config Vite.
+:::tip Plugin Vite
+`physics2dVitePlugin` est supprimé. Une config Vite manuelle exige le module physics et `gwen()` dans la config Vite.
 :::
 
 ## Comportement Rapier 0.36

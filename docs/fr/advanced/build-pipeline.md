@@ -34,7 +34,6 @@ Un plugin peut ajouter une unité avant `buildStart` avec `register()` sur le pi
 
 | Unité | Enregistrée par | Rôle |
 |---|---|---|
-| `physics:layer-inline` | le module `physics2d` seul : ses `sourceTransforms`, enregistrés par `definePhysicsModule` via `kit.addSourceTransform` (`packages/physics2d/src/module.ts:38`, `packages/physics-core/src/transforms/layer-inline.ts:326`) | Remplace `L.name`, issu de `const L = defineLayers({ ... })`, par sa valeur numérique. |
 | `physics3d:bvh-prebake` | le module `physics3d` par `sourceTransforms` de `definePhysicsModule`, quand `bvhPrebake` vaut `true` (`packages/physics3d/src/module.ts#sourceTransforms`, `packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`) | Réécrit un chemin `.glb` relatif passé à `useMeshCollider` ou `preloadMeshCollider`. |
 | `gwen:variant-guard` | `gwen()`, une fois la config résolue (`packages/vite/src/index.ts:205-211`) | Lève `VITE:VARIANT_REQUIRED` pour un import par valeur d'un paquet dont le `./module` déclare un build du cœur dans `meta.coreBuild.id` (par exemple `physics2d`), quand le build résolu ou `modules` ne l'autorise pas. Elle lit la déclaration dans `<root>/node_modules`, à la demande. Elle n'édite jamais. |
 

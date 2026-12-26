@@ -145,7 +145,7 @@ export class LayerRegistry {
 
 /**
  * Declares named layers. Returns the same object.
- * Warns when two values share a bit. The build plugin may inline the values later.
+ * Warns when two values share a bit. The values are read when the code runs.
  */
 export function defineLayers<T extends Record<string, number>>(
   definition: T,

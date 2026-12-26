@@ -18,8 +18,6 @@ import type {
  */
 export { LAYER_ALL, LAYER_ERROR_CODES, LayerRegistry, MAX_LAYERS } from "../layer-registry.js";
 export type { GroupSelector, LayerSelector } from "../types.js";
-/** The layer unit a dimension module passes through `sourceTransforms`. */
-export { createLayerInlineTransform } from "../transforms/layer-inline.js";
 
 /**
  * Input of {@link definePhysicsModule}.
