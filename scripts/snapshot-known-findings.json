@@ -13,8 +13,5 @@
   ],
   "@gwenjs/physics2d": [
     "CONFORMANCE:PRIVATE_EXPORT value \"_dispatchSensorEnter\" of subpath \"./internal\" starts with \"_\""
-  ],
-  "@gwenjs/physics3d": [
-    "CONFORMANCE:PRIVATE_EXPORT value \"_dispatchSensorEnter\" of subpath \"./internal\" starts with \"_\""
   ]
 }

@@ -15,11 +15,7 @@ import {
 } from "@gwenjs/physics2d/internal";
 import type { Physics2DAPI } from "@gwenjs/physics2d";
 import "@gwenjs/physics3d";
-import { Physics3DPlugin } from "@gwenjs/physics3d";
-import {
-  _dispatchSensorEnter as dispatchSensor3d,
-  onSensorEnter as onSensorEnter3d,
-} from "@gwenjs/physics3d/internal";
+import { Physics3DPlugin, useSphereCollider, useStaticBody } from "@gwenjs/physics3d";
 import type { Physics3DAPI } from "@gwenjs/physics3d";
 
 declare module "@gwenjs/schema" {
@@ -188,33 +184,24 @@ describe("sensor callbacks survive the other entity", () => {
   it("keeps the 3d callback after the other sensor entity is destroyed", async () => {
     const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
     try {
-      const { engine } = handle;
+      const { engine, advance } = handle;
       await engine.use(Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 } }));
-      const physics = engine.inject("physics3d");
       const hits = new Map<EntityId, number>();
       const Actor = defineActor(Prefab, () => {
         const id = useEntityId();
-        onSensorEnter3d(0, () => {
+        useStaticBody();
+        useSphereCollider({ radius: 0.5, sensor: true }).onEnter(() => {
           hits.set(id, (hits.get(id) ?? 0) + 1);
         });
       });
       await engine.use(Actor._plugin);
       const idA = engine.run(() => Actor._plugin.spawn());
       const idB = engine.run(() => Actor._plugin.spawn());
-      const body = (id: EntityId): void => {
-        physics.createBody(id, { kind: "fixed", initialPosition: { x: 0, y: 0, z: 0 } });
-        physics.addCollider(id, {
-          colliderId: 0,
-          isSensor: true,
-          shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 },
-        });
-      };
-      body(idA);
-      body(idB);
       engine.destroyEntity(idA);
-      engine.run(() => {
-        dispatchSensor3d(0, idB);
+      engine.inject("physics3d").createBody(engine.createEntity(), {
+        colliders: [{ shape: { type: "sphere", radius: 0.5 }, colliderId: 0 }],
       });
+      await advance(2, 1 / 60);
       expect(hits.get(idB)).toBe(1);
       expect(hits.get(idA) ?? 0).toBe(0);
     } finally {
@@ -257,34 +244,26 @@ describe("sensor callbacks survive the other entity", () => {
   it("removes the 3d callback of the destroyed entity", async () => {
     const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
     try {
-      const { engine } = handle;
+      const { engine, advance } = handle;
       await engine.use(Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 } }));
-      const physics = engine.inject("physics3d");
-      const hits = new Map<EntityId, number>();
+      const calls: string[] = [];
       const Actor = defineActor(Prefab, () => {
-        const id = useEntityId();
-        onSensorEnter3d(0, () => {
-          hits.set(id, (hits.get(id) ?? 0) + 1);
-        });
+        useStaticBody();
+        const sensor = useSphereCollider({ radius: 0.5, sensor: true });
+        sensor.onEnter(() => void calls.push("enter"));
+        sensor.onExit(() => void calls.push("exit"));
       });
       await engine.use(Actor._plugin);
       const idA = engine.run(() => Actor._plugin.spawn());
-      physics.createBody(idA, { kind: "fixed", initialPosition: { x: 0, y: 0, z: 0 } });
-      physics.addCollider(idA, {
-        colliderId: 0,
-        isSensor: true,
-        shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 },
+      engine.inject("physics3d").createBody(engine.createEntity(), {
+        colliders: [{ shape: { type: "sphere", radius: 0.5 }, colliderId: 0 }],
       });
-      engine.run(() => {
-        dispatchSensor3d(0, idA);
-      });
-      const before = hits.get(idA) ?? 0;
+      await advance(2, 1 / 60);
+      const before = [...calls];
       engine.destroyEntity(idA);
-      engine.run(() => {
-        dispatchSensor3d(0, idA);
-      });
-      expect(before).toBe(1);
-      expect(hits.get(idA) ?? 0).toBe(1);
+      await advance(2, 1 / 60);
+      expect(before).toEqual(["enter"]);
+      expect(calls).toEqual(["enter"]);
     } finally {
       await handle.dispose();
     }

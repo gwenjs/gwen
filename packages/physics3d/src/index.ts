@@ -39,7 +39,7 @@ export * from "./systems";
 
 // ─── Module, composables & type augmentations ─────────────────────────────────
 export * from "./augment";
-export { onContact, onSensorEnter, onSensorExit } from "@gwenjs/physics-core";
+export { onContact } from "@gwenjs/physics-core";
 export { defineCollisions } from "@gwenjs/physics-core";
 export type {
   BoxColliderOptions,

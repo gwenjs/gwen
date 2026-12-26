@@ -148,7 +148,7 @@ describe("contact list", () => {
       await engine.use(p3.Physics3DPlugin({ maxEntities: 32, gravity: { x: 0, y: 0, z: 0 } }));
       const physics = engine.inject("physics3d");
       const count = () => physics.getCollisionContacts().length;
-      /** What `getCollisionContacts` holds inside each call: hook, sensor callback, actor. */
+      /** What `getCollisionContacts` holds inside each call: sensor hook, contact hook, actor. */
       const inside: [string, number][] = [];
       const Zone = defineActor(Prefab, () => {
         p3.useStaticBody();
@@ -173,7 +173,9 @@ describe("contact list", () => {
       engine.hooks.beforeEach((event) => {
         if (event.name === "physics:collision") inside.push(["hook", count()]);
       });
-      engine.run(() => p3.onSensorEnter(0, () => void inside.push(["sensor", count()]), ball));
+      engine.hooks.hook("physics:sensor:changed", (entity) => {
+        if (entity === ball) inside.push(["sensor", count()]);
+      });
 
       await step(0);
       const list = physics.getCollisionContacts();

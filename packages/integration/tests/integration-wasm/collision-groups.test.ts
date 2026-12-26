@@ -127,8 +127,7 @@ const dim3d: Dim = {
     p3.useBoxCollider({ w: 4, h: 1, d: 4, offsetX, ...filter });
   },
   onSensorEnter(offsetX, filter, seen) {
-    const zone = p3.useBoxCollider({ w: 4, h: 1, d: 4, offsetX, ...filter, sensor: true });
-    p3.onSensorEnter(zone.colliderId, seen);
+    p3.useBoxCollider({ w: 4, h: 1, d: 4, offsetX, ...filter, sensor: true }).onEnter(seen);
   },
   height: (handle, id) =>
     handle.engine.inject("physics3d").getBodyState(id)?.position.y ?? Number.NaN,
