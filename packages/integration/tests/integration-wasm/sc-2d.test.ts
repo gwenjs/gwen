@@ -37,7 +37,6 @@ const dim2d: Dim = {
     useTransform().setPosition(0, far ? 3000 : 30);
     p2.useBoxCollider({ w: 100, h: 2 });
   },
-  onContact: (listener) => p2.onContact(listener),
   moveAway(handle, ball: EntityId) {
     const physics = handle.engine.inject("physics2d");
     const at = physics.getPosition(ball);

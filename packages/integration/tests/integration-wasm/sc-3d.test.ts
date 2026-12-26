@@ -40,7 +40,6 @@ const dim3d: Dim = {
     p3.useStaticBody();
     p3.useBoxCollider({ w: 100, h: 2, d: 100, offsetY: far ? -3000 : 0 });
   },
-  onContact: (listener) => p3.onContact(listener),
   moveAway(handle, ball: EntityId) {
     const physics = handle.engine.inject("physics3d");
     const state = physics.getBodyState(ball);

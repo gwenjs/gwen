@@ -10,7 +10,7 @@ import { defineComponent } from "#gwen/core";
 import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
-import { onContact } from "../../src/composables/on-contact.js";
+import { onContact } from "@gwenjs/physics-core";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { Physics2DAPI, Physics2DConfig } from "../../src/types/index";
 

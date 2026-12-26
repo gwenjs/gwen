@@ -6,7 +6,8 @@
  * gone from the package, so there is no drain gate. The body gate used to time
  * useDynamicBody() over a mocked service; it now times the createBody() call
  * that the composable forwards to, on a real WASM engine, with no mocks. The
- * dispatch gate runs inside that engine, since contact callbacks are per engine.
+ * dispatch gate times the `engine:update` of a `createPhysicsPlugin` plugin, whose
+ * adapter hands it 500 packed 3D events, down to the `onContact` of an actor.
  * Each gate times the operation several times and checks the median against the budget, then prints the
  * numbers to the bench output. The behaviour of the same operations is covered
  * by `tests/bulk-operations.test.ts` and `tests/gaps.test.ts`.
@@ -16,6 +17,9 @@
  * with `pnpm bench:physics3d:ci` (`BENCH_SLOW=1 vitest run --reporter=verbose bench/timing-gate.test.ts`).
  */
 import { describe, it, expect } from "vitest";
+import { entityIndex } from "@gwenjs/schema";
+import { createPhysicsPlugin, onContact, type PhysicsAdapter } from "@gwenjs/physics-core";
+import { defineActor, definePrefab } from "#gwen/actor";
 import type { EntityId } from "#gwen/core";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "../src/augment.js";
@@ -24,18 +28,36 @@ import { createPluginContext } from "../src/plugin/plugin-context.js";
 import { fakeEngine } from "../tests/support/fake-engine.js";
 import { createPathfindingMethods } from "../src/plugin/pathfinding-service.js";
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config.js";
-import {
-  onContact,
-  _dispatchContactEvent,
-  _clearContactCallbacks,
-} from "../src/composables/on-contact.js";
-import type { CollisionContact } from "../src/types/events.js";
 import { ciThreshold, measureMedianMs, reportTiming } from "./perf";
 
 const BENCH_SLOW = Boolean(process.env["BENCH_SLOW"]);
 
 /** Room for the warm-up and sampled runs of the 500-body gate. */
 const MAX_ENTITIES = 16_384;
+
+declare module "@gwenjs/schema" {
+  interface GwenProvides {
+    contactGate: null;
+  }
+}
+
+/** Contacts of one frame of the dispatch gate. */
+const EVENTS = 500;
+/** Bytes of one event of the 3D layout. */
+const STRIDE = 32;
+
+/** `EVENTS` started contacts between the bodies of slots `a` and `b`, in the 3D layout. */
+function packedContacts(a: number, b: number): DataView {
+  const view = new DataView(new ArrayBuffer(EVENTS * STRIDE));
+  for (let i = 0; i < EVENTS; i++) {
+    view.setUint32(i * STRIDE, a, true);
+    view.setUint32(i * STRIDE + 4, b, true);
+    view.setUint32(i * STRIDE + 8, 1, true);
+    view.setUint32(i * STRIDE + 12, i, true);
+    view.setUint32(i * STRIDE + 16, i, true);
+  }
+  return view;
+}
 
 describe.skipIf(!BENCH_SLOW)("physics3d timing gates", () => {
   it("creates 500 dynamic bodies in < 20ms (median)", async () => {
@@ -66,27 +88,43 @@ describe.skipIf(!BENCH_SLOW)("physics3d timing gates", () => {
     const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
     try {
       const { engine } = handle;
-      // Contact callbacks live on the current engine: outside one, dispatch is a no-op.
-      const sample = engine.run(() => {
-        _clearContactCallbacks();
-        let calls = 0;
+      const owners = new Map<number, EntityId>();
+      let packed: { view: DataView; count: number } | undefined;
+      const adapter: PhysicsAdapter<"3d", null> = {
+        dim: "3d",
+        api: null,
+        eventLayout: { stride: STRIDE, idWidth: 4, flagsAt: 8 },
+        step() {},
+        eventView: () => packed,
+        resolveEntity: (slot) => owners.get(slot),
+        resolveSensorId: () => undefined,
+        onEntityDestroy() {},
+        dispose() {},
+      };
+      const Gate = createPhysicsPlugin("contact-gate", "contactGate", () => adapter, {
+        defaults: {},
+      });
+      await engine.use(Gate());
+
+      let calls = 0;
+      const Listener = defineActor(definePrefab([]), () => {
         onContact(() => {
           calls += 1;
         });
-        const event: CollisionContact = { entityA: 1n, entityB: 2n, started: true };
-        const timing = measureMedianMs(
-          () => event,
-          (e) => {
-            for (let i = 0; i < 500; i++) {
-              _dispatchContactEvent(e);
-            }
-          },
-        );
-        _clearContactCallbacks();
-        // 3 warm-up runs + 21 samples, 500 dispatches each: the timed path reached the callback.
-        expect(calls).toBe(24 * 500);
-        return timing;
       });
+      await engine.use(Listener._plugin);
+      const actor = engine.run(() => Listener._plugin.spawn());
+      const other = engine.createEntity();
+      for (const id of [actor, other]) owners.set(entityIndex(id), id);
+      packed = { view: packedContacts(entityIndex(actor), entityIndex(other)), count: EVENTS };
+
+      // The plugin reads events only after a step: each sample steps first, outside the timer.
+      const sample = measureMedianMs(
+        () => void engine.hooks.callHook("engine:before-update", 1 / 60),
+        () => void engine.hooks.callHook("engine:update", 1 / 60),
+      );
+      // 3 warm-up runs + 21 samples: the timed path reached the actor's callback.
+      expect(calls).toBe(24 * EVENTS);
       const budget = ciThreshold(1);
       expect(reportTiming("dispatch 500 onContact events", sample, budget)).toBeLessThan(budget);
     } finally {

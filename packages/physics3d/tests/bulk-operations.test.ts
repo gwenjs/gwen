@@ -1,18 +1,10 @@
 /**
- * Bulk-operation behaviour: body creation and contact dispatch at
- * frame-sized counts. Wall-clock budgets for the same operations
- * live in `bench/timing-gate.test.ts`.
+ * Bulk-operation behaviour: body creation at frame-sized counts. Wall-clock
+ * budgets for bulk operations live in `bench/timing-gate.test.ts`.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { createEntityId, type EntityId } from "@gwenjs/schema";
-import { createEngine } from "@gwenjs/core/node";
+import type { EntityId } from "@gwenjs/schema";
 import { useDynamicBody } from "../src/composables/use-dynamic-body.js";
-import {
-  onContact,
-  _dispatchContactEvent,
-  _clearContactCallbacks,
-} from "../src/composables/on-contact.js";
-import type { CollisionContact } from "../src/types/events.js";
 import { closeWorlds, openWorld } from "./composables/g3-world";
 
 describe("physics3d bulk operations", () => {
@@ -27,36 +19,5 @@ describe("physics3d bulk operations", () => {
     expect(new Set(ids).size).toBe(500);
     expect(world.physics.getBodyCount()).toBe(500);
     for (const id of ids) expect(world.physics.hasBody(id)).toBe(true);
-  });
-
-  it("delivers 500 contact dispatches in one frame to the callback", async () => {
-    const engine = await createEngine();
-    engine.activate();
-    try {
-      _clearContactCallbacks();
-      let calls = 0;
-      let last: CollisionContact | undefined;
-      onContact((contact) => {
-        calls += 1;
-        last = contact;
-      });
-
-      const event: CollisionContact = {
-        entityA: createEntityId(1, 0),
-        entityB: createEntityId(2, 0),
-        started: true,
-      };
-
-      for (let i = 0; i < 500; i++) {
-        _dispatchContactEvent(event);
-      }
-
-      expect(calls).toBe(500);
-      expect(last).toBe(event);
-      _clearContactCallbacks();
-    } finally {
-      engine.deactivate();
-      await engine.stop();
-    }
   });
 });

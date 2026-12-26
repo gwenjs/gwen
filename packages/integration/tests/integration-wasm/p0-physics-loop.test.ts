@@ -4,7 +4,7 @@ import { Types, type EntityId } from "@gwenjs/schema";
 import { defineComponent } from "#gwen/core";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "@gwenjs/physics3d";
-import { Physics3DPlugin, onContact } from "@gwenjs/physics3d";
+import { Physics3DPlugin } from "@gwenjs/physics3d";
 import { createPhysicsKinematicSyncSystem as createKinematicSync3D } from "@gwenjs/physics3d";
 import type { Physics3DAPI, Physics3DBodyState, Physics3DColliderOptions } from "@gwenjs/physics3d";
 import type { Physics2DAPI } from "@gwenjs/physics2d";
@@ -482,7 +482,7 @@ describe("P0 physics loop", () => {
   });
 });
 
-/** Build the body with the physics3d service; `onCollision` listens through `onContact`. */
+/** Build the body with the physics3d service; `onCollision` hears its `physics:collision` contacts. */
 function instantiate(
   engine: Awaited<ReturnType<typeof createRealEngine>>["engine"],
   entityId: EntityId,
@@ -497,5 +497,10 @@ function instantiate(
 ): void {
   engine.inject("physics3d").createBody(entityId, physics3d.body);
   const onCollision = physics3d.onCollision;
-  if (onCollision !== undefined) engine.run(() => onContact(onCollision, entityId));
+  if (onCollision === undefined) return;
+  engine.hooks.hook("physics:collision", (contacts) => {
+    for (const { entityA, entityB } of contacts) {
+      if (entityA === entityId || entityB === entityId) onCollision();
+    }
+  });
 }
