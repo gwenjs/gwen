@@ -21,7 +21,8 @@ const PROBE: physics2d.QueryShape = { type: "sphere", radius: 0.25 };
 /** It covers the three boxes. */
 const AREA: physics2d.QueryShape = { type: "sphere", radius: 10 };
 const CENTRE = { x: 5, y: 0 };
-const AT = [0, 5, 10];
+/** Where the boxes are: 7.5 is the place of the box with no filter, in the one test that has it. */
+const AT = [0, 5, 7.5, 10];
 /** The two ends of the casts: each one hits the nearest box it sees. */
 const ENDS = [
   { origin: { x: -5, y: 0 }, direction: { x: 1, y: 0 } },
@@ -31,6 +32,11 @@ const SECOND = __GWEN_DEV__ ? "PHYSICS:SECOND_COLLISION_TABLE" : "no throw";
 
 type Groups2d = physics2d.OverlapOpts["groups"];
 type Filter = Parameters<physics2d.Physics2DAPI["pointQuery"]>[2];
+/** Filter fields no query takes, on a bit nothing uses. */
+const STRAY = { layer: NOWHERE, mask: NOWHERE };
+type Stray = typeof STRAY;
+/** `options` plus `stray`, in a variable: no excess property check refuses it. */
+const passed = <T>(options: T, stray: Stray | undefined) => ({ ...options, ...stray });
 
 afterEach(disposeWorlds);
 
@@ -63,37 +69,46 @@ async function openWorld() {
 
 type World = Awaited<ReturnType<typeof openEmpty>>;
 /** Registers what the query needs before a step, and returns what reads its answer after it. */
-type Query = (world: World, groups: Groups2d) => () => readonly (EntityId | undefined)[];
+type Query = (
+  world: World,
+  groups: Groups2d,
+  stray?: Stray,
+) => () => readonly (EntityId | undefined)[];
 
 /** The casts and the overlap: the queries whose only filter is `groups`. */
 const SWEPT: Record<string, Query> = {
   castRay:
-    ({ physics }, groups) =>
+    ({ physics }, groups, stray) =>
     () =>
-      ENDS.map((end) => physics2d.castRay(physics, { ...end, groups }).entity),
+      ENDS.map((end) => physics2d.castRay(physics, passed({ ...end, groups }, stray)).entity),
   castShape:
-    ({ physics }, groups) =>
+    ({ physics }, groups, stray) =>
     () =>
-      ENDS.map((end) => physics2d.castShape(physics, { ...end, shape: PROBE, groups }).entity),
-  useRaycast: ({ engine }, groups) => {
+      ENDS.map(
+        (end) =>
+          physics2d.castShape(physics, passed({ ...end, shape: PROBE, groups }, stray)).entity,
+      ),
+  useRaycast: ({ engine }, groups, stray) => {
     const rays = engine.run(() =>
       ENDS.map(({ origin, direction }) =>
-        physics2d.useRaycast({ origin: () => origin, direction, groups }),
+        physics2d.useRaycast(passed({ origin: () => origin, direction, groups }, stray)),
       ),
     );
     return () => rays.map((ray) => ray.entity);
   },
-  useShapeCast: ({ engine }, groups) => {
+  useShapeCast: ({ engine }, groups, stray) => {
     const casts = engine.run(() =>
       ENDS.map(({ origin, direction }) =>
-        physics2d.useShapeCast({ shape: PROBE, origin: () => origin, direction, groups }),
+        physics2d.useShapeCast(
+          passed({ shape: PROBE, origin: () => origin, direction, groups }, stray),
+        ),
       ),
     );
     return () => casts.map((cast) => cast.entity);
   },
-  useOverlap: ({ engine }, groups) => {
+  useOverlap: ({ engine }, groups, stray) => {
     const zone = engine.run(() =>
-      physics2d.useOverlap({ shape: AREA, origin: () => CENTRE, groups }),
+      physics2d.useOverlap(passed({ shape: AREA, origin: () => CENTRE, groups }, stray)),
     );
     return () => zone.entities;
   },
@@ -111,7 +126,7 @@ const EVERY: Record<string, Query> = {
   ...Object.fromEntries(
     Object.entries(POINTS).map(([name, query]): [string, Query] => [
       name,
-      (world, groups) => () => query(world, { groups }),
+      (world, groups, stray) => () => query(world, passed({ groups }, stray)),
     ]),
   ),
 };
@@ -138,10 +153,10 @@ function answer(world: World, run: () => readonly (EntityId | undefined)[]): str
 }
 
 /** What each query of `queries` sees with `groups`, after one step. */
-async function look(world: World, queries: Record<string, Query>, groups: Groups2d) {
+async function look(world: World, queries: Record<string, Query>, groups: Groups2d, stray?: Stray) {
   const reads = Object.entries(queries).map(([name, query]) => {
     let read: ReturnType<Query> = () => [];
-    const code = codeOf(() => (read = query(world, groups)));
+    const code = codeOf(() => (read = query(world, groups, stray)));
     return { name, code, read };
   });
   await world.handle.advance(1, STEP);
@@ -175,6 +190,26 @@ describe("2D collision groups in queries", () => {
     const found: unknown[] = [];
     for (const [groups] of cases) found.push(await look(world, EVERY, groups));
     expect(found).toEqual(cases.map(([, seen]) => each(EVERY, seen)));
+  });
+
+  it("2d a query filters with groups only", async () => {
+    const world = await openWorld();
+    world.box("open", 7.5, {});
+    await world.handle.advance(1, STEP);
+    const all = ["enemy", "ground", "open", "wall"];
+    const { useOverlap, ...casts } = SWEPT;
+    /** `groups`, what a query sees with it, and the nearest of those from each end. */
+    const cases: [Groups2d, string[], string[]][] = [
+      [undefined, all, ["enemy", "wall"]],
+      [Groups.enemy, ["enemy", "open"], ["enemy", "open"]],
+      [Groups.ground, ["ground", "open"], ["ground", "open"]],
+      [[], [], []],
+    ];
+    const found: unknown[] = [];
+    for (const [groups] of cases) found.push(await look(world, EVERY, groups, STRAY));
+    expect(found).toEqual(
+      cases.map(([, seen, nearest]) => ({ ...each(EVERY, seen), ...each(casts, nearest) })),
+    );
   });
 
   it("2d groups over mask", async () => {
