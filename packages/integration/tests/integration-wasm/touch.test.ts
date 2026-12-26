@@ -37,11 +37,16 @@ interface Service {
   write(id: EntityId, colliderId: number): void;
 }
 
+/** The plugin option of the event merge; left out, the plugin default. */
+interface Merge {
+  readonly coalesceEvents?: boolean;
+}
+
 interface Dim {
   readonly variant: "physics2d" | "physics3d";
   /** The count after `write` on a sensor that counts 1. */
   readonly written: number;
-  install(engine: GwenEngine): Promise<Service>;
+  install(engine: GwenEngine, merge?: Merge): Promise<Service>;
   fixed(): { disable(): void };
   dynamic(gravityScale: number): void;
   ball(options: Ball): Handle;
@@ -56,8 +61,8 @@ const material = { friction: 0, restitution: 1 };
 const dim2d: Dim = {
   variant: "physics2d",
   written: 2,
-  async install(engine) {
-    const config = { ...shared, gravity: { x: 0, y: gravity }, pixelsPerMeter: 1 };
+  async install(engine, merge) {
+    const config = { ...shared, ...merge, gravity: { x: 0, y: gravity }, pixelsPerMeter: 1 };
     await engine.use(p2.Physics2DPlugin(config));
     const physics = engine.inject("physics2d");
     return {
@@ -89,8 +94,9 @@ const dim2d: Dim = {
 const dim3d: Dim = {
   variant: "physics3d",
   written: 7,
-  async install(engine) {
-    await engine.use(p3.Physics3DPlugin({ ...shared, gravity: { x: 0, y: gravity, z: 0 } }));
+  async install(engine, merge) {
+    const config = { ...shared, ...merge, gravity: { x: 0, y: gravity, z: 0 } };
+    await engine.use(p3.Physics3DPlugin(config));
     const physics = engine.inject("physics3d");
     return {
       add(id, kind, x, balls, vx = 0) {
@@ -144,11 +150,11 @@ function first<T>(made: readonly T[]): T {
 }
 
 /** An engine with the plugin of `dim`, released after the test, or now when the install throws. */
-async function boot(dim: Dim) {
+async function boot(dim: Dim, merge?: Merge) {
   const handle = await createRealEngine({ variant: dim.variant, maxEntities: 32 });
   let kept = false;
   try {
-    const service = await dim.install(handle.engine);
+    const service = await dim.install(handle.engine, merge);
     opened.push(handle);
     kept = true;
     return { handle, service };
@@ -157,8 +163,8 @@ async function boot(dim: Dim) {
   }
 }
 
-async function open(dim: Dim) {
-  const { handle, service } = await boot(dim);
+async function open(dim: Dim, merge?: Merge) {
+  const { handle, service } = await boot(dim, merge);
   const { engine } = handle;
   const errors: string[] = [];
   engine.hooks.hook("engine:error", (error) => void errors.push(error.code));
@@ -399,26 +405,35 @@ describe.each([dim2d, dim3d])("touches, $variant", (dim) => {
   });
 
   it("end start end", async () => {
-    const world = await open(dim);
-    const { parts } = await world.actor(() => {
-      dim.fixed();
-      return dim.blade();
-    });
-    const log = listen(parts);
-    for (const x of [-0.5, 0.5]) world.other(x, [{ radius: 0, halfWidth: 0.05 }], "fixed");
-    const fast = world.engine.createEntity();
-    world.service.add(fast, "dynamic", 0, [{ radius: 0.1 }], 220);
-    await world.step(2);
-    const before = [parts.touching, log.splice(0).length > 0];
-    await world.step(1);
+    // In one step, a fast ball leaves the blade, comes back and leaves again.
+    const cross = async (merge?: Merge) => {
+      const world = await open(dim, merge);
+      const { parts } = await world.actor(() => {
+        dim.fixed();
+        return dim.blade();
+      });
+      const log = listen(parts);
+      for (const x of [-0.5, 0.5]) world.other(x, [{ radius: 0, halfWidth: 0.05 }], "fixed");
+      const fast = world.engine.createEntity();
+      world.service.add(fast, "dynamic", 0, [{ radius: 0.1 }], 220);
+      await world.step(2);
+      const before = [parts.touching, log.splice(0).length > 0];
+      await world.step(1);
+      return { fast, seen: [before, parts.touching, log] };
+    };
+    const merged = await cross();
+    const every = await cross({ coalesceEvents: false });
 
-    expect([before, parts.touching, log]).toEqual([
-      [1, true],
-      0,
+    expect([merged.seen, every.seen]).toEqual([
+      [[1, true], 0, [["exit", merged.fast]]],
       [
-        ["exit", fast],
-        ["enter", fast],
-        ["exit", fast],
+        [1, true],
+        0,
+        [
+          ["exit", every.fast],
+          ["enter", every.fast],
+          ["exit", every.fast],
+        ],
       ],
     ]);
   });
