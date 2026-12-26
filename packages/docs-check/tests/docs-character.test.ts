@@ -11,6 +11,9 @@ const PAGES = [
 ] as const;
 const SIGNATURE =
   "useCharacterController(opts?: CharacterControllerOpts): UseCharacterControllerHandle";
+const API_PAGES = ["api/physics2d", "api/physics3d", "fr/api/physics2d", "fr/api/physics3d"];
+/** The game loop of the 2D guide: it holds with the default gravity, +Y down. */
+const LOOP_2D = "velocity.y = hero.grounded ? (jump.pressed ? -300 : 0) : velocity.y + 900 * dt;";
 
 const at = (file: string): URL => new URL(`../../../${file}`, import.meta.url);
 
@@ -38,5 +41,26 @@ describe("character controller guide", () => {
     const menus = readFileSync(at("docs/.vitepress/config.ts"), "utf8");
     expect(menus).toContain("link: '/physics/character-controller'");
     expect(menus).toContain("link: '/fr/physics/character-controller'");
+  });
+
+  it("shows the 2D hero", () => {
+    for (const file of PAGES) {
+      const heroes = fencesOf(file).filter((fence) => fence.code.includes('"@gwenjs/physics2d"'));
+      const code = heroes.map((fence) => fence.code).join("\n");
+      expect(code, file).toContain("useCharacterController({");
+      expect(code, file).toContain(LOOP_2D);
+      expect(readFileSync(at(file), "utf8"), file).toContain("`gravity.y < 0`");
+    }
+  });
+
+  it("API pages list the controller", () => {
+    for (const page of API_PAGES) {
+      const text = readFileSync(at(`docs/${page}.md`), "utf8");
+      const [, entry = ""] = text.split(/^#+ useCharacterController\(options\?\).*$/m);
+      const [own = ""] = entry.split(/^##/m);
+      expect(own, page).toContain("UseCharacterControllerHandle");
+      expect(own, page).toContain("/physics/character-controller");
+      expect(own, page).not.toContain("```");
+    }
   });
 });
