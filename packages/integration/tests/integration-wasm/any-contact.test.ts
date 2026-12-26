@@ -30,12 +30,7 @@ interface Service {
   move(id: EntityId, x: number, y: number): void;
 }
 
-interface Handle {
-  enabled: boolean;
-  remove(): void;
-  onEnter(fn: (other: EntityId) => void): void;
-  onExit(fn: (other: EntityId) => void): void;
-}
+type Handle = Pick<p2.BoxColliderHandle, "enabled" | "remove" | "onEnter" | "onExit">;
 
 interface Dim {
   readonly variant: "physics2d" | "physics3d";
@@ -173,13 +168,13 @@ async function open(dim: Dim) {
     pair: (x: number) => [add("fixed", x, 0), add("dynamic", x, 0.95)] as const,
     any: (fn: Any) => engine.run(() => dim.any(fn)),
     async actor<T>(factory: (id: EntityId) => T) {
-      const made: T[] = [];
-      const Actor = defineActor(Prefab, () => void made.push(factory(useEntityId())));
+      const made: { parts: T }[] = [];
+      const Actor = defineActor(Prefab, () => void made.push({ parts: factory(useEntityId()) }));
       await engine.use(Actor._plugin);
       const id = engine.run(() => Actor._plugin.spawn());
-      const [parts] = made;
-      if (parts === undefined) throw new Error("the factory did not run");
-      return { id, parts };
+      const [first] = made;
+      if (first === undefined) throw new Error("the factory did not run");
+      return { id, parts: first.parts };
     },
   };
 }
@@ -386,18 +381,9 @@ describe.each([dim2d, dim3d])("any contact, $variant", (dim) => {
     expect(second).toBe(first);
     if (first === undefined) return;
     const fields = ["self", "otherCollider", "normalX", "normalY"] as const;
-    if (__GWEN_DEV__) {
-      for (const field of fields) {
-        expect(
-          thrown(() => first[field]),
-          field,
-        ).toMatchObject(EXPIRED);
-      }
-    } else {
-      for (const field of fields) {
-        const descriptor = Object.getOwnPropertyDescriptor(first, field);
-        expect(descriptor, field).toHaveProperty("value");
-      }
+    for (const field of fields) {
+      if (__GWEN_DEV__) expect(thrown(() => first[field])).toMatchObject(EXPIRED);
+      else expect(Object.getOwnPropertyDescriptor(first, field)).toHaveProperty("value");
     }
   });
 

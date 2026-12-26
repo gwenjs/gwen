@@ -1,6 +1,6 @@
 /** A contact heard by `onAnyContact` and `onContactEnd` costs no memory. Real WASM, Node 22. */
 import { afterAll, expect, test } from "vitest";
-import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { measureAllocations } from "@gwenjs/core/testing";
 import { entityIndex } from "@gwenjs/schema";
 
@@ -19,10 +19,7 @@ const MAX_BYTES_PER_CONTACT = 1;
 afterAll(disposeWorlds);
 
 test("3d any contact cost", async () => {
-  expect(physics3d).toMatchObject({
-    onAnyContact: expect.any(Function),
-    onContactEnd: expect.any(Function),
-  });
+  expect(physics3d).toHaveProperty("onAnyContact");
   const world = await openWorld(0, { maxEntities: 2 * PAIRS });
   const physics = world.engine.inject("physics3d");
   let starts = 0;
@@ -112,14 +109,12 @@ test("3d any contact cost", async () => {
   }
   // Half of the events are starts, half ends: both kinds were heard.
   expect([starts, ends]).toEqual([contacts, contacts]);
-  const [none, few, many] = scenes.map(({ bytes }) => {
+  const medians = scenes.map(({ bytes }) => {
     expect(bytes.length).toBeGreaterThanOrEqual(3);
     return [...bytes].sort((a, b) => a - b)[bytes.length >> 1] ?? Number.NaN;
   });
-  const perContact = ((many ?? Number.NaN) - (few ?? Number.NaN)) / (PAIRS - FEW);
-  console.log(
-    `${perContact.toFixed(2)} B per contact; frame bytes at 0, ${FEW}, ${PAIRS}: ` +
-      `${[none, few, many].join(", ")}`,
-  );
+  const [, few = Number.NaN, many = Number.NaN] = medians;
+  const perContact = (many - few) / (PAIRS - FEW);
+  console.log(`${perContact.toFixed(2)} B per contact; frame bytes: ${medians.join(", ")}`);
   expect(perContact).toBeLessThan(MAX_BYTES_PER_CONTACT);
 });

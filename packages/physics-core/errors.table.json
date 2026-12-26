@@ -41,6 +41,20 @@
         "cause": "Dev seulement. Un collider a un groupe d'une autre table `defineCollisions` que la première utilisée dans ce monde. Deux tables avec les mêmes noms, le même ordre et les mêmes liens n'en font qu'une. Le message nomme les deux groupes. Une build de production ne vérifie pas.",
         "fix": "Gardez une seule table. Après une modification de la table, rechargez la page."
       }
+    },
+    {
+      "name": "CONTACT_EXPIRED",
+      "kind": "error",
+      "constant": false,
+      "engine": false,
+      "en": {
+        "cause": "Dev only. A field of the contact of `onAnyContact` was read after its callback returned. One object serves every contact. A production build does not check.",
+        "fix": "Copy the fields you keep inside the callback."
+      },
+      "fr": {
+        "cause": "Dev seulement. Un champ du contact de `onAnyContact` a été lu après le retour de son callback. Un seul objet sert à tous les contacts. Une build de production ne vérifie pas.",
+        "fix": "Copiez dans le callback les champs que vous gardez."
+      }
     }
   ]
 }
