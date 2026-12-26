@@ -120,14 +120,11 @@ export function addColliderImpl(
 
   if (ctx.backendMode === "wasm") {
     try {
-      const key = bvhKey(slot, colliderId);
-      const before = ctx._pendingBvhLoads.get(key);
-      const added = addColliderWasm(ctx, slot, finalOptions, colliderId);
-      // A mesh that loads writes its group when it lands: a refused one changes nothing.
-      if (ctx._pendingBvhLoads.get(key) === before) {
-        ctx.group?.(entityId, colliderId, finalOptions.group);
-      }
-      return added;
+      // A mesh that loads notes its group when it lands, so a refused one changes nothing.
+      const note = () => ctx.group(entityId, colliderId, finalOptions.group);
+      const added = addColliderWasm(ctx, slot, finalOptions, colliderId, note);
+      if (added) note();
+      return added ?? true;
     } catch (err: unknown) {
       undo();
       throw err;
@@ -192,7 +189,7 @@ export function createRemoveCollider(ctx: PluginContext): Physics3DAPI["removeCo
 
     if (colliders !== undefined && at !== -1) colliders.splice(at, 1);
     ctx.activeSensors.get(slot)?.delete(colliderId);
-    ctx.group?.(entityId, colliderId);
+    ctx.group(entityId, colliderId);
     return removed;
   };
 }
@@ -227,7 +224,7 @@ export function createRebuildMeshCollider(ctx: PluginContext): Physics3DAPI["reb
           filter,
         ),
       );
-      ctx.group?.(entityId, colliderId, options?.group);
+      ctx.group(entityId, colliderId, options?.group);
       // In a load too: the collider is in the world now.
       const load = ctx._pendingBvhLoads.get(bvhKey(slot, colliderId));
       if (load) load.landed = true;
@@ -324,7 +321,7 @@ export function createBulkSpawnStaticBoxes(
         };
         setBodyOwner(ctx, slot, handle);
         // The one collider of a box has id 0.
-        ctx.group?.(spawnedId, 0, options.group);
+        ctx.group(spawnedId, 0, options.group);
         if (__GWEN_DEV__) noteBulkBox(handle, options.halfExtents, i);
       }
       return { entityIds: entityIds.slice(0, spawned), count: spawned };
@@ -402,9 +399,10 @@ export function createAddCompoundCollider(ctx: PluginContext): Physics3DAPI["add
       const registered = existing ?? [];
       if (existing === undefined) ctx.localColliders.set(slot, registered);
       shapes.forEach((shape, i) => {
-        const id = uncheckedAt(colliderIds, i);
-        registered.push(shapeSpecToColliderOptions(shape, id, layer, mask));
-        ctx.group?.(entityId, id, options.group);
+        registered.push(
+          shapeSpecToColliderOptions(shape, uncheckedAt(colliderIds, i), layer, mask),
+        );
+        ctx.group(entityId, uncheckedAt(colliderIds, i), options.group);
       });
     } else {
       shapes.forEach((shape, i) => {

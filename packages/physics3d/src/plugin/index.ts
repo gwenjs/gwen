@@ -97,7 +97,7 @@ function makeAdapter(
   const contexts = createEngineLocal(() => {
     const cfg = normalizePhysics3DConfig(config);
     const layerRegistry = buildLayerRegistry(cfg.layers);
-    return createPluginContext(cfg, layerRegistry, real);
+    return createPluginContext(cfg, layerRegistry, real, adapterCtx.group);
   });
   /**
    * This engine's context, resolved once. A service call must not read the ambient engine: two
@@ -105,7 +105,6 @@ function makeAdapter(
    * and keeps the object, so a held service still reads the one `ctx`.
    */
   const ctx = contexts.get(real);
-  ctx.group = adapterCtx.group;
 
   /**
    * Glue for this call, or null when this engine has no core bridge yet.

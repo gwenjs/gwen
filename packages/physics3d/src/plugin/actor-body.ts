@@ -202,7 +202,10 @@ function build(
     colliders.forEach((collider, id) => {
       if (collider === undefined) return;
       const options = optionsOf(id, collider, body);
-      if (id < recorded.length) return void trackLocalCollider(ctx, slot, options, id);
+      if (id < recorded.length) {
+        ctx.group(entityId, id, options.group);
+        return void trackLocalCollider(ctx, slot, options, id);
+      }
       addShape(ctx, entityId, options);
     });
     return handle.bodyId;
@@ -333,6 +336,7 @@ function bodiesOf(physics: Physics3DAPI): Bodies {
       call("physics3d_set_collider_groups", () =>
         bridge().physics3d_set_collider_groups(slot, id, membership, filter),
       );
+      ctx.group(entityId, id, collider.group);
     },
   });
   const made = { use, lone };
