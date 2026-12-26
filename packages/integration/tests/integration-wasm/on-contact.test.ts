@@ -113,9 +113,14 @@ afterEach(async () => {
 
 async function open(dim: Dim) {
   const handle = await createRealEngine({ variant: dim.variant, maxEntities: 32 });
-  opened.push(handle);
   const { engine } = handle;
-  const service = await dim.install(engine);
+  let service: Awaited<ReturnType<Dim["install"]>> | undefined;
+  try {
+    service = await dim.install(engine);
+    opened.push(handle);
+  } finally {
+    if (!service) await handle.dispose();
+  }
   /** Gives `id` a body at height `h`. */
   const body = (id: EntityId, kind: Kind, x: number, h: number, boxes: readonly Box[] = [{}]) =>
     service.add(id, kind, x, dim.up * h, boxes);
