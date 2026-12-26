@@ -323,10 +323,11 @@ describe("3D contact.otherGroup", () => {
     expect(await twinTouch(0)).toEqual([[1, "item"]]);
     expect(await touch(0)).toEqual([[1, undefined]]);
     // A pool reuse keeps the group.
+    let own: BodyCollider | undefined;
     physics.removeBody(next);
     const pool = await world.pooled(() => {
       useStaticBody();
-      useSphereCollider({ radius: 0.5, group: Groups.player });
+      own = useSphereCollider({ radius: 0.5, group: Groups.player });
     });
     const id = pool.acquire();
     expect(await touch(0)).toEqual([[0, "player"]]);
@@ -334,6 +335,14 @@ describe("3D contact.otherGroup", () => {
     await world.advance(2);
     expect(pool.acquire()).toBe(id);
     expect(await touch(0)).toEqual([[0, "player"]]);
+    // The actor frees an id, then the service takes it.
+    const freed = await world.actor(() => {
+      useStaticBody();
+      return useSphereCollider({ radius: 0.5, offsetX: 20, group: Groups.player });
+    });
+    freed.parts.remove();
+    physics.addCollider(freed.id, { shape: BOX, colliderId: 0, offsetX: 20 });
+    expect(await touch(20)).toEqual([[0, undefined]]);
   });
 
   it("otherGroup throws after its callback", async () => {
