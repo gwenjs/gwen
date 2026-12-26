@@ -8,7 +8,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const OPTIONS = ["sensor", "friction", "restitution", "oneWay", "offsetX", "layer", "mask"];
+const OPTIONS = ["sensor", "friction", "restitution", "oneWay", "offsetX"];
+/** The API pages also name the options the guide no longer shows. */
+const API_OPTIONS = [...OPTIONS, "layer", "mask"];
 
 /** The text from the line `head` starts to the next heading of the same or a higher level. */
 function section(file: string, head: string): string {
@@ -35,7 +37,8 @@ describe("the 2D round shape pages", () => {
     ] as const;
     const gaps: string[] = [];
     for (const [root, total, cylinder, head] of pages) {
-      const options = OPTIONS.map((option) => `\`${option}`);
+      const options = API_OPTIONS.map((option) => `\`${option}`);
+      const guided = OPTIONS.map((option) => `\`${option}`);
       const api = `${root}/api/physics2d.md`;
       const sphere = section(api, "### useSphereCollider(options)");
       const capsule = section(api, "### useCapsuleCollider(options)");
@@ -45,7 +48,7 @@ describe("the 2D round shape pages", () => {
         ...missing(capsule, [...options, total, cylinder]).map(
           (fact) => `${root} api capsule: ${fact}`,
         ),
-        ...missing(guide, [...options, total, cylinder]).map((fact) => `${root} guide: ${fact}`),
+        ...missing(guide, [...guided, total, cylinder]).map((fact) => `${root} guide: ${fact}`),
       );
     }
     expect(gaps).toEqual([]);
