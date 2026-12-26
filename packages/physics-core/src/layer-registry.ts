@@ -83,10 +83,11 @@ export class LayerRegistry {
     options: ColliderBits,
     owner: { readonly log: { warn(message: string): void } },
   ): [membership: number, filter: number] {
-    if (__GWEN_DEV__ && !this.warned) {
+    if (__GWEN_DEV__) {
       if (
-        ("layer" in options && options.layer !== undefined) ||
-        ("mask" in options && options.mask !== undefined)
+        !this.warned &&
+        (("layer" in options && options.layer !== undefined) ||
+          ("mask" in options && options.mask !== undefined))
       ) {
         this.warned = true;
         owner.log.warn(
