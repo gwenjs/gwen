@@ -10,9 +10,9 @@ import "@gwenjs/physics2d";
 import { Physics2DPlugin } from "@gwenjs/physics2d";
 import { onContact } from "@gwenjs/physics2d";
 import {
-  _dispatchSensorEnter as dispatchSensor2d,
-  onSensorEnter as onSensorEnter2d,
-} from "@gwenjs/physics2d/internal";
+  useSphereCollider as useSphereCollider2d,
+  useStaticBody as useStaticBody2d,
+} from "@gwenjs/physics2d";
 import type { Physics2DAPI } from "@gwenjs/physics2d";
 import "@gwenjs/physics3d";
 import { Physics3DPlugin, useSphereCollider, useStaticBody } from "@gwenjs/physics3d";
@@ -130,9 +130,9 @@ describe("physics2d contact payload", () => {
         onContact((event) => {
           contacts.push(event.started);
         }, sensor);
-        onSensorEnter2d(0, (id) => {
-          sensors.push(id);
-        });
+      });
+      engine.hooks.hook("physics:sensor:changed", (entityId, sensorId, state) => {
+        if (sensorId === 0 && state.isActive) sensors.push(entityId);
       });
       physics.addRigidBody(sensor, "dynamic", undefined, undefined, { gravityScale: 0 });
       physics.addBoxCollider(sensor, 16, 16, { friction: 0, isSensor: true, colliderId: 0 });
@@ -151,29 +151,25 @@ describe("sensor callbacks survive the other entity", () => {
   it("keeps the 2d callback after the other sensor entity is destroyed", async () => {
     const handle = await createRealEngine({ variant: "physics2d", maxEntities: 32 });
     try {
-      const { engine } = handle;
+      const { engine, advance } = handle;
       await engine.use(Physics2DPlugin({ gravity: { x: 0, y: 0 } }));
       const hits = new Map<EntityId, number>();
       const Actor = defineActor(Prefab, () => {
         const id = useEntityId();
-        onSensorEnter2d(0, () => {
+        useStaticBody2d();
+        useSphereCollider2d({ radius: 0.5, sensor: true }).onEnter(() => {
           hits.set(id, (hits.get(id) ?? 0) + 1);
         });
       });
       await engine.use(Actor._plugin);
       const idA = engine.run(() => Actor._plugin.spawn());
       const idB = engine.run(() => Actor._plugin.spawn());
-      const physics = engine.inject("physics2d");
-      const sensor = (id: EntityId): void => {
-        physics.addRigidBody(id, "fixed");
-        physics.addBoxCollider(id, 0.5, 0.5, { friction: 0, isSensor: true, colliderId: 0 });
-      };
-      sensor(idA);
-      sensor(idB);
       engine.destroyEntity(idA);
-      engine.run(() => {
-        dispatchSensor2d(0, idB);
-      });
+      const physics = engine.inject("physics2d");
+      const visitor = engine.createEntity();
+      physics.addRigidBody(visitor, "dynamic", 0, 0, { gravityScale: 0 });
+      physics.addBallCollider(visitor, 0.5);
+      await advance(2, 1 / 60);
       expect(hits.get(idB)).toBe(1);
       expect(hits.get(idA) ?? 0).toBe(0);
     } finally {
@@ -212,30 +208,27 @@ describe("sensor callbacks survive the other entity", () => {
   it("removes the 2d callback of the destroyed entity", async () => {
     const handle = await createRealEngine({ variant: "physics2d", maxEntities: 32 });
     try {
-      const { engine } = handle;
+      const { engine, advance } = handle;
       await engine.use(Physics2DPlugin({ gravity: { x: 0, y: 0 } }));
-      const hits = new Map<EntityId, number>();
+      const calls: string[] = [];
       const Actor = defineActor(Prefab, () => {
-        const id = useEntityId();
-        onSensorEnter2d(0, () => {
-          hits.set(id, (hits.get(id) ?? 0) + 1);
-        });
+        useStaticBody2d();
+        const sensor = useSphereCollider2d({ radius: 0.5, sensor: true });
+        sensor.onEnter(() => void calls.push("enter"));
+        sensor.onExit(() => void calls.push("exit"));
       });
       await engine.use(Actor._plugin);
       const idA = engine.run(() => Actor._plugin.spawn());
       const physics = engine.inject("physics2d");
-      physics.addRigidBody(idA, "fixed");
-      physics.addBoxCollider(idA, 0.5, 0.5, { friction: 0, isSensor: true, colliderId: 0 });
-      engine.run(() => {
-        dispatchSensor2d(0, idA);
-      });
-      const before = hits.get(idA) ?? 0;
+      const visitor = engine.createEntity();
+      physics.addRigidBody(visitor, "dynamic", 0, 0, { gravityScale: 0 });
+      physics.addBallCollider(visitor, 0.5);
+      await advance(2, 1 / 60);
+      const before = [...calls];
       engine.destroyEntity(idA);
-      engine.run(() => {
-        dispatchSensor2d(0, idA);
-      });
-      expect(before).toBe(1);
-      expect(hits.get(idA) ?? 0).toBe(1);
+      await advance(2, 1 / 60);
+      expect(before).toEqual(["enter"]);
+      expect(calls).toEqual(["enter"]);
     } finally {
       await handle.dispose();
     }

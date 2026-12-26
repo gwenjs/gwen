@@ -7,7 +7,6 @@ import { createEntityId, GwenError } from "@gwenjs/schema";
 import { PhysicsStaleEntityError } from "@gwenjs/physics-core";
 import { usePhysics2D } from "../src/composables";
 import * as contact from "../src/composables/on-contact";
-import * as sensor from "../src/composables/on-sensor";
 import { useStaticBody } from "../src/composables/use-static-body";
 import * as errors from "../src/errors";
 import { Physics2DPlugin } from "../src/index";
@@ -121,9 +120,6 @@ describe("physics2d error messages", () => {
   it.each([
     ["usePhysics2D", () => usePhysics2D()],
     ["useStaticBody", () => useStaticBody()],
-    ["Physics2DPlugin", () => sensor._dispatchSensorEnter(1, 1n)],
-    ["Physics2DPlugin", () => sensor._dispatchSensorExit(1, 1n)],
-    ["Physics2DPlugin", () => sensor._clearSensorCallbacks(1)],
     [
       "Physics2DPlugin",
       () => contact._dispatchContactEvent({ entityA: 1n, entityB: 2n, started: true }),

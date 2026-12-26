@@ -23,7 +23,7 @@ import { useActorBody2D } from "../plugin/actor-body";
  * @example
  * ```typescript
  * const zone = useSphereCollider({ radius: 64, sensor: true })
- * onSensorEnter(zone.colliderId, (playerId) => { ... })
+ * zone.onEnter((playerId) => { ... })
  * ```
  *
  * @since 1.0.0

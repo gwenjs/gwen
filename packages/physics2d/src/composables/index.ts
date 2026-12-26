@@ -12,7 +12,6 @@ export type {
 } from "@gwenjs/physics-core";
 export { defineLayers } from "./define-layers";
 export { onContact } from "./on-contact";
-export { onSensorEnter, onSensorExit } from "./on-sensor";
 export { useKinematicBody } from "./use-kinematic-body";
 export { useCharacterController } from "./use-character-controller";
 export type {

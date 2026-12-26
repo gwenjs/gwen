@@ -10,7 +10,6 @@ import { defineComponent } from "#gwen/core";
 import { Types, type EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import { usePhysics2D } from "../../src/composables";
-import { onSensorEnter } from "../../src/composables/on-sensor";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
@@ -37,7 +36,7 @@ type Extra = {
   restitution?: number;
   oneWay?: boolean;
 };
-type Add = (extra: Extra) => { readonly colliderId: number };
+type Add = (extra: Extra) => ReturnType<typeof useSphereCollider>;
 
 /** A body nothing moves: a collider on it holds a ball in place. */
 const HEAVY = { gravityScale: 0, mass: 1e6, fixedRotation: true };
@@ -90,7 +89,7 @@ async function holding(add: Add, late: boolean, solid: Extra = {}) {
   const costs: number[] = [];
   const ids: number[] = [];
   const entered: EntityId[] = [];
-  const actor = await world.spawn(() => {
+  await world.spawn(() => {
     const body = useDynamicBody({ ...HEAVY, layer: 4, mask: 8 });
     if (late) void body.bodyId;
     for (const extra of [
@@ -98,11 +97,12 @@ async function holding(add: Add, late: boolean, solid: Extra = {}) {
       { offsetX: -3, sensor: true },
     ]) {
       const before = world.builds();
-      ids.push(add(extra).colliderId);
+      const collider = add(extra);
+      ids.push(collider.colliderId);
       costs.push(world.builds() - before);
+      // The callback names who entered the sensor.
+      if (collider.isSensor) collider.onEnter((other) => void entered.push(other));
     }
-    // The callback names the actor of the sensor.
-    onSensorEnter(ids[1] ?? -1, (entityId) => void entered.push(entityId));
   });
   const meets = { layer: 8, mask: 4 };
   const held = world.ball([3, 6], 0, meets);
@@ -118,7 +118,7 @@ async function holding(add: Add, late: boolean, solid: Extra = {}) {
     ids,
     rest: tenth(world.y(held)),
     passed: [passing, ...others].map((id) => fell(world.y(id))),
-    entered: entered.map((id) => id === actor),
+    entered: entered.map((id) => id === passing),
     bounced: up > 3,
   };
   return { costs, seen };

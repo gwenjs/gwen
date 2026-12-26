@@ -16,7 +16,6 @@ import { defineComponent } from "#gwen/core";
 import { Types, type EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import { usePhysics2D } from "../../src/composables";
-import { onSensorEnter, onSensorExit } from "../../src/composables/on-sensor";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
 import { bodySeams } from "../../src/internal/body-owner";
@@ -212,10 +211,10 @@ describe("2D round shapes on the body of the actor", () => {
         ["sphere", useSphereCollider({ radius: 1, offsetX: -4, sensor: true })],
         ["capsule", useCapsuleCollider({ radius: 1, height: 4, offsetX: 4, sensor: true })],
       ] as const;
-      for (const [name, { colliderId }] of zones) {
-        ids.push(colliderId);
-        onSensorEnter(colliderId, () => void seen.push(`${name} enter`));
-        onSensorExit(colliderId, () => void seen.push(`${name} exit`));
+      for (const [name, zone] of zones) {
+        ids.push(zone.colliderId);
+        zone.onEnter(() => void seen.push(`${name} enter`));
+        zone.onExit(() => void seen.push(`${name} exit`));
       }
     });
     expect(new Set(ids).size).toBe(2);
