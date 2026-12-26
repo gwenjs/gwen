@@ -686,15 +686,17 @@ export function launch(entityId: EntityId): void {
 
 `queryRadius`, `queryRect` et `pointQuery` renvoient toutes les entités qui chevauchent la forme donnée. Les trois acceptent un `QueryFilter` optionnel pour restreindre par groupe de collision.
 
-`queryRadius`, `queryRect` et `pointQuery` prennent `groups` : un `PhysicsGroup` de `defineCollisions`, un masque, un nom de couche ou une liste. `[]` ne désigne aucune couche. Un collider sans `group` ni `layer` est dans tous les groupes : une requête qui nomme un groupe le voit. Aucune requête ne prend `layer` ni `mask` : chacun est une erreur de type. En dev, un groupe d'une seconde table lève `PHYSICS:SECOND_COLLISION_TABLE`.
+`queryRadius`, `queryRect` et `pointQuery` prennent `groups` : un `PhysicsGroup` de `defineCollisions` ou une liste de ces groupes. `[]` ne voit rien. Un collider sans `group` ni `layer` est dans tous les groupes : une requête qui nomme un groupe le voit. Aucune requête ne prend `layer` ni `mask` : chacun est une erreur de type. En dev, un groupe d'une seconde table lève `PHYSICS:SECOND_COLLISION_TABLE`.
 
 ```ts check
-import { usePhysics2D } from "@gwenjs/physics2d";
+import { defineCollisions, usePhysics2D } from "@gwenjs/physics2d";
+
+const Groups = defineCollisions({ enemy: [], player: [], item: [] });
 
 export function look(x: number, y: number): void {
   const physics = usePhysics2D();
-  const nearby = physics.queryRadius(x, y, 250, { groups: ["enemy"] });
-  const inZone = physics.queryRect(x, y, 100, 50, { groups: ["player", "item"] });
+  const nearby = physics.queryRadius(x, y, 250, { groups: Groups.enemy });
+  const inZone = physics.queryRect(x, y, 100, 50, { groups: [Groups.player, Groups.item] });
   const underCursor = physics.pointQuery(x, y);
   void nearby;
   void inZone;
@@ -707,7 +709,9 @@ export function look(x: number, y: number): void {
 L'impact le plus proche d'un rayon. À appeler quand la réponse est voulue tout de suite. C'est une fonction, pas une méthode du service : un jeu qui ne lance aucun rayon ne l'embarque pas.
 
 ```ts check
-import { castRay, usePhysics2D } from "@gwenjs/physics2d";
+import { castRay, defineCollisions, usePhysics2D } from "@gwenjs/physics2d";
+
+const Groups = defineCollisions({ wall: [] });
 
 export function lineOfSight(x: number, y: number): boolean {
   const physics = usePhysics2D();
@@ -715,7 +719,7 @@ export function lineOfSight(x: number, y: number): boolean {
     origin: { x, y },
     direction: { x: 1, y: 0 },
     maxDist: 500,
-    groups: ["wall"],
+    groups: Groups.wall,
   });
   return !hit.hit;
 }
@@ -726,7 +730,7 @@ export function lineOfSight(x: number, y: number): boolean {
 | `origin` | `Vec2` | requis | Départ du rayon, en unités monde. |
 | `direction` | `Vec2` | requis | Direction du rayon. Elle n'a pas à être unitaire. |
 | `maxDist` | `number` | `100 * pixelsPerMeter` | Distance la plus longue, en unités monde. |
-| `groups` | `PhysicsGroup`, masque, nom ou liste | toutes les couches | Les couches et groupes que le rayon voit. |
+| `groups` | `PhysicsGroup` ou liste de ces groupes | tous les colliders | Les groupes que le rayon voit. |
 | `ignore` | `EntityId` | aucun | Une entité dont le corps est traversé. Une entité morte, ou sans corps, n'écarte rien. |
 | `solid` | `boolean` | `true` | `true` : un rayon parti de l'intérieur d'une forme la touche à la distance 0. `false` : il touche la face opposée. |
 
@@ -746,14 +750,16 @@ export function lineOfSight(x: number, y: number): boolean {
 - Le rayon voit le monde du dernier pas de physique.
 - Un rayon parti de l'intérieur d'une forme solide touche à la distance 0, avec une normale de `(0, 0)`.
 - Avec `out`, l'appel remplit et rend cet objet, `normal` et `point` compris, et n'en crée aucun.
-- Une origine, une direction ou un `maxDist` invalide lève [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query). Un nom de couche inconnu lève [`PHYSICS2D:UNKNOWN_LAYER`](/fr/api/errors#physics2d-unknown-layer).
+- Une origine, une direction ou un `maxDist` invalide lève [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query).
 
 ### castShape(physics, options, out?) {#cast-shape}
 
 L'impact le plus proche d'une forme qui avance dans une direction : elle trouve ce qu'un rayon frôle sans toucher. Comme `castRay`, c'est une fonction, avec la même réponse et le même `out`.
 
 ```ts check
-import { castShape, usePhysics2D } from "@gwenjs/physics2d";
+import { castShape, defineCollisions, usePhysics2D } from "@gwenjs/physics2d";
+
+const Groups = defineCollisions({ wall: [] });
 
 export function roomAhead(x: number, y: number): number {
   const physics = usePhysics2D();
@@ -762,7 +768,7 @@ export function roomAhead(x: number, y: number): number {
     origin: { x, y },
     direction: { x: 1, y: 0 },
     maxDist: 8,
-    groups: ["wall"],
+    groups: Groups.wall,
   });
   return hit.hit ? hit.distance : 8;
 }
@@ -778,7 +784,7 @@ Elle prend les options de `castRay` sauf `solid`, et en plus :
 - Une forme qui recouvre ou touche un collider au départ le touche à la distance 0, quelle que soit la direction, avec une normale de `(0, 0)` et `origin` comme point.
 - `distance` est le chemin parcouru par `origin`. `point` et `normal` sont sur le collider touché.
 - La réponse nomme un seul collider. [`useOverlap`](#use-overlap) liste tout ce qu'une forme recouvre ou touche.
-- Une taille négative, ou qui n'est pas un nombre, lève [`PHYSICS2D:INVALID_COLLIDER`](/fr/api/errors#physics2d-invalid-collider). Une origine, un angle, une direction ou un `maxDist` invalide lève [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query). Un nom de couche inconnu lève [`PHYSICS2D:UNKNOWN_LAYER`](/fr/api/errors#physics2d-unknown-layer).
+- Une taille négative, ou qui n'est pas un nombre, lève [`PHYSICS2D:INVALID_COLLIDER`](/fr/api/errors#physics2d-invalid-collider). Une origine, un angle, une direction ou un `maxDist` invalide lève [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query).
 
 ### useRaycast(options) {#use-raycast}
 
@@ -796,7 +802,7 @@ export function watchGround(at: { x: number; y: number }): void {
 }
 ```
 
-- `groups`, `maxDist` et `solid` sont lus à l'appel : un nom de couche inconnu lève là. `origin`, `direction` et `ignore` sont lus à chaque lancer.
+- `groups`, `maxDist` et `solid` sont lus à l'appel. `origin`, `direction` et `ignore` sont lus à chaque lancer.
 - Un capteur est touché comme tout collider. `groups` permet d'écarter les capteurs. Une frame sans pas (`dt` 0, simulation retenue) ne lance rien et garde la dernière réponse. Les vecteurs `normal` et `point` sont réutilisés : ce sont les mêmes objets à chaque pas. Copiez une valeur que vous gardez.
 - Le rayon s'arrête quand sa portée se termine (acteur, système, plugin), au retrait du plugin physique, à `dispose()` ou à l'arrêt du moteur. Le handle lit alors une absence d'impact. Dans `engine.run()` il n'y a pas de portée : appelez `dispose()`. Un acteur d'un pool, une fois relâché, lit une absence d'impact jusqu'au premier lancer de sa vie suivante.
 - Un lancer qui échoue pendant une frame est signalé sur `engine:error`, et le handle lit une absence d'impact. Une origine ou une direction invalide donne [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query).
@@ -808,7 +814,9 @@ Une forme lancée après chaque pas de physique : `useRaycast` pour une forme. I
 ```ts check
 import { onUpdate } from "@gwenjs/core/system";
 import type { EntityId } from "@gwenjs/core";
-import { useShapeCast } from "@gwenjs/physics2d";
+import { defineCollisions, useShapeCast } from "@gwenjs/physics2d";
+
+const Groups = defineCollisions({ ground: [] });
 
 export function watchAhead(at: { x: number; y: number }, self: EntityId): void {
   const ahead = useShapeCast({
@@ -816,7 +824,7 @@ export function watchAhead(at: { x: number; y: number }, self: EntityId): void {
     origin: () => at,
     direction: { x: 1, y: 0 },
     maxDist: 16,
-    groups: ["ground"],
+    groups: Groups.ground,
     ignore: self,
   });
   onUpdate(() => {
@@ -825,7 +833,7 @@ export function watchAhead(at: { x: number; y: number }, self: EntityId): void {
 }
 ```
 
-- `groups` et `maxDist` sont lus à l'appel : un nom de couche inconnu lève là. `shape`, `origin`, `angle`, `direction` et `ignore` sont lus à chaque lancer.
+- `groups` et `maxDist` sont lus à l'appel. `shape`, `origin`, `angle`, `direction` et `ignore` sont lus à chaque lancer.
 - Il lance, garde sa réponse et s'arrête comme [`useRaycast`](#use-raycast).
 - Un lancer qui échoue pendant une frame est signalé sur `engine:error`, et le handle lit une absence d'impact. Une taille invalide donne [`PHYSICS2D:INVALID_COLLIDER`](/fr/api/errors#physics2d-invalid-collider), une origine, un angle ou une direction invalide [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query).
 
@@ -836,13 +844,15 @@ Les entités qu'une forme recouvre ou touche, listées après chaque pas de phys
 ```ts check
 import { onUpdate } from "@gwenjs/core/system";
 import type { EntityId } from "@gwenjs/core";
-import { useOverlap } from "@gwenjs/physics2d";
+import { defineCollisions, useOverlap } from "@gwenjs/physics2d";
+
+const Groups = defineCollisions({ enemy: [] });
 
 export function watchZone(at: { x: number; y: number }, self: EntityId): void {
   const zone = useOverlap({
     shape: { type: "sphere", radius: 40 },
     origin: () => at,
-    groups: ["enemy"],
+    groups: Groups.enemy,
     ignore: self,
     maxResults: 4,
   });
@@ -857,13 +867,13 @@ export function watchZone(at: { x: number; y: number }, self: EntityId): void {
 | `shape` | `QueryShape` | requis | Comme pour [`castShape`](#cast-shape). |
 | `origin` | `() => Vec2` | requis | Centre de la forme, en unités du monde. |
 | `angle` | `() => number` | 0 | Rotation de la forme, en radians. |
-| `groups` | `PhysicsGroup`, masque, nom ou liste | toutes les couches | Les couches et groupes que la zone voit. |
+| `groups` | `PhysicsGroup` ou liste de ces groupes | tous les colliders | Les groupes que la zone voit. |
 | `ignore` | `EntityId` | aucune | Une entité qui n'est pas listée, l'acteur lui-même par exemple. Une entité morte, ou sans corps, n'écarte rien. |
 | `maxResults` | `number` | 16 | Nombre maximal d'entités listées, un entier à partir de 0. Plus de 16 vaut 16. |
 
 - `entities` est un seul tableau, réécrit à chaque pas, et `count` est sa longueur. Lisez-le par le handle, et copiez les identifiants que vous gardez. Une entité y figure une fois, un chunk de tilemap jamais. Un capteur est listé comme tout collider. Un corps ajouté depuis le dernier pas n'est pas listé, et ne prend aucune place de `maxResults`.
 - Quand il y a plus de `maxResults` entités, celles qui sont gardées, et leur ordre, ne sont pas spécifiés.
-- `groups` et `maxResults` sont lus à l'appel : un nom de couche inconnu lève là. `shape`, `origin`, `angle` et `ignore` sont lus à chaque pas.
+- `groups` et `maxResults` sont lus à l'appel. `shape`, `origin`, `angle` et `ignore` sont lus à chaque pas.
 - Il tourne, garde sa liste et s'arrête comme [`useRaycast`](#use-raycast) : une fois arrêté, la liste est vide.
 - Une requête qui échoue pendant une frame est signalée sur `engine:error`, et la liste est vide. Une taille invalide donne [`PHYSICS2D:INVALID_COLLIDER`](/fr/api/errors#physics2d-invalid-collider), une origine ou un angle invalide [`PHYSICS2D:INVALID_QUERY`](/fr/api/errors#physics2d-invalid-query).
 
@@ -1099,5 +1109,5 @@ import type { Physics2DAPI } from "@gwenjs/physics2d";
 export type QueryFilter = NonNullable<Parameters<Physics2DAPI["queryRadius"]>[3]>;
 ```
 
-Quand `groups` est omis, la requête voit toutes les couches.
+Quand `groups` est omis, la requête voit tous les colliders.
 

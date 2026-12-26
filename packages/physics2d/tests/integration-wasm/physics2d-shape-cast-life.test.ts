@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import * as physics2d from "@gwenjs/physics2d";
-import { GwenError, Types, type EntityId, type GwenPlugin } from "@gwenjs/schema";
+import { Types, type EntityId, type GwenPlugin } from "@gwenjs/schema";
 import { defineActor, defineActorPool, definePrefab, onReset, useActorPool } from "#gwen/actor";
 import { defineComponent } from "#gwen/core";
 import { defineSystem, onUpdate } from "#gwen/system";
@@ -74,16 +74,6 @@ async function openWorld() {
   };
   const step = (frames = 1) => handle.advance(frames, STEP);
   return { handle, engine, physics, wall, step };
-}
-
-/** The code of what `fn` throws, or `undefined`. */
-function codeOf(fn: () => unknown): unknown {
-  try {
-    fn();
-  } catch (error) {
-    return error instanceof GwenError ? error.code : error;
-  }
-  return undefined;
 }
 
 /** To 3 decimals: the answer is `f32`. */
@@ -511,14 +501,5 @@ describe("physics2d useShapeCast life (real wasm)", () => {
       "CORE:PLUGIN_RUNTIME_ERROR",
       "CORE:PLUGIN_RUNTIME_ERROR",
     ]);
-  });
-
-  it("unknown sweep group", async () => {
-    const { useShapeCast } = shapes();
-    const { engine } = await openWorld();
-    const before = engine.getStats().hookListeners;
-    const open = () => useShapeCast({ shape: BALL, direction: RIGHT, groups: ["nope"] });
-    expect(codeOf(() => engine.run(open))).toBe("PHYSICS2D:UNKNOWN_LAYER");
-    expect(engine.getStats().hookListeners).toBe(before);
   });
 });

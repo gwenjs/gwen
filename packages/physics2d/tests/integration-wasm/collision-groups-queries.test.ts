@@ -14,7 +14,6 @@ const STEP = 1 / 60;
 const Groups = physics2d.defineCollisions({ enemy: [], ground: ["player"], player: [] });
 const Other = physics2d.defineCollisions({ spy: [] });
 const LAYERS = { wall: 8 };
-const WALL = 1 << LAYERS.wall;
 /** A layer no group touches. */
 const NOWHERE = 1 << 20;
 const PROBE: physics2d.QueryShape = { type: "sphere", radius: 0.25 };
@@ -177,14 +176,6 @@ describe("2D collision groups in queries", () => {
       [
         [Groups.enemy, Groups.ground],
         ["enemy", "ground"],
-      ],
-      [
-        [Groups.enemy, "wall"],
-        ["enemy", "wall"],
-      ],
-      [
-        [Groups.enemy, WALL],
-        ["enemy", "wall"],
       ],
     ];
     const found: unknown[] = [];

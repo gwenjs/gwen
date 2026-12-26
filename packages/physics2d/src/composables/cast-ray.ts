@@ -157,7 +157,6 @@ export function cast(
  * @param out - Filled and returned when given: the call then allocates nothing.
  * @returns The answer. On a miss `hit` is `false` and every other field is reset.
  * @throws {GwenError} `PHYSICS2D:INVALID_QUERY` for a bad origin, direction or `maxDist`.
- * @throws {GwenError} `PHYSICS2D:UNKNOWN_LAYER` for a layer name the plugin does not declare.
  *
  * @example
  * ```typescript

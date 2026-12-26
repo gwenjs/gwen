@@ -30,7 +30,7 @@ const queries: ((filter: string) => string)[] = [
 
 const accepted = [
   "groups: Groups.enemy",
-  'groups: [Groups.enemy, "wall", 4]',
+  "groups: [Groups.enemy, Groups.ground]",
   "groups: listed",
   "groups: undefined",
 ];

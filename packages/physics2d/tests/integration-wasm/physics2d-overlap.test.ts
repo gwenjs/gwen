@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import * as physics2d from "@gwenjs/physics2d";
-import { entityIndex, GwenError, Types, type EntityId, type GwenPlugin } from "@gwenjs/schema";
+import { entityIndex, Types, type EntityId, type GwenPlugin } from "@gwenjs/schema";
 import {
   defineActor,
   defineActorPool,
@@ -89,16 +89,6 @@ const read = (held: physics2d.UseOverlapHandle | undefined) => [
   held?.count,
   sorted(held?.entities),
 ];
-
-/** The code of what `fn` throws, or `undefined`. */
-function codeOf(fn: () => unknown): unknown {
-  try {
-    fn();
-  } catch (error) {
-    return error instanceof GwenError ? error.code : error;
-  }
-  return undefined;
-}
 
 describe("physics2d useOverlap (real wasm)", () => {
   it("counts", async () => {
@@ -201,12 +191,12 @@ describe("physics2d useOverlap (real wasm)", () => {
     });
     await engine.use(Self._plugin);
     const self = Self._plugin.spawn();
-    const wall = ball(3, 0, 0.5, { layer: "wall" });
-    const ground = ball(-3, 0, 0.5, { layer: "ground" });
+    const wall = ball(3, 0, 0.5, { group: Groups.wall });
+    const ground = ball(-3, 0, 0.5, { group: Groups.ground });
     const open = (groups: physics2d.CastRayOpts["groups"]) =>
       engine.run(() => useOverlap({ shape, origin, ignore: self, groups }));
-    const grounds = [open("ground"), open(["ground"]), open(1)];
-    const none = open(0);
+    const grounds = [open(Groups.ground), open([Groups.ground])];
+    const none = open([]);
     await step();
 
     expect(read(held.plain)).toEqual([3, sorted([self, wall, ground])]);
@@ -493,11 +483,6 @@ describe("physics2d useOverlap (real wasm)", () => {
     broken = false;
     await step();
     expect(all.map((zone) => zone.count)).toEqual([1, 1, 1, 1, 1, 1]);
-
-    const before = engine.getStats().hookListeners;
-    const unknown = () => open({ ...good(), groups: ["nope"] });
-    expect(codeOf(unknown)).toBe("PHYSICS2D:UNKNOWN_LAYER");
-    expect(engine.getStats().hookListeners).toBe(before);
   });
 
   it("regrow", async () => {

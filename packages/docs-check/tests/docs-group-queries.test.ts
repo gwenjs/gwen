@@ -57,7 +57,8 @@ const offering = (text: string): string[] =>
     );
 
 /** An unknown name of a query, or its code. */
-const UNKNOWN = /UNKNOWN_LAYER|physics[23]d-unknown-layer|unknown (layer )?name|inconnu/gi;
+const UNKNOWN =
+  /UNKNOWN_LAYER|physics[23]d-unknown-layer|unknown (layer )?name|\bnom (de (calque|couche) )?inconnu/gi;
 
 /** The sources that document a query. */
 const QUERY_SOURCES = [

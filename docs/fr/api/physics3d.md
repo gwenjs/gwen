@@ -490,20 +490,21 @@ Pour un shape cast, `witnessA` est sur le collider touché, en espace monde : c'
 
 `castRay`, `castShape`, `overlapShape`, `useRaycast`, `useShapeCast` et `useOverlap` prennent aussi deux filtres :
 
-- `groups` : les couches et groupes que la requête voit, sous forme de `PhysicsGroup`, de masque, de nom de `Physics3DConfig.layers` ou de liste. Un collider est vu quand l'une de ses couches, ou son groupe, y figure. `[]` désigne toutes les couches, `0` aucune.
+- `groups` : les groupes que la requête voit, sous forme de `PhysicsGroup` ou de liste de ces groupes. `[]` voit tous les colliders.
 - `ignore` : une entité dont le corps est sauté. Une entité détruite, ou sans corps, ne saute rien.
 
 Un collider sans `group` ni `layer` est dans tous les groupes : une requête qui nomme un groupe le voit.
 
-Aucune requête ne prend `layer` ni `mask` : les deux sont des erreurs de type. Avec `groups` et `mask`, c'est `groups` qui est utilisé, car un `mask` n'est jamais lu. Un nom inconnu lève `PHYSICS3D:UNKNOWN_LAYER`. Un composable lit `groups` une seule fois, à son appel, et `ignore` à chaque pas.
+Aucune requête ne prend `layer` ni `mask` : les deux sont des erreurs de type. Avec `groups` et `mask`, c'est `groups` qui est utilisé, car un `mask` n'est jamais lu. Un composable lit `groups` une seule fois, à son appel, et `ignore` à chaque pas.
 
 `projectPoint` prend aussi `groups`, mais pas `ignore`.
 
 ```ts check
-import { usePhysics3D, useRaycast } from '@gwenjs/physics3d'
+import { defineCollisions, usePhysics3D, useRaycast } from '@gwenjs/physics3d'
 import type { EntityId } from '@gwenjs/schema'
 
 declare const self: EntityId
+const Groups = defineCollisions({ ground: [] })
 
 const at = { x: 0, y: 1, z: 0 }
 const down = { x: 0, y: -1, z: 0 }
@@ -513,12 +514,12 @@ const ground = useRaycast({
   origin: () => at,
   direction: down,
   maxDist: 2,
-  groups: ['ground'],
+  groups: [Groups.ground],
   ignore: self,
 })
 
 // Les mêmes filtres sur une requête ponctuelle
-const hit = usePhysics3D().castRay(at, down, 2, { groups: 'ground', ignore: self })
+const hit = usePhysics3D().castRay(at, down, 2, { groups: Groups.ground, ignore: self })
 ```
 
 ## Événements

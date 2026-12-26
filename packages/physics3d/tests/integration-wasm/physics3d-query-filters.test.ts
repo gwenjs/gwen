@@ -4,8 +4,13 @@
  * `useOverlap`.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { defineCollisions, type LayerSelector, type PhysicsGroup } from "@gwenjs/physics-core";
-import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
+import {
+  defineCollisions,
+  type GroupSelector,
+  type LayerSelector,
+  type PhysicsGroup,
+} from "@gwenjs/physics-core";
+import { entityIndex, type EntityId } from "@gwenjs/schema";
 import { defineActor, definePrefab, useActor, useEntityId } from "#gwen/actor";
 import { defineComponent, Types } from "#gwen/core";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
@@ -36,9 +41,6 @@ const PROBE = { type: "sphere", radius: 0.25 } as const;
 const WIDE = { type: "sphere", radius: 4 } as const;
 const HALF = { halfX: 0.5, halfY: 0.5, halfZ: 0.5 } as const;
 const LAYERS = { ground: 0, enemy: 1 };
-const GROUND = 0b01;
-const ENEMY = 0b10;
-/** The table order gives `ground` the bit of `GROUND` and `enemy` the bit of `ENEMY`. */
 const Groups = defineCollisions({ ground: [], enemy: [] });
 const CAP = 16;
 
@@ -49,7 +51,7 @@ interface World {
 }
 
 interface Filter {
-  groups?: LayerSelector | undefined;
+  groups?: GroupSelector | undefined;
   ignore?: EntityId | undefined;
 }
 
@@ -165,16 +167,6 @@ function sees(hit: EntityId[], listed: EntityId[] = hit): EntityId[][] {
   return [hit, hit, list, hit, hit, list];
 }
 
-function codeOf(run: () => unknown): string {
-  try {
-    run();
-  } catch (err: unknown) {
-    if (err instanceof GwenError) return err.code;
-    throw err;
-  }
-  return "no throw";
-}
-
 const Marker = defineComponent({ name: "Physics3dQueryFilterMarker", schema: { v: Types.u32 } });
 const Prefab = definePrefab([{ def: Marker, defaults: { v: 1 } }]);
 const Seeker = defineActor(Prefab, () => {
@@ -203,62 +195,35 @@ describe("physics3d query filters on the real engine", () => {
   it("groups by mask name and list filters the six calls", async () => {
     const world = await openWorld();
     const { near, far } = await pair(world);
-    const cases: [LayerSelector | undefined, EntityId[][]][] = [
-      [GROUND, sees([far])],
-      ["ground", sees([far])],
-      [["ground"], sees([far])],
-      ["enemy", sees([near])],
-      [["ground", "enemy"], sees([near], [near, far])],
-      [["ground", ENEMY], sees([near], [near, far])],
+    const cases: [GroupSelector | undefined, EntityId[][]][] = [
+      [Groups.ground, sees([far])],
+      [[Groups.ground], sees([far])],
+      [Groups.enemy, sees([near])],
+      [[Groups.ground, Groups.enemy], sees([near], [near, far])],
       [[], sees([near], [near, far])],
       [undefined, sees([near], [near, far])],
-      [0, sees([])],
     ];
     const seen: EntityId[][][] = [];
     for (const [groups] of cases) seen.push(await six(world, { groups }));
     expect(seen).toEqual(cases.map(([, expected]) => expected));
   });
 
-  it("an unknown groups name throws at the six calls", async () => {
-    const world = await openWorld();
-    await pair(world);
-    const { engine } = world.handle;
-    const { physics } = world;
-    const thrown = [["nope"], ["ground", "nope"]].map((names) => {
-      const filter = { groups: names };
-      const opts = options(filter);
-      return [
-        codeOf(() => physics.castRay(WEST, EAST, 20, filter)),
-        codeOf(() => physics.castShape(WEST, IDENTITY, EAST, PROBE, 20, filter)),
-        codeOf(() => physics.overlapShape(ORIGIN, IDENTITY, WIDE, filter)),
-        codeOf(() => engine.run(() => useRaycast(opts.ray))),
-        codeOf(() => engine.run(() => useShapeCast(opts.cast))),
-        codeOf(() => engine.run(() => useOverlap(opts.overlap))),
-      ];
-    });
-    const unknown = Array.from({ length: 6 }, () => "PHYSICS3D:UNKNOWN_LAYER");
-    expect(thrown).toEqual([unknown, unknown]);
-    // A refused registration leaves no slot behind.
-    await world.handle.advance(1, DT);
-    expect(world.errors).toEqual([]);
-  });
-
   it("a composable keeps the groups of its call", async () => {
     const world = await openWorld();
     const { near, far } = await pair(world);
-    const named = options({ groups: "ground" });
+    const named = options({ groups: Groups.ground });
     const open = options({});
     const slots = world.handle.engine.run(() => ({
       named: register(named),
       open: register(open),
     }));
-    // Neither a new name, nor an unknown one, nor a name added after the call is read.
-    named.ray.groups = "enemy";
-    named.cast.groups = "nope";
-    named.overlap.groups = "enemy";
-    open.ray.groups = "ground";
-    open.cast.groups = "nope";
-    open.overlap.groups = "ground";
+    // Neither a new group nor a group added after the call is read.
+    named.ray.groups = Groups.enemy;
+    named.cast.groups = Groups.enemy;
+    named.overlap.groups = Groups.enemy;
+    open.ray.groups = Groups.ground;
+    open.cast.groups = Groups.ground;
+    open.overlap.groups = Groups.ground;
     await world.handle.advance(2, DT);
     expect(held(slots.named)).toEqual([[far], [far], [far]]);
     expect(held(slots.open)).toEqual([[near], [near], sorted([near, far])]);
