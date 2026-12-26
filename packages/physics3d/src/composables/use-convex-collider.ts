@@ -7,7 +7,7 @@
  * cheaper than a trimesh collider and suitable for dynamic bodies when primitive
  * shapes (box, sphere, capsule) do not approximate the geometry closely enough.
  */
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { LayerSelector, PhysicsGroup } from "@gwenjs/physics-core";
 import { useEntityId } from "#gwen/actor";
 import { usePhysics3D } from "../composables";
 import { useActorBody3D } from "../plugin/actor-body";
@@ -34,6 +34,8 @@ export interface ConvexColliderOptions {
   layer?: LayerSelector;
   /** Collision mask. Same shapes as `layer`. */
   mask?: LayerSelector;
+  /** A group of `defineCollisions`. It wins over `layer` and `mask`, and those of the body. */
+  group?: PhysicsGroup;
   /**
    * Material preset name. Built-in names are `default`, `ice`, `rubber`, and `metal`.
    * An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`. Resolved on the WASM backend only.
@@ -59,7 +61,8 @@ export interface ConvexColliderOptions {
  * The hull goes on the one body of the actor, in any order with the body composable. With none,
  * that body is static, at the actor's node. A hull takes no offset: give the vertices their place.
  *
- * @param options - Vertex point cloud and optional material, friction, restitution, `sensor` and layer config.
+ * @param options - Vertex point cloud and optional material, friction, restitution, `sensor`,
+ *   layer and group config.
  * @returns A {@link ConvexColliderHandle3D} whose `colliderId` is its index in the actor.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  * @throws {GwenError} When the build of the body refuses the hull (`PHYSICS3D:INVALID_SHAPE`,

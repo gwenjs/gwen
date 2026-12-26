@@ -189,7 +189,7 @@ import type { BoxColliderOptions, BoxColliderHandle } from '@gwenjs/physics3d'
 declare function useBoxCollider(options: BoxColliderOptions<"3d">): BoxColliderHandle
 ```
 
-Met une boîte sur le corps de l'acteur. `w`, `h` et `d` sont les tailles entières. `d` vaut `w` par défaut. Les demi-tailles stockées sont ces tailles divisées par 2. Optionnel : `offsetX`, `offsetY`, `offsetZ`, `sensor`, `oneWay`, `layer`, `mask`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris. `oneWay?: boolean` — Une plateforme à sens unique ne retient les corps que par le dessus, le côté opposé à la gravité. Si la plateforme est tournée, ce côté tourne avec elle. L'angle de l'autre corps ne compte pas.
+Met une boîte sur le corps de l'acteur. `w`, `h` et `d` sont les tailles entières. `d` vaut `w` par défaut. Les demi-tailles stockées sont ces tailles divisées par 2. Optionnel : `offsetX`, `offsetY`, `offsetZ`, `sensor`, `oneWay`, `layer`, `mask`, `group`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris. `oneWay?: boolean` — Une plateforme à sens unique ne retient les corps que par le dessus, le côté opposé à la gravité. Si la plateforme est tournée, ce côté tourne avec elle. L'angle de l'autre corps ne compte pas.
 
 ```ts check
 import { useBoxCollider, useHeightfieldCollider } from '@gwenjs/physics3d'
@@ -207,7 +207,7 @@ import type { SphereColliderOptions, SphereColliderHandle } from '@gwenjs/physic
 declare function useSphereCollider(options: SphereColliderOptions<"3d">): SphereColliderHandle
 ```
 
-Met une sphère sur le corps de l'acteur. Champs : `radius`, optionnels `offsetX`, `offsetY`, `offsetZ`, `sensor`, `oneWay`, `layer`, `mask`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
+Met une sphère sur le corps de l'acteur. Champs : `radius`, optionnels `offsetX`, `offsetY`, `offsetZ`, `sensor`, `oneWay`, `layer`, `mask`, `group`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
 
 ```ts check
 import { useSphereCollider } from '@gwenjs/physics3d'
@@ -223,7 +223,7 @@ import type { CapsuleColliderOptions, CapsuleColliderHandle } from '@gwenjs/phys
 declare function useCapsuleCollider(options: CapsuleColliderOptions<"3d">): CapsuleColliderHandle
 ```
 
-Met une capsule sur le corps de l'acteur. `height` est la longueur du cylindre, sans les bouts ronds ; la capsule 2D prend la hauteur totale. La demi-hauteur stockée est `height / 2`. `axis` vaut `'x'`, `'y'` (défaut) ou `'z'`. Les autres champs optionnels, `sensor` et `oneWay` compris, sont ceux de la sphère. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
+Met une capsule sur le corps de l'acteur. `height` est la longueur du cylindre, sans les bouts ronds ; la capsule 2D prend la hauteur totale. La demi-hauteur stockée est `height / 2`. `axis` vaut `'x'`, `'y'` (défaut) ou `'z'`. Les autres champs optionnels, `sensor`, `oneWay` et `group` compris, sont ceux de la sphère. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
 
 ```ts check
 import { useCapsuleCollider } from '@gwenjs/physics3d'
@@ -240,6 +240,7 @@ import type {
   GlbPath,
   MeshColliderHandle3D,
   PreloadedBvhHandle,
+  PhysicsGroup,
 } from '@gwenjs/physics3d'
 
 declare function useMeshCollider(path: GlbPath, options?: GlbMeshColliderOptions): MeshColliderHandle3D
@@ -252,6 +253,7 @@ declare function useMeshCollider(options: {
   sensor?: boolean
   layer?: number | string | readonly (number | string)[]
   mask?: number | string | readonly (number | string)[]
+  group?: PhysicsGroup
   offsetX?: number
   offsetY?: number
   offsetZ?: number
@@ -267,7 +269,7 @@ declare function useMeshCollider(options: {
 // mesh?: string (le nom du mesh à pré-calculer, lu au build : un littéral de chaîne dans un objet écrit dans l'appel)
 ```
 
-Ajoute un collider de maillage triangulé (maille polygonale arbitraire). Destiné à la géométrie statique uniquement. Prend des données de sommets/indices explicites, un chemin `.glb` relatif, ou un handle de `preloadMeshCollider(url)` en premier argument. La forme chemin demande `vite.bvhPrebake: true` : le build pré-calcule le fichier et réécrit l'appel en gardant les autres options. `mesh` nomme le mesh à pré-calculer : le mesh de ce nom, ou un mesh dont le nom finit par `_col`, `_collision` ou `_phys`. Sans `mesh`, le build pré-calcule le premier mesh en triangles du fichier. Le build ne réécrit un appel que si le chemin est un littéral de chaîne ou un identifiant lié par `const` à un tel littéral visible à l'appel (la même portée ou une portée englobante du même module ; un nom aussi déclaré avec `var`, `enum`, `namespace` ou `import name =` n'est pas suivi ; par exemple `const path = "./terrain.glb"` : la déclaration reste, seul l'argument change), si les options (quand il y en a) sont un littéral d'objet écrit dans l'appel, sans spread ni clé calculée, et si `mesh` (quand il est donné) est un littéral de chaîne écrit une seule fois. Un chemin qui arrive au runtime sans être réécrit lève `PHYSICS3D:INVALID_SHAPE`, avec une ligne de correction en dev : l'option est désactivée, le chemin est tenu dans autre chose qu'un tel `const` (un `let`, un paramètre, un import, un nom déstructuré, un gabarit, un autre identifiant), les options sont une variable (`const opts: GlbMeshColliderOptions = { friction: 1 }`), les options contiennent un spread ou une clé calculée, ou `mesh` n'est pas un littéral de chaîne ou est répété. Un chemin dans une variable `let` ou de type `string` ne passe pas le typage. Une liaison `const` d'un chemin littéral passe le typage et le build la suit. Une variable d'options typée passe aussi le typage, mais le build ne la réécrit pas : écrivez les options dans l'appel. Optionnels : `offsetX`, `offsetY`, `offsetZ`, `sensor`, `layer`, `mask`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris. La forme handle prend le handle renvoyé par `preloadMeshCollider(url)`, et les mêmes options sans `mesh` : le mesh a été choisi quand le fichier a été pré-calculé. `rebuild()` les garde.
+Ajoute un collider de maillage triangulé (maille polygonale arbitraire). Destiné à la géométrie statique uniquement. Prend des données de sommets/indices explicites, un chemin `.glb` relatif, ou un handle de `preloadMeshCollider(url)` en premier argument. La forme chemin demande `vite.bvhPrebake: true` : le build pré-calcule le fichier et réécrit l'appel en gardant les autres options. `mesh` nomme le mesh à pré-calculer : le mesh de ce nom, ou un mesh dont le nom finit par `_col`, `_collision` ou `_phys`. Sans `mesh`, le build pré-calcule le premier mesh en triangles du fichier. Le build ne réécrit un appel que si le chemin est un littéral de chaîne ou un identifiant lié par `const` à un tel littéral visible à l'appel (la même portée ou une portée englobante du même module ; un nom aussi déclaré avec `var`, `enum`, `namespace` ou `import name =` n'est pas suivi ; par exemple `const path = "./terrain.glb"` : la déclaration reste, seul l'argument change), si les options (quand il y en a) sont un littéral d'objet écrit dans l'appel, sans spread ni clé calculée, et si `mesh` (quand il est donné) est un littéral de chaîne écrit une seule fois. Un chemin qui arrive au runtime sans être réécrit lève `PHYSICS3D:INVALID_SHAPE`, avec une ligne de correction en dev : l'option est désactivée, le chemin est tenu dans autre chose qu'un tel `const` (un `let`, un paramètre, un import, un nom déstructuré, un gabarit, un autre identifiant), les options sont une variable (`const opts: GlbMeshColliderOptions = { friction: 1 }`), les options contiennent un spread ou une clé calculée, ou `mesh` n'est pas un littéral de chaîne ou est répété. Un chemin dans une variable `let` ou de type `string` ne passe pas le typage. Une liaison `const` d'un chemin littéral passe le typage et le build la suit. Une variable d'options typée passe aussi le typage, mais le build ne la réécrit pas : écrivez les options dans l'appel. Optionnels : `offsetX`, `offsetY`, `offsetZ`, `sensor`, `layer`, `mask`, `group`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris. La forme handle prend le handle renvoyé par `preloadMeshCollider(url)`, et les mêmes options sans `mesh` : le mesh a été choisi quand le fichier a été pré-calculé. `rebuild()` les garde.
 
 ```ts check
 import { preloadMeshCollider, useMeshCollider } from '@gwenjs/physics3d'
@@ -305,11 +307,14 @@ Lance le téléchargement d'un fichier BVH pré-calculé avant l'apparition de l
 #### useConvexCollider(options)
 
 ```ts check
+import type { PhysicsGroup } from '@gwenjs/physics3d'
+
 declare function useConvexCollider(options: {
   vertices: Float32Array
   sensor?: boolean
   layer?: number | string | readonly (number | string)[]
   mask?: number | string | readonly (number | string)[]
+  group?: PhysicsGroup
   material?: string
   friction?: number
   restitution?: number
