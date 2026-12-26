@@ -314,20 +314,21 @@ The WASM collision record is `28` bytes: four `u32` fields, a flags byte padded 
 
 `coalesceEvents` has no effect today: every event is given. A very fast body that crosses a sensor can start or end the same pair more than once in one step. `dedupeContactsByPair`, from `@gwenjs/physics2d/helpers/contact`, keeps the first event of each kind: `end, start, end` gives `end, start`. This 2D helper compares collider ids only, so two pairs of bodies with the same ids count as one pair. Use it to react once per pair, never to know whether two bodies still touch. Only the last event of that pair in the full list (`getCollisionContacts()`) tells that. Each contact of that list holds `entityA` and `entityB`: there, a pair is both entities and both collider ids.
 
-### Sensor Events
+### Trigger zones
 
-For sensors (`sensor: true` on a shape), use `onSensorEnter` and `onSensorExit`:
+Each collider handle of an actor says who touches it. In `onEnter(fn)`, `other` is the entity that entered. `onExit(fn)` runs when an entity stops touching the collider, also when it dies. `touching` is how many others touch the collider now. A tilemap counts in `touching`, but calls no `onEnter`.
 
-```ts
-const damageZone = useSphereCollider({ radius: 32, sensor: true })
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider } from "@gwenjs/physics2d";
 
-onSensorEnter(damageZone.colliderId, (entityId) => {
-  console.log('Entity entered damage zone:', entityId)
-})
-
-onSensorExit(damageZone.colliderId, (entityId) => {
-  console.log('Entity left damage zone:', entityId)
-})
+export const Door = defineActor(definePrefab([]), () => {
+  const zone = useBoxCollider({ w: 64, h: 96, sensor: true });
+  zone.onEnter((other) => console.log("open for", other));
+  zone.onExit(() => {
+    if (zone.touching === 0) console.log("close");
+  });
+});
 ```
 
 ## Collision groups
@@ -640,8 +641,6 @@ onUpdate(() => {
 | Function | Callback Signature | Purpose |
 |---|---|---|
 | `onContact(callback, entityId?)` | `(contact: CollisionContact) => void` | Fires on this engine when this entity collides. Inside an actor the entity is implied. Outside an actor it receives every contact of the engine, or pass `entityId` to limit it to one entity. Returns `() => void`. |
-| `onSensorEnter(sensorId, callback)` | `(entityId: bigint) => void` | Fires when an entity enters a sensor collider. |
-| `onSensorExit(sensorId, callback)` | `(entityId: bigint) => void` | Fires when an entity leaves a sensor collider. |
 
 ### Body Handle Methods {#body-handle-methods}
 

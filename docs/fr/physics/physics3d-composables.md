@@ -262,18 +262,21 @@ Objet `contact` :
 - `bColliderId` — Identifiant de collider du côté B, s'il est présent
 - `started` — `true` quand le contact commence cette frame, `false` quand il se termine
 
-### Événements des capteurs
+### Zones de déclenchement
 
-```ts
-const sensor = useBoxCollider({ w: 2, h: 2, d: 2, sensor: true })
+Chaque poignée de collider d'un acteur dit qui le touche. Dans `onEnter(fn)`, `other` est l'entité qui est entrée. `onExit(fn)` s'exécute quand une entité ne touche plus le collider, même si elle meurt. `touching` compte les autres qui touchent le collider maintenant.
 
-onSensorEnter(sensor.colliderId, (entityId) => {
-  console.log('Entity entered:', entityId)
-})
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider } from "@gwenjs/physics3d";
 
-onSensorExit(sensor.colliderId, (entityId) => {
-  console.log('Entity left:', entityId)
-})
+export const Door = defineActor(definePrefab([]), () => {
+  const zone = useBoxCollider({ w: 2, h: 3, d: 1, sensor: true });
+  zone.onEnter((other) => console.log("open for", other));
+  zone.onExit(() => {
+    if (zone.touching === 0) console.log("close");
+  });
+});
 ```
 
 ## Requêtes
@@ -675,8 +678,6 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 | Fonction | Signature du callback | Objectif |
 |---|---|---|
 | `onContact(callback, entityId?)` | `(contact: CollisionContact) => void` | Dans un acteur, les contacts de cet acteur. Ailleurs, chaque contact de ce moteur. Retourne `() => void`. |
-| `onSensorEnter(sensorId, cb)` | `(entityId: bigint) => void` | Entrée de capteur. |
-| `onSensorExit(sensorId, cb)` | `(entityId: bigint) => void` | Sortie de capteur. |
 
 ### Méthodes du handle de corps
 

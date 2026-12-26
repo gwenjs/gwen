@@ -553,63 +553,6 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 `CollisionContact` vient de `@gwenjs/physics-core`. Champs : `entityA`, `entityB`, `aColliderId` et `bColliderId` optionnels, et `started`.
 
-### onSensorEnter(sensorId, callback)
-
-**Signature:**
-```ts check
-import type { EntityId } from "@gwenjs/core";
-import { onSensorEnter } from "@gwenjs/physics2d";
-
-const sig: (
-  sensorId: number,
-  callback: (entityId: EntityId) => void,
-  ownerEntityId?: EntityId,
-) => () => void = onSensorEnter;
-void sig;
-```
-
-**Description.** Appelé quand une autre entité entre dans un collider capteur. Utiliser le `colliderId` du handle de collider comme `sensorId`. Dans un acteur, le callback est retiré quand l'entité de l'acteur est détruite. Hors d'un acteur, appeler la fonction retournée pour le retirer.
-
-**Exemple:**
-```ts check
-import { defineComponent, Types } from "@gwenjs/core";
-import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { onSensorEnter, useSphereCollider } from "@gwenjs/physics2d";
-
-const Position = defineComponent({
-  name: "DocsPhysics2dCoin",
-  schema: { x: Types.f32, y: Types.f32 },
-  defaults: { x: 0, y: 0 },
-});
-
-const CoinPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
-
-export const CoinActor = defineActor(CoinPrefab, () => {
-  const zone = useSphereCollider({ radius: 25, sensor: true });
-  onSensorEnter(zone.colliderId, (entityId) => {
-    // Entity entered the coin zone
-    console.log("Collected by entity:", entityId);
-  });
-});
-```
-
-### onSensorExit(sensorId, callback)
-
-**Signature:**
-```ts check
-import type { EntityId } from "@gwenjs/core";
-import { onSensorExit } from "@gwenjs/physics2d";
-
-const sig: (
-  sensorId: number,
-  callback: (entityId: EntityId) => void,
-  ownerEntityId?: EntityId,
-) => () => void = onSensorExit;
-void sig;
-```
-
-**Description.** Appelé quand une autre entité quitte un collider capteur. Retourne une fonction qui retire le callback.
-
 ## Couches
 
 `Physics2DPlugin({ layers })` prend des indices de bit. Un bit hors de `[0, 31]`, ou plus de 32 couches, fait rejeter `CORE:PLUGIN_OPTIONS_INVALID` par `engine.use(Physics2DPlugin(...))` (chemins `layers.<name>` et `layers`). L'appel de la fabrique ne lève pas pour les couches.

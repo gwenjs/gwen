@@ -14,7 +14,6 @@ import { defineComponent, Types } from "@gwenjs/core";
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
 import {
   Physics3DPlugin,
-  onSensorEnter,
   useBoxCollider,
   useDynamicBody,
 } from "@gwenjs/physics3d";
@@ -33,8 +32,8 @@ const CratePrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0, z: 0 
 export const CrateActor = defineActor(CratePrefab, () => {
   const body: DynamicBodyHandle = useDynamicBody({ mass: 5, fixedRotation: true });
   const zone: BoxColliderHandle = useBoxCollider({ w: 1, h: 1, d: 1, sensor: true });
-  onSensorEnter(zone.colliderId, (entityId) => {
-    void entityId;
+  zone.onEnter((other) => {
+    void other;
     void body;
   });
 });
@@ -355,7 +354,7 @@ export const PlateActor = defineActor(definePrefab([]), () => {
 
 ### Événements
 
-Les callbacks de capteur inscrits dans un acteur sont retirés à la destruction de cet acteur. Les callbacks de contact inscrits dans un acteur sont retirés de la même façon. Un callback inscrit ailleurs reste jusqu'à l'appel de la fonction qu'il renvoie, ou jusqu'au teardown du plugin.
+Les callbacks de contact inscrits dans un acteur sont retirés à la destruction de cet acteur. Un callback inscrit ailleurs reste jusqu'à l'appel de la fonction qu'il renvoie, ou jusqu'au teardown du plugin.
 
 #### onContact(callback, entityId?)
 
@@ -384,37 +383,6 @@ export const EnemyActor = defineActor(EnemyPrefab, () => {
   })
 })
 ```
-
-#### onSensorEnter(sensorId, callback)
-
-```ts check
-declare function onSensorEnter(sensorId: number, callback: (entityId: bigint) => void): () => void
-```
-
-Appelé quand une entité entre dans le capteur `sensorId`. Dans un acteur, le callback est stocké pour cet acteur. La valeur de retour retire le callback.
-
-```ts check
-import { defineActor, definePrefab } from '@gwenjs/core/actor'
-import { useStaticBody, useBoxCollider, onSensorEnter } from '@gwenjs/physics3d'
-
-const TriggerPrefab = definePrefab([])
-
-export const TriggerZone = defineActor(TriggerPrefab, () => {
-  useStaticBody()
-  const zone = useBoxCollider({ w: 3, h: 1, d: 3, sensor: true })
-  onSensorEnter(zone.colliderId, (entityId) => {
-    console.log('Entity entered zone:', entityId)
-  })
-})
-```
-
-#### onSensorExit(sensorId, callback)
-
-```ts check
-declare function onSensorExit(sensorId: number, callback: (entityId: bigint) => void): () => void
-```
-
-Appelé quand une entité quitte le capteur `sensorId`. Même portée d'acteur et même valeur de retour que `onSensorEnter`.
 
 ### Calques
 
