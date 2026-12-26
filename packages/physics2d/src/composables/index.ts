@@ -23,3 +23,4 @@ export { castShape } from "./cast-shape";
 export { useRaycast } from "./use-raycast";
 export { useShapeCast } from "./use-shape-cast";
 export { useOverlap } from "./use-overlap";
+export { useJoint } from "./use-joint";

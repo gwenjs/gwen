@@ -209,6 +209,12 @@ The body is built when the factory returns, or at a first `moveTo`, `teleport` o
 
 Makes the actor a character: its kinematic body, driven by `move(velocity, dt)` over slopes and steps. Options: `slopeLimit` (45, degrees), `stepHeight` (0.35 times `pixelsPerMeter`) and `snapToGround` (0.2 times `pixelsPerMeter`), in world units. The handle reads `grounded`, `groundNormal` and `groundEntity`. Guide: [Character controller](/physics/character-controller).
 
+### useJoint(options)
+
+`useJoint(options: UseJointOpts): UseJointHandle`
+
+Joins the bodies of two entities: `type` is `fixed`, `revolute` (hinge), `prismatic` (slider), `distance` (rope) or `spring`. The handle reads `id` and has `setMotorVelocity`, `setMotorPosition`, `setEnabled` and `dispose`. A dead entity, an entity with no body or a refused number throws `PHYSICS2D:STALE_ENTITY`, `PHYSICS2D:BODY_NOT_FOUND` or `PHYSICS2D:INVALID_QUERY`. Guide: [Joints](/physics/physics2d-composables#joints).
+
 ### useStaticBody(options?)
 
 **Signature:**
