@@ -60,9 +60,11 @@ describe("physics3d composable inference", () => {
   });
 
   it("compound and bulk options name their filters layer and mask", () => {
-    expectTypeOf<keyof CompoundColliderOptions3D>().toEqualTypeOf<"shapes" | "layer" | "mask">();
+    expectTypeOf<keyof CompoundColliderOptions3D>().toEqualTypeOf<
+      "shapes" | "layer" | "mask" | "group"
+    >();
     expectTypeOf<keyof BulkStaticBoxesOptions>().toEqualTypeOf<
-      "positions" | "halfExtents" | "friction" | "restitution" | "layer" | "mask"
+      "positions" | "halfExtents" | "friction" | "restitution" | "layer" | "mask" | "group"
     >();
     expectTypeOf<CompoundColliderOptions3D["layer"]>().toEqualTypeOf<LayerSelector | undefined>();
     expectTypeOf<CompoundColliderOptions3D["mask"]>().toEqualTypeOf<LayerSelector | undefined>();
