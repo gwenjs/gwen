@@ -1,0 +1,69 @@
+---
+title: Character controller
+description: A 3D character that walks on slopes, steps and moving platforms with useCharacterController.
+---
+
+# Character controller
+
+**Package:** `@gwenjs/physics3d`. 3D only for now.
+
+`useCharacterController(opts?: CharacterControllerOpts): UseCharacterControllerHandle`
+
+It is the body of the actor: a kinematic body that only `move()` drives. Call it in `defineActor()`, with a collider before or after it. With `useKinematicBody()` or another body composable in the same actor, it throws `PHYSICS3D:BODY_ALREADY_EXISTS`.
+
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { onUpdate } from "@gwenjs/core/system";
+import { useCapsuleCollider, useCharacterController } from "@gwenjs/physics3d";
+
+declare const jump: { readonly pressed: boolean };
+
+const Position = defineComponent({
+  name: "DocsHeroPosition",
+  schema: { x: Types.f32, y: Types.f32, z: Types.f32 },
+  defaults: { x: 0, y: 0, z: 0 },
+});
+
+export const HeroActor = defineActor(definePrefab([{ def: Position, defaults: { x: 0, y: 0, z: 0 } }]), () => {
+  const hero = useCharacterController({ slopeLimit: 45, stepHeight: 0.4, snapToGround: 0.2 });
+  useCapsuleCollider({ radius: 0.3, height: 1 });
+  const velocity = { x: 3, y: 0, z: 0 };
+
+  onUpdate((dt) => {
+    velocity.y = hero.grounded ? (jump.pressed ? 6 : 0) : velocity.y - 20 * dt;
+    hero.move(velocity, dt);
+  });
+});
+```
+
+`move(velocity, dt)` moves the body by `velocity * dt`, stopped and deflected by what it touches. The body is there after the next physics step. You add the gravity and the jump.
+
+## Options
+
+All are optional. Lengths are in metres.
+
+- `stepHeight` (0.35): the highest step it climbs. `0` climbs none.
+- `slopeLimit` (45): the steepest ground it walks on, in degrees.
+- `skinWidth` (0.02): the gap it keeps with what it touches.
+- `snapToGround` (0.2): how far down it sticks to the ground, so that it does not leave a slope going down. `0` turns it off.
+- `slideOnSteepSlopes` (true): slide along a steep slope, not stop on it.
+- `applyImpulsesToDynamic` (true): push the dynamic bodies it walks into.
+
+## Grounded
+
+- `grounded`: `true` on a ground no steeper than `slopeLimit`. It is never `true` after a move with `velocity.y > 0`.
+- `groundNormal`: the normal of that ground, else `null`.
+- `groundEntity`: the entity of that ground, else `null`. A collider with no entity gives `null`.
+
+The three describe the end of the last `move()`. They are `false` and `null` before the first one, and again after a disable, a pool release or a hot swap. While the actor has no live body, `move()` does nothing. After the plugin teardown it throws `PHYSICS3D:NOT_INITIALIZED`. A world holds 32 character controllers. The spawn of the 33rd throws `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`.
+
+## Slopes, steps, platforms, pushing
+
+- A slope up to `slopeLimit` is walked up and down. A steeper one stops the character, and `grounded` is `false` on it. A step up to `stepHeight` is climbed.
+- Make a moving platform with `useKinematicBody()` and drive it with `setVelocity`. A character that stands on it moves with it.
+- The character pushes the dynamic bodies it walks into. `applyImpulsesToDynamic: false` turns this off.
+
+## What it does not do
+
+No gravity, no jump and no input: the velocity is yours. It does not turn the actor. It has no one-way platforms, and no 2D yet.

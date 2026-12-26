@@ -51,7 +51,7 @@ function createInertCharacterControllerHandle(): CharacterControllerHandle {
  *
  * @throws {GwenError} `PHYSICS3D:NOT_INITIALIZED` when the plugin has no engine.
  */
-function requireLiveController(ctx: PluginContext, entityId: EntityId): void {
+export function requireLiveController(ctx: PluginContext, entityId: EntityId): void {
   if (ctx._engine !== null) return;
   throw new GwenError(
     Physics3DErrorCodes.NOT_INITIALIZED,

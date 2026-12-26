@@ -190,7 +190,7 @@ export interface PathWaypoint3D {
 // ─── Character Controller ─────────────────────────────────────────────────────
 
 /**
- * Options for creating a character controller via `addCharacterController`.
+ * Options of `useCharacterController` and of `addCharacterController`.
  */
 export interface CharacterControllerOpts {
   /**

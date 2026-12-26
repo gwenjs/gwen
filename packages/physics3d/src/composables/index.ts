@@ -16,6 +16,9 @@ export { useDynamicBody } from "./use-dynamic-body";
 
 export { useKinematicBody } from "./use-kinematic-body";
 
+export { useCharacterController } from "./use-character-controller";
+export type { UseCharacterControllerHandle } from "./use-character-controller";
+
 export { useBoxCollider } from "./use-box-collider";
 
 export { useSphereCollider } from "./use-sphere-collider";

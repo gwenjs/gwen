@@ -59,6 +59,7 @@ const enSidebar = [
     items: [
       { text: 'Physics 2D Composables', link: '/physics/physics2d-composables' },
       { text: 'Physics 3D Composables', link: '/physics/physics3d-composables' },
+      { text: 'Character Controller', link: '/physics/character-controller' },
     ],
   },
   {
@@ -159,6 +160,7 @@ const frSidebar = [
     items: [
       { text: 'Composables Physics 2D', link: '/fr/physics/physics2d-composables' },
       { text: 'Composables Physics 3D', link: '/fr/physics/physics3d-composables' },
+      { text: 'Contrôleur de personnage', link: '/fr/physics/character-controller' },
     ],
   },
   {
