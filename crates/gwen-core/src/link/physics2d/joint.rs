@@ -1,5 +1,3 @@
-//! Joints: their numbers come in the query words.
-
 use super::Physics2DLink;
 use crate::physics2d::Physics2DError;
 

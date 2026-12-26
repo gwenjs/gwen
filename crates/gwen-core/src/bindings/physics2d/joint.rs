@@ -6,8 +6,7 @@ impl Engine {
     // ─── Physics 2D — Joints ──────────────────────────────────────────────────
 
     /// Joins the bodies of `slot_a` and `slot_b`, which still touch each other, and returns the
-    /// joint's id. Query words 0 to 3 are the anchor on `a`, then on `b`, each local to its body.
-    /// The next words are the numbers of `kind`:
+    /// joint's id. Query words 0 to 3 are the anchor on `a`, then on `b`, local to each, then:
     ///
     /// - 0 fixed: none. `b` takes the angle of `a`.
     /// - 1 revolute: `min`, `max`, the angle of `b` minus that of `a`, in radians. A range of a

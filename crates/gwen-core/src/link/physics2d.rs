@@ -84,7 +84,7 @@ impl Physics2DLink {
         };
         crate::physics2d::world::reject_step_delta(delta)?;
         self.pose_book.resolve_pending(world, nodes, entities);
-        world.wake_driven();
+        world.prepare_joints();
         world.step(delta)?;
         let mut poses = world.take_filled_poses(self.pose_book.checks);
         self.pose_book.write_back(&mut poses, nodes, entities);
