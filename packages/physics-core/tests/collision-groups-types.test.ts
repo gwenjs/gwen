@@ -22,7 +22,7 @@ const registryProbe = [
   'import type { LayerRegistry } from "../src/index.js";',
   "declare const registry: LayerRegistry;",
   'registry.select("wall", "membership", 0);',
-  'registry.resolve("wall", "membership");',
+  "registry.resolve;",
 ];
 
 /** The lines of the probe that the compiler refuses. */
