@@ -8,7 +8,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { quatFromAxisAngle, quatInverse, quatRotateVec3, type Quat, type Vec3 } from "@gwenjs/math";
-import { GwenError, type EntityId } from "@gwenjs/schema";
+import { createEntityId, GwenError, type EntityId } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics3DPlugin } from "../../src/plugin/index";
@@ -426,35 +426,31 @@ describe("physics3d cast answers on the real engine", () => {
     );
   });
 
-  it("a refused direction of a composable at the step", async () => {
-    // A refused step stops the plugin: each direction and each composable has its own engine.
+  it("a refused direction of a composable is a miss for its step", async () => {
+    const world = await openWorld(TARGET);
+    const direction = { ...ALONG_X.direction };
+    const ray = registerRay(world, direction);
+    const sweep = registerSweep(world, direction);
+    const held = () => [heldRay(ray), heldSweep(sweep)];
+    const hits = [
+      { hit: true, entity: world.id, ...ALONG_X.ray },
+      { hit: true, entity: world.id, ...ALONG_X.sweep },
+    ];
+    const none = createEntityId(0, 0);
+    const miss = { hit: false, entity: none, distance: 0, normal: ZERO, point: ZERO };
+    const misses = [miss, { ...miss, witnessA: ZERO, witnessB: ZERO }];
     for (const [refused, message] of REFUSED) {
-      const event = [
-        "CORE:PLUGIN_RUNTIME_ERROR",
-        `[@gwenjs/physics3d] onBeforeUpdate threw: ${message}`,
-      ];
-
-      const rays = await openWorld(TARGET);
-      const rayDirection = { ...ALONG_X.direction };
-      const ray = registerRay(rays, rayDirection);
-      await rays.handle.advance(1, DT);
-      const rayHit = { hit: true, entity: rays.id, ...ALONG_X.ray };
-      expect(heldRay(ray)).toEqual(rayHit);
-      Object.assign(rayDirection, refused);
-      await rays.handle.advance(3, DT);
-      expect(rays.errors).toEqual([event]);
-      expect(heldRay(ray)).toEqual(rayHit);
-
-      const sweeps = await openWorld(TARGET);
-      const sweepDirection = { ...ALONG_X.direction };
-      const sweep = registerSweep(sweeps, sweepDirection);
-      await sweeps.handle.advance(1, DT);
-      const sweepHit = { hit: true, entity: sweeps.id, ...ALONG_X.sweep };
-      expect(heldSweep(sweep)).toEqual(sweepHit);
-      Object.assign(sweepDirection, refused);
-      await sweeps.handle.advance(3, DT);
-      expect(sweeps.errors).toEqual([event]);
-      expect(heldSweep(sweep)).toEqual(sweepHit);
+      Object.assign(direction, ALONG_X.direction);
+      await world.handle.advance(1, DT);
+      expect(held()).toEqual(hits);
+      world.errors.length = 0;
+      Object.assign(direction, refused);
+      await world.handle.advance(1, DT);
+      expect(held()).toEqual(misses);
+      expect(world.errors).toEqual([
+        [CODE, message],
+        [CODE, message],
+      ]);
     }
   });
 });
