@@ -69,7 +69,11 @@ describe("physics2d error messages", () => {
     const { api } = await started();
     const collider = { id: "membership", shape: "ball", radius: 8 } as const;
     const chunk = {
-      ...{ key: "0:0", chunkX: 0, chunkY: 0, checksum: "1", rects: [] },
+      key: "0:0",
+      chunkX: 0,
+      chunkY: 0,
+      checksum: "1",
+      rects: [],
       colliders: [{ ...collider, layer: ["unknown_layer"] }],
     };
     const error = gwen(() => api.loadTilemapPhysicsChunk(chunk, 0, 0));
