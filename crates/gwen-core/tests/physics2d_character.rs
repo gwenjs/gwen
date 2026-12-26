@@ -1,6 +1,5 @@
-//! `physics_move_character` through a real `Engine`. Each scene is written once, with x forward
-//! and y up, and played to the right and to the left, with Y up and down: the four answers agree.
-//! Miri plays the first of the four only, and the box only.
+//! `physics_move_character` through a real `Engine`: each scene is written once, x forward and y
+//! up, and played right and left, Y up and down. Miri plays the first way and the box only.
 //! Native only. `verify-red` runs this target without `--features physics2d`.
 
 #![cfg(feature = "physics2d")]
@@ -273,8 +272,7 @@ fn at_step(
             }
         }
         let (x, y) = scene.place(hero)?;
-        // Past the face, where the frame crosses it differs by a hair between ways.
-        Ok(vec![x.min(1.45), y, grounded])
+        Ok(vec![x.min(1.45), y, grounded]) // past the face, the crossing frame differs by way
     })
 }
 
@@ -311,30 +309,27 @@ fn step_climb() -> Fallible {
             let stopped = end[0] < 0.71 && (end[1] - REST).abs() < 0.02;
             assert_eq!(stopped, true, "{shape:?} case {case}: {end:?}");
         }
-        // In the air, falling and then jumping against the face of the step: no lift.
-        for dy in [-0.02, 0.02] {
-            let end = mirrored(|scene| {
-                scene.floor()?;
+        // In the air against the face, falling or jumping, any floor under: no lift, not grounded.
+        let face = |floor: Option<f32>, y, dx, dy, frames| {
+            mirrored(|scene| {
+                if let Some(top) = floor {
+                    scene.block((-10.0, 10.0), (-1.2, top))?;
+                }
                 scene.block((1.0, 6.0), (-1.0, 0.4))?;
-                let hero = scene.hero(shape, 0.69, 0.56)?;
-                scene.play(hero, 0.04, dy, 1)
-            })?;
+                let hero = scene.hero(shape, 0.69, y)?;
+                scene.play(hero, dx, dy, frames)
+            })
+        };
+        for dy in [-0.02, 0.02] {
+            let end = face(Some(0.0), 0.56, 0.04, dy, 1)?;
             let same = close(&end, &[0.69, 0.56 + dy, 0.0]);
             assert_eq!(same, true, "{shape:?} {dy}: {end:?}");
         }
-        // A corner 0.1 to 0.25 above the feet, any floor under it: no lift, never grounded.
         for corner in [0.1, 0.2, 0.25] {
             for dy in [-0.01, -0.001] {
                 for floor in [None, Some(-0.2), Some(0.0)] {
                     let y = 0.9 - corner;
-                    let end = mirrored(|scene| {
-                        if let Some(top) = floor {
-                            scene.block((-10.0, 10.0), (-1.2, top))?;
-                        }
-                        scene.block((1.0, 6.0), (-1.0, 0.4))?;
-                        let hero = scene.hero(shape, 0.69, y)?;
-                        scene.play(hero, 0.1, dy, 2)
-                    })?;
+                    let end = face(floor, y, 0.1, dy, 2)?;
                     let low = end[1] < y && end[2] == 0.0;
                     assert_eq!(low, true, "{shape:?} {corner} {dy} {floor:?}: {end:?}");
                 }
@@ -744,7 +739,6 @@ fn never_stuck() -> Fallible {
     Ok(())
 }
 
-/// The code of a refusal and the field it names.
 fn refusal(answer: Result<[u32; 6], Physics2DError>) -> (&'static str, &'static str) {
     match answer {
         Ok(_) => ("OK", ""),
