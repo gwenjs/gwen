@@ -60,7 +60,9 @@ export function addColliderWasm(
   slot: number,
   finalOptions: LateColliderOptions,
   colliderId: number,
-): boolean {
+  /** Runs when a mesh that loads is in the world. */
+  landed: () => void,
+): boolean | undefined {
   const idx = slot;
   const { friction, restitution, density } = resolveColliderMaterial(finalOptions);
   const isSensor = finalOptions.isSensor ?? false;
@@ -187,14 +189,14 @@ export function addColliderWasm(
             ),
           );
           load.landed = true;
-          if (load.body) ctx.group?.(load.body.entityId, colliderId, finalOptions.group);
+          landed();
           // A baked file: its geometry is in no JS array.
           if (__GWEN_DEV__) noteMesh(finalOptions, new Float32Array(0), new Uint32Array(0));
           resolveReady();
         })
         .catch(rejectReady);
 
-      return true;
+      return;
     }
     // ── Sync path: inline vertices + indices ─────────────────────────────
     // With the flag off, a big mesh is built at once, as a small one is. The flag is read here,
@@ -244,7 +246,7 @@ export function addColliderWasm(
               ),
             );
             load.landed = true;
-            if (load.body) ctx.group?.(load.body.entityId, colliderId, finalOptions.group);
+            landed();
             if (__GWEN_DEV__) {
               if (sent) noteMesh(finalOptions, ...sent);
             }
@@ -276,7 +278,7 @@ export function addColliderWasm(
         rejectReady(e);
       }
 
-      return true;
+      return;
     }
 
     const added = callPhysics3DExport(ctx, "physics3d_add_mesh_collider", () =>

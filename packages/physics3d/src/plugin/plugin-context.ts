@@ -60,8 +60,8 @@ export type AdapterContext = Parameters<Parameters<typeof createPhysicsPlugin>[2
  * is never exposed to user code.
  */
 export interface PluginContext {
-  /** Keeps what `contact.otherGroup` reads. Absent before the adapter is made. */
-  group?: AdapterContext["group"];
+  /** Keeps what `contact.otherGroup` reads. `makeAdapter` sets it. */
+  group: AdapterContext["group"];
   // ── Configuration ──────────────────────────────────────────────────────────
   cfg: NormalisedConfig;
   layerRegistry: LayerRegistry;
@@ -209,6 +209,7 @@ export function createPluginContext(
   cfg: NormalisedConfig,
   layerRegistry: LayerRegistry,
   engine: GwenPluginEngine,
+  group: AdapterContext["group"] = () => {},
 ): PluginContext {
   const bodyByEntity = new Map<number, Physics3DBodyHandle>();
   const _castU32 = new Uint32Array(1);
@@ -217,6 +218,7 @@ export function createPluginContext(
   return {
     cfg,
     layerRegistry,
+    group,
 
     ready: false,
     _variant: "light",

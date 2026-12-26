@@ -360,10 +360,7 @@ function makeAdapter(
         const pb = live();
         const loaded = st.loadedTilemapChunks.get(key);
         if (!loaded) return;
-        const pseudoIndex = tilemapPseudoEntityFromChunkId(loaded.chunkId);
-        st.tilemapHandleBySlot.delete(pseudoIndex);
-        // No entity ends for a chunk: a streamed map would keep every row.
-        st.group(createEntityId(pseudoIndex, 0));
+        st.tilemapHandleBySlot.delete(tilemapPseudoEntityFromChunkId(loaded.chunkId));
         callPhysicsExport(st, "physics_unload_tilemap_chunk_body", () =>
           pb.physics_unload_tilemap_chunk_body(loaded.chunkId),
         );

@@ -177,6 +177,7 @@ function build(
     );
   }
   colliders.forEach((collider, id) => {
+    st.group(entityId, id, collider?.group);
     if (collider === undefined) removeCollider(seam, slot, id);
     else if (__GWEN_DEV__) noteCollider(seam, slot, id, collider);
   });
@@ -224,9 +225,13 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
         floats[at.BODY_MASS] = body?.mass ?? 0;
         words[at.BODY_FIRST_COLLIDER] = id;
       });
+      st.group(entityId, id, collider.group);
       if (__GWEN_DEV__) noteCollider(seam, slot, id, collider);
     },
-    remove: (entityId, id) => removeCollider(seam, entityIndex(entityId), id),
+    remove(entityId, id) {
+      removeCollider(seam, entityIndex(entityId), id);
+      st.group(entityId, id);
+    },
     setEnabled(entityId, id, on) {
       callPhysicsExport(st, "physics_set_collider_enabled", () =>
         surface.exports.physics_set_collider_enabled(entityIndex(entityId), id, on),
@@ -246,6 +251,7 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
       callPhysicsExport(st, "physics_set_collider_groups", () =>
         surface.exports.physics_set_collider_groups(entityIndex(entityId), id, membership, filter),
       );
+      st.group(entityId, id, collider.group);
     },
   });
   bodies.set(physics, use);

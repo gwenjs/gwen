@@ -521,30 +521,16 @@ Un contact qui n'a plus de lien se termine au pas suivant. Le groupe reste aprè
 
 ```ts check
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { defineCollisions, useBoxCollider } from "@gwenjs/physics3d";
+import { defineCollisions, onContact, useBoxCollider } from "@gwenjs/physics3d";
 
 const Groups = defineCollisions({ hero: ["ground", "enemy"], ghost: ["ground"], enemy: [], ground: [] });
 
 export const HeroActor = defineActor(definePrefab([]), () => {
   const hero = useBoxCollider({ w: 1, h: 2, d: 1, group: Groups.hero });
-  return { vanish: () => hero.setGroup(Groups.ghost) };
-});
-```
-
-Un contact dit quel groupe il a touché :
-
-```ts check
-import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { defineCollisions, onContact, useBoxCollider, useDynamicBody } from "@gwenjs/physics3d";
-
-const Groups = defineCollisions({ hero: ["enemy"], enemy: [] });
-
-export const Fighter = defineActor(definePrefab([]), () => {
-  useDynamicBody();
-  useBoxCollider({ w: 1, h: 2, d: 1, group: Groups.hero });
   onContact((other, contact) => {
     if (contact.otherGroup === Groups.enemy) console.log("hit an enemy", other);
   });
+  return { vanish: () => hero.setGroup(Groups.ghost) };
 });
 ```
 

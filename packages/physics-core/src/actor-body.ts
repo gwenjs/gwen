@@ -144,11 +144,6 @@ export function createActorBodies<B, C extends ColliderSurface>(
     const colliders: (C | undefined)[] = [];
     const disabled = new Set<number>();
     const liveOf = (id: number): C | undefined => (gone ? undefined : colliders[id]);
-    /** What `contact.otherGroup` reads for collider `id`. */
-    const note = (id: number): void => {
-      const held: (ColliderSurface & { readonly group?: PhysicsGroup }) | undefined = colliders[id];
-      touches.group(entityId, id, held?.group);
-    };
     const handleOf = (id: number, isSensor: boolean, touch: Touch): BodyCollider => ({
       colliderId: id,
       isSensor,
@@ -175,13 +170,11 @@ export function createActorBodies<B, C extends ColliderSurface>(
         const next = { ...current, group, layer: undefined, mask: undefined };
         encoder.setGroup(entityId, id, next, inWorld());
         colliders[id] = next;
-        note(id);
       },
       remove() {
         if (liveOf(id) === undefined) return;
         if (inWorld()) encoder.remove(entityId, id);
         colliders[id] = undefined;
-        note(id);
       },
       get touching() {
         return touch.live() ? touch.bodies + (touch.chunks && 1) : 0;
@@ -200,7 +193,6 @@ export function createActorBodies<B, C extends ColliderSurface>(
         if (inWorld()) encoder.add(entityId, id, collider, body);
         while (colliders.length < id) colliders.push(undefined);
         colliders.push(collider);
-        note(id);
         const touch = touches.open(entityId, id, () => !released && liveOf(id) !== undefined);
         return handleOf(id, collider.isSensor === true, touch);
       },
@@ -225,8 +217,6 @@ export function createActorBodies<B, C extends ColliderSurface>(
         if (built && encoder.keeps?.(entityId)) return void (past = false);
         drop();
         encoder.build(entityId, body, colliders, atNode);
-        // `forEach` passes over no `undefined`: the id of a removed one may serve the service.
-        colliders.forEach((collider, id) => collider && note(id));
         built = true;
         atNode = true;
         for (const id of disabled) {

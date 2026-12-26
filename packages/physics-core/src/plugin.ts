@@ -104,8 +104,7 @@ export function createPhysicsPlugin<
         // A plugin used again starts from no count.
         touches.counts.clear();
         touches.groups.clear();
-        const { sensors, group } = touches;
-        const created = makeAdapter(engine, config, { sensors, group });
+        const created = makeAdapter(engine, config, touches);
         const pool: PooledEvent[] = [];
         const dropped = createDroppedPairs();
         let stepped = false;
@@ -153,7 +152,6 @@ export function createPhysicsPlugin<
         engine.provide(serviceKey, created.api);
         engine.hooks.hook("entity:destroy", (entityId) => {
           touches.counts.delete(entityId);
-          group(entityId);
           destroyed.add(entityId);
           created.onEntityDestroy(entityId);
         });
