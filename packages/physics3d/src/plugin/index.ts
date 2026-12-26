@@ -9,7 +9,6 @@ import { asFullEngine, createEngineLocal, useEngine } from "#gwen/core";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 
 import type { Physics3DConfig } from "../types/config";
-import type { CollisionContact } from "../types/events";
 import type { Physics3DAPI } from "../types/api";
 
 import {
@@ -232,10 +231,10 @@ function makeAdapter(
       };
     },
 
-    getCollisionContacts: (opts) =>
-      opts?.max !== undefined
-        ? ctx.currentFrameContacts.slice(0, opts.max)
-        : ctx.currentFrameContacts,
+    getCollisionContacts: (opts) => {
+      const contacts = ctx.readContacts?.() ?? ctx.currentFrameContacts;
+      return opts?.max !== undefined ? contacts.slice(0, opts.max) : contacts;
+    },
 
     getCollisionEventMetrics: () => ({ eventCount: ctx.lastFrameEventCount }),
 
@@ -408,6 +407,7 @@ function makeAdapter(
     },
     eventView(): { readonly view: DataView; readonly count: number } {
       ctx.currentFrameContacts = [];
+      ctx.readContacts = undefined;
       if (ctx.backendMode === "wasm") {
         const read = readWasmEventView(ctx);
         if (read === undefined) {
@@ -445,8 +445,8 @@ function makeAdapter(
       ctx.activeSensors.delete(slot);
       if (owner === entityId) _removeBody(entityId);
     },
-    onContacts(contacts: ReadonlyArray<CollisionContact>): void {
-      ctx.currentFrameContacts = contacts;
+    onContactsLazy(read): void {
+      ctx.readContacts = read;
     },
     dispose(): void {
       // A load still in flight can never land in this engine: end it with a typed error.
@@ -476,6 +476,7 @@ function makeAdapter(
       ctx.localColliders.clear();
       ctx.activeSensors.clear();
       ctx.currentFrameContacts = [];
+      ctx.readContacts = undefined;
       ctx.lastFrameEventCount = 0;
       if (__GWEN_DEV__) ctx.droppedEventsWarned = false;
       ctx.previousLocalContactKeys.clear();

@@ -112,6 +112,8 @@ export interface PluginContext {
 
   // ── Frame contacts ─────────────────────────────────────────────────────────
   currentFrameContacts: ReadonlyArray<CollisionContact>;
+  /** The contacts of the last step, built at the first call. Unset until its dispatch. */
+  readContacts?: (() => ReadonlyArray<CollisionContact>) | undefined;
   /**
    * Local backend: each pair overlapping at the last read, by pair key: its two bodies, and
    * whether one collider is a sensor. The end of the pair reads it: its colliders may be gone.

@@ -89,8 +89,17 @@ export interface PhysicsAdapter<D extends Dim, Api> {
    * Contacts of one frame, after the sensor transitions, `physics:collision` and `onContact`.
    * The plugin does not call this when `eventView` is missing, its count is 0,
    * or the resolved contact list is empty.
+   * An adapter that has it makes the plugin build the list at each such frame.
    *
    * @param contacts - Resolved contacts. Never empty when this method runs.
    */
   onContacts?(contacts: ReadonlyArray<CollisionContact>): void;
+
+  /**
+   * The lazy form of {@link onContacts}, called at the same moment: no list is built for it.
+   *
+   * @param read - Builds the list of this frame at its first call, or takes the one another
+   *   consumer had, and returns that same list after. Drop it at the next `eventView`.
+   */
+  onContactsLazy?(read: () => ReadonlyArray<CollisionContact>): void;
 }

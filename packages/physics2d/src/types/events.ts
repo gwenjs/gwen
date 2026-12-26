@@ -8,9 +8,9 @@ export type { CollisionContact, InternalCollisionEvent, SensorState };
 
 export interface CollisionEvent {
   /** Numeric collider id on A side (stable within a prefab declaration). */
-  aColliderId?: number;
+  aColliderId?: number | undefined;
   /** Numeric collider id on B side (stable within a prefab declaration). */
-  bColliderId?: number;
+  bColliderId?: number | undefined;
   /** `true` = contact started this frame, `false` = contact ended. */
   started: boolean;
 }
