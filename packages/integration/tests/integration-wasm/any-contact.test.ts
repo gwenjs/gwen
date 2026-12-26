@@ -144,9 +144,16 @@ const CALLS = { onAnyContact: expect.any(Function), onContactEnd: expect.any(Fun
 async function open(dim: Dim) {
   expect(dim.lib).toMatchObject(CALLS);
   const handle = await createRealEngine({ variant: dim.variant, maxEntities: 32 });
-  opened.push(handle);
   const { engine } = handle;
-  const service = await dim.install(engine);
+  let service: Service;
+  let kept = false;
+  try {
+    service = await dim.install(engine);
+    opened.push(handle);
+    kept = true;
+  } finally {
+    if (!kept) await handle.dispose();
+  }
   const errors: string[] = [];
   engine.hooks.hook("engine:error", (error) => void errors.push(error.code));
   /** A body of the service at height `h`. */
@@ -491,23 +498,23 @@ describe.each([dim2d, dim3d])("any contact, $variant", (dim) => {
   it("two engines", async () => {
     const make = async () => {
       const world = await open(dim);
-      const any: string[] = [];
+      const starts: string[] = [];
       const ends: EntityId[] = [];
-      world.any((a, b) => void any.push(key(a, b)));
+      world.any((a, b) => void starts.push(key(a, b)));
       await world.actor(() => {
         dim.fixed();
         dim.box();
         dim.end((other) => void ends.push(other));
       });
       const other = world.add("dynamic", 100, 0.95);
-      return { world, any, ends, other };
+      return { world, starts, ends, other };
     };
     const near = await make();
     const far = await make();
     near.world.move(near.other, 0, 0.95);
     await near.world.step();
     await far.world.step();
-    expect([near.any.length, far.any]).toEqual([1, []]);
+    expect([near.starts.length, far.starts]).toEqual([1, []]);
     near.world.move(near.other, 100, 0);
     await near.world.step();
     await far.world.step();
@@ -518,7 +525,7 @@ describe.each([dim2d, dim3d])("any contact, $variant", (dim) => {
     await far.world.step();
     far.world.move(far.other, 100, 0);
     await far.world.step();
-    expect([near.any.length, near.ends.length, far.any.length, far.ends]).toEqual([
+    expect([near.starts.length, near.ends.length, far.starts.length, far.ends]).toEqual([
       1,
       1,
       1,
