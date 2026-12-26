@@ -94,7 +94,7 @@ export type { XRCameraOpts } from "./use-xr-camera";
 export type { XRViewData, XRCameraHandle } from "./xr-camera-handle";
 
 // ── GwenRuntimeHooks augmentation — camera:* hooks ───────────────────────────
-// viewport:* hooks are declared in @gwenjs/schema.
+// viewport:* and camera:switch are declared in @gwenjs/schema.
 import type { EntityId } from "@gwenjs/schema";
 
 declare module "@gwenjs/schema" {
@@ -112,11 +112,6 @@ declare module "@gwenjs/schema" {
      * and no replacement camera is found for that frame.
      */
     "camera:deactivate": (payload: { viewportId: string }) => void;
-    /**
-     * Fired when the active camera on a viewport changes from one entity to another.
-     * Not fired on initial activation — use `camera:activate` for that.
-     */
-    "camera:switch": (payload: { viewportId: string; from: EntityId; to: EntityId }) => void;
     /**
      * Fired once, after the camera loop of a frame, when a camera loses the target it follows:
      * `"destroyed"` for a destroyed target or a recycled slot, `"no-transform"` for a live target

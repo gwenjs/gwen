@@ -9,6 +9,7 @@ const REPO_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const DECLARATION = path.join(REPO_ROOT, "packages/schema/src/runtime-hooks.ts");
 
 const VIEWPORT_HOOKS = new Set(["viewport:add", "viewport:resize", "viewport:remove"]);
+const CAMERA_HOOKS = new Set(["camera:switch"]);
 /** Hooks declared before their core firing site exists. None now: every declared hook is fired. */
 const DECLARED_AHEAD: ReadonlySet<string> = new Set();
 const FIRING_CALLEES = new Set([
@@ -210,6 +211,7 @@ function firedNamesIn(fileName: string, text: string): Set<string> {
 function ownerMatches(hook: string, filePath: string): boolean {
   const norm = filePath.replaceAll("\\", "/");
   if (VIEWPORT_HOOKS.has(hook)) return norm.includes("packages/renderer-core/src/");
+  if (CAMERA_HOOKS.has(hook)) return norm.includes("packages/camera-core/src/");
   return norm.includes("packages/core/src/");
 }
 
@@ -274,6 +276,7 @@ function loadSources(): HookSourceFile[] {
   const sources: HookSourceFile[] = [];
   walkSources(path.join(REPO_ROOT, "packages/core/src"), sources);
   walkSources(path.join(REPO_ROOT, "packages/renderer-core/src"), sources);
+  walkSources(path.join(REPO_ROOT, "packages/camera-core/src"), sources);
   return sources;
 }
 

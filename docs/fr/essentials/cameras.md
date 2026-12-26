@@ -150,6 +150,12 @@ cam.clearBounds()
 cam.shake(0.4)
 ```
 
+## Coupures
+
+Une caméra est dessinée entre ses deux derniers pas fixes, donc avec au plus un pas de retard. Avec `physicsHz: 0`, il n'y a ni pas fixe ni retard.
+
+Un saut n'est pas interpolé. Une caméra orthographique qui avance de plus d'un quart de la vue en un pas, en x ou en y, est dessinée tout de suite à sa nouvelle place. La vue vaut les pixels CSS du viewport divisés par le zoom. De même pour une nouvelle caméra, ou un passage à une autre caméra du viewport. Une caméra perspective interpole un déplacement de toute taille.
+
 ## Screen Shake
 
 `shake(intensity)` ajoute du trauma à un shake basé sur le trauma et ne retourne rien. Le total est plafonné à 1 et décroît chaque seconde. Rappelez `shake` pour en ajouter.

@@ -239,6 +239,13 @@ export interface GwenRuntimeHooks {
   "viewport:resize": (payload: { id: string; region: ViewportRegion }) => void;
   /** Fired when a viewport is removed. */
   "viewport:remove": (payload: { id: string }) => void;
+
+  /**
+   * Fired when the active camera on a viewport changes from one entity to another.
+   * Not fired on initial activation: use `camera:activate` for that.
+   * `@gwenjs/camera-core` emits it. The render host draws the new camera with no blend.
+   */
+  "camera:switch": (payload: { viewportId: string; from: EntityId; to: EntityId }) => void;
 }
 
 /** Core namespaces. A plugin cannot emit these. Listen with `useHook`. */

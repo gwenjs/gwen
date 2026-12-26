@@ -352,6 +352,40 @@ sur cette frontière.
 Les yeux XR ne sont pas copiés. `writeCameraViews` reste hors XR. Les matrices des yeux
 vivent dans `getCameraStores(engine).matrices`.
 
+La matrice de vue contient l'interpolation des deux derniers pas fixes de la caméra à
+`frame.alpha`. Un pas est une coupure, dessinée à l'état lui-même, pour une nouvelle caméra,
+après un `camera:switch`, et pour une caméra orthographique qui avance de
+plus d'un quart de la vue en un pas (en x par rapport à la largeur, en y par rapport à la
+hauteur, en pixels CSS divisés par `zoom`). Un quart exact est interpolé, et une vue de taille
+0 ne coupe jamais. Une caméra peut poser `pixelPerfect` sur son `CameraState`.
+Avec `pixelPerfect: true`, les x et y dessinés sont des nombres entiers.
+
+### `readCameraPose()`
+
+```ts check
+import { readCameraPose as real } from '@gwenjs/renderer-core'
+import type { CameraPose as Real, CameraState } from '@gwenjs/renderer-core'
+import type { GwenPluginEngine } from '@gwenjs/schema'
+
+type CameraPose = readonly [number, number, number, number, number, number] // x y z, puis euler x y z
+
+declare function readCameraPose(
+  engine: Pick<GwenPluginEngine, 'tryInject' | 'frame'>,
+  camera: CameraState): CameraPose
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+
+const same: Same<typeof readCameraPose, typeof real> = true
+const sameTuple: Same<CameraPose, Real> = true
+```
+
+La pose avec laquelle `camera` est dessinée dans ce rendu, pour un renderer qui veut la pose et
+non les matrices. Elle renvoie une `CameraPose` : celle que contient la matrice de vue de
+`writeCameraViews`, interpolation, coupure et pixels entiers compris, cherchée par
+`camera.viewportId`. Hors d'un rendu, sans pas fixe ou sans magasin de caméras, c'est l'état
+lui-même. Elle ne lève jamais.
+L'appel suivant réutilise le tuple. Copiez ce que vous gardez.
+
 ### ManagedRendererService
 
 `RendererService` complet retourné par `defineRendererService`, avec une méthode `flush()` supplémentaire à appeler depuis le hook `onRender` du plugin.
@@ -483,6 +517,7 @@ interface CameraState {
   viewportId: string   // viewport auquel cette caméra est liée
   active: boolean
   priority: number     // la plus haute priorité gagne quand plusieurs caméras ciblent le même viewport
+  pixelPerfect?: boolean // dessinée à des x et y entiers
 }
 
 declare const real: Real
