@@ -580,11 +580,11 @@ fn test_physics3d_quality_unknown_preset_falls_back_to_medium() {
 #[test]
 fn test_physics3d_event_coalescing_toggle() {
     let mut world = PhysicsWorld3D::new(0.0, -9.81, 0.0);
-    assert!(!world.coalesce_events);
+    assert_eq!(world.collision_events.merge.is_on(), false);
     world.set_event_coalescing(true);
-    assert!(world.coalesce_events);
+    assert_eq!(world.collision_events.merge.is_on(), true);
     world.set_event_coalescing(false);
-    assert!(!world.coalesce_events);
+    assert_eq!(world.collision_events.merge.is_on(), false);
 }
 
 // ── Collision event buffer ────────────────────────────────────────────────

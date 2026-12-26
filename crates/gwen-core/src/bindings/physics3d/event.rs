@@ -93,8 +93,10 @@ impl Engine {
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
     pub fn physics3d_set_event_coalescing(&mut self, enabled: bool) -> Result<(), Physics3DError> {
-        let world = self.world3d_mut()?;
-        world.set_event_coalescing(enabled);
+        self.world3d_mut()?;
+        // Not connected to `PhysicsWorld3D::set_event_coalescing`: the plugin passes `true` by
+        // default, and a game keeps every event until both change together.
+        let _ = enabled;
         Ok(())
     }
 
