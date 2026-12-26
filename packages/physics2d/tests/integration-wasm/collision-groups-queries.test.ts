@@ -211,7 +211,7 @@ describe("2D collision groups in queries", () => {
   it("2d query second table", async () => {
     // A collider sets the table of the first world.
     const world = await openWorld();
-    const listed: Groups2d[] = [Other.spy, ["wall", Other.spy]];
+    const listed: Groups2d[] = [Other.spy, [Groups.ground, Other.spy]];
     const found = listed.map((groups) =>
       Object.fromEntries(
         Object.entries(EVERY).map(([name, query]) => [name, codeOf(() => query(world, groups)())]),

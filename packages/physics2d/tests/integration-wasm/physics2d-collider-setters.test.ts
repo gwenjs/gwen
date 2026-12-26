@@ -7,6 +7,7 @@ import { defineComponent } from "#gwen/core";
 import { entityIndex, Types, type EntityId } from "@gwenjs/schema";
 import { createRealEngine, setEntityDormant, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
+import { defineCollisions } from "../../src/index";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import { PHYSICS2D_WASM_EXPORTS } from "../../src/plugin/wasm-export-names";
 import type { Physics2DWasmBridge } from "../../src/plugin/wasm-surface";
@@ -25,6 +26,14 @@ const Marker = defineComponent({
 });
 /** Frames of rest before the change: the box is awake after 10, asleep after 300. */
 const RESTS = [10, 300] as const;
+/** `ground` holds `box`. The platform holds the visitors, which pass each other. */
+const Groups = defineCollisions({
+  ground: ["box"],
+  box: [],
+  platform: ["visitor"],
+  visitor: [],
+  stranger: [],
+});
 
 const opened: RealEngineHandle[] = [];
 
@@ -126,18 +135,18 @@ function near(actual: number, expected: number, tolerance = 0.02): void {
 async function probe(change: (wasm: Physics2DWasmBridge, slot: number) => void) {
   const world = await openWorld();
   const platform = world.body("fixed", 0, 0);
-  const made = { friction: 0.6, restitution: 0.8, layer: 2, mask: 4, oneWay: true };
+  const made = { friction: 0.6, restitution: 0.8, group: Groups.platform, oneWay: true };
   world.box(platform, 2, 0.5, { ...made, colliderId: 1, offsetX: -6 });
   world.box(platform, 2, 0.5, { ...made, colliderId: 2, offsetX: 6 });
   await world.advance(1);
   change(world.wasm, platform.slot);
   await world.advance(1);
-  const other = { friction: 0, restitution: 0, layer: 4, mask: 2 };
+  const other = { friction: 0, restitution: 0, group: Groups.visitor };
   const sides = [-6, 6].map((x) => {
     const slider = world.box(world.body("dynamic", x - 1.5, 0.76), 0.25, 0.25, other);
     const dropped = world.ball(x, 2, 0.25, { ...other, restitution: 1, colliderId: 7 });
     const rising = world.ball(x + 1.5, -3, 0.25, other);
-    const stranger = world.ball(x + 0.75, 2, 0.25, { layer: 8 });
+    const stranger = world.ball(x + 0.75, 2, 0.25, { group: Groups.stranger });
     return { x, slider, dropped, rising, stranger, low: Number.POSITIVE_INFINITY, peak: 0 };
   });
   await world.advance(5);
@@ -167,8 +176,8 @@ async function probe(change: (wasm: Physics2DWasmBridge, slot: number) => void) 
 describe("physics2d collider groups setter through the real WASM", () => {
   it("groups", async () => {
     expect(PHYSICS2D_WASM_EXPORTS).toContain(GROUPS);
-    // [collider changed, its membership, its filter, the box holds]. The first case of each
-    // collider holds: the groups put back after a pass.
+    // [collider changed, its membership, its filter, the box holds]. `ground` is (1, 2) and `box`
+    // is (2, 1). The first case of each collider holds: the groups put back after a pass.
     const cases = [
       ["box", 2, 1, true],
       ["box", 1, 2, false],
@@ -182,7 +191,7 @@ describe("physics2d collider groups setter through the real WASM", () => {
     for (const rest of RESTS) {
       for (const [on, membership, filter, holds] of cases) {
         const made =
-          on === "box" ? { ground: { layer: 1, mask: 2 } } : { box: { layer: 2, mask: 1 } };
+          on === "box" ? { ground: { group: Groups.ground } } : { box: { group: Groups.box } };
         const scene = await openScene(rest, made);
         const { slot, id } = on === "box" ? scene.crate : scene.ground;
         const { entity } = scene.crate;
@@ -207,12 +216,15 @@ describe("physics2d collider groups setter through the real WASM", () => {
     expect(PHYSICS2D_WASM_EXPORTS).toContain(GROUPS);
     const made = { slid: -1.1, peak: 1.5, rose: 0.8, stranger: true, touched: true };
     expect(await probe(() => undefined)).toEqual({ target: made, sibling: made });
-    const applied = await probe((wasm, slot) => wasm.physics_set_collider_groups(slot, 1, 2, 0));
+    const { membership, filter } = Groups.platform;
+    const applied = await probe((wasm, slot) =>
+      wasm.physics_set_collider_groups(slot, 1, membership, 0),
+    );
     expect(applied.sibling).toEqual(made);
     expect(applied.target).not.toEqual(made);
     const putBack = await probe((wasm, slot) => {
-      wasm.physics_set_collider_groups(slot, 1, 2, 0);
-      wasm.physics_set_collider_groups(slot, 1, 2, 4);
+      wasm.physics_set_collider_groups(slot, 1, membership, 0);
+      wasm.physics_set_collider_groups(slot, 1, membership, filter);
     });
     expect(putBack).toEqual({ target: made, sibling: made });
     // The density stays: two colliders of 1 kg, so an impulse of 2 gives a speed of 1.

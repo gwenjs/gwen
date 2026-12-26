@@ -16,6 +16,7 @@ const STEP = 1 / 60;
 const RIGHT = { x: 1, y: 0 };
 const UP_Y = { x: 0, y: 1 };
 const BALL: physics2d.QueryShape = { type: "sphere", radius: 1 };
+const Groups = physics2d.defineCollisions({ ground: [], wall: [] });
 
 const Marker = defineComponent({
   name: "ShapeCastLifeMarker",
@@ -61,7 +62,6 @@ async function openWorld() {
       maxEntities: 64,
       pixelsPerMeter: 1,
       gravity: { x: 0, y: 0 },
-      layers: { ground: 0, wall: 1 },
     }),
   );
   const physics = engine.inject("physics2d");
@@ -404,20 +404,20 @@ describe("physics2d useShapeCast life (real wasm)", () => {
     expect(read).toEqual([8, 7, 8, 6, 6, 3, 6]);
 
     // `groups` and `maxDist` stay those of the call.
-    wall(5, 20, { layer: "ground" });
-    wall(10, 20, { layer: "wall" });
+    wall(5, 20, { group: Groups.ground });
+    wall(10, 20, { group: Groups.wall });
     const at = () => ({ x: 0, y: 20 });
     const aimed = (maxDist: number): physics2d.ShapeCastOpts => ({
       shape: BALL,
       direction: RIGHT,
       origin: at,
-      groups: ["wall"],
+      groups: [Groups.wall],
       maxDist,
     });
     const long = aimed(20);
     const short = aimed(5);
     const held = [long, short].map((each) => engine.run(() => useShapeCast(each)));
-    long.groups = ["ground"];
+    long.groups = [Groups.ground];
     long.maxDist = 1;
     short.maxDist = 20;
     await step();

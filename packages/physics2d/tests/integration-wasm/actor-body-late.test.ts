@@ -14,8 +14,10 @@ import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
+import { defineCollisions, type PhysicsGroup } from "../../src/index";
 import { useActorBody2D } from "../../src/plugin/actor-body";
 import { Physics2DPlugin } from "../../src/plugin/index";
+import type { ColliderOptions } from "../../src/types/index";
 import { disposeWorlds, openEngine, thrown } from "../support/build-world";
 
 const ENCODER = new URL("../../src/plugin/actor-body.ts", import.meta.url);
@@ -25,16 +27,19 @@ const Marker = defineComponent({
   defaults: { v: 0 },
 });
 
+/** The colliders of the actor are `part`: they touch `ball`, and not `stray`. */
+const Groups = defineCollisions({ part: ["ball"], ball: [], stray: [] });
+
 afterEach(disposeWorlds);
 
 type Point = readonly [number, number];
-type Groups = { layer?: number; mask?: number };
 type Extra = {
   offsetX?: number;
   offsetY?: number;
   sensor?: boolean;
   restitution?: number;
   oneWay?: boolean;
+  group?: PhysicsGroup;
 };
 type Add = (extra: Extra) => ReturnType<typeof useSphereCollider>;
 
@@ -57,11 +62,11 @@ async function openWorld() {
   const builds = () => built;
   const advance = (frames: number) => handle.advance(frames, 1 / 60);
   /** A dynamic ball of radius 0.5 made by the service. */
-  const ball = ([x, y]: Point, vy = 0, groups: Groups = {}) => {
+  const ball = ([x, y]: Point, vy = 0, options: ColliderOptions = {}) => {
     const id = engine.createEntity();
     const initialVelocity = { vx: 0, vy };
     physics.addRigidBody(id, "dynamic", x, y, { fixedRotation: true, initialVelocity });
-    physics.addBallCollider(id, 0.5, groups);
+    physics.addBallCollider(id, 0.5, options);
     return id;
   };
   const y = (id: EntityId) => physics.getPosition(id)?.y ?? Number.NaN;
@@ -81,8 +86,8 @@ const tenth = (value: number) => Math.round(value * 10) / 10;
 const fell = (value: number) => value < -5;
 
 /**
- * A solid collider at (3, 1) and a sensor at (-3, 0) on a body of layer 4 and mask 8. `late`
- * builds the body before the two colliders.
+ * A solid collider at (3, 1) and a sensor at (-3, 0), both of the group `part`. `late` builds the
+ * body before the two colliders.
  */
 async function holding(add: Add, late: boolean, solid: Extra = {}) {
   const world = await openWorld();
@@ -90,25 +95,25 @@ async function holding(add: Add, late: boolean, solid: Extra = {}) {
   const ids: number[] = [];
   const entered: EntityId[] = [];
   await world.spawn(() => {
-    const body = useDynamicBody({ ...HEAVY, layer: 4, mask: 8 });
+    const body = useDynamicBody(HEAVY);
     if (late) void body.bodyId;
     for (const extra of [
       { ...solid, offsetX: 3, offsetY: 1 },
       { offsetX: -3, sensor: true },
     ]) {
       const before = world.builds();
-      const collider = add(extra);
+      const collider = add({ ...extra, group: Groups.part });
       ids.push(collider.colliderId);
       costs.push(world.builds() - before);
       // The callback names who entered the sensor.
       if (collider.isSensor) collider.onEnter((other) => void entered.push(other));
     }
   });
-  const meets = { layer: 8, mask: 4 };
+  const meets = { group: Groups.ball };
   const held = world.ball([3, 6], 0, meets);
   const passing = world.ball([-3, 4], 0, meets);
-  // Each misses one side of the groups of the body.
-  const others = [world.ball([3, 9], 0, { layer: 1 }), world.ball([3, 12], 0, { mask: 2 })];
+  // Neither is in a group the colliders touch.
+  const others = [9, 12].map((y) => world.ball([3, y], 0, { group: Groups.stray }));
   let up = 0;
   for (let frame = 0; frame < 360; frame += 1) {
     await world.advance(1);

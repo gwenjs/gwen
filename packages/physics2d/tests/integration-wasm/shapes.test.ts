@@ -463,7 +463,7 @@ describe("2D box and dynamic body on the body of the actor", () => {
     // The player of the platformer game: a box, then two balls of the service.
     const setup = () => {
       placed(() => [0, 3]);
-      useDynamicBody({ fixedRotation: true, layer: 1, mask: 0xffff_ffff });
+      useDynamicBody({ fixedRotation: true });
       useBoxCollider({ w: 1, h: 0.9, offsetY: -0.05 });
       const id = useEntityId();
       for (const offsetX of [-2, 2]) {

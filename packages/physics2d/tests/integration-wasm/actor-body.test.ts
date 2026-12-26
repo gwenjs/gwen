@@ -12,11 +12,12 @@ import "../../src/augment";
 import { usePhysics2D } from "../../src/composables";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
+import { defineCollisions } from "../../src/index";
 import type * as Encoder from "../../src/plugin/actor-body";
 import type { Body2D, Collider2D } from "../../src/plugin/actor-body";
 import * as layout from "../../src/plugin/body-record";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import type { BodyKind, CollisionContact } from "../../src/types/index";
+import type { BodyKind, ColliderOptions, CollisionContact } from "../../src/types/index";
 import { disposeWorlds, openEngine, thrown } from "../support/build-world";
 
 const ENCODER = new URL("../../src/plugin/actor-body.ts", import.meta.url);
@@ -25,6 +26,9 @@ const Marker = defineComponent({
   schema: { v: Types.u32 },
   defaults: { v: 0 },
 });
+
+/** `apart` touches neither `ball` nor itself, and `ball` does not touch itself. */
+const Groups = defineCollisions({ ball: [], apart: [] });
 
 let encoder: typeof Encoder;
 afterEach(disposeWorlds);
@@ -58,7 +62,7 @@ async function openWorld(gravityY = -10, maxEntities = 64) {
     physics.addBoxCollider(id, 40, 0.5);
   };
   /** A ball of radius 0.5 made by the service, not by a record. */
-  const ball = ([x, y]: Point, vy = 0, opts: { layer?: number; mask?: number } = {}) => {
+  const ball = ([x, y]: Point, vy = 0, opts: ColliderOptions = {}) => {
     const id = engine.createEntity();
     const initialVelocity = { vx: 0, vy };
     physics.addRigidBody(id, "dynamic", x, y, { fixedRotation: true, initialVelocity });
@@ -463,7 +467,7 @@ describe("one actor, one body, any number of colliders", () => {
       [layout.BODY_FLAG_CCD_SET | layout.BODY_FLAG_CCD_ON, true],
     ]);
 
-    // Offset, sensor, one-way, layer and mask: where a ball ends over a static collider.
+    // Offset, sensor, one-way and groups: where a ball ends over a static collider.
     const probe = async (collider: Collider2D, x = 0, vy = 0, opts = {}, late = false) => {
       const world = await openWorld();
       world.floor();
@@ -481,9 +485,9 @@ describe("one actor, one body, any number of colliders", () => {
       sensor: await probe(box({ isSensor: true })),
       oneWay: await probe(box({ oneWay: true }), 0, 12),
       twoWay: await probe(box(), 0, 12),
-      all: await probe(box(), 0, 0, { layer: 2 }),
-      mask: await probe(box({ mask: 4 }), 0, 0, { layer: 2 }),
-      layer: await probe(box({ layer: 4 }), 0, 0, { mask: 2 }),
+      noGroup: await probe(box(), 0, 0, { group: Groups.ball }),
+      otherGroup: await probe(box({ group: Groups.apart }), 0, 0, { group: Groups.ball }),
+      sameGroup: await probe(box({ group: Groups.ball }), 0, 0, { group: Groups.ball }),
     };
     near(
       Object.values(ends).map(([y]) => y ?? Number.NaN),
