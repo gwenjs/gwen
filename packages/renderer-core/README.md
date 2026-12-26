@@ -113,7 +113,7 @@ Types: `AnimOpts`, `AnimatorHandle`, `CameraManager`, `CameraPose`, `CameraProje
 
 `writeCameraViews` — Fills `out` from cameras, viewports, and screen info.
 
-`readCameraPose` — The pose a camera is drawn with, as a `CameraPose` tuple the next call reuses.
+`readCameraPose` — The pose a camera is drawn with, as a `CameraPose` tuple the next call reuses: x y z, euler x y z, then the drawn zoom (1 for a perspective camera).
 
 `RenderView` — One rendered view: a viewport camera or an XR eye.
 

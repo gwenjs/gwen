@@ -154,7 +154,9 @@ cam.shake(0.4)
 
 Une caméra est dessinée entre ses deux derniers pas fixes, donc avec au plus un pas de retard. Avec `physicsHz: 0`, il n'y a ni pas fixe ni retard.
 
-Un saut n'est pas interpolé. Une caméra orthographique qui avance de plus d'un quart de la vue en un pas, en x ou en y, est dessinée tout de suite à sa nouvelle place. La vue vaut les pixels CSS du viewport divisés par le zoom. De même pour une nouvelle caméra, ou un passage à une autre caméra du viewport. Une caméra perspective interpole un déplacement de toute taille.
+Le zoom d'une caméra orthographique est lui aussi dessiné entre ces deux pas, selon la taille de la vue : un point du monde que le jeu tient à la même place à l'écran pendant un zoom y reste. Avec `pixelPerfect: true` sur le `CameraState`, les x et y restent entiers pendant que le zoom s'interpole : un point tenu peut alors s'écarter d'une demi-unité monde au plus.
+
+Un saut n'est pas interpolé. Une caméra orthographique qui avance de plus d'un quart de la vue en un pas, en x ou en y, est dessinée tout de suite à sa nouvelle place. La vue vaut les pixels CSS du viewport divisés par le zoom du nouveau pas. De même pour une nouvelle caméra, ou un passage à une autre caméra du viewport. Une coupure prend le nouveau zoom tout de suite. Une caméra perspective interpole un déplacement de toute taille.
 
 ## Screen Shake
 
