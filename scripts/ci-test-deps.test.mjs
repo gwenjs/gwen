@@ -100,9 +100,6 @@ test("layer-inline fixtures sit where they are read", () => {
     false,
     "physics3d-source is not under physics2d",
   );
-  const text = read("packages/physics2d/tests/layer-inline-output.test.ts");
-  assert.equal(text.includes('"physics-core", "tests", "fixtures"'), false);
-  assert.equal(/coreRoot\s*=\s*join\(here, "\.\.", "\.\.", "physics-core"\)/.test(text), false);
 });
 
 test("physics3d holds no layer-inline fixture, leak test or temp helper", () => {
@@ -110,6 +107,16 @@ test("physics3d holds no layer-inline fixture, leak test or temp helper", () => 
     "packages/physics3d/tests/fixtures/layer-inline",
     "packages/physics3d/tests/layer-inline-leak.test.ts",
     "packages/physics3d/tests/src/layer-inline-temp.ts",
+  ]) {
+    assert.equal(existsSync(join(root, rel)), false, `${rel} is gone`);
+  }
+});
+
+test("physics2d holds no layer-inline output test, leak test or temp helper", () => {
+  for (const rel of [
+    "packages/physics2d/tests/layer-inline-output.test.ts",
+    "packages/physics2d/tests/layer-inline-leak.test.ts",
+    "packages/physics2d/tests/src/layer-inline-temp.ts",
   ]) {
     assert.equal(existsSync(join(root, rel)), false, `${rel} is gone`);
   }

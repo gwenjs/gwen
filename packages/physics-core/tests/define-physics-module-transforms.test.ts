@@ -1,6 +1,6 @@
 /**
  * `definePhysicsModule` registers only the units of `sourceTransforms`; the module entry exports
- * the layer unit factory.
+ * no layer unit factory.
  */
 
 import { expect, it } from "vitest";
@@ -62,10 +62,7 @@ it("setup registers only the units of sourceTransforms, and none without the fie
   expect(unitsOf(() => [], { extra: true })).toEqual([]);
 });
 
-it("the module entry exports createLayerInlineTransform with defineLayers as its only terminal name", () => {
-  expect(Object.keys(entry)).toContain("createLayerInlineTransform");
-  expect(entry.createLayerInlineTransform("@acme/physics-x").terminalSources).toEqual({
-    "@acme/physics-x": ["defineLayers"],
-    "@gwenjs/physics-core": ["defineLayers"],
-  });
+it("the module entry exports no layer inlining factory", () => {
+  expect(Object.keys(entry)).toContain("definePhysicsModule");
+  expect(Object.keys(entry)).not.toContain("createLayerInlineTransform");
 });
