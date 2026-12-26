@@ -246,7 +246,7 @@ describe("physics:layer-inline from the physics2d module", () => {
 });
 
 /** A module of another package, built with the same helper the dimension packages use. */
-const ACME_MODULE = `import { definePhysicsModule } from "@gwenjs/physics-core/module";
+const ACME_MODULE = `import { createLayerInlineTransform, definePhysicsModule } from "@gwenjs/physics-core/module";
 export default definePhysicsModule({
   name: "@acme/physics-x",
   configKey: "physicsX",
@@ -255,6 +255,7 @@ export default definePhysicsModule({
   plugin: { src: "@acme/physics-x", export: "PhysicsXPlugin" },
   vitePlugin: () => ({ name: "physics-x-vite" }),
   autoImports: [],
+  sourceTransforms: () => [createLayerInlineTransform("@acme/physics-x")],
 });
 `;
 

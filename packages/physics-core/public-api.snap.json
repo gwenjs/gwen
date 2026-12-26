@@ -80,6 +80,7 @@
       "LAYER_ERROR_CODES",
       "LayerRegistry",
       "MAX_LAYERS",
+      "createLayerInlineTransform",
       "definePhysicsModule"
     ],
     "types": ["GroupSelector", "LayerSelector", "PhysicsModuleDefinition"]

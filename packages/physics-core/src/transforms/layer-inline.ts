@@ -314,23 +314,20 @@ function layerEdits(ctx: GwenTransformContext, sources: readonly string[]): Gwen
 }
 
 /**
- * Build transform `physics:layer-inline` of one physics module, registered by `definePhysicsModule`.
+ * Build transform `physics:layer-inline` of one physics module, which passes it through
+ * `sourceTransforms` of `definePhysicsModule`.
  * It reads `defineLayers` imported from `source` (the package of the module) or from
  * `@gwenjs/physics-core`, and declares both as terminal sources so a barrel star binds them.
  * It raises no code.
  *
  * @param source - Package name of the module, which exports `defineLayers`.
- * @param terminalNames - Other names the package exports that a barrel star must bind to it.
  * @returns The build transform of that module.
  */
-export function createLayerInlineTransform(
-  source: string,
-  terminalNames: readonly string[] = [],
-): GwenSourceTransform {
+export function createLayerInlineTransform(source: string): GwenSourceTransform {
   const sources = source === CORE_SOURCE ? [CORE_SOURCE] : [source, CORE_SOURCE];
   const terminalSources: Record<string, readonly string[]> = {
     [CORE_SOURCE]: ["defineLayers"],
-    [source]: ["defineLayers", ...terminalNames],
+    [source]: ["defineLayers"],
   };
   return {
     name: "physics:layer-inline",

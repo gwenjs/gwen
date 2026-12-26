@@ -11,7 +11,6 @@ import type {
   GwenSourceTransform,
   VitePlugin,
 } from "@gwenjs/schema";
-import { createLayerInlineTransform } from "../transforms/layer-inline.js";
 
 /**
  * Layer names a dimension config needs at build time, re-exported from engine-free files so a
@@ -19,13 +18,15 @@ import { createLayerInlineTransform } from "../transforms/layer-inline.js";
  */
 export { LAYER_ALL, LAYER_ERROR_CODES, LayerRegistry, MAX_LAYERS } from "../layer-registry.js";
 export type { GroupSelector, LayerSelector } from "../types.js";
+/** The layer unit a dimension module passes through `sourceTransforms`. */
+export { createLayerInlineTransform } from "../transforms/layer-inline.js";
 
 /**
  * Input of {@link definePhysicsModule}.
  *
  * `setup` registers `plugin` with the resolved options, copies `autoImports`,
- * copies the fields of the Vite plugin built from those options, registers the
- * `physics:layer-inline` build transform of the module's own `name`, then the transforms of `sourceTransforms`.
+ * copies the fields of the Vite plugin built from those options, then registers the transforms
+ * of `sourceTransforms`.
  *
  * @template Options - Options stored under `configKey`.
  */
@@ -74,21 +75,14 @@ export interface PhysicsModuleDefinition<Options extends object = Record<string,
   readonly autoImports: readonly AutoImport[];
 
   /**
-   * Extra build transforms built from the resolved options.
-   * Setup registers them after `physics:layer-inline`, in the order returned.
+   * Build transforms built from the resolved options.
+   * Setup registers them in the order returned.
    * The property is absent when the caller has none.
    *
    * @param options - Resolved options.
    * @returns The transforms to register.
    */
   readonly sourceTransforms?: (options: Readonly<Options>) => readonly GwenSourceTransform[];
-
-  /**
-   * Names, besides `defineLayers`, that `name` exports and a barrel `export *` of it must bind
-   * to it. The `physics:layer-inline` unit declares them as terminal sources.
-   * The property is absent when the caller has none.
-   */
-  readonly terminalNames?: readonly string[];
 }
 
 /**
@@ -113,7 +107,6 @@ export function definePhysicsModule<Options extends object = Record<string, unkn
     vitePlugin,
     autoImports,
     sourceTransforms,
-    terminalNames,
   } = definition;
   const moduleDefinition: GwenModule<Options> = {
     meta: { name, configKey },
@@ -122,7 +115,6 @@ export function definePhysicsModule<Options extends object = Record<string, unkn
       kit.addPlugin({ ...plugin, options });
       kit.addAutoImports([...autoImports]);
       kit.addVitePlugin({ ...vitePlugin(options) });
-      kit.addSourceTransform(createLayerInlineTransform(name, terminalNames ?? []));
       if (sourceTransforms === undefined) return;
       for (const unit of sourceTransforms(options)) kit.addSourceTransform(unit);
     },

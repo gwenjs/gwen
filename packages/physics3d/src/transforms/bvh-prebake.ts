@@ -210,8 +210,7 @@ function assetFileName(bytes: Uint8Array): string {
 
 /**
  * Options that keep a key leave the object open: the overwrite stops at its `{`, and only the
- * `mesh` property is removed. No edit covers a kept value, so `physics:layer-inline` can still
- * rewrite `Layers.x` there.
+ * `mesh` property is removed. No edit covers a kept value, so it stays as written.
  */
 function editsFor(candidate: Candidate, name: string): GwenTransformEdit[] {
   if (candidate.form === "preload") {
@@ -301,6 +300,8 @@ function bakeOnce(
 export function createBvhPrebakeTransform(deps: BvhPrebakeDeps): GwenSourceTransform {
   return {
     name: "physics3d:bvh-prebake",
+    // A barrel `export *` of the package binds the two calls to it.
+    terminalSources: { [CALLEE_SOURCE]: [CALLEE_OF.collider, CALLEE_OF.preload] },
     async run(_program, ctx) {
       const seen = new Map<string, string>();
       const edits: GwenTransformEdit[] = [];
