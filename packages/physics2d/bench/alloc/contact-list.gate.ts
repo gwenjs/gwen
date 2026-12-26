@@ -66,7 +66,10 @@ test("2d unheard cost", async () => {
     return { bytes: report.bytesPerOp, clean: report.gcCount === 0, perFrame };
   };
 
-  const scenes = [0, FEW, PAIRS].map((touching) => ({ touching, bytes: [] as number[] }));
+  const scenes = [0, FEW, PAIRS].map((touching): { touching: number; bytes: number[] } => ({
+    touching,
+    bytes: [],
+  }));
   for (const { touching } of scenes) await sample(touching);
   for (let repeat = 0; repeat < REPEATS; repeat += 1) {
     for (const scene of scenes) {
