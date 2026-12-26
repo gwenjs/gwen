@@ -56,7 +56,7 @@ Les codes passés à `onError` sont `LAYER_ERROR_CODES`. Ils n'ont pas de préfi
 
 `readCollisionEvents` remplit un pool fourni par l'appelant. Il écrit tous les champs d'une entrée à chaque lecture et n'en supprime aucun : un champ absent vaut `undefined`. Testez `event.sensor !== undefined`, pas `"sensor" in event`.
 
-Dans chaque disposition, le bit 3 (valeur 8) de `flags` indique une paire avec capteur, au début comme à la fin : l'événement porte alors `sensor: true`, et `sensor: undefined` sinon.
+Dans chaque disposition, le bit 3 (valeur 8) de `flags` indique une paire avec capteur, au début comme à la fin : l'événement porte alors `sensor: true` ; sinon `sensor` vaut `undefined`.
 
 Le pas de 16 octets : drapeaux `u32` à +8, identifiants `u16` à +12 et +14. `0xffff` signifie absent.
 

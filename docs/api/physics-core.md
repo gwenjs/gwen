@@ -56,7 +56,7 @@ The codes passed to `onError` are `LAYER_ERROR_CODES`. They have no dimension pr
 
 `readCollisionEvents` fills a caller-owned pool. It writes every field of an entry at each read and deletes none: an absent one is `undefined`. Test `event.sensor !== undefined`, not `"sensor" in event`.
 
-In every layout, bit 3 (value 8) of `flags` says the pair is a sensor pair, on a start and on an end: the event then has `sensor: true`, and `sensor: undefined` otherwise.
+In every layout, bit 3 (value 8) of `flags` says the pair is a sensor pair, on a start and on an end: the event then has `sensor: true`; otherwise `sensor` is `undefined`.
 
 Stride 16: flags `u32` at +8, collider ids `u16` at +12 and +14. An id of `0xffff` is absent.
 
