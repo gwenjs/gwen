@@ -30,11 +30,12 @@ import type { CollisionContact, Dim, SensorState } from "./types.js";
  * listener, and with one calls it with `callHook`: a `beforeEach` / `afterEach` spy sees that
  * transition twice. With no listener, the later transitions of the frame call nothing.
  * When the resolved contact list is empty, the plugin calls neither
- * `physics:collision`, nor `onContact`, nor `onContacts`, nor `onContactsLazy`. Sensor
+ * `physics:collision`, nor `onContacts`, nor `onContactsLazy`, nor a contact callback. Sensor
  * transitions of that frame still run. Otherwise the order continues with `physics:collision`,
- * `onContact`, `onContacts`, `onContactsLazy`, then `onAnyContact` and `onContactEnd`, then the
+ * the entries of the contact registry, `onContacts`, `onContactsLazy`, then pair by pair
+ * `onContact` and `onAnyContact`, or `onContactEnd` for a pair that ends, then the
  * `onEnter` / `onExit` of actor colliders.
- * The list is built only for a listener of `physics:collision`, an `onContact` callback,
+ * The list is built only for a listener of `physics:collision`, an entry of the registry,
  * `onContacts` or a call of the `onContactsLazy` reader, once per frame. The plugin asks with
  * `callHookWith` if the hook has a listener: a `beforeEach` / `afterEach` spy sees that call,
  * with an empty frozen list. With a listener the spy then sees the `callHook` call too, with
@@ -226,7 +227,7 @@ export function createPhysicsPlugin<
             "physics:collision",
             engine.hooks.callHookWith(callCollision, "physics:collision", [none]),
           );
-          // Asked after the hook: it may have added the first `onContact`.
+          // Asked after the hook: it may have added the first entry.
           const listening = createContactRegistry().peek(engine);
           if (listening?.entries.length) {
             for (const contact of read()) listening.emit(contact);

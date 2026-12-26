@@ -182,7 +182,7 @@ export type CapsuleColliderOptions<D extends Dim> = RoundOptions & {
   offsetY?: number;
 } & (D extends "3d" ? { offsetZ?: number; axis?: "x" | "y" | "z"; material?: string } : unknown);
 
-/** Resolved contact delivered to `onContact` and `physics:collision`. */
+/** Resolved contact delivered to `physics:collision`. */
 export interface CollisionContact {
   /** Resolved packed EntityId of the first participant. */
   entityA: EntityId;
@@ -196,13 +196,15 @@ export interface CollisionContact {
   started: boolean;
 }
 
-/** The contact an `onAnyContact` callback of a 2D world reads, during the call only. */
+/**
+ * The contact an `onContact` or `onAnyContact` callback of a 2D world reads, during the call only.
+ */
 export interface Contact2D {
-  /** Collider id of `a`. */
+  /** Collider id of the actor of `onContact`, of `a` in `onAnyContact`. */
   readonly self: number | undefined;
-  /** Collider id of `b`. */
+  /** Collider id of `other`, of `b` in `onAnyContact`. */
   readonly otherCollider: number | undefined;
-  /** With `normalY`: the unit normal toward `a`, in world space. */
+  /** With `normalY`: the unit normal toward the side of `self`, in world space. */
   readonly normalX: number;
   readonly normalY: number;
 }

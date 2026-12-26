@@ -20,6 +20,7 @@ import type {
   CapsuleColliderHandle,
   SphereColliderHandle,
   CollisionContact,
+  Contact2D,
   DynamicBodyHandle,
   DynamicBodyOptions,
   KinematicBodyHandle,
@@ -89,8 +90,10 @@ describe("physics2d composable inference", () => {
     expectTypeOf<Accepts<[EntityId, "dynamic", undefined, 2]>>().toEqualTypeOf<false>();
   });
 
-  it("onContact returns an unsubscribe", () => {
-    expectTypeOf(onContact).returns.toEqualTypeOf<() => void>();
+  it("onContact gives the other entity and returns nothing", () => {
+    expectTypeOf(onContact).returns.toEqualTypeOf<void>();
+    expectTypeOf(onContact).parameter(0).parameter(0).toEqualTypeOf<EntityId>();
+    expectTypeOf(onContact).parameter(0).parameter(1).toEqualTypeOf<Contact2D>();
   });
 
   it("collision hooks stay typed when only physics2d is imported", () => {

@@ -4,7 +4,6 @@ import { defineActor, defineActorPool, definePrefab, useActor, useActorPool } fr
 import { defineComponent } from "#gwen/core";
 import { entityIndex, Types, type EntityId } from "@gwenjs/schema";
 import { createRealEngine, setEntityDormant, type RealEngineHandle } from "@gwenjs/core/testing";
-import { onContact } from "@gwenjs/physics-core";
 import "../../src/augment";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
@@ -255,14 +254,13 @@ describe("the end of contact of a removed 3D body", () => {
       w.engine.hooks.hook("physics:sensor:changed", (id, colliderId, state) => {
         if (id === sensorId && colliderId === SENSOR && !state.isActive) calls += 1;
       });
-      w.engine.run(() => onContact(() => void (calls += 1), sensorId));
       await w.advance(2);
-      expect(calls).toBe(1);
+      expect(calls).toBe(0);
       w.engine.destroyEntity(sensorId);
       if (both) w.engine.destroyEntity(id);
       await w.advance(3);
       expect(w.ends).toEqual(both ? [] : [pair(sensorId, id)]);
-      expect([calls, w.exits, w.errors]).toEqual([1, [], []]);
+      expect([calls, w.exits, w.errors]).toEqual([0, [], []]);
       expect(w.solidExits).toEqual(both ? [] : [id]);
     }
   });

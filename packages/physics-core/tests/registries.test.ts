@@ -7,7 +7,7 @@ import type { GwenEngine } from "#gwen/core";
 import { GwenContextError } from "@gwenjs/kit";
 import { definePlugin } from "@gwenjs/kit/plugin";
 import { createEngine } from "@gwenjs/core/node";
-import * as api from "../src/index.js";
+import * as api from "../src/registries.js";
 
 const engines: GwenEngine[] = [];
 

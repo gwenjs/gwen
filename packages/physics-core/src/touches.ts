@@ -80,7 +80,7 @@ function createTouches() {
   const whom: EntityId[] = [];
   const called: Listener[][] = [];
   let queued = 0;
-  // Filled by the first `onAnyContact` or `onContactEnd`.
+  // Filled by the first `onContact`, `onContactEnd` or `onAnyContact`.
   const slot: { contacts?: Contacts } = {};
   return {
     slot,

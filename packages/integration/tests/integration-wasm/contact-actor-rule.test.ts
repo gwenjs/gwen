@@ -1,4 +1,4 @@
-/** `onContact` binds to the actor inside an actor, global elsewhere. A handle hears its sensor. */
+/** `onContact` is for one actor, `onAnyContact` for every contact. A handle hears its sensor. */
 import { afterEach, describe, expect, it } from "vitest";
 import type { EntityId } from "@gwenjs/schema";
 import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
@@ -6,7 +6,6 @@ import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import * as p2 from "@gwenjs/physics2d";
 import * as p3 from "@gwenjs/physics3d";
 
-type Contact = p2.CollisionContact;
 const Prefab = definePrefab([]);
 
 interface Dim {
@@ -43,8 +42,8 @@ const dims: readonly [Dim, Dim] = [
 ];
 
 const key = (a: EntityId, b: EntityId): string => (a < b ? `${a}-${b}` : `${b}-${a}`);
-const pairs = (seen: readonly Contact[]): string[] => [
-  ...new Set(seen.map((c) => key(c.entityA, c.entityB))),
+const pairs = (own: EntityId, others: readonly EntityId[]): string[] => [
+  ...new Set(others.map((other) => key(own, other))),
 ];
 
 describe("contact and sensor callbacks follow the actor rule", () => {
@@ -61,12 +60,12 @@ describe("contact and sensor callbacks follow the actor rule", () => {
   /** Actor A touches big C, plain B touches C, A and B never touch. A registers `count` callbacks. */
   async function scene(dim: Dim, count: number) {
     const h = await open(dim);
-    const seen: Contact[][] = [];
+    const seen: EntityId[][] = [];
     const Actor = defineActor(Prefab, () => {
       for (let i = 0; i < count; i += 1) {
-        const list: Contact[] = [];
+        const list: EntityId[] = [];
         seen.push(list);
-        dim.lib.onContact((c) => list.push(c));
+        dim.lib.onContact((other) => void list.push(other));
       }
     });
     await h.engine.use(Actor._plugin);
@@ -81,7 +80,7 @@ describe("contact and sensor callbacks follow the actor rule", () => {
   it("in an actor onContact receives only its own contacts, 2D and 3D", async () => {
     for (const dim of dims) {
       const { a, c, seen } = await scene(dim, 1);
-      expect(pairs(seen[0] ?? []), dim.variant).toEqual([key(a, c)]);
+      expect(pairs(a, seen[0] ?? []), dim.variant).toEqual([key(a, c)]);
     }
   });
   it("two engines and a second registration never cross or double the contacts of an actor", async () => {
@@ -89,41 +88,40 @@ describe("contact and sensor callbacks follow the actor rule", () => {
       const first = await scene(dim, 2);
       const count = (await scene(dim, 1)).seen[0]?.length;
       for (const list of first.seen) {
-        expect(pairs(list), dim.variant).toEqual([key(first.a, first.c)]);
+        expect(pairs(first.a, list), dim.variant).toEqual([key(first.a, first.c)]);
         expect(list.length, dim.variant).toBe(count);
       }
     }
   });
-  it("in a system onContact receives every contact, 2D and 3D", async () => {
+  it("in a system onAnyContact receives every contact, 2D and 3D", async () => {
     for (const dim of dims) {
       const h = await open(dim);
-      const seen: Contact[] = [];
-      h.engine.run(() => dim.lib.onContact((c) => seen.push(c)));
+      const seen: string[] = [];
+      h.engine.run(() => void dim.lib.onAnyContact((a, b) => void seen.push(key(a, b))));
       const [left, right] = [h.engine.createEntity(), h.engine.createEntity()];
       dim.box(h, left, 0, 0.5);
       dim.box(h, right, 0.8, 0.5);
       await h.advance(6, 1 / 60);
-      expect(pairs(seen), dim.variant).toEqual([key(left, right)]);
+      expect(seen, dim.variant).toEqual([key(left, right)]);
     }
   });
   it("destroying an actor removes its contact entries and spares a reused slot", async () => {
     for (const dim of dims) {
       const h = await open(dim);
-      const log: [EntityId, Contact][] = [];
-      const heard = (id: EntityId): Contact[] =>
-        log.filter(([who]) => who === id).map(([, c]) => c);
+      const log: [EntityId, EntityId][] = [];
+      const heard = (id: EntityId): EntityId[] =>
+        log.filter(([who]) => who === id).map(([, other]) => other);
       const Actor = defineActor(Prefab, () => {
         const id = useEntityId();
-        dim.lib.onContact((c) => log.push([id, c]));
+        dim.lib.onContact((other) => void log.push([id, other]));
       });
       await h.engine.use(Actor._plugin);
       const a = h.engine.run(() => Actor._plugin.spawn());
-      h.engine.run(() => dim.lib.onContact((c) => log.push([a, c]), a));
       const w = h.engine.createEntity();
       dim.box(h, a, 0, 0.5);
       dim.box(h, w, 0.8, 0.5);
       await h.advance(6, 1 / 60);
-      expect(pairs(heard(a)), dim.variant).toEqual([key(a, w)]);
+      expect(pairs(a, heard(a)), dim.variant).toEqual([key(a, w)]);
       const before = heard(a).length;
       h.engine.destroyEntity(a);
       const n = h.engine.run(() => Actor._plugin.spawn());
@@ -132,7 +130,7 @@ describe("contact and sensor callbacks follow the actor rule", () => {
       dim.box(h, z, 20.8, 0.5);
       await h.advance(6, 1 / 60);
       expect(heard(a), dim.variant).toHaveLength(before);
-      expect(pairs(heard(n)), dim.variant).toEqual([key(n, z)]);
+      expect(pairs(n, heard(n)), dim.variant).toEqual([key(n, z)]);
     }
   });
   it("onSensorEnter in an actor gets only its own entity and leaves on destroy, 2D and 3D", async () => {

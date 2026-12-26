@@ -45,14 +45,9 @@ export type { CollisionEventLayout, InternalCollisionEvent } from "./events.js";
 export { resolveMaterial, SHARED_MATERIAL_PRESETS } from "./materials.js";
 export type { MaterialTable, MaterialValues, SharedMaterialPreset } from "./materials.js";
 
-export {
-  SENSOR_ID_FOOT,
-  clearEngineContacts,
-  createContactRegistry,
-  onContact,
-} from "./registries.js";
+export { SENSOR_ID_FOOT, clearEngineContacts, createContactRegistry } from "./registries.js";
 export type { ContactRegistry } from "./registries.js";
-export { onAnyContact, onContactEnd } from "./contacts.js";
+export { onAnyContact, onContact, onContactEnd } from "./contacts.js";
 
 export {
   PhysicsStaleEntityError,

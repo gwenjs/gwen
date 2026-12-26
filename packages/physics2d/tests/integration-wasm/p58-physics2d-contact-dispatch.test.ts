@@ -3,12 +3,12 @@
  * A callback that destroys its actor does not skip the next callback.
  */
 import { describe, expect, it } from "vitest";
-import { createEntityId } from "@gwenjs/schema";
+import { createEntityId, type EntityId } from "@gwenjs/schema";
 import { defineComponent } from "#gwen/core";
 import { Types } from "@gwenjs/schema";
 import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { createRealEngine } from "@gwenjs/core/testing";
-import { createContactRegistry, onContact as coreOnContact } from "@gwenjs/physics-core";
+import { onAnyContact } from "@gwenjs/physics-core";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import { onContact } from "../../src/composables/on-contact.js";
@@ -121,37 +121,34 @@ describe("tilemap chunk contacts", () => {
 });
 
 describe("a destroy inside a 2D callback still reaches the other listener", () => {
-  it("destroying actor A from its 2D onContact still delivers that contact to physics-core onContact for B", async () => {
+  it("destroying actor A from its 2D onContact still delivers that contact to onAnyContact", async () => {
     const handle = await createRealEngine({ variant: "physics2d", maxEntities: 32 });
     try {
       const { engine, advance } = handle;
       await engine.use(Physics2DPlugin({ gravity: { x: 0, y: 0 } }));
       const physics = engine.inject("physics2d");
-      const seen: CollisionContact[] = [];
-      let presentDuringDestroy = false;
+      const seen: EntityId[] = [];
+      const own: EntityId[] = [];
       const Actor = defineActor(Prefab, () => {
         const id = useEntityId();
-        onContact(() => {
+        onContact((other) => {
+          own.push(other);
           engine.destroyEntity(id);
-          const entries = createContactRegistry().peek(engine)?.entries ?? [];
-          presentDuringDestroy = entries.some((entry) => entry.entityId === id);
         });
       });
       await engine.use(Actor._plugin);
       const idA = engine.run(() => Actor._plugin.spawn());
       const idB = engine.createEntity();
       engine.run(() => {
-        coreOnContact((event) => {
-          seen.push(event);
-        }, idB);
+        onAnyContact((a, b) => void seen.push(a, b));
       });
       physics.addRigidBody(idA, "dynamic", 0, 0, { gravityScale: 0 });
       physics.addBoxCollider(idA, 0.5, 0.5);
       physics.addRigidBody(idB, "dynamic", 0.2, 0, { gravityScale: 0 });
       physics.addBoxCollider(idB, 0.5, 0.5);
       await advance(5, 1 / 60);
-      expect(presentDuringDestroy).toBe(true);
-      expect(seen.some((event) => event.entityA === idA || event.entityB === idA)).toBe(true);
+      expect(own).toEqual([idB]);
+      expect(seen).toContain(idA);
     } finally {
       await handle.dispose();
     }

@@ -86,7 +86,7 @@ export interface PhysicsAdapter<D extends Dim, Api> {
   beginFrame?(dt: number): void;
 
   /**
-   * Contacts of one frame, after the sensor transitions, `physics:collision` and `onContact`.
+   * Contacts of one frame, after the sensor transitions and `physics:collision`.
    * The plugin does not call this when `eventView` is missing, its count is 0,
    * or the resolved contact list is empty.
    * An adapter that has it makes the plugin build the list at each such frame.

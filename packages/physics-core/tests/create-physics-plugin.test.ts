@@ -7,6 +7,7 @@ import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import { GwenError } from "@gwenjs/schema";
 import * as api from "../src/index.js";
+import { onContact } from "../src/registries.js";
 
 const SERVICE_KEY = "physics-test";
 
@@ -200,7 +201,7 @@ it("unuse drops the engine's contact callbacks, the only list left", async () =>
   )();
   await engine.use(plugin);
   await engine.run(() => {
-    api.onContact(() => undefined);
+    onContact(() => undefined);
   });
   expect(api.createContactRegistry().peek(engine)?.entries.length).toBe(1);
   await engine.unuse("contacts-plugin");
@@ -358,7 +359,7 @@ it("a second teardown call does not clear callbacks registered after the first",
   await engine.unuse("second-teardown-callbacks");
   let count = 0;
   await engine.run(() => {
-    api.onContact(() => {
+    onContact(() => {
       count += 1;
     });
   });
@@ -407,7 +408,7 @@ it("a second teardown call inside the engine does not clear callbacks registered
   await engine.unuse("second-teardown-callbacks-inside");
   let count = 0;
   await engine.run(() => {
-    api.onContact(() => {
+    onContact(() => {
       count += 1;
     });
   });
@@ -472,7 +473,7 @@ it("one plugin object installed on two engines disposes only the stopped engine'
   await engineB.use(plugin);
   let count = 0;
   await engineB.run(() => {
-    api.onContact(() => {
+    onContact(() => {
       count += 1;
     });
   });
@@ -497,7 +498,7 @@ it("entity:destroy drops the contact entries of that entity", async () => {
   );
   const [doomed, kept] = [engine.createEntity(), engine.createEntity()];
   engine.run(() => {
-    for (const id of [doomed, doomed, kept, undefined]) api.onContact(() => undefined, id);
+    for (const id of [doomed, doomed, kept, undefined]) onContact(() => undefined, id);
   });
   const entries = api.createContactRegistry().get(engine).entries;
   await engine.hooks.callHook("entity:destroy", doomed);

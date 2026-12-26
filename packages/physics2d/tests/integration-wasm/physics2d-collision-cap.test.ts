@@ -78,9 +78,15 @@ async function openWorld(config: Physics2DConfig = {}): Promise<World> {
 }
 
 /** A fixed sensor and a dynamic box on it: one `started` event at the next step. */
-function addPair(physics: Physics2DAPI, sensor: EntityId, box: EntityId, at: number): void {
+function addPair(
+  physics: Physics2DAPI,
+  sensor: EntityId,
+  box: EntityId,
+  at: number,
+  isSensor = true,
+): void {
   physics.addRigidBody(sensor, "fixed", at * 100, 0);
-  physics.addBoxCollider(sensor, 10, 10, { isSensor: true });
+  physics.addBoxCollider(sensor, 10, 10, { isSensor });
   physics.addRigidBody(box, "dynamic", at * 100, 0);
   physics.addBoxCollider(box, 10, 10);
 }
@@ -211,7 +217,8 @@ describe("physics2d collision event capacity through the real WASM", () => {
     await engine.use(Bullet._plugin);
     for (let i = 0; i < 800; i += 1) {
       const bullet = engine.run(() => Bullet._plugin.spawn());
-      addPair(world.physics, engine.createEntity(), bullet, i);
+      // Solid: a sensor pair calls no `onContact`.
+      addPair(world.physics, engine.createEntity(), bullet, i, false);
     }
     await world.handle.advance(1, STEP);
     expect(world.errors).toEqual([]);

@@ -10,8 +10,12 @@ const read = (...parts: string[]): string => readFileSync(path.join(packages, ..
 describe("composable single source", () => {
   it("the 2D and 3D entries re-export the base functions", () => {
     // No sensor call: the collider handles carry `onEnter` / `onExit`.
-    const reexport = `export { onContact } from "@gwenjs/physics-core";`;
-    for (const pkg of ["physics2d", "physics3d"]) {
+    // 2D gives the same function the type of its own contact.
+    const reexports = {
+      physics2d: "Contact2D) => void) => void = ownContact;",
+      physics3d: `export { onContact } from "@gwenjs/physics-core";`,
+    };
+    for (const [pkg, reexport] of Object.entries(reexports)) {
       expect(read(pkg, "src/index.ts"), pkg).toContain(reexport);
       const src = path.join(packages, pkg, "src");
       const files = readdirSync(src, { recursive: true, encoding: "utf8" });

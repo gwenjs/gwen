@@ -8,6 +8,7 @@ import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import type { GwenErrorPayload } from "@gwenjs/schema";
 import * as api from "../src/index.js";
+import { onContact } from "../src/registries.js";
 import type { CollisionContact, CollisionEventLayout, SensorState } from "../src/index.js";
 
 const SERVICE_KEY = "physics-test";
@@ -174,7 +175,7 @@ async function listenContacts(
   order?: string[],
 ): Promise<void> {
   await engine.run(() => {
-    api.onContact((contact) => {
+    onContact((contact) => {
       order?.push("onContact");
       into.push(contact);
     });
@@ -723,11 +724,11 @@ it("a callback that removes an entity's callbacks mid-frame still delivers the c
   if (typeof registry.removeEntity !== "function") return;
   const order: string[] = [];
   await engine.run(() => {
-    api.onContact(() => {
+    onContact(() => {
       order.push("a");
       registry.removeEntity(entityE);
     }, entityE);
-    api.onContact(() => {
+    onContact(() => {
       order.push("b");
     }, entityE);
   });
@@ -885,7 +886,7 @@ it("a spy sees what consumers ask", async () => {
   delete box.adapter.onContacts;
   await step();
   const none = last();
-  const off = engine.run(() => api.onContact(() => {}));
+  const off = engine.run(() => onContact(() => {}));
   await step();
   const onContactOnly = last();
   off();
@@ -962,7 +963,7 @@ it("onContact alone is a consumer", async () => {
   const { engine, box, step, last } = await spied("on-contact-alone");
   delete box.adapter.onContacts;
   const received: CollisionContact[] = [];
-  const off = engine.run(() => api.onContact((contact) => void received.push(contact)));
+  const off = engine.run(() => onContact((contact) => void received.push(contact)));
   await step();
   const given = { received: received.length, spy: last() };
   off();
