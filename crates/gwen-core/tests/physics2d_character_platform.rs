@@ -186,7 +186,18 @@ fn carried_sideways() -> Fallible {
 fn carried_up() -> Fallible {
     carried(&each((0.0, 0.009), 60), (0.0, 0.0))?;
     carried(&each((0.0, 0.05), 60), (0.0, -0.02))?;
-    carried(&each((0.01, 0.03), 40), (0.005, -0.02))
+    carried(&each((0.01, 0.03), 40), (0.005, -0.02))?;
+    // One gap a step: at the move, the top that rose is flush with the hero, and a cast on a wide
+    // box can miss a flush face.
+    for shape in shapes() {
+        let ride = mirrored(|scene| {
+            let lift = scene.lift(((-6.0, 6.0), (-0.2, 0.0)))?;
+            let hero = scene.hero(shape, 0.0, REST)?;
+            scene.ride(lift, &[hero], &each((0.0, 0.01), 30), (0.0, 0.0))
+        })?;
+        rode(&ride, &format!("{shape:?} one gap a step"));
+    }
+    Ok(())
 }
 
 #[test]
