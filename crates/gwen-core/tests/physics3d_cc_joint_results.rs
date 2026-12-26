@@ -791,6 +791,49 @@ fn motor_position_refuses_a_non_finite_value_and_changes_nothing() -> Outcome {
     Ok(())
 }
 
+/// A slider on slots 0 and 1 whose motor runs. No collider, so the steps stay cheap under Miri.
+fn running_slider() -> Result<(Engine, u32), Physics3DError> {
+    let mut e = Engine::new(2).map_err(Physics3DError::Core)?;
+    e.physics3d_init(0.0, 0.0, 0.0, 2);
+    e.physics3d_add_body(0, 0.0, 0.0, 0.0, 0, 1.0, 0.0, 0.0)?;
+    e.physics3d_add_body(1, 0.0, 0.0, 0.0, 1, 1.0, 0.0, 0.0)?;
+    let id = e.physics3d_add_prismatic_joint(
+        0, 1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, false, 0.0, 0.0,
+    )?;
+    e.physics3d_set_joint_motor_velocity(id, 1.0, 100.0)?;
+    e.physics3d_step(0.016)?;
+    Ok((e, id))
+}
+
+#[test]
+fn a_slider_motor_refuses_non_finite_values() -> Outcome {
+    let (mut touched, id) = running_slider()?;
+    let (mut untouched, _) = running_slider()?;
+    for v in HOSTILE {
+        for (velocity, force) in [(v, 10.0), (-1.0, v)] {
+            assert_eq!(
+                touched.physics3d_set_joint_motor_velocity(id, velocity, force),
+                Err(non_finite()),
+                "velocity {velocity} max_force {force}"
+            );
+        }
+        for (target, stiffness, damping) in [(v, 10.0, 1.0), (-1.0, v, 1.0), (-1.0, 10.0, v)] {
+            assert_eq!(
+                touched.physics3d_set_joint_motor_position(id, target, stiffness, damping),
+                Err(non_finite()),
+                "target {target} stiffness {stiffness} damping {damping}"
+            );
+        }
+    }
+    touched.physics3d_step(0.016)?;
+    untouched.physics3d_step(0.016)?;
+    assert_eq!(
+        touched.physics3d_get_body_state(1)?,
+        untouched.physics3d_get_body_state(1)?
+    );
+    Ok(())
+}
+
 #[test]
 fn motor_setters_check_the_world_then_the_joint_then_the_values() -> Outcome {
     let mut no_world = Engine::new(4).map_err(Physics3DError::Core)?;
