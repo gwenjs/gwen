@@ -286,6 +286,7 @@ describe("physics2d build of bodies through the real WASM", () => {
     expect(importersOf(/\/actor-body"/).sort()).toEqual([
       "composables/use-box-collider.ts",
       "composables/use-capsule-collider.ts",
+      "composables/use-character-controller.ts",
       "composables/use-dynamic-body.ts",
       "composables/use-kinematic-body.ts",
       "composables/use-polygon-collider.ts",
