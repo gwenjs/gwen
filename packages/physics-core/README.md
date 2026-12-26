@@ -16,7 +16,7 @@ import { defineLayers, LayerRegistry } from "@gwenjs/physics-core";
 const masks = defineLayers({ ground: 1 << 0, player: 1 << 1 });
 
 function membership(registry: LayerRegistry): number {
-  return registry.resolve("player", "membership") | masks.ground;
+  return registry.select("player", "membership", 0) | masks.ground;
 }
 ```
 
