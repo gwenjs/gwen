@@ -37,10 +37,13 @@ interface Options {
   readonly merge?: boolean | undefined;
   readonly preset?: Preset;
   readonly gravityY?: number;
+  /** 2D only: `hybrid` calls `physics:collision:batch`. */
+  readonly eventMode?: "hybrid";
 }
 
 /** What a collider handle of an actor tells. */
 interface Handle {
+  readonly colliderId: number;
   readonly touching: number;
   onEnter(fn: (other: EntityId) => void): void;
   onExit(fn: (other: EntityId) => void): void;
@@ -71,7 +74,10 @@ const dim2d: Dim = {
   variant: "physics2d",
   async install(engine, options) {
     const gravity = { x: 0, y: options.gravityY ?? 0 };
-    await engine.use(p2.Physics2DPlugin({ ...config(options), gravity, pixelsPerMeter: 1 }));
+    const eventMode = options.eventMode ?? "pull";
+    await engine.use(
+      p2.Physics2DPlugin({ ...config(options), gravity, pixelsPerMeter: 1, eventMode }),
+    );
     const physics = engine.inject("physics2d");
     return (id, { kind, x, y = 0, vx = 0, collider }) => {
       const initialVelocity = { vx, vy: 0 };
@@ -155,6 +161,12 @@ interface Heard {
   readonly started: boolean;
 }
 
+/** `names` are the two sides in the order told, `ids` their collider ids. */
+function heardOf(names: string[], ids: (number | undefined)[], started: boolean): Heard {
+  const sides = names.map((name, at) => `${name}.${ids[at]}`);
+  return { names, pair: sides.sort().join("+"), started };
+}
+
 const show = ({ pair, started }: Heard): string => `${pair} ${started ? "start" : "end"}`;
 
 /** A step with a pair that starts twice, or ends twice. */
@@ -203,12 +215,8 @@ async function openWorld(dim: Dim, options: Options = {}) {
   let current: Heard[] = [];
   engine.hooks.hook("physics:collision", (contacts) => {
     for (const c of contacts) {
-      const sides = [
-        `${nameOf(c.entityA)}.${c.aColliderId}`,
-        `${nameOf(c.entityB)}.${c.bColliderId}`,
-      ];
       const who = [nameOf(c.entityA), nameOf(c.entityB)];
-      current.push({ names: who, pair: sides.sort().join("+"), started: c.started });
+      current.push(heardOf(who, [c.aColliderId, c.bColliderId], c.started));
     }
   });
   /** The events of one physics step. */
@@ -268,11 +276,20 @@ async function openCorridor(dim: Dim, sensorHalf: number, options: Options = {})
 /**
  * The corridor made of actors with the composables. Each step gives what the handles count, what
  * `onEnter` minus `onExit` counted, the contact calls, and the solid events of the hook.
+ * `sensor` tells if the sensor was touched, and the last `physics:sensor:changed` state heard.
  */
 async function actorRun(dim: Dim, sensorHalf: number, merge?: boolean) {
   const world = await openWorld(dim, { merge });
   const { engine } = world;
   const actors: { name: string; handle: Handle; balance: number; calls: string[] }[] = [];
+  /** `isActive` by `entity.colliderId`. With no call yet, a collider is inactive. */
+  const states = new Map<string, boolean>();
+  const sensor = { occupied: [] as boolean[], active: [] as boolean[], entered: false };
+  let sensorKey = "";
+  engine.hooks.hook("physics:sensor:changed", (entity, colliderId, { isActive }) => {
+    states.set(`${entity}.${colliderId}`, isActive);
+    if (`${entity}.${colliderId}` === sensorKey && isActive) sensor.entered = true;
+  });
   for (const [name, { kind, x, vx = 0, collider }] of corridor(sensorHalf)) {
     const Actor = defineActor(definePrefab([]), () => {
       dim.declareBody(kind);
@@ -287,6 +304,7 @@ async function actorRun(dim: Dim, sensorHalf: number, merge?: boolean) {
     await engine.use(Actor._plugin);
     const id = engine.run(() => Actor._plugin.spawn());
     world.names.set(id, name);
+    if (name === "sensor") sensorKey = `${id}.${actors.at(-1)?.handle.colliderId}`;
     if (vx !== 0) dim.setSpeed(engine, id, vx);
   }
   const touching: number[][] = [];
@@ -296,6 +314,8 @@ async function actorRun(dim: Dim, sensorHalf: number, merge?: boolean) {
   for (let index = 0; index < STEPS; index += 1) {
     const step = await world.step();
     touching.push(actors.map((actor) => actor.handle.touching));
+    sensor.occupied.push(actors.some((a) => a.name === "sensor" && a.handle.touching > 0));
+    sensor.active.push(states.get(sensorKey) ?? false);
     balance.push(actors.map((actor) => actor.balance));
     calls.push(actors.map((actor) => actor.calls.splice(0)));
     solid.push(
@@ -309,7 +329,36 @@ async function actorRun(dim: Dim, sensorHalf: number, merge?: boolean) {
       ),
     );
   }
-  return { touching, balance, calls, solid };
+  return { touching, balance, calls, solid, sensor };
+}
+
+/** Each step of the 2D corridor in `hybrid` mode: the events of both hooks, and `coalesced`. */
+async function batchRun(merge?: boolean) {
+  const world = await openCorridor(dim2d, MEASURED, { merge, eventMode: "hybrid" });
+  const nameAt = (slot: unknown): string =>
+    [...world.names].find(([id]) => entityIndex(id) === slot)?.[1] ?? String(slot);
+  let batch: Heard[] = [];
+  /** Left `undefined` by a step that called no batch hook. */
+  let coalesced: boolean | undefined;
+  world.engine.hooks.hook("physics:collision:batch", (told) => {
+    coalesced = told.coalesced;
+    // The events are pooled: copy them here. Their slots are on the internal type only.
+    batch = told.events.map((event) => {
+      const slots = "slotA" in event && "slotB" in event ? [event.slotA, event.slotB] : [];
+      return heardOf(slots.map(nameAt), [event.aColliderId, event.bColliderId], event.started);
+    });
+  });
+  const events: Heard[][] = [];
+  const batches: Heard[][] = [];
+  const words: (boolean | undefined)[] = [];
+  for (let index = 0; index < STEPS; index += 1) {
+    batch = [];
+    coalesced = undefined;
+    events.push(await world.step());
+    batches.push(batch);
+    words.push(coalesced);
+  }
+  return { events, batches, words };
 }
 
 /** Balls that fall on a floor and on each other, through a sensor. No pair twice in a step. */
@@ -401,6 +450,19 @@ describe.each([dim2d, dim3d])("coalesceEvents, $name", (dim) => {
     }
   });
 
+  it("L5 physics:sensor:changed agrees with touching, on and off", async () => {
+    for (const sensorHalf of [THIN, MEASURED]) {
+      const on = (await actorRun(dim, sensorHalf)).sensor;
+      const off = (await actorRun(dim, sensorHalf, false)).sensor;
+
+      expect({ sensorHalf, active: on.active }).toEqual({ sensorHalf, active: off.active });
+      for (const { active, occupied, entered } of [on, off]) {
+        expect({ sensorHalf, active }).toEqual({ sensorHalf, active: occupied });
+        expect({ sensorHalf, entered }).toEqual({ sensorHalf, entered: true });
+      }
+    }
+  });
+
   it("L7 the end of a removed collider names its old owner", async () => {
     for (const merge of [undefined, false]) {
       const world = await openWorld(dim, { merge });
@@ -457,4 +519,26 @@ describe.each([dim2d, dim3d])("coalesceEvents, $name", (dim) => {
       expect({ values, twice }).toEqual({ values, twice: values.map((merge) => merge === false) });
     }
   });
+});
+
+it("L5 the 2D batch hook gives the merged events", async () => {
+  const on = await batchRun();
+  const off = await batchRun(false);
+
+  for (const run of [on, off]) expect(run.batches).toEqual(run.events);
+  expect(off.batches.some(repeated)).toBe(true);
+  expect(on.batches.some(repeated)).toBe(false);
+});
+
+it("the 2D batch says coalesced only after a merge", async () => {
+  const on = await batchRun();
+  const off = await batchRun(false);
+
+  // A step merged an event when `false` holds more of them. A step with no event calls no hook.
+  const expected = off.events.map((step, index) =>
+    step.length === 0 ? undefined : step.length > (on.events[index]?.length ?? 0),
+  );
+  expect(on.words).toEqual(expected);
+  expect(new Set(expected)).toEqual(new Set([true, false, undefined]));
+  expect(new Set(off.words)).toEqual(new Set([false, undefined]));
 });
