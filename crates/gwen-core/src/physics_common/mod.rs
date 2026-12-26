@@ -5,6 +5,7 @@
 pub mod body;
 pub mod body_record;
 pub mod bulk;
+pub mod event_merge;
 pub mod events;
 pub mod groups;
 pub mod material;

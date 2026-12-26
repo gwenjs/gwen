@@ -3,6 +3,7 @@
 //! Each `PhysicsWorld` owns one buffer. Read it through
 //! `Engine::physics_get_collision_events_ptr`.
 
+use crate::physics_common::event_merge::EventMerge;
 use crate::physics_common::events::CollisionEvent;
 use rapier2d::geometry::ColliderHandle;
 use rustc_hash::FxHashMap;
@@ -19,8 +20,8 @@ pub struct CollisionEventBuffer {
     count: usize,
     /// Events a full buffer refused since [`Self::take_dropped`]. `clear` keeps it.
     dropped: u32,
-    /// The value of `PhysicsWorld::set_event_coalescing`.
-    pub(crate) coalescing: bool,
+    /// See `PhysicsWorld::set_event_coalescing`.
+    pub(crate) merge: EventMerge<PhysicsCollisionEvent>,
     /// User data of the colliders removed since the last step, for their `Stopped` events.
     pub(crate) removed: FxHashMap<ColliderHandle, u128>,
 }
@@ -37,13 +38,14 @@ impl CollisionEventBuffer {
             events: [PhysicsCollisionEvent::default(); MAX_COLLISION_EVENTS],
             count: 0,
             dropped: 0,
-            coalescing: false,
+            merge: EventMerge::default(),
             removed: FxHashMap::default(),
         }
     }
 
     pub fn clear(&mut self) {
         self.count = 0;
+        self.merge.clear();
     }
 
     pub fn push(&mut self, event: PhysicsCollisionEvent) {
@@ -53,6 +55,31 @@ impl CollisionEventBuffer {
         } else {
             self.dropped = self.dropped.saturating_add(1);
         }
+    }
+
+    /// [`Self::push`] for an event of the colliders `a` and `b`, by the merge when it is on.
+    pub(crate) fn push_of(
+        &mut self,
+        a: ColliderHandle,
+        b: ColliderHandle,
+        event: PhysicsCollisionEvent,
+    ) {
+        if !self.merge.is_on() {
+            return self.push(event);
+        }
+        self.merge.push(
+            [a.into_raw_parts(), b.into_raw_parts()],
+            event.flags & 1 == 1,
+            event,
+            &mut self.events,
+            &mut self.count,
+            &mut self.dropped,
+        );
+    }
+
+    /// Closes the places a merge freed. The events are read only after it.
+    pub(crate) fn close_merged(&mut self) {
+        self.merge.close(&mut self.events, self.count);
     }
 
     /// The number of refused events, then back to zero.
