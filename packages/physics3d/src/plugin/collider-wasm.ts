@@ -255,8 +255,9 @@ export function addColliderWasm(
       );
 
       try {
-        const vBuf = copyForTransfer(shape.vertices.buffer);
-        const iBuf = copyForTransfer(shape.indices.buffer);
+        const { vertices, indices } = shape;
+        const vBuf = copyForTransfer(vertices.buffer, vertices.byteOffset, vertices.byteLength);
+        const iBuf = copyForTransfer(indices.buffer, indices.byteOffset, indices.byteLength);
         if (__GWEN_DEV__) {
           sent = [new Float32Array(vBuf.slice(0)), new Uint32Array(iBuf.slice(0))];
         }

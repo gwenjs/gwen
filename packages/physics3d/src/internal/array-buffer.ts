@@ -16,18 +16,26 @@ export function isArrayBuffer(buffer: ArrayBufferLike): buffer is ArrayBuffer {
 }
 
 /**
- * Copies a whole buffer so the copy can be transferred to a worker.
+ * Copies one range of a buffer, the whole of it by default, so the copy can be transferred
+ * to a worker. For a typed array, give its `byteOffset` and `byteLength`: a view can be a
+ * part of a larger buffer.
  *
  * A `SharedArrayBuffer` cannot be transferred: it throws here, where a transfer used to
  * fail at `postMessage`. Callers run this inside the `try` that rejects the pending load.
  *
  * @param buffer - The buffer behind a typed array.
- * @returns A transferable copy of the whole `buffer`.
+ * @param byteOffset - Where the range starts, in bytes.
+ * @param byteLength - The length of the range, in bytes.
+ * @returns A transferable copy of the range.
  * @throws {GwenError} `PHYSICS3D:BVH_LOAD_FAILED` if `buffer` is shared.
  * @internal
  */
-export function copyForTransfer(buffer: ArrayBufferLike): ArrayBuffer {
-  if (isArrayBuffer(buffer)) return buffer.slice(0);
+export function copyForTransfer(
+  buffer: ArrayBufferLike,
+  byteOffset = 0,
+  byteLength = buffer.byteLength - byteOffset,
+): ArrayBuffer {
+  if (isArrayBuffer(buffer)) return buffer.slice(byteOffset, byteOffset + byteLength);
   throw new GwenError(
     Physics3DErrorCodes.BVH_LOAD_FAILED,
     "A SharedArrayBuffer cannot be transferred to the BVH worker.",
