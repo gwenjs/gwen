@@ -1,0 +1,64 @@
+/** `groups` of the 2D queries takes a group, compiled against the physics2d sources. */
+import { describe, expect, it } from "vitest";
+import { compileSnippets, packageDirOf } from "../support/ts-program";
+
+const packageDir = packageDirOf(import.meta.url, "../..");
+
+const head = [
+  'import { castRay, castShape, defineCollisions, useOverlap, useRaycast, useShapeCast } from "../../src/index.js";',
+  'import type { Physics2DAPI, PhysicsGroup } from "../../src/index.js";',
+  "const Groups = defineCollisions({ enemy: [], ground: [] });",
+  "declare const listed: readonly PhysicsGroup[];",
+  "declare const physics: Physics2DAPI;",
+  "declare const at: { x: number; y: number };",
+  'const shape = { type: "sphere", radius: 1 } as const;',
+].map((source): [source: string, code?: number] => [source]);
+
+/** The casts and the overlap, with `filter` in their options. */
+const swept: ((filter: string) => string)[] = [
+  (filter) => `castRay(physics, { origin: at, direction: at, ${filter} });`,
+  (filter) => `castShape(physics, { shape, origin: at, direction: at, ${filter} });`,
+  (filter) => `useRaycast({ direction: at, ${filter} });`,
+  (filter) => `useShapeCast({ shape, direction: at, ${filter} });`,
+  (filter) => `useOverlap({ shape, origin: () => at, ${filter} });`,
+];
+
+/** The point queries of the service, which take `layer` and `mask` too. */
+const points: ((filter: string) => string)[] = [
+  (filter) => `physics.queryRadius(0, 0, 1, { ${filter} });`,
+  (filter) => `physics.queryRect(0, 0, 1, 1, { ${filter} });`,
+  (filter) => `physics.pointQuery(0, 0, { ${filter} });`,
+];
+
+const accepted = [
+  "groups: Groups.enemy",
+  'groups: [Groups.enemy, "wall", 4]',
+  "groups: listed",
+  "groups: undefined",
+];
+
+/** 2551: no such property, a near one exists. 2322: a wrong type. */
+const snippets = {
+  accepted: [
+    ...head,
+    ...[...swept, ...points].flatMap((call) => accepted.map((filter): [string] => [call(filter)])),
+  ],
+  refused: [
+    ...head,
+    ...[...swept, ...points].flatMap((call): [string, number][] => [
+      [call("groups: Groups.enmy"), 2551],
+      [call("groups: true"), 2322],
+    ]),
+    ...points.flatMap((call): [string, number][] => [
+      [call("layer: Groups.enemy"), 2322],
+      [call("mask: Groups.enemy"), 2322],
+    ]),
+  ],
+} satisfies Record<string, [source: string, code?: number][]>;
+
+describe("2D query group types, compiled against the physics2d sources", () => {
+  it("2d query group types", () => {
+    const { reported, expected } = compileSnippets(packageDir, "__query-group-", snippets);
+    expect(reported).toEqual(expected);
+  }, 60_000);
+});
