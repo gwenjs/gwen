@@ -9,15 +9,13 @@
  * can be combined with bitwise OR and filtered with bitwise AND. If any two
  * entries share overlapping bits, a console warning is emitted.
  *
- * The object is passed through as-is (same reference, same values), making the
- * return type identical to the input. The main purpose of this function is:
+ * The values are read at run time: a 3D build leaves this call and each
+ * `Layers.x` as written. The main purpose of this function is:
  * 1. Provide a named declaration point for IDE autocompletion.
  * 2. Validate bit-overlap at runtime to catch misconfiguration early.
- * 3. Enable the `gwen:physics3d` Vite plugin to inline the constants at build time
- *    for dead-code elimination.
  *
  * @param definition - Map of layer names to their bitmask values.
- * @returns The same map, typed as `{ [K in keyof T]: number }`.
+ * @returns A copy of the map, typed as `{ [K in keyof T]: number }`.
  *
  * @example
  * ```typescript
