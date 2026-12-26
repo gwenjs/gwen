@@ -252,9 +252,8 @@ describe("2D collision groups on the points, the service and the tilemap", () =>
     const ghost = (x: number) => world.faller(x, { group: Groups.ghost });
     const fallers = [ghost(0), ghost(40), player(10), player(50)];
     const excluded = [player(20), player(30), player(60), player(70)];
-    expect(await world.outcome(...fallers, ...excluded)).toEqual([
-      ...["stands", "stands", "stands", "stands"],
-      ...["falls", "falls", "falls", "falls"],
-    ]);
+    const stand = ["stands", "stands", "stands", "stands"];
+    const fall = ["falls", "falls", "falls", "falls"];
+    expect(await world.outcome(...fallers, ...excluded)).toEqual(stand.concat(fall));
   });
 });
