@@ -85,6 +85,12 @@ const ALLOWED: u32 = 1;
 const FORBIDDEN: u32 = 2;
 const BELOW: u32 = 3;
 
+/// The holding side of a one-way collider: `normal`, out of it and in its frame, is within 45
+/// degrees of `up`, the angle of `OneWayHooks`.
+pub(super) fn holds(normal: Vector, up: Vector) -> bool {
+    normal.dot(up) >= std::f32::consts::FRAC_1_SQRT_2
+}
+
 /// A one-way polyline, the other collider, and a segment that collider met from below.
 type Passing = (ColliderHandle, ColliderHandle, u32);
 
@@ -122,7 +128,7 @@ fn passing_segments(
                 };
                 let below = match manifold.data.user_data {
                     BELOW => true,
-                    FORBIDDEN => out.dot(up) <= -std::f32::consts::FRAC_1_SQRT_2,
+                    FORBIDDEN => holds(-out, up),
                     _ => false,
                 };
                 if below && manifold.points.iter().any(|point| point.dist <= 0.0) {
@@ -219,7 +225,7 @@ fn hold_face(context: &mut ContactModificationContext, face: Vector, out: Vector
     let Some(rigid) = context.rigid_mut() else {
         return;
     };
-    let held = face.dot(up) >= std::f32::consts::FRAC_1_SQRT_2;
+    let held = holds(face, up);
     let apart = rigid.manifold.points.iter().all(|point| point.dist > 0.0);
     if held && (*rigid.user_data != FORBIDDEN || apart) {
         if *rigid.user_data == FORBIDDEN {
@@ -235,6 +241,12 @@ fn hold_face(context: &mut ContactModificationContext, face: Vector, out: Vector
 }
 
 impl PhysicsWorld {
+    /// Against the sign of `gravity.y`, +Y when it is zero: the holding side of a one-way
+    /// collider in its frame, and the up of the character move.
+    pub(super) fn up(&self) -> Vector {
+        Vector::Y * if self.gravity.y > 0.0 { -1.0 } else { 1.0 }
+    }
+
     /// Whether the rigid body in `slot` is enabled.
     ///
     /// A missing slot is `false`. Reads Rapier `RigidBody::is_enabled` and
@@ -298,12 +310,7 @@ impl PhysicsWorld {
         self.update_default_ccd(delta);
         self.integration_params.dt = delta;
         self.collision_events.clear();
-        // Against the sign of `gravity.y`; +Y when it is zero.
-        let up = if self.gravity.y > 0.0 {
-            -Vector::Y
-        } else {
-            Vector::Y
-        };
+        let up = self.up();
         let hooks = StepHooks {
             passing: passing_segments(
                 &self.narrow_phase,
