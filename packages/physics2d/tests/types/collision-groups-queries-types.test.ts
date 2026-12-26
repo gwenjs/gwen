@@ -52,9 +52,30 @@ const snippets = {
   ],
 } satisfies Record<string, [source: string, code?: number][]>;
 
+/** A name, a number, and each of them in a list. One wrong item per list: one code per line. */
+const notGroups = [
+  'groups: "wall"',
+  "groups: 4",
+  'groups: ["wall"]',
+  'groups: [Groups.enemy, "wall"]',
+  "groups: [Groups.enemy, 4]",
+];
+
 describe("2D query group types, compiled against the physics2d sources", () => {
   it("2d query group types", () => {
     const { reported, expected } = compileSnippets(packageDir, "__query-group-", snippets);
+    expect(reported).toEqual(expected);
+  }, 60_000);
+
+  it("2d query groups refuse a name, a number and a mixed list", () => {
+    const { reported, expected } = compileSnippets(packageDir, "__query-not-groups-", {
+      notGroups: [
+        ...head,
+        ...[...swept, ...points].flatMap((call) =>
+          notGroups.map((filter): [string, number] => [call(filter), 2322]),
+        ),
+      ],
+    });
     expect(reported).toEqual(expected);
   }, 60_000);
 

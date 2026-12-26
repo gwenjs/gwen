@@ -18,8 +18,15 @@ const probe = [
   "Groups.player.filter = 1;",
 ];
 
+const registryProbe = [
+  'import type { LayerRegistry } from "../src/index.js";',
+  "declare const registry: LayerRegistry;",
+  'registry.select("wall", "membership", 0);',
+  'registry.resolve("wall", "membership");',
+];
+
 /** The lines of the probe that the compiler refuses. */
-function refusedLines(): number[] {
+function refusedLines(lines: readonly string[]): number[] {
   const config = resolve(here, "../tsconfig.test.json");
   const system = { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} };
   const parsed = ts.getParsedCommandLineOfConfigFile(config, { types: [] }, system);
@@ -27,18 +34,22 @@ function refusedLines(): number[] {
   const host = ts.createCompilerHost(parsed.options, true);
   const { fileExists, readFile } = host;
   host.fileExists = (path) => path === probeFile || fileExists(path);
-  host.readFile = (path) => (path === probeFile ? probe.join("\n") : readFile(path));
+  host.readFile = (path) => (path === probeFile ? lines.join("\n") : readFile(path));
   const program = ts.createProgram([probeFile], parsed.options, host);
   const source = program.getSourceFile(probeFile);
   if (source === undefined) return expect.fail("the probe is not in the program");
   const reported = ts.getPreEmitDiagnostics(program, source);
-  const lines = reported.map((d) => source.getLineAndCharacterOfPosition(d.start ?? 0).line + 1);
-  return [...new Set(lines)].sort((a, b) => a - b);
+  const refused = reported.map((d) => source.getLineAndCharacterOfPosition(d.start ?? 0).line + 1);
+  return [...new Set(refused)].sort((a, b) => a - b);
 }
 
 describe("defineCollisions types", () => {
   it("a wrong group name or a hand-made group is a type error", () => {
     // Lines 1 to 4 are correct. Each later line holds one mistake.
-    expect(refusedLines()).toEqual([5, 6, 7, 8, 9]);
+    expect(refusedLines(probe)).toEqual([5, 6, 7, 8, 9]);
+  }, 120_000);
+
+  it("a layer registry gives no resolve", () => {
+    expect(refusedLines(registryProbe)).toEqual([4]);
   }, 120_000);
 });
