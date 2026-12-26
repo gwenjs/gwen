@@ -58,7 +58,9 @@ test("2d any contact cost", async () => {
       const home = homes[pair];
       const slot = movers[pair];
       if (home === undefined || slot === undefined) continue;
-      const offset = meet ? (pair < touching ? 1.9 : 4) : 5;
+      // Never an integer: V8 may box the number passed to WASM, and every pair has to pay for it
+      // the same, touching or not.
+      const offset = meet ? (pair < touching ? 1.9 : 4.1) : 5.1;
       world.wasm.physics_teleport_body(slot, home.x + offset, home.y);
       world.wasm.physics_set_linear_velocity(slot, 0, 0);
     }

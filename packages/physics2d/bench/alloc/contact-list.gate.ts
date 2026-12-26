@@ -46,7 +46,9 @@ test("2d unheard cost", async () => {
       const home = homes[pair];
       const slot = movers[pair];
       if (home === undefined || slot === undefined) continue;
-      const offset = meet ? (pair < touching ? 0.5 : 4) : 5;
+      // Never an integer: V8 may box the number passed to WASM, and every pair has to pay for it
+      // the same, touching or not.
+      const offset = meet ? (pair < touching ? 0.5 : 4.1) : 5.1;
       world.wasm.physics_teleport_body(slot, home.x + offset, home.y);
     }
     await world.advance(1);
