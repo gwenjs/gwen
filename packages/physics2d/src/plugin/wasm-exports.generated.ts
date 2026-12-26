@@ -282,9 +282,9 @@ export interface Physics2DWasmBridge {
    */
   physics_change_joint(id: number, change: number): boolean;
   /**
-   * Returns `[0, 0, refused, 0]` and resets `refused`, the number of events the full collision
-   * event buffer refused since the last call. Rust ranks no event, so `refused` is in the
-   * non-critical slot.
+   * Returns `[0, 0, refused, merged]` and resets both. `refused` is the number of events the
+   * full collision event buffer refused since the last call. Rust ranks no event, so it is in
+   * the non-critical slot. `merged` is `1` when an event was merged since the last call.
    * Cannot fail: four zeros when the world is absent.
    */
   physics_consume_event_metrics(): Uint32Array;
@@ -505,10 +505,12 @@ export interface Physics2DWasmBridge {
     b: number,
   ): void;
   /**
-   * ABI shim. Does nothing; `_enabled` is ignored.
-   * Cannot fail: the body ignores the argument.
+   * Merge of the contact events of a step: on (any value but `0`) or off. On, per pair of
+   * colliders and per step, the first event stays, and the last one when it is of the other
+   * kind. It applies from the next step. See `PhysicsWorld::set_event_coalescing`.
+   * Cannot fail: sets a flag of the world; no world does nothing.
    */
-  physics_set_event_coalescing(_enabled: number): void;
+  physics_set_event_coalescing(enabled: number): void;
   /**
    * Lock or unlock rotation for the body in `slot`.
    *

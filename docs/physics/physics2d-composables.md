@@ -63,7 +63,7 @@ export default defineConfig({
 | `maxEntities` | `number` | `10_000` | Max physics entities |
 | `qualityPreset` | `'low' \| 'medium' \| 'high' \| 'esport'` | `'medium'` | Physics quality preset |
 | `eventMode` | `'pull' \| 'hybrid'` | `'pull'` | Collision event read mode |
-| `coalesceEvents` | `boolean` | `true` | No effect today: every event is given |
+| `coalesceEvents` | `boolean` | `true` | Merges the events of one pair of colliders in one physics step: the first, and the last one when it is of the other kind. `false` gives each crossing |
 | `ccdEnabled` | `boolean` | auto | Continuous collision detection (default: on at `'high'`/`'esport'`). A fast body already stops at static bodies; the option also stops it at kinematic and dynamic ones. The option of a body wins. Two fast dynamic bodies that both take the world option pass through each other, like two bodies with their own `ccdEnabled: true`. Fast: more than half its thickness in one step |
 | `layers` | `Record<string, number>` | `{}` | Collision layers (bit index 0–31) |
 | `debug` | `boolean` | `false` | Enable debug renderer |
@@ -322,7 +322,9 @@ export const Coin = defineActor(definePrefab([]), () => {
 });
 ```
 
-`coalesceEvents` has no effect today: every event is given. A very fast body that crosses a sensor can start or end the same pair more than once in one step. `dedupeContactsByPair`, from `@gwenjs/physics2d/helpers/contact`, keeps the first event of each kind: `end, start, end` gives `end, start`. This 2D helper compares collider ids only, so two pairs of bodies with the same ids count as one pair. Use it to react once per pair, never to know whether two bodies still touch. Only the last event of that pair in the full list (`getCollisionContacts()`) tells that. Each contact of that list holds `entityA` and `entityB`: there, a pair is both entities and both collider ids.
+`coalesceEvents` is on by default. In one physics step, the events of one pair of colliders are merged: the first one is kept, and the last one when it is of the other kind. So `end, start, end` gives `end`. `onContact` runs at the starts that are left, and `onContactEnd` at the ends. `coalesceEvents: false` gives each crossing.
+
+With `coalesceEvents: false`, a very fast body that crosses a sensor can start or end the same pair more than once in one step. `dedupeContactsByPair`, from `@gwenjs/physics2d/helpers/contact`, keeps the first event of each kind: `end, start, end` gives `end, start`. This 2D helper compares collider ids only, so two pairs of bodies with the same ids count as one pair. Use it to react once per pair, never to know whether two bodies still touch. Only the last event of that pair in the full list (`getCollisionContacts()`) tells that. Each contact of that list holds `entityA` and `entityB`: there, a pair is both entities and both collider ids.
 
 ### Trigger zones
 

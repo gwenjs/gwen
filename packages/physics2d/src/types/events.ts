@@ -31,7 +31,7 @@ export interface CollisionEventsBatch {
   droppedCritical: number;
   /** Dropped non-critical events since the previous successful read. */
   droppedNonCritical: number;
-  /** Whether same-frame contact coalescing was enabled when this batch was produced. */
+  /** `true` when an event was merged since the previous successful read. See `coalesceEvents`. */
   coalesced: boolean;
   /**
    * Reused event view for the current frame.

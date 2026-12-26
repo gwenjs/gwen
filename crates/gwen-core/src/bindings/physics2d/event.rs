@@ -158,14 +158,16 @@ impl Engine {
         Ok(world.point_query(x, y, membership, filter))
     }
 
-    /// Returns `[0, 0, refused, 0]` and resets `refused`, the number of events the full collision
-    /// event buffer refused since the last call. Rust ranks no event, so `refused` is in the
-    /// non-critical slot.
+    /// Returns `[0, 0, refused, merged]` and resets both. `refused` is the number of events the
+    /// full collision event buffer refused since the last call. Rust ranks no event, so it is in
+    /// the non-critical slot. `merged` is `1` when an event was merged since the last call.
     /// Cannot fail: four zeros when the world is absent.
     pub fn physics_consume_event_metrics(&mut self) -> Vec<u32> {
-        let world = self.physics2d.world.as_mut();
-        let refused = world.map_or(0, PhysicsWorld::take_dropped_events);
-        vec![0, 0, refused, 0]
+        let Some(world) = self.physics2d.world.as_mut() else {
+            return vec![0, 0, 0, 0];
+        };
+        let merged = u32::from(world.take_events_merged());
+        vec![0, 0, world.take_dropped_events(), merged]
     }
 
     /// Pointer to the collision event buffer. A null pointer when `physics_init` has not run.

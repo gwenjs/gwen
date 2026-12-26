@@ -75,7 +75,7 @@ export default defineConfig({
 | `maxEntities` | `number` | `10_000` | Maximum number of physics entities |
 | `qualityPreset` | `QualityPreset` | `'medium'` | Solver quality: `'low'`, `'medium'`, `'high'`, or `'esport'` |
 | `debug` | `boolean` | `false` | Enable runtime physics debug logs |
-| `coalesceEvents` | `boolean` | `true` | No effect today: every event is given |
+| `coalesceEvents` | `boolean` | `true` | Merges the events of one pair of colliders in one physics step: the first, and the last one when it is of the other kind. `false` gives each crossing |
 | `maxLinearVelocity` | `number` | `400` | Linear speed cap (m/s). Also Rapier's per-substep cap. A faster dynamic body is scaled and stays enabled |
 | `layers` | `Record<string, number>` | `{}` | Layer name to bit index, integers `0..31`, at most 32 |
 | `vite` | `object` | — | Build-time Vite plugin options (see below) |
@@ -381,7 +381,9 @@ declare function onContact(callback: (other: EntityId, contact: Contact3D) => vo
 
 `physics:collision` and `getCollisionContacts()` give each start and end as a `CollisionContact`.
 
-`coalesceEvents` has no effect today: every event is given. A very fast body that crosses a sensor can start or end the same pair more than once in one step. `dedupeContactsByPair`, from `@gwenjs/physics3d`, keeps the first event of each kind: `end, start, end` gives `end, start`. This 3D helper compares both entities and both collider ids. Use it to react once per pair, never to know whether two bodies still touch. Only the last event of that pair in the full list (`getCollisionContacts()`) tells that. Read that list after the physics step: inside a collision or sensor handler it is empty.
+`coalesceEvents` is on by default. In one physics step, the events of one pair of colliders are merged: the first one is kept, and the last one when it is of the other kind. So `end, start, end` gives `end`. `onContact` runs at the starts that are left, and `onContactEnd` at the ends. `coalesceEvents: false` gives each crossing.
+
+With `coalesceEvents: false`, a very fast body that crosses a sensor can start or end the same pair more than once in one step. `dedupeContactsByPair`, from `@gwenjs/physics3d`, keeps the first event of each kind: `end, start, end` gives `end, start`. This 3D helper compares both entities and both collider ids. Use it to react once per pair, never to know whether two bodies still touch. Only the last event of that pair in the full list (`getCollisionContacts()`) tells that. Read that list after the physics step: inside a collision or sensor handler it is empty.
 
 ```ts check
 import { defineActor, definePrefab } from '@gwenjs/core/actor'
@@ -665,7 +667,7 @@ interface Physics3DConfig extends PhysicsConfigBase<'3d'> {
   maxEntities?: number
   qualityPreset?: QualityPreset
   debug?: boolean
-  coalesceEvents?: boolean // no effect today: every event is given
+  coalesceEvents?: boolean // merges per pair of colliders and per step; false: each crossing
   maxLinearVelocity?: number
   layers?: Record<string, number>
   vite?: {

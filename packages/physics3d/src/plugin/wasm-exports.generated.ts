@@ -1383,14 +1383,13 @@ export interface Physics3DWasmBridge {
     c: number,
   ): void;
   /**
-   * Enable or disable collision event coalescing for the 3D world.
+   * Merge of the contact events of a step for the 3D world: on or off.
    *
-   * When enabled, duplicate `(entity_a, entity_b)` pairs generated within a
-   * single step are deduplicated before writing to the ring buffer. This
-   * reduces event volume at the cost of losing intermediate state transitions.
+   * On, per pair of colliders and per step, the first event stays, and the last one when it is
+   * of the other kind. It applies from the next step.
    *
    * # Arguments
-   * * `enabled` — `true` to enable coalescing, `false` to disable.
+   * * `enabled` — `true` to merge, `false` to keep every event.
    *
    * # Errors
    * `WorldNotInitialized` when `physics3d_init` has not run.
