@@ -185,6 +185,19 @@ impl<'a> Hero<'a> {
     /// The kinematic body the hero stood on before the last step, and its move at it: that of
     /// the contact times `dt`. Looks `reach` down, as far as a platform can fall in a step.
     fn carrier(&mut self, at: Vector, reach: f32, dt: f32) -> Option<(RigidBodyHandle, Vector)> {
+        // A platform that rose by just the gap is flush with the hero, and a cast can miss a flush
+        // face. From a gap higher it is not flush.
+        [0.0, self.gap]
+            .into_iter()
+            .find_map(|lift| self.carrier_from(at + self.up * lift, reach, dt))
+    }
+
+    fn carrier_from(
+        &mut self,
+        at: Vector,
+        reach: f32,
+        dt: f32,
+    ) -> Option<(RigidBodyHandle, Vector)> {
         // A platform that rose may hold the hero inside it now.
         self.any_side = true;
         let under = self.under(at, reach).1;
