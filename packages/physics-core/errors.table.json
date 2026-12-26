@@ -1,6 +1,7 @@
 {
   "prefix": "PHYSICS",
   "const": "PhysicsErrorCodes",
+  "shake": ["ContactCodes"],
   "codes": [
     {
       "name": "INVALID_COLLISION_GROUPS",
@@ -45,7 +46,7 @@
     {
       "name": "CONTACT_EXPIRED",
       "kind": "error",
-      "constant": false,
+      "const": "ContactCodes",
       "engine": false,
       "en": {
         "cause": "Dev only. A field of the contact of `onAnyContact` was read after its callback returned. One object serves every contact. A production build does not check.",

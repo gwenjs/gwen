@@ -4,6 +4,7 @@ import { onDestroy, onDisable, onReset, useEntityId } from "#gwen/actor";
 import { useEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
 import { GwenError, type EntityId } from "@gwenjs/schema";
+import * as ContactCodes from "./contact-codes.generated.js";
 import { touchTables, type PooledEvent } from "./touches.js";
 import type { Contact3D } from "./types.js";
 
@@ -34,7 +35,7 @@ function createContacts() {
   if (__GWEN_DEV__) {
     const read = (): ContactFields => {
       if (open) return fields;
-      throw new GwenError("PHYSICS:CONTACT_EXPIRED", "A contact was read after its callback.", {
+      throw new GwenError(ContactCodes.CONTACT_EXPIRED, "A contact was read after its callback.", {
         composable: "onAnyContact",
         hint: "Copy the fields you keep inside the callback.",
       });
