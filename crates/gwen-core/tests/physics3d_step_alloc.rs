@@ -22,7 +22,7 @@ use std::cell::Cell;
 use std::sync::Mutex;
 
 use gwen_core::bindings::Engine;
-use gwen_core::physics3d::Physics3DError;
+use gwen_core::physics3d::{Physics3DError, PhysicsWorld3D};
 
 struct CountingAlloc;
 
@@ -138,5 +138,70 @@ fn physics3d_step_allocates_at_most_one_small_block_per_worker_after_warmup(
         true,
         "allocations {allocations}, max layout {max_layout}"
     );
+    Ok(())
+}
+
+const DT: f32 = 1.0 / 60.0;
+
+/// 340 lanes, 20 apart in y, of the scene of #1796: two walls, a thin sensor and a fast ball.
+fn merge_lanes() -> Result<PhysicsWorld3D, Physics3DError> {
+    let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+    let all = u32::MAX;
+    for lane in 0..340 {
+        let y = lane as f32 * 20.0;
+        for (part, x, hw, sensor) in [
+            (0, -0.5, 0.05, false),
+            (1, 0.5, 0.05, false),
+            (2, 0.25, 0.02, true),
+        ] {
+            let slot = lane * 4 + part;
+            assert_eq!(world.add_body(slot, x, y, 0.0, 0, 1.0, 0.0, 0.0), true);
+            world.add_box_collider(
+                slot, hw, 5.0, 5.0, 0.0, 0.0, 0.0, sensor, 0.5, 1.0, all, all, 0,
+            )?;
+        }
+        let ball = lane * 4 + 3;
+        assert_eq!(world.add_body(ball, 0.0, y, 0.0, 1, 1.0, 0.0, 0.0), true);
+        world.add_sphere_collider(ball, 0.1, 0.0, 0.0, 0.0, false, 0.5, 1.0, all, all, 0)?;
+        assert_eq!(world.set_linear_velocity(ball, 220.0, 0.0, 0.0), true);
+    }
+    Ok(world)
+}
+
+fn step_allocations(world: &mut PhysicsWorld3D) -> Result<usize, Physics3DError> {
+    let mut stepped = Ok(());
+    let (allocations, _) = allocs_during(|| stepped = world.step(DT));
+    stepped.map(|()| allocations)
+}
+
+#[test]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "debug builds clone solver-graph tables (rapier solver_graph.rs:386 and :706)"
+)]
+fn no_3d_step_allocates_more_with_the_merge_on() -> Result<(), Physics3DError> {
+    let _guard = hold_lock();
+    let mut on = merge_lanes()?;
+    on.set_event_coalescing(true);
+    let mut off = merge_lanes()?;
+    for step in 0..6 {
+        let (with, without) = (step_allocations(&mut on)?, step_allocations(&mut off)?);
+        assert_eq!(
+            with <= without,
+            true,
+            "step {step}: {with} allocations on, {without} off"
+        );
+        let (kept, all) = (
+            on.get_collision_event_count(),
+            off.get_collision_event_count(),
+        );
+        if step == 1 {
+            // Two new pairs a lane enter the table at once.
+            assert_eq!((kept, all), (680, 680));
+        }
+        if step == 2 {
+            assert_eq!(kept < all, true, "step 2: {kept} on, {all} off");
+        }
+    }
     Ok(())
 }

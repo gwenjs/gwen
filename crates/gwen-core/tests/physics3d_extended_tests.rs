@@ -17,7 +17,9 @@
 #[cfg(feature = "physics3d")]
 mod physics3d_extended {
     use gwen_core::bindings::Engine;
-    use gwen_core::physics3d::{InvalidCompoundReason, Physics3DError};
+    use gwen_core::physics3d::{
+        InvalidCompoundReason, Physics3DError, PhysicsCollisionEvent3D, PhysicsWorld3D,
+    };
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -460,6 +462,99 @@ mod physics3d_extended {
             engine.physics3d_set_event_coalescing(true),
             Err(Physics3DError::WorldNotInitialized)
         );
+    }
+
+    const DT: f32 = 1.0 / 60.0;
+
+    /// Entity, position, half width and sensor of the two walls and the thin sensor of #1796.
+    const PLATES: [(u32, f32, f32, bool); 3] = [
+        (1, -0.5, 0.05, false),
+        (2, 0.5, 0.05, false),
+        (3, 0.25, 0.02, true),
+    ];
+
+    /// The scene of #1796, in which a pair starts and ends more than once in a step: the
+    /// plates and a fast ball. The collider id of each is its entity.
+    fn world_scene() -> Result<PhysicsWorld3D, Physics3DError> {
+        let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+        let all = u32::MAX;
+        for (slot, x, hw, sensor) in PLATES {
+            world.add_body(slot, x, 0.0, 0.0, 0, 1.0, 0.0, 0.0);
+            world.add_box_collider(
+                slot, hw, 5.0, 5.0, 0.0, 0.0, 0.0, sensor, 0.5, 1.0, all, all, slot,
+            )?;
+        }
+        world.add_body(4, 0.0, 0.0, 0.0, 1, 1.0, 0.0, 0.0);
+        world.add_sphere_collider(4, 0.1, 0.0, 0.0, 0.0, false, 0.5, 1.0, all, all, 4)?;
+        world.set_linear_velocity(4, 220.0, 0.0, 0.0);
+        Ok(world)
+    }
+
+    /// [`world_scene`], built through the exports.
+    fn engine_scene() -> Result<Engine, Physics3DError> {
+        let mut engine = Engine::new(32).map_err(Physics3DError::Core)?;
+        engine.physics3d_init(0.0, 0.0, 0.0, 32);
+        let all = u32::MAX;
+        for (slot, x, hw, sensor) in PLATES {
+            engine.physics3d_add_body(slot, x, 0.0, 0.0, 0, 1.0, 0.0, 0.0)?;
+            engine.physics3d_add_box_collider(
+                slot, hw, 5.0, 5.0, 0.0, 0.0, 0.0, sensor, 0.5, 1.0, all, all, slot, None,
+            )?;
+        }
+        engine.physics3d_add_body(4, 0.0, 0.0, 0.0, 1, 1.0, 0.0, 0.0)?;
+        engine.physics3d_add_sphere_collider(
+            4, 0.1, 0.0, 0.0, 0.0, false, 0.5, 1.0, all, all, 4, None,
+        )?;
+        engine.physics3d_set_linear_velocity(4, 220.0, 0.0, 0.0, 0)?;
+        Ok(engine)
+    }
+
+    /// Every field of each record the Engine gives, the normal as bits.
+    fn engine_records(engine: &Engine) -> Vec<(u32, u32, u32, u32, u32, [u32; 3])> {
+        let ptr = engine.physics3d_get_collision_events_ptr() as *const PhysicsCollisionEvent3D;
+        (0..engine.physics3d_get_collision_event_count() as usize)
+            .map(|index| {
+                // SAFETY: `index` is below the count, so the read stays inside the stored events.
+                let e = unsafe { ptr.add(index).read() };
+                let normal = e.normal.map(f32::to_bits);
+                let (ca, cb) = (e.collider_a_id, e.collider_b_id);
+                (e.entity_a, e.entity_b, ca, cb, e.flags, normal)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn only_the_world_turns_the_merge_on() -> Result<(), Physics3DError> {
+        let mut none = Engine::new(32).map_err(Physics3DError::Core)?;
+        assert_eq!(
+            none.physics3d_set_event_coalescing(true),
+            Err(Physics3DError::WorldNotInitialized)
+        );
+
+        let mut asked = engine_scene()?;
+        asked.physics3d_set_event_coalescing(true)?;
+        let mut plain = engine_scene()?;
+        let mut world = world_scene()?;
+        world.set_event_coalescing(true);
+        let (mut given, mut merged) = (0, 0);
+        for step in 0..6 {
+            asked.physics3d_step(DT)?;
+            plain.physics3d_step(DT)?;
+            world.step(DT)?;
+            assert_eq!(
+                engine_records(&asked),
+                engine_records(&plain),
+                "step {step}"
+            );
+            given += asked.physics3d_get_collision_event_count();
+            merged += world.get_collision_event_count();
+        }
+        assert_eq!(
+            merged.cmp(&given),
+            std::cmp::Ordering::Less,
+            "{merged} merged of {given}"
+        );
+        Ok(())
     }
 
     // ── Collision event buffer ────────────────────────────────────────────────
