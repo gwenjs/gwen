@@ -41,6 +41,15 @@ const calls: [call: string, codes: number[]][] = queries.flatMap((call) => [
   [call("groups: Groups.enmy"), [2551]],
 ]);
 
+/** A name, a number, and each of them in a list. One wrong item per list: one code per line. */
+const notGroups = [
+  'groups: "wall"',
+  "groups: 4",
+  'groups: ["wall"]',
+  'groups: [Groups.enemy, "wall"]',
+  "groups: [Groups.enemy, 4]",
+];
+
 /** Compiles the head, then one line per call: what is reported, and what must be. */
 function compile(calls: [call: string, codes: number[]][]) {
   const file = `${dir}/tests/types/__query-group-types.ts`;
@@ -69,6 +78,15 @@ function compile(calls: [call: string, codes: number[]][]) {
 describe("3D query group types, compiled against the physics3d sources", () => {
   it("3d query group types", () => {
     const { found, expected } = compile(calls);
+    expect(found).toEqual(expected);
+  }, 60_000);
+
+  it("3d query groups refuse a name, a number and a mixed list", () => {
+    const { found, expected } = compile(
+      queries.flatMap((call) =>
+        notGroups.map((filter): [string, number[]] => [call(filter), [2322]]),
+      ),
+    );
     expect(found).toEqual(expected);
   }, 60_000);
 
