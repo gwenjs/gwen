@@ -19,6 +19,8 @@ pub struct CollisionEventBuffer {
     count: usize,
     /// Events a full buffer refused since [`Self::take_dropped`]. `clear` keeps it.
     dropped: u32,
+    /// The value of `PhysicsWorld::set_event_coalescing`.
+    pub(crate) coalescing: bool,
     /// User data of the colliders removed since the last step, for their `Stopped` events.
     pub(crate) removed: FxHashMap<ColliderHandle, u128>,
 }
@@ -35,6 +37,7 @@ impl CollisionEventBuffer {
             events: [PhysicsCollisionEvent::default(); MAX_COLLISION_EVENTS],
             count: 0,
             dropped: 0,
+            coalescing: false,
             removed: FxHashMap::default(),
         }
     }
