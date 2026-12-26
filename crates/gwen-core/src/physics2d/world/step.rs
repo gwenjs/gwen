@@ -62,7 +62,7 @@ impl EventHandler for EventCollector<'_> {
     ) {
         let mut guard = self.buf.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(record) = collision_record(colliders, &guard.removed, event, contact_pair) {
-            guard.push(record);
+            guard.push_of(event.collider1(), event.collider2(), record);
         }
     }
 

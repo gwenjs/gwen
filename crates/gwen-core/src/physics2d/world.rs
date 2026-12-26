@@ -82,6 +82,14 @@ struct EventCollector<'a> {
     buf: Mutex<&'a mut CollisionEventBuffer>,
 }
 
+/// The collection ends with the collector: the places a merge freed are then closed, once.
+impl Drop for EventCollector<'_> {
+    fn drop(&mut self) {
+        let buf = self.buf.get_mut().unwrap_or_else(PoisonError::into_inner);
+        buf.close_merged();
+    }
+}
+
 // ─── PhysicsWorld ─────────────────────────────────────────────────────────────
 
 /// Manages the 2D physics simulation and its integration with the ECS.
@@ -204,14 +212,15 @@ impl PhysicsWorld {
         self.integration_params.max_ccd_substeps = cfg.max_ccd_substeps;
     }
 
-    /// Merges the contact events of one pair of colliders in a step. Off until called.
+    /// Merges the contact events of a step, per pair of colliders: the first one stays, and the
+    /// last one when it is of the other kind. Off until called; it applies from the next step.
     pub fn set_event_coalescing(&mut self, on: bool) {
-        self.collision_events.coalescing = on;
+        self.collision_events.merge.set_on(on);
     }
 
     /// Whether an event was merged since the last call.
     pub fn take_events_merged(&mut self) -> bool {
-        false
+        self.collision_events.merge.take_merged()
     }
 
     pub fn collision_events_ptr(&self) -> *const StaticCollisionEvent {
