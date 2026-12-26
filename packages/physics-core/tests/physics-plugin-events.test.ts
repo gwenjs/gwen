@@ -472,16 +472,6 @@ it("a sensor enter and exit fire once per transition", async () => {
   box.owners.set(1, entityA);
   box.owners.set(2, entityB);
   box.sensors.set(1, 4);
-  const entered: bigint[] = [];
-  const exited: bigint[] = [];
-  await engine.run(() => {
-    api.onSensorEnter(4, (entityId) => {
-      entered.push(entityId);
-    });
-    api.onSensorExit(4, (entityId) => {
-      exited.push(entityId);
-    });
-  });
   const sensorHooks: Array<{ entityId: bigint; sensorId: number; state: SensorState }> = [];
   engine.hooks.hook("physics:sensor:changed", (entityId, sensorId, state) => {
     sensorHooks.push({
@@ -500,26 +490,20 @@ it("a sensor enter and exit fire once per transition", async () => {
   expect(sensorHooks).toEqual([
     { entityId: entityA, sensorId: 4, state: { contactCount: 1, isActive: true } },
   ]);
-  expect(entered).toEqual([entityA]);
-  expect(exited).toEqual([]);
   box.frames.push(frame16([[1, 2, 4, 1, false]]));
   await update(engine);
-  expect(exited).toEqual([]);
   expect(sensorHooks.length).toBe(1);
   box.frames.push(frame16([[1, 2, 4, 1, false]]));
   await update(engine);
-  expect(exited).toEqual([entityA]);
   expect(sensorHooks).toEqual([
     { entityId: entityA, sensorId: 4, state: { contactCount: 1, isActive: true } },
     { entityId: entityA, sensorId: 4, state: { contactCount: 0, isActive: false } },
   ]);
   box.frames.push(frame16([[1, 2, 4, 1, false]]));
   await update(engine);
-  expect(exited).toEqual([entityA]);
   expect(sensorHooks.length).toBe(2);
   box.frames.push(frame16([[1, 2, 4, 1, true]]));
   await update(engine);
-  expect(entered).toEqual([entityA, entityA]);
   expect(sensorHooks.length).toBe(3);
   expect(sensorHooks[2]?.state).toEqual({ contactCount: 1, isActive: true });
 });
@@ -533,20 +517,13 @@ it("an id the adapter does not accept never changes sensor state", async () => {
   box.owners.set(1, entityA);
   box.owners.set(2, entityB);
   box.sensors.set(1, 3);
-  const entered: bigint[] = [];
-  await engine.run(() => {
-    api.onSensorEnter(3, (entityId) => {
-      entered.push(entityId);
-    });
-  });
-  const changed: bigint[] = [];
-  engine.hooks.hook("physics:sensor:changed", (entityId) => {
-    changed.push(entityId);
+  const changed: [bigint, number][] = [];
+  engine.hooks.hook("physics:sensor:changed", (entityId, sensorId) => {
+    changed.push([entityId, sensorId]);
   });
   box.frames.push(frame16([[1, 2, 3, 3, true]]));
   await update(engine);
-  expect(entered).toEqual([entityA]);
-  expect(changed).toEqual([entityA]);
+  expect(changed).toEqual([[entityA, 3]]);
 });
 
 it("a rejected physics:collision handler is reported, not thrown", async () => {
@@ -642,12 +619,6 @@ it("an entity destroyed mid-overlap loses its sensor state", async () => {
   box.owners.set(1, entityA);
   box.owners.set(2, entityB);
   box.sensors.set(1, 4);
-  const exited: bigint[] = [];
-  await engine.run(() => {
-    api.onSensorExit(4, (entityId) => {
-      exited.push(entityId);
-    });
-  });
   const changed: bigint[] = [];
   engine.hooks.hook("physics:sensor:changed", (entityId) => {
     changed.push(entityId);
@@ -659,36 +630,6 @@ it("an entity destroyed mid-overlap loses its sensor state", async () => {
   await engine.hooks.callHook("entity:destroy", entityA);
   expect(sensors?.read(entityA, 4)).toEqual({ contactCount: 0, isActive: false });
   expect(changed.length).toBe(changedBeforeDestroy);
-  expect(exited).toEqual([]);
-});
-
-it("a sensor transition fires the registry callbacks before the physics:sensor:changed hook", async () => {
-  const engine = await openEngine();
-  const box = harness(LAYOUT_16);
-  await usePlugin(engine, "sensor-order-plugin", box);
-  const entityA = engine.createEntity();
-  const entityB = engine.createEntity();
-  box.owners.set(1, entityA);
-  box.owners.set(2, entityB);
-  box.sensors.set(1, 4);
-  const order: string[] = [];
-  await engine.run(() => {
-    api.onSensorEnter(4, () => {
-      order.push("enter");
-    });
-    api.onSensorExit(4, () => {
-      order.push("exit");
-    });
-  });
-  engine.hooks.hook("physics:sensor:changed", (_entityId, _sensorId, state) => {
-    order.push(state.isActive ? "hook-enter" : "hook-exit");
-  });
-  box.frames.push(frame16([[1, 2, 4, 1, true]]));
-  await update(engine);
-  expect(order).toEqual(["enter", "hook-enter"]);
-  box.frames.push(frame16([[1, 2, 4, 1, false]]));
-  await update(engine);
-  expect(order).toEqual(["enter", "hook-enter", "exit", "hook-exit"]);
 });
 
 it("a frame whose slots have no owner does not call physics:collision or onContacts", async () => {
@@ -699,10 +640,8 @@ it("a frame whose slots have no owner does not call physics:collision or onConta
   box.owners.set(1, entityA);
   box.sensors.set(1, 4);
   const entered: bigint[] = [];
-  await engine.run(() => {
-    api.onSensorEnter(4, (entityId) => {
-      entered.push(entityId);
-    });
+  engine.hooks.hook("physics:sensor:changed", (entityId) => {
+    entered.push(entityId);
   });
   let collisionCalls = 0;
   engine.hooks.hook("physics:collision", () => {
@@ -723,12 +662,6 @@ it("a sensor on a slot with no owner never changes state", async () => {
   const box = harness(LAYOUT_16);
   await usePlugin(engine, "unowned-sensor-plugin", box);
   box.sensors.set(4, 4);
-  const entered: bigint[] = [];
-  await engine.run(() => {
-    api.onSensorEnter(4, (entityId) => {
-      entered.push(entityId);
-    });
-  });
   const changed: bigint[] = [];
   engine.hooks.hook("physics:sensor:changed", (entityId) => {
     changed.push(entityId);
@@ -736,7 +669,6 @@ it("a sensor on a slot with no owner never changes state", async () => {
   box.frames.push(frame16([[4, 5, 4, 1, true]]));
   await update(engine);
   expect(changed).toEqual([]);
-  expect(entered).toEqual([]);
 });
 
 it("a rejected physics:sensor:changed handler is reported, not thrown", async () => {
@@ -841,12 +773,10 @@ it("a manual sensor update and the dispatch share one count", async () => {
   box.owners.set(2, entityB);
   box.sensors.set(1, 4);
   const entered: bigint[] = [];
-  await engine.run(() => {
-    api.onSensorEnter(4, (entityId) => {
-      entered.push(entityId);
-    });
-    updateSensor(entityA, 4, true);
+  engine.hooks.hook("physics:sensor:changed", (entityId) => {
+    entered.push(entityId);
   });
+  updateSensor(entityA, 4, true);
   expect(entered).toEqual([]);
   expect(sensors.read(entityA, 4)).toEqual({ contactCount: 1, isActive: true });
   box.frames.push(frame16([[1, 2, 4, 1, true]]));
@@ -902,32 +832,19 @@ it("an absolute update changes the next transition", async () => {
   const write = sensors.set;
   if (typeof write === "function") write(entity, 4, { contactCount: 0, isActive: true });
   expect(sensors.read(entity, 4)).toEqual({ contactCount: 0, isActive: true });
-  const exited: bigint[] = [];
-  const reported: SensorState[] = [];
-  await engine.run(() => {
-    api.onSensorExit(4, (entityId) => {
-      exited.push(entityId);
-    });
-  });
-  engine.hooks.hook("physics:sensor:changed", (_entityId, _sensorId, state) => {
-    reported.push({ contactCount: state.contactCount, isActive: state.isActive });
+  const reported: [bigint, SensorState][] = [];
+  engine.hooks.hook("physics:sensor:changed", (entityId, _sensorId, state) => {
+    reported.push([entityId, { contactCount: state.contactCount, isActive: state.isActive }]);
   });
   box.frames.push(frame16([[1, 2, 4, 1, false]]));
   await update(engine);
-  expect(exited).toEqual([entity]);
-  expect(reported).toEqual([{ contactCount: 0, isActive: false }]);
+  expect(reported).toEqual([[entity, { contactCount: 0, isActive: false }]]);
   expect(sensors.read(entity, 4)).toEqual({ contactCount: 0, isActive: false });
-  const entered: bigint[] = [];
-  await engine.run(() => {
-    api.onSensorEnter(4, (entityId) => {
-      entered.push(entityId);
-    });
-  });
   if (typeof write === "function") write(entity, 4, { contactCount: 1, isActive: true });
   box.frames.push(frame16([[1, 2, 4, 1, true]]));
   await update(engine);
   expect(sensors.read(entity, 4)).toEqual({ contactCount: 2, isActive: true });
-  expect(entered).toEqual([]);
+  expect(reported.length).toBe(1);
 });
 
 /** One contact of two owned slots, and what a spy sees in `args[0]` of `physics:collision`. */
@@ -1086,24 +1003,20 @@ it("an unheard sensor hook runs once a step", async () => {
   });
   const hooked = await flip(false);
   unhook();
-  const off = engine.run(() => api.onSensorEnter(4, () => {}));
-  const entered = await flip(true);
-  off();
-  const gone = await flip(false);
+  const gone = await flip(true);
 
-  expect({ unheard, first, hooked, kept, entered, gone, contacts }).toEqual({
+  expect({ unheard, first, hooked, kept, gone, contacts }).toEqual({
     unheard: 1,
     first: [entityA, 4, { contactCount: 1, isActive: true }],
     // The first transition of a step is seen twice: the question, then the call.
     hooked: 3,
-    // A new object per flip: the next start wrote none of them.
+    // A new object per flip: the second side wrote none of the first.
     kept: [
       { contactCount: 0, isActive: false },
       { contactCount: 0, isActive: false },
     ],
-    entered: 2,
     gone: 1,
-    contacts: [0, 0, 0, 0],
+    contacts: [0, 0, 0],
   });
   expect(kept[0]).not.toBe(kept[1]);
 });

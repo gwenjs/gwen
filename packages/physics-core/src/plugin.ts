@@ -12,7 +12,7 @@ import type { PhysicsAdapter } from "./adapter.js";
 import { createDroppedPairs } from "./dropped-pairs.js";
 import { readCollisionEvents } from "./events.js";
 import type { InternalCollisionEvent } from "./events.js";
-import { clearEngineContacts, createContactRegistry, createSensorRegistry } from "./registries.js";
+import { clearEngineContacts, createContactRegistry } from "./registries.js";
 import { touchTables, type PhysicsSensorTracker } from "./touches.js";
 import type { CollisionContact, Dim, SensorState } from "./types.js";
 
@@ -28,12 +28,10 @@ type PooledEvent = InternalCollisionEvent & { entityA?: EntityId; entityB?: Enti
  * `engine:before-update`. `step` runs only when `dt > 0`.
  * `engine:update` reads `eventView` only after a step ran in the same frame: no step, no
  * dispatch, and the queued events stay for the next step. No view, or a count of 0, emits nothing.
- * Otherwise sensor transitions run first. Inside one transition the registry
- * callbacks (`onSensorEnter` / `onSensorExit`) run, then `physics:sensor:changed`.
+ * Otherwise sensor transitions run first, each one calling `physics:sensor:changed`.
  * At the first transition of a frame the plugin asks, with `callHookWith`, if that hook has a
  * listener, and with one calls it with `callHook`: a `beforeEach` / `afterEach` spy sees that
- * transition twice. With no listener and no `onSensorEnter` / `onSensorExit` callback on the
- * engine, the later transitions of the frame call nothing.
+ * transition twice. With no listener, the later transitions of the frame call nothing.
  * When the resolved contact list is empty, the plugin calls neither
  * `physics:collision`, nor `onContact`, nor `onContacts`, nor `onContactsLazy`. Sensor
  * transitions of that frame still run. Otherwise the order continues with `physics:collision`,
@@ -50,10 +48,10 @@ type PooledEvent = InternalCollisionEvent & { entityA?: EntityId; entityB?: Enti
  * dropped the same way, when the adapter has `steppedEntity`.
  * A removed collider resolves to the owner it had. Two destroyed entities get no end.
  * `setup` starts the engine from no sensor count.
- * `entity:destroy` forgets that entity's sensor counts, drops sensor callbacks
- * and contact callbacks bound to that owner, and does not fire an exit. Its dropped pairs are
- * forgotten after the dispatch of the next step, which ends its colliders.
- * `teardown` clears that engine's contact and sensor callbacks, then calls `dispose`.
+ * `entity:destroy` forgets that entity's sensor counts, drops contact callbacks bound to that
+ * owner, and does not fire an exit. Its dropped pairs are forgotten after the dispatch of the
+ * next step, which ends its colliders.
+ * `teardown` clears that engine's contact callbacks, then calls `dispose`.
  * One plugin object installed on two engines keeps one adapter per engine.
  * Stopping one engine disposes only that engine's adapter.
  * A second call, or a call with no current engine, does not clear callbacks registered
@@ -160,7 +158,6 @@ export function createPhysicsPlugin<
         engine.hooks.hook("entity:destroy", (entityId) => {
           touches.counts.delete(entityId);
           destroyed.add(entityId);
-          createSensorRegistry().peek(engine)?.removeOwned(entityId);
           createContactRegistry().peek(engine)?.removeEntity(entityId);
           created.onEntityDestroy(entityId);
         });
@@ -279,12 +276,9 @@ export function createPhysicsPlugin<
           const entityId = created.resolveEntity(slot, removed, !started);
           if (entityId === undefined) return;
           const state = touches.sensors.update(entityId, sensorId, started);
-          if (state === undefined) return;
-          const sensorRegistry = createSensorRegistry().peek(engine);
           // Nobody to tell: past the first transition of a step, no copy and no call.
-          if (heard === false && !sensorRegistry?.entries.length) return;
+          if (state === undefined || heard === false) return;
           const told = { ...state };
-          sensorRegistry?.emit(sensorId, entityId, told.isActive ? "enter" : "exit");
           report(
             "physics:sensor:changed",
             heard

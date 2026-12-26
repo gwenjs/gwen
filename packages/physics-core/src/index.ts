@@ -46,12 +46,9 @@ export {
   SENSOR_ID_FOOT,
   clearEngineContacts,
   createContactRegistry,
-  createSensorRegistry,
   onContact,
-  onSensorEnter,
-  onSensorExit,
 } from "./registries.js";
-export type { ContactRegistry, SensorRegistry } from "./registries.js";
+export type { ContactRegistry } from "./registries.js";
 
 export {
   PhysicsStaleEntityError,

@@ -3,17 +3,12 @@
  * A callback that destroys its actor does not skip the next callback.
  */
 import { describe, expect, it } from "vitest";
-import { createEntityId, type EntityId } from "@gwenjs/schema";
+import { createEntityId } from "@gwenjs/schema";
 import { defineComponent } from "#gwen/core";
 import { Types } from "@gwenjs/schema";
 import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { createRealEngine } from "@gwenjs/core/testing";
-import {
-  createContactRegistry,
-  createSensorRegistry,
-  onContact as coreOnContact,
-  onSensorEnter as coreOnSensorEnter,
-} from "@gwenjs/physics-core";
+import { createContactRegistry, onContact as coreOnContact } from "@gwenjs/physics-core";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import { onContact } from "../../src/composables/on-contact.js";
@@ -157,44 +152,6 @@ describe("a destroy inside a 2D callback still reaches the other listener", () =
       await advance(5, 1 / 60);
       expect(presentDuringDestroy).toBe(true);
       expect(seen.some((event) => event.entityA === idA || event.entityB === idA)).toBe(true);
-    } finally {
-      await handle.dispose();
-    }
-  });
-
-  it("destroying actor A from its 2D onSensorEnter still delivers that enter to physics-core onSensorEnter for B", async () => {
-    const handle = await createRealEngine({ variant: "physics2d", maxEntities: 32 });
-    try {
-      const { engine, advance } = handle;
-      await engine.use(Physics2DPlugin({ gravity: { x: 0, y: 0 } }));
-      const physics = engine.inject("physics2d");
-      const seen: EntityId[] = [];
-      let enterCountDuringDestroy = 0;
-      const Actor = defineActor(Prefab, () => {
-        const id = useEntityId();
-        coreOnSensorEnter(0, () => {
-          engine.destroyEntity(id);
-          const entries = createSensorRegistry().peek(engine)?.entries ?? [];
-          enterCountDuringDestroy = entries.filter(
-            (entry) => entry.sensorId === 0 && entry.phase === "enter",
-          ).length;
-        });
-      });
-      await engine.use(Actor._plugin);
-      const idA = engine.run(() => Actor._plugin.spawn());
-      const idB = engine.createEntity();
-      engine.run(() => {
-        coreOnSensorEnter(0, (id) => {
-          seen.push(id);
-        });
-      });
-      physics.addRigidBody(idA, "dynamic", undefined, undefined, { gravityScale: 0 });
-      physics.addBoxCollider(idA, 16, 16, { friction: 0, isSensor: true, colliderId: 0 });
-      physics.addRigidBody(idB, "dynamic", 0, 0, { gravityScale: 0 });
-      physics.addBoxCollider(idB, 0.5, 0.5);
-      await advance(8, 1 / 60);
-      expect(enterCountDuringDestroy).toBe(2);
-      expect(seen).toContain(idA);
     } finally {
       await handle.dispose();
     }

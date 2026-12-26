@@ -4,7 +4,7 @@ import { defineActor, defineActorPool, definePrefab, useActor, useActorPool } fr
 import { defineComponent } from "#gwen/core";
 import { entityIndex, Types, type EntityId } from "@gwenjs/schema";
 import { createRealEngine, setEntityDormant, type RealEngineHandle } from "@gwenjs/core/testing";
-import { onContact, onSensorEnter, onSensorExit } from "@gwenjs/physics-core";
+import { onContact } from "@gwenjs/physics-core";
 import "../../src/augment";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
@@ -40,9 +40,10 @@ async function openWorld(gravityY = 0) {
       for (const c of contacts) (c.started ? starts : ends).push(pair(c.entityA, c.entityB));
     });
     engine.hooks.hook("engine:error", (error) => void errors.push(error));
-    engine.run(() => {
-      onSensorExit(SENSOR, (id) => exits.push(id));
-      onSensorExit(SOLID, (id) => solidExits.push(id));
+    engine.hooks.hook("physics:sensor:changed", (id, colliderId, state) => {
+      if (state.isActive) return;
+      if (colliderId === SENSOR) exits.push(id);
+      if (colliderId === SOLID) solidExits.push(id);
     });
     const sensor = (x = 0, hw = 1): EntityId => {
       const id = engine.createEntity();
@@ -217,8 +218,8 @@ describe("the end of contact of a removed 3D body", () => {
     expect([w.exits, w.count(sensorId)]).toEqual([[sensorId], 0]);
     const entered = await openWorld();
     const [zone, visitor] = [entered.sensor(), entered.body()];
-    entered.engine.run(() => {
-      onSensorEnter(SENSOR, () => void entered.engine.destroyEntity(visitor));
+    entered.engine.hooks.hook("physics:sensor:changed", (_id, colliderId, state) => {
+      if (colliderId === SENSOR && state.isActive) entered.engine.destroyEntity(visitor);
     });
     await entered.advance(3);
     expect([entered.exits, entered.count(zone)]).toEqual([[zone], 0]);
@@ -230,7 +231,9 @@ describe("the end of contact of a removed 3D body", () => {
       const [area, leaver] = [left.sensor(), left.body()];
       const drop = () =>
         kill ? left.engine.destroyEntity(leaver) : left.physics.removeBody(leaver);
-      left.engine.run(() => onSensorExit(SENSOR, () => void drop()));
+      left.engine.hooks.hook("physics:sensor:changed", (_id, colliderId, state) => {
+        if (colliderId === SENSOR && !state.isActive) drop();
+      });
       await left.advance(2);
       left.physics.setLinearVelocity(leaver, at(400));
       await left.advance(3);
@@ -244,10 +247,10 @@ describe("the end of contact of a removed 3D body", () => {
       const w = await openWorld();
       const [sensorId, id] = [w.sensor(), w.body()];
       let calls = 0;
-      w.engine.run(() => {
-        onSensorExit(SENSOR, () => void (calls += 1), sensorId);
-        onContact(() => void (calls += 1), sensorId);
+      w.engine.hooks.hook("physics:sensor:changed", (id, colliderId, state) => {
+        if (id === sensorId && colliderId === SENSOR && !state.isActive) calls += 1;
       });
+      w.engine.run(() => onContact(() => void (calls += 1), sensorId));
       await w.advance(2);
       expect(calls).toBe(1);
       w.engine.destroyEntity(sensorId);
