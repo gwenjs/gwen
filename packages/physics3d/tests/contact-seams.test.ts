@@ -24,8 +24,7 @@ function sources(): { file: string; code: string }[] {
 function matching(pattern: RegExp): string[] {
   return sources()
     .filter(({ code }) => pattern.test(code))
-    .map(({ file }) => file)
-    .toSorted();
+    .map(({ file }) => file);
 }
 
 /** The code of one file of `packages/`, without comments, on one line. */

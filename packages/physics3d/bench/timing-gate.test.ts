@@ -89,13 +89,16 @@ describe.skipIf(!BENCH_SLOW)("physics3d timing gates", () => {
     try {
       const { engine } = handle;
       const owners = new Map<number, EntityId>();
-      let packed: { view: DataView; count: number } | undefined;
+      const frame: { view: DataView; count: number } = {
+        view: new DataView(new ArrayBuffer(0)),
+        count: 0,
+      };
       const adapter: PhysicsAdapter<"3d", null> = {
         dim: "3d",
         api: null,
         eventLayout: { stride: STRIDE, idWidth: 4, flagsAt: 8 },
         step() {},
-        eventView: () => packed,
+        eventView: () => frame,
         resolveEntity: (slot) => owners.get(slot),
         resolveSensorId: () => undefined,
         onEntityDestroy() {},
@@ -116,7 +119,8 @@ describe.skipIf(!BENCH_SLOW)("physics3d timing gates", () => {
       const actor = engine.run(() => Listener._plugin.spawn());
       const other = engine.createEntity();
       for (const id of [actor, other]) owners.set(entityIndex(id), id);
-      packed = { view: packedContacts(entityIndex(actor), entityIndex(other)), count: EVENTS };
+      frame.view = packedContacts(entityIndex(actor), entityIndex(other));
+      frame.count = EVENTS;
 
       // The plugin reads events only after a step: each sample steps first, outside the timer.
       const sample = measureMedianMs(
