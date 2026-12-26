@@ -121,7 +121,7 @@ const DOCS: readonly { doc: string; pins: readonly Pin[]; full?: false }[] = [
  * The FR twin must hold the same count. Lower an entry when a cite is pinned.
  */
 const BASELINE: Readonly<Record<string, number>> = {
-  "docs/advanced/build-pipeline.md": 42,
+  "docs/advanced/build-pipeline.md": 40,
   "docs/api/app.md": 8,
   "docs/api/camera-core.md": 4,
   "docs/api/core.md": 1,

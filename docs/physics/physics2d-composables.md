@@ -68,8 +68,8 @@ export default defineConfig({
 | `layers` | `Record<string, number>` | `{}` | Collision layers (bit index 0–31) |
 | `debug` | `boolean` | `false` | Enable debug renderer |
 
-:::tip Layer inlining
-The physics2d module registers the `physics:layer-inline` unit on the transform pipeline. `physics2dVitePlugin` is removed. A manual Vite config needs the physics module and `gwen()` in the Vite config.
+:::tip Vite plugin
+`physics2dVitePlugin` is removed. A manual Vite config needs the physics module and `gwen()` in the Vite config.
 :::
 
 ## Rapier 0.36

@@ -576,7 +576,7 @@ const sig: <T extends Record<string, number>>(definition: T) => { [K in keyof T]
 void sig;
 ```
 
-**Description.** Déclare des couches de collision nommées avec leurs valeurs de bitmask. Le plugin Vite intègre les valeurs de couche au moment du build et avertit si des couches partagent des bits.
+**Description.** Déclare des couches de collision nommées avec leurs valeurs de bitmask. Les valeurs sont lues à l'exécution. Avertit si des couches partagent des bits.
 
 **Paramètres:**
 | Paramètre | Type | Description |
@@ -1047,7 +1047,7 @@ declare function patchTilemapPhysicsChunk(
 
 ## Intégration Vite
 
-`physics2dVitePlugin` est supprimé. Le module `@gwenjs/physics2d` ajoute son propre plugin Vite et enregistre l'unité `physics:layer-inline` sur `gwen:transform-pipeline`. Une config Vite manuelle exige le module physics et `gwen()` de `@gwenjs/vite`.
+`physics2dVitePlugin` est supprimé. Le module `@gwenjs/physics2d` ajoute son propre plugin Vite. Une config Vite manuelle exige le module physics et `gwen()` de `@gwenjs/vite`.
 
 ## Comportement Rapier 0.36
 

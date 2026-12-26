@@ -1,7 +1,6 @@
 /**
  * @file gwen:physics2d — deprecated Vite plugin. It registers nothing.
  *
- * Layer inlining is the `physics:layer-inline` unit of the physics2d module.
  * `gwen()` must be in the Vite config.
  */
 
@@ -26,17 +25,12 @@ function hasPipeline(plugins: readonly Plugin[]): boolean {
 
 /**
  * `gwen:physics2d` — Vite plugin that checks `gwen:transform-pipeline` is in the Vite config.
- * It registers no unit: the physics2d module registers `physics:layer-inline`.
+ * It registers no unit.
  *
  * @deprecated Use the `@gwenjs/physics2d` module. It is removed in a later release.
  *
  * @param _options - Kept so {@link Physics2DVitePluginOptions} stays on the signature.
  * @returns A Vite {@link Plugin}.
- *
- * @example
- * ```ts
- * // Layer inlining needs the physics2d module in gwen.config.ts.
- * ```
  *
  * @since 1.0.0
  */

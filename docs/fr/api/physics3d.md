@@ -611,7 +611,7 @@ interface GwenPhysics3DPluginOptions {
 }
 ```
 
-Le plugin fait un seul travail au moment du build. Le module physics3d n'enregistre aucune unité d'inlining de calques (`physics:layer-inline` appartient à physics2d) : `Layers.player` reste dans le code et est lu à l'exécution. Une config Vite manuelle exige le module physics et `gwen()` dans la config Vite.
+Le plugin fait un seul travail au moment du build. Le module physics3d n'enregistre aucune unité d'inlining de calques : `Layers.player` reste dans le code et est lu à l'exécution. Une config Vite manuelle exige le module physics et `gwen()` dans la config Vite.
 
 **Pré-calcul BVH** (opt-in) — `useMeshCollider('./terrain.glb')` (un chemin `../` aussi, ou `useMeshCollider(path)` avec `const path = './terrain.glb'` dans la portée) est réécrit en `useMeshCollider({ __bvhUrl: import.meta.env.BASE_URL + "bvh-<hash>.bin" })`. Les autres clés du second argument sont conservées ; `mesh` est consommé. Le build émet ce fichier à la racine du dossier de sortie, et `import.meta.env.BASE_URL` est le `base` résolu de Vite : l'url respecte donc `base`. En dev, les mêmes octets sont servis en mémoire. Le module enregistre l'unité `physics3d:bvh-prebake` quand `vite.bvhPrebake` vaut true. Un fichier absent ou un calcul en échec lève `PHYSICS3D:BVH_PREBAKE_FAILED`. Un appel que la transformation ne réécrit pas (option désactivée, chemin tenu dans autre chose qu'un littéral ou qu'une liaison `const` de chaîne, options variables, spread, clé calculée, `mesh` qui n'est pas un littéral de chaîne ou qui est répété) reste dans le code et lève à l'exécution, comme décrit sous `useMeshCollider`. `useConvexCollider` n'est pas réécrit.
 

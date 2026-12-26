@@ -576,7 +576,7 @@ const sig: <T extends Record<string, number>>(definition: T) => { [K in keyof T]
 void sig;
 ```
 
-**Description.** Declares named collision layers with their bitmask values. The Vite plugin inlines layer values at build time and warns if layers share bits.
+**Description.** Declares named collision layers with their bitmask values. The values are read when the code runs. Warns if layers share bits.
 
 **Parameters:**
 | Param | Type | Description |
@@ -1047,7 +1047,7 @@ declare function patchTilemapPhysicsChunk(
 
 ## Vite Integration
 
-`physics2dVitePlugin` is removed. The `@gwenjs/physics2d` module adds its own Vite plugin and registers the `physics:layer-inline` unit on `gwen:transform-pipeline`. A manual Vite config needs the physics module and `gwen()` from `@gwenjs/vite`.
+`physics2dVitePlugin` is removed. The `@gwenjs/physics2d` module adds its own Vite plugin. A manual Vite config needs the physics module and `gwen()` from `@gwenjs/vite`.
 
 ## Rapier 0.36
 

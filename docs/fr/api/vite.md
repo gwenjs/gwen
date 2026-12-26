@@ -230,15 +230,15 @@ interface GwenViteOptions {
 
 ## Migration
 
-Noms retirés de `@gwenjs/vite`. Le plugin d'avertissement sur les requêtes fait désormais partie du module physique 3D. `physics2dVitePlugin` est supprimé de `@gwenjs/physics2d`. Les unités layer-inline et de pré-calcul BVH, leur entrée et leur code d'erreur sont passés aux modules physiques.
+Noms retirés de `@gwenjs/vite`. Le plugin d'avertissement sur les requêtes fait désormais partie du module physique 3D. `physics2dVitePlugin` est supprimé de `@gwenjs/physics2d`. L'unité de pré-calcul BVH et son code d'erreur sont passés au module physics3d. L'unité d'inlining des layers et l'entrée `layer-utils` sont supprimées.
 
 | Genre | Ancien | Nouveau |
 | --- | --- | --- |
 | fonction | `gwenPhysics3DOptimizerPlugin` (`@gwenjs/vite`) | `gwenPhysics3DOptimizerPlugin`, importé depuis `@gwenjs/physics3d/module`. Même nom de plugin `gwen:physics3d-optimizer`, mêmes avertissements |
 | type | `GwenPhysics3DOptimizerOptions` (`@gwenjs/vite`) | `GwenPhysics3DOptimizerOptions`, importé depuis `@gwenjs/physics3d/module` |
 | fonction | `physics2dVitePlugin` (`@gwenjs/physics2d/module`) | Supprimé. Utilisez le module `@gwenjs/physics2d` dans `gwen.config.ts`. Il ajoute lui-même le plugin Vite, avec le même contrôle `PHYSICS2D:VITE_PIPELINE_MISSING` |
-| entrée | `@gwenjs/vite/shared/layer-utils` | Supprimée. Les unités qu'elle exportait sont `physics:layer-inline`, enregistrée par le module `physics2d`, et `physics3d:bvh-prebake`, enregistrée par le module `physics3d` |
-| fonction | `layerInlineTransform` (`@gwenjs/vite/shared/layer-utils`) | Supprimé. Le module `physics2d` l'enregistre comme l'unité `physics:layer-inline`. Elle vit dans `@gwenjs/physics-core`. Activez le module `physics2d` dans `gwen.config.ts` ; rien à importer |
+| entrée | `@gwenjs/vite/shared/layer-utils` | Supprimée. De ses deux unités, `physics:layer-inline` est supprimée sans remplacement, et le module `physics3d` enregistre `physics3d:bvh-prebake` |
+| fonction | `layerInlineTransform` (`@gwenjs/vite/shared/layer-utils`) | Supprimé. Aucun remplacement. L'unité `physics:layer-inline` n'est plus enregistrée par aucun module ni exportée par `@gwenjs/physics-core` : un layer nommé est lu à l'exécution |
 | fonction | `evalConstInt` (`@gwenjs/vite/shared/layer-utils`) | Supprimé. Elle était interne à `physics:layer-inline`, dans `@gwenjs/physics-core`. Pas de remplacement public |
 | fonction | `createBvhPrebakeTransform` (`@gwenjs/vite/shared/layer-utils`) | Supprimé. Le module `@gwenjs/physics3d` enregistre l'unité `physics3d:bvh-prebake` quand `bvhPrebake: true` est posé dans ses options `vite` |
 | code d'erreur | `VITE:BVH_PREBAKE_FAILED` | `PHYSICS3D:BVH_PREBAKE_FAILED`, mêmes causes, levé par l'unité `physics3d:bvh-prebake` |
