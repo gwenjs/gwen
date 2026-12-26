@@ -154,9 +154,8 @@ export function useJoint(options: UseJointOpts): UseJointHandle {
   };
 
   const dispose = (): void => {
-    if (over) return;
     over = true;
-    drop();
+    drop(); // A second call finds nothing to remove.
   };
 
   const handle: UseJointHandle = {
@@ -176,7 +175,6 @@ export function useJoint(options: UseJointOpts): UseJointHandle {
       drive(CHANGE.position);
     },
     setEnabled(enabled) {
-      if (over) return;
       off = !enabled;
       change(off ? CHANGE.disable : CHANGE.enable);
     },
@@ -198,9 +196,11 @@ export function useJoint(options: UseJointOpts): UseJointHandle {
     if (stands(bodyA) && stands(bodyB)) make();
   };
   let stopWake: (() => void) | undefined;
-  // After every `onEnable`, so after the body is built again.
+  // After every `onEnable`, so after a body is built again: a joint made before that is gone.
   const stopEnable = engine.hooks.hook("actor:enable", (entity) => {
-    if (entity === owner) remake();
+    if (entity !== owner && (id === 0 || (entity !== bodyA && entity !== bodyB))) return;
+    drop();
+    remake();
   });
   onDisable(drop);
   onDestroy(() => {
