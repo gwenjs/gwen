@@ -277,6 +277,7 @@ impl PhysicsWorld3D {
         reject_step_delta(delta)?;
         let recorded = self.disabled_slots.len();
         self.guard_dynamic_bodies(delta);
+        self.keep_driven_awake();
         self.integration_params.dt = delta;
         self.collision_events.clear();
         {

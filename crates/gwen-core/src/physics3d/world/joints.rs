@@ -1,5 +1,8 @@
 use super::*;
 
+/// The gain of a velocity motor, as in 2D: `max_force` is then its only limit.
+const VELOCITY_GAIN: f32 = 1.0e6;
+
 impl PhysicsWorld3D {
     // ── RFC-08: Joints ───────────────────────────────────────────────────────────
 
@@ -270,15 +273,17 @@ impl PhysicsWorld3D {
         Ok(())
     }
 
-    /// Set a motor velocity target on a joint's primary rotational axis (AngX).
+    /// Set a motor velocity target on a joint.
     ///
-    /// Applies to revolute and prismatic joints. For other joint types the call
-    /// is a no-op but still succeeds if the joint ID is valid.
+    /// A revolute joint turns around its axis, a prismatic joint slides along its axis. A ball
+    /// and a spring joint turn around the x axis, and `max_force` is the gain of their motor,
+    /// not a maximum. A fixed joint does not move.
     ///
     /// # Arguments
     /// * `id`        — Joint ID.
-    /// * `velocity`  — Target angular / linear velocity (rad/s or m/s).
-    /// * `max_force` — Maximum motor force / torque (N or N·m).
+    /// * `velocity`  — Target speed: rad/s (revolute) or m/s (prismatic).
+    /// * `max_force` — Maximum torque in N·m (revolute) or force in N (prismatic). A negative
+    ///   value counts as 0.
     ///
     /// # Errors
     /// Returns [`Physics3DError::JointNotFound`] when no joint is registered for `id`, checked
@@ -296,19 +301,30 @@ impl PhysicsWorld3D {
             .impulse_joint_set
             .get_mut(handle, true)
             .ok_or(Physics3DError::JointNotFound { joint_id: id })?;
-        joint
-            .data
-            .set_motor_velocity(JointAxis::AngX, velocity, max_force);
+        match motor_axis(&joint.data) {
+            Some(axis) => {
+                joint.data.set_motor_velocity(axis, velocity, VELOCITY_GAIN);
+                joint.data.set_motor_max_force(axis, max_force.max(0.0));
+            }
+            None => {
+                let data = &mut joint.data;
+                data.set_motor_velocity(JointAxis::AngX, velocity, max_force);
+            }
+        }
         Ok(())
     }
 
-    /// Set a motor position target on a joint's primary rotational axis (AngX).
+    /// Set a motor position target on a joint.
+    ///
+    /// The axes are those of [`Self::set_joint_motor_velocity`]. A velocity motor's maximum no
+    /// longer applies after this call. With a `stiffness` and a `damping` of 0, a revolute joint
+    /// brakes and a prismatic joint is not pushed.
     ///
     /// # Arguments
     /// * `id`         — Joint ID.
-    /// * `target`     — Target angle / position (radians or metres).
-    /// * `stiffness`  — Spring stiffness (N·m/rad or N/m).
-    /// * `damping`    — Damping coefficient (N·m·s/rad or N·s/m).
+    /// * `target`     — Target angle (radians, from -PI to PI) or position (metres).
+    /// * `stiffness`  — Pull toward the target. It does not depend on the mass (1/s²).
+    /// * `damping`    — Brake on the speed. It does not depend on the mass (1/s).
     ///
     /// # Errors
     /// Returns [`Physics3DError::JointNotFound`] when no joint is registered for `id`, checked
@@ -327,10 +343,40 @@ impl PhysicsWorld3D {
             .impulse_joint_set
             .get_mut(handle, true)
             .ok_or(Physics3DError::JointNotFound { joint_id: id })?;
+        let free = motor_axis(&joint.data);
+        let axis = free.unwrap_or(JointAxis::AngX);
         joint
             .data
-            .set_motor_position(JointAxis::AngX, target, stiffness, damping);
+            .set_motor_position(axis, target, stiffness, damping);
+        if let Some(axis) = free {
+            // Rapier makes a motor of 0 and 0 rigid: a hinge brakes, a slider is left alone.
+            let idle = axis == JointAxis::LinX && stiffness.max(damping) <= f32::EPSILON;
+            let max_force = if idle { 0.0 } else { f32::MAX };
+            joint.data.set_motor_max_force(axis, max_force);
+        }
         Ok(())
+    }
+
+    /// Before a step: Rapier would let a slowly driven body sleep. A disabled body is left as
+    /// it is.
+    pub(super) fn keep_driven_awake(&mut self) {
+        for (_, joint) in self.impulse_joint_set.iter() {
+            let data = &joint.data;
+            let motor = motor_axis(data).and_then(|axis| data.motor(axis));
+            let pushes = motor.is_some_and(|motor| {
+                motor.max_force > 0.0 && (motor.target_vel != 0.0 || motor.stiffness > 0.0)
+            });
+            if !pushes || !data.is_enabled() {
+                continue;
+            }
+            for handle in [joint.body1(), joint.body2()] {
+                let body = self.rigid_body_set.get(handle);
+                if body.is_some_and(|body| body.is_enabled()) {
+                    self.island_manager
+                        .wake_up(&mut self.rigid_body_set, handle, true);
+                }
+            }
+        }
     }
 
     /// Enable or disable a joint (controls whether it generates contact forces).
@@ -349,5 +395,14 @@ impl PhysicsWorld3D {
             .ok_or(Physics3DError::JointNotFound { joint_id: id })?;
         joint.data.set_enabled(enabled);
         Ok(())
+    }
+}
+
+/// The free axis of a revolute or a prismatic joint. No other kind has a motor of its own.
+fn motor_axis(data: &GenericJoint) -> Option<JointAxis> {
+    match data.locked_axes {
+        JointAxesMask::LOCKED_REVOLUTE_AXES => Some(JointAxis::AngX),
+        JointAxesMask::LOCKED_PRISMATIC_AXES => Some(JointAxis::LinX),
+        _ => None,
     }
 }

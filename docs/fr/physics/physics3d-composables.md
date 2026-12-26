@@ -445,6 +445,52 @@ Types d'articulations :
 
 Une articulation dont un ancrage, un axe, un ressort, une valeur de moteur ou une limite est NaN ou infini lève `PHYSICS3D:INVALID_JOINT`. Voir [Erreurs](/fr/api/physics3d#erreurs).
 
+### Moteurs
+
+`setMotorVelocity(velocity, maxForce)` demande une vitesse. `setMotorPosition(target, stiffness, damping)` tire vers une cible.
+
+| Argument | `revolute` (charnière) | `prismatic` (glissière) |
+|---|---|---|
+| `velocity` | rad/s | m/s |
+| `maxForce` | N·m | N |
+| `target` | radians | mètres |
+| `stiffness` | 1/s² | 1/s² |
+| `damping` | 1/s | 1/s |
+
+Un ascenseur, sur une glissière verticale :
+
+```ts check
+// A lift: a platform on a vertical slider, over a static base.
+import { useJoint } from "@gwenjs/physics3d";
+import type { EntityId } from "@gwenjs/schema";
+
+declare const base: EntityId;
+declare const platform: EntityId; // A dynamic body of about 10 kg: 100 N.
+
+const lift = useJoint({
+  type: "prismatic",
+  bodyA: base,
+  bodyB: platform,
+  anchorA: { y: 1 }, // The slider starts 1 m above the base.
+  axis: { x: 0, y: 1, z: 0 },
+  limits: [0, 3], // Metres.
+});
+
+// Up at 1 m/s, with up to 200 N: more than the weight.
+lift.setMotorVelocity(1, 200);
+```
+
+Les règles :
+
+- Un moteur sert à `revolute` et `prismatic`.
+- `maxForce` est un vrai maximum : il doit dépasser le poids de la charge. Une valeur négative compte pour 0.
+- `stiffness` et `damping` ne dépendent pas de la masse.
+- La cible d'une charnière va de -PI à PI.
+- Une vitesse de 0 tient une glissière dont l'axe passe par le centre de sa charge. Sur une charnière avec un bras, ou une glissière dont la charge est à côté de l'axe, elle ne fait que freiner.
+- Pour la tenir, utilisez `setMotorPosition(target, 10_000, 2_000)` (avec un bras de 2 m, une charnière plie d'environ 0,04 rad ; une raideur de 100 ne la tient pas) ou `limits`, qui tiennent exactement.
+- Un moteur qui pousse garde ses corps éveillés : une porte motorisée contre sa butée ne s'endort jamais.
+- Avec une raideur et un amortissement de 0, `setMotorPosition` freine une charnière et ne pousse pas une glissière.
+
 ## Groupes de collision
 
 `defineCollisions` crée une table de groupes. Chaque clé est un groupe, et sa liste nomme les groupes qu'il touche. Chaque collider 3D prend un `group` ; un compound en prend un seul pour toutes ses formes. Les appels de service `addCollider`, `addCompoundCollider`, `rebuildMeshCollider` et `bulkSpawnStaticBoxes` le prennent aussi.
@@ -685,4 +731,4 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 - `UseRaycastHandle` — Propriétés de hit et `dispose()`
 - `UseShapeCastHandle` — Similaire au raycast
 - `UseOverlapHandle` — `entities: bigint[]`
-- `UseJointHandle` — `remove(): void`
+- `UseJointHandle` — `dispose(): void`

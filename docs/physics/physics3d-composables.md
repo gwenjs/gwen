@@ -445,6 +445,52 @@ Joint types:
 
 A joint with a NaN or infinite anchor, axis, spring, motor value or limit throws `PHYSICS3D:INVALID_JOINT`. See [Errors](/api/physics3d#errors).
 
+### Motors
+
+`setMotorVelocity(velocity, maxForce)` asks for a speed. `setMotorPosition(target, stiffness, damping)` pulls to a target.
+
+| Argument | `revolute` (hinge) | `prismatic` (slider) |
+|---|---|---|
+| `velocity` | rad/s | m/s |
+| `maxForce` | N·m | N |
+| `target` | radians | metres |
+| `stiffness` | 1/s² | 1/s² |
+| `damping` | 1/s | 1/s |
+
+A lift, on a vertical slider:
+
+```ts check
+// A lift: a platform on a vertical slider, over a static base.
+import { useJoint } from "@gwenjs/physics3d";
+import type { EntityId } from "@gwenjs/schema";
+
+declare const base: EntityId;
+declare const platform: EntityId; // A dynamic body of about 10 kg: 100 N.
+
+const lift = useJoint({
+  type: "prismatic",
+  bodyA: base,
+  bodyB: platform,
+  anchorA: { y: 1 }, // The slider starts 1 m above the base.
+  axis: { x: 0, y: 1, z: 0 },
+  limits: [0, 3], // Metres.
+});
+
+// Up at 1 m/s, with up to 200 N: more than the weight.
+lift.setMotorVelocity(1, 200);
+```
+
+The rules:
+
+- A motor is for `revolute` and `prismatic`.
+- `maxForce` is a real maximum: it must beat the weight of the load. A negative value counts as 0.
+- `stiffness` and `damping` do not depend on the mass.
+- The target of a hinge goes from -PI to PI.
+- A speed of 0 holds a slider whose axis goes through the centre of its load. On a hinge with an arm, or a slider with its load beside the axis, it only brakes.
+- To hold it, use `setMotorPosition(target, 10_000, 2_000)` (with an arm of 2 m, a hinge sags about 0.04 rad; a stiffness of 100 does not hold it) or `limits`, which hold exactly.
+- A motor that pushes keeps its bodies awake: a driven door against its stop never sleeps.
+- With a stiffness and a damping of 0, `setMotorPosition` brakes a hinge and does not push a slider.
+
 ## Collision groups
 
 `defineCollisions` makes a table of groups. Each key is a group, and its list names the groups it touches. Every 3D collider takes a `group`; a compound takes one for all its shapes. The service calls `addCollider`, `addCompoundCollider`, `rebuildMeshCollider` and `bulkSpawnStaticBoxes` take it too.
@@ -686,4 +732,4 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 - `UseRaycastHandle` — Hit properties and `dispose()`
 - `UseShapeCastHandle` — Similar to raycast
 - `UseOverlapHandle` — `entities: bigint[]`
-- `UseJointHandle` — `remove(): void`
+- `UseJointHandle` — `dispose(): void`

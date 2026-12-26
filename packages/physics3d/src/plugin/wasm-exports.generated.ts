@@ -1424,13 +1424,13 @@ export interface Physics3DWasmBridge {
    */
   physics3d_set_joint_enabled(id: number, enabled: boolean): boolean;
   /**
-   * Set a motor position target on a joint's primary axis (AngX).
+   * Set a motor position target on a joint, on the axes of the velocity motor.
    *
    * # Arguments
    * * `id`        — Joint ID.
-   * * `target`    — Target angle / position (radians or metres).
-   * * `stiffness` — Spring stiffness (N·m/rad or N/m).
-   * * `damping`   — Damping coefficient (N·m·s/rad or N·s/m).
+   * * `target`    — Target angle (radians, from -PI to PI) or position (metres).
+   * * `stiffness` — Pull toward the target (1/s²). It does not depend on the mass.
+   * * `damping`   — Brake on the speed (1/s). It does not depend on the mass.
    *
    * # Returns
    * `true` once the motor is set.
@@ -1448,12 +1448,14 @@ export interface Physics3DWasmBridge {
     damping: number,
   ): boolean;
   /**
-   * Set a motor velocity target on a joint's primary axis (AngX).
+   * Set a motor velocity target on a joint: the free axis of a revolute or prismatic joint,
+   * the x axis of a ball or spring joint, whose `max_force` is the gain and not a maximum.
    *
    * # Arguments
    * * `id`        — Joint ID.
-   * * `velocity`  — Target angular / linear velocity (rad/s or m/s).
-   * * `max_force` — Maximum motor force / torque (N or N·m).
+   * * `velocity`  — Target speed: rad/s (revolute) or m/s (prismatic).
+   * * `max_force` — Maximum torque in N·m (revolute) or force in N (prismatic). A negative
+   *   value counts as 0.
    *
    * # Returns
    * `true` once the motor is set.

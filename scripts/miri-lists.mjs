@@ -97,6 +97,7 @@ export const LEGS = [
     file: "physics3d_cc_joint_probe",
     tests: [CC_JOINT_LONG],
   }),
+  leg("3d-joint", "physics3d", { file: "physics3d_joint" }),
   leg("build-tools", "build-tools", { file: "build_tools_test" }),
 ];
 
@@ -197,6 +198,15 @@ export const LEFT_OUT = [
       motor_position_refuses_a_non_finite_value_and_changes_nothing
       motor_velocity_refuses_a_non_finite_value_and_changes_nothing
       move_and_remove_on_a_slot_without_a_controller_return_not_found`,
+  ),
+  ...left(
+    "physics3d_joint",
+    1830,
+    "the whole file, not each test, was stopped at this time on a Mac",
+    `
+      slider_velocity_follows_its_axis slider_reaches_its_target motor_respects_its_maximum
+      speed_zero_holds_a_slider only_a_pushing_motor_wakes hinge_position_ends_as_before
+      other_kinds_answer_as_before`,
   ),
 ];
 
