@@ -82,24 +82,38 @@ test("baseline loses exactly the moved rows", () => {
   assert.deepEqual(added.map(key), [], "rows added or counted higher than the pinned base");
 });
 
-test("layer-inline fixtures sit where they are read", () => {
+function filesUnder(dir) {
+  const found = [];
+  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+    if (entry.name === "node_modules" || entry.name === "dist") continue;
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) found.push(...filesUnder(rel));
+    else found.push(rel);
+  }
+  return found;
+}
+
+test("no package src or tests path is named layer-inline", () => {
   assert.equal(
     existsSync(join(root, "packages/physics-core/tests/fixtures")),
     false,
     "physics-core keeps no fixture dir",
   );
-  const twoD = "packages/physics2d/tests/fixtures/layer-inline";
-  const dirs = readdirSync(join(root, twoD), { withFileTypes: true }).filter((d) =>
-    d.isDirectory(),
+  const files = readdirSync(join(root, "packages"))
+    .flatMap((pkg) => [`packages/${pkg}/src`, `packages/${pkg}/tests`])
+    .filter((dir) => existsSync(join(root, dir)))
+    .flatMap(filesUnder);
+  for (const rel of ["packages/physics-core/src/index.ts", "packages/schema/tests"]) {
+    assert.equal(
+      files.some((file) => file.startsWith(rel)),
+      true,
+      `the walk reads ${rel}`,
+    );
+  }
+  const named = files.filter((file) =>
+    file.split("/").some((part) => part.startsWith("layer-inline")),
   );
-  assert.equal(dirs.length, 30, "physics2d holds the 30 fixture dirs");
-  assert.equal(existsSync(join(root, twoD, "alias/input.ts")), true);
-  assert.equal(existsSync(join(root, twoD, "barrel-reexport/barrel.ts")), true);
-  assert.equal(
-    existsSync(join(root, twoD, "physics3d-source")),
-    false,
-    "physics3d-source is not under physics2d",
-  );
+  assert.deepEqual(named, [], "files named layer-inline");
 });
 
 test("physics3d holds no layer-inline fixture, leak test or temp helper", () => {
