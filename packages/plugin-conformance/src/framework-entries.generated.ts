@@ -680,6 +680,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "DynamicBodyOptions",
     "EntityLiveness",
     "ForceAccumulator",
+    "GroupSelector",
     "InternalCollisionEvent",
     "KinematicBodyOptions",
     "LAYER_ALL",

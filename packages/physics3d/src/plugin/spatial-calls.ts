@@ -9,7 +9,7 @@
 import type { Quat, Vec3 } from "@gwenjs/math";
 import { createEntityId, entityIndex, type EntityId } from "@gwenjs/schema";
 import { ownsBody } from "@gwenjs/physics-core";
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { GroupSelector } from "@gwenjs/physics-core";
 import { resolveLayerBits } from "../config";
 import type { RayHit, ShapeHit } from "../types/joints";
 import { entityIndexToId } from "./plugin-helpers";
@@ -40,7 +40,7 @@ function ignoredSlot(ctx: PluginContext, ignore: EntityId | undefined): number {
 /** The mask bits of `groups`, `undefined` without it. An unknown name throws. */
 export function groupBits(
   ctx: PluginContext,
-  groups: LayerSelector | undefined,
+  groups: GroupSelector | undefined,
 ): number | undefined {
   return groups === undefined ? undefined : resolveLayerBits(groups, ctx.layerRegistry, "groups");
 }

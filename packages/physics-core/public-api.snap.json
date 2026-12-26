@@ -59,6 +59,7 @@
       "DisabledBodyReason",
       "DynamicBodyOptions",
       "EntityLiveness",
+      "GroupSelector",
       "InternalCollisionEvent",
       "KinematicBodyOptions",
       "LayerSelector",
@@ -84,6 +85,6 @@
       "MAX_LAYERS",
       "definePhysicsModule"
     ],
-    "types": ["LayerSelector", "PhysicsModuleDefinition"]
+    "types": ["GroupSelector", "LayerSelector", "PhysicsModuleDefinition"]
   }
 }

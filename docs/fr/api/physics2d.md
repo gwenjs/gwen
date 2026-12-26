@@ -684,6 +684,8 @@ export function launch(entityId: EntityId): void {
 
 `queryRadius`, `queryRect` et `pointQuery` renvoient toutes les entités qui chevauchent la forme donnée. Les trois acceptent un `QueryFilter` optionnel pour restreindre par couche.
 
+`queryRadius`, `queryRect` et `pointQuery` prennent aussi `groups` : un `PhysicsGroup` de `defineCollisions`, un masque, un nom de couche ou une liste. Il est utilisé à la place de `mask`, `layer` s'applique toujours, et `[]` ne désigne aucune couche. En dev, un groupe d'une seconde table lève `PHYSICS:SECOND_COLLISION_TABLE`.
+
 ```ts check
 import { usePhysics2D } from "@gwenjs/physics2d";
 
@@ -722,7 +724,7 @@ export function lineOfSight(x: number, y: number): boolean {
 | `origin` | `Vec2` | requis | Départ du rayon, en unités monde. |
 | `direction` | `Vec2` | requis | Direction du rayon. Elle n'a pas à être unitaire. |
 | `maxDist` | `number` | `100 * pixelsPerMeter` | Distance la plus longue, en unités monde. |
-| `groups` | masque, nom ou liste | toutes les couches | Les couches que le rayon voit. |
+| `groups` | `PhysicsGroup`, masque, nom ou liste | toutes les couches | Les couches et groupes que le rayon voit. |
 | `ignore` | `EntityId` | aucun | Une entité dont le corps est traversé. Une entité morte, ou sans corps, n'écarte rien. |
 | `solid` | `boolean` | `true` | `true` : un rayon parti de l'intérieur d'une forme la touche à la distance 0. `false` : il touche la face opposée. |
 
@@ -853,7 +855,7 @@ export function watchZone(at: { x: number; y: number }, self: EntityId): void {
 | `shape` | `QueryShape` | requis | Comme pour [`castShape`](#cast-shape). |
 | `origin` | `() => Vec2` | requis | Centre de la forme, en unités du monde. |
 | `angle` | `() => number` | 0 | Rotation de la forme, en radians. |
-| `groups` | masque, nom ou liste | toutes les couches | Les couches que la zone voit. |
+| `groups` | `PhysicsGroup`, masque, nom ou liste | toutes les couches | Les couches et groupes que la zone voit. |
 | `ignore` | `EntityId` | aucune | Une entité qui n'est pas listée, l'acteur lui-même par exemple. Une entité morte, ou sans corps, n'écarte rien. |
 | `maxResults` | `number` | 16 | Nombre maximal d'entités listées, un entier à partir de 0. Plus de 16 vaut 16. |
 

@@ -4,7 +4,7 @@
 
 import type { Vec3 } from "@gwenjs/math";
 import { GwenConfigError } from "@gwenjs/schema";
-import { LAYER_ERROR_CODES, LayerRegistry, type LayerSelector } from "@gwenjs/physics-core/module";
+import { LAYER_ERROR_CODES, LayerRegistry, type GroupSelector } from "@gwenjs/physics-core/module";
 import { GwenError } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "./errors/codes";
 import type { Physics3DConfig, QualityPreset, ResolvedPhysics3DConfig } from "./types/config";
@@ -107,14 +107,14 @@ export function buildLayerRegistry(layers: Record<string, number>): LayerRegistr
  * Returns `0xFFFFFFFF` when `selector` is `undefined` or an empty array, which
  * the registry would otherwise resolve to 0.
  *
- * @param selector - Name, raw bitmask, or a list of either.
+ * @param selector - Group, name, raw bitmask, or a list of them.
  * @param registry - Layer registry built by {@link buildLayerRegistry}.
  * @param role     - Option name used in the unknown-layer message. @default "layer"
  * @returns Combined bitmask.
  * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` when a name is not declared.
  */
 export function resolveLayerBits(
-  selector: LayerSelector | undefined,
+  selector: GroupSelector | undefined,
   registry: LayerRegistry,
   role = "layer",
 ): number {

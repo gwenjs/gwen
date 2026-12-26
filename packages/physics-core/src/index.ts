@@ -17,6 +17,7 @@ export type {
   DimRot,
   DimVec,
   DynamicBodyOptions,
+  GroupSelector,
   KinematicBodyOptions,
   LayerSelector,
   PhysicsConfigBase,

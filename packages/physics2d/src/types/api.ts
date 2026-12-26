@@ -5,7 +5,7 @@
 import type { Vec2 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
 import type { CollisionEvent, CollisionEventsBatch, SensorState } from "./events";
-import type { LayerSelector, PhysicsGroup } from "@gwenjs/physics-core";
+import type { GroupSelector, LayerSelector, PhysicsGroup } from "@gwenjs/physics-core";
 import type { BodyKind, ColliderOptions } from "./bodies";
 import type { TilemapPhysicsChunk, ResolvedCollisionContact } from "./tilemap";
 import { PHYSICS2D_EVENTS_RING_FORMAT_VERSION } from "./tilemap";
@@ -73,6 +73,12 @@ export interface Physics2DVelocity {
 export interface QueryFilterOpts {
   layer?: LayerSelector;
   mask?: LayerSelector;
+  /**
+   * The layers the query sees: a group, a mask, a layer name or a list. Used instead of `mask`
+   * when both are given; `layer` still applies. `[]` is none.
+   * @default every layer
+   */
+  groups?: GroupSelector | undefined;
 }
 
 /** Options of `Physics2DAPI.findPath`. */

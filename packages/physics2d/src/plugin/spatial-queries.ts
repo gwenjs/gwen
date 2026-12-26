@@ -1,5 +1,5 @@
 import type { EntityId } from "@gwenjs/schema";
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { GroupSelector } from "@gwenjs/physics-core";
 import type { FindPathOptions, QueryFilterOpts } from "../types/index";
 import { resolveOwner } from "./entity-owner";
 import type { P2State } from "./plugin-context";
@@ -7,7 +7,13 @@ import { callPhysicsExport } from "./wasm-errors";
 import type { Physics2DSurface, Physics2DWasmBridge } from "./wasm-surface";
 
 type BridgeGetter = () => Physics2DWasmBridge;
-type MaskOf = (sel: LayerSelector | undefined, role: string) => number;
+type MaskOf = (sel: GroupSelector | undefined, role: string) => number;
+
+/** The filter of a point query: `groups` when given, `mask` otherwise. */
+function filterOf(maskOf: MaskOf, opts: QueryFilterOpts | undefined): number {
+  const groups = opts?.groups;
+  return groups === undefined ? maskOf(opts?.mask, "mask") : maskOf(groups, "groups");
+}
 
 export function queryRadius(
   st: P2State,
@@ -20,7 +26,7 @@ export function queryRadius(
 ): EntityId[] {
   const pb = live();
   const membership = maskOf(opts?.layer, "layer");
-  const filter = maskOf(opts?.mask, "mask");
+  const filter = filterOf(maskOf, opts);
   return Array.from(
     callPhysicsExport(st, "physics_query_radius", () =>
       pb.physics_query_radius(x, y, radius, membership, filter),
@@ -43,7 +49,7 @@ export function queryRect(
 ): EntityId[] {
   const pb = live();
   const membership = maskOf(opts?.layer, "layer");
-  const filter = maskOf(opts?.mask, "mask");
+  const filter = filterOf(maskOf, opts);
   return Array.from(
     callPhysicsExport(st, "physics_query_rect", () =>
       pb.physics_query_rect(x, y, hw, hh, membership, filter),
@@ -64,7 +70,7 @@ export function pointQuery(
 ): EntityId[] {
   const pb = live();
   const membership = maskOf(opts?.layer, "layer");
-  const filter = maskOf(opts?.mask, "mask");
+  const filter = filterOf(maskOf, opts);
   return Array.from(
     callPhysicsExport(st, "physics_point_query", () =>
       pb.physics_point_query(x, y, membership, filter),

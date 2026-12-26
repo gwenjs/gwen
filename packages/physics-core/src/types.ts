@@ -42,6 +42,17 @@ export const QUALITY_PRESET_CODE = {
  */
 export type LayerSelector = string | number | readonly (string | number)[];
 
+/**
+ * What the `groups` option of a query takes: a group of `defineCollisions`, a layer name, a mask,
+ * or a list that mixes them. A group is its own bit: `[Groups.enemy]` sees the colliders whose
+ * `group` is `enemy`, whatever they touch.
+ */
+export type GroupSelector =
+  | PhysicsGroup
+  | string
+  | number
+  | readonly (PhysicsGroup | string | number)[];
+
 /** Filter fields shared by collider options. */
 export interface ColliderFilterOptions {
   layer?: LayerSelector;
@@ -121,6 +132,9 @@ interface RoundOptions {
   /**
    * The group of the collider, from `defineCollisions`. It wins over `layer` and `mask`, and
    * replaces those of the body.
+   *
+   * @throws {GwenError} Dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of another table
+   * than the first one used in the world, by a collider or by a query.
    */
   group?: PhysicsGroup;
   layer?: LayerSelector;

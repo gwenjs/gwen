@@ -6,7 +6,7 @@
 
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { GroupSelector } from "@gwenjs/physics-core";
 import type { Physics3DColliderShape } from "../types/colliders";
 import type {
   RayHit,
@@ -67,7 +67,7 @@ export function createSpatialQueryMethods(
         layer?: number;
         mask?: number;
         solid?: boolean;
-        groups?: LayerSelector | undefined;
+        groups?: GroupSelector | undefined;
         ignore?: EntityId | undefined;
       } = {},
     ): RayHit | null {
@@ -99,7 +99,7 @@ export function createSpatialQueryMethods(
       opts: {
         layer?: number;
         mask?: number;
-        groups?: LayerSelector | undefined;
+        groups?: GroupSelector | undefined;
         ignore?: EntityId | undefined;
       } = {},
     ): ShapeHit | null {
@@ -133,7 +133,7 @@ export function createSpatialQueryMethods(
         layer?: number;
         mask?: number;
         maxResults?: number;
-        groups?: LayerSelector | undefined;
+        groups?: GroupSelector | undefined;
         ignore?: EntityId | undefined;
       } = {},
     ): EntityId[] {
@@ -160,17 +160,23 @@ export function createSpatialQueryMethods(
 
     projectPoint(
       point: Vec3,
-      opts: { layer?: number; mask?: number; solid?: boolean } = {},
+      opts: {
+        layer?: number;
+        mask?: number;
+        solid?: boolean;
+        groups?: GroupSelector | undefined;
+      } = {},
     ): PointProjection | null {
       if (ctx.backendMode === "wasm") {
-        const { layer = 0xffffffff, mask = 0xffffffff, solid = true } = opts;
+        const { layer = 0xffffffff, mask = 0xffffffff, solid = true, groups } = opts;
+        const seen = groupBits(ctx, groups) ?? mask;
         const result = callPhysics3DExport(ctx, "physics3d_project_point", () =>
           liveWasmBridge(ctx.wasmBridge).physics3d_project_point(
             point.x,
             point.y,
             point.z,
             layer,
-            mask,
+            seen,
             solid,
           ),
         );

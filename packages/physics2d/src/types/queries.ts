@@ -2,7 +2,7 @@
  * The types of the 2D queries: `castRay`, `castShape` and their composables.
  */
 import type { Vec2 } from "@gwenjs/math";
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { GroupSelector } from "@gwenjs/physics-core";
 import type { EntityId } from "@gwenjs/schema";
 
 /** Options of `castRay`. */
@@ -17,11 +17,11 @@ export interface CastRayOpts {
    */
   maxDist?: number | undefined;
   /**
-   * The layers the ray sees: a mask, a layer name or a list. A collider is seen when one of its
-   * own layers is in it.
+   * The layers the ray sees: a group, a mask, a layer name or a list. A collider is seen when one
+   * of its own layers, or its group, is in it.
    * @default every layer
    */
-  groups?: LayerSelector | undefined;
+  groups?: GroupSelector | undefined;
   /** An entity whose body the ray passes through. A dead one, or one with no body, skips nothing. */
   ignore?: EntityId | undefined;
   /**
@@ -114,10 +114,10 @@ export interface OverlapOpts {
   /** Turn of the shape, in radians, read at each step. Default: 0. */
   angle?: (() => number) | undefined;
   /**
-   * The layers the overlap sees: a mask, a layer name or a list.
+   * The layers the overlap sees: a group, a mask, a layer name or a list.
    * @default every layer
    */
-  groups?: LayerSelector | undefined;
+  groups?: GroupSelector | undefined;
   /** An entity that is not listed. A dead one, or one with no body, skips nothing. */
   ignore?: EntityId | undefined;
   /**

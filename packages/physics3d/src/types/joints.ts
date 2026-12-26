@@ -1,6 +1,6 @@
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { GroupSelector } from "@gwenjs/physics-core";
 
 import type { Physics3DColliderShape } from "./colliders";
 
@@ -293,12 +293,13 @@ export interface RaycastOpts {
    */
   mask?: number;
   /**
-   * The layers the query sees: a mask, a layer name or a list. A collider is seen when one of
-   * its own layers is in it; `[]` is every layer. Used instead of `mask` when both are given.
+   * The layers the query sees: a group, a mask, a layer name or a list. A collider is seen when
+   * one of its own layers, or its group, is in it; `[]` is every layer. Used instead of `mask`
+   * when both are given.
    * A composable reads it once, at its call.
    * @default every layer
    */
-  groups?: LayerSelector | undefined;
+  groups?: GroupSelector | undefined;
   /**
    * An entity whose body is skipped. A dead one, or one with no body, skips nothing. A
    * composable reads it at each step.
@@ -379,12 +380,13 @@ export interface ShapeCastOpts {
    */
   mask?: number;
   /**
-   * The layers the query sees: a mask, a layer name or a list. A collider is seen when one of
-   * its own layers is in it; `[]` is every layer. Used instead of `mask` when both are given.
+   * The layers the query sees: a group, a mask, a layer name or a list. A collider is seen when
+   * one of its own layers, or its group, is in it; `[]` is every layer. Used instead of `mask`
+   * when both are given.
    * A composable reads it once, at its call.
    * @default every layer
    */
-  groups?: LayerSelector | undefined;
+  groups?: GroupSelector | undefined;
   /**
    * An entity whose body is skipped. A dead one, or one with no body, skips nothing. A
    * composable reads it at each step.
@@ -466,12 +468,13 @@ export interface OverlapOpts {
    */
   mask?: number;
   /**
-   * The layers the query sees: a mask, a layer name or a list. A collider is seen when one of
-   * its own layers is in it; `[]` is every layer. Used instead of `mask` when both are given.
+   * The layers the query sees: a group, a mask, a layer name or a list. A collider is seen when
+   * one of its own layers, or its group, is in it; `[]` is every layer. Used instead of `mask`
+   * when both are given.
    * A composable reads it once, at its call.
    * @default every layer
    */
-  groups?: LayerSelector | undefined;
+  groups?: GroupSelector | undefined;
   /**
    * An entity whose body is skipped. A dead one, or one with no body, skips nothing. A
    * composable reads it at each step.
