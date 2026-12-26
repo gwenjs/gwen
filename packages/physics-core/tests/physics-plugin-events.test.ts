@@ -1016,7 +1016,7 @@ it("onContacts alone is a consumer", async () => {
 });
 
 it("onContacts gets the array of the hook", async () => {
-  const { engine, box, step, lists } = await spied("shared-array");
+  const { engine, box, step, lists, last } = await spied("shared-array");
   let given: readonly CollisionContact[] | undefined;
   box.adapter.onContacts = (contacts) => {
     given = contacts;
@@ -1025,7 +1025,15 @@ it("onContacts gets the array of the hook", async () => {
   await step();
 
   // The question comes first: the last list a `beforeEach` sees is the one of the call.
-  expect([given === lists.at(-1), given?.length]).toEqual([true, 1]);
+  // The call is inside the question: `beforeEach` sees empty then full, `afterEach` the reverse.
+  expect([given === lists.at(-1), given?.length, last()]).toEqual([
+    true,
+    1,
+    [
+      [0, 1],
+      [1, 0],
+    ],
+  ]);
 });
 
 it("onContact alone is a consumer", async () => {
