@@ -6,9 +6,8 @@
  * answer into the slot's own result object, so the handle that reads it never allocates.
  */
 
-import { CoreErrorCodes } from "#gwen/core";
 import type { Quat, Vec3 } from "@gwenjs/math";
-import { GwenError } from "@gwenjs/schema";
+import { CoreErrorCodes, GwenError } from "@gwenjs/schema";
 import type { OverlapSlotResult, RaycastSlotResult, ShapeCastSlotResult } from "../types/joints";
 import type { PluginContext } from "./plugin-context";
 import {
