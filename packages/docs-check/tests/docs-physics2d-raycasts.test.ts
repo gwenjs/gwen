@@ -13,7 +13,7 @@ const PAGES = [
   {
     file: "docs/physics/physics2d-composables.md",
     head: "## Raycasts {#raycasts}",
-    next: "## Collision Layers",
+    next: "## In Practice",
     summary: "## API Summary",
     link: "](/api/physics2d#cast-ray)",
     surprises: [
@@ -27,11 +27,15 @@ const PAGES = [
       "`distance` is in world units",
       "An overlap lists entities, 16 at most",
     ],
+    ownGroups: [
+      "The enemy and the player each have their own group, not `wall`: a collider with no group is seen by every group query.",
+      "The ground it rests on has its own group, not `wall`: a touched collider hits at distance 0.",
+    ],
   },
   {
     file: "docs/fr/physics/physics2d-composables.md",
     head: "## Lancers de rayons {#raycasts}",
-    next: "## Couches de collision",
+    next: "## En pratique",
     summary: "## Résumé de l'API",
     link: "](/fr/api/physics2d#cast-ray)",
     surprises: [
@@ -44,6 +48,10 @@ const PAGES = [
       "`false` : il touche la face opposée",
       "`distance` est en unités monde",
       "au plus 16 entités",
+    ],
+    ownGroups: [
+      "L'ennemi et le joueur ont chacun leur groupe, pas `wall` : un collider sans groupe est vu par toute requête de groupe.",
+      "Le sol qui la porte a son propre groupe, pas `wall` : un collider touché répond à la distance 0.",
     ],
   },
 ];
@@ -154,6 +162,12 @@ const BODY_ORIGIN = {
   ignore: "id",
 };
 
+/** The group names of the `defineCollisions` table of an example, sorted. */
+function tableOf({ source }: ReturnType<typeof exampleOf>): string[] {
+  const [table] = callsOf(source, /^defineCollisions$/);
+  return [...propertiesOf(table?.arguments[0]).keys()].sort();
+}
+
 /** The code of `source` without its comments. */
 const bare = (code: string) => ts.createPrinter({ removeComments: true }).printFile(parse(code));
 
@@ -213,7 +227,7 @@ describe("the 2D raycasts guide", () => {
         origin: "enemy",
         direction: "{ x: player.x - enemy.x, y: player.y - enemy.y }",
         maxDist: "Math.hypot(direction.x, direction.y)",
-        groups: '["wall"]',
+        groups: "[Groups.wall]",
         result: "hit",
         seen: ["!hit.hit"],
       });
@@ -239,7 +253,7 @@ describe("the 2D raycasts guide", () => {
         shape: '"box"',
         direction: "{ x: 1, y: 0 }",
         reaches: true,
-        groups: '["wall"]',
+        groups: "[Groups.wall]",
         result: "side",
         fits: "!side.hit",
         ...BODY_ORIGIN,
@@ -262,7 +276,7 @@ describe("the 2D raycasts guide", () => {
         file: page.file,
         found: 1,
         shape: '"sphere"',
-        groups: '["enemy"]',
+        groups: "[Groups.enemy]",
         result: "blast",
         listed: true,
       });
@@ -277,6 +291,23 @@ describe("the 2D raycasts guide", () => {
     expect(checkFences(pages.flat())).toEqual([]);
     const [en, fr] = pages.map((fences) => fences.map((fence) => bare(fence.code)));
     expect(fr).toEqual(en);
+  });
+
+  it("the raycast prose and tables give the ground, the enemy and the player a group", () => {
+    for (const page of PAGES) {
+      const prose = proseOf(page);
+      expect({
+        file: page.file,
+        sight: tableOf(exampleOf(page, "castRay")),
+        box: tableOf(exampleOf(page, "useShapeCast")),
+        unsaid: page.ownGroups.filter((words) => !prose.includes(words)),
+      }).toEqual({
+        file: page.file,
+        sight: ["enemy", "player", "wall"],
+        box: ["ground", "wall"],
+        unsaid: [],
+      });
+    }
   });
 
   it("the ray surprises", () => {
