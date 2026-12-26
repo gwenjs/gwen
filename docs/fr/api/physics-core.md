@@ -127,7 +127,7 @@ Noms livrés avec la couche physique partagée. L'ordre des hooks, la règle du 
 | Relecture 3D | `getCollisionContacts` est vide dans les handlers de collision et de capteur. |
 | Liste des contacts | Construite seulement pour un consommateur. Un espion de `physics:collision` voit une liste vide, puis, quand le hook a un listener, les contacts. Voir [Plugin](#plugin). |
 | Hook de capteur | Sans aucun écouteur, un seul appel `physics:sensor:changed` par frame. Avec un listener, un espion voit la première transition d'une frame deux fois. Voir [Plugin](#plugin). |
-| Champs d'événement | `readCollisionEvents` écrit `undefined` au lieu de supprimer un champ. Les ids de collider de `CollisionEvent` 2D sont typés `number \| undefined`. |
+| Champs d'événement | `readCollisionEvents` écrit `undefined` au lieu de supprimer un champ. Les ids de collider de `CollisionEvent` 2D sont typés `number \| undefined`. `"sensor" in event` est maintenant toujours vrai : tester `event.sensor !== undefined`. |
 | `onContact` 2D | `onContact` (2D) appelé hors d'un acteur ne lève plus `CORE:OUTSIDE_ACTOR_CONTEXT`. Sans `entityId`, il reçoit tous les contacts du moteur. |
 | Corps désactivé 2D | `physics2d:body-disabled` ne part que si le plugin a un moteur courant, comme en 3D. Sans moteur, les corps désactivés de ce pas sont vidés puis perdus : aucun appel de hook, aucun signalement sur le bus d'erreurs. |
 | `onContact` 3D | `onContact` (3D) appelé dans un acteur se lie à cet acteur : il ne reçoit que les contacts qui incluent son `entityId`. Il ne reçoit plus tous les contacts. |
