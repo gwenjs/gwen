@@ -1,5 +1,5 @@
 /**
- * @file physics3dVitePlugin registers no layer-inline unit.
+ * @file physics3dVitePlugin registers no unit on the transform pipeline.
  */
 import { createServer, resolveConfig, type Plugin, type ViteDevServer } from "vite";
 import { describe, it, expect } from "vitest";
@@ -25,16 +25,9 @@ function virtualSource(id: string, source: string): Plugin {
   };
 }
 
-function layerNames(plugin: Plugin): string[] {
+function unitNames(plugin: Plugin): unknown {
   const api: unknown = plugin.api;
-  if (typeof api !== "object" || api === null || !("names" in api)) return [];
-  const names: unknown = api.names;
-  if (!Array.isArray(names)) return [];
-  const found: string[] = [];
-  for (const name of names) {
-    if (typeof name === "string" && name.endsWith(":layer-inline")) found.push(name);
-  }
-  return found;
+  return typeof api === "object" && api !== null && "names" in api ? api.names : undefined;
 }
 
 function stringSource(): string {
@@ -80,15 +73,27 @@ async function withServer(
   }
 }
 
+/** The unit names of the same pipeline with no physics plugin. */
+async function baseNames(source: string): Promise<unknown> {
+  let names: unknown;
+  await withServer(source, 0, async (server, pipeline) => {
+    await server.transformRequest(MODULE_ID);
+    names = unitNames(pipeline);
+  });
+  expect(names).toEqual(expect.arrayContaining([expect.any(String)]));
+  return names;
+}
+
 describe("physics3dVitePlugin on the transform pipeline", () => {
   it("registers no layer-inline unit, bvhPrebake off and on", async () => {
+    const expected = await baseNames(stringSource());
     for (const bvhPrebake of [false, true]) {
       await withServer(
         stringSource(),
         1,
         async (server, pipeline) => {
           await server.transformRequest(MODULE_ID);
-          expect(layerNames(pipeline), `bvhPrebake ${String(bvhPrebake)}`).toEqual([]);
+          expect(unitNames(pipeline), `bvhPrebake ${String(bvhPrebake)}`).toEqual(expected);
         },
         { bvhPrebake },
       );
@@ -105,9 +110,10 @@ describe("physics3dVitePlugin on the transform pipeline", () => {
   });
 
   it("twice registers no layer-inline unit", async () => {
+    const expected = await baseNames(aliasSource());
     await withServer(aliasSource(), 2, async (server, pipeline) => {
       const result = await server.transformRequest(MODULE_ID);
-      expect(layerNames(pipeline)).toEqual([]);
+      expect(unitNames(pipeline)).toEqual(expected);
       expect(result?.code ?? "").toContain("const label = Layers.wall;");
     });
   });
