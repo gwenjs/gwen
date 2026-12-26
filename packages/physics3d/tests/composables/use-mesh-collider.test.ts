@@ -2,12 +2,14 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import { GwenError } from "@gwenjs/schema";
 import { GwenWasmError } from "#gwen/core";
-import { PhysicsStaleEntityError } from "@gwenjs/physics-core";
+import { defineCollisions, PhysicsStaleEntityError } from "@gwenjs/physics-core";
 import type { PreloadedBvhHandle } from "../../src/index.js";
 import { createPhysics3DRig, type Physics3DRig } from "./g4-rig";
 import { useMeshCollider } from "../../src/composables/use-mesh-collider.js";
 
 let rig: Physics3DRig;
+
+const Groups = defineCollisions({ ground: [], terrain: [] });
 
 beforeEach(async () => {
   rig = await createPhysics3DRig();
@@ -43,14 +45,14 @@ describe("useMeshCollider", () => {
   const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
   const indices = new Uint32Array([0, 1, 2]);
 
-  it("rebuild keeps the layer and mask", async () => {
+  it("rebuild keeps the group", async () => {
     const { entity, result: handle } = await rig.inActor(() =>
-      useMeshCollider({ vertices, indices, layer: 2, mask: 1 }),
+      useMeshCollider({ vertices, indices, group: Groups.terrain }),
     );
     await handle.rebuild(vertices, indices);
     const args = rebuilt(0).args;
     expect(args.slice(0, 4)).toEqual([entity, handle.colliderId, vertices, indices]);
-    expect(args[4]).toMatchObject({ layer: 2, mask: 1 });
+    expect(args[4]).toMatchObject({ group: Groups.terrain });
   });
 
   it("rebuild keeps the material, friction and restitution", async () => {

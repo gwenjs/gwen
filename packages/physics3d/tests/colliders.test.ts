@@ -16,9 +16,12 @@ const mockBridge = fakeBridge(
   ),
 );
 
-import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
+import { defineCollisions, Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import { createEntityId, type GwenEngine } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
+
+/** `player` is bit 1 and touches `enemy`, bit 2. */
+const Groups = defineCollisions({ ground: [], player: ["enemy"], enemy: [] });
 
 afterEach(() => {
   clearActiveEngine();
@@ -267,7 +270,7 @@ describe("Physics3D colliders — local mode", () => {
     expect(filters).toEqual([4 | 1]);
   });
 
-  it("rebuildMeshCollider applies the layer and mask bits", () => {
+  it("rebuildMeshCollider applies the group bits", () => {
     const bits: number[] = [];
     const table = fakeTable({
       physics3d_init: physics3dInit,
@@ -295,9 +298,7 @@ describe("Physics3D colliders — local mode", () => {
     });
     // Setup reads the table twice: once for `exports`, once for `requireExports()`.
     mockBridge.useTable(table, 2);
-    const plugin = Physics3DPlugin({
-      layers: { default: 0, player: 1, enemy: 2 },
-    });
+    const plugin = Physics3DPlugin();
     const { engine, services } = makeEngine();
     setActiveEngine(engine);
     plugin.setup(engine);
@@ -314,8 +315,7 @@ describe("Physics3D colliders — local mode", () => {
     ).toBe(true);
     expect(
       service.rebuildMeshCollider(createEntityId(31, 0), 7, vertices, indices, {
-        layer: "player",
-        mask: ["enemy"],
+        group: Groups.player,
       }),
     ).toBe(true);
     expect(bits).toEqual([2, 4]);

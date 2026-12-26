@@ -77,8 +77,6 @@ export interface G3World {
 
 /** Options of {@link openWorld}. */
 export interface OpenWorldOptions {
-  /** Layer name to bit index, for a test that names layers. */
-  readonly layers?: Record<string, number>;
   /** Entity capacity of the engine and of the plugin. Default 64. */
   readonly maxEntities?: number;
 }
@@ -107,7 +105,7 @@ export async function closeWorlds(): Promise<void> {
 /**
  * Opens a real physics3d engine with the real plugin installed and the service recorded.
  *
- * @param options - Layers and capacity.
+ * @param options - Capacity.
  * @returns The world. Close it with {@link closeWorlds}.
  */
 export async function openWorld(options: OpenWorldOptions = {}): Promise<G3World> {
@@ -115,12 +113,7 @@ export async function openWorld(options: OpenWorldOptions = {}): Promise<G3World
   const handle = await createRealEngine({ variant: "physics3d", maxEntities });
   opened.push(handle);
   const engine = handle.engine;
-  await engine.use(
-    Physics3DPlugin({
-      maxEntities,
-      ...(options.layers !== undefined ? { layers: options.layers } : {}),
-    }),
-  );
+  await engine.use(Physics3DPlugin({ maxEntities }));
   let job: (() => void) | undefined;
   const Actor = defineActor(Prefab, () => {
     job?.();
