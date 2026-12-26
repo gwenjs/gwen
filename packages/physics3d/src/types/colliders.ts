@@ -1,6 +1,5 @@
 import type {
   BodyCollider,
-  LayerSelector,
   MaterialValues,
   PhysicsGroup,
   SharedMaterialPreset,
@@ -92,16 +91,7 @@ export interface Physics3DColliderOptions {
    * @default 1.0
    */
   density?: number;
-  /**
-   * Collision layer. A number is a raw bitmask, a string is a name from
-   * `Physics3DConfig.layers`, and an array is OR-ed. `undefined` is every bit.
-   */
-  layer?: LayerSelector | undefined;
-  /**
-   * Collision mask. Same shapes as {@link layer}. `undefined` is every bit.
-   */
-  mask?: LayerSelector | undefined;
-  /** A group of `defineCollisions`. It wins over {@link layer} and {@link mask}. */
+  /** A group of `defineCollisions`. */
   group?: PhysicsGroup | undefined;
   /**
    * Stable numeric collider id propagated to collision events and sensor state.
@@ -162,7 +152,7 @@ export interface MeshColliderHandle3D extends BodyCollider {
    * Swap the collider geometry with new vertex and index data.
    *
    * The collider keeps its options (`friction`, `restitution`, `material`, the offsets,
-   * `sensor`, `layer`, `mask`, `group`) and `enabled`. The arrays are copied, and later builds use them.
+   * `sensor`, `group`) and `enabled`. The arrays are copied, and later builds use them.
    * With no body in the world (in the factory, or while off) they are not checked: the next
    * build throws the code of a refused mesh. No-op after `remove()` or `abort()`.
    *
@@ -215,11 +205,7 @@ export interface MeshColliderOptions {
   sensor?: boolean;
   /** Renamed to `sensor`. The service call keeps `isSensor`. */
   isSensor?: never;
-  /** Collision layer. A number is a raw bitmask, a string is a name, an array is OR-ed. */
-  layer?: LayerSelector;
-  /** Collision mask. Same shapes as `layer`. */
-  mask?: LayerSelector;
-  /** A group of `defineCollisions`. It wins over `layer` and `mask`. */
+  /** A group of `defineCollisions`. */
   group?: PhysicsGroup;
   /** Local-space X offset from the body origin. @default 0 */
   offsetX?: number;
@@ -337,17 +323,13 @@ export type CompoundShapeSpec =
     };
 
 /**
- * Options of `addCompoundCollider` of the service. `layer`, `mask` and `group` are shared across
+ * Options of `addCompoundCollider` of the service. `group` is shared across
  * all shapes in the compound body.
  */
 export interface CompoundColliderOptions3D {
   /** Ordered list of primitive shapes to attach to the body. */
   shapes: CompoundShapeSpec[];
-  /** Collision layer membership. Same shapes as {@link Physics3DColliderOptions.layer}. */
-  layer?: LayerSelector;
-  /** Collision filter, which layers this body collides with. Same shapes as `layer`. */
-  mask?: LayerSelector;
-  /** A group of `defineCollisions`, one for all shapes. It wins over `layer` and `mask`. */
+  /** A group of `defineCollisions`, one for all shapes. */
   group?: PhysicsGroup;
 }
 

@@ -45,9 +45,10 @@ export function addPrefabCollider(
     ...(colliderId !== undefined ? { colliderId } : {}),
   };
 
-  // As written: the service alone resolves them, and warns when a group comes with the others.
-  if (collider.layer !== undefined) colliderOpts.layer = collider.layer;
-  if (collider.mask !== undefined) colliderOpts.mask = collider.mask;
+  if (__GWEN_DEV__) {
+    if ("layer" in collider) Object.assign(colliderOpts, { layer: collider.layer });
+    if ("mask" in collider) Object.assign(colliderOpts, { mask: collider.mask });
+  }
   const group = collider.group ?? defaultGroup;
   if (group !== undefined) colliderOpts.group = group;
 

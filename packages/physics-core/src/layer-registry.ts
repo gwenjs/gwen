@@ -10,8 +10,6 @@ import type { GroupSelector, LayerSelector } from "./types.js";
 /** What the options of one collider say about who it touches. */
 export interface ColliderBits {
   readonly group?: PhysicsGroup | undefined;
-  readonly layer?: LayerSelector | undefined;
-  readonly mask?: LayerSelector | undefined;
 }
 
 /** Maximum collision layers. A u32 mask has 32 bits. */
@@ -75,35 +73,36 @@ export class LayerRegistry {
   }
 
   /**
-   * The membership and the filter of one collider, in both dimensions. A `group` wins over
-   * `layer` and `mask`. With none, an unset one is every layer, and an empty list is `emptyList`.
+   * The membership and the filter of one collider, in both dimensions: those of its `group`,
+   * every bit with none. Dev only: a `layer` or a `mask` left by plain JS warns, once.
    *
    * @throws {GwenError} Dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of another table
    * than the first one used here.
    */
   bitsOf(
-    { group, layer, mask }: ColliderBits,
-    emptyList: number,
+    options: ColliderBits,
     owner: { readonly log: { warn(message: string): void } },
   ): [membership: number, filter: number] {
-    if (group === undefined) {
-      return [this.select(layer, "layer", emptyList), this.select(mask, "mask", emptyList)];
-    }
-    if (__GWEN_DEV__) {
-      checkTable((this.first ??= group), group);
-      if (!this.warned && (layer !== undefined || mask !== undefined)) {
+    if (__GWEN_DEV__ && !this.warned) {
+      if (
+        ("layer" in options && options.layer !== undefined) ||
+        ("mask" in options && options.mask !== undefined)
+      ) {
         this.warned = true;
         owner.log.warn(
-          `[PHYSICS:GROUP_AND_LAYER] A collider has the group "${group.name}" and a \`layer\` ` +
-            `or a \`mask\`: the group is used. Remove its \`layer\` and \`mask\`.`,
+          "[PHYSICS:LAYER_OPTION_REMOVED] A collider has a `layer` or a `mask`, which has no " +
+            "effect any more. Remove it and use `group` of `defineCollisions`.",
         );
       }
     }
+    const { group } = options;
+    if (group === undefined) return [LAYER_ALL, LAYER_ALL];
+    if (__GWEN_DEV__) checkTable((this.first ??= group), group);
     return [group.membership, group.filter];
   }
 
   /**
-   * The mask of one side of a collider or of a query. Unset is every layer, an empty list is
+   * The mask of one side of a query. Unset is every layer, an empty list is
    * `emptyList`. A name becomes `1 << bit`, a number is kept, a group is its `membership`, and a
    * list is OR-ed.
    *

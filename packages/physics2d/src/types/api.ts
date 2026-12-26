@@ -73,7 +73,7 @@ export interface Physics2DVelocity {
 export interface QueryFilterOpts {
   /**
    * The groups the query sees: a group of `defineCollisions` or a list of them. `[]` is none. A
-   * collider with no `group` and no `layer` is in every group: a query that names a group sees it.
+   * collider with no `group` is in every group: a query that names a group sees it.
    * @default every collider
    */
   groups?: GroupSelector | undefined;

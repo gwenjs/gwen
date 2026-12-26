@@ -459,9 +459,9 @@ Cause. `colorFromHex` received a string that is not `#RGB`, `#RGBA`, `#RRGGBB`, 
 
 Cause. `defineCollisions` got a table with more than 32 groups, or a listed name that is not a key of the table. The message gives the count, or the name and the known groups. Fix. Keep 32 groups at most, and list only names that are keys of the table.
 
-### PHYSICS:GROUP_AND_LAYER {#physics-group-and-layer}
+### PHYSICS:LAYER_OPTION_REMOVED {#physics-layer-option-removed}
 
-Cause. Dev only, level warn, once per engine. A box, sphere or capsule collider has a `group` and also its own `layer` or `mask`. The group is used. A production build logs nothing. Fix. Remove `layer` and `mask` from the collider.
+Cause. Dev only, level warn, once per engine. A collider has a `layer` or a `mask`, left by plain JS: a collider takes neither, and they have no effect. A production build logs nothing. Fix. Remove `layer` and `mask`, and give the collider a `group` of `defineCollisions`.
 
 ### PHYSICS:SECOND_COLLISION_TABLE {#physics-second-collision-table}
 

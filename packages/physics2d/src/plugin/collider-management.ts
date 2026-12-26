@@ -97,7 +97,7 @@ export function addBoxCollider(
 ): void {
   const pb = live();
   const handle = colliderHandle(st, entityId, "addBoxCollider");
-  const [layer, mask] = layers.bitsOf(opts, 0, st);
+  const [layer, mask] = layers.bitsOf(opts, st);
   callPhysicsExport(st, "physics_add_box_collider", () =>
     pb.physics_add_box_collider(
       handle,
@@ -135,7 +135,7 @@ export function addBallCollider(
 ): void {
   const pb = live();
   const handle = colliderHandle(st, entityId, "addBallCollider");
-  const [layer, mask] = layers.bitsOf(opts, 0, st);
+  const [layer, mask] = layers.bitsOf(opts, st);
   callPhysicsExport(st, "physics_add_ball_collider", () =>
     pb.physics_add_ball_collider(
       handle,

@@ -284,7 +284,7 @@ export interface RaycastOpts {
   maxDist?: number;
   /**
    * The groups the query sees: a group of `defineCollisions` or a list of them; `[]` is every
-   * collider. A collider with no `group` and no `layer` is in every group: a query that names a
+   * collider. A collider with no `group` is in every group: a query that names a
    * group sees it. A composable reads it once, at its call.
    * @default every collider
    */
@@ -360,7 +360,7 @@ export interface ShapeCastOpts {
   maxDist?: number;
   /**
    * The groups the query sees: a group of `defineCollisions` or a list of them; `[]` is every
-   * collider. A collider with no `group` and no `layer` is in every group: a query that names a
+   * collider. A collider with no `group` is in every group: a query that names a
    * group sees it. A composable reads it once, at its call.
    * @default every collider
    */
@@ -437,7 +437,7 @@ export interface OverlapOpts {
   shape: Physics3DColliderShape;
   /**
    * The groups the query sees: a group of `defineCollisions` or a list of them; `[]` is every
-   * collider. A collider with no `group` and no `layer` is in every group: a query that names a
+   * collider. A collider with no `group` is in every group: a query that names a
    * group sees it. A composable reads it once, at its call.
    * @default every collider
    */

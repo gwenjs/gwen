@@ -2,7 +2,6 @@
 import { onDestroy, onEnable, onFactoryEnd, useEntityId } from "#gwen/actor";
 import {
   createActorBodies,
-  LAYER_ALL,
   ownsBody,
   type ActorBody,
   type ColliderSurface,
@@ -98,12 +97,12 @@ function writeAndBuild(
   colliders: readonly Recorded[],
 ): void {
   const pb = liveWasmBridge(ctx.wasmBridge);
-  // All three before the reserve call: an unknown layer throws here, and a warning or the pose
+  // All three before the reserve call: a second table throws here, and a warning or the pose
   // of the node can grow the memory, which detaches the views.
   const pose = body?.pose?.();
   const parts = colliders.map((collider, id) => {
     const options = optionsOf(id, collider);
-    return [collider, options, ctx.layerRegistry.bitsOf(options, LAYER_ALL, ctx)] as const;
+    return [collider, options, ctx.layerRegistry.bitsOf(options, ctx)] as const;
   });
   const length = at.BODY_WORDS + colliders.length * at.COLLIDER_WORDS;
   const address = pb.physics3d_reserve_body_buffer(length);
@@ -324,7 +323,7 @@ function bodiesOf(physics: Physics3DAPI): Bodies {
     },
     setGroup(entityId, id, collider, inWorld) {
       // Before the tests: a group of a second table throws for a mesh still loading too.
-      const [membership, filter] = ctx.layerRegistry.bitsOf(collider, LAYER_ALL, ctx);
+      const [membership, filter] = ctx.layerRegistry.bitsOf(collider, ctx);
       const slot = entitySlot(entityId);
       if (!inWorld || isAbsent(ctx, slot, id)) return;
       call("physics3d_set_collider_groups", () =>

@@ -49,10 +49,8 @@ export type LayerSelector = string | number | readonly (string | number)[];
  */
 export type GroupSelector = PhysicsGroup | readonly PhysicsGroup[];
 
-/** Filter fields shared by collider options. */
+/** Sensor and material fields shared by collider options. */
 export interface ColliderFilterOptions {
-  layer?: LayerSelector;
-  mask?: LayerSelector;
   isSensor?: boolean;
   material?: string;
 }
@@ -122,14 +120,12 @@ export interface KinematicBodyOptions<D extends Dim> {
 /** Filter and surface fields of a box, sphere or capsule collider, in both dimensions. */
 interface RoundOptions {
   /**
-   * The group of the collider, from `defineCollisions`. It wins over `layer` and `mask`.
+   * The group of the collider, from `defineCollisions`.
    *
    * @throws {GwenError} Dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of another table
    * than the first one used in the world, by a collider or by a query.
    */
   group?: PhysicsGroup;
-  layer?: LayerSelector;
-  mask?: LayerSelector;
   /** Generates events and holds nothing. @default false */
   sensor?: boolean;
   /** Surface friction coefficient (≥ 0). 2D: @default 0.5. 3D: left out, the `material` preset. */

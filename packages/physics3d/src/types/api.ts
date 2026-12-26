@@ -348,7 +348,7 @@ export interface Physics3DAPI {
    * In **WASM mode** the collider is forwarded to the Rapier3D physics world.
    *
    * @param entityId - Target entity identifier.
-   * @param options  - Collider shape, material, sensor flag, and layer configuration.
+   * @param options  - Collider shape, material, sensor flag, and group.
    * @returns `true` when added; `false` when no body is registered for the entity.
    *
    * @since 1.0.0
@@ -379,14 +379,12 @@ export interface Physics3DAPI {
    * @param options    - Collider options of the new collider. They replace the options of the
    *   previous one: an omitted field takes its default, it does not keep its previous value.
    *   Defaults: `friction` and `restitution` from the `default` material preset (`0.5` and `0`)
-   *   or from `material` when given, `isSensor` `false`, `layer` and `mask` `0xFFFFFFFF`
-   *   (every layer), `offsetX`, `offsetY` and `offsetZ` `0`. A `group` wins over `layer` and `mask`.
+   *   or from `material` when given, `isSensor` `false`, no `group`, `offsetX`, `offsetY` and `offsetZ` `0`.
    * @returns `true` on success; `false` if the entity has no body.
    * @throws {GwenWasmError} A typed error when Rust rejects the rebuild. The registry geometry is
    *   left as it was.
    * @throws {TypeError} Naming `physics3d_rebuild_mesh_collider` when the bridge lacks it.
-   * @throws {GwenError} `PHYSICS3D:UNKNOWN_MATERIAL` when `material` is not a known preset, and
-   *   `PHYSICS3D:UNKNOWN_LAYER` when `layer` or `mask` names an undeclared layer.
+   * @throws {GwenError} `PHYSICS3D:UNKNOWN_MATERIAL` when `material` is not a known preset.
    */
   rebuildMeshCollider(
     entityId: EntityId,
@@ -399,8 +397,6 @@ export interface Physics3DAPI {
       | "friction"
       | "restitution"
       | "material"
-      | "layer"
-      | "mask"
       | "group"
       | "offsetX"
       | "offsetY"
@@ -429,7 +425,7 @@ export interface Physics3DAPI {
    *
    * Entity IDs are allocated internally via `engine.createEntity()`.
    *
-   * @param options - Position buffer, half-extents, and optional material/layer overrides.
+   * @param options - Position buffer, half-extents, and optional material overrides.
    * @returns Packed entity IDs and count of created bodies.
    * @throws {GwenError} `PHYSICS3D:NOT_INITIALIZED` when at least one box is requested while the plugin has no engine (after teardown).
    *
@@ -452,7 +448,7 @@ export interface Physics3DAPI {
    * falls back to individual `addCollider` calls in local-simulation mode.
    *
    * @param entityId - The entity that owns the rigid body.
-   * @param options  - Shapes, shared layer membership, and collision filter.
+   * @param options  - Shapes and their shared group.
    * @returns A {@link CompoundColliderHandle3D} on success, or `null` when the
    *          entity has no registered body.
    *
@@ -772,7 +768,7 @@ export interface Physics3DAPI {
    * @param direction - Ray direction. Takes any length but zero, only its direction counts.
    * @param maxDist   - Maximum travel distance in metres.
    * @param opts      - Optional group filter and solid-hit flag. `groups` (a group or a list of
-   *   them) is what the ray sees, colliders with no `group` and no `layer` included; `ignore` is
+   *   them) is what the ray sees, colliders with no `group` included; `ignore` is
    *   an entity whose body is skipped.
    * @returns The nearest {@link RayHit}, or `null` when nothing was struck.
    */
@@ -798,7 +794,7 @@ export interface Physics3DAPI {
    * @param shape   - Convex shape to cast.
    * @param maxDist - Maximum sweep distance in metres.
    * @param opts    - Optional group filter. `groups` (a group or a list of them)
-   *   is what the sweep sees, colliders with no `group` and no `layer` included; `ignore` is an
+   *   is what the sweep sees, colliders with no `group` included; `ignore` is an
    *   entity whose body is skipped.
    * @returns The first {@link ShapeHit}, or `null` when nothing was struck.
    */
@@ -823,7 +819,7 @@ export interface Physics3DAPI {
    * @param rot   - Query rotation.
    * @param shape - Shape to test for overlap.
    * @param opts  - Optional group filter and result cap. `groups` (a group or a list of them)
-   *   is what the query sees, colliders with no `group` and no `layer` included;
+   *   is what the query sees, colliders with no `group` included;
    *   `ignore` is an entity whose body is skipped.
    * @returns Array of overlapping entity IDs.
    */
@@ -845,7 +841,7 @@ export interface Physics3DAPI {
    *
    * @param point - World-space point to project.
    * @param opts  - Optional group filter and solid-hit flag. `groups` (a group or a list of
-   *   them) is what the query sees, colliders with no `group` and no `layer` included.
+   *   them) is what the query sees, colliders with no `group` included.
    * @returns A {@link PointProjection} with the projected position, or `null`.
    */
   projectPoint(

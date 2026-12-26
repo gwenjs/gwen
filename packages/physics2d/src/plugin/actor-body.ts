@@ -60,7 +60,7 @@ function partOf({ layers, st }: BodySeam, c: Collider2D) {
     kind,
     tail: "tail" in c ? c.tail : undefined,
     numbers: [a, b, offsetX, offsetY, friction, restitution, density] as const,
-    groups: layers.bitsOf(c, 0, st),
+    groups: layers.bitsOf(c, st),
     sensor: c.isSensor ? 1 : 0,
     oneWay: c.oneWay ? 1 : 0,
   };
@@ -147,7 +147,7 @@ function build(
   if (ownsBody(st, entityId)) {
     throw new GwenError(Physics2DErrorCodes.BODY_ALREADY_EXISTS, "the actor already has a body.");
   }
-  // Before the reserve call: an unknown layer throws here.
+  // Before the reserve call: a group of a second table throws here.
   const parts = colliders.map((collider) => partOf(seam, collider ?? REMOVED));
   const slot = entityIndex(entityId);
   const { kind = "fixed", ccdEnabled: ccd, initialVelocity: speed } = body ?? {};
@@ -241,7 +241,7 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
     },
     setGroup(entityId, id, collider, inWorld) {
       // Before the test: a group of a second table throws with no body in the world too.
-      const [membership, filter] = seam.layers.bitsOf(collider, 0, st);
+      const [membership, filter] = seam.layers.bitsOf(collider, st);
       if (!inWorld) return;
       callPhysicsExport(st, "physics_set_collider_groups", () =>
         surface.exports.physics_set_collider_groups(entityIndex(entityId), id, membership, filter),

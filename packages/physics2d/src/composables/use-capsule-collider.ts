@@ -23,7 +23,7 @@ import { useActorBody2D } from "../plugin/actor-body";
  *
  * @example
  * ```typescript
- * useCapsuleCollider({ radius: 10, height: 40, layer: Layers.player })
+ * useCapsuleCollider({ radius: 10, height: 40, group: Groups.player })
  * ```
  *
  * @since 1.0.0

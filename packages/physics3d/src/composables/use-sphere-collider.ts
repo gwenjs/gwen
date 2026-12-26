@@ -13,7 +13,7 @@ import type { SphereColliderHandle } from "../types/colliders";
  * The shape goes on the one body of the actor, in any order with the body composable. With none,
  * that body is static, at the actor's node.
  *
- * @param options - Sphere radius and optional material, friction, restitution, `sensor`, `oneWay` and layer config.
+ * @param options - Sphere radius and optional material, friction, restitution, `sensor`, `oneWay` and group.
  * @returns A {@link SphereColliderHandle} whose `colliderId` is its index in the actor.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *

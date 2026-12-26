@@ -459,9 +459,9 @@ Cause. `colorFromHex` a reçu une chaîne qui n'est pas `#RGB`, `#RGBA`, `#RRGGB
 
 Cause. `defineCollisions` a reçu une table de plus de 32 groupes, ou un nom listé qui n'est pas une clé de la table. Le message donne le nombre, ou le nom et les groupes connus. Fix. Gardez au plus 32 groupes, et ne listez que des noms qui sont des clés de la table.
 
-### PHYSICS:GROUP_AND_LAYER {#physics-group-and-layer}
+### PHYSICS:LAYER_OPTION_REMOVED {#physics-layer-option-removed}
 
-Cause. Dev seulement, niveau warn, une fois par moteur. Un collider boîte, sphère ou capsule a un `group` et aussi son propre `layer` ou `mask`. Le groupe est utilisé. Une build de production n'écrit rien. Fix. Retirez `layer` et `mask` du collider.
+Cause. Dev seulement, niveau warn, une fois par moteur. Un collider a un `layer` ou un `mask`, laissé par du JS non typé : un collider n'en prend aucun, et ils sont sans effet. Une build de production n'écrit rien. Fix. Retirez `layer` et `mask`, et donnez au collider un `group` de `defineCollisions`.
 
 ### PHYSICS:SECOND_COLLISION_TABLE {#physics-second-collision-table}
 
