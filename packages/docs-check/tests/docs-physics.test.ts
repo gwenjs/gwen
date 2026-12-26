@@ -239,9 +239,7 @@ describe("physics pages", () => {
         expect(text, `${file} ${stale}`).not.toContain(stale);
       }
       expect(text, file).toContain("DynamicBodyHandle");
-      expect(text, file).toContain(
-        "onSensorEnter(sensorId: number, callback: (entityId: bigint) => void): () => void",
-      );
+      expect(text, file).toContain("onEnter((other)");
     }
   });
 
