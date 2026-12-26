@@ -2,7 +2,12 @@
 
 import { createEngineLocal } from "#gwen/core";
 import type { EngineLocal, EntityId } from "@gwenjs/schema";
+import type { Contacts } from "./contacts.js";
+import type { InternalCollisionEvent } from "./events.js";
 import type { SensorState } from "./types.js";
+
+/** A pool entry of the dispatch. A kept contact has its two entities written on it. */
+export type PooledEvent = InternalCollisionEvent & { entityA?: EntityId; entityB?: EntityId };
 
 /**
  * The sensor counts of one engine, as an adapter reads and writes them. The same object stays
@@ -75,7 +80,10 @@ function createTouches() {
   const whom: EntityId[] = [];
   const called: Listener[][] = [];
   let queued = 0;
+  // Filled by the first `onAnyContact` or `onContactEnd`.
+  const slot: { contacts?: Contacts } = {};
   return {
+    slot,
     counts,
     sensors,
     open(entityId: EntityId, colliderId: number, live: () => boolean): Touch {
@@ -110,7 +118,9 @@ function createTouches() {
       whom[queued] = other;
       called[queued++] = start ? touch.enter : touch.exit;
     },
-    flush(): void {
+    /** The contact calls of the step, then the `onEnter` / `onExit` ones. */
+    flush(records: readonly PooledEvent[], count: number): void {
+      slot.contacts?.hear(records, count);
       for (let index = 0; index < queued; index += 1) {
         const touch = touched[index];
         const other = whom[index];

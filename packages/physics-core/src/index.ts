@@ -11,6 +11,8 @@ export type {
   BoxColliderOptions,
   CapsuleColliderOptions,
   ColliderFilterOptions,
+  Contact2D,
+  Contact3D,
   Dim,
   DimRot,
   DimVec,
@@ -49,6 +51,7 @@ export {
   onContact,
 } from "./registries.js";
 export type { ContactRegistry } from "./registries.js";
+export { onAnyContact, onContactEnd } from "./contacts.js";
 
 export {
   PhysicsStaleEntityError,

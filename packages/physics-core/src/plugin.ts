@@ -13,11 +13,8 @@ import { createDroppedPairs } from "./dropped-pairs.js";
 import { readCollisionEvents } from "./events.js";
 import type { InternalCollisionEvent } from "./events.js";
 import { clearEngineContacts, createContactRegistry } from "./registries.js";
-import { touchTables, type PhysicsSensorTracker } from "./touches.js";
+import { touchTables, type PhysicsSensorTracker, type PooledEvent } from "./touches.js";
 import type { CollisionContact, Dim, SensorState } from "./types.js";
-
-/** A pool entry of the dispatch. A kept contact has its two entities written on it. */
-type PooledEvent = InternalCollisionEvent & { entityA?: EntityId; entityB?: EntityId };
 
 /**
  * Builds a plugin that steps one {@link PhysicsAdapter} on the engine that installs it.
@@ -35,7 +32,8 @@ type PooledEvent = InternalCollisionEvent & { entityA?: EntityId; entityB?: Enti
  * When the resolved contact list is empty, the plugin calls neither
  * `physics:collision`, nor `onContact`, nor `onContacts`, nor `onContactsLazy`. Sensor
  * transitions of that frame still run. Otherwise the order continues with `physics:collision`,
- * `onContact`, `onContacts`, `onContactsLazy`, then the `onEnter` / `onExit` of actor colliders.
+ * `onContact`, `onContacts`, `onContactsLazy`, then `onAnyContact` and `onContactEnd`, then the
+ * `onEnter` / `onExit` of actor colliders.
  * The list is built only for a listener of `physics:collision`, an `onContact` callback,
  * `onContacts` or a call of the `onContactsLazy` reader, once per frame. The plugin asks with
  * `callHookWith` if the hook has a listener: a `beforeEach` / `afterEach` spy sees that call,
@@ -235,7 +233,7 @@ export function createPhysicsPlugin<
           }
           created.onContacts?.(read());
           created.onContactsLazy?.(read);
-          touches.flush();
+          touches.flush(records, count);
         });
         adapters.set(host, created);
 

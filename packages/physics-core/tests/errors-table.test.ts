@@ -57,6 +57,8 @@ describe("physics-core errors table", () => {
         { name: "INVALID_COLLISION_GROUPS" },
         { name: "GROUP_AND_LAYER", kind: "warning", constant: false },
         { name: "SECOND_COLLISION_TABLE", kind: "error" },
+        // Dev only too, and no constant: a production build ships no byte of the check.
+        { name: "CONTACT_EXPIRED", kind: "error", constant: false },
       ],
     });
     // A warning has no constant: a production build ships none of its text.

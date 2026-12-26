@@ -182,6 +182,22 @@ export interface CollisionContact {
   started: boolean;
 }
 
+/** The contact an `onAnyContact` callback of a 2D world reads, during the call only. */
+export interface Contact2D {
+  /** Collider id of `a`. */
+  readonly self: number | undefined;
+  /** Collider id of `b`. */
+  readonly otherCollider: number | undefined;
+  /** With `normalY`: the unit normal toward `a`, in world space. */
+  readonly normalX: number;
+  readonly normalY: number;
+}
+
+/** The contact of a 3D world. */
+export interface Contact3D extends Contact2D {
+  readonly normalZ: number;
+}
+
 /** Sensor overlap after a transition. */
 export interface SensorState {
   /** Number of distinct overlapping contacts right now. */

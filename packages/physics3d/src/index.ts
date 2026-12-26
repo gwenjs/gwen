@@ -7,6 +7,8 @@
  */
 
 import type {} from "./augment";
+import type { EntityId } from "@gwenjs/schema";
+import { onAnyContact as anyContact, type Contact3D } from "@gwenjs/physics-core";
 
 export { Physics3DPlugin } from "./plugin/index";
 export { Physics3DPlugin as default } from "./plugin/index";
@@ -40,6 +42,13 @@ export * from "./systems";
 // ─── Module, composables & type augmentations ─────────────────────────────────
 export * from "./augment";
 export { onContact } from "@gwenjs/physics-core";
+export { onContactEnd } from "@gwenjs/physics-core";
+export type { Contact2D, Contact3D } from "@gwenjs/physics-core";
+
+/** `onAnyContact` of `@gwenjs/physics-core`, with the contact of a 3D world. */
+export const onAnyContact: (
+  cb: (a: EntityId, b: EntityId, contact: Contact3D) => void,
+) => () => void = anyContact;
 export { defineCollisions } from "@gwenjs/physics-core";
 export type {
   BoxColliderOptions,

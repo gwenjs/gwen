@@ -74,6 +74,27 @@ A count of 0 writes nothing. A count past the pool stops at the pool.
 
 `onContact` uses the current engine. Outside that context it throws `GwenContextError` with code `CORE:OUTSIDE_ENGINE_CONTEXT`. Each engine's list dies with that engine's `stop()`. A removal during `emit` waits until the outermost `emit` returns, and that entry stays in the list for the walk. Outside `emit` the entry drops at once. `clearEngineContacts` and `stop()` empty the list at once, even during a walk. Inside an actor, `onContact` binds to that actor. Anywhere else it is global. The plugin drops the entries of an entity when it is destroyed. `ContactRegistry.removeEntity` drops every entry for that entity. A sensor has no callback list: use `onEnter` and `onExit` on the collider handle of an actor. For a sensor made by the service, use the hook `physics:sensor:changed`.
 
+### Every contact start, and the ends of an actor
+
+`physics2d` and `physics3d` export `onAnyContact((a, b, contact) => {})`, for a system or a scene, and `onContactEnd((other) => {})`, for an actor factory. Both are auto-imports.
+
+`onAnyContact` runs once for each collider pair that starts, for every entity of the engine. It returns a function that removes the callback. The end of the system, scene or actor that subscribed removes it too. Like `onContact`, it is not silenced while its owner is paused. A callback removed during a contact is not called again. A callback added during a contact hears from the next one.
+
+`onContactEnd` runs once for each solid collider pair of the actor that ends: two pairs with one `other` give two calls. `other` can be dead. The end also comes after `remove()` or `enabled = false` on a collider of the actor, and for a body made by the service. The callback lives from one pool life to the next: a released or despawned actor hears nothing. Outside an actor factory it throws `CORE:OUTSIDE_ACTOR_CONTEXT`.
+
+A sensor pair calls neither. A tilemap chunk has no entity: a contact with one calls neither. Both run after `physics:collision` and `onContact`, and before `onEnter` and `onExit`. A callback that throws isolates the physics plugin, as in `onContact`.
+
+`contact` is **one object, reused for every contact**. Read it during the call, and copy what you keep. In a dev build, a later read throws `PHYSICS:CONTACT_EXPIRED`. A production build has plain fields and no check.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `self` | `number \| undefined` | Collider id of `a` |
+| `otherCollider` | `number \| undefined` | Collider id of `b` |
+| `normalX`, `normalY` | `number` | Unit normal, toward `a` |
+| `normalZ` | `number` | 3D only |
+
+The type is `Contact2D` in `physics2d` and `Contact3D`, which extends it, in `physics3d`. In 2D, `y` goes down: a box on a floor gets `normalY` under 0. In 3D it gets `normalY` over 0.
+
 ## Module
 
 `definePhysicsModule` builds a module from a `PhysicsModuleDefinition`. Its `setup` registers the plugin declaration with the resolved options, copies the auto-imports in the given order, and adds the Vite plugin built from those options. `coreBuild` is required and is copied to `meta.coreBuild`: physics2d passes `{ id: "physics2d" }`, physics3d `{ id: "physics3d" }`. The helper adds no default and checks nothing; `defineGwenModule` rejects an empty id. `defaults` and `validate` stay the objects the caller passed. An empty name is rejected with code `KIT:MODULE_INVALID`.

@@ -74,6 +74,27 @@ Un compte de 0 n'écrit rien. Un compte au-delà du pool s'arrête au pool.
 
 `onContact` utilise le moteur courant. Hors de ce contexte, il lève `GwenContextError` avec le code `CORE:OUTSIDE_ENGINE_CONTEXT`. La liste d'un moteur disparaît avec son `stop()`. Un retrait pendant `emit` attend la fin du `emit` le plus extérieur, et l'entrée reste dans la liste pendant ce parcours. Hors de `emit`, l'entrée part tout de suite. `clearEngineContacts` et `stop()` vident la liste tout de suite, même pendant un parcours. Dans un acteur, `onContact` se lie à cet acteur. Ailleurs, il est global. Le plugin retire les entrées d'une entité quand elle est détruite. `ContactRegistry.removeEntity` retire chaque entrée de cette entité. Un capteur n'a pas de liste de callbacks : utiliser `onEnter` et `onExit` sur le handle de collider d'un acteur. Pour un capteur créé par le service, utiliser le hook `physics:sensor:changed`.
 
+### Chaque début de contact, et les fins d'un acteur
+
+`physics2d` et `physics3d` exportent `onAnyContact((a, b, contact) => {})`, pour un système ou une scène, et `onContactEnd((other) => {})`, pour la fabrique d'un acteur. Les deux sont des auto-imports.
+
+`onAnyContact` est appelé une fois pour chaque paire de colliders qui commence, pour toutes les entités du moteur. Il renvoie une fonction qui retire le callback. La fin du système, de la scène ou de l'acteur abonné le retire aussi. Comme `onContact`, il n'est pas mis en silence quand son propriétaire est en pause. Un callback retiré pendant un contact n'est plus appelé. Un callback ajouté pendant un contact entend à partir du suivant.
+
+`onContactEnd` est appelé une fois pour chaque paire de colliders solides de l'acteur qui se termine : deux paires avec un même `other` donnent deux appels. `other` peut être mort. La fin arrive aussi après `remove()` ou `enabled = false` sur un collider de l'acteur, et pour un corps créé par le service. Le callback vit d'une vie de pool à la suivante : un acteur relâché ou détruit n'entend rien. Hors de la fabrique d'un acteur, il lève `CORE:OUTSIDE_ACTOR_CONTEXT`.
+
+Une paire avec un capteur n'appelle ni l'un ni l'autre. Un chunk de tilemap n'a pas d'entité : un contact avec lui n'appelle rien non plus. Les deux passent après `physics:collision` et `onContact`, et avant `onEnter` et `onExit`. Un callback qui lève isole le plugin physique, comme avec `onContact`.
+
+`contact` est **un seul objet, réutilisé à chaque contact**. Lisez-le pendant l'appel, et copiez ce que vous gardez. En build dev, une lecture plus tard lève `PHYSICS:CONTACT_EXPIRED`. Une build de production a des champs simples et aucune vérification.
+
+| Champ | Type | Sens |
+| --- | --- | --- |
+| `self` | `number \| undefined` | Id du collider de `a` |
+| `otherCollider` | `number \| undefined` | Id du collider de `b` |
+| `normalX`, `normalY` | `number` | Normale unitaire, vers `a` |
+| `normalZ` | `number` | 3D seulement |
+
+Le type est `Contact2D` en `physics2d`, et `Contact3D`, qui l'étend, en `physics3d`. En 2D, `y` descend : une boîte posée sur un sol reçoit `normalY` négatif. En 3D elle reçoit `normalY` positif.
+
 ## Module
 
 `definePhysicsModule` construit un module à partir d'une `PhysicsModuleDefinition`. Son `setup` enregistre la déclaration du plugin avec les options résolues, copie les auto-imports dans l'ordre donné, et ajoute le plugin Vite construit depuis ces options. `coreBuild` est obligatoire et copié dans `meta.coreBuild` : physics2d passe `{ id: "physics2d" }`, physics3d `{ id: "physics3d" }`. Le helper n'ajoute aucune valeur par défaut et ne vérifie rien ; `defineGwenModule` rejette un id vide. `defaults` et `validate` restent les objets passés par l'appelant. Un nom vide est rejeté avec le code `KIT:MODULE_INVALID`.
