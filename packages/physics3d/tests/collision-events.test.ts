@@ -121,6 +121,11 @@ function makeEngine(generationFor: (slot: number) => number | undefined = () => 
         return vi.fn();
       }),
       callHook: vi.fn(),
+      callHookWith: (
+        caller: (listeners: unknown[], args: unknown[]) => unknown,
+        _name: string,
+        args: unknown[],
+      ) => caller([() => undefined], args),
     },
     getEntityGeneration: vi.fn((slot: number) => generationFor(slot)),
     query: vi.fn(() => []),

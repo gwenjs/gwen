@@ -952,8 +952,8 @@ async function spied(name: string) {
     box.frames.push(frame16([[1, 2, 7, 8, true]]));
     await update(engine);
   };
-  /** `[length at beforeEach, length at afterEach]` of the last step. */
-  const last = () => [atBefore.at(-1), atAfter.at(-1)];
+  /** The lengths of the calls since the last read: `[at each beforeEach, at each afterEach]`. */
+  const last = () => [atBefore.splice(0), atAfter.splice(0)];
   return { engine, box, lists, step, last };
 }
 
@@ -976,17 +976,29 @@ it("a spy sees what consumers ask", async () => {
     got = contacts;
   });
   await step();
-  const hooked = { sameArray: got === lists.at(-1), atAfter: last()[1] };
+  const hooked = { sameArray: got === lists.at(-1), calls: last() };
   unhook();
   await step();
 
+  // Without a listener, one call: the empty frozen list of the question. With one, the call
+  // itself comes inside it, so the spies see two.
+  const asked = [[0], [0]];
   expect({ none, onContactOnly, onContactsOnly, hooked, gone: last() }).toEqual({
-    none: [0, 0],
-    onContactOnly: [1, 1],
-    onContactsOnly: [1, 1],
-    hooked: { sameArray: true, atAfter: 1 },
-    gone: [0, 0],
+    none: asked,
+    onContactOnly: asked,
+    onContactsOnly: asked,
+    hooked: {
+      sameArray: true,
+      calls: [
+        [0, 1],
+        [1, 0],
+      ],
+    },
+    gone: asked,
   });
+  expect(lists.filter((list) => list.length === 0).every((list) => Object.isFrozen(list))).toBe(
+    true,
+  );
 });
 
 it("onContacts alone is a consumer", async () => {
@@ -996,7 +1008,11 @@ it("onContacts alone is a consumer", async () => {
   delete box.adapter.onContacts;
   await step();
 
-  expect({ given, gone: last() }).toEqual({ given: { batch: 1, spy: [1, 1] }, gone: [0, 0] });
+  expect({ given, batches: box.contactBatches.length, gone: last() }).toEqual({
+    given: { batch: 1, spy: [[0], [0]] },
+    batches: 1,
+    gone: [[0], [0]],
+  });
 });
 
 it("onContacts gets the array of the hook", async () => {
@@ -1008,6 +1024,7 @@ it("onContacts gets the array of the hook", async () => {
   engine.hooks.hook("physics:collision", () => {});
   await step();
 
+  // The question comes first: the last list a `beforeEach` sees is the one of the call.
   expect([given === lists.at(-1), given?.length]).toEqual([true, 1]);
 });
 
@@ -1022,9 +1039,9 @@ it("onContact alone is a consumer", async () => {
   await step();
 
   expect({ given, received: received.length, gone: last() }).toEqual({
-    given: { received: 1, spy: [1, 1] },
+    given: { received: 1, spy: [[0], [0]] },
     received: 1,
-    gone: [0, 0],
+    gone: [[0], [0]],
   });
 });
 
@@ -1069,7 +1086,8 @@ it("an unheard sensor hook runs once a step", async () => {
   expect({ unheard, first, hooked, kept, entered, gone, contacts }).toEqual({
     unheard: 1,
     first: [entityA, 4, { contactCount: 1, isActive: true }],
-    hooked: 2,
+    // The first transition of a step is seen twice: the question, then the call.
+    hooked: 3,
     // A new object per flip: the next start wrote none of them.
     kept: [
       { contactCount: 0, isActive: false },
