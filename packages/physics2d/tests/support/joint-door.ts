@@ -1,7 +1,6 @@
 // A door seen from above: a post, and a board on a hinge. Nothing falls in this view:
 // `physics2d({ gravity: { x: 0, y: 0 } })` in `gwen.config.ts`.
-import type { EntityId } from "@gwenjs/core";
-import { defineActor, definePrefab, useActor, useEntityId } from "@gwenjs/core/actor";
+import { defineActor, definePrefab, useActor, useEntityId } from "#gwen/actor";
 import {
   defineCollisions,
   useBoxCollider,
@@ -9,6 +8,7 @@ import {
   useJoint,
   useStaticBody,
 } from "@gwenjs/physics2d";
+import type { EntityId } from "@gwenjs/schema";
 
 // The post and the door overlap at the hinge. No link between their groups: no contact.
 const Groups = defineCollisions({ hero: ["post", "door"], post: [], door: [] });
