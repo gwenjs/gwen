@@ -26,7 +26,7 @@ export type {
 } from "./types/bodies";
 export type { Physics3DColliderOptions } from "./types/colliders";
 export type { CollisionContact, SensorState, Physics3DPluginHooks } from "./types/events";
-export type { PathWaypoint3D } from "./types/joints";
+export type { PathWaypoint3D, CharacterControllerOpts } from "./types/joints";
 export type { Physics3DAPI } from "./types/api";
 
 export { QUALITY_PRESET_CODE } from "./types/config";
@@ -57,6 +57,7 @@ export {
   useStaticBody,
   useDynamicBody,
   useKinematicBody,
+  useCharacterController,
   useBoxCollider,
   useSphereCollider,
   useCapsuleCollider,
@@ -79,6 +80,7 @@ export type {
   UseOverlapHandle,
   UseJointHandle,
   UseJointOpts,
+  UseCharacterControllerHandle,
 } from "./composables/index";
 export type {
   StaticBodyHandle,

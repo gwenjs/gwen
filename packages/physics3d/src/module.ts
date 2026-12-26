@@ -62,6 +62,7 @@ const physics = definePhysicsModule<Physics3DConfig>({
     { name: "onSensorEnter", from: "@gwenjs/physics3d" },
     { name: "onSensorExit", from: "@gwenjs/physics3d" },
     { name: "useKinematicBody", from: "@gwenjs/physics3d" },
+    { name: "useCharacterController", from: "@gwenjs/physics3d" },
     { name: "useCompoundCollider", from: "@gwenjs/physics3d" },
     { name: "useHeightfieldCollider", from: "@gwenjs/physics3d" },
     { name: "useBulkStaticBoxes", from: "@gwenjs/physics3d" },
