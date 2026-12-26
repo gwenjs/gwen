@@ -93,10 +93,13 @@ describe("contact and sensor callbacks follow the actor rule", () => {
       }
     }
   });
-  it("in a system onAnyContact receives every contact, 2D and 3D", async () => {
+  it("in a system onContact throws and onAnyContact receives every contact, 2D and 3D", async () => {
     for (const dim of dims) {
       const h = await open(dim);
       const seen: string[] = [];
+      expect(() => h.engine.run(() => dim.lib.onContact(() => {})), dim.variant).toThrowError(
+        expect.objectContaining({ code: "CORE:OUTSIDE_ACTOR_CONTEXT" }),
+      );
       h.engine.run(() => void dim.lib.onAnyContact((a, b) => void seen.push(key(a, b))));
       const [left, right] = [h.engine.createEntity(), h.engine.createEntity()];
       dim.box(h, left, 0, 0.5);

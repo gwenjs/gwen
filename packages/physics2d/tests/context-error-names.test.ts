@@ -27,16 +27,19 @@ function thrownBy(fn: () => unknown): GwenContextError {
   return error;
 }
 
-describe("onAnyContact context", () => {
+describe("onContact context", () => {
   const engines: GwenEngine[] = [];
 
   afterEach(async () => {
     for (const engine of engines.splice(0)) await engine.stop();
   });
 
-  it("onAnyContact needs no actor and does not throw CORE:OUTSIDE_ACTOR_CONTEXT", async () => {
+  it("onContact without an actor throws and names onAnyContact, which needs none", async () => {
     const engine = await createEngine();
     engines.push(engine);
+    const error = engine.run(() => thrownBy(() => physics2d.onContact(() => {})));
+    expect(error.code).toBe("CORE:OUTSIDE_ACTOR_CONTEXT");
+    expect(error.composable).toContain("onAnyContact");
     const off = engine.run(() => physics2d.onAnyContact(() => {}));
     expect(off).toBeTypeOf("function");
   });
