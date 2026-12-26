@@ -1,29 +1,16 @@
 /**
  * The public contact list is built only for a consumer: a `physics:collision` listener, an
  * `onContact` callback, an adapter's `onContacts`, or a `getCollisionContacts` call. A spy of
- * `physics:collision` sees `[]` when there is none. Real engine, real WASM, real plugins, and one
- * hand-written adapter for `onContacts`, which neither plugin has.
+ * `physics:collision` sees `[]` when there is none. Real engine, real WASM, real plugins. Neither
+ * plugin has `onContacts`: physics-core tests it.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { Types, type EntityId } from "@gwenjs/schema";
 import { defineComponent, useEngine, type GwenEngine } from "#gwen/core";
 import { defineActor, definePrefab } from "#gwen/actor";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
-import {
-  createPhysicsPlugin,
-  onContact,
-  onSensorEnter,
-  type CollisionContact,
-  type PhysicsAdapter,
-} from "@gwenjs/physics-core";
 import * as p2 from "@gwenjs/physics2d";
 import * as p3 from "@gwenjs/physics3d";
-
-declare module "@gwenjs/schema" {
-  interface GwenProvides {
-    "contact-list:scripted": null;
-  }
-}
 
 const opened: RealEngineHandle[] = [];
 afterEach(async () => {
@@ -66,71 +53,34 @@ async function world2d() {
   return { engine, step, lengths: spy(engine) };
 }
 
-/** An engine whose adapter reports one start per frame, and keeps what `onContacts` gets. */
-async function scripted() {
-  const handle = await boot("physics2d");
-  const { engine } = handle;
-  const owners = [engine.createEntity(), engine.createEntity()];
-  const view = new DataView(new ArrayBuffer(16));
-  view.setUint32(0, 0, true);
-  view.setUint32(4, 1, true);
-  view.setUint32(8, 1, true);
-  view.setUint32(12, 0xffffffff, true);
-  let given: ReadonlyArray<CollisionContact> | undefined;
-  const adapter: PhysicsAdapter<"2d", null> = {
-    dim: "2d",
-    api: null,
-    eventLayout: { stride: 16, idWidth: 2 },
-    step() {},
-    eventView: () => ({ view, count: 1 }),
-    resolveEntity: (slot) => owners[slot],
-    resolveSensorId: () => undefined,
-    onEntityDestroy() {},
-    dispose() {},
-    onContacts(contacts) {
-      given = contacts;
-    },
-  };
-  const key = "contact-list:scripted";
-  await engine.use(createPhysicsPlugin(key, key, () => adapter, { defaults: {} })());
-  return {
-    engine,
-    adapter,
-    lengths: spy(engine),
-    given: () => given,
-    step: () => handle.advance(1, 1 / 60),
-  };
-}
-
 it("consumers share a kept list", async () => {
-  const { engine, adapter, lengths, given, step } = await scripted();
-  let hooked: CollisionContact[] = [];
-  const late: CollisionContact[] = [];
+  const { engine, step, lengths } = await world2d();
+  let hooked: ReadonlyArray<p2.CollisionContact> = [];
+  const late: p2.CollisionContact[] = [];
   let off: (() => void) | undefined;
   // `onContact` added inside the hook hears the step of that hook.
   const unhook = engine.hooks.hook("physics:collision", (contacts) => {
     hooked = contacts;
-    off ??= onContact((contact) => void late.push(contact));
+    off ??= engine.run(() => p2.onContact((contact) => void late.push(contact)));
   });
 
   await step();
   const kept = hooked;
   const copy = structuredClone(kept);
-  const shared = [given() === kept, late.length, late[0] === kept[0]];
+  const shared = [late.length, late[0] === kept[0]];
   await step();
 
-  expect(shared).toEqual([true, 1, true]);
+  expect(shared).toEqual([1, true]);
   expect([hooked === kept, kept]).toEqual([false, copy]);
   unhook();
   off?.();
-  delete adapter.onContacts;
   await step();
   expect(lengths).toEqual([1, 1, 0]);
 });
 
 it("no list after the last leaves", async () => {
   const { engine, step, lengths } = await world2d();
-  const off = engine.run(() => onContact(() => {}));
+  const off = engine.run(() => p2.onContact(() => {}));
   await step();
   off();
   await step();
@@ -145,7 +95,7 @@ it("no list after the last leaves", async () => {
 it("only the listening engine builds", async () => {
   const listening = await world2d();
   const quiet = await world2d();
-  const off = listening.engine.run(() => onContact(() => {}));
+  const off = listening.engine.run(() => p2.onContact(() => {}));
   await listening.step();
   await quiet.step();
   const both = [listening.lengths, quiet.lengths].map((lengths) => [...lengths]);
@@ -221,7 +171,7 @@ describe("3D", () => {
     engine.hooks.beforeEach((event) => {
       if (event.name === "physics:collision") inside.push(["hook", count()]);
     });
-    engine.run(() => onSensorEnter(0, () => void inside.push(["sensor", count()]), ball));
+    engine.run(() => p3.onSensorEnter(0, () => void inside.push(["sensor", count()]), ball));
 
     await step(0);
     const list = physics.getCollisionContacts();
