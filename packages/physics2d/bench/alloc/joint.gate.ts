@@ -9,7 +9,6 @@ import { HINGE, openJoints, useBall } from "../../tests/support/joint";
 
 const PASSES = 4000; // Per sample: a velocity motor, a position motor and a `setEnabled` each.
 const REPEATS = 15;
-const WARMUP_LOOPS = 10;
 // One boxed number is 16 B. Node v22.23.2, 12 runs: 0.13 B per handle. Lower from runs only.
 const MAX_BYTES_PER_PASS = 4;
 
@@ -29,7 +28,7 @@ async function bytesPerPass(handle: UseJointHandle): Promise<number> {
   const samples: number[] = [];
   for (let repeat = 0; repeat < REPEATS; repeat++) {
     const report = await measureAllocations(() => NUMBERS.forEach(pass), {
-      warmup: WARMUP_LOOPS,
+      warmup: 10,
       ops: PASSES,
     });
     if (report.gcCount === 0) samples.push(report.bytesPerOp);

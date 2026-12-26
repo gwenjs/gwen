@@ -10,7 +10,6 @@ const composables = path.join(path.dirname(fileURLToPath(import.meta.url)), "../
 const source = path.join(composables, "use-joint.ts");
 const neighbour = path.join(composables, "use-character-controller.ts"); // Shares its modules.
 
-/** The bundle of a game made of `lines`, without the packages it imports. */
 async function bundle(root: string, lines: readonly string[]): Promise<string> {
   const entry = path.join(root, "game.js");
   writeFileSync(entry, lines.join("\n"));

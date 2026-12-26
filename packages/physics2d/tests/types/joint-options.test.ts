@@ -2,8 +2,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { compileSnippets, packageDirOf } from "../support/ts-program";
 
-const packageDir = packageDirOf(import.meta.url, "../..");
-
 const head: [source: string][] = [
   ['import { useJoint } from "../../src/composables/use-joint.js";'],
   ['import type { EntityId } from "@gwenjs/schema";'],
@@ -36,7 +34,7 @@ const snippets = {
 describe("2D joint options, compiled against the physics2d sources", () => {
   let compiled: ReturnType<typeof compileSnippets> | undefined;
   beforeAll(() => {
-    compiled = compileSnippets(packageDir, "__joint-", snippets);
+    compiled = compileSnippets(packageDirOf(import.meta.url, "../.."), "__joint-", snippets);
   }, 60_000);
 
   it("wrong kind or option", () => {

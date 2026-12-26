@@ -1,7 +1,7 @@
 /** The life of a 2D joint: its end, a pool reuse, a hot swap, a gone one. Real WASM. */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { onReset, useActor, useEntityId } from "#gwen/actor";
+import { onEnable, onReset, useActor, useEntityId } from "#gwen/actor";
 import { defineScene, onEnter } from "#gwen/scene";
 import * as testing from "@gwenjs/core/testing";
 import { usePhysics2D } from "@gwenjs/physics2d";
@@ -29,9 +29,7 @@ async function hung(holderBody: "composable" | "service" = "composable") {
     }),
   );
   const weights = await w.pooled(w.define(() => void useBall("dynamic")));
-  const holder = holders.acquire();
-  const weight = weights.acquire({ at: [2, 0] });
-  return { w, holders, weights, holder, weight };
+  return { w, holders, holder: holders.acquire(), weight: weights.acquire({ at: [2, 0] }) };
 }
 
 type Pool = Awaited<ReturnType<Joints["pooled"]>>;
@@ -65,10 +63,9 @@ describe("the life of a 2D joint", () => {
       const name = `${end} ${who} ${body}`;
       expect(w.physics.hasBody(declarer), name).toBe(false);
       expect(await after(w, weight), name).toEqual(["held"]);
-      const [pool, gone] =
-        who === "declarer" ? ([declarers, declarer] as const) : ([holders, holder] as const);
+      const gone = who === "declarer" ? declarer : holder;
       if (end === "destroy") w.engine.destroyEntity(gone);
-      else pool.release(gone);
+      else (who === "declarer" ? declarers : holders).release(gone);
       expect(await after(w, weight), name).toEqual(["fell"]);
       expect([joint?.id, w.alive()], name).toEqual([0, []]);
       if (end === "release" && who !== "declarer") {
@@ -129,11 +126,17 @@ describe("the life of a 2D joint", () => {
       expect(await after(w, weight)).toEqual(["fell"]);
       expect([w.alive(), w.logged]).toEqual([[], []]);
     }
-    // The other body destroyed, released or disabled: no joint and no error.
-    for (const end of ["destroy", "release", "disable"] as const) {
+    // The other body gone: no joint, no error. Its own reuse may acquire the weight midway: held.
+    for (const end of ["destroy", "release", "disable", "onReset", "early onEnable"] as const) {
       const w = await openJoints();
       let other: ReturnType<typeof useBall> | undefined;
-      const holders = await w.pooled(w.define(() => void (other = useBall("still"))));
+      const midway: { run?: () => void } = {};
+      const holders = await w.pooled(
+        w.define(() => {
+          (end === "onReset" ? onReset : onEnable)(() => midway.run?.()); // Before the body.
+          other = useBall("still");
+        }),
+      );
       const holder = holders.acquire();
       const pool = await w.pooled(
         w.define(() => {
@@ -145,12 +148,14 @@ describe("the life of a 2D joint", () => {
       pool.release(weight);
       await w.advance(1);
       if (end === "destroy") w.engine.destroyEntity(holder);
-      else if (end === "release") holders.release(holder);
-      else other?.body.disable();
+      else if (end === "disable") other?.body.disable();
+      else holders.release(holder);
       await w.advance(1);
-      pool.acquire({ at: [2, 0] });
-      expect(await after(w, weight), end).toEqual(["fell"]);
-      expect([w.alive(), w.logged], end).toEqual([[], []]);
+      const back = end === "onReset" || end === "early onEnable";
+      midway.run = () => void pool.acquire({ at: [2, 0] });
+      (back ? () => holders.acquire() : midway.run)();
+      expect(await after(w, weight), end).toEqual([back ? "held" : "fell"]);
+      expect([w.alive().length, w.logged], end).toEqual([back ? 1 : 0, []]);
     }
   });
 
