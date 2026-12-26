@@ -328,6 +328,35 @@ describe.each([dim2d, dim3d])("onContact, $variant", (dim) => {
     }
   });
 
+  it.runIf(__GWEN_DEV__)("an expired contact names the composable that gave it", async () => {
+    const world = await open(dim);
+    const own: Contact[] = [];
+    const any: Contact[] = [];
+    world.engine.run(() => dim.any((_a, _b, contact) => void any.push(contact)));
+    await world.actor(() => {
+      dim.fixed();
+      dim.box();
+      dim.contact((_other, contact) => void own.push(contact));
+    });
+    world.add("dynamic", 0, 0.95);
+    await world.step();
+    expect([own.length, any.length]).toEqual([1, 1]);
+    const fields = ["self", "otherCollider", "normalX", "normalY"] as const;
+    for (const [composable, kept] of [
+      ["onContact", own],
+      ["onAnyContact", any],
+    ] as const) {
+      for (const contact of kept) {
+        for (const field of fields) {
+          expect(
+            thrown(() => contact[field]),
+            field,
+          ).toMatchObject({ code: "PHYSICS:CONTACT_EXPIRED", composable });
+        }
+      }
+    }
+  });
+
   it("onContact follows actor and engine lives", async () => {
     const world = await open(dim);
     const log: EntityId[] = [];
