@@ -211,14 +211,14 @@ describe("physics2d errors table", () => {
     const root = copyRoot();
     const { head, codes } = readTable(root);
     expect(run(root, "--check").status).toBe(0);
-    entryOf(codes, "INVALID_LAYERS").engine = true;
+    entryOf(codes, "STALE_ENTITY").engine = true;
     writeTable(root, head);
 
     const checked = run(root, "--check");
 
     expect(checked.status).toBe(1);
     expect(checked.rules).toEqual(["engine"]);
-    expect(checked.subjects).toEqual(["PHYSICS2D:INVALID_LAYERS"]);
+    expect(checked.subjects).toEqual(["PHYSICS2D:STALE_ENTITY"]);
   });
 
   it("dev warnings have no constant and STALE_BODY_HANDLE has a fix and no known difference", () => {

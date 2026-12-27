@@ -53,6 +53,17 @@ describe("LayerRegistry", () => {
     const error = thrown(() => registry.select("missing", "membership", 0));
     expect(error.code).toBe(api.LAYER_ERROR_CODES.LAYER_UNKNOWN);
     expect(error.message).toBe('Unknown layer "missing" in membership. Declared layers: [ground].');
+    // With no `onError`, a `GwenError`. An inherited key is not a layer either.
+    let caught: unknown;
+    try {
+      new api.LayerRegistry().select("toString", "groups", 0);
+    } catch (bare) {
+      caught = bare;
+    }
+    expect(caught).toMatchObject({
+      code: "PHYSICS:INVALID_COLLISION_GROUPS",
+      message: expect.stringContaining('Unknown layer "toString" in groups.'),
+    });
   });
 
   it("bit index out of range throws", () => {

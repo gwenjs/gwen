@@ -27,7 +27,8 @@ import { Physics3DPlugin } from "../src/plugin/index.js";
 import { createPluginContext } from "../src/plugin/plugin-context.js";
 import { fakeEngine } from "../tests/support/fake-engine.js";
 import { createPathfindingMethods } from "../src/plugin/pathfinding-service.js";
-import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config.js";
+import { LayerRegistry } from "@gwenjs/physics-core";
+import { normalizePhysics3DConfig } from "../src/config.js";
 import { ciThreshold, measureMedianMs, reportTiming } from "./perf";
 
 const BENCH_SLOW = Boolean(process.env["BENCH_SLOW"]);
@@ -139,7 +140,7 @@ describe.skipIf(!BENCH_SLOW)("physics3d timing gates", () => {
   it("finds a path across a 30x1x30 open grid in < 50ms (median)", () => {
     const ctx = createPluginContext(
       normalizePhysics3DConfig(),
-      buildLayerRegistry([]),
+      new LayerRegistry(),
       fakeEngine({}),
     );
     const pathfinding = createPathfindingMethods(ctx);

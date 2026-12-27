@@ -8,7 +8,8 @@
 import type { GwenEngine } from "#gwen/core";
 import { describe, expect, it } from "vitest";
 
-import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";
+import { LayerRegistry } from "@gwenjs/physics-core";
+import { normalizePhysics3DConfig } from "../src/config";
 import { createPluginContext } from "../src/plugin/plugin-context";
 import { createSpatialQueryMethods } from "../src/plugin/spatial-queries";
 import { fakeEngine } from "./support/fake-engine";
@@ -22,7 +23,7 @@ const SCRATCH_BYTES = 64;
 function overlapFixture(engine: GwenEngine | null) {
   const bridge = partialBridge({});
   const cfg = normalizePhysics3DConfig({});
-  const ctx = createPluginContext(cfg, buildLayerRegistry({}), fakeEngine({}));
+  const ctx = createPluginContext(cfg, new LayerRegistry(), fakeEngine({}));
   const frees: Array<[number, number]> = [];
   const runtime = wasmBridgeService(bridge, {
     memory: null,

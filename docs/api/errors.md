@@ -457,7 +457,7 @@ Cause. `colorFromHex` received a string that is not `#RGB`, `#RGBA`, `#RRGGBB`, 
 <!-- errors-table:start PHYSICS | node scripts/errors-table.mjs --write -->
 ### PHYSICS:INVALID_COLLISION_GROUPS {#physics-invalid-collision-groups}
 
-Cause. `defineCollisions` got a table with more than 32 groups, or a listed name that is not a key of the table. The message gives the count, or the name and the known groups. Fix. Keep 32 groups at most, and list only names that are keys of the table.
+Cause. `defineCollisions` got a table with more than 32 groups, or a listed name that is not a key of the table: the message gives the count, or the name and the known groups. Or the `groups` of a query got a name, from plain JS: the message gives that name. Fix. Keep 32 groups at most, and list only names that are keys of the table. Give a query the groups themselves.
 
 ### PHYSICS:LAYER_OPTION_REMOVED {#physics-layer-option-removed}
 
@@ -482,14 +482,6 @@ Cause. The entity is not alive, or its id was recycled by a newer entity. The gu
 ### PHYSICS2D:STALE_BODY_HANDLE {#physics2d-stale-body-handle}
 
 Cause. The code stays in `Physics2DErrorCodes` (`packages/physics2d/src/errors.generated.ts#STALE_BODY_HANDLE`) and `Physics2DStaleBodyHandleError` stays exported (`packages/physics2d/src/errors.ts#Physics2DStaleBodyHandleError`). The plugin does not throw that class. A collider call on an entity with no rigid body throws `PHYSICS2D:BODY_NOT_FOUND` (`packages/physics2d/src/plugin/collider-management.ts#colliderHandle`). A call on an entity that is not alive throws `PHYSICS2D:STALE_ENTITY` (`packages/physics2d/src/plugin/entity-owner.ts#guard`). WASM `physics_add_box_collider` and `physics_add_ball_collider` still return `PHYSICS2D:STALE_BODY_HANDLE` when the numeric body handle is not registered (`crates/gwen-core/src/physics2d/world.rs#add_box_collider`, `crates/gwen-core/src/physics2d/world.rs#add_ball_collider`). `callPhysicsExport` forwards every `PHYSICS2D:` code (`packages/physics2d/src/plugin/wasm-surface.ts#PHYSICS2D_SURFACE`, `packages/physics2d/src/plugin/wasm-errors.ts#callPhysicsExport`), so that code can still reach the caller. Fix. Add the rigid body before its collider, and pass a body handle that is still registered.
-
-### PHYSICS2D:INVALID_LAYERS {#physics2d-invalid-layers}
-
-Cause. The code remains in `Physics2DErrorCodes` (`packages/physics2d/src/errors.generated.ts#INVALID_LAYERS`). The plugin takes no `layers`, so no layer bit or count reaches it. `checkPhysics2DConfig` (`packages/physics2d/src/config.ts#checkPhysics2DConfig`) refuses the option as an issue of `CORE:PLUGIN_OPTIONS_INVALID` at path `layers`, before `setup`. Fix. Remove `layers`, and declare the groups with `defineCollisions`.
-
-### PHYSICS2D:UNKNOWN_LAYER {#physics2d-unknown-layer}
-
-Cause. The layer name is not declared. Fix. Use a group of `defineCollisions`.
 
 ### PHYSICS2D:INVALID_COLLIDER {#physics2d-invalid-collider}
 
@@ -591,7 +583,7 @@ Cause. Dev only, level warn, once per body (`packages/physics2d/src/plugin/index
 
 ### PHYSICS2D:COLLISION_EVENTS_DROPPED {#physics2d-collision-events-dropped}
 
-Cause. Dev only, level warn, once per engine (`packages/physics2d/src/plugin/collision-events.ts#warnDroppedEvents`). One step raised more collision events than the world stores, 1024 (`crates/gwen-core/src/physics2d/events.rs#MAX_COLLISION_EVENTS`). An event is a pair that starts or stops touching. The events past the limit are lost: no callback and no hook receives them. `droppedNonCritical` of `getCollisionEventsBatch()` counts them, in dev and in prod. A production build logs nothing. Fix. Keep one step under 1024 events: spread spawns, moves and removals over several steps, or use layers and masks so that fewer bodies can touch. `suspectWarnings: false` does not turn this warning off.
+Cause. Dev only, level warn, once per engine (`packages/physics2d/src/plugin/collision-events.ts#warnDroppedEvents`). One step raised more collision events than the world stores, 1024 (`crates/gwen-core/src/physics2d/events.rs#MAX_COLLISION_EVENTS`). An event is a pair that starts or stops touching. The events past the limit are lost: no callback and no hook receives them. `droppedNonCritical` of `getCollisionEventsBatch()` counts them, in dev and in prod. A production build logs nothing. Fix. Keep one step under 1024 events: spread spawns, moves and removals over several steps, or use collision groups so that fewer bodies can touch. `suspectWarnings: false` does not turn this warning off.
 <!-- errors-table:end PHYSICS2D -->
 
 ## @gwenjs/physics3d
@@ -616,14 +608,6 @@ Cause. The warning is logged without this code: a local convex hull falls back t
 ### PHYSICS3D:STALE_ENTITY {#physics3d-stale-entity}
 
 Cause. The entity is not alive, or its id was recycled by a newer entity. The guard throws `PhysicsStaleEntityError` from `@gwenjs/physics-core`. Fix. Create it again before the call.
-
-### PHYSICS3D:INVALID_LAYERS {#physics3d-invalid-layers}
-
-Cause. `buildLayerRegistry` (`packages/physics3d/src/config.ts`) received more than 32 layers, or a bit that is not an integer in `0..31`. The shared registry reports `LAYER_LIMIT` or `LAYER_BIT_RANGE` (`packages/physics-core/src/layer-registry.ts:34-46`). The plugin maps both to this code (`packages/physics3d/src/config.ts#layerError`, `packages/physics3d/src/errors/codes.ts:13`). Fix. Use an integer bit from 0 to 31, and at most 32 layers.
-
-### PHYSICS3D:UNKNOWN_LAYER {#physics3d-unknown-layer}
-
-Cause. The layer name is not in the registry. Fix. Use a group of `defineCollisions`.
 
 ### PHYSICS3D:UNKNOWN_MATERIAL {#physics3d-unknown-material}
 
@@ -747,7 +731,7 @@ Cause. `physics3d:bvh-prebake` throws this when a relative `.glb` given to `useM
 
 ### PHYSICS3D:COLLISION_EVENTS_DROPPED {#physics3d-collision-events-dropped}
 
-Cause. Dev only, level warn, once per engine (`packages/physics3d/src/plugin/collision-events.ts#warnDroppedEvents`). One step raised more collision events than the world stores, 1024 (`crates/gwen-core/src/physics3d/events.rs#MAX_COLLISION_EVENTS_3D`). An event is a pair that starts or stops touching. The events past the limit are lost: no hook, contact callback or sensor callback receives them. The polled sensor state, `getSensorState`, misses a lost event too: Rust fills it from the stored events (`crates/gwen-core/src/physics3d/world/step.rs#update_sensor_states_from_events`). A production build logs nothing. Fix. Keep one step under 1024 events: spread spawns, moves and removals over several steps, or use layers and masks so that fewer bodies can touch.
+Cause. Dev only, level warn, once per engine (`packages/physics3d/src/plugin/collision-events.ts#warnDroppedEvents`). One step raised more collision events than the world stores, 1024 (`crates/gwen-core/src/physics3d/events.rs#MAX_COLLISION_EVENTS_3D`). An event is a pair that starts or stops touching. The events past the limit are lost: no hook, contact callback or sensor callback receives them. The polled sensor state, `getSensorState`, misses a lost event too: Rust fills it from the stored events (`crates/gwen-core/src/physics3d/world/step.rs#update_sensor_states_from_events`). A production build logs nothing. Fix. Keep one step under 1024 events: spread spawns, moves and removals over several steps, or use collision groups so that fewer bodies can touch.
 <!-- errors-table:end PHYSICS3D -->
 
 ## @gwenjs/renderer-core

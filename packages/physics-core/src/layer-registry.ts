@@ -20,7 +20,7 @@ export const LAYER_ALL = 0xffffffff;
 
 /**
  * Codes passed to `LayerRegistry`'s `onError`.
- * They carry no dimension prefix. The dimension package maps them onto its own codes.
+ * They carry no dimension prefix.
  */
 export const LAYER_ERROR_CODES = {
   LAYER_LIMIT: "LAYER_LIMIT",
@@ -39,9 +39,17 @@ function checkTable(first: PhysicsGroup, group: PhysicsGroup): void {
   );
 }
 
+/** The `onError` of a registry that is given none. */
+function refuseName(_code: string, what: string): never {
+  throw new GwenError(PhysicsErrorCodes.INVALID_COLLISION_GROUPS, what, {
+    composable: "defineCollisions",
+    hint: __GWEN_DEV__ ? "Use a group of `defineCollisions`." : undefined,
+  });
+}
+
 /**
  * Resolves layer names to a u32 mask.
- * Constructed once per plugin. `onError` throws the caller's error.
+ * Constructed once per plugin. `onError` throws the caller's error: with none, `PHYSICS:INVALID_COLLISION_GROUPS`.
  */
 export class LayerRegistry {
   private readonly bits: Record<string, number>;
@@ -51,7 +59,11 @@ export class LayerRegistry {
   declare private first?: PhysicsGroup;
   declare private warned?: boolean;
 
-  constructor(layers: Record<string, number>, onError: (code: string, what: string) => never) {
+  constructor(
+    // No prototype: a name like `toString` is not a layer.
+    layers: Record<string, number> = Object.create(null),
+    onError: (code: string, what: string) => never = refuseName,
+  ) {
     this.onError = onError;
     const names = Object.keys(layers);
     if (names.length > MAX_LAYERS) {

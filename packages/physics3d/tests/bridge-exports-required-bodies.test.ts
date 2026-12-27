@@ -12,7 +12,8 @@ import { createEntityId } from "#gwen/core";
 import type { EntityId } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
-import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";
+import { LayerRegistry } from "@gwenjs/physics-core";
+import { normalizePhysics3DConfig } from "../src/config";
 import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { createBody, removeBody } from "../src/plugin/body-management";
 import { createCharacterControllerMethods } from "../src/plugin/character-controller";
@@ -34,7 +35,7 @@ afterEach(() => {
 function makeContext(exports: Partial<Physics3DWasmBridge>): PluginContext {
   const bridge = partialBridge(exports);
   const cfg = normalizePhysics3DConfig({});
-  const ctx = createPluginContext(cfg, buildLayerRegistry({}), fakeEngine({}));
+  const ctx = createPluginContext(cfg, new LayerRegistry(), fakeEngine({}));
   const memory = new WebAssembly.Memory({ initial: 1 });
   const runtime = wasmBridgeService(bridge, { memory });
   ctx.backendMode = "wasm";
