@@ -37,12 +37,6 @@ export const QUALITY_PRESET_CODE = {
 } as const;
 
 /**
- * Layer membership or mask.
- * A name is a bit index. A number is a raw mask. An array is combined with OR.
- */
-export type LayerSelector = string | number | readonly (string | number)[];
-
-/**
  * What the `groups` option of a query takes: a group of `defineCollisions`, or a list of them.
  * A group is its own bit: `[Groups.enemy]` sees the colliders whose `group` is `enemy`, whatever
  * they touch.

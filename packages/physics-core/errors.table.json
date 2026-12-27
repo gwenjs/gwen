@@ -8,11 +8,11 @@
       "kind": "error",
       "engine": false,
       "en": {
-        "cause": "`defineCollisions` got a table with more than 32 groups, or a listed name that is not a key of the table: the message gives the count, or the name and the known groups. Or the `groups` of a query got a name, from plain JS: the message gives that name.",
+        "cause": "`defineCollisions` got a table with more than 32 groups, or a listed name that is not a key of the table: the message gives the count, or the name and the known groups. Or the `groups` of a query got something that is not a group, from plain JS, an unset item of a list included: the message gives it.",
         "fix": "Keep 32 groups at most, and list only names that are keys of the table. Give a query the groups themselves."
       },
       "fr": {
-        "cause": "`defineCollisions` a reçu une table de plus de 32 groupes, ou un nom listé qui n'est pas une clé de la table : le message donne le nombre, ou le nom et les groupes connus. Ou le `groups` d'une requête a reçu un nom, depuis du JS simple : le message donne ce nom.",
+        "cause": "`defineCollisions` a reçu une table de plus de 32 groupes, ou un nom listé qui n'est pas une clé de la table : le message donne le nombre, ou le nom et les groupes connus. Ou le `groups` d'une requête a reçu autre chose qu'un groupe, depuis du JS simple, un élément non défini d'une liste compris : le message le donne.",
         "fix": "Gardez au plus 32 groupes, et ne listez que des noms qui sont des clés de la table. Donnez à une requête les groupes eux-mêmes."
       }
     },

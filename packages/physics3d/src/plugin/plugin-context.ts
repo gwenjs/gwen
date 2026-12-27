@@ -8,7 +8,7 @@
 
 import type { EntityId, GwenPluginEngine, MemoryView } from "@gwenjs/schema";
 import type { Vec3 } from "@gwenjs/math";
-import type { createPhysicsPlugin, LayerRegistry, OwnerLookup } from "@gwenjs/physics-core";
+import type { CollisionBits, createPhysicsPlugin, OwnerLookup } from "@gwenjs/physics-core";
 import type { IGwenLogger as GwenLogger } from "@gwenjs/schema";
 import type { Physics3DBodyHandle, Physics3DBodyState } from "../types/bodies";
 import type { Physics3DColliderOptions } from "../types/colliders";
@@ -61,7 +61,7 @@ export interface PluginContext {
   group: AdapterContext["group"];
   // ── Configuration ──────────────────────────────────────────────────────────
   cfg: NormalisedConfig;
-  layerRegistry: LayerRegistry;
+  layerRegistry: CollisionBits;
 
   // ── Plugin lifecycle flags ─────────────────────────────────────────────────
   ready: boolean;
@@ -204,7 +204,7 @@ export const bodySeams = new WeakMap<object, PluginContext>();
  */
 export function createPluginContext(
   cfg: NormalisedConfig,
-  layerRegistry: LayerRegistry,
+  layerRegistry: CollisionBits,
   engine: GwenPluginEngine,
   group: AdapterContext["group"] = () => {},
 ): PluginContext {

@@ -1126,50 +1126,6 @@ describe("Physics2DPlugin — onUpdate policy", () => {
   });
 });
 
-// ─── LayerRegistry / layers & masks (Sprint 3) ───────────────────────────────
-
-describe("LayerRegistry — layer resolution", () => {
-  // We test LayerRegistry indirectly via the plugin's addBoxCollider /
-  // addBallCollider bridge calls, which now forward membership + filter.
-
-  let mockWasmPlugin: ReturnType<typeof makeMockWasmPlugin>;
-  let mockBridge: ReturnType<typeof makeMockBridge>;
-  let _mockBus: ReturnType<typeof makeMockBus>;
-
-  beforeEach(() => {
-    mockWasmPlugin = makeMockWasmPlugin();
-    mockBridge = makeMockBridge(mockWasmPlugin);
-    _mockBus = makeMockBus();
-  });
-
-  afterEach(() => vi.clearAllMocks());
-
-  it("no layers config → membership and filter default to 0xFFFFFFFF", async () => {
-    const freshEngine = makeMockEngine(mockWasmPlugin);
-    await initPlugin(Physics2DPlugin(), mockBridge, freshEngine);
-    const freshPhysics = freshEngine._provided["physics2d"] as {
-      addBoxCollider: (...a: unknown[]) => void;
-    };
-    ownColliderHandle(freshEngine, mockWasmPlugin, 0);
-    freshPhysics.addBoxCollider(slotId(1), 1.0, 1.0);
-    expect(mockWasmPlugin.physics_add_box_collider).toHaveBeenCalledWith(
-      0,
-      1.0,
-      1.0,
-      0,
-      0.5,
-      0,
-      1.0,
-      0xffffffff,
-      0xffffffff,
-      undefined,
-      undefined,
-      undefined,
-      0,
-    );
-  });
-});
-
 // ─── Physics2DPlugin — tilemap chunk runtime ─────────────────────────────────
 
 describe("Physics2DPlugin — tilemap chunk runtime", () => {

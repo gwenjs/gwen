@@ -29,7 +29,7 @@ export function useShapeCast(options: ShapeCastOpts): UseShapeCastHandle {
   const engine = useEngine("useShapeCast");
   const physics = usePhysics2D();
   const seam = seamOf(physics);
-  const groups = seam.maskOf(options.groups, "groups");
+  const groups = seam.maskOf(options.groups);
   const reach = { maxDist: options.maxDist };
   return queryHandle(engine, physics, (answer, resets) => {
     const before = resets();

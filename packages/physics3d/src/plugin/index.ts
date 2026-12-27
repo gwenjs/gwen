@@ -1,5 +1,5 @@
 import {
-  LayerRegistry,
+  CollisionBits,
   createPhysicsPlugin,
   emitDisabledBodies,
   type PhysicsAdapter,
@@ -101,7 +101,7 @@ function makeAdapter(
   const sensors = adapterCtx.sensors;
   const contexts = createEngineLocal(() => {
     const cfg = normalizePhysics3DConfig(config);
-    const layerRegistry = new LayerRegistry();
+    const layerRegistry = new CollisionBits();
     return createPluginContext(cfg, layerRegistry, real, adapterCtx.group);
   });
   /**

@@ -28,10 +28,6 @@ const pose: KinematicBodyOptions<'2d'> = {
 
 `StaticBodyOptions<D>` and `DynamicBodyOptions<D>` are declared here, with `D` either `'2d'` or `'3d'`. The 3D collider options (`BoxColliderOptions<'3d'>`, `SphereColliderOptions<'3d'>`, `CapsuleColliderOptions<'3d'>`) also carry `friction` and `restitution`. The 2D `BoxColliderOptions<'2d'>`, `SphereColliderOptions<'2d'>` and `CapsuleColliderOptions<'2d'>` carry `sensor`, `friction`, `restitution` and `oneWay`, and have no `isSensor` and no `material`. `@gwenjs/physics2d` re-exports the two body types and does not declare them: write `StaticBodyOptions<'2d'>` and `DynamicBodyOptions<'2d'>`.
 
-The values of `LayerRegistry` are bit indices. `LayerRegistry.select` turns a name into `1 << bit`, keeps a number, and OR-s an array. The registry accepts at most 32 layers. A bit must be an integer from 0 to 31. An unknown name is an error.
-
-The codes passed to `onError` are `LAYER_ERROR_CODES`. They have no dimension prefix. The dimension package maps them onto its own codes.
-
 ## Collision groups
 
 `defineCollisions` takes a table: each key is a group, its list names the groups it touches. The example at the top of the page builds one.

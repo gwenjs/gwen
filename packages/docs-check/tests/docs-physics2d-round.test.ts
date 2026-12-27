@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const OPTIONS = ["sensor", "friction", "restitution", "oneWay", "offsetX"];
 /** The API pages also name the options the guide no longer shows. */
-const API_OPTIONS = [...OPTIONS, "layer", "mask"];
+const API_OPTIONS = [...OPTIONS, "group"];
 
 /** The text from the line `head` starts to the next heading of the same or a higher level. */
 function section(file: string, head: string): string {

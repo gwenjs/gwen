@@ -153,7 +153,7 @@ export function cast(
  * hit too: leave them out with `groups`.
  *
  * @param physics - The service of `usePhysics2D()`.
- * @param options - Origin, direction, distance, layers, ignored entity and `solid`.
+ * @param options - Origin, direction, distance, groups, ignored entity and `solid`.
  * @param out - Filled and returned when given: the call then allocates nothing.
  * @returns The answer. On a miss `hit` is `false` and every other field is reset.
  * @throws {GwenError} `PHYSICS2D:INVALID_QUERY` for a bad origin, direction or `maxDist`.
@@ -176,7 +176,7 @@ export function castRay(
     options.origin,
     options.direction,
     options,
-    seam.maskOf(options.groups, "groups"),
+    seam.maskOf(options.groups),
     options.ignore,
     options.solid ?? true,
     out,

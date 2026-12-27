@@ -457,7 +457,7 @@ Cause. `colorFromHex` a reçu une chaîne qui n'est pas `#RGB`, `#RGBA`, `#RRGGB
 <!-- errors-table:start PHYSICS | node scripts/errors-table.mjs --write -->
 ### PHYSICS:INVALID_COLLISION_GROUPS {#physics-invalid-collision-groups}
 
-Cause. `defineCollisions` a reçu une table de plus de 32 groupes, ou un nom listé qui n'est pas une clé de la table : le message donne le nombre, ou le nom et les groupes connus. Ou le `groups` d'une requête a reçu un nom, depuis du JS simple : le message donne ce nom. Fix. Gardez au plus 32 groupes, et ne listez que des noms qui sont des clés de la table. Donnez à une requête les groupes eux-mêmes.
+Cause. `defineCollisions` a reçu une table de plus de 32 groupes, ou un nom listé qui n'est pas une clé de la table : le message donne le nombre, ou le nom et les groupes connus. Ou le `groups` d'une requête a reçu autre chose qu'un groupe, depuis du JS simple, un élément non défini d'une liste compris : le message le donne. Fix. Gardez au plus 32 groupes, et ne listez que des noms qui sont des clés de la table. Donnez à une requête les groupes eux-mêmes.
 
 ### PHYSICS:LAYER_OPTION_REMOVED {#physics-layer-option-removed}
 

@@ -12,12 +12,7 @@ import type {
   VitePlugin,
 } from "@gwenjs/schema";
 
-/**
- * Layer names a dimension config needs at build time, re-exported from engine-free files so a
- * build tool reads them without the engine.
- */
-export { LAYER_ALL, LAYER_ERROR_CODES, LayerRegistry, MAX_LAYERS } from "../layer-registry.js";
-export type { GroupSelector, LayerSelector } from "../types.js";
+export type { GroupSelector } from "../types.js";
 
 /**
  * Input of {@link definePhysicsModule}.

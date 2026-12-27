@@ -41,7 +41,7 @@ export function useOverlap(options: OverlapOpts): UseOverlapHandle {
   const engine = useEngine("useOverlap");
   const physics = usePhysics2D();
   const seam = seamOf(physics);
-  const groups = seam.maskOf(options.groups, "groups");
+  const groups = seam.maskOf(options.groups);
   const limit = options.maxResults ?? MAX_LISTED;
   const entities: EntityId[] = [];
   // Not `length = 0`: it gives the storage of the array back, and the next list allocates one.

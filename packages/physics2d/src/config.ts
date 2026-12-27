@@ -1,9 +1,5 @@
 import type { Physics2DConfig, QualityPreset } from "./types/index";
 import { GwenConfigError, formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
-import { LAYER_ALL, MAX_LAYERS } from "@gwenjs/physics-core/module";
-
-export { LAYER_ALL, MAX_LAYERS };
-
 /** World units per metre when a world sets no `pixelsPerMeter`. */
 export const DEFAULT_PIXELS_PER_METER = 50;
 
