@@ -538,7 +538,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 })
 ```
 
-A composable that must act after the whole factory registers `onFactoryEnd(fn)`. `fn` runs when the factory has returned, before every `onStart`, in registration order. It runs outside the actor context: read the id and the services in the composable. A throw aborts the spawn, as an `onStart` throw does. A pool reuse runs no factory, so `fn` does not run again. A dev hot swap runs it again. It is not auto-imported: import it by hand.
+A composable that must act after the whole factory registers `onFactoryEnd(fn)`. `fn` runs when the factory has returned, before every `onStart`, in registration order. It runs outside the actor context: read the id and the services in the composable. A throw aborts the spawn, as an `onStart` throw does. A pool reuse runs no factory, so `fn` does not run again. A dev hot swap runs it again. It is not auto-imported: import it by hand. `onFactoryEnd` answers `true`. In the `enter` and `exit` of a `useStates()` state no factory runs: it registers nothing and answers `false`, so do the work at once there.
 
 ```ts
 import { onFactoryEnd, useEntityId } from '#gwen/actor'

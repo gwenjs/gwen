@@ -55,7 +55,7 @@ const fits = (words: Float32Array, at: number, min: number): boolean =>
  *
  * In a `defineActor()` factory, it is made when the factory ends, gives the actor no body, goes
  * when that actor ends or is released, and a pool reuse makes it again unless a body is gone.
- * Elsewhere it is made at once, and nothing makes it again.
+ * Elsewhere, the `enter` and `exit` of a state too, it is made at once, and nothing makes it again.
  *
  * @throws {GwenError} `PHYSICS2D:STALE_ENTITY` (dead entity), `BODY_NOT_FOUND` (no body) or
  * `INVALID_QUERY` (refused number, the same body twice). In a factory, the spawn throws.
@@ -71,8 +71,11 @@ export function useJoint(options: UseJointOpts): UseJointHandle {
   const seam = seamOf(physics);
   const { st, surface } = seam;
   const engine = useEngine("useJoint");
-  /** The actor whose factory is running: it declares the joint, and may be neither body. */
+  /** The actor that runs, in its factory or in a state: it may be neither body. */
   const owner = tryUseEntityId();
+  let finish = (): void => {};
+  /** A factory is running: it declares the joint. */
+  const declared = owner !== undefined && onFactoryEnd(() => finish());
   const { bodyA, bodyB } = options;
   const kind = KINDS[options.type];
   const words = wordsOf(options);
@@ -145,7 +148,7 @@ export function useJoint(options: UseJointOpts): UseJointHandle {
     if (over || st.currentEngine === null) return;
     // A kept number is checked here: no joint may be there to refuse it.
     const taken = fits(next, 0, -MAX_EXTENT) && fits(next, 1, 0) && fits(next, 2, 0);
-    if (owner !== undefined && !taken) {
+    if (declared && !taken) {
       throw new GwenError(Physics2DErrorCodes.INVALID_QUERY, "useJoint: a refused motor number.");
     }
     numbers.set(next);
@@ -181,7 +184,7 @@ export function useJoint(options: UseJointOpts): UseJointHandle {
     dispose,
   };
 
-  if (owner === undefined) {
+  if (owner === undefined || !declared) {
     make();
     return handle;
   }
@@ -208,7 +211,7 @@ export function useJoint(options: UseJointOpts): UseJointHandle {
     stopEnable();
     stopWake?.();
   });
-  onFactoryEnd(() => {
+  finish = () => {
     if (over) return;
     if (!dormant(owner)) return make();
     // A hot swap of a dormant actor. A record still here wakes after this hook: it builds now.
@@ -218,6 +221,6 @@ export function useJoint(options: UseJointOpts): UseJointHandle {
       record?.build();
       remake();
     });
-  });
+  };
   return handle;
 }

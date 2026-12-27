@@ -5,6 +5,7 @@ import { onFactoryEnd, tryUseEntityId } from "#gwen/actor";
 import type { Vec3 } from "@gwenjs/math";
 import { usePhysics3D } from "../composables";
 import { noteJoint } from "../plugin/actor-body";
+import { axisOf } from "../plugin/joint-management";
 import { makeDummyJoint } from "../plugin/plugin-helpers";
 import type { Physics3DAPI } from "../types/api";
 import type {
@@ -105,10 +106,12 @@ function copyOf(o: UseJointOpts): UseJointOpts {
     case "revolute":
     case "prismatic": {
       const { type, axis, limits } = o;
+      // Not `read`: `{}` is the y axis, written zeros are not.
+      const [x, y, z] = axisOf(axis);
       return {
         type,
         ...ends,
-        ...(axis && { axis: read(axis) }),
+        axis: { x, y, z },
         ...(limits && { limits: [limits[0], limits[1]] satisfies [number, number] }),
       };
     }
@@ -139,11 +142,13 @@ function makeJoint(physics: Physics3DAPI, opts: UseJointOpts): JointHandle3D {
  * bodies can be declared below the call. The options are read at the call. The
  * motor and `setEnabled` calls of the factory apply to the joint, and `dispose()`
  * there makes none. A refused joint makes the spawn throw. Elsewhere (a system,
- * `engine.run()`, `onStart`, `onUpdate`) it is made at once.
+ * `engine.run()`, `onStart`, `onUpdate`, the `enter` and `exit` of a state) it is
+ * made at once.
  *
- * When `axis` is given, a missing field of `axis` is 0. The joint persists until
- * `handle.dispose()`, and is lost after `disable()` then `enable()` of one of its
- * bodies: make it again. Until a joint is made, `handle.id` is `0xffffffff`.
+ * When `axis` is given, a missing field of `axis` is 0. No `axis` and `{}` are the
+ * y axis. An axis of zeros is sent as it is: x for a slider, y for a hinge. The
+ * joint persists until `handle.dispose()`, and is lost after `disable()` then
+ * `enable()` of one of its bodies: make it again.
  *
  * Must be called inside an active engine context (a factory, `defineSystem()`,
  * `engine.run()`, or a plugin lifecycle hook).
@@ -175,12 +180,10 @@ function makeJoint(physics: Physics3DAPI, opts: UseJointOpts): JointHandle3D {
  */
 export function useJoint(opts: UseJointOpts): UseJointHandle {
   const physics = usePhysics3D();
-  /** The actor whose factory is running. */
   const owner = tryUseEntityId();
   const none = makeDummyJoint();
   let jointId = none;
-  // What a factory tells the handle before its end.
-  let waiting = owner !== undefined;
+  let waiting = false;
   let motor: Motor | undefined;
   let off = false;
   let disposed = false;
@@ -207,22 +210,23 @@ export function useJoint(opts: UseJointOpts): UseJointHandle {
     },
   };
 
-  if (owner === undefined) {
-    jointId = makeJoint(physics, opts);
-    return handle;
+  if (owner !== undefined) {
+    const kept = copyOf(opts);
+    waiting = onFactoryEnd(() => {
+      waiting = false;
+      if (disposed) return;
+      jointId = makeJoint(physics, kept);
+      // No body, or local mode: the service warned, and there is nothing to tell.
+      if (jointId === none) return;
+      if (motor?.length === 2) handle.setMotorVelocity(...motor);
+      else if (motor) handle.setMotorPosition(...motor);
+      if (off) handle.setEnabled(false);
+    });
+    if (waiting) {
+      noteJoint(owner);
+      return handle;
+    }
   }
-
-  const kept = copyOf(opts);
-  noteJoint(owner);
-  onFactoryEnd(() => {
-    waiting = false;
-    if (disposed) return;
-    jointId = makeJoint(physics, kept);
-    // No body, or local mode: the service warned, and there is nothing to tell.
-    if (jointId === none) return;
-    if (motor?.length === 2) handle.setMotorVelocity(...motor);
-    else if (motor) handle.setMotorPosition(...motor);
-    if (off) handle.setEnabled(false);
-  });
+  jointId = makeJoint(physics, opts);
   return handle;
 }

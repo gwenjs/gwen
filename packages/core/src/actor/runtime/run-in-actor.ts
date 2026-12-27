@@ -8,6 +8,9 @@ import type { ActorInstance } from "./types";
 // The layers under this one read the actor slot here: `useComponent(def)`, timers, sequences.
 _currentActor.slot = _actorCtx;
 
+/** The contexts an `enter` or an `exit` of `useStates()` runs in: no factory runs there. @internal */
+export const _inState = /* @__PURE__ */ new WeakSet<ActorContext>();
+
 /**
  * Runs `fn` with `ctx` as the current actor.
  * @internal

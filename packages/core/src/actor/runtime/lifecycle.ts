@@ -1,6 +1,7 @@
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context.js";
 import type { VoidFn } from "./types";
 import { _actorCtx } from "./actor-context";
+import { _inState } from "./run-in-actor";
 
 // ─── Actor-level lifecycle composables ────────────────────────────────────────
 
@@ -33,17 +34,21 @@ export function onStart(fn: VoidFn): void {
  * actor factory, before every `onStart`. A hot swap runs it again, a pool reuse does not. It runs
  * outside the actor context. A throw aborts the spawn as an `onStart` throw does.
  *
- * Must be called synchronously inside a {@link defineActor} factory function.
+ * Must be called synchronously inside a {@link defineActor} factory function. The `enter` and
+ * `exit` of a `useStates()` state are not one.
  *
  * @param fn - The callback to invoke at the end of the factory.
+ * @returns `true` in a factory. In a state it registers nothing and answers `false`: `fn` never runs.
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside an active actor factory.
  */
-export function onFactoryEnd(fn: VoidFn): void {
+export function onFactoryEnd(fn: VoidFn): boolean {
   const ctx = _actorCtx.get();
   if (ctx === null) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, "onFactoryEnd");
   }
+  if (_inState.has(ctx)) return false;
   (ctx.instance._factoryEnd ??= []).push(fn);
+  return true;
 }
 
 /**
