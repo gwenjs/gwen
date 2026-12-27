@@ -9,14 +9,14 @@ const entry = path.join(pkgRoot, "dist", "module", "index.js");
 
 describe("built module entry", () => {
   // Needs `pnpm build` (CI builds before it tests). A missing build FAILS here: it never skips.
-  it("built module entry loads in plain node with the layer constants", () => {
+  it("built module entry loads in plain node with one value", () => {
     expect(existsSync(entry), `${entry} is missing: run pnpm build first`).toBe(true);
     // A native `node` child: vitest's own resolver aliases `#gwen/*`, plain node does not.
     const script = `const m = await import(${JSON.stringify(pathToFileURL(entry).href)});
-process.stdout.write(JSON.stringify({ LAYER_ALL: m.LAYER_ALL, MAX_LAYERS: m.MAX_LAYERS }));`;
+process.stdout.write(JSON.stringify(Object.keys(m)));`;
     const out = execFileSync(process.execPath, ["--input-type=module", "-e", script], {
       encoding: "utf8",
     });
-    expect(JSON.parse(out)).toEqual({ LAYER_ALL: 4294967295, MAX_LAYERS: 32 });
+    expect(JSON.parse(out)).toEqual(["definePhysicsModule"]);
   });
 });

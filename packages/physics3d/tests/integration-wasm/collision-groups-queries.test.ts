@@ -42,6 +42,8 @@ const ENDS = [
   { origin: at(-5), direction: at(1) },
   { origin: at(15), direction: at(-1) },
 ];
+/** `value` as plain JS passes it: the types refuse it, an untyped call does not. */
+const untyped = (value: unknown): Groups3d => Object.assign(JSON.parse("{}"), { value }).value;
 const SECOND = __GWEN_DEV__ ? "PHYSICS:SECOND_COLLISION_TABLE" : "no throw";
 
 type Groups3d = OverlapOpts["groups"];
@@ -237,6 +239,23 @@ describe("3D collision groups in queries", () => {
       ),
     );
     expect(found).toEqual(cases.map(() => each(["PHYSICS:INVALID_COLLISION_GROUPS", true])));
+  });
+
+  it("3d a query refuses what is not a group", async () => {
+    const world = await openWorld();
+    // A list with a hole: nothing was ever set at its second place.
+    const holed = [Groups.enemy];
+    holed.length = 2;
+    const given: unknown[] = [4, {}, null, [4], [undefined], [null], holed];
+    const found = given.map((value) =>
+      Object.fromEntries(
+        Object.entries(EVERY).map(([name, query]) => [
+          name,
+          codeOf(() => query(world, untyped(value))()),
+        ]),
+      ),
+    );
+    expect(found).toEqual(given.map(() => each("PHYSICS:INVALID_COLLISION_GROUPS")));
   });
 
   it("3d query second table", async () => {
