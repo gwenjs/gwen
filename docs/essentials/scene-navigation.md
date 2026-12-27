@@ -98,7 +98,7 @@ While `Pause` is open, the scenes under it run no update. Closing it wakes them 
 - `"modal"` holds the simulation and covers every scene under it.
 - `"passthrough"` leaves the game running, for a HUD.
 
-On its first picture, a new actor shows its own place or nothing, never the place of another one. An actor spawned during a hold is drawn at its place from the next picture, and stays there until the hold ends.
+On its first picture, a new actor shows its own place or nothing, never the place of another one. An actor spawned during a hold is drawn at its place from the next picture, and stays there until the hold ends. To move an object in a pause menu, move it in the `onUpdate` of an actor or scene of the `"modal"` overlay, where `dt` is real, and draw it yourself. With renderer-three, use a function in `useThree({ pose: (anchor) => ... })`; with renderer-html, call `html.syncWorldPosition(x, y)` with no `follow`.
 
 You can have at most 8 overlays open, the base scene not counted. A ninth `push` resolves `too-deep`. Pushing an overlay that is already open resolves `already-open`.
 
