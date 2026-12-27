@@ -1,6 +1,6 @@
 /** @file `useScenes`, `useOwnerScene` and the frame hooks of a scene factory, on real engines. */
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { GwenSceneNavigator } from "@gwenjs/schema";
 
 import * as bootstrap from "../../src/bootstrap.js";
@@ -21,14 +21,8 @@ import {
   stopEngines,
 } from "./support/scene-nav-harness.js";
 
-const lean: { stop(): Promise<void> }[] = [];
-
 afterEach(async () => {
-  vi.unstubAllGlobals();
-  const stops = await Promise.allSettled(lean.splice(0).map((engine) => engine.stop()));
   await stopEngines();
-  const failed = stops.find((stop) => stop.status === "rejected");
-  if (failed) throw failed.reason;
 });
 
 /** A macrotask: a request asked before it has started to run. */
@@ -42,26 +36,6 @@ function codeOf(run: () => void): unknown {
     return error instanceof Error && "code" in error ? error.code : String(error);
   }
   return null;
-}
-
-/** What `startScenes` rejects with when a factory calls `onUpdate`, with the flag `sceneNavigation` off. */
-async function leanFactoryFailure(): Promise<unknown> {
-  // The flag is read at load: reload the modules with it off.
-  vi.stubGlobal("__GWEN_SCENE_NAV__", false);
-  vi.resetModules();
-  const leanBootstrap = await import("../../src/bootstrap.js");
-  const node = await import("../../src/node.js");
-  const leanScene = await import("../../src/scene-entry.js");
-  const system = await import("../../src/system/index.js");
-  const engine = await node.createEngine({ maxEntities: 16 });
-  lean.push(engine);
-  await engine.startExternal();
-  const Lean = leanScene.defineScene("LeanFrame", () => {
-    system.onUpdate(() => {});
-  });
-  return rejectionOf(
-    leanBootstrap.startScenes(engine, (registry) => registry.register(Lean), "LeanFrame"),
-  );
 }
 
 const TEN = [
@@ -146,8 +120,6 @@ describe("frame hooks of a scene factory", () => {
       after: 3,
       late: { onEnter: "CORE:OUTSIDE_SYSTEM_CONTEXT" },
     });
-    // The lean start (sceneNavigation off) builds no sink: a factory onUpdate still throws.
-    expect(await leanFactoryFailure()).toMatchObject({ code: "CORE:OUTSIDE_SYSTEM_CONTEXT" });
   });
 });
 

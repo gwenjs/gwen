@@ -71,9 +71,9 @@ type RenderFn = (alpha: number) => void;
 /**
  * Hook `fn` on the frame phase `name` of the current system or actor.
  *
- * A scene factory run by `startScenes` collects it instead: the scene runtime hooks it after
- * `onEnter` and unhooks it at `onExit`. Any other scope (a plugin setup, a factory of the lean
- * start, a run-time call in `onEnter`) owns no frame loop and is rejected.
+ * A scene factory run by `startScenes` collects it instead, with or without scene navigation: the
+ * scene runtime hooks it after `onEnter` and unhooks it when the scene is left. Any other scope (a
+ * plugin setup, a run-time call in `onEnter`) owns no frame loop and is rejected.
  *
  * @param composable - Public name reported in the error.
  * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` for any other scope.

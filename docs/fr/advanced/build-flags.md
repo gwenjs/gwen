@@ -33,7 +33,7 @@ Un nom inconnu donne `APP:CONFIG_INVALID`. Deux modules en désaccord sur un bui
 | `sceneStack` | l'option `overlay` de `defineScene` | +745 gzip (scene-lean) |
 | `sceneKeepAlive` | l'option `keepAlive` de `defineScene` | +1364 gzip (scene-lean) |
 | `sceneGuards` | l'option `canEnter` de `defineScene` | +304 gzip (scene-lean) |
-| `scenePreload` | l'option `preload`, ou un appel de `onPreload` | +703 gzip |
+| `scenePreload` | l'option `preload`, ou un appel de `onPreload` | +646 gzip |
 | `sceneHistory` | `push` ou `back` sur un navigateur | +467 gzip |
 | `simulationHold` | le nom `holdSimulation` ; forcé par `hiddenHold` et par `scenes` | non chiffré |
 | `hiddenHold` | la config seule : actif par défaut, `false` le désactive | −164 gzip quand désactivé |

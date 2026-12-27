@@ -1,5 +1,5 @@
 /**
- * @file The frame hooks of a scene factory. While `createInstance` runs a factory it opens a sink here:
+ * @file The frame hooks of a scene factory. While a start runs a scene factory it opens a sink here:
  * `onUpdate` and its siblings (`system/runtime/define-system.ts`) hand the sink their hooks instead of
  * hooking at once. The scene runtime hooks them after `onEnter` and unhooks them at `onExit`.
  */

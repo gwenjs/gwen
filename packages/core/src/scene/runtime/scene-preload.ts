@@ -1,15 +1,13 @@
 /** @file The preload of one navigation: build the target, run its preload before anything is left. */
 
-import type { GwenSceneName, NavigationResult, ScenePreloadEvent } from "@gwenjs/schema";
+import type { GwenSceneName, NavigationResult } from "@gwenjs/schema";
 import type { requireEngine } from "../../engine/context";
-import { CoreErrorCodes } from "../../errors.generated.js";
-import { runScenePreload } from "../run-scene-preload.js";
-import { GwenScenePreloadError } from "../scene-preload-error.js";
 import type { ScenePreloadVerb } from "../scene-preload-error.js";
 import type { SceneFactory } from "./define-scene";
 import { PRELOAD } from "./scene-flags";
 import { createInstance, leaveInstance } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
+import { discardQuietly, preloadInstance, stopped } from "./scene-run";
 
 type SceneEngine = ReturnType<typeof requireEngine>;
 
@@ -33,56 +31,14 @@ export function takeBuilt(built: Built): SceneInstance {
 }
 
 /** Destroy an instance that was built and never entered. A cleanup that throws is logged. */
-async function discard(engine: SceneEngine, instance: SceneInstance): Promise<void> {
-  try {
-    await leaveInstance(engine, instance);
-  } catch (error) {
-    engine.logger
-      .child("scene-setup")
-      .error("cleanup threw after a preload", { scene: instance.name, error: String(error) });
-  }
+function discard(engine: SceneEngine, instance: SceneInstance): Promise<void> {
+  return discardQuietly(engine, instance.name, () => leaveInstance(engine, instance));
 }
 
 /** Destroy the instance `prepared` built, when it did and nothing entered it. */
 export async function discardBuilt(engine: SceneEngine, prepared: Prepared | undefined) {
   if (prepared?.kind === "ready" && prepared.built !== undefined && "instance" in prepared.built) {
     await discard(engine, prepared.built.instance);
-  }
-}
-
-/** Run the callbacks of the option `preload` and of `onPreload()` while `instance` is the target. */
-async function preloadInstance(
-  engine: SceneEngine,
-  scene: SceneFactory,
-  instance: SceneInstance,
-  from: GwenSceneName | null,
-  verb: ScenePreloadVerb,
-): Promise<void> {
-  const handler = async (event: ScenePreloadEvent): Promise<void> => {
-    if (event.to !== instance.name) return;
-    const option = scene.options?.preload;
-    const callbacks = [...(option === undefined ? [] : [option]), ...(instance.onPreload ?? [])];
-    await Promise.all(callbacks.map(async (callback) => engine.run(() => callback(event))));
-  };
-  engine.hooks.hook("scene:preload", handler);
-  try {
-    await (from === null
-      ? runScenePreload(engine, from, instance.name)
-      : runScenePreload(engine, from, instance.name, verb));
-  } catch (error) {
-    if (error instanceof GwenScenePreloadError) {
-      engine.errors.emit({
-        level: "warning",
-        code: CoreErrorCodes.SCENE_PRELOAD_FAILED,
-        message: error.message,
-        source: `scene:${instance.name}`,
-        error,
-        context: { frame: engine.frameCount, from, to: instance.name },
-      });
-    }
-    throw error;
-  } finally {
-    engine.hooks.removeHook("scene:preload", handler);
   }
 }
 
@@ -119,8 +75,7 @@ export async function prepare(
   } catch (error) {
     failure = { error };
   }
-  const { state } = engine;
-  if (state === "stopping" || state === "stopped") {
+  if (stopped(engine)) {
     return { kind: "over", result: { ok: false, reason: "stopped" } };
   }
   if (failure !== undefined) {
