@@ -168,10 +168,11 @@ impl Side<'_> {
         [self.place.mins, self.place.maxs][usize::from(towards > 0.0)][axis]
     }
 
-    /// The box of a neighbour of another chunk that would hold the body. One-way ones are not kept.
-    fn holding(&self, handle: ColliderHandle) -> Option<Aabb> {
+    /// The box of a neighbour that would hold the body. One-way ones are not kept. `any` also
+    /// takes the boxes of its own chunk: they cover no seam, but no way out goes through them.
+    fn holding(&self, handle: ColliderHandle, any: bool) -> Option<Aabb> {
         let next = self.colliders.get(handle)?;
-        let holds = next.parent() != self.own.parent()
+        let holds = (any || next.parent() != self.own.parent())
             && next.is_enabled()
             && !next.is_sensor()
             && next.collision_groups().test(self.body.collision_groups());
@@ -193,11 +194,11 @@ impl Side<'_> {
             from = from.min(point[along]);
             to = to.max(point[along]);
         }
-        self.covered(axis, level, out, from, to).is_some()
+        self.covered(axis, level, out, [from, to], false).is_some()
     }
 
     /// The side of the nearest way out: the depth in this box, the side, the body's ends and
-    /// middle. A covered side leads on through its neighbours, to their far faces.
+    /// middle. A covered side leads on through its neighbours, of any chunk, to their far faces.
     fn way_out(&self) -> (f32, Vector, [f32; 3]) {
         let body = self.body.compute_aabb();
         let mut ways = [Vector::X, -Vector::X, Vector::Y, -Vector::Y].map(|up| {
@@ -214,23 +215,23 @@ impl Side<'_> {
         loop {
             ways.sort_by(|a, b| a.0.total_cmp(&b.0));
             let (past, level, axis, up, depth, ends) = ways[0];
-            let Some(far) = self.covered(axis, level, up[axis], ends[0], ends[1]) else {
+            let Some(far) = self.covered(axis, level, up[axis], [ends[0], ends[1]], true) else {
                 return (depth, up, ends);
             };
             (ways[0].0, ways[0].1) = (past + (far - level) * up[axis], far);
         }
     }
 
-    /// The nearest far face of the neighbours, if they cover `from..to` of `level` towards `out`.
-    fn covered(&self, axis: usize, level: f32, out: f32, from: f32, to: f32) -> Option<f32> {
+    /// The nearest far face of the neighbours, if they cover `span` of `level` towards `out`.
+    fn covered(&self, axis: usize, level: f32, out: f32, span: [f32; 2], any: bool) -> Option<f32> {
+        let [from, to] = span;
         let along = 1 - axis;
-        // Just past the face, one neighbour after the other.
         let mut probe = Vector::ZERO;
         probe[axis] = level + out.signum() * self.flush;
         probe[along] = from;
         let mut nearest = f32::MAX;
         loop {
-            let holding = self.boxes.at(probe).filter_map(|h| self.holding(h));
+            let holding = self.boxes.at(probe).filter_map(|h| self.holding(h, any));
             let reached = holding
                 .filter(|next| {
                     // Strictly in it: its far face is then past `level`, so a walk ends.
