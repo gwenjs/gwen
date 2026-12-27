@@ -169,6 +169,17 @@ describe("build flags page", () => {
     }
   });
 
+  it("scenePreload cost row", () => {
+    const pages = [
+      { file: PAGE, heading: "## Flag table", cost: "+646 gzip" },
+      { file: "docs/fr/advanced/build-flags.md", heading: "## Table des flags", cost: "+646 gzip" },
+    ];
+    for (const { file, heading, cost } of pages) {
+      const row = flagRows(textOf(file), heading).find((cells) => cells[0] === "`scenePreload`");
+      expect([file, row?.[2]]).toEqual([file, cost]);
+    }
+  });
+
   it("the scene sub-flag rows quote bytes measured on scene-lean", () => {
     const page = textOf(PAGE);
     const rows = flagRows(page).slice(2);
