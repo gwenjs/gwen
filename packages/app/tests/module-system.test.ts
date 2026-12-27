@@ -863,7 +863,7 @@ describe("resolveConfig", () => {
     const cfg = resolveConfig({});
 
     expect(cfg.engine.maxEntities).toBe(10_000);
-    expect(cfg.engine.targetFPS).toBe(60);
+    expect(cfg.engine.targetFPS).toBe(0);
     expect(cfg.engine.variant).toBe("light");
     expect(cfg.engine.loop).toBe("internal");
     expect(cfg.engine.maxDeltaSeconds).toBe(0.1);
@@ -873,7 +873,7 @@ describe("resolveConfig", () => {
     const cfg = resolveConfig({ engine: { maxEntities: 500 } });
 
     expect(cfg.engine.maxEntities).toBe(500);
-    expect(cfg.engine.targetFPS).toBe(60); // default preserved
+    expect(cfg.engine.targetFPS).toBe(0); // default preserved
   });
 
   it("modules defaults to an empty array", () => {

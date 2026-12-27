@@ -109,7 +109,7 @@ export interface UseCharacterControllerHandle {
  * useBoxCollider({ w: 16, h: 32 })
  * onUpdate((dt) => {
  *   // The signs flip when `gravity.y < 0`.
- *   velocity.y = hero.grounded ? (jump.pressed ? -300 : 0) : velocity.y + 900 * dt
+ *   velocity.y = hero.grounded ? (jump.isJustTriggered ? -300 : 0) : velocity.y + 900 * dt
  *   hero.move(velocity, dt)
  * })
  * ```

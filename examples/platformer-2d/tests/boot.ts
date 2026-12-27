@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+import { resolveGwenConfig } from "@gwenjs/app/resolve";
 import { startScenes } from "@gwenjs/core/bootstrap";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import type { SceneFactory } from "@gwenjs/core/scene";
@@ -43,10 +45,12 @@ export interface BootedScene {
 
 export async function bootScene(scene: SceneFactory<GwenSceneName>): Promise<BootedScene> {
   const maxEntities = config.engine?.maxEntities ?? 2000;
+  // The config writes no rate: the game runs at the one the resolver gives.
+  const game = await resolveGwenConfig(fileURLToPath(new URL("..", import.meta.url)));
   const handle = await createRealEngine({
     variant: "physics2d",
     maxEntities,
-    ...(config.engine?.physicsHz !== undefined ? { physicsHz: config.engine.physicsHz } : {}),
+    physicsHz: game.engine.physicsHz,
   });
   try {
     const { engine } = handle;

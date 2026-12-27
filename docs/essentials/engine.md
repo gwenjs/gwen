@@ -26,7 +26,6 @@ export default defineConfig({
   modules: [physics2d()],
   engine: {
     maxEntities: 10_000,
-    targetFPS: 60,
   },
 })
 ```
@@ -43,12 +42,12 @@ The generated bootstrap imports `@gwenjs/core/wasm/<variant>/factory`, or `@gwen
 |---|---|---|
 | `modules` | `GwenModuleEntry[]` | Modules to activate: the call of a module (e.g. `[physics2d()]`) |
 | `engine.maxEntities` | `number` | Max simultaneous entities (default `10_000`) |
-| `engine.targetFPS` | `number` | Limit of pictures per second, in the variable and the fixed loop. `0` = no limit. Default `60`, or `0` when `physicsHz > 0` with the internal loop |
+| `engine.targetFPS` | `number` | Limit of pictures per second, in the variable and the fixed loop. `0` = no limit. Default `0`, or `60` with `loop: 'external'` |
 | `engine.variant` | `'light' \| 'physics2d' \| 'physics3d'` | WASM variant to load |
 | `engine.loop` | `'internal' \| 'external'` | Game loop mode (default `'internal'`) |
 | `engine.maxDeltaSeconds` | `number` | Max delta time per frame (default `0.1`) |
-| `engine.physicsHz` | `number` | Fixed simulation rate in Hz. `0` = variable dt (default) |
-| `engine.maxCatchupSteps` | `number` | Max fixed steps per real frame (default `2`) |
+| `engine.physicsHz` | `number` | Fixed simulation rate in Hz. `0` = variable dt. Default `60`, or `0` with `loop: 'external'` |
+| `engine.maxCatchupSteps` | `number` | Max fixed steps per real frame. Default `Math.max(2, Math.ceil(physicsHz / 15))` (`4` at 60 Hz), or `2` with `loop: 'external'` |
 | `engine.debug` | `boolean` | Enable global debug mode |
 | `vite` | `object` | Static Vite config extension |
 | `hooks` | `Partial<GwenBuildHooks>` | Build-time hook subscriptions |
@@ -244,16 +243,20 @@ A plugin that reads or writes a transform uses world units. A plugin whose libra
 
 GWEN supports three loop configurations, set via `engine.loop` and `engine.physicsHz` in `gwen.config.ts`.
 
+With the internal loop, a `defineConfig` game draws at the rate of the screen and runs 60 steps a second. The fixed timestep is the default: `physicsHz` is `60`, `targetFPS` is `0` (no limit) and `maxCatchupSteps` is `4`. To limit the drawing, write `targetFPS: 60`. To go back to one update per picture, at most 60 a second, write `targetFPS: 60, physicsHz: 0`. With `loop: 'external'` the defaults are `targetFPS` 60, `physicsHz` 0 and `maxCatchupSteps` 2. `createEngine` keeps its own defaults: `physicsHz` 0, `maxCatchupSteps` 2, and `targetFPS` 60, or 0 when `physicsHz > 0`.
+
+For a jump or a shot, read the press, not the hold: `isJustPressed` of a key (`useKeyboard`), `isJustTriggered` of an action (`useAction`). Both come from `@gwenjs/input`. A press shorter than a step gives it true and `isPressed` false at the next step. To walk, `isPressed` is right.
+
 ### Internal loop (default)
 
-The framework calls `requestAnimationFrame` internally. `onUpdate` receives a variable `dt` each frame. `engine.start()` throws `GwenError` `CORE:WASM_NOT_INITIALIZED` when the WASM bridge is not active, and it does not schedule a frame. `start()`, `startExternal()`, and `advance()` throw `GwenEngineStateError` (`CORE:INVALID_STATE_TRANSITION`) on an illegal lifecycle call. `use()` and `unuse()` are allowed in `idle` and `running` only. They reject with `GwenEngineStateError` in `starting`, `stopping`, `stopped`, and `faulted`. A stopped engine is final: it cannot take new plugins. A fatal error moves the engine to `faulted` and does not call `stop()`. Only the first `stop()` runs teardown. `stop()` is not re-entrant-blocking: a `stop()` called while teardown runs returns immediately. To know when teardown has finished, watch `engine:state-change` to `stopped`. `stop()` then runs, in this order: the `engine:stop` hook, each plugin `teardown` in reverse install order, clearing hooks, clearing isolation, clearing this engine's WASM modules, disposing disposables, disposing the owned WASM bridge, disposing the error policy, then the state `stopped`. When you pass `_bridge`, call `bridge.dispose()` after `stop()`. `stop()` disposes the WASM bridge it owns. After an owned bridge is disposed, every bridge call that reaches WASM throws `CORE:ENGINE_DISPOSED`; `isActive()` returns false. Plugin `teardown` must be idempotent with work already done on `engine:stop`. Services provided through the `engine` argument of `setup()` are removed before its `teardown`. A `provide` on a captured engine, or `useEngine().provide(...)` inside `setup`, is not removed. A `faulted` engine stays `faulted`.
+The framework calls `requestAnimationFrame` internally. `onUpdate` receives a fixed `1 / 60` and runs 0, 1 or several times per picture. With `physicsHz: 0` it runs once per picture, with a variable `dt`. `engine.start()` throws `GwenError` `CORE:WASM_NOT_INITIALIZED` when the WASM bridge is not active, and it does not schedule a frame. `start()`, `startExternal()`, and `advance()` throw `GwenEngineStateError` (`CORE:INVALID_STATE_TRANSITION`) on an illegal lifecycle call. `use()` and `unuse()` are allowed in `idle` and `running` only. They reject with `GwenEngineStateError` in `starting`, `stopping`, `stopped`, and `faulted`. A stopped engine is final: it cannot take new plugins. A fatal error moves the engine to `faulted` and does not call `stop()`. Only the first `stop()` runs teardown. `stop()` is not re-entrant-blocking: a `stop()` called while teardown runs returns immediately. To know when teardown has finished, watch `engine:state-change` to `stopped`. `stop()` then runs, in this order: the `engine:stop` hook, each plugin `teardown` in reverse install order, clearing hooks, clearing isolation, clearing this engine's WASM modules, disposing disposables, disposing the owned WASM bridge, disposing the error policy, then the state `stopped`. When you pass `_bridge`, call `bridge.dispose()` after `stop()`. `stop()` disposes the WASM bridge it owns. After an owned bridge is disposed, every bridge call that reaches WASM throws `CORE:ENGINE_DISPOSED`; `isActive()` returns false. Plugin `teardown` must be idempotent with work already done on `engine:stop`. Services provided through the `engine` argument of `setup()` are removed before its `teardown`. A `provide` on a captured engine, or `useEngine().provide(...)` inside `setup`, is not removed. A `faulted` engine stays `faulted`.
 
 ```ts check
 // gwen.config.ts
 import { defineConfig } from '@gwenjs/app'
 
 export default defineConfig({
-  engine: { loop: 'internal', targetFPS: 60 },
+  engine: { loop: 'internal' },
 })
 ```
 
@@ -287,15 +290,16 @@ function tick(dt: number) {
 
 ### Fixed timestep
 
-Set `physicsHz` to a non-zero value to enable a fixed-step accumulator loop. `onUpdate` always receives `1 / physicsHz` as `dt`, regardless of actual frame pacing.
+A non-zero `physicsHz` (`60` by default with the internal loop) enables a fixed-step accumulator loop. `onUpdate` always receives `1 / physicsHz` as `dt`, regardless of actual frame pacing. `maxCatchupSteps` defaults to `Math.max(2, Math.ceil(physicsHz / 15))`: `4` steps per picture at 60 Hz.
+
+The fixed step copies the history of the transforms and keeps it in memory. That cost follows `maxEntities`: a lower `maxEntities` lowers it. At 15 pictures a second or less the game slows down (15 pictures: 52.5 steps a second). A higher `maxCatchupSteps` avoids it. A game whose step costs more than one picture of a 60 Hz screen draws less often: `maxCatchupSteps: 2` or `physicsHz: 0` helps.
 
 ```ts check
 import { defineConfig } from '@gwenjs/app'
 
 export default defineConfig({
   engine: {
-    physicsHz: 60,      // 60 fixed steps per second
-    maxCatchupSteps: 2, // at most 2 steps per real frame
+    physicsHz: 120, // 120 fixed steps per second
   },
 })
 ```

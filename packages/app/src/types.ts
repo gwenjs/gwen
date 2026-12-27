@@ -99,7 +99,11 @@ export interface GwenUserConfig {
    */
   viewports?: Record<string, ViewportRegion>;
 
-  /** Core engine configuration. Omitted fields keep the engine defaults. */
+  /**
+   * Core engine configuration. With the internal loop a game gets `targetFPS` 0 (no picture
+   * limit), `physicsHz` 60 and `maxCatchupSteps` `Math.max(2, Math.ceil(physicsHz / 15))`.
+   * Every other omitted field, and each field with `loop: 'external'`, takes the engine default.
+   */
   engine?: Partial<GwenEngineConfig>;
 
   /** Initial scene name. Must match the first argument of `defineScene()`. */

@@ -54,12 +54,12 @@ export default defineConfig({
 | `mainScene` | `GwenSceneName` | premier fichier de scène | Nom de la scène initiale (doit correspondre au premier argument d'un appel `defineScene()`). Par défaut le framework choisit le premier fichier de scène alphabétiquement — définissez explicitement quand votre scène initiale n'est pas la première. |
 | `modules` | `GwenModuleEntry[]` | `[]` | Modules à activer. Chaque entrée est un module importé depuis `<paquet>/module` et appelé avec ses options (ex. `physics2d({ pixelsPerMeter: 50 })`). |
 | `engine.maxEntities` | `number` | `10_000` | Nombre maximum d'entités simultanées. Entier de `1` à `2_000_000`. Voir [Dimensionnement](/fr/essentials/engine#dimensionnement). |
-| `engine.targetFPS` | `number` | `60`, ou `0` quand `physicsHz > 0` avec la boucle interne | Limite d'images par seconde, dans la boucle variable et la boucle fixe. `0` = pas de limite. |
+| `engine.targetFPS` | `number` | `0`, ou `60` avec `loop: 'external'` | Limite d'images par seconde, dans la boucle variable et la boucle fixe. `0` = pas de limite. |
 | `engine.variant` | `'light' \| 'physics2d' \| 'physics3d'` | le build du noyau que les modules déclarent, sinon `'light'` | Variante WASM à charger. Un module déclare son build du noyau dans `meta.coreBuild.id` ; `GwenApp.setupModules` règle ce champ sur ce build. Écrit explicitement, il doit correspondre au build du noyau déclaré. |
 | `engine.loop` | `'internal' \| 'external'` | `'internal'` | Qui gère la boucle de jeu (`requestAnimationFrame`). |
 | `engine.maxDeltaSeconds` | `number` | `0.1` | Clamp maximum du delta time par frame (secondes). |
-| `engine.physicsHz` | `number` | `0` | Fréquence de simulation fixe en Hz. Si non nul, chaque frame d'affichage exécute au plus `maxCatchupSteps` pas et un `engine:render(alpha)`. `advance(dt)` partage l'accumulateur. |
-| `engine.maxCatchupSteps` | `number` | `2` | Nombre maximum de pas fixes par frame d'affichage. Les pas entiers au-delà du plafond sont abandonnés. |
+| `engine.physicsHz` | `number` | `60`, ou `0` avec `loop: 'external'` | Fréquence de simulation fixe en Hz. Si non nul, chaque frame d'affichage exécute au plus `maxCatchupSteps` pas et un `engine:render(alpha)`. `advance(dt)` partage l'accumulateur. |
+| `engine.maxCatchupSteps` | `number` | `Math.max(2, Math.ceil(physicsHz / 15))` (`4` à 60 Hz), ou `2` avec `loop: 'external'` | Nombre maximum de pas fixes par frame d'affichage. Les pas entiers au-delà du plafond sont abandonnés. |
 | `engine.debug` | `boolean` | `false` | Quand `logger.minLevel` est omis, `true` abaisse le niveau minimum du logger du moteur à `debug` (logs d'initialisation des plugins inclus). Un `logger.minLevel` fixé l'emporte. Les vérifications sentinelles par frame, le timing de phase et l'avertissement d'isolation ne tournent que si `__GWEN_DEV__` est aussi vrai (`true` avec `vite` et `vite build --mode development`, `false` avec `vite build`). |
 | `logger.providers` | `PluginDeclaration[]` | fournisseur console | Déclarations `{ src, export?, options? }` des fournisseurs du logger du moteur. `createEngine` reçoit les instances qu'elles construisent. `[]` ne livre rien. |
 | `logger.minLevel` | `'debug' \| 'info' \| 'warn' \| 'error'` | `debug` quand `engine.debug` est vrai et que ceci est omis, sinon `warn` | Niveau minimum livré aux fournisseurs. Quand il est fixé, il l'emporte sur `engine.debug`. |
@@ -78,7 +78,6 @@ export default defineConfig({
   modules: [physics2d({ pixelsPerMeter: 50 })],
   engine: {
     maxEntities: 5_000,
-    targetFPS: 60,
     variant: 'physics2d',
     debug: true,
   },
