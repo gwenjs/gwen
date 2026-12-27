@@ -567,6 +567,8 @@ fn under_rows(
     Ok(at(&world, side, HERO))
 }
 
+type Case = (Ground, &'static [f32], Shape, f32, f32, bool);
+
 /// A buried body is left to Rapier. It never leaves the map, and it ends on the surface only if
 /// `back`: where Rapier alone, on ordinary bodies, brings it back. The two are not equal to the
 /// bit, since Rapier keeps the old contacts of a pair without a hook.
@@ -574,7 +576,7 @@ fn under_rows(
 fn a_buried_body_is_left_to_rapier() -> Res {
     use Ground::{Columns, Rows};
     use Shape::{Ball, Box, Free, Turned};
-    let mut cases: Vec<(Ground, &[f32], Shape, f32, f32, bool)> = Vec::new();
+    let mut cases: Vec<Case> = Vec::new();
     // One floor 64 thick: a shallow one comes out, a deep one stays in.
     for shape in [Box, Ball, Turned, Free] {
         for (off, deep, back) in [(-14.0, 12.0, true), (14.0, 16.0, true), (0.0, 12.0, true)] {
