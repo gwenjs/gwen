@@ -147,6 +147,7 @@ export const MeetingHeroActor = defineActor(definePrefab([]), () => {
 - Dans un même `move()`, ce qui touche le héros à son départ vient d'abord, par slot d'entité, puis ce que le déplacement heurte. Au plus 16 sont listées à chaque `move()`, le sol toujours.
 - `contact` est un nouvel objet à chaque rencontre : vous pouvez le garder. Il a les champs de [`onContact`](/fr/api/physics-core), et sa normale pointe vers le héros. Les signes s'inversent quand `gravity.y < 0`.
 - Dans le callback, un `despawn`, `disable`, `physics.removeBody` ou `teleport` du héros arrête les autres rencontres de ce `move()`. `release()` sans pool est un `despawn`. Un retour au pool prend effet à la fin de la frame : ce `move()` continue.
+- Avec un héros en pool, `die()` peut tourner deux fois dans une frame : un compteur de vies a besoin d'une garde, `if (dead) return;`. Remettez `dead` à `false` dans `onReset`, pour la vie suivante.
 - Une entité détruite ou retirée dans un callback n'est plus signalée ensuite. Une entité rendue au pool est encore là jusqu'à la fin de la frame : elle est encore signalée.
 - Un callback reste pour toute la vie de l'acteur, réutilisations du pool comprises, et ne se retire pas. `onContact` ne change pas.
 

@@ -147,6 +147,7 @@ export const MeetingHeroActor = defineActor(definePrefab([]), () => {
 - In one `move()`, what touches the hero at its start comes first, by entity slot, then what the move hits. At most 16 are listed at each `move()`, the ground always.
 - `contact` is a new object at each meeting: you can keep it. It has the fields of [`onContact`](/api/physics-core), and its normal points toward the hero. The signs flip when `gravity.y < 0`.
 - In the callback, a `despawn`, `disable`, `physics.removeBody` or `teleport` of the hero stops the other meetings of that `move()`. `release()` with no pool is a `despawn`. A release to a pool ends at the end of the frame: that `move()` goes on.
+- With a pooled hero, `die()` can run twice in one frame, so a life counter needs a guard: `if (dead) return;`. Set `dead` back to `false` in `onReset`, for the next life.
 - An entity destroyed or despawned in a callback is not told afterwards. One released to a pool is still there until the end of the frame, so it is still told.
 - A callback stays for the life of the actor, pool reuses included, and cannot be removed. `onContact` is not changed.
 
