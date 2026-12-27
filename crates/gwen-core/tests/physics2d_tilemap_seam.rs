@@ -642,10 +642,21 @@ fn a_body_buried_under_a_row_of_chunks_comes_out_as_from_one_box() -> Res {
 #[test]
 fn a_body_buried_in_a_chunk_of_stacked_boxes_is_not_lost() -> Res {
     let mut wrong = Vec::new();
-    let scenes: [(&[f32], f32); 2] = [(&[64.0, 16.0], 358.0), (&[16.0, 16.0], 328.0)];
+    let scenes: [(&[f32], f32); 3] = [
+        (&[64.0, 16.0], 358.0),
+        (&[16.0, 16.0], 328.0),
+        (&[16.0, 16.0], 332.0),
+    ];
     for side in [Side::Floor, Side::Ceiling, Side::Wall] {
         for (rows, v) in scenes {
-            for (shape, off) in [(Shape::Free, 0.0), (Shape::Free, 3.0), (Shape::Turned, 9.0)] {
+            // On the seam, then away from any.
+            for (shape, off) in [
+                (Shape::Free, 0.0),
+                (Shape::Free, 3.0),
+                (Shape::Turned, 9.0),
+                (Shape::Ball, -9.0),
+                (Shape::Box, 200.0),
+            ] {
                 let from = (2.0 * CHUNK + off, v);
                 let end = under_rows(side, Ground::Columns, rows, shape, from)?;
                 let wide = under_rows(side, Ground::OneBox, rows, shape, from)?;
