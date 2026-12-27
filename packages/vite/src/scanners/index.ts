@@ -13,10 +13,12 @@ import { ViteErrorCodes } from "../errors.generated.js";
 import type { ModuleResolver } from "../pipeline/resolve-callee.js";
 import type { GwenCallee } from "../pipeline/types.js";
 import { includeBase, readScanned, sourceFilesUnder } from "./read.js";
+import { sceneExport, type SceneExport } from "./scene-export.js";
 
 /** One file under `src/scenes/` that exports a scene. */
 export interface SceneInfo {
   file: string;
+  /** The binding the scenes module imports: made from the file name for a default `defineScene`. */
   className: string;
   sceneName: string;
   isDefault: boolean;
@@ -50,18 +52,14 @@ export interface ScanOptions {
  * Read one scene file.
  * `sceneName` is null when the file has no string literal name.
  * `className` is the export binding, or `fallbackName` when the file declares none.
+ * A scene in an export list, or as the default export, is read too: `sceneExport` says which
+ * export wins.
  */
 function scanSceneFile(
   file: string,
   fallbackName: string,
   autoImports: readonly AutoImport[],
-): {
-  className: string;
-  sceneName: string | null;
-  isDefault: boolean;
-  isFactory: boolean;
-  isConst: boolean;
-} {
+): SceneExport {
   const { program, resolver } = readScanned(file, "scanScenes", autoImports);
 
   let className = fallbackName;
@@ -129,7 +127,9 @@ function scanSceneFile(
     },
   });
 
-  return { className, sceneName, isDefault, isConst, isFactory };
+  const declared = { className, sceneName, isDefault, isConst, isFactory };
+  const binding = `__gwenScene_${Buffer.from(fallbackName).toString("hex")}`;
+  return sceneExport(program, resolver, binding, declared);
 }
 
 /**

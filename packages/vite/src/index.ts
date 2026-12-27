@@ -115,40 +115,40 @@ function isVitePlugin(candidate: unknown): candidate is Plugin {
   return "name" in candidate && typeof candidate.name === "string";
 }
 
-interface SceneState {
-  readonly names: readonly string[];
-  readonly main: string | undefined;
-}
+type SceneState = ReturnType<typeof sceneStateOf>;
 
+/** `code` holds the imports and registrations: a scene that changes its export form shows there. */
 function sceneStateOf(
   scenes: readonly SceneInfo[],
   fromConfig: string | undefined,
   baseline: boolean,
-): SceneState {
+) {
   const names = scenes.map((scene) => scene.sceneName).sort();
-  if (!baseline) return { names, main: resolveMainScene(scenes, fromConfig) };
+  const code = generateScenesModule([...scenes], undefined);
+  if (!baseline) return { names, code, main: resolveMainScene(scenes, fromConfig) };
   try {
-    return { names, main: resolveMainScene(scenes, fromConfig) };
+    return { names, code, main: resolveMainScene(scenes, fromConfig) };
   } catch {
-    return { names, main: undefined };
+    return { names, code, main: undefined };
   }
 }
 
 function sameScenes(a: SceneState, b: SceneState): boolean {
-  return a.main === b.main && a.names.join("\0") === b.names.join("\0");
+  return a.code === b.code && a.main === b.main && a.names.join("\0") === b.names.join("\0");
 }
 
 function sceneReason(before: SceneState | undefined, after: SceneState): string {
   const old = before?.names ?? [];
   const added = after.names.filter((name) => !old.includes(name));
   const removed = old.filter((name) => !after.names.includes(name));
-  if (added.length === 0 && removed.length === 0) {
+  if (added.length === 0 && removed.length === 0 && before?.main !== after.main) {
     return `the main scene changed from "${before?.main ?? ""}" to "${after.main ?? ""}"`;
   }
   const parts = [
     ...added.map((name) => `added "${name}"`),
     ...removed.map((name) => `removed "${name}"`),
   ];
+  if (parts.length === 0) parts.push("a scene changed its export");
   return `the scene set changed: ${parts.join(", ")}`;
 }
 
@@ -434,9 +434,12 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       // Generated HTML when the project has no index.html.
       // Isolation is optional. Users set Vite server.headers and preview.headers.
       devServer.middlewares.use((req, res, next) => {
-        // Serve .gwen/index.html (file prepared by CLI)
+        // Serve .gwen/index.html (file prepared by CLI). A query string asks for the same page,
+        // except `?html-proxy`: Vite's own request for an inline script or style of a page.
+        const [pathname = "", ...query] = (req.url ?? "").split("?");
         if (
-          (req.url === "/" || req.url === "/index.html") &&
+          (pathname === "/" || pathname === "/index.html") &&
+          !new URLSearchParams(query.join("?")).has("html-proxy") &&
           !fs.existsSync(path.join(projectRoot, "index.html"))
         ) {
           const gwenHtmlPath = path.join(projectRoot, ".gwen", "index.html");
@@ -449,7 +452,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
           // Go through Vite pipeline: inject HMR client + transformIndexHtml hooks
           devServer
-            .transformIndexHtml(req.url, raw, req.originalUrl)
+            .transformIndexHtml(pathname, raw, req.originalUrl)
             .then((html) => {
               res.setHeader("Content-Type", "text/html; charset=utf-8");
               res.end(html);

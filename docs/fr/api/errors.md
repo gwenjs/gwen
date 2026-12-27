@@ -349,15 +349,15 @@ Cause. Dans `GwenApp.setupModules`, deux modules déclarent des builds du noyau 
 <!-- errors-table:start VITE | node scripts/errors-table.mjs --write -->
 ### VITE:SCENE_NAME_UNRESOLVED {#vite-scene-name-unresolved}
 
-Cause. `scanScenes` (`packages/vite/src/scanners/index.ts:118`) a lu un fichier sous `src/scenes/` dont le nom de scène n'est pas un littéral. Le message est `Scene file "${rel}" has no literal scene name.` (`packages/vite/src/scanners/index.ts:138`). Un fichier dont le nom commence par `_` ou `.` est ignoré (`packages/vite/src/scanners/index.ts:126`). Fix. Appelez `defineScene` avec un littéral, ou préfixez un fichier d'aide par `_`.
+Cause. `scanScenes` (`packages/vite/src/scanners/index.ts:139`) a lu un fichier sous `src/scenes/` dont le nom de scène n'est pas un littéral. Le message est `Scene file "${rel}" has no literal scene name.` (`packages/vite/src/scanners/index.ts:158`). Un fichier dont le nom commence par `_` ou `.` est ignoré (`packages/vite/src/scanners/index.ts:147`). Fix. Appelez `defineScene` avec un littéral, ou préfixez un fichier d'aide par `_`.
 
 ### VITE:SCENE_NAME_DUPLICATE {#vite-scene-name-duplicate}
 
-Cause. Deux fichiers de scène déclarent le même littéral. Le message est `Scene name "${sceneName}" is declared in "${previous}" and "${rel}".` (`packages/vite/src/scanners/index.ts:153`). Fix. Donnez à chaque fichier son propre littéral.
+Cause. Deux fichiers de scène déclarent le même littéral. Le message est `Scene name "${sceneName}" is declared in "${previous}" and "${rel}".` (`packages/vite/src/scanners/index.ts:173`). Fix. Donnez à chaque fichier son propre littéral.
 
 ### VITE:MAIN_SCENE_UNKNOWN {#vite-main-scene-unknown}
 
-Cause. `resolveMainScene` (`packages/vite/src/scanners/index.ts:183`) a reçu un `mainScene` qui n'est pas un nom découvert. Le message liste ces noms (`packages/vite/src/scanners/index.ts:192`). Sans `mainScene`, la première scène découverte est utilisée (`packages/vite/src/scanners/index.ts:204`). Fix. Réglez `mainScene` sur un nom découvert sous `src/scenes/`.
+Cause. `resolveMainScene` (`packages/vite/src/scanners/index.ts:203`) a reçu un `mainScene` qui n'est pas un nom découvert. Le message liste ces noms (`packages/vite/src/scanners/index.ts:212`). Sans `mainScene`, la première scène découverte est utilisée (`packages/vite/src/scanners/index.ts:224`). Fix. Réglez `mainScene` sur un nom découvert sous `src/scenes/`.
 
 ### VITE:TRANSFORM_PARSE_FAILED {#vite-transform-parse-failed}
 
@@ -401,7 +401,7 @@ Cause. `watchFileList` envoie ce code quand un fichier est ajouté ou retiré d'
 
 ### VITE:HMR_SCENE_SET_CHANGED {#vite-hmr-scene-set-changed}
 
-Cause. Le surveillant de scènes de `gwen()` envoie ce code quand les noms de scènes ou la scène principale diffèrent de la base prise dans `buildStart` (`packages/vite/src/index.ts:300`, `packages/vite/src/index.ts:400`). `file` est le chemin relatif du fichier de scène modifié. La raison est `the scene set changed: added "x", removed "y"` ou `the main scene changed from "a" to "b"` (`packages/vite/src/index.ts:152`, `packages/vite/src/index.ts:146`). `reloadCodeOf` associe encore `scene-set-changed` (`packages/vite/src/hmr/runtime.ts:127`). Fix. Gardez le nom de la scène, ou laissez la page se recharger.
+Cause. Le surveillant de scènes de `gwen()` envoie ce code quand les noms de scènes, la scène principale, ou les imports et enregistrements du module des scènes diffèrent de la base prise dans `buildStart` (`packages/vite/src/index.ts:300`, `packages/vite/src/index.ts:400`). `file` est le chemin relatif du fichier de scène modifié. La raison est `the scene set changed: added "x", removed "y"` `the main scene changed from "a" to "b"` ou `the scene set changed: a scene changed its export` (`packages/vite/src/index.ts:152`, `packages/vite/src/index.ts:145`). `reloadCodeOf` associe encore `scene-set-changed` (`packages/vite/src/hmr/runtime.ts:127`). Fix. Gardez le nom de la scène, ou laissez la page se recharger.
 
 ### VITE:HMR_COMPONENT_LAYOUT_CHANGED {#vite-hmr-component-layout-changed}
 
