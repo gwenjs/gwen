@@ -53,6 +53,41 @@ const SAID_2D = [
     ],
   ],
 ] as const;
+/** What each guide says of `teleport`, and the sentence it made false. */
+const SAID_TELEPORT = [
+  [
+    PAGES[0],
+    "## Teleport",
+    [
+      "`hero.teleport(x, y, z)` in 3D, `hero.teleport(x, y)` in 2D",
+      "at once, through a wall too",
+      "The angle is kept.",
+      "`grounded` is `false`, `groundNormal` and `groundEntity` are `null` until the next `move()`",
+      "`PHYSICS2D:INVALID_POSITION`",
+      "`PHYSICS3D:INVALID_QUERY`",
+      "`PHYSICS3D:STALE_ENTITY`",
+      "`CORE:ENGINE_DISPOSED`",
+      "local to the parent",
+    ],
+    "that only `move()` drives",
+  ],
+  [
+    PAGES[1],
+    "## Téléporter",
+    [
+      "`hero.teleport(x, y, z)` en 3D, `hero.teleport(x, y)` en 2D",
+      "aussitôt, même à travers un mur",
+      "L'angle est conservé.",
+      "`grounded` vaut `false`, `groundNormal` et `groundEntity` valent `null` jusqu'au `move()` suivant",
+      "`PHYSICS2D:INVALID_POSITION`",
+      "`PHYSICS3D:INVALID_QUERY`",
+      "`PHYSICS3D:STALE_ENTITY`",
+      "`CORE:ENGINE_DISPOSED`",
+      "relatifs au parent",
+    ],
+    "que seul `move()` pilote",
+  ],
+] as const;
 const CONTROLLER_SECTIONS = [
   [
     "docs/physics/physics3d-composables.md",
@@ -122,6 +157,21 @@ describe("character controller guide", () => {
     for (const [file, heading, said] of SAID_2D) {
       const section = sectionOf(file, heading);
       for (const words of said) expect(section, file).toContain(words);
+    }
+  });
+
+  it("tells how a hero is teleported", () => {
+    for (const [file, heading, said, stale] of SAID_TELEPORT) {
+      const section = sectionOf(file, heading);
+      for (const words of said) expect(section, file).toContain(words);
+      expect(textOf(file), file).not.toContain(stale);
+    }
+    for (const page of API_PAGES) {
+      const [, entry = ""] = textOf(`docs/${page}.md`).split(
+        /^#+ useCharacterController\(options\?\).*$/m,
+      );
+      const [own = ""] = entry.split(/^##/m);
+      expect(own, page).toContain("`teleport(");
     }
   });
 

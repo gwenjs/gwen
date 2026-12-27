@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { useActor, useEntityId, useTransform3D } from "#gwen/actor";
 import { onUpdate } from "#gwen/system";
 import { hotReplaceActor } from "@gwenjs/core/testing";
-import { entityIndex, type EntityId } from "@gwenjs/schema";
+import { entityIndex, type EntityId, type TransformSample3D } from "@gwenjs/schema";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";
@@ -81,8 +81,10 @@ function heroSetup(at: { x: number; y: number }, options?: CharacterControllerOp
   let hero: Hero | undefined;
   let id: EntityId | undefined;
   let record: ReturnType<typeof useRecord> | undefined;
+  let node: ReturnType<typeof useTransform3D> | undefined;
   const setup = (): void => {
-    useTransform3D().setPosition(at.x, at.y, 0);
+    node = useTransform3D();
+    node.setPosition(at.x, at.y, 0);
     id = useEntityId();
     const made = character.useCharacterController(options);
     capsule();
@@ -97,8 +99,10 @@ function heroSetup(at: { x: number; y: number }, options?: CharacterControllerOp
     });
   };
   const made = () => {
-    if (hero === undefined || id === undefined || record === undefined) throw new Error("no hero");
-    return { hero, id, record };
+    if (hero === undefined || id === undefined || record === undefined || node === undefined) {
+      throw new Error("no hero");
+    }
+    return { hero, id, record, node };
   };
   return { setup, drive, made };
 }
@@ -112,7 +116,7 @@ async function spawnHero(
   await world.advance(1);
   const { setup, drive, made } = heroSetup(at, options);
   await world.spawn(setup);
-  const { hero, id, record } = made();
+  const { hero, id, record, node } = made();
   const at3 = () => {
     const position = world.physics.getBodyState(id)?.position;
     return { x: position?.x ?? Number.NaN, y: position?.y ?? Number.NaN };
@@ -129,7 +133,24 @@ async function spawnHero(
     drive.on = false;
     return grounded;
   };
-  return { hero, id, record, at: at3, walk };
+  /** Where the body is, and where the node is. */
+  const body = () => xyz(world.physics.getBodyState(id)?.position);
+  const drawn = () => xyz(node.world);
+  return { hero, id, record, at: at3, walk, body, drawn };
+}
+
+const xyz = (pose: { x: number; y: number; z: number } | undefined) => [
+  pose?.x ?? Number.NaN,
+  pose?.y ?? Number.NaN,
+  pose?.z ?? Number.NaN,
+];
+/** A position, to about a ten thousandth. */
+const near = (...values: number[]) => values.map((value) => expect.closeTo(value, 4));
+
+/** `teleport` of a hero, after an assertion that it exists: a missing method fails on it. */
+function teleport(hero: Hero, x: number, y: number, z: number): void {
+  expect(typeof hero.teleport, "teleport").toBe("function");
+  hero.teleport(x, y, z);
 }
 
 const reads = (hero: Hero) => [hero.grounded, hero.groundNormal, hero.groundEntity];
@@ -566,5 +587,195 @@ describe("useCharacterController 3D", () => {
     const last = heroes.at(-1);
     last?.move(ZERO, DT);
     expect([last?.grounded, count()]).toEqual([true, 32]);
+  });
+
+  it("teleport through a wall", async () => {
+    const world = await open();
+    const ground = floor(world);
+    block(world, 4, 2, 0.5, 2);
+    const walker = await spawnHero(world, { x: 0, y: REST });
+    const yaw = { x: 0, y: Math.sin(0.4), z: 0, w: Math.cos(0.4) };
+    world.physics.setBodyState(walker.id, { rotation: yaw });
+    walker.hero.move(ZERO, DT);
+    expect(walker.hero.grounded).toBe(true);
+
+    teleport(walker.hero, 8, 3, 1);
+    expect(walker.body()).toEqual(near(8, 3, 1));
+    expect(walker.drawn()).toEqual(near(8, 3, 1));
+    expect(reads(walker.hero)).toEqual(AIR);
+    // The angle is kept.
+    expect(world.physics.getBodyState(walker.id)?.rotation.y).toBeCloseTo(yaw.y, 5);
+
+    walker.hero.move(ZERO, DT);
+    expect(walker.hero.grounded).toBe(false);
+    await walker.walk(90, 0);
+    expect(walker.body()).toEqual([
+      expect.closeTo(8, 3),
+      expect.closeTo(REST, 1),
+      expect.closeTo(1, 3),
+    ]);
+    expect([walker.hero.grounded, walker.hero.groundEntity]).toEqual([true, ground]);
+    expect(world.physics.getBodyState(walker.id)?.rotation.y).toBeCloseTo(yaw.y, 5);
+  });
+
+  it("teleport beats move and factory", async () => {
+    const world = await open();
+    floor(world);
+    const walker = await spawnHero(world, { x: 0, y: REST });
+    walker.hero.move({ x: 60, y: 0, z: 0 }, DT);
+    teleport(walker.hero, 8, 2, 0);
+    await world.advance(1);
+    expect(walker.body()).toEqual(near(8, 2, 0));
+    expect(walker.drawn()).toEqual(near(8, 2, 0));
+
+    // In the factory, before the first step, with the collider before the call or after it.
+    for (const colliderFirst of [true, false]) {
+      const x = colliderFirst ? -8 : -4;
+      let made: { hero: Hero; id: EntityId; node: ReturnType<typeof useTransform3D> } | undefined;
+      await world.spawn(() => {
+        const node = useTransform3D();
+        node.setPosition(x + 2, REST, 0);
+        const hero = character.useCharacterController();
+        made = { hero, id: useEntityId(), node };
+        if (colliderFirst) capsule();
+        teleport(hero, x, REST, 0);
+        if (!colliderFirst) capsule();
+      });
+      if (made === undefined) throw new Error("no hero");
+      await world.advance(1);
+      expect(xyz(world.physics.getBodyState(made.id)?.position)).toEqual(near(x, REST, 0));
+      expect(xyz(made.node.world)).toEqual(near(x, REST, 0));
+      made.hero.move(ZERO, DT);
+      expect(made.hero.grounded).toBe(true);
+    }
+  });
+
+  it("teleport per hero and life", async () => {
+    const world = await open();
+    floor(world);
+    const first = await spawnHero(world, { x: -5, y: REST });
+    const second = await spawnHero(world, { x: 5, y: REST });
+    const other = await open();
+    floor(other);
+    const twin = await spawnHero(other, { x: 5, y: REST });
+
+    teleport(first.hero, -9, 2, 0);
+    await world.advance(1);
+    await other.advance(1);
+    expect(first.body()).toEqual(near(-9, 2, 0));
+    expect([second.body(), second.drawn()]).toEqual([near(5, REST, 0), near(5, REST, 0)]);
+    expect([twin.body(), twin.drawn()]).toEqual([near(5, REST, 0), near(5, REST, 0)]);
+
+    // A pool of one actor: the factory runs once, so one handle serves every life.
+    const { setup, made } = heroSetup({ x: 0, y: REST });
+    const pool = await world.pooled(setup);
+    pool.acquire();
+    const { hero, id, record, node } = made();
+    const body = () => xyz(world.physics.getBodyState(id)?.position);
+
+    pool.release(id);
+    await world.advance(1);
+    const released = xyz(node.world);
+    expect(thrown(() => hero.teleport(3, 3, 0))).toBeUndefined();
+    expect(thrown(() => hero.teleport(Number.NaN, 0, 0))).toBeUndefined();
+    expect(xyz(node.world)).toEqual(released);
+
+    pool.acquire();
+    teleport(hero, 3, 3, 0);
+    await world.advance(1);
+    expect([body(), xyz(node.world)]).toEqual([near(3, 3, 0), near(3, 3, 0)]);
+
+    record.disable();
+    expect(thrown(() => hero.teleport(7, 7, 0))).toBeUndefined();
+    expect(thrown(() => hero.teleport(Number.NaN, 0, 0))).toBeUndefined();
+    expect(xyz(node.world)).toEqual(near(3, 3, 0));
+    record.enable();
+    expect(body()).toEqual(near(3, 3, 0));
+  });
+
+  it("teleport after destroy and teardown", async () => {
+    const world = await open();
+    floor(world);
+    const gone = await spawnHero(world, { x: 0, y: REST });
+    expect(typeof gone.hero.teleport, "teleport").toBe("function");
+    world.engine.destroyEntity(gone.id);
+    const code = (hero: Hero, x: number) => codeOf(thrown(() => hero.teleport(x, 5, 0)));
+    expect(code(gone.hero, 5)).toBe("PHYSICS3D:STALE_ENTITY");
+
+    // The next hero takes the slot: the old handle does not move it.
+    const next = await spawnHero(world, { x: 0, y: REST });
+    expect(entityIndex(next.id)).toBe(entityIndex(gone.id));
+    expect(code(gone.hero, 5)).toBe("PHYSICS3D:STALE_ENTITY");
+    await world.advance(1);
+    expect([next.body(), next.drawn()]).toEqual([near(0, REST, 0), near(0, REST, 0)]);
+
+    await world.close();
+    expect(code(next.hero, 5)).toBe("CORE:ENGINE_DISPOSED");
+    expect(code(next.hero, Number.NaN)).toBe("CORE:ENGINE_DISPOSED");
+  });
+
+  it("teleport refuses a bad position", async () => {
+    const world = await open();
+    floor(world);
+    const walker = await spawnHero(world, { x: 0, y: REST });
+    expect(typeof walker.hero.teleport, "teleport").toBe("function");
+    walker.hero.move(ZERO, DT);
+    const [body, drawn] = [walker.body(), walker.drawn()];
+    const past = 1e7 + 1;
+    for (const [x, y, z, axis, value] of [
+      [Number.NaN, REST, 0, "x", Number.NaN],
+      [0, Number.NaN, 0, "y", Number.NaN],
+      [0, REST, Number.NaN, "z", Number.NaN],
+      [Number.POSITIVE_INFINITY, REST, 0, "x", Number.POSITIVE_INFINITY],
+      [0, Number.NEGATIVE_INFINITY, 0, "y", Number.NEGATIVE_INFINITY],
+      [past, REST, 0, "x", past],
+      [0, -past, 0, "y", -past],
+      [0, REST, past, "z", past],
+    ] as const) {
+      const where = `${x} ${y} ${z}`;
+      expect(() => walker.hero.teleport(x, y, z), where).toThrow(
+        expect.objectContaining({
+          code: "PHYSICS3D:INVALID_QUERY",
+          message: expect.stringContaining(
+            `teleport() ${axis} is ${value}; it must be finite and within ±1e7`,
+          ),
+        }),
+      );
+      expect([walker.body(), walker.drawn()], where).toEqual([body, drawn]);
+      expect(walker.hero.grounded, where).toBe(true);
+    }
+    expect(thrown(() => walker.hero.teleport(1e7, -1e7, 1e7))).toBeUndefined();
+    expect(walker.body()).toEqual(near(1e7, -1e7, 1e7));
+    expect(walker.drawn()).toEqual(near(1e7, -1e7, 1e7));
+  });
+
+  it("teleport does not slide", async () => {
+    const world = await open();
+    floor(world);
+    const walker = await spawnHero(world, { x: 0, y: REST });
+    const reader = world.engine.tryInject("transform:3d");
+    if (reader === undefined) throw new Error("no transform:3d");
+    const ref = reader.track(walker.id);
+    const out: TransformSample3D = {
+      ...{ x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1 },
+      ...{ scaleX: 1, scaleY: 1, scaleZ: 1 },
+    };
+    const seen: number[][] = [];
+    world.engine.hooks.hook("engine:render", (alpha: number) => {
+      const read = reader.read(ref, out);
+      seen.push([alpha, ...(read ? xyz(out) : xyz(undefined))]);
+    });
+    await world.advance(3);
+
+    teleport(walker.hero, 8, 3, 1);
+    seen.length = 0;
+    // Half a step a frame: a render before the step, then alpha 0 and 0.5 after it.
+    await world.handle.advance(4, DT / 2);
+    expect(seen).toEqual([
+      near(0.5, 0, REST, 0),
+      near(0, 8, 3, 1),
+      near(0.5, 8, 3, 1),
+      near(0, 8, 3, 1),
+    ]);
   });
 });
