@@ -7,16 +7,18 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import * as physics2d from "@gwenjs/physics2d";
 import { defineCollisions, type Contact2D } from "@gwenjs/physics-core";
-import { entityIndex, type EntityId } from "@gwenjs/schema";
+import { entityIndex, Types, type EntityId } from "@gwenjs/schema";
 import {
   defineActor,
   defineActorPool,
   definePrefab,
+  onDisable,
   useActor,
   useActorPool,
   useEntityId,
   useSelf,
 } from "#gwen/actor";
+import { defineComponent } from "#gwen/core";
 import { hotReplaceActor } from "@gwenjs/core/testing";
 import { useActorBody2D } from "../../src/plugin/actor-body";
 import { disposeWorlds, openEngine } from "../support/build-world";
@@ -24,6 +26,13 @@ import { disposeWorlds, openEngine } from "../support/build-world";
 const DT = 1 / 60;
 const TOP = 16.3;
 const HERO = { w: 16, h: 32 };
+// A pool marks only an actor with a component dormant: without one, its body stays in the world.
+const Marker = defineComponent({
+  name: "MeetMarker",
+  schema: { v: Types.u32 },
+  defaults: { v: 0 },
+});
+const Pooled = definePrefab([{ def: Marker, defaults: { v: 0 } }]);
 
 afterEach(disposeWorlds);
 
@@ -39,11 +48,11 @@ async function open(config: physics2d.Physics2DConfig = {}) {
   const down = Math.sign(config.gravity?.y ?? 1);
   const advance = (frames = 1) => handle.advance(frames, DT);
   const define = (factory: () => void, name?: string) => {
+    const prefab = definePrefab([]);
     const made = () => {
       factory();
       return {};
     };
-    const prefab = definePrefab([]);
     return name === undefined ? defineActor(prefab, made) : defineActor(name, prefab, made);
   };
   const put = (def: ReturnType<typeof define>, x: number, y: number) =>
@@ -480,16 +489,22 @@ describe("hero.onMeet 2D", () => {
         ["second", left],
       ]);
     }
+  });
 
-    // A pooled release ends at the end of the frame: this move goes on, the next life is new.
+  it("pooled hero released", async () => {
     const world = await open();
     const right = await world.box(16.2, 0);
     const left = await world.box(-16.2, 0);
     await world.advance();
+    const errors: unknown[] = [];
+    world.engine.hooks.hook("engine:error", (error) => void errors.push(error));
     const heroes: Hero[] = [];
-    const def = world.define(() => {
+    let disabled = 0;
+    const def = defineActor(Pooled, () => {
       heroes.push(physics2d.useCharacterController());
       physics2d.useBoxCollider(HERO);
+      onDisable(() => void (disabled += 1));
+      return {};
     });
     await world.engine.use(def._plugin);
     const poolDef = defineActorPool(def, { size: 1 });
@@ -500,16 +515,19 @@ describe("hero.onMeet 2D", () => {
     if (hero === undefined) throw new Error("no hero");
     expect(typeof hero.onMeet, "onMeet").toBe("function");
     const told: EntityId[] = [];
+    // Released at both meetings: the release waits for the end of the frame.
     hero.onMeet((other) => {
-      pool.release(id);
       told.push(other);
+      pool.release(id);
     });
-    for (let life = 0; life < 2; life += 1) {
+    for (let life = 1; life <= 2; life += 1) {
       hero.move({ x: 0, y: 0 }, DT);
       expect(told.splice(0), `life ${life}`).toEqual([right, left]);
       await world.advance();
+      expect([disabled, pool.stats().active], `one release, life ${life}`).toEqual([life, 0]);
       id = world.engine.run(() => pool.acquire({ at: [0, 0] }));
     }
+    expect(errors).toEqual([]);
   });
 
   it("killed", async () => {
@@ -519,22 +537,12 @@ describe("hero.onMeet 2D", () => {
     const loose = world.engine.createEntity();
     world.physics.addRigidBody(loose, "fixed", 0, 24.2);
     world.physics.addBoxCollider(loose, 8, 8);
-    const shelf = world.define(() => {
-      physics2d.useStaticBody();
-      physics2d.useBoxCollider({ w: 16, h: 16 });
-    });
-    await world.engine.use(shelf._plugin);
-    const poolDef = defineActorPool(shelf, { size: 1 });
-    await world.engine.use(poolDef.plugin);
-    const pool = world.engine.run(() => useActorPool(poolDef));
-    const pooled = world.engine.run(() => pool.acquire({ at: [0, -24.2] }));
     const player = await world.hero(0);
     const heard: unknown[] = [];
     player.hero.onMeet((other) => {
       heard.push(["first", other]);
       if (other !== first) return;
       for (const dead of [first, actor, loose]) if (dead) world.engine.destroyEntity(dead);
-      pool.release(pooled);
     });
     player.hero.onMeet((other) => heard.push(["second", other]));
     await world.advance();
@@ -542,9 +550,43 @@ describe("hero.onMeet 2D", () => {
     expect(heard).toEqual([
       ["first", first],
       ["second", first],
-      ["first", pooled],
-      ["second", pooled],
     ]);
+  });
+
+  it("pooled enemy released", async () => {
+    const world = await open();
+    const first = await world.box(16.2, 0);
+    const shelf = defineActor(Pooled, () => {
+      physics2d.useStaticBody();
+      physics2d.useBoxCollider({ w: 16, h: 16 });
+      return {};
+    });
+    await world.engine.use(shelf._plugin);
+    const poolDef = defineActorPool(shelf, { size: 1 });
+    await world.engine.use(poolDef.plugin);
+    const pool = world.engine.run(() => useActorPool(poolDef));
+    const pooled = world.engine.run(() => pool.acquire({ at: [0, -24.2] }));
+    const player = await world.hero(0);
+    const heard: EntityId[] = [];
+    let again = true;
+    // Released in the call of another, then in its own: it is there until the end of the frame.
+    player.hero.onMeet((other) => {
+      heard.push(other);
+      pool.release(pooled);
+      if (other !== pooled || !again) return;
+      again = false;
+      player.hero.move({ x: 0, y: 0 }, DT);
+    });
+    await world.advance();
+    player.hero.move({ x: 0, y: 0 }, DT);
+    expect(heard, "that move").toEqual([first, pooled]);
+    await world.advance();
+    // A teleport empties the memory: one still there would stop the hero and be told again.
+    player.hero.teleport(0, 0);
+    player.hero.move({ x: 0, y: -8 / DT }, DT);
+    await world.advance();
+    expect(world.physics.getPosition(player.id)?.y, "no body").toBeCloseTo(-8, 1);
+    expect(heard, "no call").toEqual([first, pooled, first]);
   });
 
   it("slot", async () => {

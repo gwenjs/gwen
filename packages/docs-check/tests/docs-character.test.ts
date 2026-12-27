@@ -103,6 +103,8 @@ const SAID_MEET = [
       "`contact` is a new object at each meeting",
       "`despawn`, `disable`, `physics.removeBody` or `teleport`",
       "A release to a pool ends at the end of the frame: that `move()` goes on.",
+      "`die()` can run twice in one frame",
+      "`if (dead) return;`",
     ],
   ],
   [
@@ -118,6 +120,8 @@ const SAID_MEET = [
       "`contact` est un nouvel objet à chaque rencontre",
       "`despawn`, `disable`, `physics.removeBody` ou `teleport`",
       "Un retour au pool prend effet à la fin de la frame : ce `move()` continue.",
+      "`die()` peut tourner deux fois dans une frame",
+      "`if (dead) return;`",
     ],
   ],
 ] as const;
