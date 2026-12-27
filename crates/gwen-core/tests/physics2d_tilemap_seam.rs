@@ -500,6 +500,56 @@ fn a_body_dropped_on_a_seam_is_carried_and_slides_on() -> Res {
     Ok(())
 }
 
+/// Puts a body `deep` under its rest, `off` from the seam of 1024, in floors 64 thick.
+fn buried(
+    side: Side,
+    shape: Shape,
+    off: f32,
+    deep: f32,
+    wide: bool,
+) -> Result<(f32, f32), Physics2DError> {
+    let mut world = world(side)?;
+    let floor = |part: Slab| Slab {
+        thick: 64.0,
+        ..part
+    };
+    if wide {
+        let all = floor(slab(0.0, 4.0 * CHUNK));
+        load(&mut world, side, 0, &[all], ground(0.5))?;
+    } else {
+        for id in 0..4 {
+            load(&mut world, side, id, &[floor(full(id))], ground(0.5))?;
+        }
+    }
+    let from = (2.0 * CHUNK + off, REST + deep);
+    spawn(&mut world, side, HERO, from, shape, 0.5)?;
+    for _ in 0..300 {
+        world.step(DT)?;
+    }
+    Ok(at(&world, side, HERO))
+}
+
+#[test]
+fn a_body_buried_on_a_seam_is_pushed_out_as_from_one_chunk() -> Res {
+    let mut wrong = Vec::new();
+    for side in [Side::Floor, Side::Ceiling, Side::Wall] {
+        for shape in [Shape::Box, Shape::Ball, Shape::Turned, Shape::Free] {
+            for off in [-14.0, -3.0, 0.0, 3.0, 14.0] {
+                for deep in [12.0, 16.0, 28.0] {
+                    let end = buried(side, shape, off, deep, false)?;
+                    let wide = buried(side, shape, off, deep, true)?;
+                    let gap = (end.0 - wide.0).abs().max((end.1 - wide.1).abs());
+                    if !(gap <= CLOSE && end.1 < TOP) {
+                        wrong.push((side, shape, off, deep, end, wide));
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(wrong, []);
+    Ok(())
+}
+
 /// A box from [`STUCK_U`] over the chunk 0, with a second chunk of `parts` and a third one.
 fn three_chunks(parts: Option<Slab>) -> Result<PhysicsWorld, Physics2DError> {
     let side = Side::Floor;
