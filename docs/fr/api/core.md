@@ -1056,7 +1056,7 @@ export const spawnBullet = () => useActor(BulletActor).spawn({ x: 30 });
 
 ## Hooks de cycle de vie
 
-Les phases de frame `onUpdate`, `onBeforeUpdate`, `onAfterUpdate` et `onRender` s'importent depuis `@gwenjs/core/system`. Elles sont valides dans un acteur comme dans un système.
+Les phases de frame `onUpdate`, `onBeforeUpdate`, `onAfterUpdate` et `onRender` s'importent depuis `@gwenjs/core/system`. Elles sont valides dans un acteur, un système et une factory de scène.
 
 ### onStart(cb)
 

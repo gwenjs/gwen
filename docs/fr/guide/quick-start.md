@@ -5,7 +5,7 @@ description: Obtenez un projet GWEN exécuté en moins de cinq minutes.
 
 # Démarrage rapide
 
-Le moyen le plus rapide de démarrer un projet GWEN est d'utiliser le scaffold. En quelques secondes, vous aurez un modèle de jeu fonctionnel avec tous les outils configurés.
+Le moyen le plus rapide de démarrer un projet GWEN est la commande `gwen init`. En quelques secondes, vous aurez un modèle de jeu fonctionnel avec tous les outils configurés.
 
 ## Prérequis
 
@@ -18,14 +18,16 @@ Si vous n'avez pas pnpm, installez-le globalement : `npm install -g pnpm`
 
 ## Créer un projet
 
+La v1 n'est pas encore sur npm : le projet créé par la CLI publiée (0.1.0) ne s'installe pas.
+
 ```sh
-pnpm create @gwenjs/create my-game
+pnpm dlx @gwenjs/cli init my-game
 cd my-game
-pnpm install:all
+pnpm install
 pnpm dev
 ```
 
-Votre navigateur devrait s'ouvrir sur `http://localhost:5173` avec votre premier jeu en cours d'exécution.
+Ouvrez `http://localhost:3000` pour jouer à votre premier jeu.
 
 ## Disposition du projet
 
@@ -34,17 +36,34 @@ Le scaffold crée un projet de jeu structuré :
 ```
 my-game/
 ├── gwen.config.ts           # Config de compilation (modules, options moteur)
+├── package.json
+├── tsconfig.json
+├── oxlint.json
+├── .oxfmtrc.json
+├── README.md
 └── src/
     ├── components/          # Définitions defineComponent()
-    │   └── Position.ts
+    │   └── Game.ts
     ├── systems/             # Implémentations defineSystem()
-    │   └── Movement.ts
+    │   ├── Collision.ts
+    │   ├── Input.ts
+    │   ├── Movement.ts
+    │   ├── Render.ts
+    │   └── Spawn.ts
     ├── scenes/              # Définitions defineScene()
-    │   └── GameScene.ts
+    │   ├── GameScene.ts
+    │   ├── MenuScene.ts
+    │   └── PauseScene.ts
     ├── actors/              # defineActor() — entités basées sur les instances
+    │   ├── Asteroid.ts
     │   └── Player.ts
-    └── prefabs/             # definePrefab() — modèles réutilisables
-        └── Bullet.ts
+    ├── prefabs/             # definePrefab() — modèles réutilisables
+    │   ├── Asteroid.ts
+    │   ├── Bullet.ts
+    │   └── Player.ts
+    ├── plugins/             # vos plugins
+    ├── assets/              # ressources du jeu
+    └── utils/               # utilitaires partagés
 ```
 
 ## Configuration de compilation — `gwen.config.ts`

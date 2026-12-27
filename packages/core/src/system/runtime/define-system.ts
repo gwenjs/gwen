@@ -92,7 +92,8 @@ function hookFrame(composable: string, name: FrameHook, fn: (n: number) => void)
 /**
  * Registers a callback to run every frame during the `engine:before-update`
  * phase — before physics. Must be called synchronously inside a
- * {@link defineSystem} setup callback or a {@link defineActor} factory.
+ * {@link defineSystem} setup callback, a {@link defineActor} factory or a
+ * scene factory (`defineScene`).
  *
  * @param fn - Callback receiving delta time in seconds.
  * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system, an actor factory or a scene factory run by `startScenes`.
@@ -104,7 +105,8 @@ export function onBeforeUpdate(fn: UpdateFn): void {
 /**
  * Registers a callback to run every frame during the `engine:update` phase —
  * after physics. Must be called synchronously inside a {@link defineSystem}
- * setup callback or a {@link defineActor} factory.
+ * setup callback, a {@link defineActor} factory or a scene factory
+ * (`defineScene`).
  *
  * @param fn - Callback receiving delta time in seconds.
  * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system, an actor factory or a scene factory run by `startScenes`.
@@ -116,7 +118,7 @@ export function onUpdate(fn: UpdateFn): void {
 /**
  * Registers a callback to run every frame during the `engine:after-update`
  * phase. Must be called synchronously inside a {@link defineSystem} setup
- * callback or a {@link defineActor} factory.
+ * callback, a {@link defineActor} factory or a scene factory (`defineScene`).
  *
  * @param fn - Callback receiving delta time in seconds.
  * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system, an actor factory or a scene factory run by `startScenes`.
@@ -128,8 +130,8 @@ export function onAfterUpdate(fn: UpdateFn): void {
 /**
  * Registers a callback to run once per display frame during `engine:render`.
  * `alpha` is the interpolation factor, not a delta time. Must be called
- * synchronously inside a {@link defineSystem} setup callback or a
- * {@link defineActor} factory.
+ * synchronously inside a {@link defineSystem} setup callback, a
+ * {@link defineActor} factory or a scene factory (`defineScene`).
  *
  * @param fn - Render callback. Receives `alpha`.
  * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system, an actor factory or a scene factory run by `startScenes`.
