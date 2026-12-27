@@ -56,9 +56,8 @@ function classScene(node: Class): SceneExport | undefined {
 }
 
 /**
- * A named scene wins over a default `defineScene` export: an exported `defineScene` const, or an
- * exported class with a literal `name`. A default class stays its file's scene unless a named const
- * sits beside it. `binding` is the name a default `defineScene` export is imported under.
+ * A named scene wins over a default export: an exported `defineScene` const, or an exported class
+ * with a literal `name`. `binding` is the name a default `defineScene` export is imported under.
  */
 export function sceneExport(
   program: Program,
@@ -103,8 +102,9 @@ export function sceneExport(
     }
   }
 
-  if (byDefault !== undefined) return direct ?? listed ?? byDefault;
-  // The const made `declared` register the default class without `new`.
-  if (declared.isDefault) return direct?.isConst === true ? direct : declared;
-  return (direct === undefined ? listed : undefined) ?? declared;
+  const named = direct ?? listed;
+  if (named === undefined) return byDefault ?? declared;
+  // Beside a default export the named scene wins. With none, a declaration keeps what the walk read.
+  const beside = byDefault !== undefined || declared.isDefault;
+  return direct === undefined || beside ? named : declared;
 }
