@@ -104,17 +104,14 @@ impl ChunkBoxes {
             place: own.compute_aabb(),
             flush,
         };
-        let mut bare = out;
-        for axis in 0..2 {
+        let covered = (0..2).any(|axis| {
             let points = rigid.solver_contacts.iter();
             let points = points.map(|c| if first { c.anchor1 } else { c.anchor2 });
-            if side.covers(axis, out[axis], points) {
-                bare[axis] = 0.0;
-            }
-        }
+            side.covers(axis, out[axis], points)
+        });
         // A buried body, its middle in a box, keeps what Rapier has: with contacts gone or turned
         // it can fall out of the map. One that slides or lands is half its height over the surface.
-        if bare == out || side.buried() {
+        if !covered || side.buried() {
             return false;
         }
         // What does not touch yet is the neighbour's: a turning body meets a corner too soon.
@@ -122,13 +119,8 @@ impl ChunkBoxes {
         if rigid.solver_contacts.is_empty() {
             return true;
         }
-        // A corner is turned to its bare side. A side is turned to the side the body leaves by.
-        let up = if bare.abs().max_element() > ALONG {
-            let axis = usize::from(bare.x.abs() <= ALONG);
-            Vector::AXES[axis] * bare[axis].signum()
-        } else if let Some(up) = side.way_out() {
-            up
-        } else {
+        // The contact is turned to the side the body leaves by.
+        let Some(up) = side.way_out() else {
             return false;
         };
         let axis = usize::from(up.x == 0.0);
