@@ -62,7 +62,8 @@ export interface UseCharacterControllerHandle {
    * Puts the body at `(x, y, z)` at once, through a wall too, and the node of `useTransform3D()`
    * with it. The numbers are world units, under a parent too. The angle is kept, and the next
    * `move()` starts from there. Nothing while the hero is disabled or released.
-   * @param x - Target X in world units, finite and within ±1e7. So are `y` and `z`.
+   * @param x - Target X in world units, under a parent too; finite and within ±1e7. So are
+   * `y` and `z`.
    * @throws {GwenError} `PHYSICS3D:INVALID_QUERY` for a refused number: the hero stays.
    * `PHYSICS3D:STALE_ENTITY` after the actor is destroyed, `CORE:ENGINE_DISPOSED` after the
    * engine teardown.
