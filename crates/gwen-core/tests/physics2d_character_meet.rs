@@ -178,25 +178,6 @@ fn of(meets: &[Meet], slot: u32) -> Trace {
     })
 }
 
-/// `mirrored` at `unit` world units per metre.
-fn mirrored_at(
-    unit: f32,
-    scene: impl Fn(&mut Scene) -> Result<Trace, Physics2DError>,
-) -> Result<Trace, Physics2DError> {
-    let ways = [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)];
-    let mut first = Trace::new();
-    for (side, up) in ways.into_iter().take(if cfg!(miri) { 1 } else { 4 }) {
-        let trace = scene(&mut Scene::new(side, up, unit, 9.81)?)?;
-        if first.is_empty() {
-            first = trace;
-        } else {
-            let same = close(&first, &trace);
-            assert_eq!(same, true, "side {side} up {up}: {first:?} {trace:?}");
-        }
-    }
-    Ok(first)
-}
-
 fn check(trace: &[f32], want: &[f32], case: &str) {
     let same = close(trace, want);
     assert_eq!(same, true, "{case}: {trace:?}, not {want:?}");
@@ -661,27 +642,12 @@ fn not_listed() -> Fallible {
         scene.block_of(0, (-0.6, -0.31), (0.5, 0.9), (0, (2, EVERY)))?;
         scene.block_of(0, (0.31, 0.6), (0.5, 0.9), (1, mine))?;
         let off = scene.block((0.31, 0.6), (1.0, 1.4))?;
-        let id = scene.engine.create_entity().map_err(Physics2DError::Core)?;
+        let asleep = scene.block((-0.6, -0.31), (1.0, 1.4))?;
+        let generation = scene.engine.get_entity_generation(asleep);
         let added = scene
             .engine
-            .add_component(id.index(), id.generation(), kind, &[0; 4]);
+            .add_component(asleep, generation, kind, &[0; 4]);
         assert_eq!(added.map_err(Physics2DError::Core)?, true, "the row");
-        let (x, y) = scene.at(-0.45, 1.2);
-        let handle = scene.engine.physics_add_rigid_body(
-            id.index(),
-            Some(x),
-            Some(y),
-            0,
-            1.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            None,
-            None,
-        )?;
-        scene.boxed(handle, (0.14, 0.2), (0.0, 0.0), 0, SOLID)?;
         let (x, y) = scene.at(0.0, -0.01);
         let chunk = scene
             .engine
@@ -693,9 +659,7 @@ fn not_listed() -> Fallible {
         scene.boxed(handle, (0.1, 0.1), (0.0, 0.0), 9, (0, mine))?;
         scene.engine.physics_step(DT)?;
         scene.engine.physics_set_collider_enabled(off, 0, false)?;
-        let slept = scene
-            .engine
-            .set_entity_dormant(id.index(), id.generation(), true);
+        let slept = scene.engine.set_entity_dormant(asleep, generation, true);
         assert_eq!(slept.map_err(Physics2DError::Core)?, true, "dormant");
         let mut trace = Trace::new();
         for dx in [0.0, 0.2] {
