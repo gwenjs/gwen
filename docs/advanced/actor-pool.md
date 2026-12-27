@@ -255,7 +255,7 @@ Two exceptions:
 - A field with no default, on a component `init` does not write, keeps its last value.
 - A prefab component removed during the previous life stays absent.
 
-With no `set.at`, no `set.at3d` and no `at` or `rotation` in the place, the 2D and 3D nodes of the slot go back to the origin, unrotated. The 3D scale stays. A pose the factory set itself does not come back: use `set.at` or `onReset`.
+With no `set.at`, no `set.at3d` and no `at` or `rotation` in the place, the 2D and 3D nodes of the slot go back to the origin, unrotated. The 3D scale stays. A pose the factory set itself does not come back: use `set.at` or `onReset`. The 3D node also goes back with an `at` or a `rotation`, unless `set.at3d`, or an `at` of three numbers on an actor with no prefab, places it.
 
 An actor with no prefab is the exception for the 3D scale. Once its slot had an `at` of three numbers, a later life with two numbers, or none, puts its 3D node back at 0,0,0, unrotated, at scale 1.
 

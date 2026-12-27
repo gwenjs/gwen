@@ -8,6 +8,7 @@ import { GwenError, type SpawnPlace } from "@gwenjs/schema";
 import { uncheckedAt } from "@gwenjs/kit";
 
 import type { EntityId } from "../../../engine/engine-api";
+import { snapTransformHistory } from "../../../bridge/history-snap";
 import { setEntityDormant } from "../../../engine/engine-internals";
 import { entityIndex } from "../../../types/entity";
 import { SpawnErrorCodes } from "../../../errors.generated";
@@ -91,9 +92,8 @@ export function createPoolReuse<Props, PublicAPI>(
 
   /**
    * Writes the rows, what `init` set included, wakes the slot and writes the pose of `set.at` or
-   * `set.at3d` under `place` and its parent, then releases `run`. With no `set.at`, no `set.at3d`
-   * and no `at` or `rotation` in `place`, the nodes go to the origin, unrotated. False when the
-   * entity is gone.
+   * `set.at3d` under `place` and its parent, then releases `run`. A node that takes no pose goes to
+   * the origin, unrotated. False when the entity is gone.
    */
   function write(
     engine: PoseEngine,
@@ -107,6 +107,7 @@ export function createPoolReuse<Props, PublicAPI>(
       const idx = entityIndex(id);
       let scale = place?.scale;
       let deep = false;
+      let unwritten = false;
       if (PREFAB_INIT && run !== null && run.pose === 3) {
         movePose3D(engine, idx, run, place);
         scale = undefined;
@@ -123,12 +124,16 @@ export function createPoolReuse<Props, PublicAPI>(
       } else {
         writeSpawnPose(engine, id, run, true, place);
         if (__GWEN_DEV__) warnFlatZ(engine, actorName, place);
-        const posed = place?.at !== undefined || place?.rotation !== undefined;
-        if (!posed && !(PREFAB_INIT && run?.pose === 2)) resetPose3D(engine, idx);
+        unwritten = true;
       }
       parents.write(engine, id, place?.parent?.entityId, deep);
       // `onReset` reads the new pose, and the scale of the place or 1.
-      freshenReuseNode(engine.tryInject("wasm:bridge"), idx, scale);
+      const owner = engine.tryInject("wasm:bridge");
+      // A 3D node nothing wrote still holds the last life. With no node, no other call.
+      if (freshenReuseNode(owner, idx, scale) && unwritten) {
+        resetPose3D(engine, idx);
+        snapTransformHistory(owner, idx);
+      }
       return true;
     } finally {
       releaseRun(run);

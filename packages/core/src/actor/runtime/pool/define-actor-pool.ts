@@ -81,8 +81,9 @@ export function actorPluginOf(definition: object): GwenPlugin {
  * - A reuse runs the prefab `init` with the props of this `acquire()`, resets the rows, patches
  *   them and moves the node to `set.at` or `set.at3d` under the place of this `acquire()`, all
  *   before `onReset`. With no `set.at`, no `set.at3d` and no `at` or `rotation` in the place, the
- *   2D and 3D nodes go back to the origin, unrotated, and the 3D scale stays. A pose set by the
- *   factory does not come back. An `init` that throws is rethrown: the slot stays as it was and no callback runs. The same
+ *   2D node goes back to the origin, unrotated. The 3D node does too, at its 3D scale, unless
+ *   `set.at3d`, or an `at` of three numbers on an actor with no prefab, places it. A pose set by
+ *   the factory does not come back. An `init` that throws is rethrown: the slot stays as it was and no callback runs. The same
  *   holds when `init` writes a component a previous life removed:
  *   `CORE:PREFAB_SET_UNKNOWN_COMPONENT`.
  * - A reuse also puts the 2D local scale back to `1,1`, or to the scale of the place, so a scale
