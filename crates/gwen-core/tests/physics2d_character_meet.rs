@@ -670,6 +670,31 @@ fn not_listed() -> Fallible {
     })?;
     let only = [1.0, 0.0, 0.0, 0.0, -1.0, 1.0];
     check(&trace, &only.repeat(2), "only the control");
+    // The way up of a climb is not a meeting, what it goes over to is. Nothing that a climb
+    // or a snap not taken hits is met.
+    let casts = mirrored(|scene| {
+        scene.floor()?;
+        let wall = scene.block((0.8, 1.0), (0.0, 3.0))?;
+        let ceiling = scene.block((-0.5, 0.5), (1.31, 1.5))?;
+        scene.block((-4.2, -3.0), (0.0, 0.3))?;
+        let head = scene.block((-4.15, -3.9), (1.4, 1.6))?;
+        scene.enemy(1, (8.5, 9.0), (0.0, 0.3))?;
+        let low = scene.block((8.55, 8.8), (1.4, 1.6))?;
+        let under = scene.hero(Shape::Box, 0.0, REST)?;
+        let climbs = scene.hero(Shape::Box, -5.0, REST)?;
+        let jumps = scene.hero(Shape::Box, 5.0, REST + 0.2)?;
+        let refused = scene.hero(Shape::Box, 7.9, REST)?;
+        scene.snap = 0.3;
+        let meets = scene.meet(under, 0.5, -0.02)?;
+        let mut trace = of(&meets, ceiling);
+        trace.extend(of(&meets, wall));
+        trace.extend(of(&scene.meet(climbs, 0.7, -0.02)?, head));
+        trace.extend(seen(&scene.meet(jumps, 0.0, 0.1)?, &[]));
+        trace.extend(of(&scene.meet(refused, 0.7, -0.02)?, low));
+        Ok(trace)
+    })?;
+    let met = [-1.0, 0.0, 1.0, -1.0, 0.0, 1.0, 0.0];
+    check(&casts, &met, "the casts of a move");
     Ok(())
 }
 
