@@ -272,6 +272,8 @@ fn pass_count(
             push(&mut world, side, i, way * speed);
         }
         world.step(DT)?;
+        let hop = (0..60).find(|&i| at(&world, side, i).1 < REST - CLOSE);
+        assert_eq!(hop, None, "a box left the floor");
     }
     let past = |u: f32| {
         if left {
@@ -402,7 +404,7 @@ fn into(third: &[Slab], face: f32, crated: bool) -> Result<(f32, f32), Physics2D
 fn into_a_step_of_metres() -> Result<(f32, f32), Physics2DError> {
     let side = Side::Floor;
     let mut world = PhysicsWorld::with_length_unit(0.0, 9.81, 1.0)?;
-    for (id, top) in [10.0, 10.0, 9.0].into_iter().enumerate() {
+    for (id, top) in [10.0, 10.0, 9.9].into_iter().enumerate() {
         let from = id as f32 * 16.0;
         let handle = world.load_tilemap_chunk_body(id as u32, PSEUDO | id as u32, from, 0.0)?;
         let part = Slab {
@@ -885,13 +887,19 @@ fn inside_one_chunk_only_what_is_bare_holds() -> Res {
     }
     let past = (0..60).filter(|&i| at(&wall, side, i).1 > 512.0).count();
     assert_eq!(past, 60);
-    // A floor of two boxes with a tile on each end: each inside corner holds, the joint does not.
-    let tile = |from: f32| Slab {
-        top: TOP - THICK,
+    // A floor of two boxes with a step on each end, one of them low: each holds, the joint does not.
+    let tile = |from: f32, high: f32| Slab {
+        top: TOP - high,
+        thick: high,
         ..slab(from, from + THICK)
     };
     let mut pit = world(side)?;
-    let boxes = [slab(0.0, 256.0), slab(256.0, 512.0), tile(0.0), tile(480.0)];
+    let boxes = [
+        slab(0.0, 256.0),
+        slab(256.0, 512.0),
+        tile(0.0, THICK),
+        tile(480.0, 6.0),
+    ];
     load(&mut pit, side, 0, &boxes, ground(0.5))?;
     spawn(&mut pit, side, HERO, (100.0, REST), Shape::Box, 0.5)?;
     for (speed, face) in [(SPEED, 480.0 - HALF), (-SPEED, THICK + HALF)] {
