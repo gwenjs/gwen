@@ -139,6 +139,18 @@ function codeOf(run: () => unknown): string {
   return "no throw";
 }
 
+/** The code of what `run` throws, and whether its message holds `"name"`. */
+function refusalOf(run: () => unknown, name: string): [string, boolean] {
+  try {
+    run();
+  } catch (err: unknown) {
+    if (err instanceof GwenError) return [err.code, err.message.includes(`"${name}"`)];
+    if (err instanceof Error) return [err.name, false];
+    throw err;
+  }
+  return ["no throw", false];
+}
+
 /** The names `run` answers, each once and sorted, or the code of what it throws. */
 function answer(world: World, run: () => readonly (EntityId | undefined)[]): string[] | string {
   let ids: readonly (EntityId | undefined)[] = [];
@@ -201,6 +213,21 @@ describe("2D collision groups in queries", () => {
         ...Object.fromEntries(casts.map((name) => [name, nearest])),
       })),
     );
+  });
+
+  it("2d a query refuses a layer name", async () => {
+    const world = await openWorld();
+    // What plain JS can pass: the types take no name. `toString` is a key of every object.
+    const cases: [Groups2d, string][] = JSON.parse('[["wall","wall"],[["toString"],"toString"]]');
+    const found = cases.map(([groups, given]) =>
+      Object.fromEntries(
+        Object.entries(EVERY).map(([name, query]) => [
+          name,
+          refusalOf(() => query(world, groups)(), given),
+        ]),
+      ),
+    );
+    expect(found).toEqual(cases.map(() => each(EVERY, ["PHYSICS:INVALID_COLLISION_GROUPS", true])));
   });
 
   it("2d query second table", async () => {
