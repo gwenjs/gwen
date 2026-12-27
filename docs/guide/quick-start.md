@@ -5,7 +5,7 @@ description: Get a GWEN project running in under five minutes.
 
 # Quick Start
 
-The fastest way to start a GWEN project is with the create scaffold. In seconds, you'll have a working game template with all the tooling set up.
+The fastest way to start a GWEN project is with the `gwen init` command. In seconds, you'll have a working game template with all the tooling set up.
 
 ## Prerequisites
 
@@ -18,14 +18,16 @@ If you don't have pnpm, install it globally: `npm install -g pnpm`
 
 ## Create a Project
 
+v1 is not on npm yet: the project made by the published CLI (0.1.0) does not install.
+
 ```sh
-pnpm create @gwenjs/create my-game
+pnpm dlx @gwenjs/cli init my-game
 cd my-game
-pnpm install:all
+pnpm install
 pnpm dev
 ```
 
-Your browser should open to `http://localhost:5173` with your first game running.
+Open `http://localhost:3000` to play your first game.
 
 ## Project Layout
 
@@ -34,17 +36,34 @@ The scaffold creates a structured game project:
 ```
 my-game/
 ├── gwen.config.ts           # Build config (modules, engine options)
+├── package.json
+├── tsconfig.json
+├── oxlint.json
+├── .oxfmtrc.json
+├── README.md
 └── src/
     ├── components/          # defineComponent() definitions
-    │   └── Position.ts
+    │   └── Game.ts
     ├── systems/             # defineSystem() implementations
-    │   └── Movement.ts
+    │   ├── Collision.ts
+    │   ├── Input.ts
+    │   ├── Movement.ts
+    │   ├── Render.ts
+    │   └── Spawn.ts
     ├── scenes/              # defineScene() definitions
-    │   └── GameScene.ts
+    │   ├── GameScene.ts
+    │   ├── MenuScene.ts
+    │   └── PauseScene.ts
     ├── actors/              # defineActor() — instance-based entities
+    │   ├── Asteroid.ts
     │   └── Player.ts
-    └── prefabs/             # definePrefab() — reusable templates
-        └── Bullet.ts
+    ├── prefabs/             # definePrefab() — reusable templates
+    │   ├── Asteroid.ts
+    │   ├── Bullet.ts
+    │   └── Player.ts
+    ├── plugins/             # your own plugins
+    ├── assets/              # game assets
+    └── utils/               # shared helpers
 ```
 
 ## Build Configuration — `gwen.config.ts`

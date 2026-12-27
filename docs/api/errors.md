@@ -105,9 +105,9 @@ Cause. The call is outside `defineActor()`. Fix. Capture the handle synchronousl
 
 ### CORE:OUTSIDE_SYSTEM_CONTEXT {#core-outside-system-context}
 
-Cause. The call is outside `defineSystem()` or `defineActor()`. Fix. Capture the handle synchronously in the factory, then use it as a closure after await.
+Cause. The call is outside `defineSystem()`, `defineActor()` or a `defineScene()` factory. Fix. Capture the handle synchronously in the factory, then use it as a closure after await.
 
-`onBeforeUpdate`, `onUpdate`, `onAfterUpdate`, and `onRender` throw this code. They throw it inside a `defineScene()` factory and inside a plugin `setup()` too: only a system or an actor owns a frame loop.
+`onBeforeUpdate`, `onUpdate`, `onAfterUpdate`, and `onRender` throw this code. They run in a system, an actor or a `defineScene()` factory, and throw in `onEnter`, in a plugin `setup()` and outside a scope.
 
 ### CORE:OUTSIDE_SCENE_CONTEXT {#core-outside-scene-context}
 

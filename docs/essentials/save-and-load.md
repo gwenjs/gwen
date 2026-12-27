@@ -51,7 +51,7 @@ export const Menu = defineScene("Menu", () => {
 ```
 
 - `load()` fills the stores in place: the object `useStore` gave stays the same.
-- Each store gets the values of a new `init()`, then the saved ones. A field added since the save has its `init()` value. A store that is not in the save starts again. An array store gets exactly the saved elements.
+- Each store gets the values of a new `init()`, then the saved ones. A field added since the save has its `init()` value, at the first level of a store only. A field added inside a nested object is missing after `load()`: raise `version` and add it in `migrate` (see [Update your game](#update-your-game)). A store that is not in the save starts again. An array store gets exactly the saved elements.
 
 `load()` fills every store or none. It rejects only when the storage fails: a bad save resolves `{ ok: false, reason }`.
 

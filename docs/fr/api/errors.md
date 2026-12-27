@@ -105,9 +105,9 @@ Cause. L'appel est hors de `defineActor()`. Fix. Capturez la poignée dans la fa
 
 ### CORE:OUTSIDE_SYSTEM_CONTEXT {#core-outside-system-context}
 
-Cause. L'appel est hors de `defineSystem()` ou `defineActor()`. Fix. Capturez la poignée dans la fabrique, puis utilisez-la comme closure après `await`.
+Cause. L'appel est hors de `defineSystem()`, de `defineActor()` ou d'une fabrique `defineScene()`. Fix. Capturez la poignée dans la fabrique, puis utilisez-la comme closure après `await`.
 
-`onBeforeUpdate`, `onUpdate`, `onAfterUpdate` et `onRender` lancent ce code. Ils le lancent aussi dans une fabrique `defineScene()` et dans le `setup()` d'un plugin : seul un système ou un acteur possède une boucle de frame.
+`onBeforeUpdate`, `onUpdate`, `onAfterUpdate` et `onRender` lancent ce code. Ils fonctionnent dans un système, un acteur ou une fabrique `defineScene()`, et lèvent dans `onEnter`, dans le `setup()` d'un plugin et hors de toute portée.
 
 ### CORE:OUTSIDE_SCENE_CONTEXT {#core-outside-scene-context}
 

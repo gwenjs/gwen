@@ -27,5 +27,7 @@ features:
     details: First-class Vite integration with auto-imports and scene routing.
   - icon: 📦
     title: Zero Config
-    details: A single `pnpm create @gwenjs/create my-game` gets you a working game in minutes.
+    details: A starter game with the tooling already set up.
+    link: /guide/quick-start
+    linkText: Quick Start
 ---

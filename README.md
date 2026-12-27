@@ -44,10 +44,12 @@ The first 3D renderer strategy is an optional three.js adapter (`@gwenjs/rendere
 
 ## Quick Start
 
+v1 is not on npm yet: the project made by the published CLI (0.1.0) does not install.
+
 ```sh
-pnpm create @gwenjs/create my-game
+pnpm dlx @gwenjs/cli init my-game
 cd my-game
-pnpm install:all
+pnpm install
 pnpm dev
 ```
 

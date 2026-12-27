@@ -27,5 +27,7 @@ features:
     details: Intégration Vite native avec auto-imports et routage de scènes.
   - icon: 📦
     title: Configuration zéro
-    details: Un simple `pnpm create @gwenjs/create my-game` vous donne un jeu fonctionnel en quelques minutes.
+    details: Un jeu de départ avec les outils déjà configurés.
+    link: /fr/guide/quick-start
+    linkText: Démarrage rapide
 ---

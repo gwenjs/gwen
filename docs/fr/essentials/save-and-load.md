@@ -51,7 +51,7 @@ export const Menu = defineScene("Menu", () => {
 ```
 
 - `load()` remplit les stores sur place : l'objet donné par `useStore` reste le même.
-- Chaque store reçoit les valeurs d'un nouvel `init()`, puis les valeurs sauvegardées. Un champ ajouté depuis la sauvegarde prend sa valeur d'`init()`. Un store absent de la sauvegarde repart de zéro. Un store tableau reçoit exactement les éléments sauvegardés.
+- Chaque store reçoit les valeurs d'un nouvel `init()`, puis les valeurs sauvegardées. Un champ ajouté depuis la sauvegarde prend sa valeur d'`init()`, au premier niveau du store seulement. Un champ ajouté dans un objet imbriqué manque après `load()` : augmentez `version` et ajoutez-le dans `migrate` (voir [Mettre à jour votre jeu](#mettre-a-jour-votre-jeu)). Un store absent de la sauvegarde repart de zéro. Un store tableau reçoit exactement les éléments sauvegardés.
 
 `load()` remplit tous les stores ou aucun. Il ne rejette que si le stockage échoue : une mauvaise sauvegarde rend `{ ok: false, reason }`.
 
