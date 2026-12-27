@@ -774,6 +774,4 @@ const orchestrator = createTilemapChunkOrchestrator(physics, {
 // Methods: syncVisibleChunks(chunks), patchChunk(cx, cy, source), dispose()
 ```
 
-A dynamic body slides across the seam of two chunks: a side of a box that a box of another chunk covers does not hold it. A neighbour that would not hold the body covers nothing: one-way, sensor, disabled, or in a group the body does not touch.
-
-One limit: two boxes of the same chunk, like two ordinary bodies side by side, can still stop a sliding body at their seam.
+A dynamic body slides across the seam of two chunks: a side of a box that a box of another chunk covers does not hold it. A neighbour that would not hold the body covers nothing: one-way, sensor, disabled, or in a group the body does not touch. One limit: two boxes of the same chunk, like two ordinary bodies side by side, can still stop a sliding body at their seam.

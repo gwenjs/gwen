@@ -141,8 +141,7 @@ fn passing_segments(
     passing
 }
 
-/// The hooks of a step: the seams of the chunks, then the one-way ones for the segments that are
-/// not passed through.
+/// The hooks of a step: the seams of chunks, then one-way for the segments not passed through.
 struct StepHooks<'a> {
     one_way: OneWayHooks<'a>,
     passing: Vec<Passing>,

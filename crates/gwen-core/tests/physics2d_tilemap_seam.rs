@@ -538,8 +538,10 @@ fn a_body_buried_on_a_seam_is_pushed_out_as_from_one_chunk() -> Res {
                 for deep in [12.0, 16.0, 28.0] {
                     let end = buried(side, shape, off, deep, false)?;
                     let wide = buried(side, shape, off, deep, true)?;
-                    let gap = (end.0 - wide.0).abs().max((end.1 - wide.1).abs());
-                    if !(gap <= CLOSE && end.1 < TOP) {
+                    // As high as from one chunk. Along the surface it may drift a little:
+                    // two boxes hold it at other points than one does.
+                    let along = (end.0 - wide.0).abs() <= HALF / 2.0;
+                    if !(along && (end.1 - wide.1).abs() <= CLOSE && end.1 < TOP) {
                         wrong.push((side, shape, off, deep, end, wide));
                     }
                 }
