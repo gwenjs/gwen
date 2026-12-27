@@ -70,7 +70,31 @@ function linesMatching(file: string, patterns: readonly RegExp[]): string[] {
     });
 }
 
+/** What the migration row of the old layer options says to write now. */
+const MIGRATED = [
+  {
+    file: "docs/api/physics-core.md",
+    cell: "`group`, a group of `defineCollisions`, on a collider; `groups`, a group or a list of them, on a spatial query",
+  },
+  {
+    file: "docs/fr/api/physics-core.md",
+    cell: "`group`, un groupe de `defineCollisions`, sur un collider ; `groups`, un groupe ou une liste de groupes, sur une requête spatiale",
+  },
+];
+
 describe("defineLayers is removed", () => {
+  it("the layers migration row sends a query to groups", () => {
+    const cells = MIGRATED.map(({ file }) =>
+      read(file)
+        .split("\n")
+        .find((line) => line.includes("`membershipLayers`"))
+        ?.split("|")
+        .at(-2)
+        ?.trim(),
+    );
+    expect(cells).toEqual(MIGRATED.map(({ cell }) => cell));
+  });
+
   it("no tracked file says defineLayers", () => {
     const files = trackedFiles();
     expect(files).toContain(GUARD);
