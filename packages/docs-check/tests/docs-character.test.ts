@@ -171,6 +171,16 @@ describe("character controller guide", () => {
     expect(menus).toContain("link: '/fr/physics/character-controller'");
   });
 
+  it("jump on the triggered state", () => {
+    const sources = ["physics2d", "physics3d"].map(
+      (name) => `packages/${name}/src/composables/use-character-controller.ts`,
+    );
+    for (const file of [...PAGES, ...sources]) {
+      expect(textOf(file), file).toContain("(jump.isJustTriggered ?");
+      expect(textOf(file), file).not.toContain("jump.pressed");
+    }
+  });
+
   it("shows the 2D hero", () => {
     for (const file of PAGES) {
       const heroes = fencesOf(file).filter((fence) => fence.code.includes('"@gwenjs/physics2d"'));
