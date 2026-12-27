@@ -648,6 +648,11 @@ fn an_upright_box_sunk_on_a_seam_comes_up_as_from_one_chunk() -> Res {
         }
     }
     assert_eq!(wrong, []);
+    // A turning pole 100 tall, sunk with its middle over the surface, stays in the map.
+    let shape = Shape::Loose(5.0, 50.0);
+    let from = (2.0 * CHUNK + 1.0, 312.0);
+    let pole = under_rows(Side::Floor, Ground::Rows, true, &[32.0, 512.0], shape, from)?;
+    assert_eq!(pole.1 < TOP, true, "pole: {pole:?}");
     Ok(())
 }
 
