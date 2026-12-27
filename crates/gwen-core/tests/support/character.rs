@@ -250,10 +250,18 @@ pub fn close(a: &[f32], b: &[f32]) -> bool {
 pub fn mirrored(
     scene: impl Fn(&mut Scene) -> Result<Trace, Physics2DError>,
 ) -> Result<Trace, Physics2DError> {
+    mirrored_at(1.0, scene)
+}
+
+/// `mirrored` at `unit` world units per metre.
+pub fn mirrored_at(
+    unit: f32,
+    scene: impl Fn(&mut Scene) -> Result<Trace, Physics2DError>,
+) -> Result<Trace, Physics2DError> {
     let ways = [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)];
     let mut first = Trace::new();
     for (side, up) in ways.into_iter().take(if cfg!(miri) { 1 } else { 4 }) {
-        let trace = scene(&mut Scene::new(side, up, 1.0, 9.81)?)?;
+        let trace = scene(&mut Scene::new(side, up, unit, 9.81)?)?;
         if first.is_empty() {
             first = trace;
         } else {
