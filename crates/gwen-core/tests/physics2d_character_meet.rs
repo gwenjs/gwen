@@ -286,14 +286,19 @@ fn landing() -> Fallible {
 #[test]
 fn head_on() -> Fallible {
     for (shape, kind) in enemies() {
-        // Into a still one, to its right.
+        // Into a still one: on the floor, then in the air, where no climb meets it for the walk.
         let still = mirrored(|scene| {
             let floor = scene.floor()?;
             let enemy = scene.block_of(kind, (1.0, 1.6), (0.0, 1.0), SOLID)?;
             let hero = scene.hero(shape, 0.5, REST)?;
-            Ok(seen(&scene.meet(hero, 0.5, -0.02)?, &[floor, enemy]))
+            let flies = scene.hero(shape, 2.1, REST + 0.2)?;
+            let mut trace = seen(&scene.meet(hero, 0.5, -0.02)?, &[floor, enemy]);
+            trace.extend(of(&scene.meet(flies, -0.5, 0.0)?, enemy));
+            Ok(trace)
         })?;
-        let want = [2.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, -1.0, 0.0, 1.0];
+        let want = [
+            2.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, -1.0, 0.0, 1.0, 1.0, 0.0, 1.0,
+        ];
         check(&still, &want, &format!("{shape:?} {kind} still"));
         // Face to face: each move that the enemy shortens, it is met.
         let face = mirrored(|scene| {
@@ -689,7 +694,7 @@ fn not_listed() -> Fallible {
         let mut trace = of(&meets, ceiling);
         trace.extend(of(&meets, wall));
         trace.extend(of(&scene.meet(climbs, 0.7, -0.02)?, head));
-        trace.extend(seen(&scene.meet(jumps, 0.0, 0.1)?, &[]));
+        trace.extend(seen(&scene.meet(jumps, 0.0, 0.02)?, &[]));
         trace.extend(of(&scene.meet(refused, 0.7, -0.02)?, low));
         Ok(trace)
     })?;
