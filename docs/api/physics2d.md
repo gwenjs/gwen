@@ -207,7 +207,7 @@ The body is built when the factory returns, or at a first `moveTo`, `teleport` o
 
 `useCharacterController(options?: CharacterControllerOpts): UseCharacterControllerHandle`
 
-Makes the actor a character: its kinematic body, driven by `move(velocity, dt)` over slopes and steps. Options: `slopeLimit` (45, degrees), `stepHeight` (0.35 times `pixelsPerMeter`) and `snapToGround` (0.2 times `pixelsPerMeter`), in world units. The handle reads `grounded`, `groundNormal` and `groundEntity`. Guide: [Character controller](/physics/character-controller).
+Makes the actor a character: its kinematic body, driven by `move(velocity, dt)` over slopes and steps. Options: `slopeLimit` (45, degrees), `stepHeight` (0.35 times `pixelsPerMeter`) and `snapToGround` (0.2 times `pixelsPerMeter`), in world units. The handle reads `grounded`, `groundNormal` and `groundEntity`. `teleport(x, y)` puts the hero at a place at once. Guide: [Character controller](/physics/character-controller).
 
 ### useJoint(options)
 

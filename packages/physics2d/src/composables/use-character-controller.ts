@@ -47,8 +47,8 @@ export interface CharacterControllerOpts {
 /**
  * Handle returned by {@link useCharacterController}.
  * The three reads describe the ground at the end of the last `move()`. They are `false` and
- * `null` before the first one, and again after a disable, a pool release, a hot swap or the
- * plugin teardown.
+ * `null` before the first one, and again after a `teleport()`, a disable, a pool release, a hot
+ * swap or the plugin teardown.
  */
 export interface UseCharacterControllerHandle {
   /** `true` on a ground no steeper than `slopeLimit`. */
@@ -66,6 +66,15 @@ export interface UseCharacterControllerHandle {
    * for a refused number, `COLLIDER_NOT_FOUND` for a body with no solid collider.
    */
   move(velocity: Vec2, dt: number): void;
+  /**
+   * Puts the body and the node at `(x, y)` at once, through a wall too. The angle is kept, and the
+   * next `move()` starts from there. Nothing while the hero is disabled, released or destroyed.
+   * @param x - Target X in world units, finite and within ±1e7.
+   * @param y - Target Y in world units, finite and within ±1e7.
+   * @throws {GwenError} `PHYSICS2D:INVALID_POSITION` for a refused number: the hero stays.
+   * `CORE:ENGINE_DISPOSED` after the engine teardown.
+   */
+  teleport(x: number, y: number): void;
 }
 
 /**
@@ -169,6 +178,12 @@ export function useCharacterController(
       normal[0] = answer.getFloat32(address + 8, true);
       normal[1] = answer.getFloat32(address + 12, true);
       read = null;
+    },
+    teleport(x: number, y: number): void {
+      if (!record.active) return;
+      record.build();
+      physics.teleportBody(entityId, x, y);
+      forget();
     },
   };
 }

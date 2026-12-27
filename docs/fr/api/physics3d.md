@@ -178,7 +178,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 `useCharacterController(options?: CharacterControllerOpts): UseCharacterControllerHandle`
 
-Fait de l'acteur un personnage : son corps cinématique, piloté par `move(velocity, dt)` sur les pentes, les marches et les plateformes mobiles. Options : `stepHeight` (0.35 m), `slopeLimit` (45, degrés), `skinWidth` (0.02 m), `snapToGround` (0.2 m), `slideOnSteepSlopes` et `applyImpulsesToDynamic` (true). Le handle donne `grounded`, `groundNormal` et `groundEntity`. Un monde en contient 32. Guide : [Contrôleur de personnage](/fr/physics/character-controller).
+Fait de l'acteur un personnage : son corps cinématique, piloté par `move(velocity, dt)` sur les pentes, les marches et les plateformes mobiles. Options : `stepHeight` (0.35 m), `slopeLimit` (45, degrés), `skinWidth` (0.02 m), `snapToGround` (0.2 m), `slideOnSteepSlopes` et `applyImpulsesToDynamic` (true). Le handle donne `grounded`, `groundNormal` et `groundEntity`. `teleport(x, y, z)` place le héros aussitôt à un endroit. Un monde en contient 32. Guide : [Contrôleur de personnage](/fr/physics/character-controller).
 
 ### Colliders
 

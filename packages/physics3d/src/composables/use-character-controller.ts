@@ -2,12 +2,13 @@
  * @file useCharacterController() — the kinematic body of the current actor, driven by the 3D
  * character controller: ground, slopes, steps and moving platforms.
  */
-import { onDisable, onFactoryEnd, useEntityId } from "#gwen/actor";
+import { onDisable, onFactoryEnd, useEntityId, useTransform3D } from "#gwen/actor";
 import { uncheckedAt } from "@gwenjs/kit";
 import type { Vec3 } from "@gwenjs/math";
-import type { EntityId } from "@gwenjs/schema";
+import { GwenError, type EntityId } from "@gwenjs/schema";
 
 import { usePhysics3D } from "../composables";
+import { Physics3DErrorCodes } from "../errors/codes";
 import { bodyIdOf } from "../plugin/actor-body";
 import { requireLiveController } from "../plugin/character-controller";
 import { entitySlot } from "../plugin/entity-owner";
@@ -17,11 +18,29 @@ import { useDeclaredBody } from "./body-pose";
 
 /** How much an f32 ground normal can miss the slope it has: about 6e-6 on its `y`. */
 const NORMAL_ERROR = 1e-5;
+/** The farthest `teleport()` goes on an axis, as in 2D. */
+const MAX_EXTENT = 1e7;
+
+/** The body takes a NaN in silence, and the hero is gone: refuse it before the write. */
+function requirePosition(x: number, y: number, z: number): void {
+  for (const [axis, value] of [
+    ["x", x],
+    ["y", y],
+    ["z", z],
+  ] as const) {
+    if (Math.abs(value) <= MAX_EXTENT) continue;
+    throw new GwenError(
+      Physics3DErrorCodes.INVALID_QUERY,
+      `useCharacterController: teleport() ${axis} is ${value}; it must be finite and within ±1e7.`,
+    );
+  }
+}
 
 /**
  * Handle returned by {@link useCharacterController}.
  * The three reads describe the ground at the end of the last `move()`. They are `false` and
- * `null` before the first one, and again after a disable, a pool release or a hot swap.
+ * `null` before the first one, and again after a `teleport()`, a disable, a pool release or a hot
+ * swap.
  */
 export interface UseCharacterControllerHandle {
   /** `true` on a ground no steeper than `slopeLimit`. */
@@ -39,6 +58,16 @@ export interface UseCharacterControllerHandle {
    * `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED` for a new body when the world is full.
    */
   move(velocity: Vec3, dt: number): void;
+  /**
+   * Puts the body at `(x, y, z)` at once, through a wall too, and the node of `useTransform3D()`
+   * with it: on a parented node the numbers are local to the parent. The angle is kept, and the
+   * next `move()` starts from there. Nothing while the hero is disabled or released.
+   * @param x - Target X in world units, finite and within ±1e7. So are `y` and `z`.
+   * @throws {GwenError} `PHYSICS3D:INVALID_QUERY` for a refused number: the hero stays.
+   * `PHYSICS3D:STALE_ENTITY` after the actor is destroyed, `CORE:ENGINE_DISPOSED` after the
+   * engine teardown.
+   */
+  teleport(x: number, y: number, z: number): void;
 }
 
 /**
@@ -68,9 +97,10 @@ export function useCharacterController(
 ): UseCharacterControllerHandle {
   const physics = usePhysics3D();
   const entityId = useEntityId("useCharacterController");
-  const { record } = useDeclaredBody(physics, entityId, "useCharacterController", {
+  const { record, ready } = useDeclaredBody(physics, entityId, "useCharacterController", {
     kind: "kinematic",
   });
+  const node = useTransform3D();
   const ctx = bodySeams.get(physics);
   const slot = entitySlot(entityId);
   const settings = { ...options };
@@ -137,6 +167,13 @@ export function useCharacterController(
         registration !== undefined &&
         view !== undefined &&
         uncheckedAt(view, registration.slotIndex * ctx.CC_STATE_STRIDE + 2) >= minUp;
+    },
+    teleport(x: number, y: number, z: number): void {
+      if (!ready()) return;
+      requirePosition(x, y, z);
+      if (!physics.setBodyState(entityId, { position: { x, y, z } })) return;
+      node.teleport(x, y, z);
+      movedFor = undefined;
     },
   };
 }
