@@ -5,6 +5,7 @@
 import * as path from "node:path";
 import type { GwenEngineConfig, PluginDeclaration } from "@gwenjs/schema";
 import type { SceneInfo } from "./scanners/index.js";
+import { sceneBinding } from "./scanners/scene-export.js";
 
 /**
  * Resolved config the entry inlines.
@@ -76,21 +77,20 @@ export function generateScenesModule(scenes: SceneInfo[], mainScene: string | un
   }
 
   const imports = scenes
-    .map((s) =>
-      s.isDefault
-        ? `import ${s.className} from ${JSON.stringify(s.relPath)};`
-        : `import { ${s.className} } from ${JSON.stringify(s.relPath)};`,
-    )
+    .map((s) => {
+      const binding = sceneBinding(s.relPath);
+      const clause = s.isDefault ? binding : `{ ${s.className} as ${binding} }`;
+      return `import ${clause} from ${JSON.stringify(s.relPath)};`;
+    })
     .join("\n");
-
   const registrations = scenes
     .map((s) => {
       if (s.isFactory || s.isConst) {
         // `defineScene` result: `startScenes` runs its factory itself, once per engine.
-        return `  scenes.register(${s.className});`;
+        return `  scenes.register(${sceneBinding(s.relPath)});`;
       }
       // class (backward compat)
-      return `  scenes.register(new ${s.className}(scenes));`;
+      return `  scenes.register(new ${sceneBinding(s.relPath)}(scenes));`;
     })
     .join("\n");
 
