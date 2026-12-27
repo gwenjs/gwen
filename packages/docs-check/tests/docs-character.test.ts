@@ -88,6 +88,39 @@ const SAID_TELEPORT = [
     "que seul `move()` pilote",
   ],
 ] as const;
+/** What each guide says of `onMeet`. */
+const SAID_MEET = [
+  [
+    PAGES[0],
+    "## Meet other bodies",
+    [
+      "In 2D only for now.",
+      "if (!enemies.has(other)) return;",
+      "The ground is told too; a tilemap chunk is not.",
+      "A hero that stands still calls `move()` with a velocity of 0",
+      "by entity slot, then what the move hits",
+      "At most 16 are listed",
+      "`contact` is a new object at each meeting",
+      "`despawn`, `disable`, `physics.removeBody` or `teleport`",
+      "A release to a pool ends at the end of the frame: that `move()` goes on.",
+    ],
+  ],
+  [
+    PAGES[1],
+    "## Rencontrer d'autres corps",
+    [
+      "En 2D seulement pour l'instant.",
+      "if (!enemies.has(other)) return;",
+      "Le sol est signalé aussi ; un chunk de tilemap ne l'est pas.",
+      "Un héros immobile appelle `move()` avec une vitesse nulle",
+      "par slot d'entité, puis ce que le déplacement heurte",
+      "Au plus 16 sont listées",
+      "`contact` est un nouvel objet à chaque rencontre",
+      "`despawn`, `disable`, `physics.removeBody` ou `teleport`",
+      "Un retour au pool prend effet à la fin de la frame : ce `move()` continue.",
+    ],
+  ],
+] as const;
 const CONTROLLER_SECTIONS = [
   [
     "docs/physics/physics3d-composables.md",
@@ -172,6 +205,20 @@ describe("character controller guide", () => {
       );
       const [own = ""] = entry.split(/^##/m);
       expect(own, page).toContain("`teleport(");
+    }
+  });
+
+  it("tells how a hero meets", () => {
+    for (const [file, heading, said] of SAID_MEET) {
+      const section = sectionOf(file, heading);
+      for (const words of said) expect(section, file).toContain(words);
+    }
+    for (const page of ["api/physics2d", "fr/api/physics2d"]) {
+      const [, entry = ""] = textOf(`docs/${page}.md`).split(
+        /^#+ useCharacterController\(options\?\).*$/m,
+      );
+      const [own = ""] = entry.split(/^##/m);
+      expect(own, page).toContain("`onMeet(");
     }
   });
 
