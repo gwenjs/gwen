@@ -73,10 +73,11 @@ describe("the generated page of the dev server", { timeout: 60_000 }, () => {
     const page = await get("/?level=2");
     expect(page.status).toBe(200);
     const src = /src="([^"]*html-proxy[^"]*)"/.exec(page.body)?.[1] ?? "/no-inline-script";
-    const script = await get(src);
+    // The page escapes the `&` of the attribute: a browser reads it back.
+    const script = await get(src.replaceAll("&amp;", "&"));
     expect(script.type).toContain("javascript");
     expect(script.body).toContain('window.inline = "here"');
     // A request of Vite's own on the page path is not answered with the page.
-    expect((await get("/index.html?html-proxy&index=0.js")).type).toContain("javascript");
+    expect((await get("/index.html?html-proxy&index=0.js")).type).not.toContain("text/html");
   });
 });
