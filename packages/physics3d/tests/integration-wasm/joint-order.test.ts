@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { defineActorPool, onStart, useActorPool, useEntityId } from "#gwen/actor";
+import { defineActorPool, onStart, useActorPool, useEntityId, useStates } from "#gwen/actor";
 import { onUpdate } from "#gwen/system";
 import { hotReplaceActor } from "@gwenjs/core/testing";
 import type { EntityId } from "@gwenjs/schema";
@@ -59,6 +59,16 @@ async function after(world: World, id: EntityId, frames = 90): Promise<string> {
 
 const noBody = (world: World) =>
   world.messages("warn").filter((text) => text.includes("no body")).length;
+
+/** Pushes each load along x, y and z at once: the world axes each one moved on. */
+async function freeAxes(world: World, loads: readonly EntityId[]): Promise<string[]> {
+  for (const load of loads) world.physics.setLinearVelocity(load, { x: 1, y: 1, z: 1 });
+  await world.advance(30);
+  return loads.map((load) => {
+    const at = world.physics.getBodyState(load)?.position;
+    return (["x", "y", "z"] as const).filter((k) => Math.abs(at?.[k] ?? 0) > 0.1).join("");
+  });
+}
 
 const ORDERS = [
   ["joint", "body", "collider"],
@@ -378,6 +388,46 @@ describe("a 3D joint in an actor factory", () => {
       "dead id: call no error, spawn PHYSICS3D:STALE_ENTITY",
       "NaN anchor: call no error, spawn PHYSICS3D:INVALID_JOINT",
       "NaN motor: call no error, spawn PHYSICS3D:INVALID_JOINT",
+    ]);
+  });
+
+  it("factory zeros", async () => {
+    const moved: string[] = [];
+    for (const axis of [{}, { x: 0, y: 0, z: 0 }]) {
+      const world = await openActorWorld(0);
+      const anchor = anchorIn(world);
+      const slider = () =>
+        useJoint({ type: "prismatic", bodyA: anchor, bodyB: useEntityId(), axis });
+      const id = await world.spawn(() => hung(slider));
+      moved.push(...(await freeAxes(world, [id])));
+    }
+    // `{}` is the y axis; written zeros are sent as they are, x for a slider.
+    expect(moved).toEqual(["y", "x"]);
+  });
+
+  it("a joint in a state", async () => {
+    const world = await openActorWorld(0);
+    const anchor = anchorIn(world);
+    const loads: EntityId[] = [];
+    const atCall: string[] = [];
+    const slide = (where: string) => () => {
+      const load = world.engine.createEntity();
+      world.physics.createBody(load, { mass: 1 });
+      const axis = { x: 1 };
+      const joint = useJoint({ type: "prismatic", bodyA: anchor, bodyB: load, axis });
+      atCall.push(`${where}: ${joint.id === NO_JOINT ? "no joint" : "made"}`);
+      loads.push(load);
+    };
+    let leave: (() => void) | undefined;
+    await world.spawn(() => {
+      const a = { enter: slide("first enter"), exit: slide("exit") };
+      const states = useStates("a", { a, b: { enter: slide("enter after go") } });
+      leave = () => states.go("b");
+    });
+    leave?.();
+    expect([atCall, await freeAxes(world, loads)]).toEqual([
+      ["first enter: made", "exit: made", "enter after go: made"],
+      ["x", "x", "x"],
     ]);
   });
 });

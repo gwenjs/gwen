@@ -1,6 +1,7 @@
 /**
  * The axis of the 3D slider and hinge, by `useJoint` and by the service: a missing field of a given
- * axis is 0, and no axis is the y axis. A fixed base and a load of 1 kg, no gravity. Real WASM.
+ * axis is 0, no axis and `{}` are the y axis, written zeros are sent as they are. A fixed base and a
+ * load of 1 kg, no gravity. Real WASM.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import type { Vec3 } from "@gwenjs/math";
@@ -74,6 +75,10 @@ describe("the axis of a 3D joint", () => {
 
   it("zero axis", async () => {
     const zero = { x: 0, y: 0, z: 0 };
-    expect(await each(BOTH, [zero, { x: 1, z: 0 }])).toEqual(wanted(BOTH, ["y", "x"]));
+    // Rust reads an axis of zeros as x for a slider and as y for a hinge.
+    expect(await each(BOTH, [zero, { x: 1, z: 0 }])).toEqual([
+      ...wanted(["prismatic"], ["x", "x"]),
+      ...wanted(["revolute"], ["y", "x"]),
+    ]);
   });
 });

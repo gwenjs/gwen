@@ -1,7 +1,7 @@
 /** The life of a 2D joint: its end, a pool reuse, a hot swap, a gone one. Real WASM. */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { onEnable, onReset, useActor, useEntityId } from "#gwen/actor";
+import { onEnable, onReset, useActor, useEntityId, useStates } from "#gwen/actor";
 import { defineScene, onEnter } from "#gwen/scene";
 import * as testing from "@gwenjs/core/testing";
 import { usePhysics2D } from "@gwenjs/physics2d";
@@ -75,6 +75,40 @@ describe("the life of a 2D joint", () => {
         expect(w.alive(), name).toEqual([]);
       }
     }
+  });
+
+  it("a joint in a state", async () => {
+    const w = await openJoints();
+    const holder = await w.ball("still");
+    const weight = await w.ball("dynamic", [2, 0]);
+    let atCall: number | undefined;
+    await w.spawn(() => {
+      const enter = () => void (atCall = w.useJoint(weld(holder, weight)).id);
+      useStates("a", { a: { enter } });
+    });
+    // 0 is "no joint".
+    expect([atCall === 0, await after(w, weight)]).toEqual([false, ["held"]]);
+  });
+
+  it("no old joint", async () => {
+    const w = await openJoints();
+    const holder = await w.ball("still");
+    let machine: { go(state: "b" | "c"): void } | undefined;
+    const pool = await w.pooled(
+      w.define(() => {
+        const self = useEntityId();
+        useBall("dynamic");
+        const enter = () => void w.useJoint(weld(holder, self));
+        machine = useStates("a", { a: {}, b: { enter }, c: { enter } });
+      }),
+    );
+    const weight = pool.acquire({ at: [2, 0] });
+    machine?.go("b");
+    machine?.go("c");
+    const made = w.alive().length;
+    await reuse(w, pool, weight);
+    // The new life is back in `a`, which joins nothing.
+    expect([made, await after(w, weight), w.alive()]).toEqual([2, ["fell"], []]);
   });
 
   it("pool reuse", async () => {
