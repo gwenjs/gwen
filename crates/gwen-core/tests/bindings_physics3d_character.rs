@@ -1,5 +1,5 @@
 //! Layout of the 3D character controller exports: `bindings/physics3d/character.rs` holds the
-//! five character controller exports.
+//! seven character controller exports.
 //!
 //! The tests read the source files. They need no feature and no engine.
 
@@ -14,16 +14,18 @@ fn source(relative: &str) -> String {
     fs::read_to_string(path).unwrap_or_default()
 }
 
-const CHARACTER_EXPORTS: [&str; 5] = [
+const CHARACTER_EXPORTS: [&str; 7] = [
     "physics3d_add_character_controller",
     "physics3d_character_controller_move",
+    "physics3d_character_listen",
     "physics3d_get_cc_sab_ptr",
+    "physics3d_get_character_meets_ptr",
     "physics3d_get_max_cc_entities",
     "physics3d_remove_character_controller",
 ];
 
 #[test]
-fn character_holds_the_five_character_exports_and_bindings_holds_none() {
+fn character_holds_the_seven_character_exports_and_bindings_holds_none() {
     let character = source("bindings/physics3d/character.rs");
     let bindings = source("bindings.rs");
     for name in CHARACTER_EXPORTS {

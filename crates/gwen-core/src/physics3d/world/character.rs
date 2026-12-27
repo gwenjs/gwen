@@ -182,15 +182,13 @@ impl PhysicsWorld3D {
     /// # Errors
     /// [`Physics3DError::CharacterControllerNotFound`] when the entity has no controller.
     pub fn character_listen(&mut self, entity_index: u32, on: bool) -> Result<(), Physics3DError> {
-        let Some(controller) = self.cc_controllers.get_mut(&entity_index) else {
-            return Err(Physics3DError::CharacterControllerNotFound { slot: entity_index });
-        };
-        controller.3 = on;
+        let controller = self.cc_controllers.get_mut(&entity_index);
+        let missing = Physics3DError::CharacterControllerNotFound { slot: entity_index };
+        controller.ok_or(missing)?.3 = on;
         Ok(())
     }
 
-    /// Pointer to this world's list: a count, then 16 entries of 7 words: slot, collider id, own
-    /// collider id, the bits of the normal x, y and z toward the hero, `touched`.
+    /// Pointer to this world's list of what a listening move met: a count, then 16 entries.
     pub fn character_meets_ptr(&self) -> *const u32 {
         (&raw const self.character_meets).cast()
     }
@@ -310,7 +308,6 @@ impl PhysicsWorld3D {
         };
         // The mutable query pipeline borrows the collider set, so the shape is cloned (Arc).
         let shape = collider.shared_shape().clone();
-        // The collider id is the low half of the user data.
         let own = collider.user_data as u32;
 
         // Only what is solid for the character: not its own body, no sensor, and its groups.
@@ -424,9 +421,7 @@ impl PhysicsWorld3D {
             from.translation += translation;
             translation += bare
                 .move_shape(dt, &carried, hull, &from, carry, |c| {
-                    if listening {
-                        collisions.push(c);
-                    }
+                    collisions.extend(listening.then_some(c));
                 })
                 .translation;
             rise = carry.y.max(0.0);
@@ -453,13 +448,11 @@ impl PhysicsWorld3D {
             let under = ground.as_ref().map(|g| (g.collider, g.normal));
             lookout.list(
                 &mut self.character_meets,
-                &position,
+                [&position, &end],
                 &collisions,
                 under,
-                &end,
             );
         }
-
         collisions.truncate(pushing);
 
         // Apply impulses to dynamic bodies if requested.

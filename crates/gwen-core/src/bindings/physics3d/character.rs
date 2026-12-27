@@ -89,24 +89,19 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `CharacterControllerNotFound` (`PHYSICS3D:CHARACTER_CONTROLLER_NOT_FOUND`) when the entity
-    /// has no controller.
+    /// `CharacterControllerNotFound` (`PHYSICS3D:CHARACTER_CONTROLLER_NOT_FOUND`) without one.
     pub fn physics3d_character_listen(
         &mut self,
         entity_index: u32,
         on: bool,
     ) -> Result<(), Physics3DError> {
-        let world = self.world3d_mut()?;
-        world.character_listen(entity_index, on)
+        self.world3d_mut()?.character_listen(entity_index, on)
     }
 
-    /// Returns the WASM linear-memory pointer to the list of the last listening move of any
-    /// controller, `0` without a world.
-    ///
-    /// Layout in 32-bit words: the count, then 16 entries of 7:
-    /// `[slot, collider_id, own_collider_id, normal_x, normal_y, normal_z, touched]`, the normal
-    /// (f32) toward the hero. `touched` is 1 for a body that the move is stopped by, stands on, or
-    /// starts against; 0 for one near at its end.
+    /// Pointer to the list of the last listening move of any controller, `0` without a world. In
+    /// 32-bit words: the count, then 16 entries `[slot, collider_id, own_collider_id, normal_x,
+    /// normal_y, normal_z, touched]`, the normal (f32) toward the hero. `touched` is 1 for a body
+    /// that stops the move, holds it or starts against it, 0 for one near its end.
     /// Cannot fail: returns the address of a fixed list without reading it.
     pub fn physics3d_get_character_meets_ptr(&self) -> u32 {
         let world = self.physics3d.world.as_ref();
