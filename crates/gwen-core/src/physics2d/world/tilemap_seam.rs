@@ -112,7 +112,9 @@ impl ChunkBoxes {
                 bare[axis] = 0.0;
             }
         }
-        if bare == out {
+        // A buried body, its middle in a box, keeps what Rapier has: with contacts gone or turned
+        // it can fall out of the map. One that slides or lands is half its height over the surface.
+        if bare == out || side.buried() {
             return false;
         }
         // What does not touch yet is the neighbour's: a turning body meets a corner too soon.
@@ -121,7 +123,6 @@ impl ChunkBoxes {
             return true;
         }
         // A corner is turned to its bare side. A side is turned to the side the body leaves by.
-        // With none, the body is buried, and left as Rapier has it: with no contact it falls.
         let up = if bare.abs().max_element() > ALONG {
             let axis = usize::from(bare.x.abs() <= ALONG);
             Vector::AXES[axis] * bare[axis].signum()
@@ -176,7 +177,14 @@ impl Side<'_> {
         holds.then(|| next.compute_aabb())
     }
 
-    /// A bare side that the body's middle is still outside of. A buried body has none.
+    /// Whether the middle of the body is in a chunk box that would hold it.
+    fn buried(&self) -> bool {
+        let middle = self.body.compute_aabb().center();
+        let mut boxes = self.boxes.at(middle).filter_map(|h| self.holding(h));
+        boxes.any(|next| next.contains_local_point(middle))
+    }
+
+    /// A bare side that the body's middle is still outside of.
     fn way_out(&self) -> Option<Vector> {
         let body = self.body.compute_aabb();
         let mut sides = [Vector::X, -Vector::X, Vector::Y, -Vector::Y].into_iter();
