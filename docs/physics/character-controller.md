@@ -19,7 +19,7 @@ import { defineActor, definePrefab } from "@gwenjs/core/actor";
 import { onUpdate } from "@gwenjs/core/system";
 import { useCapsuleCollider, useCharacterController } from "@gwenjs/physics3d";
 
-declare const jump: { readonly pressed: boolean };
+declare const jump: { readonly isJustTriggered: boolean };
 
 const Position = defineComponent({
   name: "DocsHeroPosition",
@@ -33,7 +33,7 @@ export const HeroActor = defineActor(definePrefab([{ def: Position, defaults: { 
   const velocity = { x: 3, y: 0, z: 0 };
 
   onUpdate((dt) => {
-    velocity.y = hero.grounded ? (jump.pressed ? 6 : 0) : velocity.y - 20 * dt;
+    velocity.y = hero.grounded ? (jump.isJustTriggered ? 6 : 0) : velocity.y - 20 * dt;
     hero.move(velocity, dt);
   });
 });
@@ -86,7 +86,7 @@ import { defineActor, definePrefab } from "@gwenjs/core/actor";
 import { onUpdate } from "@gwenjs/core/system";
 import { useBoxCollider, useCharacterController } from "@gwenjs/physics2d";
 
-declare const jump: { readonly pressed: boolean };
+declare const jump: { readonly isJustTriggered: boolean };
 
 export const HeroActor = defineActor(definePrefab([]), () => {
   const hero = useCharacterController({ slopeLimit: 45, stepHeight: 8, snapToGround: 4 });
@@ -94,7 +94,7 @@ export const HeroActor = defineActor(definePrefab([]), () => {
   const velocity = { x: 120, y: 0 };
 
   onUpdate((dt) => {
-    velocity.y = hero.grounded ? (jump.pressed ? -300 : 0) : velocity.y + 900 * dt;
+    velocity.y = hero.grounded ? (jump.isJustTriggered ? -300 : 0) : velocity.y + 900 * dt;
     hero.move(velocity, dt);
   });
 });

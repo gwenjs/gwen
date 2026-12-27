@@ -54,12 +54,12 @@ export default defineConfig({
 | `mainScene` | `GwenSceneName` | first scene file | Name of the initial scene (must match the first argument of a `defineScene()` call). By default the framework picks the first scene file alphabetically — set this explicitly when your initial scene is not the first one. |
 | `modules` | `GwenModuleEntry[]` | `[]` | Modules to activate. Each entry is a module call, or a module value with no options. Import the module from `<pkg>/module` and pass its options in the call (e.g. `physics2d({ pixelsPerMeter: 50 })`). |
 | `engine.maxEntities` | `number` | `10_000` | Max simultaneous entities. Integer from `1` to `2_000_000`. See [Sizing](/essentials/engine#sizing). |
-| `engine.targetFPS` | `number` | `60`, or `0` when `physicsHz > 0` with the internal loop | Limit of pictures per second, in the variable and the fixed loop. `0` = no limit. |
+| `engine.targetFPS` | `number` | `0`, or `60` with `loop: 'external'` | Limit of pictures per second, in the variable and the fixed loop. `0` = no limit. |
 | `engine.variant` | `'light' \| 'physics2d' \| 'physics3d'` | the core build the modules declare, else `'light'` | WASM core variant to load. A module declares its core build in `meta.coreBuild.id`; `GwenApp.setupModules` sets this field to it. Written explicitly, it must match the declared core build. |
 | `engine.loop` | `'internal' \| 'external'` | `'internal'` | Who owns the game loop (`requestAnimationFrame`). |
 | `engine.maxDeltaSeconds` | `number` | `0.1` | Maximum delta time clamp per frame (seconds). |
-| `engine.physicsHz` | `number` | `0` | Fixed simulation rate in Hz. When non-zero, each display frame runs up to `maxCatchupSteps` steps and one `engine:render(alpha)`. `advance(dt)` uses the same accumulator. |
-| `engine.maxCatchupSteps` | `number` | `2` | Maximum fixed steps per display frame. Whole steps beyond the cap are dropped. |
+| `engine.physicsHz` | `number` | `60`, or `0` with `loop: 'external'` | Fixed simulation rate in Hz. When non-zero, each display frame runs up to `maxCatchupSteps` steps and one `engine:render(alpha)`. `advance(dt)` uses the same accumulator. |
+| `engine.maxCatchupSteps` | `number` | `Math.max(2, Math.ceil(physicsHz / 15))` (`4` at 60 Hz), or `2` with `loop: 'external'` | Maximum fixed steps per display frame. Whole steps beyond the cap are dropped. |
 | `engine.debug` | `boolean` | `false` | When `logger.minLevel` is omitted, `true` lowers the engine logger minimum level to `debug` (plugin setup logs included). A set `logger.minLevel` wins. Per-frame sentinel checks, phase timing, and the isolation warning run only when `__GWEN_DEV__` is also true (`true` with `vite` and `vite build --mode development`, `false` with `vite build`). |
 | `logger.providers` | `PluginDeclaration[]` | console provider | Declarations `{ src, export?, options? }` of the engine log providers. `createEngine` receives the instances they build. `[]` delivers nothing. |
 | `logger.minLevel` | `'debug' \| 'info' \| 'warn' \| 'error'` | `debug` when `engine.debug` is true and this is omitted, otherwise `warn` | Minimum level delivered to the providers. When set, it wins over `engine.debug`. |
@@ -78,7 +78,6 @@ export default defineConfig({
   modules: [physics2d({ pixelsPerMeter: 50 })],
   engine: {
     maxEntities: 5_000,
-    targetFPS: 60,
     variant: 'physics2d',
     debug: true,
   },

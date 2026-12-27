@@ -6,7 +6,7 @@
  */
 
 import { checkEngineConfig, ENGINE_DEFAULTS, formatReceived } from "@gwenjs/schema";
-import type { GwenConfigIssue } from "@gwenjs/schema";
+import type { GwenConfigIssue, GwenEngineConfig } from "@gwenjs/schema";
 import { GwenAppConfigError } from "./config-error";
 import { checkConfigDeclarations, configDataIssues } from "./config-data";
 import { loadRawGwenConfig } from "./config-loader";
@@ -93,6 +93,21 @@ function pushObjectIssue(path: string, value: unknown, issues: GwenConfigIssue[]
 }
 
 /**
+ * The engine values under those of a game. With the internal loop a game draws at the rate of the
+ * screen and runs 60 steps a second. One picture catches up at most a fifteenth of a second of
+ * game, in 2 steps or more: a game late by more drops the rest and slows down instead of spending
+ * each picture on steps. An external loop keeps the engine defaults.
+ */
+function gameDefaults(user: GwenUserConfig["engine"]): Omit<GwenEngineConfig, "variant"> {
+  if (user?.loop === "external") return ENGINE_DEFAULTS;
+  const rate = user?.physicsHz ?? 60;
+  // A wrong rate is refused on its own key: it gives no second wrong value.
+  const steps = Number.isFinite(rate) ? Math.ceil(rate / 15) : 0;
+  const maxCatchupSteps = Math.max(ENGINE_DEFAULTS.maxCatchupSteps, steps);
+  return { ...ENGINE_DEFAULTS, targetFPS: 0, physicsHz: 60, maxCatchupSteps };
+}
+
+/**
  * Merges the defaults under the user config and checks it.
  *
  * @param user - The raw user config.
@@ -107,11 +122,8 @@ export function resolveLoadedConfig(user: GwenUserConfig, configFile = ""): Reso
   const issues: GwenConfigIssue[] = [];
   pushModuleIssues(user.modules, issues);
 
-  // With the internal loop, a fixed-step game has no picture limit unless one is written.
-  const unlimited = (user.engine?.physicsHz ?? 0) > 0 && user.engine?.loop !== "external";
-  const targetFPS = unlimited ? 0 : ENGINE_DEFAULTS.targetFPS;
   const base: ResolvedGwenConfig = {
-    engine: { ...ENGINE_DEFAULTS, targetFPS, variant: "light" },
+    engine: { ...gameDefaults(user.engine), variant: "light" },
     // Same rule as the engine: `debug` when `engine.debug` is true, otherwise `warn`.
     logger: { minLevel: user.engine?.debug === true ? "debug" : "warn" },
     modules: [],

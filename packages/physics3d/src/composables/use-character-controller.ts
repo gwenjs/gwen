@@ -88,7 +88,7 @@ export interface UseCharacterControllerHandle {
  * const hero = useCharacterController({ stepHeight: 0.4 })
  * useCapsuleCollider({ radius: 0.3, height: 1 })
  * onUpdate((dt) => {
- *   velocity.y = hero.grounded ? (jump.pressed ? 6 : 0) : velocity.y - 20 * dt
+ *   velocity.y = hero.grounded ? (jump.isJustTriggered ? 6 : 0) : velocity.y - 20 * dt
  *   hero.move(velocity, dt)
  * })
  * ```

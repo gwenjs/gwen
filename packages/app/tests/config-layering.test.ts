@@ -105,9 +105,9 @@ describe("config layering", () => {
     expect(limitOf({ physicsHz: 60 })).toBe(0);
     expect(limitOf({ physicsHz: 60, loop: "internal" })).toBe(0);
     expect(limitOf({ physicsHz: 60, loop: "external" })).toBe(60);
-    expect(limitOf({ physicsHz: 0 })).toBe(60);
-    expect(limitOf({})).toBe(60);
-    expect(limitOf(undefined)).toBe(60);
+    expect(limitOf({ physicsHz: 0 })).toBe(0);
+    expect(limitOf({})).toBe(0);
+    expect(limitOf(undefined)).toBe(0);
     expect(limitOf({ physicsHz: 60, targetFPS: 60 })).toBe(60);
     expect(limitOf({ physicsHz: 60, targetFPS: 30 })).toBe(30);
   });
@@ -320,13 +320,14 @@ describe("config layering", () => {
     const dir = writeConfig(js("engine: { maxEntities: 40 }"));
     expect(await resolveGwenConfig(dir)).toEqual(await resolveGwenConfig(dir));
   });
-  it("empty config {} resolves to ENGINE_DEFAULTS", async () => {
+  it("empty config {} resolves to ENGINE_DEFAULTS, but for the pace of a game", async () => {
     const loaded = await load(js(""));
     const empty = engineOf(loaded);
     const full = loaded as { modules: unknown[]; logger: { minLevel: string } };
     expect(failure(loaded).code).toBeUndefined();
-    for (const key of Object.keys(ENGINE_DEFAULTS)) {
-      expect(empty[key]).toBe(ENGINE_DEFAULTS[key as keyof typeof ENGINE_DEFAULTS]);
+    const pace: Record<string, number> = { targetFPS: 0, physicsHz: 60, maxCatchupSteps: 4 };
+    for (const [key, value] of Object.entries(ENGINE_DEFAULTS)) {
+      expect(empty[key], key).toBe(pace[key] ?? value);
     }
     expect(full.modules).toEqual([]);
     expect(full.logger.minLevel).toBe("warn");

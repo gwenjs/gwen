@@ -13,7 +13,8 @@ const SIGNATURE =
   "useCharacterController(opts?: CharacterControllerOpts): UseCharacterControllerHandle";
 const API_PAGES = ["api/physics2d", "api/physics3d", "fr/api/physics2d", "fr/api/physics3d"];
 /** The game loop of the 2D guide: it holds with the default gravity, +Y down. */
-const LOOP_2D = "velocity.y = hero.grounded ? (jump.pressed ? -300 : 0) : velocity.y + 900 * dt;";
+const LOOP_2D =
+  "velocity.y = hero.grounded ? (jump.isJustTriggered ? -300 : 0) : velocity.y + 900 * dt;";
 
 function fencesOf(file: string) {
   expect(existsSync(at(file)), file).toBe(true);
