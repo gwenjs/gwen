@@ -774,4 +774,4 @@ const orchestrator = createTilemapChunkOrchestrator(physics, {
 // Methods: syncVisibleChunks(chunks), patchChunk(cx, cy, source), dispose()
 ```
 
-A dynamic body slides across the joint of two chunk boxes, in one chunk or in two: a side of a box that another chunk box covers does not hold it. A neighbour that would not hold the body covers nothing: one-way, sensor, disabled, or in a group the body does not touch. A flat floor in one chunk is one box. One limit: two ordinary bodies side by side can still stop a sliding body.
+A dynamic body slides across the joint of two chunk boxes, in one chunk or in two: a side of a box that another chunk box covers does not hold it. A neighbour that would not hold the body covers nothing: one-way, sensor, disabled, or in a group the body does not touch. A flat floor in one chunk is one box. One limit: two ordinary bodies side by side can still stop a sliding body. A body placed deep inside the ground is not always pushed back out and can fall out of the map: place bodies on the surface.
