@@ -102,11 +102,12 @@ impl ChunkBoxes {
             place: own.compute_aabb(),
             flush,
         };
+        let deep = rigid.solver_contacts.iter().all(|c| c.dist < -flush); // More than a touch.
         let mut bare = out;
         for axis in 0..2 {
             let points = rigid.solver_contacts.iter();
             let points = points.map(|c| if first { c.anchor1 } else { c.anchor2 });
-            if side.covers(axis, out[axis], points) {
+            if side.covers(axis, out[axis], points, deep) {
                 bare[axis] = 0.0;
             }
         }
@@ -152,7 +153,6 @@ impl ChunkBoxes {
     }
 }
 
-/// The sides of one chunk box, as a body meets them.
 struct Side<'a> {
     boxes: &'a ChunkBoxes,
     colliders: &'a ColliderSet,
@@ -168,8 +168,8 @@ impl Side<'_> {
         [self.place.mins, self.place.maxs][usize::from(towards > 0.0)][axis]
     }
 
-    /// The box of a neighbour that would hold the body. One-way ones are not kept. `any` also
-    /// takes the boxes of its own chunk: they cover no seam, but no way out goes through them.
+    /// The box of a neighbour that would hold the body. One-way ones are not kept. `any` takes its
+    /// own chunk too: that one covers no touch, but a body deep in it goes out through it.
     fn holding(&self, handle: ColliderHandle, any: bool) -> Option<Aabb> {
         let next = self.colliders.get(handle)?;
         let holds = (any || next.parent() != self.own.parent())
@@ -180,21 +180,21 @@ impl Side<'_> {
     }
 
     /// Whether all `points` are on the side of `axis` facing `out`, covered where they are.
-    fn covers(&self, axis: usize, out: f32, points: impl Iterator<Item = Vector>) -> bool {
+    fn covers(&self, axis: usize, out: f32, of: impl Iterator<Item = Vector>, any: bool) -> bool {
         if out.abs() <= ALONG {
             return false;
         }
         let level = self.level(axis, out);
         let along = 1 - axis;
         let (mut from, mut to) = (f32::MAX, f32::MIN);
-        for point in points {
+        for point in of {
             if (point[axis] - level).abs() > self.flush {
                 return false;
             }
             from = from.min(point[along]);
             to = to.max(point[along]);
         }
-        self.covered(axis, level, out, [from, to], false).is_some()
+        self.covered(axis, level, out, [from, to], any).is_some()
     }
 
     /// The side of the nearest way out: the depth in this box, the side, the body's ends and
