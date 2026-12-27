@@ -72,6 +72,8 @@ describe("the generated page of the dev server", { timeout: 60_000 }, () => {
     const get = await start();
     const page = await get("/?level=2");
     expect(page.status).toBe(200);
+    // Same page, so the same script address: the query never enters a module id.
+    expect(page.body).toBe((await get("/")).body);
     const src = /src="([^"]*html-proxy[^"]*)"/.exec(page.body)?.[1] ?? "/no-inline-script";
     // The page escapes the `&` of the attribute: a browser reads it back.
     const script = await get(src.replaceAll("&amp;", "&"));
