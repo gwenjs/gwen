@@ -70,7 +70,6 @@ export type {
   PolygonColliderHandle,
   PolylineColliderOptions,
   PolylineColliderHandle,
-  Physics2DLayerDefinition,
   CastRayOpts,
   CastShapeOpts,
   QueryShape,

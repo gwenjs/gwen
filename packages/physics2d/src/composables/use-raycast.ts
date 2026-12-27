@@ -26,7 +26,7 @@ export function useRaycast(options: RaycastOpts): UseRaycastHandle {
   const engine = useEngine("useRaycast");
   const physics = usePhysics2D();
   const seam = seamOf(physics);
-  const groups = seam.maskOf(options.groups, "groups");
+  const groups = seam.maskOf(options.groups);
   const reach = { maxDist: options.maxDist };
   const { solid = true } = options;
   const debug = __GWEN_DEV__ ? debugRay(seam.st) : undefined;

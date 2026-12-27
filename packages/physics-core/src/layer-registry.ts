@@ -1,32 +1,19 @@
 /**
- * Named collision layers. Error code strings are chosen by the caller.
+ * The bits of the groups of one collider and of one query.
  */
 
 import { GwenError } from "@gwenjs/schema";
 import { tableId, type PhysicsGroup } from "./collision-groups.js";
 import { PhysicsErrorCodes } from "./errors.generated.js";
-import type { GroupSelector, LayerSelector } from "./types.js";
+import type { GroupSelector } from "./types.js";
 
 /** What the options of one collider say about who it touches. */
 export interface ColliderBits {
   readonly group?: PhysicsGroup | undefined;
 }
 
-/** Maximum collision layers. A u32 mask has 32 bits. */
-export const MAX_LAYERS = 32;
-
-/** Mask with every layer bit set. */
-export const LAYER_ALL = 0xffffffff;
-
-/**
- * Codes passed to `LayerRegistry`'s `onError`.
- * They carry no dimension prefix.
- */
-export const LAYER_ERROR_CODES = {
-  LAYER_LIMIT: "LAYER_LIMIT",
-  LAYER_UNKNOWN: "LAYER_UNKNOWN",
-  LAYER_BIT_RANGE: "LAYER_BIT_RANGE",
-} as const;
+/** Mask with every bit set. */
+export const EVERY_BIT = 0xffffffff;
 
 /** Dev only: a world holds one table, that of the first group used in it. */
 function checkTable(first: PhysicsGroup, group: PhysicsGroup): void {
@@ -39,50 +26,27 @@ function checkTable(first: PhysicsGroup, group: PhysicsGroup): void {
   );
 }
 
-/** The `onError` of a registry that is given none. */
-function refuseName(_code: string, what: string): never {
+/** What a query is given in place of a group. */
+function refuse(what: string): never {
   throw new GwenError(PhysicsErrorCodes.INVALID_COLLISION_GROUPS, what, {
     composable: "defineCollisions",
     hint: __GWEN_DEV__ ? "Use a group of `defineCollisions`." : undefined,
   });
 }
 
+/** `true` for a group. Plain JS can give a query anything. */
+function isGroup(value: unknown): value is PhysicsGroup {
+  return typeof value === "object" && value !== null && "membership" in value;
+}
+
 /**
- * Resolves layer names to a u32 mask.
- * Constructed once per plugin. `onError` throws the caller's error: with none, `PHYSICS:INVALID_COLLISION_GROUPS`.
+ * Reads the bits of groups. One per plugin, so one per world.
  */
-export class LayerRegistry {
-  private readonly bits: Record<string, number>;
-  private readonly onError: (code: string, what: string) => never;
+export class CollisionBits {
   // Dev only, and `declare`: a production build has no such field.
   /** The first group used: its table is the one of this world. */
   declare private first?: PhysicsGroup;
   declare private warned?: boolean;
-
-  constructor(
-    // No prototype: a name like `toString` is not a layer.
-    layers: Record<string, number> = Object.create(null),
-    onError: (code: string, what: string) => never = refuseName,
-  ) {
-    this.onError = onError;
-    const names = Object.keys(layers);
-    if (names.length > MAX_LAYERS) {
-      onError(
-        LAYER_ERROR_CODES.LAYER_LIMIT,
-        `A layer registry accepts at most ${MAX_LAYERS} layers, received ${names.length}.`,
-      );
-    }
-    for (const name of names) {
-      const bit = layers[name];
-      if (bit === undefined || !Number.isInteger(bit) || bit < 0 || bit > MAX_LAYERS - 1) {
-        onError(
-          LAYER_ERROR_CODES.LAYER_BIT_RANGE,
-          `Layer "${name}" bit ${String(bit)} is outside 0..${MAX_LAYERS - 1}.`,
-        );
-      }
-    }
-    this.bits = layers;
-  }
 
   /**
    * The membership and the filter of one collider, in both dimensions: those of its `group`,
@@ -109,49 +73,37 @@ export class LayerRegistry {
       }
     }
     const { group } = options;
-    if (group === undefined) return [LAYER_ALL, LAYER_ALL];
+    if (group === undefined) return [EVERY_BIT, EVERY_BIT];
     if (__GWEN_DEV__) checkTable((this.first ??= group), group);
     return [group.membership, group.filter];
   }
 
   /**
-   * The mask of one side of a query. Unset is every layer, an empty list is
-   * `emptyList`. A name becomes `1 << bit`, a number is kept, a group is its `membership`, and a
-   * list is OR-ed.
+   * The mask of one side of a query. Unset is every bit, an empty list is
+   * `emptyList`. A group is its `membership`, and a list is OR-ed.
    *
+   * @throws {GwenError} `PHYSICS:INVALID_COLLISION_GROUPS` for anything else, an unset item of a
+   * list included.
    * @throws {GwenError} Dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of another table
    * than the first one used here.
    */
-  select(sel: LayerSelector | GroupSelector | undefined, role: string, emptyList: number): number {
-    if (sel === undefined) return LAYER_ALL;
+  queryBits(sel: GroupSelector | undefined, emptyList: number): number {
+    if (sel === undefined) return EVERY_BIT;
     if (Array.isArray(sel) && sel.length === 0) return emptyList;
-    return this.combine(sel, role);
-  }
-
-  /** `select` past an unset or empty selector: an unset item of a list throws. */
-  private combine(sel: LayerSelector | GroupSelector, role: string): number {
-    if (typeof sel === "number") return sel >>> 0;
-    if (typeof sel === "string") return this.maskOf(sel, role);
-    if ("membership" in sel) {
-      if (__GWEN_DEV__) checkTable((this.first ??= sel), sel);
-      return sel.membership;
-    }
+    if (!Array.isArray(sel)) return this.membershipOf(sel);
     let mask = 0;
-    for (const item of sel) mask |= this.combine(item, role);
+    // `for of` visits a hole too, as `undefined`.
+    for (const item of sel) mask |= this.membershipOf(item);
     return mask >>> 0;
   }
 
-  private maskOf(name: string, role: string): number {
-    const bit = this.bits[name];
-    if (bit === undefined) return this.unknown(name, role);
-    return (1 << bit) >>> 0;
-  }
-
-  private unknown(name: string, role: string): never {
-    const known = Object.keys(this.bits).join(", ");
-    this.onError(
-      LAYER_ERROR_CODES.LAYER_UNKNOWN,
-      `Unknown layer "${name}" in ${role}. Declared layers: [${known}].`,
-    );
+  private membershipOf(sel: unknown): number {
+    if (isGroup(sel)) {
+      if (__GWEN_DEV__) checkTable((this.first ??= sel), sel);
+      return sel.membership;
+    }
+    const object = typeof sel === "object" && sel !== null;
+    const given = typeof sel === "string" ? `"${sel}"` : object ? "an object" : String(sel);
+    refuse(`The \`groups\` of a query hold ${given}, which is not a group.`);
   }
 }

@@ -1,5 +1,5 @@
 /**
- * Shared physics types, layers and collision events.
+ * Shared physics types, groups and collision events.
  * Dimension packages adapt these types. They do not declare them again.
  */
 
@@ -19,7 +19,6 @@ export type {
   DynamicBodyOptions,
   GroupSelector,
   KinematicBodyOptions,
-  LayerSelector,
   PhysicsConfigBase,
   QualityPreset,
   SphereColliderOptions,
@@ -27,7 +26,7 @@ export type {
 } from "./types.js";
 export { BODY_KIND_CODE, QUALITY_PRESET_CODE } from "./types.js";
 
-export { LAYER_ALL, LAYER_ERROR_CODES, LayerRegistry, MAX_LAYERS } from "./layer-registry.js";
+export { CollisionBits, EVERY_BIT } from "./layer-registry.js";
 
 export { defineCollisions } from "./collision-groups.js";
 export type { PhysicsGroup } from "./collision-groups.js";

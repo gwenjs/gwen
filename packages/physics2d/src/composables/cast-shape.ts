@@ -40,7 +40,7 @@ export function castShape(
 ): RaycastResult {
   const seam = seamOf(physics);
   const { origin, direction, ignore } = options;
-  const groups = seam.maskOf(options.groups, "groups");
+  const groups = seam.maskOf(options.groups);
   const angle = options.angle ?? 0;
   const shape = writeShape(options);
   shape[3] = angle;

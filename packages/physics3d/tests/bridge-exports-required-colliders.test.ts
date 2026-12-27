@@ -11,7 +11,7 @@ import { createEntityId } from "#gwen/core";
 import type { EntityId } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
-import { LayerRegistry } from "@gwenjs/physics-core";
+import { CollisionBits } from "@gwenjs/physics-core";
 import { normalizePhysics3DConfig } from "../src/config";
 import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import {
@@ -40,7 +40,7 @@ function makeWorld(exports?: Partial<Physics3DWasmBridge>): PluginContext {
   const bridge = partialBridge(exports ?? {});
   const cfg = normalizePhysics3DConfig({});
   const serviceEngine = fakeEngine({ disposables: { closed: false, add: () => undefined } });
-  const ctx = createPluginContext(cfg, new LayerRegistry(), serviceEngine);
+  const ctx = createPluginContext(cfg, new CollisionBits(), serviceEngine);
   const memory = new WebAssembly.Memory({ initial: 1 });
   const runtime = wasmBridgeService(bridge, { memory });
   ctx.backendMode = "wasm";

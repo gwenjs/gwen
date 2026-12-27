@@ -196,8 +196,4 @@ export type PolygonColliderHandle = BodyCollider;
 /** The polyline of `usePolylineCollider()` on the body of the actor. */
 export type PolylineColliderHandle = BodyCollider;
 
-export interface Physics2DLayerDefinition {
-  [key: string]: number;
-}
-
 export type PhysicsGroundedRole = "none" | "head" | "body" | "foot";

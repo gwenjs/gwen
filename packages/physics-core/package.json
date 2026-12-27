@@ -1,7 +1,7 @@
 {
   "name": "@gwenjs/physics-core",
   "version": "0.1.0",
-  "description": "Shared physics types, layers and collision events for GWEN",
+  "description": "Shared physics types, collision groups and collision events for GWEN",
   "license": "MPL-2.0",
   "files": [
     "dist",

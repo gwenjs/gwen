@@ -267,7 +267,7 @@ const sig: (options: BoxColliderOptions<"2d">) => BoxColliderHandle = useBoxColl
 void sig;
 ```
 
-**Description.** Ajoute une boîte au corps de l'acteur. `w` et `h` sont les tailles complètes. Les demi-étendues du collider sont `w / 2` et `h / 2`. Champs optionnels : `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`, `group`. Il n'y a ni `isSensor` ni `material`. `offsetX` et `offsetY` déplacent le collider par rapport au corps. Ils ne déplacent pas le corps.
+**Description.** Ajoute une boîte au corps de l'acteur. `w` et `h` sont les tailles complètes. Les demi-étendues du collider sont `w / 2` et `h / 2`. Champs optionnels : `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `group`. Il n'y a ni `isSensor` ni `material`. `offsetX` et `offsetY` déplacent le collider par rapport au corps. Ils ne déplacent pas le corps.
 
 **Retourne :** `BoxColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`)
 
@@ -301,7 +301,7 @@ const sig: (options: SphereColliderOptions<"2d">) => SphereColliderHandle = useS
 void sig;
 ```
 
-**Description.** Ajoute un cercle au corps de l'acteur. Champs : `radius`, et en option `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`, `group`. Il est solide par défaut. Il n'y a ni `isSensor` ni `material`.
+**Description.** Ajoute un cercle au corps de l'acteur. Champs : `radius`, et en option `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `group`. Il est solide par défaut. Il n'y a ni `isSensor` ni `material`.
 
 **Retourne :** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`). `colliderId` est l'id que rapportent les événements de collision et de capteur.
 
@@ -316,7 +316,7 @@ const sig: (options: CapsuleColliderOptions<"2d">) => CapsuleColliderHandle = us
 void sig;
 ```
 
-**Description.** Ajoute une capsule verticale, aux bouts ronds, au corps de l'acteur. `height` est la hauteur totale, d'un bout à l'autre. Sous `2 * radius`, le collider est une boule de rayon `radius`. En 3D, `height` est la longueur du cylindre. Champs : `radius`, `height`, et en option `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `layer`, `mask`, `group`.
+**Description.** Ajoute une capsule verticale, aux bouts ronds, au corps de l'acteur. `height` est la hauteur totale, d'un bout à l'autre. Sous `2 * radius`, le collider est une boule de rayon `radius`. En 3D, `height` est la longueur du cylindre. Champs : `radius`, `height`, et en option `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `group`.
 
 **Retourne :** `CapsuleColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`)
 
@@ -331,7 +331,7 @@ const sig: (options: PolygonColliderOptions) => PolygonColliderHandle = usePolyg
 void sig;
 ```
 
-**Description.** Ajoute un polygone convexe au corps de l'acteur. `points` est une liste de `{ x, y }` en unités monde, par rapport à l'acteur, et `offsetX` et `offsetY` les déplacent. Un polygone a 3 points ou plus, dans un sens comme dans l'autre, et se ferme tout seul. Il est convexe : un polygone concave est refusé, pas réparé. Découpez-le en plusieurs polygones. Les autres options sont celles de `useSphereCollider` sans `radius` : `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `layer`, `mask`, `group`. De mauvais points lèvent `PHYSICS2D:INVALID_BODY_RECORD` à la construction du corps, avec la règle dans le message.
+**Description.** Ajoute un polygone convexe au corps de l'acteur. `points` est une liste de `{ x, y }` en unités monde, par rapport à l'acteur, et `offsetX` et `offsetY` les déplacent. Un polygone a 3 points ou plus, dans un sens comme dans l'autre, et se ferme tout seul. Il est convexe : un polygone concave est refusé, pas réparé. Découpez-le en plusieurs polygones. Les autres options sont celles de `useSphereCollider` sans `radius` : `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `group`. De mauvais points lèvent `PHYSICS2D:INVALID_BODY_RECORD` à la construction du corps, avec la règle dans le message.
 
 **Retourne :** `PolygonColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`)
 
@@ -648,7 +648,7 @@ export function launch(entityId: EntityId): void {
 
 `queryRadius`, `queryRect` et `pointQuery` renvoient toutes les entités qui chevauchent la forme donnée. Les trois acceptent un `QueryFilter` optionnel pour restreindre par groupe de collision.
 
-`queryRadius`, `queryRect` et `pointQuery` prennent `groups` : un `PhysicsGroup` de `defineCollisions` ou une liste de ces groupes. `[]` ne voit rien. Un collider sans `group` ni `layer` est dans tous les groupes : une requête qui nomme un groupe le voit. Aucune requête ne prend `layer` ni `mask` : chacun est une erreur de type. En dev, un groupe d'une seconde table lève `PHYSICS:SECOND_COLLISION_TABLE`.
+`queryRadius`, `queryRect` et `pointQuery` prennent `groups` : un `PhysicsGroup` de `defineCollisions` ou une liste de ces groupes. `[]` ne voit rien. Un collider sans `group` est dans tous les groupes : une requête qui nomme un groupe le voit. Aucune requête ne prend `layer` ni `mask` : chacun est une erreur de type. En dev, un groupe d'une seconde table lève `PHYSICS:SECOND_COLLISION_TABLE`.
 
 ```ts check
 import { defineCollisions, usePhysics2D } from "@gwenjs/physics2d";
@@ -1035,7 +1035,7 @@ Des itérations de solveur en plus ajoutent des sous-pas pour toute l'île qui c
 
 ### BoxColliderOptions
 
-`BoxColliderOptions<"2d">` est `w`, `h`, `offsetX?`, `offsetY?`, `sensor?`, `friction?`, `restitution?`, `oneWay?`, `layer?`, `mask?` et `group?`. Il n'y a pas de champ `width`. `d`, `isSensor` et `material` n'existent que sur la forme 3D.
+`BoxColliderOptions<"2d">` est `w`, `h`, `offsetX?`, `offsetY?`, `sensor?`, `friction?`, `restitution?`, `oneWay?`, `group?`. Il n'y a pas de champ `width`. `d`, `isSensor` et `material` n'existent que sur la forme 3D.
 
 ### SphereColliderOptions
 
@@ -1059,7 +1059,7 @@ Aucun champ : posez un `group` sur chaque collider. Un capteur est `sensor: true
 
 ### ColliderOptions
 
-Les options de `addBoxCollider` et `addBallCollider` : `restitution?`, `friction?`, `isSensor?`, `density?`, `layer?`, `mask?`, `group?`, `colliderId?`, `offsetX?`, `offsetY?` et `oneWay?`.
+Les options de `addBoxCollider` et `addBallCollider` : `restitution?`, `friction?`, `isSensor?`, `density?`, `group?`, `colliderId?`, `offsetX?`, `offsetY?` et `oneWay?`.
 
 ### QueryFilter
 

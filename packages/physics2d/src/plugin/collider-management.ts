@@ -1,6 +1,6 @@
 import { createEntityId } from "@gwenjs/schema";
 import { entityIndex, type EntityId } from "@gwenjs/schema";
-import type { LayerRegistry } from "@gwenjs/physics-core";
+import type { CollisionBits } from "@gwenjs/physics-core";
 import type { ColliderOptions } from "../types/index";
 import type { NormalizedPhysics2DConfig } from "../config";
 import { addShape } from "./debug-shapes";
@@ -88,7 +88,7 @@ export function warnSuspectCollider(
 export function addBoxCollider(
   st: P2State,
   live: BridgeGetter,
-  layers: LayerRegistry,
+  layers: CollisionBits,
   cfg: NormalizedPhysics2DConfig,
   entityId: EntityId,
   hw: number,
@@ -127,7 +127,7 @@ export function addBoxCollider(
 export function addBallCollider(
   st: P2State,
   live: BridgeGetter,
-  layers: LayerRegistry,
+  layers: CollisionBits,
   cfg: NormalizedPhysics2DConfig,
   entityId: EntityId,
   radius: number,

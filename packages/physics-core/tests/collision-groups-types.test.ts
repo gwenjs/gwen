@@ -18,13 +18,6 @@ const probe = [
   "Groups.player.filter = 1;",
 ];
 
-const registryProbe = [
-  'import type { LayerRegistry } from "../src/index.js";',
-  "declare const registry: LayerRegistry;",
-  'registry.select("wall", "membership", 0);',
-  "registry.resolve;",
-];
-
 /** The lines of the probe that the compiler refuses. */
 function refusedLines(lines: readonly string[]): number[] {
   const config = resolve(here, "../tsconfig.test.json");
@@ -47,9 +40,5 @@ describe("defineCollisions types", () => {
   it("a wrong group name or a hand-made group is a type error", () => {
     // Lines 1 to 4 are correct. Each later line holds one mistake.
     expect(refusedLines(probe)).toEqual([5, 6, 7, 8, 9]);
-  }, 120_000);
-
-  it("a layer registry gives no resolve", () => {
-    expect(refusedLines(registryProbe)).toEqual([4]);
   }, 120_000);
 });

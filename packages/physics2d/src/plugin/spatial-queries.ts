@@ -1,5 +1,5 @@
 import type { EntityId } from "@gwenjs/schema";
-import { LAYER_ALL, type GroupSelector } from "@gwenjs/physics-core";
+import { EVERY_BIT, type GroupSelector } from "@gwenjs/physics-core";
 import type { FindPathOptions, QueryFilterOpts } from "../types/index";
 import { resolveOwner } from "./entity-owner";
 import type { P2State } from "./plugin-context";
@@ -7,7 +7,7 @@ import { callPhysicsExport } from "./wasm-errors";
 import type { Physics2DSurface, Physics2DWasmBridge } from "./wasm-surface";
 
 type BridgeGetter = () => Physics2DWasmBridge;
-type MaskOf = (sel: GroupSelector | undefined, role: string) => number;
+type MaskOf = (groups: GroupSelector | undefined) => number;
 
 export function queryRadius(
   st: P2State,
@@ -19,10 +19,10 @@ export function queryRadius(
   opts?: QueryFilterOpts,
 ): EntityId[] {
   const pb = live();
-  const filter = maskOf(opts?.groups, "groups");
+  const filter = maskOf(opts?.groups);
   return Array.from(
     callPhysicsExport(st, "physics_query_radius", () =>
-      pb.physics_query_radius(x, y, radius, LAYER_ALL, filter),
+      pb.physics_query_radius(x, y, radius, EVERY_BIT, filter),
     ),
   ).flatMap((s) => {
     const id = resolveOwner(st, s);
@@ -41,10 +41,10 @@ export function queryRect(
   opts?: QueryFilterOpts,
 ): EntityId[] {
   const pb = live();
-  const filter = maskOf(opts?.groups, "groups");
+  const filter = maskOf(opts?.groups);
   return Array.from(
     callPhysicsExport(st, "physics_query_rect", () =>
-      pb.physics_query_rect(x, y, hw, hh, LAYER_ALL, filter),
+      pb.physics_query_rect(x, y, hw, hh, EVERY_BIT, filter),
     ),
   ).flatMap((s) => {
     const id = resolveOwner(st, s);
@@ -61,10 +61,10 @@ export function pointQuery(
   opts?: QueryFilterOpts,
 ): EntityId[] {
   const pb = live();
-  const filter = maskOf(opts?.groups, "groups");
+  const filter = maskOf(opts?.groups);
   return Array.from(
     callPhysicsExport(st, "physics_point_query", () =>
-      pb.physics_point_query(x, y, LAYER_ALL, filter),
+      pb.physics_point_query(x, y, EVERY_BIT, filter),
     ),
   ).flatMap((s) => {
     const id = resolveOwner(st, s);

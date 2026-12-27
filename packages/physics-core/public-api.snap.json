@@ -3,11 +3,9 @@
     "values": [
       "BODY_KIND_CODE",
       "BodyLifecycle",
+      "CollisionBits",
+      "EVERY_BIT",
       "ForceAccumulator",
-      "LAYER_ALL",
-      "LAYER_ERROR_CODES",
-      "LayerRegistry",
-      "MAX_LAYERS",
       "PhysicsErrorCodes",
       "PhysicsStaleEntityError",
       "QUALITY_PRESET_CODE",
@@ -58,7 +56,6 @@
       "GroupSelector",
       "InternalCollisionEvent",
       "KinematicBodyOptions",
-      "LayerSelector",
       "MaterialTable",
       "MaterialValues",
       "OwnerLookup",
@@ -74,13 +71,7 @@
     ]
   },
   "./module": {
-    "values": [
-      "LAYER_ALL",
-      "LAYER_ERROR_CODES",
-      "LayerRegistry",
-      "MAX_LAYERS",
-      "definePhysicsModule"
-    ],
-    "types": ["GroupSelector", "LayerSelector", "PhysicsModuleDefinition"]
+    "values": ["definePhysicsModule"],
+    "types": ["GroupSelector", "PhysicsModuleDefinition"]
   }
 }

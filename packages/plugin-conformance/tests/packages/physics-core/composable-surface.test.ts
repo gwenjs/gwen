@@ -1,6 +1,5 @@
 /**
  * Prefix rule for the main entry of @gwenjs/physics-core.
- * `LAYER_ERROR_CODES` is data, so it is not an allow entry: a non-function name is stale.
  */
 
 import { runComposableSurfaceSuite } from "@gwenjs/plugin-conformance";

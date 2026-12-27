@@ -6,7 +6,7 @@
 
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
-import { LAYER_ALL, type GroupSelector } from "@gwenjs/physics-core";
+import { EVERY_BIT, type GroupSelector } from "@gwenjs/physics-core";
 import type { Physics3DColliderShape } from "../types/colliders";
 import type {
   RayHit,
@@ -155,13 +155,13 @@ export function createSpatialQueryMethods(
     ): PointProjection | null {
       if (ctx.backendMode === "wasm") {
         const { solid = true, groups } = opts;
-        const seen = groupBits(ctx, groups) ?? LAYER_ALL;
+        const seen = groupBits(ctx, groups) ?? EVERY_BIT;
         const result = callPhysics3DExport(ctx, "physics3d_project_point", () =>
           liveWasmBridge(ctx.wasmBridge).physics3d_project_point(
             point.x,
             point.y,
             point.z,
-            LAYER_ALL,
+            EVERY_BIT,
             seen,
             solid,
           ),

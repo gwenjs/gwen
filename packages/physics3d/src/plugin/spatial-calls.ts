@@ -8,7 +8,7 @@
 
 import type { Quat, Vec3 } from "@gwenjs/math";
 import { createEntityId, entityIndex, type EntityId } from "@gwenjs/schema";
-import { LAYER_ALL, ownsBody } from "@gwenjs/physics-core";
+import { EVERY_BIT, ownsBody } from "@gwenjs/physics-core";
 import type { GroupSelector } from "@gwenjs/physics-core";
 import type { RayHit, ShapeHit } from "../types/joints";
 import { entityIndexToId } from "./plugin-helpers";
@@ -36,12 +36,12 @@ function ignoredSlot(ctx: PluginContext, ignore: EntityId | undefined): number {
   return ignore !== undefined && ownsBody(ctx, ignore) ? entityIndex(ignore) : IGNORE_NONE;
 }
 
-/** The mask bits of `groups`, `undefined` without it. An unknown name throws. */
+/** The bits of `groups`, `undefined` without it. What is not a group throws. */
 export function groupBits(
   ctx: PluginContext,
   groups: GroupSelector | undefined,
 ): number | undefined {
-  return groups === undefined ? undefined : ctx.layerRegistry.select(groups, "groups", LAYER_ALL);
+  return groups === undefined ? undefined : ctx.layerRegistry.queryBits(groups, EVERY_BIT);
 }
 
 /** Run `physics3d_cast_ray`. A miss is `[0]`. A missing world or a Rapier trap throws. */
@@ -64,8 +64,8 @@ export function callCastRay(
       direction.y,
       direction.z,
       maxDist,
-      LAYER_ALL,
-      groups ?? LAYER_ALL,
+      EVERY_BIT,
+      groups ?? EVERY_BIT,
       solid,
       skipped,
     );
@@ -124,8 +124,8 @@ export function callCastShape(
       shape[2],
       shape[3],
       maxDist,
-      LAYER_ALL,
-      groups ?? LAYER_ALL,
+      EVERY_BIT,
+      groups ?? EVERY_BIT,
       skipped,
     );
   } catch (err: unknown) {
@@ -186,8 +186,8 @@ export function overlapInto(
       shape[1],
       shape[2],
       shape[3],
-      LAYER_ALL,
-      groups ?? LAYER_ALL,
+      EVERY_BIT,
+      groups ?? EVERY_BIT,
       ctx.overlapScratchPtr,
       maxResults,
       skipped,

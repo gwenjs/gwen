@@ -10,7 +10,7 @@ import { useWasmSurface } from "#gwen/bridge";
 import { tryUseEngine } from "@gwenjs/kit";
 import { createEntityId, entityIndex, GwenError, type GwenPluginEngine } from "@gwenjs/schema";
 import {
-  LayerRegistry,
+  CollisionBits,
   createPhysicsPlugin,
   emitDisabledBodies,
   type GroupSelector,
@@ -125,10 +125,10 @@ function makeAdapter(
   const sensorTracker = ctx.sensors;
   const slot = tryUseEngine();
   const host = slot === undefined ? engine : asFullEngine(slot);
-  const layerRegistry = new LayerRegistry();
+  const layerRegistry = new CollisionBits();
 
-  function maskOf(sel: GroupSelector | undefined, role: string): number {
-    return layerRegistry.select(sel, role, 0);
+  function maskOf(groups: GroupSelector | undefined): number {
+    return layerRegistry.queryBits(groups, 0);
   }
 
   /** One core surface per engine. `dispose` does not clear `surface` — a held service still reads it. */
