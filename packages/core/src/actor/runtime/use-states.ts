@@ -6,7 +6,7 @@ import { GwenScope } from "../../context/scope.js";
 import { ScopedHookable } from "../../hooks/scoped-hookable";
 import { _actorCtx, _actorScopes, _poolOf } from "./actor-context";
 import { hasEnded } from "./end-actor";
-import { runInActor } from "./run-in-actor";
+import { _inState, runInActor } from "./run-in-actor";
 import type { ActorContext } from "./define-actor";
 
 /** One state of {@link useStates}: what runs while it is the current one. */
@@ -34,9 +34,6 @@ export interface States<S extends string> {
   go(state: S): void;
 }
 
-/** The contexts an `enter` or an `exit` runs in: they are not a factory. */
-const inState = /* @__PURE__ */ new WeakSet<ActorContext>();
-
 /** A state scope shares the id of its actor: dropping it must not lift the isolation of the actor. */
 function keepIsolation(): void {}
 
@@ -57,14 +54,14 @@ export function useStates<S extends string>(
 ): States<S> {
   const ctx = _actorCtx.get();
   const scopeOfActor = ctx === null ? undefined : _actorScopes.get(ctx.instance);
-  if (ctx === null || scopeOfActor === undefined || inState.has(ctx)) {
+  if (ctx === null || scopeOfActor === undefined || _inState.has(ctx)) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, "useStates");
   }
   // Typed again: the functions below are hoisted, so they do not see the check above.
   const actorScope: GwenScope = scopeOfActor;
   const { entityId, instance, engine } = ctx;
   const stateCtx: ActorContext = { entityId, instance, engine };
-  inState.add(stateCtx);
+  _inState.add(stateCtx);
 
   let current: S = first;
   /** What a `go` of an `enter` or an `exit` asked for. The next update takes it. */

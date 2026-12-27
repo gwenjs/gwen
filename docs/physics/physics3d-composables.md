@@ -478,9 +478,9 @@ Joint types:
 - `'ball'` — Free rotation around the anchor
 - `'spring'` — Elastic link with a rest length
 
-In an actor factory, the joint is made when the factory ends, so the bodies can be declared below `useJoint`. Elsewhere it is made at once. The options are read at the call. `handle.id` is `0xffffffff` until the joint is made. In a factory, a refused joint makes the spawn throw.
+In an actor factory, the joint is made when the factory ends, so the bodies can be declared below `useJoint`. Elsewhere it is made at once, the `enter` and `exit` of a state too. The options are read at the call. `handle.id` is `0xffffffff` until the joint is made. In a factory, a refused joint makes the spawn throw.
 
-`axis` sets the direction of a `revolute` or a `prismatic`. When `axis` is given, a missing field of `axis` is 0. With no `axis`, `{}` or all zeros, it is the y axis. A joint is lost after `disable()` then `enable()` of one of its bodies: make it again.
+`axis` sets the direction of a `revolute` or a `prismatic`. When `axis` is given, a missing field of `axis` is 0. With no `axis` or `{}`, it is the y axis. An axis of zeros is sent as it is: x for a slider, y for a hinge. A joint is lost after `disable()` then `enable()` of one of its bodies: make it again.
 
 A joint with a NaN or infinite anchor, axis, spring, motor value or limit throws `PHYSICS3D:INVALID_JOINT`. See [Errors](/api/physics3d#errors).
 

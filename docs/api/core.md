@@ -1372,7 +1372,7 @@ Must be called during the **setup phase** of a `defineActor()` factory — i.e. 
 
 **Returns:** `bigint` — the entity ID of the actor being spawned.
 
-**Throws:** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` outside an active `defineActor()` factory. The first line is `[<composable>()] Called outside defineActor().` A call after the factory has returned throws the same error.
+**Throws:** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` outside an active `defineActor()` factory. The first line is `[<composable>()] Called outside defineActor().` A call after the factory has returned throws the same error, except in the `enter` and `exit` of a `useStates()` state.
 
 #### useSelf()
 
@@ -1432,9 +1432,9 @@ import { tryUseEntityId } from "@gwenjs/core/actor";
 const check: () => bigint | undefined = tryUseEntityId;
 ```
 
-**Description.** Returns the entity id of the actor whose `defineActor()` factory is running. In a system, with no engine, or after the factory has returned, it returns `undefined` and does not throw. After a nested spawn the outer factory reads its own id again.
+**Description.** Returns the entity id of the actor whose `defineActor()` factory is running. In a system, with no engine, or after the factory has returned, it returns `undefined` and does not throw. The `enter` and `exit` of a `useStates()` state still get the id. After a nested spawn the outer factory reads its own id again.
 
-**Returns:** `bigint` inside an actor factory, otherwise `undefined`.
+**Returns:** `bigint` inside an actor factory and in a state's `enter` and `exit`, otherwise `undefined`.
 
 **Example:**
 ```ts check

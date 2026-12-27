@@ -52,8 +52,9 @@ export interface FixedJointOpts extends JointOptsBase {}
  */
 export interface RevoluteJointOpts extends JointOptsBase {
   /**
-   * Rotation axis in body-A local space (should be normalized). When given, a missing field is 0.
-   * No axis, `{}` and `{ x: 0, y: 0, z: 0 }` are the y axis.
+   * Rotation axis in body-A local space (should be normalized).
+   * When given, a missing field is 0. No axis and `{}` are the y axis.
+   * An axis of zeros is sent as it is: it is y for a hinge.
    * @default { x: 0, y: 1, z: 0 }
    */
   axis?: Partial<Vec3>;
@@ -71,8 +72,9 @@ export interface RevoluteJointOpts extends JointOptsBase {
  */
 export interface PrismaticJointOpts extends JointOptsBase {
   /**
-   * Slide axis in body-A local space (should be normalized). When given, a missing field is 0.
-   * No axis, `{}` and `{ x: 0, y: 0, z: 0 }` are the y axis.
+   * Slide axis in body-A local space (should be normalized).
+   * When given, a missing field is 0. No axis and `{}` are the y axis.
+   * An axis of zeros is sent as it is: it is x for a slider.
    * @default { x: 0, y: 1, z: 0 }
    */
   axis?: Partial<Vec3>;

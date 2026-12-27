@@ -478,9 +478,9 @@ Types d'articulations :
 - `'ball'` — Rotation libre autour de l'ancrage
 - `'spring'` — Lien élastique avec une longueur au repos
 
-Dans la factory d'un acteur, l'articulation est créée à la fin de la factory : les corps peuvent être déclarés sous `useJoint`. Ailleurs, elle est créée tout de suite. Les options sont lues à l'appel. `handle.id` vaut `0xffffffff` tant que l'articulation n'existe pas. Dans une factory, une articulation refusée fait lever le spawn.
+Dans la factory d'un acteur, l'articulation est créée à la fin de la factory : les corps peuvent être déclarés sous `useJoint`. Ailleurs, elle est créée tout de suite, dans les `enter` et `exit` d'un état aussi. Les options sont lues à l'appel. `handle.id` vaut `0xffffffff` tant que l'articulation n'existe pas. Dans une factory, une articulation refusée fait lever le spawn.
 
-`axis` donne la direction d'une `revolute` ou d'une `prismatic`. Quand `axis` est donné, un champ absent de `axis` vaut 0. Sans `axis`, avec `{}` ou avec des zéros partout, c'est l'axe y. Une articulation est perdue après `disable()` puis `enable()` d'un de ses corps : recréez-la.
+`axis` donne la direction d'une `revolute` ou d'une `prismatic`. Quand `axis` est donné, un champ absent de `axis` vaut 0. Sans `axis` ou avec `{}`, c'est l'axe y. Un axe de zéros est envoyé tel quel : x pour une glissière, y pour une charnière. Une articulation est perdue après `disable()` puis `enable()` d'un de ses corps : recréez-la.
 
 Une articulation dont un ancrage, un axe, un ressort, une valeur de moteur ou une limite est NaN ou infini lève `PHYSICS3D:INVALID_JOINT`. Voir [Erreurs](/fr/api/physics3d#erreurs).
 

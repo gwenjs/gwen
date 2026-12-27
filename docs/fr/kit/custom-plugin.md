@@ -544,7 +544,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 })
 ```
 
-Un composable qui doit agir après toute la factory enregistre `onFactoryEnd(fn)`. `fn` s'exécute quand la factory a retourné, avant chaque `onStart`, dans l'ordre d'enregistrement. Il s'exécute hors du contexte acteur : lisez l'id et les services dans le composable. Une erreur levée annule le spawn, comme dans `onStart`. Une réutilisation par un pool n'exécute aucune factory, donc `fn` ne s'exécute pas de nouveau. Un échange à chaud en dev l'exécute de nouveau. Il n'est pas auto-importé : importez-le à la main.
+Un composable qui doit agir après toute la factory enregistre `onFactoryEnd(fn)`. `fn` s'exécute quand la factory a retourné, avant chaque `onStart`, dans l'ordre d'enregistrement. Il s'exécute hors du contexte acteur : lisez l'id et les services dans le composable. Une erreur levée annule le spawn, comme dans `onStart`. Une réutilisation par un pool n'exécute aucune factory, donc `fn` ne s'exécute pas de nouveau. Un échange à chaud en dev l'exécute de nouveau. Il n'est pas auto-importé : importez-le à la main. `onFactoryEnd` répond `true`. Dans les `enter` et `exit` d'un état `useStates()`, aucune factory ne s'exécute : il n'enregistre rien et répond `false`, faites alors le travail tout de suite.
 
 ```ts
 import { onFactoryEnd, useEntityId } from '#gwen/actor'

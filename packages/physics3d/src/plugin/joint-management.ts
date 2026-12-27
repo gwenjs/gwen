@@ -42,11 +42,11 @@ function jointEnds(
 }
 
 /**
- * The axis of a hinge or a slider: a missing field is 0, and an axis of zeros, or none, is y.
- * Rust reads an axis of zeros as x for a slider, so it never gets one.
+ * The axis of a hinge or a slider: a missing field is 0, and with no field, or no axis, it is y.
+ * Written zeros are sent as they are.
  */
-function axisOf({ x = 0, y = 0, z = 0 }: Partial<Vec3> = {}): [number, number, number] {
-  return [x, x === 0 && y === 0 && z === 0 ? 1 : y, z];
+export function axisOf({ x, y, z }: Partial<Vec3> = {}): [number, number, number] {
+  return [x ?? 0, y ?? (x === undefined && z === undefined ? 1 : 0), z ?? 0];
 }
 
 /**

@@ -158,10 +158,11 @@ export function useEntityId(composable?: string): EntityId {
 
 /**
  * The entity id of the actor whose factory is running, or `undefined` when none is.
- * A system, a call with no engine, and a call after the factory has returned all
- * get `undefined`. This never throws.
+ * A system, a call with no engine, and a call after the factory has returned get
+ * `undefined`. The `enter` and `exit` of a `useStates()` state still get the id.
+ * This never throws.
  *
- * @returns The active actor's entity ID, or `undefined` outside a `defineActor()` factory.
+ * @returns The active actor's entity ID, or `undefined` with no actor running.
  */
 export function tryUseEntityId(): EntityId | undefined {
   return _actorCtx.get()?.entityId;
