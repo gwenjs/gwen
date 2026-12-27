@@ -2,6 +2,7 @@
  * The scene of a file that exports one in a list or as its default, or that has a default export
  * beside a named scene. A scene file with none of those keeps what the declaration walk read.
  */
+import * as path from "node:path";
 import type { CallExpression, Class, Node, Program, VariableDeclaration } from "oxc-parser";
 import { getCallArgs } from "../oxc/index.js";
 import type { ModuleResolver } from "../pipeline/resolve-callee.js";
@@ -13,6 +14,11 @@ export interface SceneExport {
   readonly isDefault: boolean;
   readonly isFactory: boolean;
   readonly isConst: boolean;
+}
+
+/** The binding the scenes module imports the scene of `file` under: its export name may be shared. */
+export function sceneBinding(file: string): string {
+  return `__gwenScene_${Buffer.from(path.basename(file, ".ts")).toString("hex")}`;
 }
 
 function stringOf(node: Node | null | undefined): string | null {
@@ -57,7 +63,7 @@ function classScene(node: Class): SceneExport | undefined {
 
 /**
  * A named scene wins over a default export: an exported `defineScene` const, or an exported class
- * with a literal `name`. `binding` is the name a default `defineScene` export is imported under.
+ * with a literal `name`. `binding` is the `className` of a default `defineScene` export.
  */
 export function sceneExport(
   program: Program,

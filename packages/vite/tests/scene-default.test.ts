@@ -138,28 +138,28 @@ describe("default scene exports", { timeout: TIMEOUT }, () => {
     ]);
     expect(generateScenesModule(scenes, undefined)).toBe(
       [
-        'import { Alias } from "/src/scenes/alias.ts";',
-        'import { Boss } from "/src/scenes/boss.ts";',
+        'import { Alias as __gwenScene_616c696173 } from "/src/scenes/alias.ts";',
+        'import { Boss as __gwenScene_626f7373 } from "/src/scenes/boss.ts";',
         `import ${helper} from "/src/scenes/helper.ts";`,
-        'import { Kept } from "/src/scenes/keep.ts";',
-        'import { Level } from "/src/scenes/level.ts";',
-        'import { L } from "/src/scenes/list.ts";',
-        'import { Side } from "/src/scenes/main.ts";',
-        'import { Named } from "/src/scenes/named.ts";',
-        'import { Goblin } from "/src/scenes/orc.ts";',
-        'import Player from "/src/scenes/player.ts";',
+        'import { Kept as __gwenScene_6b656570 } from "/src/scenes/keep.ts";',
+        'import { Level as __gwenScene_6c6576656c } from "/src/scenes/level.ts";',
+        'import { L as __gwenScene_6c697374 } from "/src/scenes/list.ts";',
+        'import { Side as __gwenScene_6d61696e } from "/src/scenes/main.ts";',
+        'import { Named as __gwenScene_6e616d6564 } from "/src/scenes/named.ts";',
+        'import { Goblin as __gwenScene_6f7263 } from "/src/scenes/orc.ts";',
+        'import __gwenScene_706c61796572 from "/src/scenes/player.ts";',
         "",
         "export function registerScenes(scenes) {",
-        "  scenes.register(Alias);",
-        "  scenes.register(new Boss(scenes));",
+        "  scenes.register(__gwenScene_616c696173);",
+        "  scenes.register(new __gwenScene_626f7373(scenes));",
         `  scenes.register(${helper});`,
-        "  scenes.register(Kept);",
-        "  scenes.register(Level);",
-        "  scenes.register(L);",
-        "  scenes.register(Side);",
-        "  scenes.register(new Named(scenes));",
-        "  scenes.register(new Goblin(scenes));",
-        "  scenes.register(new Player(scenes));",
+        "  scenes.register(__gwenScene_6b656570);",
+        "  scenes.register(__gwenScene_6c6576656c);",
+        "  scenes.register(__gwenScene_6c697374);",
+        "  scenes.register(__gwenScene_6d61696e);",
+        "  scenes.register(new __gwenScene_6e616d6564(scenes));",
+        "  scenes.register(new __gwenScene_6f7263(scenes));",
+        "  scenes.register(new __gwenScene_706c61796572(scenes));",
         "}",
         "",
         "export const mainScene = undefined;",
@@ -179,7 +179,7 @@ describe("default scene exports", { timeout: TIMEOUT }, () => {
       return (await client.transformRequest("/@gwenjs/gwen-scenes"))?.code ?? "";
     };
     // Vite adds `?t=` after an edit: the specifier is matched by its start.
-    const namedImport = 'import { A } from "/src/scenes/a.ts';
+    const namedImport = 'import { A as __gwenScene_61 } from "/src/scenes/a.ts';
     expect(await served()).toContain(namedImport);
 
     writeScene("a.ts", `export default ${call("a")};`);

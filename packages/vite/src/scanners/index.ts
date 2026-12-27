@@ -13,12 +13,12 @@ import { ViteErrorCodes } from "../errors.generated.js";
 import type { ModuleResolver } from "../pipeline/resolve-callee.js";
 import type { GwenCallee } from "../pipeline/types.js";
 import { includeBase, readScanned, sourceFilesUnder } from "./read.js";
-import { sceneExport, type SceneExport } from "./scene-export.js";
+import { sceneBinding, sceneExport, type SceneExport } from "./scene-export.js";
 
 /** One file under `src/scenes/` that exports a scene. */
 export interface SceneInfo {
   file: string;
-  /** The binding the scenes module imports: made from the file name for a default `defineScene`. */
+  /** The export name; for a default `defineScene`, a binding made from the file name. */
   className: string;
   sceneName: string;
   isDefault: boolean;
@@ -128,7 +128,7 @@ function scanSceneFile(
   });
 
   const declared = { className, sceneName, isDefault, isConst, isFactory };
-  const binding = `__gwenScene_${Buffer.from(fallbackName).toString("hex")}`;
+  const binding = sceneBinding(file);
   return sceneExport(program, resolver, binding, declared);
 }
 
