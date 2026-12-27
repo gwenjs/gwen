@@ -17,7 +17,6 @@ type Meet = [u32; 7];
 
 /// One entry per entity, in groups: each group is sorted by slot, then cut at the room left.
 /// JavaScript reads the count and the entries.
-#[derive(Default)]
 #[repr(C)]
 pub(super) struct MeetList {
     pub(super) count: u32,
@@ -27,6 +26,12 @@ pub(super) struct MeetList {
 }
 
 impl MeetList {
+    pub(super) const EMPTY: Self = Self {
+        count: 0,
+        list: [[0; 7]; ROOM],
+        from: 0,
+    };
+
     /// The entries to come are after those listed.
     fn group(&mut self) {
         self.from = self.count as usize;
