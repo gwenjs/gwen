@@ -420,6 +420,68 @@ fn bulk_destroy_and_double_reuse_leave_no_pose() -> Result<(), CoreError> {
 }
 
 #[test]
+fn a_2d_slot_dead_twice_in_one_update_stays_zero() -> Result<(), CoreError> {
+    let mut engine = Engine::new(4)?;
+    let first = engine.create_entity()?;
+    engine.add_entity_transform(first.index(), 1.0, 0.0, 0.0, 1.0, 1.0)?;
+    fill_histories(&mut engine)?;
+
+    // No update and no commit: dead, created with a node, dead again.
+    assert_eq!(
+        engine.delete_entity(first.index(), first.generation()),
+        Ok(true)
+    );
+    let second = engine.create_entity()?;
+    engine.add_entity_transform(second.index(), 2.0, 0.0, 0.0, 1.0, 1.0)?;
+    assert_eq!(
+        engine.delete_entity(second.index(), second.generation()),
+        Ok(true)
+    );
+    assert_eq!(both(&engine, first.index()), [[0u8; SLOT_BYTES]; 2]);
+
+    // The dead node is still in the new list: the update skips it.
+    engine.update_transforms();
+    assert_eq!(both(&engine, first.index()), [[0u8; SLOT_BYTES]; 2]);
+
+    let third = engine.create_entity()?;
+    assert_eq!([second.index(), third.index()], [first.index(); 2]);
+    engine.update_transforms();
+    assert_eq!(both(&engine, third.index()), [[0u8; SLOT_BYTES]; 2]);
+    Ok(())
+}
+
+#[test]
+fn a_3d_slot_dead_twice_in_one_update_stays_zero() -> Result<(), CoreError> {
+    let mut engine = Engine::new(4)?;
+    let first = engine.create_entity()?;
+    add_3d(&mut engine, first.index(), 1.0)?;
+    fill_histories(&mut engine)?;
+
+    // No update and no commit: dead, created with a node, dead again.
+    assert_eq!(
+        engine.delete_entity(first.index(), first.generation()),
+        Ok(true)
+    );
+    let second = engine.create_entity()?;
+    add_3d(&mut engine, second.index(), 2.0)?;
+    assert_eq!(
+        engine.delete_entity(second.index(), second.generation()),
+        Ok(true)
+    );
+    assert_eq!(both_3d(&engine, first.index()), [[0u8; SLOT3D_BYTES]; 2]);
+
+    // The dead node is still in the new list: the update skips it.
+    engine.update_transforms();
+    assert_eq!(both_3d(&engine, first.index()), [[0u8; SLOT3D_BYTES]; 2]);
+
+    let third = engine.create_entity()?;
+    assert_eq!([second.index(), third.index()], [first.index(); 2]);
+    engine.update_transforms();
+    assert_eq!(both_3d(&engine, third.index()), [[0u8; SLOT3D_BYTES]; 2]);
+    Ok(())
+}
+
+#[test]
 fn commit_packs_a_transform_on_a_live_slot() -> Result<(), CoreError> {
     let mut engine = Engine::new(4)?;
     let id = engine.create_entity()?;
