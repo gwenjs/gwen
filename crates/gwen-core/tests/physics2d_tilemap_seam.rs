@@ -12,7 +12,7 @@
 
 use gwen_core::physics2d::{
     BodyOptions, BodyType, ColliderOptions, CollisionGroups, Physics2DError, PhysicsMaterial,
-    PhysicsWorld,
+    PhysicsWorld, MAX_WORLD_EXTENT,
 };
 use std::f32::consts::FRAC_PI_4;
 
@@ -639,6 +639,56 @@ fn a_body_buried_in_a_chunk_of_stacked_boxes_is_left_to_rapier() -> Res {
         }
     }
     assert_eq!(wrong, Vec::<String>::new());
+    Ok(())
+}
+
+/// The box of four chunks laid from `corner`, `steps` steps at `speed` from `(u, v)`: its
+/// place after them, seen from `corner`.
+fn from_corner(
+    corner: (f32, f32),
+    (u, v): (f32, f32),
+    speed: f32,
+    steps: u32,
+) -> Result<(f32, f32), Physics2DError> {
+    let side = Side::Floor;
+    let mut world = world(side)?;
+    for id in 0..4 {
+        let origin = id as f32 * CHUNK;
+        let (x, y) = (corner.0 + origin, corner.1);
+        let handle = world.load_tilemap_chunk_body(id, PSEUDO | id, x, y)?;
+        add_slabs(&mut world, side, handle, origin, &[full(id)], ground(0.5))?;
+    }
+    let from = (corner.0 + u, corner.1 + v);
+    spawn(&mut world, side, HERO, from, Shape::Box, 0.5)?;
+    for _ in 0..steps {
+        push(&mut world, side, HERO, speed);
+        world.step(DT)?;
+    }
+    let end = at(&world, side, HERO);
+    Ok((end.0 - corner.0, end.1 - corner.1))
+}
+
+#[test]
+fn a_seam_step_ends_at_the_world_limit_and_over_the_speed_cap() -> Res {
+    // The last chunk but one ends on the limit. Coordinates there are a whole unit apart,
+    // more than the tolerance of a flush side.
+    let far = (MAX_WORLD_EXTENT - 3.0 * CHUNK, MAX_WORLD_EXTENT - 1000.0);
+    let slid = from_corner(far, (CHUNK * 2.0 - 40.0, REST), SPEED, 30)?;
+    assert_eq!(slid.0 > 2.0 * CHUNK + HALF, true, "far, slides: {slid:?}");
+    assert_eq!(near(slid.1, REST), true, "far, height: {slid:?}");
+    // Buried on a seam, on the limit: left there. Just past it: not stepped at all.
+    let on = from_corner(far, (3.0 * CHUNK, REST + 28.0), 0.0, 60)?;
+    assert_eq!(near(on.1, REST + 28.0), true, "on the limit: {on:?}");
+    let past = (3.0 * CHUNK + 1.0, REST + 28.0);
+    assert_eq!(from_corner(far, past, 0.0, 60)?, past);
+    // 400 m/s is the cap, and a faster body goes at the cap.
+    let cap = 400.0 * LENGTH_UNIT;
+    let seam = CHUNK * 2.0;
+    let fast = from_corner((0.0, 0.0), (seam - 40.0, REST), cap, 3)?;
+    let faster = from_corner((0.0, 0.0), (seam - 40.0, REST), 2.0 * cap, 3)?;
+    assert_eq!(fast.0 > seam + HALF, true, "at the cap: {fast:?}");
+    assert_eq!(near(fast.1, REST), true, "at the cap, height: {fast:?}");
+    assert_eq!(faster, fast);
     Ok(())
 }
 
