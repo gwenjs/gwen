@@ -1,5 +1,5 @@
-//! The sides of the chunk boxes that another chunk covers (#1987). Rapier reads each box alone,
-//! so a body sliding over two chunks would stop at the side of the next one, under the surface.
+//! The sides of the chunk boxes that another chunk box covers (#1987). Rapier reads each box
+//! alone, so a sliding body would stop at the side of the next one, under the surface.
 
 use super::*;
 
@@ -100,7 +100,6 @@ impl ChunkBoxes {
         let side = Side {
             boxes: self,
             colliders,
-            own,
             body,
             place: own.compute_aabb(),
             flush,
@@ -152,7 +151,6 @@ impl ChunkBoxes {
 struct Side<'a> {
     boxes: &'a ChunkBoxes,
     colliders: &'a ColliderSet,
-    own: &'a Collider,
     body: &'a Collider,
     place: Aabb,
     flush: f32,
@@ -168,13 +166,11 @@ impl Side<'_> {
         }
     }
 
-    /// The box of a neighbour that would hold the body: of another chunk, solid and enabled, in
-    /// groups that accept the body. A one-way box is not kept at all.
-    /// `any` also takes the boxes of its own chunk: no way out goes through them.
-    fn holding(&self, handle: ColliderHandle, any: bool) -> Option<Aabb> {
+    /// The box of a neighbour that would hold the body: solid and enabled, in groups that accept
+    /// the body. A one-way box is not kept at all.
+    fn holding(&self, handle: ColliderHandle) -> Option<Aabb> {
         let next = self.colliders.get(handle)?;
-        let holds = (any || next.parent() != self.own.parent())
-            && next.is_enabled()
+        let holds = next.is_enabled()
             && !next.is_sensor()
             && next.collision_groups().test(self.body.collision_groups());
         holds.then(|| next.compute_aabb())
@@ -192,7 +188,7 @@ impl Side<'_> {
             let to = body.maxs[along].min(self.place.maxs[along]);
             let outside = (body.center()[axis] - level) * up[axis];
             let sunk = body.half_extents()[axis] - outside;
-            (outside > 0.0 && !self.covered(axis, up[axis], [from, to], true)).then_some((sunk, up))
+            (outside > 0.0 && !self.covered(axis, up[axis], [from, to])).then_some((sunk, up))
         });
         open.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, up)| up)
     }
@@ -213,11 +209,11 @@ impl Side<'_> {
             from = from.min(point[along]);
             to = to.max(point[along]);
         }
-        self.covered(axis, out, [from, to], false)
+        self.covered(axis, out, [from, to])
     }
 
     /// Whether neighbours cover the side of `axis` that faces `out`, from `from` to `to`.
-    fn covered(&self, axis: usize, out: f32, [from, to]: [f32; 2], any: bool) -> bool {
+    fn covered(&self, axis: usize, out: f32, [from, to]: [f32; 2]) -> bool {
         let level = self.level(axis, out);
         let along = 1 - axis;
         // Just past the side, one neighbour after the other.
@@ -225,7 +221,7 @@ impl Side<'_> {
         probe[axis] = level + out.signum() * self.flush;
         probe[along] = from;
         loop {
-            let holding = self.boxes.at(probe).filter_map(|h| self.holding(h, any));
+            let holding = self.boxes.at(probe).filter_map(|h| self.holding(h));
             let reached = holding
                 .filter(|next| {
                     next.mins[axis] <= probe[axis]
