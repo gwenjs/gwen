@@ -114,7 +114,7 @@ Noms livrés avec la couche physique partagée. L'ordre des hooks, la règle du 
 | export | `Physics3DStaleEntityError` (3D) | `PhysicsStaleEntityError` (`@gwenjs/physics-core`). Le code est PHYSICS3D:STALE_ENTITY |
 | export | `StaticBodyHandle3D`, `DynamicBodyHandle3D`, `KinematicBodyHandle3D`, `BoxColliderHandle3D`, `SphereColliderHandle3D`, `CapsuleColliderHandle3D` (3D) | `StaticBodyHandle`, `DynamicBodyHandle`, `KinematicBodyHandle`, `BoxColliderHandle`, `SphereColliderHandle`, `CapsuleColliderHandle` (`@gwenjs/physics3d`). Les autres handles 3D gardent leur suffixe 3D |
 | export | `CircleColliderHandle` (2D) | `SphereColliderHandle` (`@gwenjs/physics2d`) |
-| option | `membershipLayers` / `filterLayers` (collider 2D), `layers` (collider 3D, collider composé, boîtes statiques en masse et bitmask brut des requêtes spatiales) | `group`, un groupe de `defineCollisions` |
+| option | `membershipLayers` / `filterLayers` (collider 2D), `layers` (collider 3D, collider composé, boîtes statiques en masse et bitmask brut des requêtes spatiales) | `group`, un groupe de `defineCollisions`, sur un collider ; `groups`, un groupe ou une liste de groupes, sur une requête spatiale |
 | option | `materialPreset` (3D) | `material`, une chaîne |
 | option | `initialAngle` (cinématique 2D) | `initialRotation` |
 | option | champ de prefab `initialVelocity` avec les composantes vx et vy (2D) | `initialLinearVelocity` |
