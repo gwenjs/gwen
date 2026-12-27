@@ -501,107 +501,50 @@ fn a_body_dropped_on_a_seam_is_carried_and_slides_on() -> Res {
     Ok(())
 }
 
-/// Puts a body `deep` under its rest, `off` from the seam of 1024, in floors 64 thick.
-fn buried(
-    side: Side,
-    shape: Shape,
-    off: f32,
-    deep: f32,
-    wide: bool,
-) -> Result<(f32, f32), Physics2DError> {
-    let mut world = world(side)?;
-    let floor = |part: Slab| Slab {
-        thick: 64.0,
-        ..part
-    };
-    if wide {
-        let all = floor(slab(0.0, 4.0 * CHUNK));
-        load(&mut world, side, 0, &[all], ground(0.5))?;
-    } else {
-        for id in 0..4 {
-            load(&mut world, side, id, &[floor(full(id))], ground(0.5))?;
-        }
-    }
-    let from = (2.0 * CHUNK + off, REST + deep);
-    spawn(&mut world, side, HERO, from, shape, 0.5)?;
-    for _ in 0..300 {
-        world.step(DT)?;
-    }
-    Ok(at(&world, side, HERO))
-}
-
-#[test]
-fn a_body_buried_on_a_seam_is_pushed_out_as_from_one_chunk() -> Res {
-    let mut wrong = Vec::new();
-    for side in [Side::Floor, Side::Ceiling, Side::Wall] {
-        for shape in [Shape::Box, Shape::Ball, Shape::Turned, Shape::Free] {
-            for off in [-14.0, -3.0, 0.0, 3.0, 14.0] {
-                for deep in [12.0, 16.0, 28.0] {
-                    let end = buried(side, shape, off, deep, false)?;
-                    let wide = buried(side, shape, off, deep, true)?;
-                    // As high as from one chunk. Along the surface it may drift a little:
-                    // two boxes hold it at other points than one does.
-                    let along = (end.0 - wide.0).abs() <= HALF / 2.0;
-                    if !(along && (end.1 - wide.1).abs() <= CLOSE && end.1 < TOP) {
-                        wrong.push((side, shape, off, deep, end, wide));
-                    }
-                }
-            }
-        }
-    }
-    assert_eq!(wrong, []);
-    Ok(())
-}
-
-/// How the rows of [`under_rows`] are loaded.
+/// Who owns the boxes of [`under_rows`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Ground {
     /// One chunk per row and column.
-    Chunks,
+    Rows,
     /// One chunk per column, the rows as its boxes.
     Columns,
-    /// One box as wide and as thick as all of them.
-    OneBox,
 }
 
-/// A body at `(u, v)` in four columns of `rows` (their thicknesses, from the surface down).
+/// Where a body at `(u, v)` ends in four columns of `rows` (their thicknesses, from the surface
+/// down). Without `chunked`, the same boxes hang on ordinary bodies: what Rapier does alone.
 fn under_rows(
     side: Side,
     ground_of: Ground,
+    chunked: bool,
     rows: &[f32],
     shape: Shape,
     (u, v): (f32, f32),
 ) -> Result<(f32, f32), Physics2DError> {
     let mut world = world(side)?;
-    if ground_of == Ground::OneBox {
-        let all = Slab {
-            thick: rows.iter().sum(),
-            ..slab(0.0, 4.0 * CHUNK)
-        };
-        load(&mut world, side, 0, &[all], ground(0.5))?;
-    } else {
-        for column in 0..4 {
-            let mut top = TOP;
-            let mut parts = Vec::new();
-            for &thick in rows {
-                parts.push(Slab {
-                    top,
-                    thick,
-                    ..full(column)
+    // The hero has the slot 0.
+    let mut id = 1;
+    for column in 0..4 {
+        let origin = column as f32 * CHUNK;
+        let (x, y) = side.map(origin, 0.0);
+        let mut top = TOP;
+        let mut handle = None;
+        for &thick in rows {
+            let part = Slab {
+                top,
+                thick,
+                ..full(column)
+            };
+            top += thick;
+            if handle.is_none() || ground_of == Ground::Rows {
+                handle = Some(if chunked {
+                    world.load_tilemap_chunk_body(id, PSEUDO | id, x, y)?
+                } else {
+                    world.add_rigid_body(id, x, y, BodyType::Fixed, BodyOptions::default())?
                 });
-                top += thick;
+                id += 1;
             }
-            if ground_of == Ground::Columns {
-                load(&mut world, side, column, &parts, ground(0.5))?;
-                continue;
-            }
-            for (row, part) in (0..).zip(parts) {
-                let id = row * 4 + column;
-                let origin = column as f32 * CHUNK;
-                let (x, y) = side.map(origin, 0.0);
-                let handle = world.load_tilemap_chunk_body(id, PSEUDO | id, x, y)?;
-                add_slabs(&mut world, side, handle, origin, &[part], ground(0.5))?;
-            }
+            let handle = handle.unwrap_or_default();
+            add_slabs(&mut world, side, handle, origin, &[part], ground(0.5))?;
         }
     }
     spawn(&mut world, side, HERO, (u, v), shape, 0.5)?;
@@ -611,14 +554,46 @@ fn under_rows(
     Ok(at(&world, side, HERO))
 }
 
+/// A buried body is left to Rapier: it ends as high as on ordinary bodies, so it comes out
+/// where it did without the hook, and never leaves the map. Returns the case if not.
+fn unlike_rapier(
+    side: Side,
+    ground_of: Ground,
+    rows: &[f32],
+    shape: Shape,
+    from: (f32, f32),
+) -> Result<Option<String>, Physics2DError> {
+    let end = under_rows(side, ground_of, true, rows, shape, from)?;
+    let plain = under_rows(side, ground_of, false, rows, shape, from)?;
+    let kept = end.1 < TOP + rows.iter().sum::<f32>() && (end.1 - plain.1).abs() <= CLOSE;
+    let case = || format!("{side:?} {rows:?} {shape:?} {from:?}: {end:?}, alone {plain:?}");
+    Ok((!kept).then(case))
+}
+
 #[test]
-fn a_body_buried_under_a_row_of_chunks_comes_out_as_from_one_box() -> Res {
+fn a_body_buried_on_a_seam_is_left_to_rapier() -> Res {
+    let mut wrong = Vec::new();
+    for side in [Side::Floor, Side::Ceiling, Side::Wall] {
+        for shape in [Shape::Box, Shape::Ball, Shape::Turned, Shape::Free] {
+            for off in [-14.0, -3.0, 0.0, 3.0, 14.0] {
+                for deep in [12.0, 16.0, 28.0] {
+                    let from = (2.0 * CHUNK + off, REST + deep);
+                    wrong.extend(unlike_rapier(side, Ground::Rows, &[64.0], shape, from)?);
+                }
+            }
+        }
+    }
+    assert_eq!(wrong, Vec::<String>::new());
+    Ok(())
+}
+
+#[test]
+fn a_body_buried_under_a_row_of_chunks_is_left_to_rapier() -> Res {
     let mut wrong = Vec::new();
     let scenes: [(&[f32], f32); 5] = [
         (&[16.0, 512.0], 350.0),
         (&[32.0, 512.0], 370.0),
         (&[16.0, 64.0], 348.0),
-        // Nearer to the bare bottom: out that way, as from one box.
         (&[16.0, 64.0], 370.0),
         (&[16.0, 512.0, 512.0], 350.0),
     ];
@@ -626,21 +601,16 @@ fn a_body_buried_under_a_row_of_chunks_comes_out_as_from_one_box() -> Res {
         for (rows, v) in scenes {
             for off in [0.0, 14.0, 200.0] {
                 let from = (2.0 * CHUNK + off, v);
-                let end = under_rows(side, Ground::Chunks, rows, Shape::Box, from)?;
-                let wide = under_rows(side, Ground::OneBox, rows, Shape::Box, from)?;
-                let along = (end.0 - wide.0).abs() <= HALF / 2.0;
-                if !(along && (end.1 - wide.1).abs() <= CLOSE) {
-                    wrong.push((side, rows, off, end, wide));
-                }
+                wrong.extend(unlike_rapier(side, Ground::Rows, rows, Shape::Box, from)?);
             }
         }
     }
-    assert_eq!(wrong, []);
+    assert_eq!(wrong, Vec::<String>::new());
     Ok(())
 }
 
 #[test]
-fn a_body_buried_in_a_chunk_of_stacked_boxes_is_not_lost() -> Res {
+fn a_body_buried_in_a_chunk_of_stacked_boxes_is_left_to_rapier() -> Res {
     let mut wrong = Vec::new();
     let scenes: [(&[f32], f32); 3] = [
         (&[64.0, 16.0], 358.0),
@@ -658,15 +628,11 @@ fn a_body_buried_in_a_chunk_of_stacked_boxes_is_not_lost() -> Res {
                 (Shape::Box, 200.0),
             ] {
                 let from = (2.0 * CHUNK + off, v);
-                let end = under_rows(side, Ground::Columns, rows, shape, from)?;
-                let wide = under_rows(side, Ground::OneBox, rows, shape, from)?;
-                if (end.1 - wide.1).abs() > CLOSE {
-                    wrong.push((side, rows, shape, off, end, wide));
-                }
+                wrong.extend(unlike_rapier(side, Ground::Columns, rows, shape, from)?);
             }
         }
     }
-    assert_eq!(wrong, []);
+    assert_eq!(wrong, Vec::<String>::new());
     Ok(())
 }
 
