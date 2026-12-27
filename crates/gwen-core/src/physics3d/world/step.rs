@@ -397,17 +397,18 @@ impl PhysicsWorld3D {
         }
     }
 
-    /// Fills `out` with dynamic-body poses `(entity index, translation xyz, quaternion xyzw)`.
+    /// Fills `out` with the poses of the dynamic and kinematic bodies
+    /// `(entity index, translation xyz, quaternion xyzw)`.
     ///
     /// Clears `out` and appends into its existing capacity. A missing Rapier
-    /// body is skipped. Fixed and kinematic bodies are not included.
+    /// body is skipped. Fixed bodies are not included.
     pub fn write_dynamic_poses(&self, out: &mut Vec<(u32, [f32; 7])>) {
         out.clear();
         for (&index, &handle) in &self.entity_handles {
             let Some(body) = self.rigid_body_set.get(handle) else {
                 continue;
             };
-            if !body.is_dynamic() {
+            if body.is_fixed() {
                 continue;
             }
             let iso = body.position();

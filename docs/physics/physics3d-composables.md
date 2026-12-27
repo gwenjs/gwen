@@ -90,6 +90,8 @@ A second body composable throws `PHYSICS3D:BODY_ALREADY_EXISTS`. The body is bui
 
 A body starts at the pose of the actor's 3D node, or at its `initialPosition` and `initialRotation` when you give them. A pool acquire puts it at the node pose again, and a reused `dynamic` or `kinematic` body starts still.
 
+After each step, a `dynamic` and a `kinematic` body write the position and the rotation of the actor's 3D node, so the actor is drawn where its body is. Under a parent, the node gets the local pose that puts it there; a parent with a scale of 0 on an axis leaves the node as it is. A static body writes nothing. To move an actor, move its body: a node written by hand under a `kinematic` body is overwritten at the next step, which it was not before. `disable()` then `enable()` puts a `dynamic` body back at the node, not at its `initialPosition`; a static and a `kinematic` body keep their start pose.
+
 ```ts
 // Falling crate in 3D
 const CrateActor = defineActor(CratePrefab, () => {

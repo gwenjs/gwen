@@ -82,7 +82,10 @@ fn allocs_during(body: impl FnOnce()) -> (usize, usize) {
     (ALLOCS.with(Cell::get), MAX_LAYOUT.with(Cell::get))
 }
 
-const BODIES: u32 = 8;
+const BODIES: u32 = 32;
+/// The first body with no parent below it: above 20 bodies under a parent, the sort by depth
+/// leaves its short-slice path.
+const ROOTS: u32 = 8;
 
 fn world_with_dynamic_bodies() -> Result<Engine, Physics3DError> {
     let mut engine = Engine::new(BODIES).map_err(Physics3DError::Core)?;
@@ -91,6 +94,12 @@ fn world_with_dynamic_bodies() -> Result<Engine, Physics3DError> {
         let id = engine.create_entity().map_err(Physics3DError::Core)?;
         engine.add_entity_transform(id.index(), 0.0, 10.0, 0.0, 1.0, 1.0)?;
         engine.physics3d_add_body(index, 0.0, 10.0, 0.0, 1, 1.0, 0.0, 0.0)?;
+    }
+    // One chain: each body from `ROOTS` on is under the one before it.
+    for index in ROOTS..BODIES {
+        engine
+            .transform3d_set_parent(index, index - 1)
+            .map_err(Physics3DError::Core)?;
     }
     Ok(engine)
 }

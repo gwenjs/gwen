@@ -214,10 +214,10 @@ function build(
 const NODE_BYTES = 40;
 
 /**
- * Moves the body of `entityId` to the world pose of its node. No `useTransform3D()`: it makes a
- * node, and one made before the build of a body with a start pose would stay at the origin.
+ * The world pose of the node of `entityId`, `undefined` with none. No `useTransform3D()`: it makes
+ * a node, and one made before the build of a body with a start pose would stay at the origin.
  */
-function moveToNode(ctx: PluginContext, physics: Physics3DAPI, entityId: EntityId): void {
+function nodePose(ctx: PluginContext, entityId: EntityId) {
   const core = ctx._engine?.tryInject("wasm:bridge");
   if (!core) return;
   const address = core.allocSharedBuffer(NODE_BYTES);
@@ -227,8 +227,7 @@ function moveToNode(ctx: PluginContext, physics: Physics3DAPI, entityId: EntityI
     // Read after the call, which can move the memory.
     const world = new Float32Array(memory.buffer, address, NODE_BYTES / 4);
     const [x = 0, y = 0, z = 0, qx = 0, qy = 0, qz = 0, qw = 1] = world;
-    const rotation = { x: qx, y: qy, z: qz, w: qw };
-    physics.setBodyState(entityId, { position: { x, y, z }, rotation });
+    return { position: { x, y, z }, rotation: { x: qx, y: qy, z: qz, w: qw } };
   } finally {
     core.freeSharedBuffer(address, NODE_BYTES);
   }
@@ -250,13 +249,21 @@ function bodiesOf(physics: Physics3DAPI): Bodies {
   const call = (name: string, run: () => unknown) => void callPhysics3DExport(ctx, name, run);
   const bridge = () => liveWasmBridge(ctx.wasmBridge);
   const lone = new Map<EntityId, number>();
+  // One object per actor life, so a hot swap or a new actor starts with none.
+  const built = new WeakSet<Body3D>();
   const make = (
     entityId: EntityId,
     body: Body3D | undefined,
     colliders: readonly (Collider3D | undefined)[],
+    atNode = false,
   ): void => {
-    const made = build(ctx, physics, entityId, body, colliders);
-    if (body === undefined && made !== undefined) lone.set(entityId, made);
+    // At a later build a dynamic body starts at its node. One never built keeps its start pose.
+    const moved = atNode && body?.kind === "dynamic" && built.has(body);
+    const from = moved ? { ...body, pose: () => nodePose(ctx, entityId) ?? body.pose?.() } : body;
+    const made = build(ctx, physics, entityId, from, colliders);
+    if (body === undefined) {
+      if (made !== undefined) lone.set(entityId, made);
+    } else built.add(body);
   };
   const use = createActorBodies<Body3D, Collider3D>({
     build: make,
@@ -363,7 +370,8 @@ export function useActorBody3D(physics: Physics3DAPI): ActorBody<Body3D, Collide
       const made = lone.get(entityId);
       const ctx = bodySeams.get(physics);
       if (made === undefined || !ctx || bodyIdOf(physics, entityId) !== made) return;
-      moveToNode(ctx, physics, entityId);
+      const pose = nodePose(ctx, entityId);
+      if (pose) physics.setBodyState(entityId, pose);
     });
     onDestroy(() => void lone.delete(entityId));
   }

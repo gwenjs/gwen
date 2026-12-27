@@ -90,6 +90,8 @@ Un second composable de corps lève `PHYSICS3D:BODY_ALREADY_EXISTS`. Le corps es
 
 Un corps démarre à la pose du nœud 3D de l'acteur, ou à son `initialPosition` et son `initialRotation` quand vous les donnez. Un `acquire` du pool le remet à la pose du nœud, et un corps `dynamic` ou `kinematic` réutilisé démarre à l'arrêt.
 
+Après chaque pas, un corps `dynamic` et un corps `kinematic` écrivent la position et la rotation du nœud 3D de l'acteur : l'acteur est dessiné là où est son corps. Sous un parent, le nœud reçoit la pose locale qui l'y place ; un parent d'échelle 0 sur un axe laisse le nœud tel quel. Un corps statique n'écrit rien. Pour déplacer un acteur, déplacez son corps : un nœud écrit à la main sous un corps `kinematic` est écrasé au pas suivant, ce qui n'était pas le cas avant. `disable()` puis `enable()` remet un corps `dynamic` à la pose du nœud, et non à son `initialPosition` ; un corps statique et un corps `kinematic` gardent leur pose de départ.
+
 ```ts
 // Caisse en chute 3D
 const CrateActor = defineActor(CratePrefab, () => {
