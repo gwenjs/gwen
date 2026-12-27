@@ -176,16 +176,14 @@ impl Engine {
     /// ([`crate::transform::FLAG_TELEPORT`]) is set for a node created,
     /// re-parented, or marked since the previous commit, and that mark clears
     /// once the slot is stored. A slot with no transform node is 32 zero bytes.
-    /// After `delete_entity`, the wasm record remains and the next commit writes
-    /// zeros into that slot. A slot that was never created in the wasm entity
+    /// `delete_entity` removes the node and zeroes the slot in both buffers at
+    /// once, and a commit leaves it zero. A slot that was never created in the wasm entity
     /// manager has no record. `add_entity_transform` keys that node by
     /// `u32::MAX`, and the commit packs it.
     ///
     /// A TypeScript `createEntity` allocates a wasm entity. `destroyEntity`
-    /// calls `delete_entity` and emits `entity:destroy`. It does not remove the
-    /// transform node. The next commit skips the dead record, so a history
-    /// read returns false. Renderers must drop an entity on `entity:destroy`.
-    /// Issue #220 removes the node.
+    /// calls `delete_entity` and emits `entity:destroy`, so a history read
+    /// returns false. Renderers must drop an entity on `entity:destroy`.
     ///
     /// Bit 2 exists only in these two buffers. No plugin module receives their
     /// address, so the bit is not part of the plugin ABI and the plugin ABI

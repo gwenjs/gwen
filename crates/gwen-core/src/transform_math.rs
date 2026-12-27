@@ -237,6 +237,30 @@ impl Mat3 {
     }
 }
 
+/// Little-endian `value` at `offset` of a history slot. `false`: it does not fit.
+pub(crate) fn store_f32(slot: &mut [u8], offset: usize, value: f32) -> bool {
+    let Some(end) = offset.checked_add(4) else {
+        return false;
+    };
+    let Some(dest) = slot.get_mut(offset..end) else {
+        return false;
+    };
+    dest.copy_from_slice(&value.to_le_bytes());
+    true
+}
+
+/// Little-endian `value` at `offset` of a history slot. `false`: it does not fit.
+pub(crate) fn store_u32(slot: &mut [u8], offset: usize, value: u32) -> bool {
+    let Some(end) = offset.checked_add(4) else {
+        return false;
+    };
+    let Some(dest) = slot.get_mut(offset..end) else {
+        return false;
+    };
+    dest.copy_from_slice(&value.to_le_bytes());
+    true
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(

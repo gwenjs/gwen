@@ -347,9 +347,11 @@ Un drapeau de téléportation, ou un échantillon précédent sans transform, co
 
 L'échantillon enregistré sur un pas n'inclut pas les écritures `engine:update` de ce même pas. Ces écritures sont publiées au pas suivant. Un rendu à `alpha` 0 copie l'échantillon précédent. C'est le retard d'un pas.
 
-`createEntity()` alloue une entité wasm. `destroyEntity` appelle `delete_entity`, qui retire le nœud de transform, et émet `entity:destroy`. Le commit suivant ignore cet enregistrement mort, donc le slot renvoie false. Libérez la ref d'une entité détruite, ou laissez `entity:destroy` l'invalider.
+`createEntity()` alloue une entité wasm. `destroyEntity` appelle `delete_entity`, qui retire le nœud de transform et met à zéro son slot d'historique, puis émet `entity:destroy`. Le slot renvoie false tout de suite. Libérez la ref d'une entité détruite, ou laissez `entity:destroy` l'invalider.
 
 `physicsHz === 0` n'alloue aucun tampon d'historique avant le premier `track`. Ensuite, chaque frame enregistre l'historique juste après `update_transforms`, et les tampons existent dès la frame suivante : une ref renvoie false jusque-là. `alpha` reste `1`, et `read` est égal à `worldRaw` dans `engine:render`. Un jeu qui ne suit aucune ref ne paie rien.
+
+Une nouvelle entité montre sa propre place ou rien, jamais la place de l'entité qui avait son slot avant. Une entité créée sous un hold est dessinée à sa place dès l'image suivante, et y reste jusqu'à la fin du hold.
 
 ### Transformations 3D
 
@@ -379,6 +381,8 @@ engine.hooks.hook('engine:render', () => {
 `useTransform3D()` écrit la pose locale de l'acteur courant et conserve un nœud 3D déjà présent. `teleport` marque l'échantillon suivant, donc le rendu qui suit saute. `world` est la pose interpolée pendant `engine:render` quand `physicsHz > 0` et que le slot a un nœud. Sinon c'est la pose monde brute, ou l'identité s'il n'y a pas de nœud. Un seul objet est partagé par chaque handle `useTransform3D()` du moteur. La prochaine lecture de `world` de n'importe quel acteur l'écrase. Copiez les champs que vous gardez.
 
 L'historique 3D est enregistré au premier `track`, dans les deux modes. `useTransform3D()` le demande aussi tant que `physicsHz > 0`, donc `world` peut interpoler sans ref suivie. À `physicsHz === 0`, les tampons apparaissent à la frame qui suit `track`, et `read` renvoie false jusque-là. Un jeu qui ne suit aucune ref, et qui n'appelle pas `useTransform3D()` tant que `physicsHz > 0`, n'alloue aucun tampon 3D. À `physicsHz === 0`, `read` renvoie la pose enregistrée au début de la frame, avant `engine:update`, donc il n'inclut pas les écritures `engine:update` de cette frame, alors que `useTransform3D().world` les inclut.
+
+En 3D aussi, une nouvelle entité montre sa propre place ou rien, jamais la place d'une autre. Créée sous un hold, elle est dessinée à sa place dès l'image suivante, et y reste jusqu'à la fin du hold.
 
 Le callback `renderViews` d'un renderer surface reçoit toujours `1`. Cette page ne change pas cet appel.
 
@@ -594,7 +598,7 @@ Pour chaque archétype qui a déjà contenu une ligne, comptez jusqu'à `ceil(n 
 
 ### Rebouclage de la génération
 
-Un id d'entité porte une génération `u32`. Le moteur émet les ids depuis son `EntityManager` (`crates/gwen-core/src/engine.rs:54`, `crates/gwen-core/src/engine/entity.rs:14`). Ce gestionnaire incrémente la génération d'un emplacement avec `wrapping_add(1)` quand il réutilise l'emplacement libéré (`crates/gwen-core/src/ecs/entity.rs:68`). Un id périmé est refusé quand sa génération diffère de celle de l'emplacement, avant d'atteindre le store (`crates/gwen-core/src/ecs/entity.rs:126`, `crates/gwen-core/src/engine/entity.rs:25`). Les emplacements ne sont pas retirés. Après 2^32 réutilisations du même emplacement, un id périmé de cet emplacement redevient valide. Le chunk store garde un compteur miroir, incrémenté à la suppression (`crates/gwen-core/src/ecs/chunk_store.rs:584`).
+Un id d'entité porte une génération `u32`. Le moteur émet les ids depuis son `EntityManager` (`crates/gwen-core/src/engine.rs:54`, `crates/gwen-core/src/engine/entity.rs:15`). Ce gestionnaire incrémente la génération d'un emplacement avec `wrapping_add(1)` quand il réutilise l'emplacement libéré (`crates/gwen-core/src/ecs/entity.rs:68`). Un id périmé est refusé quand sa génération diffère de celle de l'emplacement, avant d'atteindre le store (`crates/gwen-core/src/ecs/entity.rs:126`, `crates/gwen-core/src/engine/entity.rs:27`). Les emplacements ne sont pas retirés. Après 2^32 réutilisations du même emplacement, un id périmé de cet emplacement redevient valide. Le chunk store garde un compteur miroir, incrémenté à la suppression (`crates/gwen-core/src/ecs/chunk_store.rs:584`).
 
 ## Résumé de l'API
 

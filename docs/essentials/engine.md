@@ -347,9 +347,11 @@ A teleport flag, or a previous sample with no transform, copies the current samp
 
 The sample stored on a step does not include the `engine:update` writes of that same step. Those writes are published on the next step. A render at `alpha` 0 copies the previous sample. That is the one-step lag.
 
-`createEntity()` allocates a wasm entity. `destroyEntity` calls `delete_entity`, which removes the transform node, and emits `entity:destroy`. The next commit skips that dead record, so the slot reads false. Release the ref of a destroyed entity, or let `entity:destroy` invalidate it.
+`createEntity()` allocates a wasm entity. `destroyEntity` calls `delete_entity`, which removes the transform node and zeroes its history slot, and emits `entity:destroy`. The slot reads false at once. Release the ref of a destroyed entity, or let `entity:destroy` invalidate it.
 
 `physicsHz === 0` allocates no history buffer until the first `track`. After that, each frame commits the history right after `update_transforms`, and the buffers exist from the next frame: a ref reads false until then. `alpha` stays `1`, and `read` equals `worldRaw` inside `engine:render`. A game that never tracks a ref pays nothing.
+
+A new entity shows its own place or nothing, never the place of the entity that had its slot before. An entity created under a hold is drawn at its place from the next picture, and stays there until the hold ends.
 
 ### 3D transforms
 
@@ -379,6 +381,8 @@ engine.hooks.hook('engine:render', () => {
 `useTransform3D()` writes the local pose of the current actor and keeps a 3D node that is already there. `teleport` marks the next sample so the following render snaps. `world` is the interpolated pose during `engine:render` when `physicsHz > 0` and the slot has a node. Otherwise it is the raw world pose, or the identity when there is no node. One object is shared by every `useTransform3D()` handle of the engine. The next `world` read of any actor overwrites it. Copy the fields you keep.
 
 The 3D history is committed on the first `track`, in either mode. `useTransform3D()` also asks for it while `physicsHz > 0`, so `world` can interpolate with no tracked ref. At `physicsHz === 0` the buffers appear on the frame after `track`, and `read` is false until that frame. A game that never tracks a ref, and never calls `useTransform3D()` while `physicsHz > 0`, allocates no 3D buffer. At `physicsHz === 0`, `read` returns the pose committed at the start of the frame, before `engine:update`, so it does not include that frame's `engine:update` writes, while `useTransform3D().world` does.
+
+In 3D too, a new entity shows its own place or nothing, never the place of another one. Created under a hold, it is drawn at its place from the next picture, and stays there until the hold ends.
 
 A surface renderer `renderViews` callback still receives `1`. This page does not change that call.
 
@@ -594,7 +598,7 @@ For each archetype that ever held a row, count up to `ceil(n / 1024) + 1` chunks
 
 ### Generation wrap
 
-An entity id carries a `u32` generation. The engine issues ids from its `EntityManager` (`crates/gwen-core/src/engine.rs:54`, `crates/gwen-core/src/engine/entity.rs:14`). That manager bumps the generation of a slot with `wrapping_add(1)` when it reuses the freed slot (`crates/gwen-core/src/ecs/entity.rs:68`). A stale id is refused when its generation differs from the slot's, before the store is reached (`crates/gwen-core/src/ecs/entity.rs:126`, `crates/gwen-core/src/engine/entity.rs:25`). Slots are not retired. After 2^32 reuses of the same slot, a stale id for that slot matches again. The chunk store keeps a mirror counter, bumped on delete (`crates/gwen-core/src/ecs/chunk_store.rs:584`).
+An entity id carries a `u32` generation. The engine issues ids from its `EntityManager` (`crates/gwen-core/src/engine.rs:54`, `crates/gwen-core/src/engine/entity.rs:15`). That manager bumps the generation of a slot with `wrapping_add(1)` when it reuses the freed slot (`crates/gwen-core/src/ecs/entity.rs:68`). A stale id is refused when its generation differs from the slot's, before the store is reached (`crates/gwen-core/src/ecs/entity.rs:126`, `crates/gwen-core/src/engine/entity.rs:27`). Slots are not retired. After 2^32 reuses of the same slot, a stale id for that slot matches again. The chunk store keeps a mirror counter, bumped on delete (`crates/gwen-core/src/ecs/chunk_store.rs:584`).
 
 ## API Summary
 

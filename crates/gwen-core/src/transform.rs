@@ -35,7 +35,7 @@ pub const FLAGS3D_OFFSET: usize = 40;
 
 use crate::ecs::entity::EntityId;
 use crate::ecs::error::CoreError;
-use crate::transform_math::{Mat3, Vec2};
+use crate::transform_math::{store_f32, store_u32, Mat3, Vec2};
 use bytemuck::{Pod, Zeroable};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -331,6 +331,8 @@ pub struct TransformSystem {
     update_order: Vec<EntityId>,
     /// Reused by [`Self::snap_subtree`]: the ancestor chain, then the subtree stack. Never shrinks.
     snap_scratch: Vec<EntityId>,
+    /// Nodes created since the last commit or publication. Never shrinks.
+    created: Vec<EntityId>,
     /// `update_order` is rebuilt on the next `update`, not on every link change.
     order_dirty: bool,
 }
@@ -344,6 +346,7 @@ impl TransformSystem {
             entity_to_index: FxHashMap::default(),
             update_order: Vec::new(),
             snap_scratch: Vec::new(),
+            created: Vec::new(),
             order_dirty: false,
         }
     }
@@ -351,7 +354,9 @@ impl TransformSystem {
     /// Add transform for entity
     pub fn add_transform(&mut self, entity: EntityId, transform: Transform) {
         let node = TransformNode::new(transform);
-        self.transforms.insert(entity, node);
+        if self.transforms.insert(entity, node).is_none() {
+            self.created.push(entity);
+        }
         if self.transforms[&entity].parent().is_none() {
             self.root_entities.push(entity);
         }
@@ -502,6 +507,23 @@ impl TransformSystem {
         };
         dest.copy_from_slice(&packed);
         true
+    }
+
+    /// Hands the packed pose of each node in the new list to `store`, teleport bit set, then
+    /// empties the list. A deleted node is skipped. The snap mark stays set.
+    pub(crate) fn publish_new(&mut self, mut store: impl FnMut(u32, &[u8; TRANSFORM_STRIDE])) {
+        for &entity in &self.created {
+            let mut packed = [0u8; TRANSFORM_STRIDE];
+            if self.pack_history_slot(entity, &mut packed) {
+                store(entity.index(), &packed);
+            }
+        }
+        self.forget_new();
+    }
+
+    /// Empties the new list: a commit stored every node.
+    pub(crate) fn forget_new(&mut self) {
+        self.created.clear();
     }
 
     /// True when `target` is a strict descendant of `root`.
@@ -697,28 +719,6 @@ impl Default for TransformSystem {
     fn default() -> Self {
         Self::new()
     }
-}
-
-fn store_f32(slot: &mut [u8], offset: usize, value: f32) -> bool {
-    let Some(end) = offset.checked_add(4) else {
-        return false;
-    };
-    let Some(dest) = slot.get_mut(offset..end) else {
-        return false;
-    };
-    dest.copy_from_slice(&value.to_le_bytes());
-    true
-}
-
-fn store_u32(slot: &mut [u8], offset: usize, value: u32) -> bool {
-    let Some(end) = offset.checked_add(4) else {
-        return false;
-    };
-    let Some(dest) = slot.get_mut(offset..end) else {
-        return false;
-    };
-    dest.copy_from_slice(&value.to_le_bytes());
-    true
 }
 
 #[cfg(test)]

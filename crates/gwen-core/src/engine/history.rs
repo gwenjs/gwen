@@ -15,6 +15,13 @@ impl TransformHistory {
             current: None,
         }
     }
+
+    /// Writes `packed` into slot `index` of both buffers. A buffer not allocated yet is left.
+    pub(crate) fn write_both<const N: usize>(&mut self, index: u32, packed: &[u8; N]) {
+        for buffer in &mut self.buffers {
+            write_history_slot(buffer, index, packed);
+        }
+    }
 }
 
 /// Byte length of both history buffers, or `None` when the product overflows.

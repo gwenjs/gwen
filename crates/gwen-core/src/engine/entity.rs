@@ -3,6 +3,7 @@
 use super::EngineCore;
 use crate::ecs::entity::EntityId;
 use crate::ecs::error::CoreError;
+use crate::transform::{TRANSFORM3D_STRIDE, TRANSFORM_STRIDE};
 
 impl EngineCore {
     /// Create a new entity and return its id.
@@ -19,7 +20,8 @@ impl EngineCore {
     /// that stale handles are correctly rejected.
     ///
     /// `Ok(false)` is a dead or stale id, or an entity the store does not hold.
-    /// The 2D and the 3D node of the entity go with it.
+    /// The 2D and the 3D node of the entity go with it, and its slot of each history buffer is
+    /// zeroed at once: the next entity of the slot never reads this pose.
     pub fn delete_entity(&mut self, index: u32, generation: u32) -> Result<bool, CoreError> {
         let id = EntityId::from_parts(index, generation);
         if !self.entity_manager.is_alive(id) {
@@ -34,6 +36,10 @@ impl EngineCore {
         if deleted {
             self.transform_system.remove_transform(id);
             self.transform3d_system.remove_transform(id);
+            self.transform_history
+                .write_both(index, &[0u8; TRANSFORM_STRIDE]);
+            self.transform3d_history
+                .write_both(index, &[0u8; TRANSFORM3D_STRIDE]);
         }
         Ok(deleted)
     }

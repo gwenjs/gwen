@@ -46,7 +46,9 @@ export interface TransformReader2D {
   /**
    * Write the render pose of `ref` into `out`. Returns false (out untouched) when the ref is
    * released, its entity is destroyed, the entity has no transform, the history is not committed
-   * yet, or the engine has stopped.
+   * yet, or the engine has stopped. A new entity reads its own pose or false, never the pose
+   * of a destroyed one. Created under a hold, it reads its pose from the next picture, and
+   * keeps it until the hold ends.
    * Throws CORE:TRANSFORM_REF_INVALID reason "foreign-engine" for a ref from another engine.
    * 0 allocations, 0 WASM calls.
    */
@@ -102,7 +104,9 @@ export interface TransformReader3D {
   /**
    * Write the render pose of `ref` into `out`. Returns false (out untouched) when the ref is
    * released, its entity is destroyed, the entity has no 3D node, the history is not committed
-   * yet, or the engine has stopped.
+   * yet, or the engine has stopped. A new entity reads its own pose or false, never the pose
+   * of a destroyed one. Created under a hold, it reads its pose from the next picture, and
+   * keeps it until the hold ends.
    * Throws CORE:TRANSFORM_REF_INVALID reason "foreign-engine" for a ref from another engine
    * or from another reader.
    * 0 allocations, 0 WASM calls.
