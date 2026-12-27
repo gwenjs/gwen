@@ -278,18 +278,21 @@ impl<'a> Hero<'a> {
 
     /// Up, over and down: where the step that blocks a walk with `across` left leaves the hero.
     fn climb(&self, at: Vector, across: Vector, mut meets: Option<&mut Meets>) -> Option<Vector> {
-        let mut free = |from, way| {
-            self.cast(from, way).map_or(1.0, |hit| {
-                self.stop(&hit, meets.as_deref_mut());
-                hit.free
-            })
-        };
         let up = self.up * self.step;
         // Parry's casts err near a flush face: lift a gap back from it, then reach two gaps over.
         let dir = across.normalize_or_zero();
-        let lift = up * free(at - dir * self.gap, up);
+        // The way up only makes room: the hero is never there, so it meets nothing.
+        let lift = up
+            * self
+                .cast(at - dir * self.gap, up)
+                .map_or(1.0, |hit| hit.free);
         let over = dir * across.length().max(2.0 * self.gap);
-        let over = over * free(at + lift, over);
+        let hit = self.cast(at + lift, over);
+        if let (Some(hit), Some(meets)) = (&hit, meets.as_deref_mut()) {
+            meets.group();
+            meets.add(hit.collider, hit.own, hit.normal, true);
+        }
+        let over = over * hit.map_or(1.0, |hit| hit.free);
         let land = self.cast(at + lift + over, -lift - self.up * self.gap)?;
         self.stop(&land, meets);
         // There was room to go over it: a low ceiling leaves the hero where it was.
