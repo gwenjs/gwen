@@ -62,6 +62,15 @@ describe("gwen:hmr-accept", () => {
     );
   });
 
+  it("a default export of a local scene is accepted once", async () => {
+    const head = `import { defineScene } from "@gwenjs/core/scene";\n`;
+    const call = `Level = defineScene("level", () => {});\nexport default Level;\n`;
+    const local = await inject(`${head}const ${call}`);
+    expect(local).toContain('const __gwenPrev = { default: ["scene", Level] };');
+    const both = await inject(`${head}export const ${call}`);
+    expect(both).toContain('const __gwenPrev = { Level: ["scene", Level] };');
+  });
+
   it("a re-export from another module is unrecognised", async () => {
     expect(await inject(SYSTEM)).toContain("import.meta.hot.accept(");
     const out = await inject(`${SYSTEM}export { Other } from "./other";\n`);
