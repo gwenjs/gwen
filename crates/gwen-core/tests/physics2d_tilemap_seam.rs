@@ -74,6 +74,8 @@ enum Shape {
     Ball,
     /// A box that turns.
     Free,
+    /// A box of these half width and half height, its rotation locked.
+    Upright(f32, f32),
 }
 
 /// A box of a chunk, from `from` to `to` along the surface and `thick` deep under `top`.
@@ -185,6 +187,10 @@ fn spawn(
     let handle = world.add_rigid_body(slot, x, y, BodyType::Dynamic, BodyOptions::default())?;
     match shape {
         Shape::Ball => world.add_ball_collider(handle, HALF, mover(friction))?,
+        Shape::Upright(hw, hh) => {
+            let (hw, hh) = side.half(hw, hh);
+            world.add_box_collider(handle, hw, hh, mover(friction))?;
+        }
         _ => world.add_box_collider(handle, HALF, HALF, mover(friction))?,
     }
     if shape != Shape::Free {
@@ -508,6 +514,8 @@ enum Ground {
     Rows,
     /// One chunk per column, the rows as its boxes.
     Columns,
+    /// One chunk as wide as the four.
+    Wide,
 }
 
 /// Where a body at `(u, v)` ends in four columns of `rows` (their thicknesses, from the surface
@@ -523,7 +531,8 @@ fn under_rows(
     let mut world = world(side)?;
     // The hero has the slot 0.
     let mut id = 1;
-    for column in 0..4 {
+    let wide = ground_of == Ground::Wide;
+    for column in 0..if wide { 1 } else { 4 } {
         let origin = column as f32 * CHUNK;
         let (x, y) = side.map(origin, 0.0);
         let mut top = TOP;
@@ -532,7 +541,11 @@ fn under_rows(
             let part = Slab {
                 top,
                 thick,
-                ..full(column)
+                ..if wide {
+                    slab(0.0, 4.0 * CHUNK)
+                } else {
+                    full(column)
+                }
             };
             top += thick;
             if handle.is_none() || ground_of == Ground::Rows {
@@ -639,6 +652,31 @@ fn a_body_buried_in_a_chunk_of_stacked_boxes_is_left_to_rapier() -> Res {
         }
     }
     assert_eq!(wrong, Vec::<String>::new());
+    Ok(())
+}
+
+#[test]
+fn an_upright_box_sunk_on_a_seam_comes_up_as_from_one_chunk() -> Res {
+    let mut wrong = Vec::new();
+    for (hw, hh) in [(8.0, 16.0), (10.0, 20.0), (9.0, 15.0)] {
+        for off in [-9.0, -5.0, -1.0, 0.0, 1.0, 5.0, 9.0] {
+            for deep in 1..=13 {
+                let from = (2.0 * CHUNK + off, TOP - hh + deep as f32);
+                let run = |ground_of, chunked| {
+                    let shape = Shape::Upright(hw, hh);
+                    under_rows(Side::Floor, ground_of, chunked, &[THICK], shape, from)
+                };
+                let end = run(Ground::Rows, true)?.1;
+                let alone = run(Ground::Rows, false)?.1;
+                let wide = run(Ground::Wide, true)?.1;
+                // Where Rapier alone ends as from one chunk, so does the hook.
+                if (alone - wide).abs() <= CLOSE && (end - wide).abs() > CLOSE {
+                    wrong.push((hw, hh, off, deep, end, wide));
+                }
+            }
+        }
+    }
+    assert_eq!(wrong, []);
     Ok(())
 }
 
