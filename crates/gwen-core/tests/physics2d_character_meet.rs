@@ -11,6 +11,7 @@ use gwen_core::physics2d::body_record::COLLIDER_FLAG_ONE_WAY;
 use gwen_core::physics2d::Physics2DError;
 
 #[path = "support/character.rs"]
+#[allow(dead_code, reason = "the walks of the other character tests")]
 mod character;
 use character::*;
 
@@ -127,6 +128,13 @@ impl Scene {
             None,
             Some(1),
         )?;
+        Ok(slot)
+    }
+
+    /// A block of `kind` that a push does not turn, so that its faces stay straight.
+    fn enemy(&mut self, kind: u8, x: (f32, f32), y: (f32, f32)) -> Result<u32, Physics2DError> {
+        let slot = self.block_of(kind, x, y, SOLID)?;
+        self.engine.physics_set_fixed_rotation(slot, true)?;
         Ok(slot)
     }
 
@@ -309,7 +317,7 @@ fn head_on() -> Fallible {
         // Face to face: each move that the enemy shortens, it is met.
         let face = mirrored(|scene| {
             scene.floor()?;
-            let enemy = scene.block_of(kind, (1.0, 1.6), (0.01, 1.0), SOLID)?;
+            let enemy = scene.enemy(kind, (1.0, 1.6), (0.01, 1.0))?;
             let hero = scene.hero(shape, 0.2, REST)?;
             let mut trace = Trace::new();
             let mut x = 1.3;
@@ -344,8 +352,7 @@ fn behind() -> Fallible {
         let trace = mirrored_at(50.0, |scene| {
             let apart = GAP + 4.0 * closing;
             let x = -0.6 - apart;
-            let enemy =
-                scene.block_of(kind, (x - 0.3, x + 0.3), (REST - 0.4, REST + 0.4), SOLID)?;
+            let enemy = scene.enemy(kind, (x - 0.3, x + 0.3), (REST - 0.4, REST + 0.4))?;
             let hero = scene.hero(shape, 0.0, REST)?;
             let walk = 0.02;
             let (mut at, mut reached) = (x, 0.0);
@@ -358,7 +365,7 @@ fn behind() -> Fallible {
                     check(
                         &of(&meets, enemy),
                         &[1.0, 0.0, 1.0],
-                        &format!("away {away}"),
+                        &format!("{shape:?} {kind} {speed} away {away} {meets:?}"),
                     );
                     reached = 1.0;
                 }
@@ -375,7 +382,7 @@ fn walked_into() -> Fallible {
     for (shape, kind) in enemies() {
         let walked = mirrored(|scene| {
             let y = (REST - 0.4, REST + 0.4);
-            let enemy = scene.block_of(kind, (0.32, 0.92), y, SOLID)?;
+            let enemy = scene.enemy(kind, (0.32, 0.92), y)?;
             let hero = scene.hero(shape, 0.0, REST)?;
             let mut trace = Trace::new();
             let mut x = 0.62;
@@ -573,12 +580,12 @@ impl Scene {
     }
 }
 
+/// Each listed slot with its `touched`.
+type Touched = Vec<(u32, u32)>;
+
 /// The slots listed for a hero at `(0, 1)` that does not move, and their `touched`, when the
 /// bodies of `places` are added in that order, then a floor `floor` under it.
-fn crowd(
-    places: &[(u8, f32)],
-    floor: Option<f32>,
-) -> Result<(Vec<u32>, Vec<(u32, u32)>), Physics2DError> {
+fn crowd(places: &[(u8, f32)], floor: Option<f32>) -> Result<(Vec<u32>, Touched), Physics2DError> {
     let mut scene = Scene::new(1.0, 1.0, 1.0, 9.81)?;
     let mut slots = Vec::new();
     for &(place, away) in places {
@@ -593,7 +600,7 @@ fn crowd(
     Ok((slots, listed.collect()))
 }
 
-fn touched(slots: &[u32], touched: u32) -> Vec<(u32, u32)> {
+fn touched(slots: &[u32], touched: u32) -> Touched {
     slots.iter().map(|&slot| (slot, touched)).collect()
 }
 
