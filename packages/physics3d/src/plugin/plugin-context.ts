@@ -8,7 +8,7 @@
 
 import type { EntityId, GwenPluginEngine, MemoryView } from "@gwenjs/schema";
 import type { Vec3 } from "@gwenjs/math";
-import type { createPhysicsPlugin, OwnerLookup } from "@gwenjs/physics-core";
+import type { createPhysicsPlugin, LayerRegistry, OwnerLookup } from "@gwenjs/physics-core";
 import type { IGwenLogger as GwenLogger } from "@gwenjs/schema";
 import type { Physics3DBodyHandle, Physics3DBodyState } from "../types/bodies";
 import type { Physics3DColliderOptions } from "../types/colliders";
@@ -25,9 +25,6 @@ import type {
 import type { Physics3DWasmBridge } from "./bridge";
 import type { Physics3DSurface } from "./wasm-surface";
 import type { EncodedShape } from "./spatial-calls";
-
-/** Layer registry type returned by `buildLayerRegistry`. */
-export type LayerRegistry = ReturnType<typeof import("../config").buildLayerRegistry>;
 
 /** Normalised config type returned by `normalizePhysics3DConfig`. */
 export type NormalisedConfig = ReturnType<typeof import("../config").normalizePhysics3DConfig>;

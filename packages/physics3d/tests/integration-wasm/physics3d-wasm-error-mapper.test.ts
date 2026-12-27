@@ -6,7 +6,8 @@ import type { WasmBridge } from "#gwen/core";
 import type { WasmEnginePhysics3D } from "../../src/plugin/bridge";
 import { setActiveEngine, clearActiveEngine } from "@gwenjs/core/testing";
 import "../../src/augment";
-import { buildLayerRegistry, normalizePhysics3DConfig } from "../../src/config";
+import { LayerRegistry } from "@gwenjs/physics-core";
+import { normalizePhysics3DConfig } from "../../src/config";
 import { Physics3DPlugin } from "../../src/plugin/index";
 import { createPluginContext } from "../../src/plugin/plugin-context";
 import { fakeEngine } from "../support/fake-engine";
@@ -112,7 +113,7 @@ describe("physics3d WASM errors through the plugin mapper", () => {
 
   function mapped<T>(exportName: string, run: () => T): T {
     const cfg = normalizePhysics3DConfig({});
-    const ctx = createPluginContext(cfg, buildLayerRegistry({}), fakeEngine({}));
+    const ctx = createPluginContext(cfg, new LayerRegistry(), fakeEngine({}));
     ctx.bridgeRuntime = surfaceOfLiveBridge();
     try {
       return run();

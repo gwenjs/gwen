@@ -4,14 +4,6 @@
 
 import type { Vec3 } from "@gwenjs/math";
 import { GwenConfigError, formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
-import {
-  LAYER_ERROR_CODES,
-  LayerRegistry,
-  type GroupSelector,
-  type LayerSelector,
-} from "@gwenjs/physics-core/module";
-import { GwenError } from "@gwenjs/schema";
-import { Physics3DErrorCodes } from "./errors/codes";
 import type { Physics3DConfig, QualityPreset, ResolvedPhysics3DConfig } from "./types/config";
 
 export { QUALITY_PRESET_CODE } from "./types/config";
@@ -80,59 +72,4 @@ export function checkPhysics3DConfig(config: Readonly<Physics3DConfig>): GwenCon
       owner: "@gwenjs/physics3d",
     },
   ];
-}
-
-/**
- * Map a physics-core layer code onto a Physics3D error.
- * `what` is the registry message, unchanged.
- */
-function layerError(code: string, what: string): never {
-  throw new GwenError(
-    code === LAYER_ERROR_CODES.LAYER_UNKNOWN
-      ? Physics3DErrorCodes.UNKNOWN_LAYER
-      : Physics3DErrorCodes.INVALID_LAYERS,
-    what,
-    {
-      composable: "Physics3DPlugin",
-      ...(code === LAYER_ERROR_CODES.LAYER_UNKNOWN
-        ? {
-            hint: __GWEN_DEV__ ? "Use a group of `defineCollisions`." : undefined,
-          }
-        : {}),
-    },
-  );
-}
-
-/**
- * Build the shared layer registry from explicit bit indexes.
- * Constructed once per engine. Own keys are copied onto a null-prototype object (`packages/physics-core/src/layer-registry.ts:49`).
- *
- * @param layers - Layer name to bit index.
- * @returns The shared registry.
- * @throws {GwenError} `PHYSICS3D:INVALID_LAYERS` when the record is not a valid registry.
- */
-export function buildLayerRegistry(layers: Record<string, number>): LayerRegistry {
-  const own: Record<string, number> = Object.create(null);
-  for (const [name, bit] of Object.entries(layers)) own[name] = bit;
-  return new LayerRegistry(own, layerError);
-}
-
-/**
- * Resolve a layer selector to a combined bitmask.
- *
- * Returns `0xFFFFFFFF` when `selector` is `undefined` or an empty array, which
- * the registry would otherwise resolve to 0.
- *
- * @param selector - Group, name, raw bitmask, or a list of them.
- * @param registry - Layer registry built by {@link buildLayerRegistry}.
- * @param role     - Option name used in the unknown-layer message. @default "layer"
- * @returns Combined bitmask.
- * @throws {GwenError} `PHYSICS3D:UNKNOWN_LAYER` when a name is not declared.
- */
-export function resolveLayerBits(
-  selector: LayerSelector | GroupSelector | undefined,
-  registry: LayerRegistry,
-  role = "layer",
-): number {
-  return registry.select(selector, role, 0xffffffff);
 }

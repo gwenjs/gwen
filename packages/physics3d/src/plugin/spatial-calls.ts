@@ -10,7 +10,6 @@ import type { Quat, Vec3 } from "@gwenjs/math";
 import { createEntityId, entityIndex, type EntityId } from "@gwenjs/schema";
 import { LAYER_ALL, ownsBody } from "@gwenjs/physics-core";
 import type { GroupSelector } from "@gwenjs/physics-core";
-import { resolveLayerBits } from "../config";
 import type { RayHit, ShapeHit } from "../types/joints";
 import { entityIndexToId } from "./plugin-helpers";
 import type { PluginContext } from "./plugin-context";
@@ -42,7 +41,7 @@ export function groupBits(
   ctx: PluginContext,
   groups: GroupSelector | undefined,
 ): number | undefined {
-  return groups === undefined ? undefined : resolveLayerBits(groups, ctx.layerRegistry, "groups");
+  return groups === undefined ? undefined : ctx.layerRegistry.select(groups, "groups", LAYER_ALL);
 }
 
 /** Run `physics3d_cast_ray`. A miss is `[0]`. A missing world or a Rapier trap throws. */

@@ -11,7 +11,8 @@ import { describe, expect, it } from "vitest";
 import { createEntityId } from "#gwen/core";
 import type { EntityId } from "#gwen/core";
 
-import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";
+import { LayerRegistry } from "@gwenjs/physics-core";
+import { normalizePhysics3DConfig } from "../src/config";
 import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { createJointMethods } from "../src/plugin/joint-management";
 import { createPathfindingMethods } from "../src/plugin/pathfinding-service";
@@ -35,7 +36,7 @@ const BALL = { type: "sphere", radius: 1 } as const;
 function makeContext(exports: Partial<Physics3DWasmBridge>) {
   const bridge = partialBridge(exports);
   const cfg = normalizePhysics3DConfig({});
-  const ctx = createPluginContext(cfg, buildLayerRegistry({}), fakeEngine({}));
+  const ctx = createPluginContext(cfg, new LayerRegistry(), fakeEngine({}));
   const memory = new WebAssembly.Memory({ initial: 1 });
   const runtime = wasmBridgeService(bridge, { memory });
   ctx.backendMode = "wasm";

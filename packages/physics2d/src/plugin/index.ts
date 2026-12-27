@@ -10,7 +10,6 @@ import { useWasmSurface } from "#gwen/bridge";
 import { tryUseEngine } from "@gwenjs/kit";
 import { createEntityId, entityIndex, GwenError, type GwenPluginEngine } from "@gwenjs/schema";
 import {
-  LAYER_ERROR_CODES,
   LayerRegistry,
   createPhysicsPlugin,
   emitDisabledBodies,
@@ -109,23 +108,6 @@ export { PHYSICS2D_BRIDGE_SCHEMA_VERSION, QUALITY_PRESET_CODE, PHYSICS2D_WASM_EV
 /** Gravity under this many metres per second squared is not Earth-like at any scale. */
 const SUSPECT_GRAVITY_MIN_METRES = 2;
 
-function layerError(code: string, what: string): never {
-  throw new GwenError(
-    code === LAYER_ERROR_CODES.LAYER_UNKNOWN
-      ? Physics2DErrorCodes.UNKNOWN_LAYER
-      : Physics2DErrorCodes.INVALID_LAYERS,
-    what,
-    {
-      composable: "Physics2DPlugin",
-      ...(code === LAYER_ERROR_CODES.LAYER_UNKNOWN
-        ? {
-            hint: __GWEN_DEV__ ? "Use a group of `defineCollisions`." : undefined,
-          }
-        : {}),
-    },
-  );
-}
-
 // ─── Plugin implementation ───────────────────────────────────────────────────
 
 const physics2dDefaults: Physics2DConfig = PHYSICS2D_DEFAULTS;
@@ -143,7 +125,7 @@ function makeAdapter(
   const sensorTracker = ctx.sensors;
   const slot = tryUseEngine();
   const host = slot === undefined ? engine : asFullEngine(slot);
-  const layerRegistry = new LayerRegistry({}, layerError);
+  const layerRegistry = new LayerRegistry();
 
   function maskOf(sel: GroupSelector | undefined, role: string): number {
     return layerRegistry.select(sel, role, 0);

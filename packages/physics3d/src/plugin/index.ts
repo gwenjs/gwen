@@ -1,4 +1,9 @@
-import { createPhysicsPlugin, emitDisabledBodies, type PhysicsAdapter } from "@gwenjs/physics-core";
+import {
+  LayerRegistry,
+  createPhysicsPlugin,
+  emitDisabledBodies,
+  type PhysicsAdapter,
+} from "@gwenjs/physics-core";
 import { useWasmSurface } from "#gwen/bridge";
 import { asFullEngine, createEngineLocal, useEngine } from "#gwen/core";
 import type { GwenPluginEngine } from "@gwenjs/schema";
@@ -9,7 +14,6 @@ import type { Physics3DAPI } from "../types/api";
 import {
   DEFAULT_PHYSICS3D_CONFIG,
   normalizePhysics3DConfig,
-  buildLayerRegistry,
   checkPhysics3DConfig,
   QUALITY_PRESET_CODE,
   readGravityAxis,
@@ -97,7 +101,7 @@ function makeAdapter(
   const sensors = adapterCtx.sensors;
   const contexts = createEngineLocal(() => {
     const cfg = normalizePhysics3DConfig(config);
-    const layerRegistry = buildLayerRegistry({});
+    const layerRegistry = new LayerRegistry();
     return createPluginContext(cfg, layerRegistry, real, adapterCtx.group);
   });
   /**
