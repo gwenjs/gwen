@@ -300,11 +300,7 @@ describe("an actor despawn whose child throws", () => {
         await nav.replace(SceneB.sceneName);
       });
       expect([seen(events), engine.isolated().length, ids.map((id) => engine.isAlive(id))]).toEqual(
-        [
-          [[boom, undefined, "scene:beforeLeave", `actor:${Plain._plugin.name}`]],
-          0,
-          [false, false],
-        ],
+        [[[boom, undefined, "scene:leave", `actor:${Plain._plugin.name}`]], 0, [false, false]],
       );
     }));
 });

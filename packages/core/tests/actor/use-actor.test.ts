@@ -1,10 +1,13 @@
 import { stubComponent } from "../helpers/stub-component";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { defineActor } from "../../src/actor/runtime/define-actor";
 import { useActor, usePrefab } from "../../src/actor/runtime/use-actor";
 import { createEngine } from "../../src/node";
-import { GwenScope } from "../../src/context/scope";
+import { startScenes } from "../../src/bootstrap";
+import { defineScene } from "../../src/scene-entry";
+import type { GwenEngine } from "../../src";
+import { boot, manifestOf, navigatorOf, stopEngines } from "../scene/support/scene-nav-harness.js";
 import { SCENE_REGISTRAR_KEY } from "../../src/actor/runtime/scene-registrar-key";
 import type { SceneRegistrar } from "../../src/actor/runtime/scene-registrar-key";
 import type { GwenPlugin } from "../../src/engine/engine-types";
@@ -240,102 +243,114 @@ describe("ActorHandle[Symbol.iterator]", () => {
   });
 });
 
+/** Enter a scene of `engine` that runs `factory`. The function returned leaves it. */
+async function enterScene(
+  engine: GwenEngine,
+  factory: () => void,
+): Promise<() => Promise<unknown>> {
+  const Level = defineScene("Level", factory);
+  const Next = defineScene("Next", () => {});
+  await startScenes(engine, manifestOf(Level, Next), "Level");
+  return () => navigatorOf(engine).replace("Next");
+}
+
+/** Enter a scene that keeps a `useActor` handle of `Actor`, with the function that leaves it. */
+async function enterWith(engine: GwenEngine, Actor: Parameters<typeof useActor<void, void>>[0]) {
+  const handles: ReturnType<typeof useActor<void, void>>[] = [];
+  const leave = await enterScene(engine, () => void handles.push(useActor(Actor)));
+  const [handle] = handles;
+  if (handle === undefined) throw new Error("the scene factory kept no handle");
+  return { handle, leave };
+}
+
 describe("useActor — auto-cleanup on scene exit", () => {
+  afterEach(stopEngines);
+
   it("despawns live instances when scene:beforeLeave fires", async () => {
-    const engine = await createEngine();
+    const engine = await boot();
     const Actor = defineActor(SimplePrefab, () => {});
     await engine.use(Actor._plugin);
 
-    const scope = new GwenScope(engine, { type: "scene" });
-    const handle = scope.run(() => engine.run(() => useActor(Actor)));
+    const { handle, leave } = await enterWith(engine, Actor);
 
     handle.spawn();
     handle.spawn();
     expect(handle.count()).toBe(2);
 
-    await engine.hooks.callHook("scene:beforeLeave", "any");
+    await leave();
 
     expect(handle.count()).toBe(0);
-    scope.dispose();
   });
 
   it("does not fire warning when 0 instances remain at exit", async () => {
-    const engine = await createEngine({ debug: true });
+    const engine = await boot({ debug: true });
     const Actor = defineActor(SimplePrefab, () => {});
     await engine.use(Actor._plugin);
 
     const warnSpy = vi.spyOn(engine.logger, "warn");
-    const scope = new GwenScope(engine, { type: "scene" });
-    const handle = scope.run(() => engine.run(() => useActor(Actor)));
+    const { handle, leave } = await enterWith(engine, Actor);
 
     const id = handle.spawn();
     handle.despawn(id);
 
-    await engine.hooks.callHook("scene:beforeLeave", "any");
+    await leave();
 
     expect(warnSpy).not.toHaveBeenCalled();
     warnSpy.mockRestore();
-    scope.dispose();
   });
 
   it.runIf(!__GWEN_DEV__)("prod + debug: true does not log auto-cleanup", async () => {
-    const engine = await createEngine({ debug: true });
+    const engine = await boot({ debug: true });
     const Actor = defineActor(SimplePrefab, () => {});
     await engine.use(Actor._plugin);
 
     const warnSpy = vi.spyOn(engine.logger, "warn");
-    const scope = new GwenScope(engine, { type: "scene" });
-    const handle = scope.run(() => engine.run(() => useActor(Actor)));
+    const { handle, leave } = await enterWith(engine, Actor);
 
     handle.spawn();
 
-    await engine.hooks.callHook("scene:beforeLeave", "any");
+    await leave();
 
     expect(warnSpy).not.toHaveBeenCalled();
     warnSpy.mockRestore();
-    scope.dispose();
   });
 
   it.runIf(__GWEN_DEV__)("logs a dev warning (debug: true) when auto-cleanup runs", async () => {
-    const engine = await createEngine({ debug: true });
+    const engine = await boot({ debug: true });
     const Actor = defineActor(SimplePrefab, () => {});
     await engine.use(Actor._plugin);
 
     const warnSpy = vi.spyOn(engine.logger, "warn");
-    const scope = new GwenScope(engine, { type: "scene" });
-    const handle = scope.run(() => engine.run(() => useActor(Actor)));
+    const { handle, leave } = await enterWith(engine, Actor);
 
     handle.spawn();
 
-    await engine.hooks.callHook("scene:beforeLeave", "any");
+    await leave();
 
     expect(warnSpy).toHaveBeenCalledOnce();
     expect(warnSpy.mock.calls[0]![0]).toMatch(/auto-cleanup/);
     warnSpy.mockRestore();
-    scope.dispose();
   });
 
   it("does not log a warning when debug is false", async () => {
-    const engine = await createEngine({ debug: false });
+    const engine = await boot({ debug: false });
     const Actor = defineActor(SimplePrefab, () => {});
     await engine.use(Actor._plugin);
 
     const warnSpy = vi.spyOn(engine.logger, "warn");
-    const scope = new GwenScope(engine, { type: "scene" });
-    const handle = scope.run(() => engine.run(() => useActor(Actor)));
+    const { handle, leave } = await enterWith(engine, Actor);
 
     handle.spawn();
 
-    await engine.hooks.callHook("scene:beforeLeave", "any");
+    await leave();
 
     expect(warnSpy).not.toHaveBeenCalled();
     expect(handle.count()).toBe(0); // cleaned up silently
     warnSpy.mockRestore();
-    scope.dispose();
   });
 
   it("does not register cleanup when called outside a scene scope", async () => {
-    const engine = await createEngine({ debug: true });
+    const engine = await boot({ debug: true });
     const Actor = defineActor(SimplePrefab, () => {});
     await engine.use(Actor._plugin);
 
@@ -343,7 +358,8 @@ describe("useActor — auto-cleanup on scene exit", () => {
     const handle = engine.run(() => useActor(Actor));
     handle.spawn();
 
-    await engine.hooks.callHook("scene:beforeLeave", "any");
+    const leave = await enterScene(engine, () => {});
+    await leave();
 
     expect(handle.count()).toBe(1);
     handle.despawnAll();

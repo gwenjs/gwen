@@ -49,6 +49,8 @@ Les handles capturés dans le setup (`player`, `move`) sont disponibles en closu
 
 Comme la factory s'exécute à chaque entrée dans la scène, chaque entrée a ses propres handles, mais une scène gardée réveillée par `back()` n'est pas reconstruite : elle garde l'instance qu'elle avait, et la factory ne s'exécute pas de nouveau. Un handler `useHook` se déclenche à chaque navigation. Les cleanups s'exécutent à chaque sortie et à `engine.stop()`. `onExit` s'exécute d'abord, puis les cleanups, avant le teardown de tout plugin, donc les services des plugins sont encore vivants. `onExit` s'exécute à chaque sortie du routeur et à `engine.stop()`. Ce que `onEnter` enregistre prend fin quand la scène est quittée, mise en veille ou arrêtée, après `onExit`, dans tous les builds. Quand plusieurs cleanups lèvent une erreur, tous s'exécutent et `engine.stop()` est rejeté avec la première erreur.
 
+Les acteurs et les pools que la factory a demandés avec `useActor()` et `useActorPool()` sont vivants dans `onExit`, avant et après un `await` : `onExit(() => save(hero.hp))` lit le héros. Quand une navigation quitte la scène, ils prennent fin après le dernier `onExit`, avant le retrait des systèmes : un système et un `useHook` de la scène entendent encore ce qu'un `onDestroy` envoie. À `engine.stop()`, ils prennent fin avec les cleanups. Une scène gardée qui dort les conserve.
+
 ::: info Les systèmes d'une scène sont installés à l'entrée
 Les systèmes d'une scène sont installés quand la scène est entrée. Ils démarrent après le dernier `onEnter` et sont retirés quand la scène est quittée. Vous n'avez pas à gérer cela — `onEnter` / `onExit` gèrent les acteurs et le DOM ; le framework gère les ticks système.
 :::
@@ -62,7 +64,8 @@ B: factory()                                     ← construire la cible, enregi
 B: onPreload(event)                              ← précharger la scène cible, attendu
 A: onTransitionExit({ from: 'A', to: 'B' })    ← jouer l'animation de sortie, attendu
    scene:beforeLeave
-A: onExit()                                      ← despawner les acteurs, disposer les layouts
+A: onExit()                                      ← sauver l'état, disposer les layouts
+A: fin des acteurs et des pools                  ← ceux que la factory a demandés
    scene:leave
 B: onEnter(params?)                              ← spawner les acteurs, charger les layouts
    scene:enter

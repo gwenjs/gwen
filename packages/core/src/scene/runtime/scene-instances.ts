@@ -341,17 +341,21 @@ async function unuseInstalled(
 
 /**
  * Leave `instance` for `to`: run its `onExit` callbacks, uninstall the systems it installed (one
- * left installed would hide a later instance of the same scene), then destroy it.
+ * left installed would hide a later instance of the same scene), then destroy it. With `ending`,
+ * a navigation leaves the scene: its actors and pools end after `onExit`, while its systems still
+ * hear. Without it, they end with the scope.
  */
 export async function leaveInstance(
   engine: SceneEngine,
   instance: SceneInstance,
   to: GwenSceneName | null = null,
+  ending = false,
 ): Promise<void> {
   try {
     if (instance.entered && !instance.asleep) {
       await exitInstance(engine, instance, { to, kept: false });
     }
+    if (ending) instance.scope._atLeave?.forEach((end) => end());
     await unuseInstalled(engine, instance, "the scene left");
   } finally {
     destroyInstance(engine, instance);

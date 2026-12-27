@@ -99,21 +99,25 @@ function run(nav: Navigation): (task: () => Promise<void>) => Promise<void> {
 }
 
 /**
- * Leave `from` for `to`. A cleanup that fails once `onExit` ran is reported on the error bus: the
- * scene is gone all the same, `scene:leave` is told and the move goes on. A failing gate rejects
- * before anything is left.
+ * Tell `scene:beforeLeave`, then leave `instance` for `to`. A cleanup that fails once `onExit` ran
+ * is reported on the error bus: the scene is gone all the same. A failing gate rejects before
+ * anything is left.
  */
-async function leaveScene(nav: Navigation, from: SceneInstance, to: GwenSceneName): Promise<void> {
+async function leave(nav: Navigation, instance: SceneInstance, to: GwenSceneName | null) {
   const { engine } = nav;
-  await engine.hooks.callHook("scene:beforeLeave", from.name);
+  await engine.hooks.callHook("scene:beforeLeave", instance.name);
   try {
-    await inHandler(nav, () => leaveInstance(engine, from, to));
+    await inHandler(nav, () => leaveInstance(engine, instance, to, true));
   } catch (error) {
-    emitHookFailure(engine, `scene:${from.name}`, "scene:leave", error);
-  } finally {
-    nav.current = null; // destroyed or not, it is never left a second time
+    emitHookFailure(engine, `scene:${instance.name}`, "scene:leave", error);
   }
-  notifyLeave(engine, from.name);
+}
+
+/** Leave `from` for `to`, then tell `scene:leave`. The move goes on when a cleanup failed. */
+async function leaveScene(nav: Navigation, from: SceneInstance, to: GwenSceneName): Promise<void> {
+  await leave(nav, from, to);
+  nav.current = null; // destroyed or not, it is never left a second time
+  notifyLeave(nav.engine, from.name);
 }
 
 /**
@@ -275,12 +279,7 @@ function emitStack(nav: Navigation): void {
 async function leaveOverlay(nav: Navigation, overlay: Overlay): Promise<void> {
   const { engine, overlays } = nav;
   try {
-    await engine.hooks.callHook("scene:beforeLeave", overlay.instance.name);
-    try {
-      await inHandler(nav, () => leaveInstance(engine, overlay.instance));
-    } catch (error) {
-      emitHookFailure(engine, `scene:${overlay.instance.name}`, "scene:leave", error);
-    }
+    await leave(nav, overlay.instance, null);
     notifyLeave(engine, overlay.instance.name);
   } finally {
     const at = overlays.list.indexOf(overlay);

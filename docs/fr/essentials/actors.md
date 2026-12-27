@@ -115,16 +115,16 @@ Une fabrique de scène ne doit pas appeler `spawn()` ni `spawnOnce()` d'une poig
 Une poignée refuse aussi de créer quand sa portée est finie. Un minuteur ou une promesse qui appelle `spawn()` ou `spawnOnce()` après le départ de la scène lève [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/fr/api/errors#core-actor-spawn-after-scope-end) avec `reason` `"disposed"`, et rien n'est créé. Pendant qu'une scène `keepAlive` dort sous une autre, le même appel lève avec `reason` `"asleep"`. `usePrefab().spawn()`, `useChildren().add()` et `load()` d'un layout suivent la règle. Une nouvelle entrée de la scène crée une nouvelle poignée qui fonctionne. Arrêtez les minuteurs dans `onExit`.
 
 ::: info Cleanup automatique à la sortie de scène
-Un handle `useActor()` créé dans la factory d'une scène enregistre un filet de sécurité. À la sortie de la scène, il despawn les instances que ce handle a créées et qui sont encore vivantes. Les instances créées par un autre handle, ou créées sans handle, ne sont pas touchées. Un handle créé dans un système ou dans le setup d'un plugin libère ses instances quand son propre scope est détruit, pas à la sortie de scène. Vous n'avez pas besoin d'un `onExit` explicite pour l'exactitude.
+Un handle `useActor()` créé dans la factory d'une scène enregistre un filet de sécurité. Dans `onExit`, ses instances sont vivantes, avant et après un `await` : `onExit(() => save(hero.hp))` lit le héros. Quand une navigation quitte la scène, il despawn les instances que ce handle a créées et qui sont encore vivantes, y compris celles créées dans `onExit`, après le dernier `onExit` et avant le retrait des systèmes de la scène. À `engine.stop()`, elles prennent fin avec les cleanups de la scène. Un pool sans `scope` demandé avec `useActorPool()` suit le même ordre. Les instances créées par un autre handle, ou créées sans handle, ne sont pas touchées. Un handle créé dans un système ou dans le setup d'un plugin libère ses instances quand son propre scope est détruit, pas à la sortie de scène. Vous n'avez pas besoin d'un `onExit` explicite pour l'exactitude.
 
-Cependant, si des instances sont encore vivantes à la sortie sans `onExit` explicite, GWEN émet un avertissement dev (nécessite `engine.debug: true` dans `gwen.config.ts`) :
+Cependant, si des instances sont encore vivantes après `onExit` quand une navigation quitte la scène, GWEN émet un avertissement dev (nécessite `engine.debug: true` dans `gwen.config.ts`) :
 
 ```
 [auto-cleanup] 2 instance(s) of "EnemyActor" were not despawned before scene exit
 — cleaned up automatically. Add onExit(() => actor.despawnAll()) to silence this warning.
 ```
 
-Ajoutez l'appel `onExit` explicite pour faire taire l'avertissement et rendre l'intention de cleanup visible dans le code.
+Ajoutez l'appel explicite `onExit(() => actor.despawnAll())` pour faire taire l'avertissement et rendre l'intention de cleanup visible dans le code.
 :::
 
 ## API de l'ActorHandle

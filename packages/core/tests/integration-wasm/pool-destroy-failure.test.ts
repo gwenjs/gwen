@@ -260,7 +260,7 @@ describe("a pool destroyAll whose release or despawn throws", () => {
         await useScenes().replace(SceneB.sceneName);
       });
       expect([seen(events), engine.isolated().length, engine.isAlive(at(ids, 0))]).toEqual([
-        [[boom, undefined, "scene:beforeLeave"]],
+        [[boom, undefined, "scene:leave"]],
         0,
         false,
       ]);
