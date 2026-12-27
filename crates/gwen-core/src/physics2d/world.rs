@@ -28,6 +28,9 @@ mod joints;
 mod points;
 mod queries;
 mod step;
+mod tilemap_seam;
+
+use tilemap_seam::ChunkBoxes;
 
 const COLLIDER_ID_ABSENT: u32 = u32::MAX;
 const MAX_BODY_ADDITIONAL_SOLVER_ITERATIONS: usize = 16;
@@ -113,6 +116,8 @@ pub struct PhysicsWorld {
     handle_by_raw: FxHashMap<u32, RigidBodyHandle>,
     /// Maps tilemap chunk IDs to their pseudo-entity indices for unload/lookup.
     tilemap_chunk_to_entity: FxHashMap<u32, u32>,
+    /// The boxes of the loaded chunks, by place.
+    chunk_boxes: ChunkBoxes,
     quality_preset: QualityPreset,
     /// Read when a body is added. See [`Self::set_global_ccd_enabled`].
     global_ccd_enabled: bool,
@@ -183,6 +188,7 @@ impl PhysicsWorld {
             body_to_entity: FxHashMap::default(),
             handle_by_raw: FxHashMap::default(),
             tilemap_chunk_to_entity: FxHashMap::default(),
+            chunk_boxes: ChunkBoxes::default(),
             quality_preset: QualityPreset::Medium,
             global_ccd_enabled: false,
             default_ccd: FxHashSet::default(),

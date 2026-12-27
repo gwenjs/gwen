@@ -67,6 +67,7 @@ impl PhysicsWorld {
             if let Some(body) = self.rigid_body_set.get(handle) {
                 for collider in body.colliders() {
                     self.one_way_colliders.remove(collider);
+                    self.chunk_boxes.remove(*collider);
                     if let Some(gone) = self.collider_set.get(*collider) {
                         let removed = &mut self.collision_events.removed;
                         removed.insert(*collider, gone.user_data);
