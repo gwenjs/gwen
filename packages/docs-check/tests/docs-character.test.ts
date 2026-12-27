@@ -67,7 +67,7 @@ const SAID_TELEPORT = [
       "`PHYSICS3D:INVALID_QUERY`",
       "`PHYSICS3D:STALE_ENTITY`",
       "`CORE:ENGINE_DISPOSED`",
-      "local to the parent",
+      "The numbers are world units, under a parent too.",
     ],
     "that only `move()` drives",
   ],
@@ -83,7 +83,7 @@ const SAID_TELEPORT = [
       "`PHYSICS3D:INVALID_QUERY`",
       "`PHYSICS3D:STALE_ENTITY`",
       "`CORE:ENGINE_DISPOSED`",
-      "relatifs au parent",
+      "Les nombres sont en unités du monde, avec un parent aussi.",
     ],
     "que seul `move()` pilote",
   ],
@@ -212,6 +212,20 @@ describe("character controller guide", () => {
       const [own = ""] = entry.split(/^##/m);
       expect(own, page).toContain("`teleport(");
     }
+  });
+
+  it("world numbers", () => {
+    for (const [file, heading, words] of [
+      [PAGES[0], "## Teleport", "The numbers are world units, under a parent too."],
+      [PAGES[1], "## Téléporter", "Les nombres sont en unités du monde, avec un parent aussi."],
+    ] as const) {
+      expect(sectionOf(file, heading), file).toContain(words);
+    }
+    const source = textOf("packages/physics3d/src/composables/use-character-controller.ts");
+    const [above = ""] = source.split("teleport(x: number, y: number, z: number): void;");
+    const doc = above.slice(above.lastIndexOf("/**")).replace(/\s*\*\s*/g, " ");
+    expect(doc).toContain("under a parent too");
+    expect(source.replace(/\s*\*\s*/g, " ")).not.toContain("local to the parent");
   });
 
   it("tells how a hero meets", () => {
