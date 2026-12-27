@@ -20,9 +20,11 @@ import {
   onDestroy,
   onDisable,
   onEnable,
+  onFactoryEnd,
   onRelease,
   onReset,
   onStart,
+  tryUseEntityId,
   useActor,
   useActorPool,
   useSelf,
@@ -187,6 +189,46 @@ describe("useStates", () => {
           error instanceof GwenContextError ? [error.code, error.composable] : error,
         ),
       ).toEqual(Array.from({ length: 6 }, () => ["CORE:OUTSIDE_ACTOR_CONTEXT", "useStates"]));
+    });
+  });
+
+  it("a state registers no end", async () => {
+    await withEngine(async ({ engine, frames, useStates }) => {
+      /** Where `onFactoryEnd` was called, the id read there, and what it answered. */
+      const calls: Array<[string, EntityId | undefined, unknown]> = [];
+      const ran: string[] = [];
+      const ask = (where: string) => (): void => {
+        const answer: unknown = onFactoryEnd(() => void ran.push(where));
+        calls.push([where, tryUseEntityId(), answer]);
+      };
+      const inner = await actorOf(engine, "made-in-a-state", ask("inner factory"));
+      let made: EntityId | undefined;
+      const machines: Array<{ go(state: "b"): void }> = [];
+      const { spawn } = await actorOf(engine, "no-end", () => {
+        ask("factory")();
+        const a = { enter: ask("enter a"), exit: ask("exit a") };
+        const b = {
+          enter: () => {
+            ask("enter b")();
+            // A factory run by a state is still a factory.
+            made = inner.spawn();
+          },
+        };
+        machines.push(useStates("a", { a, b }));
+      });
+      const id = spawn();
+      machines[0]?.go("b");
+      await frames();
+      expect([calls, ran]).toEqual([
+        [
+          ["factory", id, true],
+          ["enter a", id, false],
+          ["exit a", id, false],
+          ["enter b", id, false],
+          ["inner factory", made, true],
+        ],
+        ["factory", "inner factory"],
+      ]);
     });
   });
 

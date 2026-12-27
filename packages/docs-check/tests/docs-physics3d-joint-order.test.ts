@@ -31,24 +31,26 @@ describe("physics3d joint docs", () => {
     const english = [
       "the joint is made when the factory ends",
       "a missing field of `axis` is 0",
+      "An axis of zeros is sent as it is",
       "lost after `disable()`",
       "`0xffffffff`",
     ];
     expect(
       wrong([
-        [EN, english, ["created immediately"]],
+        [EN, english, ["created immediately", "or all zeros"]],
         [
           FR,
           [
             "créée à la fin de la factory",
             "un champ absent de `axis` vaut 0",
+            "Un axe de zéros est envoyé tel quel",
             "perdue après `disable()`",
             "`0xffffffff`",
           ],
-          ["créée immédiatement"],
+          ["créée immédiatement", "des zéros partout"],
         ],
         [HOOK, english, ["created immediately"]],
-        [JOINTS, ["a missing field is 0"], []],
+        [JOINTS, ["a missing field is 0", "An axis of zeros is sent as it is"], []],
       ]),
     ).toEqual([]);
   });
