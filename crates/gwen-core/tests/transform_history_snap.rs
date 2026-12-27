@@ -532,16 +532,22 @@ fn snap_3d_of_a_child_leaves_its_sibling_to_follow_the_parent_at_the_next_update
 }
 
 #[test]
-fn snap_3d_refuses_before_the_first_commit_without_a_node_and_for_a_dead_entity() -> Done {
+fn snap_3d_before_the_first_commit_answers_for_a_node_and_writes_nothing() -> Done {
+    let mut core = EngineCore::new(4)?;
+    let index = core.create_entity()?.index();
+    core.transform3d_add(index, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    assert_eq!(flag(core.transform3d_history_snap(index)), 1);
+    let buffers = [0, 1].map(|b| core.transform3d_history_ptr(b));
+    assert_eq!(buffers, [0, 0], "no buffer is written");
+    Ok(())
+}
+
+#[test]
+fn snap_3d_refuses_without_a_node_and_for_a_dead_entity() -> Done {
     let mut core = EngineCore::new(4)?;
     let index = core.create_entity()?.index();
     core.transform3d_add(index, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
     let bare = core.create_entity()?.index();
-    assert_eq!(
-        flag(core.transform3d_history_snap(index)),
-        0,
-        "no buffer before the first commit"
-    );
     let dead = core.create_entity()?;
     core.transform3d_add(
         dead.index(),

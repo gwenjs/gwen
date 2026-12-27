@@ -259,7 +259,7 @@ it("poseless place resets the 3D node", () =>
     const under = await placed("parent", "both", { parent });
     const bare = await placed("bare", "none", { scale: 2 });
     const only3d = await placed("only-3d", "3d", { scale: 2 });
-    // A place `at` or `rotation`, and `set.at`, are a pose: the 3D node is not reset.
+    // A place `at` or `rotation`, and `set.at`, pose the 2D node only: the 3D node is reset too.
     const turned = await placed("rotation", "both", { rotation: 0.5 });
     const at = await placed("at", "both", { at: [7, 8] });
     const SetAt = A.defineActor("p3f-reset-set-at", Posed, () => void equip("both", moves));
@@ -275,9 +275,9 @@ it("poseless place resets the 3D node", () =>
       under: `100,100 r=0 | ${AT_ORIGIN_3D}`,
       bare: `${AT_ORIGIN} | none`,
       only3d: `${AT_ORIGIN} | ${AT_ORIGIN_3D}`,
-      turned: `0,0 r=0.5 | ${MOVED_3D}`,
-      at: `7,8 r=0 | ${MOVED_3D}`,
-      setAt: `1,2 r=0 | ${MOVED_3D}`,
+      turned: `0,0 r=0.5 | ${AT_ORIGIN_3D}`,
+      at: `7,8 r=0 | ${AT_ORIGIN_3D}`,
+      setAt: `1,2 r=0 | ${AT_ORIGIN_3D}`,
     });
   }));
 

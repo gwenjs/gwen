@@ -370,7 +370,7 @@ describe("defineActor with no prefab, placed with three numbers", () => {
       // A later life of the same kind keeps none either.
       await next({ at: [7, 8] });
 
-      // Never placed with three numbers: the pose the factory gave both nodes stays.
+      // Two numbers pose the 2D node only: the 3D pose the factory gave does not come back.
       const own = await openPool(
         handle,
         A.defineActor("bare3d-own", () => {
@@ -397,7 +397,7 @@ describe("defineActor with no prefab, placed with three numbers", () => {
           [origin, "0,0"],
           [origin, "7,8"],
         ],
-        kept: [`5,5,5 ${STILL}`, "7,8"],
+        kept: [`0,0,0 ${STILL}`, "7,8"],
       });
     }));
 
