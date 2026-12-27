@@ -34,7 +34,6 @@ function linesMatching(file: string, patterns: readonly RegExp[]): string[] {
 }
 
 const LAYER_API = [
-  /defineLayers/,
   /Layers\./,
   /\blayers?:/,
   /\bmask:/,

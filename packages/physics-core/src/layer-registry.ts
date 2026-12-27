@@ -155,24 +155,3 @@ export class LayerRegistry {
     );
   }
 }
-
-/**
- * Declares named layers. Returns the same object.
- * Warns when two values share a bit. The values are read when the code runs.
- */
-export function defineLayers<T extends Record<string, number>>(
-  definition: T,
-): { [K in keyof T]: number } {
-  const values = Object.values(definition);
-  for (let i = 0; i < values.length; i += 1) {
-    for (let j = i + 1; j < values.length; j += 1) {
-      const left = values[i];
-      const right = values[j];
-      if (left === undefined || right === undefined || (left & right) === 0) continue;
-      console.warn(
-        `[gwen:physics-core] defineLayers: layers at index ${i} and ${j} share bits (${left} & ${right} = ${left & right}).`,
-      );
-    }
-  }
-  return definition;
-}

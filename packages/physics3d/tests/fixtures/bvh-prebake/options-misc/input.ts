@@ -1,7 +1,7 @@
-import { defineLayers, useMeshCollider } from "@gwenjs/physics3d";
-export const layers = defineLayers;
+import { defineCollisions, useMeshCollider } from "@gwenjs/physics3d";
+export const layers = defineCollisions;
 export const between = useMeshCollider("./a.glb", { friction: 2, mesh: "T", sensor: true });
-const Layers = defineLayers({ ground: 1, player: 2 });
+const Layers = defineCollisions({ ground: [], player: [] });
 export const withLayers = useMeshCollider("./a.glb", {
   mesh: "T",
   layer: Layers.ground,

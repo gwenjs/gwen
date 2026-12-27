@@ -32,8 +32,8 @@ function unitNames(plugin: Plugin): unknown {
 
 function stringSource(): string {
   return [
-    `import { defineLayers } from "${SPECIFIER}";`,
-    "const Layers = defineLayers({ wall: 1 << 2 });",
+    `import { defineCollisions } from "${SPECIFIER}";`,
+    "const Layers = defineCollisions({ wall: [] });",
     'const label = "Layers.wall";',
     "useDynamicBody({ layer: Layers.wall + /*@map*/ kept });",
   ].join("\n");
@@ -41,8 +41,8 @@ function stringSource(): string {
 
 function aliasSource(): string {
   return [
-    `import { defineLayers as dl } from "${SPECIFIER}";`,
-    "const Layers = dl({ wall: (1 << 0) | (1 << 2) });",
+    `import { defineCollisions as dl } from "${SPECIFIER}";`,
+    "const Layers = dl({ wall: [] });",
     "const label = Layers.wall;",
   ].join("\n");
 }

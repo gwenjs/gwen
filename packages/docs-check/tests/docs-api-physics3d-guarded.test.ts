@@ -6,7 +6,8 @@ import { checkFences } from "../src/snippets.js";
 const API_EN = "docs/api/physics3d.md";
 const API_FR = "docs/fr/api/physics3d.md";
 
-const FENCES = 37;
+// The titles below keep their base names: the count is 35 since the layer section left.
+const FENCES = 35;
 
 const DISK = guardedPagesOnDisk();
 const found = collectGuarded(DISK);

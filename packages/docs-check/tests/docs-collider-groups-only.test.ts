@@ -50,13 +50,7 @@ describe("physics source examples on collider filters", () => {
       "packages/physics3d/src/plugin/bvh.ts",
       "export function preloadMeshCollider(path",
     );
-    const layers = tsdoc(
-      "packages/physics3d/src/composables/define-layers.ts",
-      "export function defineLayers",
-    );
     // The prose of the preload lists the options of its collider, so no mention at all.
     expect(preload.match(/\b(layer|mask)\b.*/g)).toBeNull();
-    // The 3D layers keep their own words: only an option in an example is refused.
-    expect(layers.match(/(?<![\w.])(layer|mask):.*/g)).toBeNull();
   });
 });

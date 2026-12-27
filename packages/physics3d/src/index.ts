@@ -74,7 +74,6 @@ export {
   useConvexCollider,
   useCompoundCollider,
   useHeightfieldCollider,
-  defineLayers,
   useBulkStaticBoxes,
   useRaycast,
   useShapeCast,

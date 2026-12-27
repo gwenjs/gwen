@@ -40,7 +40,6 @@ export {
   useCapsuleCollider,
   usePolygonCollider,
   usePolylineCollider,
-  defineLayers,
   useKinematicBody,
   useCharacterController,
   castRay,

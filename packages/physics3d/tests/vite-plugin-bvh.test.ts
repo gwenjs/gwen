@@ -904,8 +904,8 @@ export const anchor = useMeshCollider("./x.glb", { mesh: "T", friction: 2, senso
 
 it("a named layer in the options stays as written next to the baked url in dev", async () => {
   fixedLoader();
-  const source = `import { defineLayers, useMeshCollider } from "@gwenjs/physics3d";
-const Layers = defineLayers({ ground: 1, player: 2 });
+  const source = `import { defineCollisions, useMeshCollider } from "@gwenjs/physics3d";
+const Layers = defineCollisions({ ground: [], player: [] });
 export const anchor = useMeshCollider("./x.glb", { friction: 2, layer: Layers.ground });
 `;
   const root = project({ "src/game.ts": source, "src/x.glb": GLB });
@@ -919,7 +919,7 @@ export const anchor = useMeshCollider("./x.glb", { friction: 2, layer: Layers.gr
       await expect(code).resolves.toContain(
         `__bvhUrl: ${devUrl(assetName(BAKED))}, friction: 2, layer: Layers.ground`,
       );
-      await expect(code).resolves.toContain("const Layers = defineLayers(");
+      await expect(code).resolves.toContain("const Layers = defineCollisions(");
     },
     { moduleUnits: true },
   );

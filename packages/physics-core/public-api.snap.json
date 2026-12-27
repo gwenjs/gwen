@@ -18,7 +18,6 @@
       "decodeDisabledBodyReason",
       "dedupeContactsByPair",
       "defineCollisions",
-      "defineLayers",
       "emitDisabledBodies",
       "guardOwner",
       "isStaleEntity",

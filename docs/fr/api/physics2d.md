@@ -561,42 +561,6 @@ export const PlayerActor = defineActor(definePrefab([]), () => {
 
 `CollisionContact` vient de `@gwenjs/physics-core`. Champs : `entityA`, `entityB`, `aColliderId` et `bColliderId` optionnels, et `started`.
 
-## Couches
-
-### defineLayers(definition)
-
-**Signature:**
-```ts check
-import { defineLayers } from "@gwenjs/physics2d";
-
-const sig: <T extends Record<string, number>>(definition: T) => { [K in keyof T]: number } =
-  defineLayers;
-void sig;
-```
-
-**Description.** Déclare des couches de collision nommées avec leurs valeurs de bitmask. Les valeurs sont lues à l'exécution. Avertit si des couches partagent des bits.
-
-**Paramètres:**
-| Paramètre | Type | Description |
-|---|---|---|
-| definition | `T extends Record<string, number>` | Objet associant des noms de couches à des valeurs de bitmask |
-
-**Retourne:** `{ [K in keyof T]: number }` — le même objet, avec les noms de couches comme clés.
-
-**Exemple:**
-```ts check
-import { defineLayers } from "@gwenjs/physics2d";
-
-export const Layers = defineLayers({
-  player: 1 << 0,
-  enemy: 1 << 1,
-  wall: 1 << 2,
-});
-
-const playerBit: number = Layers.player;
-void playerBit;
-```
-
 ## Service de physique
 
 ### usePhysics2D()

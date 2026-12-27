@@ -6,14 +6,14 @@ import { extractFences, type Fence } from "../src/fences.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
-/** The two pages and the titles of the sections this guard reads: Layers, Physics Service. */
+/** The two pages and the title of the section this guard reads: Physics Service. */
 const PAGES: Record<string, readonly string[]> = {
-  "docs/api/physics2d.md": ["Layers", "Physics Service"],
-  "docs/fr/api/physics2d.md": ["Couches", "Service de physique"],
+  "docs/api/physics2d.md": ["Physics Service"],
+  "docs/fr/api/physics2d.md": ["Service de physique"],
 };
 
 /** The symbols whose signature fence imports them from the package and binds them to a type. */
-const SIGNATURES = ["defineLayers", "usePhysics2D"];
+const SIGNATURES = ["usePhysics2D"];
 
 function read(file: string): string {
   return readFileSync(path.join(repoRoot, file), "utf8");
@@ -28,7 +28,7 @@ function section(file: string, title: string): string {
   return lines.slice(start, end === -1 ? undefined : end).join("\n");
 }
 
-/** The fences of the two sections, with the line they have in the page. */
+/** The fences of those sections, with the line they have in the page. */
 function fencesOf(file: string): Fence[] {
   return (PAGES[file] ?? []).flatMap((title) => {
     const text = section(file, title);
@@ -59,7 +59,7 @@ describe("physics2d api signatures", () => {
   it("physics2d api: no fence declares a symbol or re-declares an exported type", () => {
     for (const file of Object.keys(PAGES)) {
       const fences = fencesOf(file);
-      expect(fences.length, `${file}: fences of the two sections`).toBeGreaterThan(0);
+      expect(fences.length, `${file}: fences of the section`).toBeGreaterThan(0);
       const found = fences.map((fence) => ({
         where: `${file}:${fence.line}`,
         unguarded: fence.tag !== "check",
@@ -86,25 +86,6 @@ describe("physics2d api signatures", () => {
           new RegExp(`typeof\\s+${name}`),
         );
       }
-    }
-  });
-
-  it("physics2d api: defineLayers returns a mapped type in its signature and Returns line", () => {
-    const mapped = "{ [K in keyof T]: number }";
-    for (const file of Object.keys(PAGES)) {
-      const text = section(file, PAGES[file]?.[0] ?? "");
-      const signature = bindingFence(file, "defineLayers")?.code ?? "";
-      expect(signature, `${file}: signature`).toMatch(
-        /(?:\)\s*:|=>)\s*\{ \[K in keyof T\]: number \}/,
-      );
-      const returns = text
-        .split(/\r?\n/)
-        .find((line) => /^\*\*(?:Returns|Retourne)\s?:?\*\*/.test(line));
-      expect(returns, `${file}: Returns line`).toContain(`\`${mapped}\``);
-      expect(`${signature}\n${returns ?? ""}`).not.toMatch(
-        /(?:\)\s*:|=>)\s*Record<string, number>/,
-      );
-      expect(returns ?? "").not.toContain("`Record<string, number>`");
     }
   });
 });

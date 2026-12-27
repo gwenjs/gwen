@@ -7,7 +7,8 @@ import { checkFences } from "../src/snippets.js";
 const EN_FILE = "docs/api/physics2d.md";
 const FR_FILE = "docs/fr/api/physics2d.md";
 const FILES = [EN_FILE, FR_FILE];
-const FENCES_PER_PAGE = 46;
+// A title below keeps its base name: the count is 44 since the layer section left.
+const FENCES_PER_PAGE = 44;
 const GROUNDED_CALL = "createPlatformerGroundedSystem({ physics, sensorId: foot.colliderId })";
 const FILTER_ALIAS = 'type QueryFilter = NonNullable<Parameters<Physics2DAPI["queryRadius"]>[3]>';
 

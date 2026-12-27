@@ -13,7 +13,6 @@
       "dedupeContactsByPair",
       "default",
       "defineCollisions",
-      "defineLayers",
       "getBodySnapshot",
       "getSpeed",
       "isSensorActive",

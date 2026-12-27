@@ -13,7 +13,6 @@ export type {
   SphereColliderOptions,
   CapsuleColliderOptions,
 } from "@gwenjs/physics-core";
-export { defineLayers } from "./define-layers";
 
 /** `onContact` of `@gwenjs/physics-core`, with the contact of a 2D world. */
 export const onContact: (cb: (other: EntityId, contact: Contact2D) => void) => void = ownContact;

@@ -1,20 +1,17 @@
 ---
 title: "@gwenjs/physics-core"
-description: Shared physics types, layer masks and collision-event readers for both dimensions.
+description: Shared physics types, collision groups and collision-event readers for both dimensions.
 ---
 
 # @gwenjs/physics-core
 
 `pnpm add @gwenjs/physics-core`
 
-One declaration of a collider option, a sensor state and a layer mask. `@gwenjs/physics2d` and `@gwenjs/physics3d` adapt this package. They do not declare those shapes again.
+One declaration of a collider option, a sensor state and a collision group. `@gwenjs/physics2d` and `@gwenjs/physics3d` adapt this package. They do not declare those shapes again.
 
 ```ts check
-import { defineCollisions, defineLayers } from '@gwenjs/physics-core'
+import { defineCollisions } from '@gwenjs/physics-core'
 import type { KinematicBodyOptions } from '@gwenjs/physics-core'
-
-const masks = defineLayers({ ground: 1 << 0, player: 1 << 1 })
-const player: number = masks.player
 
 const Groups = defineCollisions({
   player: ['ground', 'enemy'],
@@ -31,9 +28,7 @@ const pose: KinematicBodyOptions<'2d'> = {
 
 `StaticBodyOptions<D>` and `DynamicBodyOptions<D>` are declared here, with `D` either `'2d'` or `'3d'`. The 3D collider options (`BoxColliderOptions<'3d'>`, `SphereColliderOptions<'3d'>`, `CapsuleColliderOptions<'3d'>`) also carry `friction` and `restitution`. The 2D `BoxColliderOptions<'2d'>`, `SphereColliderOptions<'2d'>` and `CapsuleColliderOptions<'2d'>` carry `sensor`, `friction`, `restitution` and `oneWay`, and have no `isSensor` and no `material`. `@gwenjs/physics2d` re-exports the two body types and does not declare them: write `StaticBodyOptions<'2d'>` and `DynamicBodyOptions<'2d'>`.
 
-## Layers
-
-`defineLayers` returns its input. Its values are masks (`1 << 0`, `1 << 1`). The values of `LayerRegistry` are bit indices. `LayerRegistry.select` turns a name into `1 << bit`, keeps a number, and OR-s an array. The registry accepts at most 32 layers. A bit must be an integer from 0 to 31. An unknown name is an error.
+The values of `LayerRegistry` are bit indices. `LayerRegistry.select` turns a name into `1 << bit`, keeps a number, and OR-s an array. The registry accepts at most 32 layers. A bit must be an integer from 0 to 31. An unknown name is an error.
 
 The codes passed to `onError` are `LAYER_ERROR_CODES`. They have no dimension prefix. The dimension package maps them onto its own codes.
 
@@ -119,7 +114,7 @@ Names that landed with the shared physics layer. Hook order, the empty-contact r
 | export | `Physics3DStaleEntityError` (3D) | `PhysicsStaleEntityError` (`@gwenjs/physics-core`). The code is PHYSICS3D:STALE_ENTITY |
 | export | `StaticBodyHandle3D`, `DynamicBodyHandle3D`, `KinematicBodyHandle3D`, `BoxColliderHandle3D`, `SphereColliderHandle3D`, `CapsuleColliderHandle3D` (3D) | `StaticBodyHandle`, `DynamicBodyHandle`, `KinematicBodyHandle`, `BoxColliderHandle`, `SphereColliderHandle`, `CapsuleColliderHandle` (`@gwenjs/physics3d`). The other 3D handles keep their 3D suffix |
 | export | `CircleColliderHandle` (2D) | `SphereColliderHandle` (`@gwenjs/physics2d`) |
-| option | `membershipLayers` / `filterLayers` (2D collider), `layers` (3D collider, compound collider, bulk static boxes, and spatial query bitmask) | `layer` / `mask` |
+| option | `membershipLayers` / `filterLayers` (2D collider), `layers` (3D collider, compound collider, bulk static boxes, and spatial query bitmask) | `group`, a group of `defineCollisions` |
 | option | `materialPreset` (3D) | `material`, a string |
 | option | `initialAngle` (2D kinematic) | `initialRotation` |
 | option | prefab field `initialVelocity` with components vx and vy (2D) | `initialLinearVelocity` |
@@ -141,7 +136,7 @@ Names that landed with the shared physics layer. Hook order, the empty-contact r
 | 2D force | A force is dropped when `dt` is not finite or not above zero: `applyImpulse` is not called with a zero impulse, and the sum is cleared. |
 | 2D `applyForce` | On a disabled body `applyForce` does nothing, as in 3D. A force added while disabled no longer reaches the body after `enable()`. |
 | 2D leftover force | A leftover force, not sent by a frame yet, is dropped at `disable()` and at a pool release. It is not applied after `enable()`. |
-| 3D filters | A collider `layer` and `mask` take effect. |
+| 3D filters | A collider `group` takes effect. |
 | 3D material | An unknown material name throws `PHYSICS3D:UNKNOWN_MATERIAL`. |
 | 2D contacts | A frame with no owned contact emits no `physics:collision`. See [Plugin](#plugin). |
 | 3D order | Sensor transitions run before `physics:collision` and `onContact`. Sensor transitions still run on a frame with no owned contact. See [Plugin](#plugin). |

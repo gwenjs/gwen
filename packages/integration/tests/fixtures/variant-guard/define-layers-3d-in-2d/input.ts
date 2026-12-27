@@ -1,2 +1,2 @@
-import { defineLayers } from "@gwenjs/physics3d"; // offender
-export const l = defineLayers;
+import { useCompoundCollider } from "@gwenjs/physics3d"; // offender
+export const l = useCompoundCollider;
