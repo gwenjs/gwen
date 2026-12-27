@@ -17,6 +17,7 @@ type Meet = [u32; 7];
 
 /// One entry per entity, in groups: each group is sorted by slot, then cut at the room left.
 /// JavaScript reads the count and the entries.
+#[derive(Default)]
 #[repr(C)]
 pub(super) struct MeetList {
     pub(super) count: u32,
@@ -26,12 +27,6 @@ pub(super) struct MeetList {
 }
 
 impl MeetList {
-    pub(super) const EMPTY: Self = Self {
-        count: 0,
-        list: [[0; 7]; ROOM],
-        from: 0,
-    };
-
     /// The entries to come are after those listed.
     fn group(&mut self) {
         self.from = self.count as usize;
@@ -43,10 +38,10 @@ impl MeetList {
     }
 
     /// Adds `entry` to the group. An entity already listed stays as it was first found.
-    fn add(&mut self, mut entry: Meet) {
-        if self.place(entry[0]).is_some() {
+    fn add(&mut self, entry: Option<Meet>) {
+        let Some(mut entry) = entry.filter(|entry| self.place(entry[0]).is_none()) else {
             return;
-        }
+        };
         let listed = self.list.iter_mut().take(self.count as usize);
         for held in listed.skip(self.from) {
             if held[0] > entry[0] {
@@ -112,9 +107,7 @@ impl Lookout<'_> {
         let area = self.shape.compute_aabb(pose).loosened(reach);
         for (_, other) in self.queries.intersect_aabb_conservative(area) {
             let normal = self.contact(pose, other, reach);
-            if let Some(entry) = normal.and_then(|n| self.entry(other, n, touched)) {
-                meets.add(entry);
-            }
+            meets.add(normal.and_then(|n| self.entry(other, n, touched)));
         }
     }
 
@@ -122,10 +115,9 @@ impl Lookout<'_> {
     pub(super) fn list(
         &self,
         meets: &mut MeetList,
-        start: &Pose,
+        [start, end]: [&Pose; 2],
         hits: &[CharacterCollision],
         ground: Option<(ColliderHandle, Vector)>,
-        end: &Pose,
     ) {
         let gap = self.skin.max(MIN_GAP);
         let touch = TOUCH * gap;
@@ -136,10 +128,7 @@ impl Lookout<'_> {
             if let Some(other) = self.queries.colliders.get(hit.handle) {
                 // A contact where the cast stops is truer than the normal of the cast.
                 let contact = self.contact(&hit.character_pos, other, 2.0 * gap);
-                let normal = contact.unwrap_or(hit.hit.normal1);
-                if let Some(entry) = self.entry(other, normal, true) {
-                    meets.add(entry);
-                }
+                meets.add(self.entry(other, contact.unwrap_or(hit.hit.normal1), true));
             }
             self.near(&hit.character_pos, touch, true, meets);
         }

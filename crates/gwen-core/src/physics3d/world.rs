@@ -353,7 +353,7 @@ impl PhysicsWorld3D {
             handle_to_entity: FxHashMap::default(),
             collision_events: CollisionEventBuffer3D::new(),
             cc_state: [0.0; MAX_CC_ENTITIES * CC_STATE_STRIDE],
-            character_meets: MeetList::EMPTY,
+            character_meets: MeetList::default(),
             no_bodies: RigidBodySet::new(),
             max_linear_velocity: DEFAULT_MAX_LINEAR_VELOCITY,
             disabled_slots: Vec::with_capacity(DISABLED_SLOT_CAPACITY),
