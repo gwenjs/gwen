@@ -76,6 +76,8 @@ enum Shape {
     Free,
     /// A box of these half width and half height, its rotation locked.
     Upright(f32, f32),
+    /// The same, turning.
+    Loose(f32, f32),
 }
 
 /// A box of a chunk, from `from` to `to` along the surface and `thick` deep under `top`.
@@ -93,6 +95,13 @@ fn slab(from: f32, to: f32) -> Slab {
         to,
         top: TOP,
         thick: THICK,
+    }
+}
+
+fn deep(part: Slab) -> Slab {
+    Slab {
+        thick: 64.0,
+        ..part
     }
 }
 
@@ -187,13 +196,13 @@ fn spawn(
     let handle = world.add_rigid_body(slot, x, y, BodyType::Dynamic, BodyOptions::default())?;
     match shape {
         Shape::Ball => world.add_ball_collider(handle, HALF, mover(friction))?,
-        Shape::Upright(hw, hh) => {
+        Shape::Upright(hw, hh) | Shape::Loose(hw, hh) => {
             let (hw, hh) = side.half(hw, hh);
             world.add_box_collider(handle, hw, hh, mover(friction))?;
         }
         _ => world.add_box_collider(handle, HALF, HALF, mover(friction))?,
     }
-    if shape != Shape::Free {
+    if !matches!(shape, Shape::Free | Shape::Loose(..)) {
         world.lock_body_rotation(slot, true)?;
     }
     if shape == Shape::Turned {
@@ -387,11 +396,8 @@ fn into(third: &[Slab], face: f32, crated: bool) -> Result<(f32, f32), Physics2D
     spawn(&mut world, side, HERO, (STUCK_U, REST), shape, 0.5)?;
     let mut far = f32::MIN;
     if crated {
-        far = drive(
-            &mut world,
-            face - 60.0,
-            ((face - 60.0 - STUCK_U) / 2.5) as u32,
-        )?;
+        let stop = face - 60.0;
+        far = drive(&mut world, stop, ((stop - STUCK_U) / 2.5) as u32)?;
         let (u, v) = at(&world, side, HERO);
         world.set_body_pose(HERO, u, v - 8.0, 0.6);
     }
@@ -606,6 +612,8 @@ fn a_buried_body_is_left_to_rapier() -> Res {
         (Columns, &[16.0, 16.0], Free, 0.0, 332.0, true),
         (Columns, &[16.0, 16.0], Ball, -9.0, 332.0, false),
         (Columns, &[16.0, 16.0], Box, 200.0, 332.0, false),
+        (Rows, &[32.0], Shape::Loose(8.0, 24.0), -6.0, 332.0, false),
+        (Rows, &[32.0], Shape::Loose(8.0, 16.0), -5.1, 335.9, false),
     ]);
     let mut wrong = Vec::new();
     for side in [Side::Floor, Side::Ceiling, Side::Wall] {
@@ -704,11 +712,7 @@ fn three_chunks(second: Slab) -> Result<PhysicsWorld, Physics2DError> {
     let side = Side::Floor;
     let mut world = world(side)?;
     for (id, part) in [(0, full(0)), (1, second), (2, full(2))] {
-        let part = Slab {
-            thick: 64.0,
-            ..part
-        };
-        load(&mut world, side, id, &[part], ground(0.5))?;
+        load(&mut world, side, id, &[deep(part)], ground(0.5))?;
     }
     spawn(&mut world, side, HERO, (STUCK_U, REST), Shape::Box, 0.5)?;
     Ok(world)
@@ -721,11 +725,7 @@ fn a_neighbour_change_counts_from_the_next_step() -> Res {
     let end = hover(&mut world, 360)?;
     assert_eq!(near(end, seam - HALF), true, "loaded with a hole: {end}");
     world.unload_tilemap_chunk_body(1)?;
-    let part = Slab {
-        thick: 64.0,
-        ..full(1)
-    };
-    load(&mut world, Side::Floor, 1, &[part], ground(0.5))?;
+    load(&mut world, Side::Floor, 1, &[deep(full(1))], ground(0.5))?;
     let end = hover(&mut world, 60)?;
     assert_eq!(end > seam + HALF, true, "loaded again: {end}");
 
@@ -753,10 +753,6 @@ fn over(neighbour: Neighbour, width: f32) -> Result<f32, Physics2DError> {
     let mut world = world(side)?;
     flat(&mut world, side, 2, false, 0.5)?;
     let (from, edge) = (2.0 * CHUNK, 2.0 * CHUNK + width);
-    let deep = |from, to| Slab {
-        thick: 64.0,
-        ..slab(from, to)
-    };
     let opts = match neighbour {
         Neighbour::RefusesByGroups => material(0.5, OTHER_GROUP, u32::MAX),
         Neighbour::OneWay => ColliderOptions {
@@ -765,8 +761,14 @@ fn over(neighbour: Neighbour, width: f32) -> Result<f32, Physics2DError> {
         },
         _ => ground(0.5),
     };
-    load(&mut world, side, 2, &[deep(from, edge)], opts)?;
-    load(&mut world, side, 3, &[deep(edge, 4.0 * CHUNK)], ground(0.5))?;
+    load(&mut world, side, 2, &[deep(slab(from, edge))], opts)?;
+    load(
+        &mut world,
+        side,
+        3,
+        &[deep(slab(edge, 4.0 * CHUNK))],
+        ground(0.5),
+    )?;
     match neighbour {
         Neighbour::Sensor => world.set_collider_sensor(PSEUDO | 2, 0, true)?,
         Neighbour::Disabled => world.set_collider_enabled(PSEUDO | 2, 0, false)?,
