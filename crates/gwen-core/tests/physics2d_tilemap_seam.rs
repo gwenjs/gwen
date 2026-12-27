@@ -550,18 +550,16 @@ fn a_body_buried_on_a_seam_is_pushed_out_as_from_one_chunk() -> Res {
     Ok(())
 }
 
-/// A box from [`STUCK_U`] over the chunk 0, with a second chunk of `parts` and a third one.
-fn three_chunks(parts: Option<Slab>) -> Result<PhysicsWorld, Physics2DError> {
+/// A box from [`STUCK_U`] over three chunks, the second one `second`.
+fn three_chunks(second: Slab) -> Result<PhysicsWorld, Physics2DError> {
     let side = Side::Floor;
     let mut world = world(side)?;
-    for (id, part) in [(0, Some(full(0))), (1, parts), (2, Some(full(2)))] {
-        if let Some(part) = part {
-            let part = Slab {
-                thick: 64.0,
-                ..part
-            };
-            load(&mut world, side, id, &[part], ground(0.5))?;
-        }
+    for (id, part) in [(0, full(0)), (1, second), (2, full(2))] {
+        let part = Slab {
+            thick: 64.0,
+            ..part
+        };
+        load(&mut world, side, id, &[part], ground(0.5))?;
     }
     spawn(&mut world, side, HERO, (STUCK_U, REST), Shape::Box, 0.5)?;
     Ok(world)
@@ -570,7 +568,7 @@ fn three_chunks(parts: Option<Slab>) -> Result<PhysicsWorld, Physics2DError> {
 #[test]
 fn a_neighbour_change_counts_from_the_next_step() -> Res {
     let seam = 2.0 * CHUNK;
-    let mut world = three_chunks(Some(slab(CHUNK, seam - 64.0)))?;
+    let mut world = three_chunks(slab(CHUNK, seam - 64.0))?;
     let end = hover(&mut world, 360)?;
     assert_eq!(near(end, seam - HALF), true, "loaded with a hole: {end}");
     world.unload_tilemap_chunk_body(1)?;
@@ -582,7 +580,10 @@ fn a_neighbour_change_counts_from_the_next_step() -> Res {
     let end = hover(&mut world, 60)?;
     assert_eq!(end > seam + HALF, true, "loaded again: {end}");
 
-    let mut world = three_chunks(None)?;
+    // Stepped with the chunk in place, then without it.
+    let mut world = three_chunks(full(1))?;
+    hover(&mut world, 1)?;
+    world.unload_tilemap_chunk_body(1)?;
     let end = hover(&mut world, 360)?;
     assert_eq!(near(end, seam - HALF), true, "unloaded: {end}");
     Ok(())
