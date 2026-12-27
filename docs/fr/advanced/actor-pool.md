@@ -259,7 +259,7 @@ Deux exceptions :
 - Un champ sans défaut, sur un composant que `init` n'écrit pas, garde sa dernière valeur.
 - Un composant du prefab retiré pendant la vie précédente reste absent.
 
-Sans `set.at`, sans `set.at3d` et sans `at` ni `rotation` dans l'emplacement, les nœuds 2D et 3D du slot reviennent à l'origine, sans rotation. L'échelle 3D reste. Une pose posée par la factory ne revient pas : utilisez `set.at` ou `onReset`.
+Sans `set.at`, sans `set.at3d` et sans `at` ni `rotation` dans l'emplacement, les nœuds 2D et 3D du slot reviennent à l'origine, sans rotation. L'échelle 3D reste. Une pose posée par la factory ne revient pas : utilisez `set.at` ou `onReset`. Le nœud 3D revient aussi à l'origine avec un `at` ou une `rotation`, sauf si `set.at3d`, ou un `at` de trois nombres sur un acteur sans prefab, le place.
 
 Un acteur sans prefab fait exception pour l'échelle 3D. Dès que son slot a reçu un `at` de trois nombres, une vie suivante avec deux nombres, ou aucun, remet son nœud 3D en 0,0,0, sans rotation, à l'échelle 1.
 

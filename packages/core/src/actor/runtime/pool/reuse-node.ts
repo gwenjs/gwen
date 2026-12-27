@@ -12,19 +12,19 @@ import type { WasmBridge } from "../../../bridge/wasm-bridge";
 /**
  * Sets the local scale of the 2D node at `index` to `scale` and refreshes its world pose, see
  * {@link snapTransformHistory}. The snap covers the 3D node too, whose raw read updates by
- * itself. No bridge: nothing.
+ * itself. No bridge: nothing. Returns whether the slot has a 3D node.
  */
 export function freshenReuseNode(
   owner: WasmBridge | undefined,
   index: number,
   scale: SpawnPlace["scale"] = 1,
-): void {
-  if (owner === undefined) return;
+): boolean {
+  if (owner === undefined) return false;
   const bridge = transformBridge(owner);
   if (bridge.hasEntityTransform(index) === true) {
     const sx = typeof scale === "number" ? scale : scale[0];
     const sy = typeof scale === "number" ? scale : scale[1];
     bridge.setEntityLocalScale(index, sx, sy);
   }
-  snapTransformHistory(owner, index);
+  return snapTransformHistory(owner, index);
 }

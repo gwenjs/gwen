@@ -124,11 +124,12 @@ impl Engine {
         self.core.transform3d_history_commit()
     }
 
-    /// Writes the current world pose of the 3D node at `index` into both 3D history buffers,
-    /// bit 2 set, so a render before the next commit does not interpolate from an earlier pose.
+    /// Returns whether the entity at `index` is alive and has a 3D node.
     ///
-    /// Returns false before the first 3D commit, for a dead entity, and without a node.
-    /// Cannot fail: a refusal returns false and writes nothing.
+    /// From the first 3D commit on, it also writes the current world pose of the node into both
+    /// 3D history buffers, bit 2 set, so a render before the next commit does not interpolate
+    /// from an earlier pose.
+    /// Cannot fail: before that commit, and when it returns false, nothing is written.
     #[wasm_bindgen]
     pub fn transform3d_history_snap(&mut self, index: u32) -> bool {
         self.core.transform3d_history_snap(index)

@@ -223,31 +223,35 @@ impl EngineCore {
         Ok(write_at)
     }
 
-    /// The 3D twin of [`EngineCore::transform_history_snap`]: both 3D history buffers take the
-    /// world pose of the node at `index` now, teleport bit set, so a render before the next
-    /// commit cannot interpolate from a pose the node had before.
+    /// Returns whether the entity at `index` is alive and has a 3D node.
     ///
-    /// The node's ancestors and its whole subtree are recomputed and written, so a child keeps
-    /// the pose of its snapped parent; a sibling is left to the next update. Returns `false`
-    /// before the first 3D commit, for a dead entity, and without a node; nothing is written then.
+    /// From the first 3D commit on, it also does what [`EngineCore::transform_history_snap`] does
+    /// in 2D: both 3D history buffers take the world pose of the node now, teleport bit set, so a
+    /// render before the next commit cannot interpolate from a pose the node had before. The
+    /// node's ancestors and its whole subtree are recomputed and written, so a child keeps the
+    /// pose of its snapped parent; a sibling is left to the next update. Before the first 3D
+    /// commit, and when the answer is `false`, nothing is written.
     pub fn transform3d_history_snap(&mut self, index: u32) -> bool {
-        if self.transform3d_history.current.is_none() {
-            return false;
-        }
         let generation = self.get_entity_generation(index);
         if !self.is_alive(index, generation) {
             return false;
         }
         let entity = EntityId::from_parts(index, generation);
-        let buffers = &mut self.transform3d_history.buffers;
-        self.transform3d_system
-            .snap_subtree(entity, |node, packed| {
-                let mut stored = true;
-                for buffer in buffers.iter_mut() {
-                    stored &= write_history_slot(buffer, node.index(), packed);
-                }
-                stored
-            })
+        if self.transform3d_system.get_transform(entity).is_none() {
+            return false;
+        }
+        if self.transform3d_history.current.is_some() {
+            let buffers = &mut self.transform3d_history.buffers;
+            self.transform3d_system
+                .snap_subtree(entity, |node, packed| {
+                    let mut stored = true;
+                    for buffer in buffers.iter_mut() {
+                        stored &= write_history_slot(buffer, node.index(), packed);
+                    }
+                    stored
+                });
+        }
+        true
     }
 
     /// Byte address of 3D history buffer `0` or `1`.
