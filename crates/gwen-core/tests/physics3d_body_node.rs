@@ -223,10 +223,8 @@ fn a_body_child_keeps_its_parent_and_only_its_local_pose_moves() -> Result<(), P
     let state = engine.physics3d_get_body_state(child.index())?;
     assert_eq!(state.len(), 13);
     let parity = commit(&mut engine)?;
-    assert_eq!(
-        (f32_of(&engine, parity, child.index(), 4) - state[1]).abs() < 1e-4,
-        true
-    );
+    let off = (f32_of(&engine, parity, child.index(), 4) - state[1]).abs();
+    assert_eq!(off.partial_cmp(&1e-4), Some(Ordering::Less));
     Ok(())
 }
 
@@ -468,7 +466,7 @@ fn writes_kinematic_not_fixed() -> Result<(), Physics3DError> {
 
     let parity = commit(&mut a)?;
     let at_aim = [9.0, 8.0, 7.0, aim.x, aim.y, aim.z, aim.w];
-    assert_eq!(near(node_pose(&a, parity, k), at_aim), true);
+    assert_eq!(u32::from(near(node_pose(&a, parity, k), at_aim)), 1);
     let built = [4.0, 5.0, 6.0, 0.0, 0.0, 0.0, 1.0];
     assert_eq!(node_pose(&a, parity, f), built);
     let parity = commit(&mut b)?;
@@ -598,7 +596,8 @@ fn a_zero_scale_parent_is_ignored() -> Result<(), Physics3DError> {
             [11.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0],
             "scale {scale:?}"
         );
-        assert_eq!(finite || !scale.z.is_finite(), true, "scale {scale:?}");
+        let sound = finite || !scale.z.is_finite();
+        assert_eq!(u32::from(sound), 1, "scale {scale:?}");
     }
     Ok(())
 }
@@ -626,7 +625,7 @@ fn a_still_turned_body_writes_nothing() -> Result<(), Physics3DError> {
     let mut engine = engine_with_world()?;
     for kind in [DYNAMIC, KINEMATIC] {
         let index = body_at(&mut engine, kind, Vec3::ZERO)?;
-        assert_eq!(unstable_turn(&mut engine, index)?, true);
+        assert_eq!(u32::from(unstable_turn(&mut engine, index)?), 1);
         // A sleeping body is not moved by a step: its pose stays bit for bit.
         engine.physics3d_set_body_sleeping(index, true)?;
         engine.physics3d_step(0.1)?;

@@ -1,6 +1,7 @@
 //! The 3D physics state of one engine.
 
 mod build;
+mod pose;
 
 use crate::ecs::entity::{EntityId, EntityManager};
 use crate::ecs::error::CoreError;
@@ -16,6 +17,8 @@ pub struct Physics3DLink {
     nav: Option<NavState3D>,
     /// The build buffer, at the length last reserved.
     body_words: Vec<u32>,
+    /// Scratch of the bodies under a parent, sorted after each step.
+    children: Vec<pose::Child>,
 }
 
 impl Physics3DLink {
@@ -25,6 +28,7 @@ impl Physics3DLink {
             world: None,
             nav: None,
             body_words: Vec::new(),
+            children: Vec::new(),
         }
     }
 
@@ -103,7 +107,7 @@ impl Physics3DLink {
     }
 
     /// Steps by `delta` seconds: a body built without a pose first takes the world pose of its
-    /// node; then each dynamic body writes its pose into an existing 3D node.
+    /// node; then each dynamic and kinematic body puts its existing 3D node at its pose.
     pub fn step(
         &mut self,
         delta: f32,
@@ -114,23 +118,13 @@ impl Physics3DLink {
             let world = self.world_mut()?;
             world.place_pending(delta, |slot| {
                 let entity = EntityId::from_parts(slot, generation(entities, slot));
-                nodes.folded_pose(entity)
+                let folded = nodes.folded_pose(entity);
+                folded.map(|pose| (pose.position, pose.rotation))
             })?;
             world.step(delta)?;
             world.take_filled_dynamic_poses()
         };
-        for (index, pose) in &poses {
-            let entity = EntityId::from_parts(*index, generation(entities, *index));
-            let Some(node) = nodes.get_transform_mut(entity) else {
-                continue;
-            };
-            let rooted = node.parent().is_none();
-            node.set_position(Vec3::new(pose[0], pose[1], pose[2]));
-            node.set_rotation(Quat::new(pose[3], pose[4], pose[5], pose[6]));
-            if rooted {
-                nodes.refresh_root(entity);
-            }
-        }
+        pose::write_back(&poses, &mut self.children, nodes, entities);
         if let Some(world) = self.world.as_mut() {
             world.restore_dynamic_pose_scratch(poses);
         }

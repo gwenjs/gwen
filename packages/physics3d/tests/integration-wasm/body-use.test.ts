@@ -297,8 +297,9 @@ describe("the 3D body composables", () => {
       ]);
       moveNode?.(3);
       body?.enable();
-      expect([at(), turn(), body?.bodyId !== first]).toEqual([start?.x ?? 3, 1, true]);
-      const ball = world.ball(start?.x ?? 3);
+      // At the node, not at the start pose: a dynamic body built again.
+      expect([at(), turn(), body?.bodyId !== first]).toEqual([3, 0, true]);
+      const ball = world.ball(3);
       await world.advance(90);
       expect(world.rests([ball])).toEqual([true]);
       world.engine.destroyEntity(ball);
