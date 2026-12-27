@@ -1,7 +1,5 @@
-//! The sides of the chunk boxes that another chunk covers (#1987).
-//!
-//! Rapier reads each box alone, so a body sliding over two chunks would stop at the side of the
-//! next one, just under the surface.
+//! The sides of the chunk boxes that another chunk covers (#1987). Rapier reads each box alone,
+//! so a body sliding over two chunks would stop at the side of the next one, under the surface.
 
 use super::*;
 
@@ -17,7 +15,6 @@ const ALONG: f32 = 1.0e-3;
 pub(super) struct ChunkBoxes {
     /// Cell size bits, column, row.
     cells: FxHashMap<(u32, i32, i32), Vec<ColliderHandle>>,
-    /// The sizes of cell in use.
     sizes: Vec<f32>,
     /// The size of cell and the box each one was put with.
     places: FxHashMap<ColliderHandle, (f32, Aabb)>,
@@ -119,7 +116,7 @@ impl ChunkBoxes {
         // What does not touch yet is the neighbour's: a turning body meets a corner too soon.
         rigid.solver_contacts.retain(|c| c.dist <= 0.0);
         // A corner, a contact also on the bare side, is turned to it. Else a body that overlaps
-        // the box goes out by its nearest bare side, or a buried one would lose every contact.
+        // the box goes out by the nearest way, or a buried one would lose every contact.
         let axis = usize::from(bare.x.abs() <= ALONG);
         let level = side.level(axis, bare[axis]);
         let mut points = rigid.solver_contacts.iter();
@@ -127,14 +124,9 @@ impl ChunkBoxes {
             && points
                 .all(|c| (if first { c.anchor1 } else { c.anchor2 }[axis] - level).abs() <= flush);
         let (up, buried) = if corner {
-            let mut up = Vector::ZERO;
-            up[axis] = bare[axis].signum();
-            (up, None)
+            (Vector::AXES[axis] * bare[axis].signum(), None)
         } else {
-            let Some((depth, up, ends)) = side.way_out() else {
-                rigid.solver_contacts.clear();
-                return true;
-            };
+            let (depth, up, ends) = side.way_out();
             (up, Some((depth, ends)))
         };
         let axis = usize::from(up.x == 0.0);
@@ -201,50 +193,60 @@ impl Side<'_> {
             from = from.min(point[along]);
             to = to.max(point[along]);
         }
-        self.covered(axis, out, from, to)
+        self.covered(axis, level, out, from, to).is_some()
     }
 
-    /// The bare side the body is least past: the depth, the side, the body's ends and middle.
-    fn way_out(&self) -> Option<(f32, Vector, [f32; 3])> {
+    /// The side of the nearest way out: the depth in this box, the side, the body's ends and
+    /// middle. A covered side leads on through its neighbours, to their far faces.
+    fn way_out(&self) -> (f32, Vector, [f32; 3]) {
         let body = self.body.compute_aabb();
-        let sides = [Vector::X, -Vector::X, Vector::Y, -Vector::Y].into_iter();
-        let bare = sides.filter_map(|up| {
-            let axis = usize::from(up.x == 0.0);
-            let along = 1 - axis;
+        let mut ways = [Vector::X, -Vector::X, Vector::Y, -Vector::Y].map(|up| {
+            let (axis, along) = if up.x == 0.0 { (1, 0) } else { (0, 1) };
             let from = body.mins[along].max(self.place.mins[along]);
             let to = body.maxs[along].min(self.place.maxs[along]);
             let inner = if up[axis] > 0.0 { body.mins } else { body.maxs };
-            let depth = (self.level(axis, up[axis]) - inner[axis]) * up[axis];
+            let level = self.level(axis, up[axis]);
+            let depth = (level - inner[axis]) * up[axis];
             let middle = body.center()[along].max(from).min(to);
-            (!self.covered(axis, up[axis], from, to)).then_some((depth, up, [from, to, middle]))
+            (depth, level, axis, up, depth, [from, to, middle])
         });
-        bare.min_by(|a, b| a.0.total_cmp(&b.0))
+        // The shortest way goes one face further, until it ends in the open.
+        loop {
+            ways.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let (past, level, axis, up, depth, ends) = ways[0];
+            let Some(far) = self.covered(axis, level, up[axis], ends[0], ends[1]) else {
+                return (depth, up, ends);
+            };
+            (ways[0].0, ways[0].1) = (past + (far - level) * up[axis], far);
+        }
     }
 
-    /// Whether neighbours cover the side of `axis` that faces `out`, from `from` to `to`.
-    fn covered(&self, axis: usize, out: f32, from: f32, to: f32) -> bool {
-        let level = self.level(axis, out);
+    /// The nearest far face of the neighbours, if they cover `from..to` of `level` towards `out`.
+    fn covered(&self, axis: usize, level: f32, out: f32, from: f32, to: f32) -> Option<f32> {
         let along = 1 - axis;
-        // Just past the side, one neighbour after the other.
+        // Just past the face, one neighbour after the other.
         let mut probe = Vector::ZERO;
         probe[axis] = level + out.signum() * self.flush;
         probe[along] = from;
+        let mut nearest = f32::MAX;
         loop {
             let holding = self.boxes.at(probe).filter_map(|h| self.holding(h));
             let reached = holding
                 .filter(|next| {
-                    next.mins[axis] <= probe[axis]
-                        && probe[axis] <= next.maxs[axis]
+                    // Strictly in it: its far face is then past `level`, so a walk ends.
+                    next.mins[axis] < probe[axis]
+                        && probe[axis] < next.maxs[axis]
                         && next.mins[along] - self.flush <= probe[along]
                         && probe[along] <= next.maxs[along] + self.flush
                 })
-                .fold(f32::MIN, |reached, next| reached.max(next.maxs[along]))
+                .fold(f32::MIN, |reached, next| {
+                    let far = if out > 0.0 { next.maxs } else { next.mins };
+                    nearest = nearest.min((far[axis] - level) * out.signum());
+                    reached.max(next.maxs[along])
+                })
                 + self.flush;
-            if reached >= to {
-                return true;
-            }
-            if reached <= probe[along] {
-                return false;
+            if reached >= to || reached <= probe[along] {
+                return (reached >= to).then(|| level + nearest * out.signum());
             }
             probe[along] = reached;
         }
