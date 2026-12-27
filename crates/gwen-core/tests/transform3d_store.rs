@@ -533,7 +533,7 @@ fn deleting_the_parent_keeps_the_child_world_position_and_rotation() -> Result<(
 }
 
 #[test]
-fn deleting_an_entity_zeroes_its_3d_slot_on_the_next_commit() -> Result<(), CoreError> {
+fn deleting_an_entity_zeroes_its_3d_slot_at_once() -> Result<(), CoreError> {
     let mut engine = Engine::new(4)?;
     let id = engine.create_entity()?;
     add_node(&mut engine, id.index(), 3.0, 4.0, 5.0);
@@ -543,9 +543,7 @@ fn deleting_an_entity_zeroes_its_3d_slot_on_the_next_commit() -> Result<(), Core
 
     let deleted = engine.delete_entity(id.index(), id.generation())?;
     assert_eq!(u32::from(deleted), 1);
-    let cleared = engine.transform3d_history_commit()?;
-    assert_eq!(slot(&engine, cleared, id.index()), [0u8; SLOT_BYTES]);
-    assert_eq!(f32_at(&slot(&engine, written, id.index()), 0), 3.0);
+    assert_eq!(slot(&engine, written, id.index()), [0u8; SLOT_BYTES]);
     Ok(())
 }
 

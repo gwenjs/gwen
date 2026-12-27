@@ -51,6 +51,39 @@ fn flags_at(bytes: &[u8]) -> u32 {
     u32::from_le_bytes(buf)
 }
 
+const SLOT3D_BYTES: usize = 48;
+
+/// Slot `index` of both 2D history buffers.
+fn both(engine: &Engine, index: u32) -> [[u8; SLOT_BYTES]; 2] {
+    [0, 1].map(|buffer| slot(engine, buffer, index))
+}
+
+/// Slot `index` of both 3D history buffers.
+fn both_3d(engine: &Engine, index: u32) -> [[u8; SLOT3D_BYTES]; 2] {
+    [0, 1].map(|buffer| {
+        let base = engine.transform3d_history_ptr(buffer);
+        assert_ne!(base, 0, "3D buffer {buffer} is allocated");
+        let bytes = read_bytes(base + index as usize * SLOT3D_BYTES, SLOT3D_BYTES);
+        let mut slot = [0u8; SLOT3D_BYTES];
+        slot.copy_from_slice(&bytes);
+        slot
+    })
+}
+
+fn add_3d(engine: &mut Engine, index: u32, x: f32) -> Result<(), CoreError> {
+    engine.transform3d_add(index, x, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)
+}
+
+/// Updates, then commits both histories twice: every buffer holds every node.
+fn fill_histories(engine: &mut Engine) -> Result<(), CoreError> {
+    engine.update_transforms();
+    for _ in 0..2 {
+        engine.transform_history_commit()?;
+        engine.transform3d_history_commit()?;
+    }
+    Ok(())
+}
+
 #[test]
 fn commit_packs_world_values_and_alternates_buffers() -> Result<(), CoreError> {
     let mut engine = Engine::new(4)?;
@@ -241,20 +274,148 @@ fn commit_before_any_transform_zeroes_every_slot() -> Result<(), CoreError> {
 }
 
 #[test]
-fn destroy_zeroes_the_slot_on_the_next_commit() -> Result<(), CoreError> {
+fn destroy_zeroes_the_slot_at_once() -> Result<(), CoreError> {
     let mut engine = Engine::new(4)?;
     let id = engine.create_entity()?;
     engine.add_entity_transform(id.index(), 3.0, 4.0, 0.0, 1.0, 1.0)?;
     engine.update_transforms();
     let written = engine.transform_history_commit()?;
     assert_eq!(f32_at(&slot(&engine, written, id.index()), 0), 3.0);
-    assert_eq!(
-        u8::from(engine.delete_entity(id.index(), id.generation()) == Ok(true)),
-        1
-    );
-    let cleared = engine.transform_history_commit()?;
-    assert_eq!(slot(&engine, cleared, id.index()), [0u8; SLOT_BYTES]);
-    assert_eq!(f32_at(&slot(&engine, written, id.index()), 0), 3.0);
+    assert_eq!(engine.delete_entity(id.index(), id.generation()), Ok(true));
+    assert_eq!(slot(&engine, written, id.index()), [0u8; SLOT_BYTES]);
+    Ok(())
+}
+
+#[test]
+fn a_deleted_slot_is_zero_in_2d() -> Result<(), CoreError> {
+    // Before the first commit there is no buffer: the delete allocates none.
+    let mut early = Engine::new(4)?;
+    let id = early.create_entity()?;
+    early.add_entity_transform(id.index(), 3.0, 4.0, 0.0, 1.0, 1.0)?;
+    assert_eq!(early.delete_entity(id.index(), id.generation()), Ok(true));
+    assert_eq!([0, 1].map(|b| early.transform_history_ptr(b)), [0, 0]);
+
+    for with_node in [true, false] {
+        let mut engine = Engine::new(4)?;
+        let ids = [
+            engine.create_entity()?,
+            engine.create_entity()?,
+            engine.create_entity()?,
+        ];
+        for (x, id) in [1.0, 2.0, 3.0].into_iter().zip(&ids) {
+            engine.add_entity_transform(id.index(), x, 0.0, 0.0, 1.0, 1.0)?;
+        }
+        fill_histories(&mut engine)?;
+        let [before, gone, after] = ids;
+        let kept = [&before, &after].map(|id| both(&engine, id.index()));
+
+        assert_eq!(
+            engine.delete_entity(gone.index(), gone.generation()),
+            Ok(true)
+        );
+        let next = engine.create_entity()?;
+        assert_eq!(next.index(), gone.index());
+        if with_node {
+            engine.add_entity_transform(next.index(), 9.0, 0.0, 0.0, 1.0, 1.0)?;
+        }
+
+        assert_eq!(both(&engine, next.index()), [[0u8; SLOT_BYTES]; 2]);
+        assert_eq!([&before, &after].map(|id| both(&engine, id.index())), kept);
+        if with_node {
+            engine.update_transforms();
+            let written = engine.transform_history_commit()?;
+            assert_eq!(
+                flags_at(&slot(&engine, written, next.index())),
+                FLAG_HAS_TRANSFORM | FLAG_TELEPORT
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_deleted_slot_is_zero_in_3d() -> Result<(), CoreError> {
+    let mut early = Engine::new(4)?;
+    let id = early.create_entity()?;
+    add_3d(&mut early, id.index(), 3.0)?;
+    assert_eq!(early.delete_entity(id.index(), id.generation()), Ok(true));
+    assert_eq!([0, 1].map(|b| early.transform3d_history_ptr(b)), [0, 0]);
+
+    for with_node in [true, false] {
+        let mut engine = Engine::new(4)?;
+        let ids = [
+            engine.create_entity()?,
+            engine.create_entity()?,
+            engine.create_entity()?,
+        ];
+        for (x, id) in [1.0, 2.0, 3.0].into_iter().zip(&ids) {
+            add_3d(&mut engine, id.index(), x)?;
+        }
+        fill_histories(&mut engine)?;
+        let [before, gone, after] = ids;
+        let kept = [&before, &after].map(|id| both_3d(&engine, id.index()));
+
+        assert_eq!(
+            engine.delete_entity(gone.index(), gone.generation()),
+            Ok(true)
+        );
+        let next = engine.create_entity()?;
+        assert_eq!(next.index(), gone.index());
+        if with_node {
+            add_3d(&mut engine, next.index(), 9.0)?;
+        }
+
+        assert_eq!(both_3d(&engine, next.index()), [[0u8; SLOT3D_BYTES]; 2]);
+        assert_eq!(
+            [&before, &after].map(|id| both_3d(&engine, id.index())),
+            kept
+        );
+        if with_node {
+            engine.update_transforms();
+            let written = engine.transform3d_history_commit()?;
+            let slot = both_3d(&engine, next.index())[written as usize];
+            let mut flags = [0u8; 4];
+            flags.copy_from_slice(&slot[40..44]);
+            assert_eq!(f32_at(&slot, 0), 9.0);
+            assert_eq!(
+                u32::from_le_bytes(flags),
+                FLAG_HAS_TRANSFORM | FLAG_TELEPORT
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn bulk_destroy_and_double_reuse_leave_no_pose() -> Result<(), CoreError> {
+    let mut engine = Engine::new(4)?;
+    let kept = engine.create_entity()?;
+    let gone = engine.create_entity()?;
+    for (x, id) in [(1.0, &kept), (2.0, &gone)] {
+        engine.add_entity_transform(id.index(), x, 0.0, 0.0, 1.0, 1.0)?;
+        add_3d(&mut engine, id.index(), x)?;
+    }
+    fill_histories(&mut engine)?;
+    let kept_2d = both(&engine, kept.index());
+    let kept_3d = both_3d(&engine, kept.index());
+
+    engine.bulk_destroy(&[gone.index()])?;
+    assert_eq!(both(&engine, gone.index()), [[0u8; SLOT_BYTES]; 2]);
+    assert_eq!(both_3d(&engine, gone.index()), [[0u8; SLOT3D_BYTES]; 2]);
+
+    // The slot lives twice more before any commit.
+    let second = engine.create_entity()?;
+    engine.add_entity_transform(second.index(), 7.0, 0.0, 0.0, 1.0, 1.0)?;
+    add_3d(&mut engine, second.index(), 7.0)?;
+    engine.update_transforms();
+    engine.bulk_destroy(&[second.index()])?;
+    let third = engine.create_entity()?;
+    assert_eq!([second.index(), third.index()], [gone.index(); 2]);
+
+    assert_eq!(both(&engine, third.index()), [[0u8; SLOT_BYTES]; 2]);
+    assert_eq!(both_3d(&engine, third.index()), [[0u8; SLOT3D_BYTES]; 2]);
+    assert_eq!(both(&engine, kept.index()), kept_2d);
+    assert_eq!(both_3d(&engine, kept.index()), kept_3d);
     Ok(())
 }
 

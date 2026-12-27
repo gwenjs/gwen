@@ -609,3 +609,280 @@ fn snap_3d_refuses_before_the_first_commit_without_a_node_and_for_a_dead_entity(
     assert_eq!(before, after, "a refusal writes nothing");
     Ok(())
 }
+
+// ── Publication of the new nodes by `update_transforms` ─────────────────────
+
+const SNAPPED: u32 = FLAG_HAS_TRANSFORM | FLAG_TELEPORT;
+
+/// The `N` bytes of slot `index` in the history buffer at `base`.
+fn raw<const N: usize>(base: usize, index: u32) -> [u8; N] {
+    assert_ne!(base, 0, "history buffer is allocated");
+    let mut out = [0u8; N];
+    // SAFETY: `base` starts a live history buffer of `max_entities * N` bytes and every caller
+    // passes its slot stride as `N` and an index below `max_entities`.
+    unsafe {
+        std::ptr::copy_nonoverlapping(
+            (base + index as usize * N) as *const u8,
+            out.as_mut_ptr(),
+            N,
+        );
+    }
+    out
+}
+
+fn raw_2d(core: &EngineCore, index: u32) -> [[u8; SLOT_2D]; 2] {
+    [0, 1].map(|b| raw(core.transform_history_ptr(b), index))
+}
+
+fn raw_3d(core: &EngineCore, index: u32) -> [[u8; SLOT_3D]; 2] {
+    [0, 1].map(|b| raw(core.transform3d_history_ptr(b), index))
+}
+
+/// Flags of slot `index` in the 2D buffer `written`.
+fn flags_2d(core: &EngineCore, written: u32, index: u32) -> u32 {
+    let base = core.transform_history_ptr(written);
+    slot(base, index, SLOT_2D, FLAGS_2D).1
+}
+
+/// Flags of slot `index` in the 3D buffer `written`.
+fn flags_3d(core: &EngineCore, written: u32, index: u32) -> u32 {
+    let base = core.transform3d_history_ptr(written);
+    slot(base, index, SLOT_3D, FLAGS_3D).1
+}
+
+/// A new entity with a 2D root at `(x, 0)`.
+fn node_2d(core: &mut EngineCore, x: f32) -> Result<u32, CoreError> {
+    let index = core.create_entity()?.index();
+    core.add_entity_transform(index, x, 0.0, 0.0, 1.0, 1.0)?;
+    Ok(index)
+}
+
+/// A new entity with a 3D root at `(x, 0, 0)`.
+fn node_3d(core: &mut EngineCore, x: f32) -> Result<u32, CoreError> {
+    let index = core.create_entity()?.index();
+    core.transform3d_add(index, x, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    Ok(index)
+}
+
+#[test]
+fn update_publishes_a_new_2d_node() -> Done {
+    let mut core = EngineCore::new(4)?;
+    let old = node_2d(&mut core, 1.0)?;
+    core.update_transforms();
+    core.transform_history_commit()?;
+    let new = core.create_entity()?.index();
+    core.add_entity_transform(new, 7.0, 8.0, 0.5, 2.0, 3.0)?;
+    core.set_entity_local_position(old, 50.0, 0.0);
+    let kept = raw_2d(&core, old);
+
+    core.update_transforms();
+
+    let pose = [7.0, 8.0, 0.5, 2.0, 3.0];
+    let published = [0, 1].map(|b| pose_2d(core.transform_history_ptr(b), new));
+    assert_eq!(published, [pose, pose]);
+    assert_eq!([0, 1].map(|b| flags_2d(&core, b, new)), [SNAPPED, SNAPPED]);
+    assert_eq!(raw_2d(&core, old), kept);
+    Ok(())
+}
+
+#[test]
+fn update_publishes_a_new_3d_node() -> Done {
+    let mut core = EngineCore::new(4)?;
+    let old = node_3d(&mut core, 1.0)?;
+    core.update_transforms();
+    core.transform3d_history_commit()?;
+    let new = core.create_entity()?.index();
+    core.transform3d_add(new, 7.0, 8.0, 9.0, 0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 4.0)?;
+    core.transform3d_set_position(old, 50.0, 0.0, 0.0);
+    let kept = raw_3d(&core, old);
+
+    core.update_transforms();
+
+    let pose = [7.0, 8.0, 9.0, 0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 4.0];
+    assert_eq!(poses_3d(&core, new), [(pose, SNAPPED), (pose, SNAPPED)]);
+    assert_eq!(raw_3d(&core, old), kept);
+    Ok(())
+}
+
+#[test]
+fn update_publishes_only_new_nodes() -> Done {
+    // 2D: a new pair, a new child of a moved old parent, an old child under a new parent.
+    let mut core = EngineCore::new(8)?;
+    let old_parent = node_2d(&mut core, 10.0)?;
+    let old_child = node_2d(&mut core, 1.0)?;
+    core.update_transforms();
+    core.transform_history_commit()?;
+    let new_parent = node_2d(&mut core, 100.0)?;
+    let new_child = node_2d(&mut core, 5.0)?;
+    let under_old = node_2d(&mut core, 2.0)?;
+    core.set_entity_parent(new_child, new_parent, false)?;
+    core.set_entity_parent(under_old, old_parent, false)?;
+    core.set_entity_parent(old_child, new_parent, false)?;
+    core.set_entity_local_position(old_parent, 20.0, 0.0);
+    let kept = [old_parent, old_child].map(|index| raw_2d(&core, index));
+    core.update_transforms();
+    for (index, x) in [(new_parent, 100.0), (new_child, 105.0), (under_old, 22.0)] {
+        assert_eq!(both_2d(&core, index), [(x, SNAPPED), (x, SNAPPED)]);
+    }
+    assert_eq!(
+        [old_parent, old_child].map(|index| raw_2d(&core, index)),
+        kept
+    );
+
+    // 3D, the same shape.
+    let mut core = EngineCore::new(8)?;
+    let old_parent = node_3d(&mut core, 10.0)?;
+    let old_child = node_3d(&mut core, 1.0)?;
+    core.update_transforms();
+    core.transform3d_history_commit()?;
+    let new_parent = node_3d(&mut core, 100.0)?;
+    let new_child = node_3d(&mut core, 5.0)?;
+    let under_old = node_3d(&mut core, 2.0)?;
+    core.transform3d_set_parent(new_child, new_parent)?;
+    core.transform3d_set_parent(under_old, old_parent)?;
+    core.transform3d_set_parent(old_child, new_parent)?;
+    core.transform3d_set_position(old_parent, 20.0, 0.0, 0.0);
+    let kept = [old_parent, old_child].map(|index| raw_3d(&core, index));
+    core.update_transforms();
+    for (index, x) in [(new_parent, 100.0), (new_child, 105.0), (under_old, 22.0)] {
+        assert_eq!(both_3d(&core, index), [(x, SNAPPED), (x, SNAPPED)]);
+    }
+    assert_eq!(
+        [old_parent, old_child].map(|index| raw_3d(&core, index)),
+        kept
+    );
+    Ok(())
+}
+
+#[test]
+fn update_publishes_the_last_pose() -> Done {
+    // 2D: snapped under its parent by a spawn, then moved. A deleted node stays zero.
+    let mut core = EngineCore::new(8)?;
+    let parent = node_2d(&mut core, 10.0)?;
+    core.update_transforms();
+    core.transform_history_commit()?;
+    let child = node_2d(&mut core, 1.0)?;
+    core.set_entity_parent(child, parent, false)?;
+    assert_eq!(flag(core.transform_history_snap(child)), 1);
+    core.set_entity_local_position(child, 4.0, 0.0);
+    let gone = core.create_entity()?;
+    core.add_entity_transform(gone.index(), 3.0, 0.0, 0.0, 1.0, 1.0)?;
+    assert_eq!(
+        core.delete_entity(gone.index(), gone.generation()),
+        Ok(true)
+    );
+    core.update_transforms();
+    assert_eq!(both_2d(&core, child), [(14.0, SNAPPED), (14.0, SNAPPED)]);
+    assert_eq!(raw_2d(&core, gone.index()), [[0u8; SLOT_2D]; 2]);
+
+    // 3D.
+    core.transform3d_history_commit()?;
+    let parent = node_3d(&mut core, 10.0)?;
+    let child = node_3d(&mut core, 1.0)?;
+    core.transform3d_set_parent(child, parent)?;
+    assert_eq!(flag(core.transform3d_history_snap(child)), 1);
+    core.transform3d_set_position(child, 4.0, 0.0, 0.0);
+    let gone = core.create_entity()?;
+    core.transform3d_add(
+        gone.index(),
+        3.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+    )?;
+    assert_eq!(
+        core.delete_entity(gone.index(), gone.generation()),
+        Ok(true)
+    );
+    core.update_transforms();
+    assert_eq!(both_3d(&core, child), [(14.0, SNAPPED), (14.0, SNAPPED)]);
+    assert_eq!(raw_3d(&core, gone.index()), [[0u8; SLOT_3D]; 2]);
+
+    // Two engines: the update of one publishes nothing in the other.
+    let mut a = EngineCore::new(4)?;
+    let mut b = EngineCore::new(4)?;
+    for engine in [&mut a, &mut b] {
+        engine.transform_history_commit()?;
+        engine.transform3d_history_commit()?;
+    }
+    let in_a = node_2d(&mut a, 1.0)?;
+    let in_b = node_2d(&mut b, 8.0)?;
+    assert_eq!(in_a, in_b);
+    a.transform3d_add(in_a, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    b.transform3d_add(in_b, 8.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    a.update_transforms();
+    assert_eq!(raw_2d(&b, in_b), [[0u8; SLOT_2D]; 2]);
+    assert_eq!(raw_3d(&b, in_b), [[0u8; SLOT_3D]; 2]);
+    b.update_transforms();
+    assert_eq!(both_2d(&a, in_a), [(1.0, SNAPPED), (1.0, SNAPPED)]);
+    assert_eq!(both_2d(&b, in_b), [(8.0, SNAPPED), (8.0, SNAPPED)]);
+    assert_eq!(both_3d(&a, in_a), [(1.0, SNAPPED), (1.0, SNAPPED)]);
+    assert_eq!(both_3d(&b, in_b), [(8.0, SNAPPED), (8.0, SNAPPED)]);
+    Ok(())
+}
+
+#[test]
+fn a_published_node_is_new_only_once() -> Done {
+    // 2D.
+    let mut core = EngineCore::new(8)?;
+    core.transform_history_commit()?;
+    let index = node_2d(&mut core, 1.0)?;
+    core.update_transforms();
+    assert_eq!(both_2d(&core, index), [(1.0, SNAPPED), (1.0, SNAPPED)]);
+    // Moved, then updated again: the published bytes stay.
+    let kept = raw_2d(&core, index);
+    core.set_entity_local_position(index, 9.0, 0.0);
+    core.update_transforms();
+    assert_eq!(raw_2d(&core, index), kept);
+    // The next commit keeps the teleport bit, the one after drops it.
+    let written = core.transform_history_commit()?;
+    assert_eq!(flags_2d(&core, written, index), SNAPPED);
+    let next = core.transform_history_commit()?;
+    assert_eq!(flags_2d(&core, next, index), FLAG_HAS_TRANSFORM);
+    // A commit empties the list.
+    let early = node_2d(&mut core, 2.0)?;
+    core.update_transforms();
+    let committed = node_2d(&mut core, 3.0)?;
+    core.transform_history_commit()?;
+    let kept = [early, committed].map(|index| raw_2d(&core, index));
+    core.set_entity_local_position(committed, 30.0, 0.0);
+    core.update_transforms();
+    assert_eq!([early, committed].map(|index| raw_2d(&core, index)), kept);
+    // `add` on an old node republishes nothing.
+    let kept = raw_2d(&core, index);
+    core.add_entity_transform(index, 40.0, 0.0, 0.0, 1.0, 1.0)?;
+    core.update_transforms();
+    assert_eq!(raw_2d(&core, index), kept);
+
+    // 3D.
+    core.transform3d_history_commit()?;
+    let index = node_3d(&mut core, 1.0)?;
+    core.update_transforms();
+    assert_eq!(both_3d(&core, index), [(1.0, SNAPPED), (1.0, SNAPPED)]);
+    let kept = raw_3d(&core, index);
+    core.transform3d_set_position(index, 9.0, 0.0, 0.0);
+    core.update_transforms();
+    assert_eq!(raw_3d(&core, index), kept);
+    let written = core.transform3d_history_commit()?;
+    assert_eq!(flags_3d(&core, written, index), SNAPPED);
+    let next = core.transform3d_history_commit()?;
+    assert_eq!(flags_3d(&core, next, index), FLAG_HAS_TRANSFORM);
+    let committed = node_3d(&mut core, 3.0)?;
+    core.transform3d_history_commit()?;
+    let kept = raw_3d(&core, committed);
+    core.transform3d_set_position(committed, 30.0, 0.0, 0.0);
+    core.update_transforms();
+    assert_eq!(raw_3d(&core, committed), kept);
+    let kept = raw_3d(&core, index);
+    core.transform3d_set_position(index, 40.0, 0.0, 0.0);
+    core.transform3d_add(index, 41.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    core.update_transforms();
+    assert_eq!(raw_3d(&core, index), kept);
+    Ok(())
+}
