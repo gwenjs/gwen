@@ -79,7 +79,8 @@ export interface UseCharacterControllerHandle {
   /**
    * Adds a callback for each solid body the hero meets: dynamic, kinematic or static. A tilemap
    * chunk says nothing. It is called at the end of `move()`, once per entity, and again after the
-   * two part. It stays for the life of the actor, pool reuses included.
+   * two part. It stays for the life of the actor, pool reuses included. A `move()` made in a
+   * callback forgets nobody.
    *
    * In one `move()`: what touches the hero at its start, by entity slot, then what the move hits.
    * At most 16 entities are met at each `move()`, the ground always.

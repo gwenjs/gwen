@@ -28,9 +28,8 @@ function contactOf(engine: GwenEngine, view: DataView, base: number, other: Enti
     otherCollider,
     normalX: view.getFloat32(base + 12, true),
     normalY: view.getFloat32(base + 16, true),
-    get otherGroup() {
-      return getColliderGroup(engine, other, otherCollider);
-    },
+    // Read now: a callback may destroy the other one, or stop the engine, before this is read.
+    otherGroup: getColliderGroup(engine, other, otherCollider),
   };
 }
 
@@ -38,7 +37,7 @@ function contactOf(engine: GwenEngine, view: DataView, base: number, other: Enti
 export function createMeets(st: P2State) {
   // Copied at each add: a walk keeps the list it started with.
   let listeners: readonly MeetListener[] = [];
-  // Told, and in the list of every move since.
+  // Told, and in the list of every move since, the moves made in a callback aside.
   const told: EntityId[] = [];
   // The entity of each entry of the last list. Made once: a move with nothing new allocates nothing.
   const listed = Array.from({ length: ROOM }, (): EntityId | undefined => undefined);
@@ -46,20 +45,27 @@ export function createMeets(st: P2State) {
   // stops the callbacks after it too.
   let forgets = 0;
   let losses = 0;
+  // A `tell()` runs. A `move()` of a callback forgets nobody, or two walls would tell for ever.
+  let telling = false;
 
   function tell(fresh: readonly Meeting[]): void {
     const walked = listeners;
-    const [forgot, lost] = [forgets, losses];
-    for (const { other, contact } of fresh) {
-      if (forgets !== forgot) return;
-      // A `move()` in a callback may have told it. One a callback destroyed has no body left.
-      if (told.includes(other) || !ownsBody(st, other)) continue;
-      // Before the calls: one that throws does not have it told again.
-      told.push(other);
-      for (const call of walked) {
-        if (losses !== lost) return;
-        call(other, contact);
+    const [forgot, lost, nested] = [forgets, losses, telling];
+    telling = true;
+    try {
+      for (const { other, contact } of fresh) {
+        if (forgets !== forgot) return;
+        // A `move()` in a callback may have told it. One a callback destroyed has no body left.
+        if (told.includes(other) || !ownsBody(st, other)) continue;
+        // Before the calls: one that throws does not have it told again.
+        told.push(other);
+        for (const call of walked) {
+          if (losses !== lost) return;
+          call(other, contact);
+        }
       }
+    } finally {
+      telling = nested;
     }
   }
 
@@ -88,10 +94,12 @@ export function createMeets(st: P2State) {
         if (told.includes(other)) continue;
         (fresh ??= []).push({ other, contact: contactOf(engine, view, base, other) });
       }
-      // Who left the list is forgotten.
-      let kept = 0;
-      for (const other of told) if (listed.includes(other)) told[kept++] = other;
-      told.length = kept;
+      // Who left the list is forgotten. A parting seen in a callback waits for the next `move()`.
+      if (!telling) {
+        let kept = 0;
+        for (const other of told) if (listed.includes(other)) told[kept++] = other;
+        told.length = kept;
+      }
       if (fresh !== undefined) tell(fresh);
     },
   };

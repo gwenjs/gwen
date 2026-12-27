@@ -143,7 +143,7 @@ export const MeetingHeroActor = defineActor(definePrefab([]), () => {
 ```
 
 - Tout corps solide est signalé : dynamique, cinématique et statique. Le sol est signalé aussi ; un chunk de tilemap ne l'est pas. Triez donc d'abord : `if (!enemies.has(other)) return;`. Un groupe que la table ne lie pas au héros ne donne rien.
-- `move()` appelle le callback, à sa fin, une fois par entité, puis de nouveau après que les deux se sont séparés. Un héros immobile appelle `move()` avec une vitesse nulle, sinon rien ne lui est signalé.
+- `move()` appelle le callback, à sa fin, une fois par entité, puis de nouveau après que les deux se sont séparés. Un héros immobile appelle `move()` avec une vitesse nulle, sinon rien ne lui est signalé. Un `move()` fait dans un callback n'oublie personne : un rebond entre deux murs signale chacun une seule fois.
 - Dans un même `move()`, ce qui touche le héros à son départ vient d'abord, par slot d'entité, puis ce que le déplacement heurte. Au plus 16 sont listées à chaque `move()`, le sol toujours.
 - `contact` est un nouvel objet à chaque rencontre : vous pouvez le garder. Il a les champs de [`onContact`](/fr/api/physics-core), et sa normale pointe vers le héros. Les signes s'inversent quand `gravity.y < 0`.
 - Dans le callback, un `despawn`, `disable`, `physics.removeBody` ou `teleport` du héros arrête les autres rencontres de ce `move()`. `release()` sans pool est un `despawn`. Un retour au pool prend effet à la fin de la frame : ce `move()` continue.

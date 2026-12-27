@@ -143,7 +143,7 @@ export const MeetingHeroActor = defineActor(definePrefab([]), () => {
 ```
 
 - The hero is told of every solid body: dynamic, kinematic and static. The ground is told too; a tilemap chunk is not. So sort first: `if (!enemies.has(other)) return;`. A group that the table does not link to the hero gives nothing.
-- `move()` calls it, at its end, once per entity, and again after the two part. A hero that stands still calls `move()` with a velocity of 0, or it is told nothing.
+- `move()` calls it, at its end, once per entity, and again after the two part. A hero that stands still calls `move()` with a velocity of 0, or it is told nothing. A `move()` made in a callback forgets nobody: a bounce between two walls calls each one once.
 - In one `move()`, what touches the hero at its start comes first, by entity slot, then what the move hits. At most 16 are listed at each `move()`, the ground always.
 - `contact` is a new object at each meeting: you can keep it. It has the fields of [`onContact`](/api/physics-core), and its normal points toward the hero. The signs flip when `gravity.y < 0`.
 - In the callback, a `despawn`, `disable`, `physics.removeBody` or `teleport` of the hero stops the other meetings of that `move()`. `release()` with no pool is a `despawn`. A release to a pool ends at the end of the frame: that `move()` goes on.
