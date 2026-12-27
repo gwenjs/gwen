@@ -1,4 +1,5 @@
 use super::collider_setters::active_collision_types;
+use super::tilemap_seam::{CHUNK_BODY, FLUSH};
 use super::*;
 use crate::physics2d::error::InvalidColliderReason;
 
@@ -23,6 +24,8 @@ impl PhysicsWorld {
             .unwrap_or(u32::MAX);
         let groups = rapier2d::geometry::Group::from_bits_truncate(opts.groups.membership);
         let filter = rapier2d::geometry::Group::from_bits_truncate(opts.groups.filter);
+        let body = self.rigid_body_set.get(handle);
+        let chunk = body.is_some_and(|body| body.user_data == CHUNK_BODY);
         let builder = ColliderBuilder::cuboid(hw, hh)
             .translation(Vector::new(opts.offset_x, opts.offset_y))
             .restitution(opts.material.restitution)
@@ -37,7 +40,7 @@ impl PhysicsWorld {
             ))
             .user_data(pack_collider_user_data(entity_index, opts.collider_id))
             .active_events(ActiveEvents::COLLISION_EVENTS)
-            .active_hooks(if opts.is_one_way {
+            .active_hooks(if opts.is_one_way || chunk {
                 ActiveHooks::MODIFY_SOLVER_CONTACTS
             } else {
                 ActiveHooks::empty()
@@ -48,6 +51,11 @@ impl PhysicsWorld {
                 .insert_with_parent(collider, handle, &mut self.rigid_body_set);
         if opts.is_one_way {
             self.one_way_colliders.insert(handle);
+        } else if chunk {
+            if let Some(added) = self.collider_set.get(handle) {
+                let place = added.compute_aabb().loosened(FLUSH * self.length_unit);
+                self.chunk_boxes.insert(handle, place);
+            }
         }
         Ok(())
     }
@@ -84,6 +92,7 @@ impl PhysicsWorld {
     pub fn remove_collider(&mut self, slot: u32, collider_id: u32) -> Result<(), Physics2DError> {
         let handle = self.find_collider(slot, collider_id)?;
         self.one_way_colliders.remove(&handle);
+        self.chunk_boxes.remove(handle);
         let gone = self.collider_set.remove(
             handle,
             &mut self.island_manager,
@@ -208,6 +217,10 @@ impl PhysicsWorld {
         let handle_raw =
             self.add_rigid_body(pseudo_entity, x, y, BodyType::Fixed, BodyOptions::default())?;
         self.tilemap_chunk_to_entity.insert(chunk_id, pseudo_entity);
+        let added = self.handle_by_raw.get(&handle_raw);
+        if let Some(body) = added.and_then(|&handle| self.rigid_body_set.get_mut(handle)) {
+            body.user_data = CHUNK_BODY;
+        }
         Ok(handle_raw)
     }
 

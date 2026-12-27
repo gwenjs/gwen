@@ -1,4 +1,5 @@
 use super::points::{replace_joint_contacts, same_run};
+use super::tilemap_seam::{ChunkBoxes, FLUSH};
 use super::*;
 use crate::physics_common::events::SENSOR_PAIR;
 
@@ -140,10 +141,14 @@ fn passing_segments(
     passing
 }
 
-/// The hooks of a step: the one-way ones, for the segments that are not passed through.
+/// The hooks of a step: the seams of the chunks, then the one-way ones for the segments that are
+/// not passed through.
 struct StepHooks<'a> {
     one_way: OneWayHooks<'a>,
     passing: Vec<Passing>,
+    chunks: &'a ChunkBoxes,
+    /// World units.
+    flush: f32,
 }
 
 impl StepHooks<'_> {
@@ -167,6 +172,10 @@ impl StepHooks<'_> {
 
 impl PhysicsHooks for StepHooks<'_> {
     fn modify_solver_contacts(&self, context: &mut ContactModificationContext) {
+        // Nothing left: the one-way latch must not read a contact that is not there.
+        if self.chunks.uncover(context, self.flush) {
+            return;
+        }
         let segments = context
             .rigid_mut()
             .map(|rigid| [rigid.manifold.subshape1, rigid.manifold.subshape2]);
@@ -322,6 +331,8 @@ impl PhysicsWorld {
                 set: &self.one_way_colliders,
                 up,
             },
+            chunks: &self.chunk_boxes,
+            flush: FLUSH * self.length_unit,
         };
         {
             let collector = EventCollector {
