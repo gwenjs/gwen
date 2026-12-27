@@ -763,10 +763,10 @@ fn trial_moves() -> Fallible {
             let mut scene = Scene::new(side);
             scene.block(kind, [0.0, -0.5, 0.0], [8.0, 0.5, 2.0])?;
             let crate_ = scene.block(DYNAMIC, [0.8, 0.11, 0.0], [0.2, 0.1, 0.5])?;
-            let over = scene.block(FIXED, [1.2, 1.87, 0.0], [0.3, 0.15, 0.5])?;
+            let over = scene.block(FIXED, [1.3, 1.87, 0.0], [0.3, 0.15, 0.5])?;
             let climbs = Hero { step, ..CAPSULE };
             let hero = scene.hero([0.0, REST, 0.0], climbs)?;
-            let meets = scene.go(hero, [0.6, 0.0, 0.0])?;
+            let meets = scene.go(hero, [1.0, 0.0, 0.0])?;
             check(&of(&meets, over), &[], format!("{kind}: over"));
             let found = of(&meets, crate_);
             assert_eq!(found.last(), Some(&1.0), "{kind}: the crate {meets:?}");
