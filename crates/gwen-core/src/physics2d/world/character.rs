@@ -286,12 +286,15 @@ impl<'a> Hero<'a> {
         let lift = up * way.map_or(1.0, |hit| hit.free);
         let over = dir * across.length().max(2.0 * self.gap);
         let hit = self.cast(at + lift, over);
-        if let (Some(hit), Some(meets)) = (&hit, meets.as_deref_mut()) {
+        let over = over * hit.as_ref().map_or(1.0, |hit| hit.free);
+        let land = self.cast(at + lift + over, -lift - self.up * self.gap)?;
+        // What the way over hits is met only when the hero ends up higher: a push on a high
+        // wall climbs a hair and lands back.
+        let raised = (land.end - at).dot(self.up) > self.gap;
+        if let (Some(hit), Some(meets), true) = (&hit, meets.as_deref_mut(), raised) {
             meets.group();
             meets.add(hit.collider, hit.own, hit.normal, true);
         }
-        let over = over * hit.map_or(1.0, |hit| hit.free);
-        let land = self.cast(at + lift + over, -lift - self.up * self.gap)?;
         self.stop(&land, meets);
         // There was room to go over it: a low ceiling leaves the hero where it was.
         let height = (land.point - at).dot(self.up) - self.feet;
