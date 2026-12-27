@@ -393,7 +393,7 @@ fn into(third: &[Slab], face: f32, crated: bool) -> Result<(f32, f32), Physics2D
 }
 
 /// The same at a length unit of 1: chunks of 16 m, a step of 1 m on the seam, a box of 0.4 m.
-fn into_a_step_of_metres() -> Result<f32, Physics2DError> {
+fn into_a_step_of_metres() -> Result<(f32, f32), Physics2DError> {
     let side = Side::Floor;
     let mut world = PhysicsWorld::with_length_unit(0.0, 9.81, 1.0)?;
     for (id, top) in [10.0, 10.0, 9.0].into_iter().enumerate() {
@@ -416,7 +416,7 @@ fn into_a_step_of_metres() -> Result<f32, Physics2DError> {
         }
         world.step(DT)?;
     }
-    Ok(at(&world, side, HERO).0)
+    Ok(at(&world, side, HERO))
 }
 
 #[test]
@@ -452,8 +452,9 @@ fn a_wall_and_a_step_stop_a_body_past_a_covered_seam() -> Res {
         let held = far < *face && end > face - 3.0 * HALF;
         assert_eq!(held, true, "crate, {name}: {end}, {far}");
     }
-    let end = into_a_step_of_metres()?;
-    assert_eq!((end - 31.8).abs() < 0.05, true, "metres: {end}");
+    let (end, height) = into_a_step_of_metres()?;
+    let stopped = (end - 31.8).abs() < 0.05 && (height - 9.8).abs() < 0.05;
+    assert_eq!(stopped, true, "metres: {end}, {height}");
     Ok(())
 }
 
