@@ -653,19 +653,25 @@ describe("hero.onMeet 2D", () => {
     const right = await world.box(24, 0);
     const left = await world.box(-24, 0);
     const player = await world.hero(0);
+    let bouncing = true;
     player.hero.onMeet((_, contact) => {
       // The bound ends the test where the calls would not end.
-      if (player.met.length < 9) player.hero.move({ x: (contact.normalX * 20) / DT, y: 0 }, DT);
+      if (!bouncing || player.met.length >= 9) return;
+      // Away, back and away again: after the calls of the first move, the others forget nobody too.
+      for (const way of [20, -20, 20]) {
+        player.hero.move({ x: (contact.normalX * way) / DT, y: 0 }, DT);
+      }
     });
     await world.advance();
     player.hero.move({ x: 20 / DT, y: 0 }, DT);
     expect(player.told(), "bounce").toEqual([right, left]);
+    bouncing = false;
     // The parting of those calls is seen by the next `move()` outside them.
     await world.advance();
     player.hero.move({ x: 0, y: 0 }, DT);
     await world.advance();
-    player.hero.move({ x: -20 / DT, y: 0 }, DT);
-    expect(player.told(), "after").toEqual([right, left, left]);
+    player.hero.move({ x: 20 / DT, y: 0 }, DT);
+    expect(player.told(), "after").toEqual([right, left, right]);
   });
 
   it("throws", async () => {
