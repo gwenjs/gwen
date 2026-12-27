@@ -253,8 +253,7 @@ fn near(value: f32, expected: f32) -> bool {
     (value - expected).abs() <= 1.0
 }
 
-/// The 60 boxes of 20 units, from `300 + 1.7 i`, or their mirror going left. How many end past
-/// both seams.
+/// How many of 60 boxes of 20 units, from `300 + 1.7 i` or mirrored going left, pass both seams.
 fn pass_count(
     thick: &[f32],
     speed: f32,
@@ -435,18 +434,14 @@ fn into_a_step_of_metres() -> Result<(f32, f32), Physics2DError> {
 
 #[test]
 fn a_wall_and_a_step_stop_a_body_past_a_covered_seam() -> Res {
-    let step = |from: f32, to: f32| Slab {
+    let raised = |from: f32, to: f32, high: f32| Slab {
         from,
         to,
-        top: TOP - THICK,
-        thick: 2.0 * THICK,
+        top: TOP - high,
+        thick: high + THICK,
     };
-    let wall = |from: f32| Slab {
-        from,
-        to: from + THICK,
-        top: TOP - 2.0 * THICK,
-        thick: 3.0 * THICK,
-    };
+    let step = |from, to| raised(from, to, THICK);
+    let wall = |from| raised(from, from + THICK, 2.0 * THICK);
     let seam = 2.0 * CHUNK;
     let past = seam + 176.0;
     let scenes = [
@@ -577,9 +572,8 @@ fn under_rows(
 
 type Case = (Ground, &'static [f32], Shape, f32, f32, bool);
 
-/// A buried body is left to Rapier. It never leaves the map, and it ends on the surface only if
-/// `back`: where Rapier alone, on ordinary bodies, brings it back. The two are not equal to the
-/// bit, since Rapier keeps the old contacts of a pair without a hook.
+/// A buried body is left to Rapier: it stays in the map, and ends on the surface only if `back`,
+/// as on ordinary bodies. Not equal to the bit: a pair without a hook keeps its old contacts.
 #[test]
 fn a_buried_body_is_left_to_rapier() -> Res {
     use Ground::{Columns, Rows};
@@ -778,14 +772,11 @@ fn over(neighbour: Neighbour, width: f32) -> Result<f32, Physics2DError> {
     hover(&mut world, 360)
 }
 
-/// Whether a box stops at the side past a neighbour `width` wide.
-fn stops_past(neighbour: Neighbour, width: f32) -> Result<bool, Physics2DError> {
-    let end = over(neighbour, width)?;
-    Ok(near(end, 2.0 * CHUNK + width - HALF))
-}
-
 #[test]
 fn a_neighbour_that_would_not_hold_does_not_cover() -> Res {
+    // Whether a box stops at the side past a neighbour `width` wide.
+    let stops =
+        |neighbour, width| over(neighbour, width).map(|end| near(end, 2.0 * CHUNK + width - HALF));
     let end = over(Neighbour::Holds, 64.0)?;
     assert_eq!(
         end > 2.0 * CHUNK + 64.0 + HALF,
@@ -797,13 +788,13 @@ fn a_neighbour_that_would_not_hold_does_not_cover() -> Res {
         Neighbour::Sensor,
         Neighbour::Disabled,
     ] {
-        assert_eq!(stops_past(neighbour, 64.0)?, true, "{neighbour:?}");
+        assert_eq!(stops(neighbour, 64.0)?, true, "{neighbour:?}");
     }
     // A one-way neighbour carries the box, which then meets the side only when a step ends just
     // short of it: the three widths are spread over one step of 2.5 units.
     let mut stopped = false;
     for width in [64.0, 64.8, 65.6] {
-        stopped |= stops_past(Neighbour::OneWay, width)?;
+        stopped |= stops(Neighbour::OneWay, width)?;
     }
     assert_eq!(stopped, true, "OneWay");
     Ok(())
