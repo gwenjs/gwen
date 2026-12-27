@@ -191,3 +191,54 @@ describe("default scene exports", { timeout: TIMEOUT }, () => {
     expect(await served()).toContain(namedImport);
   });
 });
+
+/** What a real dev server registers from the scenes module: the names, or the load error. */
+async function registeredByDevServer(): Promise<string[] | string> {
+  mkdirSync(join(root, "node_modules", "@gwenjs"), { recursive: true });
+  for (const name of ["app", "core", "kit", "vite"]) {
+    symlinkSync(join(packages, name), join(root, "node_modules", "@gwenjs", name), "dir");
+  }
+  write("package.json", `{ "name": "game", "type": "module" }`);
+  write(
+    "gwen.config.ts",
+    `import { defineConfig } from "@gwenjs/app";\nexport default defineConfig({});\n`,
+  );
+  const server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "silent",
+    appType: "custom",
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, watch: null },
+    plugins: [...gwen(), withoutPrebundle()],
+  });
+  try {
+    return await server.ssrLoadModule("/@gwenjs/gwen-scenes").then(registeredNames, String);
+  } finally {
+    await server.close();
+  }
+}
+
+/** A class scene: the scanner reads `name`, `registeredNames` reads `sceneName`. */
+const classBody = (name: string): string => `{ name = "${name}"; sceneName = "${name}" }`;
+
+describe("scene export names", { timeout: TIMEOUT }, () => {
+  it("scene files that share an export name all register from the scenes module", async () => {
+    writeScene("a.ts", `export const Scene = ${call("a")};`);
+    writeScene("b.ts", `export class Scene ${classBody("b")}`);
+    writeScene("c.ts", `export const Scene = ${call("c")};`);
+    writeScene("d.ts", `export class Scene ${classBody("d")}`);
+    writeScene("e.ts", `const Level = ${call("e")};\nexport { Level as Scene };`);
+    writeScene("f.ts", `export default class Scene ${classBody("f")}`);
+
+    expect(await registeredByDevServer()).toEqual(["a", "b", "c", "d", "e", "f"]);
+  });
+
+  it("a scene exported under a name of the scenes module registers", async () => {
+    writeScene("a.ts", `export const mainScene = ${call("a")};`);
+    writeScene("b.ts", `export const registerScenes = ${call("b")};`);
+    writeScene("c.ts", `export const scenes = ${call("c")};`);
+
+    expect(await registeredByDevServer()).toEqual(["a", "b", "c"]);
+  });
+});
