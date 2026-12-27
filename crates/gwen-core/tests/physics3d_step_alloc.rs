@@ -83,8 +83,8 @@ fn allocs_during(body: impl FnOnce()) -> (usize, usize) {
 }
 
 const BODIES: u32 = 32;
-/// The first body with no parent below it: above 20 bodies under a parent, the sort by depth
-/// leaves its short-slice path.
+/// The first body under a parent, the ones before it are roots. With more than 20 bodies under a
+/// parent, the sort by depth leaves its short-slice path.
 const ROOTS: u32 = 8;
 
 fn world_with_dynamic_bodies() -> Result<Engine, Physics3DError> {
