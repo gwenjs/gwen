@@ -306,18 +306,23 @@ export function commitFixedStepHistory(state: FixedStepState, deps: EngineLoopDe
  * History commit after `update_transforms`. A fixed step always commits. A variable frame
  * commits once the views exist, and creates them on the first frame after a `track` at
  * `physicsHz: 0`. With no ref ever tracked, a variable frame does nothing.
+ *
+ * A held pass commits no existing history: a commit would move the frozen interpolation. A held
+ * variable frame still creates a wanted one: nothing was drawn from it, so nothing moves.
  */
 export function commitFrameHistory(
   state: FixedStepState,
   deps: EngineLoopDeps,
   variable: boolean,
+  held: boolean,
 ): void {
+  if (held && !variable) return;
   if (!variable || state.history !== null) {
-    commitFixedStepHistory(state, deps);
+    if (!held) commitFixedStepHistory(state, deps);
   } else if (state.historyWanted && deps.config.physicsHz === 0) {
     seedHistory(state, deps, false);
   }
-  if (state.history3dWanted) commitHistory3D(state, deps);
+  if (state.history3dWanted && (!held || state.history3d === null)) commitHistory3D(state, deps);
 }
 
 /** Drop the history views. Later reads throw `CORE:MEMORY_VIEW_INVALID`. */

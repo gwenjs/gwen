@@ -37,6 +37,8 @@ Holds add up. The simulation resumes when the last one is released.
 
 Under a hold there is no simulation step: `deltaTime` is `0` and physics events are not dispatched. `onUpdate` callbacks still run each frame, with `dt` `0`. The interpolation alpha stays constant.
 
+A held pass commits no history, so what is already drawn does not move. An actor spawned during a hold is drawn at its place from the next picture, and stays there until the hold ends.
+
 ```ts check
 import { useEngine } from "@gwenjs/core";
 import { defineScene } from "@gwenjs/core/scene";

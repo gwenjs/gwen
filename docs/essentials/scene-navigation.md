@@ -98,6 +98,8 @@ While `Pause` is open, the scenes under it run no update. Closing it wakes them 
 - `"modal"` holds the simulation and covers every scene under it.
 - `"passthrough"` leaves the game running, for a HUD.
 
+On its first picture, a new actor shows its own place or nothing, never the place of another one. An actor spawned during a hold is drawn at its place from the next picture, and stays there until the hold ends.
+
 You can have at most 8 overlays open, the base scene not counted. A ninth `push` resolves `too-deep`. Pushing an overlay that is already open resolves `already-open`.
 
 `replace` closes every overlay, then enters the new scene alone. A HUD opened with `scenes.push("Hud")` is pushed again by the next level. Use `scenes.close("Hud")` to remove it on its own.

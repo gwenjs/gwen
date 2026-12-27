@@ -401,8 +401,7 @@ export class EngineLoop {
           message: `update_transforms failed: ${detail}`,
         });
       }
-      // A held pass makes no pose: a commit would move the frozen interpolation.
-      if (!held) commitFrameHistory(this._fixed, this.deps, includeRender);
+      commitFrameHistory(this._fixed, this.deps, includeRender, held);
 
       // Phase 5 — emit update hook
       if (this.deps.state.isFaulted()) return;

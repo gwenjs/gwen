@@ -34,9 +34,9 @@ const FLAG_WORD = 5;
  * A teleport flag, or a previous slot with no transform, copies `current`.
  * `alpha` is clamped to `[0, 1]`. `NaN` becomes `1`.
  *
- * `destroyEntity` calls `delete_entity`, which removes the transform node. The next
- * commit skips the dead record, so this returns false. Renderers must drop an entity
- * on `entity:destroy`.
+ * `destroyEntity` calls `delete_entity`, which removes the transform node and zeroes
+ * the slot in both buffers, so this returns false at once. Renderers must drop an
+ * entity on `entity:destroy`.
  */
 export function readInterpolatedTransform2D(
   pair: TransformPair2D,

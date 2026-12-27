@@ -219,6 +219,7 @@ impl EngineCore {
                 self.transform3d_system.clear_pending_snap(entity);
             }
         }
+        self.transform3d_system.forget_new();
         self.transform3d_history.current = Some(write_at);
         Ok(write_at)
     }

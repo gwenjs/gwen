@@ -11,6 +11,7 @@
 use crate::ecs::entity::EntityId;
 use crate::ecs::error::CoreError;
 use crate::transform::{FLAGS3D_OFFSET, FLAG_HAS_TRANSFORM, FLAG_TELEPORT, TRANSFORM3D_STRIDE};
+use crate::transform_math::{store_f32, store_u32};
 use bytemuck::{Pod, Zeroable};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -299,6 +300,8 @@ pub struct TransformSystem3D {
     update_order: Vec<EntityId>,
     /// Reused by [`Self::snap_subtree`]: the ancestor chain, then the subtree stack. Never shrinks.
     snap_scratch: Vec<EntityId>,
+    /// Nodes created since the last commit or publication. Never shrinks.
+    created: Vec<EntityId>,
     order_dirty: bool,
 }
 
@@ -310,6 +313,7 @@ impl TransformSystem3D {
             root_entities: Vec::new(),
             update_order: Vec::new(),
             snap_scratch: Vec::new(),
+            created: Vec::new(),
             order_dirty: false,
         }
     }
@@ -322,6 +326,7 @@ impl TransformSystem3D {
         self.transforms
             .insert(entity, TransformNode3D::new(transform));
         self.root_entities.push(entity);
+        self.created.push(entity);
         self.order_dirty = true;
         true
     }
@@ -471,6 +476,23 @@ impl TransformSystem3D {
         true
     }
 
+    /// Hands the packed pose of each node in the new list to `store`, teleport bit set, then
+    /// empties the list. A deleted node is skipped. The snap mark stays set.
+    pub(crate) fn publish_new(&mut self, mut store: impl FnMut(u32, &[u8; TRANSFORM3D_STRIDE])) {
+        for &entity in &self.created {
+            let mut packed = [0u8; TRANSFORM3D_STRIDE];
+            if self.pack_history_slot(entity, &mut packed) {
+                store(entity.index(), &packed);
+            }
+        }
+        self.forget_new();
+    }
+
+    /// Empties the new list: a commit stored every node.
+    pub(crate) fn forget_new(&mut self) {
+        self.created.clear();
+    }
+
     fn subtree_contains(&self, root: EntityId, target: EntityId) -> bool {
         let mut stack = Vec::new();
         if let Some(node) = self.transforms.get(&root) {
@@ -566,26 +588,4 @@ impl Default for TransformSystem3D {
     fn default() -> Self {
         Self::new()
     }
-}
-
-fn store_f32(slot: &mut [u8], offset: usize, value: f32) -> bool {
-    let Some(end) = offset.checked_add(4) else {
-        return false;
-    };
-    let Some(dest) = slot.get_mut(offset..end) else {
-        return false;
-    };
-    dest.copy_from_slice(&value.to_le_bytes());
-    true
-}
-
-fn store_u32(slot: &mut [u8], offset: usize, value: u32) -> bool {
-    let Some(end) = offset.checked_add(4) else {
-        return false;
-    };
-    let Some(dest) = slot.get_mut(offset..end) else {
-        return false;
-    };
-    dest.copy_from_slice(&value.to_le_bytes());
-    true
 }

@@ -210,9 +210,18 @@ impl EngineCore {
     }
 
     /// Propagate dirty transforms from roots to leaves, in 2D and in 3D.
+    ///
+    /// Then writes the world pose of each node created since the last commit or publication into
+    /// both history buffers of its system, teleport bit set. Other slots are left as they are.
     pub fn update_transforms(&mut self) {
         self.transform_system.update();
         self.transform3d_system.update();
+        let history = &mut self.transform_history;
+        self.transform_system
+            .publish_new(|index, packed| history.write_both(index, packed));
+        let history = &mut self.transform3d_history;
+        self.transform3d_system
+            .publish_new(|index, packed| history.write_both(index, packed));
     }
 
     /// Marks the transform at `index` so the next history commit sets bit 2. No node: no change.
@@ -329,6 +338,7 @@ impl EngineCore {
                 self.transform_system.clear_pending_snap(entity);
             }
         }
+        self.transform_system.forget_new();
         self.transform_history.current = Some(write_at);
         Ok(write_at)
     }
