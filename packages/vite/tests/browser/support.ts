@@ -10,10 +10,18 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer as listenOn } from "node:net";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
-import { createLogger, createServer, type HotPayload, type Plugin, type ViteDevServer } from "vite";
+import {
+  build,
+  createLogger,
+  createServer,
+  preview,
+  type HotPayload,
+  type Plugin,
+  type ViteDevServer,
+} from "vite";
 import { gwen } from "@gwenjs/vite";
 
 const RUNS = fileURLToPath(new URL("../../.hmr-run", import.meta.url));
@@ -23,6 +31,9 @@ const STORE_FIXTURE = fileURLToPath(new URL("../fixtures/store-hmr-app", import.
 const SAVE_FIXTURE = fileURLToPath(new URL("../fixtures/save-storage-app", import.meta.url));
 const SAVE_GAME_FIXTURE = fileURLToPath(new URL("../fixtures/save-game-app", import.meta.url));
 const OVERLAY_FIXTURE = fileURLToPath(new URL("../fixtures/collider-overlay-app", import.meta.url));
+const SCENE_DEFAULT_FIXTURE = fileURLToPath(
+  new URL("../fixtures/scene-default-app", import.meta.url),
+);
 const RENDERER_CORE = fileURLToPath(new URL("../../../renderer-core", import.meta.url));
 const LINKED = fileURLToPath(new URL("../fixtures/app-hmr-linked-plugin", import.meta.url));
 
@@ -33,6 +44,7 @@ const FIXTURES = {
   "save-storage-app": SAVE_FIXTURE,
   "save-game-app": SAVE_GAME_FIXTURE,
   "collider-overlay-app": OVERLAY_FIXTURE,
+  "scene-default-app": SCENE_DEFAULT_FIXTURE,
 };
 
 /** A real `node_modules` of links to the workspace packages the app resolves. */
@@ -137,6 +149,7 @@ declare global {
   var __extraRuns: number | undefined;
   var __layoutVersion: string | undefined;
   var __levelEnter: string | undefined;
+  var __entered: string[] | undefined;
   var __pluginLog: string[] | undefined;
   var __linkedVersion: string | undefined;
   var __prebundledVersion: string | undefined;
@@ -173,6 +186,29 @@ export interface AppOptions {
   readonly plugins?: readonly { readonly src: string; readonly export: string }[];
   /** Installs `fixture-prebundled-plugin` before listen and pre-bundles it. */
   readonly prebundled?: boolean;
+  /** Files written over the copied app before it starts, by path from its root. */
+  readonly files?: Readonly<Record<string, string>>;
+  /** Builds the app and serves the build in place of the dev server: `sent` and `terminal` stay empty. */
+  readonly built?: boolean;
+}
+
+/** A production build of the app at `root`, served on `port`. Returns what stops the server. */
+async function serveBuild(root: string, port: number): Promise<() => Promise<void>> {
+  // Vite sets NODE_ENV for a build: the next dev server of this process must not inherit it.
+  const mode = process.env["NODE_ENV"];
+  try {
+    await build({ root, configFile: false, logLevel: "silent", plugins: gwen() });
+  } finally {
+    if (mode === undefined) delete process.env["NODE_ENV"];
+    else process.env["NODE_ENV"] = mode;
+  }
+  const served = await preview({
+    root,
+    configFile: false,
+    logLevel: "silent",
+    preview: { host: "127.0.0.1", port, strictPort: true },
+  });
+  return () => served.close();
 }
 
 /**
@@ -183,7 +219,7 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
   // Not under `test-results`: Vite ignores that folder, so no edit would ever be seen.
   mkdirSync(RUNS, { recursive: true });
   const root = mkdtempSync(join(RUNS, "app-"));
-  let server: ViteDevServer | undefined;
+  let stop: (() => Promise<void>) | undefined;
   try {
     cpSync(FIXTURES[options.fixture ?? "app-hmr"], root, {
       recursive: true,
@@ -216,6 +252,10 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
       writeFileSync(config, readFileSync(config, "utf8").replace("mainScene:", listed));
     }
     if (options.prebundled === true) installPrebundled(root);
+    for (const [file, text] of Object.entries(options.files ?? {})) {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      writeFileSync(join(root, file), text);
+    }
     const port = await freePort();
     const sent: string[] = [];
     const terminal: string[] = [];
@@ -225,30 +265,35 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
         terminal.push(message);
       };
     }
-    // Vite 8 turns `server.forwardConsole` on by itself when it detects an AI agent.
-    // A down socket then re-forwards `console.error` and the log floods. CI has no agent,
-    // so the flag is set here and a local run under an agent behaves like CI.
-    // Workspace links: pre-bundle `@gwenjs/app` or its `node:fs` helper reaches the page,
-    // and pre-bundle a physics package or auto-imports inject it into `physics-core` (F1, F2).
-    const physics = (options.modules ?? []).filter((name) => name.startsWith("@gwenjs/physics"));
-    const started: ViteDevServer = await createServer({
-      root,
-      configFile: false,
-      customLogger,
-      clearScreen: false,
-      plugins: [...gwen(), recordSends(sent)],
-      cacheDir: join(root, "node_modules", ".vite"),
-      optimizeDeps: {
-        include: [
-          "@gwenjs/app",
-          ...physics,
-          ...(options.prebundled === true ? ["fixture-prebundled-plugin"] : []),
-        ],
-      },
-      server: { host: "127.0.0.1", port, strictPort: true, forwardConsole: false },
-    });
-    server = started;
-    await started.listen();
+    if (options.built === true) {
+      stop = await serveBuild(root, port);
+    } else {
+      // Vite 8 turns `server.forwardConsole` on by itself when it detects an AI agent.
+      // A down socket then re-forwards `console.error` and the log floods. CI has no agent,
+      // so the flag is set here and a local run under an agent behaves like CI.
+      // Workspace links: pre-bundle `@gwenjs/app` or its `node:fs` helper reaches the page,
+      // and pre-bundle a physics package or auto-imports inject it into `physics-core` (F1, F2).
+      const physics = (options.modules ?? []).filter((name) => name.startsWith("@gwenjs/physics"));
+      const started: ViteDevServer = await createServer({
+        root,
+        configFile: false,
+        customLogger,
+        clearScreen: false,
+        plugins: [...gwen(), recordSends(sent)],
+        cacheDir: join(root, "node_modules", ".vite"),
+        optimizeDeps: {
+          include: [
+            "@gwenjs/app",
+            ...physics,
+            ...(options.prebundled === true ? ["fixture-prebundled-plugin"] : []),
+          ],
+        },
+        server: { host: "127.0.0.1", port, strictPort: true, forwardConsole: false },
+      });
+      stop = () => started.close();
+      await started.listen();
+    }
+    const running = stop;
     let closed = false;
     return {
       root,
@@ -263,7 +308,7 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
         if (closed) return;
         closed = true;
         try {
-          await started.close();
+          await running();
         } finally {
           rmSync(root, { recursive: true, force: true });
         }
@@ -271,7 +316,7 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
     };
   } catch (error) {
     try {
-      await server?.close();
+      await stop?.();
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
