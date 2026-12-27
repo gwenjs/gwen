@@ -103,7 +103,11 @@ describe("first pose under a hold", () => {
       handle.engine.hooks.hook("engine:render", () => {
         pictures.push(`${read2D(reader, ref)} ${read3D(reader3D, ref3D)}`);
       });
-      await handle.advance(2, STEP);
+      await handle.advance(1, STEP);
+      // The 3D history exists now: the hold must not commit a move there either.
+      Solid._instances.get(solid)?.api?.at.setPosition(8, 8, 8);
+      await handle.advance(1, STEP);
+      Solid._instances.get(solid)?.api?.at.setPosition(5, 6, 7);
       release();
       await handle.advance(1, STEP);
       expect(pictures).toEqual(["1,0 5,6,7", "1,0 5,6,7", "9,0 5,6,7"]);
