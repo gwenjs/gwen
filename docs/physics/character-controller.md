@@ -9,7 +9,7 @@ description: A 2D or 3D character that walks on slopes and steps with useCharact
 
 `useCharacterController(opts?: CharacterControllerOpts): UseCharacterControllerHandle`
 
-It is the body of the actor: a kinematic body that only `move()` drives. Call it in `defineActor()`, with a collider before or after it. With `useKinematicBody()` or another body composable in the same actor, it throws `PHYSICS3D:BODY_ALREADY_EXISTS` (`PHYSICS2D:` in 2D).
+It is the body of the actor: a kinematic body that `move()` drives and `teleport` places. Call it in `defineActor()`, with a collider before or after it. With `useKinematicBody()` or another body composable in the same actor, it throws `PHYSICS3D:BODY_ALREADY_EXISTS` (`PHYSICS2D:` in 2D).
 
 ## In 3D
 
@@ -58,7 +58,17 @@ These are the 3D options. All are optional. Lengths are in metres.
 - `groundNormal`: the normal of that ground, else `null`.
 - `groundEntity`: the entity of that ground, else `null`. A collider with no entity gives `null`.
 
-The three describe the end of the last `move()`. They are `false` and `null` before the first one, and again after a disable, a pool release or a hot swap. While the actor has no live body, `move()` does nothing. After the plugin teardown it throws `PHYSICS3D:NOT_INITIALIZED` or `PHYSICS2D:NOT_INITIALIZED`. In 3D a world holds 32 character controllers. The spawn of the 33rd throws `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`.
+The three describe the end of the last `move()`. They are `false` and `null` before the first one, and again after a `teleport`, a disable, a pool release or a hot swap. While the actor has no live body, `move()` does nothing. After the plugin teardown it throws `PHYSICS3D:NOT_INITIALIZED` or `PHYSICS2D:NOT_INITIALIZED`. In 3D a world holds 32 character controllers. The spawn of the 33rd throws `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`.
+
+## Teleport
+
+`hero.teleport(x, y, z)` in 3D, `hero.teleport(x, y)` in 2D, puts the hero there at once, through a wall too. The numbers are world units. The angle is kept.
+
+`grounded` is `false`, `groundNormal` and `groundEntity` are `null` until the next `move()`, which starts from the new place. A `teleport` after a `move()` of the same frame wins. The picture does not slide: it shows the new place from the next physics step.
+
+A number that is not finite, or past ±1e7, throws `PHYSICS2D:INVALID_POSITION` or `PHYSICS3D:INVALID_QUERY`, and the hero stays. A disabled or released hero does nothing. After the actor is destroyed, 2D does nothing and 3D throws `PHYSICS3D:STALE_ENTITY`. After the engine is torn down, a hero that was still alive throws `CORE:ENGINE_DISPOSED`.
+
+In 3D it also moves the node of `useTransform3D()`. On a parented node, `x`, `y` and `z` are local to the parent.
 
 ## Slopes, steps, platforms, pushing in 3D
 

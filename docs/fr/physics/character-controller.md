@@ -9,7 +9,7 @@ description: Un personnage 2D ou 3D qui franchit pentes et marches avec useChara
 
 `useCharacterController(opts?: CharacterControllerOpts): UseCharacterControllerHandle`
 
-C'est le corps de l'acteur : un corps cinématique que seul `move()` pilote. Appelez-le dans `defineActor()`, avec un collider avant ou après. Avec `useKinematicBody()` ou un autre composable de corps dans le même acteur, il lève `PHYSICS3D:BODY_ALREADY_EXISTS` (`PHYSICS2D:` en 2D).
+C'est le corps de l'acteur : un corps cinématique que `move()` pilote et que `teleport` place. Appelez-le dans `defineActor()`, avec un collider avant ou après. Avec `useKinematicBody()` ou un autre composable de corps dans le même acteur, il lève `PHYSICS3D:BODY_ALREADY_EXISTS` (`PHYSICS2D:` en 2D).
 
 ## En 3D
 
@@ -58,7 +58,17 @@ Ce sont les options 3D. Toutes sont facultatives. Les longueurs sont en mètres.
 - `groundNormal` : la normale de ce sol, sinon `null`.
 - `groundEntity` : l'entité de ce sol, sinon `null`. Un collider sans entité donne `null`.
 
-Les trois décrivent la fin du dernier `move()`. Ils valent `false` et `null` avant le premier, puis de nouveau après une désactivation, un retour au pool ou un remplacement à chaud. Tant que l'acteur n'a pas de corps actif, `move()` ne fait rien. Après le démontage du plugin, il lève `PHYSICS3D:NOT_INITIALIZED` ou `PHYSICS2D:NOT_INITIALIZED`. En 3D, un monde contient 32 contrôleurs de personnage. L'apparition du 33e lève `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`.
+Les trois décrivent la fin du dernier `move()`. Ils valent `false` et `null` avant le premier, puis de nouveau après un `teleport`, une désactivation, un retour au pool ou un remplacement à chaud. Tant que l'acteur n'a pas de corps actif, `move()` ne fait rien. Après le démontage du plugin, il lève `PHYSICS3D:NOT_INITIALIZED` ou `PHYSICS2D:NOT_INITIALIZED`. En 3D, un monde contient 32 contrôleurs de personnage. L'apparition du 33e lève `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`.
+
+## Téléporter
+
+`hero.teleport(x, y, z)` en 3D, `hero.teleport(x, y)` en 2D, place le héros aussitôt, même à travers un mur. Les nombres sont en unités du monde. L'angle est conservé.
+
+`grounded` vaut `false`, `groundNormal` et `groundEntity` valent `null` jusqu'au `move()` suivant, qui part du nouvel endroit. Un `teleport` après un `move()` de la même frame l'emporte. L'image ne glisse pas : elle montre le nouvel endroit dès le pas physique suivant.
+
+Un nombre non fini, ou au-delà de ±1e7, lève `PHYSICS2D:INVALID_POSITION` ou `PHYSICS3D:INVALID_QUERY`, et le héros reste en place. Un héros désactivé ou rendu au pool ne fait rien. Après la destruction de l'acteur, la 2D ne fait rien et la 3D lève `PHYSICS3D:STALE_ENTITY`. Après l'arrêt du moteur, un héros encore vivant lève `CORE:ENGINE_DISPOSED`.
+
+En 3D, il déplace aussi le nœud de `useTransform3D()`. Sur un nœud avec un parent, `x`, `y` et `z` sont relatifs au parent.
 
 ## Pentes, marches, plateformes, poussée en 3D
 
