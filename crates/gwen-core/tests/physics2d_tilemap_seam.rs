@@ -553,40 +553,58 @@ fn a_body_buried_on_a_seam_is_pushed_out_as_from_one_chunk() -> Res {
     Ok(())
 }
 
-/// A locked box at `(u, v)` in four columns of chunks, one chunk per row of `rows` (their
-/// thicknesses, from the surface down), or in one box as wide and as thick as all of them.
+/// How the rows of [`under_rows`] are loaded.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Ground {
+    /// One chunk per row and column.
+    Chunks,
+    /// One chunk per column, the rows as its boxes.
+    Columns,
+    /// One box as wide and as thick as all of them.
+    OneBox,
+}
+
+/// A body at `(u, v)` in four columns of `rows` (their thicknesses, from the surface down).
 fn under_rows(
     side: Side,
+    ground_of: Ground,
     rows: &[f32],
+    shape: Shape,
     (u, v): (f32, f32),
-    wide: bool,
 ) -> Result<(f32, f32), Physics2DError> {
     let mut world = world(side)?;
-    if wide {
+    if ground_of == Ground::OneBox {
         let all = Slab {
             thick: rows.iter().sum(),
             ..slab(0.0, 4.0 * CHUNK)
         };
         load(&mut world, side, 0, &[all], ground(0.5))?;
     } else {
-        let mut top = TOP;
-        for (row, &thick) in (0..).zip(rows) {
-            for column in 0..4 {
+        for column in 0..4 {
+            let mut top = TOP;
+            let mut parts = Vec::new();
+            for &thick in rows {
+                parts.push(Slab {
+                    top,
+                    thick,
+                    ..full(column)
+                });
+                top += thick;
+            }
+            if ground_of == Ground::Columns {
+                load(&mut world, side, column, &parts, ground(0.5))?;
+                continue;
+            }
+            for (row, part) in (0..).zip(parts) {
                 let id = row * 4 + column;
                 let origin = column as f32 * CHUNK;
                 let (x, y) = side.map(origin, 0.0);
                 let handle = world.load_tilemap_chunk_body(id, PSEUDO | id, x, y)?;
-                let part = Slab {
-                    top,
-                    thick,
-                    ..full(column)
-                };
                 add_slabs(&mut world, side, handle, origin, &[part], ground(0.5))?;
             }
-            top += thick;
         }
     }
-    spawn(&mut world, side, HERO, (u, v), Shape::Box, 0.5)?;
+    spawn(&mut world, side, HERO, (u, v), shape, 0.5)?;
     for _ in 0..600 {
         world.step(DT)?;
     }
@@ -608,11 +626,31 @@ fn a_body_buried_under_a_row_of_chunks_comes_out_as_from_one_box() -> Res {
         for (rows, v) in scenes {
             for off in [0.0, 14.0, 200.0] {
                 let from = (2.0 * CHUNK + off, v);
-                let end = under_rows(side, rows, from, false)?;
-                let wide = under_rows(side, rows, from, true)?;
+                let end = under_rows(side, Ground::Chunks, rows, Shape::Box, from)?;
+                let wide = under_rows(side, Ground::OneBox, rows, Shape::Box, from)?;
                 let along = (end.0 - wide.0).abs() <= HALF / 2.0;
                 if !(along && (end.1 - wide.1).abs() <= CLOSE) {
                     wrong.push((side, rows, off, end, wide));
+                }
+            }
+        }
+    }
+    assert_eq!(wrong, []);
+    Ok(())
+}
+
+#[test]
+fn a_body_buried_in_a_chunk_of_stacked_boxes_is_not_lost() -> Res {
+    let mut wrong = Vec::new();
+    let scenes: [(&[f32], f32); 2] = [(&[64.0, 16.0], 358.0), (&[16.0, 16.0], 328.0)];
+    for side in [Side::Floor, Side::Ceiling, Side::Wall] {
+        for (rows, v) in scenes {
+            for (shape, off) in [(Shape::Free, 0.0), (Shape::Free, 3.0), (Shape::Turned, 9.0)] {
+                let from = (2.0 * CHUNK + off, v);
+                let end = under_rows(side, Ground::Columns, rows, shape, from)?;
+                let wide = under_rows(side, Ground::OneBox, rows, shape, from)?;
+                if (end.1 - wide.1).abs() > CLOSE {
+                    wrong.push((side, rows, shape, off, end, wide));
                 }
             }
         }
