@@ -48,8 +48,7 @@ export const LEGS = [
     ...named("", "physics2d_character physics2d_character_platform physics2d_character_meet"),
   ),
   leg("2d-joint", "physics2d", { file: "physics2d_joint" }),
-  // One scene of the file. The others step many boxes, many worlds or hundreds of frames, far too
-  // slow for Miri, and the seam code has no unsafe. 691 s on a Mac, with the build.
+  // One scene only: the others are far too slow, and the seam code has no unsafe. 691 s on a Mac.
   leg("2d-tilemap-seam", "physics2d", {
     file: "physics2d_tilemap_seam",
     tests: ["only_chunk_seams_change_and_a_one_way_chunk_box_holds"],

@@ -773,6 +773,4 @@ const orchestrator = createTilemapChunkOrchestrator(physics, {
 // Méthodes : syncVisibleChunks(chunks), patchChunk(cx, cy, source), dispose()
 ```
 
-Un corps dynamique passe la jointure de deux chunks sans buter : un côté de boîte couvert par la boîte d'un autre chunk ne le retient pas. Un voisin qui ne porterait pas le corps ne couvre rien : one-way, capteur, désactivé, ou d'un groupe que le corps ne touche pas.
-
-Une limite : deux boîtes d'un même chunk, comme deux corps ordinaires côte à côte, peuvent encore arrêter un corps qui glisse à leur jointure.
+Un corps dynamique passe la jointure de deux chunks sans buter : un côté de boîte couvert par la boîte d'un autre chunk ne le retient pas. Un voisin qui ne porterait pas le corps ne couvre rien : one-way, capteur, désactivé, ou d'un groupe que le corps ne touche pas. Une limite : deux boîtes d'un même chunk, comme deux corps ordinaires côte à côte, peuvent encore arrêter un corps qui glisse à leur jointure.

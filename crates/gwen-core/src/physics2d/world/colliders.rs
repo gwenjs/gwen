@@ -25,7 +25,7 @@ impl PhysicsWorld {
         let groups = rapier2d::geometry::Group::from_bits_truncate(opts.groups.membership);
         let filter = rapier2d::geometry::Group::from_bits_truncate(opts.groups.filter);
         let body = self.rigid_body_set.get(handle);
-        let chunk = body.is_some_and(|body| body.user_data == CHUNK_BODY);
+        let chunk = body.is_some_and(|b| b.user_data == CHUNK_BODY);
         let builder = ColliderBuilder::cuboid(hw, hh)
             .translation(Vector::new(opts.offset_x, opts.offset_y))
             .restitution(opts.material.restitution)
