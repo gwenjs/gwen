@@ -596,10 +596,12 @@ fn under_rows(
 #[test]
 fn a_body_buried_under_a_row_of_chunks_comes_out_as_from_one_box() -> Res {
     let mut wrong = Vec::new();
-    let scenes: [(&[f32], f32); 4] = [
+    let scenes: [(&[f32], f32); 5] = [
         (&[16.0, 512.0], 350.0),
         (&[32.0, 512.0], 370.0),
         (&[16.0, 64.0], 348.0),
+        // Nearer to the bare bottom: out that way, as from one box.
+        (&[16.0, 64.0], 370.0),
         (&[16.0, 512.0, 512.0], 350.0),
     ];
     for side in [Side::Floor, Side::Ceiling, Side::Wall] {
