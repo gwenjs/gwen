@@ -183,6 +183,12 @@ describe("hero.onMeet 2D", () => {
         });
         await player.walk(5);
         expect(read(), `kept ${what}`).toEqual(first);
+        // Kept past the enemy, then past the engine: no expired-contact error.
+        world.engine.destroyEntity(enemy.id);
+        await world.advance();
+        expect(read(), `destroyed ${what}`).toEqual(first);
+        await disposeWorlds();
+        expect(read(), `disposed ${what}`).toEqual(first);
       }
     }
   });
@@ -641,6 +647,25 @@ describe("hero.onMeet 2D", () => {
       player.hero.move({ x: 0, y: 0 }, DT);
       expect(player.met, `no more ${how}`).toHaveLength(2);
     }
+
+    // A bounce between two walls, 8 px free on each side: each is told once, and the calls end.
+    const world = await open();
+    const right = await world.box(24, 0);
+    const left = await world.box(-24, 0);
+    const player = await world.hero(0);
+    player.hero.onMeet((_, contact) => {
+      // The bound ends the test where the calls would not end.
+      if (player.met.length < 9) player.hero.move({ x: (contact.normalX * 20) / DT, y: 0 }, DT);
+    });
+    await world.advance();
+    player.hero.move({ x: 20 / DT, y: 0 }, DT);
+    expect(player.told(), "bounce").toEqual([right, left]);
+    // The parting of those calls is seen by the next `move()` outside them.
+    await world.advance();
+    player.hero.move({ x: 0, y: 0 }, DT);
+    await world.advance();
+    player.hero.move({ x: -20 / DT, y: 0 }, DT);
+    expect(player.told(), "after").toEqual([right, left, left]);
   });
 
   it("throws", async () => {
@@ -666,6 +691,17 @@ describe("hero.onMeet 2D", () => {
       made?.move({ x: 0, y: 0 }, DT);
     }
     expect(heard).toEqual([right, left]);
+    // A call that threw does not stop the forgetting: what parts is told again.
+    const thrown: unknown[] = [];
+    for (const dy of [-40, 0, 40, 0, 0]) {
+      try {
+        made?.move({ x: 0, y: dy / DT }, DT);
+      } catch (error) {
+        thrown.push(error);
+      }
+      await world.advance();
+    }
+    expect([heard.length, thrown.length]).toEqual([4, 1]);
   });
 
   it("two heroes", async () => {
