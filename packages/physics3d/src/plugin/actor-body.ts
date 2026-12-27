@@ -357,9 +357,10 @@ const jointed = new Set<EntityId>();
 
 /** A factory declares a joint: its end needs the body of the actor, in a dormant hot swap too. */
 export function noteJoint(owner: EntityId): void {
-  if (!__GWEN_DEV__) return;
-  jointed.add(owner);
-  onDestroy(() => void jointed.delete(owner));
+  if (__GWEN_DEV__) {
+    jointed.add(owner);
+    onDestroy(() => void jointed.delete(owner));
+  }
 }
 
 /**
