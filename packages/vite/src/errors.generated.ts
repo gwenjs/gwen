@@ -1,10 +1,10 @@
 // @generated
 export const ViteErrorCodes = {
-  /** `scanScenes` (`packages/vite/src/scanners/index.ts:118`) read a file under `src/scenes/` whose scene name is not a string literal. The message is `Scene file "${rel}" has no literal scene name.` (`packages/vite/src/scanners/index.ts:138`). A file whose name starts with `_` or `.` is skipped (`packages/vite/src/scanners/index.ts:126`). */
+  /** `scanScenes` (`packages/vite/src/scanners/index.ts:139`) read a file under `src/scenes/` whose scene name is not a string literal. The message is `Scene file "${rel}" has no literal scene name.` (`packages/vite/src/scanners/index.ts:158`). A file whose name starts with `_` or `.` is skipped (`packages/vite/src/scanners/index.ts:147`). */
   SCENE_NAME_UNRESOLVED: "VITE:SCENE_NAME_UNRESOLVED",
-  /** Two scene files declare the same literal name. The message is `Scene name "${sceneName}" is declared in "${previous}" and "${rel}".` (`packages/vite/src/scanners/index.ts:153`). */
+  /** Two scene files declare the same literal name. The message is `Scene name "${sceneName}" is declared in "${previous}" and "${rel}".` (`packages/vite/src/scanners/index.ts:173`). */
   SCENE_NAME_DUPLICATE: "VITE:SCENE_NAME_DUPLICATE",
-  /** `resolveMainScene` (`packages/vite/src/scanners/index.ts:183`) received a `mainScene` that is not a discovered name. The message lists those names (`packages/vite/src/scanners/index.ts:192`). With no `mainScene`, the first discovered scene is used (`packages/vite/src/scanners/index.ts:204`). */
+  /** `resolveMainScene` (`packages/vite/src/scanners/index.ts:203`) received a `mainScene` that is not a discovered name. The message lists those names (`packages/vite/src/scanners/index.ts:212`). With no `mainScene`, the first discovered scene is used (`packages/vite/src/scanners/index.ts:224`). */
   MAIN_SCENE_UNKNOWN: "VITE:MAIN_SCENE_UNKNOWN",
   /** `parseModule` could not parse the module. The message starts with the id, the 1-based line, and the 1-based column. `loc.column` is 0-based, which is what Vite reads. The scanners of `@gwenjs/vite/scanners` throw it for a file they cannot parse (`packages/vite/src/scanners/read.ts:45`). For a file they cannot read, the message is `<file> could not be read.` and `cause` is the Node error (`packages/vite/src/scanners/read.ts:39`). */
   TRANSFORM_PARSE_FAILED: "VITE:TRANSFORM_PARSE_FAILED",
@@ -26,7 +26,7 @@ export const ViteErrorCodes = {
   HMR_NO_BOUNDARY: "VITE:HMR_NO_BOUNDARY",
   /** `watchFileList` sends this code when a file is added to or removed from a discovered folder (`packages/vite/src/hmr/server.ts:135`). `file` is the root-relative path. The reason is `<file> was added` or `<file> was removed`. An edit of a file already in the folder is left to Vite. The runtime can still render the payload (`packages/vite/src/hmr/runtime.ts:92`). */
   HMR_FILE_LIST_CHANGED: "VITE:HMR_FILE_LIST_CHANGED",
-  /** The scenes watcher in `gwen()` sends this code when the scene names or the main scene differ from the baseline taken in `buildStart` (`packages/vite/src/index.ts:300`, `packages/vite/src/index.ts:400`). `file` is the root-relative path of the changed scene file. The reason is `the scene set changed: added "x", removed "y"` or `the main scene changed from "a" to "b"` (`packages/vite/src/index.ts:152`, `packages/vite/src/index.ts:146`). `reloadCodeOf` still maps `scene-set-changed` (`packages/vite/src/hmr/runtime.ts:127`). */
+  /** The scenes watcher in `gwen()` sends this code when the scene names, the main scene, or the imports and registrations of the scenes module differ from the baseline taken in `buildStart` (`packages/vite/src/index.ts:300`, `packages/vite/src/index.ts:400`). `file` is the root-relative path of the changed scene file. The reason is `the scene set changed: added "x", removed "y"` `the main scene changed from "a" to "b"` or `the scene set changed: a scene changed its export` (`packages/vite/src/index.ts:152`, `packages/vite/src/index.ts:145`). `reloadCodeOf` still maps `scene-set-changed` (`packages/vite/src/hmr/runtime.ts:127`). */
   HMR_SCENE_SET_CHANGED: "VITE:HMR_SCENE_SET_CHANGED",
   /** A component field layout changed. `reloadCodeOf` maps `component-layout-changed` (`packages/vite/src/hmr/runtime.ts:125`). `applyHotUpdate` compares the two definitions with `hotCompareComponent` (`packages/vite/src/hmr/runtime.ts:235`). */
   HMR_COMPONENT_LAYOUT_CHANGED: "VITE:HMR_COMPONENT_LAYOUT_CHANGED",

@@ -349,15 +349,15 @@ Cause. In `GwenApp.setupModules`, two modules declare different core builds in `
 <!-- errors-table:start VITE | node scripts/errors-table.mjs --write -->
 ### VITE:SCENE_NAME_UNRESOLVED {#vite-scene-name-unresolved}
 
-Cause. `scanScenes` (`packages/vite/src/scanners/index.ts:118`) read a file under `src/scenes/` whose scene name is not a string literal. The message is `Scene file "${rel}" has no literal scene name.` (`packages/vite/src/scanners/index.ts:138`). A file whose name starts with `_` or `.` is skipped (`packages/vite/src/scanners/index.ts:126`). Fix. Call `defineScene` with a string literal, or prefix a helper file with `_`.
+Cause. `scanScenes` (`packages/vite/src/scanners/index.ts:139`) read a file under `src/scenes/` whose scene name is not a string literal. The message is `Scene file "${rel}" has no literal scene name.` (`packages/vite/src/scanners/index.ts:158`). A file whose name starts with `_` or `.` is skipped (`packages/vite/src/scanners/index.ts:147`). Fix. Call `defineScene` with a string literal, or prefix a helper file with `_`.
 
 ### VITE:SCENE_NAME_DUPLICATE {#vite-scene-name-duplicate}
 
-Cause. Two scene files declare the same literal name. The message is `Scene name "${sceneName}" is declared in "${previous}" and "${rel}".` (`packages/vite/src/scanners/index.ts:153`). Fix. Give each file its own string literal.
+Cause. Two scene files declare the same literal name. The message is `Scene name "${sceneName}" is declared in "${previous}" and "${rel}".` (`packages/vite/src/scanners/index.ts:173`). Fix. Give each file its own string literal.
 
 ### VITE:MAIN_SCENE_UNKNOWN {#vite-main-scene-unknown}
 
-Cause. `resolveMainScene` (`packages/vite/src/scanners/index.ts:183`) received a `mainScene` that is not a discovered name. The message lists those names (`packages/vite/src/scanners/index.ts:192`). With no `mainScene`, the first discovered scene is used (`packages/vite/src/scanners/index.ts:204`). Fix. Set `mainScene` to a name discovered under `src/scenes/`.
+Cause. `resolveMainScene` (`packages/vite/src/scanners/index.ts:203`) received a `mainScene` that is not a discovered name. The message lists those names (`packages/vite/src/scanners/index.ts:212`). With no `mainScene`, the first discovered scene is used (`packages/vite/src/scanners/index.ts:224`). Fix. Set `mainScene` to a name discovered under `src/scenes/`.
 
 ### VITE:TRANSFORM_PARSE_FAILED {#vite-transform-parse-failed}
 
@@ -401,7 +401,7 @@ Cause. `watchFileList` sends this code when a file is added to or removed from a
 
 ### VITE:HMR_SCENE_SET_CHANGED {#vite-hmr-scene-set-changed}
 
-Cause. The scenes watcher in `gwen()` sends this code when the scene names or the main scene differ from the baseline taken in `buildStart` (`packages/vite/src/index.ts:300`, `packages/vite/src/index.ts:400`). `file` is the root-relative path of the changed scene file. The reason is `the scene set changed: added "x", removed "y"` or `the main scene changed from "a" to "b"` (`packages/vite/src/index.ts:152`, `packages/vite/src/index.ts:146`). `reloadCodeOf` still maps `scene-set-changed` (`packages/vite/src/hmr/runtime.ts:127`). Fix. Keep the scene name, or let the page reload.
+Cause. The scenes watcher in `gwen()` sends this code when the scene names, the main scene, or the imports and registrations of the scenes module differ from the baseline taken in `buildStart` (`packages/vite/src/index.ts:300`, `packages/vite/src/index.ts:400`). `file` is the root-relative path of the changed scene file. The reason is `the scene set changed: added "x", removed "y"` `the main scene changed from "a" to "b"` or `the scene set changed: a scene changed its export` (`packages/vite/src/index.ts:152`, `packages/vite/src/index.ts:145`). `reloadCodeOf` still maps `scene-set-changed` (`packages/vite/src/hmr/runtime.ts:127`). Fix. Keep the scene name, or let the page reload.
 
 ### VITE:HMR_COMPONENT_LAYOUT_CHANGED {#vite-hmr-component-layout-changed}
 

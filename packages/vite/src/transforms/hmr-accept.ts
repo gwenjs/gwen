@@ -151,10 +151,34 @@ function rowsFromDeclaration(
   return rows;
 }
 
-function defaultRow(statement: ExportDefaultDeclaration, ctx: TransformContext): ValueRow | null {
+/** The row of a module binding exported as `exported`, when it holds a recognised definition. */
+function localRow(
+  program: Program,
+  ctx: TransformContext,
+  local: Extract<Node, { type: "Identifier" }>,
+  exported: string,
+): ValueRow | null {
+  if (ctx.resolveImport(local) !== null) return null;
+  const init = bindingInit(program, local.name);
+  if (init === null) return null;
+  const call = callOf(init);
+  if (call === null) return null;
+  return acceptRow(recognised(call, ctx), exported, local.name);
+}
+
+function defaultRow(
+  statement: ExportDefaultDeclaration,
+  ctx: TransformContext,
+  program: Program,
+): ValueRow | null {
   const declaration = statement.declaration;
   if (declaration.type === "FunctionDeclaration" || declaration.type === "ClassDeclaration") {
     return null;
+  }
+  // `export default Level`: the scene the module declares, accepted under `default`.
+  if (declaration.type === "Identifier") {
+    const found = localRow(program, ctx, declaration, "default");
+    return found?.kind === "scene" ? found : null;
   }
   const call = callOf(declaration);
   if (call === null) return null;
@@ -171,7 +195,7 @@ function collect(program: Program, ctx: TransformContext): ValueRow[] | null {
       return null;
     }
     if (statement.type === "ExportDefaultDeclaration") {
-      const row = defaultRow(statement, ctx);
+      const row = defaultRow(statement, ctx, program);
       if (row === null) return null;
       rows.push(row);
       continue;
@@ -189,20 +213,15 @@ function collect(program: Program, ctx: TransformContext): ValueRow[] | null {
     }
     for (const spec of statement.specifiers) {
       if (isTypeExport(spec.exportKind)) continue;
-      if (spec.local.type !== "Identifier") return null;
-      if (ctx.resolveImport(spec.local) !== null) return null;
-      const exported = spec.exported.type === "Identifier" ? spec.exported.name : null;
-      if (exported === null) return null;
-      const init = bindingInit(program, spec.local.name);
-      if (init === null) return null;
-      const call = callOf(init);
-      if (call === null) return null;
-      const row = acceptRow(recognised(call, ctx), exported, spec.local.name);
+      if (spec.local.type !== "Identifier" || spec.exported.type !== "Identifier") return null;
+      const row = localRow(program, ctx, spec.local, spec.exported.name);
       if (row === null) return null;
       rows.push(row);
     }
   }
-  return rows;
+  // One definition exported by name and as default is listed once, under its name.
+  const named = new Set(rows.filter((row) => row.exported !== "default").map((row) => row.local));
+  return rows.filter((row) => row.exported !== "default" || !named.has(row.local));
 }
 
 function acceptBlock(rows: readonly ValueRow[], file: string): string {
