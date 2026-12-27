@@ -8,6 +8,7 @@ use std::cmp::Ordering;
 
 use gwen_core::bindings::Engine;
 use gwen_core::physics3d::Physics3DError;
+use gwen_core::transform3d::{Quat, Vec3};
 use gwen_core::{FLAG_HAS_TRANSFORM, FLAG_TELEPORT};
 
 const SLOT_BYTES: usize = 48;
@@ -222,7 +223,10 @@ fn a_body_child_keeps_its_parent_and_only_its_local_pose_moves() -> Result<(), P
     let state = engine.physics3d_get_body_state(child.index())?;
     assert_eq!(state.len(), 13);
     let parity = commit(&mut engine)?;
-    assert_eq!(f32_of(&engine, parity, child.index(), 4), 100.0 + state[1]);
+    assert_eq!(
+        (f32_of(&engine, parity, child.index(), 4) - state[1]).abs() < 1e-4,
+        true
+    );
     Ok(())
 }
 
@@ -372,53 +376,269 @@ fn a_root_body_slot_matches_the_body_without_update_transforms() -> Result<(), P
     Ok(())
 }
 
-#[test]
-fn kinematic_and_fixed_bodies_do_not_write_the_3d_node() -> Result<(), Physics3DError> {
-    let mut engine = engine_with_world()?;
-    let kinematic = engine.create_entity().map_err(Physics3DError::Core)?;
-    let fixed = engine.create_entity().map_err(Physics3DError::Core)?;
-    let k = kinematic.index();
-    let f = fixed.index();
-    add_body(&mut engine, k, 1.0, 2.0, 3.0, KINEMATIC)?;
-    add_body(&mut engine, f, 4.0, 5.0, 6.0, FIXED)?;
+/// Creates an entity and gives it a body of `kind` at `at`.
+fn body_at(engine: &mut Engine, kind: u8, at: Vec3) -> Result<u32, Physics3DError> {
+    let index = engine
+        .create_entity()
+        .map_err(Physics3DError::Core)?
+        .index();
+    add_body(engine, index, at.x, at.y, at.z, kind)?;
+    Ok(index)
+}
 
-    let stayed = commit(&mut engine)?;
-    assert_eq!(f32_of(&engine, stayed, f, 0), 4.0);
-    assert_eq!(f32_of(&engine, stayed, f, 4), 5.0);
-    assert_eq!(f32_of(&engine, stayed, f, 8), 6.0);
-    engine.physics3d_step(0.1)?;
-    let fixed_state = engine.physics3d_get_body_state(f)?;
-    assert_eq!(fixed_state.len(), 13);
-    assert_eq!(fixed_state[0], 4.0);
-    assert_eq!(fixed_state[1], 5.0);
-    assert_eq!(fixed_state[2], 6.0);
-
-    let aimed = engine.physics3d_set_kinematic_position(k, 9.0, 8.0, 7.0, 0.0, 0.0, 0.0, 1.0)?;
-    assert_eq!(u32::from(aimed), 1);
-    engine.physics3d_step(0.1)?;
-    let moved = engine.physics3d_get_body_state(k)?;
-    assert_eq!(moved.len(), 13);
-    assert_eq!(moved[0], 9.0);
-    assert_eq!(moved[1], 8.0);
-    assert_eq!(moved[2], 7.0);
-
-    let written = engine.physics3d_set_body_state(
-        f, 20.0, 21.0, 22.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+/// Creates an entity with a node and no body.
+fn node(engine: &mut Engine, at: Vec3, turn: Quat, scale: Vec3) -> Result<u32, Physics3DError> {
+    let index = engine
+        .create_entity()
+        .map_err(Physics3DError::Core)?
+        .index();
+    engine.transform3d_add(
+        index, at.x, at.y, at.z, turn.x, turn.y, turn.z, turn.w, scale.x, scale.y, scale.z,
     )?;
-    assert_eq!(u32::from(written), 1);
-    engine.physics3d_step(0.1)?;
-    let teleported = engine.physics3d_get_body_state(f)?;
-    assert_eq!(teleported.len(), 13);
-    assert_eq!(teleported[0], 20.0);
-    assert_eq!(teleported[1], 21.0);
-    assert_eq!(teleported[2], 22.0);
+    Ok(index)
+}
 
-    let parity = commit(&mut engine)?;
-    assert_eq!(f32_of(&engine, parity, k, 0), 1.0);
-    assert_eq!(f32_of(&engine, parity, k, 4), 2.0);
-    assert_eq!(f32_of(&engine, parity, k, 8), 3.0);
-    assert_eq!(f32_of(&engine, parity, f, 0), 4.0);
-    assert_eq!(f32_of(&engine, parity, f, 4), 5.0);
-    assert_eq!(f32_of(&engine, parity, f, 8), 6.0);
+fn parent(engine: &mut Engine, child: u32, parent: u32) -> Result<(), Physics3DError> {
+    engine
+        .transform3d_set_parent(child, parent)
+        .map_err(Physics3DError::Core)
+}
+
+/// Turn of `angle` radians about the axis `(x, y, z)`.
+fn turn(x: f32, y: f32, z: f32, angle: f32) -> Quat {
+    let (sin, cos) = (angle / 2.0).sin_cos();
+    let length = (x * x + y * y + z * z).sqrt();
+    Quat::new(x * sin / length, y * sin / length, z * sin / length, cos)
+}
+
+/// Puts the body at `at` with `turned`, at rest.
+fn move_body(
+    engine: &mut Engine,
+    index: u32,
+    at: Vec3,
+    turned: Quat,
+) -> Result<(), Physics3DError> {
+    engine.physics3d_set_body_state(
+        index, at.x, at.y, at.z, turned.x, turned.y, turned.z, turned.w, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0,
+    )?;
+    Ok(())
+}
+
+fn node_pose(engine: &Engine, parity: u32, index: u32) -> [f32; 7] {
+    [0, 4, 8, 12, 16, 20, 24].map(|offset| f32_of(engine, parity, index, offset))
+}
+
+/// Same place, and the same turn under either sign of the quaternion.
+fn near(a: [f32; 7], b: [f32; 7]) -> bool {
+    let place = (0..3).all(|axis| (a[axis] - b[axis]).abs() < 1e-3);
+    let dot: f32 = (3..7).map(|part| a[part] * b[part]).sum();
+    place && dot.abs() > 0.999_9
+}
+
+/// Commits, then tells for each body whether its node is at it in the world.
+fn drawn_at_bodies(engine: &mut Engine, bodies: &[u32]) -> Result<Vec<bool>, Physics3DError> {
+    let parity = commit(engine)?;
+    bodies
+        .iter()
+        .map(|&index| {
+            let state = engine.physics3d_get_body_state(index)?;
+            let mut body = [0.0; 7];
+            body.copy_from_slice(&state[..7]);
+            Ok(near(node_pose(engine, parity, index), body))
+        })
+        .collect()
+}
+
+#[test]
+fn writes_kinematic_not_fixed() -> Result<(), Physics3DError> {
+    let mut a = engine_with_world()?;
+    let mut b = engine_with_world()?;
+    let k = body_at(&mut a, KINEMATIC, Vec3::new(1.0, 2.0, 3.0))?;
+    let f = body_at(&mut a, FIXED, Vec3::new(4.0, 5.0, 6.0))?;
+    let other = body_at(&mut b, KINEMATIC, Vec3::new(1.0, 2.0, 3.0))?;
+    assert_eq!(k, other);
+
+    let aim = turn(1.0, 1.0, 0.0, 0.7);
+    a.physics3d_set_kinematic_position(k, 9.0, 8.0, 7.0, aim.x, aim.y, aim.z, aim.w)?;
+    b.physics3d_set_kinematic_position(other, -1.0, -2.0, -3.0, 0.0, 0.0, 0.0, 1.0)?;
+    move_body(&mut a, f, Vec3::new(20.0, 21.0, 22.0), aim)?;
+    a.physics3d_step(0.1)?;
+    b.physics3d_step(0.1)?;
+
+    let parity = commit(&mut a)?;
+    let at_aim = [9.0, 8.0, 7.0, aim.x, aim.y, aim.z, aim.w];
+    assert_eq!(near(node_pose(&a, parity, k), at_aim), true);
+    let built = [4.0, 5.0, 6.0, 0.0, 0.0, 0.0, 1.0];
+    assert_eq!(node_pose(&a, parity, f), built);
+    let parity = commit(&mut b)?;
+    assert_eq!(
+        node_pose(&b, parity, other),
+        [-1.0, -2.0, -3.0, 0.0, 0.0, 0.0, 1.0]
+    );
+
+    // Kinematic to dynamic and back: each kind writes its node.
+    for kind in [DYNAMIC, KINEMATIC] {
+        a.physics3d_set_body_kind(k, kind)?;
+        move_body(&mut a, k, Vec3::new(f32::from(kind), 30.0, 0.0), aim)?;
+        a.physics3d_step(0.1)?;
+        assert_eq!(drawn_at_bodies(&mut a, &[k])?, [true]);
+    }
+    // A fixed body made kinematic starts to write.
+    a.physics3d_set_body_kind(f, KINEMATIC)?;
+    a.physics3d_step(0.1)?;
+    assert_eq!(drawn_at_bodies(&mut a, &[f])?, [true]);
+    Ok(())
+}
+
+#[test]
+fn a_scaled_parent_keeps_the_body_pose() -> Result<(), Physics3DError> {
+    let mut engine = engine_with_world()?;
+    let holder = node(
+        &mut engine,
+        Vec3::new(10.0, -2.0, 3.0),
+        turn(1.0, 2.0, 3.0, 1.1),
+        Vec3::new(2.0, -3.0, 0.5),
+    )?;
+    let d = body_at(&mut engine, DYNAMIC, Vec3::new(1.0, 2.0, 3.0))?;
+    let k = body_at(&mut engine, KINEMATIC, Vec3::new(-4.0, 5.0, -6.0))?;
+    parent(&mut engine, d, holder)?;
+    parent(&mut engine, k, holder)?;
+    move_body(
+        &mut engine,
+        d,
+        Vec3::new(1.0, 2.0, 3.0),
+        turn(0.0, 1.0, 1.0, 0.4),
+    )?;
+    engine.physics3d_step(0.1)?;
+
+    assert_eq!(drawn_at_bodies(&mut engine, &[d, k])?, [true, true]);
+    Ok(())
+}
+
+#[test]
+fn parent_bodies_are_written_first() -> Result<(), Physics3DError> {
+    let mut engine = engine_with_world()?;
+    let at = Vec3::new(1.0, 1.0, 1.0);
+    // Chains of body, body, body: one made top down, one bottom up, so no slot order helps.
+    let down = [
+        body_at(&mut engine, DYNAMIC, at)?,
+        body_at(&mut engine, KINEMATIC, at)?,
+        body_at(&mut engine, DYNAMIC, at)?,
+    ];
+    let low = body_at(&mut engine, DYNAMIC, at)?;
+    let middle = body_at(&mut engine, KINEMATIC, at)?;
+    let up = [body_at(&mut engine, DYNAMIC, at)?, middle, low];
+    for chain in [down, up] {
+        parent(&mut engine, chain[1], chain[0])?;
+        parent(&mut engine, chain[2], chain[1])?;
+    }
+    let all = [down[0], down[1], down[2], up[0], up[1], up[2]];
+    for round in 0..3u8 {
+        for (place, &index) in all.iter().enumerate() {
+            let n = f32::from(round) * 10.0 + place as f32;
+            let turned = turn(1.0, n, 2.0, 0.3 + n);
+            move_body(&mut engine, index, Vec3::new(n, 2.0 * n, -n), turned)?;
+            engine.physics3d_set_kinematic_position(
+                index,
+                n,
+                2.0 * n,
+                -n,
+                turned.x,
+                turned.y,
+                turned.z,
+                turned.w,
+            )?;
+        }
+        engine.physics3d_step(0.1)?;
+        assert_eq!(drawn_at_bodies(&mut engine, &all)?, [true; 6]);
+    }
+
+    // The top of one chain is despawned: the body under it, now a root, stays right.
+    let top = engine.get_entity_generation(down[0]);
+    engine
+        .delete_entity(down[0], top)
+        .map_err(Physics3DError::Core)?;
+    engine.physics3d_step(0.1)?;
+    assert_eq!(drawn_at_bodies(&mut engine, &down[1..])?, [true, true]);
+    Ok(())
+}
+
+#[test]
+fn a_zero_scale_parent_is_ignored() -> Result<(), Physics3DError> {
+    let flat = [
+        Vec3::new(0.0, 1.0, 1.0),
+        Vec3::ZERO,
+        // Its inverse, and the next, are not finite or give no finite place.
+        Vec3::new(1.0, 1e-40, 1.0),
+        Vec3::new(1.0, 1.0, f32::INFINITY),
+    ];
+    for scale in flat {
+        let mut engine = engine_with_world()?;
+        let holder = node(
+            &mut engine,
+            Vec3::new(10.0, 0.0, 0.0),
+            Quat::IDENTITY,
+            scale,
+        )?;
+        let child = body_at(&mut engine, DYNAMIC, Vec3::new(1.0, 2.0, 3.0))?;
+        parent(&mut engine, child, holder)?;
+        engine.physics3d_step(0.1)?;
+        let parity = commit(&mut engine)?;
+        let finite = node_pose(&engine, parity, child)
+            .iter()
+            .all(|part| part.is_finite());
+
+        // With a scale of 1 again, the node is where its own local pose, the built one, puts it.
+        engine.transform3d_set_scale(holder, 1.0, 1.0, 1.0);
+        let parity = commit(&mut engine)?;
+        let kept = node_pose(&engine, parity, child);
+        assert_eq!(
+            kept,
+            [11.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0],
+            "scale {scale:?}"
+        );
+        assert_eq!(finite || !scale.z.is_finite(), true, "scale {scale:?}");
+    }
+    Ok(())
+}
+
+/// A turn of a body that the normalisation of a node changes bit for bit.
+fn unstable_turn(engine: &mut Engine, index: u32) -> Result<bool, Physics3DError> {
+    for step in 1..200u8 {
+        move_body(
+            engine,
+            index,
+            Vec3::ZERO,
+            turn(1.0, 2.0, 3.0, f32::from(step) * 0.031),
+        )?;
+        let s = engine.physics3d_get_body_state(index)?;
+        let held = Quat::normalized_or_identity(s[3], s[4], s[5], s[6]);
+        if held != Quat::new(s[3], s[4], s[5], s[6]) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+#[test]
+fn a_still_turned_body_writes_nothing() -> Result<(), Physics3DError> {
+    let mut engine = engine_with_world()?;
+    for kind in [DYNAMIC, KINEMATIC] {
+        let index = body_at(&mut engine, kind, Vec3::ZERO)?;
+        assert_eq!(unstable_turn(&mut engine, index)?, true);
+        // A sleeping body is not moved by a step: its pose stays bit for bit.
+        engine.physics3d_set_body_sleeping(index, true)?;
+        engine.physics3d_step(0.1)?;
+        commit(&mut engine)?;
+        // A write would refresh the world cache of the root, and so publish this scale
+        // to a commit with no `update_transforms`.
+        engine.transform3d_set_scale(index, 2.0, 2.0, 2.0);
+        engine.physics3d_step(0.1)?;
+        let parity = engine
+            .transform3d_history_commit()
+            .map_err(Physics3DError::Core)?;
+        assert_eq!(f32_of(&engine, parity, index, 28), 1.0, "kind {kind}");
+    }
     Ok(())
 }
