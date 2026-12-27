@@ -176,21 +176,17 @@ impl Side<'_> {
         holds.then(|| next.compute_aabb())
     }
 
-    /// The bare side the body is least past, among those its middle is still outside of. A
-    /// buried body has none.
+    /// A bare side that the body's middle is still outside of. A buried body has none.
     fn way_out(&self) -> Option<Vector> {
         let body = self.body.compute_aabb();
-        let sides = [Vector::X, -Vector::X, Vector::Y, -Vector::Y].into_iter();
-        let open = sides.filter_map(|up| {
+        let mut sides = [Vector::X, -Vector::X, Vector::Y, -Vector::Y].into_iter();
+        sides.find(|&up| {
             let (axis, along) = if up.x == 0.0 { (1, 0) } else { (0, 1) };
-            let level = self.level(axis, up[axis]);
             let from = body.mins[along].max(self.place.mins[along]);
             let to = body.maxs[along].min(self.place.maxs[along]);
-            let outside = (body.center()[axis] - level) * up[axis];
-            let sunk = body.half_extents()[axis] - outside;
-            (outside > 0.0 && !self.covered(axis, up[axis], [from, to])).then_some((sunk, up))
-        });
-        open.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, up)| up)
+            let outside = (body.center()[axis] - self.level(axis, up[axis])) * up[axis];
+            outside > 0.0 && !self.covered(axis, up[axis], [from, to])
+        })
     }
 
     /// Whether every one of `points` is on the side of `axis` that faces `out`, and neighbours
