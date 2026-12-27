@@ -12,6 +12,10 @@ use gwen_core::physics3d::{Physics3DError, PhysicsWorld3D};
 
 type Fallible<T = ()> = Result<T, Physics3DError>;
 type Trace = Vec<(u32, u32)>;
+/// `(skin, step height, impulses on dynamic bodies, a box instead of the capsule)`.
+type Hero = (f32, f32, bool, bool);
+/// `(layers, mask, sensor)` of a collider.
+type Filter = (u32, u32, bool);
 
 const DT: f32 = 1.0 / 60.0;
 const FIXED: u8 = 0;
@@ -23,54 +27,42 @@ const SKIN: f32 = 0.02;
 /// Centre height of a hero one gap above y = 0: radius 0.3, half height 0.5.
 const REST: f32 = 0.82;
 const OWN: u32 = 3;
-const UP: [f32; 3] = [0.0, 1.0, 0.0];
-const BACK: [f32; 3] = [-1.0, 0.0, 0.0];
-const ALL: (u32, u32) = (u32::MAX, u32::MAX);
+/// An entry: the normal, then `touched`.
+const UP: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
+const BACK: [f32; 4] = [-1.0, 0.0, 0.0, 1.0];
+const BACK_NEAR: [f32; 4] = [-1.0, 0.0, 0.0, 0.0];
+const ALL: Filter = (u32::MAX, u32::MAX, false);
+const CAPSULE: Hero = (SKIN, 0.0, true, false);
+const BOX: Hero = (SKIN, 0.0, true, true);
+const CLIMBS: Hero = (SKIN, 0.4, true, false);
+
+/// A box of `kind` at `at` and a hero at `from`: `(scene, box, hero)`.
+fn duel(side: f32, kind: u8, at: [f32; 3], from: [f32; 3], h: Hero) -> Fallible<(Scene, u32, u32)> {
+    let mut scene = Scene::new(side);
+    let body = scene.block(kind, at, [0.3, 0.4, 0.4])?;
+    let hero = scene.hero(from, h)?;
+    Ok((scene, body, hero))
+}
+
+fn pushing(impulses: bool) -> Hero {
+    (SKIN, 0.0, impulses, false)
+}
 
 /// Miri plays the first way only.
 fn dirs() -> impl Iterator<Item = f32> {
     [1.0, -1.0].into_iter().take(if cfg!(miri) { 1 } else { 2 })
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Meet {
-    slot: u32,
-    other: u32,
-    own: u32,
-    normal: [f32; 3],
-    touched: u32,
+fn enemies() -> impl Iterator<Item = (f32, u8, bool)> {
+    dirs().flat_map(|side| KINDS.map(|(kind, impulses)| (side, kind, impulses)))
 }
 
-#[derive(Clone, Copy)]
-struct Hero {
-    skin: f32,
-    step: f32,
-    impulses: bool,
-    /// A box of half extents 0.3, 0.5, 0.3 instead of the capsule.
-    boxed: bool,
-}
-
-const CAPSULE: Hero = Hero {
-    skin: SKIN,
-    step: 0.0,
-    impulses: true,
-    boxed: false,
-};
-const BOX: Hero = Hero {
-    boxed: true,
-    ..CAPSULE
-};
-
-fn pushing(impulses: bool) -> Hero {
-    Hero {
-        impulses,
-        ..CAPSULE
-    }
-}
+/// `[slot, collider, own]` and `[normal x, y, z, touched]` of an entry, x forward.
+type Meet = ([u32; 3], [f32; 4]);
 
 struct Scene {
     world: PhysicsWorld3D,
-    next: u32,
+    n: u32,
     side: f32,
 }
 
@@ -86,63 +78,49 @@ fn words(world: &PhysicsWorld3D) -> [u32; 113] {
 
 /// The normal and `touched` of the only entry of `slot`, empty when it is not listed.
 fn of(meets: &[Meet], slot: u32) -> Vec<f32> {
-    let found = meets.iter().filter(|meet| meet.slot == slot);
-    found.flat_map(|m| entry(m.normal, m.touched)).collect()
-}
-
-fn entry(normal: [f32; 3], touched: u32) -> Vec<f32> {
-    let [x, y, z] = normal;
-    vec![x, y, z, touched as f32]
+    let found = meets.iter().filter(|meet| meet.0[0] == slot);
+    found.flat_map(|meet| meet.1).collect()
 }
 
 #[track_caller]
-fn check(found: &[f32], want: &[f32], case: impl std::fmt::Display) {
+fn met(meets: &[Meet], slot: u32, want: &[f32], case: impl std::fmt::Display) {
+    let found = of(meets, slot);
     let near = |(a, b): (&f32, &f32)| (a - b).abs() < 0.01;
     let same = found.len() == want.len() && found.iter().zip(want).all(near);
     assert_eq!(same, true, "{case}: {found:?}, not {want:?}");
 }
 
 fn seen(meets: &[Meet]) -> Trace {
-    meets.iter().map(|m| (m.slot, m.touched)).collect()
+    meets.iter().map(|m| (m.0[0], m.1[3] as u32)).collect()
 }
 
 impl Scene {
     /// A world without gravity: a body stays where a scene puts it.
     fn new(side: f32) -> Self {
         let world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
-        Self {
-            world,
-            next: 0,
-            side,
-        }
+        Self { world, n: 0, side }
     }
 
     fn body(&mut self, kind: u8, [x, y, z]: [f32; 3]) -> u32 {
-        let slot = self.next;
-        self.next += 1;
+        let slot = self.n;
+        self.n += 1;
         let x = self.side * x;
         let added = self.world.add_body(slot, x, y, z, kind, 1.0, 0.0, 0.0);
         assert_eq!(added, true, "body {slot}");
         slot
     }
 
-    fn boxed(
-        &mut self,
-        slot: u32,
-        [hx, hy, hz]: [f32; 3],
-        [x, y, z]: [f32; 3],
-        id: u32,
-        (layer, mask): (u32, u32),
-        sensor: bool,
-    ) -> Fallible {
+    fn boxed(&mut self, slot: u32, half: [f32; 3], at: [f32; 3], id: u32, f: Filter) -> Fallible {
+        let ([hx, hy, hz], [x, y, z], (layers, mask, sensor)) = (half, at, f);
         let x = self.side * x;
-        self.world
-            .add_box_collider(slot, hx, hy, hz, x, y, z, sensor, 0.5, 0.0, layer, mask, id)
+        self.world.add_box_collider(
+            slot, hx, hy, hz, x, y, z, sensor, 0.5, 0.0, layers, mask, id,
+        )
     }
 
     fn block(&mut self, kind: u8, at: [f32; 3], half: [f32; 3]) -> Fallible<u32> {
         let slot = self.body(kind, at);
-        self.boxed(slot, half, [0.0; 3], 0, ALL, false)?;
+        self.boxed(slot, half, [0.0; 3], 0, ALL)?;
         Ok(slot)
     }
 
@@ -156,16 +134,15 @@ impl Scene {
     }
 
     /// A listening hero at `at`, then one step.
-    fn hero(&mut self, at: [f32; 3], hero: Hero) -> Fallible<u32> {
+    fn hero(&mut self, at: [f32; 3], (skin, step, push, boxed): Hero) -> Fallible<u32> {
         let slot = self.body(KINEMATIC, at);
-        if hero.boxed {
-            self.boxed(slot, [0.3, 0.5, 0.3], [0.0; 3], OWN, ALL, false)?;
+        if boxed {
+            self.boxed(slot, [0.3, 0.5, 0.3], [0.0; 3], OWN, ALL)?;
         } else {
             self.world.add_capsule_collider(
                 slot, 0.3, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL.0, ALL.1, OWN, None,
             )?;
         }
-        let (step, skin, push) = (hero.step, hero.skin, hero.impulses);
         self.world
             .add_character_controller(slot, step, 46.0, skin, 0.2, true, push)?;
         self.world.character_listen(slot, true)?;
@@ -199,16 +176,9 @@ impl Scene {
     fn list(&self) -> Vec<Meet> {
         let words = words(&self.world);
         let entries = words[1..].chunks(7).take(words[0] as usize);
-        let meet = |e: &[u32]| Meet {
-            slot: e[0],
-            other: e[1],
-            own: e[2],
-            normal: [
-                self.side * f32::from_bits(e[3]),
-                f32::from_bits(e[4]),
-                f32::from_bits(e[5]),
-            ],
-            touched: e[6],
+        let meet = |e: &[u32]| {
+            let [x, y, z] = [3, 4, 5].map(|i| f32::from_bits(e[i]));
+            ([e[0], e[1], e[2]], [self.side * x, y, z, e[6] as f32])
         };
         entries.map(meet).collect()
     }
@@ -262,7 +232,7 @@ fn listen() -> Fallible {
     let second = scene.hero([5.18, 0.0, 0.0], CAPSULE)?;
     scene.world.character_listen(second, false)?;
     let third = scene.body(KINEMATIC, [5.18, 0.0, 3.0]);
-    scene.boxed(third, [0.3; 3], [0.0; 3], OWN, ALL, false)?;
+    scene.boxed(third, [0.3; 3], [0.0; 3], OWN, ALL)?;
     scene.control(third)?;
     let first = [(wall, 1)];
     assert_eq!(seen(&scene.go(hero, [0.0; 3])?), first);
@@ -285,7 +255,7 @@ fn list_words() -> Fallible {
 
     let mut scene = Scene::new(1.0);
     let wall = scene.body(FIXED, [1.0, 0.0, 0.0]);
-    scene.boxed(wall, [0.5, 1.0, 1.0], [0.0; 3], 7, ALL, false)?;
+    scene.boxed(wall, [0.5, 1.0, 1.0], [0.0; 3], 7, ALL)?;
     let hero = scene.hero([0.18, 0.0, 0.0], CAPSULE)?;
     let away = scene.hero([-5.0, 0.0, 0.0], CAPSULE)?;
     let bare = scene.body(KINEMATIC, [-8.0, 0.0, 0.0]);
@@ -293,7 +263,7 @@ fn list_words() -> Fallible {
     scene.world.character_listen(bare, true)?;
     scene.go(hero, [0.0; 3])?;
     assert_eq!(words(&scene.world)[..4], [1, wall, 7, OWN], "the words");
-    check(&of(&scene.list(), wall), &entry(BACK, 1), "the entry");
+    met(&scene.list(), wall, &BACK, "the entry");
     for nothing in [away, bare] {
         scene.go(hero, [0.0; 3])?;
         scene.go(nothing, [0.0; 3])?;
@@ -312,19 +282,15 @@ fn list_words() -> Fallible {
 
 #[test]
 fn landing() -> Fallible {
-    for (side, (kind, impulses)) in dirs().flat_map(|d| KINDS.map(|k| (d, k))) {
+    for (side, kind, impulses) in enemies() {
         let mut scene = Scene::new(side);
         scene.floor(0.0)?;
         let enemy = scene.block(kind, [0.0, 0.5, 0.0], [0.5, 0.5, 0.5])?;
         let hero = scene.hero([0.0, 1.0 + REST + 0.2, 0.0], pushing(impulses))?;
         for by in [-0.5, -0.02] {
             let meets = scene.go(hero, [0.0, by, 0.0])?;
-            check(
-                &of(&meets, enemy),
-                &entry(UP, 1),
-                format!("{kind} {meets:?}"),
-            );
-            assert_eq!(meets.iter().all(|m| m.own == OWN), true, "{meets:?}");
+            met(&meets, enemy, &UP, kind);
+            assert_eq!(meets.iter().all(|m| m.0[2] == OWN), true, "{meets:?}");
         }
     }
     Ok(())
@@ -332,54 +298,46 @@ fn landing() -> Fallible {
 
 #[test]
 fn head_on() -> Fallible {
-    for (side, (kind, impulses)) in dirs().flat_map(|d| KINDS.map(|k| (d, k))) {
-        let push = pushing(impulses);
+    for (side, kind, impulses) in enemies() {
         // Into a still one.
         let mut scene = Scene::new(side);
         scene.floor(0.0)?;
         let enemy = scene.block(kind, [1.2, REST, 0.0], [0.3, 0.4, 0.5])?;
-        let hero = scene.hero([0.0, REST, 0.0], push)?;
+        let hero = scene.hero([0.0, REST, 0.0], pushing(impulses))?;
         let meets = scene.go(hero, [1.0, -0.02, 0.0])?;
-        check(&of(&meets, enemy), &entry(BACK, 1), format!("{kind} still"));
+        met(&meets, enemy, &BACK, kind);
         // Face to face: each move that the enemy shortens, it is met.
-        let mut scene = Scene::new(side);
-        let enemy = scene.block(kind, [1.2, REST, 0.0], [0.3, 0.4, 0.5])?;
-        let hero = scene.hero([0.2, REST, 0.0], push)?;
-        let (mut x, mut met) = (1.2, 0);
+        let at = [1.2, REST, 0.0];
+        let (mut scene, enemy, hero) = duel(side, kind, at, [0.2, REST, 0.0], pushing(impulses))?;
+        let (mut x, mut hits) = (1.2, 0);
         for n in 0..12 {
             x -= 0.05;
             scene.drive(kind, enemy, [x, REST, 0.0], -0.05 / DT);
             let from = scene.at(hero)[0];
             let meets = scene.go(hero, [0.05, 0.0, 0.0])?;
             if scene.at(hero)[0] - from < 0.049 {
-                check(&of(&meets, enemy), &entry(BACK, 1), format!("{kind} {n}"));
-                met += 1;
+                met(&meets, enemy, &BACK, format!("{kind} {n}"));
+                hits += 1;
             }
         }
-        assert_eq!(met > 2, true, "{kind}: {met}");
+        assert_eq!(hits > 2, true, "{kind}: {hits}");
     }
     Ok(())
 }
 
 #[test]
 fn behind() -> Fallible {
-    let cases = dirs().flat_map(|d| KINDS.map(|k| (d, k)));
-    for ((side, (kind, impulses)), speed) in
-        cases.flat_map(|case| [0.1, 0.5, 2.0].map(|s| (case, s)))
-    {
+    for (side, kind, impulses) in enemies() {
         // `from` 1: the hero catches an enemy that leaves. -1: the enemy catches the hero.
-        for from in [1.0_f32, -1.0] {
-            let mut scene = Scene::new(side);
+        let speeds = [0.1, 0.5, 2.0].into_iter();
+        for (speed, from) in speeds.flat_map(|s| [(s, 1.0_f32), (s, -1.0)]) {
             let closing = speed * DT;
-            let (walk, leave) = if from > 0.0 {
-                (0.02 + closing, 0.02)
-            } else {
-                (0.02, 0.02 + closing)
-            };
+            let walk = 0.02 + closing * from.max(0.0);
+            let leave = 0.02 + closing * (-from).max(0.0);
             let mut x = from * (0.6 + SKIN + 3.0 * closing);
-            let enemy = scene.block(kind, [x, 0.0, 0.0], [0.3, 0.4, 0.4])?;
-            let hero = scene.hero([0.0; 3], pushing(impulses))?;
-            let mut met = 0;
+            let (at, push) = ([x, 0.0, 0.0], pushing(impulses));
+            let (mut scene, enemy, hero) = duel(side, kind, at, [0.0; 3], push)?;
+            let mut hits = 0;
             for n in 0..10 {
                 let apart = (scene.at(enemy)[0] - scene.at(hero)[0]).abs() - 0.6;
                 let reach = if from > 0.0 { walk } else { 0.0 };
@@ -387,13 +345,12 @@ fn behind() -> Fallible {
                 scene.drive(kind, enemy, [x, 0.0, 0.0], leave / DT);
                 let meets = scene.go(hero, [walk, 0.0, 0.0])?;
                 if apart - reach <= SKIN {
-                    let want = entry([-from, 0.0, 0.0], 1);
                     let case = format!("{kind} {speed} {from} move {n} apart {apart}");
-                    check(&of(&meets, enemy), &want, case);
-                    met += 1;
+                    met(&meets, enemy, &[-from, 0.0, 0.0, 1.0], case);
+                    hits += 1;
                 }
             }
-            assert_eq!(met > 2, true, "{kind} {speed} {from}: {met}");
+            assert_eq!(hits > 2, true, "{kind} {speed} {from}: {hits}");
         }
     }
     Ok(())
@@ -401,11 +358,9 @@ fn behind() -> Fallible {
 
 #[test]
 fn walked_into() -> Fallible {
-    for (side, (kind, impulses)) in dirs().flat_map(|d| KINDS.map(|k| (d, k))) {
-        let mut scene = Scene::new(side);
-        let mut x = 0.65;
-        let enemy = scene.block(kind, [x, 0.0, 0.0], [0.3, 0.4, 0.4])?;
-        let hero = scene.hero([0.0; 3], pushing(impulses))?;
+    for (side, kind, impulses) in enemies() {
+        let (mut x, push) = (0.65, pushing(impulses));
+        let (mut scene, enemy, hero) = duel(side, kind, [x, 0.0, 0.0], [0.0; 3], push)?;
         let (mut near, mut against) = (0, 0);
         for n in 0..10 {
             let apart = scene.at(enemy)[0] - scene.at(hero)[0] - 0.6;
@@ -414,10 +369,10 @@ fn walked_into() -> Fallible {
             let meets = scene.go(hero, [0.0; 3])?;
             let case = format!("{kind} move {n} apart {apart}");
             if apart <= SKIN + 0.001 {
-                check(&of(&meets, enemy), &entry(BACK, 1), case);
+                met(&meets, enemy, &BACK, case);
                 against += 1;
             } else if apart > 1.3 * SKIN {
-                check(&of(&meets, enemy), &entry(BACK, 0), case);
+                met(&meets, enemy, &BACK_NEAR, case);
                 near += 1;
             }
         }
@@ -426,21 +381,13 @@ fn walked_into() -> Fallible {
     Ok(())
 }
 
-/// A capsule hero of `skin` at the origin, and a still box `apart` in front of it.
-fn apart(side: f32, skin: f32, apart: f32) -> Fallible<(Scene, u32, u32)> {
-    let mut scene = Scene::new(side);
-    let body = scene.block(FIXED, [0.6 + apart, 0.0, 0.0], [0.3, 0.4, 0.4])?;
-    let hero = scene.hero([0.0; 3], Hero { skin, ..CAPSULE })?;
-    Ok((scene, hero, body))
-}
-
 /// The entry of a body `at` from a hero that does not move, the same for 30 moves.
-fn rests(side: f32, skin: f32, at: f32, touched: Option<u32>) -> Fallible {
-    let (mut scene, hero, body) = apart(side, skin, at)?;
-    let want = touched.map_or_else(Vec::new, |touched| entry(BACK, touched));
+fn rests(side: f32, skin: f32, at: f32, want: &[f32]) -> Fallible {
+    let (at_x, hero) = ([0.6 + at, 0.0, 0.0], (skin, 0.0, true, false));
+    let (mut scene, body, hero) = duel(side, FIXED, at_x, [0.0; 3], hero)?;
     for n in 0..30 {
         let meets = scene.go(hero, [0.0; 3])?;
-        check(&of(&meets, body), &want, format!("{skin} at {at}: {n}"));
+        met(&meets, body, want, format!("{skin} at {at}: {n}"));
     }
     Ok(())
 }
@@ -449,23 +396,17 @@ fn rests(side: f32, skin: f32, at: f32, touched: Option<u32>) -> Fallible {
 fn near() -> Fallible {
     for side in dirs() {
         for (skin, listed, not) in [(SKIN, 0.06, 0.09), (0.1, 0.16, 0.2)] {
-            rests(side, skin, 1.2 * skin, Some(1))?;
-            rests(side, skin, 1.5 * skin, Some(0))?;
-            rests(side, skin, listed, Some(0))?;
-            rests(side, skin, not, None)?;
+            rests(side, skin, 1.2 * skin, &BACK)?;
+            rests(side, skin, 1.5 * skin, &BACK_NEAR)?;
+            rests(side, skin, listed, &BACK_NEAR)?;
+            rests(side, skin, not, &[])?;
         }
         // Stopped by it, then it leaves by the step of 2 m/s: still listed.
-        let mut scene = Scene::new(side);
-        let body = scene.block(KINEMATIC, [0.7, 0.0, 0.0], [0.3, 0.4, 0.4])?;
-        let hero = scene.hero([0.0; 3], CAPSULE)?;
+        let (mut scene, body, hero) = duel(side, KINEMATIC, [0.7, 0.0, 0.0], [0.0; 3], CAPSULE)?;
         scene.place(body, [0.7 + 2.0 * DT, 0.0, 0.0]);
         let meets = scene.go(hero, [0.5, 0.0, 0.0])?;
-        check(&of(&meets, body), &entry(BACK, 1), "stopped");
-        check(
-            &of(&scene.go(hero, [0.0; 3])?, body),
-            &entry(BACK, 0),
-            "left",
-        );
+        met(&meets, body, &BACK, "stopped");
+        met(&scene.go(hero, [0.0; 3])?, body, &BACK_NEAR, "left");
     }
     Ok(())
 }
@@ -473,13 +414,14 @@ fn near() -> Fallible {
 #[test]
 fn no_skin() -> Fallible {
     for side in dirs() {
-        rests(side, 0.0, 0.005, Some(1))?;
-        rests(side, 0.0, 0.05, Some(0))?;
-        rests(side, 0.0, 0.08, None)?;
-        let (mut scene, hero, body) = apart(side, 0.0, 0.05)?;
+        rests(side, 0.0, 0.005, &BACK)?;
+        rests(side, 0.0, 0.05, &BACK_NEAR)?;
+        rests(side, 0.0, 0.08, &[])?;
+        let hero = (0.0, 0.0, true, false);
+        let (mut scene, body, hero) = duel(side, FIXED, [0.65, 0.0, 0.0], [0.0; 3], hero)?;
         for n in 0..30 {
             let meets = scene.go(hero, [0.1, 0.0, 0.0])?;
-            check(&of(&meets, body), &entry(BACK, 1), format!("pushed {n}"));
+            met(&meets, body, &BACK, format!("pushed {n}"));
         }
     }
     Ok(())
@@ -502,8 +444,9 @@ fn grounded(
         let (on, normal, ground) = scene.five();
         assert_eq!(on, 1.0, "move {n} is grounded");
         let case = format!("move {n}, ground {ground}: {meets:?}");
-        check(&of(&meets, ground), &entry(normal, 1), case);
-        let mut slots: Vec<u32> = meets.iter().map(|meet| meet.slot).collect();
+        let [x, y, z] = normal;
+        met(&meets, ground, &[x, y, z, 1.0], case);
+        let mut slots: Vec<u32> = meets.iter().map(|meet| meet.0[0]).collect();
         slots.sort_unstable();
         let once = slots.windows(2).all(|pair| pair[0] != pair[1]);
         assert_eq!(once, true, "move {n}: {meets:?}");
@@ -514,17 +457,15 @@ fn grounded(
 
 /// A flat mesh of triangles, or one that rises along x by `rise` per metre.
 fn mesh(scene: &mut Scene, rise: f32) -> Fallible<u32> {
-    let slot = scene.body(FIXED, [0.0; 3]);
-    let (mut points, mut faces) = (Vec::new(), Vec::new());
-    for (i, k) in (0..17_u16).flat_map(|i| (0..17_u16).map(move |k| (i, k))) {
-        let x = 0.25 * f32::from(i) - 2.0;
-        points.extend([scene.side * x, rise * x, 0.25 * f32::from(k) - 2.0]);
-        if i < 16 && k < 16 {
-            let at = u32::from(17 * i + k);
-            faces.extend([at, at + 1, at + 17, at + 17, at + 1, at + 18]);
-        }
-    }
-    scene.world.add_mesh_collider(
+    let (slot, side) = (scene.body(FIXED, [0.0; 3]), scene.side);
+    let at = |n: u16| 0.25 * f32::from(n) - 2.0;
+    let point = |n: u16| [side * at(n / 17), rise * at(n / 17), at(n % 17)];
+    let points: Vec<f32> = (0..289).flat_map(point).collect();
+    // 16 by 16 cells: the first corner of a cell skips the last point of each row.
+    let quad = |a: u32| [a, a + 1, a + 17, a + 17, a + 1, a + 18];
+    let faces: Vec<u32> = (0..256).flat_map(|c| quad(c + c / 16)).collect();
+    let world = &mut scene.world;
+    world.add_mesh_collider(
         slot, &points, &faces, 0.0, 0.0, 0.0, false, 0.5, 0.0, 1, 1, 0,
     )?;
     Ok(slot)
@@ -549,7 +490,7 @@ fn ground() -> Fallible {
                 _ => {
                     let slot = scene.body(FIXED, [0.0, -0.5, 0.0]);
                     for (x, hx, id) in [(-1.05, 0.95, 0), (0.0, 0.1, 1), (1.05, 0.95, 2)] {
-                        scene.boxed(slot, [hx, 0.5, 2.0], [x, 0.0, 0.0], id, ALL, false)?;
+                        scene.boxed(slot, [hx, 0.5, 2.0], [x, 0.0, 0.0], id, ALL)?;
                     }
                     slot
                 }
@@ -591,7 +532,7 @@ fn ground() -> Fallible {
         let hero = scene.hero([0.0, 0.84, 0.0], CAPSULE)?;
         let meets = scene.go(hero, [0.0; 3])?;
         assert_eq!(scene.five().2, under, "grounded");
-        check(&of(&meets, under), &entry(UP, 1), "0.04 over the floor");
+        met(&meets, under, &UP, "0.04 over the floor");
     }
     Ok(())
 }
@@ -609,33 +550,22 @@ fn order() -> Fallible {
         let behind = scene.block(FIXED, [-0.52, 2.0, 0.0], [0.2, 0.3, 0.3])?;
         let hero = scene.hero([0.0, 2.0, 0.0], BOX)?;
         let meets = scene.go(hero, [1.0, -2.0, 0.0])?;
-        let want = [
-            (above, 1),
-            (behind, 1),
-            (floor, 1),
-            (wall, 1),
-            (ahead, 0),
-            (over, 0),
-        ];
-        assert_eq!(seen(&meets), want, "{meets:?}");
+        let (slots, touched): (Vec<u32>, Vec<u32>) = seen(&meets).into_iter().unzip();
+        let want = [above, behind, floor, wall, ahead, over];
+        assert_eq!(slots, want, "{meets:?}");
+        assert_eq!(touched, [1, 1, 1, 1, 0, 0], "{meets:?}");
         // Astride two boxes, and against two side by side: one cast hits both.
-        for first in [-0.3, 0.3] {
-            let mut scene = Scene::new(side);
-            let mut two = Vec::new();
-            for x in [first, -first] {
-                two.push(scene.block(FIXED, [x, 0.0, 0.0], [0.25, 0.5, 0.5])?);
+        for f in [-0.3, 0.3] {
+            let astride = [[f, 0.0, 0.0], [-f, 0.0, 0.0], [0.25, 0.5, 0.5]];
+            let beside = [[1.0, 0.0, f], [1.0, 0.0, -f], [0.2, 0.5, 0.25]];
+            let falls = (astride, [0.0, 2.0, 0.0], [0.0, -2.0, 0.0]);
+            for ([a, b, half], from, by) in [falls, (beside, [0.0; 3], [1.0, 0.0, 0.0])] {
+                let mut scene = Scene::new(side);
+                let two = [scene.block(FIXED, a, half)?, scene.block(FIXED, b, half)?];
+                let hero = scene.hero(from, BOX)?;
+                let meets = scene.go(hero, by)?;
+                assert_eq!(seen(&meets), two.map(|slot| (slot, 1)), "{f} {by:?}");
             }
-            let hero = scene.hero([0.0, 2.0, 0.0], BOX)?;
-            let meets = scene.go(hero, [0.0, -2.0, 0.0])?;
-            assert_eq!(seen(&meets), [(two[0], 1), (two[1], 1)], "astride {first}");
-            let mut scene = Scene::new(side);
-            let mut two = Vec::new();
-            for z in [first, -first] {
-                two.push(scene.block(FIXED, [1.0, 0.0, z], [0.2, 0.5, 0.25])?);
-            }
-            let hero = scene.hero([0.0; 3], BOX)?;
-            let meets = scene.go(hero, [1.0, 0.0, 0.0])?;
-            assert_eq!(seen(&meets), [(two[0], 1), (two[1], 1)], "side {first}");
         }
     }
     Ok(())
@@ -695,21 +625,21 @@ fn one_entry() -> Fallible {
         // The walk hits collider 5. Collider 7 is near at the end: the first found stays.
         let mut scene = Scene::new(side);
         let wall = scene.body(FIXED, [1.3, 0.0, 0.0]);
-        scene.boxed(wall, [0.2, 0.3, 0.3], [0.0, -0.3, 0.0], 5, ALL, false)?;
-        scene.boxed(wall, [0.2, 0.3, 0.3], [0.05, 0.4, 0.0], 7, ALL, false)?;
+        scene.boxed(wall, [0.2, 0.3, 0.3], [0.0, -0.3, 0.0], 5, ALL)?;
+        scene.boxed(wall, [0.2, 0.3, 0.3], [0.05, 0.4, 0.0], 7, ALL)?;
         let hero = scene.hero([0.0; 3], BOX)?;
         let meets = scene.go(hero, [1.5, 0.0, 0.0])?;
-        check(&of(&meets, wall), &entry(BACK, 1), "walked");
-        assert_eq!(meets.first().map(|m| m.other), Some(5), "{meets:?}");
+        met(&meets, wall, &BACK, "walked");
+        assert_eq!(meets.first().map(|m| m.0[1]), Some(5), "{meets:?}");
         // The walk hits the wall of the body the fall ends on: collider and normal of the ground.
         let mut scene = Scene::new(side);
         let body = scene.body(FIXED, [0.0; 3]);
-        scene.boxed(body, [5.0, 0.5, 1.0], [0.0, -0.5, 0.0], 7, ALL, false)?;
-        scene.boxed(body, [0.2, 1.0, 1.0], [1.2, 1.0, 0.0], 5, ALL, false)?;
+        scene.boxed(body, [5.0, 0.5, 1.0], [0.0, -0.5, 0.0], 7, ALL)?;
+        scene.boxed(body, [0.2, 1.0, 1.0], [1.2, 1.0, 0.0], 5, ALL)?;
         let hero = scene.hero([0.0, 1.0, 0.0], BOX)?;
         let meets = scene.go(hero, [1.0, -1.0, 0.0])?;
-        check(&of(&meets, body), &entry(UP, 1), "the ground");
-        assert_eq!(meets.first().map(|m| m.other), Some(7), "{meets:?}");
+        met(&meets, body, &UP, "the ground");
+        assert_eq!(meets.first().map(|m| m.0[1]), Some(7), "{meets:?}");
     }
     Ok(())
 }
@@ -721,17 +651,17 @@ fn not_listed() -> Fallible {
         let half = [0.1, 0.1, 0.1];
         let control = scene.block(FIXED, [0.42, 0.0, 0.0], half)?;
         let sensor = scene.body(FIXED, [-0.42, 0.0, 0.0]);
-        scene.boxed(sensor, half, [0.0; 3], 0, ALL, true)?;
+        scene.boxed(sensor, half, [0.0; 3], 0, (ALL.0, ALL.1, true))?;
         let off = scene.block(FIXED, [0.0, 0.0, 0.42], half)?;
         let asleep = scene.block(FIXED, [0.0, 0.0, -0.42], half)?;
         // In a group the hero does not see, then one that does not see the hero.
-        for (x, groups) in [(0.42, (2, u32::MAX)), (-0.42, (4, !1))] {
+        for (x, groups) in [(0.42, (2, u32::MAX, false)), (-0.42, (4, !1, false))] {
             let slot = scene.body(FIXED, [x, 0.3, 0.0]);
-            scene.boxed(slot, half, [0.0; 3], 0, groups, false)?;
+            scene.boxed(slot, half, [0.0; 3], 0, groups)?;
         }
         let hero = scene.body(KINEMATIC, [0.0; 3]);
-        scene.boxed(hero, [0.3, 0.5, 0.3], [0.0; 3], OWN, (1, !2), false)?;
-        scene.boxed(hero, half, [0.0; 3], 9, (1, !2), false)?;
+        scene.boxed(hero, [0.3, 0.5, 0.3], [0.0; 3], OWN, (1, !2, false))?;
+        scene.boxed(hero, half, [0.0; 3], 9, (1, !2, false))?;
         scene.control(hero)?;
         scene.world.character_listen(hero, true)?;
         scene.world.step(DT)?;
@@ -750,15 +680,14 @@ fn trial_moves() -> Fallible {
     for side in dirs() {
         // On a kinematic ground the auto-step climbs the crate, sees it is dynamic, and runs
         // again without steps. What only the first run hits is not met.
-        for (kind, step) in [(KINEMATIC, 0.4), (FIXED, 0.4)] {
+        for kind in [KINEMATIC, FIXED] {
             let mut scene = Scene::new(side);
             scene.block(kind, [0.0, -0.5, 0.0], [8.0, 0.5, 2.0])?;
             let crate_ = scene.block(DYNAMIC, [0.8, 0.11, 0.0], [0.2, 0.1, 0.5])?;
             let over = scene.block(FIXED, [1.3, 1.87, 0.0], [0.3, 0.15, 0.5])?;
-            let climbs = Hero { step, ..CAPSULE };
-            let hero = scene.hero([0.0, REST, 0.0], climbs)?;
+            let hero = scene.hero([0.0, REST, 0.0], CLIMBS)?;
             let meets = scene.go(hero, [1.0, 0.0, 0.0])?;
-            check(&of(&meets, over), &[], format!("{kind}: over"));
+            met(&meets, over, &[], format!("{kind}: over"));
             let found = of(&meets, crate_);
             assert_eq!(found.last(), Some(&1.0), "{kind}: the crate {meets:?}");
         }
@@ -767,14 +696,10 @@ fn trial_moves() -> Fallible {
         scene.floor(0.0)?;
         let wall = scene.block(FIXED, [1.0, 0.15, 0.0], [0.3, 0.15, 0.5])?;
         let ceiling = scene.block(FIXED, [0.0, 1.87, 0.0], [2.0, 0.15, 0.5])?;
-        let climbs = Hero {
-            step: 0.4,
-            ..CAPSULE
-        };
-        let hero = scene.hero([0.0, REST, 0.0], climbs)?;
+        let hero = scene.hero([0.0, REST, 0.0], CLIMBS)?;
         for _ in 0..8 {
             let meets = scene.go(hero, [0.1, -0.02, 0.0])?;
-            check(&of(&meets, ceiling), &[], "ceiling");
+            met(&meets, ceiling, &[], "ceiling");
         }
         let meets = scene.go(hero, [0.1, -0.02, 0.0])?;
         assert_eq!(of(&meets, wall).last(), Some(&1.0), "{meets:?}");
@@ -790,11 +715,7 @@ fn walk(side: f32, listening: bool) -> Fallible<(Vec<u32>, usize)> {
     scene.block(FIXED, [1.5, 0.15, 0.0], [0.5, 0.15, 1.0])?;
     scene.block(FIXED, [4.0, 1.5, 0.0], [0.5, 1.5, 1.0])?;
     scene.block(DYNAMIC, [0.7, 0.2, 0.0], [0.2, 0.2, 0.2])?;
-    let climbs = Hero {
-        step: 0.4,
-        ..CAPSULE
-    };
-    let hero = scene.hero([0.0, REST, 0.0], climbs)?;
+    let hero = scene.hero([0.0, REST, 0.0], CLIMBS)?;
     scene.world.character_listen(hero, listening)?;
     let (mut bits, mut met, mut x) = (Vec::new(), 0, 0.0);
     for n in 0..if cfg!(miri) { 30 } else { 260 } {
@@ -810,7 +731,7 @@ fn walk(side: f32, listening: bool) -> Fallible<(Vec<u32>, usize)> {
         let (grounded, normal, ground) = scene.five();
         bits.extend([grounded, normal[0], normal[1], normal[2]].map(f32::to_bits));
         bits.push(ground);
-        for slot in 0..scene.next {
+        for slot in 0..scene.n {
             bits.extend(scene.world.get_body_state(slot).iter().map(|v| v.to_bits()));
         }
     }
@@ -851,7 +772,7 @@ fn carried() -> Fallible {
         let meets = scene.go(hero, [0.0; 3])?;
         let moved = scene.at(hero)[0] - from;
         assert_eq!(moved > 0.01 && moved < 0.03, true, "stopped: {moved}");
-        check(&of(&meets, wall), &entry(BACK, 1), format!("{meets:?}"));
+        met(&meets, wall, &BACK, format!("{meets:?}"));
     }
     Ok(())
 }
