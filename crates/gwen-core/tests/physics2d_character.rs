@@ -545,7 +545,8 @@ fn refused_move() -> Fallible {
     }
     scene.engine.physics_step(DT)?;
     assert_eq!(scene.place(hero)?, (0.0, 1.0), "a refusal moves nothing");
-    for index in 0..7 {
+    // Word 6 takes bits only.
+    for index in 0..6 {
         let mut numbers = ask;
         numbers[index] = EXTENT;
         let words = scene.call(hero, numbers)?;
