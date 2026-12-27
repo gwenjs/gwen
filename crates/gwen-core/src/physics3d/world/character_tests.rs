@@ -692,3 +692,33 @@ fn equal_grounds_give_the_nearest() -> Checked {
     }
     Ok(())
 }
+
+#[test]
+fn one_way_and_no_entity_meets() -> Checked {
+    for dir in DIRS {
+        // The hero is not entity 0: a collider of the world has the user data of that slot.
+        let mut world = floored();
+        body(&mut world, 4, KINEMATIC, 0.0, REST);
+        attach(&mut world, 4, capsule());
+        control(&mut world, 4, 0.5, 0.2)?;
+        solid(&mut world, block(0.62 * dir, 1.0, 0.3, 1.0));
+        world.character_listen(4, true)?;
+        world.step(DT)?;
+        world.character_controller_move(4, 3.0 * dir, -3.0, 0.0, DT)?;
+        let listed = |world: &PhysicsWorld3D| {
+            // SAFETY: the list of a live world is at least 8 words.
+            let words = unsafe { std::slice::from_raw_parts(world.character_meets_ptr(), 8) };
+            (words[0], words[1], words[7])
+        };
+        assert_eq!(look(&world, 0).2, STATIC, "on the world");
+        assert_eq!(listed(&world).0, 0, "no entity, no entry");
+
+        body(&mut world, 7, FIXED, -0.62 * dir, 1.0);
+        world.add_box_collider(7, 0.3, 1.0, 1.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, 1, 1, 0)?;
+        world.set_one_way(7, 0, Some(1))?;
+        world.step(DT)?;
+        world.character_controller_move(4, -3.0 * dir, -3.0, 0.0, DT)?;
+        assert_eq!(listed(&world), (1, 7, 1), "a one-way collider");
+    }
+    Ok(())
+}
