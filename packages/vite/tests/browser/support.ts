@@ -34,6 +34,8 @@ const OVERLAY_FIXTURE = fileURLToPath(new URL("../fixtures/collider-overlay-app"
 const SCENE_DEFAULT_FIXTURE = fileURLToPath(
   new URL("../fixtures/scene-default-app", import.meta.url),
 );
+const SCREEN_RATE_FIXTURE = fileURLToPath(new URL("../fixtures/screen-rate-app", import.meta.url));
+const CAMERA_CORE = fileURLToPath(new URL("../../../camera-core", import.meta.url));
 const RENDERER_CORE = fileURLToPath(new URL("../../../renderer-core", import.meta.url));
 const LINKED = fileURLToPath(new URL("../fixtures/app-hmr-linked-plugin", import.meta.url));
 
@@ -45,6 +47,7 @@ const FIXTURES = {
   "save-game-app": SAVE_GAME_FIXTURE,
   "collider-overlay-app": OVERLAY_FIXTURE,
   "scene-default-app": SCENE_DEFAULT_FIXTURE,
+  "screen-rate-app": SCREEN_RATE_FIXTURE,
 };
 
 /** A real `node_modules` of links to the workspace packages the app resolves. */
@@ -226,8 +229,9 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
       filter: (from) => !from.includes("node_modules"),
     });
     linkModules(root);
-    // `app-hmr` does not depend on it, so it has no link to copy.
+    // `app-hmr` does not depend on them, so it has no link to copy.
     symlinkSync(RENDERER_CORE, join(root, "node_modules", "@gwenjs", "renderer-core"));
+    symlinkSync(CAMERA_CORE, join(root, "node_modules", "@gwenjs", "camera-core"));
     if (options.modules !== undefined) {
       const config = join(root, "gwen.config.ts");
       // Each name is the package of a module: the config imports its `<pkg>/module` and lists it.
