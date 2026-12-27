@@ -49,6 +49,7 @@ mod batch;
 mod bodies;
 mod build;
 mod character;
+mod character_meets;
 mod collider_setters;
 mod collider_shape;
 mod colliders;
@@ -61,6 +62,7 @@ mod shapes;
 mod step;
 mod validate;
 
+use character_meets::MeetList;
 use collider_setters::active_collision_types;
 use shapes::{bvh_builder, compound_part, convex_builder, heightfield_builder, trimesh_builder};
 use validate::sort_disabled_pairs_by_slot;
@@ -232,12 +234,13 @@ pub struct PhysicsWorld3D {
     /// Mapping from stable joint ID (u32) to Rapier ImpulseJointHandle.
     joint_handles: FxHashMap<u32, ImpulseJointHandle>,
     /// Mapping from ECS entity index → [`KinematicCharacterController`] instance
-    /// paired with the `apply_impulses_to_dynamic` flag and the climb grace left, in seconds.
+    /// paired with the `apply_impulses_to_dynamic` flag, the climb grace left, in seconds, and
+    /// whether its moves list what they meet.
     ///
     /// Populated by [`add_character_controller`] and cleared by
     /// [`remove_character_controller`]. One controller per entity is supported;
     /// inserting a second controller for the same entity replaces the first.
-    cc_controllers: FxHashMap<u32, (KinematicCharacterController, bool, f32)>,
+    cc_controllers: FxHashMap<u32, (KinematicCharacterController, bool, f32, bool)>,
     /// Compact slot index for each CC entity (entity_index → 0..MAX_CC_ENTITIES).
     cc_slot_indices: FxHashMap<u32, u32>,
     /// Counter for assigning compact CC slot indices.
@@ -255,6 +258,8 @@ pub struct PhysicsWorld3D {
     handle_to_entity: FxHashMap<RigidBodyHandle, u32>,
     collision_events: CollisionEventBuffer3D,
     cc_state: [f32; MAX_CC_ENTITIES * CC_STATE_STRIDE],
+    /// What the last listening move of a controller met.
+    character_meets: MeetList,
     /// Stays empty: the bodies a character on a kinematic ground shows to Rapier.
     no_bodies: RigidBodySet,
     /// Linear-speed cap in metres per second. A faster dynamic body is scaled, not disabled.
@@ -348,6 +353,7 @@ impl PhysicsWorld3D {
             handle_to_entity: FxHashMap::default(),
             collision_events: CollisionEventBuffer3D::new(),
             cc_state: [0.0; MAX_CC_ENTITIES * CC_STATE_STRIDE],
+            character_meets: MeetList::EMPTY,
             no_bodies: RigidBodySet::new(),
             max_linear_velocity: DEFAULT_MAX_LINEAR_VELOCITY,
             disabled_slots: Vec::with_capacity(DISABLED_SLOT_CAPACITY),

@@ -84,5 +84,7 @@ export const PHYSICS3D_WASM_EXPORTS = [
   "physics3d_character_controller_move",
   "physics3d_remove_character_controller",
   "physics3d_get_cc_sab_ptr",
+  "physics3d_character_listen",
+  "physics3d_get_character_meets_ptr",
   "physics3d_get_max_cc_entities",
 ] as const satisfies readonly (keyof Physics3DWasmBridge)[];

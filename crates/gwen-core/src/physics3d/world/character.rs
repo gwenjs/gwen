@@ -1,8 +1,10 @@
+use super::character_meets::Lookout;
 use super::*;
 
 /// The most upward contact under a character: unit normal out of the ground, world point on the
-/// character, body of the ground collider (`None` for a collider of the world) and distance.
+/// character, the ground collider, its body (`None` for a collider of the world) and distance.
 struct Ground {
+    collider: ColliderHandle,
     normal: Vector,
     point: Vector,
     body: Option<RigidBodyHandle>,
@@ -20,7 +22,7 @@ fn ground_under(
     let aabb = shape.compute_aabb(pose).loosened(reach);
     let mut manifolds: Vec<ContactManifold> = Vec::new();
     let mut ground: Option<Ground> = None;
-    for (_, collider) in queries.intersect_aabb_conservative(aabb) {
+    for (handle, collider) in queries.intersect_aabb_conservative(aabb) {
         manifolds.clear();
         // An unsupported pair of shapes gives no manifold: it is not a ground.
         let _ = DefaultQueryDispatcher.contact_manifolds(
@@ -45,6 +47,7 @@ fn ground_under(
             });
             if wins {
                 ground = Some(Ground {
+                    collider: handle,
                     normal,
                     point: pose * touch.local_p1,
                     body: collider.parent(),
@@ -168,9 +171,28 @@ impl PhysicsWorld3D {
             ..KinematicCharacterController::default()
         };
         self.cc_controllers
-            .insert(entity_index, (cc, apply_impulses_to_dynamic, 0.0));
+            .insert(entity_index, (cc, apply_impulses_to_dynamic, 0.0, false));
         self.cc_slot_indices.insert(entity_index, slot);
         Ok(slot)
+    }
+
+    /// Says whether the moves of the controller of `entity_index` list what they meet, at
+    /// [`Self::character_meets_ptr`]. They do not until asked.
+    ///
+    /// # Errors
+    /// [`Physics3DError::CharacterControllerNotFound`] when the entity has no controller.
+    pub fn character_listen(&mut self, entity_index: u32, on: bool) -> Result<(), Physics3DError> {
+        let Some(controller) = self.cc_controllers.get_mut(&entity_index) else {
+            return Err(Physics3DError::CharacterControllerNotFound { slot: entity_index });
+        };
+        controller.3 = on;
+        Ok(())
+    }
+
+    /// Pointer to this world's list: a count, then 16 entries of 7 words: slot, collider id, own
+    /// collider id, the bits of the normal x, y and z toward the hero, `touched`.
+    pub fn character_meets_ptr(&self) -> *const u32 {
+        (&raw const self.character_meets).cast()
     }
 
     /// Takes a free controller slot: a recycled one first, then the next unused one.
@@ -243,6 +265,8 @@ impl PhysicsWorld3D {
     ///
     /// They describe the ground under the character at the end of the move, with a unit normal out
     /// of it. A move with `vy > 0` is never grounded.
+    ///
+    /// A listening move also writes what it met, see [`Self::character_listen`].
     pub fn character_controller_move(
         &mut self,
         entity_index: u32,
@@ -257,9 +281,14 @@ impl PhysicsWorld3D {
         let base = slot as usize * CC_STATE_STRIDE;
 
         let handle = self.require_body(entity_index)?;
-        let Some(&(cc, apply_impulses, grace)) = self.cc_controllers.get(&entity_index) else {
+        let Some(&(cc, apply_impulses, grace, listening)) = self.cc_controllers.get(&entity_index)
+        else {
             return Err(Physics3DError::CharacterControllerNotFound { slot: entity_index });
         };
+        // A listening move that answers always writes the list: empty until it has met.
+        if listening {
+            self.character_meets.count = 0;
+        }
         let desired = Vector::new(vx * dt, vy * dt, vz * dt);
         let Some(body) = self.rigid_body_set.get(handle) else {
             self.write_cc_no_hit(base);
@@ -281,6 +310,8 @@ impl PhysicsWorld3D {
         };
         // The mutable query pipeline borrows the collider set, so the shape is cloned (Arc).
         let shape = collider.shared_shape().clone();
+        // The collider id is the low half of the user data.
+        let own = collider.user_data as u32;
 
         // Only what is solid for the character: not its own body, no sensor, and its groups.
         let filter = QueryFilter::default()
@@ -374,13 +405,15 @@ impl PhysicsWorld3D {
                 (moved, hits, left)
             })
             .filter(|(_, _, left)| *left > 0.0);
-        let (mut translation, collisions, left) = climb.unwrap_or_else(|| {
+        let (mut translation, mut collisions, left) = climb.unwrap_or_else(|| {
             let (moved, hits) = own_move(whole);
             (moved, hits, 0.0)
         });
 
         // The carry is a second cast that ignores the platform: a wall still stops it.
         let mut rise = 0.0;
+        // The hits of its own move: only those push dynamic bodies.
+        let pushing = collisions.len();
         if let Some((platform, carry)) = carrier.filter(|(_, carry)| *carry != Vector::ZERO) {
             let others = |_, c: &Collider| c.parent() != Some(platform);
             let carried = QueryPipeline {
@@ -390,7 +423,11 @@ impl PhysicsWorld3D {
             let mut from = position;
             from.translation += translation;
             translation += bare
-                .move_shape(dt, &carried, hull, &from, carry, |_| {})
+                .move_shape(dt, &carried, hull, &from, carry, |c| {
+                    if listening {
+                        collisions.push(c);
+                    }
+                })
                 .translation;
             rise = carry.y.max(0.0);
         }
@@ -403,6 +440,27 @@ impl PhysicsWorld3D {
         } else {
             ground_under(&all, hull, &end, reach + rise)
         };
+
+        // Only the hits of the casts that are kept: a trial thrown away met nothing.
+        if listening {
+            let lookout = Lookout {
+                queries: all,
+                entities: &self.handle_to_entity,
+                shape: hull,
+                own,
+                skin: length(cc.offset),
+            };
+            let under = ground.as_ref().map(|g| (g.collider, g.normal));
+            lookout.list(
+                &mut self.character_meets,
+                &position,
+                &collisions,
+                under,
+                &end,
+            );
+        }
+
+        collisions.truncate(pushing);
 
         // Apply impulses to dynamic bodies if requested.
         if apply_impulses && !collisions.is_empty() {
