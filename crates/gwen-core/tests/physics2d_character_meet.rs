@@ -700,6 +700,25 @@ fn not_listed() -> Fallible {
     })?;
     let met = [-1.0, 0.0, 1.0, -1.0, 0.0, 1.0, 0.0];
     check(&casts, &met, "the casts of a move");
+    // A push on a high wall climbs a hair each move and stays on the floor: what the way over
+    // meets up there is not met. The enemy on the edge of the wall is 20 gaps up or more.
+    let walls = shapes().flat_map(|shape| [1.2, 1.3].map(|top| (shape, top)));
+    // The capsule, round at the top, is that far from a lower one too.
+    for (shape, top) in walls.chain([(Shape::Capsule, 1.1)]) {
+        let pushed = mirrored(|scene| {
+            scene.floor()?;
+            let wall = scene.block((1.0, 3.0), (0.0, top))?;
+            let above = scene.enemy(2, (1.0, 1.6), (top + 0.01, 1.9))?;
+            let hero = scene.hero(shape, 0.65, REST)?;
+            for n in 0..10 {
+                let meets = scene.meet(hero, 0.05, -0.02)?;
+                let case = format!("{shape:?} {top} move {n}");
+                check(&of(&meets, above), &[], &case);
+            }
+            Ok(of(&scene.meet(hero, 0.05, -0.02)?, wall))
+        })?;
+        check(&pushed, &[-1.0, 0.0, 1.0], &format!("{shape:?} {top} wall"));
+    }
     Ok(())
 }
 
