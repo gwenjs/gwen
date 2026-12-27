@@ -421,7 +421,9 @@ impl PhysicsWorld3D {
             from.translation += translation;
             translation += bare
                 .move_shape(dt, &carried, hull, &from, carry, |c| {
-                    collisions.extend(listening.then_some(c));
+                    if listening {
+                        collisions.push(c);
+                    }
                 })
                 .translation;
             rise = carry.y.max(0.0);
