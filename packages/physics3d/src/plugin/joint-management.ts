@@ -4,6 +4,7 @@
  * Supports fixed, revolute, prismatic, ball, and spring joints.
  */
 
+import type { Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
 import type {
   FixedJointOpts,
@@ -38,6 +39,14 @@ function jointEnds(
   const b = guardOwned(ctx, bodyB, operation);
   if (a === undefined || b === undefined) return null;
   return { slotA: a, slotB: b };
+}
+
+/**
+ * The axis of a hinge or a slider: a missing field is 0, and an axis of zeros, or none, is y.
+ * Rust reads an axis of zeros as x for a slider, so it never gets one.
+ */
+function axisOf({ x = 0, y = 0, z = 0 }: Partial<Vec3> = {}): [number, number, number] {
+  return [x, x === 0 && y === 0 && z === 0 ? 1 : y, z];
 }
 
 /**
@@ -106,7 +115,7 @@ export function createJointMethods(
       const { slotA, slotB } = ends;
       const a = opts.anchorA ?? {};
       const b = opts.anchorB ?? {};
-      const axis = opts.axis ?? {};
+      const [axisX, axisY, axisZ] = axisOf(opts.axis);
       const useLimits = opts.limits !== undefined;
       const limitMin = opts.limits?.[0] ?? 0;
       const limitMax = opts.limits?.[1] ?? 0;
@@ -123,9 +132,9 @@ export function createJointMethods(
             b.x ?? 0,
             b.y ?? 0,
             b.z ?? 0,
-            axis.x ?? 0,
-            axis.y ?? 1,
-            axis.z ?? 0,
+            axisX,
+            axisY,
+            axisZ,
             useLimits,
             limitMin,
             limitMax,
@@ -146,7 +155,7 @@ export function createJointMethods(
       const { slotA, slotB } = ends;
       const a = opts.anchorA ?? {};
       const b = opts.anchorB ?? {};
-      const axis = opts.axis ?? {};
+      const [axisX, axisY, axisZ] = axisOf(opts.axis);
       const useLimits = opts.limits !== undefined;
       const limitMin = opts.limits?.[0] ?? 0;
       const limitMax = opts.limits?.[1] ?? 0;
@@ -163,9 +172,9 @@ export function createJointMethods(
             b.x ?? 0,
             b.y ?? 0,
             b.z ?? 0,
-            axis.x ?? 0,
-            axis.y ?? 1,
-            axis.z ?? 0,
+            axisX,
+            axisY,
+            axisZ,
             useLimits,
             limitMin,
             limitMax,

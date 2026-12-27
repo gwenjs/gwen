@@ -242,6 +242,8 @@ useBoxCollider({ w: 1, h: 4, d: 32, offsetX: 16 })
 
 ## Events
 
+A solid kinematic body gets no event from another solid kinematic or static one; a sensor gets them.
+
 ### Contacts
 
 In an actor, call `onContact((other, contact) => {})` at the start, and `onContactEnd((other) => {})` for the ends. `onContact` works only in an actor: elsewhere it throws `CORE:OUTSIDE_ACTOR_CONTEXT`. A system or a scene calls `onAnyContact((a, b, contact) => {})`. For zones, use `onEnter`, `onExit` and `touching`: see [Trigger zones](#trigger-zones).
@@ -389,9 +391,13 @@ onUpdate(() => {
 
 `useRaycast`, `useShapeCast` and `useOverlap` register a query once. The plugin runs it after every physics step and writes the answer into the handle, so `onUpdate` only reads it:
 
-```ts
-const GroundSensor = defineActor(PlayerPrefab, () => {
-  const transform = useTransform()
+```ts check
+import { defineActor, definePrefab, useTransform3D } from '@gwenjs/core/actor'
+import { onUpdate } from '@gwenjs/core/system'
+import { useRaycast } from '@gwenjs/physics3d'
+
+export const GroundSensor = defineActor(definePrefab([]), () => {
+  const transform = useTransform3D()
   const origin = { x: 0, y: 0, z: 0 }
   const ground = useRaycast({
     origin: () => {
@@ -473,6 +479,10 @@ Joint types:
 - `'prismatic'` — Slider, motion along one axis
 - `'ball'` — Free rotation around the anchor
 - `'spring'` — Elastic link with a rest length
+
+In an actor factory, the joint is made when the factory ends, so the bodies can be declared below `useJoint`. Elsewhere it is made at once. The options are read at the call. `handle.id` is `0xffffffff` until the joint is made. In a factory, a refused joint makes the spawn throw.
+
+`axis` sets the direction of a `revolute` or a `prismatic`. When `axis` is given, a missing field of `axis` is 0. With no `axis`, `{}` or all zeros, it is the y axis. A joint is lost after `disable()` then `enable()` of one of its bodies: make it again.
 
 A joint with a NaN or infinite anchor, axis, spring, motor value or limit throws `PHYSICS3D:INVALID_JOINT`. See [Errors](/api/physics3d#errors).
 
@@ -720,7 +730,7 @@ export const TerrainActor = defineActor(definePrefab([]), () => {
 - `get active(): boolean` — Whether body is active.
 - `get bodyId(): number` — Unique identifier.
 
-**KinematicBodyHandle:** Similar, but without force/impulse/torque methods.
+**KinematicBodyHandle:** Similar, but without force/impulse/torque methods. `moveTo` aims at a pose: it is there after the next step. To put it there at once, use `usePhysics3D().setBodyState(id, { position })`.
 
 ### Types
 

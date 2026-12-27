@@ -1,7 +1,12 @@
 /**
  * @file useJoint() — creates a physics joint between two bodies and returns a control handle.
  */
+import { onFactoryEnd, tryUseEntityId } from "#gwen/actor";
+import type { Vec3 } from "@gwenjs/math";
 import { usePhysics3D } from "../composables";
+import { noteJoint } from "../plugin/actor-body";
+import { makeDummyJoint } from "../plugin/plugin-helpers";
+import type { Physics3DAPI } from "../types/api";
 import type {
   JointHandle3D,
   FixedJointOpts,
@@ -34,7 +39,10 @@ export type UseJointOpts =
  * Provides motor control, enable/disable toggling, and cleanup via `dispose()`.
  */
 export interface UseJointHandle {
-  /** The numeric joint identifier. Pass to raw `Physics3DAPI` methods if needed. */
+  /**
+   * The numeric joint identifier. Pass to raw `Physics3DAPI` methods if needed.
+   * It is `0xffffffff` while there is no joint: in a factory, and when none could be made.
+   */
   readonly id: JointHandle3D;
   /**
    * Sets a motor target velocity. A motor is for `revolute` and `prismatic` joints.
@@ -76,15 +84,68 @@ export interface UseJointHandle {
   dispose(): void;
 }
 
+/** A kept motor call: a velocity and its force, or a target, a stiffness and a damping. */
+type Motor = readonly [number, number] | readonly [number, number, number];
+
+/** A vector with its numbers read now, a missing one 0. A getter of a vector class counts. */
+const read = (v: Partial<Vec3> = {}): Vec3 => ({ x: v.x ?? 0, y: v.y ?? 0, z: v.z ?? 0 });
+
+/** The options as they are at the call: the joint of a factory is made later. */
+function copyOf(o: UseJointOpts): UseJointOpts {
+  const anchors = { anchorA: read(o.anchorA), anchorB: read(o.anchorB) };
+  const ends = { bodyA: o.bodyA, bodyB: o.bodyB, ...anchors };
+  switch (o.type) {
+    case "fixed":
+    case "ball":
+      return { type: o.type, ...ends };
+    case "spring": {
+      const { type, restLength, stiffness, damping } = o;
+      return { type, ...ends, restLength, stiffness, damping };
+    }
+    case "revolute":
+    case "prismatic": {
+      const { type, axis, limits } = o;
+      return {
+        type,
+        ...ends,
+        ...(axis && { axis: read(axis) }),
+        ...(limits && { limits: [limits[0], limits[1]] satisfies [number, number] }),
+      };
+    }
+  }
+}
+
+/** One joint of the service, by the `type` of the options. */
+function makeJoint(physics: Physics3DAPI, opts: UseJointOpts): JointHandle3D {
+  switch (opts.type) {
+    case "fixed":
+      return physics.addFixedJoint(opts);
+    case "revolute":
+      return physics.addRevoluteJoint(opts);
+    case "prismatic":
+      return physics.addPrismaticJoint(opts);
+    case "ball":
+      return physics.addBallJoint(opts);
+    case "spring":
+      return physics.addSpringJoint(opts);
+  }
+}
+
 /**
  * Creates a physics joint between two simulation bodies and returns a
  * control handle.
  *
- * The joint is created immediately and persists until `handle.dispose()` is
- * called. All motor-control and enable/disable helpers are available on the
- * returned handle.
+ * In a `defineActor()` factory, the joint is made when the factory ends, so the
+ * bodies can be declared below the call. The options are read at the call. The
+ * motor and `setEnabled` calls of the factory apply to the joint, and `dispose()`
+ * there makes none. A refused joint makes the spawn throw. Elsewhere (a system,
+ * `engine.run()`, `onStart`, `onUpdate`) it is made at once.
  *
- * Must be called inside an active engine context (inside `defineSystem()`,
+ * When `axis` is given, a missing field of `axis` is 0. The joint persists until
+ * `handle.dispose()`, and is lost after `disable()` then `enable()` of one of its
+ * bodies: make it again. Until a joint is made, `handle.id` is `0xffffffff`.
+ *
+ * Must be called inside an active engine context (a factory, `defineSystem()`,
  * `engine.run()`, or a plugin lifecycle hook).
  *
  * @param opts - Joint type (discriminated by `type`) plus joint-specific
@@ -114,42 +175,54 @@ export interface UseJointHandle {
  */
 export function useJoint(opts: UseJointOpts): UseJointHandle {
   const physics = usePhysics3D();
+  /** The actor whose factory is running. */
+  const owner = tryUseEntityId();
+  const none = makeDummyJoint();
+  let jointId = none;
+  // What a factory tells the handle before its end.
+  let waiting = owner !== undefined;
+  let motor: Motor | undefined;
+  let off = false;
+  let disposed = false;
 
-  let jointId: JointHandle3D;
-
-  switch (opts.type) {
-    case "fixed":
-      jointId = physics.addFixedJoint(opts);
-      break;
-    case "revolute":
-      jointId = physics.addRevoluteJoint(opts);
-      break;
-    case "prismatic":
-      jointId = physics.addPrismaticJoint(opts);
-      break;
-    case "ball":
-      jointId = physics.addBallJoint(opts);
-      break;
-    case "spring":
-      jointId = physics.addSpringJoint(opts);
-      break;
-  }
-
-  return {
+  const handle: UseJointHandle = {
     get id() {
       return jointId;
     },
     setMotorVelocity(velocity: number, maxForce: number) {
-      physics.setJointMotorVelocity(jointId, velocity, maxForce);
+      if (waiting) motor = [velocity, maxForce];
+      else physics.setJointMotorVelocity(jointId, velocity, maxForce);
     },
     setMotorPosition(target: number, stiffness: number, damping: number) {
-      physics.setJointMotorPosition(jointId, target, stiffness, damping);
+      if (waiting) motor = [target, stiffness, damping];
+      else physics.setJointMotorPosition(jointId, target, stiffness, damping);
     },
     setEnabled(enabled: boolean) {
-      physics.setJointEnabled(jointId, enabled);
+      if (waiting) off = !enabled;
+      else physics.setJointEnabled(jointId, enabled);
     },
     dispose() {
-      physics.removeJoint(jointId);
+      if (waiting) disposed = true;
+      else physics.removeJoint(jointId);
     },
   };
+
+  if (owner === undefined) {
+    jointId = makeJoint(physics, opts);
+    return handle;
+  }
+
+  const kept = copyOf(opts);
+  noteJoint(owner);
+  onFactoryEnd(() => {
+    waiting = false;
+    if (disposed) return;
+    jointId = makeJoint(physics, kept);
+    // No body, or local mode: the service warned, and there is nothing to tell.
+    if (jointId === none) return;
+    if (motor?.length === 2) handle.setMotorVelocity(...motor);
+    else if (motor) handle.setMotorPosition(...motor);
+    if (off) handle.setEnabled(false);
+  });
+  return handle;
 }

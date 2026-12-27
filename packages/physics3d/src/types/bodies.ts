@@ -178,7 +178,7 @@ export interface DynamicBodyHandle extends StaticBodyHandle {
  * Runtime handle returned by {@link useKinematicBody} for a 3D kinematic body.
  *
  * Move the body each frame via {@link setVelocity}; the engine integrates
- * `pos += vel * dt` in `onBeforeUpdate`. Use {@link moveTo} for instant teleports.
+ * `pos += vel * dt` in `onBeforeUpdate`. {@link moveTo} aims at a pose.
  *
  * Once `setBodyKind` switches the body away from kinematic, that per-frame call
  * (`packages/physics3d/src/composables/use-kinematic-body.ts:61-90`) and {@link moveTo}
@@ -198,7 +198,8 @@ export interface KinematicBodyHandle {
   /** Whether the body is currently active in the simulation. */
   readonly active: boolean;
   /**
-   * Teleport the body to an exact world-space position.
+   * Aim the body at a world-space pose: it is there after the next step.
+   * To put it there at once, use `usePhysics3D().setBodyState(id, { position })`.
    *
    * @param x - Target X position in metres.
    * @param y - Target Y position in metres.
