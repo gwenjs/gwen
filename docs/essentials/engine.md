@@ -43,7 +43,7 @@ The generated bootstrap imports `@gwenjs/core/wasm/<variant>/factory`, or `@gwen
 |---|---|---|
 | `modules` | `GwenModuleEntry[]` | Modules to activate: the call of a module (e.g. `[physics2d()]`) |
 | `engine.maxEntities` | `number` | Max simultaneous entities (default `10_000`) |
-| `engine.targetFPS` | `number` | Target FPS (default `60`) |
+| `engine.targetFPS` | `number` | Limit of pictures per second, in the variable and the fixed loop. `0` = no limit. Default `60`, or `0` when `physicsHz > 0` with the internal loop |
 | `engine.variant` | `'light' \| 'physics2d' \| 'physics3d'` | WASM variant to load |
 | `engine.loop` | `'internal' \| 'external'` | Game loop mode (default `'internal'`) |
 | `engine.maxDeltaSeconds` | `number` | Max delta time per frame (default `0.1`) |
@@ -200,7 +200,7 @@ const lobby = await createEngine({ variant: "physics2d", wasmInstance: "auto", w
 | `frameCount` | `number` | Completed frames. In fixed mode, one per simulation step |
 | `deltaTime` | `number` | Last step in seconds, after the cap and `timeScale` |
 | `entityCount` | `number` | Alive entities at the time of the call |
-| `budgetMs` | `number` | Frame budget in ms (`1000 / targetFPS`) |
+| `budgetMs` | `number` | Frame budget in ms (`1000 / targetFPS`, or `1000 / 60` with `targetFPS: 0`) |
 | `wasmMemoryBytes` | `number` | WASM linear memory in bytes. Omitted when the bridge has no memory |
 | `phaseMs` | `object` | Per-phase timings in ms. Present only when `__GWEN_DEV__` and `debug` are both true |
 | `overBudget` | `boolean` | Present only with `phaseMs`. `true` when `phaseMs.total` exceeds `budgetMs` |

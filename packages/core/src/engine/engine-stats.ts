@@ -1,4 +1,5 @@
 import type { EngineFramePhaseMs, EngineStats } from "./engine-types.js";
+import { frameBudgetMs } from "./frame-limit.js";
 
 /** The part of {@link EngineStats} the recorder owns. The facade adds the hook listener count and the plugin names. */
 export type EngineFrameStats = Omit<EngineStats, "hookListeners" | "plugins">;
@@ -85,7 +86,7 @@ export class EngineStatsRecorder {
   }
 
   snapshot(): EngineFrameStats {
-    const budgetMs = 1000 / this.deps.targetFPS;
+    const budgetMs = frameBudgetMs(this.deps.targetFPS);
     const memory = this.deps.linearMemory();
     const stats: EngineFrameStats = {
       fps: this._fps,

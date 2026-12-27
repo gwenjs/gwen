@@ -107,8 +107,11 @@ export function resolveLoadedConfig(user: GwenUserConfig, configFile = ""): Reso
   const issues: GwenConfigIssue[] = [];
   pushModuleIssues(user.modules, issues);
 
+  // With the internal loop, a fixed-step game has no picture limit unless one is written.
+  const unlimited = (user.engine?.physicsHz ?? 0) > 0 && user.engine?.loop !== "external";
+  const targetFPS = unlimited ? 0 : ENGINE_DEFAULTS.targetFPS;
   const base: ResolvedGwenConfig = {
-    engine: { ...ENGINE_DEFAULTS, variant: "light" },
+    engine: { ...ENGINE_DEFAULTS, targetFPS, variant: "light" },
     // Same rule as the engine: `debug` when `engine.debug` is true, otherwise `warn`.
     logger: { minLevel: user.engine?.debug === true ? "debug" : "warn" },
     modules: [],

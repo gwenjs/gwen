@@ -62,7 +62,7 @@ function configHint(issue: GwenConfigIssue, value: unknown): string {
     return "Must be a positive integer. Try 10_000 for a typical game.";
   }
   if (issue.path === "targetFPS") {
-    return "Must be between 1 and 300. Common values: 30, 60, 120.";
+    return "Must be 0 (no limit) or between 1 and 300. Common values: 30, 60, 120.";
   }
   if (issue.path === "maxDeltaSeconds") {
     return "Must be > 0 and ≤ 10. Default 0.1 s prevents spiral-of-death.";
@@ -95,7 +95,7 @@ function isWholeBudget(value: unknown): boolean {
  *
  * - `wasmIsolatedBudget`: integer >= 0. Any other value throws.
  * - `maxEntities`: integer in [1, 2_000_000]. Warns if > 500_000.
- * - `targetFPS`: finite number in [1, 300]. Warns if > 144.
+ * - `targetFPS`: 0 (no limit) or a finite number in [1, 300]. Warns if > 144.
  * - `maxDeltaSeconds`: finite number in (0, 10].
  * - `logger.minLevel`: When set, one of `debug`, `info`, `warn`, `error`.
  * - `logger.providers`: When set, an array of objects with a `handle` function.

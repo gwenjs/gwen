@@ -1,6 +1,7 @@
 import type { IGwenLogger } from "@gwenjs/schema";
 
 import type { EngineFramePhaseMs } from "./engine-types.js";
+import { frameBudgetMs } from "./frame-limit.js";
 
 /** One timed pass through `_runFrame`. Times are `performance.now()` stamps. */
 export interface PhaseSample {
@@ -81,7 +82,7 @@ export function recordPhaseBudget(
       displayT0 = sample.t0;
     }
   }
-  const budget = 1000 / sample.targetFPS;
+  const budget = frameBudgetMs(sample.targetFPS);
   warnOverBudget(logger, "tick", tick, budget, sample.frame);
   warnOverBudget(logger, "plugins", plugins, budget, sample.frame);
   warnOverBudget(logger, "wasm", wasm, budget, sample.frame);

@@ -65,7 +65,7 @@ const declaring = (name: string, build: string) =>
 const engineOf = (value: unknown) => (value as { engine: Record<string, unknown> }).engine;
 const at = async (body: string): Promise<Failure> => failure(await load(js(body)));
 const RAW =
-  "maxEntities 1 y|maxEntities 0 n|maxEntities 2000000 y|maxEntities 2000001 n|targetFPS 1 y|targetFPS 0 n|targetFPS 300 y|targetFPS 301 n|maxDeltaSeconds 10 y|maxDeltaSeconds 0 n|maxDeltaSeconds 10.0001 n|loop internal y|loop fixed n|variant light y|variant nope n";
+  "maxEntities 1 y|maxEntities 0 n|maxEntities 2000000 y|maxEntities 2000001 n|targetFPS 1 y|targetFPS 0 y|targetFPS 300 y|targetFPS 301 n|maxDeltaSeconds 10 y|maxDeltaSeconds 0 n|maxDeltaSeconds 10.0001 n|loop internal y|loop fixed n|variant light y|variant nope n";
 const ROWS = RAW.split("|");
 describe("config layering", () => {
   it("resolve exports GwenAppConfigError", () => {

@@ -84,7 +84,7 @@ console.log(stats.rawFrameTime)     // durée de frame en secondes, sans plafond
 console.log(stats.deltaTime)        // dernier pas en secondes, après le plafond et timeScale
 console.log(stats.frameCount)       // frames terminées
 console.log(stats.entityCount)      // entités vivantes à cet appel
-console.log(stats.budgetMs)         // budget de frame (1000 / targetFPS)
+console.log(stats.budgetMs)         // budget de frame (1000 / targetFPS, 1000 / 60 quand il vaut 0)
 console.log(stats.wasmMemoryBytes)  // octets de mémoire linéaire, ou undefined
 console.log(stats.overBudget)       // présent seulement si __GWEN_DEV__ && debug
 

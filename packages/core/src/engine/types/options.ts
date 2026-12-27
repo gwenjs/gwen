@@ -16,9 +16,10 @@ export interface GwenEngineOptions {
   maxEntities?: number;
 
   /**
-   * Target frames per second for the internal RAF game loop.
+   * Most pictures a second the loop of `start()` draws, with and without `physicsHz`.
+   * `0` is no limit: one picture per screen picture. Otherwise a number in [1, 300].
    * Ignored when using an external loop via {@link GwenEngine.advance}.
-   * @default 60
+   * @default 60, or 0 when `physicsHz > 0`
    */
   targetFPS?: number;
 
