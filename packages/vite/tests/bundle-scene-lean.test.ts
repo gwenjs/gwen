@@ -5,7 +5,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -380,5 +380,535 @@ describe("features off, prod dist", () => {
       ...Object.fromEntries(CASES.map((one) => [one.flag, thrown])),
       ticks: 5,
     });
+  });
+});
+
+// ─── The lean start in a built game ──────────────────────────────────────────
+
+/** What the games below share: what they saw, and the gates that hold a callback. */
+const LEAN_PROBE = `
+const gate = () => {
+  let open = (): void => {};
+  const opened = new Promise<void>((done) => {
+    open = done;
+  });
+  return { opened, open: () => open() };
+};
+export const probe = {
+  runs: [],
+  log: [],
+  errors: [],
+  events: [],
+  progress: [],
+  enters: 0,
+  cleanups: 0,
+  frames: 0,
+  entering: gate(),
+  release: gate(),
+};
+export const sleep = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
+export const codeOf = (error: unknown): unknown =>
+  typeof error === "object" && error !== null && "code" in error ? error.code : String(error);
+`;
+
+/** The head of `src/main.ts`, the browser entry of a game: `body` runs and fills `out`. */
+const leanEntry = (body: string): string => `
+import { startScenes } from "@gwenjs/core/bootstrap";
+import { createEngine } from "@gwenjs/core/node";
+import { codeOf, probe } from "./probe";
+import { Main } from "./scenes/main";
+const scenes = (registry) => registry.register(Main);
+const engines = [];
+const boot = async () => {
+  const engine = await createEngine({ maxEntities: 16 });
+  engines.push(engine);
+  await engine.startExternal();
+  engine.hooks.hook("scene:enter", () => {
+    probe.enters += 1;
+  });
+  engine.errors.on(({ level, code, source, context }) => {
+    probe.errors.push({ level, code, source, from: context?.from, to: context?.to });
+  });
+  return engine;
+};
+const frames = async (engine, count) => {
+  for (let frame = 0; frame < count; frame += 1) await engine.advance(1 / 60);
+};
+const out: Record<string, unknown> = {};
+try {
+${body}
+} catch (error) {
+  out.failed = codeOf(error);
+} finally {
+  for (const engine of engines) await engine.stop();
+}
+console.log(JSON.stringify(out));
+`;
+
+interface LeanBuild {
+  /** The feature `sceneNavigation` the build of `gwen()` settled. */
+  navigation: unknown;
+  /** The built JavaScript. */
+  text: string;
+  /** The line the game printed, parsed. */
+  out: unknown;
+}
+
+/** A production build of the game `files` through `gwen()`, `body` as its entry, run in node. */
+async function playLean(files: Record<string, string>, body: string): Promise<LeanBuild> {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "gwen-lean-start-")));
+  try {
+    mkdirSync(path.join(root, "node_modules/@gwenjs"), { recursive: true });
+    for (const name of ["app", "core", "kit", "vite"]) {
+      const target = path.join(repoRoot, "packages", name);
+      symlinkSync(target, path.join(root, "node_modules/@gwenjs", name), "dir");
+    }
+    // `@gwenjs/core/node` looks for the wasm next to its own folder: `<dist>/../wasm`.
+    symlinkSync(path.join(coreRoot, "wasm"), path.join(root, "wasm"), "dir");
+    const game = {
+      "package.json": `{ "name": "game", "type": "module" }`,
+      "index.html": `<!doctype html><html><body><script type="module" src="/@gwenjs/gwen-entry"></script></body></html>`,
+      "gwen.config.ts": `import { defineConfig } from "@gwenjs/app";\nexport default defineConfig({ mainScene: "main" });\n`,
+      "src/probe.ts": LEAN_PROBE,
+      "src/main.ts": leanEntry(body),
+      ...files,
+    };
+    for (const [file, text] of Object.entries(game)) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      writeFileSync(path.join(root, file), text);
+    }
+    const plugins = gwen();
+    const result = await build({
+      root,
+      configFile: false,
+      mode: "production",
+      logLevel: "silent",
+      plugins,
+      ssr: { noExternal: true },
+      build: {
+        ssr: path.join(root, "src/main.ts"),
+        outDir: path.join(root, "dist"),
+        minify: true,
+        rollupOptions: { output: { format: "es", entryFileNames: "out.mjs" } },
+      },
+    });
+    const api: unknown = plugins.find((plugin) => plugin.name === "gwen:features")?.api;
+    const flags =
+      typeof api === "object" && api !== null && "flags" in api && typeof api.flags === "function"
+        ? api.flags("ssr")
+        : undefined;
+    const run = spawnSync(process.execPath, [path.join(root, "dist/out.mjs")], {
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+    expect(run.status, run.stderr).toBe(0);
+    return {
+      navigation: flags instanceof Map ? flags.get("sceneNavigation") : undefined,
+      text: (Array.isArray(result) ? result : [result])
+        .flatMap((group) => ("output" in group ? group.output : []))
+        .flatMap((item) => (item.type === "chunk" ? [item.code] : []))
+        .join("\n"),
+      out: JSON.parse(run.stdout.trim().split("\n").at(-1) ?? "null"),
+    };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/** Plays the game whose main scene is `main`, and says what the build and the run gave. */
+async function playMain(main: string, body: string, more: Record<string, string> = {}) {
+  const { navigation, out } = await playLean({ "src/scenes/main.ts": main, ...more }, body);
+  return { navigation, out };
+}
+
+/** The four frame hooks of a factory, each counted in `counts`. */
+const FOUR_HOOKS = `
+  onBeforeUpdate(() => {
+    counts.before += 1;
+  });
+  onUpdate(() => {
+    counts.update += 1;
+  });
+  onAfterUpdate(() => {
+    counts.after += 1;
+  });
+  onRender(() => {
+    counts.render += 1;
+  });
+`;
+
+const FOUR_SCENE = `
+import { defineScene, onEnter } from "@gwenjs/core/scene";
+import { onAfterUpdate, onBeforeUpdate, onRender, onUpdate } from "@gwenjs/core/system";
+import { probe } from "../probe";
+export const Main = defineScene("main", () => {
+  const counts = { before: 0, update: 0, after: 0, render: 0 };
+  probe.runs.push(counts);
+${FOUR_HOOKS}
+  onEnter(async () => {
+    probe.entering.open();
+    await probe.release.opened;
+  });
+});
+`;
+
+it("lean built: four factory frame hooks from onEnter end to stop", async () => {
+  const other = `
+import { defineScene } from "@gwenjs/core/scene";
+import { onUpdate } from "@gwenjs/core/system";
+import { probe } from "../probe";
+export const Other = defineScene("other", () => {
+  onUpdate(() => {
+    probe.frames += 1;
+  });
+});
+`;
+  const body = `
+  const { Other } = await import("./scenes/other");
+  const both = (registry) => {
+    registry.register(Main);
+    registry.register(Other);
+  };
+  const total = (c) => c.before + c.update + c.after + c.render;
+  const first = await boot();
+  const second = await boot();
+  const starting = startScenes(first, both, "main");
+  await Promise.race([probe.entering.opened, starting]);
+  await frames(first, 3);
+  out.early = probe.runs.map(total);
+  probe.release.open();
+  await starting;
+  await frames(first, 10);
+  out.during = { ...probe.runs[0] };
+  await startScenes(second, both, "main");
+  await frames(second, 3);
+  out.two = probe.runs.map(total);
+  await first.stop();
+  await first.advance(1 / 60).catch(() => {});
+  await frames(second, 1);
+  out.stopped = probe.runs.map(total);
+  out.other = probe.frames;
+`;
+
+  expect(await playMain(FOUR_SCENE, body, { "src/scenes/other.ts": other })).toEqual({
+    navigation: false,
+    out: {
+      early: [0],
+      during: { before: 10, update: 10, after: 10, render: 10 },
+      two: [40, 12],
+      stopped: [40, 16],
+      other: 0,
+    },
+  });
+});
+
+it("lean built: no frame hook after a rejected or stopped onEnter", async () => {
+  const main = `
+import { defineScene, onEnter } from "@gwenjs/core/scene";
+import { onAfterUpdate, onBeforeUpdate, onRender, onUpdate } from "@gwenjs/core/system";
+import { probe } from "../probe";
+export const Main = defineScene("main", () => {
+  const counts = { before: 0, update: 0, after: 0, render: 0 };
+  probe.runs.push(counts);
+${FOUR_HOOKS}
+  onEnter(async () => {
+    if (probe.failure !== undefined) throw probe.failure;
+    probe.entering.open();
+    await probe.release.opened;
+  });
+});
+`;
+  const body = `
+  const first = await boot();
+  probe.failure = new Error("no entry");
+  out.rejected = await startScenes(first, scenes, "main").then(
+    () => "resolved",
+    (error) => (error === probe.failure ? "same error" : codeOf(error)),
+  );
+  await frames(first, 3);
+  probe.failure = undefined;
+  const second = await boot();
+  const starting = startScenes(second, scenes, "main");
+  await Promise.race([probe.entering.opened, starting]);
+  await second.stop();
+  probe.release.open();
+  out.stopped = await starting.then(() => "resolved", codeOf);
+  await second.advance(1 / 60).catch(() => {});
+  out.counts = probe.runs;
+  out.enters = probe.enters;
+`;
+  const none = { before: 0, update: 0, after: 0, render: 0 };
+
+  expect(await playMain(main, body)).toEqual({
+    navigation: false,
+    out: { rejected: "same error", stopped: "resolved", counts: [none, none], enters: 0 },
+  });
+});
+
+it("lean built: factory, system, actor hooks; onEnter refused", async () => {
+  const main = `
+import { defineActor, useActor } from "@gwenjs/core/actor";
+import { defineScene, onEnter, useSystem } from "@gwenjs/core/scene";
+import { defineSystem, onUpdate } from "@gwenjs/core/system";
+import { codeOf, probe } from "../probe";
+const ticks = { factory: 0, system: 0, actor: 0 };
+probe.runs.push(ticks);
+const Tick = defineSystem("LeanStartTick", () => {
+  onUpdate(() => {
+    ticks.system += 1;
+  });
+});
+const Ghost = defineActor(() => {
+  onUpdate(() => {
+    ticks.actor += 1;
+  });
+});
+export const Main = defineScene("main", () => {
+  useSystem(Tick());
+  const ghost = useActor(Ghost);
+  onUpdate(() => {
+    ticks.factory += 1;
+  });
+  onEnter(() => {
+    ghost.spawn();
+    try {
+      onUpdate(() => {});
+      probe.inEnter = "accepted";
+    } catch (error) {
+      probe.inEnter = codeOf(error);
+    }
+  });
+});
+`;
+  const body = `
+  const engine = await boot();
+  await startScenes(engine, scenes, "main");
+  await frames(engine, 10);
+  out.ticks = probe.runs[0];
+  out.inEnter = probe.inEnter;
+`;
+
+  expect(await playMain(main, body)).toEqual({
+    navigation: false,
+    out: {
+      ticks: { factory: 10, system: 10, actor: 10 },
+      inEnter: "CORE:OUTSIDE_SYSTEM_CONTEXT",
+    },
+  });
+});
+
+/** Starts the main scene once and says what it logged. */
+const START_AND_LOG = `
+  const engine = await boot();
+  await startScenes(engine, scenes, "main");
+  out.log = probe.log;
+`;
+
+it("lean built: onEnter sees what onPreload loaded", async () => {
+  const main = `
+import { defineScene, onEnter, onPreload } from "@gwenjs/core/scene";
+import { probe, sleep } from "../probe";
+export const Main = defineScene("main", () => {
+  let level = "none";
+  onPreload(async () => {
+    await sleep();
+    level = "level-1";
+  });
+  onEnter(() => {
+    probe.log.push(level);
+  });
+});
+`;
+
+  expect(await playMain(main, START_AND_LOG)).toEqual({
+    navigation: false,
+    out: { log: ["level-1"] },
+  });
+});
+
+it("lean built: preload option ends before onEnter", async () => {
+  const main = `
+import { defineScene, onEnter } from "@gwenjs/core/scene";
+import { probe, sleep } from "../probe";
+export const Main = defineScene(
+  "main",
+  () => {
+    onEnter(() => {
+      probe.log.push("enter");
+    });
+  },
+  {
+    preload: async () => {
+      await sleep();
+      probe.log.push("preload");
+    },
+  },
+);
+`;
+
+  expect(await playMain(main, START_AND_LOG)).toEqual({
+    navigation: false,
+    out: { log: ["preload", "enter"] },
+  });
+});
+
+it("lean built: both preloads and their progress", async () => {
+  const main = `
+import { defineScene, onEnter, onPreload } from "@gwenjs/core/scene";
+import { probe, sleep } from "../probe";
+export const Main = defineScene(
+  "main",
+  () => {
+    onPreload(async (event) => {
+      event.progress("level", 0, 1);
+      await sleep();
+      await sleep();
+      event.progress("level", 1, 1);
+      probe.log.push("onPreload");
+    });
+    onEnter(() => {
+      probe.log.push("enter");
+    });
+  },
+  {
+    preload: async (event) => {
+      event.progress("option", 0, 1);
+      await sleep();
+      event.progress("option", 1, 1);
+      probe.log.push("option");
+    },
+  },
+);
+`;
+  const body = `
+  const engine = await boot();
+  engine.hooks.hook("scene:preload", ({ from, to }) => {
+    probe.events.push({ from, to });
+  });
+  engine.hooks.hook("scene:preload:progress", ({ progress }) => {
+    probe.progress.push(progress);
+  });
+  await startScenes(engine, scenes, "main");
+  out.log = probe.log;
+  out.events = probe.events;
+  out.progress = probe.progress;
+`;
+
+  expect(await playMain(main, body)).toEqual({
+    navigation: false,
+    out: {
+      log: ["option", "onPreload", "enter"],
+      events: [{ from: null, to: "main" }],
+      progress: [0, 0.5, 1],
+    },
+  });
+});
+
+it("lean built: a failed preload is reported", async () => {
+  const main = `
+import { onCleanup } from "@gwenjs/core";
+import { defineScene, onEnter, onPreload } from "@gwenjs/core/scene";
+import { probe } from "../probe";
+export const Main = defineScene("main", () => {
+  onCleanup(() => {
+    probe.cleanups += 1;
+  });
+  onCleanup(() => {
+    throw new Error("cleanup broke");
+  });
+  onPreload(async () => {
+    throw new Error("no level");
+  });
+  onEnter(() => {
+    probe.log.push("enter");
+  });
+});
+`;
+  const body = `
+  const engine = await boot();
+  engine.hooks.hook("scene:error", () => {
+    probe.log.push("scene:error");
+  });
+  out.rejected = await startScenes(engine, scenes, "main").then(() => "resolved", codeOf);
+  await engine.stop();
+  out.errors = probe.errors;
+  out.log = probe.log;
+  out.cleanups = probe.cleanups;
+`;
+
+  expect(await playMain(main, body)).toEqual({
+    navigation: false,
+    out: {
+      rejected: "CORE:SCENE_PRELOAD_FAILED",
+      errors: [
+        {
+          level: "warning",
+          code: "CORE:SCENE_PRELOAD_FAILED",
+          source: "scene:main",
+          from: null,
+          to: "main",
+        },
+      ],
+      log: [],
+      cleanups: 1,
+    },
+  });
+});
+
+it("lean built: stop during a preload", async () => {
+  const main = `
+import { onCleanup } from "@gwenjs/core";
+import { defineScene, onEnter, onPreload } from "@gwenjs/core/scene";
+import { probe } from "../probe";
+export const Main = defineScene("main", () => {
+  onCleanup(() => {
+    probe.cleanups += 1;
+  });
+  onPreload(async () => {
+    probe.entering.open();
+    await probe.release.opened;
+  });
+  onEnter(() => {
+    probe.log.push("enter");
+  });
+});
+`;
+  const body = `
+  const engine = await boot();
+  const starting = startScenes(engine, scenes, "main");
+  await Promise.race([probe.entering.opened, starting]);
+  await engine.stop();
+  probe.release.open();
+  out.started = await starting.then(() => "resolved", codeOf);
+  out.log = probe.log;
+  out.enters = probe.enters;
+  out.errors = probe.errors;
+  out.cleanups = probe.cleanups;
+`;
+
+  expect(await playMain(main, body)).toEqual({
+    navigation: false,
+    out: { started: "resolved", log: [], enters: 0, errors: [], cleanups: 1 },
+  });
+});
+
+it("lean built: preload code only with scenePreload on", async () => {
+  const scene = (preload: string): string => `
+import { defineScene, onPreload } from "@gwenjs/core/scene";
+export const Main = defineScene("main", () => {
+${preload}
+});
+`;
+  const built = async (preload: string) => {
+    const { navigation, text } = await playLean(
+      { "src/scenes/main.ts": scene(preload) },
+      START_AND_LOG,
+    );
+    return { navigation, holds: text.includes("scene:preload:progress") };
+  };
+
+  expect({ on: await built("  onPreload(() => {});"), off: await built("") }).toEqual({
+    on: { navigation: false, holds: true },
+    off: { navigation: false, holds: false },
   });
 });
