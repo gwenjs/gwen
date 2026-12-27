@@ -577,7 +577,7 @@ type Case = (Ground, &'static [f32], Shape, f32, f32, bool);
 #[test]
 fn a_buried_body_is_left_to_rapier() -> Res {
     use Ground::{Columns, Rows};
-    use Shape::{Ball, Box, Free, Turned};
+    use Shape::{Ball, Box, Free, Loose, Turned};
     let mut cases: Vec<Case> = Vec::new();
     // One floor 64 thick: a shallow one comes out, a deep one stays in.
     for shape in [Box, Ball, Turned, Free] {
@@ -606,8 +606,9 @@ fn a_buried_body_is_left_to_rapier() -> Res {
         (Columns, &[16.0, 16.0], Free, 0.0, 332.0, true),
         (Columns, &[16.0, 16.0], Ball, -9.0, 332.0, false),
         (Columns, &[16.0, 16.0], Box, 200.0, 332.0, false),
-        (Rows, &[32.0], Shape::Loose(8.0, 24.0), -6.0, 332.0, false),
-        (Rows, &[32.0], Shape::Loose(8.0, 16.0), -5.1, 335.9, false),
+        (Rows, &[32.0], Loose(8.0, 24.0), -6.0, 332.0, false),
+        (Rows, &[32.0], Loose(8.0, 16.0), -5.1, 335.9, false),
+        (Rows, &[16.0, 16.0], Loose(8.0, 16.0), -14.0, 332.0, false),
     ]);
     let mut wrong = Vec::new();
     for side in [Side::Floor, Side::Ceiling, Side::Wall] {
@@ -648,10 +649,10 @@ fn an_upright_box_sunk_on_a_seam_comes_up_as_from_one_chunk() -> Res {
         }
     }
     assert_eq!(wrong, []);
-    // A turning pole 100 tall, sunk with its middle over the surface, stays in the map.
+    // A turning pole 100 tall, sunk with its middle over the surface, comes out.
     let shape = Shape::Loose(5.0, 50.0);
-    let from = (2.0 * CHUNK + 1.0, 312.0);
-    let pole = under_rows(Side::Floor, Ground::Rows, true, &[32.0, 512.0], shape, from)?;
+    let (from, rows) = ((2.0 * CHUNK + 6.0, 316.0), [8.0, 8.0, 512.0]);
+    let pole = under_rows(Side::Floor, Ground::Rows, true, &rows, shape, from)?;
     assert_eq!(pole.1 < TOP, true, "pole: {pole:?}");
     Ok(())
 }
