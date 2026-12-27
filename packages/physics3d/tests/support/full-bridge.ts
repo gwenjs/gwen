@@ -93,5 +93,7 @@ export const fullBridge = {
   physics3d_character_controller_move: none,
   physics3d_remove_character_controller: none,
   physics3d_get_cc_sab_ptr: zero,
+  physics3d_character_listen: none,
+  physics3d_get_character_meets_ptr: zero,
   physics3d_get_max_cc_entities: zero,
 } satisfies Physics3DWasmBridge;

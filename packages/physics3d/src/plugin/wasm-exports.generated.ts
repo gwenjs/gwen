@@ -764,6 +764,16 @@ export interface Physics3DWasmBridge {
     dt: number,
   ): void;
   /**
+   * Says whether the moves of the controller of `entity_index` list the bodies they meet, at
+   * [`physics3d_get_character_meets_ptr`]. Off for a new controller.
+   *
+   * # Errors
+   * `WorldNotInitialized` when `physics3d_init` has not run.
+   * `CharacterControllerNotFound` (`PHYSICS3D:CHARACTER_CONTROLLER_NOT_FOUND`) when the entity
+   * has no controller.
+   */
+  physics3d_character_listen(entity_index: number, on: boolean): void;
+  /**
    * Clear all pending 3D collision events.
    *
    * Call after JavaScript has finished reading the event buffer. The next
@@ -842,6 +852,17 @@ export interface Physics3DWasmBridge {
    * Cannot fail: returns the address of the fixed cc_state array without reading it.
    */
   physics3d_get_cc_sab_ptr(): number;
+  /**
+   * Returns the WASM linear-memory pointer to the list of the last listening move of any
+   * controller, `0` without a world.
+   *
+   * Layout in 32-bit words: the count, then 16 entries of 7:
+   * `[slot, collider_id, own_collider_id, normal_x, normal_y, normal_z, touched]`, the normal
+   * (f32) toward the hero. `touched` is 1 for a body that the move is stopped by, stands on, or
+   * starts against; 0 for one near at its end.
+   * Cannot fail: returns the address of a fixed list without reading it.
+   */
+  physics3d_get_character_meets_ptr(): number;
   /**
    * Return the number of 3D collision events written since the last step.
    *
