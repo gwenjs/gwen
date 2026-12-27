@@ -98,7 +98,7 @@ Tant que `Pause` est ouverte, les scènes en dessous ne font aucune mise à jour
 - `"modal"` fige la simulation et recouvre toutes les scènes en dessous.
 - `"passthrough"` laisse le jeu tourner, pour un HUD.
 
-Sur sa première image, un nouvel acteur montre sa propre place ou rien, jamais la place d'un autre. Un acteur créé pendant un hold est dessiné à sa place dès l'image suivante, et y reste jusqu'à la fin du hold.
+Sur sa première image, un nouvel acteur montre sa propre place ou rien, jamais la place d'un autre. Un acteur créé pendant un hold est dessiné à sa place dès l'image suivante, et y reste jusqu'à la fin du hold. Pour faire bouger un objet dans un menu pause, déplacez-le dans le `onUpdate` d'un acteur ou d'une scène de l'overlay `"modal"`, où `dt` est réel, et dessinez-le vous-même. Avec renderer-three, passez par une fonction dans `useThree({ pose: (anchor) => ... })` ; avec renderer-html, appelez `html.syncWorldPosition(x, y)` sans `follow`.
 
 Vous pouvez ouvrir au plus 8 overlays, la scène de base non comptée. Un neuvième `push` se résout en `too-deep`. Pousser un overlay déjà ouvert se résout en `already-open`.
 
