@@ -28,6 +28,7 @@ export const fullBridge = {
   physics3d_has_body: yes,
   physics3d_get_body_state: floats,
   physics3d_set_body_state: yes,
+  physics3d_teleport_body: yes,
   physics3d_get_linear_velocity: floats,
   physics3d_set_linear_velocity: yes,
   physics3d_get_angular_velocity: floats,

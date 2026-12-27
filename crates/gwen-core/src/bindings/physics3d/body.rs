@@ -1,5 +1,6 @@
 use super::super::{Engine, Physics3DError};
 use super::{body_found, check_body_kind};
+use crate::transform3d::Vec3;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -92,6 +93,32 @@ impl Engine {
             ),
             entity_index,
         )
+    }
+
+    /// Put a 3D body at a world position, and the node of the entity there too, under a parent
+    /// as well. Rotation and velocities are kept. The next history commit does not interpolate
+    /// that node or its subtree. A parent with no finite inverse keeps the local pose.
+    ///
+    /// Returns `Ok(true)` once the body is moved.
+    ///
+    /// # Errors
+    /// `WorldNotInitialized` when `physics3d_init` has not run.
+    /// `BodyNotFound` when the slot has no body.
+    pub fn physics3d_teleport_body(
+        &mut self,
+        entity_index: u32,
+        x: f32,
+        y: f32,
+        z: f32,
+    ) -> Result<bool, Physics3DError> {
+        let core = &mut self.core;
+        let moved = self.physics3d.teleport_body(
+            entity_index,
+            Vec3::new(x, y, z),
+            &mut core.transform3d_system,
+            &core.entity_manager,
+        )?;
+        body_found(moved, entity_index)
     }
 
     /// Return the linear velocity of a 3D body as `[vx, vy, vz]`.

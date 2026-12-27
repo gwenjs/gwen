@@ -1563,6 +1563,18 @@ export interface Physics3DWasmBridge {
    */
   physics3d_take_disabled_slots(): Uint32Array;
   /**
+   * Put a 3D body at a world position, and the node of the entity there too, under a parent
+   * as well. Rotation and velocities are kept. The next history commit does not interpolate
+   * that node or its subtree. A parent with no finite inverse keeps the local pose.
+   *
+   * Returns `Ok(true)` once the body is moved.
+   *
+   * # Errors
+   * `WorldNotInitialized` when `physics3d_init` has not run.
+   * `BodyNotFound` when the slot has no body.
+   */
+  physics3d_teleport_body(entity_index: number, x: number, y: number, z: number): boolean;
+  /**
    * Replace the height data of an existing heightfield collider.
    *
    * Atomically removes the old collider and inserts a new one with the

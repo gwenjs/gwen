@@ -62,13 +62,13 @@ The three describe the end of the last `move()`. They are `false` and `null` bef
 
 ## Teleport
 
-`hero.teleport(x, y, z)` in 3D, `hero.teleport(x, y)` in 2D, puts the hero there at once, through a wall too. The numbers are world units. The angle is kept.
+`hero.teleport(x, y, z)` in 3D, `hero.teleport(x, y)` in 2D, puts the hero there at once, through a wall too. The numbers are world units, under a parent too. The angle is kept.
 
 `grounded` is `false`, `groundNormal` and `groundEntity` are `null` until the next `move()`, which starts from the new place. A `teleport` after a `move()` of the same frame wins. The picture does not slide: it shows the new place from the next physics step.
 
 A number that is not finite, or past ±1e7, throws `PHYSICS2D:INVALID_POSITION` or `PHYSICS3D:INVALID_QUERY`, and the hero stays. A disabled or released hero does nothing. After the actor is destroyed, 2D does nothing and 3D throws `PHYSICS3D:STALE_ENTITY`. After the engine is torn down, a hero that was still alive throws `CORE:ENGINE_DISPOSED`.
 
-In 3D it also moves the node of `useTransform3D()`. On a parented node, `x`, `y` and `z` are local to the parent.
+In 3D the node of `useTransform3D()` and its children are there at once. Under a parent with a scale of 0, the node keeps its local pose.
 
 ## Slopes, steps, platforms, pushing in 3D
 

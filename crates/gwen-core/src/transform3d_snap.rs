@@ -135,6 +135,21 @@ impl TransformSystem3D {
         }
     }
 
+    /// Recomputes the world poses, so a child follows before the next update, then marks
+    /// `entity` and its subtree: the next history commit does not interpolate them.
+    #[cfg(feature = "physics3d")]
+    pub(crate) fn snap_moved(&mut self, entity: EntityId) {
+        self.update();
+        self.snap_scratch.clear();
+        self.snap_scratch.push(entity);
+        while let Some(id) = self.snap_scratch.pop() {
+            if let Some(node) = self.transforms.get_mut(&id) {
+                node.pending_snap = true;
+                self.snap_scratch.extend_from_slice(node.children());
+            }
+        }
+    }
+
     /// Number of ancestors of `entity`.
     #[cfg(feature = "physics3d")]
     pub(crate) fn depth(&self, entity: EntityId) -> u32 {

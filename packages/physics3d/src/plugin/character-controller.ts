@@ -59,6 +59,27 @@ export function requireLiveController(ctx: PluginContext, entityId: EntityId): v
   );
 }
 
+/**
+ * Puts the body of `entityId` at a world position, and its 3D node with it, under a parent too.
+ * The node and its subtree are not interpolated. `false`, with nothing written: no body.
+ *
+ * @throws {GwenError} `PHYSICS3D:STALE_ENTITY` for a destroyed entity.
+ */
+export function teleportCharacter(
+  ctx: PluginContext,
+  entityId: EntityId,
+  x: number,
+  y: number,
+  z: number,
+): boolean {
+  // The operation `teleport()` has always named in its error: it writes the body state.
+  const slot = guardOwned(ctx, entityId, "setBodyState");
+  if (slot === undefined) return false;
+  return callPhysics3DExport(ctx, "physics3d_teleport_body", () =>
+    liveWasmBridge(ctx.wasmBridge).physics3d_teleport_body(slot, x, y, z),
+  );
+}
+
 export function createCharacterControllerMethods(
   ctx: PluginContext,
 ): Pick<Physics3DAPI, "addCharacterController" | "removeCharacterController"> {
