@@ -40,12 +40,11 @@ const filtered = (text: string): string[] =>
 const queryFilter = (text: string): string =>
   text.split("\n### QueryFilter\n")[1]?.split("\n## ")[0]?.split("\n### ")[0] ?? "";
 
-// The 2D pages still name the `layer` a collider had: a later part rewrites them.
 const LANGUAGES = [
   {
     root: "docs",
     says: {
-      "2d": "A collider with no `group` and no `layer` is in every group: a query that names a group sees it.",
+      "2d": "A collider with no `group` is in every group: a query that names a group sees it.",
       "3d": "A collider with no `group` is in every group: a query that names a group sees it.",
     },
     never: ["`layer` still applies", "instead of `mask`", "both fields default"],
@@ -53,7 +52,7 @@ const LANGUAGES = [
   {
     root: "docs/fr",
     says: {
-      "2d": "Un collider sans `group` ni `layer` est dans tous les groupes : une requête qui nomme un groupe le voit.",
+      "2d": "Un collider sans `group` est dans tous les groupes : une requête qui nomme un groupe le voit.",
       "3d": "Un collider sans `group` est dans tous les groupes : une requête qui nomme un groupe le voit.",
     },
     never: ["`layer` s'applique toujours", "à la place de `mask`", "les deux champs valent"],
