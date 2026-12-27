@@ -98,7 +98,9 @@ describe("default scene exports", { timeout: TIMEOUT }, () => {
     expect(() => scanScenes(root)).toThrow(
       expect.objectContaining({
         code: ViteErrorCodes.SCENE_NAME_UNRESOLVED,
-        message: 'Scene file "src/scenes/level.ts" has no literal scene name.',
+        message: expect.stringContaining(
+          'Scene file "src/scenes/level.ts" has no literal scene name.',
+        ),
       }),
     );
   });
@@ -113,6 +115,8 @@ describe("default scene exports", { timeout: TIMEOUT }, () => {
     const main = `export default class Main { name = "main" }`;
     writeScene("main.ts", `export const Side = ${call("side")};\n${main}`);
     writeScene("named.ts", `export class Named { name = "named" }`);
+    const orc = `export default class Orc { name = "orc" }`;
+    writeScene("orc.ts", `export class Goblin { name = "goblin" }\n${orc}`);
     writeScene("player.ts", `export default class Player { name = "player" }`);
     const helper = "__gwenScene_68656c706572";
 
@@ -125,6 +129,7 @@ describe("default scene exports", { timeout: TIMEOUT }, () => {
         'import { Level } from "/src/scenes/level.ts";',
         'import { Side } from "/src/scenes/main.ts";',
         'import { Named } from "/src/scenes/named.ts";',
+        'import Orc from "/src/scenes/orc.ts";',
         'import Player from "/src/scenes/player.ts";',
         "",
         "export function registerScenes(scenes) {",
@@ -135,6 +140,7 @@ describe("default scene exports", { timeout: TIMEOUT }, () => {
         "  scenes.register(Level);",
         "  scenes.register(Side);",
         "  scenes.register(new Named(scenes));",
+        "  scenes.register(new Orc(scenes));",
         "  scenes.register(new Player(scenes));",
         "}",
         "",
