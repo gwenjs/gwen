@@ -1,7 +1,8 @@
 /**
  * @file The one-scene start of `startScenes`, for a build with the feature `sceneNavigation` off.
  * It enters the main scene and never leaves it: no queue, no navigator, no `scenes` service. It
- * imports neither `scene-instances` nor `scene-navigator`, so such a build drops both.
+ * imports neither `scene-instances` nor `scene-navigator`, so such a build drops both. What it
+ * shares with them is in `scene-run`.
  */
 
 import type { GwenSceneName, SceneEnterInfo } from "@gwenjs/schema";
@@ -13,26 +14,35 @@ import { unwrapEngine } from "../../engine/engine-local.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { notifyEnter, notifyError } from "./scene-notify";
 import type { SceneFactory } from "./define-scene";
+import { collectFrameHooks, type FrameSink } from "../../context/frame-sink.js";
+import { featureOff, PRELOAD } from "./scene-flags";
+import type { SceneSetupContext } from "./scene-context";
 import { _runInSceneContext } from "./scene-context";
 import { runSceneFactory } from "../../context/scene-factory-mark.js";
-import { featureOff } from "./scene-flags";
-import type { SceneSetupContext } from "./scene-context";
+import { discardQuietly, preloadInstance, stopped } from "./scene-run";
 
 type SceneEngine = ReturnType<typeof requireEngine>;
 
-interface LeanScene {
-  readonly name: GwenSceneName;
-  readonly scope: GwenScope;
-  readonly ctx: SceneSetupContext;
-  readonly installed: string[];
-  entered: boolean;
-  destroyed: boolean;
-}
+/**
+ * The one scene of the lean start: its scene context, its frame sink and its state. It sets each
+ * list it reads.
+ */
+type LeanScene = FrameSink &
+  SceneSetupContext &
+  Required<Pick<SceneSetupContext, "actorPlugins" | "onEnterCbs" | "onExitCbs">> & {
+    readonly name: GwenSceneName;
+    /** The frame hooks the factory asked for: each call hooks one on `scope`. */
+    readonly frames: (() => void)[];
+    /** Set once every `onEnter` ended. */
+    entered?: boolean;
+    /** Set by `destroy`: `engine.stop()` can destroy the scene while it is still entering. */
+    destroyed?: boolean;
+  };
 
+/** Destroy the scene. A second call does nothing: a handle and a scope end once. */
 function destroy(scene: LeanScene): void {
-  if (scene.destroyed) return;
   scene.destroyed = true;
-  for (const handle of scene.ctx.handles) handle.destroy();
+  for (const handle of scene.handles) handle.destroy();
   scene.scope.dispose();
 }
 
@@ -42,7 +52,13 @@ function destroy(scene: LeanScene): void {
  */
 function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
   enableScopeOwnership(unwrapEngine(engine));
-  const ctx: SceneSetupContext = {
+  const scope = new GwenScope(engine, { type: "scene" });
+  scope.sceneName = factory.sceneName;
+  const scene: LeanScene = {
+    name: factory.sceneName,
+    scope,
+    frames: [],
+    add: (name, fn) => void scene.frames.push(() => scope.hook(name, fn)),
     systems: [],
     handles: [],
     actorPlugins: [],
@@ -50,12 +66,13 @@ function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
     onEnterCbs: [],
     onExitCbs: [],
   };
-  const scope = new GwenScope(engine, { type: "scene" });
-  scope.sceneName = factory.sceneName;
   try {
     _runInSceneContext(
-      ctx,
-      () => runSceneFactory(factory.sceneName, () => scope.run(factory.factory)),
+      scene,
+      () =>
+        collectFrameHooks(scene, () =>
+          runSceneFactory(factory.sceneName, () => scope.run(factory.factory)),
+        ),
       engine,
     );
   } catch (error) {
@@ -66,31 +83,20 @@ function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
     }
     throw error;
   }
-  for (const handle of ctx.handles) handle._scenePause();
-  const scene: LeanScene = {
-    name: factory.sceneName,
-    scope,
-    ctx,
-    installed: [],
-    entered: false,
-    destroyed: false,
-  };
+  for (const handle of scene.handles) handle._scenePause();
   // The stop slot of the engine runs each `onExit` in call order, before `engine:stop`. One that throws is reported, the next one runs.
   addOnStop(unwrapEngine(engine), async () => {
-    try {
-      for (const cb of scene.entered && !scene.destroyed ? (ctx.onExitCbs ?? []) : []) {
-        try {
-          await engine.run(() => cb({ to: null, kept: false }));
-        } catch (error) {
-          emitHookFailure(engine, `scene:${scene.name}`, "scene:leave", error);
-        }
-      }
-    } finally {
+    for (const cb of scene.entered && !scene.destroyed ? scene.onExitCbs : []) {
       try {
-        destroy(scene);
+        await engine.run(() => cb({ to: null, kept: false }));
       } catch (error) {
         emitHookFailure(engine, `scene:${scene.name}`, "scene:leave", error);
       }
+    }
+    try {
+      destroy(scene);
+    } catch (error) {
+      emitHookFailure(engine, `scene:${scene.name}`, "scene:leave", error);
     }
   });
   // Safety net: a scope that nothing destroyed earlier is disposed with the engine disposables.
@@ -101,74 +107,81 @@ function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
   return scene;
 }
 
-/** Destroy a half-entered scene, tell the hooks and the error bus. Never throws. */
-async function fail(engine: SceneEngine, scene: LeanScene, error: unknown): Promise<void> {
-  const source = `scene:${scene.name}`;
-  for (const name of [...scene.installed].reverse()) {
-    await engine
-      .unuse(name)
-      .catch((e: unknown) => emitHookFailure(engine, source, "scene:enter", e));
-  }
-  try {
-    destroy(scene);
-  } catch (cleanupError) {
-    emitHookFailure(engine, source, "scene:enter", cleanupError);
-  }
-  notifyError(engine, scene.name, error);
-  emitHookFailure(engine, source, "scene:enter", error);
-}
-
-/** Install the systems, await each `onEnter` in call order, then resume the systems. */
+/**
+ * Install the systems, await each `onEnter` in call order, then hook the frame hooks, resume the
+ * systems and tell `scene:enter`. An engine stopped meanwhile destroyed the scene: it never gets in.
+ * On a failure, uninstall what was installed, destroy the scene, tell the hooks and the error bus,
+ * and rethrow.
+ */
 async function enter(engine: SceneEngine, scene: LeanScene): Promise<void> {
   const info: SceneEnterInfo = { from: null, fresh: true };
+  const installed: string[] = [];
   try {
     // Not in `installed`: they stay with the engine.
-    for (const plugin of scene.ctx.actorPlugins ?? []) {
+    for (const plugin of scene.actorPlugins) {
       if (!engine.getStats().plugins.includes(plugin.name)) await engine.use(plugin);
     }
-    for (const plugin of scene.ctx.systems) {
+    for (const plugin of scene.systems) {
       const taken = engine.getStats().plugins.includes(plugin.name);
       await engine.use(plugin);
-      if (!taken) scene.installed.push(plugin.name);
+      if (!taken) installed.push(plugin.name);
     }
     // Born under the scene scope, so the scene disposes what `onEnter` made, before the factory's.
     const entry = scene.scope.run(
       () => new GwenScope(engine, { type: "zone", name: "entry" }, scene.scope),
     );
-    for (const cb of scene.ctx.onEnterCbs ?? []) {
+    for (const cb of scene.onEnterCbs) {
       await engine.run(() => entry.run(() => cb(undefined, info)));
     }
   } catch (error) {
-    await fail(engine, scene, error);
+    const source = `scene:${scene.name}`;
+    for (const name of installed.reverse()) {
+      await engine
+        .unuse(name)
+        .catch((e: unknown) => emitHookFailure(engine, source, "scene:enter", e));
+    }
+    try {
+      destroy(scene);
+    } catch (cleanupError) {
+      emitHookFailure(engine, source, "scene:enter", cleanupError);
+    }
+    notifyError(engine, scene.name, error);
+    emitHookFailure(engine, source, "scene:enter", error);
     throw error;
   }
-  for (const handle of scene.ctx.handles) handle._sceneResume();
+  if (scene.destroyed) return;
+  for (const hook of scene.frames) hook();
+  for (const handle of scene.handles) handle._sceneResume();
   scene.entered = true;
   wakeScene(unwrapEngine(engine), scene.scope);
+  notifyEnter(engine, scene.name, undefined);
 }
 
 /**
  * Register the scenes of `manifest` and enter `main`, with no navigator and no `scenes` service.
  * Resolves to `undefined` and runs nothing when `main` is `undefined` or names no registered
- * scene. A throwing factory or a rejecting `onEnter` rejects with the same error.
+ * scene. A throwing factory or a rejecting `onEnter` rejects with the same error. The preload of
+ * the scene runs before its `onEnter`; an engine stopped meanwhile enters nothing.
  *
  * @param engine   The engine the scene belongs to.
  * @param manifest Registers the scenes of the game.
  * @param main     The scene to enter.
  * @throws {GwenError} `CORE:FEATURE_DISABLED` when `main` is a modal scene: the build has `sceneNavigation` off.
+ * @throws {GwenError} `CORE:SCENE_PRELOAD_FAILED` when the preload fails: the scene is destroyed.
  */
 export async function startLean(
   engine: SceneEngine,
   manifest: (registry: { register(scene: SceneFactory): void }) => void,
   main: GwenSceneName | undefined,
 ): Promise<void> {
-  const scenes = new Map<GwenSceneName, SceneFactory>();
+  // `get(undefined)` finds nothing.
+  const scenes = new Map<GwenSceneName | undefined, SceneFactory>();
   manifest({
     register(scene) {
       scenes.set(scene.sceneName, scene);
     },
   });
-  const factory = main === undefined ? undefined : scenes.get(main);
+  const factory = scenes.get(main);
   if (factory === undefined) return;
   // A modal covers the scene below it: the halt cascade is not in this build.
   if (factory.options?.overlay === "modal") {
@@ -179,6 +192,17 @@ export async function startLean(
     );
   }
   const scene = engine.run(() => create(engine, factory));
+  if (PRELOAD) {
+    const target = { name: scene.name, onPreload: scene.onPreloadCbs };
+    try {
+      await preloadInstance(engine, factory, target, null, "replace");
+    } catch (error) {
+      if (!stopped(engine)) {
+        await discardQuietly(engine, scene.name, () => destroy(scene));
+        throw error;
+      }
+    }
+    if (stopped(engine)) return;
+  }
   await enter(engine, scene);
-  notifyEnter(engine, scene.name, undefined);
 }
