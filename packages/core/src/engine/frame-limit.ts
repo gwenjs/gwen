@@ -10,16 +10,16 @@ export function frameBudgetMs(targetFPS: number): number {
 
 /**
  * The `targetFPS` limit of one loop. Both `start()` loops ask it once per screen picture.
- * It keeps the rest of the time between two pictures, at most one interval of it.
+ * The first picture is drawn. Then it keeps the rest of the time between two pictures,
+ * at most one interval of it.
  * @internal
  */
 export class FrameLimit {
-  /** The time the last picture counts for. The next one is due one interval later. */
-  private _at = 0;
-
-  restart(now: number): void {
-    this._at = now;
-  }
+  /**
+   * The time the last picture counts for. The next one is due one interval later.
+   * Before the first one it is infinitely late: that picture is drawn and sets the clock.
+   */
+  private _at = -Infinity;
 
   /** True when the screen picture at `now` is drawn. */
   draws(now: number, targetFPS: number): boolean {

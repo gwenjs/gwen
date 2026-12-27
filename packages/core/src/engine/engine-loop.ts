@@ -151,7 +151,6 @@ export class EngineLoop {
   /** Stamp the clock before `engine:init`, so the first raw frame includes that wait. */
   markStart(): void {
     this._lastFrameTime = performance.now();
-    this._limit.restart(this._lastFrameTime);
   }
 
   cancel(): void {
