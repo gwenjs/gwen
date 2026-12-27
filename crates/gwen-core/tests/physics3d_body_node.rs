@@ -515,6 +515,27 @@ fn a_scaled_parent_keeps_the_body_pose() -> Result<(), Physics3DError> {
 }
 
 #[test]
+fn moveto_under_a_scaled_parent() -> Result<(), Physics3DError> {
+    let mut engine = engine_with_world()?;
+    let holder = node(
+        &mut engine,
+        Vec3::new(10.0, -2.0, 3.0),
+        turn(1.0, 2.0, 3.0, 1.1),
+        Vec3::new(2.0, -3.0, 0.5),
+    )?;
+    let k = body_at(&mut engine, KINEMATIC, Vec3::new(1.0, 2.0, 3.0))?;
+    parent(&mut engine, k, holder)?;
+    let aim = turn(1.0, 1.0, 0.0, 0.7);
+    engine.physics3d_set_kinematic_position(k, 9.0, 8.0, 7.0, aim.x, aim.y, aim.z, aim.w)?;
+    engine.physics3d_step(0.1)?;
+
+    let parity = commit(&mut engine)?;
+    let at_aim = [9.0, 8.0, 7.0, aim.x, aim.y, aim.z, aim.w];
+    assert_eq!(u32::from(near(node_pose(&engine, parity, k), at_aim)), 1);
+    Ok(())
+}
+
+#[test]
 fn parent_bodies_are_written_first() -> Result<(), Physics3DError> {
     let mut engine = engine_with_world()?;
     let at = Vec3::new(1.0, 1.0, 1.0);

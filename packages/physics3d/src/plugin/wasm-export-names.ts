@@ -19,6 +19,7 @@ export const PHYSICS3D_WASM_EXPORTS = [
   "physics3d_has_body",
   "physics3d_get_body_state",
   "physics3d_set_body_state",
+  "physics3d_teleport_body",
   "physics3d_get_linear_velocity",
   "physics3d_set_linear_velocity",
   "physics3d_get_angular_velocity",

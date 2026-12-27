@@ -2,7 +2,7 @@
  * @file useCharacterController() — the kinematic body of the current actor, driven by the 3D
  * character controller: ground, slopes, steps and moving platforms.
  */
-import { onDisable, onFactoryEnd, useEntityId, useTransform3D } from "#gwen/actor";
+import { onDisable, onFactoryEnd, useEntityId } from "#gwen/actor";
 import { uncheckedAt } from "@gwenjs/kit";
 import type { Vec3 } from "@gwenjs/math";
 import { GwenError, type EntityId } from "@gwenjs/schema";
@@ -10,7 +10,7 @@ import { GwenError, type EntityId } from "@gwenjs/schema";
 import { usePhysics3D } from "../composables";
 import { Physics3DErrorCodes } from "../errors/codes";
 import { bodyIdOf } from "../plugin/actor-body";
-import { requireLiveController } from "../plugin/character-controller";
+import { requireLiveController, teleportCharacter } from "../plugin/character-controller";
 import { entitySlot } from "../plugin/entity-owner";
 import { bodySeams } from "../plugin/plugin-context";
 import type { CharacterControllerHandle, CharacterControllerOpts } from "../types/joints";
@@ -60,8 +60,8 @@ export interface UseCharacterControllerHandle {
   move(velocity: Vec3, dt: number): void;
   /**
    * Puts the body at `(x, y, z)` at once, through a wall too, and the node of `useTransform3D()`
-   * with it: on a parented node the numbers are local to the parent. The angle is kept, and the
-   * next `move()` starts from there. Nothing while the hero is disabled or released.
+   * with it. The numbers are world units, under a parent too. The angle is kept, and the next
+   * `move()` starts from there. Nothing while the hero is disabled or released.
    * @param x - Target X in world units, finite and within ±1e7. So are `y` and `z`.
    * @throws {GwenError} `PHYSICS3D:INVALID_QUERY` for a refused number: the hero stays.
    * `PHYSICS3D:STALE_ENTITY` after the actor is destroyed, `CORE:ENGINE_DISPOSED` after the
@@ -100,7 +100,6 @@ export function useCharacterController(
   const { record, ready } = useDeclaredBody(physics, entityId, "useCharacterController", {
     kind: "kinematic",
   });
-  const node = useTransform3D();
   const ctx = bodySeams.get(physics);
   const slot = entitySlot(entityId);
   const settings = { ...options };
@@ -171,8 +170,7 @@ export function useCharacterController(
     teleport(x: number, y: number, z: number): void {
       if (!ready()) return;
       requirePosition(x, y, z);
-      if (!physics.setBodyState(entityId, { position: { x, y, z } })) return;
-      node.teleport(x, y, z);
+      if (ctx === undefined || !teleportCharacter(ctx, entityId, x, y, z)) return;
       movedFor = undefined;
     },
   };

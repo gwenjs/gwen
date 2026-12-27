@@ -80,9 +80,9 @@ function listedExports(err: unknown): string[] {
 }
 
 describe("wasm export check", () => {
-  it("each of the 78 exports other than physics3d_add_body is refused alone with CORE:WASM_EXPORT_MISSING", () => {
+  it("each of the 79 exports other than physics3d_add_body is refused alone with CORE:WASM_EXPORT_MISSING", () => {
     const names = Object.keys(fullBridge);
-    expect(names).toHaveLength(79);
+    expect(names).toHaveLength(80);
     const refused: string[] = [];
     for (const name of names) {
       if (name === "physics3d_add_body") continue;
@@ -90,7 +90,7 @@ describe("wasm export check", () => {
       refused.push(name);
       expect(listedExports(setupMissing([name]))).toEqual([name]);
     }
-    expect(refused).toHaveLength(78);
+    expect(refused).toHaveLength(79);
     expect(refused).toContain("physics3d_init");
   });
 
