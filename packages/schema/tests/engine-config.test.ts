@@ -26,6 +26,22 @@ describe("engine config", () => {
     expect(schema.checkEngineConfig({ maxDeltaSeconds: 10 })).toEqual([]);
   });
 
+  it("accepts 0 as no frame limit", () => {
+    for (const targetFPS of [0, 1, 300]) {
+      expect(schema.checkEngineConfig({ targetFPS })).toEqual([]);
+    }
+    for (const targetFPS of [0.5, -1, 301, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(schema.checkEngineConfig({ targetFPS })).toEqual([
+        {
+          path: "targetFPS",
+          expected: "0 or a number in [1, 300]",
+          received: schema.formatReceived(targetFPS),
+          owner: "@gwenjs/schema",
+        },
+      ]);
+    }
+  });
+
   it("checkEngineConfig rejects max+1 and zero with path, expected and received", () => {
     expect(typeof schema.checkEngineConfig).toBe("function");
     const rows: ReadonlyArray<{

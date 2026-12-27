@@ -9,7 +9,7 @@ import type { GwenConfigIssue, PluginDeclaration } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import { readConfigFile, resolveGwenConfig, resolveLoadedConfig } from "../src/config.js";
 import { isPlainRecord, mergeLayers } from "../src/merge.js";
-import type { GwenModuleEntry, ResolvedGwenConfig } from "../src/types.js";
+import type { GwenModuleEntry, GwenUserConfig, ResolvedGwenConfig } from "../src/types.js";
 import * as appResolve from "../src/resolve.js";
 import { addPluginUnchecked, removePrototypePollution } from "./support/bad-input.js";
 
@@ -98,6 +98,18 @@ describe("config layering", () => {
     expect(found.message).toContain(
       `"engine.targetFPS" expected ${want?.expected}, received ${want?.received}`,
     );
+  });
+  it("frame limit default of a game", () => {
+    const limitOf = (engine: GwenUserConfig["engine"]): number =>
+      resolveLoadedConfig(engine === undefined ? {} : { engine }).engine.targetFPS;
+    expect(limitOf({ physicsHz: 60 })).toBe(0);
+    expect(limitOf({ physicsHz: 60, loop: "internal" })).toBe(0);
+    expect(limitOf({ physicsHz: 60, loop: "external" })).toBe(60);
+    expect(limitOf({ physicsHz: 0 })).toBe(60);
+    expect(limitOf({})).toBe(60);
+    expect(limitOf(undefined)).toBe(60);
+    expect(limitOf({ physicsHz: 60, targetFPS: 60 })).toBe(60);
+    expect(limitOf({ physicsHz: 60, targetFPS: 30 })).toBe(30);
   });
   it("loop fixed is APP:CONFIG_INVALID", async () => {
     const found = await at('engine: { loop: "fixed" }');
