@@ -18,6 +18,13 @@ use crate::physics2d::{
 use crate::transform::{Transform, TransformSystem};
 use crate::transform_math::Vec2;
 
+/// The 17 words of the casts, then the list of `physics_move_character`, in one allocation.
+#[repr(C)]
+struct QueryBuffer {
+    words: [u32; 17],
+    meets: [[u32; 6]; 16],
+}
+
 /// 2D physics state of one engine: the world, the pose book and three fixed buffers.
 pub struct Physics2DLink {
     /// Absent until the first init.
@@ -29,7 +36,7 @@ pub struct Physics2DLink {
     /// [`Physics2DLink::new`], so its address is fixed for the life of the engine.
     pub(crate) read_scratch: Box<[f32; 3]>,
     /// The numbers of a cast or overlap, then its answer. Boxed once, like `read_scratch`.
-    query_words: Box<[u32; 17]>,
+    query: Box<QueryBuffer>,
     /// The build buffer, at the length last reserved.
     body_words: Vec<u32>,
     /// The last joint id, kept by `init`: an id comes back only after 2^32 adds.
@@ -44,7 +51,10 @@ impl Physics2DLink {
             pose_book: PoseBook::default(),
             path_buffer: Box::new([PathNode::default(); MAX_PATH_NODES]),
             read_scratch: Box::new([0.0; 3]),
-            query_words: Box::new([0; 17]),
+            query: Box::new(QueryBuffer {
+                words: [0; 17],
+                meets: [[0; 6]; 16],
+            }),
             body_words: Vec::new(),
             last_joint: 0,
         }

@@ -20,6 +20,7 @@ mod bodies;
 mod build;
 mod ccd;
 mod character;
+mod character_meets;
 mod collider_setters;
 mod collider_shape;
 mod colliders;
