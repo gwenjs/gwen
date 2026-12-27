@@ -543,11 +543,31 @@ fn snap_3d_before_the_first_commit_answers_for_a_node_and_writes_nothing() -> Do
 }
 
 #[test]
-fn snap_3d_refuses_without_a_node_and_for_a_dead_entity() -> Done {
+fn snap_3d_refuses_before_the_first_commit_without_a_node_and_for_a_dead_entity() -> Done {
     let mut core = EngineCore::new(4)?;
     let index = core.create_entity()?.index();
     core.transform3d_add(index, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
     let bare = core.create_entity()?.index();
+    let gone = core.create_entity()?;
+    core.transform3d_add(
+        gone.index(),
+        2.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+    )?;
+    assert_eq!(
+        core.delete_entity(gone.index(), gone.generation()),
+        Ok(true)
+    );
+    let early = [bare, gone.index()].map(|id| flag(core.transform3d_history_snap(id)));
+    assert_eq!(early, [0, 0], "refused before the first commit");
     let dead = core.create_entity()?;
     core.transform3d_add(
         dead.index(),
