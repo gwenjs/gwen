@@ -534,21 +534,6 @@ impl TransformSystem3D {
         self.update_order = update_order;
     }
 
-    /// Recomputes a root from its local pose.
-    ///
-    /// A node whose parent is `Some` is left unchanged. A recomputed root records
-    /// `children_sync_pending` so the next [`Self::update`] moves its descendants.
-    pub fn refresh_root(&mut self, entity: EntityId) {
-        if let Some(node) = self.transforms.get_mut(&entity) {
-            if node.parent().is_some() {
-                return;
-            }
-            if node.update_as_root() {
-                node.children_sync_pending = true;
-            }
-        }
-    }
-
     fn rebuild_update_order(&mut self) {
         self.update_order.clear();
         let roots = self.root_entities.clone();
