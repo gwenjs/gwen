@@ -207,7 +207,7 @@ Le corps est construit au retour de la factory, ou à un premier `moveTo`, `tele
 
 `useCharacterController(options?: CharacterControllerOpts): UseCharacterControllerHandle`
 
-Fait de l'acteur un personnage : son corps cinématique, piloté par `move(velocity, dt)` sur les pentes et les marches. Options : `slopeLimit` (45, degrés), `stepHeight` (0.35 fois `pixelsPerMeter`) et `snapToGround` (0.2 fois `pixelsPerMeter`), en unités du monde. Le handle donne `grounded`, `groundNormal` et `groundEntity`. `teleport(x, y)` place le héros aussitôt à un endroit. Guide : [Contrôleur de personnage](/fr/physics/character-controller).
+Fait de l'acteur un personnage : son corps cinématique, piloté par `move(velocity, dt)` sur les pentes et les marches. Options : `slopeLimit` (45, degrés), `stepHeight` (0.35 fois `pixelsPerMeter`) et `snapToGround` (0.2 fois `pixelsPerMeter`), en unités du monde. Le handle donne `grounded`, `groundNormal` et `groundEntity`. `teleport(x, y)` place le héros aussitôt à un endroit. `onMeet(cb)` ajoute un callback que `move()` appelle avec `(other, contact)` pour chaque corps solide que le héros rencontre. Guide : [Contrôleur de personnage](/fr/physics/character-controller).
 
 ### useJoint(options)
 

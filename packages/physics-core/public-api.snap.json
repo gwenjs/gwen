@@ -17,6 +17,7 @@
       "dedupeContactsByPair",
       "defineCollisions",
       "emitDisabledBodies",
+      "getColliderGroup",
       "guardOwner",
       "isStaleEntity",
       "onAnyContact",

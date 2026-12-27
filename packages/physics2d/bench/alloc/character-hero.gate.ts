@@ -1,6 +1,7 @@
 /**
  * Heap bytes of one `move` of the 2D `useCharacterController`, then its `grounded` and
- * `groundEntity`: on a tilted floor and in the air. Real WASM, Node 22. The measured loop reads
+ * `groundEntity`: on a tilted floor, in the air, and on the floor with an `onMeet` callback. Real
+ * WASM, Node 22. The measured loop reads
  * no `groundNormal`: it is built when read. The velocity components are fractional, so a boxed
  * number shows.
  */
@@ -24,6 +25,8 @@ const DT = 1 / 60;
  *
  * Measured on Node v22.23.2, median of 15 GC-free samples, 12 runs of this file: 1.26 B on the
  * floor and in the air, 12 times (the empty loop). Lower it from measured runs only.
+ *
+ * With `onMeet` and the floor already told, same Node: 1.26 B too.
  */
 const MAX_BYTES_PER_MOVE = 16;
 
@@ -73,13 +76,13 @@ test("composable move", async () => {
   const { engine } = handle;
   await engine.use(physics2d.Physics2DPlugin({ maxEntities: 64 }));
 
-  const spawn = async (setup: () => void, y: number): Promise<void> => {
+  const spawn = async (setup: () => void, y: number, x = 0): Promise<void> => {
     const def = defineActor(definePrefab([{ def: Marker, defaults: { v: 0 } }]), () => {
       setup();
       return {};
     });
     await engine.use(def._plugin);
-    engine.run(() => useActor(def).spawn({ at: [0, y] }));
+    engine.run(() => useActor(def).spawn({ at: [x, y] }));
   };
   // A top face that rises 1 in 10 toward +x: fractional normals.
   let floor: EntityId | undefined;
@@ -98,12 +101,19 @@ test("composable move", async () => {
   await handle.advance(2, DT);
   if (floor === undefined) throw new Error("no floor");
 
-  const spawnHero = async (y: number): Promise<physics2d.UseCharacterControllerHandle> => {
+  const spawnHero = async (
+    y: number,
+    x?: number,
+  ): Promise<physics2d.UseCharacterControllerHandle> => {
     const made: physics2d.UseCharacterControllerHandle[] = [];
-    await spawn(() => {
-      made.push(physics2d.useCharacterController());
-      physics2d.useBoxCollider({ w: 16, h: 32 });
-    }, y);
+    await spawn(
+      () => {
+        made.push(physics2d.useCharacterController());
+        physics2d.useBoxCollider({ w: 16, h: 32 });
+      },
+      y,
+      x,
+    );
     const [hero] = made;
     if (hero === undefined) throw new Error("no hero");
     return hero;
@@ -115,6 +125,17 @@ test("composable move", async () => {
   const inAir = await measureMoves(await spawnHero(-2000), false, null);
   console.log(`hero move in the air ${inAir.bytes.toFixed(2)} B`);
 
+  // 100 along the floor, its top face is 10 higher.
+  const listening = await spawnHero(-27.2, 100);
+  const met: EntityId[] = [];
+  listening.onMeet((other) => met.push(other));
+  const meeting = await measureMoves(listening, true, floor);
+  console.log(`hero move on a floor with onMeet ${meeting.bytes.toFixed(2)} B`);
+
+  // Told once, by the first move: the measured moves met nothing new.
+  expect(met).toEqual([floor]);
+  expect(meeting.misses).toBe(0);
+  expect(Math.max(meeting.bytes, MAX_BYTES_PER_MOVE)).toBe(MAX_BYTES_PER_MOVE);
   expect([onFloor.misses, inAir.misses]).toEqual([0, 0]);
   expect(Math.max(onFloor.bytes, MAX_BYTES_PER_MOVE)).toBe(MAX_BYTES_PER_MOVE);
   expect(Math.max(inAir.bytes, MAX_BYTES_PER_MOVE)).toBe(MAX_BYTES_PER_MOVE);

@@ -37,6 +37,8 @@ const pose: KinematicBodyOptions<'2d'> = {
 - Un groupe sans lien garde aussi le bit suivant dans `filter` : il ne touche aucun groupe de la table, et répond encore aux masques `0xffffffff`.
 - Un nom qui n'est pas une clé est une erreur de type. À l'exécution, il lève `PHYSICS:INVALID_COLLISION_GROUPS`, comme plus de 32 groupes.
 
+`getColliderGroup(engine, entityId, colliderId)` rend le groupe que ce collider de `entityId` a maintenant dans `engine`, ou `undefined` sans groupe. Une dimension qui construit son propre contact y lit `otherGroup` : `onMeet` du personnage 2D le fait.
+
 ## Entité périmée
 
 `PhysicsStaleEntityError` est l'unique classe qu'un appel physique lève quand son entité n'est plus vivante. Elle porte `code`, `entityId` et `operation`, et son message est `<operation> rejected a stale entity.` La dimension donne le code. Physics2D la lève avec le code `PHYSICS2D:STALE_ENTITY`, Physics3D avec `PHYSICS3D:STALE_ENTITY`. Lisez `code` pour connaître la dimension.

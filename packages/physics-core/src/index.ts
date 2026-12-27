@@ -52,7 +52,7 @@ export type { BodyOwnership, EntityLiveness, OwnerLookup } from "./ownership.js"
 
 export { createPhysicsPlugin } from "./plugin.js";
 export type { PhysicsAdapter } from "./adapter.js";
-export type { PhysicsSensorTracker } from "./touches.js";
+export { getColliderGroup, type PhysicsSensorTracker } from "./touches.js";
 
 export {
   dedupeContactsByPair,
