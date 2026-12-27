@@ -88,3 +88,13 @@ test("built and dev: level-1.ts and level_1.ts", async ({ page }) => {
   };
   await builtAndDev(page, files, ["level-1", "level_1"]);
 });
+
+test("built and dev: two files with the same export name", async ({ page }) => {
+  // A build whose scenes module does not parse only fails once the feature scan gives up, at 30 s.
+  test.setTimeout(90_000);
+  const files = {
+    "src/scenes/menu.ts": `${IMPORT}export const Scene = ${scene("menu", "play")};\n`,
+    "src/scenes/play.ts": `${IMPORT}export const Scene = ${scene("play")};\n`,
+  };
+  await builtAndDev(page, files, ["menu", "play"]);
+});
