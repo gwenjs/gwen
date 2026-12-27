@@ -112,6 +112,8 @@ describe("default scene exports", { timeout: TIMEOUT }, () => {
     writeScene("helper.ts", `export class Enemy {}\nexport default ${call("helper")};`);
     writeScene("keep.ts", `export const Kept = ${call("kept")};\nexport default ${call("y")};`);
     writeScene("level.ts", `export const Level = ${call("level")};`);
+    const listed = `const L = ${call("listed")};\nexport { L };\n`;
+    writeScene("list.ts", `${listed}export default class Helper {}`);
     const main = `export default class Main { name = "main" }`;
     writeScene("main.ts", `export const Side = ${call("side")};\n${main}`);
     writeScene("named.ts", `export class Named { name = "named" }`);
@@ -120,16 +122,31 @@ describe("default scene exports", { timeout: TIMEOUT }, () => {
     writeScene("player.ts", `export default class Player { name = "player" }`);
     const helper = "__gwenScene_68656c706572";
 
-    expect(generateScenesModule(scanScenes(root), undefined)).toBe(
+    const scenes = scanScenes(root);
+
+    expect(scenes.map((scene) => [scene.className, scene.sceneName])).toEqual([
+      ["Alias", "alias"],
+      ["Boss", "boss"],
+      [helper, "helper"],
+      ["Kept", "kept"],
+      ["Level", "level"],
+      ["L", "listed"],
+      ["Side", "side"],
+      ["Named", "named"],
+      ["Goblin", "goblin"],
+      ["Player", "player"],
+    ]);
+    expect(generateScenesModule(scenes, undefined)).toBe(
       [
         'import { Alias } from "/src/scenes/alias.ts";',
         'import { Boss } from "/src/scenes/boss.ts";',
         `import ${helper} from "/src/scenes/helper.ts";`,
         'import { Kept } from "/src/scenes/keep.ts";',
         'import { Level } from "/src/scenes/level.ts";',
+        'import { L } from "/src/scenes/list.ts";',
         'import { Side } from "/src/scenes/main.ts";',
         'import { Named } from "/src/scenes/named.ts";',
-        'import Orc from "/src/scenes/orc.ts";',
+        'import { Goblin } from "/src/scenes/orc.ts";',
         'import Player from "/src/scenes/player.ts";',
         "",
         "export function registerScenes(scenes) {",
@@ -138,9 +155,10 @@ describe("default scene exports", { timeout: TIMEOUT }, () => {
         `  scenes.register(${helper});`,
         "  scenes.register(Kept);",
         "  scenes.register(Level);",
+        "  scenes.register(L);",
         "  scenes.register(Side);",
         "  scenes.register(new Named(scenes));",
-        "  scenes.register(new Orc(scenes));",
+        "  scenes.register(new Goblin(scenes));",
         "  scenes.register(new Player(scenes));",
         "}",
         "",
