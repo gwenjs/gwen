@@ -110,6 +110,46 @@ Limites connues :
 - Sous 0.002 de sa hauteur par frame, une capsule peut rester collée à une marche.
 - Sur une même polyline à sens unique dont un plafond revient au-dessus du sol, un héros qui touche le plafond de la tête perd le sol : utilisez deux polylines.
 
+## Rencontrer d'autres corps
+
+`hero.onMeet((other, contact) => {})` signale au héros qui il rencontre. En 2D seulement pour l'instant.
+
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { onUpdate } from "@gwenjs/core/system";
+import { useBoxCollider, useCharacterController } from "@gwenjs/physics2d";
+
+declare const enemies: ReadonlySet<EntityId>;
+declare function stomp(enemy: EntityId): void;
+declare function die(): void;
+
+export const MeetingHeroActor = defineActor(definePrefab([]), () => {
+  const hero = useCharacterController();
+  useBoxCollider({ w: 16, h: 32 });
+  const velocity = { x: 120, y: 0 };
+
+  hero.onMeet((other, contact) => {
+    if (!enemies.has(other)) return;
+    if (contact.normalY < -0.7) stomp(other); // +Y down: the hero is on top
+    else die();
+  });
+
+  onUpdate((dt) => {
+    velocity.y = hero.grounded ? 0 : velocity.y + 900 * dt;
+    hero.move(velocity, dt);
+  });
+});
+```
+
+- Tout corps solide est signalé : dynamique, cinématique et statique. Le sol est signalé aussi ; un chunk de tilemap ne l'est pas. Triez donc d'abord : `if (!enemies.has(other)) return;`. Un groupe que la table ne lie pas au héros ne donne rien.
+- `move()` appelle le callback, à sa fin, une fois par entité, puis de nouveau après que les deux se sont séparés. Un héros immobile appelle `move()` avec une vitesse nulle, sinon rien ne lui est signalé.
+- Dans un même `move()`, ce qui touche le héros à son départ vient d'abord, par slot d'entité, puis ce que le déplacement heurte. Au plus 16 sont listées à chaque `move()`, le sol toujours.
+- `contact` est un nouvel objet à chaque rencontre : vous pouvez le garder. Il a les champs de [`onContact`](/fr/api/physics-core), et sa normale pointe vers le héros. Les signes s'inversent quand `gravity.y < 0`.
+- Dans le callback, un `despawn`, `disable`, `physics.removeBody` ou `teleport` du héros arrête les autres rencontres de ce `move()`. `release()` sans pool est un `despawn`. Un retour au pool prend effet à la fin de la frame : ce `move()` continue.
+- Une entité détruite ou retirée dans un callback n'est plus signalée ensuite. Une entité rendue au pool est encore là jusqu'à la fin de la frame : elle est encore signalée.
+- Un callback reste pour toute la vie de l'acteur, réutilisations du pool comprises, et ne se retire pas. `onContact` ne change pas.
+
 ## Ce qu'il ne fait pas
 
 Ni gravité, ni saut, ni entrées : la vitesse est la vôtre. Il ne fait pas tourner l'acteur. En 3D, il n'a pas de plateformes à sens unique.

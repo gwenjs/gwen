@@ -1,6 +1,6 @@
 /** Who touches whom, per engine, and each sensor count: the dispatch writes, then calls. */
 
-import { createEngineLocal } from "#gwen/core";
+import { createEngineLocal, type GwenEngine } from "#gwen/core";
 import type { EngineLocal, EntityId } from "@gwenjs/schema";
 import type { PhysicsGroup } from "./collision-groups.js";
 import type { Contacts } from "./contacts.js";
@@ -151,4 +151,17 @@ let local: EngineLocal<Touches> | undefined;
 
 export function touchTables(): EngineLocal<Touches> {
   return (local ??= createEngineLocal(createTouches));
+}
+
+/**
+ * The group a collider of `entityId` has now in `engine`, `undefined` with none. For a dimension
+ * that makes a contact of its own: it is its `otherGroup`.
+ */
+export function getColliderGroup(
+  engine: GwenEngine,
+  entityId: EntityId,
+  colliderId: number | undefined,
+): PhysicsGroup | undefined {
+  // No collider has the id -1.
+  return touchTables().get(engine).groups.get(entityId)?.[colliderId ?? -1];
 }

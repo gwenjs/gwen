@@ -110,6 +110,46 @@ Known limits:
 - Under 0.002 of its height per frame, a capsule may stick on a step.
 - On one one-way polyline with a floor and a roof back over it, a head that touches the roof loses the floor: use two polylines.
 
+## Meet other bodies
+
+`hero.onMeet((other, contact) => {})` tells the hero who it meets. In 2D only for now.
+
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { onUpdate } from "@gwenjs/core/system";
+import { useBoxCollider, useCharacterController } from "@gwenjs/physics2d";
+
+declare const enemies: ReadonlySet<EntityId>;
+declare function stomp(enemy: EntityId): void;
+declare function die(): void;
+
+export const MeetingHeroActor = defineActor(definePrefab([]), () => {
+  const hero = useCharacterController();
+  useBoxCollider({ w: 16, h: 32 });
+  const velocity = { x: 120, y: 0 };
+
+  hero.onMeet((other, contact) => {
+    if (!enemies.has(other)) return;
+    if (contact.normalY < -0.7) stomp(other); // +Y down: the hero is on top
+    else die();
+  });
+
+  onUpdate((dt) => {
+    velocity.y = hero.grounded ? 0 : velocity.y + 900 * dt;
+    hero.move(velocity, dt);
+  });
+});
+```
+
+- The hero is told of every solid body: dynamic, kinematic and static. The ground is told too; a tilemap chunk is not. So sort first: `if (!enemies.has(other)) return;`. A group that the table does not link to the hero gives nothing.
+- `move()` calls it, at its end, once per entity, and again after the two part. A hero that stands still calls `move()` with a velocity of 0, or it is told nothing.
+- In one `move()`, what touches the hero at its start comes first, by entity slot, then what the move hits. At most 16 are listed at each `move()`, the ground always.
+- `contact` is a new object at each meeting: you can keep it. It has the fields of [`onContact`](/api/physics-core), and its normal points toward the hero. The signs flip when `gravity.y < 0`.
+- In the callback, a `despawn`, `disable`, `physics.removeBody` or `teleport` of the hero stops the other meetings of that `move()`. `release()` with no pool is a `despawn`. A release to a pool ends at the end of the frame: that `move()` goes on.
+- An entity destroyed or despawned in a callback is not told afterwards. One released to a pool is still there until the end of the frame, so it is still told.
+- A callback stays for the life of the actor, pool reuses included, and cannot be removed. `onContact` is not changed.
+
 ## What it does not do
 
 No gravity, no jump and no input: the velocity is yours. It does not turn the actor. In 3D it has no one-way platforms.
