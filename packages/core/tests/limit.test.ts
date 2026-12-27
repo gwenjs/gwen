@@ -174,6 +174,25 @@ describe("the targetFPS limit of start()", () => {
     }
   });
 
+  it("draws the first picture at once", async () => {
+    for (const targetFPS of [30, 60]) {
+      for (const physicsHz of [0, 60]) {
+        const row = `targetFPS ${targetFPS}, physicsHz ${physicsHz}`;
+        waiting = [];
+        clock = 0;
+        const engine = await make({ targetFPS, physicsHz });
+        const seen = watch(engine);
+        await engine.start();
+        await screen(5);
+        expect(seen.pictures, row).toBe(1);
+        for (let n = 1; n <= 1440; n++) await screen(5 + (n * 1000) / 144);
+        const off = Math.abs(seen.pictures - 1 - targetFPS * 10);
+        expect(off, row).toBeLessThanOrEqual(targetFPS * 10 * 0.01);
+        await close(engine);
+      }
+    }
+  });
+
   it("skipped time is kept", async () => {
     const seen = await run({ targetFPS: 60 }, () => tenSeconds(144));
     expect(Math.abs(seen.pictures - 600)).toBeLessThanOrEqual(6);
