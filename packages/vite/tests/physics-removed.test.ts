@@ -77,9 +77,9 @@ describe("physics units left @gwenjs/vite", () => {
 describe("the canonical table", () => {
   it("canonical table holds no physics callee", () => {
     const pairs: readonly (readonly [string, string])[] = [
-      ["@gwenjs/physics2d", "defineLayers"],
-      ["@gwenjs/physics3d", "defineLayers"],
-      ["@gwenjs/physics-core", "defineLayers"],
+      ["@gwenjs/physics2d", "defineCollisions"],
+      ["@gwenjs/physics3d", "defineCollisions"],
+      ["@gwenjs/physics-core", "defineCollisions"],
       ["@gwenjs/physics3d", "useMeshCollider"],
       ["@gwenjs/physics3d", "preloadMeshCollider"],
     ];
@@ -87,7 +87,7 @@ describe("the canonical table", () => {
       expect(canonical.calleeFor(source, name), `${source} ${name}`).toBeNull();
     }
     const keys = Object.keys(canonical.CANONICAL);
-    for (const name of ["defineLayers", "useMeshCollider", "preloadMeshCollider"]) {
+    for (const name of ["defineCollisions", "useMeshCollider", "preloadMeshCollider"]) {
       expect(keys).not.toContain(name);
     }
   });
@@ -104,9 +104,9 @@ describe("the canonical table", () => {
 
 /** The rows the physics modules declare, read from a registered unit instead of from `canonical`. */
 const PHYSICS_ROWS: Readonly<Record<string, readonly string[]>> = {
-  "@gwenjs/physics2d": ["defineLayers"],
-  "@gwenjs/physics3d": ["defineLayers", "useMeshCollider", "preloadMeshCollider"],
-  "@gwenjs/physics-core": ["defineLayers"],
+  "@gwenjs/physics2d": ["defineCollisions"],
+  "@gwenjs/physics3d": ["defineCollisions", "useMeshCollider", "preloadMeshCollider"],
+  "@gwenjs/physics-core": ["defineCollisions"],
 };
 
 function terminalUnit(rows: Readonly<Record<string, readonly string[]>>): KitSourceTransform {
@@ -150,11 +150,11 @@ async function bindingThrough(
 
 describe("a barrel that re-exports a physics source", () => {
   it.each([
-    ["@gwenjs/physics2d", "defineLayers"],
-    ["@gwenjs/physics3d", "defineLayers"],
+    ["@gwenjs/physics2d", "defineCollisions"],
+    ["@gwenjs/physics3d", "defineCollisions"],
     ["@gwenjs/physics3d", "useMeshCollider"],
     ["@gwenjs/physics3d", "preloadMeshCollider"],
-    ["@gwenjs/physics-core", "defineLayers"],
+    ["@gwenjs/physics-core", "defineCollisions"],
   ])(
     "a star barrel of a physics source binds its callee to that source: %s %s",
     async (source, name) => {
@@ -178,30 +178,33 @@ describe("a barrel that re-exports a physics source", () => {
 
   it("a named re-export of a physics source still binds", async () => {
     expect(
-      await bindingThrough(`export { defineLayers } from "@gwenjs/physics2d";\n`, "defineLayers"),
-    ).toEqual({ source: "@gwenjs/physics2d", imported: "defineLayers" });
+      await bindingThrough(
+        `export { defineCollisions } from "@gwenjs/physics2d";\n`,
+        "defineCollisions",
+      ),
+    ).toEqual({ source: "@gwenjs/physics2d", imported: "defineCollisions" });
   });
 });
 
 describe("terminal sources come from the registered units", () => {
   it("a star barrel binds a source a registered unit declares terminal", async () => {
-    const rows = { "@acme/physics-x": ["defineLayers"] };
+    const rows = { "@acme/physics-x": ["defineCollisions"] };
     expect(
-      await bindingThrough(`export * from "@acme/physics-x";\n`, "defineLayers", rows),
-    ).toEqual({ source: "@acme/physics-x", imported: "defineLayers" });
+      await bindingThrough(`export * from "@acme/physics-x";\n`, "defineCollisions", rows),
+    ).toEqual({ source: "@acme/physics-x", imported: "defineCollisions" });
   });
 
   it("a star barrel does not bind a source no registered unit declares", async () => {
     expect(
-      await bindingThrough(`export * from "@gwenjs/physics2d";\n`, "defineLayers", {}),
-    ).toEqual({ source: "./barrel", imported: "defineLayers" });
+      await bindingThrough(`export * from "@gwenjs/physics2d";\n`, "defineCollisions", {}),
+    ).toEqual({ source: "./barrel", imported: "defineCollisions" });
   });
 
   it("a star barrel binds only the names the declaring unit lists", async () => {
-    const rows = { "@acme/physics-x": ["defineLayers"] };
+    const rows = { "@acme/physics-x": ["defineCollisions"] };
     expect(
-      await bindingThrough(`export * from "@acme/physics-x";\n`, "defineLayers", rows),
-    ).toEqual({ source: "@acme/physics-x", imported: "defineLayers" });
+      await bindingThrough(`export * from "@acme/physics-x";\n`, "defineCollisions", rows),
+    ).toEqual({ source: "@acme/physics-x", imported: "defineCollisions" });
     expect(await bindingThrough(`export * from "@acme/physics-x";\n`, "other", rows)).toEqual({
       source: "./barrel",
       imported: "other",

@@ -56,7 +56,6 @@ const physics = definePhysicsModule<Physics3DConfig>({
     { name: "useCapsuleCollider", from: "@gwenjs/physics3d" },
     { name: "useMeshCollider", from: "@gwenjs/physics3d" },
     { name: "useConvexCollider", from: "@gwenjs/physics3d" },
-    { name: "defineLayers", from: "@gwenjs/physics3d" },
     { name: "defineCollisions", from: "@gwenjs/physics3d" },
     { name: "onContact", from: "@gwenjs/physics3d" },
     { name: "onAnyContact", from: "@gwenjs/physics3d" },

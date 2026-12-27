@@ -561,42 +561,6 @@ export const PlayerActor = defineActor(definePrefab([]), () => {
 
 `CollisionContact` comes from `@gwenjs/physics-core`. Fields: `entityA`, `entityB`, optional `aColliderId` and `bColliderId`, and `started`.
 
-## Layers
-
-### defineLayers(names)
-
-**Signature:**
-```ts check
-import { defineLayers } from "@gwenjs/physics2d";
-
-const sig: <T extends Record<string, number>>(definition: T) => { [K in keyof T]: number } =
-  defineLayers;
-void sig;
-```
-
-**Description.** Declares named collision layers with their bitmask values. The values are read when the code runs. Warns if layers share bits.
-
-**Parameters:**
-| Param | Type | Description |
-|---|---|---|
-| definition | `T extends Record<string, number>` | Object mapping layer names to bitmask values |
-
-**Returns:** `{ [K in keyof T]: number }` — same object, typed with layer names as keys.
-
-**Example:**
-```ts check
-import { defineLayers } from "@gwenjs/physics2d";
-
-export const Layers = defineLayers({
-  player: 1 << 0,
-  enemy: 1 << 1,
-  wall: 1 << 2,
-});
-
-const playerBit: number = Layers.player;
-void playerBit;
-```
-
 ## Physics Service
 
 ### usePhysics2D()

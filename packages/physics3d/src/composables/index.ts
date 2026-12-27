@@ -37,8 +37,6 @@ export type { CompoundColliderOptions3D } from "./use-compound-collider";
 export { useHeightfieldCollider } from "./use-heightfield-collider";
 export type { HeightfieldColliderOptions } from "./use-heightfield-collider";
 
-export { defineLayers } from "./define-layers";
-
 export { onContact } from "@gwenjs/physics-core";
 
 export { useBulkStaticBoxes } from "./use-bulk-static-boxes";

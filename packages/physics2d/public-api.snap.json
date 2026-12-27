@@ -12,7 +12,6 @@
       "createPhysicsKinematicSyncSystem",
       "createPlatformerGroundedSystem",
       "defineCollisions",
-      "defineLayers",
       "onAnyContact",
       "onContact",
       "onContactEnd",

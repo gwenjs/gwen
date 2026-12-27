@@ -709,7 +709,6 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "decodeDisabledBodyReason",
     "dedupeContactsByPair",
     "defineCollisions",
-    "defineLayers",
     "emitDisabledBodies",
     "guardOwner",
     "isStaleEntity",
