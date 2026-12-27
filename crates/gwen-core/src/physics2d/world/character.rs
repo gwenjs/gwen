@@ -1,5 +1,6 @@
 //! `physics_move_character`: the colliders of one kinematic body, cast as one through the world.
 
+use super::character_meets::Meets;
 use super::queries::CHUNK_SLOT_BIT;
 use super::step::holds;
 use super::*;
@@ -7,6 +8,10 @@ use rapier2d::parry::query::details::ShapeCastOptions;
 
 /// The surfaces one slide can turn on.
 const TURNS: usize = 4;
+/// In gaps. A body this near is against the hero: listed `touched` 1.
+const TOUCH: f32 = 1.25;
+/// In gaps. A body this near at the end of the move stays listed: over 12, under 16.
+const NEAR: f32 = 13.0;
 /// The numbers of the query buffer, in order. The last five are never negative.
 #[rustfmt::skip]
 const FIELDS: [&str; 7] = ["dx", "dy", "dt", "slope_limit", "step_height", "snap", "was_grounded"];
@@ -14,6 +19,8 @@ const FIELDS: [&str; 7] = ["dx", "dy", "dt", "slope_limit", "step_height", "snap
 /// What a cast met, the part of the way that is free, and where the hero stands at its gap.
 struct Hit<'a> {
     collider: &'a Collider,
+    /// The collider of the hero that met it.
+    own: &'a Collider,
     free: f32,
     normal: Vector,
     point: Vector,
@@ -56,6 +63,55 @@ impl<'a> Hero<'a> {
         self.world.rigid_body_set.get(collider.parent()?)
     }
 
+    /// `other` is solid for `own`. A body disabled since the last step is still in the broad
+    /// phase.
+    fn solid(&self, own: &Collider, other: &Collider) -> bool {
+        !other.is_sensor()
+            && other.parent() != own.parent()
+            && other.is_enabled()
+            && self.body_of(other).is_none_or(RigidBody::is_enabled)
+    }
+
+    /// Lists the solid colliders within `reach` of the hero at `at`, but the one-way ones.
+    fn near(&self, at: Vector, reach: f32, touched: bool, meets: &mut Meets) {
+        let dispatcher = self.world.narrow_phase.query_dispatcher();
+        for (own, pose) in self.shapes(at) {
+            let area = own.shape().compute_aabb(&pose).loosened(reach);
+            // The tree alone: a query of the pipeline costs far more code.
+            let tree = self.world.query_pipeline(QueryFilter::new()).bvh;
+            for leaf in tree.intersect_aabb(&area) {
+                let Some((other, handle)) = self.world.collider_set.get_unknown_gen(leaf) else {
+                    continue;
+                };
+                if !self.solid(own, other)
+                    || !own.collision_groups().test(other.collision_groups())
+                    || self.world.one_way_colliders.contains(&handle)
+                {
+                    continue;
+                }
+                let mut between = other.position().inv_mul(&pose);
+                // Parry's normal can be noise when the shapes just touch: asked from a hair out.
+                between.translation += between.translation.normalize_or_zero() * (0.1 * self.gap);
+                let contact = dispatcher.contact(&between, other.shape(), own.shape(), reach);
+                let near = contact.ok().flatten().filter(|found| found.dist <= reach);
+                if let Some(found) = near {
+                    let normal = other.position().rotation * found.normal1;
+                    meets.add(other, own, normal, touched);
+                }
+            }
+        }
+    }
+
+    /// A cast of the move met `hit`: lists it, and what is against the hero where it stops.
+    fn stop(&self, hit: &Hit<'_>, meets: Option<&mut Meets>) {
+        let Some(meets) = meets else {
+            return;
+        };
+        meets.group();
+        meets.add(hit.collider, hit.own, hit.normal, true);
+        self.near(hit.end, TOUCH * self.gap, true, meets);
+    }
+
     /// A one-way collider stops the move from `at` along `delta` when no shape of the hero is
     /// inside it and `own`, at `pose`, comes down on its holding side.
     fn lands(
@@ -92,13 +148,9 @@ impl<'a> Hero<'a> {
                 stop_at_penetration: false,
                 compute_impact_geometry_on_penetration: true,
             };
-            // Solid for `own`. A body disabled since the last step is still in the broad phase.
             let on = |handle: ColliderHandle, other: &Collider| {
-                !other.is_sensor()
-                    && other.parent() != own.parent()
+                self.solid(own, other)
                     && other.parent() != self.skip
-                    && other.is_enabled()
-                    && self.body_of(other).is_none_or(RigidBody::is_enabled)
                     && (self.any_side
                         || !self.world.one_way_colliders.contains(&handle)
                         || self.lands(at, (own, &pose), delta, other, options))
@@ -125,6 +177,7 @@ impl<'a> Hero<'a> {
             let back = off.unwrap_or(normal) * (self.gap - contact.dist.max(0.0));
             first = Some(Hit {
                 collider,
+                own,
                 free: hit.time_of_impact,
                 normal,
                 point: collider.position() * contact.point1,
@@ -152,8 +205,15 @@ impl<'a> Hero<'a> {
         (top.time_of_impact > 0.0 && top.normal.dot(self.up) >= self.limit).then_some(top.normal)
     }
 
-    /// A walk follows a ground and stops at a wall. Any other move stops on a ground.
-    fn slide(&self, mut at: Vector, mut delta: Vector, walk: bool) -> Slide<'a> {
+    /// A walk follows a ground and stops at a wall. Any other move stops on a ground. `meets`
+    /// takes what a slide that moves the hero hits: a probe gives none.
+    fn slide(
+        &self,
+        mut at: Vector,
+        mut delta: Vector,
+        walk: bool,
+        mut meets: Option<&mut Meets>,
+    ) -> Slide<'a> {
         for _ in 0..TURNS {
             if delta == Vector::ZERO {
                 break;
@@ -161,6 +221,7 @@ impl<'a> Hero<'a> {
             let Some(hit) = self.cast(at, delta) else {
                 return (at + delta, None);
             };
+            self.stop(&hit, meets.as_deref_mut());
             at = hit.end;
             let rest = delta * (1.0 - hit.free);
             let across = rest - self.up * rest.dot(self.up);
@@ -179,7 +240,7 @@ impl<'a> Hero<'a> {
 
     /// Falls at most `reach` from `at`.
     fn under(&self, at: Vector, reach: f32) -> Slide<'a> {
-        self.slide(at, self.up * -reach, false)
+        self.slide(at, self.up * -reach, false, None)
     }
 
     /// The kinematic body the hero stood on before the last step, and its move at it: that of
@@ -216,8 +277,13 @@ impl<'a> Hero<'a> {
     }
 
     /// Up, over and down: where the step that blocks a walk with `across` left leaves the hero.
-    fn climb(&self, at: Vector, across: Vector) -> Option<Vector> {
-        let free = |from, way| self.cast(from, way).map_or(1.0, |hit| hit.free);
+    fn climb(&self, at: Vector, across: Vector, mut meets: Option<&mut Meets>) -> Option<Vector> {
+        let mut free = |from, way| {
+            self.cast(from, way).map_or(1.0, |hit| {
+                self.stop(&hit, meets.as_deref_mut());
+                hit.free
+            })
+        };
         let up = self.up * self.step;
         // Parry's casts err near a flush face: lift a gap back from it, then reach two gaps over.
         let dir = across.normalize_or_zero();
@@ -225,6 +291,7 @@ impl<'a> Hero<'a> {
         let over = dir * across.length().max(2.0 * self.gap);
         let over = over * free(at + lift, over);
         let land = self.cast(at + lift + over, -lift - self.up * self.gap)?;
+        self.stop(&land, meets);
         // There was room to go over it: a low ceiling leaves the hero where it was.
         let height = (land.point - at).dot(self.up) - self.feet;
         let body = self.body_of(land.collider);
@@ -235,17 +302,23 @@ impl<'a> Hero<'a> {
     }
 }
 
+/// The 6 words of `physics_move_character`, where a kinematic body goes next, and the list of the
+/// bodies met when word 6 asks for it.
+type CharacterMove = ([u32; 6], Option<Vector>, Option<Meets>);
+
 impl PhysicsWorld {
-    /// The 6 words of `physics_move_character`, and where a kinematic body goes next.
+    /// The move of `physics_move_character`, without its writes.
     pub(crate) fn move_character(
         &self,
         slot: u32,
         (x, y, angle): (f32, f32, f32),
         numbers: [f32; 7],
-    ) -> Result<([u32; 6], Option<Vector>), Physics2DError> {
+    ) -> Result<CharacterMove, Physics2DError> {
         for (index, &value) in numbers.iter().enumerate() {
             let refused = !value.is_finite() || value.abs() > MAX_WORLD_EXTENT;
-            if refused || (index > 1 && value < 0.0) {
+            // Word 6 is two bits kept as a number.
+            let bits = index == 6 && (value > 3.0 || value.fract() != 0.0);
+            if refused || bits || (index > 1 && value < 0.0) {
                 let field = FIELDS[index];
                 return Err(Physics2DError::InvalidQuery { field, value });
             }
@@ -254,8 +327,15 @@ impl PhysicsWorld {
         let own = self.entity_to_body.get(&slot).copied();
         let body = own.and_then(|handle| self.rigid_body_set.get(handle));
         let body = body.ok_or(Physics2DError::BodyNotFound { slot })?;
+        let was = was_grounded as u32;
+        let listing = was & 2 != 0;
+        let mut meets = Meets::new();
         if !body.is_kinematic() {
-            return Ok(([0, COLLIDER_ID_ABSENT, 0, 0, 0, 0], None));
+            return Ok((
+                [0, COLLIDER_ID_ABSENT, 0, 0, 0, 0],
+                None,
+                listing.then_some(meets),
+            ));
         }
         let start = Vector::new(x, y);
         let up = self.up();
@@ -268,7 +348,7 @@ impl PhysicsWorld {
             gap: 0.0,
             limit: (slope_limit.min(1.55) + 1.0e-3).cos(),
             step,
-            held: was_grounded == 1.0 && dy * up.y <= 0.0,
+            held: was & 1 != 0 && dy * up.y <= 0.0,
             skip: own,
             any_side: false,
         };
@@ -283,6 +363,9 @@ impl PhysicsWorld {
         let size = bounds.extents().max_element();
         hero.feet = bounds.mins.dot(up).min(bounds.maxs.dot(up)) - start.dot(up);
         hero.gap = size * 0.01;
+        if listing {
+            hero.near(start, TOUCH * hero.gap, true, &mut meets);
+        }
         let mut rise = dy * up.y;
         // The carry, before its own move. A jump leaves the platform, and does not see one that
         // rose into the hero. One that rises faster than the jump still lifts it.
@@ -290,7 +373,9 @@ impl PhysicsWorld {
         if let Some((platform, by)) = hero.carrier(start, size, dt) {
             if rise <= 0.0 {
                 hero.skip = Some(platform);
-                from = hero.slide(start, by, false).0;
+                from = hero
+                    .slide(start, by, false, listing.then_some(&mut meets))
+                    .0;
                 hero.skip = own;
             } else if by.dot(up) > 0.0 {
                 hero.skip = Some(platform);
@@ -300,17 +385,36 @@ impl PhysicsWorld {
             }
         }
         let stood = hero.under(from, 2.0 * hero.gap).1.is_some();
-        let (mut at, blocked) = hero.slide(from, Vector::new(dx, 0.0), true);
+        let walk = Vector::new(dx, 0.0);
+        let (mut at, blocked) = hero.slide(from, walk, true, listing.then_some(&mut meets));
         if let Some((_, across)) = blocked.filter(|_| stood && rise <= 0.0) {
-            at = hero.climb(at, across).unwrap_or(at);
+            // What a climb not taken hit is not met.
+            let listed = meets.len;
+            match hero.climb(at, across, listing.then_some(&mut meets)) {
+                Some(over) => at = over,
+                None => meets.len = listed,
+            }
         }
-        at = hero.slide(at, up * rise, false).0;
+        at = hero
+            .slide(at, up * rise, false, listing.then_some(&mut meets))
+            .0;
         // Down onto the ground: a snap, or back from a walk up the edge of a step.
-        let (down, met) = hero.under(at, snap.max((at - from).dot(up)));
+        let listed = meets.len;
+        let reach = up * -snap.max((at - from).dot(up));
+        let (down, met) = hero.slide(at, reach, false, listing.then_some(&mut meets));
         if stood && rise <= 0.0 && met.is_some() {
             at = down;
+        } else {
+            meets.len = listed;
         }
         let ground = hero.under(at, 2.0 * hero.gap).1.filter(|_| rise <= 0.0);
+        if listing {
+            if let Some((hit, normal)) = &ground {
+                meets.ground(hit.collider, hit.own, *normal);
+            }
+            meets.group();
+            hero.near(at, NEAR * hero.gap, false, &mut meets);
+        }
         let (entity, normal) = ground
             .as_ref()
             .map_or((COLLIDER_ID_ABSENT, Vector::ZERO), |(hit, normal)| {
@@ -321,6 +425,10 @@ impl PhysicsWorld {
         let numbers = [normal.x, normal.y, at.x - start.x, at.y - start.y];
         let [nx, ny, mx, my] = numbers.map(f32::to_bits);
         let grounded = u32::from(ground.is_some());
-        Ok(([grounded, slot, nx, ny, mx, my], Some(at)))
+        Ok((
+            [grounded, slot, nx, ny, mx, my],
+            Some(at),
+            listing.then_some(meets),
+        ))
     }
 }

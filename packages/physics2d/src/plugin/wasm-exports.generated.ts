@@ -364,8 +364,19 @@ export interface Physics2DWasmBridge {
   ): number;
   /**
    * Moves the kinematic body of `slot` as a character. Query words 0 to 6: `dx`, `dy`, `dt`,
-   * `slope_limit`, `step_height`, `snap`, `was_grounded` (word 0 of the last answer). Answers
-   * 6 words: grounded, ground slot, then the bits of the ground normal and of the real move.
+   * `slope_limit`, `step_height`, `snap`, `was_grounded`. Answers 6 words: grounded, ground
+   * slot, then the bits of the ground normal and of the real move.
+   *
+   * `was_grounded` is 0, 1, 2 or 3: bit 1 is word 0 of the last answer, bit 2 asks for the list
+   * of the bodies met. With bit 2, word 6 is the number of entries and word 7 the address of the
+   * list, at most 16 entries of 6 words: slot, collider id, own collider id, the `f32` bits of
+   * the unit normal x and y toward the hero, `touched`. One entry per entity, no sensor, no
+   * tilemap chunk. `touched` 1: within 1.25 gaps at the start of the move or where a cast stops
+   * it, hit by a cast of the move, or the ground. `touched` 0: within 13 gaps at its end. A
+   * one-way collider is listed only when the move lands on it or ends on it. The gap is 1% of
+   * the size of the hero. In order: at the start by slot, hit, then `touched` 0 by slot; over
+   * 16 the last are cut, never the ground.
+   *
    * Errors: `WorldNotInitialized`, `BodyNotFound`, `InvalidQuery`, `ColliderNotFound`.
    */
   physics_move_character(slot: number): number;
