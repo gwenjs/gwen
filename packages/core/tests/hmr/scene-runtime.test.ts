@@ -153,7 +153,8 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene on the scene runtime", () => {
     };
     const first = make("old");
     const second = make("new");
-    const engine = await startOn([first.Unit._plugin], first.Arena);
+    const Away = defineScene("Away", () => {});
+    const engine = await startOn([first.Unit._plugin], first.Arena, Away);
     const id = spawners.get("old")?.();
     if (id === undefined) throw new Error("no handle for the old scene");
     const listeners = engine.getStats().hookListeners;
@@ -169,7 +170,7 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene on the scene runtime", () => {
         return undefined;
       }
     })();
-    await engine.hooks.callHook("scene:beforeLeave", "Arena");
+    await navigatorOf(engine).replace("Away");
 
     expect({
       report,

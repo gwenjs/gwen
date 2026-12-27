@@ -21,7 +21,6 @@ import { SCENE_REGISTRAR_KEY } from "./scene-registrar-key";
 import { GwenScope } from "../../context/scope.js";
 import type { GwenPluginEngine, IGwenScope, SpawnArgs, SpawnPlace } from "@gwenjs/schema";
 import { assertScopeOpen, watchScope } from "./handle-scope";
-import { isOwnLeave } from "../../context/scope-own.js";
 import { assertNotInSceneFactory } from "../../context/scene-factory-mark.js";
 import type { ActorDefinition, PrefabDefinition } from "./types";
 import { actorDev } from "./dev-seam.js";
@@ -435,16 +434,14 @@ export function useActor<Props, PublicAPI>(
     });
   };
 
-  // A scope releases what its handle spawned when it is disposed. A scene scope lives across
-  // leaves, so it also releases on `scene:beforeLeave`, through the guarded hook of its scope.
+  // A scope releases what its handle spawned when it is disposed. A scene scope lives until its
+  // systems are removed, so the leave of the scene releases first, once `onExit` ran.
   if (scope !== null) {
     scope.onCleanup(() => {
       releaseOwned("scope:dispose");
     });
     if (scope.meta.type === "scene") {
-      scope.hook("scene:beforeLeave", (leaving) => {
-        // An overlay that leaves is not this scene leaving.
-        if (!isOwnLeave(scope, leaving)) return;
+      (scope._atLeave ??= []).push(() => {
         if (__GWEN_DEV__ && engine.debug) {
           const n = onOwnEngine(liveOwned);
           if (n > 0) {
@@ -455,7 +452,7 @@ export function useActor<Props, PublicAPI>(
             );
           }
         }
-        releaseOwned("scene:beforeLeave");
+        releaseOwned("scene:leave");
       });
     }
   }

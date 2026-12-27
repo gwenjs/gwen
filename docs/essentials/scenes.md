@@ -49,6 +49,8 @@ The handles captured in setup (`player`, `move`) are available as closures in th
 
 Because the factory runs each time the scene is entered, every entry gets its own handles, but a kept scene woken by `back()` is not rebuilt: it keeps the instance it had, and the factory does not run again. A `useHook` handler fires on every navigation. The cleanups run at every leave and at `engine.stop()`. `onExit` runs first, then the cleanups, before any plugin is torn down, so plugin services are still alive. `onExit` runs on every router leave and at `engine.stop()`. What `onEnter` registers ends when the scene is left, put to sleep or stopped, after `onExit`, in every build. When several cleanups throw, all of them run and `engine.stop()` rejects with the first error.
 
+The actors and pools that the factory asked for with `useActor()` and `useActorPool()` are alive in `onExit`, before and after an `await`: `onExit(() => save(hero.hp))` reads the hero. When a navigation leaves the scene, they end after the last `onExit`, before the systems are removed, so a system and a `useHook` of the scene still hear what an `onDestroy` sends. At `engine.stop()` they end with the cleanups. A kept scene that sleeps keeps them.
+
 ::: info Scene systems are installed at the enter
 The systems of a scene are installed when the scene is entered. They start after the last `onEnter` and are removed when the scene is left. You never manage this yourself — `onEnter` / `onExit` handle actors and DOM; the framework handles system ticking.
 :::
@@ -62,7 +64,8 @@ B: factory()                                     ← build the target, register 
 B: onPreload(event)                              ← preload the target, awaited
 A: onTransitionExit({ from: 'A', to: 'B' })    ← play leave animation, awaited
    scene:beforeLeave
-A: onExit()                                      ← despawn actors, dispose layouts
+A: onExit()                                      ← save state, dispose layouts
+A: actors and pools end                          ← those the factory asked for
    scene:leave
 B: onEnter(params?)                              ← spawn actors, load layouts
    scene:enter

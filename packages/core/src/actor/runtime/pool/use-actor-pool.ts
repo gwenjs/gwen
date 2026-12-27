@@ -7,13 +7,12 @@
  * factory (the active scope is a scene scope) it also registers the underlying
  * actor plugin and the pool plugin via the `scene:registrar` service, so that
  * `pool.acquire()` works as soon as `onEnter` fires. A pool with no `scope`
- * option is destroyed (`pool.destroyAll()`) when the scene emits
- * `scene:beforeLeave`. Every scope that asks for it owns it: it is destroyed when the last owner
- * leaves or is disposed, and `acquire()` throws `CORE:ACTOR_SPAWN_AFTER_SCOPE_END` while no owner is
- * live. A pool defined with `scope: "global"` or a custom scope is not: it survives scene changes
- * and follows its own scope. In any other
- * context the composable registers nothing, even after a scene factory has run
- * on the same engine.
+ * option is destroyed (`pool.destroyAll()`) when the scene leaves, after its last `onExit` and
+ * before its systems are removed: in `onExit`, its actors are alive. Every scope that asks for it
+ * owns it: it is destroyed when the last owner leaves or is disposed, and `acquire()` throws
+ * `CORE:ACTOR_SPAWN_AFTER_SCOPE_END` while no owner is live. A pool defined with `scope: "global"`
+ * or a custom scope is not: it survives scene changes and follows its own scope. In any other
+ * context the composable registers nothing, even after a scene factory has run on the same engine.
  *
  * Pools must **only** be used through the handle returned by this composable —
  * the `defineActorPool` value has no `acquire()`.
@@ -29,12 +28,12 @@
  * export const GameScene = defineScene('game', () => {
  *   const enemyPool = useActorPool(EnemyPool);
  *   useSystem(SpawnSystem(enemyPool));
+ *   onExit(() => save(enemyPool.stats().active));
  * });
  * ```
  */
 import { useEngine } from "../../../engine/engine-local";
 import { GwenScope } from "../../../context/scope.js";
-import { isOwnLeave } from "../../../context/scope-own.js";
 import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
 import { SCENE_REGISTRAR_KEY } from "../scene-registrar-key.js";
 import { actorPluginOf } from "./define-actor-pool";
@@ -68,21 +67,14 @@ export function useActorPool<Props, PublicAPI>(
     // Register actor and pool plugins with the active scene.
     registrar.register(actorPluginOf(definition));
     registrar.register(definition.plugin);
-
-    // An unscoped pool leaves its owner set when the scene leaves. A `"global"` or custom-scope
-    // pool outlives scenes: its own scope owns its lifecycle.
-    if (pool.scope === undefined) {
-      // A guarded scene hook would isolate the scene: the error goes on the bus with no target.
-      scope.hook("scene:beforeLeave", (leaving) => {
-        // An overlay that leaves is not this scene leaving.
-        if (!isOwnLeave(scope, leaving)) return;
-        release(scope, "scene:beforeLeave");
-      });
-    }
   }
 
+  // A `"global"` or custom-scope pool outlives scenes: its own scope owns its lifecycle.
   if (scope !== null && owners !== null && pool.scope === undefined && owners.add(scope)) {
     scope.onCleanup(() => release(scope, "scope:dispose"));
+    if (scope.meta.type === "scene") {
+      (scope._atLeave ??= []).push(() => release(scope, "scene:leave"));
+    }
   }
 
   return pool;

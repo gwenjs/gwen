@@ -73,6 +73,13 @@ export class GwenScope implements IGwenScope {
   private _seen: GwenScopeState = "active";
 
   /**
+   * What ends when this scene scope leaves: the actor handles and pools it owns, in creation
+   * order. Unset on a scope that owns none. The scene runtime runs it once.
+   * @internal
+   */
+  declare _atLeave?: (() => void)[];
+
+  /**
    * The scene scope that owns this scope, set when the scope is born. Always null for a scene
    * scope and on an engine whose scene runtime did not turn ownership on.
    */

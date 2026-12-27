@@ -115,16 +115,16 @@ A scene factory must not call `spawn()` or `spawnOnce()` of a `useActor()` handl
 A handle also refuses to create once its scope is over. A timer or a promise that calls `spawn()` or `spawnOnce()` after the scene left throws [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) with `reason` `"disposed"`, and nothing is created. While a `keepAlive` scene sleeps under another, the same call throws with `reason` `"asleep"`. `usePrefab().spawn()`, `useChildren().add()` and `load()` of a layout follow the rule. A new entry of the scene builds a new handle that works. Stop timers in `onExit`.
 
 ::: info Auto-cleanup on scene exit
-A `useActor()` handle made in a scene factory registers a safety-net cleanup. When the scene exits, it despawns the instances that this handle spawned and are still alive. Instances spawned by another handle, or spawned without a handle, are not touched. A handle made in a system or in a plugin setup releases its instances when its own scope is disposed, not at scene exit. You do not need an explicit `onExit` for correctness.
+A `useActor()` handle made in a scene factory registers a safety-net cleanup. In `onExit` its instances are alive, before and after an `await`: `onExit(() => save(hero.hp))` reads the hero. When a navigation leaves the scene, it despawns the instances that this handle spawned and are still alive, those spawned in `onExit` too, after the last `onExit` and before the systems of the scene are removed. At `engine.stop()` they end with the scene cleanups. A pool with no `scope` asked with `useActorPool()` follows the same order. Instances spawned by another handle, or spawned without a handle, are not touched. A handle made in a system or in a plugin setup releases its instances when its own scope is disposed, not at scene exit. You do not need an explicit `onExit` for correctness.
 
-However, if you leave instances alive at exit without an explicit `onExit`, GWEN emits a dev warning (requires `engine.debug: true` in `gwen.config.ts`):
+However, if instances are still alive after `onExit` when a navigation leaves the scene, GWEN emits a dev warning (requires `engine.debug: true` in `gwen.config.ts`):
 
 ```
 [auto-cleanup] 2 instance(s) of "EnemyActor" were not despawned before scene exit
 — cleaned up automatically. Add onExit(() => actor.despawnAll()) to silence this warning.
 ```
 
-Add the explicit `onExit` call to silence the warning and make the cleanup intent visible in code.
+Add the explicit `onExit(() => actor.despawnAll())` call to silence the warning and make the cleanup intent visible in code.
 :::
 
 ## ActorHandle API
