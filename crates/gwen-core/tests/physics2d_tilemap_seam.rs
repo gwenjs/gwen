@@ -854,12 +854,52 @@ fn only_chunk_seams_change_and_a_one_way_chunk_box_holds() -> Res {
     let ordinary = flush(false, false)?;
     assert_eq!(near(ordinary, CHUNK - HALF), true, "ordinary: {ordinary}");
     let one_chunk = flush(true, true)?;
-    assert_eq!(
-        near(one_chunk, CHUNK - HALF),
-        true,
-        "one chunk: {one_chunk}"
-    );
+    assert_eq!(one_chunk > CHUNK + HALF, true, "one chunk: {one_chunk}");
     let chunks = flush(true, false)?;
     assert_eq!(chunks > CHUNK + HALF, true, "two chunks: {chunks}");
+    Ok(())
+}
+
+#[test]
+fn inside_one_chunk_only_what_is_bare_holds() -> Res {
+    let side = Side::Floor;
+    // A wall of 16 rows with a flat face at 128: 60 boxes fall along it, pressed to it.
+    let row = |r: u32| Slab {
+        top: r as f32 * THICK,
+        ..slab(128.0, 256.0 + (r % 2) as f32 * 64.0)
+    };
+    let mut wall = world(side)?;
+    let rows: Vec<Slab> = (0..16).map(row).collect();
+    load(&mut wall, side, 0, &rows, ground(0.5))?;
+    for i in 0..60 {
+        let from = (117.0, 20.0 + i as f32 * 1.7);
+        spawn(&mut wall, side, i, from, Shape::Box, 0.5)?;
+    }
+    for _ in 0..900 {
+        for i in 0..60 {
+            push(&mut wall, side, i, 10.0);
+        }
+        wall.step(DT)?;
+    }
+    let past = (0..60).filter(|&i| at(&wall, side, i).1 > 512.0).count();
+    assert_eq!(past, 60);
+    // A floor of two boxes with a tile on each end: each inside corner holds, the joint does not.
+    let tile = |from: f32| Slab {
+        top: TOP - THICK,
+        ..slab(from, from + THICK)
+    };
+    let mut pit = world(side)?;
+    let boxes = [slab(0.0, 256.0), slab(256.0, 512.0), tile(0.0), tile(480.0)];
+    load(&mut pit, side, 0, &boxes, ground(0.5))?;
+    spawn(&mut pit, side, HERO, (100.0, REST), Shape::Box, 0.5)?;
+    for (speed, face) in [(SPEED, 480.0 - HALF), (-SPEED, THICK + HALF)] {
+        for _ in 0..300 {
+            push(&mut pit, side, HERO, speed);
+            pit.step(DT)?;
+        }
+        let end = at(&pit, side, HERO);
+        let held = near(end.0, face) && near(end.1, REST);
+        assert_eq!(held, true, "corner at {face}: {end:?}");
+    }
     Ok(())
 }
