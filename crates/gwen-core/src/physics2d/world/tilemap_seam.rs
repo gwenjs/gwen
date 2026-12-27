@@ -76,7 +76,8 @@ impl ChunkBoxes {
             .copied()
     }
 
-    /// Takes out of a contact with a chunk box what faces a covered part of its sides.
+    /// Takes out of a contact with a chunk box what faces a covered part of its sides. A contact
+    /// with a side is dropped. A contact with a corner keeps the other side of the corner.
     /// Returns whether no contact is left of some.
     pub(super) fn uncover(&self, context: &mut ContactModificationContext, flush: f32) -> bool {
         let (one, two) = (context.collider1, context.collider2);
@@ -89,10 +90,12 @@ impl ChunkBoxes {
         let (Some(own), Some(body)) = (colliders.get(own), colliders.get(other)) else {
             return false;
         };
-        let rigid = context.rigid_mut();
-        let Some(rigid) = rigid.filter(|rigid| !rigid.solver_contacts.is_empty()) else {
+        let Some(rigid) = context.rigid_mut() else {
             return false;
         };
+        if rigid.solver_contacts.is_empty() {
+            return false;
+        }
         let out = if first { *rigid.normal } else { -*rigid.normal };
         let side = Side {
             boxes: self,
@@ -102,49 +105,39 @@ impl ChunkBoxes {
             place: own.compute_aabb(),
             flush,
         };
-        let deep = rigid.solver_contacts.iter().all(|c| c.dist < -flush); // More than a touch.
         let mut bare = out;
         for axis in 0..2 {
             let points = rigid.solver_contacts.iter();
             let points = points.map(|c| if first { c.anchor1 } else { c.anchor2 });
-            if side.covers(axis, out[axis], points, deep) {
+            if side.covers(axis, out[axis], points) {
                 bare[axis] = 0.0;
             }
         }
-        if bare == out {
+        // A buried body is left as Rapier has it: with its contacts gone it would fall out of
+        // the map. Its middle is then in a box. One that slides or lands stays half its height
+        // over the surface, far more than it can sink in a step at the speeds of a game.
+        if bare == out || side.buried() {
             return false;
         }
-        // What does not touch yet is the neighbour's: a turning body meets a corner too soon.
-        rigid.solver_contacts.retain(|c| c.dist <= 0.0);
-        // A corner, a contact also on the bare side, is turned to it. Else a body that overlaps
-        // the box goes out by the nearest way, or a buried one would lose every contact.
+        if bare.abs().max_element() <= ALONG {
+            rigid.solver_contacts.clear();
+            return true;
+        }
+        // A corner, turned to the side that is bare: the surface still holds what overlaps it.
+        // What does not touch yet is left to the neighbour, whose surface it is over: a turning
+        // body would meet the corner before it meets that surface.
         let axis = usize::from(bare.x.abs() <= ALONG);
-        let level = side.level(axis, bare[axis]);
-        let mut points = rigid.solver_contacts.iter();
-        let corner = bare.abs().max_element() > ALONG
-            && points
-                .all(|c| (if first { c.anchor1 } else { c.anchor2 }[axis] - level).abs() <= flush);
-        let (up, buried) = if corner {
-            (Vector::AXES[axis] * bare[axis].signum(), None)
-        } else {
-            let (depth, up, ends) = side.way_out();
-            (up, Some((depth, ends)))
-        };
-        let axis = usize::from(up.x == 0.0);
+        let mut up = Vector::ZERO;
+        up[axis] = bare[axis].signum();
         let level = side.level(axis, up[axis]);
-        let count = rigid.solver_contacts.len();
-        for (index, contact) in rigid.solver_contacts.iter_mut().enumerate() {
+        rigid.solver_contacts.retain(|c| c.dist <= 0.0);
+        for contact in rigid.solver_contacts.iter_mut() {
             let (on_box, on_body) = if first {
-                (&mut contact.anchor1, &mut contact.anchor2)
+                (&mut contact.anchor1, contact.anchor2)
             } else {
-                (&mut contact.anchor2, &mut contact.anchor1)
+                (&mut contact.anchor2, contact.anchor1)
             };
-            // A buried body is held at its deepest: under its middle, or at its two ends.
-            if let Some((depth, ends)) = buried {
-                on_body[axis] = level - up[axis] * depth;
-                on_body[1 - axis] = ends[if count == 1 { 2 } else { index }];
-            }
-            *on_box = *on_body;
+            *on_box = on_body;
             on_box[axis] = level;
             contact.dist = (on_body[axis] - level) * up[axis];
         }
@@ -153,6 +146,7 @@ impl ChunkBoxes {
     }
 }
 
+/// The sides of one chunk box, as a body meets them.
 struct Side<'a> {
     boxes: &'a ChunkBoxes,
     colliders: &'a ColliderSet,
@@ -165,89 +159,69 @@ struct Side<'a> {
 impl Side<'_> {
     /// Where the side of `axis` that faces `towards` is.
     fn level(&self, axis: usize, towards: f32) -> f32 {
-        [self.place.mins, self.place.maxs][usize::from(towards > 0.0)][axis]
+        if towards > 0.0 {
+            self.place.maxs[axis]
+        } else {
+            self.place.mins[axis]
+        }
     }
 
-    /// The box of a neighbour that would hold the body. One-way ones are not kept. `any` takes its
-    /// own chunk too: that one covers no touch, but a body deep in it goes out through it.
-    fn holding(&self, handle: ColliderHandle, any: bool) -> Option<Aabb> {
+    /// A chunk box that would hold the body: solid and enabled, in groups that accept the
+    /// body. A one-way box is not kept at all.
+    fn holding(&self, handle: ColliderHandle) -> Option<&Collider> {
         let next = self.colliders.get(handle)?;
-        let holds = (any || next.parent() != self.own.parent())
-            && next.is_enabled()
+        let holds = next.is_enabled()
             && !next.is_sensor()
             && next.collision_groups().test(self.body.collision_groups());
-        holds.then(|| next.compute_aabb())
+        holds.then_some(next)
     }
 
-    /// Whether all `points` are on the side of `axis` facing `out`, covered where they are.
-    fn covers(&self, axis: usize, out: f32, of: impl Iterator<Item = Vector>, any: bool) -> bool {
+    /// Whether the middle of the body is in a chunk box, of its own chunk or of another.
+    fn buried(&self) -> bool {
+        let middle = self.body.compute_aabb().center();
+        let mut holding = self.boxes.at(middle).filter_map(|h| self.holding(h));
+        holding.any(|next| next.compute_aabb().contains_local_point(middle))
+    }
+
+    /// Whether every one of `points` is on the side of `axis` that faces `out`, and neighbours
+    /// cover that side all the way from the first of them to the last.
+    fn covers(&self, axis: usize, out: f32, points: impl Iterator<Item = Vector>) -> bool {
         if out.abs() <= ALONG {
             return false;
         }
         let level = self.level(axis, out);
         let along = 1 - axis;
         let (mut from, mut to) = (f32::MAX, f32::MIN);
-        for point in of {
+        for point in points {
             if (point[axis] - level).abs() > self.flush {
                 return false;
             }
             from = from.min(point[along]);
             to = to.max(point[along]);
         }
-        self.covered(axis, level, out, [from, to], any).is_some()
-    }
-
-    /// The side of the nearest way out: the depth in this box, the side, the body's ends and
-    /// middle. A covered side leads on through its neighbours, of any chunk, to their far faces.
-    fn way_out(&self) -> (f32, Vector, [f32; 3]) {
-        let body = self.body.compute_aabb();
-        let mut ways = [Vector::X, -Vector::X, Vector::Y, -Vector::Y].map(|up| {
-            let (axis, along) = if up.x == 0.0 { (1, 0) } else { (0, 1) };
-            let from = body.mins[along].max(self.place.mins[along]);
-            let to = body.maxs[along].min(self.place.maxs[along]);
-            let inner = if up[axis] > 0.0 { body.mins } else { body.maxs };
-            let level = self.level(axis, up[axis]);
-            let depth = (level - inner[axis]) * up[axis];
-            let middle = body.center()[along].max(from).min(to);
-            (depth, level, axis, up, depth, [from, to, middle])
-        });
-        // The shortest way goes one face further, until it ends in the open.
-        loop {
-            ways.sort_by(|a, b| a.0.total_cmp(&b.0));
-            let (past, level, axis, up, depth, ends) = ways[0];
-            let Some(far) = self.covered(axis, level, up[axis], [ends[0], ends[1]], true) else {
-                return (depth, up, ends);
-            };
-            (ways[0].0, ways[0].1) = (past + (far - level) * up[axis], far);
-        }
-    }
-
-    /// The nearest far face of the neighbours, if they cover `span` of `level` towards `out`.
-    fn covered(&self, axis: usize, level: f32, out: f32, span: [f32; 2], any: bool) -> Option<f32> {
-        let [from, to] = span;
-        let along = 1 - axis;
+        // Just past the side, one neighbour after the other.
         let mut probe = Vector::ZERO;
         probe[axis] = level + out.signum() * self.flush;
         probe[along] = from;
-        let mut nearest = f32::MAX;
         loop {
-            let holding = self.boxes.at(probe).filter_map(|h| self.holding(h, any));
-            let reached = holding
+            let holding = self.boxes.at(probe).filter_map(|h| self.holding(h));
+            // A box of its own chunk covers nothing: two boxes of one chunk are a limit.
+            let others = holding.filter(|next| next.parent() != self.own.parent());
+            let reached = others
+                .map(Collider::compute_aabb)
                 .filter(|next| {
-                    // Strictly in it: its far face is then past `level`, so a walk ends.
-                    next.mins[axis] < probe[axis]
-                        && probe[axis] < next.maxs[axis]
+                    next.mins[axis] <= probe[axis]
+                        && probe[axis] <= next.maxs[axis]
                         && next.mins[along] - self.flush <= probe[along]
                         && probe[along] <= next.maxs[along] + self.flush
                 })
-                .fold(f32::MIN, |reached, next| {
-                    let far = if out > 0.0 { next.maxs } else { next.mins };
-                    nearest = nearest.min((far[axis] - level) * out.signum());
-                    reached.max(next.maxs[along])
-                })
+                .fold(f32::MIN, |reached, next| reached.max(next.maxs[along]))
                 + self.flush;
-            if reached >= to || reached <= probe[along] {
-                return (reached >= to).then(|| level + nearest * out.signum());
+            if reached >= to {
+                return true;
+            }
+            if reached <= probe[along] {
+                return false;
             }
             probe[along] = reached;
         }
