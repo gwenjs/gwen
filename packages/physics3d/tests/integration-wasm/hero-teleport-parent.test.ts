@@ -98,11 +98,16 @@ describe("hero teleport under a parent", () => {
     const holder = await spawnHolder(world);
     const hero = await spawnHero(world, { at: [1, 1, 1], parent: holder });
     await world.advance(2);
-    world.physics.setBodyState(hero.id, {
-      rotation: QUARTER,
-      linearVelocity: { x: 1, y: 2, z: 3 },
-      angularVelocity: { x: 0.1, y: 0.2, z: 0.3 },
-    });
+    // A kinematic body has the velocities of its last step: aim it away and turned, then step.
+    const [x = 0, y = 0, z = 0] = bodyOf(world, hero);
+    world.physics.setKinematicPosition(hero.id, { x: x + 1, y: y + 2, z: z + 3 }, QUARTER);
+    await world.advance(1);
+    const speeds = () => {
+      const state = world.physics.getBodyState(hero.id);
+      return [xyz(state?.linearVelocity), xyz(state?.angularVelocity)];
+    };
+    const [linear = [], angular = []] = speeds();
+    expect(Math.min(Math.hypot(...linear), Math.hypot(...angular))).toBeGreaterThan(1);
     // A move of 1 m, then the parent moves: the teleport of the same frame drops the move.
     hero.hero.move({ x: 60, y: 0, z: 0 }, DT);
     holder.node.setPosition(-4, 5, 2);
@@ -111,12 +116,8 @@ describe("hero teleport under a parent", () => {
 
     const turned = near(QUARTER.x, QUARTER.y, QUARTER.z, QUARTER.w);
     expect(places(world, hero)).toEqual(bothAt(TARGET));
-    const state = world.physics.getBodyState(hero.id);
     expect(turnOf(hero.node.world)).toEqual(turned);
-    expect([xyz(state?.linearVelocity), xyz(state?.angularVelocity)]).toEqual([
-      near(1, 2, 3),
-      near(0.1, 0.2, 0.3),
-    ]);
+    expect(speeds()).toEqual([near(...linear), near(...angular)]);
     await world.advance(1);
     expect(places(world, hero)).toEqual(bothAt(TARGET));
     expect(turnOf(hero.node.world)).toEqual(turned);
