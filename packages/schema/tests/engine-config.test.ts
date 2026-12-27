@@ -71,14 +71,14 @@ describe("engine config", () => {
       {
         input: { targetFPS: 301 },
         path: "targetFPS",
-        expected: "a number in [1, 300]",
+        expected: "0 or a number in [1, 300]",
         received: "301",
       },
       {
-        input: { targetFPS: 0 },
+        input: { targetFPS: 0.5 },
         path: "targetFPS",
-        expected: "a number in [1, 300]",
-        received: "0",
+        expected: "0 or a number in [1, 300]",
+        received: "0.5",
       },
       {
         input: { maxDeltaSeconds: 10.0001 },
@@ -121,7 +121,7 @@ describe("engine config", () => {
       loop: "fixed",
       variant: "nope",
       maxDeltaSeconds: 0,
-      targetFPS: 0,
+      targetFPS: 0.5,
       maxEntities: 0,
     });
     expect(issues.map((issue) => issue.path)).toEqual([

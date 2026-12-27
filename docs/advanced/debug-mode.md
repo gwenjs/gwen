@@ -86,7 +86,7 @@ console.log(stats.rawFrameTime)     // uncapped, unscaled frame duration in seco
 console.log(stats.deltaTime)        // last step in seconds, after the cap and timeScale
 console.log(stats.frameCount)       // completed frames
 console.log(stats.entityCount)      // alive entities at this call
-console.log(stats.budgetMs)         // frame budget (1000 / targetFPS)
+console.log(stats.budgetMs)         // frame budget (1000 / targetFPS, 1000 / 60 when it is 0)
 console.log(stats.wasmMemoryBytes)  // linear memory bytes, or undefined
 console.log(stats.overBudget)       // set only when __GWEN_DEV__ && debug
 

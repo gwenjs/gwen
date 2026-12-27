@@ -98,16 +98,6 @@ describe("validateEngineConfig — targetFPS", () => {
   });
 
   describe("invalid values — must throw", () => {
-    it("throws on targetFPS: 0", () => {
-      expect(() => validateEngineConfig({ targetFPS: 0 })).toThrow(GwenConfigError);
-      try {
-        validateEngineConfig({ targetFPS: 0 });
-      } catch (err) {
-        const e = err as GwenConfigError;
-        expect(e.field).toBe("targetFPS");
-      }
-    });
-
     it("throws on targetFPS: 301 (exceeds upper bound)", () => {
       expect(() => validateEngineConfig({ targetFPS: 301 })).toThrow(GwenConfigError);
     });
@@ -402,12 +392,13 @@ describe("validateEngineConfig — schema contract", () => {
         hint: "Above 2 000 000 entities, consider chunking your world.",
       },
       { input: { targetFPS: 1 }, ok: true },
+      { input: { targetFPS: 0 }, ok: true },
       {
-        input: { targetFPS: 0 },
+        input: { targetFPS: 0.5 },
         ok: false,
         field: "targetFPS",
-        value: 0,
-        hint: "Must be between 1 and 300. Common values: 30, 60, 120.",
+        value: 0.5,
+        hint: "Must be 0 (no limit) or between 1 and 300. Common values: 30, 60, 120.",
       },
       { input: { targetFPS: 300 }, ok: true },
       {
@@ -415,7 +406,7 @@ describe("validateEngineConfig — schema contract", () => {
         ok: false,
         field: "targetFPS",
         value: 301,
-        hint: "Must be between 1 and 300. Common values: 30, 60, 120.",
+        hint: "Must be 0 (no limit) or between 1 and 300. Common values: 30, 60, 120.",
       },
       { input: { maxDeltaSeconds: Number.MIN_VALUE }, ok: true },
       {

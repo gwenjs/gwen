@@ -59,7 +59,7 @@ type EngineField = (typeof ENGINE_FIELDS)[number];
 
 const EXPECTED: Readonly<Record<EngineField, string>> = {
   maxEntities: "an integer in [1, 2000000]",
-  targetFPS: "a number in [1, 300]",
+  targetFPS: "0 or a number in [1, 300]",
   maxDeltaSeconds: "a finite number in (0, 10]",
   variant: '"light" | "physics2d" | "physics3d"',
   loop: '"internal" | "external"',
@@ -155,7 +155,8 @@ function rule(field: EngineField, value: unknown): string | undefined {
       }
       return EXPECTED.maxEntities;
     case "targetFPS":
-      if (typeof value === "number" && Number.isFinite(value) && value >= 1 && value <= 300) {
+      // 0 is "no limit".
+      if (value === 0 || (typeof value === "number" && value >= 1 && value <= 300)) {
         return undefined;
       }
       return EXPECTED.targetFPS;

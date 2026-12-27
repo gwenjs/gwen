@@ -11,6 +11,7 @@ import type { EngineErrorPolicy } from "./engine-error-policy.js";
 import type { EngineMemory } from "./engine-memory.js";
 import type { EngineStateMachine } from "./engine-state.js";
 import type { EngineStatsRecorder } from "./engine-stats.js";
+import { FrameLimit } from "./frame-limit.js";
 import { cancelScheduledFrame, scheduleFrame } from "./frame-scheduler.js";
 import {
   armFixedStepState,
@@ -86,6 +87,7 @@ export class EngineLoop {
   private readonly _idle: Array<() => void> = [];
   private _rafHandle: number | ReturnType<typeof setTimeout> = 0;
   private _lastFrameTime = 0;
+  private readonly _limit = new FrameLimit();
   /** @internal Read by the transform:2d and transform:3d readers. */
   readonly _fixed = createFixedStepState();
   private readonly _timing: DisplayTiming = { timed: false, t0: 0 };
@@ -149,6 +151,7 @@ export class EngineLoop {
   /** Stamp the clock before `engine:init`, so the first raw frame includes that wait. */
   markStart(): void {
     this._lastFrameTime = performance.now();
+    this._limit.restart(this._lastFrameTime);
   }
 
   cancel(): void {
@@ -168,6 +171,11 @@ export class EngineLoop {
 
       const loop = async (now: number) => {
         if (this.deps.state.state !== "running") return;
+        // A skipped picture keeps `_lastFrameTime`: the next one gets the whole time.
+        if (!this._limit.draws(now, this.deps.config.targetFPS)) {
+          this._rafHandle = scheduleFrame(loop);
+          return;
+        }
 
         try {
           const rawSeconds = (now - this._lastFrameTime) / 1000;
@@ -187,11 +195,8 @@ export class EngineLoop {
       const loop = async (now: number) => {
         if (this.deps.state.state !== "running") return;
 
-        // Throttle to targetFPS: skip frame if minimum interval hasn't elapsed.
-        // Use a 0.5ms tolerance to account for RAF timing jitter.
-        const frameBudgetMs = 1000 / this.deps.config.targetFPS;
-        if (now - this._lastFrameTime < frameBudgetMs - 0.5) {
-          if (this.deps.state.state === "running") this._rafHandle = scheduleFrame(loop);
+        if (!this._limit.draws(now, this.deps.config.targetFPS)) {
+          this._rafHandle = scheduleFrame(loop);
           return;
         }
 

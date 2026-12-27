@@ -59,7 +59,7 @@ export interface EngineStats {
    * Omitted when the bridge has no memory.
    */
   wasmMemoryBytes?: number;
-  /** Frame time budget in ms (`1000 / targetFPS`). */
+  /** Frame time budget in ms: `1000 / targetFPS`, or `1000 / 60` when `targetFPS` is 0. */
   budgetMs: number;
   /**
    * Per-phase timings for the latest display frame.

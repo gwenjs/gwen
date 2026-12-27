@@ -160,11 +160,12 @@ export abstract class EngineCollaborators {
     this._bridge = opts._bridge ?? new WasmBridgeImpl();
     this._ownsBridge = opts._bridge === undefined || opts._ownsBridge === true;
     this.maxEntities = opts.maxEntities ?? ENGINE_DEFAULTS.maxEntities;
-    this.targetFPS = opts.targetFPS ?? ENGINE_DEFAULTS.targetFPS;
     this.maxDeltaSeconds = opts.maxDeltaSeconds ?? ENGINE_DEFAULTS.maxDeltaSeconds;
     this.variant = opts.variant ?? "light";
     this.debug = opts.debug ?? ENGINE_DEFAULTS.debug;
     this.physicsHz = opts.physicsHz ?? ENGINE_DEFAULTS.physicsHz;
+    // A fixed-step engine has no picture limit unless one is written.
+    this.targetFPS = opts.targetFPS ?? (this.physicsHz > 0 ? 0 : ENGINE_DEFAULTS.targetFPS);
     this.maxCatchupSteps = opts.maxCatchupSteps ?? ENGINE_DEFAULTS.maxCatchupSteps;
     this._stats = new EngineStatsRecorder({
       targetFPS: this.targetFPS,

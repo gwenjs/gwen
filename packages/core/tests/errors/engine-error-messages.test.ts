@@ -63,6 +63,7 @@ describe("engine error grammar", () => {
     const accepted: GwenEngineOptions[] = [
       { maxEntities: 1 },
       { maxEntities: 2_000_000 },
+      { targetFPS: 0 },
       { targetFPS: 1 },
       { targetFPS: 300 },
       { maxDeltaSeconds: 0.001 },
@@ -77,7 +78,7 @@ describe("engine error grammar", () => {
     const rejectedCases: { options: GwenEngineOptions; field: string }[] = [
       { options: { maxEntities: 0 }, field: "maxEntities" },
       { options: { maxEntities: 2_000_001 }, field: "maxEntities" },
-      { options: { targetFPS: 0 }, field: "targetFPS" },
+      { options: { targetFPS: 0.5 }, field: "targetFPS" },
       { options: { targetFPS: 301 }, field: "targetFPS" },
       { options: { maxDeltaSeconds: 0 }, field: "maxDeltaSeconds" },
       { options: { maxDeltaSeconds: 10.001 }, field: "maxDeltaSeconds" },
