@@ -184,6 +184,7 @@ test("left out tests run in no leg and have a reason and time", async () => {
     "carried_sideways carried_up carried_down two_heroes_carried one_way_from_below one_way_from_side one_way_from_above one_way_turned one_way_moving jump_on_rising_platform"
       .split(" ")
       .map((name) => `physics2d_character_platform::${name}`);
+  const meet = ["ground", "same_move", "near"].map((name) => `physics2d_character_meet::${name}`);
   const joint =
     "limits_stop full_turn_is_free velocity_respects_max_force position_reaches_and_stays no_accepted_number_panics"
       .split(" ")
@@ -202,6 +203,7 @@ test("left out tests run in no leg and have a reason and time", async () => {
       `physics3d_cc_joint_probe::${CC_LONG}`,
       ...character,
       ...platform,
+      ...meet,
       ...joint,
       ...motors,
     ].sort(),

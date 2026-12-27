@@ -45,7 +45,7 @@ export const LEGS = [
   leg(
     "2d-character",
     "physics2d",
-    ...named("", "physics2d_character physics2d_character_platform"),
+    ...named("", "physics2d_character physics2d_character_platform physics2d_character_meet"),
   ),
   leg("2d-joint", "physics2d", { file: "physics2d_joint" }),
   leg(
@@ -137,6 +137,9 @@ export const LEFT_OUT = [
       carried_sideways carried_up carried_down two_heroes_carried one_way_from_below
       one_way_from_side one_way_from_above one_way_turned one_way_moving jump_on_rising_platform`,
   ),
+  ...left("physics2d_character_meet", 600, "over 10 min", "ground"),
+  ...left("physics2d_character_meet", 371, SLOW, "same_move"),
+  ...left("physics2d_character_meet", 196, SLOW, "near"),
   ...left("physics3d_cc_joint_probe", 1850, OVER, "hostile_character_and_joint_inputs_never_panic"),
   ...left("one_way_3d", 1490, STOPPED, HELD),
   ...left(COLLIDER, 560, SLOW, "add_heightfield_collider_on_a_registered_id_is_refused"),
