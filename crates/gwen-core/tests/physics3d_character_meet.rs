@@ -19,11 +19,9 @@ const DYNAMIC: u8 = 1;
 const KINEMATIC: u8 = 2;
 /// The three enemies: `(body kind, the hero applies impulses)`.
 const KINDS: [(u8, bool); 3] = [(DYNAMIC, true), (DYNAMIC, false), (KINEMATIC, true)];
-/// The skin of a hero, and its gap.
 const SKIN: f32 = 0.02;
 /// Centre height of a hero one gap above y = 0: radius 0.3, half height 0.5.
 const REST: f32 = 0.82;
-/// The collider id of the hero.
 const OWN: u32 = 3;
 const UP: [f32; 3] = [0.0, 1.0, 0.0];
 const BACK: [f32; 3] = [-1.0, 0.0, 0.0];
@@ -34,7 +32,6 @@ fn dirs() -> impl Iterator<Item = f32> {
     [1.0, -1.0].into_iter().take(if cfg!(miri) { 1 } else { 2 })
 }
 
-/// An entry of the list, its normal with x forward.
 #[derive(Clone, Copy, Debug)]
 struct Meet {
     slot: u32,
@@ -105,7 +102,6 @@ fn check(found: &[f32], want: &[f32], case: impl std::fmt::Display) {
     assert_eq!(same, true, "{case}: {found:?}, not {want:?}");
 }
 
-/// The slots and the `touched` of a list, in its order.
 fn seen(meets: &[Meet]) -> Trace {
     meets.iter().map(|m| (m.slot, m.touched)).collect()
 }
@@ -144,19 +140,16 @@ impl Scene {
             .add_box_collider(slot, hx, hy, hz, x, y, z, sensor, 0.5, 0.0, layer, mask, id)
     }
 
-    /// A body of `kind` with one box of half extents `half`, collider 0.
     fn block(&mut self, kind: u8, at: [f32; 3], half: [f32; 3]) -> Fallible<u32> {
         let slot = self.body(kind, at);
         self.boxed(slot, half, [0.0; 3], 0, ALL, false)?;
         Ok(slot)
     }
 
-    /// A static floor with its top at `y = top`.
     fn floor(&mut self, top: f32) -> Fallible<u32> {
         self.block(FIXED, [0.0, top - 0.5, 0.0], [10.0, 0.5, 10.0])
     }
 
-    /// A controller for the body of `slot`, not listening.
     fn control(&mut self, slot: u32) -> Fallible<u32> {
         self.world
             .add_character_controller(slot, 0.0, 46.0, SKIN, 0.0, true, true)
@@ -180,7 +173,6 @@ impl Scene {
         Ok(slot)
     }
 
-    /// Where the body of `slot` is, x forward.
     fn at(&self, slot: u32) -> [f32; 3] {
         let state = self.world.get_body_state(slot);
         [self.side * state[0], state[1], state[2]]
@@ -229,7 +221,6 @@ impl Scene {
         Ok(self.list())
     }
 
-    /// The move of a frame: [`Self::peek`], then the step.
     fn go(&mut self, hero: u32, by: [f32; 3]) -> Fallible<Vec<Meet>> {
         let meets = self.peek(hero, by)?;
         self.world.step(DT)?;
