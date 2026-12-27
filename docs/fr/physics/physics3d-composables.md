@@ -240,6 +240,8 @@ useBoxCollider({ w: 1, h: 4, d: 32, offsetX: 16 })
 
 ## Événements
 
+Un corps cinématique solide ne reçoit aucun événement d'un autre corps solide cinématique ou statique ; un capteur les reçoit.
+
 ### Contacts
 
 Dans un acteur, appelez `onContact((other, contact) => {})` au début, et `onContactEnd((other) => {})` pour les fins. `onContact` ne s'emploie que dans un acteur : ailleurs il lève `CORE:OUTSIDE_ACTOR_CONTEXT`. Un système ou une scène appelle `onAnyContact((a, b, contact) => {})`. Pour les zones, utilisez `onEnter`, `onExit` et `touching` : voir [Zones de déclenchement](#zones-de-declenchement).
@@ -387,9 +389,13 @@ onUpdate(() => {
 
 `useRaycast`, `useShapeCast` et `useOverlap` enregistrent une requête une seule fois. Le plugin l'exécute après chaque pas physique et écrit la réponse dans le handle : `onUpdate` n'a plus qu'à le lire :
 
-```ts
-const GroundSensor = defineActor(PlayerPrefab, () => {
-  const transform = useTransform()
+```ts check
+import { defineActor, definePrefab, useTransform3D } from '@gwenjs/core/actor'
+import { onUpdate } from '@gwenjs/core/system'
+import { useRaycast } from '@gwenjs/physics3d'
+
+export const GroundSensor = defineActor(definePrefab([]), () => {
+  const transform = useTransform3D()
   const origin = { x: 0, y: 0, z: 0 }
   const ground = useRaycast({
     origin: () => {
@@ -402,7 +408,7 @@ const GroundSensor = defineActor(PlayerPrefab, () => {
     maxDist: 0.5,
   })
   onUpdate(() => {
-    if (ground.hit) console.log('Au sol, distance :', ground.distance)
+    if (ground.hit) console.log('On ground, distance:', ground.distance)
   })
 })
 ```
@@ -471,6 +477,10 @@ Types d'articulations :
 - `'prismatic'` — Glissière, mouvement le long d'un axe
 - `'ball'` — Rotation libre autour de l'ancrage
 - `'spring'` — Lien élastique avec une longueur au repos
+
+Dans la factory d'un acteur, l'articulation est créée à la fin de la factory : les corps peuvent être déclarés sous `useJoint`. Ailleurs, elle est créée tout de suite. Les options sont lues à l'appel. `handle.id` vaut `0xffffffff` tant que l'articulation n'existe pas. Dans une factory, une articulation refusée fait lever le spawn.
+
+`axis` donne la direction d'une `revolute` ou d'une `prismatic`. Quand `axis` est donné, un champ absent de `axis` vaut 0. Sans `axis`, avec `{}` ou avec des zéros partout, c'est l'axe y. Une articulation est perdue après `disable()` puis `enable()` d'un de ses corps : recréez-la.
 
 Une articulation dont un ancrage, un axe, un ressort, une valeur de moteur ou une limite est NaN ou infini lève `PHYSICS3D:INVALID_JOINT`. Voir [Erreurs](/fr/api/physics3d#erreurs).
 
@@ -717,7 +727,7 @@ export const TerrainActor = defineActor(definePrefab([]), () => {
 - `get active(): boolean` — Si le corps est actif.
 - `get bodyId(): number` — Identifiant unique.
 
-**KinematicBodyHandle :** Similaire, mais sans les méthodes force/impulsion/torque.
+**KinematicBodyHandle :** Similaire, mais sans les méthodes force/impulsion/torque. `moveTo` vise une pose : il y est après le pas suivant. Pour l'y mettre tout de suite, utilisez `usePhysics3D().setBodyState(id, { position })`.
 
 ### Types
 

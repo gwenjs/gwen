@@ -1,5 +1,5 @@
 /** The 3D encoder of the actor body of physics-core. The public index does not reach this file. */
-import { onDestroy, onEnable, onFactoryEnd, useEntityId } from "#gwen/actor";
+import { onDestroy, onEnable, onFactoryEnd, tryUseEntityId, useEntityId } from "#gwen/actor";
 import {
   createActorBodies,
   ownsBody,
@@ -345,9 +345,33 @@ export function bodyIdOf(physics: Physics3DAPI, entityId: EntityId): number | un
   return ctx.bodyByEntity.get(entitySlot(entityId))?.bodyId;
 }
 
+/** Dev: the actors whose factory declares a joint. */
+const jointed = new Set<EntityId>();
+
+/** A factory declares a joint: its end needs the body of the actor, in a dormant hot swap too. */
+export function noteJoint(owner: EntityId): void {
+  if (!__GWEN_DEV__) return;
+  jointed.add(owner);
+  onDestroy(() => void jointed.delete(owner));
+}
+
+/**
+ * Dev, before `use()`, so before the end that the record registers: a dormant hot swap builds no
+ * body there, and a joint made after that end would find none.
+ */
+function buildForJoint(physics: Physics3DAPI): void {
+  const owner = tryUseEntityId();
+  const pending = bodySeams.get(physics)?.pending;
+  if (owner === undefined || pending === undefined || pending.has(owner)) return;
+  onFactoryEnd(() => {
+    if (jointed.has(owner)) pending.get(owner)?.build();
+  });
+}
+
 /** The record of the body of the actor being built, in the world of `physics`. Factory only. */
 export function useActorBody3D(physics: Physics3DAPI): ActorBody<Body3D, Collider3D> {
   const { use, lone } = bodies.get(physics) ?? bodiesOf(physics);
+  if (__GWEN_DEV__) buildForJoint(physics);
   const record = use();
   const entityId = useEntityId("useActorBody3D");
   // Until the factory ends, a service call that names the actor builds the record first.
