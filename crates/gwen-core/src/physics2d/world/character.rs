@@ -282,10 +282,8 @@ impl<'a> Hero<'a> {
         // Parry's casts err near a flush face: lift a gap back from it, then reach two gaps over.
         let dir = across.normalize_or_zero();
         // The way up only makes room: the hero is never there, so it meets nothing.
-        let lift = up
-            * self
-                .cast(at - dir * self.gap, up)
-                .map_or(1.0, |hit| hit.free);
+        let way = self.cast(at - dir * self.gap, up);
+        let lift = up * way.map_or(1.0, |hit| hit.free);
         let over = dir * across.length().max(2.0 * self.gap);
         let hit = self.cast(at + lift, over);
         if let (Some(hit), Some(meets)) = (&hit, meets.as_deref_mut()) {
