@@ -397,8 +397,8 @@ export interface Physics2DWasmBridge {
    */
   physics_overlap_shape(kind: number, groups: number, ignore: number): number;
   /**
-   * Entities whose collider holds the point `(x, y)`, kept by the `membership` and `filter`
-   * groups.
+   * Entities whose collider holds the point `(x, y)`, kept by the `filter`
+   * groups. A query is in no group: `membership` is not read.
    *
    * `WorldNotInitialized` when `physics_init` has not run.
    * `InvalidQuery` when `x` or `y` is not finite or is past the world extent.
@@ -406,7 +406,7 @@ export interface Physics2DWasmBridge {
   physics_point_query(x: number, y: number, membership: number, filter: number): Uint32Array;
   /**
    * Entities whose collider touches the circle at `(x, y)` of `radius`, kept by the
-   * `membership` and `filter` groups.
+   * `filter` groups. A query is in no group: `membership` is not read.
    *
    * `WorldNotInitialized` when `physics_init` has not run.
    * `InvalidQuery` when `x`, `y` or `radius` is not finite, is past the world extent, or
@@ -421,7 +421,7 @@ export interface Physics2DWasmBridge {
   ): Uint32Array;
   /**
    * Entities whose collider touches the box at `(x, y)` of half extents `hw`, `hh`, kept by
-   * the `membership` and `filter` groups.
+   * the `filter` groups. A query is in no group: `membership` is not read.
    *
    * `WorldNotInitialized` when `physics_init` has not run.
    * `InvalidQuery` when `x`, `y`, `hw` or `hh` is not finite, is past the world extent, or a
@@ -474,7 +474,7 @@ export interface Physics2DWasmBridge {
   physics_set_collider_enabled(slot: number, collider_id: number, enabled: boolean): void;
   /**
    * Set the collision groups of the first collider `collider_id` of the body of `slot`: the
-   * groups it is in (`membership`) and the groups it collides with (`filter`).
+   * groups it is in (`membership`) and the groups it lists (`filter`).
    *
    * `WorldNotInitialized`, `BodyNotFound`, or `ColliderNotFound` (always for `u32::MAX`).
    */
