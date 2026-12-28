@@ -3,12 +3,13 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, type Plugin } from "vite";
 import { describe, expect, it } from "vitest";
-import { gwenSourceAliases } from "../../../vitest.aliases.ts";
 
 const fixture = fileURLToPath(new URL("./fixtures/pictures", import.meta.url));
-const alias = gwenSourceAliases().filter(
-  (entry) => entry.find.test("@gwenjs/renderer-core") || entry.find.test("@gwenjs/schema"),
-);
+const source = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
+const alias = [
+  { find: /^@gwenjs\/renderer-core$/, replacement: source("../src/index.ts") },
+  { find: /^@gwenjs\/schema$/, replacement: source("../../schema/src/index.ts") },
+];
 
 /**
  * The published package is one file, so a bundler cannot drop a module of it: only what is

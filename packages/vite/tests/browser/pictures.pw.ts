@@ -7,7 +7,7 @@ import type { Picture } from "@gwenjs/renderer-core";
 
 declare global {
   var __pixelOf: (source: Picture["source"]) => number[];
-  var __kept: Picture | undefined;
+  var __keptPicture: Picture | undefined;
   var __late: Promise<PromiseSettledResult<void>[]> | undefined;
 }
 
@@ -88,15 +88,7 @@ test("one url is one load", async ({ page }) => {
     const game = globalThis.__pictures;
     const first = game?.crowd[0];
     if (game === undefined || first === undefined) return undefined;
-    // A renderer plugin asks in its `setup`, with the engine it is given there.
-    let fromSetup: Picture | undefined;
-    await game.engine.use({
-      name: "pictures:renderer",
-      setup(engine) {
-        const url = "/pictures/hero.png";
-        fromSetup = game.pictureOf(engine, { kind: "image", key: "hero", url });
-      },
-    });
+    const fromSetup = await game.askInSetup("/pictures/hero.png");
     await first.ready;
     return {
       objects: new Set(game.crowd).size,
@@ -151,7 +143,7 @@ test("each engine loads its own", async ({ page }) => {
     const pictures = ["/pictures/late.png", "/pictures/late-missing.png"].map((url) =>
       game.pictureOf(other, { kind: "image", key: url, url }),
     );
-    globalThis.__kept = pictures[0];
+    globalThis.__keptPicture = pictures[0];
     globalThis.__late = Promise.allSettled(pictures.map((picture) => picture.ready));
     await other.stop();
   });
@@ -166,7 +158,7 @@ test("each engine loads its own", async ({ page }) => {
     await again.ready;
     const result = {
       stopped: late.map((each) => (each.status === "fulfilled" ? each.status : each.reason.code)),
-      oneObject: again === globalThis.__kept,
+      oneObject: again === globalThis.__keptPicture,
       drawn: globalThis.__pixelOf(again.source),
     };
     await next.stop();
@@ -192,11 +184,11 @@ test("held answer fills it", async ({ page }) => {
 
   const request = page.waitForRequest("**/pictures/slow.png");
   await page.evaluate(() => {
-    globalThis.__kept = globalThis.__pictures?.ask("/pictures/slow.png");
+    globalThis.__keptPicture = globalThis.__pictures?.ask("/pictures/slow.png");
   });
   await request;
   const held = await page.evaluate(async () => {
-    const kept = globalThis.__kept;
+    const kept = globalThis.__keptPicture;
     if (kept === undefined) return undefined;
     const frame = new Promise<string>((done) => requestAnimationFrame(() => done("pending")));
     return {
@@ -209,8 +201,8 @@ test("held answer fills it", async ({ page }) => {
 
   answer.open();
   const filled = await page.evaluate(async () => {
-    await globalThis.__kept?.ready;
-    return globalThis.__pixelOf(globalThis.__kept?.source);
+    await globalThis.__keptPicture?.ready;
+    return globalThis.__pixelOf(globalThis.__keptPicture?.source);
   });
 
   expect(filled).toEqual(COLOUR);
@@ -231,7 +223,7 @@ test("failed load asked again", async ({ page }) => {
     const url = "/pictures/later.png";
     const first = game.ask(url);
     const second = game.ask(url, "another key");
-    globalThis.__kept = first;
+    globalThis.__keptPicture = first;
     const [one, two] = await Promise.all(
       [first, second].map((picture) =>
         picture.ready.then(
@@ -262,7 +254,7 @@ test("failed load asked again", async ({ page }) => {
 
   there = true;
   const again = await page.evaluate(async () => {
-    const old = globalThis.__kept;
+    const old = globalThis.__keptPicture;
     const next = globalThis.__pictures?.ask("/pictures/later.png");
     if (old === undefined || next === undefined) return undefined;
     const loads = await next.ready.then(

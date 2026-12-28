@@ -65,9 +65,9 @@ function load(url: string, forget: () => void): Picture {
  * engine ends. A load that ends after the engine throws nothing. It never closes an `ImageBitmap`
  * of `assets`: it is not its own. The GPU textures belong to each renderer.
  *
- * A picture of `@gwenjs/assets` is an `ImageBitmap`, with its alpha already multiplied. What the
- * loader makes itself is always an `HTMLImageElement`, not multiplied. `pictureOf` changes
- * nothing: a WebGL renderer tests `source instanceof ImageBitmap`.
+ * A picture of the official `assets` package is an `ImageBitmap`, with its alpha already
+ * multiplied. What the loader makes itself is always an `HTMLImageElement`, not multiplied.
+ * `pictureOf` changes nothing: a WebGL renderer tests `source instanceof ImageBitmap`.
  *
  * A url of another origin is loaded with `crossOrigin = "anonymous"`, else a canvas and WebGL
  * refuse its pixels later. A url of the same origin gets no attribute, so a CSS picture of the
