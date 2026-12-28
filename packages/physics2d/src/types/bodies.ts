@@ -14,13 +14,14 @@ export interface ColliderOptions {
   /** Friction coefficient ≥ 0. 0 = frictionless. @default 0.5 */
   friction?: number;
   /**
-   * If true, generates collision events but no physical response. A sensor of the service or of
-   * a prefab counts in the mass. @default false
+   * If true, generates collision events but no physical response. A sensor with no `density`
+   * weighs nothing beside a shape that weighs. @default false
    */
   isSensor?: boolean;
   /**
    * Collider density in kg/m², 0 or more. A collider of the service adds `density` times its area
-   * to the `mass` of the body: 0 adds no weight. @default 1.0
+   * to the `mass` of the body: 0 adds no weight. With none, a solid has 1 and a sensor weighs
+   * nothing beside a shape that weighs.
    */
   density?: number;
   /** The group of the collider, from `defineCollisions`. */

@@ -151,10 +151,33 @@ fn collider_on_an_unknown_handle_returns_stale_body_handle() -> Result<(), Physi
     engine.physics_init(0.0, 0.0, 8, None)?;
     let _handle = add(&mut engine, 1, 0.0, 0.0, 0)?;
     let box_refused = engine.physics_add_box_collider(
-        999, 0.5, 0.5, 0.0, 0.5, 0, 1.0, 0xFFFF, 0xFFFF, None, None, None, None,
+        999,
+        0.5,
+        0.5,
+        0.0,
+        0.5,
+        0,
+        Some(1.0),
+        0xFFFF,
+        0xFFFF,
+        None,
+        None,
+        None,
+        None,
     );
-    let ball_refused = engine
-        .physics_add_ball_collider(998, 0.5, 0.0, 0.5, 0, 1.0, 0xFFFF, 0xFFFF, None, None, None);
+    let ball_refused = engine.physics_add_ball_collider(
+        998,
+        0.5,
+        0.0,
+        0.5,
+        0,
+        Some(1.0),
+        0xFFFF,
+        0xFFFF,
+        None,
+        None,
+        None,
+    );
     assert_eq!(code(box_refused), "PHYSICS2D:STALE_BODY_HANDLE");
     assert_eq!(code(ball_refused), "PHYSICS2D:STALE_BODY_HANDLE");
     engine.physics_step(1.0 / 60.0)?;
@@ -313,7 +336,19 @@ fn still() -> Result<Engine, Physics2DError> {
 
 fn boxed(engine: &mut Engine, handle: u32, half: (f32, f32)) -> Result<(), Physics2DError> {
     engine.physics_add_box_collider(
-        handle, half.0, half.1, 0.0, 0.5, 0, 1.0, EVERY, EVERY, None, None, None, None,
+        handle,
+        half.0,
+        half.1,
+        0.0,
+        0.5,
+        0,
+        Some(1.0),
+        EVERY,
+        EVERY,
+        None,
+        None,
+        None,
+        None,
     )
 }
 
@@ -344,7 +379,7 @@ fn ball(
         0.0,
         0.5,
         sensor,
-        1.0,
+        Some(1.0),
         member,
         filter,
         Some(id),
@@ -459,7 +494,7 @@ fn casts_hit_turned_wall() -> Result<(), Physics2DError> {
         0.0,
         0.5,
         0,
-        1.0,
+        Some(1.0),
         EVERY,
         EVERY,
         Some(7),
@@ -551,11 +586,34 @@ fn inside_follows_solid() -> Result<(), Physics2DError> {
     let mut engine = still()?;
     block(&mut engine, 1, (0.0, 0.0), (1.0, 1.0))?;
     let round = add(&mut engine, 2, 10.0, 0.0, 0)?;
-    engine
-        .physics_add_ball_collider(round, 1.0, 0.0, 0.5, 0, 1.0, EVERY, EVERY, None, None, None)?;
+    engine.physics_add_ball_collider(
+        round,
+        1.0,
+        0.0,
+        0.5,
+        0,
+        Some(1.0),
+        EVERY,
+        EVERY,
+        None,
+        None,
+        None,
+    )?;
     let pill = add(&mut engine, 3, 20.0, 0.0, 0)?;
     engine.physics_add_capsule_collider(
-        pill, 0.5, 0.5, 0.0, 0.5, 0, 1.0, EVERY, EVERY, None, None, None, None,
+        pill,
+        0.5,
+        0.5,
+        0.0,
+        0.5,
+        0,
+        Some(1.0),
+        EVERY,
+        EVERY,
+        None,
+        None,
+        None,
+        None,
     )?;
     engine.physics_step(0.1)?;
 
@@ -597,7 +655,17 @@ fn inside_follows_solid() -> Result<(), Physics2DError> {
     let mut engine = still()?;
     let round = add(&mut engine, 4, 5.0, 0.0, 0)?;
     engine.physics_add_ball_collider(
-        round, 0.69, 0.0, 0.5, 0, 1.0, EVERY, EVERY, None, None, None,
+        round,
+        0.69,
+        0.0,
+        0.5,
+        0,
+        Some(1.0),
+        EVERY,
+        EVERY,
+        None,
+        None,
+        None,
     )?;
     engine.physics_step(0.1)?;
     let slope = (1.0, -0.06);
@@ -845,7 +913,7 @@ fn shape_casts_hit_turned_wall() -> Result<(), Physics2DError> {
         0.0,
         0.5,
         0,
-        1.0,
+        Some(1.0),
         EVERY,
         EVERY,
         Some(7),
@@ -986,11 +1054,34 @@ fn shape_starts_in_contact_or_empty() -> Result<(), Physics2DError> {
     let mut engine = still()?;
     block(&mut engine, 1, (0.0, 0.0), (1.0, 1.0))?;
     let round = add(&mut engine, 2, 10.0, 0.0, 0)?;
-    engine
-        .physics_add_ball_collider(round, 1.0, 0.0, 0.5, 0, 1.0, EVERY, EVERY, None, None, None)?;
+    engine.physics_add_ball_collider(
+        round,
+        1.0,
+        0.0,
+        0.5,
+        0,
+        Some(1.0),
+        EVERY,
+        EVERY,
+        None,
+        None,
+        None,
+    )?;
     let pill = add(&mut engine, 3, 20.0, 0.0, 0)?;
     engine.physics_add_capsule_collider(
-        pill, 0.5, 0.5, 0.0, 0.5, 0, 1.0, EVERY, EVERY, None, None, None, None,
+        pill,
+        0.5,
+        0.5,
+        0.0,
+        0.5,
+        0,
+        Some(1.0),
+        EVERY,
+        EVERY,
+        None,
+        None,
+        None,
+        None,
     )?;
     engine.physics_step(0.1)?;
 
@@ -1490,11 +1581,35 @@ fn crossing(mut engine: Engine) -> Result<Engine, Physics2DError> {
         let body = add(&mut engine, slot, x, 0.0, 0)?;
         let id = Some(slot);
         engine.physics_add_box_collider(
-            body, hw, 5.0, 1.0, 0.0, sensor, 1.0, all, all, id, None, None, None,
+            body,
+            hw,
+            5.0,
+            1.0,
+            0.0,
+            sensor,
+            Some(1.0),
+            all,
+            all,
+            id,
+            None,
+            None,
+            None,
         )?;
     }
     let ball = add(&mut engine, 4, 0.0, 0.0, 1)?;
-    engine.physics_add_ball_collider(ball, 0.1, 1.0, 0.0, 0, 1.0, all, all, Some(4), None, None)?;
+    engine.physics_add_ball_collider(
+        ball,
+        0.1,
+        1.0,
+        0.0,
+        0,
+        Some(1.0),
+        all,
+        all,
+        Some(4),
+        None,
+        None,
+    )?;
     engine.physics_set_linear_velocity(4, 220.0, 0.0)?;
     Ok(engine)
 }

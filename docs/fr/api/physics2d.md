@@ -1059,7 +1059,7 @@ Aucun champ : posez un `group` sur chaque collider. Un capteur est `sensor: true
 
 ### ColliderOptions
 
-Les options de `addBoxCollider` et `addBallCollider` : `restitution?`, `friction?`, `isSensor?`, `density?`, `group?`, `colliderId?`, `offsetX?`, `offsetY?` et `oneWay?`. Un capteur ajouté par le service compte dans la masse.
+Les options de `addBoxCollider` et `addBallCollider` : `restitution?`, `friction?`, `isSensor?`, `density?`, `group?`, `colliderId?`, `offsetX?`, `offsetY?` et `oneWay?`. Un capteur du service ou d'un prefab sans `density` ne pèse rien à côté d'une forme qui pèse.
 
 ### QueryFilter
 

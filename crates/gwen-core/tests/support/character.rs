@@ -93,7 +93,19 @@ impl Scene {
         let (hw, hh) = (hw * self.unit, hh * self.unit);
         let (id, ox, oy, (mine, other)) = (Some(id), Some(ox), Some(oy), groups);
         self.engine.physics_add_box_collider(
-            handle, hw, hh, 0.0, 0.5, sensor, 1.0, mine, other, id, ox, oy, None,
+            handle,
+            hw,
+            hh,
+            0.0,
+            0.5,
+            sensor,
+            Some(1.0),
+            mine,
+            other,
+            id,
+            ox,
+            oy,
+            None,
         )
     }
 
@@ -126,7 +138,19 @@ impl Scene {
                 let (radius, half) = (0.3 * self.unit, 0.2 * self.unit);
                 let (id, (mine, other)) = (Some(0), groups);
                 self.engine.physics_add_capsule_collider(
-                    handle, radius, half, 0.0, 0.5, 0, 1.0, mine, other, id, None, None, None,
+                    handle,
+                    radius,
+                    half,
+                    0.0,
+                    0.5,
+                    0,
+                    Some(1.0),
+                    mine,
+                    other,
+                    id,
+                    None,
+                    None,
+                    None,
                 )
             }
             Shape::Balls => {
@@ -136,7 +160,17 @@ impl Scene {
                     let (id, ox, oy, (mine, other)) = (Some(id), Some(ox), Some(oy), groups);
                     let radius = 0.2 * self.unit;
                     self.engine.physics_add_ball_collider(
-                        handle, radius, 0.0, 0.5, 0, 1.0, mine, other, id, ox, oy,
+                        handle,
+                        radius,
+                        0.0,
+                        0.5,
+                        0,
+                        Some(1.0),
+                        mine,
+                        other,
+                        id,
+                        ox,
+                        oy,
                     )?;
                 }
                 Ok(())

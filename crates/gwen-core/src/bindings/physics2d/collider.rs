@@ -8,7 +8,8 @@ impl Engine {
     /// Attach a box collider of half extents `hw`, `hh` to the body of `handle`.
     ///
     /// `is_sensor` and `one_way` are flags (`0` off). `collider_id` defaults to `u32::MAX` and
-    /// the offsets to `0`.
+    /// the offsets to `0`. With no `density`, a solid has 1 and a sensor weighs nothing beside a
+    /// shape that weighs.
     ///
     /// `WorldNotInitialized` when `physics_init` has not run.
     /// `StaleBodyHandle` when `handle` is not a registered body.
@@ -21,7 +22,7 @@ impl Engine {
         restitution: f32,
         friction: f32,
         is_sensor: u32,
-        density: f32,
+        density: Option<f32>,
         membership: u32,
         filter: u32,
         collider_id: Option<u32>,
@@ -38,7 +39,8 @@ impl Engine {
                 friction,
             },
             is_sensor: is_sensor != 0,
-            density,
+            density: density.unwrap_or(1.0),
+            density_left_out: density.is_none(),
             groups: crate::physics2d::components::CollisionGroups { membership, filter },
             collider_id: collider_id.unwrap_or(u32::MAX),
             offset_x: offset_x.unwrap_or(0.0),
@@ -51,6 +53,7 @@ impl Engine {
     /// Attach a ball collider of `radius` to the body of `handle`.
     ///
     /// `is_sensor` is a flag (`0` off). `collider_id` defaults to `u32::MAX` and the offsets to `0`.
+    /// `density` as for a box.
     ///
     /// `WorldNotInitialized` when `physics_init` has not run.
     /// `StaleBodyHandle` when `handle` is not a registered body.
@@ -62,7 +65,7 @@ impl Engine {
         restitution: f32,
         friction: f32,
         is_sensor: u32,
-        density: f32,
+        density: Option<f32>,
         membership: u32,
         filter: u32,
         collider_id: Option<u32>,
@@ -78,7 +81,8 @@ impl Engine {
                 friction,
             },
             is_sensor: is_sensor != 0,
-            density,
+            density: density.unwrap_or(1.0),
+            density_left_out: density.is_none(),
             groups: crate::physics2d::components::CollisionGroups { membership, filter },
             collider_id: collider_id.unwrap_or(u32::MAX),
             offset_x: offset_x.unwrap_or(0.0),
@@ -101,7 +105,7 @@ impl Engine {
         restitution: f32,
         friction: f32,
         is_sensor: u32,
-        density: f32,
+        density: Option<f32>,
         membership: u32,
         filter: u32,
         collider_id: Option<u32>,
@@ -118,7 +122,8 @@ impl Engine {
                 friction,
             },
             is_sensor: is_sensor != 0,
-            density,
+            density: density.unwrap_or(1.0),
+            density_left_out: density.is_none(),
             groups: crate::physics2d::components::CollisionGroups { membership, filter },
             collider_id: collider_id.unwrap_or(u32::MAX),
             offset_x: offset_x.unwrap_or(0.0),

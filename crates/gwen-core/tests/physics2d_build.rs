@@ -162,6 +162,7 @@ fn separately(rig: &mut Rig, words: &[u32]) -> Result<(), Physics2DError> {
             },
             is_sensor: part[COLLIDER_FLAGS] & COLLIDER_FLAG_SENSOR != 0,
             density: if massed { 0.0 } else { float(COLLIDER_DENSITY) },
+            density_left_out: false,
             groups: CollisionGroups {
                 membership: part[COLLIDER_MEMBERSHIP],
                 filter: part[COLLIDER_FILTER],

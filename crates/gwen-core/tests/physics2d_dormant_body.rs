@@ -60,7 +60,19 @@ fn add_body(
         None,
     )?;
     engine.physics_add_box_collider(
-        handle, 0.5, 0.5, 0.0, 0.0, 0, 1.0, ALL, ALL, None, None, None, None,
+        handle,
+        0.5,
+        0.5,
+        0.0,
+        0.0,
+        0,
+        Some(1.0),
+        ALL,
+        ALL,
+        None,
+        None,
+        None,
+        None,
     )
 }
 

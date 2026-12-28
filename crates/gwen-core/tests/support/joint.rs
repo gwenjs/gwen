@@ -53,8 +53,19 @@ impl Scene {
         let handle = self.engine.physics_add_rigid_body(
             slot, at, Some(0.0), kind, mass, 1.0, 0.0, 0.0, 0.0, 0.0, None, None)?;
         let all = u32::MAX;
-        self.engine
-            .physics_add_ball_collider(handle, radius, 0.0, 0.5, 1, 1.0, all, all, None, None, None)
+        self.engine.physics_add_ball_collider(
+            handle,
+            radius,
+            0.0,
+            0.5,
+            1,
+            Some(1.0),
+            all,
+            all,
+            None,
+            None,
+            None,
+        )
     }
 
     /// A still body in slot 0 at the origin and a dynamic one in slot 1 at `(x, 0)`.

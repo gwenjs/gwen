@@ -1059,7 +1059,7 @@ No field: put a `group` on each collider. A sensor is `sensor: true` on the shap
 
 ### ColliderOptions
 
-The options of `addBoxCollider` and `addBallCollider`: `restitution?`, `friction?`, `isSensor?`, `density?`, `group?`, `colliderId?`, `offsetX?`, `offsetY?` and `oneWay?`. A sensor added by the service counts in the mass.
+The options of `addBoxCollider` and `addBallCollider`: `restitution?`, `friction?`, `isSensor?`, `density?`, `group?`, `colliderId?`, `offsetX?`, `offsetY?` and `oneWay?`. A sensor of the service or of a prefab with no `density` weighs nothing beside a shape that weighs.
 
 ### QueryFilter
 

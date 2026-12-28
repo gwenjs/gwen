@@ -83,6 +83,7 @@ export interface Physics2DWasmBridge {
    * Attach a ball collider of `radius` to the body of `handle`.
    *
    * `is_sensor` is a flag (`0` off). `collider_id` defaults to `u32::MAX` and the offsets to `0`.
+   * `density` as for a box.
    *
    * `WorldNotInitialized` when `physics_init` has not run.
    * `StaleBodyHandle` when `handle` is not a registered body.
@@ -93,7 +94,7 @@ export interface Physics2DWasmBridge {
     restitution: number,
     friction: number,
     is_sensor: number,
-    density: number,
+    density: number | null | undefined,
     membership: number,
     filter: number,
     collider_id?: number | null,
@@ -104,7 +105,8 @@ export interface Physics2DWasmBridge {
    * Attach a box collider of half extents `hw`, `hh` to the body of `handle`.
    *
    * `is_sensor` and `one_way` are flags (`0` off). `collider_id` defaults to `u32::MAX` and
-   * the offsets to `0`.
+   * the offsets to `0`. With no `density`, a solid has 1 and a sensor weighs nothing beside a
+   * shape that weighs.
    *
    * `WorldNotInitialized` when `physics_init` has not run.
    * `StaleBodyHandle` when `handle` is not a registered body.
@@ -116,7 +118,7 @@ export interface Physics2DWasmBridge {
     restitution: number,
     friction: number,
     is_sensor: number,
-    density: number,
+    density: number | null | undefined,
     membership: number,
     filter: number,
     collider_id?: number | null,
@@ -137,7 +139,7 @@ export interface Physics2DWasmBridge {
     restitution: number,
     friction: number,
     is_sensor: number,
-    density: number,
+    density: number | null | undefined,
     membership: number,
     filter: number,
     collider_id?: number | null,
