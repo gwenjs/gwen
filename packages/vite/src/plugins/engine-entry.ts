@@ -4,7 +4,8 @@
  * entry resolves to the project's core, never to a core nested in the plugin, so the plugin and
  * the project share one engine. A contract entry resolves the same way, to the file of the module
  * that implements it. An entry that is neither of core nor linked fails the build and the dev
- * server with `VITE:CONTRACT_ENTRY_MISSING`.
+ * server with `VITE:CONTRACT_ENTRY_MISSING`. Not under Vitest: a suite may mock that entry, and
+ * Vitest resolves the mocked id.
  */
 import path from "node:path";
 import { GwenError } from "@gwenjs/schema";
@@ -85,6 +86,7 @@ function missingEntry(id: string, from: string | undefined): GwenError {
 export function gwenEngineEntryPlugin(links?: () => ContractLinks | undefined): Plugin {
   let projectRoot = process.cwd();
   let features: ScanStop | undefined;
+  let underVitest = false;
   return {
     name: "gwen:engine-entry",
     enforce: "pre",
@@ -92,6 +94,8 @@ export function gwenEngineEntryPlugin(links?: () => ContractLinks | undefined): 
       projectRoot = config.root;
       const api: unknown = config.plugins.find((plugin) => plugin.name === "gwen:features")?.api;
       features = canStopScan(api) ? api : undefined;
+      // The plugin of Vitest that hoists `vi.mock`: in every server of a run, in no build.
+      underVitest = config.plugins.some((plugin) => plugin.name === "vitest:mocks");
     },
     resolveId(id, importer) {
       // A bare `#gwen` is not an entry.
@@ -99,6 +103,8 @@ export function gwenEngineEntryPlugin(links?: () => ContractLinks | undefined): 
       // A core entry wins over a link of the same name.
       const target = engineEntryTarget(id) ?? links?.()?.get(id.slice(PREFIX.length));
       if (target === undefined) {
+        // Left to Vitest: a mock answers it, or Vitest reports the import itself.
+        if (underVitest) return null;
         // The modules that wait for the feature scan must not keep the failed build open.
         features?.stopScan(this.environment.name);
         const optimizer =
