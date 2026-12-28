@@ -53,6 +53,7 @@ export default defineConfig({
 |---|---|---|---|
 | `mainScene` | `GwenSceneName` | premier fichier de scène | Nom de la scène initiale (doit correspondre au premier argument d'un appel `defineScene()`). Par défaut le framework choisit le premier fichier de scène alphabétiquement — définissez explicitement quand votre scène initiale n'est pas la première. |
 | `modules` | `GwenModuleEntry[]` | `[]` | Modules à activer. Chaque entrée est un module importé depuis `<paquet>/module` et appelé avec ses options (ex. `physics2d({ pixelsPerMeter: 50 })`). |
+| `contracts` | `{ visual?: string, hud?: string }` | — | Le module derrière chaque entrée de contrat `#gwen/<entry>`, par son `meta.name`. Nécessaire quand deux modules implémentent la même entrée. Lu par le build seul : le navigateur ne la reçoit pas. Voir [Entrées de contrat](/fr/kit/custom-module#contract-entries). |
 | `engine.maxEntities` | `number` | `10_000` | Nombre maximum d'entités simultanées. Entier de `1` à `2_000_000`. Voir [Dimensionnement](/fr/essentials/engine#dimensionnement). |
 | `engine.targetFPS` | `number` | `0`, ou `60` avec `loop: 'external'` | Limite d'images par seconde, dans la boucle variable et la boucle fixe. `0` = pas de limite. |
 | `engine.variant` | `'light' \| 'physics2d' \| 'physics3d'` | le build du noyau que les modules déclarent, sinon `'light'` | Variante WASM à charger. Un module déclare son build du noyau dans `meta.coreBuild.id` ; `GwenApp.setupModules` règle ce champ sur ce build. Écrit explicitement, il doit correspondre au build du noyau déclaré. |

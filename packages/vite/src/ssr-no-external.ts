@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { ResolvedConfig } from "vite";
-import { ENGINE_ENTRIES } from "./pipeline/canonical.js";
+import { entryIds } from "./plugins/engine-entry.js";
 
 const CORE = "@gwenjs/core";
 
@@ -29,11 +29,9 @@ export function coversCore(noExternal: NoExternal, external: External): boolean 
 
 const QUOTES = ['"', "'", "`"];
 
-/** True when `source` holds a quoted engine entry id of the table (`"#gwen/system"`). */
-function namesEngineEntry(source: string): boolean {
-  return ENGINE_ENTRIES.some((entry) =>
-    QUOTES.some((quote) => source.includes(`${quote}${entry.id}${quote}`)),
-  );
+/** True when `source` holds one of `ids` quoted (`"#gwen/system"`). */
+function namesEngineEntry(source: string, ids: readonly string[]): boolean {
+  return ids.some((id) => QUOTES.some((quote) => source.includes(`${quote}${id}${quote}`)));
 }
 
 function isDirectory(path: string): boolean {
@@ -76,21 +74,27 @@ function unlessGone<T>(read: () => T, gone: T): T {
 }
 
 /** True when a `.js` or `.mjs` file under `dir` (nested `node_modules` skipped) names an engine entry. */
-function importsEngineEntry(dir: string): boolean {
+function importsEngineEntry(dir: string, ids: readonly string[]): boolean {
   for (const entry of unlessGone(() => readdirSync(dir, { withFileTypes: true }), [])) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name !== "node_modules" && importsEngineEntry(path)) return true;
+      if (entry.name !== "node_modules" && importsEngineEntry(path, ids)) return true;
     } else if (entry.isFile() && (entry.name.endsWith(".js") || entry.name.endsWith(".mjs"))) {
-      if (namesEngineEntry(unlessGone(() => readFileSync(path, "utf8"), ""))) return true;
+      if (
+        namesEngineEntry(
+          unlessGone(() => readFileSync(path, "utf8"), ""),
+          ids,
+        )
+      )
+        return true;
     }
   }
   return false;
 }
 
 /** `dir` is a plugin package of the project: it peers on core and one of its files imports `#gwen/<x>`. */
-function isEnginePlugin(dir: string): boolean {
-  return peersOnCore(dir) && importsEngineEntry(dir);
+function isEnginePlugin(dir: string, ids: readonly string[]): boolean {
+  return peersOnCore(dir) && importsEngineEntry(dir, ids);
 }
 
 /**
@@ -98,8 +102,10 @@ function isEnginePlugin(dir: string): boolean {
  * on `@gwenjs/core` and import an engine entry. Node cannot load them natively: `#gwen/<x>` is not in
  * their `imports`. The SSR config bundles them so the build plugin resolves the entry.
  * Never `@gwenjs/core`: bundling it hides its `wasm/` directory.
+ *
+ * @param ids - The entry ids of the build. Default: the ones of core.
  */
-export function enginePluginPackages(root: string): string[] {
+export function enginePluginPackages(root: string, ids: readonly string[] = entryIds()): string[] {
   const modules = join(root, "node_modules");
   const found: string[] = [];
   let names: string[];
@@ -113,13 +119,14 @@ export function enginePluginPackages(root: string): string[] {
     const dir = join(modules, name);
     if (!isDirectory(dir)) continue;
     if (!name.startsWith("@")) {
-      if (isEnginePlugin(dir)) found.push(name);
+      if (isEnginePlugin(dir, ids)) found.push(name);
       continue;
     }
     for (const inner of unlessGone(() => readdirSync(dir), [])) {
       const scoped = `${name}/${inner}`;
       if (scoped === CORE) continue;
-      if (isDirectory(join(dir, inner)) && isEnginePlugin(join(dir, inner))) found.push(scoped);
+      if (isDirectory(join(dir, inner)) && isEnginePlugin(join(dir, inner), ids))
+        found.push(scoped);
     }
   }
   return found.sort();

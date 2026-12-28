@@ -22,6 +22,7 @@ const RESERVED_KEYS = new Set([
   "localModulesDir",
   "mainScene",
   "features",
+  "contracts",
 ]);
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────

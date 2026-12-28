@@ -493,6 +493,45 @@ export default defineConfig({
 })
 ```
 
+## Entrées de contrat {#contract-entries}
+
+Un paquet qui dessine n'a pas à nommer un renderer. Il importe une entrée de contrat, `#gwen/<entry>`, et le build lie cette entrée au module du projet qui l'implémente. Les entrées sont les clés de `GwenContractEntries` (`visual`, `hud`).
+
+Un module dit ce qu'il implémente avec `implements` : nom de l'entrée vers le fichier qui l'exporte.
+
+```ts
+export default defineGwenModule({
+  meta: { name: "@my-scope/renderer-html" },
+  implements: { visual: "@my-scope/renderer-html/visual" },
+  setup() {},
+})
+```
+
+Le fichier est un spécificateur de paquet, ou un chemin depuis la racine du projet (`/src/draw/visual.ts`). C'est une donnée : le build la lit sans exécuter `setup`. Une entrée du noyau (`#gwen/system`, `#gwen/actor`, …) reste celle du noyau : un module ne peut pas la prendre.
+
+Un paquet qui importe `#gwen/visual` liste `@gwenjs/core` dans ses `peerDependencies`. Le build serveur et Vitest l'incluent alors dans leur bundle, et l'entrée s'y résout aussi.
+
+Quand deux modules implémentent la même entrée, `contracts` dans `gwen.config.ts` en choisit un par son `meta.name` :
+
+```ts
+import { defineConfig } from '@gwenjs/app'
+import rendererHtml from '@my-scope/renderer-html/module'
+import rendererThree from '@my-scope/renderer-three/module'
+
+export default defineConfig({
+  modules: [rendererHtml(), rendererThree()],
+  contracts: { visual: "@my-scope/renderer-three" },
+})
+```
+
+Sans choix, la config échoue avec `APP:CONFIG_INVALID`, même si aucun fichier n'importe l'entrée :
+
+```
+"contracts.visual" expected one module, chosen in gwen.config.ts: contracts: { visual: "@my-scope/renderer-html" }, received "@my-scope/renderer-html" and "@my-scope/renderer-three", which both implement "#gwen/visual"
+```
+
+Le même code refuse un choix qui ne nomme aucun module implémentant l'entrée, sur `contracts.<entry>`, et un `implements` faux, sur `<module>.implements`. Quand aucun module n'implémente une entrée qu'un fichier importe, le build échoue : l'import ne se résout pas. `gwenVitePlugin()` seul ne lit aucune config et ne lie aucune entrée de contrat : utilisez `gwen()`.
+
 ## Résumé de l'API
 
 ### defineGwenModule
@@ -506,6 +545,7 @@ export default defineGwenModule<Options>({
     configKey?: string
     version?: string
   }
+  implements?: GwenImplements // nom d'entrée de contrat vers fichier, voir Entrées de contrat
   defaults?: DeepPartial<Options>
   validate?(options: Options): readonly GwenConfigIssue[]
   setup(options: Options, gwen: GwenKit): void | Promise<void>
