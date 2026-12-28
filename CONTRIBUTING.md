@@ -30,7 +30,7 @@ This project follows the Contributor Covenant. See [CODE_OF_CONDUCT.md](CODE_OF_
 
 1. The monorepo gwenjs/gwen holds the FRAMEWORK: core, kit, schema, math, app, vite,
    renderer-core, camera-core, physics-core, physics2d, physics3d (the first eleven are the
-   release-please manifest; its linked group is core, kit, physics2d, physics3d,
+   release-please manifest; its linked group is core, kit, schema, math, physics2d, physics3d,
    renderer-core, camera-core, physics-core, versioned on CORE_RANGE), physics3d-fracture,
    and the dev tool plugin-conformance. docs-check is private and is not listed.
 2. Every official runtime plugin lives in its OWN repository under the gwenjs organisation,
