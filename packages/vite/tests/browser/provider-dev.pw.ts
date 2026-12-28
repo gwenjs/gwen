@@ -225,6 +225,7 @@ test("the first run holds what each game source and page imports", async () => {
     links: ["renderer-core"],
     files: {
       ...dependency("fixture-provider-dev-lib-config"),
+      ...dependency("fixture-provider-dev-lib-folder"),
       ...dependency("fixture-provider-dev-lib-log"),
       ...dependency("fixture-provider-dev-lib-page"),
       ...dependency("fixture-provider-dev-lib-path"),
@@ -238,6 +239,7 @@ test("the first run holds what each game source and page imports", async () => {
         "  plugins: [",
         '    { src: "./src/own/bare", export: "BarePlugin" },',
         '    { src: "/src/own/rooted.ts", export: "RootedPlugin" },',
+        '    { src: "./src/own/folder", export: "FolderPlugin" },',
         '    { src: "fixture-provider-dev-lib-row", export: "value" },',
         '    { src: "@gwenjs/camera-core", export: "CameraPlugin" },',
         "  ],",
@@ -246,6 +248,7 @@ test("the first run holds what each game source and page imports", async () => {
         "});",
         "",
       ].join("\n"),
+      "src/own/folder/index.ts": 'import "fixture-provider-dev-lib-folder";\n',
       "src/own/bare.ts": 'import "fixture-provider-dev-lib-path";\n',
       "src/own/rooted.ts": 'import "fixture-provider-dev-lib-config";\n',
       "src/own/log.ts": 'import "fixture-provider-dev-lib-log";\n',
@@ -259,6 +262,7 @@ test("the first run holds what each game source and page imports", async () => {
 
   expect(fixtureIds(root)).toEqual([
     "fixture-provider-dev-lib-config",
+    "fixture-provider-dev-lib-folder",
     "fixture-provider-dev-lib-log",
     "fixture-provider-dev-lib-page",
     "fixture-provider-dev-lib-path",
