@@ -15,7 +15,7 @@ const probe = [
   'use("player");',
   'use({ name: "player", membership: 1, filter: 1 });',
   'export const Bad = defineCollisions({ player: ["groud"], ground: [] });',
-  "Groups.player.filter = 1;",
+  'Groups.player.name = "x";',
 ];
 
 /** A game that reads the masks a group no longer shows, then makes a group by hand. */

@@ -60,7 +60,7 @@ describe("defineCollisions in a bundle", () => {
       const used = await bundle(root, [
         load,
         'const Used = defineCollisions({ usedLeft: ["usedRight"], usedRight: [] });',
-        'console.log("game", Used.usedLeft.filter);',
+        'console.log("game", Used.usedLeft.name);',
       ]);
 
       expect(unused).toBe(bare);
@@ -90,7 +90,7 @@ describe("defineCollisions in a bundle", () => {
         const used = await bundle(root, [
           load,
           'const Used = defineCollisions({ usedLeft: ["usedRight"], usedRight: [] });',
-          'console.log("game", Used.usedLeft.filter);',
+          'console.log("game", Used.usedLeft.name);',
         ]);
 
         expect(unused, name).toBe(bare);

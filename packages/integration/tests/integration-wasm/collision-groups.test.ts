@@ -335,8 +335,7 @@ describe.each([dim2d, dim3d])("$name collision groups", (dim) => {
   it("second table", async () => {
     const A = defineCollisions({ player: ["ground"], ground: [] });
     const B = defineCollisions({ player: ["ground"], ground: [], enemy: [] });
-    const { name, membership, filter } = A.player;
-    expect(B.player).toMatchObject({ name, membership, filter });
+    expect(B.player.name).toBe(A.player.name);
     const world = await openWorld(dim);
     const floor = () =>
       world.spawn(() => {

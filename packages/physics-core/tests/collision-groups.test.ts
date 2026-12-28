@@ -4,6 +4,7 @@
 
 import { GwenError } from "@gwenjs/schema";
 import { describe, expect, it } from "vitest";
+import { masks } from "../src/collision-groups.js";
 import * as api from "../src/index.js";
 
 /** The masks of a collider with no group. */
@@ -12,6 +13,12 @@ const NO_GROUP = { membership: 0xffffffff, filter: 0xffffffff };
 interface Masks {
   readonly membership: number;
   readonly filter: number;
+}
+
+/** The masks of a group inside its own table. */
+function masksOf(group: api.PhysicsGroup): Masks {
+  const [membership, filter] = group[masks];
+  return { membership, filter };
 }
 
 /** The rule of the solver: both sides of the pair accept the other. */
@@ -31,7 +38,7 @@ function linkedPairs(table: Record<string, readonly string[]>): string[] {
   return groups.flatMap((a, index) =>
     groups
       .slice(index)
-      .filter((b) => touches(a, b))
+      .filter((b) => touches(masksOf(a), masksOf(b)))
       .map((b) => `${a.name}+${b.name}`),
   );
 }
@@ -68,19 +75,16 @@ describe("defineCollisions", () => {
       ground: [],
     });
     const expected = {
-      player: { name: "player", membership: 1, filter: 2 | 8 },
-      enemy: { name: "enemy", membership: 2, filter: 1 | 4 },
-      bullet: { name: "bullet", membership: 4, filter: 2 },
-      ground: { name: "ground", membership: 8, filter: 1 },
+      player: { membership: 1, filter: 2 | 8 },
+      enemy: { membership: 2, filter: 1 | 4 },
+      bullet: { membership: 4, filter: 2 },
+      ground: { membership: 8, filter: 1 },
     };
-    expect(groups).toEqual(
-      Object.fromEntries(
-        Object.entries(expected).map(([key, value]) => [key, expect.objectContaining(value)]),
-      ),
-    );
+    const all = (table: typeof groups) =>
+      Object.fromEntries(Object.values(table).map((group) => [group.name, masksOf(group)]));
+    expect(all(groups)).toEqual(expected);
     for (const group of Object.values(groups)) {
       expect(Object.isFrozen(group)).toBe(true);
-      expect(Object.keys(group)).toEqual(["name", "membership", "filter"]);
     }
     const bothSides = define({
       player: ["ground", "enemy"],
@@ -88,7 +92,7 @@ describe("defineCollisions", () => {
       bullet: ["enemy"],
       ground: ["player"],
     });
-    expect(bothSides).toEqual(groups);
+    expect(all(bothSides)).toEqual(expected);
   });
 
   it("a group that is not listed is not linked", () => {
@@ -102,16 +106,15 @@ describe("defineCollisions", () => {
     const table = unlinked(32);
     expect(linkedPairs(table)).toEqual([]);
     const groups = Object.values(define(table));
-    expect(groups.filter((group) => touches(group, NO_GROUP))).toHaveLength(32);
-    expect(groups.map((group) => group.filter)).toEqual(
+    expect(groups.filter((group) => touches(masksOf(group), NO_GROUP))).toHaveLength(32);
+    expect(groups.map((group) => masksOf(group).filter)).toEqual(
       groups.map((_, index) => (1 << ((index + 1) % 32)) >>> 0),
     );
 
     const mixed = { pickup: [], player: ["ground"], ground: [], wall: ["wall"], decor: [] };
     expect(linkedPairs(mixed)).toEqual(["player+ground", "wall+wall"]);
-    expect(Object.values(define(mixed)).filter((group) => touches(group, NO_GROUP))).toHaveLength(
-      5,
-    );
+    const meetNone = Object.values(define(mixed)).filter((g) => touches(masksOf(g), NO_GROUP));
+    expect(meetNone).toHaveLength(5);
   });
 
   it("33 groups throw INVALID_COLLISION_GROUPS, 32 work", () => {
@@ -121,10 +124,9 @@ describe("defineCollisions", () => {
     expect(Object.keys(define(unlinked(32)))).toHaveLength(32);
 
     const full = define({ ...unlinked(32), g0: ["g31"] });
-    expect(full["g31"]?.membership).toBe(0x80000000);
-    expect(full["g31"]?.filter).toBe(1);
-    expect(full["g0"]?.filter).toBe(0x80000000);
-    expect(define(unlinked(32))["g30"]?.filter).toBe(0x80000000);
+    expect(full["g31"]?.[masks]).toEqual([0x80000000, 1]);
+    expect(full["g0"]?.[masks][1]).toBe(0x80000000);
+    expect(define(unlinked(32))["g30"]?.[masks][1]).toBe(0x80000000);
   });
 
   it("an unknown linked name throws", () => {
@@ -137,7 +139,7 @@ describe("defineCollisions", () => {
 
     const declared = define({ constructor: ["toString"], toString: [] });
     expect(Object.keys(declared)).toEqual(["constructor", "toString"]);
-    expect(Object.values(declared).map((group) => [group.membership, group.filter])).toEqual([
+    expect(Object.values(declared).map((group) => [...group[masks]])).toEqual([
       [1, 2],
       [2, 1],
     ]);

@@ -13,7 +13,7 @@ const dist = path.join(pkgRoot, "dist/index.js");
 const GAME = [
   `import { defineCollisions, onAnyContact } from ${JSON.stringify(dist)};`,
   'const Groups = defineCollisions({ player: ["ground"], ground: [] });',
-  "onAnyContact((a, b, contact) => console.log(a, b, contact.normalX, Groups.player.filter));",
+  "onAnyContact((a, b, contact) => console.log(a, b, contact.normalX, Groups.player.name));",
 ];
 
 /** The minified bundle of {@link GAME}, with the dev side on or off. */

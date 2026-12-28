@@ -3,13 +3,18 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
-import { tableId, type PhysicsGroup } from "./collision-groups.js";
+import { masks, tableId, type PhysicsGroup } from "./collision-groups.js";
 import { PhysicsErrorCodes } from "./errors.generated.js";
 import type { GroupSelector } from "./types.js";
 
 /** What the options of one collider say about who it touches. */
 export interface ColliderBits {
   readonly group?: PhysicsGroup | undefined;
+}
+
+/** Who a warning is logged for. */
+export interface ColliderOwner {
+  readonly log: { warn(message: string): void };
 }
 
 /** Mask with every bit set. */
@@ -36,7 +41,50 @@ function refuse(what: string): never {
 
 /** `true` for a group. Plain JS can give a query anything. */
 function isGroup(value: unknown): value is PhysicsGroup {
-  return typeof value === "object" && value !== null && "membership" in value;
+  return typeof value === "object" && value !== null && masks in value;
+}
+
+/** Dev only: warns of a `layer` or a `mask` left by plain JS. `true` when it did. */
+function warnRemovedOptions(options: ColliderBits, owner: ColliderOwner): boolean {
+  if (
+    !(
+      ("layer" in options && options.layer !== undefined) ||
+      ("mask" in options && options.mask !== undefined)
+    )
+  ) {
+    return false;
+  }
+  owner.log.warn(
+    "[PHYSICS:LAYER_OPTION_REMOVED] A collider has a `layer` or a `mask`, which has no " +
+      "effect any more. Remove it and use `group` of `defineCollisions`.",
+  );
+  return true;
+}
+
+/** The bit of one item of a query: what `bitOf` says of a group, a refusal of anything else. */
+function queried(item: unknown, bitOf: (group: PhysicsGroup) => number): number {
+  if (isGroup(item)) return bitOf(item);
+  const object = typeof item === "object" && item !== null;
+  const given = typeof item === "string" ? `"${item}"` : object ? "an object" : String(item);
+  refuse(`The \`groups\` of a query hold ${given}, which is not a group.`);
+}
+
+/**
+ * The mask of one side of a query. Unset is every bit, an empty list is
+ * `emptyList`. A group is its bit, and a list is OR-ed.
+ */
+function queryMask(
+  sel: GroupSelector | undefined,
+  emptyList: number,
+  bitOf: (group: PhysicsGroup) => number,
+): number {
+  if (sel === undefined) return EVERY_BIT;
+  if (Array.isArray(sel) && sel.length === 0) return emptyList;
+  if (!Array.isArray(sel)) return queried(sel, bitOf);
+  let mask = 0;
+  // `for of` visits a hole too, as `undefined`.
+  for (const item of sel) mask |= queried(item, bitOf);
+  return mask >>> 0;
 }
 
 /**
@@ -55,32 +103,17 @@ export class CollisionBits {
    * @throws {GwenError} Dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of another table
    * than the first one used here.
    */
-  bitsOf(
-    options: ColliderBits,
-    owner: { readonly log: { warn(message: string): void } },
-  ): [membership: number, filter: number] {
-    if (__GWEN_DEV__) {
-      if (
-        !this.warned &&
-        (("layer" in options && options.layer !== undefined) ||
-          ("mask" in options && options.mask !== undefined))
-      ) {
-        this.warned = true;
-        owner.log.warn(
-          "[PHYSICS:LAYER_OPTION_REMOVED] A collider has a `layer` or a `mask`, which has no " +
-            "effect any more. Remove it and use `group` of `defineCollisions`.",
-        );
-      }
-    }
+  bitsOf(options: ColliderBits, owner: ColliderOwner): [membership: number, filter: number] {
+    if (__GWEN_DEV__) this.warned ||= warnRemovedOptions(options, owner);
     const { group } = options;
     if (group === undefined) return [EVERY_BIT, EVERY_BIT];
     if (__GWEN_DEV__) checkTable((this.first ??= group), group);
-    return [group.membership, group.filter];
+    return [...group[masks]];
   }
 
   /**
    * The mask of one side of a query. Unset is every bit, an empty list is
-   * `emptyList`. A group is its `membership`, and a list is OR-ed.
+   * `emptyList`. A group is its bit, and a list is OR-ed.
    *
    * @throws {GwenError} `PHYSICS:INVALID_COLLISION_GROUPS` for anything else, an unset item of a
    * list included.
@@ -88,22 +121,12 @@ export class CollisionBits {
    * than the first one used here.
    */
   queryBits(sel: GroupSelector | undefined, emptyList: number): number {
-    if (sel === undefined) return EVERY_BIT;
-    if (Array.isArray(sel) && sel.length === 0) return emptyList;
-    if (!Array.isArray(sel)) return this.membershipOf(sel);
-    let mask = 0;
-    // `for of` visits a hole too, as `undefined`.
-    for (const item of sel) mask |= this.membershipOf(item);
-    return mask >>> 0;
+    return queryMask(sel, emptyList, this.bitOfQueried);
   }
 
-  private membershipOf(sel: unknown): number {
-    if (isGroup(sel)) {
-      if (__GWEN_DEV__) checkTable((this.first ??= sel), sel);
-      return sel.membership;
-    }
-    const object = typeof sel === "object" && sel !== null;
-    const given = typeof sel === "string" ? `"${sel}"` : object ? "an object" : String(sel);
-    refuse(`The \`groups\` of a query hold ${given}, which is not a group.`);
-  }
+  /** The bit of a group a query names. One per world: a query makes no function. */
+  private readonly bitOfQueried = (group: PhysicsGroup): number => {
+    if (__GWEN_DEV__) checkTable((this.first ??= group), group);
+    return group[masks][0];
+  };
 }
