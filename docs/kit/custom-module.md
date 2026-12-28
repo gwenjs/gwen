@@ -495,7 +495,7 @@ export default defineGwenModule({
 
 The file is a package specifier, or a path from the project root (`/src/draw/visual.ts`). It is data: the build reads it without running `setup`. A core entry (`#gwen/system`, `#gwen/actor`, …) stays the one of core: a module cannot take it.
 
-A package that imports `#gwen/visual` lists `@gwenjs/core` in its `peerDependencies`. The server build and Vitest then bundle it, so the entry resolves there too.
+A package that imports `#gwen/visual` lists a `@gwenjs/*` package in its `dependencies`, `peerDependencies` or `devDependencies`. The server build and Vitest then bundle it, so the entry resolves there too.
 
 When two modules implement one entry, `contracts` in `gwen.config.ts` chooses one by its `meta.name`:
 
