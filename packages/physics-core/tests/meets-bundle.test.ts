@@ -5,6 +5,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import { describe, expect, it } from "vitest";
+import { createEngine } from "@gwenjs/core/node";
+import { entityIndex } from "@gwenjs/schema";
+import { createMeets } from "../src/meets";
 
 const pkgRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const core = path.join(pkgRoot, "dist/index.js");
@@ -32,8 +35,33 @@ async function bundle(root: string, lines: readonly string[]): Promise<string> {
     .join("\n");
 }
 
+/** Who is called in one meeting, when the first callback adds another one. */
+async function calledInOneMeeting(): Promise<string[]> {
+  const engine = await createEngine({ maxEntities: 8 });
+  try {
+    const other = engine.createEntity();
+    const ownerBySlot = new Map([[entityIndex(other), other]]);
+    const meets = createMeets({ ownerBySlot, ownerChangedSinceStep: new Set() }, 8, () => null);
+    const called: string[] = [];
+    meets.add(() => {
+      called.push("first");
+      meets.add(() => called.push("added in the meeting"));
+    });
+    // A list of one entry of 8 bytes: the slot, then `touched`.
+    const list = new DataView(new ArrayBuffer(16 * 8));
+    list.setUint32(0, entityIndex(other), true);
+    list.setUint32(4, 1, true);
+    meets.hear(engine, list, 0, 1);
+    return called;
+  } finally {
+    await engine.stop();
+  }
+}
+
 describe("the memory of onMeet in a bundle", () => {
   it("no hero, no meets", async () => {
+    // And a hero keeps, for one meeting, the callbacks it had when the meeting started.
+    expect(await calledInOneMeeting()).toEqual(["first"]);
     const root = mkdtempSync(path.join(tmpdir(), "gwen-meets-bundle-"));
     try {
       for (const name of ["physics2d", "physics3d"]) {
