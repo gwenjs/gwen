@@ -97,11 +97,24 @@ function removeCollider({ st, surface }: BodySeam, slot: number, id: number): vo
   if (__GWEN_DEV__) removeShape(st, slot, id);
 }
 
+/** {@link writeRecord} with its colliders. Refused, the record takes no bit of the world. */
+function buildRecord(
+  seam: BodySeam,
+  head: Parameters<typeof writeRecord>[1],
+  colliders: readonly (Collider2D | undefined)[],
+  fill: Parameters<typeof writeRecord>[3],
+): number {
+  return seam.layers.whole(() => {
+    const parts = colliders.map((collider) => partOf(seam, collider ?? REMOVED));
+    return writeRecord(seam, head, parts, fill);
+  });
+}
+
 /**
  * Writes one body record and its colliders in the build buffer, then builds it: all or nothing.
  * `fill` writes the body words after the collider count. Returns the raw handle of the body.
  */
-function buildRecord(
+function writeRecord(
   { st, surface }: BodySeam,
   head: readonly [slot: number, kind: number, flags: number],
   parts: readonly ReturnType<typeof partOf>[],
@@ -149,8 +162,6 @@ function build(
   if (ownsBody(st, entityId)) {
     throw new GwenError(Physics2DErrorCodes.BODY_ALREADY_EXISTS, "the actor already has a body.");
   }
-  // Before the reserve call: a 33rd group of the world throws here.
-  const parts = colliders.map((collider) => partOf(seam, collider ?? REMOVED));
   const slot = entityIndex(entityId);
   const { kind = "fixed", ccdEnabled: ccd, initialVelocity: speed } = body ?? {};
   const pose = atNode && kind !== "kinematic" ? undefined : body?.pose;
@@ -163,7 +174,7 @@ function build(
   const motion = [mass, gravityScale, linearDamping, angularDamping];
   const values = [pose?.x ?? 0, pose?.y ?? 0, ...motion, speed?.vx ?? 0, speed?.vy ?? 0];
   const head = [slot, BODY_KIND_CODE[kind], flags] as const;
-  const handle = buildRecord(seam, head, parts, (_, floats) => floats.set(values, at.BODY_X));
+  const handle = buildRecord(seam, head, colliders, (_, floats) => floats.set(values, at.BODY_X));
   setOwner(st, slot, entityId, handle);
   st.kindBySlot.set(slot, kind);
   // Here, not in the composable: a service call or a scene wake builds too. Through the export:
@@ -218,7 +229,7 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
       }
       // An add record: it only adds. The kind and the mass of the body say whether it weighs.
       const head = [slot, BODY_KIND_CODE[body?.kind ?? "fixed"], at.BODY_FLAG_ADD] as const;
-      buildRecord(seam, head, [partOf(seam, collider)], (words, floats) => {
+      buildRecord(seam, head, [collider], (words, floats) => {
         floats[at.BODY_MASS] = body?.mass ?? 0;
         words[at.BODY_FIRST_COLLIDER] = id;
       });
