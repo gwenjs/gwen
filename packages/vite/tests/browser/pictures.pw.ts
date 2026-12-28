@@ -274,6 +274,39 @@ test("failed load asked again", async ({ page }) => {
 
   expect(again).toEqual({ oneObject: false, loads: "fulfilled", drawn: COLOUR, old: "rejected" });
   expect(asked(paths, "/pictures/later.png")).toBe(2);
+
+  // A url the browser cannot parse never reaches the network: it fails like the others.
+  const malformed = await page.evaluate(async () => {
+    const game = globalThis.__pictures;
+    if (game === undefined) return undefined;
+    const url = "http://host:99999/a.png";
+    const failure = (picture: Picture) =>
+      picture.ready.then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    try {
+      const first = game.ask(url);
+      const error = await failure(first);
+      if (!(error instanceof Error) || !("code" in error)) return "no GwenError";
+      const next = game.ask(url);
+      await failure(next);
+      return {
+        code: error.code,
+        namesUrl: error.message.includes(`"${url}"`),
+        browserCause: error.cause instanceof TypeError,
+        askedAgain: next !== first,
+      };
+    } catch (error) {
+      return `pictureOf threw: ${String(error)}`;
+    }
+  });
+  expect(malformed).toEqual({
+    code: "RENDERER:IMAGE_LOAD_FAILED",
+    namesUrl: true,
+    browserCause: true,
+    askedAgain: true,
+  });
 });
 
 test("unhandled failure names url", async ({ page }) => {
