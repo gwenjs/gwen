@@ -102,7 +102,9 @@ function gameEntries({ pluginsDir, plugins }: GameSources, root: string): string
     if (!src.startsWith(".") && !isAbsolute(src)) continue;
     // `/src/x.ts` is read from the root, as the entry reads it; else a path is the file itself.
     const file = [join(root, src), ...(isAbsolute(src) ? [src] : [])]
-      .flatMap((base) => ["", ".ts", ".tsx", ".js"].map((extension) => `${base}${extension}`))
+      .flatMap((base) =>
+        ["", ".ts", ".tsx", ".js", "/index.ts"].map((extension) => `${base}${extension}`),
+      )
       .find((path) => statSync(path, { throwIfNoEntry: false })?.isFile());
     if (file !== undefined) entries.push(pattern(file));
   }
