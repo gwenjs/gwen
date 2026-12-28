@@ -297,5 +297,16 @@ describe("a 3D hero on a lift that goes down", () => {
       const wanted = stood.rise - 2 * (speed / 60);
       expect(Math.abs(left.rise - wanted), `rise ${speed} m/s: ${left.rise}`).toBeLessThan(TOL);
     }
+
+    // A move up too slow to leave the reach in one frame: the snap does not pull it back.
+    const slow = await ride({ fps: 60 });
+    await slow.run(10, -1);
+    slow.drive.on = false;
+    const gaps: number[] = [];
+    for (let frame = 0; frame < 5; frame += 1) {
+      slow.hero.move({ x: 0, y: 1, z: 0 }, 1 / 60);
+      gaps.push(...(await slow.run(1, -1)).map((read) => read.gap));
+    }
+    expect(Math.max(...gaps), `a slow move up ${gaps.join(" ")}`).toBeGreaterThan(SKIN + 4 / 60);
   });
 });
