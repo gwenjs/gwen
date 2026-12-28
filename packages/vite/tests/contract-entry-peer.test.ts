@@ -135,7 +135,8 @@ describe("a kit with no core peer", () => {
     });
     await buildServer(root);
     const output = readFileSync(join(root, "dist", "main.js"), "utf8");
-    expect(output).not.toContain(KIT);
+    // The kit is no import any more. Its path stays in a comment of the bundler.
+    expect(output).not.toContain(`"${KIT}"`);
     expect(output).not.toContain("#gwen/visual");
     // The renderer names no linked entry: it stays external, and Node loads it.
     expect(output).toContain(`"${HTML}/visual"`);
