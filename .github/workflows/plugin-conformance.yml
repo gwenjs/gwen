@@ -92,17 +92,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.stack-token || github.token }}
         run: |
-          run_id="$(gh run list --repo gwenjs/gwen --workflow ci.yml --branch "$GWEN_REF" --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
-          if [ -z "$run_id" ]; then
-            echo "::error::no green push run of ci.yml on $GWEN_REF in gwenjs/gwen"
-            exit 1
-          fi
-          live="$(gh api "repos/gwenjs/gwen/actions/runs/$run_id/artifacts?name=stack-tarballs" --jq '[.artifacts[] | select(.name == "stack-tarballs" and .expired == false)] | length')"
-          if [ "$live" = "0" ]; then
-            echo "::error::run $run_id has no live stack-tarballs: it is kept 7 days, rerun ci.yml on $GWEN_REF"
-            exit 1
-          fi
-          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+          node .gwen-stack/scripts/stack/latest-run.mjs --branch "$GWEN_REF" >> "$GITHUB_OUTPUT"
       - name: Download stack-tarballs from the latest green run
         if: inputs.stack && !inputs.stack-from-current-run
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4

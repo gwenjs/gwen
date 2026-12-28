@@ -61,10 +61,8 @@ test("the stack run workflow starts on a pull request and on a push to v1-alpha,
 test("the stack run workflow reads the stack tarballs of the latest green push run of ci.yml", () => {
   const text = read(workflowFile);
   assert.match(text, /^permissions:\n {2}contents: read\n {2}actions: read$/m);
-  assert.equal(
-    text.includes("--workflow ci.yml --branch v1-alpha --event push --status success"),
-    true,
-  );
+  const call = 'node scripts/stack/latest-run.mjs --branch v1-alpha >> "$GITHUB_OUTPUT"';
+  assert.equal(text.split(call).length - 1, 2);
   assert.equal(text.includes("name: stack-tarballs"), true);
 });
 
