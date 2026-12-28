@@ -253,13 +253,21 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
       );
     },
     setGroup(entityId, id, collider, inWorld) {
-      // Before the test: a 33rd group of the world throws with no body in the world too.
-      const [membership, filter] = seam.layers.bitsOf(collider, st);
-      if (!inWorld) return;
-      callPhysicsExport(st, "physics_set_collider_groups", () =>
-        surface.exports.physics_set_collider_groups(entityIndex(entityId), id, membership, filter),
-      );
-      st.group(entityId, id, collider.group);
+      // One call: a `setGroup` that WASM refuses takes no bit of the world.
+      seam.layers.whole(() => {
+        // Before the test: a 33rd group of the world throws with no body in the world too.
+        const [membership, filter] = seam.layers.bitsOf(collider, st);
+        if (!inWorld) return;
+        callPhysicsExport(st, "physics_set_collider_groups", () =>
+          surface.exports.physics_set_collider_groups(
+            entityIndex(entityId),
+            id,
+            membership,
+            filter,
+          ),
+        );
+        st.group(entityId, id, collider.group);
+      });
     },
   });
   bodies.set(physics, use);

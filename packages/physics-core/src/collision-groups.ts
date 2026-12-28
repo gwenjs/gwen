@@ -14,6 +14,9 @@ export const masks: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsGroup");
 /** Dev only, on each group: its whole table, as text. */
 export const tableId: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsTable");
 
+/** Dev only, on each group: what a world knows it by, the same after a hot reload. */
+export const devKey: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsDevKey");
+
 /** A membership and a filter are 32 bits wide. */
 export const MAX_GROUPS = 32;
 
@@ -23,6 +26,7 @@ export interface PhysicsGroup {
   readonly [listed]: readonly PhysicsGroup[];
   readonly [masks]: readonly [membership: number, filter: number];
   readonly [tableId]?: string;
+  readonly [devKey]?: { readonly name: string };
 }
 
 function invalidGroups(what: string, hint: string | undefined): GwenError {
@@ -30,6 +34,36 @@ function invalidGroups(what: string, hint: string | undefined): GwenError {
     composable: "defineCollisions",
     hint,
   });
+}
+
+/** Dev only: the tables of each run of a file, and one object for each file, call and name. */
+const calls = /* @__PURE__ */ new Map<string, number>();
+const reloaded = /* @__PURE__ */ new Map<string, { readonly name: string }>();
+
+/** The url of a frame: `at f (url:1:2)` in V8, `f@url:1:2` in Firefox and Safari. */
+const FRAME = /(?:\(|@|at (?:async )?)((?:[a-z][a-z-]*:\/\/|\/|[A-Za-z]:\\).*?):\d+:\d+\)?$/;
+
+/**
+ * Dev only: the file that calls `defineCollisions` and the rank of the call in this run of it.
+ * A hot reload runs the file again under another query. `undefined` when the stack names no file.
+ */
+function callSite(stack = ""): string | undefined {
+  const url = stack
+    .split("\n")
+    .find((line) => /:\d+:\d+\)?$/.test(line))
+    ?.match(FRAME)?.[1];
+  if (url === undefined) return undefined;
+  const rank = calls.get(url) ?? 0;
+  calls.set(url, rank + 1);
+  return `${url.replace(/\?.*$/, "")}#${rank}`;
+}
+
+/** Dev only: the {@link devKey} of the group `name` of the call at `site`. */
+function reloadKey(site: string | undefined, name: string) {
+  if (site === undefined) return undefined;
+  const key = reloaded.get(`${site}:${name}`) ?? { name };
+  reloaded.set(`${site}:${name}`, key);
+  return { [devKey]: key };
 }
 
 /**
@@ -56,6 +90,10 @@ export function defineCollisions<
 export function defineCollisions(
   table: Readonly<Record<string, readonly (string | PhysicsGroup)[]>>,
 ): Readonly<Record<string, PhysicsGroup>> {
+  // The frames down to this function are left out: the first one is its caller.
+  const trace: { stack?: string } = {};
+  if (__GWEN_DEV__) Error.captureStackTrace?.(trace, defineCollisions);
+  const site = __GWEN_DEV__ ? callSite(trace.stack) : undefined;
   const groups = Object.entries(table).map(([name, links], index) => ({
     name,
     links,
@@ -100,6 +138,7 @@ export function defineCollisions(
         [listed]: linked,
         [masks]: [(1 << index) >>> 0, touched >>> 0],
         ...dev,
+        ...(__GWEN_DEV__ ? reloadKey(site, name) : undefined),
       };
       return [name, Object.freeze(group)];
     }),

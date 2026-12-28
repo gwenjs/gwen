@@ -1,7 +1,7 @@
 /** The bits of a 2D world. */
 
 import { GwenError } from "@gwenjs/schema";
-import { listed, MAX_GROUPS, type PhysicsGroup } from "./collision-groups.js";
+import { devKey, listed, MAX_GROUPS, type PhysicsGroup } from "./collision-groups.js";
 import { PhysicsErrorCodes } from "./errors.generated.js";
 import {
   EVERY_BIT,
@@ -14,11 +14,12 @@ import type { GroupSelector } from "./types.js";
 
 /**
  * Each group takes a bit at its first use in a 2D world, whatever its table. One per plugin, so one
- * per world. A call its groups refuse takes no bit.
+ * per world. A refused call takes no bit.
  */
 export class WorldGroups {
   declare private warned?: boolean;
-  private readonly bits = new Map<PhysicsGroup, number>();
+  /** By group, or in dev by what a hot reload keeps of it. */
+  private readonly bits = new Map<{ readonly name: string }, number>();
 
   /**
    * The membership and the filter of one collider: its `group` and those it lists, or every bit.
@@ -34,6 +35,11 @@ export class WorldGroups {
       for (const link of group[listed]) filter |= this.bitOf(link);
       return [membership, filter >>> 0];
     });
+  }
+
+  /** What {@link freeAfter} takes, read before a call that can be refused. */
+  get taken(): number {
+    return this.bits.size;
   }
 
   /** Runs one call of the game. If it throws, the bits it took are free again. */
@@ -63,7 +69,8 @@ export class WorldGroups {
 
   /** The bit of a group, the next free one at its first use. A query makes no function. */
   private readonly bitOf = (group: PhysicsGroup): number => {
-    let bit = this.bits.get(group);
+    const key = __GWEN_DEV__ ? (group[devKey] ?? group) : group;
+    let bit = this.bits.get(key);
     if (bit === undefined) {
       if (this.bits.size === MAX_GROUPS) {
         const names = [...this.bits.keys()].map(({ name }) => name);
@@ -74,12 +81,13 @@ export class WorldGroups {
         );
       }
       bit = (1 << this.bits.size) >>> 0;
-      this.bits.set(group, bit);
+      this.bits.set(key, bit);
     }
     return bit;
   };
 
-  private freeAfter(taken: number): void {
+  /** Frees the bits taken since `taken` was read: the call was refused. */
+  freeAfter(taken: number): void {
     for (const key of [...this.bits.keys()].slice(taken)) this.bits.delete(key);
   }
 }
