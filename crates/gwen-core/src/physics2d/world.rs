@@ -280,3 +280,6 @@ mod fixed_rotation_tests;
     reason = "diff hygiene rejects a new assert! line"
 )]
 mod ccd_tests;
+
+#[cfg(test)]
+mod mass_tests;
