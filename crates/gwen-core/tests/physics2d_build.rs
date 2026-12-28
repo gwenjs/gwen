@@ -661,8 +661,12 @@ fn an_add_record_acts_as_one_build() -> Outcome {
         let mut main = with(posed(body(slots[3]), 0.0, 0.0), 0, 0.5, 0.5, &[]);
         set(&mut main, BODY_VX, 0.5);
         let mut grouped = probe(slots[5], (-3.0, -1.5), (0.5, 3.0));
-        let membership = grouped.len() - COLLIDER_WORDS + COLLIDER_MEMBERSHIP;
-        grouped[membership] = 2;
+        let part = grouped.len() - COLLIDER_WORDS;
+        // One side of a pair is enough: this ball lists nothing, so the other side alone says.
+        (
+            grouped[part + COLLIDER_MEMBERSHIP],
+            grouped[part + COLLIDER_FILTER],
+        ) = (2, 0);
         let mut scene = vec![
             probe(slots[4], (-6.0, 1.5), (9.0, -3.0)),
             grouped,
@@ -1524,7 +1528,9 @@ fn point_collider_words() -> Outcome {
                 probe(low, (11.0, -1.5), (0.0, 3.0)),
             ];
             for ball in &mut records[1..] {
+                // One side of a pair is enough: the ball lists nothing, so the surface says.
                 ball[BODY_WORDS + COLLIDER_MEMBERSHIP] = 2;
+                ball[BODY_WORDS + COLLIDER_FILTER] = 0;
             }
             assert_eq!(shaped(&mut rig, &records, &[points]), Ok(()));
             rig.step(60)?;

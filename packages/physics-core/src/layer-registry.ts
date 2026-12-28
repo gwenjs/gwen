@@ -45,7 +45,7 @@ function isGroup(value: unknown): value is PhysicsGroup {
 }
 
 /** Dev only: warns of a `layer` or a `mask` left by plain JS. `true` when it did. */
-function warnRemovedOptions(options: ColliderBits, owner: ColliderOwner): boolean {
+export function warnRemovedOptions(options: ColliderBits, owner: ColliderOwner): boolean {
   if (
     !(
       ("layer" in options && options.layer !== undefined) ||
@@ -73,7 +73,7 @@ function queried(item: unknown, bitOf: (group: PhysicsGroup) => number): number 
  * The mask of one side of a query. Unset is every bit, an empty list is
  * `emptyList`. A group is its bit, and a list is OR-ed.
  */
-function queryMask(
+export function queryMask(
   sel: GroupSelector | undefined,
   emptyList: number,
   bitOf: (group: PhysicsGroup) => number,
@@ -88,7 +88,7 @@ function queryMask(
 }
 
 /**
- * Reads the bits of groups. One per plugin, so one per world.
+ * Reads the bits of groups of a 3D world, one per plugin. 3D only, #2047 deletes it.
  */
 export class CollisionBits {
   // Dev only, and `declare`: a production build has no such field.

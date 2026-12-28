@@ -1,24 +1,32 @@
 /**
- * Collision groups: one typed table that says which groups touch.
+ * Collision groups: typed tables that say which groups touch.
  */
 
 import { GwenError } from "@gwenjs/schema";
 import { PhysicsErrorCodes } from "./errors.generated.js";
 
-/** On each group: its membership and its filter inside its table. */
+/** On each group: the groups its list names. */
+export const listed: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsLinks");
+
+/** On each group: its membership and filter inside its table. 3D only, as `tableId`: #2047. */
 export const masks: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsGroup");
 
 /** Dev only, on each group: its whole table, as text. */
 export const tableId: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsTable");
 
+/** Dev only, on each group: what a world knows it by, the same after a hot reload. */
+export const devKey: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsDevKey");
+
 /** A membership and a filter are 32 bits wide. */
-const MAX_GROUPS = 32;
+export const MAX_GROUPS = 32;
 
 /** One group of a {@link defineCollisions} table. Only that function makes one. */
 export interface PhysicsGroup {
   readonly name: string;
+  readonly [listed]: readonly PhysicsGroup[];
   readonly [masks]: readonly [membership: number, filter: number];
   readonly [tableId]?: string;
+  readonly [devKey]?: { readonly name: string };
 }
 
 function invalidGroups(what: string, hint: string | undefined): GwenError {
@@ -28,30 +36,69 @@ function invalidGroups(what: string, hint: string | undefined): GwenError {
   });
 }
 
+/** Dev only: the tables of each run of a file, and one object for each file, call and name. */
+const calls = /* @__PURE__ */ new Map<string, number>();
+const reloaded = /* @__PURE__ */ new Map<string, { readonly name: string }>();
+
+/** The url of a frame: `at f (url:1:2)` in V8, `f@url:1:2` in Firefox and Safari. */
+const FRAME = /(?:\(|@|at (?:async )?)((?:[a-z][a-z-]*:\/\/|\/|[A-Za-z]:\\).*?):\d+:\d+\)?$/;
+
 /**
- * Builds the masks of a table of groups. Each key is a group, its list names the groups it touches.
- * One side of a link is enough. A group touches itself only when it lists itself.
+ * Dev only: the file that calls `defineCollisions` and the rank of the call in this run of it.
+ * A hot reload runs the file again under another query. `undefined` when the stack names no file.
+ */
+function callSite(stack = ""): string | undefined {
+  // The first frame is `defineCollisions`, the second one its caller.
+  const url = stack
+    .split("\n")
+    .filter((line) => /:\d+:\d+\)?$/.test(line))[1]
+    ?.match(FRAME)?.[1];
+  if (url === undefined) return undefined;
+  const rank = calls.get(url) ?? 0;
+  calls.set(url, rank + 1);
+  return `${url.replace(/\?.*$/, "")}#${rank}`;
+}
+
+/** Dev only: the {@link devKey} of the group `name` of the call at `site`. */
+function reloadKey(site: string | undefined, name: string) {
+  if (site === undefined) return undefined;
+  const key = reloaded.get(`${site}:${name}`) ?? { name };
+  reloaded.set(`${site}:${name}`, key);
+  return { [devKey]: key };
+}
+
+/**
+ * Makes a table of groups. Each key is a group, its list names the groups it touches: keys of the
+ * table, or groups of another one. One side of a link is enough. A group touches itself only when
+ * it lists itself. A link is not membership. A collider with no group meets every group.
+ * A 2D world holds 32 groups. In 3D a link to another table has no effect.
  *
  * @throws {GwenError} `PHYSICS:INVALID_COLLISION_GROUPS` for more than 32 groups, or for a listed
- * name that is not a key of the table.
+ * value that is neither a key of the table nor a group.
  *
  * @example
  * ```ts
- * export const Groups = defineCollisions({ player: ["ground"], ground: [] });
+ * const Kit = defineCollisions({ ground: [] });
+ * export const Groups = defineCollisions({ crate: [Kit.ground, "crate"] });
  * ```
  */
-export function defineCollisions<const T extends Readonly<Record<string, readonly string[]>>>(
-  table: T & { readonly [K in keyof T]: readonly (keyof T & string)[] },
+export function defineCollisions<
+  const T extends Readonly<Record<string, readonly (string | PhysicsGroup)[]>>,
+>(
+  table: T & { readonly [K in keyof T]: readonly ((keyof T & string) | PhysicsGroup)[] },
 ): { readonly [K in keyof T]: PhysicsGroup };
 /* @__NO_SIDE_EFFECTS__ */
 export function defineCollisions(
-  table: Readonly<Record<string, readonly string[]>>,
+  table: Readonly<Record<string, readonly (string | PhysicsGroup)[]>>,
 ): Readonly<Record<string, PhysicsGroup>> {
+  // Read here: the second frame of this stack is the caller.
+  const site = __GWEN_DEV__ ? callSite(new Error().stack) : undefined;
   const groups = Object.entries(table).map(([name, links], index) => ({
     name,
     links,
     index,
     filter: 0,
+    linked: new Array<PhysicsGroup>(),
   }));
   if (groups.length > MAX_GROUPS) {
     throw invalidGroups(
@@ -62,6 +109,8 @@ export function defineCollisions(
   const byName = new Map(groups.map((group) => [group.name, group]));
   for (const group of groups) {
     for (const link of group.links) {
+      // A group of another table counts in 2D only.
+      if (typeof link === "object" && link !== null && masks in link) continue;
       const other = byName.get(link);
       if (other === undefined) {
         const known = groups.map(({ name }) => `"${name}"`).join(", ");
@@ -78,17 +127,24 @@ export function defineCollisions(
   const dev = __GWEN_DEV__
     ? { [tableId]: JSON.stringify(groups.map(({ name, filter }) => [name, filter])) }
     : undefined;
-  return Object.fromEntries(
-    groups.map(({ name, index, filter }) => {
-      // The solver tests both sides with AND. A group with no link takes the bit after its own,
+  const made = new Map(
+    groups.map(({ name, index, filter, linked }): [string, PhysicsGroup] => {
+      // The 3D solver tests both sides with AND. A group with no link takes the bit after its own,
       // modulo 32: two groups stay apart, and a collider with no group still matches both.
       const touched = filter || 1 << ((index + 1) % MAX_GROUPS);
       const group: PhysicsGroup = {
         name,
+        [listed]: linked,
         [masks]: [(1 << index) >>> 0, touched >>> 0],
         ...dev,
+        ...(__GWEN_DEV__ ? reloadKey(site, name) : undefined),
       };
       return [name, Object.freeze(group)];
     }),
   );
+  // Filled once every group is made: a list can name a later key.
+  for (const { links, linked } of groups) {
+    linked.push(...links.flatMap((to) => (typeof to === "string" ? (made.get(to) ?? []) : to)));
+  }
+  return Object.fromEntries(made);
 }

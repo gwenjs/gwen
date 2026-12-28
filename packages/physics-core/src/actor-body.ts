@@ -21,8 +21,8 @@ export interface BodyCollider {
   enabled: boolean;
   setMaterial(material: ColliderMaterial): void;
   /**
-   * Replaces the group of the collider. In dev, a group of a
-   * second table throws `PHYSICS:SECOND_COLLISION_TABLE` and the collider keeps the old one.
+   * Replaces the group of the collider. A refused group throws, the old one stays: in 2D the 33rd
+   * of the world, in 3D, in dev, one of a second table.
    */
   setGroup(group: PhysicsGroup): void;
   remove(): void;
@@ -53,7 +53,7 @@ export interface ActorBodyEncoder<B, C> {
   remove(entityId: EntityId, id: number): void;
   setEnabled(entityId: EntityId, id: number, enabled: boolean): void;
   setMaterial(entityId: EntityId, id: number, collider: C): void;
-  /** Dev: throws for a group of a second table. Writes the group only when `inWorld`. */
+  /** Throws for a group the world refuses. Writes the group only when `inWorld`. */
   setGroup(entityId: EntityId, id: number, collider: C, inWorld: boolean): void;
   /** Removes the body and its colliders. An entity with no body is left as it is. */
   removeBody(entityId: EntityId): void;

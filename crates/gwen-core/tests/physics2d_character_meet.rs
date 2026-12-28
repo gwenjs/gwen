@@ -644,7 +644,8 @@ fn not_listed() -> Fallible {
         let kind = scene.engine.register_component(&[0]);
         let kind = kind.map_err(Physics2DError::Core)?;
         let control = scene.block((-0.3, 0.3), (1.51, 1.7))?;
-        scene.block_of(0, (-0.6, -0.31), (0.5, 0.9), (0, (2, EVERY)))?;
+        // One side of a pair is enough, so neither side lists the other.
+        scene.block_of(0, (-0.6, -0.31), (0.5, 0.9), (0, (2, 2)))?;
         scene.block_of(0, (0.31, 0.6), (0.5, 0.9), (1, mine))?;
         let off = scene.block((0.31, 0.6), (1.0, 1.4))?;
         let asleep = scene.block((-0.6, -0.31), (1.0, 1.4))?;

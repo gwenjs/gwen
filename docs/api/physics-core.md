@@ -19,6 +19,8 @@ const Groups = defineCollisions({
   ground: [],
 })
 const name: string = Groups.player.name
+// A table of your game links to a group of another table, given as a value.
+const Game = defineCollisions({ crate: [Groups.ground, 'crate'] })
 
 const pose: KinematicBodyOptions<'2d'> = {
   initialPosition: { x: 0, y: 2 },
@@ -30,12 +32,22 @@ const pose: KinematicBodyOptions<'2d'> = {
 
 ## Collision groups
 
-`defineCollisions` takes a table: each key is a group, its list names the groups it touches. The example at the top of the page builds one.
+`defineCollisions` takes a table: each key is a group, its list names the groups it touches. The example at the top of the page builds two.
 
 - `Groups.player` is a frozen `PhysicsGroup`, a value you pass to a collider or a query. It shows `name` only.
-- One side of a link is enough. A group touches itself only when it lists itself.
-- A group with no link touches no group of the table, and still meets a collider with no group.
-- A name that is not a key is a type error. It throws `PHYSICS:INVALID_COLLISION_GROUPS` at run time, as more than 32 groups do.
+- A list holds keys of its own table, and groups of other tables, given as values. A name of another table given as text is a type error.
+- One side of a link is enough, and it changes nothing in the other table. A group touches itself only when it lists itself.
+- A link is not membership. A `crate` that lists `Kit.ground` rests on that ground, but the hero of the kit passes through the crate, and a query on `Kit.ground` does not see it.
+- A collider with no group meets every group, one with an empty list included.
+- A name that is not a key is a type error. It throws `PHYSICS:INVALID_COLLISION_GROUPS` at run time, as more than 32 groups in one table do.
+
+In 2D, a world holds 32 groups, of any tables:
+
+- A group takes its place at its first use in the world, by a collider or a query. A collider also gives one to the groups its group lists.
+- The 33rd group throws `PHYSICS:INVALID_COLLISION_GROUPS`, which names the 32 others. The refused call takes no place. Each world counts apart.
+- In a dev build, a module run again by a hot reload keeps the places of its groups: a group is known by its file, the rank of the call in the file and its name. A production build knows the object.
+
+In 3D, a world holds one table: a group of another table throws `PHYSICS:SECOND_COLLISION_TABLE` in a dev build, and a link to another table has no effect.
 
 `getColliderGroup(engine, entityId, colliderId)` returns the group that collider of `entityId` has now in `engine`, or `undefined` with none. A dimension that makes a contact of its own reads `otherGroup` with it: `onMeet` of the 2D and 3D characters does. `createMeets(ownership, size, contactOf)` is for a dimension too: it keeps who a character was told it met, and calls its callbacks. A game calls `onMeet`.
 

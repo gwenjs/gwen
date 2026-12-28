@@ -15,7 +15,7 @@ pub(super) fn active_collision_types(is_sensor: bool) -> ActiveCollisionTypes {
 
 impl PhysicsWorld {
     /// Sets the groups the first collider `collider_id` of `slot` is in (`membership`) and the
-    /// groups it collides with (`filter`). Nothing else of the collider changes.
+    /// groups it lists (`filter`), one side of a pair is enough. Nothing else of the collider changes.
     pub fn set_collider_groups(
         &mut self,
         slot: u32,
@@ -27,7 +27,7 @@ impl PhysicsWorld {
         collider.set_collision_groups(InteractionGroups::new(
             Group::from_bits_truncate(membership),
             Group::from_bits_truncate(filter),
-            InteractionTestMode::And,
+            InteractionTestMode::Or,
         ));
         Ok(())
     }

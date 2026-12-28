@@ -11,6 +11,7 @@
       "QUALITY_PRESET_CODE",
       "SENSOR_ID_FOOT",
       "SHARED_MATERIAL_PRESETS",
+      "WorldGroups",
       "createActorBodies",
       "createMeets",
       "createPhysicsPlugin",

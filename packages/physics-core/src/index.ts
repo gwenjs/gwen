@@ -27,6 +27,7 @@ export type {
 export { BODY_KIND_CODE, QUALITY_PRESET_CODE } from "./types.js";
 
 export { CollisionBits, EVERY_BIT } from "./layer-registry.js";
+export { WorldGroups } from "./world-groups.js";
 
 export { defineCollisions } from "./collision-groups.js";
 export type { PhysicsGroup } from "./collision-groups.js";

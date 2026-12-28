@@ -652,7 +652,7 @@ export function launch(entityId: EntityId): void {
 
 `queryRadius`, `queryRect` et `pointQuery` renvoient toutes les entités qui chevauchent la forme donnée. Les trois acceptent un `QueryFilter` optionnel pour restreindre par groupe de collision.
 
-`queryRadius`, `queryRect` et `pointQuery` prennent `groups` : un `PhysicsGroup` de `defineCollisions` ou une liste de ces groupes. `[]` ne voit rien. Un collider sans `group` est dans tous les groupes : une requête qui nomme un groupe le voit. Aucune requête ne prend `layer` ni `mask` : chacun est une erreur de type. En dev, un groupe d'une seconde table lève `PHYSICS:SECOND_COLLISION_TABLE`.
+`queryRadius`, `queryRect` et `pointQuery` prennent `groups` : un `PhysicsGroup` de `defineCollisions` ou une liste de ces groupes. `[]` ne voit rien. Un collider sans `group` est dans tous les groupes : une requête qui nomme un groupe le voit. Aucune requête ne prend `layer` ni `mask` : chacun est une erreur de type. Une requête prend les groupes de n'importe quelle table.
 
 ```ts check
 import { defineCollisions, usePhysics2D } from "@gwenjs/physics2d";

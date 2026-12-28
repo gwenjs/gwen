@@ -148,7 +148,7 @@ impl Engine {
     }
 
     /// Set the collision groups of the first collider `collider_id` of the body of `slot`: the
-    /// groups it is in (`membership`) and the groups it collides with (`filter`).
+    /// groups it is in (`membership`) and the groups it lists (`filter`).
     ///
     /// `WorldNotInitialized`, `BodyNotFound`, or `ColliderNotFound` (always for `u32::MAX`).
     pub fn physics_set_collider_groups(

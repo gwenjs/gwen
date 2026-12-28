@@ -41,7 +41,7 @@ impl PhysicsWorld {
             .collision_groups(rapier2d::geometry::InteractionGroups::new(
                 groups,
                 filter,
-                InteractionTestMode::And,
+                InteractionTestMode::Or,
             ))
             .user_data(user_data)
             .active_events(ActiveEvents::COLLISION_EVENTS)
@@ -176,7 +176,7 @@ impl PhysicsWorld {
             .collision_groups(rapier2d::geometry::InteractionGroups::new(
                 groups,
                 filter,
-                InteractionTestMode::And,
+                InteractionTestMode::Or,
             ))
             .user_data(user_data)
             .active_events(ActiveEvents::COLLISION_EVENTS)

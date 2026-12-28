@@ -417,8 +417,9 @@ fn solid_only() -> Fallible {
         ("sensor", pass((0, 1, all), all, keep)?),
         ("disabled", pass(solid, all, disabled)?),
         ("removed", pass(solid, all, removed)?),
-        ("filtered", pass((0, 0, (2, EVERY)), (1, 1), keep)?),
-        ("filtering", pass((0, 0, (1, 2)), (1, 1), keep)?),
+        // One side of a pair is enough, so neither side lists the other.
+        ("filtered", pass((0, 0, (2, 2)), (1, 1), keep)?),
+        ("filtering", pass((0, 0, (4, EVERY & !1)), (1, 1), keep)?),
     ];
     for (name, end) in through {
         assert_eq!(close(&end, &[2.0, 1.0, 0.0]), true, "{name}: {end:?}");

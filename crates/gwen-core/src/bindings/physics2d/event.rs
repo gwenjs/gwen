@@ -97,7 +97,7 @@ impl Engine {
     }
 
     /// Entities whose collider touches the circle at `(x, y)` of `radius`, kept by the
-    /// `membership` and `filter` groups.
+    /// `filter` groups. A query is in no group: `membership` is not read.
     ///
     /// `WorldNotInitialized` when `physics_init` has not run.
     /// `InvalidQuery` when `x`, `y` or `radius` is not finite, is past the world extent, or
@@ -118,7 +118,7 @@ impl Engine {
     }
 
     /// Entities whose collider touches the box at `(x, y)` of half extents `hw`, `hh`, kept by
-    /// the `membership` and `filter` groups.
+    /// the `filter` groups. A query is in no group: `membership` is not read.
     ///
     /// `WorldNotInitialized` when `physics_init` has not run.
     /// `InvalidQuery` when `x`, `y`, `hw` or `hh` is not finite, is past the world extent, or a
@@ -139,8 +139,8 @@ impl Engine {
         Ok(world.query_rect(x, y, hw, hh, membership, filter))
     }
 
-    /// Entities whose collider holds the point `(x, y)`, kept by the `membership` and `filter`
-    /// groups.
+    /// Entities whose collider holds the point `(x, y)`, kept by the `filter`
+    /// groups. A query is in no group: `membership` is not read.
     ///
     /// `WorldNotInitialized` when `physics_init` has not run.
     /// `InvalidQuery` when `x` or `y` is not finite or is past the world extent.
