@@ -242,7 +242,10 @@ export interface CharacterControllerOpts {
  * `groundNormal` to implement jump, landing, and slope responses.
  */
 export interface CharacterControllerHandle {
-  /** `true` when the controller was grounded during the last `move()` call. */
+  /**
+   * `true` when the controller was grounded during the last `move()` call. A `dt` of 0 does not
+   * count.
+   */
   readonly isGrounded: boolean;
   /**
    * Surface normal of the ground contact in world space, or `null` when the
@@ -259,7 +262,7 @@ export interface CharacterControllerHandle {
   readonly groundEntity: EntityId | null;
   /**
    * The move asked by the last `move()` call (metres): `desiredVelocity × dt`, not the move made.
-   * A wall, a step or a slope can make the body go less far.
+   * A wall, a step or a slope can make the body go less far. A `dt` of 0 does not count.
    */
   readonly lastTranslation: Vec3;
   /**
@@ -268,6 +271,7 @@ export interface CharacterControllerHandle {
    * In WASM mode delegates to Rapier's character controller which handles
    * step-up, slope sliding, and skin-width depenetration.
    * In local mode approximates movement via direct position integration.
+   * A `dt` of 0 does not count: nothing moves, and the handle keeps what it said.
    *
    * @param desiredVelocity - Desired velocity in m/s.
    * @param dt - Frame delta time in seconds.

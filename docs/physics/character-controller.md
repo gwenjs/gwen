@@ -48,7 +48,7 @@ These are the 3D options. All are optional. Lengths are in metres.
 - `stepHeight` (0.35): the highest step it climbs. `0` climbs none.
 - `slopeLimit` (45): the steepest ground it walks on, in degrees.
 - `skinWidth` (0.02): the gap it keeps with what it touches.
-- `snapToGround` (0.2): how far down it sticks to the ground, so that it does not leave a slope going down. `0` turns it off.
+- `snapToGround` (0.2): how far down it sticks to the ground, so that it does not leave a slope going down. `0` turns it off. With `snapToGround: 0`, a hero on a 3D lift that goes down is still grounded and carried, and keeps the gap of the first frame.
 - `slideOnSteepSlopes` (true): slide along a steep slope, not stop on it.
 - `applyImpulsesToDynamic` (true): push the dynamic bodies it walks into.
 

@@ -76,6 +76,23 @@ fn ground_under(
     ground
 }
 
+/// In m/s and rad/s. Under this, a kinematic body stands still: one that is set to the same place
+/// at each step reads a rounding.
+const STILL: f32 = 1.0e-3;
+
+/// Says whether `area` holds kinematic bodies and none of them moves.
+fn only_still_kinematic(queries: &QueryPipeline, area: Aabb) -> bool {
+    let mut near = queries
+        .intersect_aabb_conservative(area)
+        .filter_map(|(_, collider)| queries.bodies.get(collider.parent()?))
+        .filter(|body| body.is_kinematic());
+    let mut found = false;
+    near.all(|body| {
+        found = true;
+        body.linvel().length() <= STILL && body.angvel().length() <= STILL
+    }) && found
+}
+
 /// Seconds for which the fall stays dropped after a climb rose.
 const CLIMB_GRACE: f32 = 0.1;
 
@@ -267,7 +284,8 @@ impl PhysicsWorld3D {
     ///
     /// The shape and the collision groups are those of the first collider of the body that is not a
     /// sensor. Sensors never stop the character. A character on a kinematic body also moves by the
-    /// motion that body had at the last step.
+    /// motion that body had at the last step. A kinematic body that stands still stops it as a
+    /// static one does, unless another one moves near it.
     ///
     /// # Arguments
     /// * `entity_index` — ECS entity slot index.
@@ -361,12 +379,23 @@ impl PhysicsWorld3D {
         };
         let mut queries = all;
         let mut from = position;
-        if carrier.is_some() {
-            // On a kinematic ground, Rapier would strip the skin nudge and add a part of that
-            // motion. Its queries see no body then; the whole motion is added after the own move.
+        // What is near enough for this move: Rapier looks `reach` around the character, which
+        // goes as far as the move and climbs a step.
+        let step = cc.autostep.map_or(0.0, |a| length(a.max_height));
+        // `max` drops a NaN move: parry panics on a NaN margin.
+        let margin = reach + step + desired.length().max(0.0);
+        let around = || hull.compute_aabb(&position).loosened(margin);
+        // Rapier's queries see no body on a kinematic ground, where it would strip the skin nudge
+        // and add a part of that motion, nor by a still kinematic body, where it would drop the
+        // part of the move along the normal and leave the character stuck.
+        let hidden = carrier.is_some() || only_still_kinematic(&all, around());
+        if hidden {
             queries.bodies = &self.no_bodies;
-            // A platform that sped up ends the step inside the character: Rapier pushes a move of
-            // zero out, so that one goes first.
+        }
+        if carrier.is_some() {
+            // The whole motion of the ground is added after the own move. A platform that sped up
+            // ends the step inside the character: Rapier pushes a move of zero out, so that one
+            // goes first.
             from.translation += bare
                 .move_shape(dt, &queries, hull, &position, Vector::ZERO, |_| {})
                 .translation;
@@ -393,7 +422,7 @@ impl PhysicsWorld3D {
                         .and_then(|h| self.rigid_body_set.get(h))
                         .is_some_and(RigidBody::is_dynamic)
                 };
-                if carrier.is_none() || cc.autostep.is_none() || !collisions.iter().any(dynamic) {
+                if !hidden || cc.autostep.is_none() || !collisions.iter().any(dynamic) {
                     return (moved, collisions);
                 }
                 cc.autostep = None;
