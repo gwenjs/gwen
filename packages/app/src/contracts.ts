@@ -30,7 +30,8 @@ interface Provider {
 function providersOf(modules: readonly AnyGwenModule[], issues: GwenConfigIssue[]) {
   const providers = new Map<string, Provider[]>();
   for (const mod of modules) {
-    const declared: unknown = "implements" in mod ? mod.implements : undefined;
+    // Typed, and still checked: a module of plain JavaScript gives any value.
+    const declared: unknown = mod.implements;
     if (declared === undefined) continue;
     const module = mod.meta.name;
     const refuse = (path: string, expected: string, value: unknown): void => {

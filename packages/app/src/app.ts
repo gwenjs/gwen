@@ -46,7 +46,6 @@ import type { LoadedModule } from "./module-prepare";
 import { prepareModules } from "./module-prepare";
 import { freezeResolved } from "./config-freeze";
 import { linkContracts } from "./contracts";
-import { recordOf } from "./merge";
 import { loadModule } from "./module-import";
 import { loadConfigEntries } from "./module-entry-value";
 import { generateGwenTsConfig } from "./gwen-dir";
@@ -263,7 +262,7 @@ export class GwenApp {
     const prepared = prepareModules(config, defaults, loaded, this.features, sources);
     const picked = resolveCoreBuild(loaded, readExplicitVariant(config));
     const running = [...prepared.builtIn, ...prepared.users].map((run) => run.mod);
-    const linked = linkContracts(running, recordOf(config)["contracts"]);
+    const linked = linkContracts(running, config.contracts);
     const issues = [...prepared.issues, ...picked.issues, ...linked.issues];
     if (issues.length > 0) {
       throw new GwenAppConfigError(readConfigFile(config), issues);
