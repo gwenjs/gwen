@@ -2,6 +2,7 @@
  * A sensor with no `density` weighs nothing beside a shape that weighs (#1991). Real WASM, real
  * `defineActor` and the collider composables, at 50 px/m. Each body is read against a twin.
  */
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { defineActor, definePrefab, useActor } from "#gwen/actor";
@@ -48,11 +49,11 @@ const body = (mass: number, shapes: () => void) => () => {
 
 const speeds = (...values: number[]) => values.map((value) => expect.closeTo(value, 2));
 
-async function openWorld(gravityY = 0) {
+async function openWorld(gravityY = 0, ppm = PPM) {
   const { handle, wasm } = await openEngine(64);
   const { engine } = handle;
   const gravity = { x: 0, y: gravityY };
-  await engine.use(Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: PPM, gravity }));
+  await engine.use(Physics2DPlugin({ maxEntities: 64, pixelsPerMeter: ppm, gravity }));
   const physics = engine.inject("physics2d");
   const advance = (frames: number) => handle.advance(frames, 1 / 60);
   let placed = 0;
@@ -384,5 +385,23 @@ describe("2D sensor weight", () => {
       }),
     );
     expect(world.speed(good)).toBeCloseTo(CRATE, 2);
+  });
+
+  it("service density adds to the mass", async () => {
+    const world = await openWorld(0, 1);
+    const ids = [0, 1, 3].map((density) => {
+      const id = world.engine.createEntity();
+      world.physics.addRigidBody(id, "dynamic", 10 * density, 0, { mass: 10 });
+      world.physics.addBoxCollider(id, 1, 1, { density });
+      return id;
+    });
+    // The mass of a service body counts from its first step.
+    await world.advance(1);
+    expect(ids.map((id) => 100 / world.speed(id))).toEqual(speeds(10, 14, 22));
+    // The JSDoc of the service option says the same.
+    const source = readFileSync(new URL("../../src/types/bodies.ts", import.meta.url), "utf8");
+    expect(source.replaceAll(/\s*\n\s*\*\s*/g, " ")).toContain(
+      "adds `density` times its area to the `mass` of the body: 0 adds no weight.",
+    );
   });
 });
