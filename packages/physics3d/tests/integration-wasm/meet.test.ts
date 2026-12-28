@@ -217,10 +217,16 @@ describe("hero.onMeet 3D", () => {
     expect(told, "in the pause").toEqual([[], []]);
     release();
     await world.advance(1);
-    expect(told, "after it").toEqual([
+    const own = [
       [floor, mine],
       [floor, theirs],
-    ]);
+    ];
+    expect(told, "after it").toEqual(own);
+    // The list written last is the one of the second hero: the first one must not read it.
+    const again = world.engine.time.holdSimulation("pause");
+    await world.advance(3);
+    again();
+    expect(told, "in a second pause").toEqual(own);
   });
 
   it("lands", async () => {
