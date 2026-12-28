@@ -6,7 +6,7 @@
  */
 
 import type { GwenBuildHooks, GwenModuleBare, GwenModuleCall } from "@gwenjs/kit/module";
-import type { GwenEngineConfig, GwenFeaturesConfig } from "@gwenjs/schema";
+import type { GwenContractEntries, GwenEngineConfig, GwenFeaturesConfig } from "@gwenjs/schema";
 import type {
   GwenSceneName,
   GwenLogLevel,
@@ -123,6 +123,17 @@ export interface GwenUserConfig {
    * ```
    */
   features?: GwenFeaturesConfig;
+
+  /**
+   * The module behind a contract entry `#gwen/<entry>`, by its `meta.name`. Needed when two modules
+   * implement one entry. Read by the build only: the browser does not get it.
+   *
+   * @example
+   * ```ts
+   * contracts: { visual: "@gwenjs/renderer-three" }
+   * ```
+   */
+  contracts?: { readonly [Entry in keyof GwenContractEntries]?: string };
 
   /**
    * Global CSS files to inject into every page.

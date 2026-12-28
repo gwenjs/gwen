@@ -12,6 +12,7 @@
  */
 
 import type { DeepPartial } from "./config.js";
+import type { GwenImplements } from "./contract-entries.js";
 import type { GwenConfigIssue } from "./engine-config.js";
 import type { GwenPluginRequires, GwenServiceKey } from "./plugin.js";
 import type { GwenFeatureName, GwenModuleFeature } from "./features.js";
@@ -356,6 +357,13 @@ export interface GwenModuleDefinition<Options extends object = Record<string, ne
      */
     coreBuild?: { id: string };
   };
+
+  /**
+   * The contract entries the module implements, `#gwen/<entry>`: entry name to the file that
+   * exports it, a package specifier or a path from the project root. Data, read without running
+   * `setup`. Two modules for one entry need a choice in `contracts` of `gwen.config.ts`.
+   */
+  implements?: GwenImplements;
 
   /**
    * Default option values.
