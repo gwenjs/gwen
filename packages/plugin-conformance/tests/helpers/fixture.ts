@@ -19,6 +19,7 @@ export interface FixtureManifest {
   version?: string;
   license?: string;
   type?: string;
+  sideEffects?: unknown;
   gwen?: { type: string; extends?: string[] };
   repository?: string;
   exports?: Record<string, string | ExportCondition>;
