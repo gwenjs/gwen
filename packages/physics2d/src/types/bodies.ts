@@ -19,8 +19,8 @@ export interface ColliderOptions {
    */
   isSensor?: boolean;
   /**
-   * Collider density in kg/m². A body with a `mass` of its own keeps that total: the value then
-   * changes no weight. @default 1.0
+   * Collider density in kg/m², 0 or more. A collider of the service adds `density` times its area
+   * to the `mass` of the body: 0 adds no weight. @default 1.0
    */
   density?: number;
   /** The group of the collider, from `defineCollisions`. */
