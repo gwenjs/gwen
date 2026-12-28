@@ -28,7 +28,7 @@ hud.useHudText("score", "top-left").set("12");
 - `useBox` et `useImage` s'appellent dans la factory d'un acteur.
 - Un look suit la pose dessinée de l'acteur (place, rotation, échelle). Aucun appel par image.
 - Un acteur sans transform 2D est dessiné en (0, 0) du monde, rotation 0, échelle 1.
-- `anchor` va de 0 à 1. Le défaut est le centre.
+- `anchor` accepte tout nombre fini. Le défaut est le centre. De 0 à 1, c'est un point du look ; au-delà, le look est à côté de l'acteur : `anchor: [0.5, 2]` sur une barre de vie la place au-dessus. Aucun renderer ne le ramène entre 0 et 1.
 - Sans caméra, (0, 0) est le centre de l'écran au zoom 1, et une unité vaut un pixel CSS.
 - Rien n'est dessiné tant que l'acteur dort ou attend dans un pool.
 - Un acteur rendu à son pool pendant qu'une scène modale couvre sa propre scène n'est pas dessiné.
@@ -47,8 +47,19 @@ hud.useHudText("score", "top-left").set("12");
 - `flipX` et `flipY` ne déplacent pas la boîte. `tint` multiplie.
 - `pixelated` est fixé pour la vie du look.
 - Un renderer ne sait rien de l'animation.
+- Un renderer peut utiliser [`@gwenjs/renderer-core`](/fr/api/renderer-core) : `checkHexColor` lève `RENDERER:COLOR_INVALID` sur une mauvaise couleur en développement, et `pictureOf` charge chaque fichier image une fois par moteur, ou rejette avec `RENDERER:IMAGE_LOAD_FAILED`.
 
 Un paquet qu'un jeu installe doit réexporter ces types : avec pnpm strict, un jeu ne peut pas importer `@gwenjs/schema`.
+
+## Texte à l'écran
+
+- `name` nomme le texte, ce n'est pas une clé unique : deux appelants qui demandent "score" ont chacun leur texte.
+- Plusieurs textes dans un même coin s'empilent, le premier créé en haut ; un texte caché ne prend pas de place.
+- `useHudText` s'appelle dans un acteur, un système ou une scène.
+- Le texte part avec son propriétaire, est caché tant que son propriétaire dort ou attend dans un pool, et reste à l'écran sous une scène modale.
+- Le texte s'affiche tel qu'il est écrit : les espaces sont gardés, `\n` fait une ligne, sans retour à la ligne automatique.
+- Un texte vide, ou jamais donné, ne prend pas de place dans la pile, comme un texte caché.
+- L'apparence du texte (police, couleur, prise CSS) appartient à chaque renderer.
 
 ## Couleurs
 

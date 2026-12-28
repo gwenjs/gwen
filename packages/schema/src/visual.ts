@@ -47,7 +47,11 @@ export interface VisualStyle {
   /** Size in world units: at camera zoom 1, one unit is one CSS pixel. */
   readonly w?: number;
   readonly h?: number;
-  /** The point of the look put on the actor. `anchor` goes from 0 to 1. The default is the centre. */
+  /**
+   * The point of the look put on the actor. `anchor` takes any finite number. The default is the
+   * centre. From 0 to 1 it is a point of the look; outside, the look is beside the actor:
+   * `anchor: [0.5, 2]` on a life bar puts it above. No renderer clamps it.
+   */
   readonly anchor?: readonly [x: number, y: number];
   /**
    * `order` is any finite number: 0.5 goes between 0 and 1. The default `order` is 0. A higher
@@ -130,7 +134,19 @@ export interface VisualEntry {
   readonly preloadImage: (image: AssetRef<"image">) => Promise<void>;
 }
 
-/** What `#gwen/hud` exports: a text fixed on the screen. */
+/**
+ * What `#gwen/hud` exports: a text fixed on the screen.
+ *
+ * - `name` names the text, it is not a unique key: two callers that ask for "score" have one text
+ *   each.
+ * - Several texts in one corner are stacked, the first created on top; a hidden text takes no
+ *   place.
+ * - `useHudText` is called in an actor, a system or a scene. The text leaves with its owner, is
+ *   hidden while its owner sleeps or waits in a pool, and stays on the screen under a modal scene.
+ * - The text shows as written: spaces are kept, `\n` makes a line, there is no automatic wrap.
+ * - An empty text, or one that was never set, takes no place in the stack, like a hidden one.
+ * - The look of the text (font, colour, CSS hook) belongs to each renderer.
+ */
 export interface HudEntry {
   readonly useHudText: (
     name: string,

@@ -123,6 +123,30 @@
       }
     },
     {
+      "name": "IMAGE_LOAD_FAILED",
+      "kind": "error",
+      "en": {
+        "cause": "`pictureOf` could not load a picture: a wrong url, a file that is not a picture, or a server of another origin that does not allow the game.",
+        "fix": "Check the url of the message. A server of another origin must send `Access-Control-Allow-Origin`."
+      },
+      "fr": {
+        "cause": "`pictureOf` n'a pas pu charger une image : une mauvaise url, un fichier qui n'est pas une image, ou un serveur d'une autre origine qui n'autorise pas le jeu.",
+        "fix": "Vérifiez l'url du message. Un serveur d'une autre origine doit envoyer `Access-Control-Allow-Origin`."
+      }
+    },
+    {
+      "name": "COLOR_INVALID",
+      "kind": "error",
+      "en": {
+        "cause": "`checkHexColor` was given a text that is not a hex colour. Thrown in development only.",
+        "fix": "Write `#rgb` or `#rrggbb`."
+      },
+      "fr": {
+        "cause": "`checkHexColor` a reçu un texte qui n'est pas une couleur hexadécimale. Levé en développement seulement.",
+        "fix": "Écrivez `#rgb` ou `#rrggbb`."
+      }
+    },
+    {
       "name": "SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE",
       "kind": "error",
       "const": "ScreenErrorCodes",
