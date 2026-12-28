@@ -111,9 +111,10 @@ impl Engine {
     /// A successful call returns only `0` or `1`. Each slot is 48 bytes. Bit 0
     /// means the slot has a live node. Bit 2 is set for a node created, re-parented,
     /// or marked since the previous commit, and that mark clears once the slot is
-    /// stored. A slot with no node is 48 zero bytes. A deleted wasm entity keeps
-    /// its record and the next commit leaves that slot zero. The 2D history buffers
-    /// are not touched. `update_transforms` does not commit this history.
+    /// stored. A slot with no node is 48 zero bytes. `delete_entity` removes the
+    /// node and zeroes the slot in both buffers at once, and a commit leaves it zero.
+    /// The 2D history buffers are not touched. `update_transforms` does not commit
+    /// this history.
     ///
     /// # Errors
     ///

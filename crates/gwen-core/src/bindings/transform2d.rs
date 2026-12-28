@@ -155,6 +155,8 @@ impl Engine {
     /// Propagate dirty transforms from roots to leaves. Call once per frame before rendering.
     ///
     /// After this call, `get_entity_world_x/y/rotation` return up-to-date world values.
+    /// It writes the world pose of each new node into the history buffers that exist,
+    /// teleport bit set.
     /// Cannot fail: update walks a cloned id list with HashMap gets; the hierarchy walk is a loop.
     #[wasm_bindgen]
     pub fn update_transforms(&mut self) {
