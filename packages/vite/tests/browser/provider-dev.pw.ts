@@ -42,9 +42,25 @@ const dependency = (name: string): Record<string, string> => ({
   [`node_modules/${name}/index.js`]: "export const value = 1;\n",
 });
 
-/** A dependency a scene imports, as the sharer package does, and a file no entry imports. */
+/**
+ * The dependencies the sharer package imports: one a scene imports too, one a plugin a local module
+ * declares by path. And a file no entry imports.
+ */
 const SHARED_FILES = {
   ...dependency("fixture-provider-dev-lib"),
+  ...dependency("fixture-provider-dev-lib-declared"),
+  "src/modules/score.ts": [
+    'import { defineGwenModule } from "@gwenjs/kit/module";',
+    "export default defineGwenModule({",
+    '  meta: { name: "score" },',
+    '  setup: (_options, kit) => kit.addPlugin({ src: "/src/own/score.ts", export: "ScorePlugin" }),',
+    "});",
+  ].join("\n"),
+  "src/own/score.ts": [
+    'import { definePlugin } from "@gwenjs/kit/plugin";',
+    'import "fixture-provider-dev-lib-declared";',
+    'export const ScorePlugin = definePlugin(() => ({ name: "score", setup() {} }));',
+  ].join("\n"),
   "src/scenes/shared.ts": [
     'import { defineScene } from "@gwenjs/core/scene";',
     'import { value } from "fixture-provider-dev-lib";',
@@ -187,6 +203,7 @@ test("a cold start with installed packages loads once, with no error", async ({ 
     .soft(fixtureIds(root))
     .toEqual([
       "fixture-provider-dev-lib",
+      "fixture-provider-dev-lib-declared",
       "fixture-provider-dev-sharer",
       "fixture-provider-dev-state",
       "fixture-provider-dev-writer",
