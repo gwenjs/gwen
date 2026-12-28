@@ -14,6 +14,7 @@ const ALLOW: Readonly<Record<string, string>> = {
   buildTilemapPhysicsChunks: "helper function, not a composable",
   castRay: "tree-shaken query that takes the physics service first, not a composable",
   castShape: "tree-shaken query that takes the physics service first, not a composable",
+  linkGroups: "links two groups; it does not touch an engine",
   patchTilemapPhysicsChunk: "helper function, not a composable",
 };
 

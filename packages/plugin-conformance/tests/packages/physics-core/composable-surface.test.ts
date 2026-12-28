@@ -6,6 +6,7 @@ import { runComposableSurfaceSuite } from "@gwenjs/plugin-conformance";
 import * as api from "@gwenjs/physics-core";
 
 const ALLOW: Readonly<Record<string, string>> = {
+  linkGroups: "links two groups; it does not touch an engine",
   decodeDisabledBodyReason: "pure decoder; it takes a code and does not touch an engine",
   emitDisabledBodies: "engine is an argument; the emit prefix is not a composable prefix",
   dedupeContactsByPair: "pure list filter; it takes a contact array and does not touch an engine",
