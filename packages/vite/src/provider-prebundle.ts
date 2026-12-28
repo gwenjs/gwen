@@ -4,11 +4,13 @@
  * The entry resolves a framework provider from `@gwenjs/app`, so the page gets its own files, while
  * a pre-bundled plugin package holds a second copy: two module states per engine. A provider is
  * therefore pre-bundled through `@gwenjs/app`. A linked package a module declares is served from
- * its own files, so the optimizer keeps it as an import of each chunk that uses it.
+ * its own files, so the optimizer keeps it as an import of each chunk that uses it. An installed
+ * one is pre-bundled in the first run of the optimizer.
  */
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import type { GwenApp } from "@gwenjs/app/resolve";
+import type { Plugin } from "vite";
 import { optimizerExternals } from "./plugins/engine-entry.js";
 
 type DeclaredApp = Pick<
@@ -55,18 +57,62 @@ export function providerIncludes(app: DeclaredApp | undefined, root: string): st
     .map((src) => `@gwenjs/app > ${src}`);
 }
 
+/** The declared packages that are no framework provider and resolve from `root`, by their folder. */
+function modulePackages(app: DeclaredApp, root: string) {
+  const installed: string[] = [];
+  const linked: string[] = [];
+  const providers = app.frameworkProviderSources;
+  for (const src of declaredPackages(app)) {
+    const dir = providers.has(src) ? undefined : packageDir(src, root);
+    if (dir !== undefined) (dir.split(sep).includes("node_modules") ? installed : linked).push(src);
+  }
+  return { installed, linked };
+}
+
 /**
  * The imports the optimizer keeps: the engine entries, and each linked package a module declares.
- * An installed one stays out of the list: Vite already pre-bundles one copy of it. A linked one is
- * not pre-bundled, so it still hot swaps.
+ * A linked one is not pre-bundled, so it still hot swaps.
  */
 export function prebundleExternals(app: DeclaredApp | undefined, root: string): string[] {
   const entries = optimizerExternals(app?.contractLinks);
-  if (app === undefined) return entries;
-  const providers = app.frameworkProviderSources;
-  const linked = declaredPackages(app).filter((src) => {
-    const dir = providers.has(src) ? undefined : packageDir(src, root);
-    return dir !== undefined && !dir.split(sep).includes("node_modules");
-  });
-  return [...entries, ...linked];
+  return app === undefined ? entries : [...entries, ...modulePackages(app, root).linked];
+}
+
+/**
+ * What the `optimizeDeps` lists of `gwen()` cannot hold. Each installed declared package is named
+ * before the first run of the optimizer: one found later starts a second run, and the entry then
+ * fails to import a provider of the first run. A declared package a chunk imports is resolved from
+ * the project root: the chunk sits in the cache folder, which can be outside the project.
+ */
+export function prebundlePlugin(app: () => DeclaredApp | undefined): Plugin {
+  let root = "";
+  let cache = "";
+  return {
+    name: "gwen:prebundle",
+    enforce: "pre",
+    config: {
+      // After the other plugins: their `optimizeDeps.exclude` is then in the config.
+      order: "post",
+      handler(config) {
+        const declared = app();
+        if (declared === undefined) return;
+        const excluded = config.optimizeDeps?.exclude ?? [];
+        const { installed } = modulePackages(declared, config.root ?? process.cwd());
+        const include = installed.filter(
+          (src) => !excluded.some((name) => src === name || src.startsWith(`${name}/`)),
+        );
+        return { optimizeDeps: { include } };
+      },
+    },
+    configResolved(config) {
+      root = config.root;
+      cache = `${config.cacheDir}/`;
+    },
+    resolveId(id, importer) {
+      const declared = app();
+      if (declared === undefined || importer?.startsWith(cache) !== true) return null;
+      if (!declaredPackages(declared).includes(id)) return null;
+      return this.resolve(id, join(root, "package.json"), { skipSelf: true });
+    },
+  };
 }
