@@ -71,9 +71,10 @@ function missing(rules: readonly Rule[]): string[] {
   );
 }
 
-/** The points of `pictureOf`, on its page and in its doc comment. */
+/** The points of `pictureOf`, all on its page; those of its contract in its doc comment too. */
 const PICTURE_POINTS = [
   {
+    comment: true,
     en: "While the file loads, `source` is undefined and `ready` is pending.",
     fr: "Tant que le fichier charge, `source` est indéfini et `ready` est en attente.",
   },
@@ -82,22 +83,30 @@ const PICTURE_POINTS = [
     fr: "C'est le même objet pour tous, rempli sur place : un renderer lit `source` quand il dessine et ne dessine rien avant. Il n'y a pas d'image d'attente.",
   },
   {
+    comment: true,
     en: "Two looks, or ten actors, with one url get the same object, so one load.",
     fr: "Deux looks, ou dix acteurs, avec une même url reçoivent le même objet, donc un seul chargement.",
   },
   {
+    comment: true,
     en: "The url is the file: another `key` changes nothing, and each engine has its own pictures.",
     fr: "L'url désigne le fichier : une autre `key` ne change rien, et chaque moteur a ses propres images.",
   },
   {
-    en: "A url already known comes first, then `assets.has(ref)`, then a load. When `assets` is still loading the file, the loader loads it too: `AssetsService` has no way to wait for it.",
-    fr: "Une url déjà connue passe d'abord, puis `assets.has(ref)`, puis un chargement. Quand `assets` charge encore le fichier, le chargeur le charge aussi : `AssetsService` ne permet pas de l'attendre.",
+    en: "A url already asked comes first, then a load.",
+    fr: "Une url déjà demandée passe d'abord, puis un chargement.",
   },
   {
+    en: "`pictureOf` never reads the `assets` service: a picture that `@gwenjs/assets` already loaded is loaded again by the loader (the cache of the browser may answer).",
+    fr: "`pictureOf` ne lit jamais le service `assets` : une image que `@gwenjs/assets` a déjà chargée est chargée de nouveau par le chargeur (le cache du navigateur peut répondre).",
+  },
+  {
+    comment: true,
     en: "A picture that cannot be loaded rejects `ready` with `RENDERER:IMAGE_LOAD_FAILED`: the url is in the message and the browser error is its `cause`.",
     fr: "Une image qui ne peut pas être chargée rejette `ready` avec `RENDERER:IMAGE_LOAD_FAILED` : l'url est dans le message et l'erreur du navigateur est sa `cause`.",
   },
   {
+    comment: true,
     en: "The engine forgets the url: the next `pictureOf` is a new object and a new request. The old object stays failed. The loader never tries again alone.",
     fr: "Le moteur oublie l'url : le `pictureOf` suivant est un nouvel objet et une nouvelle requête. L'ancien objet reste en échec. Le chargeur ne réessaie jamais seul.",
   },
@@ -110,18 +119,20 @@ const PICTURE_POINTS = [
     fr: "Le chargeur tient le moteur faiblement et n'ouvre rien d'autre : il n'y a rien à appeler à la fin du moteur. Un chargement qui finit après le moteur ne lève rien.",
   },
   {
-    en: "It never closes an `ImageBitmap` of `assets`: it is not its own. The GPU textures belong to each renderer.",
-    fr: "Il ne ferme jamais un `ImageBitmap` d'`assets` : ce n'est pas le sien. Les textures GPU appartiennent à chaque renderer.",
+    en: "The GPU textures belong to each renderer.",
+    fr: "Les textures GPU appartiennent à chaque renderer.",
   },
   {
-    en: "A picture of the official `assets` package is an `ImageBitmap`, with its alpha already multiplied. What the loader makes itself is always an `HTMLImageElement`, not multiplied. `pictureOf` changes nothing: a WebGL renderer tests `source instanceof ImageBitmap`.",
-    fr: "Une image du paquet officiel `assets` est un `ImageBitmap`, avec son alpha déjà multiplié. Ce que le chargeur fabrique lui-même est toujours un `HTMLImageElement`, non multiplié. `pictureOf` ne change rien : un renderer WebGL teste `source instanceof ImageBitmap`.",
+    en: "`source` is always an `HTMLImageElement`, its alpha is not multiplied.",
+    fr: "`source` est toujours un `HTMLImageElement`, son alpha n'est pas multiplié.",
   },
   {
+    comment: true,
     en: 'A url of another origin is loaded with `crossOrigin = "anonymous"`, else a canvas and WebGL refuse its pixels later. A url of the same origin gets no attribute, so a CSS picture of the same file can use the same cache.',
     fr: 'Une url d\'une autre origine est chargée avec `crossOrigin = "anonymous"`, sinon un canvas et WebGL refuseraient ensuite ses pixels. Une url de la même origine ne reçoit aucun attribut : une image CSS du même fichier peut utiliser le même cache.',
   },
   {
+    comment: true,
     en: "The server of the other origin must send `Access-Control-Allow-Origin`, with `*` or the origin of the game. Without it: `RENDERER:IMAGE_LOAD_FAILED`.",
     fr: "Le serveur de l'autre origine doit envoyer `Access-Control-Allow-Origin`, avec `*` ou l'origine du jeu. Sans lui : `RENDERER:IMAGE_LOAD_FAILED`.",
   },
@@ -130,14 +141,17 @@ const PICTURE_POINTS = [
 /** The points of `checkHexColor`, on its page and in its doc comment. */
 const COLOUR_POINTS = [
   {
+    comment: true,
     en: "In development, a text that is not `#rgb` or `#rrggbb` throws `RENDERER:COLOR_INVALID`, with the colour received and the two forms.",
     fr: "En développement, un texte qui n'est ni `#rgb` ni `#rrggbb` lève `RENDERER:COLOR_INVALID`, avec la couleur reçue et les deux formes.",
   },
   {
+    comment: true,
     en: "It is for every renderer: a value typed `BoxLook` or `HexColor` first is checked for its `#` only by the types.",
     fr: "Elle sert à tous les renderers : sur une valeur d'abord typée `BoxLook` ou `HexColor`, les types ne vérifient que le `#`.",
   },
   {
+    comment: true,
     en: "In production it does nothing and adds no byte to a game.",
     fr: "En production, elle ne fait rien et n'ajoute aucun octet au jeu.",
   },
@@ -344,13 +358,13 @@ describe("docs #gwen/visual rules", () => {
     const frCore = flat(read("docs/fr/api/renderer-core.md"));
     const written = (
       source: string,
-      rules: readonly { readonly en: string; readonly fr: string }[],
+      rules: readonly { readonly en: string; readonly fr: string; readonly comment?: true }[],
     ) => {
       const inCode = docComments(readSource(source));
       return rules.flatMap((rule) => [
         { place: "EN page", text: enCore, words: rule.en },
         { place: "FR page", text: frCore, words: rule.fr },
-        { place: source, text: inCode, words: rule.en },
+        ...(rule.comment ? [{ place: source, text: inCode, words: rule.en }] : []),
       ]);
     };
     const onVisual = [
