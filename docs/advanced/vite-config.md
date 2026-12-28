@@ -22,6 +22,40 @@ export default defineConfig({
 
 These files are injected as static `import` statements in the virtual entry module, so Vite processes them through its normal CSS pipeline (including PostCSS, CSS Modules, etc.).
 
+## Vite plugins
+
+Put a Vite plugin in `vite.plugins`. It runs in `gwen build` and in `gwen dev`, as if written after `gwen()` in a `vite.config.ts`. A change of `gwen.config.ts` restarts the dev server with the new plugins.
+
+```ts check
+// gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+
+export default defineConfig({
+  vite: {
+    plugins: [
+      {
+        name: 'game-title',
+        transformIndexHtml: (html: string) => html.replace('%TITLE%', 'My game'),
+      },
+    ],
+  },
+})
+```
+
+The list takes what Vite takes: a plugin, `false`, a nested list and a promise.
+
+### Order
+
+1. The plugins of GWEN.
+2. The plugins of the modules: those of `addVitePlugin()`, then those of `extendViteConfig()`.
+3. The plugins of the game, in `vite.plugins`.
+
+Vite then sorts the whole list by `enforce`: `'pre'`, then no value, then `'post'`. So a game plugin with `enforce: 'pre'` runs before a module plugin without `enforce`. `apply: 'serve'` and `apply: 'build'` keep a plugin to one command.
+
+A module `setup` can run several times in one command, and each run makes new plugins. Only the plugins of the last run are used. Make no side effect in `setup`: put it in a hook of the plugin.
+
+Vite reads its plugin list before it gives its `root`. GWEN reads that list from the current folder. With a `vite.config.ts` run from another folder, name the game folder: `gwen({ root })` (see [`@gwenjs/vite`](/api/vite#gwen-options)).
+
 ## From a Module
 
 If you're authoring a [GWEN module](/kit/custom-module), use `gwen.extendViteConfig()` and `gwen.addVitePlugin()`:
@@ -43,4 +77,4 @@ export default defineGwenModule({
 })
 ```
 
-Plugins added via `gwen.addVitePlugin()` are inserted **before** the user's `vite.plugins` array.
+Plugins added via `gwen.addVitePlugin()` are inserted **before** the user's `vite.plugins` array (see [Order](#order)).

@@ -11,6 +11,20 @@ Intégration Vite pour GWEN. Fournit le plugin composite principal et des plugin
 
 ---
 
+## `gwen(options?)` {#gwen-options}
+
+Le plugin d'un jeu : il lit `gwen.config.ts`. `gwen build` et `gwen dev` l'ajoutent.
+
+| Option | Type | Défaut | Description |
+|---|---|---|---|
+| `root` | `string` | `process.cwd()` | Dossier du `gwen.config.ts` dont les [plugins Vite](/fr/advanced/vite-config#plugins-vite) s'exécutent. Donnez-lui la `root` de Vite quand le dossier courant est un autre. |
+
+Avec un jeu dans `./game` et un `vite.config.ts` au-dessus, écrivez `root: './game'` dans la config et `gwen({ root: './game' })` dans ses plugins.
+
+Un dossier sans `gwen.config.ts` n'ajoute aucun plugin et ne lève aucune erreur. Quand ce dossier n'est pas la racine de Vite et qu'un plugin est en jeu, le logger de Vite avertit une fois, avec la ligne à écrire.
+
+---
+
 ## `gwenVitePlugin(options?)`
 
 Le point d'entrée principal. Un plugin Vite composite qui configure les mises à jour sur place des acteurs et des scènes, les auto-imports, les déclarations TypeScript, le support des layouts et les helpers tween — le tout en une seule registration.
