@@ -9,6 +9,8 @@ import { defineActor, definePrefab, useActor } from "#gwen/actor";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import {
+  castRay,
+  castShape,
   defineCollisions,
   useBoxCollider,
   useCharacterController,
@@ -230,7 +232,8 @@ describe("groups of several tables in one world", () => {
     await world.advance(1);
 
     // One bit left. A refused call keeps none: an actor whose second collider is one group too
-    // many, an actor whose record WASM refuses, and the queries WASM refuses.
+    // many, an actor whose record WASM refuses, the queries and casts WASM refuses, and a
+    // `setGroup` of a body the service removed.
     const torn = (group: PhysicsGroup, w: number) =>
       world
         .spawn(() => {
@@ -241,12 +244,32 @@ describe("groups of several tables in one world", () => {
         .catch((error: unknown) => error);
     expect(await torn(single("b"), 1)).toHaveProperty("code", "PHYSICS:INVALID_COLLISION_GROUPS");
     expect(await torn(first, Number.NaN)).toHaveProperty("code", "PHYSICS2D:INVALID_BODY_RECORD");
+    const ray = { origin: { x: Number.NaN, y: 0 }, direction: { x: 1, y: 0 } };
+    const square = { type: "box", w: 1, h: 1 } as const;
     const nan = [
       () => world.physics.queryRadius(Number.NaN, 0, 1, { groups: single("c") }),
       () => world.physics.queryRect(Number.NaN, 0, 1, 1, { groups: single("d") }),
       () => world.physics.pointQuery(Number.NaN, 0, { groups: single("e") }),
+      () => castRay(world.physics, { ...ray, groups: single("h") }),
+      () => castShape(world.physics, { ...ray, shape: square, groups: single("i") }),
     ];
-    expect(nan.map(refusal)).toEqual(Array(3).fill({ code: "PHYSICS2D:INVALID_QUERY" }));
+    expect(nan.map(refusal)).toEqual(Array(5).fill({ code: "PHYSICS2D:INVALID_QUERY" }));
+    const thin = { ...ray, origin: { x: 0, y: 0 }, shape: { ...square, w: -1 } };
+    expect(refusal(() => castShape(world.physics, { ...thin, groups: single("j") }))).toEqual({
+      code: "PHYSICS2D:INVALID_COLLIDER",
+    });
+    const gone = await world.spawn(
+      () => {
+        useStaticBody();
+        made.push(useBoxCollider({ w: 1, h: 1 }));
+      },
+      0,
+      300,
+    );
+    world.physics.removeBody(gone);
+    expect(refusal(() => made[1]?.setGroup(single("k")))).toEqual({
+      code: "PHYSICS2D:BODY_NOT_FOUND",
+    });
 
     // One bit still: a group and its link do not fit, nor do two groups of a query, and a query
     // that holds something else gives no bit to its group.
