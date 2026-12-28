@@ -1,7 +1,4 @@
-/**
- * A temporary game for the provider tests: fixture packages installed or linked in its
- * `node_modules`, a real dev server or a real build, and what the page requests.
- */
+/** A temporary game of fixture packages, a real dev server or build, and what the page does. */
 import {
   cpSync,
   mkdirSync,

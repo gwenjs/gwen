@@ -1,7 +1,4 @@
-/**
- * Stands for a camera package: it writes a camera at x = 100 through `@gwenjs/camera-core`, then
- * draws an actor of the world origin from the camera the camera system gives.
- */
+/** A camera package: writes a camera at x = 100, draws an origin actor from the camera system. */
 import { definePlugin } from "@gwenjs/kit/plugin";
 import { Camera, setCameraViewport } from "@gwenjs/camera-core";
 

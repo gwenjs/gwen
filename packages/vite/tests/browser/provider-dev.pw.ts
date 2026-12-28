@@ -1,7 +1,4 @@
-/**
- * One copy of each package the build brought into the game, in the dev server (#2036). The fixture
- * packages stand for the real camera and renderer packages, which live in other repositories.
- */
+/** One copy of each package the build brought into the game, in the dev server (#2036). */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -170,17 +167,23 @@ test("a package a module declares is one copy, installed and linked", async ({ p
 });
 
 test("a linked package is one copy with a cache outside the game", async ({ page }) => {
-  const { root } = game({
-    packages: [{ fixture: "state", linked: true }, { fixture: "writer" }],
-    links: ["renderer-core"],
-  });
-  const cache = createCache();
-  games.push(cache);
-  const served = await serveDev(root, cache.root);
-  servers.push(served);
-  await page.goto(served.url);
+  // The linked package is declared by its own module, then by a row of the config.
+  const row =
+    'import { defineConfig } from "@gwenjs/app";\nimport writer from "fixture-provider-dev-writer/module";\nexport default defineConfig({ mainScene: "main", modules: [writer], plugins: [{ src: "fixture-provider-dev-state", export: "StatePlugin" }] });\n';
+  for (const files of [{}, { "gwen.config.ts": row }]) {
+    const { root } = game({
+      packages: [{ fixture: "state", linked: true }, { fixture: "writer" }],
+      links: ["renderer-core"],
+      files,
+    });
+    const cache = createCache();
+    games.push(cache);
+    const served = await serveDev(root, cache.root);
+    servers.push(served);
+    await page.goto(served.url);
 
-  await expect.poll(() => page.evaluate(() => globalThis.__providerDevState)).toBe("writer");
+    await expect.poll(() => page.evaluate(() => globalThis.__providerDevState)).toBe("writer");
+  }
 });
 
 test("a cold start with installed packages loads once, with no error", async ({ page }) => {
