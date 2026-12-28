@@ -553,10 +553,10 @@ export const GameScene = defineScene('game', () => {
 
 | Scope | Behaviour |
 |---|---|
-| `useActorPool(definition)` in a scene, no `scope` | The scene owns the pool. `destroyAll()` when an owner goes and no owner in play is left |
+| `useActorPool(definition)` in a scene, no `scope` | The scene owns the pool. `destroyAll()` when an owner goes and no owner is left to keep it |
 | `scope: 'global'` | Survives scene changes. `destroyAll()` on `engine:stop` |
 | `scope: CustomScope` | `onMount` on install, `onUnmount` on engine stop. Survives scene changes |
-| None (default), asked in a system, an actor or a plugin setup | The asking scope owns the pool. `destroyAll()` when an owner is disposed and no owner in play is left |
+| None (default), asked in a system, an actor or a plugin setup | The asking scope owns the pool. `destroyAll()` when an owner is disposed and no owner is left to keep it |
 | None (default), asked with no scope | Manual `destroyAll()` management. Never refused |
 
 ### Owners and `acquire()` after the scope ended
@@ -564,6 +564,8 @@ export const GameScene = defineScene('game', () => {
 A pool with no `scope` is owned by every scope that asked for it with `useActorPool()`: a scene, a zone, a system or an actor. A kept scene and a pushed scene that share a pool both own it, so the pushed scene leaving does not destroy the actors of the kept one. An actor of the pool is never an owner of it.
 
 An owner keeps the pool alive only while its scene is in play. A scene that is built and not entered yet, or that ends, keeps nothing alive, and neither does what it owns: its systems, zones and actors. A plugin, a kept scene asleep and an actor created after an `await` have no ending scene: they keep the pool alive. So the actors of a level end when you leave it, also when the next level asks for the same pool.
+
+An actor can outlive its level, for example from a `scope: 'global'` pool. It still owns the pools it asked for. When another owner of this kind ends, the pool is left alone. When you leave a level that asked for the pool, its actors end all the same.
 
 You choose with `scope`:
 

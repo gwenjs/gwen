@@ -1,8 +1,9 @@
 /**
  * @file The scopes that own the pool of one engine: every scope that asked for an unscoped pool
  * through `useActorPool`, but the actors of that pool. The pool is destroyed when an owner goes and
- * none in play is left, and refuses `acquire()` only while no owner is live. Out of play: a scene not
- * entered yet or ending, and what it owns.
+ * no owner is left to keep it, and refuses `acquire()` only while no owner is live. A scene not
+ * entered yet or ending keeps nothing, nor does what it owns. What outlived its scene keeps the pool,
+ * except when a level leaves.
  */
 
 import type { GwenScope } from "../../../context/scope.js";
@@ -13,7 +14,7 @@ import { GwenSpawnAfterScopeEndError, scopeName } from "../handle-scope";
 export interface PoolOwners {
   /** Add `scope`. `false` when it already owns the pool. */
   add(scope: GwenScope): boolean;
-  /** Remove `scope`. `true` when it was an owner and none in play is left: destroy the pool. */
+  /** Remove `scope`. `true` when it was an owner and none left keeps the pool: destroy it. */
   remove(scope: GwenScope): boolean;
   /** `true` while no owner is in play. */
   idle(): boolean;
@@ -32,9 +33,20 @@ const ownersByHandle = new WeakMap<object, PoolOwners>();
 /** By pool handle, the self release of its installation: it tells the actors of the pool. @internal */
 export const selfReleases = new WeakMap<object, SelfRelease>();
 
-/** A scope with no scene is in play: a plugin, or an actor born after an `await`. */
+/** The play state of the scene of `owner`. Unset with no scene: a plugin, an actor born after an `await`. */
+function playOf(owner: GwenScope): GwenScope["_play"] {
+  return (owner.meta.type === "scene" ? owner : owner.owner)?._play;
+}
+
+/** An owner of a level in play, or of no level. */
 function inPlay(owner: GwenScope): boolean {
-  return (owner.meta.type === "scene" ? owner : owner.owner)?._outOfPlay !== true;
+  return playOf(owner) === undefined;
+}
+
+/** An owner in play, or one that outlived its scene. */
+function outlives(owner: GwenScope): boolean {
+  const play = playOf(owner);
+  return play === undefined || play === "gone";
 }
 
 /** The owners of a pool handle. `null` for a handle this module did not register. @internal */
@@ -58,7 +70,9 @@ export function bindOwners(composable: string): PoolOwners {
       if (at === -1) return false;
       owners.splice(at, 1);
       lastLeft = scope;
-      return this.idle();
+      // A level that leaves ends its actors, whatever outlived an earlier one. Any other owner
+      // that goes leaves the pool to the ones still there.
+      return !owners.some(playOf(scope) === "leaving" ? inPlay : outlives);
     },
     idle() {
       return !owners.some(inPlay);

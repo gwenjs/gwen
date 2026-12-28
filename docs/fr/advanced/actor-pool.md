@@ -559,10 +559,10 @@ export const GameScene = defineScene('game', () => {
 
 | Scope | Comportement |
 |---|---|
-| `useActorPool(definition)` dans une scène, sans `scope` | La scène possède le pool. `destroyAll()` quand un propriétaire part et qu'il n'en reste aucun en jeu |
+| `useActorPool(definition)` dans une scène, sans `scope` | La scène possède le pool. `destroyAll()` quand un propriétaire part et qu'aucun autre ne le garde |
 | `scope: 'global'` | Survit aux changements de scène. `destroyAll()` à `engine:stop` |
 | `scope: CustomScope` | `onMount` à l'installation, `onUnmount` à l'arrêt. Survit aux changements de scène |
-| Aucun (défaut), demandé dans un système, un acteur ou le setup d'un plugin | Le scope demandeur possède le pool. `destroyAll()` quand un propriétaire est détruit et qu'il n'en reste aucun en jeu |
+| Aucun (défaut), demandé dans un système, un acteur ou le setup d'un plugin | Le scope demandeur possède le pool. `destroyAll()` quand un propriétaire est détruit et qu'aucun autre ne le garde |
 | Aucun (défaut), demandé sans scope | Gestion manuelle de `destroyAll()`. Jamais refusé |
 
 ### Propriétaires et `acquire()` après la fin du scope
@@ -570,6 +570,8 @@ export const GameScene = defineScene('game', () => {
 Un pool sans `scope` appartient à chaque scope qui l'a demandé avec `useActorPool()` : une scène, une zone, un système ou un acteur. Une scène conservée et une scène empilée qui partagent un pool le possèdent toutes deux : la sortie de la scène empilée ne détruit pas les acteurs de la scène conservée. Un acteur du pool n'en est jamais propriétaire.
 
 Un propriétaire ne garde le pool en vie que tant que sa scène est en jeu. Une scène construite et pas encore entrée, ou qui se termine, ne garde rien en vie, pas plus que ce qu'elle possède : ses systèmes, ses zones et ses acteurs. Un plugin, une scène conservée endormie et un acteur créé après un `await` n'ont pas de scène qui se termine : ils gardent le pool en vie. Les acteurs d'un niveau finissent donc quand vous le quittez, même si le niveau suivant demande le même pool.
+
+Un acteur peut survivre à son niveau, par exemple s'il vient d'un pool `scope: 'global'`. Il reste propriétaire des pools qu'il a demandés. Quand un autre propriétaire de ce genre se termine, le pool n'est pas touché. Quand vous quittez un niveau qui a demandé le pool, ses acteurs finissent quand même.
 
 Vous choisissez avec `scope` :
 
