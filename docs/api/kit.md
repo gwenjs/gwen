@@ -252,6 +252,7 @@ interface GwenModuleDefinition<Options extends object = Record<string, never>> {
     coreBuild?: { id: string }
   }
   defaults?: DeepPartial<Options>
+  implements?: import('@gwenjs/schema').GwenImplements
   features?: readonly GwenModuleFeature[] | ((options: Options) => readonly GwenModuleFeature[])
   setup(options: Options, gwen: GwenKit): void | Promise<void>
   validate?(options: Options): readonly GwenConfigIssue[]
