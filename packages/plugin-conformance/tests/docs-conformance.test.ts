@@ -395,4 +395,31 @@ describe("plugin conformance docs", () => {
       for (const id of skipped) expect(runs ?? "", `${rel} runs ${id}`).not.toContain(`\`${id}\``);
     }
   });
+
+  it("both pages document the entries", () => {
+    const pages = [
+      {
+        page: EN,
+        words: ["asks no package for them", "still need the `@gwenjs/core` peer", "throws"],
+        link: "(/kit/custom-module#contract-entries)",
+      },
+      {
+        page: FR,
+        words: [
+          "ne demande aucun paquet",
+          "ont toujours besoin du peer `@gwenjs/core`",
+          "lance une erreur",
+        ],
+        link: "(/fr/kit/custom-module#contract-entries)",
+      },
+    ];
+    for (const { page, words, link } of pages) {
+      const body = section(page, "imports").join("\n");
+      const needles = ["`#gwen/visual`", "`#gwen/hud`", "Vitest", link, ...words];
+      expect(
+        needles.filter((needle) => !body.includes(needle)),
+        page,
+      ).toEqual([]);
+    }
+  });
 });

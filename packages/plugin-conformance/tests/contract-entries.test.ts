@@ -59,14 +59,6 @@ function diagnosticsOf(text: string): string[] {
     .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
 }
 
-/** The `## Imports` section of a docs page. */
-async function importsSection(page: string): Promise<string> {
-  const text = await readFile(path.resolve(packageRoot, "../..", page), "utf8");
-  const start = text.indexOf("\n## Imports {#imports}");
-  const end = text.indexOf("\n## ", start + 1);
-  return start === -1 ? "" : text.slice(start, end === -1 ? undefined : end);
-}
-
 describe("contract entries", { timeout: SLOW_TEST_MS }, () => {
   it("accepts contract entry names with no peer", async () => {
     const findings = await check({
@@ -127,29 +119,6 @@ describe("contract entries", { timeout: SLOW_TEST_MS }, () => {
     for (const [change, text] of Object.entries(changes)) {
       expect(text, change).not.toBe(source);
       expect(diagnosticsOf(text), change).not.toEqual([]);
-    }
-  });
-
-  it("both pages document the entries", async () => {
-    const pages = [
-      {
-        page: "docs/kit/plugin-conformance.md",
-        words: ["asks no package for them", "throws"],
-        link: "(/kit/custom-module#contract-entries)",
-      },
-      {
-        page: "docs/fr/kit/plugin-conformance.md",
-        words: ["ne demande aucun paquet", "lance une erreur"],
-        link: "(/fr/kit/custom-module#contract-entries)",
-      },
-    ];
-    for (const { page, words, link } of pages) {
-      const section = await importsSection(page);
-      const needles = ["`#gwen/visual`", "`#gwen/hud`", "`@gwenjs/core`", "Vitest", link, ...words];
-      expect(
-        needles.filter((needle) => !section.includes(needle)),
-        page,
-      ).toEqual([]);
     }
   });
 
