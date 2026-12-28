@@ -278,7 +278,7 @@ export const Magnet = defineActor(definePrefab([]), () => {
 - Avec une `mass` sur le corps, le poids reste cette `mass`. Une `density` au-dessus de 0 dit seulement que la zone compte, pour le centre et la rotation : chaque forme compte pareil par unité de surface. Une zone à 0 ne change rien.
 - Quand rien d'autre ne pèse dans le corps (seulement des capteurs, ou une polyligne à côté), les capteurs sans `density` comptent avec une densité de 1.
 - Sans `mass`, `density: 0` est une densité donnée : elle ne pèse rien, même seule, et une impulsion ne déplace alors pas ce corps.
-- Les capteurs du service `usePhysics2D()` et des prefabs comptent toujours dans la masse.
+- Un capteur du service ou d'un prefab sans `density` ne pèse rien à côté d'une forme qui pèse.
 
 ## Événements
 

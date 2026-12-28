@@ -229,7 +229,7 @@ describe("2D sensor weight of the service and the prefabs", () => {
       { material: "ice", density: 2 },
     ];
     // A solid keeps its density, from a name or from an object.
-    const solid = (material: PhysicsColliderDef["material"]) => {
+    const solid = (material: NonNullable<PhysicsColliderDef["material"]>) => {
       const { id } = world.served();
       addPrefabCollider(world.physics, id, { shape: "box", hw: 20, hh: 20, material });
       return world.speed(id);

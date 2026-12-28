@@ -57,6 +57,9 @@ pub struct ColliderOptions {
     pub is_sensor: bool,
     /// Density in kg/m². Used only when mass is 0.0. @default 1.0
     pub density: f32,
+    /// No density was given: `density` is the default, and a sensor weighs nothing beside a
+    /// shape that weighs (`world/mass.rs`). @default false
+    pub density_left_out: bool,
     /// Collision layer/mask filtering. @default `CollisionGroups::ALL`
     pub groups: CollisionGroups,
     /// Stable collider id propagated in collision events.
@@ -75,6 +78,7 @@ impl Default for ColliderOptions {
             material: PhysicsMaterial::default(),
             is_sensor: false,
             density: 1.0,
+            density_left_out: false,
             groups: CollisionGroups::ALL,
             collider_id: u32::MAX,
             offset_x: 0.0,

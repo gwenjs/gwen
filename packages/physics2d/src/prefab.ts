@@ -10,14 +10,15 @@ import { Physics2DErrorCodes } from "./errors";
 export function resolveMaterial(
   material: PhysicsColliderDef["material"] | undefined,
   overrides: Pick<PhysicsColliderDef, "friction" | "restitution" | "density">,
-  fallback: { friction: number; restitution: number; density: number },
+  fallback: { friction: number; restitution: number },
 ) {
   const base = typeof material === "string" ? PHYSICS_MATERIAL_PRESETS[material] : (material ?? {});
 
   return {
     friction: overrides.friction ?? base.friction ?? fallback.friction,
     restitution: overrides.restitution ?? base.restitution ?? fallback.restitution,
-    density: overrides.density ?? base.density ?? fallback.density,
+    // A preset name gives no density: the presets all hold 1, the default of a solid.
+    density: overrides.density ?? (typeof material === "string" ? undefined : material?.density),
   };
 }
 
@@ -35,13 +36,12 @@ export function addPrefabCollider(
   const material = resolveMaterial(collider.material, collider, {
     friction: defaultFriction,
     restitution: 0,
-    density: 1.0,
   });
   const colliderOpts: ColliderOptions = {
     restitution: material.restitution,
     friction: material.friction,
     isSensor: collider.isSensor ?? false,
-    density: material.density,
+    ...(material.density !== undefined ? { density: material.density } : {}),
     ...(colliderId !== undefined ? { colliderId } : {}),
   };
 

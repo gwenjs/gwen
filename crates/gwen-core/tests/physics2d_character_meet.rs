@@ -120,7 +120,7 @@ impl Scene {
             0.0,
             0.5,
             0,
-            1.0,
+            Some(1.0),
             EVERY,
             EVERY,
             Some(0),

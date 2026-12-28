@@ -1,6 +1,7 @@
 //! Reads the records of a build buffer (`body_record`): every check, then the colliders.
 
 use super::colliders::check_capsule;
+use super::mass::leave_out_zero;
 use super::points::{points_shape, record_points};
 use super::*;
 use crate::physics2d::body_record::*;
@@ -113,13 +114,12 @@ impl PhysicsWorld {
         for (index, part) in parts.iter().enumerate() {
             // Checked by `check_body_records`, so no record is refused and no id overflows.
             let id = first + index as u32;
-            if let Ok((shape, mut opts, mut bare)) = record_collider(part, id, buffer, records) {
+            if let Ok((shape, mut opts)) = record_collider(part, id, buffer, records) {
                 if total_mass {
-                    // A given 0 counts as left out, so that a zone at 0 changes nothing.
-                    bare |= opts.density == 0.0;
+                    leave_out_zero(&mut opts, true);
                     opts.density = 0.0;
                 }
-                self.insert_collider(handle, shape, opts, bare)?;
+                self.insert_collider(handle, shape, opts)?;
             }
         }
         let found = self.handle_by_raw.get(&handle).copied();
@@ -139,14 +139,14 @@ impl PhysicsWorld {
     }
 }
 
-/// The shape and the options of one collider record, and whether it gave no density. A ball does not read its second size; a
+/// The shape and the options of one collider record. A ball does not read its second size; a
 /// polygon and a polyline read their two words as where their points are in `buffer`.
 fn record_collider(
     part: &[u32],
     collider_id: u32,
     buffer: &[u32],
     records: usize,
-) -> Result<(ColliderBuilder, ColliderOptions, bool), Reject> {
+) -> Result<(ColliderBuilder, ColliderOptions), Reject> {
     let kind = part[COLLIDER_KIND];
     if kind > POLYLINE {
         return Err(Reject::Value(InvalidColliderReason::UnknownShapeKind));
@@ -167,6 +167,7 @@ fn record_collider(
         },
         is_sensor: part[COLLIDER_FLAGS] & COLLIDER_FLAG_SENSOR != 0,
         density: float(COLLIDER_DENSITY),
+        density_left_out: part[COLLIDER_FLAGS] & COLLIDER_FLAG_DENSITY_LEFT_OUT != 0,
         groups: crate::physics2d::components::CollisionGroups {
             membership: part[COLLIDER_MEMBERSHIP],
             filter: part[COLLIDER_FILTER],
@@ -185,8 +186,7 @@ fn record_collider(
         2 => ColliderBuilder::capsule_y(b, a),
         _ => points_shape(kind == POLYGON, points).map_err(Reject::Value)?,
     };
-    let left_out = part[COLLIDER_FLAGS] & COLLIDER_FLAG_DENSITY_LEFT_OUT != 0;
-    Ok((shape, opts, left_out))
+    Ok((shape, opts))
 }
 
 #[cfg(test)]

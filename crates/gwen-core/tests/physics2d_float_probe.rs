@@ -81,7 +81,7 @@ fn add_box(
         restitution,
         0.0,
         0,
-        1.0,
+        Some(1.0),
         ALL,
         ALL,
         None,

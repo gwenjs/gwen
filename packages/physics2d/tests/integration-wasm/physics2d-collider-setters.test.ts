@@ -440,8 +440,9 @@ describe("physics2d collider material, enabled and sensor setters through the re
     // Two colliders of 1 kg. A disabled one leaves the body mass, the density stays.
     const world = await openWorld(0);
     const pair = world.body("dynamic", 0, 0, 0);
-    world.box(pair, 0.5, 0.5, { colliderId: 1, offsetX: -2 });
-    world.box(pair, 0.5, 0.5, { colliderId: 2, offsetX: 2 });
+    // With a density given, a box still weighs as a sensor (#1991).
+    world.box(pair, 0.5, 0.5, { colliderId: 1, offsetX: -2, density: 1 });
+    world.box(pair, 0.5, 0.5, { colliderId: 2, offsetX: 2, density: 1 });
     const speedAfterImpulse = async () => {
       await world.advance(1);
       world.physics.setLinearVelocity(pair.entity, 0, 0);

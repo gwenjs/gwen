@@ -1,5 +1,5 @@
 use super::collider_setters::active_collision_types;
-use super::mass::left_out_bits;
+use super::mass::mass_bits;
 use super::tilemap_seam::{CHUNK_BODY, FLUSH};
 use super::*;
 use crate::physics2d::error::InvalidColliderReason;
@@ -13,6 +13,7 @@ impl PhysicsWorld {
         hh: f32,
         opts: ColliderOptions,
     ) -> Result<(), Physics2DError> {
+        let opts = self.on_body(body_handle_raw, opts);
         let Some(handle) = self.handle_by_raw.get(&body_handle_raw).copied() else {
             return Err(Physics2DError::StaleBodyHandle {
                 handle: body_handle_raw,
@@ -27,11 +28,14 @@ impl PhysicsWorld {
         let filter = rapier2d::geometry::Group::from_bits_truncate(opts.groups.filter);
         let body = self.rigid_body_set.get(handle);
         let chunk = body.is_some_and(|b| b.user_data == CHUNK_BODY);
+        let density = opts.density / (self.length_unit * self.length_unit);
+        let user_data =
+            pack_collider_user_data(entity_index, opts.collider_id) | mass_bits(&opts, density);
         let builder = ColliderBuilder::cuboid(hw, hh)
             .translation(Vector::new(opts.offset_x, opts.offset_y))
             .restitution(opts.material.restitution)
             .friction(opts.material.friction)
-            .density(opts.density / (self.length_unit * self.length_unit))
+            .density(density)
             .sensor(opts.is_sensor)
             .active_collision_types(active_collision_types(opts.is_sensor))
             .collision_groups(rapier2d::geometry::InteractionGroups::new(
@@ -39,7 +43,7 @@ impl PhysicsWorld {
                 filter,
                 InteractionTestMode::And,
             ))
-            .user_data(pack_collider_user_data(entity_index, opts.collider_id))
+            .user_data(user_data)
             .active_events(ActiveEvents::COLLISION_EVENTS)
             .active_hooks(if opts.is_one_way || chunk {
                 ActiveHooks::MODIFY_SOLVER_CONTACTS
@@ -70,7 +74,8 @@ impl PhysicsWorld {
         radius: f32,
         opts: ColliderOptions,
     ) -> Result<(), Physics2DError> {
-        self.insert_collider(body_handle_raw, ColliderBuilder::ball(radius), opts, false)
+        let opts = self.on_body(body_handle_raw, opts);
+        self.insert_collider(body_handle_raw, ColliderBuilder::ball(radius), opts)
     }
 
     /// Adds a capsule along Y: `half_height` is the half length of the shaft.
@@ -85,7 +90,8 @@ impl PhysicsWorld {
     ) -> Result<(), Physics2DError> {
         check_capsule(radius, half_height, &opts)?;
         let shape = ColliderBuilder::capsule_y(half_height, radius);
-        self.insert_collider(body_handle_raw, shape, opts, false)
+        let opts = self.on_body(body_handle_raw, opts);
+        self.insert_collider(body_handle_raw, shape, opts)
     }
 
     /// Removes one collider with `collider_id` from the body of `slot`. The body stays.
@@ -136,14 +142,12 @@ impl PhysicsWorld {
             .ok_or(Physics2DError::ColliderNotFound { slot, collider_id })
     }
 
-    /// Builds `shape` with `opts` on the body of the raw handle. `left_out`: no density was
-    /// given, and `opts.density` is the default.
+    /// Builds `shape` with `opts` on the body of the raw handle.
     pub(super) fn insert_collider(
         &mut self,
         body_handle_raw: u32,
         shape: ColliderBuilder,
         opts: ColliderOptions,
-        left_out: bool,
     ) -> Result<(), Physics2DError> {
         let Some(handle) = self.handle_by_raw.get(&body_handle_raw).copied() else {
             return Err(Physics2DError::StaleBodyHandle {
@@ -158,8 +162,8 @@ impl PhysicsWorld {
         let groups = rapier2d::geometry::Group::from_bits_truncate(opts.groups.membership);
         let filter = rapier2d::geometry::Group::from_bits_truncate(opts.groups.filter);
         let density = opts.density / (self.length_unit * self.length_unit);
-        let kept = if left_out { left_out_bits(density) } else { 0 };
-        let user_data = pack_collider_user_data(entity_index, opts.collider_id) | kept;
+        let user_data =
+            pack_collider_user_data(entity_index, opts.collider_id) | mass_bits(&opts, density);
         // A one-way platform and the joints of a polyline change the contacts of the solver.
         let hooked = opts.is_one_way || shape.shape.as_polyline().is_some();
         let builder = shape
