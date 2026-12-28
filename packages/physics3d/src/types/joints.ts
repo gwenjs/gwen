@@ -216,9 +216,10 @@ export interface CharacterControllerOpts {
   /**
    * Distance at which the controller snaps to the ground (metres).
    * A platform that goes down leaves a gap of one frame of its fall: the snap closes it only when
-   * the gap is at most this, and the hero does not walk into a step. Else the hero stays grounded
-   * and carried, and keeps the gap.
-   * `0` turns the snap off: the hero is still grounded and carried, and keeps that gap.
+   * the gap is at most this. It does not close it near a step or a block, nor when the hero pushes
+   * a small crate. A hero that keeps the gap is still carried; near a step or a block it may lose
+   * the ground for a moment, or climb a block higher than `stepHeight`.
+   * `0` turns the snap off: the hero keeps that gap.
    * @default 0.2
    */
   snapToGround?: number;
