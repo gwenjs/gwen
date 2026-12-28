@@ -48,3 +48,5 @@ export const COLLIDER_FLAG_ONE_WAY = 2;
 /** A capsule along X or along Z. No bit, or both, leave it along Y. */
 export const COLLIDER_FLAG_AXIS_X = 4;
 export const COLLIDER_FLAG_AXIS_Z = 8;
+/** The collider was given no density: as a sensor, it weighs nothing beside a shape that weighs. */
+export const COLLIDER_FLAG_DENSITY_LEFT_OUT = 16;

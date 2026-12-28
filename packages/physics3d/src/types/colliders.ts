@@ -72,6 +72,10 @@ export interface Physics3DColliderOptions {
   offsetZ?: number | undefined;
   /**
    * When true, generates collision events but produces no physical response.
+   * A sensor of an actor changes nothing to how its body moves: no weight, no centre, no turn.
+   * Only sensors count: a body with no other shape keeps their weight. Still counts: a convex or
+   * mesh sensor, a sensor after a convex, mesh, heightfield or removed shape, a sensor added
+   * after the build, and a sensor from the service.
    * @default false
    */
   isSensor?: boolean | undefined;

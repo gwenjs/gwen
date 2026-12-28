@@ -145,6 +145,7 @@ impl PhysicsWorld3D {
         } else if self.dormant_slots.remove(&entity_index) {
             body.set_enabled(true);
             body.wake_up(true);
+            self.recount_woken_mass(handle);
         }
     }
 

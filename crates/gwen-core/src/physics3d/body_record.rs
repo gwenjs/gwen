@@ -21,3 +21,5 @@ pub const COLLIDER_OFFSET_Z: usize = 12;
 /// A capsule along X or along Z. No bit, or both, leave it along Y; a box or a ball reads neither.
 pub const COLLIDER_FLAG_AXIS_X: u32 = 4;
 pub const COLLIDER_FLAG_AXIS_Z: u32 = 8;
+/// The collider was given no density: as a sensor, it weighs nothing beside a shape that weighs.
+pub const COLLIDER_FLAG_DENSITY_LEFT_OUT: u32 = 16;

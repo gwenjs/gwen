@@ -88,6 +88,8 @@ Un second composable de corps lève `PHYSICS3D:BODY_ALREADY_EXISTS`. Le corps es
 
 `mass` est la masse totale d'un corps dynamique, 1 kg sans valeur, quelles que soient ses formes : la `density` d'une forme n'a aucun effet sur lui. Avant, chaque forme ajoutait sa densité x volume : pour garder ce poids, donnez `mass` = ancienne masse (1 sans valeur) + densité x volume de chaque forme. Un corps créé par `physics.createBody` les ajoute toujours.
 
+Un capteur d'un acteur ne change rien au mouvement de son corps : ni poids, ni centre, ni rotation. Seuls, les capteurs comptent : un corps sans autre forme garde leur poids. Comptent encore : un capteur convexe ou mesh, un capteur placé après une forme convexe, mesh, heightfield ou retirée, un capteur ajouté après la construction, et un capteur du service.
+
 Un corps démarre à la pose du nœud 3D de l'acteur, ou à son `initialPosition` et son `initialRotation` quand vous les donnez. Un `acquire` du pool le remet à la pose du nœud, et un corps `dynamic` ou `kinematic` réutilisé démarre à l'arrêt.
 
 Après chaque pas, un corps `dynamic` et un corps `kinematic` écrivent la position et la rotation du nœud 3D de l'acteur : l'acteur est dessiné là où est son corps. Sous un parent, le nœud reçoit la pose locale qui l'y place ; un parent d'échelle 0 sur un axe laisse le nœud tel quel. Un corps statique n'écrit rien. Pour déplacer un acteur, déplacez son corps : un nœud écrit à la main sous un corps `kinematic` est écrasé au pas suivant, ce qui n'était pas le cas avant. `disable()` puis `enable()` remet un corps `dynamic` à la pose du nœud, et non à son `initialPosition` ; un corps statique et un corps `kinematic` gardent leur pose de départ.
