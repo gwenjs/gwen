@@ -45,6 +45,8 @@ import { sourceTransformDuplicate } from "./kit-validators";
 import type { LoadedModule } from "./module-prepare";
 import { prepareModules } from "./module-prepare";
 import { freezeResolved } from "./config-freeze";
+import { linkContracts } from "./contracts";
+import { recordOf } from "./merge";
 import { loadModule } from "./module-import";
 import { loadConfigEntries } from "./module-entry-value";
 import { generateGwenTsConfig } from "./gwen-dir";
@@ -83,6 +85,7 @@ export class GwenApp {
   /** `meta.name` of the module that registered each declaration, same index. */
   private _pluginDeclarationOwners: string[] = [];
   private _defaultModuleNames: ReadonlySet<string> = new Set();
+  private _contractLinks: ReadonlyMap<string, string> = new Map();
   private readonly _providers: FrameworkProviderTable;
 
   /**
@@ -135,6 +138,15 @@ export class GwenApp {
       ),
     ];
     return new Set(rows.map((row) => row.src));
+  }
+
+  /**
+   * Returns the file behind each contract entry, by entry name: `visual` is the module of
+   * `#gwen/visual`. A specifier of a package, or a path from the project root. Empty before
+   * {@link setupModules}. Each call returns a fresh map.
+   */
+  get contractLinks(): ReadonlyMap<string, string> {
+    return new Map(this._contractLinks);
   }
 
   /**
@@ -250,11 +262,14 @@ export class GwenApp {
     const sources = await loadProviderModules(this._providers);
     const prepared = prepareModules(config, defaults, loaded, this.features, sources);
     const picked = resolveCoreBuild(loaded, readExplicitVariant(config));
-    const issues = [...prepared.issues, ...picked.issues];
+    const running = [...prepared.builtIn, ...prepared.users].map((run) => run.mod);
+    const linked = linkContracts(running, recordOf(config)["contracts"]);
+    const issues = [...prepared.issues, ...picked.issues, ...linked.issues];
     if (issues.length > 0) {
       throw new GwenAppConfigError(readConfigFile(config), issues);
     }
     this._coreBuild = picked.resolution;
+    this._contractLinks = linked.links;
     config.engine.variant = picked.resolution.build;
 
     await this.buildHooks.callHook("build:before");

@@ -41,6 +41,7 @@ const RESERVED_CONFIG_KEYS = new Set([
   "localPluginsDir",
   "localModulesDir",
   "mainScene",
+  "contracts",
 ]);
 
 function resolvedSections(resolved: EntryResolvedConfig): Record<string, unknown> {

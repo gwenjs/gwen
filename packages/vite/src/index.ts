@@ -47,7 +47,7 @@ import {
   optimizerEnabled,
 } from "./pipeline/registry.js";
 import { createTransformPipeline } from "./pipeline/transform-pipeline.js";
-import { ENGINE_ENTRIES } from "./pipeline/canonical.js";
+import { entryIds, optimizerExternals } from "./plugins/engine-entry.js";
 import { createVariantGuard } from "./transforms/variant-guard.js";
 import { coversCore, enginePluginPackages } from "./ssr-no-external.js";
 
@@ -249,7 +249,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       const base = {
         // Set here, not by `gwen:features`: the modules have resolved the variant by now.
         define: { __GWEN_POSE3D__: String(_resolved?.engine.variant !== "physics2d") },
-        ssr: { noExternal: enginePluginPackages(root) },
+        ssr: { noExternal: enginePluginPackages(root, entryIds(_app?.contractLinks)) },
         plugins: _moduleVitePlugins.length > 0 ? _moduleVitePlugins : undefined,
         optimizeDeps: {
           include: [
@@ -271,7 +271,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
           // A plugin package linked from a workspace can sit next to a tsconfig that maps `#gwen/<x>`
           // to the core source. The optimizer would bundle a second core into the plugin chunk.
           // Kept as an import, the dev server rewrites it to the project's core chunk.
-          rolldownOptions: { external: ENGINE_ENTRIES.map((entry) => entry.id) },
+          rolldownOptions: { external: optimizerExternals(_app?.contractLinks) },
         },
         resolve: {
           dedupe: ["@gwenjs/core", "@gwenjs/kit"],
@@ -486,7 +486,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     ),
     pipeline,
     gwenHmrPlugin(pipeline.api, {}, { variant: () => _resolved?.engine.variant }),
-    gwenEngineEntryPlugin(),
+    gwenEngineEntryPlugin(() => _app?.contractLinks),
     gwenDevStripPlugin(),
     gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }),
     gwenHooksPlugin({ autoImports: _sharedAutoImports }),

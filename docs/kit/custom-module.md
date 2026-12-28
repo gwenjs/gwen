@@ -479,6 +479,45 @@ export default defineConfig({
 })
 ```
 
+## Contract Entries
+
+A package that draws does not have to name a renderer. It imports a contract entry, `#gwen/<entry>`, and the build links the entry to the module of the project that implements it. The entries are the keys of `GwenContractEntries` (`visual`, `hud`).
+
+A module says what it implements with `implements`: entry name to the file that exports it.
+
+```ts
+export default defineGwenModule({
+  meta: { name: "@my-scope/renderer-html" },
+  implements: { visual: "@my-scope/renderer-html/visual" },
+  setup() {},
+})
+```
+
+The file is a package specifier, or a path from the project root (`/src/draw/visual.ts`). It is data: the build reads it without running `setup`. A core entry (`#gwen/system`, `#gwen/actor`, …) stays the one of core: a module cannot take it.
+
+A package that imports `#gwen/visual` lists `@gwenjs/core` in its `peerDependencies`. The server build and Vitest then bundle it, so the entry resolves there too.
+
+When two modules implement one entry, `contracts` in `gwen.config.ts` chooses one by its `meta.name`:
+
+```ts
+import { defineConfig } from '@gwenjs/app'
+import rendererHtml from '@my-scope/renderer-html/module'
+import rendererThree from '@my-scope/renderer-three/module'
+
+export default defineConfig({
+  modules: [rendererHtml(), rendererThree()],
+  contracts: { visual: "@my-scope/renderer-three" },
+})
+```
+
+Without a choice the config fails with `APP:CONFIG_INVALID`, even when no file imports the entry:
+
+```
+"contracts.visual" expected one module, chosen in gwen.config.ts: contracts: { visual: "@my-scope/renderer-html" }, received "@my-scope/renderer-html" and "@my-scope/renderer-three", which both implement "#gwen/visual"
+```
+
+The same code refuses a choice that names no implementer, at `contracts.<entry>`, and a wrong `implements`, at `<module>.implements`. When no module implements an entry that a file imports, the build fails: the import does not resolve. `gwenVitePlugin()` alone reads no config and links no contract entry: use `gwen()`.
+
 ## API Summary
 
 ### defineGwenModule
@@ -492,6 +531,7 @@ export default defineGwenModule<Options>({
     configKey?: string
     version?: string
   }
+  implements?: GwenImplements // contract entry name to file, see Contract Entries
   defaults?: DeepPartial<Options>
   validate?(options: Options): readonly GwenConfigIssue[]
   setup(options: Options, gwen: GwenKit): void | Promise<void>

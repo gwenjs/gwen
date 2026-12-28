@@ -83,4 +83,7 @@ test("restart relinks", async ({ page }) => {
   await expect.poll(() => drawn(page)).toBe("VISUAL-HTML:html");
   app.edit("gwen.config.ts", () => config([HTML, CANVAS], CANVAS));
   await expect.poll(() => drawn(page)).toBe("VISUAL-CANVAS:canvas");
+  // Back to the first choice: the browser may hold the pre-bundled kit of the second one.
+  app.edit("gwen.config.ts", () => config([HTML, CANVAS], HTML));
+  await expect.poll(() => drawn(page)).toBe("VISUAL-HTML:html");
 });
