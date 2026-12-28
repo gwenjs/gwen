@@ -722,3 +722,283 @@ fn one_way_and_no_entity_meets() -> Checked {
     }
     Ok(())
 }
+
+// ─── A lift that goes down ──────────────────────────────────────────────────
+// The gap is the bottom of the hero minus the top of the lift, after a step. The hole is what a
+// lift falls in one frame: speed x dt.
+
+const SKIN: f32 = 0.02;
+/// How far Rapier looks for `grounded`: the skin and 0.05 more.
+const REACH: f32 = 0.07;
+const TOL: f32 = 0.005;
+
+/// A hero of default options on the lift of entity 5, with the loop of the guide.
+struct Lift {
+    world: PhysicsWorld3D,
+    half: f32,
+    dt: f32,
+    vy: f32,
+    jump: bool,
+}
+
+/// What one frame of a [`Lift`] leaves.
+#[derive(Debug)]
+struct Frame {
+    /// Grounded, and on the lift.
+    on: bool,
+    gap: f32,
+    fell: f32,
+    x: f32,
+}
+
+impl Lift {
+    /// A hero at rest on a lift `2 * half` thick.
+    fn new(hz: f32, half: f32, snap: f32) -> Checked<Self> {
+        let mut world = new_world();
+        body(&mut world, 5, KINEMATIC, 0.0, 0.0);
+        attach(&mut world, 5, ColliderBuilder::cuboid(2.0, half, 2.0));
+        body(&mut world, 0, KINEMATIC, 0.0, half + REST);
+        attach(&mut world, 0, capsule());
+        world.add_character_controller(0, 0.35, 45.0, SKIN, snap, true, true)?;
+        world.step(1.0 / hz)?;
+        let mut lift = Self {
+            world,
+            half,
+            dt: 1.0 / hz,
+            vy: 0.0,
+            jump: false,
+        };
+        let rest = lift.run(Vector::ZERO, 5)?;
+        holds(rest[4].on, &rest);
+        Ok(lift)
+    }
+
+    /// One frame of a game: the step, then the lift at `velocity` and the hero up at `vy`.
+    fn step_with(&mut self, velocity: Vector, vy: f32) -> Checked<Frame> {
+        let before = pos(&self.world, 5);
+        self.world.step(self.dt)?;
+        let handle = self.world.entity_handles[&5];
+        let next = self.world.rigid_body_set[handle].translation() + velocity * self.dt;
+        self.world.rigid_body_set[handle].set_next_kinematic_translation(next);
+        self.world
+            .character_controller_move(0, 0.0, vy, 0.0, self.dt)?;
+        let (under, hero) = (pos(&self.world, 5), pos(&self.world, 0));
+        let seen = look(&self.world, 0);
+        Ok(Frame {
+            on: seen.0 == 1.0 && seen.2 == 5,
+            gap: hero.y - 0.8 - (under.y + self.half),
+            fell: before.y - under.y,
+            x: hero.x - under.x,
+        })
+    }
+
+    /// `frames` of the loop of the guide with the lift at `velocity`.
+    fn run(&mut self, velocity: Vector, frames: usize) -> Checked<Vec<Frame>> {
+        let mut read = Vec::new();
+        for _ in 0..frames {
+            let jump = if std::mem::take(&mut self.jump) {
+                5.0
+            } else {
+                0.0
+            };
+            self.vy = match look(&self.world, 0).0 == 1.0 {
+                true => jump,
+                false => self.vy - 20.0 * self.dt,
+            };
+            read.push(self.step_with(velocity, self.vy)?);
+        }
+        Ok(read)
+    }
+
+    /// Asks one jump: how high it goes, and in how many of its first 20 frames it is on the lift.
+    fn leap(&mut self, velocity: Vector) -> Checked<(f32, usize)> {
+        let start = pos(&self.world, 0).y;
+        self.jump = true;
+        let (mut top, mut on) = (start, 0);
+        for frame in 0..40 {
+            let read = self.run(velocity, 1)?;
+            on += usize::from(frame < 20 && read[0].on);
+            top = top.max(pos(&self.world, 0).y);
+        }
+        Ok((top - start, on))
+    }
+}
+
+/// The first frame where the lift y changed.
+#[track_caller]
+fn first_fall(frames: &[Frame]) -> usize {
+    let first = frames.iter().take_while(|f| f.fell <= 1.0e-6).count();
+    holds(first < frames.len(), "the lift goes down");
+    first
+}
+
+fn within(gap: f32, low: f32, high: f32) -> bool {
+    gap >= low - TOL && gap <= high + TOL
+}
+
+/// On the lift at every frame, and at the skin from the frame after its first fall.
+#[track_caller]
+fn stays_at_skin(frames: &[Frame], hole: f32) {
+    let first = first_fall(frames);
+    for (i, frame) in frames.iter().enumerate() {
+        let high = if i == first { SKIN + hole } else { SKIN };
+        let gap = i < first || within(frame.gap, SKIN, high);
+        holds(frame.on && gap, (hole, i, frame));
+    }
+}
+
+/// On the lift at every frame, one hole and the skin over it from its first fall.
+#[track_caller]
+fn keeps_gap(frames: &[Frame], hole: f32) {
+    let first = first_fall(frames);
+    for (i, frame) in frames.iter().enumerate() {
+        let gap = i < first || within(frame.gap, SKIN + hole, SKIN + hole);
+        holds(frame.on && gap, (hole, i, frame));
+    }
+}
+
+#[test]
+fn lift_down_keeps_the_hero_at_every_speed() -> Checked {
+    for hz in [30.0, 60.0] {
+        for speed in [1.0, 3.0, 5.0] {
+            let mut lift = Lift::new(hz, 0.25, 0.2)?;
+            stays_at_skin(&lift.run(Vector::Y * -speed, 60)?, speed / hz);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn thin_lift_down_keeps_the_hero() -> Checked {
+    let mut lift = Lift::new(30.0, 0.05, 0.2)?;
+    stays_at_skin(&lift.run(Vector::Y * -5.0, 60)?, 5.0 / 30.0);
+    Ok(())
+}
+
+#[test]
+fn lift_that_stops_and_goes_keeps_the_hero() -> Checked {
+    for hz in [30.0, 60.0] {
+        let hole = 5.0 / hz;
+        let mut lift = Lift::new(hz, 0.25, 0.2)?;
+        let mut frames = lift.run(Vector::Y * -5.0, 20)?;
+        frames.extend(lift.run(Vector::ZERO, 20)?);
+        frames.extend(lift.run(Vector::Y * -5.0, 20)?);
+        let (mut moving, mut changes) = (false, 0);
+        for (i, frame) in frames.iter().enumerate() {
+            let now = frame.fell > 1.0e-6;
+            let changed = now != moving;
+            changes += usize::from(changed);
+            moving = now;
+            // Stopping, the hero may be inside the lift; going on, one hole over it.
+            let low = if changed && !now { SKIN - hole } else { SKIN };
+            let high = if changed && now { SKIN + hole } else { SKIN };
+            holds(frame.on && within(frame.gap, low, high), (hz, i, frame));
+        }
+        assert_eq!(changes, 3, "goes, stops, goes on at {hz}");
+    }
+    Ok(())
+}
+
+#[test]
+fn lift_down_and_sideways_keeps_the_hero() -> Checked {
+    for dir in DIRS {
+        for hz in [30.0, 60.0] {
+            let mut lift = Lift::new(hz, 0.25, 0.2)?;
+            let frames = lift.run(Vector::new(2.0 * dir, -5.0, 0.0), 60)?;
+            stays_at_skin(&frames, 5.0 / hz);
+            holds(frames.iter().all(|f| f.x.abs() < 0.1), (dir, hz, &frames));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn lift_down_without_snap_keeps_the_gap() -> Checked {
+    for hz in [30.0, 60.0] {
+        for speed in [3.0, 5.0] {
+            let mut lift = Lift::new(hz, 0.25, 0.0)?;
+            keeps_gap(&lift.run(Vector::Y * -speed, 60)?, speed / hz);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn snap_closes_the_gap_only_up_to_its_distance() -> Checked {
+    let hole = 5.0 / 30.0;
+    let mut over = Lift::new(30.0, 0.25, 0.17)?;
+    stays_at_skin(&over.run(Vector::Y * -5.0, 60)?, hole);
+    let mut under = Lift::new(30.0, 0.25, 0.16)?;
+    keeps_gap(&under.run(Vector::Y * -5.0, 60)?, hole);
+    Ok(())
+}
+
+/// What `grounded` reads after a move of zero with the hero `gap` over a box of entity 5 that is
+/// a body of `kind` going up at `speed`, while a lift goes down somewhere else.
+fn looks(kind: u8, speed: f32, gap: f32) -> Checked<bool> {
+    let mut world = new_world();
+    for (entity, kind, x) in [(5, kind, 0.0), (6, KINEMATIC, 20.0)] {
+        body(&mut world, entity, kind, x, 0.0);
+        attach(&mut world, entity, ColliderBuilder::cuboid(2.0, 0.25, 2.0));
+    }
+    hero(&mut world, 0.0, 30.0)?;
+    if kind == DYNAMIC {
+        holds(world.set_linear_velocity(5, 0.0, speed, 0.0), speed);
+    }
+    for _ in 0..3 {
+        for (entity, kind, speed) in [(5, kind, speed), (6, KINEMATIC, -5.0)] {
+            if kind == KINEMATIC {
+                let handle = world.entity_handles[&entity];
+                let next = world.rigid_body_set[handle].translation() + Vector::Y * speed * DT;
+                world.rigid_body_set[handle].set_next_kinematic_translation(next);
+            }
+        }
+        world.step(DT)?;
+    }
+    let top = pos(&world, 5).y + 0.25;
+    let handle = world.entity_handles[&0];
+    world.rigid_body_set[handle].set_translation(Vector::new(0.0, top + 0.8 + gap, 0.0), true);
+    world.character_controller_move(0, 0.0, 0.0, 0.0, DT)?;
+    Ok(look(&world, 0).0 == 1.0)
+}
+
+#[test]
+fn reach_grows_only_toward_a_falling_lift() -> Checked {
+    holds(looks(FIXED, 0.0, REACH - TOL)?, "a floor, near");
+    for (kind, speed) in [
+        (FIXED, 0.0),
+        (KINEMATIC, 0.0),
+        (KINEMATIC, 5.0),
+        (DYNAMIC, -5.0),
+    ] {
+        holds(!looks(kind, speed, REACH + TOL)?, (kind, speed));
+    }
+    let far = REACH + 5.0 * DT;
+    holds(!looks(KINEMATIC, -5.0, far + TOL)?, "past the fall");
+    holds(looks(KINEMATIC, -5.0, far - TOL)?, "within the fall");
+    Ok(())
+}
+
+#[test]
+fn jump_leaves_a_falling_lift() -> Checked {
+    // A floor is a lift that never moves: this number is what the base reads.
+    let (floor, on) = Lift::new(60.0, 0.25, 0.2)?.leap(Vector::ZERO)?;
+    holds((floor - 0.666_666_7).abs() < 1.0e-5 && on == 0, (floor, on));
+    for speed in [1.0, 3.0, 5.0] {
+        let mut lift = Lift::new(60.0, 0.25, 0.2)?;
+        lift.run(Vector::Y * -speed, 10)?;
+        let (rise, on) = lift.leap(Vector::Y * -speed)?;
+        let wanted = floor - 2.0 * speed * DT;
+        holds((rise - wanted).abs() < TOL && on == 0, (speed, rise, on));
+    }
+
+    // A move up too slow to leave the reach in one frame: the snap does not pull it back.
+    let mut lift = Lift::new(60.0, 0.25, 0.2)?;
+    lift.run(Vector::Y * -1.0, 10)?;
+    let mut top = 0.0_f32;
+    for _ in 0..5 {
+        top = top.max(lift.step_with(Vector::Y * -1.0, 1.0)?.gap);
+    }
+    holds(top > SKIN + 4.0 * DT, top);
+    Ok(())
+}
