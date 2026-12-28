@@ -231,6 +231,8 @@ Les autres constats de `imports` :
 - Un nom que l'entrée n'exporte pas est `IMPORT_NOT_PUBLIC`.
 - Un paquet que `peerDependencies` ne déclare pas est `IMPORT_UNDECLARED`. Un fichier de test peut aussi utiliser `devDependencies`.
 
+Une [entrée de contrat](/fr/kit/custom-module#contract-entries), `#gwen/visual` ou `#gwen/hud`, est acceptée. Aucun paquet ne la fournit : `imports` ne demande aucun paquet pour elles, et un nom absent de l'entrée est `IMPORT_NOT_PUBLIC`. Le build serveur et Vitest ont toujours besoin du peer `@gwenjs/core` : voir [Entrées de contrat](/fr/kit/custom-module#contract-entries). `peers` compte un tel import dans `src` comme un usage de ce peer. La vérification runtime n'a pas de renderer : chaque nom d'une entrée se charge, et un appel lance une erreur.
+
 La vérification `peers` compare chaque peer du framework avec sa plage dans `FRAMEWORK_RANGES`. Le groupe lié utilise `CORE_RANGE`. Une entrée `devDependencies` du framework doit être une version exacte.
 
 ## Extensions {#extensions}

@@ -1,4 +1,5 @@
 import nodeModule from "node:module";
+import { contractStandInUrl } from "../contract-entries.js";
 import { engineEntryTarget, isEngineEntryId } from "../engine-entries.js";
 import { runtimeFinding } from "./spec.js";
 import type { ConformanceFinding } from "../types.js";
@@ -21,10 +22,12 @@ export function ensureEngineEntryHook(): ConformanceFinding | undefined {
     );
   }
   if (GUARD_KEY in globalThis) return undefined;
-  // Resolve `#gwen/<x>` to the target of its row, from the importing file. An id without a
-  // row goes to Node, which rejects it and names it.
+  // Resolve `#gwen/<x>` to the target of its row, from the importing file, and a contract entry
+  // to its stand-in. Any other id without a row goes to Node, which rejects it and names it.
   nodeModule.registerHooks({
     resolve(specifier, context, nextResolve) {
+      const standIn = contractStandInUrl(specifier);
+      if (standIn !== undefined) return { url: standIn, format: "module", shortCircuit: true };
       const target = isEngineEntryId(specifier) ? engineEntryTarget(specifier) : undefined;
       return nextResolve(target ?? specifier, context);
     },

@@ -1,5 +1,6 @@
 import path from "node:path";
 import { declaredTypes, readBuilt } from "./built-exports.js";
+import { contractEntryNames, unexportedNames } from "./contract-entries.js";
 import { ConformanceErrorCodes } from "./errors.generated.js";
 import { ENGINE_ENTRY_PACKAGE, engineEntryTarget, isEngineEntryId } from "./engine-entries.js";
 import { readExtensionManifest } from "./extension-manifest.js";
@@ -434,29 +435,17 @@ function checkFrameworkEntry(
       ),
     ];
   }
-  const findings = undeclaredFindings(run, file, kind, site, pkg);
-  const exported = new Set(names);
-  for (const imported of site.names) {
-    if (exported.has(imported.name)) continue;
-    findings.push(
-      finding(
-        ConformanceErrorCodes.IMPORT_NOT_PUBLIC,
-        imported.name === "default"
-          ? `"${specifier}" has no default export`
-          : `"${imported.name}" is not exported by "${specifier}"`,
-        `Use a name listed in the public API of ${specifier}.`,
-        file.relative,
-        imported.line,
-      ),
-    );
-  }
-  return findings;
+  return [
+    ...undeclaredFindings(run, file, kind, site, pkg),
+    ...unexportedNames(file.relative, site, names),
+  ];
 }
 
 /**
  * `#gwen/<x>` is an import of its target: the target's package must be declared, and the target's
- * names and verdict apply. An id with no row is not an entry of `@gwenjs/core`. A dist file is
- * silent, as for any `@gwenjs/...` specifier.
+ * names and verdict apply. A contract entry has no owner: only its names are checked. Any other id
+ * with no row is not an entry of `@gwenjs/core`. A dist file is silent, as for any `@gwenjs/...`
+ * specifier.
  */
 function checkEngineEntry(
   run: ImportRun,
@@ -465,6 +454,8 @@ function checkEngineEntry(
   site: ImportSite,
 ): readonly ConformanceFinding[] {
   if (kind === "dist") return [];
+  const contract = contractEntryNames(site.specifier);
+  if (contract !== undefined) return unexportedNames(file.relative, site, contract);
   const target = engineEntryTarget(site.specifier);
   if (target === undefined) return [notAnEntry(file, site, ENGINE_ENTRY_PACKAGE)];
   return checkFrameworkEntry(run, file, kind, site, splitSpecifier(target).pkg, target);

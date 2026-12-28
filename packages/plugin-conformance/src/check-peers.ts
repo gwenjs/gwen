@@ -1,10 +1,12 @@
 import { FRAMEWORK_RANGES } from "@gwenjs/schema";
 import { satisfies, subset, valid, validRange } from "semver";
+import { contractEntryNames } from "./contract-entries.js";
+import { ENGINE_ENTRY_PACKAGE } from "./engine-entries.js";
 import { ConformanceErrorCodes } from "./errors.generated.js";
 import { readExtensionManifest } from "./extension-manifest.js";
 import type { ExtensionBase } from "./extension-manifest.js";
 import { FRAMEWORK_MATH_PACKAGE, FRAMEWORK_PEER_PLACEMENT } from "./framework-entries.generated.js";
-import { usedPackages } from "./imported-packages.js";
+import { sourceImports, usedPackages } from "./imported-packages.js";
 import { indexJson, isRecord } from "./json.js";
 import type { JsonIndex } from "./json.js";
 import type { PackageContext } from "./package-context.js";
@@ -299,6 +301,15 @@ function extensionPeerFindings(
 }
 
 /**
+ * A contract entry has no owner, yet `src` uses the core peer through it: the server build and
+ * Vitest bundle a package that declares that peer, so the entry resolves there.
+ */
+async function usesContractEntry(root: string, peer: string): Promise<boolean> {
+  if (peer !== ENGINE_ENTRY_PACKAGE) return false;
+  return sourceImports(root, (specifier) => contractEntryNames(specifier) !== undefined);
+}
+
+/**
  * Framework peers (own keys of `FRAMEWORK_RANGES` in `peerDependencies`) and base peers
  * (names kept from `gwen.extends`) that `src` never uses.
  * `src` is read only when such a peer exists.
@@ -319,7 +330,7 @@ async function unusedFindings(
   const used = await usedPackages(root);
   const findings: ConformanceFinding[] = [];
   for (const name of names) {
-    if (used.has(name)) continue;
+    if (used.has(name) || (await usesContractEntry(root, name))) continue;
     findings.push(
       finding(
         ConformanceErrorCodes.PEER_UNUSED,
