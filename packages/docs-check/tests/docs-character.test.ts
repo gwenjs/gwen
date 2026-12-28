@@ -196,6 +196,11 @@ const HERO_CODE = [
   "enemy.squash()",
   "jump.isJustTriggered",
 ];
+/** What each guide and each composable says of a `move()` in a pause. */
+const SAID_PAUSE = [
+  [PAGES[0], "## Grounded", "A `move()` with a `dt` of 0, as in a pause, does nothing"],
+  [PAGES[1], "## Au sol", "Un `move()` avec un `dt` de 0, comme pendant une pause, ne fait rien"],
+] as const;
 const CONTROLLER_SECTIONS = [
   [
     "docs/physics/physics3d-composables.md",
@@ -351,6 +356,21 @@ describe("character controller guide", () => {
       const code = fences.map((fence) => fence.code).join("\n");
       for (const words of HERO_CODE) expect(code, file).toContain(words);
       expect(code, file).toMatch(/\.teleport\(.*\);\s+velocity\.y = 0;/);
+    }
+  });
+
+  it("says that a move of dt 0 does nothing", () => {
+    for (const [file, heading, words] of SAID_PAUSE) {
+      expect(sectionOf(file, heading), file).toContain(words);
+    }
+    for (const [name, vector] of [
+      ["physics2d", "Vec2"],
+      ["physics3d", "Vec3"],
+    ] as const) {
+      const source = textOf(`packages/${name}/src/composables/use-character-controller.ts`);
+      const [above = ""] = source.split(`move(velocity: ${vector}, dt: number): void;`);
+      const doc = above.slice(above.lastIndexOf("/**")).replace(/\s*\*\s*/g, " ");
+      expect(doc, name).toContain("A `dt` of 0, as in a pause, does nothing");
     }
   });
 
