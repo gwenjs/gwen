@@ -1100,6 +1100,10 @@ struct Room {
     gravity: bool,
     /// The speed of the walls of entity 9.
     door: Vector,
+    /// Their turn about the y axis of their body, in rad/s.
+    spin: f32,
+    /// The speed of the body of entity 8: a second door, or a lift.
+    other: Vector,
     /// The x where a door that comes stops.
     stop: f32,
 }
@@ -1137,6 +1141,8 @@ impl Room {
             vy: 0.0,
             gravity,
             door: Vector::ZERO,
+            spin: 0.0,
+            other: Vector::ZERO,
             stop: f32::MIN,
         })
     }
@@ -1145,11 +1151,20 @@ impl Room {
     /// of the hero.
     fn frame(&mut self, (vx, vz): (f32, f32)) -> Checked<Vector> {
         self.world.step(self.dt)?;
-        if let Some(&handle) = self.world.entity_handles.get(&9) {
+        for (entity, speed, spin, stop) in [
+            (9, self.door, self.spin, self.stop),
+            (8, self.other, 0.0, f32::MIN),
+        ] {
+            let Some(&handle) = self.world.entity_handles.get(&entity) else {
+                continue;
+            };
             let door = &mut self.world.rigid_body_set[handle];
             let mut next = *door.position();
-            next.translation += self.door * self.dt;
-            next.translation.x = next.translation.x.max(self.stop);
+            next.translation += speed * self.dt;
+            next.translation.x = next.translation.x.max(stop);
+            if spin != 0.0 {
+                next.rotation = Rotation::from_rotation_y(spin * self.dt) * next.rotation;
+            }
             door.set_next_kinematic_position(next);
         }
         let fall = self.vy - 20.0 * self.dt;
@@ -1263,15 +1278,141 @@ fn tilted_door_far_from_the_origin_answers_like_a_tilted_wall() -> Checked {
     Ok(())
 }
 
-/// A door that slides along its face takes the hero that walks into it along.
+/// Each rate, in each loop, from each start offset.
+fn starts() -> impl Iterator<Item = (f32, bool, f32)> {
+    RATES.into_iter().flat_map(|hz| {
+        LOOPS
+            .into_iter()
+            .flat_map(move |gravity| OFFSETS.map(|offset| (hz, gravity, offset)))
+    })
+}
+
+/// A door before a hero who walked into it for `seconds`, `x0` metres along x.
+fn at_door(x0: f32, hz: f32, gravity: bool, door: Wall, seconds: f32) -> Checked<Room> {
+    let mut room = Room::at(x0, hz, gravity, &[door])?;
+    room.walk((3.0, 0.0), seconds)?;
+    Ok(room)
+}
+
+/// What the hero moves in `seconds` at `velocity`.
+fn moves(room: &mut Room, velocity: (f32, f32), seconds: f32) -> Checked<Vector> {
+    let from = pos(&room.world, 0);
+    room.walk(velocity, seconds)?;
+    Ok(pos(&room.world, 0) - from)
+}
+
+/// The door goes back from a hero who walked into it, or whom it pushed first: `made` holds for
+/// what the hero then moves in one second at `velocity`.
+fn door_goes_back(velocity: (f32, f32), made: impl Fn(Vector) -> bool) -> Checked {
+    for (hz, gravity, offset) in starts() {
+        for speed in [0.5, 1.0, 2.0, 4.0] {
+            for pushed in [false, true] {
+                let door = wall(9, KINEMATIC, 1.0 + offset);
+                let mut room = at_door(0.0, hz, gravity, door, 1.0)?;
+                if pushed {
+                    room.door = Vector::X * -1.0;
+                    room.walk((0.0, 0.0), 0.5)?;
+                }
+                room.door = Vector::X * speed;
+                let moved = moves(&mut room, velocity, 1.0)?;
+                holds(made(moved), (hz, gravity, offset, speed, pushed, moved));
+            }
+        }
+    }
+    Ok(())
+}
+
 #[test]
-fn door_that_slides_far_from_the_origin_takes_the_hero() -> Checked {
+fn back_door_still_hero() -> Checked {
+    door_goes_back((0.0, 0.0), |moved| moved.x <= 0.005)
+}
+
+#[test]
+fn back_door_walk_along() -> Checked {
+    door_goes_back((0.0, 3.0), |moved| moved.x <= 0.005 && moved.z >= 2.6)
+}
+
+#[test]
+fn back_door_walk_away() -> Checked {
+    door_goes_back((-3.0, 0.0), |moved| moved.x <= -2.6)
+}
+
+#[test]
+fn sliding_door() -> Checked {
+    for (hz, gravity, offset) in starts() {
+        for away in [0.0, -3.0] {
+            let door = wall(9, KINEMATIC, 1.0 + offset);
+            let mut room = at_door(0.0, hz, gravity, door, 1.0)?;
+            room.door = Vector::Z;
+            let moved = moves(&mut room, (away, 0.0), 1.0)?;
+            let left = away == 0.0 || moved.x <= -2.6;
+            holds(
+                moved.z.abs() <= 0.02 && left,
+                (hz, gravity, offset, away, moved),
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn far_sliding_door() -> Checked {
     for x0 in [0.0, 400.0] {
-        let mut room = Room::at(x0, 60.0, true, &[wall(9, KINEMATIC, 1.0)])?;
-        room.walk((3.0, 0.0), 1.0)?;
-        room.door = Vector::Z * 0.2;
-        let to = room.walk((3.0, 0.0), 1.0)?.pop();
-        holds(to.is_some_and(|to| to.z > 0.1), (x0, to));
+        for (hz, gravity, offset) in starts() {
+            let door = wall(9, KINEMATIC, 1.0 + offset);
+            let mut room = at_door(x0, hz, gravity, door, 1.0)?;
+            room.door = Vector::Z * 0.2;
+            let slid = moves(&mut room, (3.0, 0.0), 1.0)?;
+            let mut room = at_door(x0, hz, gravity, door, 1.0)?;
+            room.door = Vector::X * -0.2;
+            let pushed = moves(&mut room, (3.0, 0.0), 1.0)?;
+            let case = (x0, hz, gravity, offset, slid, pushed);
+            holds(slid.z.abs() <= 0.02 && pushed.x <= -0.15, case);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn turning_door() -> Checked {
+    for (hz, gravity, offset) in starts() {
+        // The hero is 1.5 m from the axis. A turn of -1 goes away from them, of 1 comes at them.
+        for spin in [-1.0, 1.0] {
+            let door = Wall {
+                z: 1.5,
+                half: (THIN, 4.0),
+                ..wall(9, KINEMATIC, 0.45 + offset)
+            };
+            let mut room = at_door(0.0, hz, gravity, door, 0.5)?;
+            room.spin = spin;
+            let moved = moves(&mut room, (0.0, 0.0), 0.6)?;
+            let still = moved.x.hypot(moved.z) <= 0.001;
+            let answered = if spin < 0.0 { still } else { moved.x < -0.5 };
+            holds(answered, (hz, gravity, offset, spin, moved));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn two_doors() -> Checked {
+    for (hz, gravity, offset) in starts() {
+        // The door behind the hero: still, going back, then coming.
+        for behind in [0.0, -1.0, 1.0] {
+            let walls = [wall(9, KINEMATIC, 1.0 + offset), wall(8, KINEMATIC, -0.3)];
+            let mut room = Room::new(hz, gravity, &walls)?;
+            room.walk((3.0, 0.0), 0.5)?;
+            (room.door, room.other) = (Vector::X, Vector::X * behind);
+            let moved = moves(&mut room, (0.0, 0.0), 1.0)?;
+            let along = moves(&mut room, (0.0, 3.0), 0.5)?;
+            let answered = if behind > 0.0 {
+                (0.3..=0.6).contains(&moved.x)
+            } else {
+                moved.x.abs() <= 0.001
+            };
+            let case = (hz, gravity, offset, behind, moved, along);
+            holds(answered && along.z >= 1.0, case);
+        }
     }
     Ok(())
 }
@@ -1405,8 +1546,8 @@ fn folded(hash: u64, world: &PhysicsWorld3D) -> u64 {
     })
 }
 
-/// A scripted walk with a dynamic crate, a static wall, a static step and a door that comes,
-/// then moves back: it never stands still.
+/// A scripted walk with a dynamic crate, a static wall, a static step, a door that comes and
+/// stops, then a lift up, down and sideways. No door goes back.
 fn scripted(hz: f32, gravity: bool) -> Checked<u64> {
     let side = Wall {
         x: 0.0,
@@ -1429,12 +1570,13 @@ fn scripted(hz: f32, gravity: bool) -> Checked<u64> {
     room.world.rigid_body_set[handle].lock_rotations(true, true);
     room.world.character_listen(0, true)?;
     let mut hash = 0xcbf2_9ce4_8422_2325;
+    // The door comes at a hero who walks away from it, into it, then stands still.
     let legs = [
         (-1.0, (-2.0, 0.0)),
         (-1.0, (2.0, 0.0)),
-        (1.0, (2.0, 0.0)),
-        (1.0, (0.0, -2.0)),
-        (1.0, (0.0, 3.0)),
+        (-1.0, (0.0, 0.0)),
+        (0.0, (0.0, -2.0)),
+        (0.0, (0.0, 3.0)),
     ];
     for (leg, (door, velocity)) in legs.into_iter().enumerate() {
         room.door = Vector::X * door;
@@ -1445,6 +1587,24 @@ fn scripted(hz: f32, gravity: bool) -> Checked<u64> {
             hash = folded(hash, &room.world);
         }
     }
+    body(&mut room.world, 8, KINEMATIC, 20.0, 10.0);
+    attach(&mut room.world, 8, ColliderBuilder::cuboid(3.0, 0.25, 3.0));
+    let handle = room.world.entity_handles[&0];
+    let on = Vector::new(20.0, 10.25 + REST, 0.0);
+    room.world.rigid_body_set[handle].set_position(Pose::from_translation(on), true);
+    let lifts = [Vector::Y, -Vector::Y, Vector::X, Vector::Z];
+    for (lift, walk) in lifts.into_iter().zip([0.0, 1.0, 0.0, -1.0]) {
+        // At rest on the lift, then carried by it.
+        for (speed, velocity) in [(Vector::ZERO, 0.0), (lift, walk)] {
+            room.other = speed;
+            for _ in 0..hz as usize {
+                room.frame((velocity, 0.0))?;
+                let seen = look(&room.world, 0);
+                holds(seen.2 == 8, (lift, speed, seen));
+                hash = folded(hash, &room.world);
+            }
+        }
+    }
     Ok(hash)
 }
 
@@ -1452,10 +1612,10 @@ fn scripted(hz: f32, gravity: bool) -> Checked<u64> {
 fn static_and_dynamic_answer_to_the_bit() -> Checked {
     // Recorded on the base, at each rate in each loop.
     const BASE: [u64; 4] = [
-        3_932_049_602_894_679_672,
-        14_804_268_499_739_858_831,
-        6_263_306_842_799_877_597,
-        13_274_829_327_582_096_312,
+        13_823_452_703_487_407_382,
+        15_114_064_614_212_543_758,
+        1_001_823_217_839_926_447,
+        873_518_095_622_065_025,
     ];
     let mut seen = [0; 4];
     let cases = RATES
