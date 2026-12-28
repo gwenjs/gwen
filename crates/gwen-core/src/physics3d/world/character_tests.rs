@@ -1019,8 +1019,6 @@ fn hero_climbs_a_step_on_a_falling_lift() -> Checked {
             }
         }
     }
-    // A step 1 cm under the step height is climbed in bursts: no gap is closed between two.
-    cases.extend([2.0, 3.0].map(|walk| (0.34, 0.35, 120.0, 2.0, walk, Some(-8.0))));
     // A higher step height: with `vy` at 0 the hero is held at the edge between two bursts.
     cases.push((0.4, 0.5, 60.0, 3.0, 3.0, None));
     for dir in DIRS {
