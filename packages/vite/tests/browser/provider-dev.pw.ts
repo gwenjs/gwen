@@ -32,6 +32,29 @@ const RENDERER: GamePackage = { fixture: "renderer" };
 /** A game that lists the camera provider beside its camera package. */
 const CAMERA_GAME: GameOptions = { packages: [CAMERA], links: ["renderer-core", "camera-core"] };
 
+/** The files of a plain dependency `name` of the game. */
+const dependency = (name: string): Record<string, string> => ({
+  [`node_modules/${name}/package.json`]: JSON.stringify({
+    name,
+    type: "module",
+    exports: "./index.js",
+  }),
+  [`node_modules/${name}/index.js`]: "export const value = 1;\n",
+});
+
+/** A dependency a scene imports, as the sharer package does, and a file no entry imports. */
+const SHARED_FILES = {
+  ...dependency("fixture-provider-dev-lib"),
+  "src/scenes/shared.ts": [
+    'import { defineScene } from "@gwenjs/core/scene";',
+    'import { value } from "fixture-provider-dev-lib";',
+    'export const shared = defineScene("shared", () => void value);',
+    "",
+  ].join("\n"),
+  // Its import resolves nowhere: a scan that reads it fails.
+  "src/tools/dead.ts": 'import "fixture-provider-dev-missing";\n',
+};
+
 const games: Game[] = [];
 const servers: Served[] = [];
 
@@ -71,6 +94,12 @@ async function firstRun(root: string): Promise<void> {
   const metadata = join(root, "node_modules", ".vite", "deps", "_metadata.json");
   await expect.poll(() => existsSync(metadata)).toBe(true);
 }
+
+/** The fixture packages the optimizer has pre-bundled, sorted. */
+const fixtureIds = (root: string): string[] =>
+  prebundled(root)
+    .filter((id) => id.startsWith("fixture-provider-dev-"))
+    .sort();
 
 const rawRendererCore = (paths: ReadonlySet<string>): string[] =>
   [...paths].filter((path) => path.includes("/renderer-core/dist/"));
@@ -146,16 +175,22 @@ test("a linked package is one copy with a cache outside the game", async ({ page
 
 test("a cold start with installed packages loads once, with no error", async ({ page }) => {
   const { root } = game({
-    packages: [{ fixture: "state" }, { fixture: "writer" }],
+    packages: [{ fixture: "state" }, { fixture: "writer" }, { fixture: "sharer" }],
     links: ["renderer-core"],
+    files: SHARED_FILES,
   });
   const served = await dev(root);
   await firstRun(root);
   // A package the first run misses starts a second one. Whether the page then fails depends on when
   // that run ends, so the list of the first run is read too.
   expect
-    .soft(prebundled(root).filter((id) => id.startsWith("fixture-provider-dev-")))
-    .toEqual(["fixture-provider-dev-state", "fixture-provider-dev-writer"]);
+    .soft(fixtureIds(root))
+    .toEqual([
+      "fixture-provider-dev-lib",
+      "fixture-provider-dev-sharer",
+      "fixture-provider-dev-state",
+      "fixture-provider-dev-writer",
+    ]);
   const errors = pageErrors(page);
   let loads = 0;
   page.on("load", () => {
@@ -166,6 +201,49 @@ test("a cold start with installed packages loads once, with no error", async ({ 
   await expect.poll(() => page.evaluate(() => globalThis.__providerDevState)).toBe("writer");
   expect(errors).toEqual([]);
   expect(loads).toBe(1);
+  expect(served.terminal.filter((line) => line.includes("dependency scan"))).toEqual([]);
+});
+
+test("the first run holds what each game source and page imports", async () => {
+  const { root } = game({
+    packages: [],
+    links: ["renderer-core"],
+    files: {
+      ...dependency("fixture-provider-dev-lib-config"),
+      ...dependency("fixture-provider-dev-lib-log"),
+      ...dependency("fixture-provider-dev-lib-page"),
+      ...dependency("fixture-provider-dev-lib-path"),
+      ...dependency("fixture-provider-dev-lib-plugin"),
+      "gwen.config.ts": [
+        'import { defineConfig } from "@gwenjs/app";',
+        "export default defineConfig({",
+        '  mainScene: "main",',
+        "  plugins: [",
+        '    { src: "./src/own/bare", export: "BarePlugin" },',
+        '    { src: "/src/own/rooted.ts", export: "RootedPlugin" },',
+        "  ],",
+        '  logger: { providers: [{ src: "/src/own/log.ts", export: "logProvider" }] },',
+        "});",
+        "",
+      ].join("\n"),
+      "src/own/bare.ts": 'import "fixture-provider-dev-lib-path";\n',
+      "src/own/rooted.ts": 'import "fixture-provider-dev-lib-config";\n',
+      "src/own/log.ts": 'import "fixture-provider-dev-lib-log";\n',
+      "src/plugins/local.ts": 'import "fixture-provider-dev-lib-plugin";\n',
+      "page.html": '<script type="module" src="/src/page.ts"></script>\n',
+      "src/page.ts": 'import "fixture-provider-dev-lib-page";\n',
+    },
+  });
+  await dev(root);
+  await firstRun(root);
+
+  expect(fixtureIds(root)).toEqual([
+    "fixture-provider-dev-lib-config",
+    "fixture-provider-dev-lib-log",
+    "fixture-provider-dev-lib-page",
+    "fixture-provider-dev-lib-path",
+    "fixture-provider-dev-lib-plugin",
+  ]);
 });
 
 test("a camera at x = 100 moves the actor as in the built game", async ({ page }) => {

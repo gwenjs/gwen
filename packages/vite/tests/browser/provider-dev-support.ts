@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer as listenOn } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { build, createLogger, createServer, preview } from "vite";
@@ -24,7 +24,7 @@ const WORKSPACE = fileURLToPath(new URL("../../..", import.meta.url));
 
 export interface GamePackage {
   /** `tests/fixtures/provider-dev-<fixture>`, the package `fixture-provider-dev-<fixture>`. */
-  readonly fixture: "camera" | "renderer" | "state" | "writer";
+  readonly fixture: "camera" | "renderer" | "sharer" | "state" | "writer";
   /** The copy sits beside `node_modules` and a link names it, as a workspace package does. */
   readonly linked?: boolean;
   /** Workspace packages linked in its own `node_modules`, as pnpm nests a dependency. */
@@ -36,6 +36,8 @@ export interface GameOptions {
   readonly packages: readonly GamePackage[];
   /** Workspace packages the game lists, beside `app`, `core` and `kit`. */
   readonly links?: readonly string[];
+  /** Written last, by path from the root of the game. */
+  readonly files?: Readonly<Record<string, string>>;
 }
 
 export interface Game {
@@ -67,7 +69,7 @@ function install(root: string, { fixture, linked, nested }: GamePackage): void {
 }
 
 /** A game under `packages/vite/.hmr-run`, inside the workspace so `fs.allow` holds. */
-export function createGame({ packages, links = [] }: GameOptions): Game {
+export function createGame({ packages, links = [], files = {} }: GameOptions): Game {
   mkdirSync(RUNS, { recursive: true });
   const root = mkdtempSync(join(RUNS, "provider-"));
   const remove = (): void => rmSync(root, { recursive: true, force: true });
@@ -97,6 +99,10 @@ export function createGame({ packages, links = [] }: GameOptions): Game {
         "",
       ].join("\n"),
     );
+    for (const [path, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), content);
+    }
     return { root, remove };
   } catch (error) {
     remove();
