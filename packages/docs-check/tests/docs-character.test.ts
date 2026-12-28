@@ -214,6 +214,25 @@ const SAID_NO_SNAP = [
     "Avec `snapToGround: 0`, un héros sur un ascenseur 3D qui descend reste au sol et porté, et garde l'écart de la première frame.",
   ],
 ] as const;
+/** What each guide says of a 3D kinematic body that does not come at the hero. */
+const SAID_NO_DRAG = [
+  [
+    PAGES[0],
+    "## Slopes, steps, platforms, pushing in 3D",
+    [
+      "A kinematic body that moves away from the hero, or slides along its own face, does not drag it along, unless another one near it comes at it.",
+      "A platform under its feet still carries it.",
+    ],
+  ],
+  [
+    PAGES[1],
+    "## Pentes, marches, plateformes, poussée en 3D",
+    [
+      "Un corps cinématique qui s'éloigne du héros, ou qui glisse le long de sa propre face, ne l'entraîne pas, sauf si un autre, tout près, vient sur lui.",
+      "Une plateforme sous ses pieds le porte toujours.",
+    ],
+  ],
+] as const;
 const CONTROLLER_SECTIONS = [
   [
     "docs/physics/physics3d-composables.md",
@@ -390,6 +409,13 @@ describe("character controller guide", () => {
   it("says what a 3D lift does without snap", () => {
     for (const [file, heading, words] of SAID_NO_SNAP) {
       expect(sectionOf(file, heading), file).toContain(words);
+    }
+  });
+
+  it("a 3D body that moves away drags nobody", () => {
+    for (const [file, heading, said] of SAID_NO_DRAG) {
+      const section = sectionOf(file, heading);
+      for (const words of said) expect(section, file).toContain(words);
     }
   });
 
