@@ -20,7 +20,6 @@ import {
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { ColliderOptions } from "../../src/types/index";
 import { disposeWorlds, openEngine, thrown } from "../support/build-world";
-import { edit } from "./fixtures/collision-groups-edit";
 
 const DT = 1 / 60;
 
@@ -63,12 +62,6 @@ async function openWorld(gravityY = -10, maxEntities = 256) {
   };
   /** A floor whose top is at y = 0. */
   const floor = (x: number, options: ColliderOptions = {}) => box("fixed", x, -0.5, options, 2);
-  const remove = (ids: readonly EntityId[]) => {
-    for (const id of ids) {
-      physics.removeBody(id);
-      engine.destroyEntity(id);
-    }
-  };
   const advance = (frames: number) => handle.advance(frames, DT);
   const y = (id: EntityId) => physics.getPosition(id)?.y ?? Number.NaN;
   const at = (id: EntityId, level: number) => Math.abs(y(id) - level) < 0.1;
@@ -80,7 +73,7 @@ async function openWorld(gravityY = -10, maxEntities = 256) {
     await engine.use(def._plugin);
     return engine.run(() => useActor(def).spawn({ at: [x, height] }));
   };
-  return { engine, physics, box, floor, remove, advance, y, at, spawn };
+  return { engine, physics, box, floor, advance, y, at, spawn };
 }
 
 /** The names each group lists. */
@@ -121,9 +114,6 @@ async function everyPair(groups: ReadonlyMap<string, PhysicsGroup>, lists: Lists
     said: pairs.filter(({ a, b }) => meets(lists, a, b)).map(text),
   };
 }
-
-const load = (run: number): Promise<typeof import("./fixtures/collision-groups-game")> =>
-  import(/* @vite-ignore */ `./fixtures/collision-groups-game.ts?t=${run}`);
 
 describe("groups of several tables in one world", () => {
   it("linked crate rests", async () => {
@@ -396,73 +386,6 @@ describe("groups of several tables in one world", () => {
     ]);
     // A sensor: the ball entered it and fell through.
     expect([entered, world.y(ball) < -2]).toEqual([[ball], true]);
-  });
-
-  it("hot reload", async () => {
-    edit.done = false;
-    const { Kit } = await import("./fixtures/collision-groups-kit");
-    const first = await load(0).catch((error: unknown) => error);
-    expect(first).toHaveProperty("Game");
-    const before = await load(0);
-    const world = await openWorld();
-    world.floor(0, { group: before.Game.floor });
-    world.floor(10, { group: before.Left.ball });
-    world.floor(20, { group: before.Left.ball });
-    world.floor(30, { group: Kit.ground });
-
-    /** What rests of the bodies of the run `after`, on the floors of the first run. */
-    const holds = async (after: typeof before) => {
-      const fallers = [
-        world.box("dynamic", 0, 1, { group: after.Game.crate }),
-        world.box("dynamic", 10, 1, { group: after.Left.ball }),
-        world.box("dynamic", 20, 1, { group: after.Right.ball }),
-        world.box("dynamic", 30, 1, { group: after.Game.crate }),
-      ];
-      await world.advance(60);
-      const rests = fallers.map((id) => world.at(id, 0.5));
-      world.remove(fallers);
-      return rests;
-    };
-    // More runs than a world has bits, edited every other time. Production: new groups.
-    const runs = __GWEN_DEV__ ? 40 : 1;
-    const answers = [];
-    for (let run = 1; run <= runs; run += 1) {
-      edit.done = run % 2 === 1;
-      answers.push(await holds(await load(run)));
-    }
-    const kept = __GWEN_DEV__ ? [true, true, false, true] : [false, false, false, true];
-    expect(answers).toEqual(Array.from({ length: runs }, () => kept));
-
-    let free = 0;
-    const take = () => world.box("fixed", free * 2, 50, { group: single(`free${free}`) });
-    while (free < 40 && thrown(() => void take()) === undefined) free += 1;
-    // Dev: `Kit.ground`, `floor`, `crate` and the two `ball`, and no more over the runs.
-    expect(free).toBe(__GWEN_DEV__ ? 27 : 25);
-
-    // With no file in the stack, the object is the key: nothing is kept, nothing throws.
-    edit.done = false;
-    const limit = Error.stackTraceLimit;
-    Error.stackTraceLimit = 0;
-    let bare: typeof before;
-    let again: typeof before;
-    try {
-      bare = await load(100);
-      again = await load(101);
-    } finally {
-      Error.stackTraceLimit = limit;
-    }
-    const other = await openWorld();
-    other.floor(0, { group: bare.Game.floor });
-    other.floor(10, { group: bare.Left.ball });
-    other.floor(20, { group: bare.Left.ball });
-    const fallers = [
-      other.box("dynamic", 0, 1, { group: bare.Game.crate }),
-      other.box("dynamic", 1, 1, { group: again.Game.crate }),
-      other.box("dynamic", 10, 1, { group: bare.Right.ball }),
-      other.box("dynamic", 20, 1, { group: again.Left.ball }),
-    ];
-    await other.advance(60);
-    expect(fallers.map((id) => other.at(id, 0.5))).toEqual([true, false, false, false]);
   });
 
   it("every pair", async () => {

@@ -46,7 +46,6 @@ In 2D, a world holds 32 groups, of any tables:
 - A group takes its place at its first use in the world, by a collider or a query. A collider also gives one to the groups its group lists.
 - The 33rd group throws `PHYSICS:INVALID_COLLISION_GROUPS`, which names the 32 others. The refused call takes no place. Each world counts apart.
 - A `useRaycast`, `useShapeCast` or `useOverlap` whose setup succeeded keeps its places, even if a later frame is refused.
-- In a dev build, a module run again by a hot reload keeps the places of its groups: a group is known by its file, the rank of the call in the file and its name. A production build knows the object.
 
 In 3D, a world holds one table: a group of another table throws `PHYSICS:SECOND_COLLISION_TABLE` in a dev build, and a link to another table has no effect.
 

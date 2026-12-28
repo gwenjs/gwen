@@ -1,7 +1,7 @@
 /** The bits of a 2D world. */
 
 import { GwenError } from "@gwenjs/schema";
-import { devKey, listed, MAX_GROUPS, type PhysicsGroup } from "./collision-groups.js";
+import { listed, MAX_GROUPS, type PhysicsGroup } from "./collision-groups.js";
 import { PhysicsErrorCodes } from "./errors.generated.js";
 import {
   EVERY_BIT,
@@ -18,8 +18,7 @@ import type { GroupSelector } from "./types.js";
  */
 export class WorldGroups {
   declare private warned?: boolean;
-  /** By group, or in dev by what a hot reload keeps of it. */
-  private readonly bits = new Map<{ readonly name: string }, number>();
+  private readonly bits = new Map<PhysicsGroup, number>();
 
   /**
    * The membership and the filter of one collider: its `group` and those it lists, or every bit.
@@ -69,8 +68,7 @@ export class WorldGroups {
 
   /** The bit of a group, the next free one at its first use. A query makes no function. */
   private readonly bitOf = (group: PhysicsGroup): number => {
-    const key = __GWEN_DEV__ ? (group[devKey] ?? group) : group;
-    let bit = this.bits.get(key);
+    let bit = this.bits.get(group);
     if (bit === undefined) {
       if (this.bits.size === MAX_GROUPS) {
         const names = [...this.bits.keys()].map(({ name }) => name);
@@ -81,7 +79,7 @@ export class WorldGroups {
         );
       }
       bit = (1 << this.bits.size) >>> 0;
-      this.bits.set(key, bit);
+      this.bits.set(group, bit);
     }
     return bit;
   };
