@@ -18,7 +18,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
+import { promisify, stripVTControlCharacters } from "node:util";
 import { createBuilder, type Plugin } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
 import { ViteErrorCodes } from "../src/errors.generated.js";
@@ -147,7 +147,8 @@ async function vitestRun(root: string): Promise<string> {
   symlinkSync(join(tools, "vitest"), join(root, "node_modules", "vitest"), "dir");
   const cli = join(root, "node_modules", "vitest", "vitest.mjs");
   const { stdout } = await run(process.execPath, [cli, "run"], { cwd: root, env });
-  return stdout;
+  // CI colours the report.
+  return stripVTControlCharacters(stdout);
 }
 
 /** The one error of a build that imports `entry` from `importer` with no module for it. */
