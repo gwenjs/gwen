@@ -61,6 +61,7 @@ export interface UseCharacterControllerHandle {
   /**
    * Moves the body by `velocity * dt`, stopped and deflected by what it touches. It is there
    * after the next physics step: call it once per frame. Nothing while there is no live body.
+   * A `dt` of 0, as in a pause, does nothing: the move that waits and the three reads stay.
    * @param velocity - Wanted velocity in world units per second. Add the gravity yourself.
    * @param dt - Frame time in seconds.
    * @throws {GwenError} `PHYSICS2D:NOT_INITIALIZED` after the plugin teardown, `INVALID_QUERY`
@@ -169,6 +170,8 @@ export function useCharacterController(
           "useCharacterController: move() after the plugin teardown.",
         );
       }
+      // A pause: a move of nothing would take the place of the one that waits for the step.
+      if (dt === 0) return;
       if (!record.active) return;
       record.build();
       const memory = surface.memory;

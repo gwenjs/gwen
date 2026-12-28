@@ -150,6 +150,8 @@ export function createCharacterControllerMethods(
           },
           move: (desiredVelocity: Vec3, dt: number) => {
             requireLiveController(ctx, entityId);
+            // A pause: the move that waits for the step stays, and so does what the handle says.
+            if (dt === 0) return;
             // Per-frame call: `try` here, no closure. A controller that was removed is
             // skipped, as before; a registered one that Rust rejects throws.
             if (ctx.ccRegistrations.get(entityIndex)?.slotIndex === slotIndex) {
@@ -212,6 +214,7 @@ export function createCharacterControllerMethods(
         },
         move: (v: Vec3, dt: number) => {
           requireLiveController(ctx, entityId);
+          if (dt === 0) return;
           if (__GWEN_DEV__) {
             if (!ctx._emittedCCLocalWarning) {
               ctx.log.warn("CharacterController uses local fallback — step-up/slope not supported");
