@@ -145,6 +145,31 @@ describe("defineCollisions", () => {
     ]);
   });
 
+  it("non-group link", () => {
+    /** `value` as plain JS passes it: the types refuse it, an untyped call does not. */
+    const untyped = (value: unknown): string => Object.assign(JSON.parse("{}"), { value }).value;
+    const Kit = api.defineCollisions({ ground: [] });
+    const link = (value: unknown) =>
+      thrownBy(() => api.defineCollisions({ crate: [untyped(value)] }));
+
+    const made: api.PhysicsGroup[] = [];
+    const foreign = thrownBy(() =>
+      made.push(api.defineCollisions({ crate: [untyped(Kit.ground)] }).crate),
+    );
+    expect(foreign).toBeUndefined();
+    // The crate touches the bit a world gives to the ground of the kit.
+    const world = new api.WorldGroups();
+    const [, filter] = world.bitsOf({ group: made[0] }, { log: { warn: () => {} } });
+    expect(filter).toBe(world.queryBits(Kit.ground, 0));
+    expect(filter).not.toBe(0);
+
+    for (const value of [42, null, undefined, {}, { name: "ground" }, "ground"]) {
+      expect(link(value), String(value)).toMatchObject({
+        code: "PHYSICS:INVALID_COLLISION_GROUPS",
+      });
+    }
+  });
+
   it("group has name only", () => {
     const { player } = api.defineCollisions({ player: ["ground"], ground: [] });
     expect(Object.keys(player)).toEqual(["name"]);

@@ -746,6 +746,8 @@ enum Neighbour {
     Sensor,
     OneWay,
     Disabled,
+    /// Solid, with this membership and this filter.
+    Grouped(u32, u32),
 }
 
 fn over(neighbour: Neighbour, width: f32) -> Result<f32, Physics2DError> {
@@ -755,6 +757,7 @@ fn over(neighbour: Neighbour, width: f32) -> Result<f32, Physics2DError> {
     let (from, edge) = (2.0 * CHUNK, 2.0 * CHUNK + width);
     let opts = match neighbour {
         Neighbour::RefusesByGroups => material(0.5, OTHER_GROUP, u32::MAX),
+        Neighbour::Grouped(membership, filter) => material(0.5, membership, filter),
         Neighbour::OneWay => ColliderOptions {
             is_one_way: true,
             ..ground(0.5)
@@ -803,6 +806,23 @@ fn a_neighbour_that_would_not_hold_does_not_cover() -> Res {
         stopped |= stops(Neighbour::OneWay, width)?;
     }
     assert_eq!(stopped, true, "OneWay");
+    Ok(())
+}
+
+#[test]
+fn one_side_link_covers() -> Res {
+    let width = 64.0;
+    let past = 2.0 * CHUNK + width + HALF;
+    // The neighbour lists the body, then the body lists the neighbour.
+    for neighbour in [
+        Neighbour::Grouped(OTHER_GROUP, BODY_GROUP),
+        Neighbour::Grouped(GROUND_GROUP, 0),
+    ] {
+        let end = over(neighbour, width)?;
+        assert_eq!(end > past, true, "{neighbour:?}: {end}");
+    }
+    let end = over(Neighbour::Grouped(OTHER_GROUP, OTHER_GROUP), width)?;
+    assert_eq!(near(end, past - 2.0 * HALF), true, "no side: {end}");
     Ok(())
 }
 

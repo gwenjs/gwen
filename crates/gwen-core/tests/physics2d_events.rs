@@ -239,3 +239,39 @@ fn a_sensor_pair_carries_bit_3_2d() -> Result<(), Physics2DError> {
     assert_eq!(flags_of_step(&mut world)?, [[1, 8], [3, 0]]);
     Ok(())
 }
+
+#[test]
+fn one_side_is_enough() -> Result<(), Physics2DError> {
+    let mut world = PhysicsWorld::new(0.0, 0.0);
+    let grouped = |membership, filter| ColliderOptions {
+        groups: CollisionGroups { membership, filter },
+        collider_id: 0,
+        ..ColliderOptions::default()
+    };
+    // In every linked pair, only the first collider lists the other one.
+    add_box(&mut world, 1, 0.0, BodyType::Dynamic, grouped(0b001, 0b010))?;
+    add_box(&mut world, 2, 0.0, BodyType::Dynamic, grouped(0b010, 0))?;
+    for (entity, opts) in [(3, grouped(0b001, 0b010)), (4, grouped(0b010, 0))] {
+        let kind = BodyType::Dynamic;
+        let handle = world.add_rigid_body(entity, 10.0, 0.0, kind, BodyOptions::default())?;
+        world.add_ball_collider(handle, 0.5, opts)?;
+    }
+    add_box(&mut world, 5, 20.0, BodyType::Dynamic, grouped(0b001, 0))?;
+    add_box(&mut world, 6, 20.0, BodyType::Dynamic, grouped(0b010, 0))?;
+    world.set_collider_groups(5, 0, 0b001, 0b010)?;
+    // No side lists the other.
+    add_box(&mut world, 7, 30.0, BodyType::Dynamic, grouped(0b001, 0))?;
+    add_box(
+        &mut world,
+        8,
+        30.0,
+        BodyType::Dynamic,
+        grouped(0b010, 0b100),
+    )?;
+    assert_eq!(step(&mut world)?, [[1, 2, 1], [3, 4, 1], [5, 6, 1]]);
+
+    // A query is in no group: its `filter` alone says what it sees, not what a collider lists.
+    let seen = world.query_radius(20.0, 0.0, 1.0, u32::MAX, 0b010);
+    assert_eq!(seen, [6]);
+    Ok(())
+}

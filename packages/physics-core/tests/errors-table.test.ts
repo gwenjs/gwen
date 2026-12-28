@@ -23,6 +23,12 @@ function region(rel: string): string[] {
   return open === -1 || close === -1 ? [] : lines.slice(open + 1, close);
 }
 
+/** The text of one code in a page, up to the next one. */
+function entry(rel: string, code: string): string {
+  const text = region(rel).join("\n");
+  return text.split(`### PHYSICS:${code} `)[1]?.split("\n### ")[0] ?? "";
+}
+
 describe("physics-core errors table", () => {
   it("the PHYSICS table is registered and both pages hold its code", () => {
     expect(existsSync(TABLE), `${TABLE} exists`).toBe(true);
@@ -99,15 +105,25 @@ describe("physics-core errors table", () => {
   });
 
   it("causes name every caller", () => {
-    /** The text of one code in a page, up to the next one. */
-    const entry = (rel: string, code: string): string => {
-      const text = region(rel).join("\n");
-      return text.split(`### PHYSICS:${code} `)[1]?.split("\n### ")[0] ?? "";
-    };
     for (const rel of PAGES) {
       expect(entry(rel, "SECOND_COLLISION_TABLE"), rel).toContain("`groups`");
       expect(entry(rel, "SECOND_COLLISION_TABLE"), rel).toContain("`setGroup`");
       expect(entry(rel, "CONTACT_EXPIRED"), rel).toContain("`onContact`");
     }
+  });
+
+  it("3D only table", () => {
+    const table: unknown = JSON.parse(readFileSync(TABLE, "utf8"));
+    expect(table).toMatchObject({
+      codes: expect.arrayContaining([
+        expect.objectContaining({
+          name: "SECOND_COLLISION_TABLE",
+          en: expect.objectContaining({ cause: expect.stringContaining("3D only") }),
+          fr: expect.objectContaining({ cause: expect.stringContaining("3D seulement") }),
+        }),
+      ]),
+    });
+    expect(entry("docs/api/errors.md", "SECOND_COLLISION_TABLE")).toContain("3D only");
+    expect(entry("docs/fr/api/errors.md", "SECOND_COLLISION_TABLE")).toContain("3D seulement");
   });
 });
