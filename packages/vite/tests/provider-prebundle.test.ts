@@ -1,7 +1,8 @@
 /**
  * What the optimizer of the dev server is told to pre-bundle (#2036). A framework provider goes
  * through `@gwenjs/app`: a game that cannot resolve it from its root gets no such entry, so Vite
- * logs no dependency it cannot resolve. An installed package a module declares is listed too.
+ * logs no dependency it cannot resolve. An installed package a module declares is listed too, and
+ * the crawl starts from the game sources beside what Vite or the config of the game already names.
  */
 import {
   cpSync,
@@ -33,6 +34,10 @@ interface Game {
   readonly declared?: readonly Declared[];
   /** The `optimizeDeps.exclude` of the config of the game. */
   readonly exclude?: string[];
+  /** The `optimizeDeps.entries` of the config of the game. */
+  readonly entries?: string[];
+  /** The `build.rollupOptions.input` of the config of the game. */
+  readonly input?: string;
 }
 
 function install(root: string, { fixture, linked }: Declared): void {
@@ -43,8 +48,11 @@ function install(root: string, { fixture, linked }: Declared): void {
   if (linked === true) symlinkSync(folder, installed, "dir");
 }
 
-/** The client `include` list and the log of a dev server of a game that links `packages`. */
-async function optimizerOf(packages: readonly string[], { declared = [], exclude }: Game = {}) {
+/** The client lists and the log of a dev server of a game that links `packages`. */
+async function optimizerOf(
+  packages: readonly string[],
+  { declared = [], exclude, entries, input }: Game = {},
+) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "gwen-provider-")));
   const lines: string[] = [];
   const customLogger = createLogger("info");
@@ -75,12 +83,17 @@ async function optimizerOf(packages: readonly string[], { declared = [], exclude
       customLogger,
       clearScreen: false,
       plugins: gwen(),
-      optimizeDeps: exclude === undefined ? {} : { exclude },
+      optimizeDeps: {
+        ...(exclude === undefined ? {} : { exclude }),
+        ...(entries === undefined ? {} : { entries }),
+      },
+      build: input === undefined ? {} : { rollupOptions: { input } },
       server: { middlewareMode: true, hmr: false, watch: null },
     });
     const client = server.environments.client;
     await client.depsOptimizer?.scanProcessing;
-    return { include: client.config.optimizeDeps.include ?? [], lines };
+    const { include = [], entries: crawled = [] } = client.config.optimizeDeps;
+    return { include, entries: [crawled].flat(), lines };
   } finally {
     await server?.close();
     rmSync(root, { recursive: true, force: true });
@@ -117,4 +130,20 @@ it("an installed declared package is included, unless linked or excluded", async
     exclude: [writer],
   });
   expect(declaredIds(excluded.include)).toEqual(["fixture-provider-dev-state"]);
+}, 60_000);
+
+it("the crawl keeps the html pages, the build input or the entries of the config", async () => {
+  const links = ["core", "kit", "app"];
+  const scenes = "src/scenes/*.ts";
+
+  const pages = await optimizerOf(links);
+  expect(pages.entries).toEqual(expect.arrayContaining(["**/*.html", scenes]));
+
+  const listed = await optimizerOf(links, { entries: ["pages/a.html"] });
+  expect(listed.entries).toEqual(expect.arrayContaining(["pages/a.html", scenes]));
+  expect(listed.entries).not.toContain("**/*.html");
+
+  const built = await optimizerOf(links, { input: "pages/b.html" });
+  expect(built.entries).toEqual(expect.arrayContaining(["pages/b.html", scenes]));
+  expect(built.entries).not.toContain("**/*.html");
 }, 60_000);
