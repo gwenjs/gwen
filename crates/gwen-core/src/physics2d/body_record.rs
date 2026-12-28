@@ -15,3 +15,6 @@ pub const BODY_FLAG_ADD: u32 = 16;
 /// The id of the first collider of an add record; the next ones follow, plus 1 each. It is the
 /// word of `BODY_SOLVER_ITERATIONS`.
 pub const BODY_FIRST_COLLIDER: usize = 12;
+/// A bit of `COLLIDER_FLAGS`: no density was given, `COLLIDER_DENSITY` holds the default. It
+/// decides what a sensor weighs (`world/mass.rs`).
+pub const COLLIDER_FLAG_DENSITY_LEFT_OUT: u32 = 16;

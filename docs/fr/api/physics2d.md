@@ -161,7 +161,7 @@ const sig: Signature = { useDynamicBody };
 void sig;
 ```
 
-**Description.** Déclare le corps dynamique de l'acteur. Il n'a pas de forme à lui : ajoutez `useBoxCollider`, `useSphereCollider` ou `useCapsuleCollider`. Sans elles, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Champs : `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. Un corps n'a ni `layer` ni `mask` : posez un `group` sur chaque collider. Sans `mass`, la densité des formes décide. Le corps démarre à la pose du transform de l'acteur (voir [Pose et possession](#pose-and-ownership)).
+**Description.** Déclare le corps dynamique de l'acteur. Il n'a pas de forme à lui : ajoutez `useBoxCollider`, `useSphereCollider` ou `useCapsuleCollider`. Sans elles, un build de dev avertit avec `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Champs : `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. Un corps n'a ni `layer` ni `mask` : posez un `group` sur chaque collider. Sans `mass`, la densité des formes décide ; un capteur sans `density` [ne pèse rien](/fr/physics/physics2d-composables#zone-weight). Le corps démarre à la pose du transform de l'acteur (voir [Pose et possession](#pose-and-ownership)).
 
 **Retourne :** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`, `teleport`). Tant que le corps est désactivé, `applyImpulse` et `setVelocity` ne font rien. `applyForce` non plus, et une frame dont le `dt` n'est pas fini ou n'est pas au-dessus de zéro perd la force.
 
@@ -267,7 +267,7 @@ const sig: (options: BoxColliderOptions<"2d">) => BoxColliderHandle = useBoxColl
 void sig;
 ```
 
-**Description.** Ajoute une boîte au corps de l'acteur. `w` et `h` sont les tailles complètes. Les demi-étendues du collider sont `w / 2` et `h / 2`. Champs optionnels : `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `group`. Il n'y a ni `isSensor` ni `material`. `offsetX` et `offsetY` déplacent le collider par rapport au corps. Ils ne déplacent pas le corps.
+**Description.** Ajoute une boîte au corps de l'acteur. `w` et `h` sont les tailles complètes. Les demi-étendues du collider sont `w / 2` et `h / 2`. Champs optionnels : `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `group`, `density`. Il n'y a ni `isSensor` ni `material`. `offsetX` et `offsetY` déplacent le collider par rapport au corps. Ils ne déplacent pas le corps.
 
 **Retourne :** `BoxColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`)
 
@@ -301,7 +301,7 @@ const sig: (options: SphereColliderOptions<"2d">) => SphereColliderHandle = useS
 void sig;
 ```
 
-**Description.** Ajoute un cercle au corps de l'acteur. Champs : `radius`, et en option `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `group`. Il est solide par défaut. Il n'y a ni `isSensor` ni `material`.
+**Description.** Ajoute un cercle au corps de l'acteur. Champs : `radius`, et en option `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `group`, `density`. Il est solide par défaut. Il n'y a ni `isSensor` ni `material`.
 
 **Retourne :** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`). `colliderId` est l'id que rapportent les événements de collision et de capteur.
 
@@ -316,7 +316,7 @@ const sig: (options: CapsuleColliderOptions<"2d">) => CapsuleColliderHandle = us
 void sig;
 ```
 
-**Description.** Ajoute une capsule verticale, aux bouts ronds, au corps de l'acteur. `height` est la hauteur totale, d'un bout à l'autre. Sous `2 * radius`, le collider est une boule de rayon `radius`. En 3D, `height` est la longueur du cylindre. Champs : `radius`, `height`, et en option `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `group`.
+**Description.** Ajoute une capsule verticale, aux bouts ronds, au corps de l'acteur. `height` est la hauteur totale, d'un bout à l'autre. Sous `2 * radius`, le collider est une boule de rayon `radius`. En 3D, `height` est la longueur du cylindre. Champs : `radius`, `height`, et en option `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `group`, `density`.
 
 **Retourne :** `CapsuleColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`)
 
@@ -331,7 +331,7 @@ const sig: (options: PolygonColliderOptions) => PolygonColliderHandle = usePolyg
 void sig;
 ```
 
-**Description.** Ajoute un polygone convexe au corps de l'acteur. `points` est une liste de `{ x, y }` en unités monde, par rapport à l'acteur, et `offsetX` et `offsetY` les déplacent. Un polygone a 3 points ou plus, dans un sens comme dans l'autre, et se ferme tout seul. Il est convexe : un polygone concave est refusé, pas réparé. Découpez-le en plusieurs polygones. Les autres options sont celles de `useSphereCollider` sans `radius` : `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `group`. De mauvais points lèvent `PHYSICS2D:INVALID_BODY_RECORD` à la construction du corps, avec la règle dans le message.
+**Description.** Ajoute un polygone convexe au corps de l'acteur. `points` est une liste de `{ x, y }` en unités monde, par rapport à l'acteur, et `offsetX` et `offsetY` les déplacent. Un polygone a 3 points ou plus, dans un sens comme dans l'autre, et se ferme tout seul. Il est convexe : un polygone concave est refusé, pas réparé. Découpez-le en plusieurs polygones. Les autres options sont celles de `useSphereCollider` sans `radius` : `offsetX`, `offsetY`, `sensor`, `friction` (défaut 0.5), `restitution` (défaut 0), `oneWay`, `group`, `density`. De mauvais points lèvent `PHYSICS2D:INVALID_BODY_RECORD` à la construction du corps, avec la règle dans le message.
 
 **Retourne :** `PolygonColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`)
 
@@ -362,7 +362,7 @@ const sig: (options: PolylineColliderOptions) => PolylineColliderHandle = usePol
 void sig;
 ```
 
-**Description.** Ajoute au corps de l'acteur une polyligne, les segments entre ses points. `points` est une liste de `{ x, y }` en unités monde, par rapport à l'acteur, et `offsetX` et `offsetY` les déplacent. Une polyligne demande 2 points différents. Elle est ouverte et a deux faces. Elle n'a pas de masse : elle sert de sol à un corps statique ou cinématique. Les autres options sont celles de `useSphereCollider` sans `radius`, `group` compris. De mauvais points lèvent `PHYSICS2D:INVALID_BODY_RECORD` à la construction du corps, avec la règle dans le message.
+**Description.** Ajoute au corps de l'acteur une polyligne, les segments entre ses points. `points` est une liste de `{ x, y }` en unités monde, par rapport à l'acteur, et `offsetX` et `offsetY` les déplacent. Une polyligne demande 2 points différents. Elle est ouverte et a deux faces. Elle n'a pas de masse, une `density` ne lui en donne pas : elle sert de sol à un corps statique ou cinématique. Les autres options sont celles de `useSphereCollider` sans `radius`, `group` compris. De mauvais points lèvent `PHYSICS2D:INVALID_BODY_RECORD` à la construction du corps, avec la règle dans le message.
 
 Un corps glisse sur les jointures d'une polyligne. Une polyligne à sens unique marche comme une boîte à sens unique, et une capsule qui saute exactement à travers l'une de ses jointures peut finir dessus.
 
@@ -1059,7 +1059,7 @@ Aucun champ : posez un `group` sur chaque collider. Un capteur est `sensor: true
 
 ### ColliderOptions
 
-Les options de `addBoxCollider` et `addBallCollider` : `restitution?`, `friction?`, `isSensor?`, `density?`, `group?`, `colliderId?`, `offsetX?`, `offsetY?` et `oneWay?`.
+Les options de `addBoxCollider` et `addBallCollider` : `restitution?`, `friction?`, `isSensor?`, `density?`, `group?`, `colliderId?`, `offsetX?`, `offsetY?` et `oneWay?`. Un capteur ajouté par le service compte dans la masse.
 
 ### QueryFilter
 

@@ -121,6 +121,7 @@ impl PhysicsWorld {
                 }
             }
             body.recompute_mass_properties_from_colliders(&self.collider_set);
+            self.recount_mass(handle);
         }
     }
 
