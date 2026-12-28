@@ -169,7 +169,7 @@ Choisissez selon la façon dont le corps doit se déplacer :
 | `useKinematicBody(opts?)` | Piloté manuellement : se déplace sur commande, pousse les corps dynamiques. À utiliser pour les plateformes, les ascenseurs, les portes coulissantes. |
 | `useStaticBody()` | Ne bouge jamais : ancré dans l'espace. À utiliser pour le terrain, les murs, les obstacles immobiles. |
 
-Un corps démarre à la pose du transform de l'acteur, et un corps `dynamic` ou `kinematic` possède cette pose ensuite. Déplacez un corps avec `teleport(x, y)`, pas en écrivant le transform. Voir [pose et possession](/fr/api/physics2d#pose-and-ownership). Un corps `kinematic` réutilisé démarre à l'arrêt : ses vitesses sont nulles à chaque `acquire` du pool, et une vitesse posée dans `onReset` est conservée.
+Un corps démarre à la pose du transform de l'acteur, et un corps `dynamic` ou `kinematic` possède cette pose ensuite. Déplacez un corps avec `teleport(x, y)`, pas en écrivant le transform. `moveTo` d'un corps cinématique prend des unités monde, sous un parent aussi. Voir [pose et possession](/fr/api/physics2d#pose-and-ownership). Un corps `kinematic` réutilisé démarre à l'arrêt : ses vitesses sont nulles à chaque `acquire` du pool, et une vitesse posée dans `onReset` est conservée.
 
 Un corps `useKinematicBody` est construit au retour de la factory, ou à un premier usage du corps dans celle-ci. Une libération du pool le gèle jusqu'à l'acquisition suivante.
 
@@ -183,7 +183,7 @@ const CrateActor = defineActor(CratePrefab, () => {
 // Plateforme qui se déplace sur commande
 const PlatformActor = defineActor(PlatformPrefab, () => {
   const body = useKinematicBody()
-  onUpdate(({ dt }) => {
+  onUpdate(() => {
     body.setVelocity(50, 0) // Se déplacer vers la droite à vitesse constante
   })
 })
@@ -231,6 +231,8 @@ De mauvais points lèvent `PHYSICS2D:INVALID_BODY_RECORD` à la construction du 
 Un corps glisse sur les jointures d'une polyligne. Une polyligne à sens unique marche comme une boîte à sens unique, et une capsule qui saute exactement à travers l'une de ses jointures peut finir dessus.
 
 ### Options des colliders
+
+Un collider ne prend aucune échelle, ni celle de l'acteur, ni celle de son parent. L'image la prend. Multipliez les tailles. La place, elle, suit le parent.
 
 **Tous les colliders acceptent :**
 - `offsetX?: number` — Décalage X local du collider par rapport au corps (défaut: 0)
@@ -604,42 +606,28 @@ Ce qui peut surprendre :
 
 ### Personnage de plateforme
 
-Voici un motif courant : un personnage qui tombe avec la gravité, entre en collision avec le terrain et peut sauter en touchant le sol.
+Un personnage qui marche et saute avec `useCharacterController`, comme dans [Contrôleur de personnage](/fr/physics/character-controller#en-2d). `+Y` est vers le bas : un saut est une vitesse négative.
 
-```ts
-import { defineActor } from '@gwenjs/core/actor'
-import { onUpdate } from '@gwenjs/core/system'
-import { onContact, useBoxCollider, useDynamicBody } from '@gwenjs/physics2d'
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { onUpdate } from "@gwenjs/core/system";
+import { useBoxCollider, useCharacterController } from "@gwenjs/physics2d";
 
-export const PlayerActor = defineActor(PlayerPrefab, () => {
-  const body = useDynamicBody({
-    mass: 1,
-    gravityScale: 3,
-    linearDamping: 0.2
-  })
-  useBoxCollider({ w: 50, h: 50 })
+// Votre entrée : `walk.value` vaut -1, 0 ou 1.
+declare const walk: { readonly value: number };
+declare const jump: { readonly isJustTriggered: boolean };
 
-  let grounded = false
+export const PlayerActor = defineActor(definePrefab([]), () => {
+  const hero = useCharacterController();
+  useBoxCollider({ w: 50, h: 50 });
+  const velocity = { x: 0, y: 0 };
 
-  onContact((_other, contact) => {
-    if (contact.normalY < -0.7) grounded = true
-  })
-
-  onUpdate(({ input }) => {
-    // Mouvement
-    if (input.pressed('ArrowLeft')) {
-      body.setVelocity(-400, body.velocity.y)
-    } else if (input.pressed('ArrowRight')) {
-      body.setVelocity(400, body.velocity.y)
-    }
-
-    // Saut
-    if (input.justPressed('Space') && grounded) {
-      body.applyImpulse(0, 500)
-      grounded = false
-    }
-  })
-})
+  onUpdate((dt) => {
+    velocity.x = walk.value * 400;
+    velocity.y = hero.grounded ? (jump.isJustTriggered ? -600 : 0) : velocity.y + 1500 * dt;
+    hero.move(velocity, dt);
+  });
+});
 ```
 
 ## Sous le capot
@@ -676,7 +664,7 @@ body.applyForce(0, 500)
 
 // Appliquer une impulsion instantanée (N·s) — ponctuelle, immédiate
 // Utilisation : sauts, explosions, reculs
-body.applyImpulse(0, 500)
+body.applyImpulse(0, -500)
 ```
 
 ### Activation et désactivation des corps

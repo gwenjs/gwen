@@ -102,6 +102,8 @@ export const GameScene = defineScene('game', () => {
 | `near` | `number` | `0.1` | Near clipping plane. |
 | `far` | `number` | `1000` | Far clipping plane. |
 
+To follow an entity, call `follow` on the handle of `@gwenjs/camera2d` or `@gwenjs/camera3d`. `@gwenjs/camera3d` has `followThirdPerson` too.
+
 ## Camera2DHandle API
 
 ```ts check

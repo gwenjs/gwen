@@ -77,6 +77,8 @@ In 3D the node of `useTransform3D()` and its children are there at once. Under a
 - The character pushes the dynamic bodies it walks into. `applyImpulsesToDynamic: false` turns this off.
 - A hero released to a pool keeps its controller, one of the 32.
 
+A 3D lift that comes down on a hero goes through it: the hero sinks into the floor, then ends on top of the lift. To stop the lift, put a sensor under it and stop it when the sensor tells of the hero. The sensor tells of the floor too: sort by entity, or use a group.
+
 ## In 2D
 
 In 2D, `+Y` is down with the default gravity. The signs of the loop flip when `gravity.y < 0`.
@@ -151,6 +153,10 @@ export const MeetingHeroActor = defineActor(definePrefab([]), () => {
 - With a pooled hero, `die()` can run twice in one frame, so a life counter needs a guard: `if (dead) return;`. Set `dead` back to `false` in `onReset`, for the next life.
 - An entity destroyed or despawned in a callback is not told afterwards. One released to a pool is still there until the end of the frame, so it is still told.
 - A callback stays for the life of the actor, pool reuses included, and cannot be removed. `onContact` is not changed.
+
+Solid colliders of a hero, of a kinematic body and of a static body say nothing to each other: not by `onContact`, not by `onEnter`, not in `touching`. The hero hears of the two others by `onMeet`. It is the same in 2D and 3D.
+
+A kinematic block that comes at a hero that stands still goes through it in 2D and pushes it in 3D, when the hero calls `move()` at velocity 0 each frame. With no `move()` call, a 3D hero is not pushed either.
 
 ## Hero and enemies
 

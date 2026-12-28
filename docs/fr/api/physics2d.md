@@ -377,7 +377,7 @@ export const HillActor = defineActor(definePrefab([]), () => {
   usePolylineCollider({
     points: [
       { x: -200, y: 0 },
-      { x: 0, y: 60 },
+      { x: 0, y: -60 },
       { x: 200, y: 0 },
     ],
   });
@@ -387,6 +387,10 @@ export const HillActor = defineActor(definePrefab([]), () => {
 ### Zones de déclenchement {#trigger-zones}
 
 Chaque poignée de collider d'un acteur, capteur ou solide, dit qui le touche. `touching` est le nombre d'autres qui le touchent après le dernier pas. `onEnter(fn)` exécute `fn(other)` quand l'entité `other` commence à le toucher, `onExit(fn)` quand elle ne le touche plus, même si elle meurt. Une entité avec plusieurs colliders compte une fois. Les fonctions s'exécutent après `physics:collision` et `onContact`, et restent d'une vie à l'autre d'un acteur en pool. Après `remove()`, un retour au pool ou un despawn, `touching` vaut 0 et elles ne s'exécutent pas. Une exception dans l'une d'elles fait comme une exception dans `onContact`. Tous les chunks de tilemap comptent pour un dans `touching` et n'appellent aucune fonction : `touching > 0` dit qu'un pied est au sol.
+
+Les colliders solides d'un héros, d'un corps cinématique et d'un corps statique ne se disent rien : ni par `onContact`, ni par `onEnter`, ni dans `touching`. Le héros connaît les deux autres par `onMeet`. C'est pareil en 2D et en 3D.
+
+Un bloc cinématique qui arrive sur un héros immobile le traverse en 2D et le pousse en 3D, quand le héros appelle `move()` avec une vitesse nulle à chaque frame. Sans appel à `move()`, un héros 3D n'est pas poussé non plus.
 
 ```ts check
 import { defineActor, definePrefab } from "@gwenjs/core/actor";

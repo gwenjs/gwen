@@ -377,7 +377,7 @@ export const HillActor = defineActor(definePrefab([]), () => {
   usePolylineCollider({
     points: [
       { x: -200, y: 0 },
-      { x: 0, y: 60 },
+      { x: 0, y: -60 },
       { x: 200, y: 0 },
     ],
   });
@@ -387,6 +387,10 @@ export const HillActor = defineActor(definePrefab([]), () => {
 ### Trigger zones {#trigger-zones}
 
 Every collider handle of an actor, sensor or solid, says who touches it. `touching` is how many others touch it after the last step. `onEnter(fn)` runs `fn(other)` when the entity `other` starts to touch it, `onExit(fn)` when it touches it no more, also when it dies. An entity with several colliders counts once. The functions run after `physics:collision` and `onContact`, and stay for every life of a pooled actor. After `remove()`, a release or a despawn, `touching` is 0 and they do not run. A throw in one does what a throw in `onContact` does. All the tilemap chunks count as one in `touching` and call no function: `touching > 0` says that a foot is on the ground.
+
+Solid colliders of a hero, of a kinematic body and of a static body say nothing to each other: not by `onContact`, not by `onEnter`, not in `touching`. The hero hears of the two others by `onMeet`. It is the same in 2D and 3D.
+
+A kinematic block that comes at a hero that stands still goes through it in 2D and pushes it in 3D, when the hero calls `move()` at velocity 0 each frame. With no `move()` call, a 3D hero is not pushed either.
 
 ```ts check
 import { defineActor, definePrefab } from "@gwenjs/core/actor";

@@ -77,6 +77,8 @@ En 3D, le nœud de `useTransform3D()` et ses enfants y sont aussitôt. Sous un p
 - Le personnage pousse les corps dynamiques qu'il rencontre. `applyImpulsesToDynamic: false` le désactive.
 - Un héros rendu au pool garde son contrôleur, l'un des 32.
 
+Un ascenseur 3D qui descend sur un héros le traverse : le héros s'enfonce dans le sol, puis finit sur l'ascenseur. Pour arrêter l'ascenseur, mettez un capteur dessous et arrêtez-le quand le capteur signale le héros. Le capteur signale aussi le sol : triez par entité ou utilisez un groupe.
+
 ## En 2D
 
 En 2D, `+Y` va vers le bas avec la gravité par défaut. Les signes de la boucle s'inversent quand `gravity.y < 0`.
@@ -151,6 +153,10 @@ export const MeetingHeroActor = defineActor(definePrefab([]), () => {
 - Avec un héros en pool, `die()` peut tourner deux fois dans une frame : un compteur de vies a besoin d'une garde, `if (dead) return;`. Remettez `dead` à `false` dans `onReset`, pour la vie suivante.
 - Une entité détruite ou retirée dans un callback n'est plus signalée ensuite. Une entité rendue au pool est encore là jusqu'à la fin de la frame : elle est encore signalée.
 - Un callback reste pour toute la vie de l'acteur, réutilisations du pool comprises, et ne se retire pas. `onContact` ne change pas.
+
+Les colliders solides d'un héros, d'un corps cinématique et d'un corps statique ne se disent rien : ni par `onContact`, ni par `onEnter`, ni dans `touching`. Le héros connaît les deux autres par `onMeet`. C'est pareil en 2D et en 3D.
+
+Un bloc cinématique qui arrive sur un héros immobile le traverse en 2D et le pousse en 3D, quand le héros appelle `move()` avec une vitesse nulle à chaque frame. Sans appel à `move()`, un héros 3D n'est pas poussé non plus.
 
 ## Héros et ennemis
 
