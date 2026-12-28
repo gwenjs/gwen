@@ -1,4 +1,4 @@
-import { createEngine, useEngine } from "@gwenjs/core";
+import { asFullEngine, createEngine, useEngine } from "@gwenjs/core";
 import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
 import { defineScene, onEnter } from "@gwenjs/core/scene";
 import * as glue from "@gwenjs/core/wasm/light/factory";
@@ -34,6 +34,16 @@ export const Main = defineScene("main", () => {
       crowd,
       ask: (url, key = url) => renderer.pictureOf(engine, { kind: "image", key, url }),
       pictureOf: renderer.pictureOf,
+      askInSetup: async (url) => {
+        let asked: renderer.Picture | undefined;
+        await engine.use({
+          name: "pictures:renderer",
+          setup(given) {
+            asked = renderer.pictureOf(asFullEngine(given), { kind: "image", key: url, url });
+          },
+        });
+        return asked;
+      },
       // A second engine needs the same core glue as the generated entry.
       createEngine: () => createEngine({ glue }),
       keep: (url, bitmap) => void bitmaps.set(url, bitmap),

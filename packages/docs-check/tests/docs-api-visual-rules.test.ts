@@ -114,8 +114,8 @@ const PICTURE_POINTS = [
     fr: "Il ne ferme jamais un `ImageBitmap` d'`assets` : ce n'est pas le sien. Les textures GPU appartiennent à chaque renderer.",
   },
   {
-    en: "A picture of `@gwenjs/assets` is an `ImageBitmap`, with its alpha already multiplied. What the loader makes itself is always an `HTMLImageElement`, not multiplied. `pictureOf` changes nothing: a WebGL renderer tests `source instanceof ImageBitmap`.",
-    fr: "Une image de `@gwenjs/assets` est un `ImageBitmap`, avec son alpha déjà multiplié. Ce que le chargeur fabrique lui-même est toujours un `HTMLImageElement`, non multiplié. `pictureOf` ne change rien : un renderer WebGL teste `source instanceof ImageBitmap`.",
+    en: "A picture of the official `assets` package is an `ImageBitmap`, with its alpha already multiplied. What the loader makes itself is always an `HTMLImageElement`, not multiplied. `pictureOf` changes nothing: a WebGL renderer tests `source instanceof ImageBitmap`.",
+    fr: "Une image du paquet officiel `assets` est un `ImageBitmap`, avec son alpha déjà multiplié. Ce que le chargeur fabrique lui-même est toujours un `HTMLImageElement`, non multiplié. `pictureOf` ne change rien : un renderer WebGL teste `source instanceof ImageBitmap`.",
   },
   {
     en: 'A url of another origin is loaded with `crossOrigin = "anonymous"`, else a canvas and WebGL refuse its pixels later. A url of the same origin gets no attribute, so a CSS picture of the same file can use the same cache.',
