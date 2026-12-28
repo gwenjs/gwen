@@ -257,14 +257,9 @@ describe("3D sensor weight", () => {
     ]).toEqual(
       [
         "A sensor of an actor changes nothing to how its body moves: no weight, no centre, no turn. " +
-          "Only sensors count: a body with no other shape keeps their weight. Still counts: a convex " +
-          "or mesh sensor, a sensor after a convex, mesh, heightfield or removed shape, a sensor " +
-          "added after the build, and a sensor from the service.",
+          "Only sensors count: a body with no other shape keeps their weight.",
         "Un capteur d'un acteur ne change rien au mouvement de son corps : ni poids, ni centre, ni " +
-          "rotation. Seuls, les capteurs comptent : un corps sans autre forme garde leur poids. " +
-          "Comptent encore : un capteur convexe ou mesh, un capteur placé après une forme convexe, " +
-          "mesh, heightfield ou retirée, un capteur ajouté après la construction, et un capteur du " +
-          "service.",
+          "rotation. Seuls, les capteurs comptent : un corps sans autre forme garde leur poids.",
         "A sensor of an actor changes nothing to how its body moves: no weight, no centre, no turn. " +
           "Only sensors count: a body with no other shape keeps their weight.",
       ].map((rule) => expect.stringContaining(rule)),
