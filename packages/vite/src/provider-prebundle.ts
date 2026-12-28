@@ -59,11 +59,15 @@ const declaredPackages = (app: DeclaredApp): string[] =>
  * The `optimizeDeps.include` entries of the framework providers this game installs. One that does
  * not resolve from `root` through `@gwenjs/app` is left out: Vite would log it as an error.
  */
-export function providerIncludes(app: DeclaredApp | undefined, root: string): string[] {
+export function providerIncludes(
+  app: DeclaredApp | undefined,
+  root: string,
+  named: readonly string[] = [],
+): string[] {
   const appDir = packageDir("@gwenjs/app", root);
   if (app === undefined || appDir === undefined) return [];
   const providers = app.frameworkProviderSources;
-  return declaredPackages(app)
+  return packagesOf([...declaredPackages(app), ...named])
     .filter((src) => providers.has(src) && packageDir(src, appDir) !== undefined)
     .map((src) => `@gwenjs/app > ${src}`);
 }
@@ -80,19 +84,13 @@ function modulePackages(app: DeclaredApp, root: string, packages = declaredPacka
   return { installed, linked };
 }
 
-/**
- * The imports the optimizer keeps: the engine entries, and each linked package a module declares.
- * A linked one is not pre-bundled, so it still hot swaps.
- */
+/** What the optimizer keeps as an import: engine entries, linked declared packages (they hot swap). */
 export function prebundleExternals(app: DeclaredApp | undefined, root: string): string[] {
   const entries = optimizerExternals(app?.contractLinks);
   return app === undefined ? entries : [...entries, ...modulePackages(app, root).linked];
 }
 
-/**
- * Patterns, from `root`, of the game files the entry imports: the scenes, the local plugins and the
- * declarations, of the config or of a module, that are a path.
- */
+/** Patterns, from `root`, of the files the entry imports: scenes, local plugins and path rows. */
 function gameEntries({ pluginsDir, plugins }: GameSources, root: string): string[] {
   const pattern = (file: string): string => relative(root, file).split(sep).join("/");
   const entries = ["src/scenes/*.ts", "!src/scenes/_*"];
@@ -112,9 +110,8 @@ function gameEntries({ pluginsDir, plugins }: GameSources, root: string): string
 }
 
 /**
- * What the crawl of the optimizer starts from when the config of the game names no
- * `optimizeDeps.entries`: the build input, else the pages. Naming entries replaces both, and the
- * folders Vite leaves out with them.
+ * With no `optimizeDeps.entries` in the config: the build input, else the pages. Naming entries
+ * replaces both, and the folders Vite leaves out with them.
  */
 function viteEntries(config: UserConfig): string[] {
   if (config.optimizeDeps?.entries !== undefined) return [];
@@ -148,9 +145,11 @@ export function prebundlePlugin(
         if (declared === undefined) return;
         const excluded = config.optimizeDeps?.exclude ?? [];
         const gameRoot = resolve(config.root ?? process.cwd());
+        const { bootstrapDeclarations: boot, pluginDeclarations: moduleRows } = declared;
+        const rows = [...sources().plugins, ...boot, ...moduleRows];
         // A transform adds the import of an auto-import, so the crawl never reads it.
         const autoImported = declared.autoImports.map((row) => row.from);
-        const named = packagesOf([...declaredPackages(declared), ...autoImported]);
+        const named = packagesOf([...rows.map((row) => row.src), ...autoImported]);
         const { installed } = modulePackages(declared, gameRoot, named);
         // A pre-bundled chunk keeps `#gwen/<x>`: the module behind it must be in the first run.
         const engine = ENGINE_ENTRIES.map((entry) => entry.target).filter(
@@ -159,11 +158,10 @@ export function prebundlePlugin(
         const include = [...installed, ...engine].filter(
           (src) => !excluded.some((name) => src === name || src.startsWith(`${name}/`)),
         );
-        const { bootstrapDeclarations: boot, pluginDeclarations: moduleRows } = declared;
-        const plugins = [...sources().plugins, ...boot, ...moduleRows];
-        const game = gameEntries({ ...sources(), plugins }, gameRoot);
+        const game = gameEntries({ ...sources(), plugins: rows }, gameRoot);
         const entries = [...viteEntries(config), ...game];
-        return { optimizeDeps: { include, entries } };
+        const provided = providerIncludes(declared, gameRoot, named);
+        return { optimizeDeps: { include: [...include, ...provided], entries } };
       },
     },
     configResolved(config) {
