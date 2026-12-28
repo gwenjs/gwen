@@ -16,7 +16,7 @@ import { defineCollisions } from "@gwenjs/physics-core";
 export const Groups = defineCollisions({ player: ["ground"], ground: [] });
 ```
 
-Each list names the groups that one group touches. One side is enough. Each `Groups.x` holds `name`, `membership` and `filter`. A table holds 32 groups at most.
+Each list names the groups that one group touches. One side is enough. Each `Groups.x` is a value that shows `name` only. A table holds 32 groups at most.
 
 ## Public exports
 

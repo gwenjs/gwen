@@ -18,7 +18,7 @@ const Groups = defineCollisions({
   enemy: ['ground'],
   ground: [],
 })
-const filter: number = Groups.player.filter
+const name: string = Groups.player.name
 
 const pose: KinematicBodyOptions<'2d'> = {
   initialPosition: { x: 0, y: 2 },
@@ -32,9 +32,9 @@ const pose: KinematicBodyOptions<'2d'> = {
 
 `defineCollisions` takes a table: each key is a group, its list names the groups it touches. The example at the top of the page builds one.
 
-- `Groups.player` is a frozen `PhysicsGroup`: `name`, `membership` (one bit, in key order) and `filter` (the bits it touches), both unsigned.
+- `Groups.player` is a frozen `PhysicsGroup`, a value you pass to a collider or a query. It shows `name` only.
 - One side of a link is enough. A group touches itself only when it lists itself.
-- A group with no link also holds the next bit in `filter`: it touches no group of the table, and still matches masks `0xffffffff`.
+- A group with no link touches no group of the table, and still meets a collider with no group.
 - A name that is not a key is a type error. It throws `PHYSICS:INVALID_COLLISION_GROUPS` at run time, as more than 32 groups do.
 
 `getColliderGroup(engine, entityId, colliderId)` returns the group that collider of `entityId` has now in `engine`, or `undefined` with none. A dimension that makes a contact of its own reads `otherGroup` with it: `onMeet` of the 2D and 3D characters does. `createMeets(ownership, size, contactOf)` is for a dimension too: it keeps who a character was told it met, and calls its callbacks. A game calls `onMeet`.

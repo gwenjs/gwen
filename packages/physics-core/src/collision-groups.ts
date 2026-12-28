@@ -5,7 +5,8 @@
 import { GwenError } from "@gwenjs/schema";
 import { PhysicsErrorCodes } from "./errors.generated.js";
 
-const brand: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsGroup");
+/** On each group: its membership and its filter inside its table. */
+export const masks: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsGroup");
 
 /** Dev only, on each group: its whole table, as text. */
 export const tableId: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsTable");
@@ -16,11 +17,7 @@ const MAX_GROUPS = 32;
 /** One group of a {@link defineCollisions} table. Only that function makes one. */
 export interface PhysicsGroup {
   readonly name: string;
-  /** The bit of the group, unsigned. */
-  readonly membership: number;
-  /** The bits of the groups it touches, unsigned. */
-  readonly filter: number;
-  readonly [brand]: true;
+  readonly [masks]: readonly [membership: number, filter: number];
   readonly [tableId]?: string;
 }
 
@@ -88,9 +85,7 @@ export function defineCollisions(
       const touched = filter || 1 << ((index + 1) % MAX_GROUPS);
       const group: PhysicsGroup = {
         name,
-        membership: (1 << index) >>> 0,
-        filter: touched >>> 0,
-        [brand]: true,
+        [masks]: [(1 << index) >>> 0, touched >>> 0],
         ...dev,
       };
       return [name, Object.freeze(group)];
