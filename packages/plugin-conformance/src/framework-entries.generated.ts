@@ -712,6 +712,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "getColliderGroup",
     "guardOwner",
     "isStaleEntity",
+    "linkGroups",
     "onAnyContact",
     "onContact",
     "onContactEnd",

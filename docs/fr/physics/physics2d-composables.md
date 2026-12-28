@@ -382,7 +382,7 @@ Le `group` d'un collider de chunk l'emporte sur celui du chunk. Un chunk de mêm
 - Deux groupes sans lien se traversent, sans événement de contact ni de capteur.
 - Un collider sans `group` touche tous les groupes.
 - Une table contient 32 groupes au plus.
-- Un monde utilise une seule table. En dev, une seconde lève `PHYSICS:SECOND_COLLISION_TABLE`.
+- Un monde peut utiliser plusieurs tables. Il contient 32 groupes en tout, et le 33e est refusé.
 
 Une requête prend aussi un groupe, dans `groups`, seul ou dans une liste. Elle voit les colliders de ce `group`, quoi qu'ils touchent, et ceux sans `group`, présents dans tous les groupes.
 
@@ -399,6 +399,39 @@ export function enemyAhead(physics: Physics2DAPI, x: number, y: number): boolean
   return hit.hit;
 }
 ```
+
+### Mélanger les groupes d'un paquet et de votre jeu
+
+Un paquet peut vous donner sa table, et une liste de votre table peut nommer ses groupes. Ici, une caisse du jeu repose sur le sol d'un kit, et le héros et les ennemis du kit la cognent :
+
+```ts check
+import { defineCollisions } from "@gwenjs/physics2d";
+
+// `Kit` vient d'un paquet : cette table n'est pas celle du jeu.
+const Kit = defineCollisions({ hero: ["ground", "enemy"], enemy: ["ground"], ground: [] });
+
+export const Groups = defineCollisions({ crate: [Kit.hero, Kit.enemy, Kit.ground, "crate"] });
+```
+
+`linkGroups(a, b)` lie deux groupes quand le jeu ne possède aucune des deux tables, comme le héros d'un paquet et l'ennemi d'un autre :
+
+```ts check
+import { defineCollisions, linkGroups } from "@gwenjs/physics2d";
+
+// Deux paquets qui ne se connaissent pas.
+const Heroes = defineCollisions({ hero: ["ground"], ground: [] });
+const Foes = defineCollisions({ enemy: ["ground"], ground: [] });
+
+// En haut d'un fichier, à côté de la table de votre jeu.
+linkGroups(Heroes.hero, Foes.enemy);
+```
+
+Les règles :
+
+- Un lien n'est pas une appartenance. Une caisse qui ne liste que `Kit.ground` s'y pose, mais le héros du kit la traverse, et une requête sur `Kit.ground` ne la voit pas. La table complète est `crate: [Kit.hero, Kit.enemy, Kit.ground, "crate"]`.
+- Un collider sans groupe touche tous les groupes. Donnez un groupe à votre caisse, sinon elle prend les pièces.
+- Un monde contient 32 groupes, toutes tables confondues. Le 33e est refusé.
+- Appelez `linkGroups` avant de créer les corps. Un collider créé avant l'appel garde ce qu'il avait : `setGroup` avec le même groupe le rafraîchit.
 
 ## Joints {#joints}
 

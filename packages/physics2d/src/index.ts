@@ -29,7 +29,7 @@ export const onContact: (cb: (other: EntityId, contact: Contact2D) => void) => v
 export const onAnyContact: (
   cb: (a: EntityId, b: EntityId, contact: Contact2D) => void,
 ) => () => void = anyContact;
-export { defineCollisions } from "@gwenjs/physics-core";
+export { defineCollisions, linkGroups } from "@gwenjs/physics-core";
 export type { PhysicsGroup } from "@gwenjs/physics-core";
 export { usePhysics2D, useRigidBody, useCollider } from "./composables";
 export {
