@@ -317,9 +317,9 @@ impl EngineCore {
         let max_entities = self.entity_manager.max_entities();
         for index in 0..max_entities {
             let generation = self.get_entity_generation(index);
-            // A deleted wasm entity keeps its record and its transform node.
-            // That slot stays zero. A missing record is packed: the node is
-            // keyed by this generation, which is u32::MAX until the slot exists.
+            // A deleted wasm entity keeps its record, not its transform node, and
+            // `delete_entity` zeroed its slot. A missing record is packed: the node
+            // is keyed by this generation, which is u32::MAX until the slot exists.
             let wasm_record = self.entity_manager.get_generation(index).is_some();
             if wasm_record && !self.is_alive(index, generation) {
                 continue;
