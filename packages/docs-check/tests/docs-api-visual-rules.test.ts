@@ -320,6 +320,10 @@ describe("docs #gwen/visual rules", () => {
         fr: "Un texte vide, ou jamais donné, ne prend pas de place dans la pile, comme un texte caché.",
       },
       {
+        en: "The texts belong to the whole screen, not to a viewport: with two viewports, or when one goes away, they stay in the corners of the screen.",
+        fr: "Les textes appartiennent à tout l'écran, pas à un viewport : avec deux viewports, ou quand l'un disparaît, ils restent dans les coins de l'écran.",
+      },
+      {
         en: "The look of the text (font, colour, CSS hook) belongs to each renderer.",
         fr: "L'apparence du texte (police, couleur, prise CSS) appartient à chaque renderer.",
       },
