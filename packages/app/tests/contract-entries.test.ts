@@ -131,9 +131,12 @@ describe("contract entries", () => {
       writeFileSync(
         path.join(dir, "tsconfig.json"),
         JSON.stringify({
-          extends: "../../../../../tsconfig.base.json",
-          compilerOptions: { noEmit: true, skipLibCheck: true, types: ["node"] },
+          // The config of this package: the test names no file outside it.
+          extends: fileURLToPath(new URL("../tsconfig.json", import.meta.url)),
+          compilerOptions: { noEmit: true, composite: false, incremental: false },
           include: Object.keys(files),
+          // The package config excludes `tests/fixtures`, where this folder is.
+          exclude: [],
         }),
       );
       let output = "";

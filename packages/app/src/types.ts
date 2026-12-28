@@ -130,7 +130,7 @@ export interface GwenUserConfig {
    *
    * @example
    * ```ts
-   * contracts: { visual: "@gwenjs/renderer-three" }
+   * contracts: { visual: "my-renderer" }
    * ```
    */
   contracts?: { readonly [Entry in keyof GwenContractEntries]?: string };
