@@ -433,7 +433,8 @@ describe("groups of several tables in one world", () => {
     expect([entered, world.y(ball) < -2]).toEqual([[ball], true]);
   });
 
-  it("hot reload", async () => {
+  // Dev only: production reads no stack (`no dev key shipped`, in physics-core)
+  it.runIf(__GWEN_DEV__)("hot reload", async () => {
     edit.done = false;
     const { Kit } = await import("./fixtures/collision-groups-kit");
     const first = await load(0).catch((error: unknown) => error);
@@ -458,19 +459,17 @@ describe("groups of several tables in one world", () => {
       world.remove(fallers);
       return rests;
     };
-    // More runs than a world has bits, edited every other time. Production: new groups.
-    const runs = __GWEN_DEV__ ? 40 : 1;
-    const kept = __GWEN_DEV__ ? [true, true, false, true] : [false, false, false, true];
-    for (let run = 1; run <= runs; run += 1) {
+    // More runs than a world has bits, edited every other time.
+    for (let run = 1; run <= 40; run += 1) {
       edit.done = run % 2 === 1;
-      expect(await holds(await load(run))).toEqual(kept);
+      expect(await holds(await load(run))).toEqual([true, true, false, true]);
     }
 
     let free = 0;
     const take = () => world.box("fixed", free * 2, 50, { group: single(`free${free}`) });
     while (free < 40 && thrown(() => void take()) === undefined) free += 1;
-    // Dev: `Kit.ground`, `floor`, `crate` and the two `ball`, and no more over the runs.
-    expect(free).toBe(__GWEN_DEV__ ? 27 : 25);
+    // `Kit.ground`, `floor`, `crate` and the two `ball`, and no more over the runs.
+    expect(free).toBe(27);
 
     // With no file in the stack, or no way to read it, the object is the key: nothing throws.
     edit.done = false;
