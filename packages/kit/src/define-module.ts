@@ -141,6 +141,7 @@ export function validateGwenModule(
  * // gwen.config.ts: modules: [physics2d({ gravity: 4 })]
  * ```
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function defineGwenModule<Options extends object = Record<string, never>>(
   definition: GwenModuleDefinition<Options>,
 ): GwenModuleFactory<Options> {

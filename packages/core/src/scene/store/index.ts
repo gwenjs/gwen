@@ -73,6 +73,7 @@ export function useStore<State extends object>(store: StoreDefinition<State>): S
  * export const Run = defineStore("run", () => ({ score: 0, coins: 0 }));
  * ```
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function defineStore<State extends object & { [K in keyof State]: Savable<State[K]> }>(
   name: string,
   init: () => State,

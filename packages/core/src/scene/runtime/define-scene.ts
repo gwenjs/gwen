@@ -128,6 +128,7 @@ export function defineScene<
 ): SceneFactory<N>;
 // The implementation signature is loose on purpose: inside it the name is a plain string, so
 // `self.onEnter` is the untyped composable. The overload above is the typed contract.
+/* @__NO_SIDE_EFFECTS__ */
 export function defineScene(
   name: GwenSceneName,
   factory: (self: SceneSelf) => void,

@@ -47,7 +47,7 @@ function game(name: string, options: string): string {
   );
   write(
     "src/scenes/main.ts",
-    `import { defineScene } from "@gwenjs/core/scene";\nimport { Ground } from "../ground";\nexport const Main = defineScene("main", () => {\n  void Ground;\n});\n`,
+    `import { defineScene } from "@gwenjs/core/scene";\nimport { Ground } from "../ground";\nexport const Main = defineScene("main", () => {\n  console.log(Ground);\n});\n`,
   );
   write(
     "src/ground.ts",

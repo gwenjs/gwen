@@ -14,6 +14,7 @@ const BridgeErrorCodes = {
 // Declared once in `@gwenjs/schema`. Core re-exports them from this entry.
 export type { WasmSurfaceHandle, WasmSurfaceSpec };
 
+/* @__NO_SIDE_EFFECTS__ */
 export function defineWasmSurface<Exports extends object = WasmEngineBase>(
   spec: WasmSurfaceSpec<Exports>,
 ): WasmSurfaceSpec<Exports> {

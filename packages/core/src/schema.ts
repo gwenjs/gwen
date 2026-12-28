@@ -515,6 +515,7 @@ export function defineComponent<const N extends string, S extends ComponentSchem
   factory: () => ComponentBody<S>,
 ): ComponentDefinition<S, N>;
 
+/* @__NO_SIDE_EFFECTS__ */
 export function defineComponent<const N extends string, S extends ComponentSchema>(
   nameOrConfig:
     | N
