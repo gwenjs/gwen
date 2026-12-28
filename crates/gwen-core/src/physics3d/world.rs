@@ -56,6 +56,7 @@ mod colliders;
 mod forces;
 mod joints;
 mod kinematic;
+mod mass;
 mod meshes;
 mod queries;
 mod shapes;
@@ -531,15 +532,16 @@ impl PhysicsWorld3D {
             .friction(params.friction)
             .restitution(params.restitution)
             .collision_groups(groups)
-            .user_data(pack_user_data(entity_index, params.collider_id))
-            .active_events(ActiveEvents::COLLISION_EVENTS)
-            .build();
+            .active_events(ActiveEvents::COLLISION_EVENTS);
+        let ids = pack_user_data(entity_index, params.collider_id);
+        let collider = mass::build_with_ids(collider, ids);
 
         let ch =
             self.collider_set
                 .insert_with_parent(collider, body_handle, &mut self.rigid_body_set);
         self.collider_handles
             .insert((entity_index, params.collider_id), ch);
+        self.recount_mass(body_handle);
         Ok(())
     }
 
@@ -619,6 +621,7 @@ impl PhysicsWorld3D {
             return false;
         };
         body.set_body_type(kind_to_body_type(kind), true);
+        self.recount_mass(handle);
         true
     }
 }

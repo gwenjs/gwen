@@ -1,5 +1,6 @@
 //! Reads the records of a build buffer (`body_record`): every check, then one body at a time.
 
+use super::mass;
 use super::shapes::{capsule_shape, primitive_shape};
 use super::validate::{check_collider_density, check_rotation};
 use super::*;
@@ -103,7 +104,12 @@ impl PhysicsWorld3D {
         }
         for (id, part) in colliders.as_chunks::<COLLIDER_WORDS>().0.iter().enumerate() {
             // Checked by `check_body_records`, so no record is refused here.
-            if let Ok((shape, params)) = record_collider(part, id as u32) {
+            if let Ok((mut shape, params)) = record_collider(part, id as u32) {
+                // A given 0 counts as left out on a body with a mass: a zone at 0 changes nothing.
+                let zero = total_mass && f32::from_bits(part[COLLIDER_DENSITY]) == 0.0;
+                if zero || part[COLLIDER_FLAGS] & COLLIDER_FLAG_DENSITY_LEFT_OUT != 0 {
+                    shape.user_data = mass::LEFT_OUT;
+                }
                 self.insert_collider(slot, params, shape)?;
             }
         }

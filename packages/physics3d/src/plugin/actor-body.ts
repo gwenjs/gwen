@@ -139,6 +139,7 @@ function writeAndBuild(
     const bits =
       (isSensor ? at.COLLIDER_FLAG_SENSOR : 0) |
       (oneWay ? at.COLLIDER_FLAG_ONE_WAY : 0) |
+      (collider.density === undefined ? at.COLLIDER_FLAG_DENSITY_LEFT_OUT : 0) |
       (axis === "x" ? at.COLLIDER_FLAG_AXIS_X : axis === "z" ? at.COLLIDER_FLAG_AXIS_Z : 0);
     words.set([kind, bits], base + at.COLLIDER_KIND);
     floats.set([a, b, offsetX, offsetY, friction, restitution, density], base + at.COLLIDER_A);

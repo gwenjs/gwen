@@ -196,6 +196,9 @@ impl PhysicsWorld3D {
             // wake_up = true so the parent body re-enters the active island.
             true,
         );
+        if let Some(&body) = self.entity_handles.get(&entity_index) {
+            self.recount_mass(body);
+        }
         Ok(())
     }
 }
