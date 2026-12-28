@@ -142,4 +142,11 @@ describe("defineCollisions", () => {
       [2, 1],
     ]);
   });
+
+  it("group has name only", () => {
+    const { player } = api.defineCollisions({ player: ["ground"], ground: [] });
+    expect(Object.keys(player)).toEqual(["name"]);
+    expect(["membership" in player, "filter" in player]).toEqual([false, false]);
+    expect(Object.isFrozen(player)).toBe(true);
+  });
 });
