@@ -777,6 +777,14 @@ Cause. A renderer's `mount()` threw. The render host reported it on `engine.erro
 
 Cause. A renderer service failed `runConformanceTests`, `runSurfaceConformance` or `runSurfacePluginConformance`. Fix. Update the renderer plugin to the `RendererService` contract.
 
+### RENDERER:IMAGE_LOAD_FAILED {#renderer-image-load-failed}
+
+Cause. `pictureOf` could not load a picture: a wrong url, a file that is not a picture, or a server of another origin that does not allow the game. Fix. Check the url of the message. A server of another origin must send `Access-Control-Allow-Origin`.
+
+### RENDERER:COLOR_INVALID {#renderer-color-invalid}
+
+Cause. `checkHexColor` was given a text that is not a hex colour. Thrown in development only. Fix. Write `#rgb` or `#rrggbb`.
+
 ### RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE {#renderer-screen-resize-observer-not-available}
 
 Cause. `ResizeObserver` is missing and no `sizeProvider` was set. Fix. Provide `screenSizeProvider` from a runtime plugin.
