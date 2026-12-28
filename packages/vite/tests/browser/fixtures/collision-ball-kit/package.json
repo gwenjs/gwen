@@ -1,0 +1,6 @@
+{
+  "name": "fixture-ball-kit",
+  "private": true,
+  "type": "module",
+  "exports": "./index.js"
+}
