@@ -1075,6 +1075,8 @@ struct Wall {
     z: f32,
     half: (f32, f32),
     yaw: f32,
+    /// How far along x the box is from its body.
+    reach: f32,
 }
 
 /// A wall across `x`, 20 m long.
@@ -1086,6 +1088,7 @@ fn wall(entity: u32, kind: u8, x: f32) -> Wall {
         z: 0.0,
         half: (THIN, 10.0),
         yaw: 0.0,
+        reach: 0.0,
     }
 }
 
@@ -1103,19 +1106,28 @@ struct Room {
 
 impl Room {
     fn new(hz: f32, gravity: bool, walls: &[Wall]) -> Checked<Self> {
-        let mut world = floored();
+        Self::at(0.0, hz, gravity, walls)
+    }
+
+    /// The same room, `x0` metres along x.
+    fn at(x0: f32, hz: f32, gravity: bool, walls: &[Wall]) -> Checked<Self> {
+        let mut world = new_world();
+        solid(
+            &mut world,
+            floor_shape().translation(Vector::new(x0, -0.5, 0.0)),
+        );
         for wall in walls {
-            body(&mut world, wall.entity, wall.kind, wall.x, 1.0);
-            let pose = Pose::from_parts(
-                Vector::new(wall.x, 1.0, wall.z),
-                Rotation::from_rotation_y(wall.yaw),
-            );
+            let x = x0 + wall.x - wall.reach;
+            body(&mut world, wall.entity, wall.kind, x, 1.0);
+            let turn = Rotation::from_rotation_y(wall.yaw);
+            let pose = Pose::from_parts(Vector::new(x, 1.0, wall.z), turn);
             let handle = world.entity_handles[&wall.entity];
             world.rigid_body_set[handle].set_position(pose, true);
-            let shape = ColliderBuilder::cuboid(wall.half.0, 1.0, wall.half.1);
+            let offset = turn.inverse() * (Vector::X * wall.reach);
+            let shape = ColliderBuilder::cuboid(wall.half.0, 1.0, wall.half.1).translation(offset);
             attach(&mut world, wall.entity, shape);
         }
-        body(&mut world, 0, KINEMATIC, 0.0, REST);
+        body(&mut world, 0, KINEMATIC, x0, REST);
         attach(&mut world, 0, capsule());
         world.add_character_controller(0, 0.35, 45.0, SKIN, 0.2, true, true)?;
         world.step(1.0 / hz)?;
@@ -1163,10 +1175,10 @@ impl Room {
     }
 }
 
-/// Takes `legs` of one second in turn. With the doors as static walls, the hero is at the same
-/// places to 1 mm, at each rate, in each loop and from each start offset.
-fn answers_as_static(walls: &[Wall], legs: &[(f32, f32)]) -> Checked {
-    for hz in RATES {
+/// Takes `legs` of one second in turn, `x0` metres along x. With the doors as static walls, the
+/// hero is at the same places to 1 mm, at each of `rates`, in each loop and from each start offset.
+fn answers_as_static(x0: f32, rates: &[f32], walls: &[Wall], legs: &[(f32, f32)]) -> Checked {
+    for &hz in rates {
         for gravity in LOOPS {
             for offset in OFFSETS {
                 let places = |fixed: bool| -> Checked<Vec<Vector>> {
@@ -1175,7 +1187,7 @@ fn answers_as_static(walls: &[Wall], legs: &[(f32, f32)]) -> Checked {
                         wall.x += offset;
                         wall.kind = if fixed { FIXED } else { wall.kind };
                     }
-                    let mut room = Room::new(hz, gravity, &walls)?;
+                    let mut room = Room::at(x0, hz, gravity, &walls)?;
                     let mut places = Vec::new();
                     for leg in legs {
                         places.extend(room.walk(*leg, 1.0)?);
@@ -1184,7 +1196,7 @@ fn answers_as_static(walls: &[Wall], legs: &[(f32, f32)]) -> Checked {
                 };
                 let (wanted, seen) = (places(true)?, places(false)?);
                 for (frame, (wanted, seen)) in wanted.iter().zip(&seen).enumerate() {
-                    let case = (hz, gravity, offset, legs, frame, wanted, seen);
+                    let case = (x0, hz, gravity, offset, legs, frame, wanted, seen);
                     holds((*wanted - *seen).length() < 0.001, case);
                 }
             }
@@ -1197,8 +1209,9 @@ fn answers_as_static(walls: &[Wall], legs: &[(f32, f32)]) -> Checked {
 fn still_door_answers_like_a_static_wall() -> Checked {
     let door = [wall(9, KINEMATIC, 1.0)];
     // Along the door, along it while still walking into it, then away.
-    answers_as_static(&door, &[(3.0, 0.0), (0.0, 3.0), (3.0, -3.0), (-3.0, 0.0)])?;
-    answers_as_static(&door, &[(3.0, 0.0), (-3.0, 0.0)])
+    let along = [(3.0, 0.0), (0.0, 3.0), (3.0, -3.0), (-3.0, 0.0)];
+    answers_as_static(0.0, &RATES, &door, &along)?;
+    answers_as_static(0.0, &RATES, &door, &[(3.0, 0.0), (-3.0, 0.0)])
 }
 
 #[test]
@@ -1211,7 +1224,7 @@ fn corner_of_door_and_wall_lets_go() -> Checked {
     };
     let corner = [wall(9, KINEMATIC, 1.0), side];
     for away in [(-3.0, 0.0), (0.0, -3.0), (-3.0, -3.0)] {
-        answers_as_static(&corner, &[(3.0, 3.0), away])?;
+        answers_as_static(0.0, &RATES, &corner, &[(3.0, 3.0), away])?;
     }
     Ok(())
 }
@@ -1223,7 +1236,42 @@ fn tilted_door_answers_like_a_tilted_wall() -> Checked {
             yaw,
             ..wall(9, KINEMATIC, 1.5)
         };
-        answers_as_static(&[door], &[(3.0, 0.0), (0.0, 3.0), (-3.0, 0.0)])?;
+        answers_as_static(0.0, &RATES, &[door], &[(3.0, 0.0), (0.0, 3.0), (-3.0, 0.0)])?;
+    }
+    Ok(())
+}
+
+/// Rapier reads the speed of a turned body from its two poses. Equal ones give a rounding that
+/// grows with the distance from the body, or from its box, to the origin, and with the step rate.
+#[test]
+fn tilted_door_far_from_the_origin_answers_like_a_tilted_wall() -> Checked {
+    for (far, hz) in [(100.0, 144.0), (400.0, 60.0)] {
+        // Yaws near and past a half turn: not all of them round the same way.
+        for yaw in [0.3, -0.7, 0.7, -2.82, -2.98] {
+            // Both far, the door alone far from its body, then the body alone far from the door.
+            for (x0, reach) in [(far, 0.0), (far, far), (0.0, -far)] {
+                let door = Wall {
+                    yaw,
+                    reach,
+                    ..wall(9, KINEMATIC, 1.5)
+                };
+                let legs = [(3.0, 0.0), (0.0, 3.0), (-3.0, 0.0)];
+                answers_as_static(x0, &[hz], &[door], &legs)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A door that slides along its face takes the hero that walks into it along.
+#[test]
+fn door_that_slides_far_from_the_origin_takes_the_hero() -> Checked {
+    for x0 in [0.0, 400.0] {
+        let mut room = Room::at(x0, 60.0, true, &[wall(9, KINEMATIC, 1.0)])?;
+        room.walk((3.0, 0.0), 1.0)?;
+        room.door = Vector::Z * 0.2;
+        let to = room.walk((3.0, 0.0), 1.0)?.pop();
+        holds(to.is_some_and(|to| to.z > 0.1), (x0, to));
     }
     Ok(())
 }
