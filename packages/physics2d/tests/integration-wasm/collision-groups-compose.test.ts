@@ -229,7 +229,26 @@ describe("groups of several tables in one world", () => {
     });
     await world.advance(1);
 
-    // One bit left: a group and its link do not fit, nor do two groups of a query, and a query
+    // One bit left. A refused call keeps none: an actor whose second collider is one group too
+    // many, an actor whose record WASM refuses, and the queries WASM refuses.
+    const torn = (group: PhysicsGroup, w: number) =>
+      world
+        .spawn(() => {
+          useStaticBody();
+          useBoxCollider({ w: 1, h: 1, group: single("a") });
+          useBoxCollider({ w, h: 1, group });
+        })
+        .catch((error: unknown) => error);
+    expect(await torn(single("b"), 1)).toHaveProperty("code", "PHYSICS:INVALID_COLLISION_GROUPS");
+    expect(await torn(first, Number.NaN)).toHaveProperty("code", "PHYSICS2D:INVALID_BODY_RECORD");
+    const nan = [
+      () => world.physics.queryRadius(Number.NaN, 0, 1, { groups: single("c") }),
+      () => world.physics.queryRect(Number.NaN, 0, 1, 1, { groups: single("d") }),
+      () => world.physics.pointQuery(Number.NaN, 0, { groups: single("e") }),
+    ];
+    expect(nan.map(refusal)).toEqual(Array(3).fill({ code: "PHYSICS2D:INVALID_QUERY" }));
+
+    // One bit still: a group and its link do not fit, nor do two groups of a query, and a query
     // that holds something else gives no bit to its group.
     const Pair = defineCollisions({ p: ["q"], q: [] });
     expect(refusal(add(Pair.p))).toEqual(refused(...names, "p"));
