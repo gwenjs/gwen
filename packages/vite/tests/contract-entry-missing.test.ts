@@ -1,8 +1,10 @@
 /**
  * A `#gwen/<entry>` import that is neither of core nor linked. Each case builds or serves a temp
  * project of its own, with the fixture packages of `contract-entry` in its `node_modules`.
+ * The child `vitest run` loads `@gwenjs/vite` from `dist/`: build this package first.
  */
 
+import { execFile } from "node:child_process";
 import {
   cpSync,
   mkdirSync,
@@ -16,6 +18,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { createBuilder, type Plugin } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
 import { ViteErrorCodes } from "../src/errors.generated.js";
@@ -26,6 +29,8 @@ import { build, createServer, withoutPrebundle } from "./isolated-server.js";
 const fixture = fileURLToPath(new URL("./fixtures/contract-entry/", import.meta.url));
 const vitePackage = fileURLToPath(new URL("../", import.meta.url));
 const tools = fileURLToPath(new URL("../node_modules/", import.meta.url));
+
+const run = promisify(execFile);
 
 const KIT = "contract-entry-kit";
 const HTML = "contract-entry-html";
@@ -130,6 +135,19 @@ async function failedBuild(root: string): Promise<Outcome> {
     return { failures, text, ms: performance.now() - start };
   }
   return { failures: [], text: "", ms: performance.now() - start };
+}
+
+/** `vitest run` in `root`, without the variables of this run of Vitest. Rejects with its output. */
+async function vitestRun(root: string): Promise<string> {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => key !== "VITEST" && !/^VITEST_(MODE|WORKER_ID|POOL_ID)$/.test(key),
+    ),
+  );
+  symlinkSync(join(tools, "vitest"), join(root, "node_modules", "vitest"), "dir");
+  const cli = join(root, "node_modules", "vitest", "vitest.mjs");
+  const { stdout } = await run(process.execPath, [cli, "run"], { cwd: root, env });
+  return stdout;
 }
 
 /** The one error of a build that imports `entry` from `importer` with no module for it. */
@@ -296,6 +314,29 @@ describe("contract entry missing", () => {
       await server.close();
     }
   }, 60_000);
+
+  it("vitest run mocks an entry nobody implements", async () => {
+    const root = openProject(NO_MODULE, {
+      "src/game.ts":
+        'import { visual } from "#gwen/visual";\nexport const draw = () => visual();\n',
+      "vitest.config.ts": [
+        'import { gwen } from "@gwenjs/vite";',
+        'import { defineConfig } from "vitest/config";',
+        'export default defineConfig({ plugins: [gwen()], test: { include: ["tests/*.test.ts"] } });',
+        "",
+      ].join("\n"),
+      "tests/game.test.ts": [
+        'import { expect, it, vi } from "vitest";',
+        'import { draw } from "../src/game";',
+        'vi.mock("#gwen/visual", () => ({ visual: () => "MOCK" }));',
+        'it("draws", () => {',
+        '  expect(draw()).toBe("MOCK");',
+        "});",
+        "",
+      ].join("\n"),
+    });
+    await expect(vitestRun(root)).resolves.toMatch(/Tests\s+1 passed/);
+  }, 120_000);
 
   it("missing entry code has an EN and FR row", () => {
     const table: unknown = JSON.parse(readFileSync(join(vitePackage, "errors.table.json"), "utf8"));
