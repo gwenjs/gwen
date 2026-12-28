@@ -128,6 +128,54 @@ const SAID_MEET = [
     ],
   ],
 ] as const;
+/** What the hero part of each guide says: the three kinds, the event and the pool. */
+const SAID_HERO = [
+  [
+    PAGES[0],
+    "## Meet other bodies",
+    "## Hero and enemies",
+    [
+      "- An enemy: `onMeet` tells of it, and `contact.normalY` says which side.",
+      "- A platform: `onMeet` tells of it too. Leave it alone: it carries the hero, there is nothing to write.",
+      "- A sensor: `onMeet` says nothing of it. Use `onEnter`, on the sensor or on the hero's collider. It tells of any body, so sort or use groups.",
+      "A hero gets no `onContact` from a kinematic enemy or from the floor: `onMeet` is the event for it.",
+      "[Meet other bodies](#meet-other-bodies)",
+      "needs a component in its prefab, or its body stays after a release ([`CORE:ACTOR_POOL_NO_COMPONENT`](/api/errors#core-actor-pool-no-component)).",
+    ],
+  ],
+  [
+    PAGES[1],
+    "## Rencontrer d'autres corps",
+    "## Héros et ennemis",
+    [
+      "- Un ennemi : `onMeet` le signale, et `contact.normalY` dit de quel côté.",
+      "- Une plateforme : `onMeet` la signale aussi. Laissez-la : elle porte le héros, il n'y a rien à écrire.",
+      "- Un capteur : `onMeet` n'en dit rien. Utilisez `onEnter`, sur le capteur ou sur le collider du héros. Il signale tous les corps : triez ou utilisez des groupes.",
+      "Un héros ne reçoit aucun `onContact` d'un ennemi cinématique ni du sol : `onMeet` est l'événement pour cela.",
+      "[Rencontrer d'autres corps](#rencontrer-d-autres-corps)",
+      "a besoin d'un composant dans son prefab, sinon son corps reste après un retour au pool ([`CORE:ACTOR_POOL_NO_COMPONENT`](/fr/api/errors#core-actor-pool-no-component)).",
+    ],
+  ],
+] as const;
+/** What the example of the hero part does. */
+const HERO_CODE = [
+  "useKinematicBody()",
+  ".setVelocity(",
+  "squash: () => self.release()",
+  "sensor: true",
+  ".onEnter(() => self.release())",
+  'defineCollisions({ hero: ["ground", "enemy", "coin"], enemy: ["ground"], ground: [], coin: [] })',
+  "group: Groups.hero",
+  "group: Groups.enemy",
+  "group: Groups.coin",
+  "useActorLookup(",
+  ".onMeet(",
+  "const enemy = enemies.get(other);",
+  "if (!enemy) return;",
+  "contact.normalY < -0.7",
+  "enemy.squash()",
+  "jump.isJustTriggered",
+];
 const CONTROLLER_SECTIONS = [
   [
     "docs/physics/physics3d-composables.md",
@@ -250,6 +298,25 @@ describe("character controller guide", () => {
       );
       const [own = ""] = entry.split(/^##/m);
       expect(own, page).toContain("`onMeet(");
+    }
+  });
+
+  it("tells how a hero and its enemies meet", () => {
+    for (const [file, before, heading, said] of SAID_HERO) {
+      const headings = textOf(file)
+        .split("\n")
+        .filter((line) => line.startsWith("## "));
+      expect(headings[headings.indexOf(before) + 1], file).toBe(heading);
+      const section = sectionOf(file, heading);
+      for (const words of said) expect(section, file).toContain(words);
+      const fences = extractFences(section, file).filter((fence) => fence.language === "ts");
+      expect(
+        fences.map((fence) => fence.tag),
+        file,
+      ).toEqual(["check"]);
+      const code = fences.map((fence) => fence.code).join("\n");
+      for (const words of HERO_CODE) expect(code, file).toContain(words);
+      expect(code, file).toMatch(/\.teleport\(.*\);\s+velocity\.y = 0;/);
     }
   });
 
