@@ -136,6 +136,7 @@ export const EXEMPT = [
   ["packages/physics2d/tests/integration-wasm/docs-facts.test.ts", "real-WASM suite, excluded from the default config: `test:wasm` runs it"],
   ["packages/physics2d/tests/integration-wasm/physics2d-build-bodies.test.ts", "real-WASM suite, excluded from the default config: `test:wasm` runs it"],
   ["packages/physics2d/tests/integration-wasm/sensor-weight-service.test.ts", "real-WASM suite, excluded from the default config: `test:wasm` runs it"],
+  ["packages/physics3d/tests/integration-wasm/density-option.test.ts", "real-WASM suite, excluded from the default config: `test:wasm` runs it"],
   ["packages/physics3d/tests/integration-wasm/docs-facts.test.ts", "real-WASM suite, excluded from the default config: `test:wasm` runs it"],
   ["packages/physics3d/tests/integration-wasm/physics3d-build-bodies.test.ts", "real-WASM suite, excluded from the default config: `test:wasm` runs it"],
   ["packages/physics3d/bench/bench-ci.test.ts", "outside it reads only paths of the `root` filter, which runs every package"],
