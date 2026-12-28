@@ -49,7 +49,7 @@ import {
 } from "./pipeline/registry.js";
 import { createTransformPipeline } from "./pipeline/transform-pipeline.js";
 import { entryIds } from "./plugins/engine-entry.js";
-import { prebundleExternals, providerIncludes } from "./provider-prebundle.js";
+import { prebundleExternals, prebundlePlugin, providerIncludes } from "./provider-prebundle.js";
 import { createVariantGuard } from "./transforms/variant-guard.js";
 import { coversCore, enginePluginPackages } from "./ssr-no-external.js";
 
@@ -506,6 +506,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     pipeline,
     gwenHmrPlugin(pipeline.api, {}, { variant: () => _resolved?.engine.variant }),
     gwenEngineEntryPlugin(() => _app?.contractLinks),
+    prebundlePlugin(() => _app),
     gwenDevStripPlugin(),
     gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }),
     gwenHooksPlugin({ autoImports: _sharedAutoImports }),
