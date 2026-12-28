@@ -18,7 +18,7 @@ import { applyWasmBodyOptions } from "./body-management";
 import * as at from "./body-record";
 import { addColliderImpl, trackLocalCollider } from "./collider-management";
 import { noteEnabled } from "./debug-shapes";
-import { warnIgnoredDensity, withoutBadDensity } from "./density-warning";
+import { onRecordBody, warnIgnoredDensity, withoutSolidDensity } from "./density-warning";
 import { entitySlot, setBodyOwner } from "./entity-owner";
 import { kindToU8, resolveColliderMaterial } from "./physics3d-utils";
 import { bodySeams, bvhKey, type PluginContext } from "./plugin-context";
@@ -80,8 +80,15 @@ function optionsOf(id: number, collider: Collider3D) {
 
 /** `addColliderImpl`, or the `mesh` hook of a mesh or a heightfield that has one. */
 function addShape(ctx: PluginContext, entityId: EntityId, options: ReturnType<typeof optionsOf>) {
-  if ("mesh" in options && options.mesh) return options.mesh(ctx, entityId, options);
-  addColliderImpl(ctx, entityId, options);
+  let sent = options;
+  const slot = entitySlot(entityId);
+  if (onRecordBody(ctx, slot)) {
+    // Here: the service sees no `density` left to warn about.
+    if (__GWEN_DEV__ && !options.isSensor) warnIgnoredDensity(ctx, slot, options);
+    sent = withoutSolidDensity(options);
+  }
+  if ("mesh" in sent && sent.mesh) return sent.mesh(ctx, entityId, sent);
+  addColliderImpl(ctx, entityId, sent);
 }
 
 /** A mesh still loading, failed or aborted: Rust holds no collider to write. */
@@ -102,7 +109,7 @@ function writeAndBuild(
   // of the node can grow the memory, which detaches the views.
   const pose = body?.pose?.();
   const parts = colliders.map((collider, id) => {
-    const options = withoutBadDensity(optionsOf(id, collider));
+    const options = withoutSolidDensity(optionsOf(id, collider));
     return [collider, options, ctx.layerRegistry.bitsOf(options, ctx)] as const;
   });
   const length = at.BODY_WORDS + colliders.length * at.COLLIDER_WORDS;
