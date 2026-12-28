@@ -92,6 +92,8 @@ A body starts at the pose of the actor's 3D node, or at its `initialPosition` an
 
 After each step, a `dynamic` and a `kinematic` body write the position and the rotation of the actor's 3D node, so the actor is drawn where its body is. Under a parent, the node gets the local pose that puts it there; a parent with a scale of 0 on an axis leaves the node as it is. A static body writes nothing. To move an actor, move its body: a node written by hand under a `kinematic` body is overwritten at the next step, which it was not before. `disable()` then `enable()` puts a `dynamic` body back at the node, not at its `initialPosition`; a static and a `kinematic` body keep their start pose.
 
+`moveTo` of a kinematic body takes world numbers, under a parent too.
+
 ```ts
 // Falling crate in 3D
 const CrateActor = defineActor(CratePrefab, () => {
@@ -176,6 +178,8 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 ```
 
 ### Collider Options
+
+No collider takes a scale, neither of the actor nor of its parent, not even a mesh collider. The drawn mesh (the picture) takes it. Multiply the sizes instead. The place does follow the parent.
 
 **`BoxColliderOptions<"3d">`, `SphereColliderOptions<"3d">` and `CapsuleColliderOptions<"3d">` accept:**
 - `offsetX?: number`, `offsetY?: number`, `offsetZ?: number` — Local position offset

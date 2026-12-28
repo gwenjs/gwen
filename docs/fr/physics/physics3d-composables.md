@@ -92,6 +92,8 @@ Un corps démarre à la pose du nœud 3D de l'acteur, ou à son `initialPosition
 
 Après chaque pas, un corps `dynamic` et un corps `kinematic` écrivent la position et la rotation du nœud 3D de l'acteur : l'acteur est dessiné là où est son corps. Sous un parent, le nœud reçoit la pose locale qui l'y place ; un parent d'échelle 0 sur un axe laisse le nœud tel quel. Un corps statique n'écrit rien. Pour déplacer un acteur, déplacez son corps : un nœud écrit à la main sous un corps `kinematic` est écrasé au pas suivant, ce qui n'était pas le cas avant. `disable()` puis `enable()` remet un corps `dynamic` à la pose du nœud, et non à son `initialPosition` ; un corps statique et un corps `kinematic` gardent leur pose de départ.
 
+`moveTo` d'un corps cinématique prend des unités monde, sous un parent aussi.
+
 ```ts
 // Caisse en chute 3D
 const CrateActor = defineActor(CratePrefab, () => {
@@ -176,6 +178,8 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 ```
 
 ### Options des colliders
+
+Aucun collider ne prend d'échelle, ni celle de l'acteur, ni celle de son parent, même un collider de mesh. Le mesh dessiné (l'image) la prend. Multipliez les tailles. La place, elle, suit le parent.
 
 **`BoxColliderOptions<"3d">`, `SphereColliderOptions<"3d">` et `CapsuleColliderOptions<"3d">` acceptent :**
 - `offsetX?: number`, `offsetY?: number`, `offsetZ?: number` — Décalage de position locale

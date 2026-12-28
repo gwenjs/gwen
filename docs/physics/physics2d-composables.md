@@ -170,7 +170,7 @@ Choose based on how the body should move:
 | `useKinematicBody(opts?)` | Manually driven: moves on command, pushing dynamic bodies. Use for platforms, elevators, sliding doors. |
 | `useStaticBody()` | Never moves: anchored in space. Use for terrain, walls, immovable obstacles. |
 
-A body starts at the pose of the actor's transform, and a `dynamic` or `kinematic` body owns that pose afterwards. Move a body with `teleport(x, y)`, not by writing the transform. See [pose and ownership](/api/physics2d#pose-and-ownership). A reused `kinematic` body starts still: its velocities are zero at each pool acquire, and a velocity set in `onReset` is kept.
+A body starts at the pose of the actor's transform, and a `dynamic` or `kinematic` body owns that pose afterwards. Move a body with `teleport(x, y)`, not by writing the transform. `moveTo` of a kinematic body takes world numbers, under a parent too. See [pose and ownership](/api/physics2d#pose-and-ownership). A reused `kinematic` body starts still: its velocities are zero at each pool acquire, and a velocity set in `onReset` is kept.
 
 A `useKinematicBody` body is built when the factory returns, or at a first use of the body there. A pool release freezes it until the next acquire.
 
@@ -184,7 +184,7 @@ const CrateActor = defineActor(CratePrefab, () => {
 // Platform that moves on command
 const PlatformActor = defineActor(PlatformPrefab, () => {
   const body = useKinematicBody()
-  onUpdate(({ dt }) => {
+  onUpdate(() => {
     body.setVelocity(50, 0) // Move right at constant velocity
   })
 })
@@ -232,6 +232,8 @@ Bad points throw `PHYSICS2D:INVALID_BODY_RECORD` when the body is built, with th
 A body slides over the joints of a polyline. A one-way polyline works as a one-way box, and a capsule that jumps exactly through one of its joints can end on top.
 
 ### Collider Options
+
+A collider takes no scale, neither of the actor nor of its parent. The picture takes it. Multiply the sizes instead. The place does follow the parent.
 
 **All colliders accept:**
 - `offsetX?: number` — Local X offset of the collider from the body (default: 0)
@@ -605,42 +607,28 @@ What can surprise:
 
 ### Platformer Character
 
-Here's a common pattern: a character that falls with gravity, collides with terrain, and can jump when touching the ground.
+A character that walks and jumps with `useCharacterController`, as in [Character controller](/physics/character-controller#in-2d). `+Y` is down: a jump is a negative speed.
 
-```ts
-import { defineActor } from '@gwenjs/core/actor'
-import { onUpdate } from '@gwenjs/core/system'
-import { onContact, useBoxCollider, useDynamicBody } from '@gwenjs/physics2d'
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { onUpdate } from "@gwenjs/core/system";
+import { useBoxCollider, useCharacterController } from "@gwenjs/physics2d";
 
-export const PlayerActor = defineActor(PlayerPrefab, () => {
-  const body = useDynamicBody({
-    mass: 1,
-    gravityScale: 3,
-    linearDamping: 0.2
-  })
-  useBoxCollider({ w: 50, h: 50 })
+// Your input: `walk.value` is -1, 0 or 1.
+declare const walk: { readonly value: number };
+declare const jump: { readonly isJustTriggered: boolean };
 
-  let grounded = false
+export const PlayerActor = defineActor(definePrefab([]), () => {
+  const hero = useCharacterController();
+  useBoxCollider({ w: 50, h: 50 });
+  const velocity = { x: 0, y: 0 };
 
-  onContact((_other, contact) => {
-    if (contact.normalY < -0.7) grounded = true
-  })
-
-  onUpdate(({ input }) => {
-    // Movement
-    if (input.pressed('ArrowLeft')) {
-      body.setVelocity(-400, body.velocity.y)
-    } else if (input.pressed('ArrowRight')) {
-      body.setVelocity(400, body.velocity.y)
-    }
-
-    // Jump
-    if (input.justPressed('Space') && grounded) {
-      body.applyImpulse(0, 500)
-      grounded = false
-    }
-  })
-})
+  onUpdate((dt) => {
+    velocity.x = walk.value * 400;
+    velocity.y = hero.grounded ? (jump.isJustTriggered ? -600 : 0) : velocity.y + 1500 * dt;
+    hero.move(velocity, dt);
+  });
+});
 ```
 
 ## Deep Dive
@@ -677,7 +665,7 @@ body.applyForce(0, 500)
 
 // Apply an instantaneous impulse (N·s) — one-shot, immediate
 // Use for: jumps, explosions, knockbacks
-body.applyImpulse(0, 500)
+body.applyImpulse(0, -500)
 ```
 
 ### Enabling and Disabling Bodies
