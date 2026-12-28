@@ -738,6 +738,8 @@ struct Lift {
     half: f32,
     dt: f32,
     vy: f32,
+    /// The speed across the lift.
+    vx: f32,
     jump: bool,
 }
 
@@ -766,6 +768,7 @@ impl Lift {
             half,
             dt: 1.0 / hz,
             vy: 0.0,
+            vx: 0.0,
             jump: false,
         };
         let rest = lift.run(Vector::ZERO, 5)?;
@@ -773,7 +776,7 @@ impl Lift {
         Ok(lift)
     }
 
-    /// One frame of a game: the step, then the lift at `velocity` and the hero up at `vy`.
+    /// One frame of a game: the step, then the lift at `velocity` and the hero at `(vx, vy)`.
     fn step_with(&mut self, velocity: Vector, vy: f32) -> Checked<Frame> {
         let before = pos(&self.world, 5);
         self.world.step(self.dt)?;
@@ -781,7 +784,7 @@ impl Lift {
         let next = self.world.rigid_body_set[handle].translation() + velocity * self.dt;
         self.world.rigid_body_set[handle].set_next_kinematic_translation(next);
         self.world
-            .character_controller_move(0, 0.0, vy, 0.0, self.dt)?;
+            .character_controller_move(0, self.vx, vy, 0.0, self.dt)?;
         let (under, hero) = (pos(&self.world, 5), pos(&self.world, 0));
         let seen = look(&self.world, 0);
         Ok(Frame {
@@ -1000,5 +1003,40 @@ fn jump_leaves_a_falling_lift() -> Checked {
         top = top.max(lift.step_with(Vector::Y * -1.0, 1.0)?.gap);
     }
     holds(top > SKIN + 4.0 * DT, top);
+    Ok(())
+}
+
+#[test]
+fn hero_climbs_a_step_on_a_falling_lift() -> Checked {
+    const HALF: f32 = 0.25;
+    const STEP: f32 = 0.3;
+    for dir in DIRS {
+        for hz in [30.0, 60.0] {
+            for speed in [0.0, 1.0, 3.0, 5.0] {
+                for (walk, vy) in [(2.0, 0.0), (2.0, -3.0), (3.0, 0.0), (3.0, -3.0)] {
+                    for from in [0.0, 0.013, 0.03, 0.05, 0.07, 0.09] {
+                        let mut lift = Lift::new(hz, HALF, 0.2)?;
+                        // A step whose face is 1 m from the hero, on the lift itself.
+                        let face = ColliderBuilder::cuboid(4.0, STEP / 2.0, 2.0);
+                        let at = Vector::new(5.0 * dir, HALF + STEP / 2.0, 0.0);
+                        attach(&mut lift.world, 5, face.translation(at));
+                        let handle = lift.world.entity_handles[&0];
+                        let start = Vector::new(-dir * from, HALF + REST, 0.0);
+                        lift.world.rigid_body_set[handle].set_translation(start, true);
+                        lift.vx = walk * dir;
+                        let down = Vector::Y * -speed;
+                        let mut read = None;
+                        for _ in 0..(1.5 * hz) as usize {
+                            read = Some(lift.step_with(down, vy)?);
+                        }
+                        let over = pos(&lift.world, 0) - pos(&lift.world, 5);
+                        let up = over.x * dir > 1.5 && (over.y - HALF - STEP - REST).abs() < 0.03;
+                        let case = (dir, hz, speed, walk, vy, from, over, read);
+                        holds(up && look(&lift.world, 0).2 == 5, case);
+                    }
+                }
+            }
+        }
+    }
     Ok(())
 }
