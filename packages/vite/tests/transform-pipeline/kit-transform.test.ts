@@ -175,38 +175,9 @@ function redCount(text: string): number {
   return occurrences(text, "16711680") + occurrences(text, "0xff0000");
 }
 
-function returnedPluginCount(result: unknown, name: string): number {
-  if (!isRecord(result) || !Array.isArray(result["plugins"])) return 0;
-  let count = 0;
-  for (const plugin of result["plugins"]) {
-    if (isRecord(plugin) && plugin["name"] === name) count += 1;
-  }
-  return count;
-}
-
-/** Reads the plugin list `gwen`'s real `config` hook returns. Vite 8 does not install that list on `server.config.plugins`. */
-function watchConfigPlugins(
-  plugins: Plugin[],
-  name: string,
-): { plugins: Plugin[]; count: () => number } {
-  let seen = 0;
-  const wrapped: Plugin[] = [];
-  for (const plugin of plugins) {
-    const hook = plugin.config;
-    if (plugin.name !== "gwen" || typeof hook !== "function") {
-      wrapped.push(plugin);
-      continue;
-    }
-    wrapped.push({
-      ...plugin,
-      async config(userConfig, env) {
-        const result = await hook.call(this, userConfig, env);
-        seen = returnedPluginCount(result, name);
-        return result;
-      },
-    });
-  }
-  return { plugins: wrapped, count: () => seen };
+/** The plugins of that name in the list Vite runs. */
+function pluginsNamed(server: ViteDevServer, name: string): Plugin[] {
+  return server.config.plugins.filter((plugin) => plugin.name === name);
 }
 
 function lateRegisterCode(server: ViteDevServer): string | undefined {
@@ -1242,13 +1213,11 @@ describe("kit source transforms", () => {
         writePackage(right, "@example/marker", markerModule());
         writeRestartConfig(left, ["@example/marker"], 1000);
         writeRestartConfig(right, ["@example/marker"], 1500);
-        const leftWatch = watchConfigPlugins(gwen(), "example:marker");
-        const rightWatch = watchConfigPlugins(gwen(), "example:marker");
         let leftServer: ViteDevServer | undefined;
         let rightServer: ViteDevServer | undefined;
         try {
-          leftServer = await openServer(left, leftWatch.plugins);
-          rightServer = await openServer(right, rightWatch.plugins);
+          leftServer = await openServer(left, gwen({ root: left }));
+          rightServer = await openServer(right, gwen({ root: right }));
           writeRestartConfig(left, ["@example/marker"], 2000);
           writeRestartConfig(right, ["@example/marker"], 2500);
           await leftServer.restart();
@@ -1261,8 +1230,8 @@ describe("kit source transforms", () => {
           expect(await loadId(rightServer, ENTRY_ID)).toContain('"maxEntities":3500');
           expect(occurrences(await loadId(leftServer, AUTO_IMPORTS_ID), "useMarker")).toBe(1);
           expect(occurrences(await loadId(rightServer, AUTO_IMPORTS_ID), "useMarker")).toBe(1);
-          expect(leftWatch.count()).toBe(1);
-          expect(rightWatch.count()).toBe(1);
+          expect(pluginsNamed(leftServer, "example:marker")).toHaveLength(1);
+          expect(pluginsNamed(rightServer, "example:marker")).toHaveLength(1);
         } finally {
           await leftServer?.close();
           await rightServer?.close();
