@@ -15,8 +15,6 @@ declare global {
         askInSetup(url: string): Promise<Picture | undefined>;
         /** Another engine of the same page, not started. */
         createEngine(): Promise<GwenEngine>;
-        /** The `assets` service of the game has `bitmap` for `url` from now on. */
-        keep(url: string, bitmap: ImageBitmap): void;
       }
     | undefined;
 }

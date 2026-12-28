@@ -145,6 +145,8 @@ export interface VisualEntry {
  *   hidden while its owner sleeps or waits in a pool, and stays on the screen under a modal scene.
  * - The text shows as written: spaces are kept, `\n` makes a line, there is no automatic wrap.
  * - An empty text, or one that was never set, takes no place in the stack, like a hidden one.
+ * - The texts belong to the whole screen, not to a viewport: with two viewports, or when one goes
+ *   away, they stay in the corners of the screen.
  * - The look of the text (font, colour, CSS hook) belongs to each renderer.
  */
 export interface HudEntry {
