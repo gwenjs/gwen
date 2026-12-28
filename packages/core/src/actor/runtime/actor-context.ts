@@ -114,7 +114,11 @@ export function _getActorEntityId(composable: string): EntityId {
  *
  * ```ts
  * // Composable for a renderer plugin
- * export function useSprite(src: string): SpriteHandle {
+ * interface Sprite {
+ *   destroy(): void
+ * }
+ *
+ * export function useSprite(src: string): Sprite {
  *   const id = useEntityId()
  *   const service = useService('renderer:canvas')
  *   const sprite = service.allocateSprite(String(id), src)
