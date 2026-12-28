@@ -16,7 +16,11 @@ import { optimizerExternals } from "./plugins/engine-entry.js";
 
 type DeclaredApp = Pick<
   GwenApp,
-  "bootstrapDeclarations" | "pluginDeclarations" | "frameworkProviderSources" | "contractLinks"
+  | "autoImports"
+  | "bootstrapDeclarations"
+  | "pluginDeclarations"
+  | "frameworkProviderSources"
+  | "contractLinks"
 >;
 
 /** What of the resolved config names files the entry imports. */
@@ -37,13 +41,9 @@ function packageDir(specifier: string, from: string): string | undefined {
   }
 }
 
-/**
- * The package specifiers this game installs from its declarations, each once. A path is not one.
- * `@gwenjs/core` is left out: `gwen()` lists its entries from the project root.
- */
-function declaredPackages(app: DeclaredApp): string[] {
-  const sources = [...app.bootstrapDeclarations, ...app.pluginDeclarations].map((row) => row.src);
-  return [...new Set(sources)].filter(
+/** Each package of `specifiers` once. Not a path, nor `@gwenjs/core`, which `gwen()` lists itself. */
+function packagesOf(specifiers: readonly string[]): string[] {
+  return [...new Set(specifiers)].filter(
     (src) =>
       !src.startsWith(".") &&
       !isAbsolute(src) &&
@@ -51,6 +51,9 @@ function declaredPackages(app: DeclaredApp): string[] {
       !src.startsWith("@gwenjs/core/"),
   );
 }
+
+const declaredPackages = (app: DeclaredApp): string[] =>
+  packagesOf([...app.bootstrapDeclarations, ...app.pluginDeclarations].map((row) => row.src));
 
 /**
  * The `optimizeDeps.include` entries of the framework providers this game installs. One that does
@@ -65,12 +68,12 @@ export function providerIncludes(app: DeclaredApp | undefined, root: string): st
     .map((src) => `@gwenjs/app > ${src}`);
 }
 
-/** The declared packages that are no framework provider and resolve from `root`, by their folder. */
-function modulePackages(app: DeclaredApp, root: string) {
+/** The packages that are no framework provider and resolve from `root`, by their folder. */
+function modulePackages(app: DeclaredApp, root: string, packages = declaredPackages(app)) {
   const installed: string[] = [];
   const linked: string[] = [];
   const providers = app.frameworkProviderSources;
-  for (const src of declaredPackages(app)) {
+  for (const src of packages) {
     const dir = providers.has(src) ? undefined : packageDir(src, root);
     if (dir !== undefined) (dir.split(sep).includes("node_modules") ? installed : linked).push(src);
   }
@@ -88,7 +91,7 @@ export function prebundleExternals(app: DeclaredApp | undefined, root: string): 
 
 /**
  * Patterns, from `root`, of the game files the entry imports: the scenes, the local plugins and the
- * declarations of the config that are a path.
+ * declarations, of the config or of a module, that are a path.
  */
 function gameEntries({ pluginsDir, plugins }: GameSources, root: string): string[] {
   const pattern = (file: string): string => relative(root, file).split(sep).join("/");
@@ -99,10 +102,9 @@ function gameEntries({ pluginsDir, plugins }: GameSources, root: string): string
   }
   for (const { src } of plugins) {
     if (!src.startsWith(".") && !isAbsolute(src)) continue;
-    // `/src/x.ts` is read from the root, as the entry reads it.
-    const base = join(root, src);
-    const file = ["", ".ts", ".tsx", ".js"]
-      .map((extension) => `${base}${extension}`)
+    // `/src/x.ts` is read from the root, as the entry reads it; else a path is the file itself.
+    const file = [join(root, src), ...(isAbsolute(src) ? [src] : [])]
+      .flatMap((base) => ["", ".ts", ".tsx", ".js"].map((extension) => `${base}${extension}`))
       .find((path) => statSync(path, { throwIfNoEntry: false })?.isFile());
     if (file !== undefined) entries.push(pattern(file));
   }
@@ -146,7 +148,10 @@ export function prebundlePlugin(
         if (declared === undefined) return;
         const excluded = config.optimizeDeps?.exclude ?? [];
         const gameRoot = resolve(config.root ?? process.cwd());
-        const { installed } = modulePackages(declared, gameRoot);
+        // A transform adds the import of an auto-import, so the crawl never reads it.
+        const autoImported = declared.autoImports.map((row) => row.from);
+        const named = packagesOf([...declaredPackages(declared), ...autoImported]);
+        const { installed } = modulePackages(declared, gameRoot, named);
         // A pre-bundled chunk keeps `#gwen/<x>`: the module behind it must be in the first run.
         const engine = ENGINE_ENTRIES.map((entry) => entry.target).filter(
           (target) => packageDir(target, gameRoot) !== undefined,
@@ -154,7 +159,10 @@ export function prebundlePlugin(
         const include = [...installed, ...engine].filter(
           (src) => !excluded.some((name) => src === name || src.startsWith(`${name}/`)),
         );
-        const entries = [...viteEntries(config), ...gameEntries(sources(), gameRoot)];
+        const { bootstrapDeclarations: boot, pluginDeclarations: moduleRows } = declared;
+        const plugins = [...sources().plugins, ...boot, ...moduleRows];
+        const game = gameEntries({ ...sources(), plugins }, gameRoot);
+        const entries = [...viteEntries(config), ...game];
         return { optimizeDeps: { include, entries } };
       },
     },
