@@ -337,9 +337,31 @@ describe("3D sensor weight, service and late colliders", () => {
     world.physics.addCollider(mixed, { colliderId: 5, ...box, density: 3 });
     const parts = compound(bare(), [spec, { ...spec, density: 3 }]);
     const ids = [both(box), compound(crate(), [spec]), only(box), compound(bare(), [spec])];
-    expect(await read(world, [...ids, mixed, parts])).toEqual(
-      close([TWIN, TWIN, lone(1), lone(1), lone(3), lone(3)]),
-    );
+    // A kinematic body has no mass of its own: made dynamic, a zone at 0 is one with none.
+    const sphere = { type: "sphere", radius: 0.5 } as const;
+    const capsule = { type: "capsule", radius: 0.25, halfHeight: 0.5 } as const;
+    const plain = [BOX, sphere, capsule].map((shape) => ({ shape, offsetX: 2, isSensor: true }));
+    const none = { ...BOX, offsetX: 2, isSensor: true } as const;
+    const zeros = [
+      ...plain.map((zone) => only({ ...zone, density: 0 }, "kinematic")),
+      compound(bare("kinematic"), [spec]),
+    ];
+    const twins = [
+      ...plain.map((zone) => only(zone, "kinematic")),
+      compound(bare("kinematic"), [none]),
+    ];
+    await world.advance(1);
+    for (const id of [...zeros, ...twins]) world.physics.setBodyKind(id, "dynamic");
+    await world.advance(1);
+    const rows = await read(world, [...ids, mixed, parts, ...twins, ...zeros]);
+    const weighed = rows.slice(6, 10);
+    // The twin box zone moves: 1 kg, 2 m along x.
+    expect(weighed[0]).toEqual(close([[1, 6, 2, 0]])[0]);
+    expect(rows).toEqual([
+      ...close([TWIN, TWIN, lone(1), lone(1), lone(3), lone(3)]),
+      ...close(weighed),
+      ...close(weighed),
+    ]);
   });
 
   it("service only zones", async () => {
