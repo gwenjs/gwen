@@ -32,6 +32,11 @@ export type {
   /** Re-exported for convenience — build hooks live in kit but are surfaced here. */
   GwenBuildHooks,
 } from "./types";
+/**
+ * What each contract entry (`#gwen/<entry>`) exports. Re-exported for a game: under strict pnpm
+ * it cannot import `@gwenjs/schema`.
+ */
+export type { GwenContractEntries } from "@gwenjs/schema";
 
 // ─── Module authoring API (re-exported from @gwenjs/kit) ──────────────────
 

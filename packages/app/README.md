@@ -80,7 +80,7 @@ export default defineConfig({
 
 Values: `GwenAppConfigError`, `defineConfig`, `defineGwenModule`, `generateScenesDts`, `writeScenesDts`
 
-Types: `AutoImport`, `GwenBuildHooks`, `GwenKit`, `GwenModule`, `GwenModuleDefinition`, `GwenModuleEntry`, `GwenUserConfig`, `ResolvedGwenConfig`
+Types: `AutoImport`, `GwenBuildHooks`, `GwenContractEntries`, `GwenKit`, `GwenModule`, `GwenModuleDefinition`, `GwenModuleEntry`, `GwenUserConfig`, `ResolvedGwenConfig`
 
 <!-- readme-exports:end -->
 
