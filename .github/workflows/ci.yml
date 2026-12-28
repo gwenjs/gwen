@@ -1174,6 +1174,8 @@ jobs:
             feature: physics2d
           - leg: 3d
             feature: physics3d
+          - leg: 3d-character
+            feature: physics3d
           - leg: 3d-magnitude
             feature: physics3d
           - leg: 3d-collider
