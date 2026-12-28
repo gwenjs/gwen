@@ -427,6 +427,31 @@ describe("hero.onMeet 2D", () => {
     expect(log).toEqual(["old", "new"]);
   });
 
+  it("dt 0 tells nothing and forgets nobody", async () => {
+    const world = await open();
+    const floor = await world.floor();
+    const wall = await world.box(22, 0);
+    let made: Hero | undefined;
+    await world.spawn(() => {
+      made = physics2d.useCharacterController();
+      physics2d.useBoxCollider(HERO);
+    });
+    if (made === undefined) throw new Error("no hero");
+    await world.advance();
+    // A move with no callback: the hero stands on the floor, and nobody was told of it.
+    made.move({ x: 0, y: 0 }, DT);
+    await world.advance();
+    const told: EntityId[] = [];
+    made.onMeet((other) => told.push(other));
+    made.move({ x: 0, y: 0 }, 0);
+    expect(told, "in the pause").toEqual([]);
+    // The move hits the wall. It waits for the step: the hero is not on the wall yet.
+    made.move({ x: 10 / DT, y: 0 }, DT);
+    made.move({ x: 0, y: 0 }, 0);
+    made.move({ x: 10 / DT, y: 0 }, DT);
+    expect(told, "after the pause").toEqual([floor, wall]);
+  });
+
   it("groups", async () => {
     const world = await open();
     const linked = await world.box(16.2, 0, 16, 16, undefined, { group: Groups.enemy });
