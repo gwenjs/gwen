@@ -139,7 +139,7 @@ interface FlatOptions {
    * Density in kg/m², 0 or more. A body with a `mass` of its own keeps that total. Left out, a
    * solid has density 1, and a sensor weighs nothing: no mass, no centre, no inertia. When no
    * other shape of the body weighs, such sensors count with density 1. A sensor with a density
-   * counts. With a `mass`, its value is not read: the sensor still moves the centre and the turn.
+   * counts. With a `mass`, a density above 0 only says that it counts; at 0 it changes nothing.
    */
   density?: number;
 }

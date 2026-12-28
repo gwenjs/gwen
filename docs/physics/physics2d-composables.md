@@ -276,9 +276,9 @@ export const Magnet = defineActor(definePrefab([]), () => {
 ```
 
 - With no `mass` on the body, the zone adds `density` times its area to the weight. `density: 1` is the weight of a solid with no `density`.
-- With a `mass` on the body, the weight stays that `mass`. A zone with a `density`, 0 too, still moves the centre and the turn. The value is not read: each shape counts the same per area.
+- With a `mass` on the body, the weight stays that `mass`. A `density` above 0 only says that the zone counts, for the centre and the turn: each shape counts the same per area. A zone at 0 changes nothing.
 - When nothing else of the body weighs (only sensors, or a polyline beside them), the sensors with no `density` count with density 1.
-- `density: 0` is a given density: it weighs nothing, even alone. With no `mass`, an impulse then does not move that body.
+- With no `mass`, `density: 0` is a given density: it weighs nothing, even alone, and an impulse then does not move that body.
 - The sensors of the `usePhysics2D()` service and of prefabs still count in the mass.
 
 ## Events

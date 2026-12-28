@@ -4,7 +4,7 @@
 use super::*;
 use rapier2d::dynamics::RigidBodyAdditionalMassProps as Added;
 
-/// In the `user_data` of a collider, above the entity and the id: its density was left out.
+/// In the `user_data` of a collider, above the entity and id: density left out, or 0 with a mass.
 const LEFT_OUT: u128 = 1 << 64;
 /// There too: the `f32` bits of the density the collider has when it counts.
 const KEPT_SHIFT: u32 = 96;
