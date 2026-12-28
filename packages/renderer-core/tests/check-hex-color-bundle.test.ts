@@ -1,11 +1,7 @@
-/**
- * A production build holds no byte of the colour check, and the picture loader only where
- * `pictureOf` is used. Every module is kept here as if it had side effects, as the one file of the
- * published package is.
- */
+/** A production build holds no byte of the colour check, and the picture loader only if used. */
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "vite";
+import { build, type Plugin } from "vite";
 import { describe, expect, it } from "vitest";
 import { gwenSourceAliases } from "../../../vitest.aliases.ts";
 
@@ -14,12 +10,22 @@ const alias = gwenSourceAliases().filter(
   (entry) => entry.find.test("@gwenjs/renderer-core") || entry.find.test("@gwenjs/schema"),
 );
 
+/**
+ * The published package is one file, so a bundler cannot drop a module of it: only what is
+ * annotated or unused goes. Every module of the source is kept here in the same way.
+ */
+const asOneFile: Plugin = {
+  name: "as-one-file",
+  transform: (code) => ({ code, map: null, moduleSideEffects: true }),
+};
+
 async function bundleOf(entry: string, dev: boolean): Promise<string> {
   const result = await build({
     root: fixture,
     configFile: false,
     logLevel: "silent",
     mode: "production",
+    plugins: [asOneFile],
     resolve: { alias },
     define: { __GWEN_DEV__: String(dev), __GWEN_SCENES__: "true" },
     build: {
@@ -28,7 +34,6 @@ async function bundleOf(entry: string, dev: boolean): Promise<string> {
       lib: { entry: path.join(fixture, entry), formats: ["es"], fileName: "out" },
       rollupOptions: {
         external: [/^@gwenjs\/(kit|math|core)(\/|$)/, /^#gwen\//],
-        treeshake: { moduleSideEffects: true },
       },
     },
   });
@@ -39,8 +44,8 @@ async function bundleOf(entry: string, dev: boolean): Promise<string> {
     .replace(/^\/\/.*\n/gm, ""); // the path of each module, which differs by entry
 }
 
-/** What only the loader writes. */
-const LOADER = "crossOrigin";
+/** What only the loader writes: its per-engine slot, then its request. */
+const LOADER = ["createEngineLocal", "crossOrigin"];
 
 describe("pictures bundle", () => {
   it("a build holds only what it calls", async () => {
@@ -49,7 +54,10 @@ describe("pictures bundle", () => {
     // The same build in development does hold the check: the equality above can fail.
     expect(await bundleOf("colour.ts", true)).toContain("#rrggbb");
 
-    expect(none).not.toContain(LOADER);
-    expect(await bundleOf("picture.ts", false)).toContain(LOADER);
+    const used = await bundleOf("picture.ts", false);
+    for (const words of LOADER) {
+      expect(none).not.toContain(words);
+      expect(used).toContain(words);
+    }
   });
 });
