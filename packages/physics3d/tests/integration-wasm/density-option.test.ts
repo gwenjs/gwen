@@ -226,6 +226,8 @@ describe("3D density option", () => {
     const other = await put(() => void useBoxCollider(CRATE));
     const unweighed = { shape: HULL, colliderId: 5, density: Number.NaN };
     const refused = thrown(() => bad.physics.addCollider(other, unweighed));
+    // A compound part of the service too, for the silence of production.
+    bad.physics.addCompoundCollider(bare(bad), { shapes: [{ ...BOX, density: 2 }] });
 
     expect([built, refused]).toEqual([Array(4).fill("built"), undefined]);
     expect([warned(world), warned(compound), warned(late), warned(bad)]).toEqual([
@@ -236,7 +238,7 @@ describe("3D density option", () => {
     ]);
   });
 
-  it("mesh and heightfield warn", async () => {
+  it.runIf(__GWEN_DEV__)("mesh and heightfield warn", async () => {
     const mesh = { ...square(), density: 2 };
     const field = { heights: new Float32Array(4), rows: 2, cols: 2, density: 0 };
     const solid = await openActorWorld(0);
@@ -262,7 +264,7 @@ describe("3D density option", () => {
     ]);
   });
 
-  it("service solid warns", async () => {
+  it.runIf(__GWEN_DEV__)("service solid warns", async () => {
     const world = await openActorWorld(0);
     const id = bare(world);
     world.physics.addCollider(id, { shape: BOX, density: 2 });
@@ -289,7 +291,7 @@ describe("3D density option", () => {
     ]);
   });
 
-  it("silent cases, then one solid warns", async () => {
+  it.runIf(__GWEN_DEV__)("silent cases, then one solid warns", async () => {
     const world = await openActorWorld(0);
     const spawn = spawner(world);
     // The key is there and its value is `undefined`: no density is given.
@@ -326,7 +328,7 @@ describe("3D density option", () => {
     expect(warned(world)).toEqual(says("box"));
   });
 
-  it("once per engine and kind", async () => {
+  it.runIf(__GWEN_DEV__)("once per engine and kind", async () => {
     const solid = () => void useBoxCollider({ ...CRATE, density: 2 });
     const one = await openActorWorld(0);
     const spawn = spawner(one);
