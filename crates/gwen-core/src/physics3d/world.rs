@@ -649,4 +649,6 @@ mod character_tests;
 #[cfg(test)]
 mod event_merge_tests;
 #[cfg(test)]
+mod mass_tests;
+#[cfg(test)]
 mod world_tests;
