@@ -217,6 +217,21 @@ export type {
 
 export type { AssetKind, AssetRef, AssetValue, AssetValueMap, AssetsService } from "./assets";
 
+// ─── Drawing contract ────────────────────────────────────────────────────────
+
+export type {
+  BoxLook,
+  HexColor,
+  HudEntry,
+  ImageLook,
+  Look,
+  LookSubject,
+  VisualEntry,
+  VisualHandle,
+  VisualStyle,
+} from "./visual";
+export type { GwenContractEntries, GwenImplements } from "./contract-entries";
+
 // ─── Save storage ────────────────────────────────────────────────────────────
 
 export type { SaveStorage } from "./save-storage";
