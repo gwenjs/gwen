@@ -108,14 +108,14 @@ function isPhysics3d(engine: object): engine is Physics3DWasmBridge {
   return "physics3d_step" in engine;
 }
 
-export async function openActorWorld(gravityY = -10, hz = 60) {
+export async function openActorWorld(gravityY = -10) {
   await loadEncoder();
   const logged: GwenLogEntry[] = [];
   const provider = { handle: (line: GwenLogEntry) => void logged.push(line) };
   const handle = await createRealEngine({
     variant: "physics3d",
     maxEntities: 128,
-    physicsHz: hz,
+    physicsHz: 60,
     logger: { providers: [provider], minLevel: "warn" },
   });
   opened.push(handle);
@@ -179,7 +179,7 @@ export async function openActorWorld(gravityY = -10, hz = 60) {
   const position = (id: EntityId) => physics.getBodyState(id)?.position;
   const y = (id: EntityId) => Math.round((position(id)?.y ?? Number.NaN) * 10) / 10;
   const velocity = (id: EntityId) => physics.getLinearVelocity(id);
-  const advance = (frames: number) => handle.advance(frames, 1 / hz);
+  const advance = (frames: number) => handle.advance(frames, 1 / 60);
   /** The highest upward speed of each of `ids` over `frames`. */
   const rebounds = async (ids: readonly EntityId[], frames: number) => {
     const up = ids.map(() => 0);
