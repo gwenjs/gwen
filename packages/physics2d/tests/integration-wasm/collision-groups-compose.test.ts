@@ -9,15 +9,19 @@ import { defineActor, definePrefab, useActor } from "#gwen/actor";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import {
+  castRay,
+  castShape,
   defineCollisions,
   useBoxCollider,
   useCharacterController,
+  useRaycast,
   useStaticBody,
   type PhysicsGroup,
 } from "../../src/index";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { ColliderOptions } from "../../src/types/index";
 import { disposeWorlds, openEngine, thrown } from "../support/build-world";
+import { edit } from "./fixtures/collision-groups-edit";
 
 const DT = 1 / 60;
 
@@ -60,6 +64,12 @@ async function openWorld(gravityY = -10, maxEntities = 256) {
   };
   /** A floor whose top is at y = 0. */
   const floor = (x: number, options: ColliderOptions = {}) => box("fixed", x, -0.5, options, 2);
+  const remove = (ids: readonly EntityId[]) => {
+    for (const id of ids) {
+      physics.removeBody(id);
+      engine.destroyEntity(id);
+    }
+  };
   const advance = (frames: number) => handle.advance(frames, DT);
   const y = (id: EntityId) => physics.getPosition(id)?.y ?? Number.NaN;
   const at = (id: EntityId, level: number) => Math.abs(y(id) - level) < 0.1;
@@ -71,7 +81,7 @@ async function openWorld(gravityY = -10, maxEntities = 256) {
     await engine.use(def._plugin);
     return engine.run(() => useActor(def).spawn({ at: [x, height] }));
   };
-  return { engine, physics, box, floor, advance, y, at, spawn };
+  return { engine, physics, box, floor, remove, advance, y, at, spawn };
 }
 
 /** The names each group lists. */
@@ -112,6 +122,9 @@ async function everyPair(groups: ReadonlyMap<string, PhysicsGroup>, lists: Lists
     said: pairs.filter(({ a, b }) => meets(lists, a, b)).map(text),
   };
 }
+
+const load = (run: number): Promise<typeof import("./fixtures/collision-groups-game")> =>
+  import(/* @vite-ignore */ `./fixtures/collision-groups-game.ts?t=${run}`);
 
 describe("groups of several tables in one world", () => {
   it("linked crate rests", async () => {
@@ -260,6 +273,67 @@ describe("groups of several tables in one world", () => {
     expect(refusal(other.add(single("g34")))).toEqual(refused(...names, "g32"));
   });
 
+  it("refused call takes no bit", async () => {
+    const names = Array.from({ length: 31 }, (_, index) => `g${index}`);
+    const world = await openWorld();
+    const fill = () => {
+      for (const [index, name] of names.entries()) {
+        world.box("fixed", index * 3, 100, { group: single(name) });
+      }
+    };
+    expect(thrown(fill)).toBeUndefined();
+    const made: { setGroup(group: PhysicsGroup): void }[] = [];
+    const gone = await world.spawn(
+      () => {
+        useStaticBody();
+        made.push(useBoxCollider({ w: 1, h: 1 }));
+      },
+      0,
+      300,
+    );
+    world.physics.removeBody(gone);
+
+    // One bit left. Each refused call names a new group: had one taken the bit, the next calls
+    // would be refused for their groups.
+    const code = (run: () => unknown) => {
+      const error = thrown(() => void run());
+      return error instanceof GwenError ? error.code : error;
+    };
+    const ray = { origin: { x: Number.NaN, y: 0 }, direction: { x: 1, y: 0 } };
+    const square = { type: "box", w: 1, h: 1 } as const;
+    const nan = [
+      () => world.physics.queryRadius(Number.NaN, 0, 1, { groups: single("a") }),
+      () => world.physics.queryRect(Number.NaN, 0, 1, 1, { groups: single("b") }),
+      () => world.physics.pointQuery(Number.NaN, 0, { groups: single("c") }),
+      () => castRay(world.physics, { ...ray, groups: single("d") }),
+      () => castShape(world.physics, { ...ray, shape: square, groups: single("e") }),
+    ];
+    expect(nan.map(code)).toEqual(Array(5).fill("PHYSICS2D:INVALID_QUERY"));
+    const thin = { ...ray, origin: { x: 0, y: 0 }, shape: { ...square, w: -1 } };
+    expect(code(() => castShape(world.physics, { ...thin, groups: single("f") }))).toBe(
+      "PHYSICS2D:INVALID_COLLIDER",
+    );
+    expect(code(() => made[0]?.setGroup(single("h")))).toBe("PHYSICS2D:BODY_NOT_FOUND");
+
+    // A new group still fits. A ray whose setup succeeded keeps it when a later frame is refused.
+    const origin = { x: 0, y: 200 };
+    const direction = { x: 1, y: 0 };
+    const reported: string[] = [];
+    world.engine.errors.on((event) => void reported.push(event.code));
+    const cast = () =>
+      world.engine.run(
+        () => void useRaycast({ origin: () => origin, direction, groups: single("ray") }),
+      );
+    expect(thrown(cast)).toBeUndefined();
+    await world.advance(1);
+    origin.x = Number.NaN;
+    await world.advance(1);
+    expect(reported).toEqual(["PHYSICS2D:INVALID_QUERY"]);
+    const over = thrown(() => void world.box("fixed", 0, 200, { group: single("over") }));
+    expect(over).toHaveProperty("code", "PHYSICS:INVALID_COLLISION_GROUPS");
+    expect(over).toHaveProperty("message", expect.stringContaining("g30, ray."));
+  });
+
   it("queries", async () => {
     const Kit = defineCollisions({ hero: [], ground: [] });
     const Game = linked(() =>
@@ -356,6 +430,74 @@ describe("groups of several tables in one world", () => {
     ]);
     // A sensor: the ball entered it and fell through.
     expect([entered, world.y(ball) < -2]).toEqual([[ball], true]);
+  });
+
+  it("hot reload", async () => {
+    edit.done = false;
+    const { Kit } = await import("./fixtures/collision-groups-kit");
+    const first = await load(0).catch((error: unknown) => error);
+    expect(first).toHaveProperty("Game");
+    const before = await load(0);
+    const world = await openWorld();
+    world.floor(0, { group: before.Game.floor });
+    world.floor(10, { group: before.Left.ball });
+    world.floor(20, { group: before.Left.ball });
+    world.floor(30, { group: Kit.ground });
+
+    /** What rests of the bodies of the run `after`, on the floors of the first run. */
+    const holds = async (after: typeof before) => {
+      const fallers = [
+        world.box("dynamic", 0, 1, { group: after.Game.crate }),
+        world.box("dynamic", 10, 1, { group: after.Left.ball }),
+        world.box("dynamic", 20, 1, { group: after.Right.ball }),
+        world.box("dynamic", 30, 1, { group: after.Game.crate }),
+      ];
+      await world.advance(60);
+      const rests = fallers.map((id) => world.at(id, 0.5));
+      world.remove(fallers);
+      return rests;
+    };
+    // More runs than a world has bits, edited every other time. Production: new groups.
+    const runs = __GWEN_DEV__ ? 40 : 1;
+    const kept = __GWEN_DEV__ ? [true, true, false, true] : [false, false, false, true];
+    for (let run = 1; run <= runs; run += 1) {
+      edit.done = run % 2 === 1;
+      expect(await holds(await load(run))).toEqual(kept);
+    }
+
+    let free = 0;
+    const take = () => world.box("fixed", free * 2, 50, { group: single(`free${free}`) });
+    while (free < 40 && thrown(() => void take()) === undefined) free += 1;
+    // Dev: `Kit.ground`, `floor`, `crate` and the two `ball`, and no more over the runs.
+    expect(free).toBe(__GWEN_DEV__ ? 27 : 25);
+
+    // With no file in the stack, or no way to read it, the object is the key: nothing throws.
+    edit.done = false;
+    const { stackTraceLimit, captureStackTrace } = Error;
+    let run = 100;
+    for (const blind of [{ stackTraceLimit: 0 }, { captureStackTrace: undefined }]) {
+      let bare: typeof before;
+      let again: typeof before;
+      Object.assign(Error, blind);
+      try {
+        bare = await load(run++);
+        again = await load(run++);
+      } finally {
+        Object.assign(Error, { stackTraceLimit, captureStackTrace });
+      }
+      const other = await openWorld();
+      other.floor(0, { group: bare.Game.floor });
+      other.floor(10, { group: bare.Left.ball });
+      other.floor(20, { group: bare.Left.ball });
+      const fallers = [
+        other.box("dynamic", 0, 1, { group: bare.Game.crate }),
+        other.box("dynamic", 1, 1, { group: again.Game.crate }),
+        other.box("dynamic", 10, 1, { group: bare.Right.ball }),
+        other.box("dynamic", 20, 1, { group: again.Left.ball }),
+      ];
+      await other.advance(60);
+      expect(fallers.map((id) => other.at(id, 0.5))).toEqual([true, false, false, false]);
+    }
   });
 
   it("every pair", async () => {
