@@ -77,6 +77,17 @@ test("reports file:line", () => {
   ]);
 });
 
+test("refuses the sprite package and passes the word sprite", () => {
+  const out = scan({
+    "packages/kit/src/a.ts":
+      'export const x = 1;\nimport "@gwenjs/sprite";\n// see @gwenjs/sprite\n',
+    "packages/kit/src/b.ts":
+      '// a sprite sheet\nconst spriteCount = 1;\nconst kind = "sprite";\nimport "@gwenjs/sprite-sheet";\n',
+  });
+  assert.equal(out.stdout, "packages/kit/src/a.ts:2\npackages/kit/src/a.ts:3\n");
+  assert.equal(out.status, 1);
+});
+
 test("passes on the real tree", () => {
   const run = spawnSync(process.execPath, [script], { cwd: repo, encoding: "utf8" });
   assert.equal(run.stdout, "");

@@ -19,6 +19,7 @@ const satellites = [
   "assets",
   "audio",
   "inspector",
+  "sprite",
 ];
 const modules = [
   "@gwenjs/input",
