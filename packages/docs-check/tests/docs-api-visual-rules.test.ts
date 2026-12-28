@@ -2,7 +2,7 @@
  * Two renderers draw the same look the same way: each rule of `#gwen/visual` is written on the EN
  * page, on the FR page and in the doc comments of `visual.ts`.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -10,6 +10,11 @@ const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
 function read(relative: string): string {
   return readFileSync(`${REPO_ROOT}${relative}`, "utf8");
+}
+
+/** A source that may not be there yet: then every rule of it is missing. */
+function readSource(relative: string): string {
+  return existsSync(`${REPO_ROOT}${relative}`) ? read(relative) : "";
 }
 
 const flat = (text: string): string => text.replace(/\s+/g, " ");
@@ -46,18 +51,97 @@ interface Rule {
   readonly anywhere?: true;
 }
 
+/** `place: words` for each text that does not hold its words. */
+function absent(
+  rows: readonly { readonly place: string; readonly text: string; readonly words: string }[],
+): string[] {
+  return rows
+    .filter(({ text, words }) => !text.includes(words))
+    .map(({ place, words }) => `${place}: ${words}`);
+}
+
 /** Every place where a rule is not written. */
 function missing(rules: readonly Rule[]): string[] {
-  return rules.flatMap((rule) =>
-    [
+  return absent(
+    rules.flatMap((rule) => [
       { place: "EN page", text: rule.anywhere ? flat(enPage) : enRules, words: rule.en },
       { place: "FR page", text: rule.anywhere ? flat(frPage) : frRules, words: rule.fr },
       { place: "visual.ts", text: comments, words: rule.source ?? rule.en },
-    ]
-      .filter(({ text, words }) => !text.includes(words))
-      .map(({ place, words }) => `${place}: ${words}`),
+    ]),
   );
 }
+
+/** The points of `pictureOf`, on its page and in its doc comment. */
+const PICTURE_POINTS = [
+  {
+    en: "While the file loads, `source` is undefined and `ready` is pending.",
+    fr: "Tant que le fichier charge, `source` est indéfini et `ready` est en attente.",
+  },
+  {
+    en: "It is the same object for everybody, and it is filled in place: a renderer reads `source` when it draws and draws nothing until then. There is no placeholder.",
+    fr: "C'est le même objet pour tous, rempli sur place : un renderer lit `source` quand il dessine et ne dessine rien avant. Il n'y a pas d'image d'attente.",
+  },
+  {
+    en: "Two looks, or ten actors, with one url get the same object, so one load.",
+    fr: "Deux looks, ou dix acteurs, avec une même url reçoivent le même objet, donc un seul chargement.",
+  },
+  {
+    en: "The url is the file: another `key` changes nothing, and each engine has its own pictures.",
+    fr: "L'url désigne le fichier : une autre `key` ne change rien, et chaque moteur a ses propres images.",
+  },
+  {
+    en: "A url already known comes first, then `assets.has(ref)`, then a load. When `assets` is still loading the file, the loader loads it too: `AssetsService` has no way to wait for it.",
+    fr: "Une url déjà connue passe d'abord, puis `assets.has(ref)`, puis un chargement. Quand `assets` charge encore le fichier, le chargeur le charge aussi : `AssetsService` ne permet pas de l'attendre.",
+  },
+  {
+    en: "A picture that cannot be loaded rejects `ready` with `RENDERER:IMAGE_LOAD_FAILED`: the url is in the message and the browser error is its `cause`.",
+    fr: "Une image qui ne peut pas être chargée rejette `ready` avec `RENDERER:IMAGE_LOAD_FAILED` : l'url est dans le message et l'erreur du navigateur est sa `cause`.",
+  },
+  {
+    en: "The engine forgets the url: the next `pictureOf` is a new object and a new request. The old object stays failed. The loader never tries again alone.",
+    fr: "Le moteur oublie l'url : le `pictureOf` suivant est un nouvel objet et une nouvelle requête. L'ancien objet reste en échec. Le chargeur ne réessaie jamais seul.",
+  },
+  {
+    en: "`ready` stays rejected and is not caught inside: when no renderer handles it, the browser reports it, with the url. A renderer must not swallow it.",
+    fr: "`ready` reste rejetée et n'est pas attrapée à l'intérieur : quand aucun renderer ne la traite, le navigateur la signale, avec l'url. Un renderer ne doit pas l'avaler.",
+  },
+  {
+    en: "The loader holds the engine weakly and opens nothing else, so there is nothing to call when the engine ends. A load that ends after the engine throws nothing.",
+    fr: "Le chargeur tient le moteur faiblement et n'ouvre rien d'autre : il n'y a rien à appeler à la fin du moteur. Un chargement qui finit après le moteur ne lève rien.",
+  },
+  {
+    en: "It never closes an `ImageBitmap` of `assets`: it is not its own. The GPU textures belong to each renderer.",
+    fr: "Il ne ferme jamais un `ImageBitmap` d'`assets` : ce n'est pas le sien. Les textures GPU appartiennent à chaque renderer.",
+  },
+  {
+    en: "A picture of `@gwenjs/assets` is an `ImageBitmap`, with its alpha already multiplied. What the loader makes itself is always an `HTMLImageElement`, not multiplied. `pictureOf` changes nothing: a WebGL renderer tests `source instanceof ImageBitmap`.",
+    fr: "Une image de `@gwenjs/assets` est un `ImageBitmap`, avec son alpha déjà multiplié. Ce que le chargeur fabrique lui-même est toujours un `HTMLImageElement`, non multiplié. `pictureOf` ne change rien : un renderer WebGL teste `source instanceof ImageBitmap`.",
+  },
+  {
+    en: 'A url of another origin is loaded with `crossOrigin = "anonymous"`, else a canvas and WebGL refuse its pixels later. A url of the same origin gets no attribute, so a CSS picture of the same file can use the same cache.',
+    fr: 'Une url d\'une autre origine est chargée avec `crossOrigin = "anonymous"`, sinon un canvas et WebGL refuseraient ensuite ses pixels. Une url de la même origine ne reçoit aucun attribut : une image CSS du même fichier peut utiliser le même cache.',
+  },
+  {
+    en: "The server of the other origin must send `Access-Control-Allow-Origin`, with `*` or the origin of the game. Without it: `RENDERER:IMAGE_LOAD_FAILED`.",
+    fr: "Le serveur de l'autre origine doit envoyer `Access-Control-Allow-Origin`, avec `*` ou l'origine du jeu. Sans lui : `RENDERER:IMAGE_LOAD_FAILED`.",
+  },
+];
+
+/** The points of `checkHexColor`, on its page and in its doc comment. */
+const COLOUR_POINTS = [
+  {
+    en: "In development, a text that is not `#rgb` or `#rrggbb` throws `RENDERER:COLOR_INVALID`, with the colour received and the two forms.",
+    fr: "En développement, un texte qui n'est ni `#rgb` ni `#rrggbb` lève `RENDERER:COLOR_INVALID`, avec la couleur reçue et les deux formes.",
+  },
+  {
+    en: "It is for every renderer: a value typed `BoxLook` or `HexColor` first is checked for its `#` only by the types.",
+    fr: "Elle sert à tous les renderers : sur une valeur d'abord typée `BoxLook` ou `HexColor`, les types ne vérifient que le `#`.",
+  },
+  {
+    en: "In production it does nothing and adds no byte to a game.",
+    fr: "En production, elle ne fait rien et n'ajoute aucun octet au jeu.",
+  },
+];
 
 describe("docs #gwen/visual rules", () => {
   it("visual pose rules", () => {
@@ -70,10 +154,6 @@ describe("docs #gwen/visual rules", () => {
         {
           en: "An actor with no 2D transform is drawn at (0, 0) of the world, rotation 0, scale 1.",
           fr: "Un acteur sans transform 2D est dessiné en (0, 0) du monde, rotation 0, échelle 1.",
-        },
-        {
-          en: "`anchor` goes from 0 to 1. The default is the centre.",
-          fr: "`anchor` va de 0 à 1. Le défaut est le centre.",
         },
         {
           en: "Without a camera, (0, 0) is the centre of the screen at zoom 1",
@@ -190,6 +270,104 @@ describe("docs #gwen/visual rules", () => {
           en: "`set` of the other side or of `frame` computes again a side that was never given: `set({ w })` computes `h` again when `h` was never given.",
           fr: "`set` de l'autre côté ou de `frame` recalcule un côté jamais donné : `set({ w })` recalcule `h` quand `h` n'a jamais été donné.",
         },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("visual anchor rule", () => {
+    expect(
+      missing([
+        {
+          en: "`anchor` takes any finite number. The default is the centre.",
+          fr: "`anchor` accepte tout nombre fini. Le défaut est le centre.",
+        },
+        {
+          en: "From 0 to 1 it is a point of the look; outside, the look is beside the actor: `anchor: [0.5, 2]` on a life bar puts it above.",
+          fr: "De 0 à 1, c'est un point du look ; au-delà, le look est à côté de l'acteur : `anchor: [0.5, 2]` sur une barre de vie la place au-dessus.",
+        },
+        { en: "No renderer clamps it.", fr: "Aucun renderer ne le ramène entre 0 et 1." },
+      ]),
+    ).toEqual([]);
+    expect(comments).not.toContain("`anchor` goes from 0 to 1");
+  });
+
+  it("visual hud text rules", () => {
+    const enText = section(enPage, "Screen text");
+    const frText = section(frPage, "Texte à l'écran");
+    const rules: readonly { readonly en: string; readonly fr: string }[] = [
+      {
+        en: '`name` names the text, it is not a unique key: two callers that ask for "score" have one text each.',
+        fr: '`name` nomme le texte, ce n\'est pas une clé unique : deux appelants qui demandent "score" ont chacun leur texte.',
+      },
+      {
+        en: "Several texts in one corner are stacked, the first created on top; a hidden text takes no place.",
+        fr: "Plusieurs textes dans un même coin s'empilent, le premier créé en haut ; un texte caché ne prend pas de place.",
+      },
+      {
+        en: "`useHudText` is called in an actor, a system or a scene.",
+        fr: "`useHudText` s'appelle dans un acteur, un système ou une scène.",
+      },
+      {
+        en: "The text leaves with its owner, is hidden while its owner sleeps or waits in a pool, and stays on the screen under a modal scene.",
+        fr: "Le texte part avec son propriétaire, est caché tant que son propriétaire dort ou attend dans un pool, et reste à l'écran sous une scène modale.",
+      },
+      {
+        en: "The text shows as written: spaces are kept, `\\n` makes a line, there is no automatic wrap.",
+        fr: "Le texte s'affiche tel qu'il est écrit : les espaces sont gardés, `\\n` fait une ligne, sans retour à la ligne automatique.",
+      },
+      {
+        en: "An empty text, or one that was never set, takes no place in the stack, like a hidden one.",
+        fr: "Un texte vide, ou jamais donné, ne prend pas de place dans la pile, comme un texte caché.",
+      },
+      {
+        en: "The look of the text (font, colour, CSS hook) belongs to each renderer.",
+        fr: "L'apparence du texte (police, couleur, prise CSS) appartient à chaque renderer.",
+      },
+    ];
+    expect(
+      absent(
+        rules.flatMap((rule) => [
+          { place: "EN page", text: enText, words: rule.en },
+          { place: "FR page", text: frText, words: rule.fr },
+          { place: "visual.ts", text: comments, words: rule.en },
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it("pictures and colours pages", () => {
+    const enCore = flat(read("docs/api/renderer-core.md"));
+    const frCore = flat(read("docs/fr/api/renderer-core.md"));
+    const written = (
+      source: string,
+      rules: readonly { readonly en: string; readonly fr: string }[],
+    ) => {
+      const inCode = docComments(readSource(source));
+      return rules.flatMap((rule) => [
+        { place: "EN page", text: enCore, words: rule.en },
+        { place: "FR page", text: frCore, words: rule.fr },
+        { place: source, text: inCode, words: rule.en },
+      ]);
+    };
+    const onVisual = [
+      {
+        en: "`checkHexColor` throws `RENDERER:COLOR_INVALID` on a wrong colour in development",
+        fr: "`checkHexColor` lève `RENDERER:COLOR_INVALID` sur une mauvaise couleur en développement",
+      },
+      {
+        en: "`pictureOf` loads each picture file once for each engine, or rejects with `RENDERER:IMAGE_LOAD_FAILED`",
+        fr: "`pictureOf` charge chaque fichier image une fois par moteur, ou rejette avec `RENDERER:IMAGE_LOAD_FAILED`",
+      },
+    ].flatMap((rule) => [
+      { place: "EN visual page", text: enRules, words: rule.en },
+      { place: "FR visual page", text: frRules, words: rule.fr },
+    ]);
+
+    expect(
+      absent([
+        ...written("packages/renderer-core/src/picture-of.ts", PICTURE_POINTS),
+        ...written("packages/renderer-core/src/check-hex-color.ts", COLOUR_POINTS),
+        ...onVisual,
       ]),
     ).toEqual([]);
   });
