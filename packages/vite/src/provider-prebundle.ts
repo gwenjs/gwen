@@ -65,12 +65,12 @@ const declaredPackages = (app: DeclaredApp): string[] =>
 export function providerIncludes(
   app: DeclaredApp | undefined,
   root: string,
-  named: readonly string[] = [],
+  packages?: readonly string[],
 ): string[] {
   const appDir = packageDir("@gwenjs/app", root);
   if (app === undefined || appDir === undefined) return [];
   const providers = app.frameworkProviderSources;
-  return packagesOf([...declaredPackages(app), ...named])
+  return (packages ?? declaredPackages(app))
     .filter((src) => providers.has(src) && packageDir(src, appDir) !== undefined)
     .map((src) => `@gwenjs/app > ${src}`);
 }
@@ -152,8 +152,10 @@ export function prebundlePlugin(
         const rows = [...sources().plugins, ...boot, ...moduleRows];
         // A transform adds the import of an auto-import, so the crawl never reads it.
         const autoImported = declared.autoImports.map((row) => row.from);
+        // `gwen()` lists the providers and linked packages of the modules: the config's are here.
+        const configured = packagesOf(sources().plugins.map((row) => row.src));
         named = packagesOf([...rows.map((row) => row.src), ...autoImported]);
-        const { installed, linked } = modulePackages(declared, gameRoot, named);
+        const { installed } = modulePackages(declared, gameRoot, named);
         // A pre-bundled chunk keeps `#gwen/<x>`: the module behind it must be in the first run.
         const engine = ENGINE_ENTRIES.map((entry) => entry.target).filter(
           (target) => packageDir(target, gameRoot) !== undefined,
@@ -163,9 +165,10 @@ export function prebundlePlugin(
         );
         const game = gameEntries({ ...sources(), plugins: rows }, gameRoot);
         const entries = [...viteEntries(config), ...game];
-        const provided = providerIncludes(declared, gameRoot, named);
-        // `gwen()` keeps the linked packages of the modules as imports: these are the other ones.
-        const rolldownOptions = { external: linked };
+        const provided = providerIncludes(declared, gameRoot, configured);
+        const rolldownOptions = {
+          external: modulePackages(declared, gameRoot, configured).linked,
+        };
         return {
           optimizeDeps: { include: [...include, ...provided], entries, rolldownOptions },
         };
