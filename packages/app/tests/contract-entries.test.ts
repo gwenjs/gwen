@@ -102,6 +102,46 @@ describe("contract entries", () => {
     expect((await boot([moduleWith("@test/none", { implements: {} })])).error).toBeUndefined();
   });
 
+  it("quotes an entry name that is no identifier", async () => {
+    const draws = (name: string) =>
+      moduleWith(name, { implements: { "my-entry": `${name}/x`, visual: `${name}/visual` } });
+    const message = messageOf((await boot([draws("@test/html"), draws("@test/three")])).error);
+    expect(message).toContain('contracts: { "my-entry": "@test/html" }');
+    expect(message).toContain('contracts: { visual: "@test/html" }');
+  });
+
+  it("names three modules of one entry", async () => {
+    const two = [renderer("@test/a"), renderer("@test/b")];
+    expect(messageOf((await boot(two)).error)).toContain(
+      '"@test/a" and "@test/b", which both implement "#gwen/visual"',
+    );
+    const three = [renderer("@test/a"), renderer("@test/b"), renderer("@test/c")];
+    expect(messageOf((await boot(three)).error)).toContain(
+      '"@test/a", "@test/b" and "@test/c", which all implement "#gwen/visual"',
+    );
+  });
+
+  it("reports only a wrong implements that was chosen", async () => {
+    const bad = (value: unknown) => [
+      moduleWith("@test/bad", { implements: value }),
+      renderer("@test/html"),
+    ];
+    const refused = async (value: unknown, contracts: object): Promise<string[]> =>
+      paths((await boot(bad(value), { contracts })).error);
+    const choice = { visual: "@test/bad" };
+    expect(await refused({ visual: 3 }, choice)).toEqual(["@test/bad.implements.visual"]);
+    expect(await refused("@test/bad/visual", choice)).toEqual(["@test/bad.implements"]);
+    // The cause hides no wrong choice of another entry.
+    expect(await refused({ visual: 3 }, { ...choice, hud: "@test/bad" })).toEqual([
+      "@test/bad.implements.visual",
+      "contracts.hud",
+    ]);
+    expect(await refused("@test/bad/visual", { ...choice, hud: "@test/html" })).toEqual([
+      "@test/bad.implements",
+      "contracts.hud",
+    ]);
+  });
+
   it("entry keys typed", () => {
     const require = createRequire(import.meta.url);
     const tsc = path.join(path.dirname(require.resolve("typescript/package.json")), "bin", "tsc");
