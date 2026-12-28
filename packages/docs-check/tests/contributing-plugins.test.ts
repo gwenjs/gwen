@@ -142,6 +142,33 @@ describe("CONTRIBUTING.md: where official plugins live", () => {
     expect(missing).toEqual([]);
   });
 
+  it("the schema page lists schema and math in the linked group in both languages", () => {
+    const pages = [
+      ["docs/api/schema.md", /linked framework group: (.+?)\./],
+      ["docs/fr/api/schema.md", /groupe framework lié : (.+?)\./],
+    ] as const;
+    const missing = pages.flatMap(([page, sentence]) => {
+      const list = sentence.exec(collapse(text(page)))?.[1] ?? "";
+      const names = new Set(list.match(/[A-Za-z0-9_-]+/g) ?? []);
+      return ["schema", "math"].filter((name) => !names.has(name)).map((n) => `${page} lacks ${n}`);
+    });
+    expect(missing).toEqual([]);
+  });
+
+  it("the PEER_RANGE cause lets math be on CORE_RANGE in both languages", () => {
+    const pages = [
+      ["docs/api/errors.md", "not `CORE_RANGE`"],
+      ["docs/fr/api/errors.md", "pas `CORE_RANGE`"],
+    ] as const;
+    const failed = pages.flatMap(([page, refusal]) => {
+      const after = text(page).split("\n### CONFORMANCE:PEER_RANGE ")[1] ?? "";
+      const section = after.split("\n### ")[0] ?? "";
+      if (!section.includes("`CORE_RANGE`")) return [`${page} has no PEER_RANGE cause`];
+      return section.includes(refusal) ? [`${page} says "${refusal}"`] : [];
+    });
+    expect(failed).toEqual([]);
+  });
+
   it("rule 2 names the official plugin repositories and the archived renderer repository", () => {
     const rule2 = rule(2);
     const needles = [

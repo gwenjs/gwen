@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { satisfies } from "semver";
 import { describe, expect, it } from "vitest";
 import { CORE_RANGE, FRAMEWORK_RANGES } from "@gwenjs/schema";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
@@ -13,6 +14,7 @@ const DEV_PIN: string = "CONFORMANCE:DEV_PIN";
 
 const MATH = "@gwenjs/math";
 const CORE = "@gwenjs/core";
+const SCHEMA = "@gwenjs/schema";
 const STAMP = "1.0.0-integration.20261123120000.gabc1234";
 
 const PACKAGE_NAMES = Object.keys(FRAMEWORK_RANGES);
@@ -95,6 +97,19 @@ function shaped(finding: ConformanceFinding): {
   };
 }
 
+/** The range a plugin declared for schema and math before they joined the linked group. */
+const OLD_RANGE = "^0.1.1";
+
+/** Peer findings of a plugin that declares `peers` and imports each of them. */
+async function peerReport(peers: Readonly<Record<string, string>>): Promise<ConformanceReport> {
+  const fixture = await open({ peerDependencies: peers }, peerImports(Object.keys(peers)));
+  return run(fixture.root);
+}
+
+function onSchemaAndMath(range: string): Record<string, string> {
+  return { [SCHEMA]: range, [MATH]: range };
+}
+
 function peersAtOwnRanges(): Record<string, string> {
   const peers: Record<string, string> = {};
   for (const name of PACKAGE_NAMES) peers[name] = rangeOf(name);
@@ -171,17 +186,54 @@ describe("peers check", () => {
     ]);
   });
 
-  it("reports a CORE_RANGE peer on @gwenjs/math", async () => {
-    // line 3: peerDependencies "@gwenjs/math": <CORE_RANGE>
-    const fixture = await open({ peerDependencies: { [MATH]: CORE_RANGE } }, peerImports([MATH]));
+  it("a stack stamp satisfies the framework range of schema and math", () => {
+    expect([SCHEMA, MATH].filter((name) => !satisfies(STAMP, rangeOf(name)))).toEqual([]);
+  });
 
-    const report = await run(fixture.root);
+  it("accepts schema and math on CORE_RANGE", async () => {
+    const report = await peerReport(onSchemaAndMath(CORE_RANGE));
+
+    expect(report.checks).toContain("peers");
+    expect(peersOf(report).map(shaped)).toEqual([]);
+  });
+
+  it("still accepts ^0.1.1 on schema and math next to CORE_RANGE", async () => {
+    const before = await peerReport(onSchemaAndMath(OLD_RANGE));
+    const after = await peerReport(onSchemaAndMath(CORE_RANGE));
+
+    expect(before.checks).toContain("peers");
+    expect(peersOf(before).map(shaped)).toEqual([]);
+    expect(peersOf(after).map(shaped)).toEqual([]);
+  });
+
+  it("reports ^0.1.0 and ^0.2.0 on schema and math with the new range only", async () => {
+    for (const range of ["^0.1.0", "^0.2.0"]) {
+      const report = await peerReport(onSchemaAndMath(range));
+
+      // line 3: "@gwenjs/schema". line 4: "@gwenjs/math".
+      expect(peersOf(report).map(shaped)).toEqual(
+        [SCHEMA, MATH].map((name, index) =>
+          peerFinding(
+            PEER_RANGE,
+            rangeMessage(name, range, CORE_RANGE),
+            rangeHint(name, CORE_RANGE),
+            3 + index,
+          ),
+        ),
+      );
+    }
+  });
+
+  it("keeps the old range refused on a package other than schema and math", async () => {
+    // line 3: "@gwenjs/schema" on CORE_RANGE. line 4: "@gwenjs/core": "^0.1.1".
+    const report = await peerReport({ [SCHEMA]: CORE_RANGE, [CORE]: OLD_RANGE });
+
     expect(peersOf(report).map(shaped)).toEqual([
       peerFinding(
         PEER_RANGE,
-        rangeMessage(MATH, CORE_RANGE, rangeOf(MATH)),
-        rangeHint(MATH, rangeOf(MATH)),
-        3,
+        rangeMessage(CORE, OLD_RANGE, CORE_RANGE),
+        rangeHint(CORE, CORE_RANGE),
+        4,
       ),
     ]);
   });

@@ -84,6 +84,12 @@ describe("FRAMEWORK_RANGES", () => {
     }
   });
 
+  it("schema and math are released with the linked group", () => {
+    const { config } = manifestAndConfig();
+    const components = config["linked-versions"]?.[0]?.components ?? [];
+    expect(components).toEqual(expect.arrayContaining(["packages/schema", "packages/math"]));
+  });
+
   it("every package outside the linked group has the caret of its manifest version", () => {
     const record = ranges();
     const { manifest, config } = manifestAndConfig();
@@ -95,8 +101,8 @@ describe("FRAMEWORK_RANGES", () => {
         version: manifest[manifestPath],
       }));
     const names = outside.map((item) => item.name);
-    expect(names).toContain("@gwenjs/math");
-    expect(names).toContain("@gwenjs/schema");
+    expect(names).toContain("@gwenjs/app");
+    expect(names).toContain("@gwenjs/vite");
     for (const item of outside) {
       expect(record[item.name]).toBe(`^${item.version}`);
     }
