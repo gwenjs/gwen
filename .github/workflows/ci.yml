@@ -19,7 +19,8 @@ on:
 
 concurrency:
   # A Monday run, or a dispatch with miri_full, must not queue behind a push to the same ref.
-  group: ${{ github.workflow }}-${{ github.ref }}${{ (github.event_name == 'schedule' || github.event.inputs.miri_full == 'true') && '-miri' || '' }}
+  # A merged pull request has the base branch as ref: its number keeps it out of the push group.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ (github.event_name == 'schedule' || github.event.inputs.miri_full == 'true') && '-miri' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -29,7 +30,7 @@ jobs:
   changes:
     name: Changes
     runs-on: ubuntu-latest
-    if: github.event.pull_request.draft != true
+    if: github.event.pull_request.draft != true && github.event.pull_request.merged != true
     outputs:
       full: ${{ steps.mode.outputs.full }}
       code: ${{ steps.mode.outputs.code }}
@@ -1699,7 +1700,7 @@ jobs:
     name: CI Status
     runs-on: ubuntu-latest
     needs: [changes, lint, rust, rust-lint, script-tests, typescript, ts-plan, typescript-tests, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, rust-miri-full-archetype, rust-miri-full-rest, rust-miri-full-direction, rust-miri-full-tail, rust-miri-physics, rust-miri-physics-build, rust-miri-physics-files, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix, one-copy, wasm-repro, bundle-gate]
-    if: always()
+    if: always() && github.event.pull_request.merged != true
     steps:
       # A skipped job (draft, or a path this run did not select) is not a failure.
       - name: Check all jobs
