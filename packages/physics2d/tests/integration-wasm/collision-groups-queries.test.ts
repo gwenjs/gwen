@@ -28,7 +28,6 @@ const ENDS = [
 ];
 /** `value` as plain JS passes it: the types refuse it, an untyped call does not. */
 const untyped = (value: unknown): Groups2d => Object.assign(JSON.parse("{}"), { value }).value;
-const SECOND = __GWEN_DEV__ ? "PHYSICS:SECOND_COLLISION_TABLE" : "no throw";
 
 type Groups2d = physics2d.OverlapOpts["groups"];
 type Filter = Parameters<physics2d.Physics2DAPI["pointQuery"]>[2];
@@ -249,23 +248,23 @@ describe("2D collision groups in queries", () => {
     expect(found).toEqual(given.map(() => each(EVERY, "PHYSICS:INVALID_COLLISION_GROUPS")));
   });
 
-  it("2d query second table", async () => {
-    // A collider sets the table of the first world.
+  it("2d query of another table", async () => {
+    // The colliders of the world are of one table: a query takes a group of another one too.
     const world = await openWorld();
-    const listed: Groups2d[] = [Other.spy, [Groups.ground, Other.spy]];
-    const found = listed.map((groups) =>
-      Object.fromEntries(
-        Object.entries(EVERY).map(([name, query]) => [name, codeOf(() => query(world, groups)())]),
-      ),
-    );
-    expect(found).toEqual(listed.map(() => each(EVERY, SECOND)));
+    const listed: [Groups2d, string[]][] = [
+      [Other.spy, []],
+      [[Groups.ground, Other.spy], ["ground"]],
+    ];
+    const found: unknown[] = [];
+    for (const [groups] of listed) found.push(await look(world, EVERY, groups));
+    expect(found).toEqual(listed.map(([, seen]) => each(EVERY, seen)));
 
-    // A query sets the table of the second one, for its queries and its colliders.
+    // A query of one table, then a query and a collider of another one.
     const fresh = await openEmpty();
     expect([
       codeOf(() => fresh.physics.pointQuery(0, 0, { groups: [Groups.enemy] })),
       codeOf(() => fresh.physics.pointQuery(0, 0, { groups: Other.spy })),
       codeOf(() => fresh.box("spy", 0, { group: Other.spy })),
-    ]).toEqual(["no throw", SECOND, SECOND]);
+    ]).toEqual(["no throw", "no throw", "no throw"]);
   });
 });

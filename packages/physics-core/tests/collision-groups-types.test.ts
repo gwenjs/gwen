@@ -47,6 +47,17 @@ function refusedLines(lines: readonly string[]): number[] {
   return [...new Set(refused)].sort((a, b) => a - b);
 }
 
+/** A game that links the groups of a kit, then each mistake it can make. */
+const crossTable = [
+  'import { defineCollisions } from "../src/index.js";',
+  'const Kit = defineCollisions({ hero: ["ground"], ground: [] });',
+  'export const Ok = defineCollisions({ crate: [Kit.ground, "crate"], box: ["crate", Kit.hero] });',
+  'export const Crat = defineCollisions({ crate: ["crat"] });',
+  "export const Grond = defineCollisions({ crate: [Kit.grond] });",
+  'export const Text = defineCollisions({ crate: ["ground"] });',
+  'export const Mixed = defineCollisions({ crate: [Kit.ground, "crat"] });',
+];
+
 describe("defineCollisions types", () => {
   it("a wrong group name or a hand-made group is a type error", () => {
     // Lines 1 to 4 are correct. Each later line holds one mistake.
@@ -56,5 +67,10 @@ describe("defineCollisions types", () => {
   it("a group hides its masks", () => {
     // Lines 1 to 4 are correct. Each later line holds one mistake.
     expect(refusedLines(hidden)).toEqual([5, 6, 7]);
+  }, 120_000);
+
+  it("cross-table typos", () => {
+    // Lines 1 to 3 are correct. Each later line holds one mistake.
+    expect(refusedLines(crossTable)).toEqual([4, 5, 6, 7]);
   }, 120_000);
 });

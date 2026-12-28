@@ -22,8 +22,6 @@ import { disposeWorlds, openEngine, thrown } from "../support/build-world";
 
 /** `ground` holds the balls of `player`, `water` those of `ghost`. */
 const Groups = defineCollisions({ player: ["ground"], ground: [], ghost: ["water"], water: [] });
-/** A second table, the same names: its `wet` holds the balls of `ghost`. */
-const OtherTable = defineCollisions({ player: [], ground: [], ghost: [], wet: ["ghost"] });
 
 const Marker = defineComponent({
   name: "SetGroup2dMarker",
@@ -277,7 +275,12 @@ describe("setGroup on a 2D collider", () => {
     expect(found).toEqual([quiet, quiet, { ...quiet, warned: once }]);
   });
 
-  it("set 2nd table", async () => {
+  it("set to another table", async () => {
+    // A second table, linked by value: its `wet` holds the balls of `ghost`.
+    const made: PhysicsGroup[] = [];
+    const link = () => void made.push(defineCollisions({ wet: [Groups.ghost] }).wet);
+    expect(thrown(link)).toBeUndefined();
+    const wet = kept(made[0]);
     const world = await openWorld();
     let body: ReturnType<typeof useStaticBody> | undefined;
     let collider: BodyCollider | undefined;
@@ -287,7 +290,7 @@ describe("setGroup on a 2D collider", () => {
     });
     world.spawn(def, 0);
     const [floor, off] = [kept(collider), kept(body)];
-    const refused = () => codeOf(thrown(() => regroup(floor, OtherTable.wet)));
+    const refused = () => codeOf(thrown(() => regroup(floor, wet)));
     const inWorld = [refused(), await world.holds()];
     regroup(floor, Groups.ground);
     world.engine.run(() => off.disable());
@@ -295,10 +298,8 @@ describe("setGroup on a 2D collider", () => {
     world.engine.run(() => off.enable());
     const whileOff = [code, await world.holds()];
 
-    // Production has no check: the bits of the group are used.
-    const expected = __GWEN_DEV__
-      ? ["PHYSICS:SECOND_COLLISION_TABLE", ["player"]]
-      : [undefined, ["ghost"]];
+    // A world takes the groups of any table.
+    const expected = [undefined, ["ghost"]];
     expect({ inWorld, whileOff }).toEqual({ inWorld: expected, whileOff: expected });
   });
 });
