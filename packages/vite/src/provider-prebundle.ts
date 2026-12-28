@@ -23,6 +23,9 @@ type DeclaredApp = Pick<
   | "contractLinks"
 >;
 
+/** A path, then the forms Vite reads it as when it has no extension. */
+const EXTENSIONS = ["", ".mjs", ".js", ".mts", ".ts", ".jsx", ".tsx"];
+
 /** What of the resolved config names files the entry imports. */
 interface GameSources {
   /** The folder of the local plugins. */
@@ -102,9 +105,8 @@ function gameEntries({ pluginsDir, plugins }: GameSources, root: string): string
     if (!src.startsWith(".") && !isAbsolute(src)) continue;
     // `/src/x.ts` is read from the root, as the entry reads it; else a path is the file itself.
     const file = [join(root, src), ...(isAbsolute(src) ? [src] : [])]
-      .flatMap((base) =>
-        ["", ".ts", ".tsx", ".js", "/index.ts"].map((extension) => `${base}${extension}`),
-      )
+      .flatMap((base) => [base, join(base, "index")])
+      .flatMap((base) => EXTENSIONS.map((extension) => `${base}${extension}`))
       .find((path) => statSync(path, { throwIfNoEntry: false })?.isFile());
     if (file !== undefined) entries.push(pattern(file));
   }

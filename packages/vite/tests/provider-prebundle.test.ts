@@ -1,9 +1,4 @@
-/**
- * What the optimizer of the dev server is told to pre-bundle (#2036). A framework provider goes
- * through `@gwenjs/app`: a game that cannot resolve it from its root gets no such entry, so Vite
- * logs no dependency it cannot resolve. An installed package a module declares is listed too, and
- * the crawl starts from the game sources beside what Vite or the config of the game already names.
- */
+/** What the optimizer of the dev server is told to pre-bundle and to crawl (#2036). */
 import {
   cpSync,
   mkdirSync,
