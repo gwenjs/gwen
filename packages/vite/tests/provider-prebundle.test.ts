@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createLogger } from "vite";
 import { expect, it } from "vitest";
@@ -38,6 +38,8 @@ interface Game {
   readonly entries?: string[];
   /** The `build.rollupOptions.input` of the config of the game. */
   readonly input?: string;
+  /** Written in the game, by path from its root or absolute. */
+  readonly files?: (root: string) => Record<string, string>;
 }
 
 function install(root: string, { fixture, linked }: Declared): void {
@@ -51,7 +53,7 @@ function install(root: string, { fixture, linked }: Declared): void {
 /** The client lists and the log of a dev server of a game that links `packages`. */
 async function optimizerOf(
   packages: readonly string[],
-  { declared = [], exclude, entries, input }: Game = {},
+  { declared = [], exclude, entries, input, files }: Game = {},
 ) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "gwen-provider-")));
   const lines: string[] = [];
@@ -77,6 +79,10 @@ async function optimizerOf(
       symlinkSync(join(workspace, name), join(root, "node_modules", "@gwenjs", name), "dir");
     }
     for (const each of declared) install(root, each);
+    for (const [path, content] of Object.entries(files?.(root) ?? {})) {
+      mkdirSync(dirname(resolve(root, path)), { recursive: true });
+      writeFileSync(resolve(root, path), content);
+    }
     server = await createServer({
       root,
       configFile: false,
@@ -93,7 +99,9 @@ async function optimizerOf(
     const client = server.environments.client;
     await client.depsOptimizer?.scanProcessing;
     const { include = [], entries: crawled = [] } = client.config.optimizeDeps;
-    return { include, entries: [crawled].flat(), lines };
+    const metadata = client.depsOptimizer?.metadata;
+    const found = Object.keys({ ...metadata?.optimized, ...metadata?.discovered });
+    return { include, entries: [crawled].flat(), found, lines };
   } finally {
     await server?.close();
     rmSync(root, { recursive: true, force: true });
@@ -146,4 +154,63 @@ it("the crawl keeps the html pages, the build input or the entries of the config
   const built = await optimizerOf(links, { input: "pages/b.html" });
   expect(built.entries).toEqual(expect.arrayContaining(["pages/b.html", scenes]));
   expect(built.entries).not.toContain("**/*.html");
+}, 60_000);
+
+/** The files of a plain dependency `name` installed in `at`. */
+const dependency = (name: string, at = "."): Record<string, string> => ({
+  [`${at}/node_modules/${name}/package.json`]: JSON.stringify({
+    name,
+    type: "module",
+    exports: { ".": "./index.js", "./sub": "./index.js" },
+  }),
+  [`${at}/node_modules/${name}/index.js`]: "export const value = 1;\n",
+});
+
+it("the first run reads the path plugins and the auto-imports of a module", async () => {
+  const outside = realpathSync(mkdtempSync(join(tmpdir(), "gwen-outside-")));
+  const state = "fixture-provider-dev-state";
+  try {
+    const game = await optimizerOf(["core", "kit", "app"], {
+      declared: [{ fixture: "state", linked: true }],
+      exclude: ["fixture-excluded"],
+      files: (root) => {
+        const rows = [
+          { src: "/src/own/rooted.ts" },
+          { src: join(root, "src/own/inside.ts") },
+          { src: join(outside, "outside.ts") },
+          { src: "/src/own/screen.ts", name: "gwen:screen" },
+        ];
+        const from = ["fixture-auto/sub", state, "fixture-excluded", "fixture-gone/sub"];
+        const autoImports = from.map((each, index) => ({ name: `use${index}`, from: each }));
+        return {
+          ...dependency("fixture-auto"),
+          ...dependency("fixture-excluded"),
+          ...dependency("fixture-lib-rooted"),
+          ...dependency("fixture-lib-inside"),
+          ...dependency("fixture-lib-screen"),
+          ...dependency("fixture-lib-outside", outside),
+          "src/own/rooted.ts": 'import "fixture-lib-rooted";\n',
+          "src/own/inside.ts": 'import "fixture-lib-inside";\n',
+          "src/own/screen.ts": 'import "fixture-lib-screen";\n',
+          [join(outside, "outside.ts")]: 'import "fixture-lib-outside";\n',
+          "src/modules/own.ts": [
+            'import { defineGwenModule } from "@gwenjs/kit/module";',
+            "export default defineGwenModule({",
+            '  meta: { name: "own" },',
+            "  setup(_options, kit) {",
+            `    for (const row of ${JSON.stringify(rows)}) kit.addPlugin(row);`,
+            `    kit.addAutoImports(${JSON.stringify(autoImports)});`,
+            "  },",
+            "});",
+          ].join("\n"),
+        };
+      },
+    });
+    const crawled = ["inside", "outside", "rooted", "screen"].map((name) => `fixture-lib-${name}`);
+    expect(game.found).toEqual(expect.arrayContaining(crawled));
+    expect(game.include.filter((id) => id.startsWith("fixture-"))).toEqual(["fixture-auto/sub"]);
+    expect(unresolved(game.lines)).toEqual([]);
+  } finally {
+    rmSync(outside, { recursive: true, force: true });
+  }
 }, 60_000);
