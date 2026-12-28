@@ -21,6 +21,9 @@ const CORE_ENTRIES: ReadonlySet<string> = new Set([
   "store",
 ]);
 
+/** An entry name that `contracts: { ... }` takes as a key without quotes. */
+const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+
 interface Provider {
   readonly module: string;
   readonly file: string;
@@ -63,6 +66,8 @@ function providersOf(modules: readonly AnyGwenModule[], issues: GwenConfigIssue[
 export function linkContracts(modules: readonly AnyGwenModule[], contracts: unknown) {
   const issues: GwenConfigIssue[] = [];
   const providers = providersOf(modules, issues);
+  // The issues so far are the wrong `implements`: a choice they explain is not reported again.
+  const wrong = new Set(issues.map((issue) => issue.path));
   const refuse = (path: string, expected: string, received: string): void => {
     issues.push({ path, expected, received, owner: OWNER });
   };
@@ -73,6 +78,10 @@ export function linkContracts(modules: readonly AnyGwenModule[], contracts: unkn
   for (const [entry, choice] of choices) {
     const all = providers.get(entry) ?? [];
     if (choice === undefined || all.some((each) => each.module === choice)) continue;
+    if (typeof choice === "string") {
+      const declared = `${choice}.implements`;
+      if (wrong.has(declared) || wrong.has(`${declared}.${entry}`)) continue;
+    }
     const expected =
       all.length === 0
         ? `no choice: no listed module implements "#gwen/${entry}"`
@@ -86,11 +95,13 @@ export function linkContracts(modules: readonly AnyGwenModule[], contracts: unkn
     const [first, second] = chosen;
     if (first !== undefined && second === undefined) links.set(entry, first.file);
     else if (choice === undefined) {
-      const names = all.map((each) => `"${each.module}"`).join(" and ");
+      const quoted = all.map((each) => `"${each.module}"`);
+      const names = `${quoted.slice(0, -1).join(", ")} and ${quoted.at(-1)}`;
+      const key = IDENTIFIER.test(entry) ? entry : JSON.stringify(entry);
       refuse(
         `contracts.${entry}`,
-        `one module, chosen in gwen.config.ts: contracts: { ${entry}: "${first?.module}" }`,
-        `${names}, which both implement "#gwen/${entry}"`,
+        `one module, chosen in gwen.config.ts: contracts: { ${key}: "${first?.module}" }`,
+        `${names}, which ${all.length > 2 ? "all" : "both"} implement "#gwen/${entry}"`,
       );
     }
   }
