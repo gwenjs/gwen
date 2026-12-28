@@ -18,6 +18,17 @@ const probe = [
   "Groups.player.filter = 1;",
 ];
 
+/** A game that reads the masks a group no longer shows, then makes a group by hand. */
+const hidden = [
+  'import { defineCollisions, type PhysicsGroup } from "../src/index.js";',
+  "declare function use(group: PhysicsGroup): void;",
+  'const Groups = defineCollisions({ player: ["ground"], ground: [] });',
+  "export const name: string = Groups.player.name;",
+  "export const filter: number = Groups.player.filter;",
+  "export const membership: number = Groups.player.membership;",
+  'use({ name: "player" });',
+];
+
 /** The lines of the probe that the compiler refuses. */
 function refusedLines(lines: readonly string[]): number[] {
   const config = resolve(here, "../tsconfig.test.json");
@@ -40,5 +51,10 @@ describe("defineCollisions types", () => {
   it("a wrong group name or a hand-made group is a type error", () => {
     // Lines 1 to 4 are correct. Each later line holds one mistake.
     expect(refusedLines(probe)).toEqual([5, 6, 7, 8, 9]);
+  }, 120_000);
+
+  it("a group hides its masks", () => {
+    // Lines 1 to 4 are correct. Each later line holds one mistake.
+    expect(refusedLines(hidden)).toEqual([5, 6, 7]);
   }, 120_000);
 });
