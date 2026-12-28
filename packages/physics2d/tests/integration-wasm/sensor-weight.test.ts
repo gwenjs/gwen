@@ -314,9 +314,54 @@ describe("2D sensor weight", () => {
     // The total is the mass, whatever the densities.
     expect(spawned.map(world.speed)).toEqual(speeds(CRATE, CRATE, CRATE, CRATE, CRATE));
     const [alone = 0, zero = 0, two = 0, five = 0, bareBeside = 0] = await world.turns(spawned);
-    // The centre and the turn move with a zone whose density is given, 0 too.
-    expect(Math.abs(zero - alone)).toBeGreaterThan(0.1);
-    expect([two, five, bareBeside]).toEqual([zero, zero, zero].map((v) => expect.closeTo(v, 3)));
+    // A density above 0 moves the centre and the turn, all alike. At 0 the zone changes nothing.
+    expect(zero).toBeCloseTo(alone, 3);
+    expect(Math.abs(two - alone)).toBeGreaterThan(0.1);
+    expect([five, bareBeside]).toEqual([two, two].map((v) => expect.closeTo(v, 3)));
+
+    // Only zones at 0, with a line for the ball: nothing else weighs, so they count as bare ones.
+    const points = [
+      { x: -30, y: -20 },
+      { x: 30, y: -20 },
+    ];
+    const onLine = (extra: Zone) =>
+      body(0.64, () => {
+        usePolylineCollider({ points });
+        zone({ offsetX: -20, ...extra });
+      });
+    const only = [await world.spawn(onLine({ density: 0 })), await world.spawn(onLine({}))];
+    expect(only.map(world.speed)).toEqual(speeds(CRATE, CRATE));
+    const [nought = 0, unset = 0] = await world.turns(only);
+    expect(Math.abs(unset)).toBeGreaterThan(0.01);
+    expect(nought).toBeCloseTo(unset, 3);
+
+    // A solid at 0 does what a solid with no density does, alone and beside a denser one.
+    const side = (density: number) => useBoxCollider({ w: 40, h: 40, offsetX: 40, density });
+    const solids: EntityId[] = [];
+    for (const extra of [{}, { density: 0 }]) {
+      const pair = body(0.64, () => {
+        crate(extra);
+        side(2);
+      });
+      solids.push(await world.spawn(body(0.64, () => void crate(extra))));
+      solids.push(await world.spawn(pair));
+    }
+    // Turned into a sensor, a solid at 0 is a zone at 0.
+    let turned: BoxColliderHandle | undefined;
+    const switched = await world.spawn(
+      body(0.64, () => {
+        crate();
+        turned = side(0);
+      }),
+    );
+    world.wasm.physics_set_collider_sensor(entityIndex(switched), turned?.colliderId ?? -1, true);
+    const all = [...solids, switched];
+    expect(all.map(world.speed)).toEqual(speeds(CRATE, CRATE, CRATE, CRATE, CRATE));
+    const [one = 0, both = 0, oneAtZero, bothAtZero, asZone] = await world.turns(all);
+    expect(Math.abs(both - one), "the second solid moves the turn").toBeGreaterThan(0.05);
+    expect([oneAtZero, bothAtZero, asZone]).toEqual(
+      [one, both, one].map((v) => expect.closeTo(v, 3)),
+    );
   });
 
   it("density zero", async () => {
