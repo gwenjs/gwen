@@ -58,10 +58,7 @@ function packagesOf(specifiers: readonly string[]): string[] {
 const declaredPackages = (app: DeclaredApp): string[] =>
   packagesOf([...app.bootstrapDeclarations, ...app.pluginDeclarations].map((row) => row.src));
 
-/**
- * The `optimizeDeps.include` entries of the framework providers this game installs. One that does
- * not resolve from `root` through `@gwenjs/app` is left out: Vite would log it as an error.
- */
+/** The includes of the installed providers. Vite logs an error for one `@gwenjs/app` cannot find. */
 export function providerIncludes(
   app: DeclaredApp | undefined,
   root: string,
@@ -166,9 +163,7 @@ export function prebundlePlugin(
         const game = gameEntries({ ...sources(), plugins: rows }, gameRoot);
         const entries = [...viteEntries(config), ...game];
         const provided = providerIncludes(declared, gameRoot, configured);
-        const rolldownOptions = {
-          external: modulePackages(declared, gameRoot, configured).linked,
-        };
+        const rolldownOptions = { external: modulePackages(declared, gameRoot, configured).linked };
         return {
           optimizeDeps: { include: [...include, ...provided], entries, rolldownOptions },
         };
