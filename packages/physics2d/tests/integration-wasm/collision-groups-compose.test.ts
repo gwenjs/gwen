@@ -330,6 +330,7 @@ describe("groups of several tables in one world", () => {
     await world.advance(1);
     expect(reported).toEqual(["PHYSICS2D:INVALID_QUERY"]);
     const over = thrown(() => void world.box("fixed", 0, 200, { group: single("over") }));
+    expect(over).toBeInstanceOf(GwenError);
     expect(over).toHaveProperty("code", "PHYSICS:INVALID_COLLISION_GROUPS");
     expect(over).toHaveProperty("message", expect.stringContaining("g30, ray."));
   });
