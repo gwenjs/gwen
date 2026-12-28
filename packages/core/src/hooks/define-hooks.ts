@@ -30,6 +30,7 @@ type WritableHookMap<T> = { -readonly [K in keyof T]: T[K] };
  * }
  * ```
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function defineHooks<const T extends HookHandlerMap>(
   map: string extends keyof T ? T : T & HookMapKeyErrors<T>,
 ): WritableHookMap<T> {

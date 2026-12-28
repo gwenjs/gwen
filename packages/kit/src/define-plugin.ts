@@ -280,6 +280,7 @@ export function definePlugin<
 // function body cannot produce without a cast, so the overloads carry them instead. This is safe
 // because the body creates and converts nothing: each factory's return value goes out as returned,
 // with its declared members written onto it, so each caller sees exactly the types its overload states.
+/* @__NO_SIDE_EFFECTS__ */
 export function definePlugin(
   ...args:
     | [factory: RuntimeFactory]

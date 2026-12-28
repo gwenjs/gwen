@@ -41,6 +41,7 @@ import type { LayoutDefinition, PlaceHandle } from "./types";
  * })
  * ```
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function defineLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
   factory: () => Refs,
 ): LayoutDefinition<Refs> {

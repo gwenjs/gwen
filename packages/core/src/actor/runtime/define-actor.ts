@@ -230,6 +230,7 @@ export function defineActor<Props, PublicAPI>(
   factory: (props: Props) => PublicAPI,
   options?: DefineActorOptions<Props, PublicAPI>,
 ): ActorDefinition<Props, PublicAPI>;
+/* @__NO_SIDE_EFFECTS__ */
 export function defineActor<Props, PublicAPI>(
   first: ActorCall<Props, PublicAPI>[0],
   second?: ActorCall<Props, PublicAPI>[1],

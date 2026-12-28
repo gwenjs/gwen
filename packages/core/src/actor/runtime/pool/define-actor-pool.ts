@@ -109,6 +109,7 @@ export function actorPluginOf(definition: object): GwenPlugin {
  * - `isEntityDormant(engine, id)` reads the flag. A pooled actor needs at least
  *   one component for the pool to mark it dormant.
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function defineActorPool<Props, PublicAPI>(
   actor: ActorDefinition<Props, PublicAPI>,
   options: PoolOptions,

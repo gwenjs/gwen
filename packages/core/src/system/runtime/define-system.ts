@@ -269,6 +269,7 @@ export function defineSystem<Args extends unknown[]>(
 export function defineSystem<Args extends unknown[]>(
   setup: (...args: Args) => void,
 ): (...args: Args) => DiscoverablePlugin;
+/* @__NO_SIDE_EFFECTS__ */
 export function defineSystem<Args extends unknown[]>(
   nameOrSetup: string | ((...args: Args) => void),
   maybeSetup?: (...args: Args) => void,

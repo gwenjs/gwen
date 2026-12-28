@@ -90,6 +90,7 @@ function reject(name: unknown, field: string, rule: string, received: unknown): 
  * });
  * ```
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function defineZone<State = undefined>(
   name: string,
   options: ZoneOptions<State>,

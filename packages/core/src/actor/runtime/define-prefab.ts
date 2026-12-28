@@ -299,6 +299,7 @@ function invalidEntry(index: number, name: string): never {
  * )
  * ```
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function definePrefab<
   const In extends readonly unknown[],
   Props = BaseProps<In>,

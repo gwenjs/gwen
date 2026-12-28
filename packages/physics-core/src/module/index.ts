@@ -87,6 +87,7 @@ export interface PhysicsModuleDefinition<Options extends object = Record<string,
  * @param definition - Name, core build, defaults, plugin declaration and Vite plugin.
  * @returns The module `defineGwenModule` validated, which is also a call: `module(options)`.
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function definePhysicsModule<Options extends object = Record<string, unknown>>(
   definition: PhysicsModuleDefinition<Options>,
 ): GwenModuleFactory<Options> {
