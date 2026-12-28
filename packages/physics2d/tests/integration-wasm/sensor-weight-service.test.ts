@@ -274,21 +274,23 @@ describe("2D sensor weight of the service and the prefabs", () => {
 
   it("zone at zero", async () => {
     const world = await openWorld();
-    const body = (zone: boolean) => {
+    const body = (...zones: { density?: number }[]) => {
       const { id } = world.served(0.64);
       world.physics.addBoxCollider(id, 20, 20, { density: 0 });
-      if (zone) {
-        world.physics.addBallCollider(id, 150, { isSensor: true, density: 0, offsetX: 100 });
+      for (const extra of zones) {
+        world.physics.addBallCollider(id, 150, { isSensor: true, offsetX: 100, ...extra });
       }
       return id;
     };
-    const twin = body(false);
-    const zoned = body(true);
+    const twin = body();
+    const zoned = body({ density: 0 });
+    // The zone at 0 beside a zone with no density.
+    const both = body({ density: 0 }, {});
     await world.advance(1);
-    expect([zoned, twin].map(world.speed)).toEqual(speeds(CRATE, CRATE));
-    const [turned = 0, alone = 0] = await world.turns([zoned, twin]);
+    expect([zoned, both, twin].map(world.speed)).toEqual(speeds(CRATE, CRATE, CRATE));
+    const [turned = 0, twice = 0, alone = 0] = await world.turns([zoned, both, twin]);
     expect(Math.abs(alone), "the ball turns the crate").toBeGreaterThan(0.1);
-    expect(turned).toBeCloseTo(alone, 3);
+    expect([turned, twice]).toEqual([alone, alone].map((angle) => expect.closeTo(angle, 3)));
   });
 
   it("exports", async () => {
@@ -326,6 +328,11 @@ describe("2D sensor weight of the service and the prefabs", () => {
       add(id);
       return world.speed(id);
     };
+    // The service gives the exports no density of its own.
+    expect([
+      served((id) => world.physics.addBoxCollider(id, 75, 75, { isSensor: true })),
+      served((id) => world.physics.addBallCollider(id, 150, { isSensor: true })),
+    ]).toEqual(speeds(CRATE, CRATE));
     const bad = { isSensor: true, density: Number.NaN };
     expect([
       served((id) => world.physics.addBoxCollider(id, 75, 75, bad)),
