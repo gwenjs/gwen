@@ -11,6 +11,7 @@ import { existsSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GwenApp } from "@gwenjs/app/resolve";
 import type { Plugin, UserConfig } from "vite";
+import { ENGINE_ENTRIES } from "./pipeline/canonical.js";
 import { optimizerExternals } from "./plugins/engine-entry.js";
 
 type DeclaredApp = Pick<
@@ -146,7 +147,11 @@ export function prebundlePlugin(
         const excluded = config.optimizeDeps?.exclude ?? [];
         const gameRoot = resolve(config.root ?? process.cwd());
         const { installed } = modulePackages(declared, gameRoot);
-        const include = installed.filter(
+        // A pre-bundled chunk keeps `#gwen/<x>`: the module behind it must be in the first run.
+        const engine = ENGINE_ENTRIES.map((entry) => entry.target).filter(
+          (target) => packageDir(target, gameRoot) !== undefined,
+        );
+        const include = [...installed, ...engine].filter(
           (src) => !excluded.some((name) => src === name || src.startsWith(`${name}/`)),
         );
         const entries = [...viteEntries(config), ...gameEntries(sources(), gameRoot)];
