@@ -18,6 +18,7 @@ import { applyWasmBodyOptions } from "./body-management";
 import * as at from "./body-record";
 import { addColliderImpl, trackLocalCollider } from "./collider-management";
 import { noteEnabled } from "./debug-shapes";
+import { warnIgnoredDensity, withoutBadDensity } from "./density-warning";
 import { entitySlot, setBodyOwner } from "./entity-owner";
 import { kindToU8, resolveColliderMaterial } from "./physics3d-utils";
 import { bodySeams, bvhKey, type PluginContext } from "./plugin-context";
@@ -101,7 +102,7 @@ function writeAndBuild(
   // of the node can grow the memory, which detaches the views.
   const pose = body?.pose?.();
   const parts = colliders.map((collider, id) => {
-    const options = optionsOf(id, collider);
+    const options = withoutBadDensity(optionsOf(id, collider));
     return [collider, options, ctx.layerRegistry.bitsOf(options, ctx)] as const;
   });
   const length = at.BODY_WORDS + colliders.length * at.COLLIDER_WORDS;
@@ -139,7 +140,7 @@ function writeAndBuild(
     const bits =
       (isSensor ? at.COLLIDER_FLAG_SENSOR : 0) |
       (oneWay ? at.COLLIDER_FLAG_ONE_WAY : 0) |
-      (collider.density === undefined ? at.COLLIDER_FLAG_DENSITY_LEFT_OUT : 0) |
+      (options.density === undefined ? at.COLLIDER_FLAG_DENSITY_LEFT_OUT : 0) |
       (axis === "x" ? at.COLLIDER_FLAG_AXIS_X : axis === "z" ? at.COLLIDER_FLAG_AXIS_Z : 0);
     words.set([kind, bits], base + at.COLLIDER_KIND);
     floats.set([a, b, offsetX, offsetY, friction, restitution, density], base + at.COLLIDER_A);
@@ -192,12 +193,14 @@ function build(
       recorded.push(collider);
     }
     writeAndBuild(ctx, handle, body, recorded);
+    ctx.recordBodies.add(handle);
     setBodyOwner(ctx, slot, handle);
     colliders.forEach((collider, id) => {
       if (collider === undefined) return;
       const options = optionsOf(id, collider);
       if (id < recorded.length) {
         ctx.group(entityId, id, options.group);
+        if (__GWEN_DEV__) warnIgnoredDensity(ctx, slot, options);
         return void trackLocalCollider(ctx, slot, options, id);
       }
       addShape(ctx, entityId, options);

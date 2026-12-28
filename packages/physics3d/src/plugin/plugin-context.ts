@@ -88,6 +88,8 @@ export interface PluginContext {
 
   // ── Body registry ──────────────────────────────────────────────────────────
   bodyByEntity: Map<number, Physics3DBodyHandle>;
+  /** The bodies built from an actor record: they weigh their `mass`, not their solids. */
+  recordBodies: WeakSet<Physics3DBodyHandle>;
   /** Owner of each body slot. A view of `bodyByEntity`: one record, so the two never disagree. */
   readonly ownerBySlot: OwnerLookup;
   stateByEntity: Map<number, Physics3DBodyState>;
@@ -130,6 +132,8 @@ export interface PluginContext {
   lastFrameEventCount: number;
   /** Dev only. `PHYSICS3D:COLLISION_EVENTS_DROPPED` logs once per engine state. */
   droppedEventsWarned?: boolean;
+  /** Dev only. The kinds of shape `PHYSICS3D:DENSITY_IGNORED` has logged. */
+  densityWarned?: Set<string>;
 
   // ── Local simulation state ─────────────────────────────────────────────────
   localForces: Map<number, { x: number; y: number; z: number }>;
@@ -238,6 +242,7 @@ export function createPluginContext(
     },
 
     bodyByEntity,
+    recordBodies: new WeakSet(),
     ownerBySlot: { get: (slot) => bodyByEntity.get(slot)?.entityId },
     stateByEntity: new Map(),
     ownerChangedSinceStep: new Set(),

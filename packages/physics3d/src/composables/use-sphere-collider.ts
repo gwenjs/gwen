@@ -5,6 +5,7 @@ import type { SphereColliderOptions } from "@gwenjs/physics-core";
 import { useEntityId } from "#gwen/actor";
 import { usePhysics3D } from "../composables";
 import { useActorBody3D } from "../plugin/actor-body";
+import { checkZoneDensity } from "../plugin/density-warning";
 import type { SphereColliderHandle } from "../types/colliders";
 
 /**
@@ -13,9 +14,12 @@ import type { SphereColliderHandle } from "../types/colliders";
  * The shape goes on the one body of the actor, in any order with the body composable. With none,
  * that body is static, at the actor's node.
  *
- * @param options - Sphere radius and optional material, friction, restitution, `sensor`, `oneWay` and group.
+ * @param options - Sphere radius and optional material, friction, restitution, `sensor`, `density`, `oneWay`
+ *   and group.
  * @returns A {@link SphereColliderHandle} whose `colliderId` is its index in the actor.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
+ * @throws {GwenError} `PHYSICS3D:INVALID_COLLIDER` for a zone with a NaN, infinite or negative
+ *   `density`.
  *
  * @example
  * ```typescript
@@ -33,5 +37,6 @@ export function useSphereCollider(options: SphereColliderOptions<"3d">): SphereC
   useEntityId("useSphereCollider");
 
   const { radius, sensor: isSensor = false, ...sphere } = options;
+  checkZoneDensity(isSensor, sphere.density);
   return useActorBody3D(physics).add({ ...sphere, shape: { type: "sphere", radius }, isSensor });
 }

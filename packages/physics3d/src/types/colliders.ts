@@ -344,6 +344,14 @@ export interface CompoundColliderOptions3D {
 
 type WithSensor<S> = S extends unknown
   ? Omit<S, "isSensor" | "density"> & {
+      /**
+       * In kg/m³, 0 or more. On an actor, a `density` above 0 only says that the zone counts, for
+       * the centre and the turn: each shape counts the same per volume. The weight stays the
+       * `mass` of the body, 1 kg with none, so `0.1` and `5` give the same. A zone at 0 changes
+       * nothing. The number is in kg/m³ only for the colliders of the service. A solid ignores
+       * it, with the dev warning `PHYSICS3D:DENSITY_IGNORED`.
+       */
+      density?: number;
       /** Events only, holds nothing. @default false */
       sensor?: boolean;
       /** Renamed to `sensor`. The service call keeps `isSensor`. */

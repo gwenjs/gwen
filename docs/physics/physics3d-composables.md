@@ -88,7 +88,7 @@ A second body composable throws `PHYSICS3D:BODY_ALREADY_EXISTS`. The body is bui
 
 `mass` is the total mass of a dynamic body, 1 kg with none, whatever shapes it holds: the `density` of a shape has no effect on it. Before, each shape added its density x volume: to keep that weight, give `mass` = old mass (1 with none) + density x volume of each shape. A body made by `physics.createBody` still adds them.
 
-A sensor of an actor changes nothing to how its body moves: no weight, no centre, no turn. Only sensors count: a body with no other shape keeps their weight. A sensor from the service does the same. To give it a weight on a body of `physics.createBody`, set `density` on a box, sphere, capsule, convex or compound sensor, a number in kg/m³.
+A sensor of an actor changes nothing to how its body moves: no weight, no centre, no turn. Only sensors count: a body with no other shape keeps their weight. A sensor from the service does the same. To give it a weight on a body of `physics.createBody`, set `density` on a box, sphere, capsule, convex or compound sensor, a number in kg/m³. For a zone of an actor with a `density`, see [Give a zone a weight](#zone-weight).
 
 A body starts at the pose of the actor's 3D node, or at its `initialPosition` and `initialRotation` when you give them. A pool acquire puts it at the node pose again, and a reused `dynamic` or `kinematic` body starts still.
 
@@ -192,7 +192,7 @@ No collider takes a scale, neither of the actor nor of its parent, not even a me
 - `friction?: number` — Surface friction, 0 or more. An explicit number replaces the preset friction.
 - `restitution?: number` — Bounciness, `0` for none, for example `0.7`. An explicit number replaces the preset restitution.
 
-An explicit `friction` or `restitution` overrides that one field of the `material` preset, `0` included. The other field keeps the preset value. `{ material: 'rubber', friction: 0 }` slides like ice and still bounces like rubber. These composables take no `density`: the density of a preset is not applied to them.
+An explicit `friction` or `restitution` overrides that one field of the `material` preset, `0` included. The other field keeps the preset value. `{ material: 'rubber', friction: 0 }` slides like ice and still bounces like rubber. The `density` of a preset is not applied to them: see [Give a zone a weight](#zone-weight).
 
 `useConvexCollider` and each shape of `useCompoundCollider` take `sensor` (was `isSensor`).
 
@@ -245,6 +245,28 @@ useBoxCollider({ w: 1, h: 4, d: 32, offsetX: 16 })
 - `scaleY?: number` — World-space maximum height multiplier in metres. Defaults to `1`
 - `scaleZ?: number` — World-space depth of the heightfield in metres. Defaults to `1`
 - `group?: PhysicsGroup` — See [Collision groups](#collision-groups)
+
+### Give a zone a weight {#zone-weight}
+
+A sensor with no `density` weighs nothing: the body moves as it does without the zone. Give the sensor a `density` and it counts:
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider, useDynamicBody, useSphereCollider } from "@gwenjs/physics3d";
+
+export const Magnet = defineActor(definePrefab([]), () => {
+  useDynamicBody({ mass: 4 });
+  useBoxCollider({ w: 1, h: 1 });
+  useSphereCollider({ radius: 3, offsetX: 1, sensor: true, density: 0.1 });
+});
+```
+
+- On an actor, a `density` above 0 only says that the zone counts, for the centre and the turn: each shape counts the same per volume. The weight stays the `mass` of the body, 1 kg with none, so `0.1` and `5` give the same. A zone at 0 changes nothing.
+- The number is in kg/m³ only for the colliders of the service.
+- A body with only zones with no `density` keeps their weight.
+- `useBoxCollider`, `useSphereCollider`, `useCapsuleCollider`, `useConvexCollider` and each shape of `useCompoundCollider` take `density`. `useMeshCollider` and `useHeightfieldCollider` do not.
+- A zone with a `density` that is NaN, infinite or negative throws `PHYSICS3D:INVALID_COLLIDER`.
+- A `density` that does nothing logs `PHYSICS3D:DENSITY_IGNORED` in dev: on a solid of an actor, on a solid box, sphere, capsule or compound part of the service, on a mesh or a heightfield.
 
 ## Events
 

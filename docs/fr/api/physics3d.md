@@ -111,6 +111,8 @@ Ajoute un corps dynamique. Champs copiés : `mass?`, `gravityScale?`, `linearDam
 
 Un capteur d'un acteur ne change rien au mouvement de son corps. Seuls, les capteurs comptent : un corps sans autre forme garde leur poids. Un capteur du service fait de même. Pour lui donner un poids sur un corps de `physics.createBody`, donnez `density` à un capteur boîte, sphère, capsule, convexe ou compound, un nombre en kg/m³.
 
+`useBoxCollider`, `useSphereCollider`, `useCapsuleCollider`, `useConvexCollider` et chaque forme de `useCompoundCollider` prennent `density`. Sur un acteur, une `density` au-dessus de 0 dit seulement que la zone compte, pour le centre et la rotation : chaque forme compte pareil par unité de volume. Le poids reste la `mass` du corps, 1 kg sans valeur, donc `0.1` et `5` donnent le même résultat. Une zone à 0 ne change rien. Le nombre n'est en kg/m³ que pour les colliders du service. Une `density` sans effet écrit `PHYSICS3D:DENSITY_IGNORED` en dev.
+
 Un corps rapide s'arrête déjà sur les corps statiques. `ccdEnabled: true` l'arrête aussi sur les corps cinématiques et dynamiques, pas sur un autre corps qui l'a.
 
 **Retourne :** `DynamicBodyHandle`
@@ -317,6 +319,7 @@ import type { PhysicsGroup } from '@gwenjs/physics3d'
 declare function useConvexCollider(options: {
   vertices: Float32Array
   sensor?: boolean
+  density?: number
   group?: PhysicsGroup
   material?: string
   friction?: number

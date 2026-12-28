@@ -10,3 +10,8 @@ export function removedOptions(options: object): object {
   }
   return left;
 }
+
+/** The `density` plain JS can leave on the `options` of a heightfield, for its warning. Dev only. */
+export function givenDensity(options: object): object {
+  return __GWEN_DEV__ && "density" in options ? { density: options.density } : {};
+}

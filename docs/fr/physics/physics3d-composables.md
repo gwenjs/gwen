@@ -88,7 +88,7 @@ Un second composable de corps lève `PHYSICS3D:BODY_ALREADY_EXISTS`. Le corps es
 
 `mass` est la masse totale d'un corps dynamique, 1 kg sans valeur, quelles que soient ses formes : la `density` d'une forme n'a aucun effet sur lui. Avant, chaque forme ajoutait sa densité x volume : pour garder ce poids, donnez `mass` = ancienne masse (1 sans valeur) + densité x volume de chaque forme. Un corps créé par `physics.createBody` les ajoute toujours.
 
-Un capteur d'un acteur ne change rien au mouvement de son corps : ni poids, ni centre, ni rotation. Seuls, les capteurs comptent : un corps sans autre forme garde leur poids. Un capteur du service fait de même. Pour lui donner un poids sur un corps de `physics.createBody`, donnez `density` à un capteur boîte, sphère, capsule, convexe ou compound, un nombre en kg/m³.
+Un capteur d'un acteur ne change rien au mouvement de son corps : ni poids, ni centre, ni rotation. Seuls, les capteurs comptent : un corps sans autre forme garde leur poids. Un capteur du service fait de même. Pour lui donner un poids sur un corps de `physics.createBody`, donnez `density` à un capteur boîte, sphère, capsule, convexe ou compound, un nombre en kg/m³. Pour une zone d'acteur avec `density`, voir [Donner un poids à une zone](#zone-weight).
 
 Un corps démarre à la pose du nœud 3D de l'acteur, ou à son `initialPosition` et son `initialRotation` quand vous les donnez. Un `acquire` du pool le remet à la pose du nœud, et un corps `dynamic` ou `kinematic` réutilisé démarre à l'arrêt.
 
@@ -192,7 +192,7 @@ Aucun collider ne prend d'échelle, ni celle de l'acteur, ni celle de son parent
 - `friction?: number` — Frottement de surface, 0 ou plus. Un nombre explicite remplace le frottement du preset.
 - `restitution?: number` — Rebond, `0` pour aucun, par exemple `0.7`. Un nombre explicite remplace la restitution du preset.
 
-Un `friction` ou `restitution` explicite remplace ce seul champ du preset `material`, `0` compris. L'autre champ garde la valeur du preset. `{ material: 'rubber', friction: 0 }` glisse comme la glace et rebondit encore comme le caoutchouc. Ces composables n'ont pas de `density` : la densité d'un preset ne leur est pas appliquée.
+Un `friction` ou `restitution` explicite remplace ce seul champ du preset `material`, `0` compris. L'autre champ garde la valeur du preset. `{ material: 'rubber', friction: 0 }` glisse comme la glace et rebondit encore comme le caoutchouc. La `density` d'un preset ne leur est pas appliquée : voir [Donner un poids à une zone](#zone-weight).
 
 `useConvexCollider` et chaque forme de `useCompoundCollider` prennent `sensor` (`isSensor` avant).
 
@@ -245,6 +245,28 @@ useBoxCollider({ w: 1, h: 4, d: 32, offsetX: 16 })
 - `scaleY?: number` — Multiplicateur de hauteur maximale dans le monde, en mètres. Vaut `1` par défaut
 - `scaleZ?: number` — Profondeur du heightfield dans le monde, en mètres. Vaut `1` par défaut
 - `group?: PhysicsGroup` — Voir [Groupes de collision](#groupes-de-collision)
+
+### Donner un poids à une zone {#zone-weight}
+
+Un capteur sans `density` ne pèse rien : le corps bouge comme sans la zone. Donnez une `density` au capteur et il compte :
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider, useDynamicBody, useSphereCollider } from "@gwenjs/physics3d";
+
+export const Magnet = defineActor(definePrefab([]), () => {
+  useDynamicBody({ mass: 4 });
+  useBoxCollider({ w: 1, h: 1 });
+  useSphereCollider({ radius: 3, offsetX: 1, sensor: true, density: 0.1 });
+});
+```
+
+- Sur un acteur, une `density` au-dessus de 0 dit seulement que la zone compte, pour le centre et la rotation : chaque forme compte pareil par unité de volume. Le poids reste la `mass` du corps, 1 kg sans valeur, donc `0.1` et `5` donnent le même résultat. Une zone à 0 ne change rien.
+- Le nombre n'est en kg/m³ que pour les colliders du service.
+- Un corps qui n'a que des zones sans `density` garde leur poids.
+- `useBoxCollider`, `useSphereCollider`, `useCapsuleCollider`, `useConvexCollider` et chaque forme de `useCompoundCollider` prennent `density`. `useMeshCollider` et `useHeightfieldCollider` non.
+- Une zone avec une `density` NaN, infinie ou négative lève `PHYSICS3D:INVALID_COLLIDER`.
+- Une `density` sans effet écrit `PHYSICS3D:DENSITY_IGNORED` en dev : sur un solide d'un acteur, sur un solide boîte, sphère, capsule ou partie de compound du service, sur un mesh ou un heightfield.
 
 ## Événements
 

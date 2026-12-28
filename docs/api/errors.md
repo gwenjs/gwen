@@ -661,6 +661,10 @@ Cause. The slot already has a rigid body. Fix. Remove it before adding another.
 
 Cause. Dev only, level warn, once per actor name and engine (`packages/physics3d/src/plugin/actor-body.ts#bodiesOf`). The factory of an actor ended with a body composable and no collider. The body is built and moves, but nothing can touch it. A production build logs nothing. Fix. Add a collider in the factory of the actor. Keep it as it is for a body that must touch nothing.
 
+### PHYSICS3D:DENSITY_IGNORED {#physics3d-density-ignored}
+
+Cause. Dev only, level warn, once per engine and kind of shape (`packages/physics3d/src/plugin/density-warning.ts#warnIgnoredDensity`). A collider was given a `density` that does nothing: a solid of an actor, a solid box, sphere, capsule or compound part of the service, or a mesh or a heightfield, solid or zone. A zone of another shape, the density of a `material` preset and a solid convex on a body of `physics.createBody` log nothing. A production build logs nothing. Fix. For the weight, set `mass` on the body. For a zone that counts, set `sensor: true` on a box, sphere, capsule, convex or compound shape. Else remove `density`.
+
 ### PHYSICS3D:INVALID_BODY_KIND {#physics3d-invalid-body-kind}
 
 Cause. Body kind is not 0, 1, or 2. Fix. Use fixed, dynamic, or kinematic.
