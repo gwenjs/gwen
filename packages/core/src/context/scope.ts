@@ -80,6 +80,13 @@ export class GwenScope implements IGwenScope {
   declare _atLeave?: (() => void)[];
 
   /**
+   * `true` on a scene scope not entered yet or ending: it and what it owns keep no pool alive.
+   * Set by the scene runtime.
+   * @internal
+   */
+  declare _outOfPlay?: boolean;
+
+  /**
    * The scene scope that owns this scope, set when the scope is born. Always null for a scene
    * scope and on an engine whose scene runtime did not turn ownership on.
    */

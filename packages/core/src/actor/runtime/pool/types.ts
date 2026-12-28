@@ -34,9 +34,10 @@ export interface PoolOptions {
    * - `CustomScope` — caller provides mount/unmount hooks; the pool survives
    *   scene transitions too.
    *
-   * For scene-scoped cleanup, use `useActorPool()` inside a `defineScene` factory.
+   * With no scope, the scopes that ask for the pool with `useActorPool()` own it: its actors end
+   * with the level that is left, also when the next level asks for the same pool.
    *
-   * @default undefined — no automatic lifecycle management
+   * @default undefined — the pool follows its owners
    */
   scope?: "global" | CustomScope;
 }

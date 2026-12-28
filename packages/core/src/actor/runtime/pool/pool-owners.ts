@@ -1,18 +1,22 @@
 /**
  * @file The scopes that own the pool of one engine: every scope that asked for an unscoped pool
- * through `useActorPool`. The pool is destroyed when the last owner is gone, and refuses
- * `acquire()` only while no owner is live.
+ * through `useActorPool`, but the actors of that pool. The pool is destroyed when an owner goes and
+ * none in play is left, and refuses `acquire()` only while no owner is live. Out of play: a scene not
+ * entered yet or ending, and what it owns.
  */
 
 import type { GwenScope } from "../../../context/scope.js";
+import type { SelfRelease } from "../actor-context";
 import { GwenSpawnAfterScopeEndError, scopeName } from "../handle-scope";
 
 /** The owners of one pool handle. @internal */
 export interface PoolOwners {
   /** Add `scope`. `false` when it already owns the pool. */
   add(scope: GwenScope): boolean;
-  /** Remove `scope`. `true` when it was an owner and the last one: the pool is to be destroyed. */
+  /** Remove `scope`. `true` when it was an owner and none in play is left: destroy the pool. */
   remove(scope: GwenScope): boolean;
+  /** `true` while no owner is in play. */
+  idle(): boolean;
   /** Make `handle` the pool these owners belong to: `poolOwnersOf(handle)` finds them. */
   register(handle: object): void;
   /**
@@ -24,6 +28,14 @@ export interface PoolOwners {
 }
 
 const ownersByHandle = new WeakMap<object, PoolOwners>();
+
+/** By pool handle, the self release of its installation: it tells the actors of the pool. @internal */
+export const selfReleases = new WeakMap<object, SelfRelease>();
+
+/** A scope with no scene is in play: a plugin, or an actor born after an `await`. */
+function inPlay(owner: GwenScope): boolean {
+  return (owner.meta.type === "scene" ? owner : owner.owner)?._outOfPlay !== true;
+}
 
 /** The owners of a pool handle. `null` for a handle this module did not register. @internal */
 export function poolOwnersOf(handle: object): PoolOwners | null {
@@ -46,7 +58,10 @@ export function bindOwners(composable: string): PoolOwners {
       if (at === -1) return false;
       owners.splice(at, 1);
       lastLeft = scope;
-      return owners.length === 0;
+      return this.idle();
+    },
+    idle() {
+      return !owners.some(inPlay);
     },
     register(handle) {
       ownersByHandle.set(handle, this);

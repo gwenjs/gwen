@@ -11,6 +11,7 @@ import { bindToEngine, createPoolDefinition, type PoolRuntime } from "./pool-eng
 import { createPoolHookBus } from "./pool-hook-bus";
 import { DeferredReleaseQueue } from "./release-queue";
 import { createReleaseRequest } from "./release-request";
+import { selfReleases } from "./pool-owners";
 import { createPoolReuse, undoReuse } from "./pool-reuse";
 import { useHook } from "../../../hooks/use-hook";
 import { afterPendingEntityOps } from "../../../engine/engine-entities";
@@ -501,7 +502,7 @@ export function createPoolRuntime<Props, PublicAPI>(
     activeFlag = new Uint8Array(maxEntities);
     activeSlot = new Int32Array(maxEntities);
     activeSlot.fill(-1);
-    slots.install(maxEntities);
+    selfReleases.set(handle, slots.install(maxEntities));
     lives = actorTablesFor(_engine).poolLives ??= new Uint32Array(maxEntities);
 
     useHook("engine:afterTick", () => {

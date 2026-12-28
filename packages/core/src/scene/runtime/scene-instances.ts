@@ -248,6 +248,7 @@ export function createInstance(
   };
   const scope = new GwenScope(engine, { type: "scene" });
   scope.sceneName = scene.sceneName;
+  scope._outOfPlay = true;
   if (__GWEN_DEV__) {
     if (hot?.from !== undefined) sceneDev().takeOver(hot.from, scope);
   }
@@ -355,6 +356,7 @@ export async function leaveInstance(
     if (instance.entered && !instance.asleep) {
       await exitInstance(engine, instance, { to, kept: false });
     }
+    instance.scope._outOfPlay = true;
     if (ending) instance.scope._atLeave?.forEach((end) => end());
     await unuseInstalled(engine, instance, "the scene left");
   } finally {
@@ -378,6 +380,8 @@ export async function enterInstance(
   const info: SceneEnterInfo = { from, fresh: true };
   const installed = instance.installed;
   if (__GWEN_DEV__) instance.params = params;
+  // Before the systems: an owner that goes from here on leaves what this scene acquires alone.
+  instance.scope._outOfPlay = false;
   try {
     // Not in `installed`: a leave keeps them, and so does a hot swap, which leaves first.
     for (const plugin of instance.actorPlugins) {
@@ -501,6 +505,7 @@ async function failInstance(
   installed: readonly string[],
   error: unknown,
 ): Promise<void> {
+  instance.scope._outOfPlay = true;
   await unuseInstalled(engine, instance, "onEnter failed");
   try {
     destroyInstance(engine, instance);
