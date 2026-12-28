@@ -1,0 +1,6 @@
+{
+  "name": "fixture-floor-kit",
+  "private": true,
+  "type": "module",
+  "exports": "./index.js"
+}
