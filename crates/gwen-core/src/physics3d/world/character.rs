@@ -427,11 +427,13 @@ impl PhysicsWorld3D {
         });
 
         // A platform that fell leaves one frame of its fall under the hero: the snap closes it, if
-        // it reaches that far. It comes after the own move, and leaves a move up or a climb alone.
+        // it reaches that far. It comes after the own move, and leaves a move up alone. It leaves a
+        // hero at a step too: held at the edge between two bursts of a climb, it would be pulled back.
         let fell = carrier.is_some_and(|(_, carry)| carry.y < 0.0);
         let own_rise = translation.y - (from.translation.y - position.translation.y);
-        let climbs = left > 0.0 || own_rise > 2.0 * cc.normal_nudge_factor;
-        if let Some(snap) = cc.snap_to_ground.filter(|_| fell && !climbs) {
+        let rises = own_rise > 2.0 * cc.normal_nudge_factor;
+        let at_step = || step_ahead(&all, &cc, hull, &position, level);
+        if let Some(snap) = cc.snap_to_ground.filter(|_| fell && !rises && !at_step()) {
             let options = ShapeCastOptions {
                 target_distance: length(cc.offset),
                 stop_at_penetration: false,
