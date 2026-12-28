@@ -52,3 +52,40 @@ describe("module examples in JSDoc", () => {
     }
   });
 });
+
+const read = (file: string): string =>
+  readFileSync(fileURLToPath(new URL(`../../../${file}`, import.meta.url)), "utf-8");
+
+/** The lines of `vite/src/index.ts` that the custom module pages cite, with what each one holds. */
+const INDEX_CITES: ReadonlyMap<number, string> = new Map([
+  [242, "projectRoot = root;"],
+  [415, "// The config and the local modules are read once per server: a change restarts it."],
+  [416, "disposer.add("],
+  [424, "match: (file) => {"],
+  [426, "if (dir === false) return false;"],
+]);
+
+describe("contract entries in the docs", () => {
+  it("pages document entries", () => {
+    const source = read("packages/vite/src/index.ts").split("\n");
+    for (const file of ["docs/kit/custom-module.md", "docs/fr/kit/custom-module.md"]) {
+      const page = read(file);
+      expect(page, file).toContain('implements: { visual: "');
+      expect(page, file).toContain('contracts: { visual: "');
+      expect(page, file).toContain("#gwen/visual");
+      expect(page, file).toContain("APP:CONFIG_INVALID");
+      expect(page, file).toContain("implements?: GwenImplements");
+
+      const cites = [...page.matchAll(/packages\/vite\/src\/index\.ts:(\d+)/g)].map((m) =>
+        Number(m[1]),
+      );
+      expect(new Set(cites), file).toEqual(new Set(INDEX_CITES.keys()));
+      for (const line of cites) {
+        expect(source[line - 1]?.trim(), `${file} cites ${line}`).toBe(INDEX_CITES.get(line));
+      }
+    }
+    for (const file of ["docs/api/app.md", "docs/fr/api/app.md"]) {
+      expect(read(file), file).toContain("| `contracts` |");
+    }
+  });
+});

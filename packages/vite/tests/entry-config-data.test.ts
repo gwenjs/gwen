@@ -202,4 +202,9 @@ describe("the entry reads options from one JSON config", () => {
     expect("polluted" in audio ? audio.polluted : undefined).toBeUndefined();
     expect("volume" in audio ? audio.volume : undefined).toBe(3);
   });
+
+  it("contracts stay out", () => {
+    const code = entryOf({ contracts: { visual: "@scope/html" }, audio: { volume: 3 } });
+    expect(configOf(code)).toEqual({ audio: { volume: 3 } });
+  });
 });

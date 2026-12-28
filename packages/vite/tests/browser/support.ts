@@ -35,6 +35,7 @@ const SCENE_DEFAULT_FIXTURE = fileURLToPath(
   new URL("../fixtures/scene-default-app", import.meta.url),
 );
 const SCREEN_RATE_FIXTURE = fileURLToPath(new URL("../fixtures/screen-rate-app", import.meta.url));
+const CONTRACT_FIXTURE = fileURLToPath(new URL("../fixtures/contract-entry/app", import.meta.url));
 const CAMERA_CORE = fileURLToPath(new URL("../../../camera-core", import.meta.url));
 const RENDERER_CORE = fileURLToPath(new URL("../../../renderer-core", import.meta.url));
 const LINKED = fileURLToPath(new URL("../fixtures/app-hmr-linked-plugin", import.meta.url));
@@ -48,6 +49,7 @@ const FIXTURES = {
   "collider-overlay-app": OVERLAY_FIXTURE,
   "scene-default-app": SCENE_DEFAULT_FIXTURE,
   "screen-rate-app": SCREEN_RATE_FIXTURE,
+  "contract-entry": CONTRACT_FIXTURE,
 };
 
 /** A real `node_modules` of links to the workspace packages the app resolves. */
@@ -95,6 +97,25 @@ function installPrebundled(root: string): void {
     join(dir, "module.js"),
     'import { defineGwenModule } from "@gwenjs/kit/module";\nexport default defineGwenModule({ meta: { name: "fixture-prebundled-plugin" }, setup(_o, gwen) { gwen.addPlugin({ src: "fixture-prebundled-plugin", export: "PrebundledPlugin" }); } });\n',
   );
+}
+
+/** A package of the run: a folder to copy, under the name the app imports. */
+export interface RunPackage {
+  readonly name: string;
+  readonly from: string;
+  /** The copy sits beside `node_modules` and a link names it, as a workspace package does. */
+  readonly linked?: boolean;
+}
+
+function installPackage(root: string, { name, from, linked }: RunPackage): void {
+  const installed = join(root, "node_modules", name);
+  if (linked !== true) {
+    cpSync(from, installed, { recursive: true });
+    return;
+  }
+  const folder = join(root, "linked", name);
+  cpSync(from, folder, { recursive: true });
+  symlinkSync(folder, installed);
 }
 
 function payloadKind(payload: HotPayload): string {
@@ -189,6 +210,8 @@ export interface AppOptions {
   readonly plugins?: readonly { readonly src: string; readonly export: string }[];
   /** Installs `fixture-prebundled-plugin` before listen and pre-bundles it. */
   readonly prebundled?: boolean;
+  /** Packages installed in the app, or linked into it, before it starts. */
+  readonly packages?: readonly RunPackage[];
   /** Files written over the copied app before it starts, by path from its root. */
   readonly files?: Readonly<Record<string, string>>;
   /** Builds the app and serves the build in place of the dev server: `sent` and `terminal` stay empty. */
@@ -256,6 +279,7 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
       writeFileSync(config, readFileSync(config, "utf8").replace("mainScene:", listed));
     }
     if (options.prebundled === true) installPrebundled(root);
+    for (const each of options.packages ?? []) installPackage(root, each);
     for (const [file, text] of Object.entries(options.files ?? {})) {
       mkdirSync(dirname(join(root, file)), { recursive: true });
       writeFileSync(join(root, file), text);
