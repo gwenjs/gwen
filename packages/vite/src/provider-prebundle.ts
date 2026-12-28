@@ -124,11 +124,9 @@ function viteEntries(config: UserConfig): string[] {
 }
 
 /**
- * What the `optimizeDeps` lists of `gwen()` cannot hold. Each installed declared package is named
- * before the first run of the optimizer, and the crawl of that run starts from the game sources too:
- * a dependency found later starts a second run, and the entry can then fail to import a provider of
- * the first one. A declared package a chunk imports is resolved from the project root: the chunk
- * sits in the cache folder, which can be outside the project.
+ * What the `optimizeDeps` lists of `gwen()` cannot hold. The first run names each installed package
+ * and crawls the game sources: a dependency found later starts a second run, and the entry can fail
+ * to import from the first. A chunk's import is resolved from the root: the cache can be outside it.
  */
 export function prebundlePlugin(
   app: () => DeclaredApp | undefined,
@@ -136,6 +134,7 @@ export function prebundlePlugin(
 ): Plugin {
   let root = "";
   let cache = "";
+  let named: string[] = [];
   return {
     name: "gwen:prebundle",
     enforce: "pre",
@@ -151,8 +150,8 @@ export function prebundlePlugin(
         const rows = [...sources().plugins, ...boot, ...moduleRows];
         // A transform adds the import of an auto-import, so the crawl never reads it.
         const autoImported = declared.autoImports.map((row) => row.from);
-        const named = packagesOf([...rows.map((row) => row.src), ...autoImported]);
-        const { installed } = modulePackages(declared, gameRoot, named);
+        named = packagesOf([...rows.map((row) => row.src), ...autoImported]);
+        const { installed, linked } = modulePackages(declared, gameRoot, named);
         // A pre-bundled chunk keeps `#gwen/<x>`: the module behind it must be in the first run.
         const engine = ENGINE_ENTRIES.map((entry) => entry.target).filter(
           (target) => packageDir(target, gameRoot) !== undefined,
@@ -163,7 +162,11 @@ export function prebundlePlugin(
         const game = gameEntries({ ...sources(), plugins: rows }, gameRoot);
         const entries = [...viteEntries(config), ...game];
         const provided = providerIncludes(declared, gameRoot, named);
-        return { optimizeDeps: { include: [...include, ...provided], entries } };
+        // `gwen()` keeps the linked packages of the modules as imports: these are the other ones.
+        const rolldownOptions = { external: linked };
+        return {
+          optimizeDeps: { include: [...include, ...provided], entries, rolldownOptions },
+        };
       },
     },
     configResolved(config) {
@@ -171,9 +174,7 @@ export function prebundlePlugin(
       cache = `${config.cacheDir}/`;
     },
     resolveId(id, importer) {
-      const declared = app();
-      if (declared === undefined || importer?.startsWith(cache) !== true) return null;
-      if (!declaredPackages(declared).includes(id)) return null;
+      if (importer?.startsWith(cache) !== true || !named.includes(id)) return null;
       return this.resolve(id, join(root, "package.json"), { skipSelf: true });
     },
   };
