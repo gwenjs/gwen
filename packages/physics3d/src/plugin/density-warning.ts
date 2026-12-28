@@ -21,11 +21,22 @@ export function checkZoneDensity(sensor: boolean, density: number | undefined): 
 }
 
 /**
- * For a body of an actor record, where a solid ignores its `density`: without a bad number,
- * which Rust would refuse. The actor then still spawns.
+ * For a late collider of the service on a body of an actor record: without a bad number, which
+ * Rust would refuse. The actor then still spawns.
  */
 export function withoutBadDensity<T extends Physics3DColliderOptions>(options: T): T {
   if (options.isSensor || options.density === undefined || !isBad(options.density)) return options;
+  const sent = { ...options };
+  delete sent.density;
+  return sent;
+}
+
+/**
+ * For a composable on a body of an actor record: a solid without its `density`. Left on the
+ * collider, the number would weigh once the body is made dynamic.
+ */
+export function withoutSolidDensity<T extends Physics3DColliderOptions>(options: T): T {
+  if (options.isSensor || options.density === undefined) return options;
   const sent = { ...options };
   delete sent.density;
   return sent;
