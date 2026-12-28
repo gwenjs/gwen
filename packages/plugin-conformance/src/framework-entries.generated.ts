@@ -701,6 +701,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "SharedMaterialPreset",
     "SphereColliderOptions",
     "StaticBodyOptions",
+    "WorldGroups",
     "createActorBodies",
     "createMeets",
     "createPhysicsPlugin",
