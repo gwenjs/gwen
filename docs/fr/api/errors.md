@@ -777,6 +777,14 @@ Cause. Le `mount()` d'un renderer a levé une erreur. L'hôte de rendu l'a signa
 
 Cause. Un service renderer a échoué à `runConformanceTests`, `runSurfaceConformance` ou `runSurfacePluginConformance`. Fix. Mettez le plugin renderer au contrat `RendererService`.
 
+### RENDERER:IMAGE_LOAD_FAILED {#renderer-image-load-failed}
+
+Cause. `pictureOf` n'a pas pu charger une image : une mauvaise url, un fichier qui n'est pas une image, ou un serveur d'une autre origine qui n'autorise pas le jeu. Fix. Vérifiez l'url du message. Un serveur d'une autre origine doit envoyer `Access-Control-Allow-Origin`.
+
+### RENDERER:COLOR_INVALID {#renderer-color-invalid}
+
+Cause. `checkHexColor` a reçu un texte qui n'est pas une couleur hexadécimale. Levé en développement seulement. Fix. Écrivez `#rgb` ou `#rrggbb`.
+
 ### RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE {#renderer-screen-resize-observer-not-available}
 
 Cause. `ResizeObserver` est absent et aucun `sizeProvider` n'est défini. Fix. Fournissez `screenSizeProvider` depuis un plugin runtime.
