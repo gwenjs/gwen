@@ -274,23 +274,30 @@ describe("2D sensor weight of the service and the prefabs", () => {
 
   it("zone at zero", async () => {
     const world = await openWorld();
-    const body = (...zones: { density?: number }[]) => {
-      const { id } = world.served(0.64);
-      world.physics.addBoxCollider(id, 20, 20, { density: 0 });
-      for (const extra of zones) {
-        world.physics.addBallCollider(id, 150, { isSensor: true, offsetX: 100, ...extra });
-      }
-      return id;
+    const { physics, wasm } = world;
+    type Zone = (body: ReturnType<typeof world.served>) => void;
+    const body = (...zones: Zone[]) => {
+      const served = world.served(0.64);
+      physics.addBoxCollider(served.id, 20, 20, { density: 0 });
+      for (const add of zones) add(served);
+      return served.id;
     };
-    const twin = body();
-    const zoned = body({ density: 0 });
-    // The zone at 0 beside a zone with no density.
-    const both = body({ density: 0 }, {});
+    const zone = { isSensor: true, offsetX: 100 };
+    const zero = { ...zone, density: 0 };
+    const ball: Zone = ({ id }) => physics.addBallCollider(id, 150, zero);
+    const box: Zone = ({ id }) => physics.addBoxCollider(id, 75, 75, zero);
+    // The service has no capsule: the export itself, at density 0.
+    const capsule: Zone = ({ raw }) =>
+      wasm.physics_add_capsule_collider(raw, 25, 50, 0, 0.5, 1, 0, EVERY, EVERY, 5, 100, 0, 0);
+    // The last zoned body has a zone with no density beside the zone at 0. The twin has none.
+    const bare: Zone = ({ id }) => physics.addBallCollider(id, 150, zone);
+    const ids = [body(ball), body(box), body(capsule), body(ball, bare), body()];
     await world.advance(1);
-    expect([zoned, both, twin].map(world.speed)).toEqual(speeds(CRATE, CRATE, CRATE));
-    const [turned = 0, twice = 0, alone = 0] = await world.turns([zoned, both, twin]);
+    expect(ids.map(world.speed)).toEqual(speeds(...ids.map(() => CRATE)));
+    const turned = await world.turns(ids);
+    const alone = turned.at(-1) ?? Number.NaN;
     expect(Math.abs(alone), "the ball turns the crate").toBeGreaterThan(0.1);
-    expect([turned, twice]).toEqual([alone, alone].map((angle) => expect.closeTo(angle, 3)));
+    expect(turned).toEqual(ids.map(() => expect.closeTo(alone, 3)));
   });
 
   it("exports", async () => {
