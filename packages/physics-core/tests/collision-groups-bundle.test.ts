@@ -16,14 +16,14 @@ const dist = path.join(pkgRoot, "dist/index.js");
  * The chunks of the game entry of `root`, built by the bundler of the repo. Its comments name the
  * path of the entry, so two bundles compare only when they share the root.
  */
-async function chunks(root: string, lines: readonly string[]) {
+async function chunks(root: string, lines: readonly string[], dev: boolean) {
   const entry = path.join(root, "game.js");
   writeFileSync(entry, lines.join("\n"));
   const result = await build({
     configFile: false,
     root,
     logLevel: "silent",
-    define: { __GWEN_DEV__: "false" },
+    define: { __GWEN_DEV__: String(dev) },
     build: {
       write: false,
       minify: false,
@@ -40,8 +40,8 @@ async function chunks(root: string, lines: readonly string[]) {
 }
 
 /** The code of {@link chunks}. */
-async function bundle(root: string, lines: readonly string[]): Promise<string> {
-  return (await chunks(root, lines)).map((chunk) => chunk.code).join("\n");
+async function bundle(root: string, lines: readonly string[], dev = false): Promise<string> {
+  return (await chunks(root, lines, dev)).map((chunk) => chunk.code).join("\n");
 }
 
 describe("defineCollisions in a bundle", () => {
@@ -108,6 +108,25 @@ describe("defineCollisions in a bundle", () => {
 });
 
 describe("the code of a world's groups in a bundle", () => {
+  it("no dev key shipped", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "gwen-collision-bundle-"));
+    try {
+      const game = [
+        `import { defineCollisions } from ${JSON.stringify(dist)};`,
+        "console.log(defineCollisions({ a: [] }).a.name);",
+      ];
+      // Dev reads the file of the caller in the stack: a production build ships none of it.
+      const dev = await bundle(root, game, true);
+      expect(dev).toMatch(/\.stack\b/);
+      expect(dev).toContain("gwen.physicsDevKey");
+      const prod = await bundle(root, game);
+      expect(prod).not.toMatch(/\.stack\b/);
+      expect(prod).not.toContain("gwen.physicsDevKey");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+
   it("no 3D class in 2D", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "gwen-collision-bundle-"));
     try {
@@ -119,7 +138,7 @@ describe("the code of a world's groups in a bundle", () => {
           `import { ${factory} } from ${JSON.stringify(entry)};`,
           `console.log(${factory});`,
         ];
-        const built = await chunks(root, game);
+        const built = await chunks(root, game, false);
         // The build of physics-core minifies its class names: the bundler names what it keeps.
         return built.flatMap((chunk) => chunk.modules[dist]?.renderedExports ?? []);
       };
