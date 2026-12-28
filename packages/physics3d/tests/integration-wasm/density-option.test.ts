@@ -13,6 +13,7 @@ import { useCompoundCollider } from "../../src/composables/use-compound-collider
 import { useConvexCollider } from "../../src/composables/use-convex-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { useHeightfieldCollider } from "../../src/composables/use-heightfield-collider";
+import { useKinematicBody } from "../../src/composables/use-kinematic-body";
 import { useMeshCollider } from "../../src/composables/use-mesh-collider";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
 import { usePhysics3D } from "../../src/composables";
@@ -24,6 +25,7 @@ afterEach(disposeActorWorlds);
 
 type World = Awaited<ReturnType<typeof openActorWorld>>;
 type Density = { density?: number };
+type Position = { x: number; y: number; z: number };
 
 const CRATE = { w: 1, h: 1, d: 1 };
 const BOX = { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 } as const;
@@ -83,17 +85,29 @@ const ZONES: readonly (readonly [string, number, number, (extra: Density) => voi
   ],
 ];
 
-/** A spawn of a dynamic actor of 1 kg, 10 m along z from the last one. */
-function spawner(world: World) {
+/** A spawn of an actor, dynamic of 1 kg by default, 10 m along z from the last one. */
+function spawner(
+  world: World,
+  useBody: (options: { initialPosition: Position }) => unknown = useDynamicBody,
+) {
   let z = 0;
   return (shapes: () => void) => {
     const initialPosition = { x: 0, y: 0, z: (z += 10) };
     return world.spawn(() => {
-      useDynamicBody({ initialPosition });
+      useBody({ initialPosition });
       shapes();
     });
   };
 }
+
+/** Per composable: one solid shape of its own. */
+const SOLIDS: readonly ((extra: Density) => void)[] = [
+  (extra) => void useBoxCollider({ ...CRATE, ...extra }),
+  (extra) => void useSphereCollider({ radius: 0.5, ...extra }),
+  (extra) => void useCapsuleCollider({ radius: R, height: 2 * H, ...extra }),
+  (extra) => void useConvexCollider({ vertices: corners(), ...extra }),
+  (extra) => void useCompoundCollider({ shapes: [{ ...BOX, ...extra }] }),
+];
 
 /** A body of the service with no collider. */
 function bare(world: World) {
@@ -204,7 +218,10 @@ describe("3D density option", () => {
     await spawn(() => void useConvexCollider({ vertices: corners(), density: 2 }));
 
     const compound = await openActorWorld(0);
-    await spawner(compound)(() => void useCompoundCollider({ shapes: [{ ...BOX, density: 2 }] }));
+    await spawner(
+      compound,
+      useDynamicBody,
+    )(() => void useCompoundCollider({ shapes: [{ ...BOX, density: 2 }] }));
 
     // `addCollider` on the body of an actor record.
     const late = await openActorWorld(0);
@@ -228,6 +245,19 @@ describe("3D density option", () => {
     const refused = thrown(() => bad.physics.addCollider(other, unweighed));
     // A compound part of the service too, for the silence of production.
     bad.physics.addCompoundCollider(bare(bad), { shapes: [{ ...BOX, density: 2 }] });
+
+    // A kinematic actor made dynamic: a solid given a `density` weighs as one given none.
+    const turned = await openActorWorld(0);
+    const ride = spawner(turned, useKinematicBody);
+    const weighted: EntityId[] = [];
+    const plain: EntityId[] = [];
+    for (const solid of SOLIDS) {
+      weighted.push(await ride(() => solid({ density: 4 })));
+      plain.push(await ride(() => solid({})));
+    }
+    for (const id of [...weighted, ...plain]) turned.physics.setBodyKind(id, "dynamic");
+    const rows = await read(turned, [...weighted, ...plain]);
+    expect(rows.slice(0, SOLIDS.length)).toEqual(close(rows.slice(SOLIDS.length)));
 
     expect([built, refused]).toEqual([Array(4).fill("built"), undefined]);
     expect([warned(world), warned(compound), warned(late), warned(bad)]).toEqual([
