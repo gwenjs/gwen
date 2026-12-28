@@ -2879,7 +2879,7 @@ test("plugin-conformance.yml downloads stack-tarballs from the latest green run,
   }
   assert.equal(stepIf(thisRun), "inputs.stack && inputs.stack-from-current-run");
 
-  const lookups = steps.filter((step) => step.includes("gh run list"));
+  const lookups = steps.filter((step) => step.includes("latest-run.mjs"));
   assert.equal(lookups.length, 1);
   const lookup = lookups[0] ?? "";
   const runId = /^ {10}run-id: \$\{\{ steps\.([\w-]+)\.outputs\.run-id \}\}$/m.exec(otherRun);
@@ -2887,17 +2887,8 @@ test("plugin-conformance.yml downloads stack-tarballs from the latest green run,
   assert.match(lookup, new RegExp(`^ {8}id: ${runId[1]}$`, "m"));
   assert.equal(stepIf(lookup), "inputs.stack && !inputs.stack-from-current-run");
   assert.equal(lookup.includes("GH_TOKEN: ${{ secrets.stack-token || github.token }}"), true);
-  for (const flag of [
-    "--repo gwenjs/gwen",
-    "--workflow ci.yml",
-    '--branch "$GWEN_REF"',
-    "--event push",
-    "--status success",
-  ]) {
-    assert.equal(lookup.includes(flag), true, flag);
-  }
-  assert.match(lookup, /\.expired == false/);
-  assert.match(lookup, /exit 1/);
+  const call = 'node .gwen-stack/scripts/stack/latest-run.mjs --branch "$GWEN_REF"';
+  assert.equal(lookup.includes(`${call} >> "$GITHUB_OUTPUT"`), true, call);
 });
 
 test("plugin-conformance.yml builds before the check and passes --lockfile-base HEAD to that same check call", () => {
@@ -2915,7 +2906,7 @@ test("plugin-conformance.yml builds before the check and passes --lockfile-base 
 test("plugin-conformance.yml skips the stack steps with stack false and installs from the lockfile", () => {
   const steps = jobSteps(jobBlock(readConformanceWorkflow(), "conformance"));
   const stackSteps = steps.filter((step) =>
-    /\.gwen-stack|stack-tarballs|registry\.mjs|gh run list|stack-manifest/.test(step),
+    /\.gwen-stack|stack-tarballs|registry\.mjs|latest-run\.mjs|stack-manifest/.test(step),
   );
   assert.equal(stackSteps.length >= 5, true);
   for (const step of stackSteps) {

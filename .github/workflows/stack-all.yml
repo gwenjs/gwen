@@ -52,12 +52,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run_id="$(gh run list --repo gwenjs/gwen --workflow ci.yml --branch v1-alpha --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
-          if [ -z "$run_id" ]; then
-            echo "::error::no green push run of ci.yml on v1-alpha"
-            exit 1
-          fi
-          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+          node scripts/stack/latest-run.mjs --branch v1-alpha >> "$GITHUB_OUTPUT"
       - name: Download stack-tarballs
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -89,12 +84,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run_id="$(gh run list --repo gwenjs/gwen --workflow ci.yml --branch v1-alpha --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
-          if [ -z "$run_id" ]; then
-            echo "::error::no green push run of ci.yml on v1-alpha"
-            exit 1
-          fi
-          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+          node scripts/stack/latest-run.mjs --branch v1-alpha >> "$GITHUB_OUTPUT"
       - name: Download stack-tarballs
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:

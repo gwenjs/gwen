@@ -216,10 +216,7 @@ test("old answer stops", (t) => {
     },
     { pauseMs: 0 },
   );
-  assertStops(
-    result,
-    `::error::old answer of GitHub: no push run of ci.yml for ${newest}`,
-  );
+  assertStops(result, `::error::old answer of GitHub: no push run of ci.yml for ${newest}`);
   assert.equal(box.asked(newest), 3);
 });
 
@@ -257,8 +254,7 @@ function deadArtifact(t, artifacts) {
   );
 }
 
-test("expired artifact stops", (t) =>
-  deadArtifact(t, [{ name: "stack-tarballs", expired: true }]));
+test("expired artifact stops", (t) => deadArtifact(t, [{ name: "stack-tarballs", expired: true }]));
 test("absent artifact stops", (t) => deadArtifact(t, []));
 
 test("failing gh stops", (t) => {

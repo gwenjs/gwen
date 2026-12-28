@@ -97,7 +97,7 @@ The workflow sets `permissions: contents: read`. The job times out after ten min
 
 The job stops at once when `profile` is not `plugin` or `package`. Then:
 
-- With `stack: true`, it fetches `scripts/stack` from gwenjs/gwen and finds the latest green push run of `ci.yml` on `gwen-ref`. It downloads `stack-tarballs` from that run. Inside the throw-away registry that `scripts/stack/registry.mjs` serves, it runs `pnpm build` and `pnpm exec gwen-conformance check --profile "$PROFILE" --lockfile-base HEAD`. For profile `plugin`, it then runs `pnpm test` and `pnpm run --if-present test:wasm`.
+- With `stack: true`, it fetches `scripts/stack` from gwenjs/gwen and finds the latest green push run of `ci.yml` on `gwen-ref`. A list of runs from GitHub can be old, so it reads the last 60 commits of the branch from git and asks for the run of each commit. It stops with `old answer of GitHub` when a commit has a GitHub Actions check and no push run. It downloads `stack-tarballs` from that run. Inside the throw-away registry that `scripts/stack/registry.mjs` serves, it runs `pnpm build` and `pnpm exec gwen-conformance check --profile "$PROFILE" --lockfile-base HEAD`. For profile `plugin`, it then runs `pnpm test` and `pnpm run --if-present test:wasm`.
 - With `stack: false`, it runs `pnpm install --frozen-lockfile` and `pnpm build`. Then it runs the same check without `--lockfile-base`, and the same tests for profile `plugin`.
 
 Add `conformance` to the `needs` of the `ci-status` job of your repository. gwen does the same for its own self-test in `.github/workflows/ci.yml`.
@@ -277,7 +277,9 @@ Every finding has a code with the prefix `CONFORMANCE`. Each code has a cause an
 
 ### No live stack tarballs
 
-The job stops with `no green push run of ci.yml on <ref> in gwenjs/gwen`, or with `run <id> has no live stack-tarballs: it is kept 7 days, rerun ci.yml on <ref>`. The stack comes from the latest green push run of `ci.yml` on `gwen-ref`, and the artifact of that run is kept for seven days. Rerun `ci.yml` on that ref of gwenjs/gwen.
+The job stops with `no green push run of ci.yml on <ref> in gwenjs/gwen`, or with `run <id> has no live stack-tarballs: it is kept 7 days, rerun ci.yml on <ref>`. The stack comes from the latest green push run of `ci.yml` among the last 60 commits of `gwen-ref`, and the artifact of that run is kept for seven days. Rerun `ci.yml` on that ref of gwenjs/gwen.
+
+The job can also stop with `old answer of GitHub: no push run of ci.yml for <sha>`. GitHub shows a check for that commit but no run, after three tries. The job never skips such a commit. Rerun the job.
 
 ### The lockfile drifts
 
