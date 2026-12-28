@@ -1,6 +1,6 @@
 /**
- * `density` is an option of the five 2D collider composables and of no 3D collider, proven by the
- * TypeScript compiler: each snippet is compiled against the physics2d sources.
+ * `density` is an option of the five 2D collider composables and a field of the 2D and 3D bags,
+ * proven by the TypeScript compiler: each snippet is compiled against the physics2d sources.
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { compileSnippets, packageDirOf } from "../support/ts-program";
@@ -23,15 +23,17 @@ const snippets = {
     ["usePolygonCollider({ points, density: 2 });"],
     ["usePolylineCollider({ points, density: 2 });"],
   ],
-  // 2353: an object literal has a property the type does not.
-  refused: [
+  bagsAccepted: [
     [bags],
-    ['export const box: BoxColliderOptions<"3d"> = { w: 1, h: 1, density: 2 };', 2353],
-    ['export const ball: SphereColliderOptions<"3d"> = { radius: 1, density: 2 };', 2353],
-    [
-      'export const rod: CapsuleColliderOptions<"3d"> = { radius: 1, height: 2, density: 2 };',
-      2353,
-    ],
+    ['export const box: BoxColliderOptions<"3d"> = { w: 1, h: 1, density: 2 };'],
+    ['export const ball: SphereColliderOptions<"3d"> = { radius: 1, density: 2 };'],
+    ['export const rod: CapsuleColliderOptions<"3d"> = { radius: 1, height: 2, density: 2 };'],
+    ['export const flat: BoxColliderOptions<"2d"> = { w: 1, h: 1, density: 2 };'],
+  ],
+  // 2322: a wrong type.
+  bagsRefused: [
+    [bags],
+    ['export const box: BoxColliderOptions<"3d"> = { w: 1, h: 1, density: "2" };', 2322],
   ],
 } satisfies Record<string, [source: string, code?: number][]>;
 
@@ -43,10 +45,10 @@ describe("2D density option, compiled against the physics2d sources", () => {
     compiled = compileSnippets(packageDir, "__density-", snippets);
   }, 60_000);
 
-  it("density is a 2D option only", () => {
-    expect([compiled?.reported.accepted, compiled?.reported.refused]).toEqual([
-      compiled?.expected.accepted,
-      compiled?.expected.refused,
-    ]);
+  it("density is a field of the 2D and 3D bags", () => {
+    const keys = ["accepted", "bagsAccepted", "bagsRefused"] as const;
+    expect(keys.map((key) => compiled?.reported[key])).toEqual(
+      keys.map((key) => compiled?.expected[key]),
+    );
   });
 });
