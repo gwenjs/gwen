@@ -69,7 +69,11 @@ impl PhysicsWorld {
             KindShape::Ball(shape) => SharedShape::new(shape),
             KindShape::Capsule(shape) => SharedShape::new(shape),
         };
-        self.collider_mut(slot, collider_id)?.set_shape(shape);
+        let collider = self.collider_mut(slot, collider_id)?;
+        collider.set_shape(shape);
+        if let Some(body) = collider.parent() {
+            self.recount_mass(body);
+        }
         // Rapier keeps the contact points of the old shape: the next step drops them all.
         self.narrow_phase
             .set_query_dispatcher(DropContactPoints.chain(DefaultQueryDispatcher));

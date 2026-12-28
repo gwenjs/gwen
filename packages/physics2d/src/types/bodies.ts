@@ -13,9 +13,15 @@ export interface ColliderOptions {
   restitution?: number;
   /** Friction coefficient ≥ 0. 0 = frictionless. @default 0.5 */
   friction?: number;
-  /** If true, generates collision events but no physical response. @default false */
+  /**
+   * If true, generates collision events but no physical response. A sensor of the service or of
+   * a prefab counts in the mass. @default false
+   */
   isSensor?: boolean;
-  /** Collider density in kg/m². Used when mass is 0. @default 1.0 */
+  /**
+   * Collider density in kg/m². A body with a `mass` of its own keeps that total: the value then
+   * changes no weight. @default 1.0
+   */
   density?: number;
   /** The group of the collider, from `defineCollisions`. */
   group?: PhysicsGroup;
@@ -187,7 +193,10 @@ type PointColliderOptions = Omit<SphereColliderOptions<"2d">, "radius"> & {
 /** The options of `usePolygonCollider()`: 3 points or more, convex, in either direction. */
 export type PolygonColliderOptions = PointColliderOptions;
 
-/** The options of `usePolylineCollider()`: 2 different points or more, in the order of the line. */
+/**
+ * The options of `usePolylineCollider()`: 2 different points or more, in the order of the line.
+ * A polyline has no area: a `density` gives it no mass.
+ */
 export type PolylineColliderOptions = PointColliderOptions;
 
 /** The polygon of `usePolygonCollider()` on the body of the actor. */

@@ -61,8 +61,11 @@ function partOf({ layers, st }: BodySeam, c: Collider2D) {
     tail: "tail" in c ? c.tail : undefined,
     numbers: [a, b, offsetX, offsetY, friction, restitution, density] as const,
     groups: layers.bitsOf(c, st),
-    sensor: c.isSensor ? 1 : 0,
-    oneWay: c.oneWay ? 1 : 0,
+    bits:
+      (c.isSensor ? at.COLLIDER_FLAG_SENSOR : 0) |
+      (c.oneWay ? at.COLLIDER_FLAG_ONE_WAY : 0) |
+      // Rust decides what such a sensor weighs: 1 and "none" must not look the same.
+      (c.density === undefined ? at.COLLIDER_FLAG_DENSITY_LEFT_OUT : 0),
   };
 }
 
@@ -119,9 +122,8 @@ function buildRecord(
   // Each `set` follows the order of the layout, from the word it names.
   words.set([...head, parts.length], at.BODY_SLOT);
   fill(words, floats);
-  parts.forEach(({ kind, numbers, groups, sensor, oneWay, tail }, index) => {
+  parts.forEach(({ kind, numbers, groups, bits, tail }, index) => {
     const base = at.BODY_WORDS + index * at.COLLIDER_WORDS;
-    const bits = sensor * at.COLLIDER_FLAG_SENSOR + oneWay * at.COLLIDER_FLAG_ONE_WAY;
     words.set([kind, bits], base + at.COLLIDER_KIND);
     floats.set(numbers, base + at.COLLIDER_A);
     words.set(groups, base + at.COLLIDER_MEMBERSHIP);

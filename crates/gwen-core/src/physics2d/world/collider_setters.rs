@@ -77,6 +77,9 @@ impl PhysicsWorld {
                 body.set_enabled(false);
             }
         }
+        if let Some(body) = parent {
+            self.recount_mass(body);
+        }
         Ok(())
     }
 
@@ -99,6 +102,9 @@ impl PhysicsWorld {
         let others = InteractionGroups::new(!groups.memberships, groups.filter, groups.test_mode);
         collider.set_collision_groups(others);
         collider.set_collision_groups(groups);
+        if let Some(body) = collider.parent() {
+            self.recount_mass(body);
+        }
         Ok(())
     }
 

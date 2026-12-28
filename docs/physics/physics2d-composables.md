@@ -117,7 +117,8 @@ The module automatically:
 - An actor has at most one body composable, and none means static. A second one throws `PHYSICS2D:BODY_ALREADY_EXISTS`.
 - That body takes any number of shapes, in any order.
 - A body with no shape touches nothing.
-- A given `mass` is the total mass of the body.
+- A given `mass` is the total mass of the body. The shapes give its centre and its turn.
+- A sensor with no `density` gives none of the three, see [Give a zone a weight](#zone-weight).
 
 A dynamic body with a capsule and a foot sensor box:
 
@@ -224,7 +225,7 @@ const BallActor = defineActor(BallPrefab, () => {
 `usePolygonCollider` and `usePolylineCollider` take `points`, a list of `{ x, y }` in world units, relative to the actor. `offsetX` and `offsetY` move them. Their other options are those of `useSphereCollider` without `radius`.
 
 - A polygon has 3 points or more, in either direction, and closes by itself. It is convex: a concave one is refused, not repaired. Split it in several polygons.
-- A polyline is open and two-sided. It needs 2 different points. It has no mass: use it for the ground of a static or kinematic body.
+- A polyline is open and two-sided. It needs 2 different points. It has no mass, a `density` gives it none: use it for the ground of a static or kinematic body.
 
 Bad points throw `PHYSICS2D:INVALID_BODY_RECORD` when the body is built, with the rule in the message.
 
@@ -236,11 +237,12 @@ A body slides over the joints of a polyline. A one-way polyline works as a one-w
 - `offsetX?: number` — Local X offset of the collider from the body (default: 0)
 - `offsetY?: number` — Local Y offset of the collider from the body (default: 0)
 - `group?: PhysicsGroup` — A group from `defineCollisions`, see [Collision groups](#collision-groups)
+- `density?: number` — Density in kg/m², 0 or more, 2D only (default: 1 for a solid, no weight for a sensor)
 
 `offsetX` and `offsetY` move the collider from the body, in world units. They do not move the body, which starts at the pose of the actor's transform.
 
 **Box, sphere and capsule colliders** are solid by default, and also accept:
-- `sensor?: boolean` — Generates overlap events and holds nothing (default: false)
+- `sensor?: boolean` — Generates overlap events and holds nothing; with no `density`, weighs nothing (default: false)
 - `friction?: number` — Friction coefficient (default: 0.5)
 - `restitution?: number` — Bounciness, `0` for none (default: 0)
 - `oneWay?: boolean` — Holds only what comes from above (default: false)
@@ -257,6 +259,27 @@ Their handle has the `colliderId` that collision and sensor events report, `isSe
 
 **Sphere collider:**
 - `radius: number` — Radius in world units
+
+### Give a zone a weight {#zone-weight}
+
+A sensor with no `density` weighs nothing: no mass, no centre, no inertia. The body moves as it does without the zone, with a `mass` or with none. Give the sensor a `density` and it counts:
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider, useDynamicBody, useSphereCollider } from "@gwenjs/physics2d";
+
+export const Magnet = defineActor(definePrefab([]), () => {
+  useDynamicBody();
+  useBoxCollider({ w: 40, h: 40 });
+  useSphereCollider({ radius: 150, sensor: true, density: 0.1 });
+});
+```
+
+- With no `mass` on the body, the zone adds `density` times its area to the weight. `density: 1` is the weight of a solid with no `density`.
+- With a `mass` on the body, the weight stays that `mass`. A zone with a `density`, 0 too, still moves the centre and the turn. The value is not read: each shape counts the same per area.
+- When nothing else of the body weighs (only sensors, or a polyline beside them), the sensors with no `density` count with density 1.
+- `density: 0` is a given density: it weighs nothing, even alone. With no `mass`, an impulse then does not move that body.
+- The sensors of the `usePhysics2D()` service and of prefabs still count in the mass.
 
 ## Events
 

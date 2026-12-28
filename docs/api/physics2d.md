@@ -161,7 +161,7 @@ const sig: Signature = { useDynamicBody };
 void sig;
 ```
 
-**Description.** Declares the dynamic body of the actor. It has no shape of its own: add `useBoxCollider`, `useSphereCollider` or `useCapsuleCollider`. With none, a dev build warns `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Fields: `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. A body has no `layer` and no `mask`: put a `group` on each collider. Without `mass`, the density of the shapes decides. The body starts at the pose of the actor's transform (see [Pose and ownership](#pose-and-ownership)).
+**Description.** Declares the dynamic body of the actor. It has no shape of its own: add `useBoxCollider`, `useSphereCollider` or `useCapsuleCollider`. With none, a dev build warns `PHYSICS2D:BODY_WITHOUT_COLLIDER`. Fields: `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. A body has no `layer` and no `mask`: put a `group` on each collider. Without `mass`, the density of the shapes decides; a sensor with no `density` [weighs nothing](/physics/physics2d-composables#zone-weight). The body starts at the pose of the actor's transform (see [Pose and ownership](#pose-and-ownership)).
 
 **Returns:** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`, `teleport`). While the body is disabled, `applyImpulse` and `setVelocity` do nothing. `applyForce` does nothing either, and a frame whose `dt` is not finite or not above zero drops the force.
 
@@ -267,7 +267,7 @@ const sig: (options: BoxColliderOptions<"2d">) => BoxColliderHandle = useBoxColl
 void sig;
 ```
 
-**Description.** Adds a box to the body of the actor. `w` and `h` are full sizes. The collider half-extents are `w / 2` and `h / 2`. Optional fields: `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `group`. There is no `isSensor` and no `material`. `offsetX` and `offsetY` move the collider from the body. They do not move the body.
+**Description.** Adds a box to the body of the actor. `w` and `h` are full sizes. The collider half-extents are `w / 2` and `h / 2`. Optional fields: `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `group`, `density`. There is no `isSensor` and no `material`. `offsetX` and `offsetY` move the collider from the body. They do not move the body.
 
 **Returns:** `BoxColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`)
 
@@ -301,7 +301,7 @@ const sig: (options: SphereColliderOptions<"2d">) => SphereColliderHandle = useS
 void sig;
 ```
 
-**Description.** Adds a circle to the body of the actor. Fields: `radius`, and the optional `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `group`. It is solid by default. There is no `isSensor` and no `material`.
+**Description.** Adds a circle to the body of the actor. Fields: `radius`, and the optional `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `group`, `density`. It is solid by default. There is no `isSensor` and no `material`.
 
 **Returns:** `SphereColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`). `colliderId` is the id that collision and sensor events report.
 
@@ -316,7 +316,7 @@ const sig: (options: CapsuleColliderOptions<"2d">) => CapsuleColliderHandle = us
 void sig;
 ```
 
-**Description.** Adds a vertical capsule, with round ends, to the body of the actor. `height` is the total height, from end to end. Under `2 * radius`, the collider is a ball of radius `radius`. In 3D, `height` is the cylinder length. Fields: `radius`, `height`, and the optional `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `group`.
+**Description.** Adds a vertical capsule, with round ends, to the body of the actor. `height` is the total height, from end to end. Under `2 * radius`, the collider is a ball of radius `radius`. In 3D, `height` is the cylinder length. Fields: `radius`, `height`, and the optional `offsetX`, `offsetY`, `sensor`, `friction`, `restitution`, `oneWay`, `group`, `density`.
 
 **Returns:** `CapsuleColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`)
 
@@ -331,7 +331,7 @@ const sig: (options: PolygonColliderOptions) => PolygonColliderHandle = usePolyg
 void sig;
 ```
 
-**Description.** Adds a convex polygon to the body of the actor. `points` is a list of `{ x, y }` in world units, relative to the actor, and `offsetX` and `offsetY` move them. A polygon has 3 points or more, in either direction, and closes by itself. It is convex: a concave one is refused, not repaired. Split it in several polygons. The other options are those of `useSphereCollider` without `radius`: `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `group`. Bad points throw `PHYSICS2D:INVALID_BODY_RECORD` when the body is built, with the rule in the message.
+**Description.** Adds a convex polygon to the body of the actor. `points` is a list of `{ x, y }` in world units, relative to the actor, and `offsetX` and `offsetY` move them. A polygon has 3 points or more, in either direction, and closes by itself. It is convex: a concave one is refused, not repaired. Split it in several polygons. The other options are those of `useSphereCollider` without `radius`: `offsetX`, `offsetY`, `sensor`, `friction` (default 0.5), `restitution` (default 0), `oneWay`, `group`, `density`. Bad points throw `PHYSICS2D:INVALID_BODY_RECORD` when the body is built, with the rule in the message.
 
 **Returns:** `PolygonColliderHandle` (`colliderId`, `isSensor`, `enabled`, `setMaterial`, `setGroup`, `remove`, `touching`, `onEnter`, `onExit`)
 
@@ -362,7 +362,7 @@ const sig: (options: PolylineColliderOptions) => PolylineColliderHandle = usePol
 void sig;
 ```
 
-**Description.** Adds a polyline, the segments between its points, to the body of the actor. `points` is a list of `{ x, y }` in world units, relative to the actor, and `offsetX` and `offsetY` move them. A polyline needs 2 different points. It is open and two-sided. It has no mass: use it for the ground of a static or kinematic body. The other options are those of `useSphereCollider` without `radius`, `group` included. Bad points throw `PHYSICS2D:INVALID_BODY_RECORD` when the body is built, with the rule in the message.
+**Description.** Adds a polyline, the segments between its points, to the body of the actor. `points` is a list of `{ x, y }` in world units, relative to the actor, and `offsetX` and `offsetY` move them. A polyline needs 2 different points. It is open and two-sided. It has no mass, a `density` gives it none: use it for the ground of a static or kinematic body. The other options are those of `useSphereCollider` without `radius`, `group` included. Bad points throw `PHYSICS2D:INVALID_BODY_RECORD` when the body is built, with the rule in the message.
 
 A body slides over the joints of a polyline. A one-way polyline works as a one-way box, and a capsule that jumps exactly through one of its joints can end on top.
 
@@ -1059,7 +1059,7 @@ No field: put a `group` on each collider. A sensor is `sensor: true` on the shap
 
 ### ColliderOptions
 
-The options of `addBoxCollider` and `addBallCollider`: `restitution?`, `friction?`, `isSensor?`, `density?`, `group?`, `colliderId?`, `offsetX?`, `offsetY?` and `oneWay?`.
+The options of `addBoxCollider` and `addBallCollider`: `restitution?`, `friction?`, `isSensor?`, `density?`, `group?`, `colliderId?`, `offsetX?`, `offsetY?` and `oneWay?`. A sensor added by the service counts in the mass.
 
 ### QueryFilter
 

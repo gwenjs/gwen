@@ -37,3 +37,5 @@ export const COLLIDER_MEMBERSHIP = 9;
 export const COLLIDER_FILTER = 10;
 export const COLLIDER_FLAG_SENSOR = 1;
 export const COLLIDER_FLAG_ONE_WAY = 2;
+/** No density was given: a sensor then weighs nothing beside a shape that weighs. */
+export const COLLIDER_FLAG_DENSITY_LEFT_OUT = 16;

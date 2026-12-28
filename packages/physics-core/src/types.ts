@@ -120,7 +120,10 @@ interface RoundOptions {
    * than the first one used in the world, by a collider or by a query.
    */
   group?: PhysicsGroup;
-  /** Generates events and holds nothing. @default false */
+  /**
+   * Generates events and holds nothing. 2D: with no `density`, a sensor also weighs nothing.
+   * 3D: a sensor counts in the mass. @default false
+   */
   sensor?: boolean;
   /** Surface friction coefficient (≥ 0). 2D: @default 0.5. 3D: left out, the `material` preset. */
   friction?: number;
@@ -130,7 +133,18 @@ interface RoundOptions {
   oneWay?: boolean;
 }
 
-/** Box collider. `d`, `offsetZ` and `material` exist only in 3D. */
+/** The fields only the 2D colliders have. */
+interface FlatOptions {
+  /**
+   * Density in kg/m², 0 or more. A body with a `mass` of its own keeps that total. Left out, a
+   * solid has density 1, and a sensor weighs nothing: no mass, no centre, no inertia. When no
+   * other shape of the body weighs, such sensors count with density 1. A sensor with a density
+   * counts. With a `mass`, its value is not read: the sensor still moves the centre and the turn.
+   */
+  density?: number;
+}
+
+/** Box collider. `density` exists only in 2D; `d`, `offsetZ` and `material` only in 3D. */
 export type BoxColliderOptions<D extends Dim> = RoundOptions & {
   w: number;
   h: number;
@@ -138,18 +152,18 @@ export type BoxColliderOptions<D extends Dim> = RoundOptions & {
   offsetX?: number;
   /** Collider offset from the body along Y, world units. */
   offsetY?: number;
-} & (D extends "3d" ? { d?: number; offsetZ?: number; material?: string } : unknown);
+} & (D extends "3d" ? { d?: number; offsetZ?: number; material?: string } : FlatOptions);
 
-/** Sphere collider. `offsetZ` and `material` exist only in 3D. */
+/** Sphere collider. `density` exists only in 2D; `offsetZ` and `material` only in 3D. */
 export type SphereColliderOptions<D extends Dim> = RoundOptions & {
   radius: number;
   /** Collider offset from the body along X, world units. */
   offsetX?: number;
   /** Collider offset from the body along Y, world units. */
   offsetY?: number;
-} & (D extends "3d" ? { offsetZ?: number; material?: string } : unknown);
+} & (D extends "3d" ? { offsetZ?: number; material?: string } : FlatOptions);
 
-/** Capsule collider. `offsetZ`, `axis` and `material` exist only in 3D. */
+/** Capsule collider. `density` exists only in 2D; `offsetZ`, `axis` and `material` only in 3D. */
 export type CapsuleColliderOptions<D extends Dim> = RoundOptions & {
   radius: number;
   /**
@@ -161,7 +175,9 @@ export type CapsuleColliderOptions<D extends Dim> = RoundOptions & {
   offsetX?: number;
   /** Collider offset from the body along Y, world units. */
   offsetY?: number;
-} & (D extends "3d" ? { offsetZ?: number; axis?: "x" | "y" | "z"; material?: string } : unknown);
+} & (D extends "3d"
+    ? { offsetZ?: number; axis?: "x" | "y" | "z"; material?: string }
+    : FlatOptions);
 
 /** Resolved contact delivered to `physics:collision`. */
 export interface CollisionContact {

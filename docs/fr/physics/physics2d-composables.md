@@ -116,7 +116,8 @@ Le module fait automatiquement :
 - Un acteur a au plus un composable de corps ; aucun veut dire statique. Un second lance `PHYSICS2D:BODY_ALREADY_EXISTS`.
 - Ce corps prend autant de formes qu'il veut, dans n'importe quel ordre.
 - Un corps sans forme ne touche rien.
-- Une `mass` donnée est la masse totale du corps.
+- Une `mass` donnée est la masse totale du corps. Les formes donnent son centre et sa rotation.
+- Un capteur sans `density` ne donne rien des trois, voir [Donner un poids à une zone](#zone-weight).
 
 Un corps dynamique avec une capsule et une boîte capteur au pied :
 
@@ -223,7 +224,7 @@ const BallActor = defineActor(BallPrefab, () => {
 `usePolygonCollider` et `usePolylineCollider` prennent `points`, une liste de `{ x, y }` en unités monde, par rapport à l'acteur. `offsetX` et `offsetY` les déplacent. Leurs autres options sont celles de `useSphereCollider` sans `radius`.
 
 - Un polygone a 3 points ou plus, dans un sens comme dans l'autre, et se ferme tout seul. Il est convexe : un polygone concave est refusé, pas réparé. Découpez-le en plusieurs polygones.
-- Une polyligne est ouverte et a deux faces. Elle demande 2 points différents. Elle n'a pas de masse : elle sert de sol à un corps statique ou cinématique.
+- Une polyligne est ouverte et a deux faces. Elle demande 2 points différents. Elle n'a pas de masse, une `density` ne lui en donne pas : elle sert de sol à un corps statique ou cinématique.
 
 De mauvais points lèvent `PHYSICS2D:INVALID_BODY_RECORD` à la construction du corps, avec la règle dans le message.
 
@@ -235,11 +236,12 @@ Un corps glisse sur les jointures d'une polyligne. Une polyligne à sens unique 
 - `offsetX?: number` — Décalage X local du collider par rapport au corps (défaut: 0)
 - `offsetY?: number` — Décalage Y local du collider par rapport au corps (défaut: 0)
 - `group?: PhysicsGroup` — Un groupe de `defineCollisions`, voir [Groupes de collision](#groupes-de-collision)
+- `density?: number` — Densité en kg/m², 0 ou plus, 2D seulement (défaut : 1 pour un solide, aucun poids pour un capteur)
 
 `offsetX` et `offsetY` déplacent le collider par rapport au corps, en unités monde. Ils ne déplacent pas le corps, qui démarre à la pose du transform de l'acteur.
 
 **Les colliders boîte, sphère et capsule** sont solides par défaut, et acceptent aussi :
-- `sensor?: boolean` — Génère des événements de chevauchement et ne retient rien (défaut : false)
+- `sensor?: boolean` — Génère des événements de chevauchement et ne retient rien ; sans `density`, ne pèse rien (défaut : false)
 - `friction?: number` — Coefficient de friction (défaut : 0.5)
 - `restitution?: number` — Rebond, `0` pour aucun (défaut : 0)
 - `oneWay?: boolean` — Ne retient que ce qui vient d'en haut (défaut : false)
@@ -256,6 +258,27 @@ Leur handle porte le `colliderId` que rapportent les événements de collision e
 
 **Collider de sphère :**
 - `radius: number` — Rayon en unités du monde
+
+### Donner un poids à une zone {#zone-weight}
+
+Un capteur sans `density` ne pèse rien : ni masse, ni centre, ni inertie. Le corps bouge comme sans la zone, avec ou sans `mass`. Donnez une `density` au capteur et il compte :
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useBoxCollider, useDynamicBody, useSphereCollider } from "@gwenjs/physics2d";
+
+export const Magnet = defineActor(definePrefab([]), () => {
+  useDynamicBody();
+  useBoxCollider({ w: 40, h: 40 });
+  useSphereCollider({ radius: 150, sensor: true, density: 0.1 });
+});
+```
+
+- Sans `mass` sur le corps, la zone ajoute au poids `density` fois sa surface. `density: 1` redonne le poids d'un solide sans `density`.
+- Avec une `mass` sur le corps, le poids reste cette `mass`. Une zone avec une `density`, même 0, déplace quand même le centre et la rotation. La valeur n'est pas lue : chaque forme compte pareil par unité de surface.
+- Quand rien d'autre ne pèse dans le corps (seulement des capteurs, ou une polyligne à côté), les capteurs sans `density` comptent avec une densité de 1.
+- `density: 0` est une densité donnée : elle ne pèse rien, même seule. Sans `mass`, une impulsion ne déplace alors pas ce corps.
+- Les capteurs du service `usePhysics2D()` et des prefabs comptent toujours dans la masse.
 
 ## Événements
 
