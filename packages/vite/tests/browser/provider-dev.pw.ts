@@ -191,6 +191,10 @@ test("a cold start with installed packages loads once, with no error", async ({ 
       "fixture-provider-dev-state",
       "fixture-provider-dev-writer",
     ]);
+  // A chunk keeps `#gwen/<x>`, so the first run must name the module behind it.
+  expect
+    .soft(prebundled(root))
+    .toEqual(expect.arrayContaining(["@gwenjs/core/bridge", "@gwenjs/core/tween"]));
   const errors = pageErrors(page);
   let loads = 0;
   page.on("load", () => {
