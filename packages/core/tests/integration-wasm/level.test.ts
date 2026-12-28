@@ -560,6 +560,39 @@ describe("a pool with no scope and the level that is left", () => {
     );
   });
 
+  it("survivor", async () => {
+    const shots = bullets();
+    const turrets = bullets({ scope: "global" }, () => void useActorPool(shots.Pool));
+    let pool: Handle | undefined;
+    let ids: EntityId[] = [];
+    const A = level([turrets.Pool, shots.Pool], (handles) => {
+      ids = fill(at(handles), 2);
+      pool = at(handles, 1);
+      fill(pool, 3);
+    });
+    const B = level([turrets.Pool]);
+    const C = level([turrets.Pool, shots.Pool]);
+    await play([A, B, C], async ({ handle, nav }) => {
+      await nav.replace(B.sceneName, {});
+      const held = pool;
+      if (held === undefined) throw new Error("the first level did not enter");
+      const replaced = active(held);
+      // Both turrets outlive their level: one that ends leaves the shots of the other alone.
+      handle.engine.run(() => fill(held, 2));
+      handle.engine.destroyEntity(at(ids));
+      await handle.advance(1, STEP);
+      const survivor = active(held);
+      // They keep nothing alive when a level that asked for the shots is left.
+      await nav.replace(C.sceneName, {});
+      await nav.replace(B.sceneName, {});
+      expect({ replaced, survivor, left: active(held) }).toEqual({
+        replaced: 0,
+        survivor: 2,
+        left: 0,
+      });
+    });
+  });
+
   it("onDestroy acquire", async () => {
     const results: number[][] = [];
     for (const boomFirst of [false, true]) {
