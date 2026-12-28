@@ -8,7 +8,7 @@
  */
 import path from "node:path";
 import { GwenError } from "@gwenjs/schema";
-import type { DevEnvironment, Plugin } from "vite";
+import type { Plugin } from "vite";
 import { ViteErrorCodes } from "../errors.generated.js";
 import { ENGINE_ENTRIES, engineEntryTarget } from "../pipeline/canonical.js";
 import { pathWithoutQuery } from "../pipeline/parse.js";
@@ -46,12 +46,20 @@ function canStopScan(api: unknown): api is ScanStop {
 }
 
 /**
+ * The part of the dependency optimizer of the dev server that names a chunk. Its shape, and not
+ * the type of Vite: two copies of Vite in one program have two types of the dev environment.
+ */
+interface ChunkSources {
+  isOptimizedDepFile(id: string): boolean;
+  metadata: { depInfoList: readonly { file: string; src?: string | undefined }[] };
+}
+
+/**
  * The file that imports, from the project root. The dev server hands a chunk of the dependency
  * optimizer for a pre-bundled package: it is named by the entry file of that package.
  */
-function importerName(root: string, importer: string, dev: DevEnvironment | undefined): string {
+function importerName(root: string, importer: string, optimizer: ChunkSources | undefined): string {
   let file = pathWithoutQuery(importer);
-  const optimizer = dev?.depsOptimizer;
   if (optimizer?.isOptimizedDepFile(importer) === true) {
     const source = optimizer.metadata.depInfoList.find((dep) => dep.file === file)?.src;
     // A chunk that several packages share has no source.
@@ -93,8 +101,10 @@ export function gwenEngineEntryPlugin(links?: () => ContractLinks | undefined): 
       if (target === undefined) {
         // The modules that wait for the feature scan must not keep the failed build open.
         features?.stopScan(this.environment.name);
-        const dev = this.environment.mode === "dev" ? this.environment : undefined;
-        const from = importer === undefined ? undefined : importerName(projectRoot, importer, dev);
+        const optimizer =
+          this.environment.mode === "dev" ? this.environment.depsOptimizer : undefined;
+        const from =
+          importer === undefined ? undefined : importerName(projectRoot, importer, optimizer);
         throw missingEntry(id, from);
       }
       return this.resolve(target, path.join(projectRoot, "package.json"), { skipSelf: true });
