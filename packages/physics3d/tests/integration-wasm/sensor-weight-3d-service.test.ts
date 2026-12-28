@@ -310,8 +310,12 @@ describe("3D sensor weight, service and late colliders", () => {
     const bytes = new Uint8Array(build_bvh_buffer(CORNERS, INDICES));
     const at = [entityIndex(baked), bytes, 2, 0, 0] as const;
     world.wasm.physics3d_load_bvh_collider(...at, true, 0.5, 0, ALL, ALL, 5);
-    const ids = [both(zone), rebuilt, baked, only(zone), both({ shape: MESH, offsetX: 2 })];
-    expect(await read(world, ids)).toEqual(close([TWIN, TWIN, TWIN, lone(1), beside(1)]));
+    // A zone with a density is a shape that weighs.
+    const heavy = only(zone);
+    const box = { shape: BOX, offsetX: 2, isSensor: true, density: 3 };
+    world.physics.addCollider(heavy, { colliderId: 5, ...box });
+    const ids = [both(zone), rebuilt, baked, only(zone), both({ shape: MESH, offsetX: 2 }), heavy];
+    expect(await read(world, ids)).toEqual(close([TWIN, TWIN, TWIN, lone(1), beside(1), lone(3)]));
   });
 
   it("preset convex", async () => {
@@ -328,8 +332,14 @@ describe("3D sensor weight, service and late colliders", () => {
     const { bare, only, crate, both, compound } = service(world);
     const box = { shape: BOX, offsetX: 2, isSensor: true, density: 0 };
     const spec = { ...BOX, offsetX: 2, isSensor: true, density: 0 } as const;
+    // Beside a zone with a density, a zone at 0 adds nothing.
+    const mixed = only(box);
+    world.physics.addCollider(mixed, { colliderId: 5, ...box, density: 3 });
+    const parts = compound(bare(), [spec, { ...spec, density: 3 }]);
     const ids = [both(box), compound(crate(), [spec]), only(box), compound(bare(), [spec])];
-    expect(await read(world, ids)).toEqual(close([TWIN, TWIN, lone(1), lone(1)]));
+    expect(await read(world, [...ids, mixed, parts])).toEqual(
+      close([TWIN, TWIN, lone(1), lone(1), lone(3), lone(3)]),
+    );
   });
 
   it("service only zones", async () => {
@@ -401,14 +411,19 @@ describe("3D sensor weight, service and late colliders", () => {
   it("service made dynamic", async () => {
     const world = await openActorWorld(0);
     const { crate } = service(world);
-    const [zoned, alone] = [crate("kinematic"), crate("kinematic")];
+    const [zoned, alone, given] = [crate("kinematic"), crate("kinematic"), crate("kinematic")];
     const shape = { type: "box", halfX: 1, halfY: 1, halfZ: 1 } as const;
     world.physics.addCollider(zoned, { shape, offsetX: 1.5, isSensor: true });
+    const heavy = { shape: BOX, offsetX: 2, isSensor: true, density: 2 };
+    world.physics.addCollider(given, { colliderId: 5, ...heavy });
     await world.advance(1);
-    for (const id of [zoned, alone]) world.physics.setBodyKind(id, "dynamic");
+    for (const id of [zoned, alone, given]) world.physics.setBodyKind(id, "dynamic");
     await world.advance(1);
     const oneKilo = [1, 6, 0, 0];
-    expect(await read(world, [zoned, alone])).toEqual(close([oneKilo, oneKilo]));
+    // The crate and a zone of 2 kg, with no mass of the body.
+    const threeKilos = [1 / 3, 6 / 19, 4 / 3, 0];
+    const rows = await read(world, [zoned, alone, given]);
+    expect(rows).toEqual(close([oneKilo, oneKilo, threeKilos]));
   });
 
   it("actor late zones", async () => {
