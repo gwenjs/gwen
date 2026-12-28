@@ -39,7 +39,8 @@ const corners = (x = 0) =>
     ),
   );
 const HULL = { type: "convex", vertices: corners() } as const;
-const BAD = [-1, Number.NaN, Number.POSITIVE_INFINITY];
+/** `1e39` is finite, and infinite as the 32-bit float Rust reads. */
+const BAD = [-1, Number.NaN, Number.POSITIVE_INFINITY, 1e39];
 
 /** Volume and inertia per kilogram about z of the capsule `PILL`. */
 const [R, H] = [PILL.radius, PILL.halfHeight];
@@ -195,16 +196,24 @@ describe("3D density option", () => {
   it("a bad zone density is refused", async () => {
     const world = await openActorWorld(0);
     const spawn = spawner(world);
-    const results: string[] = [];
+    const results: unknown[] = [];
+    const reason = (error: unknown) => (error instanceof Error ? error.message : "");
     for (const [name, , , zone] of ZONES) {
       for (const density of BAD) {
-        const result = await spawn(() => zone({ density })).then(() => "built", codeOf);
-        results.push(`${name} ${density} ${result}`);
+        const result = await spawn(() => zone({ density })).then(
+          () => ["built"],
+          (error: unknown) => [codeOf(error), reason(error)],
+        );
+        results.push([`${name} ${density}`, ...result]);
       }
     }
     expect(results).toEqual(
       ZONES.flatMap(([name]) =>
-        BAD.map((density) => `${name} ${density} PHYSICS3D:INVALID_COLLIDER`),
+        BAD.map((density) => [
+          `${name} ${density}`,
+          "PHYSICS3D:INVALID_COLLIDER",
+          expect.stringContaining("the density of a zone is 0 or more"),
+        ]),
       ),
     );
   });
@@ -237,12 +246,15 @@ describe("3D density option", () => {
       () => void useSphereCollider({ radius: 0.5, density: -1 }),
       () => void useCompoundCollider({ shapes: [{ ...PILL, density: Number.NaN }] }),
       () => void useConvexCollider({ vertices: corners(), density: Number.POSITIVE_INFINITY }),
+      () => void useCompoundCollider({ shapes: [{ ...BOX, density: 1e39 }] }),
     ]) {
       built.push(await put(setup).then(() => "built", codeOf));
     }
     const other = await put(() => void useBoxCollider(CRATE));
     const unweighed = { shape: HULL, colliderId: 5, density: Number.NaN };
-    const refused = thrown(() => bad.physics.addCollider(other, unweighed));
+    const refused = [unweighed, { ...unweighed, colliderId: 6, density: 1e39 }].map((late) =>
+      thrown(() => bad.physics.addCollider(other, late)),
+    );
     // A compound part of the service too, for the silence of production.
     bad.physics.addCompoundCollider(bare(bad), { shapes: [{ ...BOX, density: 2 }] });
 
@@ -259,7 +271,7 @@ describe("3D density option", () => {
     const rows = await read(turned, [...weighted, ...plain]);
     expect(rows.slice(0, SOLIDS.length)).toEqual(close(rows.slice(SOLIDS.length)));
 
-    expect([built, refused]).toEqual([Array(4).fill("built"), undefined]);
+    expect([built, refused]).toEqual([Array(5).fill("built"), [undefined, undefined]]);
     expect([warned(world), warned(compound), warned(late), warned(bad)]).toEqual([
       says("box", "sphere", "capsule", "convex"),
       says("box"),
