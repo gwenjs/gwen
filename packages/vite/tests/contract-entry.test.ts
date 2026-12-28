@@ -23,7 +23,7 @@ import { ENGINE_ENTRY_ROWS } from "../src/pipeline/engine-entries.js";
 import { build } from "./isolated-server.js";
 
 const fixture = fileURLToPath(new URL("./fixtures/contract-entry/", import.meta.url));
-const packages = fileURLToPath(new URL("../../", import.meta.url));
+const vitePackage = fileURLToPath(new URL("../", import.meta.url));
 const tools = fileURLToPath(new URL("../node_modules/", import.meta.url));
 
 const KIT = "contract-entry-kit";
@@ -51,15 +51,16 @@ function configOf(modules: readonly string[], contracts?: object): string {
   return `${imports.join("")}export default { modules: [${listed}],${choice} };\n`;
 }
 
-/** A temp project: the workspace packages linked, the kit and both providers installed. */
+/** A temp project: this package and its dependencies linked, the kit and both providers installed. */
 function openProject(config: string, files: Readonly<Record<string, string>> = {}): string {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "gwen-contract-entry-")));
   roots.push(root);
   const modules = join(root, "node_modules");
   mkdirSync(join(modules, "@gwenjs"), { recursive: true });
-  for (const name of ["app", "core", "kit", "vite"]) {
-    symlinkSync(join(packages, name), join(modules, "@gwenjs", name), "dir");
+  for (const name of ["app", "core", "kit"]) {
+    symlinkSync(join(tools, "@gwenjs", name), join(modules, "@gwenjs", name), "dir");
   }
+  symlinkSync(vitePackage, join(modules, "@gwenjs", "vite"), "dir");
   for (const name of ["vite", "vitest"]) {
     symlinkSync(join(tools, name), join(modules, name), "dir");
   }
