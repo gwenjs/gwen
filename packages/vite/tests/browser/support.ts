@@ -35,6 +35,7 @@ const SCENE_DEFAULT_FIXTURE = fileURLToPath(
   new URL("../fixtures/scene-default-app", import.meta.url),
 );
 const SCREEN_RATE_FIXTURE = fileURLToPath(new URL("../fixtures/screen-rate-app", import.meta.url));
+const PICTURES_FIXTURE = fileURLToPath(new URL("../fixtures/pictures-app", import.meta.url));
 const CONTRACT_FIXTURE = fileURLToPath(new URL("../fixtures/contract-entry/app", import.meta.url));
 const CAMERA_CORE = fileURLToPath(new URL("../../../camera-core", import.meta.url));
 const RENDERER_CORE = fileURLToPath(new URL("../../../renderer-core", import.meta.url));
@@ -50,6 +51,7 @@ const FIXTURES = {
   "scene-default-app": SCENE_DEFAULT_FIXTURE,
   "screen-rate-app": SCREEN_RATE_FIXTURE,
   "contract-entry": CONTRACT_FIXTURE,
+  "pictures-app": PICTURES_FIXTURE,
 };
 
 /** A real `node_modules` of links to the workspace packages the app resolves. */
