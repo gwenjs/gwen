@@ -10,11 +10,12 @@
  * factory it registers nothing, even after a scene factory has run on the same engine.
  *
  * Every scope that asks for a pool with no `scope` option owns it, but the actors of that pool. When
- * an owner leaves or is disposed and no owner in play is left, `pool.destroyAll()` runs: the actors
- * of a level end with it, also when the next level asks for the same pool. It runs after the last
- * `onExit` and before the systems are removed: in `onExit`, its actors are alive. A scene not
- * entered yet or ending, and what it owns, are out of play; a plugin and a sleeping kept scene are
- * in play. Acquire in `onEnter`: an actor acquired in `onPreload` ends with the level still playing.
+ * an owner leaves or is disposed and no owner is left to keep the pool, `pool.destroyAll()` runs: the
+ * actors of a level end with it, also when the next level asks for the same pool. It runs after the
+ * last `onExit` and before the systems are removed: in `onExit`, its actors are alive. A scene not
+ * entered yet or ending keeps nothing, nor does what it owns; a plugin and a sleeping kept scene
+ * keep the pool. What outlived its scene keeps it too, except when a level leaves. Acquire in
+ * `onEnter`: an actor acquired in `onPreload` ends with the level still playing.
  * `acquire()` throws `CORE:ACTOR_SPAWN_AFTER_SCOPE_END` while no owner is live. A pool defined with
  * `scope: "global"` or a custom scope survives scene changes and follows its own scope.
  *
@@ -66,13 +67,13 @@ export function useActorPool<Props, PublicAPI>(
     }
   };
   // An unscoped pool belongs to every scope that asked for it. It is destroyed when an owner goes
-  // and none in play is left: an owner that leaves while another one plays leaves the pool alone.
+  // and none left keeps it: see `pool-owners`.
   const release = (owner: GwenScope, source: string): void => {
     if (owners === null || !owners.remove(owner)) return;
     destroy(source);
     // An `onDestroy` run later in the same leave may acquire again: empty once more at its end.
     const scene = owner.meta.type === "scene" ? owner : owner.owner;
-    if (scene?._outOfPlay === true) {
+    if (scene?._play === "leaving") {
       scene.onCleanup(() => {
         if (owners.idle()) destroy(source);
       });
