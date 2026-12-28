@@ -6,13 +6,17 @@
  * `defineActor()`, `definePlugin()` setup, or `engine.run()`. Inside a scene
  * factory (the active scope is a scene scope) it also registers the underlying
  * actor plugin and the pool plugin via the `scene:registrar` service, so that
- * `pool.acquire()` works as soon as `onEnter` fires. A pool with no `scope`
- * option is destroyed (`pool.destroyAll()`) when the scene leaves, after its last `onExit` and
- * before its systems are removed: in `onExit`, its actors are alive. Every scope that asks for it
- * owns it: it is destroyed when the last owner leaves or is disposed, and `acquire()` throws
- * `CORE:ACTOR_SPAWN_AFTER_SCOPE_END` while no owner is live. A pool defined with `scope: "global"`
- * or a custom scope is not: it survives scene changes and follows its own scope. In any other
- * context the composable registers nothing, even after a scene factory has run on the same engine.
+ * `pool.acquire()` works as soon as `onEnter` fires. In any context other than a scene
+ * factory it registers nothing, even after a scene factory has run on the same engine.
+ *
+ * Every scope that asks for a pool with no `scope` option owns it, but the actors of that pool. When
+ * an owner leaves or is disposed and no owner in play is left, `pool.destroyAll()` runs: the actors
+ * of a level end with it, also when the next level asks for the same pool. It runs after the last
+ * `onExit` and before the systems are removed: in `onExit`, its actors are alive. A scene not
+ * entered yet or ending, and what it owns, are out of play; a plugin and a sleeping kept scene are
+ * in play. Acquire in `onEnter`: an actor acquired in `onPreload` ends with the level still playing.
+ * `acquire()` throws `CORE:ACTOR_SPAWN_AFTER_SCOPE_END` while no owner is live. A pool defined with
+ * `scope: "global"` or a custom scope survives scene changes and follows its own scope.
  *
  * Pools must **only** be used through the handle returned by this composable —
  * the `defineActorPool` value has no `acquire()`.
@@ -38,7 +42,8 @@ import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
 import { SCENE_REGISTRAR_KEY } from "../scene-registrar-key.js";
 import { actorPluginOf } from "./define-actor-pool";
 import { poolHandleFor } from "./pool-engines";
-import { poolOwnersOf } from "./pool-owners";
+import { poolOwnersOf, selfReleases } from "./pool-owners";
+import { _actorCtx, _poolOf } from "../actor-context";
 import type { ActorPool, ActorPoolDefinition } from "./types";
 
 export function useActorPool<Props, PublicAPI>(
@@ -53,14 +58,24 @@ export function useActorPool<Props, PublicAPI>(
   // One pool per engine: the handle of this engine.
   const pool = poolHandleFor(definition, engine);
   const owners = poolOwnersOf(pool);
-  // An unscoped pool belongs to every scope that asked for it. It is destroyed when the last owner
-  // is gone: an owner that leaves while another one lives leaves the pool alone.
-  const release = (owner: GwenScope, source: string): void => {
-    if (owners === null || !owners.remove(owner)) return;
+  const destroy = (source: string): void => {
     try {
       pool.destroyAll();
     } catch (error) {
       emitHookFailure(engine, `pool:${pool.actorName}`, source, error);
+    }
+  };
+  // An unscoped pool belongs to every scope that asked for it. It is destroyed when an owner goes
+  // and none in play is left: an owner that leaves while another one plays leaves the pool alone.
+  const release = (owner: GwenScope, source: string): void => {
+    if (owners === null || !owners.remove(owner)) return;
+    destroy(source);
+    // An `onDestroy` run later in the same leave may acquire again: empty once more at its end.
+    const scene = owner.meta.type === "scene" ? owner : owner.owner;
+    if (scene?._outOfPlay === true) {
+      scene.onCleanup(() => {
+        if (owners.idle()) destroy(source);
+      });
     }
   };
   if (registrar !== undefined && scope?.meta.type === "scene") {
@@ -69,8 +84,13 @@ export function useActorPool<Props, PublicAPI>(
     registrar.register(definition.plugin);
   }
 
+  // An actor of this pool is no owner of it: one that ends must not end the others.
+  const actor = _actorCtx.get()?.instance;
+  const pooled = actor === undefined ? undefined : _poolOf.get(actor);
+  const own = pooled !== undefined && pooled === selfReleases.get(pool);
+
   // A `"global"` or custom-scope pool outlives scenes: its own scope owns its lifecycle.
-  if (scope !== null && owners !== null && pool.scope === undefined && owners.add(scope)) {
+  if (scope !== null && owners !== null && pool.scope === undefined && !own && owners.add(scope)) {
     scope.onCleanup(() => release(scope, "scope:dispose"));
     if (scope.meta.type === "scene") {
       (scope._atLeave ??= []).push(() => release(scope, "scene:leave"));

@@ -95,9 +95,10 @@ export const GameScene = defineScene('game', () => {
 de `acquire()`. `useActorPool()` est le seul moyen d'obtenir le handle qui acquiert et libère —
 passez ce handle aux systèmes. Un acteur demande le sien.
 
-Dans une factory de scène, `useActorPool()` installe aussi le pool. Il le détruit à la sortie de
-la scène, sauf si le pool est défini avec `scope: 'global'` ou un `CustomScope` : un tel pool
-survit aux changements de scène. Dans tout autre contexte moteur (`engine.run()`, le `setup()` d'un plugin, un système),
+Dans une factory de scène, `useActorPool()` installe aussi le pool. Sans `scope`, les acteurs du
+pool finissent avec le niveau quitté, même si le niveau suivant demande le même pool. Avec
+`scope: 'global'` ou un `CustomScope`, ils survivent aux changements de scène. Voir
+[Propriétaires](#proprietaires-et-acquire-apres-la-fin-du-scope). Dans tout autre contexte moteur (`engine.run()`, le `setup()` d'un plugin, un système),
 il retourne seulement le handle et n'enregistre rien. Hors d'un moteur, il lève
 `CORE:OUTSIDE_ENGINE_CONTEXT`.
 
@@ -558,15 +559,27 @@ export const GameScene = defineScene('game', () => {
 
 | Scope | Comportement |
 |---|---|
-| `useActorPool(definition)` dans une scène, sans `scope` | La scène possède le pool. `destroyAll()` quand le dernier propriétaire part |
+| `useActorPool(definition)` dans une scène, sans `scope` | La scène possède le pool. `destroyAll()` quand un propriétaire part et qu'il n'en reste aucun en jeu |
 | `scope: 'global'` | Survit aux changements de scène. `destroyAll()` à `engine:stop` |
 | `scope: CustomScope` | `onMount` à l'installation, `onUnmount` à l'arrêt. Survit aux changements de scène |
-| Aucun (défaut), demandé dans un système, un acteur ou le setup d'un plugin | Le scope demandeur possède le pool. `destroyAll()` quand le dernier propriétaire est détruit. La destruction d'un propriétaire ne touche pas le pool tant qu'un autre vit |
+| Aucun (défaut), demandé dans un système, un acteur ou le setup d'un plugin | Le scope demandeur possède le pool. `destroyAll()` quand un propriétaire est détruit et qu'il n'en reste aucun en jeu |
 | Aucun (défaut), demandé sans scope | Gestion manuelle de `destroyAll()`. Jamais refusé |
 
 ### Propriétaires et `acquire()` après la fin du scope
 
-Un pool sans `scope` appartient à chaque scope qui l'a demandé avec `useActorPool()` : une scène, une zone, un système ou un acteur. Une scène conservée et une scène empilée qui partagent un pool le possèdent toutes deux : la sortie de la scène empilée ne détruit pas les acteurs de la scène conservée.
+Un pool sans `scope` appartient à chaque scope qui l'a demandé avec `useActorPool()` : une scène, une zone, un système ou un acteur. Une scène conservée et une scène empilée qui partagent un pool le possèdent toutes deux : la sortie de la scène empilée ne détruit pas les acteurs de la scène conservée. Un acteur du pool n'en est jamais propriétaire.
+
+Un propriétaire ne garde le pool en vie que tant que sa scène est en jeu. Une scène construite et pas encore entrée, ou qui se termine, ne garde rien en vie, pas plus que ce qu'elle possède : ses systèmes, ses zones et ses acteurs. Un plugin, une scène conservée endormie et un acteur créé après un `await` n'ont pas de scène qui se termine : ils gardent le pool en vie. Les acteurs d'un niveau finissent donc quand vous le quittez, même si le niveau suivant demande le même pool.
+
+Vous choisissez avec `scope` :
+
+- Sans `scope` : les acteurs finissent avec le niveau quitté.
+- `scope: 'global'` : ils survivent aux changements de scène. Pour les terminer lors d'un changement précis, appelez `destroyAll()` dans `onExit`.
+- Un `CustomScope` : vos `onMount` et `onUnmount` décident.
+
+Acquérez dans `onEnter`, pas dans `onPreload`. Pendant `onPreload`, le niveau précédent joue encore : un acteur acquis alors, dans un pool sans `scope`, finit avec ce niveau.
+
+Une scène conservée qui partage le pool le garde en vie : les acteurs d'un niveau empilé sur elle restent après ce niveau. Utilisez un pool par niveau, ou appelez `release()` sur les acteurs du niveau dans son `onExit`.
 
 `acquire()` lève [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/fr/api/errors#core-actor-spawn-after-scope-end) seulement quand aucun propriétaire n'est vivant. `reason` vaut `"disposed"` quand tous les propriétaires ont été détruits (le message nomme le dernier), et `"asleep"` tant que tous les propriétaires sont des scènes conservées sous une autre scène. Un propriétaire éveillé suffit pour acquérir. Rien n'est créé quand il lève. Un pool avec `scope: 'global'`, un scope personnalisé, ou jamais demandé sous un scope n'est jamais refusé.
 

@@ -34,7 +34,7 @@ export function createReleaseRequest(
   // One per installation: a slot of a removed one is refused, also once the pool is installed again.
   let installed: SelfRelease | undefined;
 
-  function install(maxEntities: number): void {
+  function install(maxEntities: number): SelfRelease {
     queue.bind(maxEntities);
     const self: SelfRelease = (id) => {
       if (installed !== self) return false;
@@ -43,6 +43,7 @@ export function createReleaseRequest(
       return true;
     };
     installed = self;
+    return self;
   }
 
   /** Ends each actor that asked and still waits, each in its own `try`: no flush will come. */
