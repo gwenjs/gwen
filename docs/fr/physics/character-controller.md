@@ -151,6 +151,68 @@ export const MeetingHeroActor = defineActor(definePrefab([]), () => {
 - Une entité détruite ou retirée dans un callback n'est plus signalée ensuite. Une entité rendue au pool est encore là jusqu'à la fin de la frame : elle est encore signalée.
 - Un callback reste pour toute la vie de l'acteur, réutilisations du pool comprises, et ne se retire pas. `onContact` ne change pas.
 
+## Héros et ennemis
+
+Un héros, un ennemi qui marche et une pièce, en 2D. Donnez `group: Groups.ground` au sol et aux plateformes.
+
+```ts check
+import { defineActor, useActorLookup, useSelf } from "@gwenjs/core/actor";
+import { onUpdate } from "@gwenjs/core/system";
+import {
+  defineCollisions,
+  useBoxCollider,
+  useCharacterController,
+  useKinematicBody,
+} from "@gwenjs/physics2d";
+
+declare const jump: { readonly isJustTriggered: boolean };
+
+export const Groups = defineCollisions({ hero: ["ground", "enemy", "coin"], enemy: ["ground"], ground: [], coin: [] });
+
+export const EnemyActor = defineActor(() => {
+  const self = useSelf();
+  const body = useKinematicBody();
+  useBoxCollider({ w: 16, h: 16, group: Groups.enemy });
+  onUpdate(() => body.setVelocity(-60, 0));
+  return { squash: () => self.release() };
+});
+
+export const CoinActor = defineActor(() => {
+  const self = useSelf();
+  useBoxCollider({ w: 16, h: 16, sensor: true, group: Groups.coin }).onEnter(() => self.release());
+});
+
+export const HeroActor = defineActor(() => {
+  const enemies = useActorLookup(EnemyActor);
+  const hero = useCharacterController();
+  useBoxCollider({ w: 16, h: 32, group: Groups.hero });
+  const velocity = { x: 120, y: 0 };
+
+  hero.onMeet((other, contact) => {
+    const enemy = enemies.get(other);
+    if (!enemy) return;
+    if (contact.normalY < -0.7) enemy.squash(); // +Y down: the hero is on top
+    else {
+      hero.teleport(0, 0);
+      velocity.y = 0;
+    }
+  });
+
+  onUpdate((dt) => {
+    velocity.y = hero.grounded ? (jump.isJustTriggered ? -300 : 0) : velocity.y + 900 * dt;
+    hero.move(velocity, dt);
+  });
+});
+```
+
+- Un ennemi : `onMeet` le signale, et `contact.normalY` dit de quel côté. Sous -0.7, le héros est dessus.
+- Une plateforme : `onMeet` la signale aussi. Laissez-la : elle porte le héros, il n'y a rien à écrire.
+- Un capteur : `onMeet` n'en dit rien. Utilisez `onEnter`, sur le capteur ou sur le collider du héros. Il signale tous les corps : triez ou utilisez des groupes.
+
+Un héros ne reçoit aucun `onContact` d'un ennemi cinématique ni du sol : `onMeet` est l'événement pour cela.
+
+La garde du pool, l'ordre et le héros immobile sont dans [Rencontrer d'autres corps](#rencontrer-d-autres-corps). Un ennemi créé avec `definePrefab` et gardé dans un pool a besoin d'un composant dans son prefab, sinon son corps reste après un retour au pool ([`CORE:ACTOR_POOL_NO_COMPONENT`](/fr/api/errors#core-actor-pool-no-component)).
+
 ## Ce qu'il ne fait pas
 
 Ni gravité, ni saut, ni entrées : la vitesse est la vôtre. Il ne fait pas tourner l'acteur. En 3D, il n'a pas de plateformes à sens unique.
