@@ -1,0 +1,13 @@
+{
+  "name": "fixture-provider-dev-renderer",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./module": "./module.js"
+  },
+  "dependencies": {
+    "@gwenjs/kit": "*",
+    "@gwenjs/renderer-core": "*"
+  }
+}

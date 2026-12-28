@@ -1,0 +1,201 @@
+/**
+ * A temporary game for the provider tests: fixture packages installed or linked in its
+ * `node_modules`, a real dev server or a real build, and what the page requests.
+ */
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer as listenOn } from "node:net";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Page } from "@playwright/test";
+import { build, createLogger, createServer, preview } from "vite";
+import { gwen } from "@gwenjs/vite";
+
+const RUNS = fileURLToPath(new URL("../../.hmr-run", import.meta.url));
+const FIXTURES = fileURLToPath(new URL("../fixtures", import.meta.url));
+const WORKSPACE = fileURLToPath(new URL("../../..", import.meta.url));
+
+export interface GamePackage {
+  /** `tests/fixtures/provider-dev-<fixture>`, the package `fixture-provider-dev-<fixture>`. */
+  readonly fixture: "camera" | "renderer" | "state" | "writer";
+  /** The copy sits beside `node_modules` and a link names it, as a workspace package does. */
+  readonly linked?: boolean;
+  /** Workspace packages linked in its own `node_modules`, as pnpm nests a dependency. */
+  readonly nested?: readonly string[];
+}
+
+export interface GameOptions {
+  /** Installed in the game, their modules listed by its config in this order. */
+  readonly packages: readonly GamePackage[];
+  /** Workspace packages the game lists, beside `app`, `core` and `kit`. */
+  readonly links?: readonly string[];
+}
+
+export interface Game {
+  readonly root: string;
+  remove(): void;
+}
+
+export interface Served {
+  readonly url: string;
+  /** Lines the server printed (the terminal). */
+  readonly terminal: readonly string[];
+  close(): Promise<void>;
+}
+
+/** Links the workspace packages `names` under `<folder>/node_modules/@gwenjs`. */
+function linkWorkspace(folder: string, names: readonly string[]): void {
+  const scope = join(folder, "node_modules", "@gwenjs");
+  mkdirSync(scope, { recursive: true });
+  for (const name of names) symlinkSync(join(WORKSPACE, name), join(scope, name));
+}
+
+function install(root: string, { fixture, linked, nested }: GamePackage): void {
+  const name = `fixture-provider-dev-${fixture}`;
+  const installed = join(root, "node_modules", name);
+  const folder = linked === true ? join(root, "linked", name) : installed;
+  cpSync(join(FIXTURES, `provider-dev-${fixture}`), folder, { recursive: true });
+  if (linked === true) symlinkSync(folder, installed);
+  if (nested !== undefined) linkWorkspace(folder, nested);
+}
+
+/** A game under `packages/vite/.hmr-run`, inside the workspace so `fs.allow` holds. */
+export function createGame({ packages, links = [] }: GameOptions): Game {
+  mkdirSync(RUNS, { recursive: true });
+  const root = mkdtempSync(join(RUNS, "provider-"));
+  const remove = (): void => rmSync(root, { recursive: true, force: true });
+  try {
+    cpSync(join(FIXTURES, "provider-dev-app"), root, { recursive: true });
+    const listed = ["app", "core", "kit", ...links];
+    linkWorkspace(root, listed);
+    for (const each of packages) install(root, each);
+    const names = packages.map((each) => `fixture-provider-dev-${each.fixture}`);
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({
+        name: "provider-dev-game",
+        private: true,
+        type: "module",
+        dependencies: Object.fromEntries(
+          [...listed.map((name) => `@gwenjs/${name}`), ...names].map((name) => [name, "*"]),
+        ),
+      }),
+    );
+    writeFileSync(
+      join(root, "gwen.config.ts"),
+      [
+        'import { defineConfig } from "@gwenjs/app";',
+        ...names.map((name, index) => `import module${index} from "${name}/module";`),
+        `export default defineConfig({ mainScene: "main", modules: [${names.map((_, index) => `module${index}`).join(", ")}] });`,
+        "",
+      ].join("\n"),
+    );
+    return { root, remove };
+  } catch (error) {
+    remove();
+    throw error;
+  }
+}
+
+function freePort(): Promise<number> {
+  return new Promise((done, fail) => {
+    const probe = listenOn();
+    probe.on("error", fail);
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      if (typeof address !== "object" || address === null) {
+        probe.close(() => fail(new Error("free port probe returned no address")));
+        return;
+      }
+      const port = address.port;
+      probe.close(() => done(port));
+    });
+  });
+}
+
+/** The dev server of `root`, with its cache in the game: a second call is a warm start. */
+export async function serveDev(root: string): Promise<Served> {
+  const port = await freePort();
+  const terminal: string[] = [];
+  const customLogger = createLogger("info");
+  for (const level of ["info", "warn", "error"] as const) {
+    customLogger[level] = (message) => {
+      terminal.push(message);
+    };
+  }
+  const server = await createServer({
+    root,
+    configFile: false,
+    customLogger,
+    clearScreen: false,
+    plugins: gwen(),
+    cacheDir: join(root, "node_modules", ".vite"),
+    server: {
+      host: "127.0.0.1",
+      port,
+      strictPort: true,
+      forwardConsole: false,
+      // No test edits a file. A watcher can report `gwen.config.ts`, written just before, and
+      // restart the server while the page loads.
+      watch: null,
+    },
+  });
+  try {
+    await server.listen();
+  } catch (error) {
+    await server.close();
+    throw error;
+  }
+  return { url: `http://127.0.0.1:${port}/`, terminal, close: () => server.close() };
+}
+
+/** A production build of `root`, served. */
+export async function serveBuild(root: string): Promise<Served> {
+  // A build needs a page. It is removed after it, so the dev server serves its own.
+  const page = join(root, "index.html");
+  writeFileSync(
+    page,
+    '<!doctype html><html><body><script type="module" src="/@gwenjs/gwen-entry"></script></body></html>',
+  );
+  // Vite sets NODE_ENV for a build: the next dev server of this process must not inherit it.
+  const mode = process.env["NODE_ENV"];
+  try {
+    await build({ root, configFile: false, logLevel: "silent", plugins: gwen() });
+  } finally {
+    rmSync(page);
+    if (mode === undefined) delete process.env["NODE_ENV"];
+    else process.env["NODE_ENV"] = mode;
+  }
+  const port = await freePort();
+  const server = await preview({
+    root,
+    configFile: false,
+    logLevel: "silent",
+    preview: { host: "127.0.0.1", port, strictPort: true },
+  });
+  return { url: `http://127.0.0.1:${port}/`, terminal: [], close: () => server.close() };
+}
+
+/** The path of every file the page asks for from now on, without its query. */
+export function requestedPaths(page: Page): Set<string> {
+  const paths = new Set<string>();
+  page.on("request", (request) => paths.add(new URL(request.url()).pathname));
+  return paths;
+}
+
+/** The ids the optimizer of the dev server has pre-bundled. */
+export function prebundled(root: string): string[] {
+  const file = join(root, "node_modules", ".vite", "deps", "_metadata.json");
+  const metadata: unknown = JSON.parse(readFileSync(file, "utf8"));
+  if (typeof metadata !== "object" || metadata === null || !("optimized" in metadata)) {
+    throw new Error("no optimized list in _metadata.json");
+  }
+  return Object.keys(Object(metadata.optimized));
+}
