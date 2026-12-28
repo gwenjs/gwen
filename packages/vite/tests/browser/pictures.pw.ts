@@ -265,9 +265,13 @@ test("failed load asked again", async ({ page }) => {
     const old = globalThis.__kept;
     const next = globalThis.__pictures?.ask("/pictures/later.png");
     if (old === undefined || next === undefined) return undefined;
-    await next.ready;
+    const loads = await next.ready.then(
+      () => "fulfilled",
+      () => "rejected",
+    );
     return {
       oneObject: next === old,
+      loads,
       drawn: globalThis.__pixelOf(next.source),
       old: await old.ready.then(
         () => "fulfilled",
@@ -276,7 +280,7 @@ test("failed load asked again", async ({ page }) => {
     };
   });
 
-  expect(again).toEqual({ oneObject: false, drawn: COLOUR, old: "rejected" });
+  expect(again).toEqual({ oneObject: false, loads: "fulfilled", drawn: COLOUR, old: "rejected" });
   expect(asked(paths, "/pictures/later.png")).toBe(2);
 });
 
@@ -329,12 +333,19 @@ test("another origin needs CORS", async ({ page }) => {
         (error: { code?: string }) => error.code,
       );
       await Promise.all([shared.ready, home.ready]);
+      const readBack = ({ source }: Picture) => {
+        try {
+          return globalThis.__pixelOf(source);
+        } catch (error) {
+          return error instanceof DOMException ? error.name : "not a DOMException";
+        }
+      };
       const attribute = ({ source }: Picture) =>
         source instanceof HTMLImageElement ? source.getAttribute("crossorigin") : "no image";
       return {
         shared: attribute(shared),
         // `getImageData` throws on a canvas the pixels of another origin tainted.
-        read: globalThis.__pixelOf(shared.source),
+        read: readBack(shared),
         closed: await code,
         home: attribute(home),
         relative: attribute(game.ask("/pictures/hero.png")),
