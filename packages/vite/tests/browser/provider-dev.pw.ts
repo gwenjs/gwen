@@ -235,6 +235,8 @@ test("the first run holds what each game source and page imports", async () => {
       ...dependency("fixture-provider-dev-lib-page"),
       ...dependency("fixture-provider-dev-lib-path"),
       ...dependency("fixture-provider-dev-lib-plugin"),
+      ...dependency("fixture-provider-dev-lib-provider"),
+      ...dependency("fixture-provider-dev-lib-row"),
       "gwen.config.ts": [
         'import { defineConfig } from "@gwenjs/app";',
         "export default defineConfig({",
@@ -242,8 +244,11 @@ test("the first run holds what each game source and page imports", async () => {
         "  plugins: [",
         '    { src: "./src/own/bare", export: "BarePlugin" },',
         '    { src: "/src/own/rooted.ts", export: "RootedPlugin" },',
+        '    { src: "fixture-provider-dev-lib-row", export: "value" },',
+        '    { src: "@gwenjs/camera-core", export: "CameraPlugin" },',
         "  ],",
-        '  logger: { providers: [{ src: "/src/own/log.ts", export: "logProvider" }] },',
+        '  logger: { providers: [{ src: "/src/own/log.ts", export: "logProvider" },',
+        '    { src: "fixture-provider-dev-lib-provider", export: "value" }] },',
         "});",
         "",
       ].join("\n"),
@@ -264,7 +269,10 @@ test("the first run holds what each game source and page imports", async () => {
     "fixture-provider-dev-lib-page",
     "fixture-provider-dev-lib-path",
     "fixture-provider-dev-lib-plugin",
+    "fixture-provider-dev-lib-provider",
+    "fixture-provider-dev-lib-row",
   ]);
+  expect(prebundled(root)).toContain("@gwenjs/app > @gwenjs/camera-core");
 });
 
 test("a camera at x = 100 moves the actor as in the built game", async ({ page }) => {
