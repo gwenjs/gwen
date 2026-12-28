@@ -327,9 +327,9 @@ describe("contract entry missing", () => {
       ].join("\n"),
       "tests/game.test.ts": [
         'import { expect, it, vi } from "vitest";',
-        'import { draw } from "../src/game";',
-        'vi.mock("#gwen/visual", () => ({ visual: () => "MOCK" }));',
-        'it("draws", () => {',
+        'it("draws", async () => {',
+        '  vi.doMock("#gwen/visual", () => ({ visual: () => "MOCK" }));',
+        '  const { draw } = await import("../src/game");',
         '  expect(draw()).toBe("MOCK");',
         "});",
         "",
