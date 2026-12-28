@@ -77,13 +77,14 @@ async function open() {
     });
   const floor = () => box([0, TOP - 0.5], { w: 40, h: 1, d: 40 });
   /** A kinematic or dynamic enemy as tall as the hero, too tall to climb, and what drives it. */
-  const foe = async (kind: "kinematic" | "dynamic", x: number, z = 0) => {
+  const foe = async (kind: "kinematic" | "dynamic", x: number, z = 0, more = () => {}) => {
     let drive: { setVelocity(vx: number, vy: number, vz: number): void } | undefined;
     const id = await box(
       [x, TOP + 0.8, z],
       { w: 0.6, h: 1.6, d: 0.6 },
       () => {
         drive = kind === "kinematic" ? useKinematicBody() : useDynamicBody();
+        more();
       },
       Groups.enemy,
     );
@@ -98,9 +99,9 @@ async function open() {
       place([x, y, z]);
       own = useEntityId();
       made = useCharacterController();
+      more();
       useCapsuleCollider(CAPSULE);
       record = useRecord();
-      more();
     });
     if (made === undefined || own === undefined || record === undefined) throw new Error("no hero");
     const handleOf = made;
@@ -179,8 +180,10 @@ describe("hero.onMeet 3D", () => {
     for (const kind of ["kinematic", "dynamic"] as const) {
       const world = await open();
       await world.floor();
-      const enemy = await world.foe(kind, 0);
-      const player = await world.hero(0, 2.6);
+      // A collider id is its place in the actor: the hero touches with 1, the enemy with 2.
+      const sensor = () => useSphereCollider({ radius: 0.02, sensor: true });
+      const enemy = await world.foe(kind, 0, 0, () => [sensor(), sensor()]);
+      const player = await world.hero(0, 2.6, 0, sensor);
       await world.advance(1);
       await player.walk(90);
       expect(player.told(), kind).toEqual([enemy.id]);
@@ -188,8 +191,8 @@ describe("hero.onMeet 3D", () => {
       const read = () => ({ ...contact });
       const first = read();
       expect(first, kind).toEqual({
-        self: 0,
-        otherCollider: 0,
+        self: 1,
+        otherCollider: 2,
         normalX: near(0),
         normalY: near(1),
         normalZ: near(0),
@@ -197,7 +200,6 @@ describe("hero.onMeet 3D", () => {
       });
       await player.walk(5);
       expect(read(), `kept ${kind}`).toEqual(first);
-      // Kept past the enemy, then past the engine.
       world.engine.destroyEntity(enemy.id);
       await world.advance(1);
       expect(read(), `destroyed ${kind}`).toEqual(first);
@@ -357,7 +359,6 @@ describe("hero.onMeet 3D", () => {
     const player = await world.hero(0);
     await world.advance(1);
     await player.step(0.8);
-    // Those at the start by slot, then what the move hits.
     expect(player.told()).toEqual([behind, ahead]);
 
     const crowd = await open();
@@ -405,7 +406,6 @@ describe("hero.onMeet 3D", () => {
       id = pooled.acquire();
     }
 
-    // Only a dev build swaps.
     if (!__GWEN_DEV__) return;
     const log: string[] = [];
     const swapped: Hero[] = [];
