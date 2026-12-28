@@ -95,7 +95,6 @@ const SAID_MEET = [
     PAGES[0],
     "## Meet other bodies",
     [
-      "In 2D only for now.",
       "if (!enemies.has(other)) return;",
       "The ground is told too; a tilemap chunk is not.",
       "A hero that stands still calls `move()` with a velocity of 0",
@@ -113,7 +112,6 @@ const SAID_MEET = [
     PAGES[1],
     "## Rencontrer d'autres corps",
     [
-      "En 2D seulement pour l'instant.",
       "if (!enemies.has(other)) return;",
       "Le sol est signalé aussi ; un chunk de tilemap ne l'est pas.",
       "Un héros immobile appelle `move()` avec une vitesse nulle",
@@ -126,6 +124,31 @@ const SAID_MEET = [
       "`die()` peut tourner deux fois dans une frame",
       "`if (dead) return;`",
     ],
+  ],
+] as const;
+/** What each guide says of `onMeet` in 3D, where it meets and where it shows a hero. */
+const SAID_3D_MEET = [
+  [
+    PAGES[0],
+    "## Meet other bodies",
+    [
+      "tells the hero who it meets, in 2D and in 3D.",
+      "In 3D, +Y is up: `contact.normalY > 0.7` says the body is under the hero, and `contact` has a `normalZ` too.",
+    ],
+    "## Hero and enemies",
+    "In 3D the callback is the same: `contact.normalY > 0.7` means the hero is on top, and `hero.teleport(x, y, z)` puts it back.",
+    "In 2D only for now.",
+  ],
+  [
+    PAGES[1],
+    "## Rencontrer d'autres corps",
+    [
+      "signale au héros qui il rencontre, en 2D et en 3D.",
+      "En 3D, +Y est vers le haut : `contact.normalY > 0.7` dit que le corps est sous le héros, et `contact` a aussi un `normalZ`.",
+    ],
+    "## Héros et ennemis",
+    "En 3D, le callback est le même : `contact.normalY > 0.7` veut dire que le héros est dessus, et `hero.teleport(x, y, z)` le replace.",
+    "En 2D seulement pour l'instant.",
   ],
 ] as const;
 /** What the hero part of each guide says: the three kinds, the event and the pool. */
@@ -298,6 +321,22 @@ describe("character controller guide", () => {
       );
       const [own = ""] = entry.split(/^##/m);
       expect(own, page).toContain("`onMeet(");
+    }
+  });
+
+  it("tells how a 3D hero meets", () => {
+    for (const page of ["api/physics3d", "fr/api/physics3d"]) {
+      const [, entry = ""] = textOf(`docs/${page}.md`).split(
+        /^#+ useCharacterController\(options\?\).*$/m,
+      );
+      const [own = ""] = entry.split(/^##/m);
+      expect(own, page).toContain("`onMeet(");
+    }
+    for (const [file, meet, said, hero, sentence, stale] of SAID_3D_MEET) {
+      const section = sectionOf(file, meet);
+      for (const words of said) expect(section, file).toContain(words);
+      expect(sectionOf(file, hero), file).toContain(sentence);
+      expect(textOf(file), file).not.toContain(stale);
     }
   });
 
