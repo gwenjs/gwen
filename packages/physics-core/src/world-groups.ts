@@ -29,12 +29,19 @@ export class WorldGroups {
     if (__GWEN_DEV__) this.warned ||= warnRemovedOptions(options, owner);
     const { group } = options;
     if (group === undefined) return [EVERY_BIT, EVERY_BIT];
-    const taken = this.bits.size;
-    try {
+    return this.whole(() => {
       const membership = this.bitOf(group);
       let filter = 0;
       for (const link of group[listed]) filter |= this.bitOf(link);
       return [membership, filter >>> 0];
+    });
+  }
+
+  /** Runs one call of the game. If it throws, the bits it took are free again. */
+  whole<T>(call: () => T): T {
+    const taken = this.bits.size;
+    try {
+      return call();
     } catch (error) {
       this.freeAfter(taken);
       throw error;

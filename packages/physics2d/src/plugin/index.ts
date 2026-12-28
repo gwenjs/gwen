@@ -288,7 +288,8 @@ function makeAdapter(
        * @param radius - Radius in world units.
        * @param opts   - Optional group filter.
        */
-      queryRadius: (x, y, radius, opts) => queryRadius(st, live, maskOf, x, y, radius, opts),
+      queryRadius: (x, y, radius, opts) =>
+        layerRegistry.whole(() => queryRadius(st, live, maskOf, x, y, radius, opts)),
 
       /**
        * Return all entities whose colliders intersect an axis-aligned rectangle.
@@ -298,7 +299,8 @@ function makeAdapter(
        * @param hh - Half-height in world units.
        * @param opts - Optional group filter.
        */
-      queryRect: (x, y, hw, hh, opts) => queryRect(st, live, maskOf, x, y, hw, hh, opts),
+      queryRect: (x, y, hw, hh, opts) =>
+        layerRegistry.whole(() => queryRect(st, live, maskOf, x, y, hw, hh, opts)),
 
       /**
        * Return all entities whose colliders contain the given point.
@@ -306,7 +308,8 @@ function makeAdapter(
        * @param y    - World-space Y in world units.
        * @param opts - Optional group filter.
        */
-      pointQuery: (x, y, opts) => pointQuery(st, live, maskOf, x, y, opts),
+      pointQuery: (x, y, opts) =>
+        layerRegistry.whole(() => pointQuery(st, live, maskOf, x, y, opts)),
       findPath: (from, to, opts) =>
         findPath(st, live, coreSlot, cfg.pixelsPerMeter, from, to, opts),
       loadTilemapPhysicsChunk(chunk, x, y, opts = {}) {
