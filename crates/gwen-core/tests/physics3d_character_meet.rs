@@ -264,6 +264,13 @@ fn list_words() -> Fallible {
     scene.go(hero, [0.0; 3])?;
     assert_eq!(words(&scene.world)[..4], [1, wall, 7, OWN], "the words");
     met(&scene.list(), wall, &BACK, "the entry");
+    // The normal is in world axes: a hero turned by a yaw of 1.2 rad reads the same one.
+    let (sin, cos) = 0.6_f32.sin_cos();
+    let world = &mut scene.world;
+    let turned = world.set_kinematic_position(hero, 0.18, 0.0, 0.0, 0.0, sin, 0.0, cos);
+    assert_eq!(turned, true);
+    world.step(DT)?;
+    met(&scene.go(hero, [0.0; 3])?, wall, &BACK, "turned");
     for nothing in [away, bare] {
         scene.go(hero, [0.0; 3])?;
         scene.go(nothing, [0.0; 3])?;
@@ -703,6 +710,14 @@ fn trial_moves() -> Fallible {
         }
         let meets = scene.go(hero, [0.1, -0.02, 0.0])?;
         assert_eq!(of(&meets, wall).last(), Some(&1.0), "{meets:?}");
+        // A climb that does not raise the hero is dropped: what only it hits is only near.
+        let mut scene = Scene::new(side);
+        scene.floor(0.0)?;
+        scene.block(FIXED, [1.1, 0.15, 0.0], [0.5, 0.15, 0.5])?;
+        let over = scene.block(FIXED, [0.5, 1.145, 0.0], [0.05, 0.1, 0.5])?;
+        let hero = scene.hero([0.0, 0.55, 0.0], (SKIN, 0.4, true, true))?;
+        let meets = scene.go(hero, [0.4, -0.3, 0.0])?;
+        met(&meets, over, &[0.0, -1.0, 0.0, 0.0], "a dropped climb");
     }
     Ok(())
 }
