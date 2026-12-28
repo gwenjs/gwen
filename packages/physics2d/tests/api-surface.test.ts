@@ -52,6 +52,11 @@ describe("API surface (RFC-V2-013)", () => {
     expect(await autoImports()).toContain("useOverlap");
   });
 
+  it("linkGroups is auto-imported", async () => {
+    expect(Object.keys(physics2d)).toContain("linkGroups");
+    expect(await autoImports()).toContain("linkGroups");
+  });
+
   it("the point colliders are auto-imported", async () => {
     const names = ["usePolygonCollider", "usePolylineCollider"];
     expect(Object.keys(physics2d)).toEqual(expect.arrayContaining(names));

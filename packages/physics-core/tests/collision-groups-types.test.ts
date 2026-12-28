@@ -58,7 +58,23 @@ const crossTable = [
   'export const Mixed = defineCollisions({ crate: [Kit.ground, "crat"] });',
 ];
 
+/** A game that links two tables it does not own, then gives `linkGroups` what is no group. */
+const linkedGroups = [
+  'import { defineCollisions, linkGroups } from "../src/index.js";',
+  "const Kit = defineCollisions({ hero: [] });",
+  "const Foes = defineCollisions({ enemy: [] });",
+  "linkGroups(Kit.hero, Foes.enemy);",
+  'linkGroups("hero", Foes.enemy);',
+  'linkGroups(Kit.hero, "enemy");',
+  'linkGroups(Kit.hero, { name: "enemy" });',
+];
+
 describe("defineCollisions types", () => {
+  it("linkGroups takes two groups only", () => {
+    // Lines 1 to 4 are correct. Each later line holds one mistake.
+    expect(refusedLines(linkedGroups)).toEqual([5, 6, 7]);
+  }, 120_000);
+
   it("a wrong group name or a hand-made group is a type error", () => {
     // Lines 1 to 4 are correct. Each later line holds one mistake.
     expect(refusedLines(probe)).toEqual([5, 6, 7, 8, 9]);

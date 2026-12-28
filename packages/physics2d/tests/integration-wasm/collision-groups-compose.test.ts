@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { defineActor, definePrefab, useActor } from "#gwen/actor";
-import { GwenError, type EntityId } from "@gwenjs/schema";
+import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import {
   castRay,
@@ -16,6 +16,7 @@ import {
   useCharacterController,
   useRaycast,
   useStaticBody,
+  type Physics2DAPI,
   type PhysicsGroup,
 } from "../../src/index";
 import { Physics2DPlugin } from "../../src/plugin/index";
@@ -44,7 +45,7 @@ function single(name: string): PhysicsGroup {
 }
 
 async function openWorld(gravityY = -10, maxEntities = 256) {
-  const { handle } = await openEngine(maxEntities);
+  const { handle, wasm } = await openEngine(maxEntities);
   const { engine } = handle;
   const gravity = { x: 0, y: gravityY };
   await engine.use(Physics2DPlugin({ maxEntities, pixelsPerMeter: 1, gravity }));
@@ -81,7 +82,7 @@ async function openWorld(gravityY = -10, maxEntities = 256) {
     await engine.use(def._plugin);
     return engine.run(() => useActor(def).spawn({ at: [x, height] }));
   };
-  return { engine, physics, box, floor, remove, advance, y, at, spawn };
+  return { engine, wasm, physics, box, floor, remove, advance, y, at, spawn };
 }
 
 /** The names each group lists. */
@@ -333,6 +334,35 @@ describe("groups of several tables in one world", () => {
     expect(over).toBeInstanceOf(GwenError);
     expect(over).toHaveProperty("code", "PHYSICS:INVALID_COLLISION_GROUPS");
     expect(over).toHaveProperty("message", expect.stringContaining("g30, ray."));
+  });
+
+  /**
+   * A world with one bit left, then `add` on a body the WASM no longer has: it is refused after its
+   * group was given bits.
+   */
+  const refusedAdd = async (add: (physics: Physics2DAPI, id: EntityId) => void) => {
+    const world = await openWorld();
+    const fill = () => {
+      for (let index = 0; index < 31; index += 1) {
+        world.box("fixed", index * 3, 100, { group: single(`g${index}`) });
+      }
+    };
+    expect(thrown(fill)).toBeUndefined();
+    const gone = world.engine.createEntity();
+    world.physics.addRigidBody(gone, "fixed", 0, 0);
+    world.wasm.physics_remove_rigid_body(entityIndex(gone));
+    const error = thrown(() => add(world.physics, gone));
+    expect(error).toHaveProperty("code", "PHYSICS2D:STALE_BODY_HANDLE");
+    // The refused call named a new group: had it taken the bit, this one would be refused.
+    expect(thrown(() => void world.box("fixed", 0, 200, { group: single("b") }))).toBeUndefined();
+  };
+
+  it("a refused addBoxCollider takes no bit", async () => {
+    await refusedAdd((physics, id) => physics.addBoxCollider(id, 0.5, 0.5, { group: single("a") }));
+  });
+
+  it("a refused addBallCollider takes no bit", async () => {
+    await refusedAdd((physics, id) => physics.addBallCollider(id, 0.5, { group: single("a") }));
   });
 
   it("queries", async () => {
