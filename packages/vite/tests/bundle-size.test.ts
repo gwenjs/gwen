@@ -809,6 +809,220 @@ describe("bundle-size", () => {
   });
 });
 
+describe("what a game does not import", () => {
+  /** The folder of the temp packages and games, with the `@gwenjs` packages in its `node_modules`. */
+  let linked: string | undefined;
+  function gameBase(): string {
+    if (linked !== undefined) return linked;
+    const base = path.join(fs.realpathSync(tmp), "unused-definitions");
+    const scope = path.join(base, "node_modules", "@gwenjs");
+    fs.mkdirSync(scope, { recursive: true });
+    for (const name of ["app", "core", "kit", "physics-core", "vite"]) {
+      fs.symlinkSync(path.join(repoRoot, "packages", name), path.join(scope, name), "dir");
+    }
+    linked = base;
+    return base;
+  }
+
+  /**
+   * The words of `words` that the production build of a game holds, when the game imports `used`
+   * from the compiled package `pkg` made of `files`.
+   */
+  async function wordsKept(
+    pkg: string,
+    files: Readonly<Record<string, string>>,
+    used: string,
+    words: readonly string[],
+  ): Promise<string[]> {
+    const base = gameBase();
+    const write = (file: string, text: string): void => {
+      fs.mkdirSync(path.dirname(path.join(base, file)), { recursive: true });
+      fs.writeFileSync(path.join(base, file), text);
+    };
+    write(
+      `node_modules/${pkg}/package.json`,
+      `{ "name": "${pkg}", "type": "module", "exports": "./index.js", "sideEffects": false }`,
+    );
+    for (const [file, text] of Object.entries(files)) write(`node_modules/${pkg}/${file}`, text);
+    write(`${pkg}-game/package.json`, `{ "name": "game", "type": "module" }`);
+    write(
+      `${pkg}-game/gwen.config.ts`,
+      `import { defineConfig } from "@gwenjs/app";\nexport default defineConfig({ mainScene: "main" });\n`,
+    );
+    write(
+      `${pkg}-game/index.html`,
+      `<!doctype html><html><body><script type="module" src="/@gwenjs/gwen-entry"></script></body></html>`,
+    );
+    write(
+      `${pkg}-game/src/scenes/main.ts`,
+      `import { defineScene } from "@gwenjs/core/scene";\nimport { ${used} } from "${pkg}";\nexport const Main = defineScene("main", () => {\n  console.log(${used});\n});\n`,
+    );
+    const result = await build({
+      root: path.join(base, `${pkg}-game`),
+      configFile: false,
+      plugins: gwen(),
+      logLevel: "silent",
+      mode: "production",
+      build: { write: false, minify: true },
+    });
+    const code = (Array.isArray(result) ? result : [result])
+      .flatMap((group) => ("output" in group ? group.output : []))
+      .map((item) => (item.type === "chunk" ? item.code : ""))
+      .join("\n");
+    return words.filter((word) => code.includes(word));
+  }
+
+  /**
+   * A package of 40 definitions, each with its own word, and a game that uses the first one: in
+   * one file per definition, then all in one file.
+   */
+  async function expectOnlyTheUsed(
+    kind: string,
+    imports: string,
+    define: (word: string, index: number) => string,
+  ): Promise<void> {
+    const words = Array.from(
+      { length: 40 },
+      (_, i) => `${kind}-word-${String(i).padStart(2, "0")}`,
+    );
+    const reexports = words.map((_, i) => `export { d as d${i} } from "./d${i}.js";`).join("\n");
+    const perFile = Object.fromEntries([
+      ["index.js", reexports],
+      ...words.map((word, i) => [`d${i}.js`, `${imports}\nexport const d = ${define(word, i)};\n`]),
+    ]);
+    const exports = words.map((word, i) => `export const d${i} = ${define(word, i)};`);
+    const oneFile = { "index.js": [imports, ...exports].join("\n") };
+    const used = words.slice(0, 1);
+    expect(await wordsKept(`${kind}-per-file`, perFile, "d0", words)).toEqual(used);
+    expect(await wordsKept(`${kind}-one-file`, oneFile, "d0", words)).toEqual(used);
+  }
+
+  const ACTOR_IMPORTS = `import { defineActor, definePrefab } from "@gwenjs/core/actor";`;
+  const actor = (word: string): string =>
+    `defineActor(definePrefab([]), () => { console.log("${word}"); })`;
+
+  it("unused actors", async () => {
+    // Every second one has no prefab. The used one has one.
+    await expectOnlyTheUsed("actor", ACTOR_IMPORTS, (word, i) =>
+      i % 2 === 0 ? actor(word) : `defineActor(() => { console.log("${word}"); })`,
+    );
+  });
+
+  it("unused systems", async () => {
+    await expectOnlyTheUsed(
+      "system",
+      `import { defineSystem } from "@gwenjs/core/system";`,
+      (word) => `defineSystem("${word}", () => {})`,
+    );
+  });
+
+  it("unused components", async () => {
+    await expectOnlyTheUsed(
+      "component",
+      `import { defineComponent, Types } from "@gwenjs/core";`,
+      (word) => `defineComponent({ name: "${word}", schema: { x: Types.f32 } })`,
+    );
+  });
+
+  it("unused prefabs", async () => {
+    await expectOnlyTheUsed(
+      "prefab",
+      `import { definePrefab } from "@gwenjs/core/actor";`,
+      (word) => `definePrefab([], { name: "${word}" })`,
+    );
+  });
+
+  it("unused scenes", async () => {
+    await expectOnlyTheUsed(
+      "scene",
+      `import { defineScene } from "@gwenjs/core/scene";`,
+      (word) => `defineScene("${word}", () => {})`,
+    );
+  });
+
+  it("unused stores", async () => {
+    await expectOnlyTheUsed(
+      "store",
+      `import { defineStore } from "@gwenjs/core/store";`,
+      (word) => `defineStore("${word}", () => ({ n: 0 }))`,
+    );
+  });
+
+  it("unused hooks", async () => {
+    await expectOnlyTheUsed(
+      "hook",
+      `import { defineHooks } from "@gwenjs/core";`,
+      (word) => `defineHooks({ "${word}:hit": () => {} })`,
+    );
+  });
+
+  it("unused zones", async () => {
+    await expectOnlyTheUsed(
+      "zone",
+      `import { defineZone } from "@gwenjs/core/zone";`,
+      (word) => `defineZone("${word}", { area: { x: 0, y: 0, width: 1, height: 1 }, setup() {} })`,
+    );
+  });
+
+  it("unused pools", async () => {
+    await expectOnlyTheUsed(
+      "pool",
+      `${ACTOR_IMPORTS}\nimport { defineActorPool } from "@gwenjs/core/actor";`,
+      (word) => `defineActorPool(${actor(word)}, { size: 1 })`,
+    );
+  });
+
+  it("unused wasm surfaces", async () => {
+    await expectOnlyTheUsed(
+      "surface",
+      `import { defineWasmSurface } from "@gwenjs/core/bridge";`,
+      (word) => `defineWasmSurface({ id: "${word}", exports: [], codePrefix: "X:" })`,
+    );
+  });
+
+  it("unused plugins", async () => {
+    // Every second one has a declaration before its factory.
+    await expectOnlyTheUsed(
+      "plugin",
+      `import { definePlugin } from "@gwenjs/kit/plugin";`,
+      (word, i) => {
+        const factory = `() => ({ name: "${word}", setup() {} })`;
+        return i % 2 === 0
+          ? `definePlugin(${factory})`
+          : `definePlugin({ provides: [] }, ${factory})`;
+      },
+    );
+  });
+
+  it("unused modules", async () => {
+    await expectOnlyTheUsed(
+      "module",
+      `import { defineGwenModule } from "@gwenjs/kit/module";`,
+      (word) => `defineGwenModule({ meta: { name: "${word}" }, setup() {} })`,
+    );
+  });
+
+  it("unused physics modules", async () => {
+    await expectOnlyTheUsed(
+      "physics",
+      `import { definePhysicsModule } from "@gwenjs/physics-core/module";`,
+      (word) =>
+        `definePhysicsModule({ name: "${word}", defaults: {}, plugin: { from: "x" }, vitePlugin: () => ({ name: "x" }), autoImports: [] })`,
+    );
+  });
+
+  it("boss leaves", async () => {
+    const index = [
+      ACTOR_IMPORTS,
+      `export const Enemy = ${actor("boss-leaves-enemy")};`,
+      `export const Boss = ${actor("boss-leaves-boss")};`,
+    ].join("\n");
+    const words = ["boss-leaves-enemy", "boss-leaves-boss"];
+    const kept = await wordsKept("boss-leaves", { "index.js": index }, "Enemy", words);
+    expect(kept).toEqual(["boss-leaves-enemy"]);
+  });
+});
+
 const schemaDist = path.join(repoRoot, "packages/schema/dist");
 const errorFixtures = path.join(repoRoot, "packages/vite/tests/fixtures/error-codes");
 /** `"PREFIX:NAME"` as a string literal, with either quote. */
