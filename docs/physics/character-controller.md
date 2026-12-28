@@ -112,7 +112,7 @@ Known limits:
 
 ## Meet other bodies
 
-`hero.onMeet((other, contact) => {})` tells the hero who it meets. In 2D only for now.
+`hero.onMeet((other, contact) => {})` tells the hero who it meets, in 2D and in 3D.
 
 ```ts check
 import type { EntityId } from "@gwenjs/core";
@@ -146,6 +146,7 @@ export const MeetingHeroActor = defineActor(definePrefab([]), () => {
 - `move()` calls it, at its end, once per entity, and again after the two part. A hero that stands still calls `move()` with a velocity of 0, or it is told nothing. A `move()` made in a callback forgets nobody: a bounce between two walls calls each one once.
 - In one `move()`, what touches the hero at its start comes first, by entity slot, then what the move hits. At most 16 are listed at each `move()`, the ground always.
 - `contact` is a new object at each meeting: you can keep it. It has the fields of [`onContact`](/api/physics-core), and its normal points toward the hero. The signs flip when `gravity.y < 0`.
+- In 3D, +Y is up: `contact.normalY > 0.7` says the body is under the hero, and `contact` has a `normalZ` too.
 - In the callback, a `despawn`, `disable`, `physics.removeBody` or `teleport` of the hero stops the other meetings of that `move()`. `release()` with no pool is a `despawn`. A release to a pool ends at the end of the frame: that `move()` goes on.
 - With a pooled hero, `die()` can run twice in one frame, so a life counter needs a guard: `if (dead) return;`. Set `dead` back to `false` in `onReset`, for the next life.
 - An entity destroyed or despawned in a callback is not told afterwards. One released to a pool is still there until the end of the frame, so it is still told.
@@ -154,6 +155,8 @@ export const MeetingHeroActor = defineActor(definePrefab([]), () => {
 ## Hero and enemies
 
 A hero, an enemy that walks and a coin, in 2D. Give the floor and the platforms `group: Groups.ground`.
+
+In 3D the callback is the same: `contact.normalY > 0.7` means the hero is on top, and `hero.teleport(x, y, z)` puts it back.
 
 ```ts check
 import { defineActor, useActorLookup, useSelf } from "@gwenjs/core/actor";

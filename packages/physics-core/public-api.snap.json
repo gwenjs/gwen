@@ -12,6 +12,7 @@
       "SENSOR_ID_FOOT",
       "SHARED_MATERIAL_PRESETS",
       "createActorBodies",
+      "createMeets",
       "createPhysicsPlugin",
       "decodeDisabledBodyReason",
       "dedupeContactsByPair",

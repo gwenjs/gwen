@@ -702,6 +702,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "SphereColliderOptions",
     "StaticBodyOptions",
     "createActorBodies",
+    "createMeets",
     "createPhysicsPlugin",
     "decodeDisabledBodyReason",
     "dedupeContactsByPair",

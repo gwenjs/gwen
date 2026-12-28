@@ -2,7 +2,8 @@
  * Heap bytes of one `move` of `useCharacterController`, then its `grounded` and `groundEntity`:
  * on a tilted floor and in the air. Real WASM, Node 22. The measured loop reads no
  * `groundNormal`: it is built when read. The velocity components are fractional, as in
- * `physics3d-character.gate.ts`, so a boxed number shows.
+ * `physics3d-character.gate.ts`, so a boxed number shows. The same hero on the floor is measured
+ * again with an `onMeet` callback and nothing new to meet: a second one there costs 16 B alone.
  */
 import { existsSync } from "node:fs";
 import { afterAll, expect, test } from "vitest";
@@ -88,8 +89,16 @@ test("composable move", async () => {
   };
 
   // The bottom of the capsule is just over the tilted top face of the floor.
-  const onFloor = await measureMoves(await spawn(0.83), true, floor);
+  const grounded = await spawn(0.83);
+  const onFloor = await measureMoves(grounded, true, floor);
   console.log(`hero move on a floor ${onFloor.bytes.toFixed(2)} B`);
+  let told = 0;
+  grounded.onMeet(() => void (told += 1));
+  grounded.move({ x: 0, y: -0.5, z: 0 }, DT);
+  const listening = await measureMoves(grounded, true, floor);
+  console.log(`hero move that listens ${listening.bytes.toFixed(2)} B`);
+  expect([told, listening.misses]).toEqual([1, 0]);
+  expect(Math.max(listening.bytes, MAX_BYTES_PER_MOVE)).toBe(MAX_BYTES_PER_MOVE);
   const inAir = await measureMoves(await spawn(50), false, null);
   console.log(`hero move in the air ${inAir.bytes.toFixed(2)} B`);
 

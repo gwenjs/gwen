@@ -112,7 +112,7 @@ Limites connues :
 
 ## Rencontrer d'autres corps
 
-`hero.onMeet((other, contact) => {})` signale au héros qui il rencontre. En 2D seulement pour l'instant.
+`hero.onMeet((other, contact) => {})` signale au héros qui il rencontre, en 2D et en 3D.
 
 ```ts check
 import type { EntityId } from "@gwenjs/core";
@@ -146,6 +146,7 @@ export const MeetingHeroActor = defineActor(definePrefab([]), () => {
 - `move()` appelle le callback, à sa fin, une fois par entité, puis de nouveau après que les deux se sont séparés. Un héros immobile appelle `move()` avec une vitesse nulle, sinon rien ne lui est signalé. Un `move()` fait dans un callback n'oublie personne : un rebond entre deux murs signale chacun une seule fois.
 - Dans un même `move()`, ce qui touche le héros à son départ vient d'abord, par slot d'entité, puis ce que le déplacement heurte. Au plus 16 sont listées à chaque `move()`, le sol toujours.
 - `contact` est un nouvel objet à chaque rencontre : vous pouvez le garder. Il a les champs de [`onContact`](/fr/api/physics-core), et sa normale pointe vers le héros. Les signes s'inversent quand `gravity.y < 0`.
+- En 3D, +Y est vers le haut : `contact.normalY > 0.7` dit que le corps est sous le héros, et `contact` a aussi un `normalZ`.
 - Dans le callback, un `despawn`, `disable`, `physics.removeBody` ou `teleport` du héros arrête les autres rencontres de ce `move()`. `release()` sans pool est un `despawn`. Un retour au pool prend effet à la fin de la frame : ce `move()` continue.
 - Avec un héros en pool, `die()` peut tourner deux fois dans une frame : un compteur de vies a besoin d'une garde, `if (dead) return;`. Remettez `dead` à `false` dans `onReset`, pour la vie suivante.
 - Une entité détruite ou retirée dans un callback n'est plus signalée ensuite. Une entité rendue au pool est encore là jusqu'à la fin de la frame : elle est encore signalée.
@@ -154,6 +155,8 @@ export const MeetingHeroActor = defineActor(definePrefab([]), () => {
 ## Héros et ennemis
 
 Un héros, un ennemi qui marche et une pièce, en 2D. Donnez `group: Groups.ground` au sol et aux plateformes.
+
+En 3D, le callback est le même : `contact.normalY > 0.7` veut dire que le héros est dessus, et `hero.teleport(x, y, z)` le replace.
 
 ```ts check
 import { defineActor, useActorLookup, useSelf } from "@gwenjs/core/actor";
