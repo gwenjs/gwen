@@ -39,6 +39,7 @@ const pose: KinematicBodyOptions<'2d'> = {
 - One side of a link is enough, and it changes nothing in the other table. A group touches itself only when it lists itself.
 - A link is not membership. A `crate` that lists `Kit.ground` rests on that ground, but the hero of the kit passes through the crate, and a query on `Kit.ground` does not see it.
 - A collider with no group meets every group, one with an empty list included.
+- `linkGroups(a, b)` links two groups of tables you do not own, so that they touch. 2D only: 3D ignores it. `@gwenjs/physics2d` exports it, `@gwenjs/physics3d` does not. Call it before the bodies are made: a collider made before keeps what it had, until `setGroup` with the same group. A second call adds nothing, `linkGroups(a, a)` makes a group touch itself, and a value that is not a group throws `PHYSICS:INVALID_COLLISION_GROUPS`.
 - A name that is not a key is a type error. It throws `PHYSICS:INVALID_COLLISION_GROUPS` at run time, as more than 32 groups in one table do.
 
 In 2D, a world holds 32 groups, of any tables:

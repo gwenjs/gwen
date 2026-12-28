@@ -383,7 +383,7 @@ A `group` on one collider of a chunk wins over the one of the chunk. A chunk wit
 - Two groups with no link pass through each other, with no contact and no sensor event.
 - A collider with no `group` touches every group.
 - A table holds 32 groups at most.
-- A world uses one table. In dev, a second one throws `PHYSICS:SECOND_COLLISION_TABLE`.
+- A world can use several tables. It holds 32 groups in all, and the 33rd is refused.
 
 A query takes a group too, in `groups`, alone or in a list. It sees the colliders whose `group` is that one, whatever they touch, and those with no `group`, which are in every group.
 
@@ -400,6 +400,39 @@ export function enemyAhead(physics: Physics2DAPI, x: number, y: number): boolean
   return hit.hit;
 }
 ```
+
+### Mix the groups of a package and of your game
+
+A package can give you its table, and a list of your table can name its groups. Here a crate of the game rests on the ground of a kit, and the hero and the enemies of the kit hit it:
+
+```ts check
+import { defineCollisions } from "@gwenjs/physics2d";
+
+// `Kit` comes from a package: the game does not own this table.
+const Kit = defineCollisions({ hero: ["ground", "enemy"], enemy: ["ground"], ground: [] });
+
+export const Groups = defineCollisions({ crate: [Kit.hero, Kit.enemy, Kit.ground, "crate"] });
+```
+
+`linkGroups(a, b)` links two groups when the game owns neither table, such as the hero of one package and the enemy of another:
+
+```ts check
+import { defineCollisions, linkGroups } from "@gwenjs/physics2d";
+
+// Two packages that do not know each other.
+const Heroes = defineCollisions({ hero: ["ground"], ground: [] });
+const Foes = defineCollisions({ enemy: ["ground"], ground: [] });
+
+// At the top of a file, beside the table of your game.
+linkGroups(Heroes.hero, Foes.enemy);
+```
+
+The rules:
+
+- A link is not membership. A crate that lists `Kit.ground` only rests on it, but the hero of the kit passes through the crate, and a query on `Kit.ground` does not see it. The full table is `crate: [Kit.hero, Kit.enemy, Kit.ground, "crate"]`.
+- A collider with no group meets every group. Give your crate a group, or it takes the coins.
+- A world holds 32 groups, of any tables. The 33rd is refused.
+- Call `linkGroups` before the bodies are made. A collider made before the call keeps what it had: `setGroup` with the same group refreshes it.
 
 ## Joints {#joints}
 

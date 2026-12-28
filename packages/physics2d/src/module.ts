@@ -48,6 +48,7 @@ export default definePhysicsModule<Physics2DConfig>({
     { name: "usePolygonCollider", from: "@gwenjs/physics2d" },
     { name: "usePolylineCollider", from: "@gwenjs/physics2d" },
     { name: "defineCollisions", from: "@gwenjs/physics2d" },
+    { name: "linkGroups", from: "@gwenjs/physics2d" },
     { name: "onContact", from: "@gwenjs/physics2d" },
     { name: "onAnyContact", from: "@gwenjs/physics2d" },
     { name: "onContactEnd", from: "@gwenjs/physics2d" },

@@ -5,7 +5,7 @@
 import { GwenError } from "@gwenjs/schema";
 import { PhysicsErrorCodes } from "./errors.generated.js";
 
-/** On each group: the groups its list names. */
+/** On each group: the groups its list names, and those of {@link linkGroups}. */
 export const listed: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsLinks");
 
 /** On each group: its membership and filter inside its table. 3D only, as `tableId`: #2047. */
@@ -23,7 +23,7 @@ export const MAX_GROUPS = 32;
 /** One group of a {@link defineCollisions} table. Only that function makes one. */
 export interface PhysicsGroup {
   readonly name: string;
-  readonly [listed]: readonly PhysicsGroup[];
+  readonly [listed]: PhysicsGroup[];
   readonly [masks]: readonly [membership: number, filter: number];
   readonly [tableId]?: string;
   readonly [devKey]?: { readonly name: string };
@@ -148,4 +148,40 @@ export function defineCollisions(
     linked.push(...links.flatMap((to) => (typeof to === "string" ? (made.get(to) ?? []) : to)));
   }
   return Object.fromEntries(made);
+}
+
+/**
+ * Links two groups, of any tables, so that they touch: for two groups of tables the game does not
+ * own. 2D only, 3D ignores it.
+ *
+ * Call it at the top of a file, before the bodies are made: a collider made before the call keeps
+ * what it had, until `setGroup` with the same group. A link is not membership. A second call with
+ * the same pair adds nothing, and `linkGroups(a, a)` makes a group touch itself.
+ *
+ * @throws {GwenError} `PHYSICS:INVALID_COLLISION_GROUPS` for a value that is not a group. Nothing
+ * is linked.
+ *
+ * @example
+ * ```ts
+ * linkGroups(Heroes.hero, Foes.enemy);
+ * ```
+ */
+export function linkGroups(a: PhysicsGroup, b: PhysicsGroup): void {
+  // Plain JS can give anything. Both are read before either is written.
+  const given: unknown[] = [a, b];
+  for (const value of given) {
+    if (typeof value === "object" && value !== null && masks in value) continue;
+    const object = typeof value === "object" && value !== null;
+    const text = typeof value === "string" ? `"${value}"` : object ? "an object" : String(value);
+    throw new GwenError(
+      PhysicsErrorCodes.INVALID_COLLISION_GROUPS,
+      `linkGroups got ${text}, which is not a group.`,
+      {
+        composable: "linkGroups",
+        hint: __GWEN_DEV__ ? "Use a group of `defineCollisions`." : undefined,
+      },
+    );
+  }
+  if (!a[listed].includes(b)) a[listed].push(b);
+  if (!b[listed].includes(a)) b[listed].push(a);
 }

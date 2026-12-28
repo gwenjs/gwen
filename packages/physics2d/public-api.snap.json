@@ -12,6 +12,7 @@
       "createPhysicsKinematicSyncSystem",
       "createPlatformerGroundedSystem",
       "defineCollisions",
+      "linkGroups",
       "onAnyContact",
       "onContact",
       "onContactEnd",

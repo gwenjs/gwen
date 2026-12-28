@@ -256,6 +256,8 @@ export const GroundActor = defineActor(GroundPrefab, () => {
 
 ## Colliders
 
+Un collider prend son `group` dans une table `defineCollisions`. `linkGroups(a, b)` lie deux groupes de tables qui ne sont pas les vôtres : appelez-la avant de créer les corps, ou appelez `setGroup` avec le même groupe sur un collider créé avant. Voir [`@gwenjs/physics-core`](/fr/api/physics-core#groupes-de-collision).
+
 ### useBoxCollider(options)
 
 **Signature :**
