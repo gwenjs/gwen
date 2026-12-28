@@ -117,14 +117,15 @@ describe("drawing types of the built schema", () => {
 
   it("the drawing types add no byte of JavaScript", async () => {
     await inTemp(async (dir) => {
-      let removed = 0;
+      // A set: the config builds one time for each format.
+      const removed = new Set<string>();
       const strip: Plugin = {
         name: "test:no-drawing-exports",
         enforce: "pre",
         transform(code, id) {
           if (id !== join(root, "src/index.ts")) return null;
-          const without = code.replace(DRAWING_EXPORT, () => {
-            removed += 1;
+          const without = code.replace(DRAWING_EXPORT, (statement) => {
+            removed.add(statement);
             return "";
           });
           return { code: without, map: null };
@@ -132,7 +133,7 @@ describe("drawing types of the built schema", () => {
       };
       await buildInto(join(dir, "with"), []);
       await buildInto(join(dir, "without"), [strip]);
-      expect(removed, "export statements removed from src/index.ts").toBe(2);
+      expect(removed.size, "export statements removed from src/index.ts").toBe(2);
       const emitted = javascript(join(dir, "with"));
       expect(Object.keys(emitted)).toEqual(expect.arrayContaining(["index.js", "index.cjs"]));
       expect(emitted).toEqual(javascript(join(dir, "without")));
