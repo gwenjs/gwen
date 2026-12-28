@@ -530,6 +530,17 @@ it("root warning", { timeout: TIMEOUT }, async () => {
   expect(wrong[0]).toContain(other);
   expect(wrong[0]).toContain(`gwen({ root: "${without}" })`);
 
+  // The same when a module of the wrong folder adds the plugin: the load of Vite's root comes after.
+  const fromModule = game({
+    "gwen.config.ts": PLAIN_CONFIG,
+    "src/modules/m.ts": localModule('kit.addVitePlugin(probe("m"));'),
+  });
+  const silent = await warningsOf(without, fromModule);
+  expect(hooksOf(fromModule, "m")).toEqual(BUILD_HOOKS);
+  expect(silent).toHaveLength(1);
+  expect(silent[0]).toContain(fromModule);
+  expect(silent[0]).toContain(`gwen({ root: "${without}" })`);
+
   // No plugin on either side: nothing is lost, so nothing to say.
   expect(await warningsOf(without)).toEqual([]);
   expect(await warningsOf(without, game({ "gwen.config.ts": PLAIN_CONFIG }))).toEqual([]);
