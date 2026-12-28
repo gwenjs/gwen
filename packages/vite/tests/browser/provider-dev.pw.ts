@@ -6,7 +6,9 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import {
+  createCache,
   createGame,
+  pageErrors,
   prebundled,
   requestedPaths,
   serveBuild,
@@ -60,6 +62,15 @@ async function cameraX(page: Page): Promise<number | null | undefined> {
 
 const cameraCoreFiles = (paths: ReadonlySet<string>): string[] =>
   [...paths].filter((path) => path.includes("camera-core"));
+
+/**
+ * Waits for the first run of the optimizer to end, as when a browser opens a server already up.
+ * A package the optimizer finds after it makes a second run.
+ */
+async function firstRun(root: string): Promise<void> {
+  const metadata = join(root, "node_modules", ".vite", "deps", "_metadata.json");
+  await expect.poll(() => existsSync(metadata)).toBe(true);
+}
 
 const rawRendererCore = (paths: ReadonlySet<string>): string[] =>
   [...paths].filter((path) => path.includes("/renderer-core/dist/"));
@@ -119,6 +130,44 @@ test("a package a module declares is one copy, installed and linked", async ({ p
   }
 });
 
+test("a linked package is one copy with a cache outside the game", async ({ page }) => {
+  const { root } = game({
+    packages: [{ fixture: "state", linked: true }, { fixture: "writer" }],
+    links: ["renderer-core"],
+  });
+  const cache = createCache();
+  games.push(cache);
+  const served = await serveDev(root, cache.root);
+  servers.push(served);
+  await page.goto(served.url);
+
+  await expect.poll(() => page.evaluate(() => globalThis.__providerDevState)).toBe("writer");
+});
+
+test("a cold start with installed packages loads once, with no error", async ({ page }) => {
+  const { root } = game({
+    packages: [{ fixture: "state" }, { fixture: "writer" }],
+    links: ["renderer-core"],
+  });
+  const served = await dev(root);
+  await firstRun(root);
+  // A package the first run misses starts a second one. Whether the page then fails depends on when
+  // that run ends, so the list of the first run is read too.
+  expect
+    .soft(prebundled(root).filter((id) => id.startsWith("fixture-provider-dev-")))
+    .toEqual(["fixture-provider-dev-state", "fixture-provider-dev-writer"]);
+  const errors = pageErrors(page);
+  let loads = 0;
+  page.on("load", () => {
+    loads += 1;
+  });
+  await page.goto(served.url);
+
+  await expect.poll(() => page.evaluate(() => globalThis.__providerDevState)).toBe("writer");
+  expect(errors).toEqual([]);
+  expect(loads).toBe(1);
+});
+
 test("a camera at x = 100 moves the actor as in the built game", async ({ page }) => {
   const { root } = game(CAMERA_GAME);
   const drawnAt = async (url: string): Promise<number | undefined> => {
@@ -162,9 +211,9 @@ test("one copy when the game does not list the provider", async ({ page }) => {
 test("a game with no camera loads no camera-core", async ({ page }) => {
   const { root } = game({ packages: [RENDERER], links: ["renderer-core"] });
   const served = await dev(root);
+  await firstRun(root);
   const paths = requestedPaths(page);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = pageErrors(page);
   await page.goto(served.url);
 
   expect(await sameRenderHost(page)).toBe(true);

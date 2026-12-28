@@ -120,8 +120,21 @@ function freePort(): Promise<number> {
   });
 }
 
-/** The dev server of `root`, with its cache in the game: a second call is a warm start. */
-export async function serveDev(root: string): Promise<Served> {
+/** A folder beside the games, as the cache of a monorepo sits outside the game. */
+export function createCache(): Game {
+  mkdirSync(RUNS, { recursive: true });
+  const root = mkdtempSync(join(RUNS, "provider-cache-"));
+  return { root, remove: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+/**
+ * The dev server of `root`, with its cache in the game: a second call is a warm start.
+ * `cacheDir` puts the cache elsewhere.
+ */
+export async function serveDev(
+  root: string,
+  cacheDir = join(root, "node_modules", ".vite"),
+): Promise<Served> {
   const port = await freePort();
   const terminal: string[] = [];
   const customLogger = createLogger("info");
@@ -136,7 +149,7 @@ export async function serveDev(root: string): Promise<Served> {
     customLogger,
     clearScreen: false,
     plugins: gwen(),
-    cacheDir: join(root, "node_modules", ".vite"),
+    cacheDir,
     server: {
       host: "127.0.0.1",
       port,
@@ -188,6 +201,17 @@ export function requestedPaths(page: Page): Set<string> {
   const paths = new Set<string>();
   page.on("request", (request) => paths.add(new URL(request.url()).pathname));
   return paths;
+}
+
+/** Every error the page reports from now on: in its console, or thrown. */
+export function pageErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    const text = message.text();
+    if (message.type() === "error" || text.includes("[GWEN] Fatal")) errors.push(text);
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  return errors;
 }
 
 /** The ids the optimizer of the dev server has pre-bundled. */
