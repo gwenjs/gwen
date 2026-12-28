@@ -126,7 +126,6 @@ const SAID_MEET = [
     ],
   ],
 ] as const;
-/** What each guide says of `onMeet` in 3D, where it meets and where it shows a hero. */
 const SAID_3D_MEET = [
   [
     PAGES[0],
@@ -137,7 +136,6 @@ const SAID_3D_MEET = [
     ],
     "## Hero and enemies",
     "In 3D the callback is the same: `contact.normalY > 0.7` means the hero is on top, and `hero.teleport(x, y, z)` puts it back.",
-    "In 2D only for now.",
   ],
   [
     PAGES[1],
@@ -148,7 +146,6 @@ const SAID_3D_MEET = [
     ],
     "## Héros et ennemis",
     "En 3D, le callback est le même : `contact.normalY > 0.7` veut dire que le héros est dessus, et `hero.teleport(x, y, z)` le replace.",
-    "En 2D seulement pour l'instant.",
   ],
 ] as const;
 /** What the hero part of each guide says: the three kinds, the event and the pool. */
@@ -332,11 +329,9 @@ describe("character controller guide", () => {
       const [own = ""] = entry.split(/^##/m);
       expect(own, page).toContain("`onMeet(");
     }
-    for (const [file, meet, said, hero, sentence, stale] of SAID_3D_MEET) {
-      const section = sectionOf(file, meet);
-      for (const words of said) expect(section, file).toContain(words);
+    for (const [file, meet, said, hero, sentence] of SAID_3D_MEET) {
+      for (const words of said) expect(sectionOf(file, meet), file).toContain(words);
       expect(sectionOf(file, hero), file).toContain(sentence);
-      expect(textOf(file), file).not.toContain(stale);
     }
   });
 

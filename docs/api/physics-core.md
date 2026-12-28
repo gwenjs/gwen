@@ -37,7 +37,7 @@ const pose: KinematicBodyOptions<'2d'> = {
 - A group with no link also holds the next bit in `filter`: it touches no group of the table, and still matches masks `0xffffffff`.
 - A name that is not a key is a type error. It throws `PHYSICS:INVALID_COLLISION_GROUPS` at run time, as more than 32 groups do.
 
-`getColliderGroup(engine, entityId, colliderId)` returns the group that collider of `entityId` has now in `engine`, or `undefined` with none. A dimension that makes a contact of its own reads `otherGroup` with it: `onMeet` of the 2D character does.
+`getColliderGroup(engine, entityId, colliderId)` returns the group that collider of `entityId` has now in `engine`, or `undefined` with none. A dimension that makes a contact of its own reads `otherGroup` with it: `onMeet` of the 2D and 3D characters does. `createMeets(ownership, size, contactOf)` is for a dimension too: it keeps who a character was told it met, and calls its callbacks. A game calls `onMeet`.
 
 ## Stale entity
 

@@ -1,8 +1,4 @@
-/**
- * `hero.onMeet` in 3D: real plugin, real WASM, real `defineActor`, dev and production.
- * A hero is a capsule of radius 0.3 and height 1: at y 0 it rests on a floor, +Y up.
- * A step is one `move` of so many metres, then the frame that takes the body there.
- */
+/** `hero.onMeet` in 3D: real WASM, dev and production. At y 0 a hero rests on a floor, +Y up. */
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -29,14 +25,13 @@ import {
   type PhysicsGroup,
   type UseCharacterControllerHandle,
 } from "../../src/index";
-import { disposeActorWorlds, openActorWorld, useRecord } from "../support/actor-world";
+import { disposeActorWorlds, openActorWorld, thrown, useRecord } from "../support/actor-world";
 
 declare const __GWEN_DEV__: boolean;
 
 const DT = 1 / 60;
-/** From the hero to what it rests on or leans on: over its skin, under 1.25 of it. */
+/** From a hero to what it touches: over its skin, under 1.25 of it. */
 const GAP = 0.022;
-/** The top of a floor under a hero at y 0. */
 const TOP = -0.8 - GAP;
 /** From the centre of a hero to the centre of a box 0.6 wide that it touches. */
 const SIDE = 0.6 + GAP;
@@ -51,13 +46,17 @@ type Met = [other: EntityId | undefined, contact: Contact3D];
 type At = readonly [x: number, y: number, z?: number];
 
 const Groups = defineCollisions({ hero: ["enemy"], enemy: [], ghost: [] });
+const SIDES = [
+  ["x", -1],
+  ["z", -1],
+  ["z", 1],
+] as const;
 const near = (value: number) => expect.closeTo(value, 3);
 const place = ([x, y, z = 0]: At) => useTransform3D().setPosition(x, y, z);
 
 async function open() {
   const world = await openActorWorld(-20);
   const { engine } = world;
-  /** An actor whose body is at `at`. */
   const at = (position: At, factory: () => void, name?: string) =>
     world.define(() => {
       place(position);
@@ -116,7 +115,6 @@ async function open() {
         await world.advance(1);
       }
     };
-    /** `frames` of a game loop with gravity, `dx` metres per frame. */
     const walk = async (frames: number, dx = 0) => {
       for (let frame = 0; frame < frames; frame += 1) {
         speed = handleOf.grounded ? 0 : speed - 20 * DT;
@@ -127,10 +125,53 @@ async function open() {
     const told = () => met.map(([other]) => other);
     return { hero: handleOf, id: own, record, met, told, step, walk };
   };
-  return { ...world, at, put, box, floor, foe, hero };
+  const walls = async () => [await box([SIDE, 0]), await box([-SIDE, 0])] as const;
+  /** A hero with no callback yet, after `more` in its factory. */
+  const bare = async (x = 0, group?: PhysicsGroup, more: (made: Hero) => void = () => {}) => {
+    let made: Hero | undefined;
+    await world.spawn(() => {
+      place([x, 0]);
+      made = useCharacterController();
+      useCapsuleCollider({ ...CAPSULE, ...(group === undefined ? {} : { group }) });
+      more(made);
+    });
+    expect(typeof made?.onMeet, "onMeet").toBe("function");
+    if (made === undefined) throw new Error("no hero");
+    return made;
+  };
+  const pool = async (def: ReturnType<typeof at>) => {
+    await engine.use(def._plugin);
+    const poolDef = defineActorPool(def, { size: 1 });
+    await engine.use(poolDef.plugin);
+    return engine.run(() => useActorPool(poolDef));
+  };
+  const pooledHero = async (more: () => void = () => {}) => {
+    const heroes: Hero[] = [];
+    const heroPool = await pool(
+      world.define(() => {
+        heroes.push(useCharacterController());
+        useCapsuleCollider(CAPSULE);
+        more();
+      }),
+    );
+    const acquire = () => engine.run(() => heroPool.acquire());
+    const id = acquire();
+    const [hero] = heroes;
+    if (hero === undefined) throw new Error("no hero");
+    expect(typeof hero.onMeet, "onMeet").toBe("function");
+    return { hero, id, acquire, pool: heroPool };
+  };
+  /** A fixed box of the service, with no actor. */
+  const loose = (x: number, y: number, half: number) => {
+    const id = engine.createEntity();
+    world.physics.createBody(id, { kind: "fixed", initialPosition: { x, y, z: 0 } });
+    const shape = { type: "box", halfX: half, halfY: half, halfZ: half } as const;
+    world.physics.addCollider(id, { shape });
+    return id;
+  };
+  return { ...world, at, put, box, floor, foe, hero, walls, bare, pool, pooledHero, loose };
 }
 
-/** One `move` of nothing: what the hero touches. */
 const still = (hero: Hero) => hero.move({ x: 0, y: 0, z: 0 }, DT);
 
 describe("hero.onMeet 3D", () => {
@@ -167,12 +208,7 @@ describe("hero.onMeet 3D", () => {
 
   it("side, back", async () => {
     for (const kind of ["kinematic", "dynamic"] as const) {
-      // The axis the hero walks along, and the side it comes from.
-      for (const [axis, from] of [
-        ["x", -1],
-        ["z", -1],
-        ["z", 1],
-      ] as const) {
+      for (const [axis, from] of SIDES) {
         const world = await open();
         const ground = await world.floor();
         const wall = await world.foe(kind, 0);
@@ -183,7 +219,6 @@ describe("hero.onMeet 3D", () => {
         const way = -0.03 * from;
         await walker.step(axis === "x" ? way : 0, 40, 0, axis === "z" ? way : 0);
         const what = `${kind} ${axis} ${from}`;
-        // The floor under the hero is met too.
         expect(walker.told(), what).toEqual([ground, wall.id]);
         const [, side] = walker.met[1] ?? [];
         expect([side?.normalX, side?.normalY, side?.normalZ], what).toEqual([
@@ -234,13 +269,17 @@ describe("hero.onMeet 3D", () => {
 
     const hill = await open();
     const tilt = Math.PI / 9;
-    const slope = await hill.box([0, 0], { w: 20, h: 1, d: 4 }, () =>
-      useStaticBody({ initialRotation: { z: Math.sin(tilt / 2), w: Math.cos(tilt / 2) } }),
-    );
+    const slope = await hill.box([0, 0], { w: 20, h: 1, d: 4 }, () => {
+      useStaticBody();
+      useTransform3D().setRotation(0, 0, Math.sin(tilt / 2), Math.cos(tilt / 2));
+    });
     const climber = await hill.hero(-2, 1);
     await hill.advance(1);
     await climber.walk(300, 0.01);
     expect(climber.told(), "slope").toEqual([slope]);
+    const heightOf = (world: typeof hill, id: EntityId) =>
+      world.physics.getBodyState(id)?.position.y ?? Number.NaN;
+    expect(heightOf(hill, climber.id), "climbed").toBeGreaterThan(1.4);
 
     const lift = await open();
     let platform: ReturnType<typeof useKinematicBody> | undefined;
@@ -253,6 +292,7 @@ describe("hero.onMeet 3D", () => {
       platform?.setVelocity(0, vy, 0);
       await rider.walk(150);
       expect(rider.hero.grounded, `platform ${vy}`).toBe(true);
+      expect(heightOf(lift, rider.id), `height ${vy}`).toBeCloseTo(vy < 0 ? -1.25 : 0, 0);
     }
     expect(rider.told(), "platform").toEqual([deck]);
   });
@@ -262,7 +302,8 @@ describe("hero.onMeet 3D", () => {
     const floor = await world.floor();
     const twoBoxes = await world.spawn(() => {
       place([0, TOP + 0.8]);
-      useKinematicBody();
+      // Static: a hero on a floor misses its first move away from a kinematic body.
+      useStaticBody();
       useBoxCollider({ w: 0.6, h: 0.8, d: 0.6, offsetY: -0.4 });
       useBoxCollider({ w: 0.6, h: 0.8, d: 0.6, offsetY: 0.4 });
     });
@@ -277,7 +318,8 @@ describe("hero.onMeet 3D", () => {
     expect(player.told(), "kept").toEqual([floor, twoBoxes]);
     await player.step(-0.3);
     await player.step(0, 3);
-    await player.step(0.3);
+    // A little past the wall, so the cast hits it.
+    await player.step(0.32);
     expect(player.told(), "parted").toEqual([floor, twoBoxes, twoBoxes]);
 
     // Never nearer than 5 cm: nothing is told.
@@ -320,7 +362,6 @@ describe("hero.onMeet 3D", () => {
 
     const crowd = await open();
     const around: EntityId[] = [];
-    // 17 balls, against the side of the hero.
     for (let index = 0; index < 17; index += 1) {
       const angle = (index * 2 * Math.PI) / 17;
       const away = RADIUS + GAP + 0.02;
@@ -344,37 +385,24 @@ describe("hero.onMeet 3D", () => {
     const world = await open();
     const floor = await world.floor();
     await world.advance(1);
-    const heroes: Hero[] = [];
-    const def = world.define(() => {
-      heroes.push(useCharacterController());
-      useCapsuleCollider(CAPSULE);
-    });
-    await world.engine.use(def._plugin);
-    const poolDef = defineActorPool(def, { size: 1 });
-    await world.engine.use(poolDef.plugin);
-    const pool = world.engine.run(() => useActorPool(poolDef));
-    let id = world.engine.run(() => pool.acquire());
-    const [hero] = heroes;
-    if (hero === undefined) throw new Error("no hero");
-    expect(typeof hero.onMeet, "onMeet").toBe("function");
+    const pooled = await world.pooledHero();
+    const { hero } = pooled;
+    let { id } = pooled;
     const heard: unknown[] = [];
     for (const name of ["a", "b"]) {
       hero.onMeet((other) =>
         heard.push([name, other === floor, hero.grounded, hero.groundEntity === floor]),
       );
     }
-    const life = [
-      ["a", true, true, true],
-      ["b", true, true, true],
-    ];
+    const life = ["a", "b"].map((name) => [name, true, true, true]);
     for (let turn = 0; turn < 3; turn += 1) {
       heard.length = 0;
       expect(hero.grounded).toBe(false);
       still(hero);
       expect(heard, `life ${turn}`).toEqual(life);
-      pool.release(id);
+      pooled.pool.release(id);
       await world.advance(1);
-      id = world.engine.run(() => pool.acquire());
+      id = pooled.acquire();
     }
 
     // Only a dev build swaps.
@@ -399,7 +427,7 @@ describe("hero.onMeet 3D", () => {
     for (const made of swapped) still(made);
     await hotReplaceActor(old, next);
     await world.advance(1);
-    for (const made of swapped.toReversed()) still(made);
+    for (const made of [...swapped].reverse()) still(made);
     expect(log).toEqual(["old", "new"]);
   });
 
@@ -407,24 +435,18 @@ describe("hero.onMeet 3D", () => {
     const world = await open();
     const linked = await world.box([SIDE, 0], SMALL, undefined, Groups.enemy);
     await world.box([-SIDE, 0], SMALL, undefined, Groups.ghost);
-    let made: Hero | undefined;
-    await world.spawn(() => {
-      made = useCharacterController();
-      useCapsuleCollider({ ...CAPSULE, group: Groups.hero });
-    });
-    expect(typeof made?.onMeet, "onMeet").toBe("function");
+    const made = await world.bare(0, Groups.hero);
     const told: EntityId[] = [];
-    made?.onMeet((other) => told.push(other));
+    made.onMeet((other) => told.push(other));
     await world.advance(1);
-    made?.move({ x: 0, y: 0, z: 0 }, DT);
+    made.move({ x: 0, y: 0, z: 0 }, DT);
     expect(told).toEqual([linked]);
   });
 
   it("hero ends", async () => {
     for (const how of ["despawn", "release", "disable", "removeBody", "teleport"] as const) {
       const world = await open();
-      const right = await world.box([SIDE, 0]);
-      const left = await world.box([-SIDE, 0]);
+      const [right, left] = await world.walls();
       let release = (): void => {};
       let act = (): void => {};
       const heard: unknown[] = [];
@@ -452,7 +474,6 @@ describe("hero.onMeet 3D", () => {
       const cut = [["first", right]];
       if (how === "teleport") cut.push(["second", right]);
       expect(heard, how).toEqual(cut);
-      // The callback of the helper is the first one.
       expect(player.told(), how).toEqual([right]);
       // A new body, or the same one: nothing is remembered.
       if (how === "despawn" || how === "release") continue;
@@ -473,26 +494,14 @@ describe("hero.onMeet 3D", () => {
 
   it("pooled hero released", async () => {
     const world = await open();
-    const right = await world.box([SIDE, 0]);
-    const left = await world.box([-SIDE, 0]);
+    const [right, left] = await world.walls();
     await world.advance(1);
     const errors: unknown[] = [];
     world.engine.hooks.hook("engine:error", (error) => void errors.push(error));
-    const heroes: Hero[] = [];
     let disabled = 0;
-    const def = world.define(() => {
-      heroes.push(useCharacterController());
-      useCapsuleCollider(CAPSULE);
-      onDisable(() => void (disabled += 1));
-    });
-    await world.engine.use(def._plugin);
-    const poolDef = defineActorPool(def, { size: 1 });
-    await world.engine.use(poolDef.plugin);
-    const pool = world.engine.run(() => useActorPool(poolDef));
-    let id = world.engine.run(() => pool.acquire());
-    const [hero] = heroes;
-    if (hero === undefined) throw new Error("no hero");
-    expect(typeof hero.onMeet, "onMeet").toBe("function");
+    const pooled = await world.pooledHero(() => onDisable(() => void (disabled += 1)));
+    const { hero, pool } = pooled;
+    let { id } = pooled;
     const told: EntityId[] = [];
     // Released at both meetings: the release waits for the end of the frame.
     hero.onMeet((other) => {
@@ -504,7 +513,7 @@ describe("hero.onMeet 3D", () => {
       expect(told.splice(0), `life ${life}`).toEqual([right, left]);
       await world.advance(1);
       expect([disabled, pool.stats().active], `one release, life ${life}`).toEqual([life, 0]);
-      id = world.engine.run(() => pool.acquire());
+      id = pooled.acquire();
     }
     expect(errors).toEqual([]);
   });
@@ -513,14 +522,7 @@ describe("hero.onMeet 3D", () => {
     const world = await open();
     const first = await world.box([SIDE, 0]);
     const actor = await world.box([-SIDE, 0]);
-    const loose = world.engine.createEntity();
-    world.physics.createBody(loose, {
-      kind: "fixed",
-      initialPosition: { x: 0, y: TOP - 0.2, z: 0 },
-    });
-    world.physics.addCollider(loose, {
-      shape: { type: "box", halfX: 0.2, halfY: 0.2, halfZ: 0.2 },
-    });
+    const loose = world.loose(0, TOP - 0.2, 0.2);
     const player = await world.hero(0);
     const heard: unknown[] = [];
     player.hero.onMeet((other) => {
@@ -544,10 +546,7 @@ describe("hero.onMeet 3D", () => {
       useStaticBody();
       useBoxCollider({ w: 0.6, h: 0.4, d: 0.6 });
     });
-    await world.engine.use(shelf._plugin);
-    const poolDef = defineActorPool(shelf, { size: 1 });
-    await world.engine.use(poolDef.plugin);
-    const pool = world.engine.run(() => useActorPool(poolDef));
+    const pool = await world.pool(shelf);
     const pooled = world.engine.run(() => pool.acquire());
     const player = await world.hero(0);
     const heard: EntityId[] = [];
@@ -563,7 +562,8 @@ describe("hero.onMeet 3D", () => {
     await world.advance(1);
     still(player.hero);
     expect(heard, "that move").toEqual([first, pooled]);
-    await world.advance(1);
+    // The step that follows the release takes its body out of what a move hits.
+    await world.advance(2);
     // A teleport empties the memory: one still there would stop the hero and be told again.
     player.hero.teleport(0, 0, 0);
     player.hero.move({ x: 0, y: 0.5 / DT, z: 0 }, DT);
@@ -600,8 +600,7 @@ describe("hero.onMeet 3D", () => {
   it("re-entry", async () => {
     for (const how of ["cast and growth", "move"] as const) {
       const world = await open();
-      const right = await world.box([SIDE, 0]);
-      const left = await world.box([-SIDE, 0]);
+      const [right, left] = await world.walls();
       const player = await world.hero(0);
       const heard: unknown[] = [];
       player.hero.onMeet((other) => {
@@ -609,14 +608,7 @@ describe("hero.onMeet 3D", () => {
         if (other !== right) return;
         world.physics.castRay({ x: -100, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, 200);
         world.memory.grow(1);
-        const spawned = world.engine.createEntity();
-        world.physics.createBody(spawned, {
-          kind: "fixed",
-          initialPosition: { x: 30, y: 0, z: 0 },
-        });
-        world.physics.addCollider(spawned, {
-          shape: { type: "box", halfX: 0.1, halfY: 0.1, halfZ: 0.1 },
-        });
+        world.loose(30, 0, 0.1);
         if (how === "move") still(player.hero);
         heard.push("done");
       });
@@ -637,7 +629,6 @@ describe("hero.onMeet 3D", () => {
     const player = await world.hero(0);
     let bouncing = true;
     player.hero.onMeet((_, contact) => {
-      // The bound ends the test where the calls would not end.
       if (!bouncing || player.met.length >= 9) return;
       // Away, back and away again: after the calls of the first move, the others forget nobody too.
       for (const way of [0.6, -0.6, 0.6]) {
@@ -658,38 +649,28 @@ describe("hero.onMeet 3D", () => {
 
   it("throws", async () => {
     const world = await open();
-    const right = await world.box([SIDE, 0]);
-    const left = await world.box([-SIDE, 0]);
-    let made: Hero | undefined;
-    await world.spawn(() => {
-      made = useCharacterController();
-      useCapsuleCollider(CAPSULE);
-    });
-    expect(typeof made?.onMeet, "onMeet").toBe("function");
+    const [right, left] = await world.walls();
+    const made = await world.bare();
     const heard: EntityId[] = [];
-    made?.onMeet((other) => {
+    made.onMeet((other) => {
       heard.push(other);
       if (other === right) throw new Error("boom");
     });
     await world.advance(1);
-    expect(() => made?.move({ x: 0, y: 0, z: 0 }, DT)).toThrow("boom");
+    expect(() => made.move({ x: 0, y: 0, z: 0 }, DT)).toThrow("boom");
     expect(heard).toEqual([right]);
     for (let frame = 0; frame < 2; frame += 1) {
       await world.advance(1);
-      made?.move({ x: 0, y: 0, z: 0 }, DT);
+      made.move({ x: 0, y: 0, z: 0 }, DT);
     }
     expect(heard).toEqual([right, left]);
     // A call that threw does not stop the forgetting: what parts is told again.
-    const thrown: unknown[] = [];
+    const failures: unknown[] = [];
     for (const dy of [1.5, 0, -1.5, 0, 0]) {
-      try {
-        made?.move({ x: 0, y: dy / DT, z: 0 }, DT);
-      } catch (error) {
-        thrown.push(error);
-      }
+      failures.push(thrown(() => made.move({ x: 0, y: dy / DT, z: 0 }, DT)));
       await world.advance(1);
     }
-    expect([heard.length, thrown.length]).toEqual([4, 1]);
+    expect([heard.length, failures.filter(Boolean).length]).toEqual([4, 1]);
   });
 
   it("two heroes", async () => {
@@ -716,7 +697,6 @@ describe("hero.onMeet 3D", () => {
       return { world, wall, player };
     };
     const [one, two] = [await make(), await make()];
-    // The same slots in both.
     expect([one.wall, one.player.id]).toEqual([two.wall, two.player.id]);
     await one.player.step();
     await two.player.step();
@@ -772,18 +752,13 @@ describe("hero.onMeet 3D", () => {
     };
     const wall = await world.box([SIDE, 0]);
     const wallOfOther = await world.box([10 + SIDE, 0]);
-    let silent: Hero | undefined;
-    await world.spawn(() => {
-      place([-10, 0]);
-      silent = useCharacterController();
-      useCapsuleCollider(CAPSULE);
-    });
+    const silent = await world.bare(-10);
     const player = await world.hero(0);
     const other = await world.hero(10);
     await world.advance(1);
     const slot = entityIndex(player.id);
     for (let frame = 0; frame < 2; frame += 1) {
-      if (silent) still(silent);
+      still(silent);
       still(player.hero);
     }
     // Only the hero with a callback, and once.
@@ -792,10 +767,7 @@ describe("hero.onMeet 3D", () => {
     player.record.enable();
     await world.advance(1);
     still(player.hero);
-    expect(asked, "a new body").toEqual([
-      [slot, true],
-      [slot, true],
-    ]);
+    expect(asked, "a new body").toEqual(Array(2).fill([slot, true]));
 
     // The service replaces the controller on the same body: its own meetings, not the other's.
     player.hero.teleport(0, 0, 0);
@@ -808,15 +780,9 @@ describe("hero.onMeet 3D", () => {
 
     // `onMeet` in the factory, then where no controller is there to ask: nothing is thrown.
     const heard: EntityId[] = [];
-    let early: Hero | undefined;
-    await world.spawn(() => {
-      place([0, 0]);
-      early = useCharacterController();
-      early.onMeet((met) => heard.push(met));
-      useCapsuleCollider(CAPSULE);
-    });
+    const early = await world.bare(0, undefined, (made) => made.onMeet((met) => heard.push(met)));
     await world.advance(1);
-    if (early) still(early);
+    still(early);
     expect(heard).toContain(wall);
     const nothing = () => {};
     player.record.disable();

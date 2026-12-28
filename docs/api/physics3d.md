@@ -178,7 +178,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 `useCharacterController(options?: CharacterControllerOpts): UseCharacterControllerHandle`
 
-Makes the actor a character: its kinematic body, driven by `move(velocity, dt)` over slopes, steps and moving platforms. Options: `stepHeight` (0.35 m), `slopeLimit` (45, degrees), `skinWidth` (0.02 m), `snapToGround` (0.2 m), `slideOnSteepSlopes` and `applyImpulsesToDynamic` (true). The handle reads `grounded`, `groundNormal` and `groundEntity`. `teleport(x, y, z)` puts the hero at a place at once. A world holds 32. Guide: [Character controller](/physics/character-controller).
+Makes the actor a character: its kinematic body, driven by `move(velocity, dt)` over slopes, steps and moving platforms. Options: `stepHeight` (0.35 m), `slopeLimit` (45, degrees), `skinWidth` (0.02 m), `snapToGround` (0.2 m), `slideOnSteepSlopes` and `applyImpulsesToDynamic` (true). The handle reads `grounded`, `groundNormal` and `groundEntity`. `teleport(x, y, z)` puts the hero at a place at once. `onMeet(cb)` adds a callback that `move()` calls with `(other, contact)` for each solid body the hero newly meets. A world holds 32. Guide: [Character controller](/physics/character-controller).
 
 ### Colliders
 

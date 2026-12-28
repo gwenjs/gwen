@@ -3,8 +3,10 @@
  * character controller: ground, slopes, steps and moving platforms.
  */
 import { onDisable, onFactoryEnd, useEntityId } from "#gwen/actor";
+import { useEngine } from "#gwen/core";
 import { uncheckedAt } from "@gwenjs/kit";
 import type { Vec3 } from "@gwenjs/math";
+import type { Contact3D } from "@gwenjs/physics-core";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 
 import { usePhysics3D } from "../composables";
@@ -15,6 +17,7 @@ import { entitySlot } from "../plugin/entity-owner";
 import { bodySeams } from "../plugin/plugin-context";
 import type { CharacterControllerHandle, CharacterControllerOpts } from "../types/joints";
 import { useDeclaredBody } from "./body-pose";
+import { createCharacterMeets } from "./character-meets";
 
 /** How much an f32 ground normal can miss the slope it has: about 6e-6 on its `y`. */
 const NORMAL_ERROR = 1e-5;
@@ -69,6 +72,14 @@ export interface UseCharacterControllerHandle {
    * engine teardown.
    */
   teleport(x: number, y: number, z: number): void;
+  /**
+   * Adds a callback for each solid body the hero meets. `move()` calls it at its end, once per
+   * entity, and again after the two part. The rules are those of the 2D `onMeet`.
+   *
+   * @param cb - `contact` is a new object at each meeting, seen from the hero: `self` is its
+   * collider and the normal points toward it, +Y up.
+   */
+  onMeet(cb: (other: EntityId, contact: Contact3D) => void): void;
 }
 
 /**
@@ -103,12 +114,17 @@ export function useCharacterController(
   });
   const ctx = bodySeams.get(physics);
   const slot = entitySlot(entityId);
+  const engine = useEngine("useCharacterController");
+  // `useDeclaredBody` threw with no context.
+  const meets = ctx && createCharacterMeets(ctx, engine, slot);
   const settings = { ...options };
   const minUp = Math.cos(((options.slopeLimit ?? 45) * Math.PI) / 180) - NORMAL_ERROR;
 
   let controller: CharacterControllerHandle | undefined;
   // The body it was made for: a new body needs a new controller.
   let madeFor: number | undefined;
+  // Its slot: the handle moves no other one.
+  let madeSlot: number | undefined;
   // The body of the last move, `undefined` once that move is of a past life.
   let movedFor: number | undefined;
   let walkable = false;
@@ -122,6 +138,8 @@ export function useCharacterController(
     if (bodyId !== madeFor) {
       controller = physics.addCharacterController(entityId, settings);
       madeFor = bodyId;
+      madeSlot = ctx?.ccRegistrations.get(slot)?.slotIndex;
+      meets?.forget(true);
     }
     return controller;
   }
@@ -130,6 +148,7 @@ export function useCharacterController(
   onFactoryEnd(() => void live());
   onDisable(() => {
     movedFor = undefined;
+    meets?.forget(true);
   });
 
   /** True on a walkable ground, after a move of the body the actor has now. */
@@ -157,22 +176,33 @@ export function useCharacterController(
       requireLiveController(ctx, entityId);
       const current = live();
       if (current === undefined) return;
+      const registration = ctx.ccRegistrations.get(slot);
+      // A handle that moves nothing writes no list: the last one is of another hero.
+      const listening = meets?.ask(registration?.slotIndex === madeSlot ? registration : undefined);
       current.move(velocity, dt);
       movedFor = madeFor;
       // The ground normal of the move, read in place: its `y` alone, with no object.
-      const registration = ctx.ccRegistrations.get(slot);
       const view = ctx.ccState?.array;
       walkable =
         current.isGrounded &&
         registration !== undefined &&
         view !== undefined &&
         uncheckedAt(view, registration.slotIndex * ctx.CC_STATE_STRIDE + 2) >= minUp;
+      // Last: a callback reads the new ground, and may move or cast.
+      if (listening) meets?.hear();
     },
     teleport(x: number, y: number, z: number): void {
       if (!ready()) return;
       requirePosition(x, y, z);
       if (ctx === undefined || !teleportCharacter(ctx, entityId, x, y, z)) return;
       movedFor = undefined;
+      meets?.forget(false);
+    },
+    onMeet(cb: (other: EntityId, contact: Contact3D) => void): void {
+      meets?.add((other, contact) => {
+        // `removeBody` is not an actor hook: a callback that took the body stops the next ones.
+        if (bodyIdOf(physics, entityId) === madeFor) cb(other, contact);
+      });
     },
   };
 }
