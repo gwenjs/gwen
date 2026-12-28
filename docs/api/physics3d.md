@@ -109,6 +109,8 @@ declare function useDynamicBody(options?: DynamicBodyOptions<"3d">): DynamicBody
 
 Adds a dynamic body. Copied fields: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. A body has no `layer` and no `mask`: put a `group` on each collider. `material` and `isSensor` are on the type and are not applied. There is no `restitution` field. `mass` is the total mass of the body, 1 kg with none, shapes added by the service included: the `density` of a shape has no effect on it. Before, each shape added its density x volume: to keep that weight, give `mass` = old mass (1 with none) + density x volume of each shape. A body made by `createBody` of the service still adds them.
 
+A sensor of an actor changes nothing to how its body moves. Only sensors count: a body with no other shape keeps their weight. A sensor from the service does the same. To give it a weight on a body of `physics.createBody`, set `density` on a box, sphere, capsule, convex or compound sensor, a number in kg/m³.
+
 A fast body already stops on static bodies. `ccdEnabled: true` also stops it on kinematic and dynamic bodies, not on another body that has it.
 
 **Returns:** `DynamicBodyHandle`

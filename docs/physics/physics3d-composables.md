@@ -88,7 +88,7 @@ A second body composable throws `PHYSICS3D:BODY_ALREADY_EXISTS`. The body is bui
 
 `mass` is the total mass of a dynamic body, 1 kg with none, whatever shapes it holds: the `density` of a shape has no effect on it. Before, each shape added its density x volume: to keep that weight, give `mass` = old mass (1 with none) + density x volume of each shape. A body made by `physics.createBody` still adds them.
 
-A sensor of an actor changes nothing to how its body moves: no weight, no centre, no turn. Only sensors count: a body with no other shape keeps their weight. Still counts: a convex or mesh sensor, a sensor after a convex, mesh, heightfield or removed shape, a sensor added after the build, and a sensor from the service.
+A sensor of an actor changes nothing to how its body moves: no weight, no centre, no turn. Only sensors count: a body with no other shape keeps their weight. A sensor from the service does the same. To give it a weight on a body of `physics.createBody`, set `density` on a box, sphere, capsule, convex or compound sensor, a number in kg/m³.
 
 A body starts at the pose of the actor's 3D node, or at its `initialPosition` and `initialRotation` when you give them. A pool acquire puts it at the node pose again, and a reused `dynamic` or `kinematic` body starts still.
 

@@ -1,6 +1,7 @@
 //! What a sensor weighs, in one place (#2009). A sensor with its density left out gives its
 //! body no mass, no centre and no inertia, unless no other shape of the body weighs.
 
+use super::validate::check_collider_density;
 use super::*;
 use rapier3d::dynamics::RigidBodyAdditionalMassProps as Added;
 
@@ -15,10 +16,14 @@ pub(super) fn build_with_ids(builder: ColliderBuilder, ids: u128) -> Collider {
     let left_out = builder.user_data & LEFT_OUT != 0;
     let mut collider = builder.user_data(ids).build();
     if left_out {
-        let kept = u128::from(collider.density().to_bits()) << KEPT_SHIFT;
-        collider.user_data |= LEFT_OUT | kept;
+        collider.user_data |= left_out_bits(collider.density());
     }
     collider
+}
+
+/// The `user_data` bits of a density left out, for a collider with `density` when it counts.
+fn left_out_bits(density: f32) -> u128 {
+    LEFT_OUT | (u128::from(density.to_bits()) << KEPT_SHIFT)
 }
 
 /// The mass a body got of its own, and whether an earlier count gave it a centre.
@@ -47,6 +52,47 @@ fn is_zone(collider: &Collider) -> bool {
 }
 
 impl PhysicsWorld3D {
+    /// The density an add export reads: that of a sensor. A solid's number is not read.
+    ///
+    /// # Errors
+    /// [`Physics3DError::InvalidCollider`] for a sensor's NaN, infinite or negative number.
+    pub(crate) fn sensor_density(
+        is_sensor: bool,
+        density: Option<f32>,
+    ) -> Result<Option<f32>, Physics3DError> {
+        let read = density.filter(|_| is_sensor);
+        if let Some(density) = read {
+            check_collider_density(density)?;
+        }
+        Ok(read)
+    }
+
+    /// The rule for a collider an export has just added: `given` is the density it has as a
+    /// sensor, `None` when left out. A given 0 counts as left out on a body with a mass, and a
+    /// body built with its mass weighs no shape.
+    ///
+    /// # Errors
+    /// [`Physics3DError::BodyNotFound`] or [`Physics3DError::ColliderNotFound`].
+    pub(crate) fn set_added_density(
+        &mut self,
+        slot: u32,
+        collider_id: u32,
+        given: Option<f32>,
+    ) -> Result<(), Physics3DError> {
+        let body = self.require_body(slot)?;
+        let rb = self.rigid_body_set.get(body);
+        let with_mass = rb.is_some_and(|rb| own_mass(rb).0 > 0.0);
+        let total_mass = rb.is_some_and(|rb| rb.user_data == TOTAL_MASS);
+        let collider = self.collider_mut(slot, collider_id)?;
+        match given.filter(|&density| !(with_mass && density == 0.0)) {
+            None => collider.user_data |= left_out_bits(collider.density()),
+            Some(density) if !total_mass => collider.set_density(density),
+            Some(_) => {}
+        }
+        self.recount_mass(body);
+        Ok(())
+    }
+
     /// Counts the mass of `body` again, at once: call it after each change of its colliders or of
     /// its kind. Solids alone, or sensors alone, are left to Rapier unless a density or a centre
     /// changes.

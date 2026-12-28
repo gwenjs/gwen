@@ -73,9 +73,8 @@ export interface Physics3DColliderOptions {
   /**
    * When true, generates collision events but produces no physical response.
    * A sensor of an actor changes nothing to how its body moves: no weight, no centre, no turn.
-   * Only sensors count: a body with no other shape keeps their weight. Still counts: a convex or
-   * mesh sensor, a sensor after a convex, mesh, heightfield or removed shape, a sensor added
-   * after the build, and a sensor from the service.
+   * Only sensors count: a body with no other shape keeps their weight. A sensor from the service
+   * does the same, unless it has a `density`.
    * @default false
    */
   isSensor?: boolean | undefined;
@@ -90,8 +89,10 @@ export interface Physics3DColliderOptions {
    */
   restitution?: number | undefined;
   /**
-   * Collider density in kg/m³. Only the convex collider export receives it on the WASM backend.
-   * Box, sphere, capsule, mesh and heightfield colliders ignore it.
+   * Collider density in kg/m³, on a body of the service. A box, sphere or capsule reads it on a
+   * sensor only: left out or `0`, the sensor weighs nothing beside a shape that weighs, and a
+   * solid has 1. A convex reads it on a solid too, and takes that of `material` when left out.
+   * Mesh and heightfield colliders ignore it.
    * @default 1.0
    */
   density?: number;
@@ -106,8 +107,8 @@ export interface Physics3DColliderOptions {
    * Material preset name. Built-in names are `default`, `ice`, `rubber`, and `metal`.
    * An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`. Resolved on the WASM backend only.
    * Preset values fill friction and restitution when those fields are omitted. An explicit
-   * number, `0` included, overrides that one field. The preset density reaches the convex
-   * collider export only.
+   * number, `0` included, overrides that one field. The preset density reaches a convex
+   * collider only, and is not a `density` given to a sensor.
    */
   material?: string;
   /**
@@ -286,7 +287,8 @@ export type ConvexColliderHandle3D = BodyCollider;
  * Specification for a single primitive shape within a compound collider.
  *
  * All offsets are in local body space (metres). `isSensor`, `friction`, and
- * `restitution` default to `false`, `0.5`, and `0.0` respectively when omitted.
+ * `restitution` default to `false`, `0.5`, and `0.0` respectively when omitted. `density`, in
+ * kg/m³, is read on a sensor only: left out or `0`, it weighs nothing beside a shape that weighs.
  */
 export type CompoundShapeSpec =
   | {
@@ -303,6 +305,7 @@ export type CompoundShapeSpec =
       isSensor?: boolean;
       friction?: number;
       restitution?: number;
+      density?: number;
     }
   | {
       type: "sphere";
@@ -313,6 +316,7 @@ export type CompoundShapeSpec =
       isSensor?: boolean;
       friction?: number;
       restitution?: number;
+      density?: number;
     }
   | {
       type: "capsule";
@@ -324,6 +328,7 @@ export type CompoundShapeSpec =
       isSensor?: boolean;
       friction?: number;
       restitution?: number;
+      density?: number;
     };
 
 /**
@@ -338,7 +343,7 @@ export interface CompoundColliderOptions3D {
 }
 
 type WithSensor<S> = S extends unknown
-  ? Omit<S, "isSensor"> & {
+  ? Omit<S, "isSensor" | "density"> & {
       /** Events only, holds nothing. @default false */
       sensor?: boolean;
       /** Renamed to `sensor`. The service call keeps `isSensor`. */

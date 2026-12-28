@@ -435,7 +435,7 @@ fn an_overflow_keeps_the_count_at_1024() -> Result<(), Physics3DError> {
     for slot in 0..46 {
         engine.physics3d_add_body(slot, 0.0, 0.0, 0.0, 1, 1.0, 0.0, 0.0)?;
         engine.physics3d_add_box_collider(
-            slot, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, true, 0.5, 0.0, ALL_BITS, ALL_BITS, 0, None,
+            slot, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, true, 0.5, 0.0, ALL_BITS, ALL_BITS, 0, None, None,
         )?;
     }
     engine.physics3d_step(1.0 / 60.0)?;
@@ -477,7 +477,7 @@ fn queries_return_the_miss_array_and_hit_arrays() -> Result<(), Physics3DError> 
     assert_eq!(miss, vec![0.0]);
     add(&mut engine, 1, 0.0, 0)?;
     let attached = engine.physics3d_add_box_collider(
-        1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL_BITS, ALL_BITS, 1, None,
+        1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL_BITS, ALL_BITS, 1, None, None,
     )?;
     assert_eq!(u8::from(attached), 1);
     engine.physics3d_step(0.016)?;
@@ -531,7 +531,7 @@ fn assert_hit(hit: Hit, slot: u32, distance: f32) {
 fn add_box(engine: &mut Engine, slot: u32, x: f32) -> Result<(), Physics3DError> {
     add(engine, slot, x, 0)?;
     engine.physics3d_add_box_collider(
-        slot, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL_BITS, ALL_BITS, 1, None,
+        slot, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL_BITS, ALL_BITS, 1, None, None,
     )?;
     Ok(())
 }
@@ -670,7 +670,7 @@ fn a_body_at_slot_u32_max_is_still_found_when_ignore_is_u32_max() -> Result<(), 
 fn an_ignored_body_with_two_colliders_is_skipped_whole() -> Result<(), Physics3DError> {
     let mut engine = engine_with_boxes(&NEAR_AND_FAR)?;
     engine.physics3d_add_box_collider(
-        1, 0.5, 0.5, 0.5, 2.0, 0.0, 0.0, false, 0.5, 0.0, ALL_BITS, ALL_BITS, 2, None,
+        1, 0.5, 0.5, 0.5, 2.0, 0.0, 0.0, false, 0.5, 0.0, ALL_BITS, ALL_BITS, 2, None, None,
     )?;
     engine.physics3d_step(0.016)?;
     let mut world = world_with_boxes(&NEAR_AND_FAR)?;
@@ -709,7 +709,7 @@ fn engine_with_wall(x: f32) -> Result<Engine, Physics3DError> {
     init(&mut engine);
     add(&mut engine, 1, x, 0)?;
     engine.physics3d_add_box_collider(
-        1, 0.5, 10.0, 10.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL_BITS, ALL_BITS, 1, None,
+        1, 0.5, 10.0, 10.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL_BITS, ALL_BITS, 1, None, None,
     )?;
     engine.physics3d_step(0.016)?;
     Ok(engine)

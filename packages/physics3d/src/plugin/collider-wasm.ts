@@ -70,8 +70,12 @@ export function addColliderWasm(
   const oy = finalOptions.offsetY ?? 0;
   const oz = finalOptions.offsetZ ?? 0;
   const shape = finalOptions.shape;
-  // The last, optional argument of the three primitive exports.
+  // The last, optional arguments of the three primitive exports. Rust reads a density on a
+  // sensor only.
   const oneWay: [] | [number] = finalOptions.oneWay ? [1] : [];
+  const given = finalOptions.density;
+  const tail: [] | [number] | [number, number] =
+    given === undefined ? oneWay : [oneWay[0] ?? 0, given];
 
   if (shape.type === "box") {
     return callPhysics3DExport(ctx, "physics3d_add_box_collider", () =>
@@ -89,7 +93,7 @@ export function addColliderWasm(
         membership,
         filter,
         colliderId,
-        ...oneWay,
+        ...tail,
       ),
     );
   }
@@ -107,14 +111,15 @@ export function addColliderWasm(
         membership,
         filter,
         colliderId,
-        ...oneWay,
+        ...tail,
       ),
     );
   }
   if (shape.type === "capsule") {
-    // The argument after `oneWay`. Left out for Y.
+    // The argument after `oneWay`. Left out for Y, with no density after it.
     const axis = finalOptions.axis === "x" ? 1 : finalOptions.axis === "z" ? 2 : 0;
-    const last: [] | [number] | [number, number] = axis ? [oneWay[0] ?? 0, axis] : oneWay;
+    const last: [] | [number] | [number, number] | [number, number, number] =
+      given !== undefined ? [oneWay[0] ?? 0, axis, given] : axis ? [oneWay[0] ?? 0, axis] : oneWay;
     return callPhysics3DExport(ctx, "physics3d_add_capsule_collider", () =>
       liveWasmBridge(ctx.wasmBridge).physics3d_add_capsule_collider(
         idx,
@@ -300,6 +305,8 @@ export function addColliderWasm(
     return added;
   }
   if (shape.type === "convex") {
+    // The density of the preset or the default is not one a sensor was given.
+    const preset: [] | [number] = given === undefined ? [1] : [];
     return callPhysics3DExport(ctx, "physics3d_add_convex_collider", () =>
       liveWasmBridge(ctx.wasmBridge).physics3d_add_convex_collider(
         idx,
@@ -314,6 +321,7 @@ export function addColliderWasm(
         membership,
         filter,
         colliderId,
+        ...preset,
       ),
     );
   }
