@@ -4,8 +4,11 @@ import { Physics3DErrorCodes } from "../errors/codes";
 import type { Physics3DColliderOptions } from "../types/colliders";
 import type { PluginContext } from "./plugin-context";
 
-/** NaN, infinite or negative. */
-const isBad = (density: number): boolean => !(Number.isFinite(density) && density >= 0);
+/** NaN, infinite or negative, as the 32-bit float Rust reads. */
+const isBad = (density: number): boolean => {
+  const read = Math.fround(density);
+  return !(Number.isFinite(read) && read >= 0);
+};
 
 /**
  * The `density` of a zone of a composable.

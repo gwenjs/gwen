@@ -663,7 +663,7 @@ Cause. Dev only, level warn, once per actor name and engine (`packages/physics3d
 
 ### PHYSICS3D:DENSITY_IGNORED {#physics3d-density-ignored}
 
-Cause. Dev only, level warn, once per engine and kind of shape (`packages/physics3d/src/plugin/density-warning.ts#warnIgnoredDensity`). A collider was given a `density` that does nothing: a solid of an actor, a solid box, sphere, capsule or compound part of the service, or a mesh or a heightfield, solid or zone. A zone of another shape, the density of a `material` preset and a solid convex on a body of `physics.createBody` log nothing. A production build logs nothing. Fix. For the weight, set `mass` on the body. For a zone that counts, set `sensor: true` on a box, sphere, capsule, convex or compound shape. Else remove `density`.
+Cause. Dev only, level warn, once per engine and kind of shape (`packages/physics3d/src/plugin/density-warning.ts#warnIgnoredDensity`). A collider was given a `density` that does nothing: a solid of an actor, a solid box, sphere, capsule or compound part of the service, or a mesh or a heightfield, solid or zone. A zone of another shape, the density of a `material` preset and a solid convex on a body of `physics.createBody` log nothing. One exception to "does nothing": a solid convex added by `physics.addCollider` to a kinematic or static actor weighs its `density` once the body is made dynamic. A production build logs nothing. Fix. For the weight, set `mass` on the body. For a zone that counts, set `sensor: true` on a box, sphere, capsule, convex or compound shape. Else remove `density`.
 
 ### PHYSICS3D:INVALID_BODY_KIND {#physics3d-invalid-body-kind}
 
