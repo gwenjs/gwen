@@ -37,6 +37,11 @@ export class WorldGroups {
     });
   }
 
+  /** What {@link freeAfter} takes, read before a call that can be refused. */
+  get taken(): number {
+    return this.bits.size;
+  }
+
   /** Runs one call of the game. If it throws, the bits it took are free again. */
   whole<T>(call: () => T): T {
     const taken = this.bits.size;
@@ -81,7 +86,8 @@ export class WorldGroups {
     return bit;
   };
 
-  private freeAfter(taken: number): void {
+  /** Frees the bits taken since `taken` was read: the call was refused. */
+  freeAfter(taken: number): void {
     for (const key of [...this.bits.keys()].slice(taken)) this.bits.delete(key);
   }
 }
