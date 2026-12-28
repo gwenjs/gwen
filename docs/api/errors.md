@@ -445,7 +445,7 @@ Cause. A feature the config sets to `false` is still needed. `resolveFeatures` (
 
 ### VITE:CONTRACT_ENTRY_MISSING {#vite-contract-entry-missing}
 
-Cause. A module imports a `#gwen/<entry>` that is neither an entry of core nor linked: no module listed in `modules` implements it, or the name is misspelt. `gwen:engine-entry` (`packages/vite/src/plugins/engine-entry.ts`) throws this error in the build and on the dev server, and stops the feature scan of the build, so `VITE:FEATURE_SCAN_TIMEOUT` does not follow. The message is `"#gwen/<entry>", imported by <file>, has no implementation. List in "modules" of gwen.config.ts a module that implements it.`, with the file from the project root; a pre-bundled package is named by its entry file. An `import type` of the entry is not an error. Fix. List in `modules` of `gwen.config.ts` a module that implements the entry, or correct its name.
+Cause. A module imports a `#gwen/<entry>` that is neither an entry of core nor linked: no module listed in `modules` implements it, or the name is misspelt. `gwen:engine-entry` (`packages/vite/src/plugins/engine-entry.ts`) throws this error in the build and on the dev server, and stops the feature scan of the build, so `VITE:FEATURE_SCAN_TIMEOUT` does not follow. The message is `"#gwen/<entry>", imported by <file>, has no implementation. List in "modules" of gwen.config.ts a module that implements it.`, with the file from the project root; a pre-bundled package is named by its entry file. An `import type` of the entry is not an error. Under Vitest nothing is thrown: a suite may mock the entry. Fix. List in `modules` of `gwen.config.ts` a module that implements the entry, or correct its name.
 <!-- errors-table:end VITE -->
 
 ## @gwenjs/math
