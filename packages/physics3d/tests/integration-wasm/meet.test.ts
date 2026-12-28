@@ -10,6 +10,7 @@ import {
   useSelf,
   useTransform3D,
 } from "#gwen/actor";
+import { onUpdate } from "#gwen/system";
 import { hotReplaceActor } from "@gwenjs/core/testing";
 import { entityIndex, type EntityId } from "@gwenjs/schema";
 import {
@@ -176,6 +177,52 @@ async function open() {
 const still = (hero: Hero) => hero.move({ x: 0, y: 0, z: 0 }, DT);
 
 describe("hero.onMeet 3D", () => {
+  it("dt 0 tells nothing and forgets nobody", async () => {
+    const world = await open();
+    const floor = await world.floor();
+    const wall = await world.box([SIDE + 0.1, 0]);
+    const hero = await world.bare();
+    await world.advance(1);
+    // A move with no callback: the hero stands on the floor, and nobody was told of it.
+    still(hero);
+    await world.advance(1);
+    const told: EntityId[] = [];
+    hero.onMeet((other) => told.push(other));
+    hero.move({ x: 0, y: 0, z: 0 }, 0);
+    expect(told, "in the pause").toEqual([]);
+    // The move hits the wall. It waits for the step: the hero is not on the wall yet.
+    hero.move({ x: 0.2 / DT, y: 0, z: 0 }, DT);
+    hero.move({ x: 0, y: 0, z: 0 }, 0);
+    hero.move({ x: 0.2 / DT, y: 0, z: 0 }, DT);
+    expect(told, "after the pause").toEqual([floor, wall]);
+  });
+
+  it("two heroes in a pause are told nothing", async () => {
+    const world = await open();
+    const floor = await world.floor();
+    const mine = await world.box([SIDE, 0]);
+    const theirs = await world.box([8 + SIDE, 0]);
+    const guide = (made: Hero) => onUpdate((dt) => made.move({ x: 0, y: 0, z: 0 }, dt));
+    const first = await world.bare(0, undefined, guide);
+    const second = await world.bare(8, undefined, guide);
+    // Moves with no callback: nobody is told.
+    await world.advance(2);
+    const told = [first, second].map((hero) => {
+      const list: EntityId[] = [];
+      hero.onMeet((other) => list.push(other));
+      return list;
+    });
+    const release = world.engine.time.holdSimulation("pause");
+    await world.advance(3);
+    expect(told, "in the pause").toEqual([[], []]);
+    release();
+    await world.advance(1);
+    expect(told, "after it").toEqual([
+      [floor, mine],
+      [floor, theirs],
+    ]);
+  });
+
   it("lands", async () => {
     for (const kind of ["kinematic", "dynamic"] as const) {
       const world = await open();
