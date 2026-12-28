@@ -3979,6 +3979,7 @@ const MATRIX_REPOSITORIES = [
   "assets",
   "audio",
   "inspector",
+  "sprite",
 ];
 
 /** @param {string} job @returns {string[]} */
