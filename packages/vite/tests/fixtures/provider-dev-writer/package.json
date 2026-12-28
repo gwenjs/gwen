@@ -1,0 +1,13 @@
+{
+  "name": "fixture-provider-dev-writer",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./module": "./module.js"
+  },
+  "dependencies": {
+    "@gwenjs/kit": "*",
+    "fixture-provider-dev-state": "*"
+  }
+}
