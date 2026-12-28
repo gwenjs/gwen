@@ -1009,32 +1009,38 @@ fn jump_leaves_a_falling_lift() -> Checked {
 #[test]
 fn hero_climbs_a_step_on_a_falling_lift() -> Checked {
     const HALF: f32 = 0.25;
-    const STEP: f32 = 0.3;
+    // Each case: the step, the rate, the lift speed, the walk speed and `vy`.
+    let mut cases = Vec::new();
+    for hz in [30.0, 60.0] {
+        for speed in [0.0, 1.0, 3.0, 5.0] {
+            for (walk, vy) in [(2.0, 0.0), (2.0, -3.0), (3.0, 0.0), (3.0, -3.0)] {
+                cases.push((0.3, hz, speed, walk, vy));
+            }
+        }
+    }
+    // A step 1 cm under the step height is climbed in bursts: no gap is closed between two.
+    cases.extend([2.0, 3.0].map(|walk| (0.34, 120.0, 2.0, walk, -8.0)));
     for dir in DIRS {
-        for hz in [30.0, 60.0] {
-            for speed in [0.0, 1.0, 3.0, 5.0] {
-                for (walk, vy) in [(2.0, 0.0), (2.0, -3.0), (3.0, 0.0), (3.0, -3.0)] {
-                    for from in [0.0, 0.013, 0.03, 0.05, 0.07, 0.09] {
-                        let mut lift = Lift::new(hz, HALF, 0.2)?;
-                        // A step whose face is 1 m from the hero, on the lift itself.
-                        let face = ColliderBuilder::cuboid(4.0, STEP / 2.0, 2.0);
-                        let at = Vector::new(5.0 * dir, HALF + STEP / 2.0, 0.0);
-                        attach(&mut lift.world, 5, face.translation(at));
-                        let handle = lift.world.entity_handles[&0];
-                        let start = Vector::new(-dir * from, HALF + REST, 0.0);
-                        lift.world.rigid_body_set[handle].set_translation(start, true);
-                        lift.vx = walk * dir;
-                        let down = Vector::Y * -speed;
-                        let mut read = None;
-                        for _ in 0..(1.5 * hz) as usize {
-                            read = Some(lift.step_with(down, vy)?);
-                        }
-                        let over = pos(&lift.world, 0) - pos(&lift.world, 5);
-                        let up = over.x * dir > 1.5 && (over.y - HALF - STEP - REST).abs() < 0.03;
-                        let case = (dir, hz, speed, walk, vy, from, over, read);
-                        holds(up && look(&lift.world, 0).2 == 5, case);
-                    }
+        for &(step, hz, speed, walk, vy) in &cases {
+            for from in [0.0, 0.013, 0.03, 0.05, 0.07, 0.09] {
+                let mut lift = Lift::new(hz, HALF, 0.2)?;
+                // A step whose face is 1 m from the hero, on the lift itself.
+                let face = ColliderBuilder::cuboid(4.0, step / 2.0, 2.0);
+                let at = Vector::new(5.0 * dir, HALF + step / 2.0, 0.0);
+                attach(&mut lift.world, 5, face.translation(at));
+                let handle = lift.world.entity_handles[&0];
+                let start = Vector::new(-dir * from, HALF + REST, 0.0);
+                lift.world.rigid_body_set[handle].set_translation(start, true);
+                lift.vx = walk * dir;
+                let down = Vector::Y * -speed;
+                let mut read = None;
+                for _ in 0..(2.0 * hz) as usize {
+                    read = Some(lift.step_with(down, vy)?);
                 }
+                let over = pos(&lift.world, 0) - pos(&lift.world, 5);
+                let up = over.x * dir > 1.5 && (over.y - HALF - step - REST).abs() < 0.03;
+                let case = (dir, step, hz, speed, walk, vy, from, over, read);
+                holds(up && look(&lift.world, 0).2 == 5, case);
             }
         }
     }

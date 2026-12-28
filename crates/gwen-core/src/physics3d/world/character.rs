@@ -370,19 +370,6 @@ impl PhysicsWorld3D {
             from.translation += bare
                 .move_shape(dt, &queries, hull, &position, Vector::ZERO, |_| {})
                 .translation;
-            // A platform that fell left one frame of its fall under the hero: the snap closes it, if
-            // it reaches that far. A move up is left alone.
-            let fell = follow > 0.0 && carrier.is_some_and(|(_, carry)| carry.y < 0.0);
-            if let Some(snap) = cc.snap_to_ground.filter(|_| fell) {
-                let options = ShapeCastOptions {
-                    target_distance: length(cc.offset),
-                    stop_at_penetration: false,
-                    max_time_of_impact: length(snap),
-                    compute_impact_geometry_on_penetration: true,
-                };
-                let under = queries.cast_shape(&from, -Vector::Y, hull, options);
-                from.translation.y -= under.map_or(0.0, |(_, hit)| hit.time_of_impact);
-            }
         }
 
         // Collect collisions for optional impulse application.
@@ -438,6 +425,24 @@ impl PhysicsWorld3D {
             let (moved, hits) = own_move(whole);
             (moved, hits, 0.0)
         });
+
+        // A platform that fell leaves one frame of its fall under the hero: the snap closes it, if
+        // it reaches that far. It comes after the own move, and leaves a move up or a climb alone.
+        let fell = carrier.is_some_and(|(_, carry)| carry.y < 0.0);
+        let own_rise = translation.y - (from.translation.y - position.translation.y);
+        let climbs = left > 0.0 || own_rise > 2.0 * cc.normal_nudge_factor;
+        if let Some(snap) = cc.snap_to_ground.filter(|_| fell && !climbs) {
+            let options = ShapeCastOptions {
+                target_distance: length(cc.offset),
+                stop_at_penetration: false,
+                max_time_of_impact: length(snap),
+                compute_impact_geometry_on_penetration: true,
+            };
+            let mut at = position;
+            at.translation += translation;
+            let under = queries.cast_shape(&at, -Vector::Y, hull, options);
+            translation.y -= under.map_or(0.0, |(_, hit)| hit.time_of_impact);
+        }
 
         // The carry is a second cast that ignores the platform: a wall still stops it.
         let mut rise = 0.0;
