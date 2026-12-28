@@ -54,9 +54,8 @@ Un paquet qu'un jeu installe doit réexporter ces types : avec pnpm strict, un j
 ## Texte à l'écran
 
 - `name` nomme le texte, ce n'est pas une clé unique : deux appelants qui demandent "score" ont chacun leur texte.
-- Plusieurs textes dans un même coin s'empilent, le premier créé en haut ; un texte caché ne prend pas de place.
-- `useHudText` s'appelle dans un acteur, un système ou une scène.
-- Le texte part avec son propriétaire, est caché tant que son propriétaire dort ou attend dans un pool, et reste à l'écran sous une scène modale.
+- Plusieurs textes dans un même coin s'empilent, le premier créé en haut ; un texte caché ne prend pas de place. Les textes appartiennent à tout l'écran, pas à un viewport : avec deux viewports, ou quand l'un disparaît, ils restent dans les coins de l'écran.
+- `useHudText` s'appelle dans un acteur, un système ou une scène. Le texte part avec son propriétaire, est caché tant que son propriétaire dort ou attend dans un pool, et reste à l'écran sous une scène modale.
 - Le texte s'affiche tel qu'il est écrit : les espaces sont gardés, `\n` fait une ligne, sans retour à la ligne automatique.
 - Un texte vide, ou jamais donné, ne prend pas de place dans la pile, comme un texte caché.
 - L'apparence du texte (police, couleur, prise CSS) appartient à chaque renderer.

@@ -3,7 +3,6 @@ import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
 import { defineScene, onEnter } from "@gwenjs/core/scene";
 import * as glue from "@gwenjs/core/wasm/light/factory";
 import * as renderer from "@gwenjs/renderer-core";
-import type { AssetKind, AssetRef, AssetValue } from "@gwenjs/schema";
 
 const HERO = "/pictures/hero.png";
 const crowd: renderer.Picture[] = [];
@@ -16,17 +15,9 @@ const Walker = defineActor(definePrefab([]), () => {
   return {};
 });
 
-const bitmaps = new Map<string, ImageBitmap>();
-
-function getAsset<K extends AssetKind>(ref: AssetRef<K>): AssetValue<K>;
-function getAsset(ref: AssetRef): unknown {
-  return bitmaps.get(ref.url);
-}
-
 export const Main = defineScene("main", () => {
   const engine = useEngine();
   const walker = useActor(Walker);
-  engine.provide("assets", { has: (ref) => bitmaps.has(ref.url), get: getAsset });
 
   onEnter(() => {
     globalThis.__pictures = {
@@ -46,7 +37,6 @@ export const Main = defineScene("main", () => {
       },
       // A second engine needs the same core glue as the generated entry.
       createEngine: () => createEngine({ glue }),
-      keep: (url, bitmap) => void bitmaps.set(url, bitmap),
     };
     for (let each = 0; each < 10; each++) walker.spawn();
   });

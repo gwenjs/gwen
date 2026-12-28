@@ -71,8 +71,15 @@ function missing(rules: readonly Rule[]): string[] {
   );
 }
 
+/** A point of a renderer-core page. With `comment`, the doc comment says it too. */
+interface Point {
+  readonly en: string;
+  readonly fr: string;
+  readonly comment?: true;
+}
+
 /** The points of `pictureOf`, all on its page; those of its contract in its doc comment too. */
-const PICTURE_POINTS = [
+const PICTURE_POINTS: readonly Point[] = [
   {
     comment: true,
     en: "While the file loads, `source` is undefined and `ready` is pending.",
@@ -139,7 +146,7 @@ const PICTURE_POINTS = [
 ];
 
 /** The points of `checkHexColor`, on its page and in its doc comment. */
-const COLOUR_POINTS = [
+const COLOUR_POINTS: readonly Point[] = [
   {
     comment: true,
     en: "In development, a text that is not `#rgb` or `#rrggbb` throws `RENDERER:COLOR_INVALID`, with the colour received and the two forms.",
@@ -356,10 +363,7 @@ describe("docs #gwen/visual rules", () => {
   it("pictures and colours pages", () => {
     const enCore = flat(read("docs/api/renderer-core.md"));
     const frCore = flat(read("docs/fr/api/renderer-core.md"));
-    const written = (
-      source: string,
-      rules: readonly { readonly en: string; readonly fr: string; readonly comment?: true }[],
-    ) => {
+    const written = (source: string, rules: readonly Point[]) => {
       const inCode = docComments(readSource(source));
       return rules.flatMap((rule) => [
         { place: "EN page", text: enCore, words: rule.en },

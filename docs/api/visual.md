@@ -54,9 +54,8 @@ A package that a game installs must export these types again: under strict pnpm,
 ## Screen text
 
 - `name` names the text, it is not a unique key: two callers that ask for "score" have one text each.
-- Several texts in one corner are stacked, the first created on top; a hidden text takes no place.
-- `useHudText` is called in an actor, a system or a scene.
-- The text leaves with its owner, is hidden while its owner sleeps or waits in a pool, and stays on the screen under a modal scene.
+- Several texts in one corner are stacked, the first created on top; a hidden text takes no place. The texts belong to the whole screen, not to a viewport: with two viewports, or when one goes away, they stay in the corners of the screen.
+- `useHudText` is called in an actor, a system or a scene. The text leaves with its owner, is hidden while its owner sleeps or waits in a pool, and stays on the screen under a modal scene.
 - The text shows as written: spaces are kept, `\n` makes a line, there is no automatic wrap.
 - An empty text, or one that was never set, takes no place in the stack, like a hidden one.
 - The look of the text (font, colour, CSS hook) belongs to each renderer.

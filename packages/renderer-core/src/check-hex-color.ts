@@ -1,6 +1,4 @@
-/**
- * @file The development check of a colour, for every renderer.
- */
+/** @file The development check of a colour, for every renderer. */
 import { GwenError } from "@gwenjs/schema";
 import { RendererErrorCodes } from "./errors.generated.js";
 

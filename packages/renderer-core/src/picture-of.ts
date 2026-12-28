@@ -1,14 +1,12 @@
-/**
- * @file The pictures of each engine, for the renderers that draw pixels (canvas, WebGL).
- */
+/** @file The pictures of each engine, for the renderers that draw pixels (canvas, WebGL). */
 import { createEngineLocal } from "#gwen/core";
-import { GwenError, type AssetRef, type AssetValue, type GwenPluginEngine } from "@gwenjs/schema";
+import { GwenError, type AssetRef, type GwenPluginEngine } from "@gwenjs/schema";
 import { RendererErrorCodes } from "./errors.generated.js";
 
 /** One picture file of one engine. */
 export interface Picture {
   /** What to draw. Undefined until it can be drawn. */
-  readonly source: AssetValue<"image"> | undefined;
+  readonly source: HTMLImageElement | undefined;
   /** Settles once: resolves when `source` is there, rejects when the file cannot be loaded. */
   readonly ready: Promise<void>;
 }
@@ -44,30 +42,16 @@ function load(url: string, forget: () => void): Picture {
 }
 
 /**
- * The picture of `ref`, for a renderer that draws pixels.
- *
- * While the file loads, `source` is undefined and `ready` is pending. It is the same object for
- * everybody, and it is filled in place: a renderer reads `source` when it draws and draws nothing
- * until then. There is no placeholder.
+ * The picture of `ref`, for a renderer that draws pixels: `{ source, ready }`.
+ * While the file loads, `source` is undefined and `ready` is pending.
  *
  * Two looks, or ten actors, with one url get the same object, so one load. The url is the file:
- * another `key` changes nothing, and each engine has its own pictures. A url already known comes
- * first, then `assets.has(ref)`, then a load. When `assets` is still loading the file, the loader
- * loads it too: `AssetsService` has no way to wait for it.
+ * another `key` changes nothing, and each engine has its own pictures.
  *
  * A picture that cannot be loaded rejects `ready` with `RENDERER:IMAGE_LOAD_FAILED`: the url is in
  * the message and the browser error is its `cause`. The engine forgets the url: the next
  * `pictureOf` is a new object and a new request. The old object stays failed. The loader never
- * tries again alone. `ready` stays rejected and is not caught inside: when no renderer handles it,
- * the browser reports it, with the url. A renderer must not swallow it.
- *
- * The loader holds the engine weakly and opens nothing else, so there is nothing to call when the
- * engine ends. A load that ends after the engine throws nothing. It never closes an `ImageBitmap`
- * of `assets`: it is not its own. The GPU textures belong to each renderer.
- *
- * A picture of the official `assets` package is an `ImageBitmap`, with its alpha already
- * multiplied. What the loader makes itself is always an `HTMLImageElement`, not multiplied.
- * `pictureOf` changes nothing: a WebGL renderer tests `source instanceof ImageBitmap`.
+ * tries again alone.
  *
  * A url of another origin is loaded with `crossOrigin = "anonymous"`, else a canvas and WebGL
  * refuse its pixels later. A url of the same origin gets no attribute, so a CSS picture of the
@@ -81,11 +65,7 @@ export function pictureOf(engine: GwenPluginEngine, ref: AssetRef<"image">): Pic
   const byUrl = pictures.get(engine);
   const known = byUrl.get(ref.url);
   if (known !== undefined) return known;
-  const assets = engine.tryInject("assets");
-  const picture =
-    assets?.has(ref) === true
-      ? { source: assets.get(ref), ready: Promise.resolve() }
-      : load(ref.url, () => byUrl.delete(ref.url));
+  const picture = load(ref.url, () => byUrl.delete(ref.url));
   byUrl.set(ref.url, picture);
   return picture;
 }

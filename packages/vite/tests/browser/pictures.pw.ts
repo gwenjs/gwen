@@ -355,31 +355,3 @@ test("another origin needs CORS", async ({ page }) => {
     await other.close();
   }
 });
-
-test("an asset makes no request", async ({ page }) => {
-  const paths = requested(page);
-  await serve(page);
-  await open(page);
-
-  const seen = await page.evaluate(async () => {
-    const game = globalThis.__pictures;
-    if (game === undefined) return undefined;
-    const bitmap = await createImageBitmap(new ImageData(2, 2));
-    game.keep("/pictures/packed.png", bitmap);
-    const packed = game.ask("/pictures/packed.png");
-    await packed.ready;
-    // `assets` does not have this one yet, as while it loads it: the loader loads it too.
-    const early = game.ask("/pictures/early.png");
-    await early.ready;
-    game.keep("/pictures/early.png", bitmap);
-    return {
-      fromAssets: packed.source === bitmap,
-      oneObject: game.ask("/pictures/early.png") === early,
-      ownImage: early.source instanceof HTMLImageElement,
-    };
-  });
-
-  expect(seen).toEqual({ fromAssets: true, oneObject: true, ownImage: true });
-  expect(asked(paths, "/pictures/packed.png")).toBe(0);
-  expect(asked(paths, "/pictures/early.png")).toBe(1);
-});
