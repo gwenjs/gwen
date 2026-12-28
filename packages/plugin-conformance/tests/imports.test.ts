@@ -34,6 +34,7 @@ const ALL_CHECKS = [
   "hooks",
   "test-mocks",
   "peers",
+  "side-effects",
   "manifest",
 ];
 

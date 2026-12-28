@@ -66,7 +66,7 @@ it("entry imports satisfy the core peer", { timeout: SLOW_TEST_MS }, async () =>
   // Bare `#gwen` and `#gwenx/core` are not rows: nothing is imported from core.
   const bare = 'import "#gwen";\nimport "#gwenx/core";\n';
   expect(await check(bare, { [CORE]: CORE_RANGE })).toEqual([
-    'PEER_UNUSED package.json:20 peer "@gwenjs/core" is declared but src never uses it',
+    'PEER_UNUSED package.json:21 peer "@gwenjs/core" is declared but src never uses it',
   ]);
 });
 

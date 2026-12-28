@@ -115,6 +115,7 @@ describe("checkPluginPackage manifest", () => {
         "hooks",
         "test-mocks",
         "peers",
+        "side-effects",
         "manifest",
       ]);
       // publint cannot parse a BOM package.json: that is its one finding.

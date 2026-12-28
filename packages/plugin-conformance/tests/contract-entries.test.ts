@@ -129,7 +129,7 @@ describe("contract entries", { timeout: SLOW_TEST_MS }, () => {
       expect(await check({ "src/a.ts": source }, peers), id).toEqual([]);
     }
 
-    const unused = `PEER_UNUSED package.json:20 peer "${CORE}" is declared but src never uses it`;
+    const unused = `PEER_UNUSED package.json:21 peer "${CORE}" is declared but src never uses it`;
     expect(await check({ "src/a.ts": 'import "#gwen/visaul";\n' }, peers)).toContain(unused);
     expect(await check({ "tests/a.test.ts": 'import "#gwen/visual";\n' }, peers)).toEqual([unused]);
   });

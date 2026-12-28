@@ -51,7 +51,7 @@ describe("checkPluginPackage", () => {
     const finding = requireFinding(report.findings[0]);
     expect(finding.code).toBe(ConformanceErrorCodes.EXPORTS_INVALID);
     expect(finding.file).toBe("package.json");
-    expect(finding.line).toBe(9);
+    expect(finding.line).toBe(10);
     expect(finding.message).toBe('export "./dist/index.js" of subpath "." is missing');
   });
 
@@ -212,6 +212,7 @@ describe("checkPluginPackage", () => {
         "hooks",
         "test-mocks",
         "peers",
+        "side-effects",
         "manifest",
       ]);
       expect(report.findings).toEqual([]);
@@ -231,7 +232,7 @@ describe("checkPluginPackage", () => {
       [
         [
           ConformanceErrorCodes.PUBLINT,
-          15,
+          16,
           'pkg.exports["./x/*"] is ./dist/x/*.js but does not match any files.',
         ],
       ],
@@ -570,6 +571,7 @@ describe("checkPluginPackage", () => {
   "name": "@fixture/null-target",
   "version": "0.0.0",
   "type": "module",
+  "sideEffects": false,
   "license": "MPL-2.0",
   "exports": {
     ".": null,
@@ -1563,7 +1565,7 @@ describe("artifact checks of checkPluginPackage", () => {
       [
         ConformanceErrorCodes.PUBLINT,
         "package.json",
-        19,
+        20,
         "pkg.repository is nope which isn't a valid shorthand value supported by npm. Consider using an object that references a repository.",
       ],
     ]);
@@ -1583,7 +1585,7 @@ describe("artifact checks of checkPluginPackage", () => {
     [
       ConformanceErrorCodes.ATTW,
       "package.json",
-      11,
+      12,
       'UntypedResolution at "./module" (node16-esm, bundler)',
     ],
   ];
@@ -1614,7 +1616,7 @@ describe("artifact checks of checkPluginPackage", () => {
         names.map((name, index) => [
           ConformanceErrorCodes.ATTW,
           "package.json",
-          15 + index * 3,
+          16 + index * 3,
           `UntypedResolution at "./${name}" (node16-esm, bundler)`,
         ]),
       );
@@ -1652,7 +1654,7 @@ describe("artifact checks of checkPluginPackage", () => {
 
     const report = await checkPluginPackage({ root, profile: "plugin" });
     expect(summary(report)).toEqual([
-      [ConformanceErrorCodes.ATTW, "package.json", 6, 'FalseCJS in "dist/index.d.cts"'],
+      [ConformanceErrorCodes.ATTW, "package.json", 7, 'FalseCJS in "dist/index.d.cts"'],
     ]);
   });
 
@@ -1675,6 +1677,7 @@ describe("artifact checks of checkPluginPackage", () => {
     const root = await openPackage();
     const manifest = {
       license: "MPL-2.0",
+      sideEffects: false,
       exports: { ".": "./dist/index.js", "./module": "./dist/module.js" },
       gwen: { type: "plugin" },
     };

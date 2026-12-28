@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "license": "MPL-2.0",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
