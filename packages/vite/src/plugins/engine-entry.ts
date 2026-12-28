@@ -3,11 +3,16 @@
  * A plugin package in `node_modules` writes `#gwen/<x>` and declares no `imports` field. The
  * entry resolves to the project's core, never to a core nested in the plugin, so the plugin and
  * the project share one engine. A contract entry resolves the same way, to the file of the module
- * that implements it.
+ * that implements it. An entry that is neither of core nor linked fails the build and the dev
+ * server with `VITE:CONTRACT_ENTRY_MISSING`.
  */
 import path from "node:path";
-import type { Plugin } from "vite";
+import { GwenError } from "@gwenjs/schema";
+import type { DevEnvironment, Plugin } from "vite";
+import { ViteErrorCodes } from "../errors.generated.js";
 import { ENGINE_ENTRIES, engineEntryTarget } from "../pipeline/canonical.js";
+import { pathWithoutQuery } from "../pipeline/parse.js";
+import type { GwenFeaturesApi } from "./features.js";
 
 const PREFIX = "#gwen/";
 
@@ -28,21 +33,70 @@ export function optimizerExternals(links: ContractLinks = new Map()): string[] {
   return [...entryIds(links), ...[...links].map(([name, file]) => `${PREFIX}${name}?${file}`)];
 }
 
+/** The part of the api of `gwen:features` this plugin calls. */
+type ScanStop = Pick<GwenFeaturesApi, "stopScan">;
+
+function canStopScan(api: unknown): api is ScanStop {
+  return (
+    typeof api === "object" &&
+    api !== null &&
+    "stopScan" in api &&
+    typeof api.stopScan === "function"
+  );
+}
+
+/**
+ * The file that imports, from the project root. The dev server hands a chunk of the dependency
+ * optimizer for a pre-bundled package: it is named by the entry file of that package.
+ */
+function importerName(root: string, importer: string, dev: DevEnvironment | undefined): string {
+  let file = pathWithoutQuery(importer);
+  const optimizer = dev?.depsOptimizer;
+  if (optimizer?.isOptimizedDepFile(importer) === true) {
+    const source = optimizer.metadata.depInfoList.find((dep) => dep.file === file)?.src;
+    // A chunk that several packages share has no source.
+    if (source === undefined) return "a pre-bundled package";
+    file = source;
+  }
+  if (!path.isAbsolute(file)) return file.replace("\0", "");
+  return path.relative(root, file).split(path.sep).join("/");
+}
+
+function missingEntry(id: string, from: string | undefined): GwenError {
+  const imported = from === undefined ? "" : `, imported by ${from},`;
+  // The fix is part of the message: a production build drops a hint.
+  return new GwenError(
+    ViteErrorCodes.CONTRACT_ENTRY_MISSING,
+    `"${id}"${imported} has no implementation. ` +
+      `List in "modules" of gwen.config.ts a module that implements it.`,
+    { composable: "gwen" },
+  );
+}
+
 /** @param links - The contract links of the project. Absent: the entries of core only. */
 export function gwenEngineEntryPlugin(links?: () => ContractLinks | undefined): Plugin {
   let projectRoot = process.cwd();
+  let features: ScanStop | undefined;
   return {
     name: "gwen:engine-entry",
     enforce: "pre",
     configResolved(config) {
       projectRoot = config.root;
+      const api: unknown = config.plugins.find((plugin) => plugin.name === "gwen:features")?.api;
+      features = canStopScan(api) ? api : undefined;
     },
-    resolveId(id) {
+    resolveId(id, importer) {
       // A bare `#gwen` is not an entry.
       if (!id.startsWith(PREFIX)) return null;
       // A core entry wins over a link of the same name.
       const target = engineEntryTarget(id) ?? links?.()?.get(id.slice(PREFIX.length));
-      if (target === undefined) return null;
+      if (target === undefined) {
+        // The modules that wait for the feature scan must not keep the failed build open.
+        features?.stopScan(this.environment.name);
+        const dev = this.environment.mode === "dev" ? this.environment : undefined;
+        const from = importer === undefined ? undefined : importerName(projectRoot, importer, dev);
+        throw missingEntry(id, from);
+      }
       return this.resolve(target, path.join(projectRoot, "package.json"), { skipSelf: true });
     },
   };
