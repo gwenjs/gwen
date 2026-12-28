@@ -10,9 +10,7 @@
  *   RENDERER_CONTRACT_VERSION,
  *   type RendererService,
  *   type LayerDef,
- *   type SpriteHandle,
  *   type HTMLHandle,
- *   type MeshHandle,
  *   RendererErrorCodes,
  *   RendererAlreadyRegisteredError,
  * } from '@gwenjs/renderer-core'
@@ -27,11 +25,7 @@ export {
   type SurfaceRendererService,
   type RenderView,
   type LayerDef,
-  type AnimOpts,
-  type SpriteHandle,
   type HTMLHandle,
-  type AnimatorHandle,
-  type MeshHandle,
 } from "./types.js";
 
 export { writeCameraViews } from "./write-camera-views.js";
