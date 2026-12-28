@@ -663,7 +663,7 @@ Cause. Dev seulement, niveau warn, une fois par nom d'acteur et par moteur (`pac
 
 ### PHYSICS3D:DENSITY_IGNORED {#physics3d-density-ignored}
 
-Cause. Dev seulement, niveau warn, une fois par moteur et par genre de forme (`packages/physics3d/src/plugin/density-warning.ts#warnIgnoredDensity`). Un collider a reçu une `density` sans effet : un solide d'un acteur, un solide boîte, sphère, capsule ou partie de compound du service, ou un mesh ou un heightfield, solide ou zone. Une zone d'une autre forme, la densité d'un preset `material` et un solide convexe sur un corps de `physics.createBody` n'écrivent rien. Une build de production n'écrit rien. Fix. Pour le poids, donnez `mass` au corps. Pour une zone qui compte, mettez `sensor: true` sur une forme boîte, sphère, capsule, convexe ou compound. Sinon retirez `density`.
+Cause. Dev seulement, niveau warn, une fois par moteur et par genre de forme (`packages/physics3d/src/plugin/density-warning.ts#warnIgnoredDensity`). Un collider a reçu une `density` sans effet : un solide d'un acteur, un solide boîte, sphère, capsule ou partie de compound du service, ou un mesh ou un heightfield, solide ou zone. Une zone d'une autre forme, la densité d'un preset `material` et un solide convexe sur un corps de `physics.createBody` n'écrivent rien. Une exception à « sans effet » : un solide convexe ajouté par `physics.addCollider` à un acteur cinématique ou statique pèse sa `density` dès que le corps devient dynamique. Une build de production n'écrit rien. Fix. Pour le poids, donnez `mass` au corps. Pour une zone qui compte, mettez `sensor: true` sur une forme boîte, sphère, capsule, convexe ou compound. Sinon retirez `density`.
 
 ### PHYSICS3D:INVALID_BODY_KIND {#physics3d-invalid-body-kind}
 
