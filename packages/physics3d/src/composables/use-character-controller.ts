@@ -55,6 +55,7 @@ export interface UseCharacterControllerHandle {
   /**
    * Moves the body by `velocity * dt`, stopped and deflected by what it touches. The body is
    * there after the next physics step. Does nothing while the actor has no live body.
+   * A `dt` of 0, as in a pause, does nothing: the move that waits and the three reads stay.
    * @param velocity - Wanted velocity in m/s. Add the gravity yourself. `y > 0` is a jump.
    * @param dt - Frame time in seconds.
    * @throws {GwenError} `PHYSICS3D:NOT_INITIALIZED` after the plugin teardown,
@@ -174,6 +175,8 @@ export function useCharacterController(
     move(velocity: Vec3, dt: number): void {
       if (ctx === undefined) return;
       requireLiveController(ctx, entityId);
+      // A pause: no move runs, so no list of the bodies met is there to hear.
+      if (dt === 0) return;
       const current = live();
       if (current === undefined) return;
       const registration = ctx.ccRegistrations.get(slot);

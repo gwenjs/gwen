@@ -473,7 +473,7 @@ describe("useCharacterController 2D", () => {
     ] as const) {
       expect(codeOf(() => walker.hero.move(velocity, dt))).toBe("PHYSICS2D:INVALID_QUERY");
     }
-    // A refused move leaves the last answer, and `dt` 0 is a move.
+    // A refused move leaves the last answer, and `dt` 0 does nothing.
     expect(walker.hero.grounded).toBe(true);
     expect(codeOf(() => walker.hero.move(ZERO, 0))).toBe("no error");
     for (const options of [{ slopeLimit: Number.NaN }, { stepHeight: -1 }, { snapToGround: -1 }]) {

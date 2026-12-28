@@ -58,7 +58,7 @@ These are the 3D options. All are optional. Lengths are in metres.
 - `groundNormal`: the normal of that ground, else `null`.
 - `groundEntity`: the entity of that ground, else `null`. A collider with no entity gives `null`.
 
-The three describe the end of the last `move()`. They are `false` and `null` before the first one, and again after a `teleport`, a disable, a pool release or a hot swap. While the actor has no live body, `move()` does nothing. After the plugin teardown it throws `PHYSICS3D:NOT_INITIALIZED` or `PHYSICS2D:NOT_INITIALIZED`. In 3D a world holds 32 character controllers. The spawn of the 33rd throws `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`.
+The three describe the end of the last `move()`. They are `false` and `null` before the first one, and again after a `teleport`, a disable, a pool release or a hot swap. While the actor has no live body, `move()` does nothing. A `move()` with a `dt` of 0, as in a pause, does nothing: the move that waits stays, the three keep what they said and `onMeet` tells nothing. After the plugin teardown it throws `PHYSICS3D:NOT_INITIALIZED` or `PHYSICS2D:NOT_INITIALIZED`. In 3D a world holds 32 character controllers. The spawn of the 33rd throws `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`.
 
 ## Teleport
 

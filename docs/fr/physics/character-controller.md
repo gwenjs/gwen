@@ -58,7 +58,7 @@ Ce sont les options 3D. Toutes sont facultatives. Les longueurs sont en mètres.
 - `groundNormal` : la normale de ce sol, sinon `null`.
 - `groundEntity` : l'entité de ce sol, sinon `null`. Un collider sans entité donne `null`.
 
-Les trois décrivent la fin du dernier `move()`. Ils valent `false` et `null` avant le premier, puis de nouveau après un `teleport`, une désactivation, un retour au pool ou un remplacement à chaud. Tant que l'acteur n'a pas de corps actif, `move()` ne fait rien. Après le démontage du plugin, il lève `PHYSICS3D:NOT_INITIALIZED` ou `PHYSICS2D:NOT_INITIALIZED`. En 3D, un monde contient 32 contrôleurs de personnage. L'apparition du 33e lève `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`.
+Les trois décrivent la fin du dernier `move()`. Ils valent `false` et `null` avant le premier, puis de nouveau après un `teleport`, une désactivation, un retour au pool ou un remplacement à chaud. Tant que l'acteur n'a pas de corps actif, `move()` ne fait rien. Un `move()` avec un `dt` de 0, comme pendant une pause, ne fait rien : le déplacement en attente reste, les trois gardent leur valeur et `onMeet` ne signale rien. Après le démontage du plugin, il lève `PHYSICS3D:NOT_INITIALIZED` ou `PHYSICS2D:NOT_INITIALIZED`. En 3D, un monde contient 32 contrôleurs de personnage. L'apparition du 33e lève `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`.
 
 ## Téléporter
 
