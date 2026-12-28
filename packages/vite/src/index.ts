@@ -48,12 +48,12 @@ import {
   optimizerEnabled,
 } from "./pipeline/registry.js";
 import { createTransformPipeline } from "./pipeline/transform-pipeline.js";
-import { entryIds, optimizerExternals } from "./plugins/engine-entry.js";
+import { entryIds } from "./plugins/engine-entry.js";
+import { prebundleExternals, providerIncludes } from "./provider-prebundle.js";
 import { createVariantGuard } from "./transforms/variant-guard.js";
 import { coversCore, enginePluginPackages } from "./ssr-no-external.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-
 export type { CoreVariant } from "./core-variant.generated";
 
 export interface GwenPluginOptions extends GwenDebugOption, RootOption {
@@ -266,12 +266,12 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
             "@gwenjs/core/scene/module",
             "@gwenjs/core/tween/module",
             "@gwenjs/core > @gwenjs/kit",
+            ...providerIncludes(_app, root),
           ],
           exclude: prebundleExclude(),
-          // A plugin package linked from a workspace can sit next to a tsconfig that maps `#gwen/<x>`
-          // to the core source. The optimizer would bundle a second core into the plugin chunk.
-          // Kept as an import, the dev server rewrites it to the project's core chunk.
-          rolldownOptions: { external: optimizerExternals(_app?.contractLinks) },
+          // A linked plugin can sit next to a tsconfig that maps `#gwen/<x>` to the core source.
+          // Kept as an import, `#gwen/<x>` or a linked declared package is not bundled again.
+          rolldownOptions: { external: prebundleExternals(_app, root) },
         },
         resolve: {
           dedupe: ["@gwenjs/core", "@gwenjs/kit"],
