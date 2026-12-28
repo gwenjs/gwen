@@ -126,6 +126,165 @@ test("cancels an in-progress run for the same ref", () => {
   assert.equal(cancelsInProgress(yaml, "push"), false);
 });
 
+/**
+ * The `==` of GitHub Actions: text ignores case, other types compare as numbers.
+ *
+ * @param {unknown} left
+ * @param {unknown} right
+ */
+function looseEquals(left, right) {
+  if (typeof left === "string" && typeof right === "string")
+    return left.toLowerCase() === right.toLowerCase();
+  return Number(left) === Number(right);
+}
+
+/**
+ * Evaluates one expression of ci.yml for the `github` context of an event.
+ * It knows `==`, `!=`, `&&`, `||`, parentheses, quoted text, `true`, `always()`
+ * and `github.*` fields (null when missing). Anything else fails the test.
+ *
+ * @param {string} source
+ * @param {Record<string, unknown>} github
+ * @returns {unknown}
+ */
+function evaluateExpression(source, github) {
+  const tokens =
+    source.match(/'(?:[^']|'')*'|==|!=|&&|\|\||\(|\)|always\(\)|[A-Za-z_][\w.-]*|\S/g) ?? [];
+  let at = 0;
+  const or = () => {
+    let value = and();
+    while (tokens[at] === "||") {
+      at++;
+      const right = and();
+      value = value || right;
+    }
+    return value;
+  };
+  const and = () => {
+    let value = equality();
+    while (tokens[at] === "&&") {
+      at++;
+      const right = equality();
+      value = value && right;
+    }
+    return value;
+  };
+  const equality = () => {
+    let value = operand();
+    while (tokens[at] === "==" || tokens[at] === "!=") {
+      const negate = tokens[at++] === "!=";
+      value = looseEquals(value, operand()) !== negate;
+    }
+    return value;
+  };
+  const operand = () => {
+    const token = tokens[at++] ?? "";
+    if (token === "(") {
+      const value = or();
+      assert.equal(tokens[at++], ")", source);
+      return value;
+    }
+    if (token.startsWith("'")) return token.slice(1, -1).replaceAll("''", "'");
+    if (token === "true" || token === "always()") return true;
+    assert.match(token, /^github(\.[\w-]+)+$/, `unsupported "${token}" in: ${source}`);
+    return token
+      .split(".")
+      .slice(1)
+      .reduce((node, key) => node?.[key] ?? null, github);
+  };
+  const result = or();
+  assert.equal(at, tokens.length, `unread text in: ${source}`);
+  return result;
+}
+
+const PUSH_RUN = { workflow: "CI", event_name: "push", ref: "refs/heads/v1-alpha", event: {} };
+
+/**
+ * A pull_request run. GitHub gives a merged pull request the ref of its base.
+ *
+ * @param {number} number
+ * @param {{ draft?: boolean, merged?: boolean }} [state]
+ */
+function pullRequestRun(number, { draft = false, merged = false } = {}) {
+  return {
+    workflow: "CI",
+    event_name: "pull_request",
+    ref: merged ? "refs/heads/v1-alpha" : `refs/pull/${number}/merge`,
+    event: { pull_request: { number, draft, merged } },
+  };
+}
+
+/**
+ * @param {string} yaml
+ * @param {Record<string, unknown>} github
+ */
+function concurrencyOf(yaml, github) {
+  /** @param {string} key */
+  const text = (key) =>
+    (concurrencyValue(yaml, key) ?? "").replace(/\$\{\{(.*?)\}\}/g, (_, source) =>
+      String(evaluateExpression(source, github) ?? ""),
+    );
+  return { group: text("group"), cancel: text("cancel-in-progress") === "true" };
+}
+
+/**
+ * @param {string} yaml
+ * @param {string} id
+ * @param {Record<string, unknown>} github
+ */
+function jobRuns(yaml, id, github) {
+  const condition = jobIf(jobBlock(yaml, id))
+    .trim()
+    .replace(/^if:\s*/, "");
+  return Boolean(evaluateExpression(condition, github));
+}
+
+test("a pull request run and a push run never share a concurrency group", () => {
+  const yaml = readCi();
+  const push = concurrencyOf(yaml, PUSH_RUN).group;
+  assert.notEqual(concurrencyOf(yaml, pullRequestRun(2080, { merged: true })).group, push);
+  assert.notEqual(concurrencyOf(yaml, pullRequestRun(2080)).group, push);
+});
+
+test("a pull request keeps one concurrency group before and after its merge", () => {
+  const yaml = readCi();
+  const open = concurrencyOf(yaml, pullRequestRun(2080));
+  assert.deepEqual(concurrencyOf(yaml, pullRequestRun(2080)), open);
+  assert.equal(open.cancel, true);
+  assert.equal(concurrencyOf(yaml, pullRequestRun(2080, { merged: true })).group, open.group);
+  assert.notEqual(concurrencyOf(yaml, pullRequestRun(2081)).group, open.group);
+});
+
+test("an event on a merged pull request runs no job", () => {
+  const yaml = readCi();
+  /** @param {Record<string, unknown>} github */
+  const runs = (github) => ({
+    changes: jobRuns(yaml, "changes", github),
+    status: jobRuns(yaml, "ci-status", github),
+  });
+  assert.deepEqual(runs(pullRequestRun(2080, { merged: true })), { changes: false, status: false });
+  assert.deepEqual(runs(pullRequestRun(2080)), { changes: true, status: true });
+  assert.deepEqual(runs(pullRequestRun(2080, { draft: true })), { changes: false, status: true });
+  assert.deepEqual(runs(PUSH_RUN), { changes: true, status: true });
+
+  // Every other job is skipped with `changes`: it needs it, and nothing in its `if` overrides that.
+  /** @param {string} id @returns {string[]} */
+  const needs = (id) =>
+    /^ {4}needs: \[([^\]]*)\]$/m.exec(jobBlock(yaml, id))?.[1]?.split(", ") ?? [];
+  /** @param {string} id @returns {boolean} */
+  const needsChanges = (id) => needs(id).some((need) => need === "changes" || needsChanges(need));
+  const others = jobIds(yaml).filter((id) => id !== "changes" && id !== "ci-status");
+  assert.ok(others.length > 0);
+  for (const id of others) {
+    assert.equal(needsChanges(id), true, `${id} does not need changes`);
+    assert.doesNotMatch(
+      jobIf(jobBlock(yaml, id)),
+      /always\(|failure\(|cancelled\(|!(?!=)|[>|]-?$/,
+      id,
+    );
+  }
+});
+
 test("runs verify-red against the pull request base", () => {
   const yaml = readCi();
   assert.match(yaml, /scripts\/verify-red\.sh/);
