@@ -28,7 +28,7 @@ hud.useHudText("score", "top-left").set("12");
 - `useBox` and `useImage` are called in the factory of an actor.
 - A look follows the drawn pose of the actor (place, rotation, scale). No call per frame.
 - An actor with no 2D transform is drawn at (0, 0) of the world, rotation 0, scale 1.
-- `anchor` goes from 0 to 1. The default is the centre.
+- `anchor` takes any finite number. The default is the centre. From 0 to 1 it is a point of the look; outside, the look is beside the actor: `anchor: [0.5, 2]` on a life bar puts it above. No renderer clamps it.
 - Without a camera, (0, 0) is the centre of the screen at zoom 1, and one unit is one CSS pixel.
 - Nothing is drawn while the actor sleeps or waits in a pool.
 - An actor given back to its pool while a modal scene covers its own scene is not drawn.
@@ -47,8 +47,19 @@ hud.useHudText("score", "top-left").set("12");
 - `flipX` and `flipY` do not move the box. `tint` multiplies.
 - `pixelated` is fixed for the life of the look.
 - A renderer knows nothing about animation.
+- A renderer can use [`@gwenjs/renderer-core`](/api/renderer-core): `checkHexColor` throws `RENDERER:COLOR_INVALID` on a wrong colour in development, and `pictureOf` loads each picture file once for each engine, or rejects with `RENDERER:IMAGE_LOAD_FAILED`.
 
 A package that a game installs must export these types again: under strict pnpm, a game cannot import `@gwenjs/schema`.
+
+## Screen text
+
+- `name` names the text, it is not a unique key: two callers that ask for "score" have one text each.
+- Several texts in one corner are stacked, the first created on top; a hidden text takes no place.
+- `useHudText` is called in an actor, a system or a scene.
+- The text leaves with its owner, is hidden while its owner sleeps or waits in a pool, and stays on the screen under a modal scene.
+- The text shows as written: spaces are kept, `\n` makes a line, there is no automatic wrap.
+- An empty text, or one that was never set, takes no place in the stack, like a hidden one.
+- The look of the text (font, colour, CSS hook) belongs to each renderer.
 
 ## Colours
 

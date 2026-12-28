@@ -344,6 +344,47 @@ Contract properties (`name`, `contractVersion`, `layers`, `getLayerElement`,
 `mount`, `unmount`, `resize`, `setStatsCollector`, `flush`) always take precedence
 over same-named keys in `extension`.
 
+### `pictureOf(engine, ref)`
+
+The picture of an `AssetRef<'image'>`, for a renderer that draws pixels: `{ source, ready }`.
+
+```ts check
+import { pictureOf, type Picture } from '@gwenjs/renderer-core'
+import type { AssetRef, GwenPluginEngine } from '@gwenjs/schema'
+
+declare const engine: GwenPluginEngine
+declare const ref: AssetRef<'image'>
+declare const context: CanvasRenderingContext2D
+
+const picture: Picture = pictureOf(engine, ref)
+function draw(): void {
+  if (picture.source !== undefined) context.drawImage(picture.source, 0, 0)
+}
+```
+
+- While the file loads, `source` is undefined and `ready` is pending. It is the same object for everybody, and it is filled in place: a renderer reads `source` when it draws and draws nothing until then. There is no placeholder.
+- Two looks, or ten actors, with one url get the same object, so one load. The url is the file: another `key` changes nothing, and each engine has its own pictures. A url already known comes first, then `assets.has(ref)`, then a load. When `assets` is still loading the file, the loader loads it too: `AssetsService` has no way to wait for it.
+- A picture that cannot be loaded rejects `ready` with `RENDERER:IMAGE_LOAD_FAILED`: the url is in the message and the browser error is its `cause`. The engine forgets the url: the next `pictureOf` is a new object and a new request. The old object stays failed. The loader never tries again alone. `ready` stays rejected and is not caught inside: when no renderer handles it, the browser reports it, with the url. A renderer must not swallow it.
+- The loader holds the engine weakly and opens nothing else, so there is nothing to call when the engine ends. A load that ends after the engine throws nothing. After `engine.stop()`, `pictureOf` throws `CORE:ENGINE_DISPOSED`. It never closes an `ImageBitmap` of `assets`: it is not its own. The GPU textures belong to each renderer.
+- A picture of `@gwenjs/assets` is an `ImageBitmap`, with its alpha already multiplied. What the loader makes itself is always an `HTMLImageElement`, not multiplied. `pictureOf` changes nothing: a WebGL renderer tests `source instanceof ImageBitmap`.
+- A url of another origin is loaded with `crossOrigin = "anonymous"`, else a canvas and WebGL refuse its pixels later. A url of the same origin gets no attribute, so a CSS picture of the same file can use the same cache. The server of the other origin must send `Access-Control-Allow-Origin`, with `*` or the origin of the game. Without it: `RENDERER:IMAGE_LOAD_FAILED`.
+
+### `checkHexColor(color)`
+
+In development, a text that is not `#rgb` or `#rrggbb` throws `RENDERER:COLOR_INVALID`, with the colour received and the two forms. It is for every renderer: a value typed `BoxLook` or `HexColor` first is checked for its `#` only by the types.
+
+In production it does nothing and adds no byte to a game.
+
+```ts check
+import { checkHexColor } from '@gwenjs/renderer-core'
+import type { HexColor } from '@gwenjs/schema'
+
+export function paint(context: CanvasRenderingContext2D, color: HexColor): void {
+  checkHexColor(color)
+  context.fillStyle = color
+}
+```
+
 ### `RenderHostPlugin(options?)`
 
 ```ts check
@@ -793,6 +834,8 @@ const RendererErrorCodes = {
   SCREEN_TO_WORLD_PERSPECTIVE: 'RENDERER:SCREEN_TO_WORLD_PERSPECTIVE',
   MOUNT_FAILED:             'RENDERER:MOUNT_FAILED',
   CONFORMANCE_FAILED:       'RENDERER:CONFORMANCE_FAILED',
+  IMAGE_LOAD_FAILED:        'RENDERER:IMAGE_LOAD_FAILED',
+  COLOR_INVALID:            'RENDERER:COLOR_INVALID',
 } as const
 
 const shown: typeof Real = RendererErrorCodes

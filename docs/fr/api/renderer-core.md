@@ -238,6 +238,47 @@ Hôte `screenService`. `devicePixelRatio` vaut `1` avant tout appel à `setConta
 | `devicePixelRatio` | `1` avant `setContainerSize`, puis le dernier argument `dpr`. |
 | `setContainerSize(width, height, dpr?)` | Met à jour la taille du conteneur. `dpr` est optionnel. |
 
+## `pictureOf(engine, ref)`
+
+L'image d'un `AssetRef<'image'>`, pour un renderer qui dessine des pixels : `{ source, ready }`.
+
+```ts check
+import { pictureOf, type Picture } from '@gwenjs/renderer-core'
+import type { AssetRef, GwenPluginEngine } from '@gwenjs/schema'
+
+declare const engine: GwenPluginEngine
+declare const ref: AssetRef<'image'>
+declare const context: CanvasRenderingContext2D
+
+const picture: Picture = pictureOf(engine, ref)
+function draw(): void {
+  if (picture.source !== undefined) context.drawImage(picture.source, 0, 0)
+}
+```
+
+- Tant que le fichier charge, `source` est indéfini et `ready` est en attente. C'est le même objet pour tous, rempli sur place : un renderer lit `source` quand il dessine et ne dessine rien avant. Il n'y a pas d'image d'attente.
+- Deux looks, ou dix acteurs, avec une même url reçoivent le même objet, donc un seul chargement. L'url désigne le fichier : une autre `key` ne change rien, et chaque moteur a ses propres images. Une url déjà connue passe d'abord, puis `assets.has(ref)`, puis un chargement. Quand `assets` charge encore le fichier, le chargeur le charge aussi : `AssetsService` ne permet pas de l'attendre.
+- Une image qui ne peut pas être chargée rejette `ready` avec `RENDERER:IMAGE_LOAD_FAILED` : l'url est dans le message et l'erreur du navigateur est sa `cause`. Le moteur oublie l'url : le `pictureOf` suivant est un nouvel objet et une nouvelle requête. L'ancien objet reste en échec. Le chargeur ne réessaie jamais seul. `ready` reste rejetée et n'est pas attrapée à l'intérieur : quand aucun renderer ne la traite, le navigateur la signale, avec l'url. Un renderer ne doit pas l'avaler.
+- Le chargeur tient le moteur faiblement et n'ouvre rien d'autre : il n'y a rien à appeler à la fin du moteur. Un chargement qui finit après le moteur ne lève rien. Après `engine.stop()`, `pictureOf` lève `CORE:ENGINE_DISPOSED`. Il ne ferme jamais un `ImageBitmap` d'`assets` : ce n'est pas le sien. Les textures GPU appartiennent à chaque renderer.
+- Une image de `@gwenjs/assets` est un `ImageBitmap`, avec son alpha déjà multiplié. Ce que le chargeur fabrique lui-même est toujours un `HTMLImageElement`, non multiplié. `pictureOf` ne change rien : un renderer WebGL teste `source instanceof ImageBitmap`.
+- Une url d'une autre origine est chargée avec `crossOrigin = "anonymous"`, sinon un canvas et WebGL refuseraient ensuite ses pixels. Une url de la même origine ne reçoit aucun attribut : une image CSS du même fichier peut utiliser le même cache. Le serveur de l'autre origine doit envoyer `Access-Control-Allow-Origin`, avec `*` ou l'origine du jeu. Sans lui : `RENDERER:IMAGE_LOAD_FAILED`.
+
+## `checkHexColor(color)`
+
+En développement, un texte qui n'est ni `#rgb` ni `#rrggbb` lève `RENDERER:COLOR_INVALID`, avec la couleur reçue et les deux formes. Elle sert à tous les renderers : sur une valeur d'abord typée `BoxLook` ou `HexColor`, les types ne vérifient que le `#`.
+
+En production, elle ne fait rien et n'ajoute aucun octet au jeu.
+
+```ts check
+import { checkHexColor } from '@gwenjs/renderer-core'
+import type { HexColor } from '@gwenjs/schema'
+
+export function paint(context: CanvasRenderingContext2D, color: HexColor): void {
+  checkHexColor(color)
+  context.fillStyle = color
+}
+```
+
 ## Interfaces
 
 ### RendererService
@@ -751,6 +792,8 @@ const RendererErrorCodes = {
   SCREEN_TO_WORLD_PERSPECTIVE: 'RENDERER:SCREEN_TO_WORLD_PERSPECTIVE',
   MOUNT_FAILED:               'RENDERER:MOUNT_FAILED',
   CONFORMANCE_FAILED:         'RENDERER:CONFORMANCE_FAILED',
+  IMAGE_LOAD_FAILED:          'RENDERER:IMAGE_LOAD_FAILED',
+  COLOR_INVALID:              'RENDERER:COLOR_INVALID',
 } as const
 
 const shown: typeof Real = RendererErrorCodes

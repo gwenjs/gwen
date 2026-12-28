@@ -90,6 +90,10 @@ export type { SceneVeil, SceneVeilOptions } from "./use-veil.js";
 // ── Save storage ─────────────────────────────────────────────────────────────
 export { indexedDbStorage } from "./indexed-db-storage.js";
 
+// ── What a renderer of pixels needs ──────────────────────────────────────────
+export { pictureOf, type Picture } from "./picture-of.js";
+export { checkHexColor } from "./check-hex-color.js";
+
 // ── ScreenPlugin ─────────────────────────────────────────────────────────────
 export {
   ScreenErrorCodes,
