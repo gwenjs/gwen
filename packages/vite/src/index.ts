@@ -506,7 +506,13 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     pipeline,
     gwenHmrPlugin(pipeline.api, {}, { variant: () => _resolved?.engine.variant }),
     gwenEngineEntryPlugin(() => _app?.contractLinks),
-    prebundlePlugin(() => _app),
+    prebundlePlugin(
+      () => _app,
+      () => ({
+        pluginsDir: localPluginsScan.dir,
+        plugins: [...(_resolved?.plugins ?? []), ...(_resolved?.logger?.providers ?? [])],
+      }),
+    ),
     gwenDevStripPlugin(),
     gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }),
     gwenHooksPlugin({ autoImports: _sharedAutoImports }),

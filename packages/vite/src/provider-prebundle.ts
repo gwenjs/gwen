@@ -5,18 +5,25 @@
  * a pre-bundled plugin package holds a second copy: two module states per engine. A provider is
  * therefore pre-bundled through `@gwenjs/app`. A linked package a module declares is served from
  * its own files, so the optimizer keeps it as an import of each chunk that uses it. An installed
- * one is pre-bundled in the first run of the optimizer.
+ * one, and each dependency the game sources import, is pre-bundled in the first run of the optimizer.
  */
-import { existsSync, realpathSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { existsSync, realpathSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GwenApp } from "@gwenjs/app/resolve";
-import type { Plugin } from "vite";
+import type { Plugin, UserConfig } from "vite";
 import { optimizerExternals } from "./plugins/engine-entry.js";
 
 type DeclaredApp = Pick<
   GwenApp,
   "bootstrapDeclarations" | "pluginDeclarations" | "frameworkProviderSources" | "contractLinks"
 >;
+
+/** What of the resolved config names files the entry imports. */
+interface GameSources {
+  /** The folder of the local plugins. */
+  readonly pluginsDir: string | false | undefined;
+  readonly plugins: readonly { readonly src: string }[];
+}
 
 /** The real folder of the package of `specifier` seen from `from`, up the `node_modules` folders. */
 function packageDir(specifier: string, from: string): string | undefined {
@@ -79,12 +86,52 @@ export function prebundleExternals(app: DeclaredApp | undefined, root: string): 
 }
 
 /**
- * What the `optimizeDeps` lists of `gwen()` cannot hold. Each installed declared package is named
- * before the first run of the optimizer: one found later starts a second run, and the entry then
- * fails to import a provider of the first run. A declared package a chunk imports is resolved from
- * the project root: the chunk sits in the cache folder, which can be outside the project.
+ * Patterns, from `root`, of the game files the entry imports: the scenes, the local plugins and the
+ * declarations of the config that are a path.
  */
-export function prebundlePlugin(app: () => DeclaredApp | undefined): Plugin {
+function gameEntries({ pluginsDir, plugins }: GameSources, root: string): string[] {
+  const pattern = (file: string): string => relative(root, file).split(sep).join("/");
+  const entries = ["src/scenes/*.ts", "!src/scenes/_*"];
+  if (typeof pluginsDir === "string") {
+    const dir = pattern(resolve(root, pluginsDir));
+    entries.push(`${dir}/*.{ts,tsx}`, `!${dir}/*.{test.ts,test.tsx,d.ts}`);
+  }
+  for (const { src } of plugins) {
+    if (!src.startsWith(".") && !isAbsolute(src)) continue;
+    // `/src/x.ts` is read from the root, as the entry reads it.
+    const base = join(root, src);
+    const file = ["", ".ts", ".tsx", ".js"]
+      .map((extension) => `${base}${extension}`)
+      .find((path) => statSync(path, { throwIfNoEntry: false })?.isFile());
+    if (file !== undefined) entries.push(pattern(file));
+  }
+  return entries;
+}
+
+/**
+ * What the crawl of the optimizer starts from when the config of the game names no
+ * `optimizeDeps.entries`: the build input, else the pages. Naming entries replaces both, and the
+ * folders Vite leaves out with them.
+ */
+function viteEntries(config: UserConfig): string[] {
+  if (config.optimizeDeps?.entries !== undefined) return [];
+  const { build } = config;
+  const input = config.input ?? build?.rolldownOptions?.input ?? build?.rollupOptions?.input;
+  if (input === undefined) return ["**/*.html", "!**/__tests__/**", "!**/coverage/**"];
+  return typeof input === "string" ? [input] : Object.values(input);
+}
+
+/**
+ * What the `optimizeDeps` lists of `gwen()` cannot hold. Each installed declared package is named
+ * before the first run of the optimizer, and the crawl of that run starts from the game sources too:
+ * a dependency found later starts a second run, and the entry can then fail to import a provider of
+ * the first one. A declared package a chunk imports is resolved from the project root: the chunk
+ * sits in the cache folder, which can be outside the project.
+ */
+export function prebundlePlugin(
+  app: () => DeclaredApp | undefined,
+  sources: () => GameSources,
+): Plugin {
   let root = "";
   let cache = "";
   return {
@@ -97,11 +144,13 @@ export function prebundlePlugin(app: () => DeclaredApp | undefined): Plugin {
         const declared = app();
         if (declared === undefined) return;
         const excluded = config.optimizeDeps?.exclude ?? [];
-        const { installed } = modulePackages(declared, config.root ?? process.cwd());
+        const gameRoot = resolve(config.root ?? process.cwd());
+        const { installed } = modulePackages(declared, gameRoot);
         const include = installed.filter(
           (src) => !excluded.some((name) => src === name || src.startsWith(`${name}/`)),
         );
-        return { optimizeDeps: { include } };
+        const entries = [...viteEntries(config), ...gameEntries(sources(), gameRoot)];
+        return { optimizeDeps: { include, entries } };
       },
     },
     configResolved(config) {
