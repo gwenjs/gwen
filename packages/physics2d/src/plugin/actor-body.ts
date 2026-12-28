@@ -149,7 +149,7 @@ function build(
   if (ownsBody(st, entityId)) {
     throw new GwenError(Physics2DErrorCodes.BODY_ALREADY_EXISTS, "the actor already has a body.");
   }
-  // Before the reserve call: a group of a second table throws here.
+  // Before the reserve call: a 33rd group of the world throws here.
   const parts = colliders.map((collider) => partOf(seam, collider ?? REMOVED));
   const slot = entityIndex(entityId);
   const { kind = "fixed", ccdEnabled: ccd, initialVelocity: speed } = body ?? {};
@@ -242,7 +242,7 @@ function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
       );
     },
     setGroup(entityId, id, collider, inWorld) {
-      // Before the test: a group of a second table throws with no body in the world too.
+      // Before the test: a 33rd group of the world throws with no body in the world too.
       const [membership, filter] = seam.layers.bitsOf(collider, st);
       if (!inWorld) return;
       callPhysicsExport(st, "physics_set_collider_groups", () =>

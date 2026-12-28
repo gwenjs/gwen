@@ -176,25 +176,30 @@ async function probe(change: (wasm: Physics2DWasmBridge, slot: number) => void) 
 describe("physics2d collider groups setter through the real WASM", () => {
   it("groups", async () => {
     expect(PHYSICS2D_WASM_EXPORTS).toContain(GROUPS);
-    // [collider changed, its membership, its filter, the box holds]. `ground` is (1, 2) and `box`
-    // is (2, 1). The first case of each collider holds: the groups put back after a pass.
+    // [collider changed, its membership, its filter, the box holds]. The other collider keeps its
+    // own: `ground` is (1, 2) and `box` is (2, 1). One side listing the other is enough, so the
+    // pass needs both to fail. The first case of each collider holds: the groups put back.
     const cases = [
       ["box", 2, 1, true],
       ["box", 1, 2, false],
-      ["box", 4, 1, false],
-      ["box", 2, 4, false],
+      ["box", 4, 4, false],
+      ["box", 4, 1, true],
+      ["box", 2, 4, true],
       ["ground", 1, 2, true],
       ["ground", 2, 1, false],
-      ["ground", 4, 2, false],
-      ["ground", 1, 4, false],
+      ["ground", 4, 4, false],
+      ["ground", 4, 2, true],
+      ["ground", 1, 4, true],
     ] as const;
     for (const rest of RESTS) {
       for (const [on, membership, filter, holds] of cases) {
-        const made =
-          on === "box" ? { ground: { group: Groups.ground } } : { box: { group: Groups.box } };
-        const scene = await openScene(rest, made);
-        const { slot, id } = on === "box" ? scene.crate : scene.ground;
+        const scene = await openScene(rest);
+        const [target, other] =
+          on === "box" ? [scene.crate, scene.ground] : [scene.ground, scene.crate];
+        const [back, backFilter] = on === "box" ? [2, 1] : [1, 2];
+        const { slot, id } = target;
         const { entity } = scene.crate;
+        scene.wasm.physics_set_collider_groups(other.slot, other.id, backFilter, back);
         scene.wasm.physics_set_collider_groups(slot, id, membership, filter);
         await scene.advance(60);
         const { y } = scene.at(entity);
@@ -202,7 +207,6 @@ describe("physics2d collider groups setter through the real WASM", () => {
         expect(Math.abs(y - 0.5) < 0.02, label).toBe(holds);
         expect(y < -1, label).toBe(!holds);
         if (holds) continue;
-        const [back, backFilter] = on === "box" ? [2, 1] : [1, 2];
         scene.wasm.physics_set_collider_groups(slot, id, back, backFilter);
         scene.physics.teleportBody(entity, 0, 3);
         scene.physics.setLinearVelocity(entity, 0, 0);
@@ -216,7 +220,8 @@ describe("physics2d collider groups setter through the real WASM", () => {
     expect(PHYSICS2D_WASM_EXPORTS).toContain(GROUPS);
     const made = { slid: -1.1, peak: 1.5, rose: 0.8, stranger: true, touched: true };
     expect(await probe(() => undefined)).toEqual({ target: made, sibling: made });
-    const [membership, filter] = [4, 8];
+    // The bits of `platform` and `visitor`, the first two groups of the world.
+    const [membership, filter] = [1, 2];
     const applied = await probe((wasm, slot) =>
       wasm.physics_set_collider_groups(slot, 1, membership, 0),
     );
@@ -262,7 +267,7 @@ describe("physics2d collider groups setter through the real WASM", () => {
     const changed = await openScene(10);
     const kept = await openScene(10);
     expect(changed.crate.slot).toBe(kept.crate.slot);
-    changed.wasm.physics_set_collider_groups(changed.crate.slot, 20, ALL, 0);
+    changed.wasm.physics_set_collider_groups(changed.crate.slot, 20, 0, 0);
     await changed.advance(60);
     await kept.advance(60);
     expect(changed.at(changed.crate.entity).y).toBeLessThan(-1);
@@ -277,7 +282,7 @@ describe("physics2d collider groups setter through the real WASM", () => {
       [10, -9.81, ALL, ALL],
       [300, -9.81, ALL, ALL],
       [10, -9.81, 2, 1],
-      [10, 0, ALL, 0],
+      [10, 0, 0, 0],
     ] as const;
     for (const [rest, gravityY, membership, filter] of cases) {
       const scene = await openScene(rest, {}, gravityY);

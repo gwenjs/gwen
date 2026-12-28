@@ -39,7 +39,7 @@ export const QUALITY_PRESET_CODE = {
 /**
  * What the `groups` option of a query takes: a group of `defineCollisions`, or a list of them.
  * A group is its own bit: `[Groups.enemy]` sees the colliders whose `group` is `enemy`, whatever
- * they touch.
+ * they touch. A link is not membership: a collider whose group lists `enemy` is not seen.
  */
 export type GroupSelector = PhysicsGroup | readonly PhysicsGroup[];
 
@@ -116,8 +116,8 @@ interface RoundOptions {
   /**
    * The group of the collider, from `defineCollisions`.
    *
-   * @throws {GwenError} Dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of another table
-   * than the first one used in the world, by a collider or by a query.
+   * @throws {GwenError} 2D: `PHYSICS:INVALID_COLLISION_GROUPS` for the 33rd group of the world.
+   * 3D, dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of a second table.
    */
   group?: PhysicsGroup;
   /**

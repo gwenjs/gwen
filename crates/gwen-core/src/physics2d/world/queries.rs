@@ -224,12 +224,13 @@ impl PhysicsWorld {
         )
     }
 
+    /// A query is in no group: `filter` alone says what it sees, not what a collider lists.
     #[inline]
-    fn make_query_filter(membership: u32, filter: u32) -> QueryFilter<'static> {
+    fn make_query_filter(_membership: u32, filter: u32) -> QueryFilter<'static> {
         QueryFilter::new().groups(InteractionGroups::new(
-            Group::from_bits_truncate(membership),
+            Group::NONE,
             Group::from_bits_truncate(filter),
-            InteractionTestMode::And,
+            InteractionTestMode::Or,
         ))
     }
 

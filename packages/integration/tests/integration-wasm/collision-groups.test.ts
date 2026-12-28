@@ -332,7 +332,8 @@ describe.each([dim2d, dim3d])("$name collision groups", (dim) => {
     }
   });
 
-  it("second table", async () => {
+  // A 2D world takes the groups of any table: the compose tests of physics2d hold that.
+  it.runIf(dim.name === "3d")("second table", async () => {
     const A = defineCollisions({ player: ["ground"], ground: [] });
     const B = defineCollisions({ player: ["ground"], ground: [], enemy: [] });
     expect(B.player.name).toBe(A.player.name);

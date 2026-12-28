@@ -10,11 +10,11 @@ import { useWasmSurface } from "#gwen/bridge";
 import { tryUseEngine } from "@gwenjs/kit";
 import { createEntityId, entityIndex, GwenError, type GwenPluginEngine } from "@gwenjs/schema";
 import {
-  CollisionBits,
   createPhysicsPlugin,
   emitDisabledBodies,
   type GroupSelector,
   type PhysicsAdapter,
+  WorldGroups,
 } from "@gwenjs/physics-core";
 import type {} from "../augment";
 import { bodySeams, registerKinematicBodyCheck } from "../internal/body-owner.js";
@@ -125,7 +125,7 @@ function makeAdapter(
   const sensorTracker = ctx.sensors;
   const slot = tryUseEngine();
   const host = slot === undefined ? engine : asFullEngine(slot);
-  const layerRegistry = new CollisionBits();
+  const layerRegistry = new WorldGroups();
 
   function maskOf(groups: GroupSelector | undefined): number {
     return layerRegistry.queryBits(groups, 0);

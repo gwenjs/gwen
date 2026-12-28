@@ -175,13 +175,7 @@ fn a_live_sensor_switch_starts_and_ends_one_pair_2d() -> Result<(), Physics2DErr
         BodyType::Kinematic,
         layers(0b010, 0b001),
     )?;
-    add_box(
-        &mut world,
-        3,
-        0.0,
-        BodyType::Kinematic,
-        layers(0b100, 0b001),
-    )?;
+    add_box(&mut world, 3, 0.0, BodyType::Kinematic, layers(0b100, 0))?;
 
     let mut log = vec![step(&mut world)?];
     world.set_collider_sensor(1, 0, true)?;

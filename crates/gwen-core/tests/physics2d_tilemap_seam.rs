@@ -756,7 +756,7 @@ fn over(neighbour: Neighbour, width: f32) -> Result<f32, Physics2DError> {
     flat(&mut world, side, 2, false, 0.5)?;
     let (from, edge) = (2.0 * CHUNK, 2.0 * CHUNK + width);
     let opts = match neighbour {
-        Neighbour::RefusesByGroups => material(0.5, OTHER_GROUP, u32::MAX),
+        Neighbour::RefusesByGroups => material(0.5, OTHER_GROUP, 0),
         Neighbour::Grouped(membership, filter) => material(0.5, membership, filter),
         Neighbour::OneWay => ColliderOptions {
             is_one_way: true,

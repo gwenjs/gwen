@@ -457,7 +457,7 @@ Cause. `colorFromHex` a reçu une chaîne qui n'est pas `#RGB`, `#RGBA`, `#RRGGB
 <!-- errors-table:start PHYSICS | node scripts/errors-table.mjs --write -->
 ### PHYSICS:INVALID_COLLISION_GROUPS {#physics-invalid-collision-groups}
 
-Cause. `defineCollisions` a reçu une table de plus de 32 groupes, ou un nom listé qui n'est pas une clé de la table : le message donne le nombre, ou le nom et les groupes connus. Ou le `groups` d'une requête a reçu autre chose qu'un groupe, depuis du JS simple, un élément non défini d'une liste compris : le message le donne. Fix. Gardez au plus 32 groupes, et ne listez que des noms qui sont des clés de la table. Donnez à une requête les groupes eux-mêmes.
+Cause. `defineCollisions` a reçu une table de plus de 32 groupes, ou une liste qui contient autre chose qu'une clé de la table ou un groupe, depuis du JS simple : le message donne le nombre, ou la valeur et les groupes connus. Ou, en 2D, un collider, `setGroup` ou une requête a rencontré le 33e groupe d'un monde : le message nomme les 32 autres, et l'appel refusé ne prend aucune place. Ou le `groups` d'une requête a reçu autre chose qu'un groupe, depuis du JS simple, un élément non défini d'une liste compris : le message le donne. Fix. Gardez au plus 32 groupes par monde, et ne listez que des clés de la table ou des groupes d'une autre. Donnez à une requête les groupes eux-mêmes.
 
 ### PHYSICS:LAYER_OPTION_REMOVED {#physics-layer-option-removed}
 
@@ -465,7 +465,7 @@ Cause. Dev seulement, niveau warn, une fois par moteur. Un collider a un `layer`
 
 ### PHYSICS:SECOND_COLLISION_TABLE {#physics-second-collision-table}
 
-Cause. Dev seulement. Un collider, une requête (`groups`) ou `setGroup` a reçu un groupe d'une autre table `defineCollisions` que la première utilisée dans ce monde. Deux tables avec les mêmes noms, le même ordre et les mêmes liens n'en font qu'une. Le message nomme les deux groupes. Une build de production ne vérifie pas. Fix. Gardez une seule table. Après une modification de la table, rechargez la page.
+Cause. 3D seulement, dev seulement. Un collider, une requête (`groups`) ou `setGroup` a reçu un groupe d'une autre table `defineCollisions` que la première utilisée dans ce monde. Deux tables avec les mêmes noms, le même ordre et les mêmes liens n'en font qu'une. Le message nomme les deux groupes. Une build de production ne vérifie pas. Un monde 2D accepte les groupes de n'importe quelle table. Fix. Gardez une seule table. Après une modification de la table, rechargez la page.
 
 ### PHYSICS:CONTACT_EXPIRED {#physics-contact-expired}
 

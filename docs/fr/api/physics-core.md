@@ -19,6 +19,8 @@ const Groups = defineCollisions({
   ground: [],
 })
 const name: string = Groups.player.name
+// A table of your game links to a group of another table, given as a value.
+const Game = defineCollisions({ crate: [Groups.ground, 'crate'] })
 
 const pose: KinematicBodyOptions<'2d'> = {
   initialPosition: { x: 0, y: 2 },
@@ -30,12 +32,21 @@ const pose: KinematicBodyOptions<'2d'> = {
 
 ## Groupes de collision
 
-`defineCollisions` prend une table : chaque clé est un groupe, sa liste nomme les groupes qu'il touche. L'exemple en haut de la page en construit une.
+`defineCollisions` prend une table : chaque clé est un groupe, sa liste nomme les groupes qu'il touche. L'exemple en haut de la page en construit deux.
 
-- `Groups.player` est un `PhysicsGroup` gelé, une valeur à passer à un collider ou à une requête. Il ne montre que `name`.
-- Un seul côté du lien suffit. Un groupe ne se touche que s'il se liste.
-- Un groupe sans lien ne touche aucun groupe de la table, et rencontre encore un collider sans groupe.
-- Un nom qui n'est pas une clé est une erreur de type. À l'exécution, il lève `PHYSICS:INVALID_COLLISION_GROUPS`, comme plus de 32 groupes.
+- Une liste contient des clés de sa table, et des groupes d'autres tables, donnés comme valeurs. Un nom d'une autre table donné en texte est une erreur de type.
+- Un seul côté du lien suffit, et il ne change rien dans l'autre table. Un groupe ne se touche que s'il se liste.
+- Un lien n'est pas une appartenance. Une `crate` qui liste `Kit.ground` repose sur ce sol, mais le héros du kit traverse la caisse, et une requête sur `Kit.ground` ne la voit pas.
+- Un collider sans groupe rencontre tous les groupes, y compris ceux dont la liste est vide.
+- Un nom qui n'est pas une clé est une erreur de type. À l'exécution, il lève `PHYSICS:INVALID_COLLISION_GROUPS`, comme plus de 32 groupes dans une table.
+
+En 2D, un monde accueille 32 groupes, de n'importe quelles tables :
+
+- Un groupe prend sa place à son premier usage dans le monde, par un collider ou une requête. Un collider en donne aussi une aux groupes que son groupe liste.
+- Le 33e groupe lève `PHYSICS:INVALID_COLLISION_GROUPS`, qui nomme les 32 autres. L'appel refusé ne prend aucune place. Chaque monde compte à part.
+- En build de dev, un module réexécuté par un rechargement à chaud garde les places de ses groupes : un groupe est reconnu par son fichier, le rang de l'appel dans le fichier et son nom. Une build de production reconnaît l'objet.
+
+En 3D, un monde n'accueille qu'une table : un groupe d'une autre table lève `PHYSICS:SECOND_COLLISION_TABLE` en build de dev, et un lien vers une autre table est sans effet.
 
 `getColliderGroup(engine, entityId, colliderId)` rend le groupe que ce collider de `entityId` a maintenant dans `engine`, ou `undefined` sans groupe. Une dimension qui construit son propre contact y lit `otherGroup` : `onMeet` des personnages 2D et 3D le fait. `createMeets(ownership, size, contactOf)` sert aussi à une dimension : il retient qui un personnage a déjà vu signalé, et appelle ses callbacks. Un jeu appelle `onMeet`.
 

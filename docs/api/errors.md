@@ -457,7 +457,7 @@ Cause. `colorFromHex` received a string that is not `#RGB`, `#RGBA`, `#RRGGBB`, 
 <!-- errors-table:start PHYSICS | node scripts/errors-table.mjs --write -->
 ### PHYSICS:INVALID_COLLISION_GROUPS {#physics-invalid-collision-groups}
 
-Cause. `defineCollisions` got a table with more than 32 groups, or a listed name that is not a key of the table: the message gives the count, or the name and the known groups. Or the `groups` of a query got something that is not a group, from plain JS, an unset item of a list included: the message gives it. Fix. Keep 32 groups at most, and list only names that are keys of the table. Give a query the groups themselves.
+Cause. `defineCollisions` got a table with more than 32 groups, or a list that holds neither a key of the table nor a group, from plain JS: the message gives the count, or the value and the known groups. Or, in 2D, a collider, `setGroup` or a query met the 33rd group of a world: the message names the 32 others, and the refused call takes no place. Or the `groups` of a query got something that is not a group, from plain JS, an unset item of a list included: the message gives it. Fix. Keep 32 groups at most in one world, and list only keys of the table or groups of another one. Give a query the groups themselves.
 
 ### PHYSICS:LAYER_OPTION_REMOVED {#physics-layer-option-removed}
 
@@ -465,7 +465,7 @@ Cause. Dev only, level warn, once per engine. A collider has a `layer` or a `mas
 
 ### PHYSICS:SECOND_COLLISION_TABLE {#physics-second-collision-table}
 
-Cause. Dev only. A collider, a query (`groups`) or `setGroup` got a group from another `defineCollisions` table than the first one used in this world. Two tables with the same names, order and links are one. The message names both groups. A production build does not check. Fix. Keep one table. After an edit of the table, reload the page.
+Cause. 3D only, dev only. A collider, a query (`groups`) or `setGroup` got a group from another `defineCollisions` table than the first one used in this world. Two tables with the same names, order and links are one. The message names both groups. A production build does not check. A 2D world takes the groups of any table. Fix. Keep one table. After an edit of the table, reload the page.
 
 ### PHYSICS:CONTACT_EXPIRED {#physics-contact-expired}
 

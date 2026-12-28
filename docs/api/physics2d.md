@@ -652,7 +652,7 @@ export function launch(entityId: EntityId): void {
 
 `queryRadius`, `queryRect`, and `pointQuery` return all entities overlapping the given shape. All three accept an optional `QueryFilter` to restrict results by collision group.
 
-`queryRadius`, `queryRect` and `pointQuery` take `groups`: a `PhysicsGroup` of `defineCollisions` or a list of them. `[]` is none. A collider with no `group` is in every group: a query that names a group sees it. No query takes `layer` or `mask`: each is a type error. In dev, a group of a second table throws `PHYSICS:SECOND_COLLISION_TABLE`.
+`queryRadius`, `queryRect` and `pointQuery` take `groups`: a `PhysicsGroup` of `defineCollisions` or a list of them. `[]` is none. A collider with no `group` is in every group: a query that names a group sees it. No query takes `layer` or `mask`: each is a type error. A query takes the groups of any table.
 
 ```ts check
 import { defineCollisions, usePhysics2D } from "@gwenjs/physics2d";
