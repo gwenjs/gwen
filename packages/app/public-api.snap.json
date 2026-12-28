@@ -10,6 +10,7 @@
     "types": [
       "AutoImport",
       "GwenBuildHooks",
+      "GwenContractEntries",
       "GwenKit",
       "GwenModule",
       "GwenModuleDefinition",

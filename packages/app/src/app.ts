@@ -21,6 +21,7 @@ import { mkdirSync } from "node:fs";
 import { GWEN_ENV_DTS } from "./env-dts.js";
 import { writeIfChanged, writeScenesDts } from "./scenes-dts.js";
 import { generateAutoImportsDts, generateDefaultModulesDts } from "./types-files";
+import { generateContractsDts } from "./contract-types";
 import { resolve, join } from "node:path";
 import { inferModuleName, scanLocalModuleFiles } from "./local-modules";
 import { readConfigFile, readExplicitVariant, type ResolvedGwenConfig } from "./config";
@@ -327,6 +328,7 @@ export class GwenApp {
    * - `.gwen/types/env.d.ts` — `virtual:gwen/*` module types
    * - `.gwen/types/default-modules.d.ts` — loads the option types of the default modules
    *   (`tween`, `viewports`, `screen`)
+   * - `.gwen/types/contracts.d.ts` — the types of the contract entries (`#gwen/<entry>`)
    * - `.gwen/types/scenes.d.ts` — `GwenSceneRegistry` for the given scene names
    * - `.gwen/tsconfig.json` — TypeScript project config referencing all generated types
    *
@@ -359,6 +361,8 @@ export class GwenApp {
     // 2. env.d.ts
     writeIfChanged(join(typesDir, "env.d.ts"), GWEN_ENV_DTS);
     writeIfChanged(join(typesDir, "default-modules.d.ts"), generateDefaultModulesDts());
+    const contracts = generateContractsDts(this._contractLinks.keys());
+    writeIfChanged(join(typesDir, "contracts.d.ts"), contracts);
 
     // 2bis. types/scenes.d.ts — empty registry when sceneNames is omitted
     writeScenesDts(rootDir, options.sceneNames ?? []);
