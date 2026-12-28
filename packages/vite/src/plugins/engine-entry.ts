@@ -94,7 +94,7 @@ export function gwenEngineEntryPlugin(links?: () => ContractLinks | undefined): 
       projectRoot = config.root;
       const api: unknown = config.plugins.find((plugin) => plugin.name === "gwen:features")?.api;
       features = canStopScan(api) ? api : undefined;
-      // The plugin of Vitest that hoists `vi.mock`: in every server of a run, in no build.
+      // The plugin of Vitest that hoists the mocks: in every server of a run, in no build.
       underVitest = config.plugins.some((plugin) => plugin.name === "vitest:mocks");
     },
     resolveId(id, importer) {
