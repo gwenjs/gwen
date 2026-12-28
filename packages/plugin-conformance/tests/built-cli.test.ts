@@ -56,7 +56,7 @@ describe("the built gwen-conformance binary", () => {
 
     const run = await runBuiltCli(fixture.root);
 
-    expect(run.stdout).toBe("CONFORMANCE: 0 findings (12 checks)\n");
+    expect(run.stdout).toBe("CONFORMANCE: 0 findings (13 checks)\n");
     expect(run.stderr).toBe("");
     expect(run.code).toBe(0);
   });
@@ -76,7 +76,7 @@ describe("the built gwen-conformance binary", () => {
       [
         "CONFORMANCE:MANIFEST package.json:1 LICENSE file is missing",
         'CONFORMANCE:MANIFEST package.json:1 gwen.type must be "plugin"',
-        "CONFORMANCE: 2 findings (12 checks)",
+        "CONFORMANCE: 2 findings (13 checks)",
         "",
       ].join("\n"),
     );
@@ -137,12 +137,12 @@ describe("the built gwen-conformance binary", () => {
       [
         "is not on the PATH",
         undefined,
-        "CONFORMANCE:ATTW package.json:6 npm pack failed: the command could not start (ENOENT)",
+        "CONFORMANCE:ATTW package.json:7 npm pack failed: the command could not start (ENOENT)",
       ],
       [
         "makes a tarball that attw cannot read",
         JUNK_NPM,
-        "CONFORMANCE:ATTW package.json:6 attw failed: error while checking file: Cannot read properties of undefined (reading 'filename')",
+        "CONFORMANCE:ATTW package.json:7 attw failed: error while checking file: Cannot read properties of undefined (reading 'filename')",
       ],
     ])("reports it when npm %s", { timeout: SLOW_TEST_MS }, async (_name, npmScript, attwLine) => {
       expect(existsSync(builtCli), "run pnpm build:ts").toBe(true);
@@ -169,7 +169,7 @@ describe("the built gwen-conformance binary", () => {
           true,
         );
       }
-      expect(summary).toBe(`CONFORMANCE: ${findings.length} findings (12 checks)`);
+      expect(summary).toBe(`CONFORMANCE: ${findings.length} findings (13 checks)`);
       expect(run.stderr).toBe("");
       expect(run.code).toBe(1);
     });
