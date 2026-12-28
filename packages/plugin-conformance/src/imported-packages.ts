@@ -58,6 +58,25 @@ async function collectFile(file: SourceFile, names: Set<string>, imports: boolea
   collectDeclared(source, names);
 }
 
+/** The files of `src` that are not test files. */
+async function listSourceScripts(root: string): Promise<readonly SourceFile[]> {
+  const testPaths = new Set((await listTestFiles(root)).map((file) => file.relative));
+  return (await listRuntimeFiles(root)).filter((file) => !testPaths.has(file.relative));
+}
+
+/** Whether a non-test script file of `src` imports a specifier that `matches`. */
+export async function sourceImports(
+  root: string,
+  matches: (specifier: string) => boolean,
+): Promise<boolean> {
+  for (const file of await listSourceScripts(root)) {
+    const text = await readSourceText(file);
+    if (text === undefined) continue;
+    if (scanImports(parseSource(file, text)).some((site) => matches(site.specifier))) return true;
+  }
+  return false;
+}
+
 /**
  * Package names used by the non-test script files of `src` (`listRuntimeFiles` minus
  * `listTestFiles`) through `scanImports`, and by `declare module "<name>"` in those files and in
@@ -65,9 +84,7 @@ async function collectFile(file: SourceFile, names: Set<string>, imports: boolea
  */
 export async function usedPackages(root: string): Promise<ReadonlySet<string>> {
   const names = new Set<string>();
-  const testPaths = new Set((await listTestFiles(root)).map((file) => file.relative));
-  const scripts = (await listRuntimeFiles(root)).filter((file) => !testPaths.has(file.relative));
-  for (const file of scripts) await collectFile(file, names, true);
+  for (const file of await listSourceScripts(root)) await collectFile(file, names, true);
   const declarations = (await listDeclarationFiles(root)).filter((file) =>
     file.relative.startsWith("src/"),
   );

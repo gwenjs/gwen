@@ -231,6 +231,8 @@ The other findings of `imports`:
 - A name that the entry does not export is `IMPORT_NOT_PUBLIC`.
 - A package that `peerDependencies` does not declare is `IMPORT_UNDECLARED`. A test file may use `devDependencies` too.
 
+A [contract entry](/kit/custom-module#contract-entries), `#gwen/visual` or `#gwen/hud`, is accepted. No package provides it, so `imports` asks no package for them, and a name the entry lacks is `IMPORT_NOT_PUBLIC`. The server build and Vitest still need the `@gwenjs/core` peer: see [Contract Entries](/kit/custom-module#contract-entries). `peers` counts such an import in `src` as a use of that peer. The runtime check has no renderer: each name of an entry loads, and a call throws.
+
 The `peers` check compares each framework peer with its range in `FRAMEWORK_RANGES`. The linked group uses `CORE_RANGE`. A framework `devDependencies` entry must be an exact version.
 
 ## Extensions {#extensions}
