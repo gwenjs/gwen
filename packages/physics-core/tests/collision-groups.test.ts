@@ -4,7 +4,7 @@
 
 import { GwenError } from "@gwenjs/schema";
 import { describe, expect, it } from "vitest";
-import { masks } from "../src/collision-groups.js";
+import { listed, masks } from "../src/collision-groups.js";
 import * as api from "../src/index.js";
 
 /** The masks of a collider with no group. */
@@ -175,5 +175,53 @@ describe("defineCollisions", () => {
     expect(Object.keys(player)).toEqual(["name"]);
     expect(["membership" in player, "filter" in player]).toEqual([false, false]);
     expect(Object.isFrozen(player)).toBe(true);
+  });
+});
+
+describe("linkGroups", () => {
+  /** A table of one group, called `name`. */
+  function single(name: string): api.PhysicsGroup {
+    const group = define({ [name]: [] })[name];
+    if (group === undefined) return expect.fail(`no group ${name}`);
+    return group;
+  }
+
+  it("linkGroups writes both groups once", () => {
+    expect(typeof api.linkGroups).toBe("function");
+    const hero = single("hero");
+    const enemy = single("enemy");
+    const solo = single("solo");
+    const before = [hero, enemy, solo].map(masksOf);
+    api.linkGroups(hero, enemy);
+    api.linkGroups(hero, enemy);
+    api.linkGroups(enemy, hero);
+    api.linkGroups(solo, solo);
+    api.linkGroups(solo, solo);
+    const links = (group: api.PhysicsGroup) => group[listed].map(({ name }) => name);
+    expect([hero, enemy, solo].map(links)).toEqual([["enemy"], ["hero"], ["solo"]]);
+    expect([hero, enemy, solo].map(masksOf)).toEqual(before);
+    expect([hero, enemy, solo].map((group) => Object.isFrozen(group))).toEqual([true, true, true]);
+  });
+
+  it("linkGroups refuses a value that is not a group", () => {
+    expect(typeof api.linkGroups).toBe("function");
+    const hero = single("hero");
+    // What plain JS can give.
+    const strays: api.PhysicsGroup[] = ['"enemy"', '{"name":"enemy"}', "null", "7"].map((text) =>
+      JSON.parse(text),
+    );
+    for (const stray of strays) {
+      for (const run of [() => api.linkGroups(hero, stray), () => api.linkGroups(stray, hero)]) {
+        const error = thrownBy(run);
+        expect(error).toBeInstanceOf(GwenError);
+        expect(error).toMatchObject({
+          code: "PHYSICS:INVALID_COLLISION_GROUPS",
+          composable: "linkGroups",
+          message: expect.stringContaining("is not a group"),
+          hint: __GWEN_DEV__ ? "Use a group of `defineCollisions`." : undefined,
+        });
+      }
+    }
+    expect(hero[listed]).toEqual([]);
   });
 });
