@@ -9,8 +9,8 @@
  */
 
 /**
- * Dependency range shared by the linked framework group: core, kit, physics2d,
- * physics3d, physics-core, renderer-core, and camera-core.
+ * Dependency range shared by the linked framework group: core, kit, schema, math,
+ * physics2d, physics3d, physics-core, renderer-core, and camera-core.
  *
  * @see FRAMEWORK_RANGES
  */

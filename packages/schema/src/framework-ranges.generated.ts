@@ -8,11 +8,11 @@ export const FRAMEWORK_RANGES: Readonly<Record<string, string>> = Object.freeze(
   "@gwenjs/camera-core": CORE_RANGE,
   "@gwenjs/core": CORE_RANGE,
   "@gwenjs/kit": CORE_RANGE,
-  "@gwenjs/math": "^0.1.1",
+  "@gwenjs/math": CORE_RANGE,
   "@gwenjs/physics-core": CORE_RANGE,
   "@gwenjs/physics2d": CORE_RANGE,
   "@gwenjs/physics3d": CORE_RANGE,
   "@gwenjs/renderer-core": CORE_RANGE,
-  "@gwenjs/schema": "^0.1.1",
+  "@gwenjs/schema": CORE_RANGE,
   "@gwenjs/vite": "^0.2.0",
 });

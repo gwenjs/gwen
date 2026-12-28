@@ -8,6 +8,8 @@
       "components": [
         "packages/core",
         "packages/kit",
+        "packages/schema",
+        "packages/math",
         "packages/physics2d",
         "packages/physics3d",
         "packages/physics-core",
