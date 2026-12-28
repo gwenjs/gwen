@@ -48,10 +48,9 @@ const FRAME = /(?:\(|@|at (?:async )?)((?:[a-z][a-z-]*:\/\/|\/|[A-Za-z]:\\).*?):
  * A hot reload runs the file again under another query. `undefined` when the stack names no file.
  */
 function callSite(stack = ""): string | undefined {
-  // The first frame is `defineCollisions`, the second one its caller.
   const url = stack
     .split("\n")
-    .filter((line) => /:\d+:\d+\)?$/.test(line))[1]
+    .find((line) => /:\d+:\d+\)?$/.test(line))
     ?.match(FRAME)?.[1];
   if (url === undefined) return undefined;
   const rank = calls.get(url) ?? 0;
@@ -91,8 +90,10 @@ export function defineCollisions<
 export function defineCollisions(
   table: Readonly<Record<string, readonly (string | PhysicsGroup)[]>>,
 ): Readonly<Record<string, PhysicsGroup>> {
-  // Read here: the second frame of this stack is the caller.
-  const site = __GWEN_DEV__ ? callSite(new Error().stack) : undefined;
+  // The frames down to this function are left out: the first one is its caller.
+  const trace: { stack?: string } = {};
+  if (__GWEN_DEV__) Error.captureStackTrace?.(trace, defineCollisions);
+  const site = __GWEN_DEV__ ? callSite(trace.stack) : undefined;
   const groups = Object.entries(table).map(([name, links], index) => ({
     name,
     links,
