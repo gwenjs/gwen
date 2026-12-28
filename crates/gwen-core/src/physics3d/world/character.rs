@@ -80,8 +80,14 @@ fn ground_under(
 /// at each step reads a rounding.
 const STILL: f32 = 1.0e-3;
 
-/// Says whether `area` holds kinematic bodies and none of them moves.
-fn only_still_kinematic(queries: &QueryPipeline, area: Aabb) -> bool {
+/// Rapier reads the speed of a kinematic body from its two poses. With a turn, the rounding of the
+/// linear one grows with the distance to the origin and with the step rate: under 6 `EPSILON` per
+/// metre and per step, as measured.
+const ROUNDING: f32 = 8.0 * f32::EPSILON;
+
+/// Says whether `area` holds kinematic bodies and none of them moves. `inv_dt` is the rate of the
+/// last step, which read their speeds.
+fn only_still_kinematic(queries: &QueryPipeline, area: Aabb, inv_dt: f32) -> bool {
     let mut near = queries
         .intersect_aabb_conservative(area)
         .filter_map(|(_, collider)| queries.bodies.get(collider.parent()?))
@@ -89,7 +95,10 @@ fn only_still_kinematic(queries: &QueryPipeline, area: Aabb) -> bool {
     let mut found = false;
     near.all(|body| {
         found = true;
-        body.linvel().length() <= STILL && body.angvel().length() <= STILL
+        // Rapier turns around the centre of mass: the farther of it and the body counts.
+        let far = body.translation().abs().max(body.center_of_mass().abs());
+        let still = STILL.max(ROUNDING * far.max_element() * inv_dt);
+        body.linvel().length() <= still && body.angvel().length() <= STILL
     }) && found
 }
 
@@ -388,7 +397,8 @@ impl PhysicsWorld3D {
         // Rapier's queries see no body on a kinematic ground, where it would strip the skin nudge
         // and add a part of that motion, nor by a still kinematic body, where it would drop the
         // part of the move along the normal and leave the character stuck.
-        let hidden = carrier.is_some() || only_still_kinematic(&all, around());
+        let inv_dt = self.integration_params.inv_dt();
+        let hidden = carrier.is_some() || only_still_kinematic(&all, around(), inv_dt);
         if hidden {
             queries.bodies = &self.no_bodies;
         }
