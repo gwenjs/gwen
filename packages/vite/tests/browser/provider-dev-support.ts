@@ -133,10 +133,7 @@ export function createCache(): Game {
   return { root, remove: () => rmSync(root, { recursive: true, force: true }) };
 }
 
-/**
- * The dev server of `root`, with its cache in the game: a second call is a warm start.
- * `cacheDir` puts the cache elsewhere.
- */
+/** The dev server of `root`, its cache in the game (a second call is warm) unless `cacheDir`. */
 export async function serveDev(
   root: string,
   cacheDir = join(root, "node_modules", ".vite"),

@@ -42,10 +42,7 @@ const dependency = (name: string): Record<string, string> => ({
   [`node_modules/${name}/index.js`]: "export const value = 1;\n",
 });
 
-/**
- * The dependencies the sharer package imports: one a scene imports too, one a plugin a local module
- * declares by path. And a file no entry imports.
- */
+/** What the sharer imports, from a scene and from a module's path plugin. And a dead file. */
 const SHARED_FILES = {
   ...dependency("fixture-provider-dev-lib"),
   ...dependency("fixture-provider-dev-lib-declared"),
@@ -102,10 +99,7 @@ async function cameraX(page: Page): Promise<number | null | undefined> {
 const cameraCoreFiles = (paths: ReadonlySet<string>): string[] =>
   [...paths].filter((path) => path.includes("camera-core"));
 
-/**
- * Waits for the first run of the optimizer to end, as when a browser opens a server already up.
- * A package the optimizer finds after it makes a second run.
- */
+/** Waits for the first optimizer run to end, as when a browser opens a server already up. */
 async function firstRun(root: string): Promise<void> {
   const metadata = join(root, "node_modules", ".vite", "deps", "_metadata.json");
   await expect.poll(() => existsSync(metadata)).toBe(true);
