@@ -115,15 +115,18 @@ function cancelsInProgress(yaml, eventName) {
   return false;
 }
 
-// Exact concurrency.group text. The test compares this string. It does not evaluate it.
+// Exact concurrency.group text. The tests also evaluate the file's value for given events.
 const CONCURRENCY_GROUP =
-  "${{ github.workflow }}-${{ github.ref }}${{ (github.event_name == 'schedule' || github.event.inputs.miri_full == 'true') && '-miri' || '' }}";
+  "${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ (github.event_name == 'schedule' || github.event.inputs.miri_full == 'true') && '-miri' || '' }}";
 
 test("cancels an in-progress run for the same ref", () => {
   const yaml = readCi();
   assert.equal(concurrencyValue(yaml, "group"), CONCURRENCY_GROUP);
   assert.equal(cancelsInProgress(yaml, "pull_request"), true);
   assert.equal(cancelsInProgress(yaml, "push"), false);
+  const first = concurrencyOf(yaml, { ...PUSH_RUN, sha: "a1", run_id: 1 });
+  assert.deepEqual(concurrencyOf(yaml, { ...PUSH_RUN, sha: "b2", run_id: 2 }), first);
+  assert.deepEqual(first, { group: "CI-refs/heads/v1-alpha", cancel: false });
 });
 
 /**
@@ -248,8 +251,8 @@ test("a pull request run and a push run never share a concurrency group", () => 
 
 test("a pull request keeps one concurrency group before and after its merge", () => {
   const yaml = readCi();
-  const open = concurrencyOf(yaml, pullRequestRun(2080));
-  assert.deepEqual(concurrencyOf(yaml, pullRequestRun(2080)), open);
+  const open = concurrencyOf(yaml, { ...pullRequestRun(2080), sha: "a1", run_id: 1 });
+  assert.deepEqual(concurrencyOf(yaml, { ...pullRequestRun(2080), sha: "b2", run_id: 2 }), open);
   assert.equal(open.cancel, true);
   assert.equal(concurrencyOf(yaml, pullRequestRun(2080, { merged: true })).group, open.group);
   assert.notEqual(concurrencyOf(yaml, pullRequestRun(2081)).group, open.group);
@@ -2675,6 +2678,15 @@ test("a Miri run does not share a concurrency group with a push", () => {
   assert.match(group ?? "", /github\.event_name == 'schedule'/);
   assert.match(group ?? "", /github\.event\.inputs\.miri_full == 'true'/);
   assert.match(group ?? "", /'-miri'/);
+  const push = concurrencyOf(yaml, PUSH_RUN).group;
+  const monday = { ...PUSH_RUN, event_name: "schedule" };
+  const dispatch = {
+    ...PUSH_RUN,
+    event_name: "workflow_dispatch",
+    event: { inputs: { miri_full: "true" } },
+  };
+  assert.notEqual(concurrencyOf(yaml, monday).group, push);
+  assert.notEqual(concurrencyOf(yaml, dispatch).group, push);
 });
 
 test("rust-miri timeout is twice the cold wall in whole minutes", () => {
