@@ -23,7 +23,7 @@ export const FLOATS_PER_COMPOUND_SHAPE = 12;
  *
  * Buffer layout per shape (12 floats):
  * ```
- * [shape_type, p0, p1, p2, p3(0), offsetX, offsetY, offsetZ,
+ * [shape_type, p0, p1, p2, density(0 = none), offsetX, offsetY, offsetZ,
  *  isSensor(0|1), friction, restitution, colliderId]
  * ```
  *
@@ -61,24 +61,22 @@ export function encodeCompoundShapes(
         buf[base + 1] = shape.halfX;
         buf[base + 2] = shape.halfY;
         buf[base + 3] = shape.halfZ;
-        buf[base + 4] = 0; // p3 reserved
         break;
       case "sphere":
         buf[base + 0] = COMPOUND_SHAPE_SPHERE;
         buf[base + 1] = shape.radius;
         buf[base + 2] = 0;
         buf[base + 3] = 0;
-        buf[base + 4] = 0;
         break;
       case "capsule":
         buf[base + 0] = COMPOUND_SHAPE_CAPSULE;
         buf[base + 1] = shape.radius;
         buf[base + 2] = shape.halfHeight;
         buf[base + 3] = 0;
-        buf[base + 4] = 0;
         break;
     }
 
+    buf[base + 4] = shape.density ?? 0;
     buf[base + 5] = ox;
     buf[base + 6] = oy;
     buf[base + 7] = oz;

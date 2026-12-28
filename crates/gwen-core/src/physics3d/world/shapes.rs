@@ -198,8 +198,7 @@ pub(super) fn compound_part(
         return Err(unknown());
     }
     let (p0, p1, p2) = (chunk[1], chunk[2], chunk[3]);
-    // chunk[4] is reserved (p3), ignored
-    let builder = match kind as u32 {
+    let mut builder = match kind as u32 {
         COMPOUND_SHAPE_BOX => {
             check_collider_size(p0)?;
             check_collider_size(p1)?;
@@ -217,13 +216,21 @@ pub(super) fn compound_part(
         }
         _ => return Err(unknown()),
     };
+    // Word 4 is the density of a sensor, 0 for none. A solid's is not read.
+    let (density, is_sensor) = (chunk[4], chunk[8] != 0.0);
+    if is_sensor && density != 0.0 {
+        check_collider_density(density)?;
+        builder = builder.density(density);
+    } else {
+        builder.user_data = super::mass::LEFT_OUT;
+    }
     let id = chunk[11];
     check_collider_density(id)?;
     let params = ColliderParams {
         offset_x: chunk[5],
         offset_y: chunk[6],
         offset_z: chunk[7],
-        is_sensor: chunk[8] != 0.0,
+        is_sensor,
         friction: chunk[9],
         restitution: chunk[10],
         layer_bits,

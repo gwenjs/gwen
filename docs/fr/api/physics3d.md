@@ -109,6 +109,8 @@ declare function useDynamicBody(options?: DynamicBodyOptions<"3d">): DynamicBody
 
 Ajoute un corps dynamique. Champs copiés : `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. Un corps n'a ni `layer` ni `mask` : posez un `group` sur chaque collider. `material` et `isSensor` sont sur le type et ne sont pas appliqués. Il n'y a pas de champ `restitution`. `mass` est la masse totale du corps, 1 kg sans valeur, formes ajoutées par le service comprises : la `density` d'une forme n'a aucun effet sur lui. Avant, chaque forme ajoutait sa densité x volume : pour garder ce poids, donnez `mass` = ancienne masse (1 sans valeur) + densité x volume de chaque forme. Un corps créé par `createBody` du service les ajoute toujours.
 
+Un capteur d'un acteur ne change rien au mouvement de son corps. Seuls, les capteurs comptent : un corps sans autre forme garde leur poids. Un capteur du service fait de même. Pour lui donner un poids sur un corps de `physics.createBody`, donnez `density` à un capteur boîte, sphère, capsule, convexe ou compound, un nombre en kg/m³.
+
 Un corps rapide s'arrête déjà sur les corps statiques. `ccdEnabled: true` l'arrête aussi sur les corps cinématiques et dynamiques, pas sur un autre corps qui l'a.
 
 **Retourne :** `DynamicBodyHandle`

@@ -54,6 +54,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF, // layer_bits, mask_bits
                 1,           // collider_id
                 None,
+                None
             ),
             Ok(true)
         );
@@ -80,6 +81,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 1,
                 None,
+                None
             ),
             Err(Physics3DError::BodyNotFound { slot: 99 })
         );
@@ -105,6 +107,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 1,
                 None,
+                None
             ),
             Err(Physics3DError::WorldNotInitialized)
         );
@@ -127,6 +130,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 2, // collider_id
                 None,
+                None
             ),
             Ok(true)
         );
@@ -150,6 +154,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 2,
                 None,
+                None
             ),
             Err(Physics3DError::BodyNotFound { slot: 5 })
         );
@@ -174,6 +179,7 @@ mod physics3d_extended {
                 3, // collider_id
                 None,
                 None,
+                None
             ),
             Ok(true)
         );
@@ -199,6 +205,7 @@ mod physics3d_extended {
                 3,
                 None,
                 None,
+                None
             ),
             Err(Physics3DError::BodyNotFound { slot: 7 })
         );
@@ -223,6 +230,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 10,
                 None,
+                None
             ),
             Ok(true)
         );
@@ -279,6 +287,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 1,
                 None,
+                None
             ),
             Ok(true)
         );
@@ -296,6 +305,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 2,
                 None,
+                None
             ),
             Ok(true)
         );
@@ -315,6 +325,7 @@ mod physics3d_extended {
                 3,
                 None,
                 None,
+                None
             ),
             Ok(true)
         );
@@ -480,12 +491,12 @@ mod physics3d_extended {
         for (slot, x, hw, sensor) in PLATES {
             engine.physics3d_add_body(slot, x, 0.0, 0.0, 0, 1.0, 0.0, 0.0)?;
             engine.physics3d_add_box_collider(
-                slot, hw, 5.0, 5.0, 0.0, 0.0, 0.0, sensor, 0.5, 1.0, all, all, slot, None,
+                slot, hw, 5.0, 5.0, 0.0, 0.0, 0.0, sensor, 0.5, 1.0, all, all, slot, None, None,
             )?;
         }
         engine.physics3d_add_body(4, 0.0, 0.0, 0.0, 1, 1.0, 0.0, 0.0)?;
         engine.physics3d_add_sphere_collider(
-            4, 0.1, 0.0, 0.0, 0.0, false, 0.5, 1.0, all, all, 4, None,
+            4, 0.1, 0.0, 0.0, 0.0, false, 0.5, 1.0, all, all, 4, None, None,
         )?;
         engine.physics3d_set_linear_velocity(4, 220.0, 0.0, 0.0, 0)?;
         Ok(engine)
@@ -631,6 +642,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 1,
                 None,
+                None
             ),
             Ok(true)
         );
@@ -650,6 +662,7 @@ mod physics3d_extended {
                 0xFFFF_FFFF,
                 2,
                 None,
+                None
             ),
             Ok(true)
         );

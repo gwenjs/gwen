@@ -54,6 +54,7 @@ export function shapeSpecToColliderOptions(
     ...(shape.isSensor !== undefined ? { isSensor: shape.isSensor } : {}),
     ...(shape.friction !== undefined ? { friction: shape.friction } : {}),
     ...(shape.restitution !== undefined ? { restitution: shape.restitution } : {}),
+    ...(shape.density !== undefined ? { density: shape.density } : {}),
   };
 }
 

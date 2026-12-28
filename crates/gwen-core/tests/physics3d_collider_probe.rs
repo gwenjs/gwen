@@ -70,11 +70,11 @@ fn world() -> Option<Engine> {
     e.physics3d_init(0.0, -9.81, 0.0, 16);
     let _ = e.physics3d_add_body(0, 0.0, -1.0, 0.0, 0, 1.0, 0.0, 0.0);
     let _ = e.physics3d_add_box_collider(
-        0, 10.0, 0.5, 10.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None,
+        0, 10.0, 0.5, 10.0, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1, None, None,
     );
     let _ = e.physics3d_add_body(1, 0.0, 1.0, 0.0, 1, 1.0, 0.0, 0.0);
     let _ = e.physics3d_add_box_collider(
-        1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2, None,
+        1, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 2, None, None,
     );
     let _ = e.physics3d_add_body(3, 0.0, 3.0, 0.0, 1, 1.0, 0.0, 0.0);
     let _ = e.physics3d_add_body(4, 5.0, 0.0, 0.0, 0, 1.0, 0.0, 0.0);
@@ -146,46 +146,47 @@ fn cases() -> Vec<Case> {
         ] {
             v.push(on_world(format!("box {label} {n}"), move |e| {
                 let _ = e.physics3d_add_box_collider(
-                    3, h[0], h[1], h[2], 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 5, None,
+                    3, h[0], h[1], h[2], 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 5, None, None,
                 );
             }));
         }
         v.push(on_world(format!("box offset {n}"), move |e| {
             let _ = e.physics3d_add_box_collider(
-                3, 0.5, 0.5, 0.5, x, 0.0, x, false, 0.5, 0.0, ALL, ALL, 5, None,
+                3, 0.5, 0.5, 0.5, x, 0.0, x, false, 0.5, 0.0, ALL, ALL, 5, None, None,
             );
         }));
         v.push(on_world(format!("box material {n}"), move |e| {
             let _ = e.physics3d_add_box_collider(
-                3, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, x, x, ALL, ALL, 5, None,
+                3, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, x, x, ALL, ALL, 5, None, None,
             );
         }));
         // sphere
         v.push(on_world(format!("sphere radius {n}"), move |e| {
             let _ = e.physics3d_add_sphere_collider(
-                3, x, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 5, None,
+                3, x, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 5, None, None,
             );
         }));
         v.push(on_world(format!("sphere offset {n}"), move |e| {
-            let _ = e
-                .physics3d_add_sphere_collider(3, 0.5, x, x, x, false, 0.5, 0.0, ALL, ALL, 5, None);
+            let _ = e.physics3d_add_sphere_collider(
+                3, 0.5, x, x, x, false, 0.5, 0.0, ALL, ALL, 5, None, None,
+            );
         }));
         v.push(on_world(format!("sphere material {n}"), move |e| {
             let _ = e.physics3d_add_sphere_collider(
-                3, 0.5, 0.0, 0.0, 0.0, false, x, x, ALL, ALL, 5, None,
+                3, 0.5, 0.0, 0.0, 0.0, false, x, x, ALL, ALL, 5, None, None,
             );
         }));
         // capsule
         for (label, r, hh) in [("radius", x, 0.5), ("half_height", 0.5, x), ("both", x, x)] {
             v.push(on_world(format!("capsule {label} {n}"), move |e| {
                 let _ = e.physics3d_add_capsule_collider(
-                    3, r, hh, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 5, None, None,
+                    3, r, hh, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 5, None, None, None,
                 );
             }));
         }
         v.push(on_world(format!("capsule offset+material {n}"), move |e| {
             let _ = e.physics3d_add_capsule_collider(
-                3, 0.5, 0.5, x, x, x, false, x, x, ALL, ALL, 5, None, None,
+                3, 0.5, 0.5, x, x, x, false, x, x, ALL, ALL, 5, None, None, None,
             );
         }));
         // convex: one coordinate, density, offset, material.
@@ -193,23 +194,24 @@ fn cases() -> Vec<Case> {
             let mut pts = TETRA;
             pts[4] = x;
             let _ = e.physics3d_add_convex_collider(
-                3, &pts, 0.0, 0.0, 0.0, false, 0.5, 0.0, 1.0, ALL, ALL, 5,
+                3, &pts, 0.0, 0.0, 0.0, false, 0.5, 0.0, 1.0, ALL, ALL, 5, None,
             );
         }));
         v.push(on_world(format!("convex all coords {n}"), move |e| {
             let pts = [x; 12];
             let _ = e.physics3d_add_convex_collider(
-                3, &pts, 0.0, 0.0, 0.0, false, 0.5, 0.0, 1.0, ALL, ALL, 5,
+                3, &pts, 0.0, 0.0, 0.0, false, 0.5, 0.0, 1.0, ALL, ALL, 5, None,
             );
         }));
         v.push(on_world(format!("convex density {n}"), move |e| {
             let _ = e.physics3d_add_convex_collider(
-                3, &TETRA, 0.0, 0.0, 0.0, false, 0.5, 0.0, x, ALL, ALL, 5,
+                3, &TETRA, 0.0, 0.0, 0.0, false, 0.5, 0.0, x, ALL, ALL, 5, None,
             );
         }));
         v.push(on_world(format!("convex offset+material {n}"), move |e| {
-            let _ =
-                e.physics3d_add_convex_collider(3, &TETRA, x, x, x, false, x, x, 1.0, ALL, ALL, 5);
+            let _ = e.physics3d_add_convex_collider(
+                3, &TETRA, x, x, x, false, x, x, 1.0, ALL, ALL, 5, None,
+            );
         }));
         // heightfield: heights, scale, material.
         v.push(on_world(format!("heightfield height {n}"), move |e| {
@@ -370,6 +372,7 @@ fn cases() -> Vec<Case> {
                 ALL,
                 5,
                 None,
+                None,
             );
         }));
         v.push(on_world(format!("bound sphere {n}"), move |e| {
@@ -385,6 +388,7 @@ fn cases() -> Vec<Case> {
                 ALL,
                 ALL,
                 5,
+                None,
                 None,
             );
         }));
@@ -404,6 +408,7 @@ fn cases() -> Vec<Case> {
                 5,
                 None,
                 None,
+                None,
             );
         }));
         v.push(on_world(format!("bound mesh {n}"), move |e| {
@@ -414,8 +419,9 @@ fn cases() -> Vec<Case> {
         }));
         v.push(on_world(format!("bound convex {n}"), move |e| {
             let pts = TETRA.map(|c| c * x);
-            let _ = e
-                .physics3d_add_convex_collider(3, &pts, x, x, x, false, 0.5, 0.0, 1.0, ALL, ALL, 5);
+            let _ = e.physics3d_add_convex_collider(
+                3, &pts, x, x, x, false, 0.5, 0.0, 1.0, ALL, ALL, 5, None,
+            );
         }));
         v.push(on_world(format!("bound heightfield {n}"), move |e| {
             let h = [x; 9];
@@ -474,7 +480,7 @@ fn cases() -> Vec<Case> {
     for (n, pts) in clouds {
         v.push(on_world(format!("convex {n}"), move |e| {
             let _ = e.physics3d_add_convex_collider(
-                3, &pts, 0.0, 0.0, 0.0, false, 0.5, 0.0, 1.0, ALL, ALL, 5,
+                3, &pts, 0.0, 0.0, 0.0, false, 0.5, 0.0, 1.0, ALL, ALL, 5, None,
             );
         }));
     }
@@ -568,7 +574,7 @@ fn cases() -> Vec<Case> {
     }));
     v.push(on_world("collider on missing body".to_string(), |e| {
         let _ = e.physics3d_add_box_collider(
-            99, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 5, None,
+            99, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 5, None, None,
         );
     }));
     v.push(on_world("bulk_spawn registered slot".to_string(), |e| {

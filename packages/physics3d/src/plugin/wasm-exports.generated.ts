@@ -80,11 +80,13 @@ export interface Physics3DWasmBridge {
    * * `collider_id`     — Stable application-defined ID stored in collision events.
    * * `one_way`         — Not `0`: bodies cross the collider from below and are held on its
    *   upper side, the local Y side against gravity.
+   * * `density`         — Read on a sensor only, in kg/m³ on a body of the service. Left out
+   *   or `0`, the sensor weighs nothing beside a shape that weighs.
    *
    * # Errors
    * Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
    * [`Physics3DError::BodyNotFound`] when the entity has no body, and typed shape errors:
-   * INVALID_COLLIDER for a size, offset or coefficient that is not finite, a negative size, or a value above `MAX_COLLIDER_MAGNITUDE`.
+   * INVALID_COLLIDER for a size, offset or coefficient that is not finite, a negative size, a value above `MAX_COLLIDER_MAGNITUDE`, or a sensor's `density` that is NaN, infinite or negative.
    * COLLIDER_ALREADY_EXISTS when `(entity_index, collider_id)` is already registered; this is checked after the shape and values, and before anything is inserted.
    * The world is unchanged on error. The success value is `true`.
    */
@@ -103,6 +105,7 @@ export interface Physics3DWasmBridge {
     mask_bits: number,
     collider_id: number,
     one_way?: number | null,
+    density?: number | null,
   ): boolean;
   /**
    * Attach a capsule collider to a 3D body.
@@ -124,6 +127,8 @@ export interface Physics3DWasmBridge {
    * * `one_way`         — Not `0`: bodies cross the collider from below and are held on its
    *   upper side, the local Y side against gravity.
    * * `axis`            — The capsule axis: `0` or absent Y, `1` X, `2` Z.
+   * * `density`         — Read on a sensor only, in kg/m³ on a body of the service. Left out
+   *   or `0`, the sensor weighs nothing beside a shape that weighs.
    *
    * # Errors
    * Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -147,6 +152,7 @@ export interface Physics3DWasmBridge {
     collider_id: number,
     one_way?: number | null,
     axis?: number | null,
+    density?: number | null,
   ): boolean;
   /**
    * Registers a kinematic character controller for the body at `entity_index`.
@@ -184,7 +190,10 @@ export interface Physics3DWasmBridge {
    * Attach multiple primitive colliders to one 3D body in a single WASM call.
    *
    * The `shape_data` slice encodes 12 `f32` values per shape:
-   * `[shape_type, p0, p1, p2, p3, offset_x, offset_y, offset_z, is_sensor, friction, restitution, collider_id]`
+   * `[shape_type, p0, p1, p2, density, offset_x, offset_y, offset_z, is_sensor, friction, restitution, collider_id]`
+   *
+   * `density` is read on a sensor only, in kg/m³ on a body of the service. `0` is none: the
+   * sensor weighs nothing beside a shape that weighs.
    *
    * Shape types: `0` = BOX, `1` = SPHERE, `2` = CAPSULE.
    *
@@ -197,7 +206,7 @@ export interface Physics3DWasmBridge {
    * # Errors
    * Returns [`Physics3DError::WorldNotInitialized`], [`Physics3DError::BodyNotFound`],
    * `INVALID_COMPOUND` for a length that is not a multiple of 12 or an unknown shape type
-   * (refused, not skipped), and `INVALID_COLLIDER` for a refused size, offset, coefficient or
+   * (refused, not skipped), and `INVALID_COLLIDER` for a refused size, offset, coefficient, sensor density or
    * COLLIDER_ALREADY_EXISTS when a part id is already registered for the slot or repeats inside the buffer; nothing is inserted.
    * id. Nothing is inserted on error.
    */
@@ -224,6 +233,8 @@ export interface Physics3DWasmBridge {
    * * `layer_bits`      — Collision layer membership bitmask.
    * * `mask_bits`       — Collision filter bitmask.
    * * `collider_id`     — Stable application-defined ID stored in collision events.
+   * * `preset_density`  — Not `0`: `density` is that of the preset or the default, so it is
+   *   left out for a sensor.
    *
    * # Errors
    * Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -246,6 +257,7 @@ export interface Physics3DWasmBridge {
     layer_bits: number,
     mask_bits: number,
     collider_id: number,
+    preset_density?: number | null,
   ): boolean;
   /**
    * Attach two bodies with a fixed (weld) joint.
@@ -483,6 +495,8 @@ export interface Physics3DWasmBridge {
    * * `collider_id`     — Stable application-defined ID stored in collision events.
    * * `one_way`         — Not `0`: bodies cross the collider from below and are held on its
    *   upper side, the local Y side against gravity.
+   * * `density`         — Read on a sensor only, in kg/m³ on a body of the service. Left out
+   *   or `0`, the sensor weighs nothing beside a shape that weighs.
    *
    * # Errors
    * Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -504,6 +518,7 @@ export interface Physics3DWasmBridge {
     mask_bits: number,
     collider_id: number,
     one_way?: number | null,
+    density?: number | null,
   ): boolean;
   /**
    * Attach two bodies with a spring joint.

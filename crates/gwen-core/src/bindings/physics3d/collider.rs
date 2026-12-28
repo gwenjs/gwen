@@ -1,4 +1,5 @@
 use super::super::{Engine, Physics3DError};
+use crate::physics3d::world::PhysicsWorld3D;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -19,11 +20,13 @@ impl Engine {
     /// * `collider_id`     — Stable application-defined ID stored in collision events.
     /// * `one_way`         — Not `0`: bodies cross the collider from below and are held on its
     ///   upper side, the local Y side against gravity.
+    /// * `density`         — Read on a sensor only, in kg/m³ on a body of the service. Left out
+    ///   or `0`, the sensor weighs nothing beside a shape that weighs.
     ///
     /// # Errors
     /// Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
     /// [`Physics3DError::BodyNotFound`] when the entity has no body, and typed shape errors:
-    /// INVALID_COLLIDER for a size, offset or coefficient that is not finite, a negative size, or a value above `MAX_COLLIDER_MAGNITUDE`.
+    /// INVALID_COLLIDER for a size, offset or coefficient that is not finite, a negative size, a value above `MAX_COLLIDER_MAGNITUDE`, or a sensor's `density` that is NaN, infinite or negative.
     /// COLLIDER_ALREADY_EXISTS when `(entity_index, collider_id)` is already registered; this is checked after the shape and values, and before anything is inserted.
     /// The world is unchanged on error. The success value is `true`.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
@@ -43,8 +46,10 @@ impl Engine {
         mask_bits: u32,
         collider_id: u32,
         one_way: Option<u32>,
+        density: Option<f32>,
     ) -> Result<bool, Physics3DError> {
         let world = self.world3d_mut()?;
+        let given = PhysicsWorld3D::sensor_density(is_sensor, density)?;
         world.add_box_collider(
             entity_index,
             half_x,
@@ -60,6 +65,7 @@ impl Engine {
             mask_bits,
             collider_id,
         )?;
+        world.set_added_density(entity_index, collider_id, given)?;
         world.set_one_way(entity_index, collider_id, one_way)?;
         Ok(true)
     }
@@ -78,6 +84,8 @@ impl Engine {
     /// * `collider_id`     — Stable application-defined ID stored in collision events.
     /// * `one_way`         — Not `0`: bodies cross the collider from below and are held on its
     ///   upper side, the local Y side against gravity.
+    /// * `density`         — Read on a sensor only, in kg/m³ on a body of the service. Left out
+    ///   or `0`, the sensor weighs nothing beside a shape that weighs.
     ///
     /// # Errors
     /// Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -100,8 +108,10 @@ impl Engine {
         mask_bits: u32,
         collider_id: u32,
         one_way: Option<u32>,
+        density: Option<f32>,
     ) -> Result<bool, Physics3DError> {
         let world = self.world3d_mut()?;
+        let given = PhysicsWorld3D::sensor_density(is_sensor, density)?;
         world.add_sphere_collider(
             entity_index,
             radius,
@@ -115,6 +125,7 @@ impl Engine {
             mask_bits,
             collider_id,
         )?;
+        world.set_added_density(entity_index, collider_id, given)?;
         world.set_one_way(entity_index, collider_id, one_way)?;
         Ok(true)
     }
@@ -138,6 +149,8 @@ impl Engine {
     /// * `one_way`         — Not `0`: bodies cross the collider from below and are held on its
     ///   upper side, the local Y side against gravity.
     /// * `axis`            — The capsule axis: `0` or absent Y, `1` X, `2` Z.
+    /// * `density`         — Read on a sensor only, in kg/m³ on a body of the service. Left out
+    ///   or `0`, the sensor weighs nothing beside a shape that weighs.
     ///
     /// # Errors
     /// Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -162,8 +175,10 @@ impl Engine {
         collider_id: u32,
         one_way: Option<u32>,
         axis: Option<u32>,
+        density: Option<f32>,
     ) -> Result<bool, Physics3DError> {
         let world = self.world3d_mut()?;
+        let given = PhysicsWorld3D::sensor_density(is_sensor, density)?;
         world.add_capsule_collider(
             entity_index,
             radius,
@@ -179,6 +194,7 @@ impl Engine {
             collider_id,
             axis,
         )?;
+        world.set_added_density(entity_index, collider_id, given)?;
         world.set_one_way(entity_index, collider_id, one_way)?;
         Ok(true)
     }
@@ -352,6 +368,7 @@ impl Engine {
             mask_bits,
             collider_id,
         )?;
+        world.set_added_density(entity_index, collider_id, None)?;
         Ok(true)
     }
 
@@ -412,6 +429,7 @@ impl Engine {
             layer_bits,
             mask_bits,
         )?;
+        world.set_added_density(entity_index, collider_id, None)?;
         Ok(true)
     }
 
@@ -431,6 +449,8 @@ impl Engine {
     /// * `layer_bits`      — Collision layer membership bitmask.
     /// * `mask_bits`       — Collision filter bitmask.
     /// * `collider_id`     — Stable application-defined ID stored in collision events.
+    /// * `preset_density`  — Not `0`: `density` is that of the preset or the default, so it is
+    ///   left out for a sensor.
     ///
     /// # Errors
     /// Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
@@ -454,6 +474,7 @@ impl Engine {
         layer_bits: u32,
         mask_bits: u32,
         collider_id: u32,
+        preset_density: Option<u32>,
     ) -> Result<bool, Physics3DError> {
         let world = self.world3d_mut()?;
         world.add_convex_collider(
@@ -470,6 +491,8 @@ impl Engine {
             mask_bits,
             collider_id,
         )?;
+        let given = (preset_density.unwrap_or(0) == 0).then_some(density);
+        world.set_added_density(entity_index, collider_id, given)?;
         Ok(true)
     }
 
@@ -528,6 +551,7 @@ impl Engine {
             mask_bits,
             collider_id,
         )?;
+        world.set_added_density(entity_index, collider_id, None)?;
         Ok(true)
     }
 
@@ -671,7 +695,10 @@ impl Engine {
     /// Attach multiple primitive colliders to one 3D body in a single WASM call.
     ///
     /// The `shape_data` slice encodes 12 `f32` values per shape:
-    /// `[shape_type, p0, p1, p2, p3, offset_x, offset_y, offset_z, is_sensor, friction, restitution, collider_id]`
+    /// `[shape_type, p0, p1, p2, density, offset_x, offset_y, offset_z, is_sensor, friction, restitution, collider_id]`
+    ///
+    /// `density` is read on a sensor only, in kg/m³ on a body of the service. `0` is none: the
+    /// sensor weighs nothing beside a shape that weighs.
     ///
     /// Shape types: `0` = BOX, `1` = SPHERE, `2` = CAPSULE.
     ///
@@ -684,7 +711,7 @@ impl Engine {
     /// # Errors
     /// Returns [`Physics3DError::WorldNotInitialized`], [`Physics3DError::BodyNotFound`],
     /// `INVALID_COMPOUND` for a length that is not a multiple of 12 or an unknown shape type
-    /// (refused, not skipped), and `INVALID_COLLIDER` for a refused size, offset, coefficient or
+    /// (refused, not skipped), and `INVALID_COLLIDER` for a refused size, offset, coefficient, sensor density or
     /// COLLIDER_ALREADY_EXISTS when a part id is already registered for the slot or repeats inside the buffer; nothing is inserted.
     /// id. Nothing is inserted on error.
     #[wasm_bindgen]

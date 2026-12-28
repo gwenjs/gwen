@@ -123,10 +123,12 @@ impl PhysicsWorld3D {
     /// before the first one is inserted: either all parts are added or none.
     ///
     /// # Buffer layout (12 `f32` per shape)
-    /// `[shape_type, p0, p1, p2, p3, offset_x, offset_y, offset_z, is_sensor, friction, restitution, collider_id]`
-    /// - BOX (0):     `p0=half_x, p1=half_y, p2=half_z, p3=0`
-    /// - SPHERE (1):  `p0=radius, p1=p2=p3=0`
-    /// - CAPSULE (2): `p0=radius, p1=half_height, p2=p3=0`
+    /// `[shape_type, p0, p1, p2, density, offset_x, offset_y, offset_z, is_sensor, friction, restitution, collider_id]`
+    /// - BOX (0):     `p0=half_x, p1=half_y, p2=half_z`
+    /// - SPHERE (1):  `p0=radius, p1=p2=0`
+    /// - CAPSULE (2): `p0=radius, p1=half_height, p2=0`
+    ///
+    /// `density` is that of a sensor, `0` for none. A solid's is not read.
     ///
     /// `shape_type` must be exactly 0, 1 or 2. `collider_id` must be finite and not negative;
     /// it is truncated to `u32`.
