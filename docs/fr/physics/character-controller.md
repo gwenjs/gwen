@@ -74,6 +74,7 @@ En 3D, le nœud de `useTransform3D()` et ses enfants y sont aussitôt. Sous un p
 
 - Une pente jusqu'à `slopeLimit` se monte et se descend. Une pente plus raide arrête le personnage, et `grounded` y vaut `false`. Une marche jusqu'à `stepHeight` est franchie.
 - Créez une plateforme mobile avec `useKinematicBody()` et pilotez-la avec `setVelocity`. Un personnage debout dessus se déplace avec elle.
+- Un corps cinématique qui s'éloigne du héros, ou qui glisse le long de sa propre face, ne l'entraîne pas, sauf si un autre, tout près, vient sur lui. Une plateforme sous ses pieds le porte toujours.
 - Le personnage pousse les corps dynamiques qu'il rencontre. `applyImpulsesToDynamic: false` le désactive.
 - Un héros rendu au pool garde son contrôleur, l'un des 32.
 
