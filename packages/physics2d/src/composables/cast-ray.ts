@@ -171,21 +171,14 @@ export function castRay(
   out: RaycastResult = emptyResult(),
 ): RaycastResult {
   const seam = seamOf(physics);
-  // Not `layers.whole`: its closure would allocate. A refused cast takes no bit.
-  const taken = seam.layers.taken;
-  try {
-    return cast(
-      seam,
-      options.origin,
-      options.direction,
-      options,
-      seam.maskOf(options.groups),
-      options.ignore,
-      options.solid ?? true,
-      out,
-    );
-  } catch (error) {
-    seam.layers.freeAfter(taken);
-    throw error;
-  }
+  return cast(
+    seam,
+    options.origin,
+    options.direction,
+    options,
+    seam.maskOf(options.groups),
+    options.ignore,
+    options.solid ?? true,
+    out,
+  );
 }

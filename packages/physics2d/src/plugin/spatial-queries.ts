@@ -1,5 +1,5 @@
 import type { EntityId } from "@gwenjs/schema";
-import { EVERY_BIT, type WorldGroups } from "@gwenjs/physics-core";
+import { EVERY_BIT, type GroupSelector } from "@gwenjs/physics-core";
 import type { FindPathOptions, QueryFilterOpts } from "../types/index";
 import { resolveOwner } from "./entity-owner";
 import type { P2State } from "./plugin-context";
@@ -7,23 +7,22 @@ import { callPhysicsExport } from "./wasm-errors";
 import type { Physics2DSurface, Physics2DWasmBridge } from "./wasm-surface";
 
 type BridgeGetter = () => Physics2DWasmBridge;
+type MaskOf = (groups: GroupSelector | undefined) => number;
 
 export function queryRadius(
   st: P2State,
   live: BridgeGetter,
-  layers: WorldGroups,
+  maskOf: MaskOf,
   x: number,
   y: number,
   radius: number,
   opts?: QueryFilterOpts,
 ): EntityId[] {
   const pb = live();
+  const filter = maskOf(opts?.groups);
   return Array.from(
     callPhysicsExport(st, "physics_query_radius", () =>
-      // Mask and call in one: a refused query takes no bit of the world.
-      layers.whole(() =>
-        pb.physics_query_radius(x, y, radius, EVERY_BIT, layers.queryBits(opts?.groups, 0)),
-      ),
+      pb.physics_query_radius(x, y, radius, EVERY_BIT, filter),
     ),
   ).flatMap((s) => {
     const id = resolveOwner(st, s);
@@ -34,7 +33,7 @@ export function queryRadius(
 export function queryRect(
   st: P2State,
   live: BridgeGetter,
-  layers: WorldGroups,
+  maskOf: MaskOf,
   x: number,
   y: number,
   hw: number,
@@ -42,11 +41,10 @@ export function queryRect(
   opts?: QueryFilterOpts,
 ): EntityId[] {
   const pb = live();
+  const filter = maskOf(opts?.groups);
   return Array.from(
     callPhysicsExport(st, "physics_query_rect", () =>
-      layers.whole(() =>
-        pb.physics_query_rect(x, y, hw, hh, EVERY_BIT, layers.queryBits(opts?.groups, 0)),
-      ),
+      pb.physics_query_rect(x, y, hw, hh, EVERY_BIT, filter),
     ),
   ).flatMap((s) => {
     const id = resolveOwner(st, s);
@@ -57,17 +55,16 @@ export function queryRect(
 export function pointQuery(
   st: P2State,
   live: BridgeGetter,
-  layers: WorldGroups,
+  maskOf: MaskOf,
   x: number,
   y: number,
   opts?: QueryFilterOpts,
 ): EntityId[] {
   const pb = live();
+  const filter = maskOf(opts?.groups);
   return Array.from(
     callPhysicsExport(st, "physics_point_query", () =>
-      layers.whole(() =>
-        pb.physics_point_query(x, y, EVERY_BIT, layers.queryBits(opts?.groups, 0)),
-      ),
+      pb.physics_point_query(x, y, EVERY_BIT, filter),
     ),
   ).flatMap((s) => {
     const id = resolveOwner(st, s);

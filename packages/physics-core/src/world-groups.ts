@@ -14,7 +14,7 @@ import type { GroupSelector } from "./types.js";
 
 /**
  * Each group takes a bit at its first use in a 2D world, whatever its table. One per plugin, so one
- * per world. A refused call takes no bit.
+ * per world. A call its groups refuse takes no bit.
  */
 export class WorldGroups {
   declare private warned?: boolean;
@@ -34,11 +34,6 @@ export class WorldGroups {
       for (const link of group[listed]) filter |= this.bitOf(link);
       return [membership, filter >>> 0];
     });
-  }
-
-  /** What {@link freeAfter} takes, read before a call that can be refused. */
-  get taken(): number {
-    return this.bits.size;
   }
 
   /** Runs one call of the game. If it throws, the bits it took are free again. */
@@ -84,8 +79,7 @@ export class WorldGroups {
     return bit;
   };
 
-  /** Frees the bits taken since `taken` was read: the call was refused. */
-  freeAfter(taken: number): void {
+  private freeAfter(taken: number): void {
     for (const key of [...this.bits.keys()].slice(taken)) this.bits.delete(key);
   }
 }
