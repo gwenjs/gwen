@@ -71,7 +71,7 @@ function reloadKey(site: string | undefined, name: string) {
  * Makes a table of groups. Each key is a group, its list names the groups it touches: keys of the
  * table, or groups of another one. One side of a link is enough. A group touches itself only when
  * it lists itself. A link is not membership. A collider with no group meets every group.
- * A 2D world holds 32 groups. In 3D a link to another table has no effect.
+ * A 2D world holds 32 groups. 3D ignores a link to another table.
  *
  * @throws {GwenError} `PHYSICS:INVALID_COLLISION_GROUPS` for more than 32 groups, or for a listed
  * value that is neither a key of the table nor a group.
