@@ -113,11 +113,13 @@ impl PhysicsWorld {
         for (index, part) in parts.iter().enumerate() {
             // Checked by `check_body_records`, so no record is refused and no id overflows.
             let id = first + index as u32;
-            if let Ok((shape, mut opts, left_out)) = record_collider(part, id, buffer, records) {
+            if let Ok((shape, mut opts, mut bare)) = record_collider(part, id, buffer, records) {
                 if total_mass {
+                    // A given 0 counts as left out, so that a zone at 0 changes nothing.
+                    bare |= opts.density == 0.0;
                     opts.density = 0.0;
                 }
-                self.insert_collider(handle, shape, opts, left_out)?;
+                self.insert_collider(handle, shape, opts, bare)?;
             }
         }
         let found = self.handle_by_raw.get(&handle).copied();
