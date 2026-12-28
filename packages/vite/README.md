@@ -67,6 +67,9 @@ console.log(manifest.buildDate);
 interface GwenPluginOptions {
   // Path to gwen-manifest.json (optional)
   manifestPath?: string;
+  // Folder of the gwen.config.ts whose Vite plugins run. Default: process.cwd().
+  // Set it to the Vite root when the current folder is another one.
+  root?: string;
   // On by default: gwen:hoist-chunk-columns is registered. optimizer: false opts out.
   optimizer?: boolean | { debug?: boolean };
   // When set, replaces engine.debug of gwen.config.ts (and the log level that follows it).

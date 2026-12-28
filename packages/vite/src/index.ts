@@ -30,6 +30,7 @@ import {
 } from "./hmr/server.js";
 import { gwenFeaturesPlugin } from "./plugins/features.js";
 import { gwenHmrPlugin } from "./plugins/hmr.js";
+import { createProjectPlugins, isMissingConfig, type RootOption } from "./project-plugins.js";
 import type { LocalPluginsDirOption } from "./plugins/local-plugins.js";
 import type { GwenOptimizerUserOptions } from "./types.js";
 import {
@@ -55,7 +56,7 @@ import { coversCore, enginePluginPackages } from "./ssr-no-external.js";
 
 export type { CoreVariant } from "./core-variant.generated";
 
-export interface GwenPluginOptions extends GwenDebugOption {
+export interface GwenPluginOptions extends GwenDebugOption, RootOption {
   /**
    * Path to the gwen-manifest.json manifest.
    * If provided, its contents are injected as `__GWEN_MANIFEST__`.
@@ -83,9 +84,8 @@ export interface GwenPluginOptions extends GwenDebugOption {
 const VIRTUAL_MANIFEST_ID = "virtual:gwen-manifest";
 const RESOLVED_VIRTUAL_MANIFEST = "\0" + VIRTUAL_MANIFEST_ID;
 
-// /@gwenjs/gwen- prefix — resolved as real HTTP path by browser,
-// intercepted by resolveId before Vite looks on disk.
-// Pattern identical to /@vite/ and /@fs/ used by Vite itself.
+// /@gwenjs/gwen- prefix — resolved as real HTTP path by browser, intercepted by resolveId
+// before Vite looks on disk. Pattern identical to /@vite/ and /@fs/ used by Vite itself.
 const GWEN_ENTRY_ID = "/@gwenjs/gwen-entry";
 const GWEN_SCENES_ID = "/@gwenjs/gwen-scenes";
 const RESOLVED_ENTRY = "\0/@gwenjs/gwen-entry";
@@ -233,18 +233,18 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     return [wasmFactorySpecifier(build, "release"), wasmFactorySpecifier(build, "dev")];
   }
 
-  const mainPlugin: Plugin = {
+  const mainPlugin = {
     name: "gwen",
     enforce: "pre",
 
-    async config(userConfig) {
+    async config(userConfig: { root?: string }) {
       const root = userConfig.root ?? process.cwd();
       projectRoot = root;
-      // A restart reuses this closure: drop the memo, open the re-arm window, keep the live state.
-      if (_loadPromise !== undefined) {
-        _loadPromise = undefined;
-        pipeline.rearm();
-      }
+      // The list of plugins has just been loaded from this folder: it is the same load, so that
+      // `gwen.config.ts`, each `setup` and each extender run once.
+      const listed = project.reuse(root);
+      if (listed !== undefined) return listed;
+      dropLoad();
       await _loadModules(root);
       const base = {
         // Set here, not by `gwen:features`: the modules have resolved the variant by now.
@@ -277,11 +277,12 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
           dedupe: ["@gwenjs/core", "@gwenjs/kit"],
         },
       };
-      return _app === undefined ? base : _app.resolveViteConfig(base, deepMergeVite);
+      return project.take(root, _app?.resolveViteConfig(base, deepMergeVite) ?? base);
     },
 
     configResolved(config) {
       projectRoot = config.root;
+      project.report(config.logger);
       // The command picks the core build, not the mode: `vite build --mode development` stays release.
       entryProfile = config.command === "serve" ? "dev" : "release";
       if (config.build.ssr && coversCore(config.ssr.noExternal, config.ssr.external)) {
@@ -290,9 +291,8 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     },
 
     async buildStart() {
-      // Fallback when `config` did not run. `config` registers the kit transforms and the
-      // variant guard: this `buildStart` runs after the pipeline froze, so for every
-      // project, not only those with kit transforms, the registration throws.
+      // Fallback when `config` did not run. `config` registers the kit transforms and the variant
+      // guard: this `buildStart` runs after the pipeline froze, so the registration always throws.
       await _loadModules(projectRoot);
       const scenes = scanScenes(projectRoot, { autoImports: _sharedAutoImports });
       writeScenesDts(
@@ -475,7 +475,26 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
         source: manifest,
       });
     },
-  };
+  } satisfies Plugin;
+
+  // A restart reuses this closure: drop the memo, open the re-arm window, keep the live state.
+  function dropLoad(): void {
+    if (_loadPromise === undefined) return;
+    _loadPromise = undefined;
+    pipeline.rearm();
+  }
+
+  const project = createProjectPlugins({
+    root: options.root,
+    async load(root) {
+      const generation = _generation;
+      return mainPlugin.config({ root }).catch((error: unknown) => {
+        // A folder with no config loads nothing: the next load is still the first one.
+        if (isMissingConfig(error)) _generation = generation;
+        throw error;
+      });
+    },
+  });
 
   return [
     mainPlugin,
@@ -494,6 +513,8 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     gwenWasmModulesDtsPlugin({
       dirs: () => [_resolved?.localPluginsDir, _resolved?.localModulesDir],
     }),
+    // Last: the plugins of the project come after those of GWEN, as if written after `gwen()`.
+    project.item,
   ];
 }
 

@@ -15,7 +15,7 @@ import {
   type EntryResolvedConfig,
 } from "../src/entry-gen.js";
 import { entryResolvedFixture } from "./entry-resolved-fixture.js";
-import { createServer, withoutPrebundle } from "./isolated-server.js";
+import { createServer, resolveConfig, withoutPrebundle } from "./isolated-server.js";
 import { KIT_MODULE_IMPORT } from "./kit-module-url.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
 
@@ -376,7 +376,7 @@ describe("gwen() options — no crate build path", () => {
       });
       const optionsAreManifestOptimizerDebugAndFeaturesOnly: Exclude<
         keyof GwenPluginOptions,
-        "manifestPath" | "optimizer" | "debug" | "features"
+        "manifestPath" | "optimizer" | "debug" | "features" | "root"
       > extends never
         ? true
         : false = true;
@@ -1481,12 +1481,13 @@ export default { modules: [realMod], globalCss: ["./kept.css"] };
         }`),
       );
       writeConfig(root, listingConfig("vite-plugin-mod"));
-      const plugin = pluginNamed("gwen");
-      const result = await configHook(plugin)({ root }, serveEnv);
-      const plugins = field(result, "plugins");
-      const forwarded = Array.isArray(plugins) ? plugins.filter((entry) => isRecord(entry)) : [];
-      expect(forwarded.some((entry) => entry["name"] === "kept")).toBe(true);
-      expect(forwarded.every((entry) => typeof entry["name"] === "string")).toBe(true);
+      // The list Vite gets: the `config` hook returns no plugin.
+      const resolved = await resolveConfig(
+        { configFile: false, root, logLevel: "silent", plugins: gwen({ root }) },
+        "serve",
+      );
+      expect(resolved.plugins.some((entry) => entry.name === "kept")).toBe(true);
+      expect(resolved.plugins.every((entry) => typeof entry.name === "string")).toBe(true);
     });
   });
 });
