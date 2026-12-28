@@ -216,7 +216,7 @@ describe("physics2d collider groups setter through the real WASM", () => {
     expect(PHYSICS2D_WASM_EXPORTS).toContain(GROUPS);
     const made = { slid: -1.1, peak: 1.5, rose: 0.8, stranger: true, touched: true };
     expect(await probe(() => undefined)).toEqual({ target: made, sibling: made });
-    const { membership, filter } = Groups.platform;
+    const [membership, filter] = [4, 8];
     const applied = await probe((wasm, slot) =>
       wasm.physics_set_collider_groups(slot, 1, membership, 0),
     );
