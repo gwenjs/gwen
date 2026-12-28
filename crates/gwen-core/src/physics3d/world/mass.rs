@@ -52,7 +52,8 @@ fn is_zone(collider: &Collider) -> bool {
 }
 
 impl PhysicsWorld3D {
-    /// The density an add export reads: that of a sensor. A solid's number is not read.
+    /// The density a box, sphere or capsule export reads: that of a sensor, and a 0 is none,
+    /// whatever the kind of the body. A solid's number is not read.
     ///
     /// # Errors
     /// [`Physics3DError::InvalidCollider`] for a sensor's NaN, infinite or negative number.
@@ -64,7 +65,7 @@ impl PhysicsWorld3D {
         if let Some(density) = read {
             check_collider_density(density)?;
         }
-        Ok(read)
+        Ok(read.filter(|&density| density != 0.0))
     }
 
     /// The rule for a collider an export has just added: `given` is the density it has as a
