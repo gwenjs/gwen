@@ -661,6 +661,10 @@ Cause. Ce slot a déjà un corps rigide. Fix. Retirez-le avant d'en ajouter un.
 
 Cause. Dev seulement, niveau warn, une fois par nom d'acteur et par moteur (`packages/physics3d/src/plugin/actor-body.ts#bodiesOf`). La factory d'un acteur s'est terminée avec un composable de corps et aucun collider. Le corps est construit et bouge, mais rien ne peut le toucher. Une build de production n'écrit rien. Fix. Ajoutez un collider dans la factory de l'acteur. Laissez-le ainsi pour un corps qui ne doit rien toucher.
 
+### PHYSICS3D:DENSITY_IGNORED {#physics3d-density-ignored}
+
+Cause. Dev seulement, niveau warn, une fois par moteur et par genre de forme (`packages/physics3d/src/plugin/density-warning.ts#warnIgnoredDensity`). Un collider a reçu une `density` sans effet : un solide d'un acteur, un solide boîte, sphère, capsule ou partie de compound du service, ou un mesh ou un heightfield, solide ou zone. Une zone d'une autre forme, la densité d'un preset `material` et un solide convexe sur un corps de `physics.createBody` n'écrivent rien. Une build de production n'écrit rien. Fix. Pour le poids, donnez `mass` au corps. Pour une zone qui compte, mettez `sensor: true` sur une forme boîte, sphère, capsule, convexe ou compound. Sinon retirez `density`.
+
 ### PHYSICS3D:INVALID_BODY_KIND {#physics3d-invalid-body-kind}
 
 Cause. Le type de corps n'est pas 0, 1 ou 2. Fix. Utilisez fixe, dynamique ou cinématique.

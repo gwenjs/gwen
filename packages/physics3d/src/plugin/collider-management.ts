@@ -13,6 +13,7 @@ import { encodeCompoundShapes } from "../helpers/compound";
 import { nextColliderIdFor } from "../composables/collider-id";
 import { addColliderWasm } from "./collider-wasm";
 import { noteBulkBox, noteMesh } from "./debug-shapes";
+import { onRecordBody, warnIgnoredDensity, withoutBadDensity } from "./density-warning";
 import { resolveColliderMaterial } from "./physics3d-utils";
 import { guardOwned, ownedSlot, setBodyOwner } from "./entity-owner";
 import { nextColliderIdForEntity } from "./plugin-helpers";
@@ -109,7 +110,9 @@ export function addColliderImpl(
   if (slot === undefined) return false;
 
   const colliderId = options.colliderId ?? nextColliderIdForEntity(ctx, slot);
-  const finalOptions: LateColliderOptions = { ...options, colliderId };
+  if (__GWEN_DEV__) warnIgnoredDensity(ctx, slot, options);
+  const sent = onRecordBody(ctx, slot) ? withoutBadDensity(options) : options;
+  const finalOptions: LateColliderOptions = { ...sent, colliderId };
 
   // Always track in the local collider registry for inspection
   const undo = trackLocalCollider(ctx, slot, finalOptions, colliderId);
@@ -393,8 +396,10 @@ export function createAddCompoundCollider(ctx: PluginContext): Physics3DAPI["add
       const registered = existing ?? [];
       if (existing === undefined) ctx.localColliders.set(slot, registered);
       shapes.forEach((shape, i) => {
-        registered.push(shapeSpecToColliderOptions(shape, uncheckedAt(colliderIds, i)));
+        const part = shapeSpecToColliderOptions(shape, uncheckedAt(colliderIds, i));
+        registered.push(part);
         ctx.group(entityId, uncheckedAt(colliderIds, i), options.group);
+        if (__GWEN_DEV__) warnIgnoredDensity(ctx, slot, part);
       });
     } else {
       shapes.forEach((shape, i) => {

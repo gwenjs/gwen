@@ -18,6 +18,7 @@ import { useEntityId } from "#gwen/actor";
 import type { BodyCollider } from "@gwenjs/physics-core";
 import { usePhysics3D } from "../composables";
 import { useActorBody3D } from "../plugin/actor-body";
+import { checkZoneDensity } from "../plugin/density-warning";
 import { removedOptions } from "../helpers/removed-options";
 import type { CompoundColliderHandle3D, UseCompoundColliderOptions3D } from "../types/colliders";
 
@@ -35,6 +36,8 @@ export type { CompoundColliderOptions3D } from "../types/colliders";
  *   `options.shapes` order, and a `remove()` method that detaches them all. `colliders` holds
  *   the handle of each shape, in the same order.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
+ * @throws {GwenError} `PHYSICS3D:INVALID_COLLIDER` for a zone with a NaN, infinite or negative
+ *   `density`.
  *
  * @example
  * ```typescript
@@ -81,13 +84,17 @@ export function useCompoundCollider(
 
   const { shapes, group } = options;
   const shared = { group, ...removedOptions(options) };
+  // All before the first add: a refused list adds nothing.
+  for (const { sensor = false, density } of shapes) checkZoneDensity(sensor, density);
   // With no shape, no record: an empty list alone makes no body.
   const added = shapes.map((spec) => {
-    const { offsetX, offsetY, offsetZ, sensor = false, friction, restitution, ...shape } = spec;
+    const { offsetX, offsetY, offsetZ, sensor = false, friction, restitution, ...rest } = spec;
+    const { density, ...shape } = rest;
     return useActorBody3D(physics).add({
       ...{ ...shared, shape, offsetX, offsetY, offsetZ, isSensor: sensor },
       ...(friction === undefined ? {} : { friction }),
       ...(restitution === undefined ? {} : { restitution }),
+      ...(density === undefined ? {} : { density }),
     });
   });
 

@@ -5,7 +5,7 @@
 import type { PhysicsGroup } from "@gwenjs/physics-core";
 import type { HeightfieldColliderHandle3D, Physics3DColliderOptions } from "../types/colliders";
 import { usePhysics3D } from "../composables";
-import { removedOptions } from "../helpers/removed-options";
+import { givenDensity, removedOptions } from "../helpers/removed-options";
 import { onDestroy, useEntityId } from "#gwen/actor";
 import { bodyIdOf, useActorBody3D } from "../plugin/actor-body";
 import type { MeshHook } from "../plugin/actor-mesh";
@@ -138,7 +138,7 @@ export function useHeightfieldCollider(
   };
   const record = useActorBody3D(physics);
   const base = record.add({
-    ...{ ...removedOptions(options), shape, mesh: add, group },
+    ...{ ...removedOptions(options), ...givenDensity(options), shape, mesh: add, group },
     ...(friction === undefined ? {} : { friction }),
     ...(restitution === undefined ? {} : { restitution }),
     ...(material === undefined ? {} : { material }),

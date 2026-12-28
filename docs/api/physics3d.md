@@ -111,6 +111,8 @@ Adds a dynamic body. Copied fields: `mass?`, `gravityScale?`, `linearDamping?`, 
 
 A sensor of an actor changes nothing to how its body moves. Only sensors count: a body with no other shape keeps their weight. A sensor from the service does the same. To give it a weight on a body of `physics.createBody`, set `density` on a box, sphere, capsule, convex or compound sensor, a number in kg/m³.
 
+`useBoxCollider`, `useSphereCollider`, `useCapsuleCollider`, `useConvexCollider` and each shape of `useCompoundCollider` take `density`. On an actor, a `density` above 0 only says that the zone counts, for the centre and the turn: each shape counts the same per volume. The weight stays the `mass` of the body, 1 kg with none, so `0.1` and `5` give the same. A zone at 0 changes nothing. The number is in kg/m³ only for the colliders of the service. A `density` that does nothing logs `PHYSICS3D:DENSITY_IGNORED` in dev.
+
 A fast body already stops on static bodies. `ccdEnabled: true` also stops it on kinematic and dynamic bodies, not on another body that has it.
 
 **Returns:** `DynamicBodyHandle`
@@ -317,6 +319,7 @@ import type { PhysicsGroup } from '@gwenjs/physics3d'
 declare function useConvexCollider(options: {
   vertices: Float32Array
   sensor?: boolean
+  density?: number
   group?: PhysicsGroup
   material?: string
   friction?: number
