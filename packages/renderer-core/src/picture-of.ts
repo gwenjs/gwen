@@ -14,14 +14,19 @@ export interface Picture {
 /** By url. Annotated: a game that never calls `pictureOf` holds nothing of the loader. */
 const pictures = /* @__PURE__ */ createEngineLocal(() => new Map<string, Picture>());
 
-function load(url: string, forget: () => void): Picture {
-  const image = new Image();
+/** Async, so a url the browser cannot parse rejects like a file it cannot load. */
+async function request(image: HTMLImageElement, url: string): Promise<void> {
   // A CSS picture of a file of the same origin shares the cache only with no attribute.
   if (new URL(url, document.baseURI).origin !== location.origin) image.crossOrigin = "anonymous";
   image.src = url;
+  await image.decode();
+}
+
+function load(url: string, forget: () => void): Picture {
+  const image = new Image();
   const picture: { source: HTMLImageElement | undefined; readonly ready: Promise<void> } = {
     source: undefined,
-    ready: image.decode().then(
+    ready: request(image, url).then(
       () => void (picture.source = image),
       (cause: unknown) => {
         forget();
