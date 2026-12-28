@@ -201,6 +201,19 @@ const SAID_PAUSE = [
   [PAGES[0], "## Grounded", "A `move()` with a `dt` of 0, as in a pause, does nothing"],
   [PAGES[1], "## Au sol", "Un `move()` avec un `dt` de 0, comme pendant une pause, ne fait rien"],
 ] as const;
+/** What each guide says of a 3D lift that goes down under a hero whose snap is off. */
+const SAID_NO_SNAP = [
+  [
+    PAGES[0],
+    "## Options",
+    "With `snapToGround: 0`, a hero on a 3D lift that goes down is still grounded and carried, and keeps the gap of the first frame.",
+  ],
+  [
+    PAGES[1],
+    "## Options",
+    "Avec `snapToGround: 0`, un héros sur un ascenseur 3D qui descend reste au sol et porté, et garde l'écart de la première frame.",
+  ],
+] as const;
 const CONTROLLER_SECTIONS = [
   [
     "docs/physics/physics3d-composables.md",
@@ -371,6 +384,26 @@ describe("character controller guide", () => {
       const [above = ""] = source.split(`move(velocity: ${vector}, dt: number): void;`);
       const doc = above.slice(above.lastIndexOf("/**")).replace(/\s*\*\s*/g, " ");
       expect(doc, name).toContain("A `dt` of 0, as in a pause, does nothing");
+    }
+  });
+
+  it("says what a 3D lift does without snap", () => {
+    for (const [file, heading, words] of SAID_NO_SNAP) {
+      expect(sectionOf(file, heading), file).toContain(words);
+    }
+  });
+
+  it("says that dt 0 is not the last move", () => {
+    const source = textOf("packages/physics3d/src/types/joints.ts");
+    const [, handle = ""] = source.split("export interface CharacterControllerHandle {");
+    for (const member of [
+      "readonly isGrounded: boolean;",
+      "readonly lastTranslation: Vec3;",
+      "move(desiredVelocity: Vec3, dt: number): void;",
+    ]) {
+      const [above = ""] = handle.split(member);
+      const doc = above.slice(above.lastIndexOf("/**")).replace(/\s*\*\s*/g, " ");
+      expect(doc, member).toContain("A `dt` of 0 does not count");
     }
   });
 
