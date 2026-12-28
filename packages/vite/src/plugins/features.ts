@@ -32,6 +32,11 @@ export interface GwenFeaturesApi {
    * The file is relative to the project root. Empty in dev.
    */
   doubts(environment?: string): readonly FeatureUse[];
+  /**
+   * Stops the scan of the build of one environment: the modules that wait for it are let go, with
+   * no value. For a plugin that fails a module the scan waits for.
+   */
+  stopScan(environment: string): void;
 }
 
 /** The path shown for a module: relative to the root when it is under it. */
@@ -127,6 +132,7 @@ export function gwenFeaturesPlugin(
     api: {
       flags: (environment = "client") => graphs.get(environment)?.values ?? new Map(),
       doubts: (environment = "client") => graphs.get(environment)?.doubts() ?? [],
+      stopScan: (environment) => graphs.get(environment)?.abort(),
     },
 
     configResolved(config) {
