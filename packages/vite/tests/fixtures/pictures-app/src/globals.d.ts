@@ -1,5 +1,5 @@
 /** What the scene of the pictures fixture gives its page. */
-import type { createEngine, GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "@gwenjs/core";
 import type { Picture, pictureOf } from "@gwenjs/renderer-core";
 
 declare global {
@@ -11,7 +11,8 @@ declare global {
         /** The picture of `url` on the engine of the game, under the key `key`. */
         ask(url: string, key?: string): Picture;
         readonly pictureOf: typeof pictureOf;
-        readonly createEngine: typeof createEngine;
+        /** Another engine of the same page, not started. */
+        createEngine(): Promise<GwenEngine>;
         /** The `assets` service of the game has `bitmap` for `url` from now on. */
         keep(url: string, bitmap: ImageBitmap): void;
       }

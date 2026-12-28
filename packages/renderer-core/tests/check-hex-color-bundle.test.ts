@@ -35,7 +35,8 @@ async function bundleOf(entry: string, dev: boolean): Promise<string> {
   return (Array.isArray(result) ? result : [result])
     .flatMap((group) => ("output" in group ? group.output : []))
     .flatMap((item) => (item.type === "chunk" ? [item.code] : []))
-    .join("\n");
+    .join("\n")
+    .replace(/^\/\/.*\n/gm, ""); // the path of each module, which differs by entry
 }
 
 /** What only the loader writes. */

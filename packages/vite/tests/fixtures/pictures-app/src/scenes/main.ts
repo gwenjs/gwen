@@ -1,6 +1,7 @@
 import { createEngine, useEngine } from "@gwenjs/core";
 import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
 import { defineScene, onEnter } from "@gwenjs/core/scene";
+import * as glue from "@gwenjs/core/wasm/light/factory";
 import * as renderer from "@gwenjs/renderer-core";
 import type { AssetKind, AssetRef, AssetValue } from "@gwenjs/schema";
 
@@ -33,7 +34,8 @@ export const Main = defineScene("main", () => {
       crowd,
       ask: (url, key = url) => renderer.pictureOf(engine, { kind: "image", key, url }),
       pictureOf: renderer.pictureOf,
-      createEngine,
+      // A second engine needs the same core glue as the generated entry.
+      createEngine: () => createEngine({ glue }),
       keep: (url, bitmap) => void bitmaps.set(url, bitmap),
     };
     for (let each = 0; each < 10; each++) walker.spawn();
