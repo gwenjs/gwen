@@ -13,16 +13,33 @@ struct Ground {
 
 /// Looks under `shape` at `pose`, as far as `reach`, at what `queries` lets through.
 /// A contact counts as ground with the threshold of Rapier's own `grounded`.
+/// A kinematic body that goes down is looked for farther, by what it falls in `dt`: it alone.
+/// A `dt` of zero follows no fall.
 fn ground_under(
     queries: &QueryPipeline,
     shape: &dyn Shape,
     pose: &Pose,
     reach: f32,
+    dt: f32,
 ) -> Option<Ground> {
-    let aabb = shape.compute_aabb(pose).loosened(reach);
+    let near = shape.compute_aabb(pose).loosened(reach);
+    let mut aabb = near;
+    if dt > 0.0 {
+        // No bound on a fall: the whole column under the shape.
+        aabb.mins.y = f32::MIN;
+    }
     let mut manifolds: Vec<ContactManifold> = Vec::new();
     let mut ground: Option<Ground> = None;
     for (handle, collider) in queries.intersect_aabb_conservative(aabb) {
+        let body = collider.parent().and_then(|h| queries.bodies.get(h));
+        let fall = body.filter(|b| b.is_kinematic()).map_or(0.0, |b| {
+            (-b.velocity_at_point(pose.translation).y * dt).max(0.0)
+        });
+        let reach = reach + fall;
+        // Of the column, only what falls is looked for farther than `near`.
+        if fall == 0.0 && dt > 0.0 && !near.intersects(&collider.compute_aabb()) {
+            continue;
+        }
         manifolds.clear();
         // An unsupported pair of shapes gives no manifold: it is not a ground.
         let _ = DefaultQueryDispatcher.contact_manifolds(
@@ -325,7 +342,9 @@ impl PhysicsWorld3D {
             filter,
         );
         let hull: &dyn Shape = shape.as_ref();
-        let start = ground_under(&all, hull, &position, reach);
+        // A move up follows no fall: a jump leaves the platform.
+        let follow = if vy > 0.0 { 0.0 } else { dt };
+        let start = ground_under(&all, hull, &position, reach, follow);
         // A kinematic ground carries the character by its motion at the last step.
         let carrier = start.as_ref().and_then(|ground| {
             let platform = ground.body?;
@@ -351,6 +370,19 @@ impl PhysicsWorld3D {
             from.translation += bare
                 .move_shape(dt, &queries, hull, &position, Vector::ZERO, |_| {})
                 .translation;
+            // A platform that fell is one frame of fall under the hero. A snap that long closes it.
+            let fall = carrier.map_or(0.0, |(_, carry)| -carry.y);
+            let snap = cc.snap_to_ground.map_or(0.0, length);
+            if follow > 0.0 && fall > 0.0 && fall <= snap {
+                let options = ShapeCastOptions {
+                    target_distance: length(cc.offset),
+                    stop_at_penetration: false,
+                    max_time_of_impact: snap,
+                    compute_impact_geometry_on_penetration: true,
+                };
+                let under = queries.cast_shape(&from, -Vector::Y, hull, options);
+                from.translation.y -= under.map_or(0.0, |(_, hit)| hit.time_of_impact);
+            }
         }
 
         // Collect collisions for optional impulse application.
@@ -435,7 +467,7 @@ impl PhysicsWorld3D {
         let ground = if vy > 0.0 {
             None
         } else {
-            ground_under(&all, hull, &end, reach + rise)
+            ground_under(&all, hull, &end, reach + rise, 0.0)
         };
 
         // Only the hits of the casts that are kept: a trial thrown away met nothing.
