@@ -48,7 +48,7 @@ Ce sont les options 3D. Toutes sont facultatives. Les longueurs sont en mètres.
 - `stepHeight` (0.35) : la plus haute marche franchie. `0` n'en franchit aucune.
 - `slopeLimit` (45) : le sol le plus raide sur lequel il marche, en degrés.
 - `skinWidth` (0.02) : l'écart gardé avec ce qu'il touche.
-- `snapToGround` (0.2) : jusqu'où il reste collé au sol vers le bas, pour ne pas décoller en descendant une pente. `0` le désactive.
+- `snapToGround` (0.2) : jusqu'où il reste collé au sol vers le bas, pour ne pas décoller en descendant une pente. `0` le désactive. Avec `snapToGround: 0`, un héros sur un ascenseur 3D qui descend reste au sol et porté, et garde l'écart de la première frame.
 - `slideOnSteepSlopes` (true) : glisser le long d'une pente raide au lieu de s'y arrêter.
 - `applyImpulsesToDynamic` (true) : pousser les corps dynamiques rencontrés.
 
