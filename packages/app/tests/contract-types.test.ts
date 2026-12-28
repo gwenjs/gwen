@@ -167,7 +167,7 @@ describe("contract entry types", () => {
     });
   }, 120_000);
 
-  it("an entry a package adds is typed", async () => {
+  it("an entry added by a package is typed", async () => {
     await inGame(async (root) => {
       write(root, {
         "node_modules/tiles-pkg/package.json":
