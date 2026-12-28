@@ -509,7 +509,7 @@ export default defineGwenModule({
 
 Le fichier est un spécificateur de paquet, ou un chemin depuis la racine du projet (`/src/draw/visual.ts`). C'est une donnée : le build la lit sans exécuter `setup`. Une entrée du noyau (`#gwen/system`, `#gwen/actor`, …) reste celle du noyau : un module ne peut pas la prendre.
 
-Un paquet qui importe `#gwen/visual` liste `@gwenjs/core` dans ses `peerDependencies`. Le build serveur et Vitest l'incluent alors dans leur bundle, et l'entrée s'y résout aussi.
+Un paquet qui importe `#gwen/visual` liste un paquet `@gwenjs/*` dans ses `dependencies`, `peerDependencies` ou `devDependencies`. Le build serveur et Vitest l'incluent alors dans leur bundle, et l'entrée s'y résout aussi.
 
 Quand deux modules implémentent la même entrée, `contracts` dans `gwen.config.ts` en choisit un par son `meta.name` :
 

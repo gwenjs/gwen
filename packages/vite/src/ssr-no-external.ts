@@ -4,6 +4,7 @@ import type { ResolvedConfig } from "vite";
 import { entryIds } from "./plugins/engine-entry.js";
 
 const CORE = "@gwenjs/core";
+const SCOPE = "@gwenjs/";
 
 type NoExternal = NonNullable<ResolvedConfig["ssr"]>["noExternal"];
 type External = NonNullable<ResolvedConfig["ssr"]>["external"];
@@ -42,15 +43,32 @@ function isDirectory(path: string): boolean {
   }
 }
 
-/** True when the manifest of `dir` lists `@gwenjs/core` in `peerDependencies`. */
-function peersOnCore(dir: string): boolean {
+/** The package names a manifest field lists, none when it is absent or not an object. */
+function namesOf(field: unknown): string[] {
+  return typeof field === "object" && field !== null ? Object.keys(field) : [];
+}
+
+/**
+ * The entry ids that make `dir` a plugin package when one of its files names them, from its manifest
+ * alone: every id when it peers on core, the contract ones when it only lists a `@gwenjs/*` package.
+ * None means that no file of `dir` has to be read.
+ */
+function idsToFind(dir: string, ids: readonly string[]): readonly string[] {
   try {
     const manifest: unknown = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-    if (typeof manifest !== "object" || manifest === null) return false;
-    const peers: unknown = "peerDependencies" in manifest ? manifest.peerDependencies : undefined;
-    return typeof peers === "object" && peers !== null && CORE in peers;
+    if (typeof manifest !== "object" || manifest === null) return [];
+    const peers = namesOf("peerDependencies" in manifest ? manifest.peerDependencies : undefined);
+    if (peers.includes(CORE)) return ids;
+    const listed = [
+      ...namesOf("dependencies" in manifest ? manifest.dependencies : undefined),
+      ...peers,
+      ...namesOf("devDependencies" in manifest ? manifest.devDependencies : undefined),
+    ];
+    if (!listed.some((name) => name.startsWith(SCOPE))) return [];
+    const core = entryIds();
+    return ids.filter((id) => !core.includes(id));
   } catch {
-    return false;
+    return [];
   }
 }
 
@@ -92,15 +110,16 @@ function importsEngineEntry(dir: string, ids: readonly string[]): boolean {
   return false;
 }
 
-/** `dir` is a plugin package of the project: it peers on core and one of its files imports `#gwen/<x>`. */
+/** `dir` is a plugin package of the project: one of its files imports an entry it has to resolve. */
 function isEnginePlugin(dir: string, ids: readonly string[]): boolean {
-  return peersOnCore(dir) && importsEngineEntry(dir, ids);
+  const wanted = idsToFind(dir, ids);
+  return wanted.length > 0 && importsEngineEntry(dir, wanted);
 }
 
 /**
- * Names of the packages of `<root>/node_modules` (top level and `@scope/*`, links followed) that peer
- * on `@gwenjs/core` and import an engine entry. Node cannot load them natively: `#gwen/<x>` is not in
- * their `imports`. The SSR config bundles them so the build plugin resolves the entry.
+ * Names of the packages of `<root>/node_modules` (top level and `@scope/*`, links followed) that
+ * import an engine entry and peer on `@gwenjs/core`, or import a contract entry and list a
+ * `@gwenjs/*` package. Node cannot load them natively: `#gwen/<x>` is not in their `imports`. The SSR config bundles them so the build plugin resolves the entry.
  * Never `@gwenjs/core`: bundling it hides its `wasm/` directory.
  *
  * @param ids - The entry ids of the build. Default: the ones of core.
