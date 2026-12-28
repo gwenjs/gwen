@@ -40,11 +40,18 @@ export function castShape(
 ): RaycastResult {
   const seam = seamOf(physics);
   const { origin, direction, ignore } = options;
-  const groups = seam.maskOf(options.groups);
-  const angle = options.angle ?? 0;
-  const shape = writeShape(options);
-  shape[3] = angle;
-  return cast(seam, origin, direction, options, groups, ignore, true, out, shape);
+  // Not `layers.whole`: its closure would allocate. A refused cast takes no bit.
+  const taken = seam.layers.taken;
+  try {
+    const groups = seam.maskOf(options.groups);
+    const angle = options.angle ?? 0;
+    const shape = writeShape(options);
+    shape[3] = angle;
+    return cast(seam, origin, direction, options, groups, ignore, true, out, shape);
+  } catch (error) {
+    seam.layers.freeAfter(taken);
+    throw error;
+  }
 }
 
 /** Writes the kind and half sizes of `options.shape` for `cast`, which reads the angle fourth. */
