@@ -24,7 +24,8 @@ interface Listed {
   readonly folder: string;
   /** Absent when the folder has no `gwen.config` file. */
   readonly config: ViteUserConfig | undefined;
-  readonly plugins: readonly PluginOption[];
+  /** Decided when the list is read: the next load empties the array of the modules' plugins. */
+  readonly adds: boolean;
 }
 
 export interface ProjectPlugins {
@@ -66,7 +67,7 @@ function rootWarning(
   plugins: readonly PluginOption[],
 ): string | undefined {
   if (realFolder(listed.folder) === realFolder(root)) return undefined;
-  if (!addsPlugin(listed.plugins) && !addsPlugin(plugins)) return undefined;
+  if (!listed.adds && !addsPlugin(plugins)) return undefined;
   const vite = path.resolve(root);
   return `[gwen-vite] The Vite plugins were read from ${listed.folder}, not from the Vite root ${vite}: the plugins added in ${vite} do not run. Write gwen({ root: "${vite}" }).`;
 }
@@ -92,7 +93,7 @@ export function createProjectPlugins(options: {
     } catch (error) {
       if (!isMissingConfig(error)) throw error;
     }
-    listed = { folder, config, plugins: added };
+    listed = { folder, config, adds: addsPlugin(added) };
     return added;
   }
 
