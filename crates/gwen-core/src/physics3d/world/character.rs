@@ -85,20 +85,38 @@ const STILL: f32 = 1.0e-3;
 /// metre and per step, as measured.
 const ROUNDING: f32 = 8.0 * f32::EPSILON;
 
-/// Says whether `area` holds kinematic bodies and none of them moves. `inv_dt` is the rate of the
-/// last step, which read their speeds.
-fn only_still_kinematic(queries: &QueryPipeline, area: Aabb, inv_dt: f32) -> bool {
+/// Says whether kinematic bodies are within `margin` of the character and none of them comes at
+/// it. A still one does not. A moving one comes when its speed at the contact point, toward the
+/// character, is above the still speed; so does one with a shape that has no contact query.
+/// `inv_dt` is the rate of the last step, which read their speeds.
+fn none_comes(
+    queries: &QueryPipeline,
+    shape: &dyn Shape,
+    pose: &Pose,
+    margin: f32,
+    inv_dt: f32,
+) -> bool {
+    let area = shape.compute_aabb(pose).loosened(margin);
     let mut near = queries
         .intersect_aabb_conservative(area)
-        .filter_map(|(_, collider)| queries.bodies.get(collider.parent()?))
-        .filter(|body| body.is_kinematic());
+        .filter_map(|(_, collider)| Some((collider, queries.bodies.get(collider.parent()?)?)))
+        .filter(|(_, body)| body.is_kinematic());
     let mut found = false;
-    near.all(|body| {
+    near.all(|(collider, body)| {
         found = true;
         // Rapier turns around the centre of mass: the farther of it and the body counts.
         let far = body.translation().abs().max(body.center_of_mass().abs());
         let still = STILL.max(ROUNDING * far.max_element() * inv_dt);
-        body.linvel().length() <= still && body.angvel().length() <= STILL
+        if body.linvel().length() <= still && body.angvel().length() <= STILL {
+            return true;
+        }
+        let at = collider.position();
+        rapier3d::parry::query::contact(at, collider.shape(), pose, shape, margin).is_ok_and(
+            |contact| {
+                // The normal of the body is toward the character.
+                contact.is_none_or(|c| body.velocity_at_point(c.point1).dot(c.normal1) <= still)
+            },
+        )
     }) && found
 }
 
@@ -293,8 +311,9 @@ impl PhysicsWorld3D {
     ///
     /// The shape and the collision groups are those of the first collider of the body that is not a
     /// sensor. Sensors never stop the character. A character on a kinematic body also moves by the
-    /// motion that body had at the last step. A kinematic body that stands still stops it as a
-    /// static one does, unless another one moves near it.
+    /// motion that body had at the last step. A kinematic body that does not come at the character,
+    /// still, moving away or sliding along its face, stops it as a static one does and does not drag
+    /// it, unless another one near it comes at it.
     ///
     /// # Arguments
     /// * `entity_index` — ECS entity slot index.
@@ -393,12 +412,11 @@ impl PhysicsWorld3D {
         let step = cc.autostep.map_or(0.0, |a| length(a.max_height));
         // `max` drops a NaN move: parry panics on a NaN margin.
         let margin = reach + step + desired.length().max(0.0);
-        let around = || hull.compute_aabb(&position).loosened(margin);
         // Rapier's queries see no body on a kinematic ground, where it would strip the skin nudge
-        // and add a part of that motion, nor by a still kinematic body, where it would drop the
-        // part of the move along the normal and leave the character stuck.
+        // and add a part of that motion, nor by kinematic bodies that do not come at the character,
+        // where it would drag it along, or leave it stuck against a still one.
         let inv_dt = self.integration_params.inv_dt();
-        let hidden = carrier.is_some() || only_still_kinematic(&all, around(), inv_dt);
+        let hidden = carrier.is_some() || none_comes(&all, hull, &position, margin, inv_dt);
         if hidden {
             queries.bodies = &self.no_bodies;
         }

@@ -74,6 +74,7 @@ In 3D the node of `useTransform3D()` and its children are there at once. Under a
 
 - A slope up to `slopeLimit` is walked up and down. A steeper one stops the character, and `grounded` is `false` on it. A step up to `stepHeight` is climbed.
 - Make a moving platform with `useKinematicBody()` and drive it with `setVelocity`. A character that stands on it moves with it.
+- A kinematic body that moves away from the hero, or slides along its own face, does not drag it along, unless another one near it comes at it. A platform under its feet still carries it.
 - The character pushes the dynamic bodies it walks into. `applyImpulsesToDynamic: false` turns this off.
 - A hero released to a pool keeps its controller, one of the 32.
 
