@@ -370,14 +370,14 @@ impl PhysicsWorld3D {
             from.translation += bare
                 .move_shape(dt, &queries, hull, &position, Vector::ZERO, |_| {})
                 .translation;
-            // A platform that fell is one frame of fall under the hero. A snap that long closes it.
-            let fall = carrier.map_or(0.0, |(_, carry)| -carry.y);
-            let snap = cc.snap_to_ground.map_or(0.0, length);
-            if follow > 0.0 && fall > 0.0 && fall <= snap {
+            // A platform that fell left one frame of its fall under the hero: the snap closes it, if
+            // it reaches that far. A move up is left alone.
+            let fell = follow > 0.0 && carrier.is_some_and(|(_, carry)| carry.y < 0.0);
+            if let Some(snap) = cc.snap_to_ground.filter(|_| fell) {
                 let options = ShapeCastOptions {
                     target_distance: length(cc.offset),
                     stop_at_penetration: false,
-                    max_time_of_impact: snap,
+                    max_time_of_impact: length(snap),
                     compute_impact_geometry_on_penetration: true,
                 };
                 let under = queries.cast_shape(&from, -Vector::Y, hull, options);
