@@ -1009,21 +1009,27 @@ fn jump_leaves_a_falling_lift() -> Checked {
 #[test]
 fn hero_climbs_a_step_on_a_falling_lift() -> Checked {
     const HALF: f32 = 0.25;
-    // Each case: the step, the rate, the lift speed, the walk speed and `vy`.
+    // Each case: the step, the step height, the rate, the lift speed, the walk speed and `vy`.
+    // Without a `vy`, the loop of the guide runs: 0 on the ground.
     let mut cases = Vec::new();
     for hz in [30.0, 60.0] {
         for speed in [0.0, 1.0, 3.0, 5.0] {
             for (walk, vy) in [(2.0, 0.0), (2.0, -3.0), (3.0, 0.0), (3.0, -3.0)] {
-                cases.push((0.3, hz, speed, walk, vy));
+                cases.push((0.3, 0.35, hz, speed, walk, Some(vy)));
             }
         }
     }
     // A step 1 cm under the step height is climbed in bursts: no gap is closed between two.
-    cases.extend([2.0, 3.0].map(|walk| (0.34, 120.0, 2.0, walk, -8.0)));
+    cases.extend([2.0, 3.0].map(|walk| (0.34, 0.35, 120.0, 2.0, walk, Some(-8.0))));
+    // A higher step height: with `vy` at 0 the hero is held at the edge between two bursts.
+    cases.push((0.4, 0.5, 60.0, 3.0, 3.0, None));
     for dir in DIRS {
-        for &(step, hz, speed, walk, vy) in &cases {
+        for &(step, height, hz, speed, walk, vy) in &cases {
             for from in [0.0, 0.013, 0.03, 0.05, 0.07, 0.09] {
                 let mut lift = Lift::new(hz, HALF, 0.2)?;
+                lift.world.remove_character_controller(0)?;
+                lift.world
+                    .add_character_controller(0, height, 45.0, SKIN, 0.2, true, true)?;
                 // A step whose face is 1 m from the hero, on the lift itself.
                 let face = ColliderBuilder::cuboid(4.0, step / 2.0, 2.0);
                 let at = Vector::new(5.0 * dir, HALF + step / 2.0, 0.0);
@@ -1035,11 +1041,14 @@ fn hero_climbs_a_step_on_a_falling_lift() -> Checked {
                 let down = Vector::Y * -speed;
                 let mut read = None;
                 for _ in 0..(2.0 * hz) as usize {
-                    read = Some(lift.step_with(down, vy)?);
+                    read = match vy {
+                        Some(vy) => Some(lift.step_with(down, vy)?),
+                        None => lift.run(down, 1)?.pop(),
+                    };
                 }
                 let over = pos(&lift.world, 0) - pos(&lift.world, 5);
                 let up = over.x * dir > 1.5 && (over.y - HALF - step - REST).abs() < 0.03;
-                let case = (dir, step, hz, speed, walk, vy, from, over, read);
+                let case = (dir, step, height, hz, speed, walk, vy, from, over, read);
                 holds(up && look(&lift.world, 0).2 == 5, case);
             }
         }
