@@ -97,24 +97,27 @@ export function addBoxCollider(
 ): void {
   const pb = live();
   const handle = colliderHandle(st, entityId, "addBoxCollider");
-  const [layer, mask] = layers.bitsOf(opts, st);
-  callPhysicsExport(st, "physics_add_box_collider", () =>
-    pb.physics_add_box_collider(
-      handle,
-      hw,
-      hh,
-      opts.restitution ?? 0,
-      opts.friction ?? 0.5,
-      opts.isSensor ? 1 : 0,
-      opts.density,
-      layer,
-      mask,
-      opts.colliderId,
-      opts.offsetX,
-      opts.offsetY,
-      opts.oneWay ? 1 : 0,
-    ),
-  );
+  // A refused call takes no bit.
+  layers.whole(() => {
+    const [layer, mask] = layers.bitsOf(opts, st);
+    callPhysicsExport(st, "physics_add_box_collider", () =>
+      pb.physics_add_box_collider(
+        handle,
+        hw,
+        hh,
+        opts.restitution ?? 0,
+        opts.friction ?? 0.5,
+        opts.isSensor ? 1 : 0,
+        opts.density,
+        layer,
+        mask,
+        opts.colliderId,
+        opts.offsetX,
+        opts.offsetY,
+        opts.oneWay ? 1 : 0,
+      ),
+    );
+  });
   // A tilemap chunk has a pseudo entity, with bit 31: it has no contact, so no row.
   if (entityIndex(entityId) < 0x80000000) st.group(entityId, opts.colliderId ?? -1, opts.group);
   if (__GWEN_DEV__) {
@@ -135,22 +138,24 @@ export function addBallCollider(
 ): void {
   const pb = live();
   const handle = colliderHandle(st, entityId, "addBallCollider");
-  const [layer, mask] = layers.bitsOf(opts, st);
-  callPhysicsExport(st, "physics_add_ball_collider", () =>
-    pb.physics_add_ball_collider(
-      handle,
-      radius,
-      opts.restitution ?? 0,
-      opts.friction ?? 0.5,
-      opts.isSensor ? 1 : 0,
-      opts.density,
-      layer,
-      mask,
-      opts.colliderId,
-      opts.offsetX,
-      opts.offsetY,
-    ),
-  );
+  layers.whole(() => {
+    const [layer, mask] = layers.bitsOf(opts, st);
+    callPhysicsExport(st, "physics_add_ball_collider", () =>
+      pb.physics_add_ball_collider(
+        handle,
+        radius,
+        opts.restitution ?? 0,
+        opts.friction ?? 0.5,
+        opts.isSensor ? 1 : 0,
+        opts.density,
+        layer,
+        mask,
+        opts.colliderId,
+        opts.offsetX,
+        opts.offsetY,
+      ),
+    );
+  });
   if (entityIndex(entityId) < 0x80000000) st.group(entityId, opts.colliderId ?? -1, opts.group);
   if (__GWEN_DEV__) {
     markShaped(st, entityId);
