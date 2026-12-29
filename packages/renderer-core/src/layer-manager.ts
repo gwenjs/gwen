@@ -214,6 +214,7 @@ export class LayerManager {
     const root = this._root;
     if (root === undefined) return;
     root.style.position = "relative";
+    root.style.isolation = "isolate"; // a negative order stays over the background of the root
     this._live = true;
     for (const renderer of this._renderers.values()) {
       if (renderer.mounted) continue;

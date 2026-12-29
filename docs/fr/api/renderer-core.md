@@ -326,7 +326,7 @@ const same: Same<LayerDef, Real> = true
 
 | Propriété | Description |
 |---|---|
-| `order` | Z-index du layer. Les layers sont triés par ordre croissant. |
+| `order` | Z-index du layer. Les layers sont triés par ordre croissant. Un layer d'ordre négatif est sous les autres, sur le fond de son conteneur, et reçoit le pointeur là où rien ne le couvre. Les ordres ne comptent qu'à l'intérieur du conteneur, qui est un contexte d'empilement. |
 | `coordinate` | `'screen'` (par défaut) ou `'world'`. `'screen'` = positions en pixels CSS ; `'world'` = le renderer doit projeter les coordonnées monde en espace écran. |
 | `scope` | `'global'` (par défaut quand `coordinate: 'screen'`) ou `'viewport'` (par défaut quand `coordinate: 'world'`). `'viewport'` = le layer est instancié une fois par viewport et reçoit la transformation caméra correspondante. `'global'` = le layer est monté une fois pour tout l'écran (ex. HUD). |
 
