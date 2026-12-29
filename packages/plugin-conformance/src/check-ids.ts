@@ -13,6 +13,7 @@ export const CONFORMANCE_CHECK_IDS = [
   "test-mocks",
   "peers",
   "side-effects",
+  "module-types",
   "manifest",
   "lockfile",
 ] as const;

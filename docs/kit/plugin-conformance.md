@@ -119,13 +119,13 @@ CONFORMANCE: <n> findings (<k> checks)
 
 The file and the line are left out when a finding has none. The exit code is 0 when `n` is 0 and 1 when `n` is above 0. It is 2 for an unknown command, an unknown option, a repeated option, a bad `--profile` value, or a bad `--lockfile-base` value. A `--lockfile-base` ref that does not resolve is not a usage error: it is an `INVALID_SPEC` finding, and the exit code is 1.
 
-Profile `package` is for a package that is not a plugin. It runs `exports`, `snapshot-values`, `snapshot-types`, `publint`, `attw`, `readme`, `manifest` and `lockfile` when `--lockfile-base` is set. Profile `package` skips `imports`, `augment`, `hooks`, `error-prefix`, `test-mocks`, `peers` and `side-effects`, which are the rules of a plugin. The workflow does not run `pnpm test` for profile `package`. `gwenjs/cli` uses it.
+Profile `package` is for a package that is not a plugin. It runs `exports`, `snapshot-values`, `snapshot-types`, `publint`, `attw`, `readme`, `manifest` and `lockfile` when `--lockfile-base` is set. Profile `package` skips `imports`, `augment`, `hooks`, `error-prefix`, `test-mocks`, `peers`, `side-effects` and `module-types`, which are the rules of a plugin. The workflow does not run `pnpm test` for profile `package`. `gwenjs/cli` uses it.
 
 Profile `framework` runs `peers` only. On `@gwenjs/physics2d`, `@gwenjs/physics3d`, `@gwenjs/physics-core`, `@gwenjs/renderer-core` and `@gwenjs/camera-core`, a framework package in `dependencies` or `optionalDependencies` is `CONFORMANCE:PEER_RANGE`, except `@gwenjs/math`. On a package that is not private, an exact pin (`workspace:*` or a fixed version) of a framework package is the same code. `workspace:^` and a semver range pass. A peer does not need a devDependency.
 
 ## Static checks {#static-checks}
 
-The checks run in the order of this table. The report lists only the checks that ran. `publint`, `attw`, the snapshot checks, `readme` and `side-effects` run only when `exports` has no finding.
+The checks run in the order of this table. The report lists only the checks that ran. `publint`, `attw`, the snapshot checks, `readme`, `side-effects` and `module-types` run only when `exports` has no finding.
 
 | Check | What it checks | Profile |
 |-------|----------------|---------|
@@ -141,7 +141,8 @@ The checks run in the order of this table. The report lists only the checks that
 | `error-prefix` | Runs when `gwen.errorPrefix` is set. It is an upper-case name (`^[A-Z][A-Z0-9_]*$`), it is neither the `errorPrefix` of an installed base of `gwen.extends` nor a prefix of another package in `GWEN_ERROR_NAMESPACES`, and every code literal (`new <X>Error("PREFIX:CODE")`) of a non-test `src` file has that prefix. | `plugin` |
 | `test-mocks` | A test file makes no `mock` or `doMock` call of `vi` on an `@gwenjs/` package other than the package itself, and a vitest or vite config sets no `@gwenjs/` alias. | `plugin` |
 | `peers` | `peerDependencies` hold the framework range, and `dependencies` hold no framework package except `@gwenjs/math`. A framework `devDependencies` entry is an exact version. Every declared peer is used in `src`. | `plugin` |
-| `side-effects` | `sideEffects` of `package.json` is `false` or a list of files. A bundle of a file that only imports a code entry keeps no code of the package, except the listed files. | `plugin` |
+| `side-effects` | `sideEffects` of `package.json` is `false` or a list of files. A bundle of a file that only imports a code entry keeps no code of the package, except the listed files. Only script code is checked, not CSS. | `plugin` |
+| `module-types` | A module file that imports the built `./module` and returns a call of it emits its declarations: `./module` exports the types of the call. | `plugin` |
 | `manifest` | `gwen.type` is `"plugin"` for profile `plugin`. `license` and a LICENSE file are present. `gwen.extends`, `gwen.provides` and `gwen.requires` are well formed. | `plugin`, `package` |
 | `lockfile` | With `--lockfile-base`, no third-party package of `pnpm-lock.yaml` is added, removed or resolved to other versions. Without `pnpm-lock.yaml`, or with a `lockfileVersion` other than 9.0, it reports `INVALID_SPEC`. | `plugin`, `package` |
 
@@ -232,7 +233,7 @@ The other findings of `imports`:
 - A name that the entry does not export is `IMPORT_NOT_PUBLIC`.
 - A package that `peerDependencies` does not declare is `IMPORT_UNDECLARED`. A test file may use `devDependencies` too.
 
-A [contract entry](/kit/custom-module#contract-entries), `#gwen/visual` or `#gwen/hud`, is accepted. No package provides it, so `imports` asks no package for them, and a name the entry lacks is `IMPORT_NOT_PUBLIC`. The server build and Vitest still need the `@gwenjs/core` peer: see [Contract Entries](/kit/custom-module#contract-entries). `peers` counts such an import in `src` as a use of that peer. The runtime check has no renderer: each name of an entry loads, and a call throws.
+A [contract entry](/kit/custom-module#contract-entries), `#gwen/visual` or `#gwen/hud`, is accepted. No package provides it, so `imports` asks no package for them, and a name the entry lacks is `IMPORT_NOT_PUBLIC`. A package that imports `#gwen/visual` lists a `@gwenjs/*` package in its `dependencies`, `peerDependencies` or `devDependencies`. The server build and Vitest then bundle it, so the entry resolves there too. `peers` counts such an import in `src` as a use of the `@gwenjs/core` peer. The runtime check has no renderer: each name of an entry loads, and a call throws.
 
 The `peers` check compares each framework peer with its range in `FRAMEWORK_RANGES`. The linked group uses `CORE_RANGE`. A framework `devDependencies` entry must be an exact version.
 
@@ -260,6 +261,7 @@ Every finding has a code with the prefix `CONFORMANCE`. Each code has a cause an
 | `test-mocks` | [`CONFORMANCE:TEST_MOCKS_FRAMEWORK`](/api/errors#conformance-test-mocks-framework) |
 | `peers` | [`CONFORMANCE:PEER_RANGE`](/api/errors#conformance-peer-range), [`CONFORMANCE:PEER_UNUSED`](/api/errors#conformance-peer-unused), [`CONFORMANCE:DEV_PIN`](/api/errors#conformance-dev-pin), [`CONFORMANCE:EXTENSION_PEER`](/api/errors#conformance-extension-peer) |
 | `side-effects` | [`CONFORMANCE:SIDE_EFFECTS`](/api/errors#conformance-side-effects) |
+| `module-types` | [`CONFORMANCE:MODULE_TYPES`](/api/errors#conformance-module-types) |
 | `manifest`, `RD1` | [`CONFORMANCE:MANIFEST`](/api/errors#conformance-manifest), [`CONFORMANCE:EXTENSION_OFFICIAL`](/api/errors#conformance-extension-official), [`CONFORMANCE:BASE_NOT_EXTENSIBLE`](/api/errors#conformance-base-not-extensible) |
 | `lockfile` | [`CONFORMANCE:LOCKFILE_DRIFT`](/api/errors#conformance-lockfile-drift) |
 | `lockfile` (no lockfile, a `lockfileVersion` other than 9.0, a ref that does not resolve), a bad `profile` from a JS caller, a bad runtime spec | [`CONFORMANCE:INVALID_SPEC`](/api/errors#conformance-invalid-spec) |

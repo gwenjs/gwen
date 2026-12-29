@@ -213,6 +213,7 @@ describe("checkPluginPackage", () => {
         "test-mocks",
         "peers",
         "side-effects",
+        "module-types",
         "manifest",
       ]);
       expect(report.findings).toEqual([]);

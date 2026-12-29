@@ -12,6 +12,12 @@ import type { ConformanceFinding } from "./types.js";
 
 const CODE_FILE = /\.[cm]?js$/;
 
+/** The `exports` conditions of the bundle, so that `NODE_ENV` of the caller changes nothing. */
+const BUILD_CONDITIONS = ["module", "browser", "production"];
+
+/** The conditions that lead to an entry of the bundle: a bundler always adds the last two. */
+const REACHED_CONDITIONS: ReadonlySet<string> = new Set([...BUILD_CONDITIONS, "import", "default"]);
+
 /** What the check uses of Vite. It is not a dependency: it comes with `vitest`. */
 interface Bundler {
   readonly build: (config: Record<string, unknown>) => Promise<unknown>;
@@ -35,12 +41,14 @@ async function loadBundler(root: string): Promise<Bundler | undefined> {
   return undefined;
 }
 
-/** True when a condition other than `types` leads to a script file. */
+/** True when the conditions of the bundle lead to a script file. */
 function isCodeTarget(target: unknown): boolean {
   if (typeof target === "string") return CODE_FILE.test(target);
   if (Array.isArray(target)) return target.some(isCodeTarget);
   if (!isRecord(target)) return false;
-  return Object.entries(target).some(([name, value]) => name !== "types" && isCodeTarget(value));
+  return Object.entries(target).some(
+    ([name, value]) => REACHED_CONDITIONS.has(name) && isCodeTarget(value),
+  );
 }
 
 /** The subpaths of `exports` that give code. A pattern (`*`) names no entry to import. */
@@ -112,7 +120,7 @@ async function keptFiles(
     configFile: false,
     logLevel: "silent",
     publicDir: false,
-    resolve: { dedupe: [probe.name] },
+    resolve: { dedupe: [probe.name], conditions: BUILD_CONDITIONS },
     build: {
       write: false,
       minify: false,
@@ -130,11 +138,33 @@ async function keptFiles(
 /** The line of a bundler error that says why, without the path of the package. */
 function reason(error: unknown, root: string): string {
   const text = stripVTControlCharacters(error instanceof Error ? error.message : String(error));
-  const lines = text.split("\n").map((each) => each.trim());
-  const line = lines.find((each) => each !== "" && !each.startsWith("Build failed")) ?? text;
+  const lines = text.split("\n").flatMap((each) => each.trim() || []);
+  const first = lines.find((each) => !each.startsWith("Build failed")) ?? text;
+  const causedBy = lines.indexOf("Caused by:");
+  const cause = causedBy < 0 ? undefined : lines[causedBy + 1];
+  const line = cause === undefined ? first : `${first}: ${cause}`;
   const relative = path.relative(process.cwd(), root);
   const local = line.replaceAll(`${root}${path.sep}`, "");
   return relative === "" ? local : local.replaceAll(`${relative}${path.sep}`, "");
+}
+
+/** How many checks are building, and the `NODE_ENV` from before the first of them. */
+let building = 0;
+let nodeEnvBefore: string | undefined;
+
+/** A Vite build sets `NODE_ENV`: put it back when the last check that builds ends. */
+async function keepingNodeEnv<T>(body: () => Promise<T>): Promise<T> {
+  if (building === 0) nodeEnvBefore = process.env.NODE_ENV;
+  building += 1;
+  try {
+    return await body();
+  } finally {
+    building -= 1;
+    if (building === 0) {
+      if (nodeEnvBefore === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = nodeEnvBefore;
+    }
+  }
 }
 
 /**
@@ -156,7 +186,7 @@ export async function checkSideEffects(
     line: index.keyLine(["exports", subpath]) ?? 1,
   });
   const listed = listedFiles(manifest.sideEffects);
-  return withProbe(context, async (probe) => {
+  const inProbe = async (probe: Probe): Promise<ConformanceFinding[]> => {
     const specifierOf = (subpath: string): string => `${probe.name}${subpath.slice(1)}`;
     if (listed === undefined) {
       return subpaths.map((subpath) =>
@@ -199,5 +229,6 @@ export async function checkSideEffects(
       }),
     );
     return found.flat();
-  });
+  };
+  return keepingNodeEnv(() => withProbe(context, inProbe));
 }

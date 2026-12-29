@@ -26,7 +26,8 @@ export interface CheckPluginPackageOptions {
   readonly root: string;
   /**
    * `plugin` requires `.` and `./module` and also runs `imports`, `augment`, `hooks`,
-   * `test-mocks`, `peers` and `side-effects`. `package` does not: it skips those six.
+   * `test-mocks`, `peers`, `side-effects` and `module-types`. `package` does not: it skips those
+   * seven.
    * `framework` runs `peers` only: placement for the five packages, and no exact pin.
    */
   readonly profile: "plugin" | "package" | "framework";
