@@ -36,6 +36,8 @@ interface Shown {
   old: boolean;
   /** Of a start of its scene that is over: its next good start removes it. */
   past: boolean;
+  /** Of a start that failed and was rolled back: no save removes it, a click drops it. */
+  kept: boolean;
 }
 
 const shown = new Map<string, Shown>();
@@ -111,6 +113,7 @@ function showError(hot: HotLike, owner: Owner, error: unknown, options: Options 
   if (last !== undefined && last.message === message && !last.stale) {
     last.old = false;
     last.past = past;
+    last.kept = false; // a new report of it: a save that fails in place
     return;
   }
   // The same thrown value again, from `bootstrap()` or a rejected promise, is already shown.
@@ -131,11 +134,12 @@ function showError(hot: HotLike, owner: Owner, error: unknown, options: Options 
   const stack = error instanceof Error ? (error.stack ?? "") : "";
   const files = framesOf(stack).map((frame) => new URL(frame.url).pathname);
   const id = ++asked;
-  const flags = { closed: false, stale: false, old: false, past };
+  const flags = { closed: false, stale: false, old: false, past, kept: false };
   const entry: Shown = { owner, message, error, files, id, element, text, byPackage, ...flags };
   element.addEventListener("click", () => {
     element.remove();
     entry.closed = true;
+    if (entry.kept) shown.delete(key);
   });
   shown.set(key, entry);
   append(element);
@@ -185,19 +189,49 @@ function ended(scene: string): void {
 }
 
 /**
+ * `scene` is in again after a start of it failed, with the params from before: the message of that
+ * failure stays.
+ */
+function keep(scene: string): void {
+  const key = `scene:${scene}`;
+  const entry = shown.get(key);
+  if (entry?.past !== true) return;
+  latest.delete(key); // no save brings it back
+  if (entry.closed) shown.delete(key);
+  else entry.kept = true;
+}
+
+/**
  * Show the failures of `engine`: those core reports with a thrown value, any `fatal`, and what a
  * package emits with `showOnPage`.
  */
 export function watchPageErrors(engine: GwenEngine, hot: HotLike): void {
   stopped = false;
-  engine.hooks.hook("scene:leave", ended);
+  // A rollback: a scene leaves or sleeps, the next start fails, and the same name is in again.
+  let left: string | undefined;
+  let failed: string | undefined;
+  engine.hooks.hook("scene:leave", (name) => {
+    left = name;
+    ended(name);
+  });
+  engine.hooks.hook("scene:sleep", (name) => {
+    left = name;
+  });
+  // An overlay closed: a later start of it is not a rollback.
+  engine.hooks.hook("scene:stack", () => {
+    left = undefined;
+  });
   engine.hooks.hook("scene:error", (failure) => {
     sceneFailure = failure;
+    failed = left === failure.scene ? left : undefined;
+    left = undefined;
     ended(failure.scene);
   });
-  engine.hooks.hook("scene:enter", (name) =>
-    drop(({ past, owner }) => past && owner.kind === "scene" && owner.name === name),
-  );
+  engine.hooks.hook("scene:enter", (name) => {
+    if (failed === name) keep(name);
+    else drop(({ past, owner }) => past && owner.kind === "scene" && owner.name === name);
+    left = failed = undefined;
+  });
   engine.errors.on((event) => {
     if (event.showOnPage === true) return showAsked(hot, event);
     const core = event.code.startsWith("CORE:") && event.error !== undefined;
@@ -249,7 +283,8 @@ export function savedPageErrors(report: Applied, file: string): Applied {
   const swapped = ({ kind, name }: Owner) => kind === report.kind && name === report.name;
   // What a package emitted again during the swap is of the new code.
   drop(
-    ({ byPackage, old, owner, files }) =>
+    ({ kept, byPackage, old, owner, files }) =>
+      !kept &&
       (!byPackage || old) &&
       (swapped(owner) || (ran && files.some((path) => path.endsWith(`/${file}`)))),
   );
