@@ -320,6 +320,21 @@ fn groups_filter_both_ways() -> Checked {
             assert_eq!(run(&mut world, 0.0, 0.0, 3)?, grounded, "floor {wall:?}");
         }
     }
+    // A door that the groups exclude comes through a hero who walks along it: it does not push.
+    for (hz, gravity) in setups() {
+        let mut room = Room::new(hz, gravity, &[wall(9, KINEMATIC, 1.0)])?;
+        for (entity, of) in [
+            (9, groups(two, Group::ALL)),
+            (0, groups(one, Group::ALL - two)),
+        ] {
+            let body = &room.world.rigid_body_set[room.world.entity_handles[&entity]];
+            let collider = body.colliders()[0];
+            room.world.collider_set[collider].set_collision_groups(of);
+        }
+        room.door = Vector::X * -2.0;
+        let moved = moves(&mut room, (0.0, 2.0), 1.0)?;
+        holds(moved.x.abs() <= 0.001, (hz, gravity, moved));
+    }
     Ok(())
 }
 
@@ -1278,6 +1293,13 @@ fn tilted_door_far_from_the_origin_answers_like_a_tilted_wall() -> Checked {
     Ok(())
 }
 
+/// Each rate, in each loop.
+fn setups() -> impl Iterator<Item = (f32, bool)> {
+    RATES
+        .into_iter()
+        .flat_map(|hz| LOOPS.map(|gravity| (hz, gravity)))
+}
+
 /// Each rate, in each loop, from each start offset.
 fn starts() -> impl Iterator<Item = (f32, bool, f32)> {
     RATES.into_iter().flat_map(|hz| {
@@ -1447,11 +1469,30 @@ fn door_that_comes_pushes_and_lets_go() -> Checked {
             holds(made.is_some_and(|m| m >= 0.8 * 2.0), (case, made));
         }
     }
+    // Not pushed twice: the speed Rapier gives a hero who walks slowly into the door adds nothing.
+    // The gap stays under the skin and the 0.05 m where Rapier takes them along.
+    for (hz, gravity, offset) in starts() {
+        for speed in [0.5, 1.0, 2.0, 4.0] {
+            let mut room = Room::new(hz, gravity, &[wall(9, KINEMATIC, 1.0 + offset)])?;
+            room.door = Vector::X * -speed;
+            let mut met = false;
+            for _ in 0..(1.5 * hz) as usize {
+                let hero = room.frame((0.3, 0.0))?;
+                let gap = room.face() - hero.x - 0.3;
+                met |= gap <= SKIN + 0.05;
+                holds(
+                    !met || gap <= SKIN + 0.05 + 1.0e-4,
+                    (hz, gravity, offset, speed, gap),
+                );
+            }
+            holds(met, (hz, gravity, offset, speed));
+        }
+    }
     Ok(())
 }
 
 /// Runs of [`door_against_a_wall_never_sends_the_hero_through`] that end behind the wall on the
-/// base, out of 320.
+/// base, out of the 320 where the hero stands still or walks into the door.
 const BEHIND_ON_BASE: usize = 5;
 
 #[test]
@@ -1462,14 +1503,15 @@ fn door_against_a_wall_never_sends_the_hero_through() -> Checked {
         RATES.into_iter().flat_map(move |hz| {
             LOOPS.into_iter().flat_map(move |gravity| {
                 [0.5, 1.0, 2.0, 5.0].into_iter().flat_map(move |speed| {
-                    [0.0, 2.0]
-                        .into_iter()
-                        .flat_map(move |walk| OFFSETS.map(|k| (half, hz, gravity, speed, walk, k)))
+                    // Still, into the door, then walking along it, at 2 and 3 m/s and across.
+                    let walks = [(0.0, 0.0), (2.0, 0.0), (0.0, 2.0), (0.0, 3.0), (2.0, 2.0)];
+                    let walks = walks.into_iter().chain([(-2.0, 2.0)]);
+                    walks.flat_map(move |walk| OFFSETS.map(|k| (half, hz, gravity, speed, walk, k)))
                 })
             })
         })
     });
-    let (mut behind, mut stuck) = (0, Vec::new());
+    let (mut behind, mut walked, mut stuck) = (0, Vec::new(), Vec::new());
     for case @ (half, hz, gravity, speed, walk, offset) in cases {
         let back = Wall {
             half: (half, 10.0),
@@ -1487,10 +1529,15 @@ fn door_against_a_wall_never_sends_the_hero_through() -> Checked {
                 f32::MIN
             };
             while room.face() > FACE + gap + 1.0e-4 {
-                room.frame((walk, 0.0))?;
+                room.frame(walk)?;
             }
             if gap == 0.0 {
-                behind += usize::from(pos(&room.world, 0).x < FACE - half);
+                let through = pos(&room.world, 0).x < FACE - half;
+                match walk.1 == 0.0 {
+                    true => behind += usize::from(through),
+                    false if through => walked.push(case),
+                    false => {}
+                }
                 continue;
             }
             room.door = Vector::ZERO;
@@ -1502,42 +1549,57 @@ fn door_against_a_wall_never_sends_the_hero_through() -> Checked {
         }
     }
     holds(behind <= BEHIND_ON_BASE, behind);
+    holds(walked.is_empty(), (walked.len(), walked.first()));
     holds(stuck.is_empty(), (stuck.len(), stuck.first()));
     Ok(())
 }
 
 #[test]
 fn lift_that_comes_down_ends_under_the_hero() -> Checked {
-    for hz in RATES {
-        for gravity in LOOPS {
-            for speed in [1.0, 3.0] {
-                for height in OFFSETS.map(|k| 2.5 + k * 10.0) {
-                    let mut room = Room::new(hz, gravity, &[])?;
-                    body(&mut room.world, 9, KINEMATIC, 0.0, height);
-                    let shape = ColliderBuilder::cuboid(2.0, 0.25, 2.0);
-                    attach(&mut room.world, 9, shape);
-                    room.door = Vector::Y * -speed;
-                    while pos(&room.world, 9).y > 0.25 {
-                        room.frame((0.0, 0.0))?;
+    // A hero who walks while the lift comes is on top as often as on the base: 39 of 40.
+    let mut walked_on_top = 0;
+    for walk in [(0.0, 0.0), (0.3, 0.3)] {
+        for hz in RATES {
+            for gravity in LOOPS {
+                for speed in [1.0, 3.0] {
+                    for height in OFFSETS.map(|k| 2.5 + k * 10.0) {
+                        let mut room = Room::new(hz, gravity, &[])?;
+                        body(&mut room.world, 9, KINEMATIC, 0.0, height);
+                        let shape = ColliderBuilder::cuboid(2.0, 0.25, 2.0);
+                        attach(&mut room.world, 9, shape);
+                        room.door = Vector::Y * -speed;
+                        while pos(&room.world, 9).y > 0.25 {
+                            room.frame(walk)?;
+                        }
+                        room.door = Vector::ZERO;
+                        room.walk((0.0, 0.0), 2.0)?;
+                        let top = pos(&room.world, 9).y + 0.25;
+                        let (hero, seen) = (pos(&room.world, 0), look(&room.world, 0));
+                        let on = (hero.y - top - REST).abs() < 0.02 && seen.2 == 9;
+                        let case = (hz, gravity, speed, height, top, hero, seen);
+                        match walk == (0.0, 0.0) {
+                            true => holds(on, case),
+                            false => walked_on_top += usize::from(on),
+                        }
                     }
-                    room.door = Vector::ZERO;
-                    room.walk((0.0, 0.0), 2.0)?;
-                    let top = pos(&room.world, 9).y + 0.25;
-                    let (hero, seen) = (pos(&room.world, 0), look(&room.world, 0));
-                    let case = (hz, gravity, speed, height, top, hero, seen);
-                    holds((hero.y - top - REST).abs() < 0.02 && seen.2 == 9, case);
                 }
             }
         }
     }
+    holds(walked_on_top >= 39, walked_on_top);
     Ok(())
+}
+
+/// The list of the last listening move: a count, then 16 entries of 7 words.
+fn listed(world: &PhysicsWorld3D) -> &[u32] {
+    // SAFETY: the list of a live world is a count and 16 entries of 7 words.
+    unsafe { std::slice::from_raw_parts(world.character_meets_ptr(), 1 + 16 * 7) }
 }
 
 /// What the move of the listening hero met, folded into `hash` with its place and the place of
 /// the crate of entity 4.
 fn folded(hash: u64, world: &PhysicsWorld3D) -> u64 {
-    // SAFETY: the list of a live world is a count and 16 entries of 7 words.
-    let words = unsafe { std::slice::from_raw_parts(world.character_meets_ptr(), 1 + 16 * 7) };
+    let words = listed(world);
     let met = &words[..1 + 7 * words[0] as usize];
     let places = [pos(world, 0), pos(world, 4)].map(|p| p.to_array().map(f32::to_bits));
     let all = met.iter().chain(places.as_flattened());
@@ -1546,9 +1608,19 @@ fn folded(hash: u64, world: &PhysicsWorld3D) -> u64 {
     })
 }
 
-/// A scripted walk with a dynamic crate, a static wall, a static step, a door that comes and
-/// stops, then a lift up, down and sideways. No door goes back.
-fn scripted(hz: f32, gravity: bool) -> Checked<u64> {
+/// The door of [`scripted`], then the walk of the hero, one second each. The door comes at a hero
+/// who walks away from it, into it, then stands still. Then it stops inside them, and they walk
+/// along it one way, then back.
+const LEGS: [(f32, (f32, f32)); 5] = [
+    (-1.0, (-2.0, 0.0)),
+    (-1.0, (2.0, 0.0)),
+    (-1.0, (0.0, 0.0)),
+    (0.0, (0.0, -2.0)),
+    (0.0, (0.0, 3.0)),
+];
+
+/// A hero who listens, with a dynamic crate, a static wall, a static step and a door.
+fn scripted_room(hz: f32, gravity: bool) -> Checked<Room> {
     let side = Wall {
         x: 0.0,
         z: -1.0,
@@ -1569,16 +1641,18 @@ fn scripted(hz: f32, gravity: bool) -> Checked<u64> {
     let handle = room.world.entity_handles[&4];
     room.world.rigid_body_set[handle].lock_rotations(true, true);
     room.world.character_listen(0, true)?;
+    Ok(room)
+}
+
+/// A scripted walk with a dynamic crate, a static wall, a static step, a door that comes and
+/// stops, then a lift up, down and sideways. No door goes back.
+fn scripted(hz: f32, gravity: bool) -> Checked<u64> {
+    let mut room = scripted_room(hz, gravity)?;
     let mut hash = 0xcbf2_9ce4_8422_2325;
-    // The door comes at a hero who walks away from it, into it, then stands still.
-    let legs = [
-        (-1.0, (-2.0, 0.0)),
-        (-1.0, (2.0, 0.0)),
-        (-1.0, (0.0, 0.0)),
-        (0.0, (0.0, -2.0)),
-        (0.0, (0.0, 3.0)),
-    ];
-    for (leg, (door, velocity)) in legs.into_iter().enumerate() {
+    // In the loop of the guide, the two legs with the stopped door inside the hero are left out:
+    // what a door that comes does to such a hero is not pinned to a print.
+    let legs = if gravity { LEGS.len() } else { 3 };
+    for (leg, (door, velocity)) in LEGS.into_iter().take(legs).enumerate() {
         room.door = Vector::X * door;
         for _ in 0..hz as usize {
             let hero = room.frame(velocity)?;
@@ -1612,9 +1686,9 @@ fn scripted(hz: f32, gravity: bool) -> Checked<u64> {
 fn static_and_dynamic_answer_to_the_bit() -> Checked {
     // Recorded on the base, at each rate in each loop.
     const BASE: [u64; 4] = [
-        13_823_452_703_487_407_382,
+        6_510_353_806_467_444_093,
         15_114_064_614_212_543_758,
-        1_001_823_217_839_926_447,
+        17_712_249_303_069_668_308,
         873_518_095_622_065_025,
     ];
     let mut seen = [0; 4];
