@@ -18,6 +18,7 @@ import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   createLogger,
+  preview,
   type ConfigEnv,
   type Logger,
   type Plugin,
@@ -106,8 +107,8 @@ export function record(tag, enforce) {
 }
 
 /** A game folder: a page, `main.ts`, the probe file and `files`. */
-function game(files: Record<string, string> = {}): string {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "gwen-project-plugins-")));
+function game(files: Record<string, string> = {}, prefix = "gwen-project-plugins-"): string {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
   roots.push(root);
   write(root, "probe.mjs", probeSource(root));
   write(root, "index.html", PAGE);
@@ -514,7 +515,8 @@ it("root warning", { timeout: TIMEOUT }, async () => {
   // A wrong `root`: its plugin is in the list, and Vite's root adds none.
   const wrong = await warningsOf(without, other);
   expect(wrong).toHaveLength(1);
-  expect(wrong[0]).toContain(other);
+  expect(wrong[0]).toContain(`the plugins added in ${other} run in this game`);
+  expect(wrong[0]).not.toContain("do not run");
   expect(wrong[0]).toContain(`gwen({ root: "${without}" })`);
 
   // The same when a module of the wrong folder adds the plugin: the load of Vite's root comes after.
@@ -525,8 +527,12 @@ it("root warning", { timeout: TIMEOUT }, async () => {
   const silent = await warningsOf(without, fromModule);
   expect(hooksOf(fromModule, "m")).toEqual(BUILD_HOOKS);
   expect(silent).toHaveLength(1);
-  expect(silent[0]).toContain(fromModule);
+  expect(silent[0]).toContain(`the plugins added in ${fromModule} run in this game`);
   expect(silent[0]).toContain(`gwen({ root: "${without}" })`);
+
+  // The other folder adds a plugin that a build does not run: no plugin on either side.
+  const serveOnly = game({ "gwen.config.ts": config('[probe("s", { apply: "serve" })]') });
+  expect(await warningsOf(without, serveOnly)).toEqual([]);
 
   // No plugin on either side: nothing is lost, so nothing to say.
   expect(await warningsOf(without)).toEqual([]);
@@ -587,9 +593,10 @@ async function refusedBuild(value: string): Promise<string> {
   );
 }
 
-/** What the message of a refused value says: the module, then what it received. */
+/** What the message of a refused value says: the module, what it received, then the cure. */
 function refusal(received: string): RegExp {
-  return new RegExp(`Module "[^"]*m[^"]*" setup\\(\\) threw: [^\\n]*It received ${received}\\.`);
+  const cure = "Call it once for each plugin, or use kit\\.extendViteConfig\\(";
+  return new RegExp(`Module "m" setup\\(\\) threw: [^\\n]*It received ${received}\\. ${cure}`);
 }
 
 it("a list fails the build", { timeout: TIMEOUT }, async () => {
@@ -663,5 +670,94 @@ it("a lost plugin fails the dev server", { timeout: TIMEOUT }, async () => {
   await expect(serve(root, gwen())).rejects.toMatchObject({
     code: "VITE:PROJECT_ROOT_MISMATCH",
     message: expect.stringContaining(`gwen({ root: "${root}" })`),
+  });
+});
+
+/** A build of `root` from the folder of the suite, which has no `gwen.config.ts`. */
+async function warningsWithoutRoot(root: string): Promise<string[]> {
+  const { logger, warnings } = collectingLogger();
+  await buildGame(root, gwen(), logger);
+  return warnings;
+}
+
+it("a promise of nothing is not lost", { timeout: TIMEOUT }, async () => {
+  for (const value of ["false", "[]", "undefined", "[Promise.resolve(false)]"]) {
+    const root = game({ "gwen.config.ts": config(`[Promise.resolve(${value})]`) });
+    await expect(warningsWithoutRoot(root), value).resolves.toEqual([]);
+  }
+});
+
+it("a serve plugin is not lost by a build", { timeout: TIMEOUT }, async () => {
+  // The function sees the command of Vite, and a config that holds the mode.
+  const root = game({
+    "gwen.config.ts": config(
+      `[probe("s", { apply: "serve" }), probe("f", {
+        apply: (config, env) => env.command === "serve" || config.mode !== env.mode,
+      })]`,
+    ),
+  });
+  await expect(warningsWithoutRoot(root)).resolves.toEqual([]);
+});
+
+it("a build plugin is not lost by a dev server", { timeout: TIMEOUT }, async () => {
+  const root = game({
+    "gwen.config.ts": config(
+      `[probe("b", { apply: "build" }), probe("f", { apply: (_, env) => env.command === "build" })]`,
+    ),
+  });
+  await expect(serve(root, gwen())).resolves.toBeDefined();
+});
+
+it("vite preview only warns", { timeout: TIMEOUT }, async () => {
+  /** The warnings of a preview of the build of `root`, run from the folder of the suite. */
+  const previewed = async (plugins: string): Promise<{ root: string; warnings: string[] }> => {
+    const root = game({ "gwen.config.ts": config(plugins) });
+    await build({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      plugins: [...gwen({ root }), END],
+      build: { rolldownOptions: { external: [/^@gwenjs\//] } },
+    });
+    const { logger, warnings } = collectingLogger();
+    const server = await preview({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      customLogger: logger,
+      plugins: gwen(),
+      preview: { host: "127.0.0.1", port: 0 },
+    });
+    await server.close();
+    return { root, warnings };
+  };
+  const lost = await previewed('[probe("game")]');
+  expect(lost.warnings).toHaveLength(1);
+  expect(lost.warnings[0]).toContain(
+    `the plugins added in ${lost.root} do not run in this preview`,
+  );
+  expect(lost.warnings[0]).toContain(`gwen({ root: "${lost.root}" })`);
+  expect((await previewed('[probe("b", { apply: "build" })]')).warnings).toEqual([]);
+});
+
+it("a promised or mixed plugin is still lost", { timeout: TIMEOUT }, async () => {
+  for (const plugins of [
+    '[Promise.resolve(probe("game"))]',
+    `[false, probe("s", { apply: "serve" }), Promise.resolve([
+      probe("game", { apply: (_, env) => env.command === "build" }),
+    ])]`,
+  ]) {
+    const root = game({ "gwen.config.ts": config(plugins) });
+    await expect(buildGame(root, gwen())).rejects.toMatchObject({
+      code: "VITE:PROJECT_ROOT_MISMATCH",
+    });
+  }
+});
+
+it("the line to write escapes the folder", { timeout: TIMEOUT }, async () => {
+  // A quote stands for the backslashes of a Windows path: both need the escape.
+  const root = game({ "gwen.config.ts": config('[probe("game")]') }, 'gwen-"quoted"-');
+  await expect(buildGame(root, gwen())).rejects.toMatchObject({
+    message: expect.stringContaining(`gwen({ root: ${JSON.stringify(root)} })`),
   });
 });
