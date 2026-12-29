@@ -250,6 +250,17 @@ describe("the lists of the kits that the game replaces", () => {
     const lazy = kit("lazy", () => ({ low: optionalModule(async () => low({ list: [1] })) }));
     const mid = kit("mid", () => ({ lazy: changed(lazy, { low: low({ list: [2] }) }) }));
     const off = kit("off", () => ({ mid, lazy: changed(lazy, { low: false }) }));
+    // Two kits neither above the other, one of them with another module: the game settles.
+    const base = kit("base", () => ({ low: low() }));
+    const swap = kit("swap", () => ({ base: changed(base, { low: other }) }));
+    const keep = kit("keep", () => ({ base: changed(base, { low: low({ list: [4] }) }) }));
+    let loads = 0;
+    const counted = kit("counted", () => ({
+      low: optionalModule(async () => {
+        loads += 1;
+        return low({ list: [1] });
+      }),
+    }));
     const under = entry("modules.0.modules.low.list", ["kit", [1, 2]]);
     const top = [entry("modules.1.list", ["top", [2]])];
 
@@ -261,6 +272,10 @@ describe("the lists of the kits that the game replaces", () => {
       same: await report([changed(full, { low: low({ list: [9] }) })]),
       noList: await report([changed(full, { low: low() })]),
       another: await report([changed(full, { low: other({ list: [9] }) })]),
+      settled: await report([swap(), keep(), changed(base, { low: low({ list: [9] }) })]),
+      // The game gives the optional slot its module: `load` stays unrun, its list unread.
+      unloaded: await report([changed(counted, { low: low({ list: [9] }) })]),
+      loads,
       off: await report([changed(lazy, { low: false })]),
       offUnder: await report([changed(off, { lazy: { modules: { low: low({ list: [9] }) } } })]),
     }).toEqual({
@@ -271,6 +286,9 @@ describe("the lists of the kits that the game replaces", () => {
       same: [under],
       noList: [],
       another: [],
+      settled: [entry("modules.2.modules.low.list", ["keep", [4]])],
+      unloaded: [],
+      loads: 0,
       off: [],
       offUnder: [],
     });
