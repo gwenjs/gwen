@@ -48,12 +48,16 @@ function readJson(file: string): unknown {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-function tableNames(file: string): string[] {
+function tableNames(file: string, constantsOnly = false): string[] {
   if (!existsSync(file)) return [];
   const table = readJson(file);
   if (!isRecord(table) || !Array.isArray(table.codes)) return [];
   return table.codes.flatMap((entry: unknown) =>
-    isRecord(entry) && typeof entry.name === "string" ? [`RENDERER:${entry.name}`] : [],
+    isRecord(entry) &&
+    typeof entry.name === "string" &&
+    !(constantsOnly && entry.constant === false)
+      ? [`RENDERER:${entry.name}`]
+      : [],
   );
 }
 
@@ -124,7 +128,25 @@ describe("renderer-core errors table", () => {
     expect(page.map((item) => item.anchor)).toEqual(
       names.map((name) => name.toLowerCase().replace(/[:_]/g, "-")),
     );
-    expect([...values].sort()).toEqual([...names].sort());
+    // A code of a development warning has no constant: a constant would ship in production.
+    expect([...values].sort()).toEqual(tableNames(path.join(repo, TABLE), true).sort());
+  });
+
+  it("RENDERER:ROOT_NO_SIZE is in the error and screen pages", () => {
+    const heading = "### RENDERER:ROOT_NO_SIZE {#renderer-root-no-size}";
+    for (const page of [EN_PAGE, FR_PAGE]) {
+      const entry =
+        region(path.join(repo, page)).split(`${heading}\n\n`)[1]?.split("\n### ")[0] ?? "";
+      expect(entry, page).toContain("Cause. ");
+      expect(entry, page).toContain("Fix. ");
+    }
+    for (const page of ["docs/rendering/screen.md", "docs/fr/rendering/screen.md"]) {
+      const rows = readFileSync(path.join(repo, page), "utf8").split("\n");
+      expect(
+        rows.filter((row) => row.startsWith("| `RENDERER:ROOT_NO_SIZE` |")),
+        page,
+      ).toHaveLength(1);
+    }
   });
 
   it("check passes on the repo with the pages unchanged", () => {
