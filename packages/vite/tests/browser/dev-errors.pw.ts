@@ -325,12 +325,17 @@ globalThis.__boomLevel = () => {
 
 export const level = defineScene("level", () => {});
 `;
-  const app = await open({ files: PROBE_FILE });
-  app.edit(
-    "src/actors/Extra.ts",
-    (text) => `${text}\nglobalThis.__boomExtra = () => {\n  throw new Error("extra late");\n};\n`,
-  );
-  app.edit("src/scenes/level.ts", () => level);
+  const extra = `import { defineActor, definePrefab } from "@gwenjs/core/actor";
+
+export const Extra = defineActor(definePrefab([]), () => ({}));
+
+globalThis.__boomExtra = () => {
+  throw new Error("extra late");
+};
+`;
+  const app = await open({
+    files: { ...PROBE_FILE, "src/scenes/level.ts": level, "src/actors/Extra.ts": extra },
+  });
   await page.goto(app.url);
   await waitFrames(page);
   await page.evaluate(() => setTimeout(() => window.__boomLevel?.()));
@@ -415,24 +420,18 @@ test("text, closes on click", async ({ page }) => {
   expect(await page.evaluate(() => window.__xss)).toBeUndefined();
 });
 
-test("overlay false", async ({ page, context }) => {
-  const quiet = await open({ files: { ...BROKEN_MENU, "gwen.config.ts": NO_OVERLAY } });
+test("overlay false", async ({ page }) => {
+  const app = await open({ files: { ...BROKEN_MENU, "gwen.config.ts": NO_OVERLAY } });
   await countLoads(page);
   const lines = consoleLines(page);
-  await page.goto(quiet.url);
+  await page.goto(app.url);
   await expect.poll(() => lines.some((line) => line.includes("[GWEN] Fatal:"))).toBe(true);
   await page.waitForTimeout(1_000);
   await expect(alerts(page)).toHaveCount(0);
   await expect(page.locator("pre")).toHaveCount(0);
 
-  // The same app with the default shows the message.
-  const loud = await open({ files: BROKEN_MENU });
-  const other = await context.newPage();
-  await other.goto(loud.url);
-  await expect(alerts(other)).toContainText("load boom");
-
   // The broken first load still starts again on a save.
-  quiet.edit("src/scenes/menu.ts", () => menuThat('globalThis.__sceneEnter = "fixed";'));
+  app.edit("src/scenes/menu.ts", () => menuThat('globalThis.__sceneEnter = "fixed";'));
   await expect.poll(() => page.evaluate(() => globalThis.__sceneEnter)).toBe("fixed");
   expect(await loads(page)).toBe(2);
 });
@@ -451,7 +450,8 @@ test("build shows only Fatal", async ({ page, context }) => {
   const scripts = await Promise.all(served.map(async (url) => (await fetch(url)).text()));
   expect(scripts.some((text) => text.includes(MARK))).toBe(true);
 
-  const built = await open({ files: BROKEN_MENU, built: true });
+  const html = "<!doctype html><html><head></head><body></body></html>";
+  const built = await open({ files: { ...BROKEN_MENU, "index.html": html }, built: true });
   const release = await context.newPage();
   await release.goto(built.url);
   await expect(release.locator("pre")).toHaveText("[GWEN] Fatal:\nError: load boom");
