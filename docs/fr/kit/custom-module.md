@@ -156,6 +156,8 @@ export default defineGwenModule({
 
 Déposez ce fichier et le module est actif. Aucune modification de `gwen.config.ts` n'est nécessaire.
 
+Un `src` qui commence par `./` ou `../` est lu depuis la racine du jeu. Il n'est pas lu depuis le dossier du fichier qui l'écrit, ni depuis le dossier de la commande. Un module d'un paquet écrit plutôt le nom de son paquet, comme `my-kit/plugin`. Quand aucun fichier n'est là, le build et le serveur de dev s'arrêtent avec `VITE:PLUGIN_FILE_NOT_FOUND` ([Erreurs](/fr/api/errors#vite-plugin-file-not-found)).
+
 ### Inférence du nom
 
 `defineGwenModule()` exige `meta.name`. Un appel sans `meta.name` lève `KIT:MODULE_INVALID` avec `fields` `["meta.name"]`.
