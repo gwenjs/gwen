@@ -294,6 +294,7 @@ Cause. A `zone:status` listener rejected. The error goes to the error bus with t
 - `KIT:MODULE_INVALID` {#kit-module-invalid} Thrown by `defineGwenModule()` when `meta`, `meta.name`, `meta.configKey`, `meta.version`, `defaults`, `setup`, or `validate` is invalid. `fields` lists every failing path. The message names those fields.
 - `KIT:SOURCE_TRANSFORM_INVALID` {#kit-source-transform-invalid} Thrown by `kit.addSourceTransform` when `run` is not a function, when `name` is not `<namespace>:<transform>` in lower case, or when the namespace is `gwen`. The message is `Source transform "<name>" is invalid: <reason>.` (`packages/app/src/app.ts`).
 - `KIT:SOURCE_TRANSFORM_DUPLICATE` {#kit-source-transform-duplicate} Thrown by `kit.addSourceTransform` when that name was already registered. The message names the first module: `Source transform "<name>" is already registered by module "<first>".` (`packages/app/src/app.ts`).
+- `KIT:VITE_PLUGIN_INVALID` {#kit-vite-plugin-invalid} Thrown by `kit.addVitePlugin` when the value is not an object with a non-empty string `name`: a list, a promise, `false`, or a plugin with no name. The message is `kit.addVitePlugin() takes one Vite plugin, an object with a name. It received <value>. Call it once for each plugin, or use kit.extendViteConfig(() => ({ plugins: [...] })).` (`packages/app/src/kit-validators.ts`).
 - `KIT:FEATURE_DISABLED_INVALID` {#kit-feature-disabled-invalid} Thrown by `featureDisabled(namespace, feature, what)` when `namespace` is not a key of `GWEN_ERROR_NAMESPACES` (an inherited name such as `toString` or `__proto__` does not count), or when `namespace`, `feature` or `what` is an empty string. The message names the argument and the value received. The helper builds `<NAMESPACE>:FEATURE_DISABLED` only for a namespace the table holds.
 <!-- errors-table:end KIT -->
 
@@ -446,6 +447,10 @@ Cause. A feature the config sets to `false` is still needed. `resolveFeatures` (
 ### VITE:CONTRACT_ENTRY_MISSING {#vite-contract-entry-missing}
 
 Cause. A module imports a `#gwen/<entry>` that is neither an entry of core nor linked: no module listed in `modules` implements it, or the name is misspelt. `gwen:engine-entry` (`packages/vite/src/plugins/engine-entry.ts`) throws this error in the build and on the dev server, and stops the feature scan of the build, so `VITE:FEATURE_SCAN_TIMEOUT` does not follow. The message is `"#gwen/<entry>", imported by <file>, has no implementation. List in "modules" of gwen.config.ts a module that implements it.`, with the file from the project root; a pre-bundled package is named by its entry file. An `import type` of the entry is not an error. Under Vitest nothing is thrown: a suite may mock the entry. Fix. List in `modules` of `gwen.config.ts` a module that implements the entry, or correct its name.
+
+### VITE:PROJECT_ROOT_MISMATCH {#vite-project-root-mismatch}
+
+Cause. `gwen()` read its list of Vite plugins from one folder, `root` or the current folder, and Vite's root is another one with a plugin that Vite would run: from `vite.plugins`, `kit.addVitePlugin` or `kit.extendViteConfig`, once promises and nested lists are resolved and `apply` is read. That plugin would not run, so the build or the dev server stops. The message is `The Vite plugins were read from <folder>, not from the Vite root <root>: the plugins added in <root> do not run. Write gwen({ root: "<root>" }).` (`packages/vite/src/project-plugins.ts`). `vite preview` only logs a warning, and so does `gwen()` when only the other folder has a plugin that Vite runs. Fix. Write `gwen({ root: "<root>" })` with the Vite root, or run Vite from that folder.
 <!-- errors-table:end VITE -->
 
 ## @gwenjs/math
