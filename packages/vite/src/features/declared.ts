@@ -12,6 +12,7 @@
 import type { CallExpression, Node, Program } from "oxc-parser";
 import type { GwenFeatureRule } from "@gwenjs/schema";
 import { walk } from "../oxc/index.js";
+import { constantNumber } from "./constant-number.js";
 import { importReferences, type ImportReference } from "./import-references.js";
 import type { DeclaredRule } from "./names.js";
 import { prefabReader, type PrefabRead } from "./no-prefab.js";
@@ -102,14 +103,24 @@ function keepsName(node: Node, parent: Node | null): boolean {
   return "id" in parent && parent.id === node;
 }
 
-/** Literals and functions hold no option. Anything else can: a variable, a call, a member. */
+/** The operators of arithmetic: their result is a primitive, whatever their operands. */
+const ARITHMETIC: ReadonlySet<string> = new Set(["-", "+", "*", "/"]);
+
+/**
+ * Literals, functions and arithmetic hold no option. Anything else can: a variable, a call, a
+ * member.
+ */
 function holdsNoOption(node: Node): boolean {
+  const value = unwrapped(node);
+  if (value.type === "UnaryExpression" || value.type === "BinaryExpression") {
+    return ARITHMETIC.has(value.operator);
+  }
   return (
-    node.type === "Literal" ||
-    node.type === "TemplateLiteral" ||
-    node.type === "ArrowFunctionExpression" ||
-    node.type === "FunctionExpression" ||
-    (node.type === "Identifier" && node.name === "undefined")
+    value.type === "Literal" ||
+    value.type === "TemplateLiteral" ||
+    value.type === "ArrowFunctionExpression" ||
+    value.type === "FunctionExpression" ||
+    (value.type === "Identifier" && value.name === "undefined")
   );
 }
 
@@ -282,10 +293,14 @@ class Declared {
         continue;
       }
       const expected = rule.rule.value;
-      if (expected === undefined) this.add(rule, property, false);
-      else if (property.value.type !== "Literal")
-        this.add(rule, property, true, "a value the scan cannot read");
-      else if (property.value.value === expected) this.add(rule, property, false);
+      if (expected === undefined) {
+        this.add(rule, property, false);
+        continue;
+      }
+      const written =
+        property.value.type === "Literal" ? property.value.value : constantNumber(property.value);
+      if (written === undefined) this.add(rule, property, true, "a value the scan cannot read");
+      else if (written === expected) this.add(rule, property, false);
     }
   }
 

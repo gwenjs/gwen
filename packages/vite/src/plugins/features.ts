@@ -8,11 +8,11 @@
  * - Dev server: only the values the option fixes are defined. An absent flag reads as on.
  * - Build: every module of the graph is read, `node_modules` included. A use turns its flag on.
  *   The modules that read a flag wait for the end of the scan, then get the value: the flag
- *   follows what is bundled, not what is under `src/`.
+ *   follows what is bundled, not what is under `src/`. A module that fails lets them go.
  */
 import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import type { Plugin } from "vite";
+import type { Plugin, Rolldown } from "vite";
 import { definesOf, leftOutWarning, planFeatures, resolveFeatures } from "../features/flags.js";
 import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
 import { FeatureGraph } from "../features/graph.js";
@@ -22,6 +22,7 @@ import type { ScanTiming } from "../features/graph.js";
 import { featureUsesIn, importSourcesOf } from "../features/scan.js";
 import { pathWithoutQuery } from "../pipeline/parse.js";
 import { flagEdits } from "../features/replace.js";
+import { watchImports, watchLoad } from "./scan-stop.js";
 
 /** What the plugin decided, for tests and build reports. */
 export interface GwenFeaturesApi {
@@ -116,6 +117,8 @@ export function gwenFeaturesPlugin(
     }
   };
   const graphs = new Map<string, FeatureGraph>();
+  /** By environment, the entries not watched yet: no parsed module imports them. */
+  const unwatched = new Map<string, Rolldown.ResolvedId[]>();
   const graphOf = (name: string): FeatureGraph => {
     let graph = graphs.get(name);
     if (graph === undefined) {
@@ -166,9 +169,13 @@ export function gwenFeaturesPlugin(
       graph.start(this.meta.watchMode);
       // Every entry is expected before any module can settle: a slow one is not left out.
       const entries = typeof input === "string" ? [input] : Object.values(input ?? {});
+      const inside: Rolldown.ResolvedId[] = [];
+      unwatched.set(this.environment.name, inside);
       for (const entry of entries) {
         const resolved = await this.resolve(entry, undefined, { isEntry: true });
-        if (resolved !== null && resolved.external === false) graph.expect(resolved.id);
+        if (resolved === null || resolved.external !== false) continue;
+        graph.expect(resolved.id);
+        inside.push(resolved);
       }
     },
 
@@ -187,6 +194,8 @@ export function gwenFeaturesPlugin(
           () => graph.external(dependency),
         );
       }
+      // A resolver that threw fails the build by itself: nothing to add.
+      watchImports(this, graph, info, new Set(fresh)).catch(() => {});
     },
 
     // After the other plugins: the scan reads the text the bundler gets, auto-imports included.
@@ -223,10 +232,13 @@ export function gwenFeaturesPlugin(
         // This module reads a flag the scan decides: it waits for every other module. It is held
         // before it is parsed, so its imports are found and loaded here, or the scan would end
         // without them.
+        for (const entry of unwatched.get(this.environment.name)?.splice(0) ?? []) {
+          watchLoad(this, graph, entry);
+        }
         for (const source of importSourcesOf(code, id)) {
           const resolved = await this.resolve(source, id);
           if (resolved === null || resolved.external !== false) continue;
-          if (graph.discovered([resolved.id]).length > 0) this.load(resolved).catch(() => {});
+          if (graph.discovered([resolved.id]).length > 0) watchLoad(this, graph, resolved);
         }
         const values = await graph.settle(id, (found) => resolveFeatures(plan, found));
         if (values === undefined) return null;
