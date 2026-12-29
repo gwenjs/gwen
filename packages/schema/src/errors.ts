@@ -90,6 +90,11 @@ export const GWEN_ERROR_NAMESPACES: Readonly<
     "renderer-html",
     "https://gwenjs.github.io/renderer-html",
   ),
+  SPRITE: /* @__PURE__ */ namespaceRow("sprite", "https://gwenjs.github.io/sprite"),
+  PLATFORMER: /* @__PURE__ */ namespaceRow(
+    "platformer-2d",
+    "https://gwenjs.github.io/platformer-2d",
+  ),
 });
 
 /** `CORE:OUTSIDE_ACTOR_CONTEXT` → `core-outside-actor-context`. Pure. */
