@@ -94,9 +94,10 @@ describe("module-types check", () => {
   });
 
   it("runs module types only on clean exports", { timeout: SLOW_TEST_MS }, async () => {
-    // No kit installed here: the check brings its own.
     const clean = await openPlugin(UNNAMEABLE);
     const broken = await openPlugin(UNNAMEABLE);
+    await installKit(clean);
+    await installKit(broken);
     await editManifest(broken, (manifest) => {
       manifestExports(manifest)["./gone"] = { import: "./dist/gone.js" };
     });
