@@ -550,7 +550,10 @@ export function pinGwenjsRanges(json, { version, versions = {} }) {
  * @param {string} dir
  */
 function forgetGwenjsPackages(dir) {
-  const lockfile = path.join(dir, "pnpm-lock.yaml");
+  const modules = path.join(dir, "node_modules", ".pnpm");
+  // With no pnpm-lock.yaml, pnpm resolves from the lockfile of what it installed.
+  const wanted = path.join(dir, "pnpm-lock.yaml");
+  const lockfile = existsSync(wanted) ? wanted : path.join(modules, "lock.yaml");
   if (existsSync(lockfile)) {
     let section = "";
     let dropping = false;
@@ -567,7 +570,6 @@ function forgetGwenjsPackages(dir) {
       });
     writeFileSync(lockfile, kept.join("\n"));
   }
-  const modules = path.join(dir, "node_modules", ".pnpm");
   if (!existsSync(modules)) return;
   for (const name of readdirSync(modules)) {
     if (name.startsWith("@gwenjs+"))
