@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { Plugin, ViteDevServer } from "vite";
 import type { GwenTransformPipelineApi } from "../pipeline/transform-pipeline.js";
 import { appliedLineOf } from "../hmr/applied.js";
+import { bindPlaces } from "../hmr/places.js";
 import { bindServerDisposal } from "../hmr/server.js";
 import { watchWasm } from "../hmr/wasm.js";
 import { hmrAccept } from "../transforms/hmr-accept.js";
@@ -100,6 +101,14 @@ export function gwenHmrPlugin(
       registered = true;
       api.register(hmrAccept({ root, skip: (id) => excluded(id, root, options) }));
     },
+    config: {
+      order: "post",
+      handler(config) {
+        const hmr = config.server?.hmr;
+        if (typeof hmr !== "object" || hmr.overlay !== false) return null;
+        return { define: { __GWEN_PAGE_ERRORS__: "false" } };
+      },
+    },
     resolveId(id) {
       if (id !== "virtual:gwen/hmr") return;
       if (command !== "serve") return;
@@ -107,6 +116,7 @@ export function gwenHmrPlugin(
     },
     async configureServer(server) {
       bindReport(server);
+      bindPlaces(server);
       const variant = sources.variant();
       if (variant === undefined) return;
       // The server may close while the binary is resolving: release the late watch at once.
