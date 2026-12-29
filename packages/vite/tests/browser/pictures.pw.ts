@@ -1,13 +1,19 @@
-/** `pictureOf` in a real game: one load for each engine and each url, what a renderer can draw. */
+/** `pictureOf` and `forgetPicture` in a real game: one load for each engine and each url. */
 import { createServer } from "node:http";
 import { expect, test, type Page } from "@playwright/test";
 import { openApp, type App } from "./support";
 import type {} from "../fixtures/pictures-app/src/globals";
+import type { GwenEngine } from "@gwenjs/core";
 import type { Picture } from "@gwenjs/renderer-core";
 
 declare global {
   var __pixelOf: (source: Picture["source"]) => number[];
   var __keptPicture: Picture | undefined;
+  var __nextPicture: Picture | undefined;
+  /** What `forgetPicture` threw, or "nothing". The engine of the game unless one is given. */
+  var __forget: (url: string, engine?: GwenEngine, key?: string) => string;
+  /** The folder relative urls are resolved from. */
+  var __setBase: (href: string) => void;
   var __late: Promise<PromiseSettledResult<void>[]> | undefined;
 }
 
@@ -68,6 +74,22 @@ async function open(page: Page): Promise<void> {
       if (context === null || source === undefined) return [];
       context.drawImage(source, 0, 0);
       return [...context.getImageData(0, 0, 1, 1).data];
+    };
+    globalThis.__forget = (url, engine, key = url) => {
+      const game = globalThis.__pictures;
+      if (game === undefined) return "no game";
+      try {
+        game.forgetPicture(engine ?? game.engine, { kind: "image", key, url });
+        return "nothing";
+      } catch (error) {
+        return String(error);
+      }
+    };
+    // Chromium serves a url it has decoded without asking again: a new folder is a new request.
+    globalThis.__setBase = (href) => {
+      const base =
+        document.querySelector("base") ?? document.head.appendChild(document.createElement("base"));
+      base.href = href;
     };
   });
   await page.goto(app?.url ?? "");
@@ -387,4 +409,189 @@ test("another origin needs CORS", async ({ page }) => {
   } finally {
     await other.close();
   }
+});
+
+test("a forgotten picture is loaded again", async ({ page }) => {
+  const paths = requested(page);
+  await serve(page);
+  await open(page);
+
+  const seen = await page.evaluate(async () => {
+    const game = globalThis.__pictures;
+    const other = await game?.createEngine();
+    if (game === undefined || other === undefined) return undefined;
+    const url = "pictures/drawn.png";
+    const ref = { kind: "image" as const, key: url, url };
+    globalThis.__setBase("/a/");
+    const held = game.pictureOf(game.engine, ref);
+    const theirs = game.pictureOf(other, ref);
+    await Promise.all([held.ready, theirs.ready]);
+    globalThis.__setBase("/b/");
+    const thrown = globalThis.__forget(url);
+    const next = game.pictureOf(game.engine, ref);
+    await next.ready;
+    const result = {
+      thrown,
+      oneObject: next === held,
+      drawn: [globalThis.__pixelOf(held.source), globalThis.__pixelOf(next.source)],
+      otherKeeps: game.pictureOf(other, ref) === theirs,
+    };
+    await other.stop();
+    return result;
+  });
+
+  expect(seen).toEqual({
+    thrown: "nothing",
+    oneObject: false,
+    drawn: [COLOUR, COLOUR],
+    otherKeeps: true,
+  });
+  expect(paths.filter((path) => path.endsWith("/pictures/drawn.png"))).toEqual([
+    "/a/pictures/drawn.png",
+    "/b/pictures/drawn.png",
+  ]);
+});
+
+test("an old failure keeps the new picture", async ({ page }) => {
+  const paths = requested(page);
+  const answer = gate();
+  await serve(page);
+  await page.route("**/a/pictures/old.png", async (route) => {
+    await answer.opened;
+    await route.fulfill({ status: 404 });
+  });
+  await open(page);
+
+  // The url is resolved after the script: the request leaves before the folder changes.
+  const request = page.waitForRequest("**/a/pictures/old.png");
+  await page.evaluate(() => {
+    globalThis.__setBase("/a/");
+    globalThis.__keptPicture = globalThis.__pictures?.ask("pictures/old.png");
+  });
+  await request;
+  const thrown = await page.evaluate(() => {
+    globalThis.__setBase("/b/");
+    const message = globalThis.__forget("pictures/old.png");
+    globalThis.__nextPicture = globalThis.__pictures?.ask("pictures/old.png");
+    return message;
+  });
+  answer.open();
+  const after = await page.evaluate(async () => {
+    const first = globalThis.__keptPicture;
+    const second = globalThis.__nextPicture;
+    if (first === undefined || second === undefined) return undefined;
+    const firstLoad = await first.ready.then(
+      () => "fulfilled",
+      () => "rejected",
+    );
+    const third = globalThis.__pictures?.ask("pictures/old.png");
+    await third?.ready;
+    return {
+      firstLoad,
+      newAfterForget: second !== first,
+      stillSecond: third === second,
+      drawn: globalThis.__pixelOf(third?.source),
+    };
+  });
+
+  expect({ thrown, ...after }).toEqual({
+    thrown: "nothing",
+    firstLoad: "rejected",
+    newAfterForget: true,
+    stillSecond: true,
+    drawn: COLOUR,
+  });
+  expect(paths.filter((path) => path.endsWith("/pictures/old.png"))).toEqual([
+    "/a/pictures/old.png",
+    "/b/pictures/old.png",
+  ]);
+});
+
+test("forget with no cache does nothing", async ({ page }) => {
+  await serve(page);
+  await open(page);
+
+  const seen = await page.evaluate(async () => {
+    const game = globalThis.__pictures;
+    const bare = await game?.createEngine();
+    if (game === undefined || bare === undefined) return undefined;
+    const url = "/pictures/hero.png";
+    const neverAsked = globalThis.__forget("/pictures/never.png");
+    const before = bare.disposables.size;
+    const noCache = globalThis.__forget(url, bare);
+    const addedByForget = bare.disposables.size - before;
+    // The count does move when a cache is created.
+    await game.pictureOf(bare, { kind: "image", key: url, url }).ready;
+    const addedByAsk = bare.disposables.size - before;
+    await bare.stop();
+    const stopped = globalThis.__forget(url, bare);
+    return { neverAsked, noCache, addedByForget, addedByAsk, stopped };
+  });
+
+  expect(seen).toEqual({
+    neverAsked: "nothing",
+    noCache: "nothing",
+    addedByForget: 0,
+    addedByAsk: 1,
+    stopped: "nothing",
+  });
+});
+
+test("forget goes by url", async ({ page }) => {
+  await serve(page);
+  await open(page);
+
+  const seen = await page.evaluate(async () => {
+    const game = globalThis.__pictures;
+    if (game === undefined) return undefined;
+    const url = "/pictures/keyed.png";
+    const held = game.ask(url, "first key");
+    await held.ready;
+    const sameKey = globalThis.__forget("/pictures/elsewhere.png", undefined, "first key");
+    const keptByOtherUrl = game.ask(url, "first key") === held;
+    const otherKey = globalThis.__forget(url, undefined, "second key");
+    const forgottenByOtherKey = game.ask(url, "first key") !== held;
+    return { sameKey, keptByOtherUrl, otherKey, forgottenByOtherKey };
+  });
+
+  expect(seen).toEqual({
+    sameKey: "nothing",
+    keptByOtherUrl: true,
+    otherKey: "nothing",
+    forgottenByOtherKey: true,
+  });
+});
+
+test("a forgotten load still ends", async ({ page }) => {
+  const answer = gate();
+  await serve(page);
+  await page.route("**/pictures/running.png", async (route) => {
+    await answer.opened;
+    await route.fulfill(PICTURE);
+  });
+  await open(page);
+
+  const request = page.waitForRequest("**/pictures/running.png");
+  await page.evaluate(() => {
+    globalThis.__keptPicture = globalThis.__pictures?.ask("/pictures/running.png");
+  });
+  await request;
+  const held = await page.evaluate(() => {
+    const thrown = globalThis.__forget("/pictures/running.png");
+    globalThis.__nextPicture = globalThis.__pictures?.ask("/pictures/running.png");
+    return {
+      thrown,
+      running: globalThis.__keptPicture?.source === undefined,
+      oneObject: globalThis.__nextPicture === globalThis.__keptPicture,
+    };
+  });
+  expect(held).toEqual({ thrown: "nothing", running: true, oneObject: false });
+
+  answer.open();
+  const drawn = await page.evaluate(async () => {
+    await globalThis.__keptPicture?.ready;
+    return globalThis.__pixelOf(globalThis.__keptPicture?.source);
+  });
+
+  expect(drawn).toEqual(COLOUR);
 });

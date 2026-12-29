@@ -61,4 +61,10 @@ describe("pictures bundle", () => {
       expect(used).toContain(words);
     }
   });
+
+  it("forgetPicture is only in a build that calls it", async () => {
+    // The one read of a slot that creates nothing: only `forgetPicture` makes it.
+    expect(await bundleOf("picture.ts", false)).not.toContain(".peek(");
+    expect(await bundleOf("forget.ts", false)).toContain(".peek(");
+  });
 });

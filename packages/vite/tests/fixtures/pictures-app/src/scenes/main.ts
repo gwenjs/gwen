@@ -25,6 +25,7 @@ export const Main = defineScene("main", () => {
       crowd,
       ask: (url, key = url) => renderer.pictureOf(engine, { kind: "image", key, url }),
       pictureOf: renderer.pictureOf,
+      forgetPicture: renderer.forgetPicture,
       askInSetup: async (url) => {
         let asked: renderer.Picture | undefined;
         await engine.use({
