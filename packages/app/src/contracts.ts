@@ -24,6 +24,13 @@ const CORE_ENTRIES: ReadonlySet<string> = new Set([
 /** An entry name that `contracts: { ... }` takes as a key without quotes. */
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
+/** An entry two modules implement with no choice: what its import says. */
+export interface ContractClash {
+  /** The config file, `""` when the config has none. */
+  readonly configFile: string;
+  readonly issue: GwenConfigIssue;
+}
+
 interface Provider {
   readonly module: string;
   readonly file: string;
@@ -57,13 +64,20 @@ function providersOf(modules: readonly AnyGwenModule[], issues: GwenConfigIssue[
 }
 
 /**
- * The file behind each contract entry. Two modules for one entry need a choice in `contracts`.
+ * The file behind each contract entry. Two modules for one entry need a choice in `contracts`:
+ * without one the entry has no file and the config has no issue. The entry is a clash, which only
+ * its import reports.
  *
  * @param modules - Every module whose `setup` runs, each `meta.name` once.
  * @param contracts - The `contracts` key of the config: entry name to `meta.name`.
- * @returns `links`, entry name to file, and the issues of both keys.
+ * @param configFile - The config file, which the message of a clash names.
+ * @returns `links`, entry name to file; `clashes`, entry name to clash; the issues of both keys.
  */
-export function linkContracts(modules: readonly AnyGwenModule[], contracts: unknown) {
+export function linkContracts(
+  modules: readonly AnyGwenModule[],
+  contracts: unknown,
+  configFile = "",
+) {
   const issues: GwenConfigIssue[] = [];
   const providers = providersOf(modules, issues);
   // The issues so far are the wrong `implements`: a choice they explain is not reported again.
@@ -89,6 +103,7 @@ export function linkContracts(modules: readonly AnyGwenModule[], contracts: unkn
     refuse(`contracts.${entry}`, expected, formatReceived(choice));
   }
   const links = new Map<string, string>();
+  const clashes = new Map<string, ContractClash>();
   for (const [entry, all] of providers) {
     const choice = choices.get(entry);
     const chosen = choice === undefined ? all : all.filter((each) => each.module === choice);
@@ -98,12 +113,14 @@ export function linkContracts(modules: readonly AnyGwenModule[], contracts: unkn
       const quoted = all.map((each) => `"${each.module}"`);
       const names = `${quoted.slice(0, -1).join(", ")} and ${quoted.at(-1)}`;
       const key = IDENTIFIER.test(entry) ? entry : JSON.stringify(entry);
-      refuse(
-        `contracts.${entry}`,
-        `one module, chosen in gwen.config.ts: contracts: { ${key}: "${first?.module}" }`,
-        `${names}, which ${all.length > 2 ? "all" : "both"} implement "#gwen/${entry}"`,
-      );
+      const issue = {
+        path: `contracts.${entry}`,
+        expected: `one module, chosen in gwen.config.ts: contracts: { ${key}: "${first?.module}" }`,
+        received: `${names}, which ${all.length > 2 ? "all" : "both"} implement "#gwen/${entry}"`,
+        owner: OWNER,
+      };
+      clashes.set(entry, { configFile, issue });
     }
   }
-  return { links, issues };
+  return { links, clashes, issues };
 }

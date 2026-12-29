@@ -6,9 +6,12 @@
  * that implements it. An entry that is neither of core nor linked fails the build and the dev
  * server with `VITE:CONTRACT_ENTRY_MISSING`. Not under Vitest: a suite may mock that entry, and
  * Vitest resolves the mocked id.
+ * An entry two modules implement with no choice fails the same imports with the `APP:CONFIG_INVALID`
+ * of `gwen.config.ts`. Under Vitest it is a module that fails to load, so a mock still answers it.
  */
 import path from "node:path";
-import { GwenError } from "@gwenjs/schema";
+import { GwenAppConfigError } from "@gwenjs/app";
+import { GwenError, type GwenConfigIssue } from "@gwenjs/schema";
 import type { Plugin } from "vite";
 import { ViteErrorCodes } from "../errors.generated.js";
 import { ENGINE_ENTRIES, engineEntryTarget } from "../pipeline/canonical.js";
@@ -20,9 +23,24 @@ const PREFIX = "#gwen/";
 /** The file behind each contract entry, by entry name. */
 type ContractLinks = ReadonlyMap<string, string>;
 
-/** Every entry id of a build: the ones of core, then one for each linked contract entry. */
-export function entryIds(links: ContractLinks = new Map()): string[] {
-  return [...ENGINE_ENTRIES.map((entry) => entry.id), ...[...links.keys()].map((n) => PREFIX + n)];
+/** The entries that wait for a choice, by entry name: `GwenApp.contractClashes`. */
+type ContractClashes = ReadonlyMap<string, { configFile: string; issue: GwenConfigIssue }>;
+
+type ContractClash = NonNullable<ReturnType<ContractClashes["get"]>>;
+
+/** The module behind an entry that waits, one id for all its importers. Loading it fails. */
+const CLASH = "\0gwen:contract-clash/";
+
+/**
+ * Every entry id of a build: the ones of core, then one for each contract entry a module
+ * implements, linked or `waiting` for a choice.
+ */
+export function entryIds(
+  links: ContractLinks = new Map(),
+  waiting: Iterable<string> = [],
+): string[] {
+  const names = [...links.keys(), ...waiting];
+  return [...ENGINE_ENTRIES.map((entry) => entry.id), ...names.map((name) => PREFIX + name)];
 }
 
 /**
@@ -82,8 +100,21 @@ function missingEntry(id: string, from: string | undefined): GwenError {
   );
 }
 
-/** @param links - The contract links of the project. Absent: the entries of core only. */
-export function gwenEngineEntryPlugin(links?: () => ContractLinks | undefined): Plugin {
+function clashError({ configFile, issue }: ContractClash, importers: string[]): GwenAppConfigError {
+  const imported = importers.length === 0 ? "" : `, imported by ${importers.join(", ")}`;
+  return new GwenAppConfigError(configFile, [{ ...issue, received: issue.received + imported }]);
+}
+
+/**
+ * @param links - The contract links of the project. Absent: the entries of core only.
+ * @param clashes - The entries that wait for a choice.
+ */
+export function gwenEngineEntryPlugin(
+  links?: () => ContractLinks | undefined,
+  clashes?: () => ContractClashes | undefined,
+): Plugin {
+  /** By clash id, a file that imports it: the one a build names. */
+  const asked = new Map<string, string>();
   let projectRoot = process.cwd();
   let features: ScanStop | undefined;
   let underVitest = false;
@@ -100,20 +131,43 @@ export function gwenEngineEntryPlugin(links?: () => ContractLinks | undefined): 
     resolveId(id, importer) {
       // A bare `#gwen` is not an entry.
       if (!id.startsWith(PREFIX)) return null;
+      const name = id.slice(PREFIX.length);
       // A core entry wins over a link of the same name.
-      const target = engineEntryTarget(id) ?? links?.()?.get(id.slice(PREFIX.length));
-      if (target === undefined) {
-        // Left to Vitest: a mock answers it, or Vitest reports the import itself.
-        if (underVitest) return null;
-        // The modules that wait for the feature scan must not keep the failed build open.
-        features?.stopScan(this.environment.name);
-        const optimizer =
-          this.environment.mode === "dev" ? this.environment.depsOptimizer : undefined;
-        const from =
-          importer === undefined ? undefined : importerName(projectRoot, importer, optimizer);
-        throw missingEntry(id, from);
+      const target = engineEntryTarget(id) ?? links?.()?.get(name);
+      if (target !== undefined) {
+        return this.resolve(target, path.join(projectRoot, "package.json"), { skipSelf: true });
       }
-      return this.resolve(target, path.join(projectRoot, "package.json"), { skipSelf: true });
+      const clash = clashes?.()?.get(name);
+      // Left to Vitest: a mock answers it, or Vitest reports the import or the load itself.
+      if (underVitest) return clash === undefined ? null : CLASH + name;
+      const optimizer =
+        this.environment.mode === "dev" ? this.environment.depsOptimizer : undefined;
+      const from =
+        importer === undefined ? undefined : importerName(projectRoot, importer, optimizer);
+      // A build loads a module once, whatever the number of its importers: one error for an entry.
+      if (clash !== undefined && this.environment.mode === "build") {
+        if (from !== undefined) asked.set(CLASH + name, from);
+        return CLASH + name;
+      }
+      // The modules that wait for the feature scan must not keep the failed build open.
+      features?.stopScan(this.environment.name);
+      if (clash === undefined) throw missingEntry(id, from);
+      throw clashError(clash, from === undefined ? [] : [from]);
+    },
+    load(id) {
+      const clash = id.startsWith(CLASH) ? clashes?.()?.get(id.slice(CLASH.length)) : undefined;
+      if (clash === undefined) return null;
+      features?.stopScan(this.environment.name);
+      let importers = [asked.get(id)];
+      // Vitest: no importer was asked for, and the graph of the server holds them all.
+      if (this.environment.mode === "dev") {
+        const nodes = this.environment.moduleGraph.getModuleById(id)?.importers ?? [];
+        importers = [...nodes].map((node) =>
+          node.id === null ? undefined : importerName(projectRoot, node.id, undefined),
+        );
+      }
+      const files = importers.filter((file) => file !== undefined);
+      throw clashError(clash, files);
     },
   };
 }

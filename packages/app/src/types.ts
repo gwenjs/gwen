@@ -126,7 +126,8 @@ export interface GwenUserConfig {
 
   /**
    * The module behind a contract entry `#gwen/<entry>`, by its `meta.name`. Needed when two modules
-   * implement one entry. Read by the build only: the browser does not get it.
+   * implement one entry and a file or a package imports it: without it that import fails
+   * `APP:CONFIG_INVALID`. Read by the build only: the browser does not get it.
    *
    * @example
    * ```ts

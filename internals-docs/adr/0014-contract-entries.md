@@ -26,7 +26,8 @@ The module that implements an entry owns its layers.
 
 ## Providers
 
-Two modules that implement one entry is a normal case. The `contracts` key of `gwen.config.ts` chooses one. Without a choice, the config is refused.
+Two modules that implement one entry is a normal case. The `contracts` key of `gwen.config.ts` chooses one.
+The choice is asked by use. Without one, the config is accepted and an import of the entry is refused with the error of the config. A type-only import is no use of the entry, and a test that mocks it needs no choice.
 `implements` is data. The app reads it without running a `setup`.
 The entries of core always win: a module never links one.
 
