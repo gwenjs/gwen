@@ -283,8 +283,8 @@ describe("a 2D hero by a kinematic body", () => {
 
   /**
    * 2,112 runs: three tests under one name, each well under the time limit. The same runs on the
-   * WASM of `01dae7f54`, before the push, end behind: side view 143 of 768 with a floor of 80 m and
-   * 133 of 768 with a floor of 160 m, top view 136 of 576.
+   * WASM of `01dae7f54`, before the push, end behind: side view 133 of 768 with a floor of 80 m and
+   * 143 of 768 with a floor of 160 m, top view 136 of 576.
    */
   describe("crushed on a thin wall, never behind", () => {
     it("side view", async () => {
