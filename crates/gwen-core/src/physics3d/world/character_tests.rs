@@ -1491,6 +1491,185 @@ fn door_that_comes_pushes_and_lets_go() -> Checked {
     Ok(())
 }
 
+#[test]
+fn door_that_comes_never_goes_through_a_hero_that_walks_along() -> Checked {
+    for (hz, gravity, offset) in starts() {
+        for speed in [0.5, 1.0, 2.0, 4.0] {
+            for walk in [2.0, 3.0] {
+                let mut room = Room::new(hz, gravity, &[wall(9, KINEMATIC, 1.0 + offset)])?;
+                room.door = Vector::X * -speed;
+                for _ in 0..(2.0 * hz) as usize {
+                    let hero = room.frame((0.0, walk))?;
+                    let inside = hero.x + 0.3 - room.face();
+                    holds(inside <= 0.01, (hz, gravity, offset, speed, walk, inside));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn door_that_comes_never_goes_through_a_jump_an_obstacle_or_two_doors() -> Checked {
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Case {
+        /// A static box of this half height, ahead of the hero.
+        Ahead(f32),
+        Jump,
+        NoSlide,
+        /// No step to climb and no snap to the ground.
+        NoStep,
+        /// The turn of the door about the y axis.
+        Tilted(f32),
+        /// A second door, that comes from ahead.
+        Aside,
+    }
+    use Case::{Ahead, Aside, Jump, NoSlide, NoStep, Tilted};
+    let cases = [Ahead(2.0), Ahead(0.1), Ahead(0.3), Jump, NoSlide];
+    let more = [NoStep, Tilted(0.4), Tilted(-0.4), Aside];
+    for case in cases.into_iter().chain(more) {
+        for (hz, gravity, offset) in starts() {
+            for speed in [0.5, 1.0, 2.0, 4.0] {
+                let yaw = if let Tilted(yaw) = case { yaw } else { 0.0 };
+                let door = Wall {
+                    yaw,
+                    half: (THIN, 20.0),
+                    ..wall(9, KINEMATIC, 1.0 + offset)
+                };
+                let aside = Wall {
+                    x: 0.0,
+                    z: 1.2,
+                    half: (10.0, THIN),
+                    ..wall(8, KINEMATIC, 0.0)
+                };
+                let walls = [door, aside];
+                let doors = if case == Aside { 2 } else { 1 };
+                let mut room = Room::new(hz, gravity, &walls[..doors])?;
+                (room.door, room.other) = (Vector::X * -speed, Vector::Z * -speed);
+                if let Ahead(half) = case {
+                    let ahead = ColliderBuilder::cuboid(10.0, half, 2.0);
+                    solid(
+                        &mut room.world,
+                        ahead.translation(Vector::new(0.0, half, 3.0)),
+                    );
+                }
+                if case == NoSlide || case == NoStep {
+                    let (step, snap) = if case == NoStep {
+                        (0.0, 0.0)
+                    } else {
+                        (0.35, 0.2)
+                    };
+                    let slide = case != NoSlide;
+                    let world = &mut room.world;
+                    world.add_character_controller(0, step, 45.0, SKIN, snap, slide, true)?;
+                }
+                let normal = Rotation::from_rotation_y(yaw) * Vector::X;
+                for frame in 0..(1.5 * hz) as usize {
+                    if case == Jump && frame == (0.3 * hz) as usize {
+                        // In the air at once: `frame` keeps this speed.
+                        (room.vy, room.world.cc_state[0]) = (7.0, 0.0);
+                    }
+                    let hero = room.frame((0.0, 2.0))?;
+                    let mut before = (hero - pos(&room.world, 9)).dot(normal) < -THIN;
+                    if case == Aside {
+                        before &= hero.z < pos(&room.world, 8).z - THIN;
+                    }
+                    let seen = (case, hz, gravity, offset, speed, frame, hero);
+                    holds(hero.is_finite() && before, seen);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn hero_gets_out_of_a_stopped_door_and_climbs_the_step() -> Checked {
+    for hz in RATES {
+        // The legs of `scripted` in the loop of the guide: the door stops inside the hero.
+        let mut room = scripted_room(hz, false)?;
+        let mut top = REST;
+        for (leg, (door, velocity)) in LEGS.into_iter().enumerate() {
+            room.door = Vector::X * door;
+            for _ in 0..hz as usize {
+                let hero = room.frame(velocity)?;
+                top = if leg == 4 { top.max(hero.y) } else { top };
+            }
+            if leg == 3 {
+                let inside = pos(&room.world, 0).x + 0.3 - room.face();
+                holds(inside <= 1.0e-4, (hz, inside));
+            }
+        }
+        holds(top > REST + 0.19, (hz, top));
+    }
+    Ok(())
+}
+
+/// The `touched` of each entry of `slot` in the list of the last move.
+fn touched(world: &PhysicsWorld3D, slot: u32) -> Vec<u32> {
+    let words = listed(world);
+    let entries = words[1..].as_chunks::<7>().0.iter();
+    let of_slot = entries
+        .take(words[0] as usize)
+        .filter(|entry| entry[0] == slot);
+    of_slot.map(|entry| entry[6]).collect()
+}
+
+/// Where the last move takes the hero, before the step that applies it.
+fn next(world: &PhysicsWorld3D) -> Vector {
+    let body = &world.rigid_body_set[world.entity_handles[&0]];
+    body.next_position().translation
+}
+
+#[test]
+fn push_lists_the_door_and_the_wall_it_reaches_once() -> Checked {
+    /// The face of the static wall behind the hero.
+    const FACE: f32 = -0.5;
+    for hz in RATES {
+        for (speed, offset) in [2.0, 4.0].into_iter().flat_map(|v| OFFSETS.map(|k| (v, k))) {
+            // The door: from the first move that lists it, listed once, `touched` 1 on a push.
+            let door = wall(9, KINEMATIC, 1.0 + offset);
+            let mut room = Room::new(hz, false, &[door])?;
+            room.world.character_listen(0, true)?;
+            room.door = Vector::X * -speed;
+            let (mut met, mut pushes) = (false, 0);
+            for frame in 0..(1.5 * hz) as usize {
+                room.frame((0.0, 2.0))?;
+                // A push ends at the skin of the place the door has after its next step. Rapier
+                // alone can take the hero along first: that move is no push.
+                let gap = room.face() - next(&room.world).x - 0.3;
+                let pushed = (gap - speed * room.dt - SKIN).abs() < 1.0e-4;
+                let seen = touched(&room.world, 9);
+                met |= !seen.is_empty();
+                pushes += usize::from(pushed);
+                let once = !met || seen.len() == 1;
+                let case = (hz, speed, offset, frame, pushed, &seen);
+                holds(once && (!pushed || seen == [1]), case);
+            }
+            holds(pushes > 0, (hz, speed, offset));
+
+            // A wall behind: at the move where the push reaches it, listed once, `touched` 1.
+            let back = wall(3, FIXED, FACE - THIN);
+            let mut room = Room::new(hz, false, &[back, door])?;
+            room.world.character_listen(0, true)?;
+            room.door = Vector::X * -speed;
+            let mut reached = false;
+            for _ in 0..(1.5 * hz) as usize {
+                room.frame((0.0, 2.0))?;
+                // A cast that the wall stops leaves the skin: Rapier's carry alone ends farther.
+                if next(&room.world).x - 0.3 - FACE <= SKIN + 2.0e-4 {
+                    let seen = touched(&room.world, 3);
+                    holds(seen == [1], (hz, speed, offset, &seen));
+                    reached = true;
+                    break;
+                }
+            }
+            holds(reached, (hz, speed, offset));
+        }
+    }
+    Ok(())
+}
+
 /// Runs of [`door_against_a_wall_never_sends_the_hero_through`] that end behind the wall on the
 /// base, out of the 320 where the hero stands still or walks into the door.
 const BEHIND_ON_BASE: usize = 5;
