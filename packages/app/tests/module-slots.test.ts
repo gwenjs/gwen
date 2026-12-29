@@ -8,7 +8,7 @@ import { GwenApp } from "../src/app.js";
 import { resolveLoadedConfig } from "../src/config.js";
 
 describe("a kit given as a value", () => {
-  it("setup and validate get no modules", async () => {
+  it("the brought module runs first", async () => {
     const events: unknown[] = [];
     const child = defineGwenModule({
       meta: { name: "@test/child" },
@@ -28,10 +28,14 @@ describe("a kit given as a value", () => {
         events.push({ setup: { ...options } });
       },
     });
-    const modules = [kit({ gravity: 900, modules: { child: {} } })];
+    const modules = [kit({ gravity: 900 })];
 
     await new GwenApp().setupModules(resolveLoadedConfig({ modules, localModulesDir: false }));
 
-    expect(events).toStrictEqual([{ validate: { gravity: 900 } }, { setup: { gravity: 900 } }]);
+    expect(events).toStrictEqual([
+      { validate: { gravity: 900 } },
+      "child setup",
+      { setup: { gravity: 900 } },
+    ]);
   });
 });
