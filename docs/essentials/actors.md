@@ -488,7 +488,7 @@ export const PlayerActor = defineActor(PlayerPrefab, (props: { x: number; y: num
 ::: info World reads during render
 Outside `onRender`, `world` matches `worldRaw`. A write in `onUpdate` is published on the next step, because the history commit runs before `engine:update`.
 During `onRender`, when `physicsHz > 0`, `world.x`, `world.y`, `world.rotation`, `world.scaleX`, and `world.scaleY` follow `engine:render(alpha)`. `worldRaw` stays the raw cache.
-When a parent flips between two steps, a render between them blends the half turn and the scale, so the child looks turned and flattened for that one step.
+A change of sign of a scale, as `scaleTo(-1, 1)` to turn round, is a cut for the actor and all it holds: that step does not glide, the place included. A tween of the scale through 0 is cut on the step that crosses 0. 0 has no sign, so growing from 0 and shrinking to 0 still blend.
 `destroyEntity` does not clear that history slot. Drop the entity on `entity:destroy`.
 :::
 

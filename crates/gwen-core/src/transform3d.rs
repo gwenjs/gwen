@@ -10,6 +10,7 @@
 
 use crate::ecs::entity::EntityId;
 use crate::ecs::error::CoreError;
+use crate::transform::flip::FlipMark;
 use crate::transform::{FLAGS3D_OFFSET, FLAG_HAS_TRANSFORM, FLAG_TELEPORT, TRANSFORM3D_STRIDE};
 use crate::transform_math::{store_f32, store_u32};
 use bytemuck::{Pod, Zeroable};
@@ -160,6 +161,7 @@ pub struct TransformNode3D {
     children: Vec<EntityId>,
     dirty: bool,
     pending_snap: bool,
+    flip: FlipMark<3>,
     world_changed: bool,
     children_sync_pending: bool,
 }
@@ -170,6 +172,7 @@ impl TransformNode3D {
             world_position: local.position,
             world_rotation: local.rotation,
             world_scale: local.scale,
+            flip: FlipMark::new([local.scale.x, local.scale.y, local.scale.z]),
             local,
             parent: None,
             children: Vec::new(),
@@ -246,6 +249,11 @@ impl TransformNode3D {
 
     fn world_changed(&self) -> bool {
         self.world_changed
+    }
+
+    fn walk_flip(&mut self, parent_cut: bool) {
+        let scale = self.local.scale;
+        self.flip.walk([scale.x, scale.y, scale.z], parent_cut);
     }
 
     /// Copies the local pose into the world cache when `dirty` is set.
@@ -428,17 +436,18 @@ impl TransformSystem3D {
         }
     }
 
-    /// Clears the snap mark after the slot bytes are stored.
+    /// Clears the snap and flip marks after the slot bytes are stored.
     pub fn clear_pending_snap(&mut self, entity: EntityId) {
         if let Some(node) = self.transforms.get_mut(&entity) {
             node.pending_snap = false;
+            node.flip.commit();
         }
     }
 
     /// Writes the world pose of `entity` into one 48-byte slot.
     ///
-    /// Bit 0 is set. Bit 2 is set while a snap is pending. The mark stays set;
-    /// the caller clears it after the bytes are stored. Returns false when the
+    /// Bit 0 is set. Bit 2 is set while a snap is pending, or after a flip of this node or of
+    /// an ancestor. The marks stay set; the caller clears them after the bytes are stored. Returns false when the
     /// node is missing or `out` is shorter than one slot, and then `out` is unchanged.
     pub fn pack_history_slot(&self, entity: EntityId, out: &mut [u8]) -> bool {
         let Some(node) = self.transforms.get(&entity) else {
@@ -448,7 +457,7 @@ impl TransformSystem3D {
             return false;
         }
         let mut flags = FLAG_HAS_TRANSFORM;
-        if node.pending_snap {
+        if node.pending_snap || node.flip.cut() {
             flags |= FLAG_TELEPORT;
         }
         let position = node.world_position();
@@ -515,7 +524,7 @@ impl TransformSystem3D {
         false
     }
 
-    /// Propagates dirty nodes from roots to leaves.
+    /// Propagates dirty nodes from roots to leaves, and the flip mark with them.
     ///
     /// `update_order` is taken for the walk and put back, so a clean frame does not allocate.
     pub fn update(&mut self) {
@@ -533,10 +542,11 @@ impl TransformSystem3D {
                         node.world_rotation(),
                         node.world_scale(),
                         node.world_changed(),
+                        node.flip.cut(),
                     )
                 });
-                let (parent_position, parent_rotation, parent_scale, parent_changed) =
-                    parent_pose.unwrap_or((Vec3::ZERO, Quat::IDENTITY, Vec3::ONE, false));
+                let (parent_position, parent_rotation, parent_scale, parent_changed, parent_cut) =
+                    parent_pose.unwrap_or((Vec3::ZERO, Quat::IDENTITY, Vec3::ONE, false, false));
                 if let Some(node) = self.transforms.get_mut(entity) {
                     let recomputed = node.compose(
                         parent_position,
@@ -546,11 +556,13 @@ impl TransformSystem3D {
                     );
                     node.world_changed = recomputed || node.children_sync_pending;
                     node.children_sync_pending = false;
+                    node.walk_flip(parent_cut);
                 }
             } else if let Some(node) = self.transforms.get_mut(entity) {
                 let recomputed = node.update_as_root();
                 node.world_changed = recomputed || node.children_sync_pending;
                 node.children_sync_pending = false;
+                node.walk_flip(false);
             }
         }
         self.update_order = update_order;

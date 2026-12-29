@@ -142,7 +142,9 @@ impl EngineCore {
     /// A successful call returns only `0` or `1`. Each slot is 48 bytes. Bit 0
     /// means the slot has a live node. Bit 2 is set for a node created, re-parented,
     /// or marked since the previous commit, and that mark clears once the slot is
-    /// stored. A slot with no node, or of a deleted entity, is 48 zero bytes.
+    /// stored. It is also set, for this commit only, on a node whose local scale changed
+    /// sign on an axis since the previous commit, and on its subtree. A slot with no node,
+    /// or of a deleted entity, is 48 zero bytes.
     /// The 2D history buffers are not touched.
     ///
     /// # Errors

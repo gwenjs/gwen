@@ -263,6 +263,9 @@ impl EngineCore {
     /// buffer just written, `0` or `1`, and alternates. A slot with no node, or of a deleted
     /// entity, stays 32 zero bytes. The teleport mark clears once its slot is stored.
     ///
+    /// Bit 2 is also set, for this commit only, on a node whose local scale changed sign on an
+    /// axis since the previous commit, and on its subtree.
+    ///
     /// # Errors
     ///
     /// Returns [`CoreError::HistoryBuffersUnavailable`] when the buffers cannot be allocated.
