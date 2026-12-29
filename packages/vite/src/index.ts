@@ -206,7 +206,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       createVariantGuard({
         root,
         variant: gwenConfig.engine.variant,
-        declaredModules: gwenConfig.modules,
+        declaredModules: app.modules.map(({ name }) => name),
       }),
     );
     // Commit in one turn. A rejected load leaves the running server on the previous values.

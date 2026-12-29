@@ -15,7 +15,6 @@ import {
   type VariantGuardOptions,
 } from "../../src/transforms/variant-guard.js";
 import {
-  declaredModule,
   fixtureCase,
   mapCheck,
   readAutoImports,
@@ -97,7 +96,7 @@ if (cases.length === 0) {
 function guardConfig(name: string): Pick<VariantGuardOptions, "variant" | "declaredModules"> {
   if (name === "undeclared-2d-in-2d") return { variant: "physics2d", declaredModules: [] };
   if (name === "light-imports-2d") return { variant: "light", declaredModules: [] };
-  return { variant: "physics2d", declaredModules: [declaredModule("@gwenjs/physics2d")] };
+  return { variant: "physics2d", declaredModules: ["@gwenjs/physics2d"] };
 }
 
 function extraUnits(unit: string, name: string): readonly GwenSourceTransform[] {
@@ -416,8 +415,9 @@ it("variant-guard/define-layers-3d-in-2d raises with the exact message, hint and
 
 it("variant-guard/undeclared-2d-in-2d raises with the exact message, hint and position", async () => {
   const name = "undeclared-2d-in-2d";
-  const what = `[gwen()] ${importerPath()} imports @gwenjs/physics2d, but "@gwenjs/physics2d" is not in modules (the build is "physics2d").`;
-  const fix = 'Fix: Add "@gwenjs/physics2d" to modules in gwen.config.ts, or remove the import.';
+  const what = `[gwen()] ${importerPath()} imports @gwenjs/physics2d, but "@gwenjs/physics2d" is not in modules and brought by no module (the build is "physics2d").`;
+  const fix =
+    'Fix: Add "@gwenjs/physics2d", or a kit that brings it, to modules in gwen.config.ts, or remove the import.';
   await expectGuardError(name, "@gwenjs/physics2d", what, fix);
 });
 

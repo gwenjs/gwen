@@ -2,7 +2,7 @@
  * The variant guard reads the core build of a package from its `./module` entry
  * (`meta.coreBuild.id`), on demand, from `<root>/node_modules`. No table of names.
  *
- * Rule of the second case ("is not in modules"): it applies to every package whose
+ * Rule of the second case ("is not in modules and brought by no module"): it applies to every package whose
  * declared build is not `light`. A package that declares `light` needs nothing.
  */
 
@@ -17,13 +17,7 @@ import {
   createVariantGuard,
   type VariantGuardOptions,
 } from "../../src/transforms/variant-guard.js";
-import {
-  applyTransform,
-  declaredModule,
-  openPipeline,
-  runPipeline,
-  writeBuildPackage,
-} from "./helpers.js";
+import { applyTransform, openPipeline, runPipeline, writeBuildPackage } from "./helpers.js";
 
 const CODE = "VITE:VARIANT_REQUIRED";
 
@@ -117,7 +111,7 @@ it("a declaring package raises and the others pass", async () => {
     await expect(
       run(root, `${offender}\n`, {
         variant: "physics3d",
-        declaredModules: [declaredModule("@fix/needs-3d")],
+        declaredModules: ["@fix/needs-3d"],
       }),
     ).resolves.toBeNull();
     // Declared build equals the variant, package not in modules: raises the second case.
@@ -125,7 +119,9 @@ it("a declaring package raises and the others pass", async () => {
       run(root, `${offender}\n`, { variant: "physics3d", declaredModules: [] }),
     ).rejects.toMatchObject({
       code: CODE,
-      message: expect.stringContaining('"@fix/needs-3d" is not in modules'),
+      message: expect.stringContaining(
+        '"@fix/needs-3d" is not in modules and brought by no module',
+      ),
     });
   });
 });

@@ -30,7 +30,6 @@ import {
 } from "../../src/transforms/variant-guard.js";
 import {
   applyTransform,
-  declaredModule,
   fixtureCase,
   openPipeline,
   preparePipeline,
@@ -49,7 +48,7 @@ type GuardConfig = Pick<VariantGuardOptions, "variant" | "declaredModules">;
 function guardConfig(name: string): GuardConfig {
   if (name === "undeclared-2d-in-2d") return { variant: "physics2d", declaredModules: [] };
   if (name === "light-imports-2d") return { variant: "light", declaredModules: [] };
-  return { variant: "physics2d", declaredModules: [declaredModule("@gwenjs/physics2d")] };
+  return { variant: "physics2d", declaredModules: ["@gwenjs/physics2d"] };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -278,7 +277,7 @@ it("modules with only allowed imports come back with no edit and one more value 
   const guard = createVariantGuard({
     root: fixtureRoot,
     variant: "physics2d",
-    declaredModules: [declaredModule("@gwenjs/physics2d")],
+    declaredModules: ["@gwenjs/physics2d"],
   });
   const id = join(fixtureRoot, "src", "ok.ts");
   const units = [guard];
@@ -332,7 +331,9 @@ it("the guard of gwen() takes the variant and the modules from the resolved conf
     const id = join(undeclared, "src", "a.ts");
     await expect(applyTransform(pipeline, BODY_2D, id)).rejects.toMatchObject({
       code: CODE,
-      message: expect.stringContaining('"@gwenjs/physics2d" is not in modules'),
+      message: expect.stringContaining(
+        '"@gwenjs/physics2d" is not in modules and brought by no module',
+      ),
     });
   });
   // A light project: only the resolved variant tells the 2D import it has the wrong build.

@@ -35,9 +35,9 @@ A plugin can add a unit before `buildStart` with `register()` on the pipeline. A
 | Unit | Registered by | What it does |
 |---|---|---|
 | `physics3d:bvh-prebake` | the `physics3d` module through `sourceTransforms` of `definePhysicsModule`, when `bvhPrebake` is `true` (`packages/physics3d/src/module.ts#sourceTransforms`, `packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`) | Rewrites a relative `.glb` path given to `useMeshCollider` or `preloadMeshCollider`. |
-| `gwen:variant-guard` | `gwen()`, once the config is resolved (`packages/vite/src/index.ts:205-211`) | Raises `VITE:VARIANT_REQUIRED` for a value import of a package whose `./module` declares a core build in `meta.coreBuild.id` (for example `physics2d`), when the resolved build or `modules` does not allow it. It reads the declaration from `<root>/node_modules` on demand. It never edits. |
+| `gwen:variant-guard` | `gwen()`, once the config is resolved (`packages/vite/src/index.ts:205-211`) | Raises `VITE:VARIANT_REQUIRED` for a value import of a package whose `./module` declares a core build in `meta.coreBuild.id` (for example `physics2d`), when the resolved build differs, or the package is not in `modules` and brought by no module. It reads the declaration from `<root>/node_modules` on demand. It never edits. |
 
-`gwenVitePlugin()` has no resolved config, so it does not run the guard (`packages/vite/tests/transform-pipeline/variant-guard.test.ts:285`). Only modules under the project root are checked.
+`gwenVitePlugin()` has no resolved config, so it does not run the guard (`packages/vite/tests/transform-pipeline/variant-guard.test.ts:284`). Only modules under the project root are checked.
 
 `OPTIMIZER_UNITS` lists the units that run unless `optimizer: false`. They run after the built-in units (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/plugins/index.ts:90`). With `optimizer: false` they are not registered.
 
@@ -204,7 +204,7 @@ The pipeline raises or logs these codes. Each page entry gives the cause and the
 | [`VITE:TRANSFORM_PARSE_FAILED`](/api/errors#vite-transform-parse-failed) | A module has a syntax error. The message starts with `<file>:<line>:<column>`. |
 | [`VITE:TRANSFORM_EDIT_CONFLICT`](/api/errors#vite-transform-edit-conflict) | Two units edit overlapping ranges in one module. |
 | [`VITE:TRANSFORM_UNSUPPORTED`](/api/errors#vite-transform-unsupported) | `register()` is called after `buildStart`, or a unit meets a shape it cannot rewrite, such as a `useActor(Y)` whose `Y` is not at module scope. |
-| [`VITE:VARIANT_REQUIRED`](/api/errors#vite-variant-required) | A module value-imports a package whose `./module` declares a core build that the resolved build or `modules` does not allow. |
+| [`VITE:VARIANT_REQUIRED`](/api/errors#vite-variant-required) | A module value-imports a package whose `./module` declares a core build that the resolved build does not allow, or that is not in `modules` and brought by no module. |
 | [`VITE:HOT_PATH_LOOKUP`](/api/errors#vite-hot-path-lookup) | A warning, not an error: a lookup runs inside a frame callback. The build goes on. |
 | [`VITE:CHUNK_LOOP_NOT_HOISTED`](/api/errors#vite-chunk-loop-not-hoisted) | A dev warning, once per loop: a row loop left as written reads `chunk.get()` on each row. |
 
