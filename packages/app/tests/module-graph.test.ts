@@ -673,6 +673,22 @@ describe("a module brought by a module", () => {
       optionsFirst: [`${far} | {"a":5} here, module "other" at ${q}`],
       same: { low: { a: 1, b: 2 }, inner: {}, outer: {} },
     });
+
+    // Three writes: each pair counts, and one value is refused once, at the first slot.
+    const [one, two] = [kit("one", () => ({ low })), kit("two", () => ({ low }))];
+    const first = (change: object) => changed(one, { low: change });
+    const next = (change: object) => changed(two, { low: change });
+    expect({
+      listed: await outcome([first({ b: 1 }), next({ a: 1 }), low({ a: 2 })]),
+      slots: await outcome([first({ b: 1 }), next({ a: 1 }), slot({ a: 2 })]),
+      once: await outcome([first({ a: 1 }), next({ a: 1 }), low({ a: 2 })]),
+      agree: await outcome([first({ b: 1 }), next({ a: 1 }), low({ a: 1 })]),
+    }).toEqual({
+      listed: [`${q}.a | 1 here, 2 at modules.2.a`],
+      slots: [`${q}.a | 1 here, 2 at modules.2.modules.low.a`],
+      once: [`${p}.a | 1 here, 2 at modules.2.a`],
+      agree: { low: { a: 1, b: 1 }, one: {}, two: {} },
+    });
   });
 
   it("slot change walks on", async () => {
