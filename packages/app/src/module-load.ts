@@ -4,8 +4,10 @@
 
 import { GwenError } from "@gwenjs/schema";
 import { validateGwenModule, type AnyGwenModule } from "@gwenjs/kit/module";
+import { DEFAULT_MODULES } from "./default-modules";
 import { AppErrorCodes, causeText } from "./error-codes";
 import type { FrameworkProviderTable } from "./framework-providers";
+import type { LoadedModule } from "./module-prepare";
 
 /**
  * `APP:MODULE_LOAD_FAILED` for a package import.
@@ -29,6 +31,16 @@ export function packageLoadError(name: string, cause: unknown, missingPackage: b
         : undefined,
     },
   );
+}
+
+/** Each default module, in the order of `DEFAULT_MODULES`. */
+export async function loadDefaultModules(): Promise<LoadedModule[]> {
+  const defaults: LoadedModule[] = [];
+  for (const row of DEFAULT_MODULES) {
+    const mod = await loadDefaultModule(row.module);
+    defaults.push({ name: mod.meta.name, mod });
+  }
+  return defaults;
 }
 
 /**

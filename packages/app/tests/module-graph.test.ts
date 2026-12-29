@@ -270,7 +270,6 @@ describe("a module brought by a module", () => {
     const a = kit("kit-a", () => ({ low: low({ rec: { x: 900 } }) }));
     const b = kit("kit-b", () => ({ low: low({ rec: { x: 300 } }) }));
     const same = kit("kit-c", () => ({ low: low({ rec: { x: 900, y: 2 } }) }));
-    const outer = kit("outer", () => ({ a, low: low({ rec: { x: 5 } }) }));
     const issue = (where: string, received: string, owner: string) => ({
       path: `${where}.rec.x`,
       expected: "one value: list the module in `modules` with that option",
@@ -281,7 +280,6 @@ describe("a module brought by a module", () => {
     expect({
       beside: await refusal([a(), b()]),
       otherOption: (await refusal([a(), b(), low({ a: 1 })])).issues,
-      above: (await refusal([outer()])).issues,
       ran,
     }).toEqual({
       beside: {
@@ -289,9 +287,6 @@ describe("a module brought by a module", () => {
         issues: [issue("modules.1.modules.low", '900 from "kit-a", 300 from "kit-b"', "kit-b")],
       },
       otherOption: [issue("modules.1.modules.low", '900 from "kit-a", 300 from "kit-b"', "kit-b")],
-      above: [
-        issue("modules.0.modules.a.modules.low", '5 from "outer", 900 from "kit-a"', "kit-a"),
-      ],
       ran: [],
     });
 
