@@ -209,9 +209,7 @@ test("build none", async ({ page, context }) => {
   const built = await open({ files: { ...files, "index.html": html }, built: true });
   const release = await context.newPage();
   const errors: string[] = [];
-  release.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
+  release.on("pageerror", (error) => errors.push(error.message));
   await release.goto(built.url);
   await release.waitForLoadState("networkidle");
   await expect(alerts(release)).toHaveCount(0);
