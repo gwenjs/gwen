@@ -295,10 +295,11 @@ impl TransformNode {
         // Extract world rotation and scale
         let m = self.world_matrix.as_array();
         self.world_rotation = (m[3]).atan2(m[0]);
-        self.world_scale = Vec2::new(
-            (m[0] * m[0] + m[3] * m[3]).sqrt(),
-            (m[1] * m[1] + m[4] * m[4]).sqrt(),
-        );
+        let scale_x = (m[0] * m[0] + m[3] * m[3]).sqrt();
+        let scale_y = (m[1] * m[1] + m[4] * m[4]).sqrt();
+        // A length has no sign: a negative determinant is a mirror, carried by scale y.
+        let mirrored = m[0] * m[4] - m[1] * m[3] < 0.0;
+        self.world_scale = Vec2::new(scale_x, if mirrored { -scale_y } else { scale_y });
 
         self.dirty = false;
         true

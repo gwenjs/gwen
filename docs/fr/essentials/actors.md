@@ -474,7 +474,7 @@ export const PlayerActor = defineActor(PlayerPrefab, (props: { x: number; y: num
 |---|---|
 | `world.x`, `world.y` | Position monde. Interpolée pendant `onRender` quand une paire d'historique est installée |
 | `world.rotation` | Rotation monde (radians). Même règle que `world.x` |
-| `world.scaleX`, `world.scaleY` | Échelle monde, `1` sans transform 2D. Même règle que `world.x`. Sous un parent, c'est une grandeur sans signe : le miroir est perdu, et le cisaillement d'un parent tourné et non uniforme n'y est pas |
+| `world.scaleX`, `world.scaleY` | Échelle monde, `1` sans transform 2D. Même règle que `world.x`. Sous un parent, un miroir est un `scaleY` négatif : lisez-le avec `world.rotation`, car un parent à `scaleTo(-1, 1)` donne un demi-tour et `scaleY` `-1`, la même image. Le cisaillement d'un parent tourné et non uniforme n'y est pas |
 | `worldRaw.x`, `worldRaw.y`, `worldRaw.rotation`, `worldRaw.scaleX`, `worldRaw.scaleY` | Cache monde brut. Jamais interpolé |
 | `hasParent` | `true` si attaché à un parent |
 
@@ -483,11 +483,12 @@ export const PlayerActor = defineActor(PlayerPrefab, (props: { x: number; y: num
 | Méthode | Description |
 |---|---|
 | `setParent(handleOrId, keepWorldPos?)` | Attacher à une entité parente |
-| `detach(keepWorldPos?)` | Détacher du parent |
+| `detach(keepWorldPos?)` | Détacher du parent. `detach(true)` garde la position et la rotation monde, pas l'échelle du parent : un miroir du parent disparaît |
 
 ::: info Lectures monde pendant le rendu
 Hors de `onRender`, `world` est égal à `worldRaw`. Une écriture dans `onUpdate` est publiée au pas suivant, parce que le commit d'historique a lieu avant `engine:update`.
 Pendant `onRender`, quand `physicsHz > 0`, `world.x`, `world.y`, `world.rotation`, `world.scaleX` et `world.scaleY` suivent `engine:render(alpha)`. `worldRaw` reste le cache brut.
+Quand un parent se retourne entre deux pas, un rendu entre les deux mélange le demi-tour et l'échelle : l'enfant paraît tourné et aplati pendant ce seul pas.
 `destroyEntity` ne vide pas ce slot d'historique. Abandonnez l'entité sur `entity:destroy`.
 :::
 
