@@ -13,9 +13,9 @@ import type {
  * Base URL for WASM artifacts (auto-resolved in browser, null in Node).
  *
  * Resolution strategy (in order):
- *  1. In browser: /wasm/ relative to current origin.
- *     @gwenjs/vite serves this via middleware (dev)
- *     and CLI copies it to dist/wasm/ (build).
+ *  1. In browser: /wasm/ relative to current origin, read without `glue` only: the host
+ *     serves it. A built game passes `glue`, imported by its generated entry: Vite emits
+ *     the WASM of that glue in dist/assets/.
  *  2. In Node (SSR/tests): null — without `glue`, initWasm() must receive an explicit URL.
  *
  * We avoid new URL('../wasm/', import.meta.url) because in Vite dev mode
@@ -26,7 +26,7 @@ export const _pkgWasmBase: string | null = (() => {
   // `location` is available in both browser main thread and Web Workers (self.location).
   // We no longer check `typeof window` so this also works in worker contexts.
   if (typeof location !== "undefined") {
-    // Browser / Worker — artifacts always served from /wasm/ by Vite plugin
+    // Browser / Worker — without `glue`, the artifacts are read from /wasm/ on this origin
     return `${location.origin}/wasm/`;
   }
   return null;

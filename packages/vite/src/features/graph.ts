@@ -102,6 +102,11 @@ export class FeatureGraph {
     this.release();
   }
 
+  /** The scan waits for `id`: it is expected, and neither parsed nor waiting. */
+  awaits(id: string): boolean {
+    return this.expected.has(id) && !this.ready.has(id);
+  }
+
   /** `id` will be parsed: an entry, known at `buildStart`. */
   expect(id: string): void {
     this.discovered([id]);
