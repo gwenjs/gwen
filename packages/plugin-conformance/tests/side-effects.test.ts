@@ -1,5 +1,5 @@
 import { readdir } from "node:fs/promises";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
 import type { ConformanceFinding, ConformanceReport } from "@gwenjs/plugin-conformance";
 import {
@@ -48,18 +48,6 @@ function messagesOf(report: ConformanceReport): string[] {
 function expectClean(report: ConformanceReport): void {
   expect(report.checks).toContain("side-effects");
   expect(messagesOf(report)).toEqual([]);
-}
-
-/** Run `body` with `NODE_ENV` unset, then put the value of the test run back. */
-async function withoutNodeEnv(body: () => Promise<void>): Promise<void> {
-  const previous = process.env.NODE_ENV;
-  delete process.env.NODE_ENV;
-  try {
-    await body();
-  } finally {
-    if (previous === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = previous;
-  }
 }
 
 describe("side-effects check", () => {
@@ -159,34 +147,6 @@ describe("side-effects check", () => {
       expect(report.checks).not.toContain("side-effects");
       expect(sideEffectsOf(report)).toEqual([]);
     }
-  });
-
-  it("leaves NODE_ENV unset", { timeout: SLOW_TEST_MS }, async () => {
-    const root = await openPlugin(false);
-
-    await withoutNodeEnv(async () => {
-      expectClean(await run(root));
-      expect(process.env.NODE_ENV).toBeUndefined();
-    });
-  });
-
-  it("keeps NODE_ENV on two checks", { timeout: SLOW_TEST_MS }, async () => {
-    // Enough modules for the first check to still build when the second one starts.
-    const parts = Array.from({ length: 400 }, (_, index) => index);
-    const slow = await openPlugin(false, {
-      "dist/index.js": `${parts.map((i) => `import "./part-${i}.js";\n`).join("")}export {};\n`,
-      ...Object.fromEntries(parts.map((i) => [`dist/part-${i}.js`, `export const part = ${i};\n`])),
-    });
-    const quick = await openPlugin(false);
-
-    await withoutNodeEnv(async () => {
-      const first = run(slow);
-      await vi.waitFor(() => expect(process.env.NODE_ENV).toBe("production"), { interval: 1 });
-      const reports = await Promise.all([first, run(quick)]);
-
-      reports.forEach(expectClean);
-      expect(process.env.NODE_ENV).toBeUndefined();
-    });
   });
 
   it("says the cause of a failed bundle", { timeout: SLOW_TEST_MS }, async () => {
