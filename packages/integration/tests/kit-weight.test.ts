@@ -149,7 +149,6 @@ describe("a kit that brings physics2d", { timeout: 240_000 }, () => {
   it("kit weighs as by hand", async () => {
     const kit = await weigh(withKit());
     const hand = await weigh(BY_HAND);
-    console.info(`kit ${kit.gzip} B gzip, by hand ${hand.gzip} B gzip`);
 
     expect({ kit: kit.flags, level: [kit.level, hand.level], wasm: kit.wasm }).toEqual({
       kit: hand.flags,
@@ -157,6 +156,7 @@ describe("a kit that brings physics2d", { timeout: 240_000 }, () => {
       wasm: hand.wasm,
     });
     expect(kit.flags).toEqual(expect.objectContaining({ sparkle: false }));
-    expect(Math.abs(kit.gzip - hand.gzip)).toBeLessThanOrEqual(300);
+    const sizes = `kit ${kit.gzip} B gzip, by hand ${hand.gzip} B gzip`;
+    expect(Math.abs(kit.gzip - hand.gzip), sizes).toBeLessThanOrEqual(300);
   });
 });

@@ -535,7 +535,7 @@ export const tuned = platformer({
 - Ne donnez pas de types explicites à `defineGwenModule` : les emplacements sont déduits, et avec des types explicites `modules` est une erreur de type.
 - Aucune option ne peut s'appeler `modules`.
 
-Le build n'installe pas encore les modules apportés.
+Les modules apportés s'exécutent avant le vôtre. Le jeu l'emporte sur votre module, qui l'emporte sur les valeurs par défaut. Pour l'instant, le build refuse un changement d'emplacement et un emplacement optionnel : listez le module dans `modules` avec ses options.
 
 ## Entrées de contrat {#contract-entries}
 

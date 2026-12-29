@@ -50,6 +50,7 @@ import { freezeResolved } from "./config-freeze";
 import { linkContracts, type ContractClash } from "./contracts";
 import { loadModule } from "./module-import";
 import { loadConfigEntries } from "./module-entry-value";
+import { resolveModuleGraph } from "./module-graph";
 import { generateGwenTsConfig } from "./gwen-dir";
 import { FeatureRegistry } from "./features";
 
@@ -210,7 +211,8 @@ export class GwenApp {
   // ── setupModules ─────────────────────────────────────────────────────────────
 
   /**
-   * Processes all modules listed in the resolved config, then local `src/modules`.
+   * Processes all modules listed in the resolved config, then local `src/modules`, with the
+   * modules they bring, each one before the modules that bring it.
    *
    * For each config module entry, then each local file (loaded through jiti after
    * the config modules, from `options.root`):
@@ -269,12 +271,13 @@ export class GwenApp {
     }
     this._defaultModuleNames = new Set(defaults.map((each) => each.name));
 
+    const graph = await resolveModuleGraph(loaded, defaults, config);
     const sources = await loadProviderModules(this._providers);
-    const prepared = prepareModules(config, defaults, loaded, this.features, sources);
-    const picked = resolveCoreBuild(loaded, readExplicitVariant(config));
+    const prepared = prepareModules(config, defaults, graph.loaded, this.features, sources);
+    const picked = resolveCoreBuild(graph.loaded, readExplicitVariant(config));
     const running = [...prepared.builtIn, ...prepared.users].map((run) => run.mod);
     const linked = linkContracts(running, config.contracts, readConfigFile(config));
-    const issues = [...prepared.issues, ...picked.issues, ...linked.issues];
+    const issues = [...graph.issues, ...prepared.issues, ...picked.issues, ...linked.issues];
     if (issues.length > 0) {
       throw new GwenAppConfigError(readConfigFile(config), issues);
     }

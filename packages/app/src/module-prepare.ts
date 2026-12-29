@@ -32,8 +32,12 @@ export interface LoadedModule {
   mod: AnyGwenModule;
   /** Position in `modules`. Absent for a local module. */
   index?: number;
-  /** The options of the call, set only when the entry is a module value and not its name. */
+  /** The options of the calls that ask for the module. Absent for a module no call asks for. */
   options?: Readonly<Record<string, unknown>>;
+  /** The key `modules` of the call of a listed module. */
+  changes?: Readonly<Record<string, unknown>>;
+  /** Where the options of a brought module are written, `modules.0.modules.<slot>`. */
+  path?: string;
 }
 interface ModuleRun {
   mod: AnyGwenModule;
@@ -109,10 +113,10 @@ export function prepareModules(
     ...BUILT_IN_MODULES,
     ...slots.map((entry) => entry.mod),
   ]);
-  // `owners` serves the conflict check. Only the default modules a value does not replace read a
+  // `owners` serves the conflict check. Only the default modules `modules` does not list read a
   // section of the config: `sections` holds their keys, and any other top-level key is unknown.
   const reads = (entry: LoadedModule): boolean =>
-    earlyMods.has(entry.mod) && entry.options === undefined;
+    earlyMods.has(entry.mod) && entry.index === undefined;
   const owners = new Map<string, string>();
   const sections = new Set<string>();
   for (const entry of all) {
@@ -195,17 +199,20 @@ function resolveModuleRun(
   const { mod } = entry;
   const key = mod.meta.configKey;
   const defaults = mod.defaults ?? {};
-  if (entry.options !== undefined && entry.index !== undefined) {
-    return resolveValueRun(mod, entry.options, `modules.${entry.index}`, issues);
-  }
+  const at = entry.index === undefined ? entry.path : `modules.${entry.index}`;
   const owned = key !== undefined && readsSection;
   const user = owned ? record[key] : undefined;
+  // The options of the calls, unless the game writes the section of a brought default module.
+  if (entry.options !== undefined && at !== undefined && user === undefined) {
+    return resolveValueRun(mod, entry.options, at, issues);
+  }
   const defaultsRecord = isPlainRecord(defaults) ? defaults : {};
   if (owned && key !== undefined && user !== undefined && !isPlainRecord(user)) {
     issues.push(configIssue(key, "an object", formatReceived(user), mod.meta.name));
     return { mod, options: defaultsRecord, label: mod.meta.name };
   }
-  const merged = mergeLayers(defaultsRecord, isPlainRecord(user) ? user : {});
+  const under = mergeLayers(defaultsRecord, entry.options ?? {});
+  const merged = mergeLayers(under, isPlainRecord(user) ? user : {});
   const options = isPlainRecord(merged) ? merged : {};
   if (owned && key !== undefined) {
     pushSerializable(merged, defaults, key, mod.meta.name, issues);
