@@ -73,6 +73,9 @@ export {
   getCameraFollow,
 } from "./engine-verbs";
 
+// Adjusters: a package writes a camera once it has its place
+export { addCameraAdjuster, type AdjustedCamera, type CameraAdjuster } from "./adjust";
+
 // Camera clock: `"sim"` stops with the game, `"real"` never stops
 export { setCameraClock, getCameraClock, getRealClockCameras, type CameraClock } from "./clock";
 

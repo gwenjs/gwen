@@ -9,6 +9,7 @@
  *         turned with the heading of the target when `offsetSpace` is 1)  — or —
  *         Advance CameraPath (interpolate waypoints)
  *      b. Clamp to CameraBounds: the view of an orthographic camera, or its place
+ *         then the adjusters of `addCameraAdjuster`: they write rotX/Y/Z, never Camera.x/y/z
  *      c. Apply CameraShake offset and rotation (does NOT write Camera.x/y/z or rotX/Y/Z)
  *      d. Push CameraState to CameraManager
  *   Time: one `dt` per camera for follow, path and shake. It is the simulation `dt` of the phase
@@ -180,6 +181,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
   const shakeMove = new Float64Array(3);
   // the follow offset turned with the heading of the target, written before it is read
   const headingMove = new Float64Array(3);
+  // the pose that the adjusters read and write
+  const adjusted = new Float64Array(6);
 
   /**
    * Records that `cameraId` follows a target it cannot read, and queues the report once per loss.
@@ -441,6 +444,28 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           cam.x[row] = x;
           cam.y[row] = y;
           cam.z[row] = z;
+        }
+
+        // ── Step 2b: adjusters ─────────────────────────────────────────────────
+
+        const adjust = cameraStores.adjust;
+        if (adjust !== undefined) {
+          cam = chunk.get(Camera);
+          adjusted[0] = x;
+          adjusted[1] = y;
+          adjusted[2] = z;
+          adjusted[3] = uncheckedAt(cam.rotX, row);
+          adjusted[4] = uncheckedAt(cam.rotY, row);
+          adjusted[5] = uncheckedAt(cam.rotZ, row);
+          adjust(id, viewportId, adjusted);
+          // The place is for this pass: it is not written to `Camera`. The rotation is kept.
+          x = uncheckedAt(adjusted, 0);
+          y = uncheckedAt(adjusted, 1);
+          z = uncheckedAt(adjusted, 2);
+          cam = chunk.get(Camera); // an adjuster can `locate`, which detaches `cam`
+          cam.rotX[row] = uncheckedAt(adjusted, 3);
+          cam.rotY[row] = uncheckedAt(adjusted, 4);
+          cam.rotZ[row] = uncheckedAt(adjusted, 5);
         }
 
         // ── Step 3: shake offset ───────────────────────────────────────────────
