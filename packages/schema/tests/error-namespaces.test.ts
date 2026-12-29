@@ -17,13 +17,31 @@ interface Row {
   readonly docsBase: string;
 }
 
-/** The rows of the namespace table of a docs page: prefix, owner package name without `@gwenjs/`, docsBase. */
-function rowsOf(rel: string, heading: string): Row[] {
-  const section =
+/** The namespace section of a docs page. */
+function sectionOf(rel: string, heading: string): string {
+  return (
     readFileSync(path.join(repo, rel), "utf8")
       .split(/^## /m)
-      .find((part) => part.startsWith(`${heading}\n`)) ?? "";
-  return [...section.matchAll(ROW)].map((hit) => ({
+      .find((part) => part.startsWith(`${heading}\n`)) ?? ""
+  );
+}
+
+/** The trimmed cells of each namespace row of a docs page, the codes const included. */
+function cellsOf(rel: string, heading: string): string[][] {
+  return sectionOf(rel, heading)
+    .split("\n")
+    .filter((line) => /^\|\s*`[A-Z]/.test(line))
+    .map((line) =>
+      line
+        .split("|")
+        .slice(1, -1)
+        .map((cell) => cell.trim()),
+    );
+}
+
+/** The rows of the namespace table of a docs page: prefix, owner package name without `@gwenjs/`, docsBase. */
+function rowsOf(rel: string, heading: string): Row[] {
+  return [...sectionOf(rel, heading).matchAll(ROW)].map((hit) => ({
     prefix: hit[1] ?? "",
     owner: hit[2] ?? "",
     docsBase: hit[3] ?? "",
@@ -54,6 +72,37 @@ describe("GWEN_ERROR_NAMESPACES", () => {
       owner: "renderer-html",
       docsBase: "https://gwenjs.github.io/renderer-html",
     });
+  });
+
+  it("holds SPRITE and PLATFORMER", () => {
+    expect(Object.keys(GWEN_ERROR_NAMESPACES).slice(-2)).toEqual(["SPRITE", "PLATFORMER"]);
+    expect(GWEN_ERROR_NAMESPACES.SPRITE).toEqual({
+      owner: "sprite",
+      docsBase: "https://gwenjs.github.io/sprite",
+    });
+    expect(GWEN_ERROR_NAMESPACES.PLATFORMER).toEqual({
+      owner: "platformer-2d",
+      docsBase: "https://gwenjs.github.io/platformer-2d",
+    });
+  });
+
+  it("both pages hold the SPRITE and PLATFORMER rows", () => {
+    for (const page of PAGES) {
+      expect(cellsOf(page.rel, page.heading).slice(-2), page.rel).toEqual([
+        [
+          "`SPRITE`",
+          "`@gwenjs/sprite` (gwenjs/sprite)",
+          "`SpriteErrorCodes`",
+          "`https://gwenjs.github.io/sprite`",
+        ],
+        [
+          "`PLATFORMER`",
+          "`@gwenjs/platformer-2d` (gwenjs/platformer-2d)",
+          "—",
+          "`https://gwenjs.github.io/platformer-2d`",
+        ],
+      ]);
+    }
   });
 
   it("freezes the record and each row", () => {

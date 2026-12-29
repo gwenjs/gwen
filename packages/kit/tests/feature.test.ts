@@ -54,6 +54,20 @@ describe("featureDisabled", () => {
     }
   });
 
+  it("builds the disabled error of SPRITE and PLATFORMER", () => {
+    const rows = [
+      ["SPRITE", "https://gwenjs.github.io/sprite"],
+      ["PLATFORMER", "https://gwenjs.github.io/platformer-2d"],
+    ] as const;
+    for (const [namespace, base] of rows) {
+      const build = () => kit.featureDisabled(namespace, "audioTimeScale", "followTimeScale");
+      expect(build, namespace).not.toThrow();
+      const error = build();
+      expect(error.code, namespace).toBe(`${namespace}:FEATURE_DISABLED`);
+      expect(error.docsUrl.startsWith(`${base}/api/errors#`), namespace).toBe(true);
+    }
+  });
+
   it("unknown or inherited namespace is refused", () => {
     expect(typeof kit.featureDisabled, "@gwenjs/kit exports featureDisabled").toBe("function");
     for (const namespace of ["NOPE", "toString", "constructor", "__proto__"]) {

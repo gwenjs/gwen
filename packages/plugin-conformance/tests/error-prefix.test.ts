@@ -192,6 +192,26 @@ describe("error-prefix check", () => {
     expect(found[0]?.message).toContain("@gwenjs/core");
   });
 
+  it("refuses the SPRITE prefix to another package", async () => {
+    const report = await run(await prepare({ prefix: "SPRITE", name: "@acme/sheets" }));
+    const found = prefixFindings(report);
+    expect(found.map((finding) => finding.code)).toEqual([FOREIGN]);
+    expect(found[0]?.message).toContain("@gwenjs/sprite");
+    const owner = await run(await prepare({ prefix: "SPRITE", name: "@gwenjs/sprite" }));
+    expect(owner.checks).toContain("error-prefix");
+    expect(codesOf(owner)).toEqual([]);
+  });
+
+  it("refuses the PLATFORMER prefix to another package", async () => {
+    const report = await run(await prepare({ prefix: "PLATFORMER", name: "@acme/sheets" }));
+    const found = prefixFindings(report);
+    expect(found.map((finding) => finding.code)).toEqual([FOREIGN]);
+    expect(found[0]?.message).toContain("@gwenjs/platformer-2d");
+    const owner = await run(await prepare({ prefix: "PLATFORMER", name: "@gwenjs/platformer-2d" }));
+    expect(owner.checks).toContain("error-prefix");
+    expect(codesOf(owner)).toEqual([]);
+  });
+
   it("accepts the package's own prefix", async () => {
     const source = [
       'export const ok = new TintError("TINT:NOT_MOUNTED");',

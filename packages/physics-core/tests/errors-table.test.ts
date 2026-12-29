@@ -112,6 +112,14 @@ describe("physics-core errors table", () => {
     }
   });
 
+  it("the group entry names linkGroups", () => {
+    for (const rel of PAGES) {
+      const [cause = "", fix = ""] = entry(rel, "INVALID_COLLISION_GROUPS").split(" Fix. ");
+      expect(cause, `${rel} cause`).toContain("`linkGroups`");
+      expect(fix, `${rel} fix`).toContain("`linkGroups`");
+    }
+  });
+
   it("3D only table", () => {
     const table: unknown = JSON.parse(readFileSync(TABLE, "utf8"));
     expect(table).toMatchObject({
