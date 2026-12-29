@@ -11,6 +11,9 @@ type Swap = (next: Record<string, unknown>) => Promise<void>;
 /** By file: the swap of a save that Vite could not read. */
 const unapplied = new Map<string, Swap>();
 
+/** The boundary of the update of a plugin: every page that hears this runs it. */
+const ENTRY = "/@gwenjs/gwen-entry";
+
 /**
  * False when Vite could not read the new module: `swap` is kept. A module that threw ran
  * `import.meta.hot` first, which drops its accept callback: the next good read runs the swap.
@@ -38,9 +41,15 @@ async function readAgain(hot: HotLike, base: string, update: Record<string, unkn
   const flag = update.explicitImportRequired === true ? "import&" : "";
   const rest = query === undefined ? "" : `&${query}`;
   const root = base.endsWith("/") ? base.slice(0, -1) : base;
-  const url = `${root}${path}?${flag}t=${String(update.timestamp)}${rest}`;
+  // The client of Vite writes a virtual module this way.
+  const module = path.startsWith("/") ? path : `/@id/${path.replace("\0", "__x00__")}`;
+  const url = `${root}${module}?${flag}t=${String(update.timestamp)}${rest}`;
   // A file that throws again is shown anew, closed or not.
   dropFileError(path);
+  // The server tells every page of every save: read only what this one runs.
+  const boundary = String(update.path);
+  const swap = unapplied.get(boundary.slice(boundary.startsWith("/@fs/") ? 5 : 1));
+  if (swap === undefined && boundary !== ENTRY) return;
   let read: Record<string, unknown>;
   try {
     // An absolute URL: Vite adds no query to it.
@@ -49,9 +58,7 @@ async function readAgain(hot: HotLike, base: string, update: Record<string, unkn
     if (!notFetched(error)) showFileError(hot, path, error);
     return;
   }
-  for (const [file, swap] of unapplied) {
-    if (path.endsWith(`/${file}`)) await swap(read);
-  }
+  await swap?.(read);
 }
 
 /** Returns what stops the `window` listener: the entry calls it when its body runs. */
