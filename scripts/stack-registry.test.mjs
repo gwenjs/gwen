@@ -1801,19 +1801,24 @@ test("a satellite folder used twice gets the package of the second run", async (
 
     // A later run can get the port of an earlier one, and pnpm then keeps node_modules.
     const reused = writeProject(join(dir, "reused"), { "@gwenjs/x": "*" });
+    // Packed once: the same body is the same tarball, so the store already has it the second time.
+    const manifest = { name: "@gwenjs/x", version: "0.1.2" };
+    const tarball = (body) => readFileSync(packTarball(dir, `${body}.tgz`, manifest, body));
+    const tarballs = { old: tarball("old"), new: tarball("new") };
     const onSamePort = async (body) => {
-      const manifest = { name: "@gwenjs/x", version: "0.1.2" };
-      npm.add(manifest, readFileSync(packTarball(dir, `x-${body}.tgz`, manifest, body)));
+      npm.add(manifest, tarballs[body]);
       const cacheDir = mkdtempSync(join(dir, "cache-"));
       await installInRun({ url: npm.url, cacheDir }, reused);
       return installed(reused, "@gwenjs/x");
     };
     assert.equal(await onSamePort("old"), "old");
     assert.equal(await onSamePort("new"), "new");
+    // Its tarball is in the store by now: pnpm would keep the folder it finds.
+    assert.equal(await onSamePort("old"), "old", "the folder of the last run is still there");
+    rmSync(join(reused, "pnpm-lock.yaml"));
+    assert.equal(await onSamePort("new"), "new", "node_modules has a lockfile of its own");
     // The same tarball again: the folder is still whole.
     assert.equal(await onSamePort("new"), "new");
-    rmSync(join(reused, "pnpm-lock.yaml"));
-    assert.equal(await onSamePort("old"), "old", "node_modules has a lockfile of its own");
   });
 });
 
