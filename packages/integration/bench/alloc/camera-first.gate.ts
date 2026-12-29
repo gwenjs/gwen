@@ -1,7 +1,4 @@
-/**
- * @file A picture with no fixed step and nothing left to push costs what it costs with no
- * `CameraSystem`: a pushed camera, an inactive one and one that lost its target, two sets.
- */
+/** @file A picture with no fixed step and nothing left to push, and what a camera leaves. */
 import { expect, test } from "vitest";
 import { createRealEngine, measureAllocations, type RealEngineHandle } from "@gwenjs/core/testing";
 import { Camera, CameraSystem, FollowTarget, setCameraViewport } from "@gwenjs/camera-core";
@@ -12,7 +9,6 @@ const PICTURES = 4000;
 const REPEATS = 15;
 const WARMUP = 5;
 const MAX_BYTES_PER_PICTURE = 16;
-/** A display of 1e-9 s runs no step. */
 const NO_STEP = 1e-9;
 
 async function open(withCameras: boolean): Promise<RealEngineHandle> {
@@ -56,7 +52,6 @@ test("no step costs nothing", async () => {
     const { engine } = cameras;
     camera(cameras, "main", 100);
     camera(cameras, "hud", 5, 0);
-    // A follow of an entity with no transform: the camera never gets a place.
     const lost = camera(cameras, "minimap", 0);
     engine.addComponent(lost, FollowTarget, {
       entityId: unpackEntityId(engine.createEntity()),
@@ -74,8 +69,7 @@ test("no step costs nothing", async () => {
 
     const without = await perPicture(bare);
     const withCameras = await perPicture(cameras);
-    process.stdout.write(`bytes per picture without CameraSystem: ${String(without)}\n`);
-    process.stdout.write(`bytes per picture with CameraSystem: ${String(withCameras)}\n`);
+    process.stdout.write(`bytes per picture: ${String([without, withCameras])} (without, with)\n`);
 
     expect(engine.frame.steps).toBe(0);
     expect(withCameras - without).toBeLessThan(MAX_BYTES_PER_PICTURE);
@@ -86,7 +80,6 @@ test("no step costs nothing", async () => {
 }, 300_000);
 
 const ROUNDS = 5000;
-
 test("a destroyed camera leaves nothing", async () => {
   const handle = await open(true);
   try {
@@ -101,7 +94,6 @@ test("a destroyed camera leaves nothing", async () => {
       }
     };
     const report = await measureAllocations(levels, { warmup: 1, ops: ROUNDS });
-    process.stdout.write(`bytes kept per camera: ${String(report.retainedBytes / ROUNDS)}\n`);
     expect(report.retainedBytes / ROUNDS).toBeLessThan(32);
   } finally {
     await handle.dispose();

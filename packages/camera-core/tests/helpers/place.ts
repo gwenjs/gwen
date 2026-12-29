@@ -1,6 +1,4 @@
-/**
- * @file Real WASM engine, `CameraCorePlugin`, 800x600, two viewports. `closeGames` disposes.
- */
+/** @file Real engine, `CameraCorePlugin`, 800x600, two viewports. `closeGames` disposes. */
 import { createRealEngine, startScenes, type RealEngineHandle } from "@gwenjs/core/testing";
 import {
   readCameraPose,
@@ -35,19 +33,13 @@ export async function closeGames(): Promise<void> {
 
 const FULL = { x: 0, y: 0, width: 1, height: 1 };
 
-/** A real engine, not started: register actors and scenes, then `engine.startExternal()`. */
 export async function openGame(
   physicsHz = 60,
   early?: (engine: GwenEngine) => void, // what a plugin that comes before camera-core does
 ): Promise<GwenEngine> {
-  const handle = await createRealEngine({
-    variant: "light",
-    maxEntities: 64,
-    scenes: true,
-    physicsHz,
-  });
-  opened.push(handle);
-  const { engine } = handle;
+  const h = await createRealEngine({ variant: "light", maxEntities: 64, scenes: true, physicsHz });
+  opened.push(h);
+  const { engine } = h;
   await engine.use(RenderHostPlugin({ viewports: { main: FULL, minimap: FULL } }));
   await engine.use(ScreenPlugin({ sizeProvider: StaticSizeProvider({ width: 800, height: 600 }) }));
   early?.(engine);
@@ -59,7 +51,6 @@ export async function show(engine: GwenEngine, count: number, dt = 1 / 60): Prom
   for (let frame = 0; frame < count; frame += 1) await engine.advance(dt);
 }
 
-/** Display frames of 1/144 s up to the next one with a step: a short frame after it has none. */
 export async function untilStep(engine: GwenEngine): Promise<void> {
   do await engine.advance(1 / 144);
   while (engine.frame.steps === 0);
@@ -67,7 +58,6 @@ export async function untilStep(engine: GwenEngine): Promise<void> {
 
 const rounded = (value: number): number => Math.round(value * 10) / 10;
 
-/** What each picture from now on draws: `"x,y"`, `"x,y,z"` when z is not 0, or `"none"`. */
 export function pictures(engine: GwenEngine, viewport = "main"): string[] {
   const seen: string[] = [];
   engine.hooks.hook("engine:render", () => {
@@ -85,7 +75,6 @@ export function pictures(engine: GwenEngine, viewport = "main"): string[] {
 
 type CameraFields = Partial<Record<"projectionType" | "priority" | "x" | "y" | "noPlace", number>>;
 
-/** A camera on `viewport`, with no place unless `fields.noPlace` says otherwise. */
 export function addCamera(
   engine: GwenEngine,
   fields: CameraFields = {},
@@ -101,12 +90,10 @@ export function addCamera(
   return id;
 }
 
-/** `noPlace: false` keeps the camera-core prefab as it ships: the author says nothing. */
 export type CameraActorSpec = { kind?: TargetKind; priority?: number; noPlace?: boolean };
 
 type CameraArgs = { at?: { x: number; y: number } } | undefined;
 
-/** A camera actor on the camera-core prefab, opened with `useCamera`. Registered in `engine`. */
 export async function cameraActor(engine: GwenEngine, spec: CameraActorSpec = {}) {
   const { kind = "2d", priority = 0, noPlace = true } = spec;
   const viewport = "main";
@@ -144,7 +131,6 @@ export type Targets = Awaited<ReturnType<typeof makeTargets>>;
 export interface Level {
   name: string;
   camera: CameraActor;
-  /** The pose of the hero, and of the camera that follows it. None: a camera with no follow. */
   hero?: { x: number; y: number; z?: number };
   opts?: FollowOpts;
   keepAlive?: boolean;
