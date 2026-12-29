@@ -39,6 +39,9 @@ use crate::transform_math::{store_f32, store_u32, Mat3, Vec2};
 use bytemuck::{Pod, Zeroable};
 use rustc_hash::{FxHashMap, FxHashSet};
 
+#[path = "transform_flip.rs"]
+pub(crate) mod flip;
+
 /// 2D Transform component for entities (Plain Old Data)
 ///
 /// This struct contains only the local transform data (position, rotation, scale)
@@ -138,6 +141,7 @@ pub struct TransformNode {
     dirty: bool,
     /// The next stored history slot sets [`FLAG_TELEPORT`], then this clears.
     pending_snap: bool,
+    flip: flip::FlipMark<2>,
     /// This node's world matrix changed since its children last read it: it was
     /// recomputed in the current `update` pass, or by `refresh_root` before it.
     world_changed: bool,
@@ -159,6 +163,7 @@ impl TransformNode {
             children: Vec::new(),
             dirty: true,
             pending_snap: true,
+            flip: flip::FlipMark::new([local.scale.x, local.scale.y]),
             world_changed: false,
             children_sync_pending: false,
         }
@@ -467,17 +472,18 @@ impl TransformSystem {
         }
     }
 
-    /// Clears the snap mark after the caller has stored the packed slot.
+    /// Clears the snap and flip marks after the caller has stored the packed slot.
     pub fn clear_pending_snap(&mut self, entity: EntityId) {
         if let Some(node) = self.transforms.get_mut(&entity) {
             node.pending_snap = false;
+            node.flip.commit();
         }
     }
 
     /// Writes the world pose of `entity` into the first 32 bytes of `out`.
     ///
-    /// Bit 0 is set. Bit 2 is set while a snap is pending. The mark is left
-    /// set; the caller clears it after the bytes are stored. Returns false
+    /// Bit 0 is set. Bit 2 is set while a snap is pending, or after a flip of this node or of
+    /// an ancestor. The marks are left set; the caller clears them after the bytes are stored. Returns false
     /// when the node is missing or `out` is shorter than one slot, and then
     /// `out` is unchanged.
     pub fn pack_history_slot(&self, entity: EntityId, out: &mut [u8]) -> bool {
@@ -488,7 +494,7 @@ impl TransformSystem {
             return false;
         }
         let mut flags = FLAG_HAS_TRANSFORM;
-        if node.pending_snap {
+        if node.pending_snap || node.flip.cut() {
             flags |= FLAG_TELEPORT;
         }
         let position = node.world_position();
@@ -548,58 +554,6 @@ impl TransformSystem {
             }
         }
         false
-    }
-
-    /// Update all transforms.
-    ///
-    /// A node whose world matrix was recomputed in this pass, or by `refresh_root`
-    /// before it, sets `world_changed`.
-    /// `update_order` is preorder, so a child reads that flag from the parent
-    /// lookup in the same pass. That reaches every depth. Children are not marked dirty.
-    pub fn update(&mut self) {
-        if self.order_dirty {
-            self.rebuild_update_order();
-            self.order_dirty = false;
-        }
-        let update_order = self.update_order.clone();
-
-        for entity in update_order {
-            let (parent, _should_update_as_root) = {
-                if let Some(transform) = self.transforms.get(&entity) {
-                    (transform.parent(), false)
-                } else {
-                    (None, false)
-                }
-            };
-
-            if let Some(parent) = parent {
-                // Parent world matrix and this pass's recompute flag, one lookup.
-                let (parent_matrix, parent_changed) = {
-                    if let Some(parent_transform) = self.transforms.get(&parent) {
-                        (
-                            *parent_transform.world_matrix(),
-                            parent_transform.world_changed(),
-                        )
-                    } else {
-                        (Mat3::identity(), false)
-                    }
-                };
-
-                // Update child from parent
-                if let Some(transform) = self.transforms.get_mut(&entity) {
-                    let recomputed = transform.update_from_parent(&parent_matrix, parent_changed);
-                    transform.world_changed = recomputed || transform.children_sync_pending;
-                    transform.children_sync_pending = false;
-                }
-            } else {
-                // Update as root
-                if let Some(transform) = self.transforms.get_mut(&entity) {
-                    let recomputed = transform.update_as_root();
-                    transform.world_changed = recomputed || transform.children_sync_pending;
-                    transform.children_sync_pending = false;
-                }
-            }
-        }
     }
 
     /// Recompute `entity` from its local pose when `node.parent()` is `None`.

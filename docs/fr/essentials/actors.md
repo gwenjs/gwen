@@ -488,7 +488,7 @@ export const PlayerActor = defineActor(PlayerPrefab, (props: { x: number; y: num
 ::: info Lectures monde pendant le rendu
 Hors de `onRender`, `world` est égal à `worldRaw`. Une écriture dans `onUpdate` est publiée au pas suivant, parce que le commit d'historique a lieu avant `engine:update`.
 Pendant `onRender`, quand `physicsHz > 0`, `world.x`, `world.y`, `world.rotation`, `world.scaleX` et `world.scaleY` suivent `engine:render(alpha)`. `worldRaw` reste le cache brut.
-Quand un parent se retourne entre deux pas, un rendu entre les deux mélange le demi-tour et l'échelle : l'enfant paraît tourné et aplati pendant ce seul pas.
+Un changement de signe d'une échelle, comme `scaleTo(-1, 1)` pour faire demi-tour, est une coupe pour l'acteur et tout ce qu'il porte : ce pas ne glisse pas, position comprise. Une interpolation de l'échelle qui passe par 0 est coupée au pas qui franchit 0. 0 n'a pas de signe : partir de 0 ou y revenir reste mélangé.
 `destroyEntity` ne vide pas ce slot d'historique. Abandonnez l'entité sur `entity:destroy`.
 :::
 

@@ -5,6 +5,7 @@ import type { SpawnPlace } from "@gwenjs/schema";
 import { entityIndex, type EntityId } from "../../src/types/entity.js";
 import * as A from "../../src/actor/index";
 import { createRealEngine, type RealEngineHandle as Handle } from "./harness.js";
+import { flipPictures } from "./support/flip-pictures.js";
 
 const STEP = 1 / 60;
 const Plain = A.definePrefab([]);
@@ -156,7 +157,11 @@ it("in render world reads the interpolated scale", () =>
     await handle.advance(3, STEP);
     expect(seen.at(-1)).toEqual({ alpha: 0.5, world: [3, 4], reader: [3, 4], raw: [4, 6] });
 
-    // A parent that flips between two steps: the render between them blends the turn and the scale.
+    // A flip is a cut, in 2D and in 3D, on every picture: see `support/flip-pictures.ts`.
+    const { seen: filmed, want } = await flipPictures();
+    expect(filmed).toEqual(want);
+
+    // A parent that flips between two steps: the render between them shows the new pose.
     const parent = spawn({});
     const child = spawn({ at: [10, 0], parent: { entityId: parent.id } });
     const flip: { alpha: number; pose: number[] }[] = [];
@@ -166,7 +171,7 @@ it("in render world reads the interpolated scale", () =>
     await handle.advance(1, STEP);
     parent.t.scaleTo(-1, 1);
     await handle.advance(3, STEP);
-    expect(flip.at(-1)).toEqual({ alpha: 0.5, pose: [1.5708, 1, 0] });
+    expect(flip.at(-1)).toEqual({ alpha: 0.5, pose: [3.1416, 1, -1] });
   }, 30));
 
 it("x y negative zero and default scales", () =>
