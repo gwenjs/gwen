@@ -1,6 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { accessSync, constants } from "node:fs";
-import { chmod, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach } from "vitest";
@@ -16,7 +25,7 @@ export interface PackRun {
 }
 
 export interface CountingNpm {
-  /** Run `body` with the wrapper first on the `PATH`. */
+  /** Run `body` with the wrapper as the `npm` of every `npm pack` it starts. */
   readonly use: <T>(body: () => Promise<T>) => Promise<T>;
   readonly runs: () => Promise<PackRun[]>;
 }
@@ -97,13 +106,20 @@ export async function countingNpm(dir: string, pack?: string): Promise<CountingN
   ].join("\n");
   await writeFile(path.join(dir, "npm"), script);
   await chmod(path.join(dir, "npm"), 0o755);
+  // tinyexec, which publint can pack through, puts the directory of `process.execPath` ahead of the
+  // `PATH`: where npm sits beside node, only a node of `dir` leads it to the wrapper.
+  const node = path.join(dir, "node");
+  await symlink(process.execPath, node);
   return {
     async use(body) {
+      const { execPath } = process;
       const previous = process.env.PATH;
+      process.execPath = node;
       process.env.PATH = `${dir}${path.delimiter}${previous ?? ""}`;
       try {
         return await body();
       } finally {
+        process.execPath = execPath;
         process.env.PATH = previous;
       }
     },
