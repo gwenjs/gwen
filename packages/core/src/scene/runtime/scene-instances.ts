@@ -256,7 +256,7 @@ export function createInstance(
     onTransitionExitCbs: [],
     onTransitionEnterCbs: [],
   };
-  const scope = new GwenScope(engine, { type: "scene" });
+  const scope = new GwenScope(engine, { type: "scene", name: scene.sceneName });
   scope.sceneName = scene.sceneName;
   scope._play = "out";
   if (__GWEN_DEV__) {
