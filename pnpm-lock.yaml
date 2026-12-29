@@ -687,7 +687,7 @@ importers:
         specifier: ^0.7.0
         version: 0.7.0(oxc-parser@0.123.0(@emnapi/core@1.9.2)(@emnapi/runtime@1.9.2))
       unimport:
-        specifier: ^6.3.0 || ^7.2.2
+        specifier: ^7.2.2
         version: 7.2.2(acorn@8.16.0)(oxc-parser@0.123.0(@emnapi/core@1.9.2)(@emnapi/runtime@1.9.2))(rolldown@1.5.1)(rollup@4.60.1)(vite@8.4.4(@types/node@20.19.39)(jiti@2.6.1))
     devDependencies:
       '@gwenjs/core':
