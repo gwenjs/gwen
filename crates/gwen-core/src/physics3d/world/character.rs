@@ -1,4 +1,4 @@
-use super::character_comers::{move_cast, none_comes};
+use super::character_comers::{crushed_from_the_side, move_cast, none_comes};
 use super::character_meets::Lookout;
 use super::*;
 use rapier3d::control::CharacterCollision;
@@ -387,6 +387,13 @@ impl PhysicsWorld3D {
             let zero = (&position, Vector::ZERO);
             from.translation += move_cast(&bare, &queries, sweep, zero, &mut |_| {});
         }
+
+        // A kinematic ground takes the character along with what is inside them.
+        let crushed = carrier.is_none() && crushed_from_the_side(&all, hull, &position, inv_dt);
+        let cc = KinematicCharacterController {
+            autostep: cc.autostep.filter(|_| !crushed),
+            ..cc
+        };
 
         // Collect collisions for optional impulse application.
         let own_move = |legs: [Option<Vector>; 2]| {
