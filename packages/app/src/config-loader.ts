@@ -29,6 +29,8 @@ import { GwenError } from "@gwenjs/schema";
 import { isPlainRecord, mergeLayers } from "./merge";
 import type { GwenUserConfig } from "./types";
 import { AppErrorCodes, causeText } from "./error-codes";
+import { GwenPackageError, isPackageError, missesPackage, packageLines } from "./package-error";
+import { readPackageIssues } from "./package-issues";
 
 /** True when `value` is an object or function that holds a `default` member. */
 function hasDefault(value: unknown): value is { readonly default: unknown } {
@@ -119,6 +121,7 @@ export interface RawGwenConfig {
  * @param options.fresh - Re-read the file and its imports. The first load omits it.
  * @throws {GwenConfigLoadError} If no config file is found, or if the file
  *   cannot be parsed/evaluated (syntax error, missing imports, etc.).
+ * @throws {GwenPackageError} `APP:PACKAGE_ISSUES` when Node misses a package a kit needs.
  */
 export async function loadRawGwenConfig(
   cwd: string,
@@ -180,6 +183,9 @@ export async function loadRawGwenConfig(
   } catch (error) {
     if (error instanceof GwenConfigLoadError) throw error;
 
+    const packages = readPackageIssues(cwd).filter(isPackageError);
+    if (missesPackage(error, packages)) throw new GwenPackageError(packages, cwd, error);
+    const beside = packages.length === 0 ? "" : `\n${packageLines(packages, cwd)}`;
     const cause = causeText(error);
     // The config no longer imports the runtime of a plugin: `#gwen/` ids do not resolve there.
     const fix = cause.includes("#gwen/")
@@ -187,7 +193,7 @@ export async function loadRawGwenConfig(
       : "";
     throw new GwenConfigLoadError(
       `Failed to load gwen config from ${configFile ?? cwd}: ${cause} ` +
-        `Check for syntax errors or missing imports in your config file.${fix}`,
+        `Check for syntax errors or missing imports in your config file.${fix}${beside}`,
       configFile,
       error,
     );

@@ -46,6 +46,8 @@ import { linkContracts, type ContractClash } from "./contracts";
 import { loadModule } from "./module-import";
 import { loadConfigEntries } from "./module-entry-value";
 import { installedModules, resolveModuleGraph, type InstalledModule } from "./module-graph";
+import { PackageGate } from "./package-gate";
+import type { PackageIssue } from "./package-issues";
 import { generateGwenTsConfig } from "./gwen-dir";
 import type { ReplacedList } from "./module-conflicts";
 import { FeatureRegistry } from "./features";
@@ -88,6 +90,7 @@ export class GwenApp {
   private _modules: readonly InstalledModule[] = [];
   private _replacedLists: readonly ReplacedList[] = [];
   private readonly _providers: FrameworkProviderTable;
+  private readonly _packages = new PackageGate();
 
   /**
    * @param options.providers - Framework provider table. Defaults to {@link FRAMEWORK_PROVIDERS}.
@@ -164,6 +167,11 @@ export class GwenApp {
    */
   get modules(): readonly InstalledModule[] {
     return [...this._modules];
+  }
+
+  /** The versions out of range of a copy the game named. Empty before setup. A fresh array. */
+  get packageIssues(): PackageIssue[] {
+    return this._packages.chosen;
   }
 
   /** For the build: the items of module lists that lists of the game drop. A fresh array. */
@@ -244,6 +252,7 @@ export class GwenApp {
    *   `APP:MODULE_LOAD_FAILED` when the import of a local module or the `load` of an optional slot
    *   fails.
    *   A config entry that is not a module value never gets here: `resolveLoadedConfig` refuses it.
+   *   `APP:PACKAGE_ISSUES` when a kit misses a peer or gets it wrong: no `setup` has run.
    *
    * @example
    * ```typescript
@@ -253,6 +262,7 @@ export class GwenApp {
    */
   async setupModules(config: ResolvedGwenConfig, options?: { root?: string }): Promise<void> {
     const root = options?.root ?? process.cwd();
+    this._packages.checkListed(root);
     const loaded: LoadedModule[] = loadConfigEntries(config.modules ?? []);
 
     if (config.localModulesDir !== false) {
@@ -279,6 +289,7 @@ export class GwenApp {
     this._defaultModuleNames = new Set(defaults.map((each) => each.name));
 
     const graph = await resolveModuleGraph(loaded, defaults, config);
+    this._packages.checkBrought(root, graph.loaded);
     const sources = await loadProviderModules(this._providers);
     const prepared = prepareModules(config, defaults, graph.loaded, this.features, sources);
     const picked = resolveCoreBuild(graph.loaded, readExplicitVariant(config));
@@ -286,9 +297,7 @@ export class GwenApp {
     const running = runs.map((run) => run.mod);
     const linked = linkContracts(running, config.contracts, readConfigFile(config));
     const issues = [...graph.issues, ...prepared.issues, ...picked.issues, ...linked.issues];
-    if (issues.length > 0) {
-      throw new GwenAppConfigError(readConfigFile(config), issues);
-    }
+    if (issues.length > 0) throw new GwenAppConfigError(readConfigFile(config), issues);
     this._coreBuild = picked.resolution;
     this._contractLinks = linked.links;
     this._contractClashes = linked.clashes;
@@ -494,18 +503,12 @@ export class GwenApp {
           throw sourceTransformInvalid(quotedTransformName(value), REASON_RUN, HINT_RUN);
         }
         const name = quotedTransformName(value);
-        if (!isTransformName(name)) {
-          throw sourceTransformInvalid(name, REASON_NAME, HINT_NAME);
-        }
+        if (!isTransformName(name)) throw sourceTransformInvalid(name, REASON_NAME, HINT_NAME);
         const colon = name.indexOf(":");
         const namespace = name.slice(0, colon);
-        if (namespace === "gwen") {
-          throw sourceTransformInvalid(name, REASON_GWEN, HINT_GWEN);
-        }
+        if (namespace === "gwen") throw sourceTransformInvalid(name, REASON_GWEN, HINT_GWEN);
         const owner = registeredOwner(app._sourceTransforms, app._sourceTransformOwners, name);
-        if (owner !== undefined) {
-          throw sourceTransformDuplicate(name, owner);
-        }
+        if (owner !== undefined) throw sourceTransformDuplicate(name, owner);
         app._sourceTransforms.push(transform);
         app._sourceTransformOwners.push(moduleName);
       },
