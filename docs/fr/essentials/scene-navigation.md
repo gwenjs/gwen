@@ -106,20 +106,23 @@ Vous pouvez ouvrir au plus 8 overlays, la scène de base non comptée. Un neuvi�
 
 ## Paramètres
 
-Passez les paramètres en deuxième argument. Lisez-les dans `onEnter`, avec la scène quittée et l'indication que l'instance est neuve. Ce que `onEnter` enregistre prend fin quand la scène est quittée, mise en veille ou arrêtée, après `onExit`, dans tous les builds.
+Passez les paramètres en deuxième argument. Lisez-les dans la factory avec `self.params`, ou dans `onEnter`, qui reçoit le même objet, avec la scène quittée et l'indication que l'instance est neuve. Ce que `onEnter` enregistre prend fin quand la scène est quittée, mise en veille ou arrêtée, après `onExit`, dans tous les builds.
 
 ```ts check
 import { defineScene, onEnter, useScenes } from "@gwenjs/core/scene";
 import { onUpdate } from "@gwenjs/core/system";
 
+declare function buildLevel(index: unknown): void;
 declare function goalReached(): boolean;
 
-export default defineScene("Level", () => {
+// One scene for many levels: the params say which one to build.
+export default defineScene("Level", (self) => {
   const scenes = useScenes();
+  buildLevel(self.params?.index);
   onEnter((params, info) => {
-    const index = params?.index;
-    // info.from: the scene left, or null at start. info.fresh: false when a kept scene wakes.
-    void [index, info.from, info.fresh];
+    // params is self.params. info.from: the scene left, or null at start.
+    // info.fresh: false when a kept scene wakes.
+    void [params, info.from, info.fresh];
   });
   onUpdate(() => {
     // Next level: a fresh instance, no tick of the old one.
@@ -128,7 +131,7 @@ export default defineScene("Level", () => {
 });
 ```
 
-`params` vaut `undefined` quand le mouvement n'en a passé aucun : lisez-le donc avec `params?.`. `GwenSceneParams`, ci-dessous, type le côté appel.
+`self.params` et `params` valent `undefined` quand le mouvement n'en a passé aucun : lisez-les donc avec `?.`. `GwenSceneParams`, ci-dessous, type le côté appel.
 
 Déclarez les paramètres de chaque scène dans `GwenSceneParams` et les appels sont vérifiés par le typage :
 

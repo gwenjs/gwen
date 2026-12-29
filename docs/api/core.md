@@ -1595,7 +1595,7 @@ const check: <const N extends GwenSceneName, const Options extends SceneOptions 
 | Param | Type | Description |
 |---|---|---|
 | name | `GwenSceneName` | Unique scene name |
-| factory | `(self: SceneSelf<N>) => void` | Setup function — call `useSystem`, `onEnter`, `onExit` here. `self.onEnter` types `params` from `GwenSceneParams` |
+| factory | `(self: SceneSelf<N>) => void` | Setup function — call `useSystem`, `onEnter`, `onExit` here. `self.params` are the params of this entry, the object `onEnter` gets. `self.onEnter` types `params` from `GwenSceneParams` |
 | options | `SceneOptions` | Optional. See [SceneOptions](#sceneoptions) |
 
 **Returns:** `SceneFactory<N>` — a plain object `{ sceneName, factory, options }`, not a function. `sceneName` keeps the literal. `options` is absent when none were given.

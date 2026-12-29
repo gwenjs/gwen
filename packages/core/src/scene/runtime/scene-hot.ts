@@ -162,7 +162,7 @@ async function enterNew(
   const { engine } = nav;
   let instance: SceneInstance;
   try {
-    instance = engine.run(() => createInstance(engine, next, { from: old }));
+    instance = engine.run(() => createInstance(engine, next, params, { from: old }));
   } catch (error) {
     reportFailure(engine, next.sceneName, error, true);
     throw error;
