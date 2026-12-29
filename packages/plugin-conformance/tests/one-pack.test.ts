@@ -264,7 +264,7 @@ describe("one npm pack per check", () => {
       ],
       [
         ".d.ts beside a shipped .js",
-        ["./bare"],
+        ["pkg.types"],
         async (root) => {
           await editManifest(root, (manifest) => {
             manifest.files = ["dist/*.js"];

@@ -575,7 +575,7 @@ importers:
         specifier: 0.18.5
         version: 0.18.5
       publint:
-        specifier: ^0.3.25
+        specifier: 0.3.25
         version: 0.3.25
       semver:
         specifier: 7.7.4
