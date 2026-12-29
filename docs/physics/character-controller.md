@@ -75,8 +75,11 @@ In 3D the node of `useTransform3D()` and its children are there at once. Under a
 - A slope up to `slopeLimit` is walked up and down. A steeper one stops the character, and `grounded` is `false` on it. A step up to `stepHeight` is climbed.
 - Make a moving platform with `useKinematicBody()` and drive it with `setVelocity`. A character that stands on it moves with it.
 - A kinematic body that moves away from the hero, or slides along its own face, does not drag it along, unless another one near it comes at it. A platform under its feet still carries it.
+- A kinematic body that comes at the side of the hero, a door for one, pushes the hero, standing or walking. A static wall stops the push.
 - The character pushes the dynamic bodies it walks into. `applyImpulsesToDynamic: false` turns this off.
 - A hero released to a pool keeps its controller, one of the 32.
+
+A hero who stands still against a wall 0.1 m thick can end behind it, as before. 9 of 800 runs against walls of 0.1 and 0.2 m did, all on the thin one, with doors at 1 and 5 m/s at 30 Hz and at 2 m/s at 60 Hz. So can a hero between two doors that come at once in a corner of thin walls: 16 of 2,560 runs.
 
 A 3D lift that comes down on a hero goes through it: the hero sinks into the floor, then ends on top of the lift. To stop the lift, put a sensor under it and stop it when the sensor tells of the hero. The sensor tells of the floor too: sort by entity, or use a group.
 
