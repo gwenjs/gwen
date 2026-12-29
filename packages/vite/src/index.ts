@@ -556,17 +556,15 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       () => _app?.contractLinks,
       () => _app?.contractClashes,
     ),
-    resolvedAtSwap(
-      prebundlePlugin(
-        () => _next?.app,
-        () => {
-          const config = _next?.rooted.config;
-          return {
-            pluginsDir: config && (config.localPluginsDir ?? "src/plugins"),
-            plugins: [...(config?.plugins ?? []), ...(config?.logger?.providers ?? [])],
-          };
-        },
-      ),
+    prebundlePlugin(
+      () => _next?.app,
+      () => {
+        const config = _next?.rooted.config;
+        return {
+          pluginsDir: config && (config.localPluginsDir ?? "src/plugins"),
+          plugins: [...(config?.plugins ?? []), ...(config?.logger?.providers ?? [])],
+        };
+      },
       swap,
     ),
     gwenDevStripPlugin(),

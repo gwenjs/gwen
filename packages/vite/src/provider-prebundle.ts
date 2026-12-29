@@ -11,6 +11,7 @@ import { existsSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GwenApp } from "@gwenjs/app/resolve";
 import type { Plugin, Rolldown, UserConfig } from "vite";
+import { NOW, type Swap } from "./load-state.js";
 import { ENGINE_ENTRIES } from "./pipeline/canonical.js";
 import { pathWithoutQuery } from "./pipeline/parse.js";
 import { optimizerExternals } from "./plugins/engine-entry.js";
@@ -162,6 +163,7 @@ function viteEntries(config: UserConfig): string[] {
 export function prebundlePlugin(
   app: () => DeclaredApp | undefined,
   sources: () => GameSources,
+  swap: Swap = NOW,
 ): Plugin {
   let root = "";
   let cache = "";
@@ -185,8 +187,9 @@ export function prebundlePlugin(
         const autoImported = declared.autoImports.map((row) => row.from);
         // `gwen()` lists the providers and linked packages of the modules: the config's are here.
         const configured = packagesOf(sources().plugins.map((row) => row.src));
-        named = packagesOf([...rows.map((row) => row.src), ...autoImported]);
-        const { installed, linked } = modulePackages(declared, gameRoot, named);
+        const next = packagesOf([...rows.map((row) => row.src), ...autoImported]);
+        swap.take(() => (named = next));
+        const { installed, linked } = modulePackages(declared, gameRoot, next);
         // A pre-bundled chunk keeps `#gwen/<x>`: the module behind it must be in the first run.
         const engine = ENGINE_ENTRIES.map((entry) => entry.target).filter(
           (target) => packageDir(target, gameRoot) !== undefined,
@@ -207,8 +210,10 @@ export function prebundlePlugin(
       },
     },
     configResolved(config) {
-      root = config.root;
-      cache = `${config.cacheDir}/`;
+      swap.take(() => {
+        root = config.root;
+        cache = `${config.cacheDir}/`;
+      });
     },
     resolveId(id, importer, options) {
       const linked = id.startsWith(LINKED_ENTRY);
