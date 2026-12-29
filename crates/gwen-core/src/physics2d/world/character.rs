@@ -47,7 +47,6 @@ pub(super) struct Hero<'a> {
     held: bool,
     /// A body the casts do not see: its own, or the platform that carries it.
     pub(super) skip: Option<RigidBodyHandle>,
-    /// The time of the next step.
     pub(super) dt: f32,
     /// The platform that carries it, with gravity: it never pushes.
     pub(super) platform: Option<RigidBodyHandle>,
@@ -78,8 +77,7 @@ impl<'a> Hero<'a> {
             && self.body_of(other).is_none_or(RigidBody::is_enabled)
     }
 
-    /// Gives `each` the solid colliders within `reach` of the hero at `at`, but the one-way ones,
-    /// with the collider of the hero near it and the place of that one.
+    /// Each solid, not one-way collider within `reach` of the hero at `at`, with its part there.
     pub(super) fn around(
         &self,
         at: Vector,
@@ -131,8 +129,7 @@ impl<'a> Hero<'a> {
         });
     }
 
-    /// A walk `across`, over the step that blocks it when it `climbs`, then a move of `rise` up or
-    /// down.
+    /// A walk `across`, up the step that blocks it when it `climbs`, then a move of `rise`.
     pub(super) fn go(
         &self,
         from: Vector,
@@ -235,13 +232,9 @@ impl<'a> Hero<'a> {
             let along = normal.dot(self.up);
             let off = (along >= self.limit).then(|| self.up / along);
             // Out of a body that comes is the push, which a wall stops: not here.
-            let pushes = !self.world.one_way_colliders.contains(&handle)
+            let push = !self.world.one_way_colliders.contains(&handle)
                 && self.comes(collider, normal, point).is_some();
-            let out = if pushes {
-                0.0
-            } else {
-                self.gap - dist.max(0.0)
-            };
+            let out = if push { 0.0 } else { self.gap - dist.max(0.0) };
             let back = off.unwrap_or(normal) * out;
             first = Some(Hit {
                 collider,
