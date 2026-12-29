@@ -65,17 +65,24 @@ function messageOf(root: HTMLElement, width: number, height: number): string {
       ? `#${root.id}`
       : [root.localName, ...root.classList].join(".");
   const sides = [...(width === 0 ? ["width"] : []), ...(height === 0 ? ["height"] : [])];
-  // `100%` of a parent with no size is 0: an element of the author takes the size of the window.
+  // An inline size wins over any rule of a style sheet: the declarations then go on the element.
+  const inline = sides.some((side) => root.style.getPropertyValue(side) !== "");
+  // `100%` of a parent with no size is 0. It holds for `body` only in the rule that sizes `html`
+  // too: any other element takes the size of the window.
+  const shared = body && !inline;
   const rules = sides.map((side) => {
-    if (body) return `${side}: 100%`;
+    if (shared) return `${side}: 100%`;
     return side === "width" ? "width: 100dvw" : "height: 100dvh";
   });
   // A width and a height do nothing on an inline element, as a custom element is by default.
   if (!body && getComputedStyle(root).display === "inline") rules.unshift("display: block");
+  if (body) rules.push("margin: 0");
   const css = rules.join("; ");
   let advice = `Add these declarations to that element:\n${css}\n`;
-  if (body) advice = `Add this CSS:\nhtml, body { ${css}; margin: 0 }\n`;
-  else if (root.id !== "") advice = `Add this CSS:\n#${CSS.escape(root.id)} { ${css} }\n`;
+  if (shared) advice = `Add this CSS:\nhtml, body { ${css} }\n`;
+  else if (!inline && root.id !== "") {
+    advice = `Add this CSS:\n#${CSS.escape(root.id)} { ${css} }\n`;
+  }
   const zero = sides.map((side) => `a ${side}`).join(" and ");
   return `[RENDERER:ROOT_NO_SIZE] The root ${name} has ${zero} of 0: its layers draw nothing. ${advice}`;
 }
