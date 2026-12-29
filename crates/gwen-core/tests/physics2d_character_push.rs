@@ -69,11 +69,13 @@ struct Play {
     door: Door,
     /// The range of x and of y.
     wall: Option<((f32, f32), (f32, f32))>,
+    /// A second block: the entry of a frame is then its entry, not the door's.
+    beyond: Option<((f32, f32), (f32, f32))>,
     secs: f32,
 }
 
-/// The places at a frame, and the entry of the door in the list of the move: the normal y, and
-/// `touched`.
+/// The places at a frame, and the entry of the door (or of `beyond`) in the list of the move: the
+/// normal y, and `touched`.
 struct Seen {
     hero: (f32, f32),
     door: (f32, f32),
@@ -148,6 +150,10 @@ impl Play {
             scene.boxed(handle, HALF, (0.0, self.sunk), 0, SOLID)?;
         }
         scene.engine.physics_step(dt)?;
+        let mut listed = door;
+        if let Some((x, y)) = self.beyond {
+            listed = scene.block(x, y)?;
+        }
         let (mut vy, mut seen) = (0.0, Vec::new());
         for frame in 1..=(self.secs * self.hz).ceil() as u16 {
             scene.engine.physics_step(dt)?;
@@ -166,7 +172,7 @@ impl Play {
                 (true, false, false) => 0.0,
             };
             let rise = if self.top { self.walk.1 } else { vy };
-            let met = scene.moved(hero, (self.walk.0, rise), dt, door)?;
+            let met = scene.moved(hero, (self.walk.0, rise), dt, listed)?;
             seen.push(Seen {
                 hero: place,
                 door: at,
@@ -228,6 +234,7 @@ fn side(hz: f32, shape: Shape, speed: f32, room: f32, (toward, jump): (Toward, b
             stop: f32::MAX,
         },
         wall: None,
+        beyond: None,
         secs: (reach + 1.0) / (speed + walk.min(0.0)),
     }
 }
@@ -492,15 +499,17 @@ fn freed_slot() -> Fallible {
     Ok(())
 }
 
-#[test]
-fn long_wall() -> Fallible {
+/// The face of the wall of `walls`, behind the hero.
+const FACE: f32 = -HALF.0 - 0.29;
+
+/// Top views: a box walks along a wall of 0.1 x 300 m that a door pushes it against.
+fn walls() -> Vec<Play> {
     let mut plays = Vec::new();
-    let face = -HALF.0 - 0.29;
     for along in [2.0, -2.0, 3.0, -3.0] {
         // Several starts of the door: the cast of the engine misses the wall from some only.
         for start in 0..if cfg!(miri) { 1 } else { 40 } {
             let from = HALF.0 + 0.1 + 0.01 * f32::from(start as u8);
-            let stop = (from - face - 0.1) / 4.0;
+            let stop = (from - FACE - 0.1) / 4.0;
             let door = Door {
                 half: (0.1, 10.0),
                 from: (from, 0.0),
@@ -512,14 +521,31 @@ fn long_wall() -> Fallible {
                 hero: (0.0, 0.0),
                 walk: (0.0, along),
                 door,
-                wall: Some(((face - 0.1, face), (-150.0, 150.0))),
+                wall: Some(((FACE - 0.1, FACE), (-150.0, 150.0))),
                 secs: stop + 0.2,
                 ..side(60.0, Shape::Box, 4.0, 0.0, PLAYS[0])
             });
         }
     }
+    plays
+}
+
+#[test]
+fn long_wall() -> Fallible {
     // The hero is pushed to the wall, and never past it.
-    all(plays, |_, seen| {
-        seen.iter().all(|s| s.hero.0 > face - 0.1) && seen.last().is_some_and(|s| s.hero.0 < -0.25)
+    all(walls(), |_, seen| {
+        seen.iter().all(|s| s.hero.0 > FACE - 0.1) && seen.last().is_some_and(|s| s.hero.0 < -0.25)
+    })
+}
+
+#[test]
+fn dropped_push() -> Fallible {
+    // A block behind the wall, on the way of a push that goes through it. A hero whose centre
+    // does not cross the wall reaches 0.3 m past its face, and lists 0.14 m further: 0.44 m.
+    let beyond = Some(((FACE - 0.55, FACE - 0.45), (-2.0, 2.0)));
+    let plays = walls().into_iter().map(|play| Play { beyond, ..play });
+    // No move lists it: the hero never meets it.
+    all(plays.collect(), |_, seen| {
+        seen.iter().all(|s| s.met.is_none())
     })
 }
