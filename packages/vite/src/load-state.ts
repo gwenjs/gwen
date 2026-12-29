@@ -9,12 +9,12 @@ import { bindServerDisposal } from "./hmr/server.js";
 export interface Swap {
   /** Runs `take` now, or at the swap while a server runs. */
   take(take: () => void): void;
-  /** Runs `write` now, and again at the swap if takes wait for it: `buildStart` can run early. */
-  again(write: () => void): void;
+  /** Runs `write` now, or at the swap while takes wait for it: `buildStart` can run early. */
+  hold(write: () => void): void;
 }
 
 /** No server to keep: a sub-plugin on its own, as in `gwenVitePlugin()`. */
-export const NOW: Swap = { take: (take) => take(), again: (write) => write() };
+export const NOW: Swap = { take: (take) => take(), hold: (write) => write() };
 
 export interface LoadSwap extends Swap {
   /** A new load: what a refused one left waiting is dropped. */
@@ -31,9 +31,9 @@ export function createLoadSwap(): LoadSwap {
       if (running === undefined) take();
       else waiting.push(take);
     },
-    again(write) {
-      write();
+    hold(write) {
       if (waiting.length > 0) waiting.push(write);
+      else write();
     },
     drop() {
       waiting = [];
@@ -69,14 +69,14 @@ export function resolvedAtSwap<Api>(plugin: Plugin<Api>, swap: Swap): Plugin<Api
   };
 }
 
-/** `plugin` whose synchronous `buildStart`, when it runs before the swap, runs again at it. */
-export function startedAgain<Api>(plugin: Plugin<Api>, swap: Swap): Plugin<Api> {
+/** `plugin` whose synchronous `buildStart` waits for the swap: it writes or freezes a load. */
+export function heldStart<Api>(plugin: Plugin<Api>, swap: Swap): Plugin<Api> {
   const hook = plugin.buildStart;
   if (typeof hook !== "function") return plugin;
   return {
     ...plugin,
     buildStart(options) {
-      swap.again(() => void hook.call(this, options));
+      swap.hold(() => void hook.call(this, options));
     },
   };
 }

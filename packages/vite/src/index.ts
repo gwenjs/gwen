@@ -31,7 +31,7 @@ import {
 } from "./hmr/server.js";
 import { gwenFeaturesPlugin } from "./plugins/features.js";
 import { gwenHmrPlugin } from "./plugins/hmr.js";
-import { createLoadSwap, resolvedAtSwap, startedAgain } from "./load-state.js";
+import { createLoadSwap, resolvedAtSwap, heldStart } from "./load-state.js";
 import { pluginSrcPlugin, rootPlugins, type RootedPlugins } from "./plugin-src.js";
 import { createProjectPlugins, isMissingConfig, type RootOption } from "./project-plugins.js";
 import type { LocalPluginsDirOption } from "./plugins/local-plugins.js";
@@ -314,7 +314,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       // guard: this `buildStart` runs after the pipeline froze, so the registration always throws.
       // A server that serves loads nothing here: after a refused restart the memo is the refusal.
       if (_resolved === undefined) await _loadModules(projectRoot);
-      swap.again(() => {
+      swap.hold(() => {
         const scenes = scanScenes(projectRoot, { autoImports: _sharedAutoImports });
         writeScenesDts(
           projectRoot,
@@ -547,7 +547,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   return [
     mainPlugin,
     resolvedAtSwap(featuresPlugin, swap),
-    pipeline,
+    heldStart(pipeline, swap),
     resolvedAtSwap(
       gwenHmrPlugin(pipeline.api, {}, { variant: () => _next?.rooted.config.engine.variant, swap }),
       swap,
@@ -570,10 +570,10 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       swap,
     ),
     gwenDevStripPlugin(),
-    startedAgain(gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }), swap),
+    heldStart(gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }), swap),
     gwenHooksPlugin({ autoImports: _sharedAutoImports }),
     gwenLocalPluginsPlugin(localPluginsScan),
-    startedAgain(
+    heldStart(
       gwenWasmModulesDtsPlugin({
         dirs: () => [_resolved?.localPluginsDir, _resolved?.localModulesDir],
       }),
