@@ -44,6 +44,24 @@ export function link(target: string, at: string): void {
   symlinkSync(target, at, "dir");
 }
 
+/**
+ * A pnpm layout where only the kit reaches its peer, as `auto-install-peers` leaves it: both in
+ * `.pnpm`, the peer beside the kit, and the kit alone linked at the game.
+ */
+export function installBesideKit(
+  root: string,
+  kit: { name: string },
+  peer: { name: string },
+): void {
+  const store = path.join(root, "node_modules", ".pnpm");
+  const kitStore = path.join(store, `${kit.name}@1.0.0`);
+  const peerStore = path.join(store, `${peer.name}@1.0.0`);
+  install(kitStore, kit);
+  install(peerStore, peer);
+  link(modules(peerStore, peer.name), modules(kitStore, peer.name));
+  link(modules(kitStore, kit.name), modules(root, kit.name));
+}
+
 export function kit(name: string, peers: Record<string, string>, extra: object = {}) {
   return {
     name,

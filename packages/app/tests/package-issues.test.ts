@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import * as entry from "../src/resolve.js";
 import {
   install,
+  installBesideKit,
   kit,
   library,
   link,
@@ -49,6 +50,12 @@ describe("readPackageIssues", () => {
     install(root, plugin("fix-plugin", "2.0.0"));
 
     expect(entry.readPackageIssues(root)).toStrictEqual([issue("fix-plugin", MISSING)]);
+
+    // pnpm: the plugin is on the disk beside the kit, not at the game.
+    const pnpm = manifest(tempFolder(), { dependencies: { "fix-kit": "^1.0.0" } });
+    const peers = { "fix-plugin": "^1.0.0" };
+    installBesideKit(pnpm, kit("fix-kit", peers), plugin("fix-plugin", "1.0.0"));
+    expect(entry.readPackageIssues(pnpm)).toStrictEqual([issue("fix-plugin", MISSING)]);
   });
 
   it("root lists", () => {
@@ -167,6 +174,14 @@ describe("readPackageIssues", () => {
     install(root, plugin("fix-plugin", "1.2.0"));
     install(root, plugin("fix-other", "1.4.0"));
     expect(entry.readPackageIssues(root)).toStrictEqual([]);
+
+    // Listed, and found by the kit only: pnpm put it beside the kit.
+    const pnpm = manifest(tempFolder(), {
+      dependencies: { "fix-kit": "^1.0.0", "fix-plugin": "1.2.0" },
+    });
+    const peers = { "fix-plugin": "^1.0.0" };
+    installBesideKit(pnpm, kit("fix-kit", peers), plugin("fix-plugin", "1.2.0"));
+    expect(entry.readPackageIssues(pnpm)).toStrictEqual([issue("fix-plugin", listedAs("1.2.0"))]);
   });
 
   it("which kits", () => {
