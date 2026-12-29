@@ -65,8 +65,7 @@ Le serveur de développement montre un échec du jeu dans un bandeau en haut de 
 
 - **Quoi :** un événement `error` ou `fatal` de core (code `CORE:…`) avec une valeur lancée, et tout `fatal`. Les autres événements restent dans la console.
 - **Où :** le genre et le nom de ce qui a échoué, le message, et le `file:line` de votre source. Chaque propriétaire a un seul message.
-- **Disparaît :** après une bonne sauvegarde de ce qui a échoué, ou d'un fichier de sa pile qui s'exécute à nouveau, après un clic dessus, et sur `engine.stop()`.
-- **Premier chargement cassé :** le message reste, et la prochaine sauvegarde recharge la page.
+- **Disparaît :** après une bonne sauvegarde de ce qui a échoué, ou d'un fichier de sa pile qui s'exécute à nouveau, après un clic dessus, et sur `engine.stop()`. Un premier chargement cassé garde son message, et la prochaine sauvegarde recharge la page.
 - **Couper :** un jeu avec son propre écran d'erreur met `server.hmr.overlay: false` : `vite: { server: { hmr: { overlay: false } } }` dans `gwen.config.ts`. Cela coupe aussi l'overlay de Vite. La console garde les erreurs. Un build de production n'a pas ce message.
 
 ## Superposition des colliseurs
