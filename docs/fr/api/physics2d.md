@@ -400,7 +400,7 @@ Chaque poignée de collider d'un acteur, capteur ou solide, dit qui le touche. `
 
 Les colliders solides d'un héros, d'un corps cinématique et d'un corps statique ne se disent rien : ni par `onContact`, ni par `onEnter`, ni dans `touching`. Le héros connaît les deux autres par `onMeet`. C'est pareil en 2D et en 3D.
 
-Un bloc cinématique qui arrive sur un héros immobile le traverse en 2D et le pousse en 3D, quand le héros appelle `move()` avec une vitesse nulle à chaque frame. Sans appel à `move()`, un héros 3D n'est pas poussé non plus.
+Un bloc cinématique qui arrive sur un héros immobile le pousse en 2D comme en 3D, quand le héros appelle `move()` avec une vitesse nulle à chaque frame. Sans appel à `move()`, il n'est pas poussé.
 
 ```ts check
 import { defineActor, definePrefab } from "@gwenjs/core/actor";

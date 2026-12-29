@@ -114,11 +114,14 @@ Options, in degrees and world units: `slopeLimit` (45), `stepHeight` (0.35 times
 
 A platform is made as in 3D, with `useKinematicBody()` and `setVelocity`, and it carries the hero that stands on it. A one-way platform (`oneWay: true` on its collider) lets the hero go up through it and stand on top.
 
+A kinematic body that comes at the hero pushes it in its `move()`: from the side with gravity, from any side without. A static wall stops the push, and a collision group turns it off. A body moved by `move()` never pushes, an enemy included.
+
 Known limits:
 
 - A hero that starts inside a wall is not pushed out.
 - Under 0.002 of its height per frame, a capsule may stick on a step.
 - On one one-way polyline with a floor and a roof back over it, a head that touches the roof loses the floor: use two polylines.
+- A hero of several colliders can end behind a thin wall (0.1 or 0.2 m) that a body pushes it against. In 96,000 random runs: 42 with a box and two balls under it, 2 with one capsule, none with one box.
 
 ## Meet other bodies
 
@@ -164,7 +167,7 @@ export const MeetingHeroActor = defineActor(definePrefab([]), () => {
 
 Solid colliders of a hero, of a kinematic body and of a static body say nothing to each other: not by `onContact`, not by `onEnter`, not in `touching`. The hero hears of the two others by `onMeet`. It is the same in 2D and 3D.
 
-A kinematic block that comes at a hero that stands still goes through it in 2D and pushes it in 3D, when the hero calls `move()` at velocity 0 each frame. With no `move()` call, a 3D hero is not pushed either.
+A kinematic block that comes at a hero that stands still pushes it in 2D and in 3D, when the hero calls `move()` at velocity 0 each frame. With no `move()` call, it is not pushed.
 
 ## Hero and enemies
 
