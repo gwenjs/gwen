@@ -47,27 +47,33 @@ async function perFrame(handle: RealEngineHandle, dt: number): Promise<number> {
   return samples.sort((a, b) => a - b)[samples.length >> 1] ?? Number.NaN;
 }
 
-// One engine, as a game has: measured, then the same one with an adjuster.
-test("an adjuster costs nothing for each camera", async () => {
+let calls = 0;
+
+/** Writes the six numbers, none of them whole. */
+function addWriter(handle: RealEngineHandle): void {
+  addCameraAdjuster(handle.engine, "gate", (camera) => {
+    calls += 1;
+    camera.x += 0.5;
+    camera.y = camera.x * 0.25;
+    camera.z = camera.y + 0.125;
+    camera.rotX = camera.z * 0.001;
+    camera.rotY = camera.x * 0.001;
+    camera.rotZ = 0.5;
+  });
+}
+
+/** One engine measured, then the same one with an adjuster: no more bytes for each camera. */
+async function expectFreeAdjuster(label: string): Promise<void> {
   const handle = await open();
   try {
-    const { engine } = handle;
     const both = async () => [await perFrame(handle, STEP), await perFrame(handle, NO_STEP)];
     await both(); // the first rounds read lower than all the later ones
     const without = await both();
-    let calls = 0;
-    addCameraAdjuster(engine, "gate", (camera) => {
-      calls += 1;
-      camera.x += 0.5;
-      camera.y = camera.x * 0.25;
-      camera.z = camera.y + 0.125;
-      camera.rotX = camera.z * 0.001;
-      camera.rotY = camera.x * 0.001;
-      camera.rotZ = 0.5;
-    });
+    calls = 0;
+    addWriter(handle);
     const withOne = await both();
     process.stdout.write(
-      `bytes per step and per picture: ${String(without)} without, ${String(withOne)} with\n`,
+      `${label}, bytes per step and per picture: ${String(without)} without, ${String(withOne)} with\n`,
     );
 
     expect(calls).toBeGreaterThan(FRAMES * CAMERAS);
@@ -77,4 +83,21 @@ test("an adjuster costs nothing for each camera", async () => {
   } finally {
     await handle.dispose();
   }
+}
+
+// One engine, as a game has.
+test("an adjuster costs nothing for each camera", async () => {
+  await expectFreeAdjuster("first engine");
+}, 300_000);
+
+// A second engine of the process (a game started again, a test) runs the same code twice over.
+test("an adjuster costs nothing in a second engine", async () => {
+  const first = await open();
+  try {
+    addWriter(first);
+    for (let i = 0; i < FRAMES * WARMUP; i += 1) await first.engine.advance(STEP);
+  } finally {
+    await first.dispose();
+  }
+  await expectFreeAdjuster("second engine");
 }, 300_000);
