@@ -9,6 +9,7 @@ declare global {
     __say?: (event: { code: string; source?: string; message: string }) => void;
     __stop?: () => void;
     __levelWrong?: "factory" | "enter" | undefined;
+    __editor?: string;
   }
 }
 

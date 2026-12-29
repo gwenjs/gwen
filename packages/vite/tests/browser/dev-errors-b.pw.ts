@@ -157,22 +157,21 @@ test("saved throw", async ({ page }) => {
 
 test("another page", async ({ page, context }) => {
   const tool = (version: string): string =>
-    `globalThis.__sceneEnter = "${version}";\nimport.meta.hot?.accept();\n`;
+    `window.__editor = "${version}";\nimport.meta.hot?.accept();\n`;
   const editor = '<script type="module" src="/src/tools/editor.ts"></script>';
   const app = await boot(page, {
     files: {
       "editor.html": `<!doctype html><html><body>${editor}</body></html>`,
-      "src/tools/editor.ts": tool("editor v1"),
+      "src/tools/editor.ts": tool("v1"),
     },
   });
   const second = await context.newPage();
   await second.goto(`${app.url}editor.html`);
-  const seen = () => second.evaluate(() => globalThis.__sceneEnter);
-  await expect.poll(seen).toBe("editor v1");
-  const before = await page.evaluate(() => globalThis.__sceneEnter);
+  const seen = () => second.evaluate(() => window.__editor);
+  await expect.poll(seen).toBe("v1");
 
-  await save(app, "src/tools/editor.ts", tool("editor v2"));
-  await expect.poll(seen).toBe("editor v2");
+  await save(app, "src/tools/editor.ts", tool("v2"));
+  await expect.poll(seen).toBe("v2");
   await page.waitForTimeout(1_000);
-  expect(await page.evaluate(() => globalThis.__sceneEnter)).toBe(before);
+  expect(await page.evaluate(() => window.__editor)).toBeUndefined();
 });
