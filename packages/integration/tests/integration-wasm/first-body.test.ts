@@ -74,11 +74,13 @@ function bodyActor(kind: Kind, tree?: ReturnType<World["bridge"]["engine"]>) {
       if (parent !== undefined && tree !== undefined) {
         tree.transform3d_set_parent(entityIndex(id), entityIndex(parent));
       }
-      const composable = kind === "3d dynamic" ? useDynamicBody : useKinematicBody3D;
-      const body = composable({
+      const start = {
         initialPosition: { x, y: 2, z: 1 },
-        ...(turned ? { initialRotation: { z: Math.sin(0.25), w: Math.cos(0.25) } } : {}),
-      });
+        ...(turned
+          ? { initialRotation: { x: 0, y: 0, z: Math.sin(0.25), w: Math.cos(0.25) } }
+          : {}),
+      };
+      const body = kind === "3d dynamic" ? useDynamicBody(start) : useKinematicBody3D(start);
       useBoxCollider3D({ w: 1, h: 1, d: 1 });
       return { id, body, move: () => {}, node: () => `${node.world.x},${node.world.y}` };
     },
