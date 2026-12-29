@@ -95,6 +95,7 @@
       "CameraManagerImpl",
       "RendererStatsCollectorImpl",
       "ViewportManagerImpl",
+      "cameraHistoryOf",
       "createRendererStats"
     ],
     "types": []

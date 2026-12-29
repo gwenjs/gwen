@@ -91,6 +91,7 @@ interface Camera {
   fov: number // perspective field-of-view (radians)
   near: number // clipping planes
   far: number
+  noPlace: number // 1 = no place yet
 }
 
 declare const real: InferComponent<typeof CameraDef>
@@ -98,6 +99,14 @@ const shown: Camera = real
 declare const own: Camera
 const back: InferComponent<typeof CameraDef> = own
 ```
+
+### A camera with no place {#camera-no-place}
+
+`noPlace: 1` on `Camera` says the camera has no place: the first pose its follow reads is taken at
+once, offset and bounds included, with no blend, even on a picture with no fixed step. Then it glides.
+The default, 0, keeps `x`, `y`, `z` and glides from there, as do the camera-core prefabs and
+`useCamera`; `useCamera().setPosition` and a path give a place. A prefab asks for none:
+`definePrefab([OrthographicCameraPrefab, { def: Camera, defaults: { noPlace: 1 } }])`.
 
 ### `FollowTarget` fields
 

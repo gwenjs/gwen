@@ -160,6 +160,15 @@ Le zoom d'une caméra orthographique est lui aussi dessiné entre ces deux pas, 
 
 Un saut n'est pas interpolé. Une caméra orthographique qui avance de plus d'un quart de la vue en un pas, en x ou en y, est dessinée tout de suite à sa nouvelle place. La vue vaut les pixels CSS du viewport divisés par le zoom du nouveau pas. De même pour une nouvelle caméra, ou un passage à une autre caméra du viewport. Une coupure prend le nouveau zoom tout de suite. Une caméra perspective interpole un déplacement de toute taille.
 
+## Une caméra sans place {#camera-no-place}
+
+`noPlace: 1` sur `Camera` dit que la caméra n'a pas de place : la première pose que lit son suivi est
+prise d'un coup, décalage et bornes compris, sans interpolation, même sur une image sans pas fixe.
+Ensuite elle glisse. La valeur par défaut, 0, garde `x`, `y`, `z` et glisse de là, comme les prefabs
+de camera-core et `useCamera` ; `useCamera().setPosition` et un chemin donnent une place. Un prefab
+demande « sans place » :
+`definePrefab([OrthographicCameraPrefab, { def: Camera, defaults: { noPlace: 1 } }])`.
+
 ## Screen Shake
 
 `shake(intensity)` ajoute du trauma à un shake basé sur le trauma et ne retourne rien. Le total est plafonné à 1 et décroît chaque seconde. Rappelez `shake` pour en ajouter.

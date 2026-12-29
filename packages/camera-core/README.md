@@ -77,8 +77,17 @@ export default defineConfig({
   zoom: number,        // orthographic zoom
   fov: number,         // perspective field-of-view (radians)
   near, far: number,   // clipping planes
+  noPlace: 0 | 1,      // 1 = no place yet
 }
 ```
+
+### A camera with no place
+
+`noPlace: 1` on `Camera` says the camera has no place: the first pose its follow reads is taken at
+once, offset and bounds included, with no blend, even on a picture with no fixed step. Then it glides.
+The default, 0, keeps `x`, `y`, `z` and glides from there, as do the camera-core prefabs and
+`useCamera`; `useCamera().setPosition` and a path give a place. A prefab asks for none:
+`definePrefab([OrthographicCameraPrefab, { def: Camera, defaults: { noPlace: 1 } }])`.
 
 ### `FollowTarget` fields
 

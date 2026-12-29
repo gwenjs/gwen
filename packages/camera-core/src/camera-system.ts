@@ -2,7 +2,7 @@
 /**
  * @file CameraSystem — single orchestrator for all camera entities.
  *
- * Pipeline per frame (onAfterUpdate):
+ * Pipeline per pass (onAfterUpdate):
  *   1. clearFrame() on CameraManager so stale states don't persist
  *   2. For each active camera row of a `useQuery([Camera])` chunk loop (one pass, in place):
  *      a. Apply FollowTarget (time-based lerp toward the transform of the target, plus its offset,
@@ -17,11 +17,13 @@
  *   clock, so a stopped clock freezes it.
  *   3. Detect semantic changes per viewport and emit camera:* hooks, then camera:follow-lost
  *      for every follow that lost its target in this pass
+ *   A picture with no pass pushes only the cameras no step pushed: no path, shake, clock or hook.
  */
 
 import {
   defineSystem,
   onAfterUpdate,
+  onRender,
   useComponentLookup,
   useQuery,
   type DiscoverablePlugin,
@@ -39,6 +41,7 @@ import { useCameraManager, useViewportManager } from "@gwenjs/renderer-core";
 import type { CameraState } from "@gwenjs/renderer-core";
 import { Camera, FollowTarget, CameraBounds, CameraShake, CameraPath } from "./components.js";
 import { getCameraStores } from "./camera-stores.js";
+import { useCameraPicture } from "./camera-picture.js";
 import { uncheckedAt } from "@gwenjs/kit";
 import { CameraFollowTargetNoTransformError } from "./errors.js";
 import { EMPTY_REFERENCE, readsTransform3D } from "./follow.js";
@@ -124,6 +127,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         cameraStores.viewports.delete(id);
         cameraStores.paths.delete(id);
         cameraStores.matrices.delete(id);
+        picture.forget(id);
       }
       if (REAL_CLOCK) {
         cameraStores.realCameras.delete(id);
@@ -156,6 +160,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     scaleY: 1,
     scaleZ: 1,
   };
+
+  const picture = useCameraPicture(cameras, cameraStores.viewports, targets, pose2D, pose3D);
 
   // pass counter: stamps the follow-loss records — scoped per engine instance
   let _frame = 0;
@@ -216,22 +222,14 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     if (record.frame !== _frame) losses.delete(cameraId);
   };
 
-  onAfterUpdate((dt) => {
-    _frame++;
-    // Noise seeds of this pass: the time at its start, in 1/60 s (+1: frame n at 60 Hz reads seed
-    // n, as before). A clock that did not advance gives the same seed: the shake is frozen.
-    const simSeed = simSeconds * 60 + 1;
-    simSeconds += dt;
-    let realDt = dt;
-    let realSeed = simSeed;
-    if (REAL_CLOCK) {
-      realDt = engine.time.realDeltaTime;
-      realSeed = realSeconds * 60 + 1;
-      realSeconds += realDt;
-    }
-
-    cameras.clearFrame();
-
+  /** Follows, clamps, shakes and pushes the cameras. A picture pushes those that do not stand. */
+  function pushCameras(
+    atPicture: boolean,
+    dt: number,
+    realDt: number,
+    simSeed: number,
+    realSeed: number,
+  ): void {
     // The loop stays open for the whole pass. A structural change is queued and applied when it
     // closes: the `removeComponent` of a path that ends, and anything the `onComplete` and
     // `onWaypoint` callbacks do (destroy, spawn, add, remove). So a camera that the pass has not
@@ -245,7 +243,9 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
         const id = chunk.entityId(row);
         const viewportId = cameraStores.viewports.get(id);
-        if (!viewportId) continue;
+        if (!viewportId || (atPicture && picture.stands(id))) continue;
+        const noPlace = uncheckedAt(cam.noPlace, row) === 1; // copied, like `projectionType`
+        let jumped = false;
         const index = entityIndex(id);
         const generation = entityGeneration(id);
         // The one step of this camera: follow, path and shake all read it.
@@ -265,7 +265,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         const followAt = followLookup.locate(index, generation);
         const pathData = cameraStores.paths.get(id);
 
-        if (followAt >= 0) {
+        // A picture moves no camera that has a place.
+        if (followAt >= 0 && (!atPicture || noPlace)) {
           const follow = followLookup.columns;
           const targetIndex = uncheckedAt(follow.entityId.index, followAt);
           const targetGeneration = uncheckedAt(follow.entityId.generation, followAt);
@@ -286,7 +287,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
             if (status === CameraTargetStatus.Ok) {
               const pose = reads3D ? pose3D : pose2D;
               const targetZ = reads3D ? pose3D.z : 0; // a 2D sample has no z
-              const share = followShare(lerp, cameraDt);
+              const share = noPlace ? 1 : followShare(lerp, cameraDt);
               let goalX = offsetX;
               let goalY = offsetY;
               let goalZ = offsetZ;
@@ -308,12 +309,18 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
               cam.x[row] = x;
               cam.y[row] = y;
               cam.z[row] = z;
+              if (noPlace) {
+                cam.noPlace[row] = 0;
+                jumped = true;
+              }
             }
-            if (losses.size > 0 || status >= CameraTargetStatus.NoTransform) {
+            // No place and no pose to take one: the picture leaves the viewport as it is.
+            if (atPicture && status !== CameraTargetStatus.Ok) continue;
+            if (!atPicture && (losses.size > 0 || status >= CameraTargetStatus.NoTransform)) {
               noteFollow(id, targetIndex, targetGeneration, status, reads3D);
             }
           }
-        } else if (pathData !== undefined) {
+        } else if (!atPicture && followAt < 0 && pathData !== undefined) {
           const pathAt = pathLookup.locate(index, generation);
           if (pathAt >= 0) {
             const path = pathLookup.columns;
@@ -331,6 +338,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
                     : 0;
               path.progress[pathAt] = progress;
               cam = chunk.get(Camera);
+              cam.noPlace[row] = 0; // a path gives the camera its place
               if (progress >= 1) {
                 x = wp.position.x;
                 y = wp.position.y;
@@ -400,7 +408,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         let shakePitch = 0;
         let shakeYaw = 0;
         let shakeRoll = 0;
-        const shakeAt = shakeLookup.locate(index, generation);
+        const shakeAt = atPicture ? -1 : shakeLookup.locate(index, generation);
         if (shakeAt >= 0) {
           const shake = shakeLookup.columns;
           const trauma = uncheckedAt(shake.trauma, shakeAt);
@@ -464,7 +472,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
               far: uncheckedAt(cam.far, row),
             };
 
-        cameras.set(viewportId, {
+        const state: CameraState = {
           worldTransform: {
             position: { x, y, z },
             rotation: { x: rotX, y: rotY, z: rotZ },
@@ -473,9 +481,34 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           viewportId,
           active: true,
           priority: uncheckedAt(cam.priority, row),
-        });
+        };
+        picture.push(id, state, atPicture, jumped);
       }
     }
+  }
+
+  onRender(() => {
+    if (picture.needsPush()) pushCameras(true, 0, 0, 0, 0);
+  });
+
+  onAfterUpdate((dt) => {
+    _frame++;
+    // Noise seeds of this pass: the time at its start, in 1/60 s (+1: frame n at 60 Hz reads seed
+    // n, as before). A clock that did not advance gives the same seed: the shake is frozen.
+    const simSeed = simSeconds * 60 + 1;
+    simSeconds += dt;
+    let realDt = dt;
+    let realSeed = simSeed;
+    if (REAL_CLOCK) {
+      realDt = engine.time.realDeltaTime;
+      realSeed = realSeconds * 60 + 1;
+      realSeconds += realDt;
+    }
+
+    cameras.clearFrame();
+    picture.startPass();
+    pushCameras(false, dt, realDt, simSeed, realSeed);
+    picture.endPass();
 
     if (losses.size > 0) losses.forEach(dropStale);
 
