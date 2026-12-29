@@ -353,12 +353,11 @@ describe("gwen:features — a failed module stops the scan", { timeout: 60_000 }
     expect(failure.code).toBe("UNRESOLVED_IMPORT");
     expect(failure.message).toContain("./missing.js");
     expect(failure.message).toContain(MENU);
-    // The same in one of two entries: no parsed module imports an entry, and the other one
-    // reaches the module that reads a flag.
+    // The same in one of two entries: no parsed module imports an entry, and the other one reads
+    // a flag. It waits with no build of the engine packages: this case is red on a base with none.
     write(root, "src/main.ts", ['import "./missing.js";']);
     write(root, "src/other.ts", [
-      'import { defineSystem } from "@gwenjs/core/system";',
-      "console.log(defineSystem);",
+      'console.log(typeof __GWEN_SCENE_STACK__ !== "undefined" ? __GWEN_SCENE_STACK__ : true);',
     ]);
     const input = [join(root, "src/main.ts"), join(root, "src/other.ts")];
     const entry = onlyFailure(await failedBuild(root, { input }));
