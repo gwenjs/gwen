@@ -40,6 +40,19 @@ describe("LayerManager mount rules", () => {
     expect([one.mounts, two.mounts]).toEqual([1, 1]);
   });
 
+  it("mount() isolates the bound root and no other", async () => {
+    const engine = await open();
+    const manager = new LayerManager(undefined, undefined, engine);
+    const bound = newRoot();
+    const second = newRoot();
+    manager.mount();
+    manager.bindRoot(bound);
+    expect(bound.style.isolation).toBe("");
+    manager.bindRoot(second);
+    manager.mount();
+    expect([bound.style.isolation, second.style.isolation]).toEqual(["isolate", ""]);
+  });
+
   it("a renderer registered after mount() is mounted at once and drawn on the next engine:render", async () => {
     const engine = await open();
     const root = newRoot();
