@@ -99,6 +99,13 @@ function isAbsent(ctx: PluginContext, slot: number, id: number): boolean {
   return load?.landed === false && load.body === ctx.bodyByEntity.get(slot);
 }
 
+/** Puts the body of `slot` at `position`, and its node there too with the rotation of the body. */
+function teleport(ctx: PluginContext, slot: number, { x, y, z }: Vec3): void {
+  callPhysics3DExport(ctx, "physics3d_teleport_body", () =>
+    liveWasmBridge(ctx.wasmBridge).physics3d_teleport_body(slot, x, y, z),
+  );
+}
+
 /** Writes the record in the build buffer and builds it. */
 function writeAndBuild(
   ctx: PluginContext,
@@ -157,6 +164,8 @@ function writeAndBuild(
     floats.set([c, offsetZ], base + at.COLLIDER_C);
   });
   callPhysics3DExport(ctx, "physics3d_build_bodies", () => pb.physics3d_build_bodies(length));
+  // The node takes the start pose now: a picture before the first step draws it there.
+  if (pose && handle.kind !== "fixed") teleport(ctx, slot, { x, y, z });
   applyWasmBodyOptions(ctx, slot, body?.quality ? { quality: body.quality } : {});
 }
 
@@ -355,6 +364,18 @@ function bodiesOf(physics: Physics3DAPI): Bodies {
   const made = { use, lone };
   bodies.set(physics, made);
   return made;
+}
+
+/**
+ * Puts the node of a body moved out of its build at the pose of that body, so a picture before the
+ * next step draws it there. A fixed body keeps its node.
+ */
+export function placeNodeAtBody(physics: Physics3DAPI, entityId: EntityId): void {
+  const ctx = bodySeams.get(physics);
+  const at = physics.getBodyState(entityId)?.position;
+  if (ctx === undefined || at === undefined) return;
+  const slot = entitySlot(entityId);
+  if (ctx.bodyByEntity.get(slot)?.kind !== "fixed") teleport(ctx, slot, at);
 }
 
 /** The id of the body `entityId` has in the world of `physics`, `undefined` with none. */
