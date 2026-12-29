@@ -1,5 +1,5 @@
 /**
- * @file A kit in `modules` of the app: its slots are not options, and nothing brought runs yet.
+ * @file A kit in `modules` of the app: its slots are not options, and what it brings runs first.
  */
 
 import { describe, expect, it } from "vitest";
