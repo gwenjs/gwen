@@ -84,3 +84,26 @@ test("no step costs nothing", async () => {
     await bare.dispose();
   }
 }, 300_000);
+
+const ROUNDS = 5000;
+
+test("a destroyed camera leaves nothing", async () => {
+  const handle = await open(true);
+  try {
+    const { engine } = handle;
+    let shown = camera(handle, "main", 1);
+    const levels = async () => {
+      for (let i = 0; i < ROUNDS; i += 1) {
+        await engine.advance(1 / 60);
+        engine.destroyEntity(shown);
+        shown = camera(handle, "main", 1);
+        await engine.advance(NO_STEP);
+      }
+    };
+    const report = await measureAllocations(levels, { warmup: 1, ops: ROUNDS });
+    process.stdout.write(`bytes kept per camera: ${String(report.retainedBytes / ROUNDS)}\n`);
+    expect(report.retainedBytes / ROUNDS).toBeLessThan(32);
+  } finally {
+    await handle.dispose();
+  }
+}, 300_000);
