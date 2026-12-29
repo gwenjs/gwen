@@ -9,6 +9,7 @@ import {
 } from "@gwenjs/kit/module";
 import { formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
 import { isPlainRecord } from "./merge";
+import { byEntry, codeName, codeRecord } from "./module-conflicts";
 import { readEntry } from "./module-entry-value";
 
 /** One place that asks for a module: the entry of the list, or a slot of another module. */
@@ -29,10 +30,12 @@ export interface Slot {
   readonly path: string;
   readonly mod: AnyGwenModule;
   readonly requests: readonly Request[];
+  /** The requests of modules that a call of this same module by the game replaced. */
+  readonly replaced?: readonly Request[];
 }
 
 /** The writer of `a` is above the one of `b`. */
-type Above = (a: Request, b: Request) => boolean;
+export type Above = (a: Request, b: Request) => boolean;
 
 /** One value written for one slot. */
 interface Write {
@@ -61,12 +64,6 @@ interface Said {
 type Change = Request & Said & Write;
 
 const ONCE = "one module: write the slot once";
-const AGREE = "one change: change the slot from the game or a module above both";
-
-/** The order of the entries of `modules` that two requests of the game are written in. */
-export function byEntry(a: { readonly path: string }, b: { readonly path: string }): number {
-  return Number(a.path.split(".")[1]) - Number(b.path.split(".")[1]);
-}
 
 /** What a written value says, or what was expected instead. */
 function read(value: unknown, optional: boolean): Said | string {
@@ -132,7 +129,10 @@ function refuseConflicts(
       const settles = (high: Change) => high.mod || high.off || a.off || b.off;
       if (changes.some((high) => settles(high) && above(high, a) && above(high, b))) continue;
       const received = `${said(a)} from "${a.by}", ${said(b)} from "${b.by}"`;
-      issues.push({ path: b.path, expected: AGREE, received, owner: b.by ?? owner });
+      const line = `${codeName(owner)}({ modules: ${codeRecord([a.slot])} })`;
+      const expected = `one change: write \`${line}\` in \`modules\`, \`...\` being a module`;
+      const by = b.by ?? owner;
+      issues.push({ path: b.path, expected, received, owner: by, conflictsWith: a.by ?? owner });
     }
   }
 }
@@ -174,5 +174,13 @@ export function changedSlot(
       ? replacers.includes(change) && change.mod.meta.name === mod.meta.name
       : !replacers.some((replacer) => above(replacer, change)),
   );
-  return [{ path, mod, requests }];
+  if (replacers[0]?.by !== undefined) return [{ path, mod, requests }];
+  // The slot without the game, the calls of `mod` first. `load` does not run for this read.
+  const other = ({ mod: put }: Change) => (put && put.meta.name !== mod.meta.name ? 1 : 0);
+  const kits = changes.filter((change) => change.by !== undefined);
+  kits.sort((a, b) => other(a) - other(b));
+  const entry = given.optional ? () => undefined : given.entry;
+  const [under] = changedSlot(owner, path, { ...given, entry }, kits, above, []);
+  const replaced = under?.mod.meta.name === mod.meta.name ? under.requests : [];
+  return [{ path, mod, requests, replaced }];
 }

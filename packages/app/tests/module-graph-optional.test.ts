@@ -361,12 +361,14 @@ describe("an optional slot", () => {
     const opts = writes("opts", { a: 5 });
     const mod = writes("mod", other);
     const at = "modules.1.modules.inner.modules.low";
-    const agree = "one change: change the slot from the game or a module above both";
+    const agree =
+      "one change: write `inner({ modules: { low: ... } })` in `modules`, `...` being a module";
     const issue = (received: string, owner: string) => ({
       path: at,
       expected: agree,
       received,
       owner,
+      conflictsWith: "off",
     });
 
     expect({

@@ -7,7 +7,7 @@
  * @internal — not part of the public API surface. Use `@gwenjs/app` exports.
  */
 
-import type { GwenPlugin, PluginDeclaration } from "@gwenjs/schema";
+import { GwenError, type GwenPlugin, type PluginDeclaration } from "@gwenjs/schema";
 import { type AutoImport, type VitePlugin, type ViteUserConfig } from "@gwenjs/kit";
 import {
   type GwenBuildHooks,
@@ -30,7 +30,6 @@ import { GwenAppConfigError } from "./config-error";
 import { checkPluginDeclaration, storedPluginDeclaration } from "./plugin-declaration";
 import { BOOTSTRAP_PLUGIN_NAMES } from "./default-modules";
 import { loadDefaultModules, loadProviderModules } from "./module-load";
-import { GwenError } from "@gwenjs/schema";
 import { AppErrorCodes, causeText } from "./error-codes";
 import { FRAMEWORK_PROVIDERS, type FrameworkProviderTable } from "./framework-providers";
 import {
@@ -38,20 +37,17 @@ import {
   insertFrameworkProviders,
   type OwnedDeclaration,
 } from "./provider-resolution";
-import { isRecord, quotedTransformName } from "./kit-validators";
-import { isTransformName } from "./kit-validators";
-import { registeredOwner } from "./kit-validators";
-import { sourceTransformInvalid } from "./kit-validators";
-import { sourceTransformDuplicate } from "./kit-validators";
-import { checkVitePlugin } from "./kit-validators";
-import type { LoadedModule } from "./module-prepare";
-import { prepareModules } from "./module-prepare";
+import { isRecord, quotedTransformName, isTransformName } from "./kit-validators";
+import { registeredOwner, sourceTransformInvalid } from "./kit-validators";
+import { sourceTransformDuplicate, checkVitePlugin } from "./kit-validators";
+import { prepareModules, type LoadedModule } from "./module-prepare";
 import { freezeResolved } from "./config-freeze";
 import { linkContracts, type ContractClash } from "./contracts";
 import { loadModule } from "./module-import";
 import { loadConfigEntries } from "./module-entry-value";
 import { installedModules, resolveModuleGraph, type InstalledModule } from "./module-graph";
 import { generateGwenTsConfig } from "./gwen-dir";
+import type { ReplacedList } from "./module-conflicts";
 import { FeatureRegistry } from "./features";
 
 // ─── GwenApp ──────────────────────────────────────────────────────────────────
@@ -90,6 +86,7 @@ export class GwenApp {
   private _contractLinks: ReadonlyMap<string, string> = new Map();
   private _contractClashes: ReadonlyMap<string, ContractClash> = new Map();
   private _modules: readonly InstalledModule[] = [];
+  private _replacedLists: readonly ReplacedList[] = [];
   private readonly _providers: FrameworkProviderTable;
 
   /**
@@ -167,6 +164,11 @@ export class GwenApp {
    */
   get modules(): readonly InstalledModule[] {
     return [...this._modules];
+  }
+
+  /** For the build: the items of module lists that lists of the game drop. A fresh array. */
+  get replacedLists(): readonly ReplacedList[] {
+    return [...this._replacedLists];
   }
 
   /**
@@ -251,8 +253,7 @@ export class GwenApp {
    */
   async setupModules(config: ResolvedGwenConfig, options?: { root?: string }): Promise<void> {
     const root = options?.root ?? process.cwd();
-    const loaded: LoadedModule[] = [];
-    loaded.push(...loadConfigEntries(config.modules ?? []));
+    const loaded: LoadedModule[] = loadConfigEntries(config.modules ?? []);
 
     if (config.localModulesDir !== false) {
       const dir = resolve(root, config.localModulesDir ?? "src/modules");
@@ -292,6 +293,7 @@ export class GwenApp {
     this._contractLinks = linked.links;
     this._contractClashes = linked.clashes;
     this._modules = installedModules(graph.loaded, runs);
+    this._replacedLists = graph.replaced;
     config.engine.variant = picked.resolution.build;
 
     await this.buildHooks.callHook("build:before");
