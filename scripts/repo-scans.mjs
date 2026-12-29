@@ -44,6 +44,7 @@ export const SCANS = [
   ["packages/core/tests/zones/zone-codes.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/core/tests/zones/zone-layer.test.ts", "architecture/map.json"],
   ["packages/integration/tests/inrepo-module-values.test.ts", "examples/hello-3d/**", "examples/platformer-2d/**"],
+  ["packages/integration/tests/kit-guide-example.test.ts", "docs/kit/custom-module.md"],
   ["packages/integration/tests/screen-rate.test.ts", "examples/platformer-2d/**"],
   ["packages/kit/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md", "packages/core/src/errors.ts"],
   ["packages/kit/tests/feature-docs.test.ts", "docs/api/kit.md", "docs/fr/api/kit.md"],
