@@ -69,12 +69,23 @@ function isWorkspaceRoot(dir: string): boolean {
   return readManifest(dir)?.["workspaces"] !== undefined;
 }
 
+/** The real path of `root`, or its absolute path when it does not exist. */
+function gameFolder(root: string): string {
+  return existsSync(root) ? realpathSync(root) : path.resolve(root);
+}
+
 /**
- * Spec of each package listed by the game or above it up to the root of its workspace, the nearest
- * manifest first. With no workspace, the manifest of the game only.
+ * The packages that a game lists, name to spec.
+ *
+ * Reads each dependency field of the `package.json` of the game, and of each one above it up to the
+ * root of its workspace. The nearest manifest wins. With no workspace, the manifest of the game
+ * only. Never throws.
+ *
+ * @param root - Folder of the game, with or without a `package.json`. A symbolic link is followed
+ *   before the folders above are read.
  */
-function listedPackages(game: string): Map<string, string> {
-  const folders = foldersUp(game);
+export function readListedPackages(root: string): ReadonlyMap<string, string> {
+  const folders = foldersUp(gameFolder(root));
   const top = folders.findIndex(isWorkspaceRoot);
   const listed = new Map<string, string>();
   for (const dir of folders.slice(0, top === -1 ? 1 : top + 1)) {
@@ -155,8 +166,8 @@ function kitIssues(
 /**
  * The peers that the kits of a game miss or get wrong.
  *
- * A package is listed when the `package.json` of the game, or one above it up to the root of its
- * workspace, has it in a dependency field. A plugin is a package that exports `./module`.
+ * A package is listed when `readListedPackages` has it. A plugin is a package that exports
+ * `./module`.
  *
  * Never throws. A kit that is not installed, or whose manifest is not a JSON object, gives no
  * entry. A peer whose manifest is not a JSON object is not found there. A game or workspace
@@ -170,8 +181,8 @@ function kitIssues(
  *   `optional: true`: the caller decides.
  */
 export function readPackageIssues(root: string, kits?: readonly string[]): PackageIssue[] {
-  const game = existsSync(root) ? realpathSync(root) : path.resolve(root);
-  const listed = listedPackages(game);
+  const game = gameFolder(root);
+  const listed = readListedPackages(game);
   return (kits ?? [...listed.keys()]).flatMap((name) => {
     const kit = findPackage(game, name);
     if (!kit) return [];

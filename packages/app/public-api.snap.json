@@ -27,6 +27,7 @@
       "GwenConfigLoadError",
       "inferModuleName",
       "loadRawGwenConfig",
+      "readListedPackages",
       "readPackageIssues",
       "resolveCoreBuild",
       "resolveGwenConfig",
