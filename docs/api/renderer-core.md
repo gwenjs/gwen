@@ -104,6 +104,8 @@ const same: Same<LayerDef, Real> = true
 ```
 
 Declares a named rendering slot. `order` controls depth (0 = background, 100 = HUD).
+A layer with a negative `order` is under the other layers, over the background of its container, and gets the pointer where nothing is over it.
+Orders count inside the container only: the container is a stacking context.
 
 | Field | Description |
 |---|---|
