@@ -21,3 +21,13 @@ describe("satellite error rule", () => {
     }
   });
 });
+
+describe("KIT error entries", () => {
+  it("the French VITE_PLUGIN_INVALID note does not repeat the message", () => {
+    const text = readFileSync(path.join(repo, "docs/fr/api/errors.md"), "utf8");
+    const note =
+      text.split("\n").find((line) => line.startsWith("- `KIT:VITE_PLUGIN_INVALID`")) ?? "";
+    expect(note).toContain("kit.addVitePlugin");
+    expect(note).not.toContain("Le remède est dans le message");
+  });
+});
