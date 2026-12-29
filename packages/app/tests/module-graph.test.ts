@@ -227,19 +227,19 @@ describe("a module brought by a module", () => {
         seen = options.list?.at(-1) ?? options.a;
       },
     });
-    const long = defineGwenModule<LeafOptions>({
+    const long = defineGwenModule({
       meta: { name: "long" },
       defaults: { list: list(1) },
       modules: (options) => ({ low: low({ list: options.list }) }),
       setup() {},
     });
-    const getter = defineGwenModule<LeafOptions>({
+    const getter = defineGwenModule({
       meta: { name: "getter" },
       defaults: { a: 1 },
       modules: (options) => ({
         low: low({
           get a() {
-            return options.a ?? 0;
+            return options.a;
           },
         }),
       }),
