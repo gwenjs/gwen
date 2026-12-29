@@ -177,6 +177,8 @@ export function createTransformPipeline(options: {
   let projectAliases: readonly Alias[] = [];
   let command = "serve";
   let logger: { info(message: string): void } | undefined;
+  // Takes the four above from the last resolved config: in `gwen()`, `buildStart` waits for the swap.
+  let takeConfig = (): void => {};
   const barrelCache = new Map<string, Barrels>();
   /** Per module, the `once` counts of its last successful transform on this pipeline. */
   const told = new Map<string, ReadonlyMap<string, number>>();
@@ -228,21 +230,19 @@ export function createTransformPipeline(options: {
   }
 
   /**
-   * Clears the live kit units, drops the live variant-guard registration, and clears
-   * the barrel cache. Opens the re-arm window so `register` and `registerKit` are
-   * accepted. Does not unfreeze: `transform` keeps `frozenKit`, `frozenRegistered`
-   * and `ordered` until the next `buildStart`, which closes the window and
-   * re-snapshots. Built-ins and other registrations stay. A second call clears the
-   * live kit units again.
+   * Clears the live kit units, puts the live registrations back to those of the last
+   * `buildStart` minus the variant guard, and clears the barrel cache. What a refused load,
+   * or the server it left running, registered since is dropped. Before the first `buildStart`
+   * every other registration stays. Opens the re-arm window so `register` and `registerKit`
+   * are accepted. Does not unfreeze: `transform` keeps `frozenKit`, `frozenRegistered`
+   * and `ordered` until the next `buildStart`, which closes the window and re-snapshots.
    */
   function rearm(): void {
     kitUnits.length = 0;
-    const kept: GwenSourceTransform[] = [];
-    for (const unit of registered) {
-      if (unit.name !== "gwen:variant-guard") kept.push(unit);
-    }
+    const running = frozen ? frozenRegistered : registered;
+    const kept = running.filter((unit) => unit.name !== "gwen:variant-guard");
     registered.length = 0;
-    for (const unit of kept) registered.push(unit);
+    registered.push(...kept);
     barrelCache.clear();
     rearmed = true;
   }
@@ -271,12 +271,17 @@ export function createTransformPipeline(options: {
     name: "gwen:transform-pipeline",
     enforce: "pre",
     configResolved(config) {
-      projectRoot = config.root;
-      projectAliases = config.resolve.alias;
-      command = config.command;
-      logger = config.logger;
+      takeConfig = () => {
+        projectRoot = config.root;
+        projectAliases = config.resolve.alias;
+        command = config.command;
+        logger = config.logger;
+      };
+      // Nothing is frozen, so no server runs on an earlier config.
+      if (!frozen) takeConfig();
     },
     buildStart() {
+      takeConfig();
       frozenBuiltIns = [...builtIns];
       frozenKit = [...kitUnits];
       frozenRegistered = [...registered];

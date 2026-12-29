@@ -67,6 +67,8 @@ export function gwenFeaturesPlugin(
   let plan: FeaturePlan = planFeatures();
   /** The config sets a feature to `false`: a module that uses one is a failure. */
   let guarded = false;
+  /** The plan of the last `config`. It serves requests from `configResolved`, at the swap. */
+  let planned = plan;
   /** Flags with no value before the scan. Empty in dev. */
   let open: ReadonlySet<string> = new Set();
   const packageOf = createPackageLookup();
@@ -140,6 +142,8 @@ export function gwenFeaturesPlugin(
 
     configResolved(config) {
       cacheDir = `${config.cacheDir.split("\\").join("/")}/`;
+      plan = planned;
+      guarded = [...plan.fixed.values()].some((value) => !value.on);
     },
 
     config(userConfig, env) {
@@ -147,8 +151,7 @@ export function gwenFeaturesPlugin(
       build = env.command === "build";
       const option = features() ?? {};
       const scenes = statSync(join(root, "src", "scenes"), { throwIfNoEntry: false });
-      plan = planFeatures(option, { scenes: scenes?.isDirectory() === true }, modules() ?? []);
-      guarded = [...plan.fixed.values()].some((value) => !value.on);
+      planned = planFeatures(option, { scenes: scenes?.isDirectory() === true }, modules() ?? []);
       if (!build) {
         // Dev: an absent flag reads as on. Only what the option fixes is defined.
         const fixed = new Map<string, boolean>();
@@ -156,11 +159,11 @@ export function gwenFeaturesPlugin(
           if (value !== undefined) fixed.set(name, value);
         }
         open = new Set();
-        return { define: definesOf(plan, fixed) };
+        return { define: definesOf(planned, fixed) };
       }
-      const certain = resolveFeatures(plan, undefined);
-      open = new Set(plan.table.filter((entry) => !certain.has(entry.name)).map((e) => e.flag));
-      return { define: definesOf(plan, certain) };
+      const certain = resolveFeatures(planned, undefined);
+      open = new Set(planned.table.filter((entry) => !certain.has(entry.name)).map((e) => e.flag));
+      return { define: definesOf(planned, certain) };
     },
 
     async buildStart({ input }) {
