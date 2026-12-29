@@ -173,24 +173,20 @@ describe.runIf(__GWEN_DEV__)("a hot swap whose new code threw", () => {
 
   it("layout swap retries a failed handle", async () => {
     const Unit = defineActor("FailedLayoutUnit", HpPrefab, () => ({}));
-    const placing = () => defineLayout(() => ({ a: placeActor(Unit, { at: [0, 0] }) }));
+    /** A layout that places one unit, and throws while `broken` says so. */
+    const breaking = (broken: () => boolean) =>
+      defineLayout(() => {
+        if (broken()) throw new Error("layout boom");
+        return { a: placeActor(Unit, { at: [0, 0] }) };
+      });
+    const placing = () => breaking(() => false);
     let loads = 0;
     const Level = placing();
-    const OneBroken = defineLayout(() => {
-      loads += 1;
-      if (loads === 2) throw new Error("layout boom");
-      return { a: placeActor(Unit, { at: [0, 0] }) };
-    });
-    const AllBroken = defineLayout((): { a: ReturnType<typeof placeActor<typeof Unit>> } => {
-      throw new Error("layout boom");
-    });
-    const StillBroken = defineLayout((): { a: ReturnType<typeof placeActor<typeof Unit>> } => {
-      throw new Error("layout boom");
-    });
+    const OneBroken = breaking(() => (loads += 1) === 2);
+    const AllBroken = breaking(() => true);
+    const StillBroken = breaking(() => true);
     const Fixed = placing();
-    const BrokenAgain = defineLayout((): { a: ReturnType<typeof placeActor<typeof Unit>> } => {
-      throw new Error("layout boom");
-    });
+    const BrokenAgain = breaking(() => true);
     const Last = placing();
     const engine = await boot();
     await engine.use(Unit._plugin);
