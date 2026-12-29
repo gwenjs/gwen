@@ -44,7 +44,7 @@
     "magic-string": "^0.30.21",
     "oxc-parser": "^0.123.0",
     "oxc-walker": "^0.7.0",
-    "unimport": "^6.3.0"
+    "unimport": "^6.3.0 || ^7.2.2"
   },
   "devDependencies": {
     "@gwenjs/core": "workspace:^",
