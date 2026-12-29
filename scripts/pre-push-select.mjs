@@ -8,6 +8,11 @@
  * Output: `mode: full (<reason>)` or `mode: selective`, then `selected: <names>`
  * (selective only), then one `run: <command>` line per command.
  *
+ * `git config gwen.prePushLight true` in a clone leaves out three things that CI runs on a pull
+ * request that changes code: the package tests of the dependents, the bundle test and the
+ * examples. The mode is then `mode: light (gwen.prePushLight)`. CI runs no test for a diff of
+ * Markdown and docs only: such a push keeps the usual plan. The wasm suites always stay.
+ *
  * Env: HYGIENE_BASE (default origin/v1-alpha) is the base ref,
  * PRE_PUSH_FULL=1 runs the full suite, PRE_PUSH_DRY_RUN=1 prints the plan only.
  */
@@ -26,6 +31,8 @@ const WASM_CORE_SOURCES = [
 ];
 // Scans every package source for a raw throw. Only the schema package runs it by itself.
 const RAW_THROW = "pnpm --filter @gwenjs/schema exec vitest run tests/no-raw-throw.test.ts";
+// The `code` filter of ci.yml, turned around: with no other file, CI runs no package test.
+const NOT_CODE = /\.md$|^(docs|notes|internals-docs)\//;
 // A change here runs the full suite.
 const ROOT_FILES = [
   "package.json",
@@ -70,6 +77,18 @@ function selectedNames(filters) {
     .sort();
 }
 
+/**
+ * Reads the commits, not the working tree: CI sees only what is pushed.
+ * @param {string} mb
+ */
+function lightPlan(mb) {
+  if (git(["config", "--local", "--type=bool", "--get", "gwen.prePushLight"])?.trim() !== "true") {
+    return false;
+  }
+  const pushed = git(["diff", "--name-only", "-z", "--no-renames", mb, "HEAD"]) ?? "";
+  return pushed.split("\0").some((file) => file !== "" && !NOT_CODE.test(file));
+}
+
 /** @returns {{ mode: string, selected: string[] | null, runs: string[] }} */
 function buildPlan() {
   const heap = process.env.NODE_OPTIONS ? "" : "NODE_OPTIONS=--max-old-space-size=8192 ";
@@ -101,9 +120,11 @@ function buildPlan() {
   );
   if (rootHit) return full(`${rootHit} changed`);
 
-  const filters = `--filter '...[${mb}]' --filter '!{.}'`;
-  const names = selectedNames(filters);
-  if (names === null) return full("pnpm selection failed");
+  const affected = selectedNames(`--filter '...[${mb}]' --filter '!{.}'`);
+  const light = lightPlan(mb);
+  const filters = `--filter '${light ? "" : "..."}[${mb}]' --filter '!{.}'`;
+  const names = light ? selectedNames(filters) : affected;
+  if (affected === null || names === null) return full("pnpm selection failed");
 
   const crates = changed.some((file) => file.startsWith("crates/"));
   const cargo = crates || changed.some((file) => file === "Cargo.toml" || file === "Cargo.lock");
@@ -128,16 +149,16 @@ function buildPlan() {
       runs.push(RAW_THROW);
     }
   }
-  if (crates || names.some((name) => WASM_CORE_SOURCES.includes(name))) {
+  if (crates || affected.some((name) => WASM_CORE_SOURCES.includes(name))) {
     runs.push("pnpm --filter @gwenjs/core test:wasm");
   }
-  if (names.includes("@gwenjs/physics2d")) {
+  if (affected.includes("@gwenjs/physics2d")) {
     runs.push("pnpm --filter @gwenjs/physics2d test:wasm");
   }
-  if (names.includes("@gwenjs/physics3d")) {
+  if (affected.includes("@gwenjs/physics3d")) {
     runs.push("pnpm --filter @gwenjs/physics3d test:wasm");
   }
-  if (names.includes("@gwenjs/integration")) {
+  if (affected.includes("@gwenjs/integration")) {
     runs.push("pnpm --filter @gwenjs/integration test:wasm");
   }
   if (names.includes("@gwenjs/vite") || names.some((name) => name.startsWith("@gwenjs/fixture-"))) {
@@ -149,7 +170,7 @@ function buildPlan() {
     runs.push(`pnpm ${only} --workspace-concurrency=1 --if-present example:test`);
   }
   if (scriptsSide) runs.push("pnpm test:scripts");
-  return { mode: "selective", selected: names, runs };
+  return { mode: light ? "light (gwen.prePushLight)" : "selective", selected: names, runs };
 }
 
 const plan = buildPlan();
