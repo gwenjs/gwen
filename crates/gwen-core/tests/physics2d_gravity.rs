@@ -83,10 +83,15 @@ fn a_change_wakes_only_live_sleepers() -> Result<(), Physics2DError> {
     let mut world = PhysicsWorld::new(0.0, 0.0);
     ball(&mut world, 0, 0.0)?;
     ball(&mut world, 1, 10.0)?;
+    // 2 and 3 touch: one island.
+    ball(&mut world, 2, 20.0)?;
+    ball(&mut world, 3, 21.0)?;
     steps(&mut world, REST_STEPS, 1.0)?;
     assert_eq!(world.is_body_sleeping(0), Some(true), "it sleeps");
     assert_eq!(world.is_body_sleeping(1), Some(true), "it sleeps");
+    assert_eq!(world.is_body_sleeping(3), Some(true), "it sleeps");
     world.set_body_dormant(1, true);
+    world.set_body_dormant(2, true);
 
     assert_eq!(world.set_gravity(0.0, 0.0), true);
     assert_eq!(world.is_body_sleeping(0), Some(true), "the same value");
@@ -95,9 +100,13 @@ fn a_change_wakes_only_live_sleepers() -> Result<(), Physics2DError> {
     assert_eq!(world.is_body_sleeping(0), Some(false), "a new value");
     assert_eq!(world.is_body_sleeping(1), Some(true), "a dormant body");
     assert_eq!(world.is_body_enabled(1), false, "a dormant body");
+    assert_eq!(world.is_body_sleeping(3), Some(false), "its island");
+    assert_eq!(world.is_body_enabled(2), false, "a dormant body");
     world.step(DT)?;
     assert_eq!(y(&world, 0)? > 0.0, true, "it falls");
+    assert_eq!(y(&world, 3)? > 0.0, true, "it falls");
     assert_eq!(y(&world, 1)?, 0.0, "a dormant body does not move");
+    assert_eq!(y(&world, 2)?, 0.0, "a dormant body does not move");
     Ok(())
 }
 
@@ -106,6 +115,8 @@ fn one_way_side_follows_the_sign() -> Result<(), Physics2DError> {
     // Gravity +Y holds the -Y side of a platform. After the flip it holds the +Y side.
     let mut world = PhysicsWorld::new(0.0, 10.0);
     body(&mut world, 0, BodyType::Fixed, (0.0, 0.0), (2.0, 0.5), true)?;
+    // A step on the first sign: the side must not stay the one of that step.
+    world.step(DT)?;
     assert_eq!(world.set_gravity(0.0, -10.0), true);
     body(
         &mut world,
