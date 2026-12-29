@@ -73,6 +73,9 @@ impl Physics2DLink {
         let (words, target, meets) = world.move_character(slot, pose, numbers)?;
         if let Some(at) = target {
             self.set_kinematic_position(slot, at.x, at.y, pose.2)?;
+            if let Some(world) = self.world.as_mut() {
+                world.mark_hero(slot);
+            }
         }
         let buffer = &mut *self.query;
         buffer.words[..words.len()].copy_from_slice(&words);
