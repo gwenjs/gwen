@@ -351,7 +351,7 @@ export const MyPlugin = definePlugin(() => ({
 }))
 ```
 
-A plugin takes part in scene preloading through `scene:preload`. Register the handler in `setup()` with `engine.hooks.hook`. The router awaits those handlers before the current scene leaves. Dismissing an overlay does not run a preload.
+A plugin takes part in scene preloading through `scene:preload`. Register the handler in `setup()` with `engine.hooks.hook`. The router awaits those handlers before the current scene leaves. Dismissing an overlay does not run a preload. `event.kind` tells a base scene (`scene`) from an overlay that opens (`modal` or `passthrough`).
 
 ## Frame callbacks are hooks
 

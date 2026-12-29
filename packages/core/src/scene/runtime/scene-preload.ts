@@ -1,6 +1,6 @@
 /** @file The preload of one navigation: build the target, run its preload before anything is left. */
 
-import type { GwenSceneName, NavigationResult } from "@gwenjs/schema";
+import type { GwenSceneName, NavigationResult, SceneOverlayKind } from "@gwenjs/schema";
 import type { requireEngine } from "../../engine/context";
 import type { ScenePreloadVerb } from "../scene-preload-error.js";
 import type { SceneFactory } from "./define-scene";
@@ -43,7 +43,8 @@ export async function discardBuilt(engine: SceneEngine, prepared: Prepared | und
 }
 
 /**
- * Build `scene` and run its preload, `from` being the scene in place and `verb` the verb that asked. Nothing is left yet.
+ * Build `scene` and run its preload, `from` being the scene in place, `verb` the verb that asked
+ * and `overlay` the kind of the overlay it opens as, if it does. Nothing is left yet.
  * With the flag `scenePreload` off the preload is skipped, the build is not.
  * A factory that throws is kept in `built` for the enter to report. A preload that fails
  * destroys the instance and rejects with `CORE:SCENE_PRELOAD_FAILED`. An engine that stopped
@@ -57,6 +58,7 @@ export async function prepare(
   from: GwenSceneName | null,
   request: Supersedable | null,
   verb: ScenePreloadVerb,
+  overlay?: SceneOverlayKind,
 ): Promise<Prepared> {
   let instance: SceneInstance;
   try {
@@ -71,7 +73,7 @@ export async function prepare(
   if (request !== null) request.superseded = false;
   let failure: { readonly error: unknown } | undefined;
   try {
-    await preloadInstance(engine, scene, instance, from, verb);
+    await preloadInstance(engine, scene, instance, from, verb, overlay);
   } catch (error) {
     failure = { error };
   }
