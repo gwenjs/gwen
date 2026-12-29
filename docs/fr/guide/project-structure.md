@@ -30,8 +30,26 @@ my-game/
 ```
 
 ::: info Fichiers auto-générés
-`index.html` et `main.ts` sont générés automatiquement par le framework GWEN. Vous n'avez jamais besoin de les créer ou de les modifier.
+`main.ts` est généré par le framework GWEN, la page aussi quand le projet n'a pas de `index.html`. Vous n'avez besoin ni de l'un ni de l'autre.
 :::
+
+La page que GWEN fabrique remplit la fenêtre, sans marge ni barre de défilement. Tout CSS du jeu passe avant son `@layer gwen`. Un `index.html` à vous est servi tel que vous l'écrivez, donnez-lui donc la même tête :
+
+```html
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  @layer gwen {
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+    }
+  }
+</style>
+```
+
+Sans hauteur, un `body` qui ne contient que les calques des renderers a une hauteur de 0 et [rien n'est dessiné](/fr/rendering/screen#la-racine-a-besoin-d-une-taille).
 
 ## Objectifs des répertoires
 

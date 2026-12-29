@@ -450,7 +450,28 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
           const gwenHtmlPath = path.join(projectRoot, ".gwen", "index.html");
 
           // Fallback minimal in case `gwen prepare` hasn't finished yet
-          let raw = `<!DOCTYPE html><html><body><script type="module" src="/@gwenjs/gwen-entry"></script></body></html>`;
+          // Its head is the head of the page `gwen init` writes. A layer, so any rule of the
+          // game wins; `100%` and not `100vh`, taller than a phone screen with its address bar.
+          let raw = `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      @layer gwen {
+        html,
+        body {
+          margin: 0;
+          height: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="/@gwenjs/gwen-entry"></script>
+  </body>
+</html>
+`;
           if (fs.existsSync(gwenHtmlPath)) {
             raw = fs.readFileSync(gwenHtmlPath, "utf-8");
           }

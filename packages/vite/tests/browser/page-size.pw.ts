@@ -252,7 +252,7 @@ test("a display none panel waits", async ({ page }) => {
   await expect.poll(() => warnings(lines).length).toBe(2);
   await page.waitForTimeout(SOON);
   const named = warnings(lines).map((line) => /root (\S+) has/.exec(line)?.[1]);
-  expect(named.toSorted()).toEqual(["#empty", "#self"]);
+  expect(named.sort()).toEqual(["#empty", "#self"]);
 });
 
 test("one warning per root", async ({ page }) => {
