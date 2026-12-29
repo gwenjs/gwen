@@ -6,7 +6,7 @@ import { formatReceived, type GwenConfigIssue, type GwenOptionalSlot } from "@gw
 import type { ResolvedGwenConfig } from "./config";
 import { causeText } from "./error-codes";
 import { isPlainRecord, mergeLayers, recordOf } from "./merge";
-import { isModuleEntryValue } from "./module-entry-value";
+import { isModuleEntryValue, readEntry } from "./module-entry-value";
 import { loadSlot } from "./module-load";
 import type { LoadedModule } from "./module-prepare";
 import { byEntry, changedSlot, writesOf, type Request, type Slot } from "./module-slots";
@@ -36,9 +36,11 @@ export interface InstalledModule {
 /** The optional slots of one build. */
 interface Loads {
   /** By owner and slot: the last call of `load`, and the options of the owner then, as text. */
-  readonly given: Map<string, { options: string; value: unknown; calls: number }>;
+  readonly given: Map<string, { owner: string; options: string; value: unknown; calls: number }>;
   /** The calls of `load` the last read asks for. */
   due: (() => Promise<void>)[];
+  /** `meta.name` of the modules that a call of `load` replaced by another one. */
+  readonly replaced: string[];
 }
 
 /** A `modules()` that still changes after this many reads is not pure. */
@@ -114,6 +116,19 @@ function above(a: Request, b: Request, reach: Reach): boolean {
   return a.by === undefined || (reach.get(a.by)?.has(b.by) ?? false);
 }
 
+/** The module of what `load` gave, `undefined` when it gave none. */
+function moduleOf(value: unknown): AnyGwenModule | undefined {
+  return isModuleEntryValue(value) ? readEntry(value).mod : undefined;
+}
+
+/** Forgets what the replaced modules and the ones below them loaded. True when one was replaced. */
+function forgetReplaced(loads: Loads, reach: Reach): boolean {
+  const names = loads.replaced.splice(0);
+  const under = new Set(names.flatMap((name) => [name, ...(reach.get(name) ?? [])]));
+  for (const [key, { owner }] of loads.given) if (under.has(owner)) loads.given.delete(key);
+  return under.size > 0;
+}
+
 function isOptionalSlot(value: unknown): value is GwenOptionalSlot {
   return (
     isPlainRecord(value) &&
@@ -141,7 +156,11 @@ function loadedEntry(
     if (held?.options !== options && calls < READS) {
       loads.due.push(async () => {
         const value = await loadSlot(slot, path, owner);
-        loads.given.set(key, { options, value, calls: calls + 1 });
+        const before = moduleOf(held?.value);
+        if (before !== undefined && moduleOf(value) !== before) {
+          loads.replaced.push(before.meta.name);
+        }
+        loads.given.set(key, { owner, options, value, calls: calls + 1 });
       });
     } else if (held?.options !== options) {
       const expected = `options of "${owner}" that stop changing`;
@@ -345,8 +364,7 @@ export async function resolveModuleGraph(
   });
   const text = (slots: readonly Slot[] = []) => inspect(slots, UNCUT);
   let slots = new Map<string, readonly Slot[]>();
-  const loads: Loads = { given: new Map(), due: [] };
-  let loaded = false;
+  const loads: Loads = { given: new Map(), due: [], replaced: [] };
   for (let read = 1; ; ) {
     const nodes = walk(roots, slots);
     const order = orderOf(nodes);
@@ -361,13 +379,8 @@ export async function resolveModuleGraph(
     // `load` runs once the graph is stable without it: what turns a slot off is known by then.
     if (moved === undefined && loads.due.length > 0) {
       for (const load of loads.due) await load();
-      loaded = true;
-      continue;
-    }
-    // A module loaded again may print as the one it replaces: walk the new one too.
-    if (moved === undefined && loaded) {
-      loaded = false;
-      slots = next;
+      // The module in place of another one loads its own slots: they are read again from the roots.
+      if (forgetReplaced(loads, reach)) slots = new Map();
       continue;
     }
     // A cycle is judged on the last read only: a change can remove the one of an earlier read.
