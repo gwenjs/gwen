@@ -64,6 +64,19 @@ async function play(context: BrowserContext, options: AppOptions, path = "") {
 const ONCE = { entered: ["level"], problems: [] };
 const BUILT_ONCE = { ...ONCE, scripts: 1 };
 
+test("a built app leaves NODE_ENV as it was", async () => {
+  const mode = process.env["NODE_ENV"];
+  delete process.env["NODE_ENV"];
+  try {
+    app = await openApp({ fixture: "scene-default-app", built: true });
+    // A value left here turns every later dev server of the run into a production one.
+    expect(process.env["NODE_ENV"]).toBeUndefined();
+  } finally {
+    if (mode === undefined) delete process.env["NODE_ENV"];
+    else process.env["NODE_ENV"] = mode;
+  }
+});
+
 test("a built game starts once with tag, no tag, .gwen page and base", async ({ context }) => {
   const gwenPage = ".gwen/index.html";
   for (const [name, body] of [
