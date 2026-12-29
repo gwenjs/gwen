@@ -233,6 +233,29 @@ const SAID_NO_DRAG = [
     ],
   ],
 ] as const;
+/** What each guide says of a 3D kinematic body that comes at the hero, and the limits. */
+const SAID_PUSH = [
+  [
+    PAGES[0],
+    "## Slopes, steps, platforms, pushing in 3D",
+    [
+      "A kinematic body that comes at the side of the hero, a door for one, pushes the hero, standing or walking. A static wall stops the push.",
+      "A hero who stands still against a wall 0.1 m thick can end behind it, as before.",
+      "9 of 800 runs against walls of 0.1 and 0.2 m did, all on the thin one, with doors at 1 and 5 m/s at 30 Hz and at 2 m/s at 60 Hz.",
+      "So can a hero between two doors that come at once in a corner of thin walls: 16 of 2,560 runs.",
+    ],
+  ],
+  [
+    PAGES[1],
+    "## Pentes, marches, plateformes, poussée en 3D",
+    [
+      "Un corps cinématique qui vient sur le côté du héros, une porte par exemple, le pousse, qu'il soit immobile ou en marche. Un mur statique arrête la poussée.",
+      "Un héros immobile contre un mur de 0.1 m d'épaisseur peut finir derrière, comme avant.",
+      "C'est arrivé dans 9 essais sur 800 contre des murs de 0.1 et 0.2 m, tous sur le mince, avec des portes à 1 et 5 m/s à 30 Hz et à 2 m/s à 60 Hz.",
+      "De même pour un héros pris entre deux portes qui viennent en même temps dans un coin de murs fins : 16 essais sur 2560.",
+    ],
+  ],
+] as const;
 const CONTROLLER_SECTIONS = [
   [
     "docs/physics/physics3d-composables.md",
@@ -417,6 +440,20 @@ describe("character controller guide", () => {
       const section = sectionOf(file, heading);
       for (const words of said) expect(section, file).toContain(words);
     }
+  });
+
+  it("a 3D door that comes pushes the hero", () => {
+    for (const [file, heading, said] of SAID_PUSH) {
+      const section = sectionOf(file, heading);
+      for (const words of said) expect(section, file).toContain(words);
+    }
+  });
+
+  it("says in the source that a 3D door that comes pushes", () => {
+    const source = textOf("crates/gwen-core/src/physics3d/world/character.rs");
+    const [above = ""] = source.split("pub fn character_controller_move(");
+    const doc = above.slice(above.lastIndexOf("\n\n")).replace(/\s*\/\/\/\s*/g, " ");
+    expect(doc).toContain("A kinematic body that comes at the side of the character pushes it");
   });
 
   it("says that dt 0 is not the last move", () => {
