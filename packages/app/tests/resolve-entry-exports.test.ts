@@ -26,4 +26,11 @@ describe("@gwenjs/app/resolve entry", () => {
 
     expect(types).toEqual(expect.arrayContaining(["InstalledModule", "OptionSource"]));
   });
+
+  it("exports it", () => {
+    expect(resolveEntry).toHaveProperty("readPackageIssues", expect.any(Function));
+    const file = fileURLToPath(new URL("../src/resolve.ts", import.meta.url));
+
+    expect(readFileSync(file, "utf8")).toMatch(/export type \{[^}]*\bPackageIssue\b/);
+  });
 });
