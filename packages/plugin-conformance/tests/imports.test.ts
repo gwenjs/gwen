@@ -350,6 +350,21 @@ describe("imports check", () => {
   );
 
   it(
+    "accepts hotReplaceScene from @gwenjs/core/testing in a test file and still refuses @gwenjs/core/hmr",
+    { timeout: SLOW_TEST_MS },
+    async () => {
+      const from = (entry: string): string =>
+        `import { hotReplaceScene } from "${entry}";\nexport { hotReplaceScene };\n`;
+      const report = await checkCopy(async (root) => {
+        await declarePeers(root, ["@gwenjs/core"]);
+        await writeSource(root, "src/a.test.ts", from("@gwenjs/core/testing"));
+        await writeDeep(root, "tests/b.ts", from("@gwenjs/core/hmr"));
+      });
+      expect(sites(report)).toEqual(["IMPORT_DEEP tests/b.ts:1"]);
+    },
+  );
+
+  it(
     "reports @gwenjs/core/dist/index.js and a relative path leaving the root",
     { timeout: SLOW_TEST_MS },
     async () => {
