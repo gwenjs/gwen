@@ -59,8 +59,12 @@ function renderer(name: string): RendererService {
 }
 
 /** A started engine on `root`, with one DOM renderer when `name` is given. */
-async function open(root: HTMLElement, name?: string): Promise<GwenEngine> {
-  const engine = await createEngine({ maxEntities: 8 });
+async function open(
+  root: HTMLElement,
+  name?: string,
+  config: { physicsHz?: number; maxDeltaSeconds?: number } = {},
+): Promise<GwenEngine> {
+  const engine = await createEngine({ maxEntities: 8, ...config });
   engines.push(engine);
   await engine.use(renderHost({ container: root }));
   if (name !== undefined) await engine.use(rendererPlugin(renderer(name), false));
@@ -134,12 +138,22 @@ describe.runIf(__GWEN_DEV__)("a root with no size", () => {
     // A fixed step of 1/60 s: two steps for each picture at 30 Hz, none or one at 120 Hz.
     for (const rate of [30, 120]) {
       warnings.length = 0;
-      const engine = await open(sizedRoot(10, 0).element, `rate-${rate}`);
+      const engine = await open(sizedRoot(10, 0).element, `rate-${rate}`, { physicsHz: 60 });
       await draw(engine, 1700, 1000 / rate);
       expect(warnings, `${rate} Hz, too soon`).toHaveLength(0);
       await draw(engine, 800, 1000 / rate);
       expect(warnings, `${rate} Hz`).toHaveLength(1);
     }
+  });
+
+  it("counts a long stall as one picture", async () => {
+    // The game lets one frame last 5 s: the root had one picture to get its size, not 3 s of them.
+    const engine = await open(sizedRoot(10, 0).element, "stall", { maxDeltaSeconds: 5 });
+    await engine.advance(3);
+    await engine.advance(3);
+    expect(warnings).toHaveLength(0);
+    await draw(engine, LATE);
+    expect(warnings).toHaveLength(1);
   });
 
   it("released on warning, size, stop", async () => {
