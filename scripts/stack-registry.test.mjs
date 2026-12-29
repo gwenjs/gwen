@@ -1159,12 +1159,13 @@ test("parseRunArgs collects every --publish repository and defaults its branch t
 });
 
 /**
- * A satellite repository with no dependency: pnpm install needs no registry, `pnpm build` writes dist/.
+ * A satellite repository: with no dependency pnpm install needs no registry, `pnpm build` writes dist/.
  * @param {string} dir
  * @param {string} name
  * @param {string} version
+ * @param {Record<string, string>} [devDependencies]
  */
-function writeSatelliteRepo(dir, name, version) {
+function writeSatelliteRepo(dir, name, version, devDependencies) {
   initRepo(dir);
   writeFileSync(
     join(dir, "package.json"),
@@ -1177,6 +1178,7 @@ function writeSatelliteRepo(dir, name, version) {
           build:
             "node -e \"require('node:fs').mkdirSync('dist',{recursive:true});require('node:fs').writeFileSync('dist/index.js','module.exports=1')\"",
         },
+        devDependencies,
       },
       null,
       2,
@@ -1256,6 +1258,46 @@ test("publishSatellites clones each repository, packs it and returns the publish
     rmSync(second, { recursive: true, force: true });
     rmSync(out, { recursive: true, force: true });
   }
+});
+
+test("publishSatellites pins a satellite published before it to its own version", async () => {
+  await asUser(async ({ dir, cache, npm }) => {
+    const [first, second] = [join(dir, "first"), join(dir, "second")];
+    mkdirSync(first);
+    mkdirSync(second);
+    writeSatelliteRepo(first, "@gwenjs/stack-fixture-a", "0.1.0");
+    const range = { "@gwenjs/stack-fixture-a": "^0.0.1" };
+    writeSatelliteRepo(second, "@gwenjs/stack-fixture-b", "0.2.0", range);
+    const manifests = new Map();
+    const failure = await publishSatellites({
+      url: npm.url,
+      npmrc: "unused",
+      version: stamp,
+      satellites: [
+        { repo: first, branch: "main" },
+        { repo: second, branch: "main" },
+      ],
+      out: join(dir, "out"),
+      cacheDir: cache,
+      // npm.add, not `npm publish`: it would block the loop the registry answers on.
+      publish: ({ tarballs }) => {
+        for (const file of tarballs) {
+          const read = spawnSync("tar", ["-xzOf", file, "package/package.json"]);
+          const manifest = JSON.parse(read.stdout.toString("utf8"));
+          manifests.set(manifest.name, manifest);
+          npm.add(manifest, readFileSync(file), "integration");
+        }
+      },
+    }).then(
+      () => "",
+      (error) => String(error),
+    );
+    assert.deepEqual(
+      manifests.get("@gwenjs/stack-fixture-b")?.devDependencies,
+      { "@gwenjs/stack-fixture-a": "0.1.0" },
+      failure,
+    );
+  });
 });
 
 test("publishSatellites stops with STACK:CLONE_FAILED when a repository cannot be cloned", async () => {
