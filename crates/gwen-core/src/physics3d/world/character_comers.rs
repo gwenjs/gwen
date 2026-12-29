@@ -69,6 +69,30 @@ pub(super) fn none_comes(
     }) && found
 }
 
+/// Says whether a kinematic body is inside the character and moves in or out of it from the side.
+/// The character then climbs no step: its auto-step would climb on the body that crushes it. Only
+/// the speed along the normal counts: a body that slides along the character takes no step.
+/// `inv_dt` is the rate of the last step.
+pub(super) fn crushed_from_the_side(
+    queries: &QueryPipeline,
+    shape: &dyn Shape,
+    pose: &Pose,
+    inv_dt: f32,
+) -> bool {
+    let mut near = queries
+        .intersect_aabb_conservative(shape.compute_aabb(pose))
+        .filter_map(|(_, collider)| Some((collider, queries.bodies.get(collider.parent()?)?)))
+        .filter(|(_, body)| body.is_kinematic());
+    near.any(|(collider, body)| {
+        let at = collider.position();
+        let found = rapier3d::parry::query::contact(at, collider.shape(), pose, shape, 0.0);
+        found.ok().flatten().is_some_and(|c| {
+            let speed = body.velocity_at_point(c.point1).dot(c.normal1);
+            c.dist < 0.0 && c.normal1.y.abs() <= SIDE && speed.abs() > still_speed(body, inv_dt)
+        })
+    })
+}
+
 impl PhysicsWorld3D {
     /// Rapier pushes a character only for a move of zero or after a hit. So each kinematic body
     /// that comes at its side, and would be inside it after its next step, pushes it here.
@@ -122,7 +146,15 @@ impl PhysicsWorld3D {
                 bodies: &self.no_bodies,
                 ..*queries
             };
+            let before = hits.len();
             let moved = move_cast(cc, &rest, (shape, dt), (&at, way), &mut |c| hits.push(c));
+            // The normal of a body that touches the character can be noise, and the cast then
+            // slides through a thin wall: a push never takes their centre through a solid.
+            let path = rapier3d::parry::query::Ray::new(at.translation, moved);
+            if rest.cast_ray(&path, 1.0, true).is_some() {
+                hits.truncate(before);
+                continue;
+            }
             // Each move is added as it is: a difference of places would round it.
             *translation += moved;
             at.translation += moved;
