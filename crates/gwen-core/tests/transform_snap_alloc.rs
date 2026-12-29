@@ -165,3 +165,77 @@ fn snap_3d_of_a_middle_node_of_a_depth_16_chain_allocates_nothing_after_the_firs
     assert_eq!(both, [25.0, 25.0]);
     Ok(())
 }
+
+/// The flags word of slot `index` in the history buffer at `base`, `stride` bytes a slot.
+fn history_flags(base: usize, index: u32, stride: usize, flags_at: usize) -> u32 {
+    assert_ne!(base, 0, "history buffer is allocated");
+    let mut bytes = [0u8; 4];
+    // SAFETY: `base` starts a live history buffer of `max_entities * stride` bytes and the caller
+    // passes an index below `max_entities`; the flags lie inside the slot.
+    unsafe {
+        std::ptr::copy_nonoverlapping(
+            (base + index as usize * stride + flags_at) as *const u8,
+            bytes.as_mut_ptr(),
+            4,
+        );
+    }
+    u32::from_le_bytes(bytes)
+}
+
+#[test]
+fn a_flip_adds_no_allocation() -> Result<(), CoreError> {
+    let mut core_2d = EngineCore::new(32)?;
+    let mut core_3d = EngineCore::new(32)?;
+    let root_2d = core_2d.create_entity()?.index();
+    core_2d.add_entity_transform(root_2d, 1.0, 0.0, 0.0, 1.0, 1.0)?;
+    let root_3d = core_3d.create_entity()?.index();
+    core_3d.transform3d_add(root_3d, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    let (mut leaf_2d, mut leaf_3d) = (root_2d, root_3d);
+    for _ in 0..16 {
+        let child = core_2d.create_entity()?.index();
+        core_2d.add_entity_transform(child, 1.0, 0.0, 0.0, 1.0, 1.0)?;
+        core_2d.set_entity_parent(child, leaf_2d, false)?;
+        leaf_2d = child;
+        let child = core_3d.create_entity()?.index();
+        core_3d.transform3d_add(child, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+        core_3d.transform3d_set_parent(child, leaf_3d)?;
+        leaf_3d = child;
+    }
+    for _ in 0..2 {
+        core_2d.update_transforms();
+        core_2d.transform_history_commit()?;
+        core_3d.update_transforms();
+        core_3d.transform3d_history_commit()?;
+    }
+
+    // 2D `update` clones its order: the pass with no flip is the reference.
+    core_2d.set_entity_local_position(root_2d, 5.0, 0.0);
+    let mut written = Ok(0);
+    let plain_2d = allocs_during(|| {
+        core_2d.update_transforms();
+        written = core_2d.transform_history_commit();
+    });
+    written?;
+    core_2d.set_entity_local_scale(root_2d, -1.0, 1.0);
+    let mut written = Ok(0);
+    let flipped_2d = allocs_during(|| {
+        core_2d.update_transforms();
+        written = core_2d.transform_history_commit();
+    });
+    let flags_2d = history_flags(core_2d.transform_history_ptr(written?), leaf_2d, 32, 20);
+
+    core_3d.transform3d_set_scale(root_3d, -1.0, 1.0, 1.0);
+    let mut written = Ok(0);
+    let flipped_3d = allocs_during(|| {
+        core_3d.update_transforms();
+        written = core_3d.transform3d_history_commit();
+    });
+    let flags_3d = history_flags(core_3d.transform3d_history_ptr(written?), leaf_3d, 48, 40);
+
+    let cut = gwen_core::FLAG_HAS_TRANSFORM | gwen_core::FLAG_TELEPORT;
+    assert_eq!(
+        [(flags_2d, flipped_2d), (flags_3d, flipped_3d)],
+        [(cut, plain_2d), (cut, 0)]
+    );
+    Ok(())
+}
