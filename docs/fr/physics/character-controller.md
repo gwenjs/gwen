@@ -75,8 +75,11 @@ En 3D, le nœud de `useTransform3D()` et ses enfants y sont aussitôt. Sous un p
 - Une pente jusqu'à `slopeLimit` se monte et se descend. Une pente plus raide arrête le personnage, et `grounded` y vaut `false`. Une marche jusqu'à `stepHeight` est franchie.
 - Créez une plateforme mobile avec `useKinematicBody()` et pilotez-la avec `setVelocity`. Un personnage debout dessus se déplace avec elle.
 - Un corps cinématique qui s'éloigne du héros, ou qui glisse le long de sa propre face, ne l'entraîne pas, sauf si un autre, tout près, vient sur lui. Une plateforme sous ses pieds le porte toujours.
+- Un corps cinématique qui vient sur le côté du héros, une porte par exemple, le pousse, qu'il soit immobile ou en marche. Un mur statique arrête la poussée.
 - Le personnage pousse les corps dynamiques qu'il rencontre. `applyImpulsesToDynamic: false` le désactive.
 - Un héros rendu au pool garde son contrôleur, l'un des 32.
+
+Un héros immobile contre un mur de 0.1 m d'épaisseur peut finir derrière, comme avant. C'est arrivé dans 9 essais sur 800 contre des murs de 0.1 et 0.2 m, tous sur le mince, avec des portes à 1 et 5 m/s à 30 Hz et à 2 m/s à 60 Hz. De même pour un héros pris entre deux portes qui viennent en même temps dans un coin de murs fins : 16 essais sur 2560.
 
 Un ascenseur 3D qui descend sur un héros le traverse : le héros s'enfonce dans le sol, puis finit sur l'ascenseur. Pour arrêter l'ascenseur, mettez un capteur dessous et arrêtez-le quand le capteur signale le héros. Le capteur signale aussi le sol : triez par entité ou utilisez un groupe.
 
