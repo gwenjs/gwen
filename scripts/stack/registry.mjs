@@ -644,11 +644,11 @@ export async function withRepoCheckout({ repo, branch }, fn) {
 
 /**
  * Build a satellite against the stack and pack it. The tarball holds the files the maintainer's publish would contain;
- * its `@gwenjs/*` dependency ranges are pinned to the stack version.
- * @param {{ dir: string, url: string, version: string, out: string, cacheDir: string }} options
+ * its `@gwenjs/*` dependency ranges are pinned to the stack version, or to the version `versions` gives the name.
+ * @param {{ dir: string, url: string, version: string, out: string, cacheDir: string, versions?: Record<string, string> }} options
  * @returns {Promise<{ name: string, version: string, file: string }>}
  */
-export async function packSatellite({ dir, url, version, out: outDir, cacheDir }) {
+export async function packSatellite({ dir, url, version, out: outDir, cacheDir, versions }) {
   // npm pack runs in the satellite directory, so a relative out would land there.
   const out = path.resolve(outDir);
   mkdirSync(out, { recursive: true });
@@ -658,6 +658,7 @@ export async function packSatellite({ dir, url, version, out: outDir, cacheDir }
     url,
     version,
     cacheDir,
+    versions,
     command: ["pnpm build", `npm pack --pack-destination ${JSON.stringify(out)}`],
   });
   const created = readdirSync(out).filter((name) => name.endsWith(".tgz") && !before.has(name));
@@ -688,7 +689,14 @@ export async function publishSatellites({
   const published = {};
   for (const satellite of satellites) {
     await withRepoCheckout(satellite, async (dir) => {
-      const packed = await packSatellite({ dir, url, version, out, cacheDir });
+      const packed = await packSatellite({
+        dir,
+        url,
+        version,
+        out,
+        cacheDir,
+        versions: published,
+      });
       publish({ url, npmrc, tarballs: [path.join(path.resolve(out), packed.file)] });
       published[packed.name] = packed.version;
       const head = spawnSync("git", ["rev-parse", "--short=7", "HEAD"], {

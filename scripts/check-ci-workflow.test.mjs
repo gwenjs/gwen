@@ -4215,7 +4215,7 @@ test("the plugin-conformance matrix lists the stack run satellites that are plug
     ...stackAll.matchAll(/--publish https:\/\/github\.com\/gwenjs\/([\w-]+)$/gm),
   ].map((m) => m[1] ?? "");
   assert.notEqual(published.length, 0);
-  const plugins = published.filter((name) => name !== "cli");
+  const plugins = published.filter((name) => name !== "cli" && name !== "platformer-2d");
   const listed = matrixRepositories(jobBlock(readCi(), "plugin-conformance-matrix"));
   assert.deepEqual([...listed].sort(), [...plugins].sort());
   assert.equal(new Set(listed).size, listed.length);

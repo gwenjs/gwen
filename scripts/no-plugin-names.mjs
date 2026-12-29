@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 /** Packages that name plugins by design: the contracts and the conformance kit. */
 const SKIPPED = new Set(["schema", "plugin-conformance"]);
 const SOURCE = /\.(?:[cm]?[jt]s|tsx)$/;
-const PLUGINS = "input|renderer-html|renderer-three|camera2d|camera3d|audio|assets|inspector|sprite";
+const PLUGINS =
+  "input|renderer-html|renderer-three|camera2d|camera3d|audio|assets|inspector|sprite|platformer-2d";
 
 /** Named on any line, a comment included. */
 const ANYWHERE = [new RegExp(`@gwenjs/(?:${PLUGINS})(?![-\\w])`), /\bcamera[23]d\b/];
