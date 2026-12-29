@@ -38,7 +38,10 @@ afterEach(async () => {
 });
 
 /** One config per name: all it brings carries that name. */
-function config(name: string, more: { top?: string; setup?: string; vite?: string } = {}): string {
+function config(
+  name: string,
+  more: { top?: string; module?: string; setup?: string; vite?: string } = {},
+): string {
   return `${KIT_MODULE_IMPORT}export default {
   globalCss: ["./src/${name}.css"],
   localPluginsDir: "local-${name}",
@@ -51,6 +54,7 @@ function config(name: string, more: { top?: string; setup?: string; vite?: strin
       kit.addSourceTransform({ name: "probe:${name}", run: () => [{ kind: "insert", at: 0, text: "/*ran-${name}*/" }] });
       ${more.setup ?? ""}
     },
+    ${more.module ?? ""}
   })],
   ${more.top ?? ""}
   vite: { define: { __D__: '"${name}"' }, ${more.vite ?? ""} },
@@ -62,8 +66,14 @@ function config(name: string, more: { top?: string; setup?: string; vite?: strin
 const throwing = (hook: string): string =>
   `plugins: [{ name: "x", ${hook}() { throw new Error("late-${hook}"); } }]`;
 
-/** A Vite plugin of the config that asks the server for a file before the server is ready. */
-const ASKS_EARLY = `plugins: [{ name: "early", async configureServer(server) { await server.pluginContainer.resolveId("/src/main.ts"); } }]`;
+/** A Vite plugin of the config that asks the server for `ask` before the server is ready. */
+const early = (ask: string): string =>
+  `plugins: [{ name: "early", async configureServer(server) { await server.${ask}; } }]`;
+const ASKS_EARLY = early('pluginContainer.resolveId("/src/main.ts")');
+const TRANSFORMS_EARLY = early('transformRequest("/src/main.ts")');
+
+/** A feature of the module: a module that imports `play` from `pkg` uses it. */
+const FEATURE = `features: [{ name: "feat", flag: "__GWEN_FEAT__", uses: [{ import: "play", from: "pkg" }] }],`;
 
 function writeConfig(root: string, text: string): void {
   writeFileSync(join(root, "gwen.config.ts"), text);
@@ -92,20 +102,11 @@ function game(): string {
     "local-good/wasm.ts",
     'import type { Ai } from "./ai";\nexport default (engine) => engine.loadWasmModule<Ai>({ name: "ai-good", url: "/a.wasm" });\n',
   );
+  write(root, "src/hooks.ts", "export const appHooks = defineHooks();\n");
+  write(root, "node_modules/pkg/package.json", '{ "name": "pkg", "type": "module" }\n');
+  write(root, "node_modules/pkg/index.js", "export const play = 1;\n");
   write(root, "src/main.ts", "export const a = 1;\n");
   write(root, "src/autos.ts", "export const a = () => [useold, usebad, usegood];\n");
-  write(
-    root,
-    "src/menu.ts",
-    'import { defineScene } from "@gwenjs/core/scene";\nexport const menu = defineScene({ name: "Menu" });\n',
-  );
-  const core = "node_modules/@gwenjs/core";
-  write(
-    root,
-    `${core}/package.json`,
-    '{ "name": "@gwenjs/core", "type": "module", "exports": { "./scene": "./scene.js" } }\n',
-  );
-  write(root, `${core}/scene.js`, "export const defineScene = (scene) => scene;\n");
   writeConfig(root, config("old"));
   return root;
 }
@@ -137,9 +138,10 @@ async function open(
 async function refused(
   bad: string,
   cause: string,
-  options: { server?: ServerOptions; listRoot?: boolean } = {},
+  options: { server?: ServerOptions; listRoot?: boolean; old?: string } = {},
 ) {
   const root = game();
+  if (options.old !== undefined) writeConfig(root, options.old);
   const plugins = gwen(options.listRoot === false ? {} : { root });
   const { server, logs } = await open(root, plugins, options.server);
   writeConfig(root, bad);
@@ -300,9 +302,12 @@ describe("a refused dev restart keeps the old config", { timeout: TIMEOUT }, () 
   it("configureServer throw keeps old", async () => {
     const bad = config("bad", { vite: throwing("configureServer") });
 
-    const { server } = await refused(bad, "late-configureServer");
+    const { root, server } = await refused(bad, "late-configureServer");
 
-    expect(await answers(server)).toEqual(answersOf("old"));
+    expect({ ...(await answers(server)), types: typed(root) }).toEqual({
+      ...answersOf("old"),
+      types: ["old-auto"],
+    });
   });
 
   it("invalid config keeps old", async () => {
@@ -311,49 +316,13 @@ describe("a refused dev restart keeps the old config", { timeout: TIMEOUT }, () 
     expect(await afterRefusedLoad(bad, "Invalid gwen.config")).toEqual(KEPT_AFTER_REFUSED_LOAD);
   });
 
-  it("refused feature stays out", async () => {
-    const bad = config("bad", {
-      top: "features: { scenes: false },",
-      vite: throwing("configResolved"),
-    });
-
-    const { server } = await refused(bad, "late-configResolved");
-
-    expect((await served(server, "src/menu.ts")).error).toBe("");
-  });
-
-  it("refused transform never runs", async () => {
-    const seen: Array<{ ssr: string[]; client: string[] }> = [];
-
-    for (const hook of ["configResolved", "configureServer"]) {
-      const bad = config("bad", { vite: throwing(hook) });
-      const { server } = await refused(bad, `late-${hook}`, { server: LATE });
-      seen.push({ ssr: await ran(server, "ssr"), client: await ran(server) });
-    }
-
-    const old = { ssr: ["ran-old"], client: ["ran-old"] };
-    expect(seen).toEqual([old, old]);
-  });
-
-  it("refused config writes no type", async () => {
-    const seen: string[][] = [];
-
-    for (const hook of ["configResolved", "configureServer"]) {
-      const bad = config("bad", { vite: throwing(hook) });
-      const { root, server } = await refused(bad, `late-${hook}`, { server: LATE });
-      await ran(server, "ssr");
-      seen.push(typed(root));
-    }
-
-    expect(seen).toEqual([["old-auto"], ["old-auto"]]);
-  });
-
   it("good save after one refusal", async () => {
     const bad = config("bad", { vite: throwing("configResolved") });
     const { root, server } = await refused(bad, "late-configResolved");
     const kept = await answers(server);
 
-    writeConfig(root, config("good"));
+    // A plugin of the good config has a file transformed early: that answer is not kept.
+    writeConfig(root, config("good", { vite: TRANSFORMS_EARLY }));
     await server.restart();
     // Written by `buildStart`, which reads the folders of the config that runs then.
     const wasm = readFileSync(join(root, ".gwen/types/wasm-modules.d.ts"), "utf8");
@@ -372,14 +341,56 @@ describe("a refused dev restart keeps the old config", { timeout: TIMEOUT }, () 
     const kept = await answers(server);
 
     // A plugin of the good config asks a file early: its types and transforms are still the good ones.
-    writeConfig(root, config("good", { vite: ASKS_EARLY }));
+    const setup = 'kit.addAutoImports([{ name: "defineHooks", from: "@gwenjs/core" }]);';
+    writeConfig(root, config("good", { setup, vite: ASKS_EARLY }));
     await server.restart();
+    const file = (name: string): string => readFileSync(join(root, ".gwen/types", name), "utf8");
 
-    expect({ kept, saved: await answers(server), types: typed(root) }).toEqual({
+    expect({
+      kept,
+      saved: await answers(server),
+      types: typed(root),
+      hooks: file("hooks.d.ts").includes("appHooks"),
+      wasm: file("wasm-modules.d.ts").includes('"ai-good"'),
+    }).toEqual({
       kept: answersOf("old"),
       saved: answersOf("good"),
       types: ["good-auto"],
+      hooks: true,
+      wasm: true,
     });
+  });
+
+  it("refused base and cache folder stay out", async () => {
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), "gwen-dev-restart-cache-")));
+    roots.push(outside);
+    const cached = (name: string, vite = ""): string =>
+      config(name, {
+        top: "features: { feat: false },",
+        module: FEATURE,
+        setup: 'kit.addAutoImports([{ name: "usePlay", from: "pkg" }]);',
+        vite: `cacheDir: ${JSON.stringify(join(outside, name))}, ${vite}`,
+      });
+    // A chunk of the dependency optimizer of the old server: package code, outside the game.
+    const chunk = join(outside, "old", "chunk.js");
+    write(outside, "old/chunk.js", 'import { play } from "pkg";\nexport const a = play;\n');
+    const bad = cached("bad", `base: "/sub/", ${throwing("configResolved")}`);
+
+    const { server } = await refused(bad, "late-configResolved", { old: cached("old") });
+    const first = textOf(await server.pluginContainer.load("\0virtual:gwen/hmr-first"));
+    const found = await server.pluginContainer.resolveId("pkg", chunk);
+    const transformed = await server.transformRequest(`/@fs${chunk}`).then(
+      () => "",
+      (error: unknown) => String(error),
+    );
+
+    expect({
+      base: first.includes('watchFileReads(import.meta.hot, "/")'),
+      // Found from the game: the chunk folder holds no `node_modules`.
+      redirected: found?.id.includes("node_modules/pkg") ?? false,
+      // The rules of the module are not read in a chunk of the running optimizer.
+      transformed,
+    }).toEqual({ base: true, redirected: true, transformed: "" });
   });
 
   it("watched save refused then repaired", async () => {
