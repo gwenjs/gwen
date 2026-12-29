@@ -2,7 +2,7 @@
 import { expect, it } from "vitest";
 import type { SpawnPlace } from "@gwenjs/schema";
 
-import type { EntityId } from "../../src/types/entity.js";
+import { entityIndex, type EntityId } from "../../src/types/entity.js";
 import * as A from "../../src/actor/index";
 import { createRealEngine, type RealEngineHandle as Handle } from "./harness.js";
 
@@ -53,6 +53,45 @@ function readerOf(handle: Handle, id: EntityId): () => number[] {
   const ref = reader.track(id);
   const out = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
   return () => (reader.read(ref, out) ? [out.scaleX, out.scaleY] : []);
+}
+
+type Pose = Transform["world"];
+
+/** |rotation|, scale x and scale y. A half turn reads pi or -pi: the sign is not the point. */
+const turnAndScale = ({ rotation, scaleX, scaleY }: Omit<Pose, "x" | "y" | "z">): number[] =>
+  [Math.abs(rotation), scaleX, scaleY].map((n) => Number(n.toFixed(4)));
+
+/** The pose the `transform:2d` reader of `handle` gives for `id`, from the next frame on. */
+function readerPoseOf(handle: Handle, id: EntityId): () => number[] {
+  const reader = handle.engine.inject("transform:2d");
+  const ref = reader.track(id);
+  const out = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
+  return () => (reader.read(ref, out) ? turnAndScale(out) : []);
+}
+
+/** The pose of `id` in the bulk copy of all 2D transforms: 8 floats a slot. */
+function bulkPoseOf(handle: Handle, id: EntityId): number[] {
+  const slots = 64;
+  const bytes = slots * 32;
+  const ptr = handle.bridge.allocSharedBuffer(bytes);
+  try {
+    handle.bridge.syncTransformsToBuffer(ptr, slots);
+    const view = handle.engine.memory.view({
+      name: "p3-world-scale-bulk",
+      type: "f32",
+      ptr: () => ptr,
+      length: () => slots * 8,
+    });
+    try {
+      const at = entityIndex(id) * 8;
+      const [rotation = NaN, scaleX = NaN, scaleY = NaN] = view.array.slice(at + 2, at + 5);
+      return turnAndScale({ rotation, scaleX, scaleY });
+    } finally {
+      view.dispose();
+    }
+  } finally {
+    handle.bridge.freeSharedBuffer(ptr, bytes);
+  }
 }
 
 it("scale 3 then scaleTo 2 4", () =>
@@ -116,6 +155,18 @@ it("in render world reads the interpolated scale", () =>
     t.scaleTo(4, 6);
     await handle.advance(3, STEP);
     expect(seen.at(-1)).toEqual({ alpha: 0.5, world: [3, 4], reader: [3, 4], raw: [4, 6] });
+
+    // A parent that flips between two steps: the render between them blends the turn and the scale.
+    const parent = spawn({});
+    const child = spawn({ at: [10, 0], parent: { entityId: parent.id } });
+    const flip: { alpha: number; pose: number[] }[] = [];
+    handle.engine.hooks.hook("engine:render", (alpha: number) => {
+      flip.push({ alpha: Number(alpha.toFixed(3)), pose: turnAndScale(child.t.world) });
+    });
+    await handle.advance(1, STEP);
+    parent.t.scaleTo(-1, 1);
+    await handle.advance(3, STEP);
+    expect(flip.at(-1)).toEqual({ alpha: 0.5, pose: [1.5708, 1, 0] });
   }, 30));
 
 it("x y negative zero and default scales", () =>
@@ -128,6 +179,19 @@ it("x y negative zero and default scales", () =>
       [-1, 0, -1, 0],
       [1, 1, 1, 1],
     ]);
+
+    // Under a mirrored parent the four reads give the half turn and a negative scale y.
+    const parent = { entityId: spawn({ scale: [-1, 1] }).id };
+    const child = spawn({ at: [10, 0], parent });
+    const reader = readerPoseOf(handle, child.id);
+    await handle.advance(1, STEP);
+    const want = [3.1416, 1, -1];
+    expect([
+      turnAndScale(child.t.world),
+      turnAndScale(child.t.worldRaw),
+      reader(),
+      bulkPoseOf(handle, child.id),
+    ]).toEqual([want, want, want, want]);
   }));
 
 it("physicsHz 0 reads the spawn scale", () =>
