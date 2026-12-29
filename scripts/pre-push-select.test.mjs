@@ -514,6 +514,116 @@ test("a core change with physics dependents runs both physics wasm commands", ()
   });
 });
 
+/** Sets the switch of this clone, as a developer does. @param {string} cwd */
+function light(cwd) {
+  git(cwd, ["config", "gwen.prePushLight", "true"]);
+}
+
+/** The test line of the changed packages, without their dependents. @param {string} cwd */
+function ownLine(cwd) {
+  return testLine(cwd).replace("'...[", "'[");
+}
+
+const LIGHT = "mode: light (gwen.prePushLight)";
+const CODE = "if: needs.changes.outputs.code == 'true'";
+/** What each job of ci.yml must say, for the light mode to leave its work to it. */
+const CI_JOBS = {
+  changes: [
+    "            code:\n              - '**'\n              - '!**/*.md'\n              - '!docs/**'\n" +
+      "              - '!notes/**'\n              - '!internals-docs/**'\n            stack:",
+  ],
+  "ts-plan": [`    ${CODE}\n`, 'filters="--filter ...[origin/$BASE...HEAD] --filter !gwen"\n'],
+  "typescript-tests": [
+    `    ${CODE} && needs.ts-plan.outputs.shards != '0'\n`,
+    "matrix: ${{ fromJson(needs.ts-plan.outputs.plan) }}\n",
+    "\n            pnpm $FILTERS --workspace-concurrency=1 test\n",
+  ],
+  "bundle-gate": [`    ${CODE}\n`, "        run: pnpm --filter @gwenjs/vite test:bundle\n"],
+  "example-smoke": [
+    `    ${CODE}\n`,
+    "        run: pnpm --filter example-${{ matrix.example }} example:test\n",
+  ],
+};
+
+test("light: a changed package runs its own tests, CI runs the rest", () => {
+  withPhysicsFixture((cwd) => {
+    light(cwd);
+    change(cwd, "packages/kit/src/a.ts");
+    const result = plan(cwd);
+    assert.equal(result.mode, LIGHT);
+    assert.equal(result.selected, "selected: @gwenjs/kit");
+    const wasm = [CORE_WASM, PHYS2D_WASM, PHYS3D_WASM];
+    assert.deepEqual(result.runs, [...GATES, ownLine(cwd), RAW_THROW, ...wasm]);
+  });
+  const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
+  const jobs = new Map(
+    ci.split(/\n(?=  [a-z][a-z-]*:\n)/).map((job) => [job.trim().split(":")[0], job]),
+  );
+  for (const [name, texts] of Object.entries(CI_JOBS)) {
+    for (const text of texts) assert.ok(jobs.get(name)?.includes(text), `${name} lost: ${text}`);
+  }
+  const examples = readdirSync(join(root, "examples")).filter((dir) => {
+    const manifest = join(root, "examples", dir, "package.json");
+    return existsSync(manifest) && readFileSync(manifest, "utf8").includes('"example:test"');
+  });
+  const matrix =
+    jobs
+      .get("example-smoke")
+      ?.match(/example: \[(.*)\]\n/)?.[1]
+      .split(", ") ?? [];
+  assert.deepEqual(matrix.sort(), examples.sort());
+});
+
+test("light: a push of Markdown and docs only keeps the dependents, no CI job tests it", () => {
+  const files = ["packages/kit/README.md", "docs/a.ts", "notes/a.ts", "internals-docs/a.ts"];
+  withFixture((cwd) => {
+    light(cwd);
+    for (const file of files) change(cwd, file);
+    change(cwd, "crates/gwen-core/UNSAFE.md");
+    const prose = plan(cwd);
+    assert.equal(prose.mode, "mode: selective");
+    assert.ok(prose.runs.includes(testLine(cwd)), prose.runs.join("\n"));
+    // Not in a commit: CI does not see it.
+    put(cwd, "scripts/tool.mjs", "edited\n");
+    assert.equal(plan(cwd).mode, "mode: selective");
+    change(cwd, "scripts/tool.mjs");
+    assert.equal(plan(cwd).mode, LIGHT);
+  });
+});
+
+test("light: a changed vite, example, crate or root file keeps its own runs", () => {
+  withFixture((cwd) => {
+    light(cwd);
+    /** @type {[string, string[]][]} */
+    const cases = [
+      ["packages/vite/src/a.ts", [ownLine(cwd), RAW_THROW, BUNDLE]],
+      ["examples/hello-3d/src/a.ts", [ownLine(cwd), EX_BUILD, EX_TEST]],
+      ["crates/gwen-core/src/lib.rs", [CARGO, CORE_WASM, SCRIPTS]],
+      ["package.json", ["pnpm test"]],
+    ];
+    for (const [file, runs] of cases) {
+      change(cwd, file);
+      assert.deepEqual(plan(cwd).runs, [...GATES, ...runs], file);
+      git(cwd, ["reset", "-q", "--hard", "origin/v1-alpha"]);
+    }
+  });
+});
+
+test("light: PRE_PUSH_FULL=1 wins, and only the switch of the clone counts", () => {
+  withFixture((cwd) => {
+    light(cwd);
+    change(cwd, "packages/kit/src/a.ts");
+    assert.equal(plan(cwd).mode, LIGHT);
+    assert.deepEqual(plan(cwd, { PRE_PUSH_FULL: "1" }).runs, [...GATES, "pnpm test"]);
+    git(cwd, ["config", "gwen.prePushLight", "false"]);
+    assert.ok(plan(cwd).runs.includes(testLine(cwd)));
+    git(cwd, ["config", "--unset", "gwen.prePushLight"]);
+    put(cwd, "global.gitconfig", "[gwen]\n\tprePushLight = true\n");
+    const other = plan(cwd, { GIT_CONFIG_GLOBAL: join(cwd, "global.gitconfig") });
+    assert.equal(other.mode, "mode: selective");
+  });
+});
+
 test("the lint line sets the heap option only when NODE_OPTIONS is unset", () => {
   withFixture((cwd) => {
     change(cwd, LEAF);
