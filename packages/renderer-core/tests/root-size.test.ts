@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * The development warning of a root with no size. happy-dom has no layout, so each root gets
- * the sizes of the test; the wait runs on a fake `performance` clock.
+ * the sizes of the test. The wait is the real time the test gives the engine with `advance()`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
@@ -17,7 +17,6 @@ const engines: GwenEngine[] = [];
 const warnings: string[] = [];
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["performance"] });
   vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
     const line = args.map(String).join(" ");
     if (line.includes(CODE)) warnings.push(line);
@@ -28,7 +27,6 @@ afterEach(async () => {
   for (const engine of engines.splice(0)) await engine.stop();
   warnings.length = 0;
   document.body.replaceChildren();
-  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -71,10 +69,9 @@ async function open(root: HTMLElement, name?: string): Promise<GwenEngine> {
 }
 
 /** Draws pictures of `engine` for `ms` milliseconds. */
-async function draw(engine: GwenEngine, ms: number): Promise<void> {
-  for (let passed = 0; passed < ms; passed += 50) {
-    vi.advanceTimersByTime(50);
-    await engine.advance(0.05);
+async function draw(engine: GwenEngine, ms: number, perPicture = 50): Promise<void> {
+  for (let picture = 0; picture < Math.round(ms / perPicture); picture += 1) {
+    await engine.advance(perPicture / 1000);
   }
 }
 
@@ -133,14 +130,35 @@ describe.runIf(__GWEN_DEV__)("a root with no size", () => {
     expect(warnings).toHaveLength(0);
   });
 
+  it("waits in real time at any picture rate", async () => {
+    // A fixed step of 1/60 s: two steps for each picture at 30 Hz, none or one at 120 Hz.
+    for (const rate of [30, 120]) {
+      warnings.length = 0;
+      const engine = await open(sizedRoot(10, 0).element, `rate-${rate}`);
+      await draw(engine, 1700, 1000 / rate);
+      expect(warnings, `${rate} Hz, too soon`).toHaveLength(0);
+      await draw(engine, 800, 1000 / rate);
+      expect(warnings, `${rate} Hz`).toHaveLength(1);
+    }
+  });
+
   it("released on warning, size, stop", async () => {
     const empty = sizedRoot(10, 0);
     const spoke = await open(empty.element, "spoke");
+    // The check is the one reader of the real frame time on this engine.
+    let asked = 0;
+    Object.defineProperty(spoke, "realDeltaTime", {
+      get: () => {
+        asked += 1;
+        return 0.05;
+      },
+    });
     await draw(spoke, LATE);
     expect(warnings).toHaveLength(1);
-    const afterWarning = empty.reads;
+    const afterWarning = [empty.reads, asked];
+    expect(asked).toBeGreaterThan(0);
     await draw(spoke, 500);
-    expect(empty.reads).toBe(afterWarning);
+    expect([empty.reads, asked]).toEqual(afterWarning);
 
     const full = sizedRoot(10, 10);
     const sized = await open(full.element, "sized");
@@ -156,7 +174,6 @@ describe.runIf(__GWEN_DEV__)("a root with no size", () => {
     await draw(stopped, 100);
     await stopped.stop();
     const afterStop = left.reads;
-    vi.advanceTimersByTime(LATE);
     await asFullEngine(stopped).hooks.callHook("engine:render", 1);
     expect(left.reads).toBe(afterStop);
     expect(warnings).toHaveLength(0);
