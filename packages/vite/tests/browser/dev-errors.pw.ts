@@ -258,6 +258,27 @@ test("factory, onEnter, good save: 1, 1, 0", async ({ page }) => {
   await expectRepaired(page);
 });
 
+test("scene onUpdate, then onEnter: 1, 1, 0", async ({ page }) => {
+  const app = await boot(page);
+  const at = 'globalThis.__sceneEnter = "v1";';
+  const hook = 'onUpdate(() => {\n    throw new Error("update boom");\n  });\n  ';
+  let good = "";
+  app.edit("src/scenes/menu.ts", (text) => {
+    good = text;
+    const scene = text.replace("onEnter(async", `${hook}onEnter(async`);
+    return `import { onUpdate } from "@gwenjs/core/system";\n${scene}`;
+  });
+  await expect(alerts(page)).toContainText("update boom");
+  await expect(alerts(page)).toContainText("scene menu");
+  await expect(alerts(page)).toHaveCount(1);
+  app.edit("src/scenes/menu.ts", () => good.replace(at, 'throw new Error("enter boom");'));
+  await expect(alerts(page)).toContainText("enter boom");
+  await expect(alerts(page)).toContainText("scene menu");
+  await expect(alerts(page)).toHaveCount(1);
+  app.edit("src/scenes/menu.ts", () => good);
+  await expectRepaired(page);
+});
+
 test("raw engine:update hook throws: many events, one element, stays closed", async ({ page }) => {
   await boot(page, { files: PROBE_FILE });
   await page.evaluate(() => window.__raw?.());
