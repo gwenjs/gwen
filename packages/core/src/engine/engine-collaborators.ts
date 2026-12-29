@@ -35,6 +35,7 @@ import { EngineStatsRecorder } from "./engine-stats.js";
 import { EngineStateMachine } from "./engine-state.js";
 import { EngineErrorPolicy } from "./engine-error-policy.js";
 import { EngineLoop } from "./engine-loop.js";
+import { updateTransformsReported } from "./fixed-display.js";
 import { TransformReader2DImpl } from "./transform-reader-2d.js";
 import { TransformReader3DImpl } from "./transform-reader-3d.js";
 import {
@@ -375,6 +376,7 @@ export abstract class EngineCollaborators {
       flushing: () => this._entities.readFlushing(),
       inFrame: () => this._loop.inFrame,
       whenIdle: () => this._loop.whenIdle(),
+      publishTransforms: () => updateTransformsReported(this._bridge, this._policy),
     });
   }
 }

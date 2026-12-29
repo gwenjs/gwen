@@ -20,6 +20,7 @@ import { requireEngine } from "../../engine/context";
 import { createDisposable } from "../../disposable.js";
 import { collectFrameHooks, type FrameRequest } from "../../context/frame-sink.js";
 import { createEngineLocal, unwrapEngine } from "../../engine/engine-local.js";
+import { publishTransforms } from "../../engine/engine-internals.js";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { emitHookFailure, reportRejectedHook } from "../../hooks/report-rejected-hook.js";
 import type { SceneFactory } from "./define-scene";
@@ -410,6 +411,8 @@ export async function enterInstance(
   instance.entered = true;
   wakeScene(unwrapEngine(engine), instance.scope);
   trackAwake(engine);
+  // Still under the hold of the move: a frame with no step draws what this scene made.
+  publishTransforms(unwrapEngine(engine));
   return true;
 }
 
@@ -500,6 +503,7 @@ export async function wakeInstance(
   } catch (error) {
     emitHookFailure(engine, `scene:${instance.name}`, "scene:wake", error);
   }
+  publishTransforms(unwrapEngine(engine)); // as at the end of `enterInstance`
 }
 
 /** Undo a half-entered instance, tell the hooks and the error bus. Never throws. */

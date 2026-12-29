@@ -15,6 +15,7 @@ interface EngineInternalOps {
   flushing(): boolean;
   inFrame(): boolean;
   whenIdle(): Promise<void>;
+  publishTransforms(): void;
 }
 
 const engineInternals = new WeakMap<object, EngineInternalOps>();
@@ -83,6 +84,14 @@ export function readInFrame(engine: EngineParts7): boolean {
 /** Resolves when the frame in flight has ended. At once for a non-engine. @internal */
 export function whenFrameIdle(engine: EngineParts7): Promise<void> {
   return engineInternals.get(engine)?.whenIdle() ?? Promise.resolve();
+}
+
+/**
+ * `update_transforms` out of a frame: each node made since the last history commit gets a pose to
+ * draw. A throw is reported as the one of the frame. Nothing for a non-engine. @internal
+ */
+export function publishTransforms(engine: EngineParts7): void {
+  engineInternals.get(engine)?.publishTransforms();
 }
 
 /**

@@ -230,20 +230,28 @@ function commitHistory(deps: EngineLoopDeps): number | undefined {
   }
 }
 
+/** `update_transforms` out of the frame phase. A throw is reported, not rethrown. */
+export function updateTransformsReported(
+  bridge: EngineLoopDeps["bridge"],
+  policy: EngineLoopDeps["policy"],
+): void {
+  try {
+    transformBridge(bridge).updateTransforms();
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    policy.reportCaught(err, "update_transforms", {
+      message: `update_transforms failed: ${detail}`,
+    });
+  }
+}
+
 /**
  * `update_transforms`, then two commits, then the four history views.
  * `publish` also sets `frame.transforms2D`. The variable-step seed passes false: that field
  * stays `null` at `physicsHz: 0`, and only the `transform:2d` reader sees the views.
  */
 function seedHistory(state: FixedStepState, deps: EngineLoopDeps, publish: boolean): void {
-  try {
-    transformBridge(deps.bridge).updateTransforms();
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    deps.policy.reportCaught(err, "update_transforms", {
-      message: `update_transforms failed: ${detail}`,
-    });
-  }
+  updateTransformsReported(deps.bridge, deps.policy);
   commitHistory(deps);
   const parity = commitHistory(deps);
   if (parity === undefined || state.history !== null) return;
@@ -363,14 +371,7 @@ function commitHistory3DOnce(deps: EngineLoopDeps, report: boolean): number | un
  */
 function seedHistory3D(state: FixedStepState, deps: EngineLoopDeps): void {
   if (state.history3d !== null) return;
-  try {
-    transformBridge(deps.bridge).updateTransforms();
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    deps.policy.reportCaught(err, "update_transforms", {
-      message: `update_transforms failed: ${detail}`,
-    });
-  }
+  updateTransformsReported(deps.bridge, deps.policy);
   commitHistory3DOnce(deps, false);
   const parity = commitHistory3DOnce(deps, false);
   if (parity === undefined) return;
