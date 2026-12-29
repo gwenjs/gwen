@@ -49,6 +49,7 @@ mod batch;
 mod bodies;
 mod build;
 mod character;
+mod character_comers;
 mod character_meets;
 mod collider_setters;
 mod collider_shape;
