@@ -22,7 +22,7 @@ function isBundler(value: unknown): value is Bundler {
 }
 
 /** The Vite of the `vitest` the package installs, else of the `vitest` this check installs. */
-async function loadBundler(root: string): Promise<Bundler> {
+async function loadBundler(root: string): Promise<Bundler | undefined> {
   for (const from of [root, path.dirname(fileURLToPath(import.meta.url))]) {
     const vitest = await resolveInstalledPackage(from, "vitest");
     if (vitest.kind !== "found") continue;
@@ -32,7 +32,7 @@ async function loadBundler(root: string): Promise<Bundler> {
     const loaded: unknown = await import(/* @vite-ignore */ entry);
     if (isBundler(loaded)) return loaded;
   }
-  throw new Error("Vite is not installed with vitest");
+  return undefined;
 }
 
 /** True when a condition other than `types` leads to a script file. */
@@ -167,11 +167,20 @@ export async function checkSideEffects(
         ),
       );
     }
+    const unbundlable = (subpath: string, why: string): ConformanceFinding =>
+      finding(
+        subpath,
+        `"${specifierOf(subpath)}" cannot be bundled: ${why}`,
+        "Make a bundler build a file that imports this entry.",
+      );
     const found = await Promise.all(
       subpaths.map(async (subpath, position) => {
         const specifier = specifierOf(subpath);
         try {
           const bundler = await loadBundler(probe.root);
+          if (bundler === undefined) {
+            return [unbundlable(subpath, "Vite is not installed with vitest")];
+          }
           const kept = await keptFiles(bundler, probe, specifier, position);
           const unlisted = kept.filter(
             (file) => !listed.some((glob) => path.posix.matchesGlob(file, glob)),
@@ -185,13 +194,7 @@ export async function checkSideEffects(
             ),
           ];
         } catch (error) {
-          return [
-            finding(
-              subpath,
-              `"${specifier}" cannot be bundled: ${reason(error, probe.root)}`,
-              "Make a bundler build a file that imports this entry.",
-            ),
-          ];
+          return [unbundlable(subpath, reason(error, probe.root))];
         }
       }),
     );
