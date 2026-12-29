@@ -254,9 +254,26 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 See [Async Context](/advanced/async-context) for details.
 
+## The root needs a size
+
+Renderers mount into one element: `document.body`, or the `container` of `RenderHostPlugin`. Their layers are absolute and fill it, so they add nothing to its height: an element that holds only layers has a height of 0, and nothing is drawn. The page GWEN makes gives `body` the size of the window.
+
+In development, a root that holds layers and has a width or a height of 0 gets one console warning, `RENDERER:ROOT_NO_SIZE`. It names the element, the side and the CSS to add:
+
+```css
+/* document.body */
+html, body { height: 100%; margin: 0 }
+
+/* your own element: works when its parent has no height */
+#game { height: 100dvh }
+```
+
+The check waits about 2 seconds on screen, so a size that a stylesheet or a script gives just after the start stays silent. A hidden tab and a `display: none` panel are waited for. A `body` with text has a height, so it gets no warning.
+
 ## Error reference
 
 | Code | When | Fix |
 |---|---|---|
 | `RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE` | Browser without `ResizeObserver`, or Node.js without a `screenSizeProvider` service | Provide `screenSizeProvider` from a runtime plugin and declare that plugin in `plugins` |
 | `RENDERER:SCREEN_VIEWPORT_NOT_FOUND` | `useScreen('unknown')` for an unregistered id | Check the id or declare the viewport in `gwen.config.ts` |
+| `RENDERER:ROOT_NO_SIZE` | Development warning: the root holds layers and has a width or a height of 0 | Add the CSS the message gives |

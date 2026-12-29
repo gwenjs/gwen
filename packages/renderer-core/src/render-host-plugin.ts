@@ -21,6 +21,7 @@ import type { ViewportRegion } from "./camera-types.js";
 import { cameraHistoryOf } from "./camera-history.js";
 import { createManagerServices } from "./create-manager-services.js";
 import type { LayerManager } from "./layer-manager.js";
+import { watchRootSize } from "./root-size.js";
 
 /** Options accepted by `RenderHostPlugin`. */
 export interface RenderHostOptions {
@@ -83,6 +84,7 @@ export const RenderHostPlugin = definePlugin(renderHostDeclaration, (opts) => {
         if (root === undefined) return;
         host.bindRoot(root);
         host.mount();
+        if (__GWEN_DEV__) watchRootSize(engine, root);
       });
     },
     teardown() {

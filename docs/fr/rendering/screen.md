@@ -255,9 +255,26 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
 Voir [Contexte Async](/fr/advanced/async-context) pour les détails.
 
+## La racine a besoin d'une taille
+
+Les renderers se montent dans un seul élément : `document.body`, ou le `container` de `RenderHostPlugin`. Leurs calques sont en position absolue et le remplissent, donc ils n'ajoutent rien à sa hauteur : un élément qui ne contient que des calques a une hauteur de 0, et rien n'est dessiné. La page que GWEN fabrique donne à `body` la taille de la fenêtre.
+
+En développement, une racine qui contient des calques et a une largeur ou une hauteur de 0 reçoit un avertissement dans la console, `RENDERER:ROOT_NO_SIZE`. Il nomme l'élément, le côté et le CSS à ajouter :
+
+```css
+/* document.body */
+html, body { height: 100%; margin: 0 }
+
+/* votre propre élément : marche quand son parent n'a pas de hauteur */
+#game { height: 100dvh }
+```
+
+La vérification attend environ 2 secondes à l'écran : une taille donnée par une feuille de style ou un script juste après le démarrage ne dit rien. Un onglet caché et un panneau en `display: none` sont attendus. Un `body` avec du texte a une hauteur, il ne reçoit donc aucun avertissement.
+
 ## Référence des erreurs
 
 | Code | Quand | Solution |
 |---|---|---|
 | `RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE` | Navigateur sans `ResizeObserver`, ou Node.js sans service `screenSizeProvider` | Fournir `screenSizeProvider` depuis un plugin runtime et déclarer ce plugin dans `plugins` |
 | `RENDERER:SCREEN_VIEWPORT_NOT_FOUND` | `useScreen('inconnu')` pour un id non enregistré | Vérifier l'id ou déclarer le viewport dans `gwen.config.ts` |
+| `RENDERER:ROOT_NO_SIZE` | Avertissement de développement : la racine contient des calques et a une largeur ou une hauteur de 0 | Ajouter le CSS donné par le message |

@@ -792,6 +792,10 @@ Cause. `screenToWorld` a été appelé avec une caméra perspective. Fix. Utilis
 
 Cause. Le `mount()` d'un renderer a levé une erreur. L'hôte de rendu l'a signalée sur `engine.errors`, a désenregistré ce renderer et a monté les autres. Un `GwenError` levé garde son propre code. Fix. Lisez le `error` de l'événement et corrigez le `mount()` de ce renderer, par exemple un contexte WebGL manquant.
 
+### RENDERER:ROOT_NO_SIZE {#renderer-root-no-size}
+
+Cause. Développement seulement, un avertissement dans la console par élément. L'élément dans lequel les renderers se montent contient des calques et a une largeur ou une hauteur de 0 : ils ne dessinent rien. Jamais levé. Fix. Ajoutez le CSS donné par le message. Pour `body` : `html, body { height: 100%; margin: 0 }`. Pour votre propre élément : `height: 100dvh`, qui marche quand son parent n'a pas de hauteur.
+
 ### RENDERER:CONFORMANCE_FAILED {#renderer-conformance-failed}
 
 Cause. Un service renderer a échoué à `runConformanceTests`, `runSurfaceConformance` ou `runSurfacePluginConformance`. Fix. Mettez le plugin renderer au contrat `RendererService`.

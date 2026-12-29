@@ -180,6 +180,7 @@ enregistrés sur `layerManager` :
 | Signale sur `engine.errors` un renderer dont `mount()` lève une erreur, le désenregistre, monte les autres | `engine:init`, ou `register()` après le démarrage |
 | Appelle `renderViews(views, engine.frame.alpha)` pour chaque surface montée | chaque `engine:render` |
 | Active les stats des renderers | `__GWEN_DEV__ && engine.debug` |
+| Avertit une fois, `RENDERER:ROOT_NO_SIZE`, quand la racine contient des calques et a une [largeur ou hauteur de 0](/fr/rendering/screen#la-racine-a-besoin-d-une-taille) | en développement seulement, après environ 2 s à l'écran |
 | Démonte chaque renderer et retire ses nœuds DOM | `engine.stop()` |
 
 Sans `container` et sans `document` (un engine Node.js), l'hôte enregistre les viewports et ne monte rien.

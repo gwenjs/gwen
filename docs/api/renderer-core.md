@@ -422,6 +422,7 @@ registered on `layerManager`:
 | Reports a renderer whose `mount()` throws on `engine.errors`, unregisters it, mounts the others | `engine:init`, or `register()` after start |
 | Calls `renderViews(views, engine.frame.alpha)` for each mounted surface | each `engine:render` |
 | Enables renderer stats | `__GWEN_DEV__ && engine.debug` |
+| Warns once, `RENDERER:ROOT_NO_SIZE`, when the root holds layers and has a [width or height of 0](/rendering/screen#the-root-needs-a-size) | development only, after about 2 s on screen |
 | Unmounts every renderer and removes its DOM nodes | `engine.stop()` |
 
 With no `container` and no `document` (a Node.js engine), the host registers the viewports and mounts nothing.
