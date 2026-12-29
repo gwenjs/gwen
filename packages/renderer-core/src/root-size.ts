@@ -20,29 +20,34 @@ const warned = new WeakSet<Element>();
 /**
  * Look at `root` after each picture of `engine`, until it has a size or had its warning.
  * A hidden root and a root with no layer are waited for, not given up. `engine.stop()`
- * removes the hook with the other hooks of the render host.
+ * removes the hooks with the other hooks of the render host.
  */
 export function watchRootSize(engine: GwenPluginEngine, root: HTMLElement): void {
   let waited = 0;
-  let last: number | undefined;
-  const release = engine.hooks.hook("engine:render", () => {
+  // The real time since the last picture. The engine gives it pass by pass, and a picture of a
+  // fixed-step loop can follow several passes, or none: it is read at each pass, not at the picture.
+  let sincePicture = 0;
+  const unhookPass = engine.hooks.hook("engine:tick", () => {
+    sincePicture += engine.time.realDeltaTime * 1000;
+  });
+  const unhookPicture = engine.hooks.hook("engine:render", () => {
+    const step = Math.min(sincePicture, MAX_STEP_MS);
+    sincePicture = 0;
     const { clientWidth: width, clientHeight: height } = root;
     if ((width === 0 || height === 0) && !warned.has(root)) {
       // Not on screen (hidden tab, `display: none`, not in the document), or nothing to draw.
       const shown = root.checkVisibility?.() ?? root.getClientRects().length > 0;
       if (root.ownerDocument.hidden || !shown || !hasLayer(root)) {
         waited = 0;
-        last = undefined;
         return;
       }
-      const now = performance.now();
-      if (last !== undefined) waited += Math.min(now - last, MAX_STEP_MS);
-      last = now;
+      waited += step;
       if (waited < WAIT_MS) return;
       warned.add(root);
       engine.logger.child("renderer-core").warn(messageOf(root, width, height));
     }
-    release();
+    unhookPass();
+    unhookPicture();
   });
 }
 
