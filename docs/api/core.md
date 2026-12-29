@@ -1766,6 +1766,14 @@ const check: (cb: (event: ScenePreloadEvent) => void | Promise<void>) => void = 
 
 **Description.** Registers a callback fired on `scene:preload` while this scene is the target. Calls accumulate in call order. Must be called inside a `defineScene()` factory.
 
+`event.kind` is what the scene will be in `scene:stack` once it is in. The listeners, the option `preload` and `onPreload()` read the same value.
+
+| `kind` | When |
+|---|---|
+| `'modal'` | `push` of a scene with `overlay: 'modal'`, also over an open overlay |
+| `'passthrough'` | `push` of a scene with `overlay: 'passthrough'`, also over an open overlay |
+| `'scene'` | Any other load: first scene, `replace`, `back`, `push` of a scene with no `overlay`, every load of a build with `sceneNavigation` off |
+
 **Throws:** `GwenContextError` with code `CORE:OUTSIDE_SCENE_CONTEXT` if called outside a `defineScene()` factory.
 
 **Example:**
@@ -1805,7 +1813,7 @@ export const fromShape = (shape: Shape): SceneOptions => shape;
 | keepAlive | `boolean` | The instance sleeps on `push` and wakes on `back()`. Not with `overlay` |
 | overlay | `'modal' \| 'passthrough'` | Open the scene over the current one instead of replacing it. `modal` holds the simulation. `passthrough` keeps the game running |
 | clock | `'sim' \| 'real'` | The clock of the scene's update phases. An overlay on a modal defaults to `real` |
-| preload | `(event: ScenePreloadEvent) => void \| Promise<void>` | Runs before the scene is entered |
+| preload | `(event: ScenePreloadEvent) => void \| Promise<void>` | Runs before the scene is entered. `event.kind` is listed under [onPreload](#onpreload-cb) |
 | canEnter | `SceneGuard` | Guard run before the scene is entered by `push`, `replace` or `back`. Return `deny()` or `redirect()` to refuse or divert |
 
 **Throws:** `GwenError` with code `CORE:SCENE_KEEPALIVE_OVERLAY` in dev when `keepAlive` and `overlay` are both set. `CORE:FEATURE_DISABLED` when the build has the matching feature off.

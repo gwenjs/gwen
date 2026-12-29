@@ -319,7 +319,7 @@ async function pushOverlay(
   }
   if (overlays.list.length >= MAX_OVERLAYS) return refusal("too-deep");
   const from = topOverlay(nav)?.instance.name ?? nav.current?.name ?? null;
-  const prepared = await prepare(engine, scene, from, nav.running, "push");
+  const prepared = await prepare(engine, scene, from, nav.running, "push", kind);
   if (prepared.kind === "over") return prepared.result;
   const release = engine.time.holdSimulation("navigation");
   try {

@@ -1754,6 +1754,14 @@ const check: (cb: (event: ScenePreloadEvent) => void | Promise<void>) => void = 
 
 **Description.** Enregistre un callback déclenché sur `scene:preload` pendant que cette scène est la cible. Les appels s'accumulent dans l'ordre. Doit être appelé dans la factory d'un `defineScene()`.
 
+`event.kind` est ce que sera la scène dans `scene:stack` une fois entrée. Les écouteurs, l'option `preload` et `onPreload()` lisent la même valeur.
+
+| `kind` | Quand |
+|---|---|
+| `'modal'` | `push` d'une scène avec `overlay: 'modal'`, aussi au-dessus d'une superposition ouverte |
+| `'passthrough'` | `push` d'une scène avec `overlay: 'passthrough'`, aussi au-dessus d'une superposition ouverte |
+| `'scene'` | Tout autre chargement : première scène, `replace`, `back`, `push` d'une scène sans `overlay`, tout chargement d'un build avec `sceneNavigation` désactivé |
+
 **Lève:** `GwenContextError` avec le code `CORE:OUTSIDE_SCENE_CONTEXT` si appelé hors d'une factory `defineScene()`.
 
 **Exemple:**
@@ -1793,7 +1801,7 @@ export const fromShape = (shape: Shape): SceneOptions => shape;
 | keepAlive | `boolean` | L'instance s'endort au `push` et se réveille au `back()`. Pas avec `overlay` |
 | overlay | `'modal' \| 'passthrough'` | Ouvre la scène au-dessus de la courante au lieu de la remplacer. `modal` fige la simulation. `passthrough` laisse le jeu tourner |
 | clock | `'sim' \| 'real'` | L'horloge des phases de mise à jour de la scène. Un overlay `modal` prend `real` par défaut |
-| preload | `(event: ScenePreloadEvent) => void \| Promise<void>` | S'exécute avant l'entrée dans la scène |
+| preload | `(event: ScenePreloadEvent) => void \| Promise<void>` | S'exécute avant l'entrée dans la scène. `event.kind` est décrit sous [onPreload](#onpreload-cb) |
 | canEnter | `SceneGuard` | Garde exécutée avant l'entrée dans la scène par `push`, `replace` ou `back`. Retournez `deny()` ou `redirect()` pour refuser ou détourner |
 
 **Lève:** `GwenError` avec le code `CORE:SCENE_KEEPALIVE_OVERLAY` en dev quand `keepAlive` et `overlay` sont tous deux posés. `CORE:FEATURE_DISABLED` quand le build désactive la fonctionnalité correspondante.

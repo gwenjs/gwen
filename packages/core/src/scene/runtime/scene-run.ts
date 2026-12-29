@@ -3,7 +3,7 @@
  * nor `scene-navigator`, so a build with `sceneNavigation` off keeps neither.
  */
 
-import type { GwenSceneName, ScenePreloadEvent } from "@gwenjs/schema";
+import type { GwenSceneName, SceneStackEntry, ScenePreloadEvent } from "@gwenjs/schema";
 import type { requireEngine } from "../../engine/context";
 import { CoreErrorCodes } from "../../errors.generated.js";
 import { runScenePreload } from "../run-scene-preload.js";
@@ -41,13 +41,17 @@ export async function discardQuietly(
   }
 }
 
-/** Run the callbacks of the option `preload` and of `onPreload()` while `instance` is the target. */
+/**
+ * Run the callbacks of the option `preload` and of `onPreload()` while `instance` is the target.
+ * Only an overlay names its `kind`: every other target is the base scene.
+ */
 export async function preloadInstance(
   engine: SceneEngine,
   scene: SceneFactory,
   instance: PreloadTarget,
   from: GwenSceneName | null,
   verb: ScenePreloadVerb,
+  kind: SceneStackEntry["kind"] = "scene",
 ): Promise<void> {
   const handler = async (event: ScenePreloadEvent): Promise<void> => {
     if (event.to !== instance.name) return;
@@ -58,8 +62,8 @@ export async function preloadInstance(
   engine.hooks.hook("scene:preload", handler);
   try {
     await (from === null
-      ? runScenePreload(engine, from, instance.name)
-      : runScenePreload(engine, from, instance.name, verb));
+      ? runScenePreload(engine, kind, from, instance.name)
+      : runScenePreload(engine, kind, from, instance.name, verb));
   } catch (error) {
     if (error instanceof GwenScenePreloadError) {
       engine.errors.emit({

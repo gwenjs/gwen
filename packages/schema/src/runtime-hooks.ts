@@ -78,6 +78,12 @@ export interface ScenePreloadEvent {
   /** Scene being preloaded. */
   readonly to: GwenSceneName;
   /**
+   * What the scene will be in `scene:stack` once it is in. `modal` or `passthrough`: it opens as an
+   * overlay of this kind. `scene`: it loads as the base scene (first scene, `replace`, `back`, a
+   * `push` of a scene with no `overlay`).
+   */
+  readonly kind: SceneStackEntry["kind"];
+  /**
    * Report work for one task key as `(task, loaded, total)`.
    * `loaded` is clamped into `[0, total]`.
    * A report with `total <= 0`, or a non-finite `loaded` or `total`, is ignored.

@@ -108,7 +108,7 @@ const unsubscribe = useHook('engine:tick', (dt) => {
 
 Ce sont les événements du cycle de vie du moteur auxquels vous pouvez vous abonner. Tous se déclenchent automatiquement ; vous écoutez simplement.
 
-`scene:enter`, `scene:leave`, `scene:stack` et `scene:error` notifient : le runtime appelle chaque écouteur et ne l'attend pas. Un écouteur qui lève une erreur ou rejette va sur le bus d'erreurs (`CORE:PLUGIN_RUNTIME_ERROR`, `context.hook` est le nom du hook) et la navigation continue. Les gates sont attendues : `scene:preload`, `scene:beforeLeave`, `scene:transition:leave` et `scene:transition:enter`.
+`scene:enter`, `scene:leave`, `scene:stack` et `scene:error` notifient : le runtime appelle chaque écouteur et ne l'attend pas. Un écouteur qui lève une erreur ou rejette va sur le bus d'erreurs (`CORE:PLUGIN_RUNTIME_ERROR`, `context.hook` est le nom du hook) et la navigation continue. Les gates sont attendues : `scene:preload`, `scene:beforeLeave`, `scene:transition:leave` et `scene:transition:enter`. L'événement de `scene:preload` dit dans `kind` ce que sera la scène : `scene`, `modal` ou `passthrough` ([valeurs](../api/core.md#onpreload-cb)).
 
 | Événement | Signature | Se déclenche quand |
 |---|---|---|

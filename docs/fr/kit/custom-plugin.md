@@ -358,7 +358,7 @@ export const MyPlugin = definePlugin(() => ({
 }))
 ```
 
-Un plugin participe au préchargement d'une scène à travers `scene:preload`. Enregistrez le handler dans `setup()` avec `engine.hooks.hook`. Le routeur attend ces handlers avant que la scène courante ne parte. Fermer une superposition ne lance aucun préchargement.
+Un plugin participe au préchargement d'une scène à travers `scene:preload`. Enregistrez le handler dans `setup()` avec `engine.hooks.hook`. Le routeur attend ces handlers avant que la scène courante ne parte. Fermer une superposition ne lance aucun préchargement. `event.kind` distingue une scène de base (`scene`) d'une superposition qui s'ouvre (`modal` ou `passthrough`).
 
 ## Les callbacks de frame sont des hooks
 
