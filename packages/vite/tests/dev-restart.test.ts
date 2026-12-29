@@ -312,6 +312,20 @@ describe("a refused dev restart keeps the old config", { timeout: TIMEOUT }, () 
     });
   });
 
+  it("configureServer throw after an early ask keeps old", async () => {
+    // The plugin that asks early makes the refused server run `buildStart` before the other throws.
+    const bad = config("bad", {
+      vite: `plugins: [{ name: "early", async configureServer(server) { await server.pluginContainer.resolveId("/src/main.ts"); } }, { name: "x", configureServer() { throw new Error("late-server"); } }]`,
+    });
+
+    const { root, server } = await refused(bad, "late-server");
+
+    expect({ ...(await answers(server)), types: typed(root) }).toEqual({
+      ...answersOf("old"),
+      types: ["old-auto"],
+    });
+  });
+
   it("invalid config keeps old", async () => {
     const bad = config("bad", { top: "engine: { maxEntities: 0 }," });
 
