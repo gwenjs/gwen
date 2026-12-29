@@ -42,7 +42,7 @@
   "dependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
     "@arethetypeswrong/core": "0.18.5",
-    "publint": "^0.3.25",
+    "publint": "0.3.25",
     "semver": "7.7.4",
     "typescript": "^6.0.2"
   },

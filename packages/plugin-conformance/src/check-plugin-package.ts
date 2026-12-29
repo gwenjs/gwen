@@ -1,4 +1,4 @@
-import { checkAttw } from "./check-attw.js";
+import { checkAttw, packPackage } from "./check-attw.js";
 import { checkAugment } from "./check-augment.js";
 import { checkErrorPrefix } from "./check-error-prefix.js";
 import { CONFORMANCE_CHECK_IDS } from "./check-ids.js";
@@ -128,9 +128,10 @@ export async function checkPluginPackage(
   // A missing target already is an `exports` finding; the artifact checks would repeat it.
   if (exportsFindings.length === 0) {
     const snapshot = await snapshotFindings(context, opts.write === true);
+    const packing = packPackage(context);
     const [publintFindings, attwFindings, readmeFindings] = await Promise.all([
-      checkPublint(context),
-      checkAttw(context),
+      checkPublint(context, packing),
+      checkAttw(context, packing),
       checkReadme(context),
     ]);
     byId["snapshot-values"] = snapshot.values;

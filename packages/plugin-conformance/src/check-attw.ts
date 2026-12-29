@@ -1,11 +1,12 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, open, readFile, rm } from "node:fs/promises";
+import { mkdtemp, open, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { ConformanceErrorCodes } from "./errors.generated.js";
 import { indexJson, isRecord } from "./json.js";
+import { packDirectory, removeFolder } from "./pack-directory.js";
 import type { PackageContext } from "./package-context.js";
 import type { ConformanceFinding } from "./types.js";
 
@@ -14,7 +15,7 @@ const PROBLEMS_URL =
 /** Resolutions the `esm-only` profile ignores. */
 const IGNORED_RESOLUTIONS: readonly string[] = ["node10", "node16-cjs"];
 
-interface Run {
+export interface Run {
   readonly code: number | null;
   readonly stdout: string;
   readonly stderr: string;
@@ -115,40 +116,62 @@ function reason(output: Run): string {
     : `the command could not start (${output.spawnError})`;
 }
 
-/**
- * `attw --pack --profile esm-only` on the tarball `npm pack` makes of the package, run by the attw
- * core in this process.
- */
-export async function checkAttw(context: PackageContext): Promise<readonly ConformanceFinding[]> {
+/** The one `npm pack` of a check, read before its temp folder is removed. */
+export interface Pack {
+  readonly run: Run;
+  /** Paths of the packed files from the package root; `undefined` when npm lists none. */
+  readonly files: readonly string[] | undefined;
+  /** The tarball, or why it cannot be read; `undefined` when npm made none. */
+  readonly tarball: { readonly data: Uint8Array } | { readonly error: unknown } | undefined;
+}
+
+/** `npm pack --ignore-scripts` of the package, with the `npm` of the `PATH`. */
+export async function packPackage(context: PackageContext): Promise<Pack> {
   const scratch = await mkdtemp(path.join(tmpdir(), "gwen-conformance-attw-"));
   try {
-    const [packed, core] = await Promise.all([
-      run(
-        "npm",
-        ["pack", "--ignore-scripts", "--json", "--pack-destination", scratch],
-        context.root,
-        scratch,
-        "pack.json",
-      ),
-      loadAttwCore(),
-    ]);
-    const filename = packed.code === 0 ? tarballName(packed.stdout) : undefined;
-    if (filename === undefined) {
-      return [attwFinding(`npm pack failed: ${reason(packed)}`, "Make npm pack succeed.", context)];
-    }
-    let analysis: unknown;
-    try {
-      const tarball = new Uint8Array(await readFile(path.join(scratch, filename)));
-      analysis = await core?.checkPackage(core.createPackageFromTarballData(tarball));
-    } catch (error) {
-      return [
-        attwFinding(`attw failed: ${checkFailure(error)}`, "Run attw --pack locally.", context),
-      ];
-    }
-    return problemsOf(analysis, context);
+    const packed = await run(
+      "npm",
+      ["pack", "--ignore-scripts", "--json", "--pack-destination", scratch],
+      await packDirectory(context, scratch),
+      scratch,
+      "pack.json",
+    );
+    const { filename, files } = packed.code === 0 ? reportOf(packed.stdout) : {};
+    const tarball =
+      filename === undefined
+        ? undefined
+        : await readFile(path.join(scratch, filename)).then(
+            (data) => ({ data: new Uint8Array(data) }),
+            (error: unknown) => ({ error }),
+          );
+    return { run: packed, files, tarball };
   } finally {
-    await rm(scratch, { recursive: true, force: true });
+    await removeFolder(scratch);
   }
+}
+
+/**
+ * `attw --pack --profile esm-only` on the tarball `npm pack` made of the package, run by the attw
+ * core in this process. The import of the core does not wait for the pack.
+ */
+export async function checkAttw(
+  context: PackageContext,
+  packing: Promise<Pack>,
+): Promise<readonly ConformanceFinding[]> {
+  const [{ run: packed, tarball }, core] = await Promise.all([packing, loadAttwCore()]);
+  if (tarball === undefined) {
+    return [attwFinding(`npm pack failed: ${reason(packed)}`, "Make npm pack succeed.", context)];
+  }
+  let analysis: unknown;
+  try {
+    if ("error" in tarball) throw tarball.error;
+    analysis = await core?.checkPackage(core.createPackageFromTarballData(tarball.data));
+  } catch (error) {
+    return [
+      attwFinding(`attw failed: ${checkFailure(error)}`, "Run attw --pack locally.", context),
+    ];
+  }
+  return problemsOf(analysis, context);
 }
 
 /** The reason of a failed check, as the attw command words it. */
@@ -157,14 +180,24 @@ function checkFailure(error: unknown): string {
   return `error while checking file: ${message.split("\n")[0] ?? ""}`.trim();
 }
 
-function tarballName(stdout: string): string | undefined {
+/** The tarball name and the file list of `npm pack --json`: an array, or an object from npm 12. */
+function reportOf(stdout: string): { filename?: string | undefined; files?: string[] | undefined } {
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(stdout);
-    const first = Array.isArray(parsed) ? parsed[0] : undefined;
-    return isRecord(first) && typeof first.filename === "string" ? first.filename : undefined;
+    parsed = JSON.parse(stdout);
   } catch {
-    return undefined;
+    return {};
   }
+  const entries: unknown[] = isRecord(parsed) ? Object.values(parsed) : [];
+  const first: unknown = Array.isArray(parsed) ? parsed[0] : entries[0];
+  if (!isRecord(first)) return {};
+  const listed: unknown[] | undefined = Array.isArray(first.files) ? first.files : undefined;
+  return {
+    filename: typeof first.filename === "string" ? first.filename : undefined,
+    files: listed?.flatMap((file) =>
+      isRecord(file) && typeof file.path === "string" ? [file.path] : [],
+    ),
+  };
 }
 
 /** What a problem is about: an entry point, or the file that attw names. */
