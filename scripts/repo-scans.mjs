@@ -154,6 +154,7 @@ export const EXEMPT = [
   ["packages/vite/tests/bundle-scene-lean.test.ts", "bundle suite, excluded from the default config: `test:bundle` runs it"],
   ["packages/vite/tests/bundle-size.test.ts", "bundle suite, excluded from the default config: `test:bundle` runs it"],
   ["packages/vite/tests/gwen-debug-option.test.ts", "climbs to `packages/`, reads only its dependencies"],
+  ["packages/vite/tests/provider-prebundle.test.ts", "climbs to `packages/`, reads only its dependencies"],
   ["packages/vite/tests/renderer-scenes-flag.test.ts", "imports the shared vitest aliases, a config"],
   ["packages/vite/tests/scene-default.test.ts", "climbs to `packages/`, reads only its dependencies"],
   ["packages/vite/tests/scene-scan-build.test.ts", "climbs to `packages/`, reads only its dependencies"],
