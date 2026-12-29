@@ -5,6 +5,7 @@
  * unit tests covering construction, inheritance, and cross-package instanceof.
  */
 
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { GwenError } from "../src/errors";
 import * as schema from "../src/index.js";
@@ -273,5 +274,19 @@ describe("GwenError message grammar", () => {
     const withEmpty = new schema.GwenError(code, "detailed message.", {});
     expect(withEmpty.message).toBe(expected);
     expect(withEmpty.docsUrl).toBe(error.docsUrl);
+  });
+});
+
+// ─── GwenErrorPayload ─────────────────────────────────────────────────────────
+
+describe("GwenErrorPayload", () => {
+  it("showOnPage is dev only", () => {
+    const source = readFileSync(new URL("../src/errors.ts", import.meta.url), "utf8");
+    const doc = /\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\s*showOnPage\?: boolean;/.exec(source)?.[1] ?? "";
+    const [first] = doc
+      .replace(/^\s*\* ?/gm, "")
+      .trim()
+      .split(/(?<=\.)\s/);
+    expect(first).toBe("Dev page only: does nothing in a production build.");
   });
 });
