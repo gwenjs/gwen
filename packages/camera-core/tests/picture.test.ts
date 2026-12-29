@@ -4,13 +4,8 @@
  * `CameraCorePlugin`; the pictures are what `readCameraPose` draws in `engine:render`.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  addCameraShake,
-  CameraPath,
-  CameraShake,
-  setCameraPath,
-  setCameraViewport,
-} from "../src/index.js";
+import { addCameraShake, CameraPath, CameraShake } from "../src/index.js";
+import { setCameraPath, setCameraViewport } from "../src/index.js";
 import { makeTargets } from "./helpers/follow-target.js";
 import {
   addCamera,
@@ -141,11 +136,8 @@ describe("the pictures of a camera with no place", () => {
 
     // A new camera on a path starts no path on a picture: it is drawn where it is.
     const onPath = addCamera(engine, { priority: 2, x: 7, y: 8, noPlace: 0 }, "minimap");
-    setCameraPath(engine, onPath, {
-      waypoints: [{ position: { x: 50, y: 60, z: 0 }, duration: 1 }],
-      elapsed: 0,
-      opts: {},
-    });
+    const waypoints = [{ position: { x: 50, y: 60, z: 0 }, duration: 1 }];
+    setCameraPath(engine, onPath, { waypoints, elapsed: 0, opts: {} });
     engine.addComponent(onPath, CameraPath, { index: 0, progress: 0 });
     await show(engine, 1, SHORT);
     expect(cameras.get("minimap")?.worldTransform.position).toEqual({ x: 7, y: 8, z: 0 });
@@ -162,7 +154,7 @@ describe("the pictures of a camera with no place", () => {
     engine.hooks.hook("camera:switch", ({ viewportId }) => void events.push(`to ${viewportId}`));
     const hero = targets.spawn(400, 200);
     follow(engine, shaken, hero);
-    addCameraShake(engine, shaken, 1, { decay: 0.5, maxX: 40, maxY: 40 });
+    addCameraShake(engine, shaken, 1, { decay: 0.5, maxOffset: 40 });
     await untilStep(engine);
     const cameras = engine.inject("cameraManager");
     const pushed = cameras.get("main");
