@@ -79,9 +79,11 @@ In 3D the node of `useTransform3D()` and its children are there at once. Under a
 - The character pushes the dynamic bodies it walks into. `applyImpulsesToDynamic: false` turns this off.
 - A hero released to a pool keeps its controller, one of the 32.
 
-A hero who stands still against a wall 0.1 m thick can end behind it, as before. 9 of 800 runs against walls of 0.1 and 0.2 m did, all on the thin one, with doors at 1 and 5 m/s at 30 Hz and at 2 m/s at 60 Hz. So can a hero between two doors that come at once in a corner of thin walls: 16 of 2,560 runs.
+A hero who stands still can end behind a thin wall. With gravity added at each frame, on the ground too, no run of the grid did: do that. With a vertical speed of 0 on the ground, 207 of 3,240 runs did: 155 with a wall 0.1 m thick and 52 with one 0.2 m thick (wall 0 to 0.3 m behind the hero, doors at 0.25 to 8 m/s, 30, 60 and 120 Hz). So can a hero between two doors that come at once in a corner of thin walls: 16 of 2,560 runs.
 
 A door can also stay inside the hero while it pushes, without going through: about 0.13 m at 4 m/s and 0.27 m at 8 m/s for a hero who stands still on a still floor (default options, 30 Hz), less with a slower door, and a walking hero can be entered too.
+
+With either value of `slideOnSteepSlopes`, a hero that a door crushes against a wall or a crate can climb on it.
 
 A 3D lift that comes down on a hero goes through it: the hero sinks into the floor, then ends on top of the lift. To stop the lift, put a sensor under it and stop it when the sensor tells of the hero. The sensor tells of the floor too: sort by entity, or use a group.
 
