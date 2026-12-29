@@ -53,6 +53,8 @@ const levelScenarios = [
   "failed save with the kept text",
   "push on itself",
   "rollback fails",
+  "return fails after a failed preload",
+  "kept past a failed preload",
   "other name",
   "restart in place",
   "overlay",

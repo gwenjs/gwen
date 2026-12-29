@@ -16,6 +16,8 @@ declare global {
       name: string,
       params?: Readonly<Record<string, unknown>>,
     ) => Promise<string>;
+    /** A `replace` whose promise the game does not read: a failure ends as a rejection. */
+    __ask?: (name: string, params?: Readonly<Record<string, unknown>>) => void;
   }
 }
 
@@ -86,6 +88,7 @@ export default definePlugin(() => ({
     window.__move = (verb, name, params) =>
       engine.inject("scenes")[verb](name, params)
         .then((result) => (result.ok ? "ok" : result.reason), String);
+    window.__ask = (name, params) => void engine.inject("scenes").replace(name, params);
   },
 }));
 `,

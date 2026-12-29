@@ -18,7 +18,7 @@ const PAUSE = "src/scenes/pause.ts";
  * an `onEnter` waits for the event `go`.
  */
 const source = (name: string, head = "", options = ""): string =>
-  `import { defineScene, onEnter } from "@gwenjs/core/scene";
+  `import { defineScene, onEnter, onPreload } from "@gwenjs/core/scene";
 
 export const ${name} = defineScene("${name}", ({ params }) => {
   ${head}
@@ -28,6 +28,9 @@ export const ${name} = defineScene("${name}", ({ params }) => {
   };
   if (params.fails === "factory") boom(params.text);
   if (page.broken === params.at) boom("boom " + params.at);
+  onPreload(() => {
+    if (params.fails === "preload") boom(params.text);
+  });
   onEnter(async () => {
     if (params.fails === "enter") boom(params.text);
     if (page.hold) await new Promise((done) => addEventListener("go", done, { once: true }));
@@ -51,7 +54,7 @@ globalThis.__spark = Spark;
 
 interface Params {
   readonly at: string;
-  readonly fails?: "factory" | "enter";
+  readonly fails?: "factory" | "enter" | "preload";
   readonly text?: string;
   readonly raw?: boolean;
 }
@@ -59,6 +62,8 @@ interface Params {
 /** The level that fails. `RAW` has no stack: no save of a file marks its message. */
 const B = { at: "b", fails: "factory", text: "boom b" } as const;
 const RAW = { ...B, raw: true } as const;
+/** A level whose preload fails: the move rejects, and no message shows. */
+const UNLOADED = { at: "b", fails: "preload", text: "no preload" } as const;
 
 const move = (page: Page, verb: "replace" | "push" | "close", name: string, params?: Params) =>
   page.evaluate(([how, to, given]) => window.__move?.(how, to, given), [
@@ -72,7 +77,12 @@ async function fail(page: Page, params: Params = B): Promise<void> {
   expect(await move(page, "replace", "level", params)).toContain(params.text);
 }
 
-const entered = (page: Page, log: string) =>
+/** Ask for a level whose preload fails. Back once the game is back where it can be. */
+async function unloaded(page: Page): Promise<void> {
+  expect(await move(page, "replace", "level", UNLOADED)).toContain("Preload of scene");
+}
+
+const entered = (page: Page, log: string | RegExp) =>
   expect(page.locator("html")).toHaveAttribute("data-entered", log);
 
 /** One message, of `text`. */
@@ -83,22 +93,44 @@ async function shows(page: Page, text: string): Promise<void> {
 
 const gone = (page: Page) => expect(alerts(page)).toHaveCount(0);
 
+/** Make each start of the level `at` fail. */
+const broken = (page: Page, at: string) =>
+  page.evaluate((value) => void (document.documentElement.dataset["broken"] = value), at);
+
 async function close(page: Page): Promise<void> {
   await alerts(page).getByRole("button").click();
   await gone(page);
 }
 
-/** Save the level with `text` and wait for the `times`th line of the terminal that holds `line`. */
-async function saved(app: App, text: string, line: string, times = 1): Promise<void> {
-  await save(app, LEVEL, text);
-  await expect.poll(() => app.terminal.filter((each) => each.includes(line)).length).toBe(times);
+let saves = 0;
+
+/**
+ * Save the level with `text` and a mark of this save, and wait for the report of the code that
+ * holds the mark. The dev server can apply one save twice: a count of its lines says nothing.
+ */
+async function saved(app: App, page: Page, text: string, report = "applied"): Promise<void> {
+  const mark = String(++saves);
+  await save(app, LEVEL, `${text}document.documentElement.dataset.saved = "${mark}";\n`);
+  await expect(page.locator("html")).toHaveAttribute("data-reported", `${mark} ${report}`);
 }
 
-const APPLIED = "applied scene level (1)";
-const REFUSED = "not applied scene level";
+/** As the page prints the report of the level, `data-reported` takes the mark of the code in. */
+const markReports = (page: Page): Promise<void> =>
+  page.addInitScript(() => {
+    const print = console.info.bind(console);
+    console.info = (...line: unknown[]) => {
+      print(...line);
+      const [text] = line;
+      const data = document.documentElement.dataset;
+      if (typeof text !== "string" || !text.includes("scene level")) return;
+      const report = text.includes("not applied") ? "refused" : "applied";
+      data["reported"] = `${data["saved"]} ${report}`;
+    };
+  });
 
 /** A game in the level `a`. */
 async function inA(page: Page, files: Record<string, string> = {}): Promise<App> {
+  await markReports(page);
   const app = await boot(page, { files: { ...PROBE_FILE, [LEVEL]: GOOD, ...files } });
   expect(await move(page, "replace", "level", { at: "a" })).toBe("ok");
   await entered(page, "a");
@@ -125,11 +157,11 @@ test("kept past a save", async ({ page }) => {
   const app = await inA(page);
   await fail(page);
   // The saved file is in the stack of the message, and only `a` starts again.
-  await saved(app, `${GOOD}// 1\n`, APPLIED);
-  await entered(page, "aaa");
+  await saved(app, page, GOOD);
+  await entered(page, /^aaa+$/);
   await shows(page, "boom b");
   expect(await move(page, "replace", "level", { at: "b" })).toBe("ok");
-  await entered(page, "aaab");
+  await entered(page, /^aaa+b$/);
   await gone(page);
 });
 
@@ -141,31 +173,37 @@ test("closed for good", async ({ page }) => {
   await fail(page, RAW);
   await shows(page, "boom b");
   await close(page);
-  await saved(app, `${GOOD}// 1\n`, APPLIED);
+  await saved(app, page, GOOD);
   await gone(page);
   // A save that fails shows its own failure, and the good save after it leaves nothing.
-  await saved(app, source("level", 'throw "boom b";'), REFUSED);
+  await saved(app, page, source("level", 'throw "boom b";'), "refused");
   await shows(page, "boom b");
-  await saved(app, `${GOOD}// 2\n`, APPLIED, 2);
+  await saved(app, page, GOOD);
   await gone(page);
-  // Closed before the game is back.
-  await page.evaluate(() => void (document.documentElement.dataset["hold"] = "yes"));
-  const moved = fail(page, RAW);
+  // Closed before the game is back, in a move the game does not read: its rejection says nothing.
+  await page.evaluate((params) => {
+    document.documentElement.dataset["hold"] = "yes";
+    addEventListener("unhandledrejection", () => {
+      document.documentElement.dataset["rejected"] = "yes";
+    });
+    window.__ask?.("level", params);
+  }, RAW);
   await shows(page, "boom b");
   await close(page);
   await page.evaluate(() => {
     delete document.documentElement.dataset["hold"];
     dispatchEvent(new Event("go"));
   });
-  await moved;
-  await saved(app, `${GOOD}// 3\n`, APPLIED, 3);
+  await expect(page.locator("html")).toHaveAttribute("data-rejected", "yes");
+  await gone(page);
+  await saved(app, page, GOOD);
   await gone(page);
   // A save refused for an actor alone: the level starts again, and only the actor has a message.
-  await saved(app, sparked(""), APPLIED, 4);
+  await saved(app, page, sparked(""));
   await fail(page, RAW);
   await close(page);
   await page.evaluate("__spark._plugin.spawn()");
-  await saved(app, sparked('throw new Error("spark boom");'), REFUSED, 2);
+  await saved(app, page, sparked('throw new Error("spark boom");'), "refused");
   await shows(page, "spark boom");
 });
 
@@ -182,9 +220,9 @@ test("failed save with the kept text", async ({ page }) => {
   const app = await inA(page);
   await fail(page, RAW);
   await shows(page, "boom b");
-  await saved(app, source("level", 'throw "boom b";'), REFUSED);
+  await saved(app, page, source("level", 'throw "boom b";'), "refused");
   await shows(page, "boom b");
-  await saved(app, `${GOOD}// 1\n`, APPLIED);
+  await saved(app, page, GOOD);
   await gone(page);
 });
 
@@ -199,40 +237,60 @@ test("rollback fails", async ({ page }) => {
   await inA(page);
   await fail(page);
   await shows(page, "boom b");
-  const broken = (at: string) =>
-    page.evaluate((value) => void (document.documentElement.dataset["broken"] = value), at);
   const good = async (): Promise<void> => {
-    await broken("");
+    await broken(page, "");
     expect(await move(page, "replace", "level", { at: "c" })).toBe("ok");
     await gone(page);
   };
   // `b` fails, then the return to `a` too: no scene is in.
-  await broken("a");
+  await broken(page, "a");
   await fail(page);
   await shows(page, "boom a");
   await good();
   // A failure with no scene in place: nothing to go back to.
-  await broken("c");
+  await broken(page, "c");
   await fail(page);
   await fail(page, { ...B, text: "boom alone" });
   await shows(page, "boom alone");
   await good();
 });
 
+test("return fails after a failed preload", async ({ page }) => {
+  await inA(page);
+  await broken(page, "a");
+  await unloaded(page);
+  await shows(page, "boom a");
+  await broken(page, "");
+  // No rollback to tell of: this good start removes the message.
+  expect(await move(page, "replace", "level", { at: "c" })).toBe("ok");
+  await gone(page);
+});
+
+test("kept past a failed preload", async ({ page }) => {
+  await inA(page);
+  await fail(page);
+  await shows(page, "boom b");
+  await unloaded(page);
+  await entered(page, "aaa");
+  await shows(page, "boom b");
+});
+
 test("other name", async ({ page }) => {
+  await markReports(page);
   const app = await boot(page, { files: { ...PROBE_FILE, [LEVEL]: GOOD } });
   await fail(page);
   await shows(page, "boom b");
   // No level is in place: the good save removes the message.
-  await saved(app, `${GOOD}// 1\n`, "applied scene level (0)");
+  await saved(app, page, GOOD);
+  await expect.poll(() => app.terminal.join("\n")).toContain("applied scene level (0)");
   await gone(page);
 });
 
 test("restart in place", async ({ page }) => {
   const app = await inA(page);
-  await saved(app, source("level", 'throw new Error("save boom");'), REFUSED);
+  await saved(app, page, source("level", 'throw new Error("save boom");'), "refused");
   await shows(page, "save boom");
-  await saved(app, `${GOOD}// 1\n`, APPLIED);
+  await saved(app, page, GOOD);
   await gone(page);
 });
 
