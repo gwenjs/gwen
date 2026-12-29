@@ -149,6 +149,38 @@ describe("gwen:features — module rules in a build", { timeout: TIMEOUT }, () =
     expect((await flagsOf([requiredFeature("sceneStack", "@acme/menus")])).STACK).toBe(true);
   });
 
+  it("a negative number in a level lets the unused part leave the bundle", async () => {
+    const levels: ModuleFeatureInput = {
+      name: "levelEnemies",
+      module: "@acme/levels",
+      required: false,
+      flag: "__ACME_LEVEL_ENEMIES__",
+      uses: [{ call: "defineLevel", from: "@acme/levels", option: "enemies" }],
+      with: [],
+      packages: [],
+    };
+    writePackage("@acme/levels", {
+      "index.js": [
+        `export const defineLevel = (level) => {`,
+        `  if (${flagRead("__ACME_LEVEL_ENEMIES__")}) level.brain = "ENEMY_CODE";`,
+        `  return level;`,
+        `};`,
+        ``,
+      ].join("\n"),
+    });
+    const bundleOf = async (level: string): Promise<string> => {
+      write(
+        "main.js",
+        `${MAIN}import { defineLevel } from "@acme/levels";\nexport const cave = defineLevel(${level});\n`,
+      );
+      await flagsOf([levels]);
+      return fs.readFileSync(path.join(root, `dist-${run}`, "out.js"), "utf8");
+    };
+    const block = `blocks: [{ x: -500, at: [-500, 279], w: 2 * 40 }]`;
+    expect(await bundleOf(`{ ${block} }`)).not.toContain("ENEMY_CODE");
+    expect(await bundleOf(`{ ${block}, enemies: [{ x: -20 }] }`)).toContain("ENEMY_CODE");
+  });
+
   it("two modules each own their flag", async () => {
     const modules = [AUDIO_FEATURE, CAMERA_FEATURE];
     write(
