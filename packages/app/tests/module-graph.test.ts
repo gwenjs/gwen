@@ -25,7 +25,8 @@ interface LeafOptions {
   a?: number;
   b?: number | undefined;
   rec?: { x?: number; y?: number; z?: number };
-  list?: number[];
+  list?: number[] | undefined;
+  text?: string;
 }
 
 /** The modules whose `setup` ran, in order, and the options each one got. */
@@ -217,6 +218,44 @@ describe("a module brought by a module", () => {
     expect(got.get("low")).toEqual({ a: 5, b: 1, rec: { x: 1, y: 2, z: 3 }, list: [3] });
   });
 
+  it("merge order past what a print shows", async () => {
+    const list = (last: number): number[] => [...Array<number>(150).fill(0), last];
+    let seen: number | undefined;
+    const low = defineGwenModule<LeafOptions>({
+      meta: { name: "low" },
+      setup: (options) => {
+        seen = options.list?.at(-1) ?? options.a;
+      },
+    });
+    const long = defineGwenModule<LeafOptions>({
+      meta: { name: "long" },
+      defaults: { list: list(1) },
+      modules: (options) => ({ low: low({ list: options.list }) }),
+      setup() {},
+    });
+    const getter = defineGwenModule<LeafOptions>({
+      meta: { name: "getter" },
+      defaults: { a: 1 },
+      modules: (options) => ({
+        low: low({
+          get a() {
+            return options.a ?? 0;
+          },
+        }),
+      }),
+      setup() {},
+    });
+    const run = async (modules: readonly Entry[]): Promise<number | undefined> => {
+      await setup(modules);
+      return seen;
+    };
+
+    expect({
+      list: await run([long(), kit("top", () => ({ long: long({ list: list(2) }) }))()]),
+      getter: await run([getter(), kit("top", () => ({ getter: getter({ a: 2 }) }))()]),
+    }).toEqual({ list: 2, getter: 2 });
+  });
+
   it("kits disagree", async () => {
     const low = leaf("low");
     const a = kit("kit-a", () => ({ low: low({ rec: { x: 900 } }) }));
@@ -349,6 +388,21 @@ describe("a module brought by a module", () => {
     ran = [];
     await setup([chain(0)]);
     expect(ran).toEqual(Array.from({ length: 12 }, (_, at) => `level-${11 - at}`));
+  });
+
+  it("failing modules past what a print shows", async () => {
+    let calls = 0;
+    const low = leaf("low");
+    const drift = async (name: string, options: () => LeafOptions): Promise<string[]> => {
+      const module = kit(name, () => ({ low: low(options()) }));
+      return (await refusal([module])).issues.map((issue) => issue.received);
+    };
+    const endless = (name: string) => [`"${name}" still changes them after 64 reads`];
+
+    expect({
+      item: await drift("item", () => ({ list: [...Array<number>(100).fill(0), ++calls] })),
+      text: await drift("text", () => ({ text: "x".repeat(10_000) + ++calls })),
+    }).toEqual({ item: endless("item"), text: endless("text") });
   });
 
   it("local brings", async () => {
