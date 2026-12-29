@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
-import { mergeConfig, type Plugin } from "vite";
+import { mergeConfig, type ConfigEnv, type Plugin } from "vite";
 import { writeScenesDts } from "@gwenjs/app";
 import { resolveGwenConfig, GwenApp, type ResolvedGwenConfig } from "@gwenjs/app/resolve";
 import type { GwenFeaturesConfig, PluginDeclaration } from "@gwenjs/schema";
@@ -237,12 +237,12 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     name: "gwen",
     enforce: "pre",
 
-    async config(userConfig: { root?: string }) {
+    async config(userConfig: { root?: string }, env?: ConfigEnv) {
       const root = userConfig.root ?? process.cwd();
       projectRoot = root;
       // The list of plugins has just been loaded from this folder: it is the same load, so that
       // `gwen.config.ts`, each `setup` and each extender run once.
-      const listed = project.reuse(root);
+      const listed = project.reuse(root, userConfig, env);
       if (listed !== undefined) return listed;
       dropLoad();
       await _loadModules(root);

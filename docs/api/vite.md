@@ -21,7 +21,7 @@ The plugin of a game: it reads `gwen.config.ts`. `gwen build` and `gwen dev` add
 
 With a game in `./game` and a `vite.config.ts` above it, write `root: './game'` in the config and `gwen({ root: './game' })` in its plugins.
 
-A folder without `gwen.config.ts` adds no plugin and raises no error. When that folder is not the Vite root and the Vite root adds a plugin, the build and the dev server fail with `VITE:PROJECT_ROOT_MISMATCH`: the message holds both folders and the line to write. When only the folder of the list adds plugins, the Vite logger warns once, with the same line.
+A folder without `gwen.config.ts` adds no plugin and raises no error. When that folder is not the Vite root and Vite would run a plugin of the Vite root, the build and the dev server fail with `VITE:PROJECT_ROOT_MISMATCH`: the message holds both folders and the line to write. A plugin left out by `apply`, `false`, or a promise of nothing does not count. `vite preview` only warns. When only the folder of the list has a plugin that runs, the Vite logger warns once that it runs in this game.
 
 ---
 

@@ -54,7 +54,7 @@ Vite then sorts the whole list by `enforce`: `'pre'`, then no value, then `'post
 
 A module `setup` can run several times in one command, and each run makes new plugins. Only the plugins of the last run are used. Make no side effect in `setup`: put it in a hook of the plugin.
 
-Vite reads its plugin list before it gives its `root`. GWEN reads that list from the current folder. With a `vite.config.ts` run from another folder, name the game folder: `gwen({ root })` (see [`@gwenjs/vite`](/api/vite#gwen-options)). Without it, a plugin of the game or of a module would not run: the build and the dev server fail with `VITE:PROJECT_ROOT_MISMATCH`.
+Vite reads its plugin list before it gives its `root`. GWEN reads that list from the current folder. With a `vite.config.ts` run from another folder, name the game folder: `gwen({ root })` (see [`@gwenjs/vite`](/api/vite#gwen-options)). Without it, a plugin of the game or of a module that Vite would run is left out: the build and the dev server fail with `VITE:PROJECT_ROOT_MISMATCH`, and `vite preview` warns.
 
 ## From a Module
 

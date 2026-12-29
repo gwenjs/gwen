@@ -8,7 +8,7 @@ import * as path from "node:path";
 import { GwenConfigLoadError } from "@gwenjs/app/resolve";
 import { GwenError } from "@gwenjs/schema";
 import type { ViteUserConfig } from "@gwenjs/kit";
-import type { Logger, Plugin, PluginOption } from "vite";
+import type { ConfigEnv, Logger, Plugin, PluginOption, UserConfig } from "vite";
 import { ViteErrorCodes } from "./errors.generated.js";
 
 export interface RootOption {
@@ -26,21 +26,31 @@ interface Listed {
   readonly folder: string;
   /** Absent when the folder has no `gwen.config` file. */
   readonly config: ViteUserConfig | undefined;
-  /** Decided when the list is read: the next load empties the array of the modules' plugins. */
-  readonly adds: boolean;
+  /** Copied when the list is read: the next load empties the array of the modules' plugins. */
+  readonly plugins: PluginOption[];
+}
+
+/** What Vite gives the `apply` of a plugin. */
+interface Resolution {
+  readonly config: UserConfig;
+  readonly env: ConfigEnv;
 }
 
 export interface ProjectPlugins {
   /** The last item of `gwen()`. */
   readonly item: Plugin & PromiseLike<PluginOption[]>;
-  /** The config the list already resolved for `root`, `undefined` when `root` must be loaded. */
-  reuse(root: string): ViteUserConfig | undefined;
+  /**
+   * The config the list already resolved for `root`, `undefined` when `root` must be loaded.
+   * `env` is absent in the load of the list itself.
+   */
+  reuse(root: string, config: UserConfig, env: ConfigEnv | undefined): ViteUserConfig | undefined;
   /**
    * Takes the plugins out of a resolved config: Vite reads them from the list only.
-   * Throws `VITE:PROJECT_ROOT_MISMATCH` when the list is of another folder and `root` adds one.
+   * Rejects with `VITE:PROJECT_ROOT_MISMATCH` when the list is of another folder and Vite would run
+   * a plugin of `root`, outside a preview.
    */
-  take(root: string, resolved: ViteUserConfig): ViteUserConfig;
-  /** Logs that the list and Vite's root are two folders, when only the list's folder adds a plugin. */
+  take(root: string, resolved: ViteUserConfig): Promise<ViteUserConfig>;
+  /** Logs the warning of a list read from another folder than Vite's root. */
   report(logger: Pick<Logger, "warn">): void;
 }
 
@@ -56,8 +66,24 @@ function isPluginOption(value: unknown): value is PluginOption {
   return typeof value === "object" || value === false;
 }
 
-function addsPlugin(option: PluginOption | readonly PluginOption[]): boolean {
-  return Array.isArray(option) ? option.some(addsPlugin) : Boolean(option);
+/** The items of nested lists, as they are now. A promise stays one item. */
+function items(option: PluginOption): PluginOption[] {
+  return Array.isArray(option) ? option.flatMap(items) : [option];
+}
+
+/** True when Vite would run a plugin of `option`: awaited, flattened, then filtered by `apply`. */
+async function runs(option: PluginOption, resolution: Resolution): Promise<boolean> {
+  const value = await option;
+  if (Array.isArray(value)) {
+    const each = await Promise.all(value.map((item) => runs(item, resolution)));
+    return each.includes(true);
+  }
+  if (!value) return false;
+  const apply = "apply" in value ? value.apply : undefined;
+  if (!apply) return true;
+  const { config, env } = resolution;
+  if (typeof apply !== "function") return apply === env.command;
+  return Boolean(apply({ ...config, mode: env.mode }, env));
 }
 
 function realFolder(folder: string): string {
@@ -66,21 +92,26 @@ function realFolder(folder: string): string {
 }
 
 /**
- * The one decision on a list read from another folder than Vite's `root`: an error when a plugin of
- * `root` would be lost, else a warning when the list holds one.
+ * The one decision on a list read from another folder than Vite's `root`: an error when Vite would
+ * run a plugin of `root`, a warning in a preview, or when only the list's folder has one.
  */
-function rootMismatch(
+async function rootMismatch(
   listed: Listed,
   root: string,
-  plugins: readonly PluginOption[],
-): string | undefined {
+  plugins: PluginOption[],
+  resolution: Resolution,
+): Promise<string | undefined> {
   if (realFolder(listed.folder) === realFolder(root)) return undefined;
-  const lost = addsPlugin(plugins);
-  if (!lost && !listed.adds) return undefined;
   const vite = path.resolve(root);
-  const what = `The Vite plugins were read from ${listed.folder}, not from the Vite root ${vite}: the plugins added in ${vite} do not run. Write gwen({ root: "${vite}" }).`;
-  if (lost) throw new GwenError(ViteErrorCodes.PROJECT_ROOT_MISMATCH, what);
-  return `[gwen-vite] ${what}`;
+  const read = `The Vite plugins were read from ${listed.folder}, not from the Vite root ${vite}:`;
+  const line = `gwen({ root: ${JSON.stringify(vite)} })`;
+  if (await runs(plugins, resolution)) {
+    const lost = `${read} the plugins added in ${vite} do not run`;
+    if (resolution.env.isPreview) return `[gwen-vite] ${lost} in this preview. Write ${line}.`;
+    throw new GwenError(ViteErrorCodes.PROJECT_ROOT_MISMATCH, `${lost}. Write ${line}.`);
+  }
+  if (!(await runs(listed.plugins, resolution))) return undefined;
+  return `[gwen-vite] ${read} the plugins added in ${listed.folder} run in this game. To run those of the Vite root instead, write ${line}.`;
 }
 
 export function createProjectPlugins(options: {
@@ -91,6 +122,7 @@ export function createProjectPlugins(options: {
   let listed: Listed | undefined;
   /** The list of the running resolution, when the hook has to load again. */
   let other: Listed | undefined;
+  let asked: Resolution | undefined;
   let added: PluginOption[] = [];
   let warning: string | undefined;
 
@@ -104,7 +136,7 @@ export function createProjectPlugins(options: {
     } catch (error) {
       if (!isMissingConfig(error)) throw error;
     }
-    listed = { folder, config, adds: addsPlugin(added) };
+    listed = { folder, config, plugins: items(added) };
     return added;
   }
 
@@ -117,7 +149,8 @@ export function createProjectPlugins(options: {
         return list().then(onFulfilled, onRejected);
       },
     },
-    reuse(root) {
+    reuse(root, config, env) {
+      asked = env === undefined ? undefined : { config, env };
       const read = listed;
       listed = undefined;
       warning = undefined;
@@ -125,9 +158,11 @@ export function createProjectPlugins(options: {
       other = same ? undefined : read;
       return same ? read.config : undefined;
     },
-    take(root, { plugins, ...config }) {
+    async take(root, { plugins, ...config }) {
       added = isPluginOption(plugins) ? [plugins] : [];
-      warning = other === undefined ? undefined : rootMismatch(other, root, added);
+      if (other !== undefined && asked !== undefined) {
+        warning = await rootMismatch(other, root, added, asked);
+      }
       return config;
     },
     report(logger) {
