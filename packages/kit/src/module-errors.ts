@@ -22,7 +22,11 @@ export class GwenModuleDefinitionError extends GwenError {
   readonly fields: readonly string[];
 
   constructor(module: string, fields: readonly string[]) {
-    super(KitErrorCodes.MODULE_INVALID, `Module "${module}" is invalid: ${fields.join(", ")}.`, {
+    const reserved = fields.includes("defaults.modules")
+      ? ' "modules" is the key of the brought modules: rename the option.'
+      : "";
+    const message = `Module "${module}" is invalid: ${fields.join(", ")}.${reserved}`;
+    super(KitErrorCodes.MODULE_INVALID, message, {
       composable: "defineGwenModule",
       hint: __GWEN_DEV__
         ? "Give the module a non-empty meta.name and a setup function, or build it with defineGwenModule from @gwenjs/kit."
