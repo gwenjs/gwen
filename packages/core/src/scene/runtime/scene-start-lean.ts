@@ -11,6 +11,7 @@ import { addOnStop, enableScopeOwnership, wakeScene } from "../../context/scope-
 import { createDisposable } from "../../disposable.js";
 import type { requireEngine } from "../../engine/context";
 import { unwrapEngine } from "../../engine/engine-local.js";
+import { publishTransforms } from "../../engine/engine-internals.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { notifyEnter, notifyError } from "./scene-notify";
 import type { SceneFactory } from "./define-scene";
@@ -154,6 +155,7 @@ async function enter(engine: SceneEngine, scene: LeanScene): Promise<void> {
   for (const handle of scene.handles) handle._sceneResume();
   scene.entered = true;
   wakeScene(unwrapEngine(engine), scene.scope);
+  publishTransforms(unwrapEngine(engine)); // a picture before the first step draws the scene
   notifyEnter(engine, scene.name, undefined);
 }
 
