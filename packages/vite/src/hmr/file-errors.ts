@@ -27,8 +27,9 @@ export function wasRead(
 
 /** A module that could not be fetched, such as a syntax error: the overlay of Vite says it. */
 function notFetched(error: unknown): boolean {
-  const failure = /dynamically imported module|Importing a module script/;
-  return error instanceof TypeError && failure.test(error.message);
+  if (!(error instanceof TypeError)) return false;
+  const failures = ["dynamically imported module", "Importing a module script"];
+  return failures.some((failure) => error.message.includes(failure));
 }
 
 /** Import the URL the client of Vite imported: the same module, or the same throw, run once. */
@@ -36,7 +37,8 @@ async function readAgain(hot: HotLike, base: string, update: Record<string, unkn
   const [path = "", query] = String(update.acceptedPath).split("?");
   const flag = update.explicitImportRequired === true ? "import&" : "";
   const rest = query === undefined ? "" : `&${query}`;
-  const url = `${base.replace(/\/$/, "")}${path}?${flag}t=${String(update.timestamp)}${rest}`;
+  const root = base.endsWith("/") ? base.slice(0, -1) : base;
+  const url = `${root}${path}?${flag}t=${String(update.timestamp)}${rest}`;
   // A file that throws again is shown anew, closed or not.
   dropFileError(path);
   let read: Record<string, unknown>;
