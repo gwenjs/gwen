@@ -15,9 +15,9 @@ import { afterAll, describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 const tscBin = require.resolve("typescript/bin/tsc");
-const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
-const fixtures = "packages/integration/tests/fixtures/module-declarations";
-const fixtureRoot = join(repoRoot, fixtures);
+const fixtureRoot = fileURLToPath(new URL("./fixtures/module-declarations/", import.meta.url));
+/** Where `tsc` puts the fixtures under `outDir`: the `rootDir` of their config is the repository. */
+const EMITTED = "packages/integration/tests/fixtures/module-declarations";
 const TSC_TIMEOUT_MS = 180_000;
 /** The helpers of `GwenModuleFactory`: none is exported, so none may show in a declaration. */
 const HELPERS = /module\/factory|\b(Brought|BringerArgument|Factory(Slots|Argument|Call))\b/;
@@ -80,26 +80,18 @@ interface Build {
   game: Diagnostic[];
 }
 
+let outDir: string | undefined;
 let built: Build | undefined;
 
 /** Emits the modules under a temporary folder, then checks the game files beside them. */
 function build(): Build {
   if (built !== undefined) return built;
-  const out = mkdtempSync(join(tmpdir(), "module-declarations-"));
-  // `rootDir` is the repository: the sources `tsc` reaches must not emit beside themselves.
-  const emit = runTsc(fixtureRoot, ["--rootDir", repoRoot, "--outDir", out]);
-  const game = join(out, fixtures, "game");
+  const out = (outDir ??= mkdtempSync(join(tmpdir(), "module-declarations-")));
+  // `rootDir` covers the sources `tsc` reaches: none of them emits beside itself.
+  const emit = runTsc(fixtureRoot, ["--outDir", out]);
+  const game = join(out, EMITTED, "game");
   cpSync(join(fixtureRoot, "game"), game, { recursive: true });
-  const config = {
-    extends: join(repoRoot, "tsconfig.base.json"),
-    compilerOptions: {
-      noEmit: true,
-      skipLibCheck: true,
-      types: ["node"],
-      typeRoots: [join(repoRoot, "packages/integration/node_modules/@types")],
-    },
-    include: ["*.ts"],
-  };
+  const config = { extends: join(fixtureRoot, "tsconfig.game.json"), include: ["*.ts"] };
   writeFileSync(join(game, "tsconfig.json"), JSON.stringify(config));
   built = { out, emit, game: runTsc(game, []) };
   return built;
@@ -107,7 +99,7 @@ function build(): Build {
 
 /** The emitted `.d.ts` of one module, empty when `tsc` wrote none. */
 function declarations(name: string): string {
-  const path = join(build().out, fixtures, `${name}.d.ts`);
+  const path = join(build().out, EMITTED, `${name}.d.ts`);
   return existsSync(path) ? readFileSync(path, "utf8") : "";
 }
 
@@ -151,7 +143,7 @@ function namedFactory(constant: string): RegExp {
 }
 
 afterAll(() => {
-  if (built !== undefined) rmSync(built.out, { recursive: true, force: true });
+  if (outDir !== undefined) rmSync(outDir, { recursive: true, force: true });
 });
 
 describe("the declarations of modules", { timeout: 2 * TSC_TIMEOUT_MS + 10_000 }, () => {

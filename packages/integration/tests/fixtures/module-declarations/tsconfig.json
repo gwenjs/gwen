@@ -2,6 +2,7 @@
   "extends": "../../../../../tsconfig.base.json",
   "compilerOptions": {
     "emitDeclarationOnly": true,
+    "rootDir": "../../../../..",
     "declarationMap": false,
     "skipLibCheck": true,
     "types": ["node"]
