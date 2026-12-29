@@ -2,6 +2,7 @@
 import type { GwenEngine } from "@gwenjs/core";
 import type { GwenHotReport } from "@gwenjs/core/hmr";
 import { getCurrentScope } from "@gwenjs/kit";
+import { CoreErrorCodes } from "@gwenjs/schema";
 import type { GwenErrorPayload } from "@gwenjs/schema";
 import { framesOf, isRecord } from "./applied.js";
 import type { HotLike } from "./runtime.js";
@@ -243,13 +244,13 @@ export function watchPageErrors(engine: GwenEngine, hot: HotLike): void {
     left = failed = unloaded = undefined;
   });
   engine.errors.on((event) => {
-    if (event.code === "CORE:SCENE_PRELOAD_FAILED") {
+    if (event.code === CoreErrorCodes.SCENE_PRELOAD_FAILED) {
       // Its return is the rollback: if it fails, that is a failure with nothing to go back to.
       unloaded = left;
       left = undefined;
     }
     // A move the game does not read rejects after the click, with the error of the closed message.
-    if (event.code === "CORE:UNHANDLED_REJECTION" && dismissed.delete(event.error)) return;
+    if (event.code === CoreErrorCodes.UNHANDLED_REJECTION && dismissed.delete(event.error)) return;
     if (event.showOnPage === true) return showAsked(hot, event);
     const core = event.code.startsWith("CORE:") && event.error !== undefined;
     if (event.level === "fatal" || (event.level === "error" && core)) {
