@@ -67,7 +67,7 @@ export default defineConfig({
 |---|---|
 | `Camera` | État principal — position, rotation, projection, flag actif, priorité |
 | `FollowTarget` | Déplace la caméra vers le transform d'une autre entité à chaque frame |
-| `CameraBounds` | Contraint la position de la caméra dans une boîte englobante |
+| `CameraBounds` | Limite ce qu'une caméra orthographique montre, ou la position d'une caméra, après son mouvement |
 | `CameraShake` | Tremblement d'écran basé sur le trauma — déplace et fait tourner la caméra rendue sans modifier `Camera.x/y/z` ni `rotX/Y/Z` |
 | `CameraPath` | Marque-page pour l'état de suivi de chemin (index du waypoint courant + progression) |
 
@@ -158,6 +158,7 @@ interface CameraBounds {
   maxX: number
   maxY: number
   maxZ: number
+  holds: number // orthographique seulement : 0 (défaut) la vue, 1 le centre
 }
 
 declare const real: InferComponent<typeof CameraBoundsDef>
@@ -165,6 +166,17 @@ const shown: CameraBounds = real
 declare const own: CameraBounds
 const back: InferComponent<typeof CameraBoundsDef> = own
 ```
+
+Une caméra orthographique retient sa **vue** : ce qu'elle montre reste entre `minX` et `maxX`, `minY` et `maxY`. La vue est la taille de son viewport divisée par `zoom`, lue à chaque pas : un nouveau zoom, une nouvelle taille du conteneur ou une nouvelle région s'appliquent au pas suivant.
+
+- Pour limiter plutôt le centre de la caméra, passez `holds: "center"` à `setBounds` (`holds: 1` sur le composant). Un `setBounds` sans `holds` revient à la vue.
+- Sur un axe où la vue n'est pas plus petite que les limites, la caméra reste au milieu des limites.
+- Un côté à `Infinity` ne limite rien. L'autre côté limite toujours.
+- La secousse vient après la limite : elle peut montrer un peu de l'extérieur.
+- Une caméra tournée (`rotZ`, ou inclinée) est limitée avec la taille de la vue non tournée.
+- Sans taille de vue (pas de `screenService`, viewport non enregistré, taille de 0), le centre est limité, et un build dev avertit une fois, [`CAMERA:BOUNDS_NO_VIEW_SIZE`](/fr/api/errors#camera-bounds-no-view-size). Un `zoom` nul, négatif ou non fini limite aussi le centre.
+
+Une caméra perspective ignore `holds` : sa position est limitée en x, y et z. Une caméra orthographique limite `z` sur sa position.
 
 ### Champs de `CameraShake`
 
@@ -416,7 +428,8 @@ Les hooks `viewport:*` (`viewport:add`, `viewport:resize`, `viewport:remove`) so
 
 `CameraCorePlugin` exige les services `cameraManager` et `viewportManager`. Sans `gwen:viewports`,
 `engine.use(CameraCorePlugin())` rejette `CORE:PLUGIN_DEPENDENCY_MISSING`. `screenService` est
-optionnel. Sans lui, ce plugin n'enregistre pas de fournisseur de bornes orthographiques.
+optionnel. Sans lui, ce plugin n'enregistre pas de fournisseur de bornes orthographiques, et
+`CameraBounds` limite le centre d'une caméra orthographique, pas sa vue.
 
 Un fournisseur de caméra écrit l'état `CameraStateStore` au plus tard dans `engine:after-update`.
 Les renderers lisent cet état dans `engine:render`. `CameraSystem` écrit dans `onAfterUpdate`

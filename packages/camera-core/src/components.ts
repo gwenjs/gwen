@@ -81,6 +81,10 @@ export const FollowTarget = defineComponent({
 /**
  * Spatial clamp. `CameraSystem` clamps `Camera.x/y/z` to [min, max] after
  * applying follow/path each frame.
+ *
+ * - `holds`, orthographic cameras only: 0 (default) keeps what the camera shows inside x and y, by
+ *   the size of its viewport and its zoom; 1 keeps its centre inside. A perspective camera ignores
+ *   it, and `z` is always limited on the place.
  */
 export const CameraBounds = defineComponent({
   name: "CameraBounds",
@@ -91,7 +95,9 @@ export const CameraBounds = defineComponent({
     maxX: Types.f32,
     maxY: Types.f32,
     maxZ: Types.f32,
+    holds: Types.u32, // 0 = view, 1 = centre
   },
+  defaults: { holds: 0 },
 });
 
 /**

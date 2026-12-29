@@ -270,7 +270,7 @@ describe("the bounds of an orthographic camera", () => {
   });
 
   it("holds center and the default holds view", async () => {
-    const view = await open();
+    const view = await open({ viewports: { main: FULL, hand: FULL } });
     const { engine } = view;
     const follower = await chase(view, 1000, 150);
 
@@ -279,9 +279,11 @@ describe("the bounds of an orthographic camera", () => {
     follower.camera.setBounds(BOX);
     expect(await follower.at(1000)).toEqual([800, 150]);
 
-    follower.camera.setBounds({ ...BOX, holds: "center" });
-    engine.addComponent(follower.id, CameraBounds, SIX);
-    expect(await follower.at(1000)).toEqual([800, 150]);
+    // Six numbers written by hand on a camera that has no bounds yet.
+    const bare = addCamera(engine, { x: 2000, y: 150, noPlace: 0 }, "hand");
+    engine.addComponent(bare, CameraBounds, SIX);
+    await show(engine);
+    expect(placeOf(engine, "hand")).toEqual([800, 150]);
 
     const made = await chase(await open({ prefab: SIX }), 1000, 150);
     expect(await made.at(1000)).toEqual([800, 150]);

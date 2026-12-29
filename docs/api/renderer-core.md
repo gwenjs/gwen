@@ -841,6 +841,8 @@ export const MyCameraPlugin = definePlugin(() => ({
 Use `engine.inject('cameraManager')` inside `definePlugin`'s `setup(engine)`, not in systems or actors.
 Declare `cameraManager` in `requires.services` or `requires.optional`.
 
+A plugin or a game that writes the store by hand draws a new level with a cut: after `cameraManager.set` for another level, emit `camera:switch`. Without it, the first picture can show the old camera, or the view slides.
+
 ---
 
 ## Error codes

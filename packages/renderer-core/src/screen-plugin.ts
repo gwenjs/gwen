@@ -125,13 +125,15 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
       });
     });
 
-    // Refresh pixels when a new viewport is added. Before engine:init there is no provider yet:
-    // the size is applied at engine:init.
-    engine.hooks.hook("viewport:add", (_payload) => {
+    // Refresh pixels when a viewport is added or takes a new region. Before engine:init there is
+    // no provider yet: the size is applied at engine:init.
+    const refreshPixels = (): void => {
       if (sizeProvider === undefined) return;
       const { width, height } = sizeProvider.getSize();
       service.setContainerSize(width, height);
-    });
+    };
+    engine.hooks.hook("viewport:add", refreshPixels);
+    engine.hooks.hook("viewport:resize", refreshPixels);
 
     // Clean up tracked info when a viewport is removed
     engine.hooks.hook("viewport:remove", ({ id }) => {

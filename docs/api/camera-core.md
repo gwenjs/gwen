@@ -67,7 +67,7 @@ export default defineConfig({
 |---|---|
 | `Camera` | Core state — position, rotation, projection, active flag, priority |
 | `FollowTarget` | Moves the camera toward the transform of another entity each frame |
-| `CameraBounds` | Clamps the camera position to a bounding box after movement |
+| `CameraBounds` | Limits what an orthographic camera shows, or the position of a camera, after movement |
 | `CameraShake` | Trauma-based screen shake — moves and turns the rendered camera without modifying `Camera.x/y/z` or `rotX/Y/Z` |
 | `CameraPath` | Bookmark for path-following state (current waypoint index + progress) |
 
@@ -157,6 +157,7 @@ interface CameraBounds {
   maxX: number
   maxY: number
   maxZ: number
+  holds: number // orthographic only: 0 (default) the view, 1 the centre
 }
 
 declare const real: InferComponent<typeof CameraBoundsDef>
@@ -164,6 +165,17 @@ const shown: CameraBounds = real
 declare const own: CameraBounds
 const back: InferComponent<typeof CameraBoundsDef> = own
 ```
+
+An orthographic camera holds its **view**: what it shows stays inside `minX`..`maxX` and `minY`..`maxY`. The view is the size of its viewport divided by `zoom`, read at each step, so a new zoom, container size or region applies at the next step.
+
+- To limit the centre of the camera instead, pass `holds: "center"` to `setBounds` (`holds: 1` on the component). A `setBounds` with no `holds` goes back to the view.
+- On an axis where the view is not smaller than the bounds, the camera stays at the middle of the bounds.
+- A side at `Infinity` limits nothing. The other side still does.
+- The shake comes after the limit, so it may show a little of the outside.
+- A turned camera (`rotZ`, or a tilted one) is limited with the size of the view that is not turned.
+- With no view size (no `screenService`, a viewport that is not registered, a size of 0), the centre is limited, and a dev build warns once, [`CAMERA:BOUNDS_NO_VIEW_SIZE`](/api/errors#camera-bounds-no-view-size). A `zoom` that is 0, negative or not finite limits the centre too.
+
+A perspective camera ignores `holds`: its position is limited on x, y and z. An orthographic camera limits `z` on its position.
 
 ### `CameraShake` fields
 
@@ -415,7 +427,8 @@ Each frame, `CameraSystem` runs the following steps:
 
 `CameraCorePlugin` requires the services `cameraManager` and `viewportManager`. Without
 `gwen:viewports`, `engine.use(CameraCorePlugin())` rejects `CORE:PLUGIN_DEPENDENCY_MISSING`.
-`screenService` is optional. Without it, this plugin registers no orthographic bounds provider.
+`screenService` is optional. Without it, this plugin registers no orthographic bounds provider, and
+`CameraBounds` limits the centre of an orthographic camera, not its view.
 
 A camera provider writes `CameraStateStore` state no later than `engine:after-update`.
 Renderers read that state in `engine:render`. `CameraSystem` writes in `onAfterUpdate` after

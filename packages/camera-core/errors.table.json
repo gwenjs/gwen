@@ -148,6 +148,18 @@
       }
     },
     {
+      "name": "BOUNDS_NO_VIEW_SIZE",
+      "kind": "warning",
+      "constant": false,
+      "engine": false,
+      "en": {
+        "note": "Warn only, in a dev build, through `engine.logger.warn`. The bounds of an orthographic camera ask for its view (a finite side on x or y, without `holds: \"center\"`) and the size of the view is not known: no `screenService`, a viewport that is not registered, or a size of 0. The centre of the camera is limited instead. Logged once per engine. Never thrown. Install `ScreenPlugin`, register the viewport and give its container a size, or pass `holds: \"center\"` to `setBounds`."
+      },
+      "fr": {
+        "note": "Avertissement seulement, en build dev, par `engine.logger.warn`. Les limites d'une caméra orthographique demandent sa vue (un côté fini en x ou y, sans `holds: \"center\"`) et la taille de la vue n'est pas connue : pas de `screenService`, un viewport non enregistré, ou une taille de 0. Le centre de la caméra est limité à la place. Journalisé une fois par moteur. Jamais levé. Installez `ScreenPlugin`, enregistrez le viewport et donnez une taille à son conteneur, ou passez `holds: \"center\"` à `setBounds`."
+      }
+    },
+    {
       "name": "PERSPECTIVE_FALLBACK",
       "kind": "warning",
       "reserved": true,
