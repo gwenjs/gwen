@@ -116,12 +116,14 @@ impl Lookout<'_> {
         }
     }
 
-    /// Lists a move from `start` to `end` that hit `hits` and stands on `ground`.
+    /// Lists a move from `start` to `end` that hit `hits`, was pushed by `comers` and stands on
+    /// `ground`.
     pub(super) fn list(
         &self,
         meets: &mut MeetList,
         [start, end]: [&Pose; 2],
         hits: &[CharacterCollision],
+        comers: &[(ColliderHandle, Vector)],
         ground: Option<(ColliderHandle, Vector)>,
     ) {
         let gap = self.skin.max(MIN_GAP);
@@ -136,6 +138,12 @@ impl Lookout<'_> {
                 meets.add(self.entry(other, contact.unwrap_or(hit.hit.normal1), true));
             }
             self.near(&hit.character_pos, touch, true, meets);
+        }
+        // The cast of a push leaves its body out, and `end` can be past its reach.
+        for &(handle, normal) in comers {
+            meets.group();
+            let other = self.queries.colliders.get(handle);
+            meets.add(other.and_then(|other| self.entry(other, normal, true)));
         }
         if let Some((handle, normal)) = ground {
             let other = self.queries.colliders.get(handle);

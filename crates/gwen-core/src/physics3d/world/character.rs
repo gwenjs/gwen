@@ -1,5 +1,6 @@
 use super::character_meets::Lookout;
 use super::*;
+use rapier3d::control::CharacterCollision;
 
 /// The most upward contact under a character: unit normal out of the ground, world point on the
 /// character, the ground collider, its body (`None` for a collider of the world) and distance.
@@ -85,6 +86,17 @@ const STILL: f32 = 1.0e-3;
 /// metre and per step, as measured.
 const ROUNDING: f32 = 8.0 * f32::EPSILON;
 
+/// In m/s. A speed of `body` under this may be a rounding of its poses, at the step rate `inv_dt`.
+fn still_speed(body: &RigidBody, inv_dt: f32) -> f32 {
+    // Rapier turns around the centre of mass: the farther of it and the body counts.
+    let far = body.translation().abs().max(body.center_of_mass().abs());
+    STILL.max(ROUNDING * far.max_element() * inv_dt)
+}
+
+/// The most a normal points up or down for a body to push the character from the side. Past it the
+/// body is a lift: a push along the level would throw the character from under it.
+const SIDE: f32 = 0.7;
+
 /// Says whether kinematic bodies are within `margin` of the character and none of them comes at
 /// it. A still one does not. A moving one comes when its speed at the contact point, toward the
 /// character, is above the still speed; so does one with a shape that has no contact query.
@@ -104,9 +116,7 @@ fn none_comes(
     let mut found = false;
     near.all(|(collider, body)| {
         found = true;
-        // Rapier turns around the centre of mass: the farther of it and the body counts.
-        let far = body.translation().abs().max(body.center_of_mass().abs());
-        let still = STILL.max(ROUNDING * far.max_element() * inv_dt);
+        let still = still_speed(body, inv_dt);
         if body.linvel().length() <= still && body.angvel().length() <= STILL {
             return true;
         }
@@ -151,6 +161,18 @@ fn step_ahead(
     below.is_some_and(|(_, hit)| {
         hit.time_of_impact < lift - 0.01 && hit.normal1.y >= cc.max_slope_climb_angle.cos()
     })
+}
+
+/// Moves `shape` from `pose` by `leg` and gives `hit` what stops it. It holds the one call of
+/// `move_shape`, which is generic over its closure: a second call is one more copy in the WASM.
+fn move_cast(
+    cc: &KinematicCharacterController,
+    scene: &QueryPipeline,
+    (shape, dt): (&dyn Shape, f32),
+    (pose, leg): (&Pose, Vector),
+    hit: &mut dyn FnMut(CharacterCollision),
+) -> Vector {
+    cc.move_shape(dt, scene, shape, pose, leg, hit).translation
 }
 
 /// The lengths of a controller are all set in metres.
@@ -313,7 +335,8 @@ impl PhysicsWorld3D {
     /// sensor. Sensors never stop the character. A character on a kinematic body also moves by the
     /// motion that body had at the last step. A kinematic body that does not come at the character,
     /// still, moving away or sliding along its face, stops it as a static one does and does not drag
-    /// it, unless another one near it comes at it.
+    /// it, unless another one near it comes at it. A kinematic body that comes at the side of the
+    /// character pushes it, standing or walking, and a static wall stops the push.
     ///
     /// # Arguments
     /// * `entity_index` — ECS entity slot index.
@@ -388,6 +411,7 @@ impl PhysicsWorld3D {
             filter,
         );
         let hull: &dyn Shape = shape.as_ref();
+        let sweep = (hull, dt);
         // A move up follows no fall: a jump leaves the platform.
         let follow = if vy > 0.0 { 0.0 } else { dt };
         let start = ground_under(&all, hull, &position, reach, follow);
@@ -424,27 +448,24 @@ impl PhysicsWorld3D {
             // The whole motion of the ground is added after the own move. A platform that sped up
             // ends the step inside the character: Rapier pushes a move of zero out, so that one
             // goes first.
-            from.translation += bare
-                .move_shape(dt, &queries, hull, &position, Vector::ZERO, |_| {})
-                .translation;
+            let zero = (&position, Vector::ZERO);
+            from.translation += move_cast(&bare, &queries, sweep, zero, &mut |_| {});
         }
 
         // Collect collisions for optional impulse application.
         let own_move = |legs: [Option<Vector>; 2]| {
-            let mut collisions: Vec<rapier3d::control::CharacterCollision> = Vec::new();
+            let mut collisions: Vec<CharacterCollision> = Vec::new();
             let mut cc = cc;
             loop {
                 let mut moved = from.translation - position.translation;
                 for leg in legs.into_iter().flatten() {
                     let mut at = position;
                     at.translation += moved;
-                    let movement = cc.move_shape(dt, &queries, hull, &at, leg, |c| {
-                        collisions.push(c);
-                    });
-                    moved += movement.translation;
+                    let hit = &mut |c| collisions.push(c);
+                    moved += move_cast(&cc, &queries, sweep, (&at, leg), hit);
                 }
                 // Without bodies, the auto-step cannot tell a dynamic one: do not step then.
-                let dynamic = |c: &rapier3d::control::CharacterCollision| {
+                let dynamic = |c: &CharacterCollision| {
                     let parent = self.collider_set.get(c.handle).and_then(Collider::parent);
                     parent
                         .and_then(|h| self.rigid_body_set.get(h))
@@ -515,14 +536,19 @@ impl PhysicsWorld3D {
             };
             let mut from = position;
             from.translation += translation;
-            translation += bare
-                .move_shape(dt, &carried, hull, &from, carry, |c| {
-                    if listening {
-                        collisions.push(c);
-                    }
-                })
-                .translation;
+            translation += move_cast(&bare, &carried, sweep, (&from, carry), &mut |c| {
+                if listening {
+                    collisions.push(c);
+                }
+            });
             rise = carry.y.max(0.0);
+        }
+
+        // Rapier has pushed a move of zero already.
+        let mut comers = Vec::new();
+        if !hidden && desired != Vector::ZERO {
+            let moves = (&mut translation, &mut collisions);
+            comers = self.push_by_comers(&all, &bare, sweep, &position, margin, moves);
         }
 
         // The platform moves at the step: a rising one is that much farther until then.
@@ -548,6 +574,7 @@ impl PhysicsWorld3D {
                 &mut self.character_meets,
                 [&position, &end],
                 &collisions,
+                &comers,
                 under,
             );
         }
@@ -591,6 +618,67 @@ impl PhysicsWorld3D {
             None => self.write_cc_no_hit(base),
         }
         Ok(())
+    }
+
+    /// Rapier pushes a character only for a move of zero or after a hit. So each kinematic body
+    /// that comes at its side, and would be inside it after its next step, pushes it here.
+    /// Adds to `translation` what the character at `position` moves, and to `hits` what stops a
+    /// push. Returns each collider that pushes, with its normal toward the character.
+    fn push_by_comers(
+        &self,
+        queries: &QueryPipeline,
+        cc: &KinematicCharacterController,
+        (shape, dt): (&dyn Shape, f32),
+        position: &Pose,
+        margin: f32,
+        (translation, hits): (&mut Vector, &mut Vec<CharacterCollision>),
+    ) -> Vec<(ColliderHandle, Vector)> {
+        let mut comers = Vec::new();
+        let inv_dt = self.integration_params.inv_dt();
+        let skin = length(cc.offset);
+        let mut at = *position;
+        at.translation += *translation;
+        let area = shape.compute_aabb(&at).loosened(margin);
+        for (handle, collider) in queries.intersect_aabb_conservative(area) {
+            let body = collider.parent().and_then(|h| queries.bodies.get(h));
+            let Some(body) = body.filter(|body| body.is_kinematic()) else {
+                continue;
+            };
+            let to = collider.position();
+            let found = rapier3d::parry::query::contact(to, collider.shape(), &at, shape, margin);
+            // An unsupported pair of shapes gives no contact: it does not push.
+            let Ok(Some(near)) = found else {
+                continue;
+            };
+            let speed = body.velocity_at_point(near.point1).dot(near.normal1);
+            // To the skin of the place the body will have, not flush: that is the gap the casts
+            // keep, and a character closer than it can be held by its next cast.
+            let push = skin + speed * dt - near.dist;
+            if near.normal1.y.abs() > SIDE || speed <= still_speed(body, inv_dt) || push <= skin {
+                continue;
+            }
+            let mut way = near.normal1 * push;
+            // Never down: the cast would stop on the floor under the feet, and lose the push. On
+            // the level, far enough to go `push` along the normal, and a thousandth of it up.
+            if way.y < 1.0e-3 * push {
+                let level = Vector::new(way.x, 0.0, way.z);
+                way = level * (push * push / level.length_squared()) + Vector::Y * (1.0e-3 * push);
+            }
+            // Without the body that pushes: a static wall stops the character. Without the
+            // bodies: Rapier would take it along with another one.
+            let others = |_, c: &Collider| c.parent() != collider.parent();
+            let rest = QueryPipeline {
+                filter: queries.filter.predicate(&others),
+                bodies: &self.no_bodies,
+                ..*queries
+            };
+            let moved = move_cast(cc, &rest, (shape, dt), (&at, way), &mut |c| hits.push(c));
+            // Each move is added as it is: a difference of places would round it.
+            *translation += moved;
+            at.translation += moved;
+            comers.push((handle, near.normal1));
+        }
+        comers
     }
 
     /// Removes the registered character controller for `entity_index` and frees its slot.
