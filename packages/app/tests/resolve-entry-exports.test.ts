@@ -34,6 +34,21 @@ describe("@gwenjs/app/resolve entry", () => {
     expect(readFileSync(file, "utf8")).toMatch(/export type \{[^}]*\bPackageIssue\b/);
   });
 
+  it("lists GwenPackageError", () => {
+    const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    const snapshot: unknown = JSON.parse(read("public-api.snap.json"));
+    const regions = read("README.md").split("<!-- readme-exports:start ");
+
+    expect(resolveEntry).toHaveProperty("GwenPackageError", expect.any(Function));
+    expect(snapshot).toHaveProperty(
+      ["./resolve", "values"],
+      expect.arrayContaining(["GwenPackageError"]),
+    );
+    expect(regions.find((region) => region.startsWith("./resolve "))).toContain(
+      "`GwenPackageError`",
+    );
+  });
+
   it("snapshot and README list readListedPackages", () => {
     const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     const snapshot: unknown = JSON.parse(read("public-api.snap.json"));
