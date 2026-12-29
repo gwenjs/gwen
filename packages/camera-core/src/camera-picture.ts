@@ -1,7 +1,4 @@
-/**
- * @file For a picture with no pass: the states that stand, the camera each viewport shows, and
- * whether one is left to push. It walks no query: with nothing to push it allocates nothing.
- */
+/** @file For a picture with no pass: what stands, what each viewport shows, what is left to push. */
 
 import { useComponentLookup } from "#gwen/system";
 import {
@@ -65,10 +62,8 @@ export function useCameraPicture(
     return live ? at : -1;
   }
 
-  /**
-   * Before a picture pushes to `viewportId`: the state of a camera that is destroyed, asleep or
-   * inactive gives way, whatever its priority. It no longer stands: awake again, it is pushed again.
-   */
+  // Before a picture pushes: a destroyed, sleeping or inactive camera's state gives way, at any
+  // priority. It no longer stands: awake again, it is pushed again.
   function giveWay(viewportId: string): void {
     const owner = owners.get(viewportId);
     if (owner === undefined || cameras.get(viewportId) !== owner.state) return;
@@ -106,16 +101,13 @@ export function useCameraPicture(
   return {
     stands,
 
-    /** A pass starts over: nothing stands. */
     startPass(): void {
       passed = true;
       standing = 0;
     },
 
-    /**
-     * Pushes the state of `id`. A picture cuts the history of a viewport that now shows it; a pass
-     * notes the cut of a camera that `jumped`, for `endPass`.
-     */
+    // A picture cuts the history of a viewport that now shows `id`; a pass notes the cut of a
+    // camera that `jumped`, for `endPass`.
     push(id: EntityId, state: CameraState, atPicture: boolean, jumped: boolean): void {
       const { viewportId } = state;
       if (atPicture) giveWay(viewportId);
@@ -152,7 +144,6 @@ export function useCameraPicture(
       return canPush;
     },
 
-    /** A destroyed camera. */
     forget(id: EntityId): void {
       refs.delete(id);
     },

@@ -1,7 +1,5 @@
 /**
- * @file What the "camera with no place" tests share. Real WASM engine, real `CameraCorePlugin`,
- * a view of 800x600, two viewports, and cameras opened through the public API. Every engine
- * opened here is disposed by `closeGames`, called from the test's `afterEach`.
+ * @file Real WASM engine, `CameraCorePlugin`, 800x600, two viewports. `closeGames` disposes.
  */
 import { createRealEngine, startScenes, type RealEngineHandle } from "@gwenjs/core/testing";
 import {
@@ -57,7 +55,6 @@ export async function openGame(
   return engine;
 }
 
-/** `count` display frames of `dt` seconds. */
 export async function show(engine: GwenEngine, count: number, dt = 1 / 60): Promise<void> {
   for (let frame = 0; frame < count; frame += 1) await engine.advance(dt);
 }
@@ -68,14 +65,9 @@ export async function untilStep(engine: GwenEngine): Promise<void> {
   while (engine.frame.steps === 0);
 }
 
-function rounded(value: number): number {
-  return Math.round(value * 10) / 10;
-}
+const rounded = (value: number): number => Math.round(value * 10) / 10;
 
-/**
- * What each picture from now on draws for `viewport`: `"x,y"`, `"x,y,z"` when z is not 0, or
- * `"none"` without a camera state.
- */
+/** What each picture from now on draws: `"x,y"`, `"x,y,z"` when z is not 0, or `"none"`. */
 export function pictures(engine: GwenEngine, viewport = "main"): string[] {
   const seen: string[] = [];
   engine.hooks.hook("engine:render", () => {
@@ -112,7 +104,6 @@ export function addCamera(
 /** `noPlace: false` keeps the camera-core prefab as it ships: the author says nothing. */
 export type CameraActorSpec = { kind?: TargetKind; priority?: number; noPlace?: boolean };
 
-/** What a camera actor is spawned with: a place it takes through `setPosition`. */
 type CameraArgs = { at?: { x: number; y: number } } | undefined;
 
 /** A camera actor on the camera-core prefab, opened with `useCamera`. Registered in `engine`. */
@@ -148,7 +139,6 @@ export function follow(
   setCameraFollow(engine, camera, target, opts);
 }
 
-/** The transform actors the cameras of a scene follow. */
 export type Targets = Awaited<ReturnType<typeof makeTargets>>;
 
 export interface Level {
@@ -162,7 +152,6 @@ export interface Level {
 
 type Entered = Map<string, { hero: EntityId | undefined; camera: EntityId }>;
 
-/** Registers `levels` and starts the first one, then starts the engine. */
 export async function startLevels(
   engine: GwenEngine,
   targets: Targets,

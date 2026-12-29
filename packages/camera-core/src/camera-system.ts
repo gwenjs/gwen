@@ -17,7 +17,6 @@
  *   clock, so a stopped clock freezes it.
  *   3. Detect semantic changes per viewport and emit camera:* hooks, then camera:follow-lost
  *      for every follow that lost its target in this pass
- *   A picture with no pass pushes only the cameras no step pushed: no path, shake, clock or hook.
  */
 
 import {
