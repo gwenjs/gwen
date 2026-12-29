@@ -249,7 +249,12 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       const base = {
         // Set here, not by `gwen:features`: the modules have resolved the variant by now.
         define: { __GWEN_POSE3D__: String(_resolved?.engine.variant !== "physics2d") },
-        ssr: { noExternal: enginePluginPackages(root, entryIds(_app?.contractLinks)) },
+        ssr: {
+          noExternal: enginePluginPackages(
+            root,
+            entryIds(_app?.contractLinks, _app?.contractClashes.keys()),
+          ),
+        },
         plugins: _moduleVitePlugins.length > 0 ? _moduleVitePlugins : undefined,
         optimizeDeps: {
           include: [
@@ -505,7 +510,10 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     ),
     pipeline,
     gwenHmrPlugin(pipeline.api, {}, { variant: () => _resolved?.engine.variant }),
-    gwenEngineEntryPlugin(() => _app?.contractLinks),
+    gwenEngineEntryPlugin(
+      () => _app?.contractLinks,
+      () => _app?.contractClashes,
+    ),
     prebundlePlugin(
       () => _app,
       () => ({

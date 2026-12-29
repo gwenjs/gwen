@@ -528,13 +528,16 @@ export default defineConfig({
 })
 ```
 
-Sans choix, la config échoue avec `APP:CONFIG_INVALID`, même si aucun fichier n'importe l'entrée :
+Le choix n'est demandé que si quelque chose importe l'entrée : un fichier du jeu, ou un paquet. Sans import, le jeu se construit, est servi et tourne. Avec un import, celui-ci échoue avec `APP:CONFIG_INVALID`, au build, dans le serveur de développement et sous Vitest :
 
 ```
-"contracts.visual" expected one module, chosen in gwen.config.ts: contracts: { visual: "@my-scope/renderer-html" }, received "@my-scope/renderer-html" and "@my-scope/renderer-three", which both implement "#gwen/visual"
+Invalid gwen.config (/my-game/gwen.config.ts):
+"contracts.visual" expected one module, chosen in gwen.config.ts: contracts: { visual: "@my-scope/renderer-html" }, received "@my-scope/renderer-html" and "@my-scope/renderer-three", which both implement "#gwen/visual", imported by src/scenes/menu.ts
 ```
 
-Le même code refuse un choix qui ne nomme aucun module implémentant l'entrée, sur `contracts.<entry>`, et un `implements` faux, sur `<module>.implements`. Quand aucun module n'implémente une entrée qu'un fichier importe, le build échoue : l'import ne se résout pas. `gwenVitePlugin()` seul ne lit aucune config et ne lie aucune entrée de contrat : utilisez `gwen()`.
+Ajoutez à la config la ligne que donne le message. Un import de type seul ne demande rien, et une suite Vitest qui simule l'entrée passe sans choix.
+
+Au chargement de la config, le même code refuse un choix qui ne nomme aucun module implémentant l'entrée, sur `contracts.<entry>`, et un `implements` faux, sur `<module>.implements`. Quand aucun module n'implémente une entrée qu'un fichier importe, le build échoue : l'import ne se résout pas. `gwenVitePlugin()` seul ne lit aucune config et ne lie aucune entrée de contrat : utilisez `gwen()`.
 
 ## Résumé de l'API
 

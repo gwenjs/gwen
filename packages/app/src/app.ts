@@ -47,7 +47,7 @@ import { checkVitePlugin } from "./kit-validators";
 import type { LoadedModule } from "./module-prepare";
 import { prepareModules } from "./module-prepare";
 import { freezeResolved } from "./config-freeze";
-import { linkContracts } from "./contracts";
+import { linkContracts, type ContractClash } from "./contracts";
 import { loadModule } from "./module-import";
 import { loadConfigEntries } from "./module-entry-value";
 import { generateGwenTsConfig } from "./gwen-dir";
@@ -87,6 +87,7 @@ export class GwenApp {
   private _pluginDeclarationOwners: string[] = [];
   private _defaultModuleNames: ReadonlySet<string> = new Set();
   private _contractLinks: ReadonlyMap<string, string> = new Map();
+  private _contractClashes: ReadonlyMap<string, ContractClash> = new Map();
   private readonly _providers: FrameworkProviderTable;
 
   /**
@@ -148,6 +149,14 @@ export class GwenApp {
    */
   get contractLinks(): ReadonlyMap<string, string> {
     return new Map(this._contractLinks);
+  }
+
+  /**
+   * Returns, by entry name, what the import of an entry says when two modules implement it and
+   * `contracts` chooses none. Such an entry is not in {@link contractLinks}. A fresh map each call.
+   */
+  get contractClashes(): ReadonlyMap<string, ContractClash> {
+    return new Map(this._contractClashes);
   }
 
   /**
@@ -264,13 +273,14 @@ export class GwenApp {
     const prepared = prepareModules(config, defaults, loaded, this.features, sources);
     const picked = resolveCoreBuild(loaded, readExplicitVariant(config));
     const running = [...prepared.builtIn, ...prepared.users].map((run) => run.mod);
-    const linked = linkContracts(running, config.contracts);
+    const linked = linkContracts(running, config.contracts, readConfigFile(config));
     const issues = [...prepared.issues, ...picked.issues, ...linked.issues];
     if (issues.length > 0) {
       throw new GwenAppConfigError(readConfigFile(config), issues);
     }
     this._coreBuild = picked.resolution;
     this._contractLinks = linked.links;
+    this._contractClashes = linked.clashes;
     config.engine.variant = picked.resolution.build;
 
     await this.buildHooks.callHook("build:before");
@@ -362,7 +372,8 @@ export class GwenApp {
     // 2. env.d.ts
     writeIfChanged(join(typesDir, "env.d.ts"), GWEN_ENV_DTS);
     writeIfChanged(join(typesDir, "default-modules.d.ts"), generateDefaultModulesDts());
-    const contracts = generateContractsDts(this._contractLinks.keys());
+    const entries = [...this._contractLinks.keys(), ...this._contractClashes.keys()];
+    const contracts = generateContractsDts(entries);
     writeIfChanged(join(typesDir, "contracts.d.ts"), contracts);
 
     // 2bis. types/scenes.d.ts — empty registry when sceneNames is omitted
