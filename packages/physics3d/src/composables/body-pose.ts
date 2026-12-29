@@ -5,7 +5,7 @@
 import { onDestroy, onDisable, onEnable, useTransform3D } from "#gwen/actor";
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
-import { bodyIdOf, useActorBody3D, type Body3D } from "../plugin/actor-body";
+import { bodyIdOf, placeNodeAtBody, useActorBody3D, type Body3D } from "../plugin/actor-body";
 import type { Physics3DAPI } from "../types/api";
 
 const ZERO: Readonly<Vec3> = Object.freeze({ x: 0, y: 0, z: 0 });
@@ -61,6 +61,7 @@ export function useBodyPose(physics: Physics3DAPI, entityId: EntityId, start: Bo
         ? { angularVelocity: start.initialAngularVelocity }
         : {}),
     });
+    placeNodeAtBody(physics, entityId);
   });
 
   return () => ({ position: position(), rotation: rotation() });
