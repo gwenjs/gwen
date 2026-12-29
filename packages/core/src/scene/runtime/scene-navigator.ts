@@ -135,7 +135,9 @@ async function enterScene(
   let instance: SceneInstance;
   try {
     instance =
-      built === undefined ? engine.run(() => createInstance(engine, scene)) : takeBuilt(built);
+      built === undefined
+        ? engine.run(() => createInstance(engine, scene, params))
+        : takeBuilt(built);
   } catch (error) {
     reportFailure(engine, scene.sceneName, error);
     throw error;
@@ -205,7 +207,7 @@ async function moveScene(
   const early =
     same || waking !== undefined
       ? undefined
-      : await prepare(engine, scene, from?.name ?? null, nav.running, ask);
+      : await prepare(engine, scene, target.params, from?.name ?? null, nav.running, ask);
   if (early?.kind === "over") return early.result;
   const release = engine.time.holdSimulation("navigation");
   nav.leaving = from?.name ?? null;
@@ -231,7 +233,9 @@ async function moveScene(
     }
     try {
       const prepared =
-        same && waking === undefined ? await prepare(engine, scene, nav.leaving, null, ask) : early;
+        same && waking === undefined
+          ? await prepare(engine, scene, target.params, nav.leaving, null, ask)
+          : early;
       if (prepared?.kind === "over") return prepared.result;
       const arrived =
         KEEPALIVE && waking !== undefined && below !== undefined
@@ -319,7 +323,7 @@ async function pushOverlay(
   }
   if (overlays.list.length >= MAX_OVERLAYS) return refusal("too-deep");
   const from = topOverlay(nav)?.instance.name ?? nav.current?.name ?? null;
-  const prepared = await prepare(engine, scene, from, nav.running, "push", kind);
+  const prepared = await prepare(engine, scene, request.params, from, nav.running, "push", kind);
   if (prepared.kind === "over") return prepared.result;
   const release = engine.time.holdSimulation("navigation");
   try {

@@ -43,8 +43,9 @@ export async function discardBuilt(engine: SceneEngine, prepared: Prepared | und
 }
 
 /**
- * Build `scene` and run its preload, `from` being the scene in place, `verb` the verb that asked
- * and `overlay` the kind of the overlay it opens as, if it does. Nothing is left yet.
+ * Build `scene` with `params`, those of the entry, and run its preload, `from` being the scene in
+ * place, `verb` the verb that asked and `overlay` the kind of the overlay it opens as, if it does.
+ * Nothing is left yet.
  * With the flag `scenePreload` off the preload is skipped, the build is not.
  * A factory that throws is kept in `built` for the enter to report. A preload that fails
  * destroys the instance and rejects with `CORE:SCENE_PRELOAD_FAILED`. An engine that stopped
@@ -55,6 +56,7 @@ export async function discardBuilt(engine: SceneEngine, prepared: Prepared | und
 export async function prepare(
   engine: SceneEngine,
   scene: SceneFactory,
+  params: Record<string, unknown> | undefined,
   from: GwenSceneName | null,
   request: Supersedable | null,
   verb: ScenePreloadVerb,
@@ -62,7 +64,7 @@ export async function prepare(
 ): Promise<Prepared> {
   let instance: SceneInstance;
   try {
-    instance = engine.run(() => createInstance(engine, scene));
+    instance = engine.run(() => createInstance(engine, scene, params));
   } catch (error) {
     return { kind: "ready", built: { error } };
   }

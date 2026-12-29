@@ -43,10 +43,12 @@ import { featureOff, GUARDS, KEEPALIVE, PRELOAD, STACK } from "./scene-flags";
 export type SceneOptions = GwenSceneOptions;
 
 /**
- * The argument of a scene factory: what the scene can declare, typed for its name.
- * `onEnter` is the one of `@gwenjs/core/scene`, with `params` typed from `GwenSceneParams`.
+ * The argument of a scene factory: the params of the entry and what the scene can declare, typed
+ * for its name. `onEnter` is the one of `@gwenjs/core/scene`, with `params` typed from `GwenSceneParams`.
  */
 export interface SceneSelf<N extends string = string> {
+  /** The params of this entry, the same object `onEnter` gets. `undefined` when the move passed none. */
+  readonly params: SceneParamsOf<N>;
   /** Run `cb` when the scene is entered. `params` is the entry of `N` in `GwenSceneParams`. */
   onEnter(cb: (params: SceneParamsOf<N>, info: SceneEnterInfo) => void | Promise<void>): void;
 }
@@ -76,18 +78,29 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
    * can identify scenes without executing the factory.
    */
   readonly sceneName: N;
-  /** The factory given to `defineScene`. `defineScene` never runs it. */
-  readonly factory: () => void;
+  /**
+   * The factory given to `defineScene`, behind a function that builds its `self` when it takes one.
+   * `params` are those of the entry. `defineScene` never runs it.
+   */
+  readonly factory: (params?: Record<string, unknown>) => void;
   /** The options given to `defineScene`, absent when there were none. */
   readonly options?: SceneOptions;
 }
 
 // ── Implementation ────────────────────────────────────────────────────────────
 
+/** True when `factory` has length 0: it runs as written with no argument, `self` or not. */
+function takesNoArgument(
+  factory: (self: SceneSelf) => void,
+): factory is ((self: SceneSelf) => void) & (() => void) {
+  return factory.length === 0;
+}
+
 /**
  * Define a game scene.
  *
- * The factory receives `self` (see {@link SceneSelf}); read it only for a typed `onEnter`.
+ * The factory receives `self` (see {@link SceneSelf}): `self.params` are the params of this entry,
+ * `self.onEnter` types the ones its callback gets.
  * Declare systems and lifecycle hooks via composables:
  * - `useSystem([...])` — systems active while this scene runs
  * - `onEnter(cb)` — called when the engine routes to this scene
@@ -102,7 +115,7 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
  * `defineScene` itself never runs the factory: it returns `{ sceneName, factory, options? }`.
  *
  * @param name    Unique scene name (used by the engine router).
- * @param factory Called at each entry of the scene to declare systems and hooks. `self.onEnter` types `params` from `GwenSceneParams`.
+ * @param factory Called at each entry of the scene to declare systems and hooks. `self.params` and `self.onEnter` take their types from `GwenSceneParams`.
  * @param options Options of the scene. Kept as data on the returned object.
  * @throws {GwenError} `CORE:SCENE_KEEPALIVE_OVERLAY` in dev when `options` sets both `keepAlive` and `overlay`.
  * @throws {GwenError} `CORE:FEATURE_DISABLED` when `options.keepAlive` is true and the build has the feature `sceneKeepAlive` off, `options.overlay` is set and it has `sceneStack` off, `options.canEnter` is set and it has `sceneGuards` off, or `options.preload` is set and it has `scenePreload` off.
@@ -160,9 +173,11 @@ export function defineScene(
   if (options?.preload !== undefined && !PRELOAD) {
     throw featureOff("scenePreload", `defineScene("${name}", ..., { preload })`, "defineScene");
   }
-  // The runtime calls `SceneFactory.factory` with no argument, so a factory that reads its
-  // `self` is stored behind a thunk that hands it over. A factory with no parameter is stored as given.
-  const stored: (...args: never[]) => void = factory.length ? () => factory({ onEnter }) : factory;
+  // A factory that reads its `self` is stored behind a function that builds it from the params the
+  // runtime passes. A factory with no parameter is stored as given.
+  const stored: SceneFactory["factory"] = takesNoArgument(factory)
+    ? factory
+    : (params) => factory({ onEnter, params });
   return {
     sceneName: name,
     factory: stored,

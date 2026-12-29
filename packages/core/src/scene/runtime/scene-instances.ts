@@ -230,7 +230,8 @@ export interface HotSwap {
 }
 
 /**
- * Run the factory of `scene` once, in a new scene scope and a new context of `engine`.
+ * Run the factory of `scene` once, in a new scene scope and a new context of `engine`. `params` are
+ * those of the entry, what the factory reads in `self.params`.
  * The systems start paused. When the factory throws, its systems end and the scope is disposed at
  * once (their cleanups run once) and the error is rethrown: nothing stays behind. A cleanup that throws too is reported
  * on the error bus, with the hook `hot-replace` on a hot swap (`hot`), else `scene:leave`.
@@ -239,6 +240,7 @@ export interface HotSwap {
 export function createInstance(
   engine: SceneEngine,
   scene: SceneFactory,
+  params: Record<string, unknown> | undefined,
   hot?: HotSwap,
 ): SceneInstance {
   const runtime = runtimes.get(engine);
@@ -271,12 +273,15 @@ export function createInstance(
   const frames: FrameRequest[] = [];
   const actors: GwenPlugin[] = [];
   const closeActors = __GWEN_DEV__ ? collectActors(actors) : undefined;
+  // A factory of length 0 is stored as given: it gets no argument, even when it reads one.
+  const { factory } = scene;
+  const build = factory.length ? () => factory(params) : factory;
   try {
     _runInSceneContext(
       ctx,
       () =>
         collectFrameHooks({ scope, add: (name, fn) => void frames.push({ name, fn }) }, () =>
-          runSceneFactory(scene.sceneName, () => scope.run(scene.factory)),
+          runSceneFactory(scene.sceneName, () => scope.run(build)),
         ),
       engine,
     );

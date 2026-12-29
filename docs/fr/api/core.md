@@ -1583,7 +1583,7 @@ const check: <const N extends GwenSceneName, const Options extends SceneOptions 
 | Paramètre | Type | Description |
 |---|---|---|
 | name | `GwenSceneName` | Nom unique de la scène |
-| factory | `(self: SceneSelf<N>) => void` | Fonction de setup — appelez `useSystem`, `onEnter`, `onExit` ici. `self.onEnter` type `params` depuis `GwenSceneParams` |
+| factory | `(self: SceneSelf<N>) => void` | Fonction de setup — appelez `useSystem`, `onEnter`, `onExit` ici. `self.params` sont les paramètres de cette entrée, l'objet que `onEnter` reçoit. `self.onEnter` type `params` depuis `GwenSceneParams` |
 | options | `SceneOptions` | Optionnel. Voir [SceneOptions](#sceneoptions) |
 
 **Retourne:** `SceneFactory<N>` — un objet simple `{ sceneName, factory, options }`, qui n'est pas une fonction. `sceneName` conserve le littéral. `options` est absent quand aucune n'est donnée.
