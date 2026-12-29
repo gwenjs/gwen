@@ -12,7 +12,7 @@ import {
 } from "@gwenjs/renderer-core";
 import type { EntityId, GwenEngine } from "#gwen/core";
 import { defineActor, definePrefab, useActor } from "#gwen/actor";
-import { defineScene, onEnter, useScenes, type SceneDefinition } from "#gwen/scene";
+import { defineScene, onEnter, useScenes } from "#gwen/scene";
 import type { GwenSceneNavigator } from "@gwenjs/schema";
 import {
   Camera,
@@ -87,13 +87,7 @@ export function pictures(engine: GwenEngine, viewport = "main"): string[] {
   return seen;
 }
 
-export interface CameraFields {
-  projectionType?: number;
-  priority?: number;
-  x?: number;
-  y?: number;
-  noPlace?: number;
-}
+type CameraFields = Partial<Record<"projectionType" | "priority" | "x" | "y" | "noPlace", number>>;
 
 /** A camera on `viewport`, with no place unless `fields.noPlace` says otherwise. */
 export function addCamera(
@@ -102,54 +96,29 @@ export function addCamera(
   viewport = "main",
 ): EntityId {
   const id = engine.createEntity();
-  const camera = {
-    active: 1,
-    priority: 0,
-    projectionType: 0,
-    x: 0,
-    y: 0,
-    z: 0,
-    rotX: 0,
-    rotY: 0,
-    rotZ: 0,
-    zoom: 1,
-    fov: 1,
-    near: 0.1,
-    far: 1000,
-    noPlace: 1,
-    ...fields,
-  };
+  const base = { active: 1, priority: 0, projectionType: 0, noPlace: 1 };
+  const at = { x: 0, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0 };
+  const lens = { zoom: 1, fov: 1, near: 0.1, far: 1000 };
+  const camera = { ...base, ...at, ...lens, ...fields };
   engine.addComponent(id, Camera, camera);
   setCameraViewport(engine, id, viewport);
   return id;
 }
 
-/** `noPlace` as the component stores it. */
-export function noPlaceOf(engine: GwenEngine, camera: EntityId): unknown {
-  const fields: Record<string, unknown> | undefined = engine.getComponent(camera, Camera);
-  return fields?.["noPlace"];
-}
+/** `noPlace: false` keeps the camera-core prefab as it ships: the author says nothing. */
+export type CameraActorSpec = { kind?: TargetKind; priority?: number; noPlace?: boolean };
 
 /** What a camera actor is spawned with: a place it takes through `setPosition`. */
-export interface CameraArgs {
-  at?: { x: number; y: number };
-}
-
-export interface CameraActorSpec {
-  kind?: TargetKind;
-  priority?: number;
-  viewport?: string;
-  /** `false` keeps the camera-core prefab as it ships: the author says nothing. */
-  noPlace?: boolean;
-}
+type CameraArgs = { at?: { x: number; y: number } } | undefined;
 
 /** A camera actor on the camera-core prefab, opened with `useCamera`. Registered in `engine`. */
 export async function cameraActor(engine: GwenEngine, spec: CameraActorSpec = {}) {
-  const { kind = "2d", priority = 0, viewport = "main", noPlace = true } = spec;
+  const { kind = "2d", priority = 0, noPlace = true } = spec;
+  const viewport = "main";
   const base = kind === "3d" ? PerspectiveCameraPrefab : OrthographicCameraPrefab;
   const asked = { def: Camera, defaults: { noPlace: 1 } };
   const prefab = noPlace ? definePrefab([base, asked]) : definePrefab([base]);
-  const actor = defineActor(`PlaceCamera${names++}`, prefab, (args: CameraArgs | undefined) => {
+  const actor = defineActor(`PlaceCamera${names++}`, prefab, (args: CameraArgs) => {
     let camera: Camera2DHandle | Camera3DHandle;
     if (kind === "3d") {
       camera = useCamera({ projection: "perspective", priority, viewport });
@@ -187,22 +156,17 @@ export interface Level {
   keepAlive?: boolean;
 }
 
-export interface Scenes {
-  /** The navigator, once a level was entered. */
-  navigator(): GwenSceneNavigator;
-  /** What the last fresh entry of a level spawned. */
-  entered: Map<string, { hero: EntityId | undefined; camera: EntityId }>;
-}
+type Entered = Map<string, { hero: EntityId | undefined; camera: EntityId }>;
 
 /** Registers `levels` and starts the first one, then starts the engine. */
 export async function startLevels(
   engine: GwenEngine,
   targets: Targets,
   levels: readonly Level[],
-): Promise<Scenes> {
+): Promise<{ navigator(): GwenSceneNavigator; entered: Entered }> {
   let navigator: GwenSceneNavigator | undefined;
-  const entered: Scenes["entered"] = new Map();
-  const scene = (level: Level): SceneDefinition =>
+  const entered: Entered = new Map();
+  const scene = (level: Level) =>
     defineScene(
       level.name,
       () => {

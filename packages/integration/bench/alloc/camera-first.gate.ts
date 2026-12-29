@@ -1,10 +1,11 @@
 /**
- * @file A picture with no fixed step draws a camera that no step has pushed, and the pictures after
- * it allocate nothing more than the same engine without `CameraSystem`.
+ * @file A picture with no fixed step draws a camera that no step has pushed. With none left to
+ * push, a picture costs what one empty `engine:render` handler costs: camera-core adds nothing.
  *
- * Real engine, real `RenderHostPlugin`. Two cameras are measured on each picture: one that the
- * first picture pushed, and one with no place whose target has no transform, so it is never pushed
- * and every picture reads it again.
+ * Real engine, real `RenderHostPlugin`. The engine measured against has no `CameraSystem` and one
+ * empty handler (the dispatch of the engine allocates per handler). The cameras of the other one
+ * hold two component sets: one the first picture pushed, an inactive one, and one with no place
+ * whose target has no transform, so it is never pushed.
  */
 import { expect, test } from "vitest";
 import { createRealEngine, measureAllocations, type RealEngineHandle } from "@gwenjs/core/testing";
@@ -25,15 +26,16 @@ async function open(withCameras: boolean): Promise<RealEngineHandle> {
   const handle = await createRealEngine({ variant: "light", maxEntities: 32, physicsHz: 60 });
   await handle.engine.use(RenderHostPlugin());
   if (withCameras) await handle.engine.use(CameraSystem());
+  else handle.engine.hooks.hook("engine:render", () => {});
   await handle.engine.startExternal();
   return handle;
 }
 
 /** A camera with no place on `viewport`. */
-function camera(handle: RealEngineHandle, viewport: string, x: number) {
+function camera(handle: RealEngineHandle, viewport: string, x: number, active = 1) {
   const { engine } = handle;
   const id = engine.createEntity();
-  const fields = { active: 1, priority: 0, projectionType: 0, zoom: 1, near: 0.1, far: 1000 };
+  const fields = { active, priority: 0, projectionType: 0, zoom: 1, near: 0.1, far: 1000 };
   const at = { x, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0, fov: 0, noPlace: 1 };
   engine.addComponent(id, Camera, { ...fields, ...at });
   setCameraViewport(engine, id, viewport);
@@ -63,6 +65,7 @@ test("no step costs nothing", async () => {
   try {
     const { engine } = cameras;
     camera(cameras, "main", 100);
+    camera(cameras, "hud", 5, 0);
     // A follow of an entity with no transform: the camera never gets a place.
     const lost = camera(cameras, "minimap", 0);
     engine.addComponent(lost, FollowTarget, {
