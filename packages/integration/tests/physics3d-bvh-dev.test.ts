@@ -11,7 +11,8 @@ import { gwen } from "@gwenjs/vite";
 import { createServer } from "vite";
 import { afterEach, expect, it } from "vitest";
 
-const PACKAGES = fileURLToPath(new URL("../../", import.meta.url));
+/** The `@gwenjs` packages this suite depends on: the game resolves its config through them. */
+const LINKED = fileURLToPath(new URL("../node_modules/@gwenjs", import.meta.url));
 const roots: string[] = [];
 
 afterEach(() => {
@@ -22,10 +23,8 @@ afterEach(() => {
 function game(): string {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "gwen-physics3d-bvh-dev-")));
   roots.push(root);
-  mkdirSync(join(root, "node_modules", "@gwenjs"), { recursive: true });
-  for (const name of ["app", "core", "kit", "physics3d", "vite"]) {
-    symlinkSync(join(PACKAGES, name), join(root, "node_modules", "@gwenjs", name), "dir");
-  }
+  mkdirSync(join(root, "node_modules"));
+  symlinkSync(LINKED, join(root, "node_modules", "@gwenjs"), "dir");
   writeFileSync(join(root, "package.json"), `{ "name": "game", "type": "module" }`);
   writeFileSync(
     join(root, "gwen.config.ts"),
