@@ -35,7 +35,7 @@ export interface LoadedModule {
   /** The options of the calls that ask for the module. Absent for a module no call asks for. */
   options?: Readonly<Record<string, unknown>>;
   /** The key `modules` of the call of a listed module. */
-  changes?: Readonly<Record<string, unknown>>;
+  changes?: unknown;
   /** Where the options of a brought module are written, `modules.0.modules.<slot>`. */
   path?: string;
   /** `meta.name` of the first module that brings a module the game does not list. */

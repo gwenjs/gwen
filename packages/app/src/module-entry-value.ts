@@ -18,14 +18,14 @@ export function isModuleEntryValue(entry: unknown): entry is GwenModuleCall | Gw
 }
 
 /**
- * The module of a module value, the options of its call and its key `modules`. The bare module and
- * a call with no argument have neither.
+ * The module of a module value, the options of its call and its key `modules`, as it is written.
+ * The bare module and a call with no argument have neither.
  */
 export function readEntry(entry: GwenModuleCall | GwenModuleBare) {
   const call = isGwenModuleCall(entry) ? entry : undefined;
   const mod = isGwenModuleCall(entry) ? entry.module : entry;
   const options: Readonly<Record<string, unknown>> = { ...call?.options };
-  const changes: Readonly<Record<string, unknown>> = { ...call?.modules };
+  const changes: unknown = call?.modules;
   return { mod, options, changes };
 }
 

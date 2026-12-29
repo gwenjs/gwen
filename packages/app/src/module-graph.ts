@@ -1,35 +1,18 @@
 /** @file The modules of a project with the ones they bring (Node.js only). No `setup` runs here. */
 
 import { inspect, isDeepStrictEqual } from "node:util";
-import {
-  isGwenModuleBare,
-  isGwenModuleCall,
-  type AnyGwenModule,
-  type GwenModuleBare,
-  type GwenModuleCall,
-} from "@gwenjs/kit/module";
+import { isGwenModuleBare, isGwenModuleCall, type AnyGwenModule } from "@gwenjs/kit/module";
 import { formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
 import type { ResolvedGwenConfig } from "./config";
 import { causeText } from "./error-codes";
 import { isPlainRecord, mergeLayers, recordOf } from "./merge";
-import { readEntry } from "./module-entry-value";
 import type { LoadedModule } from "./module-prepare";
-
-/** One place that asks for a module: the game, or a slot of another module. */
-interface Request {
-  /** `meta.name` of the module that brings it. Absent when the game asks. */
-  readonly by?: string;
-  /** Where the request is written, as the game would write it. */
-  readonly path: string;
-  readonly options: Readonly<Record<string, unknown>>;
-  /** The key `modules` of the call: changes to the slots of the asked module. */
-  readonly changes: Readonly<Record<string, unknown>>;
-}
+import { byEntry, changedSlot, writesOf, type Request, type Slot } from "./module-slots";
 
 interface Node {
   readonly entry: LoadedModule;
   readonly path: string;
-  /** The requests of the modules, then the one of the game. */
+  /** The requests of the modules, then the ones of the game. */
   readonly requests: Request[];
   /** `meta.name` of the modules this one brings, in slot order. */
   readonly children: string[];
@@ -48,36 +31,33 @@ export interface InstalledModule {
   readonly broughtBy?: string;
 }
 
-/** What `modules()` of a module gave: each slot that holds a module. */
-type Slots = readonly (readonly [string, GwenModuleCall | GwenModuleBare])[];
-
 /** A `modules()` that still changes after this many reads is not pure. */
 const READS = 64;
 const UNCUT = { depth: null, maxArrayLength: null, maxStringLength: null, getters: true };
-const LATER = "list the module in `modules` with its options; slot changes come with #2060";
+const LATER = "list the module in `modules` with its options; optional slots come later";
 
 /** The nodes reached from `roots` through the slots of the last read. */
-function walk(roots: readonly LoadedModule[], slots: ReadonlyMap<string, Slots>) {
+function walk(roots: readonly LoadedModule[], slots: ReadonlyMap<string, readonly Slot[]>) {
   const nodes = new Map<string, Node>();
   for (const entry of roots) {
     const name = entry.mod.meta.name;
     if (nodes.has(name)) continue;
     const path = entry.index === undefined ? entry.name : `modules.${entry.index}`;
-    const game = { path, options: entry.options ?? {}, changes: entry.changes ?? {} };
+    const game = { path, options: entry.options ?? {}, changes: entry.changes };
     nodes.set(name, { entry, path, requests: [game], children: [] });
   }
   // A map is read in the order of its insertions: the modules added here are read too.
   for (const [by, node] of nodes) {
-    for (const [slot, value] of slots.get(by) ?? []) {
-      const { mod, options, changes } = readEntry(value);
+    for (const { path, mod, requests } of slots.get(by) ?? []) {
       const name = mod.meta.name;
-      const path = `${node.path}.modules.${slot}`;
       const added = { entry: { name, mod }, path, requests: [], children: [], broughtBy: by };
       const child: Node = nodes.get(name) ?? added;
       nodes.set(name, child);
-      const game = child.requests.findIndex((request) => request.by === undefined);
-      const at = game < 0 ? child.requests.length : game;
-      child.requests.splice(at, 0, { by, path, options, changes });
+      for (const request of requests) {
+        const game = child.requests.findIndex((each) => each.by === undefined);
+        const at = request.by === undefined || game < 0 ? child.requests.length : game;
+        child.requests.splice(at, 0, request);
+      }
       node.children.push(name);
     }
   }
@@ -96,11 +76,13 @@ function over(
     .reduce((all, request) => mergeLayers(all, request.options), under);
 }
 
-/** The names of the modules, each one after the modules it brings. */
+/** The names of the modules, each one after the modules it brings. A cycle is cut, not followed. */
 function orderOf(nodes: ReadonlyMap<string, Node>): string[] {
+  const seen = new Set<string>();
   const placed = new Set<string>();
   const place = (name: string): void => {
-    if (placed.has(name)) return;
+    if (seen.has(name)) return;
+    seen.add(name);
     nodes.get(name)?.children.forEach(place);
     placed.add(name);
   };
@@ -127,17 +109,20 @@ function above(a: Request, b: Request, reach: Reach): boolean {
 async function slotsOf(
   node: Node,
   order: readonly string[],
+  reach: Reach,
   issues: GwenConfigIssue[],
-): Promise<Slots> {
+): Promise<readonly Slot[]> {
   const { mod } = node.entry;
   const owner = mod.meta.name;
-  const refuse = (path: string, expected: string, received: string): Slots => {
+  const refuse = (path: string, expected: string, received: string): Slot[] => {
     issues.push({ path, expected, received, owner });
     return [];
   };
-  let given: unknown;
+  let given: unknown = {};
   try {
-    given = await mod.modules?.(mergeLayers({ ...mod.defaults }, over({}, node.requests, order)));
+    if (mod.modules !== undefined) {
+      given = await mod.modules(mergeLayers({ ...mod.defaults }, over({}, node.requests, order)));
+    }
   } catch (cause) {
     const received = `modules() of "${owner}" threw: ${causeText(cause)}`;
     return refuse(node.path, "`modules()` that gives its modules", received);
@@ -145,12 +130,16 @@ async function slotsOf(
   if (!isPlainRecord(given)) {
     return refuse(node.path, "`modules()` that gives a record of slots", formatReceived(given));
   }
-  const slots: [string, GwenModuleCall | GwenModuleBare][] = [];
+  const slots: Slot[] = [];
+  const written = writesOf(owner, node.requests, Object.keys(given), issues);
+  const higher = (a: Request, b: Request) => above(a, b, reach);
   for (const [slot, value] of Object.entries(given)) {
-    if (value === false || value === undefined) continue;
     const path = `${node.path}.modules.${slot}`;
-    if (isGwenModuleCall(value) || isGwenModuleBare(value)) slots.push([slot, value]);
-    else if (isPlainRecord(value) && value["kind"] === "gwen:optional-slot") {
+    const held = isGwenModuleCall(value) || isGwenModuleBare(value) ? value : undefined;
+    if (held !== undefined || value === false || value === undefined) {
+      const writes = written.filter((write) => write.slot === slot);
+      slots.push(...changedSlot(owner, path, held, writes, higher, issues));
+    } else if (isPlainRecord(value) && value["kind"] === "gwen:optional-slot") {
       refuse(path, LATER, "an optional slot");
     } else refuse(path, "a module, called or bare, false or undefined", formatReceived(value));
   }
@@ -205,14 +194,7 @@ function requestIssues(
   reach: Reach,
 ): GwenConfigIssue[] {
   const owner = node.entry.mod.meta.name;
-  const issues: GwenConfigIssue[] = node.requests.flatMap((request) =>
-    Object.entries(request.changes)
-      .filter(([, change]) => change !== undefined)
-      .map(([slot, change]) => {
-        const path = `${request.path}.modules.${slot}`;
-        return { path, expected: LATER, received: formatReceived(change), owner };
-      }),
-  );
+  const issues: GwenConfigIssue[] = [];
   const brought = node.requests.filter((request) => request.by !== undefined);
   const asked = node.requests.filter((request) => request.by === undefined);
   const under = isPlainRecord(section) ? section : {};
@@ -235,12 +217,23 @@ function requestIssues(
       }
     }
   }
+  // The game writes an option once. The first slot it is written in is the one refused.
+  const listed = (request: Request) => (request.slotOf === undefined ? 1 : 0);
+  const [first, ...rest] = [...asked].sort((a, b) => listed(a) - listed(b) || byEntry(a, b));
+  for (const other of rest) {
+    if (first?.slotOf === undefined) break;
+    for (const [path, a, b] of differences(first.options, other.options, first.path)) {
+      const there = `${other.path}${path.slice(first.path.length)}`;
+      const received = `${formatReceived(a)} here, ${formatReceived(b)} at ${there}`;
+      issues.push({ path, expected: "one value: write the option once", received, owner });
+    }
+  }
   return issues;
 }
 
 /** A module that is brought takes the options of its requests, at a path the game can write. */
 function entryOf(node: Node, order: readonly string[]): LoadedModule {
-  const brought = node.requests.find((request) => request.by !== undefined);
+  const brought = node.requests.find((request) => request.slotOf !== undefined);
   if (brought === undefined) return node.entry;
   const path = node.entry.index === undefined ? brought.path : node.path;
   const options = over({}, node.requests, order);
@@ -285,28 +278,29 @@ export async function resolveModuleGraph(
     loaded: [...roots],
     issues: [{ path, expected, received, owner }],
   });
-  const text = (slots: Slots | undefined) => inspect(slots, UNCUT);
-  let slots = new Map<string, Slots>();
+  const text = (slots: readonly Slot[] = []) => inspect(slots, UNCUT);
+  let slots = new Map<string, readonly Slot[]>();
   for (let read = 1; ; read += 1) {
     const nodes = walk(roots, slots);
-    const chain = cycleOf(nodes);
+    const order = orderOf(nodes);
+    const reach = reachOf(order, nodes);
+    const issues: GwenConfigIssue[] = [];
+    const next = new Map<string, readonly Slot[]>();
+    for (const [name, node] of nodes) {
+      next.set(name, await slotsOf(node, order, reach, issues));
+    }
+    const moved = [...next.keys()].find((name) => text(next.get(name)) !== text(slots.get(name)));
+    // A cycle is judged on the last read only: a change can remove the one of an earlier read.
+    const chain = moved === undefined || read === READS ? cycleOf(nodes) : undefined;
     if (chain !== undefined) {
       const [owner = ""] = chain;
-      const closing = nodes.get(owner)?.requests.find((request) => request.by === chain.at(-2));
+      const closing = nodes.get(owner)?.requests.find((request) => request.slotOf === chain.at(-2));
       const received = chain.map((name) => `"${name}"`).join(" brings ");
       const expected = "modules that do not bring each other";
       return refused(closing?.path ?? "modules", expected, received, owner);
     }
-    const order = orderOf(nodes);
-    const issues: GwenConfigIssue[] = [];
-    const next = new Map<string, Slots>();
-    for (const [name, node] of nodes) {
-      if (node.entry.mod.modules !== undefined) next.set(name, await slotsOf(node, order, issues));
-    }
-    const moved = [...next.keys()].find((name) => text(next.get(name)) !== text(slots.get(name)));
     if (moved === undefined) {
       const record = recordOf(config);
-      const reach = reachOf(order, nodes);
       for (const [name, node] of nodes) {
         const key = node.entry.mod.meta.configKey;
         const reads = key !== undefined && defaults.some((each) => each.name === name);
