@@ -32,7 +32,7 @@ const PAGES = [
     brought: [
       "run before yours",
       "game wins over your module, which wins over the defaults",
-      "refuses a slot change and an optional slot",
+      "refuses an optional slot",
     ],
   },
   {
@@ -54,7 +54,7 @@ const PAGES = [
     brought: [
       "avant le vôtre",
       "jeu l'emporte sur votre module, qui l'emporte sur les valeurs par défaut",
-      "refuse un changement d'emplacement et un emplacement optionnel",
+      "refuse un emplacement optionnel",
     ],
   },
 ];
@@ -168,6 +168,27 @@ describe("the guide of the brought modules", () => {
         },
         file,
       ).toEqual({ missing: [], stale: [] });
+    }
+  });
+
+  it("the build refuses only an optional slot", () => {
+    const english = "For now the build refuses an optional slot";
+    const french = "Pour l'instant, le build refuse un emplacement optionnel";
+    for (const [file, sentence] of [
+      ["docs/kit/custom-module.md", english],
+      ["docs/fr/kit/custom-module.md", french],
+      ["packages/kit/README.md", english],
+    ] as const) {
+      const text = prose(read(file));
+      expect(
+        {
+          says: text.includes(sentence),
+          stale: ["a slot change and", "un changement d'emplacement et"].filter((rule) =>
+            text.includes(rule),
+          ),
+        },
+        file,
+      ).toEqual({ says: true, stale: [] });
     }
   });
 
