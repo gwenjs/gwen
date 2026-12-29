@@ -21,6 +21,7 @@ const CHILD_EXPORTS: Readonly<Record<string, readonly string[]>> = {
     "registeredOwner",
     "sourceTransformInvalid",
     "sourceTransformDuplicate",
+    "checkVitePlugin",
   ],
   "module-prepare.ts": ["LoadedModule", "prepareModules"],
   "config-freeze.ts": ["freezeResolved"],
@@ -154,7 +155,7 @@ function readJson(relative: string): unknown {
 }
 
 describe("app layout", () => {
-  it("kit-validators.ts exports the six transform helpers", () => {
+  it("kit-validators.ts exports the seven kit helpers", () => {
     const file = path.join(srcRoot, "kit-validators.ts");
     expect(existsSync(file), "kit-validators.ts exists").toBe(true);
     expect(exportedNames(file)).toEqual([...(CHILD_EXPORTS["kit-validators.ts"] ?? [])].sort());
