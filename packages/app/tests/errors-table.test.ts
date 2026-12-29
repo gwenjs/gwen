@@ -139,6 +139,18 @@ describe("app errors table", () => {
     expect(generated).not.toContain('"KIT:');
   });
 
+  it("page says the npm name", () => {
+    for (const [page, words] of [
+      [EN_PAGE, "npm name"],
+      [FR_PAGE, "nom npm"],
+    ] as const) {
+      const after = readFileSync(path.join(repo, page), "utf8").split("{#app-package-issues}")[1];
+      const section = after?.split(END)[0] ?? "";
+      expect(section, page).toContain("`meta.name`");
+      expect(section, page).toContain(words);
+    }
+  });
+
   it("check passes on the repo with the pages unchanged", () => {
     const result = run(repo, "--check");
     expect(result.status).toBe(0);
