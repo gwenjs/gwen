@@ -275,6 +275,14 @@ export default defineConfig({
 })
 ```
 
+### D'où part un `src` relatif
+
+Un `src` qui commence par `./` ou `../` est lu depuis la racine du jeu, dans `gwen.addPlugin`, `plugins` et `logger.providers`. Il n'est pas lu depuis le dossier du fichier qui l'écrit.
+
+Un module d'un paquet écrit plutôt le nom de son paquet, comme `my-kit/plugin`. Un `src` relatif y est aussi lu depuis la racine du jeu : si le jeu a un fichier à ce chemin, c'est ce fichier qui est pris.
+
+Quand aucun fichier n'est là, le build et le serveur de dev s'arrêtent avec `VITE:PLUGIN_FILE_NOT_FOUND` ([Erreurs](/fr/api/errors#vite-plugin-file-not-found)). Le message donne le `src`, son `export` et le chemin essayé.
+
 ### Quand utiliser un module local à la place
 
 | Besoin | Solution |

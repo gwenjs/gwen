@@ -8,7 +8,7 @@ import * as path from "node:path";
 import { mergeConfig, type ConfigEnv, type Plugin } from "vite";
 import { writeScenesDts } from "@gwenjs/app";
 import { resolveGwenConfig, GwenApp, type ResolvedGwenConfig } from "@gwenjs/app/resolve";
-import type { GwenFeaturesConfig, PluginDeclaration } from "@gwenjs/schema";
+import type { GwenFeaturesConfig } from "@gwenjs/schema";
 import type { AutoImport, ViteUserConfig } from "@gwenjs/kit";
 import {
   gwenLocalPluginsPlugin,
@@ -30,6 +30,7 @@ import {
 } from "./hmr/server.js";
 import { gwenFeaturesPlugin } from "./plugins/features.js";
 import { gwenHmrPlugin } from "./plugins/hmr.js";
+import { pluginSrcPlugin, rootPlugins, type RootedPlugins } from "./plugin-src.js";
 import { createProjectPlugins, isMissingConfig, type RootOption } from "./project-plugins.js";
 import type { LocalPluginsDirOption } from "./plugins/local-plugins.js";
 import type { GwenOptimizerUserOptions } from "./types.js";
@@ -157,7 +158,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
   let projectRoot = process.cwd();
   let entryProfile: EntryProfile = "release";
-  let _declarations: PluginDeclaration[] = [];
+  let _rooted: RootedPlugins | undefined;
   let _resolved: ResolvedGwenConfig | undefined;
   let _app: GwenApp | undefined;
   let _loadPromise: Promise<void> | undefined;
@@ -190,8 +191,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   }
 
   async function loadResolved(root: string): Promise<void> {
-    // Read before the increment: the first load stays on the native importer.
-    // The increment is before the await, so a rejected attempt still retries fresh.
+    // Read before the increment, itself before the await: first load native, a retry fresh.
     const fresh = _generation > 0;
     _generation += 1;
     const gwenConfig = withDebug(await resolveGwenConfig(root, { fresh }), options.debug);
@@ -210,9 +210,9 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       }),
     );
     // Commit in one turn. A rejected load leaves the running server on the previous values.
-    _resolved = gwenConfig;
+    _rooted = rootPlugins(root, gwenConfig, app);
+    _resolved = _rooted.config;
     _app = app;
-    _declarations = app.pluginDeclarations;
     _sceneState = undefined;
     localPluginsScan.root = root;
     localPluginsScan.dir = gwenConfig.localPluginsDir ?? "src/plugins";
@@ -336,11 +336,11 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
           );
           return generateEntryModule(
             hasScenesDir,
-            _declarations,
+            _rooted?.declarations,
             cssFiles,
             _resolved,
             entryProfile,
-            _app?.bootstrapDeclarations,
+            _rooted?.bootstrap,
           );
         }
 
@@ -522,13 +522,15 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     },
   });
 
+  const featuresPlugin = gwenFeaturesPlugin(
+    () => ({ ..._resolved?.features, ...options.features }),
+    undefined,
+    () => _app?.features.list(),
+  );
+
   return [
     mainPlugin,
-    gwenFeaturesPlugin(
-      () => ({ ..._resolved?.features, ...options.features }),
-      undefined,
-      () => _app?.features.list(),
-    ),
+    featuresPlugin,
     pipeline,
     gwenHmrPlugin(pipeline.api, {}, { variant: () => _resolved?.engine.variant }),
     gwenEngineEntryPlugin(
@@ -549,6 +551,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     gwenWasmModulesDtsPlugin({
       dirs: () => [_resolved?.localPluginsDir, _resolved?.localModulesDir],
     }),
+    pluginSrcPlugin(() => _rooted, featuresPlugin.api),
     // Last: the plugins of the project come after those of GWEN, as if written after `gwen()`.
     project.item,
   ];

@@ -266,6 +266,14 @@ export default defineGwenModule<InputOptions>({
 
 `defineGwenModule<InputOptions>` declares the options, and `defaults` gives their values. A local module has no call in `gwen.config.ts`: it runs with its `defaults`.
 
+### Where a relative `src` starts
+
+A `src` that starts with `./` or `../` is read from the root of the game, in `gwen.addPlugin`, `plugins` and `logger.providers`. It is not read from the folder of the file that writes it.
+
+A module of a package writes the name of its package instead, such as `my-kit/plugin`. A relative `src` there is also read from the root of the game: if the game has a file at that path, that file is taken.
+
+When no file is there, the build and the dev server stop with `VITE:PLUGIN_FILE_NOT_FOUND` ([Errors](/api/errors#vite-plugin-file-not-found)). The message gives the `src`, its `export` and the path that was tried.
+
 ### When to use a local module instead
 
 If your plugin needs options, wrap it in a local module at `src/modules/`. Local plugins are always called with no arguments — all options must have defaults baked in. To let the user pass options in a module call, publish the module as a package.
