@@ -7,6 +7,7 @@
  * 929.46 B in others, with or without `--invocation-count-for-turbofan=1000`). Its WASM call is
  * the one of the `useShapeCast` row.
  */
+import { setFlagsFromString } from "node:v8";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 import "../../src/augment";
@@ -16,6 +17,13 @@ import { useShapeCast } from "../../src/composables/use-shape-cast";
 import { Physics3DPlugin } from "../../src/plugin/index";
 import type { Physics3DColliderShape } from "../../src/types/colliders";
 import { createRealEngine, measureAllocations, type RealEngineHandle } from "@gwenjs/core/testing";
+
+/**
+ * What V8 inlines changes from one run to the next with a machine under load, and a query that is
+ * not inlined keeps the objects it would else drop. This small budget gives the worst inlining at
+ * each run: without it an object made at each call passes or fails by chance.
+ */
+setFlagsFromString("--max-inlined-bytecode-size=100");
 
 /** Calls per sample. Large enough that the per-sample cost vanishes in the average. */
 const CALLS = 400;
@@ -151,7 +159,7 @@ function fractionalHit(slot: { readonly hit: boolean; readonly distance: number 
   return slot.hit && !Number.isInteger(slot.distance);
 }
 
-test("a 3d cast stays within its bytes-per-call budget", async () => {
+test("a 3d cast stays within its bytes-per-call budget under a small inlining budget", async () => {
   const physics = handle.engine.inject("physics3d");
   const ray = () => physics.castRay(moving(), DIRECTION, MAX_DIST);
   const direct = {
