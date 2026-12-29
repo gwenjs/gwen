@@ -28,7 +28,11 @@ const PAGES = [
       "the only way",
       "is a type error",
       "can be named",
-      "does not install",
+    ],
+    brought: [
+      "run before yours",
+      "game wins over your module, which wins over the defaults",
+      "refuses a slot change and an optional slot",
     ],
   },
   {
@@ -46,7 +50,11 @@ const PAGES = [
       "le seul moyen",
       "une erreur de type",
       "peut s'appeler",
-      "n'installe pas",
+    ],
+    brought: [
+      "avant le vôtre",
+      "jeu l'emporte sur votre module, qui l'emporte sur les valeurs par défaut",
+      "refuse un changement d'emplacement et un emplacement optionnel",
     ],
   },
 ];
@@ -135,6 +143,31 @@ describe("the guide of the brought modules", () => {
       const text = prose(section(file, heading));
       const missing = rules.filter((rule) => !text.includes(rule));
       expect(missing, `${file}: rules the section does not state`).toEqual([]);
+    }
+  });
+
+  it("brought rules in guides and README", () => {
+    const [english] = PAGES;
+    const texts = [
+      ...PAGES.map(({ file, heading, brought }) => ({
+        file,
+        text: prose(section(file, heading)),
+        brought,
+      })),
+      {
+        file: "packages/kit/README.md",
+        text: prose(read("packages/kit/README.md")),
+        brought: english?.brought ?? [],
+      },
+    ];
+    for (const { file, text, brought } of texts) {
+      expect(
+        {
+          missing: brought.filter((rule) => !text.includes(rule)),
+          stale: ["does not install", "n'installe pas"].filter((rule) => text.includes(rule)),
+        },
+        file,
+      ).toEqual({ missing: [], stale: [] });
     }
   });
 
