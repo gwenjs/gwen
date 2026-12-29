@@ -1,5 +1,6 @@
 /** The 2D encoder of the actor body of physics-core. The public index does not reach this file. */
 import { onDestroy, onFactoryEnd, useEntityId } from "#gwen/actor";
+import { uncheckedAt } from "@gwenjs/kit";
 import { createActorBodies, ownsBody, type ActorBody } from "@gwenjs/physics-core";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics2DErrorCodes } from "../errors";
@@ -148,6 +149,29 @@ function writeRecord(
   return handle;
 }
 
+/**
+ * Puts the node of a new body at its start pose, in the world, so a picture before the first step
+ * draws it there. Before the aim of the body: a teleport drops the aim.
+ */
+function placeNode(
+  { st, surface }: BodySeam,
+  slot: number,
+  pose: NonNullable<Body2D["pose"]>,
+): void {
+  const pb = surface.exports;
+  const nodes = st.currentEngine?.tryInject("wasm:bridge")?.engine();
+  const memory = surface.memory;
+  // A body still to step reads the world rotation of its node: that minus the local one is the parents'.
+  if (nodes && memory && pb.physics_read_position(slot)) {
+    const read = new Float32Array(memory.buffer, pb.physics_get_read_scratch_ptr(), 3);
+    const parents = uncheckedAt(read, 2) - nodes.get_entity_local_rotation(slot);
+    nodes.set_entity_local_rotation(slot, (pose.angle || 0) - parents);
+  }
+  callPhysicsExport(st, "physics_teleport_body", () =>
+    pb.physics_teleport_body(slot, pose.x, pose.y),
+  );
+}
+
 /** Builds the body of an actor with its colliders and records its owner. */
 function build(
   seam: BodySeam,
@@ -180,6 +204,7 @@ function build(
   // Here, not in the composable: a service call or a scene wake builds too. Through the export:
   // the service would build this record again.
   if (kind === "kinematic" && pose) {
+    placeNode(seam, slot, pose);
     callPhysicsExport(st, "physics_set_kinematic_position", () =>
       pb.physics_set_kinematic_position(slot, pose.x, pose.y, pose.angle || 0),
     );
