@@ -1070,7 +1070,7 @@ jobs:
         # exactly (transform_history_snap, run 51665363436): the floats stay deterministic.
         env:
           MIRIFLAGS: -Zmiri-disable-isolation -Zmiri-deterministic-floats
-        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --test no_global_state --test physics3d_nav_state --test shared_buffer --test shared_buffer_drop --test stats_json --test storage_models_equivalence --test transform3d_has --test transform3d_store --test transform_add_bounds --test transform_has --test transform_history --test transform_history_snap --test transform_parent_move --test transform_propagation --test transform_snap_alloc --test unsafe_sites --test wasm_bindgen_tests
+        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --test no_global_state --test physics3d_nav_state --test shared_buffer --test shared_buffer_drop --test stats_json --test storage_models_equivalence --test transform3d_has --test transform3d_store --test transform_add_bounds --test transform_flip_cut --test transform_has --test transform_history --test transform_history_snap --test transform_parent_move --test transform_propagation --test transform_snap_alloc --test unsafe_sites --test wasm_bindgen_tests
 
   rust-miri-physics:
     name: Miri physics full
