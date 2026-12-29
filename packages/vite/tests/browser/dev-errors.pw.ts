@@ -121,14 +121,27 @@ async function boot(page: Page, options: AppOptions = {}): Promise<App> {
   return app;
 }
 
+/** The watcher of Vite (chokidar) drops a second `change` of a path for this long. */
+const WATCHER_THROTTLE_MS = 50;
+
+/**
+ * Save `file` of `app` so that the watcher takes it. Without the wait a save right after the page
+ * showed the one before is lost where the file events are fast (Linux). The dev server runs in this
+ * process: a timer as long as the watcher's, set after its own, ends after it.
+ */
+async function edit(app: App, file: string, change: (text: string) => string): Promise<void> {
+  await new Promise((done) => setTimeout(done, WATCHER_THROTTLE_MS));
+  app.edit(file, change);
+}
+
 /** Save `file` with `at` replaced by `by`. Returns the save that puts the text back. */
-function save(app: App, file: string, at: string, by: string): () => void {
+async function save(app: App, file: string, at: string, by: string): Promise<() => Promise<void>> {
   let original = "";
-  app.edit(file, (text) => {
+  await edit(app, file, (text) => {
     original = text;
     return text.replace(at, by);
   });
-  return () => app.edit(file, () => original);
+  return () => edit(app, file, () => original);
 }
 
 /** The 1-based line of `needle` in the source of `file`. */
@@ -169,30 +182,30 @@ async function expectRepaired(page: Page): Promise<void> {
 test("scene factory line", async ({ page }) => {
   const app = await boot(page);
   const at = "const marker = useActor(Marker);";
-  const repair = save(
+  const repair = await save(
     app,
     "src/scenes/menu.ts",
     at,
     `${PAD}throw new Error("factory boom");\n  ${at}`,
   );
   await expectPlace(page, app, "scene menu", "factory boom", "src/scenes/menu.ts");
-  repair();
+  await repair();
   await expectRepaired(page);
 });
 
 test("onEnter line", async ({ page }) => {
   const app = await boot(page);
   const at = 'globalThis.__sceneEnter = "v1";';
-  const repair = save(app, "src/scenes/menu.ts", at, `${PAD}throw new Error("enter boom");`);
+  const repair = await save(app, "src/scenes/menu.ts", at, `${PAD}throw new Error("enter boom");`);
   await expectPlace(page, app, "scene menu", "enter boom", "src/scenes/menu.ts");
-  repair();
+  await repair();
   await expectRepaired(page);
 });
 
 test("actor factory, two live, one element", async ({ page }) => {
   const app = await boot(page);
   const at = "const id = String(useEntityId());";
-  const repair = save(
+  const repair = await save(
     app,
     "src/actors/Marker.ts",
     at,
@@ -202,7 +215,7 @@ test("actor factory, two live, one element", async ({ page }) => {
     .poll(() => app.terminal.join("\n"))
     .toContain("not applied actor Marker (0 applied, 2 failed)");
   await expectPlace(page, app, "actor Marker", "actor boom", "src/actors/Marker.ts");
-  repair();
+  await repair();
   await expectRepaired(page);
 });
 
@@ -240,7 +253,7 @@ test("factory, onEnter, good save: 1, 1, 0", async ({ page }) => {
   const app = await boot(page);
   const marker = "const marker = useActor(Marker);";
   let good = "";
-  app.edit("src/scenes/menu.ts", (text) => {
+  await edit(app, "src/scenes/menu.ts", (text) => {
     good = text;
     return text.replace(marker, `throw new Error("factory boom");\n  ${marker}`);
   });
@@ -248,13 +261,13 @@ test("factory, onEnter, good save: 1, 1, 0", async ({ page }) => {
   await expect(alerts(page)).toHaveCount(1);
   await expect(alerts(page)).toContainText("scene menu");
   // The next save builds, then throws in `onEnter`: the same owner, so its message takes the place.
-  app.edit("src/scenes/menu.ts", () =>
+  await edit(app, "src/scenes/menu.ts", () =>
     good.replace('globalThis.__sceneEnter = "v1";', 'throw new Error("enter boom");'),
   );
   await expect(alerts(page)).toContainText("enter boom");
   await expect(alerts(page)).toHaveCount(1);
   await expect(alerts(page)).toContainText("scene menu");
-  app.edit("src/scenes/menu.ts", () => good);
+  await edit(app, "src/scenes/menu.ts", () => good);
   await expectRepaired(page);
 });
 
@@ -263,7 +276,7 @@ test("scene onUpdate, then onEnter: 1, 1, 0", async ({ page }) => {
   const at = 'globalThis.__sceneEnter = "v1";';
   const hook = 'onUpdate(() => {\n    throw new Error("update boom");\n  });\n  ';
   let good = "";
-  app.edit("src/scenes/menu.ts", (text) => {
+  await edit(app, "src/scenes/menu.ts", (text) => {
     good = text;
     const scene = text.replace("onEnter(async", `${hook}onEnter(async`);
     return `import { onUpdate } from "@gwenjs/core/system";\n${scene}`;
@@ -271,11 +284,11 @@ test("scene onUpdate, then onEnter: 1, 1, 0", async ({ page }) => {
   await expect(alerts(page)).toContainText("update boom");
   await expect(alerts(page)).toContainText("scene menu");
   await expect(alerts(page)).toHaveCount(1);
-  app.edit("src/scenes/menu.ts", () => good.replace(at, 'throw new Error("enter boom");'));
+  await edit(app, "src/scenes/menu.ts", () => good.replace(at, 'throw new Error("enter boom");'));
   await expect(alerts(page)).toContainText("enter boom");
   await expect(alerts(page)).toContainText("scene menu");
   await expect(alerts(page)).toHaveCount(1);
-  app.edit("src/scenes/menu.ts", () => good);
+  await edit(app, "src/scenes/menu.ts", () => good);
   await expectRepaired(page);
 });
 
@@ -327,11 +340,13 @@ export const level = defineScene("level", () => {
   await page.evaluate(() => window.__goMenu?.());
   await expect.poll(() => page.evaluate(() => window.__hmrProbe?.snapshot().scene)).toBe("menu");
   await expect(alerts(page)).toHaveCount(1);
-  app.edit("src/scenes/menu.ts", (text) => `${text}// saved\n`);
+  await edit(app, "src/scenes/menu.ts", (text) => `${text}// saved\n`);
   await expect.poll(() => app.terminal.join("\n")).toContain("applied scene menu (1)");
   await framesGoOn(page);
   await expect(alerts(page)).toHaveCount(1);
-  app.edit("src/scenes/level.ts", (text) => text.replace('throw new Error("level boom");', ""));
+  await edit(app, "src/scenes/level.ts", (text) =>
+    text.replace('throw new Error("level boom");', ""),
+  );
   await expect.poll(() => app.terminal.join("\n")).toContain("applied scene level (0)");
   await expectRepaired(page);
 });
@@ -353,11 +368,11 @@ test("a failed zone: one message, gone after the good save", async ({ page }) =>
   await page.goto(app.url);
   await expect(alerts(page)).toContainText("zone Forest");
   // A zone rebuilt by a save reports under another `source`: the same owner.
-  app.edit("src/zones/forest.ts", () => forestThat('throw new Error("swap boom");'));
+  await edit(app, "src/zones/forest.ts", () => forestThat('throw new Error("swap boom");'));
   await expect(alerts(page)).toContainText("swap boom");
   await expect(alerts(page)).toContainText("zone Forest");
   await expect(alerts(page)).toHaveCount(1);
-  app.edit("src/zones/forest.ts", () => forestThat('globalThis.__zoneSetup = "fixed";'));
+  await edit(app, "src/zones/forest.ts", () => forestThat('globalThis.__zoneSetup = "fixed";'));
   await expect.poll(() => page.evaluate(() => globalThis.__zoneSetup)).toBe("fixed");
   await expect(alerts(page)).toHaveCount(0);
 });
@@ -373,10 +388,10 @@ export default definePlugin(() => ({
   const app = await boot(page, { files: { "src/plugins/plug.ts": plug } });
   const name = 'name: "my:plug",';
   const by = `${name} requires: { plugins: ["nope"] },`;
-  const repair = save(app, "src/plugins/plug.ts", name, by);
+  const repair = await save(app, "src/plugins/plug.ts", name, by);
   await expect(alerts(page)).toContainText("my:plug");
   await expect(alerts(page)).toContainText("nope");
-  repair();
+  await repair();
   await expect.poll(() => app.terminal.join("\n")).toContain("applied plugin my:plug (1)");
   await expectRepaired(page);
 });
@@ -399,23 +414,24 @@ export const menu = defineScene("menu", () => {
     await alerts(page).getByRole("button").click();
     await expect(alerts(page)).toHaveCount(0);
   };
-  const saveMenu = (): void => app.edit("src/scenes/menu.ts", (text) => `${text}// saved\n`);
+  const saveMenu = (): Promise<void> =>
+    edit(app, "src/scenes/menu.ts", (text) => `${text}// saved\n`);
 
-  app.edit(file, () => helper('throw new Error("helper boom");'));
+  await edit(app, file, () => helper('throw new Error("helper boom");'));
   await expect(alerts(page)).toContainText(`${file}:2`);
   await close();
   // The file of the throw is not the one that accepts the update.
-  saveMenu();
+  await saveMenu();
   await expect(alerts(page)).toContainText("helper boom");
   // The same message from a new line: the place follows.
-  app.edit(file, () => helper('\n\n  throw new Error("helper boom");'));
+  await edit(app, file, () => helper('\n\n  throw new Error("helper boom");'));
   await expect(alerts(page)).toContainText(`${file}:4`);
   await expect(alerts(page)).toHaveCount(1);
   // A thrown string has no stack.
-  app.edit(file, () => helper('throw "str boom";'));
+  await edit(app, file, () => helper('throw "str boom";'));
   await expect(alerts(page)).toContainText("str boom");
   await close();
-  saveMenu();
+  await saveMenu();
   await expect(alerts(page)).toContainText("str boom");
   await expect(alerts(page)).toHaveCount(1);
 });
@@ -446,14 +462,14 @@ globalThis.__boomExtra = () => {
   await page.evaluate(() => setTimeout(() => window.__boomLevel?.()));
   await expect(alerts(page)).toContainText("src/scenes/level.ts:4");
   // No `level` is in place: the save gives a report with count 0.
-  app.edit("src/scenes/level.ts", (text) => `${text}// saved\n`);
+  await edit(app, "src/scenes/level.ts", (text) => `${text}// saved\n`);
   await expect.poll(() => app.terminal.join("\n")).toContain("applied scene level (0)");
   await framesGoOn(page);
   await expect(alerts(page)).toHaveCount(1);
   await page.evaluate(() => setTimeout(() => window.__boomExtra?.()));
   await expect(alerts(page)).toHaveCount(2);
   // `Extra` is live: the save of the file of the stack runs, so its message goes.
-  app.edit("src/actors/Extra.ts", (text) => `${text}// saved\n`);
+  await edit(app, "src/actors/Extra.ts", (text) => `${text}// saved\n`);
   await expect.poll(() => app.terminal.join("\n")).toContain("applied actor Extra (1)");
   await expect(alerts(page)).toHaveCount(1);
   await expect(alerts(page)).toContainText("level late");
@@ -474,13 +490,15 @@ test("broken first load reloads", async ({ page }) => {
   await expect(page.locator("pre")).toHaveCount(0);
   expect(await loads(page)).toBe(1);
 
-  app.edit("src/scenes/menu.ts", (text) => text.replace("load boom", "second boom"));
+  await edit(app, "src/scenes/menu.ts", (text) => text.replace("load boom", "second boom"));
   await expect(alerts(page)).toContainText("second boom");
   await page.waitForTimeout(1_000);
   await expect(alerts(page)).toHaveCount(1);
   expect(await loads(page)).toBe(2);
 
-  app.edit("src/scenes/menu.ts", () => menuThat('globalThis.__sceneEnter = "fixed";'));
+  await edit(app, "src/scenes/menu.ts", () => menuThat('globalThis.__sceneEnter = "fixed";'));
+  // `loads` reads across the reload: a read of the page during it throws.
+  await expect.poll(() => loads(page)).toBe(3);
   await expect.poll(() => page.evaluate(() => globalThis.__sceneEnter)).toBe("fixed");
   await waitFrames(page);
   await expect(alerts(page)).toHaveCount(0);
@@ -536,7 +554,9 @@ test("overlay false", async ({ page }) => {
   await expect(page.locator("pre")).toHaveCount(0);
 
   // The broken first load still starts again on a save.
-  app.edit("src/scenes/menu.ts", () => menuThat('globalThis.__sceneEnter = "fixed";'));
+  await edit(app, "src/scenes/menu.ts", () => menuThat('globalThis.__sceneEnter = "fixed";'));
+  // `loads` reads across the reload: a read of the page during it throws.
+  await expect.poll(() => loads(page)).toBe(2);
   await expect.poll(() => page.evaluate(() => globalThis.__sceneEnter)).toBe("fixed");
   expect(await loads(page)).toBe(2);
 });
