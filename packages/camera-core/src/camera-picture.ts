@@ -63,8 +63,7 @@ export function useCameraPicture(
     return live ? at : -1;
   }
 
-  // Before a picture pushes: a destroyed, sleeping or inactive camera's state gives way, at any
-  // priority. It no longer stands: awake again, it is pushed again.
+  // A destroyed, sleeping or inactive camera's state gives way; awake again, it is pushed again.
   function giveWay(at: number): void {
     if (liveRow(uncheckedAt(pushed, at)) >= 0) return;
     uncheckedAt(states, at).priority = -Infinity;
@@ -73,7 +72,6 @@ export function useCameraPicture(
     states[at] = uncheckedAt(states, standing);
   }
 
-  /** Takes the viewport of `id` when a picture would push it, by the rules of the system. */
   const notePushable = (viewportId: string, id: EntityId): void => {
     if (taking.has(viewportId) || stands(id)) return;
     const at = liveRow(id);
@@ -107,7 +105,6 @@ export function useCameraPicture(
       standing = 0;
     },
 
-    // A new state on a picture cuts the history of its viewport, as a camera that `jumped` does.
     push(id: EntityId, state: CameraState, atPicture: boolean, jumped: boolean): void {
       cameras.set(state.viewportId, state);
       if (atPicture || jumped) cuts.add(state);
@@ -116,8 +113,7 @@ export function useCameraPicture(
       standing += 1;
     },
 
-    // At a picture, `true` when `id` stands. It competes again, in query order as at a step, on a
-    // viewport that takes a camera and showed one of the system's.
+    // `true` when `id` stands. It competes again, as at a step, where a picture takes a viewport.
     replay(id: EntityId): boolean {
       const at = pushed.indexOf(id);
       if (at < 0 || at >= standing) return false;
@@ -130,7 +126,6 @@ export function useCameraPicture(
       return true;
     },
 
-    /** Ends a push: the cuts apply before the render host records a step. */
     end(): void {
       if (cuts.size === 0) return;
       for (const state of cuts) {
@@ -139,7 +134,6 @@ export function useCameraPicture(
       cuts.clear();
     },
 
-    /** At a picture: `true` when no pass ran since the last one and a camera can be pushed. */
     needsPush(): boolean {
       if (passed) {
         passed = false;

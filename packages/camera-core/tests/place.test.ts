@@ -1,8 +1,4 @@
-/**
- * @file A camera with no place (`Camera.noPlace: 1`) starts on the target that it follows. A camera
- * with a place glides from it. Real engine, real scenes, `CameraCorePlugin`; the pictures are what
- * `readCameraPose` draws in `engine:render`.
- */
+/** @file A camera with no place (`Camera.noPlace: 1`) starts on the target that it follows. */
 import { afterEach, describe, expect, it } from "vitest";
 import { defineActor, defineActorPool, definePrefab, useActorPool } from "#gwen/actor";
 import { unpackEntityId, type EntityId, type GwenEngine } from "#gwen/core";
@@ -59,7 +55,6 @@ async function firstPictures(opts: {
   return seen;
 }
 
-/** A follow added by hand: it reads nothing before the camera does. */
 function followByHand(engine: GwenEngine, camera: EntityId, hero: EntityId): void {
   const offsets = { offsetX: 0, offsetY: 0, offsetZ: 0 };
   const entityId = unpackEntityId(hero);
@@ -150,7 +145,6 @@ describe("a camera with no place", () => {
       expect(engine.getComponent(camera, Camera)?.noPlace, kind).toBe(0);
     }
 
-    // A picture with no step that reads `Pending` does not push the camera.
     const engine = await openGame();
     const targets = await makeTargets(engine);
     const camera = addCamera(engine);
@@ -213,7 +207,6 @@ describe("a camera with no place", () => {
       expect(seen, kind).toEqual(["130,200"]);
     }
 
-    // Both writes of a path: the jump to a waypoint (duration 0) and the way to it (duration 1).
     for (const [duration, at, then] of [
       [0, "50,60", "85,74"],
       [1, "0.8,1", "40.8,20.9"],
@@ -254,7 +247,6 @@ describe("a camera with no place", () => {
       }
     }
 
-    // A pooled camera asks again each time its slot is acquired.
     const engine = await openGame();
     const targets = await makeTargets(engine);
     const Pooled = defineActor(
@@ -295,7 +287,6 @@ describe("a camera with no place", () => {
       await show(engine, 3, 1 / rate);
       expect(seen, `at ${rate}`).toEqual(thrice("400,200"));
 
-      // The hero is elsewhere when Town wakes: the camera glides from its kept place.
       await scenes.navigator().push("House");
       await show(engine, 3, 1 / rate);
       await scenes.navigator().back();
@@ -305,7 +296,6 @@ describe("a camera with no place", () => {
       await untilStep(engine);
       expect(engine.getComponent(town.camera, Camera)?.x, `woken at ${rate}`).toBeCloseTo(410, 3);
 
-      // `active` 0 then 1: the same.
       const handle = camera._instances.get(town.camera)?.api?.camera;
       handle?.setActive(false);
       await show(engine, 3, 1 / rate);
@@ -313,11 +303,8 @@ describe("a camera with no place", () => {
       const kept = engine.getComponent(town.camera, Camera)?.x ?? Number.NaN;
       handle?.setActive(true);
       await untilStep(engine);
-      const glided = kept + (900 - kept) * 0.1;
-      expect(engine.getComponent(town.camera, Camera)?.x, `active at ${rate}`).toBeCloseTo(
-        glided,
-        3,
-      );
+      const x = engine.getComponent(town.camera, Camera)?.x;
+      expect(x, `active at ${rate}`).toBeCloseTo(kept + (900 - kept) * 0.1, 3);
       expect(engine.getComponent(town.camera, Camera)?.noPlace).toBe(0);
     }
   });

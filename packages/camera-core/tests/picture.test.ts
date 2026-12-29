@@ -1,8 +1,5 @@
 // @vitest-environment happy-dom
-/**
- * @file A camera with no place: its jump is not blended, and a picture with no fixed step draws
- * what no step has pushed yet. Real engine and scenes; `engine:render` reads the pictures.
- */
+/** @file Pictures of a camera with no place: real engine and scenes, read in `engine:render`. */
 import { afterEach, describe, expect, it } from "vitest";
 import { RENDERER_CONTRACT_VERSION, type SurfaceRendererService } from "@gwenjs/renderer-core";
 import { addCameraShake, CameraPath, CameraShake } from "../src/index.js";
@@ -22,7 +19,6 @@ import {
 
 afterEach(closeGames);
 
-/** A frame too short for a fixed step, right after one with a step. */
 const SHORT = 1 / 1000;
 
 // A visible camera glides after a hero. `newcomer`: a lower camera with no place jumps meanwhile.
@@ -65,7 +61,6 @@ describe("the pictures of a camera with no place", () => {
   });
 
   it("new camera drawn", async () => {
-    // The very first picture, shorter than a step.
     const first = await openGame();
     const heroes = await makeTargets(first);
     const meadow = await cameraActor(first, { priority: 10 });
@@ -79,7 +74,6 @@ describe("the pictures of a camera with no place", () => {
     await show(first, 1, SHORT);
     expect(seen).toEqual(["400,200"]);
 
-    // After a replace, the camera of the new scene, though the old one had a higher priority.
     await untilStep(first);
     await untilStep(first);
     await scenes.navigator().replace("Cave");
@@ -88,7 +82,6 @@ describe("the pictures of a camera with no place", () => {
     expect(first.frame.steps).toBe(0);
     expect(seen).toEqual(["2000,100"]);
 
-    // A camera with no follow has its own place: a picture draws it as a step would.
     await untilStep(first);
     await scenes.navigator().replace("Menu");
     seen.length = 0;
@@ -101,18 +94,15 @@ describe("the pictures of a camera with no place", () => {
     await engine.startExternal();
     const shown = pictures(engine);
     await untilStep(engine);
-    // A lower priority does not take the viewport from a camera that is still there.
     const low = addCamera(engine, { priority: 0, x: 200, noPlace: 0 });
     await show(engine, 1, SHORT);
     expect(shown.at(-1)).toBe("100,0");
-    // Its own destroyed camera gives the viewport to a new one, of any priority.
     await untilStep(engine);
     for (const gone of [top, low]) engine.destroyEntity(gone);
     addCamera(engine, { priority: -5, x: 300, noPlace: 0 });
     await show(engine, 1, SHORT);
     expect(shown.at(-1)).toBe("300,0");
 
-    // A state that another writer set stays.
     await untilStep(engine);
     const cameras = engine.inject("cameraManager");
     const foreign = cameras.get("main");
@@ -123,7 +113,6 @@ describe("the pictures of a camera with no place", () => {
     await show(engine, 1, SHORT);
     expect(cameras.get("main")).toBe(other);
 
-    // A target that is not read yet: the camera is not pushed, the viewport is left alone.
     await untilStep(engine);
     const before = cameras.get("minimap");
     const waiting = addCamera(engine, {}, "minimap");
@@ -132,7 +121,6 @@ describe("the pictures of a camera with no place", () => {
     expect(before).toBeUndefined();
     expect(cameras.get("minimap")).toBeUndefined();
 
-    // A new camera on a path starts no path on a picture: it is drawn where it is.
     const onPath = addCamera(engine, { priority: 2, x: 7, y: 8, noPlace: 0 }, "minimap");
     const waypoints = [{ position: { x: 50, y: 60, z: 0 }, duration: 1 }];
     setCameraPath(engine, onPath, { waypoints, elapsed: 0, opts: {} });
@@ -196,7 +184,6 @@ describe("the pictures of a camera with no place", () => {
     await untilStep(engine);
     expect(events).toEqual(["on minimap"]);
 
-    // A camera that takes the viewport on a picture switches once, at the next step.
     await untilStep(engine);
     events.length = 0;
     addCamera(engine, { priority: 10, x: 300, noPlace: 0 });
@@ -238,7 +225,6 @@ describe("the pictures of a camera with no place", () => {
     await show(engine, 1, SHORT);
     expect(seen).toEqual(["2000,100", "400,200"]);
 
-    // `active` 0, a step, then 1.
     const town = scenes.entered.get("Town");
     if (town === undefined) throw new Error("Town was not entered");
     const handle = low._instances.get(town.camera)?.api?.camera;
