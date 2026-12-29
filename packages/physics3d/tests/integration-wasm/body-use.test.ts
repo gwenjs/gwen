@@ -297,8 +297,9 @@ describe("the 3D body composables", () => {
       ]);
       moveNode?.(3);
       body?.enable();
-      // At the node, not at the start pose: a dynamic body built again.
-      expect([at(), turn(), body?.bodyId !== first]).toEqual([3, 0, true]);
+      // At the node, not at the start pose: a dynamic body built again. The node took the start
+      // rotation at the first build.
+      expect([at(), turn(), body?.bodyId !== first]).toEqual([3, 1, true]);
       const ball = world.ball(3);
       await world.advance(90);
       expect(world.rests([ball])).toEqual([true]);
