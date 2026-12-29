@@ -539,7 +539,7 @@ export const tuned = platformer({
 
 Les modules apportés s'exécutent avant le vôtre. Le jeu l'emporte sur votre module, qui l'emporte sur les valeurs par défaut. `false` retire le module pour votre module seulement.
 
-Deux modules en désaccord, aucun au-dessus de l'autre, font échouer le build : le message donne la ligne à écrire dans votre config. Une liste est remplacée, jamais fusionnée.
+Deux modules en désaccord, aucun au-dessus de l'autre, font échouer le build : le message donne la ligne à écrire dans votre config. Une liste est remplacée, jamais fusionnée : le build avertit et nomme les éléments perdus.
 
 ## Entrées de contrat {#contract-entries}
 

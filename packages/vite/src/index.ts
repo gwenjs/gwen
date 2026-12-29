@@ -287,7 +287,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
     configResolved(config) {
       projectRoot = config.root;
-      project.report(config.logger);
+      project.report(config.logger, _app?.replacedLists);
       // The command picks the core build, not the mode: `vite build --mode development` stays release.
       entryProfile = config.command === "serve" ? "dev" : "release";
       if (config.build.ssr && coversCore(config.ssr.noExternal, config.ssr.external)) {
