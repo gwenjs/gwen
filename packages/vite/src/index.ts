@@ -571,7 +571,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     ),
     gwenDevStripPlugin(),
     startedAgain(gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }), swap),
-    startedAgain(gwenHooksPlugin({ autoImports: _sharedAutoImports }), swap),
+    gwenHooksPlugin({ autoImports: _sharedAutoImports }),
     gwenLocalPluginsPlugin(localPluginsScan),
     startedAgain(
       gwenWasmModulesDtsPlugin({
