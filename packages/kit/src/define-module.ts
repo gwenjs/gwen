@@ -33,7 +33,7 @@ export type {
   GwenSourceTransform,
 } from "@gwenjs/schema";
 
-import type { AnyGwenModule, GwenModuleDefinition } from "@gwenjs/schema";
+import type { AnyGwenModule, GwenBroughtModules, GwenModuleDefinition } from "@gwenjs/schema";
 import { toModuleFactory, type GwenModuleFactory } from "./module/factory.js";
 import { GwenModuleDefinitionError } from "./module-errors.js";
 
@@ -103,7 +103,12 @@ export function validateGwenModule(
     const id = isObjectRecord(coreBuild) ? coreBuild["id"] : undefined;
     if (typeof id !== "string" || id === "") fields.push("meta.coreBuild.id");
   }
-  if ("defaults" in record && !isPlainObject(record["defaults"])) fields.push("defaults");
+  if ("defaults" in record) {
+    const defaults = record["defaults"];
+    if (!isPlainObject(defaults)) fields.push("defaults");
+    else if (isObjectRecord(defaults) && "modules" in defaults) fields.push("defaults.modules");
+  }
+  if ("modules" in record && typeof record["modules"] !== "function") fields.push("modules");
   if (typeof record["setup"] !== "function") fields.push("setup");
   if ("validate" in record && typeof record["validate"] !== "function") fields.push("validate");
 
@@ -121,7 +126,8 @@ export function validateGwenModule(
  * The return value is a function that keeps `meta`, `defaults`, `setup` and the other fields of
  * `definition`. Call it with partial options to make an entry of `modules`, or list it bare.
  *
- * @template Options - The typed options shape this module accepts. With nothing to infer it from, the call takes no options.
+ * @template Options - The typed options shape this module accepts. With nothing to infer it from, the call takes no options. No option is named `modules`.
+ * @template Brings - The slots of `definition.modules`. Inferred: with explicit `Options`, `modules` is a type error.
  * @param definition - Module definition: metadata, defaults, and `setup` function.
  * @returns The callable module, ready for use in `gwen.config.ts`.
  *
@@ -142,9 +148,14 @@ export function validateGwenModule(
  * ```
  */
 /* @__NO_SIDE_EFFECTS__ */
-export function defineGwenModule<Options extends object = Record<string, never>>(
-  definition: GwenModuleDefinition<Options>,
-): GwenModuleFactory<Options> {
+export function defineGwenModule<
+  Options extends object & { modules?: never } = Record<string, never>,
+  Brings extends GwenBroughtModules = never,
+>(
+  definition: GwenModuleDefinition<Options> & {
+    modules?(options: Options): Brings | Promise<Brings>;
+  },
+): GwenModuleFactory<Options, Brings> {
   validateGwenModule(definition);
-  return toModuleFactory<Options>(definition);
+  return toModuleFactory<Options, Brings>(definition);
 }

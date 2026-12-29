@@ -65,6 +65,21 @@ export default defineGwenModule({
 });
 ```
 
+A module can bring other modules: `modules(options)` returns them by slot name. A game then writes its changes in the key `modules` of the call, and `optionalModule(load)` marks a slot the game can turn off with `false`.
+
+```typescript
+export default defineGwenModule({
+  meta: { name: "@me/platformer" },
+  modules: () => ({
+    input: optionalModule(async () => (await import("@gwenjs/input/module")).default()),
+  }),
+  setup() {},
+});
+// gwen.config.ts: modules: [platformer({ modules: { input: false } })]
+```
+
+The build does not install the brought modules yet.
+
 ## Plugin lifecycle
 
 | Piece                                    | When                                   | Typical use                          |
