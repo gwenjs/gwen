@@ -38,6 +38,71 @@ describe("gwen:features — rules declared by a module", () => {
     expect(featuresOf(`${CAMERA}useCamera({ clock: "simulation" });`)).toEqual([]);
   });
 
+  it("a rule value is compared with a constant number", () => {
+    const sure = (value: number, written: string): [string, boolean][] => {
+      const rule: DeclaredRule = {
+        feature: "offset",
+        module: "@gwenjs/camera2d",
+        packages: [],
+        rule: { call: "useCamera", from: "@gwenjs/camera2d", option: "x", value },
+      };
+      return usesOf(`${CAMERA}useCamera({ x: ${written} });`, [rule]).map((use) => [
+        written,
+        use.doubt,
+      ]);
+    };
+    const equal: [number, string][] = [
+      [-500, "-500"],
+      [-500, "-(500)"],
+      [-500, "(-500)"],
+      [-500, "-1000 / 2"],
+      [-500, "500 - 1000"],
+      [5, "+5"],
+      [5, "2 + 3"],
+      [80, "2 * 40"],
+      [80, "(30 + 10) * 2"],
+      [0, "-0"],
+    ];
+    for (const [value, written] of equal) {
+      expect(sure(value, written)).toEqual([[written, false]]);
+    }
+    const other: [number, string][] = [
+      [-500, "-501"],
+      [-500, "+500"],
+      [5, "-5"],
+      [80, "2 * 41"],
+      [80, "80 / 0"],
+      [0, "1 - 2"],
+    ];
+    for (const [value, written] of other) expect(sure(value, written)).toEqual([]);
+    for (const written of ["-speed", "2 * size", '-"5"', '"4" + 1', "2 ** 3"]) {
+      expect(sure(-500, written)).toEqual([[written, true]]);
+    }
+  });
+
+  it("arithmetic beside the option is no doubt", () => {
+    for (const beside of [
+      "at: [-500, 279]",
+      "at: [(-500), 279]",
+      "x: -speed",
+      "x: (-speed)",
+      "x: +speed",
+      "x: a + b",
+      "x: a - b",
+      "x: a * 2",
+      "x: a / 2",
+      "x: 2 * 40",
+    ]) {
+      expect([beside, doubtsOf(`${AUDIO}playSound(hit, { ${beside} });`)]).toEqual([beside, []]);
+    }
+    for (const beside of ["x: speed()", "x: (speed())", "x: speed", "x: a.b", "at: [-500, y]"]) {
+      expect([beside, doubtsOf(`${AUDIO}playSound(hit, { ${beside} });`)]).toEqual([
+        beside,
+        [["audioTimeScale", true]],
+      ]);
+    }
+  });
+
   it("D4 an import rule, any use of the export, alias and namespace included", () => {
     const plain = `import { setCameraClock } from "@gwenjs/camera2d"; setCameraClock(camera, "real");`;
     expect(featuresOf(plain)).toEqual(["cameraRealClock"]);
