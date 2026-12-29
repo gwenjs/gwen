@@ -1,11 +1,8 @@
 /**
  * @file A picture with no fixed step draws a camera that no step has pushed. With none left to
- * push, a picture costs what one empty `engine:render` handler costs: camera-core adds nothing.
- *
- * Real engine, real `RenderHostPlugin`. The engine measured against has no `CameraSystem` and one
- * empty handler (the dispatch of the engine allocates per handler). The cameras of the other one
- * hold two component sets: one the first picture pushed, an inactive one, and one with no place
- * whose target has no transform, so it is never pushed.
+ * push, a picture costs what it costs with no `CameraSystem`, though the cameras hold two
+ * component sets: a pushed one, an inactive one, and one with no place that lost its target.
+ * Real engine, real `RenderHostPlugin`.
  */
 import { expect, test } from "vitest";
 import { createRealEngine, measureAllocations, type RealEngineHandle } from "@gwenjs/core/testing";
@@ -26,7 +23,6 @@ async function open(withCameras: boolean): Promise<RealEngineHandle> {
   const handle = await createRealEngine({ variant: "light", maxEntities: 32, physicsHz: 60 });
   await handle.engine.use(RenderHostPlugin());
   if (withCameras) await handle.engine.use(CameraSystem());
-  else handle.engine.hooks.hook("engine:render", () => {});
   await handle.engine.startExternal();
   return handle;
 }
