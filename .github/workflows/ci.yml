@@ -1623,6 +1623,7 @@ jobs:
   # Not on push: a push run must stay green when a plugin head is red, since the plugin repositories
   # install the stack-tarballs of the latest green push run (they could never adopt a flipped API).
   # Add a plugin repository here (and to GWEN_STACK_PUBLISH of stack-all.yml) once its scaffold is merged.
+  # A kit is not in the matrix: it waits for the conformance profile `kit`.
   # No timeout-minutes here: a job that calls a workflow cannot set it.
   plugin-conformance-matrix:
     name: Plugin conformance (${{ matrix.repository }})
