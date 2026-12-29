@@ -49,7 +49,12 @@ const applied = (app: App, swap: string): number =>
 
 test("overlay off", async ({ page }) => {
   const app = await open({
-    files: { [MENU]: MENU_SCENE, [DATA]: data("data boom"), "gwen.config.ts": NO_OVERLAY },
+    files: {
+      ...PROBE_FILE,
+      [MENU]: MENU_SCENE,
+      [DATA]: data("data boom"),
+      "gwen.config.ts": NO_OVERLAY,
+    },
   });
   await countLoads(page);
   const thrown: string[] = [];
@@ -61,6 +66,9 @@ test("overlay off", async ({ page }) => {
   await save(app, DATA, data());
   await expect.poll(() => loads(page)).toBe(2);
   await expect.poll(() => page.evaluate(() => globalThis.__sceneEnter)).toBe("v1");
+  await expect(alerts(page)).toHaveCount(0);
+  // Nor what a package asks for.
+  await page.evaluate(() => window.__say?.({ code: "PACK:A", message: "asked" }));
   await expect(alerts(page)).toHaveCount(0);
 });
 
@@ -100,7 +108,7 @@ test("first load throw", async ({ page }) => {
 test("saved throw", async ({ page }) => {
   const level = scene("level", "", 'import "../util/other";');
   const app = await boot(page, {
-    files: { [MENU]: MENU_SCENE, [LEVEL]: level, [DATA]: data(), [OTHER]: data() },
+    files: { ...PROBE_FILE, [MENU]: MENU_SCENE, [LEVEL]: level, [DATA]: data(), [OTHER]: data() },
   });
   const messages = alerts(page);
 
@@ -130,10 +138,41 @@ test("saved throw", async ({ page }) => {
   await save(app, MENU, MENU_SCENE.replace('"v1"', '"v4"'));
   await expect.poll(() => page.evaluate(() => globalThis.__sceneEnter)).toBe("v4");
 
+  // A plugin of the app, which no scene accepts.
+  const probe = "src/plugins/dev-errors-probe.ts";
+  const plugin = PROBE_FILE[probe];
+  await save(app, probe, `${plugin}${PAD}throw new Error("probe boom");\n`);
+  await expect(messages).toContainText("probe boom");
+  await expect(messages).toHaveCount(1);
+  await save(app, probe, plugin);
+  await expect(messages).toHaveCount(0);
+
   // A syntax error stays with the overlay of Vite.
   await save(app, MENU, `${MENU_SCENE}const = ;\n`);
   await expect(page.locator("vite-error-overlay")).toBeAttached();
   await page.waitForTimeout(1_000);
   await expect(messages).toHaveCount(0);
   expect(await loads(page)).toBe(1);
+});
+
+test("another page", async ({ page, context }) => {
+  const tool = (version: string): string =>
+    `globalThis.__sceneEnter = "${version}";\nimport.meta.hot?.accept();\n`;
+  const editor = '<script type="module" src="/src/tools/editor.ts"></script>';
+  const app = await boot(page, {
+    files: {
+      "editor.html": `<!doctype html><html><body>${editor}</body></html>`,
+      "src/tools/editor.ts": tool("editor v1"),
+    },
+  });
+  const second = await context.newPage();
+  await second.goto(`${app.url}editor.html`);
+  const seen = () => second.evaluate(() => globalThis.__sceneEnter);
+  await expect.poll(seen).toBe("editor v1");
+  const before = await page.evaluate(() => globalThis.__sceneEnter);
+
+  await save(app, "src/tools/editor.ts", tool("editor v2"));
+  await expect.poll(seen).toBe("editor v2");
+  await page.waitForTimeout(1_000);
+  expect(await page.evaluate(() => globalThis.__sceneEnter)).toBe(before);
 });

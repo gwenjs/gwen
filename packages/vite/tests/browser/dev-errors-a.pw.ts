@@ -152,6 +152,30 @@ test("absent save", async ({ page }) => {
   await expect(alerts(page)).toHaveCount(0);
 });
 
+test("two exports", async ({ page }) => {
+  const emit = say('message: "from scene", error: new Error()');
+  const menu = `import { useEngine } from "@gwenjs/core";
+import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
+import { defineScene, onEnter } from "@gwenjs/core/scene";
+
+export const menu = defineScene("menu", () => {
+  const spark = useActor(Spark);
+  onEnter(() => {
+    spark.spawnOnce();
+  });
+  ${emit}
+});
+
+export const Spark = defineActor(definePrefab([]), () => ({}));
+`;
+  const app = await boot(page, { files: { [MENU]: menu } });
+  await expect(alerts(page)).toContainText("from scene");
+  await save(app, MENU, `${menu}// 1\n`);
+  await expect.poll(() => applied(app, "actor Spark (1)")).toBe(1);
+  await expect(alerts(page)).toHaveCount(1);
+  await expect(alerts(page)).toContainText("from scene");
+});
+
 test("later", async ({ page }) => {
   const level = scene(
     "level",
