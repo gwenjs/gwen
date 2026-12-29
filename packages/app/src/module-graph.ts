@@ -217,15 +217,20 @@ function requestIssues(
       }
     }
   }
-  // The game writes an option once. The first slot it is written in is the one refused.
+  // The game writes an option once. A value is refused once, at the first slot that differs.
   const listed = (request: Request) => (request.slotOf === undefined ? 1 : 0);
-  const [first, ...rest] = [...asked].sort((a, b) => listed(a) - listed(b) || byEntry(a, b));
-  for (const other of rest) {
-    if (first?.slotOf === undefined) break;
-    for (const [path, a, b] of differences(first.options, other.options, first.path)) {
-      const there = `${other.path}${path.slice(first.path.length)}`;
-      const received = `${formatReceived(a)} here, ${formatReceived(b)} at ${there}`;
-      issues.push({ path, expected: "one value: write the option once", received, owner });
+  const sorted = [...asked].sort((a, b) => listed(a) - listed(b) || byEntry(a, b));
+  const refused = new Set<string>();
+  for (const [at, first] of sorted.entries()) {
+    if (first.slotOf === undefined) break;
+    for (const other of sorted.slice(at + 1)) {
+      for (const [path, a, b] of differences(first.options, other.options, first.path)) {
+        const there = `${other.path}${path.slice(first.path.length)}`;
+        if (refused.has(there)) continue;
+        refused.add(there);
+        const received = `${formatReceived(a)} here, ${formatReceived(b)} at ${there}`;
+        issues.push({ path, expected: "one value: write the option once", received, owner });
+      }
     }
   }
   return issues;
@@ -286,9 +291,7 @@ export async function resolveModuleGraph(
     const reach = reachOf(order, nodes);
     const issues: GwenConfigIssue[] = [];
     const next = new Map<string, readonly Slot[]>();
-    for (const [name, node] of nodes) {
-      next.set(name, await slotsOf(node, order, reach, issues));
-    }
+    for (const [name, node] of nodes) next.set(name, await slotsOf(node, order, reach, issues));
     const moved = [...next.keys()].find((name) => text(next.get(name)) !== text(slots.get(name)));
     // A cycle is judged on the last read only: a change can remove the one of an earlier read.
     const chain = moved === undefined || read === READS ? cycleOf(nodes) : undefined;
