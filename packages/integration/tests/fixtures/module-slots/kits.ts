@@ -37,3 +37,16 @@ export const asyncKit = defineGwenModule({
   modules: async () => ({ sound: sound() }),
   setup() {},
 });
+
+// Two levels of kits with no option of their own.
+export const stage = defineGwenModule({
+  meta: { name: "@t/stage" },
+  modules: () => ({ sound: sound() }),
+  setup() {},
+});
+
+export const theater = defineGwenModule({
+  meta: { name: "@t/theater" },
+  modules: () => ({ called: stage(), bare: stage, lazy: optionalModule(async () => stage()) }),
+  setup() {},
+});

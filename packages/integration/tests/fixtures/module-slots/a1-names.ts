@@ -1,6 +1,6 @@
 import { defineConfig } from "@gwenjs/app";
 import type { AnyGwenModule } from "@gwenjs/kit/module";
-import { asyncKit, platformer as p, sound } from "./kits";
+import { asyncKit, platformer as p, sound, theater as t } from "./kits";
 
 export const config = defineConfig({ modules: [p(), p, p({ gravity: 1 }), asyncKit] });
 export const any: AnyGwenModule[] = [p, asyncKit];
@@ -21,6 +21,13 @@ export const badOptional = p({ modules: { input: { volum: 2 } } }); // error: vo
 export const nested = p({ modules: { rig: { modules: { camera: { zoom: 2 } } } } });
 export const badNestedSlot = p({ modules: { rig: { modules: { camra: {} } } } }); // error: camra
 export const badNested = p({ modules: { rig: { modules: { camera: { zom: 2 } } } } }); // error: zom
+
+export const deep = t({ modules: { called: { modules: { sound: { volume: 2 } } } } });
+export const deepBare = t({ modules: { bare: { modules: { sound: { volume: 2 } } } } });
+export const deepLazy = t({ modules: { lazy: { modules: { sound: { volume: 2 } } } } });
+export const badDeepSlot = t({ modules: { called: { modules: { sund: {} } } } }); // error: sund
+export const badDeep = t({ modules: { bare: { modules: { sound: { volum: 2 } } } } }); // error: volum
+export const badDeepKey = t({ modules: { lazy: { volume: 2 } } }); // error: volume
 
 export const later = asyncKit({ modules: { sound: { muted: true } } });
 export const badLaterSlot = asyncKit({ modules: { sund: {} } }); // error: sund
