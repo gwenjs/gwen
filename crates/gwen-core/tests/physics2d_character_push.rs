@@ -62,6 +62,8 @@ struct Play {
     /// The loop gives gravity at each step: else it keeps vy at 0 on the ground.
     gravity: bool,
     hero: (f32, f32),
+    /// How far under its box the origin of a hero is: 0 for a hero of `shape`.
+    sunk: f32,
     walk: (f32, f32),
     jump: bool,
     door: Door,
@@ -139,8 +141,12 @@ impl Play {
             scene.block(x, y)?;
         }
         let door = scene.door(self.door)?;
-        let (hero, handle) = scene.body(2, self.hero.0, self.hero.1)?;
-        scene.dress(handle, self.shape, (EVERY, EVERY))?;
+        let (hero, handle) = scene.body(2, self.hero.0, self.hero.1 - self.sunk)?;
+        if self.sunk == 0.0 {
+            scene.dress(handle, self.shape, (EVERY, EVERY))?;
+        } else {
+            scene.boxed(handle, HALF, (0.0, self.sunk), 0, SOLID)?;
+        }
         scene.engine.physics_step(dt)?;
         let (mut vy, mut seen) = (0.0, Vec::new());
         for frame in 1..=(self.secs * self.hz).ceil() as u16 {
@@ -212,6 +218,7 @@ fn side(hz: f32, shape: Shape, speed: f32, room: f32, (toward, jump): (Toward, b
         top: false,
         gravity: false,
         hero: (0.0, REST),
+        sunk: 0.0,
         walk: (walk, 0.0),
         jump,
         door: Door {
@@ -251,6 +258,15 @@ fn guide_loop() -> Fallible {
 #[test]
 fn with_gravity() -> Fallible {
     all(sides(true), Play::stays_ahead)?;
+    // Nor a hero whose origin is under the floor, its box on it.
+    let sunk = RATES.into_iter().flat_map(|hz| {
+        [1.0, 2.0, 4.0].map(|speed| Play {
+            gravity: true,
+            sunk: 0.55,
+            ..side(hz, Shape::Box, speed, 0.2, PLAYS[0])
+        })
+    });
+    all(sunk.collect(), Play::stays_ahead)?;
     // The platform that carries the hero does not push it: tilted by 50 degrees on a slope limit
     // of 60, it takes a hero 2 m to the left in a second, not 4.
     let tilt = 50.0_f32.to_radians();
