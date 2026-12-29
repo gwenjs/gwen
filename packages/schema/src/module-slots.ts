@@ -76,8 +76,18 @@ type SlotModule<Slot> =
 
 type OptionsChange<Module> =
   Module extends GwenModule<infer Options>
-    ? DeepPartial<Options> & { readonly modules?: NestedChange<Module>; readonly kind?: never }
+    ? OwnChange<Options, NestedChange<Module>> & {
+        readonly modules?: NestedChange<Module>;
+        readonly kind?: never;
+      }
     : never;
+
+// A kit with no option of its own: the index signature of its empty options would refuse `modules`.
+type OwnChange<Options, Nested> = [Nested] extends [never]
+  ? DeepPartial<Options>
+  : [Options] extends [Record<string, never>]
+    ? unknown
+    : DeepPartial<Options>;
 
 /** `never` for a module that brings none: its record has no known slot name. */
 type NestedChange<Module> = Module extends { modules?(options: never): infer Given }
