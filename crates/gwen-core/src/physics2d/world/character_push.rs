@@ -85,6 +85,7 @@ impl<'a> Hero<'a> {
             let Some((deep, other, own, normal)) = self.deepest(at, size) else {
                 break;
             };
+            let listed = meets.as_ref().map_or(0, |meets| meets.len);
             if let Some(meets) = meets.as_deref_mut() {
                 meets.group();
                 meets.add(other, own, normal, true);
@@ -102,6 +103,10 @@ impl<'a> Hero<'a> {
             self.skip = skip;
             // Parry's cast can miss a long thin wall: the hero never crosses one.
             if self.crosses(at, end, size, other.parent()) {
+                // A push not taken meets nothing.
+                if let Some(meets) = meets.as_deref_mut() {
+                    meets.len = listed;
+                }
                 break;
             }
             let stopped = (end - at).length() < 0.01 * self.gap;
