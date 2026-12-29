@@ -59,9 +59,9 @@ impl<'a> Hero<'a> {
         first
     }
 
-    /// The way from `from` to `to` meets a solid near `from` that is not of the body `but`.
+    /// The way of the centre of the hero, from `from` to `to`, meets a solid not of body `but`.
     fn crosses(&self, from: Vector, to: Vector, size: f32, but: Option<RigidBodyHandle>) -> bool {
-        let ray = Ray::new(from, to - from);
+        let ray = Ray::new(from + self.mid, to - from);
         let mut crossed = false;
         self.around(from, size, &mut |wall, _, _| {
             crossed |=

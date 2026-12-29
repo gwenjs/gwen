@@ -37,6 +37,8 @@ pub(super) struct Hero<'a> {
     up: Vector,
     /// The height of the lowest point of its shapes, from the body.
     feet: f32,
+    /// The centre of its shapes, from the body.
+    pub(super) mid: Vector,
     pub(super) gap: f32,
     /// The cosine of the steepest ground.
     limit: f32,
@@ -415,6 +417,7 @@ impl PhysicsWorld {
             angle,
             up,
             feet: 0.0,
+            mid: Vector::ZERO,
             gap: 0.0,
             limit: (slope_limit.min(1.55) + 1.0e-3).cos(),
             step,
@@ -434,6 +437,7 @@ impl PhysicsWorld {
         };
         let size = bounds.extents().max_element();
         hero.feet = bounds.mins.dot(up).min(bounds.maxs.dot(up)) - start.dot(up);
+        hero.mid = bounds.center() - start;
         hero.gap = size * 0.01;
         if listing {
             hero.near(start, TOUCH * hero.gap, true, &mut meets);
