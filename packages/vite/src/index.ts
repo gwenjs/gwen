@@ -19,6 +19,7 @@ import {
   gwenWasmModulesDtsPlugin,
 } from "./plugins/index.js";
 import { withDebug, type GwenDebugOption } from "./debug-option.js";
+import { entryModuleId, GWEN_ENTRY_ID, withEntryTag } from "./entry-tag.js";
 import { ViteErrorCodes } from "./errors.generated.js";
 import {
   bindServerDisposal,
@@ -87,7 +88,6 @@ const RESOLVED_VIRTUAL_MANIFEST = "\0" + VIRTUAL_MANIFEST_ID;
 
 // /@gwenjs/gwen- prefix — resolved as real HTTP path by browser, intercepted by resolveId
 // before Vite looks on disk. Pattern identical to /@vite/ and /@fs/ used by Vite itself.
-const GWEN_ENTRY_ID = "/@gwenjs/gwen-entry";
 const GWEN_SCENES_ID = "/@gwenjs/gwen-scenes";
 const RESOLVED_ENTRY = "\0/@gwenjs/gwen-entry";
 const RESOLVED_SCENES = "\0/@gwenjs/gwen-scenes";
@@ -310,7 +310,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     // ── Virtual module resolution ──────────────────────────────────────
     resolveId(id, importer) {
       if (id === VIRTUAL_MANIFEST_ID) return RESOLVED_VIRTUAL_MANIFEST;
-      if (id === GWEN_ENTRY_ID) return RESOLVED_ENTRY;
+      if (id === GWEN_ENTRY_ID) return entryModuleId(this.environment, importer, projectRoot);
       if (id === GWEN_SCENES_ID) return RESOLVED_SCENES;
       // A framework provider is inserted by the build, so the project root does not list it.
       // Resolve its `src` from @gwenjs/app, which depends on it.
@@ -365,13 +365,13 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     },
 
     // ── Inject entry script into served HTML ────────────────────────────
-    transformIndexHtml(html) {
-      // If script already present, don't duplicate
-      if (html.includes("/@gwenjs/gwen-entry")) return html;
-      return html.replace(
-        "</body>",
-        '  <script type="module" src="/@gwenjs/gwen-entry"></script>\n</body>',
-      );
+    // `pre`: Vite reads the scripts of the page after this hook. In a build it then bundles the
+    // tag, in dev it puts `base` on it. Later, a build with no tag has no game, and a built page
+    // with a tag asks for a file that is not there.
+    transformIndexHtml: {
+      order: "pre",
+      // A later `pre` hook can add the same address: the two tags are one module.
+      handler: withEntryTag,
     },
 
     // Empty list for gwen.config.ts only: stops Vite's own reload. The watcher restarts.
