@@ -72,6 +72,25 @@ describe("a refused dev restart leaves nothing behind", { timeout: TIMEOUT }, ()
     });
   });
 
+  it("good save turns a feature on for a file asked early", async () => {
+    const off = config("old", { top: "features: { feat: false },", module: FEATURE });
+    const bad = config("bad", { module: FEATURE, vite: throwing("configResolved") });
+    const { root, server, logs } = await refused(bad, "late-configResolved", { old: off });
+    write(root, "src/uses.ts", 'import { play } from "pkg";\nplay();\n');
+    // A plugin of the good config has the file transformed before the new server takes over.
+    const asks = `plugins: [{ name: "early", async configureServer(server) { await server.transformRequest("/src/uses.ts"); } }]`;
+
+    await save(server, root, config("good", { module: FEATURE, vite: asks }));
+
+    const refusals = logs.filter((line) => line === "server restart failed").length;
+    const { error } = await served(server, "src/uses.ts");
+    expect({ refusals, error, ran: await ran(server) }).toEqual({
+      refusals: 1,
+      error: "",
+      ran: ["ran-good"],
+    });
+  });
+
   it("refused unit never runs", async () => {
     const vite = `plugins: [${registers("u", "unit")}, { name: "x", configResolved() { throw new Error("late-unit"); } }]`;
     const { root, server } = await refused(config("bad", { vite }), "late-unit");
