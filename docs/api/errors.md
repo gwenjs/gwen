@@ -790,6 +790,10 @@ Cause. `screenToWorld` was called with a perspective camera. Fix. Use `screenToR
 
 Cause. A renderer's `mount()` threw. The render host reported it on `engine.errors`, unregistered that renderer and mounted the others. A thrown `GwenError` keeps its own code. Fix. Read the `error` of the event and fix that renderer's `mount()`, for example a missing WebGL context.
 
+### RENDERER:ROOT_NO_SIZE {#renderer-root-no-size}
+
+Cause. Development only, one console warning for each element. The element the renderers mount into holds layers and has a width or a height of 0, so they draw nothing. Never thrown. Fix. Add the CSS the message gives. For `body`: `html, body { height: 100%; margin: 0 }`. For your own element: `height: 100dvh`, which works when its parent has no height.
+
 ### RENDERER:CONFORMANCE_FAILED {#renderer-conformance-failed}
 
 Cause. A renderer service failed `runConformanceTests`, `runSurfaceConformance` or `runSurfacePluginConformance`. Fix. Update the renderer plugin to the `RendererService` contract.
