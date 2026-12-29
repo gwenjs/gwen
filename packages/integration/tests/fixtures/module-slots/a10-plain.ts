@@ -34,6 +34,11 @@ interface BaseDefinition {
 const plain = defineGwenModule<Options>({ meta: { name: "@t/plain" }, setup() {} });
 const inferred = defineGwenModule({ meta: { name: "@t/in" }, defaults: { level: 1 }, setup() {} });
 
+// A definition typed on its own still goes to a call with explicit options.
+declare const definition: GwenModule<Options>;
+export const annotated = defineGwenModule<Options>(definition);
+export const spread = defineGwenModule<Options>({ ...definition, meta: { name: "@t/spread" } });
+
 type Call = ReturnType<typeof plain>;
 type Added = Exclude<keyof Call, keyof BaseCall>;
 type Signature = [options?: DeepPartial<Options> | undefined];
