@@ -103,14 +103,20 @@ impl Scene {
         let was = self.was[slot as usize];
         let mut numbers = self.numbers(dx * dt, dy * dt);
         (numbers[2], numbers[6]) = (dt, was + 2.0);
-        let words = self.call(slot, numbers)?;
-        self.was[slot as usize] = words[0] as f32;
         let buffer = self.engine.physics_get_query_buffer_ptr();
-        // SAFETY: a move with its list leaves 17 words, then 6 for each of the word 6 entries.
-        let list = unsafe {
-            let count = *buffer.add(6) as usize;
-            std::slice::from_raw_parts(buffer.add(17), 6 * count)
+        // SAFETY: 7 words of the query buffer of a live engine, none referenced.
+        let asked = unsafe { std::slice::from_raw_parts_mut(buffer, 7) };
+        asked.copy_from_slice(&numbers.map(f32::to_bits));
+        let answer = self.engine.physics_move_character(slot)?;
+        // SAFETY: a move with its list answers 17 words, then 6 for each entry that word 6 counts.
+        let (grounded, list) = unsafe {
+            let count = *answer.add(6) as usize;
+            (
+                *answer,
+                std::slice::from_raw_parts(answer.add(17), 6 * count),
+            )
         };
+        self.was[slot as usize] = grounded as f32;
         let entry = list.chunks(6).find(|entry| entry[0] == other);
         Ok(entry.map(|entry| (f32::from_bits(entry[4]), entry[5] == 1)))
     }
