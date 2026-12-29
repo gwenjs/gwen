@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { extractFences } from "../src/fences.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const HEADING = "defineScene(name, factory, options?)";
@@ -39,6 +40,23 @@ function verdict(file: string, banned: string[], required: string[]) {
   };
 }
 
+/** The `factory` row of the parameter table of the entry. */
+function factoryRow(file: string): string {
+  return (
+    entry(file)
+      .split("\n")
+      .find((line) => line.startsWith("| factory |")) ?? ""
+  );
+}
+
+/** The fence of the section `heading` of a navigation page that defines the scene `Level`. */
+function levelFence(file: string, heading: string): string {
+  const page = readFileSync(path.join(repoRoot, file), "utf8");
+  const section = page.split("\n## ").find((part) => part.startsWith(`${heading}\n`)) ?? "";
+  const fences = extractFences(section, file);
+  return fences.find((fence) => fence.code.includes('defineScene("Level"'))?.code ?? "";
+}
+
 describe("the defineScene entry of the core API pages", () => {
   it("the EN defineScene entry says each entry and an object, not cached or callable", () => {
     expect(
@@ -58,5 +76,30 @@ describe("the defineScene entry of the core API pages", () => {
         ["à chaque entrée", "objet", "sceneName", "factory", "options"],
       ),
     ).toEqual({ found: true, banned: [], missing: [] });
+  });
+
+  it("the pages name self.params", () => {
+    const pages = [
+      {
+        api: "docs/api/core.md",
+        guide: "docs/essentials/scene-navigation.md",
+        heading: "Params",
+      },
+      {
+        api: "docs/fr/api/core.md",
+        guide: "docs/fr/essentials/scene-navigation.md",
+        heading: "Paramètres",
+      },
+    ];
+
+    expect(
+      pages.map(({ api, guide, heading }) => ({
+        row: factoryRow(api).includes("self.params"),
+        example: levelFence(guide, heading).includes("self.params"),
+      })),
+    ).toEqual([
+      { row: true, example: true },
+      { row: true, example: true },
+    ]);
   });
 });
