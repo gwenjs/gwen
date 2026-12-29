@@ -102,12 +102,12 @@ describe("the pictures of a camera with no place", () => {
     const shown = pictures(engine);
     await untilStep(engine);
     // A lower priority does not take the viewport from a camera that is still there.
-    addCamera(engine, { priority: 0, x: 200, noPlace: 0 });
+    const low = addCamera(engine, { priority: 0, x: 200, noPlace: 0 });
     await show(engine, 1, SHORT);
     expect(shown.at(-1)).toBe("100,0");
     // Its own destroyed camera gives the viewport to a new one, of any priority.
     await untilStep(engine);
-    engine.destroyEntity(top);
+    for (const gone of [top, low]) engine.destroyEntity(gone);
     addCamera(engine, { priority: -5, x: 300, noPlace: 0 });
     await show(engine, 1, SHORT);
     expect(shown.at(-1)).toBe("300,0");
