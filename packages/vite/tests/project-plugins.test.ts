@@ -32,9 +32,9 @@ import { KIT_MODULE_IMPORT } from "./kit-module-url.js";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const TIMEOUT = 60_000;
-/** The page of a game. The comment holds the entry id, so `gwen()` injects no engine entry. */
+/** The page of a game. `gwen()` adds its engine entry, so a build keeps `@gwenjs/*` external. */
 const PAGE =
-  '<!doctype html><html><body><!-- /@gwenjs/gwen-entry --><script type="module" src="/main.ts"></script></body></html>';
+  '<!doctype html><html><body><script type="module" src="/main.ts"></script></body></html>';
 const BUILD_HOOKS = [
   "config",
   "configResolved",
@@ -577,7 +577,7 @@ await build({
   logLevel: "silent",
   customLogger: logger,
   plugins: gwen(),
-  build: { write: false },
+  build: { write: false, rolldownOptions: { external: [/^@gwenjs\\//] } },
 });
 console.log(JSON.stringify(warnings.filter((message) => message.includes("[gwen-vite]"))));`,
   );

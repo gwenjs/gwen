@@ -13,14 +13,7 @@ rmSync("dist", { recursive: true, force: true });
 await build({
   root: process.cwd(),
   configFile: false,
-  plugins: [
-    gwen({ optimizer: true }),
-    {
-      name: "stack-playground:strip-entry-tag",
-      apply: "build",
-      transformIndexHtml: { order: "post", handler: (html) => html.replace(ENTRY_TAG, "") },
-    },
-  ],
+  plugins: [gwen({ optimizer: true })],
   build: {
     outDir: "dist",
     emptyOutDir: true,

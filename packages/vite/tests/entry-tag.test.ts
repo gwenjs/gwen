@@ -2,9 +2,10 @@
  * The entry tag of a page, on a real build and a real dev server: a built page asks only for files
  * that are there, and the game has one address.
  */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Plugin, ViteDevServer } from "vite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { gwen } from "../src/index.js";
@@ -34,6 +35,11 @@ beforeEach(() => {
     `import { defineScene } from "@gwenjs/core/scene";\nexport default defineScene("${GAME}", () => {});\n`,
   );
   write("main.ts", `import "${ENTRY}";\n`);
+  // The dev server resolves what the entry imports. `rmSync` removes the link, not its target.
+  symlinkSync(
+    fileURLToPath(new URL("../node_modules", import.meta.url)),
+    join(root, "node_modules"),
+  );
 });
 
 afterEach(async () => {

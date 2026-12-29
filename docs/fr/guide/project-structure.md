@@ -30,7 +30,7 @@ my-game/
 ```
 
 ::: info Fichiers auto-générés
-`main.ts` est généré par le framework GWEN, la page aussi quand le projet n'a pas de `index.html`. Vous n'avez besoin ni de l'un ni de l'autre.
+GWEN fabrique `index.html` et `main.ts` : un jeu n'a besoin d'aucun des deux. Pour choisir un titre, une icône ou une police, écrivez votre propre `index.html` à la racine du jeu. `gwen dev` la montre et `gwen build` la publie.
 :::
 
 La page que GWEN fabrique remplit la fenêtre, sans marge ni barre de défilement. Tout CSS du jeu passe avant son `@layer gwen`. Un `index.html` à vous est servi tel que vous l'écrivez, donnez-lui donc la même tête :

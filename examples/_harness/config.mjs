@@ -28,16 +28,6 @@ export function harnessConfig(exampleDir, options = {}) {
         optimizer: true,
         ...(options.debug === undefined ? {} : { debug: options.debug }),
       }),
-      {
-        // The entry chunk is injected into <head>: the source tag is left behind in <body>
-        // and would 404 in the browser, so the build output drops it.
-        name: "example-harness:strip-entry-tag",
-        apply: "build",
-        transformIndexHtml: {
-          order: "post",
-          handler: (/** @type {string} */ output) => output.replace(ENTRY_TAG, ""),
-        },
-      },
     ],
     build: {
       outDir: "dist",
