@@ -365,16 +365,21 @@ describe("useGravity 2D", () => {
     await world.nav().back();
     expect(await world.pull(), "kept for the wake").toEqual({ x: 3, y: 60 });
 
-    await world.engine.unuse("@gwenjs/physics2d");
-    expect(thrown(() => got.handle?.set({ y: 70 }))).toBeUndefined();
-    await world.engine.use(world.plugin());
-    world.forget();
-    got.handle?.set({ y: 80 });
-    expect(await world.pull(), "the plugin of the call is gone").toEqual(config);
-
+    // The plugin is still there: only the end of the scene stops this `set`.
     await world.nav().replace("menu");
-    expect(thrown(() => got.handle?.set({ y: 90 }))).toBeUndefined();
+    expect(await world.pull(), "after the leave").toEqual(config);
+    expect(thrown(() => got.handle?.set({ y: 70 }))).toBeUndefined();
     expect(await world.pull(), "the scene is gone").toEqual(config);
+
+    const lost = gravityScene("lost", { y: 40 });
+    const other = await open([lost.scene]);
+    expect(await other.pull()).toEqual({ x: 3, y: 40 });
+    await other.engine.unuse("@gwenjs/physics2d");
+    expect(thrown(() => lost.set({ y: 80 }))).toBeUndefined();
+    await other.engine.use(other.plugin());
+    other.forget();
+    lost.set({ y: 90 });
+    expect(await other.pull(), "the plugin of the call is gone").toEqual(config);
   });
 
   it("a hero takes the flipped up", async () => {
