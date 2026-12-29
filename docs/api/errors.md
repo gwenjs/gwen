@@ -870,6 +870,10 @@ Cause. A camera verb (`addCameraShake`, `clearCameraShake`, `setCameraFollow`, `
 
 Warn only, in a dev build, through `engine.logger.warn`. A viewport that had an active camera lost it, and the viewport still exists. Logged once per viewport and per engine, with one `camera:deactivate`. Never thrown. Call `use2DCamera()` or `use3DCamera()` in the scene, or ignore it for a scene with no world (a menu).
 
+### CAMERA:BOUNDS_NO_VIEW_SIZE {#camera-bounds-no-view-size}
+
+Warn only, in a dev build, through `engine.logger.warn`. The bounds of an orthographic camera ask for its view (a finite side on x or y, without `holds: "center"`) and the size of the view is not known: no `screenService`, a viewport that is not registered, or a size of 0. The centre of the camera is limited instead. Logged once per engine. Never thrown. Install `ScreenPlugin`, register the viewport and give its container a size, or pass `holds: "center"` to `setBounds`.
+
 ### CAMERA:PERSPECTIVE_FALLBACK {#camera-perspective-fallback}
 
 Warn only. Declared on `CameraErrorCodes` and never thrown (`packages/camera-core/src/errors.ts`).

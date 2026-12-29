@@ -207,7 +207,7 @@ An omitted option keeps the value of the last call. The defaults are 20 pixels o
 
 ## Bounds
 
-`setBounds` clamps the camera position to a world-space rectangle. Useful to prevent showing areas outside the map.
+`setBounds` limits a camera to a world-space rectangle. A `useCamera()` orthographic camera holds what it shows inside it, so nothing outside the map is drawn. A perspective camera holds its position inside it.
 
 ```ts check
 import { defineActor } from '@gwenjs/core/actor'
@@ -216,8 +216,11 @@ import { OrthographicCameraPrefab, PerspectiveCameraPrefab, useCamera } from '@g
 export const Bounds2DActor = defineActor(OrthographicCameraPrefab, () => {
   const cam = useCamera({ projection: 'orthographic' })
 
-  // 2D — clamp to map edges
+  // 2D — the view stops at the map edges
   cam.setBounds({ minX: 0, maxX: 4000, minY: 0, maxY: 2000 })
+
+  // 2D — only the centre of the camera stops at the edges
+  cam.setBounds({ minX: 0, maxX: 4000, minY: 0, maxY: 2000, holds: 'center' })
 
   // Remove bounds
   cam.clearBounds()
@@ -232,6 +235,13 @@ export const Bounds3DActor = defineActor(PerspectiveCameraPrefab, () => {
 ```
 
 Unspecified axes default to `±Infinity`.
+
+For an orthographic camera:
+
+- The view follows its viewport and its zoom: a resize shows at the next step.
+- A view larger than the bounds on an axis stays at the middle of the bounds.
+- The shake comes after the limit, so it may show a little of the outside.
+- A turned camera (`rotZ`, or a tilted one) is limited with the size of the view that is not turned.
 
 ## Multiple Cameras and Priority
 
@@ -367,8 +377,8 @@ cam.getHeadPosition()         // world-space head position derived from view mat
 | `cam.setViewport(id)` | Reassign to viewport |
 | `cam.setPriority(n)` | Override render priority |
 | `cam.setActive(bool)` | Enable or disable camera |
-| `cam.setBounds(opts)` | Clamp camera position |
-| `cam.clearBounds()` | Remove position clamp |
+| `cam.setBounds(opts)` | Limit what a 2D camera shows, or where a 3D one is |
+| `cam.clearBounds()` | Remove the bounds |
 | `cam.shake(intensity, opts?)` | Add screen shake trauma, returns nothing |
 
 | `XRCameraPrefab` | Prefab for WebXR cameras — includes `Camera` with `projectionType: 2` |

@@ -25,6 +25,7 @@ import { definePlugin } from "@gwenjs/kit/plugin";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { CameraManager, ViewportBoundsProvider } from "@gwenjs/renderer-core";
 import { CameraSystem } from "./camera-system.js";
+import { viewSize } from "./view-bounds.js";
 
 /**
  * Orthographic bounds provider — computes axis-aligned world-space bounds
@@ -41,8 +42,8 @@ export function createOrthoBoundsProvider(cameraManager: CameraManager): Viewpor
       if (cam.projection.type !== "orthographic") return undefined;
 
       const { zoom } = cam.projection;
-      const worldW = pixelWidth / zoom;
-      const worldH = pixelHeight / zoom;
+      const worldW = viewSize(pixelWidth, zoom);
+      const worldH = viewSize(pixelHeight, zoom);
       const cx = cam.worldTransform.position.x;
       const cy = cam.worldTransform.position.y;
 

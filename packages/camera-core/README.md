@@ -61,7 +61,7 @@ export default defineConfig({
 | -------------- | ----------------------------------------------------------------------------------------------- |
 | `Camera`       | Core camera state — position, rotation, projection, active flag, priority                       |
 | `FollowTarget` | Moves the camera toward the transform of another entity each frame                              |
-| `CameraBounds` | Clamps the camera position to a bounding box after movement                                     |
+| `CameraBounds` | Limits what an orthographic camera shows, or the position of a camera, after movement           |
 | `CameraShake`  | Trauma-based screen shake — shakes the rendered camera only, never `Camera.x/y/z` or `rotX/Y/Z` |
 | `CameraPath`   | ECS bookmark for path-following state (index + progress in current segment)                     |
 
@@ -118,8 +118,18 @@ as world.
 ### `CameraBounds` fields
 
 ```ts
-{ minX, minY, minZ, maxX, maxY, maxZ: number }
+{ minX, minY, minZ, maxX, maxY, maxZ: number, holds: number }
 ```
+
+An orthographic camera holds its **view** inside `minX`..`maxX` and `minY`..`maxY`: the size of its viewport divided by `zoom`, read at each step, so a resize applies at the next step.
+
+- `holds: "center"` in `setBounds` (`holds: 1` on the component) limits the centre instead. A `setBounds` with no `holds` goes back to the view.
+- A view not smaller than the bounds on an axis stays at their middle. A side at `Infinity` limits nothing.
+- The shake comes after the limit, so it may show a little of the outside.
+- A turned camera (`rotZ`, or a tilted one) is limited with the size of the view that is not turned.
+- With no view size (no `screenService`, unregistered viewport, size 0) the centre is limited, and a dev build warns once, `CAMERA:BOUNDS_NO_VIEW_SIZE`.
+
+A perspective camera ignores `holds`: its position is limited on x, y and z.
 
 ### `CameraShake` fields
 

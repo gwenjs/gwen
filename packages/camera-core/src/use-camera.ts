@@ -148,6 +148,7 @@ export function useCamera(opts: Camera2DOpts | Camera3DOpts): Camera2DHandle | C
         maxY: b.maxY ?? Infinity,
         minZ: -Infinity,
         maxZ: Infinity,
+        holds: b.holds === "center" ? 1 : 0,
       });
     };
     return {

@@ -183,8 +183,9 @@ describe("a camera with no place", () => {
       const hero = targets.spawn(400, 200);
       await show(engine, 1);
       const camera = addCamera(engine);
-      const max = { maxX: 300, maxY: 150, maxZ: 0 };
-      engine.addComponent(camera, CameraBounds, { minX: -300, minY: -300, minZ: 0, ...max });
+      // The bounds hold the 800x600 view: the centre stops at 300,150.
+      const max = { maxX: 700, maxY: 450, maxZ: 0 };
+      engine.addComponent(camera, CameraBounds, { minX: -700, minY: -600, minZ: 0, ...max });
       follow(engine, camera, hero);
       const seen = pictures(engine);
       await show(engine, 3, 1 / rate);

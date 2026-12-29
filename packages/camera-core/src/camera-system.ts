@@ -8,7 +8,7 @@
  *      a. Apply FollowTarget (time-based lerp toward the transform of the target, plus its offset,
  *         turned with the heading of the target when `offsetSpace` is 1)  — or —
  *         Advance CameraPath (interpolate waypoints)
- *      b. Clamp to CameraBounds
+ *      b. Clamp to CameraBounds: the view of an orthographic camera, or its place
  *      c. Apply CameraShake offset and rotation (does NOT write Camera.x/y/z or rotX/Y/Z)
  *      d. Push CameraState to CameraManager
  *   Time: one `dt` per camera for follow, path and shake. It is the simulation `dt` of the phase
@@ -47,6 +47,7 @@ import { EMPTY_REFERENCE, readsTransform3D } from "./follow.js";
 import { headingOffset2D, headingOffset3D } from "./follow-heading.js";
 import { getCameraTargetReader, CameraTargetStatus } from "./target-reader.js";
 import { composeShakeRotation, rotateShakeOffset } from "./shake-rotation.js";
+import { holdAxis, viewSize } from "./view-bounds.js";
 
 /** The game has scenes: a destroyed camera leaves the side stores. Undefined (tests, Node) counts as on. */
 const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
@@ -56,11 +57,14 @@ const REAL_CLOCK =
   typeof __GWEN_CAMERA_REAL_CLOCK__ !== "undefined" ? __GWEN_CAMERA_REAL_CLOCK__ : true;
 
 /**
- * The code of the one warning of this system. It is not on `CameraErrorCodes`: its row of
- * `errors.table.json` has `constant: false`, so the code stays out of that object, which a production
- * build keeps whole. Only the dev branch that logs the warning reads it.
+ * The codes of the warnings of this system. They are not on `CameraErrorCodes`: their rows of
+ * `errors.table.json` have `constant: false`, so the codes stay out of that object, which a
+ * production build keeps whole. Only the dev branches that log the warnings read them.
  */
-const CameraSystemErrorCodes = { NO_ACTIVE_CAMERA: "CAMERA:NO_ACTIVE_CAMERA" } as const;
+const CameraSystemErrorCodes = {
+  NO_ACTIVE_CAMERA: "CAMERA:NO_ACTIVE_CAMERA",
+  BOUNDS_NO_VIEW_SIZE: "CAMERA:BOUNDS_NO_VIEW_SIZE",
+} as const;
 
 /** A trauma at or below this is spent: 1e-5 of the peak offset squared is far under a pixel. */
 const TRAUMA_FLOOR = 1e-5;
@@ -139,6 +143,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
   const activeEntityPerViewport = new Map<string, EntityId>(); // viewportId → entityId
   // The viewports that already warned of a lost camera (dev only): once per viewport and engine.
   const warnedNoCamera = new Set<string>();
+  // The bounds that asked for a view of unknown size were reported (dev only): once per engine.
+  let warnedNoViewSize = false;
 
   // The follows that lost their target, by camera, and the events of this pass. The hook fires
   // after the camera loop, where a handler can change the world at once.
@@ -220,6 +226,18 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
   const dropStale = (record: FollowLoss, cameraId: EntityId): void => {
     if (record.frame !== _frame) losses.delete(cameraId);
   };
+
+  /**
+   * The CSS pixels of a viewport, or undefined when they are not known: no `screenService`, a
+   * viewport that is not registered, or a size of 0. Read at each pass, so a resize applies.
+   */
+  function viewPixels(viewportId: string) {
+    const screen = engine.tryInject("screenService");
+    // `getOrCreateInfo` logs for a viewport that is not registered: ask for none.
+    if (screen === undefined || viewports.get(viewportId) === undefined) return undefined;
+    const { pixels } = screen.getOrCreateInfo(viewportId);
+    return pixels.width > 0 && pixels.height > 0 ? pixels : undefined;
+  }
 
   /** Follows, clamps, shakes and pushes the cameras. A picture pushes those that do not stand. */
   function pushCameras(
@@ -381,19 +399,45 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         const boundsAt = boundsLookup.locate(index, generation);
         if (boundsAt >= 0) {
           const bounds = boundsLookup.columns;
-          x = Math.max(
-            uncheckedAt(bounds.minX, boundsAt),
-            Math.min(uncheckedAt(bounds.maxX, boundsAt), x),
-          );
-          y = Math.max(
-            uncheckedAt(bounds.minY, boundsAt),
-            Math.min(uncheckedAt(bounds.maxY, boundsAt), y),
-          );
+          const minX = uncheckedAt(bounds.minX, boundsAt);
+          const maxX = uncheckedAt(bounds.maxX, boundsAt);
+          const minY = uncheckedAt(bounds.minY, boundsAt);
+          const maxY = uncheckedAt(bounds.maxY, boundsAt);
           z = Math.max(
             uncheckedAt(bounds.minZ, boundsAt),
             Math.min(uncheckedAt(bounds.maxZ, boundsAt), z),
           );
           cam = chunk.get(Camera);
+          // 0 by 0 holds the place: a perspective camera, `holds` 1, or a view of unknown size.
+          let viewWidth = 0;
+          let viewHeight = 0;
+          if (projectionType === 0 && uncheckedAt(bounds.holds, boundsAt) !== 1) {
+            const pixels = viewPixels(viewportId);
+            if (pixels !== undefined) {
+              const zoom = uncheckedAt(cam.zoom, row);
+              viewWidth = viewSize(pixels.width, zoom);
+              viewHeight = viewSize(pixels.height, zoom);
+            } else if (__GWEN_DEV__) {
+              // Only a finite side of x or y asks for the view.
+              const asked =
+                Number.isFinite(minX) ||
+                Number.isFinite(maxX) ||
+                Number.isFinite(minY) ||
+                Number.isFinite(maxY);
+              if (asked && !warnedNoViewSize) {
+                warnedNoViewSize = true;
+                engine.logger.warn(
+                  `The camera bounds on viewport "${viewportId}" hold the centre of the camera, not its view: the size of the view is not known.`,
+                  {
+                    code: CameraSystemErrorCodes.BOUNDS_NO_VIEW_SIZE,
+                    hint: 'Install ScreenPlugin, register the viewport and give its container a size, or pass holds: "center" to setBounds.',
+                  },
+                );
+              }
+            }
+          }
+          x = holdAxis(x, minX, maxX, viewWidth);
+          y = holdAxis(y, minY, maxY, viewHeight);
           cam.x[row] = x;
           cam.y[row] = y;
           cam.z[row] = z;

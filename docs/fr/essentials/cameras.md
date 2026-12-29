@@ -208,7 +208,7 @@ Une option omise garde la valeur du dernier appel. Les défauts sont 20 pixels e
 
 ## Bornes
 
-`setBounds` contraint la position de la caméra à un rectangle en coordonnées monde. Utile pour éviter d'afficher les zones hors de la carte.
+`setBounds` limite une caméra à un rectangle en coordonnées monde. Une caméra orthographique de `useCamera()` y garde ce qu'elle montre : rien hors de la carte n'est dessiné. Une caméra perspective y garde sa position.
 
 ```ts check
 import { defineActor } from '@gwenjs/core/actor'
@@ -217,8 +217,11 @@ import { OrthographicCameraPrefab, PerspectiveCameraPrefab, useCamera } from '@g
 export const Bounds2DActor = defineActor(OrthographicCameraPrefab, () => {
   const cam = useCamera({ projection: 'orthographic' })
 
-  // 2D — limiter aux bords de la carte
+  // 2D — la vue s'arrête aux bords de la carte
   cam.setBounds({ minX: 0, maxX: 4000, minY: 0, maxY: 2000 })
+
+  // 2D — seul le centre de la caméra s'arrête aux bords
+  cam.setBounds({ minX: 0, maxX: 4000, minY: 0, maxY: 2000, holds: 'center' })
 
   // Supprimer les bornes
   cam.clearBounds()
@@ -233,6 +236,13 @@ export const Bounds3DActor = defineActor(PerspectiveCameraPrefab, () => {
 ```
 
 Les axes non spécifiés valent `±Infinity` par défaut.
+
+Pour une caméra orthographique :
+
+- La vue suit son viewport et son zoom : un redimensionnement s'applique au pas suivant.
+- Une vue plus grande que les limites sur un axe reste au milieu des limites.
+- La secousse vient après la limite : elle peut montrer un peu de l'extérieur.
+- Une caméra tournée (`rotZ`, ou inclinée) est limitée avec la taille de la vue non tournée.
 
 ## Plusieurs caméras et priorité
 
@@ -368,8 +378,8 @@ cam.getHeadPosition()         // position monde de la tête dérivée de la matr
 | `cam.setViewport(id)` | Réassigner au viewport |
 | `cam.setPriority(n)` | Modifier la priorité de rendu |
 | `cam.setActive(bool)` | Activer ou désactiver la caméra |
-| `cam.setBounds(opts)` | Contraindre la position |
-| `cam.clearBounds()` | Supprimer la contrainte de position |
+| `cam.setBounds(opts)` | Limiter ce qu'une caméra 2D montre, ou la position d'une caméra 3D |
+| `cam.clearBounds()` | Supprimer les limites |
 | `cam.shake(intensity, opts?)` | Ajouter du trauma de screen shake, ne retourne rien |
 
 | `XRCameraPrefab` | Prefab pour caméras WebXR — inclut `Camera` avec `projectionType: 2` |

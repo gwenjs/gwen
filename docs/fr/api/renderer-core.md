@@ -797,6 +797,8 @@ export const MyCameraPlugin = definePlugin(() => ({
 Utilisez `engine.inject('cameraManager')` dans `setup(engine)` d'un `definePlugin`, pas dans les systèmes ou acteurs.
 Déclarez `cameraManager` dans `requires.services` ou `requires.optional`.
 
+Un plugin ou un jeu qui écrit le store à la main dessine un nouveau niveau avec une coupe : après `cameraManager.set` pour un autre niveau, émettez `camera:switch`. Sans lui, la première image peut montrer l'ancienne caméra, ou la vue glisse.
+
 ---
 
 ## Codes d'erreur

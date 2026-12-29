@@ -47,8 +47,13 @@ export interface BoundsOpts2D {
   maxX?: number;
   minY?: number;
   maxY?: number;
+  /**
+   * What the bounds hold: `"view"` (default) keeps what the camera shows inside them, `"center"`
+   * keeps its centre inside.
+   */
+  holds?: "view" | "center";
 }
-export interface BoundsOpts3D extends BoundsOpts2D {
+export interface BoundsOpts3D extends Omit<BoundsOpts2D, "holds"> {
   minZ?: number;
   maxZ?: number;
 }

@@ -14,7 +14,7 @@ const GENERATED = "packages/camera-core/src/errors.generated.ts";
 const PAGES = ["docs/api/errors.md", "docs/fr/api/errors.md"];
 
 /** Codes of the table that live in a log payload only: no constant, so a prod build holds no text of them. */
-const IN_PAYLOAD = ["NO_ACTIVE_CAMERA"];
+const IN_PAYLOAD = ["NO_ACTIVE_CAMERA", "BOUNDS_NO_VIEW_SIZE"];
 
 const RESERVED = ["VIEWPORT_NOT_FOUND", "PERSPECTIVE_FALLBACK", "PRIORITY_CONFLICT"];
 
