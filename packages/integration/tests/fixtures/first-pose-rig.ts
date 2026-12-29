@@ -19,6 +19,9 @@ import {
 import type { GwenEngine } from "#gwen/core";
 import { onUpdate } from "#gwen/system";
 
+/** The dev swap of a scene: a test may not name `@gwenjs/core/hmr`, a fixture may. */
+export { hotReplaceScene } from "@gwenjs/core/hmr";
+
 export type Dim = "2d" | "3d";
 
 /** What a spawn can add to its place: a speed along x, in units per second, or a parent. */
