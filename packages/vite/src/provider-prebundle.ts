@@ -1,6 +1,5 @@
 /**
  * @file One copy of each package the build brought into the game, in the dev server (#2036).
- *
  * The entry resolves a framework provider from `@gwenjs/app`, so the page gets its own files, while
  * a pre-bundled plugin package holds a second copy: two module states per engine. A provider is
  * therefore pre-bundled through `@gwenjs/app`. A linked package a module declares is served from
