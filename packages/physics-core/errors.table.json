@@ -8,12 +8,12 @@
       "kind": "error",
       "engine": false,
       "en": {
-        "cause": "`defineCollisions` got a table with more than 32 groups, or a list that holds neither a key of the table nor a group, from plain JS: the message gives the count, or the value and the known groups. Or, in 2D, a collider, `setGroup` or a query met the 33rd group of a world: the message names the 32 others, and the refused call takes no place. Or the `groups` of a query got something that is not a group, from plain JS, an unset item of a list included: the message gives it.",
-        "fix": "Keep 32 groups at most in one world, and list only keys of the table or groups of another one. Give a query the groups themselves."
+        "cause": "`defineCollisions` got a table with more than 32 groups, or a list that holds neither a key of the table nor a group, from plain JS: the message gives the count, or the value and the known groups. Or, in 2D, a collider, `setGroup` or a query met the 33rd group of a world: the message names the 32 others, and the refused call takes no place. Or the `groups` of a query got something that is not a group, from plain JS, an unset item of a list included: the message gives it. Or `linkGroups` got something that is not a group, from plain JS: the message gives it, and nothing is linked.",
+        "fix": "Keep 32 groups at most in one world, and list only keys of the table or groups of another one. Give a query the groups themselves, and `linkGroups` two groups of `defineCollisions`."
       },
       "fr": {
-        "cause": "`defineCollisions` a reçu une table de plus de 32 groupes, ou une liste qui contient autre chose qu'une clé de la table ou un groupe, depuis du JS simple : le message donne le nombre, ou la valeur et les groupes connus. Ou, en 2D, un collider, `setGroup` ou une requête a rencontré le 33e groupe d'un monde : le message nomme les 32 autres, et l'appel refusé ne prend aucune place. Ou le `groups` d'une requête a reçu autre chose qu'un groupe, depuis du JS simple, un élément non défini d'une liste compris : le message le donne.",
-        "fix": "Gardez au plus 32 groupes par monde, et ne listez que des clés de la table ou des groupes d'une autre. Donnez à une requête les groupes eux-mêmes."
+        "cause": "`defineCollisions` a reçu une table de plus de 32 groupes, ou une liste qui contient autre chose qu'une clé de la table ou un groupe, depuis du JS simple : le message donne le nombre, ou la valeur et les groupes connus. Ou, en 2D, un collider, `setGroup` ou une requête a rencontré le 33e groupe d'un monde : le message nomme les 32 autres, et l'appel refusé ne prend aucune place. Ou le `groups` d'une requête a reçu autre chose qu'un groupe, depuis du JS simple, un élément non défini d'une liste compris : le message le donne. Ou `linkGroups` a reçu autre chose qu'un groupe, depuis du JS simple : le message le donne, et rien n'est lié.",
+        "fix": "Gardez au plus 32 groupes par monde, et ne listez que des clés de la table ou des groupes d'une autre. Donnez à une requête les groupes eux-mêmes, et à `linkGroups` deux groupes de `defineCollisions`."
       }
     },
     {

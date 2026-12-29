@@ -43,6 +43,8 @@ onStart(async () => {
 | `INSPECTOR`      | `@gwenjs/inspector` (gwenjs/inspector)           | `InspectorErrorCodes`     | `https://gwenjs.github.io/inspector`      |
 | `INPUT`          | `@gwenjs/input` (gwenjs/input)                   | —                         | `https://gwenjs.github.io/input`          |
 | `RENDERER_HTML`  | `@gwenjs/renderer-html` (gwenjs/renderer-html)   | —                         | `https://gwenjs.github.io/renderer-html`  |
+| `SPRITE`         | `@gwenjs/sprite` (gwenjs/sprite)                 | `SpriteErrorCodes`        | `https://gwenjs.github.io/sprite`         |
+| `PLATFORMER`     | `@gwenjs/platformer-2d` (gwenjs/platformer-2d)   | —                         | `https://gwenjs.github.io/platformer-2d`  |
 
 `RENDERER_THREE` throws `NOT_MOUNTED` and `OBJECT_ALREADY_ATTACHED`, and reports `WEBGL_UNAVAILABLE` on `engine.errors`. `INSPECTOR` has no codes on this page. The `AUDIO:` codes are documented on the plugin site, [gwenjs.github.io/audio/api/errors](https://gwenjs.github.io/audio/api/errors), not here. The `ASSETS:` codes are documented on the plugin site, [gwenjs.github.io/assets/api/errors](https://gwenjs.github.io/assets/api/errors), not here. The `RENDERER_THREE:` codes are documented on the plugin site, [gwenjs.github.io/renderer-three/api/errors](https://gwenjs.github.io/renderer-three/api/errors), not here.
 
@@ -466,7 +468,7 @@ Cause. `colorFromHex` received a string that is not `#RGB`, `#RGBA`, `#RRGGBB`, 
 <!-- errors-table:start PHYSICS | node scripts/errors-table.mjs --write -->
 ### PHYSICS:INVALID_COLLISION_GROUPS {#physics-invalid-collision-groups}
 
-Cause. `defineCollisions` got a table with more than 32 groups, or a list that holds neither a key of the table nor a group, from plain JS: the message gives the count, or the value and the known groups. Or, in 2D, a collider, `setGroup` or a query met the 33rd group of a world: the message names the 32 others, and the refused call takes no place. Or the `groups` of a query got something that is not a group, from plain JS, an unset item of a list included: the message gives it. Fix. Keep 32 groups at most in one world, and list only keys of the table or groups of another one. Give a query the groups themselves.
+Cause. `defineCollisions` got a table with more than 32 groups, or a list that holds neither a key of the table nor a group, from plain JS: the message gives the count, or the value and the known groups. Or, in 2D, a collider, `setGroup` or a query met the 33rd group of a world: the message names the 32 others, and the refused call takes no place. Or the `groups` of a query got something that is not a group, from plain JS, an unset item of a list included: the message gives it. Or `linkGroups` got something that is not a group, from plain JS: the message gives it, and nothing is linked. Fix. Keep 32 groups at most in one world, and list only keys of the table or groups of another one. Give a query the groups themselves, and `linkGroups` two groups of `defineCollisions`.
 
 ### PHYSICS:LAYER_OPTION_REMOVED {#physics-layer-option-removed}
 
