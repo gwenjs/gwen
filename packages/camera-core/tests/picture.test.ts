@@ -1,9 +1,11 @@
+// @vitest-environment happy-dom
 /**
  * @file The pictures of a camera with no place: the jump is not blended, and a picture with no
  * fixed step draws the camera that no step has pushed yet. Real engine, real scenes,
  * `CameraCorePlugin`; the pictures are what `readCameraPose` draws in `engine:render`.
  */
 import { afterEach, describe, expect, it } from "vitest";
+import { RENDERER_CONTRACT_VERSION, type SurfaceRendererService } from "@gwenjs/renderer-core";
 import { addCameraShake, CameraPath, CameraShake } from "../src/index.js";
 import { setCameraPath, setCameraViewport } from "../src/index.js";
 import { makeTargets } from "./helpers/follow-target.js";
@@ -224,5 +226,38 @@ describe("the pictures of a camera with no place", () => {
     await show(engine, 1, SHORT);
     expect(engine.frame.steps).toBe(0);
     expect(seen).toEqual(["400,200"]);
+  });
+
+  it("surface renderer sees it", async () => {
+    let hook: string[] = [];
+    const engine = await openGame(60, (early) => (hook = pictures(early)));
+    const surface: string[] = [];
+    const layer = document.createElement("canvas");
+    const renderer: SurfaceRendererService = {
+      name: "renderer:seen",
+      contractVersion: RENDERER_CONTRACT_VERSION,
+      kind: "surface",
+      layers: { world: { order: 0, coordinate: "world" } },
+      mount: () => {},
+      unmount: () => {},
+      resize: () => {},
+      getLayerElement: () => layer,
+      renderViews: ([view]) => {
+        const at = view?.viewMatrix;
+        surface.push(at ? `${-(at[12] ?? 0)},${-(at[13] ?? 0)}` : "none");
+      },
+    };
+    engine.inject("layerManager").register(renderer);
+    addCamera(engine, { x: 400, y: 200, noPlace: 0 });
+    await engine.startExternal();
+    await show(engine, 1, SHORT);
+    expect(engine.frame.steps).toBe(0);
+    expect({ surface, hook }).toEqual({ surface: ["400,200"], hook: ["400,200"] });
+
+    // The pass leaves with the system.
+    await engine.unuse("CameraSystem");
+    setCameraViewport(engine, addCamera(engine, { x: 5, noPlace: 0 }), "minimap");
+    await show(engine, 1, SHORT);
+    expect(engine.inject("cameraManager").get("minimap")).toBeUndefined();
   });
 });
