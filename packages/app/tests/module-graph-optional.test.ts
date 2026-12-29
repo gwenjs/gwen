@@ -123,9 +123,19 @@ describe("an optional slot", () => {
 
     expect((await refusal([called()])).issues).toEqual([]);
     expect({ ran, loads }).toEqual({ ran: ["low", "called"], loads: ["low"] });
+    const at = "modules.0.modules.low";
     expect((await setup([called])).modules).toEqual([
-      { name: "low", options: { b: 2, a: 1 }, broughtBy: "called" },
-      { name: "called", options: {} },
+      {
+        name: "low",
+        options: { b: 2, a: 1 },
+        broughtBy: "called",
+        brings: [],
+        sources: [
+          { path: ["b"], from: "default" },
+          { path: ["a"], from: "module", module: "called", at: `${at}.a` },
+        ],
+      },
+      { name: "called", options: {}, brings: [{ slot: "low", module: "low", at }], sources: [] },
     ]);
 
     const deep = leaf("deep");

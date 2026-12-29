@@ -38,6 +38,8 @@
       "GwenBuildHooks",
       "GwenModuleEntry",
       "GwenUserConfig",
+      "InstalledModule",
+      "OptionSource",
       "RawGwenConfig",
       "ResolvedGwenConfig"
     ]

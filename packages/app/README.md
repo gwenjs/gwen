@@ -57,6 +57,8 @@ export default defineConfig({
 
 Two modules that bring the same module and disagree, neither above the other, fail the build with `APP:CONFIG_CONFLICT`: the message gives the line to write. A list is replaced, never merged: `app.replacedLists` names the items of a module list that a list of the game drops.
 
+`app.modules` lists every listed, local and brought module. `brings` gives the slots each one fills. `sources` says who gave each value of `options`, a default, a module or the game, and where it is written.
+
 ## Hooks
 
 `@gwenjs/app` uses `hookable` to expose build hooks:
@@ -92,6 +94,6 @@ Types: `AutoImport`, `GwenBuildHooks`, `GwenContractEntries`, `GwenKit`, `GwenMo
 
 Values: `AppErrorCodes`, `GwenApp`, `GwenAppConfigError`, `GwenConfigLoadError`, `inferModuleName`, `loadRawGwenConfig`, `resolveCoreBuild`, `resolveGwenConfig`, `resolveModuleEntry`, `scanLocalModuleFiles`
 
-Types: `CoreBuildDeclaration`, `CoreBuildResolution`, `GwenBuildHooks`, `GwenModuleEntry`, `GwenUserConfig`, `RawGwenConfig`, `ResolvedGwenConfig`
+Types: `CoreBuildDeclaration`, `CoreBuildResolution`, `GwenBuildHooks`, `GwenModuleEntry`, `GwenUserConfig`, `InstalledModule`, `OptionSource`, `RawGwenConfig`, `ResolvedGwenConfig`
 
 <!-- readme-exports:end -->

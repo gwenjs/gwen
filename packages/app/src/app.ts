@@ -292,7 +292,7 @@ export class GwenApp {
     this._coreBuild = picked.resolution;
     this._contractLinks = linked.links;
     this._contractClashes = linked.clashes;
-    this._modules = installedModules(graph.loaded, runs);
+    this._modules = installedModules(graph, runs);
     this._replacedLists = graph.replaced;
     config.engine.variant = picked.resolution.build;
 
