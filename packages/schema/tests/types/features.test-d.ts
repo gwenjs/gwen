@@ -75,3 +75,11 @@ describe("features types", () => {
     expectTypeOf<GwenFeatureRule>().not.toBeAny();
   });
 });
+
+// A `call` rule with no `option` compares one argument with a value: it needs both.
+type AssetCall = { call: "defineAsset"; from: "@gwenjs/assets" };
+expectTypeOf<AssetCall & { argument: 0; value: "image" }>().toExtend<GwenFeatureRule>();
+expectTypeOf<AssetCall & { argument: 1; value: -1; what: "x" }>().toExtend<GwenFeatureRule>();
+expectTypeOf<AssetCall & { argument: 0 }>().not.toExtend<GwenFeatureRule>();
+expectTypeOf<AssetCall & { value: "image" }>().not.toExtend<GwenFeatureRule>();
+expectTypeOf<AssetCall>().not.toExtend<GwenFeatureRule>();
