@@ -17,7 +17,7 @@ describe("kit api page, module Options default", () => {
     const file = "docs/api/kit.md";
     const text = pageText(file);
     expect(text, `${file}: defineGwenModule`).toContain(
-      `function defineGwenModule<${NEVER_DEFAULT}>(`,
+      `function defineGwenModule<Options extends object & { modules?: never } = Record<string, never>,`,
     );
     expect(text, `${file}: GwenModuleDefinition`).toContain(
       `interface GwenModuleDefinition<${NEVER_DEFAULT}> {`,
@@ -29,7 +29,7 @@ describe("kit api page, module Options default", () => {
     const file = "docs/fr/api/kit.md";
     const text = pageText(file);
     expect(text, `${file}: defineGwenModule`).toContain(
-      `function defineGwenModule<${NEVER_DEFAULT}>(`,
+      `function defineGwenModule<Options extends object & { modules?: never } = Record<string, never>,`,
     );
     expect(text, `${file}: GwenModule`).toContain(`type GwenModule<${NEVER_DEFAULT}> =`);
     expect(text, `${file}: GwenModuleDefinition`).toContain(

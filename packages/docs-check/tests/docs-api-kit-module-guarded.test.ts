@@ -129,7 +129,7 @@ const DRIFTS = [
   // the return type of `defineGwenModule`
   {
     name: "another return type of defineGwenModule",
-    from: "): GwenModuleFactory<Options>",
+    from: "): GwenModuleFactory<Options, Brings>",
     to: "): GwenModule<Options>",
     text: "Cannot find name 'GwenModule'",
   },

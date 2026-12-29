@@ -193,11 +193,12 @@ import type { GwenKit, GwenModule } from '@gwenjs/kit/module'
 **Signature:**
 ```ts check
 import { defineGwenModule as engineDefineGwenModule } from '@gwenjs/kit/module'
-import type { GwenModuleDefinition, GwenModuleFactory } from '@gwenjs/kit/module'
+import type { GwenBroughtModules, GwenModuleDefinition, GwenModuleFactory } from '@gwenjs/kit/module'
 
-declare function defineGwenModule<Options extends object = Record<string, never>>(
-  definition: GwenModuleDefinition<Options>
-): GwenModuleFactory<Options>
+type Listed = { readonly 'gwen:no-slot'?: never }
+declare function defineGwenModule<Options extends object & { modules?: never } = Record<string, never>, Brings extends GwenBroughtModules = never>(
+  definition: Omit<GwenModuleDefinition<Options>, 'modules'> & { modules?(options: Options): Brings | Promise<Brings> | Listed | Promise<Listed> }
+): GwenModuleFactory<Options, Brings>
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
 export const signature: Equal<typeof defineGwenModule, typeof engineDefineGwenModule> = true
@@ -213,8 +214,9 @@ export const signature: Equal<typeof defineGwenModule, typeof engineDefineGwenMo
 | `definition.meta.coreBuild` | `{ id: string }` | Core build the module needs, e.g. `{ id: 'physics2d' }` (optional; absent means the build with no physics) |
 | `definition.defaults` | `DeepPartial<Options>` | Default option values (optional) |
 | `definition.setup` | `(options, gwen) => void` | Build-time setup function |
+| `definition.modules` | `(options) => GwenBroughtModules` | Modules it brings, by slot name (optional) |
 
-**Validation.** `defineGwenModule()` checks the definition and throws `GwenModuleDefinitionError` (`KIT:MODULE_INVALID`). `fields` lists every failing path: `meta` (missing object), `meta.name` (missing, empty, or padded; `:` is allowed), `meta.configKey` and `meta.version` (not strings when present), `meta.coreBuild.id` (`meta.coreBuild` is not an object with a non-empty string `id`, when present), `defaults` (not a plain object), `setup` (not a function), `validate` (not a function when present). `meta.name` is required. This is a breaking change from earlier versions, where a name-less definition loaded.
+**Validation.** `defineGwenModule()` checks the definition and throws `GwenModuleDefinitionError` (`KIT:MODULE_INVALID`). `fields` lists every failing path: `meta` (missing object), `meta.name` (missing, empty, or padded; `:` is allowed), `meta.configKey` and `meta.version` (not strings when present), `meta.coreBuild.id` (`meta.coreBuild` is not an object with a non-empty string `id`, when present), `defaults` (not a plain object), `setup` (not a function), `validate` (not a function when present). `meta.name` is required. This is a breaking change from earlier versions, where a name-less definition loaded. `modules` (not a function) and `defaults.modules` (reserved key) are refused too.
 
 **Example:**
 ```ts check
@@ -241,7 +243,7 @@ export default defineGwenModule<{ volume?: number }>({
 
 ```ts check
 import type { DeepPartial } from '@gwenjs/kit'
-import type { GwenKit, GwenModuleDefinition as EngineDefinition } from '@gwenjs/kit/module'
+import type { GwenBroughtModules, GwenKit, GwenModuleDefinition as EngineDefinition } from '@gwenjs/kit/module'
 import type { GwenConfigIssue, GwenModuleFeature } from '@gwenjs/schema'
 
 interface GwenModuleDefinition<Options extends object = Record<string, never>> {
@@ -256,6 +258,7 @@ interface GwenModuleDefinition<Options extends object = Record<string, never>> {
   features?: readonly GwenModuleFeature[] | ((options: Options) => readonly GwenModuleFeature[])
   setup(options: Options, gwen: GwenKit): void | Promise<void>
   validate?(options: Options): readonly GwenConfigIssue[]
+  modules?(options: Options): GwenBroughtModules | Promise<GwenBroughtModules>
 }
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false

@@ -182,11 +182,12 @@ import type { GwenKit, GwenModule } from '@gwenjs/kit/module'
 **Signature :**
 ```ts check
 import { defineGwenModule as engineDefineGwenModule } from '@gwenjs/kit/module'
-import type { GwenModuleDefinition, GwenModuleFactory } from '@gwenjs/kit/module'
+import type { GwenBroughtModules, GwenModuleDefinition, GwenModuleFactory } from '@gwenjs/kit/module'
 
-declare function defineGwenModule<Options extends object = Record<string, never>>(
-  definition: GwenModuleDefinition<Options>
-): GwenModuleFactory<Options>
+type Listed = { readonly 'gwen:no-slot'?: never }
+declare function defineGwenModule<Options extends object & { modules?: never } = Record<string, never>, Brings extends GwenBroughtModules = never>(
+  definition: Omit<GwenModuleDefinition<Options>, 'modules'> & { modules?(options: Options): Brings | Promise<Brings> | Listed | Promise<Listed> }
+): GwenModuleFactory<Options, Brings>
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
 export const signature: Equal<typeof defineGwenModule, typeof engineDefineGwenModule> = true
@@ -202,8 +203,9 @@ export const signature: Equal<typeof defineGwenModule, typeof engineDefineGwenMo
 | `definition.meta.coreBuild` | `{ id: string }` | Build du cœur dont le module a besoin, ex. `{ id: 'physics2d' }` (optionnel ; absent = le build sans physique) |
 | `definition.defaults` | `DeepPartial<Options>` | Valeurs par défaut des options (optionnel) |
 | `definition.setup` | `(options, gwen) => void` | Fonction de setup au build |
+| `definition.modules` | `(options) => GwenBroughtModules` | Modules apportés, par nom d'emplacement (optionnel) |
 
-**Validation.** `defineGwenModule()` vérifie la définition et lève `GwenModuleDefinitionError` (`KIT:MODULE_INVALID`). `fields` liste chaque chemin en échec : `meta` (objet manquant), `meta.name` (absent, vide ou entouré d'espaces ; `:` est permis), `meta.configKey` et `meta.version` (pas des chaînes quand ils sont présents), `meta.coreBuild.id` (`meta.coreBuild` n'est pas un objet avec un `id` en chaîne non vide, quand il est présent), `defaults` (pas un objet simple), `setup` (pas une fonction), `validate` (pas une fonction quand elle est présente). `meta.name` est obligatoire. C'est un changement cassant par rapport aux versions précédentes, où une définition sans nom se chargeait.
+**Validation.** `defineGwenModule()` vérifie la définition et lève `GwenModuleDefinitionError` (`KIT:MODULE_INVALID`). `fields` liste chaque chemin en échec : `meta` (objet manquant), `meta.name` (absent, vide ou entouré d'espaces ; `:` est permis), `meta.configKey` et `meta.version` (pas des chaînes quand ils sont présents), `meta.coreBuild.id` (`meta.coreBuild` n'est pas un objet avec un `id` en chaîne non vide, quand il est présent), `defaults` (pas un objet simple), `setup` (pas une fonction), `validate` (pas une fonction quand elle est présente). `meta.name` est obligatoire. C'est un changement cassant par rapport aux versions précédentes, où une définition sans nom se chargeait. `modules` (pas une fonction) et `defaults.modules` (clé réservée) sont aussi refusés.
 
 **Exemple :**
 ```ts check
@@ -239,7 +241,7 @@ Instance de module résolue. Structurellement identique à `GwenModuleDefinition
 
 ```ts check
 import type { DeepPartial } from '@gwenjs/kit'
-import type { GwenKit, GwenModuleDefinition as EngineDefinition } from '@gwenjs/kit/module'
+import type { GwenBroughtModules, GwenKit, GwenModuleDefinition as EngineDefinition } from '@gwenjs/kit/module'
 import type { GwenConfigIssue, GwenModuleFeature } from '@gwenjs/schema'
 
 interface GwenModuleDefinition<Options extends object = Record<string, never>> {
@@ -254,6 +256,7 @@ interface GwenModuleDefinition<Options extends object = Record<string, never>> {
   features?: readonly GwenModuleFeature[] | ((options: Options) => readonly GwenModuleFeature[])
   setup(options: Options, gwen: GwenKit): void | Promise<void>
   validate?(options: Options): readonly GwenConfigIssue[]
+  modules?(options: Options): GwenBroughtModules | Promise<GwenBroughtModules>
 }
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
