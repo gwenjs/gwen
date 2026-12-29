@@ -41,16 +41,17 @@ const MIN_FRACTIONAL = 300;
  * Highest accepted heap bytes per call: the result object, the answer array of wasm-bindgen and,
  * for a shape, the encoded shape. For a composable, per slot per step, over the step with no slot.
  *
- * Measured on Node v22.23.2, median of 15 GC-free samples, 12 runs of this file:
- * - `castRay`: 601.26 B, 12 times;
- * - `useRaycast`: 336.10 B 11 times, 336.22 B once;
- * - `useShapeCast`: 359.94 B 11 times, 360.10 B once;
- * - `useOverlap`: 0.00 B, 12 times.
+ * Measured on Node v22.23.2, median of 15 GC-free samples, 24 runs of this file on macOS arm64,
+ * 12 of them with `--single-threaded`:
+ * - `castRay`: 601.26 B, 24 times;
+ * - `useRaycast`: 335.56 B, 24 times;
+ * - `useShapeCast`: 359.56 B, 24 times;
+ * - `useOverlap`: -0.55 B, 24 times (no byte: the noise of the step with no slot).
  * Each limit is at most 16 B over the lowest of them. Lower a limit from measured runs only.
  */
 const MAX_BYTES = {
   castRay: 617,
-  useRaycast: 352,
+  useRaycast: 351,
   useShapeCast: 375,
   useOverlap: 8,
 };
@@ -58,7 +59,8 @@ const MAX_BYTES = {
 /** Integers: a fractional number passed to the wasm glue may be boxed by the caller. */
 const ORIGIN = { x: 0, y: 0, z: 0 };
 const DIRECTION = { x: 1, y: 0, z: 0 };
-const PROBE: Physics3DColliderShape = { type: "sphere", radius: 0.5 };
+/** An integer radius, for the same reason: it is a number passed to the glue of the shape cast. */
+const PROBE: Physics3DColliderShape = { type: "sphere", radius: 1 };
 /** Reaches the ball from each origin. */
 const AREA: Physics3DColliderShape = { type: "sphere", radius: 16 };
 /** The steps after a measure at which each slot is read. */

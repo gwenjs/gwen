@@ -41,6 +41,12 @@ import { clearOverlapResult, clearRaycastResult, clearShapeCastResult } from "./
 import { uncheckedAt } from "@gwenjs/kit";
 import { liveWasmBridge } from "../internal/unchecked";
 
+/**
+ * The options of a query called with none. One object for all the calls: a `{}` default is made at
+ * each call that V8 does not inline into its caller.
+ */
+const NO_OPTIONS = {};
+
 export function createSpatialQueryMethods(
   ctx: PluginContext,
 ): Pick<
@@ -67,7 +73,7 @@ export function createSpatialQueryMethods(
         solid?: boolean;
         groups?: GroupSelector | undefined;
         ignore?: EntityId | undefined;
-      } = {},
+      } = NO_OPTIONS,
     ): RayHit | null {
       if (ctx.backendMode === "wasm") {
         const { solid = true, groups, ignore } = opts;
@@ -97,7 +103,7 @@ export function createSpatialQueryMethods(
       opts: {
         groups?: GroupSelector | undefined;
         ignore?: EntityId | undefined;
-      } = {},
+      } = NO_OPTIONS,
     ): ShapeHit | null {
       if (ctx.backendMode === "wasm") {
         const { groups, ignore } = opts;
@@ -129,7 +135,7 @@ export function createSpatialQueryMethods(
         maxResults?: number;
         groups?: GroupSelector | undefined;
         ignore?: EntityId | undefined;
-      } = {},
+      } = NO_OPTIONS,
     ): EntityId[] {
       if (ctx.backendMode === "wasm") {
         const { maxResults = ctx.MAX_COMPOSABLE_OVERLAP_RESULTS, groups, ignore } = opts;
@@ -151,7 +157,7 @@ export function createSpatialQueryMethods(
       opts: {
         solid?: boolean;
         groups?: GroupSelector | undefined;
-      } = {},
+      } = NO_OPTIONS,
     ): PointProjection | null {
       if (ctx.backendMode === "wasm") {
         const { solid = true, groups } = opts;
