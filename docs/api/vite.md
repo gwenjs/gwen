@@ -51,7 +51,7 @@ export default defineConfig({
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `autoImports` | `AutoImport[]` | `[]` | Additional auto-import entries injected into the virtual module. |
+| `autoImports` | `AutoImport[]` | `[]` | Additional auto-import entries injected into the virtual module. A local name hides an auto-import, from this option or from a module, only where it reaches. Some cases are left: the own name of a class expression or of an `async` function expression (`const A = class box {}`) can hide it in the whole file; the variable of a `for` loop without braces (`for (const box of list) use(box)`) can hide it after the loop, up to the whole file; a default parameter (`(a = box())`) gets no import when the function body declares `box`. Put braces around the loop body, rename the local, or import `box` by hand. |
 | `gwenDir` | `string` | `'.gwen'` | Directory where generated files (dts, virtual modules) are written. |
 | `dts` | `boolean` | `true` | Emit `.d.ts` files (auto-imports, wasm modules). |
 | `actors.dir` | `string` | `'src/actors'` | Root directory scanned for actor files. |

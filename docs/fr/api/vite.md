@@ -51,7 +51,7 @@ export default defineConfig({
 
 | Option | Type | Défaut | Description |
 |---|---|---|---|
-| `autoImports` | `AutoImport[]` | `[]` | Entrées d'auto-import supplémentaires injectées dans le module virtuel. |
+| `autoImports` | `AutoImport[]` | `[]` | Entrées d'auto-import supplémentaires injectées dans le module virtuel. Un nom local ne cache un auto-import, de cette option ou d'un module, que là où il porte. Il reste des cas : le nom propre d'une expression de classe ou d'une expression de fonction `async` (`const A = class box {}`) peut le cacher dans tout le fichier ; la variable d'une boucle `for` sans accolades (`for (const box of list) use(box)`) peut le cacher après la boucle, jusque dans tout le fichier ; un paramètre par défaut (`(a = box())`) ne reçoit pas d'import quand le corps de la fonction déclare `box`. Mettez des accolades au corps de la boucle, renommez le local, ou importez `box` à la main. |
 | `gwenDir` | `string` | `'.gwen'` | Répertoire où les fichiers générés (dts, modules virtuels) sont écrits. |
 | `dts` | `boolean` | `true` | Émet les fichiers `.d.ts` (auto-imports, modules wasm). |
 | `actors.dir` | `string` | `'src/actors'` | Répertoire racine analysé pour les fichiers d'acteurs. |
