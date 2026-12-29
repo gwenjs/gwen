@@ -525,7 +525,7 @@ export const tuned = platformer({
 
 The brought modules run before yours. The game wins over your module, which wins over the defaults. `false` removes the module for your module only.
 
-Two modules that disagree, neither above the other, fail the build: the message gives the line to write in your config. A list is replaced, never merged.
+Two modules that disagree, neither above the other, fail the build: the message gives the line to write in your config. A list is replaced, never merged: the build warns and names the items lost.
 
 ## Contract Entries
 
