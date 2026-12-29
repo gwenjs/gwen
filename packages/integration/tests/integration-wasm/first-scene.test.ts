@@ -510,14 +510,15 @@ describe("the first picture of a scene", () => {
       },
     });
     try {
-      let held: Promise<void> | undefined;
+      let holding = false;
       let release = (): void => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
       let waking = (): void => {};
       const level = defineScene(
         "Level",
         () => {
           onEnter(async (_params, info) => {
-            if (info.fresh || held === undefined) return;
+            if (info.fresh || !holding) return;
             waking();
             await held;
           });
@@ -533,7 +534,7 @@ describe("the first picture of a scene", () => {
       const woke = calls - before;
 
       await scenes.push("Pause");
-      held = new Promise((resolve) => (release = resolve));
+      holding = true;
       const asleep = new Promise<void>((resolve) => (waking = resolve));
       const back = scenes.back();
       await asleep;
