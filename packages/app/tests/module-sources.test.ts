@@ -92,9 +92,7 @@ function finalPaths(options: unknown): string[] {
 const pathsOf = (module: Module): string[] =>
   sourcesOf(module).map((source) => JSON.stringify(source.path));
 
-function member(value: unknown, key: string): unknown {
-  return isRecord(value) || typeof value === "function" ? Reflect.get(value, key) : undefined;
-}
+const member = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
 
 /**
  * The value written in the config at each `game` source of `module`: `at` is the writer's place,

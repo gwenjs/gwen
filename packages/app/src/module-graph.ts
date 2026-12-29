@@ -16,7 +16,8 @@ import {
 import { isModuleEntryValue, readEntry } from "./module-entry-value";
 import { loadSlot } from "./module-load";
 import type { LoadedModule } from "./module-prepare";
-import { changedSlot, writesOf, type Request, type Slot } from "./module-slots";
+import { changedSlot, writesOf, type Above, type Request, type Slot } from "./module-slots";
+import { bringsOf, sourcesOf, type Authors, type OptionSource } from "./module-sources";
 
 interface Node {
   readonly entry: LoadedModule;
@@ -40,6 +41,24 @@ export interface InstalledModule {
   readonly options: Readonly<Record<string, unknown>>;
   /** The first module that brings it. Absent when the game lists it, and for a local module. */
   readonly broughtBy?: string;
+  /** The slots that hold a module, in order. `at`: `modules.0.modules.<slot>`. */
+  readonly brings: readonly {
+    readonly slot: string;
+    readonly module: string;
+    readonly at: string;
+  }[];
+  /** One entry for each final value of `options`. */
+  readonly sources: readonly OptionSource[];
+}
+
+/** The modules of a project once every `modules()` gives the same ones, and what to refuse. */
+interface Graph {
+  readonly loaded: LoadedModule[];
+  readonly issues: GwenConfigIssue[];
+  readonly replaced: ReplacedList[];
+  /** By `meta.name`. */
+  readonly authors: ReadonlyMap<string, Authors>;
+  readonly above: Above;
 }
 
 /** The optional slots of one build. */
@@ -361,15 +380,18 @@ function flatten(
 
 /** Each module of `loaded` once, in setup order, with the options its `setup` gets. */
 export function installedModules(
-  loaded: readonly LoadedModule[],
+  { authors, above }: Graph,
   runs: readonly { mod: AnyGwenModule; options: Record<string, unknown> }[],
 ): InstalledModule[] {
+  const names = runs.map((run) => run.mod.meta.name);
   return runs.flatMap(({ mod, options }) => {
     const name = mod.meta.name;
-    const entry = loaded.find((each) => each.mod.meta.name === name);
-    if (entry === undefined) return [];
-    const { broughtBy } = entry;
-    return [{ name, options, ...(broughtBy === undefined ? {} : { broughtBy }) }];
+    const held = authors.get(name);
+    if (held === undefined) return [];
+    const { broughtBy, brings } = held;
+    const by = broughtBy === undefined ? {} : { broughtBy };
+    const sources = sourcesOf(options, held, above, names);
+    return [{ name, options, ...by, brings, sources }];
   });
 }
 
@@ -378,11 +400,13 @@ export async function resolveModuleGraph(
   roots: readonly LoadedModule[],
   defaults: readonly LoadedModule[],
   config: ResolvedGwenConfig,
-): Promise<{ loaded: LoadedModule[]; issues: GwenConfigIssue[]; replaced: ReplacedList[] }> {
-  const refused = (path: string, expected: string, received: string, owner: string) => ({
+): Promise<Graph> {
+  const refused = (path: string, expected: string, received: string, owner: string): Graph => ({
     loaded: [...roots],
     issues: [{ path, expected, received, owner }],
     replaced: [],
+    authors: new Map(),
+    above: () => false,
   });
   const text = (slots: readonly Slot[] = []) => inspect(slots, UNCUT);
   let slots = new Map<string, readonly Slot[]>();
@@ -418,6 +442,7 @@ export async function resolveModuleGraph(
       const record = recordOf(config);
       const replaced: ReplacedList[] = [];
       const higher = (a: Request, b: Request) => above(a, b, reach);
+      const authors = new Map<string, Authors>();
       for (const [name, node] of nodes) {
         const key = node.entry.mod.meta.configKey;
         const reads = key !== undefined && defaults.some((each) => each.name === name);
@@ -425,8 +450,11 @@ export async function resolveModuleGraph(
         issues.push(...requestIssues(node, section, order, reach));
         const written = section === undefined ? undefined : { path: `${key}`, options: section };
         replaced.push(...replacedLists([...node.requests, ...node.replaced], written, higher));
+        const { broughtBy, requests } = node;
+        const brings = bringsOf(node.path, slots.get(name));
+        authors.set(name, { broughtBy, brings, requests, section: written });
       }
-      return { loaded: flatten(roots, nodes, order), issues, replaced };
+      return { loaded: flatten(roots, nodes, order), issues, replaced, authors, above: higher };
     }
     if (read === READS) {
       const expected = "`modules()` that gives the same modules for the same options";

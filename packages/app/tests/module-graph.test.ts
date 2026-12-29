@@ -511,7 +511,25 @@ describe("a module brought by a module", () => {
     const top = kit("top", () => ({ writer, inner: changed(inner, { low: { text: "t" } }) }));
     const far = kit("far", () => ({ other: other({ a: 9 }) }));
     const ranked = kit("ranked", () => ({ far, inner: changed(inner, { low: other({ a: 2 }) }) }));
-    const brought = (options: object) => ({ name: "other", options, broughtBy: "inner" });
+    const brought = (options: object, sources: readonly object[]) => ({
+      name: "other",
+      options,
+      broughtBy: "inner",
+      brings: [],
+      sources,
+    });
+    const byGame = (key: string, at: string) => ({ path: [key], from: "game", at });
+    const by = (key: string, module: string, at: string) => ({
+      path: [key],
+      from: "module",
+      module,
+      at,
+    });
+    const slot = "modules.0.modules.low";
+    const brings = [{ slot: "low", module: "other", at: slot }];
+    const given = { name: "inner", options: {}, brings, sources: [] };
+    const written = "modules.0.modules.writer.modules.inner.modules.low";
+    const direct = "modules.0.modules.inner.modules.low";
 
     expect({
       called: await listed([changed(inner, { low: other({ b: 2 }) })]),
@@ -519,10 +537,17 @@ describe("a module brought by a module", () => {
       above: await listed([top()]),
       ranked: await listed([ranked()]),
     }).toEqual({
-      called: [brought({ b: 2 }), { name: "inner", options: {} }],
-      bare: [brought({}), { name: "inner", options: {} }],
-      above: expect.arrayContaining([brought({ a: 2, text: "t" })]),
-      ranked: expect.arrayContaining([{ name: "other", options: { a: 2 }, broughtBy: "far" }]),
+      called: [brought({ b: 2 }, [byGame("b", `${slot}.b`)]), given],
+      bare: [brought({}, []), given],
+      above: expect.arrayContaining([
+        brought({ a: 2, text: "t" }, [
+          by("a", "writer", `${written}.a`),
+          by("text", "top", `${direct}.text`),
+        ]),
+      ]),
+      ranked: expect.arrayContaining([
+        { ...brought({ a: 2 }, [by("a", "ranked", `${direct}.a`)]), broughtBy: "far" },
+      ]),
     });
     expect(ran).not.toContain("low");
   });
@@ -533,7 +558,17 @@ describe("a module brought by a module", () => {
     const above = kit("above", () => ({
       inner: changed(inner, { off: other({ a: 3 }) }),
     }));
-    const brought = (options: object) => ({ name: "other", options, broughtBy: "inner" });
+    const brought = (options: object, sources: readonly object[]) => ({
+      name: "other",
+      options,
+      broughtBy: "inner",
+      brings: [],
+      sources,
+    });
+    const at = "modules.0.modules.none";
+    const own = { path: ["a"], from: "game", at: `${at}.a` };
+    const brings = [{ slot: "none", module: "other", at }];
+    const kitWrite = "modules.0.modules.inner.modules.off.a";
 
     expect({
       options: await outcome([changed(inner, { off: { a: 1 }, none: { a: 1 } })]),
@@ -541,8 +576,13 @@ describe("a module brought by a module", () => {
       ranked: await listed([above(), changed(inner, { off: { b: 1 } })]),
     }).toEqual({
       options: { inner: {} },
-      module: [brought({ a: 2 }), { name: "inner", options: {} }],
-      ranked: expect.arrayContaining([brought({ a: 3, b: 1 })]),
+      module: [brought({ a: 2 }, [own]), { name: "inner", options: {}, brings, sources: [] }],
+      ranked: expect.arrayContaining([
+        brought({ a: 3, b: 1 }, [
+          { path: ["a"], from: "module", module: "above", at: kitWrite },
+          { path: ["b"], from: "game", at: "modules.1.modules.off.b" },
+        ]),
+      ]),
     });
   });
 
@@ -795,27 +835,60 @@ describe("a module brought by a module", () => {
     expect(new GwenApp().modules).toStrictEqual([]);
 
     const app = await setup([first, second], { root });
-    const eight = {
+    const slot = (name: string, module: string, index: number) => ({
+      slot: name,
+      module,
+      at: `modules.${index}.modules.${name}`,
+    });
+    const eight = (index: number) => ({
       name: "@gwenjs/core:tween",
       options: { poolSize: 8 },
       broughtBy: "second",
-    };
+      brings: [],
+      sources: [
+        {
+          path: ["poolSize"],
+          from: "module",
+          module: "second",
+          at: `modules.${index}.modules.tween.poolSize`,
+        },
+      ],
+    });
+    const b = { path: ["b"], from: "default" };
+    const kitA = { path: ["a"], from: "module", module: "first", at: "modules.0.modules.low.a" };
+    const none = { brings: [], sources: [] };
+    const secondAt = (index: number) => ({
+      name: "second",
+      options: {},
+      brings: [slot("low", "low", index), slot("tween", "@gwenjs/core:tween", index)],
+      sources: [],
+    });
 
     expect(app.modules).toStrictEqual([
-      eight,
-      { name: "low", options: { b: 2, a: 1 }, broughtBy: "first" },
-      { name: "first", options: {} },
-      { name: "second", options: {} },
-      { name: "local:here", options: {} },
+      eight(1),
+      { name: "low", options: { b: 2, a: 1 }, broughtBy: "first", brings: [], sources: [b, kitA] },
+      { name: "first", options: {}, brings: [slot("low", "low", 0)], sources: [] },
+      secondAt(1),
+      { name: "local:here", options: {}, ...none },
     ]);
     expect(app.modules).not.toBe(app.modules);
     expect((await setup([second, low({ a: 4 })])).modules).toStrictEqual([
-      eight,
-      { name: "low", options: { b: 2, a: 4 } },
-      { name: "second", options: {} },
+      eight(0),
+      {
+        name: "low",
+        options: { b: 2, a: 4 },
+        brings: [],
+        sources: [b, { path: ["a"], from: "game", at: "modules.1.a" }],
+      },
+      secondAt(0),
     ]);
     expect((await setup([tween])).modules).toStrictEqual([
-      { name: "@gwenjs/core:tween", options: { poolSize: 256 } },
+      {
+        name: "@gwenjs/core:tween",
+        options: { poolSize: 256 },
+        brings: [],
+        sources: [{ path: ["poolSize"], from: "default" }],
+      },
     ]);
   });
 });
