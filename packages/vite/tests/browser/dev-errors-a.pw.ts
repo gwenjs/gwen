@@ -119,9 +119,12 @@ test("no owner", async ({ page }) => {
   await expect(alerts(page)).toHaveCount(0);
   await tell("three");
   await expect(alerts(page)).toHaveCount(1);
-  await tell("other code", "PACK:B", "");
+  // Another code of the same source adds one. With no source, the code is the title.
+  await tell("other code", "PACK:B");
   await expect(alerts(page)).toHaveCount(2);
-  await expect(alerts(page).last()).toContainText("PACK:B\nother code", { useInnerText: true });
+  await tell("bare", "PACK:C", "");
+  await expect(alerts(page)).toHaveCount(3);
+  await expect(alerts(page).last()).toContainText("PACK:C\nbare", { useInnerText: true });
 });
 
 test("absent save", async ({ page }) => {
