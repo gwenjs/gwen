@@ -70,7 +70,25 @@ export function pictureOf(engine: GwenPluginEngine, ref: AssetRef<"image">): Pic
   const byUrl = pictures.get(engine);
   const known = byUrl.get(ref.url);
   if (known !== undefined) return known;
-  const picture = load(ref.url, () => byUrl.delete(ref.url));
+  const picture = load(ref.url, () => {
+    // After `forgetPicture`, the url may be the one of a newer picture.
+    if (byUrl.get(ref.url) === picture) byUrl.delete(ref.url);
+  });
   byUrl.set(ref.url, picture);
   return picture;
+}
+
+/**
+ * The engine drops the url of `ref`, for a plugin that frees pictures: the next `pictureOf` is a
+ * new object and a new load. It goes by url: another `key` with the same url drops it. Another
+ * engine keeps its picture.
+ *
+ * It touches nothing else: who holds the old object keeps `source` and `ready`, and a load that
+ * runs goes on. When the old load fails later, the new picture stays.
+ *
+ * For a url never asked, or after `engine.stop()`, it does nothing and throws nothing. The browser
+ * may answer the new load from its own cache.
+ */
+export function forgetPicture(engine: GwenPluginEngine, ref: AssetRef<"image">): void {
+  pictures.peek(engine)?.delete(ref.url);
 }

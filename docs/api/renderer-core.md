@@ -365,11 +365,33 @@ function draw(): void {
 ```
 
 - While the file loads, `source` is undefined and `ready` is pending. It is the same object for everybody, and it is filled in place: a renderer reads `source` when it draws and draws nothing until then. There is no placeholder.
-- Two looks, or ten actors, with one url get the same object, so one load. The url is the file: another `key` changes nothing, and each engine has its own pictures. A url already asked comes first, then a load. `pictureOf` never reads the `assets` service: a picture that `@gwenjs/assets` already loaded is loaded again by the loader (the cache of the browser may answer).
+- Two looks, or ten actors, with one url get the same object, so one load. The url is the file: another `key` changes nothing, and each engine has its own pictures. A url already asked comes first, then a load. `pictureOf` never reads the `assets` service: a plugin that preloads pictures calls `pictureOf` too, so there is one object. A picture loaded another way is loaded again by the loader (the cache of the browser may answer).
 - A picture that cannot be loaded rejects `ready` with `RENDERER:IMAGE_LOAD_FAILED`: the url is in the message and the browser error is its `cause`. The engine forgets the url: the next `pictureOf` is a new object and a new request. The old object stays failed. The loader never tries again alone. `ready` stays rejected and is not caught inside: when no renderer handles it, the browser reports it, with the url. A renderer must not swallow it.
 - The loader holds the engine weakly and opens nothing else, so there is nothing to call when the engine ends. A load that ends after the engine throws nothing. After `engine.stop()`, `pictureOf` throws `CORE:ENGINE_DISPOSED`. The GPU textures belong to each renderer.
 - `source` is always an `HTMLImageElement`, its alpha is not multiplied.
 - A url of another origin is loaded with `crossOrigin = "anonymous"`, else a canvas and WebGL refuse its pixels later. A url of the same origin gets no attribute, so a CSS picture of the same file can use the same cache. The server of the other origin must send `Access-Control-Allow-Origin`, with `*` or the origin of the game. Without it: `RENDERER:IMAGE_LOAD_FAILED`.
+
+### `forgetPicture(engine, ref)`
+
+The engine drops the url of `ref`, for a plugin that frees pictures: the next `pictureOf` is a new object and a new load.
+
+```ts check
+import { forgetPicture, pictureOf } from '@gwenjs/renderer-core'
+import type { AssetRef, GwenPluginEngine } from '@gwenjs/schema'
+
+declare const engine: GwenPluginEngine
+declare const ref: AssetRef<'image'>
+
+export function loadAgain(): Promise<void> {
+  forgetPicture(engine, ref)
+  return pictureOf(engine, ref).ready
+}
+```
+
+- It goes by url: another `key` with the same url drops it. Another engine keeps its picture.
+- It touches nothing else: who holds the old object keeps `source` and `ready`, and a load that runs goes on. When the old load fails later, the new picture stays.
+- For a url never asked, or after `engine.stop()`, it does nothing and throws nothing.
+- The browser may answer the new load from its own cache.
 
 ### `checkHexColor(color)`
 
