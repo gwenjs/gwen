@@ -19,11 +19,13 @@ const HANDLER_FAILED = `[${CoreErrorCodes.ERROR_HANDLER_FAILED}]`;
 function policyPair(debug = false) {
   const hooks = createHooks<GwenRuntimeHooks>();
   const entries: { level: string; message: string }[] = [];
+  const payloads: (Record<string, unknown> | undefined)[] = [];
   const logger = new GwenLogger(
     [
       {
         handle: (entry) => {
           entries.push({ level: entry.level, message: entry.message });
+          payloads.push(entry.payload);
         },
       },
     ],
@@ -57,6 +59,7 @@ function policyPair(debug = false) {
   return {
     hooks,
     entries,
+    payloads,
     state,
     seen,
     disposables,
@@ -215,33 +218,35 @@ describe("EngineErrorPolicy", () => {
   });
 
   it("constructs without createEngine and dispose stops policy logging until the next attach", () => {
-    const { policy, entries, seen, disposables } = policyPair();
+    const { policy, entries, payloads, seen, disposables } = policyPair();
+    const error = new Error("thrown");
+    const event = (message: string): GwenErrorPayload => ({
+      level: "error",
+      code: CoreErrorCodes.FRAME_LOOP_ERROR,
+      message,
+      error,
+      source: "@gwenjs/core",
+    });
     try {
       policy.attach();
-      policy.publish({
-        level: "error",
-        code: CoreErrorCodes.FRAME_LOOP_ERROR,
-        message: "one",
-      });
+      policy.publish(event("one"));
       expect(entries.filter((entry) => entry.message === "one")).toEqual([
         { level: "error", message: "one" },
       ]);
+      // A production build logs the code alone.
+      expect(payloads).toStrictEqual([
+        __GWEN_DEV__
+          ? { code: CoreErrorCodes.FRAME_LOOP_ERROR, error, source: "@gwenjs/core" }
+          : { code: CoreErrorCodes.FRAME_LOOP_ERROR },
+      ]);
 
       policy.dispose();
-      policy.publish({
-        level: "error",
-        code: CoreErrorCodes.FRAME_LOOP_ERROR,
-        message: "two",
-      });
+      policy.publish(event("two"));
       expect(entries.filter((entry) => entry.message === "two")).toEqual([]);
-      expect(seen.map((event) => event.message)).toEqual(["one", "two"]);
+      expect(seen.map((entry) => entry.message)).toEqual(["one", "two"]);
 
       policy.attach();
-      policy.publish({
-        level: "error",
-        code: CoreErrorCodes.FRAME_LOOP_ERROR,
-        message: "three",
-      });
+      policy.publish(event("three"));
       expect(entries.filter((entry) => entry.message === "three")).toEqual([
         { level: "error", message: "three" },
       ]);

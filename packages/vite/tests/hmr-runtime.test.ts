@@ -357,6 +357,62 @@ describe("virtual:gwen/hmr", () => {
     expect(hot.sent.some((entry) => entry[0] === "gwen:hmr-report")).toBe(true);
   });
 
+  it.runIf(__GWEN_DEV__)("a failed swap prints not applied", async () => {
+    const Move = defineSystem("P2095Move", () => {});
+    const Broken = defineSystem("P2095Move", () => {
+      throw new Error("setup boom");
+    });
+    const unit = (factory: (props: { id: number }) => object) =>
+      defineActor("P2095Hero", definePrefab([]), factory);
+    const Hero = unit(() => ({}));
+    const Half = unit((props) => {
+      if (props.id === 2) throw new Error("actor boom");
+      return {};
+    });
+    const prev = loggedHot("P2095Hot", [], "old", {
+      save() {
+        throw new Error("save boom");
+      },
+      restore() {},
+    });
+    const next = definePlugin(() => ({
+      name: "P2095Hot",
+      setup() {
+        throw new Error("setup boom");
+      },
+    }));
+    const engine = await openEngine();
+    await engine.use(Move());
+    await engine.use(prev());
+    await engine.use(Hero._plugin);
+    Hero._plugin.spawn({ id: 1 });
+    Hero._plugin.spawn({ id: 2 });
+    const hot = fakeHot();
+
+    await applyHotUpdate(hot, { Move: ["system", Move] }, { Move: Broken });
+    await applyHotUpdate(hot, { Hero: ["actor", Hero] }, { Hero: Half });
+    await applyPluginUpdate(hot, engine, [prev], [next]);
+
+    expect({
+      lines: vi.mocked(console.info).mock.calls.map(String),
+      sent: hot.sent,
+    }).toStrictEqual({
+      lines: [
+        "[GWEN HMR] not applied system P2095Move (0 applied, 1 failed) — the next good save runs it",
+        "[GWEN HMR] not applied actor P2095Hero (1 applied, 1 failed) — the next good save runs it",
+        "[GWEN HMR] not applied plugin P2095Hot (0 applied, 1 failed) — the next good save runs it — hot state not restored",
+      ],
+      sent: [
+        { kind: "system", name: "P2095Move", count: 0 },
+        { kind: "actor", name: "P2095Hero", count: 1 },
+        { kind: "plugin", name: "P2095Hot", count: 0, detail: "hot state not restored" },
+      ].map((report) => [
+        "gwen:hmr-report",
+        { applied: { status: "applied", ...report, failed: 1 } },
+      ]),
+    });
+  });
+
   it("an export removed or renamed by the edit reloads with HMR_NO_BOUNDARY naming it", async () => {
     const Move = defineSystem("P784Gone", () => {
       onUpdate(() => {});

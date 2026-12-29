@@ -147,4 +147,38 @@ describe("gwen:hmr", () => {
       "info:[GWEN HMR] applied component Score (0) — reset: nothing",
     ]);
   });
+
+  it("the terminal prints not applied", async () => {
+    const lines: string[] = [];
+    const listeners = new Map<string, (payload: unknown) => void>();
+    const server = {
+      ws: {
+        on(event: string, cb: (payload: unknown) => void) {
+          listeners.set(event, cb);
+        },
+      },
+      config: {
+        logger: {
+          info(message: string) {
+            lines.push(`info:${message}`);
+          },
+          warn(message: string) {
+            lines.push(`warn:${message}`);
+          },
+        },
+      },
+    };
+    const plugin = flatPlugins(gwen()).find((item) => item.name === "gwen:hmr");
+    const hook = plugin?.configureServer;
+    if (typeof hook === "function") await hook.call({} as never, server as never);
+    const onReport = listeners.get("gwen:hmr-report");
+    onReport?.({ applied: { kind: "actor", name: "Hero", count: 1, failed: 2 } });
+    onReport?.({
+      applied: { kind: "plugin", name: "Local", count: 0, failed: 1, detail: "state lost" },
+    });
+    expect(lines).toEqual([
+      "info:[GWEN HMR] not applied actor Hero (1 applied, 2 failed) — the next good save runs it",
+      "info:[GWEN HMR] not applied plugin Local (0 applied, 1 failed) — the next good save runs it — state lost",
+    ]);
+  });
 });
