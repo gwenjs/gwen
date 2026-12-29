@@ -19,11 +19,12 @@ const TYPE_NAMES: readonly RegExp[] = [
   /using (?:private )?name '([^']+)'/,
 ];
 
-/** Install the peers of the package in the probe, as the project of a kit has them. */
+/** Make the probe the project of a kit: it installs the plugin and its peers, and lists them. */
 async function installPeers(probe: Probe, manifest: unknown): Promise<void> {
   const peers =
     isRecord(manifest) && isRecord(manifest.peerDependencies) ? manifest.peerDependencies : {};
   const here = path.dirname(fileURLToPath(import.meta.url));
+  const listed = [probe.name];
   for (const name of new Set([...KIT_PACKAGES, ...Object.keys(peers)])) {
     if (name === probe.name || !PACKAGE_NAME.test(name)) continue;
     let installed = await resolveInstalledPackage(probe.root, name);
@@ -32,8 +33,12 @@ async function installPeers(probe: Probe, manifest: unknown): Promise<void> {
     }
     if (installed.kind === "found") {
       await linkPackage(probe, name, await realpath(installed.directory));
+      listed.push(name);
     }
   }
+  // TypeScript names a type of a linked package only when the `package.json` lists it.
+  const dependencies = Object.fromEntries(listed.map((name) => [name, "*"]));
+  await writeFile(path.join(probe.dir, "package.json"), JSON.stringify({ dependencies }));
 }
 
 /** The declaration diagnostics of a module file that returns a call of `specifier`. */
