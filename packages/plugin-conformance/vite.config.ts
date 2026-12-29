@@ -34,6 +34,7 @@ export default defineConfig({
         /^node:/,
         /^@gwenjs\//,
         "typescript",
+        "@arethetypeswrong/core",
         "publint",
         /^publint\//,
         "semver",

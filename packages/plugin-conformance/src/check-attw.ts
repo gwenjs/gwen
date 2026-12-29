@@ -3,6 +3,7 @@ import { mkdtemp, open, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { ConformanceErrorCodes } from "./errors.generated.js";
 import { indexJson, isRecord } from "./json.js";
 import type { PackageContext } from "./package-context.js";
@@ -21,10 +22,34 @@ interface Run {
   readonly spawnError: string | undefined;
 }
 
+/** The functions of `@arethetypeswrong/core` the check calls. */
+interface AttwCore {
+  createPackageFromTarballData(tarball: Uint8Array): unknown;
+  checkPackage(pkg: unknown): Promise<unknown>;
+}
+
+function isAttwCore(value: unknown): value is AttwCore {
+  return (
+    isRecord(value) &&
+    typeof value.createPackageFromTarballData === "function" &&
+    typeof value.checkPackage === "function"
+  );
+}
+
 /**
- * Runs a command with its stdout in the file `name` of `scratch`, not in a pipe: attw calls
- * `process.exit` right after it writes, and a pipe drops what is still buffered (macOS cuts
- * stdout at 64 KiB).
+ * Loads the built entry of the attw core by its file: a bare import follows the `development`
+ * export condition to the TypeScript sources the package also ships.
+ */
+async function loadAttwCore(): Promise<AttwCore | undefined> {
+  const manifest = createRequire(import.meta.url).resolve("@arethetypeswrong/core/package.json");
+  const entry = new URL("dist/index.js", pathToFileURL(manifest)).href;
+  const loaded: unknown = await import(/* @vite-ignore */ entry);
+  return isAttwCore(loaded) ? loaded : undefined;
+}
+
+/**
+ * Runs a command with its stdout in the file `name` of `scratch`, not in a pipe, which drops what
+ * is still buffered when a process exits (macOS cuts stdout at 64 KiB).
  */
 async function run(
   file: string,
@@ -74,8 +99,8 @@ function attwFinding(
 }
 
 /**
- * The first line of the output that explains a failure; when it ends with `:` (attw prints
- * `error while checking file:` and the cause on the next line), the next line follows it.
+ * The first line of the output that explains a failure; when it ends with `:`, the next line
+ * follows it.
  */
 function reason(output: Run): string {
   const lines = (output.stderr.trim() || output.stdout.trim())
@@ -90,46 +115,46 @@ function reason(output: Run): string {
     : `the command could not start (${output.spawnError})`;
 }
 
-/** `attw --pack --profile esm-only` on the tarball `npm pack` makes of the package. */
+/**
+ * `attw --pack --profile esm-only` on the tarball `npm pack` makes of the package, run by the attw
+ * core in this process.
+ */
 export async function checkAttw(context: PackageContext): Promise<readonly ConformanceFinding[]> {
-  const bin = path.join(
-    path.dirname(createRequire(import.meta.url).resolve("@arethetypeswrong/cli/package.json")),
-    "dist/index.js",
-  );
   const scratch = await mkdtemp(path.join(tmpdir(), "gwen-conformance-attw-"));
   try {
-    const packed = await run(
-      "npm",
-      ["pack", "--ignore-scripts", "--json", "--pack-destination", scratch],
-      context.root,
-      scratch,
-      "pack.json",
-    );
+    const [packed, core] = await Promise.all([
+      run(
+        "npm",
+        ["pack", "--ignore-scripts", "--json", "--pack-destination", scratch],
+        context.root,
+        scratch,
+        "pack.json",
+      ),
+      loadAttwCore(),
+    ]);
     const filename = packed.code === 0 ? tarballName(packed.stdout) : undefined;
     if (filename === undefined) {
       return [attwFinding(`npm pack failed: ${reason(packed)}`, "Make npm pack succeed.", context)];
     }
-    const checked = await run(
-      process.execPath,
-      [
-        bin,
-        path.join(scratch, filename),
-        "--profile",
-        "esm-only",
-        "--format",
-        "json",
-        "--no-color",
-      ],
-      // Not the package root: attw reads `./.attw.json` from its cwd, and a package must not
-      // be able to exclude its own entry points from the check.
-      scratch,
-      scratch,
-      "attw.json",
-    );
-    return problemsOf(checked, context);
+    let analysis: unknown;
+    try {
+      const tarball = new Uint8Array(await readFile(path.join(scratch, filename)));
+      analysis = await core?.checkPackage(core.createPackageFromTarballData(tarball));
+    } catch (error) {
+      return [
+        attwFinding(`attw failed: ${checkFailure(error)}`, "Run attw --pack locally.", context),
+      ];
+    }
+    return problemsOf(analysis, context);
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }
+}
+
+/** The reason of a failed check, as the attw command words it. */
+function checkFailure(error: unknown): string {
+  const message = error instanceof Error ? error.message.trim() : "";
+  return `error while checking file: ${message.split("\n")[0] ?? ""}`.trim();
 }
 
 function tarballName(stdout: string): string | undefined {
@@ -156,14 +181,7 @@ function withoutPackagePrefix(file: string): string {
   return file.replace(/^\/node_modules\/(?:@[^/]+\/)?[^/]+\//, "");
 }
 
-function problemsOf(checked: Run, context: PackageContext): ConformanceFinding[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(checked.stdout);
-  } catch {
-    return [attwFinding(`attw failed: ${reason(checked)}`, "Run attw --pack locally.", context)];
-  }
-  const analysis = isRecord(parsed) ? parsed.analysis : undefined;
+function problemsOf(analysis: unknown, context: PackageContext): ConformanceFinding[] {
   if (isRecord(analysis) && !analysis.types) {
     return [attwFinding("the package ships no TypeScript types", "Ship .d.ts files.", context)];
   }
