@@ -61,6 +61,7 @@
       "isGwenModuleBare",
       "isGwenModuleCall",
       "moduleValueName",
+      "optionalModule",
       "validateGwenModule"
     ],
     "types": [
@@ -68,6 +69,7 @@
       "GwenAstArgument",
       "GwenAstNode",
       "GwenBaseConfig",
+      "GwenBroughtModules",
       "GwenBuildHooks",
       "GwenCallSite",
       "GwenErrorCodeString",
@@ -78,6 +80,8 @@
       "GwenModuleCall",
       "GwenModuleDefinition",
       "GwenModuleFactory",
+      "GwenOptionalSlot",
+      "GwenSlotOverrides",
       "GwenSourceRange",
       "GwenSourceTransform",
       "GwenTransformContext",
