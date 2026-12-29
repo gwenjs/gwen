@@ -187,6 +187,17 @@ describe("the guide of the brought modules", () => {
     }
   });
 
+  it("the pages say the build names the lost items", () => {
+    const said = [
+      "A list is replaced, never merged: the build warns and names the items lost.",
+      "Une liste est remplacée, jamais fusionnée : le build avertit et nomme les éléments perdus.",
+    ];
+    const missing = PAGES.filter(
+      ({ file, heading }, index) => !prose(section(file, heading)).includes(said[index] ?? file),
+    ).map(({ file }) => file);
+    expect(missing).toEqual([]);
+  });
+
   it("the API summaries list modules", () => {
     for (const { file, summary, failingPaths } of PAGES) {
       const text = section(file, summary);
