@@ -275,6 +275,21 @@ const SAID_STILL = [
     "\n\nAvec l'une ou l'autre valeur de `slideOnSteepSlopes`, un héros qu'une porte écrase contre un mur ou une caisse peut grimper dessus.\n\n",
   ],
 ] as const;
+/** What each guide says of a walking hero a 3D door takes through a thin wall. */
+const SAID_WALKING = [
+  [
+    PAGES[0],
+    "## Slopes, steps, platforms, pushing in 3D",
+    "16 of 2,560 runs.",
+    "A hero who walks along the door can end behind a thin wall too, even with gravity added at each frame, but very rarely: 2 of 12,960 runs.",
+  ],
+  [
+    PAGES[1],
+    "## Pentes, marches, plateformes, poussée en 3D",
+    "16 essais sur 2560.",
+    "Un héros qui marche le long de la porte peut aussi finir derrière un mur mince, même avec la gravité ajoutée à chaque frame, mais très rarement : 2 essais sur 12 960.",
+  ],
+] as const;
 /** What each guide says of a 3D door that stays inside the hero, after the other limits. */
 const SAID_ENTERS = [
   [
@@ -489,6 +504,12 @@ describe("character controller guide", () => {
       for (const words of said) expect(section, file).toContain(words);
       expect(section, file).toContain(climb);
       expect(section.indexOf(climb), file).toBeGreaterThan(section.indexOf("16 "));
+    }
+  });
+
+  it("says that a walking 3D hero can end behind a thin wall too", () => {
+    for (const [file, heading, before, sentence] of SAID_WALKING) {
+      expect(sectionOf(file, heading), file).toContain(`${before} ${sentence}\n\n`);
     }
   });
 
