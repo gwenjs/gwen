@@ -7,6 +7,7 @@ import path from "node:path";
 import { satisfies, validRange } from "semver";
 import { isRecord } from "./kit-validators";
 import { FRAMEWORK_PACKAGES } from "./package-framework";
+import { choseCopy, type GameFolder } from "./package-overrides";
 
 /** One peer of one kit that the game misses or gets wrong. */
 export interface PackageIssue {
@@ -23,7 +24,8 @@ export interface PackageIssue {
   readonly problem:
     | { readonly kind: "missing" }
     | { readonly kind: "not-installed"; readonly listed: string }
-    | { readonly kind: "range"; readonly installed: string }
+    /** `chosen`: the game named that copy itself, so it is no error. */
+    | { readonly kind: "range"; readonly installed: string; readonly chosen?: true }
     | {
         readonly kind: "copies";
         readonly copies: readonly { version: string; dir: string }[];
@@ -74,6 +76,13 @@ function gameFolder(root: string): string {
   return existsSync(root) ? realpathSync(root) : path.resolve(root);
 }
 
+/** The folder of the game and those above it up to the root of its workspace, nearest first. */
+export function gameFolders(root: string): string[] {
+  const folders = foldersUp(gameFolder(root));
+  const top = folders.findIndex(isWorkspaceRoot);
+  return folders.slice(0, top === -1 ? 1 : top + 1);
+}
+
 /**
  * The packages that a game lists, name to spec.
  *
@@ -85,10 +94,8 @@ function gameFolder(root: string): string {
  *   before the folders above are read.
  */
 export function readListedPackages(root: string): ReadonlyMap<string, string> {
-  const folders = foldersUp(gameFolder(root));
-  const top = folders.findIndex(isWorkspaceRoot);
   const listed = new Map<string, string>();
-  for (const dir of folders.slice(0, top === -1 ? 1 : top + 1)) {
+  for (const dir of gameFolders(root)) {
     const manifest = readManifest(dir);
     for (const field of DEPENDENCY_FIELDS) {
       for (const [name, spec] of Object.entries(record(manifest?.[field]))) {
@@ -149,13 +156,19 @@ function kitIssues(
   kit: Found,
   game: string,
   listed: ReadonlyMap<string, string>,
+  folders: readonly GameFolder[],
 ): PackageIssue[] {
   const meta = record(kit.manifest["peerDependenciesMeta"]);
   return Object.entries(record(kit.manifest["peerDependencies"])).flatMap(([name, spec]) => {
     const range = typeof spec === "string" ? spec : undefined;
     const found = findPackage(game, name);
-    const problem = problemOf(name, range, listed.get(name), found, findPackage(kit.dir, name));
+    const own = listed.get(name);
+    let problem = problemOf(name, range, own, found, findPackage(kit.dir, name));
     if (!problem) return [];
+    if (problem.kind === "range" && own !== undefined) {
+      if (choseCopy(name, askedBy, own, problem.installed, folders))
+        problem = { ...problem, chosen: true };
+    }
     const optional = record(meta[name])["optional"] === true;
     return [
       { package: name, askedBy, ...(range === undefined ? {} : { range }), optional, problem },
@@ -183,10 +196,11 @@ function kitIssues(
 export function readPackageIssues(root: string, kits?: readonly string[]): PackageIssue[] {
   const game = gameFolder(root);
   const listed = readListedPackages(game);
+  const folders = gameFolders(game).map((dir) => ({ dir, manifest: readManifest(dir) }));
   return (kits ?? [...listed.keys()]).flatMap((name) => {
     const kit = findPackage(game, name);
     if (!kit) return [];
     if (kits === undefined && record(kit.manifest["gwen"])["type"] !== "kit") return [];
-    return kitIssues(name, kit, game, listed);
+    return kitIssues(name, kit, game, listed, folders);
   });
 }

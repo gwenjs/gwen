@@ -25,6 +25,7 @@
       "GwenApp",
       "GwenAppConfigError",
       "GwenConfigLoadError",
+      "GwenPackageError",
       "inferModuleName",
       "loadRawGwenConfig",
       "readListedPackages",

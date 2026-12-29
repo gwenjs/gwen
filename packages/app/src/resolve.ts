@@ -26,5 +26,6 @@ export type { OptionSource } from "./module-sources";
 export { inferModuleName, scanLocalModuleFiles } from "./local-modules";
 export { resolveCoreBuild } from "./core-build";
 export type { CoreBuildDeclaration, CoreBuildResolution } from "./core-build";
+export { GwenPackageError } from "./package-error";
 export { readListedPackages, readPackageIssues } from "./package-issues";
 export type { PackageIssue } from "./package-issues";

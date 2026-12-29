@@ -345,6 +345,12 @@ Cause. A field does not match the expected shape. `resolveGwenConfig` reports an
 ### APP:CONFIG_CONFLICT {#app-config-conflict}
 
 Cause. In `GwenApp.setupModules`, two modules declare different core builds in `meta.coreBuild.id`, an explicit `engine.variant` differs from the declared core build, two modules share one `configKey`, a `configKey` is reserved, or two modules, neither above the other, give two values for one option of a module they bring or change one of its slots in two ways. The message names both sides. Fix. Load modules that declare the same core build, or remove the module that declares another one. Set `engine.variant` to the declared core build, or remove it. Keep one owner per `configKey`. For two values or two changes, write the line the message gives.
+
+### APP:PACKAGE_ISSUES {#app-package-issues}
+
+Cause. A kit misses a peer or gets it wrong: a plugin the game does not list or did not install, a version out of the range of the kit, or two copies. `GwenPackageError.packages` holds these issues, and the message has one line for each. `GwenApp.setupModules` throws it before any `setup`. `loadRawGwenConfig` throws it when the config does not load because such a package is absent; `cause` is then the error of Node. Fix. Run the command of the line, or change the version it names. An absent optional peer is no error. A version out of range is no error when the game named that copy (a path, a URL, a dist-tag or an override): `GwenApp.packageIssues` lists it.
+
+The kits are those the game lists with `gwen.type: "kit"` and the modules that bring modules. A kit is found by its `meta.name`: a kit the game does not list is checked only when `meta.name` is its npm name.
 <!-- errors-table:end APP -->
 
 ## @gwenjs/vite

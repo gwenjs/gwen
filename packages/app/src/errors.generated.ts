@@ -20,6 +20,8 @@ export const AppGeneratedErrorCodes = {
   CONFIG_INVALID: "APP:CONFIG_INVALID",
   /** In `GwenApp.setupModules`, two modules declare different core builds in `meta.coreBuild.id`, an explicit `engine.variant` differs from the declared core build, two modules share one `configKey`, a `configKey` is reserved, or two modules, neither above the other, give two values for one option of a module they bring or change one of its slots in two ways. The message names both sides. */
   CONFIG_CONFLICT: "APP:CONFIG_CONFLICT",
+  /** A kit misses a peer or gets it wrong: a plugin the game does not list or did not install, a version out of the range of the kit, or two copies. `GwenPackageError.packages` holds these issues, and the message has one line for each. `GwenApp.setupModules` throws it before any `setup`. `loadRawGwenConfig` throws it when the config does not load because such a package is absent; `cause` is then the error of Node. */
+  PACKAGE_ISSUES: "APP:PACKAGE_ISSUES",
 } as const;
 
 export const ENGINE_CODES = [] as const;
