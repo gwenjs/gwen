@@ -209,3 +209,55 @@ it("the first run reads the path plugins and the auto-imports of a module", asyn
     rmSync(outside, { recursive: true, force: true });
   }
 }, 60_000);
+
+const LINKED_STATE = "linked/fixture-provider-dev-state";
+/** A game source: with none, nor a page, there is no crawl. */
+const scene = (...imports: readonly string[]): string =>
+  [
+    'import { defineScene } from "@gwenjs/core/scene";',
+    ...imports,
+    'export const main = defineScene("main", () => {});',
+  ].join("\n");
+const scanFailures = (lines: readonly string[]): string[] =>
+  lines.filter((line) => line.includes("Failed to run dependency scan"));
+
+it("an import of a linked package that resolves nowhere leaves the rest of the crawl", async () => {
+  const game = await optimizerOf(["core", "kit", "app"], {
+    declared: [{ fixture: "state", linked: true }],
+    files: () => ({
+      ...dependency("fixture-lib-linked"),
+      "src/scenes/main.ts": scene(),
+      [`${LINKED_STATE}/index.js`]: [
+        'import { value } from "fixture-lib-linked";',
+        "export const StatePlugin = value;",
+        'export const lazy = () => import("./adapter.js");',
+      ].join("\n"),
+      // A package, a file and a subpath that are not there.
+      [`${LINKED_STATE}/adapter.js`]: [
+        'import "fixture-missing-peer";',
+        'import "./missing.js";',
+        'import "fixture-lib-linked/missing";',
+      ].join("\n"),
+    }),
+  });
+  expect(scanFailures(game.lines)).toEqual([]);
+  expect(game.found).toContain("fixture-lib-linked");
+}, 60_000);
+
+it("a linked package that does not resolve leaves the crawl of the game sources", async () => {
+  const game = await optimizerOf(["core", "kit", "app"], {
+    declared: [{ fixture: "state", linked: true }],
+    files: () => ({
+      ...dependency("fixture-lib-scene"),
+      "src/scenes/main.ts": scene('import "fixture-lib-scene";'),
+      // Its `dist` is not built.
+      [`${LINKED_STATE}/package.json`]: JSON.stringify({
+        name: "fixture-provider-dev-state",
+        type: "module",
+        exports: { ".": "./dist/index.js", "./module": "./module.js" },
+      }),
+    }),
+  });
+  expect(scanFailures(game.lines)).toEqual([]);
+  expect(game.found).toContain("fixture-lib-scene");
+}, 60_000);
