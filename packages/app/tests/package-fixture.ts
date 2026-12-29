@@ -34,7 +34,7 @@ export function modules(dir: string, name: string): string {
 }
 
 /** Installs a package in `<dir>/node_modules/<content.name>`. */
-export function install(dir: string, content: { readonly name: string }): string {
+export function install(dir: string, content: { name: string; [key: string]: unknown }): string {
   return manifest(modules(dir, content.name), content);
 }
 

@@ -1,0 +1,181 @@
+/**
+ * @file The peers a kit misses, as data. Reads `package.json` files only, and imports no kit.
+ */
+
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import path from "node:path";
+import { satisfies, validRange } from "semver";
+import { isRecord } from "./kit-validators";
+import { FRAMEWORK_PACKAGES } from "./package-framework";
+
+/** One peer of one kit that the game misses or gets wrong. */
+export interface PackageIssue {
+  /** Name of the peer. */
+  readonly package: string;
+  /** Name of the kit that has it in `peerDependencies`. */
+  readonly askedBy: string;
+  /** Range the kit writes for it. */
+  readonly range?: string;
+  /** What `peerDependenciesMeta` of the kit says. */
+  readonly optional: boolean;
+  /** Never set by `readPackageIssues`. */
+  readonly at?: string;
+  readonly problem:
+    | { readonly kind: "missing" }
+    | { readonly kind: "not-installed"; readonly listed: string }
+    | { readonly kind: "range"; readonly installed: string }
+    | {
+        readonly kind: "copies";
+        readonly copies: readonly { version: string; dir: string }[];
+      };
+}
+
+interface Found {
+  /** Real path of the package folder. */
+  readonly dir: string;
+  readonly manifest: Record<string, unknown>;
+}
+
+const DEPENDENCY_FIELDS = [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+  "optionalDependencies",
+] as const;
+
+/** `value` when it is a JSON object, or an empty one. */
+function record(value: unknown): Record<string, unknown> {
+  return isRecord(value) && !Array.isArray(value) ? value : {};
+}
+
+/** The manifest of `dir`, or `undefined` when it has none that is a JSON object. */
+function readManifest(dir: string): Record<string, unknown> | undefined {
+  try {
+    const json: unknown = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));
+    return isRecord(json) && !Array.isArray(json) ? json : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** `from` and every folder above it, nearest first. */
+function foldersUp(from: string): string[] {
+  const parent = path.dirname(from);
+  return parent === from ? [from] : [from, ...foldersUp(parent)];
+}
+
+function isWorkspaceRoot(dir: string): boolean {
+  if (existsSync(path.join(dir, "pnpm-workspace.yaml"))) return true;
+  return readManifest(dir)?.["workspaces"] !== undefined;
+}
+
+/**
+ * Spec of each package listed by the game or above it up to the root of its workspace, the nearest
+ * manifest first. With no workspace, the manifest of the game only.
+ */
+function listedPackages(game: string): Map<string, string> {
+  const folders = foldersUp(game);
+  const top = folders.findIndex(isWorkspaceRoot);
+  const listed = new Map<string, string>();
+  for (const dir of folders.slice(0, top === -1 ? 1 : top + 1)) {
+    const manifest = readManifest(dir);
+    for (const field of DEPENDENCY_FIELDS) {
+      for (const [name, spec] of Object.entries(record(manifest?.[field]))) {
+        if (typeof spec === "string" && !listed.has(name)) listed.set(name, spec);
+      }
+    }
+  }
+  return listed;
+}
+
+/** `name` as Node finds it from `from`: in the first `node_modules` up that holds it. */
+function findPackage(from: string, name: string): Found | undefined {
+  for (const folder of foldersUp(from)) {
+    const dir = path.join(folder, "node_modules", name);
+    if (!existsSync(path.join(dir, "package.json"))) continue;
+    const manifest = readManifest(dir);
+    return manifest && { dir: realpathSync(dir), manifest };
+  }
+  return undefined;
+}
+
+function isPlugin(name: string, copies: readonly (Found | undefined)[]): boolean {
+  if (FRAMEWORK_PACKAGES.includes(name)) return false;
+  return copies.some((copy) => Object.hasOwn(record(copy?.manifest["exports"]), "./module"));
+}
+
+function versionOf({ manifest }: Found): string {
+  const version = manifest["version"];
+  return typeof version === "string" ? version : "";
+}
+
+/** The one problem of a peer: missing, then not installed, then copies, then range. */
+function problemOf(
+  name: string,
+  range: string | undefined,
+  listed: string | undefined,
+  game: Found | undefined,
+  kit: Found | undefined,
+): PackageIssue["problem"] | undefined {
+  const plugin = isPlugin(name, [game, kit]);
+  // A peer that is not a plugin is reported only when the kit cannot find it.
+  if (!plugin && kit) return undefined;
+  if (listed === undefined) return { kind: "missing" };
+  if (!plugin || !game) return { kind: "not-installed", listed };
+  if (kit && kit.dir !== game.dir) {
+    const copies = [game, kit].map((copy) => ({ version: versionOf(copy), dir: copy.dir }));
+    return { kind: "copies", copies };
+  }
+  // `workspace:^` and the like are not semver: not judged.
+  if (range === undefined || validRange(range) === null) return undefined;
+  const installed = versionOf(game);
+  if (satisfies(installed, range, { includePrerelease: true })) return undefined;
+  return { kind: "range", installed };
+}
+
+function kitIssues(
+  askedBy: string,
+  kit: Found,
+  game: string,
+  listed: ReadonlyMap<string, string>,
+): PackageIssue[] {
+  const meta = record(kit.manifest["peerDependenciesMeta"]);
+  return Object.entries(record(kit.manifest["peerDependencies"])).flatMap(([name, spec]) => {
+    const range = typeof spec === "string" ? spec : undefined;
+    const found = findPackage(game, name);
+    const problem = problemOf(name, range, listed.get(name), found, findPackage(kit.dir, name));
+    if (!problem) return [];
+    const optional = record(meta[name])["optional"] === true;
+    return [
+      { package: name, askedBy, ...(range === undefined ? {} : { range }), optional, problem },
+    ];
+  });
+}
+
+/**
+ * The peers that the kits of a game miss or get wrong.
+ *
+ * A package is listed when the `package.json` of the game, or one above it up to the root of its
+ * workspace, has it in a dependency field. A plugin is a package that exports `./module`.
+ *
+ * Never throws. A kit that is not installed, or whose manifest is not a JSON object, gives no
+ * entry. A peer whose manifest is not a JSON object is not found there. A game or workspace
+ * manifest that is not a JSON object lists nothing. With no `package.json` and no workspace, the
+ * list is empty, unless `kits` names an installed kit: its plugins are then `missing`.
+ *
+ * @param root - Folder of the game, with or without a `package.json`.
+ * @param kits - Names of the kits to read, listed or not. Without it, every listed package whose
+ *   manifest has `gwen.type: "kit"`.
+ * @returns One entry at most for each peer of each kit. An absent optional peer is in it, with
+ *   `optional: true`: the caller decides.
+ */
+export function readPackageIssues(root: string, kits?: readonly string[]): PackageIssue[] {
+  const game = existsSync(root) ? realpathSync(root) : path.resolve(root);
+  const listed = listedPackages(game);
+  return (kits ?? [...listed.keys()]).flatMap((name) => {
+    const kit = findPackage(game, name);
+    if (!kit) return [];
+    if (kits === undefined && record(kit.manifest["gwen"])["type"] !== "kit") return [];
+    return kitIssues(name, kit, game, listed);
+  });
+}
