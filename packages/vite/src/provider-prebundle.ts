@@ -4,12 +4,13 @@
  * a pre-bundled plugin package holds a second copy: two module states per engine. A provider is
  * therefore pre-bundled through `@gwenjs/app`. A linked package a module declares is served from
  * its own files, so the optimizer keeps it as an import of each chunk that uses it. An installed
- * one, and each dependency the game sources import, is pre-bundled in the first run of the optimizer.
+ * one, and each dependency the game sources and the linked packages import, is pre-bundled in the
+ * first run of the optimizer.
  */
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GwenApp } from "@gwenjs/app/resolve";
-import type { Plugin, UserConfig } from "vite";
+import type { Plugin, Rolldown, UserConfig } from "vite";
 import { ENGINE_ENTRIES } from "./pipeline/canonical.js";
 import { optimizerExternals } from "./plugins/engine-entry.js";
 
@@ -24,6 +25,9 @@ type DeclaredApp = Pick<
 
 /** A path, then the forms Vite reads it as when it has no extension. */
 const EXTENSIONS = ["", ".mjs", ".js", ".mts", ".ts", ".jsx", ".tsx"];
+
+/** Before a linked package in an id of the crawl: `external` keeps the bare name as an import. */
+const LINKED_ENTRY = "gwen:linked/";
 
 /** What of the resolved config names files the entry imports. */
 interface GameSources {
@@ -110,6 +114,29 @@ function gameEntries({ pluginsDir, plugins }: GameSources, root: string): string
 }
 
 /**
+ * One more entry of the crawl, which imports each of `linked`. No file of the game does: the entry
+ * of GWEN does, and the crawl does not read it. A dependency of theirs found after the first run of
+ * the optimizer starts a second one, which outdates the files the page holds.
+ */
+function linkedCrawl(linked: readonly string[]): Rolldown.Plugin {
+  const entry = `\0${LINKED_ENTRY}`;
+  return {
+    name: "gwen:linked-crawl",
+    options(options) {
+      // The bundle of the optimizer runs this too, on an object: only the crawl lists its entries.
+      const { input } = options;
+      if (!Array.isArray(input) || linked.length === 0) return null;
+      return { ...options, input: [...input, entry] };
+    },
+    resolveId: (id) => (id === entry ? id : null),
+    load: (id) =>
+      id === entry
+        ? linked.map((name) => `import ${JSON.stringify(LINKED_ENTRY + name)};`).join("\n")
+        : null,
+  };
+}
+
+/**
  * With no `optimizeDeps.entries` in the config: the build input, else the pages. Naming entries
  * replaces both, and the folders Vite leaves out with them.
  */
@@ -151,7 +178,7 @@ export function prebundlePlugin(
         // `gwen()` lists the providers and linked packages of the modules: the config's are here.
         const configured = packagesOf(sources().plugins.map((row) => row.src));
         named = packagesOf([...rows.map((row) => row.src), ...autoImported]);
-        const { installed } = modulePackages(declared, gameRoot, named);
+        const { installed, linked } = modulePackages(declared, gameRoot, named);
         // A pre-bundled chunk keeps `#gwen/<x>`: the module behind it must be in the first run.
         const engine = ENGINE_ENTRIES.map((entry) => entry.target).filter(
           (target) => packageDir(target, gameRoot) !== undefined,
@@ -162,7 +189,10 @@ export function prebundlePlugin(
         const game = gameEntries({ ...sources(), plugins: rows }, gameRoot);
         const entries = [...viteEntries(config), ...game];
         const provided = providerIncludes(declared, gameRoot, configured);
-        const rolldownOptions = { external: modulePackages(declared, gameRoot, configured).linked };
+        const rolldownOptions = {
+          external: modulePackages(declared, gameRoot, configured).linked,
+          plugins: [linkedCrawl(linked)],
+        };
         return {
           optimizeDeps: { include: [...include, ...provided], entries, rolldownOptions },
         };
@@ -173,6 +203,14 @@ export function prebundlePlugin(
       cache = `${config.cacheDir}/`;
     },
     resolveId(id, importer) {
+      if (id.startsWith(LINKED_ENTRY)) {
+        const specifier = id.slice(LINKED_ENTRY.length);
+        const from = join(root, "package.json");
+        // An unresolved one is left out: the crawl fails on a missing import.
+        return this.resolve(specifier, from, { skipSelf: true }).then(
+          (found) => found ?? { id, external: true },
+        );
+      }
       if (importer?.startsWith(cache) !== true || !named.includes(id)) return null;
       return this.resolve(id, join(root, "package.json"), { skipSelf: true });
     },
