@@ -289,6 +289,7 @@ export function generateEntryModule(
       ? `{ ...__gwenConfig.logger, providers: [${providers.map((d, i) => `_gwenLog${i}(${optionsArgument(d) ?? ""})`).join(", ")}] }`
       : "__gwenConfig.logger";
 
+  const dev = (...code: string[]) => (devProfile(profile) ? code : []);
   const inlined = JSON.stringify({ engine: resolved.engine, sections: resolvedSections(resolved) });
   const bootstrapLines: string[] = [
     "",
@@ -299,7 +300,10 @@ export function generateEntryModule(
     "  let engine;",
     "  try {",
     `  engine = await createEngine({ ...__gwenResolved.engine, logger: ${logger}, _bridge: bridge, _ownsBridge: true });`,
-    ...(devProfile(profile) ? ["  __gwenEngine = engine;"] : []),
+    ...dev(
+      "  __gwenEngine = engine;",
+      "  if (import.meta.hot) watchPageErrors(engine, import.meta.hot);",
+    ),
     "",
     ...bootstrapDeclarations.map(
       (d, i) => `  await engine.use(_gwenBoot${i}(${optionsArgument(d) ?? ""}));`,
@@ -328,6 +332,8 @@ export function generateEntryModule(
     "  }",
     ...(devProfile(profile) ? ["  showStoredReload();"] : []),
     "  } catch (err) {",
+    // Before `stop()`, which removes the messages of a game that ran.
+    ...dev("    if (import.meta.hot) firstLoadFailed(import.meta.hot, err);"),
     "    if (engine) await engine.stop().catch(() => {});",
     "    throw err;",
     "  }",
@@ -335,6 +341,7 @@ export function generateEntryModule(
     "",
     "bootstrap().catch(err => {",
     '  console.error("[GWEN] Fatal:", err);',
+    ...dev("  if (import.meta.hot) return firstLoadFailed(import.meta.hot, err);"),
     '  const pre = document.createElement("pre");',
     '  pre.style.cssText = "color:red;padding:2rem";',
     "  pre.textContent = `[GWEN] Fatal:\\n${err}`;",
@@ -346,6 +353,7 @@ export function generateEntryModule(
   if (devProfile(profile)) {
     lines.push(
       'import { applyPluginUpdate, persistReload, recordNoBoundary, showStoredReload } from "virtual:gwen/hmr";',
+      'import { firstLoadFailed, watchPageErrors } from "virtual:gwen/hmr";',
       "let __gwenEngine;",
       "if (import.meta.hot) {",
       "  let __gwenLocal = _localPlugins;",

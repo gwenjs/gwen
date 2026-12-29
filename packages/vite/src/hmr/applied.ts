@@ -60,3 +60,20 @@ export function appliedLineOf(applied: Record<string, unknown>): string | null {
     ...(typeof detail === "string" ? { detail } : {}),
   });
 }
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/** The `url:line:column` of each frame of a stack of Chromium, Firefox or Safari. */
+export function framesOf(stack: string): { url: string; line: number; column: number }[] {
+  return stack.split("\n").flatMap((text) => {
+    const frame = text.trim();
+    const at = frame.lastIndexOf("http", frame.indexOf("://"));
+    const parts = frame.slice(at, frame.endsWith(")") ? -1 : frame.length).split(":");
+    const column = Number(parts.pop());
+    const line = Number(parts.pop());
+    const url = parts.join(":");
+    return at >= 0 && line > 0 && column > 0 && URL.canParse(url) ? [{ url, line, column }] : [];
+  });
+}

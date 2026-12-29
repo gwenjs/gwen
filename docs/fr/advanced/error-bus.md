@@ -96,6 +96,10 @@ CoreErrorCodes.WASM_NOT_INITIALIZED // engine.start() avant que le bridge soit a
 
 Les plugins définissent leurs propres codes d'erreur en suivant le même modèle : `'PLUGIN_NAME:ERROR_TYPE'`.
 
+## Sur la page en développement {#errors-on-the-page}
+
+Le serveur de développement montre aussi sur la page les erreurs `CORE:` qui portent une valeur lancée, et tout `fatal`. Voir [Les erreurs sur la page](/fr/advanced/debug-mode#errors-on-the-page). `server.hmr.overlay: false` le coupe.
+
 ## Émission d'erreurs
 
 Les plugins et le code du jeu peuvent émettre des erreurs structurées au lieu de lancer :

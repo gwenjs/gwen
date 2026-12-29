@@ -246,7 +246,7 @@ function publish(hot: HotLike, report: GwenHotReport, file: string): void {
     return;
   }
   console.info(appliedLine(report));
-  hot.send("gwen:hmr-report", { applied: report });
+  hot.send("gwen:hmr-report", { applied: savedPageErrors(report, file) });
 }
 
 export async function applyHotUpdate(
@@ -320,3 +320,7 @@ export async function applyPluginUpdate(
     if (report.status === "reload") return;
   }
 }
+
+// At the end of the file: `docs/api/errors.md` and `vite.md` cite its lines.
+import { savedPageErrors } from "./page-errors.js";
+export { firstLoadFailed, watchPageErrors } from "./page-errors.js";
