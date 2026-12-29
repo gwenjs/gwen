@@ -64,6 +64,27 @@ describe("the generated page of the dev server", { timeout: 60_000 }, () => {
     expect((await get("/?level=2")).body).toContain("own page");
   });
 
+  it("generated page has the CLI head", async () => {
+    const get = await start();
+    const page = await get("/");
+    expect(page.body).toMatch(/^<!doctype html>/i);
+    expect(page.body).toContain('<meta charset="utf-8" />');
+    expect(page.body).toContain(
+      '<meta name="viewport" content="width=device-width, initial-scale=1" />',
+    );
+    expect(page.body.replace(/\s+/g, " ")).toContain(
+      "@layer gwen { html, body { margin: 0; height: 100%; } }",
+    );
+
+    // A page of the game is served as it is written, with nothing of this head.
+    for (const file of [".gwen/index.html", "index.html"]) {
+      write(file, "<!doctype html><html><body><p>own page</p></body></html>");
+      const own = (await get("/")).body;
+      expect(own, file).toContain("own page");
+      expect(own, file).not.toContain("@layer gwen");
+    }
+  });
+
   it("an inline script of the generated page still loads with a query string", async () => {
     write(
       ".gwen/index.html",
