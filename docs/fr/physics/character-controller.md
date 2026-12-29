@@ -112,11 +112,14 @@ Options, en degrés et en unités du monde : `slopeLimit` (45), `stepHeight` (0.
 
 Une plateforme se crée comme en 3D, avec `useKinematicBody()` et `setVelocity`, et elle porte le héros debout dessus. Une plateforme à sens unique (`oneWay: true` sur son collider) laisse le héros la traverser en montant puis se poser dessus.
 
+Un corps cinématique qui arrive sur le héros le pousse pendant son `move()` : par le côté avec gravité, de tous les côtés sans. Un mur statique arrête la poussée, et un groupe de collision la coupe. Un corps déplacé par `move()` ne pousse jamais, ennemi compris.
+
 Limites connues :
 
 - Un héros qui démarre dans un mur n'en est pas repoussé.
 - Sous 0.002 de sa hauteur par frame, une capsule peut rester collée à une marche.
 - Sur une même polyline à sens unique dont un plafond revient au-dessus du sol, un héros qui touche le plafond de la tête perd le sol : utilisez deux polylines.
+- Un héros fait de plusieurs colliders peut finir derrière un mur mince (0.1 ou 0.2 m) contre lequel un corps le pousse. Sur 96 000 parties au hasard : 42 avec une boîte et deux boules dessous, 2 avec une seule capsule, aucune avec une seule boîte.
 
 ## Rencontrer d'autres corps
 
@@ -162,7 +165,7 @@ export const MeetingHeroActor = defineActor(definePrefab([]), () => {
 
 Les colliders solides d'un héros, d'un corps cinématique et d'un corps statique ne se disent rien : ni par `onContact`, ni par `onEnter`, ni dans `touching`. Le héros connaît les deux autres par `onMeet`. C'est pareil en 2D et en 3D.
 
-Un bloc cinématique qui arrive sur un héros immobile le traverse en 2D et le pousse en 3D, quand le héros appelle `move()` avec une vitesse nulle à chaque frame. Sans appel à `move()`, un héros 3D n'est pas poussé non plus.
+Un bloc cinématique qui arrive sur un héros immobile le pousse en 2D comme en 3D, quand le héros appelle `move()` avec une vitesse nulle à chaque frame. Sans appel à `move()`, il n'est pas poussé.
 
 ## Héros et ennemis
 

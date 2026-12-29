@@ -400,7 +400,7 @@ Every collider handle of an actor, sensor or solid, says who touches it. `touchi
 
 Solid colliders of a hero, of a kinematic body and of a static body say nothing to each other: not by `onContact`, not by `onEnter`, not in `touching`. The hero hears of the two others by `onMeet`. It is the same in 2D and 3D.
 
-A kinematic block that comes at a hero that stands still goes through it in 2D and pushes it in 3D, when the hero calls `move()` at velocity 0 each frame. With no `move()` call, a 3D hero is not pushed either.
+A kinematic block that comes at a hero that stands still pushes it in 2D and in 3D, when the hero calls `move()` at velocity 0 each frame. With no `move()` call, it is not pushed.
 
 ```ts check
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
