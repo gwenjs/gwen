@@ -130,7 +130,8 @@ class ChunkStep<C extends readonly ComponentDef[]> implements QueryChunk<C> {
   private generations: Uint32Array | null = null;
   private indexCopy = new Uint32Array(0);
   private generationCopy = new Uint32Array(0);
-  private ids: EntityId[] = [];
+  /** `ids[row]` is the id of `indexCopy[row]` and `generationCopy[row]`, or `undefined`. */
+  private readonly ids: (EntityId | undefined)[] = [];
 
   constructor(private readonly cursor: ChunkCursor<C>) {}
 
@@ -169,11 +170,6 @@ class ChunkStep<C extends readonly ComponentDef[]> implements QueryChunk<C> {
     ) {
       return cached;
     }
-    if (this.indexCopy.length !== this.rowCount) {
-      this.indexCopy = new Uint32Array(this.rowCount);
-      this.generationCopy = new Uint32Array(this.rowCount);
-      this.ids.length = this.rowCount;
-    }
     this.indexCopy[row] = index;
     this.generationCopy[row] = generation;
     const id = createEntityId(index, generation);
@@ -206,11 +202,17 @@ class ChunkStep<C extends readonly ComponentDef[]> implements QueryChunk<C> {
     const nextGenerations = new Uint32Array(memory, this.generationPtr, this.rowCount);
     this.indexes = nextIndexes;
     this.generations = nextGenerations;
-    if (this.indexCopy.length !== this.rowCount) {
-      this.indexCopy = new Uint32Array(this.rowCount);
-      this.generationCopy = new Uint32Array(this.rowCount);
-      this.ids.length = this.rowCount;
+    // The copies keep their values when they grow, and never shrink. An empty copy would hold 0,
+    // the index and generation of the first entity, under the id of another one.
+    if (this.indexCopy.length < this.rowCount) {
+      const indexCopy = new Uint32Array(this.rowCount);
+      const generationCopy = new Uint32Array(this.rowCount);
+      indexCopy.set(this.indexCopy);
+      generationCopy.set(this.generationCopy);
+      this.indexCopy = indexCopy;
+      this.generationCopy = generationCopy;
     }
+    if (this.ids.length !== this.rowCount) this.ids.length = this.rowCount;
     for (let row = 0; row < this.rowCount; row += 1) {
       const index = nextIndexes[row] ?? 0;
       const generation = nextGenerations[row] ?? 0;
