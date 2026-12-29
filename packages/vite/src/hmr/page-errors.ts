@@ -1,7 +1,4 @@
-/**
- * The message of a failure on the page, in dev: a strip with one element for each owner, text only,
- * never focused. The dev server gives the place in the source of the author.
- */
+/** The message of a failure on the page, in dev. The dev server gives its place in the source. */
 import type { GwenEngine } from "@gwenjs/core";
 import type { GwenHotReport } from "@gwenjs/core/hmr";
 import type { GwenErrorPayload } from "@gwenjs/schema";
@@ -27,6 +24,8 @@ interface Shown {
 }
 
 const shown = new Map<string, Shown>();
+/** Shows the last failure of each owner again, closed or not: for a save of it that fails. */
+const latest = new Map<string, () => void>();
 let strip: HTMLElement | undefined;
 let asked = 0;
 let listening = false;
@@ -82,11 +81,12 @@ function append(element: HTMLElement): void {
 function showError(hot: HotLike, owner: Owner, error: unknown, fallback = ""): void {
   if (typeof __GWEN_PAGE_ERRORS__ !== "undefined" && !__GWEN_PAGE_ERRORS__) return;
   listen(hot);
+  const key = `${owner.kind}:${owner.name}`;
+  latest.set(key, () => showError(hot, owner, error, fallback));
   // The same thrown value again, from `bootstrap()` or a rejected promise, is already shown.
   const known = [...shown.values()].some((each) => each.error === error && !each.stale);
   if (error !== undefined && known) return;
   const message = error instanceof Error ? error.message : String(error ?? fallback);
-  const key = `${owner.kind}:${owner.name}`;
   const last = shown.get(key);
   if (last !== undefined && last.message === message && !last.stale) return;
   last?.text.parentElement?.remove();
@@ -114,32 +114,32 @@ function showError(hot: HotLike, owner: Owner, error: unknown, fallback = ""): v
   if (stack !== "") hot.send("gwen:error-stack", { id, stack });
 }
 
-const PREFIXES = ["scene", "system", "actor", "pool", "engine", "entity"];
+const PREFIXES = ["scene", "system", "actor", "pool", "engine", "entity", "zone"];
 
 /** The owner of a bus event: its target, else its source. A bare source can be a scene. */
-function ownerOf({ target, source, code, error }: GwenErrorPayload): Owner {
+function ownerOf({ target, source, code, error, message, context }: GwenErrorPayload): Owner {
   if (target !== undefined) return { kind: target.kind, name: target.name };
+  // Every zone a save rebuilt has this `source`: its message names it.
+  if (source === "zone-hot-swap") return { kind: "zone", name: message.split('"')[1] ?? "" };
   const [kind = "", ...name] = (source ?? "").split(":");
   if (PREFIXES.includes(kind)) return { kind, name: name.join(":") };
   const scene = sceneFailure?.error === error && sceneFailure?.scene === source;
-  return { kind: scene ? "scene" : "", name: (source || code).split("?")[0] ?? code };
+  // Else a bare source of a setup is a plugin whose install was rejected.
+  const other = context?.phase === "setup" ? "plugin" : "";
+  return { kind: scene ? "scene" : other, name: (source || code).split("?")[0] ?? code };
 }
 
 /** Show the failures of `engine`: those core reports with a thrown value, and any `fatal`. */
 export function watchPageErrors(engine: GwenEngine, hot: HotLike): void {
   listen(hot);
-  engine.hooks.hook("scene:error", (failure) => {
-    sceneFailure = failure;
-  });
+  engine.hooks.hook("scene:error", (failure) => void (sceneFailure = failure));
   engine.errors.on((event) => {
     const core = event.code.startsWith("CORE:") && event.error !== undefined;
     if (event.level === "fatal" || (event.level === "error" && core)) {
       showError(hot, ownerOf(event), event.error, event.message);
     }
   });
-  engine.hooks.hook("engine:stop", () => {
-    if (!loadFailed) drop(() => true);
-  });
+  engine.hooks.hook("engine:stop", () => drop(() => !loadFailed));
 }
 
 /** `bootstrap()` failed. Nothing is kept: the next update the server sends loads the page again. */
@@ -150,14 +150,15 @@ export function firstLoadFailed(hot: HotLike, error: unknown): void {
   showError(hot, { kind: "game", name: "first load" }, error);
 }
 
-/** A swap with no failure removes the message of what was saved, or of a stack file that ran. */
+/** A swap removes the message of what was saved, or of a stack file that ran. A failed one shows it. */
 export function savedPageErrors(report: Applied, file: string): Applied {
-  if ((report.failed ?? 0) > 0) return report;
-  const ran = report.count > 0 && file !== "";
+  const failed = (report.failed ?? 0) > 0;
+  const ran = !failed && report.count > 0 && file !== "";
   drop(
     ({ owner, files }) =>
       (owner.kind === report.kind && owner.name === report.name) ||
       (ran && files.some((path) => path.endsWith(`/${file}`))),
   );
+  if (failed) latest.get(`${report.kind}:${report.name}`)?.();
   return report;
 }

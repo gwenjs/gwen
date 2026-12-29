@@ -67,8 +67,7 @@ The dev server shows a failure of the game in a strip at the top of the page, wi
 
 - **What:** an `error` or `fatal` event of core (code `CORE:…`) with a thrown value, and any `fatal`. Other events stay in the console.
 - **Where:** the kind and name of what failed, the message, and the `file:line` of your source. Each owner has one message.
-- **Gone:** after a good save of what failed, or of a file of its stack that runs again, after a click on it, and on `engine.stop()`.
-- **Broken first load:** the message stays, and the next save reloads the page.
+- **Gone:** after a good save of what failed, or of a file of its stack that runs again, after a click on it, and on `engine.stop()`. A broken first load keeps its message, and the next save reloads the page.
 - **Off:** a game with its own error screen sets `server.hmr.overlay: false`: `vite: { server: { hmr: { overlay: false } } }` in `gwen.config.ts`. This also turns off the overlay of Vite. The console keeps the errors. A production build has no such message.
 
 ## Collider overlay
