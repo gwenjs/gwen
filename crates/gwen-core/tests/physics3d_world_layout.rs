@@ -155,6 +155,9 @@ const CHARACTER_ITEMS: [&str; 7] = [
     "remove_character_controller",
 ];
 
+const CHARACTER_COMERS_ITEMS: [&str; 4] =
+    ["move_cast", "still_speed", "none_comes", "push_by_comers"];
+
 fn source(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("src/physics3d")
@@ -262,4 +265,9 @@ fn joint_items_live_in_world_joints() {
 #[test]
 fn character_items_live_in_world_character() {
     assert_lives_in(&CHARACTER_ITEMS, "world/character.rs");
+}
+
+#[test]
+fn character_comers_items_live_in_world_character_comers() {
+    assert_lives_in(&CHARACTER_COMERS_ITEMS, "world/character_comers.rs");
 }
