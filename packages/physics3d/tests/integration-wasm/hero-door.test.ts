@@ -4,38 +4,31 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { defineActor, definePrefab, useActor, useEntityId, useTransform3D } from "#gwen/actor";
-import { onUpdate } from "#gwen/system";
-import type { EntityId } from "@gwenjs/schema";
-import { useBoxCollider } from "../../src/composables/use-box-collider";
-import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
-import { useCharacterController } from "../../src/composables/use-character-controller";
-import { useDynamicBody } from "../../src/composables/use-dynamic-body";
-import { useKinematicBody } from "../../src/composables/use-kinematic-body";
-import { useStaticBody } from "../../src/composables/use-static-body";
 import { disposeActorWorlds, openActorWorld } from "../support/actor-world";
+import {
+  CELLS,
+  frames,
+  HALF,
+  OFFSETS,
+  position,
+  RADIUS,
+  SKIN,
+  SPAN,
+  spawnBox,
+  spawnHeroes,
+  stage,
+  type Boxes,
+  type Cell,
+  type Flat,
+  type Kind,
+  type Lane,
+  type Part,
+  type Vec,
+} from "../support/hero-door";
 
 afterEach(disposeActorWorlds);
 
-type World = Awaited<ReturnType<typeof openActorWorld>>;
-type Cell = { readonly fps: number; readonly loop: "guide" | "gravity"; met?: string };
-/** Along x and z. */
-type Flat = readonly [number, number];
-type Vec = readonly [number, number, number];
-type Kind = "static" | "door" | "crate";
-type Parent = { id: EntityId; at: Vec };
-type Boxes = Awaited<ReturnType<typeof spawnBox>>[];
-
-const CELLS: readonly Cell[] = [30, 60].flatMap((fps) =>
-  (["guide", "gravity"] as const).map((loop) => ({ fps, loop })),
-);
-const OFFSETS = [0, 0.007, 0.014, 0.021, 0.028];
-const RADIUS = 0.3;
-/** Hero bottom under its centre. */
-const HALF = 0.8;
-const SKIN = 0.02;
 const SPEED = 3;
-const SPAN = 12;
 /** Half the thickness of a door and of a wall. */
 const THICK = 0.25;
 const STILL: Flat = [0, 0];
@@ -43,130 +36,10 @@ const INTO: Flat = [SPEED, 0];
 const ALONG: Flat = [0, SPEED];
 const AWAY: Flat = [-SPEED, 0];
 
-const At = definePrefab([], { init: (_: void, set) => set.at3d(0, 0, 0) });
-
-const turned = (yaw: number, [x, z]: Flat): Flat => [
-  x * Math.cos(yaw) + z * Math.sin(yaw),
-  z * Math.cos(yaw) - x * Math.sin(yaw),
-];
-
-function position(world: World, id: EntityId) {
-  const at = world.physics.getBodyState(id)?.position;
-  if (at === undefined) throw new Error("no body");
-  return { x: at.x, y: at.y, z: at.z };
-}
-
-/** A box of `size` centred at `at`. A door and a crate move, a door by `speed`. */
-async function spawnBox(world: World, kind: Kind, at: Vec, size: Vec, yaw = 0) {
-  const speed = { x: 0, y: 0, z: 0 };
-  let id: EntityId | undefined;
-  await world.spawn(() => {
-    const node = useTransform3D();
-    node.setPosition(...at);
-    node.setRotation(0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2));
-    id = useEntityId();
-    if (kind === "static") useStaticBody();
-    else if (kind === "crate") useDynamicBody();
-    else {
-      const body = useKinematicBody();
-      onUpdate(() => body.setVelocity(speed.x, speed.y, speed.z));
-    }
-    useBoxCollider({ w: size[0], h: size[1], d: size[2] });
-  });
-  if (id === undefined) throw new Error("no box");
-  return { id, speed };
-}
-
-/** A hero at the world point `at`, child of `parent`. It walks at the x and z of `walk`. */
-async function spawnHero(world: World, loop: Cell["loop"], at: Vec, parent?: Parent) {
-  const walk = { x: 0, y: 0, z: 0 };
-  let hero: ReturnType<typeof useCharacterController> | undefined;
-  let id: EntityId | undefined;
-  const def = defineActor(At, () => {
-    useTransform3D();
-    id = useEntityId();
-    const made = useCharacterController();
-    useCapsuleCollider({ radius: RADIUS, height: 1 });
-    hero = made;
-    onUpdate((dt) => {
-      const rest = loop === "guide" ? 0 : -20 * dt;
-      walk.y = made.grounded ? rest : walk.y - 20 * dt;
-      made.move(walk, dt);
-    });
-    return {};
-  });
-  await world.engine.use(def._plugin);
-  const [px, py, pz] = parent?.at ?? [0, 0, 0];
-  world.engine.run(() =>
-    useActor(def).spawn(undefined, {
-      at: [at[0] - px, at[1] - py, at[2] - pz],
-      ...(parent === undefined ? {} : { parent: { entityId: parent.id } }),
-    }),
-  );
-  if (hero === undefined || id === undefined) throw new Error("no hero");
-  const start = position(world, id);
-  expect(Math.hypot(start.x - at[0], start.y - at[1], start.z - at[2]), "start").toBeLessThan(1e-4);
-  return { hero, id, walk };
-}
-
-async function spawnHeroes(world: World, cell: Cell, ats: readonly Vec[], parent?: Parent) {
-  const heroes: Awaited<ReturnType<typeof spawnHero>>[] = [];
-  for (const at of ats) heroes.push(await spawnHero(world, cell.loop, at, parent));
-  return heroes;
-}
-
-/** A box 2 m high on the floor, in the frame of its lane. A `door` part is of the asked kind. */
-type Part = { at: Flat; w: number; d: number; door: boolean };
-type Lane = { yaw: number; off: number; parts: readonly Part[]; start: Flat };
 /** Its face is at x = 0 of the lane, toward the hero, who starts 0.1 m and `off` short of it. */
 const DOOR: Part = { at: [THICK, 0], w: 2 * THICK, d: 8, door: true };
 const near = (off: number) => -RADIUS - 0.1 - off;
 const byDoor = (off: number, yaw = 0): Lane => ({ yaw, off, parts: [DOOR], start: [near(off), 0] });
-
-/** `seconds` of frames, and what `each` reads after each one. */
-async function frames(world: World, cell: Cell, seconds: number, each: (frame: number) => void) {
-  for (let frame = 0; frame < Math.round(seconds * cell.fps); frame += 1) {
-    await world.advance(1);
-    each(frame);
-  }
-}
-
-/** A floor, the lanes, and a hero at rest in each. `doors` are the `door` parts, in lane order. */
-async function stage(cell: Cell, lanes: readonly Lane[], kind: Kind, under?: Vec) {
-  const world = await openActorWorld(-10, cell.fps);
-  await spawnBox(world, "static", [0, -0.5, 200], [40, 1, 500]);
-  const doors: Boxes = [];
-  for (const [i, lane] of lanes.entries()) {
-    for (const part of lane.parts) {
-      const [x, z] = turned(lane.yaw, part.at);
-      const at: Vec = [x, 1, z + i * SPAN];
-      const size: Vec = [part.w, 2, part.d];
-      const box = await spawnBox(world, part.door ? kind : "static", at, size, lane.yaw);
-      if (part.door) doors.push(box);
-    }
-  }
-  let parent: Parent | undefined;
-  if (under !== undefined) {
-    await world.spawn(() => {
-      useTransform3D().setPosition(...under);
-      parent = { id: useEntityId(), at: under };
-    });
-  }
-  await world.advance(1);
-  const ats = lanes.map((lane, i): Vec => {
-    const [x, z] = turned(lane.yaw, lane.start);
-    return [x, HALF + SKIN, z + i * SPAN];
-  });
-  const heroes = await spawnHeroes(world, cell, ats, parent);
-  await world.advance(3);
-  const walk = (velocity: Flat) =>
-    heroes.forEach((hero, i) => {
-      [hero.walk.x, hero.walk.z] = turned(lanes[i]?.yaw ?? 0, velocity);
-    });
-  const read = () => heroes.map((hero) => position(world, hero.id));
-  const run = (seconds: number, each: () => void = () => {}) => frames(world, cell, seconds, each);
-  return { world, doors, heroes, walk, read, run };
-}
 
 /** The lanes where a hero by a door leaves, by over 1 mm, the one by the same static wall. */
 async function notAsWall(lanes: readonly Lane[], phases: readonly Flat[], under?: Vec) {
