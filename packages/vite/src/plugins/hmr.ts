@@ -7,6 +7,7 @@ import { appliedLineOf } from "../hmr/applied.js";
 import { bindPlaces } from "../hmr/places.js";
 import { bindServerDisposal } from "../hmr/server.js";
 import { watchWasm } from "../hmr/wasm.js";
+import { NOW, type Swap } from "../load-state.js";
 import { hmrAccept } from "../transforms/hmr-accept.js";
 import type { GwenViteOptions } from "../types.js";
 
@@ -96,6 +97,7 @@ function bindReport(server: ViteDevServer): void {
 /** What `gwen()` knows and `gwenVitePlugin()` does not: the resolved core variant. */
 export interface HmrServerSources {
   variant(): string | undefined;
+  readonly swap?: Swap;
 }
 
 export function gwenHmrPlugin(
@@ -147,9 +149,15 @@ export function gwenHmrPlugin(
           stop?.();
         });
       });
-      const off = await watchWasm(server, variant);
-      if (closed) off();
-      else stop = off;
+      // The watch asks for a file, and Vite then runs `buildStart`: not before the swap.
+      let watching: Promise<void> | undefined;
+      (sources.swap ?? NOW).take(() => {
+        watching = watchWasm(server, variant).then((off) => {
+          if (closed) off();
+          else stop = off;
+        });
+      });
+      await watching;
     },
   };
 }

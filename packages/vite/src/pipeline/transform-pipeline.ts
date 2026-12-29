@@ -10,6 +10,7 @@ import type { Alias, Plugin } from "vite";
 import type { AutoImport } from "@gwenjs/kit";
 import { GwenError, type GwenSourceTransform as KitSourceTransform } from "@gwenjs/schema";
 import { ViteErrorCodes } from "../errors.generated.js";
+import { NOW, type Swap } from "../load-state.js";
 import { applyEdits } from "./apply-edits.js";
 import { collectTerminalSources, followBarrels, type Barrels, type NamedUnit } from "./barrel.js";
 import { devHint } from "./dev-hint.js";
@@ -161,11 +162,15 @@ export function createTransformPipeline(options: {
   units: GwenSourceTransform[];
   autoImports?: readonly AutoImport[];
   debug?: boolean;
+  swap?: Swap;
 }): ArmedPipeline {
+  const swap = options.swap ?? NOW;
   const autoImports = options.autoImports ?? [];
   const builtIns = [...options.units];
-  const kitUnits: KitSourceTransform[] = [];
-  const registered: GwenSourceTransform[] = [];
+  let kitUnits: KitSourceTransform[] = [];
+  let registered: GwenSourceTransform[] = [];
+  /** What `buildStart` freezes: the two sets above, except while a server runs. */
+  let live = { kit: kitUnits, registered };
   let ordered: readonly NamedUnit[] = builtIns;
   let frozenBuiltIns: readonly GwenSourceTransform[] = builtIns;
   let frozenKit: readonly KitSourceTransform[] = [];
@@ -182,7 +187,7 @@ export function createTransformPipeline(options: {
   const told = new Map<string, ReadonlyMap<string, number>>();
 
   function liveNames(): readonly NamedUnit[] {
-    return [...builtIns, ...kitUnits, ...registered];
+    return [...builtIns, ...live.kit, ...live.registered];
   }
 
   function currentNames(): readonly NamedUnit[] {
@@ -228,23 +233,19 @@ export function createTransformPipeline(options: {
   }
 
   /**
-   * Clears the live kit units, drops the live variant-guard registration, and clears
-   * the barrel cache. Opens the re-arm window so `register` and `registerKit` are
-   * accepted. Does not unfreeze: `transform` keeps `frozenKit`, `frozenRegistered`
-   * and `ordered` until the next `buildStart`, which closes the window and
-   * re-snapshots. Built-ins and other registrations stay. A second call clears the
-   * live kit units again.
+   * Starts sets with no kit unit and no variant guard, which take the place of the live ones at the
+   * swap. Opens the window where `register` and `registerKit` are accepted. Does not unfreeze:
+   * `transform` keeps the frozen snapshots until the next `buildStart`, which closes the window.
    */
   function rearm(): void {
-    kitUnits.length = 0;
-    const kept: GwenSourceTransform[] = [];
-    for (const unit of registered) {
-      if (unit.name !== "gwen:variant-guard") kept.push(unit);
-    }
-    registered.length = 0;
-    for (const unit of kept) registered.push(unit);
-    barrelCache.clear();
+    kitUnits = [];
+    registered = live.registered.filter((unit) => unit.name !== "gwen:variant-guard");
+    const set = { kit: kitUnits, registered };
     rearmed = true;
+    swap.take(() => {
+      live = set;
+      barrelCache.clear();
+    });
   }
 
   const api: GwenTransformPipelineApi = {
@@ -271,18 +272,22 @@ export function createTransformPipeline(options: {
     name: "gwen:transform-pipeline",
     enforce: "pre",
     configResolved(config) {
-      projectRoot = config.root;
-      projectAliases = config.resolve.alias;
-      command = config.command;
-      logger = config.logger;
+      swap.take(() => {
+        projectRoot = config.root;
+        projectAliases = config.resolve.alias;
+        command = config.command;
+        logger = config.logger;
+      });
     },
     buildStart() {
-      frozenBuiltIns = [...builtIns];
-      frozenKit = [...kitUnits];
-      frozenRegistered = [...registered];
-      ordered = [...frozenBuiltIns, ...frozenKit, ...frozenRegistered];
-      frozen = true;
-      rearmed = false;
+      swap.again(() => {
+        frozenBuiltIns = [...builtIns];
+        frozenKit = [...live.kit];
+        frozenRegistered = [...live.registered];
+        ordered = [...frozenBuiltIns, ...frozenKit, ...frozenRegistered];
+        frozen = true;
+        rearmed = false;
+      });
     },
     async transform(code, id) {
       if (!acceptsModule(id)) return null;
@@ -306,8 +311,8 @@ export function createTransformPipeline(options: {
                 this.emitFile({ type: "asset", fileName: asset.fileName, source: asset.source })
             : undefined;
         const activeBuiltIns = frozen ? frozenBuiltIns : builtIns;
-        const activeKit = frozen ? frozenKit : kitUnits;
-        const activeRegistered = frozen ? frozenRegistered : registered;
+        const activeKit = frozen ? frozenKit : live.kit;
+        const activeRegistered = frozen ? frozenRegistered : live.registered;
         const resolver = createModuleResolver({
           program: parsed.program,
           code,

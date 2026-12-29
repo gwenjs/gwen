@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { resolve, relative, join, sep } from "node:path";
 import type { Plugin } from "vite";
+import { NOW, type Swap } from "../load-state.js";
 import { scanDefineHooks } from "../scanners/index.js";
 import type { GwenViteOptions } from "../types.js";
 
@@ -79,7 +80,7 @@ export interface HooksPluginOptions {
  * file or any file inside the directory changes. Silently does nothing when
  * neither source exists or no `defineHooks` calls are found.
  */
-export function gwenHooksPlugin(options: GwenViteOptions): Plugin {
+export function gwenHooksPlugin(options: GwenViteOptions, swap: Swap = NOW): Plugin {
   const hooksFile = options.hooks?.file ?? "src/hooks.ts";
   const hooksDir = options.hooks?.dir ?? "src/hooks";
   const gwenDir = options.gwenDir ?? ".gwen";
@@ -126,7 +127,7 @@ export function gwenHooksPlugin(options: GwenViteOptions): Plugin {
     },
 
     buildStart() {
-      regenerate();
+      swap.again(regenerate);
     },
 
     handleHotUpdate({ file }: { file: string }) {
