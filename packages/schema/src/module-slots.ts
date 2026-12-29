@@ -36,9 +36,12 @@ export interface GwenOptionalSlot<
   readonly load: () => Promise<Entry>;
 }
 
-/** The modules a module brings, by slot name. A slot name is public: games write it. */
+/**
+ * The modules a module brings, by slot name. A slot name is public: games write it. `false` or
+ * `undefined` in a slot: the module does not bring it this time.
+ */
 export interface GwenBroughtModules {
-  readonly [slot: string]: GwenModuleCall | GwenModuleBare | GwenOptionalSlot;
+  readonly [slot: string]: GwenModuleCall | GwenModuleBare | GwenOptionalSlot | false | undefined;
 }
 
 /**
@@ -52,10 +55,17 @@ export type GwenSlotOverrides<Brings extends GwenBroughtModules = GwenBroughtMod
 
 // The module value has no key `modules` here: its index signature would accept any nested name.
 type SlotChange<Slot> =
-  | ([Slot] extends [GwenOptionalSlot] ? false : never)
+  | (IsOptional<Exclude<Slot, false | undefined>> extends true ? false : never)
   | OptionsChange<SlotModule<Slot>>
   | Omit<GwenModuleCall, "modules">
   | GwenModuleBare;
+
+// A slot the module leaves empty says nothing about it: only `optionalModule` opens `false`.
+type IsOptional<Given> = [Given] extends [never]
+  ? false
+  : [Given] extends [GwenOptionalSlot]
+    ? true
+    : false;
 
 type SlotModule<Slot> =
   Slot extends GwenOptionalSlot<infer Entry>
