@@ -36,10 +36,10 @@
       "name": "VITE_PLUGIN_INVALID",
       "kind": "listed",
       "en": {
-        "note": "Thrown by `kit.addVitePlugin` when the value is not an object with a non-empty string `name`: a list, a promise, `false`, or a plugin with no name. The message is `kit.addVitePlugin() takes one Vite plugin, an object with a name. It received <value>.` (`packages/app/src/kit-validators.ts`). Give one plugin to each call, or write `kit.extendViteConfig(() => ({ plugins: [...] }))`."
+        "note": "Thrown by `kit.addVitePlugin` when the value is not an object with a non-empty string `name`: a list, a promise, `false`, or a plugin with no name. The message is `kit.addVitePlugin() takes one Vite plugin, an object with a name. It received <value>. Call it once for each plugin, or use kit.extendViteConfig(() => ({ plugins: [...] })).` (`packages/app/src/kit-validators.ts`)."
       },
       "fr": {
-        "note": "Levé par `kit.addVitePlugin` quand la valeur n'est pas un objet avec un `name` chaîne non vide : une liste, une promesse, `false`, ou un plugin sans nom. Le message est `kit.addVitePlugin() takes one Vite plugin, an object with a name. It received <value>.` (`packages/app/src/kit-validators.ts`). Donnez un plugin par appel, ou écrivez `kit.extendViteConfig(() => ({ plugins: [...] }))`."
+        "note": "Levé par `kit.addVitePlugin` quand la valeur n'est pas un objet avec un `name` chaîne non vide : une liste, une promesse, `false`, ou un plugin sans nom. Le message est `kit.addVitePlugin() takes one Vite plugin, an object with a name. It received <value>. Call it once for each plugin, or use kit.extendViteConfig(() => ({ plugins: [...] })).` (`packages/app/src/kit-validators.ts`). Le remède est dans le message : un appel par plugin, ou `kit.extendViteConfig`."
       }
     },
     {

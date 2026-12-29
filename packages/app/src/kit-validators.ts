@@ -3,8 +3,8 @@ import { KitErrorCodes } from "@gwenjs/kit";
 import type { GwenSourceTransform } from "@gwenjs/kit/module";
 
 const HINT_DUPLICATE = "Register each source transform name once. Remove the second registration.";
-const HINT_VITE_PLUGIN =
-  "Give one plugin to each call, or write kit.extendViteConfig(() => ({ plugins: [...] })).";
+const CURE_VITE_PLUGIN =
+  "Call it once for each plugin, or use kit.extendViteConfig(() => ({ plugins: [...] })).";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -60,10 +60,11 @@ function receivedPlugin(value: unknown): string {
 export function checkVitePlugin(value: unknown): void {
   const name = isRecord(value) ? value["name"] : undefined;
   if (typeof name === "string" && name !== "") return;
+  // The cure is in the message too: the setup error of a module keeps its first line only.
   throw new GwenError(
     KitErrorCodes.VITE_PLUGIN_INVALID,
-    `kit.addVitePlugin() takes one Vite plugin, an object with a name. It received ${receivedPlugin(value)}.`,
-    { composable: "kit.addVitePlugin", hint: __GWEN_DEV__ ? HINT_VITE_PLUGIN : undefined },
+    `kit.addVitePlugin() takes one Vite plugin, an object with a name. It received ${receivedPlugin(value)}. ${CURE_VITE_PLUGIN}`,
+    { composable: "kit.addVitePlugin", hint: __GWEN_DEV__ ? CURE_VITE_PLUGIN : undefined },
   );
 }
 

@@ -21,7 +21,7 @@ Le plugin d'un jeu : il lit `gwen.config.ts`. `gwen build` et `gwen dev` l'ajout
 
 Avec un jeu dans `./game` et un `vite.config.ts` au-dessus, écrivez `root: './game'` dans la config et `gwen({ root: './game' })` dans ses plugins.
 
-Un dossier sans `gwen.config.ts` n'ajoute aucun plugin et ne lève aucune erreur. Quand ce dossier n'est pas la racine de Vite et que la racine de Vite ajoute un plugin, le build et le serveur de dev échouent avec `VITE:PROJECT_ROOT_MISMATCH` : le message contient les deux dossiers et la ligne à écrire. Quand seul le dossier de la liste ajoute des plugins, le logger de Vite avertit une fois, avec la même ligne.
+Un dossier sans `gwen.config.ts` n'ajoute aucun plugin et ne lève aucune erreur. Quand ce dossier n'est pas la racine de Vite et que Vite exécuterait un plugin de la racine de Vite, le build et le serveur de dev échouent avec `VITE:PROJECT_ROOT_MISMATCH` : le message contient les deux dossiers et la ligne à écrire. Un plugin écarté par `apply`, `false` ou une promesse de rien ne compte pas. `vite preview` avertit seulement. Quand seul le dossier de la liste a un plugin qui s'exécute, le logger de Vite avertit une fois qu'il s'exécute dans ce jeu.
 
 ---
 
