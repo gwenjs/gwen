@@ -4,8 +4,9 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -14,6 +15,7 @@ import type { GwenConfigIssue } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import { resolveLoadedConfig } from "../src/config.js";
 import { GwenAppConfigError } from "../src/config-error.js";
+import { linkContracts } from "../src/contracts.js";
 import type { GwenModuleEntry } from "../src/types.js";
 
 function moduleWith(name: string, extra: object): GwenModuleEntry {
@@ -45,16 +47,21 @@ function issuesOf(error: unknown, code = "APP:CONFIG_INVALID"): readonly GwenCon
   return error.issues;
 }
 
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : "");
+/** What the import of an entry that waits for a choice says, for a config that boots. */
+async function clashOf(modules: GwenModuleEntry[], entry: string): Promise<string> {
+  const { app, error } = await boot(modules);
+  expect(error).toBeUndefined();
+  const issue = app.contractClashes.get(entry)?.issue;
+  return `"${issue?.path}" expected ${issue?.expected}, received ${issue?.received}`;
+}
 
 const paths = (error: unknown): string[] => issuesOf(error).map((issue) => issue.path);
 
 describe("contract entries", () => {
   it("two providers clash", async () => {
     const both = () => [renderer("@test/html"), renderer("@test/three")];
-    const clash = await boot(both());
-    expect(paths(clash.error)).toEqual(["contracts.visual"]);
-    const message = messageOf(clash.error);
+    const message = await clashOf(both(), "visual");
+    expect(message).toContain('"contracts.visual"');
     expect(message).toContain('"@test/html"');
     expect(message).toContain('"@test/three"');
     expect(message).toContain('contracts: { visual: "@test/html" }');
@@ -62,6 +69,51 @@ describe("contract entries", () => {
     const chosen = await boot(both(), { contracts: { visual: "@test/three" } });
     expect(chosen.error).toBeUndefined();
     expect([...chosen.app.contractLinks]).toEqual([["visual", "@test/three/visual"]]);
+  });
+
+  it("clash is data", async () => {
+    const two = () => [renderer("@test/html"), renderer("@test/three")];
+    const issue = {
+      path: "contracts.visual",
+      expected: 'one module, chosen in gwen.config.ts: contracts: { visual: "@test/html" }',
+      received: '"@test/html" and "@test/three", which both implement "#gwen/visual"',
+      owner: "@gwenjs/app",
+    };
+    const running = two().map((entry) => ("meta" in entry ? entry : entry.module));
+    const linked = linkContracts(running, undefined, "/game/gwen.config.ts");
+    expect(linked.issues).toEqual([]);
+    expect([...linked.links]).toEqual([]);
+    expect([...linked.clashes]).toEqual([
+      ["visual", { configFile: "/game/gwen.config.ts", issue }],
+    ]);
+
+    const app = new GwenApp();
+    const user = { modules: two(), localModulesDir: false as const };
+    await app.setupModules(resolveLoadedConfig(user, "/game/gwen.config.ts"));
+    expect([...app.contractClashes]).toEqual([...linked.clashes]);
+    expect([...app.contractLinks]).toEqual([]);
+    // Each read is a map of its own.
+    expect(app.contractClashes).not.toBe(app.contractClashes);
+  });
+
+  it("types ignore choice", async () => {
+    const draws = (name: string) =>
+      moduleWith(name, { implements: { "my-entry": `${name}/x`, visual: `${name}/visual` } });
+    const typesOf = async (extra: object): Promise<string> => {
+      const root = mkdtempSync(path.join(tmpdir(), "gwen-contract-choice-"));
+      try {
+        const { app, error } = await boot([draws("@test/html"), draws("@test/three")], extra);
+        expect(error).toBeUndefined();
+        await app.prepare(root);
+        return readFileSync(path.join(root, ".gwen", "types", "contracts.d.ts"), "utf8");
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    };
+    const waiting = await typesOf({});
+    expect(waiting).toContain('declare module "#gwen/my-entry"');
+    const chosen = { contracts: { "my-entry": "@test/html", visual: "@test/three" } };
+    await expect(typesOf(chosen)).resolves.toBe(waiting);
   });
 
   it("bad choice refused", async () => {
@@ -105,18 +157,20 @@ describe("contract entries", () => {
   it("quotes an entry name that is no identifier", async () => {
     const draws = (name: string) =>
       moduleWith(name, { implements: { "my-entry": `${name}/x`, visual: `${name}/visual` } });
-    const message = messageOf((await boot([draws("@test/html"), draws("@test/three")])).error);
-    expect(message).toContain('contracts: { "my-entry": "@test/html" }');
-    expect(message).toContain('contracts: { visual: "@test/html" }');
+    const both = [draws("@test/html"), draws("@test/three")];
+    await expect(clashOf(both, "my-entry")).resolves.toContain(
+      'contracts: { "my-entry": "@test/html" }',
+    );
+    await expect(clashOf(both, "visual")).resolves.toContain('contracts: { visual: "@test/html" }');
   });
 
   it("names three modules of one entry", async () => {
     const two = [renderer("@test/a"), renderer("@test/b")];
-    expect(messageOf((await boot(two)).error)).toContain(
+    await expect(clashOf(two, "visual")).resolves.toContain(
       '"@test/a" and "@test/b", which both implement "#gwen/visual"',
     );
     const three = [renderer("@test/a"), renderer("@test/b"), renderer("@test/c")];
-    expect(messageOf((await boot(three)).error)).toContain(
+    await expect(clashOf(three, "visual")).resolves.toContain(
       '"@test/a", "@test/b" and "@test/c", which all implement "#gwen/visual"',
     );
   });
