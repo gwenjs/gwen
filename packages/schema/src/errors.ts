@@ -247,6 +247,12 @@ export interface GwenErrorPayload {
   context?: Record<string, unknown>;
   /** Owner of the failure, when the engine could identify it. */
   target?: GwenErrorTarget;
+  /**
+   * Dev page only: does nothing in a production build.
+   * On the dev server, `true` shows `message` on the page, whatever the level, with the
+   * `file:line` that `error` gives. The owner is `target`, else the scope that emits.
+   */
+  showOnPage?: boolean;
 }
 
 /**

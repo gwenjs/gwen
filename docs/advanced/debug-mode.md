@@ -65,9 +65,11 @@ When `debug: true`:
 
 The dev server shows a failure of the game in a strip at the top of the page, with or without `engine.debug`.
 
-- **What:** an `error` or `fatal` event of core (code `CORE:…`) with a thrown value, and any `fatal`. Other events stay in the console.
+- **What:** an `error` or `fatal` event of core (code `CORE:…`) with a thrown value, any `fatal`, any event with `showOnPage: true`, and a file that throws while it is read. Other events stay in the console.
 - **Where:** the kind and name of what failed, the message, and the `file:line` of your source. Each owner has one message.
-- **Gone:** after a good save of what failed, or of a file of its stack that runs again, after a click on it, and on `engine.stop()`. A broken first load keeps its message, and the next save reloads the page.
+- **Owner of a `showOnPage: true` event:** its `target`, else the scope that runs `emit` (a scene and its `onEnter`, an actor, a system, a plugin). With no owner, its `source` titles it, else its `code`: the same `source` and `code` replace it, another `code` adds one, and once clicked the same message stays closed. A frame hook can have no owner: set `target`.
+- **A file that throws while it is read:** at the first load, the next save reloads the page. After a save, the game runs on with its old code and the next good save applies. Each file that throws has its own message. A syntax error stays with the overlay of Vite.
+- **Gone:** after a good save of what failed, or of a file of its stack that runs again, after a click on it, and on `engine.stop()`. The message of a scene also goes when the scene starts well again without it. A `showOnPage: true` message that the new code still emits stays. A broken first load keeps its message, and the next save reloads the page.
 - **Off:** a game with its own error screen sets `server.hmr.overlay: false`: `vite: { server: { hmr: { overlay: false } } }` in `gwen.config.ts`. This also turns off the overlay of Vite. The console keeps the errors. A production build has no such message.
 
 ## Collider overlay

@@ -100,6 +100,20 @@ Les plugins définissent leurs propres codes d'erreur en suivant le même modèl
 
 Le serveur de développement montre aussi sur la page les erreurs `CORE:` qui portent une valeur lancée, et tout `fatal`. Voir [Les erreurs sur la page](/fr/advanced/debug-mode#errors-on-the-page). `server.hmr.overlay: false` le coupe.
 
+Un paquet demande son propre message avec `showOnPage`, quel que soit le `level`. Cela ne fait rien dans un build de production.
+
+```ts
+engine.errors.emit({
+  level: "warning",
+  code: "GAME:BAD_LEVEL",
+  message: "le niveau 1 n'a pas de point de départ\najoutez-en un dans ses données",
+  error: new Error(), // sa pile donne le file:line ; sans `error`, pas de lieu
+  showOnPage: true,
+});
+```
+
+Le message appartient à `target`, sinon à la portée qui exécute `emit` ; sans les deux, sa `source` et son `code` le nomment. Il part après une bonne sauvegarde de son propriétaire, un clic, ou `engine.stop()`. Voir [Les erreurs sur la page](/fr/advanced/debug-mode#errors-on-the-page).
+
 ## Émission d'erreurs
 
 Les plugins et le code du jeu peuvent émettre des erreurs structurées au lieu de lancer :

@@ -255,7 +255,7 @@ export async function applyHotUpdate(
   next: Record<string, unknown> | undefined,
   file = "",
 ): Promise<void> {
-  if (next === undefined) return;
+  if (!wasRead(file, next, (now) => applyHotUpdate(hot, prev, now, file))) return;
   for (const name of Object.keys(prev)) {
     if (next[name] === undefined) {
       requestReload(hot, {
@@ -279,7 +279,7 @@ export async function applyHotUpdate(
       });
       return;
     }
-    const report = await dispatch(kindLabel, slot[1], value);
+    const report = await swapping(() => dispatch(kindLabel, slot[1], value));
     if (report === null) {
       requestReload(hot, {
         code: ViteErrorCodes.HMR_NO_BOUNDARY,
@@ -315,12 +315,14 @@ export async function applyPluginUpdate(
     if (before === undefined || after === undefined) continue;
     if (before === after) continue;
     const previous = before();
-    const report = await hotReplacePlugin(engine, previous.name, after());
+    const report = await swapping(() => hotReplacePlugin(engine, previous.name, after()));
     publish(hot, report, "");
     if (report.status === "reload") return;
   }
 }
 
 // At the end of the file: `docs/api/errors.md` and `vite.md` cite its lines.
-import { savedPageErrors } from "./page-errors.js";
+import { savedPageErrors, swapping } from "./page-errors.js";
+import { wasRead } from "./file-errors.js";
 export { firstLoadFailed, watchPageErrors } from "./page-errors.js";
+export { watchFileReads } from "./file-errors.js";

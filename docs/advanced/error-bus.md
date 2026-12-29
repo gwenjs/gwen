@@ -100,6 +100,20 @@ Plugins define their own error codes following the same pattern: `'PLUGIN_NAME:E
 
 The dev server also shows on the page the `CORE:` errors that carry a thrown value, and any `fatal`. See [Errors on the page](/advanced/debug-mode#errors-on-the-page). `server.hmr.overlay: false` turns it off.
 
+A package asks for its own message with `showOnPage`, whatever the `level`. It does nothing in a production build.
+
+```ts
+engine.errors.emit({
+  level: "warning",
+  code: "GAME:BAD_LEVEL",
+  message: "level 1 has no spawn point\nadd one in its data",
+  error: new Error(), // its stack gives the file:line; no `error`, no place
+  showOnPage: true,
+});
+```
+
+The message belongs to `target`, else to the scope that runs `emit`; with neither, its `source` and `code` name it. It goes after a good save of its owner, a click, or `engine.stop()`. See [Errors on the page](/advanced/debug-mode#errors-on-the-page).
+
 ## Emitting Errors
 
 Plugins and game code can emit structured errors instead of throwing:

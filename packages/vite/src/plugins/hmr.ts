@@ -48,6 +48,20 @@ function runtimeFile(): string | undefined {
   return undefined;
 }
 
+const FIRST_ID = "virtual:gwen/hmr-first";
+
+/**
+ * The first import of the dev entry: it hears a file that throws before the entry body runs.
+ * The built runtime has no `import.meta.hot`: this module gives it one.
+ */
+function firstModule(base: string): string {
+  const watch = `watchFileReads(import.meta.hot, ${JSON.stringify(base)})`;
+  return [
+    'import { watchFileReads } from "virtual:gwen/hmr";',
+    `export const entryRuns = import.meta.hot ? ${watch} : () => {};`,
+  ].join("\n");
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -91,12 +105,14 @@ export function gwenHmrPlugin(
 ): Plugin {
   let command: "serve" | "build" = "build";
   let root = "";
+  let base = "/";
   let registered = false;
   return {
     name: "gwen:hmr",
     configResolved(config) {
       command = config.command;
       root = config.root;
+      base = config.base;
       if (!serveOnly(config.command) || registered) return;
       registered = true;
       api.register(hmrAccept({ root, skip: (id) => excluded(id, root, options) }));
@@ -110,9 +126,12 @@ export function gwenHmrPlugin(
       },
     },
     resolveId(id) {
-      if (id !== "virtual:gwen/hmr") return;
       if (command !== "serve") return;
-      return runtimeFile();
+      if (id === "virtual:gwen/hmr") return runtimeFile();
+      return id === FIRST_ID ? `\0${FIRST_ID}` : undefined;
+    },
+    load(id) {
+      return id === `\0${FIRST_ID}` ? firstModule(base) : undefined;
     },
     async configureServer(server) {
       bindReport(server);
