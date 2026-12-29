@@ -80,7 +80,7 @@ impl PhysicsWorld {
         let direction = unit_direction(dx, dy)?;
         let reach = cast_reach(max_dist)?;
         let ray = Ray::new(Vector::new(x, y), direction);
-        Ok(self.seen_by(groups, ignore, |pipeline| {
+        Ok(self.seen_by(groups, ignore, &mut |pipeline| {
             let (handle, hit) = pipeline.cast_ray_and_get_normal(&ray, reach, solid)?;
             let collider = self.collider_set.get(handle)?;
             let distance = hit.time_of_impact;
@@ -125,7 +125,7 @@ impl PhysicsWorld {
         let direction = unit_direction(dx, dy)?;
         let options = ShapeCastOptions::with_max_time_of_impact(cast_reach(max_dist)?);
         let start = (0.0, Vector::ZERO, Vector::new(x, y));
-        Ok(self.seen_by(groups, ignore, |pipeline| {
+        Ok(self.seen_by(groups, ignore, &mut |pipeline| {
             // What overlaps or touches at the start is a hit at 0: the cast alone misses some.
             let inside = pipeline.intersect_shape(pose, shape.as_shape()).next();
             let (collider, (distance, normal, point)) = match inside {
@@ -170,7 +170,7 @@ impl PhysicsWorld {
         words: &mut [u32; 17],
     ) -> Result<(), Physics2DError> {
         let (shape, pose) = placed_shape(kind, a, b, x, y, angle)?;
-        self.seen_by(groups, ignore, |pipeline| {
+        self.seen_by(groups, ignore, &mut |pipeline| {
             let mut count = 0;
             for (_, collider) in pipeline.intersect_shape(pose, shape.as_shape()) {
                 let (slot, _) = unpack_collider_user_data(collider.user_data);
@@ -184,18 +184,19 @@ impl PhysicsWorld {
                 }
             }
             words[0] = count as u32;
+            None
         });
         Ok(())
     }
 
     /// Runs `query` on the colliders a cast sees: a membership bit in `groups`, enabled with its
     /// body, and not of the body of `ignore`. `u32::MAX` ignores nothing.
-    fn seen_by<T>(
+    fn seen_by(
         &self,
         groups: u32,
         ignore: u32,
-        query: impl FnOnce(&QueryPipeline<'_>) -> T,
-    ) -> T {
+        query: &mut dyn FnMut(&QueryPipeline<'_>) -> Option<[u32; 7]>,
+    ) -> Option<[u32; 7]> {
         // Rapier keeps a body disabled since the last step in its broad phase, and marks its
         // colliders off only at the next one.
         let seen = |_: ColliderHandle, collider: &Collider| {
