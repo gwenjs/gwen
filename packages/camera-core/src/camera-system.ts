@@ -242,7 +242,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
         const id = chunk.entityId(row);
         const viewportId = cameraStores.viewports.get(id);
-        if (!viewportId || (atPicture && picture.stands(id))) continue;
+        if (!viewportId || (atPicture && picture.replay(id))) continue;
         const noPlace = uncheckedAt(cam.noPlace, row) === 1; // copied, like `projectionType`
         let jumped = false;
         const index = entityIndex(id);
@@ -484,6 +484,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         picture.push(id, state, atPicture, jumped);
       }
     }
+    picture.end();
   }
 
   const layers = engine.tryInject("layerManager");
@@ -507,7 +508,6 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     cameras.clearFrame();
     picture.startPass();
     pushCameras(false, dt, realDt, simSeed, realSeed);
-    picture.endPass();
 
     if (losses.size > 0) losses.forEach(dropStale);
 

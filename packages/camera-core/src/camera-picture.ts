@@ -28,14 +28,14 @@ export function useCameraPicture(
   const followLookup = useComponentLookup(FollowTarget);
   // The first `standing` entries stand: a pass starts over and allocates nothing.
   const pushed: EntityId[] = [];
+  const states: CameraState[] = [];
   let standing = 0;
-  // Per viewport, the state the system pushed last and its camera.
-  const owners = new Map<string, { id: EntityId; state: CameraState }>();
-  // The viewports a pass shows a camera on that just took its first place: no blend there.
-  const cuts = new Set<string>();
+  // The viewports a picture pushes to: the state the system showed there, null when it did not.
+  const taking = new Map<string, CameraState | null>();
+  // The states that cut the history of their viewport, if it shows them when the push ends.
+  const cuts = new Set<CameraState>();
   // The lanes of each camera looked up: `entityIndex` allocates.
   const refs = new Map<EntityId, { index: number; generation: number }>();
-  let canPush = false;
   let passed = false;
 
   function stands(id: EntityId): boolean {
@@ -54,9 +54,10 @@ export function useCameraPicture(
 
   /** The row of `id` in `cameraLookup`, -1 unless it is awake, active and not an XR camera. */
   function liveRow(id: EntityId): number {
+    if (!viewports.has(id)) return -1; // destroyed: `refOf` would keep it again
     const ref = refOf(id);
     const at = cameraLookup.locate(ref.index, ref.generation);
-    if (at < 0 || !viewports.has(id)) return -1;
+    if (at < 0) return -1;
     const cam = cameraLookup.columns;
     const live = uncheckedAt(cam.active, at) === 1 && uncheckedAt(cam.projectionType, at) !== 2;
     return live ? at : -1;
@@ -64,19 +65,17 @@ export function useCameraPicture(
 
   // Before a picture pushes: a destroyed, sleeping or inactive camera's state gives way, at any
   // priority. It no longer stands: awake again, it is pushed again.
-  function giveWay(viewportId: string): void {
-    const owner = owners.get(viewportId);
-    if (owner === undefined || cameras.get(viewportId) !== owner.state) return;
-    if (liveRow(owner.id) >= 0) return;
-    owner.state.priority = -Infinity;
-    if (!stands(owner.id)) return;
+  function giveWay(at: number): void {
+    if (liveRow(uncheckedAt(pushed, at)) >= 0) return;
+    uncheckedAt(states, at).priority = -Infinity;
     standing -= 1;
-    pushed[pushed.indexOf(owner.id)] = uncheckedAt(pushed, standing);
+    pushed[at] = uncheckedAt(pushed, standing);
+    states[at] = uncheckedAt(states, standing);
   }
 
-  /** Sets `canPush` when a picture would push `id`, by the rules of the system. */
-  const notePushable = (_viewportId: string, id: EntityId): void => {
-    if (canPush || stands(id)) return;
+  /** Takes the viewport of `id` when a picture would push it, by the rules of the system. */
+  const notePushable = (viewportId: string, id: EntityId): void => {
+    if (taking.has(viewportId) || stands(id)) return;
     const at = liveRow(id);
     if (at < 0) return;
     const cam = cameraLookup.columns;
@@ -95,41 +94,48 @@ export function useCameraPicture(
         if (status !== CameraTargetStatus.Ok) return; // no place and no pose to take one
       }
     }
-    canPush = true;
+    const state = cameras.get(viewportId);
+    const shown = state === undefined ? -1 : states.indexOf(state);
+    const ours = shown >= 0 && shown < standing;
+    taking.set(viewportId, ours ? uncheckedAt(states, shown) : null);
+    if (ours) giveWay(shown);
   };
 
   return {
-    stands,
-
     startPass(): void {
       passed = true;
       standing = 0;
     },
 
-    // A picture cuts the history of a viewport that now shows `id`; a pass notes the cut of a
-    // camera that `jumped`, for `endPass`.
+    // A new state on a picture cuts the history of its viewport, as a camera that `jumped` does.
     push(id: EntityId, state: CameraState, atPicture: boolean, jumped: boolean): void {
-      const { viewportId } = state;
-      if (atPicture) giveWay(viewportId);
-      cameras.set(viewportId, state);
+      cameras.set(state.viewportId, state);
+      if (atPicture || jumped) cuts.add(state);
       pushed[standing] = id;
+      states[standing] = state;
       standing += 1;
-      if (cameras.get(viewportId) !== state) return; // hidden: it cuts nothing
-      const owner = owners.get(viewportId);
-      if (owner === undefined) owners.set(viewportId, { id, state });
-      else {
-        owner.id = id;
-        owner.state = state;
-      }
-      if (atPicture) history.forget(viewportId);
-      else if (jumped) cuts.add(viewportId);
-      else if (cuts.size > 0) cuts.delete(viewportId);
     },
 
-    /** Cuts the history where the pass showed a jump, before the render host records its step. */
-    endPass(): void {
+    // At a picture, `true` when `id` stands. It competes again, in query order as at a step, on a
+    // viewport that takes a camera and showed one of the system's.
+    replay(id: EntityId): boolean {
+      const at = pushed.indexOf(id);
+      if (at < 0 || at >= standing) return false;
+      const state = uncheckedAt(states, at);
+      const before = taking.get(state.viewportId);
+      if (before) {
+        cameras.set(state.viewportId, state);
+        if (state !== before) cuts.add(state);
+      }
+      return true;
+    },
+
+    /** Ends a push: the cuts apply before the render host records a step. */
+    end(): void {
       if (cuts.size === 0) return;
-      for (const viewportId of cuts) history.forget(viewportId);
+      for (const state of cuts) {
+        if (cameras.get(state.viewportId) === state) history.forget(state.viewportId);
+      }
       cuts.clear();
     },
 
@@ -139,9 +145,9 @@ export function useCameraPicture(
         passed = false;
         return false;
       }
-      canPush = false;
+      if (taking.size > 0) taking.clear();
       viewports.forEach(notePushable);
-      return canPush;
+      return taking.size > 0;
     },
 
     forget(id: EntityId): void {
