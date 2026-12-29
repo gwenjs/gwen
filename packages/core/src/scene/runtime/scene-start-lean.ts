@@ -58,7 +58,7 @@ function destroy(scene: LeanScene, atStop = false): void {
  */
 function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
   enableScopeOwnership(unwrapEngine(engine));
-  const scope = new GwenScope(engine, { type: "scene" });
+  const scope = new GwenScope(engine, { type: "scene", name: factory.sceneName });
   scope.sceneName = factory.sceneName;
   const scene: LeanScene = {
     name: factory.sceneName,

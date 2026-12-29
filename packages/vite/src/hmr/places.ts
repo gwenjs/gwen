@@ -6,8 +6,6 @@ import type { ViteDevServer } from "vite";
 import { framesOf, isRecord } from "./applied.js";
 import { shownPath, underDir } from "./server.js";
 
-type Place = { readonly file: string; readonly line: number };
-
 function packageName(folder: string): string {
   try {
     const manifest: unknown = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
@@ -24,7 +22,7 @@ function isAuthor(file: string, root: string): boolean {
 }
 
 /** The first frame of `stack` that a module of the graph maps to a source of the author. */
-async function placeOf(server: ViteDevServer, stack: string): Promise<Place | null> {
+async function placeOf(server: ViteDevServer, stack: string) {
   const { base, root } = server.config;
   for (const { url, line, column } of framesOf(stack)) {
     const { pathname, search } = new URL(url);

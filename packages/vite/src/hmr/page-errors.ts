@@ -131,7 +131,6 @@ function ownerOf({ target, source, code, error, message, context }: GwenErrorPay
 
 /** Show the failures of `engine`: those core reports with a thrown value, and any `fatal`. */
 export function watchPageErrors(engine: GwenEngine, hot: HotLike): void {
-  listen(hot);
   engine.hooks.hook("scene:error", (failure) => void (sceneFailure = failure));
   engine.errors.on((event) => {
     const core = event.code.startsWith("CORE:") && event.error !== undefined;
