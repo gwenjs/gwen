@@ -121,7 +121,7 @@ Known limits:
 - A hero that starts inside a wall is not pushed out.
 - Under 0.002 of its height per frame, a capsule may stick on a step.
 - On one one-way polyline with a floor and a roof back over it, a head that touches the roof loses the floor: use two polylines.
-- A hero of several colliders can end behind a thin wall (0.1 or 0.2 m) that a body pushes it against. In 96,000 random runs: 42 with a box and two balls under it, 2 with one capsule, none with one box.
+- A hero of several colliders can end behind a thin wall (0.1 or 0.2 m) that a body pushes it against. In 96,000 random runs: 46 with a box and two balls under it, 1 with one capsule, none with one box.
 
 ## Meet other bodies
 
