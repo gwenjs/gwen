@@ -78,7 +78,7 @@ interface Point {
   readonly comment?: true;
 }
 
-/** The points of `pictureOf`, all on its page; those of its contract in its doc comment too. */
+/** The points of `pictureOf` and `forgetPicture`; those of their contract in their doc comment. */
 const PICTURE_POINTS: readonly Point[] = [
   {
     comment: true,
@@ -104,8 +104,8 @@ const PICTURE_POINTS: readonly Point[] = [
     fr: "Une url déjà demandée passe d'abord, puis un chargement.",
   },
   {
-    en: "`pictureOf` never reads the `assets` service: a picture that `@gwenjs/assets` already loaded is loaded again by the loader (the cache of the browser may answer).",
-    fr: "`pictureOf` ne lit jamais le service `assets` : une image que `@gwenjs/assets` a déjà chargée est chargée de nouveau par le chargeur (le cache du navigateur peut répondre).",
+    en: "`pictureOf` never reads the `assets` service: a plugin that preloads pictures calls `pictureOf` too, so there is one object. A picture loaded another way is loaded again by the loader (the cache of the browser may answer).",
+    fr: "`pictureOf` ne lit jamais le service `assets` : un plugin qui précharge des images appelle aussi `pictureOf`, il n'y a donc qu'un objet. Une image chargée autrement est chargée de nouveau par le chargeur (le cache du navigateur peut répondre).",
   },
   {
     comment: true,
@@ -142,6 +142,31 @@ const PICTURE_POINTS: readonly Point[] = [
     comment: true,
     en: "The server of the other origin must send `Access-Control-Allow-Origin`, with `*` or the origin of the game. Without it: `RENDERER:IMAGE_LOAD_FAILED`.",
     fr: "Le serveur de l'autre origine doit envoyer `Access-Control-Allow-Origin`, avec `*` ou l'origine du jeu. Sans lui : `RENDERER:IMAGE_LOAD_FAILED`.",
+  },
+  {
+    comment: true,
+    en: "The engine drops the url of `ref`, for a plugin that frees pictures: the next `pictureOf` is a new object and a new load.",
+    fr: "Le moteur retire l'url de `ref`, pour un plugin qui libère des images : le `pictureOf` suivant est un nouvel objet et un nouveau chargement.",
+  },
+  {
+    comment: true,
+    en: "It goes by url: another `key` with the same url drops it. Another engine keeps its picture.",
+    fr: "Tout se fait par url : une autre `key` avec la même url la retire. Un autre moteur garde son image.",
+  },
+  {
+    comment: true,
+    en: "It touches nothing else: who holds the old object keeps `source` and `ready`, and a load that runs goes on. When the old load fails later, the new picture stays.",
+    fr: "Il ne touche à rien d'autre : qui tient l'ancien objet garde `source` et `ready`, et un chargement en cours continue. Si l'ancien chargement échoue ensuite, la nouvelle image reste.",
+  },
+  {
+    comment: true,
+    en: "For a url never asked, or after `engine.stop()`, it does nothing and throws nothing.",
+    fr: "Pour une url jamais demandée, ou après `engine.stop()`, il ne fait rien et ne lève rien.",
+  },
+  {
+    comment: true,
+    en: "The browser may answer the new load from its own cache.",
+    fr: "Le navigateur peut répondre au nouveau chargement depuis son propre cache.",
   },
 ];
 
