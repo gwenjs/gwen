@@ -503,7 +503,10 @@ export async function wakeInstance(
   } catch (error) {
     emitHookFailure(engine, `scene:${instance.name}`, "scene:wake", error);
   }
-  publishTransforms(unwrapEngine(engine)); // as at the end of `enterInstance`
+  // As at the end of `enterInstance`. A stop meanwhile dropped the instance, and its bridge.
+  if (runtimes.peek(engine)?.live.includes(instance) === true) {
+    publishTransforms(unwrapEngine(engine));
+  }
 }
 
 /** Undo a half-entered instance, tell the hooks and the error bus. Never throws. */
