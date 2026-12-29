@@ -1,0 +1,13 @@
+{
+  "name": "fixture-provider-dev-visual",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./module": "./module.js",
+    "./visual": "./visual.js"
+  },
+  "dependencies": {
+    "@gwenjs/kit": "*"
+  }
+}

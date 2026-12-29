@@ -96,7 +96,8 @@ async function optimizerOf(
     const { include = [], entries: crawled = [] } = client.config.optimizeDeps;
     const metadata = client.depsOptimizer?.metadata;
     const found = Object.keys({ ...metadata?.optimized, ...metadata?.discovered });
-    return { include, entries: [crawled].flat(), found, lines };
+    const external = [client.config.optimizeDeps.rolldownOptions?.external].flat();
+    return { include, entries: [crawled].flat(), external, found, lines };
   } finally {
     await server?.close();
     rmSync(root, { recursive: true, force: true });
@@ -260,4 +261,68 @@ it("a linked package that does not resolve leaves the crawl of the game sources"
   });
   expect(scanFailures(game.lines)).toEqual([]);
   expect(game.found).toContain("fixture-lib-scene");
+}, 60_000);
+
+/** A local module of the game that implements each contract entry of `links`. */
+const implementing = (links: Record<string, string>): Record<string, string> => ({
+  "src/modules/draw.ts": `export default { meta: { name: "draw" }, implements: ${JSON.stringify(links)}, setup() {} };\n`,
+});
+
+it("the file of an installed package behind a contract link is included", async () => {
+  const game = await optimizerOf(["core", "kit", "app"], {
+    files: () => ({
+      ...dependency("fixture-draw"),
+      ...implementing({ visual: "fixture-draw/sub" }),
+    }),
+  });
+  expect(game.include).toContain("fixture-draw/sub");
+}, 60_000);
+
+it("the file of a linked package behind a contract link is kept as an import and crawled", async () => {
+  const file = "fixture-provider-dev-state/visual";
+  const game = await optimizerOf(["core", "kit", "app"], {
+    declared: [{ fixture: "state", linked: true }],
+    files: () => ({
+      ...dependency("fixture-lib-visual"),
+      ...implementing({ visual: file }),
+      "src/scenes/main.ts": scene(),
+      [`${LINKED_STATE}/package.json`]: JSON.stringify({
+        name: "fixture-provider-dev-state",
+        type: "module",
+        exports: { ".": "./index.js", "./module": "./module.js", "./visual": "./visual.js" },
+      }),
+      [`${LINKED_STATE}/visual.js`]: 'import "fixture-lib-visual";\n',
+    }),
+  });
+  expect(game.include).not.toContain(file);
+  expect.soft(game.external).toContain(file);
+  expect(game.found).toContain("fixture-lib-visual");
+}, 60_000);
+
+it("a contract link that is a path from the root is crawled", async () => {
+  const game = await optimizerOf(["core", "kit", "app"], {
+    files: () => ({
+      ...dependency("fixture-lib-path"),
+      ...implementing({ visual: "/src/draw/visual.ts" }),
+      "src/draw/visual.ts": 'import "fixture-lib-path";\n',
+    }),
+  });
+  expect(game.found).toContain("fixture-lib-path");
+}, 60_000);
+
+it("an excluded or unresolved contract link is not included", async () => {
+  const game = await optimizerOf(["core", "kit", "app"], {
+    exclude: ["fixture-excluded"],
+    files: () => ({
+      ...dependency("fixture-draw"),
+      ...dependency("fixture-excluded"),
+      ...implementing({
+        visual: "fixture-draw/sub",
+        audio: "fixture-excluded/sub",
+        net: "fixture-gone/sub",
+      }),
+    }),
+  });
+  expect(game.include.filter((id) => id.startsWith("fixture-"))).toEqual(["fixture-draw/sub"]);
+  expect(unresolved(game.lines)).toEqual([]);
 }, 60_000);

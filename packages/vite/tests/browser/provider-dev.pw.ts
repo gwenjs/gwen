@@ -24,6 +24,7 @@ declare global {
   var __providerDevLinked: number | undefined;
   var __providerDevPackageHost: unknown;
   var __providerDevState: string | undefined;
+  var __providerDevVisual: string | undefined;
 }
 
 const CAMERA: GamePackage = { fixture: "camera" };
@@ -145,12 +146,27 @@ const SHARER: GamePackage = { fixture: "sharer" };
 const LINKED_ROW =
   'import { defineConfig } from "@gwenjs/app";\nimport sharer from "fixture-provider-dev-sharer/module";\nexport default defineConfig({ mainScene: "main", modules: [sharer], plugins: [{ src: "fixture-provider-dev-linked", export: "LinkedPlugin" }] });\n';
 
-/** The page opens after the first optimizer run: it loads once, with `LIB` in that run. */
-async function expectOneColdLoad(page: Page, root: string): Promise<void> {
+/** What a cold load must show. */
+interface ColdLoad {
+  /** An id the first optimizer run holds, alone or after `>`. */
+  readonly id: string;
+  /** Run in the page: what its plugins wrote. */
+  readonly read: () => unknown;
+  readonly value: unknown;
+}
+
+const LINKED_LOAD: ColdLoad = { id: LIB, read: () => globalThis.__providerDevLinked, value: 1 };
+
+/** The page opens after the first optimizer run: it loads once, with `id` in that run. */
+async function expectOneColdLoad(
+  page: Page,
+  root: string,
+  { id, read, value }: ColdLoad = LINKED_LOAD,
+): Promise<void> {
   const served = await dev(root);
   await firstRun(root);
   expect
-    .soft(prebundled(root).filter((id) => id === LIB || id.endsWith(`> ${LIB}`)))
+    .soft(prebundled(root).filter((each) => each === id || each.endsWith(`> ${id}`)))
     .not.toEqual([]);
   const errors = pageErrors(page);
   let loads = 0;
@@ -158,7 +174,7 @@ async function expectOneColdLoad(page: Page, root: string): Promise<void> {
     loads += 1;
   });
   await page.goto(served.url);
-  await expect.poll(() => page.evaluate(() => globalThis.__providerDevLinked)).toBe(1);
+  await expect.poll(() => page.evaluate(read)).toBe(value);
   // A late run of the optimizer reloads the page after the plugin first ran.
   await page.waitForTimeout(3000);
 
@@ -204,6 +220,25 @@ test("a dependency the game root cannot resolve loads once when cold", async ({ 
     expect(existsSync(join(root, "node_modules", LIB))).toBe(false);
     const own = await page.context().newPage();
     await expectOneColdLoad(own, root);
+    await own.close();
+  }
+});
+
+test("an installed contract provider and its consumer load once when cold", async ({ page }) => {
+  // Four cold starts, each with a wait for a late run of the optimizer.
+  test.slow();
+  const load: ColdLoad = {
+    id: "fixture-provider-dev-visual/visual",
+    read: () => globalThis.__providerDevVisual,
+    value: "visual",
+  };
+  for (let start = 0; start < 4; start += 1) {
+    const { root } = game({
+      packages: [{ fixture: "visual" }, { fixture: "reader" }],
+      links: ["renderer-core"],
+    });
+    const own = await page.context().newPage();
+    await expectOneColdLoad(own, root, load);
     await own.close();
   }
 });
