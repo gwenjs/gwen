@@ -78,7 +78,7 @@ export default defineGwenModule({
 // gwen.config.ts: modules: [platformer({ modules: { input: false } })]
 ```
 
-The build does not install the brought modules yet.
+The brought modules run before yours. The game wins over your module, which wins over the defaults. For now the build refuses a slot change and an optional slot: list the module in `modules` with its options.
 
 ## Plugin lifecycle
 

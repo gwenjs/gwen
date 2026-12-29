@@ -17,9 +17,16 @@ export function isModuleEntryValue(entry: unknown): entry is GwenModuleCall | Gw
   return isGwenModuleCall(entry) || isGwenModuleBare(entry);
 }
 
-/** The options of the call of a module value, none for the bare module or a call with no argument. */
-function callOptions(entry: GwenModuleCall | GwenModuleBare): Readonly<Record<string, unknown>> {
-  return isGwenModuleCall(entry) ? { ...entry.options } : {};
+/**
+ * The module of a module value, the options of its call and its key `modules`. The bare module and
+ * a call with no argument have neither.
+ */
+export function readEntry(entry: GwenModuleCall | GwenModuleBare) {
+  const call = isGwenModuleCall(entry) ? entry : undefined;
+  const mod = isGwenModuleCall(entry) ? entry.module : entry;
+  const options: Readonly<Record<string, unknown>> = { ...call?.options };
+  const changes: Readonly<Record<string, unknown>> = { ...call?.modules };
+  return { mod, options, changes };
 }
 
 /**
@@ -29,8 +36,8 @@ function callOptions(entry: GwenModuleCall | GwenModuleBare): Readonly<Record<st
 export function loadConfigEntries(entries: readonly GwenModuleEntry[]): LoadedModule[] {
   const loaded: LoadedModule[] = [];
   for (const [index, entry] of entries.entries()) {
-    const mod = isGwenModuleCall(entry) ? entry.module : entry;
-    loaded.push({ name: mod.meta.name, mod, index, options: callOptions(entry) });
+    const { mod, options, changes } = readEntry(entry);
+    loaded.push({ name: mod.meta.name, mod, index, options, changes });
   }
   return loaded;
 }
