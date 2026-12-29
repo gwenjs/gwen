@@ -1,6 +1,5 @@
 /** The entry tag of a page, and the one address of the entry. */
 import * as path from "node:path";
-import type { Environment } from "vite";
 import { RESOLVED_ENTRY_ID } from "./entry-gen.js";
 
 export const GWEN_ENTRY_ID = "/@gwenjs/gwen-entry";
@@ -103,12 +102,25 @@ export function withEntryTag(html: string): string {
 }
 
 /**
+ * What `entryModuleId` reads of a Vite environment. Structural: one TypeScript program can hold two
+ * Vite installs, and the `Environment` classes of the two are not assignable to each other.
+ */
+type EntryEnvironment =
+  | { readonly mode: "build" | "scan" | "unknown" }
+  | {
+      readonly mode: "dev";
+      readonly moduleGraph: {
+        ensureEntryFromUrl(url: string, setIsSelfAccepting: boolean): Promise<unknown>;
+      };
+    };
+
+/**
  * The id of the entry for one `resolveId`. In dev, an import of a file gets the public id: its
  * address is then the one of the tag, so the browser runs one module. The module graph first takes
  * that address with the virtual id, as a request of the browser does: HMR reads the entry by it.
  */
 export async function entryModuleId(
-  environment: Environment,
+  environment: EntryEnvironment,
   importer: string | undefined,
   root: string,
 ): Promise<string> {
