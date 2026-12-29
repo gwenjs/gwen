@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * @file The pictures of a camera with no place: the jump is not blended, and a picture with no
- * fixed step draws the camera that no step has pushed yet. Real engine, real scenes,
- * `CameraCorePlugin`; the pictures are what `readCameraPose` draws in `engine:render`.
+ * @file A camera with no place: its jump is not blended, and a picture with no fixed step draws
+ * what no step has pushed yet. Real engine and scenes; `engine:render` reads the pictures.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { RENDERER_CONTRACT_VERSION, type SurfaceRendererService } from "@gwenjs/renderer-core";
@@ -26,10 +25,7 @@ afterEach(closeGames);
 /** A frame too short for a fixed step, right after one with a step. */
 const SHORT = 1 / 1000;
 
-/**
- * A visible camera that glides after a hero that moves. With `newcomer`, a camera with no place
- * jumps in the middle of it, on that viewport and with a lower priority.
- */
+// A visible camera glides after a hero. `newcomer`: a lower camera with no place jumps meanwhile.
 async function glidingPictures(newcomer?: "main" | "minimap"): Promise<string[]> {
   const engine = await openGame();
   const targets = await makeTargets(engine);
@@ -242,19 +238,15 @@ describe("the pictures of a camera with no place", () => {
       unmount: () => {},
       resize: () => {},
       getLayerElement: () => layer,
-      renderViews: ([view]) => {
-        const at = view?.viewMatrix;
-        surface.push(at ? `${-(at[12] ?? 0)},${-(at[13] ?? 0)}` : "none");
-      },
+      renderViews: ([view]) => void surface.push(`${view?.viewMatrix[12]},${view?.viewMatrix[13]}`),
     };
     engine.inject("layerManager").register(renderer);
     addCamera(engine, { x: 400, y: 200, noPlace: 0 });
     await engine.startExternal();
     await show(engine, 1, SHORT);
     expect(engine.frame.steps).toBe(0);
-    expect({ surface, hook }).toEqual({ surface: ["400,200"], hook: ["400,200"] });
+    expect({ surface, hook }).toEqual({ surface: ["-400,-200"], hook: ["400,200"] });
 
-    // The pass leaves with the system.
     await engine.unuse("CameraSystem");
     setCameraViewport(engine, addCamera(engine, { x: 5, noPlace: 0 }), "minimap");
     await show(engine, 1, SHORT);

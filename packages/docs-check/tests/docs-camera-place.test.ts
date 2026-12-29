@@ -1,7 +1,4 @@
-/**
- * @file The camera pages say what happens to a camera with no place, and to one with a place:
- * `Camera.noPlace`, EN, FR and the camera-core README. Nothing is promised for the camera plugins.
- */
+/** @file The camera pages, EN, FR and the README, say what `Camera.noPlace` does. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +14,6 @@ const PAGES = [
   ["packages/camera-core/README.md", "A camera with no place"],
 ] as const;
 
-/** The section under the `##` or `###` heading `title`, up to the next heading of those levels. */
 function section(file: string, title: string): string {
   const lines = readFileSync(path.join(ROOT, file), "utf8").split("\n");
   const from = lines.findIndex((line) => /^###? /.test(line) && line.includes(title));

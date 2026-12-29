@@ -30,7 +30,6 @@ import {
 
 afterEach(closeGames);
 
-/** One hero at (400, 200), one camera that follows it from the first picture. */
 async function firstPictures(opts: {
   kind?: "2d" | "3d";
   physicsHz?: number;
@@ -90,7 +89,6 @@ describe("a camera with no place", () => {
     expect(await firstPictures({ kind: "3d", turned: true }), "3d heading").toEqual(
       thrice("400,200,-10"),
     );
-    // A camera with a place keeps it and glides, as before.
     expect((await firstPictures({ place: { x: 100, y: 200 } }))[0]).toBe("130,200");
 
     for (const kind of ["2d", "3d"] as const) {
@@ -112,7 +110,6 @@ describe("a camera with no place", () => {
       }
     }
 
-    // Two engines, one frame each in turn.
     const games = [];
     for (const x of [400, -300]) {
       const engine = await openGame();

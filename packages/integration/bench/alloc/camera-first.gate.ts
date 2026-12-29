@@ -1,8 +1,6 @@
 /**
- * @file A picture with no fixed step draws a camera that no step has pushed. With none left to
- * push, a picture costs what it costs with no `CameraSystem`, though the cameras hold two
- * component sets: a pushed one, an inactive one, and one with no place that lost its target.
- * Real engine, real `RenderHostPlugin`.
+ * @file A picture with no fixed step and nothing left to push costs what it costs with no
+ * `CameraSystem`: a pushed camera, an inactive one and one that lost its target, two sets.
  */
 import { expect, test } from "vitest";
 import { createRealEngine, measureAllocations, type RealEngineHandle } from "@gwenjs/core/testing";
@@ -10,11 +8,9 @@ import { Camera, CameraSystem, FollowTarget, setCameraViewport } from "@gwenjs/c
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { unpackEntityId } from "#gwen/core";
 
-/** Pictures per sample. The fixed bytes of the measure are shared by them. */
 const PICTURES = 4000;
 const REPEATS = 15;
 const WARMUP = 5;
-/** One object per picture is 16 B or more. */
 const MAX_BYTES_PER_PICTURE = 16;
 /** A display of 1e-9 s runs no step. */
 const NO_STEP = 1e-9;
@@ -27,7 +23,6 @@ async function open(withCameras: boolean): Promise<RealEngineHandle> {
   return handle;
 }
 
-/** A camera with no place on `viewport`. */
 function camera(handle: RealEngineHandle, viewport: string, x: number, active = 1) {
   const { engine } = handle;
   const id = engine.createEntity();
@@ -38,7 +33,6 @@ function camera(handle: RealEngineHandle, viewport: string, x: number, active = 
   return id;
 }
 
-/** The median bytes of one picture with no step. */
 async function perPicture(handle: RealEngineHandle): Promise<number> {
   const { engine } = handle;
   const samples: number[] = [];
