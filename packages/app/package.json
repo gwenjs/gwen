@@ -45,10 +45,12 @@
     "c12": "4.0.0-beta.3",
     "defu": "^6.1.4",
     "hookable": "^6.0.1",
-    "jiti": "2.6.1"
+    "jiti": "2.6.1",
+    "semver": "7.7.4"
   },
   "devDependencies": {
     "@types/node": "^20",
+    "@types/semver": "^7.7.0",
     "typescript": "^6.0.2",
     "vite": "^8.4.4",
     "vite-plugin-dts": "^4.5.4",

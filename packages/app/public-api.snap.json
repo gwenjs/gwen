@@ -27,6 +27,7 @@
       "GwenConfigLoadError",
       "inferModuleName",
       "loadRawGwenConfig",
+      "readPackageIssues",
       "resolveCoreBuild",
       "resolveGwenConfig",
       "resolveModuleEntry",
@@ -40,6 +41,7 @@
       "GwenUserConfig",
       "InstalledModule",
       "OptionSource",
+      "PackageIssue",
       "RawGwenConfig",
       "ResolvedGwenConfig"
     ]
