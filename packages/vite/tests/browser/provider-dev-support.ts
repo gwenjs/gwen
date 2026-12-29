@@ -170,10 +170,14 @@ export function createCache(): Game {
   return { root, remove: () => rmSync(root, { recursive: true, force: true }) };
 }
 
-/** The dev server of `root`, its cache in the game (a second call is warm) unless `cacheDir`. */
+/**
+ * The dev server of `root`, its cache in the game (a second call is warm) unless `cacheDir`.
+ * `watching` is for a test that edits a file of the game.
+ */
 export async function serveDev(
   root: string,
   cacheDir = join(root, "node_modules", ".vite"),
+  watching = false,
 ): Promise<Served> {
   const port = await freePort();
   const terminal: string[] = [];
@@ -195,9 +199,9 @@ export async function serveDev(
       port,
       strictPort: true,
       forwardConsole: false,
-      // No test edits a file. A watcher can report `gwen.config.ts`, written just before, and
-      // restart the server while the page loads.
-      watch: null,
+      // A watcher can report `gwen.config.ts` or a local module, written just before, and restart
+      // the server while the page loads: no watcher for a test that edits nothing.
+      watch: watching ? { ignored: ["**/gwen.config.ts", "**/src/modules/**"] } : null,
     },
   });
   try {
