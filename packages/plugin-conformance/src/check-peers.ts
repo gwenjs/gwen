@@ -18,15 +18,6 @@ const EXACT_VERSION =
 
 const MATH_PACKAGE = FRAMEWORK_MATH_PACKAGE;
 
-/**
- * Old peer range still accepted, on these two names only:
- * removed by the last PR of #2050, when the plugins have moved.
- */
-const TRANSITION_PEERS: ReadonlyMap<string, string> = new Map([
-  ["@gwenjs/schema", "^0.1.1"],
-  [MATH_PACKAGE, "^0.1.1"],
-]);
-
 /** Manifest names that must place framework packages in peerDependencies. */
 const PLACEMENT_PACKAGES: ReadonlySet<string> = new Set(FRAMEWORK_PEER_PLACEMENT);
 
@@ -198,7 +189,6 @@ function peerFindings(manifest: Record<string, unknown>, index: JsonIndex): Conf
     if (expected === undefined) continue;
     const spec = block[name];
     if (typeof spec === "string" && spec === expected) continue;
-    if (typeof spec === "string" && spec === TRANSITION_PEERS.get(name)) continue;
     findings.push(
       finding(
         ConformanceErrorCodes.PEER_RANGE,
@@ -357,7 +347,7 @@ async function unusedFindings(
  * Peer policy for every own key of `FRAMEWORK_RANGES`, and for each base kept from `gwen.extends`.
  * A framework package in `dependencies` or `optionalDependencies` is `PEER_RANGE`, except
  * the math package (any spec). A `peerDependencies` spec that is not that package's range is
- * `PEER_RANGE` (strict string equality, {@link TRANSITION_PEERS} aside). A `devDependencies` spec that is not an exact version is
+ * `PEER_RANGE` (strict string equality). A `devDependencies` spec that is not an exact version is
  * `DEV_PIN`. A framework peer or a base peer that no non-test script or declaration file under
  * `src` uses is `PEER_UNUSED`. A base absent from `peerDependencies`, listed in `dependencies` or
  * `optionalDependencies`, given an unusable peer range, or given no exact devDependency pin inside

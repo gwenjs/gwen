@@ -5,7 +5,7 @@ import { isRecord } from "./json.js";
 import type { PackageContext } from "./package-context.js";
 
 /** A package name that is safe to use as a path under `node_modules`. */
-const PACKAGE_NAME = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/i;
+export const PACKAGE_NAME = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/i;
 
 /** A temp project that imports the package as a consumer does: by its name. */
 export interface Probe {
@@ -15,6 +15,13 @@ export interface Probe {
   readonly root: string;
   /** The name the consumer files import. */
   readonly name: string;
+}
+
+/** Make `name` resolve to `target` from the files of the probe. */
+export async function linkPackage(probe: Probe, name: string, target: string): Promise<void> {
+  const link = path.join(probe.dir, "node_modules", name);
+  await mkdir(path.dirname(link), { recursive: true });
+  await symlink(target, link, "junction");
 }
 
 /** Run `body` in a probe of the package, then remove the probe. Nothing is written in the package. */
@@ -31,9 +38,7 @@ export async function withProbe<T>(
       name:
         typeof declared === "string" && PACKAGE_NAME.test(declared) ? declared : "unnamed-package",
     };
-    const link = path.join(probe.dir, "node_modules", probe.name);
-    await mkdir(path.dirname(link), { recursive: true });
-    await symlink(probe.root, link, "junction");
+    await linkPackage(probe, probe.name, probe.root);
     return await body(probe);
   } finally {
     await rm(scratch, { recursive: true, force: true });

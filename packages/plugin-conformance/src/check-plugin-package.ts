@@ -7,6 +7,7 @@ import { checkHooks } from "./check-hooks.js";
 import { checkImports } from "./check-imports.js";
 import { checkLockfile } from "./check-lockfile.js";
 import { checkManifest } from "./check-manifest.js";
+import { checkModuleTypes } from "./check-module-types.js";
 import { checkPeers } from "./check-peers.js";
 import { checkPublint } from "./check-publint.js";
 import { checkReadme } from "./check-readme.js";
@@ -47,21 +48,26 @@ function invalidProfileReport(profile: string): ConformanceReport {
 /**
  * The checks only profile `plugin` runs: what a plugin imports, augments, emits, throws, mocks and
  * declares. `error-prefix` is `undefined`, so absent from the report, without `gwen.errorPrefix`.
- * `side-effects` reads the build, so it is `undefined` when `exports` has a finding.
+ * `side-effects` and `module-types` read the build, so they are `undefined` when `exports` has a
+ * finding.
  */
 async function checkPluginRules(
   context: PackageContext,
   exportsCheck: Promise<readonly ConformanceFinding[]>,
 ): Promise<FindingsById> {
-  const [imports, augment, hooks, errorPrefix, testMocks, peers, sideEffects] = await Promise.all([
+  const onBuild = async (check: typeof checkSideEffects) =>
+    (await exportsCheck).length === 0 ? check(context) : undefined;
+  const [imports, augment, hooks, errorPrefix, testMocks, peers, ...built] = await Promise.all([
     checkImports(context),
     checkAugment(context),
     checkHooks(context),
     checkErrorPrefix(context),
     checkTestMocks(context),
     checkPeers(context),
-    exportsCheck.then((found) => (found.length === 0 ? checkSideEffects(context) : undefined)),
+    onBuild(checkSideEffects),
+    onBuild(checkModuleTypes),
   ]);
+  const [sideEffects, moduleTypes] = built;
   return {
     imports,
     augment,
@@ -70,6 +76,7 @@ async function checkPluginRules(
     "test-mocks": testMocks,
     peers,
     "side-effects": sideEffects,
+    "module-types": moduleTypes,
   };
 }
 
@@ -78,7 +85,7 @@ async function checkPluginRules(
  * `package.json` is read once. The `exports` and `manifest` checks always run. Profile `plugin`
  * also runs `imports`, `augment`, `hooks`, `test-mocks` and `peers`: the rules about what a plugin
  * imports, augments, emits, mocks and declares, and `error-prefix` when `gwen.errorPrefix` is set.
- * It runs `side-effects` on the build when `exports` has no finding.
+ * It runs `side-effects` and `module-types` on the build when `exports` has no finding.
  * Profile `package` runs only the checks of what the package ships and skips those, so a package that legitimately imports `@gwenjs/app` or
  * `@gwenjs/vite`, or keeps `@gwenjs/*` in `dependencies`, is not a finding.
  * The snapshot, publint, attw and readme checks run only when `exports` has no finding. With

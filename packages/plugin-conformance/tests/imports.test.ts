@@ -35,6 +35,7 @@ const ALL_CHECKS = [
   "test-mocks",
   "peers",
   "side-effects",
+  "module-types",
   "manifest",
 ];
 
