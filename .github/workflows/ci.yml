@@ -1047,7 +1047,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [changes]
     if: needs.changes.outputs.miri_full == 'true'
-    # Shard 5 of 5: the 17 binaries after module_direction. Not measured in run 49488483597 (cancelled before
+    # Shard 5 of 5: the 18 binaries after module_direction. Not measured in run 49488483597 (cancelled before
     # them). Estimate: each under 15 s in run 49316675877, so under 5 minutes plus the build.
     # Under the 82 minutes that are never raised: split again from the next run if it goes over.
     timeout-minutes: 82
