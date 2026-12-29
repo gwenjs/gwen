@@ -80,7 +80,7 @@ it("an app build with physics3d under node_modules emits the BVH worker and its 
     configFile: false,
     mode: "production",
     logLevel: "silent",
-    plugins: gwen(),
+    plugins: gwen({ root: app }),
     build: { write: false, minify: false },
   });
   const outputs = (Array.isArray(result) ? result : [result]).flatMap((group) =>

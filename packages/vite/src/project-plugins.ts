@@ -6,8 +6,10 @@
 import fs from "node:fs";
 import * as path from "node:path";
 import { GwenConfigLoadError } from "@gwenjs/app/resolve";
+import { GwenError } from "@gwenjs/schema";
 import type { ViteUserConfig } from "@gwenjs/kit";
 import type { Logger, Plugin, PluginOption } from "vite";
+import { ViteErrorCodes } from "./errors.generated.js";
 
 export interface RootOption {
   /**
@@ -33,9 +35,12 @@ export interface ProjectPlugins {
   readonly item: Plugin & PromiseLike<PluginOption[]>;
   /** The config the list already resolved for `root`, `undefined` when `root` must be loaded. */
   reuse(root: string): ViteUserConfig | undefined;
-  /** Takes the plugins out of a resolved config: Vite reads them from the list only. */
+  /**
+   * Takes the plugins out of a resolved config: Vite reads them from the list only.
+   * Throws `VITE:PROJECT_ROOT_MISMATCH` when the list is of another folder and `root` adds one.
+   */
   take(root: string, resolved: ViteUserConfig): ViteUserConfig;
-  /** Logs that the list and Vite's root are two folders, when a plugin is at stake. */
+  /** Logs that the list and Vite's root are two folders, when only the list's folder adds a plugin. */
   report(logger: Pick<Logger, "warn">): void;
 }
 
@@ -60,16 +65,22 @@ function realFolder(folder: string): string {
   return fs.existsSync(resolved) ? fs.realpathSync.native(resolved) : resolved;
 }
 
-/** The one decision on a list read from another folder than Vite's `root`. */
-function rootWarning(
+/**
+ * The one decision on a list read from another folder than Vite's `root`: an error when a plugin of
+ * `root` would be lost, else a warning when the list holds one.
+ */
+function rootMismatch(
   listed: Listed,
   root: string,
   plugins: readonly PluginOption[],
 ): string | undefined {
   if (realFolder(listed.folder) === realFolder(root)) return undefined;
-  if (!listed.adds && !addsPlugin(plugins)) return undefined;
+  const lost = addsPlugin(plugins);
+  if (!lost && !listed.adds) return undefined;
   const vite = path.resolve(root);
-  return `[gwen-vite] The Vite plugins were read from ${listed.folder}, not from the Vite root ${vite}: the plugins added in ${vite} do not run. Write gwen({ root: "${vite}" }).`;
+  const what = `The Vite plugins were read from ${listed.folder}, not from the Vite root ${vite}: the plugins added in ${vite} do not run. Write gwen({ root: "${vite}" }).`;
+  if (lost) throw new GwenError(ViteErrorCodes.PROJECT_ROOT_MISMATCH, what);
+  return `[gwen-vite] ${what}`;
 }
 
 export function createProjectPlugins(options: {
@@ -116,7 +127,7 @@ export function createProjectPlugins(options: {
     },
     take(root, { plugins, ...config }) {
       added = isPluginOption(plugins) ? [plugins] : [];
-      warning = other === undefined ? undefined : rootWarning(other, root, added);
+      warning = other === undefined ? undefined : rootMismatch(other, root, added);
       return config;
     },
     report(logger) {

@@ -43,6 +43,7 @@ import { isTransformName } from "./kit-validators";
 import { registeredOwner } from "./kit-validators";
 import { sourceTransformInvalid } from "./kit-validators";
 import { sourceTransformDuplicate } from "./kit-validators";
+import { checkVitePlugin } from "./kit-validators";
 import type { LoadedModule } from "./module-prepare";
 import { prepareModules } from "./module-prepare";
 import { freezeResolved } from "./config-freeze";
@@ -456,8 +457,9 @@ export class GwenApp {
         app._autoImports.push(...imports);
       },
 
-      /** Adds a Vite-compatible plugin to the build pipeline. */
+      /** Adds one Vite plugin to the build pipeline, after checking that it has a name. */
       addVitePlugin(plugin: VitePlugin): void {
+        checkVitePlugin(plugin);
         app._vitePlugins.push(plugin);
       },
 

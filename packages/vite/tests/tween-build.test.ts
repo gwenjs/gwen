@@ -134,7 +134,7 @@ function codeOf(error: unknown): unknown {
 
 /** A production build. With `server`, a node build of that entry into `dist/out.mjs`. */
 async function buildGame(root: string, server?: string): Promise<Built> {
-  const plugins = gwen();
+  const plugins = gwen({ root });
   const warnings: string[] = [];
   const built: Built = {
     codes: [],

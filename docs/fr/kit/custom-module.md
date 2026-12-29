@@ -353,6 +353,10 @@ gwen.addVitePlugin({
 })
 ```
 
+`addVitePlugin` prend un plugin Vite : un objet avec un `name` non vide. Une liste, une promesse, `false` ou toute autre valeur fait échouer le build avec `KIT:VITE_PLUGIN_INVALID`, et le message nomme votre module. Appelez-la une fois par plugin, ou écrivez `gwen.extendViteConfig(() => ({ plugins: [first(), second()] }))`.
+
+Les plugins des modules viennent après ceux de GWEN et avant les `vite.plugins` du jeu (voir [Ordre](/fr/advanced/vite-config#order)). Vite trie ensuite toute la liste selon `enforce` : `'pre'`, puis sans valeur, puis `'post'`. `setup` peut s'exécuter plusieurs fois dans une commande, et seuls les plugins de la dernière exécution servent.
+
 Pour réécrire des fichiers source au build, voir [Transformations de source](/fr/kit/source-transforms).
 
 Les services et les hooks sont typés par fusion de déclaration statique dans le source du paquet (comme le fait `packages/physics2d/src/augment.ts`), et non générés par le module.

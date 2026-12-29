@@ -91,7 +91,7 @@ async function measureByRebuild() {
       await build({
         root: fixtureRoot(variant),
         configFile: false,
-        plugins: gwen(),
+        plugins: gwen({ root: fixtureRoot(variant) }),
         logLevel: "silent",
         mode: "production",
         build: { outDir: out, emptyOutDir: true, minify: true },

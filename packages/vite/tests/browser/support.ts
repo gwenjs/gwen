@@ -225,7 +225,7 @@ async function serveBuild(root: string, port: number): Promise<() => Promise<voi
   // Vite sets NODE_ENV for a build: the next dev server of this process must not inherit it.
   const mode = process.env["NODE_ENV"];
   try {
-    await build({ root, configFile: false, logLevel: "silent", plugins: gwen() });
+    await build({ root, configFile: false, logLevel: "silent", plugins: gwen({ root }) });
   } finally {
     if (mode === undefined) delete process.env["NODE_ENV"];
     else process.env["NODE_ENV"] = mode;
@@ -309,7 +309,7 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
         configFile: false,
         customLogger,
         clearScreen: false,
-        plugins: [...gwen(), recordSends(sent)],
+        plugins: [...gwen({ root }), recordSends(sent)],
         cacheDir: join(root, "node_modules", ".vite"),
         optimizeDeps: {
           include: [
