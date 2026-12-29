@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import * as resolveEntry from "../src/resolve.js";
 
@@ -6,5 +10,20 @@ describe("@gwenjs/app/resolve entry", () => {
     const names = Object.keys(resolveEntry);
     expect(names).not.toContain("resolveLoadedConfig");
     expect(typeof resolveEntry.resolveGwenConfig).toBe("function");
+  });
+
+  it("resolve entry lists the types InstalledModule and OptionSource", () => {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const file = path.resolve(here, "../src/resolve.ts");
+    const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
+    const types = source.statements.flatMap((node) => {
+      if (!ts.isExportDeclaration(node) || !node.isTypeOnly) return [];
+      const clause = node.exportClause;
+      return clause && ts.isNamedExports(clause)
+        ? clause.elements.map((element) => element.name.text)
+        : [];
+    });
+
+    expect(types).toEqual(expect.arrayContaining(["InstalledModule", "OptionSource"]));
   });
 });
