@@ -132,3 +132,26 @@ test("the playground job checks the page of each renderer alone", () => {
   }
   assert.equal(existsSync(join(playground, "page-size.mjs")), true);
 });
+
+test("the stack run workflow publishes the platformer-2d kit last, after its peers", () => {
+  const text = read(workflowFile);
+  const published = [...text.matchAll(/--publish https:\/\/github\.com\/gwenjs\/([\w-]+)$/gm)].map(
+    (match) => match[1],
+  );
+  assert.equal(published.at(-1), "platformer-2d");
+  for (const peer of ["input", "camera2D", "renderer-html", "sprite"]) {
+    assert.equal(published.slice(0, -1).includes(peer), true, peer);
+  }
+  assert.equal(text.includes("eleven satellites"), true);
+});
+
+test("the conformance matrix says a kit waits for the profile kit", () => {
+  const text = read(join(root, ".github/workflows/ci.yml"));
+  const [before, after = ""] = text.split("\n  plugin-conformance-matrix:\n");
+  const comment = /(?:\n {2}#.*)+$/.exec(before)?.[0].split("\n");
+  const line = "  # A kit is not in the matrix: it waits for the conformance profile `kit`.";
+  assert.equal(comment?.includes(line), true);
+  const repositories = /^ {8}repository: \[(.*)\]$/m.exec(after)?.[1].split(", ");
+  assert.equal(repositories?.includes("sprite"), true);
+  assert.equal(repositories?.includes("platformer-2d"), false);
+});
