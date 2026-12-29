@@ -12,17 +12,32 @@ function text(rel: string): string {
   return readFileSync(full, "utf8");
 }
 
+/** Text under `heading`, up to the next `## ` heading. */
+function section(page: string, heading: string): string {
+  const [, after = ""] = page.split(`\n${heading}\n`);
+  return after.split("\n## ")[0] ?? "";
+}
+
 describe("the @gwenjs/assets pointer", () => {
-  it.each(["docs/api/assets.md", "docs/fr/api/assets.md"])(
-    "%s names the plugin repository and site, gwen add @gwenjs/assets and the three peer packages",
-    (rel) => {
+  it.each([
+    ["docs/api/assets.md", "## Peer dependencies"],
+    ["docs/fr/api/assets.md", "## Dépendances peer"],
+  ])(
+    "%s names the plugin repository and site, gwen add @gwenjs/assets and, in its peer section, the four peer packages",
+    (rel, heading) => {
       const page = text(rel);
       expect(page).toContain("https://github.com/gwenjs/assets");
       expect(page).toContain(`${SITE}/`);
       expect(page).toContain(`${SITE}/api/errors`);
       expect(page).toContain("gwen add @gwenjs/assets");
-      for (const peer of ["@gwenjs/core", "@gwenjs/kit", "@gwenjs/schema"]) {
-        expect(page).toContain(peer);
+      const peers = section(page, heading);
+      for (const peer of [
+        "@gwenjs/core",
+        "@gwenjs/kit",
+        "@gwenjs/renderer-core",
+        "@gwenjs/schema",
+      ]) {
+        expect(peers).toContain(peer);
       }
     },
   );
