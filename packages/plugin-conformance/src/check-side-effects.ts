@@ -12,7 +12,7 @@ import type { ConformanceFinding } from "./types.js";
 
 const CODE_FILE = /\.[cm]?js$/;
 
-/** The `exports` conditions of the bundle, so that `NODE_ENV` of the caller changes nothing. */
+/** The `exports` conditions of the bundle: the same for every caller, never `development`. */
 const BUILD_CONDITIONS = ["module", "browser", "production"];
 
 /** The conditions that lead to an entry of the bundle: a bundler always adds the last two. */
@@ -148,25 +148,6 @@ function reason(error: unknown, root: string): string {
   return relative === "" ? local : local.replaceAll(`${relative}${path.sep}`, "");
 }
 
-/** How many checks are building, and the `NODE_ENV` from before the first of them. */
-let building = 0;
-let nodeEnvBefore: string | undefined;
-
-/** A Vite build sets `NODE_ENV`: put it back when the last check that builds ends. */
-async function keepingNodeEnv<T>(body: () => Promise<T>): Promise<T> {
-  if (building === 0) nodeEnvBefore = process.env.NODE_ENV;
-  building += 1;
-  try {
-    return await body();
-  } finally {
-    building -= 1;
-    if (building === 0) {
-      if (nodeEnvBefore === undefined) delete process.env.NODE_ENV;
-      else process.env.NODE_ENV = nodeEnvBefore;
-    }
-  }
-}
-
 /**
  * `sideEffects` of `package.json` is `false` or a list of files, and a real bundle proves it: a
  * file that only imports a code entry of `exports` keeps no code of the package but the listed
@@ -186,7 +167,7 @@ export async function checkSideEffects(
     line: index.keyLine(["exports", subpath]) ?? 1,
   });
   const listed = listedFiles(manifest.sideEffects);
-  const inProbe = async (probe: Probe): Promise<ConformanceFinding[]> => {
+  return withProbe(context, async (probe) => {
     const specifierOf = (subpath: string): string => `${probe.name}${subpath.slice(1)}`;
     if (listed === undefined) {
       return subpaths.map((subpath) =>
@@ -229,6 +210,5 @@ export async function checkSideEffects(
       }),
     );
     return found.flat();
-  };
-  return keepingNodeEnv(() => withProbe(context, inProbe));
+  });
 }
