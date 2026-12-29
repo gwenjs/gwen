@@ -558,6 +558,10 @@ Cause. A path coordinate, distance or cell size is refused (`crates/gwen-core/sr
 
 Cause. A query got a value it does not accept. `useJoint` throws it too, for a refused number, the same body twice or a refused motor number, and so does `useCharacterController` for a bad number. Fix. Use a finite in-range value. A joint takes two different bodies.
 
+### PHYSICS2D:INVALID_GRAVITY {#physics2d-invalid-gravity}
+
+Cause. `useGravity` or its `set` got a gravity that is not a finite number of the world: `NaN`, an infinity or a number too large for 32 bits. The message names the axis and the value (`packages/physics2d/src/composables/use-gravity.ts#useGravity`). Nothing changes. Fix. Pass a finite number on each axis, or leave the axis out to get the one of the config.
+
 ### PHYSICS2D:INVALID_STEP_DELTA {#physics2d-invalid-step-delta}
 
 Cause. A step delta is not finite or is outside 0 to 1. Fix. Pass a delta in that range.

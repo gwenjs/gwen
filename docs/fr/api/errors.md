@@ -558,6 +558,10 @@ Cause. Une coordonnée, une distance ou une taille de cellule de chemin est refu
 
 Cause. Une requête a reçu une valeur refusée. `useJoint` le lève aussi, pour un nombre refusé, deux fois le même corps ou un nombre de moteur refusé, et `useCharacterController` pour un mauvais nombre. Fix. Utilisez une valeur finie dans les bornes. Un joint prend deux corps différents.
 
+### PHYSICS2D:INVALID_GRAVITY {#physics2d-invalid-gravity}
+
+Cause. `useGravity` ou son `set` a reçu une gravité qui n'est pas un nombre fini du monde : `NaN`, un infini ou un nombre trop grand pour 32 bits. Le message nomme l'axe et la valeur (`packages/physics2d/src/composables/use-gravity.ts#useGravity`). Rien ne change. Fix. Passez un nombre fini sur chaque axe, ou omettez l'axe pour prendre celui de la configuration.
+
 ### PHYSICS2D:INVALID_STEP_DELTA {#physics2d-invalid-step-delta}
 
 Cause. Un delta de pas n'est pas fini ou sort de 0 à 1. Fix. Restez dans cet intervalle.
