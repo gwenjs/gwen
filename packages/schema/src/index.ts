@@ -313,6 +313,13 @@ export type {
   AnyGwenModule,
   PluginDeclaration,
 } from "./module";
+export type {
+  GwenBroughtModules,
+  GwenModuleBare,
+  GwenModuleCall,
+  GwenOptionalSlot,
+  GwenSlotOverrides,
+} from "./module-slots";
 
 // ─── Source transform ────────────────────────────────────────────────────────
 

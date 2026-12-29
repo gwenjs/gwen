@@ -3,46 +3,73 @@
 // A module is a function: `fixture({ level: 1 })` is an entry of `modules`, and so is the bare
 // `fixture`. The function also carries the definition, so a loader reads it as a module.
 
-import type { DeepPartial, GwenModule } from "@gwenjs/schema";
+import type {
+  DeepPartial,
+  GwenBroughtModules,
+  GwenModule,
+  GwenModuleBare,
+  GwenModuleCall,
+  GwenOptionalSlot,
+  GwenSlotOverrides,
+} from "@gwenjs/schema";
+
+export type { GwenModuleBare, GwenModuleCall } from "@gwenjs/schema";
 
 const CALL_KIND = "gwen:module-call";
 
-/**
- * An entry of `modules` made by calling a module: the module and the options of that call.
- *
- * @template Options - The options shape of the module.
- */
-export interface GwenModuleCall<Options extends object = object> {
-  readonly kind: typeof CALL_KIND;
-  readonly module: GwenModule<Options>;
-  readonly options?: DeepPartial<Options> | undefined;
-}
+/** The field of a module that brings others, with its slots typed. */
+type Brought<Options, Brings> = { modules?(options: Options): Brings | Promise<Brings> };
+
+/** The one argument of the call of such a module: its options, and the key `modules`. */
+type BringerArgument<Options extends object, Brings extends GwenBroughtModules> = ([
+  Options,
+] extends [Record<string, never>]
+  ? unknown
+  : DeepPartial<Options>) & { readonly modules?: GwenSlotOverrides<Brings> };
 
 /**
  * A module returned by `defineGwenModule()`: its definition, and a call that makes an entry
  * of `modules` from partial options.
  *
  * @template Options - The options shape of the module.
+ * @template Brings - The modules it brings, by slot name. `never` when it brings none.
  */
-export type GwenModuleFactory<Options extends object = Record<string, never>> =
-  GwenModule<Options> & ((options?: DeepPartial<Options>) => GwenModuleCall<Options>);
-
-/** A module listed as it is in `modules`, with no call. It means a call with no options. */
-export type GwenModuleBare = GwenModule<object> & (() => GwenModuleCall);
+export type GwenModuleFactory<
+  Options extends object = Record<string, never>,
+  Brings extends GwenBroughtModules = never,
+> = string extends keyof Brings
+  ? GwenModule<Options> & ((options?: DeepPartial<Options>) => GwenModuleCall<Options>)
+  : GwenModule<Options> &
+      Brought<Options, Brings> &
+      ((
+        options?: BringerArgument<Options, Brings>,
+      ) => GwenModuleCall<Options, Brings> & { readonly module: Brought<Options, Brings> });
 
 /** Makes the module a function that returns its call. The definition stays on the function. */
-export function toModuleFactory<Options extends object>(
+export function toModuleFactory<Options extends object, Brings extends GwenBroughtModules>(
   definition: GwenModule<Options>,
-): GwenModuleFactory<Options> {
-  const factory = Object.assign(
-    (options?: DeepPartial<Options>): GwenModuleCall<Options> => ({
-      kind: CALL_KIND,
-      module: factory,
-      options,
-    }),
+): GwenModuleFactory<Options, Brings>;
+export function toModuleFactory(definition: GwenModule<object>): GwenModuleBare {
+  const factory: GwenModuleBare = Object.assign(
+    (argument?: { readonly modules?: GwenSlotOverrides }): GwenModuleCall => {
+      if (!("modules" in definition) || argument === undefined) {
+        return { kind: CALL_KIND, module: factory, options: argument };
+      }
+      // Two copies, so that two calls of the same argument share no container.
+      const { modules, ...options } = argument;
+      const slots = modules === undefined ? {} : { modules: { ...modules } };
+      return { kind: CALL_KIND, module: factory, options, ...slots };
+    },
     definition,
   );
   return factory;
+}
+
+/** A slot of `modules()` that the game can turn off: `load` holds the only `import()` of it. */
+export function optionalModule<Entry extends GwenModuleCall | GwenModuleBare>(
+  load: () => Promise<Entry>,
+): GwenOptionalSlot<Entry> {
+  return { kind: "gwen:optional-slot", load };
 }
 
 function isRecordLike(value: unknown): value is object {
