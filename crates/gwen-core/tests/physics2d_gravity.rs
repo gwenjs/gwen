@@ -4,13 +4,7 @@
 //! Native only. Run with `--features physics2d`.
 
 #![cfg(feature = "physics2d")]
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::bool_assert_comparison,
-    reason = "test-only code"
-)]
+#![allow(clippy::bool_assert_comparison, reason = "test-only code")]
 
 use gwen_core::bindings::Engine;
 use gwen_core::physics2d::{BodyOptions, BodyType, ColliderOptions, Physics2DError, PhysicsWorld};
@@ -46,19 +40,21 @@ fn steps(world: &mut PhysicsWorld, count: u32, delta: f32) -> Result<(), Physics
     Ok(())
 }
 
-fn velocity(world: &PhysicsWorld, slot: u32) -> (f32, f32) {
-    world.get_linear_velocity(slot).expect("the body")
+fn velocity(world: &PhysicsWorld, slot: u32) -> Result<(f32, f32), Physics2DError> {
+    let velocity = world.get_linear_velocity(slot);
+    velocity.ok_or(Physics2DError::BodyNotFound { slot })
 }
 
-fn y(world: &PhysicsWorld, slot: u32) -> f32 {
-    world.get_position(slot).expect("the body").1
+fn y(world: &PhysicsWorld, slot: u32) -> Result<f32, Physics2DError> {
+    let position = world.get_position(slot);
+    Ok(position.ok_or(Physics2DError::BodyNotFound { slot })?.1)
 }
 
 /// The velocity one step adds to a body at rest.
 fn pull(world: &mut PhysicsWorld) -> Result<(f32, f32), Physics2DError> {
     assert_eq!(world.set_linear_velocity(0, 0.0, 0.0), true);
     world.step(DT)?;
-    let (vx, vy) = velocity(world, 0);
+    let (vx, vy) = velocity(world, 0)?;
     Ok(((vx / DT).round(), (vy / DT).round()))
 }
 
@@ -100,8 +96,8 @@ fn a_change_wakes_only_live_sleepers() -> Result<(), Physics2DError> {
     assert_eq!(world.is_body_sleeping(1), Some(true), "a dormant body");
     assert_eq!(world.is_body_enabled(1), false, "a dormant body");
     world.step(DT)?;
-    assert_eq!(y(&world, 0) > 0.0, true, "it falls");
-    assert_eq!(y(&world, 1), 0.0, "a dormant body does not move");
+    assert_eq!(y(&world, 0)? > 0.0, true, "it falls");
+    assert_eq!(y(&world, 1)?, 0.0, "a dormant body does not move");
     Ok(())
 }
 
@@ -129,9 +125,9 @@ fn one_way_side_follows_the_sign() -> Result<(), Physics2DError> {
     )?;
     assert_eq!(world.set_linear_velocity(2, 0.0, 8.0), true);
     steps(&mut world, 20, DT)?;
-    let held = y(&world, 1);
+    let held = y(&world, 1)?;
     assert_eq!((held - 1.0).abs() < 0.02, true, "held on +Y: {held}");
-    let through = y(&world, 2);
+    let through = y(&world, 2)?;
     assert_eq!(through > 0.0, true, "through from -Y: {through}");
     Ok(())
 }
