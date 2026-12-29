@@ -389,3 +389,22 @@ it("the guard raises in serve and in build", async () => {
     await expect(building).rejects.toSatisfy(rejectsWithGuard);
   });
 });
+
+it("the refusal of an undeclared package names a kit in its message and hint", async () => {
+  const guard = createVariantGuard({
+    root: fixtureRoot,
+    variant: "physics2d",
+    declaredModules: [],
+  });
+  const id = join(fixtureRoot, "src", "a.ts");
+  const refusal =
+    'src/a.ts imports @gwenjs/physics2d, but "@gwenjs/physics2d" is not in modules and brought by no module (the build is "physics2d").';
+  const hint =
+    'Fix: Add "@gwenjs/physics2d", or a kit that brings it, to modules in gwen.config.ts, or remove the import.';
+  await expect(
+    runPipeline(BODY_2D, { id, root: fixtureRoot, units: [guard] }),
+  ).rejects.toMatchObject({
+    code: CODE,
+    message: expect.stringContaining(`${refusal}\n${hint}`),
+  });
+});
