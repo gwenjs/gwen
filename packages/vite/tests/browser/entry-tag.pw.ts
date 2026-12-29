@@ -16,6 +16,9 @@ export default defineScene("level", () => {
 });
 `;
 
+/** The line core logs when it loads, in dev only. */
+const CORE_LOADED = "[GWEN] WASM core loaded — light variant active";
+
 let app: App | undefined;
 
 test.afterEach(async () => {
@@ -37,7 +40,10 @@ async function play(context: BrowserContext, options: AppOptions, path = "") {
   });
   tab.on("console", (message) => {
     // The debug lines of the Vite client say that the dev socket is open.
-    if (message.type() !== "debug") problems.push(message.text());
+    if (message.type() === "debug") return;
+    const devLog = options.built !== true && message.type() === "log";
+    if (devLog && message.text() === CORE_LOADED) return;
+    problems.push(message.text());
   });
   tab.on("pageerror", (error) => problems.push(error.message));
   await tab.goto(`${app.url}${path}`);

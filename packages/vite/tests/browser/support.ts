@@ -20,6 +20,7 @@ import {
   preview,
   type HotPayload,
   type Plugin,
+  type PreviewServer,
   type ViteDevServer,
 } from "vite";
 import { gwen } from "@gwenjs/vite";
@@ -234,8 +235,10 @@ async function serveBuild(
   port: number,
   { base = "/", input, extraPlugins = [] }: AppOptions,
 ): Promise<() => Promise<void>> {
-  // Vite sets NODE_ENV for a build: the next dev server of this process must not inherit it.
+  // Vite sets NODE_ENV for a build and for a preview: the next dev server of this process must not
+  // inherit it.
   const mode = process.env["NODE_ENV"];
+  let served: PreviewServer;
   try {
     await build({
       root,
@@ -245,17 +248,17 @@ async function serveBuild(
       plugins: [...gwen({ root }), ...extraPlugins],
       ...(input === undefined ? {} : { build: { rolldownOptions: { input: join(root, input) } } }),
     });
+    served = await preview({
+      root,
+      base,
+      configFile: false,
+      logLevel: "silent",
+      preview: { host: "127.0.0.1", port, strictPort: true },
+    });
   } finally {
     if (mode === undefined) delete process.env["NODE_ENV"];
     else process.env["NODE_ENV"] = mode;
   }
-  const served = await preview({
-    root,
-    base,
-    configFile: false,
-    logLevel: "silent",
-    preview: { host: "127.0.0.1", port, strictPort: true },
-  });
   return () => served.close();
 }
 
