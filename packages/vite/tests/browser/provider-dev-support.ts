@@ -213,8 +213,8 @@ export async function serveDev(
   return { url: `http://127.0.0.1:${port}/`, terminal, close: () => server.close() };
 }
 
-/** A production build of `root`, served. */
-export async function serveBuild(root: string): Promise<Served> {
+/** A production build of `root`, served. `pages` are built beside its main one. */
+export async function serveBuild(root: string, pages: readonly string[] = []): Promise<Served> {
   // A build needs a page. It is removed after it, so the dev server serves its own.
   const page = join(root, "index.html");
   writeFileSync(
@@ -223,8 +223,15 @@ export async function serveBuild(root: string): Promise<Served> {
   );
   // Vite sets NODE_ENV for a build: the next dev server of this process must not inherit it.
   const mode = process.env["NODE_ENV"];
+  const input = ["index.html", ...pages].map((name) => join(root, name));
   try {
-    await build({ root, configFile: false, logLevel: "silent", plugins: gwen() });
+    await build({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      plugins: gwen(),
+      build: { rolldownOptions: { input } },
+    });
   } finally {
     rmSync(page);
     if (mode === undefined) delete process.env["NODE_ENV"];

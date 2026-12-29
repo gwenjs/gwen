@@ -95,9 +95,12 @@ async function dev(root: string, watching = false): Promise<Served> {
 }
 
 /** Builds and serves `root`. `failure` is the message of a failed build, else `""`. */
-async function built(root: string): Promise<{ failure: string; url: string }> {
+async function built(
+  root: string,
+  pages: readonly string[] = [],
+): Promise<{ failure: string; url: string }> {
   try {
-    const served = await serveBuild(root);
+    const served = await serveBuild(root, pages);
     servers.push(served);
     return { failure: "", url: served.url };
   } catch (error: unknown) {
@@ -121,11 +124,11 @@ const occurrences = (text: string, part: string): number => text.split(part).len
 async function expectOneError(
   page: Page,
   root: string,
-  { src, name, file }: { src: string; name: string; file: string },
+  { src, name, file, pages }: { src: string; name: string; file: string; pages?: string[] },
 ): Promise<void> {
   const told = [CODE, `"${src}"`, `export "${name}"`, join(root, file), ...HINT];
 
-  const { failure } = await built(root);
+  const { failure } = await built(root, pages);
   expect(failure).toContain("Build failed with 1 error");
   for (const part of told) expect(failure).toContain(part);
   expect(occurrences(failure, CODE)).toBe(1);
@@ -211,11 +214,21 @@ test("a file outside the root starts", async ({ page }) => {
 });
 
 test("a missing file gives one coded error", async ({ page }) => {
-  const root = game({}, plugins(["./src/own/missing", "MissingPlugin"]));
+  // A build that waits for the feature scan ends only after 30 seconds.
+  test.slow();
+  // A second page: its modules wait for the feature scan while the entry fails.
+  const root = game(
+    {
+      "other.html": '<script type="module" src="/src/other.ts"></script>\n',
+      "src/other.ts": 'import { createEngine } from "@gwenjs/core";\nconsole.log(createEngine);\n',
+    },
+    plugins(["./src/own/missing", "MissingPlugin"]),
+  );
   await expectOneError(page, root, {
     src: "./src/own/missing",
     name: "MissingPlugin",
     file: "src/own/missing",
+    pages: ["other.html"],
   });
 });
 
