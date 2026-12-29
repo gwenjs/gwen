@@ -144,3 +144,24 @@ describe("physics2d point collider names", () => {
     });
   });
 });
+
+describe("physics2d gravity composable name", () => {
+  const engines: GwenEngine[] = [];
+
+  afterEach(async () => {
+    for (const engine of engines.splice(0)) await engine.stop();
+  });
+
+  it("useGravity names itself", async () => {
+    // Read through the namespace: without the function the case fails here, not on the import.
+    expect(typeof physics2d.useGravity).toBe("function");
+    const engine = await createEngine({ variant: "physics2d", maxEntities: 8 });
+    engines.push(engine);
+    await engine.use(Physics2DPlugin());
+    const named = ["CORE:OUTSIDE_SCENE_CONTEXT", "useGravity"];
+    const outside = thrownBy(() => physics2d.useGravity());
+    expect([outside.code, outside.composable]).toEqual(named);
+    const inside = engine.run(() => thrownBy(() => physics2d.useGravity({ y: 1 })));
+    expect([inside.code, inside.composable]).toEqual(named);
+  });
+});

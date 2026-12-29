@@ -31,7 +31,7 @@ export const LEGS = [
     "physics2d",
     ...named(
       "physics2d_",
-      "body_node bulk_path collider_purge collider_remove dormant_body errors export_results float_probe hierarchy_pose length_unit panic_results parent_move pose_ownership rapier_036 read_scratch removed_end world_layout",
+      "body_node bulk_path collider_purge collider_remove dormant_body errors export_results float_probe gravity hierarchy_pose length_unit panic_results parent_move pose_ownership rapier_036 read_scratch removed_end world_layout",
     ),
     ...named("", `deterministic_maps ${SHARED}`),
     // Its one test is ignored while debug_assertions is on. The 3D file is the same.
