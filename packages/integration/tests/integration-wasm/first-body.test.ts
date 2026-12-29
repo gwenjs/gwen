@@ -2,7 +2,7 @@
  * A body with a start pose on an actor that has a node: the node is at that pose from the build on,
  * so a picture before the first step draws the body there. Real physics, 2D and 3D.
  */
-import { createRealEngine } from "@gwenjs/core/testing";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import { Physics2DPlugin, useBoxCollider, useKinematicBody } from "@gwenjs/physics2d";
 import {
   Physics3DPlugin,
@@ -102,17 +102,9 @@ const Parent3D = defineActor("first-body-parent-3d", definePrefab([]), () => {
 
 const round = (value: number): number => Math.round(value * 1000) / 1000;
 
-/** A real engine with the physics of `kind`, no gravity, at 60 steps. */
-async function open(kind: Kind) {
+/** The engine with the physics of `kind`, no gravity, and what a test reads of it. */
+async function worldOf(kind: Kind, handle: RealEngineHandle, logged: readonly GwenLogEntry[]) {
   const flat = kind === "2d kinematic";
-  const logged: GwenLogEntry[] = [];
-  const handle = await createRealEngine({
-    variant: flat ? "physics2d" : "physics3d",
-    maxEntities: 32,
-    physicsHz: 60,
-    scenes: true,
-    logger: { providers: [{ handle: (entry) => void logged.push(entry) }] },
-  });
   const { engine } = handle;
   await engine.use(
     flat
@@ -145,18 +137,25 @@ async function open(kind: Kind) {
     picture,
     /** The warnings of a body that takes its node back from another writer. */
     owned: () => logged.filter((entry) => entry.message.includes("TRANSFORM_OWNED")),
-    dispose: () => handle.dispose(),
   };
 }
 
-type World = Awaited<ReturnType<typeof open>>;
+type World = Awaited<ReturnType<typeof worldOf>>;
 
+/** Run `body` on a real engine at 60 steps, released after. */
 async function withWorld(kind: Kind, body: (world: World) => Promise<void>): Promise<void> {
-  const world = await open(kind);
+  const logged: GwenLogEntry[] = [];
+  const handle = await createRealEngine({
+    variant: kind === "2d kinematic" ? "physics2d" : "physics3d",
+    maxEntities: 32,
+    physicsHz: 60,
+    scenes: true,
+    logger: { providers: [{ handle: (entry) => void logged.push(entry) }] },
+  });
   try {
-    await body(world);
+    await body(await worldOf(kind, handle, logged));
   } finally {
-    await world.dispose();
+    await handle.dispose();
   }
 }
 
