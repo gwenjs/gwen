@@ -10,6 +10,7 @@ import {
   requestedPaths,
   serveBuild,
   serveDev,
+  storeDependency,
   type Game,
   type GameOptions,
   type GamePackage,
@@ -20,6 +21,7 @@ declare global {
   var __providerDevCameraX: number | null | undefined;
   var __providerDevFrames: number | undefined;
   var __providerDevGameHost: unknown;
+  var __providerDevLinked: number | undefined;
   var __providerDevPackageHost: unknown;
   var __providerDevState: string | undefined;
 }
@@ -134,6 +136,77 @@ async function expectOneCameraCore(page: Page, url: string): Promise<void> {
   expect(await cameraX(page)).toBe(100);
   expect(cameraCoreFiles(paths)).toHaveLength(1);
 }
+
+/** A dependency a linked package and an installed one import, and no game source. */
+const LIB = "fixture-provider-dev-lib";
+const LINKED: GamePackage = { fixture: "linked", linked: true, built: true };
+const SHARER: GamePackage = { fixture: "sharer" };
+/** The config that names the linked package in `plugins`, so no module declares it. */
+const LINKED_ROW =
+  'import { defineConfig } from "@gwenjs/app";\nimport sharer from "fixture-provider-dev-sharer/module";\nexport default defineConfig({ mainScene: "main", modules: [sharer], plugins: [{ src: "fixture-provider-dev-linked", export: "LinkedPlugin" }] });\n';
+
+/** The page opens after the first optimizer run: it loads once, with `LIB` in that run. */
+async function expectOneColdLoad(page: Page, root: string): Promise<void> {
+  const served = await dev(root);
+  await firstRun(root);
+  expect
+    .soft(prebundled(root).filter((id) => id === LIB || id.endsWith(`> ${LIB}`)))
+    .not.toEqual([]);
+  const errors = pageErrors(page);
+  let loads = 0;
+  page.on("load", () => {
+    loads += 1;
+  });
+  await page.goto(served.url);
+  await expect.poll(() => page.evaluate(() => globalThis.__providerDevLinked)).toBe(1);
+  // A late run of the optimizer reloads the page after the plugin first ran.
+  await page.waitForTimeout(3000);
+
+  expect.soft(errors).toEqual([]);
+  expect.soft(loads).toBe(1);
+  expect(
+    served.terminal.filter((line) =>
+      /optimized dependencies changed|Failed to resolve dependency/.test(line),
+    ),
+  ).toEqual([]);
+}
+
+test("a linked module and an installed one load once when cold", async ({ page }) => {
+  const { root } = game({
+    packages: [LINKED, SHARER],
+    links: ["renderer-core"],
+    files: { ...dependency(LIB), ...dependency(`${LIB}-declared`) },
+  });
+  await expectOneColdLoad(page, root);
+});
+
+test("a linked config row and an installed module load once when cold", async ({ page }) => {
+  const { root } = game({
+    packages: [LINKED, SHARER],
+    links: ["renderer-core"],
+    files: {
+      ...dependency(LIB),
+      ...dependency(`${LIB}-declared`),
+      "gwen.config.ts": LINKED_ROW,
+    },
+  });
+  await expectOneColdLoad(page, root);
+});
+
+test("a dependency the game root cannot resolve loads once when cold", async ({ page }) => {
+  for (const files of [{}, { "gwen.config.ts": LINKED_ROW }]) {
+    const { root } = game({
+      packages: [LINKED, SHARER],
+      links: ["renderer-core"],
+      files: { ...dependency(`${LIB}-declared`), ...files },
+    });
+    storeDependency(root, LIB, ["fixture-provider-dev-linked", "fixture-provider-dev-sharer"]);
+    expect(existsSync(join(root, "node_modules", LIB))).toBe(false);
+    const own = await page.context().newPage();
+    await expectOneColdLoad(own, root);
+    await own.close();
+  }
+});
 
 test("a package and the entry share one copy of camera-core", async ({ page }) => {
   const { root } = game(CAMERA_GAME);
