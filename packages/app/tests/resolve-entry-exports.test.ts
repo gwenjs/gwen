@@ -33,4 +33,19 @@ describe("@gwenjs/app/resolve entry", () => {
 
     expect(readFileSync(file, "utf8")).toMatch(/export type \{[^}]*\bPackageIssue\b/);
   });
+
+  it("snapshot and README list readListedPackages", () => {
+    const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    const snapshot: unknown = JSON.parse(read("public-api.snap.json"));
+    const [prose, ...regions] = read("README.md").split("<!-- readme-exports:start ");
+
+    expect(snapshot).toHaveProperty(
+      ["./resolve", "values"],
+      expect.arrayContaining(["readListedPackages"]),
+    );
+    expect(regions.find((region) => region.startsWith("./resolve "))).toContain(
+      "`readListedPackages`",
+    );
+    expect(prose?.split("`readListedPackages(root)`")).toHaveLength(2);
+  });
 });
