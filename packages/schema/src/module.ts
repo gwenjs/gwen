@@ -11,6 +11,7 @@
  * @module
  */
 
+import type { GwenBroughtModules } from "./module-slots";
 import type { DeepPartial } from "./config.js";
 import type { GwenImplements } from "./contract-entries.js";
 import type { GwenConfigIssue } from "./engine-config.js";
@@ -384,6 +385,12 @@ export interface GwenModuleDefinition<Options extends object = Record<string, ne
    * something other than an array, is an `APP:CONFIG_INVALID` issue at `<module>.features`.
    */
   features?: readonly GwenModuleFeature[] | GwenModuleFeaturesFn<Options>;
+
+  /**
+   * The modules this one brings, by slot name. Read from the resolved options before any `setup`,
+   * so it must be pure. A slot name is public: a game reaches it with the key `modules` of the call.
+   */
+  modules?(options: Options): GwenBroughtModules | Promise<GwenBroughtModules>;
 
   /**
    * Checks resolved options for this module.
