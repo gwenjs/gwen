@@ -78,7 +78,7 @@ export default defineConfig({
 import { defineScene, onEnter } from "@gwenjs/core/scene";
 import { useGravity } from "@gwenjs/physics2d";
 
-export const Moon = defineScene("docs-physics2d-moon-fr", () => {
+export const Moon = defineScene("docs-physics2d-moon", () => {
   const gravity = useGravity({ y: 80 }); // unités du monde par seconde au carré
 
   onEnter(() => {
@@ -90,7 +90,7 @@ export const Moon = defineScene("docs-physics2d-moon-fr", () => {
 
 - Les options sont `{ x?, y? }`, en unités du monde par seconde au carré. Un axe omis est celui de `gravity` dans la configuration, pour `set` aussi : `set` donne une valeur entière.
 - La gravité tient du `onEnter` de la scène jusqu'à ce qu'on la quitte. Une scène gardée endormie la rend, et la reprend à son réveil.
-- La dernière scène entrée l'emporte. Un calque avec sa propre gravité masque celle de la scène du dessous jusqu'à sa fermeture. Sans aucune scène, la configuration s'applique.
+- La dernière scène entrée l'emporte. Un overlay avec sa propre gravité remplace celle de la scène du dessous jusqu'à sa fermeture. Sans aucune scène, la configuration s'applique.
 - Un héros cinématique ajoute sa propre gravité : passez le même nombre aux deux.
 - `gravityScale` multiplie toujours.
 - Une plateforme à sens unique et un personnage suivent le signe de Y : avec une gravité vers le haut, ils retiennent par dessous. Avec une gravité de 0 en Y, une plateforme à sens unique retient son côté +Y, comme avec la configuration.

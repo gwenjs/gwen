@@ -9,7 +9,7 @@ import { startScenes } from "@gwenjs/core/testing";
 import { createEngine } from "@gwenjs/core/node";
 import { entityIndex, type EntityId, type GwenLogEntry } from "@gwenjs/schema";
 import { defineActor, definePrefab, useActor } from "#gwen/actor";
-import { createLogger, type GwenEngine } from "#gwen/core";
+import type { GwenEngine } from "#gwen/core";
 import { defineScene, onEnter, onPreload, useScenes, type SceneFactory } from "#gwen/scene";
 import { onUpdate } from "#gwen/system";
 import { disposeWorlds, openEngine, thrown } from "../support/build-world";
@@ -139,9 +139,10 @@ async function alone() {
 describe("useGravity 2D", () => {
   it("new gravity from the next step", async () => {
     const warnings: string[] = [];
-    const logger = createLogger("test", {
+    const logger = {
       providers: [{ handle: (entry: GwenLogEntry) => void warnings.push(entry.message) }],
-    });
+    };
+    const suspect = () => warnings.filter((line) => line.includes("SUSPECT_GRAVITY")).length;
     const moon = gravityScene("moon", { y: 80 });
     const world = await open(
       [Menu(), moon.scene],
@@ -158,7 +159,13 @@ describe("useGravity 2D", () => {
 
     moon.set();
     expect(await world.pull(), "no option is the config").toEqual({ x: 150, y: 500 });
-    expect(warnings.filter((line) => line.includes("SUSPECT_GRAVITY"))).toEqual([]);
+    // Weak enough for the warning of a config: a scene asking for it is not warned.
+    moon.set({ x: 0, y: 1 });
+    expect(await world.pull()).toEqual({ x: 0, y: 1 });
+    expect(suspect()).toBe(0);
+    // The same value in a config is: the logger of this test hears the warning.
+    await open([Menu()], { pixelsPerMeter: 50, gravity: { x: 0, y: 1 } }, logger);
+    expect(suspect()).toBe(__GWEN_DEV__ ? 1 : 0);
   });
 
   it("a sleeping crate wakes on a change only", async () => {
