@@ -42,8 +42,17 @@ interface Write {
   readonly value: unknown;
 }
 
-/** What a write says: options of the module of the slot, or with `mod` another module. */
+/** What `modules()` gives a slot. */
+export interface Given {
+  /** Made by `optionalModule`: a write can be `false`. */
+  readonly optional: boolean;
+  /** The module of the slot, `undefined` when it has none or it is not loaded yet. */
+  readonly entry: () => GwenModuleCall | GwenModuleBare | undefined;
+}
+
+/** What a write says: options of the module of the slot, with `mod` another module, or `off`. */
 interface Said {
+  readonly off?: true;
   readonly mod?: GwenModuleCall["module"];
   readonly options: Readonly<Record<string, unknown>>;
   readonly changes: unknown;
@@ -60,12 +69,13 @@ export function byEntry(a: { readonly path: string }, b: { readonly path: string
 }
 
 /** What a written value says, or what was expected instead. */
-function read(value: unknown): Said | string {
+function read(value: unknown, optional: boolean): Said | string {
   if (isGwenModuleCall(value) || isGwenModuleBare(value)) return readEntry(value);
   if (isPlainRecord(value) && value["kind"] !== "gwen:optional-slot") {
     const { modules: changes, ...options } = value;
     return { options, changes };
   }
+  if (value === false && optional) return { off: true, options: {}, changes: undefined };
   if (value === false) return "options or a module: the slot is not optional";
   return "options of the slot, a module, or undefined";
 }
@@ -107,7 +117,7 @@ function refuseConflicts(
 ): void {
   const said = ({ mod, value }: Change) =>
     mod === undefined ? formatReceived(value) : `module "${mod.meta.name}"`;
-  const differ = (a: Change, b: Change) => a.mod?.meta.name !== b.mod?.meta.name;
+  const differ = (a: Change, b: Change) => a.off !== b.off || a.mod?.meta.name !== b.mod?.meta.name;
   const [first, ...rest] = changes.filter((change) => change.by === undefined).sort(byEntry);
   for (const other of rest) {
     if (first === undefined || !differ(first, other)) continue;
@@ -118,42 +128,48 @@ function refuseConflicts(
   for (const [at, a] of kits.entries()) {
     for (const b of kits.slice(at + 1)) {
       if (above(a, b) || above(b, a) || !differ(a, b)) continue;
-      if (changes.some((high) => high.mod && above(high, a) && above(high, b))) continue;
+      // From above, a module or `false` settles. Against a `false`, options settle too.
+      const settles = (high: Change) => high.mod || high.off || a.off || b.off;
+      if (changes.some((high) => settles(high) && above(high, a) && above(high, b))) continue;
       const received = `${said(a)} from "${a.by}", ${said(b)} from "${b.by}"`;
       issues.push({ path: b.path, expected: AGREE, received, owner: b.by ?? owner });
     }
   }
 }
 
-/** The slot at `path`, which `modules()` gives `value`: nothing when it ends with no module. */
+/** The slot at `path`, which `modules()` gives `given`: nothing when it ends with no module. */
 export function changedSlot(
   owner: string,
   path: string,
-  value: GwenModuleCall | GwenModuleBare | undefined,
+  given: Given,
   writes: readonly Write[],
   above: Above,
   issues: GwenConfigIssue[],
 ): Slot[] {
   const changes = writes.flatMap((write): Change[] => {
-    const said = read(write.value);
+    const said = read(write.value, given.optional);
     if (typeof said !== "string") return [{ ...write, ...said, slotOf: owner }];
     const received = formatReceived(write.value);
     issues.push({ path: write.path, expected: said, received, owner });
     return [];
   });
   refuseConflicts(owner, changes, above, issues);
-  const replacers = changes.filter(
-    (change) => change.mod && !changes.some((other) => other.mod && above(other, change)),
+  const on = changes.filter((change) => !change.off);
+  // A `false` holds unless a write above it turns the slot on again.
+  if (changes.some((change) => change.off && !on.some((high) => above(high, change)))) return [];
+  const replacers = on.filter(
+    (change) => change.mod && !on.some((other) => other.mod && above(other, change)),
   );
   const mod = replacers[0]?.mod;
   if (mod === undefined) {
+    const value = given.entry();
     if (value === undefined) return [];
     const held = readEntry(value);
     const own = { by: owner, slotOf: owner, path, options: held.options, changes: held.changes };
-    return [{ path, mod: held.mod, requests: [own, ...changes] }];
+    return [{ path, mod: held.mod, requests: [own, ...on] }];
   }
   // The options for the replaced module drop: the ones of the writers below a replacer.
-  const requests = changes.filter((change) =>
+  const requests = on.filter((change) =>
     change.mod
       ? replacers.includes(change) && change.mod.meta.name === mod.meta.name
       : !replacers.some((replacer) => above(replacer, change)),

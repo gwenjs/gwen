@@ -1,11 +1,13 @@
 /** @file The modules of a project with the ones they bring (Node.js only). No `setup` runs here. */
 
 import { inspect, isDeepStrictEqual } from "node:util";
-import { isGwenModuleBare, isGwenModuleCall, type AnyGwenModule } from "@gwenjs/kit/module";
-import { formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
+import type { AnyGwenModule } from "@gwenjs/kit/module";
+import { formatReceived, type GwenConfigIssue, type GwenOptionalSlot } from "@gwenjs/schema";
 import type { ResolvedGwenConfig } from "./config";
 import { causeText } from "./error-codes";
 import { isPlainRecord, mergeLayers, recordOf } from "./merge";
+import { isModuleEntryValue } from "./module-entry-value";
+import { loadSlot } from "./module-load";
 import type { LoadedModule } from "./module-prepare";
 import { byEntry, changedSlot, writesOf, type Request, type Slot } from "./module-slots";
 
@@ -31,10 +33,17 @@ export interface InstalledModule {
   readonly broughtBy?: string;
 }
 
+/** The optional slots of one build. */
+interface Loads {
+  /** By owner and slot: the last call of `load`, and the options of the owner then, as text. */
+  readonly given: Map<string, { options: string; value: unknown; calls: number }>;
+  /** The calls of `load` the last read asks for. */
+  due: (() => Promise<void>)[];
+}
+
 /** A `modules()` that still changes after this many reads is not pure. */
 const READS = 64;
 const UNCUT = { depth: null, maxArrayLength: null, maxStringLength: null, getters: true };
-const LATER = "list the module in `modules` with its options; optional slots come later";
 
 /** The nodes reached from `roots` through the slots of the last read. */
 function walk(roots: readonly LoadedModule[], slots: ReadonlyMap<string, readonly Slot[]>) {
@@ -105,11 +114,53 @@ function above(a: Request, b: Request, reach: Reach): boolean {
   return a.by === undefined || (reach.get(a.by)?.has(b.by) ?? false);
 }
 
+function isOptionalSlot(value: unknown): value is GwenOptionalSlot {
+  return (
+    isPlainRecord(value) &&
+    value["kind"] === "gwen:optional-slot" &&
+    typeof value["load"] === "function"
+  );
+}
+
+/**
+ * The module of an optional slot: what `load` gave it last. A call is due when the slot has none,
+ * or when the options of its owner changed since. Until then the module stays in the graph.
+ */
+function loadedEntry(
+  slot: GwenOptionalSlot,
+  at: { readonly owner: string; readonly name: string; readonly path: string },
+  options: string,
+  loads: Loads,
+  issues: GwenConfigIssue[],
+) {
+  const { owner, path } = at;
+  return () => {
+    const key = JSON.stringify([owner, at.name]);
+    const held = loads.given.get(key);
+    const calls = held?.calls ?? 0;
+    if (held?.options !== options && calls < READS) {
+      loads.due.push(async () => {
+        const value = await loadSlot(slot, path, owner);
+        loads.given.set(key, { options, value, calls: calls + 1 });
+      });
+    } else if (held?.options !== options) {
+      const expected = `options of "${owner}" that stop changing`;
+      issues.push({ path, expected, received: `others after ${READS} calls of \`load\``, owner });
+    }
+    if (held === undefined) return undefined;
+    if (isModuleEntryValue(held.value)) return held.value;
+    const expected = "`load` that gives a module, called or bare";
+    issues.push({ path, expected, received: formatReceived(held.value), owner });
+    return undefined;
+  };
+}
+
 /** The modules `modules()` of `node` gives, by slot. Each one it cannot give is an issue. */
 async function slotsOf(
   node: Node,
   order: readonly string[],
   reach: Reach,
+  loads: Loads,
   issues: GwenConfigIssue[],
 ): Promise<readonly Slot[]> {
   const { mod } = node.entry;
@@ -119,9 +170,12 @@ async function slotsOf(
     return [];
   };
   let given: unknown = {};
+  let asked = "";
   try {
     if (mod.modules !== undefined) {
-      given = await mod.modules(mergeLayers({ ...mod.defaults }, over({}, node.requests, order)));
+      const options = mergeLayers({ ...mod.defaults }, over({}, node.requests, order));
+      asked = inspect(options, UNCUT);
+      given = await mod.modules(options);
     }
   } catch (cause) {
     const received = `modules() of "${owner}" threw: ${causeText(cause)}`;
@@ -135,13 +189,19 @@ async function slotsOf(
   const higher = (a: Request, b: Request) => above(a, b, reach);
   for (const [slot, value] of Object.entries(given)) {
     const path = `${node.path}.modules.${slot}`;
-    const held = isGwenModuleCall(value) || isGwenModuleBare(value) ? value : undefined;
-    if (held !== undefined || value === false || value === undefined) {
-      const writes = written.filter((write) => write.slot === slot);
-      slots.push(...changedSlot(owner, path, held, writes, higher, issues));
-    } else if (isPlainRecord(value) && value["kind"] === "gwen:optional-slot") {
-      refuse(path, LATER, "an optional slot");
-    } else refuse(path, "a module, called or bare, false or undefined", formatReceived(value));
+    const lazy = isOptionalSlot(value) ? value : undefined;
+    const held = isModuleEntryValue(value) ? value : undefined;
+    if (lazy === undefined && held === undefined && value !== false && value !== undefined) {
+      refuse(path, "a module, called or bare, false or undefined", formatReceived(value));
+      continue;
+    }
+    const entry =
+      lazy === undefined
+        ? () => held
+        : loadedEntry(lazy, { owner, name: slot, path }, asked, loads, issues);
+    const writes = written.filter((write) => write.slot === slot);
+    const from = { optional: lazy !== undefined, entry };
+    slots.push(...changedSlot(owner, path, from, writes, higher, issues));
   }
   return slots;
 }
@@ -285,14 +345,31 @@ export async function resolveModuleGraph(
   });
   const text = (slots: readonly Slot[] = []) => inspect(slots, UNCUT);
   let slots = new Map<string, readonly Slot[]>();
-  for (let read = 1; ; read += 1) {
+  const loads: Loads = { given: new Map(), due: [] };
+  let loaded = false;
+  for (let read = 1; ; ) {
     const nodes = walk(roots, slots);
     const order = orderOf(nodes);
     const reach = reachOf(order, nodes);
     const issues: GwenConfigIssue[] = [];
     const next = new Map<string, readonly Slot[]>();
-    for (const [name, node] of nodes) next.set(name, await slotsOf(node, order, reach, issues));
+    loads.due = [];
+    for (const [name, node] of nodes) {
+      next.set(name, await slotsOf(node, order, reach, loads, issues));
+    }
     const moved = [...next.keys()].find((name) => text(next.get(name)) !== text(slots.get(name)));
+    // `load` runs once the graph is stable without it: what turns a slot off is known by then.
+    if (moved === undefined && loads.due.length > 0) {
+      for (const load of loads.due) await load();
+      loaded = true;
+      continue;
+    }
+    // A module loaded again may print as the one it replaces: walk the new one too.
+    if (moved === undefined && loaded) {
+      loaded = false;
+      slots = next;
+      continue;
+    }
     // A cycle is judged on the last read only: a change can remove the one of an earlier read.
     const chain = moved === undefined || read === READS ? cycleOf(nodes) : undefined;
     if (chain !== undefined) {
@@ -317,5 +394,6 @@ export async function resolveModuleGraph(
       return refused(nodes.get(moved)?.path ?? "modules", expected, received, moved);
     }
     slots = next;
+    read += 1;
   }
 }
