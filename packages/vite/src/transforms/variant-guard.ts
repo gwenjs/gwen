@@ -1,7 +1,8 @@
 /**
  * `gwen:variant-guard` raises `VITE:VARIANT_REQUIRED` when a project module value-imports a
  * package (or a subpath of one) whose `./module` declares a core build (`meta.coreBuild.id`)
- * and the resolved build differs from it, or the package is not in the resolved modules.
+ * and the resolved build differs from it, or no module of the app has the package's name: it is
+ * not in `modules` and brought by no module.
  * It never edits the source.
  *
  * Checked: `import`, `export ... from`, `export * from`, `import("literal")` (a string or a
@@ -19,7 +20,6 @@ import { ViteErrorCodes } from "../errors.generated.js";
 import { walk, type Node } from "../oxc/index.js";
 import { pathWithoutQuery } from "../pipeline/parse.js";
 import type { GwenSourceTransform, TransformEdit } from "../pipeline/types.js";
-import { moduleValueName, type GwenModuleBare, type GwenModuleCall } from "@gwenjs/kit/module";
 import { bareName, createPackageBuildLookup } from "./package-build.js";
 
 type Variant = GwenEngineConfig["variant"];
@@ -29,8 +29,8 @@ export interface VariantGuardOptions {
   readonly root: string;
   /** Resolved engine variant of the build. */
   readonly variant: Variant;
-  /** Resolved entries of `modules` (`gwenConfig.modules`): a module call or a bare module. */
-  readonly declaredModules: readonly (GwenModuleCall | GwenModuleBare)[];
+  /** Names of `GwenApp.modules`: the modules listed in `modules` and those they bring. */
+  readonly declaredModules: readonly string[];
 }
 
 /** One module reference: the node to point at and the specifier text. */
@@ -119,7 +119,7 @@ function relativeToRoot(root: string, id: string): string | null {
 export function createVariantGuard(options: VariantGuardOptions): GwenSourceTransform {
   const root = normalizeRoot(options.root);
   const lookup = createPackageBuildLookup(root);
-  const declared = new Set(options.declaredModules.map((entry) => moduleValueName(entry)));
+  const declared = new Set(options.declaredModules);
   return {
     name: "gwen:variant-guard",
     async run(program, ctx) {
@@ -150,8 +150,8 @@ export function createVariantGuard(options: VariantGuardOptions): GwenSourceTran
           ctx.raise(
             ViteErrorCodes.VARIANT_REQUIRED,
             reference.node,
-            `${rel} imports ${spec}, but "${pkg}" is not in modules (the build is "${options.variant}").`,
-            `Add "${pkg}" to modules in gwen.config.ts, or remove the import.`,
+            `${rel} imports ${spec}, but "${pkg}" is not in modules and brought by no module (the build is "${options.variant}").`,
+            `Add "${pkg}", or a kit that brings it, to modules in gwen.config.ts, or remove the import.`,
           );
         }
       }

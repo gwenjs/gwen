@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, it } from "vitest";
-import { defineGwenModule } from "@gwenjs/kit/module";
+import { defineGwenModule, moduleValueName } from "@gwenjs/kit/module";
 import { createVariantGuard } from "../../src/transforms/variant-guard.js";
 import { runPipeline } from "./helpers.js";
 
@@ -32,17 +32,21 @@ it("a value entry declares its package for the guard", async () => {
   const declared = createVariantGuard({
     root,
     variant: "physics2d",
-    declaredModules: [physics({})],
+    declaredModules: [moduleValueName(physics({}))],
   });
   await expect(runPipeline(BODY_2D, { id, root, units: [declared] })).resolves.toBeNull();
 
-  const bare = createVariantGuard({ root, variant: "physics2d", declaredModules: [physics] });
+  const bare = createVariantGuard({
+    root,
+    variant: "physics2d",
+    declaredModules: [moduleValueName(physics)],
+  });
   await expect(runPipeline(BODY_2D, { id, root, units: [bare] })).resolves.toBeNull();
 
   const undeclared = createVariantGuard({
     root,
     variant: "physics2d",
-    declaredModules: [other({})],
+    declaredModules: [moduleValueName(other({}))],
   });
   await expect(runPipeline(BODY_2D, { id, root, units: [undeclared] })).rejects.toMatchObject({
     code: "VITE:VARIANT_REQUIRED",
