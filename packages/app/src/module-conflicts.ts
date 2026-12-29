@@ -80,14 +80,18 @@ export function replacedLists(
     const at = written.find((each) => valueAt(each.options, keys) !== undefined);
     const set = kits.filter((kit) => valueAt(kit.options, keys) !== undefined);
     const inForce = set.filter((kit) => !set.some((high) => above(high, kit)));
-    const last = new Map(inForce.map((kit) => [kit.by ?? "", valueAt(kit.options, keys)]));
-    const lost = [...last].flatMap(([module, list]) => {
-      if (!Array.isArray(list)) return [];
-      const gone = list.filter(
-        (item: unknown) => !items.some((kept) => isDeepStrictEqual(kept, item)),
-      );
-      return gone.length === 0 ? [] : [{ module, items: gone }];
-    });
+    const has = (all: readonly unknown[], item: unknown) =>
+      all.some((each) => isDeepStrictEqual(each, item));
+    // One module can bring this one twice: the items of its lists are joined.
+    const dropped = new Map<string, unknown[]>();
+    for (const { by = "", options } of inForce) {
+      const list = valueAt(options, keys);
+      for (const item of Array.isArray(list) ? list : []) {
+        const gone = dropped.get(by) ?? [];
+        if (!has(items, item) && !has(gone, item)) dropped.set(by, [...gone, item]);
+      }
+    }
+    const lost = [...dropped].map(([module, gone]) => ({ module, items: gone }));
     return at === undefined || lost.length === 0
       ? []
       : [{ path: [at.path, ...keys].join("."), lost }];

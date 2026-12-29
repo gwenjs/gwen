@@ -523,6 +523,8 @@ export const tuned = platformer({
 
 The brought modules run before yours. The game wins over your module, which wins over the defaults. `false` removes the module for your module only.
 
+Two modules that disagree, neither above the other, fail the build: the message gives the line to write in your config. A list is replaced, never merged.
+
 ## Contract Entries
 
 A package that draws does not have to name a renderer. It imports a contract entry, `#gwen/<entry>`, and the build links the entry to the module of the project that implements it. The entries are the keys of `GwenContractEntries` (`visual`, `hud`).

@@ -137,6 +137,42 @@ function refuseConflicts(
   }
 }
 
+/** The calls of a module that no module above them replaces with another call. */
+function replacersOf(on: readonly Change[], above: Above): Change[] {
+  return on.filter((change) => change.mod && !on.some((high) => high.mod && above(high, change)));
+}
+
+/**
+ * What modules ask of `mod` in a slot that the game gives `mod` with a call: the requests that no
+ * module above them replaced with a module or `false`. Plain options are for the module below them.
+ */
+function underCall(
+  owner: string,
+  path: string,
+  value: GwenModuleCall | GwenModuleBare | undefined,
+  mod: AnyGwenModule,
+  changes: readonly Change[],
+  above: Above,
+): Request[] {
+  const held = value === undefined ? undefined : readEntry(value);
+  const kits = changes.filter((change) => change.by !== undefined);
+  const replaces = (change: Change) => change.mod !== undefined || change.off === true;
+  const isMod = (change: Change) => change.mod?.meta.name === mod.meta.name;
+  const own = held?.mod.meta.name === mod.meta.name;
+  const requests: Request[] = kits.filter((request) => {
+    if (request.off || kits.some((high) => replaces(high) && above(high, request))) return false;
+    if (request.mod) return isMod(request);
+    const below = replacersOf(
+      kits.filter((call) => above(request, call)),
+      above,
+    );
+    return below.length > 0 ? below.some(isMod) : own || replacersOf(kits, above).some(isMod);
+  });
+  if (!own || kits.some(replaces)) return requests;
+  const { options, changes: below } = held;
+  return [{ by: owner, slotOf: owner, path, options, changes: below }, ...requests];
+}
+
 /** The slot at `path`, which `modules()` gives `given`: nothing when it ends with no module. */
 export function changedSlot(
   owner: string,
@@ -157,9 +193,7 @@ export function changedSlot(
   const on = changes.filter((change) => !change.off);
   // A `false` holds unless a write above it turns the slot on again.
   if (changes.some((change) => change.off && !on.some((high) => above(high, change)))) return [];
-  const replacers = on.filter(
-    (change) => change.mod && !on.some((other) => other.mod && above(other, change)),
-  );
+  const replacers = replacersOf(on, above);
   const mod = replacers[0]?.mod;
   if (mod === undefined) {
     const value = given.entry();
@@ -175,12 +209,8 @@ export function changedSlot(
       : !replacers.some((replacer) => above(replacer, change)),
   );
   if (replacers[0]?.by !== undefined) return [{ path, mod, requests }];
-  // The slot without the game, the calls of `mod` first. `load` does not run for this read.
-  const other = ({ mod: put }: Change) => (put && put.meta.name !== mod.meta.name ? 1 : 0);
-  const kits = changes.filter((change) => change.by !== undefined);
-  kits.sort((a, b) => other(a) - other(b));
-  const entry = given.optional ? () => undefined : given.entry;
-  const [under] = changedSlot(owner, path, { ...given, entry }, kits, above, []);
-  const replaced = under?.mod.meta.name === mod.meta.name ? under.requests : [];
+  // `load` does not run for a slot the game gives a module: an optional slot's own module is unread.
+  const value = given.optional ? undefined : given.entry();
+  const replaced = underCall(owner, path, value, mod, changes, above);
   return [{ path, mod, requests, replaced }];
 }

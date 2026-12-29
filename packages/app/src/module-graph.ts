@@ -303,11 +303,13 @@ function requestIssues(
       );
       const high = over(under, [...higher, ...asked], order);
       const sides = [mergeLayers(first.options, high), mergeLayers(second.options, high)];
+      const from = ({ by, path }: Request) =>
+        first.by === second.by ? `from "${by}" at ${path}` : `from "${by}"`;
       for (const [keys, a, b] of differences(sides[0], sides[1])) {
         issues.push({
           path: [second.path, ...keys].join("."),
           expected: `one value: ${settling(keys)}`,
-          received: `${formatReceived(a)} from "${first.by}", ${formatReceived(b)} from "${second.by}"`,
+          received: `${formatReceived(a)} ${from(first)}, ${formatReceived(b)} ${from(second)}`,
           owner: second.by ?? owner,
           conflictsWith: first.by ?? owner,
         });
