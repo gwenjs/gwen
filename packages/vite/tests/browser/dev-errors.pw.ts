@@ -315,6 +315,90 @@ export const level = defineScene("level", () => {
   await expectRepaired(page);
 });
 
+/** A `Forest` zone of `zone-hmr-app` whose setup does `body`. */
+const forestThat = (body: string): string => `export const Forest = defineZone("Forest", {
+  area: { x: 0, y: 0, width: 100, height: 100 },
+  setup() {
+    ${body}
+  },
+});
+`;
+
+test("a failed zone: one message, gone after the good save", async ({ page }) => {
+  const app = await open({
+    fixture: "zone-hmr-app",
+    files: { "src/zones/forest.ts": forestThat('throw new Error("zone boom");') },
+  });
+  await page.goto(app.url);
+  await expect(alerts(page)).toContainText("zone Forest");
+  // A zone rebuilt by a save reports under another `source`: the same owner.
+  app.edit("src/zones/forest.ts", () => forestThat('throw new Error("swap boom");'));
+  await expect(alerts(page)).toContainText("swap boom");
+  await expect(alerts(page)).toContainText("zone Forest");
+  await expect(alerts(page)).toHaveCount(1);
+  app.edit("src/zones/forest.ts", () => forestThat('globalThis.__zoneSetup = "fixed";'));
+  await expect.poll(() => page.evaluate(() => globalThis.__zoneSetup)).toBe("fixed");
+  await expect(alerts(page)).toHaveCount(0);
+});
+
+test("a rejected plugin install: gone after the good save", async ({ page }) => {
+  const plug = `import { definePlugin } from "@gwenjs/kit/plugin";
+
+export default definePlugin(() => ({
+  name: "my:plug",
+  setup() {},
+}));
+`;
+  const app = await boot(page, { files: { "src/plugins/plug.ts": plug } });
+  const name = 'name: "my:plug",';
+  const by = `${name} requires: { plugins: ["nope"] },`;
+  const repair = save(app, "src/plugins/plug.ts", name, by);
+  await expect(alerts(page)).toContainText("my:plug");
+  await expect(alerts(page)).toContainText("nope");
+  repair();
+  await expect.poll(() => app.terminal.join("\n")).toContain("applied plugin my:plug (1)");
+  await expectRepaired(page);
+});
+
+test("closed, then a save that still fails: shown again", async ({ page }) => {
+  const scene = `import { defineScene, onEnter } from "@gwenjs/core/scene";
+import { helper } from "../util/helper";
+
+export const menu = defineScene("menu", () => {
+  onEnter(helper);
+});
+`;
+  const helper = (body: string): string => `export function helper(): void {
+  ${body}
+}
+`;
+  const file = "src/util/helper.ts";
+  const app = await boot(page, { files: { "src/scenes/menu.ts": scene, [file]: helper("") } });
+  const close = async (): Promise<void> => {
+    await alerts(page).getByRole("button").click();
+    await expect(alerts(page)).toHaveCount(0);
+  };
+  const saveMenu = (): void => app.edit("src/scenes/menu.ts", (text) => `${text}// saved\n`);
+
+  app.edit(file, () => helper('throw new Error("helper boom");'));
+  await expect(alerts(page)).toContainText(`${file}:2`);
+  await close();
+  // The file of the throw is not the one that accepts the update.
+  saveMenu();
+  await expect(alerts(page)).toContainText("helper boom");
+  // The same message from a new line: the place follows.
+  app.edit(file, () => helper('\n\n  throw new Error("helper boom");'));
+  await expect(alerts(page)).toContainText(`${file}:4`);
+  await expect(alerts(page)).toHaveCount(1);
+  // A thrown string has no stack.
+  app.edit(file, () => helper('throw "str boom";'));
+  await expect(alerts(page)).toContainText("str boom");
+  await close();
+  saveMenu();
+  await expect(alerts(page)).toContainText("str boom");
+  await expect(alerts(page)).toHaveCount(1);
+});
+
 test("stop clears; stack save at count 0 keeps", async ({ page }) => {
   // Two functions that throw once, outside the owner of their file: an error of the page.
   const level = `import { defineScene } from "@gwenjs/core/scene";
