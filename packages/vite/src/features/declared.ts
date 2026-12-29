@@ -12,6 +12,7 @@
 import type { CallExpression, Node, Program } from "oxc-parser";
 import type { GwenFeatureRule } from "@gwenjs/schema";
 import { walk } from "../oxc/index.js";
+import { argumentRead, argumentWritten } from "./argument-value.js";
 import { constantNumber } from "./constant-number.js";
 import { importReferences, type ImportReference } from "./import-references.js";
 import type { DeclaredRule } from "./names.js";
@@ -77,6 +78,9 @@ function whatOf(rule: DeclaredRule): string {
   if (rule.rule.what !== undefined) return `${rule.rule.what} (${rule.module})`;
   if ("service" in rule.rule) return `the "${rule.rule.service}" service`;
   if ("import" in rule.rule) return `\`${rule.rule.import}\` of ${rule.rule.from}`;
+  if (!("option" in rule.rule)) {
+    return `\`${argumentWritten(rule.rule)}\` of ${rule.rule.from}`;
+  }
   const value = rule.rule.value === undefined ? "" : `: ${JSON.stringify(rule.rule.value)}`;
   return `\`${rule.rule.option}${value}\` on \`${rule.rule.call}()\` of ${rule.rule.from}`;
 }
@@ -254,6 +258,11 @@ class Declared {
       return;
     }
     if (!("call" in rule.rule)) return;
+    if (!("option" in rule.rule)) {
+      const read = argumentRead(call, rule.rule);
+      if (read !== "no") this.add(rule, call, read !== "sure", read === "sure" ? "" : read);
+      return;
+    }
     const index = rule.rule.argument;
     const spreadBefore = call.arguments.some(
       (argument, at) => argument.type === "SpreadElement" && (index === undefined || at <= index),
@@ -268,7 +277,7 @@ class Declared {
 
   /** Looks for the option in an object literal, at any depth. */
   private readValue(rule: DeclaredRule, node: Node): void {
-    if (!("call" in rule.rule) || holdsNoOption(node)) return;
+    if (!("option" in rule.rule) || holdsNoOption(node)) return;
     if (node.type === "ArrayExpression") {
       for (const element of node.elements) if (element !== null) this.readValue(rule, element);
       return;

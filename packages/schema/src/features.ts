@@ -78,6 +78,10 @@ export type GwenFeaturesConfig = Partial<Record<GwenFeatureName, boolean>>;
  * - `call` + `option`: a call of that export of `from` sets the key `option` in an object
  *   literal argument, at any depth. `argument` (0-based) names the one argument to read; absent,
  *   every argument is read. With `value`, only that literal counts.
+ * - `call` + `argument` + `value`, no `option`: the argument of that index of the call is compared
+ *   with `value` (`defineAsset("image", url)`). A readable literal or constant number that differs,
+ *   or an absent argument, is no use. An argument the build cannot read, or a spread at or before
+ *   it, turns the feature on.
  * - `service`: the code can reach that service. Its key is an array element, the first argument
  *   of `inject`, `tryInject`, `useService` or `watchService`, or the second argument of
  *   `optionalService`. In these calls a key the build cannot read counts too. It is always a doubt.
@@ -98,6 +102,13 @@ export type GwenFeatureRule =
       readonly option: string;
       readonly argument?: number;
       readonly value?: string | number | boolean;
+      readonly what?: string;
+    }
+  | {
+      readonly call: string;
+      readonly from: string;
+      readonly argument: number;
+      readonly value: string | number | boolean;
       readonly what?: string;
     }
   | { readonly service: string; readonly what?: string };
