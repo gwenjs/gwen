@@ -241,11 +241,16 @@ function probeList(names: string[]): Plugin {
   };
 }
 
-async function serve(root: string, plugins: PluginOption[]): Promise<ViteDevServer> {
+async function serve(
+  root: string,
+  plugins: PluginOption[],
+  customLogger?: Logger,
+): Promise<ViteDevServer> {
   const server = await createServer({
     root,
     configFile: false,
     logLevel: "silent",
+    ...(customLogger === undefined ? {} : { customLogger }),
     optimizeDeps: { noDiscovery: true },
     server: { port: 0, preTransformRequests: false, watch: null },
     plugins: [...plugins, END, withoutPrebundle()],
@@ -705,7 +710,9 @@ it("a build plugin is not lost by a dev server", { timeout: TIMEOUT }, async () 
       `[probe("b", { apply: "build" }), probe("f", { apply: (_, env) => env.command === "build" })]`,
     ),
   });
-  await expect(serve(root, gwen())).resolves.toBeDefined();
+  const { logger, warnings } = collectingLogger();
+  await serve(root, gwen(), logger);
+  expect(warnings).toEqual([]);
 });
 
 it("vite preview only warns", { timeout: TIMEOUT }, async () => {
