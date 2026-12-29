@@ -115,6 +115,9 @@ export function validateGwenModule(
   if (fields.length > 0) throw new GwenModuleDefinitionError(moduleName, fields);
 }
 
+/** A weak type: the wide record of `GwenModuleDefinition` fits it, a record with a slot does not. */
+type Listed = { readonly "gwen:no-slot"?: never };
+
 /**
  * Defines a GWEN module — a build-time extension that registers runtime
  * plugins, auto-imports, and Vite extensions.
@@ -152,8 +155,9 @@ export function defineGwenModule<
   Options extends object & { modules?: never } = Record<string, never>,
   Brings extends GwenBroughtModules = never,
 >(
-  definition: GwenModuleDefinition<Options> & {
-    modules?(options: Options): Brings | Promise<Brings>;
+  definition: Omit<GwenModuleDefinition<Options>, "modules"> & {
+    // `Listed` lets a definition typed without its slots pass, and refuses one that lists them.
+    modules?(options: Options): Brings | Promise<Brings> | Listed | Promise<Listed>;
   },
 ): GwenModuleFactory<Options, Brings> {
   validateGwenModule(definition);
