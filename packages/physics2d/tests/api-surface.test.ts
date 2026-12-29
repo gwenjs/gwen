@@ -52,6 +52,11 @@ describe("API surface (RFC-V2-013)", () => {
     expect(await autoImports()).toContain("useOverlap");
   });
 
+  it("useGravity is auto-imported", async () => {
+    expect(Object.keys(physics2d)).toContain("useGravity");
+    expect(await autoImports()).toContain("useGravity");
+  });
+
   it("linkGroups is auto-imported", async () => {
     expect(Object.keys(physics2d)).toContain("linkGroups");
     expect(await autoImports()).toContain("linkGroups");
