@@ -68,7 +68,7 @@ function messageOf(root: HTMLElement, width: number, height: number): string {
   // An inline size wins over any rule of a style sheet: the declarations then go on the element.
   const inline = sides.some((side) => root.style.getPropertyValue(side) !== "");
   // `100%` of a parent with no size is 0. It holds for `body` only in the rule that sizes `html`
-  // too: any other element takes the size of the window.
+  // too. The other elements take the size of the window.
   const shared = body && !inline;
   const rules = sides.map((side) => {
     if (shared) return `${side}: 100%`;
