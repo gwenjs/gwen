@@ -326,6 +326,20 @@ describe("a refused dev restart keeps the old config", { timeout: TIMEOUT }, () 
     });
   });
 
+  it("refused redirect list stays out", async () => {
+    const old = config("old", { setup: 'kit.addAutoImports([{ name: "usePlay", from: "pkg" }]);' });
+    // The refused config drops `pkg`.
+    const bad = config("bad", { vite: throwing("configResolved") });
+
+    const { server } = await refused(bad, "late-configResolved", { old });
+    // A chunk of the dependency optimizer: its cache is outside the game, where `pkg` is not found.
+    const chunk = join(server.config.cacheDir, "chunk.js");
+    write(server.config.cacheDir, "chunk.js", 'import "pkg";\n');
+    const found = await server.pluginContainer.resolveId("pkg", chunk);
+
+    expect(found?.id ?? "").toContain("node_modules/pkg/index.js");
+  });
+
   it("invalid config keeps old", async () => {
     const bad = config("bad", { top: "engine: { maxEntities: 0 }," });
 
