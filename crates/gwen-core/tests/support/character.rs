@@ -17,7 +17,7 @@ pub const EVERY: u32 = u32::MAX;
 /// The centre of a hero one gap above y = 0.
 pub const REST: f32 = 0.51;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Shape {
     Box,
     Capsule,
