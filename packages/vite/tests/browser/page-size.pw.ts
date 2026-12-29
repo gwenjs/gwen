@@ -111,6 +111,9 @@ test("layer follows the window", async ({ page, browser }) => {
   try {
     await open(phone, generated, "?layer=dom");
     await follows(phone, 390, 700);
+    // The phone is turned.
+    await phone.setViewportSize({ width: 700, height: 390 });
+    await follows(phone, 700, 390);
   } finally {
     await phone.context().close();
   }
@@ -156,6 +159,36 @@ test("own element with an id", async ({ page }) => {
   expect((await sizeOf(page, "#game"))[1]).toBe(await page.evaluate(() => innerHeight));
 });
 
+/** Puts the declarations of a warning on the element, as its message asks. */
+const declare = (page: Page, selector: string, declarations: string) =>
+  page.evaluate(
+    ({ each, css }) => {
+      const element = document.querySelector<HTMLElement>(each);
+      if (element !== null) element.style.cssText += css;
+    },
+    { each: selector, css: declarations },
+  );
+
+test("an inline size gets declarations on the element", async ({ page }) => {
+  const lines = await open(page, bare, "?layer=dom");
+  // `100%` of a parent with no size: both roots are 0 high, by their own `style`.
+  await page.evaluate(() => {
+    document.body.style.height = "100%";
+  });
+  await mountRoots(page, '<section><div id="game" style="height:100%"></div></section>', ["#game"]);
+  await expect.poll(() => warnings(lines).length).toBe(2);
+  // `body` first: what `#game` gets would give it a size too.
+  for (const [name, selector] of [
+    ["body", "body"],
+    ["#game", "#game"],
+  ] as const) {
+    const warning = warnings(lines).find((line) => line.includes(`root ${name} has`));
+    expect((await sizeOf(page, selector))[1], name).toBe(0);
+    await declare(page, selector, cssOf(warning));
+    expect((await sizeOf(page, selector))[1], name).toBe(await page.evaluate(() => innerHeight));
+  }
+});
+
 test("no id, or id 1game", async ({ page }) => {
   const lines = await open(page, bare);
   await mountRoots(
@@ -173,13 +206,7 @@ test("no id, or id 1game", async ({ page }) => {
     const css = cssOf(of(name));
     expect(css, name).toContain("height: 100dvh");
     expect(css, name).not.toContain("{");
-    await page.evaluate(
-      ({ each, declarations }) => {
-        const element = document.querySelector<HTMLElement>(each);
-        if (element !== null) element.style.cssText += declarations;
-      },
-      { each: selector, declarations: css },
-    );
+    await declare(page, selector, css);
     expect((await sizeOf(page, selector))[1], name).toBeGreaterThan(0);
   }
   await page.addStyleTag({ content: cssOf(of("#1game")) });

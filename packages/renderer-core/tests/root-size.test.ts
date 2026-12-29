@@ -31,8 +31,7 @@ afterEach(async () => {
 });
 
 /** A root of the sizes of the test, which counts how often its width is read. */
-function sizedRoot(width: number, height: number) {
-  const element = document.createElement("div");
+function sizedRoot(width: number, height: number, element = document.createElement("div")) {
   const root = { element, width, height, reads: 0 };
   Object.defineProperty(element, "clientWidth", {
     get: () => {
@@ -41,7 +40,7 @@ function sizedRoot(width: number, height: number) {
     },
   });
   Object.defineProperty(element, "clientHeight", { get: () => root.height });
-  document.body.appendChild(element);
+  if (element !== document.body) document.body.appendChild(element);
   return root;
 }
 
@@ -56,6 +55,18 @@ function renderer(name: string): RendererService {
     unmount() {},
     resize() {},
   };
+}
+
+/** How often the real frame time of `engine` is read from now on: the check is its one reader. */
+function timeReads(engine: GwenEngine): () => number {
+  let asked = 0;
+  Object.defineProperty(engine, "realDeltaTime", {
+    get: () => {
+      asked += 1;
+      return 0.05;
+    },
+  });
+  return () => asked;
 }
 
 /** A started engine on `root`, with one DOM renderer when `name` is given. */
@@ -156,40 +167,65 @@ describe.runIf(__GWEN_DEV__)("a root with no size", () => {
     expect(warnings).toHaveLength(1);
   });
 
+  it("an inline size gets declarations on the element", async () => {
+    // An inline size wins over a rule of a style sheet: a pasted rule would change nothing.
+    const own = sizedRoot(10, 0);
+    own.element.id = "game";
+    own.element.style.height = "100%";
+    await draw(await open(own.element, "own"), LATE);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("Add these declarations to that element:\nheight: 100dvh\n");
+
+    warnings.length = 0;
+    const page = document.body;
+    const sizeless = document.createElement("body");
+    document.documentElement.replaceChild(sizeless, page);
+    try {
+      expect(document.body).toBe(sizeless);
+      const body = sizedRoot(10, 0, sizeless);
+      body.element.style.height = "100%";
+      await draw(await open(body.element, "body"), LATE);
+    } finally {
+      document.documentElement.replaceChild(page, sizeless);
+    }
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain(
+      "Add these declarations to that element:\nheight: 100dvh; margin: 0\n",
+    );
+  });
+
   it("released on warning, size, stop", async () => {
     const empty = sizedRoot(10, 0);
     const spoke = await open(empty.element, "spoke");
-    // The check is the one reader of the real frame time on this engine.
-    let asked = 0;
-    Object.defineProperty(spoke, "realDeltaTime", {
-      get: () => {
-        asked += 1;
-        return 0.05;
-      },
-    });
+    const askedSpoke = timeReads(spoke);
     await draw(spoke, LATE);
     expect(warnings).toHaveLength(1);
-    const afterWarning = [empty.reads, asked];
-    expect(asked).toBeGreaterThan(0);
+    const afterWarning = [empty.reads, askedSpoke()];
+    expect(askedSpoke()).toBeGreaterThan(0);
     await draw(spoke, 500);
-    expect([empty.reads, asked]).toEqual(afterWarning);
+    expect([empty.reads, askedSpoke()]).toEqual(afterWarning);
 
     const full = sizedRoot(10, 10);
     const sized = await open(full.element, "sized");
+    const askedSized = timeReads(sized);
     await draw(sized, 100);
-    const afterSize = full.reads;
-    expect(afterSize).toBeGreaterThan(0);
+    const afterSize = [full.reads, askedSized()];
+    expect(full.reads).toBeGreaterThan(0);
+    expect(askedSized()).toBeGreaterThan(0);
     await draw(sized, 500);
-    expect(full.reads).toBe(afterSize);
+    expect([full.reads, askedSized()]).toEqual(afterSize);
 
     warnings.length = 0;
     const left = sizedRoot(10, 0);
     const stopped = await open(left.element, "stopped");
+    const askedStopped = timeReads(stopped);
     await draw(stopped, 100);
+    expect(askedStopped()).toBeGreaterThan(0);
     await stopped.stop();
-    const afterStop = left.reads;
+    const afterStop = [left.reads, askedStopped()];
+    await asFullEngine(stopped).hooks.callHook("engine:tick", 0.05);
     await asFullEngine(stopped).hooks.callHook("engine:render", 1);
-    expect(left.reads).toBe(afterStop);
+    expect([left.reads, askedStopped()]).toEqual(afterStop);
     expect(warnings).toHaveLength(0);
   });
 });
