@@ -782,6 +782,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "WorldTransform",
     "checkHexColor",
     "defineRendererService",
+    "forgetPicture",
     "indexedDbStorage",
     "pictureOf",
     "readCameraPose",

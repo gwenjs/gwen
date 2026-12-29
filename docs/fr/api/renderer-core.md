@@ -258,11 +258,33 @@ function draw(): void {
 ```
 
 - Tant que le fichier charge, `source` est indéfini et `ready` est en attente. C'est le même objet pour tous, rempli sur place : un renderer lit `source` quand il dessine et ne dessine rien avant. Il n'y a pas d'image d'attente.
-- Deux looks, ou dix acteurs, avec une même url reçoivent le même objet, donc un seul chargement. L'url désigne le fichier : une autre `key` ne change rien, et chaque moteur a ses propres images. Une url déjà demandée passe d'abord, puis un chargement. `pictureOf` ne lit jamais le service `assets` : une image que `@gwenjs/assets` a déjà chargée est chargée de nouveau par le chargeur (le cache du navigateur peut répondre).
+- Deux looks, ou dix acteurs, avec une même url reçoivent le même objet, donc un seul chargement. L'url désigne le fichier : une autre `key` ne change rien, et chaque moteur a ses propres images. Une url déjà demandée passe d'abord, puis un chargement. `pictureOf` ne lit jamais le service `assets` : un plugin qui précharge des images appelle aussi `pictureOf`, il n'y a donc qu'un objet. Une image chargée autrement est chargée de nouveau par le chargeur (le cache du navigateur peut répondre).
 - Une image qui ne peut pas être chargée rejette `ready` avec `RENDERER:IMAGE_LOAD_FAILED` : l'url est dans le message et l'erreur du navigateur est sa `cause`. Le moteur oublie l'url : le `pictureOf` suivant est un nouvel objet et une nouvelle requête. L'ancien objet reste en échec. Le chargeur ne réessaie jamais seul. `ready` reste rejetée et n'est pas attrapée à l'intérieur : quand aucun renderer ne la traite, le navigateur la signale, avec l'url. Un renderer ne doit pas l'avaler.
 - Le chargeur tient le moteur faiblement et n'ouvre rien d'autre : il n'y a rien à appeler à la fin du moteur. Un chargement qui finit après le moteur ne lève rien. Après `engine.stop()`, `pictureOf` lève `CORE:ENGINE_DISPOSED`. Les textures GPU appartiennent à chaque renderer.
 - `source` est toujours un `HTMLImageElement`, son alpha n'est pas multiplié.
 - Une url d'une autre origine est chargée avec `crossOrigin = "anonymous"`, sinon un canvas et WebGL refuseraient ensuite ses pixels. Une url de la même origine ne reçoit aucun attribut : une image CSS du même fichier peut utiliser le même cache. Le serveur de l'autre origine doit envoyer `Access-Control-Allow-Origin`, avec `*` ou l'origine du jeu. Sans lui : `RENDERER:IMAGE_LOAD_FAILED`.
+
+## `forgetPicture(engine, ref)`
+
+Le moteur retire l'url de `ref`, pour un plugin qui libère des images : le `pictureOf` suivant est un nouvel objet et un nouveau chargement.
+
+```ts check
+import { forgetPicture, pictureOf } from '@gwenjs/renderer-core'
+import type { AssetRef, GwenPluginEngine } from '@gwenjs/schema'
+
+declare const engine: GwenPluginEngine
+declare const ref: AssetRef<'image'>
+
+export function loadAgain(): Promise<void> {
+  forgetPicture(engine, ref)
+  return pictureOf(engine, ref).ready
+}
+```
+
+- Tout se fait par url : une autre `key` avec la même url la retire. Un autre moteur garde son image.
+- Il ne touche à rien d'autre : qui tient l'ancien objet garde `source` et `ready`, et un chargement en cours continue. Si l'ancien chargement échoue ensuite, la nouvelle image reste.
+- Pour une url jamais demandée, ou après `engine.stop()`, il ne fait rien et ne lève rien.
+- Le navigateur peut répondre au nouveau chargement depuis son propre cache.
 
 ## `checkHexColor(color)`
 
