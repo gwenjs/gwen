@@ -9,11 +9,11 @@ description: How GWEN rewrites your source at build time, which calls it recogni
 
 ## How it works
 
-- **One parse per module.** The `gwen:transform-pipeline` plugin parses each script module once (`packages/vite/src/pipeline/transform-pipeline.ts:290`). Every unit reads that same program.
-- **Pure units.** A unit reads the program and returns a list of edits. It never writes the file and never parses again (`packages/vite/src/pipeline/transform-pipeline.ts:331-339`).
-- **Edits applied together.** The pipeline collects the edits of every unit, then applies them in one step (`packages/vite/src/pipeline/transform-pipeline.ts:392`). Two edits on the same range raise `VITE:TRANSFORM_EDIT_CONFLICT`.
+- **One parse per module.** The `gwen:transform-pipeline` plugin parses each script module once (`packages/vite/src/pipeline/transform-pipeline.ts:295`). Every unit reads that same program.
+- **Pure units.** A unit reads the program and returns a list of edits. It never writes the file and never parses again (`packages/vite/src/pipeline/transform-pipeline.ts:336-344`).
+- **Edits applied together.** The pipeline collects the edits of every unit, then applies them in one step (`packages/vite/src/pipeline/transform-pipeline.ts:397`). Two edits on the same range raise `VITE:TRANSFORM_EDIT_CONFLICT`.
 - **Runs first.** The plugin uses `enforce: "pre"` (`packages/vite/src/pipeline/transform-pipeline.ts:272`), so units see your source before other plugins.
-- **Serve equals build.** The `transform` hook runs the same units in `vite dev` and `vite build`. Only the emitted asset files differ: they exist in a build (`packages/vite/src/pipeline/transform-pipeline.ts:303-307`).
+- **Serve equals build.** The `transform` hook runs the same units in `vite dev` and `vite build`. Only the emitted asset files differ: they exist in a build (`packages/vite/src/pipeline/transform-pipeline.ts:308-312`).
 - **No skipped module.** A module that cannot be parsed fails the build with `VITE:TRANSFORM_PARSE_FAILED` (`packages/vite/src/pipeline/parse.ts:69`).
 
 ## Units
@@ -143,7 +143,7 @@ A unit never matches a call by its text. It resolves the callee through the impo
 | Member of another object | `utils.defineSystem(...)` where `utils` is not a namespace import | No |
 | Another package | `import { defineSystem } from 'some-lib'` | No |
 
-The rules live in `packages/vite/src/pipeline/resolve-callee.ts`: a namespace member needs a namespace import (`:188-195`), a local declaration wins over the import (`:211`), and an auto-import applies only to a name with no declaration (`:210`). A source outside `CANONICAL` never matches (`packages/vite/src/pipeline/canonical.ts:81-88`). The pipeline follows project barrels before units run (`packages/vite/src/pipeline/transform-pipeline.ts:295`). The scanners do not (see below).
+The rules live in `packages/vite/src/pipeline/resolve-callee.ts`: a namespace member needs a namespace import (`:188-195`), a local declaration wins over the import (`:211`), and an auto-import applies only to a name with no declaration (`:210`). A source outside `CANONICAL` never matches (`packages/vite/src/pipeline/canonical.ts:81-88`). The pipeline follows project barrels before units run (`packages/vite/src/pipeline/transform-pipeline.ts:300`). The scanners do not (see below).
 
 ## Per-frame lookups {#per-frame-lookups}
 
@@ -172,7 +172,7 @@ export const Audio = defineSystem("Audio", () => {
 });
 ```
 
-Each transform of a module logs its own lookup warnings (`packages/vite/src/pipeline/transform-pipeline.ts:386-390`), so a re-transform in `vite dev` logs them again.
+Each transform of a module logs its own lookup warnings (`packages/vite/src/pipeline/transform-pipeline.ts:391-395`), so a re-transform in `vite dev` logs them again.
 
 ## Opting out {#opting-out}
 
