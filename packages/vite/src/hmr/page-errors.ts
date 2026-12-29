@@ -46,6 +46,8 @@ let asked = 0;
 let listening = false;
 let loadFailed = false;
 let stopped = false;
+/** The messages of before this update of Vite are marked old. */
+let marked = false;
 let sceneFailure: { readonly scene: string; readonly error: unknown } | undefined;
 
 function drop(match: (entry: Shown) => boolean): void {
@@ -66,6 +68,7 @@ function showPlace(payload: unknown): void {
 
 /** Before an update is applied: a closed message of a saved file can come back. */
 function touch(payload: unknown): void {
+  marked = false;
   if (!isRecord(payload) || !Array.isArray(payload.updates)) return;
   const paths = payload.updates.map((update) => (isRecord(update) ? String(update.path) : ""));
   for (const [key, entry] of shown) {
@@ -229,9 +232,13 @@ export function dropFileError(path: string): void {
   shown.delete(`file:${path}`);
 }
 
-/** Run the swap of a save: what the new code does not emit again is of the old code. */
+/**
+ * Run a swap of a save: what the new code does not emit again is of the old code. Marked at the
+ * first swap of an update only, so a later one keeps what an earlier one emitted.
+ */
 export function swapping<T>(swap: () => T): T {
-  for (const entry of shown.values()) entry.old = true;
+  if (!marked) for (const entry of shown.values()) entry.old = true;
+  marked = true;
   return swap();
 }
 
