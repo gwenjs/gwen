@@ -357,7 +357,8 @@ describe("the bounds of an orthographic camera", () => {
     expect(warned()).toEqual(onceInDev);
 
     // A second engine says it once too: no size, then a viewport that is not registered.
-    for (const setup of [{ size: [0, 0] as [number, number] }, { screen: false }, {}]) {
+    const unsized: Setup[] = [{ size: [0, 0] }, { screen: false }, {}];
+    for (const setup of unsized) {
       const view = await open(setup);
       const own = noSizeWarnings(view.engine);
       for (const viewport of ["ghost", "lost"]) {
