@@ -41,6 +41,8 @@ interface Shown {
 }
 
 const shown = new Map<string, Shown>();
+/** The errors of the messages a click closed: the rejection of such a move says nothing. */
+const dismissed = new Set<unknown>();
 /** Shows the last failure of each owner again, closed or not: for a save of it that fails. */
 const latest = new Map<string, () => void>();
 let strip: HTMLElement | undefined;
@@ -139,6 +141,7 @@ function showError(hot: HotLike, owner: Owner, error: unknown, options: Options 
   element.addEventListener("click", () => {
     element.remove();
     entry.closed = true;
+    dismissed.add(error);
     if (entry.kept) shown.delete(key);
   });
   shown.set(key, entry);
@@ -210,6 +213,8 @@ export function watchPageErrors(engine: GwenEngine, hot: HotLike): void {
   // A rollback: a scene leaves or sleeps, the next start fails, and the same name is in again.
   let left: string | undefined;
   let failed: string | undefined;
+  /** A rollback from a failed preload: no `scene:error`, and no message of its own. */
+  let unloaded: string | undefined;
   engine.hooks.hook("scene:leave", (name) => {
     left = name;
     ended(name);
@@ -229,10 +234,22 @@ export function watchPageErrors(engine: GwenEngine, hot: HotLike): void {
   });
   engine.hooks.hook("scene:enter", (name) => {
     if (failed === name) keep(name);
-    else drop(({ past, owner }) => past && owner.kind === "scene" && owner.name === name);
-    left = failed = undefined;
+    else {
+      drop(
+        ({ past, kept, owner }) =>
+          past && !(kept && unloaded === name) && owner.kind === "scene" && owner.name === name,
+      );
+    }
+    left = failed = unloaded = undefined;
   });
   engine.errors.on((event) => {
+    if (event.code === "CORE:SCENE_PRELOAD_FAILED") {
+      // Its return is the rollback: if it fails, that is a failure with nothing to go back to.
+      unloaded = left;
+      left = undefined;
+    }
+    // A move the game does not read rejects after the click, with the error of the closed message.
+    if (event.code === "CORE:UNHANDLED_REJECTION" && dismissed.delete(event.error)) return;
     if (event.showOnPage === true) return showAsked(hot, event);
     const core = event.code.startsWith("CORE:") && event.error !== undefined;
     if (event.level === "fatal" || (event.level === "error" && core)) {
