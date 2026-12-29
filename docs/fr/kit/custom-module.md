@@ -497,6 +497,46 @@ export default defineConfig({
 })
 ```
 
+## Apporter d'autres modules
+
+`modules(options)` liste les modules que le vôtre apporte, par nom d'emplacement. Elle ne fait que renvoyer des données : elle ne doit rien modifier.
+
+**platformer.ts**
+```ts check
+import { defineGwenModule, optionalModule } from "@gwenjs/kit/module";
+import physics2d from "@gwenjs/physics2d/module";
+
+export default defineGwenModule({
+  meta: { name: "@me/platformer" },
+  defaults: { gravity: 981 },
+  modules: (options) => ({
+    physics2d: physics2d({ gravity: { x: 0, y: options.gravity } }),
+    camera: optionalModule(async () => (await import("@gwenjs/camera-core/module")).default()),
+  }),
+  setup() {},
+});
+```
+
+Un jeu change un emplacement avec la clé `modules` de l'appel. Il donne des options, un autre module, ou `false` sur un emplacement optionnel.
+
+**game.ts**
+```ts check
+import platformer from "./platformer";
+
+export const tuned = platformer({
+  gravity: 900,
+  modules: { physics2d: { pixelsPerMeter: 50 }, camera: false },
+});
+```
+
+- Un nom d'emplacement est public : le renommer casse des jeux.
+- Un emplacement peut valoir `false` ou `undefined` (`audio: options.sound && audio()`) : votre module ne l'apporte pas cette fois. Seul `optionalModule` permet à un jeu d'écrire `false`.
+- Un paquet reste optionnel seulement si `import()` est le seul moyen pour votre module de l'atteindre.
+- Ne donnez pas de types explicites à `defineGwenModule` : les emplacements sont déduits, et avec des types explicites `modules` est une erreur de type.
+- Aucune option ne peut s'appeler `modules`.
+
+Le build n'installe pas encore les modules apportés.
+
 ## Entrées de contrat {#contract-entries}
 
 Un paquet qui dessine n'a pas à nommer un renderer. Il importe une entrée de contrat, `#gwen/<entry>`, et le build lie cette entrée au module du projet qui l'implémente. Les entrées sont les clés de `GwenContractEntries` (`visual`, `hud`).
@@ -554,6 +594,7 @@ export default defineGwenModule<Options>({
   }
   implements?: GwenImplements // nom d'entrée de contrat vers fichier, voir Entrées de contrat
   defaults?: DeepPartial<Options>
+  modules?(options: Options): GwenBroughtModules | Promise<GwenBroughtModules> // pas avec un <Options> explicite, voir Apporter d'autres modules
   validate?(options: Options): readonly GwenConfigIssue[]
   setup(options: Options, gwen: GwenKit): void | Promise<void>
 })
@@ -561,7 +602,7 @@ export default defineGwenModule<Options>({
 
 ### Validation
 
-`defineGwenModule()` lève `KIT:MODULE_INVALID` (`GwenModuleDefinitionError`) quand un champ est invalide. `fields` nomme chaque chemin en échec : `meta`, `meta.name`, `meta.configKey`, `meta.version`, `defaults`, `setup`, `validate`. `meta.name` est obligatoire et peut contenir `:`. L'omettre lève `fields` `["meta.name"]`. C'est un changement cassant par rapport aux versions précédentes, où une définition sans nom se chargeait. Un fichier local qui exporte un objet simple sans `meta.name` (ou avec `meta.name: ""`) reçoit quand même son nom inféré `local:<file>`. Un appel `defineGwenModule(...)` sans `meta.name` lève `KIT:MODULE_INVALID`.
+`defineGwenModule()` lève `KIT:MODULE_INVALID` (`GwenModuleDefinitionError`) quand un champ est invalide. `fields` nomme chaque chemin en échec : `meta`, `meta.name`, `meta.configKey`, `meta.version`, `defaults`, `defaults.modules`, `modules`, `setup`, `validate`. `meta.name` est obligatoire et peut contenir `:`. L'omettre lève `fields` `["meta.name"]`. C'est un changement cassant par rapport aux versions précédentes, où une définition sans nom se chargeait. Un fichier local qui exporte un objet simple sans `meta.name` (ou avec `meta.name: ""`) reçoit quand même son nom inféré `local:<file>`. Un appel `defineGwenModule(...)` sans `meta.name` lève `KIT:MODULE_INVALID`.
 
 ### Méthodes GwenKit
 
