@@ -81,6 +81,7 @@ export interface ScenePreloadEvent {
    * What the scene will be in `scene:stack` once it is in. `modal` or `passthrough`: it opens as an
    * overlay of this kind. `scene`: it loads as the base scene (first scene, `replace`, `back`, a
    * `push` of a scene with no `overlay`).
+   * Required: code that builds a `ScenePreloadEvent` itself sets it.
    */
   readonly kind: SceneStackEntry["kind"];
   /**
