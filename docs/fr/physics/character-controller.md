@@ -81,6 +81,8 @@ En 3D, le nœud de `useTransform3D()` et ses enfants y sont aussitôt. Sous un p
 
 Un héros immobile contre un mur de 0.1 m d'épaisseur peut finir derrière, comme avant. C'est arrivé dans 9 essais sur 800 contre des murs de 0.1 et 0.2 m, tous sur le mince, avec des portes à 1 et 5 m/s à 30 Hz et à 2 m/s à 60 Hz. De même pour un héros pris entre deux portes qui viennent en même temps dans un coin de murs fins : 16 essais sur 2560.
 
+Une porte peut aussi rester enfoncée dans le héros pendant qu'elle le pousse, sans le traverser : d'environ 0.13 m à 4 m/s et 0.27 m à 8 m/s pour un héros immobile sur un sol immobile (options par défaut, 30 Hz), moins avec une porte plus lente, et elle peut aussi entrer dans un héros en marche.
+
 Un ascenseur 3D qui descend sur un héros le traverse : le héros s'enfonce dans le sol, puis finit sur l'ascenseur. Pour arrêter l'ascenseur, mettez un capteur dessous et arrêtez-le quand le capteur signale le héros. Le capteur signale aussi le sol : triez par entité ou utilisez un groupe.
 
 ## En 2D
