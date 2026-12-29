@@ -3,7 +3,10 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -21,9 +24,11 @@ const WORKSPACE = fileURLToPath(new URL("../../..", import.meta.url));
 
 export interface GamePackage {
   /** `tests/fixtures/provider-dev-<fixture>`, the package `fixture-provider-dev-<fixture>`. */
-  readonly fixture: "camera" | "renderer" | "sharer" | "state" | "writer";
+  readonly fixture: "camera" | "linked" | "renderer" | "sharer" | "state" | "writer";
   /** The copy sits beside `node_modules` and a link names it, as a workspace package does. */
   readonly linked?: boolean;
+  /** Its scripts move to `dist`, which its `exports` name. The repository ignores `dist`. */
+  readonly built?: boolean;
   /** Workspace packages linked in its own `node_modules`, as pnpm nests a dependency. */
   readonly nested?: readonly string[];
 }
@@ -56,12 +61,20 @@ function linkWorkspace(folder: string, names: readonly string[]): void {
   for (const name of names) symlinkSync(join(WORKSPACE, name), join(scope, name));
 }
 
-function install(root: string, { fixture, linked, nested }: GamePackage): void {
+/** Moves the scripts of the package in `folder` to its `dist`, as its build would write them. */
+function buildPackage(folder: string): void {
+  const scripts = readdirSync(folder).filter((file) => file.endsWith(".js"));
+  mkdirSync(join(folder, "dist"));
+  for (const file of scripts) renameSync(join(folder, file), join(folder, "dist", file));
+}
+
+function install(root: string, { fixture, linked, built, nested }: GamePackage): void {
   const name = `fixture-provider-dev-${fixture}`;
   const installed = join(root, "node_modules", name);
   const folder = linked === true ? join(root, "linked", name) : installed;
   cpSync(join(FIXTURES, `provider-dev-${fixture}`), folder, { recursive: true });
   if (linked === true) symlinkSync(folder, installed);
+  if (built === true) buildPackage(folder);
   if (nested !== undefined) linkWorkspace(folder, nested);
 }
 
@@ -104,6 +117,25 @@ export function createGame({ packages, links = [], files = {} }: GameOptions): G
   } catch (error) {
     remove();
     throw error;
+  }
+}
+
+/**
+ * One copy of the plain dependency `name` in `node_modules/.pnpm`, linked in the own `node_modules`
+ * of each of `dependents` and nowhere else, as pnpm lays it out: the game cannot resolve it.
+ */
+export function storeDependency(root: string, name: string, dependents: readonly string[]): void {
+  const stored = join(root, "node_modules", ".pnpm", `${name}@1.0.0`, "node_modules", name);
+  mkdirSync(stored, { recursive: true });
+  writeFileSync(
+    join(stored, "package.json"),
+    JSON.stringify({ name, version: "1.0.0", type: "module", exports: "./index.js" }),
+  );
+  writeFileSync(join(stored, "index.js"), "export const value = 1;\n");
+  for (const dependent of dependents) {
+    const folder = join(realpathSync(join(root, "node_modules", dependent)), "node_modules");
+    mkdirSync(folder, { recursive: true });
+    symlinkSync(stored, join(folder, name));
   }
 }
 

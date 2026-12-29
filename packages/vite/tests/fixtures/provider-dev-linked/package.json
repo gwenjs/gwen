@@ -1,0 +1,13 @@
+{
+  "name": "fixture-provider-dev-linked",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js",
+    "./module": "./dist/module.js"
+  },
+  "dependencies": {
+    "@gwenjs/kit": "*",
+    "fixture-provider-dev-lib": "*"
+  }
+}
