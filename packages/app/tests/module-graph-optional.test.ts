@@ -186,6 +186,31 @@ describe("an optional slot", () => {
     await setup([quiet(), kit("behind", () => ({ again: lazy("again", again) }))()]);
     expect(installed).toBe(5);
 
+    // The same for the slots below it: they are loaded again from the module that replaces it.
+    const heavy = leaf("heavy");
+    const tool = (a: number) => kit("tool", () => ({ heavy: lazy("heavy", heavy({ a })) }));
+    /** `shelf` loads `mid(n)`, and a kit behind a `load` asks it for `n: 5`. */
+    const under = async (mid: (n: number) => GwenModuleBare) => {
+      const shelf = defineGwenModule({
+        meta: { name: "shelf" },
+        defaults: { n: 0 },
+        modules: ({ n }) => ({ mid: optionalModule(async () => mid(n)) }),
+        setup() {},
+      });
+      const asks = kit("asks", () => ({ shelf: shelf({ n: 5 }) }));
+      await outcome([shelf(), kit("late", () => ({ asks: lazy("asks", asks) }))()]);
+      return got.get("heavy");
+    };
+    expect({
+      loaded: await under(tool),
+      written: await under((n) => kit("wrapper", () => ({ tool: tool(n) }))),
+    }).toEqual({ loaded: { a: 5 }, written: { a: 5 } });
+    // A `modules()` that writes a module at each read does not load its slot again.
+    expect(await counted([kit("plain", () => ({ tool: tool(1) }))()])).toEqual({
+      got: { heavy: { a: 1 }, tool: {}, plain: {} },
+      loads: ["heavy"],
+    });
+
     // A cycle through a slot whose options it changes is told as a cycle.
     const back: GwenModuleBare = kit("back", () => ({ ring: ring({ n: 5 }) }));
     const ring = defineGwenModule({
