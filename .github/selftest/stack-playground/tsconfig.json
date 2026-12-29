@@ -9,5 +9,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["gwen.config.ts", "src", ".gwen/types"]
+  "include": ["gwen.config.ts", "src", "games/*/gwen.config.ts", "games/*/src", ".gwen/types"]
 }
