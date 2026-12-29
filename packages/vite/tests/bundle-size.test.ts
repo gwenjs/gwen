@@ -106,7 +106,7 @@ async function buildVariant(v: Variant): Promise<Dist> {
   await build({
     root: fixtureRoot(v),
     configFile: false,
-    plugins: gwen(),
+    plugins: gwen({ root: fixtureRoot(v) }),
     logLevel: "silent",
     mode: "production",
     build: { outDir: out, emptyOutDir: true, minify: true },
@@ -755,7 +755,7 @@ describe("bundle-size", () => {
     await build({
       root: fixtureRoot("physics3d"),
       configFile: false,
-      plugins: [addMesh, ...gwen()],
+      plugins: [addMesh, ...gwen({ root: fixtureRoot("physics3d") })],
       logLevel: "silent",
       mode: "production",
       build: { outDir: out, emptyOutDir: true, minify: true },
@@ -768,10 +768,11 @@ describe("bundle-size", () => {
   });
 
   it("app-physics2d-uses-3d fails the build with VITE:VARIANT_REQUIRED naming physics3d", async () => {
+    const root = path.join(repoRoot, "packages/integration/tests/fixtures/app-physics2d-uses-3d");
     const failure = await build({
-      root: path.join(repoRoot, "packages/integration/tests/fixtures/app-physics2d-uses-3d"),
+      root,
       configFile: false,
-      plugins: gwen(),
+      plugins: gwen({ root }),
       logLevel: "silent",
       mode: "production",
       build: { outDir: path.join(tmp, "uses-3d"), emptyOutDir: true },

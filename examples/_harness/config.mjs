@@ -23,7 +23,11 @@ export function harnessConfig(exampleDir, options = {}) {
     configFile: false,
     logLevel: "info",
     plugins: [
-      gwen({ optimizer: true, ...(options.debug === undefined ? {} : { debug: options.debug }) }),
+      gwen({
+        root: exampleDir,
+        optimizer: true,
+        ...(options.debug === undefined ? {} : { debug: options.debug }),
+      }),
       {
         // The entry chunk is injected into <head>: the source tag is left behind in <body>
         // and would 404 in the browser, so the build output drops it.

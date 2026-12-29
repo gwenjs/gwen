@@ -54,7 +54,7 @@ Vite trie ensuite toute la liste selon `enforce` : `'pre'`, puis sans valeur, pu
 
 Le `setup` d'un module peut s'exécuter plusieurs fois dans une commande, et chaque exécution crée de nouveaux plugins. Seuls les plugins de la dernière exécution servent. Ne faites aucun effet de bord dans `setup` : mettez-le dans un hook du plugin.
 
-Vite lit sa liste de plugins avant de donner sa `root`. GWEN lit cette liste depuis le dossier courant. Avec un `vite.config.ts` lancé depuis un autre dossier, nommez le dossier du jeu : `gwen({ root })` (voir [`@gwenjs/vite`](/fr/api/vite#gwen-options)).
+Vite lit sa liste de plugins avant de donner sa `root`. GWEN lit cette liste depuis le dossier courant. Avec un `vite.config.ts` lancé depuis un autre dossier, nommez le dossier du jeu : `gwen({ root })` (voir [`@gwenjs/vite`](/fr/api/vite#gwen-options)). Sans lui, un plugin du jeu ou d'un module ne s'exécuterait pas : le build et le serveur de dev échouent avec `VITE:PROJECT_ROOT_MISMATCH`.
 
 ## Depuis un module
 

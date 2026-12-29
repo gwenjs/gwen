@@ -15,7 +15,7 @@ import {
   type EntryResolvedConfig,
 } from "../src/entry-gen.js";
 import { entryResolvedFixture } from "./entry-resolved-fixture.js";
-import { createServer, resolveConfig, withoutPrebundle } from "./isolated-server.js";
+import { createServer, withoutPrebundle } from "./isolated-server.js";
 import { KIT_MODULE_IMPORT } from "./kit-module-url.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
 
@@ -1464,30 +1464,6 @@ export default { modules: [realMod], globalCss: ["./kept.css"] };
       );
       expect(caught).toMatchObject({ code: "APP:CONFIG_LOAD_FAILED" });
       expect(caught instanceof Error ? caught.message : "").toContain("absent-mod");
-    });
-  });
-
-  it("a module vite plugin without a name is not forwarded to vite", async () => {
-    await withRoot(async (root) => {
-      writeModule(
-        root,
-        "vite-plugin-mod",
-        moduleSource(`{
-          meta: { name: "vite-plugin-mod" },
-          setup(_options, kit) {
-            kit.addVitePlugin({ name: "kept" });
-            kit.addVitePlugin({ nameless: true });
-          },
-        }`),
-      );
-      writeConfig(root, listingConfig("vite-plugin-mod"));
-      // The list Vite gets: the `config` hook returns no plugin.
-      const resolved = await resolveConfig(
-        { configFile: false, root, logLevel: "silent", plugins: gwen({ root }) },
-        "serve",
-      );
-      expect(resolved.plugins.some((entry) => entry.name === "kept")).toBe(true);
-      expect(resolved.plugins.every((entry) => typeof entry.name === "string")).toBe(true);
     });
   });
 });

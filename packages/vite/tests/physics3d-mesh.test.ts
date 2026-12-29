@@ -93,12 +93,13 @@ function flagOf(plugins: ReturnType<typeof gwen>): unknown {
 }
 
 async function buildGame(ground: string, config = ""): Promise<Built> {
-  const plugins = gwen();
+  const root = game(ground, config);
+  const plugins = gwen({ root });
   const warnings: string[] = [];
   const built: Built = { failure: undefined, flag: undefined, warnings, workers: [], wasms: [] };
   try {
     const result = await build({
-      root: game(ground, config),
+      root,
       configFile: false,
       mode: "production",
       logLevel: "silent",

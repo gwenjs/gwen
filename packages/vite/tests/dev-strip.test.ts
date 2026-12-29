@@ -619,7 +619,7 @@ describe("dev strip", () => {
           root: dir,
           mode,
           logLevel: "silent",
-          plugins: gwen(),
+          plugins: gwen({ root: dir }),
           build: { outDir: "dist", emptyOutDir: true, minify: false, write: true },
         });
         const output = readJs(dir);

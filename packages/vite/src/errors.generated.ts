@@ -50,6 +50,8 @@ export const ViteErrorCodes = {
   FEATURE_OFF: "VITE:FEATURE_OFF",
   /** A module imports a `#gwen/<entry>` that is neither an entry of core nor linked: no module listed in `modules` implements it, or the name is misspelt. `gwen:engine-entry` (`packages/vite/src/plugins/engine-entry.ts`) throws this error in the build and on the dev server, and stops the feature scan of the build, so `VITE:FEATURE_SCAN_TIMEOUT` does not follow. The message is `"#gwen/<entry>", imported by <file>, has no implementation. List in "modules" of gwen.config.ts a module that implements it.`, with the file from the project root; a pre-bundled package is named by its entry file. An `import type` of the entry is not an error. Under Vitest nothing is thrown: a suite may mock the entry. */
   CONTRACT_ENTRY_MISSING: "VITE:CONTRACT_ENTRY_MISSING",
+  /** `gwen()` read its list of Vite plugins from one folder, `root` or the current folder, and Vite's root is another one with a plugin of its own: from `vite.plugins`, `kit.addVitePlugin` or `kit.extendViteConfig`. That plugin would not run, so the build or the dev server stops. The message is `The Vite plugins were read from <folder>, not from the Vite root <root>: the plugins added in <root> do not run. Write gwen({ root: "<root>" }).` (`packages/vite/src/project-plugins.ts`). When only the other folder adds plugins, `gwen()` logs a warning instead. */
+  PROJECT_ROOT_MISMATCH: "VITE:PROJECT_ROOT_MISMATCH",
 } as const;
 
 export const ENGINE_CODES = [] as const;

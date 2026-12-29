@@ -251,7 +251,8 @@ export interface GwenKit {
    * Adds a Vite plugin to the build pipeline.
    * Plugins from modules are inserted before the user's `vite.plugins` array.
    *
-   * @param plugin - Any Vite-compatible plugin object.
+   * @param plugin - One Vite plugin: an object with a non-empty string `name`.
+   * @throws {GwenError} `KIT:VITE_PLUGIN_INVALID` for any other value, a list or a promise included.
    */
   addVitePlugin(plugin: VitePlugin): void;
 

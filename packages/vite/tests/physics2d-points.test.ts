@@ -59,12 +59,13 @@ function game(name: string, options: string): string {
 /** The marks a minified production build of that game holds, or the error of the build. */
 async function marksOf(name: string, options: string): Promise<unknown> {
   try {
+    const root = game(name, options);
     const result = await build({
-      root: game(name, options),
+      root,
       configFile: false,
       mode: "production",
       logLevel: "silent",
-      plugins: gwen(),
+      plugins: gwen({ root }),
       build: { write: false, minify: true },
     });
     const code = (Array.isArray(result) ? result : [result])

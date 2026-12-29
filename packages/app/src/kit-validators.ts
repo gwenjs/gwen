@@ -3,6 +3,8 @@ import { KitErrorCodes } from "@gwenjs/kit";
 import type { GwenSourceTransform } from "@gwenjs/kit/module";
 
 const HINT_DUPLICATE = "Register each source transform name once. Remove the second registration.";
+const HINT_VITE_PLUGIN =
+  "Give one plugin to each call, or write kit.extendViteConfig(() => ({ plugins: [...] })).";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -45,6 +47,24 @@ export function registeredOwner(
     return owners[index];
   }
   return undefined;
+}
+
+function receivedPlugin(value: unknown): string {
+  if (Array.isArray(value)) return "a list";
+  if (value === null || value === undefined || typeof value === "boolean") return String(value);
+  if (!isRecord(value)) return `a ${typeof value}`;
+  return typeof value["then"] === "function" ? "a promise" : "an object with no name";
+}
+
+/** Throws `KIT:VITE_PLUGIN_INVALID` unless `value` is an object with a non-empty string `name`. */
+export function checkVitePlugin(value: unknown): void {
+  const name = isRecord(value) ? value["name"] : undefined;
+  if (typeof name === "string" && name !== "") return;
+  throw new GwenError(
+    KitErrorCodes.VITE_PLUGIN_INVALID,
+    `kit.addVitePlugin() takes one Vite plugin, an object with a name. It received ${receivedPlugin(value)}.`,
+    { composable: "kit.addVitePlugin", hint: __GWEN_DEV__ ? HINT_VITE_PLUGIN : undefined },
+  );
 }
 
 export function sourceTransformInvalid(name: string, reason: string, hint: string): GwenError {
