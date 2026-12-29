@@ -10,6 +10,12 @@ declare global {
     __stop?: () => void;
     __levelWrong?: "factory" | "enter" | undefined;
     __editor?: string;
+    /** A move of the navigator, over once the promise settles: "ok", the refusal or the error. */
+    __move?: (
+      verb: "replace" | "push" | "close",
+      name: string,
+      params?: Readonly<Record<string, unknown>>,
+    ) => Promise<string>;
   }
 }
 
@@ -65,7 +71,7 @@ export const ${name} = defineScene("${name}", () => {
 });
 `;
 
-/** A plugin of the app: an emit from no scope, and the stop of the engine. */
+/** A plugin of the app: an emit from no scope, the stop of the engine and the moves of a scene. */
 export const PROBE_FILE = {
   "src/plugins/dev-errors-probe.ts": `
 import { useEngine } from "@gwenjs/core";
@@ -77,6 +83,9 @@ export default definePlugin(() => ({
     const engine = useEngine();
     window.__say = (event) => engine.errors.emit({ level: "warning", showOnPage: true, ...event });
     window.__stop = () => void engine.stop();
+    window.__move = (verb, name, params) =>
+      engine.inject("scenes")[verb](name, params)
+        .then((result) => (result.ok ? "ok" : result.reason), String);
   },
 }));
 `,

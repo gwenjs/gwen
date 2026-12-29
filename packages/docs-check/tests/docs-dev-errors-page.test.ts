@@ -50,4 +50,37 @@ describe("docs of the message on the page", () => {
       expect(rules.filter((word) => !debug.includes(word))).toEqual([]);
     }
   });
+
+  it("failed start keeps its message", () => {
+    const rules = [
+      {
+        page: "docs/advanced/debug-mode.md",
+        rule: "**Gone:**",
+        words: [
+          "a scene of the same name",
+          "also after a good save",
+          "by the navigator",
+          "a click",
+          "`engine.stop()`",
+        ],
+      },
+      {
+        page: "docs/fr/advanced/debug-mode.md",
+        rule: "**Disparaît :**",
+        words: [
+          "une scène du même nom",
+          "aussi après une bonne sauvegarde",
+          "par le navigateur",
+          "un clic",
+          "`engine.stop()`",
+        ],
+      },
+    ];
+    for (const { page, rule, words } of rules) {
+      const line = section(page)
+        .split("\n")
+        .find((text) => text.includes(rule));
+      expect(words.filter((word) => line?.includes(word) !== true)).toEqual([]);
+    }
+  });
 });

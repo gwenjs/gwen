@@ -40,3 +40,26 @@ it("hmr.pw.ts holds every scenario of the ticket", () => {
   const absent = expected.filter((title) => !titles(readFileSync(hmrFile, "utf8")).includes(title));
   expect(absent).toEqual([]);
 });
+
+const levelFile = fileURLToPath(new URL("./browser/dev-errors-level.pw.ts", import.meta.url));
+
+/** A start that fails and is taken back: the message it leaves on the page. */
+const levelScenarios = [
+  "level factory throws",
+  "level onEnter throws",
+  "kept past a save",
+  "closed for good",
+  "second failure alone",
+  "failed save with the kept text",
+  "push on itself",
+  "rollback fails",
+  "other name",
+  "restart in place",
+  "overlay",
+] as const;
+
+it("dev-errors-level.pw.ts holds every scenario", () => {
+  expect(existsSync(levelFile)).toBe(true);
+  const found = titles(readFileSync(levelFile, "utf8"));
+  expect(levelScenarios.filter((title) => !found.includes(title))).toEqual([]);
+});
