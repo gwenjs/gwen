@@ -36,12 +36,13 @@ const FULL = { x: 0, y: 0, width: 1, height: 1 };
 export async function openGame(
   physicsHz = 60,
   early?: (engine: GwenEngine) => void, // what a plugin that comes before camera-core does
+  size: { width: number; height: number } = { width: 800, height: 600 }, // of the view
 ): Promise<GwenEngine> {
   const h = await createRealEngine({ variant: "light", maxEntities: 64, scenes: true, physicsHz });
   opened.push(h);
   const { engine } = h;
   await engine.use(RenderHostPlugin({ viewports: { main: FULL, minimap: FULL } }));
-  await engine.use(ScreenPlugin({ sizeProvider: StaticSizeProvider({ width: 800, height: 600 }) }));
+  await engine.use(ScreenPlugin({ sizeProvider: StaticSizeProvider(size) }));
   early?.(engine);
   await engine.use(CameraCorePlugin());
   return engine;
@@ -73,7 +74,9 @@ export function pictures(engine: GwenEngine, viewport = "main"): string[] {
   return seen;
 }
 
-type CameraFields = Partial<Record<"projectionType" | "priority" | "x" | "y" | "noPlace", number>>;
+type CameraFields = Partial<
+  Record<"active" | "projectionType" | "priority" | "x" | "y" | "rotY" | "noPlace", number>
+>;
 
 export function addCamera(
   engine: GwenEngine,
@@ -134,6 +137,8 @@ export interface Level {
   hero?: { x: number; y: number; z?: number };
   opts?: FollowOpts;
   keepAlive?: boolean;
+  /** Runs in `onEnter`, after the camera and its hero are spawned. */
+  onSpawn?: (camera: EntityId) => void;
 }
 
 type Entered = Map<string, { hero: EntityId | undefined; camera: EntityId }>;
@@ -160,6 +165,7 @@ export async function startLevels(
             hero = heroes.spawn({ z: 0, ...level.hero });
             follow(engine, camera, hero, level.opts);
           }
+          level.onSpawn?.(camera);
           entered.set(level.name, { hero, camera });
         });
       },
