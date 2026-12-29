@@ -106,3 +106,20 @@ test("the playground job builds with gwen build, between the plugin build and th
   assert.equal(at("node build.mjs") < at("pnpm exec gwen build"), true);
   assert.equal(at("pnpm exec gwen build") < at("node smoke.mjs"), true);
 });
+
+test("the playground job checks the page of each renderer alone", () => {
+  const text = read(workflowFile);
+  const job = text.slice(text.indexOf("\n  playground:"));
+  const games = { html: "@gwenjs/renderer-html", three: "@gwenjs/renderer-three" };
+  for (const [game, renderer] of Object.entries(games)) {
+    assert.notEqual(job.indexOf(`--cmd "node page-size.mjs ${game}"`), -1, game);
+    const config = read(join(playground, "games", game, "gwen.config.ts"));
+    const listed = [...config.matchAll(/from "(@gwenjs\/renderer-[\w-]+)\/module";/g)];
+    assert.deepEqual(
+      listed.map((match) => match[1]),
+      [renderer],
+      game,
+    );
+  }
+  assert.equal(existsSync(join(playground, "page-size.mjs")), true);
+});
