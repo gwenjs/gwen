@@ -8,6 +8,7 @@ import rendererThree from "@gwenjs/renderer-three/module";
 
 export default defineConfig({
   mainScene: "Game",
+  contracts: { visual: "@gwenjs/renderer-html" },
   modules: [
     input,
     rendererHtml({ layers: { hud: { order: 100, coordinate: "world" } } }),
