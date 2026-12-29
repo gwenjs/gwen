@@ -31,6 +31,7 @@ import {
 } from "./hmr/server.js";
 import { gwenFeaturesPlugin } from "./plugins/features.js";
 import { gwenHmrPlugin } from "./plugins/hmr.js";
+import { createLoadSwap } from "./load-state.js";
 import { pluginSrcPlugin, rootPlugins, type RootedPlugins } from "./plugin-src.js";
 import { createProjectPlugins, isMissingConfig, type RootOption } from "./project-plugins.js";
 import type { LocalPluginsDirOption } from "./plugins/local-plugins.js";
@@ -161,6 +162,9 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   let _rooted: RootedPlugins | undefined;
   let _resolved: ResolvedGwenConfig | undefined;
   let _app: GwenApp | undefined;
+  // The three above serve requests. The hooks that prepare a server read `_next`, ahead of them.
+  let _next: { readonly rooted: RootedPlugins; readonly app: GwenApp } | undefined;
+  const swap = createLoadSwap();
   let _loadPromise: Promise<void> | undefined;
   let _sceneState: SceneState | undefined;
   let _generation = 0;
@@ -172,6 +176,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       : BUILT_IN_UNITS,
     autoImports: _sharedAutoImports,
     debug: optimizerDebug(options.optimizer),
+    swap,
   });
 
   function loadManifest(): string {
@@ -199,6 +204,8 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     wireConfigHooks(app, gwenConfig.hooks);
 
     await app.setupModules(gwenConfig, { root });
+    // Only a load that passed its modules opens `register()` again.
+    if (fresh) pipeline.rearm();
     for (const transform of app.sourceTransforms) {
       pipeline.api.registerKit(transform);
     }
@@ -209,27 +216,31 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
         declaredModules: app.modules.map(({ name }) => name),
       }),
     );
-    // Commit in one turn. A rejected load leaves the running server on the previous values.
-    _rooted = rootPlugins(root, gwenConfig, app);
-    _resolved = _rooted.config;
-    _app = app;
-    _sceneState = undefined;
-    localPluginsScan.root = root;
-    localPluginsScan.dir = gwenConfig.localPluginsDir ?? "src/plugins";
+    const rooted = rootPlugins(root, gwenConfig, app);
+    _next = { rooted, app };
     _moduleVitePlugins.length = 0;
     for (const plugin of app.vitePlugins) {
       const candidate: unknown = plugin;
       if (isVitePlugin(candidate)) _moduleVitePlugins.push(candidate);
     }
-    _sharedAutoImports.length = 0;
-    _sharedAutoImports.push(...app.autoImports);
+    // In one turn, once the new server passed: a refused restart keeps the previous values.
+    swap.take(() => {
+      _rooted = rooted;
+      _resolved = rooted.config;
+      _app = app;
+      _sceneState = undefined;
+      localPluginsScan.root = root;
+      localPluginsScan.dir = gwenConfig.localPluginsDir ?? "src/plugins";
+      _sharedAutoImports.length = 0;
+      _sharedAutoImports.push(...app.autoImports);
+    });
   }
 
   const _moduleVitePlugins: Plugin[] = [];
 
   /** Release and dev factory of the resolved core build: the only ones the project loads. */
   function prebundleExclude(): string[] {
-    const build = _resolved?.engine.variant ?? "light";
+    const build = _next?.rooted.config.engine.variant ?? "light";
     return [wasmFactorySpecifier(build, "release"), wasmFactorySpecifier(build, "dev")];
   }
 
@@ -239,20 +250,20 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
     async config(userConfig: { root?: string }, env?: ConfigEnv) {
       const root = userConfig.root ?? process.cwd();
-      projectRoot = root;
       // The list of plugins has just been loaded from this folder: it is the same load, so that
       // `gwen.config.ts`, each `setup` and each extender run once.
       const listed = project.reuse(root, userConfig, env);
+      if (listed === undefined) dropLoad();
+      swap.take(() => (projectRoot = root));
       if (listed !== undefined) return listed;
-      dropLoad();
       await _loadModules(root);
       const base = {
         // Set here, not by `gwen:features`: the modules have resolved the variant by now.
-        define: { __GWEN_POSE3D__: String(_resolved?.engine.variant !== "physics2d") },
+        define: { __GWEN_POSE3D__: String(_next?.rooted.config.engine.variant !== "physics2d") },
         ssr: {
           noExternal: enginePluginPackages(
             root,
-            entryIds(_app?.contractLinks, _app?.contractClashes.keys()),
+            entryIds(_next?.app.contractLinks, _next?.app.contractClashes.keys()),
           ),
         },
         plugins: _moduleVitePlugins.length > 0 ? _moduleVitePlugins : undefined,
@@ -271,23 +282,27 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
             "@gwenjs/core/scene/module",
             "@gwenjs/core/tween/module",
             "@gwenjs/core > @gwenjs/kit",
-            ...providerIncludes(_app, root),
+            ...providerIncludes(_next?.app, root),
           ],
           exclude: prebundleExclude(),
           // A linked plugin can sit next to a tsconfig that maps `#gwen/<x>` to the core source.
           // Kept as an import, `#gwen/<x>` or a linked declared package is not bundled again.
-          rolldownOptions: { external: prebundleExternals(_app, root) },
+          rolldownOptions: { external: prebundleExternals(_next?.app, root) },
         },
         resolve: {
           dedupe: ["@gwenjs/core", "@gwenjs/kit"],
         },
       };
-      return project.take(root, _app?.resolveViteConfig(base, deepMergeVite) ?? base);
+      return project.take(root, _next?.app.resolveViteConfig(base, deepMergeVite) ?? base);
     },
 
     configResolved(config) {
-      projectRoot = config.root;
-      project.report(config.logger, _app?.replacedLists);
+      const replaced = _next?.app.replacedLists;
+      // Said of the config that runs: a refused restart warns of nothing.
+      swap.take(() => {
+        projectRoot = config.root;
+        project.report(config.logger, replaced);
+      });
       // The command picks the core build, not the mode: `vite build --mode development` stays release.
       entryProfile = config.command === "serve" ? "dev" : "release";
       if (config.build.ssr && coversCore(config.ssr.noExternal, config.ssr.external)) {
@@ -298,13 +313,16 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     async buildStart() {
       // Fallback when `config` did not run. `config` registers the kit transforms and the variant
       // guard: this `buildStart` runs after the pipeline froze, so the registration always throws.
-      await _loadModules(projectRoot);
-      const scenes = scanScenes(projectRoot, { autoImports: _sharedAutoImports });
-      writeScenesDts(
-        projectRoot,
-        scenes.map((scene) => scene.sceneName),
-      );
-      _sceneState = sceneStateOf(scenes, _resolved?.mainScene, true);
+      // A server that serves loads nothing here: after a refused restart the memo is the refusal.
+      if (_resolved === undefined) await _loadModules(projectRoot);
+      swap.again(() => {
+        const scenes = scanScenes(projectRoot, { autoImports: _sharedAutoImports });
+        writeScenesDts(
+          projectRoot,
+          scenes.map((scene) => scene.sceneName),
+        );
+        _sceneState = sceneStateOf(scenes, _resolved?.mainScene, true);
+      });
     },
 
     // ── Virtual module resolution ──────────────────────────────────────
@@ -382,11 +400,9 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
     // ── HMR: invalidate modules when src/scenes/ changes ─────────────────
     configureServer(devServer) {
-      projectRoot = devServer.config.root;
-
       bindServerDisposal(devServer, (disposer) => {
         // Watcher on src/scenes/ to invalidate modules
-        const scenesDir = path.join(projectRoot, "src", "scenes");
+        const scenesDir = path.join(devServer.config.root, "src", "scenes");
         if (fs.existsSync(scenesDir)) {
           // Register scenesDir with Vite's Chokidar instance for reliable cross-platform watching
           devServer.watcher.add(scenesDir);
@@ -489,6 +505,8 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
         next();
       });
+      // Vite calls it once every `configureServer` passed: the new state takes its place.
+      return swap.passed(devServer);
     },
 
     // ── Production build: emit the manifest ──────────────────────────────
@@ -503,11 +521,10 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     },
   } satisfies Plugin;
 
-  // A restart reuses this closure: drop the memo, open the re-arm window, keep the live state.
+  // A restart reuses this closure: drop the memo and what a refused load left, keep the live state.
   function dropLoad(): void {
-    if (_loadPromise === undefined) return;
     _loadPromise = undefined;
-    pipeline.rearm();
+    swap.drop();
   }
 
   const project = createProjectPlugins({
@@ -523,30 +540,34 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   });
 
   const featuresPlugin = gwenFeaturesPlugin(
-    () => ({ ..._resolved?.features, ...options.features }),
+    () => ({ ..._next?.rooted.config.features, ...options.features }),
     undefined,
-    () => _app?.features.list(),
+    () => _next?.app.features.list(),
+    swap,
   );
 
   return [
     mainPlugin,
     featuresPlugin,
     pipeline,
-    gwenHmrPlugin(pipeline.api, {}, { variant: () => _resolved?.engine.variant }),
+    gwenHmrPlugin(pipeline.api, {}, { variant: () => _next?.rooted.config.engine.variant, swap }),
     gwenEngineEntryPlugin(
       () => _app?.contractLinks,
       () => _app?.contractClashes,
     ),
     prebundlePlugin(
-      () => _app,
-      () => ({
-        pluginsDir: localPluginsScan.dir,
-        plugins: [...(_resolved?.plugins ?? []), ...(_resolved?.logger?.providers ?? [])],
-      }),
+      () => _next?.app,
+      () => {
+        const config = _next?.rooted.config;
+        return {
+          pluginsDir: config && (config.localPluginsDir ?? "src/plugins"),
+          plugins: [...(config?.plugins ?? []), ...(config?.logger?.providers ?? [])],
+        };
+      },
     ),
     gwenDevStripPlugin(),
-    gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }),
-    gwenHooksPlugin({ autoImports: _sharedAutoImports }),
+    gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }, swap),
+    gwenHooksPlugin({ autoImports: _sharedAutoImports }, swap),
     gwenLocalPluginsPlugin(localPluginsScan),
     gwenWasmModulesDtsPlugin({
       dirs: () => [_resolved?.localPluginsDir, _resolved?.localModulesDir],

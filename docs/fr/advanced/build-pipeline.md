@@ -9,11 +9,11 @@ description: Comment GWEN réécrit votre source au build, quels appels il recon
 
 ## Fonctionnement
 
-- **Une seule analyse par module.** Le plugin `gwen:transform-pipeline` analyse chaque module script une fois (`packages/vite/src/pipeline/transform-pipeline.ts:290`). Chaque unité lit ce même programme.
-- **Des unités pures.** Une unité lit le programme et renvoie une liste d'éditions. Elle n'écrit jamais le fichier et ne ré-analyse jamais (`packages/vite/src/pipeline/transform-pipeline.ts:331-339`).
-- **Éditions appliquées ensemble.** Le pipeline rassemble les éditions de toutes les unités, puis les applique en une seule étape (`packages/vite/src/pipeline/transform-pipeline.ts:392`). Deux éditions sur la même plage lèvent `VITE:TRANSFORM_EDIT_CONFLICT`.
-- **S'exécute en premier.** Le plugin utilise `enforce: "pre"` (`packages/vite/src/pipeline/transform-pipeline.ts:272`) : les unités voient votre source avant les autres plugins.
-- **Serve égale build.** Le hook `transform` exécute les mêmes unités dans `vite dev` et `vite build`. Seuls les fichiers d'assets émis diffèrent : ils n'existent qu'au build (`packages/vite/src/pipeline/transform-pipeline.ts:303-307`).
+- **Une seule analyse par module.** Le plugin `gwen:transform-pipeline` analyse chaque module script une fois (`packages/vite/src/pipeline/transform-pipeline.ts:295`). Chaque unité lit ce même programme.
+- **Des unités pures.** Une unité lit le programme et renvoie une liste d'éditions. Elle n'écrit jamais le fichier et ne ré-analyse jamais (`packages/vite/src/pipeline/transform-pipeline.ts:336-344`).
+- **Éditions appliquées ensemble.** Le pipeline rassemble les éditions de toutes les unités, puis les applique en une seule étape (`packages/vite/src/pipeline/transform-pipeline.ts:397`). Deux éditions sur la même plage lèvent `VITE:TRANSFORM_EDIT_CONFLICT`.
+- **S'exécute en premier.** Le plugin utilise `enforce: "pre"` (`packages/vite/src/pipeline/transform-pipeline.ts:273`) : les unités voient votre source avant les autres plugins.
+- **Serve égale build.** Le hook `transform` exécute les mêmes unités dans `vite dev` et `vite build`. Seuls les fichiers d'assets émis diffèrent : ils n'existent qu'au build (`packages/vite/src/pipeline/transform-pipeline.ts:308-312`).
 - **Aucun module ignoré.** Un module qui ne peut pas être analysé fait échouer le build avec `VITE:TRANSFORM_PARSE_FAILED` (`packages/vite/src/pipeline/parse.ts:69`).
 
 ## Unités
@@ -35,7 +35,7 @@ Un plugin peut ajouter une unité avant `buildStart` avec `register()` sur le pi
 | Unité | Enregistrée par | Rôle |
 |---|---|---|
 | `physics3d:bvh-prebake` | le module `physics3d` par `sourceTransforms` de `definePhysicsModule`, quand `bvhPrebake` vaut `true` (`packages/physics3d/src/module.ts#sourceTransforms`, `packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`) | Réécrit un chemin `.glb` relatif passé à `useMeshCollider` ou `preloadMeshCollider`. |
-| `gwen:variant-guard` | `gwen()`, une fois la config résolue (`packages/vite/src/index.ts:205-211`) | Lève `VITE:VARIANT_REQUIRED` pour un import par valeur d'un paquet dont le `./module` déclare un build du cœur dans `meta.coreBuild.id` (par exemple `physics2d`), quand le build résolu diffère, ou quand le paquet n'est pas dans `modules` et n'est apporté par aucun module. Elle lit la déclaration dans `<root>/node_modules`, à la demande. Elle n'édite jamais. |
+| `gwen:variant-guard` | `gwen()`, une fois la config résolue (`packages/vite/src/index.ts:212-218`) | Lève `VITE:VARIANT_REQUIRED` pour un import par valeur d'un paquet dont le `./module` déclare un build du cœur dans `meta.coreBuild.id` (par exemple `physics2d`), quand le build résolu diffère, ou quand le paquet n'est pas dans `modules` et n'est apporté par aucun module. Elle lit la déclaration dans `<root>/node_modules`, à la demande. Elle n'édite jamais. |
 
 `gwenVitePlugin()` n'a pas de config résolue : il n'exécute pas la garde (`packages/vite/tests/transform-pipeline/variant-guard.test.ts:284`). Seuls les modules sous la racine du projet sont vérifiés.
 
@@ -143,7 +143,7 @@ Une unité ne reconnaît jamais un appel par son texte. Elle résout l'appelé p
 | Membre d'un autre objet | `utils.defineSystem(...)` où `utils` n'est pas un import d'espace de noms | Non |
 | Autre paquet | `import { defineSystem } from 'some-lib'` | Non |
 
-Les règles sont dans `packages/vite/src/pipeline/resolve-callee.ts` : un membre d'espace de noms demande un import d'espace de noms (`:188-195`), une déclaration locale l'emporte sur l'import (`:211`), et un auto-import ne vaut que pour un nom sans déclaration (`:210`). Une source hors de `CANONICAL` ne correspond jamais (`packages/vite/src/pipeline/canonical.ts:81-88`). Le pipeline suit les barrels du projet avant l'exécution des unités (`packages/vite/src/pipeline/transform-pipeline.ts:295`). Les scanners ne les suivent pas (voir plus bas).
+Les règles sont dans `packages/vite/src/pipeline/resolve-callee.ts` : un membre d'espace de noms demande un import d'espace de noms (`:188-195`), une déclaration locale l'emporte sur l'import (`:211`), et un auto-import ne vaut que pour un nom sans déclaration (`:210`). Une source hors de `CANONICAL` ne correspond jamais (`packages/vite/src/pipeline/canonical.ts:81-88`). Le pipeline suit les barrels du projet avant l'exécution des unités (`packages/vite/src/pipeline/transform-pipeline.ts:300`). Les scanners ne les suivent pas (voir plus bas).
 
 ## Recherches à chaque frame {#per-frame-lookups}
 
@@ -172,7 +172,7 @@ export const Audio = defineSystem("Audio", () => {
 });
 ```
 
-Chaque transformation d'un module journalise ses propres avertissements de recherche (`packages/vite/src/pipeline/transform-pipeline.ts:386-390`) : une nouvelle transformation dans `vite dev` les journalise donc à nouveau.
+Chaque transformation d'un module journalise ses propres avertissements de recherche (`packages/vite/src/pipeline/transform-pipeline.ts:391-395`) : une nouvelle transformation dans `vite dev` les journalise donc à nouveau.
 
 ## Désactiver une optimisation {#opting-out}
 

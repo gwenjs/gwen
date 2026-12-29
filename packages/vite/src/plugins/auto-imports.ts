@@ -3,6 +3,7 @@ import { dirname, basename, isAbsolute, join, relative, resolve, sep } from "nod
 import type { Plugin } from "vite";
 import { createUnimport, type Unimport } from "unimport";
 import type { AutoImport } from "@gwenjs/kit";
+import { NOW, type Swap } from "../load-state.js";
 import type { GwenViteOptions } from "../types.js";
 
 const AUTO_IMPORTS_VIRTUAL = "virtual:gwen/auto-imports";
@@ -42,7 +43,7 @@ function isProjectSource(root: string, file: string): boolean {
  *    for explicit barrel-style imports.
  * 3. **DTS** — writes `.gwen/types/auto-imports.d.ts` so TypeScript sees the globals.
  */
-export function gwenAutoImportsPlugin(options: GwenViteOptions): Plugin {
+export function gwenAutoImportsPlugin(options: GwenViteOptions, swap: Swap = NOW): Plugin {
   const entries = options.autoImports ?? [];
   let root = process.cwd();
   let realProjectRoot = realpathSync(root);
@@ -70,11 +71,13 @@ export function gwenAutoImportsPlugin(options: GwenViteOptions): Plugin {
     },
 
     buildStart() {
-      // Reset so getUnimport() picks up the fully-populated entries array.
-      ui = null;
-      if (options.dts !== false) {
-        writeDts(root, options.gwenDir ?? ".gwen", entries);
-      }
+      swap.again(() => {
+        // Reset so getUnimport() picks up the fully-populated entries array.
+        ui = null;
+        if (options.dts !== false) {
+          writeDts(root, options.gwenDir ?? ".gwen", entries);
+        }
+      });
     },
 
     resolveId(id) {
