@@ -2039,7 +2039,7 @@ fn a_push_is_dropped_only_by_a_solid_of_the_hero() -> Checked {
         half: (1.0, 10.0),
         ..wall(9, KINEMATIC, -0.05 + 1.0)
     };
-    let x = pushed_past(&[thick], None, 4.0, 3)?;
+    let x = pushed_past(&[thick], None, 2.0, 5)?;
     holds((x + 0.64).abs() < 0.01, x);
     Ok(())
 }
