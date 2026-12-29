@@ -36,8 +36,9 @@ export type GwenHotReloadReason =
 /**
  * Outcome of one hot replacement.
  *
- * `applied` carries the number of installs that now run the new definition. Zero means nothing
- * was installed, so nothing changed. Its `detail`, when set, is `hot state not restored`.
+ * `applied` carries the number of installs that now run the new definition. Its `failed`, present
+ * only when new code threw, is the number that do not. A zero `count` with no `failed` means
+ * nothing was installed, so nothing changed. Its `detail`, when set, is `hot state not restored`.
  * `reload` asks the caller to reload the page and says why. Its `detail` names the first
  * difference when there is one.
  */
@@ -47,6 +48,7 @@ export type GwenHotReport =
       readonly kind: GwenHotKind;
       readonly name: string;
       readonly count: number;
+      readonly failed?: number;
       readonly detail?: string;
     }
   | {

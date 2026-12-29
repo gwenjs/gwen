@@ -288,7 +288,7 @@ describe.runIf(__GWEN_DEV__)("a hot swap in a covered or sleeping scene", () => 
     await nav.back();
 
     expect({ report, errors, children: Child._instances.size }).toEqual({
-      report: { status: "applied", kind: "actor", name: "Parent", count: 0 },
+      report: { status: "applied", kind: "actor", name: "Parent", count: 0, failed: 1 },
       errors: [
         {
           code: "CORE:PLUGIN_RUNTIME_ERROR",

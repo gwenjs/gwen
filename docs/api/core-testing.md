@@ -28,7 +28,7 @@ afterEach(() => {
 
 ## Schema and engine helpers
 
-`computeSchemaLayout` returns the byte layout of a component schema, typed `SchemaLayout`. `componentRegistryFor(engine)` returns the component registry of an engine. `setEntityDormant(engine, id, dormant)` sets the pool dormancy flag of an entity and returns `false` when the engine or the entity is unknown. `hotReplaceActor(prev, next)` is the actor hot swap of `@gwenjs/core/hmr`; in a production build it swaps nothing. `hotReplaceScene(prev, next)` is the scene hot swap of `@gwenjs/core/hmr`, on the engines started with `startScenes`; in a production build it swaps nothing.
+`computeSchemaLayout` returns the byte layout of a component schema, typed `SchemaLayout`. `componentRegistryFor(engine)` returns the component registry of an engine. `setEntityDormant(engine, id, dormant)` sets the pool dormancy flag of an entity and returns `false` when the engine or the entity is unknown. `hotReplaceActor(prev, next)` is the actor hot swap of `@gwenjs/core/hmr`; in a production build it swaps nothing. `hotReplaceScene(prev, next)` is the scene hot swap of `@gwenjs/core/hmr`, on the engines started with `startScenes`; in a production build it swaps nothing. Both resolve with a report. When `status` is `applied`, `count` is the number that now runs `next` (instances for an actor, engines for a scene). `failed`, present only when new code threw, is the number that does not.
 
 ## WASM fixtures
 

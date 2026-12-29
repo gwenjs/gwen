@@ -257,7 +257,7 @@ describe.runIf(__GWEN_DEV__)("hotReplaceActor", () => {
     const fixed = await settled(hotReplaceActor(Broken, Fixed));
 
     expect({ failed, eventsAfterFailure, fixed, api: Unit._instances.get(id)?.api }).toEqual({
-      failed: { status: "applied", kind: "actor", name: "Unit", count: 0 },
+      failed: { status: "applied", kind: "actor", name: "Unit", count: 0, failed: 1 },
       eventsAfterFailure: [
         [cleanupError, undefined, "hot-replace", "actor:Unit"],
         [factoryError, "actor", undefined, "Unit"],
@@ -421,7 +421,7 @@ describe.runIf(__GWEN_DEV__)("hotReplaceActor", () => {
     const report = await hotReplaceActor(Unit, Unit2);
 
     expect({ report, events, later }).toEqual({
-      report: { status: "applied", kind: "actor", name: "Unit", count: 0 },
+      report: { status: "applied", kind: "actor", name: "Unit", count: 0, failed: 1 },
       events: [[boom, "actor", id]],
       later: [],
     });
@@ -609,7 +609,7 @@ describe.runIf(__GWEN_DEV__)("hotReplaceActor", () => {
     const report = await hotReplaceActor(Unit, Unit2);
     await engine.advance(0.016);
 
-    expect(report).toEqual({ status: "applied", kind: "actor", name: "Unit", count: 1 });
+    expect(report).toEqual({ status: "applied", kind: "actor", name: "Unit", count: 1, failed: 1 });
     expect(events).toEqual([{ code: "CORE:PLUGIN_RUNTIME_ERROR", kind: "actor", entityId: bad }]);
     expect(engine.isolated().map((target) => target.entityId)).toEqual([bad]);
     expect(runs).toEqual([2]);

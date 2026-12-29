@@ -91,6 +91,8 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
   let _pending: Promise<void> | undefined;
   /** Stops the pending progressive load: unsubscribes the frame hook and settles `_pending`. */
   let _cancel: (() => void) | undefined;
+  /** Dev only: the last hot reload threw, so the next one loads the handle again. */
+  let _retry = false;
 
   /** One pass: run the factory, every `place*` call spawns at once. */
   function loadOnePass(): void {
@@ -361,6 +363,7 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
    * Idempotent — safe to call on an already-inactive layout.
    */
   async function dispose(): Promise<void> {
+    if (__GWEN_DEV__) _retry = false;
     if (!_active && _cancel === undefined) return;
     _cancel?.();
     try {
@@ -386,7 +389,7 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
   if (__GWEN_DEV__) {
     actorDev().trackLayout(layoutDef, engine, {
       async reload() {
-        if (!_active && _cancel === undefined) return false;
+        if (!_active && _cancel === undefined && !_retry) return "skipped";
         await dispose();
         // The new factory runs under the scene of the owner: it can read a `scene` store.
         const scene = owner?.meta.type === "scene" ? owner : owner?.owner;
@@ -400,9 +403,10 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
             source: "useLayout",
             error,
           });
-          return false;
+          _retry = true;
+          return "failed";
         }
-        return true;
+        return "loaded";
       },
     });
   }

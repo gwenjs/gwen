@@ -394,7 +394,7 @@ describe.runIf(__GWEN_DEV__)("hotReplacePlugin", () => {
 
     const report = await hotReplacePlugin(engine, "Local", throwingSetup());
 
-    expect(report).toEqual(applied("Local", 0));
+    expect(report).toEqual({ ...applied("Local", 0), failed: 1 });
     events.length = 0;
     await engine.use(provider(4, log, "again"));
     await engine.unuse("Local");
@@ -410,7 +410,7 @@ describe.runIf(__GWEN_DEV__)("hotReplacePlugin", () => {
 
     const report = await hotReplacePlugin(engine, "Local", throwingSetup());
 
-    expect(report).toEqual(applied("Local", 0));
+    expect(report).toEqual({ ...applied("Local", 0), failed: 1 });
     expect(notes).toEqual([{ code: "CORE:PLUGIN_SETUP_ERROR", phase: "setup" }]);
     expect(engine.getStats().plugins).toEqual([]);
     await engine.advance(0.016);
@@ -429,7 +429,7 @@ describe.runIf(__GWEN_DEV__)("hotReplacePlugin", () => {
 
     const report = await hotReplacePlugin(engine, "Local", missingDependency());
 
-    expect(report).toEqual(applied("Local", 0));
+    expect(report).toEqual({ ...applied("Local", 0), failed: 1 });
     expect(notes).toEqual([{ code: "CORE:PLUGIN_RUNTIME_ERROR", phase: "setup" }]);
     expect(engine.getStats().plugins).toEqual([]);
   });
@@ -576,7 +576,7 @@ describe.runIf(__GWEN_DEV__)("hotReplacePlugin", () => {
 
     const report = await hotReplacePlugin(engine, "Local", throwingSetup());
 
-    expect(report).toEqual(applied("Local", 0));
+    expect(report).toEqual({ ...applied("Local", 0), failed: 1 });
     expect(notes).toEqual([{ code: "CORE:PLUGIN_SETUP_ERROR", phase: "setup" }]);
     expect(engine.getStats().plugins).toEqual([]);
   });

@@ -9,8 +9,8 @@ import type { GwenHotReport } from "./types.js";
 import type { GwenEngineHooksFacet } from "../engine/types/engine.js";
 type EngineParts9 = GwenEngineHooksFacet;
 
-function applied(name: string, count: number): GwenHotReport {
-  return { status: "applied", kind: "actor", name, count };
+function applied(name: string, count: number, failed = 0): GwenHotReport {
+  return { status: "applied", kind: "actor", name, count, ...(failed > 0 ? { failed } : {}) };
 }
 
 /** Isolate the instance whose factory or `onStart` threw and publish `CORE:PLUGIN_RUNTIME_ERROR`. */
@@ -72,7 +72,7 @@ function adopt<Props, PublicAPI>(
  * A swap asked during a frame applies after that frame.
  *
  * A factory or onStart that throws leaves that instance isolated and without handlers, emits
- * `CORE:PLUGIN_RUNTIME_ERROR` with its target and is not counted; the others continue. An
+ * `CORE:PLUGIN_RUNTIME_ERROR` with its target and counts in `failed`; the others continue. An
  * `onCleanup` that throws, in the old instance or in the scope a failed factory leaves, does not
  * stop the swap and does not replace that factory error: it is emitted once with the hook
  * `hot-replace`, without a target. Another
@@ -80,8 +80,8 @@ function adopt<Props, PublicAPI>(
  *
  * @param prev - The definition `defineActor` returned before the edit.
  * @param next - The definition `defineActor` returned after the edit, with the same name.
- * @returns `applied` with the number of instances now running `next`, or `reload` when an engine
- *   is not `idle` or `running`.
+ * @returns `applied` with the instances now running `next` and those that failed, or `reload` when
+ *   an engine is not `idle` or `running`.
  * @internal
  */
 export async function hotReplaceActor<Props, PublicAPI>(
@@ -106,6 +106,7 @@ export async function hotReplaceActor<Props, PublicAPI>(
   if (!engines.every(isLive)) return reload();
 
   let count = 0;
+  let failed = 0;
   for (const engine of engines) {
     // A stop can land while the frame ends.
     if (!(await settle(engine))) return reload();
@@ -116,10 +117,11 @@ export async function hotReplaceActor<Props, PublicAPI>(
         count++;
         continue;
       }
+      failed++;
       reportRespawnFailure(engine, name, result);
     }
   }
   // A `useActor` handle cached the methods of the old public API: it reads the new one now.
   for (const control of new Set([from, to, root])) control.notify();
-  return applied(name, count);
+  return applied(name, count, failed);
 }

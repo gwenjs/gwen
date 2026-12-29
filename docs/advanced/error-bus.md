@@ -249,6 +249,8 @@ engine.errors.on((event) => {
 - **`error`** — A problem that needs attention
 - **`fatal`** — The engine enters `faulted` and the loop stops. `stop()` is not called. Create a new engine.
 
+In a development build, the log of an `error` or `fatal` event also carries the thrown value, so its stack, and the `source` of the event, for example `scene:menu` for a throw in `onEnter`. A custom log provider reads them from `payload`. A production build logs the `code` only.
+
 | Case | What happens |
 |---|---|
 | level `fatal` | The engine enters `faulted`. `stop()` is not called |

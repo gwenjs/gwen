@@ -62,14 +62,17 @@ export interface HotActorControl<Props, PublicAPI> {
   absorb(cell: { set: Set<() => void> }): void;
 }
 
+/** What a hot reload did with one handle. `skipped`: nothing had loaded it. */
+export type LayoutReload = "loaded" | "failed" | "skipped";
+
 /** One `useLayout` handle of one engine. */
 export interface LayoutInstall {
   readonly engine: ScopeEngine;
   /**
-   * Dispose the handle and load it again with the factory its definition holds now.
-   * @returns false when the handle was not loaded, or the load failed.
+   * Dispose the handle and load it again with the factory its definition holds now. A handle
+   * whose last reload failed is loaded again, unless it was disposed since.
    */
-  reload(): Promise<boolean>;
+  reload(): Promise<LayoutReload>;
 }
 
 /** Every handle made from one layout, and the definition whose factory those handles read. */

@@ -182,7 +182,13 @@ describe.runIf(__GWEN_DEV__)("hotReplaceLayout", () => {
 
     const report = await hotReplaceLayout(Level, Broken);
 
-    expect(report).toEqual({ status: "applied", kind: "layout", name: "anonymous", count: 0 });
+    expect(report).toEqual({
+      status: "applied",
+      kind: "layout",
+      name: "anonymous",
+      count: 0,
+      failed: 1,
+    });
     expect(handle.active).toBe(false);
     expect(events).toEqual(["CORE:LAYOUT_LOAD_FAILED"]);
     expect(Unit._instances.size).toBe(0);

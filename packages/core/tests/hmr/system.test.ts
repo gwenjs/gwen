@@ -260,7 +260,13 @@ describe.runIf(__GWEN_DEV__)("hotReplaceSystem", () => {
     const report = await hotReplaceSystem(Sys, Broken);
     await engine.advance(0.016);
 
-    expect(report).toEqual({ status: "applied", kind: "system", name: "Counter", count: 0 });
+    expect(report).toEqual({
+      status: "applied",
+      kind: "system",
+      name: "Counter",
+      count: 0,
+      failed: 1,
+    });
     expect(events).toEqual([
       { code: "CORE:PLUGIN_RUNTIME_ERROR", kind: "system", name: "Counter" },
     ]);
@@ -330,7 +336,7 @@ describe.runIf(__GWEN_DEV__)("hotReplaceSystem", () => {
     await engine.advance(0.016);
 
     expect({ failed, eventsAfterFailure, fixed, runs }).toEqual({
-      failed: { status: "applied", kind: "system", name: "Counter", count: 0 },
+      failed: { status: "applied", kind: "system", name: "Counter", count: 0, failed: 1 },
       eventsAfterFailure: [
         [cleanupError, undefined, "hot-replace", "system:Counter"],
         [setupError, "system", undefined, "Counter"],
@@ -664,7 +670,13 @@ describe.runIf(__GWEN_DEV__)("hotReplaceSystem", () => {
     await engine.unuse("Counter");
     await engine.advance(0.016);
 
-    expect(failed).toEqual({ status: "applied", kind: "system", name: "Counter", count: 0 });
+    expect(failed).toEqual({
+      status: "applied",
+      kind: "system",
+      name: "Counter",
+      count: 0,
+      failed: 1,
+    });
     expect(engine.getStats().hookListeners).toBe(before);
     expect(order).toEqual([]);
     expect(engine.isolated()).toEqual([]);
@@ -730,7 +742,7 @@ describe.runIf(__GWEN_DEV__)("hotReplaceSystem", () => {
     const fixed = await hotReplaceSystem(Broken, B2);
     await engine.advance(0.016);
 
-    expect(failed).toEqual({ status: "applied", kind: "system", name: "B", count: 0 });
+    expect(failed).toEqual({ status: "applied", kind: "system", name: "B", count: 0, failed: 1 });
     expect(fixed).toEqual({ status: "applied", kind: "system", name: "B", count: 1 });
     expect(order).toEqual(["A", "B2", "C"]);
     expect(engine.isolated()).toEqual([]);

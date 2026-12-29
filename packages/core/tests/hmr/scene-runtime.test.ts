@@ -255,7 +255,7 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene on the scene runtime", () => {
     const fixed = await rejectionOf(hotReplaceScene(Menu, Fixed));
 
     expect({ report, events, fixed, log }).toEqual({
-      report: { status: "applied", kind: "scene", name: "Menu", count: 0 },
+      report: { status: "applied", kind: "scene", name: "Menu", count: 0, failed: 1 },
       events: [
         [cleanupError, "hot-replace", "scene:Menu", undefined],
         [factoryError, undefined, "Menu", "setup"],
