@@ -101,6 +101,15 @@ async function refusal(modules: readonly Entry[], game?: Game) {
   }
 }
 
+/** A refused game: each issue as `path | received`. Else the options each `setup` got. */
+async function outcome(modules: readonly Entry[]) {
+  ran = [];
+  got = new Map();
+  const { issues } = await refusal(modules);
+  if (issues.length === 0) return Object.fromEntries(got);
+  return [...issues.map((issue) => `${issue.path} | ${issue.received}`), ...ran];
+}
+
 const tweenOptions = (app: GwenApp): unknown =>
   app.pluginDeclarations.find((declaration) => declaration.export === "TweenPlugin")?.options;
 
@@ -499,5 +508,69 @@ describe("a module brought by a module", () => {
 
     await setup([{ ...inner(), modules: { low: undefined } }]);
     expect(ran).toEqual(["low", "inner"]);
+  });
+
+  it("kit over kit", async () => {
+    const low = leaf("low");
+    const a = kit("a", () => ({ low: low({ a: 900 }) }));
+    const b = kit("b", () => ({ low: low({ a: 300 }) }));
+    const mid = kit("mid", () => ({ a }));
+    const far = kit("far", () => ({ mid, low: low({ a: 5 }) }));
+    const both = kit("both", () => ({ a, b, low: low({ a: 5 }) }));
+    const none = kit("none", () => ({ a, b, low }));
+    const one = kit("one", () => ({ a, low: low({ a: 5 }) }));
+
+    expect({
+      indirect: await outcome([far]),
+      game: await outcome([far, low({ a: 1 })]),
+      both: await outcome([both]),
+      none: await outcome([none]),
+      one: await outcome([one, b]),
+    }).toEqual({
+      indirect: { low: { a: 5 }, a: {}, mid: {}, far: {} },
+      game: { low: { a: 1 }, a: {}, mid: {}, far: {} },
+      both: { low: { a: 5 }, a: {}, b: {}, both: {} },
+      none: ['modules.0.modules.b.modules.low.a | 900 from "a", 300 from "b"'],
+      one: [
+        'modules.1.modules.low.a | 5 from "one", 300 from "b"',
+        'modules.0.modules.a.modules.low.a | 300 from "b", 900 from "a"',
+      ],
+    });
+  });
+
+  it("app lists modules", async () => {
+    const low = defineGwenModule<LeafOptions>({
+      meta: { name: "low" },
+      defaults: { b: 2 },
+      setup() {},
+    });
+    const first = kit("first", () => ({ low: low({ a: 1 }) }));
+    const second = kit("second", () => ({ low, tween: tween({ poolSize: 8 }), off: false }));
+    const root = project({ "src/modules/here.ts": "export default { meta: {}, setup() {} };" });
+    expect(new GwenApp().modules).toStrictEqual([]);
+
+    const app = await setup([first, second], { root });
+    const eight = {
+      name: "@gwenjs/core:tween",
+      options: { poolSize: 8 },
+      broughtBy: "second",
+    };
+
+    expect(app.modules).toStrictEqual([
+      eight,
+      { name: "low", options: { b: 2, a: 1 }, broughtBy: "first" },
+      { name: "first", options: {} },
+      { name: "second", options: {} },
+      { name: "local:here", options: {} },
+    ]);
+    expect(app.modules).not.toBe(app.modules);
+    expect((await setup([second, low({ a: 4 })])).modules).toStrictEqual([
+      eight,
+      { name: "low", options: { b: 2, a: 4 } },
+      { name: "second", options: {} },
+    ]);
+    expect((await setup([tween])).modules).toStrictEqual([
+      { name: "@gwenjs/core:tween", options: { poolSize: 256 } },
+    ]);
   });
 });
