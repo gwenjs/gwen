@@ -215,6 +215,14 @@ Makes the actor a character: its kinematic body, driven by `move(velocity, dt)` 
 
 Joins the bodies of two entities: `type` is `fixed`, `revolute` (hinge), `prismatic` (slider), `distance` (rope) or `spring`. The handle reads `id` and has `setMotorVelocity`, `setMotorPosition`, `setEnabled` and `dispose`. A dead entity, an entity with no body or a refused number throws `PHYSICS2D:STALE_ENTITY`, `PHYSICS2D:BODY_NOT_FOUND` or `PHYSICS2D:INVALID_QUERY`. Guide: [Joints](/physics/physics2d-composables#joints).
 
+### useGravity(options?)
+
+`useGravity(options?: GravityOptions): UseGravityHandle`
+
+Gives the world the gravity of a scene, from its `onEnter` until it is left, then gives it back. `options` is `{ x?: number; y?: number }` in world units per second squared; an axis left out is the one of `gravity` in the config. `set(options)` on the handle gives a whole new value: the world has it at once while this call holds the gravity, else it is kept for later. After the scene or the plugin is gone, it does nothing. A change wakes the sleeping bodies. The scene entered last wins, and of two calls in one scene the last one.
+
+Outside a `defineScene` factory it throws `CORE:OUTSIDE_SCENE_CONTEXT`. A number that is not finite, or too large for 32 bits, throws `PHYSICS2D:INVALID_GRAVITY` at the call, and nothing changes. A dev build does not warn `PHYSICS2D:SUSPECT_GRAVITY` for it. Guide: [One level with its own gravity](/physics/physics2d-composables#one-level-with-its-own-gravity).
+
 ### useStaticBody(options?)
 
 **Signature:**

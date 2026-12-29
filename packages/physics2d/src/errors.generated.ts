@@ -34,6 +34,8 @@ export const Physics2DErrorCodes = {
   INVALID_PATH_REQUEST: "PHYSICS2D:INVALID_PATH_REQUEST",
   /** A query got a value it does not accept. `useJoint` throws it too, for a refused number, the same body twice or a refused motor number, and so does `useCharacterController` for a bad number. */
   INVALID_QUERY: "PHYSICS2D:INVALID_QUERY",
+  /** `useGravity` or its `set` got a gravity that is not a finite number of the world: `NaN`, an infinity or a number too large for 32 bits. The message names the axis and the value (`packages/physics2d/src/composables/use-gravity.ts#useGravity`). Nothing changes. */
+  INVALID_GRAVITY: "PHYSICS2D:INVALID_GRAVITY",
   /** A step delta is not finite or is outside 0 to 1. */
   INVALID_STEP_DELTA: "PHYSICS2D:INVALID_STEP_DELTA",
   /** The Vite config has no gwen:transform-pipeline. */

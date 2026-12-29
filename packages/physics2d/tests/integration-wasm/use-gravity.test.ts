@@ -5,11 +5,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import * as physics2d from "@gwenjs/physics2d";
-import { startScenes } from "@gwenjs/core/bootstrap";
+import { startScenes } from "@gwenjs/core/testing";
 import { createEngine } from "@gwenjs/core/node";
-import { entityIndex, type EntityId } from "@gwenjs/schema";
+import { entityIndex, type EntityId, type GwenLogEntry } from "@gwenjs/schema";
 import { defineActor, definePrefab, useActor } from "#gwen/actor";
-import { createLogger, type GwenEngine, type GwenLogEntry } from "#gwen/core";
+import { createLogger, type GwenEngine } from "#gwen/core";
 import { defineScene, onEnter, onPreload, useScenes, type SceneFactory } from "#gwen/scene";
 import { onUpdate } from "#gwen/system";
 import { disposeWorlds, openEngine, thrown } from "../support/build-world";
@@ -103,10 +103,8 @@ async function open(
   const forget = () => {
     probe = undefined;
   };
-  return {
-    ...{ handle, engine, memory, plugin, physics, advance, nav },
-    ...{ box, still, yOf, sleeping, pull, forget },
-  };
+  const world = { handle, engine, memory, plugin, physics, advance, nav };
+  return { ...world, box, still, yOf, sleeping, pull, forget };
 }
 
 /** A world in an instance of its own, with its own linear memory, and one falling crate. */
@@ -263,7 +261,11 @@ describe("useGravity 2D", () => {
     const scene = defineScene("bad", () => {
       for (const value of bad) {
         for (const axis of ["x", "y"] as const) {
-          refused.push({ axis, value, error: thrown(() => physics2d.useGravity({ [axis]: value })) });
+          refused.push({
+            axis,
+            value,
+            error: thrown(() => physics2d.useGravity({ [axis]: value })),
+          });
         }
       }
       expect(thrown(() => physics2d.useGravity({ x: F32_MAX, y: -F32_MAX }))).toBeUndefined();

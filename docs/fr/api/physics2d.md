@@ -215,6 +215,14 @@ Fait de l'acteur un personnage : son corps cinématique, piloté par `move(veloc
 
 Joint les corps de deux entités : `type` vaut `fixed`, `revolute` (charnière), `prismatic` (glissière), `distance` (corde) ou `spring`. Le handle donne `id` et a `setMotorVelocity`, `setMotorPosition`, `setEnabled` et `dispose`. Une entité morte, une entité sans corps ou un nombre refusé lève `PHYSICS2D:STALE_ENTITY`, `PHYSICS2D:BODY_NOT_FOUND` ou `PHYSICS2D:INVALID_QUERY`. Guide : [Joints](/fr/physics/physics2d-composables#joints).
 
+### useGravity(options?)
+
+`useGravity(options?: GravityOptions): UseGravityHandle`
+
+Donne au monde la gravité d'une scène, de son `onEnter` jusqu'à ce qu'on la quitte, puis la rend. `options` est `{ x?: number; y?: number }`, en unités du monde par seconde au carré ; un axe omis est celui de `gravity` dans la configuration. `set(options)` sur le handle donne une valeur entière : le monde l'a aussitôt tant que cet appel tient la gravité, sinon elle est gardée pour plus tard. Après la disparition de la scène ou du plugin, il ne fait rien. Un changement réveille les corps endormis. La dernière scène entrée l'emporte, et de deux appels dans une scène le dernier.
+
+Hors d'une factory `defineScene`, il lève `CORE:OUTSIDE_SCENE_CONTEXT`. Un nombre non fini, ou trop grand pour 32 bits, lève `PHYSICS2D:INVALID_GRAVITY` à l'appel, et rien ne change. Une build de développement n'écrit pas `PHYSICS2D:SUSPECT_GRAVITY` pour lui. Guide : [Un niveau avec sa propre gravité](/fr/physics/physics2d-composables#un-niveau-avec-sa-propre-gravite).
+
 ### useStaticBody(options?)
 
 **Signature :**

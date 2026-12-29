@@ -58,5 +58,6 @@ export default definePhysicsModule<Physics2DConfig>({
     { name: "useShapeCast", from: "@gwenjs/physics2d" },
     { name: "useOverlap", from: "@gwenjs/physics2d" },
     { name: "useJoint", from: "@gwenjs/physics2d" },
+    { name: "useGravity", from: "@gwenjs/physics2d" },
   ],
 });

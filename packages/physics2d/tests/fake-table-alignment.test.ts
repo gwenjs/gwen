@@ -197,6 +197,11 @@ function countMismatches(own: ReadonlyMap<string, number>, lock: ReadonlyMap<str
     .map(([name, count]) => `${name}: interface ${count}, lock ${lock.get(name)}`);
 }
 
+/** The export of `useGravity`; empty when the list is absent. */
+function gravityExportNames(): readonly string[] {
+  return new Map(Object.entries(exportNames)).get("PHYSICS2D_GRAVITY_EXPORTS") ?? [];
+}
+
 /** The export names a bundle keeps only when something uses them; empty when the list is absent. */
 function castExportNames(): readonly string[] {
   return new Map(Object.entries(exportNames)).get("PHYSICS2D_CAST_EXPORTS") ?? [];
@@ -254,6 +259,12 @@ describe("fake table lock (physics2d)", () => {
     ]);
   });
 
+  it("the gravity export is in neither game list nor cast list", () => {
+    expect(gravityExportNames()).toEqual(["physics_set_gravity"]);
+    const listed: readonly string[] = [...PHYSICS2D_WASM_EXPORTS, ...castExportNames()];
+    expect(listed).not.toContain("physics_set_gravity");
+  });
+
   it("the sleeping read is in neither export list", () => {
     expect(interfaceParamCounts().get("physics_is_body_sleeping")).toBe(1);
     const listed: readonly string[] = [...PHYSICS2D_WASM_EXPORTS, ...castExportNames()];
@@ -262,10 +273,9 @@ describe("fake table lock (physics2d)", () => {
 
   it("member list and parameter count equal the lock", () => {
     const own = interfaceParamCounts();
-    expect([...own.keys()].sort()).toEqual(
-      [...PHYSICS2D_WASM_EXPORTS, ...castExportNames(), "physics_is_body_sleeping"].sort(),
-    );
-    expect(own.size).toBe(55);
+    const listed = [...PHYSICS2D_WASM_EXPORTS, ...castExportNames(), ...gravityExportNames()];
+    expect([...own.keys()].sort()).toEqual([...listed, "physics_is_body_sleeping"].sort());
+    expect(own.size).toBe(56);
     const lock = lockDtsParamCounts();
     expect(countMismatches(own, lock)).toEqual([]);
     // The comparison bites: one changed count in the lock data is reported.
