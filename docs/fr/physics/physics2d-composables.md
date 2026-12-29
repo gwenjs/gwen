@@ -75,15 +75,16 @@ export default defineConfig({
 `useGravity(options)` donne au monde la gravité d'une scène. Appelez-le dans la factory de `defineScene`.
 
 ```ts check
-import { defineScene, onEnter } from "@gwenjs/core/scene";
+import { useHook } from "@gwenjs/core";
+import { defineScene } from "@gwenjs/core/scene";
 import { useGravity } from "@gwenjs/physics2d";
 
 export const Moon = defineScene("docs-physics2d-moon", () => {
   const gravity = useGravity({ y: 80 }); // unités du monde par seconde au carré
 
-  onEnter(() => {
-    // Plus tard, dans la même scène : tout tombe vers le haut.
-    gravity.set({ y: -80 });
+  // Plus tard, quand un corps entre dans un capteur : tout tombe vers le haut.
+  useHook("physics:sensor:changed", (_entity, _sensor, state) => {
+    if (state.isActive) gravity.set({ y: -80 });
   });
 });
 ```
@@ -93,7 +94,7 @@ export const Moon = defineScene("docs-physics2d-moon", () => {
 - La dernière scène entrée l'emporte. Un overlay avec sa propre gravité remplace celle de la scène du dessous jusqu'à sa fermeture. Sans aucune scène, la configuration s'applique.
 - Un héros cinématique ajoute sa propre gravité : passez le même nombre aux deux.
 - `gravityScale` multiplie toujours.
-- Une plateforme à sens unique et un personnage suivent le signe de Y : avec une gravité vers le haut, ils retiennent par dessous. Avec une gravité de 0 en Y, une plateforme à sens unique retient son côté +Y, comme avec la configuration.
+- Une plateforme à sens unique et un personnage suivent le signe de Y. Avec une gravité vers le haut, une plateforme à sens unique retient par dessous, et un personnage se tient sous les plafonds. Avec une gravité de 0 en Y, une plateforme à sens unique retient son côté +Y, comme avec la configuration.
 - Un nombre non fini lève [`PHYSICS2D:INVALID_GRAVITY`](/fr/api/physics2d#usegravity-options).
 
 ## Comportement Rapier 0.36

@@ -94,12 +94,13 @@ export function useGravity(options: GravityOptions = {}): UseGravityHandle {
     surface.exports.physics_set_gravity(top.x, top.y);
   };
   enter = () => {
-    held.push(mine);
-    apply();
+    // Registered first: an entry that throws here leaves no holder behind.
     onCleanup(() => {
       held.splice(held.indexOf(mine), 1);
       apply();
     });
+    held.push(mine);
+    apply();
   };
 
   return {
