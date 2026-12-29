@@ -76,15 +76,16 @@ export default defineConfig({
 `useGravity(options)` gives the world the gravity of a scene. Call it in the `defineScene` factory.
 
 ```ts check
-import { defineScene, onEnter } from "@gwenjs/core/scene";
+import { useHook } from "@gwenjs/core";
+import { defineScene } from "@gwenjs/core/scene";
 import { useGravity } from "@gwenjs/physics2d";
 
 export const Moon = defineScene("docs-physics2d-moon", () => {
   const gravity = useGravity({ y: 80 }); // world units per second squared
 
-  onEnter(() => {
-    // Later, in the same scene: everything now falls up.
-    gravity.set({ y: -80 });
+  // Later, when something enters a sensor: everything now falls up.
+  useHook("physics:sensor:changed", (_entity, _sensor, state) => {
+    if (state.isActive) gravity.set({ y: -80 });
   });
 });
 ```
@@ -94,7 +95,7 @@ export const Moon = defineScene("docs-physics2d-moon", () => {
 - The scene entered last wins. An overlay with its own gravity hides the one of the scene under it until it closes. With no scene left, the config applies.
 - A kinematic hero adds its own gravity: pass the same number to both.
 - `gravityScale` still multiplies.
-- A one-way platform and a character follow the sign of Y: with gravity up, they hold their under side. With a gravity of 0 on Y, a one-way platform holds its +Y side, as with the config.
+- A one-way platform and a character follow the sign of Y. With gravity up, a one-way platform holds its under side, and a character stands under ceilings. With a gravity of 0 on Y, a one-way platform holds its +Y side, as with the config.
 - A number that is not finite throws [`PHYSICS2D:INVALID_GRAVITY`](/api/physics2d#usegravity-options).
 
 ## Rapier 0.36
