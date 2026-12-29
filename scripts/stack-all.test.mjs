@@ -107,6 +107,15 @@ test("the playground job builds with gwen build, between the plugin build and th
   assert.equal(at("pnpm exec gwen build") < at("node smoke.mjs"), true);
 });
 
+test("the playground and the example harness strip no entry tag", () => {
+  const tag = '<script type="module" src="/@gwenjs/gwen-entry"></script>';
+  for (const file of [join(playground, "build.mjs"), join(root, "examples/_harness/config.mjs")]) {
+    const text = read(file);
+    assert.equal(text.includes(tag), true, file);
+    assert.equal(text.includes("transformIndexHtml"), false, file);
+  }
+});
+
 test("the playground job checks the page of each renderer alone", () => {
   const text = read(workflowFile);
   const job = text.slice(text.indexOf("\n  playground:"));

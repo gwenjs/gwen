@@ -220,20 +220,38 @@ export interface AppOptions {
   readonly files?: Readonly<Record<string, string>>;
   /** Builds the app and serves the build in place of the dev server: `sent` and `terminal` stay empty. */
   readonly built?: boolean;
+  /** The Vite `base`, which `url` ends with. Default `/`. */
+  readonly base?: string;
+  /** The HTML input of a build, from the app root. Default `index.html`. */
+  readonly input?: string;
+  /** Plugins of the app config, after those of `gwen()`. */
+  readonly extraPlugins?: readonly Plugin[];
 }
 
 /** A production build of the app at `root`, served on `port`. Returns what stops the server. */
-async function serveBuild(root: string, port: number): Promise<() => Promise<void>> {
+async function serveBuild(
+  root: string,
+  port: number,
+  { base = "/", input, extraPlugins = [] }: AppOptions,
+): Promise<() => Promise<void>> {
   // Vite sets NODE_ENV for a build: the next dev server of this process must not inherit it.
   const mode = process.env["NODE_ENV"];
   try {
-    await build({ root, configFile: false, logLevel: "silent", plugins: gwen({ root }) });
+    await build({
+      root,
+      base,
+      configFile: false,
+      logLevel: "silent",
+      plugins: [...gwen({ root }), ...extraPlugins],
+      ...(input === undefined ? {} : { build: { rolldownOptions: { input: join(root, input) } } }),
+    });
   } finally {
     if (mode === undefined) delete process.env["NODE_ENV"];
     else process.env["NODE_ENV"] = mode;
   }
   const served = await preview({
     root,
+    base,
     configFile: false,
     logLevel: "silent",
     preview: { host: "127.0.0.1", port, strictPort: true },
@@ -298,7 +316,7 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
       };
     }
     if (options.built === true) {
-      stop = await serveBuild(root, port);
+      stop = await serveBuild(root, port, options);
     } else {
       // Vite 8 turns `server.forwardConsole` on by itself when it detects an AI agent.
       // A down socket then re-forwards `console.error` and the log floods. CI has no agent,
@@ -308,10 +326,11 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
       const physics = (options.modules ?? []).filter((name) => name.startsWith("@gwenjs/physics"));
       const started: ViteDevServer = await createServer({
         root,
+        base: options.base ?? "/",
         configFile: false,
         customLogger,
         clearScreen: false,
-        plugins: [...gwen({ root }), recordSends(sent)],
+        plugins: [...gwen({ root }), ...(options.extraPlugins ?? []), recordSends(sent)],
         cacheDir: join(root, "node_modules", ".vite"),
         optimizeDeps: {
           include: [
@@ -329,7 +348,7 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
     let closed = false;
     return {
       root,
-      url: `http://127.0.0.1:${port}/`,
+      url: `http://127.0.0.1:${port}${options.base ?? "/"}`,
       sent,
       terminal,
       edit(file, change) {
