@@ -240,8 +240,6 @@ const SAID_PUSH = [
     "## Slopes, steps, platforms, pushing in 3D",
     [
       "A kinematic body that comes at the side of the hero, a door for one, pushes the hero, standing or walking. A static wall stops the push.",
-      "A hero who stands still against a wall 0.1 m thick can end behind it, as before.",
-      "9 of 800 runs against walls of 0.1 and 0.2 m did, all on the thin one, with doors at 1 and 5 m/s at 30 Hz and at 2 m/s at 60 Hz.",
       "So can a hero between two doors that come at once in a corner of thin walls: 16 of 2,560 runs.",
     ],
   ],
@@ -250,10 +248,31 @@ const SAID_PUSH = [
     "## Pentes, marches, plateformes, poussée en 3D",
     [
       "Un corps cinématique qui vient sur le côté du héros, une porte par exemple, le pousse, qu'il soit immobile ou en marche. Un mur statique arrête la poussée.",
-      "Un héros immobile contre un mur de 0.1 m d'épaisseur peut finir derrière, comme avant.",
-      "C'est arrivé dans 9 essais sur 800 contre des murs de 0.1 et 0.2 m, tous sur le mince, avec des portes à 1 et 5 m/s à 30 Hz et à 2 m/s à 60 Hz.",
       "De même pour un héros pris entre deux portes qui viennent en même temps dans un coin de murs fins : 16 essais sur 2560.",
     ],
+  ],
+] as const;
+/** What each guide says of a still hero a 3D door takes through a thin wall, then of a climb. */
+const SAID_STILL = [
+  [
+    PAGES[0],
+    "## Slopes, steps, platforms, pushing in 3D",
+    [
+      "A hero who stands still can end behind a thin wall.",
+      "With gravity added at each frame, on the ground too, no run of the grid did: do that.",
+      "With a vertical speed of 0 on the ground, 207 of 3,240 runs did: 155 with a wall 0.1 m thick and 52 with one 0.2 m thick (wall 0 to 0.3 m behind the hero, doors at 0.25 to 8 m/s, 30, 60 and 120 Hz).",
+    ],
+    "\n\nWith either value of `slideOnSteepSlopes`, a hero that a door crushes against a wall or a crate can climb on it.\n\n",
+  ],
+  [
+    PAGES[1],
+    "## Pentes, marches, plateformes, poussée en 3D",
+    [
+      "Un héros immobile peut finir derrière un mur mince.",
+      "Avec la gravité ajoutée à chaque frame, au sol aussi, aucun essai de la grille n'y finit : faites-le.",
+      "Avec une vitesse verticale nulle au sol, 207 essais sur 3240 y ont fini : 155 avec un mur de 0.1 m d'épaisseur et 52 avec un mur de 0.2 m (mur de 0 à 0.3 m derrière le héros, portes de 0.25 à 8 m/s, à 30, 60 et 120 Hz).",
+    ],
+    "\n\nAvec l'une ou l'autre valeur de `slideOnSteepSlopes`, un héros qu'une porte écrase contre un mur ou une caisse peut grimper dessus.\n\n",
   ],
 ] as const;
 /** What each guide says of a 3D door that stays inside the hero, after the other limits. */
@@ -461,6 +480,15 @@ describe("character controller guide", () => {
     for (const [file, heading, said] of SAID_PUSH) {
       const section = sectionOf(file, heading);
       for (const words of said) expect(section, file).toContain(words);
+    }
+  });
+
+  it("says how often a 3D door takes a still hero through a thin wall", () => {
+    for (const [file, heading, said, climb] of SAID_STILL) {
+      const section = sectionOf(file, heading);
+      for (const words of said) expect(section, file).toContain(words);
+      expect(section, file).toContain(climb);
+      expect(section.indexOf(climb), file).toBeGreaterThan(section.indexOf("16 "));
     }
   });
 

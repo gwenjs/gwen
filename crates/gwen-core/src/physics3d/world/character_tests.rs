@@ -1912,3 +1912,263 @@ fn lift_in_rotation_carries_the_hero() -> Checked {
     }
     Ok(())
 }
+
+/// A static wall across x, `thick` metres, its side toward the hero at `face`.
+fn back_wall(face: f32, thick: f32) -> Wall {
+    Wall {
+        half: (thick / 2.0, 30.0),
+        ..wall(3, FIXED, face - thick / 2.0)
+    }
+}
+
+/// A door whose side toward the hero starts `start` metres from their side.
+fn door_from(start: f32) -> Wall {
+    Wall {
+        half: (THIN, 30.0),
+        ..wall(9, KINEMATIC, 0.3 + start + THIN)
+    }
+}
+
+/// Walks `velocity` while the door comes at `speed` until its face reaches `face`, then goes back
+/// for 0.5 s. Returns the place of the hero after each frame.
+fn crushed(room: &mut Room, velocity: (f32, f32), speed: f32, face: f32) -> Checked<Vec<Vector>> {
+    room.door = Vector::X * -speed;
+    let mut places = Vec::new();
+    while room.face() > face {
+        places.push(room.frame(velocity)?);
+    }
+    room.door = Vector::X * speed;
+    places.extend(room.walk(velocity, 0.5)?);
+    Ok(places)
+}
+
+#[test]
+fn a_walking_hero_a_door_crushes_on_a_wall_never_climbs_over_it() -> Checked {
+    /// The side of the wall that looks at the hero: 0.02 m behind them.
+    const FACE: f32 = -0.32;
+    let mut failed = Vec::new();
+    for case @ (walk, thick, speed, hz, start, long) in [
+        (2.0, 0.1, 0.25, 120.0, 0.0, 30.0),
+        (2.0, 0.1, 0.5, 60.0, 0.107, 30.0),
+        (2.0, 0.2, 0.25, 60.0, 0.107, 30.0),
+        (3.0, 0.1, 0.25, 120.0, 0.0, 30.0),
+        // `long` is the half length of the wall and of the door.
+        (3.0, 0.2, 0.25, 60.0, 0.0, 10.0),
+    ] {
+        let walls = [back_wall(FACE, thick), door_from(start)];
+        let walls = walls.map(|w| Wall {
+            half: (w.half.0, long),
+            ..w
+        });
+        let mut room = Room::new(hz, true, &walls)?;
+        let places = crushed(&mut room, (0.0, walk), speed, FACE)?;
+        let bad = places.iter().find(|p| p.x < FACE - thick || p.y > 1.9);
+        failed.extend(bad.map(|&at| (case, at)));
+    }
+    holds(failed.is_empty(), failed);
+    Ok(())
+}
+
+#[test]
+fn a_hero_a_door_crushes_in_a_corner_ends_behind_no_wall() -> Checked {
+    /// The side of the wall across z that looks at the hero.
+    const AHEAD: f32 = 0.7;
+    let mut failed = Vec::new();
+    for case @ (face, thick, start) in [(-0.32, 0.1, 0.007), (-0.30, 0.2, 0.0145)] {
+        let ahead = Wall {
+            x: 0.0,
+            z: AHEAD + thick / 2.0,
+            half: (30.0, thick / 2.0),
+            ..wall(4, FIXED, 0.0)
+        };
+        let walls = [back_wall(face, thick), ahead, door_from(start)];
+        let mut room = Room::new(60.0, true, &walls)?;
+        let places = crushed(&mut room, (0.0, 2.0), 0.25, face)?;
+        let out = |p: &&Vector| p.x < face - thick || p.z > AHEAD + thick;
+        failed.extend(places.iter().find(out).map(|&at| (case, at)));
+    }
+    holds(failed.is_empty(), failed);
+    Ok(())
+}
+
+/// Frames of a hero at 30 Hz, in the loop of the guide, who walks while the door of `walls` comes
+/// at `speed`. `what` is put in the world first. Returns the x of the hero.
+fn pushed_past(
+    walls: &[Wall],
+    what: Option<ColliderBuilder>,
+    speed: f32,
+    frames: usize,
+) -> Checked<f32> {
+    let mut room = Room::new(30.0, false, walls)?;
+    if let Some(shape) = what {
+        solid(&mut room.world, shape);
+    }
+    room.door = Vector::X * -speed;
+    for _ in 0..frames {
+        room.frame((0.0, 2.0))?;
+    }
+    Ok(pos(&room.world, 0).x)
+}
+
+#[test]
+fn a_push_is_dropped_only_by_a_solid_of_the_hero() -> Checked {
+    // A door at 8 m/s on a hero who does not slide, a thin wall touching them. The cast reads a
+    // normal that is noise, and slides along it through the wall.
+    let mut behind = Vec::new();
+    for (gravity, start) in [(false, 0.0), (true, 0.0145)] {
+        let walls = [back_wall(-0.30, 0.1), door_from(start)];
+        let mut room = Room::new(30.0, gravity, &walls)?;
+        room.world
+            .add_character_controller(0, 0.35, 45.0, SKIN, 0.2, false, true)?;
+        let places = crushed(&mut room, (0.0, 2.0), 8.0, -0.30)?;
+        behind.extend(places.iter().find(|p| p.x < -0.4).map(|&at| (gravity, at)));
+    }
+    holds(behind.is_empty(), behind);
+
+    // What the ray of a push lets through: 2 mm of a collider, just behind the hero.
+    let plane =
+        ColliderBuilder::cuboid(0.001, 1.0, 10.0).translation(Vector::new(-0.311, 1.0, 0.0));
+    let nobody = InteractionGroups::new(Group::GROUP_2, Group::NONE, InteractionTestMode::And);
+    let walls = [back_wall(-1.1, 0.2), door_from(0.007)];
+    for what in [plane.clone().sensor(true), plane.collision_groups(nobody)] {
+        let x = pushed_past(&walls, Some(what), 8.0, 4)?;
+        holds((x + 0.78).abs() < 0.01, x);
+    }
+    // The centre of the hero is inside the door that pushes.
+    let thick = Wall {
+        half: (1.0, 10.0),
+        ..wall(9, KINEMATIC, -0.05 + 1.0)
+    };
+    let x = pushed_past(&[thick], None, 4.0, 3)?;
+    holds((x + 0.64).abs() < 0.01, x);
+    Ok(())
+}
+
+#[test]
+fn a_dropped_push_adds_nothing_to_what_the_hero_meets() -> Checked {
+    // A wall of the world through the centre of the hero: every push is dropped, and the door
+    // that only pushes is not met.
+    let mut room = Room::new(30.0, false, &[door_from(0.5)])?;
+    let through = ColliderBuilder::cuboid(0.005, 1.0, 10.0).translation(Vector::Y);
+    solid(&mut room.world, through);
+    room.world.character_listen(0, true)?;
+    room.door = Vector::X * -12.0;
+    room.frame((0.0, 2.0))?;
+    room.frame((0.0, 2.0))?;
+    let door = touched(&room.world, 9);
+    holds(door.is_empty(), door);
+
+    // The cast of a push slides through the first wall to a second one: dropped, so not met.
+    let far = back_wall(-0.8, 0.2);
+    let far = Wall { entity: 4, ..far };
+    let walls = [back_wall(-0.30, 0.1), far, door_from(0.0)];
+    let mut room = Room::new(30.0, false, &walls)?;
+    room.world
+        .add_character_controller(0, 0.35, 45.0, SKIN, 0.2, false, true)?;
+    room.world.character_listen(0, true)?;
+    room.door = Vector::X * -12.0;
+    let mut met = Vec::new();
+    for _ in 0..3 {
+        room.frame((0.0, 2.0))?;
+        met.extend(touched(&room.world, 4));
+    }
+    holds(met.is_empty(), met);
+    Ok(())
+}
+
+/// A kinematic box of these half sizes on the body of entity 9, at `at`, that moves at `speed`.
+fn mover(room: &mut Room, half: Vector, at: Vector, speed: Vector) {
+    body(&mut room.world, 9, KINEMATIC, at.x, at.y);
+    let handle = room.world.entity_handles[&9];
+    room.world.rigid_body_set[handle].set_position(Pose::from_translation(at), true);
+    let shape = ColliderBuilder::cuboid(half.x, half.y, half.z);
+    attach(&mut room.world, 9, shape);
+    room.door = speed;
+}
+
+/// Walks a hero for `frames` at 2 m/s toward a static step of `height`, its front at `front`.
+/// Says whether the hero ends on it.
+fn climbs(room: &mut Room, (front, height): (f32, f32), frames: usize) -> Checked<bool> {
+    let step = ColliderBuilder::cuboid(10.0, height / 2.0, 2.0);
+    let at = Vector::new(
+        0.0,
+        pos(&room.world, 0).y - REST + height / 2.0,
+        front + 2.0,
+    );
+    solid(&mut room.world, step.translation(at));
+    for _ in 0..frames {
+        room.frame((0.0, 2.0))?;
+    }
+    Ok(pos(&room.world, 0).y > REST + height - 0.05)
+}
+
+#[test]
+fn only_a_body_inside_from_the_side_that_moves_in_or_out_takes_the_step() -> Checked {
+    let new = || Room::new(60.0, false, &[]);
+    // A body that leaves the hero along the normal, out of a hero it has crushed on a wall.
+    let mut room = Room::new(60.0, false, &[back_wall(-0.32, 0.1)])?;
+    let half = Vector::splat(0.2);
+    mover(
+        &mut room,
+        half,
+        Vector::new(0.4, REST, 0.0),
+        Vector::X * 0.1,
+    );
+    let out = climbs(&mut room, (0.5, 0.2), 60)?;
+    holds(!out, ("out", pos(&room.world, 0)));
+
+    // An enemy that goes along, 0.05 m inside the side of the hero.
+    for height in [0.2, 0.3] {
+        let mut room = new()?;
+        let half = Vector::new(0.2, 0.5, 2.0);
+        mover(
+            &mut room,
+            half,
+            Vector::new(0.45, REST, 0.0),
+            Vector::Z * 2.0,
+        );
+        let along = climbs(&mut room, (0.5, height), 60)?;
+        holds(along, ("along", height, pos(&room.world, 0)));
+    }
+
+    // A door that is not inside yet.
+    let half = Vector::new(0.1, 1.0, 10.0);
+    let mut room = new()?;
+    mover(
+        &mut room,
+        half,
+        Vector::new(0.42, 1.0, 0.0),
+        Vector::X * -2.0,
+    );
+    let ahead = climbs(&mut room, (0.35, 0.2), 30)?;
+    holds(ahead, ("door ahead", pos(&room.world, 0)));
+
+    // A hero whom a kinematic ground carries.
+    let mut room = new()?;
+    body(&mut room.world, 8, KINEMATIC, 0.0, -0.09);
+    attach(&mut room.world, 8, ColliderBuilder::cuboid(3.0, 0.1, 6.0));
+    let handle = room.world.entity_handles[&0];
+    let on = Vector::new(0.0, REST + 0.01, 0.0);
+    room.world.rigid_body_set[handle].set_position(Pose::from_translation(on), true);
+    mover(
+        &mut room,
+        half,
+        Vector::new(0.35, 1.0, 0.0),
+        Vector::X * -2.0,
+    );
+    let carried = climbs(&mut room, (0.35, 0.2), 30)?;
+    holds(carried, ("carried", pos(&room.world, 0)));
+
+    // A body that comes up into the hero from below.
+    let mut room = new()?;
+    let half = Vector::new(0.3, 0.05, 0.2);
+    mover(
+        &mut room,
+        half,
+        Vector::new(0.0, 0.082, -0.268),
+        Vector::Y * -0.1,
+    );
+    let below = climbs(&mut room, (0.33, 0.2), 14)?;
+    holds(below, ("from below", pos(&room.world, 0)));
+    Ok(())
+}
