@@ -12,7 +12,7 @@
  */
 import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import type { Plugin, Rolldown } from "vite";
+import type { Plugin, ResolvedConfig, Rolldown } from "vite";
 import { definesOf, leftOutWarning, planFeatures, resolveFeatures } from "../features/flags.js";
 import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
 import { FeatureGraph } from "../features/graph.js";
@@ -67,8 +67,11 @@ export function gwenFeaturesPlugin(
   let plan: FeaturePlan = planFeatures();
   /** The config sets a feature to `false`: a module that uses one is a failure. */
   let guarded = false;
-  /** The plan of the last `config`. It serves requests from `configResolved`, at the swap. */
-  let planned = plan;
+  /**
+   * Dev: by the config of each server, its plan. After a refused restart the last `config` is not
+   * the one of the running server, and before the swap it is already the one of the new server.
+   */
+  const served = new WeakMap<ResolvedConfig, { plan: FeaturePlan; guarded: boolean }>();
   /** Flags with no value before the scan. Empty in dev. */
   let open: ReadonlySet<string> = new Set();
   const packageOf = createPackageLookup();
@@ -78,25 +81,25 @@ export function gwenFeaturesPlugin(
   const isPrebundled = (id: string): boolean =>
     cacheDir !== "" && id.split("\\").join("/").startsWith(cacheDir);
   /** The rules that apply to a module: not the ones of its own package. */
-  const rulesFor = (id: string): readonly DeclaredRule[] => {
-    if (plan.rules.length === 0 || id.startsWith("\0")) return plan.rules;
+  const rulesFor = (id: string, { rules } = plan): readonly DeclaredRule[] => {
+    if (rules.length === 0 || id.startsWith("\0")) return rules;
     // A pre-bundled chunk holds the code of packages, maybe several: no rule is read there.
     if (isPrebundled(id)) return [];
     const owner = packageOf(pathWithoutQuery(id));
-    if (owner === undefined) return plan.rules;
-    return plan.rules.filter((rule) => rule.module !== owner && !rule.packages.includes(owner));
+    if (owner === undefined) return rules;
+    return rules.filter((rule) => rule.module !== owner && !rule.packages.includes(owner));
   };
   /** The package a module belongs to, or `undefined` for a virtual module. */
   const ownerOf = (id: string): string | undefined =>
     id.startsWith("\0") ? undefined : packageOf(pathWithoutQuery(id));
   /** The features the package of a module declares rules for: its own code does not turn them on. */
-  const ownedBy = (id: string): ReadonlySet<string> => {
+  const ownedBy = (id: string, { rules } = plan): ReadonlySet<string> => {
     // A pre-bundled chunk holds package code only, never the game: no feature with a rule is a use.
-    if (isPrebundled(id)) return new Set(plan.rules.map((rule) => rule.feature));
+    if (isPrebundled(id)) return new Set(rules.map((rule) => rule.feature));
     const owner = ownerOf(id);
     if (owner === undefined) return new Set();
     return new Set(
-      plan.rules
+      rules
         .filter((rule) => rule.module === owner || rule.packages.includes(owner))
         .map((rule) => rule.feature),
     );
@@ -142,8 +145,11 @@ export function gwenFeaturesPlugin(
 
     configResolved(config) {
       cacheDir = `${config.cacheDir.split("\\").join("/")}/`;
-      plan = planned;
-      guarded = [...plan.fixed.values()].some((value) => !value.on);
+    },
+
+    // Before the plugins of the project, which may have a file transformed here.
+    configureServer(server) {
+      served.set(server.config, { plan, guarded });
     },
 
     config(userConfig, env) {
@@ -151,7 +157,8 @@ export function gwenFeaturesPlugin(
       build = env.command === "build";
       const option = features() ?? {};
       const scenes = statSync(join(root, "src", "scenes"), { throwIfNoEntry: false });
-      planned = planFeatures(option, { scenes: scenes?.isDirectory() === true }, modules() ?? []);
+      plan = planFeatures(option, { scenes: scenes?.isDirectory() === true }, modules() ?? []);
+      guarded = [...plan.fixed.values()].some((value) => !value.on);
       if (!build) {
         // Dev: an absent flag reads as on. Only what the option fixes is defined.
         const fixed = new Map<string, boolean>();
@@ -159,11 +166,11 @@ export function gwenFeaturesPlugin(
           if (value !== undefined) fixed.set(name, value);
         }
         open = new Set();
-        return { define: definesOf(planned, fixed) };
+        return { define: definesOf(plan, fixed) };
       }
-      const certain = resolveFeatures(planned, undefined);
-      open = new Set(planned.table.filter((entry) => !certain.has(entry.name)).map((e) => e.flag));
-      return { define: definesOf(planned, certain) };
+      const certain = resolveFeatures(plan, undefined);
+      open = new Set(plan.table.filter((entry) => !certain.has(entry.name)).map((e) => e.flag));
+      return { define: definesOf(plan, certain) };
     },
 
     async buildStart({ input }) {
@@ -207,11 +214,13 @@ export function gwenFeaturesPlugin(
       async handler(code, id) {
         if (!build) {
           // Dev reads no scan: only a module that uses a feature the config sets to `false` fails.
-          if (guarded)
-            resolveFeatures(
-              plan,
-              featureUsesIn(code, shownPath(root, id), rulesFor(id), ownerOf(id), ownedBy(id)),
-            );
+          const own = served.get(this.environment.getTopLevelConfig()) ?? { plan, guarded };
+          if (own.guarded) {
+            const rules = rulesFor(id, own.plan);
+            const owned = ownedBy(id, own.plan);
+            const uses = featureUsesIn(code, shownPath(root, id), rules, ownerOf(id), owned);
+            resolveFeatures(own.plan, uses);
+          }
           return null;
         }
         const graph = graphOf(this.environment.name);
