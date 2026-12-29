@@ -242,20 +242,25 @@ const KEPT_AFTER_REFUSED_LOAD = {
   register: expect.stringContaining("register() was called after buildStart."),
 };
 
-/** Resolves once the watcher reports a save: before that, the system can lose one. */
-async function watching(server: ViteDevServer, root: string): Promise<void> {
-  const probe = join(root, "probe.txt");
+/**
+ * Saves `file` until the watcher reports it. Before the watch is live the system can lose a save,
+ * and Chokidar drops a change of a file that follows the one it reported by less than 50 ms.
+ */
+async function saved(
+  server: ViteDevServer,
+  file: string,
+  text: (save: number) => string,
+): Promise<void> {
   const seen: string[] = [];
-  const see = (file: string): void => {
-    seen.push(file);
+  const see = (reported: string): void => {
+    seen.push(reported);
   };
   server.watcher.on("add", see).on("change", see);
   let saves = 0;
   await vi.waitFor(
     () => {
-      saves += 1;
-      writeFileSync(probe, "x".repeat(saves));
-      expect(seen).toContain(probe);
+      if (!seen.includes(file)) writeFileSync(file, text((saves += 1)));
+      expect(seen).toContain(file);
     },
     { ...WAIT, interval: 100 },
   );
@@ -423,14 +428,15 @@ describe("a refused dev restart keeps the old config", { timeout: TIMEOUT }, () 
   it("watched save refused then repaired", async () => {
     const root = game();
     const { server, logs } = await open(root, gwen(), { watch: {} });
-    await watching(server, root);
+    await saved(server, join(root, "probe.txt"), (save) => "x".repeat(save));
 
     writeConfig(root, config("bad", { vite: 'plugins: [{ name: "x" }]' }));
     await vi.waitFor(() => expect(logs).toContain("server restart failed"), WAIT);
     expect(logs.join("\n")).toContain("VITE:PROJECT_ROOT_MISMATCH");
     expect(await css(server)).toEqual(["old.css"]);
 
-    writeConfig(root, config("good"));
+    // The repair follows the refusal at once: the watcher may not report its first save.
+    await saved(server, join(root, "gwen.config.ts"), () => config("good"));
     await vi.waitFor(async () => expect(await css(server)).toEqual(["good.css"]), WAIT);
   });
 });
