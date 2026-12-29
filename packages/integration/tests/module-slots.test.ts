@@ -101,6 +101,7 @@ describe("the types of brought modules", () => {
   it("a game tunes physics2d", () => check("a2-tune.ts"), timeout);
   it("false needs an optional slot", () => check("a3-false.ts"), timeout);
   it("a slot accepts another module", () => check("a4-replace.ts"), timeout);
+  it("a kit leaves a slot empty", () => check("a15-empty.ts"), timeout);
   it("option modules is a type error", () => check("a5-option.ts"), timeout);
   it("explicit options refuse slots", () => check("a6-explicit.ts"), timeout);
   it("schema and kit share entry types", () => check("a7-shared.ts"), timeout);
