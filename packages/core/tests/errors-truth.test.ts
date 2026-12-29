@@ -169,7 +169,7 @@ describe("error codes match what can be emitted", () => {
       expect(doc, `${rel} ${signature}`).toMatch(/@throws[^\n]*CORE:ACTOR_SPAWN_AFTER_SCOPE_END/);
     }
   });
-  it("the scene router codes are gone and each page has 294 anchors", () => {
+  it("the scene router codes are gone and each page has 295 anchors", () => {
     const schemaValues = Object.values(schema).filter((value) => typeof value === "object");
     for (const rel of PAGES) {
       const page = readText(rel);
