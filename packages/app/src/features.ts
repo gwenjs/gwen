@@ -76,7 +76,15 @@ function isRule(value: unknown): value is GwenFeatureRule {
   if (!isPlainRecord(value)) return false;
   const text = (key: string) => typeof value[key] === "string" && value[key] !== "";
   if ("service" in value) return text("service");
-  return text("from") && (text("import") || (text("call") && text("option")));
+  if (!text("from")) return false;
+  if (text("import")) return true;
+  return text("call") && ("option" in value ? text("option") : comparesArgument(value));
+}
+
+/** A `call` rule with no `option`: the index of the argument and the value it is compared with. */
+function comparesArgument({ argument, value }: Record<string, unknown>): boolean {
+  if (typeof argument !== "number" || !Number.isInteger(argument) || argument < 0) return false;
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
 }
 
 function isText(value: unknown): value is string {
@@ -106,7 +114,11 @@ function declared(
   const withNames = listOf(declaration["with"], isText);
   const packages = listOf(declaration["packages"], isText);
   if (uses === undefined)
-    bad("uses: an array of { import, from } or { service }", declaration["uses"]);
+    bad(
+      "uses: an array of { import, from }, { call, from, option }, " +
+        "{ call, from, argument, value } or { service }",
+      declaration["uses"],
+    );
   if (withNames === undefined) bad("with: an array of feature names", declaration["with"]);
   if (packages === undefined) bad("packages: an array of package names", declaration["packages"]);
   if (flag !== undefined && !(typeof flag === "string" && FLAG_FORM.test(flag)))

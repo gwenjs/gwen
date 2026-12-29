@@ -70,7 +70,11 @@ export default defineGwenModule<{ timeScale: boolean }>({
   defaults: { timeScale: true },
   features(options) {
     const uses = [{ call: "playSound", from: "@gwenjs/audio", argument: 1, option: "followTimeScale" }];
-    return [{ name: "audioTimeScale", flag: "__GWEN_AUDIO_TIMESCALE__", ...(options.timeScale ? { uses } : { off: true }) }];
+    const stream = [{ call: "defineSound", from: "@gwenjs/audio", argument: 0, value: "stream" }];
+    return [
+      { name: "audioTimeScale", flag: "__GWEN_AUDIO_TIMESCALE__", ...(options.timeScale ? { uses } : { off: true }) },
+      { name: "audioStream", flag: "__GWEN_AUDIO_STREAM__", uses: stream },
+    ];
   },
   setup() {},
 });
@@ -81,6 +85,17 @@ export default defineGwenModule<{ timeScale: boolean }>({
 - A use of the feature in the game, or a module that needs it, fails the build with `VITE:FEATURE_OFF`, naming the module. The hint says to change the module option or remove the use, never to set `features.<name>` to `true`.
 - `features.<name>: true` against a module that turns it off fails with `VITE:FEATURE_OFF`. `features.<name>: false` is no error.
 - A function that throws, or returns something other than an array, is an `APP:CONFIG_INVALID` issue at `<module>.features`.
+
+A declaration turns its feature on with `uses`, a list of rules. The build reads each rule on the code of the game. It follows the export of `from`, under an alias or a namespace too, and never the same word of another package.
+
+- `{ import, from }`: the code uses that export. With `doubt: true`, it warns under `false` instead of failing.
+- `{ call, from, option }`: an object given to the call sets the key `option`. `argument` names the one argument to read. With `value`, only that value counts.
+- `{ call, from, argument, value }`: the argument of index `argument` (0 for the first) is `value`, a string, a number or a boolean. Another literal, or no argument, is no use.
+- `{ service }`: the code can reach that service.
+
+Each rule also takes `what`, the words of the build message. What the build cannot read turns the feature on, to stay safe.
+
+In the example above, `defineSound("stream", url)` turns `audioStream` on. `defineSound("clip", url)` does not. `defineSound(kind, url)` does, since the build cannot read `kind`.
 
 ## `@gwenjs/kit/plugin`
 

@@ -68,7 +68,11 @@ export default defineGwenModule<{ timeScale: boolean }>({
   defaults: { timeScale: true },
   features(options) {
     const uses = [{ call: "playSound", from: "@gwenjs/audio", argument: 1, option: "followTimeScale" }];
-    return [{ name: "audioTimeScale", flag: "__GWEN_AUDIO_TIMESCALE__", ...(options.timeScale ? { uses } : { off: true }) }];
+    const stream = [{ call: "defineSound", from: "@gwenjs/audio", argument: 0, value: "stream" }];
+    return [
+      { name: "audioTimeScale", flag: "__GWEN_AUDIO_TIMESCALE__", ...(options.timeScale ? { uses } : { off: true }) },
+      { name: "audioStream", flag: "__GWEN_AUDIO_STREAM__", uses: stream },
+    ];
   },
   setup() {},
 });
@@ -79,6 +83,17 @@ export default defineGwenModule<{ timeScale: boolean }>({
 - Un usage de la fonctionnalité dans le jeu, ou un module qui en a besoin, fait échouer le build avec `VITE:FEATURE_OFF`, en nommant le module. L'indice dit de changer l'option du module ou de retirer l'usage, jamais de mettre `features.<nom>` à `true`.
 - `features.<nom>: true` face à un module qui la désactive fait échouer le build avec `VITE:FEATURE_OFF`. `features.<nom>: false` n'est pas une erreur.
 - Une fonction qui lance, ou qui retourne autre chose qu'un tableau, est un problème `APP:CONFIG_INVALID` à `<module>.features`.
+
+Une déclaration active sa fonctionnalité avec `uses`, une liste de règles. Le build lit chaque règle dans le code du jeu. Il suit l'export de `from`, même sous un alias ou un espace de noms, et jamais le même mot d'un autre paquet.
+
+- `{ import, from }` : le code utilise cet export. Avec `doubt: true`, il avertit sous `false` au lieu d'échouer.
+- `{ call, from, option }` : un objet donné à l'appel écrit la clé `option`. `argument` désigne le seul argument à lire. Avec `value`, seule cette valeur compte.
+- `{ call, from, argument, value }` : l'argument d'index `argument` (0 pour le premier) vaut `value`, une chaîne, un nombre ou un booléen. Un autre littéral, ou pas d'argument, n'est pas un usage.
+- `{ service }` : le code peut atteindre ce service.
+
+Chaque règle accepte aussi `what`, les mots du message de build. Ce que le build ne sait pas lire active la fonctionnalité, par sécurité.
+
+Dans l'exemple plus haut, `defineSound("stream", url)` active `audioStream`. `defineSound("clip", url)` non. `defineSound(kind, url)` l'active, car le build ne sait pas lire `kind`.
 
 ## Définition de plugins
 
