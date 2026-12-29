@@ -321,6 +321,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "createDisposable",
     "createRealEngine",
     "hotReplaceActor",
+    "hotReplaceScene",
     "invalidateWasmModule",
     "isFrameBudgetAdvisory",
     "measureAllocations",
