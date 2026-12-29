@@ -2,6 +2,7 @@
  * The first picture of a scene: its actors are drawn at their place, also when no step ran since
  * the change. Scenes on the real WASM; a picture is what `engine:render` reads.
  */
+import { createEngine } from "@gwenjs/core/node";
 import { createRealEngine } from "@gwenjs/core/testing";
 import { Physics2DPlugin, useBoxCollider, useKinematicBody } from "@gwenjs/physics2d";
 import {
@@ -485,5 +486,68 @@ describe("the first picture of a scene", () => {
         errors: ["error: update_transforms failed: boom"],
       });
     });
+  });
+
+  it("a stop during a wake", async () => {
+    // No `_bridge`: the engine owns it, so `stop()` disposes it, as in a game.
+    const engine = await createEngine({ variant: "light", maxEntities: 32 });
+    const errors: string[] = [];
+    engine.errors.on((event) => errors.push(`${event.level}: ${event.message}`));
+    const bridge = engine.inject("wasm:bridge");
+    const proto: unknown = Object.getPrototypeOf(bridge.engine());
+    if (typeof proto !== "object" || proto === null) throw new Error("no prototype");
+    const real = Object.getOwnPropertyDescriptor(proto, "update_transforms");
+    const original: unknown = real?.value;
+    if (real === undefined || typeof original !== "function") {
+      throw new Error("no update_transforms");
+    }
+    let calls = 0;
+    Object.defineProperty(proto, "update_transforms", {
+      ...real,
+      value(this: object): void {
+        calls += 1;
+        original.apply(this);
+      },
+    });
+    try {
+      let held: Promise<void> | undefined;
+      let release = (): void => {};
+      let waking = (): void => {};
+      const level = defineScene(
+        "Level",
+        () => {
+          onEnter(async (_params, info) => {
+            if (info.fresh || held === undefined) return;
+            waking();
+            await held;
+          });
+        },
+        { keepAlive: true },
+      );
+      await engine.startExternal();
+      await runScenes(engine, [level, defineScene("Pause", () => {})], "Level");
+      const scenes = engine.inject("scenes");
+      await scenes.push("Pause");
+      const before = calls;
+      await scenes.back();
+      const woke = calls - before;
+
+      await scenes.push("Pause");
+      held = new Promise((resolve) => (release = resolve));
+      const asleep = new Promise<void>((resolve) => (waking = resolve));
+      const back = scenes.back();
+      await asleep;
+      await engine.stop();
+      release();
+      await back;
+      expect({ woke, disposed: !bridge.isActive(), errors }).toEqual({
+        woke: 1,
+        disposed: true,
+        errors: [],
+      });
+    } finally {
+      Object.defineProperty(proto, "update_transforms", real);
+      await engine.stop();
+    }
   });
 });
