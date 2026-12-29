@@ -23,7 +23,7 @@ pnpm add @gwenjs/assets
 
 ## Dépendances peer
 
-`@gwenjs/core`, `@gwenjs/kit` et `@gwenjs/schema` sont des dépendances peer. Installez-les aux versions que votre projet utilise déjà.
+`@gwenjs/core`, `@gwenjs/kit`, `@gwenjs/renderer-core` et `@gwenjs/schema` sont des dépendances peer. Installez-les aux versions que votre projet utilise déjà.
 
 ## Erreurs
 
