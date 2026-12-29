@@ -173,6 +173,42 @@ export default { modules: [a(), b(), low({ list: [], rec: { list: [] } })] };
     });
   });
 
+  it("a refused restart does not warn of its lists", { timeout: TIMEOUT }, async () => {
+    const root = game(listed([1, 2]));
+    const { logger, warnings } = collectingLogger();
+    const errors: string[] = [];
+    logger.error = (message) => {
+      errors.push(message);
+    };
+    const server = await createServer({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      customLogger: logger,
+      optimizeDeps: { noDiscovery: true },
+      server: { port: 0, preTransformRequests: false, watch: null },
+      plugins: [...gwen({ root }), withoutPrebundle()],
+    });
+    servers.push(server);
+    /** The warnings of one restart with `config`. */
+    const restart = async (config: string): Promise<string[]> => {
+      warnings.length = 0;
+      writeConfig(root, config);
+      await server.restart();
+      return [...warnings];
+    };
+    const refusal = `vite: { plugins: [{ name: "x", configResolved() { throw new Error("late-resolved"); } }] },`;
+
+    const refused = await restart(
+      listed([1, 3]).replace("export default {", `export default { ${refusal}`),
+    );
+    expect(errors).toEqual(["late-resolved", "server restart failed"]);
+    expect({ refused, good: await restart(listed([1])) }).toEqual({
+      refused: [],
+      good: [warning("modules.1.list", ["kit-a", "2, 3"])],
+    });
+  });
+
   it(
     "only a game that loses items is warned and it still builds",
     {
