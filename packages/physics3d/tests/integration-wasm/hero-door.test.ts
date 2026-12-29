@@ -18,7 +18,7 @@ import { disposeActorWorlds, openActorWorld } from "../support/actor-world";
 afterEach(disposeActorWorlds);
 
 type World = Awaited<ReturnType<typeof openActorWorld>>;
-type Cell = { readonly fps: number; readonly loop: "guide" | "gravity" };
+type Cell = { readonly fps: number; readonly loop: "guide" | "gravity"; met?: string };
 /** Along x and z. */
 type Flat = readonly [number, number];
 type Vec = readonly [number, number, number];
@@ -45,7 +45,6 @@ const AWAY: Flat = [-SPEED, 0];
 
 const At = definePrefab([], { init: (_: void, set) => set.at3d(0, 0, 0) });
 
-/** `(x, z)` turned by `yaw` about +y. */
 const turned = (yaw: number, [x, z]: Flat): Flat => [
   x * Math.cos(yaw) + z * Math.sin(yaw),
   z * Math.cos(yaw) - x * Math.sin(yaw),
@@ -199,15 +198,14 @@ async function notAsWall(lanes: readonly Lane[], phases: readonly Flat[], under?
 /** Into the face, along it while pushing, back along it, away. */
 const ROUND: readonly Flat[] = [INTO, [SPEED, SPEED], [0, -SPEED], AWAY];
 
-/** What a hero did in the second after: the farthest toward the door and along z, and the ends. */
+/** The second after: `toward` is a drag from the farthest point, as a coming door still pushes. */
 type Left = Record<"toward" | "drift" | "along" | "away", number> & { seen: string; cell: Cell };
 
-/** A hero meets a door, then walks at `after` while the door leaves at each of `speeds` for 1 s. */
+/** A hero walks into a door or is pushed, walks at `after`; it leaves at `speeds` for 1 s. */
 async function leave(speeds: readonly Flat[], after: Flat): Promise<Left[]> {
   const lanes = speeds.flatMap((speed) => OFFSETS.map((off) => ({ ...byDoor(off), speed })));
   const all: Left[] = [];
   for (const cell of CELLS) {
-    // He walked into it, or it pushed him.
     for (const met of ["walked", "pushed"]) {
       const set = await stage(cell, lanes, "door");
       if (met === "walked") set.walk(INTO);
@@ -219,13 +217,14 @@ async function leave(speeds: readonly Flat[], after: Flat): Promise<Left[]> {
         [door.speed.x, door.speed.z] = lanes[i]?.speed ?? STILL;
       const heroes = lanes.map(({ speed, off }) => {
         const seen = `${cell.fps} ${cell.loop} ${met} door ${speed.join(",")} +${off}`;
-        return { seen, cell, toward: 0, drift: 0, along: 0, away: 0 };
+        return { seen, cell: { ...cell, met }, far: 0, toward: 0, drift: 0, along: 0, away: 0 };
       });
       await set.run(1, () =>
         set.read().forEach((at, i) => {
           const [hero, was] = [heroes[i], from[i]];
           if (hero === undefined || was === undefined) throw new Error("no hero");
-          hero.toward = Math.max(hero.toward, at.x - was.x);
+          hero.far = Math.min(hero.far, at.x - was.x);
+          hero.toward = Math.max(hero.toward, at.x - was.x - hero.far);
           hero.drift = Math.max(hero.drift, Math.abs(at.z - was.z));
           [hero.along, hero.away] = [at.z - was.z, was.x - at.x];
         }),
@@ -301,9 +300,10 @@ describe("a 3D hero by a kinematic door", () => {
   });
 
   it("door back, walk along", async () => {
-    // At 30 fps `gravity` only: 13 mm toward the door was measured on the real WASM, 1 run of 40,
-    // cause not known, and a static wall gives 0. Those 40 runs took 20 start offsets, not these 5.
-    const most = ({ fps, loop }: Cell) => (fps === 30 && loop === "gravity" ? 0.0135 : 0.005);
+    // Walked into, at 30 fps `gravity` only: 13 mm toward the door was measured on the real WASM, 1
+    // run of 40, cause not known, a static wall gives 0. Those runs took 20 start offsets, not 5.
+    const most = ({ met, fps, loop }: Cell) =>
+      met === "walked" && fps === 30 && loop === "gravity" ? 0.0135 : 0.005;
     const heroes = await leave(BACK, ALONG);
     const wrong = heroes.filter((h) => !(h.along >= 2.5 && h.toward <= most(h.cell)));
     expect(wrong).toEqual([]);
