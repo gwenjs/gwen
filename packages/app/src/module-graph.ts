@@ -4,6 +4,7 @@ import { inspect, isDeepStrictEqual } from "node:util";
 import {
   isGwenModuleBare,
   isGwenModuleCall,
+  type AnyGwenModule,
   type GwenModuleBare,
   type GwenModuleCall,
 } from "@gwenjs/kit/module";
@@ -32,6 +33,19 @@ interface Node {
   readonly requests: Request[];
   /** `meta.name` of the modules this one brings, in slot order. */
   readonly children: string[];
+  /** `meta.name` of the first module that brings it, absent for a listed or local module. */
+  readonly broughtBy?: string;
+}
+
+/** The modules each module brings, directly or not. */
+type Reach = ReadonlyMap<string, ReadonlySet<string>>;
+
+/** One module of the project, as `GwenApp.modules` lists it. */
+export interface InstalledModule {
+  readonly name: string;
+  readonly options: Readonly<Record<string, unknown>>;
+  /** The first module that brings it. Absent when the game lists it, and for a local module. */
+  readonly broughtBy?: string;
 }
 
 /** What `modules()` of a module gave: each slot that holds a module. */
@@ -58,7 +72,8 @@ function walk(roots: readonly LoadedModule[], slots: ReadonlyMap<string, Slots>)
       const { mod, options, changes } = readEntry(value);
       const name = mod.meta.name;
       const path = `${node.path}.modules.${slot}`;
-      const child = nodes.get(name) ?? { entry: { name, mod }, path, requests: [], children: [] };
+      const added = { entry: { name, mod }, path, requests: [], children: [], broughtBy: by };
+      const child: Node = nodes.get(name) ?? added;
       nodes.set(name, child);
       const game = child.requests.findIndex((request) => request.by === undefined);
       const at = game < 0 ? child.requests.length : game;
@@ -69,12 +84,51 @@ function walk(roots: readonly LoadedModule[], slots: ReadonlyMap<string, Slots>)
   return nodes;
 }
 
-function over(under: Readonly<Record<string, unknown>>, requests: readonly Request[]) {
-  return requests.reduce((all, request) => mergeLayers(all, request.options), under);
+/** `under` with the options of `requests`: a module wins over the ones it brings, the game over all. */
+function over(
+  under: Readonly<Record<string, unknown>>,
+  requests: readonly Request[],
+  order: readonly string[],
+) {
+  const rank = ({ by }: Request) => (by === undefined ? order.length : order.indexOf(by));
+  return [...requests]
+    .sort((a, b) => rank(a) - rank(b))
+    .reduce((all, request) => mergeLayers(all, request.options), under);
+}
+
+/** The names of the modules, each one after the modules it brings. */
+function orderOf(nodes: ReadonlyMap<string, Node>): string[] {
+  const placed = new Set<string>();
+  const place = (name: string): void => {
+    if (placed.has(name)) return;
+    nodes.get(name)?.children.forEach(place);
+    placed.add(name);
+  };
+  for (const name of nodes.keys()) place(name);
+  return [...placed];
+}
+
+function reachOf(order: readonly string[], nodes: ReadonlyMap<string, Node>): Reach {
+  const reach = new Map<string, ReadonlySet<string>>();
+  for (const name of order) {
+    const children = nodes.get(name)?.children ?? [];
+    reach.set(name, new Set(children.flatMap((child) => [child, ...(reach.get(child) ?? [])])));
+  }
+  return reach;
+}
+
+/** The writer of `a` brings the one of `b`. The game is above every module. */
+function above(a: Request, b: Request, reach: Reach): boolean {
+  if (b.by === undefined) return false;
+  return a.by === undefined || (reach.get(a.by)?.has(b.by) ?? false);
 }
 
 /** The modules `modules()` of `node` gives, by slot. Each one it cannot give is an issue. */
-async function slotsOf(node: Node, issues: GwenConfigIssue[]): Promise<Slots> {
+async function slotsOf(
+  node: Node,
+  order: readonly string[],
+  issues: GwenConfigIssue[],
+): Promise<Slots> {
   const { mod } = node.entry;
   const owner = mod.meta.name;
   const refuse = (path: string, expected: string, received: string): Slots => {
@@ -83,7 +137,7 @@ async function slotsOf(node: Node, issues: GwenConfigIssue[]): Promise<Slots> {
   };
   let given: unknown;
   try {
-    given = await mod.modules?.(mergeLayers({ ...mod.defaults }, over({}, node.requests)));
+    given = await mod.modules?.(mergeLayers({ ...mod.defaults }, over({}, node.requests, order)));
   } catch (cause) {
     const received = `modules() of "${owner}" threw: ${causeText(cause)}`;
     return refuse(node.path, "`modules()` that gives its modules", received);
@@ -144,7 +198,12 @@ function* differences(
 }
 
 /** What the requests of `node` ask and the build refuses. `section` is the one the game wrote. */
-function requestIssues(node: Node, section: unknown): GwenConfigIssue[] {
+function requestIssues(
+  node: Node,
+  section: unknown,
+  order: readonly string[],
+  reach: Reach,
+): GwenConfigIssue[] {
   const owner = node.entry.mod.meta.name;
   const issues: GwenConfigIssue[] = node.requests.flatMap((request) =>
     Object.entries(request.changes)
@@ -156,11 +215,16 @@ function requestIssues(node: Node, section: unknown): GwenConfigIssue[] {
   );
   const brought = node.requests.filter((request) => request.by !== undefined);
   const asked = node.requests.filter((request) => request.by === undefined);
-  const game = over(isPlainRecord(section) ? section : {}, asked);
+  const under = isPlainRecord(section) ? section : {};
   for (const [at, first] of brought.entries()) {
     for (const second of brought.slice(at + 1)) {
-      // What the game sets is the same on both sides.
-      const sides = [mergeLayers(first.options, game), mergeLayers(second.options, game)];
+      if (above(first, second, reach) || above(second, first, reach)) continue;
+      // What the game and a module above both set is the same on both sides.
+      const higher = brought.filter(
+        (each) => above(each, first, reach) && above(each, second, reach),
+      );
+      const high = over(under, [...higher, ...asked], order);
+      const sides = [mergeLayers(first.options, high), mergeLayers(second.options, high)];
       for (const [path, a, b] of differences(sides[0], sides[1], second.path)) {
         issues.push({
           path,
@@ -175,27 +239,40 @@ function requestIssues(node: Node, section: unknown): GwenConfigIssue[] {
 }
 
 /** A module that is brought takes the options of its requests, at a path the game can write. */
-function entryOf(node: Node): LoadedModule {
+function entryOf(node: Node, order: readonly string[]): LoadedModule {
   const brought = node.requests.find((request) => request.by !== undefined);
   if (brought === undefined) return node.entry;
   const path = node.entry.index === undefined ? brought.path : node.path;
-  return { ...node.entry, options: over({}, node.requests), path };
+  const options = over({}, node.requests, order);
+  return { ...node.entry, options, path, broughtBy: node.broughtBy };
 }
 
 /** Every module once, each one after the modules it brings. */
-function flatten(roots: readonly LoadedModule[], nodes: ReadonlyMap<string, Node>) {
-  const placed = new Set<Node>();
-  const loaded: LoadedModule[] = [];
-  const place = (name: string): void => {
+function flatten(
+  roots: readonly LoadedModule[],
+  nodes: ReadonlyMap<string, Node>,
+  order: readonly string[],
+) {
+  const loaded = order.flatMap((name) => {
     const node = nodes.get(name);
-    if (node === undefined || placed.has(node)) return;
-    placed.add(node);
-    node.children.forEach(place);
-    loaded.push(entryOf(node));
-  };
-  for (const root of roots) place(root.mod.meta.name);
+    return node === undefined ? [] : [entryOf(node, order)];
+  });
   // A listed entry that repeats a name comes last: `prepareModules` refuses it.
   return [...loaded, ...roots.filter((root) => nodes.get(root.mod.meta.name)?.entry !== root)];
+}
+
+/** Each module of `loaded` once, in setup order, with the options its `setup` gets. */
+export function installedModules(
+  loaded: readonly LoadedModule[],
+  runs: readonly { mod: AnyGwenModule; options: Record<string, unknown> }[],
+): InstalledModule[] {
+  return runs.flatMap(({ mod, options }) => {
+    const name = mod.meta.name;
+    const entry = loaded.find((each) => each.mod.meta.name === name);
+    if (entry === undefined) return [];
+    const { broughtBy } = entry;
+    return [{ name, options, ...(broughtBy === undefined ? {} : { broughtBy }) }];
+  });
 }
 
 /** `roots` with the modules they bring. With a cycle or an impure `modules()`, `roots` alone. */
@@ -220,20 +297,22 @@ export async function resolveModuleGraph(
       const expected = "modules that do not bring each other";
       return refused(closing?.path ?? "modules", expected, received, owner);
     }
+    const order = orderOf(nodes);
     const issues: GwenConfigIssue[] = [];
     const next = new Map<string, Slots>();
     for (const [name, node] of nodes) {
-      if (node.entry.mod.modules !== undefined) next.set(name, await slotsOf(node, issues));
+      if (node.entry.mod.modules !== undefined) next.set(name, await slotsOf(node, order, issues));
     }
     const moved = [...next.keys()].find((name) => text(next.get(name)) !== text(slots.get(name)));
     if (moved === undefined) {
       const record = recordOf(config);
+      const reach = reachOf(order, nodes);
       for (const [name, node] of nodes) {
         const key = node.entry.mod.meta.configKey;
         const reads = key !== undefined && defaults.some((each) => each.name === name);
-        issues.push(...requestIssues(node, reads ? record[key] : undefined));
+        issues.push(...requestIssues(node, reads ? record[key] : undefined, order, reach));
       }
-      return { loaded: flatten(roots, nodes), issues };
+      return { loaded: flatten(roots, nodes, order), issues };
     }
     if (read === READS) {
       const expected = "`modules()` that gives the same modules for the same options";

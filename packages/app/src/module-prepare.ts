@@ -38,6 +38,8 @@ export interface LoadedModule {
   changes?: Readonly<Record<string, unknown>>;
   /** Where the options of a brought module are written, `modules.0.modules.<slot>`. */
   path?: string;
+  /** `meta.name` of the first module that brings a module the game does not list. */
+  broughtBy?: string | undefined;
 }
 interface ModuleRun {
   mod: AnyGwenModule;

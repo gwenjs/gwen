@@ -28,8 +28,8 @@ import { readConfigFile, readExplicitVariant, type ResolvedGwenConfig } from "./
 import { defaultCoreBuild, resolveCoreBuild, type CoreBuildResolution } from "./core-build";
 import { GwenAppConfigError } from "./config-error";
 import { checkPluginDeclaration, storedPluginDeclaration } from "./plugin-declaration";
-import { BOOTSTRAP_PLUGIN_NAMES, DEFAULT_MODULES } from "./default-modules";
-import { loadDefaultModule, loadProviderModules } from "./module-load";
+import { BOOTSTRAP_PLUGIN_NAMES } from "./default-modules";
+import { loadDefaultModules, loadProviderModules } from "./module-load";
 import { GwenError } from "@gwenjs/schema";
 import { AppErrorCodes, causeText } from "./error-codes";
 import { FRAMEWORK_PROVIDERS, type FrameworkProviderTable } from "./framework-providers";
@@ -50,7 +50,7 @@ import { freezeResolved } from "./config-freeze";
 import { linkContracts, type ContractClash } from "./contracts";
 import { loadModule } from "./module-import";
 import { loadConfigEntries } from "./module-entry-value";
-import { resolveModuleGraph } from "./module-graph";
+import { installedModules, resolveModuleGraph, type InstalledModule } from "./module-graph";
 import { generateGwenTsConfig } from "./gwen-dir";
 import { FeatureRegistry } from "./features";
 
@@ -89,6 +89,7 @@ export class GwenApp {
   private _defaultModuleNames: ReadonlySet<string> = new Set();
   private _contractLinks: ReadonlyMap<string, string> = new Map();
   private _contractClashes: ReadonlyMap<string, ContractClash> = new Map();
+  private _modules: readonly InstalledModule[] = [];
   private readonly _providers: FrameworkProviderTable;
 
   /**
@@ -158,6 +159,14 @@ export class GwenApp {
    */
   get contractClashes(): ReadonlyMap<string, ContractClash> {
     return new Map(this._contractClashes);
+  }
+
+  /**
+   * Returns each listed, local and brought module once, in setup order, with the options its
+   * `setup` gets. Empty before {@link setupModules}. Each call returns a fresh array.
+   */
+  get modules(): readonly InstalledModule[] {
+    return [...this._modules];
   }
 
   /**
@@ -264,18 +273,15 @@ export class GwenApp {
       }
     }
 
-    const defaults: LoadedModule[] = [];
-    for (const row of DEFAULT_MODULES) {
-      const mod = await loadDefaultModule(row.module);
-      defaults.push({ name: mod.meta.name, mod });
-    }
+    const defaults = await loadDefaultModules();
     this._defaultModuleNames = new Set(defaults.map((each) => each.name));
 
     const graph = await resolveModuleGraph(loaded, defaults, config);
     const sources = await loadProviderModules(this._providers);
     const prepared = prepareModules(config, defaults, graph.loaded, this.features, sources);
     const picked = resolveCoreBuild(graph.loaded, readExplicitVariant(config));
-    const running = [...prepared.builtIn, ...prepared.users].map((run) => run.mod);
+    const runs = [...prepared.builtIn, ...prepared.users];
+    const running = runs.map((run) => run.mod);
     const linked = linkContracts(running, config.contracts, readConfigFile(config));
     const issues = [...graph.issues, ...prepared.issues, ...picked.issues, ...linked.issues];
     if (issues.length > 0) {
@@ -284,6 +290,7 @@ export class GwenApp {
     this._coreBuild = picked.resolution;
     this._contractLinks = linked.links;
     this._contractClashes = linked.clashes;
+    this._modules = installedModules(graph.loaded, runs);
     config.engine.variant = picked.resolution.build;
 
     await this.buildHooks.callHook("build:before");
