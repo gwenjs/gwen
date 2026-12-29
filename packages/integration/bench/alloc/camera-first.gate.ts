@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { createRealEngine, measureAllocations, type RealEngineHandle } from "@gwenjs/core/testing";
 import { Camera, CameraSystem, FollowTarget, setCameraViewport } from "@gwenjs/camera-core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
-import { unpackEntityId } from "#gwen/core";
+import { unpackEntityId } from "@gwenjs/schema";
 
 const PICTURES = 4000;
 const REPEATS = 15;
