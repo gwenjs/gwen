@@ -84,7 +84,9 @@ function addShape(ctx: PluginContext, entityId: EntityId, options: ReturnType<ty
   const slot = entitySlot(entityId);
   if (onRecordBody(ctx, slot)) {
     // Here: the service sees no `density` left to warn about.
-    if (__GWEN_DEV__ && !options.isSensor) warnIgnoredDensity(ctx, slot, options);
+    if (__GWEN_DEV__) {
+      if (!options.isSensor) warnIgnoredDensity(ctx, slot, options);
+    }
     sent = withoutSolidDensity(options);
   }
   if ("mesh" in sent && sent.mesh) return sent.mesh(ctx, entityId, sent);
