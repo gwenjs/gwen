@@ -508,21 +508,8 @@ it("root warning", { timeout: TIMEOUT }, async () => {
     await buildGame(root, gwen(list === undefined ? {} : { root: list }), logger);
     return warnings;
   };
-  // The config also notes its loader: a native import has no `require`.
-  const withPlugin = game({
-    "gwen.config.ts": `${config('[probe("game")]')}note("require " + typeof require);\n`,
-  });
   const without = game({ "gwen.config.ts": config("[false, []]") });
   const other = game({ "gwen.config.ts": config('[probe("other")]') });
-
-  // No `gwen.config.ts` in the current folder: the list is empty, and Vite's root adds a plugin.
-  const absent = await warningsOf(withPlugin);
-  expect(absent).toHaveLength(1);
-  expect(absent[0]).toContain(process.cwd());
-  expect(absent[0]).toContain(`gwen({ root: "${withPlugin}" })`);
-  expect(hooksOf(withPlugin, "game")).toEqual([]);
-  // The folder with no config loaded nothing: this load stays the first one, a native import.
-  expect(lines(withPlugin)).toContain("require undefined");
 
   // A wrong `root`: its plugin is in the list, and Vite's root adds none.
   const wrong = await warningsOf(without, other);
@@ -586,4 +573,95 @@ console.log(JSON.stringify(warnings.filter((message) => message.includes("[gwen-
   expect(run.status, run.err).toBe(0);
   expect(transformOrder(root, "main.ts")).toEqual(["game"]);
   expect(run.out).toBe("[]");
+});
+
+/** The error of a build whose module `m` gives `value` to `kit.addVitePlugin`. */
+async function refusedBuild(value: string): Promise<string> {
+  const root = game({
+    "gwen.config.ts": PLAIN_CONFIG,
+    "src/modules/m.ts": localModule(`kit.addVitePlugin(${value});`),
+  });
+  return buildGame(root, gwen({ root })).then(
+    () => "the build passed",
+    (error: unknown) => String(error),
+  );
+}
+
+/** What the message of a refused value says: the module, then what it received. */
+function refusal(received: string): RegExp {
+  return new RegExp(`Module "[^"]*m[^"]*" setup\\(\\) threw: [^\\n]*It received ${received}\\.`);
+}
+
+it("a list fails the build", { timeout: TIMEOUT }, async () => {
+  expect(await refusedBuild('[probe("m")]')).toMatch(refusal("a list"));
+});
+
+it("a promise fails the build", { timeout: TIMEOUT }, async () => {
+  expect(await refusedBuild('Promise.resolve(probe("m"))')).toMatch(refusal("a promise"));
+});
+
+it("false fails the build", { timeout: TIMEOUT }, async () => {
+  expect(await refusedBuild("false")).toMatch(refusal("false"));
+});
+
+it("no name fails the build", { timeout: TIMEOUT }, async () => {
+  expect(await refusedBuild('{ enforce: "pre" }')).toMatch(refusal("an object with no name"));
+});
+
+it("a lost game plugin fails the build", { timeout: TIMEOUT }, () => {
+  // The config also notes its loader: a native import has no `require`.
+  const root = game({
+    "gwen.config.ts": `${config('[probe("game")]')}note("require " + typeof require);\n`,
+  });
+  // A folder with no `gwen.config.ts`, then one whose config adds a plugin of its own.
+  for (const folder of [game(), game({ "gwen.config.ts": config('[probe("other")]') })]) {
+    // In production an error has no `hint`: the message holds what to write.
+    const run = runChild(
+      folder,
+      `process.env.NODE_ENV = "production";
+const failed = await build({
+  root: ${JSON.stringify(root)},
+  configFile: false,
+  logLevel: "silent",
+  plugins: gwen(),
+  build: { write: false },
+}).then(
+  () => null,
+  (error) => ({ code: error.code, message: error.message, hint: error.hint ?? null }),
+);
+console.log(JSON.stringify(failed));`,
+    );
+    expect(run.status, run.err).toBe(0);
+    const failed: unknown = JSON.parse(run.out.split("\n").at(-1) ?? "");
+    expect(failed).toMatchObject({ code: "VITE:PROJECT_ROOT_MISMATCH", hint: null });
+    const message = String(Object(failed)["message"]);
+    expect(message).toContain(folder);
+    expect(message).toContain(`gwen({ root: "${root}" })`);
+  }
+  expect(hooksOf(root, "game")).toEqual([]);
+  // The folder with no config loaded nothing: this load stays the first one, a native import.
+  expect(lines(root)).toContain("require undefined");
+});
+
+it("a lost module plugin fails the build", { timeout: TIMEOUT }, async () => {
+  // The current folder of the suite has no `gwen.config.ts`.
+  for (const body of [
+    'kit.addVitePlugin(probe("m"));',
+    'kit.extendViteConfig(() => ({ plugins: [probe("m")] }));',
+  ]) {
+    const root = game({ "gwen.config.ts": PLAIN_CONFIG, "src/modules/m.ts": localModule(body) });
+    await expect(buildGame(root, gwen())).rejects.toMatchObject({
+      code: "VITE:PROJECT_ROOT_MISMATCH",
+      message: expect.stringContaining(`gwen({ root: "${root}" })`),
+    });
+    expect(hooksOf(root, "m")).toEqual([]);
+  }
+});
+
+it("a lost plugin fails the dev server", { timeout: TIMEOUT }, async () => {
+  const root = game({ "gwen.config.ts": config('[probe("game")]') });
+  await expect(serve(root, gwen())).rejects.toMatchObject({
+    code: "VITE:PROJECT_ROOT_MISMATCH",
+    message: expect.stringContaining(`gwen({ root: "${root}" })`),
+  });
 });
