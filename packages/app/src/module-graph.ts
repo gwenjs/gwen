@@ -6,16 +6,25 @@ import { formatReceived, type GwenConfigIssue, type GwenOptionalSlot } from "@gw
 import type { ResolvedGwenConfig } from "./config";
 import { causeText } from "./error-codes";
 import { isPlainRecord, mergeLayers, recordOf } from "./merge";
+import {
+  byEntry,
+  codeName,
+  codeRecord,
+  replacedLists,
+  type ReplacedList,
+} from "./module-conflicts";
 import { isModuleEntryValue, readEntry } from "./module-entry-value";
 import { loadSlot } from "./module-load";
 import type { LoadedModule } from "./module-prepare";
-import { byEntry, changedSlot, writesOf, type Request, type Slot } from "./module-slots";
+import { changedSlot, writesOf, type Request, type Slot } from "./module-slots";
 
 interface Node {
   readonly entry: LoadedModule;
   readonly path: string;
   /** The requests of the modules, then the ones of the game. */
   readonly requests: Request[];
+  /** The requests a call of this module by the game replaced. */
+  readonly replaced: Request[];
   /** `meta.name` of the modules this one brings, in slot order. */
   readonly children: string[];
   /** `meta.name` of the first module that brings it, absent for a listed or local module. */
@@ -55,15 +64,16 @@ function walk(roots: readonly LoadedModule[], slots: ReadonlyMap<string, readonl
     if (nodes.has(name)) continue;
     const path = entry.index === undefined ? entry.name : `modules.${entry.index}`;
     const game = { path, options: entry.options ?? {}, changes: entry.changes };
-    nodes.set(name, { entry, path, requests: [game], children: [] });
+    nodes.set(name, { entry, path, requests: [game], replaced: [], children: [] });
   }
   // A map is read in the order of its insertions: the modules added here are read too.
   for (const [by, node] of nodes) {
-    for (const { path, mod, requests } of slots.get(by) ?? []) {
+    for (const { path, mod, requests, replaced = [] } of slots.get(by) ?? []) {
       const name = mod.meta.name;
-      const added = { entry: { name, mod }, path, requests: [], children: [], broughtBy: by };
-      const child: Node = nodes.get(name) ?? added;
+      const added = { entry: { name, mod }, path, requests: [], replaced: [], children: [] };
+      const child: Node = nodes.get(name) ?? { ...added, broughtBy: by };
       nodes.set(name, child);
+      child.replaced.push(...replaced);
       for (const request of requests) {
         const game = child.requests.findIndex((each) => each.by === undefined);
         const at = request.by === undefined || game < 0 ? child.requests.length : game;
@@ -246,21 +256,21 @@ function cycleOf(nodes: ReadonlyMap<string, Node>): string[] | undefined {
   return undefined;
 }
 
-/** The paths where `a` and `b` give two values. Records are compared key by key. */
+/** The options where `a` and `b` give two values, by keys. Records are compared key by key. */
 function* differences(
   a: unknown,
   b: unknown,
-  path: string,
+  keys: readonly string[] = [],
   seen: Set<unknown> = new Set(),
-): Generator<[string, unknown, unknown]> {
+): Generator<[readonly string[], unknown, unknown]> {
   if (!isPlainRecord(a) || !isPlainRecord(b)) {
-    if (a !== undefined && b !== undefined && !isDeepStrictEqual(a, b)) yield [path, a, b];
+    if (a !== undefined && b !== undefined && !isDeepStrictEqual(a, b)) yield [keys, a, b];
     return;
   }
   if (seen.has(a)) return;
   seen.add(a);
   for (const key of Object.keys(a)) {
-    if (Object.hasOwn(b, key)) yield* differences(a[key], b[key], `${path}.${key}`, seen);
+    if (Object.hasOwn(b, key)) yield* differences(a[key], b[key], [...keys, key], seen);
   }
   seen.delete(a);
 }
@@ -277,6 +287,13 @@ function requestIssues(
   const brought = node.requests.filter((request) => request.by !== undefined);
   const asked = node.requests.filter((request) => request.by === undefined);
   const under = isPlainRecord(section) ? section : {};
+  // A listed module reads no section: the line is then the one of `modules`.
+  const key = node.entry.mod.meta.configKey;
+  const inSection = section !== undefined && asked.every((each) => each.slotOf !== undefined);
+  const settling = (keys: readonly string[]) =>
+    inSection
+      ? `write \`${key}: ${codeRecord(keys)}\` in the config`
+      : `write \`${codeName(owner)}(${codeRecord(keys)})\` in \`modules\``;
   for (const [at, first] of brought.entries()) {
     for (const second of brought.slice(at + 1)) {
       if (above(first, second, reach) || above(second, first, reach)) continue;
@@ -286,12 +303,13 @@ function requestIssues(
       );
       const high = over(under, [...higher, ...asked], order);
       const sides = [mergeLayers(first.options, high), mergeLayers(second.options, high)];
-      for (const [path, a, b] of differences(sides[0], sides[1], second.path)) {
+      for (const [keys, a, b] of differences(sides[0], sides[1])) {
         issues.push({
-          path,
-          expected: "one value: list the module in `modules` with that option",
+          path: [second.path, ...keys].join("."),
+          expected: `one value: ${settling(keys)}`,
           received: `${formatReceived(a)} from "${first.by}", ${formatReceived(b)} from "${second.by}"`,
           owner: second.by ?? owner,
+          conflictsWith: first.by ?? owner,
         });
       }
     }
@@ -303,8 +321,9 @@ function requestIssues(
   for (const [at, first] of sorted.entries()) {
     if (first.slotOf === undefined) break;
     for (const other of sorted.slice(at + 1)) {
-      for (const [path, a, b] of differences(first.options, other.options, first.path)) {
-        const there = `${other.path}${path.slice(first.path.length)}`;
+      for (const [keys, a, b] of differences(first.options, other.options)) {
+        const path = [first.path, ...keys].join(".");
+        const there = [other.path, ...keys].join(".");
         if (refused.has(there)) continue;
         refused.add(there);
         const received = `${formatReceived(a)} here, ${formatReceived(b)} at ${there}`;
@@ -357,10 +376,11 @@ export async function resolveModuleGraph(
   roots: readonly LoadedModule[],
   defaults: readonly LoadedModule[],
   config: ResolvedGwenConfig,
-): Promise<{ loaded: LoadedModule[]; issues: GwenConfigIssue[] }> {
+): Promise<{ loaded: LoadedModule[]; issues: GwenConfigIssue[]; replaced: ReplacedList[] }> {
   const refused = (path: string, expected: string, received: string, owner: string) => ({
     loaded: [...roots],
     issues: [{ path, expected, received, owner }],
+    replaced: [],
   });
   const text = (slots: readonly Slot[] = []) => inspect(slots, UNCUT);
   let slots = new Map<string, readonly Slot[]>();
@@ -394,12 +414,17 @@ export async function resolveModuleGraph(
     }
     if (moved === undefined) {
       const record = recordOf(config);
+      const replaced: ReplacedList[] = [];
+      const higher = (a: Request, b: Request) => above(a, b, reach);
       for (const [name, node] of nodes) {
         const key = node.entry.mod.meta.configKey;
         const reads = key !== undefined && defaults.some((each) => each.name === name);
-        issues.push(...requestIssues(node, reads ? record[key] : undefined, order, reach));
+        const section = reads ? record[key] : undefined;
+        issues.push(...requestIssues(node, section, order, reach));
+        const written = section === undefined ? undefined : { path: `${key}`, options: section };
+        replaced.push(...replacedLists([...node.requests, ...node.replaced], written, higher));
       }
-      return { loaded: flatten(roots, nodes, order), issues };
+      return { loaded: flatten(roots, nodes, order), issues, replaced };
     }
     if (read === READS) {
       const expected = "`modules()` that gives the same modules for the same options";

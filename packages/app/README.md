@@ -55,6 +55,8 @@ export default defineConfig({
 });
 ```
 
+Two modules that bring the same module and disagree, neither above the other, fail the build with `APP:CONFIG_CONFLICT`: the message gives the line to write. A list is replaced, never merged: `app.replacedLists` names the items of a module list that a list of the game drops.
+
 ## Hooks
 
 `@gwenjs/app` uses `hookable` to expose build hooks:

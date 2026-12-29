@@ -288,9 +288,10 @@ describe("a module brought by a module", () => {
     const same = kit("kit-c", () => ({ low: low({ rec: { x: 900, y: 2 } }) }));
     const issue = (where: string, received: string, owner: string) => ({
       path: `${where}.rec.x`,
-      expected: "one value: list the module in `modules` with that option",
+      expected: "one value: write `low({ rec: { x: ... } })` in `modules`",
       received,
       owner,
+      conflictsWith: "kit-a",
     });
 
     expect({
@@ -299,7 +300,7 @@ describe("a module brought by a module", () => {
       ran,
     }).toEqual({
       beside: {
-        code: "APP:CONFIG_INVALID",
+        code: "APP:CONFIG_CONFLICT",
         issues: [issue("modules.1.modules.low", '900 from "kit-a", 300 from "kit-b"', "kit-b")],
       },
       otherOption: [issue("modules.1.modules.low", '900 from "kit-a", 300 from "kit-b"', "kit-b")],
@@ -599,9 +600,11 @@ describe("a module brought by a module", () => {
     expect((await refusal([a(), b()])).issues).toEqual([
       {
         path: at,
-        expected: "one change: change the slot from the game or a module above both",
+        expected:
+          "one change: write `inner({ modules: { low: ... } })` in `modules`, `...` being a module",
         received: 'module "other" from "a", module "third" from "b"',
         owner: "b",
+        conflictsWith: "a",
       },
     ]);
     expect({
