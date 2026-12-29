@@ -450,7 +450,8 @@ test("build shows only Fatal", async ({ page, context }) => {
   const scripts = await Promise.all(served.map(async (url) => (await fetch(url)).text()));
   expect(scripts.some((text) => text.includes(MARK))).toBe(true);
 
-  const html = "<!doctype html><html><head></head><body></body></html>";
+  const script = '<script type="module" src="/@gwenjs/gwen-entry"></script>';
+  const html = `<!doctype html><html><body>${script}</body></html>`;
   const built = await open({ files: { ...BROKEN_MENU, "index.html": html }, built: true });
   const release = await context.newPage();
   await release.goto(built.url);
