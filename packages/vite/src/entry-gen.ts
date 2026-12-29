@@ -247,6 +247,11 @@ export function generateEntryModule(
   const lines: string[] = [];
   const variant = resolved.engine.variant;
 
+  // First: it hears a throw of the files the entry imports.
+  if (devProfile(profile)) {
+    lines.push('import { entryRuns as __gwenEntryRuns } from "virtual:gwen/hmr-first";');
+  }
+
   for (const css of cssFiles) {
     lines.push(`import ${JSON.stringify(css)};`);
   }
@@ -355,6 +360,7 @@ export function generateEntryModule(
       'import { applyPluginUpdate, persistReload, recordNoBoundary, showStoredReload } from "virtual:gwen/hmr";',
       'import { firstLoadFailed, watchPageErrors } from "virtual:gwen/hmr";',
       "let __gwenEngine;",
+      "__gwenEntryRuns();",
       "if (import.meta.hot) {",
       "  let __gwenLocal = _localPlugins;",
       '  import.meta.hot.accept("virtual:gwen/local-plugins", (mod) => {',

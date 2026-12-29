@@ -1,6 +1,7 @@
 /** The message of a failure on the page, in dev. The dev server gives its place in the source. */
 import type { GwenEngine } from "@gwenjs/core";
 import type { GwenHotReport } from "@gwenjs/core/hmr";
+import { getCurrentScope } from "@gwenjs/kit";
 import type { GwenErrorPayload } from "@gwenjs/schema";
 import { framesOf, isRecord } from "./applied.js";
 import type { HotLike } from "./runtime.js";
@@ -11,16 +12,30 @@ declare const __GWEN_PAGE_ERRORS__: boolean | undefined;
 type Owner = { readonly kind: string; readonly name: string };
 type Applied = Extract<GwenHotReport, { status: "applied" }>;
 
+interface Options {
+  readonly message?: string;
+  readonly key?: string;
+  /** A package asked for it with `showOnPage`: shown even if its `error` is already on the page. */
+  readonly byPackage?: boolean;
+  readonly past?: boolean;
+}
+
 interface Shown {
   readonly owner: Owner;
   readonly message: string;
   readonly error: unknown;
   readonly files: readonly string[];
   readonly id: number;
+  readonly element: HTMLElement;
   readonly text: HTMLElement;
   closed: boolean;
   /** A file of the stack was saved: the same message again is shown anew. */
   stale: boolean;
+  readonly byPackage: boolean;
+  /** Not emitted again since a swap began. */
+  old: boolean;
+  /** Of a start of its scene that is over: its next good start removes it. */
+  past: boolean;
 }
 
 const shown = new Map<string, Shown>();
@@ -30,12 +45,13 @@ let strip: HTMLElement | undefined;
 let asked = 0;
 let listening = false;
 let loadFailed = false;
+let stopped = false;
 let sceneFailure: { readonly scene: string; readonly error: unknown } | undefined;
 
 function drop(match: (entry: Shown) => boolean): void {
   for (const [key, entry] of shown) {
     if (!match(entry)) continue;
-    entry.text.parentElement?.remove();
+    entry.element.remove();
     shown.delete(key);
   }
 }
@@ -78,18 +94,26 @@ function append(element: HTMLElement): void {
   strip.append(element);
 }
 
-function showError(hot: HotLike, owner: Owner, error: unknown, fallback = ""): void {
+function textOf(error: unknown, fallback = ""): string {
+  return error instanceof Error ? error.message : String(error ?? fallback);
+}
+
+function showError(hot: HotLike, owner: Owner, error: unknown, options: Options = {}): void {
   if (typeof __GWEN_PAGE_ERRORS__ !== "undefined" && !__GWEN_PAGE_ERRORS__) return;
   listen(hot);
-  const key = `${owner.kind}:${owner.name}`;
-  latest.set(key, () => showError(hot, owner, error, fallback));
+  const { message = textOf(error), key = `${owner.kind}:${owner.name}` } = options;
+  const { byPackage = false, past = false } = options;
+  latest.set(key, () => showError(hot, owner, error, options));
+  const last = shown.get(key);
+  if (last !== undefined && last.message === message && !last.stale) {
+    last.old = false;
+    last.past = past;
+    return;
+  }
   // The same thrown value again, from `bootstrap()` or a rejected promise, is already shown.
   const known = [...shown.values()].some((each) => each.error === error && !each.stale);
-  if (error !== undefined && known) return;
-  const message = error instanceof Error ? error.message : String(error ?? fallback);
-  const last = shown.get(key);
-  if (last !== undefined && last.message === message && !last.stale) return;
-  last?.text.parentElement?.remove();
+  if (!byPackage && error !== undefined && known) return;
+  last?.element.remove();
   const element = document.createElement("div");
   element.setAttribute("role", "alert");
   element.style.cssText =
@@ -104,7 +128,8 @@ function showError(hot: HotLike, owner: Owner, error: unknown, fallback = ""): v
   const stack = error instanceof Error ? (error.stack ?? "") : "";
   const files = framesOf(stack).map((frame) => new URL(frame.url).pathname);
   const id = ++asked;
-  const entry: Shown = { owner, message, error, files, id, text, closed: false, stale: false };
+  const flags = { closed: false, stale: false, old: false, past };
+  const entry: Shown = { owner, message, error, files, id, element, text, byPackage, ...flags };
   element.addEventListener("click", () => {
     element.remove();
     entry.closed = true;
@@ -129,16 +154,61 @@ function ownerOf({ target, source, code, error, message, context }: GwenErrorPay
   return { kind: scene ? "scene" : other, name: (source || code).split("?")[0] ?? code };
 }
 
-/** Show the failures of `engine`: those core reports with a thrown value, and any `fatal`. */
+/** The owner of a message a package asked for: its target, else the scope that runs `emit`. */
+function askerOf({ target }: GwenErrorPayload): Owner | undefined {
+  if (target !== undefined) return { kind: target.kind, name: target.name };
+  const scope = getCurrentScope();
+  if (scope === null) return undefined;
+  const { type, name = scope.meta.id } = scope.meta;
+  // `onEnter` runs in the `entry` zone of its scene.
+  const entering = type === "zone" && name === "entry" && scope.scene !== null;
+  return entering ? { kind: "scene", name: scope.scene } : { kind: type, name };
+}
+
+function showAsked(hot: HotLike, event: GwenErrorPayload): void {
+  const { code, error, message, source } = event;
+  const owner = askerOf(event);
+  const asked = { message, byPackage: true };
+  if (owner !== undefined) return showError(hot, owner, error, asked);
+  const name = source || code;
+  showError(hot, { kind: "", name }, error, { ...asked, key: `:${source ?? ""}:${code}` });
+}
+
+/** A start of `scene` is over, left or failed. */
+function ended(scene: string): void {
+  for (const entry of shown.values()) {
+    if (entry.owner.kind === "scene" && entry.owner.name === scene) entry.past = true;
+  }
+}
+
+/**
+ * Show the failures of `engine`: those core reports with a thrown value, any `fatal`, and what a
+ * package emits with `showOnPage`.
+ */
 export function watchPageErrors(engine: GwenEngine, hot: HotLike): void {
-  engine.hooks.hook("scene:error", (failure) => void (sceneFailure = failure));
+  stopped = false;
+  engine.hooks.hook("scene:leave", ended);
+  engine.hooks.hook("scene:error", (failure) => {
+    sceneFailure = failure;
+    ended(failure.scene);
+  });
+  engine.hooks.hook("scene:enter", (name) =>
+    drop(({ past, owner }) => past && owner.kind === "scene" && owner.name === name),
+  );
   engine.errors.on((event) => {
+    if (event.showOnPage === true) return showAsked(hot, event);
     const core = event.code.startsWith("CORE:") && event.error !== undefined;
     if (event.level === "fatal" || (event.level === "error" && core)) {
-      showError(hot, ownerOf(event), event.error, event.message);
+      const message = textOf(event.error, event.message);
+      // The report of a start that failed comes after its `scene:error`.
+      const past = sceneFailure !== undefined && sceneFailure.error === event.error;
+      showError(hot, ownerOf(event), event.error, { message, past });
     }
   });
-  engine.hooks.hook("engine:stop", () => drop(() => !loadFailed));
+  engine.hooks.hook("engine:stop", () => {
+    stopped = !loadFailed;
+    drop(() => !loadFailed);
+  });
 }
 
 /** `bootstrap()` failed. Nothing is kept: the next update the server sends loads the page again. */
@@ -149,15 +219,39 @@ export function firstLoadFailed(hot: HotLike, error: unknown): void {
   showError(hot, { kind: "game", name: "first load" }, error);
 }
 
+/** The file of `path` threw when a save read it again. Nothing once the engine stopped. */
+export function showFileError(hot: HotLike, path: string, error: unknown): void {
+  if (!stopped) showError(hot, { kind: "file", name: "load" }, error, { key: `file:${path}` });
+}
+
+export function dropFileError(path: string): void {
+  shown.get(`file:${path}`)?.element.remove();
+  shown.delete(`file:${path}`);
+}
+
+/** Run the swap of a save: what the new code does not emit again is of the old code. */
+export function swapping<T>(swap: () => T): T {
+  for (const entry of shown.values()) entry.old = true;
+  return swap();
+}
+
 /** A swap removes the message of what was saved, or of a stack file that ran. A failed one shows it. */
 export function savedPageErrors(report: Applied, file: string): Applied {
   const failed = (report.failed ?? 0) > 0;
   const ran = !failed && report.count > 0 && file !== "";
+  const swapped = ({ kind, name }: Owner) => kind === report.kind && name === report.name;
+  // What a package emitted again during the swap is of the new code.
   drop(
-    ({ owner, files }) =>
-      (owner.kind === report.kind && owner.name === report.name) ||
-      (ran && files.some((path) => path.endsWith(`/${file}`))),
+    ({ byPackage, old, owner, files }) =>
+      (!byPackage || old) &&
+      (swapped(owner) || (ran && files.some((path) => path.endsWith(`/${file}`)))),
   );
+  // Such a message is shown, even if it was closed.
+  for (const entry of shown.values()) {
+    if (!swapped(entry.owner) || !entry.closed) continue;
+    entry.closed = false;
+    append(entry.element);
+  }
   if (failed) latest.get(`${report.kind}:${report.name}`)?.();
   return report;
 }

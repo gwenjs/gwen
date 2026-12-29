@@ -63,9 +63,11 @@ Quand `debug: true` :
 
 Le serveur de développement montre un échec du jeu dans un bandeau en haut de la page, avec ou sans `engine.debug`.
 
-- **Quoi :** un événement `error` ou `fatal` de core (code `CORE:…`) avec une valeur lancée, et tout `fatal`. Les autres événements restent dans la console.
+- **Quoi :** un événement `error` ou `fatal` de core (code `CORE:…`) avec une valeur lancée, tout `fatal`, tout événement avec `showOnPage: true`, et un fichier qui lève pendant sa lecture. Les autres événements restent dans la console.
 - **Où :** le genre et le nom de ce qui a échoué, le message, et le `file:line` de votre source. Chaque propriétaire a un seul message.
-- **Disparaît :** après une bonne sauvegarde de ce qui a échoué, ou d'un fichier de sa pile qui s'exécute à nouveau, après un clic dessus, et sur `engine.stop()`. Un premier chargement cassé garde son message, et la prochaine sauvegarde recharge la page.
+- **Propriétaire d'un événement `showOnPage: true` :** son `target`, sinon la portée qui exécute `emit` (une scène et son `onEnter`, un acteur, un système, un plugin). Sans propriétaire, sa `source` le titre, sinon son `code` : la même `source` et le même `code` le remplacent, un autre `code` en ajoute un, et une fois cliqué le même message reste fermé. Un hook de frame peut n'avoir aucun propriétaire : donnez `target`.
+- **Un fichier qui lève pendant sa lecture :** au premier chargement, la prochaine sauvegarde recharge la page. Après une sauvegarde, le jeu continue avec son ancien code et la prochaine bonne sauvegarde s'applique. Chaque fichier qui lève a son propre message. Une erreur de syntaxe reste à l'overlay de Vite.
+- **Disparaît :** après une bonne sauvegarde de ce qui a échoué, ou d'un fichier de sa pile qui s'exécute à nouveau, après un clic dessus, et sur `engine.stop()`. Le message d'une scène part aussi quand la scène redémarre bien sans lui. Un message `showOnPage: true` que le nouveau code émet encore reste. Un premier chargement cassé garde son message, et la prochaine sauvegarde recharge la page.
 - **Couper :** un jeu avec son propre écran d'erreur met `server.hmr.overlay: false` : `vite: { server: { hmr: { overlay: false } } }` dans `gwen.config.ts`. Cela coupe aussi l'overlay de Vite. La console garde les erreurs. Un build de production n'a pas ce message.
 
 ## Superposition des colliseurs
