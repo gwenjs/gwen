@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, cp, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, cp, readFile, symlink, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,6 +37,14 @@ const hooksFixturesDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../fixtures/hooks",
 );
+
+/** Install the workspace `@gwenjs/kit` in `node_modules` of `root`, as a plugin repository has it. */
+export async function installKit(root: string): Promise<void> {
+  const scope = path.join(root, "node_modules", "@gwenjs");
+  await mkdir(scope, { recursive: true });
+  const kit = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../kit");
+  await symlink(kit, path.join(scope, "kit"), "junction");
+}
 
 /** Name of the snapshot file at a package root. */
 export const SNAPSHOT_FILE = "public-api.snap.json";

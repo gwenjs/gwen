@@ -197,13 +197,20 @@ describe("peers check", () => {
     expect(peersOf(report).map(shaped)).toEqual([]);
   });
 
-  it("still accepts ^0.1.1 on schema and math next to CORE_RANGE", async () => {
-    const before = await peerReport(onSchemaAndMath(OLD_RANGE));
-    const after = await peerReport(onSchemaAndMath(CORE_RANGE));
+  it("refuses ^0.1.1", async () => {
+    const report = await peerReport(onSchemaAndMath(OLD_RANGE));
 
-    expect(before.checks).toContain("peers");
-    expect(peersOf(before).map(shaped)).toEqual([]);
-    expect(peersOf(after).map(shaped)).toEqual([]);
+    // line 3: "@gwenjs/schema". line 4: "@gwenjs/math".
+    expect(peersOf(report).map(shaped)).toEqual(
+      [SCHEMA, MATH].map((name, index) =>
+        peerFinding(
+          PEER_RANGE,
+          rangeMessage(name, OLD_RANGE, CORE_RANGE),
+          rangeHint(name, CORE_RANGE),
+          3 + index,
+        ),
+      ),
+    );
   });
 
   it("reports ^0.1.0 and ^0.2.0 on schema and math with the new range only", async () => {

@@ -400,16 +400,12 @@ describe("plugin conformance docs", () => {
     const pages = [
       {
         page: EN,
-        words: ["asks no package for them", "still need the `@gwenjs/core` peer", "throws"],
+        words: ["asks no package for them", "throws"],
         link: "(/kit/custom-module#contract-entries)",
       },
       {
         page: FR,
-        words: [
-          "ne demande aucun paquet",
-          "ont toujours besoin du peer `@gwenjs/core`",
-          "lance une erreur",
-        ],
+        words: ["ne demande aucun paquet", "lance une erreur"],
         link: "(/fr/kit/custom-module#contract-entries)",
       },
     ];
@@ -420,6 +416,35 @@ describe("plugin conformance docs", () => {
         needles.filter((needle) => !body.includes(needle)),
         page,
       ).toEqual([]);
+    }
+  });
+
+  it("both pages accept any section", () => {
+    const sentences: readonly (readonly [string, string])[] = [
+      [
+        EN,
+        "A package that imports `#gwen/visual` lists a `@gwenjs/*` package in its `dependencies`, `peerDependencies` or `devDependencies`. The server build and Vitest then bundle it, so the entry resolves there too. `peers` counts such an import in `src` as a use of the `@gwenjs/core` peer.",
+      ],
+      [
+        FR,
+        "Un paquet qui importe `#gwen/visual` liste un paquet `@gwenjs/*` dans ses `dependencies`, `peerDependencies` ou `devDependencies`. Le build serveur et Vitest l'incluent alors dans leur bundle, et l'entrée s'y résout aussi. `peers` compte un tel import dans `src` comme un usage du peer `@gwenjs/core`.",
+      ],
+    ];
+    for (const [page, sentence] of sentences) {
+      expect(section(page, "imports").join("\n"), page).toContain(sentence);
+    }
+  });
+
+  it("both pages say that CSS is not checked", () => {
+    const sentences: readonly (readonly [string, string])[] = [
+      [EN, "Only script code is checked, not CSS."],
+      [FR, "Seul le code des scripts est vérifié, pas le CSS."],
+    ];
+    for (const [page, sentence] of sentences) {
+      const row = section(page, "static-checks").find((line) =>
+        line.startsWith("| `side-effects` |"),
+      );
+      expect(row ?? "", page).toContain(sentence);
     }
   });
 });
