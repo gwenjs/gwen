@@ -96,7 +96,8 @@
       "RendererStatsCollectorImpl",
       "ViewportManagerImpl",
       "cameraHistoryOf",
-      "createRendererStats"
+      "createRendererStats",
+      "setCameraPass"
     ],
     "types": []
   }

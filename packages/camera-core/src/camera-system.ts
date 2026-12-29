@@ -23,12 +23,11 @@
 import {
   defineSystem,
   onAfterUpdate,
-  onRender,
   useComponentLookup,
   useQuery,
   type DiscoverablePlugin,
 } from "#gwen/system";
-import { useEngine, useHook, emit } from "#gwen/core";
+import { useEngine, useHook, onCleanup, emit } from "#gwen/core";
 import {
   createEntityId,
   entityGeneration,
@@ -38,6 +37,7 @@ import {
   type TransformSample3D,
 } from "@gwenjs/schema";
 import { useCameraManager, useViewportManager } from "@gwenjs/renderer-core";
+import { setCameraPass } from "@gwenjs/renderer-core/internal";
 import type { CameraState } from "@gwenjs/renderer-core";
 import { Camera, FollowTarget, CameraBounds, CameraShake, CameraPath } from "./components.js";
 import { getCameraStores } from "./camera-stores.js";
@@ -487,9 +487,9 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     }
   }
 
-  onRender(() => {
-    if (picture.needsPush()) pushCameras(true, 0, 0, 0, 0);
-  });
+  const layers = engine.tryInject("layerManager");
+  const atPicture = () => picture.needsPush() && pushCameras(true, 0, 0, 0, 0);
+  if (layers) onCleanup(setCameraPass(layers, atPicture));
 
   onAfterUpdate((dt) => {
     _frame++;

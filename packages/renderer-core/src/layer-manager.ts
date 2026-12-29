@@ -24,6 +24,14 @@ import { RendererStatsCollectorImpl, createRendererStats } from "./stats.js";
 import type { RendererStats } from "./stats.js";
 import { writeCameraViews } from "./write-camera-views.js";
 
+const cameraPasses = new WeakMap<object, () => void>();
+
+/** Runs `pass` first in the `engine:render` hook of `layers`, until the returned call. */
+export function setCameraPass(layers: object, pass: () => void): () => void {
+  cameraPasses.set(layers, pass);
+  return () => void cameraPasses.delete(layers);
+}
+
 interface RegisteredRenderer {
   service: RendererService;
   collector: RendererStatsCollectorImpl;
@@ -88,6 +96,7 @@ export class LayerManager {
     this._engine = engine;
     if (engine !== undefined) {
       this._unhookRender = asFullEngine(engine).hooks.hook("engine:render", () => {
+        cameraPasses.get(this)?.(); // the surfaces and the later hooks see its cameras
         this._renderSurfaceViews();
       });
     }
