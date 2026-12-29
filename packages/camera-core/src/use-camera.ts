@@ -154,7 +154,7 @@ export function useCamera(opts: Camera2DOpts | Camera3DOpts): Camera2DHandle | C
       ...base,
       setBounds,
       setPosition(x: number, y: number): void {
-        camComp.$set({ x, y });
+        camComp.$set({ x, y, noPlace: 0 });
       },
       setZoom(zoom: number): void {
         camComp.zoom = zoom;
@@ -179,7 +179,7 @@ export function useCamera(opts: Camera2DOpts | Camera3DOpts): Camera2DHandle | C
     ...base,
     setBounds,
     setPosition(x: number, y: number, z: number): void {
-      camComp.$set({ x, y, z });
+      camComp.$set({ x, y, z, noPlace: 0 });
     },
     setRotation(rx: number, ry: number, rz: number): void {
       camComp.$set({ rotX: rx, rotY: ry, rotZ: rz });

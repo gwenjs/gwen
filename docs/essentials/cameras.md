@@ -160,6 +160,14 @@ The zoom of an orthographic camera is drawn between these two steps too, by the 
 
 A jump is not blended. An orthographic camera that moves more than a quarter of the view in one step, on x or on y, is drawn at its new place at once. The view is the CSS pixels of the viewport divided by the zoom of the new step. So is a new camera, or a switch to another camera of the viewport. A cut takes the new zoom at once. A perspective camera blends a move of any size.
 
+## A camera with no place {#camera-no-place}
+
+`noPlace: 1` on `Camera` says the camera has no place: the first pose its follow reads is taken at
+once, offset and bounds included, with no blend, even on a picture with no fixed step. Then it glides.
+The default, 0, keeps `x`, `y`, `z` and glides from there, as do the camera-core prefabs and
+`useCamera`; `useCamera().setPosition` and a path give a place. A prefab asks for none:
+`definePrefab([OrthographicCameraPrefab, { def: Camera, defaults: { noPlace: 1 } }])`.
+
 ## Screen Shake
 
 `shake(intensity)` adds trauma to a trauma-based shake and returns nothing. The total is capped at 1 and decays each second. Call `shake` again to add more.

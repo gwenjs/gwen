@@ -17,6 +17,8 @@ import { defineComponent, Types } from "#gwen/core";
  *
  * The `viewportId` string is stored in `getCameraStores(engine).viewports`,
  * not here — strings cannot live in SoA buffers.
+ *
+ * `noPlace` 1: no place yet, the first pose a follow reads is taken at once. 0 (default) glides.
  */
 export const Camera = defineComponent({
   name: "Camera",
@@ -34,7 +36,9 @@ export const Camera = defineComponent({
     fov: Types.f32, // perspective, radians
     near: Types.f32,
     far: Types.f32,
+    noPlace: Types.u32, // 1 = no place yet
   },
+  defaults: { noPlace: 0 },
 });
 
 /**

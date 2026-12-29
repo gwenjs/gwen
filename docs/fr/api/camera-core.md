@@ -91,6 +91,7 @@ interface Camera {
   fov: number // champ de vision perspective (radians)
   near: number // plans de découpe
   far: number
+  noPlace: number // 1 = pas encore de place
 }
 
 declare const real: InferComponent<typeof CameraDef>
@@ -98,6 +99,15 @@ const shown: Camera = real
 declare const own: Camera
 const back: InferComponent<typeof CameraDef> = own
 ```
+
+### Une caméra sans place {#camera-no-place}
+
+`noPlace: 1` sur `Camera` dit que la caméra n'a pas de place : la première pose que lit son suivi est
+prise d'un coup, décalage et bornes compris, sans interpolation, même sur une image sans pas fixe.
+Ensuite elle glisse. La valeur par défaut, 0, garde `x`, `y`, `z` et glisse de là, comme les prefabs
+de camera-core et `useCamera` ; `useCamera().setPosition` et un chemin donnent une place. Un prefab
+demande « sans place » :
+`definePrefab([OrthographicCameraPrefab, { def: Camera, defaults: { noPlace: 1 } }])`.
 
 ### Champs de `FollowTarget`
 
