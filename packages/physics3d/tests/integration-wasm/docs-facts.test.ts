@@ -101,13 +101,13 @@ const QUIET_FR = [
   "Les colliders solides d'un héros, d'un corps cinématique et d'un corps statique ne se disent rien : ni par `onContact`, ni par `onEnter`, ni dans `touching`.",
   "Le héros connaît les deux autres par `onMeet`. C'est pareil en 2D et en 3D.",
 ];
-const THROUGH = [
-  "A kinematic block that comes at a hero that stands still goes through it in 2D and pushes it in 3D, when the hero calls `move()` at velocity 0 each frame.",
-  "With no `move()` call, a 3D hero is not pushed either.",
+const PUSHED = [
+  "A kinematic block that comes at a hero that stands still pushes it in 2D and in 3D, when the hero calls `move()` at velocity 0 each frame.",
+  "With no `move()` call, it is not pushed.",
 ];
-const THROUGH_FR = [
-  "Un bloc cinématique qui arrive sur un héros immobile le traverse en 2D et le pousse en 3D, quand le héros appelle `move()` avec une vitesse nulle à chaque frame.",
-  "Sans appel à `move()`, un héros 3D n'est pas poussé non plus.",
+const PUSHED_FR = [
+  "Un bloc cinématique qui arrive sur un héros immobile le pousse en 2D comme en 3D, quand le héros appelle `move()` avec une vitesse nulle à chaque frame.",
+  "Sans appel à `move()`, il n'est pas poussé.",
 ];
 const PAGES = ["api/physics2d", "physics/character-controller"];
 const GUIDE = ["physics/physics3d-composables"];
@@ -156,7 +156,7 @@ describe("the 3D pages", () => {
   });
 
   it("a kinematic block pushes a 3D hero", async () => {
-    says(PAGES, THROUGH, THROUGH_FR);
+    says(PAGES, PUSHED, PUSHED_FR);
     for (const moves of [true, false]) {
       const world = await open(-20);
       await world.floor();
