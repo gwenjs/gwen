@@ -7,6 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   closeSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -364,12 +365,15 @@ function isPingTimeout(error) {
 
 /**
  * @param {RegistryOptions} [options]
- * @param {(ctx: { url: string, npmrc: string, storage: string }) => unknown} fn
+ * @param {(ctx: { url: string, npmrc: string, storage: string, cacheDir: string }) => unknown} fn
+ * `cacheDir`: the pnpm metadata cache of this run, removed with the rest of its temporary folder.
  */
 export async function withRegistry(options = {}, fn) {
   const tempDir = mkdtempSync(path.join(tmpdir(), "gwen-stack-registry-"));
   const storage = path.join(tempDir, "storage");
   mkdirSync(storage);
+  const cacheDir = path.join(tempDir, "cache");
+  mkdirSync(cacheDir);
   /** @type {import("node:child_process").ChildProcess | undefined} */
   let child;
   /** @type {unknown} */
@@ -408,7 +412,7 @@ export async function withRegistry(options = {}, fn) {
     ).replace(/\s+/g, "");
     const npmrc = path.join(tempDir, "npmrc");
     writeFileSync(npmrc, `//127.0.0.1:${port}/:_authToken=${token}\n`);
-    result = await fn({ url, npmrc, storage });
+    result = await fn({ url, npmrc, storage, cacheDir });
   } catch (error) {
     failed = true;
     failure = error;
@@ -541,9 +545,42 @@ export function pinGwenjsRanges(json, { version, versions = {} }) {
 }
 
 /**
- * @param {{ dir: string, url: string, version: string, versions?: Record<string, string>, command?: string | string[] }} options
+ * A folder installed before keeps the integrity of the @gwenjs/* tarballs of that run, and their files: forget
+ * both, so the same version is resolved again. The pins of the other packages stay.
+ * @param {string} dir
  */
-export async function installSatellite({ dir, url, version, versions, command }) {
+function forgetGwenjsPackages(dir) {
+  const lockfile = path.join(dir, "pnpm-lock.yaml");
+  if (existsSync(lockfile)) {
+    let section = "";
+    let dropping = false;
+    const kept = readFileSync(lockfile, "utf8")
+      .split("\n")
+      .filter((line) => {
+        if (/^\S/.test(line)) {
+          section = line;
+          dropping = false;
+        } else if (/^ {2}\S/.test(line)) {
+          dropping = /^(packages|snapshots):/.test(section) && /^ {2}'?@gwenjs\//.test(line);
+        }
+        return !dropping;
+      });
+    writeFileSync(lockfile, kept.join("\n"));
+  }
+  const modules = path.join(dir, "node_modules", ".pnpm");
+  if (!existsSync(modules)) return;
+  for (const name of readdirSync(modules)) {
+    if (name.startsWith("@gwenjs+"))
+      rmSync(path.join(modules, name), { recursive: true, force: true });
+  }
+}
+
+/**
+ * `cacheDir` is the pnpm metadata cache of the run: the cache of the user answers for a port it has seen.
+ * @param {{ dir: string, url: string, version: string, cacheDir: string, versions?: Record<string, string>, command?: string | string[] }} options
+ */
+export async function installSatellite({ dir, url, version, cacheDir, versions, command }) {
+  if (!cacheDir) throw new Error("STACK:NO_CACHE_DIR");
   const registry = withSlash(url);
   writeFileSync(path.join(dir, ".npmrc"), `@gwenjs:registry=${registry}\n`);
   const file = path.join(dir, "package.json");
@@ -553,7 +590,9 @@ export async function installSatellite({ dir, url, version, versions, command })
     ...cleanGitEnv(),
     CI: process.env.CI || "1",
     "npm_config_@gwenjs:registry": registry,
+    npm_config_cache_dir: cacheDir,
   };
+  forgetGwenjsPackages(dir);
   await runChecked("pnpm install --no-frozen-lockfile", { cwd: dir, env });
   const commands = (Array.isArray(command) ? command : [command]).filter(
     (entry) => typeof entry === "string",
@@ -604,10 +643,10 @@ export async function withRepoCheckout({ repo, branch }, fn) {
 /**
  * Build a satellite against the stack and pack it. The tarball holds the files the maintainer's publish would contain;
  * its `@gwenjs/*` dependency ranges are pinned to the stack version.
- * @param {{ dir: string, url: string, version: string, out: string }} options
+ * @param {{ dir: string, url: string, version: string, out: string, cacheDir: string }} options
  * @returns {Promise<{ name: string, version: string, file: string }>}
  */
-export async function packSatellite({ dir, url, version, out: outDir }) {
+export async function packSatellite({ dir, url, version, out: outDir, cacheDir }) {
   // npm pack runs in the satellite directory, so a relative out would land there.
   const out = path.resolve(outDir);
   mkdirSync(out, { recursive: true });
@@ -616,6 +655,7 @@ export async function packSatellite({ dir, url, version, out: outDir }) {
     dir,
     url,
     version,
+    cacheDir,
     command: ["pnpm build", `npm pack --pack-destination ${JSON.stringify(out)}`],
   });
   const created = readdirSync(out).filter((name) => name.endsWith(".tgz") && !before.has(name));
@@ -629,13 +669,14 @@ export async function packSatellite({ dir, url, version, out: outDir }) {
 
 /**
  * Clone each satellite, build it against the stack, publish its tarball. Returns name -> published version.
- * @param {{ url: string, npmrc: string, version: string, satellites: { repo: string, branch: string }[], out: string, publish?: typeof publishTarballs, log?: (line: string) => void }} options
+ * @param {{ url: string, npmrc: string, version: string, cacheDir: string, satellites: { repo: string, branch: string }[], out: string, publish?: typeof publishTarballs, log?: (line: string) => void }} options
  * @returns {Promise<Record<string, string>>}
  */
 export async function publishSatellites({
   url,
   npmrc,
   version,
+  cacheDir,
   satellites,
   out,
   publish = publishTarballs,
@@ -645,7 +686,7 @@ export async function publishSatellites({
   const published = {};
   for (const satellite of satellites) {
     await withRepoCheckout(satellite, async (dir) => {
-      const packed = await packSatellite({ dir, url, version, out });
+      const packed = await packSatellite({ dir, url, version, out, cacheDir });
       publish({ url, npmrc, tarballs: [path.join(path.resolve(out), packed.file)] });
       published[packed.name] = packed.version;
       const head = spawnSync("git", ["rev-parse", "--short=7", "HEAD"], {
@@ -705,7 +746,7 @@ async function runCli(argv) {
    * @param {string} dir
    */
   const publishAndInstall = async (dir) => {
-    await withRegistry({}, async ({ url, npmrc }) => {
+    await withRegistry({}, async ({ url, npmrc, cacheDir }) => {
       console.error(`STACK:REGISTRY_URL ${url}`);
       publishTarballs({ url, npmrc, tarballs });
       const tgzDir = mkdtempSync(path.join(tmpdir(), "gwen-stack-satellites-"));
@@ -714,6 +755,7 @@ async function runCli(argv) {
           url,
           npmrc,
           version: manifest.version,
+          cacheDir,
           satellites: parsed.publish.map((repo) => ({ repo, branch: parsed.publishBranch })),
           out: tgzDir,
         });
@@ -721,6 +763,7 @@ async function runCli(argv) {
           dir,
           url,
           version: manifest.version,
+          cacheDir,
           versions,
           command: parsed.cmd,
         });

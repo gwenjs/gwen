@@ -181,14 +181,14 @@ function pnpmVersion(cwd) {
     throw new Error(`ONECOPY:PNPM_VERSION ${(result.stderr || result.stdout || "").trim()}`);
   return (result.stdout || "").trim();
 }
-function installFixture(projectDir) {
+function installFixture(projectDir, cacheDir) {
   const result = spawnSync(
     "pnpm",
     ["install", "--ignore-workspace", "--ignore-scripts", "--no-frozen-lockfile"],
     {
       cwd: projectDir,
       encoding: "utf8",
-      env: { ...cleanGitEnv(), CI: "1" },
+      env: { ...cleanGitEnv(), CI: "1", npm_config_cache_dir: cacheDir },
     },
   );
   if (result.status !== 0)
@@ -209,7 +209,7 @@ export async function proveOneCopy({ out, overlay, listOut }) {
     const earlier = readManifest(work).version;
     const later = nextStamp(earlier);
     if (overlay) applyOverlay({ stackDir: work, overlayDir: overlay, version: earlier });
-    await withRegistry({}, async ({ url, npmrc }) => {
+    await withRegistry({}, async ({ url, npmrc, cacheDir }) => {
       const paths = () =>
         readManifest(work).packages.map((pkg) => path.join(work, "tarballs", pkg.file));
       publishTarballs({ url, npmrc, tarballs: paths() });
@@ -223,7 +223,7 @@ export async function proveOneCopy({ out, overlay, listOut }) {
           `${JSON.stringify(fixtureManifest({ earlier, later }), null, 2)}\n`,
         );
         fs.writeFileSync(path.join(project, ".npmrc"), `@gwenjs:registry=${registry}\n`);
-        installFixture(project);
+        installFixture(project, cacheDir);
         if (listOut) writeListing(project, listOut);
         assertOneCopy(
           countCopies(project, readFrameworkNames(fs.readFileSync(RANGES, "utf8"))),
