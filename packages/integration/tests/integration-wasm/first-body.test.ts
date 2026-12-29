@@ -23,6 +23,11 @@ import {
   useTransform,
   useTransform3D,
 } from "#gwen/actor";
+import { defineScene, onEnter, onExit } from "#gwen/scene";
+import { hotReplaceScene } from "../fixtures/first-pose-rig";
+import { runScenes } from "../fixtures/scene-driver/index";
+
+declare const __GWEN_DEV__: boolean;
 
 type Kind = "2d kinematic" | "3d dynamic" | "3d kinematic";
 
@@ -279,5 +284,44 @@ describe("a body on an actor with a node", () => {
     }
     const placed = { moved: "8,8", enabled: "3,2", owned: [] };
     expect(seen).toEqual({ "2d kinematic": placed, "3d kinematic": placed });
+  });
+
+  it.runIf(__GWEN_DEV__)("a hot swap shows its body", async () => {
+    const seen: Record<string, unknown> = {};
+    for (const kind of KINDS) {
+      await withWorld(kind, async (world) => {
+        const { engine } = world;
+        const Body = bodyActor(kind);
+        await engine.use(Body._plugin);
+        await engine.startExternal();
+        const bodies = engine.run(() => useActor(Body));
+        let read: (() => string) | undefined;
+        const pictures: string[] = [];
+        engine.hooks.hook("engine:render", () => {
+          if (read) pictures.push(`${engine.frame.steps} steps: ${read()}`);
+        });
+        const level = (x: number) =>
+          defineScene("Level", () => {
+            let id: EntityId;
+            onEnter(() => {
+              id = bodies.spawn({ x });
+              read = world.picture(id);
+            });
+            onExit(() => bodies.despawn(id));
+          });
+        const old = level(1);
+        await runScenes(engine, [old], "Level");
+        await engine.advance(1 / 60);
+        pictures.length = 0;
+        await hotReplaceScene(old, level(3));
+        await engine.advance(1 / 144);
+        seen[kind] = pictures;
+      });
+    }
+    expect(seen).toEqual({
+      "2d kinematic": ["0 steps: 3,2 r0 s2"],
+      "3d dynamic": ["0 steps: 3,2,1 q0 s2"],
+      "3d kinematic": ["0 steps: 3,2,1 q0 s2"],
+    });
   });
 });
