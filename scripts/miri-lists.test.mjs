@@ -185,7 +185,9 @@ test("left out tests run in no leg and have a reason and time", async () => {
       .split(" ")
       .map((name) => `physics2d_character_platform::${name}`);
   const meet = ["ground", "same_move", "near"].map((name) => `physics2d_character_meet::${name}`);
-  const meet3d = ["same_move", "ground", "near", "behind"].map((t) => `physics3d_character_meet::${t}`);
+  const meet3d = ["same_move", "ground", "near", "behind"].map(
+    (t) => `physics3d_character_meet::${t}`,
+  );
   const joint =
     "limits_stop full_turn_is_free velocity_respects_max_force position_reaches_and_stays no_accepted_number_panics"
       .split(" ")
@@ -202,6 +204,7 @@ test("left out tests run in no leg and have a reason and time", async () => {
     [
       `one_way_3d::${HELD}`,
       `physics3d_cc_joint_probe::${CC_LONG}`,
+      "physics2d_character_as_today::*",
       ...character,
       ...platform,
       ...meet,
