@@ -1,7 +1,9 @@
 //! The 2D transform logic lives on `EngineCore`; the `Engine` exports only convert and call it.
 
 use gwen_core::engine::EngineCore;
+use gwen_core::transform_math::{Mat3, Vec2};
 use gwen_core::CoreError;
+use std::f32::consts::PI;
 use std::fs;
 use std::path::Path;
 
@@ -199,6 +201,211 @@ fn world_scale_is_parent_times_child_and_1_without_a_node() -> Result<(), CoreEr
     assert_eq!(
         [scale(parent), scale(child), scale(bare)],
         [(2.0, 3.0), (10.0, 21.0), (1.0, 1.0)]
+    );
+    Ok(())
+}
+
+/// A local 2D pose: x, y, rotation, scale x, scale y.
+type Local = [f32; 5];
+
+/// The matrix a renderer builds from a pose.
+fn matrix_of([x, y, rotation, scale_x, scale_y]: Local) -> Mat3 {
+    Mat3::transform(Vec2::new(x, y), rotation, Vec2::new(scale_x, scale_y))
+}
+
+/// Adds one node with the local pose `local`, under `parent` when there is one.
+fn node(core: &mut EngineCore, parent: Option<u32>, local: Local) -> Result<u32, CoreError> {
+    let [x, y, rotation, scale_x, scale_y] = local;
+    let index = core.create_entity()?.index();
+    core.add_entity_transform(index, x, y, rotation, scale_x, scale_y)?;
+    if let Some(parent) = parent {
+        core.set_entity_parent(index, parent, false)?;
+    }
+    Ok(index)
+}
+
+/// The world pose read from the core.
+fn world(core: &EngineCore, index: u32) -> Local {
+    [
+        core.get_entity_world_x(index),
+        core.get_entity_world_y(index),
+        core.get_entity_world_rotation(index),
+        core.get_entity_world_scale_x(index),
+        core.get_entity_world_scale_y(index),
+    ]
+}
+
+fn close(got: f32, want: f32) -> bool {
+    (got - want).abs() < 1e-4
+}
+
+/// The matrix built from the world pose read at `index` is `want`.
+fn assert_draws(core: &EngineCore, index: u32, want: Mat3) {
+    let got = matrix_of(world(core, index));
+    let same = got
+        .as_array()
+        .iter()
+        .zip(want.as_array())
+        .all(|(got, want)| close(*got, *want));
+    assert!(
+        same,
+        "read {:?}, want {:?}",
+        got.as_array(),
+        want.as_array()
+    );
+}
+
+/// The world matrix of `locals`, the root first.
+fn product(locals: &[Local]) -> Mat3 {
+    locals.iter().fold(Mat3::identity(), |world, local| {
+        world.multiply(matrix_of(*local))
+    })
+}
+
+const STRAIGHT: Local = [10.0, 0.0, 0.0, 1.0, 1.0];
+const MIRRORED_X: Local = [0.0, 0.0, 0.0, -1.0, 1.0];
+
+#[test]
+fn a_child_of_a_parent_mirrored_on_x_draws_the_world_matrix() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(4)?;
+    let parent = node(&mut core, None, MIRRORED_X)?;
+    let child = node(&mut core, Some(parent), STRAIGHT)?;
+    core.update_transforms();
+    let [x, y, rotation, scale_x, scale_y] = world(&core, child);
+    assert_eq!([x, y, scale_x, scale_y], [-10.0, 0.0, 1.0, -1.0]);
+    assert!(close(rotation.abs(), PI), "rotation {rotation}");
+    assert_draws(&core, child, product(&[MIRRORED_X, STRAIGHT]));
+    Ok(())
+}
+
+#[test]
+fn a_child_of_a_parent_mirrored_on_y_draws_the_world_matrix() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(4)?;
+    let mirrored_y: Local = [0.0, 0.0, 0.0, 1.0, -1.0];
+    let parent = node(&mut core, None, mirrored_y)?;
+    let child = node(&mut core, Some(parent), STRAIGHT)?;
+    core.update_transforms();
+    assert_eq!(world(&core, child), [10.0, 0.0, 0.0, 1.0, -1.0]);
+    assert_draws(&core, child, product(&[mirrored_y, STRAIGHT]));
+    Ok(())
+}
+
+#[test]
+fn a_mirrored_child_draws_the_world_matrix() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(4)?;
+    let turned: Local = [5.0, 2.0, 0.5, 2.0, 2.0];
+    let mirrored: Local = [10.0, 3.0, 0.25, -1.5, 0.5];
+    let parent = node(&mut core, None, turned)?;
+    let child = node(&mut core, Some(parent), mirrored)?;
+    core.update_transforms();
+    let scale_y = core.get_entity_world_scale_y(child);
+    assert!(close(scale_y, -1.0), "scale y {scale_y}");
+    assert_draws(&core, child, product(&[turned, mirrored]));
+    Ok(())
+}
+
+#[test]
+fn a_child_of_a_rotated_mirrored_parent_draws_the_world_matrix() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(4)?;
+    let turned_mirror: Local = [4.0, -1.0, 0.7, -2.0, 2.0];
+    let turned: Local = [10.0, 3.0, 0.3, 1.5, 0.5];
+    let parent = node(&mut core, None, turned_mirror)?;
+    let child = node(&mut core, Some(parent), turned)?;
+    core.update_transforms();
+    let scale_y = core.get_entity_world_scale_y(child);
+    assert!(close(scale_y, -1.0), "scale y {scale_y}");
+    assert_draws(&core, child, product(&[turned_mirror, turned]));
+    Ok(())
+}
+
+#[test]
+fn a_second_mirror_on_the_child_takes_the_mirror_off() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(4)?;
+    let parent = node(&mut core, None, MIRRORED_X)?;
+    let child = node(&mut core, Some(parent), STRAIGHT)?;
+    core.update_transforms();
+    assert_eq!(core.get_entity_world_scale_y(child), -1.0);
+
+    core.set_entity_local_scale(child, 1.0, -1.0);
+    core.update_transforms();
+    assert_eq!(core.get_entity_world_scale_y(child), 1.0);
+    assert_draws(
+        &core,
+        child,
+        product(&[MIRRORED_X, [10.0, 0.0, 0.0, 1.0, -1.0]]),
+    );
+    Ok(())
+}
+
+#[test]
+fn a_zero_axis_after_a_mirror_gives_no_nan_and_no_sign() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(4)?;
+    let parent = node(&mut core, None, MIRRORED_X)?;
+    let child = node(&mut core, Some(parent), STRAIGHT)?;
+    core.update_transforms();
+    assert_eq!(core.get_entity_world_scale_y(child), -1.0);
+
+    // The parent scale, then the child scale: one of them has a zero axis.
+    let flat_parent = [
+        [(0.0, 1.0), (1.0, 1.0)],
+        [(-1.0, 0.0), (1.0, 1.0)],
+        [(0.0, -1.0), (1.0, 1.0)],
+    ];
+    let flat_child = [
+        [(-1.0, 1.0), (0.0, 1.0)],
+        [(-1.0, 1.0), (1.0, 0.0)],
+        [(1.0, 1.0), (0.0, -1.0)],
+        [(1.0, 1.0), (-1.0, 0.0)],
+    ];
+    for [on_parent, on_child] in flat_parent.into_iter().chain(flat_child) {
+        core.set_entity_local_scale(parent, on_parent.0, on_parent.1);
+        core.set_entity_local_scale(child, on_child.0, on_child.1);
+        core.update_transforms();
+        let pose = world(&core, child);
+        let [.., scale_y] = pose;
+        assert!(
+            pose.iter().all(|value| value.is_finite()) && scale_y.is_sign_positive(),
+            "parent {on_parent:?}, child {on_child:?}: {pose:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_removed_or_detached_mirror_reads_a_positive_scale_again() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(4)?;
+    let parent = node(&mut core, None, MIRRORED_X)?;
+    let child = node(&mut core, Some(parent), STRAIGHT)?;
+    core.update_transforms();
+    assert_eq!(core.get_entity_world_scale_y(child), -1.0);
+
+    core.set_entity_local_scale(parent, 1.0, 1.0);
+    core.update_transforms();
+    assert_eq!(world(&core, child), [10.0, 0.0, 0.0, 1.0, 1.0]);
+
+    core.set_entity_local_scale(parent, -1.0, 1.0);
+    core.update_transforms();
+    assert_eq!(core.get_entity_world_scale_y(child), -1.0);
+    let rotation = core.get_entity_world_rotation(child);
+
+    core.set_entity_parent(child, u32::MAX, true)?;
+    core.update_transforms();
+    assert_eq!(world(&core, child), [-10.0, 0.0, rotation, 1.0, 1.0]);
+    Ok(())
+}
+
+#[test]
+fn a_grandchild_of_a_mirrored_parent_reads_the_mirror() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(4)?;
+    let parent = node(&mut core, None, MIRRORED_X)?;
+    let child = node(&mut core, Some(parent), STRAIGHT)?;
+    let grandchild = node(&mut core, Some(child), STRAIGHT)?;
+    core.update_transforms();
+    assert_eq!(core.get_entity_world_scale_y(grandchild), -1.0);
+    assert_draws(
+        &core,
+        grandchild,
+        product(&[MIRRORED_X, STRAIGHT, STRAIGHT]),
     );
     Ok(())
 }
