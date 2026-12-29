@@ -46,7 +46,7 @@ import type {
   SceneSetupContext,
   SceneTransitionCallback,
 } from "./scene-context";
-import type { SystemHandle } from "./system-handle";
+import { destroyAtStop, type SystemHandle } from "./system-handle";
 import { releaseHold } from "./scene-overlays";
 
 /** The engine a scene runs on: what `requireEngine` returns. */
@@ -113,17 +113,20 @@ interface SceneRuntime {
 const runtimes = createEngineLocal<SceneRuntime>(() => ({ live: [], stopHooked: false }));
 
 /**
- * Dispose the scope of `instance` once and forget the instance. A system handle is destroyed.
- * The first error of the scope cleanups is rethrown.
+ * Dispose the scope of `instance` once and forget the instance. A system handle is destroyed; with
+ * `atStop`, its system still hears `engine:stop`. The first error of the scope cleanups is rethrown.
  */
-function destroyInstance(engine: SceneEngine, instance: SceneInstance): void {
+function destroyInstance(engine: SceneEngine, instance: SceneInstance, atStop = false): void {
   const live = runtimes.get(engine).live;
   const at = live.indexOf(instance);
   if (at !== -1) live.splice(at, 1);
   unwakeScene(unwrapEngine(engine), instance.scope);
   trackAwake(engine);
   if (KEEPALIVE) unwatchEntities(instance.scope);
-  for (const handle of instance.handles) handle.destroy();
+  for (const handle of instance.handles) {
+    if (atStop) destroyAtStop(handle);
+    else handle.destroy();
+  }
   try {
     instance.scope.dispose();
   } finally {
@@ -202,7 +205,7 @@ async function stopInstances(engine: SceneEngine, runtime: SceneRuntime): Promis
       if (instance.entered && !instance.asleep) await exitInstance(engine, instance, STOPPED);
     } finally {
       try {
-        destroyInstance(engine, instance);
+        destroyInstance(engine, instance, true);
       } catch (error) {
         if (failure === undefined) failure = { error };
         else emitHookFailure(engine, `scene:${instance.name}`, "scene:leave", error);
@@ -228,8 +231,8 @@ export interface HotSwap {
 
 /**
  * Run the factory of `scene` once, in a new scene scope and a new context of `engine`.
- * The systems start paused. When the factory throws, the scope is disposed at once (its cleanups
- * run once) and the error is rethrown: nothing stays behind. A cleanup that throws too is reported
+ * The systems start paused. When the factory throws, its systems end and the scope is disposed at
+ * once (their cleanups run once) and the error is rethrown: nothing stays behind. A cleanup that throws too is reported
  * on the error bus, with the hook `hot-replace` on a hot swap (`hot`), else `scene:leave`.
  * A hot swap hands the states of the scope it replaces to the new one before the factory runs.
  */
@@ -279,6 +282,7 @@ export function createInstance(
     );
   } catch (error) {
     if (KEEPALIVE) unwatchEntities(scope);
+    for (const handle of ctx.handles) handle.destroy();
     try {
       scope.dispose();
     } catch (cleanupError) {

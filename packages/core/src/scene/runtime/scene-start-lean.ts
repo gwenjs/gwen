@@ -21,6 +21,7 @@ import type { SceneSetupContext } from "./scene-context";
 import { _runInSceneContext } from "./scene-context";
 import { runSceneFactory } from "../../context/scene-factory-mark.js";
 import { discardQuietly, preloadInstance, stopped } from "./scene-run";
+import { destroyAtStop } from "./system-handle";
 
 type SceneEngine = ReturnType<typeof requireEngine>;
 
@@ -41,15 +42,19 @@ type LeanScene = FrameSink &
   };
 
 /** Destroy the scene. A second call does nothing: a handle and a scope end once. */
-function destroy(scene: LeanScene): void {
+function destroy(scene: LeanScene, atStop = false): void {
   scene.destroyed = true;
-  for (const handle of scene.handles) handle.destroy();
+  for (const handle of scene.handles) {
+    if (atStop) destroyAtStop(handle);
+    else handle.destroy();
+  }
   scene.scope.dispose();
 }
 
 /**
  * Run the factory of `scene` once, in a new scene scope and context of `engine`. The systems
- * start paused. When the factory throws, the scope is disposed at once and the error rethrown.
+ * start paused. When the factory throws, its systems end, the scope is disposed at once and the
+ * error rethrown.
  */
 function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
   enableScopeOwnership(unwrapEngine(engine));
@@ -77,6 +82,7 @@ function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
       engine,
     );
   } catch (error) {
+    for (const handle of scene.handles) handle.destroy();
     try {
       scope.dispose();
     } catch (cleanupError) {
@@ -95,7 +101,7 @@ function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
       }
     }
     try {
-      destroy(scene);
+      destroy(scene, true);
     } catch (error) {
       emitHookFailure(engine, `scene:${scene.name}`, "scene:leave", error);
     }

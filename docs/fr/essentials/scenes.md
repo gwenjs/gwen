@@ -163,7 +163,7 @@ export const GameScene = defineScene("game", () => {
 |---|---|
 | `SystemHandle.pause()` | Arrêter les callbacks de frame, préserver l'état |
 | `SystemHandle.resume()` | Redémarrer les callbacks |
-| `SystemHandle.destroy()` | Supprimer définitivement le système |
+| `SystemHandle.destroy()` | Arrêter le système : son `onCleanup` s'exécute, il ne revient jamais |
 | `SystemHandle.active` | `true` si le système est en cours d'exécution |
 
 ::: warning Pause manuelle et superpositions
@@ -242,7 +242,7 @@ Les options sont `keepAlive`, `overlay`, `clock`, `preload` et `canEnter`. Voir 
 | `useScenes()` | Obtenir le navigateur de scènes : `replace`, `push`, `back`, `close` |
 | `SystemHandle.pause()` | Mettre en pause les callbacks de frame du système |
 | `SystemHandle.resume()` | Reprendre les callbacks de frame du système |
-| `SystemHandle.destroy()` | Supprimer définitivement le système |
+| `SystemHandle.destroy()` | Arrêter le système : son `onCleanup` s'exécute, il ne revient jamais |
 | `SystemHandle.active` | `true` si le système est en cours d'exécution |
 
 ## Étapes suivantes

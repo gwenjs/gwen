@@ -428,7 +428,7 @@ export default defineScene('Level', () => {
 
   combat.pause()            // stop frame callbacks, preserve state
   combat.resume()           // restart callbacks
-  combat.destroy()          // permanently remove from frame loop
+  combat.destroy()          // end it: its onCleanup runs, it never comes back
   combat.active             // boolean — true if running
 })
 ```
@@ -460,7 +460,7 @@ If a scene overlay (e.g. a pause menu) freezes the underlying scene, systems are
 | `useScenes()` | Get the scene navigator |
 | `SystemHandle.pause()` | Pause frame callbacks |
 | `SystemHandle.resume()` | Resume frame callbacks |
-| `SystemHandle.destroy()` | Permanently remove system |
+| `SystemHandle.destroy()` | End the system: its `onCleanup` runs, it never comes back |
 | `SystemHandle.active` | `true` if system is running |
 
 ## Next Steps

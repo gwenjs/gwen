@@ -428,7 +428,7 @@ export default defineScene('Level', () => {
 
   combat.pause()            // arrêter les callbacks de frame, préserver l'état
   combat.resume()           // redémarrer les callbacks
-  combat.destroy()          // supprimer définitivement de la boucle de frame
+  combat.destroy()          // l'arrêter : son onCleanup s'exécute, il ne revient jamais
   combat.active             // booléen — true si en cours d'exécution
 })
 ```
@@ -458,7 +458,7 @@ Si une superposition de scène (ex : un menu pause) fige la scène sous-jacente,
 | `useScenes()` | Obtenir le navigateur de scènes |
 | `SystemHandle.pause()` | Mettre en pause les callbacks de frame |
 | `SystemHandle.resume()` | Reprendre les callbacks de frame |
-| `SystemHandle.destroy()` | Supprimer définitivement le système |
+| `SystemHandle.destroy()` | Arrêter le système : son `onCleanup` s'exécute, il ne revient jamais |
 | `SystemHandle.active` | `true` si le système est en cours d'exécution |
 
 ## Étapes suivantes
