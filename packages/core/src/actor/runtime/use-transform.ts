@@ -230,8 +230,8 @@ export interface TransformHandle {
    * World transform. During `engine:render`, when history views are installed
    * and the current slot has a transform, `x`, `y`, `rotation`, `scaleX` and `scaleY`
    * are interpolated. Otherwise the values are the raw world reads. The scale is `1`
-   * without a 2D transform. Under a parent it is a magnitude: the sign of a mirror is
-   * lost, and the skew from a rotated, non-uniform parent is not in it.
+   * without a 2D transform. Under a parent a mirror is a negative `scaleY`: read it
+   * with `rotation`. The skew from a rotated, non-uniform parent is not in it.
    */
   readonly world: {
     readonly x: number;

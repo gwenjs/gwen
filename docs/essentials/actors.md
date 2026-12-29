@@ -474,7 +474,7 @@ export const PlayerActor = defineActor(PlayerPrefab, (props: { x: number; y: num
 |---|---|
 | `world.x`, `world.y` | World position. Interpolated during `onRender` when a history pair is installed |
 | `world.rotation` | World rotation (radians). Same rule as `world.x` |
-| `world.scaleX`, `world.scaleY` | World scale, `1` without a 2D transform. Same rule as `world.x`. Under a parent it is a magnitude: the sign of a mirror is lost, and the skew from a rotated, non-uniform parent is not in it |
+| `world.scaleX`, `world.scaleY` | World scale, `1` without a 2D transform. Same rule as `world.x`. Under a parent a mirror is a negative `scaleY`: read it with `world.rotation`, because a parent at `scaleTo(-1, 1)` gives a half turn and `scaleY` `-1`, the same picture. The skew from a rotated, non-uniform parent is not in it |
 | `worldRaw.x`, `worldRaw.y`, `worldRaw.rotation`, `worldRaw.scaleX`, `worldRaw.scaleY` | Raw world cache. Never interpolated |
 | `hasParent` | `true` if attached to a parent |
 
@@ -483,11 +483,12 @@ export const PlayerActor = defineActor(PlayerPrefab, (props: { x: number; y: num
 | Method | Description |
 |---|---|
 | `setParent(handleOrId, keepWorldPos?)` | Attach to a parent entity |
-| `detach(keepWorldPos?)` | Detach from parent |
+| `detach(keepWorldPos?)` | Detach from parent. `detach(true)` keeps the world position and rotation, not the scale of the parent, so a mirror of the parent goes away |
 
 ::: info World reads during render
 Outside `onRender`, `world` matches `worldRaw`. A write in `onUpdate` is published on the next step, because the history commit runs before `engine:update`.
 During `onRender`, when `physicsHz > 0`, `world.x`, `world.y`, `world.rotation`, `world.scaleX`, and `world.scaleY` follow `engine:render(alpha)`. `worldRaw` stays the raw cache.
+When a parent flips between two steps, a render between them blends the half turn and the scale, so the child looks turned and flattened for that one step.
 `destroyEntity` does not clear that history slot. Drop the entity on `entity:destroy`.
 :::
 
