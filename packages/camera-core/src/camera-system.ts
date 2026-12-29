@@ -276,9 +276,10 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           cameraDt = realDt;
         }
 
-        let x = uncheckedAt(cam.x, row);
-        let y = uncheckedAt(cam.y, row);
-        let z = uncheckedAt(cam.z, row);
+        // Read with no call, as in step 2b: see `adjust.ts`.
+        let x = cam.x[row] ?? 0;
+        let y = cam.y[row] ?? 0;
+        let z = cam.z[row] ?? 0;
 
         // ── Step 1: base position ──────────────────────────────────────────────
 
@@ -454,18 +455,18 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           adjusted[0] = x;
           adjusted[1] = y;
           adjusted[2] = z;
-          adjusted[3] = uncheckedAt(cam.rotX, row);
-          adjusted[4] = uncheckedAt(cam.rotY, row);
-          adjusted[5] = uncheckedAt(cam.rotZ, row);
+          adjusted[3] = cam.rotX[row] ?? 0;
+          adjusted[4] = cam.rotY[row] ?? 0;
+          adjusted[5] = cam.rotZ[row] ?? 0;
           adjust(id, viewportId, adjusted);
           // The place is for this pass: it is not written to `Camera`. The rotation is kept.
-          x = uncheckedAt(adjusted, 0);
-          y = uncheckedAt(adjusted, 1);
-          z = uncheckedAt(adjusted, 2);
+          x = adjusted[0] ?? 0;
+          y = adjusted[1] ?? 0;
+          z = adjusted[2] ?? 0;
           cam = chunk.get(Camera); // an adjuster can `locate`, which detaches `cam`
-          cam.rotX[row] = uncheckedAt(adjusted, 3);
-          cam.rotY[row] = uncheckedAt(adjusted, 4);
-          cam.rotZ[row] = uncheckedAt(adjusted, 5);
+          cam.rotX[row] = adjusted[3] ?? 0;
+          cam.rotY[row] = adjusted[4] ?? 0;
+          cam.rotZ[row] = adjusted[5] ?? 0;
         }
 
         // ── Step 3: shake offset ───────────────────────────────────────────────
