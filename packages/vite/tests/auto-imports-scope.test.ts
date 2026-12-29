@@ -3,7 +3,15 @@
  * `definePrefab` and `defineSystem` are auto-imports of the default modules of core.
  */
 
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -280,6 +288,22 @@ describe("gwen:auto-imports and local names", { timeout: 120_000 }, () => {
       line: at.line,
       column: at.column,
     }).toEqual({ imports: ["definePrefab"], line: 7, column: 22 });
+  });
+
+  it("the unimport range refuses the versions with the fault", () => {
+    const manifest: unknown = JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+    );
+    const found = JSON.stringify(manifest).match(/"unimport":"([^"]*)"/);
+    const range = found?.[1] ?? "";
+    // One caret range and nothing else: its lower bound is the oldest version a game can get.
+    const floor = /^\^(\d+)\.(\d+)\.\d+$/.exec(range);
+    const major = Number(floor?.[1]);
+    const minor = Number(floor?.[2]);
+    expect({ range, refusesBelow71: major > 7 || (major === 7 && minor >= 1) }).toEqual({
+      range,
+      refusesBelow71: true,
+    });
   });
 
   it("the name of a class expression still hides the auto-import in the whole file", async () => {
