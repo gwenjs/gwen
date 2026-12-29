@@ -284,7 +284,7 @@ describe.runIf(__GWEN_DEV__)("hot state of a swapped plugin", () => {
       provider({ n: 3, hot: { save: () => 0, restore: (state) => next.push(state) } }),
     );
 
-    expect(report).toEqual(applied(0));
+    expect(report).toEqual({ ...applied(0), failed: 1 });
     expect(afterFailure).toEqual(["save"]);
     expect(restored).toEqual([]);
     expect(next).toEqual([]);
@@ -660,7 +660,7 @@ describe.runIf(__GWEN_DEV__)("readers of a swapped plugin's service", () => {
 
     const report = await hotReplacePlugin(engine, "Local", provider({ n: 2, setupThrows: true }));
 
-    expect(report).toEqual(applied(0));
+    expect(report).toEqual({ ...applied(0), failed: 1 });
     expect(notes.map((note) => note.code)).toEqual([
       "CORE:PLUGIN_SETUP_ERROR",
       "CORE:PLUGIN_RUNTIME_ERROR",

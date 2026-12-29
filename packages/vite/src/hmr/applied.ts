@@ -5,6 +5,7 @@ export interface AppliedReport {
   readonly kind: GwenHotKind;
   readonly name: string;
   readonly count: number;
+  readonly failed?: number;
   readonly detail?: string;
 }
 
@@ -40,14 +41,22 @@ export function resetList(kind: GwenHotKind): string {
 
 export function appliedLine(report: AppliedReport): string {
   const detail = report.detail === undefined ? "" : ` — ${report.detail}`;
+  const { failed = 0 } = report;
+  if (failed > 0) {
+    return `[GWEN HMR] not applied ${report.kind} ${report.name} (${report.count} applied, ${failed} failed) — the next good save runs it${detail}`;
+  }
   return `[GWEN HMR] applied ${report.kind} ${report.name} (${report.count})${detail} — reset: ${resetList(report.kind)}`;
 }
 
 /** The line of an `applied` payload the page sent, or null when the payload is not one. */
 export function appliedLineOf(applied: Record<string, unknown>): string | null {
-  const { kind, name, count, detail } = applied;
+  const { kind, name, count, failed, detail } = applied;
   if (!isHotKind(kind) || typeof name !== "string" || typeof count !== "number") return null;
-  return appliedLine(
-    typeof detail === "string" ? { kind, name, count, detail } : { kind, name, count },
-  );
+  return appliedLine({
+    kind,
+    name,
+    count,
+    ...(typeof failed === "number" ? { failed } : {}),
+    ...(typeof detail === "string" ? { detail } : {}),
+  });
 }

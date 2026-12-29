@@ -26,8 +26,8 @@ import type { GwenHotReport } from "./types.js";
 /** An engine the scene runtime holds. */
 type HeldEngine = Navigation["engine"];
 
-function applied(name: string, count: number): GwenHotReport {
-  return { status: "applied", kind: "scene", name, count };
+function applied(name: string, count: number, failed: number): GwenHotReport {
+  return { status: "applied", kind: "scene", name, count, ...(failed > 0 ? { failed } : {}) };
 }
 
 function reload(
@@ -56,17 +56,21 @@ function actorsOf(
 /**
  * An actor the new code defines under an installed name takes over the instances of the old one.
  * Runs once the new factory ran and before the new scene enters: `onEnter` can spawn it then.
+ * @returns true when an instance failed to respawn.
  */
 async function swapActors(
   before: ReadonlyMap<string, ActorDefinition<unknown, unknown>>,
   built: SceneInstance,
-): Promise<void> {
+): Promise<boolean> {
+  let broken = false;
   for (const [actor, definition] of actorsOf([built])) {
     const previous = before.get(actor);
     if (previous !== undefined && previous !== definition) {
-      await hotReplaceActor(previous, definition);
+      const report = await hotReplaceActor(previous, definition);
+      if (report.status === "applied" && report.failed !== undefined) broken = true;
     }
   }
+  return broken;
 }
 
 /**
@@ -91,28 +95,36 @@ function blockerOf(engine: HeldEngine, name: string): string | undefined {
 /**
  * Swap `next` on each engine started with `startScenes`, through its scene runtime.
  * An engine whose instances hold a plugin another plugin requires is not touched: the first one
- * reports `plugin-in-use`. A rejection (a throwing `next`) does not count: the
- * scene runtime already reported it once on the error bus and the other engines are still swapped.
- * @returns the number of engines that now run `next`, or the reload that stops the swap.
+ * reports `plugin-in-use`. A rejection (a throwing `next`), or an inline actor that failed to
+ * respawn, counts as failed: it is already on the error bus and the other engines are still swapped.
+ * @returns the engines that now run `next` and those that failed, or the reload that stops the swap.
  */
 async function swapInRuntime(
   engines: readonly HeldEngine[],
   next: SceneFactory,
-): Promise<{ readonly count: number; readonly report?: GwenHotReport }> {
+): Promise<{ readonly count: number; readonly failed: number; readonly report?: GwenHotReport }> {
   const name = next.sceneName;
   let count = 0;
+  let failed = 0;
   for (const engine of engines) {
     const blocker = blockerOf(engine, name);
-    if (blocker !== undefined) return { count, report: reload(name, "plugin-in-use", blocker) };
+    if (blocker !== undefined) {
+      return { count, failed, report: reload(name, "plugin-in-use", blocker) };
+    }
     const before = actorsOf(sceneInstancesOf(engine, name));
+    let actorFailed = false;
     try {
-      const swapped = sceneRuntimeOf(engine).hotReplace(next, (built) => swapActors(before, built));
-      if ((await swapped) > 0) count += 1;
+      const rebuilt = await sceneRuntimeOf(engine).hotReplace(next, async (built) => {
+        actorFailed = await swapActors(before, built);
+      });
+      if (actorFailed) failed += 1;
+      else if (rebuilt > 0) count += 1;
     } catch {
       // Reported once by the scene runtime. The engine keeps no instance until the next save.
+      failed += 1;
     }
   }
-  return { count };
+  return { count, failed };
 }
 
 /**
@@ -120,7 +132,7 @@ async function swapInRuntime(
  *
  * Each engine leaves and destroys the old instance, builds the new one and enters it fresh. An
  * inline actor with an installed name is swapped through `hotReplaceActor`. `count` is the number
- * of engines swapped.
+ * of engines swapped, `failed` the number where the new code threw.
  *
  * A renamed scene reloads with `scene-set-changed`. A throwing `next` rejects, is reported once
  * on `scene:error`, and the next good save recovers. An `onCleanup` of the old scope that throws
@@ -129,7 +141,7 @@ async function swapInRuntime(
  *
  * @param prev - The factory `defineScene` returned before the edit.
  * @param next - The factory `defineScene` returned after the edit.
- * @returns `applied` with the number of engines now running `next`, or `reload`.
+ * @returns `applied` with the engines now running `next` and those that failed, or `reload`.
  * @internal
  */
 export async function hotReplaceScene(
@@ -140,5 +152,5 @@ export async function hotReplaceScene(
   if (next.sceneName !== name) return reload(name, "scene-set-changed", next.sceneName);
   if (sceneEnginesStopping(name).length > 0) return reload(name, "engine-not-running");
   const swapped = await swapInRuntime(sceneEnginesHolding(name), next);
-  return swapped.report ?? applied(name, swapped.count);
+  return swapped.report ?? applied(name, swapped.count, swapped.failed);
 }

@@ -23,6 +23,15 @@ import {
 import { poisonWasmBridge } from "../bridge/wasm-errors.js";
 import { createDisposable, DisposableRegistry } from "../disposable.js";
 
+/** The dev log payload of an `error` or `fatal` event: the thrown value, so its stack, and its owner. */
+function errorDetails(event: BusErrorPayload): Record<string, unknown> {
+  return {
+    code: event.code,
+    ...(event.error !== undefined ? { error: event.error } : {}),
+    ...(event.source !== undefined ? { source: event.source } : {}),
+  };
+}
+
 /**
  * `owner` is the engine object. Isolation and `guardHandler` are keyed on it.
  * `disposables` is the engine registry so `stop()` still unsubscribes in its LIFO order.
@@ -410,7 +419,10 @@ export class EngineErrorPolicy {
         break;
       case "error":
       case "fatal":
-        this.deps.logger.error(event.message, { code: event.code });
+        this.deps.logger.error(
+          event.message,
+          __GWEN_DEV__ ? errorDetails(event) : { code: event.code },
+        );
         break;
       default:
         break;

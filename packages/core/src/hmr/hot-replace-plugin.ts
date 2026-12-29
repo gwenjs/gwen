@@ -29,9 +29,15 @@ import type { GwenHotReloadReason, GwenHotReport } from "./types.js";
 
 import type { ScopeEngine } from "../context/scope.js";
 
-function applied(name: string, count: number, detail?: string): GwenHotReport {
-  if (detail === undefined) return { status: "applied", kind: "plugin", name, count };
-  return { status: "applied", kind: "plugin", name, count, detail };
+function applied(name: string, count: number, detail?: string, failed?: number): GwenHotReport {
+  return {
+    status: "applied",
+    kind: "plugin",
+    name,
+    count,
+    ...(failed === undefined ? {} : { failed }),
+    ...(detail === undefined ? {} : { detail }),
+  };
 }
 
 function reload(name: string, reason: GwenHotReloadReason, detail?: string): GwenHotReport {
@@ -89,8 +95,8 @@ function reportHotFailure(
  * cleanup while retiring a reader is reported on that reader; the swap still applies
  * and the readers already retired are built again.
  * `count` is 1 when this call installs `next`, including when `prevName` was absent.
- * A failed `use(next)` reports `applied` with `count` 0 when no such plugin is waiting,
- * and `reload` with `plugin-swap-failed` when one is. When `next.name` is already
+ * A failed `use(next)` reports `applied` with `count` 0 and `failed` 1 when no such plugin is
+ * waiting, and `reload` with `plugin-swap-failed` when one is. When `next.name` is already
  * installed after the teardown and no such plugin is waiting, that plugin is left as it
  * is, nothing is emitted, and `count` is 0. `prevName` is still removed when it was
  * installed. `detail` on an applied report is `hot state not restored` when save or
@@ -130,6 +136,7 @@ export async function hotReplacePlugin(
   let hotLost = false;
   const saved = new Map<string, { readonly state: unknown }>();
   let installedNext = false;
+  let failed: number | undefined;
   let readers: ReturnType<typeof retireReaders> = { rebuild: () => 0 };
   // The plugin list decides `unuse`. The host is absent in a production build.
   const installed = engine.getStats().plugins.includes(prevName);
@@ -151,6 +158,7 @@ export async function hotReplacePlugin(
     const outcome = await swap(engine, prevName, next, installed, () => setupReported);
     if (outcome.status === "reload") return outcome;
     installedNext = outcome.count === 1;
+    failed = outcome.failed;
     if (members.length > 0 && !installedNext) {
       return reload(prevName, "plugin-swap-failed", `${next.name} was not installed`);
     }
@@ -176,7 +184,8 @@ export async function hotReplacePlugin(
     done();
     if (isLive(engine)) readers.rebuild();
   }
-  return applied(prevName, installedNext ? 1 : 0, hotLost ? "hot state not restored" : undefined);
+  const detail = hotLost ? "hot state not restored" : undefined;
+  return applied(prevName, installedNext ? 1 : 0, detail, failed);
 }
 
 /** `unuse` then `use`, as the plugin swap before hot state. */
@@ -203,7 +212,7 @@ async function swap(
     await engine.use(next);
   } catch (error: unknown) {
     if (!setupReported()) reportRejectedSetup(engine, next.name, error);
-    return applied(prevName, 0);
+    return applied(prevName, 0, undefined, 1);
   }
   return applied(prevName, 1);
 }

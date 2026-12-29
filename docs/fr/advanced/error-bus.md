@@ -249,6 +249,8 @@ engine.errors.on((event) => {
 - **`error`** — Un problème qui nécessite une attention
 - **`fatal`** — Le moteur passe à `faulted` et la boucle s'arrête. `stop()` n'est pas appelé. Créez un nouveau moteur.
 
+Dans un build de développement, le journal d'un événement `error` ou `fatal` porte aussi la valeur levée, donc sa pile, et la `source` de l'événement, par exemple `scene:menu` pour un throw dans `onEnter`. Un fournisseur de logs personnalisé les lit dans `payload`. Un build de production ne journalise que le `code`.
+
 ### Gestionnaire d'erreur fatale
 
 Enregistrez un rappel qui s'exécute après chaque gestionnaire `on` quand le niveau est `fatal` :

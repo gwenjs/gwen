@@ -28,7 +28,7 @@ afterEach(() => {
 
 ## Aides schéma et moteur
 
-`computeSchemaLayout` renvoie la disposition en octets d'un schéma de composant, typée `SchemaLayout`. `componentRegistryFor(engine)` renvoie le registre de composants d'un moteur. `setEntityDormant(engine, id, dormant)` pose le drapeau de dormance d'une entité du pool et renvoie `false` si le moteur ou l'entité est inconnu. `hotReplaceActor(prev, next)` est le remplacement à chaud d'acteur de `@gwenjs/core/hmr` ; dans un build de production, il ne remplace rien. `hotReplaceScene(prev, next)` est le remplacement à chaud de scène de `@gwenjs/core/hmr`, sur les moteurs démarrés avec `startScenes` ; dans un build de production, il ne remplace rien.
+`computeSchemaLayout` renvoie la disposition en octets d'un schéma de composant, typée `SchemaLayout`. `componentRegistryFor(engine)` renvoie le registre de composants d'un moteur. `setEntityDormant(engine, id, dormant)` pose le drapeau de dormance d'une entité du pool et renvoie `false` si le moteur ou l'entité est inconnu. `hotReplaceActor(prev, next)` est le remplacement à chaud d'acteur de `@gwenjs/core/hmr` ; dans un build de production, il ne remplace rien. `hotReplaceScene(prev, next)` est le remplacement à chaud de scène de `@gwenjs/core/hmr`, sur les moteurs démarrés avec `startScenes` ; dans un build de production, il ne remplace rien. Les deux résolvent avec un rapport. Quand `status` vaut `applied`, `count` est le nombre qui exécute maintenant `next` (des instances pour un acteur, des moteurs pour une scène). `failed`, présent seulement quand le nouveau code a levé, est le nombre qui ne l'exécute pas.
 
 ## Fixtures WASM
 

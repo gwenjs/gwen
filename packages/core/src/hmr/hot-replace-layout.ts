@@ -4,8 +4,8 @@ import { layoutRecordOf } from "./layout-installs.js";
 import { HOT_LAYOUT } from "../actor/runtime/dev-seam.js";
 import type { GwenHotReport } from "./types.js";
 
-function applied(name: string, count: number): GwenHotReport {
-  return { status: "applied", kind: "layout", name, count };
+function applied(name: string, count: number, failed = 0): GwenHotReport {
+  return { status: "applied", kind: "layout", name, count, ...(failed > 0 ? { failed } : {}) };
 }
 
 /**
@@ -14,15 +14,16 @@ function applied(name: string, count: number): GwenHotReport {
  * Each loaded handle disposes, then loads again, so `refs` hold new entities with new ids: layout
  * entity ids are not kept. Disposing despawns the actors the layout placed, so no instance or
  * handler outlives its entity. A handle nobody loaded stays unloaded. A handle whose new
- * load throws stays inactive, emits `CORE:LAYOUT_LOAD_FAILED` and is not counted. After the swap
+ * load throws stays inactive, emits `CORE:LAYOUT_LOAD_FAILED`, counts in `failed` and is loaded
+ * again by the next swap, unless the game disposes it first. After the swap
  * `prev` and `next` both reach the handles, and both read the factory the root holds. Another
  * layout name, a layout nothing loaded and a production build apply with count 0. A swap asked
  * during a frame applies after that frame.
  *
  * @param prev - The definition `defineLayout` returned before the edit.
  * @param next - The definition `defineLayout` returned after the edit, with the same name.
- * @returns `applied` with the number of handles reloaded, or `reload` when an engine is not `idle`
- *   or `running`.
+ * @returns `applied` with the handles reloaded and those that failed, or `reload` when an engine
+ *   is not `idle` or `running`.
  * @internal
  */
 export async function hotReplaceLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
@@ -44,6 +45,7 @@ export async function hotReplaceLayout<Refs extends Record<string, PlaceHandle<u
   if (!engines.every(isLive)) return reload();
 
   let count = 0;
+  let failed = 0;
   for (const engine of engines) {
     if (!(await settle(engine))) return reload();
     const factory = next._factory;
@@ -58,8 +60,10 @@ export async function hotReplaceLayout<Refs extends Record<string, PlaceHandle<u
     Object.defineProperty(next, HOT_LAYOUT, { configurable: true, value: record });
     for (const install of Array.from(record.installs)) {
       if (install.engine !== engine) continue;
-      if (await install.reload()) count++;
+      const outcome = await install.reload();
+      if (outcome === "loaded") count++;
+      else if (outcome === "failed") failed++;
     }
   }
-  return applied(name, count);
+  return applied(name, count, failed);
 }

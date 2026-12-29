@@ -14,8 +14,8 @@ import type {
 
 type EngineParts12 = GwenEngineInstanceFacet & GwenEngineHooksFacet & GwenEngineStatsFacet;
 
-function applied(name: string, count: number): GwenHotReport {
-  return { status: "applied", kind: "system", name, count };
+function applied(name: string, count: number, failed = 0): GwenHotReport {
+  return { status: "applied", kind: "system", name, count, ...(failed > 0 ? { failed } : {}) };
 }
 
 /**
@@ -51,15 +51,16 @@ export function rebuildInstall<Args extends unknown[]>(
 
 /**
  * Run `next`'s body in place of the old body of one install.
- * @returns true when the new setup ran to the end.
+ * @returns true when the new setup ran to the end, false when it threw, undefined when `next`
+ *   made no system to run.
  */
 function swapInstall<Args extends unknown[]>(
   install: SystemInstall<Args>,
   next: (...args: Args) => DiscoverablePlugin,
   name: string,
-): boolean {
+): boolean | undefined {
   const replacement = next(...install.args);
-  if (controlOf(replacement) === undefined) return false;
+  if (controlOf(replacement) === undefined) return undefined;
   return rebuildInstall(install, install.control.retire(), replacement, name);
 }
 
@@ -71,7 +72,8 @@ function swapInstall<Args extends unknown[]>(
  * A phase the old body did not use runs last. Closure state is not kept. Entities are untouched.
  * A swap asked during a frame applies after that frame.
  *
- * A body whose setup throws stays isolated, emits `CORE:PLUGIN_RUNTIME_ERROR` and is not counted.
+ * A body whose setup throws stays isolated, emits `CORE:PLUGIN_RUNTIME_ERROR` and counts in
+ * `failed`.
  * An `onCleanup` of the old body, or of the scope a throwing setup leaves, that throws does not
  * stop the swap: it is emitted once with the hook `hot-replace`, source `system:<name>`.
  * Another definition name, a definition nothing installed and a production build apply with
@@ -79,8 +81,8 @@ function swapInstall<Args extends unknown[]>(
  *
  * @param prev - The factory `defineSystem` returned before the edit.
  * @param next - The factory `defineSystem` returned after the edit, with the same name.
- * @returns `applied` with the number of installs now running `next`, or `reload` when an engine
- *   is not `idle` or `running`.
+ * @returns `applied` with the installs now running `next` and those that failed, or `reload` when
+ *   an engine is not `idle` or `running`.
  * @internal
  */
 export async function hotReplaceSystem<Args extends unknown[]>(
@@ -105,12 +107,16 @@ export async function hotReplaceSystem<Args extends unknown[]>(
   if (!engines.every(isLive)) return reload();
 
   let count = 0;
+  let failed = 0;
   for (const engine of engines) {
     // A stop can land while the frame ends.
     if (!(await settle(engine))) return reload();
     for (const install of Array.from(record.installs)) {
-      if (install.engine === engine && swapInstall(install, next, name)) count++;
+      if (install.engine !== engine) continue;
+      const ran = swapInstall(install, next, name);
+      if (ran === true) count++;
+      else if (ran === false) failed++;
     }
   }
-  return applied(name, count);
+  return applied(name, count, failed);
 }
