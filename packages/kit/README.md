@@ -78,7 +78,7 @@ export default defineGwenModule({
 // gwen.config.ts: modules: [platformer({ modules: { input: false } })]
 ```
 
-The brought modules run before yours. The game wins over your module, which wins over the defaults. For now the build refuses an optional slot: list the module in `modules` with its options.
+The brought modules run before yours. The game wins over your module, which wins over the defaults. `false` removes the module for your module only.
 
 ## Plugin lifecycle
 

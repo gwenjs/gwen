@@ -2,7 +2,7 @@
  * @file Load errors and the loader of the default modules (Node.js only).
  */
 
-import { GwenError } from "@gwenjs/schema";
+import { GwenError, type GwenOptionalSlot } from "@gwenjs/schema";
 import { validateGwenModule, type AnyGwenModule } from "@gwenjs/kit/module";
 import { DEFAULT_MODULES } from "./default-modules";
 import { AppErrorCodes, causeText } from "./error-codes";
@@ -31,6 +31,26 @@ export function packageLoadError(name: string, cause: unknown, missingPackage: b
         : undefined,
     },
   );
+}
+
+/**
+ * What the `load` of the optional slot at `path` of `owner` gives. `APP:MODULE_LOAD_FAILED` when it
+ * throws.
+ */
+export async function loadSlot(
+  slot: GwenOptionalSlot,
+  path: string,
+  owner: string,
+): Promise<unknown> {
+  try {
+    return await slot.load();
+  } catch (cause) {
+    throw new GwenError(
+      AppErrorCodes.MODULE_LOAD_FAILED,
+      `Failed to load the module of "${path}", brought by "${owner}". Cause: ${causeText(cause)}`,
+      { cause },
+    );
+  }
 }
 
 /** Each default module, in the order of `DEFAULT_MODULES`. */

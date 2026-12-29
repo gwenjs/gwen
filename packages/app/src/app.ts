@@ -239,7 +239,8 @@ export class GwenApp {
    *   `config.localModulesDir === false` disables local modules.
    *
    * @throws {GwenError} `KIT:MODULE_INVALID` when any field is invalid.
-   *   `APP:MODULE_LOAD_FAILED` when the import of a local module fails.
+   *   `APP:MODULE_LOAD_FAILED` when the import of a local module or the `load` of an optional slot
+   *   fails.
    *   A config entry that is not a module value never gets here: `resolveLoadedConfig` refuses it.
    *
    * @example

@@ -122,14 +122,11 @@ describe("an optional slot", () => {
     const bare = kit("bare", () => ({ low: lazy("low", low) }));
 
     expect((await refusal([called()])).issues).toEqual([]);
-    expect({ ran, loads, listed: (await setup([called])).modules }).toEqual({
-      ran: ["low", "called"],
-      loads: ["low"],
-      listed: [
-        { name: "low", options: { b: 2, a: 1 }, broughtBy: "called" },
-        { name: "called", options: {} },
-      ],
-    });
+    expect({ ran, loads }).toEqual({ ran: ["low", "called"], loads: ["low"] });
+    expect((await setup([called])).modules).toEqual([
+      { name: "low", options: { b: 2, a: 1 }, broughtBy: "called" },
+      { name: "called", options: {} },
+    ]);
 
     const deep = leaf("deep");
     const mid = kit("mid", () => ({ deep: lazy("deep", deep) }));
@@ -149,7 +146,7 @@ describe("an optional slot", () => {
     // A loaded kit asks the owner of the slot for another option: the slot is loaded again.
     const seen: (number | undefined)[] = [];
     const child = leaf("child");
-    const host = defineGwenModule<{ n?: number }>({
+    const host = defineGwenModule({
       meta: { name: "host" },
       defaults: { n: 0 },
       modules: (options) => ({
@@ -167,6 +164,61 @@ describe("an optional slot", () => {
       result: { child: { a: 5 }, host: { n: 5 }, asker: {}, far: {} },
       seen: [0, 5],
     });
+
+    // The module loaded again runs, even when nothing but its code differs from the first one.
+    let installed: number | undefined;
+    const quiet = defineGwenModule({
+      meta: { name: "quiet" },
+      defaults: { n: 0 },
+      modules: ({ n }) => ({
+        code: optionalModule(async () =>
+          defineGwenModule({
+            meta: { name: "code" },
+            setup: () => {
+              installed = n;
+            },
+          }),
+        ),
+      }),
+      setup() {},
+    });
+    const again = kit("again", () => ({ quiet: quiet({ n: 5 }) }));
+    await setup([quiet(), kit("behind", () => ({ again: lazy("again", again) }))()]);
+    expect(installed).toBe(5);
+
+    // A cycle through a slot whose options it changes is told as a cycle.
+    const back: GwenModuleBare = kit("back", () => ({ ring: ring({ n: 5 }) }));
+    const ring = defineGwenModule({
+      meta: { name: "ring" },
+      defaults: { n: 0 },
+      modules: () => ({ back: lazy("back", back) }),
+      setup() {},
+    });
+    expect((await refusal([ring()])).issues.map((issue) => issue.received)).toEqual([
+      '"ring" brings "back" brings "ring"',
+    ]);
+
+    // Options that change at each read end the calls of `load`.
+    let reads = 0;
+    let calls = 0;
+    const restless = defineGwenModule({
+      meta: { name: "restless" },
+      defaults: {
+        get read() {
+          return ++reads;
+        },
+      },
+      modules: () => ({
+        low: optionalModule(async () => {
+          if (++calls > 100) throw new Error("`load` without end");
+          return low();
+        }),
+      }),
+      setup() {},
+    });
+    expect((await refusal([restless()])).issues.map((issue) => issue.received)).toEqual([
+      "others after 64 calls of `load`",
+    ]);
   });
 
   it("false drops one request only", async () => {

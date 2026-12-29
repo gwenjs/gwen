@@ -521,7 +521,7 @@ export const tuned = platformer({
 - Do not give explicit types to `defineGwenModule`: the slots are inferred, and with explicit types `modules` is a type error.
 - No option can be named `modules`.
 
-The brought modules run before yours. The game wins over your module, which wins over the defaults. For now the build refuses an optional slot: list the module in `modules` with its options.
+The brought modules run before yours. The game wins over your module, which wins over the defaults. `false` removes the module for your module only.
 
 ## Contract Entries
 
