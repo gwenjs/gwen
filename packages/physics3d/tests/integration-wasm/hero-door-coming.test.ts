@@ -194,9 +194,16 @@ const BEHIND_BEFORE = { guide: 3, gravity: 0 };
  * guarded, they are 12 and 35.
  */
 const WALKING_BEFORE = { behind: 1, climbed: 2 };
-const WALKING_CASES = HALVES.flatMap((half) =>
+/** The crush is split into short tests: each world of it is its own, and one test counts it. */
+const CRUSH_CASES = HALVES.flatMap((half) =>
   BACKS.flatMap((back) => CELLS.map(({ loop, fps }) => ({ half, back, loop, fps }))),
 );
+const WALKING_CASES = CRUSH_CASES.flatMap((one) =>
+  CRUSH_SPEEDS.map((speed) => ({ ...one, speed })),
+);
+type Crushed = Awaited<ReturnType<typeof crush>>;
+/** The check of a total: it needs what each of its cases counted. */
+const COUNTED = "every case counted before this test: run the whole file";
 
 const Groups = defineCollisions({ hero: ["ground"], ground: [], door: [] });
 
@@ -210,52 +217,51 @@ describe("a 3D hero by a door that comes", () => {
   });
 
   /** What each walking case counted, for the test after them: the tests of a file run in order. */
-  const walking: Awaited<ReturnType<typeof crush>>[] = [];
+  const walking: Crushed[] = [];
 
   it.each(WALKING_CASES)(
-    "counts a walking crush, half $half, $back m behind, $loop loop, $fps fps",
-    async ({ half, back, loop, fps }) => {
-      const found: Awaited<ReturnType<typeof crush>> = { behind: [], climbed: [] };
-      for (const speed of CRUSH_SPEEDS) {
-        const one = await crush({ fps, loop }, half, back, [speed], CRUSH_WALKS);
-        found.behind.push(...one.behind);
-        found.climbed.push(...one.climbed);
-      }
-      walking.push(found);
+    "counts a walking crush, half $half, $back m behind, $loop loop, $fps fps, door at $speed m/s",
+    async ({ half, back, loop, fps, speed }) => {
+      walking.push(await crush({ fps, loop }, half, back, [speed], CRUSH_WALKS));
     },
   );
 
   it("walks, crushed on a thin wall", () => {
-    const needs = "every walking case counted before this test: run the whole file";
-    expect(walking.length, needs).toBe(WALKING_CASES.length);
+    expect(walking.length, COUNTED).toBe(WALKING_CASES.length);
     const behind = walking.flatMap((found) => found.behind);
     const climbed = walking.flatMap((found) => found.climbed);
     expect.soft(behind.length, "behind the wall").toBeLessThanOrEqual(WALKING_BEFORE.behind);
     expect.soft(climbed.length, "over the top").toBeLessThanOrEqual(WALKING_BEFORE.climbed);
   });
 
-  it.each(["guide", "gravity"] as const)(
-    "stands still, crushed on a thin wall, %s loop",
-    async (loop) => {
-      const behind: object[] = [];
-      const climbed: object[] = [];
-      for (const cell of cellsOf(loop)) {
-        for (const half of HALVES) {
-          for (const back of BACKS) {
-            const found = await crush(cell, half, back, CRUSH_SPEEDS, [[0, 0]]);
-            behind.push(...found.behind);
-            climbed.push(...found.climbed);
-          }
-        }
-      }
-      expect(climbed, "never climbs").toEqual([]);
-      expect(behind.length, "behind the wall").toBeLessThanOrEqual(BEHIND_BEFORE[loop]);
+  const still: (Crushed & { loop: Cell["loop"] })[] = [];
+
+  it.each(CRUSH_CASES)(
+    "counts a still crush, half $half, $back m behind, $loop loop, $fps fps",
+    async ({ half, back, loop, fps }) => {
+      const found = await crush({ fps, loop }, half, back, CRUSH_SPEEDS, [[0, 0]]);
+      still.push({ loop, ...found });
     },
   );
 
-  it("walks into a coming door", async () => {
+  it("stands still, crushed on a thin wall", () => {
+    expect(still.length, COUNTED).toBe(CRUSH_CASES.length);
+    expect
+      .soft(
+        still.flatMap((found) => found.climbed),
+        "never climbs",
+      )
+      .toEqual([]);
+    for (const loop of ["guide", "gravity"] as const) {
+      const behind = still.filter((one) => one.loop === loop).flatMap((found) => found.behind);
+      const name = `behind the wall, ${loop} loop`;
+      expect.soft(behind.length, name).toBeLessThanOrEqual(BEHIND_BEFORE[loop]);
+    }
+  });
+
+  it.each(CELLS)("walks into a coming door, $loop loop, $fps fps", async (cell) => {
     const wrong = await refused(
-      CELLS,
+      [cell],
       (speed) => [speed, 0],
       (insides) => {
         const met = insides.findIndex((inside) => inside >= -GAP_MOST);
