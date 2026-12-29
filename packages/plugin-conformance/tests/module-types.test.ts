@@ -1,4 +1,5 @@
-import { readdir } from "node:fs/promises";
+import { mkdir, readdir, symlink } from "node:fs/promises";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
 import type { ConformanceFinding, ConformanceReport } from "@gwenjs/plugin-conformance";
@@ -10,6 +11,7 @@ import {
   SLOW_TEST_MS,
   withPrivateTmpdir,
   writeDeep,
+  writeInstalledPackage,
 } from "./helpers/fixture.js";
 
 const openFixture = fixtureOpener();
@@ -35,6 +37,33 @@ async function openPlugin(files: Readonly<Record<string, string>>): Promise<stri
 async function report(files: Readonly<Record<string, string>>): Promise<ConformanceReport> {
   const root = await openPlugin(files);
   await installKit(root);
+  return checkPluginPackage({ root, profile: "plugin" });
+}
+
+/**
+ * {@link report} with a peer that declares `Opt`, installed as pnpm does: its real path is under
+ * `node_modules/.pnpm`.
+ */
+async function reportWithPeer(): Promise<ConformanceReport> {
+  const root = await openPlugin({
+    "module.d.ts": declarations(
+      'import type { Opt } from "@fixture/options";\n',
+      "GwenModuleFactory<Opt>",
+    ),
+  });
+  await installKit(root);
+  const store = path.join(root, "node_modules/.pnpm/@fixture+options@1.0.0");
+  await writeInstalledPackage(store, "@fixture/options", { types: "./index.d.ts" });
+  await writeDeep(store, "node_modules/@fixture/options/index.d.ts", `export ${OPTIONS}`);
+  await mkdir(path.join(root, "node_modules/@fixture"), { recursive: true });
+  await symlink(
+    path.join(store, "node_modules/@fixture/options"),
+    path.join(root, "node_modules/@fixture/options"),
+    "junction",
+  );
+  await editManifest(root, (manifest) => {
+    manifest.peerDependencies = { "@fixture/options": "^1.0.0" };
+  });
   return checkPluginPackage({ root, profile: "plugin" });
 }
 
@@ -87,7 +116,7 @@ describe("module-types check", () => {
     });
     const bare = await report({ "module.d.ts": declarations("", "GwenModuleFactory") });
 
-    for (const found of [exported, bare]) {
+    for (const found of [exported, bare, await reportWithPeer()]) {
       expect(found.checks).toContain("module-types");
       expect(moduleTypesOf(found)).toEqual([]);
     }
