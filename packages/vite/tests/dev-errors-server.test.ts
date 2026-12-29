@@ -55,6 +55,8 @@ async function start(): Promise<Dev> {
   closers.push(() => rmSync(base, { recursive: true, force: true }));
   const files: Record<string, string> = {
     "app/src/a.ts": source("boom"),
+    "app/src/kept.ts": `${source("kept")}import "./saved";\n`,
+    "app/src/saved.ts": "export {};\n",
     "app/src/nomap.js": 'export function nomap() {\n  throw new Error("boom");\n}\n',
     "app/src/unseen.ts": source("unseen"),
     "app/node_modules/dep/index.ts": source("dep"),
@@ -168,6 +170,20 @@ describe("gwen:error-stack", { timeout: 20_000 }, () => {
     other.ask(2, `boom@${at}`);
     await expect.poll(other.answers, soon).toEqual([{ id: 2, place: inApp }]);
     expect(asking.answers()).toEqual([{ id: 1, place: inApp }]);
+  });
+
+  it("a module a save invalidated keeps its place", async () => {
+    const dev = await start();
+    const at = await frame(dev, "/src/kept.ts");
+    const graph = dev.server.environments.client.moduleGraph;
+    // The save of an import: Vite drops the transform of its importer, and the page keeps it.
+    graph.onFileChange(join(dev.server.config.root, "src/saved.ts"));
+    expect((await graph.getModuleByUrl("/src/kept.ts"))?.transformResult).toBeNull();
+    const page = await openPage(dev);
+    page.ask(1, `boom@${at}`);
+    await expect
+      .poll(page.answers, soon)
+      .toEqual([{ id: 1, place: { file: "src/kept.ts", line: SOURCE_LINE } }]);
   });
 
   it("no place without module or map", async () => {
