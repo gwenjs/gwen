@@ -12,6 +12,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GwenApp } from "@gwenjs/app/resolve";
 import type { Plugin, Rolldown, UserConfig } from "vite";
 import { ENGINE_ENTRIES } from "./pipeline/canonical.js";
+import { pathWithoutQuery } from "./pipeline/parse.js";
 import { optimizerExternals } from "./plugins/engine-entry.js";
 
 type DeclaredApp = Pick<
@@ -123,7 +124,7 @@ function linkedCrawl(linked: readonly string[]): Rolldown.Plugin {
   return {
     name: "gwen:linked-crawl",
     options(options) {
-      // The bundle of the optimizer runs this too, on an object: only the crawl lists its entries.
+      // The bundle of the optimizer runs this too, with its inputs as an object: left as it is.
       const { input } = options;
       if (!Array.isArray(input) || linked.length === 0) return null;
       return { ...options, input: [...input, entry] };
@@ -160,6 +161,8 @@ export function prebundlePlugin(
   let root = "";
   let cache = "";
   let named: string[] = [];
+  /** The files the crawl reads for a linked package: its entry, then each file they import. */
+  const reached = new Set<string>();
   return {
     name: "gwen:prebundle",
     enforce: "pre",
@@ -202,14 +205,20 @@ export function prebundlePlugin(
       root = config.root;
       cache = `${config.cacheDir}/`;
     },
-    resolveId(id, importer) {
-      if (id.startsWith(LINKED_ENTRY)) {
-        const specifier = id.slice(LINKED_ENTRY.length);
-        const from = join(root, "package.json");
-        // An unresolved one is left out: the crawl fails on a missing import.
-        return this.resolve(specifier, from, { skipSelf: true }).then(
-          (found) => found ?? { id, external: true },
-        );
+    resolveId(id, importer, options) {
+      const linked = id.startsWith(LINKED_ENTRY);
+      // Only in the crawl: the dev server still reports the import of a file the page loads.
+      if (linked || ("scan" in options && options.scan === true && reached.has(importer ?? ""))) {
+        const specifier = linked ? id.slice(LINKED_ENTRY.length) : id;
+        const from = linked ? join(root, "package.json") : importer;
+        // One import that resolves nowhere fails the whole crawl, so it is kept as an import.
+        return this.resolve(specifier, from, { skipSelf: true })
+          .catch(() => null)
+          .then((found) => {
+            if (found === null) return { id, external: true };
+            reached.add(pathWithoutQuery(found.id));
+            return found;
+          });
       }
       if (importer?.startsWith(cache) !== true || !named.includes(id)) return null;
       return this.resolve(id, join(root, "package.json"), { skipSelf: true });
