@@ -256,6 +256,21 @@ const SAID_PUSH = [
     ],
   ],
 ] as const;
+/** What each guide says of a 3D door that stays inside the hero, after the other limits. */
+const SAID_ENTERS = [
+  [
+    PAGES[0],
+    "## Slopes, steps, platforms, pushing in 3D",
+    "16 of 2,560 runs.",
+    "A door can also stay inside the hero while it pushes, without going through: about 0.13 m at 4 m/s and 0.27 m at 8 m/s for a hero who stands still on a still floor (default options, 30 Hz), less with a slower door, and a walking hero can be entered too.",
+  ],
+  [
+    PAGES[1],
+    "## Pentes, marches, plateformes, poussée en 3D",
+    "16 essais sur 2560.",
+    "Une porte peut aussi rester enfoncée dans le héros pendant qu'elle le pousse, sans le traverser : d'environ 0.13 m à 4 m/s et 0.27 m à 8 m/s pour un héros immobile sur un sol immobile (options par défaut, 30 Hz), moins avec une porte plus lente, et elle peut aussi entrer dans un héros en marche.",
+  ],
+] as const;
 const CONTROLLER_SECTIONS = [
   [
     "docs/physics/physics3d-composables.md",
@@ -446,6 +461,12 @@ describe("character controller guide", () => {
     for (const [file, heading, said] of SAID_PUSH) {
       const section = sectionOf(file, heading);
       for (const words of said) expect(section, file).toContain(words);
+    }
+  });
+
+  it("tells when a 3D door enters the hero", () => {
+    for (const [file, heading, before, sentence] of SAID_ENTERS) {
+      expect(sectionOf(file, heading), file).toContain(`${before}\n\n${sentence}\n\n`);
     }
   });
 
