@@ -29,11 +29,7 @@ const PAGES = [
       "is a type error",
       "can be named",
     ],
-    brought: [
-      "run before yours",
-      "game wins over your module, which wins over the defaults",
-      "refuses an optional slot",
-    ],
+    brought: ["run before yours", "game wins over your module, which wins over the defaults"],
   },
   {
     file: "docs/fr/kit/custom-module.md",
@@ -54,7 +50,6 @@ const PAGES = [
     brought: [
       "avant le vôtre",
       "jeu l'emporte sur votre module, qui l'emporte sur les valeurs par défaut",
-      "refuse un emplacement optionnel",
     ],
   },
 ];
@@ -171,9 +166,9 @@ describe("the guide of the brought modules", () => {
     }
   });
 
-  it("the build refuses only an optional slot", () => {
-    const english = "For now the build refuses an optional slot";
-    const french = "Pour l'instant, le build refuse un emplacement optionnel";
+  it("the pages say what false removes", () => {
+    const english = "`false` removes the module for your module only.";
+    const french = "`false` retire le module pour votre module seulement.";
     for (const [file, sentence] of [
       ["docs/kit/custom-module.md", english],
       ["docs/fr/kit/custom-module.md", french],
@@ -183,7 +178,7 @@ describe("the guide of the brought modules", () => {
       expect(
         {
           says: text.includes(sentence),
-          stale: ["a slot change and", "un changement d'emplacement et"].filter((rule) =>
+          stale: ["refuses an optional slot", "refuse un emplacement optionnel"].filter((rule) =>
             text.includes(rule),
           ),
         },

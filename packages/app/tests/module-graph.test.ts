@@ -752,33 +752,6 @@ describe("a module brought by a module", () => {
     });
   });
 
-  it("optional slot refused", async () => {
-    let loads = 0;
-    const low = leaf("low");
-    const lazy = kit("lazy", () => ({
-      extra: optionalModule(async () => {
-        loads += 1;
-        return low();
-      }),
-    }));
-    const eager = kit("eager", () => ({ extra: low }));
-    const issue = {
-      path: "modules.0.modules.extra",
-      expected: "list the module in `modules` with its options; optional slots come later",
-      received: "an optional slot",
-      owner: "lazy",
-    };
-
-    for (const extra of [undefined, { a: 1 }, low, false, [5], { modules: { x: {} } }] as const) {
-      expect((await refusal([changed(lazy, { extra })])).issues).toEqual([issue]);
-    }
-    expect({ loads, ran }).toEqual({ loads: 0, ran: [] });
-    expect(await outcome([changed(eager, { extra: { a: 1 } })])).toEqual({
-      low: { a: 1 },
-      eager: {},
-    });
-  });
-
   it("kit over kit", async () => {
     const low = leaf("low");
     const a = kit("a", () => ({ low: low({ a: 900 }) }));
