@@ -39,7 +39,7 @@ type Slots = readonly (readonly [string, GwenModuleCall | GwenModuleBare])[];
 
 /** A `modules()` that still changes after this many reads is not pure. */
 const READS = 64;
-
+const UNCUT = { depth: null, maxArrayLength: null, maxStringLength: null, getters: true };
 const LATER = "list the module in `modules` with its options; slot changes come with #2060";
 
 /** The nodes reached from `roots` through the slots of the last read. */
@@ -208,7 +208,7 @@ export async function resolveModuleGraph(
     loaded: [...roots],
     issues: [{ path, expected, received, owner }],
   });
-  const text = (slots: Slots | undefined) => inspect(slots, { depth: Infinity, sorted: true });
+  const text = (slots: Slots | undefined) => inspect(slots, UNCUT);
   let slots = new Map<string, Slots>();
   for (let read = 1; ; read += 1) {
     const nodes = walk(roots, slots);
