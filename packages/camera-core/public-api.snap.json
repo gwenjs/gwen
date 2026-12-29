@@ -22,6 +22,7 @@
       "OrthographicCameraPrefab",
       "PerspectiveCameraPrefab",
       "XRCameraPrefab",
+      "addCameraAdjuster",
       "addCameraShake",
       "clearCameraFollow",
       "clearCameraPath",
@@ -40,6 +41,7 @@
       "useXRCamera"
     ],
     "types": [
+      "AdjustedCamera",
       "BlendOpts",
       "BoundsOpts2D",
       "BoundsOpts3D",
@@ -47,6 +49,7 @@
       "Camera2DOpts",
       "Camera3DHandle",
       "Camera3DOpts",
+      "CameraAdjuster",
       "CameraClock",
       "CameraErrorCode",
       "CameraFollowInfo",

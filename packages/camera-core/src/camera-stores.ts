@@ -19,6 +19,8 @@ export interface CameraStores {
   realCameras: Set<EntityId>;
   /** The cameras whose shake asked for real time. Filled only while `cameraRealClock` is on. */
   realShakes: Set<EntityId>;
+  /** Set by `addCameraAdjuster`. `pose`: `x, y, z, rotX, rotY, rotZ`, read and written. */
+  adjust?: (cameraId: EntityId, viewportId: string, pose: Float64Array) => void;
 }
 
 const stores = createEngineLocal<CameraStores>(() => ({

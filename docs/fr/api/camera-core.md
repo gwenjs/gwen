@@ -261,23 +261,7 @@ clearCameraShake(engine, camId)
 
 Une caméra qui porte un `FollowTarget` lit sa cible via un lecteur par moteur, et `CameraSystem` utilise le même que celui renvoyé par `getCameraTargetReader(engine)`. Tout ce qui a besoin de la pose d'une entité suivie (un look-at, un marqueur de HUD) partage sa ref suivie.
 
-```ts check
-import { getCameraTargetReader, CameraTargetStatus } from '@gwenjs/camera-core'
-import { unpackEntityId } from '@gwenjs/core'
-import type { EntityId, GwenEngine } from '@gwenjs/core'
-
-declare const engine: GwenEngine
-declare const targetId: EntityId
-
-const reader = getCameraTargetReader(engine)
-const pose = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 }
-const { index, generation } = unpackEntityId(targetId)
-
-// À appeler à chaque frame : `pose` n'est écrit que si le statut est Ok.
-if (reader.read2D(index, generation, pose) === CameraTargetStatus.Ok) {
-  // pose.x et pose.y sont l'endroit où la cible est dessinée
-}
-```
+Le look-at des [ajusteurs de caméra](#camera-adjusters) le montre.
 
 `read2D(index, generation, out)` lit `transform:2d` et `read3D(index, generation, out)` lit `transform:3d`. Aucun ne prend de bigint. Chacun renvoie un des cinq statuts :
 
@@ -411,6 +395,50 @@ engine.hooks.hook('camera:activate', ({ viewportId, entityId }) => {
 Les hooks `viewport:*` (`viewport:add`, `viewport:resize`, `viewport:remove`) sont déclarés dans
 `@gwenjs/schema`.
 
+## Ajusteurs de caméra (pour les auteurs de paquets) {#camera-adjusters}
+
+`addCameraAdjuster(engine, owner, adjust)` écrit chaque caméra une fois qu'elle a sa place : après le suivi ou le chemin et `CameraBounds`, avant le shake et le push, dans un pas et dans une image qui pousse une caméra. Il ne s'exécute pas pour une caméra XR ou inactive. `owner` nomme votre paquet dans une erreur. Il renvoie un disposer. Un look-at :
+
+```ts check
+import { unpackEntityId, type EntityId, type GwenEngine } from '@gwenjs/core'
+import {
+  addCameraAdjuster,
+  CameraTargetStatus,
+  getCameraTargetReader,
+} from '@gwenjs/camera-core'
+
+declare const engine: GwenEngine
+declare const cameraId: EntityId
+declare const targetId: EntityId
+
+const reader = getCameraTargetReader(engine)
+const { index, generation } = unpackEntityId(targetId)
+const pose = { x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, scaleX: 1, scaleY: 1, scaleZ: 1 }
+
+const remove = addCameraAdjuster(engine, 'my-look-at', (camera) => {
+  if (camera.cameraId !== cameraId) return
+  // Sans pose, ne rien écrire : la dernière visée reste dans `Camera.rotX/Y/Z`.
+  if (reader.read3D(index, generation, pose) !== CameraTargetStatus.Ok) return
+  const dx = pose.x - camera.x
+  const dy = pose.y - camera.y
+  const dz = pose.z - camera.z
+  camera.rotX = Math.atan2(dy, Math.hypot(dx, dz))
+  camera.rotY = Math.atan2(-dx, -dz)
+  camera.rotZ = 0
+})
+```
+
+`camera` est un seul `AdjustedCamera` par moteur, réutilisé pour chaque caméra : copiez ce que vous gardez. `cameraId` et `viewportId` sont en lecture seule. **La place et la rotation ne sont pas gardées de la même façon :**
+
+| Écriture | Gardée |
+|---|---|
+| `x`, `y`, `z` | Cette passe seulement : vers le renderer, avec le shake en plus, jamais dans `Camera.x/y/z`. Le suivi n'en part pas, les limites ne la contraignent pas à nouveau |
+| `rotX`, `rotY`, `rotZ` | Dans `Camera.rotX/Y/Z`, sans le shake. Écrivez-la donc absolue : `rotY += x` s'accumule à chaque passe |
+
+- **Ordre :** celui des appels. Chaque ajusteur lit ce que le précédent a écrit : un look-at ajouté après une grille de pixels vise depuis la place arrondie.
+- **Une exception**, ou une valeur non finie (`NaN`, ou trop grande pour un flottant 32 bits) : signalée une fois sur `engine.errors` (`CORE:PLUGIN_RUNTIME_ERROR`, cible `owner`) et l'ajusteur est retiré. Aucune de ses écritures n'atteint le renderer ni `Camera`. La caméra est dessinée, et les autres ajusteurs s'exécutent.
+- **Retrait :** un second appel du disposer ne fait rien, et un ajusteur peut l'appeler sur lui-même. Ajouté alors qu'un scope est courant (le `setup` d'un plugin, un système), il disparaît aussi avec ce scope. Après un `await` dans `setup`, gardez le disposer et appelez-le dans `teardown`.
+
 ## Pipeline `CameraSystem`
 
 À chaque frame, `CameraSystem` exécute les étapes suivantes :
@@ -419,6 +447,7 @@ Les hooks `viewport:*` (`viewport:add`, `viewport:resize`, `viewport:remove`) so
 2. Pour chaque entité avec `Camera.active = 1` :
    - Application de `FollowTarget` (lerp lié au temps vers le transform de la cible) — **ou** avancement des waypoints `CameraPath`
    - Contrainte aux `CameraBounds`
+   - Exécution des [ajusteurs de caméra](#camera-adjusters) : leur place vaut pour cette passe, leur rotation est gardée dans `Camera.rotX/Y/Z`
    - Calcul du décalage et de la rotation `CameraShake` (ne modifie **pas** `Camera.x/y/z` ni `rotX/Y/Z`)
    - Push du `CameraState` vers `CameraManager`
 3. Détection des changements sémantiques par viewport et émission de `camera:activate / deactivate / switch`

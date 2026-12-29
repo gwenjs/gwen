@@ -6,6 +6,7 @@ import type { FrameworkHookNamespace } from "@gwenjs/schema";
 
 export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
   "@gwenjs/camera-core": [
+    "AdjustedCamera",
     "BlendOpts",
     "BoundsOpts2D",
     "BoundsOpts3D",
@@ -14,6 +15,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "Camera2DOpts",
     "Camera3DHandle",
     "Camera3DOpts",
+    "CameraAdjuster",
     "CameraBounds",
     "CameraClock",
     "CameraCorePlugin",
@@ -51,6 +53,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "XRCameraOpts",
     "XRCameraPrefab",
     "XRViewData",
+    "addCameraAdjuster",
     "addCameraShake",
     "clearCameraFollow",
     "clearCameraPath",

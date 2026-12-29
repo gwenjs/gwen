@@ -12,6 +12,7 @@ import * as cameraCore from "@gwenjs/camera-core";
 const ALLOW: Readonly<Record<string, string>> = {
   CameraCorePlugin: "plugin factory, named after the plugin",
   CameraSystem: "system factory, named after the system",
+  addCameraAdjuster: "engine verb: takes the engine as its first argument, not a composable",
   addCameraShake: "engine verb: takes the engine as its first argument, not a composable",
 };
 
