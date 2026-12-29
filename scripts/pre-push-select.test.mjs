@@ -548,11 +548,19 @@ const CI_JOBS = {
 test("light: a changed package runs its own tests, CI runs the rest", () => {
   withPhysicsFixture((cwd) => {
     light(cwd);
+    const integration = {
+      name: "@gwenjs/integration",
+      dependencies: { "@gwenjs/core": "workspace:*" },
+    };
+    put(cwd, "packages/integration/package.json", JSON.stringify(integration));
+    git(cwd, ["add", "-A"]);
+    git(cwd, ["commit", "-m", "integration"]);
+    git(cwd, ["update-ref", "refs/remotes/origin/v1-alpha", "HEAD"]);
     change(cwd, "packages/kit/src/a.ts");
     const result = plan(cwd);
     assert.equal(result.mode, LIGHT);
     assert.equal(result.selected, "selected: @gwenjs/kit");
-    const wasm = [CORE_WASM, PHYS2D_WASM, PHYS3D_WASM];
+    const wasm = [CORE_WASM, PHYS2D_WASM, PHYS3D_WASM, INTEG_WASM];
     assert.deepEqual(result.runs, [...GATES, ownLine(cwd), RAW_THROW, ...wasm]);
   });
   const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
