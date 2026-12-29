@@ -36,15 +36,21 @@ function check(label, ok, measured) {
   if (!ok) failures.push(line);
 }
 
-/** Reads `measure` until `ok` accepts it, for 30 s at most (a cold dev server). Returns the last one. */
+/**
+ * Reads `measure` until `ok` accepts it, for 30 s at most (a cold dev server). Returns the last one.
+ * A read that rejects (the page reloads) is not settled yet: at the end, its error is thrown.
+ */
 async function settle(measure, ok) {
   const end = Date.now() + 30_000;
-  let measured = await measure();
-  while (!ok(measured) && Date.now() < end) {
+  for (;;) {
+    try {
+      const measured = await measure();
+      if (ok(measured) || Date.now() >= end) return measured;
+    } catch (error) {
+      if (Date.now() >= end) throw error;
+    }
     await sleep(100);
-    measured = await measure();
   }
-  return measured;
 }
 
 const measurePage = (page) =>
@@ -199,7 +205,8 @@ async function withGwenDev(use) {
     await use(url);
   } finally {
     // A command that stopped by itself has no group left to kill.
-    if (child.exitCode === null) process.kill(-child.pid, "SIGKILL");
+    const running = child.exitCode === null && child.signalCode === null;
+    if (running) process.kill(-child.pid, "SIGKILL");
   }
 }
 
