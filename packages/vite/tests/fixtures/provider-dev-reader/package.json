@@ -1,0 +1,12 @@
+{
+  "name": "fixture-provider-dev-reader",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./module": "./module.js"
+  },
+  "dependencies": {
+    "@gwenjs/kit": "*"
+  }
+}

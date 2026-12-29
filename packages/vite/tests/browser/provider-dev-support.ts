@@ -24,7 +24,15 @@ const WORKSPACE = fileURLToPath(new URL("../../..", import.meta.url));
 
 export interface GamePackage {
   /** `tests/fixtures/provider-dev-<fixture>`, the package `fixture-provider-dev-<fixture>`. */
-  readonly fixture: "camera" | "linked" | "renderer" | "sharer" | "state" | "writer";
+  readonly fixture:
+    | "camera"
+    | "linked"
+    | "reader"
+    | "renderer"
+    | "sharer"
+    | "state"
+    | "visual"
+    | "writer";
   /** The copy sits beside `node_modules` and a link names it, as a workspace package does. */
   readonly linked?: boolean;
   /** Its scripts move to `dist`, which its `exports` name. The repository ignores `dist`. */
