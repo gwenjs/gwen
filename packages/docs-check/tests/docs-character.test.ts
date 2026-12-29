@@ -295,13 +295,13 @@ const SAID_ENTERS = [
   [
     PAGES[0],
     "## Slopes, steps, platforms, pushing in 3D",
-    "16 of 2,560 runs.",
+    "2 of 12,960 runs.",
     "A door can also stay inside the hero while it pushes, without going through: about 0.13 m at 4 m/s and 0.27 m at 8 m/s for a hero who stands still on a still floor (default options, 30 Hz), less with a slower door, and a walking hero can be entered too.",
   ],
   [
     PAGES[1],
     "## Pentes, marches, plateformes, poussée en 3D",
-    "16 essais sur 2560.",
+    "2 essais sur 12 960.",
     "Une porte peut aussi rester enfoncée dans le héros pendant qu'elle le pousse, sans le traverser : d'environ 0.13 m à 4 m/s et 0.27 m à 8 m/s pour un héros immobile sur un sol immobile (options par défaut, 30 Hz), moins avec une porte plus lente, et elle peut aussi entrer dans un héros en marche.",
   ],
 ] as const;
