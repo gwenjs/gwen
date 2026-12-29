@@ -232,13 +232,14 @@ export function gwenFeaturesPlugin(
         // This module reads a flag the scan decides: it waits for every other module. It is held
         // before it is parsed, so its imports are found and loaded here, or the scan would end
         // without them.
+        const current = graph.build;
         for (const entry of unwatched.get(this.environment.name)?.splice(0) ?? []) {
-          watchLoad(this, graph, entry);
+          watchLoad(this, graph, entry, current);
         }
         for (const source of importSourcesOf(code, id)) {
           const resolved = await this.resolve(source, id);
           if (resolved === null || resolved.external !== false) continue;
-          if (graph.discovered([resolved.id]).length > 0) watchLoad(this, graph, resolved);
+          if (graph.discovered([resolved.id]).length > 0) watchLoad(this, graph, resolved, current);
         }
         const values = await graph.settle(id, (found) => resolveFeatures(plan, found));
         if (values === undefined) return null;

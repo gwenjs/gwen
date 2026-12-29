@@ -10,17 +10,23 @@
 import type { Rolldown } from "vite";
 import type { FeatureGraph } from "../features/graph.js";
 import { importSourcesOf } from "../features/scan.js";
+import { walk } from "../oxc/index.js";
 import { isScriptModule, parseModule, pathWithoutQuery } from "../pipeline/parse.js";
+
+/** The syntax tree of a module as the bundler gets it. */
+function programOf(code: string, id: string) {
+  const path = pathWithoutQuery(id);
+  // A `.cjs` file parses as CommonJS. A virtual module has no extension: it is plain JavaScript.
+  return parseModule(isScriptModule(id) || path.endsWith(".cjs") ? id : `${path}.js`, code).program;
+}
 
 /**
  * The relative paths of the static imports and re-exports of a module. An `import()` is not one:
  * the build passes with no file for it when its code is dropped or says `@vite-ignore`.
  */
 function relativeImports(code: string, id: string): string[] {
-  // A virtual module has no extension: it is plain JavaScript.
-  const { program } = parseModule(isScriptModule(id) ? id : `${pathWithoutQuery(id)}.js`, code);
   const sources: string[] = [];
-  for (const statement of program.body) {
+  for (const statement of programOf(code, id).body) {
     if (
       statement.type !== "ImportDeclaration" &&
       statement.type !== "ExportAllDeclaration" &&
@@ -32,6 +38,21 @@ function relativeImports(code: string, id: string): string[] {
     if (source === undefined) continue;
     if (source.startsWith("./") || source.startsWith("../")) sources.push(source);
   }
+  return sources;
+}
+
+/** The literal sources of the `require` calls of a module: a CommonJS one imports that way. */
+function requiredSources(code: string, id: string): string[] {
+  if (!code.includes("require")) return [];
+  const sources: string[] = [];
+  walk(programOf(code, id), {
+    enter(node) {
+      if (node.type !== "CallExpression" || node.callee.type !== "Identifier") return;
+      if (node.callee.name !== "require") return;
+      const [first] = node.arguments;
+      if (first?.type === "Literal" && typeof first.value === "string") sources.push(first.value);
+    },
+  });
   return sources;
 }
 
@@ -47,11 +68,15 @@ async function lacksImport(
   return false;
 }
 
-/** Loads a module the scan waits for, and stops the scan when that module failed. */
+/**
+ * Loads a module the scan waits for, and stops the scan when that module failed. `build` is the
+ * one that asked, read before any wait: a check can end in the next build.
+ */
 export function watchLoad(
   context: Rolldown.PluginContext,
   graph: FeatureGraph,
   resolved: Rolldown.ResolvedId,
+  build: number,
 ): void {
   context
     .load(resolved)
@@ -59,7 +84,7 @@ export function watchLoad(
       if (!graph.awaits(id)) return;
       // Not parsed yet is not failed: its imports may still be resolving.
       if (code !== null && !(await lacksImport(context, code, id))) return;
-      graph.abort();
+      graph.fail(id, build);
     })
     // Nothing sure is known: the scan goes on.
     .catch(() => {});
@@ -76,9 +101,15 @@ export async function watchImports(
   fresh: ReadonlySet<string>,
 ): Promise<void> {
   if (code === null || fresh.size === 0) return;
-  for (const source of importSourcesOf(code, id)) {
-    const resolved = await context.resolve(source, id);
-    if (resolved === null || resolved.external !== false) continue;
-    if (fresh.has(resolved.id)) watchLoad(context, graph, resolved);
+  const build = graph.build;
+  const watch = (resolved: Rolldown.ResolvedId | null): void => {
+    if (resolved === null || resolved.external !== false) return;
+    if (fresh.has(resolved.id)) watchLoad(context, graph, resolved, build);
+  };
+  // The `require` calls first: the other reading refuses a `return` at the top of CommonJS.
+  for (const source of requiredSources(code, id)) {
+    // A package can give a `require` another file than an import.
+    watch(await context.resolve(source, id, { kind: "require-call" }));
   }
+  for (const source of importSourcesOf(code, id)) watch(await context.resolve(source, id));
 }

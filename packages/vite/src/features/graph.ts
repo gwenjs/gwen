@@ -102,9 +102,19 @@ export class FeatureGraph {
     this.release();
   }
 
+  /** The number of the build under way, for work that can end after it. */
+  get build(): number {
+    return this.epoch;
+  }
+
   /** The scan waits for `id`: it is expected, and neither parsed nor waiting. */
   awaits(id: string): boolean {
     return this.expected.has(id) && !this.ready.has(id);
+  }
+
+  /** `id` failed in the build `build`: its scan stops, if it is under way and still waits for it. */
+  fail(id: string, build: number): void {
+    if (build === this.epoch && this.awaits(id)) this.abort();
   }
 
   /** `id` will be parsed: an entry, known at `buildStart`. */
