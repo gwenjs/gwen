@@ -7,7 +7,7 @@ description: "Test helpers: active engine, allocation window, schema and WASM fi
 
 No semver guarantee. Import it from tests and benches only, never from production code. The entry pulls no vitest.
 
-Exports: `setActiveEngine`, `clearActiveEngine`, `measureAllocations`, `computeSchemaLayout`, `componentRegistryFor`, `setEntityDormant`, `hotReplaceActor`, `NO_MEMORY_WASM`, `wasmDataUrl`, `wasmArtifactPath`, `wasmArtifactDir`, `nodeArtefactUrls`. Types: `AllocationReport`, `MeasureAllocOptions`, `SchemaLayout`.
+Exports: `setActiveEngine`, `clearActiveEngine`, `measureAllocations`, `computeSchemaLayout`, `componentRegistryFor`, `setEntityDormant`, `hotReplaceActor`, `hotReplaceScene`, `NO_MEMORY_WASM`, `wasmDataUrl`, `wasmArtifactPath`, `wasmArtifactDir`, `nodeArtefactUrls`. Types: `AllocationReport`, `MeasureAllocOptions`, `SchemaLayout`.
 
 ## Active engine
 
@@ -28,7 +28,7 @@ afterEach(() => {
 
 ## Schema and engine helpers
 
-`computeSchemaLayout` returns the byte layout of a component schema, typed `SchemaLayout`. `componentRegistryFor(engine)` returns the component registry of an engine. `setEntityDormant(engine, id, dormant)` sets the pool dormancy flag of an entity and returns `false` when the engine or the entity is unknown. `hotReplaceActor(prev, next)` is the actor hot swap of `@gwenjs/core/hmr`; in a production build it swaps nothing.
+`computeSchemaLayout` returns the byte layout of a component schema, typed `SchemaLayout`. `componentRegistryFor(engine)` returns the component registry of an engine. `setEntityDormant(engine, id, dormant)` sets the pool dormancy flag of an entity and returns `false` when the engine or the entity is unknown. `hotReplaceActor(prev, next)` is the actor hot swap of `@gwenjs/core/hmr`; in a production build it swaps nothing. `hotReplaceScene(prev, next)` is the scene hot swap of `@gwenjs/core/hmr`, on the engines started with `startScenes`; in a production build it swaps nothing.
 
 ## WASM fixtures
 

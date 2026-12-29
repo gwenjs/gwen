@@ -31,6 +31,6 @@ export {
 export type { FrameScene } from "./testing/frame-loop-scene";
 export { startScenes } from "./scene/runtime/scene-setup";
 export type { SceneManifestRegistry } from "./scene/runtime/scene-setup";
-export { hotReplaceActor } from "./hmr/index";
+export { hotReplaceActor, hotReplaceScene } from "./hmr/index";
 
 installDev();
