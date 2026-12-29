@@ -38,7 +38,10 @@ export async function closeGames(): Promise<void> {
 const FULL = { x: 0, y: 0, width: 1, height: 1 };
 
 /** A real engine, not started: register actors and scenes, then `engine.startExternal()`. */
-export async function openGame(physicsHz = 60): Promise<GwenEngine> {
+export async function openGame(
+  physicsHz = 60,
+  early?: (engine: GwenEngine) => void, // what a plugin that comes before camera-core does
+): Promise<GwenEngine> {
   const handle = await createRealEngine({
     variant: "light",
     maxEntities: 64,
@@ -49,6 +52,7 @@ export async function openGame(physicsHz = 60): Promise<GwenEngine> {
   const { engine } = handle;
   await engine.use(RenderHostPlugin({ viewports: { main: FULL, minimap: FULL } }));
   await engine.use(ScreenPlugin({ sizeProvider: StaticSizeProvider({ width: 800, height: 600 }) }));
+  early?.(engine);
   await engine.use(CameraCorePlugin());
   return engine;
 }
