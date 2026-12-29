@@ -16,6 +16,15 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import {
+  asUser,
+  cachedPorts,
+  installed,
+  packTarball,
+  run,
+  verdaccioStandIn,
+  writeProject,
+} from "./fixtures/stack-mini-registry.mjs";
 import { packFramework } from "./stack/pack.mjs";
 import {
   assertNoGwenjsUplink,
@@ -337,6 +346,7 @@ test(
           dir: satellite,
           url: ctx.url,
           version: stamp,
+          cacheDir: ctx.cacheDir,
           command:
             "node -e \"const fs=require('node:fs'); const v=require('@gwenjs/stack-fixture-core'); fs.writeFileSync('observed.txt', String(v))\"",
         });
@@ -380,6 +390,7 @@ test(
               dir: satellite,
               url: ctx.url,
               version: stamp,
+              cacheDir: ctx.cacheDir,
               command: 'node -e "process.exit(3)"',
             });
           }),
@@ -819,7 +830,7 @@ test(
 const dir = process.argv[2];
 const version = process.argv[3];
 await withRegistry({ bin: process.env.GWEN_STACK_VERDACCIO }, async (ctx) => {
-  await installSatellite({ dir, url: ctx.url, version, command: ${JSON.stringify(command)} });
+  await installSatellite({ dir, ...ctx, version, command: ${JSON.stringify(command)} });
 });
 `,
     );
@@ -1188,6 +1199,7 @@ test("packSatellite builds a satellite and packs the files its manifest lists", 
       url: "http://127.0.0.1:9/",
       version: stamp,
       out: "tarballs",
+      cacheDir: join(work, "cache"),
     });
     assert.deepEqual(
       { name: packed.name, version: packed.version },
@@ -1222,6 +1234,7 @@ test("publishSatellites clones each repository, packs it and returns the publish
         { repo: second, branch: "main" },
       ],
       out,
+      cacheDir: join(out, "cache"),
       publish: ({ tarballs }) => {
         assert.equal(
           tarballs.every((tarball) => existsSync(tarball)),
@@ -1256,6 +1269,7 @@ test("publishSatellites stops with STACK:CLONE_FAILED when a repository cannot b
           version: stamp,
           satellites: [{ repo: join(out, "absent"), branch: "main" }],
           out,
+          cacheDir: join(out, "cache"),
           publish: () => {},
         }),
       startsWith("STACK:CLONE_FAILED"),
@@ -1279,6 +1293,7 @@ test("publishSatellites logs one STACK:PUBLISHED line per satellite with its ver
       version: stamp,
       satellites: [{ repo, branch: "main" }],
       out,
+      cacheDir: join(out, "cache"),
       publish: () => {},
       log: (line) => lines.push(line),
     });
@@ -1612,4 +1627,203 @@ test("withRegistry relaunches the registry once after a ping timeout", async () 
       rmSync(run.counterDir, { recursive: true, force: true });
     }
   }
+});
+
+// The cache of a run: real pnpm, withRegistry and installSatellite, a mini registry in place of Verdaccio.
+const miniStack = {
+  command: process.execPath,
+  args: [join(repoRoot, "scripts/fixtures/stack-mini-registry.mjs")],
+};
+const writeCacheDir = `node -e "require('node:fs').writeFileSync('cache.txt', process.env.npm_config_cache_dir || '')"`;
+
+/** Publishes `@gwenjs/x@0.1.2`, which exports `body`, into the registry of the run. */
+function publishX(dir, { url, npmrc }, body) {
+  const manifest = { name: "@gwenjs/x", version: "0.1.2" };
+  publishTarballs({ url, npmrc, tarballs: [packTarball(dir, `x-${body}.tgz`, manifest, body)] });
+}
+
+/** Publishes `left`, a package that is not ours, into the npm registry of the test. */
+function publishLeft(npm, dir, version) {
+  const manifest = { name: "left", version };
+  npm.add(manifest, readFileSync(packTarball(dir, `left-${version}.tgz`, manifest)));
+}
+
+/** A plain install by the user on the port of the run leaves "old" in their cache; "new" follows. */
+async function plantOldAnswer(dir, ctx) {
+  publishX(dir, ctx, "old");
+  const project = writeProject(join(dir, "plant"), { "@gwenjs/x": "0.1.2" });
+  writeFileSync(join(project, ".npmrc"), `@gwenjs:registry=${ctx.url}\n`);
+  const env = { ...process.env, CI: "1" };
+  const result = await run("pnpm", ["install"], { cwd: project, env });
+  assert.equal(result.status, 0, result.output);
+  publishX(dir, ctx, "new");
+}
+
+/** installSatellite with what the run gives; the satellite declares any @gwenjs range. */
+function installInRun(ctx, dir, options = {}) {
+  const { url, cacheDir } = ctx;
+  return installSatellite({ dir, url, cacheDir, version: "0.1.2", ...options });
+}
+
+test("a run installs what it published when the cache holds an old answer for its port", async () => {
+  await asUser(async ({ dir }) => {
+    await withRegistry(miniStack, async (ctx) => {
+      await plantOldAnswer(dir, ctx);
+      const satellite = writeProject(join(dir, "satellite"), { "@gwenjs/x": "*" });
+      await installInRun(ctx, satellite);
+      assert.equal(installed(satellite, "@gwenjs/x"), "new");
+    });
+  });
+});
+
+test("a run leaves nothing in the metadata cache of the user", async () => {
+  await asUser(async ({ dir, cache }) => {
+    const out = join(dir, "stack");
+    mkdirSync(join(out, "tarballs"), { recursive: true });
+    packTarball(join(out, "tarballs"), "x.tgz", { name: "@gwenjs/x", version: stamp });
+    const manifest = { version: stamp, packages: [{ name: "@gwenjs/x", file: "x.tgz" }] };
+    writeFileSync(join(out, "stack-manifest.json"), JSON.stringify(manifest));
+    const published = join(dir, "published");
+    mkdirSync(published);
+    writeSatelliteRepo(published, "@gwenjs/stack-fixture-sat", "0.4.2");
+    const dependencies = { "@gwenjs/x": "*", "@gwenjs/stack-fixture-sat": "*" };
+    const satellite = writeProject(join(dir, "satellite"), dependencies);
+    const args = [registryScript, "run", "--out", out, "--satellite", satellite];
+    args.push("--publish", published, "--publish-branch", "main", "--cmd", writeCacheDir);
+    const env = { ...process.env, GWEN_STACK_VERDACCIO: verdaccioStandIn(dir).bin };
+    const result = await run(process.execPath, args, { env });
+    assert.equal(result.status, 0, result.output);
+    const port = /STACK:REGISTRY_URL http:\/\/127\.0\.0\.1:(\d+)/.exec(result.output)?.[1];
+    assert.ok(port, result.output);
+    assert.equal(cachedPorts(cache).includes(port), false, "the user cache holds the run's port");
+    const cacheDir = readFileSync(join(satellite, "cache.txt"), "utf8");
+    assert.notEqual(cacheDir, "");
+    assert.equal(existsSync(cacheDir), false);
+  });
+});
+
+test("a failing run leaves nothing in the metadata cache of the user", async () => {
+  await asUser(async ({ dir, cache }) => {
+    const satellite = writeProject(join(dir, "satellite"), { "@gwenjs/x": "*" });
+    let port = "";
+    let cacheDir;
+    await assert.rejects(
+      withRegistry(miniStack, async (ctx) => {
+        port = new URL(ctx.url).port;
+        cacheDir = ctx.cacheDir;
+        publishX(dir, ctx, "x");
+        await installInRun(ctx, satellite, { command: 'node -e "process.exit(3)"' });
+      }),
+      startsWith("STACK:SATELLITE_FAILED"),
+    );
+    assert.equal(cachedPorts(cache).includes(port), false, "the user cache holds the run's port");
+    assert.equal(typeof cacheDir, "string");
+    assert.equal(existsSync(cacheDir), false);
+  });
+});
+
+test("two runs at the same time do not see each other's packages", async () => {
+  await asUser(async ({ dir }) => {
+    // allSettled: the environment of the user is restored only once both runs have ended.
+    const runs = await Promise.allSettled(
+      ["first", "second"].map((body) =>
+        withRegistry(miniStack, async (ctx) => {
+          const work = mkdtempSync(join(dir, `${body}-`));
+          publishX(work, ctx, body);
+          const satellite = writeProject(join(work, "satellite"), { "@gwenjs/x": "*" });
+          await installInRun(ctx, satellite);
+          assert.equal(typeof ctx.cacheDir, "string");
+          assert.deepEqual(cachedPorts(ctx.cacheDir), [new URL(ctx.url).port]);
+          return installed(satellite, "@gwenjs/x");
+        }),
+      ),
+    );
+    assert.deepEqual(
+      runs.map((settled) => settled.value ?? settled.reason.message),
+      ["first", "second"],
+    );
+  });
+});
+
+test("a second run does not download the npm packages again", async () => {
+  await asUser(async ({ dir, npm }) => {
+    publishLeft(npm, dir, "1.0.0");
+    const runIn = (name) =>
+      withRegistry(miniStack, async (ctx) => {
+        publishX(dir, ctx, "x");
+        const dependencies = { "@gwenjs/x": "*", left: "1.0.0" };
+        await installInRun(ctx, writeProject(join(dir, name), dependencies));
+        const requests = npm.requests.splice(0);
+        return {
+          metadata: requests.includes("left"),
+          tarball: requests.includes("left/-/left-1.0.0.tgz"),
+        };
+      });
+    assert.deepEqual(
+      { first: await runIn("first"), second: await runIn("second") },
+      { first: { metadata: true, tarball: true }, second: { metadata: true, tarball: false } },
+    );
+  });
+});
+
+test("the launch of the registry keeps the environment of the caller", async () => {
+  await asUser(async ({ dir }) => {
+    const callers = join(dir, "callers-cache");
+    process.env.npm_config_cache_dir = callers;
+    const standIn = verdaccioStandIn(dir);
+    const satellite = writeProject(join(dir, "satellite"));
+    await withRegistry({ bin: standIn.bin }, async (ctx) => {
+      await installInRun(ctx, satellite, { command: writeCacheDir });
+      const ofCommand = readFileSync(join(satellite, "cache.txt"), "utf8");
+      assert.equal(JSON.parse(readFileSync(standIn.report, "utf8")).cacheDir, callers);
+      assert.notEqual(ofCommand, callers);
+      assert.equal(ofCommand, ctx.cacheDir);
+    });
+  });
+});
+
+test("a satellite folder used twice gets the package of the second run", async () => {
+  await asUser(async ({ dir, npm }) => {
+    const dependencies = { "@gwenjs/x": "*", left: "^1.0.0" };
+    const satellite = writeProject(join(dir, "satellite"), dependencies);
+    const runWith = (body) =>
+      withRegistry(miniStack, async (ctx) => {
+        publishX(dir, ctx, body);
+        await installInRun(ctx, satellite);
+        return installed(satellite, "@gwenjs/x");
+      });
+    publishLeft(npm, dir, "1.0.0");
+    assert.equal(await runWith("old"), "old");
+    publishLeft(npm, dir, "1.1.0");
+    assert.equal(await runWith("new"), "new");
+    // The same tarball again: the folder is still whole.
+    assert.equal(await runWith("new"), "new");
+    const lock = readFileSync(join(satellite, "pnpm-lock.yaml"), "utf8");
+    assert.deepEqual([...new Set(lock.match(/left@1\.\d\.0/g))], ["left@1.0.0"]);
+  });
+});
+
+test("a command of the satellite that installs uses the cache of the run", async () => {
+  await asUser(async ({ dir }) => {
+    const satellite = writeProject(join(dir, "satellite"));
+    await withRegistry(miniStack, async (ctx) => {
+      await plantOldAnswer(dir, ctx);
+      await installInRun(ctx, satellite, { command: "pnpm add @gwenjs/x@0.1.2" });
+      assert.equal(installed(satellite, "@gwenjs/x"), "new");
+    });
+  });
+});
+
+test("installSatellite refuses to install without a cache folder", async () => {
+  await asUser(async ({ dir }) => {
+    const satellite = writeProject(join(dir, "satellite"));
+    for (const cacheDir of [undefined, ""]) {
+      const url = "http://127.0.0.1:9/";
+      await assert.rejects(
+        installSatellite({ dir: satellite, url, version: stamp, cacheDir }),
+        startsWith("STACK:NO_CACHE_DIR"),
+      );
+    }
+    assert.equal(existsSync(join(satellite, ".npmrc")), false);
+  });
 });
