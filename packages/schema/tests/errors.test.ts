@@ -280,7 +280,7 @@ describe("GwenError message grammar", () => {
 // ─── GwenErrorPayload ─────────────────────────────────────────────────────────
 
 describe("GwenErrorPayload", () => {
-  it("showOnPage is dev only", () => {
+  it("showOnPage dev only", () => {
     const source = readFileSync(new URL("../src/errors.ts", import.meta.url), "utf8");
     const doc = /\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\s*showOnPage\?: boolean;/.exec(source)?.[1] ?? "";
     const [first] = doc
