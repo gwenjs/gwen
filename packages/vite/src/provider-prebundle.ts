@@ -5,7 +5,7 @@
  * therefore pre-bundled through `@gwenjs/app`. A linked package a module declares is served from
  * its own files, so the optimizer keeps it as an import of each chunk that uses it. An installed
  * one, and each dependency the game sources and the linked packages import, is pre-bundled in the
- * first run of the optimizer.
+ * first run of the optimizer. The file behind a contract link follows the same rules.
  */
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -59,8 +59,13 @@ function packagesOf(specifiers: readonly string[]): string[] {
   );
 }
 
-const declaredPackages = (app: DeclaredApp): string[] =>
-  packagesOf([...app.bootstrapDeclarations, ...app.pluginDeclarations].map((row) => row.src));
+/** A row for the file behind each contract link: a specifier of a package, or a path. */
+const linkRows = (app: DeclaredApp) => [...app.contractLinks.values()].map((src) => ({ src }));
+
+const declaredPackages = (app: DeclaredApp): string[] => {
+  const rows = [...app.bootstrapDeclarations, ...app.pluginDeclarations, ...linkRows(app)];
+  return packagesOf(rows.map((row) => row.src));
+};
 
 /** The includes of the installed providers. Vite logs an error for one `@gwenjs/app` cannot find. */
 export function providerIncludes(
@@ -175,7 +180,7 @@ export function prebundlePlugin(
         const excluded = config.optimizeDeps?.exclude ?? [];
         const gameRoot = resolve(config.root ?? process.cwd());
         const { bootstrapDeclarations: boot, pluginDeclarations: moduleRows } = declared;
-        const rows = [...sources().plugins, ...boot, ...moduleRows];
+        const rows = [...sources().plugins, ...boot, ...moduleRows, ...linkRows(declared)];
         // A transform adds the import of an auto-import, so the crawl never reads it.
         const autoImported = declared.autoImports.map((row) => row.from);
         // `gwen()` lists the providers and linked packages of the modules: the config's are here.
