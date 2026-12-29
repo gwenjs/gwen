@@ -54,6 +54,11 @@ export const PHYSICS2D_WASM_EXPORTS = [
   "physics_update_sensor_state",
 ] as const satisfies readonly (keyof Physics2DWasmBridge)[];
 
+/** The export of `useGravity`. A list of its own, so that a bundle drops it when nothing calls it. */
+export const PHYSICS2D_GRAVITY_EXPORTS = [
+  "physics_set_gravity",
+] as const satisfies readonly (keyof Physics2DWasmBridge)[];
+
 /**
  * The cast export names. A second list, so that a bundle drops it when nothing casts.
  * `physics_is_body_sleeping` is in neither list: only the dev source of `physics2d:debug` calls it.

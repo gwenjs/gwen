@@ -71,6 +71,32 @@ export default defineConfig({
 `physics2dVitePlugin` is removed. A manual Vite config needs the physics module and `gwen()` in the Vite config.
 :::
 
+## One level with its own gravity
+
+`useGravity(options)` gives the world the gravity of a scene. Call it in the `defineScene` factory.
+
+```ts check
+import { defineScene, onEnter } from "@gwenjs/core/scene";
+import { useGravity } from "@gwenjs/physics2d";
+
+export const Moon = defineScene("docs-physics2d-moon", () => {
+  const gravity = useGravity({ y: 80 }); // world units per second squared
+
+  onEnter(() => {
+    // Later, in the same scene: everything now falls up.
+    gravity.set({ y: -80 });
+  });
+});
+```
+
+- The options are `{ x?, y? }`, in world units per second squared. An axis left out is the one of `gravity` in the config, for `set` too: `set` gives a whole value.
+- The gravity holds from the `onEnter` of the scene until it is left. A scene kept asleep gives it back, and takes it again when it wakes.
+- The scene entered last wins. An overlay with its own gravity hides the one of the scene under it until it closes. With no scene left, the config applies.
+- A kinematic hero adds its own gravity: pass the same number to both.
+- `gravityScale` still multiplies.
+- A one-way platform and a character follow the sign of Y: with gravity up, they hold their under side. With a gravity of 0 on Y, a one-way platform holds its +Y side, as with the config.
+- A number that is not finite throws [`PHYSICS2D:INVALID_GRAVITY`](/api/physics2d#usegravity-options).
+
 ## Rapier 0.36
 
 Rapier clamps linear speed after each solver substep. The default cap is 400 × `pixelsPerMeter` world units per second (20000 at 50). `maxLinearVelocity` sets GWEN's cap and that Rapier cap (`set_max_linear_velocity` in `crates/gwen-core/src/physics2d/world.rs` and `crates/gwen-core/src/physics3d/world.rs`). A new 2D world starts at 400 times its length unit, a 3D world at 400 (`DEFAULT_MAX_LINEAR_VELOCITY` in `crates/gwen-core/src/physics2d/world.rs` and `crates/gwen-core/src/physics3d/world.rs`). A value that is not finite, or that is zero or negative, is refused and both caps stay.
@@ -732,6 +758,7 @@ onUpdate(() => {
 | `usePolygonCollider(opts)` | `PolygonColliderHandle` | Adds a convex polygon to the body of the actor. |
 | `usePolylineCollider(opts)` | `PolylineColliderHandle` | Adds a polyline to the body of the actor. |
 | `useJoint(opts)` | `UseJointHandle` | Joins two bodies. See [Joints](#joints). |
+| `useGravity(opts?)` | `UseGravityHandle` | Gives the world the gravity of a scene. |
 | `castRay(physics, opts, out?)` | `RaycastResult` | Casts one ray now. |
 | `castShape(physics, opts, out?)` | `RaycastResult` | Moves a shape now. |
 | `useRaycast(opts)` | `UseRaycastHandle` | Casts a ray after each physics step. |

@@ -68,6 +68,19 @@ impl Engine {
         u32::from(world.set_max_linear_velocity(value))
     }
 
+    /// Sets the gravity of the world, in world units per second squared.
+    ///
+    /// Returns `1` when both axes are finite; a new value wakes the sleeping bodies.
+    /// Returns `0` and keeps the previous value when one is refused,
+    /// or when `physics_init` has not run.
+    /// Cannot fail: returns 0 or 1 from physics_set_gravity; a refused value keeps the previous gravity in set_gravity.
+    pub fn physics_set_gravity(&mut self, x: f32, y: f32) -> u32 {
+        let Some(world) = self.physics2d.world.as_mut() else {
+            return 0;
+        };
+        u32::from(world.set_gravity(x, y))
+    }
+
     /// Set the quality preset of the world (`preset` as `QualityPreset::from_u8`).
     ///
     /// `WorldNotInitialized` when `physics_init` has not run.

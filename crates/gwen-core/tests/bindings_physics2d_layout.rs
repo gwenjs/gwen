@@ -47,13 +47,14 @@ fn assert_section(child_file: &str, exports: &[&str]) {
     );
 }
 
-const WORLD_EXPORTS: [&str; 9] = [
+const WORLD_EXPORTS: [&str; 10] = [
     "physics_init",
     "physics_step",
     "physics_set_transform_checks",
     "physics_take_transform_conflicts",
     "physics_take_disabled_slots",
     "physics_set_max_linear_velocity",
+    "physics_set_gravity",
     "physics_set_quality",
     "physics_set_event_coalescing",
     "physics_set_global_ccd_enabled",
@@ -131,7 +132,7 @@ fn query_exports_without_vec() {
 }
 
 #[test]
-fn world_holds_the_nine_world_exports_and_bindings_holds_none() {
+fn world_holds_the_ten_world_exports_and_bindings_holds_none() {
     assert_section("bindings/physics2d/world.rs", &WORLD_EXPORTS);
 }
 

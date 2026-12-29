@@ -48,6 +48,7 @@ export {
   useShapeCast,
   useOverlap,
   useJoint,
+  useGravity,
 } from "./composables/index";
 export type {
   BoxColliderOptions,
@@ -55,6 +56,8 @@ export type {
   CapsuleColliderOptions,
   CharacterControllerOpts,
   UseCharacterControllerHandle,
+  GravityOptions,
+  UseGravityHandle,
 } from "./composables/index";
 export type {
   StaticBodyOptions,

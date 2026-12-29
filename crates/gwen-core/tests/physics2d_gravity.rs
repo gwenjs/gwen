@@ -13,9 +13,7 @@
 )]
 
 use gwen_core::bindings::Engine;
-use gwen_core::physics2d::{
-    BodyOptions, BodyType, ColliderOptions, Physics2DError, PhysicsWorld,
-};
+use gwen_core::physics2d::{BodyOptions, BodyType, ColliderOptions, Physics2DError, PhysicsWorld};
 
 const DT: f32 = 1.0 / 60.0;
 /// A body at rest sleeps after 2 s: 4 steps of the longest delta are enough.
@@ -66,7 +64,7 @@ fn pull(world: &mut PhysicsWorld) -> Result<(f32, f32), Physics2DError> {
 
 #[test]
 fn set_gravity_stores_or_refuses() -> Result<(), Physics2DError> {
-    let mut engine = Engine::new(4);
+    let mut engine = Engine::new(4).map_err(Physics2DError::Core)?;
     assert_eq!(engine.physics_set_gravity(0.0, 1.0), 0, "no world");
     engine.physics_init(0.0, 0.0, 4, None)?;
     assert_eq!(engine.physics_set_gravity(f32::NAN, 1.0), 0);
@@ -113,8 +111,22 @@ fn one_way_side_follows_the_sign() -> Result<(), Physics2DError> {
     let mut world = PhysicsWorld::new(0.0, 10.0);
     body(&mut world, 0, BodyType::Fixed, (0.0, 0.0), (2.0, 0.5), true)?;
     assert_eq!(world.set_gravity(0.0, -10.0), true);
-    body(&mut world, 1, BodyType::Dynamic, (-1.0, 1.1), (0.4, 0.5), false)?;
-    body(&mut world, 2, BodyType::Dynamic, (1.0, -1.5), (0.4, 0.5), false)?;
+    body(
+        &mut world,
+        1,
+        BodyType::Dynamic,
+        (-1.0, 1.1),
+        (0.4, 0.5),
+        false,
+    )?;
+    body(
+        &mut world,
+        2,
+        BodyType::Dynamic,
+        (1.0, -1.5),
+        (0.4, 0.5),
+        false,
+    )?;
     assert_eq!(world.set_linear_velocity(2, 0.0, 8.0), true);
     steps(&mut world, 20, DT)?;
     let held = y(&world, 1);

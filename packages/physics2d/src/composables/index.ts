@@ -28,3 +28,5 @@ export { useRaycast } from "./use-raycast";
 export { useShapeCast } from "./use-shape-cast";
 export { useOverlap } from "./use-overlap";
 export { useJoint } from "./use-joint";
+export { useGravity } from "./use-gravity";
+export type { GravityOptions, UseGravityHandle } from "./use-gravity";

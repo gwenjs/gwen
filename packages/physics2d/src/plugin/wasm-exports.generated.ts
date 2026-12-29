@@ -538,6 +538,15 @@ export interface Physics2DWasmBridge {
    */
   physics_set_global_ccd_enabled(enabled: number): void;
   /**
+   * Sets the gravity of the world, in world units per second squared.
+   *
+   * Returns `1` when both axes are finite; a new value wakes the sleeping bodies.
+   * Returns `0` and keeps the previous value when one is refused,
+   * or when `physics_init` has not run.
+   * Cannot fail: returns 0 or 1 from physics_set_gravity; a refused value keeps the previous gravity in set_gravity.
+   */
+  physics_set_gravity(x: number, y: number): number;
+  /**
    * Set the next kinematic position (with angle) of a 2D body.
    *
    * # Parameters

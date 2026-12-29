@@ -70,6 +70,32 @@ export default defineConfig({
 `physics2dVitePlugin` est supprimé. Une config Vite manuelle exige le module physics et `gwen()` dans la config Vite.
 :::
 
+## Un niveau avec sa propre gravité
+
+`useGravity(options)` donne au monde la gravité d'une scène. Appelez-le dans la factory de `defineScene`.
+
+```ts check
+import { defineScene, onEnter } from "@gwenjs/core/scene";
+import { useGravity } from "@gwenjs/physics2d";
+
+export const Moon = defineScene("docs-physics2d-moon-fr", () => {
+  const gravity = useGravity({ y: 80 }); // unités du monde par seconde au carré
+
+  onEnter(() => {
+    // Plus tard, dans la même scène : tout tombe vers le haut.
+    gravity.set({ y: -80 });
+  });
+});
+```
+
+- Les options sont `{ x?, y? }`, en unités du monde par seconde au carré. Un axe omis est celui de `gravity` dans la configuration, pour `set` aussi : `set` donne une valeur entière.
+- La gravité tient du `onEnter` de la scène jusqu'à ce qu'on la quitte. Une scène gardée endormie la rend, et la reprend à son réveil.
+- La dernière scène entrée l'emporte. Un calque avec sa propre gravité masque celle de la scène du dessous jusqu'à sa fermeture. Sans aucune scène, la configuration s'applique.
+- Un héros cinématique ajoute sa propre gravité : passez le même nombre aux deux.
+- `gravityScale` multiplie toujours.
+- Une plateforme à sens unique et un personnage suivent le signe de Y : avec une gravité vers le haut, ils retiennent par dessous. Avec une gravité de 0 en Y, une plateforme à sens unique retient son côté +Y, comme avec la configuration.
+- Un nombre non fini lève [`PHYSICS2D:INVALID_GRAVITY`](/fr/api/physics2d#usegravity-options).
+
 ## Comportement Rapier 0.36
 
 Rapier limite la vitesse linéaire après chaque sous-pas du solveur. Le plafond par défaut est 400 × `pixelsPerMeter` unités monde par seconde (20000 à 50). `maxLinearVelocity` règle le plafond de GWEN et ce plafond Rapier (`set_max_linear_velocity` dans `crates/gwen-core/src/physics2d/world.rs` et `crates/gwen-core/src/physics3d/world.rs`). Un nouveau monde 2D part de 400 fois son unité de longueur, un monde 3D de 400 (`DEFAULT_MAX_LINEAR_VELOCITY` dans `crates/gwen-core/src/physics2d/world.rs` et `crates/gwen-core/src/physics3d/world.rs`). Une valeur non finie, nulle ou négative est refusée et les deux plafonds restent.
@@ -731,6 +757,7 @@ onUpdate(() => {
 | `usePolygonCollider(opts)` | `PolygonColliderHandle` | Ajoute un polygone convexe au corps de l'acteur. |
 | `usePolylineCollider(opts)` | `PolylineColliderHandle` | Ajoute une polyligne au corps de l'acteur. |
 | `useJoint(opts)` | `UseJointHandle` | Joint deux corps. Voir [Joints](#joints). |
+| `useGravity(opts?)` | `UseGravityHandle` | Donne au monde la gravité d'une scène. |
 | `castRay(physics, opts, out?)` | `RaycastResult` | Lance un rayon tout de suite. |
 | `castShape(physics, opts, out?)` | `RaycastResult` | Déplace une forme tout de suite. |
 | `useRaycast(opts)` | `UseRaycastHandle` | Lance un rayon après chaque pas de physique. |

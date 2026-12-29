@@ -220,6 +220,33 @@ impl PhysicsWorld {
         self.integration_params.max_ccd_substeps = cfg.max_ccd_substeps;
     }
 
+    /// Stores `(x, y)`, in world units per second squared, when both are finite.
+    ///
+    /// A new value wakes each dynamic body that sleeps; the same value wakes nothing. A disabled
+    /// body, a dormant one too, stays as it is. Returns `false` and keeps the old value otherwise.
+    pub fn set_gravity(&mut self, x: f32, y: f32) -> bool {
+        if !x.is_finite() || !y.is_finite() {
+            return false;
+        }
+        let gravity = Vector::new(x, y);
+        if gravity == self.gravity {
+            return true;
+        }
+        self.gravity = gravity;
+        // Listed first: a wake borrows the set. Waking one body wakes its island.
+        let sleepers: Vec<RigidBodyHandle> = self
+            .rigid_body_set
+            .iter()
+            .filter(|(_, body)| body.is_dynamic() && body.is_enabled() && body.is_sleeping())
+            .map(|(handle, _)| handle)
+            .collect();
+        for handle in sleepers {
+            self.island_manager
+                .wake_up(&mut self.rigid_body_set, handle, true);
+        }
+        true
+    }
+
     /// Merges the contact events of a step, per pair of colliders: the first one stays, and the
     /// last one when it is of the other kind. Off until called; it applies from the next step.
     pub fn set_event_coalescing(&mut self, on: bool) {
