@@ -27,9 +27,31 @@ type BringerArgument<Options extends object, Brings extends GwenBroughtModules> 
   ? unknown
   : DeepPartial<Options>) & { readonly modules?: GwenSlotOverrides<Brings> };
 
+/** The field `modules` of the factory: nothing to type for a module that brings none. */
+type FactorySlots<Options, Brings> = string extends keyof Brings
+  ? unknown
+  : Brought<Options, Brings>;
+
+/** The argument of the call, `modules` included for a module that brings others. */
+type FactoryArgument<
+  Options extends object,
+  Brings extends GwenBroughtModules,
+> = string extends keyof Brings ? DeepPartial<Options> : BringerArgument<Options, Brings>;
+
+/** What the call returns: it keeps the typed slots of a module that brings others. */
+type FactoryCall<
+  Options extends object,
+  Brings extends GwenBroughtModules,
+> = string extends keyof Brings
+  ? GwenModuleCall<Options>
+  : GwenModuleCall<Options, Brings> & { readonly module: Brought<Options, Brings> };
+
 /**
  * A module returned by `defineGwenModule()`: its definition, and a call that makes an entry
  * of `modules` from partial options.
+ *
+ * The type is an intersection, its conditions are inside: TypeScript then keeps its name in the
+ * declarations of a package. A conditional type at the top would be written out in full.
  *
  * @template Options - The options shape of the module.
  * @template Brings - The modules it brings, by slot name. `never` when it brings none.
@@ -37,13 +59,9 @@ type BringerArgument<Options extends object, Brings extends GwenBroughtModules> 
 export type GwenModuleFactory<
   Options extends object = Record<string, never>,
   Brings extends GwenBroughtModules = never,
-> = string extends keyof Brings
-  ? GwenModule<Options> & ((options?: DeepPartial<Options>) => GwenModuleCall<Options>)
-  : GwenModule<Options> &
-      Brought<Options, Brings> &
-      ((
-        options?: BringerArgument<Options, Brings>,
-      ) => GwenModuleCall<Options, Brings> & { readonly module: Brought<Options, Brings> });
+> = GwenModule<Options> &
+  FactorySlots<Options, Brings> &
+  ((options?: FactoryArgument<Options, Brings>) => FactoryCall<Options, Brings>);
 
 /** Makes the module a function that returns its call. The definition stays on the function. */
 export function toModuleFactory<Options extends object, Brings extends GwenBroughtModules>(
