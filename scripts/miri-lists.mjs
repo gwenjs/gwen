@@ -46,6 +46,7 @@ export const LEGS = [
     "2d-character",
     "physics2d",
     ...named("", "physics2d_character physics2d_character_platform physics2d_character_meet"),
+    { file: "physics2d_character_push" },
   ),
   leg("2d-joint", "physics2d", { file: "physics2d_joint" }),
   // One scene only: the others are far too slow, and the seam code has no unsafe. 691 s on a Mac.
@@ -145,6 +146,12 @@ export const LEFT_OUT = [
     `
       carried_sideways carried_up carried_down two_heroes_carried one_way_from_below
       one_way_from_side one_way_from_above one_way_turned one_way_moving jump_on_rising_platform`,
+  ),
+  ...left(
+    "physics2d_character_push",
+    1278,
+    "door_listed took this time on a Mac, the others have more frames",
+    "door_listed guide_loop with_gravity top_view thin_wall enemy_pushes",
   ),
   ...left("physics2d_character_meet", 600, "over 10 min", "ground"),
   ...left("physics2d_character_meet", 371, SLOW, "same_move"),

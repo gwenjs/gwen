@@ -185,6 +185,9 @@ test("left out tests run in no leg and have a reason and time", async () => {
       .split(" ")
       .map((name) => `physics2d_character_platform::${name}`);
   const meet = ["ground", "same_move", "near"].map((name) => `physics2d_character_meet::${name}`);
+  const push = "door_listed guide_loop with_gravity top_view thin_wall enemy_pushes"
+    .split(" ")
+    .map((name) => `physics2d_character_push::${name}`);
   const meet3d = ["same_move", "ground", "near", "behind"].map(
     (t) => `physics3d_character_meet::${t}`,
   );
@@ -208,6 +211,7 @@ test("left out tests run in no leg and have a reason and time", async () => {
       ...character,
       ...platform,
       ...meet,
+      ...push,
       ...meet3d,
       ...joint,
       ...motors,
