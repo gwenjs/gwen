@@ -377,6 +377,8 @@ export abstract class EngineCollaborators {
       inFrame: () => this._loop.inFrame,
       whenIdle: () => this._loop.whenIdle(),
       publishTransforms: () => updateTransformsReported(this._bridge, this._policy),
+      holdsPlugin: (plugin) => this._pluginRegistry.pluginNamed(plugin.name) === plugin,
+      reportTeardown: (plugin, error) => this._policy.reportTeardown(plugin, error),
     });
   }
 }

@@ -1,5 +1,6 @@
 import type { ComponentDef, LiveQuery } from "@gwenjs/schema";
 import type { EntityId } from "./engine-api";
+import type { GwenPlugin } from "./engine-types";
 import { CoreErrorCodes } from "../errors.generated.js";
 import { systemDepthOf } from "../context/system-depth.js";
 
@@ -16,6 +17,8 @@ interface EngineInternalOps {
   inFrame(): boolean;
   whenIdle(): Promise<void>;
   publishTransforms(): void;
+  holdsPlugin(plugin: GwenPlugin): boolean;
+  reportTeardown(plugin: GwenPlugin, error: unknown): void;
 }
 
 const engineInternals = new WeakMap<object, EngineInternalOps>();
@@ -92,6 +95,19 @@ export function whenFrameIdle(engine: EngineParts7): Promise<void> {
  */
 export function publishTransforms(engine: EngineParts7): void {
   engineInternals.get(engine)?.publishTransforms();
+}
+
+/**
+ * True when `plugin` itself is installed, not another one of its name: its teardown is still to
+ * run. False for a non-engine. @internal
+ */
+export function holdsPlugin(engine: EngineParts7, plugin: GwenPlugin): boolean {
+  return engineInternals.get(engine)?.holdsPlugin(plugin) ?? false;
+}
+
+/** Tell that the teardown of `plugin` threw, as for an installed one. @internal */
+export function reportTeardown(engine: EngineParts7, plugin: GwenPlugin, error: unknown): void {
+  engineInternals.get(engine)?.reportTeardown(plugin, error);
 }
 
 /**

@@ -12,6 +12,9 @@
  * destroyed, and it is not isolated. Inner hooks move only when the plugin
  * exposes `_pause`. A developer pause survives a scene resume.
  *
+ * A handle ends its own system, by instance: a system whose name is already in use ends with its
+ * scene like any other.
+ *
  * @example
  * ```typescript
  * const combat = useSystem(CombatSystem(player))
@@ -30,9 +33,11 @@
  * ```
  */
 
+import { engineContext } from "../../engine/context";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { HOT_FACTORY } from "../../system/runtime/dev-seam.js";
 import type { DiscoverablePlugin } from "../../system/runtime/define-system";
+import { endAfterStop, endSystem } from "./system-end.js";
 
 /** Key of the `SystemHandle` on the wrapper `createSystemHandle` built. */
 export const HOT_HANDLE: unique symbol = Symbol("gwen.hot.handle");
@@ -63,6 +68,14 @@ function isScopedPlugin(p: MaybeScopedPlugin): p is DiscoverablePlugin {
   return typeof p._pause === "function";
 }
 
+/** What `engine.stop()` calls on a handle in place of `destroy()`. */
+const stopping = new WeakMap<SystemHandle, () => void>();
+
+/** `destroy()` as `engine.stop()` needs it: the system still hears `engine:stop`, then ends. */
+export function destroyAtStop(handle: SystemHandle): void {
+  stopping.get(handle)?.();
+}
+
 // ─── Public interface ─────────────────────────────────────────────────────────
 
 /**
@@ -88,8 +101,13 @@ export interface SystemHandle {
   resume(): void;
 
   /**
-   * Set `_destroyed`. `active` stays false afterwards.
-   * `resume()` and `_sceneResume()` do not clear the flag.
+   * End the system for good: none of its handlers runs after this call, its `onCleanup` runs once,
+   * `active` stays false and a hot swap of its definition does not bring it back. `resume()`, a
+   * second call and the leave of the scene add nothing. A cleanup that throws is reported on the error bus and on
+   * `plugin:error`, not thrown.
+   *
+   * A plain plugin (not made by `defineSystem`) only gets `active` false: the leave of its scene
+   * uninstalls it.
    */
   destroy(): void;
 
@@ -158,6 +176,8 @@ export function createSystemHandle(inner: MaybeScopedPlugin): {
   let _userPaused = false;
   let _scenePaused = false;
   let _destroyed = false;
+  // The engine of the scene factory. A handle made outside one only takes the flag.
+  const engine = engineContext.tryUse() ?? undefined;
 
   const isIsolatedNow = (): boolean => {
     return typeof inner._isIsolated === "function" && Boolean(inner._isIsolated());
@@ -165,6 +185,12 @@ export function createSystemHandle(inner: MaybeScopedPlugin): {
 
   /** A system is active only when none of its inactive flags are set and it is not isolated. */
   const isActive = (): boolean => !_userPaused && !_scenePaused && !_destroyed && !isIsolatedNow();
+
+  const destroyWith = (end: typeof endAfterStop): void => {
+    if (_destroyed) return;
+    _destroyed = true;
+    if (engine !== undefined && isScopedPlugin(inner)) end(engine, inner, plugin);
+  };
 
   const handle: SystemHandle = {
     pause(): void {
@@ -179,7 +205,7 @@ export function createSystemHandle(inner: MaybeScopedPlugin): {
     },
 
     destroy(): void {
-      _destroyed = true;
+      destroyWith(endSystem);
     },
 
     get active(): boolean {
@@ -225,6 +251,8 @@ export function createSystemHandle(inner: MaybeScopedPlugin): {
     if (linked !== undefined) Object.defineProperty(plugin, HOT_FACTORY, { value: linked });
     Object.defineProperty(plugin, HOT_HANDLE, { value: handle });
   }
+
+  stopping.set(handle, () => destroyWith(endAfterStop));
 
   return { plugin, handle };
 }
