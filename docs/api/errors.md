@@ -344,7 +344,7 @@ Cause. A field does not match the expected shape. `resolveGwenConfig` reports an
 
 ### APP:CONFIG_CONFLICT {#app-config-conflict}
 
-Cause. In `GwenApp.setupModules`, two modules declare different core builds in `meta.coreBuild.id`, an explicit `engine.variant` differs from the declared core build, two modules share one `configKey`, or a `configKey` is reserved. The message names both sides. Fix. Load modules that declare the same core build, or remove the module that declares another one. Set `engine.variant` to the declared core build, or remove it. Keep one owner per `configKey`.
+Cause. In `GwenApp.setupModules`, two modules declare different core builds in `meta.coreBuild.id`, an explicit `engine.variant` differs from the declared core build, two modules share one `configKey`, a `configKey` is reserved, or two modules, neither above the other, give two values for one option of a module they bring or change one of its slots in two ways. The message names both sides. Fix. Load modules that declare the same core build, or remove the module that declares another one. Set `engine.variant` to the declared core build, or remove it. Keep one owner per `configKey`. For two values or two changes, write the line the message gives.
 <!-- errors-table:end APP -->
 
 ## @gwenjs/vite

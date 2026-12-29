@@ -539,6 +539,8 @@ export const tuned = platformer({
 
 Les modules apportés s'exécutent avant le vôtre. Le jeu l'emporte sur votre module, qui l'emporte sur les valeurs par défaut. `false` retire le module pour votre module seulement.
 
+Deux modules en désaccord, aucun au-dessus de l'autre, font échouer le build : le message donne la ligne à écrire dans votre config. Une liste est remplacée, jamais fusionnée.
+
 ## Entrées de contrat {#contract-entries}
 
 Un paquet qui dessine n'a pas à nommer un renderer. Il importe une entrée de contrat, `#gwen/<entry>`, et le build lie cette entrée au module du projet qui l'implémente. Les entrées sont les clés de `GwenContractEntries` (`visual`, `hud`).
