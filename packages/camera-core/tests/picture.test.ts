@@ -140,6 +140,33 @@ describe("the pictures of a camera with no place", () => {
     await show(engine, 1, SHORT);
     expect(cameras.get("minimap")?.worldTransform.position).toEqual({ x: 7, y: 8, z: 0 });
     expect(engine.getComponent(onPath, CameraPath)?.progress).toBe(0);
+
+    // At equal priority a picture shows what the step shows: the last one in query order.
+    const tie = await openGame();
+    addCameraShake(tie, addCamera(tie, { x: 100, noPlace: 0 }), 0);
+    await tie.startExternal();
+    const tied = pictures(tie);
+    await untilStep(tie);
+    addCamera(tie, { x: 200, noPlace: 0 });
+    await show(tie, 1, SHORT);
+    await untilStep(tie);
+    addCameraShake(tie, addCamera(tie, { x: 300, noPlace: 0 }), 0);
+    await show(tie, 1, SHORT);
+    expect([...new Set(tied)]).toEqual(["100,0", "300,0"]);
+  });
+
+  it("highest left drawn", async () => {
+    const engine = await openGame();
+    const top = addCamera(engine, { priority: 10, x: 100, noPlace: 0 });
+    addCamera(engine, { priority: 5, x: 200, noPlace: 0 });
+    await engine.startExternal();
+    const seen = pictures(engine);
+    await untilStep(engine);
+    seen.length = 0;
+    engine.destroyEntity(top);
+    addCamera(engine, { priority: 0, x: 300, noPlace: 0 });
+    await show(engine, 1, SHORT);
+    expect(seen).toEqual(["200,0"]); // the hidden one, not blended from the destroyed one
   });
 
   it("pushed left alone", async () => {
