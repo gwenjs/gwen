@@ -33,4 +33,21 @@ describe("docs of the message on the page", () => {
       expect(bus).toContain("server.hmr.overlay: false");
     }
   });
+
+  it("package call", () => {
+    for (const lang of ["docs", "docs/fr"]) {
+      const bus = section(`${lang}/advanced/error-bus.md`);
+      const call = [
+        "engine.errors.emit(",
+        "showOnPage: true",
+        "`target`",
+        "`source`",
+        "engine.stop()",
+      ];
+      expect(call.filter((word) => !bus.includes(word))).toEqual([]);
+      const debug = section(`${lang}/advanced/debug-mode.md`);
+      const rules = ["showOnPage: true", "`target`", "`source`", "`code`"];
+      expect(rules.filter((word) => !debug.includes(word))).toEqual([]);
+    }
+  });
 });
