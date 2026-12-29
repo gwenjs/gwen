@@ -3,7 +3,7 @@
  * keeps the old one when that fails (`server restart failed`): what serves a request changes only
  * once the new server has passed every `configureServer`.
  */
-import type { ViteDevServer } from "vite";
+import type { Plugin, ViteDevServer } from "vite";
 import { bindServerDisposal } from "./hmr/server.js";
 
 export interface Swap {
@@ -48,7 +48,35 @@ export function createLoadSwap(): LoadSwap {
       return () => {
         running = server;
         for (const take of waiting.splice(0)) take();
+        // A file asked before the swap was transformed with the old state.
+        for (const { moduleGraph } of Object.values(server.environments)) {
+          moduleGraph.invalidateAll();
+        }
       };
+    },
+  };
+}
+
+/** `plugin` whose `configResolved` waits for the swap: what it reads there serves requests. */
+export function resolvedAtSwap<Api>(plugin: Plugin<Api>, swap: Swap): Plugin<Api> {
+  const hook = plugin.configResolved;
+  if (typeof hook !== "function") return plugin;
+  return {
+    ...plugin,
+    configResolved(config) {
+      swap.take(() => void hook.call(this, config));
+    },
+  };
+}
+
+/** `plugin` whose synchronous `buildStart`, when it runs before the swap, runs again at it. */
+export function startedAgain<Api>(plugin: Plugin<Api>, swap: Swap): Plugin<Api> {
+  const hook = plugin.buildStart;
+  if (typeof hook !== "function") return plugin;
+  return {
+    ...plugin,
+    buildStart(options) {
+      swap.again(() => void hook.call(this, options));
     },
   };
 }

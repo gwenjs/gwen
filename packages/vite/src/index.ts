@@ -31,7 +31,7 @@ import {
 } from "./hmr/server.js";
 import { gwenFeaturesPlugin } from "./plugins/features.js";
 import { gwenHmrPlugin } from "./plugins/hmr.js";
-import { createLoadSwap } from "./load-state.js";
+import { createLoadSwap, resolvedAtSwap, startedAgain } from "./load-state.js";
 import { pluginSrcPlugin, rootPlugins, type RootedPlugins } from "./plugin-src.js";
 import { createProjectPlugins, isMissingConfig, type RootOption } from "./project-plugins.js";
 import type { LocalPluginsDirOption } from "./plugins/local-plugins.js";
@@ -176,7 +176,6 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       : BUILT_IN_UNITS,
     autoImports: _sharedAutoImports,
     debug: optimizerDebug(options.optimizer),
-    swap,
   });
 
   function loadManifest(): string {
@@ -543,35 +542,43 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     () => ({ ..._next?.rooted.config.features, ...options.features }),
     undefined,
     () => _next?.app.features.list(),
-    swap,
   );
 
   return [
     mainPlugin,
-    featuresPlugin,
+    resolvedAtSwap(featuresPlugin, swap),
     pipeline,
-    gwenHmrPlugin(pipeline.api, {}, { variant: () => _next?.rooted.config.engine.variant, swap }),
+    resolvedAtSwap(
+      gwenHmrPlugin(pipeline.api, {}, { variant: () => _next?.rooted.config.engine.variant, swap }),
+      swap,
+    ),
     gwenEngineEntryPlugin(
       () => _app?.contractLinks,
       () => _app?.contractClashes,
     ),
-    prebundlePlugin(
-      () => _next?.app,
-      () => {
-        const config = _next?.rooted.config;
-        return {
-          pluginsDir: config && (config.localPluginsDir ?? "src/plugins"),
-          plugins: [...(config?.plugins ?? []), ...(config?.logger?.providers ?? [])],
-        };
-      },
+    resolvedAtSwap(
+      prebundlePlugin(
+        () => _next?.app,
+        () => {
+          const config = _next?.rooted.config;
+          return {
+            pluginsDir: config && (config.localPluginsDir ?? "src/plugins"),
+            plugins: [...(config?.plugins ?? []), ...(config?.logger?.providers ?? [])],
+          };
+        },
+      ),
+      swap,
     ),
     gwenDevStripPlugin(),
-    gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }, swap),
-    gwenHooksPlugin({ autoImports: _sharedAutoImports }, swap),
+    startedAgain(gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }), swap),
+    startedAgain(gwenHooksPlugin({ autoImports: _sharedAutoImports }), swap),
     gwenLocalPluginsPlugin(localPluginsScan),
-    gwenWasmModulesDtsPlugin({
-      dirs: () => [_resolved?.localPluginsDir, _resolved?.localModulesDir],
-    }),
+    startedAgain(
+      gwenWasmModulesDtsPlugin({
+        dirs: () => [_resolved?.localPluginsDir, _resolved?.localModulesDir],
+      }),
+      swap,
+    ),
     pluginSrcPlugin(() => _rooted, featuresPlugin.api),
     // Last: the plugins of the project come after those of GWEN, as if written after `gwen()`.
     project.item,

@@ -16,7 +16,6 @@ import type { Plugin, Rolldown } from "vite";
 import { definesOf, leftOutWarning, planFeatures, resolveFeatures } from "../features/flags.js";
 import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
 import { FeatureGraph } from "../features/graph.js";
-import { NOW, type Swap } from "../load-state.js";
 import type { DeclaredRule, FeatureUse, ModuleFeatureInput } from "../features/names.js";
 import { createPackageLookup } from "../features/package-of.js";
 import type { ScanTiming } from "../features/graph.js";
@@ -57,13 +56,11 @@ function shownPath(root: string, id: string): string {
  * @param timing - The idle limit of the scan and the clock it reads. Not an option of `gwen()`:
  *   only a test gives one. A scan that makes no progress for the limit fails the build with
  *   `VITE:FEATURE_SCAN_TIMEOUT`.
- * @param swap - When the plan of a restart takes the place of the running one.
  */
 export function gwenFeaturesPlugin(
   features: () => FeaturesOption | undefined = () => undefined,
   timing?: ScanTiming,
   modules: () => readonly ModuleFeatureInput[] | undefined = () => undefined,
-  swap: Swap = NOW,
 ): Plugin<GwenFeaturesApi> {
   let build = false;
   let root = process.cwd();
@@ -150,16 +147,8 @@ export function gwenFeaturesPlugin(
       build = env.command === "build";
       const option = features() ?? {};
       const scenes = statSync(join(root, "src", "scenes"), { throwIfNoEntry: false });
-      const next = planFeatures(
-        option,
-        { scenes: scenes?.isDirectory() === true },
-        modules() ?? [],
-      );
-      // The running server keeps failing, or not, on the features of its own config.
-      swap.take(() => {
-        plan = next;
-        guarded = [...next.fixed.values()].some((value) => !value.on);
-      });
+      plan = planFeatures(option, { scenes: scenes?.isDirectory() === true }, modules() ?? []);
+      guarded = [...plan.fixed.values()].some((value) => !value.on);
       if (!build) {
         // Dev: an absent flag reads as on. Only what the option fixes is defined.
         const fixed = new Map<string, boolean>();
@@ -167,11 +156,11 @@ export function gwenFeaturesPlugin(
           if (value !== undefined) fixed.set(name, value);
         }
         open = new Set();
-        return { define: definesOf(next, fixed) };
+        return { define: definesOf(plan, fixed) };
       }
-      const certain = resolveFeatures(next, undefined);
-      open = new Set(next.table.filter((entry) => !certain.has(entry.name)).map((e) => e.flag));
-      return { define: definesOf(next, certain) };
+      const certain = resolveFeatures(plan, undefined);
+      open = new Set(plan.table.filter((entry) => !certain.has(entry.name)).map((e) => e.flag));
+      return { define: definesOf(plan, certain) };
     },
 
     async buildStart({ input }) {
