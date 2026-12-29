@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { stampVersion } from "./stack/version.mjs";
+import { asUser, cachedPorts, run, verdaccioStandIn } from "./fixtures/stack-mini-registry.mjs";
 import {
   applyOverlay,
   assertOneCopy,
@@ -271,5 +272,23 @@ test("overlay swaps the old manifests and stamps their ranges", () => {
     assert.equal(physics.dependencies["@gwenjs/core"], `^${earlier}`);
     assert.equal(JSON.stringify(vite).includes("workspace:"), false);
     assert.equal(JSON.stringify(physics).includes("workspace:"), false);
+  });
+});
+test("the install of the fixture reads the cache of the run", async () => {
+  await asUser(async ({ dir, cache }) => {
+    const stack = join(dir, "stack");
+    const names = ["app", "core", "kit", "schema"];
+    const deps = Object.fromEntries(names.map((name) => [`@gwenjs/${name}`, `^${earlier}`]));
+    const packages = REQUIRED_PACKAGES.map((name) =>
+      entry(name, name === "@gwenjs/vite" ? deps : {}),
+    );
+    writeStack(stack, packages, earlier);
+    const standIn = verdaccioStandIn(dir);
+    const args = [join(root, "scripts/stack/one-copy.mjs"), "--out", stack];
+    const env = { ...process.env, GWEN_STACK_VERDACCIO: standIn.bin };
+    const result = await run(process.execPath, args, { env });
+    assert.equal(result.status, 0, result.output);
+    const { port } = JSON.parse(readFileSync(standIn.report, "utf8"));
+    assert.equal(cachedPorts(cache).includes(port), false, "the user cache holds the run's port");
   });
 });
