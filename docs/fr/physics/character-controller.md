@@ -119,7 +119,7 @@ Limites connues :
 - Un héros qui démarre dans un mur n'en est pas repoussé.
 - Sous 0.002 de sa hauteur par frame, une capsule peut rester collée à une marche.
 - Sur une même polyline à sens unique dont un plafond revient au-dessus du sol, un héros qui touche le plafond de la tête perd le sol : utilisez deux polylines.
-- Un héros fait de plusieurs colliders peut finir derrière un mur mince (0.1 ou 0.2 m) contre lequel un corps le pousse. Sur 96 000 parties au hasard : 42 avec une boîte et deux boules dessous, 2 avec une seule capsule, aucune avec une seule boîte.
+- Un héros fait de plusieurs colliders peut finir derrière un mur mince (0.1 ou 0.2 m) contre lequel un corps le pousse. Sur 96 000 parties au hasard : 46 avec une boîte et deux boules dessous, 1 avec une seule capsule, aucune avec une seule boîte.
 
 ## Rencontrer d'autres corps
 
