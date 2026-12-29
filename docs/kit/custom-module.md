@@ -156,6 +156,8 @@ export default defineGwenModule({
 
 Drop this file and the module is active. No `gwen.config.ts` change needed.
 
+A `src` that starts with `./` or `../` is read from the root of the game. It is not read from the folder of the file that writes it, nor from the folder of the command. A module of a package writes the name of its package instead, such as `my-kit/plugin`. When no file is there, the build and the dev server stop with `VITE:PLUGIN_FILE_NOT_FOUND` ([Errors](/api/errors#vite-plugin-file-not-found)).
+
 ### Name Inference
 
 `defineGwenModule()` requires `meta.name`. A call without it throws `KIT:MODULE_INVALID` with `fields` `["meta.name"]`.
