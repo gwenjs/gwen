@@ -14,6 +14,7 @@ import {
   type GwenModuleBare,
   type GwenModuleCall,
 } from "@gwenjs/kit/module";
+import type { GwenSlotOverrides } from "@gwenjs/schema";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { GwenApp } from "../src/app.js";
 import { GwenAppConfigError } from "../src/config-error.js";
@@ -108,6 +109,21 @@ async function outcome(modules: readonly Entry[]) {
   const { issues } = await refusal(modules);
   if (issues.length === 0) return Object.fromEntries(got);
   return [...issues.map((issue) => `${issue.path} | ${issue.received}`), ...ran];
+}
+
+/** The call of `module` with the key `modules`. */
+function changed(module: GwenModuleBare, modules: GwenSlotOverrides): GwenModuleCall {
+  return { ...module(), modules };
+}
+
+/** `GwenApp.modules` of a game. The message of its refusal otherwise. */
+async function listed(modules: readonly Entry[]) {
+  try {
+    return (await setup(modules)).modules;
+  } catch (error) {
+    if (!(error instanceof GwenAppConfigError)) throw error;
+    return error.message;
+  }
 }
 
 const tweenOptions = (app: GwenApp): unknown =>
@@ -456,53 +472,295 @@ describe("a module brought by a module", () => {
     });
   });
 
-  it("slot change refused", async () => {
-    let loads = 0;
+  it("slot options at two levels", async () => {
     const low = leaf("low");
-    const other = leaf("other");
     const inner = defineGwenModule({
       meta: { name: "inner" },
-      modules: () => ({ low: low() }),
+      defaults: { n: 0 },
+      modules: () => ({ low: low({ a: 1, b: 1 }) }),
       setup: (options) => record("inner", options),
     });
     const outer = defineGwenModule({
       meta: { name: "outer" },
-      modules: () => ({ inner: inner({ modules: { low: other } }) }),
-      setup() {},
+      defaults: { n: 0 },
+      modules: () => ({ inner: inner({ n: 7, modules: { low: { a: 3 } } }) }),
+      setup: (options) => record("outer", options),
     });
+
+    expect({
+      kit: await outcome([outer()]),
+      game: await outcome([
+        outer({ n: 1, modules: { inner: { n: 2, modules: { low: { a: 5 } } } } }),
+      ]),
+    }).toEqual({
+      kit: { low: { a: 3, b: 1 }, inner: { n: 7 }, outer: { n: 0 } },
+      game: { low: { a: 5, b: 1 }, inner: { n: 2 }, outer: { n: 1 } },
+    });
+  });
+
+  it("slot module replaced", async () => {
+    const low = leaf("low");
+    const other = leaf("other");
+    const inner = kit("inner", () => ({ low: low({ a: 1 }) }));
+    const below = kit("below", () => ({ inner: changed(inner, { low: { b: 9 } }) }));
+    const writer = kit("writer", () => ({
+      below,
+      inner: changed(inner, { low: other({ a: 2 }) }),
+    }));
+    const top = kit("top", () => ({ writer, inner: changed(inner, { low: { text: "t" } }) }));
+    const far = kit("far", () => ({ other: other({ a: 9 }) }));
+    const ranked = kit("ranked", () => ({ far, inner: changed(inner, { low: other({ a: 2 }) }) }));
+    const brought = (options: object) => ({ name: "other", options, broughtBy: "inner" });
+
+    expect({
+      called: await listed([changed(inner, { low: other({ b: 2 }) })]),
+      bare: await listed([changed(inner, { low: other })]),
+      above: await listed([top()]),
+      ranked: await listed([ranked()]),
+    }).toEqual({
+      called: [brought({ b: 2 }), { name: "inner", options: {} }],
+      bare: [brought({}), { name: "inner", options: {} }],
+      above: expect.arrayContaining([brought({ a: 2, text: "t" })]),
+      ranked: expect.arrayContaining([{ name: "other", options: { a: 2 }, broughtBy: "far" }]),
+    });
+    expect(ran).not.toContain("low");
+  });
+
+  it("slot left empty", async () => {
+    const other = leaf("other");
+    const inner = kit("inner", () => ({ off: false, none: undefined }));
+    const above = kit("above", () => ({
+      inner: changed(inner, { off: other({ a: 3 }) }),
+    }));
+    const brought = (options: object) => ({ name: "other", options, broughtBy: "inner" });
+
+    expect({
+      options: await outcome([changed(inner, { off: { a: 1 }, none: { a: 1 } })]),
+      module: await listed([changed(inner, { none: other({ a: 2 }) })]),
+      ranked: await listed([above(), changed(inner, { off: { b: 1 } })]),
+    }).toEqual({
+      options: { inner: {} },
+      module: [brought({ a: 2 }), { name: "inner", options: {} }],
+      ranked: expect.arrayContaining([brought({ a: 3, b: 1 })]),
+    });
+  });
+
+  it("slot change faults", async () => {
+    const low = leaf("low");
+    const inner = kit("inner", () => ({ low: low(), extra: false }));
+    const boom = kit("boom", () => {
+      throw new Error("no");
+    });
+    const faults = async (modules: GwenSlotOverrides) =>
+      (await refusal([changed(inner, modules)])).issues;
+    const issue = (where: string, expected: string, received: string, owner = "inner") => [
+      { path: `modules.0.modules.${where}`, expected, received, owner },
+    ];
+    const value = "options of the slot, a module, or undefined";
+
+    expect({
+      unknown: await faults({ nope: {} }),
+      leaf: await faults({ low: { modules: { x: { a: 1 } } } }),
+      off: await faults({ low: false }),
+      array: await faults({ low: [5] }),
+      optional: await faults({ low: optionalModule(async () => low()) }),
+      modules: await faults({ low: { modules: [1] } }),
+      threw: (await refusal([changed(boom, { low: {} })])).issues.length,
+      faultless: await faults({ low: { a: 1 }, extra: undefined, nope: undefined }),
+    }).toEqual({
+      unknown: issue("nope", 'a slot of "inner": "low", "extra"', "{}"),
+      leaf: issue("low.modules.x", 'no slot: "low" brings no module', '{"a":1}', "low"),
+      off: issue("low", "options or a module: the slot is not optional", "false"),
+      array: issue("low", value, "[5]"),
+      optional: issue("low", value, '{"kind":"gwen:optional-slot"}'),
+      modules: issue("low.modules", "a record of slot changes", "[1]", "low"),
+      threw: 1,
+      faultless: [],
+    });
+  });
+
+  it("slot changes disagree", async () => {
+    const low = leaf("low");
+    const other = leaf("other");
+    const third = leaf("third");
+    const inner = kit("inner", () => ({ low: low() }));
+    const writes = (name: string, change: object) =>
+      kit(name, () => ({ inner: changed(inner, { low: change }) }));
+    const a = writes("a", other);
+    const b = writes("b", third);
+    const c = writes("c", { a: 5 });
+    const d = writes("d", other);
+    const e = writes("e", low({ a: 1 }));
+    const f = writes("f", low({ a: 2 }));
+    const g = writes("g", low);
+    const top = kit("top", () => ({ a, b, inner: changed(inner, { low: third }) }));
+    const at = "modules.1.modules.inner.modules.low";
+
+    expect((await refusal([a(), b()])).issues).toEqual([
+      {
+        path: at,
+        expected: "one change: change the slot from the game or a module above both",
+        received: 'module "other" from "a", module "third" from "b"',
+        owner: "b",
+      },
+    ]);
+    expect({
+      options: await outcome([a(), c()]),
+      reversed: await outcome([c(), a()]),
+      values: await outcome([e(), f()]),
+      gameOptions: await outcome([a(), b(), changed(inner, { low: { a: 1 } })]),
+      same: await outcome([a(), d()]),
+      bare: await outcome([g(), e()]),
+      kitAbove: await outcome([top()]),
+      gameAbove: await outcome([a(), c(), changed(inner, { low: third })]),
+    }).toEqual({
+      options: [`${at} | module "other" from "a", {"a":5} from "c"`],
+      reversed: [`${at} | {"a":5} from "c", module "other" from "a"`],
+      values: [`${at}.a | 1 from "e", 2 from "f"`],
+      gameOptions: [`${at} | module "other" from "a", module "third" from "b"`],
+      same: { other: {}, inner: {}, a: {}, d: {} },
+      bare: { low: { a: 1 }, inner: {}, g: {}, e: {} },
+      kitAbove: { third: {}, inner: {}, a: {}, b: {}, top: {} },
+      gameAbove: { third: {}, inner: {}, a: {}, c: {} },
+    });
+  });
+
+  it("slot written twice by the game", async () => {
+    const low = leaf("low");
+    const other = leaf("other");
+    const third = leaf("third");
+    const inner = kit("inner", () => ({ low: low() }));
+    const outer = kit("outer", () => ({ inner }));
+    const slot = (change: object) => changed(inner, { low: change });
+    const deep = (change: object) => changed(outer, { inner: { modules: { low: change } } });
+    const p = "modules.0.modules.low";
+    const q = "modules.1.modules.low";
+    const far = "modules.0.modules.inner.modules.low";
+
+    expect({
+      value: (await refusal([slot({ a: 1 }), low({ a: 2 })])).issues,
+      module: (await refusal([deep(other), slot(third)])).issues,
+    }).toEqual({
+      value: [
+        {
+          path: `${p}.a`,
+          expected: "one value: write the option once",
+          received: "1 here, 2 at modules.1.a",
+          owner: "low",
+        },
+      ],
+      module: [
+        {
+          path: far,
+          expected: "one module: write the slot once",
+          received: `module "other" here, module "third" at ${q}`,
+          owner: "inner",
+        },
+      ],
+    });
+    expect({
+      listFirst: await outcome([low({ a: 2 }), slot({ a: 1 })]),
+      nested: await outcome([slot({ rec: { x: 1 } }), low({ rec: { x: 2 } })]),
+      twoSlots: await outcome([deep({ a: 1 }), slot({ a: 2 })]),
+      moduleFirst: await outcome([deep(other), slot({ a: 5 })]),
+      optionsFirst: await outcome([deep({ a: 5 }), slot(other)]),
+      same: await outcome([deep({ a: 1 }), slot({ a: 1, b: 2 })]),
+    }).toEqual({
+      listFirst: ["modules.1.modules.low.a | 1 here, 2 at modules.0.a"],
+      nested: [`${p}.rec.x | 1 here, 2 at modules.1.rec.x`],
+      twoSlots: [`${far}.a | 1 here, 2 at ${q}.a`],
+      moduleFirst: [`${far} | module "other" here, {"a":5} at ${q}`],
+      optionsFirst: [`${far} | {"a":5} here, module "other" at ${q}`],
+      same: { low: { a: 1, b: 2 }, inner: {}, outer: {} },
+    });
+  });
+
+  it("slot change walks on", async () => {
+    const low = leaf("low");
+    const other = leaf("other");
+    const inner = defineGwenModule({
+      meta: { name: "inner" },
+      defaults: { pick: 0 },
+      modules: (options) => ({ low: options.pick === 1 ? other() : low() }),
+      setup: (options) => record("inner", options),
+    });
+    const outer = kit("outer", () => ({ inner }));
+    let calls = 0;
+    const drift = kit("drift", () => ({ low: low({ a: ++calls }) }));
+    const back: GwenModuleBare = kit("back", () => ({ outer }));
+
+    expect({
+      followed: await outcome([changed(outer, { inner: { pick: 1 } })]),
+      limit: await outcome([changed(drift, { low: { b: 1 } })]),
+      cycle: await outcome([changed(outer, { inner: back })]),
+    }).toEqual({
+      followed: { other: {}, inner: { pick: 1 }, outer: {} },
+      limit: ['modules.0 | "drift" still changes them after 64 reads'],
+      cycle: ['modules.0.modules.inner.modules.outer | "outer" brings "back" brings "outer"'],
+    });
+  });
+
+  it("slot change in both list orders", async () => {
+    const low = leaf("low");
+    const other = leaf("other");
+    const inner = kit("inner", () => ({ low: low() }));
+    const outer = kit("outer", () => ({ inner: changed(inner, { low: other }) }));
+    const result = { other: {}, inner: {}, outer: {} };
+
+    expect({
+      innerFirst: await outcome([inner(), outer()]),
+      outerFirst: await outcome([outer(), inner()]),
+    }).toEqual({ innerFirst: result, outerFirst: result });
+  });
+
+  it("slot change removes a cycle", async () => {
+    const other = leaf("other");
+    const one: GwenModuleBare = kit("one", () => ({ two }));
+    const two: GwenModuleBare = kit("two", () => ({ one }));
+    const top = kit("top", () => ({ one: changed(one, { two: other }) }));
+    // The change is found after the cycle is.
+    const mid = kit("mid", () => ({ top }));
+    const far = kit("far", () => ({ mid }));
+    const result = { other: {}, one: {}, top: {} };
+
+    expect({
+      without: (await refusal([one()])).issues.length,
+      after: await outcome([one(), top()]),
+      before: await outcome([top(), one()]),
+      late: await outcome([one(), far()]),
+    }).toEqual({
+      without: 1,
+      after: result,
+      before: result,
+      late: { ...result, mid: {}, far: {} },
+    });
+  });
+
+  it("optional slot refused", async () => {
+    let loads = 0;
+    const low = leaf("low");
     const lazy = kit("lazy", () => ({
       extra: optionalModule(async () => {
         loads += 1;
         return low();
       }),
     }));
-    const later = "list the module in `modules` with its options; slot changes come with #2060";
-    const issue = (where: string, received: string, owner: string) => ({
-      path: where,
-      expected: later,
-      received,
-      owner,
-    });
+    const eager = kit("eager", () => ({ extra: low }));
+    const issue = {
+      path: "modules.0.modules.extra",
+      expected: "list the module in `modules` with its options; optional slots come later",
+      received: "an optional slot",
+      owner: "lazy",
+    };
 
-    expect({
-      game: await refusal([inner({ modules: { low: { a: 2 } } })]),
-      kitCall: (await refusal([outer()])).issues,
-      optional: (await refusal([lazy()])).issues,
-      loads,
-      ran,
-    }).toEqual({
-      game: {
-        code: "APP:CONFIG_INVALID",
-        issues: [issue("modules.0.modules.low", '{"a":2}', "inner")],
-      },
-      kitCall: [issue("modules.0.modules.inner.modules.low", "[function]", "inner")],
-      optional: [issue("modules.0.modules.extra", "an optional slot", "lazy")],
-      loads: 0,
-      ran: [],
+    for (const extra of [undefined, { a: 1 }, low, false, [5], { modules: { x: {} } }] as const) {
+      expect((await refusal([changed(lazy, { extra })])).issues).toEqual([issue]);
+    }
+    expect({ loads, ran }).toEqual({ loads: 0, ran: [] });
+    expect(await outcome([changed(eager, { extra: { a: 1 } })])).toEqual({
+      low: { a: 1 },
+      eager: {},
     });
-
-    await setup([{ ...inner(), modules: { low: undefined } }]);
-    expect(ran).toEqual(["low", "inner"]);
   });
 
   it("kit over kit", async () => {
