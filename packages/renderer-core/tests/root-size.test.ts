@@ -31,7 +31,11 @@ afterEach(async () => {
 });
 
 /** A root of the sizes of the test, which counts how often its width is read. */
-function sizedRoot(width: number, height: number, element = document.createElement("div")) {
+function sizedRoot(
+  width: number,
+  height: number,
+  element: HTMLElement = document.createElement("div"),
+) {
   const root = { element, width, height, reads: 0 };
   Object.defineProperty(element, "clientWidth", {
     get: () => {
