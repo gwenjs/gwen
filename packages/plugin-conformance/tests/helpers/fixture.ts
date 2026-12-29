@@ -26,10 +26,6 @@ export interface FixtureManifest {
   peerDependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   dependencies?: Record<string, string>;
-  files?: unknown;
-  bundleDependencies?: unknown;
-  bundledDependencies?: unknown;
-  types?: string;
 }
 
 export interface Fixture {
