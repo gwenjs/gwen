@@ -200,7 +200,7 @@ async function moves(rig: Rig): Promise<Record<string, string[]>> {
       });
       onExit(() => rig.despawn(id));
     },
-    { overlay: "transparent" },
+    { overlay: "passthrough" },
   );
   const broken = defineScene("Broken", () => {
     onEnter(() => {
@@ -392,10 +392,12 @@ describe("the first picture of a scene", () => {
           });
         });
         await runScenes(rig.engine, [meadow, cave], "Meadow");
-        rig.follow("pooled", pooled[0]);
+        const [resting] = pooled;
+        if (resting === undefined) throw new Error("the first scene acquired nothing");
+        rig.follow("pooled", resting);
         await rig.frames(2);
         // A release takes effect at the end of a frame: the actor is free before the change.
-        await rig.inUpdate(() => pool.release(pooled[0]));
+        await rig.inUpdate(() => pool.release(resting));
         await afterStep(rig, 60);
         const from = rig.pictures.length;
         await rig.navigator().replace("Cave");
@@ -421,7 +423,7 @@ describe("the first picture of a scene", () => {
     const seen: Record<string, unknown> = {};
     await withRig("2d", 60, 60, async (rig) => {
       const level = hero(rig, "Meadow", 1);
-      const pause = defineScene("Pause", () => {}, { overlay: "transparent" });
+      const pause = defineScene("Pause", () => {}, { overlay: "passthrough" });
       const next = defineScene("Next", () => {});
       await runScenes(rig.engine, [level, hero(rig, "Cave", 9), pause, next], "Meadow");
       await rig.frames(3);
