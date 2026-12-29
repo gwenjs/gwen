@@ -115,22 +115,24 @@ async function saved(app: App, page: Page, text: string, report = "applied"): Pr
 }
 
 /** As the page prints the report of the level, `data-reported` takes the mark of the code in. */
-const markReports = (page: Page): Promise<void> =>
-  page.addInitScript(() => {
-    const print = console.info.bind(console);
-    console.info = (...line: unknown[]) => {
-      print(...line);
-      const [text] = line;
-      const data = document.documentElement.dataset;
-      if (typeof text !== "string" || !text.includes("scene level")) return;
-      const report = text.includes("not applied") ? "refused" : "applied";
-      data["reported"] = `${data["saved"]} ${report}`;
-    };
+function markReports(page: Page): void {
+  page.on("console", (line) => {
+    const text = line.text();
+    if (!text.includes("scene level")) return;
+    const report = text.includes("not applied") ? "refused" : "applied";
+    // Run after the task that printed, so the page has read the report. A closed page says nothing.
+    void page
+      .evaluate((outcome) => {
+        const data = document.documentElement.dataset;
+        data["reported"] = `${data["saved"]} ${outcome}`;
+      }, report)
+      .catch(() => undefined);
   });
+}
 
 /** A game in the level `a`. */
 async function inA(page: Page, files: Record<string, string> = {}): Promise<App> {
-  await markReports(page);
+  markReports(page);
   const app = await boot(page, { files: { ...PROBE_FILE, [LEVEL]: GOOD, ...files } });
   expect(await move(page, "replace", "level", { at: "a" })).toBe("ok");
   await entered(page, "a");
@@ -276,7 +278,7 @@ test("kept past a failed preload", async ({ page }) => {
 });
 
 test("other name", async ({ page }) => {
-  await markReports(page);
+  markReports(page);
   const app = await boot(page, { files: { ...PROBE_FILE, [LEVEL]: GOOD } });
   await fail(page);
   await shows(page, "boom b");
