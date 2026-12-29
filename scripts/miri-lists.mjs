@@ -120,6 +120,9 @@ const left = (file, seconds, reason, tests) =>
     .map((test) => ({ file, test, seconds, reason }));
 
 export const LEFT_OUT = [
+  // Prints of hundreds of runs per test. stomp_on_a_walking_enemy_as_today alone, the shortest
+  // natively, was stopped.
+  { file: "physics2d_character_as_today", seconds: 900, reason: STOPPED },
   ...left(
     "physics2d_joint",
     180,
