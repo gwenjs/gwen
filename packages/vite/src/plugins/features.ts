@@ -12,7 +12,7 @@
  */
 import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import type { Plugin, ResolvedConfig, Rolldown } from "vite";
+import type { Plugin, Rolldown } from "vite";
 import { definesOf, leftOutWarning, planFeatures, resolveFeatures } from "../features/flags.js";
 import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
 import { FeatureGraph } from "../features/graph.js";
@@ -71,7 +71,7 @@ export function gwenFeaturesPlugin(
    * Dev: by the config of each server, its plan. After a refused restart the last `config` is not
    * the one of the running server, and before the swap it is already the one of the new server.
    */
-  const served = new WeakMap<ResolvedConfig, { plan: FeaturePlan; guarded: boolean }>();
+  const served = new WeakMap<object, { plan: FeaturePlan; guarded: boolean }>();
   /** Flags with no value before the scan. Empty in dev. */
   let open: ReadonlySet<string> = new Set();
   const packageOf = createPackageLookup();
