@@ -247,8 +247,9 @@ fn assert_draws(core: &EngineCore, index: u32, want: Mat3) {
         .iter()
         .zip(want.as_array())
         .all(|(got, want)| close(*got, *want));
-    assert!(
-        same,
+    assert_eq!(
+        [same],
+        [true],
         "read {:?}, want {:?}",
         got.as_array(),
         want.as_array()
@@ -273,7 +274,7 @@ fn a_child_of_a_parent_mirrored_on_x_draws_the_world_matrix() -> Result<(), Core
     core.update_transforms();
     let [x, y, rotation, scale_x, scale_y] = world(&core, child);
     assert_eq!([x, y, scale_x, scale_y], [-10.0, 0.0, 1.0, -1.0]);
-    assert!(close(rotation.abs(), PI), "rotation {rotation}");
+    assert_eq!([close(rotation.abs(), PI)], [true], "rotation {rotation}");
     assert_draws(&core, child, product(&[MIRRORED_X, STRAIGHT]));
     Ok(())
 }
@@ -299,7 +300,7 @@ fn a_mirrored_child_draws_the_world_matrix() -> Result<(), CoreError> {
     let child = node(&mut core, Some(parent), mirrored)?;
     core.update_transforms();
     let scale_y = core.get_entity_world_scale_y(child);
-    assert!(close(scale_y, -1.0), "scale y {scale_y}");
+    assert_eq!([close(scale_y, -1.0)], [true], "scale y {scale_y}");
     assert_draws(&core, child, product(&[turned, mirrored]));
     Ok(())
 }
@@ -313,7 +314,7 @@ fn a_child_of_a_rotated_mirrored_parent_draws_the_world_matrix() -> Result<(), C
     let child = node(&mut core, Some(parent), turned)?;
     core.update_transforms();
     let scale_y = core.get_entity_world_scale_y(child);
-    assert!(close(scale_y, -1.0), "scale y {scale_y}");
+    assert_eq!([close(scale_y, -1.0)], [true], "scale y {scale_y}");
     assert_draws(&core, child, product(&[turned_mirror, turned]));
     Ok(())
 }
@@ -363,8 +364,10 @@ fn a_zero_axis_after_a_mirror_gives_no_nan_and_no_sign() -> Result<(), CoreError
         core.update_transforms();
         let pose = world(&core, child);
         let [.., scale_y] = pose;
-        assert!(
-            pose.iter().all(|value| value.is_finite()) && scale_y.is_sign_positive(),
+        let finite = pose.iter().all(|value| value.is_finite());
+        assert_eq!(
+            [finite, scale_y.is_sign_positive()],
+            [true, true],
             "parent {on_parent:?}, child {on_child:?}: {pose:?}"
         );
     }
