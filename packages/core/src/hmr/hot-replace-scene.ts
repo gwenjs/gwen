@@ -13,8 +13,10 @@ import { actorOwnerOf } from "./actor-installs.js";
 import { fileClaim, hotReplaceActor, sameActor } from "./hot-replace-actor.js";
 import { destroyPoolOf } from "../actor/runtime/pool/pool-engines.js";
 import { emitHookFailure } from "../hooks/report-rejected-hook.js";
+import { settle } from "./frame.js";
 import { planCascade } from "./plugin-cascade.js";
 import { pluginHostOf } from "./plugin-host.js";
+import { askAgain } from "./pool-names.js";
 import {
   sceneEnginesHolding,
   sceneEnginesStopping,
@@ -153,6 +155,10 @@ async function swapInRuntime(
     } catch {
       // Reported once by the scene runtime. The engine keeps no instance until the next save.
       failed += 1;
+    }
+    // A plugin refused while this scene held the old code gets its own now.
+    if (__GWEN_DEV__) {
+      if (await settle(engine)) await askAgain(engine);
     }
   }
   return { count, failed };

@@ -22,7 +22,7 @@ import type { GwenPlugin } from "../engine/engine-types.js";
 import type { ActorNamed } from "../engine/plugin-install.js";
 import { actorOwnerOf } from "./actor-installs.js";
 import { fileClaim, sameActor, takeActor } from "./hot-replace-actor.js";
-import { claimPool, type ClaimingEngine } from "./pool-names.js";
+import { claimPool, type ClaimingEngine, refuseUse } from "./pool-names.js";
 
 /** What dev knows of a held actor name. */
 interface Name {
@@ -98,6 +98,7 @@ export function claimName(
         return "same";
       }
       const kept = files === undefined && isHeld(engine, name.builds, owner);
+      if (kept) refuseUse(real, plugin, build);
       if (kept || !takeActor(owner, next)) {
         return name.replaced || savedSince(engine, name.since) ? "unsure" : "other";
       }

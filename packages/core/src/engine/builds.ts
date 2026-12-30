@@ -78,11 +78,16 @@ export function recordBuild(engine: object, builds: Builds, keys: readonly strin
   );
 }
 
+/** The files of each build of `builds` that had none of them saved since it was recorded. */
+export function unsavedBuilds(engine: object, builds: Builds): string[][] {
+  return [...builds.values()]
+    .filter((files) => files.every(([key, saves]) => savesOf(engine, key) === saves))
+    .map((files) => files.map(([key]) => key));
+}
+
 /** True while a build of `builds` has no file saved since it was recorded. */
 export function hasUnsaved(engine: object, builds: Builds): boolean {
-  return [...builds.values()].some((files) =>
-    files.every(([key, saves]) => savesOf(engine, key) === saves),
-  );
+  return unsavedBuilds(engine, builds).length > 0;
 }
 
 /** How many saves `engine` recorded, all files together. */
