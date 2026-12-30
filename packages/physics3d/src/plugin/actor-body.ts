@@ -194,6 +194,8 @@ function build(
   }
   const slot = entitySlot(entityId);
   const { kind = "fixed", mass = 1, linearDamping = 0, angularDamping = 0 } = body ?? {};
+  // A build that removes its body takes no bit.
+  const taken = ctx.layerRegistry.taken;
   try {
     const handle: Physics3DBodyHandle = {
       bodyId: ctx.nextBodyId++,
@@ -225,6 +227,7 @@ function build(
     });
     return handle.bodyId;
   } catch (err: unknown) {
+    ctx.layerRegistry.freeAfter(taken);
     physics.removeBody(entityId);
     throw err;
   } finally {
@@ -351,14 +354,17 @@ function bodiesOf(physics: Physics3DAPI): Bodies {
       );
     },
     setGroup(entityId, id, collider, inWorld) {
-      // Before the tests: a 33rd group throws for a mesh still loading too.
-      const [membership, filter] = ctx.layerRegistry.bitsOf(collider, ctx);
-      const slot = entitySlot(entityId);
-      if (!inWorld || isAbsent(ctx, slot, id)) return;
-      call("physics3d_set_collider_groups", () =>
-        bridge().physics3d_set_collider_groups(slot, id, membership, filter),
-      );
-      ctx.group(entityId, id, collider.group);
+      // One call: a `setGroup` that WASM refuses takes no bit of the world.
+      ctx.layerRegistry.whole(() => {
+        // Before the tests: a 33rd group throws for a mesh still loading too.
+        const [membership, filter] = ctx.layerRegistry.bitsOf(collider, ctx);
+        const slot = entitySlot(entityId);
+        if (!inWorld || isAbsent(ctx, slot, id)) return;
+        call("physics3d_set_collider_groups", () =>
+          bridge().physics3d_set_collider_groups(slot, id, membership, filter),
+        );
+        ctx.group(entityId, id, collider.group);
+      });
     },
   });
   const made = { use, lone };

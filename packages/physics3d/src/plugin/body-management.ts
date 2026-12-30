@@ -363,13 +363,15 @@ export function createBody(
       : createBodyLocal(ctx, entityId, options);
 
   // Attach declared colliders. A rejected collider removes the new body: the caller got
-  // no handle, so a body left behind could not be released.
+  // no handle, so a body left behind could not be released. The bits of its colliders go with it.
   try {
-    for (const [idx, colliderOpts] of (options.colliders ?? []).entries()) {
-      const resolved = { ...colliderOpts };
-      if (resolved.colliderId === undefined) resolved.colliderId = idx;
-      addColliderFn(entityId, resolved);
-    }
+    ctx.layerRegistry.whole(() => {
+      for (const [idx, colliderOpts] of (options.colliders ?? []).entries()) {
+        const resolved = { ...colliderOpts };
+        if (resolved.colliderId === undefined) resolved.colliderId = idx;
+        addColliderFn(entityId, resolved);
+      }
+    });
   } catch (err: unknown) {
     try {
       if (ctx.backendMode === "wasm") removeBodyWasm(ctx, entityId);

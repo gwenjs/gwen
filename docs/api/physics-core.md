@@ -45,7 +45,7 @@ const pose: KinematicBodyOptions<'2d'> = {
 A world holds 32 groups, of any tables:
 
 - A group takes its place at its first use in the world, by a collider or a query. A collider also gives one to the groups its group lists.
-- The 33rd group throws `PHYSICS:INVALID_COLLISION_GROUPS`, which names the 32 others. The refused call takes no place. Each world counts apart.
+- The 33rd group throws `PHYSICS:INVALID_COLLISION_GROUPS`, which names the 32 others. A call refused for any reason takes no place, save a mesh whose load (download or worker build) fails later. Each world counts apart.
 - In a dev build, a module run again by a hot reload keeps the places of its groups: a group is known by its file, the rank of the call in the file and its name. A production build knows the object. A runtime without `Error.captureStackTrace` does not keep the groups.
 - A `useRaycast`, `useShapeCast` or `useOverlap` whose setup succeeded keeps its places, even if a later frame is refused.
 
