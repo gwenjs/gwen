@@ -219,6 +219,8 @@ export interface AppOptions {
   readonly packages?: readonly RunPackage[];
   /** Files written over the copied app before it starts, by path from its root. */
   readonly files?: Readonly<Record<string, string>>;
+  /** Files of the fixture that the copied app does not have, by path from its root. */
+  readonly without?: readonly string[];
   /** Builds the app and serves the build in place of the dev server: `sent` and `terminal` stay empty. */
   readonly built?: boolean;
   /** The Vite `base`, which `url` ends with. Default `/`. */
@@ -276,6 +278,7 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
       recursive: true,
       filter: (from) => !from.includes("node_modules"),
     });
+    for (const file of options.without ?? []) rmSync(join(root, file));
     linkModules(root);
     // `app-hmr` does not depend on them, so it has no link to copy.
     symlinkSync(RENDERER_CORE, join(root, "node_modules", "@gwenjs", "renderer-core"));
