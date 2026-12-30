@@ -264,7 +264,7 @@ export function defineActor<Props, PublicAPI>(
       return _plugin;
     },
   };
-  const [abortSpawn, despawnChildren, ends] = createActorTeardown(
+  const [abortSpawn, despawnChildren, despawn] = createActorTeardown(
     core,
     pluginName,
     _buckets,
@@ -292,7 +292,7 @@ export function defineActor<Props, PublicAPI>(
     },
 
     spawn,
-    ...ends,
+    despawn,
   };
 
   // The Vite transform may later overwrite this with the injected array.
