@@ -44,7 +44,8 @@ export function drawingPage({ useBox }: VisualEntry): () => void {
     const scope = getCurrentScope();
     if (state === "sleep") onStart(() => scope?.pause());
   });
-  const Pooled = defineActorPool(Drawn, { size: 2 });
+  // One place more than it acquires: a full pool prints a warning in the game.
+  const Pooled = defineActorPool(Drawn, { size: 3 });
   const placed = CASES.flatMap(({ actors }, index) =>
     actors.map((actor): Placed => ({ actor, centre: centreOf(index) })),
   );
