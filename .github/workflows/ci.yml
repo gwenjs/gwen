@@ -1441,12 +1441,17 @@ jobs:
           retention-days: 1
 
   vite-hmr-e2e:
-    name: Vite HMR e2e (Playwright)
+    name: Vite HMR e2e (Playwright ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     needs: [changes, rust]
     if: needs.changes.outputs.code == 'true'
     # Browsers and their system libraries come from the pinned Playwright image.
     timeout-minutes: 10
+    # Playwright cuts the test files it finds into four parts: no file is listed here.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         shell: docker exec -e PATH -e CI -e GITHUB_STEP_SUMMARY playwright bash --noprofile --norc -eo pipefail {0}
@@ -1479,12 +1484,12 @@ jobs:
       - name: Build packages
         run: pnpm build:ts
       - name: HMR end-to-end tests
-        run: pnpm --filter @gwenjs/vite test:browser
+        run: pnpm --filter @gwenjs/vite test:browser --shard=${{ matrix.shard }}/4
       - name: Upload Playwright results
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: vite-hmr-e2e-results
+          name: vite-hmr-e2e-results-${{ matrix.shard }}
           path: packages/vite/test-results
           retention-days: 1
           if-no-files-found: ignore
