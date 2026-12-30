@@ -71,6 +71,37 @@ describe("writing a kit docs", () => {
     }
   });
 
+  it("both pages give the four ways, the entries and the way out in order", () => {
+    /** The `### … {#id}` parts of a section: the id and the files each one includes. */
+    const parts = (section: string | undefined): [string, string[]][] =>
+      (section ?? "")
+        .split(/^### /m)
+        .slice(1)
+        .map((part) => [/^.*\{#([a-z-]+)\}/.exec(part)?.[1] ?? "", includes(part)]);
+    const file = (name: string): unknown => expect.stringContaining(`${FIXTURE}/${name}`);
+    for (const rel of PAGES) {
+      const page = sections(text(rel));
+      const ways = parts(page.get("open"));
+      expect(ways, rel).toEqual([
+        ["parameter", expect.arrayContaining([file("open/gwen.config.ts")])],
+        ["event", expect.arrayContaining([file("open/src/scenes/level.ts")])],
+        ["returned", expect.arrayContaining([file("open/src/actors/Door.ts")])],
+        ["shared", expect.arrayContaining([file("kit/src/score.ts")])],
+      ]);
+      const entries = page.get("entries") ?? "";
+      expect(includes(entries), rel).toEqual(
+        expect.arrayContaining([file("kit/src/shake.ts"), file("barrel/all.ts")]),
+      );
+      expect(entries, rel).toContain("@gwenjs/camera-core");
+      expect(parts(page.get("leave")), rel).toEqual([
+        ["setting", expect.arrayContaining([file("open/gwen.config.ts")])],
+        ["actor", expect.arrayContaining([file("leave/2-actor/")])],
+        ["own-scene", expect.arrayContaining([file("leave/3-scene/")])],
+        ["no-kit", expect.arrayContaining([file("leave/4-no-kit/")])],
+      ]);
+    }
+  });
+
   it("both pages open with the principle and sit before Composing Plugins", () => {
     const principle: readonly [string, readonly string[]][] = [
       [EN, ["superset of plugins", "composables", "helpers", "what they want", "how they want"]],
@@ -84,7 +115,8 @@ describe("writing a kit docs", () => {
         rel,
       ).toEqual([]);
       const parts = sections(text(rel));
-      expect([...parts.keys()], rel).toEqual(["kit", "config", "scene", "check", "install"]);
+      const order = ["kit", "config", "scene", "open", "entries", "leave", "check", "install"];
+      expect([...parts.keys()], rel).toEqual(order);
       const shows = (id: string, file: string): boolean =>
         includes(parts.get(id) ?? "").includes(`${FIXTURE}/${file}`);
       expect(shows("kit", "kit/package.json"), rel).toBe(true);
