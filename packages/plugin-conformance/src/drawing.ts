@@ -1,9 +1,8 @@
 /** Checks a page of `drawingPage` against the rules of `#gwen/visual`, on its pixels only. */
 import {
   CASES,
-  CELL,
   DRAWING_VIEWPORT,
-  centreOf,
+  areaOf,
   colourAt,
   distanceTo,
   over,
@@ -162,13 +161,11 @@ function compare(
     soft.some(
       (shape) => Math.abs(distanceTo(shape, (x + 0.5) / density, (y + 0.5) / density)) <= EDGE,
     );
-  const [cx, cy] = centreOf(index);
-  const side = CELL * density;
-  const [left, top] = [(cx - CELL / 2) * density, (cy - CELL / 2) * density];
+  const [left, top, right, bottom] = areaOf(index);
   let count = 0;
   let first = "";
-  for (let y = top; y < top + side; y++) {
-    for (let x = left; x < left + side; x++) {
+  for (let y = top * density; y < bottom * density; y++) {
+    for (let x = left * density; x < right * density; x++) {
       if (!differs(rgbAt(shot, x, y), expected(x, y)) || forgiven(x, y)) continue;
       if (count++ === 0) first = `(${x}, ${y})`;
     }

@@ -2,6 +2,7 @@
 import {
   defineActor,
   defineActorPool,
+  onReset,
   onStart,
   useActor,
   useActorPool,
@@ -30,22 +31,32 @@ const frames = (): Promise<void> =>
  * @param visual - What `#gwen/visual` exports.
  */
 export function drawingPage({ useBox }: VisualEntry): () => void {
+  // Set by the actor that sleeps, then wakes.
+  let wake: (() => void) | undefined;
   const Drawn = defineActor("drawing-case", ({ actor, centre }: Placed) => {
-    const { at, turn = 0, scale = [1, 1], looks, state } = actor;
-    if (at) {
-      const transform = useTransform();
-      const x = centre[0] + at[0] - DRAWING_VIEWPORT.width / 2;
-      transform.setPosition(x, centre[1] + at[1] - DRAWING_VIEWPORT.height / 2);
-      transform.rotateTo(turn);
-      transform.scaleTo(...scale);
-    }
+    const { at, turn = 0, scale = [1, 1], looks, state, again } = actor;
+    const transform = at && useTransform();
+    const place = ([x, y]: readonly [number, number]): void => {
+      const left = centre[0] + x - DRAWING_VIEWPORT.width / 2;
+      transform?.setPosition(left, centre[1] + y - DRAWING_VIEWPORT.height / 2);
+    };
+    if (at) place(at);
+    transform?.rotateTo(turn);
+    transform?.scaleTo(...scale);
     const made = looks.map(({ box, set }) => ({ handle: useBox(box), set }));
     for (const { handle, set } of made) if (set) handle.set(set);
     const scope = getCurrentScope();
-    if (state === "sleep") onStart(() => scope?.pause());
+    if (state === "sleep" || state === "woke") onStart(() => scope?.pause());
+    if (state === "woke") wake = () => scope?.resume();
+    if (again) {
+      onReset(() => {
+        place(again.at);
+        for (const { handle } of made) handle.set({ color: again.color });
+      });
+    }
   });
-  // One place more than it acquires: a full pool prints a warning in the game.
-  const Pooled = defineActorPool(Drawn, { size: 3 });
+  // Five are acquired, and a pool that is 80 % full prints a warning in the game.
+  const Pooled = defineActorPool(Drawn, { size: 7 });
   const placed = CASES.flatMap(({ actors }, index) =>
     actors.map((actor): Placed => ({ actor, centre: centreOf(index) })),
   );
@@ -57,20 +68,30 @@ export function drawingPage({ useBox }: VisualEntry): () => void {
     onEnter(() => {
       const pooled = placed.flatMap((each) => {
         const { state } = each.actor;
-        if (state === "pool" || state === "modal-pool") return [{ state, id: pool.acquire(each) }];
+        if (state === "pool" || state === "modal-pool" || state === "reused") {
+          return [{ each, state, id: pool.acquire(each) }];
+        }
         drawn.spawn(each);
         return [];
       });
       // A release waits for the end of a frame: `left` actors are still out once it is done.
-      const release = async (wanted: Actor["state"], left: number): Promise<void> => {
-        for (const { state, id } of pooled) if (state === wanted) pool.release(id);
+      const release = async (wanted: Actor["state"]): Promise<void> => {
+        const out = pooled.filter(({ state }) => state === wanted);
+        const left = pool.stats().active - out.length;
+        for (const { id } of out) pool.release(id);
         while (pool.stats().active > left) await frames();
         await frames();
       };
       const play = async (): Promise<void> => {
-        await release("pool", 1);
+        await release("pool");
+        // It slept for the frames of this release.
+        wake?.();
+        // Released alone and last, its slot is the next one that the pool gives.
+        await release("reused");
+        for (const { each, state } of pooled) if (state === "reused") pool.acquire(each);
+        await frames();
         await scenes.push(COVER);
-        await release("modal-pool", 0);
+        await release("modal-pool");
         // What `checkDrawing` waits for.
         Object.assign(globalThis, { __gwenDrawing: true });
       };
