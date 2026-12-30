@@ -13,6 +13,7 @@
  * The navigator reaches this file behind `__GWEN_DEV__` only: a production build holds none of it.
  */
 
+import { saveBuild } from "../../engine/builds.js";
 import { unwrapEngine } from "../../engine/engine-local.js";
 import { readInFrame } from "../../engine/engine-internals.js";
 import type { GwenEngineContextFacet } from "../../engine/types/engine";
@@ -245,6 +246,8 @@ async function swap(nav: Navigation, next: SceneFactory, built: BuiltHook): Prom
   const name = next.sceneName;
   if (isStopped(nav) || !nav.scenes.has(name)) return 0;
   nav.scenes.set(name, next);
+  // What this engine built from the old file is replaced, also a scene that was left.
+  if (__GWEN_DEV__) saveBuild(nav.engine, `scene:${name}`);
   const before = namesOf(nav);
   const free = nav.engine.time.holdSimulation("hmr");
   try {

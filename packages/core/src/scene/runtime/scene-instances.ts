@@ -20,13 +20,14 @@ import { requireEngine } from "../../engine/context";
 import { createDisposable } from "../../disposable.js";
 import { collectFrameHooks, type FrameRequest } from "../../context/frame-sink.js";
 import { createEngineLocal, unwrapEngine } from "../../engine/engine-local.js";
+import { inBuild } from "../../engine/builds.js";
 import { publishTransforms } from "../../engine/engine-internals.js";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { emitHookFailure, reportRejectedHook } from "../../hooks/report-rejected-hook.js";
 import type { SceneFactory } from "./define-scene";
 import { notifyError } from "./scene-notify";
 import { installFollow, trackScope } from "../../context/scope-track.js";
-import { actorDev, fillActorDev } from "../../actor/runtime/dev-seam";
+import { actorDev, fillActorDev, HOT_ACTOR_OWNER } from "../../actor/runtime/dev-seam";
 import { sceneDev } from "./store-seam.js";
 import { CoreErrorCodes } from "../../errors.generated.js";
 import { KEEPALIVE, STACK } from "./scene-flags";
@@ -378,6 +379,17 @@ export async function leaveInstance(
   }
 }
 
+/** `engine.use` for `instance`: dev records which scene file asked. */
+function useInScene(
+  engine: SceneEngine,
+  instance: SceneInstance,
+  plugin: GwenPlugin,
+): Promise<void> {
+  if (!__GWEN_DEV__) return engine.use(plugin);
+  const keys = [`scene:${instance.name}`];
+  return inBuild(keys, () => engine.use(plugin), instance.actorPlugins);
+}
+
 /**
  * Install the systems of `instance`, await each `onEnter` in call order, then resume the systems.
  * `onEnter` gets `params` and `{ from, fresh: true }`. On a failure the instance is destroyed,
@@ -400,7 +412,11 @@ export async function enterInstance(
     // Not in `installed`: a leave keeps them, and so does a hot swap, which leaves first.
     for (const plugin of instance.actorPlugins) {
       // One the game or an earlier scene installed stays as it is: no second `use`, no warning.
-      if (!engine.getStats().plugins.includes(plugin.name)) await engine.use(plugin);
+      // Dev still asks for an actor: its saved code takes the name there.
+      const claims = __GWEN_DEV__ ? HOT_ACTOR_OWNER in plugin : false;
+      if (claims || !engine.getStats().plugins.includes(plugin.name)) {
+        await useInScene(engine, instance, plugin);
+      }
     }
     for (const plugin of instance.systems) {
       // `use` resolves without installing when the name is taken: only an absent one is ours to undo.

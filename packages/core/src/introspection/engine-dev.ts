@@ -6,6 +6,7 @@
  */
 
 import { fillEngineDev } from "../engine/dev-seam.js";
+import { claimName } from "../hmr/actor-names.js";
 import { noteEngineLocal } from "../hmr/engine-local-count.js";
 import { systemInstalls } from "../hmr/installs.js";
 import { rememberPluginHost } from "../hmr/plugin-host.js";
@@ -21,6 +22,7 @@ export function installEngineDev(): void {
     setPassOn,
     noteEngineLocal,
     serviceReason: hotServiceReason,
+    claimName,
     attach(host) {
       const { engine } = host;
       if (__GWEN_DEV__) {

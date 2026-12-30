@@ -116,6 +116,20 @@ function adopt<Props, PublicAPI>(
   else delete host.own.plugin._deps;
 }
 
+/** `next` is the saved code of `held`: both spawn its actors from now on. Live ones stay. */
+export function takeActor<Props, PublicAPI>(
+  held: ActorDefinition<Props, PublicAPI>,
+  next: ActorDefinition<Props, PublicAPI>,
+): void {
+  const from = actorControlOf(held);
+  const to = actorControlOf(next);
+  if (from === undefined || to === undefined) return;
+  const host = rootOf(from);
+  adopt(host, from, to);
+  host.retarget(to.body());
+  host.notify();
+}
+
 /** Swap the dependencies of `held` that `saved` names with a new definition, by name. */
 function swapDeps(held: GwenPlugin[], saved: GwenPlugin[]): Promise<GwenHotReport>[] {
   return saved.flatMap((dep) => {
