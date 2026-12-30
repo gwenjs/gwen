@@ -66,7 +66,7 @@ export const Physics3DErrorCodes = {
   INVALID_STEP_DELTA: "PHYSICS3D:INVALID_STEP_DELTA",
   /** The Vite config has no gwen:transform-pipeline. */
   VITE_PIPELINE_MISSING: "PHYSICS3D:VITE_PIPELINE_MISSING",
-  /** `physics3d:bvh-prebake` throws this when a relative `.glb` given to `useMeshCollider` or `preloadMeshCollider` is not on disk (`packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`), or when reading that file or baking it throws (`packages/physics3d/src/transforms/bvh-prebake.ts#failBake`). An absent file names the absolute path. A thrown bake names the relative path and keeps the original error as `cause`. The `Fix:` line is present only when `NODE_ENV` is not `production`. */
+  /** `physics3d:bvh-prebake` throws this when a relative `.glb` given to `useMeshCollider` or `preloadMeshCollider` is not on disk (`packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`), or when reading that file or baking it throws (`packages/physics3d/src/transforms/bvh-prebake.ts#failBake`). An absent file names the absolute path. A thrown bake names the relative path and keeps the original error as `cause`. It also throws this when the bake tool cannot start: the message says so and `cause` holds the load error. The `Fix:` line is present only when `NODE_ENV` is not `production`. */
   BVH_PREBAKE_FAILED: "PHYSICS3D:BVH_PREBAKE_FAILED",
 } as const;
 

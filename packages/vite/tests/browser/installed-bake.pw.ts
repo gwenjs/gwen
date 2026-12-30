@@ -4,6 +4,7 @@
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,9 +33,15 @@ test.setTimeout(150_000);
 test.beforeEach(() => {
   base = realpathSync(mkdtempSync(join(tmpdir(), "gwen-installed-bake-")));
 });
-test.afterEach(() => {
-  server?.kill("SIGKILL");
+test.afterEach(async () => {
+  const child = server;
   server = undefined;
+  // A child that never spawned or already exited emits no other `exit`.
+  if (child?.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+    const exited = once(child, "exit");
+    child.kill("SIGKILL");
+    await exited;
+  }
   rmSync(base, { recursive: true, force: true });
 });
 

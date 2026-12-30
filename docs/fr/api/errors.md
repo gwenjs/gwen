@@ -758,7 +758,7 @@ Cause. La config Vite n'a pas gwen:transform-pipeline. Fix. Ajoutez gwen() de @g
 
 ### PHYSICS3D:BVH_PREBAKE_FAILED {#physics3d-bvh-prebake-failed}
 
-Cause. `physics3d:bvh-prebake` lève ce code quand un `.glb` relatif passé à `useMeshCollider` ou `preloadMeshCollider` n'est pas sur le disque (`packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`), ou quand la lecture ou le calcul lève (`packages/physics3d/src/transforms/bvh-prebake.ts#failBake`). Un fichier absent nomme le chemin absolu. Un calcul qui lève nomme le chemin relatif et garde l'erreur d'origine dans `cause`. La ligne `Fix:` n'est présente que si `NODE_ENV` n'est pas `production`. Fix. Vérifiez le chemin par rapport au fichier qui importe. Exportez le maillage en triangles.
+Cause. `physics3d:bvh-prebake` lève ce code quand un `.glb` relatif passé à `useMeshCollider` ou `preloadMeshCollider` n'est pas sur le disque (`packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`), ou quand la lecture ou le calcul lève (`packages/physics3d/src/transforms/bvh-prebake.ts#failBake`). Un fichier absent nomme le chemin absolu. Un calcul qui lève nomme le chemin relatif et garde l'erreur d'origine dans `cause`. Il lève aussi ce code quand l'outil de calcul ne peut pas démarrer : le message le dit et `cause` garde l'erreur de chargement. La ligne `Fix:` n'est présente que si `NODE_ENV` n'est pas `production`. Fix. Vérifiez le chemin par rapport au fichier qui importe. Exportez le maillage en triangles. Si l'outil de calcul ne peut pas démarrer, réinstallez @gwenjs/physics3d.
 
 ### PHYSICS3D:COLLISION_EVENTS_DROPPED {#physics3d-collision-events-dropped}
 
