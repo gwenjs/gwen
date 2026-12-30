@@ -92,8 +92,15 @@ function carriers(answer: Answer | undefined, mark: Buffer): string[] {
 /** The line of the Node glue that reads its wasm: no browser code holds it. */
 const GLUE = Buffer.from("__dirname}/gwen_core_bg.wasm");
 
-/** The browser BVH worker has the same wasm as the tool, byte for byte: its file is the only one. */
-const WORKER_WASM = [expect.stringMatching(/^assets\/gwen_core_bg-[^/]+\.wasm$/)];
+/**
+ * The output files that may hold the wasm of the tool. The browser BVH worker ships the same bytes in
+ * a build of GWEN with no `wasm-opt`, and other bytes with it: only in the first case is its file one.
+ */
+function wasmPlaces(installed: string, tool: Buffer): unknown[] {
+  const worker = filesOf(join(installed, "dist", "assets")).find((file) => file.endsWith(".wasm"));
+  if (worker === undefined || !readFileSync(worker).equals(tool)) return [];
+  return [expect.stringMatching(/^assets\/gwen_core_bg-[^/]+\.wasm$/)];
+}
 
 it("the packed tool bakes from another folder", () => {
   const entries = tarEntries(tarball);
@@ -126,7 +133,8 @@ it(
     expect(built?.failure).toBeNull();
     expect(baked(built).map((file) => file.magic)).toEqual(["GBVH"]);
     expect(carriers(built, GLUE)).toEqual([]);
-    expect(carriers(built, readFileSync(wasmOf(installed) ?? ""))).toEqual(WORKER_WASM);
+    const tool = readFileSync(wasmOf(installed) ?? "");
+    expect(carriers(built, tool)).toEqual(wasmPlaces(installed, tool));
   },
   TIMEOUT,
 );
@@ -220,7 +228,7 @@ it(
     expect(off.map((answer) => answer.failure)).toEqual([null, null]);
     expect(carriers(off[0], GLUE)).toEqual([]);
     expect(carriers(off[0], Buffer.from("the glue was loaded"))).toEqual([]);
-    expect(carriers(off[0], intact)).toEqual(WORKER_WASM);
+    expect(carriers(off[0], intact)).toEqual(wasmPlaces(installed, intact));
 
     // Option on, no `.glb` call.
     writeFileSync(join(root, "gwen.config.ts"), configOf(true));
