@@ -658,4 +658,15 @@ describe("plugin conformance docs", () => {
       ).toEqual([]);
     }
   });
+
+  it("both pages list the new drawing cases", () => {
+    const added = ["`pool-no-transform`", "`modal-pool-no-transform`", "`woke`", "`reused`"];
+    for (const page of PAGES) {
+      const body = section(page, "drawing").join("\n");
+      expect(
+        added.filter((name) => !body.includes(name)),
+        page,
+      ).toEqual([]);
+    }
+  });
 });

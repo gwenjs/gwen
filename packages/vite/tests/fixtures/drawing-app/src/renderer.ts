@@ -31,9 +31,14 @@ export function useBox(look: BoxLook) {
   const engine = useEngine();
   const id = useEntityId();
   const scope = getCurrentScope();
+  // Asked before `useTransform`, which gives one: did the game give this actor a transform?
+  const placed = engine.tryInject("transform:2d")?.has(id) === true;
   const pose = useTransform();
   const div = document.body.appendChild(document.createElement("div"));
   let [released, asleep] = [false, false];
+  // Once true, they stay true. `plain`: released while no modal scene covered the actor.
+  let [slept, gone, plain] = [false, false, false];
+  let copy: HTMLDivElement | undefined;
   const drawn: Drawn = {
     look,
     created: ++created,
@@ -44,7 +49,16 @@ export function useBox(look: BoxLook) {
       if (!covered) asleep = !pooled && scope?.state === "dormant";
       // The fault "modal-pool": what happens under a modal scene is never read.
       if (!(fault === "modal-pool" && covered)) released = pooled;
-      const awake = !(released && fault !== "pool") && !(asleep && fault !== "sleep");
+      slept ||= asleep;
+      gone ||= pooled;
+      plain ||= pooled && !covered;
+      // Faults of an actor with no transform. "always" reads no state: once released, an actor
+      // with a transform has no pose to read, so it stays undrawn.
+      const seen = plain ? "bare-pool" : "bare-modal";
+      const kept = !placed && (fault === "always" || fault === seen);
+      const hidden = released && !kept && fault !== "pool";
+      const dormant = asleep && fault !== "sleep" && fault !== "always";
+      const awake = !hidden && !dormant && !(slept && fault === "wake");
       const { w, h, color, anchor, opacity = 1, visible = true, round = false } = drawn.look;
       const [ax, ay] = (fault === "anchor" ? undefined : anchor) ?? [0.5, 0.5];
       let { x, rotation, scaleX, scaleY } = pose.world;
@@ -65,11 +79,17 @@ export function useBox(look: BoxLook) {
         `border-radius:${round && fault !== "round" ? "50%" : "0"}`,
         `visibility:${shown ? "visible" : "hidden"}`,
       ].join(";");
+      if (fault === "twice" && gone) {
+        copy ??= document.body.appendChild(document.createElement("div"));
+        copy.style.cssText = div.style.cssText;
+      }
     },
   };
   looks.push(drawn);
   return {
     set(change: Partial<BoxLook>): void {
+      // A reused actor keeps the look of its first life.
+      if (fault === "stale" && gone) return;
       const kept = fault === "size" ? { w: drawn.look.w, h: drawn.look.h } : {};
       drawn.look = { ...drawn.look, ...change, ...kept };
       if (fault === "equal-order") drawn.created = ++created;
