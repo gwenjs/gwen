@@ -255,33 +255,52 @@ test("live scene", async ({ page }) => {
   expect(await enter(page, "shop")).toBe("hero@a");
 });
 
-test("deps swap", async ({ page }) => {
-  const hero = (from: string, version: number): string =>
-    `import { defineActor, onStart, useActor } from "@gwenjs/core/actor";
+/** A hero whose `onStart` spawns the bullet of `actors/<from>`. */
+const shooter = (from: string, version: number, options = ""): string =>
+  `import { defineActor, onStart, useActor } from "@gwenjs/core/actor";
 import { Prefab } from "../prefab";
 import { Bullet } from "./${from}";
 ${mark(`hero:${version}`)}export const Hero = defineActor("hero", Prefab, () => {
   const bullet = useActor(Bullet);
   onStart(() => void bullet.spawn());
   return { tag: "hero>${from}" };
-});
+}${options});
 `;
-  const bullet = (tag: string): string => actor(tag, "bullet", "Bullet");
-  await boot(page, {
-    "src/actors/bullet.ts": actorFile("bullet:1", PLAIN, bullet("bullet@a")),
-    "src/actors/twin-bullet.ts": actorFile("twin-bullet:1", bullet("bullet@twin")),
-    "src/actors/hero.ts": hero("bullet", 1),
-    "src/scenes/level.ts": scene("level", "hero"),
-    "src/scenes/shop.ts": scene("shop", "bullet", 1, "Bullet"),
-  });
+const bullet = (tag: string): string => actor(tag, "bullet", "Bullet");
+const SHOOTING = {
+  "src/actors/bullet.ts": actorFile("bullet:1", PLAIN, bullet("bullet@a")),
+  "src/actors/twin-bullet.ts": actorFile("twin-bullet:1", bullet("bullet@twin")),
+  "src/scenes/level.ts": scene("level", "hero"),
+  // It keeps `bullet.ts` imported: a file nothing imports is pruned, and its actor has moved.
+  "src/scenes/shop.ts": scene("shop", "bullet", 1, "Bullet"),
+};
+
+test("deps swap", async ({ page }) => {
+  await boot(page, { ...SHOOTING, "src/actors/hero.ts": shooter("bullet", 1) });
   expect(await enter(page)).toBe("hero>bullet");
   await page.evaluate(() => window.__visit?.("menu"));
 
-  write({ "src/actors/hero.ts": hero("twin-bullet", 2) });
+  write({ "src/actors/hero.ts": shooter("twin-bullet", 2) });
   await ran(page, "hero:2");
 
   expect(await enter(page, "shop")).toBe("bullet@a");
   expectRefused(await enter(page), "src/actors/bullet.ts", "src/actors/twin-bullet.ts");
+});
+
+test("live deps", async ({ page }) => {
+  // The build finds the bullet of a factory; `deps:` names it.
+  for (const options of ["", ", { deps: [Bullet] }"]) {
+    const hero = shooter("bullet", 1, options);
+    await boot(page, { ...SHOOTING, "src/actors/hero.ts": hero }, { main: "level" });
+    const errors = () => page.evaluate(() => window.__errors?.join("\n") ?? "");
+
+    write({ "src/actors/hero.ts": shooter("twin-bullet", 2, options) });
+    await ran(page, "hero:2");
+
+    await expect.poll(errors).toContain("CORE:ACTOR_");
+    expectRefused(await errors(), "src/actors/bullet.ts", "src/actors/twin-bullet.ts");
+    expect(await errors()).not.toContain("CORE:ACTOR_PLUGIN_NOT_READY");
+  }
 });
 
 /** A lean level: it spawns the hero of `from`, and hands the page a late `use()` of it and of the third file. */
@@ -466,10 +485,9 @@ test("old file unsaved", async ({ page }) => {
   }
 });
 
-test("two quick saves", async ({ page }) => {
-  const file = "src/scenes/level.ts";
-  const level = (version: number): string =>
-    `import { defineScene, onEnter } from "@gwenjs/core/scene";
+/** A live level that records `version` each time it enters. */
+const numbered = (version: number): string =>
+  `import { defineScene, onEnter } from "@gwenjs/core/scene";
 import { useActor } from "@gwenjs/core/actor";
 import { Hero } from "../actors/a";
 export const level = defineScene("level", () => {
@@ -477,7 +495,12 @@ export const level = defineScene("level", () => {
   onEnter(() => void (globalThis.__tags ??= []).push(${version}));
 });
 `;
-  await boot(page, { [A]: actorFile("a:1", actor("hero@a")), [file]: level(1) }, { main: "level" });
+const entered = (page: Page) => page.evaluate(() => window.__tags ?? []);
+const LEVEL = "src/scenes/level.ts";
+const NUMBERED = { [A]: actorFile("a:1", actor("hero@a")), [LEVEL]: numbered(1) };
+
+test("two quick saves", async ({ page }) => {
+  await boot(page, NUMBERED, { main: "level" });
 
   // The answer for one save is held until the server handled the next save of the file.
   let hold: Promise<void> | undefined;
@@ -492,21 +515,36 @@ export const level = defineScene("level", () => {
     }
     await route.fulfill({ response });
   });
-  const entered = () => page.evaluate(() => window.__tags ?? []);
-  await expect.poll(entered).toEqual([1]);
+  await expect.poll(() => entered(page)).toEqual([1]);
 
   for (const first of [2, 4, 6]) {
     let release = (): void => {};
     hold = new Promise((done) => void (release = done));
     taken = false;
-    write({ [file]: level(first) });
+    write({ [LEVEL]: numbered(first) });
     await expect.poll(() => taken, "the page asks for the save").toBe(true);
-    await saveAlone(file, level(first + 1));
+    await saveAlone(LEVEL, numbered(first + 1));
     release();
 
-    await expect.poll(async () => (await entered()).length).toBe(first + 1);
-    expect(await entered()).toEqual(Array.from({ length: first + 1 }, (_, index) => index + 1));
+    await expect.poll(async () => (await entered(page)).length).toBe(first + 1);
+    expect(await entered(page)).toEqual(Array.from({ length: first + 1 }, (_, index) => index + 1));
   }
+});
+
+test("after a failed load", async ({ page }) => {
+  await countLoads(page);
+  await boot(page, NUMBERED, { main: "level" });
+  // A first good save: after a failed first update, Vite reloads the page.
+  write({ [LEVEL]: numbered(2) });
+  await expect.poll(() => entered(page)).toEqual([1, 2]);
+
+  write({ [LEVEL]: `${numbered(3)}const = ;\n` });
+  await expect(page.locator("vite-error-overlay")).toBeAttached();
+  await saveAlone(LEVEL, `${numbered(3)}throw new Error("load boom");\n`);
+  write({ [LEVEL]: numbered(3) });
+
+  await expect.poll(() => entered(page)).toEqual([1, 2, 3]);
+  expect(await loads(page)).toBe(1);
 });
 
 /** One load, and no second one some frames later. */
