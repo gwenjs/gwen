@@ -5,7 +5,8 @@
  * ping: "serve" answers; "hang-first" does not listen on the first launch; "hang-always" never listens;
  * "exit" exits at once; "refuse" closes its listener and answers one ping with `connection: close`;
  * "refuse-hold" is "refuse" followed by a 300 ms block of the event loop, to make a late close certain.
- * put plan: a comma list of ok | reset | stall | hold | 401 | 503; the last entry repeats.
+ * put plan: a comma list of ok | late | reset | stall | hold | 401 | 503; the last entry repeats.
+ * late answers like ok, 400 ms after it counted the PUT.
  * hold counts the PUT, then blocks the event loop for 1.5 s without an answer: the PUTs sent meanwhile wait unread.
  * Where a server listens, SIGTERM drains before exiting: the stand-in sends one request to its own port and exits (code 0)
  * from that request's handler, or at once when no listener is left. The accept backlog is FIFO, so every PUT written
@@ -59,6 +60,7 @@ if (ping === "hang-always" || (ping === "hang-first" && launch === 1)) {
       }
     } else if (step === "stall") setTimeout(() => res.end(JSON.stringify({ token: "late" })), 2500);
     else if (step === "ok") res.end(JSON.stringify({ token: "tok" }));
+    else if (step === "late") setTimeout(() => res.end(JSON.stringify({ token: "tok" })), 400);
     else {
       res.statusCode = Number(step);
       res.end("refused by the stand-in");
@@ -73,3 +75,17 @@ if (ping === "hang-always" || (ping === "hang-first" && launch === 1)) {
   server.listen(port, "127.0.0.1");
 }
 `;
+
+/**
+ * Wait until `happened` is true.
+ * @param {string} name
+ * @param {() => boolean} happened
+ * @param {number} [boundMs]
+ */
+export async function waitForStandIn(name, happened, boundMs = 20_000) {
+  const deadline = performance.now() + boundMs;
+  while (!happened()) {
+    if (performance.now() > deadline) throw new Error("timed out");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}

@@ -47,7 +47,7 @@ import {
   waitForDeadProcess,
   writeWorkspace,
 } from "./stack/test-support.mjs";
-import { STAND_IN } from "./stack-registry-stand-in.mjs";
+import { STAND_IN, waitForStandIn } from "./stack-registry-stand-in.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const registryScript = join(repoRoot, "scripts/stack/registry.mjs");
@@ -1496,6 +1496,22 @@ test("withRegistry registers again after a reset and after a stalled PUT", async
   }
 });
 
+test("withRegistry gets its token when the third answer is later than the asked limit", async () => {
+  const run = await runStandIn({ plan: "reset,stall,late", requestTimeoutMs: 300 });
+  try {
+    const npmrc =
+      "value" in run.outcome
+        ? String(run.outcome.value).replace(/:\d+\//, ":PORT/")
+        : run.outcome.error;
+    assert.deepEqual(
+      { npmrc, puts: countFiles(run.counterDir, "put") },
+      { npmrc: "//127.0.0.1:PORT/:_authToken=tok\n", puts: 3 },
+    );
+  } finally {
+    rmSync(run.counterDir, { recursive: true, force: true });
+  }
+});
+
 test("withRegistry counts a PUT the stand-in reads only after the per-try limit", async () => {
   // Try 1 is read, try 2 blocks the stand-in for 1.5 s, try 3 is written at ~1 s and aborted at ~1.3 s, unread.
   const run = await runStandIn({ plan: "stall,hold,stall", requestTimeoutMs: 300 });
@@ -1509,6 +1525,62 @@ test("withRegistry counts a PUT the stand-in reads only after the per-try limit"
   }
 });
 
+/**
+ * The folder of a stand-in started by hand: its config.json names a free port.
+ * @returns {Promise<{ dir: string, counterDir: string, port: number }>}
+ */
+async function standInFolder() {
+  const dir = mkdtempSync(join(tmpdir(), "gwen-stand-in-exit-"));
+  const counterDir = join(dir, "counters");
+  mkdirSync(counterDir);
+  const port = await new Promise((resolve, reject) => {
+    const probe = createNetServer();
+    probe.on("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      probe.close(() => resolve(address && typeof address === "object" ? address.port : 0));
+    });
+  });
+  writeFileSync(join(dir, "config.json"), JSON.stringify({ listen: `127.0.0.1:${port}` }));
+  return { dir, counterDir, port };
+}
+
+const putRequest =
+  "PUT /-/user/org.couchdb.user:x HTTP/1.1\r\nhost: x\r\ncontent-length: 2\r\n\r\n{}";
+
+test("a wait for a stand-in event that never comes fails with the name of the event", async () => {
+  await assert.rejects(
+    waitForStandIn("put-3", () => false, 50),
+    { message: "waited 50 ms for put-3" },
+  );
+  // The stand-in waits too, blocked on a release file that nobody writes: it must exit and name the file.
+  const { dir, counterDir, port } = await standInFolder();
+  const child = spawn(process.execPath, ["-e", STAND_IN, "serve", counterDir, "hold", "100"], {
+    cwd: dir,
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  let stderr = "";
+  let code;
+  child.stderr.on("data", (chunk) => (stderr += chunk));
+  child.once("close", (exitCode) => (code = exitCode));
+  /** @type {import("node:net").Socket | undefined} */
+  let socket;
+  try {
+    socket = await connectWhenListening(port);
+    socket.on("error", () => {});
+    socket.write(putRequest);
+    await waitForStandIn("the exit of the stand-in", () => code !== undefined);
+    assert.deepEqual(
+      { code, stderr },
+      { code: 1, stderr: `stand-in waited 100 ms for ${join(counterDir, "release")}\n` },
+    );
+  } finally {
+    socket?.destroy();
+    child.kill("SIGKILL");
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test(
   "the stand-in exits cleanly on SIGTERM in every listening mode",
   { timeout: 30000 },
@@ -1517,8 +1589,6 @@ test(
     // listener is closed, so its ping is written and SIGTERM follows at once: a signal sent after the ping answer
     // would race that own exit.
     const pingRequest = "GET /-/ping HTTP/1.1\r\nhost: x\r\n\r\n";
-    const putRequest =
-      "PUT /-/user/org.couchdb.user:x HTTP/1.1\r\nhost: x\r\ncontent-length: 2\r\n\r\n{}";
     /** @type {[string, string, string][]} */
     const modes = [
       ["serve", "ok", ""],
@@ -1532,18 +1602,7 @@ test(
     /** @type {string[]} */
     const expected = [];
     for (const [mode, plan, request] of modes) {
-      const dir = mkdtempSync(join(tmpdir(), "gwen-stand-in-exit-"));
-      const counterDir = join(dir, "counters");
-      mkdirSync(counterDir);
-      const port = await new Promise((resolve, reject) => {
-        const probe = createNetServer();
-        probe.on("error", reject);
-        probe.listen(0, "127.0.0.1", () => {
-          const address = probe.address();
-          probe.close(() => resolve(address && typeof address === "object" ? address.port : 0));
-        });
-      });
-      writeFileSync(join(dir, "config.json"), JSON.stringify({ listen: `127.0.0.1:${port}` }));
+      const { dir, counterDir, port } = await standInFolder();
       const child = spawn(process.execPath, ["-e", STAND_IN, mode, counterDir, plan], {
         cwd: dir,
         stdio: "ignore",
