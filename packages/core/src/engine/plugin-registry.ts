@@ -234,6 +234,8 @@ export class PluginRegistry implements PluginInstallHost {
    * Services go first, then the setup disposer, then `teardown`, then the
    * component release. The release is the last `finally` step, and only for
    * `unuse`: the plugin's queries and entities are gone by then.
+   * At `unuse`, the actors of an actor plugin end between the disposer and `teardown`: a throw from
+   * that end is reported and `teardown` still runs.
    * The disposer is inside the `try`: a throwing `onCleanup` is reported and
    * `teardown` still runs. Hook removal stays in `finally`. A throwing release
    * is reported and does not skip hooks, isolation, or the plugins list.
@@ -258,7 +260,11 @@ export class PluginRegistry implements PluginInstallHost {
         this.deps.reportTeardown(plugin, cleanupError);
       }
       // The actors of an actor plugin end here. At `stop()` they have ended already.
-      actorEnds.get(unwrapEngine(receiver))?.(name);
+      try {
+        actorEnds.get(unwrapEngine(receiver))?.(name);
+      } catch (endError: unknown) {
+        this.deps.reportTeardown(plugin, endError);
+      }
       await plugin.teardown?.();
     } catch (err) {
       this.deps.reportTeardown(plugin, err);
