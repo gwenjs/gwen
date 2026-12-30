@@ -259,7 +259,7 @@ clearCameraShake(engine, camId)
 
 ## Chemins de caméra {#camera-paths}
 
-Une caméra avec un chemin stocké (`setCameraPath`) et un composant `CameraPath` va vers un waypoint à la fois, sur sa `duration` en secondes. Une `duration` de 0 saute.
+Une caméra avec un chemin stocké (`setCameraPath`) et un composant `CameraPath` va vers un waypoint à la fois, sur sa `duration` en secondes. Une `duration` de 0 saute. Un pas atteint au plus un waypoint : le temps en trop est perdu.
 
 - `position` part du waypoint précédent, sinon de la caméra.
 - `rotation` tourne chaque axe par le chemin le plus court. Elle n'est pas écrite quand `lookAt` est donné.

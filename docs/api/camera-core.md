@@ -258,7 +258,7 @@ clearCameraShake(engine, camId)
 
 ## Camera paths {#camera-paths}
 
-A camera with a stored path (`setCameraPath`) and a `CameraPath` component goes to one waypoint at a time, over its `duration` in seconds. A `duration` of 0 jumps.
+A camera with a stored path (`setCameraPath`) and a `CameraPath` component goes to one waypoint at a time, over its `duration` in seconds. A `duration` of 0 jumps. At most one waypoint is reached per step: the time left over is dropped.
 
 - `position` starts from the waypoint before, else from the camera.
 - `rotation` turns each axis by the short way. It is not written when `lookAt` is set.
