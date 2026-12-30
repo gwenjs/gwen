@@ -140,7 +140,8 @@ describe("the generated page of the dev server", { timeout: 60_000 }, () => {
     const page = await get("/sub/?level=2");
     expect(page.status).toBe(200);
     const src = /src="([^"]*html-proxy[^"]*)"/.exec(page.body)?.[1] ?? "/no-inline-script";
-    expect(src).toMatch(/^\/sub\//);
+    // The base once, then the address of the same page at the root.
+    expect(src.replaceAll("&amp;", "&")).toBe("/sub/@id/__x00__/index.html?html-proxy&index=0.js");
     const script = await get(src.replaceAll("&amp;", "&"));
     expect(script.type).toContain("javascript");
     expect(script.body).toContain('window.inline = "here"');
