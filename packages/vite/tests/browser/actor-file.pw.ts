@@ -4,7 +4,7 @@
  * the page ran, never for a time.
  */
 
-import { renameSync, writeFileSync } from "node:fs";
+import { renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import type { Plugin } from "vite";
@@ -539,14 +539,22 @@ test("two quick saves", async ({ page }) => {
 
 test("after a failed load", async ({ page }) => {
   await countLoads(page);
-  await boot(page, NUMBERED, { main: "level" });
+  // On Linux the watcher drops a second change of a path within 50 ms: each failure has its file.
+  const broken = "src/broken.ts";
+  const throwing = "src/scenes/other.ts";
+  const files = { ...NUMBERED, [broken]: "export {};\n", [throwing]: scene("other", "a") };
+  await boot(page, files, { main: "level" });
   // A first good save: after a failed first update, Vite reloads the page.
   write({ [LEVEL]: numbered(2) });
   await expect.poll(() => entered(page)).toEqual([1, 2]);
 
-  write({ [LEVEL]: `${numbered(3)}const = ;\n` });
+  write({ [broken]: "const = ;\n" });
   await expect(page.locator("vite-error-overlay")).toBeAttached();
-  await saveAlone(LEVEL, `${numbered(3)}throw new Error("load boom");\n`);
+  // Each save parses all of `src`: the broken file goes before the next one.
+  rmSync(join(app?.root ?? "", broken));
+  const failed = page.waitForEvent("console", (m) => m.text().includes("Failed to reload"));
+  write({ [throwing]: `${scene("other", "a")}throw new Error("load boom");\n` });
+  await failed;
   write({ [LEVEL]: numbered(3) });
 
   await expect.poll(() => entered(page)).toEqual([1, 2, 3]);
