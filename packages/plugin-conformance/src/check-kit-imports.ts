@@ -76,15 +76,9 @@ export function readKitImport(
   return installed.kind === "found" && hasEntry(manifest, rest) ? "entry" : "not-entry";
 }
 
-/** Whether profile `plugin` refuses `pkg` as a kit, past what its other rules already report. */
-export function refusesKit(
-  pkg: string,
-  rest: readonly string[],
-  installed: InstalledPackage,
-  listed: boolean,
-): boolean {
+/** Whether profile `plugin` refuses `pkg` as a kit: listed, or one its other rules let pass. */
+export function refusesKit(pkg: string, installed: InstalledPackage, listed: boolean): boolean {
   const manifest = installed.kind === "found" ? installed.manifest : undefined;
   if (!isKit(pkg, manifest)) return false;
-  if (listed) return !rest.some((segment) => isInternalSegment(segment) || segment === "dist");
-  return !pkg.startsWith("@gwenjs/") && !isPluginManifest(manifest);
+  return listed || (!pkg.startsWith("@gwenjs/") && !isPluginManifest(manifest));
 }

@@ -451,7 +451,7 @@ async function checkKits(
 ): Promise<readonly ConformanceFinding[] | undefined> {
   const listed = run.manifest.extendsBases.has(pkg);
   if (run.profile !== "kit") {
-    if (kind === "dist" || !refusesKit(pkg, rest, await installedOf(run, pkg), listed)) return;
+    if (kind === "dist" || !refusesKit(pkg, await installedOf(run, pkg), listed)) return;
     return [foreignPlugin(file, site, `is another plugin package: ${pkg} is a kit`)];
   }
   const read = readKitImport(pkg, rest, await installedOf(run, pkg), listed);
