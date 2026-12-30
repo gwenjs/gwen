@@ -75,6 +75,28 @@ describe("error codes match what can be emitted", () => {
       }
     }
   });
+  it("actor file dev rule", () => {
+    const pages = [
+      [
+        "docs/api/errors.md",
+        "two files",
+        "until the page reloads",
+        "Release always refuses",
+        "If you are moving the actor, save the old file too.",
+      ],
+      [
+        "docs/fr/api/errors.md",
+        "deux fichiers",
+        "jusqu'au rechargement de la page",
+        "La release refuse toujours",
+        "Si vous déplacez l'acteur, enregistrez aussi l'ancien fichier.",
+      ],
+    ] as const;
+    for (const [rel, ...sentences] of pages) {
+      const body = section(readText(rel), "core-actor-name-duplicate");
+      for (const text of sentences) expect(body, rel).toContain(text);
+    }
+  });
   it("detached view has cause and fix", () => {
     const value = new Map(Object.entries(CoreErrorCodes)).get("MEMORY_VIEW_DETACHED");
     expect(value).toBe("CORE:MEMORY_VIEW_DETACHED");
