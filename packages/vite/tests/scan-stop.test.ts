@@ -14,6 +14,14 @@ import { gwen } from "../src/index.js";
 import { realClock } from "../src/features/graph.js";
 import { gwenFeaturesPlugin } from "../src/plugins/features.js";
 import { build, createServer, withoutPrebundle } from "./isolated-server.js";
+import {
+  type Caller,
+  type Deadline,
+  deadline,
+  forcedOrder,
+  gate,
+  markedCheck,
+} from "./scan-stop-support.js";
 
 const vitePackage = fileURLToPath(new URL("../", import.meta.url));
 const tools = fileURLToPath(new URL("../node_modules/", import.meta.url));
@@ -169,15 +177,6 @@ const brokenVirtual: Plugin = {
   },
 };
 
-/** A promise and the function that resolves it. */
-function gate(): { readonly opened: Promise<void>; open(): void } {
-  let open = (): void => {};
-  const opened = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  return { opened, open: () => open() };
-}
-
 /** What the build of the game reads: the flags of `gwen:features` and the code of its chunks. */
 interface Built {
   readonly flags: readonly (readonly [string, boolean])[];
@@ -309,6 +308,196 @@ function chunksOf(result: unknown): string {
     }
   }
   return code.join("\n");
+}
+
+/** Under the 60 s of a test: a wait that hangs says its name first. */
+const LATE_CHECK_MS = 50_000;
+
+/**
+ * A check of the plugin that ends late, in watch mode then in one build. `first` says who asks first
+ * for the import the check waits on.
+ */
+async function lateCheck(first: Caller, limit: Deadline): Promise<void> {
+  const second: Caller = first === "check" ? "bundler" : "check";
+  let repaired = false;
+  let asked = 0;
+  const watched = forcedOrder(first);
+  const stale = gate();
+  const waiting = gate();
+  const released = gate();
+  const slow = gate();
+  // The real clock, which says when a module begins to wait: the scan arms its timer then.
+  const plugin = gwenFeaturesPlugin(() => undefined, {
+    limit: 10_000,
+    clock: {
+      ...realClock,
+      set(fn, ms) {
+        if (repaired) waiting.open();
+        return realClock.set(fn, ms);
+      },
+    },
+  });
+  const root = tempRoot();
+  write(root, "main.js", [
+    'import "./game.js";',
+    'import "./other.js";',
+    'export { report } from "./flags.js";',
+  ]);
+  write(root, "game.js", ['import "./missing.js";']);
+  write(root, "other.js", ['import "./gone.js";', 'import "./missing.js";']);
+  write(root, "flags.js", FLAGS);
+  const resolver: Plugin = {
+    name: "test:late-answer",
+    async resolveId(id, importer, options) {
+      if (id === "./missing.js") {
+        if (!repaired) return null;
+        // `other.js` is parsed after `slow` only: the next build still waits for it.
+        if (importer === join(root, "other.js")) await slow.opened;
+        return "\0found";
+      }
+      if (id !== "./gone.js") return null;
+      if (options.custom?.check === true) watched.check();
+      else await watched.bundler();
+      asked += 1;
+      // The first call is the one of the bundler. The second is the check of the failed
+      // module: it answers during the next build, that the import is not found.
+      if (asked !== 2) return "\0found";
+      await stale.opened;
+      return null;
+    },
+    load: (id) => (id === "\0found" ? "export {};" : null),
+  };
+  let code = "";
+  const after: Plugin = {
+    name: "test:after",
+    transform: {
+      order: "post",
+      handler(_code, id) {
+        if (repaired && id === join(root, "flags.js")) released.open();
+        return null;
+      },
+    },
+    generateBundle(_options, bundle) {
+      code = chunksOf({ output: Object.values(bundle) });
+    },
+  };
+  const entry = join(root, "main.js");
+  const watcher: unknown = await build({
+    root,
+    configFile: false,
+    logLevel: "silent",
+    plugins: [markedCheck(plugin, "./gone.js", watched), resolver, after],
+    build: {
+      write: false,
+      minify: false,
+      watch: {},
+      lib: { entry, formats: ["es"], fileName: "out" },
+    },
+  });
+  try {
+    const nextBuild = cycles(watcher);
+    const broken = await limit.wait("first build", nextBuild());
+    expect([...new Set(broken.map((each) => each.code))]).toEqual(["UNRESOLVED_IMPORT"]);
+    expect(watched.order.slice(0, 2)).toEqual([first, second]);
+    repaired = true;
+    write(root, "main.js", [
+      'import "./game.js";',
+      'import "./other.js";',
+      'export { report } from "./flags.js";',
+      "// repaired",
+    ]);
+    await limit.wait("module that waits for the flag", waiting.opened);
+    stale.open();
+    // A stop would let the module that reads a flag go at once.
+    await Promise.race([released.opened, delay(500)]);
+    slow.open();
+    expect(await limit.wait("second build", nextBuild())).toEqual([]);
+    expect(code).not.toContain("__GWEN_SCENES__");
+  } finally {
+    watched.open();
+    stale.open();
+    slow.open();
+    await close(watcher);
+  }
+
+  // The same in one build: the module is parsed while its check waits for an answer.
+  let calls = 0;
+  const lone = forcedOrder(first);
+  const checking = gate();
+  const parsed = gate();
+  const reached = gate();
+  const done = gate();
+  const once = tempRoot();
+  write(once, "main.js", [
+    'import "./other.js";',
+    'import "virtual:held";',
+    'export { report } from "./flags.js";',
+  ]);
+  write(once, "other.js", ['import "./answered.js";']);
+  write(once, "flags.js", FLAGS);
+  const answersOnce: Plugin = {
+    name: "test:answers-once",
+    async resolveId(id, _importer, options) {
+      if (id === "virtual:held") return "\0held";
+      if (id !== "./answered.js") return null;
+      if (options.custom?.check === true) lone.check();
+      else await lone.bundler();
+      calls += 1;
+      if (calls === 1) {
+        // The bundler: it answers once the check asks, so the module is not parsed yet.
+        await Promise.race([checking.opened, delay(2_000)]);
+        return "\0found";
+      }
+      if (calls > 2) return "\0found";
+      checking.open();
+      await parsed.opened;
+      return null;
+    },
+    async load(id) {
+      if (id === "\0found") return "export {};";
+      if (id !== "\0held") return null;
+      await done.opened;
+      return "export {};";
+    },
+    moduleParsed(info) {
+      if (info.id === join(once, "other.js")) parsed.open();
+    },
+    transform: {
+      order: "post",
+      handler(_code, id) {
+        if (id === join(once, "flags.js")) reached.open();
+        return null;
+      },
+    },
+  };
+  const single = build({
+    root: once,
+    configFile: false,
+    logLevel: "silent",
+    plugins: [markedCheck(gwenFeaturesPlugin(), "./answered.js", lone), answersOnce],
+    build: {
+      write: false,
+      minify: false,
+      lib: { entry: join(once, "main.js"), formats: ["es"], fileName: "out" },
+    },
+  });
+  // A wait that fails leaves the build: its own failure is not one more error.
+  single.catch(() => {});
+  try {
+    await limit.wait("parsed", parsed.opened);
+    await Promise.race([reached.opened, delay(500)]);
+    done.open();
+    const whole = chunksOf(await limit.wait("single build", single));
+    // The check did ask: without it this case shows nothing.
+    expect(lone.order.slice(0, 2)).toEqual([first, second]);
+    expect(whole).not.toContain("__GWEN_SCENES__");
+  } finally {
+    lone.open();
+    checking.open();
+    parsed.open();
+    done.open();
+    await limit.wait("single build", single).catch(() => {});
+  }
 }
 
 describe("gwen:features — a failed module stops the scan", { timeout: 60_000 }, () => {
@@ -615,6 +804,28 @@ describe("gwen:features — a failed module stops the scan", { timeout: 60_000 }
     // The check did ask: without it this case shows nothing.
     expect(calls).toBeGreaterThan(1);
     expect(whole).not.toContain("__GWEN_SCENES__");
+  });
+
+  it("a check that asks first ends late and stops no scan", async () => {
+    const limit = deadline(LATE_CHECK_MS);
+    try {
+      await lateCheck("check", limit);
+    } finally {
+      limit.end();
+    }
+  });
+
+  it("a wait that never ends says its name before the limit", async () => {
+    const never = gate();
+    const limit = deadline(20);
+    try {
+      await expect(limit.wait("first build", never.opened)).rejects.toThrow("first build");
+      // One deadline for the whole test: a later wait has no time of its own.
+      await expect(limit.wait("second build", never.opened)).rejects.toThrow("second build");
+    } finally {
+      limit.end();
+      never.open();
+    }
   });
 
   it("a failed module stops the scan of its environment only", async () => {
