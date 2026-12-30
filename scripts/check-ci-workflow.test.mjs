@@ -4414,14 +4414,16 @@ test("ts-plan selects the pull request packages without the root project", (t) =
 /**
  * @param {string} tsTestsResult
  * @param {string} [benchResult]
+ * @param {string} [viteHmrResult]
  * @returns {string}
  */
-function checkAllJobsScript(tsTestsResult, benchResult = "success") {
+function checkAllJobsScript(tsTestsResult, benchResult = "success", viteHmrResult = "success") {
   const text = stepText(jobBlock(readCi(), "ci-status"), "Check all jobs");
   const body = text.replace(/^.*\n\s*run: \|\n/, "");
   return body.replace(/\$\{\{([\s\S]*?)\}\}/g, (_all, expr) => {
     if (expr.includes("typescript-tests")) return tsTestsResult;
     if (expr.includes("needs.bench.result")) return benchResult;
+    if (expr.includes("vite-hmr-e2e")) return viteHmrResult;
     return "success";
   });
 }
@@ -4571,6 +4573,98 @@ test("ci-status needs and reads vite-hmr-e2e", () => {
   assert.deepEqual(unlisted, []);
   assert.deepEqual(report.unread, []);
   assert.match(jobBlock(readCi(), "ci-status"), /needs\['vite-hmr-e2e'\]\.result/);
+});
+
+/**
+ * The faults of the sharded vite-hmr-e2e job, none when its parts run the whole suite once
+ *
+ * @param {string} yaml
+ * @returns {string[]}
+ */
+function partsFaults(yaml) {
+  const job = jobBlock(yaml, "vite-hmr-e2e");
+  const strategy = childLines(job, "    strategy:");
+  const list = /^ {8}shard: \[([^\]]*)\]$/m.exec(strategy)?.[1] ?? "";
+  const parts = list
+    .split(",")
+    .map(Number)
+    .sort((a, b) => a - b);
+  const faults = [];
+  if (parts.length < 2 || parts.some((part, at) => part !== at + 1)) {
+    faults.push(`matrix: shard is [${list}], not 1 to N with N of 2 or more`);
+  }
+  /** @type {[string, string, RegExp][]} */
+  const sharded = [
+    [
+      "command",
+      runTexts(job)
+        .filter((text) => text.includes("test:browser"))
+        .join("; "),
+      /^pnpm --filter @gwenjs\/vite test:browser --shard=(.+)\/(\d+)$/,
+    ],
+    [
+      "job name",
+      /^ {4}name: (.*)$/m.exec(job)?.[1] ?? "",
+      /^Vite HMR e2e \(Playwright (.+)\/(\d+)\)$/,
+    ],
+  ];
+  for (const [label, text, shape] of sharded) {
+    const [, part, total] = shape.exec(text) ?? [];
+    if (part === undefined) faults.push(`${label}: "${text}" is not one part of the whole suite`);
+    else {
+      if (part !== "${{ matrix.shard }}") faults.push(`part number: the ${label} has ${part}`);
+      if (Number(total) !== parts.length) {
+        faults.push(`total: the ${label} has ${total} for ${parts.length} parts`);
+      }
+    }
+  }
+  if (!/^ {6}fail-fast: false$/m.test(strategy)) faults.push("fail-fast: it is not false");
+  const limit = Number(/^ {4}timeout-minutes: (\d+)$/m.exec(job)?.[1]);
+  if (!(limit <= 10)) faults.push(`limit: ${limit} minutes, not 10 or less`);
+  const upload = jobSteps(job).find((step) => step.includes("actions/upload-artifact@")) ?? "";
+  if (!/^ {10}name: .*\$\{\{ matrix\.shard \}\}/m.test(upload)) {
+    faults.push("artifact: its name does not hold the part");
+  }
+  return faults;
+}
+
+test("vite-hmr-e2e runs in parts that cover the whole suite", () => {
+  assert.deepEqual(partsFaults(readCi()), []);
+});
+
+test("the vite-hmr-e2e parts check names the cause of a broken matrix", () => {
+  const yaml = readCi();
+  assert.deepEqual(partsFaults(yaml), []);
+  const job = jobBlock(yaml, "vite-hmr-e2e");
+  const command = "--shard=${{ matrix.shard }}/4";
+  for (const [from, to, cause] of [
+    ["shard: [1, 2, 3, 4]", "shard: [1, 3, 4]", /^matrix: /],
+    ["shard: [1, 2, 3, 4]", "shard: [1, 2, 3]", /^total: /],
+    [command, "--shard=${{ matrix.shard }}/5", /^total: /],
+    [command, "--shard=1/4", /^part number: /],
+  ]) {
+    const broken = yaml.replace(job, () => job.replace(String(from), () => String(to)));
+    assert.notEqual(broken, yaml, `${to} was not applied`);
+    const faults = partsFaults(broken);
+    assert.ok(
+      faults.some((fault) => new RegExp(cause).test(fault)),
+      `${to}: ${faults.join(" | ")}`,
+    );
+  }
+});
+
+test("ci-status fails when one part of vite-hmr-e2e fails or is cancelled", () => {
+  // A matrix job gives one result: one red or cut part makes it `failure` or `cancelled`
+  assert.match(jobBlock(readCi(), "vite-hmr-e2e"), /^ {8}shard: \[/m);
+  for (const [result, code] of [
+    ["failure", 1],
+    ["cancelled", 1],
+    ["success", 0],
+  ]) {
+    const script = checkAllJobsScript("success", "success", String(result));
+    const run = spawnSync("bash", ["-c", script], { encoding: "utf8" });
+    assert.equal(run.status, code, `${result}\n${run.stdout}\n${run.stderr}`);
+  }
 });
 
 // Official plugin and kit repositories of the matrix: the stack run satellites minus the cli (profile package).
