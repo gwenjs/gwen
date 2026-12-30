@@ -1,5 +1,5 @@
 /** The size the renderers get is the one of the root of their game, not of `<html>`. */
-import { expect, test, type Page } from "@playwright/test";
+import { chromium, expect, test, type Page } from "@playwright/test";
 import { openApp, type App } from "./support";
 import type {} from "../fixtures/host-size-app/src/globals";
 
@@ -21,13 +21,13 @@ test.afterAll(async () => {
 });
 
 /** Loads the game, and waits for its first picture and the helpers of its scene. */
-async function open(page: Page, app: App | undefined): Promise<void> {
+async function open(page: Page, app: App | undefined, query = ""): Promise<void> {
   await page.addInitScript(() => {
     globalThis.__log = [];
     // Before the listeners of the game: `window` says when the event of a resize comes.
     window.addEventListener("resize", () => globalThis.__log?.push("window"));
   });
-  await page.goto(app?.url ?? "");
+  await page.goto(`${app?.url ?? ""}${query}`);
   await page.waitForFunction(
     () => globalThis.__games !== undefined && globalThis.__log?.includes("render page"),
   );
@@ -213,4 +213,38 @@ test("shrink gives one call, no loop", async ({ page }) => {
   await settle(page);
   await settle(page);
   expect(await told(page, "loop")).toEqual(["400x250@1"]);
+});
+
+test("shrink of a body root with scrollbars on screen gives one call", async () => {
+  // Playwright hides the scrollbars. A player sees them, and they take a part of the page.
+  const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    await open(page, generated, "?canvas=px");
+    const bar = await page.evaluate(() => {
+      const box = document.body.appendChild(document.createElement("div"));
+      box.style.cssText = "width:100px;height:100px;overflow:scroll";
+      const width = box.offsetWidth - box.clientWidth;
+      box.remove();
+      return width;
+    });
+    expect(bar).toBeGreaterThan(0);
+    expect(await lastTold(page, "page")).toBe("1280x720@1");
+
+    // The canvas keeps its 1280 by 720 pixels until the call: wider and taller than the window.
+    await clearLog(page);
+    await page.setViewportSize({ width: 800, height: 500 });
+    await expect.poll(async () => (await told(page, "page")).length).toBeGreaterThan(0);
+    await settle(page);
+    await settle(page);
+    expect(await told(page, "page")).toEqual(["800x500@1"]);
+    // The layer is where the render host put it.
+    expect(
+      await page.evaluate(
+        () => document.querySelector<HTMLElement>("#canvas-page")?.style.position,
+      ),
+    ).toBe("absolute");
+  } finally {
+    await browser.close();
+  }
 });

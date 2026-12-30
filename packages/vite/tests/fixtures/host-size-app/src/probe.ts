@@ -36,11 +36,12 @@ export function probe(name: string, css?: "px"): RendererService {
   };
 }
 
-/** The renderer of the game of the page, on `body`. */
+/** The renderer of the game of the page, on `body`. `?canvas=px` sizes its canvas in pixels. */
 export const PageProbe = definePlugin({ provides: [] }, () => ({
   name: "host-size:probe",
   requires: { services: ["layerManager"] },
   setup(engine: GwenPluginEngine) {
-    engine.inject("layerManager").register(probe("page"));
+    const px = new URLSearchParams(location.search).get("canvas") === "px";
+    engine.inject("layerManager").register(probe("page", px ? "px" : undefined));
   },
 }));
