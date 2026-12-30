@@ -117,6 +117,21 @@ function declared(file: string, heading: string): string[] {
     .map(({ entry }) => entry.exportName);
 }
 
+/** `engine.variant` of each `ts check` config of a section. */
+function variants(file: string, heading: string): string[] {
+  const range = section(file, heading);
+  const found: string[] = [];
+  for (const fence of extractFences(read(file), file)) {
+    if (fence.tag !== "check" || fence.line < range.from || fence.line > range.to) continue;
+    walk(parse(fence), (node) => {
+      if (!ts.isPropertyAssignment(node) || node.name.getText() !== "engine") return;
+      const engine = node.initializer;
+      if (ts.isObjectLiteralExpression(engine)) found.push(text(property(engine, "variant")));
+    });
+  }
+  return found;
+}
+
 /** `setupGwen(...)` and `x.use(...)` calls of the TypeScript fences. A comment is not a call. */
 function bootCalls(file: string): string[] {
   const hits: string[] = [];
@@ -177,6 +192,22 @@ describe("composing pages install plugins from gwen.config", () => {
         ["GamePlugin", false, false],
         ["DebugPlugin", true, true],
       ]);
+    }
+  });
+
+  it("the guidelines config picks the physics2d core its plugin needs", () => {
+    for (const page of PAGES) {
+      expect(variants(page.file, page.guidelines), page.file).toEqual(["physics2d"]);
+    }
+  });
+
+  it("the requirements section says a required config plugin sets its name", () => {
+    for (const page of PAGES) {
+      const paragraph = section(page.file, page.requirements)
+        .text.split("\n")
+        .find((line) => line.includes("APP:PLUGIN_REQUIREMENT_MISSING"));
+      expect(paragraph, page.file).toContain("`plugins`");
+      expect(paragraph, page.file).toContain("`name: 'input'`");
     }
   });
 
