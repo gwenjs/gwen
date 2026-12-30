@@ -16,6 +16,7 @@ const satellites = [
   "camera3D",
   "cli",
   "renderer-three",
+  "renderer-canvas",
   "assets",
   "audio",
   "inspector",
@@ -142,7 +143,7 @@ test("the stack run workflow publishes the platformer-2d kit last, after its pee
   for (const peer of ["input", "camera2D", "renderer-html", "sprite"]) {
     assert.equal(published.slice(0, -1).includes(peer), true, peer);
   }
-  assert.equal(text.includes("eleven satellites"), true);
+  assert.equal(text.includes("twelve satellites"), true);
 });
 
 test("the conformance matrix runs a kit with the profile kit, beside the plugins", () => {

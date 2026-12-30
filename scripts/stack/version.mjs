@@ -4,7 +4,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import path from "node:path";
+import { existsSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -102,5 +102,7 @@ function main() {
   }
 }
 
-const entry = process.argv[1] ? path.resolve(process.argv[1]) : "";
+// Node gives import.meta.url its real path, and argv[1] may go through a symbolic link.
+const script = process.argv[1];
+const entry = script && existsSync(script) ? realpathSync(script) : "";
 if (entry === fileURLToPath(import.meta.url)) main();

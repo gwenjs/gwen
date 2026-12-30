@@ -4,7 +4,15 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -200,5 +208,7 @@ function main() {
   }
 }
 
-const entry = process.argv[1] ? path.resolve(process.argv[1]) : "";
+// Node gives import.meta.url its real path, and argv[1] may go through a symbolic link.
+const script = process.argv[1];
+const entry = script && existsSync(script) ? realpathSync(script) : "";
 if (entry === fileURLToPath(import.meta.url)) main();

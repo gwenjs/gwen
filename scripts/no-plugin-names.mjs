@@ -11,12 +11,12 @@ import { fileURLToPath } from "node:url";
 const SKIPPED = new Set(["schema", "plugin-conformance"]);
 const SOURCE = /\.(?:[cm]?[jt]s|tsx)$/;
 const PLUGINS =
-  "input|renderer-html|renderer-three|camera2d|camera3d|audio|assets|inspector|sprite|platformer-2d";
+  "input|renderer-html|renderer-three|renderer-canvas|camera2d|camera3d|audio|assets|inspector|sprite|platformer-2d";
 
 /** Named on any line, a comment included. */
 const ANYWHERE = [new RegExp(`@gwenjs/(?:${PLUGINS})(?![-\\w])`), /\bcamera[23]d\b/];
 /** Named on a code line only: a comment may show a service key as an example. */
-const IN_CODE = [/renderer:(?:html|three)/, /["'](?:camera3d|input|assets|audio)["']/];
+const IN_CODE = [/renderer:(?:html|three|canvas)/, /["'](?:camera3d|input|assets|audio)["']/];
 
 /** @param {string} line */
 function isComment(line) {

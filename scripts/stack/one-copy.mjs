@@ -252,7 +252,9 @@ function parseArgs(argv) {
   if (!parsed.out) throw new Error("ONECOPY:INVALID_ARG --out");
   return parsed;
 }
-const entry = process.argv[1] ? path.resolve(process.argv[1]) : "";
+// Node gives import.meta.url its real path, and argv[1] may go through a symbolic link.
+const script = process.argv[1];
+const entry = script && fs.existsSync(script) ? fs.realpathSync(script) : "";
 if (entry === fileURLToPath(import.meta.url)) {
   try {
     await proveOneCopy(parseArgs(process.argv.slice(2)));
