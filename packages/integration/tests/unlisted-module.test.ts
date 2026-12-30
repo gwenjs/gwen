@@ -389,6 +389,10 @@ describe("a build says which module a game forgot", { timeout: 240_000 }, () => 
     expect(codeOf(await ask(server, "src/off.ts", importing("@me/off")))).toBe(CODE);
     expect(codeOf(await ask(server, "src/text.ts", importing("@me/text")))).toBe(CODE);
     expect(codeOf(await ask(server, "src/beside.ts", importing("@me/beside")))).toBe(CODE);
+    // What was found beside a package is not found for the game: Vite's resolver fails.
+    const direct = await ask(server, "src/hidden.ts", importing("@me/hidden")).catch(String);
+    expect(direct).toContain("@me/hidden");
+    expect(direct).not.toContain(CODE);
     const away = await ask(await serve(bare), "src/linked.ts", importing("@me/linked"));
     expect(codeOf(away)).toBe(CODE);
     const refusal = await ask(await serve(bare), "src/kit.ts", importing("@me/kit"));
