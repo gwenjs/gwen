@@ -161,12 +161,20 @@ function write(files: Readonly<Record<string, string>>): void {
     writeFileSync(join(app?.root ?? "", file), text);
 }
 
+const changes = (file: string): number =>
+  handled.filter((each) => each.endsWith(`/${file}`)).length;
+
 /** One write, then wait until the server handled it: the next write is another change. */
 async function saveAlone(file: string, text: string): Promise<void> {
-  const count = () => handled.filter((each) => each.endsWith(`/${file}`)).length;
-  const before = count();
+  const before = changes(file);
   write({ [file]: text });
-  await expect.poll(count).toBeGreaterThan(before);
+  await expect.poll(() => changes(file)).toBeGreaterThan(before);
+}
+
+/** `a.ts` alone, then the rest: saved after the page dropped it, it has no importer and Vite reloads. */
+async function saveOldFirst({ [A]: old, ...rest }: typeof MOVE): Promise<void> {
+  await saveAlone(A, old);
+  write(rest);
 }
 
 const ran = (page: Page, key: string) =>
@@ -411,21 +419,26 @@ test("one by one", async ({ page }) => {
 });
 
 test("elsewhere", async ({ page }) => {
+  await countLoads(page);
   await boot(page, GAME);
   expect(await enter(page)).toBe("hero@a");
   await page.evaluate(() => window.__visit?.("menu"));
   const fresh = "src/actors/fresh.ts";
   const renamed = "src/actors/renamed.ts";
 
+  // `a.ts` first: saved after the page dropped it, it has no importer and Vite reloads.
+  await saveAlone(A, actorFile("a:2", PLAIN));
   write({
     [fresh]: actorFile("fresh:1", PLAIN, actor("hero@fresh")),
-    [A]: actorFile("a:2", PLAIN),
     "src/scenes/level.ts": scene("level", "fresh", 2),
   });
   await expect.poll(() => enter(page), "new file").toBe("hero@fresh");
   await thirdFileRefused(page, fresh);
 
+  const deletes = changes(fresh);
   renameSync(join(app?.root ?? "", fresh), join(app?.root ?? "", renamed));
+  // The delete first: after the page dropped `fresh.ts`, it finds no importer and Vite reloads.
+  await expect.poll(() => changes(fresh)).toBeGreaterThan(deletes);
   write({
     [renamed]: actorFile("renamed:1", PLAIN, actor("hero@renamed")),
     "src/scenes/level.ts": scene("level", "renamed", 3),
@@ -433,12 +446,12 @@ test("elsewhere", async ({ page }) => {
   await expect.poll(() => enter(page), "renamed").toBe("hero@renamed");
   await thirdFileRefused(page, renamed);
 
-  write({
-    [B]: actorFile("b:2", BEE, actor("hero@b")),
-    [renamed]: actorFile("renamed:2", PLAIN, `export { Hero } from "./b";\n`),
-  });
+  // `b.ts` first: a level that loads before `b.ts` has its hero fails, and nothing loads it again.
+  await saveAlone(B, actorFile("b:2", BEE, actor("hero@b")));
+  write({ [renamed]: actorFile("renamed:2", PLAIN, `export { Hero } from "./b";\n`) });
   await expect.poll(() => enter(page), "re-export").toBe("hero@b");
   await thirdFileRefused(page, B);
+  expect(await loads(page)).toBe(1);
 });
 
 test("saved again", async ({ page }) => {
@@ -575,7 +588,7 @@ test("lean move", async ({ page }) => {
   await countLoads(page);
   await boot(page, lean(true), { main: "level", lean: true });
 
-  write(leanMove(true));
+  await saveOldFirst(leanMove(true));
   await ran(page, "level:2");
   await pruned(page, A);
   // The save alone reloads nothing.
@@ -594,7 +607,7 @@ test("lean unused", async ({ page }) => {
   await countLoads(page);
   await boot(page, lean(false), { main: "level", lean: true });
 
-  write(leanMove(false));
+  await saveOldFirst(leanMove(false));
   await ran(page, "level:2");
   await pruned(page, A);
 
@@ -648,7 +661,7 @@ window.__spawnSecond = () => globalThis.__two.run(() => ${tagOf("Hero._plugin.sp
   expect(await page.evaluate(() => window.__spawnSecond?.())).toBe("hero@a");
 
   const applied = swapped(page, "scene level");
-  write({ ...MOVE, "src/scenes/level.ts": level("b", 2) });
+  await saveOldFirst({ ...MOVE, "src/scenes/level.ts": level("b", 2) });
   await applied;
 
   expect(await enter(page)).toBe("hero@b");
