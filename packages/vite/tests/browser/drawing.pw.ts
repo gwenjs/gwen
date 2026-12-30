@@ -1,5 +1,5 @@
 /** `checkDrawing` on a real build: a small renderer passes, and each fault planted in it fails. */
-import { expect, test } from "@playwright/test";
+import { expect, test, type Browser } from "@playwright/test";
 import { check, closeDrawingApp, failed, type Run } from "./drawing-support";
 
 const CASES = [
@@ -18,6 +18,10 @@ const CASES = [
   "modal-pool",
   "equal-order",
   "half-order",
+  "pool-no-transform",
+  "modal-pool-no-transform",
+  "woke",
+  "reused",
 ];
 
 test.afterAll(closeDrawingApp);
@@ -36,15 +40,15 @@ test("planted faults", async ({ browser }) => {
     size: ["size"],
     anchor: ["anchor", "anchor-outside"],
     order: ["order", "half-order"],
-    opacity: ["opacity"],
+    opacity: ["opacity", "reused"],
     visible: ["visible"],
     round: ["round"],
     rotation: ["rotation"],
     scale: ["scale"],
     sleep: ["sleep"],
-    pool: ["pool", "modal-pool"],
+    pool: ["pool", "modal-pool", "pool-no-transform", "modal-pool-no-transform"],
     "no-transform": ["no-transform"],
-    "modal-pool": ["modal-pool"],
+    "modal-pool": ["modal-pool", "modal-pool-no-transform"],
     "equal-order": ["equal-order"],
     "half-order": ["half-order"],
   };
@@ -56,6 +60,35 @@ test("planted faults", async ({ browser }) => {
       expect.soft(finding.hint).not.toBe("");
     }
   }
+});
+
+/** Plants `fault`: only `cases` fail. */
+async function fails(browser: Browser, fault: string, ...cases: string[]): Promise<void> {
+  expect(failed(await check(browser, { fault }))).toEqual(cases);
+}
+
+test("pooled with no transform", async ({ browser }) => {
+  await fails(browser, "bare-pool", "pool-no-transform");
+});
+
+test("released under the modal scene with no transform", async ({ browser }) => {
+  await fails(browser, "bare-modal", "modal-pool-no-transform");
+});
+
+test("an actor that woke", async ({ browser }) => {
+  await fails(browser, "wake", "woke");
+});
+
+test("an actor acquired again", async ({ browser }) => {
+  await fails(browser, "stale", "reused");
+});
+
+test("a reused look drawn twice", async ({ browser }) => {
+  await fails(browser, "twice", "reused");
+});
+
+test("a look always visible", async ({ browser }) => {
+  await fails(browser, "always", "sleep", "pool-no-transform", "modal-pool-no-transform");
 });
 
 test("edge rule", async ({ browser }) => {

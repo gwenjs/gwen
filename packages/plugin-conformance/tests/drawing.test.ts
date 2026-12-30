@@ -184,6 +184,10 @@ const NAMES = [
   "modal-pool",
   "equal-order",
   "half-order",
+  "pool-no-transform",
+  "modal-pool-no-transform",
+  "woke",
+  "reused",
 ];
 
 it("case list", async () => {
@@ -245,6 +249,11 @@ it("computed colours", async () => {
     "modal-pool": [blue, white],
     "equal-order": [blue, red, blue],
     "half-order": [blue, green, red],
+    "pool-no-transform": [white, blue],
+    "modal-pool-no-transform": [white, blue],
+    woke: [red, blue],
+    // The second life: half green over white. The place of the first one is empty.
+    reused: [white, "143,208,173", blue],
   };
   const drawn = NAMES.map((name, index) => [
     name,
@@ -339,22 +348,30 @@ it("wrong reference", async () => {
   ]);
 });
 
-it("tolerance", async () => {
-  const checkDrawing = present((await drawing()).checkDrawing, "checkDrawing");
+/** A reference right at the computed points and clear elsewhere, and the screen it gives. */
+async function agreeing(density = 1) {
   const module = await cases();
   const colourAt = present(module.colourAt, "colourAt");
   const shapesOf = present(module.shapesOf, "shapesOf");
   const pointsOf = present(module.pointsOf, "pointsOf");
-  // A reference that is right at the computed points, and nothing elsewhere.
-  const reference = clear();
-  const shot = white();
+  const [width, height] = [WIDTH * density, HEIGHT * density];
+  const reference = new Uint8Array(width * height * 4);
+  const shot = new Uint8Array(width * height * 4).fill(255);
   for (const index of NAMES.keys()) {
     for (const [x, y] of pointsOf(index)) {
-      const colour = [...colourAt(shapesOf(index), x + 0.5, y + 0.5, [255, 255, 255]), 255];
-      reference.set(colour, (y * WIDTH + x) * 4);
-      shot.set(colour, (y * WIDTH + x) * 4);
+      const half = 0.5 / density;
+      const rgb = colourAt(shapesOf(index), x + half, y + half, [255, 255, 255]);
+      const at = (y * width + x) * density * 4;
+      reference.set([...rgb, 255], at);
+      shot.set([...rgb, 255], at);
     }
   }
+  return { width, height, reference, shot };
+}
+
+it("tolerance", async () => {
+  const checkDrawing = present((await drawing()).checkDrawing, "checkDrawing");
+  const { reference, shot } = await agreeing();
   const off = (by: number): Buffer => {
     const copy = shot.slice();
     copy[(5 * WIDTH + 7) * 4] = 255 - by;
@@ -365,6 +382,48 @@ it("tolerance", async () => {
     refusal('case "size": 1 pixel differs from the reference, the first at (7, 5)'),
   );
 });
+
+it(
+  "one case owns each pixel",
+  async () => {
+    const checkDrawing = present((await drawing()).checkDrawing, "checkDrawing");
+    // [density, x, y, owner], in device pixels: both sides of each limit between two cases, and
+    // the top of a cell that gives a band.
+    const pixels = [
+      [1, 330, 199, "pool-no-transform"],
+      [1, 330, 200, "no-transform"],
+      [1, 330, 279, "no-transform"],
+      [1, 330, 280, "modal-pool-no-transform"],
+      [1, 10, 320, "sleep"],
+      [1, 10, 439, "sleep"],
+      [1, 10, 440, "woke"],
+      [1, 170, 320, "pool"],
+      [1, 170, 439, "pool"],
+      [1, 170, 440, "reused"],
+      [2, 660, 399, "pool-no-transform"],
+      [2, 660, 400, "no-transform"],
+    ] as const;
+    const pictures = [await agreeing(1), await agreeing(2)] as const;
+    const found = [];
+    for (const [density, x, y] of pixels) {
+      const { width, height, reference, shot } = pictures[density - 1] ?? pictures[0];
+      const off = shot.slice();
+      off[(y * width + x) * 4] = 0;
+      const target = page(
+        encode({ width, height, pixels: reference }),
+        encode({ width, height, pixels: off }),
+        density,
+      );
+      found.push(await checkDrawing(target, { density }));
+    }
+    expect(found).toEqual(
+      pixels.map(([, x, y, name]) =>
+        refusal(`case "${name}": 1 pixel differs from the reference, the first at (${x}, ${y})`),
+      ),
+    );
+  },
+  SLOW_TEST_MS,
+);
 
 it("refused screenshot", async () => {
   const checkDrawing = present((await drawing()).checkDrawing, "checkDrawing");
