@@ -131,7 +131,7 @@ async function serveGame(root: string): Promise<Answer["files"]> {
     logLevel: "silent",
     appType: "custom",
     plugins: gwen({ root }),
-    server: { middlewareMode: true, hmr: false },
+    server: { host: "127.0.0.1", middlewareMode: true, hmr: false },
   });
   let http: Server | undefined;
   try {

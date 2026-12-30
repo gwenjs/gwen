@@ -19,7 +19,7 @@ import {
   repoDir,
   START,
 } from "../physics3d-installed-app";
-import type { Request } from "../physics3d-installed-child";
+import type { Request } from "./installed-bake-child";
 
 declare global {
   var __ball: { x: number; y: number; z: number; vy: number } | undefined;

@@ -25,7 +25,7 @@ import {
   tarEntries,
   TERRAIN_GLB,
 } from "./physics3d-installed-app";
-import type { Answer, Step } from "./physics3d-installed-child";
+import type { Answer, Step } from "./browser/installed-bake-child";
 
 const CODE = "PHYSICS3D:BVH_PREBAKE_FAILED";
 const BUILD: Step = { kind: "build" };
