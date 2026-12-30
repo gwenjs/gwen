@@ -55,7 +55,7 @@ Une erreur codée en production quand un flag est désactivé coûte +241 gzip.
 ## Les trois règles
 
 1. Un usage douteux active le flag, avec une note de build. La note donne le fichier, la ligne et la raison.
-2. `features.x: false` avec un usage est une erreur de build avec le fichier et la ligne : `VITE:FEATURE_OFF`. Elle se déclenche en dev et en build. Sous `false`, un usage illisible par le build donne un avertissement avec fichier et ligne : le code est retiré, le build passe.
+2. `features.x: false` avec un usage est une erreur de build avec le fichier et la ligne : `VITE:FEATURE_OFF`. Elle se déclenche en dev et en build. Un usage dans un plugin lié est signalé en dev et en build. Un usage dans un plugin pré-bundlé n'est signalé que par le build. Sous `false`, un usage illisible par le build donne un avertissement avec fichier et ligne : le code est retiré, le build passe.
 3. Un chemin désactivé atteint à l'exécution lève en dev et en prod : `CORE:FEATURE_DISABLED`.
 
 Un nom qu'un import renomme, comme `useService as l` dans un paquet construit, ne compte que là où il désigne cet import : un paramètre ou une variable locale de même nom n'active rien. Quand le build ne peut pas trancher, la règle 1 s'applique.
