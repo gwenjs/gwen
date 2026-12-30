@@ -234,6 +234,19 @@ async function codes(server: ViteDevServer, names: readonly string[]): Promise<o
   return found;
 }
 
+/** Resolves on the next `name` event of the watcher for `file`. */
+function seen(server: ViteDevServer, name: "add" | "change", file: string): Promise<void> {
+  const full = path.join(server.config.root, file);
+  return new Promise((done) => {
+    const listener = (changed: string): void => {
+      if (changed !== full) return;
+      server.watcher.off(name, listener);
+      done();
+    };
+    server.watcher.on(name, listener);
+  });
+}
+
 /** Waits for the watcher: `file` is asked again until the server answers `expected`. */
 function answers(server: ViteDevServer, file: string, expected: string): Promise<void> {
   return vi.waitFor(async () => expect(codeOf(await ask(server, file))).toBe(expected), {
@@ -740,6 +753,49 @@ describe("a build says which module a game forgot", { timeout: 240_000 }, () => 
     write(root, plugin, OWN_PLUGIN);
     await answers(server, "src/named.ts", CODE);
     await answers(server, "src/other.ts", CODE);
+  });
+
+  it("a save the watcher drops still counts", async () => {
+    const root = game();
+    install(root, "@me/wrapped");
+    const plugin = "src/plugins/wrapped.ts";
+    write(root, plugin, wrapping("@me/wrapped"));
+    write(root, "src/level.ts", importing("@me/wrapped"));
+    // No file watching: the test gives the server the events that the watcher of vite gives.
+    const server = await serve(root);
+    expect(await ask(server, "src/level.ts")).toBe("accepted");
+
+    // A first save is told. The importer is judged again and cached.
+    server.watcher.emit("change", path.join(root, plugin));
+    expect(await ask(server, "src/level.ts")).toBe("accepted");
+    // A second save within 50 ms: that watcher tells nothing.
+    write(root, plugin, OWN_PLUGIN);
+
+    await answers(server, "src/level.ts", CODE);
+  });
+
+  it("only a plugin file judges the importers again", async () => {
+    const root = game();
+    const plugin = "src/plugins/own.ts";
+    write(root, plugin, OWN_PLUGIN);
+    write(root, "src/level.ts", "export const ok = 1;\n");
+    const server = await serve(root, true);
+    expect(await ask(server, "src/level.ts")).toBe("accepted");
+    const cached = async (): Promise<boolean> => {
+      const found = await server.environments.client.moduleGraph.getModuleByUrl("/src/level.ts");
+      return Boolean(found?.transformResult);
+    };
+
+    for (const file of ["own.test.ts", "own.d.ts", "sub/nested.ts"]) {
+      const added = seen(server, "add", `src/plugins/${file}`);
+      write(root, `src/plugins/${file}`, OWN_PLUGIN);
+      await added;
+      expect([file, await cached()]).toEqual([file, true]);
+    }
+    const saved = seen(server, "change", plugin);
+    write(root, plugin, `${OWN_PLUGIN}// saved\n`);
+    await saved;
+    expect(await cached()).toBe(false);
   });
 
   it("logger providers install", async () => {
