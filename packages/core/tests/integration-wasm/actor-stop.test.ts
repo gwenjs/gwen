@@ -313,6 +313,44 @@ describe("stop() ends the live actors", () => {
       ]);
     }));
 
+  it("a family tells one cleanup error and logs the others", () => {
+    const entries: GwenLogEntry[] = [];
+    return withEngine(async (engine) => {
+      const log: string[] = [];
+      const fails = (name: string) =>
+        logged(log, name, () =>
+          onCleanup(() => {
+            throw new Error(`${name} failed`);
+          }),
+        );
+      const Left = fails("left");
+      const Right = fails("right");
+      const Parent = logged(log, "parent", () => {
+        onCleanup(() => {
+          throw boom;
+        });
+        useChildren().add(Left);
+        useChildren().add(Right);
+      });
+      for (const actor of [Left, Right, Parent]) await engine.use(actor._plugin);
+      const events = watch(engine);
+      engine.run(() => Parent._plugin.spawn());
+      await engine.stop();
+      expect([log, events.map((event) => [event.message, event.context?.["hook"]])]).toEqual([
+        [...once("left"), ...once("right"), ...once("parent")],
+        [["left failed", "engine:stop"]],
+      ]);
+      expect(
+        entries
+          .filter((entry) => entry.message.endsWith("threw during despawn"))
+          .map((entry) => [entry.message, entry.payload?.error]),
+      ).toEqual([
+        ["child despawn threw during despawn", "Error: right failed"],
+        ["cleanup threw during despawn", "Error: boom"],
+      ]);
+    }, entries);
+  });
+
   it("stop ends its own engine only", () =>
     withEngine((first) =>
       withEngine(async (second) => {
@@ -591,6 +629,25 @@ describe("unuse() of an actor plugin", () => {
       const kept = engine.run(() => Other._plugin.spawn());
       await engine.unuse("");
       expect([log, engine.isAlive(kept)]).toEqual([once(""), true]);
+    }));
+
+  it("unuse runs the teardown of a plugin whose actor cleanup throws", () =>
+    withEngine(async (engine) => {
+      const log: string[] = [];
+      const Broken = logged(log, "broken", () =>
+        onCleanup(() => {
+          throw boom;
+        }),
+      );
+      const wrapped = { ...Broken._plugin, teardown: () => void log.push("teardown") };
+      await engine.use(wrapped);
+      const events = watch(engine);
+      engine.run(() => Broken._plugin.spawn());
+      await engine.unuse(wrapped.name);
+      expect([log, told(events).map(([code, , , error]) => [code, error])]).toEqual([
+        [...once("broken"), "teardown"],
+        [["CORE:PLUGIN_RUNTIME_ERROR", boom]],
+      ]);
     }));
 
   it("an unuse inside the cut of another leaves both whole", () =>
