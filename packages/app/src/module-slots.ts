@@ -196,8 +196,9 @@ export function changedSlot(
   const on = changes.filter((change) => !change.off);
   // A `false` holds unless a write above it turns the slot on again.
   const offs = changes.filter((change) => change.off && !on.some((high) => above(high, change)));
-  // The one above all is named, so the game over a module. Two neither above: the first.
-  const off = offs.find((low) => !offs.some((high) => above(high, low)));
+  // The one above all is named, so the game over a module. Two neither above: the first. A read
+  // with a cycle has a module above itself: the order picks the name, never whether the slot is off.
+  const off = offs.find((low) => !offs.some((high) => above(high, low))) ?? offs[0];
   if (off !== undefined) {
     const { by, path: at } = off;
     given.off(by === undefined ? { from: "game", at } : { from: "module", module: by, at });
