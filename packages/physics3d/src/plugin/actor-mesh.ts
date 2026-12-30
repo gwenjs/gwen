@@ -134,9 +134,11 @@ export function useActorMesh3D(
     settle("active");
   };
 
-  // Read before the plugins go: a body that is off then has no mesh to miss.
+  // Read before the plugins go: a body that is off then has no mesh to miss. The teardown ends the
+  // actor first, and reads it then: the hook is for an actor it drops with no callback.
   let heldAtStop = false;
-  const unhookStop = useEngine("useMeshCollider").hooks.hook("engine:stop", () => {
+  const engine = useEngine("useMeshCollider");
+  const unhookStop = engine.hooks.hook("engine:stop", () => {
     heldAtStop = inWorld();
   });
   // Before the add, which can throw: a factory that throws runs the hooks registered until then.
@@ -178,6 +180,11 @@ export function useActorMesh3D(
 
   onDestroy(() => {
     gone = true;
+    // The teardown ended the actor, not the game: its load stays, for the plugin teardown to fail.
+    if (engine.state === "stopping" || engine.state === "faulted") {
+      heldAtStop = inWorld();
+      return;
+    }
     load = undefined;
     if (closed) return;
     // A settled `ready` keeps its answer.

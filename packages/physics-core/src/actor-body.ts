@@ -264,7 +264,8 @@ export function createActorBodies<B, C extends ColliderSurface>(
       stopWake?.();
       records.delete(entityId);
       touches.forget(entityId);
-      drop();
+      // At the teardown the body leaves with its entity: a later callback still finds it.
+      if (!stopped) drop();
     });
     return record;
   };
