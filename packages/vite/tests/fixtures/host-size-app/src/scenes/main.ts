@@ -15,7 +15,8 @@ export const Main = defineScene("main", () => {
       // Another game on an element of the page.
       async open(id, canvas) {
         const container = document.getElementById(id);
-        if (container === null) throw new Error(`no element #${id}`);
+        // No game: the test then finds nothing told to its renderer.
+        if (container === null) return;
         const engine = await createEngine({ glue });
         await engine.use(RenderHostPlugin({ container }));
         await engine.use(ScreenPlugin());
