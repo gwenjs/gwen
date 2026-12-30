@@ -4,7 +4,7 @@
  */
 
 import { definePlugin } from "@gwenjs/kit/plugin";
-import type { GwenPluginEngine } from "@gwenjs/schema";
+import type { GwenPluginEngine, GwenPluginName } from "@gwenjs/schema";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { useActor } from "../src/actor/runtime/use-actor.js";
@@ -23,6 +23,13 @@ import {
   stopEngines,
 } from "./scene/support/scene-nav-harness.js";
 import { actor, spawned, tagOf } from "./support/actor-names.js";
+
+// `requires.plugins` takes a registry name.
+declare module "@gwenjs/schema" {
+  interface GwenPluginRegistry {
+    savesKit: {};
+  }
+}
 
 afterEach(stopEngines);
 
@@ -58,6 +65,25 @@ function worldOf(...zones: ReturnType<typeof zoneOf>[]): SceneFactory {
   return defineScene("World", () => {
     useZones(zones, { focus: () => ({ x: 50, y: 50 }), loadDistance: 20 });
   });
+}
+
+/** A plugin `name` whose setup uses the actor `hero`. */
+function pluginOf(name: string, hero: Actor, ...plugins: GwenPluginName[]) {
+  return definePlugin(() => ({
+    name,
+    requires: { plugins },
+    async setup(engine: GwenPluginEngine) {
+      await Promise.resolve();
+      await engine.use(hero.plugin);
+    },
+  }))();
+}
+
+/** Two engines on one page, each with the navigator of its own scenes. */
+async function twoOnMenu(...scenes: SceneFactory[]) {
+  const one = await boot();
+  const two = await boot();
+  return { one, first: await onMenu(one, ...scenes), second: await onMenu(two, ...scenes) };
 }
 
 /** The navigator of `engine`, started on `Menu` with `scenes`. */
@@ -139,21 +165,79 @@ describe.runIf(__GWEN_DEV__)("the saved code of a held actor name", () => {
   });
 
   it("plugin save", async () => {
-    const kitOf = (hero: Actor) =>
-      definePlugin(() => ({
-        name: "kit",
-        async setup(engine: GwenPluginEngine) {
-          await Promise.resolve();
-          await engine.use(hero.plugin);
-        },
-      }))();
     const New = actor("hero", "new");
     const engine = await boot();
-    await engine.use(kitOf(actor("hero", "old")));
+    await engine.use(pluginOf("savesKit", actor("hero", "old")));
 
-    await hotReplacePlugin(engine, "kit", kitOf(New));
+    await hotReplacePlugin(engine, "savesKit", pluginOf("savesKit", New));
 
     expect(engine.run(() => spawned(New))).toBe("new");
+  });
+
+  it("dependent plugin holds", async () => {
+    const Held = actor("hero", "held");
+    const engine = await boot();
+    await engine.use(pluginOf("savesKit", Held));
+    await engine.use(pluginOf("member", Held, "savesKit"));
+
+    // `member` is installed again around the swap of `savesKit`, but it is not saved.
+    await hotReplacePlugin(engine, "savesKit", pluginOf("savesKit", actor("hero", "twin")));
+    expect(engine.run(() => spawned(Held))).toBe("held");
+
+    const New = actor("hero", "new");
+    await hotReplacePlugin(engine, "member", pluginOf("member", New, "savesKit"));
+    expect(engine.run(() => spawned(New))).toBe("new");
+  });
+
+  it("two engines, the other in the scene", async () => {
+    const tags: unknown[] = [];
+    const Level = sceneOf("Level", tags, actor("hero", "old"));
+    const { first, second } = await twoOnMenu(Level);
+    await visit(first, "Level");
+
+    await hotReplaceScene(Level, sceneOf("Level", tags, actor("hero", "new")));
+    await second.replace("Level");
+    await visit(first, "Level");
+    await second.replace("Menu");
+    await second.replace("Level");
+
+    expect(tags).toEqual(["old", "new", "new", "new"]);
+  });
+
+  it("two engines, the other left", async () => {
+    const tags: unknown[] = [];
+    const Level = sceneOf("Level", tags, actor("hero", "old"));
+    const { first, second } = await twoOnMenu(Level);
+    await visit(first, "Level");
+
+    await hotReplaceScene(Level, sceneOf("Level", tags, actor("hero", "new")));
+    await visit(second, "Level");
+    await first.replace("Level");
+    await second.replace("Level");
+
+    expect(tags).toEqual(["old", "new", "new", "new"]);
+  });
+
+  it("two engines, both with live actors", async () => {
+    const tags: unknown[] = [];
+    const Old = actor("hero", "old");
+    const Level = sceneOf("Level", tags, Old);
+    const { one, first, second } = await twoOnMenu(Level);
+    await visit(first, "Level");
+    // The game of the first engine spawns one itself: it outlives the scene.
+    const kept = one.run(() => Old._plugin.spawn());
+
+    await hotReplaceScene(Level, sceneOf("Level", tags, actor("hero", "new")));
+    await second.replace("Level");
+    await visit(first, "Level");
+    await second.replace("Menu");
+    await second.replace("Level");
+    expect(tags.at(-1)).toBe("new");
+    expect(one.run(() => Old._instances.get(kept)?.api?.tag)).toBe("old");
+
+    one.run(() => Old._plugin.despawn(kept));
+    await first.replace("Level");
+    expect(tags.at(-1)).toBe("new");
   });
 
   it("unrelated save", async () => {
