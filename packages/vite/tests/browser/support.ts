@@ -359,6 +359,8 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
       url: `http://127.0.0.1:${port}${options.base ?? "/"}`,
       sent,
       terminal,
+      // chokidar (3.6, Vite 8.4.4) drops a second `change` of one path within 50 ms on Linux:
+      // a test must not save one path twice in that time.
       edit(file, change) {
         const path = resolve(root, file);
         writeFileSync(path, change(readFileSync(path, "utf8")));

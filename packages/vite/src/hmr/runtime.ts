@@ -88,7 +88,7 @@ function readReload(raw: string): GwenHmrReload | null {
 function hintFor(code: ViteHmrCode): string {
   switch (code) {
     case ViteErrorCodes.HMR_NO_BOUNDARY:
-      return "No module accepted this update in place. Export GWEN definitions from the module, or let the page reload.";
+      return "This update cannot be applied in place. Export GWEN definitions from the module, keep their export and actor names, or let the page reload.";
     case ViteErrorCodes.HMR_FILE_LIST_CHANGED:
       return "A file was added, removed, or renamed. The page reloads so the new file list is loaded.";
     case ViteErrorCodes.HMR_SCENE_SET_CHANGED:
@@ -265,6 +265,19 @@ export async function applyHotUpdate(
       });
       return;
     }
+    const before = prev[name]?.[1];
+    const after = next[name];
+    if (!isActor(before) || !isActor(after) || before.__actorName__ === after.__actorName__) {
+      continue;
+    }
+    // The build cannot name every actor: such a one gets a new `actor-<n>` at each module run.
+    if (isGenerated(before.__actorName__) && isGenerated(after.__actorName__)) continue;
+    requestReload(hot, {
+      code: ViteErrorCodes.HMR_NO_BOUNDARY,
+      file,
+      reason: `actor "${before.__actorName__}" was renamed "${after.__actorName__}"`,
+    });
+    return;
   }
   for (const name of Object.keys(prev)) {
     const slot = prev[name];
@@ -412,4 +425,10 @@ async function pluginPruned(
 ): Promise<GwenHotReport> {
   await afterPrune();
   return hotReplacePlugin(engine, name, next);
+}
+
+/** Whether `name` is `actor-<n>`, the name an actor gets when nothing wrote one. */
+function isGenerated(name: string): boolean {
+  const digits = name.startsWith("actor-") ? name.slice("actor-".length) : "";
+  return digits !== "" && [...digits].every((digit) => digit >= "0" && digit <= "9");
 }

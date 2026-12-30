@@ -142,3 +142,18 @@ test("renamed never entered", async ({ page }) => {
   await visit(page, "level");
   expect(await spawned(page)).toBe("new");
 });
+
+test("edited, same name", async ({ page }) => {
+  const { app: running, lines } = await boot(page, "menu");
+  await visit(page, "level");
+  await visit(page, "menu");
+  const swapped = page.waitForEvent("console", (m) => m.text().includes("applied actor hero"));
+
+  running.edit(A, () => actor("hero", "new"));
+
+  await swapped;
+  await visit(page, "level");
+  expect(await spawned(page)).toBe("new");
+  expect(await loads(page)).toBe(1);
+  expect(lines.filter((line) => line.includes("[GWEN HMR] full reload"))).toEqual([]);
+});

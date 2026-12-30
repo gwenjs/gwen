@@ -408,7 +408,7 @@ Cause. `gwen:hoist-chunk-columns` logs this dev warning, never an error, for a r
 
 ### VITE:HMR_NO_BOUNDARY {#vite-hmr-no-boundary}
 
-Cause. The page reloads because no module accepted the update in place. `recordNoBoundary` stores this code when Vite sends `vite:beforeFullReload` and the reload key is empty (`packages/vite/src/hmr/runtime.ts:148`). `applyHotUpdate` stores it when an export was removed or renamed (`packages/vite/src/hmr/runtime.ts:262`) or changed kind (`packages/vite/src/hmr/runtime.ts:276`, `packages/vite/src/hmr/runtime.ts:285`). Fix. Export GWEN definitions from the module so it can accept the update, or keep the exported names. A folder with `hmr: false` reloads on purpose.
+Cause. The page reloads because the update cannot be applied in place. `recordNoBoundary` stores this code when Vite sends `vite:beforeFullReload` and the reload key is empty (`packages/vite/src/hmr/runtime.ts:148`). `applyHotUpdate` stores it when an export was removed or renamed (`packages/vite/src/hmr/runtime.ts:262`) or changed kind (`packages/vite/src/hmr/runtime.ts:289`, `packages/vite/src/hmr/runtime.ts:298`). It also stores it when the written name of an exported actor changed in a save its file accepts: no swap carries one actor name to another. Two generated names (`actor-<n>`) are not a rename. Fix. Export GWEN definitions from the module so it can accept the update, or keep the exported names and the actor names. A folder with `hmr: false` reloads on purpose.
 
 ### VITE:HMR_FILE_LIST_CHANGED {#vite-hmr-file-list-changed}
 
@@ -436,7 +436,7 @@ Cause. A plugin that requires the swapped plugin could not be installed again (`
 
 ### VITE:HMR_ENGINE_NOT_RUNNING {#vite-hmr-engine-not-running}
 
-Cause. The engine is not running, so a plugin swap did not finish. `applyPluginUpdate` sends this when `engine` is undefined (`packages/vite/src/hmr/runtime.ts:301`). `removeMember` returns the same reason when the engine is no longer live after a member was torn down (`packages/core/src/hmr/hot-replace-plugin.ts:218`). `reloadCodeOf` maps `engine-not-running` (`packages/vite/src/hmr/runtime.ts:123`). Fix. Let the page reload so the engine starts with the new code.
+Cause. The engine is not running, so a plugin swap did not finish. `applyPluginUpdate` sends this when `engine` is undefined (`packages/vite/src/hmr/runtime.ts:318`). `removeMember` returns the same reason when the engine is no longer live after a member was torn down (`packages/core/src/hmr/hot-replace-plugin.ts:218`). `reloadCodeOf` maps `engine-not-running` (`packages/vite/src/hmr/runtime.ts:123`). Fix. Let the page reload so the engine starts with the new code.
 
 ### VITE:HMR_MODULE_CHANGED {#vite-hmr-module-changed}
 
