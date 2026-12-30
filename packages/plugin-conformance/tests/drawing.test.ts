@@ -7,7 +7,7 @@ import ts from "typescript";
 import { expect, it, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import { defineScene, useScenes } from "@gwenjs/core/scene";
-import { startScenes } from "@gwenjs/core/testing";
+import { startScenes, type SceneManifestRegistry } from "@gwenjs/core/testing";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
 import {
   editManifest,
@@ -808,17 +808,14 @@ it(
       setImmediate(() => void engine.advance(1 / 60).then(next));
     });
     vi.stubGlobal("__gwenDrawing", undefined);
-    const ready = () =>
-      vi.waitFor(
-        () => expect("__gwenDrawing" in globalThis && globalThis.__gwenDrawing).toBe(true),
-        { timeout: 10_000 },
-      );
+    const drawn = (page: object) => "__gwenDrawing" in page && page.__gwenDrawing;
+    const ready = () => vi.waitFor(() => expect(drawn(globalThis)).toBe(true), { timeout: 10_000 });
     try {
       const visual = { useBox: look, useImage: look, preloadImage: () => Promise.resolve() };
       const Main = defineScene("drawing-again-main", page(visual));
       const Away = defineScene("drawing-again-away", () => {});
       const Cover = defineScene("drawing-cover", () => {}, { overlay: "modal" });
-      const manifest = (registry: { register(scene: typeof Main): void }) => {
+      const manifest = (registry: SceneManifestRegistry) => {
         for (const scene of [Main, Away, Cover]) registry.register(scene);
       };
       await startScenes(engine, manifest, Main.sceneName);
