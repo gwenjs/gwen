@@ -238,7 +238,13 @@ describe("GwenPackageError", () => {
 
   it("other failures stay", async () => {
     const throwing = `throw new Error("Cannot find module 'fix-plugin'");\nexport default {};\n`;
-    for (const config of ["export default {{;\n", 'import "fix-plugin-x";\n', throwing]) {
+    const unexported = "export const speed = 1;\n";
+    for (const config of [
+      "export default {{;\n",
+      'import "fix-plugin-x";\n',
+      throwing,
+      unexported,
+    ]) {
       const found = await outcome(loadRawGwenConfig(importing(config)));
       expect(found.code).toBe(LOAD);
       expect(found.lines).toContain(LINE);
