@@ -513,13 +513,16 @@ export default defineGwenModule({
   defaults: { gravity: 981 },
   modules: (options) => ({
     physics2d: physics2d({ gravity: { x: 0, y: options.gravity } }),
-    camera: optionalModule(async () => (await import("@gwenjs/camera-core/module")).default()),
+    camera: optionalModule(
+      async () => (await import("@gwenjs/camera-core/module")).default(),
+      { package: "@gwenjs/camera-core" },
+    ),
   }),
   setup() {},
 });
 ```
 
-Un jeu change un emplacement avec la clé `modules` de l'appel. Il donne des options, un autre module, ou `false` sur un emplacement optionnel.
+Un jeu change un emplacement avec la clé `modules` de l'appel. Il donne des options, un autre module, ou `false` sur un emplacement optionnel. `package` nomme le paquet que `load` importe. Quand le jeu ne l'a pas, le build échoue et donne la ligne qui coupe l'emplacement.
 
 **game.ts**
 ```ts check

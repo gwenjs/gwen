@@ -49,6 +49,7 @@ export const SCANS = [
   ["packages/kit/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md", "packages/core/src/errors.ts"],
   ["packages/kit/tests/feature-docs.test.ts", "docs/api/kit.md", "docs/fr/api/kit.md"],
   ["packages/kit/tests/flags-types.test.ts", "packages/math/src/**"],
+  ["packages/kit/tests/optional-package-type.test.ts", "packages/math/src/**"],
   ["packages/math/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/physics-core/tests/body-lifecycle-single-source.test.ts", "packages/physics2d/src/**", "packages/physics3d/src/**"],
   ["packages/physics-core/tests/collision-groups-bundle.test.ts", "packages/physics2d/src/**", "packages/physics3d/src/**"],

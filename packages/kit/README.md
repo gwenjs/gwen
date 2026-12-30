@@ -65,13 +65,15 @@ export default defineGwenModule({
 });
 ```
 
-A module can bring other modules: `modules(options)` returns them by slot name. A game then writes its changes in the key `modules` of the call, and `optionalModule(load)` marks a slot the game can turn off with `false`.
+A module can bring other modules: `modules(options)` returns them by slot name. A game then writes its changes in the key `modules` of the call, and `optionalModule(load, { package })` marks a slot the game can turn off with `false`. `package` is the package `load` imports: when the game does not have it, the build says so and gives the line that turns the slot off.
 
 ```typescript
 export default defineGwenModule({
   meta: { name: "@me/platformer" },
   modules: () => ({
-    input: optionalModule(async () => (await import("@gwenjs/input/module")).default()),
+    input: optionalModule(async () => (await import("@gwenjs/input/module")).default(), {
+      package: "@gwenjs/input",
+    }),
   }),
   setup() {},
 });

@@ -38,36 +38,54 @@ function installCommand(root: string): string {
   return found[0]?.[1] ?? "npm install";
 }
 
+/** What the line of an optional slot holds that the one of a peer does not. */
+export interface SlotCure {
+  /** What `gwen add` takes. */
+  readonly add: string;
+  /** The line that turns the slot off, as the game writes it. */
+  readonly off: string;
+}
+
 /** The peer, the kit that asks for it, and the cure. */
-function lineOf(issue: PackageIssue, install: string): string {
+function lineOf(issue: PackageIssue, install: string, slot: SlotCure | undefined): string {
   const { package: name, askedBy, range, problem } = issue;
   const needs = `"${askedBy}" needs "${name}"`;
+  const off = slot === undefined ? "" : `, or turn it off with \`${slot.off}\``;
   switch (problem.kind) {
     case "missing":
-      return `${needs}, which your package.json does not list: run "gwen add ${askedBy}".`;
+      return `${needs}, which your package.json does not list: run "gwen add ${slot?.add ?? askedBy}"${off}.`;
     case "not-installed":
-      return `${needs}, which is listed but not installed: run "${install}".`;
+      return `${needs}, which is listed but not installed: run "${install}"${off}.`;
     case "range":
-      return `"${askedBy}" asks for "${name}" ${range}, and ${problem.installed} is installed: install a version in this range.`;
+      return `"${askedBy}" asks for "${name}" ${range}, and ${problem.installed} is installed: install a version in this range${off}.`;
     case "copies": {
       const copies = problem.copies.map(({ version, dir }) => `${version} in ${dir}`).join(" and ");
-      return `"${askedBy}" and your game load two copies of "${name}", ${copies}: keep only one.`;
+      return `"${askedBy}" and your game load two copies of "${name}", ${copies}: keep only one${off}.`;
     }
   }
 }
 
-/** One line for each issue of the game in `root`. */
-export function packageLines(issues: readonly PackageIssue[], root: string): string {
+/** One line for each issue of the game in `root`. `slots` holds the issues of optional slots. */
+export function packageLines(
+  issues: readonly PackageIssue[],
+  root: string,
+  slots: ReadonlyMap<PackageIssue, SlotCure> = new Map(),
+): string {
   const install = installCommand(root);
-  return issues.map((issue) => lineOf(issue, install)).join("\n");
+  return issues.map((issue) => lineOf(issue, install, slots.get(issue))).join("\n");
 }
 
 /** A kit misses a peer or gets it wrong. The first line of the message is the first issue. */
 export class GwenPackageError extends GwenError {
   readonly packages: readonly PackageIssue[];
 
-  constructor(packages: readonly PackageIssue[], root: string, cause?: unknown) {
-    super(AppErrorCodes.PACKAGE_ISSUES, packageLines(packages, root), { cause });
+  constructor(
+    packages: readonly PackageIssue[],
+    root: string,
+    cause?: unknown,
+    slots?: ReadonlyMap<PackageIssue, SlotCure>,
+  ) {
+    super(AppErrorCodes.PACKAGE_ISSUES, packageLines(packages, root, slots), { cause });
     this.name = "GwenPackageError";
     this.packages = packages;
   }

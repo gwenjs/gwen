@@ -19,7 +19,9 @@ export const world = defineGwenModule({
 export const sandbox = defineGwenModule({
   meta: { name: "kit-import-guard-sandbox" },
   modules: () => ({
-    physics2d: optionalModule(async () => (await import("@gwenjs/physics2d/module")).default()),
+    physics2d: optionalModule(async () => (await import("@gwenjs/physics2d/module")).default(), {
+      package: "@gwenjs/physics2d",
+    }),
   }),
   setup() {},
 });

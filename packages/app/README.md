@@ -25,7 +25,7 @@ await app.prepare();
 
 `GwenApp` is internal to the build. `setupModules` runs the modules. It writes no types: `prepare()` writes the `.gwen/types` files, so call it after `setupModules`.
 
-`readPackageIssues(root, kits?)` returns, as data, the peers that the kits of a game miss or get wrong. It reads `package.json` files only and never imports a kit. `setupModules` and `loadRawGwenConfig` throw `GwenPackageError` when a kit misses a peer or gets it wrong, and `app.packageIssues` lists the versions that are tolerated; a kit the game does not list is checked only when its `meta.name` is its npm name.
+`readPackageIssues(root, kits?)` returns, as data, the peers that the kits of a game miss or get wrong. It reads `package.json` files only and never imports a kit. `setupModules` and `loadRawGwenConfig` throw `GwenPackageError` when a kit misses a peer or gets it wrong, and `app.packageIssues` lists the versions that are tolerated; a kit the game does not list is checked only when its `meta.name` is its npm name. An optional slot that is on also has its `package` checked: the line of its error holds the line that turns it off.
 
 `readListedPackages(root)` returns the packages a game lists, name to spec, from its `package.json` and those above it up to the root of its workspace, the nearest first.
 

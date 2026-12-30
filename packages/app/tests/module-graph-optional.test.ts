@@ -21,6 +21,9 @@ import { resolveLoadedConfig } from "../src/config.js";
 
 type Entry = GwenModuleCall | GwenModuleBare;
 
+/** The package of each slot here: `packages/app` lists it and has it installed. */
+const FROM = { package: "@gwenjs/kit" };
+
 interface LeafOptions {
   a?: number;
   b?: number;
@@ -69,7 +72,7 @@ function lazy<Given extends Entry>(name: string, entry: Given) {
   return optionalModule(async () => {
     loads.push(name);
     return entry;
-  });
+  }, FROM);
 }
 
 async function setup(modules: readonly Entry[], root?: string): Promise<GwenApp> {
@@ -163,7 +166,7 @@ describe("an optional slot", () => {
         child: optionalModule(async () => {
           seen.push(options.n);
           return child({ a: options.n });
-        }),
+        }, FROM),
       }),
       setup: (options) => record("host", options),
     });
@@ -181,13 +184,15 @@ describe("an optional slot", () => {
       meta: { name: "quiet" },
       defaults: { n: 0 },
       modules: ({ n }) => ({
-        code: optionalModule(async () =>
-          defineGwenModule({
-            meta: { name: "code" },
-            setup: () => {
-              installed = n;
-            },
-          }),
+        code: optionalModule(
+          async () =>
+            defineGwenModule({
+              meta: { name: "code" },
+              setup: () => {
+                installed = n;
+              },
+            }),
+          FROM,
         ),
       }),
       setup() {},
@@ -204,7 +209,7 @@ describe("an optional slot", () => {
       const shelf = defineGwenModule({
         meta: { name: "shelf" },
         defaults: { n: 0 },
-        modules: ({ n }) => ({ mid: optionalModule(async () => mid(n)) }),
+        modules: ({ n }) => ({ mid: optionalModule(async () => mid(n), FROM) }),
         setup() {},
       });
       const asks = kit("asks", () => ({ shelf: shelf({ n: 5 }) }));
@@ -247,7 +252,7 @@ describe("an optional slot", () => {
         low: optionalModule(async () => {
           if (++calls > 100) throw new Error("`load` without end");
           return low();
-        }),
+        }, FROM),
       }),
       setup() {},
     });
@@ -315,11 +320,14 @@ describe("an optional slot", () => {
 
   it("a load that gives no module", async () => {
     const cause = new Error("no package");
-    const broken = kit("broken", () => ({
-      low: optionalModule(async (): Promise<GwenModuleBare> => {
-        throw cause;
-      }),
-    }));
+    // A slot of a kit built before `package`, or of plain JS: no type checks it.
+    const none: GwenBroughtModules = {};
+    const load = async (): Promise<GwenModuleBare> => {
+      throw cause;
+    };
+    const broken = kit("broken", () =>
+      Object.assign(none, { low: { kind: "gwen:optional-slot", load } }),
+    );
     const outer = kit("outer", () => ({ broken }));
     const thrown = await setup([outer()]).then(
       () => undefined,

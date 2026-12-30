@@ -57,9 +57,9 @@ describe("the call of a module that brings modules", () => {
       return child();
     };
 
-    const slot = kitModule.optionalModule(load);
+    const slot = kitModule.optionalModule(load, { package: "@test/child" });
 
-    expect(slot).toStrictEqual({ kind: "gwen:optional-slot", load });
+    expect(slot).toStrictEqual({ kind: "gwen:optional-slot", load, package: "@test/child" });
     expect(loads).toBe(0);
   });
 
