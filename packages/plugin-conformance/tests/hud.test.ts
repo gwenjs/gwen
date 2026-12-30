@@ -2,8 +2,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { createEngine } from "@gwenjs/core/node";
+import { startScenes } from "@gwenjs/core/testing";
+import { getCurrentScope } from "@gwenjs/kit";
+import { defineScene } from "#gwen/scene";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
+import { STEPS } from "../src/hud/steps.js";
 import {
   editManifest,
   fixtureOpener,
@@ -96,3 +101,115 @@ it("hud error texts", () => {
   expect(imports).toHaveLength(2);
   for (const text of imports) expect(text).toContain("`@gwenjs/plugin-conformance/hud-page`");
 });
+
+declare global {
+  var __gwenHud: ((step: string) => Promise<boolean>) | undefined;
+}
+
+interface Game {
+  readonly show: (step: string) => Promise<boolean>;
+  /** Each `set` call: its text, and the display frames passed when it is made. */
+  readonly sets: readonly (readonly [text: string, frame: number])[];
+  /** The text of each caller that is still there, in the order they were made. */
+  readonly shown: () => string[];
+  /** The renderer throws for the next caller. */
+  readonly refuse: () => void;
+}
+
+/** Runs `body` on `hudPage` in a real engine, over a renderer that records. */
+async function onHudPage(body: (game: Game) => Promise<void>): Promise<void> {
+  const { hudPage } = await src<typeof import("../src/hud-page.js")>("hud-page");
+  if (!hudPage) throw new Error("hudPage");
+  let frame = 0;
+  const waiting: (() => void)[] = [];
+  vi.stubGlobal("requestAnimationFrame", (next: () => void) => {
+    if (waiting.push(next) > 1) return;
+    setImmediate(() => {
+      frame++;
+      for (const each of waiting.splice(0)) each();
+    });
+  });
+  vi.stubGlobal("__gwenHud", undefined);
+  const callers = new Set<{ text: string }>();
+  const sets: [string, number][] = [];
+  let refused = false;
+  const useHudText = () => {
+    if (refused) {
+      refused = false;
+      throw new Error("no HUD");
+    }
+    const caller = { text: "" };
+    callers.add(caller);
+    getCurrentScope()?.onCleanup(() => callers.delete(caller));
+    return {
+      set(text: string): void {
+        caller.text = text;
+        sets.push([text, frame]);
+      },
+    };
+  };
+  const engine = await createEngine({ maxEntities: 64 });
+  try {
+    const Main = defineScene("hud-main", hudPage({ useHudText }));
+    await startScenes(engine, (registry) => registry.register(Main), Main.sceneName);
+    const show = globalThis.__gwenHud;
+    expect(show, "the page takes steps").toBeDefined();
+    if (!show) throw new Error("__gwenHud");
+    await body({
+      show,
+      sets,
+      shown: () => [...callers].map(({ text }) => text),
+      refuse: () => {
+        refused = true;
+      },
+    });
+  } finally {
+    await engine.stop();
+    vi.unstubAllGlobals();
+  }
+}
+
+it(
+  "hud page keeps each value two frames",
+  () =>
+    onHudPage(async ({ show, sets }) => {
+      // No step has three values yet: one is given three for this test.
+      const kept = STEPS.emptied;
+      STEPS.emptied = [{ corner: "top-left", sets: ["a", "b", "c"] }];
+      try {
+        expect(await show("emptied")).toBe(true);
+      } finally {
+        STEPS.emptied = kept;
+      }
+      expect(sets).toEqual([
+        ["a", 0],
+        ["b", 2],
+        ["c", 4],
+      ]);
+    }),
+  SLOW_TEST_MS,
+);
+
+it(
+  "hud steps run one after the other",
+  () =>
+    onHudPage(async ({ show, shown, refuse }) => {
+      const answers: unknown[] = [];
+      const ask = (step: string) =>
+        show(step).then((known) => answers.push([step, known, shown()]));
+      await Promise.all([ask("emptied"), ask("set-again")]);
+      // Each answers while its own step is shown, its own later `set` calls made.
+      expect(answers).toEqual([
+        ["emptied", true, ["", "HHHH"]],
+        ["set-again", true, ["HHHH"]],
+      ]);
+      // A step that fails does not hold the next one.
+      refuse();
+      const failed = show("left");
+      const next = show("right");
+      await expect(failed).rejects.toThrow("no HUD");
+      expect(await next).toBe(true);
+      expect(shown()).toEqual(["HHHH"]);
+    }),
+  SLOW_TEST_MS,
+);
