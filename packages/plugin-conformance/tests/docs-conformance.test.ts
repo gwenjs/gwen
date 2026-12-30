@@ -594,4 +594,68 @@ describe("plugin conformance docs", () => {
       ).toEqual([]);
     }
   });
+
+  it("both pages give the drawing recipe", () => {
+    const recipe = [
+      "gwen.config.ts",
+      'from "@gwenjs/plugin-conformance/drawing-page"',
+      "drawingPage(visual)",
+      'defineScene("drawing-cover", () => {}, { overlay: "modal" })',
+      "playwright.config.ts",
+      "../../node_modules/.bin/gwen build && ../../node_modules/.bin/gwen preview",
+      'from "@gwenjs/plugin-conformance/drawing"',
+      "DRAWING_VIEWPORT",
+      "deviceScaleFactor: density",
+      "for (const density of [1, 2])",
+      "checkDrawing(page, { density })",
+    ];
+    for (const page of PAGES) {
+      const body = section(page, "drawing").join("\n");
+      expect(
+        recipe.filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+      expect(body, page).not.toContain("drawingCover");
+    }
+  });
+
+  it("both pages say how to run the recipe", () => {
+    const written = "`.gwen/`, `dist/`, `tsconfig.json`";
+    const stack = [
+      "`stack-tarballs`",
+      "`--publish https://github.com/gwenjs/cli`",
+      "`scripts/stack/registry.mjs run`",
+    ];
+    const places: ReadonlyArray<readonly [string, readonly string[]]> = [
+      [
+        EN,
+        [
+          "`pnpm exec gwen` is not found",
+          "`gwen build` writes",
+          written,
+          "`.gitignore`",
+          "skips this folder",
+          ...stack,
+        ],
+      ],
+      [
+        FR,
+        [
+          "`pnpm exec gwen` est introuvable",
+          "`gwen build` écrit",
+          written,
+          "`.gitignore`",
+          "laisse ce dossier",
+          ...stack,
+        ],
+      ],
+    ];
+    for (const [page, expected] of places) {
+      const body = section(page, "drawing").join("\n");
+      expect(
+        expected.filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+  });
 });
