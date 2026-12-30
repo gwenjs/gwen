@@ -182,6 +182,49 @@ describe("kit-names", { timeout: SLOW_TEST_MS * 2 }, () => {
     ]);
   });
 
+  it("a setup written as a function or a variable", async () => {
+    const root = await plant(
+      'import { definePlugin } from "@gwenjs/kit/plugin";',
+      'function setup(host) { host.provide("declared", 1); }',
+      'definePlugin(() => ({ name: "platformer", setup }));',
+      'export function a() { const setup = (app) => app.provide("arrow", 1); return setup; }',
+      'export function b() { const setup = function (app) { app.provide("written", 1); }; return setup; }',
+      'export function c() { function setup(host) { host.provide("platformer:ok", 1); } return setup; }',
+      'export const teardown = (registry) => registry.provide("elsewhere", 1);',
+      'export function connect(hub) { hub.provide("elsewhere", 1); }',
+    );
+    await expectRefused(root, [
+      row("service", "declared", 2),
+      row("service", "arrow", 4),
+      row("service", "written", 5),
+    ]);
+  });
+
+  it("a plugin object from a variable or a condition", async () => {
+    const root = await plant(
+      'import { definePlugin } from "@gwenjs/kit/plugin";',
+      'import { defineRendererService } from "@gwenjs/renderer-core";',
+      'const plugin = { name: "top", setup() {} };',
+      "definePlugin((o) => { if (o) return plugin; return plugin; });",
+      "definePlugin(() => plugin);",
+      'definePlugin(() => { const local = { name: "local" } satisfies object; return local; });',
+      'definePlugin((o) => (o ? { name: "yes" } : { name: "no" }));',
+      'defineRendererService((o) => { const a = { name: "first" }; return o ? a : { name: "platformer:b" }; });',
+      'const hidden = { name: "hidden" };',
+      "definePlugin((hidden) => hidden);",
+      'definePlugin(() => { let changing = { name: "changing" }; return changing; });',
+      "const loop = loop;",
+      "definePlugin(() => loop);",
+    );
+    await expectRefused(root, [
+      row("plugin", "top", 3),
+      row("plugin", "local", 6),
+      row("plugin", "no", 7),
+      row("plugin", "yes", 7),
+      row("rendererService", "first", 8),
+    ]);
+  });
+
   it("the name and provides of addPlugin", async () => {
     const root = await plant(
       "export function setup(options, kit) {",
