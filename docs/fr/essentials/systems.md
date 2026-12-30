@@ -20,6 +20,8 @@ import { useHook, emit } from '@gwenjs/core'  // système d'événements
 
 Le corps de la factory de `defineSystem` s'exécute **une seule fois** à l'installation du système — c'est la *phase de setup*. Les callbacks de frame (`onUpdate`, etc.) s'exécutent à chaque frame — c'est la *phase d'exécution*.
 
+Une factory qui lève une erreur ne laisse rien derrière elle : ses callbacks `onCleanup` s'exécutent, et aucun de ses hooks ni de ses timers ne reste.
+
 ```ts check
 import { defineComponent, Types } from "@gwenjs/core";
 import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";

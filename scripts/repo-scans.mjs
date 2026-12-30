@@ -39,6 +39,7 @@ export const SCANS = [
   ["packages/core/tests/hooks/declared-hooks-fired.test.ts", "packages/{camera-core,renderer-core}/src/**"],
   ["packages/core/tests/hooks/report-rejected-hook-public.test.ts", "docs/kit/custom-plugin.md", "docs/fr/kit/custom-plugin.md", "packages/plugin-conformance/src/**"],
   ["packages/core/tests/scene/bridge-deleted.test.ts", "packages/**", "examples/**", "architecture/**", "docs/**"],
+  ["packages/core/tests/system/system-throws-docs.test.ts", "docs/essentials/systems.md", "docs/fr/essentials/systems.md"],
   ["packages/core/tests/testing/frame-loop-scene-errors.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/core/tests/threading-guard.test.ts", "packages/**", "examples/**", "architecture/**", "docs/**"],
   ["packages/core/tests/zones/use-zones-docs.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],

@@ -20,6 +20,8 @@ import { useHook, emit } from '@gwenjs/core'  // event system
 
 The `defineSystem` factory body runs **once** when the system is installed — this is the *setup phase*. Frame callbacks (`onUpdate`, etc.) run every frame — this is the *runtime phase*.
 
+A factory that throws leaves nothing behind: its `onCleanup` callbacks run, and none of its hooks or timers stays.
+
 ```ts check
 import { defineComponent, Types } from "@gwenjs/core";
 import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
