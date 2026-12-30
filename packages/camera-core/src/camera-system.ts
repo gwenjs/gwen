@@ -286,7 +286,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           cameraDt = realDt;
         }
 
-        // Read with no call, as in step 2b: see `adjust.ts`.
+        // A fractional number is read with no call, here and below: where V8 does not inline a shared
+        // reader, its result is allocated. The index is in the array, so `?? 0` changes no value.
         let x = cam.x[row] ?? 0;
         let y = cam.y[row] ?? 0;
         let z = cam.z[row] ?? 0;
@@ -301,10 +302,10 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           const follow = followLookup.columns;
           const targetIndex = uncheckedAt(follow.entityId.index, followAt);
           const targetGeneration = uncheckedAt(follow.entityId.generation, followAt);
-          const lerp = uncheckedAt(follow.lerp, followAt);
-          const offsetX = uncheckedAt(follow.offsetX, followAt);
-          const offsetY = uncheckedAt(follow.offsetY, followAt);
-          const offsetZ = uncheckedAt(follow.offsetZ, followAt);
+          const lerp = follow.lerp[followAt] ?? 0;
+          const offsetX = follow.offsetX[followAt] ?? 0;
+          const offsetY = follow.offsetY[followAt] ?? 0;
+          const offsetZ = follow.offsetZ[followAt] ?? 0;
           const source = uncheckedAt(follow.source, followAt);
           const offsetSpace = uncheckedAt(follow.offsetSpace, followAt); // 1 heading, else world
           // Perspective cameras read 3D by default, orthographic ones 2D. `source` forces either.
@@ -329,9 +330,9 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
                 } else {
                   headingOffset2D(headingMove, pose2D.rotation, offsetX, offsetY, offsetZ);
                 }
-                goalX = uncheckedAt(headingMove, 0);
-                goalY = uncheckedAt(headingMove, 1);
-                goalZ = uncheckedAt(headingMove, 2);
+                goalX = headingMove[0] ?? 0;
+                goalY = headingMove[1] ?? 0;
+                goalZ = headingMove[2] ?? 0;
               }
               x = x + (pose.x + goalX - x) * share;
               y = y + (pose.y + goalY - y) * share;
@@ -410,14 +411,11 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         const boundsAt = boundsLookup.locate(index, generation);
         if (boundsAt >= 0) {
           const bounds = boundsLookup.columns;
-          const minX = uncheckedAt(bounds.minX, boundsAt);
-          const maxX = uncheckedAt(bounds.maxX, boundsAt);
-          const minY = uncheckedAt(bounds.minY, boundsAt);
-          const maxY = uncheckedAt(bounds.maxY, boundsAt);
-          z = Math.max(
-            uncheckedAt(bounds.minZ, boundsAt),
-            Math.min(uncheckedAt(bounds.maxZ, boundsAt), z),
-          );
+          const minX = bounds.minX[boundsAt] ?? 0;
+          const maxX = bounds.maxX[boundsAt] ?? 0;
+          const minY = bounds.minY[boundsAt] ?? 0;
+          const maxY = bounds.maxY[boundsAt] ?? 0;
+          z = Math.max(bounds.minZ[boundsAt] ?? 0, Math.min(bounds.maxZ[boundsAt] ?? 0, z));
           cam = chunk.get(Camera);
           // 0 by 0 holds the place: a perspective camera, `holds` 1, or a view of unknown size.
           let viewWidth = 0;
@@ -425,7 +423,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           if (projectionType === 0 && uncheckedAt(bounds.holds, boundsAt) !== 1) {
             const pixels = viewPixels(viewportId);
             if (pixels !== undefined) {
-              const zoom = uncheckedAt(cam.zoom, row);
+              const zoom = cam.zoom[row] ?? 0;
               viewWidth = viewSize(pixels.width, zoom);
               viewHeight = viewSize(pixels.height, zoom);
             } else if (__GWEN_DEV__) {
@@ -483,7 +481,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         const shakeAt = atPicture ? -1 : shakeLookup.locate(index, generation);
         if (shakeAt >= 0) {
           const shake = shakeLookup.columns;
-          const trauma = uncheckedAt(shake.trauma, shakeAt);
+          const trauma = shake.trauma[shakeAt] ?? 0;
           if (trauma > 0) {
             // One shake can ask for real time on a simulation camera (a UI shake under a pause).
             let seed = simSeed;
@@ -492,14 +490,14 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
               seed = realSeed;
               shakeDt = realDt;
             }
-            shaken[0] = shakeOffset(trauma, seed) * uncheckedAt(shake.maxX, shakeAt);
-            shaken[1] = shakeOffset(trauma, seed + 100) * uncheckedAt(shake.maxY, shakeAt);
-            shaken[2] = shakeOffset(trauma, seed + 200) * uncheckedAt(shake.maxPitch, shakeAt);
-            shaken[3] = shakeOffset(trauma, seed + 300) * uncheckedAt(shake.maxYaw, shakeAt);
-            shaken[4] = shakeOffset(trauma, seed + 400) * uncheckedAt(shake.maxRoll, shakeAt);
+            shaken[0] = shakeOffset(trauma, seed) * (shake.maxX[shakeAt] ?? 0);
+            shaken[1] = shakeOffset(trauma, seed + 100) * (shake.maxY[shakeAt] ?? 0);
+            shaken[2] = shakeOffset(trauma, seed + 200) * (shake.maxPitch[shakeAt] ?? 0);
+            shaken[3] = shakeOffset(trauma, seed + 300) * (shake.maxYaw[shakeAt] ?? 0);
+            shaken[4] = shakeOffset(trauma, seed + 400) * (shake.maxRoll[shakeAt] ?? 0);
             // The trauma is a 32-bit float: `1 - n * (1 / n)` leaves a residue after the nth step.
             // Below `TRAUMA_FLOOR` it is 0, so a 1 s shake ends at frame n of n fps.
-            const next = trauma - uncheckedAt(shake.decay, shakeAt) * shakeDt;
+            const next = trauma - (shake.decay[shakeAt] ?? 0) * shakeDt;
             shake.trauma[shakeAt] = next > TRAUMA_FLOOR ? next : 0;
           }
         }
@@ -508,42 +506,42 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
         cam = chunk.get(Camera);
         const orthographic = uncheckedAt(cam.projectionType, row) === 0;
-        let rotX = uncheckedAt(cam.rotX, row);
-        let rotY = uncheckedAt(cam.rotY, row);
-        let rotZ = uncheckedAt(cam.rotZ, row);
+        let rotX = cam.rotX[row] ?? 0;
+        let rotY = cam.rotY[row] ?? 0;
+        let rotZ = cam.rotZ[row] ?? 0;
         if (orthographic) shaken.fill(0, 2, 4); // no pitch, no yaw
-        const shakeX = uncheckedAt(shaken, 0);
-        const shakeY = uncheckedAt(shaken, 1);
-        const shakePitch = uncheckedAt(shaken, 2);
-        const shakeYaw = uncheckedAt(shaken, 3);
-        const shakeRoll = uncheckedAt(shaken, 4);
+        const shakeX = shaken[0] ?? 0;
+        const shakeY = shaken[1] ?? 0;
+        const shakePitch = shaken[2] ?? 0;
+        const shakeYaw = shaken[3] ?? 0;
+        const shakeRoll = shaken[4] ?? 0;
         if (shakeX !== 0 || shakeY !== 0) {
           // Orthographic amounts are screen pixels: divide by zoom (0 for a zoom that is not usable).
-          const zoom = uncheckedAt(cam.zoom, row);
+          const zoom = cam.zoom[row] ?? 0;
           const scale = orthographic ? (Number.isFinite(zoom) && zoom > 0 ? 1 / zoom : 0) : 1;
           rotateShakeOffset(shakeMove, rotX, rotY, rotZ, shakeX * scale, shakeY * scale);
-          x += uncheckedAt(shakeMove, 0);
-          y += uncheckedAt(shakeMove, 1);
-          z += uncheckedAt(shakeMove, 2);
+          x += shakeMove[0] ?? 0;
+          y += shakeMove[1] ?? 0;
+          z += shakeMove[2] ?? 0;
         }
         if (shakePitch !== 0 || shakeYaw !== 0 || shakeRoll !== 0) {
           composeShakeRotation(shakeTurn, rotX, rotY, rotZ, shakePitch, shakeYaw, shakeRoll);
-          rotX = uncheckedAt(shakeTurn, 0);
-          rotY = uncheckedAt(shakeTurn, 1);
-          rotZ = uncheckedAt(shakeTurn, 2);
+          rotX = shakeTurn[0] ?? 0;
+          rotY = shakeTurn[1] ?? 0;
+          rotZ = shakeTurn[2] ?? 0;
         }
         const projection: CameraState["projection"] = orthographic
           ? {
               type: "orthographic",
-              zoom: uncheckedAt(cam.zoom, row),
-              near: uncheckedAt(cam.near, row),
-              far: uncheckedAt(cam.far, row),
+              zoom: cam.zoom[row] ?? 0,
+              near: cam.near[row] ?? 0,
+              far: cam.far[row] ?? 0,
             }
           : {
               type: "perspective",
-              fov: uncheckedAt(cam.fov, row),
-              near: uncheckedAt(cam.near, row),
-              far: uncheckedAt(cam.far, row),
+              fov: cam.fov[row] ?? 0,
+              near: cam.near[row] ?? 0,
+              far: cam.far[row] ?? 0,
             };
 
         const state: CameraState = {
@@ -554,7 +552,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           projection,
           viewportId,
           active: true,
-          priority: uncheckedAt(cam.priority, row),
+          priority: cam.priority[row] ?? 0,
         };
         picture.push(id, state, atPicture, jumped, shaken);
       }
@@ -602,7 +600,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         const viewportId = cameraStores.viewports.get(id);
         if (!viewportId) continue;
         if (!cameras.get(viewportId)) continue;
-        const priority = uncheckedAt(cam.priority, row);
+        const priority = cam.priority[row] ?? 0;
         if (priority >= (priorityPerViewport.get(viewportId) ?? -Infinity)) {
           currentActivePerViewport.set(viewportId, id);
           priorityPerViewport.set(viewportId, priority);

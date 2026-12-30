@@ -298,7 +298,11 @@ export class EngineLoop {
    * A handler that throws is an error on the bus. The frame continues.
    */
   private _onPhaseBoundary(): Promise<void> | void {
-    if (!this.deps.bridge.checkMemoryGrow()) return;
+    // The rest is in another method: V8 allocates what its closures hold on each call of the method.
+    if (this.deps.bridge.checkMemoryGrow()) return this._tellMemoryGrow();
+  }
+
+  private _tellMemoryGrow(): Promise<void> | void {
     const memory = this.deps.bridge.getLinearMemory();
     const byteLength = memory === null ? 0 : memory.buffer.byteLength;
     const frame = this.deps.stats.frameCount;
