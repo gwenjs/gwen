@@ -158,6 +158,39 @@ describe("the package of an optional slot", () => {
       loads: [],
     });
     expect(gone.lines.join("\n")).not.toMatch(/Cannot find|\n {4}at /);
+
+    // A required peer of a kit of a kit, or of a listed kit with no `gwen.type`: no `load` either.
+    const needs = { "fix-camera": "^1.0.0" };
+    const brought = game(
+      ["fix-world"],
+      [kitManifest("fix-world", {}), kitManifest("fix-platformer", needs)],
+    );
+    const untyped = game(
+      ["fix-platformer"],
+      [{ name: "fix-platformer", version: "1.0.0", peerDependencies: needs }],
+    );
+    const world = kit("fix-world", () => ({ platformer }));
+    for (const [root, top] of [
+      [brought, world],
+      [untyped, platformer],
+    ] as const) {
+      const found = await outcome(root, [top()]);
+      expect({ ...found, loads }).toStrictEqual({
+        code: CODE,
+        cause: undefined,
+        packages: [
+          {
+            package: "fix-camera",
+            askedBy: "fix-platformer",
+            range: "^1.0.0",
+            optional: false,
+            problem: { kind: "missing" },
+          },
+        ],
+        lines: [`[GWEN] ${unlistedLine("fix-platformer", "fix-camera", "fix-platformer")}`],
+        loads: [],
+      });
+    }
   });
 
   it("an unlisted slot package is missing", async () => {
@@ -279,6 +312,25 @@ describe("the package of an optional slot", () => {
       loads: [],
     });
 
+    // The `load` of another slot throws: the wrong package of a slot that is on still wins.
+    const world = kit("@me/world", () => ({ platformer }));
+    const under = game(
+      ["@me/world", "fix-camera", "fix-audio"],
+      [kitManifest("@me/world", {}), ...installed],
+    );
+    const nestedOff = "world({ modules: { platformer: { modules: { camera: false } } } })";
+    for (const [folder, top, at, off] of [
+      [root, platformer, "modules.0.modules.camera", "platformer({ modules: { camera: false } })"],
+      [under, world, "modules.0.modules.platformer.modules.camera", nestedOff],
+    ] as const) {
+      const found = await outcome(folder, [top()]);
+      expect({ packages: found.packages, lines: found.lines, loads }).toStrictEqual({
+        packages: [{ ...issue, at }],
+        lines: [`[GWEN] ${line}, or turn it off with \`${off}\`.`],
+        loads: ["audio"],
+      });
+    }
+
     // Off or replaced: the error of the peer alone, and it still wins over a failing `load`.
     const today = { packages: [issue], lines: [`[GWEN] ${line}.`] };
     for (const camera of [false, leaf("other")] as const) {
@@ -286,27 +338,25 @@ describe("the package of an optional slot", () => {
       expect({ packages: found.packages, lines: found.lines }).toStrictEqual(today);
     }
 
-    // Two copies, in a kit of a kit.
+    // Two copies, in a kit of a kit, with the same failing `load` beside.
     const base = tempFolder();
     const nested = manifest(path.join(base, "game"), {
-      dependencies: { "@me/world": "^1.0.0", "fix-camera": "^1.0.0" },
+      dependencies: { "@me/world": "^1.0.0", "fix-camera": "^1.0.0", "fix-audio": "^1.0.0" },
     });
     install(nested, kitManifest("@me/world", {}));
     install(nested, plugin("fix-camera", "1.0.0"));
+    install(nested, plugin("fix-audio", "1.0.0"));
     const source = manifest(
       path.join(base, "kit"),
       kitManifest("@me/platformer", { "fix-camera": "*" }, optional),
     );
     install(source, plugin("fix-camera", "1.5.0"));
     link(source, modulesOf(nested, "@me/platformer"));
-    const one = kit("@me/platformer", () => ({ camera: slot("camera") }));
-    const copies = await outcome(nested, [kit("@me/world", () => ({ platformer: one }))()]);
+    const copies = await outcome(nested, [world()]);
     expect(copies.packages).toMatchObject([
       { at: "modules.0.modules.platformer.modules.camera", problem: { kind: "copies" } },
     ]);
-    expect(copies.lines[0]).toContain(
-      "keep only one, or turn it off with `world({ modules: { platformer: { modules: { camera: false } } } })`.",
-    );
+    expect(copies.lines[0]).toContain(`keep only one, or turn it off with \`${nestedOff}\`.`);
 
     // A required peer stops before a local module or a slot loads.
     const required = game(listed, [kitManifest("@me/platformer", peers), ...installed.slice(1)]);
