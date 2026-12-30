@@ -110,7 +110,7 @@ Add `conformance` to the `needs` of the `ci-status` job of your repository. gwen
 pnpm exec gwen-conformance check [--profile plugin|package|framework|kit] [--write] [--lockfile-base <ref>]
 ```
 
-The default profile is `plugin`. Each option may be given once, in any order. `--write` rewrites `public-api.snap.json` from the build before the checks compare it. `--lockfile-base` takes a git ref. The value is required, and it must not be empty or start with `-`. Profile `kit` runs all the checks of `plugin`, but `gwen.type` is `"kit"`, a kit imports plugins by their public entries, no kit imports a kit and no plugin imports a kit.
+The default profile is `plugin`. Each option may be given once, in any order. `--write` rewrites `public-api.snap.json` from the build before the checks compare it. `--lockfile-base` takes a git ref. The value is required, and it must not be empty or start with `-`. Profile `kit` runs all the checks of `plugin` and `kit-entries`, but `gwen.type` is `"kit"`, a kit imports plugins by their public entries, no kit imports a kit and no plugin imports a kit.
 
 The command prints one line per finding, then a summary line:
 
@@ -121,32 +121,33 @@ CONFORMANCE: <n> findings (<k> checks)
 
 The file and the line are left out when a finding has none. The exit code is 0 when `n` is 0 and 1 when `n` is above 0. It is 2 for an unknown command, an unknown option, a repeated option, a bad `--profile` value, or a bad `--lockfile-base` value. A `--lockfile-base` ref that does not resolve is not a usage error: it is an `INVALID_SPEC` finding, and the exit code is 1.
 
-Profile `package` is for a package that is not a plugin. It runs `exports`, `snapshot-values`, `snapshot-types`, `publint`, `attw`, `readme`, `manifest` and `lockfile` when `--lockfile-base` is set. Profile `package` skips `imports`, `augment`, `hooks`, `error-prefix`, `test-mocks`, `peers`, `side-effects` and `module-types`, which are the rules of a plugin. The workflow does not run `pnpm test` for profile `package`. `gwenjs/cli` uses it.
+Profile `package` is for a package that is not a plugin. It runs `exports`, `snapshot-values`, `snapshot-types`, `publint`, `attw`, `readme`, `manifest` and `lockfile` when `--lockfile-base` is set. Profile `package` skips `imports`, `augment`, `hooks`, `error-prefix`, `test-mocks`, `peers`, `side-effects`, `module-types` and `kit-entries`, which are the rules of a plugin or a kit. The workflow does not run `pnpm test` for profile `package`. `gwenjs/cli` uses it.
 
 Profile `framework` runs `peers` only. On `@gwenjs/physics2d`, `@gwenjs/physics3d`, `@gwenjs/physics-core`, `@gwenjs/renderer-core` and `@gwenjs/camera-core`, a framework package in `dependencies` or `optionalDependencies` is `CONFORMANCE:PEER_RANGE`, except `@gwenjs/math`. On a package that is not private, an exact pin (`workspace:*` or a fixed version) of a framework package is the same code. `workspace:^` and a semver range pass. A peer does not need a devDependency.
 
 ## Static checks {#static-checks}
 
-The checks run in the order of this table. The report lists only the checks that ran. `publint`, `attw`, the snapshot checks, `readme`, `side-effects` and `module-types` run only when `exports` has no finding.
+The checks run in the order of this table. The report lists only the checks that ran. `publint`, `attw`, the snapshot checks, `readme`, `side-effects`, `module-types` and `kit-entries` run only when `exports` has no finding.
 
 | Check | What it checks | Profile |
 |-------|----------------|---------|
-| `exports` | Every string target starts with `./` and is a file inside the package. `types` is the first key of a condition object. `./internal` entries are rejected. Profile `plugin` also requires `.` and `./module`. | `plugin`, `package` |
-| `snapshot-values` | The values of `public-api.snap.json` equal the values of the built types of every subpath. A value that starts with a single `_` is a private export. | `plugin`, `package` |
-| `snapshot-types` | The types of `public-api.snap.json` equal the built types. Nothing is written unless `--write` is given. | `plugin`, `package` |
-| `publint` | `publint --strict` reports no message. Warnings count as errors. | `plugin`, `package` |
-| `attw` | `attw --profile esm-only` reports no problem on the tarball that `npm pack --ignore-scripts` makes. Lifecycle scripts do not run, so build the package first. | `plugin`, `package` |
-| `readme` | Every name of the snapshot appears in `README.md` as a whole identifier. | `plugin`, `package` |
-| `imports` | Each import of `src` and of the tests is on the allow-list. In `dist`, only a specifier with an `internal` or `wasm` segment is reported. See [Imports](#imports). | `plugin` |
-| `augment` | No `declare module` names a framework package other than `@gwenjs/schema`. No `GwenProvides` key duplicates a key that the framework or a base already declares. | `plugin` |
-| `hooks` | `gwen.hookNamespace` is a valid name that is not reserved. Every declared hook starts with `<hookNamespace>:`. Every emitted hook is declared. | `plugin` |
-| `error-prefix` | Runs when `gwen.errorPrefix` is set. It is an upper-case name (`^[A-Z][A-Z0-9_]*$`), it is neither the `errorPrefix` of an installed base of `gwen.extends` nor a prefix of another package in `GWEN_ERROR_NAMESPACES`, and every code literal (`new <X>Error("PREFIX:CODE")`) of a non-test `src` file has that prefix. | `plugin` |
-| `test-mocks` | A test file makes no `mock` or `doMock` call of `vi` on an `@gwenjs/` package other than the package itself, and a vitest or vite config sets no `@gwenjs/` alias. | `plugin` |
-| `peers` | `peerDependencies` hold the framework range, and `dependencies` hold no framework package except `@gwenjs/math`. A framework `devDependencies` entry is an exact version. Every declared peer is used in `src`. | `plugin` |
-| `side-effects` | `sideEffects` of `package.json` is `false` or a list of files. A bundle of a file that only imports a code entry keeps no code of the package, except the listed files. Only script code is checked, not CSS. | `plugin` |
-| `module-types` | A module file that imports the built `./module` and returns a call of it emits its declarations: `./module` exports the types of the call. | `plugin` |
-| `manifest` | `gwen.type` is `"plugin"` for profile `plugin` and `"kit"` for profile `kit`. `license` and a LICENSE file are present. `gwen.extends`, `gwen.provides` and `gwen.requires` are well formed. | `plugin`, `package` |
-| `lockfile` | With `--lockfile-base`, no third-party package of `pnpm-lock.yaml` is added, removed or resolved to other versions. Without `pnpm-lock.yaml`, or with a `lockfileVersion` other than 9.0, it reports `INVALID_SPEC`. | `plugin`, `package` |
+| `exports` | Every string target starts with `./` and is a file inside the package. `types` is the first key of a condition object. `./internal` entries are rejected. Profiles `plugin` and `kit` also require `.` and `./module`. | `plugin`, `package`, `kit` |
+| `snapshot-values` | The values of `public-api.snap.json` equal the values of the built types of every subpath. A value that starts with a single `_` is a private export. | `plugin`, `package`, `kit` |
+| `snapshot-types` | The types of `public-api.snap.json` equal the built types. Nothing is written unless `--write` is given. | `plugin`, `package`, `kit` |
+| `publint` | `publint --strict` reports no message. Warnings count as errors. | `plugin`, `package`, `kit` |
+| `attw` | `attw --profile esm-only` reports no problem on the tarball that `npm pack --ignore-scripts` makes. Lifecycle scripts do not run, so build the package first. | `plugin`, `package`, `kit` |
+| `readme` | Every name of the snapshot appears in `README.md` as a whole identifier. | `plugin`, `package`, `kit` |
+| `imports` | Each import of `src` and of the tests is on the allow-list. In `dist`, only a specifier with an `internal` or `wasm` segment is reported. See [Imports](#imports). | `plugin`, `kit` |
+| `augment` | No `declare module` names a framework package other than `@gwenjs/schema`. No `GwenProvides` key duplicates a key that the framework or a base already declares. | `plugin`, `kit` |
+| `hooks` | `gwen.hookNamespace` is a valid name that is not reserved. Every declared hook starts with `<hookNamespace>:`. Every emitted hook is declared. | `plugin`, `kit` |
+| `error-prefix` | Runs when `gwen.errorPrefix` is set. It is an upper-case name (`^[A-Z][A-Z0-9_]*$`), it is neither the `errorPrefix` of an installed base of `gwen.extends` nor a prefix of another package in `GWEN_ERROR_NAMESPACES`, and every code literal (`new <X>Error("PREFIX:CODE")`) of a non-test `src` file has that prefix. | `plugin`, `kit` |
+| `test-mocks` | A test file makes no `mock` or `doMock` call of `vi` on an `@gwenjs/` package other than the package itself, and a vitest or vite config sets no `@gwenjs/` alias. | `plugin`, `kit` |
+| `peers` | `peerDependencies` hold the framework range, and `dependencies` hold no framework package except `@gwenjs/math`. A framework `devDependencies` entry is an exact version. Every declared peer is used in `src`. | `plugin`, `kit` |
+| `side-effects` | `sideEffects` of `package.json` is `false` or a list of files. A bundle of a file that only imports a code entry keeps no code of the package, except the listed files. Only script code is checked, not CSS. | `plugin`, `kit` |
+| `module-types` | A module file that imports the built `./module` and returns a call of it emits its declarations: `./module` exports the types of the call. | `plugin`, `kit` |
+| `kit-entries` | Follows the relative imports of each code entry of `exports`, in the built `.js` and `.d.ts`. Every package an entry reaches is in `peerDependencies` or `dependencies`. In its `.js`, `.` reaches an optional peer only behind `import()`, and reaches neither `#gwen/visual` nor `#gwen/hud`. Its types name no optional peer. Not followed: a `*` entry, a missing file, a self import, a `#` alias of the package, a computed `import()`. | `kit` |
+| `manifest` | `gwen.type` is `"plugin"` for profile `plugin` and `"kit"` for profile `kit`. `license` and a LICENSE file are present. `gwen.extends`, `gwen.provides` and `gwen.requires` are well formed. | `plugin`, `package`, `kit` |
+| `lockfile` | With `--lockfile-base`, no third-party package of `pnpm-lock.yaml` is added, removed or resolved to other versions. Without `pnpm-lock.yaml`, or with a `lockfileVersion` other than 9.0, it reports `INVALID_SPEC`. | `plugin`, `package`, `kit` |
 
 ## Runtime checks {#runtime-checks}
 
@@ -264,6 +265,7 @@ Every finding has a code with the prefix `CONFORMANCE`. Each code has a cause an
 | `peers` | [`CONFORMANCE:PEER_RANGE`](/api/errors#conformance-peer-range), [`CONFORMANCE:PEER_UNUSED`](/api/errors#conformance-peer-unused), [`CONFORMANCE:DEV_PIN`](/api/errors#conformance-dev-pin), [`CONFORMANCE:EXTENSION_PEER`](/api/errors#conformance-extension-peer) |
 | `side-effects` | [`CONFORMANCE:SIDE_EFFECTS`](/api/errors#conformance-side-effects) |
 | `module-types` | [`CONFORMANCE:MODULE_TYPES`](/api/errors#conformance-module-types) |
+| `kit-entries` | [`CONFORMANCE:KIT_ENTRY`](/api/errors#conformance-kit-entry), [`CONFORMANCE:IMPORT_UNDECLARED`](/api/errors#conformance-import-undeclared) |
 | `manifest`, `RD1` | [`CONFORMANCE:MANIFEST`](/api/errors#conformance-manifest), [`CONFORMANCE:EXTENSION_OFFICIAL`](/api/errors#conformance-extension-official), [`CONFORMANCE:BASE_NOT_EXTENSIBLE`](/api/errors#conformance-base-not-extensible) |
 | `lockfile` | [`CONFORMANCE:LOCKFILE_DRIFT`](/api/errors#conformance-lockfile-drift) |
 | `lockfile` (no lockfile, a `lockfileVersion` other than 9.0, a ref that does not resolve), a bad `profile` from a JS caller, a bad runtime spec | [`CONFORMANCE:INVALID_SPEC`](/api/errors#conformance-invalid-spec) |

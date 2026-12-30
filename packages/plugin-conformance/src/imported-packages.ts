@@ -14,7 +14,7 @@ import type { SourceFile } from "./source-files.js";
  * Package name of a module specifier. `@scope/name/sub` counts as `@scope/name`.
  * A relative specifier is not a package.
  */
-function packageOf(specifier: string): string | undefined {
+export function packageOf(specifier: string): string | undefined {
   if (
     specifier === "." ||
     specifier === ".." ||
