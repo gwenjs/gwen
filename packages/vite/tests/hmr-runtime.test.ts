@@ -413,6 +413,25 @@ describe("virtual:gwen/hmr", () => {
     });
   });
 
+  it("a renamed system reloads", async () => {
+    const Old = defineSystem("counter", () => {});
+    const Renamed = defineSystem("tally", () => {});
+    const hot = fakeHot();
+
+    await applyHotUpdate(hot, { Sys: ["system", Old] }, { Sys: Renamed }, "src/systems/move.ts");
+
+    const renamed = {
+      code: "VITE:HMR_NO_BOUNDARY",
+      file: "src/systems/move.ts",
+      reason: 'system "counter" was renamed "tally"',
+    };
+    expect({ sent: hot.sent, reloads, line: infoLine() }).toStrictEqual({
+      sent: [["gwen:hmr-report", renamed]],
+      reloads: 1,
+      line: "",
+    });
+  });
+
   it("an export removed or renamed by the edit reloads with HMR_NO_BOUNDARY naming it", async () => {
     const Move = defineSystem("P784Gone", () => {
       onUpdate(() => {});
