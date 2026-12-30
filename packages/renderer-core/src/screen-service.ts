@@ -50,15 +50,22 @@ interface _MutableInfo {
 
 // ── Implementation ────────────────────────────────────────────────────────────
 
-/** A side drops the error of a sum of floats: `0.7 + 0.1` and `0.8` are one side. */
-function snap(place: number): number {
-  return Math.round(place * 1e12) / 1e12;
+/**
+ * The pixel of the side at `place`, a fraction of `length` pixels. A short decimal drops the error
+ * of its float sum before it is in pixels: `0.7 + 0.1` is `0.8`. Another fraction, such as 5/6, is
+ * not rounded there, or an exact half pixel would fall under: its error is dropped in pixels.
+ */
+function sideAt(place: number, length: number): number {
+  const short = Math.round(place * 1e12) / 1e12;
+  return Math.round(
+    Math.abs(short - place) < 1e-15 ? short * length : Math.round(place * length * 1e9) / 1e9,
+  );
 }
 
 /**
  * @internal Write in `out` the pixels of `region` in `page`, at the density of `at`: the one rule of
  * a side, from its own place, rounded once. With a whole density and page size, a side is a whole
- * CSS pixel times the density, so a picture is not scaled.
+ * CSS pixel times the density, so a picture is not scaled. A density of 0 gives 0.
  *
  * It takes objects, not numbers: where V8 does not inline it, or a function it calls, a number that
  * is not whole is boxed on the way in, an allocation a side.
@@ -70,12 +77,15 @@ export function placeRect(
   at: { readonly dpr: number },
 ): void {
   const { dpr } = at;
-  const kx = Number.isInteger(dpr) && Number.isInteger(page.cw) ? dpr : 1;
-  const ky = Number.isInteger(dpr) && Number.isInteger(page.ch) ? dpr : 1;
-  out.x = Math.round(snap(region.x) * page.cw * (dpr / kx)) * kx;
-  out.y = Math.round(snap(region.y) * page.ch * (dpr / ky)) * ky;
-  out.width = Math.round(snap(region.x + region.width) * page.cw * (dpr / kx)) * kx - out.x;
-  out.height = Math.round(snap(region.y + region.height) * page.ch * (dpr / ky)) * ky - out.y;
+  const whole = dpr > 0 && Number.isInteger(dpr);
+  const kx = whole && Number.isInteger(page.cw) ? dpr : 1;
+  const ky = whole && Number.isInteger(page.ch) ? dpr : 1;
+  const w = page.cw * (dpr / kx);
+  const h = page.ch * (dpr / ky);
+  out.x = sideAt(region.x, w) * kx;
+  out.y = sideAt(region.y, h) * ky;
+  out.width = sideAt(region.x + region.width, w) * kx - out.x;
+  out.height = sideAt(region.y + region.height, h) * ky - out.y;
 }
 
 /** The pixels of `useScreen()` are CSS pixels. */
