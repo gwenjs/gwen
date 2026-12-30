@@ -314,7 +314,7 @@ for (const density of [1, 2]) {
 
 - Run `../../node_modules/.bin/gwen`: in this folder `pnpm exec gwen` is not found.
 - `gwen build` writes `.gwen/`, `dist/`, `tsconfig.json` and `.gitignore` in the test folder.
-- A type check of `tests/` that runs before `dist` is built skips this folder: the config imports the built renderer.
+- You must leave this folder out of a type check of `tests/` that runs before `dist` is built: the config imports the built renderer.
 - In a CI with the stack, `@gwenjs/cli` is not in `stack-tarballs`: publish it with `--publish https://github.com/gwenjs/cli` of `scripts/stack/registry.mjs run`.
 
 Each finding has the code `CONFORMANCE:DRAWING` and names a case: `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `no-transform`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`. A finding with no case name says why nothing was compared. A channel of a pixel may differ by 24 of 255, and more within 1 CSS px of the edge of a round or turned shape.

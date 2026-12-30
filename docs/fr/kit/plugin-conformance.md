@@ -314,7 +314,7 @@ for (const density of [1, 2]) {
 
 - Lancez `../../node_modules/.bin/gwen` : dans ce dossier, `pnpm exec gwen` est introuvable.
 - `gwen build` écrit `.gwen/`, `dist/`, `tsconfig.json` et `.gitignore` dans le dossier de test.
-- Une vérification des types de `tests/` lancée avant le build de `dist` laisse ce dossier de côté : la config importe le renderer compilé.
+- Vous devez retirer ce dossier d'une vérification des types de `tests/` lancée avant le build de `dist` : la config importe le renderer compilé.
 - Dans une CI avec la stack, `@gwenjs/cli` n'est pas dans `stack-tarballs` : publiez-le avec `--publish https://github.com/gwenjs/cli` de `scripts/stack/registry.mjs run`.
 
 Chaque constat a le code `CONFORMANCE:DRAWING` et nomme un cas : `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `no-transform`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`. Un constat sans nom de cas dit pourquoi rien n'a été comparé. Un canal d'un pixel peut différer de 24 sur 255, et plus à moins de 1 px CSS du bord d'une forme ronde ou tournée.
