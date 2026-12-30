@@ -50,25 +50,20 @@ interface _MutableInfo {
 
 // ── Implementation ────────────────────────────────────────────────────────────
 
-/**
- * The pixel of the side at `place`, a fraction of `length` pixels. A short decimal drops the error
- * of its float sum before it is in pixels: `0.7 + 0.1` is `0.8`. Another fraction, such as 5/6, is
- * not rounded there, or an exact half pixel would fall under: its error is dropped in pixels.
- */
-function sideAt(place: number, length: number): number {
-  const short = Math.round(place * 1e12) / 1e12;
-  return Math.round(
-    Math.abs(short - place) < 1e-15 ? short * length : Math.round(place * length * 1e9) / 1e9,
-  );
-}
+/** The sides `placeRect` works on: left, top, right, bottom. */
+const sides = new Float64Array(4);
 
 /**
  * @internal Write in `out` the pixels of `region` in `page`, at the density of `at`: the one rule of
  * a side, from its own place, rounded once. With a whole density and page size, a side is a whole
  * CSS pixel times the density, so a picture is not scaled. A density of 0 gives 0.
  *
- * It takes objects, not numbers: where V8 does not inline it, or a function it calls, a number that
- * is not whole is boxed on the way in, an allocation a side.
+ * A side that is a short decimal drops the error of its float sum before it is in pixels:
+ * `0.7 + 0.1` is `0.8`. Another fraction, such as 5/6, is not rounded there, or an exact half pixel
+ * would fall under: its error is dropped in pixels.
+ *
+ * It takes objects, not numbers, and calls no function of its own with one: where V8 does not inline
+ * a call, a number that is not whole is boxed on the way in, an allocation a side.
  */
 export function placeRect(
   out: { x: number; y: number; width: number; height: number },
@@ -82,10 +77,22 @@ export function placeRect(
   const ky = whole && Number.isInteger(page.ch) ? dpr : 1;
   const w = page.cw * (dpr / kx);
   const h = page.ch * (dpr / ky);
-  out.x = sideAt(region.x, w) * kx;
-  out.y = sideAt(region.y, h) * ky;
-  out.width = sideAt(region.x + region.width, w) * kx - out.x;
-  out.height = sideAt(region.y + region.height, h) * ky - out.y;
+  sides[0] = region.x;
+  sides[1] = region.y;
+  sides[2] = region.x + region.width;
+  sides[3] = region.y + region.height;
+  for (let i = 0; i < 4; i += 1) {
+    const place = sides[i] ?? 0;
+    const length = i % 2 === 0 ? w : h;
+    const short = Math.round(place * 1e12) / 1e12;
+    sides[i] = Math.round(
+      Math.abs(short - place) < 1e-15 ? short * length : Math.round(place * length * 1e9) / 1e9,
+    );
+  }
+  out.x = (sides[0] ?? 0) * kx;
+  out.y = (sides[1] ?? 0) * ky;
+  out.width = (sides[2] ?? 0) * kx - out.x;
+  out.height = (sides[3] ?? 0) * ky - out.y;
 }
 
 /** The pixels of `useScreen()` are CSS pixels. */
