@@ -89,7 +89,11 @@ it("reads PNG", async () => {
       ...pixels.subarray(i * bpp, i * bpp + 3),
       bpp === 4 ? (pixels[i * bpp + 3] ?? 0) : 255,
     ]).flat();
-    expect([picture.width, picture.height, [...picture.data]]).toEqual([width, height, rgba]);
+    expect([picture?.width, picture?.height, picture && [...picture.data]]).toEqual([
+      width,
+      height,
+      rgba,
+    ]);
   }
 });
 
@@ -105,23 +109,20 @@ it("refuses other PNG data", async () => {
     interlace: encode({ width: 2, height: 2, pixels, header: [8, 6, 1] }),
     "filter 5": encode({ width: 2, height: 2, pixels, filters: [5] }),
     "cut file": good.subarray(0, good.length - 20),
+    // Byte 41 is the first of the zlib data: it cannot be inflated.
+    "bad zlib data": Uint8Array.from(good, (byte, i) => (i === 41 ? 0 : byte)),
     // Byte 23 is the height: the header says 3 rows, the data holds 2.
     "short rows": encode({ width: 2, height: 2, pixels }).fill(3, 23, 24),
   };
-  for (const [name, bytes] of Object.entries(refused)) {
-    let thrown: unknown;
+  // No picture and no throw: `checkDrawing` makes the finding.
+  const results = Object.entries(refused).map(([name, bytes]) => {
     try {
-      readPng(bytes);
+      return [name, readPng(bytes)];
     } catch (error) {
-      thrown = error;
+      return [name, String(error)];
     }
-    // A plain `Error`, with no code yet.
-    expect([name, Object.prototype.toString.call(thrown), String(thrown)]).toEqual([
-      name,
-      "[object Error]",
-      "Error: not an 8-bit RGB or RGBA PNG",
-    ]);
-  }
+  });
+  expect(results).toEqual(Object.keys(refused).map((name) => [name, undefined]));
 });
 
 const NAMES = [
