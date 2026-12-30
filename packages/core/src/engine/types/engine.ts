@@ -31,7 +31,10 @@ export interface GwenEngineInstanceFacet {
 export interface GwenEnginePluginsFacet {
   /**
    * Register and initialise a plugin. Installs once per name; a duplicate call
-   * resolves and warns in debug. Rejects `CORE:PLUGIN_DEPENDENCY_MISSING` before
+   * resolves and warns in debug. An actor name is one definition per engine: the same
+   * one again resolves with no warning, and another `defineActor` under a held name
+   * rejects `CORE:ACTOR_NAME_DUPLICATE`, except in dev when a hot reload may explain
+   * the two. Rejects `CORE:PLUGIN_DEPENDENCY_MISSING` before
    * `setup()` when `plugin.requires` is unmet. `requires.optional` is not checked.
    * Rejects `CORE:PLUGIN_OPTIONS_INVALID` when `plugin.validateOptions()` lists issues,
    * and `CORE:PLUGIN_PROVIDE_DUPLICATE` when a key in `plugin.provides` is already held.
