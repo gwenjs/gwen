@@ -131,7 +131,7 @@ async function enter(engine: SceneEngine, scene: LeanScene): Promise<void> {
     for (const plugin of scene.actorPlugins) {
       if (
         "_twin" in plugin ||
-        (__GWEN_DEV__ && "_destroyActors" in plugin) ||
+        (__GWEN_DEV__ ? "_destroyActors" in plugin : false) ||
         !engine.getStats().plugins.includes(plugin.name)
       ) {
         await engine.use(plugin);

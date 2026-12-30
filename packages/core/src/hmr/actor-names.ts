@@ -18,12 +18,11 @@ import {
 } from "../engine/builds.js";
 import type { NameClaim } from "../engine/dev-seam.js";
 import { unwrapEngine } from "../engine/engine-local.js";
-import type { ScopeEngine } from "../context/scope.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
 import type { ActorNamed } from "../engine/plugin-install.js";
 import { actorOwnerOf } from "./actor-installs.js";
 import { fileClaim, sameActor, takeActor } from "./hot-replace-actor.js";
-import { claimPool } from "./pool-names.js";
+import { claimPool, type ClaimingEngine } from "./pool-names.js";
 
 /** What dev knows of a held actor name. */
 interface Name {
@@ -68,7 +67,7 @@ export function refuseSecond(held: ActorNamed | undefined, plugin: ActorNamed): 
  *   first install, and a second actor of the name.
  */
 export function claimName(
-  engine: ScopeEngine,
+  engine: ClaimingEngine,
   held: GwenPlugin | undefined,
   plugin: GwenPlugin,
 ): NameClaim {

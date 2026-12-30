@@ -418,7 +418,7 @@ export async function enterInstance(
       // In dev a pool asks too: a saved one replaces the held one.
       if (
         "_twin" in plugin ||
-        (__GWEN_DEV__ && "_destroyActors" in plugin) ||
+        (__GWEN_DEV__ ? "_destroyActors" in plugin : false) ||
         !engine.getStats().plugins.includes(plugin.name)
       ) {
         await useInScene(engine, instance, plugin);
