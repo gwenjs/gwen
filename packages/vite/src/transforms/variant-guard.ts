@@ -14,14 +14,15 @@
  * Not checked: `require()` calls and `import(expr)` with a computed source.
  */
 
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import type { Expression, StringLiteral, TSModuleReference } from "oxc-parser";
+import type { Expression, Program, StringLiteral, TSModuleReference } from "oxc-parser";
 import type { GwenEngineConfig } from "@gwenjs/schema";
 import { ViteErrorCodes } from "../errors.generated.js";
 import { walk, type Node } from "../oxc/index.js";
-import { pathWithoutQuery } from "../pipeline/parse.js";
+import { parseModule, pathWithoutQuery } from "../pipeline/parse.js";
 import type { GwenSourceTransform, TransformEdit } from "../pipeline/types.js";
+import { scanLocalPluginFiles } from "../plugins/local-plugins.js";
 import { bareName, createPackageBuildLookup } from "./package-build.js";
 import { createUnlistedCheck, listingLines, type UnlistedOptions } from "./unlisted-module.js";
 
@@ -104,6 +105,35 @@ function valueReference(node: Node): Reference | null {
   }
 }
 
+/** The value references of a module, in source order. */
+function valueReferences(program: Program): Reference[] {
+  const references: Reference[] = [];
+  walk(program, {
+    enter(node) {
+      const reference = valueReference(node);
+      if (reference !== null) references.push(reference);
+    },
+  });
+  return references;
+}
+
+/** The packages the local plugin files import by value, or `null` while one does not parse. */
+function pluginImports(root: string, dir: string | false): ReadonlySet<string> | null {
+  const names = new Set<string>();
+  for (const file of dir === false ? [] : scanLocalPluginFiles(resolve(root, dir))) {
+    const code = readFileSync(file, "utf-8");
+    let program: Program;
+    try {
+      ({ program } = parseModule(file, code));
+    } catch {
+      // The transform of that file raises its own error: no refusal may come before it.
+      return null;
+    }
+    for (const { spec } of valueReferences(program)) names.add(bareName(spec) ?? spec);
+  }
+  return names;
+}
+
 /** The root as the module ids spell it: absolute, symlinks resolved when the path exists. */
 function normalizeRoot(root: string): string {
   const resolved = resolve(root);
@@ -127,19 +157,18 @@ export function createVariantGuard(options: VariantGuardOptions): GwenSourceTran
   const root = normalizeRoot(options.root);
   const lookup = createPackageBuildLookup(root);
   const declared = new Set(options.declaredModules);
-  const unlisted = options.unlisted && createUnlistedCheck(lookup, declared, options.unlisted);
+  const installed = options.unlisted;
+  const unlisted =
+    installed &&
+    createUnlistedCheck(lookup, declared, installed, () =>
+      pluginImports(root, installed.pluginsDir),
+    );
   return {
     name: "gwen:variant-guard",
     async run(program, ctx) {
       const rel = relativeToRoot(root, ctx.id);
       if (rel === null) return NO_EDITS;
-      const references: Reference[] = [];
-      walk(program, {
-        enter(node) {
-          const reference = valueReference(node);
-          if (reference !== null) references.push(reference);
-        },
-      });
+      const references = valueReferences(program);
       // In source order: the first offender raises, so an earlier allowed import never moves it.
       for (const reference of references) {
         const { spec } = reference;

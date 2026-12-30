@@ -18,13 +18,15 @@ export interface UnlistedOptions {
   readonly appManifest: string;
   /** Plugin declarations of the config and of the modules: the package of a `src` is installed. */
   readonly pluginDeclarations: readonly { readonly src: string }[];
+  /** The folder of the local plugins: what a file there imports by value is installed. */
+  readonly pluginsDir: string | false;
   /** A test run mocks what it wants: nothing is refused. Read on each import. */
   readonly underVitest: () => boolean;
 }
 
 /** What one load of the config installs, as the guard takes it. */
 export function installedBy(
-  config: Pick<ResolvedGwenConfig, "plugins">,
+  config: Pick<ResolvedGwenConfig, "plugins" | "logger" | "localPluginsDir">,
   app: Pick<GwenApp, "modules" | "pluginDeclarations" | "bootstrapDeclarations">,
   appManifest: string,
   underVitest: () => boolean,
@@ -35,9 +37,11 @@ export function installedBy(
       appManifest,
       pluginDeclarations: [
         ...(config.plugins ?? []),
+        ...(config.logger?.providers ?? []),
         ...app.pluginDeclarations,
         ...app.bootstrapDeclarations,
       ],
+      pluginsDir: config.localPluginsDir ?? "src/plugins",
       underVitest,
     },
   };
@@ -103,6 +107,8 @@ export function createUnlistedCheck(
   lookup: PackageBuildLookup,
   declared: ReadonlySet<string>,
   options: UnlistedOptions,
+  /** The packages of the local plugin files, or `null` while one of them does not parse. */
+  pluginImports: () => ReadonlySet<string> | null,
 ): (rel: string, spec: string) => Promise<ReturnType<typeof refusal> | null> {
   const framework = frameworkPackages(options.appManifest);
   const planned = new Set(options.pluginDeclarations.map(({ src }) => bareName(src)));
@@ -124,10 +130,14 @@ export function createUnlistedCheck(
     if (name === null || exempt || options.underVitest()) return null;
     const found = await missingModule(name);
     if (found === null) return null;
+    // Read at each refusal: no order of the transforms and no edit of a file is missed.
+    const imported = pluginImports();
+    if (imported === null || imported.has(name)) return null;
     const missing: string[] = [];
     // An optional module: the package asks only for the modules of its required peers.
     if (field(field(found.manifest, "gwen"), "moduleOptional") === true) {
       for (const peer of requiredPeers(found.manifest)) {
+        if (imported.has(peer)) continue;
         if ((await missingModule(peer, found.folder)) !== null) missing.push(peer);
       }
       if (missing.length === 0) return null;

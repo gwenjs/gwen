@@ -1,7 +1,7 @@
 import { readdirSync, statSync, existsSync } from "node:fs";
 import { resolve, join } from "node:path";
 import type { Plugin } from "vite";
-import { bindServerDisposal, watchFileList } from "../hmr/server.js";
+import { bindServerDisposal, listen, underDir, watchFileList } from "../hmr/server.js";
 import type { GwenViteOptions } from "../types.js";
 import { createVirtualModule } from "../shared/virtual-module.js";
 
@@ -81,7 +81,7 @@ export function generateLocalPluginsModule(files: string[]): string {
  * Provides `virtual:gwen/local-plugins` with eager imports for all `.ts` files
  * found directly inside `src/plugins/` (flat scan — no subdirectories).
  * A file added or removed inside the plugins directory invalidates the virtual
- * module and tells the page. An edit is left to Vite.
+ * module and tells the page. The page update of an edit is left to Vite.
  *
  * Disabled (no-op) if `options.localPlugins` is `false`.
  *
@@ -134,6 +134,16 @@ export function gwenLocalPluginsPlugin(options: GwenViteOptions & LocalPluginsDi
               return dir === false ? false : resolve(scannerRoot(), dir);
             },
             virtual: RESOLVED_LOCAL_PLUGINS,
+          }),
+        );
+        // `VITE:MODULE_NOT_LISTED` reads these files: each cached importer is judged again.
+        disposer.add(
+          listen(server, ["add", "change", "unlink"], (_event, file) => {
+            const dir = selectedDir();
+            if (dir === false || !underDir(resolve(scannerRoot(), dir), file)) return;
+            for (const { moduleGraph } of Object.values(server.environments)) {
+              moduleGraph.invalidateAll();
+            }
           }),
         );
       });
