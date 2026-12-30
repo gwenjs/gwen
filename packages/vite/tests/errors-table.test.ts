@@ -137,6 +137,20 @@ describe("vite errors table", () => {
     expect(Object.values(ViteErrorCodes).sort()).toEqual([...names].sort());
   });
 
+  it("both pages name the plugin folder", () => {
+    for (const page of [EN_PAGE, FR_PAGE]) {
+      const text = readFileSync(path.join(repo, page), "utf8");
+      const entry = text.split("### VITE:MODULE_NOT_LISTED ")[1]?.split("\n### ")[0] ?? "";
+      const both = entry
+        .split(/(?<=\.)\s+/)
+        .filter(
+          (sentence) =>
+            sentence.includes("`localPluginsDir`") && sentence.includes("`logger.providers`"),
+        );
+      expect(both, page).toHaveLength(1);
+    }
+  });
+
   it("check passes on the repo with the pages unchanged", () => {
     const result = run(repo, "--check");
     expect(result.status).toBe(0);
