@@ -333,7 +333,7 @@ export function defineSystem<Args extends unknown[]>(
       );
       // Dev only: a save since this factory was made gives it the setup to run.
       _gwenScope.run(() =>
-        (__GWEN_DEV__ && record !== null ? record.latest : setupTemplate)(...args),
+        (__GWEN_DEV__ ? (record?.latest ?? setupTemplate) : setupTemplate)(...args),
       );
     };
 
