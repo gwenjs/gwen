@@ -1,4 +1,6 @@
 import type { ActorDefinition } from "../actor/runtime/types.js";
+import type { EntityId } from "../engine/engine-api.js";
+import type { ScopeEngine } from "../context/scope.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
 import { CoreErrorCodes } from "../errors.generated.js";
 import { isolateTarget } from "../context/error-isolation.js";
@@ -12,6 +14,30 @@ type EngineParts9 = GwenEngineHooksFacet;
 
 function applied(name: string, count: number, failed = 0): GwenHotReport {
   return { status: "applied", kind: "actor", name, count, ...(failed > 0 ? { failed } : {}) };
+}
+
+interface Lost {
+  readonly engine: ScopeEngine;
+  readonly id: EntityId;
+}
+
+/** The instances a factory failed to rebuild, in the swap that put it in place. */
+const lostBy = new WeakMap<object, readonly Lost[]>();
+
+/** What a swap already made reports: the instances that run `factory` now, and those it lost. */
+function running<Props, PublicAPI>(
+  name: string,
+  control: HotActorControl<Props, PublicAPI>,
+  factory: object,
+): GwenHotReport {
+  const lost = lostBy.get(factory) ?? [];
+  let count = 0;
+  for (const engine of control.engines()) {
+    for (const id of control.ids(engine)) {
+      if (!lost.some((each) => each.engine === engine && each.id === id)) count++;
+    }
+  }
+  return applied(name, count, lost.length);
 }
 
 /** Isolate the instance whose factory or `onStart` threw and publish `CORE:PLUGIN_RUNTIME_ERROR`. */
@@ -113,8 +139,8 @@ function swapDeps(held: GwenPlugin[], saved: GwenPlugin[]): Promise<GwenHotRepor
  * `useActor` and `spawnOnce` on either one build `next`'s actors, also when nothing installed the
  * actor yet. A dependency `next` names with a new definition is swapped too. Closure state is not kept.
  * A swap asked during a frame applies after that frame. A swap already made, here or as a dependency,
- * respawns nothing and applies with count 0. The failures and the reload of a dependency are reported
- * by this call.
+ * respawns nothing: it applies with the live instances that run `next` now, and the failures of the
+ * swap that respawned them. The failures and the reload of a dependency are reported by this call.
  *
  * A factory or onStart that throws leaves that instance isolated and without handlers, emits
  * `CORE:PLUGIN_RUNTIME_ERROR` with its target and counts in `failed`; the others continue. An
@@ -142,10 +168,10 @@ export async function hotReplaceActor<Props, PublicAPI>(
   const root = rootOf(from);
   const tail = rootOf(to);
   // Swapped already, by the save of a parent: its instances run `next`.
-  const running = root.body();
+  const current = root.body();
   const wanted = to.body();
-  const same = running.factory === wanted.factory && running.prefab === wanted.prefab;
-  if (root === tail && same) return applied(name, 0);
+  const same = current.factory === wanted.factory && current.prefab === wanted.prefab;
+  if (root === tail && same) return running(name, root, wanted.factory);
   // The side an engine holds stays: its plugin is the installed one.
   const host = root.engines().length === 0 && tail.engines().length > 0 ? tail : root;
   const engines = host.engines();
@@ -164,7 +190,7 @@ export async function hotReplaceActor<Props, PublicAPI>(
   if (engines.length === 0) host.retarget(to.body());
 
   let count = 0;
-  let failed = 0;
+  const lost: Lost[] = [];
   for (const engine of engines) {
     // A stop can land while the frame ends.
     if (!(await settle(engine))) return reload();
@@ -175,12 +201,14 @@ export async function hotReplaceActor<Props, PublicAPI>(
         count++;
         continue;
       }
-      failed++;
+      lost.push({ engine, id });
       reportRespawnFailure(engine, name, result);
     }
   }
+  lostBy.set(to.body().factory, lost);
   // A `useActor` handle cached the methods of the old public API: it reads the new one now.
   for (const control of new Set([from, to, host])) control.notify();
+  let failed = lost.length;
   for (const report of await Promise.all(deps)) {
     if (report.status === "reload") return report;
     failed += report.failed ?? 0;
