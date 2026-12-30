@@ -1,7 +1,8 @@
 /**
  * @file Dev only: which builds hold a pool name on an engine. Another definition of the name
  * replaces the held pool once a save replaced every build that asked for it, as for actor names.
- * The actors of the old pool are destroyed.
+ * The actors of the old pool are destroyed. A refused `use()` of a plugin setup, of a pool or an
+ * actor, is asked again after a scene swap.
  *
  * @module
  */
@@ -14,9 +15,11 @@ import {
   hasUnsaved,
   inBuild,
   recordBuild,
+  unsavedBuilds,
 } from "../engine/builds.js";
 import type { NameClaim } from "../engine/dev-seam.js";
 import { unwrapEngine } from "../engine/engine-local.js";
+import type { GwenPlugin } from "../engine/engine-types.js";
 import type {
   GwenEngineHooksFacet,
   GwenEnginePluginsFacet,
@@ -31,6 +34,42 @@ export type ClaimingEngine = Pick<GwenEnginePluginsFacet, "use" | "unuse"> &
 
 /** By engine, then pool name: the builds that asked for the held pool. */
 const holds = new WeakMap<object, Map<string, Builds>>();
+
+/** By engine, then plugin: the builds whose `use()` of it was refused, and that do not ask again. */
+const refusals = new WeakMap<object, Map<GwenPlugin, Builds>>();
+
+/**
+ * The `use()` of `plugin` in `build` was refused: a build not saved yet holds its name. A plugin
+ * setup asks once, so dev keeps its ask. A scene asks again at its next enter, and a `use()` of
+ * the game is not replayed.
+ */
+export function refuseUse(engine: object, plugin: GwenPlugin, { keys, uses }: Build): void {
+  if (uses !== undefined || keys.length === 0) return;
+  const asks = refusals.get(engine) ?? new Map<GwenPlugin, Builds>();
+  refusals.set(engine, asks);
+  const builds: Builds = asks.get(plugin) ?? new Map();
+  asks.set(plugin, builds);
+  recordBuild(engine, builds, keys);
+}
+
+/**
+ * A scene swap replaced a build: ask again for what was refused, in the order asked, an actor
+ * before its pool. One still held is refused and kept. One whose own files were saved is dropped.
+ */
+export async function askAgain(engine: ClaimingEngine): Promise<void> {
+  const real = unwrapEngine(engine);
+  const asks = refusals.get(real);
+  for (const [plugin, builds] of [...(asks ?? [])]) {
+    asks?.delete(plugin);
+    for (const keys of unsavedBuilds(real, builds)) {
+      try {
+        await inBuild(keys, () => engine.use(plugin));
+      } catch (error) {
+        emitHookFailure(engine, plugin.name, "hot-replace", error);
+      }
+    }
+  }
+}
 
 /** Destroy the actors of `held`, remove it, then `use()` `plugin` in the build that asked. */
 function replace(
@@ -73,6 +112,7 @@ export function claimPool(
     if (held._destroyActors === undefined) return "other";
     const kept = hasUnsaved(engine, builds) || build.uses?.includes(held) === true;
     if (!kept) return replace(engine, held, plugin, build);
+    refuseUse(real, plugin, build);
     return build.uses === undefined ? "other" : "same";
   }
   recordBuild(engine, builds, build.keys);
