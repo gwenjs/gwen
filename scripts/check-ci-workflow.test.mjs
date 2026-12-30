@@ -2148,6 +2148,16 @@ test("the Allocation gate filter lists physics3d source", () => {
   }
 });
 
+test("the alloc filter lists camera-core source", () => {
+  const owner = filterOwner(jobBlock(readCi(), "changes"), "alloc");
+  assert.ok((owner.filters.alloc ?? []).includes("packages/camera-core/src/**"));
+  if (picomatch) {
+    const file = ["packages/camera-core/src/camera-path.ts"];
+    assert.equal(matches("alloc", file), true);
+    assert.equal(matches("code", file), true);
+  }
+});
+
 test("the alloc filter lists the integration package and every gate folder", () => {
   const owner = filterOwner(jobBlock(readCi(), "changes"), "alloc");
   const globs = owner.filters.alloc ?? [];

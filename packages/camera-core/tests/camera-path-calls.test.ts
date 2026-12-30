@@ -326,5 +326,17 @@ describe("CameraSystem — the calls of a path", () => {
       // Set again before its first call was told: the calls of the new run only.
       "set again": told,
     });
+
+    // A call of one camera starts a path on another, which plays its own values from its place.
+    const caller = addCamera(engine);
+    const other = addCamera(engine);
+    engine.addComponent(other, Camera, { x: 1000, zoom: 3 });
+    const startOther = once("0", () => void play(engine, other, [to(1064, { zoom: 5 })]));
+    play(engine, caller, [hop(64), hop(128), to(192)], record([], startOther));
+
+    await steps(engine, 3);
+
+    const { x, zoom } = cameraOf(engine, other);
+    expect({ x, zoom }).toEqual({ x: 1032, zoom: 4 });
   });
 });
