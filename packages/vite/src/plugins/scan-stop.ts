@@ -9,60 +9,24 @@
  */
 import type { Rolldown } from "vite";
 import type { FeatureGraph } from "../features/graph.js";
-import { importSourcesOf } from "../features/scan.js";
-import { walk } from "../oxc/index.js";
-import { isScriptModule, parseModule, pathWithoutQuery } from "../pipeline/parse.js";
+import type { ModuleImports } from "../features/module-imports.js";
+import { parseModule, pathWithoutQuery, scriptPath } from "../pipeline/parse.js";
 
-/** The syntax tree of a module as the bundler gets it. */
-function programOf(code: string, id: string) {
-  const path = pathWithoutQuery(id);
-  // A `.cjs` file parses as CommonJS. A virtual module has no extension: it is plain JavaScript.
-  return parseModule(isScriptModule(id) || path.endsWith(".cjs") ? id : `${path}.js`, code).program;
-}
-
-/**
- * The relative paths of the static imports and re-exports of a module. An `import()` is not one:
- * the build passes with no file for it when its code is dropped or says `@vite-ignore`.
- */
-function relativeImports(code: string, id: string): string[] {
-  const sources: string[] = [];
-  for (const statement of programOf(code, id).body) {
-    if (
-      statement.type !== "ImportDeclaration" &&
-      statement.type !== "ExportAllDeclaration" &&
-      statement.type !== "ExportNamedDeclaration"
-    ) {
-      continue;
-    }
-    const source = statement.source?.value;
-    if (source === undefined) continue;
-    if (source.startsWith("./") || source.startsWith("../")) sources.push(source);
-  }
-  return sources;
-}
-
-/** The literal sources of the `require` calls of a module: a CommonJS one imports that way. */
-function requiredSources(code: string, id: string): string[] {
-  if (!code.includes("require")) return [];
-  const sources: string[] = [];
-  walk(programOf(code, id), {
-    enter(node) {
-      if (node.type !== "CallExpression" || node.callee.type !== "Identifier") return;
-      if (node.callee.name !== "require") return;
-      const [first] = node.arguments;
-      if (first?.type === "Literal" && typeof first.value === "string") sources.push(first.value);
-    },
-  });
-  return sources;
+/** The imports of a module as the bundler gets it: its text is parsed if it is not already. */
+function importsOf(graph: FeatureGraph, id: string, code: string): ModuleImports {
+  // A `.cjs` file parses as CommonJS.
+  const path = pathWithoutQuery(id).endsWith(".cjs") ? id : scriptPath(id);
+  return graph.imports.read(id, code, () => parseModule(path, code).program);
 }
 
 /** True when no resolver finds one of them: the bundler fails the module for it. */
 async function lacksImport(
   context: Rolldown.PluginContext,
+  graph: FeatureGraph,
   code: string,
   id: string,
 ): Promise<boolean> {
-  for (const source of relativeImports(code, id)) {
+  for (const source of importsOf(graph, id, code).relative) {
     if ((await context.resolve(source, id)) === null) return true;
   }
   return false;
@@ -83,7 +47,7 @@ export function watchLoad(
     .then(async ({ id, code }) => {
       if (!graph.awaits(id)) return;
       // Not parsed yet is not failed: its imports may still be resolving.
-      if (code !== null && !(await lacksImport(context, code, id))) return;
+      if (code !== null && !(await lacksImport(context, graph, code, id))) return;
       graph.fail(id, build);
     })
     // Nothing sure is known: the scan goes on.
@@ -106,10 +70,10 @@ export async function watchImports(
     if (resolved === null || resolved.external !== false) return;
     if (fresh.has(resolved.id)) watchLoad(context, graph, resolved, build);
   };
-  // The `require` calls first: the other reading refuses a `return` at the top of CommonJS.
-  for (const source of requiredSources(code, id)) {
+  const { required, sources } = importsOf(graph, id, code);
+  for (const source of required) {
     // A package can give a `require` another file than an import.
     watch(await context.resolve(source, id, { kind: "require-call" }));
   }
-  for (const source of importSourcesOf(code, id)) watch(await context.resolve(source, id));
+  for (const source of sources) watch(await context.resolve(source, id));
 }

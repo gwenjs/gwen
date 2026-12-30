@@ -550,7 +550,8 @@ const ENGINE_PACKAGES: ReadonlySet<string> = new Set(["@gwenjs/core", "@gwenjs/k
  * `@gwenjs/core` reads `inject("scenes")`, and a use found there would turn a feature on for every
  * build. `own` are the features the package of the module declares rules for: its own runtime does
  * not turn them on, only the game does. Its uses of other features stay. A module the parser
- * refuses fails the build (`VITE:TRANSFORM_PARSE_FAILED`).
+ * refuses fails the build (`VITE:TRANSFORM_PARSE_FAILED`). `parse` gives the tree of `code`: a
+ * caller that reads the tree too passes its own, so the text is parsed once.
  */
 export function featureUsesIn(
   code: string,
@@ -558,31 +559,13 @@ export function featureUsesIn(
   rules: readonly DeclaredRule[] = [],
   owner?: string,
   own: ReadonlySet<string> = new Set(),
+  parse: (path: string) => Program = (path) => parseModule(path, code).program,
 ): FeatureUse[] {
   if ((owner !== undefined && ENGINE_PACKAGES.has(owner)) || !isScriptModule(id)) return [];
   const active = rules.filter(
     (rule) => ruleMayMatch(code, rule.rule) || (rule.place === true && mayPlace(code)),
   );
   if (!mayUseFeatures(code) && active.length === 0) return [];
-  const uses = scanProgram(parseModule(id, code).program, code, pathWithoutQuery(id), active);
+  const uses = scanProgram(parse(id), code, pathWithoutQuery(id), active);
   return own.size === 0 ? uses : uses.filter((use) => !own.has(use.feature));
-}
-
-/** The modules `code` imports or re-exports, and the literal targets of its `import()`. */
-export function importSourcesOf(code: string, id: string): string[] {
-  // A virtual module has no extension: it is plain JavaScript.
-  const { program } = parseModule(isScriptModule(id) ? id : `${pathWithoutQuery(id)}.js`, code);
-  const sources = new Set<string>();
-  walk(program, {
-    enter(node) {
-      if (node.type === "ImportDeclaration" || node.type === "ExportAllDeclaration") {
-        sources.add(node.source.value);
-      } else if (node.type === "ExportNamedDeclaration" && node.source !== null) {
-        sources.add(node.source.value);
-      } else if (node.type === "ImportExpression" && node.source.type === "Literal") {
-        if (typeof node.source.value === "string") sources.add(node.source.value);
-      }
-    },
-  });
-  return [...sources];
 }

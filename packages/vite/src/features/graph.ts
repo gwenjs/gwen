@@ -10,6 +10,7 @@
 import { GwenError } from "@gwenjs/schema";
 import { ViteErrorCodes } from "../errors.generated.js";
 import { devHint } from "../pipeline/dev-hint.js";
+import { ImportsCache } from "./module-imports.js";
 import type { FeatureUse } from "./names.js";
 
 type Resolve = (uses: readonly FeatureUse[]) => Map<string, boolean>;
@@ -57,6 +58,8 @@ export const realClock: ScanClock = {
 export class FeatureGraph {
   /** Feature name to its value, once the scan is over. Empty before, and after a failed build. */
   values: ReadonlyMap<string, boolean> = new Map();
+  /** The imports of the module texts parsed in this build. */
+  readonly imports = new ImportsCache();
   private readonly uses = new Map<string, readonly FeatureUse[]>();
   private readonly expected = new Set<string>();
   /** Modules that were parsed, or wait in `transform`. */
@@ -81,6 +84,7 @@ export class FeatureGraph {
   /** A new build. `keep` (watch mode) keeps the uses of the last one: a cached module is not read again. */
   start(keep: boolean): void {
     if (!keep) this.uses.clear();
+    this.imports.clear();
     this.expected.clear();
     this.ready.clear();
     this.outside.clear();
@@ -99,6 +103,7 @@ export class FeatureGraph {
   /** The build failed: the modules that wait are let go, with no value. */
   abort(): void {
     this.aborted = true;
+    this.imports.clear();
     this.release();
   }
 

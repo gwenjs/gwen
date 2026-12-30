@@ -7,9 +7,9 @@
  */
 import MagicString from "magic-string";
 import type { SourceMap } from "magic-string";
-import type { Node } from "oxc-parser";
+import type { Node, Program } from "oxc-parser";
 import { ScopeTracker, walk } from "../oxc/index.js";
-import { isScriptModule, parseModule, pathWithoutQuery } from "../pipeline/parse.js";
+import { parseModule, scriptPath } from "../pipeline/parse.js";
 
 /** True when `node` is a name in `parent` and not a read of a variable. */
 function isNameOnly(node: Node, parent: Node | null): boolean {
@@ -37,15 +37,17 @@ function isNameOnly(node: Node, parent: Node | null): boolean {
   }
 }
 
-/** The module with each flag of `defines` replaced, or undefined when it reads none. */
+/**
+ * The module with each flag of `defines` replaced, or undefined when it reads none. `parse` gives
+ * the tree of `code`: a caller that has it passes its own.
+ */
 export function flagEdits(
   id: string,
   code: string,
   defines: Readonly<Record<string, string>>,
+  parse: (path: string) => Program = (path) => parseModule(path, code).program,
 ): { code: string; map: SourceMap } | undefined {
-  // A virtual module has no extension: it is plain JavaScript.
-  const parseAs = isScriptModule(id) ? id : `${pathWithoutQuery(id)}.js`;
-  const { program } = parseModule(parseAs, code);
+  const program = parse(scriptPath(id));
   const output = new MagicString(code);
   const scope = new ScopeTracker();
   let edits = 0;
