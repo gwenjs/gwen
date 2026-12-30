@@ -10,12 +10,14 @@ import { GwenApp, resolveGwenConfig } from "@gwenjs/app/resolve";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  BUILD,
   builtKit,
   FIXTURE,
   folder,
   hasFixture,
   linkedGame,
   MODULES,
+  PAGE,
   removeFolders,
   write,
   writeRenderer,
@@ -30,19 +32,6 @@ auto-install-peers=false
 hoist=false
 public-hoist-pattern=
 `;
-const BUILD = `import { gwen } from "@gwenjs/vite";
-import { build } from "vite";
-const root = process.cwd();
-await build({
-  root,
-  configFile: false,
-  logLevel: "warn",
-  mode: "production",
-  plugins: gwen({ root }),
-  build: { outDir: "dist", rollupOptions: { input: { index: \`\${root}/.gwen/index.html\` } } },
-});
-`;
-
 afterEach(removeFolders);
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -164,11 +153,7 @@ function strictGame(framework: ReadonlyMap<string, string>, kit: string, without
   write(root, "package.json", JSON.stringify({ ...manifest, pnpm }));
   write(root, ".npmrc", STRICT);
   write(root, "build.mjs", BUILD);
-  write(
-    root,
-    ".gwen/index.html",
-    `<!doctype html><html><body><script type="module" src="/@gwenjs/gwen-entry"></script></body></html>`,
-  );
+  write(root, ".gwen/index.html", PAGE);
   return root;
 }
 
