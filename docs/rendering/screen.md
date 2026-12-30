@@ -288,6 +288,8 @@ await engine.use(ScreenPlugin())
 Each engine follows its own root: two games on one page each get their size. A root in `display: none`
 is 0 by 0, then gets its size when it is shown.
 
+When the root is `body` and one of its sides is 0, the game takes that side from `<html>`, until `body` has its own size. `RENDERER:ROOT_NO_SIZE` still warns.
+
 ## The root needs a size
 
 Renderers mount into one element: `document.body`, or the `container` of `RenderHostPlugin`. Their layers are absolute and fill it, so they add nothing to its height: an element that holds only layers has a height of 0, and nothing is drawn. The page GWEN makes gives `body` the size of the window.
