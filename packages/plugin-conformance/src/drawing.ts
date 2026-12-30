@@ -55,16 +55,22 @@ function script(shapes: readonly Shape[]): string {
   let late = false;
   setTimeout(() => (late = true), 5000);
   const reply = async () => {
+    const page = globalThis.__gwenDrawing === true;
+    const loading = globalThis.__gwenDrawing === "pictures";
+    const density = devicePixelRatio;
+    const state = { page, loading, width: innerWidth, height: innerHeight, density };
+    // A page that is not ready is not compared: nothing to draw.
+    if (!page) return done({ ...state, reference: "" });
     const shapes = ${JSON.stringify(shapes)};
     const images = new Map();
     for (const { picture } of shapes) {
       if (!picture || images.has(picture.sheet.url)) continue;
       const image = new Image();
       image.src = picture.sheet.url;
-      await image.decode();
+      const decoded = await image.decode().then(() => true, () => false);
+      if (!decoded) return done({ ...state, reference: "" });
       images.set(picture.sheet.url, image);
     }
-    const density = devicePixelRatio;
     const canvas = document.createElement("canvas");
     canvas.width = ${width} * density;
     canvas.height = ${height} * density;
@@ -91,10 +97,7 @@ function script(shapes: readonly Shape[]): string {
       else context.rect(s.left, s.top, s.w, s.h);
       context.fill();
     }
-    const page = globalThis.__gwenDrawing === true;
-    const loading = globalThis.__gwenDrawing === "pictures";
-    const reference = canvas.toDataURL();
-    done({ page, loading, width: innerWidth, height: innerHeight, density, reference });
+    done({ ...state, reference: canvas.toDataURL() });
   };
   const wait = () => {
     if (globalThis.__gwenDrawing !== true && !late) return requestAnimationFrame(wait);
