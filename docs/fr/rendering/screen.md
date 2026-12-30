@@ -289,6 +289,8 @@ await engine.use(ScreenPlugin())
 Chaque moteur suit sa propre racine : deux jeux sur une page ont chacun leur taille. Une racine en
 `display: none` fait 0 sur 0, puis reprend sa taille quand elle est affichée.
 
+Quand la racine est `body` et qu'un de ses côtés vaut 0, le jeu prend ce côté sur `<html>`, tant que `body` n'a pas sa propre taille. `RENDERER:ROOT_NO_SIZE` avertit toujours.
+
 ## La racine a besoin d'une taille
 
 Les renderers se montent dans un seul élément : `document.body`, ou le `container` de `RenderHostPlugin`. Leurs calques sont en position absolue et le remplissent, donc ils n'ajoutent rien à sa hauteur : un élément qui ne contient que des calques a une hauteur de 0, et rien n'est dessiné. La page que GWEN fabrique donne à `body` la taille de la fenêtre.
