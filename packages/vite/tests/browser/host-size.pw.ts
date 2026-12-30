@@ -9,6 +9,8 @@ let authored: App | undefined;
 let generated: App | undefined;
 /** A page of an author with no style: `body` has a width and no height. */
 let bare: App | undefined;
+/** The same with a text in `body`: it is as tall as its line, and still writes no height. */
+let written: App | undefined;
 
 test.beforeAll(async () => {
   authored = await openApp({ fixture: "host-size-app" });
@@ -17,15 +19,23 @@ test.beforeAll(async () => {
     fixture: "host-size-app",
     files: { "index.html": "<!doctype html><html><head></head><body></body></html>" },
   });
+  written = await openApp({
+    fixture: "host-size-app",
+    files: {
+      "index.html": "<!doctype html><html><head></head><body><div>Score</div></body></html>",
+    },
+  });
 });
 
 test.afterAll(async () => {
   await authored?.close();
   await generated?.close();
   await bare?.close();
+  await written?.close();
   authored = undefined;
   generated = undefined;
   bare = undefined;
+  written = undefined;
 });
 
 /** Loads the game, and waits for its first picture and the helpers of its scene. */
@@ -272,4 +282,113 @@ test("body with no height keeps the page size", async ({ page }) => {
   await clearLog(page);
   await page.addStyleTag({ content: "body { height: 200px }" });
   await expect.poll(() => told(page, "page")).toEqual(["784x200@1"]);
+});
+
+/** Replaces the style sheet of the test. */
+const sheet = (page: Page, css: string): Promise<void> =>
+  page.evaluate((text) => {
+    const found = document.getElementById("sheet") ?? document.createElement("style");
+    found.id = "sheet";
+    found.textContent = text;
+    document.head.append(found);
+  }, css);
+
+const bodyHeight = (page: Page): Promise<number> => page.evaluate(() => document.body.clientHeight);
+
+test("content in a body with no height", async ({ page }) => {
+  await open(page, written);
+  expect(await bodyHeight(page)).toBeGreaterThan(0);
+  expect.soft(await lastTold(page, "page")).toBe("1264x720@1");
+
+  const add = () => page.evaluate(() => void document.body.append(document.createElement("input")));
+  const remove = () => page.evaluate(() => document.querySelector("input")?.remove());
+  await add();
+  await settle(page);
+  expect.soft(await lastTold(page, "page")).toBe("1264x720@1");
+  await remove();
+  await settle(page);
+  expect.soft(await lastTold(page, "page")).toBe("1264x720@1");
+
+  // With padding and no height, `body` is as tall as its padding when empty, not 0.
+  await sheet(page, "body { padding: 10px }");
+  await page.evaluate(() => document.querySelector("div")?.remove());
+  await settle(page);
+  expect(await bodyHeight(page)).toBe(20);
+  expect.soft(await lastTold(page, "page")).toBe("1264x720@1");
+  await add();
+  await settle(page);
+  expect.soft(await lastTold(page, "page")).toBe("1264x720@1");
+  await page.setViewportSize({ width: 800, height: 500 });
+  await expect.soft.poll(() => lastTold(page, "page")).toBe("784x500@1");
+  await remove();
+  await settle(page);
+  expect.soft(await lastTold(page, "page")).toBe("784x500@1");
+});
+
+test("a body with its own height keeps it", async ({ page }) => {
+  await open(page, bare);
+  await page.evaluate(() => void document.body.append(document.createElement("input")));
+  const sized = async (css: string, size: string) => {
+    await sheet(page, css);
+    await expect.poll(() => lastTold(page, "page"), css).toBe(size);
+  };
+  await sized("body { height: 300px }", "1264x300@1");
+  await sized("html { height: 500px } body { height: 100% }", "1264x500@1");
+  await sized("body { min-height: 200px }", "1264x200@1");
+  // Margin and padding: the real client size.
+  await sized("body { margin: 40px; padding: 10px; height: 300px }", "1200x320@1");
+  // Content taller than the minimum: the real client height, not the minimum.
+  await page.evaluate(() => {
+    const tall = document.body.appendChild(document.createElement("div"));
+    tall.style.height = "900px";
+    document.querySelector("input")?.remove();
+  });
+  await sized("body { min-height: 200px }", "1264x900@1");
+});
+
+test("the measure keeps the scroll", async ({ page }) => {
+  await open(page, bare);
+  await page.evaluate(() => {
+    const tall = document.body.appendChild(document.createElement("div"));
+    tall.style.height = "3000px";
+  });
+  /** The window shrinks: every position of before is still one of the page. */
+  const shrink = async (width: number, height: number) => {
+    await clearLog(page);
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => (await log(page)).includes("window")).toBe(true);
+    await settle(page);
+  };
+  const scrolled = () => page.evaluate(() => [window.scrollY, document.body.scrollTop]);
+
+  // The overflow of `body` goes to the window.
+  await sheet(page, "body { overflow: auto }");
+  await page.evaluate(() => window.scrollTo(0, 1000));
+  await settle(page);
+  await shrink(1000, 600);
+  expect(await scrolled()).toEqual([1000, 0]);
+
+  // At the very end of the page, where the margin of `body` counts.
+  await page.evaluate(() => window.scrollTo(0, 1e6));
+  await settle(page);
+  const end = await scrolled();
+  expect(end[0]).toBeGreaterThan(2000);
+  await shrink(900, 550);
+  expect(await scrolled()).toEqual(end);
+
+  // `body` scrolls by itself.
+  await sheet(
+    page,
+    "html { height: 100%; overflow: hidden } body { height: 100%; overflow: auto; margin: 0 }",
+  );
+  await page.evaluate(() => {
+    document.body.scrollTop = 700;
+  });
+  await settle(page);
+  await shrink(850, 520);
+  expect(await scrolled()).toEqual([0, 700]);
+
+  await sheet(page, "body { overflow: auto }");
+  await shrink(800, 500);
+  expect(await lastTold(page, "page")).toBe("784x500@1");
 });
