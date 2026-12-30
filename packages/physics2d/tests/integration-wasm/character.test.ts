@@ -16,6 +16,7 @@ import {
   defineActor,
   defineActorPool,
   definePrefab,
+  onDestroy,
   useActor,
   useActorPool,
   useEntityId,
@@ -171,6 +172,13 @@ async function open(config: physics2d.Physics2DConfig = {}) {
     ...{ engine, physics, memory, ran, down, define, spawnDef, spawn, advance, close },
     ...{ solid, box, floor, ramp, heroSetup, spawnHero },
   };
+}
+
+/** One hero of a test that names them. */
+interface Life {
+  hero: physics2d.UseCharacterControllerHandle;
+  record: ReturnType<typeof useActorBody2D>;
+  id: EntityId;
 }
 
 /** `teleport` of a hero, after an assertion that it exists: a missing method fails on it. */
@@ -831,6 +839,63 @@ describe("useCharacterController 2D", () => {
     await world.close();
     expect(codeOf(() => next.hero.teleport(50, 0))).toBe("CORE:ENGINE_DISPOSED");
     expect(codeOf(() => next.hero.teleport(Number.NaN, 0))).toBe("CORE:ENGINE_DISPOSED");
+  });
+
+  it("a stop ends the heroes, and only one that held its body then says disposed", async () => {
+    const world = await open();
+    await world.floor();
+    const ended: string[] = [];
+    const lives = new Map<string, Life>();
+    const setup = (name: string) => () => {
+      const hero = physics2d.useCharacterController();
+      physics2d.useBoxCollider({ w: 16, h: 32 });
+      const record = useActorBody2D(physics2d.usePhysics2D());
+      lives.set(name, { hero, record, id: useEntityId() });
+      onDestroy(() => void ended.push(name));
+    };
+    await world.advance(1);
+    for (const name of ["held", "destroyed", "disabled"]) await world.spawn(setup(name));
+    const def = world.define(setup("released"));
+    await world.engine.use(def._plugin);
+    const poolDef = defineActorPool(def, { size: 1 });
+    await world.engine.use(poolDef.plugin);
+    const pool = world.engine.run(() => useActorPool(poolDef));
+    pool.release(world.engine.run(() => pool.acquire()));
+    await world.advance(1);
+    const names = ["held", "destroyed", "disabled", "released"];
+    const of = (name: string) => {
+      const life = lives.get(name);
+      if (life === undefined) throw new Error(`no hero ${name}`);
+      return life;
+    };
+    world.engine.destroyEntity(of("destroyed").id);
+    of("disabled").record.disable();
+
+    await world.close();
+    const codes = (x: number) => names.map((name) => codeOf(() => of(name).hero.teleport(x, 0)));
+    const answers = ["CORE:ENGINE_DISPOSED", "no error", "no error", "no error"];
+    expect([[...ended].sort(), codes(50), codes(Number.NaN)]).toEqual([
+      [...names].sort(),
+      answers,
+      answers,
+    ]);
+  });
+
+  it("a faulted stop ends the hero, and its handle says disposed", async () => {
+    const world = await open();
+    await world.floor();
+    let hero: physics2d.UseCharacterControllerHandle | undefined;
+    let ended = 0;
+    await world.advance(1);
+    await world.spawn(() => {
+      hero = physics2d.useCharacterController();
+      physics2d.useBoxCollider({ w: 16, h: 32 });
+      onDestroy(() => void (ended += 1));
+    });
+
+    world.engine.errors.emit({ level: "fatal", code: "TEST:FATAL", message: "down" });
+    await world.close();
+    expect([ended, codeOf(() => hero?.teleport(50, 0))]).toEqual([1, "CORE:ENGINE_DISPOSED"]);
   });
 
   it("teleport refuses a bad position", async () => {
