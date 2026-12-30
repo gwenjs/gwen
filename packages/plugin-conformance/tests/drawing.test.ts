@@ -6,7 +6,7 @@ import { deflateSync } from "node:zlib";
 import ts from "typescript";
 import { expect, it, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import { defineScene, useScenes } from "@gwenjs/core/scene";
+import { defineScene, useScenes } from "#gwen/scene";
 import { startScenes, type SceneManifestRegistry } from "@gwenjs/core/testing";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
 import {
