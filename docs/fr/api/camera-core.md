@@ -410,7 +410,7 @@ Les hooks `viewport:*` (`viewport:add`, `viewport:resize`, `viewport:remove`) so
 
 ## Ajusteurs de caméra (pour les auteurs de paquets) {#camera-adjusters}
 
-`addCameraAdjuster(engine, owner, adjust)` écrit chaque caméra une fois qu'elle a sa place : après le suivi ou le chemin et `CameraBounds`, avant le shake et le push, dans un pas et dans une image qui pousse une caméra. Il ne s'exécute pas pour une caméra XR ou inactive. `owner` nomme votre paquet dans une erreur. Il renvoie un disposer. Un look-at :
+`addCameraAdjuster(engine, owner, adjust)` écrit chaque caméra une fois qu'elle a sa place : après le suivi ou le chemin et `CameraBounds`, avant le shake et le push. Il ne s'exécute pas pour une caméra XR ou inactive. `owner` nomme votre paquet dans une erreur. Il renvoie un disposer. Un look-at :
 
 ```ts check
 import { unpackEntityId, type EntityId, type GwenEngine } from '@gwenjs/core'
@@ -447,6 +447,14 @@ const remove = addCameraAdjuster(engine, 'my-look-at', (camera) => {
 |---|---|
 | `x`, `y`, `z` | Cette passe seulement : vers le renderer, avec le shake en plus, jamais dans `Camera.x/y/z`. Le suivi n'en part pas, les limites ne la contraignent pas à nouveau |
 | `rotX`, `rotY`, `rotZ` | Dans `Camera.rotX/Y/Z`, sans le shake. Écrivez-la donc absolue : `rotY += x` s'accumule à chaque passe |
+
+**Quand un ajusteur s'exécute :**
+
+- Dans un pas.
+- Dans une image qui pousse une caméra, une nouvelle par exemple.
+- Dans une image qui montre une caméra qu'une autre cachait : la caméra du dessus est détruite, endormie ou inactive, et une nouvelle caméra plus basse prend sa viewport. Chaque caméra cachée de cette viewport est ajustée. `x`, `y`, `z` partent de sa place du dernier pas avant les ajusteurs : `x += 1` n'ajoute qu'une fois. `rotX/Y/Z` partent de `Camera` : un `setRotation()` fait depuis ce pas est gardé. Le shake de ce pas est posé sur ce que vous écrivez, et le trauma ne bouge pas. Sans ajusteur à ce pas, la caméra est montrée telle que le pas l'a laissée.
+
+**`camera.waypoint`** est le waypoint du [chemin](#camera-paths) qui a donné sa place à la caméra dans cette passe : l'objet de votre chemin, aussi dans le pas qui le termine. Il vaut `undefined` sans chemin, avec un suivi, dans un pas sans temps pour la caméra (`timeScale` 0 sur l'horloge de simulation) et dans toute image. Vous ne pouvez pas l'écrire.
 
 - **Ordre :** celui des appels. Chaque ajusteur lit ce que le précédent a écrit : un look-at ajouté après une grille de pixels vise depuis la place arrondie.
 - **Une exception**, ou une valeur non finie (`NaN`, ou trop grande pour un flottant 32 bits) : signalée une fois sur `engine.errors` (`CORE:PLUGIN_RUNTIME_ERROR`, cible `owner`) et l'ajusteur est retiré. Aucune de ses écritures n'atteint le renderer ni `Camera`. La caméra est dessinée, et les autres ajusteurs s'exécutent.

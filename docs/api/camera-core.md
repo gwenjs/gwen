@@ -409,7 +409,7 @@ engine.hooks.hook('camera:activate', ({ viewportId, entityId }) => {
 
 ## Camera adjusters (for package authors) {#camera-adjusters}
 
-`addCameraAdjuster(engine, owner, adjust)` writes each camera once it has its place: after the follow or the path and `CameraBounds`, before the shake and the push, in a step and in a picture that pushes a camera. It does not run for an XR or inactive camera. `owner` names your package in an error. It returns a disposer. A look-at:
+`addCameraAdjuster(engine, owner, adjust)` writes each camera once it has its place: after the follow or the path and `CameraBounds`, before the shake and the push. It does not run for an XR or inactive camera. `owner` names your package in an error. It returns a disposer. A look-at:
 
 ```ts check
 import { unpackEntityId, type EntityId, type GwenEngine } from '@gwenjs/core'
@@ -446,6 +446,14 @@ const remove = addCameraAdjuster(engine, 'my-look-at', (camera) => {
 |---|---|
 | `x`, `y`, `z` | This pass only: to the renderer, with the shake on it, never to `Camera.x/y/z`. The follow does not start from it, the bounds do not limit it again |
 | `rotX`, `rotY`, `rotZ` | In `Camera.rotX/Y/Z`, without the shake. So write it absolute: `rotY += x` adds up at each pass |
+
+**When an adjuster runs:**
+
+- In a step.
+- In a picture that pushes a camera, such as a new one.
+- In a picture that shows a camera another one hid: the top camera is destroyed, asleep or inactive, and a new lower camera takes its viewport. Each hidden camera of that viewport is adjusted. `x`, `y`, `z` start from its place of the last step before the adjusters, so `x += 1` adds once. `rotX/Y/Z` start from `Camera`, so a `setRotation()` made since that step is kept. The shake of that step goes on what you write, and the trauma does not move. With no adjuster at that step, the camera is shown as the step left it.
+
+**`camera.waypoint`** is the [path](#camera-paths) waypoint that gave the camera its place in this pass: the object of your path, also in the step that ends it. It is `undefined` with no path, with a follow, in a step with no time for the camera (`timeScale` 0 on the simulation clock) and in every picture. You cannot write it.
 
 - **Order:** the order of the calls. Each adjuster reads what the one before wrote: a look-at added after a pixel grid aims from the rounded place.
 - **A throw**, or a value that is not finite (`NaN`, or too large for a 32-bit float): reported once on `engine.errors` (`CORE:PLUGIN_RUNTIME_ERROR`, target `owner`) and the adjuster is removed. None of its writes reaches the renderer or `Camera`. The camera is drawn, and the other adjusters run.
