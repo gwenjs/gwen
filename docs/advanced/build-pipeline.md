@@ -35,7 +35,7 @@ A plugin can add a unit before `buildStart` with `register()` on the pipeline. A
 | Unit | Registered by | What it does |
 |---|---|---|
 | `physics3d:bvh-prebake` | the `physics3d` module through `sourceTransforms` of `definePhysicsModule`, when `bvhPrebake` is `true` (`packages/physics3d/src/module.ts#sourceTransforms`, `packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`) | Rewrites a relative `.glb` path given to `useMeshCollider` or `preloadMeshCollider`. |
-| `gwen:variant-guard` | `gwen()`, once the config is resolved (`packages/vite/src/index.ts:211-217`) | Raises `VITE:VARIANT_REQUIRED` for a value import of a package whose `./module` declares a core build in `meta.coreBuild.id` (for example `physics2d`), when the resolved build differs, or the package is not in `modules` and brought by no module. It reads the declaration from `<root>/node_modules` on demand. It never edits. |
+| `gwen:variant-guard` | `gwen()`, once the config is resolved (`packages/vite/src/index.ts:211-217`) | Raises `VITE:VARIANT_REQUIRED` for a value import of a package whose `./module` declares a core build in `meta.coreBuild.id` (for example `physics2d`), when the resolved build differs, or the package is not in `modules` and brought by no module. It also raises `VITE:MODULE_NOT_LISTED` for a value import of a package that exports `./module` and that nothing installs (`packages/vite/src/transforms/unlisted-module.ts#createUnlistedCheck`). It reads a package on demand, found from the root up. It never edits. |
 
 `gwenVitePlugin()` has no resolved config, so it does not run the guard (`packages/vite/tests/transform-pipeline/variant-guard.test.ts:284`). Only modules under the project root are checked.
 
