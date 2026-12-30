@@ -195,7 +195,10 @@ function loadedEntry(
         ? readSlotIssue(loads.root, loads.bringers, owner, slot.package)
         : undefined;
     if (found !== undefined) {
-      loads.refused.push({ issue: { ...found.issue, at: path }, add: found.add, path });
+      // A required peer has no slot: `checkBrought` reports it.
+      if (found.issue.optional) {
+        loads.refused.push({ issue: { ...found.issue, at: path }, add: found.add, path });
+      }
       return undefined;
     }
     const key = JSON.stringify([owner, at.name]);
@@ -301,6 +304,11 @@ function offLine(nodes: ReadonlyMap<string, Node>, path: string): string {
   const record = codeRecord(slots.flatMap((slot) => ["modules", slot]));
   // `codeRecord` ends on `...`, where the value goes.
   return `${codeName(root)}(${record.replace(/\.\.\.(?=[ }]*$)/, "false")})`;
+}
+
+/** The slots the last read keeps empty, each with the line that turns it off. */
+function refusedSlots(nodes: ReadonlyMap<string, Node>, loads: Loads): RefusedSlot[] {
+  return loads.refused.map(({ issue, add, path }) => ({ issue, add, off: offLine(nodes, path) }));
 }
 
 /** The options where `a` and `b` give two values, by keys. Records are compared key by key. */
@@ -458,7 +466,13 @@ export async function resolveModuleGraph(
     const moved = [...next.keys()].find((name) => text(next.get(name)) !== text(slots.get(name)));
     // `load` runs once the graph is stable without it: what turns a slot off is known by then.
     if (moved === undefined && loads.due.length > 0) {
-      for (const load of loads.due) await load().catch(packages.failed);
+      // A `load` that throws does not hide the wrong package of a slot that is on.
+      const wrong = refusedSlots(nodes, loads).filter(
+        ({ issue }) => issue.problem.kind === "range" || issue.problem.kind === "copies",
+      );
+      for (const load of loads.due) {
+        await load().catch((error: unknown) => packages.failed(error, wrong));
+      }
       // The module in place of another one loads its own slots: they are read again from the roots.
       if (forgetReplaced(loads, reach)) slots = new Map();
       continue;
@@ -489,9 +503,7 @@ export async function resolveModuleGraph(
         authors.set(name, { broughtBy, brings, requests, section: written });
       }
       const loaded = flatten(roots, nodes, order);
-      const refused = loads.refused.map(({ issue, add, path }) => {
-        return { issue, add, off: offLine(nodes, path) };
-      });
+      const refused = refusedSlots(nodes, loads);
       return { loaded, issues, replaced, authors, above: higher, refused };
     }
     if (read === READS) {
