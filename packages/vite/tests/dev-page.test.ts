@@ -125,6 +125,21 @@ describe("the generated page of the dev server", { timeout: 60_000 }, () => {
     }
   });
 
+  it("a base with no trailing slash has the generated page at the printed address", async () => {
+    for (const [option, base] of [
+      ["/sub", "/sub"],
+      ["https://cdn.x.io/g", "/g"],
+    ] as const) {
+      const get = await start(option);
+      // Vite prints the base as it is written, and puts `/` after it in the addresses of the page.
+      const page = await get(base);
+      expect(page.status, base).toBe(200);
+      expect(page.body, base).toContain(`src="${base}/@gwenjs/gwen-entry"`);
+      expect(await get(`${base}?level=2`), base).toEqual(page);
+      expect(await get(`${base}/`), base).toEqual(page);
+    }
+  });
+
   it("a full URL base gives the generated page under its path", async () => {
     const get = await start("https://cdn.x.io/g/");
     const page = await generatedPage(get, "/g/");
