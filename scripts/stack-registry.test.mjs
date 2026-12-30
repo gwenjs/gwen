@@ -1412,11 +1412,12 @@ function startStandIn(setup, fn = (ctx) => readFileSync(ctx.npmrc, "utf8")) {
  * @param {ReturnType<typeof startStandIn>} run
  * @param {string} name
  * @param {() => boolean} happened
- * @param {ReturnType<typeof testClock>} [clock]
+ * @param {{ clock?: ReturnType<typeof testClock>, boundMs?: number, endMs?: number }} [options]
+ * `boundMs`: how long the event may take (the default of `waitForStandIn`).
  */
-async function waitInRun(run, name, happened, clock) {
+async function waitInRun(run, name, happened, { clock, boundMs } = {}) {
   try {
-    await waitForStandIn(name, () => run.outcome !== undefined || happened());
+    await waitForStandIn(name, () => run.outcome !== undefined || happened(), boundMs);
   } catch (error) {
     clock?.passPingTime(Number.POSITIVE_INFINITY);
     for (const pid of launchPids(run.counterDir)) {
@@ -1433,7 +1434,7 @@ async function waitInRun(run, name, happened, clock) {
  * @param {ReturnType<typeof testClock>} [clock]
  */
 function endOfRun(run, clock) {
-  return waitInRun(run, "the end of the withRegistry run", () => false, clock);
+  return waitInRun(run, "the end of the withRegistry run", () => false, { clock });
 }
 
 /**
@@ -1445,7 +1446,7 @@ function endOfRun(run, clock) {
  */
 function written(run, prefix, number, clock) {
   const happened = () => countFiles(run.counterDir, prefix) >= number;
-  return waitInRun(run, `${prefix}-${number}`, happened, clock);
+  return waitInRun(run, `${prefix}-${number}`, happened, { clock });
 }
 
 /**
@@ -1622,7 +1623,7 @@ test("withRegistry counts a PUT the stand-in reads only after the per-try limit"
     clock.endTry(1);
     await written(run, "put", 2, clock);
     clock.endTry(2);
-    await waitInRun(run, "the body of the third PUT", () => sent >= 3, clock);
+    await waitInRun(run, "the body of the third PUT", () => sent >= 3, { clock });
     const putsWhileBlocked = countFiles(run.counterDir, "put");
     clock.endTry(3);
     // At once: the teardown of the run gives the stand-in 3 s after SIGTERM.
@@ -1701,6 +1702,27 @@ test("a wait for a stand-in event that never comes fails with the name of the ev
     socket?.destroy();
     child.kill("SIGKILL");
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a failed wait names its event even when the run does not end", async () => {
+  // A callback that does not return holds withRegistry open after its stand-in was killed.
+  let release;
+  const run = startStandIn({}, () => new Promise((resolve) => (release = resolve)));
+  let named = "no error yet";
+  let waiting;
+  try {
+    await waitForStandIn("the callback of the run", () => release !== undefined);
+    waiting = waitInRun(run, "put-9", () => false, { boundMs: 50, endMs: 100 }).catch((error) => {
+      named = error.message;
+    });
+    await waitForStandIn("the named error", () => named !== "no error yet", 5000).catch(() => {});
+    assert.equal(named, "waited 50 ms for put-9");
+  } finally {
+    release?.();
+    await run.ended;
+    await waiting;
+    rmSync(run.counterDir, { recursive: true, force: true });
   }
 });
 
