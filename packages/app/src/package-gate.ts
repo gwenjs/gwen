@@ -26,10 +26,10 @@ export class PackageGate {
 
   /**
    * For the `catch` of a module that does not load: an error of an optional peer that waits wins
-   * over its error.
+   * over its error, and so do `slots`, the slots that are on with a wrong package.
    */
-  readonly failed = (error: unknown): never => {
-    this.check();
+  readonly failed = (error: unknown, slots: readonly RefusedSlot[] = []): never => {
+    this.check(slots);
     throw error;
   };
 

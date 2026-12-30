@@ -228,9 +228,9 @@ export interface SlotPackage {
 }
 
 /**
- * What keeps the optional slot of `askedBy` from loading `name`: it is absent, or an optional peer
- * of the kit that is wrong. `undefined` when nothing does, and for a required peer, which
- * `readIssues` reports with no slot.
+ * What keeps the optional slot of `askedBy` from loading `name`: it is absent, or a peer of the kit
+ * that is wrong. `undefined` when nothing does. An `issue` that is not optional is a required peer,
+ * which `readIssues` reports with no slot.
  */
 export function readSlotIssue(
   root: string,
@@ -243,10 +243,11 @@ export function readSlotIssue(
   const add = kit ? askedBy : name;
   const peer = readIssues(root, by, [askedBy]).find((each) => each.package === name);
   if (peer !== undefined) {
-    if (!peer.optional) return undefined;
     const { problem } = peer;
-    if (problem.kind === "copies") return { issue: peer, add };
-    if (problem.kind === "range") return problem.chosen ? undefined : { issue: peer, add };
+    if (problem.kind === "range" && problem.chosen) return undefined;
+    if (!peer.optional || problem.kind === "range" || problem.kind === "copies") {
+      return { issue: peer, add };
+    }
   }
   const listed = readListedPackages(game).get(name);
   const problem: PackageIssue["problem"] | undefined =
