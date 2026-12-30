@@ -322,9 +322,9 @@ export async function applyPluginUpdate(
 }
 
 // At the end of the file: `docs/api/errors.md` and `vite.md` cite its lines.
-import { savedPageErrors, swapping } from "./page-errors.js";
+import { savedPageErrors, swapping, watchPageErrors as watchPages } from "./page-errors.js";
 import { wasRead } from "./file-errors.js";
-export { firstLoadFailed, watchPageErrors } from "./page-errors.js";
+export { firstLoadFailed } from "./page-errors.js";
 export { watchFileReads } from "./file-errors.js";
 
 /** By actor file: the module run that ended last, or null once Vite pruned the file. */
@@ -371,9 +371,23 @@ export function ranActorFile(
   hot?.prune(() => void actorFiles.set(file, null));
 }
 
-/** Vite prunes a file a save drops just after the update: a swap that installs reads that. */
+/** Whether Vite is applying an update. */
+let updating = false;
+
+export function watchPageErrors(engine: GwenEngine, hot: HotLike): void {
+  hot.on("vite:beforeUpdate", () => void (updating = true));
+  hot.on("vite:afterUpdate", () => void (updating = false));
+  watchPages(engine, hot);
+}
+
+/**
+ * Vite prunes a file a save drops after the updates it has queued: a swap that installs waits until
+ * none is being applied.
+ */
 async function afterPrune(): Promise<void> {
-  if (actorFiles.size > 0) await new Promise((done) => setTimeout(done));
+  if (actorFiles.size === 0) return;
+  do await new Promise((done) => setTimeout(done));
+  while (updating);
 }
 
 async function dispatchPruned(
