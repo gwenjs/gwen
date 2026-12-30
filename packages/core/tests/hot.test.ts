@@ -126,4 +126,17 @@ describe.runIf(__GWEN_DEV__)("new code under a held actor name", () => {
     expect(one.run(() => [spawned(Old), spawned(New)])).toEqual(["new", "new"]);
     expect(two.run(() => [spawned(New), spawned(Old)])).toEqual(["new", "new"]);
   });
+
+  it("parent swapped with nothing installed", async () => {
+    const tags: unknown[] = [];
+    const Bullet = actor("bullet", "bullet-old");
+    const Hero = actor("hero", "hero-old", { deps: [Bullet] });
+    const NextBullet = actor("bullet", "bullet-new");
+    const NextHero = actor("hero", "hero-new", { deps: [NextBullet] });
+    await hotReplaceActor(Hero, NextHero);
+    // The scene file still imports the old `Bullet`: its file was not run again.
+    const engine = await onMenu(sceneOf("Level", tags, NextHero, Bullet));
+    await navigatorOf(engine).replace("Level");
+    expect(tags).toEqual(["hero-new", "bullet-new"]);
+  });
 });
