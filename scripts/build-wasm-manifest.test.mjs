@@ -125,8 +125,11 @@ function outDirOf(run) {
   assert.ok(word, `no --out-dir value: ${run.argv}`);
   return word.replace(/^\$'(.*)'$/, "$1");
 }
-/** True when the wasm-pack run writes in no `-dev` folder. */
-const writesNoDevDir = (run) => !/-dev(\/|\s|$)/.test(run.argv);
+/**
+ * True when the wasm-pack run writes in no `-dev` folder. Only the last folder of `--out-dir` is
+ * read: a folder of the machine may end in `-dev` too.
+ */
+const writesNoDevDir = (run) => !outDirOf(run).split("/").at(-1).endsWith("-dev");
 
 /** What a `--cell P2:S1` dry run of `WITH_EXTRA` gives, wherever the repository copy lives. */
 function assertCellRuns(result) {
