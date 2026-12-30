@@ -53,7 +53,8 @@ const finding = (message: string, hint: string): ConformanceFinding => ({
 function script(shapes: readonly Shape[]): string {
   const { width, height } = DRAWING_VIEWPORT;
   return `new Promise((done) => {
-  const until = performance.now() + 5000;
+  let late = false;
+  setTimeout(() => (late = true), 5000);
   const reply = () => {
     const density = devicePixelRatio;
     const canvas = document.createElement("canvas");
@@ -76,8 +77,7 @@ function script(shapes: readonly Shape[]): string {
     done({ page, width: innerWidth, height: innerHeight, density, reference: canvas.toDataURL() });
   };
   const wait = () => {
-    if (globalThis.__gwenDrawing !== true && performance.now() < until)
-      return requestAnimationFrame(wait);
+    if (globalThis.__gwenDrawing !== true && !late) return requestAnimationFrame(wait);
     requestAnimationFrame(() => requestAnimationFrame(reply));
   };
   wait();
