@@ -362,6 +362,22 @@ describe("a build says which module a game forgot", { timeout: 240_000 }, () => 
       install(root, "@me/kit", { manifest: { gwen: { moduleOptional: true }, ...peers } });
       install(root, "@me/off", { manifest: { gwen: { moduleOptional: false }, ...peers } });
       install(root, "@me/text", { manifest: { gwen: { moduleOptional: "true" }, ...peers } });
+      // As pnpm: the peer sits beside the package, not in the `node_modules` of the game.
+      const store = path.join(root, "node_modules", ".pnpm", "beside");
+      install(store, "@me/hidden");
+      install(store, "@me/beside", {
+        manifest: { gwen: { moduleOptional: true }, peerDependencies: { "@me/hidden": "*" } },
+      });
+      const beside = path.join("node_modules", "@me", "beside");
+      link(path.join(store, beside), path.join(root, beside));
+      // A package linked from another folder: its peer is found in the game's own.
+      const away = path.join(path.dirname(root), "away");
+      install(away, "@me/linked", {
+        manifest: { gwen: { moduleOptional: true }, ...peers },
+        moduleSource: 'export default { meta: { name: "@me/linked" } };\n',
+      });
+      const linked = path.join("node_modules", "@me", "linked");
+      link(path.join(away, linked), path.join(root, linked));
     };
     const listed = game("modules: [peer()]", [listing("peer", "@me/peer")]);
     const bare = game();
@@ -372,6 +388,9 @@ describe("a build says which module a game forgot", { timeout: 240_000 }, () => 
     expect(await ask(server, "src/kit.ts", importing("@me/kit"))).toBe("accepted");
     expect(codeOf(await ask(server, "src/off.ts", importing("@me/off")))).toBe(CODE);
     expect(codeOf(await ask(server, "src/text.ts", importing("@me/text")))).toBe(CODE);
+    expect(codeOf(await ask(server, "src/beside.ts", importing("@me/beside")))).toBe(CODE);
+    const away = await ask(await serve(bare), "src/linked.ts", importing("@me/linked"));
+    expect(codeOf(away)).toBe(CODE);
     const refusal = await ask(await serve(bare), "src/kit.ts", importing("@me/kit"));
     expect(refusal).toContain('import kit from "@me/kit/module"');
     expect(refusal).not.toContain("@me/peer");
