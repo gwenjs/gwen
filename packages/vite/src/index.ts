@@ -456,9 +456,11 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       devServer.middlewares.use((req, res, next) => {
         // Serve .gwen/index.html (file prepared by CLI). A query string asks for the same page,
         // except `?html-proxy`: Vite's own request for an inline script or style of a page.
+        // This runs before Vite takes the base off the URL: the resolved one, never the option.
+        const { base } = devServer.config;
         const [pathname = "", ...query] = (req.url ?? "").split("?");
         if (
-          (pathname === "/" || pathname === "/index.html") &&
+          (pathname === base || pathname === `${base}index.html`) &&
           !new URLSearchParams(query.join("?")).has("html-proxy") &&
           !fs.existsSync(path.join(projectRoot, "index.html"))
         ) {
@@ -492,8 +494,9 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
           }
 
           // Go through Vite pipeline: inject HMR client + transformIndexHtml hooks
+          // Vite reads this path without the base, and adds the base to the addresses of the page.
           devServer
-            .transformIndexHtml(pathname, raw, req.originalUrl)
+            .transformIndexHtml(pathname.slice(base.length - 1), raw, req.originalUrl)
             .then((html) => {
               res.setHeader("Content-Type", "text/html; charset=utf-8");
               res.end(html);

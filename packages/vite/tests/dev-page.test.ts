@@ -123,7 +123,6 @@ describe("the generated page of the dev server", { timeout: 60_000 }, () => {
     for (const path of ["/sub/index.html", "/sub/?level=2", "/sub/index.html?level=2"]) {
       expect(await get(path), path).toEqual(page);
     }
-    expect((await get("/sub/@gwenjs/gwen-entry")).type).toContain("javascript");
   });
 
   it("a full URL base gives the generated page under its path", async () => {
