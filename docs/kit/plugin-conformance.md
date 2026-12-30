@@ -260,7 +260,11 @@ The test app is a folder of the renderer repository, for example `tests/drawing/
 import { defineConfig } from "@gwenjs/app";
 import renderer from "@my-scope/renderer/module";
 
-export default defineConfig({ modules: [renderer()], mainScene: "main" });
+export default defineConfig({
+  modules: [renderer()],
+  mainScene: "main",
+  vite: { preview: { host: "127.0.0.1", strictPort: true } },
+});
 ```
 
 ```ts
@@ -283,14 +287,12 @@ export const Cover = defineScene("drawing-cover", () => {}, { overlay: "modal" }
 // playwright.config.ts
 import { defineConfig } from "@playwright/test";
 
-const url = "http://localhost:4191";
-
 export default defineConfig({
   testMatch: "*.pw.ts",
-  use: { baseURL: url },
+  use: { baseURL: "http://127.0.0.1:4191" },
   webServer: {
     command: "../../node_modules/.bin/gwen build && ../../node_modules/.bin/gwen preview --port 4191",
-    url,
+    wait: { stdout: /Preview ready at/ },
   },
 });
 ```
@@ -312,6 +314,7 @@ for (const density of [1, 2]) {
 }
 ```
 
+- `webServer` waits for the line that the preview prints, not for a `url`: with a `url`, another program on the port would pass for the game while it builds. `strictPort` stops the preview when the port is taken.
 - `tests/drawing/` is only an example: the folder is free. A repository with import rules on `tests/` uses, for example, `fixtures/app-drawing/`. Keep it two levels deep, for the `../../` of the commands.
 - Run `../../node_modules/.bin/gwen`: in this folder `pnpm exec gwen` is not found.
 - `gwen build` writes `.gwen/`, `dist/`, `tsconfig.json` and `.gitignore` in the test folder. Commit `tsconfig.json` and `.gitignore`, formatted. The next build leaves them as they are.
