@@ -266,22 +266,15 @@ it("cases keep to no platform", async () => {
 it("drawing entries are exported", async () => {
   const manifest: unknown = JSON.parse(read("package.json"));
   const snapshot: unknown = JSON.parse(read("public-api.snap.json"));
-  for (const name of ["drawing", "drawing-page"]) {
-    expect(manifest).toHaveProperty(["exports", `./${name}`], {
-      types: `./dist/${name}.d.ts`,
-      import: `./dist/${name}.js`,
-    });
-    expect(read("vite.config.ts")).toContain(`src/${name}.ts`);
-  }
+  expect(manifest).toHaveProperty(["exports", "./drawing"], {
+    types: "./dist/drawing.d.ts",
+    import: "./dist/drawing.js",
+  });
+  expect(read("vite.config.ts")).toContain("src/drawing.ts");
   expect(snapshot).toHaveProperty(["./drawing", "values"], ["DRAWING_VIEWPORT", "checkDrawing"]);
-  expect(snapshot).toHaveProperty(["./drawing-page", "values"], ["drawingCover", "drawingPage"]);
   const node = await drawing();
   expect(node.DRAWING_VIEWPORT).toEqual({ width: 800, height: 480 });
   expect(node.checkDrawing).toBeTypeOf("function");
-  const page = await src<typeof import("../src/drawing-page.js")>("drawing-page");
-  expect(page.drawingPage).toBeTypeOf("function");
-  expect(page.drawingCover?.sceneName).toBe("drawing-cover");
-  expect(page.drawingCover?.options).toEqual({ overlay: "modal" });
 });
 
 /** `entry` and every file of `src` it reaches by a relative import. */
@@ -298,12 +291,10 @@ function reached(entry: string, seen = new Set<string>()): Set<string> {
 }
 
 it("platforms", () => {
-  const page = [...reached("drawing-page.ts")];
   const node = [...reached("drawing.ts")];
-  expect(page.flatMap(nodeImports)).toEqual([]);
   expect(node.flatMap(browserGlobals)).toEqual([]);
   // The files of the drawing suite: a shared table may hold the English word "three".
-  for (const file of [...page, ...node].filter((each) => each.startsWith("src/drawing"))) {
+  for (const file of node.filter((each) => each.startsWith("src/drawing"))) {
     expect(read(file), file).not.toMatch(RENDERER_NAMES);
   }
 });
@@ -408,8 +399,7 @@ it(
     });
     const lines = [
       'import { checkDrawing } from "@gwenjs/plugin-conformance/drawing";',
-      'import { drawingPage } from "@gwenjs/plugin-conformance/drawing-page";',
-      "export { checkDrawing, drawingPage };",
+      "export { checkDrawing };",
       "",
     ].join("\n");
     await writeSource(fixture.root, "src/a.ts", lines);
@@ -418,24 +408,8 @@ it(
     const imports = report.findings
       .filter((finding) => finding.code.startsWith("CONFORMANCE:IMPORT_"))
       .map((finding) => `${finding.code} ${finding.file}:${finding.line}`);
-    // The entries are for tests: `src` may not import them.
-    expect(imports).toEqual([
-      "CONFORMANCE:IMPORT_FOREIGN_PLUGIN src/a.ts:1",
-      "CONFORMANCE:IMPORT_FOREIGN_PLUGIN src/a.ts:2",
-    ]);
+    // The entry is for tests: `src` may not import it.
+    expect(imports).toEqual(["CONFORMANCE:IMPORT_FOREIGN_PLUGIN src/a.ts:1"]);
   },
   SLOW_TEST_MS,
 );
-
-it("the README names the drawing suite", () => {
-  const readme = read("README.md");
-  for (const name of [
-    "`@gwenjs/plugin-conformance/drawing`",
-    "`@gwenjs/plugin-conformance/drawing-page`",
-    "`checkDrawing`",
-    "`drawingPage(visual)`",
-    "`drawingCover`",
-  ]) {
-    expect(readme).toContain(name);
-  }
-});

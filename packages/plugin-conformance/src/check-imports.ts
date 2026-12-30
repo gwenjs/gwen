@@ -50,7 +50,6 @@ const CONFORMANCE_TEST_ENTRIES: ReadonlySet<string> = new Set([
   `${CONFORMANCE_PACKAGE}/runtime`,
   `${CONFORMANCE_PACKAGE}/vitest`,
   `${CONFORMANCE_PACKAGE}/drawing`,
-  `${CONFORMANCE_PACKAGE}/drawing-page`,
 ]);
 const FILE_URL = /^file:/i;
 /** A `node:` builtin or any other URL scheme (`https:`, `data:`): not a package. */

@@ -594,27 +594,4 @@ describe("plugin conformance docs", () => {
       ).toEqual([]);
     }
   });
-
-  it("both pages give the drawing recipe", () => {
-    const recipe = [
-      "@gwenjs/plugin-conformance/drawing-page",
-      "drawingPage(",
-      "() => {}, drawingCover.options",
-      '"drawing-cover"',
-      "gwen.config.ts",
-      '"@gwenjs/plugin-conformance/drawing"',
-      "@playwright/test",
-      "DRAWING_VIEWPORT",
-      "deviceScaleFactor: density",
-      "for (const density of [1, 2])",
-      "checkDrawing(page, { density })",
-    ];
-    for (const page of PAGES) {
-      const body = section(page, "drawing").join("\n");
-      expect(
-        recipe.filter((phrase) => !body.includes(phrase)),
-        page,
-      ).toEqual([]);
-    }
-  });
 });

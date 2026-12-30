@@ -15,11 +15,6 @@ export default defineConfig({
       rollupTypes: false,
       entryRoot: "src",
       pathsToAliases: false,
-      // A declaration names the engine by its package, not by the `#gwen/<x>` build id.
-      beforeWriteFile: (filePath, content) => ({
-        filePath,
-        content: content.replace(/#gwen\/(actor|scene)/g, "@gwenjs/core/$1"),
-      }),
     }),
   ],
   build: {
@@ -30,7 +25,6 @@ export default defineConfig({
         runtime: resolve(__dirname, "src/runtime.ts"),
         vitest: resolve(__dirname, "src/vitest.ts"),
         drawing: resolve(__dirname, "src/drawing.ts"),
-        "drawing-page": resolve(__dirname, "src/drawing-page.ts"),
       },
       formats: ["es"],
       fileName: (_format, entryName) => `${entryName}.js`,
@@ -40,7 +34,6 @@ export default defineConfig({
       external: [
         /^node:/,
         /^@gwenjs\//,
-        /^#gwen\//,
         "typescript",
         "@arethetypeswrong/core",
         "publint",
