@@ -297,8 +297,9 @@ export class GwenApp {
   }
 
   /**
-   * Reads the project as {@link GwenApp.setupModules} does: no `setup`, no throw, no change.
-   * `options.extra` entries are read as if `config.modules` listed them last.
+   * Reads the project as {@link GwenApp.setupModules} does, with no `setup` and no change. It has
+   * no throw but the one of a module's `validate`. `options.extra` entries are read as if
+   * `config.modules` listed them last.
    */
   inspect(
     config: ResolvedGwenConfig,
