@@ -996,6 +996,29 @@ describe("a save made while the dev server starts is followed", { timeout: 60_00
     expect(told).toEqual([`${PLUGIN_FILE} was added`]);
   });
 
+  it("given while read", async () => {
+    const root = levelGame();
+    const own = path.join(root, "src/plugins/own.ts");
+    // The folder is listed, and its read goes on: `own.ts` is not stat yet.
+    disk.hold((file) => file === own);
+    const told: string[] = [];
+    const server = await serve(root, NODE_FS, [recorder(told)]);
+    const folder = path.join(root, "src/plugins");
+    await pause(200);
+
+    write(root, PLUGIN_FILE, OWN_PLUGIN);
+    await soon(() => expect(server.watcher.getWatched()[folder] ?? []).toContain("wrapped.ts"));
+    // The read ends with a list made before the file: the watcher drops it.
+    disk.release();
+
+    await pause(600);
+    expect(told).toEqual([`${PLUGIN_FILE} was added`]);
+    expect(server.watcher.getWatched()[folder]).toContain("wrapped.ts");
+    rmSync(path.join(root, PLUGIN_FILE));
+    await soon(() => expect(told.at(-1)).toBe(`${PLUGIN_FILE} was removed`));
+    expect(told).toHaveLength(2);
+  });
+
   it("hole remove", async () => {
     const root = levelGame();
     write(root, PLUGIN_FILE, wrapping("@me/wrapped"));
