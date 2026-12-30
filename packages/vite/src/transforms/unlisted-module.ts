@@ -87,10 +87,10 @@ export function createUnlistedCheck(
   const framework = frameworkPackages(options.appManifest);
   const planned = new Set(options.pluginDeclarations.map(({ src }) => bareName(src)));
 
-  /** The package, when it is a module and nothing installs it. */
-  async function missingModule(name: string): Promise<InstalledPackage | null> {
+  /** The package, asked for from `from`, when it is a module and nothing installs it. */
+  async function missingModule(name: string, from?: string): Promise<InstalledPackage | null> {
     if (declared.has(name) || planned.has(name) || framework.has(name)) return null;
-    const found = lookup.packageOf(name);
+    const found = lookup.packageOf(name, from);
     if (found === null) return null;
     // A `./module` with no named default export holds no module to list.
     const own = field(field(field(await found.entry(), "default"), "meta"), "name");
@@ -106,7 +106,7 @@ export function createUnlistedCheck(
     // An optional module: the package asks only for the modules of its required peers.
     if (field(field(found.manifest, "gwen"), "moduleOptional") !== true) return true;
     for (const peer of requiredPeers(found.manifest)) {
-      if ((await missingModule(peer)) !== null) return true;
+      if ((await missingModule(peer, found.folder)) !== null) return true;
     }
     return false;
   };
