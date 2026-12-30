@@ -1080,13 +1080,12 @@ describe("a save made while the dev server starts is followed", { timeout: 60_00
     const root = levelGame();
     holdSource(root);
     const folder = path.join(root, "src/plugins");
-    let server: ViteDevServer | undefined;
-    // At each comparison: did the watcher hold the file of the folder?
+    // At each comparison: did the watcher hold the file of the folder? No server during the start.
     const holding: boolean[] = [];
     const reads = readsOf(folder, () => {
-      holding.push(server?.watcher.getWatched()[folder]?.includes("own.ts") === true);
+      holding.push(servers[0]?.watcher.getWatched()[folder]?.includes("own.ts") === true);
     });
-    server = await serve(root, NODE_FS);
+    await serve(root, NODE_FS);
     await soon(() => expect(holding.length).toBeGreaterThan(2));
 
     disk.release();
