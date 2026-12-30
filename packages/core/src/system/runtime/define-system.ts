@@ -204,14 +204,19 @@ function missingSetup(): never {
 }
 
 /**
- * Dev only. Dispose a retired scope. A cleanup that throws stops nothing: the swap goes on and
- * the first error goes on the bus, once.
+ * Dispose a scope that is given up: a retired one, or the one of a setup that threw. A cleanup
+ * that throws stops nothing: the first error goes on the bus, once, under `hook`.
  */
-function disposeOrReport(scope: GwenScope | null, engine: EngineParts | null, name: string): void {
+function disposeOrReport(
+  scope: GwenScope | null,
+  engine: EngineParts | null,
+  name: string,
+  hook: "setup" | "hot-replace",
+): void {
   try {
     scope?.dispose();
   } catch (error) {
-    if (engine !== null) emitHookFailure(engine, `system:${name}`, "hot-replace", error);
+    if (engine !== null) emitHookFailure(engine, `system:${name}`, hook, error);
   }
 }
 
@@ -229,6 +234,11 @@ function disposeOrReport(scope: GwenScope | null, engine: EngineParts | null, na
  * During setup the engine context is active — composables (`useEngine()`,
  * `useQuery()`, `useService()`, `useActor()`) may be called to capture references
  * used inside the registered lifecycle callbacks.
+ *
+ * A setup that throws leaves nothing behind: its hooks and timers are removed, its `onCleanup`
+ * callbacks run once, and the caller gets the same error. A cleanup that throws then is emitted
+ * once on `engine.errors` (`CORE:PLUGIN_RUNTIME_ERROR`, source `system:<name>`, hook `setup`). The
+ * same plugin can be set up again.
  *
  * **Naming:** prefer one of these two forms so the engine can identify the system:
  * - `export const ScoreSystem = defineSystem('ScoreSystem', () => { ... })` — explicit name
@@ -324,6 +334,19 @@ export function defineSystem<Args extends unknown[]>(
       _gwenScope.run(() => setupTemplate(...args));
     };
 
+    /** The first setup of this instance. A swap calls `begin` itself: it keeps the hook slots. */
+    const start = (): void => {
+      try {
+        begin();
+      } catch (error) {
+        const failed = _gwenScope;
+        _scope = _gwenScope = null;
+        _discovered = false;
+        disposeOrReport(failed, _engine, pluginName, "setup");
+        throw error;
+      }
+    };
+
     /** Record this instance on its definition and on its engine. */
     const track = (): void => {
       const id = _gwenScope?.meta.id;
@@ -376,7 +399,7 @@ export function defineSystem<Args extends unknown[]>(
             _scope = null;
             const gwenScope = _gwenScope;
             _gwenScope = null;
-            disposeOrReport(gwenScope, _engine, pluginName);
+            disposeOrReport(gwenScope, _engine, pluginName, "hot-replace");
             return retired;
           },
 
@@ -391,7 +414,7 @@ export function defineSystem<Args extends unknown[]>(
               // The scope may hold a half-run setup. Park every slot and dispose the rest.
               _parked = { ...from, slots: _scope?.park() ?? from.slots };
               _scope = null;
-              disposeOrReport(_gwenScope, _engine, pluginName);
+              disposeOrReport(_gwenScope, _engine, pluginName, "hot-replace");
               track();
               const meta = _gwenScope?.meta;
               if (meta === undefined) throw error;
@@ -421,13 +444,13 @@ export function defineSystem<Args extends unknown[]>(
             return;
           }
         }
-        begin();
+        start();
         if (__GWEN_DEV__) track();
       },
 
       _discover(): void {
         _discovered = true;
-        begin();
+        start();
         if (__GWEN_DEV__) track();
       },
 
