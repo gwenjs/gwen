@@ -27,6 +27,14 @@
       "types": "./dist/vitest.d.ts",
       "import": "./dist/vitest.js"
     },
+    "./drawing": {
+      "types": "./dist/drawing.d.ts",
+      "import": "./dist/drawing.js"
+    },
+    "./drawing-page": {
+      "types": "./dist/drawing-page.d.ts",
+      "import": "./dist/drawing-page.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
