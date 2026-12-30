@@ -162,6 +162,7 @@ export const EXEMPT = [
   ["packages/renderer-core/tests/root-size-bundle.test.ts", "imports the shared vitest aliases, a config"],
   ["packages/renderer-core/tests/use-veil-bundle.test.ts", "imports the shared vitest aliases, a config"],
   ["packages/schema/tests/core-range.test.ts", "outside it reads only paths of the `root` filter, which runs every package"],
+  ["packages/vite/tests/actor-file.test.ts", "imports the shared vitest aliases, a config"],
   ["packages/vite/tests/bundle-scene-hot.test.ts", "bundle suite, excluded from the default config: `test:bundle` runs it"],
   ["packages/vite/tests/bundle-scene-lean.test.ts", "bundle suite, excluded from the default config: `test:bundle` runs it"],
   ["packages/vite/tests/bundle-size.test.ts", "bundle suite, excluded from the default config: `test:bundle` runs it"],

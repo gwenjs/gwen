@@ -6,11 +6,12 @@
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { build, createServer, createServerModuleRunner } from "vite";
+import { createServerModuleRunner } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { gwenSourceAliases } from "../../../vitest.aliases.ts";
 import { gwenVitePlugin } from "../src/plugins/index.js";
+import { build, createServer } from "./isolated-server.js";
 
 const PACKAGE = fileURLToPath(new URL("../", import.meta.url));
 const HEAD = `import { defineActor, definePrefab } from "@gwenjs/core/actor";\n`;
