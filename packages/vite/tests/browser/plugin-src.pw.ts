@@ -146,6 +146,19 @@ async function expectOneError(
   expect(errors.filter((line) => line.includes("Failed to resolve import"))).toEqual([]);
 }
 
+test("a built and served game leaves NODE_ENV as it was", async () => {
+  const mode = process.env["NODE_ENV"];
+  delete process.env["NODE_ENV"];
+  try {
+    expect((await built(game({}))).failure).toBe("");
+    // A value left here turns every later dev server of the run into a production one.
+    expect(process.env["NODE_ENV"]).toBeUndefined();
+  } finally {
+    if (mode === undefined) delete process.env["NODE_ENV"];
+    else process.env["NODE_ENV"] = mode;
+  }
+});
+
 test("a module relative src starts", async ({ page }) => {
   // A folder of `src/plugins` is not scanned: only the module installs this one.
   const root = game({
