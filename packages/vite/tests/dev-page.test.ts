@@ -126,6 +126,10 @@ describe("the generated page of the dev server", { timeout: 60_000 }, () => {
   });
 
   it("a base with no trailing slash has the generated page at the printed address", async () => {
+    write(
+      ".gwen/index.html",
+      `<!doctype html><html><body><script type="module">window.inline = "here";</script></body></html>`,
+    );
     for (const [option, base] of [
       ["/sub", "/sub"],
       ["https://cdn.x.io/g", "/g"],
@@ -137,6 +141,8 @@ describe("the generated page of the dev server", { timeout: 60_000 }, () => {
       expect(page.body, base).toContain(`src="${base}/@gwenjs/gwen-entry"`);
       expect(await get(`${base}?level=2`), base).toEqual(page);
       expect(await get(`${base}/`), base).toEqual(page);
+      // The page of the root, as at the address with the slash: one address for its inline script.
+      expect(page.body, base).toContain(`src="${base}/@id/__x00__/index.html?html-proxy`);
     }
   });
 
