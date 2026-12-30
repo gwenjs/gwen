@@ -27,6 +27,8 @@ await app.prepare();
 
 `readPackageIssues(root, kits?)` returns, as data, the peers that the kits of a game miss or get wrong. It reads `package.json` files only and never imports a kit. `setupModules` and `loadRawGwenConfig` throw `GwenPackageError` when a kit misses a peer or gets it wrong, and `app.packageIssues` lists the versions that are tolerated; a kit the game does not list is checked only when its `meta.name` is its npm name. An optional slot that is on also has its `package` checked: the line of its error holds the line that turns it off.
 
+`app.inspect(config, { root, extra? })` reads a project and runs no `setup`: it gives its `modules`, its `packages`, its `issues` and its `optionalSlots`. A problem of the config, of a package or of a module is in the result and does not throw, and `setupModules` reads the project the same way. The entries of `extra` are read as if the config listed them last, and the config is not changed.
+
 `readListedPackages(root)` returns the packages a game lists, name to spec, from its `package.json` and those above it up to the root of its workspace, the nearest first.
 
 ## Configuration
@@ -98,6 +100,6 @@ Types: `AutoImport`, `GwenBuildHooks`, `GwenContractEntries`, `GwenKit`, `GwenMo
 
 Values: `AppErrorCodes`, `GwenApp`, `GwenAppConfigError`, `GwenConfigLoadError`, `GwenPackageError`, `inferModuleName`, `loadRawGwenConfig`, `readListedPackages`, `readPackageIssues`, `resolveCoreBuild`, `resolveGwenConfig`, `resolveModuleEntry`, `scanLocalModuleFiles`
 
-Types: `CoreBuildDeclaration`, `CoreBuildResolution`, `GwenBuildHooks`, `GwenModuleEntry`, `GwenUserConfig`, `InstalledModule`, `OptionSource`, `PackageIssue`, `RawGwenConfig`, `ResolvedGwenConfig`
+Types: `CoreBuildDeclaration`, `CoreBuildResolution`, `GwenBuildHooks`, `GwenModuleEntry`, `GwenUserConfig`, `InstalledModule`, `OptionSource`, `PackageIssue`, `ProjectInspection`, `RawGwenConfig`, `ResolvedGwenConfig`
 
 <!-- readme-exports:end -->

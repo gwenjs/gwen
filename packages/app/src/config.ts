@@ -60,7 +60,7 @@ function entryText(entry: unknown): string {
   return VALUE_TEXT;
 }
 
-function pushModuleIssues(modules: unknown, issues: GwenConfigIssue[]): void {
+export function pushModuleIssues(modules: unknown, issues: GwenConfigIssue[]): void {
   if (modules === undefined) return;
   if (!Array.isArray(modules)) {
     issues.push({

@@ -13,10 +13,25 @@ export interface RefusedSlot extends SlotCure {
 export class PackageGate {
   private _root = "";
   private _read: PackageIssue[] = [];
+  private readonly _throws: boolean;
+
+  /** @param throws - `false` for `inspect`, which lists the errors. */
+  constructor(throws = true) {
+    this._throws = throws;
+  }
 
   /** The issues let through because the game named the copy. A fresh array. */
   get chosen(): PackageIssue[] {
     return this._read.filter(({ problem }) => problem.kind === "range" && problem.chosen === true);
+  }
+
+  /** The errors and {@link chosen}, one for each kit and package: a slot wins over its peer. */
+  list(slots: readonly RefusedSlot[]): PackageIssue[] {
+    const all = [...slots.map(({ issue }) => issue), ...this._read.filter(isPackageError)];
+    all.push(...this.chosen);
+    const first = (issue: PackageIssue) =>
+      all.findIndex((each) => each.askedBy === issue.askedBy && each.package === issue.package);
+    return all.filter((issue, at) => first(issue) === at);
   }
 
   /** The folder of the game, set by {@link checkListed}. */
@@ -68,7 +83,7 @@ export class PackageGate {
       ...this._read.filter((issue) => isPackageError(issue) && !inSlot(issue)),
       ...slots.map(({ issue }) => issue),
     ];
-    if (errors.length === 0) return;
+    if (!this._throws || errors.length === 0) return;
     const cures = new Map(slots.map(({ issue, add, off }) => [issue, { add, off }]));
     throw new GwenPackageError(errors, this._root, undefined, cures);
   }

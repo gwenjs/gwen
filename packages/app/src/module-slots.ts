@@ -49,6 +49,8 @@ interface Write {
 export interface Given {
   /** Made by `optionalModule`: a write can be `false`. */
   readonly optional: boolean;
+  /** Called when a write turns the slot off. */
+  readonly off: () => void;
   /** The module of the slot, `undefined` when it has none or it is not loaded yet. */
   readonly entry: () => GwenModuleCall | GwenModuleBare | undefined;
 }
@@ -192,7 +194,10 @@ export function changedSlot(
   refuseConflicts(owner, changes, above, issues);
   const on = changes.filter((change) => !change.off);
   // A `false` holds unless a write above it turns the slot on again.
-  if (changes.some((change) => change.off && !on.some((high) => above(high, change)))) return [];
+  if (changes.some((change) => change.off && !on.some((high) => above(high, change)))) {
+    given.off();
+    return [];
+  }
   const replacers = replacersOf(on, above);
   const mod = replacers[0]?.mod;
   if (mod === undefined) {
