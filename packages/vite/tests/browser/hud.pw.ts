@@ -1,0 +1,104 @@
+/** `hudPage` on a real build: the elements of the fixture HUD say what each step shows. */
+import { expect, test, type Page } from "@playwright/test";
+import { closeHudApp, visit } from "./hud-support";
+
+declare global {
+  var __gwenHud: ((step: string) => Promise<boolean>) | undefined;
+}
+
+test.afterAll(closeHudApp);
+
+const ask = (page: Page, step: string): Promise<boolean | undefined> =>
+  page.evaluate((name) => globalThis.__gwenHud?.(name), step);
+
+/** Each caller of a corner, in order: its name, and its text or `-` when it takes no place. */
+const corner = (page: Page, at: "top-left" | "top-right") =>
+  page.locator(`[data-corner="${at}"] > *`).evaluateAll((callers) =>
+    callers.map((caller) => ({
+      name: caller.getAttribute("data-name"),
+      text: caller.checkVisibility() ? caller.textContent : "-",
+    })),
+  );
+
+const texts = async (page: Page): Promise<{ left: unknown[]; right: unknown[] }> => ({
+  left: (await corner(page, "top-left")).map(({ text }) => text),
+  right: (await corner(page, "top-right")).map(({ text }) => text),
+});
+
+const TWO = ["HHHH", "EXTRA LIVES"];
+
+/** The texts of each step, top left then top right. */
+const STEPS: Record<string, readonly [left: string[], right: string[]]> = {
+  none: [[], []],
+  left: [["HHHH"], []],
+  right: [[], ["HHHH"]],
+  "left-two": [TWO, []],
+  "right-two": [[], TWO],
+  "same-name": [TWO, []],
+  "never-set": [["-", "HHHH"], []],
+  emptied: [["-", "HHHH"], []],
+  "set-again": [["HHHH"], []],
+};
+
+test("the hud page shows each step", async ({ page }) => {
+  const errors = await visit(page);
+  const names = new Map<string, number>();
+  for (const [step, [left, right]] of Object.entries(STEPS)) {
+    expect(await ask(page, step), step).toBe(true);
+    expect(await texts(page), step).toEqual({ left, right });
+    names.set(step, new Set((await corner(page, "top-left")).map(({ name }) => name)).size);
+  }
+  // Two callers of one name, and two of two names.
+  expect([names.get("same-name"), names.get("left-two")]).toEqual([1, 2]);
+  expect(errors).toEqual([]);
+});
+
+/** The texts on the screen at each display frame while `step` is asked. */
+const frames = (page: Page, step: string): Promise<string[]> =>
+  page.evaluate(async (name) => {
+    const seen: string[] = [];
+    let over = false;
+    // Asked before the page asks for its own frames: it runs first in each of them.
+    const record = (): void => {
+      const callers = [...document.querySelectorAll("[data-corner] > *")];
+      const shown = callers.filter((caller) => caller.checkVisibility());
+      seen.push(shown.map((caller) => caller.textContent).join("|"));
+      if (!over) requestAnimationFrame(record);
+    };
+    requestAnimationFrame(record);
+    await globalThis.__gwenHud?.(name);
+    over = true;
+    return seen;
+  }, step);
+
+test("a text set again was on the screen first", async ({ page }) => {
+  const errors = await visit(page);
+  for (const [step, before, after] of [
+    ["emptied", "EXTRA LIVES|HHHH", "HHHH"],
+    ["set-again", "EXTRA LIVES", "HHHH"],
+  ] as const) {
+    const seen = await frames(page, step);
+    // A frame is painted once the next one begins: two frames show the first text.
+    expect(seen.filter((each) => each === before).length, step).toBeGreaterThanOrEqual(2);
+    expect(seen.at(-1), step).toBe(after);
+    await ask(page, "none");
+  }
+  expect(errors).toEqual([]);
+});
+
+test("the hud page changes step", async ({ page }) => {
+  const errors = await visit(page);
+  await ask(page, "left-two");
+  await ask(page, "right");
+  expect(await texts(page)).toEqual({ left: [], right: ["HHHH"] });
+  for (const step of ["emptied", "emptied"]) {
+    await ask(page, step);
+    expect(await texts(page)).toEqual({ left: ["-", "HHHH"], right: [] });
+  }
+  // `toString` is a key of every object, not a step.
+  for (const unknown of ["nothing", "toString", ""]) {
+    expect(await ask(page, unknown), unknown).toBe(false);
+    expect(await texts(page), unknown).toEqual({ left: ["-", "HHHH"], right: [] });
+  }
+  expect(errors).toEqual([]);
+});
