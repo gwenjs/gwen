@@ -1480,11 +1480,16 @@ function testClock(t) {
     tries.push(controller);
     return controller.signal;
   });
-  t.mock.method(Date, "now", () =>
-    new Error().stack?.includes("at waitForPing ") ? pingNow : realNow(),
-  );
+  let pingReads = 0;
+  t.mock.method(Date, "now", () => {
+    if (!new Error().stack?.includes("at waitForPing ")) return realNow();
+    pingReads += 1;
+    return pingNow;
+  });
   return {
     asked,
+    /** How often the ping wait read this clock: 0 means that it runs on real time again. */
+    pingReads: () => pingReads,
     /** @param {number} number */
     endTry(number) {
       tries[number - 1]?.abort(new DOMException("the limit of the try", "TimeoutError"));
@@ -1823,6 +1828,7 @@ test("withRegistry relaunches the registry once after a ping timeout", async (t)
     const value = "value" in relaunched.outcome ? relaunched.outcome.value : undefined;
     assert.deepEqual(
       {
+        drivenPingWait: clock.pingReads() > 0,
         relaunched:
           value && typeof value === "object" && "npmrc" in value
             ? [
@@ -1842,6 +1848,7 @@ test("withRegistry relaunches the registry once after a ping timeout", async (t)
         ],
       },
       {
+        drivenPingWait: true,
         // [npmrc of the second launch, gone seen from the callback, storage removed, gone after the teardown]
         relaunched: [true, [true, false], false, [true, true]],
         hung: [true, [true, true]],
