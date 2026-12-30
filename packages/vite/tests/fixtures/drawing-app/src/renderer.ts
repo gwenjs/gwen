@@ -178,6 +178,8 @@ export function useImage(look: ImageLook) {
 
 export async function preloadImage({ url }: AssetRef<"image">): Promise<void> {
   if (fault === "never") await new Promise(() => {});
+  // Resolves with no picture loaded.
+  if (fault === "no-load") return;
   if (fault === "late") await new Promise((done) => setTimeout(done, 1000));
   const image = new Image();
   // Bytes that are no picture: `decode` rejects.

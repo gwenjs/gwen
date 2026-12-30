@@ -1,4 +1,5 @@
 /** `checkDrawing` on a real build: a small renderer passes, and each fault planted in it fails. */
+import { setTimeout as delay } from "node:timers/promises";
 import { expect, test, type Browser } from "@playwright/test";
 import { check, closeDrawingApp, failed, type Run } from "./drawing-support";
 
@@ -167,4 +168,20 @@ test("a picture that never loads", async ({ browser }) => {
   }
   // Ready comes after the loads.
   expect(await check(browser, { fault: "late" })).toEqual([]);
+});
+
+test("a page that refuses data url pictures", async ({ browser }) => {
+  // The app is built before the limit starts.
+  expect(await check(browser)).toEqual([]);
+  const found = async (run: Run): Promise<string[] | string> =>
+    Promise.race([
+      check(browser, { csp: "img-src 'self'", ...run }).then(failed),
+      delay(15_000, "checkDrawing did not return", { ref: false }),
+    ]);
+  // Neither the page nor the reference can load them.
+  expect(await found({})).toEqual(["the pictures of the page did not load"]);
+  // A page that says it is ready: the reference still cannot be drawn.
+  expect(await found({ fault: "no-load" })).toEqual([
+    "the reference of the page is not a PNG of the viewport",
+  ]);
 });

@@ -89,6 +89,8 @@ export interface Run {
   readonly viewport?: { readonly width: number; readonly height: number };
   /** A page that is not the game. */
   readonly html?: string;
+  /** The Content-Security-Policy the game is served with. */
+  readonly csp?: string;
   /** Gets the lines the page prints as errors, and what it throws and does not catch. */
   readonly errors?: string[];
 }
@@ -98,12 +100,28 @@ export async function check(browser: Browser, run: Run = {}): Promise<readonly F
   const { checkDrawing, DRAWING_VIEWPORT } = await suite();
   app ??= openDrawingApp();
   const { url } = await app;
-  const { fault, density = 1, scale = density, viewport = DRAWING_VIEWPORT, html, errors } = run;
+  const {
+    fault,
+    density = 1,
+    scale = density,
+    viewport = DRAWING_VIEWPORT,
+    html,
+    csp,
+    errors,
+  } = run;
   const context = await browser.newContext({ viewport, deviceScaleFactor: scale });
   try {
     const page = await context.newPage();
     page.on("console", (line) => line.type() === "error" && errors?.push(line.text()));
     page.on("pageerror", (error) => errors?.push(error.message));
+    if (csp !== undefined) {
+      await page.route("**/*", async (route) => {
+        if (route.request().resourceType() !== "document") return route.continue();
+        const response = await route.fetch();
+        const headers = { ...response.headers(), "content-security-policy": csp };
+        await route.fulfill({ response, headers });
+      });
+    }
     if (html !== undefined) await page.setContent(html);
     else await page.goto(`${url}${fault === undefined ? "" : `?fault=${fault}`}`);
     return await checkDrawing(page, { density });
