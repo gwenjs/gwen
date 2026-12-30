@@ -380,14 +380,20 @@ export function watchPageErrors(engine: GwenEngine, hot: HotLike): void {
   watchPages(engine, hot);
 }
 
+/** The wait of the last swap. Each wait follows it: swaps apply in the order Vite sent them. */
+let pruned = Promise.resolve();
+
 /**
  * Vite prunes a file a save drops after the updates it has queued: a swap that installs waits until
  * none is being applied.
  */
-async function afterPrune(): Promise<void> {
-  if (actorFiles.size === 0) return;
-  do await new Promise((done) => setTimeout(done));
-  while (updating);
+function afterPrune(): Promise<void> {
+  if (actorFiles.size === 0) return pruned;
+  pruned = pruned.then(async () => {
+    do await new Promise((done) => setTimeout(done));
+    while (updating);
+  });
+  return pruned;
 }
 
 async function dispatchPruned(
