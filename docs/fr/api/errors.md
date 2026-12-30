@@ -912,7 +912,7 @@ Cause. Un paquet du framework (une clé de `FRAMEWORK_RANGES`) est listé dans `
 
 ### CONFORMANCE:DRAWING {#conformance-drawing}
 
-Cause. `checkDrawing` de `@gwenjs/plugin-conformance/drawing` a trouvé qu'un renderer ne dessine pas comme `#gwen/visual` le dit, ou que sa page ne peut pas être comparée. Un constat par cas qui diffère de la référence, avec le nom du cas et le premier pixel. Ou un seul constat qui dit pourquoi rien n'est comparé : la page ne dessine pas les cas de dessin, la densité n'est ni 1 ni 2 ou n'est pas celle du navigateur, la fenêtre n'est pas `DRAWING_VIEWPORT`, ou la capture ou la référence ne peut pas être lue. Fix. Pour un cas, comparez votre renderer aux règles de `#gwen/visual`. Pour `the reference is wrong at`, la faute vient du canvas du navigateur ou de la suite, pas de votre renderer. Sinon corrigez ce que le message dit de la page.
+Cause. `checkDrawing` de `@gwenjs/plugin-conformance/drawing` a trouvé qu'un renderer ne dessine pas comme `#gwen/visual` le dit, ou que sa page ne peut pas être comparée. Un constat par cas qui diffère de la référence, avec le nom du cas et le premier pixel. Ou un seul constat qui dit pourquoi rien n'est comparé : la page ne dessine pas les cas de dessin, ses images ne se sont pas chargées, la densité n'est ni 1 ni 2 ou n'est pas celle du navigateur, la fenêtre n'est pas `DRAWING_VIEWPORT`, ou la capture ou la référence ne peut pas être lue. Fix. Pour un cas, comparez votre renderer aux règles de `#gwen/visual`. Pour `the reference is wrong at`, la faute vient du canvas du navigateur ou de la suite, pas de votre renderer. Sinon corrigez ce que le message dit de la page.
 
 ### CONFORMANCE:ERROR_PREFIX_FOREIGN {#conformance-error-prefix-foreign}
 

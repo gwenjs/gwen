@@ -912,7 +912,7 @@ Cause. A framework package (a key of `FRAMEWORK_RANGES`) is listed in `devDepend
 
 ### CONFORMANCE:DRAWING {#conformance-drawing}
 
-Cause. `checkDrawing` of `@gwenjs/plugin-conformance/drawing` found that a renderer does not draw as `#gwen/visual` says, or that its page cannot be compared. One finding per case that differs from the reference, with the name of the case and the first pixel. Or one finding that says why nothing is compared: the page does not draw the drawing cases, the density is not 1 or 2 or is not that of the browser, the viewport is not `DRAWING_VIEWPORT`, or the screenshot or the reference cannot be read. Fix. For a case, compare your renderer with the rules of `#gwen/visual`. For `the reference is wrong at`, the canvas of the browser or the suite is at fault, not your renderer. Else fix what the message says about the page.
+Cause. `checkDrawing` of `@gwenjs/plugin-conformance/drawing` found that a renderer does not draw as `#gwen/visual` says, or that its page cannot be compared. One finding per case that differs from the reference, with the name of the case and the first pixel. Or one finding that says why nothing is compared: the page does not draw the drawing cases, its pictures did not load, the density is not 1 or 2 or is not that of the browser, the viewport is not `DRAWING_VIEWPORT`, or the screenshot or the reference cannot be read. Fix. For a case, compare your renderer with the rules of `#gwen/visual`. For `the reference is wrong at`, the canvas of the browser or the suite is at fault, not your renderer. Else fix what the message says about the page.
 
 ### CONFORMANCE:ERROR_PREFIX_FOREIGN {#conformance-error-prefix-foreign}
 
