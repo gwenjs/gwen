@@ -1,0 +1,473 @@
+/** On real wasm, what the actors of an engine hear when it stops or unuses their plugin. */
+import { describe, expect, it, vi } from "vitest";
+import type { GwenErrorPayload } from "@gwenjs/schema";
+
+import { defineComponent, Types } from "../../src/schema";
+import type { EntityId } from "../../src/engine/engine-api";
+import type { GwenEngine } from "../../src/engine/types/engine";
+import type { GwenPlugin } from "../../src/engine/engine-types";
+import { onCleanup, useEngine } from "../../src/index";
+import {
+  defineActor,
+  defineActorPool,
+  definePrefab,
+  onDestroy,
+  useActor,
+  useActorPool,
+  useChildren,
+  useEntityId,
+  usePrefab,
+} from "../../src/actor/index";
+import { createRealEngine } from "./harness.js";
+
+declare module "@gwenjs/schema" {
+  interface GwenProvides {
+    "actorStop:early": { read(): string };
+    "actorStop:late": { read(): string };
+  }
+}
+
+const STEP = 1 / 60;
+const Body = defineComponent({
+  name: "ActorStopBody",
+  schema: { x: Types.f32 },
+  defaults: { x: 0 },
+});
+const prefab = definePrefab([{ def: Body, defaults: { x: 0 } }]);
+const boom = new Error("boom");
+const boom2 = new Error("boom 2");
+
+/** Build a real engine, run `body` on it, then dispose the engine. */
+async function withEngine(body: (engine: GwenEngine) => Promise<void>): Promise<void> {
+  const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+  try {
+    await handle.advance(0, STEP);
+    await body(handle.engine);
+  } finally {
+    await handle.dispose();
+  }
+}
+
+/** An actor that logs `<name> destroy` then `<name> cleanup`, and runs `body` in its factory. */
+function logged(log: string[], name: string, body?: () => void) {
+  return defineActor(name, prefab, () => {
+    onDestroy(() => void log.push(`${name} destroy`));
+    onCleanup(() => void log.push(`${name} cleanup`));
+    body?.();
+  });
+}
+
+/** What `name` logs when it ends once. */
+const once = (name: string): string[] => [`${name} destroy`, `${name} cleanup`];
+
+/** The events published on the bus of `engine` from now on. */
+function watch(engine: GwenEngine): GwenErrorPayload[] {
+  const events: GwenErrorPayload[] = [];
+  engine.errors.on((event) => void events.push(event));
+  return events;
+}
+
+/** What a report says: its code, its target, its hook and its error. */
+const told = (events: GwenErrorPayload[]) =>
+  events.map((event) => [event.code, event.target, event.context?.["hook"], event.error]);
+
+/** The report of a cleanup that threw at stop. */
+const atStop = (error: unknown) => ["CORE:PLUGIN_RUNTIME_ERROR", undefined, "engine:stop", error];
+
+/** The runtime with scene navigation as `stub` leaves it: the flag is read at load. */
+async function load() {
+  const { createRealEngine } = await import("./harness.js");
+  const { startScenes } = await import("../../src/bootstrap");
+  const { defineScene, onEnter, onExit } = await import("../../src/scene-entry");
+  const { defineActor, onDestroy, useActor } = await import("../../src/actor/index");
+  const { onCleanup } = await import("../../src/index");
+  return {
+    createRealEngine,
+    startScenes,
+    defineScene,
+    onEnter,
+    onExit,
+    defineActor,
+    onDestroy,
+    useActor,
+    onCleanup,
+  };
+}
+
+/** Stop an engine with one actor of a scene and one outside, their plugins installed first. */
+async function stopWithScene(api: Awaited<ReturnType<typeof load>>) {
+  const log: string[] = [];
+  const actor = (name: string) =>
+    api.defineActor(name, () => {
+      api.onDestroy(() => void log.push(`${name} destroy`));
+      api.onCleanup(() => void log.push(`${name} cleanup`));
+    });
+  const Inside = actor("in");
+  const Outside = actor("out");
+  const handle = await api.createRealEngine({ variant: "light", maxEntities: 64 });
+  try {
+    await handle.advance(0, STEP);
+    const { engine } = handle;
+    await engine.use(Inside._plugin);
+    await engine.use(Outside._plugin);
+    engine.run(() => Outside._plugin.spawn());
+    const Home = api.defineScene("actor-stop-home", () => {
+      const inside = api.useActor(Inside);
+      api.onEnter(() => void inside.spawn());
+      api.onExit(() => void log.push("exit"));
+    });
+    await api.startScenes(engine, (registry) => registry.register(Home), Home.sceneName);
+    const navigates = engine.tryInject("scenes") !== undefined;
+    await engine.stop();
+    return { log, navigates };
+  } finally {
+    await handle.dispose();
+  }
+}
+
+const sceneFirst = ["exit", ...once("in"), ...once("out")];
+
+describe("stop() ends the live actors", () => {
+  it("stop ends an outside actor once", () =>
+    withEngine(async (engine) => {
+      const log: string[] = [];
+      const Actor = defineActor(prefab, () => {
+        const self = useEntityId();
+        const current = useEngine();
+        onDestroy(() => void log.push(`destroy ${current.isAlive(self)}`));
+        onCleanup(() => void log.push(`cleanup ${current.isAlive(self)}`));
+      });
+      await engine.use(Actor._plugin);
+      const events = watch(engine);
+      const id = engine.run(() => Actor._plugin.spawn());
+      await engine.stop();
+      await engine.stop();
+      expect([log, engine.isAlive(id), told(events)]).toEqual([
+        ["destroy true", "cleanup true"],
+        false,
+        [],
+      ]);
+    }));
+
+  it("stop ends every pool slot once", () =>
+    withEngine(async (engine) => {
+      const heard = new Map<EntityId, string[]>();
+      const slot = (name: string) =>
+        defineActor(name, prefab, () => {
+          const self = useEntityId();
+          const calls: string[] = [];
+          heard.set(self, calls);
+          onDestroy(() => void calls.push("destroy"));
+          onCleanup(() => void calls.push("cleanup"));
+        });
+      const Plain = slot("actor-stop-plain");
+      const Global = slot("actor-stop-global");
+      const plain = defineActorPool(Plain, { size: 2 });
+      const global = defineActorPool(Global, { size: 2, scope: "global" });
+      await engine.use(Plain._plugin);
+      await engine.use(Global._plugin);
+      await engine.use(plain.plugin);
+      await engine.use(global.plugin);
+      const events = watch(engine);
+      const pools = [plain, global].map((pool) => engine.run(() => useActorPool(pool)));
+      const ids: EntityId[] = [];
+      for (const pool of pools) {
+        const sleeping = engine.run(() => pool.acquire());
+        ids.push(
+          sleeping,
+          engine.run(() => pool.acquire()),
+        );
+        pool.release(sleeping);
+      }
+      await engine.advance(STEP);
+      expect(pools.map((pool) => [pool.stats().active, pool.stats().available])).toEqual([
+        [1, 1],
+        [1, 1],
+      ]);
+      await engine.stop();
+      expect([
+        ids.map((id) => heard.get(id)),
+        pools.map((pool) => [pool.stats().active, pool.stats().available]),
+        told(events),
+      ]).toEqual([
+        ids.map(() => ["destroy", "cleanup"]),
+        [
+          [0, 0],
+          [0, 0],
+        ],
+        [],
+      ]);
+    }));
+
+  it("stop ends parent and child once", () =>
+    withEngine(async (engine) => {
+      const log: string[] = [];
+      const Child = logged(log, "child");
+      const Parent = logged(log, "parent", () => void useChildren().add(Child));
+      await engine.use(Child._plugin);
+      await engine.use(Parent._plugin);
+      const events = watch(engine);
+      engine.run(() => Parent._plugin.spawn());
+      await engine.stop();
+      expect([log, told(events)]).toEqual([[...once("child"), ...once("parent")], []]);
+    }));
+
+  it("stop removes a window listener", () =>
+    withEngine(async (engine) => {
+      vi.stubGlobal("window", new EventTarget());
+      try {
+        const heard: string[] = [];
+        const Listener = defineActor(prefab, () => {
+          const on = () => void heard.push("ping");
+          window.addEventListener("ping", on);
+          onCleanup(() => window.removeEventListener("ping", on));
+        });
+        await engine.use(Listener._plugin);
+        engine.run(() => Listener._plugin.spawn());
+        window.dispatchEvent(new Event("ping"));
+        await engine.stop();
+        window.dispatchEvent(new Event("ping"));
+        expect(heard).toEqual(["ping"]);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }));
+
+  it("services answer at stop", () =>
+    withEngine(async (engine) => {
+      const serve = (key: "actorStop:early" | "actorStop:late", until?: "engine:stop") => {
+        const plugin: GwenPlugin = {
+          name: key,
+          provides: [key],
+          setup(installing): void {
+            let answer = "up";
+            installing.provide(key, { read: () => answer });
+            if (until) installing.hooks.hook(until, () => void (answer = "freed"));
+          },
+        };
+        return plugin;
+      };
+      const log: string[] = [];
+      const Actor = defineActor(prefab, () => {
+        const current = useEngine();
+        const read = () =>
+          `${current.tryInject("actorStop:early")?.read()} ${current.tryInject("actorStop:late")?.read()}`;
+        onDestroy(() => void log.push(`destroy ${read()}`));
+        onCleanup(() => void log.push(`cleanup ${read()}`));
+      });
+      await engine.use(serve("actorStop:early", "engine:stop"));
+      await engine.use(Actor._plugin);
+      await engine.use(serve("actorStop:late"));
+      engine.run(() => Actor._plugin.spawn());
+      await engine.stop();
+      expect(log).toEqual(["destroy up up", "cleanup up up"]);
+    }));
+
+  it("full stop ends scene actors first", async () => {
+    expect(await stopWithScene(await load())).toEqual({ log: sceneFirst, navigates: true });
+  });
+
+  it("lean stop ends scene actors first", async () => {
+    vi.stubGlobal("__GWEN_SCENE_NAV__", false);
+    vi.resetModules();
+    try {
+      expect(await stopWithScene(await load())).toEqual({ log: sceneFirst, navigates: false });
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
+
+  it("a throwing callback blocks no other", () =>
+    withEngine(async (engine) => {
+      const log: string[] = [];
+      const fail = (error: Error) => () => {
+        throw error;
+      };
+      const First = logged(log, "first", () => onCleanup(fail(boom)));
+      const Second = logged(log, "second", () => onDestroy(fail(new Error("only logged"))));
+      const Third = logged(log, "third", () => onCleanup(fail(boom2)));
+      const Last = logged(log, "last");
+      const actors = [First, Second, Third, Last];
+      for (const actor of actors) await engine.use(actor._plugin);
+      const events = watch(engine);
+      for (const actor of actors) engine.run(() => actor._plugin.spawn());
+      await engine.stop();
+      expect([log, told(events), engine.state]).toEqual([
+        ["first", "second", "third", "last"].flatMap(once),
+        [atStop(boom), atStop(boom2)],
+        "stopped",
+      ]);
+    }));
+
+  it("stop ends its own engine only", () =>
+    withEngine((first) =>
+      withEngine(async (second) => {
+        const log: string[] = [];
+        const Actor = defineActor(prefab, () => {
+          const current = useEngine();
+          onDestroy(() => void log.push(current === first ? "first" : "second"));
+        });
+        await first.use(Actor._plugin);
+        await second.use(Actor._plugin);
+        first.run(() => Actor._plugin.spawn());
+        const kept = second.run(() => Actor._plugin.spawn());
+        await first.stop();
+        expect([log, second.isAlive(kept), second.run(() => useActor(Actor).count())]).toEqual([
+          ["first"],
+          true,
+          1,
+        ]);
+      }),
+    ));
+
+  it("an actor made during stop ends", () =>
+    withEngine(async (engine) => {
+      const log: string[] = [];
+      const Blast = logged(log, "blast");
+      const Bomb = logged(log, "bomb", () => {
+        const current = useEngine();
+        onDestroy(() => void current.run(() => useActor(Blast).spawn()));
+      });
+      await engine.use(Blast._plugin);
+      await engine.use(Bomb._plugin);
+      const events = watch(engine);
+      engine.run(() => Bomb._plugin.spawn());
+      await engine.stop();
+      expect([log, told(events)]).toEqual([[...once("bomb"), ...once("blast")], []]);
+    }));
+
+  it("a self-remaking actor is cut", () =>
+    withEngine(async (engine) => {
+      const calls = { made: 0, destroyed: 0, cleaned: 0 };
+      const Phoenix = defineActor(prefab, () => {
+        const current = useEngine();
+        calls.made += 1;
+        onDestroy(() => {
+          calls.destroyed += 1;
+          current.run(() => useActor(Phoenix).spawn());
+        });
+        onCleanup(() => void (calls.cleaned += 1));
+      });
+      await engine.use(Phoenix._plugin);
+      const events = watch(engine);
+      engine.run(() => Phoenix._plugin.spawn());
+      await engine.stop();
+      expect([
+        calls,
+        events.map((event) => [event.code, event.target, event.context?.["hook"]]),
+      ]).toEqual([
+        { made: 9, destroyed: 8, cleaned: 8 },
+        [["CORE:PLUGIN_RUNTIME_ERROR", undefined, "engine:stop"]],
+      ]);
+      expect([events[0]?.message, engine.state]).toEqual([
+        expect.stringContaining("after 8 end passes"),
+        "stopped",
+      ]);
+    }));
+
+  it("a faulted stop ends the actors", () =>
+    withEngine(async (engine) => {
+      const log: string[] = [];
+      const Child = logged(log, "child");
+      const Held = logged(log, "held");
+      const Parent = logged(log, "parent", () => {
+        useChildren().add(Child);
+        useActor(Held).spawn();
+        usePrefab(prefab).spawn();
+      });
+      const Broken = logged(log, "broken", () =>
+        onCleanup(() => {
+          throw boom;
+        }),
+      );
+      for (const actor of [Child, Held, Parent, Broken]) await engine.use(actor._plugin);
+      engine.run(() => Parent._plugin.spawn());
+      engine.run(() => Broken._plugin.spawn());
+      engine.errors.emit({ level: "fatal", code: "TEST:FATAL", message: "down" });
+      const events = watch(engine);
+      await engine.stop();
+      expect([[...log].sort(), told(events), engine.state]).toEqual([
+        ["broken", "child", "held", "parent"].flatMap(once).sort(),
+        [atStop(boom)],
+        "faulted",
+      ]);
+    }));
+});
+
+describe("unuse() of an actor plugin", () => {
+  it("unuse ends its plugin's actors only", () =>
+    withEngine(async (engine) => {
+      const log: string[] = [];
+      const service: GwenPlugin = {
+        name: "actorStop:early",
+        provides: ["actorStop:early"],
+        setup(installing): void {
+          installing.provide("actorStop:early", { read: () => "up" });
+        },
+      };
+      const Child = logged(log, "child");
+      const Other = logged(log, "other");
+      const Parent = logged(log, "parent", () => {
+        const current = useEngine();
+        onDestroy(() => void log.push(current.inject("actorStop:early").read()));
+        useChildren().add(Child);
+      });
+      await engine.use(service);
+      for (const actor of [Child, Other, Parent]) await engine.use(actor._plugin);
+      const events = watch(engine);
+      const kept = engine.run(() => Other._plugin.spawn());
+      const ids = [0, 1].map(() => engine.run(() => Parent._plugin.spawn()));
+      await engine.unuse(Parent._plugin.name);
+      const family = [...once("child"), "parent destroy", "up", "parent cleanup"];
+      expect([
+        log,
+        ids.map((id) => engine.isAlive(id)),
+        engine.isAlive(kept),
+        told(events),
+      ]).toEqual([[...family, ...family], [false, false], true, []]);
+    }));
+
+  it("unuse survives a throw and a remake", () =>
+    withEngine(async (engine) => {
+      const calls = { made: 0, destroyed: 0 };
+      const Actor = defineActor(prefab, (props: { error?: Error; remake?: boolean }) => {
+        const current = useEngine();
+        calls.made += 1;
+        onDestroy(() => {
+          calls.destroyed += 1;
+          if (props.remake) current.run(() => useActor(Actor).spawn({ remake: true }));
+        });
+        onCleanup(() => {
+          if (props.error) throw props.error;
+        });
+      });
+      const Phoenix = defineActor(prefab, () => {
+        const current = useEngine();
+        onDestroy(() => void current.run(() => useActor(Phoenix).spawn()));
+      });
+      await engine.use(Actor._plugin);
+      await engine.use(Phoenix._plugin);
+      const events = watch(engine);
+      for (const props of [{ error: boom }, { remake: true }, { error: boom2 }, {}]) {
+        engine.run(() => Actor._plugin.spawn(props));
+      }
+      await engine.unuse(Actor._plugin.name);
+      // The three that do not remake, then the chain: nine made, the ninth dropped.
+      expect([calls, engine.getStats().plugins]).toEqual([
+        { made: 12, destroyed: 11 },
+        [Phoenix._plugin.name],
+      ]);
+      const target = (name: string) => ({ kind: "plugin", id: name, name });
+      expect(told(events)).toEqual([
+        ["CORE:PLUGIN_RUNTIME_ERROR", target(Actor._plugin.name), "teardown", boom],
+      ]);
+      events.length = 0;
+      engine.run(() => Phoenix._plugin.spawn());
+      await engine.unuse(Phoenix._plugin.name);
+      expect([events.map((event) => [event.code, event.target]), events[0]?.message]).toEqual([
+        [["CORE:PLUGIN_RUNTIME_ERROR", target(Phoenix._plugin.name)]],
+        expect.stringContaining("after 8 end passes"),
+      ]);
+    }));
+});

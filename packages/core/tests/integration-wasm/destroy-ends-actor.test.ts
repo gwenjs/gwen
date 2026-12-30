@@ -149,9 +149,13 @@ describe("destroyEntity on an actor", () => {
           ["second"],
           true,
         ]);
-        // A stopped engine has no actor left to end: the entity still goes.
+        // The stop ends the actor and its entity: a stopped engine has nothing left to destroy.
         await first.stop();
-        expect([first.destroyEntity(id), first.isAlive(id)]).toEqual([true, false]);
+        expect([first.destroyEntity(id), first.isAlive(id), log]).toEqual([
+          false,
+          false,
+          ["second", "first"],
+        ]);
       }),
     );
   });
