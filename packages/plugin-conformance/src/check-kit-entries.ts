@@ -1,21 +1,27 @@
 import { stat } from "node:fs/promises";
 import { isBuiltin } from "node:module";
 import path from "node:path";
+import { checkKitModule } from "./check-kit-module.js";
 import { contractEntryNames } from "./contract-entries.js";
 import { engineEntryTarget } from "./engine-entries.js";
 import { ConformanceErrorCodes } from "./errors.generated.js";
 import { packageOf } from "./imported-packages.js";
 import { scanImports } from "./import-sources.js";
 import type { ImportSite } from "./import-sources.js";
+import { bySpecificity, matchesPattern } from "./installed-package.js";
 import { isRecord } from "./json.js";
 import type { PackageContext } from "./package-context.js";
-import { parseSource, readTextIfPresent } from "./source-files.js";
+import { parseSource, readDirectory, readTextIfPresent } from "./source-files.js";
 import type { ConformanceFinding } from "./types.js";
 
 const SCRIPT = /\.[cm]?js$/;
 const DECLARATION = /\.d\.[cm]?ts$/;
 const RELATIVE = /^\.\.?(\/|$)/;
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+/** A package of the engine that `./module` may bring for itself. */
+const ENGINE_BASE: ReadonlySet<string> = new Set(
+  ["core", "kit", "schema", "math"].map((name) => `@gwenjs/${name}`),
+);
 
 /** A specifier of a built file, as an entry reaches it: `file` is from the package root. */
 type Reach = Pick<ImportSite, "specifier" | "line" | "dynamic"> & {
@@ -63,8 +69,15 @@ async function resolveFile(
   return undefined;
 }
 
-/** What `entries` reach, relative paths aside: a file is read once behind `import()`, once without. */
-async function reachedFrom(root: string, entries: readonly string[]): Promise<readonly Reach[]> {
+/**
+ * What `entries` reach, relative paths aside: a file is read once behind `import()`, once without.
+ * `follow` gives what an alias stands for, a file of the package as an absolute path.
+ */
+async function reachedFrom(
+  root: string,
+  entries: readonly string[],
+  follow: (specifier: string) => readonly string[] = () => [],
+): Promise<readonly Reach[]> {
   // A Map read while it grows: one visit per file and mode, the closest files first.
   const queue = new Map<string, { readonly full: string; readonly dynamic: boolean }>();
   const enqueue = (full: string, dynamic: boolean) =>
@@ -76,12 +89,15 @@ async function reachedFrom(root: string, entries: readonly string[]): Promise<re
     const file = path.relative(root, full).split(path.sep).join("/");
     for (const site of await sitesOf(full, file)) {
       const behind = dynamic || site.dynamic;
-      if (!RELATIVE.test(site.specifier)) {
-        reached.push({ ...site, dynamic: behind });
-        continue;
+      const aliased = follow(site.specifier);
+      for (const specifier of aliased.length > 0 ? aliased : [site.specifier]) {
+        if (!RELATIVE.test(specifier) && !path.isAbsolute(specifier)) {
+          reached.push({ ...site, specifier, dynamic: behind });
+          continue;
+        }
+        const next = await resolveFile(root, full, specifier);
+        if (next !== undefined) enqueue(next, behind);
       }
-      const next = await resolveFile(root, full, site.specifier);
-      if (next !== undefined) enqueue(next, behind);
     }
   }
   return reached;
@@ -92,6 +108,61 @@ function targetsOf(target: unknown): string[] {
   if (typeof target === "string") return [target];
   if (Array.isArray(target)) return target.flatMap(targetsOf);
   return isRecord(target) ? Object.values(target).flatMap(targetsOf) : [];
+}
+
+/** What a `#` alias of `imports` stands for: a file of the package, or a package. */
+function aliasesOf(root: string, imports: unknown): (specifier: string) => readonly string[] {
+  const table = isRecord(imports) ? imports : {};
+  const keys = Object.keys(table).sort(bySpecificity);
+  return (specifier) => {
+    if (!specifier.startsWith("#")) return [];
+    const key = Object.hasOwn(table, specifier)
+      ? specifier
+      : keys.find((each) => matchesPattern(each, specifier));
+    if (key === undefined) return [];
+    const [prefix = "", suffix = ""] = key.split("*");
+    const part = specifier.slice(prefix.length, specifier.length - suffix.length);
+    return targetsOf(table[key]).map((target) => {
+      const named = target.replaceAll("*", part);
+      return named.startsWith("./") ? path.resolve(root, named) : named;
+    });
+  };
+}
+
+/** The types file that sits beside a script. */
+function besideTypes(script: string): string {
+  return script.replace(/\.([cm]?)js$/, ".d.$1ts");
+}
+
+/** Every file of the package, `node_modules` and `.git` aside. */
+async function filesUnder(directory: string): Promise<readonly string[]> {
+  const found = await Promise.all(
+    (await readDirectory(directory)).map(async (entry) => {
+      const full = path.join(directory, entry.name);
+      if (!entry.isDirectory()) return [full];
+      return ["node_modules", ".git"].includes(entry.name) ? [] : filesUnder(full);
+    }),
+  );
+  return found.flat();
+}
+
+/** The built files that the patterns (`*`) of `exports` give, with the types beside each script. */
+async function patternFiles(root: string, exportsValue: unknown): Promise<readonly string[]> {
+  if (!isRecord(exportsValue)) return [];
+  const patterns = Object.entries(exportsValue)
+    .filter(([subpath]) => subpath.includes("*"))
+    .flatMap(([, target]) => targetsOf(target))
+    .map((target) => {
+      const parts = target.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"));
+      return new RegExp(`^${parts.join(".*")}$`);
+    });
+  if (patterns.length === 0) return [];
+  const files = (await filesUnder(root)).filter((file) => {
+    const named = `./${path.relative(root, file).split(path.sep).join("/")}`;
+    const code = SCRIPT.test(file) || DECLARATION.test(file);
+    return code && patterns.some((pattern) => pattern.test(named));
+  });
+  return [...files, ...files.filter((file) => SCRIPT.test(file)).map(besideTypes)];
 }
 
 /**
@@ -106,8 +177,7 @@ function entriesOf(root: string, exportsValue: unknown) {
       const files = targetsOf(target).map((file) => path.resolve(root, file));
       const scripts = files.filter((file) => SCRIPT.test(file));
       const types = files.filter((file) => DECLARATION.test(file));
-      const beside = scripts.map((file) => file.replace(/\.([cm]?)js$/, ".d.$1ts"));
-      return { subpath, scripts, types: types.length > 0 ? types : beside };
+      return { subpath, scripts, types: types.length > 0 ? types : scripts.map(besideTypes) };
     });
 }
 
@@ -125,11 +195,15 @@ function declaredBy(manifest: unknown) {
   const keys = (value: unknown): string[] => (isRecord(value) ? Object.keys(value) : []);
   const meta = isRecord(fields.peerDependenciesMeta) ? fields.peerDependenciesMeta : {};
   const peers = keys(fields.peerDependencies);
-  const optional = peers.filter((peer) => isRecord(meta[peer]) && meta[peer].optional === true);
+  const optional = new Set(
+    peers.filter((peer) => isRecord(meta[peer]) && meta[peer].optional === true),
+  );
+  const dependencies = keys(fields.dependencies);
   return {
     name: typeof fields.name === "string" ? fields.name : "",
-    packages: new Set([...peers, ...keys(fields.dependencies)]),
-    optionalPeers: new Set(optional),
+    packages: new Set([...peers, ...dependencies]),
+    optionalPeers: optional,
+    required: new Set([...peers.filter((peer) => !optional.has(peer)), ...dependencies]),
   };
 }
 
@@ -164,27 +238,45 @@ function faultsOf(
       ConformanceErrorCodes.IMPORT_UNDECLARED,
     );
   }
+  // The first static import of each optional peer.
+  const loaded = new Map<string, Reach>();
+  for (const site of scripts) {
+    if (site.reference || site.dynamic) continue;
+    const name = askedPackage(site.specifier, declared.name);
+    if (name === undefined || !declared.optionalPeers.has(name) || loaded.has(name)) continue;
+    loaded.set(name, site);
+  }
+  if (subpath === "." || subpath === "./module") {
+    for (const [name, site] of loaded) {
+      add(
+        name,
+        site,
+        `entry "${subpath}" loads the optional peer ${name} with a static import`,
+        `Load "${name}" with import(), move the import out of "${subpath}", or make the peer required.`,
+      );
+    }
+  } else {
+    const names = [...loaded.keys()].sort();
+    const first = loaded.get(names[0] ?? "");
+    if (first !== undefined && names.length > 1) {
+      add(
+        "peers",
+        first,
+        `entry "${subpath}" needs ${names.length} optional peers (${names.join(", ")}) with static imports`,
+        "Load the peers with import(), give each entry one optional peer, or make a peer required.",
+      );
+    }
+  }
   if (subpath !== ".") return [...faults.values()];
 
   for (const site of scripts) {
-    if (site.reference) continue;
     const { specifier } = site;
-    if (contractEntryNames(specifier) !== undefined) {
-      add(
-        specifier,
-        site,
-        `entry "." reaches the renderer contract ${specifier}`,
-        `Move the code that imports "${specifier}" to another entry, such as "./look".`,
-      );
-      continue;
-    }
-    const name = askedPackage(specifier, declared.name);
-    if (site.dynamic || name === undefined || !declared.optionalPeers.has(name)) continue;
+    if (site.reference || contractEntryNames(specifier) === undefined) continue;
     add(
-      name,
+      specifier,
       site,
-      `entry "." loads the optional peer ${name} with a static import`,
-      `Load "${name}" with import(), move the import out of ".", or make the peer required.`,
+      `entry "." reaches the renderer contract ${specifier}`,
+      `Move the code that imports "${specifier}" to another entry, such as "./look".`,
     );
   }
   for (const site of types) {
@@ -200,17 +292,44 @@ function faultsOf(
   return [...faults.values()];
 }
 
+/** What `./module` brings, against what the code of the kit imports: every other entry. */
+async function broughtFaults(
+  root: string,
+  manifest: Record<string, unknown>,
+  declared: ReturnType<typeof declaredBy>,
+  entries: ReturnType<typeof entriesOf>,
+): Promise<readonly ConformanceFinding[]> {
+  const own = entries.find((entry) => entry.subpath === "./module");
+  if (own === undefined) return [];
+  const follow = aliasesOf(root, manifest.imports);
+  const aside = new Set([...own.scripts, ...own.types]);
+  const code = [
+    ...entries.filter((entry) => entry !== own).flatMap((each) => [...each.scripts, ...each.types]),
+    ...(await patternFiles(root, manifest.exports)).filter((file) => !aside.has(file)),
+  ];
+  const reached = await reachedFrom(root, code, follow);
+  const used = new Set(reached.map((site) => askedPackage(site.specifier, declared.name)));
+  const imports = (await reachedFrom(root, own.scripts, follow)).filter((site) => {
+    const module = `${askedPackage(site.specifier, declared.name)}/module`;
+    return !site.reference && !site.dynamic && site.specifier === module;
+  });
+  const unused = (name: string): boolean =>
+    declared.required.has(name) && !ENGINE_BASE.has(name) && !used.has(name);
+  return checkKitModule({ root, script: own.scripts[0], imports, unused });
+}
+
 /** The built graph of a kit: what each code entry of `exports` reaches, in scripts and in types. */
 export async function checkKitEntries(
   context: PackageContext,
 ): Promise<readonly ConformanceFinding[]> {
   const root = path.resolve(context.root);
-  const declared = declaredBy(context.manifest);
-  const exportsValue = isRecord(context.manifest) ? context.manifest.exports : undefined;
+  const manifest = isRecord(context.manifest) ? context.manifest : {};
+  const declared = declaredBy(manifest);
+  const entries = entriesOf(root, manifest.exports);
   const faults = await Promise.all(
-    entriesOf(root, exportsValue).map(async ({ subpath, scripts, types }) =>
+    entries.map(async ({ subpath, scripts, types }) =>
       faultsOf(declared, subpath, await reachedFrom(root, scripts), await reachedFrom(root, types)),
     ),
   );
-  return faults.flat();
+  return [...faults.flat(), ...(await broughtFaults(root, manifest, declared, entries))];
 }
