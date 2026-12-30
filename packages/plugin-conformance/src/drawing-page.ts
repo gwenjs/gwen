@@ -34,6 +34,8 @@ const frames = (): Promise<void> =>
 export function drawingPage({ useBox, useImage, preloadImage }: VisualEntry): () => void {
   // Set by the actor that sleeps, then wakes.
   let wake: (() => void) | undefined;
+  // The `set` calls of the looks that were on the screen first.
+  const later: (() => void)[] = [];
   const Drawn = defineActor("drawing-case", ({ actor, centre }: Placed) => {
     const { at, turn = 0, scale = [1, 1], looks, state, again } = actor;
     const transform = at && useTransform();
@@ -46,11 +48,14 @@ export function drawingPage({ useBox, useImage, preloadImage }: VisualEntry): ()
     transform?.scaleTo(...scale);
     const recolour: ((color: HexColor) => void)[] = [];
     const sets = looks.map((look) => {
+      const order = look.later;
       if (look.image) {
         const handle = useImage(look.image);
+        if (order) later.push(() => handle.set(order));
         return () => look.set && handle.set(look.set);
       }
       const handle = useBox(look.box);
+      if (order) later.push(() => handle.set(order));
       recolour.push((color) => handle.set({ color }));
       return () => look.set && handle.set(look.set);
     });
@@ -106,6 +111,9 @@ export function drawingPage({ useBox, useImage, preloadImage }: VisualEntry): ()
         // Left as is, `checkDrawing` says that the pictures did not load.
         Object.assign(globalThis, { __gwenDrawing: "pictures" });
         await loaded;
+        await frames();
+        // Every look was on the screen, the pictures with their file loaded.
+        for (const set of later) set();
         await frames();
         // What `checkDrawing` waits for.
         Object.assign(globalThis, { __gwenDrawing: true });

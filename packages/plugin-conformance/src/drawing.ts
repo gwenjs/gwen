@@ -5,6 +5,7 @@ import {
   areaOf,
   colourAt,
   distanceTo,
+  mixedAt,
   over,
   pointsOf,
   shapesOf,
@@ -82,12 +83,23 @@ function script(shapes: readonly Shape[]): string {
       context.scale(s.sx, s.sy);
       context.globalAlpha = s.alpha;
       if (s.picture) {
-        const { sheet, frame, copy: [cw, ch] } = s.picture;
-        context.imageSmoothingEnabled = false;
+        const { sheet, frame: [x, y, w, h], copy: [cw, ch], flipX, flipY, tint, pixelated } = s.picture;
+        const tile = document.createElement("canvas");
+        [tile.width, tile.height] = [w, h];
+        const ink = tile.getContext("2d");
+        ink.drawImage(images.get(sheet.url), x, y, w, h, 0, 0, w, h);
+        if (tint) {
+          const pixels = ink.getImageData(0, 0, w, h);
+          pixels.data.forEach((c, i) => {
+            if (i % 4 < 3) pixels.data[i] = Math.round((c * tint[i % 4]) / 255);
+          });
+          ink.putImageData(pixels, 0, 0);
+        }
+        context.imageSmoothingEnabled = !pixelated;
+        context.translate(s.left + (flipX ? s.w : 0), s.top + (flipY ? s.h : 0));
+        context.scale(flipX ? -1 : 1, flipY ? -1 : 1);
         for (let i = 0; i < s.w; i += cw) {
-          for (let j = 0; j < s.h; j += ch) {
-            context.drawImage(images.get(sheet.url), ...frame, s.left + i, s.top + j, cw, ch);
-          }
+          for (let j = 0; j < s.h; j += ch) context.drawImage(tile, i, j, cw, ch);
         }
         continue;
       }
@@ -198,7 +210,9 @@ function compare(
   let first = "";
   for (let y = top * density; y < bottom * density; y++) {
     for (let x = left * density; x < right * density; x++) {
-      if (!differs(rgbAt(shot, x, y), expected(x, y)) || forgiven(x, y)) continue;
+      const rgb = rgbAt(shot, x, y);
+      if (!differs(rgb, expected(x, y)) || forgiven(x, y)) continue;
+      if (mixedAt(shapes, (x + 0.5) / density, (y + 0.5) / density, rgb, TOLERANCE)) continue;
       if (count++ === 0) first = `(${x}, ${y})`;
     }
   }

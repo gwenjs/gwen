@@ -43,11 +43,14 @@ function use<L extends BoxLook | ImageLook>(
     if (!picture) return 0;
     return fault === "pictures-front" ? 1000 : fault === "pictures-back" ? -1000 : 0;
   };
-  const rank = (): number => {
+  const live = (): number => {
     const { order = 0 } = current;
     if (fault === "order") return 0;
     return kind() + (fault === "half-order" ? Math.trunc(order) : order);
   };
+  // "sorted-made" and "sorted-drawn": the rank is read once, then kept.
+  let frozen = fault === "sorted-made" ? live() : undefined;
+  const rank = (): number => frozen ?? live();
   const engine = useEngine();
   const id = useEntityId();
   const scope = getCurrentScope();
@@ -81,7 +84,9 @@ function use<L extends BoxLook | ImageLook>(
       const awake = !hidden && !dormant && !(slept && fault === "wake");
       const { anchor, opacity = 1, visible = true } = current;
       const [w, h, style] = paint(current);
-      const [ax, ay] = (fault === "anchor" ? undefined : anchor) ?? [0.5, 0.5];
+      // The first draw of a picture is the one with its file loaded.
+      if (fault === "sorted-drawn" && w > 0) frozen ??= live();
+      const [ax, ay] = (is("anchor") ? undefined : anchor) ?? [0.5, 0.5];
       let { x, rotation, scaleX, scaleY } = pose.world;
       const { y } = pose.world;
       if (fault === "no-transform" && x === 0 && y === 0) x = 40;
@@ -111,7 +116,9 @@ function use<L extends BoxLook | ImageLook>(
       // A reused actor keeps the look of its first life.
       if (fault === "stale" && gone) return;
       const kept = is("size") ? { w: current.w, h: current.h } : {};
-      current = { ...current, ...change, ...kept };
+      // "set-order" is the fault of every look, "picture-set-order" of the pictures only.
+      const deaf = fault === "set-order" || is("set-order") ? { order: current.order } : {};
+      current = { ...current, ...change, ...kept, ...deaf };
       if (fault === "equal-order") drawn.created = ++created;
     },
   };
@@ -151,17 +158,29 @@ function develop(look: ImageLook, first: ImageLook): Painted {
   const once = fault === "size-set" ? sized(first) : now;
   const [w, h] = [look.w ?? once.w, look.h ?? once.h];
   const [x, y, fw, fh] = part;
-  const [cw, ch] = look.repeat ?? [w, h];
+  const { flipX = false, flipY = false, tint, pixelated = false, repeat } = look;
+  const [cw, ch] = (fault === "picture-repeat" ? undefined : repeat) ?? [w, h];
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
   if (!file || !context || fault === "no-picture") return [0, 0, ""];
   [canvas.width, canvas.height] = [(w / cw) * fw, (h / ch) * fh];
+  const mirrored = fault === "mirror-smooth" && !pixelated;
+  const across = fault !== "flip-x" && flipX !== mirrored;
+  const down = fault !== "flip-y" && flipY;
+  context.translate(across ? canvas.width : 0, down ? canvas.height : 0);
+  context.scale(across ? -1 : 1, down ? -1 : 1);
   for (let left = 0; left < canvas.width; left += fw) {
     for (let top = 0; top < canvas.height; top += fh) {
       context.drawImage(file, x, y, fw, fh, left, top, fw, fh);
     }
   }
-  const hard = look.pixelated === true && fault !== "blurred";
+  if (tint && fault !== "picture-tint") {
+    // The pictures of the suite have no clear pixel: the tint paints no other one.
+    context.globalCompositeOperation = "multiply";
+    context.fillStyle = tint;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  const hard = fault === "hard" || (pixelated && fault !== "blurred");
   // A background, not the canvas itself: turned, a canvas element takes its texels another way.
   const background = `background:url(${canvas.toDataURL()}) 0 0/100% 100%`;
   return [w, h, `${background};image-rendering:${hard ? "pixelated" : "auto"}`];

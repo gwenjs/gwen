@@ -93,7 +93,7 @@ Rows, in order: `R1 shape (<export>)`, `R2 installs alone (<export>)`, `R3 provi
 
 ## Drawing suite
 
-It checks that a renderer draws boxes and pictures as `#gwen/visual` says, on the pixels of a real page. Flips, tint and smooth pictures are not checked yet.
+It checks that a renderer draws boxes and pictures as `#gwen/visual` says, on the pixels of a real page. It also checks flips, tint, repeat, anchor, smooth pictures and an `order` set later.
 
 - `@gwenjs/plugin-conformance/drawing-page`, in the browser: `drawingPage(visual)` is the content of the main scene. The game also defines the modal scene `drawing-cover`.
 - `@gwenjs/plugin-conformance/drawing`, in Node: `checkDrawing(page, { density })` returns one `CONFORMANCE:DRAWING` finding for each case that differs.
