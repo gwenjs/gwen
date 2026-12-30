@@ -192,6 +192,47 @@ describe("a second definition of a held actor name", () => {
     expectTwin(failed[0]?.error);
   });
 
+  it("slow zone use", async () => {
+    const Fresh = actor("npc", "fresh");
+    const Missing = actor("hero", "missing");
+    let setups = 0;
+    let unloads = 0;
+    let updates = 0;
+    const Forest = defineZone("Forest", {
+      area: AREA,
+      setup: ({ onUnload, onUpdate }) => {
+        setups += 1;
+        useActor(Fresh);
+        onUnload(() => void (unloads += 1));
+        onUpdate(() => void (updates += 1));
+        // Nothing installed it: the spawn throws CORE:ACTOR_PLUGIN_NOT_READY.
+        Missing._plugin.spawn();
+      },
+    });
+    const World = defineScene("SlowZone", () => {
+      useZones([Forest], AT_CENTRE);
+    });
+    const engine = await withScenes(World);
+    // The install of `npc` waits on this handler until the test opens the gate.
+    let open = (): void => {};
+    const gate = new Promise<void>((resolve) => void (open = resolve));
+    engine.hooks.hook("plugin:registered", () => gate);
+    const told = failuresOf(engine);
+
+    try {
+      await navigatorOf(engine).replace("SlowZone");
+      await frames(engine, 6);
+
+      const failed = told.bus.filter((event) => event.code === "CORE:ZONE_LOAD_FAILED");
+      expect(failed).toMatchObject([{ error: { code: "CORE:ACTOR_PLUGIN_NOT_READY" } }]);
+      expect({ setups, unloads, updates }).toEqual({ setups: 1, unloads: 1, updates: 0 });
+      // A second definition of the name whose install still waits.
+      expectTwin(await rejectionOf(engine.use(actor("npc", "second").plugin)), "npc");
+    } finally {
+      open();
+    }
+  });
+
   it("one scene twins", async () => {
     const First = actor("hero", "first");
     const Second = actor("hero", "second");

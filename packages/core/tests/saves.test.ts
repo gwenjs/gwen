@@ -376,6 +376,71 @@ describe.runIf(__GWEN_DEV__)("the saved code of a held actor name", () => {
     expectTwin(await rejectionOf(other.use(make().plugin)));
   });
 
+  /** A zone around the focus whose setup uses `hero` and spawns nothing. */
+  function quietZone(name: string, hero: Actor, built: string[]) {
+    return defineZone(name, {
+      area: { x: 0, y: 0, width: 100, height: 100 },
+      setup: () => {
+        useActor(hero);
+        built.push(name);
+      },
+    });
+  }
+
+  /** An engine that saw no save refuses a second definition of a name. */
+  async function expectRefusedElsewhere(): Promise<void> {
+    const other = await boot();
+    await other.use(actor("hero", "one").plugin);
+    expectTwin(await rejectionOf(other.use(actor("hero", "two").plugin)));
+  }
+
+  it("unbuilt zone save", async () => {
+    const tags: unknown[] = [];
+    const built: string[] = [];
+    const Old = actor("hero", "old");
+    const World = worldOf(quietZone("Unbuilt", Old, built));
+    const Level = sceneOf("Level", tags, Old);
+    const engine = await boot();
+    const failures: string[] = [];
+    engine.errors.on((event) => void failures.push(event.code));
+    const navigator = await onMenu(engine, World, Level);
+
+    // The actor file is saved. No scene was entered: `World` keeps its zone of before.
+    const New = actor("hero", "new");
+    await hotReplaceZone(quietZone("Unbuilt", New, built));
+    await hotReplaceScene(Level, sceneOf("Level", tags, New));
+    await navigator.replace("Level");
+    await navigator.replace("World");
+    await frames(engine, 4);
+
+    expect(built).toEqual(["Unbuilt"]);
+    expect(failures).toEqual([]);
+    expect(tags).toEqual(["new"]);
+    await expectRefusedElsewhere();
+  });
+
+  it("unbuilt zone first", async () => {
+    const tags: unknown[] = [];
+    const built: string[] = [];
+    const Old = actor("hero", "old");
+    const World = worldOf(quietZone("Early", Old, built));
+    const Level = sceneOf("Level", tags, Old);
+    const engine = await boot();
+    const navigator = await onMenu(engine, World, Level);
+
+    const New = actor("hero", "new");
+    await hotReplaceZone(quietZone("Early", New, built));
+    await hotReplaceScene(Level, sceneOf("Level", tags, New));
+    // The zone of before installs the old code first.
+    await navigator.replace("World");
+    await frames(engine, 4);
+
+    expect(built).toEqual(["Early"]);
+    expect(await rejectionOf(navigator.replace("Level"))).toMatchObject({ ok: true });
+    expect(tags).toEqual(["CORE:ACTOR_PLUGIN_NOT_READY"]);
+    await expectRefusedElsewhere();
+  });
+
   it("twin after save", async () => {
     const tags: unknown[] = [];
     const Level = sceneOf("Level", tags, actor("hero", "old"));
