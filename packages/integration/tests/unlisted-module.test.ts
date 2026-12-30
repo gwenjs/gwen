@@ -1,0 +1,517 @@
+/**
+ * @file `VITE:MODULE_NOT_LISTED` (#2054): a real `vite build`, a real dev server and a real
+ * `vitest`, with the public `gwen()` and packages on the disk of a temp game. Needs `pnpm build:ts`.
+ */
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { gwen } from "@gwenjs/vite";
+import { build, createServer, type ViteDevServer } from "vite";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { startVitest } from "vitest/node";
+
+/** The `@gwenjs` packages this suite depends on, and the runner it starts. */
+const LINKED = fileURLToPath(new URL("../node_modules/@gwenjs", import.meta.url));
+const VITEST = fileURLToPath(new URL("../node_modules/vitest", import.meta.url));
+const CODE = "VITE:MODULE_NOT_LISTED";
+const PHYSICS_CODE = "VITE:VARIANT_REQUIRED";
+const THREE = "@gwenjs/renderer-three";
+
+const roots: string[] = [];
+const servers: ViteDevServer[] = [];
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  for (const server of servers.splice(0)) await server.close();
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+function write(root: string, file: string, text: string): void {
+  mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  writeFileSync(path.join(root, file), text);
+}
+
+function link(target: string, at: string): void {
+  mkdirSync(path.dirname(at), { recursive: true });
+  symlinkSync(realpathSync(target), at, "dir");
+}
+
+/** A game folder with its own `node_modules`, one folder under a workspace a test may fill. */
+function game(config = "modules: []", imports: readonly string[] = []): string {
+  const workspace = realpathSync(mkdtempSync(path.join(tmpdir(), "gwen-unlisted-")));
+  roots.push(workspace);
+  const root = path.join(workspace, "game");
+  write(root, "package.json", JSON.stringify({ name: "unlisted-game", type: "module" }));
+  writeConfig(root, config, imports);
+  for (const name of readdirSync(LINKED)) {
+    link(path.join(LINKED, name), path.join(root, "node_modules", "@gwenjs", name));
+  }
+  return root;
+}
+
+function writeConfig(root: string, config: string, imports: readonly string[] = []): void {
+  write(root, "gwen.config.ts", `${imports.join("\n")}\nexport default { ${config} };\n`);
+}
+
+/** `import <binding> from "<pkg>/module";` */
+const listing = (binding: string, pkg: string): string => `import ${binding} from "${pkg}/module";`;
+
+interface Package {
+  /** `meta.name` of `./module`. */
+  readonly moduleName?: string;
+  /** Source of `./module`, in place of a module. */
+  readonly moduleSource?: string;
+  /** No `./module` export. */
+  readonly plain?: boolean;
+  /** More keys of `package.json`. */
+  readonly manifest?: Record<string, unknown>;
+}
+
+function manifestOf(name: string, options: Package): string {
+  const exports = {
+    ".": "./index.js",
+    "./helper": "./index.js",
+    "./sub": "./index.js",
+    ...(options.plain === true ? {} : { "./module": "./module.js" }),
+  };
+  return JSON.stringify({ name, type: "module", exports, ...options.manifest });
+}
+
+/** An installed package with the shape of `@gwenjs/renderer-three`: a value and a `./module`. */
+function install(root: string, name: string, options: Package = {}): void {
+  const dir = path.join(root, "node_modules", name);
+  const meta = JSON.stringify({ name: options.moduleName ?? name });
+  write(dir, "package.json", manifestOf(name, options));
+  write(dir, "index.js", `export const run = () => "run:${name}";\nexport default run;\n`);
+  write(
+    dir,
+    "module.js",
+    options.moduleSource ??
+      `import { defineGwenModule } from "@gwenjs/kit/module";\nexport default defineGwenModule({ meta: ${meta}, setup() {} });\n`,
+  );
+}
+
+const importing = (pkg: string): string => `import { run } from "${pkg}";\nconsole.log(run());\n`;
+
+/** `"accepted"`, or `code` and message of the guard error. Any other failure is thrown. */
+async function outcome(run: Promise<unknown>): Promise<string> {
+  try {
+    await run;
+    return "accepted";
+  } catch (error) {
+    const refused = guardError(error);
+    if (refused === undefined) throw error;
+    return refused;
+  }
+}
+
+function guardError(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  if ("code" in error && "message" in error) {
+    if (error.code === CODE || error.code === PHYSICS_CODE) {
+      return `${error.code}\n${String(error.message)}`;
+    }
+  }
+  if ("errors" in error && Array.isArray(error.errors)) {
+    for (const each of error.errors) {
+      const found = guardError(each);
+      if (found !== undefined) return found;
+    }
+  }
+  return "cause" in error ? guardError(error.cause) : undefined;
+}
+
+/** A production build of one file of the game. */
+function produce(root: string, file: string): Promise<unknown> {
+  return build({
+    root,
+    configFile: false,
+    logLevel: "silent",
+    mode: "production",
+    plugins: gwen({ root }),
+    build: { outDir: "dist", rollupOptions: { input: path.join(root, file) } },
+  });
+}
+
+/** A real dev server on the game. */
+async function serve(root: string): Promise<ViteDevServer> {
+  const server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "silent",
+    cacheDir: path.join(root, ".vite"),
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, watch: null },
+    plugins: [
+      ...gwen({ root }),
+      {
+        name: "test:no-prebundle",
+        configResolved(config) {
+          config.optimizeDeps.include = [];
+          for (const environment of Object.values(config.environments)) {
+            environment.optimizeDeps.include = [];
+          }
+        },
+      },
+    ],
+  });
+  servers.push(server);
+  return server;
+}
+
+/** What a dev server answers for `file`, written with `source` first when given. */
+function ask(server: ViteDevServer, file: string, source?: string): Promise<string> {
+  if (source !== undefined) write(server.config.root, file, source);
+  return outcome(server.transformRequest(`/${file}`));
+}
+
+/** The first line of an outcome: `"accepted"` or the code. */
+const codeOf = (text: string): string => text.split("\n")[0] ?? "";
+
+describe("a build says which module a game forgot", { timeout: 240_000 }, () => {
+  it("unlisted is refused", async () => {
+    const root = game();
+    install(root, THREE);
+    write(root, "src/render.ts", importing(THREE));
+
+    const dev = await ask(await serve(root), "src/render.ts");
+    vi.stubEnv("NODE_ENV", "production");
+    const built = await outcome(produce(root, "src/render.ts"));
+
+    for (const refusal of [dev, built]) {
+      expect(codeOf(refusal)).toBe(CODE);
+      expect(refusal).toContain(`src/render.ts imports ${THREE}`);
+      expect(refusal).toContain(`import rendererThree from "${THREE}/module"`);
+      expect(refusal).toContain("modules: [rendererThree()]");
+      expect(refusal).toContain(`plugins: [{ src: "${THREE}" }]`);
+    }
+    expect(built).not.toContain("Fix:");
+  });
+
+  it("each form is refused", async () => {
+    const root = game();
+    install(root, THREE);
+    const forms = {
+      default: `import x from "${THREE}";\nexport const a = x;`,
+      named: `import { run } from "${THREE}";\nexport const a = run;`,
+      namespace: `import * as n from "${THREE}";\nexport const a = n;`,
+      sideEffect: `import "${THREE}";`,
+      empty: `import {} from "${THREE}";`,
+      mixed: `import { type A, run } from "${THREE}";\nexport const a = run;`,
+      subpath: `import { run } from "${THREE}/helper";\nexport const a = run;`,
+      reexport: `export { run } from "${THREE}";`,
+      star: `export * from "${THREE}";`,
+      dynamic: `export const load = () => import("${THREE}");`,
+      template: `export const load = () => import(\`${THREE}\`);`,
+      require: `import x = require("${THREE}");\nexport const a = x;`,
+    };
+    const typesOnly = [
+      `import type { A } from "${THREE}";`,
+      `import { type B } from "${THREE}";`,
+      `export type { C } from "${THREE}";`,
+      `export { type D } from "${THREE}";`,
+      `export type * from "${THREE}";`,
+      "export const ok = 1;",
+    ].join("\n");
+    const server = await serve(root);
+
+    const codes: Record<string, string> = {};
+    for (const [name, source] of Object.entries(forms)) {
+      codes[name] = codeOf(await ask(server, `src/${name}.ts`, source));
+    }
+
+    expect(codes).toEqual(Object.fromEntries(Object.keys(forms).map((name) => [name, CODE])));
+    expect(await ask(server, "src/types-only.ts", typesOnly)).toBe("accepted");
+  });
+
+  it("the CLI names the import", async () => {
+    const root = game();
+    // The cases of `moduleBindingName` in gwenjs/cli, which writes this import for the game.
+    const names = [
+      [THREE, "rendererThree"],
+      ["@gwenjs/platformer-2d", "platformer2d"],
+      ["@me/2d-kit", "_2dKit"],
+      ["@me/new", "newModule"],
+      ["@me/Audio", "audio"],
+      ["@me/---", "gwenModule"],
+    ] as const;
+    const server = await serve(root);
+
+    for (const [index, [pkg, binding]] of names.entries()) {
+      install(root, pkg);
+      const refusal = await ask(server, `src/n${index}.ts`, importing(pkg));
+      expect(refusal).toContain(`import ${binding} from "${pkg}/module"`);
+      expect(refusal).toContain(`modules: [${binding}()]`);
+    }
+  });
+
+  it("installed packages pass", async () => {
+    const root = game(
+      'modules: [listed(), kit(), sandbox({ modules: { off: false } }), renamed()], plugins: [{ src: "@me/planned/sub" }]',
+      [
+        'import { defineGwenModule, optionalModule } from "@gwenjs/kit/module";',
+        listing("listed", "@me/listed"),
+        listing("brought", "@me/brought"),
+        listing("deep", "@me/deep"),
+        listing("renamed", "@me/renamed"),
+        'const inner = defineGwenModule({ meta: { name: "inner" }, modules: () => ({ deep: deep() }), setup() {} });',
+        'const kit = defineGwenModule({ meta: { name: "kit" }, modules: () => ({ brought: brought(), inner: inner() }), setup() {} });',
+        'const sandbox = defineGwenModule({ meta: { name: "sandbox" }, modules: () => ({ off: optionalModule(async () => (await import("@me/off/module")).default()) }), setup() {} });',
+      ],
+    );
+    const passing = ["listed", "brought", "deep", "renamed", "planned", "added"];
+    for (const name of [...passing, "off"]) {
+      install(root, `@me/${name}`, name === "renamed" ? { moduleName: "other-name" } : {});
+    }
+    write(
+      root,
+      "src/modules/local.ts",
+      'import { defineGwenModule } from "@gwenjs/kit/module";\nexport default defineGwenModule({ meta: { name: "local" }, setup(_options, kit) { kit.addPlugin({ src: "@me/added" }); } });\n',
+    );
+    const server = await serve(root);
+
+    for (const name of passing) {
+      expect([name, await ask(server, `src/${name}.ts`, importing(`@me/${name}`))]).toEqual([
+        name,
+        "accepted",
+      ]);
+    }
+    expect(codeOf(await ask(server, "src/off.ts", importing("@me/off")))).toBe(CODE);
+  });
+
+  it("unjudged imports pass", async () => {
+    const root = game("modules: []", ['import "@me/thing/helper";']);
+    const workspace = path.dirname(root);
+    link(path.join(LINKED, "kit"), path.join(workspace, "node_modules", "@gwenjs", "kit"));
+    install(workspace, "@me/thing");
+    install(workspace, "@me/user", { plain: true });
+    write(workspace, "node_modules/@me/user/index.js", 'export * from "@me/thing";\n');
+    write(workspace, "outside.ts", importing("@me/thing"));
+    write(root, "src/a.test.ts", importing("@me/thing"));
+    write(root, "src/b.spec.ts", importing("@me/thing"));
+    write(
+      root,
+      "src/framework.ts",
+      'import "@gwenjs/renderer-core";\nimport "@gwenjs/camera-core";\nimport "@gwenjs/kit";\n',
+    );
+    write(
+      root,
+      "src/main.ts",
+      'import "../../outside";\nimport "@me/user";\nimport "../gwen.config";\nimport "./a.test";\nimport "./b.spec";\nimport "./framework";\n',
+    );
+
+    expect(await outcome(produce(root, "src/main.ts"))).toBe("accepted");
+    const server = await serve(root);
+    for (const file of ["src/a.test.ts", "src/b.spec.ts", "src/framework.ts"]) {
+      expect([file, await ask(server, file)]).toEqual([file, "accepted"]);
+    }
+    expect(await ask(server, "src/app.ts", 'import "@gwenjs/app";\n')).toBe("accepted");
+    expect(codeOf(await ask(server, "src/plain.ts", importing("@me/thing")))).toBe(CODE);
+  });
+
+  it("Vitest passes", async () => {
+    const root = game();
+    install(root, "@me/thing");
+    link(VITEST, path.join(root, "node_modules", "vitest"));
+    write(root, "src/helper.ts", 'import { run } from "@me/thing";\nexport const value = run();\n');
+    write(
+      root,
+      "src/use.test.ts",
+      'import { run } from "@me/thing";\nimport { expect, it } from "vitest";\nimport { value } from "./helper";\nit("runs", () => expect([value, run()]).toEqual(["run:@me/thing", "run:@me/thing"]));\n',
+    );
+    const runner = await startVitest(
+      "test",
+      [],
+      { root, config: false, watch: false, reporters: [{}] },
+      { plugins: gwen({ root }), server: { host: "127.0.0.1" } },
+    );
+    try {
+      const files = runner.state.getFiles();
+      const errors = files.flatMap((file) => [
+        ...(file.result?.errors ?? []).map((error) => error.message),
+        ...file.tasks.flatMap((task) => (task.result?.errors ?? []).map((error) => error.message)),
+      ]);
+      expect([files.map((file) => file.result?.state), errors]).toEqual([["pass"], []]);
+    } finally {
+      await runner.close();
+    }
+    expect(codeOf(await outcome(produce(root, "src/helper.ts")))).toBe(CODE);
+  });
+
+  it("optional asks peers", async () => {
+    const peers = {
+      peerDependencies: {
+        "@me/peer": "*",
+        "@me/extra": "*",
+        "@gwenjs/renderer-core": "*",
+      },
+      peerDependenciesMeta: { "@me/extra": { optional: true } },
+    };
+    const fill = (root: string): void => {
+      install(root, "@me/peer");
+      install(root, "@me/extra");
+      install(root, "@me/kit", { manifest: { gwen: { moduleOptional: true }, ...peers } });
+      install(root, "@me/off", { manifest: { gwen: { moduleOptional: false }, ...peers } });
+      install(root, "@me/text", { manifest: { gwen: { moduleOptional: "true" }, ...peers } });
+    };
+    const listed = game("modules: [peer()]", [listing("peer", "@me/peer")]);
+    const bare = game();
+    fill(listed);
+    fill(bare);
+    const server = await serve(listed);
+
+    expect(await ask(server, "src/kit.ts", importing("@me/kit"))).toBe("accepted");
+    expect(codeOf(await ask(server, "src/off.ts", importing("@me/off")))).toBe(CODE);
+    expect(codeOf(await ask(server, "src/text.ts", importing("@me/text")))).toBe(CODE);
+    const refusal = await ask(await serve(bare), "src/kit.ts", importing("@me/kit"));
+    expect(refusal).toContain('import kit from "@me/kit/module"');
+    expect(refusal).not.toContain("@me/peer");
+  });
+
+  it("optional is bundled", async () => {
+    const root = game();
+    install(root, "@me/tools", { manifest: { gwen: { moduleOptional: true } } });
+    install(root, "@me/strict");
+    write(root, "src/main.ts", importing("@me/tools"));
+    write(root, "src/strict.ts", importing("@me/strict"));
+
+    expect(await outcome(produce(root, "src/main.ts"))).toBe("accepted");
+    const assets = path.join(root, "dist", "assets");
+    const bundle = readdirSync(assets).map((file) => readFileSync(path.join(assets, file), "utf8"));
+    expect(bundle.join("\n")).toContain("run:@me/tools");
+    expect(codeOf(await outcome(produce(root, "src/strict.ts")))).toBe(CODE);
+  });
+
+  it("a helper entry is no module", async () => {
+    const root = game();
+    // physics2d depends on it, the game does not: linked as pnpm would for a direct dependency.
+    const physics = realpathSync(path.join(LINKED, "physics2d"));
+    link(
+      path.join(physics, "node_modules", "@gwenjs", "physics-core"),
+      path.join(root, "node_modules", "@gwenjs", "physics-core"),
+    );
+    install(root, "@me/helper", { moduleSource: "export const defineHelper = () => 0;\n" });
+    install(root, "@me/over", {
+      manifest: {
+        gwen: { moduleOptional: true },
+        peerDependencies: { "@me/helper": "*", "@gwenjs/physics-core": "*" },
+      },
+    });
+    install(root, "@me/strict");
+    const server = await serve(root);
+
+    for (const [file, pkg] of [
+      ["src/helper.ts", "@me/helper"],
+      ["src/over.ts", "@me/over"],
+    ] as const) {
+      expect([pkg, await ask(server, file, importing(pkg))]).toEqual([pkg, "accepted"]);
+    }
+    const core = 'import * as core from "@gwenjs/physics-core";\nexport const all = core;\n';
+    expect(await ask(server, "src/core.ts", core)).toBe("accepted");
+    expect(codeOf(await ask(server, "src/strict.ts", importing("@me/strict")))).toBe(CODE);
+  });
+
+  it("a package above the root", async () => {
+    const above = (root: string): void => {
+      const workspace = path.dirname(root);
+      install(workspace, "@me/thing");
+      rmSync(path.join(root, "node_modules", "@gwenjs", "physics2d"));
+      for (const name of ["kit", "physics2d"]) {
+        link(path.join(LINKED, name), path.join(workspace, "node_modules", "@gwenjs", name));
+      }
+    };
+    const listed = game("modules: [thing(), physics2d()]", [
+      listing("thing", "@me/thing"),
+      listing("physics2d", "@gwenjs/physics2d"),
+    ]);
+    const bare = game('modules: [], engine: { variant: "physics2d" }');
+    above(listed);
+    above(bare);
+    const body =
+      'import { useDynamicBody } from "@gwenjs/physics2d";\nexport const b = useDynamicBody;\n';
+
+    const accepting = await serve(listed);
+    expect(await ask(accepting, "src/thing.ts", importing("@me/thing"))).toBe("accepted");
+    expect(await ask(accepting, "src/body.ts", body)).toBe("accepted");
+    const refusing = await serve(bare);
+    expect(codeOf(await ask(refusing, "src/thing.ts", importing("@me/thing")))).toBe(CODE);
+    expect(codeOf(await ask(refusing, "src/body.ts", body))).toBe(PHYSICS_CODE);
+  });
+
+  it("physics gets lines once", async () => {
+    const body =
+      'import { useDynamicBody } from "@gwenjs/physics2d";\nexport const b = useDynamicBody;\n';
+    const light = game();
+    const pinned = game('modules: [], engine: { variant: "physics2d" }');
+
+    for (const root of [light, pinned]) {
+      const server = await serve(root);
+      for (const file of ["src/body.ts", "src/body.test.ts"]) {
+        const refusal = await ask(server, file, body);
+        expect(codeOf(refusal)).toBe(PHYSICS_CODE);
+        expect(refusal).toContain('import physics2d from "@gwenjs/physics2d/module"');
+        expect(refusal).toContain("modules: [physics2d()]");
+        expect(refusal).not.toContain("plugins");
+        expect(refusal).not.toContain(CODE);
+      }
+    }
+  });
+
+  it("package.json is read once", async () => {
+    const root = game();
+    install(root, "@me/late", { plain: true });
+    install(root, "@me/early");
+    const rewrite = (name: string, options: Package): void => {
+      write(root, `node_modules/${name}/package.json`, manifestOf(name, options));
+    };
+    const server = await serve(root);
+    /** A package that is absent fails in Vite's resolver, after the guard passed it. */
+    const miss = await ask(server, "src/miss.ts", importing("@me/absent")).catch(String);
+    expect(miss).toContain("@me/absent");
+    expect(miss).not.toContain(CODE);
+    expect(await ask(server, "src/late1.ts", importing("@me/late"))).toBe("accepted");
+    expect(codeOf(await ask(server, "src/early1.ts", importing("@me/early")))).toBe(CODE);
+
+    rewrite("@me/late", {});
+    rewrite("@me/early", { plain: true });
+    install(root, "@me/absent");
+
+    expect(await ask(server, "src/late2.ts", importing("@me/late"))).toBe("accepted");
+    expect(codeOf(await ask(server, "src/early2.ts", importing("@me/early")))).toBe(CODE);
+    expect(codeOf(await ask(server, "src/found.ts", importing("@me/absent")))).toBe(CODE);
+    await server.restart();
+    expect(codeOf(await ask(server, "src/late3.ts", importing("@me/late")))).toBe(CODE);
+    expect(await ask(server, "src/early3.ts", importing("@me/early"))).toBe("accepted");
+  });
+
+  it("refused restart keeps", async () => {
+    const root = game("modules: [thing()]", [listing("thing", "@me/thing")]);
+    install(root, "@me/thing");
+    install(root, "@me/other");
+    const server = await serve(root);
+    const logs: string[] = [];
+    server.config.logger.error = (message) => {
+      logs.push(message);
+    };
+
+    // It loads, then a Vite plugin of the game refuses the new server.
+    writeConfig(
+      root,
+      'modules: [], vite: { plugins: [{ name: "x", configureServer() { throw new Error("late"); } }] }',
+    );
+    await server.restart();
+
+    expect(logs).toContain("server restart failed");
+    expect(await ask(server, "src/thing.ts", importing("@me/thing"))).toBe("accepted");
+    expect(codeOf(await ask(server, "src/other.ts", importing("@me/other")))).toBe(CODE);
+  });
+});
