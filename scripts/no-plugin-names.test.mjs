@@ -99,6 +99,20 @@ test("refuses the platformer-2d kit and passes the word platformer", () => {
   assert.equal(out.status, 1);
 });
 
+test("refuses the canvas renderer and its service key, and passes renderer-core and the word canvas", () => {
+  const out = scan({
+    "packages/kit/src/a.ts":
+      'export const x = 1;\nimport "@gwenjs/renderer-canvas";\n// see @gwenjs/renderer-canvas\nconst k = "renderer:canvas";\n',
+    "packages/kit/src/b.ts":
+      '// the "renderer:canvas" key\nimport "@gwenjs/renderer-core";\nconst canvas = "canvas";\n',
+  });
+  assert.equal(
+    out.stdout,
+    "packages/kit/src/a.ts:2\npackages/kit/src/a.ts:3\npackages/kit/src/a.ts:4\n",
+  );
+  assert.equal(out.status, 1);
+});
+
 test("passes on the real tree", () => {
   const run = spawnSync(process.execPath, [script], { cwd: repo, encoding: "utf8" });
   assert.equal(run.stdout, "");

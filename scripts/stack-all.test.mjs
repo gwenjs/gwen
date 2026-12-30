@@ -156,3 +156,24 @@ test("the conformance matrix runs a kit with the profile kit, beside the plugins
   assert.equal(repositories?.includes("sprite"), true);
   assert.equal(repositories?.includes("platformer-2d"), true);
 });
+
+test("the conformance matrix runs renderer-canvas with the profile plugin", () => {
+  const text = read(join(root, ".github/workflows/ci.yml"));
+  const [, after = ""] = text.split("\n  plugin-conformance-matrix:\n");
+  const [job = ""] = after.split("\n    uses: ./.github/workflows/plugin-conformance.yml\n");
+  const repositories = /^ {8}repository: \[(.*)\]$/m.exec(job)?.[1].split(", ") ?? [];
+  assert.equal(repositories.includes("renderer-canvas"), true);
+  // An `include` entry is the only way to give a repository another profile or a `publish`.
+  assert.equal(job.includes("- repository: renderer-canvas"), false);
+});
+
+test("the stack run workflow publishes renderer-canvas before the kit, as one of twelve satellites", () => {
+  const text = read(workflowFile);
+  const published = [...text.matchAll(/--publish https:\/\/github\.com\/gwenjs\/([\w-]+)$/gm)].map(
+    (match) => match[1],
+  );
+  assert.equal(published.includes("renderer-canvas"), true);
+  assert.equal(published.indexOf("renderer-canvas") < published.indexOf("platformer-2d"), true);
+  assert.equal(published.length, 12);
+  assert.equal(text.includes("twelve satellites"), true);
+});
