@@ -14,7 +14,7 @@ import {
   gwenLocalPluginsPlugin,
   gwenAutoImportsPlugin,
   gwenHooksPlugin,
-  gwenDevStripPlugin,
+  gwenReleasePlugins,
   gwenEngineEntryPlugin,
   gwenWasmModulesDtsPlugin,
 } from "./plugins/index.js";
@@ -573,7 +573,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       },
       swap,
     ),
-    gwenDevStripPlugin(),
+    ...gwenReleasePlugins(),
     heldStart(gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }), swap),
     gwenHooksPlugin({ autoImports: _sharedAutoImports }),
     gwenLocalPluginsPlugin(localPluginsScan),
