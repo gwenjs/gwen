@@ -86,7 +86,8 @@ All inputs are optional.
 | `gwen-ref` | string | `v1-alpha` | Ref of gwenjs/gwen for `scripts/stack`. A branch name when the stack run is looked up. |
 | `stack` | boolean | `true` | Install the framework from the stack tarballs. `false` installs from the lockfile. |
 | `stack-from-current-run` | boolean | `false` | Take `stack-tarballs` from the current workflow run. The gwen self-test uses it. |
-| `profile` | string | `plugin` | Profile of `gwen-conformance`, `plugin` or `package`. |
+| `profile` | string | `plugin` | Profile of `gwen-conformance`, `plugin`, `package` or `kit`. |
+| `publish` | string | `""` | Repository names of gwenjs, separated by spaces, published in the throw-away registry before the install. Stack only. |
 | `node-version` | string | `"22"` | Node.js version. |
 | `working-directory` | string | `"."` | Directory of the package, relative to the repository root. |
 | `repository` | string | `""` | Repository to check out, as `owner/name`. Empty checks out the calling repository. The gwen matrix job uses it. |
@@ -97,10 +98,10 @@ The workflow sets `permissions: contents: read`. The job times out after ten min
 
 ### What the job does
 
-The job stops at once when `profile` is not `plugin` or `package`. Then:
+The job stops at once when `profile` is not `plugin`, `package` or `kit`, or when a name in `publish` does not match `[A-Za-z0-9-]+`. Then:
 
-- With `stack: true`, it fetches `scripts/stack` from gwenjs/gwen and finds the latest green push run of `ci.yml` on `gwen-ref`. A list of runs from GitHub can be old, so it reads the last 60 commits of the branch from git and asks for the run of each commit. It stops with `old answer of GitHub` when a commit has a GitHub Actions check and no push run. It downloads `stack-tarballs` from that run. Inside the throw-away registry that `scripts/stack/registry.mjs` serves, it runs `pnpm build` and `pnpm exec gwen-conformance check --profile "$PROFILE" --lockfile-base HEAD`. For profile `plugin`, it then runs `pnpm test` and `pnpm run --if-present test:wasm`.
-- With `stack: false`, it runs `pnpm install --frozen-lockfile` and `pnpm build`. Then it runs the same check without `--lockfile-base`, and the same tests for profile `plugin`.
+- With `stack: true`, it fetches `scripts/stack` from gwenjs/gwen and finds the latest green push run of `ci.yml` on `gwen-ref`. A list of runs from GitHub can be old, so it reads the last 60 commits of the branch from git and asks for the run of each commit. It stops with `old answer of GitHub` when a commit has a GitHub Actions check and no push run. It downloads `stack-tarballs` from that run. Inside the throw-away registry that `scripts/stack/registry.mjs` serves, it runs `pnpm build` and `pnpm exec gwen-conformance check --profile "$PROFILE" --lockfile-base HEAD`. For profiles `plugin` and `kit`, it then runs `pnpm test` and `pnpm run --if-present test:wasm`. With `publish` set, each named repository is built and published in that registry first, and the job takes the `@gwenjs` entries out of `pnpm-lock.yaml` before the install. The other entries stay.
+- With `stack: false`, it runs `pnpm install --frozen-lockfile` and `pnpm build`. Then it runs the same check without `--lockfile-base`, and the same tests for profiles `plugin` and `kit`. It does not use `publish`.
 
 Add `conformance` to the `needs` of the `ci-status` job of your repository. gwen does the same for its own self-test in `.github/workflows/ci.yml`.
 
