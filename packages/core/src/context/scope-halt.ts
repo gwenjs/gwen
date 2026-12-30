@@ -75,6 +75,12 @@ async function drainStops(
   }
 }
 
+/**
+ * By real engine, what ends the actors it still holds, set by the actor runtime. `engine.stop()`
+ * runs it once every function of {@link runStops} ran: the actors of a scene left with it.
+ */
+export const actorEnds = new WeakMap<object, () => void>();
+
 /** Set the slot from the awake scenes: one scene is the slot, none or several leave it null. */
 function refresh(slot: FrameSlot): void {
   slot.scope = slot.awake.length === 1 ? (slot.awake[0] ?? null) : null;
