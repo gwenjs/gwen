@@ -180,9 +180,12 @@ describe("app layout", () => {
     expect(declared.filter((name) => MOVED_NAMES.includes(name))).toEqual([]);
     expect(exportedNames(file)).toEqual(["GwenApp"]);
     const imports = relativeImports(file);
+    // The reading of a project, moved out of `app.ts`, holds the imports of these two children.
+    const reading = relativeImports(path.join(srcRoot, "module-inspect.ts"));
     for (const [child, names] of Object.entries(CHILD_EXPORTS)) {
       const specifier = `./${child.replace(/\.ts$/, "")}`;
-      expect((imports.get(specifier) ?? []).sort(), `app.ts imports from ${specifier}`).toEqual(
+      const moved = child === "module-prepare.ts" || child === "module-import.ts";
+      expect(((moved ? reading : imports).get(specifier) ?? []).sort(), specifier).toEqual(
         [...names].sort(),
       );
     }

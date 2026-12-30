@@ -53,6 +53,25 @@ export interface InstalledModule {
   readonly sources: readonly OptionSource[];
 }
 
+/** One slot made by `optionalModule` that names its package. */
+export interface InspectedSlot {
+  readonly at: string;
+  readonly package: string;
+  readonly askedBy: string;
+  /** `off`: turned off. `missing`: its package keeps it empty. `on`: else. */
+  state: "on" | "off" | "missing";
+}
+
+/** For a slot or a local file that does not load. `slots` are the ones with a wrong package. */
+export type LoadFailure = (
+  error: unknown,
+  slots: readonly RefusedSlot[],
+  at: { readonly path: string; readonly owner: string },
+) => undefined;
+
+/** The value of a `load` that threw, in a reading that goes on: the slot stays empty. */
+const FAILED = Symbol("a load that threw");
+
 /** The modules of a project once every `modules()` gives the same ones, and what to refuse. */
 interface Graph {
   readonly loaded: LoadedModule[];
@@ -63,6 +82,7 @@ interface Graph {
   readonly above: Above;
   /** The optional slots on at the last read that their package keeps empty. */
   readonly refused: readonly RefusedSlot[];
+  readonly optional: readonly InspectedSlot[];
 }
 
 /** The optional slots of one build. */
@@ -70,7 +90,8 @@ interface Loads {
   /** By owner and slot: the last call of `load`, and the options of the owner then, as text. */
   readonly given: Map<string, { owner: string; options: string; value: unknown; calls: number }>;
   /** The calls of `load` the last read asks for. */
-  due: (() => Promise<void>)[];
+  due: ((wrong: readonly RefusedSlot[]) => Promise<void>)[];
+  readonly failed: LoadFailure;
   /** `meta.name` of the modules that a call of `load` replaced by another one. */
   readonly replaced: string[];
   /** The folder of the game, where the packages of the slots are looked for. */
@@ -78,6 +99,7 @@ interface Loads {
   /** The modules of the current read, and its slots that their package keeps empty. */
   bringers: Bringers;
   refused: (SlotPackage & { readonly path: string })[];
+  optional: InspectedSlot[];
 }
 
 /** A `modules()` that still changes after this many reads is not pure. */
@@ -186,6 +208,7 @@ function loadedEntry(
   options: string,
   loads: Loads,
   issues: GwenConfigIssue[],
+  listed: InspectedSlot | undefined,
 ) {
   const { owner, path } = at;
   return () => {
@@ -195,6 +218,7 @@ function loadedEntry(
         ? readSlotIssue(loads.root, loads.bringers, owner, slot.package)
         : undefined;
     if (found !== undefined) {
+      if (listed !== undefined) listed.state = "missing";
       // A required peer has no slot: `checkBrought` reports it.
       if (found.issue.optional) {
         loads.refused.push({ issue: { ...found.issue, at: path }, add: found.add, path });
@@ -205,8 +229,11 @@ function loadedEntry(
     const held = loads.given.get(key);
     const calls = held?.calls ?? 0;
     if (held?.options !== options && calls < READS) {
-      loads.due.push(async () => {
-        const value = await loadSlot(slot, path, owner);
+      loads.due.push(async (wrong) => {
+        const value = await loadSlot(slot, path, owner).catch((error: unknown) => {
+          loads.failed(error, wrong, { path, owner });
+          return FAILED;
+        });
         const before = moduleOf(held?.value);
         if (before !== undefined && moduleOf(value) !== before) {
           loads.replaced.push(before.meta.name);
@@ -217,7 +244,7 @@ function loadedEntry(
       const expected = `options of "${owner}" that stop changing`;
       issues.push({ path, expected, received: `others after ${READS} calls of \`load\``, owner });
     }
-    if (held === undefined) return undefined;
+    if (held === undefined || held.value === FAILED) return undefined;
     if (isModuleEntryValue(held.value)) return held.value;
     const expected = "`load` that gives a module, called or bare";
     issues.push({ path, expected, received: formatReceived(held.value), owner });
@@ -265,12 +292,20 @@ async function slotsOf(
       refuse(path, "a module, called or bare, false or undefined", formatReceived(value));
       continue;
     }
+    let listed: InspectedSlot | undefined;
+    if (typeof lazy?.package === "string") {
+      listed = { at: path, package: lazy.package, askedBy: owner, state: "on" };
+      loads.optional.push(listed);
+    }
     const entry =
       lazy === undefined
         ? () => held
-        : loadedEntry(lazy, { owner, name: slot, path }, asked, loads, issues);
+        : loadedEntry(lazy, { owner, name: slot, path }, asked, loads, issues, listed);
     const writes = written.filter((write) => write.slot === slot);
-    const from = { optional: lazy !== undefined, entry };
+    const off = () => {
+      if (listed !== undefined) listed.state = "off";
+    };
+    const from = { optional: lazy !== undefined, entry, off };
     slots.push(...changedSlot(owner, path, from, writes, higher, issues));
   }
   return slots;
@@ -436,7 +471,7 @@ export async function resolveModuleGraph(
   roots: readonly LoadedModule[],
   defaults: readonly LoadedModule[],
   config: ResolvedGwenConfig,
-  packages: Pick<PackageGate, "root" | "failed">,
+  packages: Pick<PackageGate, "root"> & { readonly failed: LoadFailure },
 ): Promise<Graph> {
   const refused = (path: string, expected: string, received: string, owner: string): Graph => ({
     loaded: [...roots],
@@ -445,12 +480,14 @@ export async function resolveModuleGraph(
     authors: new Map(),
     above: () => false,
     refused: [],
+    optional: [],
   });
   const text = (slots: readonly Slot[] = []) => inspect(slots, UNCUT);
   let slots = new Map<string, readonly Slot[]>();
   const given: Loads["given"] = new Map();
-  const none = { bringers: new Map(), refused: [] };
-  const loads: Loads = { given, due: [], replaced: [], root: packages.root, ...none };
+  const none = { bringers: new Map(), refused: [], optional: [] };
+  const { root, failed } = packages;
+  const loads: Loads = { given, due: [], replaced: [], root, failed, ...none };
   for (let read = 1; ; ) {
     const nodes = walk(roots, slots);
     const order = orderOf(nodes);
@@ -460,6 +497,7 @@ export async function resolveModuleGraph(
     loads.due = [];
     loads.bringers = nodes;
     loads.refused = [];
+    loads.optional = [];
     for (const [name, node] of nodes) {
       next.set(name, await slotsOf(node, order, reach, loads, issues));
     }
@@ -470,9 +508,7 @@ export async function resolveModuleGraph(
       const wrong = refusedSlots(nodes, loads).filter(
         ({ issue }) => issue.problem.kind === "range" || issue.problem.kind === "copies",
       );
-      for (const load of loads.due) {
-        await load().catch((error: unknown) => packages.failed(error, wrong));
-      }
+      for (const load of loads.due) await load(wrong);
       // The module in place of another one loads its own slots: they are read again from the roots.
       if (forgetReplaced(loads, reach)) slots = new Map();
       continue;
@@ -504,7 +540,8 @@ export async function resolveModuleGraph(
       }
       const loaded = flatten(roots, nodes, order);
       const refused = refusedSlots(nodes, loads);
-      return { loaded, issues, replaced, authors, above: higher, refused };
+      const { optional } = loads;
+      return { loaded, issues, replaced, authors, above: higher, refused, optional };
     }
     if (read === READS) {
       const expected = "`modules()` that gives the same modules for the same options";

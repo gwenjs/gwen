@@ -16,20 +16,17 @@ import {
   type GwenSourceTransform,
 } from "@gwenjs/kit/module";
 import { createHooks } from "hookable";
-import { createJiti } from "jiti";
 import { mkdirSync } from "node:fs";
 import { GWEN_ENV_DTS } from "./env-dts.js";
 import { writeIfChanged, writeScenesDts } from "./scenes-dts.js";
 import { generateAutoImportsDts, generateDefaultModulesDts } from "./types-files";
 import { generateContractsDts } from "./contract-types";
 import { resolve, join } from "node:path";
-import { inferModuleName, scanLocalModuleFiles } from "./local-modules";
-import { readConfigFile, readExplicitVariant, type ResolvedGwenConfig } from "./config";
-import { defaultCoreBuild, resolveCoreBuild, type CoreBuildResolution } from "./core-build";
+import { readConfigFile, type ResolvedGwenConfig } from "./config";
+import { defaultCoreBuild, type CoreBuildResolution } from "./core-build";
 import { GwenAppConfigError } from "./config-error";
 import { checkPluginDeclaration, storedPluginDeclaration } from "./plugin-declaration";
 import { BOOTSTRAP_PLUGIN_NAMES } from "./default-modules";
-import { loadDefaultModules, loadProviderModules } from "./module-load";
 import { AppErrorCodes, causeText } from "./error-codes";
 import { FRAMEWORK_PROVIDERS, type FrameworkProviderTable } from "./framework-providers";
 import {
@@ -40,17 +37,17 @@ import {
 import { isRecord, quotedTransformName, isTransformName } from "./kit-validators";
 import { registeredOwner, sourceTransformInvalid } from "./kit-validators";
 import { sourceTransformDuplicate, checkVitePlugin } from "./kit-validators";
-import { prepareModules, type LoadedModule } from "./module-prepare";
 import { freezeResolved } from "./config-freeze";
-import { linkContracts, type ContractClash } from "./contracts";
-import { loadModule } from "./module-import";
+import type { ContractClash } from "./contracts";
 import { loadConfigEntries } from "./module-entry-value";
-import { installedModules, resolveModuleGraph, type InstalledModule } from "./module-graph";
+import { installedModules, type InstalledModule } from "./module-graph";
+import { inspectProject, readProject, type ProjectInspection } from "./module-inspect";
 import { PackageGate } from "./package-gate";
 import type { PackageIssue } from "./package-issues";
 import { generateGwenTsConfig } from "./gwen-dir";
 import type { ReplacedList } from "./module-conflicts";
 import { FeatureRegistry } from "./features";
+import type { GwenModuleEntry } from "./types";
 
 // ─── GwenApp ──────────────────────────────────────────────────────────────────
 
@@ -261,42 +258,15 @@ export class GwenApp {
    * ```
    */
   async setupModules(config: ResolvedGwenConfig, options?: { root?: string }): Promise<void> {
-    const root = options?.root ?? process.cwd();
-    this._packages.checkListed(root);
-    const loaded: LoadedModule[] = loadConfigEntries(config.modules ?? []);
-
-    if (config.localModulesDir !== false) {
-      const dir = resolve(root, config.localModulesDir ?? "src/modules");
-      const files = scanLocalModuleFiles(dir);
-      if (files.length > 0) {
-        const jiti = createJiti(root, { fsCache: false, moduleCache: false });
-        for (const file of files) {
-          const inferred = inferModuleName(file, dir);
-          const loadedMod = await loadModule(
-            inferred,
-            () => jiti.import(file, { default: true }),
-            file,
-          ).catch(this._packages.failed);
-          const explicit = loadedMod.meta?.name;
-          const name = typeof explicit === "string" && explicit !== "" ? explicit : inferred;
-          const named: AnyGwenModule = { ...loadedMod, meta: { ...loadedMod.meta, name } };
-          loaded.push({ name: named.meta.name, mod: named });
-        }
-      }
-    }
-
-    const defaults = await loadDefaultModules();
+    const { defaults, graph, prepared, picked, linked, runs, issues } = await readProject(config, {
+      root: options?.root ?? process.cwd(),
+      providers: this._providers,
+      packages: this._packages,
+      features: this.features,
+      entries: () => loadConfigEntries(config.modules ?? []),
+      failed: this._packages.failed,
+    });
     this._defaultModuleNames = new Set(defaults.map((each) => each.name));
-
-    const graph = await resolveModuleGraph(loaded, defaults, config, this._packages);
-    this._packages.checkBrought(root, graph);
-    const sources = await loadProviderModules(this._providers);
-    const prepared = prepareModules(config, defaults, graph.loaded, this.features, sources);
-    const picked = resolveCoreBuild(graph.loaded, readExplicitVariant(config));
-    const runs = [...prepared.builtIn, ...prepared.users];
-    const running = runs.map((run) => run.mod);
-    const linked = linkContracts(running, config.contracts, readConfigFile(config));
-    const issues = [...graph.issues, ...prepared.issues, ...picked.issues, ...linked.issues];
     if (issues.length > 0) throw new GwenAppConfigError(readConfigFile(config), issues);
     this._coreBuild = picked.resolution;
     this._contractLinks = linked.links;
@@ -324,6 +294,17 @@ export class GwenApp {
     }
 
     await this.buildHooks.callHook("build:done");
+  }
+
+  /**
+   * Reads the project as {@link GwenApp.setupModules} does: no `setup`, no throw, no change.
+   * `options.extra` entries are read as if `config.modules` listed them last.
+   */
+  inspect(
+    config: ResolvedGwenConfig,
+    options: { root: string; extra?: readonly GwenModuleEntry[] },
+  ): Promise<ProjectInspection> {
+    return inspectProject(config, options, this._providers);
   }
 
   /** Installs the framework providers the declarations require, see `provider-resolution.ts`. */

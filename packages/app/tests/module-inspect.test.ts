@@ -325,10 +325,8 @@ describe("app.inspect", () => {
       ...names.map((name) => plugin(`fix-${name}`, "1.0.0")),
       kitManifest("fix-platformer", { "fix-need": "^1.0.0" }),
     ]);
-    const unnamed: GwenBroughtModules = Object.assign(
-      {},
-      { old: { kind: "gwen:optional-slot", load: async () => leaf("old") } },
-    );
+    const unnamed: GwenBroughtModules = {};
+    Object.assign(unnamed, { old: { kind: "gwen:optional-slot", load: async () => leaf("old") } });
     const platformer = kit("fix-platformer", () => ({
       on: slot("on"),
       off: slot("off"),

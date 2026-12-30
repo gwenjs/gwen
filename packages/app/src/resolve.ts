@@ -21,6 +21,7 @@ export { loadRawGwenConfig, GwenConfigLoadError } from "./config-loader";
 export type { RawGwenConfig } from "./config-loader";
 export type { GwenUserConfig, ResolvedGwenConfig, GwenModuleEntry, GwenBuildHooks } from "./types";
 export { GwenApp } from "./app";
+export type { ProjectInspection } from "./module-inspect";
 export type { InstalledModule } from "./module-graph";
 export type { OptionSource } from "./module-sources";
 export { inferModuleName, scanLocalModuleFiles } from "./local-modules";
