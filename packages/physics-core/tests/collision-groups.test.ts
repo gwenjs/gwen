@@ -1,29 +1,34 @@
 /**
- * defineCollisions builds the bit masks of a table of groups.
+ * defineCollisions builds the groups of a table and what each one lists.
  */
 
 import { GwenError } from "@gwenjs/schema";
 import { describe, expect, it } from "vitest";
-import { listed, masks } from "../src/collision-groups.js";
+import { listed } from "../src/collision-groups.js";
 import * as api from "../src/index.js";
 
-/** The masks of a collider with no group. */
-const NO_GROUP = { membership: 0xffffffff, filter: 0xffffffff };
+/** The bits of a collider with no group. */
+const NO_GROUP = [0xffffffff, 0xffffffff] as const;
 
-interface Masks {
-  readonly membership: number;
-  readonly filter: number;
+type Bits = readonly [membership: number, filter: number];
+
+/** The rule of the solver: one side of the pair accepts the other. */
+function touches(a: Bits, b: Bits): boolean {
+  return (a[0] & b[1]) !== 0 || (b[0] & a[1]) !== 0;
 }
 
-/** The masks of a group inside its own table. */
-function masksOf(group: api.PhysicsGroup): Masks {
-  const [membership, filter] = group[masks];
-  return { membership, filter };
+/** Each group of `groups` with the bits one world gives it. */
+function inAWorld(groups: readonly api.PhysicsGroup[]) {
+  const world = new api.WorldGroups();
+  const owner = { log: { warn: () => {} } };
+  return groups.map((group) => ({ name: group.name, bits: world.bitsOf({ group }, owner) }));
 }
 
-/** The rule of the solver: both sides of the pair accept the other. */
-function touches(a: Masks, b: Masks): boolean {
-  return (a.membership & b.filter) !== 0 && (b.membership & a.filter) !== 0;
+/** The names each group of a table lists. */
+function links(table: Readonly<Record<string, api.PhysicsGroup>>) {
+  return Object.fromEntries(
+    Object.values(table).map((group) => [group.name, group[listed].map(({ name }) => name)]),
+  );
 }
 
 /** Builds the table, after the check that the function exists. */
@@ -34,11 +39,11 @@ function define(table: Record<string, readonly string[]>) {
 
 /** Every pair of groups that touch, a group with itself included. */
 function linkedPairs(table: Record<string, readonly string[]>): string[] {
-  const groups = Object.values(define(table));
+  const groups = inAWorld(Object.values(define(table)));
   return groups.flatMap((a, index) =>
     groups
       .slice(index)
-      .filter((b) => touches(masksOf(a), masksOf(b)))
+      .filter((b) => touches(a.bits, b.bits))
       .map((b) => `${a.name}+${b.name}`),
   );
 }
@@ -68,31 +73,25 @@ function refusal(table: Record<string, readonly string[]>): string {
 
 describe("defineCollisions", () => {
   it("one side of the table links both groups", () => {
-    const groups = define({
+    const oneSide = {
       player: ["ground", "enemy"],
       enemy: ["player"],
       bullet: ["enemy"],
       ground: [],
-    });
-    const expected = {
-      player: { membership: 1, filter: 2 | 8 },
-      enemy: { membership: 2, filter: 1 | 4 },
-      bullet: { membership: 4, filter: 2 },
-      ground: { membership: 8, filter: 1 },
     };
-    const all = (table: typeof groups) =>
-      Object.fromEntries(Object.values(table).map((group) => [group.name, masksOf(group)]));
-    expect(all(groups)).toEqual(expected);
+    const groups = define(oneSide);
+    expect(links(groups)).toEqual(oneSide);
     for (const group of Object.values(groups)) {
       expect(Object.isFrozen(group)).toBe(true);
     }
-    const bothSides = define({
+    const bothSides = {
       player: ["ground", "enemy"],
       enemy: ["player", "bullet"],
       bullet: ["enemy"],
       ground: ["player"],
-    });
-    expect(all(bothSides)).toEqual(expected);
+    };
+    const pairs = ["player+enemy", "player+ground", "enemy+bullet"];
+    expect([linkedPairs(oneSide), linkedPairs(bothSides)]).toEqual([pairs, pairs]);
   });
 
   it("a group that is not listed is not linked", () => {
@@ -105,15 +104,14 @@ describe("defineCollisions", () => {
   it("a group linked to nothing still matches a collider with no group", () => {
     const table = unlinked(32);
     expect(linkedPairs(table)).toEqual([]);
-    const groups = Object.values(define(table));
-    expect(groups.filter((group) => touches(masksOf(group), NO_GROUP))).toHaveLength(32);
-    expect(groups.map((group) => masksOf(group).filter)).toEqual(
-      groups.map((_, index) => (1 << ((index + 1) % 32)) >>> 0),
-    );
+    const groups = inAWorld(Object.values(define(table)));
+    expect(groups.filter(({ bits }) => touches(bits, NO_GROUP))).toHaveLength(32);
 
     const mixed = { pickup: [], player: ["ground"], ground: [], wall: ["wall"], decor: [] };
     expect(linkedPairs(mixed)).toEqual(["player+ground", "wall+wall"]);
-    const meetNone = Object.values(define(mixed)).filter((g) => touches(masksOf(g), NO_GROUP));
+    const meetNone = inAWorld(Object.values(define(mixed))).filter((g) =>
+      touches(g.bits, NO_GROUP),
+    );
     expect(meetNone).toHaveLength(5);
   });
 
@@ -124,9 +122,8 @@ describe("defineCollisions", () => {
     expect(Object.keys(define(unlinked(32)))).toHaveLength(32);
 
     const full = define({ ...unlinked(32), g0: ["g31"] });
-    expect(full["g31"]?.[masks]).toEqual([0x80000000, 1]);
-    expect(full["g0"]?.[masks][1]).toBe(0x80000000);
-    expect(define(unlinked(32))["g30"]?.[masks][1]).toBe(0x80000000);
+    expect(full["g0"]?.[listed]).toEqual([full["g31"]]);
+    expect(full["g31"]?.[listed]).toEqual([]);
   });
 
   it("an unknown linked name throws", () => {
@@ -139,10 +136,7 @@ describe("defineCollisions", () => {
 
     const declared = define({ constructor: ["toString"], toString: [] });
     expect(Object.keys(declared)).toEqual(["constructor", "toString"]);
-    expect(Object.values(declared).map((group) => [...group[masks]])).toEqual([
-      [1, 2],
-      [2, 1],
-    ]);
+    expect(links(declared)).toEqual({ constructor: ["toString"], toString: [] });
   });
 
   it("non-group link", () => {
@@ -170,6 +164,15 @@ describe("defineCollisions", () => {
     }
   });
 
+  it("no one table class", () => {
+    expect(api).not.toHaveProperty("CollisionBits");
+    // A group keeps no mask and no text of its table: its bits are those of a world.
+    const { player } = api.defineCollisions({ player: ["ground"], ground: [] });
+    const kept = Object.getOwnPropertySymbols(player).map((symbol) => symbol.description);
+    const dev = __GWEN_DEV__ ? ["gwen.physicsDevKey"] : [];
+    expect(kept.sort()).toEqual([...dev, "gwen.physicsLinks"]);
+  });
+
   it("group has name only", () => {
     const { player } = api.defineCollisions({ player: ["ground"], ground: [] });
     expect(Object.keys(player)).toEqual(["name"]);
@@ -191,15 +194,13 @@ describe("linkGroups", () => {
     const hero = single("hero");
     const enemy = single("enemy");
     const solo = single("solo");
-    const before = [hero, enemy, solo].map(masksOf);
     api.linkGroups(hero, enemy);
     api.linkGroups(hero, enemy);
     api.linkGroups(enemy, hero);
     api.linkGroups(solo, solo);
     api.linkGroups(solo, solo);
-    const links = (group: api.PhysicsGroup) => group[listed].map(({ name }) => name);
-    expect([hero, enemy, solo].map(links)).toEqual([["enemy"], ["hero"], ["solo"]]);
-    expect([hero, enemy, solo].map(masksOf)).toEqual(before);
+    const names = (group: api.PhysicsGroup) => group[listed].map(({ name }) => name);
+    expect([hero, enemy, solo].map(names)).toEqual([["enemy"], ["hero"], ["solo"]]);
     expect([hero, enemy, solo].map((group) => Object.isFrozen(group))).toEqual([true, true, true]);
   });
 
