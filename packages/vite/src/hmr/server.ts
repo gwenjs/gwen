@@ -1,6 +1,8 @@
+import { existsSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { ViteDevServer } from "vite";
 import { ViteErrorCodes } from "../errors.generated.js";
+import { followFirstScan } from "./first-scan.js";
 import type { GwenHmrReload } from "./runtime.js";
 
 const RELOAD_EVENT = "gwen:hmr-reload";
@@ -123,11 +125,17 @@ export function listen(
 
 export function watchFileList(
   server: WatchServer,
-  spec: { dir: () => string | false; virtual: string },
+  /** `flat`: no sub-folder, and a file saved during the first scan is told as a `change`. */
+  spec: { dir: () => string | false; virtual: string; flat?: boolean },
 ): () => void {
-  return listen(server, ["add", "unlink"], (event, file) => {
+  // The watcher and the first comparisons can both tell an event. And the first read of the
+  // watcher drops a file given to it meanwhile: a file told as added that is there was not removed.
+  const last = new Map<string, string>();
+  const off = listen(server, ["add", "unlink"], (event, file) => {
     const dir = spec.dir();
-    if (dir === false || !underDir(dir, file)) return;
+    if (dir === false || !underDir(dir, file) || last.get(file) === event) return;
+    if (event === "unlink" && last.get(file) === "add" && existsSync(file)) return;
+    last.set(file, event);
     const mod = server.moduleGraph.getModuleById(spec.virtual);
     if (mod !== undefined && mod !== null) server.moduleGraph.invalidateModule(mod);
     const shown = shownPath(server.config.root, file);
@@ -137,6 +145,12 @@ export function watchFileList(
       reason: `${shown} was ${event === "add" ? "added" : "removed"}`,
     });
   });
+  // After the listener: what the comparisons send reaches it.
+  const stop = followFirstScan(server, spec);
+  return () => {
+    off();
+    stop();
+  };
 }
 
 const VERB = { change: "changed", add: "was added", unlink: "was removed" } as const;
