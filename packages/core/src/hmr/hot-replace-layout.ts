@@ -1,7 +1,7 @@
 import type { LayoutDefinition, PlaceHandle } from "../actor/runtime/types.js";
 import { isLive, settle } from "./frame.js";
-import { layoutRecordOf } from "./layout-installs.js";
-import { HOT_LAYOUT } from "../actor/runtime/dev-seam.js";
+import { layoutRecordOf, moveLayoutInstalls } from "./layout-installs.js";
+import { HOT_LAYOUT, type LayoutInstall } from "../actor/runtime/dev-seam.js";
 import type { GwenHotReport } from "./types.js";
 
 function applied(name: string, count: number, failed = 0): GwenHotReport {
@@ -19,7 +19,8 @@ function applied(name: string, count: number, failed = 0): GwenHotReport {
  * `prev` and `next` both reach the handles, and both read the factory the root holds. A layout
  * nothing loaded applies with count 0, and its next load runs the new factory. Another layout
  * name and a production build apply with count 0 and change nothing. A swap asked
- * during a frame applies after that frame.
+ * during a frame applies after that frame. Handles loaded from `next` before the swap run its
+ * factory already: they are not loaded again, and the next swap reaches them.
  *
  * @param prev - The definition `defineLayout` returned before the edit.
  * @param next - The definition `defineLayout` returned after the edit, with the same name.
@@ -43,8 +44,14 @@ export async function hotReplaceLayout<Refs extends Record<string, PlaceHandle<u
   });
   if (!engines.every(isLive)) return reload();
 
+  /** Handles `next` made before this swap. */
+  const early = new Set<LayoutInstall>();
   /** Every handle of `prev`, loaded or still to make, reads the factory of `next`. */
   const adopt = (): void => {
+    const own = layoutRecordOf(next);
+    if (own !== undefined) {
+      for (const install of moveLayoutInstalls(own, record)) early.add(install);
+    }
     const factory = next._factory;
     record.root._factory = factory;
     // `next` keeps reading the root. A getter on the root would call itself.
@@ -65,7 +72,7 @@ export async function hotReplaceLayout<Refs extends Record<string, PlaceHandle<u
     if (!(await settle(engine))) return reload();
     adopt();
     for (const install of Array.from(record.installs)) {
-      if (install.engine !== engine) continue;
+      if (install.engine !== engine || early.has(install)) continue;
       const outcome = await install.reload();
       if (outcome === "loaded") count++;
       else if (outcome === "failed") failed++;
