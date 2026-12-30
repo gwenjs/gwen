@@ -271,13 +271,13 @@ test("body with no height keeps the page size", async ({ page }) => {
   await open(page, bare);
   expect(await page.evaluate(() => document.body.clientHeight)).toBe(0);
   // Side by side: the width of `body`, 8px of margin on each side, and the height of the page.
-  expect(await told(page, "page")).toEqual(["1264x720@1"]);
+  expect(await told(page, "page")).toEqual(["1264x704@1"]);
 
   await clearLog(page);
   await page.setViewportSize({ width: 800, height: 500 });
   await expect.poll(async () => (await told(page, "page")).length).toBeGreaterThan(0);
   await settle(page);
-  expect(await told(page, "page")).toEqual(["784x500@1"]);
+  expect(await told(page, "page")).toEqual(["784x484@1"]);
 
   await clearLog(page);
   await page.addStyleTag({ content: "body { height: 200px }" });
@@ -298,31 +298,31 @@ const bodyHeight = (page: Page): Promise<number> => page.evaluate(() => document
 test("content in a body with no height", async ({ page }) => {
   await open(page, written);
   expect(await bodyHeight(page)).toBeGreaterThan(0);
-  expect.soft(await lastTold(page, "page")).toBe("1264x720@1");
+  expect.soft(await lastTold(page, "page")).toBe("1264x704@1");
 
   const add = () => page.evaluate(() => void document.body.append(document.createElement("input")));
   const remove = () => page.evaluate(() => document.querySelector("input")?.remove());
   await add();
   await settle(page);
-  expect.soft(await lastTold(page, "page")).toBe("1264x720@1");
+  expect.soft(await lastTold(page, "page")).toBe("1264x704@1");
   await remove();
   await settle(page);
-  expect.soft(await lastTold(page, "page")).toBe("1264x720@1");
+  expect.soft(await lastTold(page, "page")).toBe("1264x704@1");
 
   // With padding and no height, `body` is as tall as its padding when empty, not 0.
   await sheet(page, "body { padding: 10px }");
   await page.evaluate(() => document.querySelector("div")?.remove());
   await settle(page);
   expect(await bodyHeight(page)).toBe(20);
-  expect.soft(await lastTold(page, "page")).toBe("1264x720@1");
+  expect.soft(await lastTold(page, "page")).toBe("1264x704@1");
   await add();
   await settle(page);
-  expect.soft(await lastTold(page, "page")).toBe("1264x720@1");
+  expect.soft(await lastTold(page, "page")).toBe("1264x704@1");
   await page.setViewportSize({ width: 800, height: 500 });
-  await expect.soft.poll(() => lastTold(page, "page")).toBe("784x500@1");
+  await expect.soft.poll(() => lastTold(page, "page")).toBe("784x484@1");
   await remove();
   await settle(page);
-  expect.soft(await lastTold(page, "page")).toBe("784x500@1");
+  expect.soft(await lastTold(page, "page")).toBe("784x484@1");
 });
 
 test("a body with its own height keeps it", async ({ page }) => {
@@ -330,7 +330,7 @@ test("a body with its own height keeps it", async ({ page }) => {
   await page.evaluate(() => void document.body.append(document.createElement("input")));
   // Control: with no written height, the content does not give its own to the game.
   await settle(page);
-  expect(await lastTold(page, "page")).toBe("1264x720@1");
+  expect(await lastTold(page, "page")).toBe("1264x704@1");
   const sized = async (css: string, size: string) => {
     await sheet(page, css);
     await expect.poll(() => lastTold(page, "page"), css).toBe(size);
@@ -393,7 +393,7 @@ test("the measure keeps the scroll", async ({ page }) => {
 
   await sheet(page, "body { overflow: auto }");
   await shrink(800, 500);
-  expect(await lastTold(page, "page")).toBe("784x500@1");
+  expect(await lastTold(page, "page")).toBe("784x484@1");
 
   // The measure puts back the inline style of `body`. Last: a containment changes where it scrolls.
   await page.evaluate(() => {
@@ -403,6 +403,6 @@ test("the measure keeps the scroll", async ({ page }) => {
   const before = await inline();
   expect(before).toContain("contain: style");
   await shrink(780, 480);
-  expect(await lastTold(page, "page")).toBe("764x480@1");
+  expect(await lastTold(page, "page")).toBe("764x464@1");
   expect(await inline()).toBe(before);
 });

@@ -288,7 +288,7 @@ await engine.use(ScreenPlugin())
 Each engine follows its own root: two games on one page each get their size. A root in `display: none`
 is 0 by 0, then gets its size when it is shown.
 
-When the root is `body` and it writes no height, the game takes the height of `<html>`, whatever `body` holds. A `body` with its own height (a value, `100%`, `min-height`) keeps it. A `body` of width 0 takes the width of `<html>`. `RENDERER:ROOT_NO_SIZE` still warns while `body` itself has a side of 0.
+When the root is `body` and it writes no height, the game takes the room that `body` has in the window, whatever `body` holds. The margins and borders of `body` are taken off, and the margins, borders and padding of `<html>`. The padding of `body` stays: the game fills it. A `body` with its own height (a value, `100%`, `min-height`) keeps it. A `body` of width 0 takes the width of `<html>`. `RENDERER:ROOT_NO_SIZE` still warns while `body` itself has a side of 0.
 
 ## The root needs a size
 

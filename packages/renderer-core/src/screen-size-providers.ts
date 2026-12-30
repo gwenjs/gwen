@@ -91,11 +91,34 @@ function writesHeight(body: HTMLElement): boolean {
 }
 
 /**
+ * The height `body` has left in the window, from the top of its padding box: the client height of
+ * `<html>` without what stands above and below that box. Rounded down, so a part of a pixel adds no
+ * scroll, and never below 0.
+ */
+function roomOf(body: HTMLElement, html: HTMLElement): number {
+  const own = getComputedStyle(body);
+  const outer = getComputedStyle(html);
+  // The real top in the page: the margin of a first child can put `body` lower than its own does.
+  const top = body.getBoundingClientRect().top + window.scrollY;
+  const rest = [
+    own.borderTopWidth,
+    own.borderBottomWidth,
+    own.marginBottom,
+    outer.paddingBottom,
+    outer.borderBottomWidth,
+    outer.marginBottom,
+  ].reduce((sum, length) => sum + (parseFloat(length) || 0), top);
+  return Math.max(0, Math.floor(html.clientHeight - rest));
+}
+
+/**
  * The client size of `element`, without what its layers add to the page. A layer still at the size
  * of the last report can overflow: the page then shows scrollbars, which take a part of the root. A
  * fixed box adds none. The layers are put back before the browser draws.
- * With `isRoot`, `body` draws the page: it has the height of `<html>` while it writes none, and the
- * width of `<html>` while its own is 0.
+ * With `isRoot`, `body` draws the page. While it writes no height, it has the room it has left in the
+ * window: the height of `<html>` without the margins and borders of `body`, and without the margins,
+ * borders and padding of `<html>`. Its own padding stays. It has the width of `<html>` while its own
+ * is 0.
  */
 function sizeOf(element: HTMLElement, isRoot?: boolean): { width: number; height: number } {
   // The measure makes the page shorter for a moment: the browser would leave it scrolled less.
@@ -110,7 +133,8 @@ function sizeOf(element: HTMLElement, isRoot?: boolean): { width: number; height
   );
   const page = isRoot && element === document.body ? document.documentElement : element;
   const width = element.clientWidth || page.clientWidth;
-  const height = (page === element || writesHeight(element) ? element : page).clientHeight;
+  const height =
+    page === element || writesHeight(element) ? element.clientHeight : roomOf(element, page);
   for (const put of putBack) put();
   if (window.scrollX !== scrollX || window.scrollY !== scrollY) {
     window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
