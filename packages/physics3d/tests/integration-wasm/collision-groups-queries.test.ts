@@ -44,7 +44,6 @@ const ENDS = [
 ];
 /** `value` as plain JS passes it: the types refuse it, an untyped call does not. */
 const untyped = (value: unknown): Groups3d => Object.assign(JSON.parse("{}"), { value }).value;
-const SECOND = __GWEN_DEV__ ? "PHYSICS:SECOND_COLLISION_TABLE" : "no throw";
 
 type Groups3d = OverlapOpts["groups"];
 type Projection = Parameters<Physics3DAPI["projectPoint"]>[1];
@@ -259,22 +258,20 @@ describe("3D collision groups in queries", () => {
   });
 
   it("3d query second table", async () => {
-    // A collider sets the table of the first world.
+    // The colliders take their groups first. `spy` is in no box.
     const world = await openWorld();
-    const listed: Groups3d[] = [Other.spy, [Groups.ground, Other.spy]];
-    const found = listed.map((groups) =>
-      Object.fromEntries(
-        Object.entries(EVERY).map(([name, query]) => [name, codeOf(() => query(world, groups)())]),
-      ),
-    );
-    expect(found).toEqual(listed.map(() => each(SECOND)));
+    const found: unknown[] = [];
+    for (const groups of [Other.spy, [Groups.ground, Other.spy]]) {
+      found.push(await look(world, groups));
+    }
+    expect(found).toEqual([each([]), each(["ground"])]);
 
-    // A query sets the table of the second one, for its queries and its colliders.
+    // A query takes a place too, for a group of any table, before any collider.
     const fresh = await openEmpty();
     expect([
       codeOf(() => fresh.physics.projectPoint(at(0), { groups: [Groups.enemy] })),
       codeOf(() => fresh.physics.projectPoint(at(0), { groups: Other.spy })),
       codeOf(() => fresh.box("spy", 0, { group: Other.spy })),
-    ]).toEqual(["no throw", SECOND, SECOND]);
+    ]).toEqual(["no throw", "no throw", "no throw"]);
   });
 });

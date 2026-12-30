@@ -284,22 +284,34 @@ fn sensors_are_not_solid() -> Checked {
     Ok(())
 }
 
+/// The groups a collider of the game gets.
+fn groups(membership: u32, filter: u32) -> InteractionGroups {
+    PhysicsWorld3D::make_interaction_groups(membership, filter)
+}
+
+/// Gives the first collider of the body of `entity` the groups `of`.
+fn regroup(world: &mut PhysicsWorld3D, entity: u32, of: InteractionGroups) {
+    let body = &world.rigid_body_set[world.entity_handles[&entity]];
+    let collider = body.colliders()[0];
+    world.collider_set[collider].set_collision_groups(of);
+}
+
 #[test]
 fn groups_filter_both_ways() -> Checked {
-    let groups =
-        |of: Group, with: Group| InteractionGroups::new(of, with, InteractionTestMode::And);
-    let (one, two, three) = (Group::GROUP_1, Group::GROUP_2, Group::GROUP_3);
+    // The hero is in group 1 and lists group 3. One side of a link is enough.
+    let hero = groups(1, 4);
     let cases = [
-        (groups(two, Group::ALL), false),
-        (groups(three, Group::ALL - one), false),
-        (groups(three, Group::ALL), true),
+        (groups(2, 0), false),
+        (groups(2, !1), false),
+        (groups(2, 1), true),
+        (groups(4, 0), true),
     ];
     for dir in DIRS {
         for (wall, stops) in cases {
             let mut world = floored();
             let shape = block(2.0 * dir, 5.0, 0.5, 5.0).collision_groups(wall);
             solid(&mut world, shape);
-            let shapes = vec![capsule().collision_groups(groups(one, Group::ALL - two))];
+            let shapes = vec![capsule().collision_groups(hero)];
             hero_with(&mut world, (0.0, REST), (0.5, 0.2), shapes)?;
             run(&mut world, 3.0 * dir, -3.0, 80)?;
             holds(
@@ -314,7 +326,7 @@ fn groups_filter_both_ways() -> Checked {
                     .translation(Vector::Y * -0.5)
                     .collision_groups(wall),
             );
-            let shapes = vec![capsule().collision_groups(groups(one, Group::ALL - two))];
+            let shapes = vec![capsule().collision_groups(hero)];
             hero_with(&mut world, (0.0, REST), (0.5, 0.2), shapes)?;
             let grounded = if stops { 3 } else { 0 };
             assert_eq!(run(&mut world, 0.0, 0.0, 3)?, grounded, "floor {wall:?}");
@@ -323,17 +335,27 @@ fn groups_filter_both_ways() -> Checked {
     // A door that the groups exclude comes through a hero who walks along it: it does not push.
     for (hz, gravity) in setups() {
         let mut room = Room::new(hz, gravity, &[wall(9, KINEMATIC, 1.0)])?;
-        for (entity, of) in [
-            (9, groups(two, Group::ALL)),
-            (0, groups(one, Group::ALL - two)),
-        ] {
-            let body = &room.world.rigid_body_set[room.world.entity_handles[&entity]];
-            let collider = body.colliders()[0];
-            room.world.collider_set[collider].set_collision_groups(of);
-        }
+        regroup(&mut room.world, 9, groups(2, 0));
+        regroup(&mut room.world, 0, hero);
         room.door = Vector::X * -2.0;
         let moved = moves(&mut room, (0.0, 2.0), 1.0)?;
         holds(moved.x.abs() <= 0.001, (hz, gravity, moved));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_door_one_side_links_pushes_the_hero() -> Checked {
+    // The door lists the hero, then the hero lists the door.
+    for (hero, door) in [(groups(1, 4), groups(2, 1)), (groups(1, 2), groups(2, 0))] {
+        for (hz, gravity) in setups() {
+            let mut room = Room::new(hz, gravity, &[wall(9, KINEMATIC, 1.0)])?;
+            regroup(&mut room.world, 9, door);
+            regroup(&mut room.world, 0, hero);
+            room.door = Vector::X * -2.0;
+            let moved = moves(&mut room, (0.0, 2.0), 1.0)?;
+            holds(moved.x < -0.5, (hz, gravity, moved));
+        }
     }
     Ok(())
 }
@@ -2000,6 +2022,8 @@ fn pushed_past(
     frames: usize,
 ) -> Checked<f32> {
     let mut room = Room::new(30.0, false, walls)?;
+    // In group 1, listing group 3: with no group, the hero would meet every collider.
+    regroup(&mut room.world, 0, groups(1, 4));
     if let Some(shape) = what {
         solid(&mut room.world, shape);
     }
@@ -2028,7 +2052,7 @@ fn a_push_is_dropped_only_by_a_solid_of_the_hero() -> Checked {
     // What the ray of a push lets through: 2 mm of a collider, just behind the hero.
     let plane =
         ColliderBuilder::cuboid(0.001, 1.0, 10.0).translation(Vector::new(-0.311, 1.0, 0.0));
-    let nobody = InteractionGroups::new(Group::GROUP_2, Group::NONE, InteractionTestMode::And);
+    let nobody = groups(2, 0);
     let walls = [back_wall(-1.1, 0.2), door_from(0.007)];
     for what in [plane.clone().sensor(true), plane.collision_groups(nobody)] {
         let x = pushed_past(&walls, Some(what), 8.0, 4)?;

@@ -37,6 +37,24 @@ const GUIDES = [
   },
 ];
 
+/** The one rule of both dimensions, on each page that states it. */
+const WORLD_RULES = [
+  ["docs/api/physics-core.md", "A world holds 32 groups, of any tables:"],
+  ["docs/fr/api/physics-core.md", "Un monde accueille 32 groupes, de n'importe quelles tables :"],
+  [
+    "docs/physics/physics3d-composables.md",
+    "A world can use several tables. It holds 32 groups in all, and the 33rd is refused.",
+  ],
+  [
+    "docs/fr/physics/physics3d-composables.md",
+    "Un monde peut utiliser plusieurs tables. Il contient 32 groupes en tout, et le 33e est refusé.",
+  ],
+] as const;
+
+/** What the pages said when a 3D world held one table. */
+const ONE_TABLE =
+  /SECOND_COLLISION_TABLE|one table|qu'une table|une seule table|3D ignores|3D l'ignore/;
+
 const NAMING_PAGES = [
   "docs/api/physics-core.md",
   "docs/fr/api/physics-core.md",
@@ -79,5 +97,13 @@ describe("the pages on the groups of two tables", () => {
     expect(NAMING_PAGES.filter((file) => !read(file).includes("linkGroups"))).toEqual([]);
     const said = ["2D", "before the bodies", "setGroup"].filter((word) => !jsdoc().includes(word));
     expect(said).toEqual([]);
+  });
+
+  it("no page says a 3D world holds one table", () => {
+    const wrong = WORLD_RULES.filter(([file, rule]) => {
+      const page = read(file);
+      return !page.includes(rule) || ONE_TABLE.test(page);
+    });
+    expect(wrong.map(([file]) => file)).toEqual([]);
   });
 });

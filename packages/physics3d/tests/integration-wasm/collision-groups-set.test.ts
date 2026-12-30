@@ -29,8 +29,8 @@ type World = Awaited<ReturnType<typeof openActorWorld>>;
 
 /** `ground` holds the balls of `player`, `water` those of `ghost`. */
 const Groups = defineCollisions({ player: ["ground"], ground: [], ghost: ["water"], water: [] });
-/** A second table, the same names: its `wet` holds the balls of `ghost`. */
-const OtherTable = defineCollisions({ player: [], ground: [], ghost: [], wet: ["ghost"] });
+/** A second table, the same names: its `wet` holds the balls of `ghost` of the first one. */
+const OtherTable = defineCollisions({ player: [], ground: [], ghost: [], wet: [Groups.ghost] });
 
 beforeAll(() => {
   const wasm = new URL("../../wasm/bvh/gwen_core_bg.wasm", import.meta.url);
@@ -345,18 +345,19 @@ describe("setGroup on a 3D collider", () => {
     });
     spawn(def, 0);
     const [floor, off] = [kept(collider), kept(body)];
-    const refused = (of: BodyCollider) => {
+    /** The code of a refused `setGroup` with a group of the second table. */
+    const tried = (of: BodyCollider) => {
       const error = thrown(() => regroup(of, OtherTable.wet));
       return error === undefined ? undefined : codeOf(error);
     };
-    const inWorld = [refused(floor), await holds()];
+    const inWorld = [tried(floor), await holds()];
     regroup(floor, Groups.ground);
     world.engine.run(() => off.disable());
-    const code = refused(floor);
+    const code = tried(floor);
     world.engine.run(() => off.enable());
     const whileOff = [code, await holds()];
 
-    // A mesh still loading has no collider in the world: the call throws all the same.
+    // A mesh still loading has no collider in the world: it takes the group when it lands.
     const answer = gatedLoads();
     let mesh: ReturnType<typeof useMeshCollider> | undefined;
     const loading = await define(() => {
@@ -368,19 +369,16 @@ describe("setGroup on a 3D collider", () => {
     });
     spawn(loading, 10);
     const late = kept(mesh);
-    const duringLoad = [late.status, refused(late)];
+    const duringLoad = [late.status, tried(late)];
     answer();
     await late.ready;
     const landed = await holds(10);
 
-    // Production has no check: the bits of the group are used.
-    const code2 = __GWEN_DEV__ ? "PHYSICS:SECOND_COLLISION_TABLE" : undefined;
-    const held = __GWEN_DEV__ ? ["player"] : ["ghost"];
     expect({ inWorld, whileOff, duringLoad, landed }).toEqual({
-      inWorld: [code2, held],
-      whileOff: [code2, held],
-      duringLoad: ["loading", code2],
-      landed: held,
+      inWorld: [undefined, ["ghost"]],
+      whileOff: [undefined, ["ghost"]],
+      duringLoad: ["loading", undefined],
+      landed: ["ghost"],
     });
   });
 

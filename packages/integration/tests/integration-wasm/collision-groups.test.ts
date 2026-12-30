@@ -332,45 +332,43 @@ describe.each([dim2d, dim3d])("$name collision groups", (dim) => {
     }
   });
 
-  // A 2D world takes the groups of any table: the compose tests of physics2d hold that.
-  it.runIf(dim.name === "3d")("second table", async () => {
+  // 3D only: the compose tests of physics2d hold the same for a 2D world
+  it.runIf(dim.name === "3d")("two tables share a world", async () => {
     const A = defineCollisions({ player: ["ground"], ground: [] });
     const B = defineCollisions({ player: ["ground"], ground: [], enemy: [] });
     expect(B.player.name).toBe(A.player.name);
     const world = await openWorld(dim);
-    const floor = () =>
+    const floor = (x: number, group: PhysicsGroup) =>
       world.spawn(() => {
         dim.staticBody();
-        dim.floor(0, { group: A.ground });
+        dim.floor(x, { group });
       });
-    await floor();
-    const built = await thrownBy(() => world.faller(0, "box", { group: B.player }));
-    const late = await thrownBy(() =>
-      world.spawn(() => {
+    await floor(0, A.ground);
+    const fallers: EntityId[] = [];
+    const accepted = await thrownBy(async () => {
+      await floor(10, B.ground);
+      // A late add too.
+      await world.spawn(() => {
         dim.staticBody().build();
         dim.floor(20, { group: B.player });
-      }),
-    );
-    const refused = __GWEN_DEV__
-      ? expect.objectContaining({
-          code: "PHYSICS:SECOND_COLLISION_TABLE",
-          message: expect.stringMatching(/"player".*"ground".*Keep one table.*reload/s),
-        })
-      : undefined;
-    expect([built, late]).toEqual([refused, refused]);
-
-    // The same links, written on both sides or on the other one, are the same table.
+      });
+      fallers.push(await world.faller(0, "box", { group: B.player }));
+      fallers.push(await world.faller(10, "box", { group: B.player }));
+    });
+    expect(accepted).toBeUndefined();
+    // The same links, written on both sides or on the other one, are other tables.
     for (const same of [
       defineCollisions({ player: ["ground"], ground: ["player"] }),
       defineCollisions({ player: [], ground: ["player"] }),
     ]) {
-      const faller = await world.faller(0, "box", { group: same.player });
-      await world.advance(60);
-      expect(world.height(faller)).toBeGreaterThan(0.5);
+      fallers.push(await world.faller(0, "box", { group: same.player }));
     }
+    await world.advance(60);
+    const rests = fallers.map((faller) => world.height(faller) > 0.5);
+    expect(rests).toEqual([false, true, false, false]);
 
-    // Each engine has its table, 2D and 3D alike.
-    for (const other of [dim, dim.name === "2d" ? dim3d : dim2d]) {
+    // Each engine has its bits, 2D and 3D alike.
+    for (const other of [dim, dim2d]) {
       const { rests } = await run(other, [
         { floor: { group: B.ground }, faller: { group: B.player } },
       ]);

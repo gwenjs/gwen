@@ -154,7 +154,7 @@ describe("the code of a world's groups in a bundle", () => {
     }
   }, 60_000);
 
-  it("no 3D class in 2D", async () => {
+  it("neither bundle holds CollisionBits", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "gwen-collision-bundle-"));
     try {
       /** What the production bundle of a game with the plugin of `name` keeps of physics-core. */
@@ -169,11 +169,15 @@ describe("the code of a world's groups in a bundle", () => {
         // The build of physics-core minifies its class names: the bundler names what it keeps.
         return built.flatMap((chunk) => chunk.modules[dist]?.renderedExports ?? []);
       };
-      // The control: what the check looks for is in a 3D game.
-      expect(await kept("physics3d", "Physics3DPlugin")).toContain("CollisionBits");
-      const twoD = await kept("physics2d", "Physics2DPlugin");
-      expect(twoD).not.toContain("CollisionBits");
-      expect(twoD).toContain("WorldGroups");
+      for (const [name, factory] of [
+        ["physics3d", "Physics3DPlugin"],
+        ["physics2d", "Physics2DPlugin"],
+      ] as const) {
+        const names = await kept(name, factory);
+        // The control: the check reads what the bundle keeps.
+        expect(names).toContain("WorldGroups");
+        expect(names).not.toContain("CollisionBits");
+      }
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
