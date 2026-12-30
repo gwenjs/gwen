@@ -46,7 +46,7 @@ import { GwenEngineStateError } from "../core/error-classes/engine-state.js";
 import { placementBridge } from "../bridge/transform-bridge.js";
 import { EngineCollaborators } from "./engine-collaborators.js";
 import { watchLiveQuery } from "./engine-internals.js";
-import { actorEnds, runStops } from "../context/scope-halt.js";
+import { actorEnds, runStops, tornDown } from "../context/scope-halt.js";
 import { countHookListeners } from "./hook-dispatch.js";
 import { registerEngineLeak, unregisterEngineLeak } from "./leak-warning.js";
 
@@ -307,6 +307,7 @@ export class GwenEngineImpl
     this._loop.releaseHistory();
     // Scenes leave first, from a slot no `engine:stop` listener can break.
     const real = unwrapEngine(this);
+    tornDown.add(real);
     const leaving = runStops(real, (err) => this._policy.handleFrameLoopError(err));
     if (leaving !== null) await leaving;
     actorEnds.get(real)?.();
