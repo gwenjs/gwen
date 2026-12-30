@@ -302,13 +302,74 @@ describe.runIf(__GWEN_DEV__)("a saved system runs its new code", () => {
   });
 });
 
+/** A layout whose load logs `tag`. */
+const layout = (tag: string) =>
+  defineLayout(() => {
+    setups.push(tag);
+    return {};
+  });
+
+/** A new engine with one loaded handle of `definition`. */
+async function loaded(definition: ReturnType<typeof layout>): Promise<GwenEngine> {
+  const engine = await boot();
+  await engine.run(() => useLayout(definition, { lazy: true })).load();
+  return engine;
+}
+
+/** The report of a layout save that reloaded `count` handles. */
+const reloaded = (count: number) => ({
+  status: "applied",
+  kind: "layout",
+  name: "anonymous",
+  count,
+});
+
 describe.runIf(__GWEN_DEV__)("a saved layout runs its new code", () => {
+  it("a layout used before its swap", async () => {
+    const Old = layout("v0");
+    const V1 = layout("v1");
+    const engine = await loaded(Old);
+    await engine.run(() => useLayout(V1, { lazy: true })).load();
+    setups.length = 0;
+
+    const saved = await hotReplaceLayout(Old, V1);
+    const atSave = setups.splice(0);
+    const again = await hotReplaceLayout(V1, layout("v2"));
+
+    expect({ saved, atSave, again, atNext: setups }).toEqual({
+      saved: reloaded(1),
+      atSave: ["v1"],
+      again: reloaded(2),
+      atNext: ["v2", "v2"],
+    });
+  });
+
+  it("only the saved layout was loaded", async () => {
+    const Old = layout("v0");
+    const V1 = layout("v1");
+    const V2 = layout("v2");
+    const early = await loaded(V1);
+    setups.length = 0;
+
+    const saved = await hotReplaceLayout(Old, V1);
+    const again = await hotReplaceLayout(V1, V2);
+    const atNext = setups.splice(0);
+    await loaded(Old);
+    const later = setups.splice(0);
+    await early.stop();
+    const stopped = await hotReplaceLayout(V2, layout("v3"));
+
+    expect({ saved, again, atNext, later, stopped, atStop: setups }).toEqual({
+      saved: reloaded(0),
+      again: reloaded(1),
+      atNext: ["v2"],
+      later: ["v2"],
+      stopped: reloaded(1),
+      atStop: ["v3"],
+    });
+  });
+
   it("layout, 1 and 2 saves", async () => {
-    const layout = (tag: string) =>
-      defineLayout(() => {
-        setups.push(tag);
-        return {};
-      });
     const Once = layout("once:v0");
     const Twice = layout("twice:v0");
     const TwiceV1 = layout("twice:v1");
