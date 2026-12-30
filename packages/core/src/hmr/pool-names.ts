@@ -7,7 +7,6 @@
  */
 
 import { destroyPoolOf, type PoolPlugin } from "../actor/runtime/pool/pool-engines.js";
-import type { ScopeEngine } from "../context/scope.js";
 import {
   type Build,
   buildOf,
@@ -18,14 +17,24 @@ import {
 } from "../engine/builds.js";
 import type { NameClaim } from "../engine/dev-seam.js";
 import { unwrapEngine } from "../engine/engine-local.js";
+import type {
+  GwenEngineHooksFacet,
+  GwenEnginePluginsFacet,
+  GwenEngineStatsFacet,
+} from "../engine/types/engine.js";
 import { emitHookFailure } from "../hooks/report-rejected-hook.js";
+
+/** The engine a `use()` asks: what a swap of a held pool calls on it. */
+export type ClaimingEngine = Pick<GwenEnginePluginsFacet, "use" | "unuse"> &
+  Pick<GwenEngineHooksFacet, "errors"> &
+  Pick<GwenEngineStatsFacet, "frameCount">;
 
 /** By engine, then pool name: the builds that asked for the held pool. */
 const holds = new WeakMap<object, Map<string, Builds>>();
 
 /** Destroy the actors of `held`, remove it, then `use()` `plugin` in the build that asked. */
 function replace(
-  engine: ScopeEngine,
+  engine: ClaimingEngine,
   held: PoolPlugin,
   plugin: PoolPlugin,
   { keys, uses, replaced }: Build,
@@ -44,11 +53,11 @@ function replace(
  * Record the build that asks for the pool of `plugin`. `held` is the installed plugin of that name.
  * A held pool stays while one of its builds is not saved, or the factory that runs asks for it too.
  *
- * @returns The install that replaces `held`, or `same` when a scene has nothing to install nor to say. Else
- *   `other`: a first install, a plugin that is no pool, and a second `use()` outside a scene.
+ * @returns The install that replaces `held`, or `same` when a scene has nothing to install nor to
+ *   say. Else `other`: a first install, a plugin that is no pool, and a `use()` outside a scene.
  */
 export function claimPool(
-  engine: ScopeEngine,
+  engine: ClaimingEngine,
   held: PoolPlugin | undefined,
   plugin: PoolPlugin,
 ): NameClaim {
