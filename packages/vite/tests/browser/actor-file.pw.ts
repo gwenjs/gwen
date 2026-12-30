@@ -466,6 +466,49 @@ test("old file unsaved", async ({ page }) => {
   }
 });
 
+test("two quick saves", async ({ page }) => {
+  const file = "src/scenes/level.ts";
+  const level = (version: number): string =>
+    `import { defineScene, onEnter } from "@gwenjs/core/scene";
+import { useActor } from "@gwenjs/core/actor";
+import { Hero } from "../actors/a";
+export const level = defineScene("level", () => {
+  useActor(Hero);
+  onEnter(() => void (globalThis.__tags ??= []).push(${version}));
+});
+`;
+  await boot(page, { [A]: actorFile("a:1", actor("hero@a")), [file]: level(1) }, { main: "level" });
+
+  // The answer for one save is held until the server handled the next save of the file.
+  let hold: Promise<void> | undefined;
+  let taken = (): void => {};
+  await page.route(/\/scenes\/level\.ts\?/, async (route) => {
+    const response = await route.fetch();
+    const wait = hold;
+    hold = undefined;
+    if (wait !== undefined) {
+      taken();
+      await wait;
+    }
+    await route.fulfill({ response });
+  });
+  const entered = () => page.evaluate(() => window.__tags ?? []);
+  await expect.poll(entered).toEqual([1]);
+
+  for (const first of [2, 4, 6]) {
+    let release = (): void => {};
+    hold = new Promise((done) => void (release = done));
+    const held = new Promise<void>((done) => void (taken = done));
+    write({ [file]: level(first) });
+    await held;
+    await saveAlone(file, level(first + 1));
+    release();
+
+    await expect.poll(async () => (await entered()).length).toBe(first + 1);
+    expect(await entered()).toEqual(Array.from({ length: first + 1 }, (_, index) => index + 1));
+  }
+});
+
 /** One load, and no second one some frames later. */
 async function stays(page: Page, count: number): Promise<void> {
   await expect.poll(() => loads(page)).toBe(count);
