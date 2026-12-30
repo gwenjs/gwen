@@ -78,6 +78,21 @@ export function sameActor<Props, PublicAPI>(
   return rootOf(first) === rootOf(second);
 }
 
+/**
+ * Where `next` stands to `held`, another definition of its name, by their files. `moved`: the file
+ * of `held` no longer defines the name, so `next` is its new code. `second`: it still does.
+ * Undefined: one file, or one the build did not tell.
+ */
+export function fileClaim<Props, PublicAPI>(
+  held: ActorDefinition<Props, PublicAPI>,
+  next: ActorDefinition<Props, PublicAPI>,
+): "moved" | "second" | undefined {
+  const from = held.__actorFile__;
+  const to = next.__actorFile__;
+  if (from === undefined || to === undefined || from === to) return undefined;
+  return held.__actorGone__?.() === true ? "moved" : "second";
+}
+
 /** Make `guest` and `host` share the plugin of `host`: they spawn, list and despawn through it. */
 function link<Props, PublicAPI>(
   host: HotActorControl<Props, PublicAPI>,
@@ -95,6 +110,11 @@ function link<Props, PublicAPI>(
     configurable: true,
     get: () => rootOf(guest).own.instances,
   });
+  // The file of a linked definition is the file of the code that runs.
+  for (const key of ["__actorFile__", "__actorGone__"] as const) {
+    const get = () => rootOf(guest).definition[key];
+    Object.defineProperty(guest.definition, key, { configurable: true, get });
+  }
   for (const definition of [host.definition, guest.definition]) {
     Object.defineProperty(definition, "_prefab", {
       configurable: true,
@@ -109,12 +129,15 @@ function adopt<Props, PublicAPI>(
   from: HotActorControl<Props, PublicAPI>,
   to: HotActorControl<Props, PublicAPI>,
 ): void {
+  // Read before the link: a linked definition reads those of its root.
+  const { __actorFile__, __actorGone__ } = to.definition;
   link(host, rootOf(from));
   link(host, rootOf(to));
   link(host, to);
   const { _deps } = to.own.plugin;
   if (_deps !== undefined) host.own.plugin._deps = _deps;
   else delete host.own.plugin._deps;
+  Object.assign(host.definition, { __actorFile__, __actorGone__ });
 }
 
 /** True while an engine runs an actor this control made. */
@@ -161,6 +184,8 @@ function swapDeps(held: GwenPlugin[], saved: GwenPlugin[]): Promise<GwenHotRepor
     const from = old === undefined ? undefined : actorOwnerOf(old);
     const to = actorOwnerOf(dep);
     if (from === undefined || to === undefined || sameActor(from, to)) return [];
+    // A second actor is not taken over: the `use()` of it is refused.
+    if (fileClaim(from, to) === "second") return [];
     return [hotReplaceActor(from, to)];
   });
 }

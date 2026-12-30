@@ -263,7 +263,7 @@ Cause. `spawn()` / `spawnOnce()` of a `useActor()` handle, `acquire()` of a pool
 
 ### CORE:ACTOR_NAME_DUPLICATE {#core-actor-name-duplicate}
 
-Cause. `engine.use()`, a scene or a zone installed an actor whose name another `defineActor` already holds on this engine. The new definition is not installed. The same definition used again, and the code a hot reload saved, are not a second actor. A function that calls `defineActor` (a scene factory, a helper) makes a new definition at each call. Fix. A value is shared by import, a name by prefix: import the one definition where you need that actor, or rename the other one, for example with a prefix such as `platformer:`. Call `defineActor` once, at module scope.
+Cause. `engine.use()`, a scene or a zone installed an actor whose name another `defineActor` already holds on this engine. The new definition is not installed. The same definition used again is not a second actor. A function that calls `defineActor` (a scene factory, a helper) makes a new definition at each call. In dev, two files that define the name are refused, unless the file of the running definition no longer defines it or nothing imports it any more: that is a move, and the new code runs. Dev may not refuse until the page reloads: after a save, a second definition from the same file, or from a package built without its files, can pass as the saved code. Release always refuses. Fix. A value is shared by import, a name by prefix: import the one definition where you need that actor, or rename the other one, for example with a prefix such as `platformer:`. Call `defineActor` once, at module scope. If you are moving the actor, save the old file too.
 
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 

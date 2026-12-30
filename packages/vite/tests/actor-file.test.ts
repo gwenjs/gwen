@@ -69,16 +69,17 @@ async function project() {
     writeFileSync(path.join(base, file), text);
   }
   const root = path.join(base, "app");
-  const shared = {
+  // New plugins at each call: a build never shares those of a server.
+  const shared = () => ({
     configFile: false as const,
     root,
     logLevel: "silent" as const,
     plugins: [gwenVitePlugin({ actors: { hmr: false } })],
     resolve: { alias: gwenSourceAliases() },
     ssr: { noExternal: ["fixture-actor"] },
-  };
+  });
   const server = await createServer({
-    ...shared,
+    ...shared(),
     appType: "custom",
     cacheDir: path.join(root, ".vite"),
     optimizeDeps: { noDiscovery: true },
@@ -97,7 +98,7 @@ async function released(
 ): Promise<string> {
   const out = path.join(root, "dist");
   await build({
-    ...shared,
+    ...shared(),
     mode: "production",
     ssr: { noExternal: true },
     build: { ssr: "src/entry.ts", outDir: out, minify: true },

@@ -228,7 +228,7 @@ async function dispatch(
   if (kind === "actor" && isActor(prev) && isActor(next)) {
     return hotReplaceActor<unknown, unknown>(prev, next);
   }
-  if (kind === "scene" && isScene(prev) && isScene(next)) return hotReplaceScene(prev, next);
+  if (kind === "scene" && isScene(prev) && isScene(next)) return swapScene(prev, next);
   if (kind === "layout" && isLayout(prev) && isLayout(next)) {
     return hotReplaceLayout<Record<string, PlaceHandle<unknown>>>(prev, next);
   }
@@ -326,3 +326,53 @@ import { savedPageErrors, swapping } from "./page-errors.js";
 import { wasRead } from "./file-errors.js";
 export { firstLoadFailed, watchPageErrors } from "./page-errors.js";
 export { watchFileReads } from "./file-errors.js";
+
+/** By actor file: the module run that ended last, or null once Vite pruned the file. */
+const actorFiles = new Map<string, object | null>();
+/** By module run: the actor names it defines. */
+const actorNames = new WeakMap<object, Set<string>>();
+
+function namesOf(run: object): Set<string> {
+  const names = actorNames.get(run) ?? new Set<string>();
+  actorNames.set(run, names);
+  return names;
+}
+
+/**
+ * Dev: `definition` was made by the module run `run` of `file`. Its `__actorGone__` is true once the
+ * file no longer defines the name: it ran again without it, or Vite pruned it.
+ */
+export function ownActor<T extends { readonly __actorName__: string }>(
+  definition: T,
+  run: object,
+  file: string,
+): T {
+  const name = definition.__actorName__;
+  namesOf(run).add(name);
+  return Object.assign(definition, {
+    __actorFile__: file,
+    __actorGone__: (): boolean => {
+      const last = actorFiles.get(file);
+      if (last === undefined || last === run) return false;
+      return last === null || !namesOf(last).has(name);
+    },
+  });
+}
+
+/** Dev: the module run `run` of `file` ended. It defines `names`, and those its calls made. */
+export function ranActorFile(
+  hot: { prune(cb: () => void): void } | undefined,
+  run: object,
+  file: string,
+  names: readonly string[],
+): void {
+  for (const name of names) namesOf(run).add(name);
+  actorFiles.set(file, run);
+  hot?.prune(() => void actorFiles.set(file, null));
+}
+
+/** Vite prunes a file a save drops just after the update: the swap of a scene reads that. */
+async function swapScene(prev: SceneFactory, next: SceneFactory): Promise<GwenHotReport> {
+  if (actorFiles.size > 0) await new Promise((done) => setTimeout(done));
+  return hotReplaceScene(prev, next);
+}

@@ -1,17 +1,18 @@
 /**
- * @file Dev only: which builds hold an actor name on an engine. The saved code of an actor takes
- * over its name once a save replaced every build that asked for the held definition.
+ * @file Dev only: which builds hold an actor name on an engine. Another file that defines the name
+ * takes it over once the file that runs no longer does. In one file, or an unknown one, the saved
+ * code takes over once a save replaced every build that asked for the held definition.
  *
  * @module
  */
 
 import type { ActorDefinition } from "../actor/runtime/types.js";
-import { buildOf, savedSince, savesOf, savesSeen } from "../engine/builds.js";
+import { buildOf, savedSince, savesLost, savesOf, savesSeen } from "../engine/builds.js";
 import type { NameClaim } from "../engine/dev-seam.js";
 import { unwrapEngine } from "../engine/engine-local.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
 import { actorOwnerOf } from "./actor-installs.js";
-import { sameActor, takeActor } from "./hot-replace-actor.js";
+import { fileClaim, sameActor, takeActor } from "./hot-replace-actor.js";
 
 /** One build that asked for a name: each saved file it ran under, with its saves then. */
 type Hold = readonly (readonly [key: string, saves: number])[];
@@ -49,11 +50,12 @@ function isHeld(
 
 /**
  * Record the build that asks for the actor of `plugin`. `held` is the installed plugin of that
- * name: when the builds of `held` were all replaced, the actor of `plugin` takes it over.
+ * name: when its file no longer defines it, or in one file its builds were all replaced, the actor
+ * of `plugin` takes it over. In a lean game, a moved actor reloads the page instead.
  *
  * @returns `same` when `held` is this actor, or runs its code from now on: `use()` has nothing to do
- *   and nothing to say. `unsure` for another definition after a save. Else `other`: a first
- *   install, a plugin that is no actor, and a second actor of the name.
+ *   and nothing to say. `unsure` for another definition of one file after a save. Else `other`: a
+ *   first install, a plugin that is no actor, and a second actor of the name.
  */
 export function claimName(
   engine: object,
@@ -79,7 +81,15 @@ export function claimName(
     const owner = actorOwnerOf(held);
     if (owner === undefined) return "other";
     if (!sameActor(owner, next)) {
-      if (isHeld(engine, name.builds, owner) || !takeActor(owner, next)) {
+      const files = fileClaim(owner, next);
+      if (files === "second") return "other";
+      // A lean scene is never built again: only a new page runs the moved code.
+      if (files === "moved" && savesLost(engine)) {
+        globalThis.location?.reload();
+        return "same";
+      }
+      const kept = files === undefined && isHeld(engine, name.builds, owner);
+      if (kept || !takeActor(owner, next)) {
         return name.replaced || savedSince(engine, name.since) ? "unsure" : "other";
       }
     }
