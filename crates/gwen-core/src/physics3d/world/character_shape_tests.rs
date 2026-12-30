@@ -217,3 +217,31 @@ fn a_hit_is_given_in_the_frame_of_the_whole_box() -> Result<(), Unsupported> {
     assert_eq!(u8::from(right), 1, "{seen:?}");
     Ok(())
 }
+
+#[test]
+fn a_box_that_starts_deep_in_a_thick_floor_does_not_fall() -> Checked {
+    // Spawned or teleported under the top of a floor 100 m thick, then walked and pushed down.
+    for half in [10.1, 50.0] {
+        for ([x, h], y) in [([0.25, 0.9], -0.3), ([0.4, 1.0], -1.0)] {
+            let thick = ColliderBuilder::cuboid(half, 50.0, half).translation(Vector::Y * -50.0);
+            let shape = ColliderBuilder::cuboid(x, h, x);
+            let mut world = scene(thick, y, BOTH, shape)?;
+            let at = travel(&mut world, 2.0, -3.0)?;
+            assert_eq!(u8::from(at.y > y - 0.1), 1, "floor {half}, from {y}: {at}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_start_deep_in_a_big_box_goes_to_parry_whole() {
+    let cube = Cuboid::new(Vector::splat(50.0));
+    let hero = Cuboid::new(Vector::new(0.4, 1.0, 0.4));
+    let cut = |at| cast(&cube, &hero, at, 100.0).map(|_| ());
+    // Under the top face by 0.49 m, then by 0.51 m: the margin of the cut is 0.5 m.
+    assert_eq!(cut([0.0, 50.51, 0.0]), Ok(()));
+    assert_eq!(cut([0.0, 50.49, 0.0]), Err(Unsupported));
+    // The same behind the face at -x.
+    assert_eq!(cut([-49.91, 0.0, 0.0]), Ok(()));
+    assert_eq!(cut([-49.89, 0.0, 0.0]), Err(Unsupported));
+}
