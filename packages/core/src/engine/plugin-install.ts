@@ -157,7 +157,9 @@ export function createPluginInstaller(
       deps.assertState("use");
       const held = host.pluginNamed(plugin.name);
       // Dev: an actor the engine holds, or its saved code, says nothing, not even of its own keys.
-      if (__GWEN_DEV__ && engineDev().claimName(receiver, held, plugin)) return Promise.resolve();
+      if (__GWEN_DEV__) {
+        if (engineDev().claimName(receiver, held, plugin)) return Promise.resolve();
+      }
       assertShape(plugin);
       if (held !== undefined) {
         if (__GWEN_DEV__ && deps.debug) {
