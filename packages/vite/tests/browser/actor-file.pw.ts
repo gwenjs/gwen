@@ -172,7 +172,10 @@ async function saveAlone(file: string, text: string): Promise<void> {
 }
 
 /** `a.ts` alone, then the rest: saved after the page dropped it, it has no importer and Vite reloads. */
-async function saveOldFirst({ [A]: old, ...rest }: typeof MOVE): Promise<void> {
+async function saveOldFirst({
+  [A]: old,
+  ...rest
+}: typeof MOVE & Readonly<Record<string, string>>): Promise<void> {
   await saveAlone(A, old);
   write(rest);
 }
@@ -370,6 +373,7 @@ test("second by save", async ({ page }) => {
 });
 
 test("saved together", async ({ page }) => {
+  await countLoads(page);
   for (const shared of [false, true]) {
     // Shared: the shop imports the constant of `a.ts` too, so `a.ts` runs again instead of leaving.
     const shop = scene(
@@ -383,12 +387,21 @@ test("saved together", async ({ page }) => {
     expect(await enter(page)).toBe("hero@a");
     await page.evaluate(() => window.__visit?.("menu"));
 
+    const booted = await loads(page);
+    const saves = changes(A);
+    // The server drops `a.ts` when it serves the new level: held until it handled `a.ts`, or Vite reloads.
+    await page.route(/\/scenes\/level\.ts\?/, async (route) => {
+      await expect.poll(() => changes(A)).toBeGreaterThan(saves);
+      await route.continue();
+    });
+
     const applied = swapped(page, "scene level");
     write(MOVE);
     await applied;
 
     expect(await enter(page)).toBe("hero@b");
     await thirdFileRefused(page, B);
+    expect(await loads(page)).toBe(booted);
   }
 });
 
@@ -460,7 +473,9 @@ test("saved again", async ({ page }) => {
   await page.evaluate(() => window.__visit?.("menu"));
   // `b.ts` alone first: its next save then comes past the 50 ms of the Linux watcher.
   await saveAlone(B, MOVE[B]);
-  write({ [A]: MOVE[A], "src/scenes/level.ts": MOVE["src/scenes/level.ts"] });
+  // `a.ts` alone too: saved after the page dropped it, Vite reloads.
+  await saveAlone(A, MOVE[A]);
+  write({ "src/scenes/level.ts": MOVE["src/scenes/level.ts"] });
   await ran(page, "level:2");
   await expect.poll(() => enter(page)).toBe("hero@b");
   await page.evaluate(() => window.__visit?.("menu"));
@@ -627,7 +642,7 @@ async function moveLevel(
   await page.evaluate(() => window.__visit?.("menu"));
 
   const applied = swapped(page, "scene level");
-  write({ ...MOVE, "src/scenes/level.ts": level("b", 2) });
+  await saveOldFirst({ ...MOVE, "src/scenes/level.ts": level("b", 2) });
   await applied;
 
   expect(await enter(page)).toBe("hero@b");
@@ -686,7 +701,7 @@ export const level = defineScene("level", () => {
   const spawned = () => page.evaluate(() => window.__tags?.at(-1));
   await expect.poll(spawned).toBe("hero@a");
 
-  write({ ...MOVE, "src/scenes/level.ts": level("b", 2) });
+  await saveOldFirst({ ...MOVE, "src/scenes/level.ts": level("b", 2) });
 
   await expect.poll(spawned).toBe("hero@b");
   await thirdFileRefused(page, B);
@@ -729,7 +744,7 @@ export default definePlugin(() => ({
   const spawn = () => page.evaluate(() => window.__spawn?.());
   await expect.poll(spawn).toBe("hero@a");
 
-  write({ ...MOVE, "src/plugins/kit.ts": kit("b") });
+  await saveOldFirst({ ...MOVE, "src/plugins/kit.ts": kit("b") });
 
   await expect.poll(spawn).toBe("hero@b");
   await thirdFileRefused(page, B);
