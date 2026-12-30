@@ -11,6 +11,7 @@ import { buildOf, savedSince, savesLost, savesOf, savesSeen } from "../engine/bu
 import type { NameClaim } from "../engine/dev-seam.js";
 import { unwrapEngine } from "../engine/engine-local.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
+import type { ActorNamed } from "../engine/plugin-install.js";
 import { actorOwnerOf } from "./actor-installs.js";
 import { fileClaim, sameActor, takeActor } from "./hot-replace-actor.js";
 
@@ -46,6 +47,13 @@ function isHeld(
       return asked !== undefined && sameActor(asked, held);
     }) === true
   );
+}
+
+/** A spawn of `plugin`, not installed: refused when `held`, of its name, is another file's actor. */
+export function refuseSecond(held: ActorNamed | undefined, plugin: ActorNamed): void {
+  const owner = held && actorOwnerOf(held);
+  const next = actorOwnerOf(plugin);
+  if (owner && next && fileClaim(owner, next) === "second") held?._twin?.(plugin);
 }
 
 /**

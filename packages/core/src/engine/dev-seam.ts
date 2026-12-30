@@ -77,6 +77,8 @@ export interface EngineDev {
   attach(host: EngineDevHost): void;
   /** A `use(plugin)` on `engine`, whose name `held` may hold. */
   claimName(engine: object, held: GwenPlugin | undefined, plugin: GwenPlugin): NameClaim;
+  /** A spawn of `plugin`, which `engine` did not install. */
+  refuseSecond(engine: ScopeEngine, plugin: GwenPlugin): void;
 }
 
 const idle: EngineDev = {
@@ -86,6 +88,7 @@ const idle: EngineDev = {
   serviceReason: (_engine, _owner, reason) => reason,
   attach: () => {},
   claimName: () => "other",
+  refuseSecond: () => {},
 };
 
 let current: EngineDev = idle;
