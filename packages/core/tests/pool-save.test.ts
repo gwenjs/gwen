@@ -379,4 +379,63 @@ describe.runIf(__GWEN_DEV__)("a save of the code of a held pool", () => {
     expect(acquired(plugged, saved)).toBe("hero");
     expect(await leanSceneAfterPluginSave()).toBe("lean");
   });
+
+  it("plugin and left scene", async () => {
+    const tags: unknown[] = [];
+    const before = pooled("old");
+    const Level = sceneOf("Level", tags, before);
+    const engine = await boot();
+    await engine.use(kitOf(before));
+    const navigator = await onMenu(engine, Level);
+    await visit(navigator, "Level");
+
+    // The pool file is saved: the plugin swap applies first, then the scene swap.
+    const moved: Pooled = [poolOf(before[1]), before[1]];
+    const Moved = sceneOf("Level", tags, moved);
+    await hotReplacePlugin(engine, "poolKit", kitOf(moved));
+    await hotReplaceScene(Level, Moved);
+    const seen = [acquired(engine, moved)];
+
+    // The scene holds the pool again, then the actor file is saved.
+    await visit(navigator, "Level");
+    const after = pooled("new");
+    await hotReplacePlugin(engine, "poolKit", kitOf(after));
+    await hotReplaceScene(Moved, sceneOf("Level", tags, after));
+    seen.push(acquired(engine, after));
+
+    expect(seen).toEqual(["old", "new"]);
+  });
+
+  it("refused, then saved again", async () => {
+    const tags: unknown[] = [];
+    const before = pooled("old");
+    const Level = sceneOf("Level", tags, before);
+    const engine = await boot();
+    await engine.use(kitOf(before));
+    const navigator = await onMenu(engine, Level);
+    await visit(navigator, "Level");
+
+    // The plugin is saved twice while the scene still holds the old pool: only its last code counts.
+    await hotReplacePlugin(engine, "poolKit", kitOf(pooled("new")));
+    const last = pooled("newer");
+    await hotReplacePlugin(engine, "poolKit", kitOf(last));
+    await hotReplaceScene(Level, sceneOf("Level", tags, last));
+
+    expect(acquired(engine, last)).toBe("newer");
+  });
+
+  it("game ask refused", async () => {
+    const tags: unknown[] = [];
+    const Level = sceneOf("Level", tags, pooled("old"));
+    const engine = await boot();
+    const navigator = await onMenu(engine, Level);
+    await visit(navigator, "Level");
+    // The game asks for a second pool of the name: refused, and never asked again for it.
+    await engine.use(pooled("game")[0].plugin);
+
+    await hotReplaceScene(Level, sceneOf("Level", tags, pooled("new")));
+    await navigator.replace("Level");
+
+    expect(tags).toEqual(["old", "new"]);
+  });
 });
