@@ -234,19 +234,6 @@ async function codes(server: ViteDevServer, names: readonly string[]): Promise<o
   return found;
 }
 
-/** Resolves on the next `name` event of the watcher for `file`. */
-function seen(server: ViteDevServer, name: "add" | "change", file: string): Promise<void> {
-  const full = path.join(server.config.root, file);
-  return new Promise((done) => {
-    const listener = (changed: string): void => {
-      if (changed !== full) return;
-      server.watcher.off(name, listener);
-      done();
-    };
-    server.watcher.on(name, listener);
-  });
-}
-
 /** Waits for the watcher: `file` is asked again until the server answers `expected`. */
 function answers(server: ViteDevServer, file: string, expected: string): Promise<void> {
   return vi.waitFor(async () => expect(codeOf(await ask(server, file))).toBe(expected), {
@@ -779,23 +766,23 @@ describe("a build says which module a game forgot", { timeout: 240_000 }, () => 
     const plugin = "src/plugins/own.ts";
     write(root, plugin, OWN_PLUGIN);
     write(root, "src/level.ts", "export const ok = 1;\n");
-    const server = await serve(root, true);
+    const server = await serve(root);
     expect(await ask(server, "src/level.ts")).toBe("accepted");
-    const cached = async (): Promise<boolean> => {
-      const found = await server.environments.client.moduleGraph.getModuleByUrl("/src/level.ts");
-      return Boolean(found?.transformResult);
+    const level = await server.environments.client.moduleGraph.getModuleByUrl("/src/level.ts");
+    const cached = (): boolean => Boolean(level?.transformResult);
+    // The test sends the events: our listener is under test, not the watcher. Each one is read
+    // before anything is awaited, so the second judgement, 100 ms later, cannot stand in.
+    const send = (name: "add" | "change", file: string, source: string): void => {
+      write(root, file, source);
+      server.watcher.emit(name, path.join(root, file));
     };
 
     for (const file of ["own.test.ts", "own.d.ts", "sub/nested.ts"]) {
-      const added = seen(server, "add", `src/plugins/${file}`);
-      write(root, `src/plugins/${file}`, OWN_PLUGIN);
-      await added;
-      expect([file, await cached()]).toEqual([file, true]);
+      send("add", `src/plugins/${file}`, OWN_PLUGIN);
+      expect([file, cached()]).toEqual([file, true]);
     }
-    const saved = seen(server, "change", plugin);
-    write(root, plugin, `${OWN_PLUGIN}// saved\n`);
-    await saved;
-    expect(await cached()).toBe(false);
+    send("change", plugin, `${OWN_PLUGIN}// saved\n`);
+    expect(cached()).toBe(false);
   });
 
   it("logger providers install", async () => {
