@@ -23,6 +23,8 @@ With a game in `./game` and a `vite.config.ts` above it, write `root: './game'` 
 
 A folder without `gwen.config.ts` adds no plugin and raises no error. When that folder is not the Vite root and Vite would run a plugin of the Vite root, the build and the dev server fail with `VITE:PROJECT_ROOT_MISMATCH`: the message holds both folders and the line to write. A plugin left out by `apply`, `false`, or a promise of nothing does not count. `vite preview` only warns. When only the folder of the list has a plugin that runs, the Vite logger warns once that it runs in this game.
 
+The build also warns of a version out of the range of a kit that the game chose itself, and goes on.
+
 ---
 
 ## `gwenVitePlugin(options?)`
