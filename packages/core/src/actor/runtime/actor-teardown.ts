@@ -1,14 +1,21 @@
 /** Teardown of the instances of one `defineActor()` definition: despawn, spawn rollback, child cascade. */
 
 import { engineContext } from "../../engine/context.js";
-import { unwrapEngine } from "../../engine/engine-local.js";
+import { unwrapEngine, useEngine } from "../../engine/engine-local.js";
 import { uncheckedAt } from "@gwenjs/kit";
 import type { IGwenLogger } from "@gwenjs/schema";
 import type { EntityId } from "../../engine/engine-api";
 import type { ActorInstance } from "./types";
 import { popEngine, pushEngine } from "../../engine/engine-local";
 import { _actorScopes, actorTablesFor } from "./actor-context";
-import { deferEnd, madeTablesOf, startEnding } from "./end-actor";
+import {
+  deferEnd,
+  endActorsOfPlugin,
+  isDropped,
+  keepsEntity,
+  madeTablesOf,
+  startEnding,
+} from "./end-actor";
 
 import type { ScopeEngine } from "../../context/scope";
 
@@ -158,7 +165,7 @@ export function createActorTeardown<PublicAPI>(
     }
 
     // Leave the scope table before any cleanup runs: abortSpawn reads it to skip a second teardown.
-    const actorScope = _actorScopes.get(instance);
+    const actorScope = isDropped(instance) ? undefined : _actorScopes.get(instance);
     _actorScopes.delete(instance);
     try {
       // 3. Dispose the scope — unregisters all engine:update/render/etc handlers. A dispatch in
@@ -178,7 +185,7 @@ export function createActorTeardown<PublicAPI>(
       const tables = actorTablesFor(engine);
       tables.actors.delete(entityId);
       tables.instances.delete(entityId);
-      engine.destroyEntity(entityId);
+      if (!keepsEntity(engine)) engine.destroyEntity(entityId);
 
       // ── Registry cleanup ──────────────────────────────────────────────────
       // Resolve parent link before deleting own entries (ownerId !== entityId — no conflict).
@@ -194,8 +201,14 @@ export function createActorTeardown<PublicAPI>(
     if (failure) throw failure.error;
   }
 
-  return [abortSpawn, despawnChildren, despawn] as const;
+  /** What the plugin ends actors with. `unuse` runs `teardown`: at `stop()` they have ended. */
+  const ends = {
+    despawn,
+    teardown: (): void => endActorsOfPlugin(useEngine(), pluginName, core._log),
+  };
+
+  return [abortSpawn, despawnChildren, ends] as const;
 }
 
-/** What `createActorTeardown` builds for one definition: `[abortSpawn, despawnChildren, despawn]`. */
+/** What `createActorTeardown` builds for one definition: `[abortSpawn, despawnChildren, ends]`. */
 export type ActorTeardown<PublicAPI> = ReturnType<typeof createActorTeardown<PublicAPI>>;

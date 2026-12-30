@@ -46,7 +46,7 @@ import { GwenEngineStateError } from "../core/error-classes/engine-state.js";
 import { placementBridge } from "../bridge/transform-bridge.js";
 import { EngineCollaborators } from "./engine-collaborators.js";
 import { watchLiveQuery } from "./engine-internals.js";
-import { runStops } from "../context/scope-halt.js";
+import { actorEnds, runStops } from "../context/scope-halt.js";
 import { countHookListeners } from "./hook-dispatch.js";
 import { registerEngineLeak, unregisterEngineLeak } from "./leak-warning.js";
 
@@ -262,6 +262,12 @@ export class GwenEngineImpl
    * teardown runs returns immediately and does not wait for it, so awaiting `stop()`
    * inside `engine:stop`, a plugin `teardown`, or an `engine:state-change` handler
    * for `stopping` resolves.
+   * The scenes leave first. Then every live actor ends as with `despawn`, the pooled and the sleeping
+   * ones too, while every service still answers; then `engine:stop` fires. An actor made by those
+   * callbacks ends too, but an endless chain is cut after 8 passes and reported on `errors` (not the
+   * chain of a factory `useActor()` handle on its own actor, which recurses as with `despawn`).
+   * A cleanup that throws is reported on `errors`. An actor made on `engine:stop` or in a
+   * `teardown` may get no callback.
    * After `engine:stop`, each installed plugin's `teardown` runs, last installed
    * first. That `teardown` must be idempotent with work already done on `engine:stop`.
    * Services provided through the `engine` argument of `setup()` are removed before
@@ -287,8 +293,8 @@ export class GwenEngineImpl
   }
 
   /**
-   * Drop the dev collection registration, cancel the frame, run `engine:stop`,
-   * tear plugins down last-installed-first, then clear hooks, isolation, this
+   * Drop the dev collection registration, cancel the frame, leave the scenes, end the actors,
+   * run `engine:stop`, tear plugins down last-installed-first, then clear hooks, isolation, this
    * engine's module handles, and disposables.
    * An owned WASM bridge is disposed after disposables and before the error policy.
    * Plugin teardown runs while the bridge and the error policy are still attached.
@@ -301,6 +307,7 @@ export class GwenEngineImpl
     // Scenes leave first, from a slot no `engine:stop` listener can break.
     const leaving = runStops(unwrapEngine(this), (err) => this._policy.handleFrameLoopError(err));
     if (leaving !== null) await leaving;
+    actorEnds.get(unwrapEngine(this))?.();
     try {
       // `stop()` on the setup proxy has that proxy as `this`. Its hooks reject this name.
       await unwrapEngine(this).hooks.callHook("engine:stop");

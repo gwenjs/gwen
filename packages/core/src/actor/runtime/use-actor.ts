@@ -16,7 +16,7 @@
  */
 
 import { engineContext } from "../../engine/context";
-import { unwrapEngine, useEngine } from "../../engine/engine-local";
+import { popEngine, pushEngine, unwrapEngine, useEngine } from "../../engine/engine-local";
 import { SCENE_REGISTRAR_KEY } from "./scene-registrar-key";
 import { GwenScope } from "../../context/scope.js";
 import type { GwenPluginEngine, IGwenScope, SpawnArgs, SpawnPlace } from "@gwenjs/schema";
@@ -422,7 +422,9 @@ export function useActor<Props, PublicAPI>(
     owned.clear();
     _singletonId = undefined;
     _methodCache.clear();
-    onOwnEngine(() => {
+    // Not `engine.run`: a faulted engine refuses it, and its actors still end at stop.
+    const previous = pushEngine(engine);
+    try {
       for (const id of ids) {
         if (!actorDef._instances.has(id)) continue;
         try {
@@ -431,7 +433,9 @@ export function useActor<Props, PublicAPI>(
           emitHookFailure(engine, `actor:${actorDef._plugin.name}`, hook, error);
         }
       }
-    });
+    } finally {
+      popEngine(engine, previous);
+    }
   };
 
   // A scope releases what its handle spawned when it is disposed. A scene scope lives until its
@@ -574,6 +578,8 @@ export function usePrefab<E extends readonly ComponentDef[], P = void>(
 
   if (owned !== null) {
     scope?.onCleanup(() => {
+      // A faulted engine refuses `destroyEntity`: its entities stay.
+      if (engine.state === "faulted") return;
       // `destroyEntity` ignores a dead id, and reaches a spawn that still waits for its loop.
       for (const id of Array.from(owned)) engine.destroyEntity(id);
     });
