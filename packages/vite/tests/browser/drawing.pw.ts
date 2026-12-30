@@ -184,4 +184,9 @@ test("a page that refuses data url pictures", async ({ browser }) => {
   expect(await found({ fault: "no-load" })).toEqual([
     "the reference of the page is not a PNG of the viewport",
   ]);
+  // A page that is not ready is not compared: the check loads no picture on it.
+  const errors: string[] = [];
+  const html = `<meta http-equiv="Content-Security-Policy" content="img-src 'self'">`;
+  expect(await found({ html, errors })).toEqual([expect.stringContaining("drawingPage")]);
+  expect(errors).toEqual([]);
 });
