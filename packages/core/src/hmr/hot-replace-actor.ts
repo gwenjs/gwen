@@ -3,6 +3,7 @@ import type { EntityId } from "../engine/engine-api.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
 import { CoreErrorCodes } from "../errors.generated.js";
 import { isolateTarget } from "../context/error-isolation.js";
+import { popEngine, pushEngine } from "../engine/engine-local.js";
 import { isLive, settle } from "./frame.js";
 import { actorControlOf, actorOwnerOf } from "./actor-installs.js";
 import type { HotActorControl, RespawnResult } from "../actor/runtime/dev-seam.js";
@@ -116,18 +117,41 @@ function adopt<Props, PublicAPI>(
   else delete host.own.plugin._deps;
 }
 
-/** `next` is the saved code of `held`: both spawn its actors from now on. Live ones stay. */
+/** True while an engine runs an actor this control made. */
+function hasLive<Props, PublicAPI>(control: HotActorControl<Props, PublicAPI>): boolean {
+  return control.engines().some((engine) => control.ids(engine).length > 0);
+}
+
+/**
+ * `next` is the saved code of `held`: both spawn its actors from now on. Live ones stay.
+ * Another engine of the page may run `next` already: the side with live actors keeps its plugin,
+ * and the engines of the other side get that plugin installed.
+ *
+ * @returns false, with nothing linked, when both sides have live actors.
+ */
 export function takeActor<Props, PublicAPI>(
   held: ActorDefinition<Props, PublicAPI>,
   next: ActorDefinition<Props, PublicAPI>,
-): void {
+): boolean {
   const from = actorControlOf(held);
   const to = actorControlOf(next);
-  if (from === undefined || to === undefined) return;
-  const host = rootOf(from);
+  if (from === undefined || to === undefined) return false;
+  let host = rootOf(from);
+  let guest = rootOf(to);
+  if (hasLive(guest)) [host, guest] = [guest, host];
+  if (hasLive(guest)) return false;
   adopt(host, from, to);
   host.retarget(to.body());
+  for (const engine of guest.engines()) {
+    const previous = pushEngine(engine);
+    try {
+      host.own.plugin.setup(engine);
+    } finally {
+      popEngine(engine, previous);
+    }
+  }
   host.notify();
+  return true;
 }
 
 /** Swap the dependencies of `held` that `saved` names with a new definition, by name. */

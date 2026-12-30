@@ -62,8 +62,7 @@ export function claimName(
     const owner = actorOwnerOf(held);
     if (owner === undefined) return false;
     if (!sameActor(owner, next)) {
-      if (isHeld(engine, builds, owner)) return false;
-      takeActor(owner, next);
+      if (isHeld(engine, builds, owner) || !takeActor(owner, next)) return false;
     }
   }
   const { keys } = buildOf(engine);
