@@ -385,9 +385,11 @@ function useInScene(
   instance: SceneInstance,
   plugin: GwenPlugin,
 ): Promise<void> {
-  if (!__GWEN_DEV__) return engine.use(plugin);
-  const keys = [`scene:${instance.name}`];
-  return inBuild(keys, () => engine.use(plugin), instance.actorPlugins);
+  if (__GWEN_DEV__) {
+    const keys = [`scene:${instance.name}`];
+    return inBuild(keys, () => engine.use(plugin), instance.actorPlugins);
+  }
+  return engine.use(plugin);
 }
 
 /**
