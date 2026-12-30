@@ -22,15 +22,16 @@ export function sealActor<Props, PublicAPI>(
     if (other._twin === undefined) return;
     let files = "";
     if (__GWEN_DEV__) {
-      const known = [plugin._file?.(), other._file?.()].filter((file) => file !== undefined);
-      if (known.length > 0) files = ` (${known.join(", ")})`;
+      const known = new Set([plugin._file?.(), other._file?.()]);
+      known.delete(undefined);
+      if (known.size > 0) files = ` (${[...known].join(", ")})`;
     }
     throw new GwenActorError(
       ActorErrorCodes.NAME_DUPLICATE,
       `Two actor definitions are named "${plugin.name}"${files}.`,
       {
         hint: __GWEN_DEV__
-          ? "Rename one, or give it a prefix such as `platformer:`. A function that calls defineActor (a scene factory, a helper) makes a new definition at each call: define the actor once, at module scope."
+          ? "Rename one, or give it a prefix such as `platformer:`. A function that calls defineActor (a scene factory, a helper) makes a new definition at each call: define the actor once, at module scope. If you are moving the actor, save the old file too."
           : undefined,
       },
     );

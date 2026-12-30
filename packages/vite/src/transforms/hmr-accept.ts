@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import type {
   CallExpression,
   ExportDefaultDeclaration,
@@ -6,12 +7,14 @@ import type {
   VariableDeclaration,
   VariableDeclarator,
 } from "oxc-parser";
+import { walk } from "../oxc/index.js";
 import type {
   GwenCallee,
   GwenSourceTransform,
   TransformContext,
   TransformEdit,
 } from "../pipeline/types.js";
+import { namedDeclarators } from "./named-declarator.js";
 
 const DEFAULT_LOCAL = "__gwenDefault";
 
@@ -28,30 +31,93 @@ interface ValueRow {
 export function hmrAccept(
   options: { skip?: (id: string) => boolean; root?: string } = {},
 ): GwenSourceTransform {
+  // The modules that ever defined an actor: one that no longer does still says that it ran.
+  const actorModules = new Set<string>();
   return {
     name: "gwen:hmr-accept",
     run(program, ctx) {
-      if (options.skip?.(ctx.id) === true) return [];
+      const root = options.root ?? "";
+      // Every actor gets its file, also in a folder that gets no accept code.
+      const actors = actorEdits(program, ctx, actorModules, root);
+      if (options.skip?.(ctx.id) === true) return actors;
       const rows = collect(program, ctx);
-      if (rows === null) return [];
-      if (rows.length === 0) return [];
-      const edits: TransformEdit[] = [];
+      if (rows === null || rows.length === 0) return actors;
+      // At one offset the order is kept: the accept code opens outside the file, closes after it.
+      const open: TransformEdit[] = [];
+      const close: TransformEdit[] = [];
       for (const row of rows) {
         const call = row.bindCall;
         const at = row.exportStart;
         if (call === undefined || at === undefined) continue;
-        edits.push({ kind: "insert", at, text: `let ${DEFAULT_LOCAL};\n` });
-        edits.push({ kind: "insert", at: call.start, text: `(${DEFAULT_LOCAL} = ` });
-        edits.push({ kind: "insert", at: call.end, text: ")" });
+        open.push({ kind: "insert", at, text: `let ${DEFAULT_LOCAL};\n` });
+        open.push({ kind: "insert", at: call.start, text: `(${DEFAULT_LOCAL} = ` });
+        close.push({ kind: "insert", at: call.end, text: ")" });
       }
-      edits.push({
-        kind: "insert",
-        at: ctx.code.length,
-        text: acceptBlock(rows, moduleFile(ctx.id, options.root ?? "")),
-      });
-      return edits;
+      const block = acceptBlock(rows, moduleFile(ctx.id, root));
+      return [...open, ...actors, ...close, { kind: "insert", at: ctx.code.length, text: block }];
     },
   };
+}
+
+/** The `defineActor` calls of a module. */
+function actorCalls(program: Program, ctx: TransformContext): CallExpression[] {
+  const calls: CallExpression[] = [];
+  walk(program, {
+    enter(node) {
+      if (node.type !== "CallExpression") return;
+      if (ctx.resolveCallee(node) === "defineActor") calls.push(node);
+    },
+  });
+  return calls;
+}
+
+/** The names `calls` give as written: the string, else the binding `gwen:actor-name` takes. */
+function writtenNames(
+  program: Program,
+  ctx: TransformContext,
+  calls: readonly CallExpression[],
+): string[] {
+  const hits = [...namedDeclarators(program, ctx, "defineActor")];
+  const bindings = new Map(hits.map((hit) => [hit.call, hit.name]));
+  return calls.flatMap((call) => {
+    const first = call.arguments[0];
+    if (first?.type === "Literal" && typeof first.value === "string") return [first.value];
+    const binding = first?.type === "TemplateLiteral" ? undefined : bindings.get(call);
+    return binding === undefined ? [] : [binding];
+  });
+}
+
+/** `id` from the root of the project: a file outside it starts with `../`. */
+function fromRoot(id: string, root: string): string {
+  if (root === "") return moduleFile(id, root);
+  return posix.relative(root.split("\\").join("/"), (id.split("?")[0] ?? id).split("\\").join("/"));
+}
+
+/** Dev: each actor goes through `ownActor`, and its module says when it ran. */
+function actorEdits(
+  program: Program,
+  ctx: TransformContext,
+  modules: Set<string>,
+  root: string,
+): TransformEdit[] {
+  const calls = actorCalls(program, ctx);
+  if (calls.length > 0) modules.add(ctx.id);
+  if (!modules.has(ctx.id)) return [];
+  const file = JSON.stringify(fromRoot(ctx.id, root));
+  const names = JSON.stringify(writtenNames(program, ctx, calls));
+  // `__gwenRun` is one function per run of the module: it tells the runs apart.
+  const footer = [
+    "",
+    'import { ownActor as __gwenOwn, ranActorFile as __gwenRan } from "virtual:gwen/hmr";',
+    "function __gwenRun() {}",
+    `__gwenRan(import.meta.hot, __gwenRun, ${file}, ${names});`,
+    "",
+  ].join("\n");
+  const owned = calls.flatMap((call): TransformEdit[] => [
+    { kind: "insert", at: call.start, text: "__gwenOwn(" },
+    { kind: "insert", at: call.end, text: `, __gwenRun, ${file})` },
+  ]);
+  return [...owned, { kind: "insert", at: ctx.code.length, text: footer }];
 }
 
 function isTypeExport(kind: string | null | undefined): boolean {

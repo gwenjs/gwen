@@ -76,7 +76,12 @@ export function savesSeen(engine: object): number {
 
 /** True when a save may have happened since `engine` had recorded `seen` saves. */
 export function savedSince(engine: object, seen: number): boolean {
-  return blind.has(unwrapEngine(engine)) || savesSeen(engine) > seen;
+  return savesLost(engine) || savesSeen(engine) > seen;
+}
+
+/** True when `engine` records no save any more. */
+export function savesLost(engine: object): boolean {
+  return blind.has(unwrapEngine(engine));
 }
 
 /** No save is recorded on `engine` from now on: a lean scene is never built again. */

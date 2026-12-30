@@ -361,19 +361,17 @@ test("saved together", async ({ page }) => {
 });
 
 test("one by one", async ({ page }) => {
-  await boot(page, { ...ONE, [B]: actorFile("b:1", PLAIN) });
-  expect(await enter(page)).toBe("hero@a");
-  await page.evaluate(() => window.__visit?.("menu"));
+  // Each order of ACTOR-MOVE.md, each on its own page: a file the page dropped reloads it at its
+  // next save. The last order is right only while the level alone imports `a.ts`.
+  for (const order of ["new old scene", "old new scene", "old scene new", "new scene old"]) {
+    await boot(page, { ...ONE, [B]: actorFile("b:1", PLAIN) });
+    expect(await enter(page)).toBe("hero@a");
+    await page.evaluate(() => window.__visit?.("menu"));
 
-  // Each order of ACTOR-MOVE.md. The last one is right only while the level alone imports `a.ts`.
-  const orders = ["new old scene", "old new scene", "old scene new", "new scene old"];
-  for (const [index, order] of orders.entries()) {
-    const [from, to] = index % 2 === 0 ? [A, B] : [B, A];
-    const tag = `hero@${index}`;
     const saves: Record<string, readonly [string, string]> = {
-      old: [from, actorFile(`old:${index}`, PLAIN)],
-      new: [to, actorFile(`new:${index}`, PLAIN, actor(tag))],
-      scene: ["src/scenes/level.ts", scene("level", to === A ? "a" : "b", index + 2)],
+      old: [A, actorFile("a:2", PLAIN)],
+      new: [B, actorFile("b:2", PLAIN, actor("hero@b"))],
+      scene: ["src/scenes/level.ts", scene("level", "b", 2)],
     };
     for (const step of order.split(" ")) {
       const save = saves[step];
@@ -383,8 +381,8 @@ test("one by one", async ({ page }) => {
       await enter(page);
     }
 
-    await expect.poll(() => enter(page), order).toBe(tag);
-    await thirdFileRefused(page, to);
+    await expect.poll(() => enter(page), order).toBe("hero@b");
+    await thirdFileRefused(page, B);
   }
 });
 

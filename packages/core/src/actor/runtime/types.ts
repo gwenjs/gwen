@@ -234,6 +234,8 @@ export interface ActorDefinition<Props, PublicAPI> {
   readonly __actorName__: string;
   /** Dev only: the file that defines the actor, when the build tells it. @internal */
   readonly __actorFile__?: string;
+  /** Dev only: true once `__actorFile__` no longer defines the name. @internal */
+  readonly __actorGone__?: () => boolean;
   /** @internal Type-only marker. Not present at runtime. */
   readonly __props__?: Props;
   /** @internal Type-only marker. Not present at runtime. */

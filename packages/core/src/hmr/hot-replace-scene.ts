@@ -10,7 +10,7 @@
 import type { ActorDefinition } from "../actor/runtime/types.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
 import { actorOwnerOf } from "./actor-installs.js";
-import { hotReplaceActor, sameActor } from "./hot-replace-actor.js";
+import { fileClaim, hotReplaceActor, sameActor } from "./hot-replace-actor.js";
 import { destroyPoolOf } from "../actor/runtime/pool/pool-engines.js";
 import { emitHookFailure } from "../hooks/report-rejected-hook.js";
 import { planCascade } from "./plugin-cascade.js";
@@ -94,6 +94,8 @@ async function swapActors(old: readonly GwenPlugin[], built: SceneInstance): Pro
     const previous = before.get(definition.__actorName__);
     // Linked: swapped already, and `definition` may hold older code than the engine runs.
     if (previous === undefined || sameActor(previous, definition) || used.has(previous)) continue;
+    // A second actor is not taken over: the `use()` of it is refused.
+    if (fileClaim(previous, definition) === "second") continue;
     paired.add(definition.__actorName__);
     const report = await hotReplaceActor(previous, definition);
     if (report.status === "applied" && report.failed !== undefined) broken = true;
