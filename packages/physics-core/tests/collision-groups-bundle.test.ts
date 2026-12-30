@@ -1,13 +1,18 @@
 /**
- * A game that defines a table and does not use it ships no byte of it, checked on `dist`.
+ * A game that defines a table and does not use it ships no byte of it, checked on `dist`. And, in
+ * dev, what stays of a `linkGroups` call once the file that made it runs again.
  */
 
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import v8 from "node:v8";
+import vm from "node:vm";
 import { build } from "vite";
 import { describe, expect, it } from "vitest";
+import { listed } from "../src/collision-groups.js";
+import { defineCollisions, linkGroups, type PhysicsGroup } from "../src/index.js";
 
 const pkgRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(pkgRoot, "dist/index.js");
@@ -270,4 +275,42 @@ describe("a removed collider option in a bundle", () => {
       expect(code, name).not.toMatch(read);
     }
   }, 120_000);
+});
+
+/** The url a stack of this file names: the runner gives a path, a browser gives its url. */
+const THIS_FILE = fileURLToPath(import.meta.url);
+
+/** The line the Vite plugins write, run for this file. */
+const UNLINK = `globalThis[Symbol.for("gwen.physicsUnlink")]?.(${JSON.stringify(THIS_FILE)});`;
+
+/** A full garbage collection of this process. */
+function collector(): () => void {
+  v8.setFlagsFromString("--expose-gc");
+  const gc: unknown = vm.runInNewContext("gc");
+  if (typeof gc !== "function") throw new Error("gc is not exposed");
+  return () => void gc();
+}
+
+/** Links a group of a table to `other`: only the link records can keep its list afterwards. */
+function linkOnce(other: PhysicsGroup) {
+  const { hero } = defineCollisions({ hero: [] });
+  linkGroups(hero, other);
+  const linked = hero[listed].length;
+  return { linked, list: new WeakRef(hero[listed]) };
+}
+
+describe("a file that runs again", () => {
+  it.runIf(__GWEN_DEV__)("keeps no list whose links all left", async () => {
+    const collect = collector();
+    const { foe } = defineCollisions({ foe: [] });
+    const { linked, list } = linkOnce(foe);
+
+    vm.runInThisContext(UNLINK);
+    // A WeakRef keeps its target until the running job ends.
+    await new Promise((resolve) => setImmediate(resolve));
+    collect();
+
+    expect([linked, foe[listed].length]).toEqual([1, 0]);
+    expect(list.deref()).toBeUndefined();
+  });
 });
