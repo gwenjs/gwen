@@ -65,7 +65,7 @@ function toRelative(root: string, full: string): string {
  * A test file is a script (not a declaration file) that is named `*.test.*` or `*.spec.*`, sits
  * below a `tests`, `test` or `__tests__` directory, or is a `*.setup.*` file at the package root.
  */
-function isTestFile(relative: string): boolean {
+export function isTestFile(relative: string): boolean {
   const segments = relative.split("/");
   const name = segments[segments.length - 1] ?? "";
   if (!SCRIPT_FILE.test(name) || DECLARATION_FILE.test(name)) return false;

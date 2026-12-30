@@ -15,6 +15,7 @@ export const CONFORMANCE_CHECK_IDS = [
   "side-effects",
   "module-types",
   "kit-entries",
+  "kit-names",
   "manifest",
   "lockfile",
 ] as const;

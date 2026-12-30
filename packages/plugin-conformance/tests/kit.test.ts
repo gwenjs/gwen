@@ -28,6 +28,7 @@ const KIT_CHECKS = [
   "side-effects",
   "module-types",
   "kit-entries",
+  "kit-names",
   "manifest",
 ];
 
@@ -93,7 +94,7 @@ describe("profile kit", { timeout: SLOW_TEST_MS * 2 }, () => {
       stderr: { write: (chunk: string) => void (err += chunk) },
     };
     expect(await runCli(["check", "--profile", "kit"], io)).toBe(0);
-    expect(out).toBe("CONFORMANCE: 0 findings (15 checks)\n");
+    expect(out).toBe("CONFORMANCE: 0 findings (16 checks)\n");
     expect(await runCli(["check", "--profile", "kits"], io)).toBe(2);
     expect(err).toBe(
       "Usage: gwen-conformance check [--profile plugin|package|framework|kit] [--write] [--lockfile-base <ref>]\n",

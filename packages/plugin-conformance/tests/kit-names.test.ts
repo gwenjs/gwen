@@ -202,13 +202,8 @@ describe("kit-names", { timeout: SLOW_TEST_MS * 2 }, () => {
   it("a key of gwen.provides", async () => {
     const root = await plant("export {};");
     await editManifest(root, (manifest) => {
-      const gwen = {
-        type: "kit",
-        moduleOptional: true,
-        hookNamespace: "platformer",
-        provides: ["platformer:settings", "thing"],
-      };
-      manifest.gwen = gwen;
+      const provides = ["platformer:settings", "thing"];
+      manifest.gwen = Object.assign({ type: "kit", hookNamespace: "platformer" }, { provides });
     });
     const lines = (await readPackageText(root)).split("\n");
     const line = lines.findIndex((each) => each.trim() === '"thing"') + 1;

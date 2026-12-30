@@ -15,7 +15,7 @@ type HookNamespace =
   | { readonly kind: "missing" }
   | { readonly kind: "invalid"; readonly message: string; readonly hint: string };
 
-function packageName(manifest: unknown): string {
+export function packageName(manifest: unknown): string {
   if (isRecord(manifest) && typeof manifest.name === "string" && manifest.name.length > 0) {
     return manifest.name;
   }
@@ -26,7 +26,7 @@ function isCoreReserved(namespace: string): boolean {
   return GWEN_RESERVED_HOOK_NAMESPACES.some((reserved) => reserved === namespace);
 }
 
-function readHookNamespace(manifest: unknown, pkg: string): HookNamespace {
+export function readHookNamespace(manifest: unknown, pkg: string): HookNamespace {
   const gwen = isRecord(manifest) ? manifest.gwen : undefined;
   const value = isRecord(gwen) ? gwen.hookNamespace : undefined;
   if (value === undefined) return { kind: "missing" };
