@@ -218,3 +218,23 @@ Some build steps need facts about many files at once, not a rewrite of one. `@gw
 - They do not follow barrels: `followed` is empty (`packages/vite/src/scanners/read.ts:50`). Import the GWEN function from its package in a scanned file, or rely on auto-imports.
 
 See [`@gwenjs/vite/scanners`](/api/vite#vite-scanners) for the signatures.
+
+## Release WASM glue {#release-wasm-glue}
+
+The WASM glue is the file `@gwenjs/core/wasm/<variant>/factory`. It loads the core binary. In a production build, `gwen:release-glue` gives the generated entry a smaller copy of it.
+
+The copy leaves out two parts:
+
+- `init`, the asynchronous loader of wasm-bindgen. The engine compiles the binary itself and calls `initSync`.
+- The list of export names, `CONTRACT.rawExports`. The build has compared it with the binary beside the glue. If a name is missing, the list stays.
+
+At load, the engine still compares the build id. So the binary of another build gives [`CORE:WASM_GLUE_MISMATCH`](/api/errors#core-wasm-glue-mismatch).
+
+A binary that was changed and kept its build id is not found by that check. If the start needs an export that is gone, the game gets [`CORE:WASM_LOAD_ERROR`](/api/errors#core-wasm-load-error). Another missing export fails only at the first call that uses it.
+
+These read the file as it is on disk:
+
+- `gwen dev`;
+- a build with `--mode development`;
+- Node;
+- a game that imports `@gwenjs/core/wasm/<variant>/factory` itself.
