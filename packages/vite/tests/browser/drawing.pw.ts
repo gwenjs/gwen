@@ -10,19 +10,32 @@ const CASES = [
   "opacity",
   "visible",
   "round",
-  "no-transform",
   "rotation",
   "scale",
   "sleep",
   "pool",
   "modal-pool",
+  "no-transform",
   "equal-order",
   "half-order",
+  "picture-frame",
+  "picture-opacity",
+  "picture-rotation",
+  "picture-scale",
+  "picture-pixelated",
+  "picture-order",
+  "size-none",
+  "size-side",
+  "size-repeat",
+  "size-set",
   "pool-no-transform",
   "modal-pool-no-transform",
   "woke",
   "reused",
 ];
+
+/** The cases that draw a picture. */
+const PICTURES = CASES.filter((name) => /^(picture|size)-/.test(name));
 
 test.afterAll(closeDrawingApp);
 
@@ -39,7 +52,7 @@ test("planted faults", async ({ browser }) => {
   const faults: Record<string, readonly string[]> = {
     size: ["size"],
     anchor: ["anchor", "anchor-outside"],
-    order: ["order", "half-order"],
+    order: ["order", "half-order", "picture-order"],
     opacity: ["opacity", "reused"],
     visible: ["visible"],
     round: ["round"],
@@ -93,7 +106,7 @@ test("a look always visible", async ({ browser }) => {
 
 test("edge rule", async ({ browser }) => {
   // Turned 5 degrees too far: the edges forgive 1 CSS px, not a wrong angle.
-  expect(failed(await check(browser, { fault: "tilt" }))).toEqual(["rotation"]);
+  expect(failed(await check(browser, { fault: "tilt" }))).toEqual(["rotation", "picture-rotation"]);
   // Half a px to the right: only the round and the turned looks are forgiven.
   expect(failed(await check(browser, { fault: "nudge" }))).toEqual(
     CASES.filter((name) => name !== "round" && name !== "rotation"),
@@ -115,4 +128,43 @@ test("unfit page", async ({ browser }) => {
   expect(await message({ html: "<p>Another page</p>" })).toEqual([
     expect.stringContaining("drawingPage"),
   ]);
+});
+
+test("the pictures pass", async ({ browser }) => {
+  const errors: string[] = [];
+  expect(await check(browser, { errors })).toEqual([]);
+  expect(await check(browser, { density: 2, errors })).toEqual([]);
+  expect(errors).toEqual([]);
+  expect(PICTURES).toHaveLength(10);
+  await fails(browser, "no-picture", ...PICTURES);
+});
+
+test("planted picture faults", async ({ browser }) => {
+  test.slow();
+  const faults: Record<string, readonly string[]> = {
+    "picture-frame": ["picture-frame", "size-none", "size-side", "size-set"],
+    "picture-opacity": ["picture-opacity"],
+    "picture-rotation": ["picture-rotation"],
+    "picture-scale": ["picture-scale"],
+    // `pixelated` ignored: the cases that enlarge a picture.
+    blurred: PICTURES.filter((name) => !["size-none", "size-repeat"].includes(name)),
+    // One kind always in front: the order is one for both.
+    "pictures-front": ["picture-order"],
+    "pictures-back": ["picture-order"],
+    "size-none": ["size-none"],
+    "size-side": ["size-side", "size-set"],
+    "size-repeat": ["size-repeat"],
+    "size-set": ["size-set"],
+  };
+  for (const [fault, cases] of Object.entries(faults)) {
+    expect.soft(failed(await check(browser, { fault })), fault).toEqual(cases);
+  }
+});
+
+test("a picture that never loads", async ({ browser }) => {
+  for (const fault of ["never", "reject"]) {
+    await fails(browser, fault, "the pictures of the page did not load");
+  }
+  // Ready comes after the loads.
+  expect(await check(browser, { fault: "late" })).toEqual([]);
 });
