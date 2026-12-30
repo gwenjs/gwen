@@ -289,7 +289,7 @@ await engine.use(ScreenPlugin())
 Chaque moteur suit sa propre racine : deux jeux sur une page ont chacun leur taille. Une racine en
 `display: none` fait 0 sur 0, puis reprend sa taille quand elle est affichée.
 
-Quand la racine est `body` et qu'il n'écrit aucune hauteur, le jeu prend la hauteur de `<html>`, quel que soit le contenu de `body`. Un `body` avec sa propre hauteur (une valeur, `100%`, `min-height`) la garde. Un `body` de largeur 0 prend la largeur de `<html>`. `RENDERER:ROOT_NO_SIZE` avertit toujours tant que `body` lui-même a un côté à 0.
+Quand la racine est `body` et qu'il n'écrit aucune hauteur, le jeu prend la place que `body` a dans la fenêtre, quel que soit le contenu de `body`. La marge et la bordure de `body` sont retirées, ainsi que la marge, la bordure et le padding de `<html>`. Le padding de `body` reste : le jeu le remplit. Un `body` avec sa propre hauteur (une valeur, `100%`, `min-height`) la garde. Un `body` de largeur 0 prend la largeur de `<html>`. `RENDERER:ROOT_NO_SIZE` avertit toujours tant que `body` lui-même a un côté à 0.
 
 ## La racine a besoin d'une taille
 
