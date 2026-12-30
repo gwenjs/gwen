@@ -297,11 +297,12 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
     configResolved(config) {
       const replaced = _next?.app.replacedLists;
+      const chosen = _next?.app.packageIssues;
       _underVitest = config.plugins?.some(({ name }) => name === "vitest:mocks") === true;
       // Said of the config that runs: a refused restart warns of nothing.
       swap.take(() => {
         projectRoot = config.root;
-        project.report(config.logger, replaced);
+        project.report(config.logger, replaced, chosen);
       });
       // The command picks the core build, not the mode: `vite build --mode development` stays release.
       entryProfile = config.command === "serve" ? "dev" : "release";

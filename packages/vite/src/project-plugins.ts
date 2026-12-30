@@ -9,6 +9,7 @@ import { GwenConfigLoadError } from "@gwenjs/app/resolve";
 import { GwenError } from "@gwenjs/schema";
 import type { ViteUserConfig } from "@gwenjs/kit";
 import type { ConfigEnv, Logger, Plugin, PluginOption, UserConfig } from "vite";
+import { chosenPackageWarnings, type ChosenPackages } from "./chosen-packages.js";
 import { ViteErrorCodes } from "./errors.generated.js";
 import { replacedListWarnings, type ReplacedLists } from "./replaced-lists.js";
 
@@ -53,9 +54,14 @@ export interface ProjectPlugins {
   take(root: string, resolved: ViteUserConfig): Promise<ViteUserConfig>;
   /**
    * Logs what a resolution says once Vite gives its logger: the warning of a list read from another
-   * folder than Vite's root, then each list of a kit that the game replaces.
+   * folder than Vite's root, then each list of a kit that the game replaces, then each version out
+   * of the range of a kit that the game chose.
    */
-  report(logger: Pick<Logger, "warn">, replaced: ReplacedLists | undefined): void;
+  report(
+    logger: Pick<Logger, "warn">,
+    replaced: ReplacedLists | undefined,
+    chosen: ChosenPackages | undefined,
+  ): void;
 }
 
 /** True when `error` says that the folder holds no `gwen.config` file: no file and no cause. */
@@ -169,10 +175,11 @@ export function createProjectPlugins(options: {
       }
       return config;
     },
-    report(logger, replaced = []) {
+    report(logger, replaced = [], chosen = []) {
       if (warning !== undefined) logger.warn(warning);
       warning = undefined;
       for (const each of replacedListWarnings(replaced)) logger.warn(each);
+      for (const each of chosenPackageWarnings(chosen)) logger.warn(each);
     },
   };
 }
