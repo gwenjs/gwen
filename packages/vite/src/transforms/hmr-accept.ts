@@ -15,6 +15,7 @@ import type {
   TransformEdit,
 } from "../pipeline/types.js";
 import { namedDeclarators } from "./named-declarator.js";
+import { unwrap } from "./unwrap.js";
 
 const DEFAULT_LOCAL = "__gwenDefault";
 
@@ -143,20 +144,6 @@ function recognised(call: CallExpression, ctx: TransformContext): AcceptKind | n
 function acceptRow(kind: AcceptKind | null, exported: string, local: string): ValueRow | null {
   if (kind === null) return null;
   return { exported, local, kind };
-}
-
-function unwrap(node: Node): Node {
-  let current = node;
-  while (
-    current.type === "ParenthesizedExpression" ||
-    current.type === "TSAsExpression" ||
-    current.type === "TSSatisfiesExpression" ||
-    current.type === "TSNonNullExpression" ||
-    current.type === "TSTypeAssertion"
-  ) {
-    current = current.expression;
-  }
-  return current;
 }
 
 function callOf(node: Node): CallExpression | null {
