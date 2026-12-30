@@ -101,6 +101,7 @@ async function buildGame(root: string, sources?: string): Promise<Answer["files"
     logLevel: "silent",
     plugins,
     build: { write: false, minify: false },
+    server: { host: "127.0.0.1" },
   });
   const outputs = (Array.isArray(result) ? result : [result]).flatMap((group) =>
     "output" in group ? group.output : [],
@@ -178,7 +179,13 @@ async function open(
 ): Promise<string> {
   const host = "127.0.0.1";
   if (serve === "built") {
-    await build({ root, configFile: false, logLevel: "silent", plugins: gwen({ root }) });
+    await build({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      plugins: gwen({ root }),
+      server: { host },
+    });
     const server = await preview({
       root,
       configFile: false,
