@@ -744,7 +744,7 @@ describe.runIf(__GWEN_DEV__)("hotReplaceActor", () => {
     }).toEqual(cold);
   });
 
-  it("swapping an uninstalled definition applies with count 0", async () => {
+  it("an uninstalled definition swapped is linked, count 0", async () => {
     const Ghost = tagged("Ghost", "old");
     const Ghost2 = tagged("Ghost", "new");
 
@@ -754,7 +754,8 @@ describe.runIf(__GWEN_DEV__)("hotReplaceActor", () => {
       name: "Ghost",
       count: 0,
     });
-    expect(Ghost2._plugin).not.toBe(Ghost._plugin);
+    // Linked also with nothing installed: whichever is used next, both are the saved actor.
+    expect(Ghost2._plugin).toBe(Ghost._plugin);
   });
 
   it("a swap to an actor with another name applies with count 0 and leaves the instances", async () => {
