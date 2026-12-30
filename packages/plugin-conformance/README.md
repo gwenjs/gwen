@@ -95,7 +95,7 @@ Rows, in order: `R1 shape (<export>)`, `R2 installs alone (<export>)`, `R3 provi
 
 It checks that a renderer draws boxes as `#gwen/visual` says, on the pixels of a real page. Pictures are not checked yet.
 
-- `@gwenjs/plugin-conformance/drawing-page`, in the browser: `drawingPage(visual)` is the content of the main scene. It draws every case with the `useBox` of what `#gwen/visual` exports. `drawingCover` is the modal scene it pushes: the game defines it as the scene `drawing-cover`.
+- `@gwenjs/plugin-conformance/drawing-page`, in the browser: `drawingPage(visual)` is the content of the main scene. It draws every case with the `useBox` of what `#gwen/visual` exports. `drawingCover` is the modal scene it pushes: the game defines the scene `drawing-cover` with `drawingCover.options`.
 - `@gwenjs/plugin-conformance/drawing`, in Node: `checkDrawing(target, { density })` takes a page (a `DrawingTarget`: `evaluate` and `screenshot`) and the `CheckDrawingOptions`, with `density` 1 or 2. Open the page with the viewport `DRAWING_VIEWPORT`. It returns `CONFORMANCE:DRAWING` findings, one for each case that differs from a canvas 2D reference drawn by the same browser.
 - A channel of a pixel may differ by 24 of 255. Near the edge of a round or turned shape, within 1 CSS px, a pixel may differ more.
 

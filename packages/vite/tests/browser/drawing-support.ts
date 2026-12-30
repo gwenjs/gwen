@@ -57,7 +57,7 @@ const SCENES = {
   ),
   "src/scenes/cover.ts": scene(
     "drawingCover",
-    `export const Cover = defineScene("drawing-cover", drawingCover.factory, drawingCover.options);`,
+    `export const Cover = defineScene("drawing-cover", () => {}, drawingCover.options);`,
   ),
 };
 
