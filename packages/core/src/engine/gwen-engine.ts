@@ -269,8 +269,9 @@ export class GwenEngineImpl
    * not cut, it recurses as with `despawn`). A dropped actor runs no cleanup, so what it spawned
    * through a handle is not released by it.
    * Each actor the stop ends reports its first cleanup error on `errors`; the later ones, those of
-   * its children included, are logged. An actor made on `engine:stop` or in a
-   * `teardown` may get no callback.
+   * its children included, are logged. An actor held by another actor's `useActor()` handle reports
+   * its own first one, with the hook `scope:dispose` and no target. An actor made on
+   * `engine:stop` or in a `teardown` may get no callback.
    * After `engine:stop`, each installed plugin's `teardown` runs, last installed
    * first. That `teardown` must be idempotent with work already done on `engine:stop`.
    * Services provided through the `engine` argument of `setup()` are removed before
