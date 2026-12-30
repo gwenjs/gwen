@@ -10,7 +10,9 @@
 import type { ActorDefinition } from "../actor/runtime/types.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
 import { actorOwnerOf } from "./actor-installs.js";
-import { hotReplaceActor } from "./hot-replace-actor.js";
+import { hotReplaceActor, sameActor } from "./hot-replace-actor.js";
+import { destroyPoolOf } from "../actor/runtime/pool/pool-engines.js";
+import { emitHookFailure } from "../hooks/report-rejected-hook.js";
 import { planCascade } from "./plugin-cascade.js";
 import { pluginHostOf } from "./plugin-host.js";
 import {
@@ -52,7 +54,7 @@ function actorsOf(plugins: readonly GwenPlugin[]): Map<string, ActorDefinition<u
 
 /**
  * A pool the new code defines again installs under the name the old one holds: the old one is
- * removed, and the new scene installs its own.
+ * destroyed with its actors and removed, and the new scene installs its own.
  */
 async function dropPools(
   engine: HeldEngine,
@@ -63,7 +65,15 @@ async function dropPools(
   for (const plugin of built.actorPlugins) {
     const before = held.get(plugin.name);
     if (before === undefined || before === plugin || actorOwnerOf(plugin) !== undefined) continue;
-    if (engine.getStats().plugins.includes(plugin.name)) await engine.unuse(plugin.name);
+    // Only the old one. Another live scene saved with it may have put the new pool already.
+    if (pluginHostOf(engine)?.named(plugin.name) !== before) continue;
+    try {
+      // Another live scene that holds it kept its actors through the leave: nothing else frees them.
+      destroyPoolOf(before, engine);
+    } catch (error) {
+      emitHookFailure(engine, plugin.name, "hot-replace", error);
+    }
+    await engine.unuse(plugin.name);
   }
 }
 
@@ -82,7 +92,8 @@ async function swapActors(old: readonly GwenPlugin[], built: SceneInstance): Pro
     const definition = actorOwnerOf(plugin);
     if (definition === undefined || paired.has(definition.__actorName__)) continue;
     const previous = before.get(definition.__actorName__);
-    if (previous === undefined || previous === definition || used.has(previous)) continue;
+    // Linked: swapped already, and `definition` may hold older code than the engine runs.
+    if (previous === undefined || sameActor(previous, definition) || used.has(previous)) continue;
     paired.add(definition.__actorName__);
     const report = await hotReplaceActor(previous, definition);
     if (report.status === "applied" && report.failed !== undefined) broken = true;
@@ -149,8 +160,10 @@ async function swapInRuntime(
  * Replace `prev` with `next` on every engine started with `startScenes` that holds `prev`.
  *
  * Each engine leaves and destroys the old instance, builds the new one and enters it fresh. An
- * inline actor with an installed name is swapped through `hotReplaceActor`. `count` is the number
- * of engines swapped, `failed` the number where the new code threw.
+ * actor the new factory reaches by `useActor`, a pool or `deps`, under an installed name, is
+ * swapped through `hotReplaceActor`. A pool it defines again replaces the installed one and destroys
+ * its actors: another live scene on the old pool cannot acquire until it is swapped too. `count` is
+ * the number of engines swapped, `failed` the number where the new code threw.
  *
  * A renamed scene reloads with `scene-set-changed`. A throwing `next` rejects, is reported once
  * on `scene:error`, and the next good save recovers. An `onCleanup` of the old scope that throws
