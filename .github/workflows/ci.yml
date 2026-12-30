@@ -1637,7 +1637,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        repository: [input, renderer-html, camera2D, camera3D, renderer-three, assets, audio, inspector, sprite, platformer-2d]
+        repository: [input, renderer-html, camera2D, camera3D, renderer-three, renderer-canvas, assets, audio, inspector, sprite, platformer-2d]
         include:
           - repository: platformer-2d
             profile: kit

@@ -4580,6 +4580,7 @@ const MATRIX_REPOSITORIES = [
   "camera2D",
   "camera3D",
   "renderer-three",
+  "renderer-canvas",
   "assets",
   "audio",
   "inspector",
