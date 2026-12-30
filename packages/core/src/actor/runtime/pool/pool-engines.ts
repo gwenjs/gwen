@@ -67,6 +67,14 @@ export function bindToEngine<Props, PublicAPI>(
   return bound;
 }
 
+/** Dev only: by pool plugin, what empties its pool of an engine. */
+const destroyers = new WeakMap<GwenPlugin, (engine: object) => void>();
+
+/** Destroy every actor of the pool `plugin` serves on `engine`, for a hot swap. @internal */
+export function destroyPoolOf(plugin: GwenPlugin, engine: object): void {
+  destroyers.get(plugin)?.(engine);
+}
+
 /** The runtime of a pool definition on an engine, made on first use. */
 const poolRuntimes = new WeakMap<object, (engine: object) => PoolRuntime<unknown, unknown>>();
 
@@ -150,6 +158,8 @@ export function createPoolDefinition<Props, PublicAPI>(
       runtimeOf(engine).setup(engine);
     },
   };
+
+  if (__GWEN_DEV__) destroyers.set(plugin, (engine) => runtimeOf(engine).handle.destroyAll());
 
   type AcquireAny = (a?: unknown, b?: SpawnPlace) => EntityId;
   const acquireAny: AcquireAny = (a, b) => (resolve().acquire as AcquireAny)(a, b); // boundary: the same rest tuple, read through the runtime of the current engine

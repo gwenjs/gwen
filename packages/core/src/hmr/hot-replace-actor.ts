@@ -41,7 +41,7 @@ export function rootOf<Props, PublicAPI>(
 }
 
 /** True when the two definitions are one actor: the same one, or linked by a swap. */
-function sameActor<Props, PublicAPI>(
+export function sameActor<Props, PublicAPI>(
   a: ActorDefinition<Props, PublicAPI>,
   b: ActorDefinition<Props, PublicAPI>,
 ): boolean {
@@ -112,7 +112,9 @@ function swapDeps(held: GwenPlugin[], saved: GwenPlugin[]): Promise<GwenHotRepor
  * stays as it was. Afterwards `prev` and `next` both use the plugin the engines hold, so `spawn`,
  * `useActor` and `spawnOnce` on either one build `next`'s actors, also when nothing installed the
  * actor yet. A dependency `next` names with a new definition is swapped too. Closure state is not kept.
- * A swap asked during a frame applies after that frame.
+ * A swap asked during a frame applies after that frame. A swap already made, here or as a dependency,
+ * respawns nothing and applies with count 0. The failures and the reload of a dependency are reported
+ * by this call.
  *
  * A factory or onStart that throws leaves that instance isolated and without handlers, emits
  * `CORE:PLUGIN_RUNTIME_ERROR` with its target and counts in `failed`; the others continue. An
@@ -139,6 +141,11 @@ export async function hotReplaceActor<Props, PublicAPI>(
   }
   const root = rootOf(from);
   const tail = rootOf(to);
+  // Swapped already, by the save of a parent: its instances run `next`.
+  const running = root.body();
+  const wanted = to.body();
+  const same = running.factory === wanted.factory && running.prefab === wanted.prefab;
+  if (root === tail && same) return applied(name, 0);
   // The side an engine holds stays: its plugin is the installed one.
   const host = root.engines().length === 0 && tail.engines().length > 0 ? tail : root;
   const engines = host.engines();
@@ -150,8 +157,10 @@ export async function hotReplaceActor<Props, PublicAPI>(
   });
   if (!engines.every(isLive)) return reload();
   // Linked before any wait, also with nothing installed: a `use` meanwhile gets the held plugin.
-  const deps = swapDeps(host.own.plugin._deps ?? [], to.own.plugin._deps ?? []);
+  const held = host.own.plugin._deps ?? [];
   adopt(host, from, to);
+  // After the link: an actor that is its own dependency is one actor already, not a new pair.
+  const deps = swapDeps(held, to.own.plugin._deps ?? []);
   if (engines.length === 0) host.retarget(to.body());
 
   let count = 0;
@@ -172,6 +181,9 @@ export async function hotReplaceActor<Props, PublicAPI>(
   }
   // A `useActor` handle cached the methods of the old public API: it reads the new one now.
   for (const control of new Set([from, to, host])) control.notify();
-  await Promise.all(deps);
+  for (const report of await Promise.all(deps)) {
+    if (report.status === "reload") return report;
+    failed += report.failed ?? 0;
+  }
   return applied(name, count, failed);
 }
