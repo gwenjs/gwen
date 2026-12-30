@@ -7,17 +7,25 @@ import type {} from "../fixtures/host-size-app/src/globals";
 let authored: App | undefined;
 /** The page GWEN writes. */
 let generated: App | undefined;
+/** A page of an author with no style: `body` has a width and no height. */
+let bare: App | undefined;
 
 test.beforeAll(async () => {
   authored = await openApp({ fixture: "host-size-app" });
   generated = await openApp({ fixture: "host-size-app", without: ["index.html"] });
+  bare = await openApp({
+    fixture: "host-size-app",
+    files: { "index.html": "<!doctype html><html><head></head><body></body></html>" },
+  });
 });
 
 test.afterAll(async () => {
   await authored?.close();
   await generated?.close();
+  await bare?.close();
   authored = undefined;
   generated = undefined;
+  bare = undefined;
 });
 
 /** Loads the game, and waits for its first picture and the helpers of its scene. */
@@ -247,4 +255,21 @@ test("shrink of a body root with scrollbars on screen gives one call", async () 
   } finally {
     await browser.close();
   }
+});
+
+test("body with no height keeps the page size", async ({ page }) => {
+  await open(page, bare);
+  expect(await page.evaluate(() => document.body.clientHeight)).toBe(0);
+  // Side by side: the width of `body`, 8px of margin on each side, and the height of the page.
+  expect(await told(page, "page")).toEqual(["1264x720@1"]);
+
+  await clearLog(page);
+  await page.setViewportSize({ width: 800, height: 500 });
+  await expect.poll(async () => (await told(page, "page")).length).toBeGreaterThan(0);
+  await settle(page);
+  expect(await told(page, "page")).toEqual(["784x500@1"]);
+
+  await clearLog(page);
+  await page.addStyleTag({ content: "body { height: 200px }" });
+  await expect.poll(() => told(page, "page")).toEqual(["784x200@1"]);
 });

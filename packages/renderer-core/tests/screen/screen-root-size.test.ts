@@ -108,6 +108,7 @@ const viewportsOnly = definePlugin({ provides: ["viewportManager"] }, () => ({
 afterEach(async () => {
   for (const engine of engines.splice(0)) await engine.stop();
   for (const element of roots.splice(0)) element.remove();
+  sizeOf(document.body, 0, 0);
   observers.length = 0;
   densities.clear();
   vi.restoreAllMocks();
@@ -159,6 +160,27 @@ describe("ScreenPlugin, the size of the root", () => {
     await rootless.startExternal();
     expect(mainPixels(rootless)).toEqual([1024, 768]);
     expect(entries.filter((entry) => entry.level === "warn")).toEqual([]);
+  });
+
+  it("body with no height keeps the page size", async () => {
+    browser();
+    sizeOf(document.body, 1000, 0);
+    const { seen } = await game(document.body);
+    // Each side of 0 is the one of `<html>`, 1024 by 768, until `body` has its own.
+    sizeOf(document.body, 0, 300);
+    report(document.body);
+    sizeOf(document.body, 400, 300);
+    report(document.body);
+    // Another root keeps its 0.
+    const other = await game(root(500, 0));
+    expect([seen, other.seen]).toEqual([
+      [
+        [1000, 768, 1],
+        [1024, 300, 1],
+        [400, 300, 1],
+      ],
+      [[500, 0, 1]],
+    ]);
   });
 
   it("equal size not resent", async () => {
