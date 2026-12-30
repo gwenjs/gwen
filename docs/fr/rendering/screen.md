@@ -61,9 +61,11 @@ export default defineConfig({
 })
 ```
 
-Dans le navigateur, `ScreenPlugin` utilise `ResizeObserver` sur `document.documentElement`
-pour détecter la taille du container. Les dimensions se mettent à jour automatiquement à
-chaque redimensionnement.
+Dans le navigateur, `ScreenPlugin` lit la taille du jeu : `clientWidth` / `clientHeight` de
+l'élément dans lequel les renderers se montent (`document.body`, ou le `container` de
+`RenderHostPlugin`). Sans hôte de rendu, il lit `document.documentElement`. Les dimensions se mettent
+à jour à chaque redimensionnement de cet élément, et quand le ratio de pixels change (zoom du
+navigateur, autre écran).
 
 ## `useScreen(viewportId?)`
 
@@ -219,9 +221,11 @@ La fonction `subscribe` doit retourner une fonction de nettoyage — GWEN l'appe
 troisième argument `dpr`. `ScreenPlugin` le mémorise dans `screenService.devicePixelRatio` et envoie
 `resize(width, height, dpr)` à chaque renderer via l'hôte de rendu. Sans `dpr`, la valeur précédente reste (`1` au départ).
 `BrowserSizeProvider` renvoie `window.devicePixelRatio`. `subscribe` renvoie `clientWidth` / `clientHeight` comme
-`getSize()`, pas la boîte de contenu de l'observateur. Sur `document.documentElement` (`<html>`, la cible par défaut), il suit
-aussi un `resize` de `window`. Un changement de ratio sans changement de taille
-(zoom du navigateur, fenêtre déplacée vers un autre écran) ne déclenche aucun callback `ResizeObserver` : il n'est pas observé.
+`getSize()`, pas la boîte de contenu de l'observateur. Sur `document.documentElement` (`<html>`, sa cible par défaut), il suit
+aussi un `resize` de `window`, comme `ScreenPlugin` sur la racine du jeu : cet événement arrive avant l'image de la
+frame. Un changement de ratio sans changement de taille (zoom du navigateur, fenêtre déplacée vers un autre écran) est
+suivi aussi, avec une requête `matchMedia` sur le ratio courant. `ScreenPlugin` n'envoie pas aux renderers une taille et
+un `dpr` égaux aux derniers.
 
 ## Contexte async
 
@@ -254,6 +258,36 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 ```
 
 Voir [Contexte Async](/fr/advanced/async-context) pour les détails.
+
+## Un jeu dans une partie d'une page
+
+Le jeu a la taille de sa racine, pas celle de la fenêtre. Donnez sa taille à la racine en CSS.
+
+Une application `@gwenjs/app` dessine dans `body`. Dans votre propre `index.html` :
+
+```css
+html { height: 100% }
+body { margin: 40px; height: calc(100% - 80px) }
+```
+
+Une page qui démarre elle-même le moteur passe son élément comme `container` :
+
+```css
+#game { width: 400px; height: 300px }
+```
+
+```ts check
+import type { GwenEngine } from '@gwenjs/core'
+import { RenderHostPlugin, ScreenPlugin } from '@gwenjs/renderer-core'
+
+declare const engine: GwenEngine
+
+await engine.use(RenderHostPlugin({ container: document.getElementById('game')! }))
+await engine.use(ScreenPlugin())
+```
+
+Chaque moteur suit sa propre racine : deux jeux sur une page ont chacun leur taille. Une racine en
+`display: none` fait 0 sur 0, puis reprend sa taille quand elle est affichée.
 
 ## La racine a besoin d'une taille
 
