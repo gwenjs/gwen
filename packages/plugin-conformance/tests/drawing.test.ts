@@ -4,7 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import ts from "typescript";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { createEngine } from "@gwenjs/core/node";
+import { defineScene, useScenes } from "@gwenjs/core/scene";
+import { startScenes } from "@gwenjs/core/testing";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
 import {
   editManifest,
@@ -782,6 +785,63 @@ it("drawing page entry is exported", async () => {
   expect(Object.keys(page)).toEqual(["drawingPage"]);
   expect(page.drawingPage).toBeTypeOf("function");
 });
+
+it(
+  "the drawing page entered again sets nothing on the looks it left",
+  async () => {
+    const { drawingPage } = await src<typeof import("../src/drawing-page.js")>("drawing-page");
+    const page = present(drawingPage, "drawingPage");
+    let visit = 1;
+    // Each late `set`, of `order` 3: the visit that made the look, then the one that calls it.
+    const late: [made: number, called: number][] = [];
+    const look = () => {
+      const made = visit;
+      return {
+        set: ({ order }: { readonly order?: number }) => {
+          if (order === 3) late.push([made, visit]);
+        },
+      };
+    };
+    const engine = await createEngine({ maxEntities: 256 });
+    // A display frame of the page is a frame of the engine.
+    vi.stubGlobal("requestAnimationFrame", (next: () => void) => {
+      setImmediate(() => void engine.advance(1 / 60).then(next));
+    });
+    vi.stubGlobal("__gwenDrawing", undefined);
+    const ready = () =>
+      vi.waitFor(
+        () => expect("__gwenDrawing" in globalThis && globalThis.__gwenDrawing).toBe(true),
+        { timeout: 10_000 },
+      );
+    try {
+      const visual = { useBox: look, useImage: look, preloadImage: () => Promise.resolve() };
+      const Main = defineScene("drawing-again-main", page(visual));
+      const Away = defineScene("drawing-again-away", () => {});
+      const Cover = defineScene("drawing-cover", () => {}, { overlay: "modal" });
+      const manifest = (registry: { register(scene: typeof Main): void }) => {
+        for (const scene of [Main, Away, Cover]) registry.register(scene);
+      };
+      await startScenes(engine, manifest, Main.sceneName);
+      await ready();
+      await engine.run(() => useScenes().replace(Away.sceneName));
+      visit = 2;
+      Object.assign(globalThis, { __gwenDrawing: undefined });
+      await engine.run(() => useScenes().replace(Main.sceneName));
+      await ready();
+      // `reorder` and `picture-reorder`, once for each visit.
+      expect(late).toEqual([
+        [1, 1],
+        [1, 1],
+        [2, 2],
+        [2, 2],
+      ]);
+    } finally {
+      await engine.stop();
+      vi.unstubAllGlobals();
+    }
+  },
+  SLOW_TEST_MS,
+);
 
 it("the drawing page keeps to the browser", () => {
   const files = [...reached("drawing-page.ts")];
