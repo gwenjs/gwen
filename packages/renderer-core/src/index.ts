@@ -29,6 +29,7 @@ export {
 } from "./types.js";
 
 export { writeCameraViews } from "./write-camera-views.js";
+export { writeViewportRect } from "./write-viewport-rect.js";
 export { readCameraPose, type CameraPose } from "./camera-history.js";
 
 // Stats types and factory

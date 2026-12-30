@@ -20,6 +20,7 @@ const ALLOW: Readonly<Record<string, string>> = {
   StaticSizeProvider: "size provider factory, named after the provider",
   readCameraPose: "takes the engine as its first argument, not a composable",
   writeCameraViews: "takes the engine as its first argument, not a composable",
+  writeViewportRect: "takes the engine as its first argument, not a composable",
 };
 
 runComposableSurfaceSuite(rendererCore, { allow: Object.keys(ALLOW) });
