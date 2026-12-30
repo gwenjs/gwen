@@ -264,8 +264,9 @@ export class GwenEngineImpl
    * for `stopping` resolves.
    * The scenes leave first. Then every live actor ends as with `despawn`, the pooled and the sleeping
    * ones too, while every service still answers; then `engine:stop` fires. An actor made by those
-   * callbacks ends too, but an endless chain is cut after 8 passes and reported on `errors` (not the
-   * chain of a factory `useActor()` handle on its own actor, which recurses as with `despawn`).
+   * callbacks ends too, but an endless chain is cut after 8 passes: the last ones are dropped with no
+   * callback, and a dev build reports it on `errors` (the chain of a factory `useActor()` handle on
+   * its own actor is not cut, it recurses as with `despawn`).
    * A cleanup that throws is reported on `errors`. An actor made on `engine:stop` or in a
    * `teardown` may get no callback.
    * After `engine:stop`, each installed plugin's `teardown` runs, last installed
@@ -305,9 +306,10 @@ export class GwenEngineImpl
     this._loop.cancel();
     this._loop.releaseHistory();
     // Scenes leave first, from a slot no `engine:stop` listener can break.
-    const leaving = runStops(unwrapEngine(this), (err) => this._policy.handleFrameLoopError(err));
+    const real = unwrapEngine(this);
+    const leaving = runStops(real, (err) => this._policy.handleFrameLoopError(err));
     if (leaving !== null) await leaving;
-    actorEnds.get(unwrapEngine(this))?.();
+    actorEnds.get(real)?.();
     try {
       // `stop()` on the setup proxy has that proxy as `this`. Its hooks reject this name.
       await unwrapEngine(this).hooks.callHook("engine:stop");

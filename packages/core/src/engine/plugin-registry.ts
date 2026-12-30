@@ -9,6 +9,7 @@ import type { ServiceChangeNotice } from "./service-change.js";
 import type { ServiceWriteResult } from "./service-container.js";
 import type { EngineErrorBus, GwenPlugin } from "./engine-types.js";
 import { currentPluginSetupTarget, guardHandler } from "../context/error-isolation.js";
+import { actorEnds } from "../context/scope-halt.js";
 import { ScopedHooksTracker } from "./hook-tracker.js";
 import {
   createPluginInstaller,
@@ -256,6 +257,8 @@ export class PluginRegistry implements PluginInstallHost {
       } catch (cleanupError: unknown) {
         this.deps.reportTeardown(plugin, cleanupError);
       }
+      // The actors of an actor plugin end here. At `stop()` they have ended already.
+      actorEnds.get(unwrapEngine(receiver))?.(name);
       await plugin.teardown?.();
     } catch (err) {
       this.deps.reportTeardown(plugin, err);
