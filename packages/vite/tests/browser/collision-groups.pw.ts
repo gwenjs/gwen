@@ -4,11 +4,21 @@
  */
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { close, drop, fallen, open } from "./collision-groups-support";
+import {
+  arrived,
+  close,
+  drop,
+  dropPairs,
+  fallen,
+  linkFile,
+  noCall,
+  open,
+} from "./collision-groups-support";
 import { countLoads, loads, type AppOptions } from "./support";
 
 const FLOOR_KIT = fileURLToPath(new URL("fixtures/collision-floor-kit", import.meta.url));
 const BALL_KIT = fileURLToPath(new URL("fixtures/collision-ball-kit", import.meta.url));
+const LINK_KIT = fileURLToPath(new URL("fixtures/collision-link-kit", import.meta.url));
 
 /** The game with a table of its own, mixed with the one of the floor kit, and its crate. */
 const CRATE_GAME: AppOptions = {
@@ -110,6 +120,68 @@ export const Main = defineScene("main", () => {
   },
 };
 
+const links = (version: string, ...pairs: string[]) =>
+  linkFile("physics2d", "fixture-link-kit", version, ...pairs);
+
+/**
+ * A game with two link files that a system imports. `pairs` is the code of a list of
+ * `[group of a falling body, group of its floor]`.
+ */
+const linkGame = (pairs: string, one: string, two = noCall("two")): AppOptions => ({
+  modules: ["@gwenjs/physics2d"],
+  packages: [
+    { name: "fixture-link-kit-a", from: LINK_KIT },
+    { name: "fixture-link-kit-b", from: LINK_KIT },
+  ],
+  files: {
+    "src/links/one.ts": one,
+    "src/links/two.ts": two,
+    "src/systems/Pairs.ts": `
+import { useEngine } from "@gwenjs/core";
+import { defineSystem, onUpdate } from "@gwenjs/core/system";
+import { Kit as A } from "fixture-link-kit-a";
+import { Kit as B } from "fixture-link-kit-b";
+import { version as one } from "../links/one";
+import { version as two } from "../links/two";
+
+export const Pairs = defineSystem("Pairs", () => {
+  const engine = useEngine();
+  const physics = engine.inject("physics2d");
+  const bodies = (globalThis.__bodies ??= []);
+  onUpdate(() => {
+    globalThis.__steps = (globalThis.__steps ?? 0) + 1;
+  });
+  globalThis.__groups = {
+    versions: [one, two],
+    steps: () => globalThis.__steps ?? 0,
+    heights: () => bodies.map((id) => physics.getPosition(id)?.y),
+    // A floor and a body of each pair, both made now, in a place no other pair uses.
+    dropPairs(column) {
+      ${pairs}.forEach(([falling, floor], row) => {
+        const x = column * 1000 + row * 500;
+        const ground = engine.createEntity();
+        physics.addRigidBody(ground, "fixed", x, 0);
+        physics.addBoxCollider(ground, 100, 10, { group: floor });
+        const id = engine.createEntity();
+        physics.addRigidBody(id, "dynamic", x, -100);
+        physics.addBoxCollider(id, 10, 10, { group: falling });
+        bodies.push(id);
+      });
+    },
+  };
+});
+`,
+    "src/scenes/main.ts": `
+import { defineScene, useSystem } from "@gwenjs/core/scene";
+import { Pairs } from "../systems/Pairs";
+
+export const Main = defineScene("main", () => {
+  useSystem(Pairs());
+});
+`,
+  },
+});
+
 test.afterEach(() => close());
 
 /** Within 0.5 of `y`. */
@@ -120,6 +192,10 @@ const DROP_Y = -100;
 
 /** At rest on a floor whose centre is at 0: its top is -10, the half crate is 10. */
 const ON_THE_FLOOR = -20;
+
+/** What each body did: it is under its floor, it is at rest on it, or its y. */
+const seen = (heights: number[]) =>
+  heights.map((y) => (y > 0 ? "passes" : Math.abs(y - ON_THE_FLOOR) < 0.5 ? "rests" : y));
 
 test("the crate rests on the floor of a kit on the dev server", async ({ page }) => {
   await open(page, CRATE_GAME);
@@ -165,4 +241,75 @@ test("two pre-bundled kits with the same table text never meet", async ({ page }
     "/node_modules/.vite/deps/fixture-ball-kit-a.js",
     "/node_modules/.vite/deps/fixture-ball-kit-b.js",
   ]);
+});
+
+test("an edit that removes a linkGroups call lets a body made later through", async ({ page }) => {
+  await countLoads(page);
+  const opened = await open(page, linkGame("[[A.hero, B.foe]]", links("v1", "A.hero, B.foe")));
+  await dropPairs(page, 0);
+  expect(seen(await fallen(page))).toEqual(["rests"]);
+
+  opened.edit("src/links/one.ts", () => noCall("v2"));
+  await arrived(page, "v2");
+  await dropPairs(page, 1);
+
+  // The body made before stays on its old floor, the one made now goes through its own.
+  expect(seen(await fallen(page))).toEqual(["rests", "passes"]);
+  expect(await loads(page)).toBe(1);
+});
+
+test("a call still in the file keeps its link when another one leaves", async ({ page }) => {
+  await countLoads(page);
+  const pairs = "[[A.hero, B.foe], [A.rock, B.coin]]";
+  const opened = await open(page, linkGame(pairs, links("v1", "A.hero, B.foe", "A.rock, B.coin")));
+  await dropPairs(page, 0);
+  expect(seen(await fallen(page))).toEqual(["rests", "rests"]);
+
+  opened.edit("src/links/one.ts", () => links("v2", "A.rock, B.coin"));
+  await arrived(page, "v2");
+  await dropPairs(page, 1);
+
+  expect(seen(await fallen(page))).toEqual(["rests", "rests", "passes", "rests"]);
+  expect(await loads(page)).toBe(1);
+});
+
+test("a link made by two files stays until both calls are removed", async ({ page }) => {
+  await countLoads(page);
+  const game = linkGame(
+    "[[A.hero, B.foe]]",
+    links("one-v1", "A.hero, B.foe"),
+    links("two-v1", "B.foe, A.hero"),
+  );
+  const opened = await open(page, game);
+
+  opened.edit("src/links/one.ts", () => noCall("one-v2"));
+  await arrived(page, "one-v2");
+  await dropPairs(page, 0);
+  expect(seen(await fallen(page))).toEqual(["rests"]);
+
+  opened.edit("src/links/two.ts", () => noCall("two-v2"));
+  await arrived(page, "two-v2");
+  await dropPairs(page, 1);
+
+  expect(seen(await fallen(page))).toEqual(["rests", "passes"]);
+  expect(await loads(page)).toBe(1);
+});
+
+test("a pair that a table lists stays linked when its call is removed", async ({ page }) => {
+  await countLoads(page);
+  // The table of the kit links `friend` to `hero`.
+  const pairs = "[[A.friend, A.hero], [A.hero, B.foe]]";
+  const opened = await open(
+    page,
+    linkGame(pairs, links("v1", "A.friend, A.hero", "A.hero, B.foe")),
+  );
+  await dropPairs(page, 0);
+  expect(seen(await fallen(page))).toEqual(["rests", "rests"]);
+
+  opened.edit("src/links/one.ts", () => noCall("v2"));
+  await arrived(page, "v2");
+  await dropPairs(page, 1);
+
+  expect(seen(await fallen(page))).toEqual(["rests", "rests", "rests", "passes"]);
+  expect(await loads(page)).toBe(1);
 });
