@@ -1,4 +1,5 @@
 {
+  "roles": ["core", "plugin", "bridge", "contract", "schema", "tooling", "kit"],
   "units": [
     { "id": "@gwenjs/app", "kind": "package", "path": "packages/app", "role": "tooling" },
     {

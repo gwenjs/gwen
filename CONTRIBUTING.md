@@ -54,7 +54,7 @@ This project follows the Contributor Covenant. See [CODE_OF_CONDUCT.md](CODE_OF_
    @gwenjs/vite, to run a real build, when it is declared in devDependencies.
    @gwenjs/core/node, @gwenjs/core/testing and @gwenjs/renderer-core/testing are entries for
    tests only. Cross-plugin interaction goes through schema contract services and hooks
-   (provides / requires / requires.optional); the only exception is rule 7.
+   (provides / requires / requires.optional); the only exception is rule 7, and rule 7e for kits.
 4. A plugin repository ships: exports "." and "./module", a static src/augment.ts on
    @gwenjs/schema, "license": "MPL-2.0" + LICENSE + README.md, oxlint.json, release-please
    (release-type node, package "."), CI (lint, format:check, typecheck, test, build) on every
@@ -111,6 +111,11 @@ This project follows the Contributor Covenant. See [CODE_OF_CONDUCT.md](CODE_OF_
      requires.services / requires.optional on schema contracts, or public per-engine verbs of a
      framework package.
    - d. An extension may itself be a base (extension of an extension), under the same rules.
+   - e. A KIT is a package with `"gwen": { "type": "kit" }`. It sits above the plugins and imports
+     official plugins by their public entries only. Each one is a peer, and each one that has a
+     module is in `modules()` of the module of the kit. Every shared name starts with the prefix of
+     the kit. No plugin and no framework package imports a kit. The tools of the framework are not
+     kits: @gwenjs/kit and @gwenjs/plugin-conformance are `"tooling"`.
 
    The guide docs/kit/extending-a-plugin.md explains this rule with a tested example.
 
