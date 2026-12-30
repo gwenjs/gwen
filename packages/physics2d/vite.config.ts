@@ -3,12 +3,14 @@ import { defineConfig } from "vite";
 import { resolve } from "path";
 import dts from "vite-plugin-dts";
 import { gwenLibDevGuard } from "../../scripts/lib-dev-guard.ts";
+import { gwenLibErrorCodes } from "../../scripts/lib-error-codes.ts";
 
 const vitePackageJson = fileURLToPath(new URL("../vite/package.json", import.meta.url));
 
 export default defineConfig({
   plugins: [
     gwenLibDevGuard(vitePackageJson),
+    gwenLibErrorCodes(resolve(__dirname, "src/errors.generated.ts")),
     dts({
       include: ["src"],
       exclude: ["src/entity-id.negative.ts"],
