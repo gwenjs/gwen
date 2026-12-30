@@ -14,8 +14,10 @@ use rapier3d::parry::query::{
 use rapier3d::parry::shape::{Cuboid, Shape};
 
 /// In metres of half size. A box with no half size above this goes to parry whole, so its result
-/// stays the same to the bit.
-const BIG: Real = 10.0;
+/// stays the same to the bit. A box hero sinks into a whole floor of 4.99 m. A lower limit cuts a
+/// step of 4 m of half size, and a box hero then misses it on a small lift. A hero of several
+/// boxes can still sink into a floor of 3.5 to 3.9 m.
+const BIG: Real = 4.0;
 /// In metres around the swept shape. A shape that starts no deeper than this in the whole box has
 /// the same nearest way out of the cut: a face made by the cut is then never within reach.
 const MARGIN: Real = 0.5;
