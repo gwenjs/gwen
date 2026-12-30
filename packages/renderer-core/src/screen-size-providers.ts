@@ -77,13 +77,29 @@ export function BrowserSizeProvider(element?: HTMLElement | null): ScreenSizePro
 }
 
 /**
+ * `body` writes a height: laid out as if it were empty, it is still taller than its padding.
+ * A content alone gives it none.
+ */
+function writesHeight(body: HTMLElement): boolean {
+  const { contain } = body.style;
+  body.style.contain = "size";
+  const { paddingTop, paddingBottom } = getComputedStyle(body);
+  const padding = Math.ceil(parseFloat(paddingTop) + parseFloat(paddingBottom)) || 0;
+  const writes = body.clientHeight > padding;
+  body.style.contain = contain;
+  return writes;
+}
+
+/**
  * The client size of `element`, without what its layers add to the page. A layer still at the size
  * of the last report can overflow: the page then shows scrollbars, which take a part of the root. A
  * fixed box adds none. The layers are put back before the browser draws.
- * With `isRoot`, a `body` with no size of its own draws the page: each side of 0 is the one of
- * `<html>`.
+ * With `isRoot`, `body` draws the page: it has the height of `<html>` while it writes none, and the
+ * width of `<html>` while its own is 0.
  */
 function sizeOf(element: HTMLElement, isRoot?: boolean): { width: number; height: number } {
+  // The measure makes the page shorter for a moment: the browser would leave it scrolled less.
+  const { scrollX, scrollY } = window;
   const putBack = Array.from(
     element.querySelectorAll<HTMLElement>(":scope>[data-gwen-layer]"),
     ({ style }) => {
@@ -94,8 +110,11 @@ function sizeOf(element: HTMLElement, isRoot?: boolean): { width: number; height
   );
   const page = isRoot && element === document.body ? document.documentElement : element;
   const width = element.clientWidth || page.clientWidth;
-  const height = element.clientHeight || page.clientHeight;
+  const height = (page === element || writesHeight(element) ? element : page).clientHeight;
   for (const put of putBack) put();
+  if (window.scrollX !== scrollX || window.scrollY !== scrollY) {
+    window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
+  }
   return { width, height };
 }
 
