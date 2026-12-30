@@ -593,6 +593,37 @@ describe("unuse() of an actor plugin", () => {
       expect([log, engine.isAlive(kept)]).toEqual([once(""), true]);
     }));
 
+  it("an unuse inside the cut of another leaves both whole", () =>
+    withEngine(async (engine) => {
+      const log: string[] = [];
+      const calls = { made: 0, destroyed: 0 };
+      const Loop = defineActor("loop", prefab, () => {
+        const current = useEngine();
+        calls.made += 1;
+        onDestroy(() => {
+          calls.destroyed += 1;
+          current.run(() => useActor(Loop).spawn());
+        });
+      });
+      const Side = logged(log, "bx");
+      const Next = logged(log, "next");
+      for (const actor of [Loop, Side, Next]) await engine.use(actor._plugin);
+      engine.run(() => Side._plugin.spawn());
+      engine.run(() => Loop._plugin.spawn());
+      engine.run(() => Loop._plugin.spawn());
+      let gone = 0;
+      // Eight passes end two actors each. The next destroy is the first of the cut pass.
+      engine.hooks.hook("entity:destroy", () => {
+        if (++gone === 17) void engine.unuse("bx");
+      });
+      await engine.unuse("loop");
+      const cut = { ...calls };
+      // The cut is over: an end of this engine has its callbacks again.
+      const next = engine.run(() => Next._plugin.spawn());
+      engine.run(() => Next._plugin.despawn(next));
+      expect([cut, log]).toEqual([{ made: 18, destroyed: 16 }, [...once("bx"), ...once("next")]]);
+    }));
+
   it("unuse survives a throw and a remake", () => {
     const entries: GwenLogEntry[] = [];
     return withEngine(async (engine) => {
