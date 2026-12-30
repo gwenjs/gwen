@@ -13,6 +13,8 @@ import { pathToFileURL } from "node:url";
 const LIGHT_BUILD = "light";
 
 export interface InstalledPackage {
+  /** The real folder of the package. */
+  readonly folder: string;
   /** The parsed `package.json`. */
   readonly manifest: unknown;
   /** The `./module` entry, imported once, or `undefined` when the package has none. */
@@ -21,10 +23,10 @@ export interface InstalledPackage {
 
 export interface PackageBuildLookup {
   /**
-   * The package `name`, from `node_modules` of the root or of a folder above, or `null`. A
+   * The package `name` as Node finds it from `from`, then from the root, or `null`. A
    * malformed `package.json` throws.
    */
-  packageOf(name: string): InstalledPackage | null;
+  packageOf(name: string, from?: string): InstalledPackage | null;
   /**
    * Build the package of `spec` declares, or `null` for: a non-bare specifier, an absent
    * package, a package with no `./module` entry, a module with no declaration, or `light`.
@@ -62,7 +64,8 @@ function findPackage(root: string, name: string): { dir: string; manifest: unkno
     const dir = join(at, "node_modules", ...name.split("/"));
     const file = join(dir, "package.json");
     // Asked first: a read that fails builds an error on each folder, for each absent name.
-    if (existsSync(file)) return { dir, manifest: JSON.parse(readFileSync(file, "utf-8")) };
+    if (existsSync(file))
+      return { dir: realpathSync(dir), manifest: JSON.parse(readFileSync(file, "utf-8")) };
     if (dirname(at) === at) return null;
   }
 }
@@ -75,12 +78,12 @@ async function importEntry(dir: string, manifest: unknown): Promise<unknown> {
   const sub = field(field(manifest, "exports"), "./module");
   const picked = typeof sub === "string" ? sub : (field(sub, "import") ?? field(sub, "default"));
   if (typeof picked !== "string") return undefined;
-  return import(pathToFileURL(join(realpathSync(dir), picked)).href);
+  return import(pathToFileURL(join(dir, picked)).href);
 }
 
 function installedPackage(dir: string, manifest: unknown): InstalledPackage {
   let loaded: Promise<unknown> | undefined;
-  return { manifest, entry: () => (loaded ??= importEntry(dir, manifest)) };
+  return { folder: dir, manifest, entry: () => (loaded ??= importEntry(dir, manifest)) };
 }
 
 function declaredBuild(mod: unknown): string | null {
@@ -96,13 +99,14 @@ function declaredBuild(mod: unknown): string | null {
  */
 export function createPackageBuildLookup(root: string): PackageBuildLookup {
   const kept = new Map<string, InstalledPackage>();
-  const packageOf = (name: string): InstalledPackage | null => {
-    const known = kept.get(name);
+  const packageOf = (name: string, from = root): InstalledPackage | null => {
+    const key = `${from}\0${name}`;
+    const known = kept.get(key);
     if (known !== undefined) return known;
-    const found = findPackage(root, name);
+    const found = findPackage(from, name) ?? (from === root ? null : findPackage(root, name));
     if (found === null) return null;
     const installed = installedPackage(found.dir, found.manifest);
-    kept.set(name, installed);
+    kept.set(key, installed);
     return installed;
   };
   return {
