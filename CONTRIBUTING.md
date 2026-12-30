@@ -35,11 +35,11 @@ This project follows the Contributor Covenant. See [CODE_OF_CONDUCT.md](CODE_OF_
    and the dev tool plugin-conformance. docs-check is private and is not listed.
 2. Every official runtime plugin lives in its OWN repository under the gwenjs organisation,
    one package per repository: input, renderer-html, camera2D (@gwenjs/camera2d),
-   camera3D (@gwenjs/camera3d), renderer-three (#230), assets (#118), audio (#87) and
-   inspector (#94). All eight repositories exist. Each new plugin repository is
-   created by its scaffold pull request (`gh repo create gwenjs/<name> --public`, lowercase;
-   first version 0.1.0). Community plugins follow the same shape; the registry `type` field is the only
-   difference, plus rule 7 for a plugin layered on another plugin.
+   camera3D (@gwenjs/camera3d), renderer-three (#230), assets (#118), audio (#87),
+   inspector (#94) and sprite. gwenjs/platformer-2d is a kit, not a plugin (rule 7e).
+   Each new plugin repository is created by its scaffold pull request
+   (`gh repo create gwenjs/<name> --public`, lowercase; first version 0.1.0). Community
+   plugins follow the same shape; the registry `type` field is the only difference, plus rule 7 for a plugin layered on another plugin.
    gwenjs/renderer-webgl was archived on 2026-10-20; the first GPU renderer is
    @gwenjs/renderer-three (#230).
 3. A plugin depends only on public contracts: @gwenjs/schema, @gwenjs/kit, the public API of

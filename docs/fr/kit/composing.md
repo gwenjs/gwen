@@ -11,22 +11,18 @@ Les vrais jeux ont souvent besoin de plusieurs plugins qui fonctionnent ensemble
 
 ### Ordre des plugins
 
-Les plugins sont enregistrés dans `main.ts` avec `engine.use()`. **Les dépendances doivent être enregistrées avant les plugins qui en dépendent.**
+Les plugins sont des données dans `gwen.config.ts`. GWEN installe la liste `plugins` dans son ordre. **Déclarez les dépendances avant les plugins qui en dépendent.**
 
-```ts
-import { setupGwen } from '@gwenjs/core'
-import { InputPlugin } from './plugins/input'
-import { AudioPlugin } from './plugins/audio'
-import { GamePlugin } from './plugins/game' // Depends on Input and Audio
+```ts check
+import { defineConfig } from '@gwenjs/app'
 
-const engine = await setupGwen()
-
-// Register in dependency order
-await engine.use(InputPlugin())      // Registered first
-await engine.use(AudioPlugin())      // Registered second
-await engine.use(GamePlugin())       // Registered third — can use Input and Audio
-
-await engine.start()
+export default defineConfig({
+  plugins: [
+    { src: './src/input-plugin', export: 'InputPlugin' },
+    { src: './src/audio-plugin', export: 'AudioPlugin' },
+    { src: './src/game-plugin', export: 'GamePlugin' }, // Depends on Input and Audio
+  ],
+})
 ```
 
 ### Dépendances optionnelles
@@ -59,7 +55,20 @@ Si `input` n'est pas installé, `engine.use()` rejette avec `CORE:PLUGIN_DEPENDE
 
 ### Prérequis
 
-Un plugin ne peut pas installer un autre plugin depuis `setup()` : `GwenEngineBase`, le type que reçoit `setup()`, n'a pas de `use()`. Déclarez la dépendance dans `requires` et enregistrez chaque plugin dans `main.ts`, dans l'ordre. GWEN ne les installe pas et ne les réordonne pas. `requires` garantit que les plugins sont installés, mais `current` reste `T | undefined`. Les vérifications runtime de `@gwenjs/plugin-conformance` signalent un plugin dont `setup()` en installe un autre (ligne `R2`, `CONFORMANCE:RUNTIME_REQUIRES`). Pour construire un plugin sur un plugin d'un autre paquet, voir [Étendre un plugin](/fr/kit/extending-a-plugin).
+Un plugin ne peut pas installer un autre plugin depuis `setup()` : `GwenEngineBase`, le type que reçoit `setup()`, n'a pas de `use()`. Nommez la dépendance dans le `requires` de `definePlugin`, et déclarez vous-même chaque plugin, dans `plugins` ou dans un module. `engine.use()` vérifie ce `requires` et rejette avec `CORE:PLUGIN_DEPENDENCY_MISSING`. Un `requires` écrit sur une entrée de la config est ignoré.
+
+GWEN installe dans cet ordre :
+
+1. ses propres plugins `gwen:viewports` et `gwen:screen` ;
+2. la liste `plugins` de `gwen.config.ts`, telle quelle ;
+3. `gwen:tween` et les autres plugins des modules de GWEN ;
+4. les plugins de vos `modules`, dans l'ordre de la liste, chaque module après les modules qu'il apporte ;
+5. ceux des modules de `src/modules/` ;
+6. les plugins de `src/plugins/`.
+
+GWEN ne réordonne jamais `plugins`, et ne déplace pas une déclaration de module pour satisfaire son `requires`. Pour une déclaration de module qui porte un `requires`, le build échoue avec `APP:PLUGIN_REQUIREMENT_ORDER` si le fournisseur est déclaré plus tard, et avec `APP:PLUGIN_REQUIREMENT_MISSING` si rien ne l'installe. Le seul plugin que le build ajoute pour un `requires` est `camera-core`, avant la première déclaration de module qui le nomme.
+
+`requires` garantit que les plugins sont installés, mais `current` reste `T | undefined`. Les vérifications runtime de `@gwenjs/plugin-conformance` signalent un plugin dont `setup()` en installe un autre (ligne `R2`, `CONFORMANCE:RUNTIME_REQUIRES`). Pour construire un plugin sur un plugin d'un autre paquet, voir [Étendre un plugin](/fr/kit/extending-a-plugin).
 
 ```ts
 import { definePlugin, optionalService } from '@gwenjs/kit/plugin'
@@ -78,19 +87,18 @@ export const PhysicsSystemPlugin = definePlugin(() => ({
 }))
 ```
 
-Puis dans `main.ts` :
+Puis dans `gwen.config.ts` :
 
-```ts
-import { setupGwen } from '@gwenjs/core'
-import { PhysicsPlugin } from './plugins/physics'
-import { CollisionPlugin } from './plugins/collision'
-import { PhysicsSystemPlugin } from './plugins/physics-system'
+```ts check
+import { defineConfig } from '@gwenjs/app'
 
-const engine = await setupGwen()
-await engine.use(PhysicsPlugin())
-await engine.use(CollisionPlugin())
-await engine.use(PhysicsSystemPlugin())
-await engine.start()
+export default defineConfig({
+  plugins: [
+    { src: './src/physics-plugin', export: 'PhysicsPlugin' },
+    { src: './src/collision-plugin', export: 'CollisionPlugin' },
+    { src: './src/physics-system-plugin', export: 'PhysicsSystemPlugin' },
+  ],
+})
 ```
 
 ## En pratique
@@ -204,20 +212,7 @@ export default defineConfig({
 })
 ```
 
-**Enregistrement dans `main.ts` :**
-
-```ts
-import { setupGwen } from '@gwenjs/core'
-import { InputPlugin } from './plugins/input'
-import { Physics2DPlugin } from './plugins/physics'
-import { GamePlugin } from './plugins/game'
-
-const engine = await setupGwen()
-await engine.use(InputPlugin())
-await engine.use(Physics2DPlugin({ gravity: { y: 15 } }))
-await engine.use(GamePlugin()) // Rejette avec CORE:PLUGIN_DEPENDENCY_MISSING si l'un des deux manque
-await engine.start()
-```
+Le module ajoute `InputPlugin`, `Physics2DPlugin` et `GamePlugin`, dans cet ordre : voir [Utiliser les modules](#utiliser-les-modules-pour-les-compositions-de-plugins-complexes).
 
 ### Gestion gracieuse des dépendances manquantes
 
@@ -254,32 +249,29 @@ export const DebugUIPlugin = definePlugin(() => ({
 3. **Logique du jeu en dernier** — Plugins spécifiques au jeu qui utilisent les éléments ci-dessus
 4. **Interface utilisateur et débogage en dernier** — Debug, plugins d'interface utilisateur qui interrogent plusieurs services
 
-Exemple dans `main.ts` :
+Exemple dans `gwen.config.ts` :
 
-```ts
-import { setupGwen } from '@gwenjs/core'
-import { InputPlugin } from './plugins/input'
-import { AudioPlugin } from './plugins/audio'
-import { Physics2DPlugin } from '@gwenjs/physics2d'
+```ts check
+import { defineConfig } from '@gwenjs/app'
 
-const engine = await setupGwen()
-
-// Infrastructure
-await engine.use(InputPlugin())
-await engine.use(AudioPlugin())
-
-// Simulation
-await engine.use(Physics2DPlugin({ gravity: { y: 490.5 } }))
-
-// Game
-await engine.use(GamePlugin())
-
-// Debug (optional)
-if (isDevelopment) {
-  await engine.use(DebugPlugin({ showPhysics: true }))
-}
-
-await engine.start()
+export default defineConfig({
+  plugins: [
+    // Infrastructure
+    { src: './src/input-plugin', export: 'InputPlugin' },
+    { src: './src/audio-plugin', export: 'AudioPlugin' },
+    // Simulation
+    { src: '@gwenjs/physics2d', export: 'Physics2DPlugin', options: { gravity: { y: 490.5 } } },
+    // Game
+    { src: './src/game-plugin', export: 'GamePlugin' },
+    // Debug: development builds only
+    {
+      src: './src/debug-plugin',
+      export: 'DebugPlugin',
+      devOnly: true,
+      options: { showPhysics: true },
+    },
+  ],
+})
 ```
 
 ## Utiliser les modules pour les compositions de plugins complexes
@@ -434,13 +426,4 @@ const MyPlugin = definePlugin(() => ({
     })
   },
 }))
-```
-
-Puis dans `main.ts` :
-
-```ts
-const engine = await setupGwen()
-await engine.use(InputPlugin())
-await engine.use(MyPlugin())
-await engine.start()
 ```
