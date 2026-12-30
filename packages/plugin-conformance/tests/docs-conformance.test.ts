@@ -487,4 +487,38 @@ describe("plugin conformance docs", () => {
     expect(readme).toContain("- `kit-entries`");
     expect(readme).toContain("`KIT_ENTRY`");
   });
+
+  it("both pages and the README name the module faults", () => {
+    const EN_FAULTS = [
+      "`./module` loads",
+      "two optional peers",
+      "a required package",
+      "human choice",
+    ];
+    const FR_FAULTS = [
+      "`./module` charge",
+      "deux peers optionnels",
+      "un paquet obligatoire",
+      "choix humain",
+    ];
+    const row = (rel: string, start: string): string =>
+      text(rel)
+        .split("\n")
+        .find((line) => line.startsWith(start)) ?? "";
+    const entry = (rel: string): string =>
+      text(rel).split("### CONFORMANCE:KIT_ENTRY ")[1]?.split("\n### ")[0] ?? "";
+    const places: ReadonlyArray<readonly [string, string, readonly string[]]> = [
+      [EN, row(EN, "| `kit-entries` | Follows"), EN_FAULTS],
+      [FR, row(FR, "| `kit-entries` | Suit"), FR_FAULTS],
+      ["docs/api/errors.md", entry("docs/api/errors.md"), EN_FAULTS],
+      ["docs/fr/api/errors.md", entry("docs/fr/api/errors.md"), FR_FAULTS],
+      ["README", row("packages/plugin-conformance/README.md", "- `kit-entries`"), EN_FAULTS],
+    ];
+    for (const [place, body, expected] of places) {
+      expect(
+        expected.filter((phrase) => !body.includes(phrase)),
+        place,
+      ).toEqual([]);
+    }
+  });
 });
