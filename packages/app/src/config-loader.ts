@@ -93,6 +93,12 @@ export class GwenConfigLoadError extends GwenError {
 
 // ─── loadRawGwenConfig ───────────────────────────────────────────────────────
 
+/** The errors of the packages of the kits, and their lines for the message of a failed load. */
+function kitPackages(cwd: string) {
+  const errors = readPackageIssues(cwd).filter(isPackageError);
+  return { errors, beside: errors.length === 0 ? "" : `\n${packageLines(errors, cwd)}` };
+}
+
 /** A new jiti, so a reload re-reads the config file and the modules it imports. */
 function freshConfigImport(cwd: string): (id: string) => Promise<unknown> {
   const jiti = createJiti(cwd, {
@@ -170,7 +176,8 @@ export async function loadRawGwenConfig(
 
     if (!hasDefaultExport) {
       throw new GwenConfigLoadError(
-        `${configFile} has no default export. Add \`export default defineConfig({...})\`.`,
+        `${configFile} has no default export. Add \`export default defineConfig({...})\`.` +
+          kitPackages(cwd).beside,
         configFile,
         null,
       );
@@ -183,9 +190,8 @@ export async function loadRawGwenConfig(
   } catch (error) {
     if (error instanceof GwenConfigLoadError) throw error;
 
-    const packages = readPackageIssues(cwd).filter(isPackageError);
-    if (missesPackage(error, packages)) throw new GwenPackageError(packages, cwd, error);
-    const beside = packages.length === 0 ? "" : `\n${packageLines(packages, cwd)}`;
+    const { errors, beside } = kitPackages(cwd);
+    if (missesPackage(error, errors)) throw new GwenPackageError(errors, cwd, error);
     const cause = causeText(error);
     // The config no longer imports the runtime of a plugin: `#gwen/` ids do not resolve there.
     const fix = cause.includes("#gwen/")
