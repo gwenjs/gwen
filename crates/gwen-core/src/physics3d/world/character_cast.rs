@@ -1,8 +1,13 @@
-//! The cast against a big box.
+//! The cast of a box against a box.
 //!
-//! Parry's cast between two boxes loses precision with their size: against a box 100 m wide its
-//! time of impact is off by about 1 cm, half of a 2 cm skin. A big box is cut down to the part the
-//! cast can reach, which parry casts well against.
+//! Three things of parry's cast between two boxes are repaired here, and only together do they
+//! hold:
+//! - its precision falls with the size of the box: against a box 100 m wide its time of impact is
+//!   off by about 1 cm, half of a 2 cm skin, and boxes of 4 to 6 m are enough to sink a shape. A
+//!   box is cut down to the part the cast can reach, which parry casts well against.
+//! - a normal along an axis comes a hair short of it, which Rapier reads as a slope that goes down,
+//!   and drops the whole move.
+//! - a move along a face can get a hit on it, and the move stops there.
 
 use super::collider_shape::unsupported;
 use rapier3d::math::{Pose, Real, Vector};
@@ -13,18 +18,23 @@ use rapier3d::parry::query::{
 };
 use rapier3d::parry::shape::{Cuboid, Shape};
 
-/// In metres of half size. A box with no half size above this goes to parry whole, so its result
-/// stays the same to the bit. A box hero sinks into a whole floor of 4.99 m. A lower limit cuts a
-/// step of 4 m of half size, and a box hero then misses it on a small lift. A hero of several
-/// boxes can still sink into a floor of 3.5 to 3.9 m.
-const BIG: Real = 4.0;
+/// In metres of half size. A box with a half size above this is cut. What the cast loses grows with
+/// the size: under this, a box is cast whole, and its time of impact stays the same to the bit.
+const BIG: Real = 1.0;
 /// In metres around the swept shape. A shape that starts no deeper than this in the whole box has
 /// the same nearest way out of the cut: a face made by the cut is then never within reach.
 const MARGIN: Real = 0.5;
 
-/// Answers `cast_shapes` for a big box `g1` against a shape `g2` with a box in it that does not
-/// start deep inside, else `Unsupported`, so that the next dispatcher of a chain answers. A hit is
-/// in the frame of the whole box.
+/// A normal this near an axis of the box is put on it.
+const AXIS: Real = 0.001;
+/// A cast runs along a face when its motion is no more than this part along the normal.
+const ALONG: Real = 0.05;
+/// In metres: how much nearer than `target_distance` a true hit comes, at least.
+const SKIM: Real = 0.0002;
+
+/// Answers `cast_shapes` for a box `g1` against a shape `g2` with a box in it that does not start
+/// deep inside, else `Unsupported`, so that the next dispatcher of a chain answers. A compound is
+/// cast part by part. A hit is in the frames of `g1` and `g2`.
 pub(super) struct NearCasts;
 
 /// `shape` is a box, or a compound with one.
@@ -45,8 +55,7 @@ impl QueryDispatcher for NearCasts {
         g2: &dyn Shape,
         options: ShapeCastOptions,
     ) -> Result<Option<ShapeCastHit>, Unsupported> {
-        let big = |b: &&Cuboid| b.half_extents.max_element() > BIG && has_box(g2);
-        let whole = g1.as_cuboid().filter(big).ok_or(Unsupported)?;
+        let whole = g1.as_cuboid().filter(|_| has_box(g2)).ok_or(Unsupported)?;
 
         // Parry answers a start inside a box with the nearest way out: from deep inside, that can
         // be a face of the cut, so the whole box goes to parry.
@@ -56,29 +65,24 @@ impl QueryDispatcher for NearCasts {
             return Err(Unsupported);
         }
 
-        // What the cast sweeps, in the frame of the big box.
-        let mut ahead = *pos12;
-        ahead.translation += local_vel12 * options.max_time_of_impact;
-        let mut area = start;
-        area.merge(&g2.compute_aabb(&ahead));
-        let area = area.loosened(options.target_distance + MARGIN);
-        // The real faces of the box stay where they are.
-        let mins = area.mins.max(-whole.half_extents);
-        let maxs = area.maxs.min(whole.half_extents);
-        if mins.cmpgt(maxs).any() {
-            return Ok(None);
+        let Some(compound) = g2.as_compound() else {
+            return cast_part(whole, pos12, local_vel12, g2, options);
+        };
+        // Whole, a compound has no contact to ask: each part is cast, and the first hit is kept.
+        let mut first: Option<ShapeCastHit> = None;
+        for (at, part) in compound.shapes() {
+            let from = *pos12 * *at;
+            let found = cast_part(whole, &from, local_vel12, part.as_ref(), options)?;
+            let sooner = |hit: &ShapeCastHit| {
+                first.is_none_or(|kept| hit.time_of_impact < kept.time_of_impact)
+            };
+            if let Some(mut hit) = found.filter(sooner) {
+                hit.witness2 = *at * hit.witness2;
+                hit.normal2 = at.rotation * hit.normal2;
+                first = Some(hit);
+            }
         }
-
-        let centre = (mins + maxs) * 0.5;
-        let near = Cuboid::new((maxs - mins) * 0.5);
-        let mut from_centre = *pos12;
-        from_centre.translation -= centre;
-        let found =
-            DefaultQueryDispatcher.cast_shapes(&from_centre, local_vel12, &near, g2, options)?;
-        Ok(found.map(|mut hit| {
-            hit.witness1 += centre;
-            hit
-        }))
+        Ok(first)
     }
 
     unsupported! {
@@ -90,4 +94,91 @@ impl QueryDispatcher for NearCasts {
             &NonlinearRigidMotion, &dyn Shape, &NonlinearRigidMotion, &dyn Shape, Real, Real, bool
         ) -> Option<ShapeCastHit>;
     }
+}
+
+/// The cast of one shape `g2` against the box `whole`, with its normal and its false hits repaired.
+fn cast_part(
+    whole: &Cuboid,
+    pos12: &Pose,
+    local_vel12: Vector,
+    g2: &dyn Shape,
+    options: ShapeCastOptions,
+) -> Result<Option<ShapeCastHit>, Unsupported> {
+    let found = if whole.half_extents.max_element() > BIG {
+        cast_near(whole, pos12, local_vel12, g2, options)?
+    } else {
+        DefaultQueryDispatcher.cast_shapes(pos12, local_vel12, whole, g2, options)?
+    };
+    let Some(mut hit) = found else {
+        return Ok(None);
+    };
+    hit.normal1 = squared(hit.normal1);
+    let along = hit.normal1.dot(local_vel12).abs() <= ALONG * local_vel12.length();
+    if along && stays_clear(whole, pos12, local_vel12, g2, options)? {
+        return Ok(None);
+    }
+    Ok(Some(hit))
+}
+
+/// The cast of `g2` against the part of the box `whole` that it can reach.
+fn cast_near(
+    whole: &Cuboid,
+    pos12: &Pose,
+    local_vel12: Vector,
+    g2: &dyn Shape,
+    options: ShapeCastOptions,
+) -> Result<Option<ShapeCastHit>, Unsupported> {
+    // What the cast sweeps, in the frame of the box.
+    let mut ahead = *pos12;
+    ahead.translation += local_vel12 * options.max_time_of_impact;
+    let mut area = g2.compute_aabb(pos12);
+    area.merge(&g2.compute_aabb(&ahead));
+    let area = area.loosened(options.target_distance + MARGIN);
+    // The real faces of the box stay where they are.
+    let mins = area.mins.max(-whole.half_extents);
+    let maxs = area.maxs.min(whole.half_extents);
+    if mins.cmpgt(maxs).any() {
+        return Ok(None);
+    }
+
+    let centre = (mins + maxs) * 0.5;
+    let near = Cuboid::new((maxs - mins) * 0.5);
+    let mut from_centre = *pos12;
+    from_centre.translation -= centre;
+    let found =
+        DefaultQueryDispatcher.cast_shapes(&from_centre, local_vel12, &near, g2, options)?;
+    Ok(found.map(|mut hit| {
+        hit.witness1 += centre;
+        hit
+    }))
+}
+
+/// `normal`, put on the axis of the box that it is within `AXIS` of.
+fn squared(normal: Vector) -> Vector {
+    for axis in [Vector::X, Vector::Y, Vector::Z] {
+        let on = normal.dot(axis);
+        if on.abs() > 0.5 && (normal - axis * on).length() < AXIS {
+            return axis * on.signum();
+        }
+    }
+    normal
+}
+
+/// Two convex shapes have a plane between them: the gap to it at the start, less what the whole
+/// move closes, is a gap that the cast keeps. No hit is true while it is over the target.
+fn stays_clear(
+    g1: &Cuboid,
+    pos12: &Pose,
+    local_vel12: Vector,
+    g2: &dyn Shape,
+    options: ShapeCastOptions,
+) -> Result<bool, Unsupported> {
+    if g2.as_support_map().is_none() {
+        return Ok(false);
+    }
+    let start = DefaultQueryDispatcher.contact(pos12, g1, g2, Real::MAX)?;
+    Ok(start.is_some_and(|contact| {
+        let closing = (-contact.normal1.dot(local_vel12) * options.max_time_of_impact).max(0.0);
+        contact.dist - closing >= options.target_distance - SKIM
+    }))
 }
