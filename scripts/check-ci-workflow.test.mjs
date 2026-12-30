@@ -2974,7 +2974,7 @@ test("plugin-conformance.yml checks the profile input in its first step, on ever
   const first = jobSteps(jobBlock(readConformanceWorkflow(), "conformance"))[0] ?? "";
   assert.doesNotMatch(first, /^ {8}if:/m);
   const lines = first.split("\n").map((line) => line.trim());
-  for (const line of ['case "$PROFILE" in', "plugin | package) ;;"]) {
+  for (const line of ['case "$PROFILE" in', "plugin | package | kit) ;;"]) {
     assert.equal(lines.includes(line), true, line);
   }
   assert.match(first, /^\s*\*\).*\bexit 1 ;;$/m);
@@ -3004,6 +3004,7 @@ const CONFORMANCE_INPUTS = [
   ["stack", "boolean", "true"],
   ["stack-from-current-run", "boolean", "false"],
   ["profile", "string", "plugin"],
+  ["publish", "string", '""'],
   ["node-version", "string", '"22"'],
   ["working-directory", "string", '"."'],
   ["repository", "string", '""'],
@@ -3138,14 +3139,14 @@ test("plugin-conformance.yml passes inputs through env and never through run tex
   assert.equal(cdAt >= 0 && callAt > cdAt, true);
 });
 
-test("plugin-conformance.yml runs the repository tests only for the plugin profile", () => {
+test("plugin-conformance.yml runs the repository tests only behind the profile gate", () => {
   const runs = runTexts(readConformanceWorkflow()).filter((text) =>
     text.includes("gwen-conformance check"),
   );
   assert.equal(runs.length, 2);
   for (const text of runs) {
     const lines = text.split("\n").map((line) => line.trim());
-    const gate = lines.indexOf('if [ "$PROFILE" = plugin ]; then');
+    const gate = lines.indexOf('if [ "$PROFILE" != package ]; then');
     const close = lines.indexOf("fi", gate + 1);
     assert.equal(gate >= 0 && close > gate, true);
     const guarded = lines.slice(gate + 1, close);
@@ -4450,7 +4451,7 @@ test("ci-status needs and reads vite-hmr-e2e", () => {
   assert.match(jobBlock(readCi(), "ci-status"), /needs\['vite-hmr-e2e'\]\.result/);
 });
 
-// Official plugin repositories of the matrix: the stack run satellites minus the cli (profile package).
+// Official plugin and kit repositories of the matrix: the stack run satellites minus the cli (profile package).
 const MATRIX_REPOSITORIES = [
   "input",
   "renderer-html",
@@ -4461,6 +4462,7 @@ const MATRIX_REPOSITORIES = [
   "audio",
   "inspector",
   "sprite",
+  "platformer-2d",
 ];
 
 /** @param {string} job @returns {string[]} */
@@ -4473,7 +4475,7 @@ function matrixRepositories(job) {
     .filter(Boolean);
 }
 
-test("plugin-conformance-matrix calls the reusable workflow once per plugin repository at integration/hooks", () => {
+test("plugin-conformance-matrix calls the reusable workflow once per repository at integration/hooks", () => {
   const job = jobBlock(readCi(), "plugin-conformance-matrix");
   assert.match(job, /^ {4}uses: \.\/\.github\/workflows\/plugin-conformance\.yml$/m);
   assert.deepEqual(matrixRepositories(job), MATRIX_REPOSITORIES);
@@ -4485,6 +4487,8 @@ test("plugin-conformance-matrix calls the reusable workflow once per plugin repo
     .sort();
   assert.deepEqual(inputs, [
     "gwen-ref: ${{ github.sha }}",
+    "profile: ${{ matrix.profile || 'plugin' }}",
+    "publish: ${{ matrix.publish || '' }}",
     "ref: integration/hooks",
     "repository: gwenjs/${{ matrix.repository }}",
     "stack-from-current-run: true",
@@ -4519,13 +4523,13 @@ test("ci-status needs and reads plugin-conformance-matrix", () => {
   assert.match(jobBlock(yaml, "ci-status"), /needs\['plugin-conformance-matrix'\]\.result/);
 });
 
-test("the plugin-conformance matrix lists the stack run satellites that are plugins, nothing else", () => {
+test("the plugin-conformance matrix lists the stack run satellites that are plugins or kits, nothing else", () => {
   const stackAll = readFileSync(join(root, ".github/workflows/stack-all.yml"), "utf8");
   const published = [
     ...stackAll.matchAll(/--publish https:\/\/github\.com\/gwenjs\/([\w-]+)$/gm),
   ].map((m) => m[1] ?? "");
   assert.notEqual(published.length, 0);
-  const plugins = published.filter((name) => name !== "cli" && name !== "platformer-2d");
+  const plugins = published.filter((name) => name !== "cli");
   const listed = matrixRepositories(jobBlock(readCi(), "plugin-conformance-matrix"));
   assert.deepEqual([...listed].sort(), [...plugins].sort());
   assert.equal(new Set(listed).size, listed.length);

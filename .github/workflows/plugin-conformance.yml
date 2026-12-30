@@ -22,9 +22,13 @@ on:
         type: boolean
         default: false
       profile:
-        description: gwen-conformance profile, plugin or package. Package runs the check only.
+        description: gwen-conformance profile, plugin, package or kit. Package runs the check only.
         type: string
         default: plugin
+      publish:
+        description: gwenjs repository names, separated by spaces, published in the registry before the install (stack only).
+        type: string
+        default: ""
       node-version:
         description: Node.js version.
         type: string
@@ -56,15 +60,24 @@ jobs:
     timeout-minutes: 10
     env:
       PROFILE: ${{ inputs.profile }}
+      PUBLISH: ${{ inputs.publish }}
       WORKDIR: ${{ inputs.working-directory }}
       GWEN_REF: ${{ inputs.gwen-ref }}
     steps:
       - name: Check the inputs
         run: |
           case "$PROFILE" in
-            plugin | package) ;;
-            *) echo "::error::profile must be plugin or package, got '$PROFILE'"; exit 1 ;;
+            plugin | package | kit) ;;
+            *) echo "::error::profile must be plugin, package or kit, got '$PROFILE'"; exit 1 ;;
           esac
+          # Split on any white space, newlines included, with no glob expansion.
+          read -r -d '' -a names <<< "$PUBLISH" || true
+          for name in "${names[@]}"; do
+            if [[ ! "$name" =~ ^[A-Za-z0-9-]+$ ]]; then
+              echo "::error::publish must hold repository names, got '$name'"
+              exit 1
+            fi
+          done
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: ${{ inputs.repository || github.repository }}
@@ -116,12 +129,24 @@ jobs:
         run: |
           # Escaped: bash passes "$PROFILE" as text, and the harness shell of each --cmd reads PROFILE from env.
           cmds=(--cmd "pnpm build" --cmd "pnpm exec gwen-conformance check --profile \"\$PROFILE\" --lockfile-base HEAD")
-          if [ "$PROFILE" = plugin ]; then
+          if [ "$PROFILE" != package ]; then
             cmds+=(--cmd "pnpm test" --cmd "pnpm run --if-present test:wasm")
+          fi
+          publish=()
+          read -r -d '' -a names <<< "$PUBLISH" || true
+          for name in "${names[@]}"; do
+            publish+=(--publish "https://github.com/gwenjs/$name")
+          done
+          # A kit locks the @gwenjs packages of an older stack; the registry holds the ones of today only,
+          # built from their sources. Forget them, as the CI of a kit does; the others keep their checksum.
+          if [ "${#publish[@]}" -gt 0 ]; then
+            lockfile="$GITHUB_WORKSPACE/$WORKDIR/pnpm-lock.yaml"
+            sed -E -i.bak -e "/^      '@gwenjs\/[^']+':\$/,/version:/d" -e "/^  '@gwenjs\//,/^\$/d" "$lockfile"
+            rm "$lockfile.bak"
           fi
           # Not the caller checkout: a stale .npmrc in the working directory breaks npm publish.
           cd "$RUNNER_TEMP"
-          node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE/$WORKDIR" "${cmds[@]}"
+          node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE/$WORKDIR" "${publish[@]}" "${cmds[@]}"
       - name: Install, build, check, test without the stack
         if: inputs.stack == false
         working-directory: ${{ inputs.working-directory }}
@@ -129,7 +154,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm build
           pnpm exec gwen-conformance check --profile "$PROFILE"
-          if [ "$PROFILE" = plugin ]; then
+          if [ "$PROFILE" != package ]; then
             pnpm test
             pnpm run --if-present test:wasm
           fi
