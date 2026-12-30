@@ -13,12 +13,9 @@ export interface RefusedSlot extends SlotCure {
 export class PackageGate {
   private _root = "";
   private _read: PackageIssue[] = [];
-  private readonly _throws: boolean;
 
   /** @param throws - `false` for `inspect`, which lists the errors. */
-  constructor(throws = true) {
-    this._throws = throws;
-  }
+  constructor(readonly throws = true) {}
 
   /** The issues let through because the game named the copy. A fresh array. */
   get chosen(): PackageIssue[] {
@@ -83,7 +80,7 @@ export class PackageGate {
       ...this._read.filter((issue) => isPackageError(issue) && !inSlot(issue)),
       ...slots.map(({ issue }) => issue),
     ];
-    if (!this._throws || errors.length === 0) return;
+    if (!this.throws || errors.length === 0) return;
     const cures = new Map(slots.map(({ issue, add, off }) => [issue, { add, off }]));
     throw new GwenPackageError(errors, this._root, undefined, cures);
   }

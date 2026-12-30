@@ -61,7 +61,13 @@ export async function readProject(config: ResolvedGwenConfig, reading: Reading):
   const loaded = reading.entries();
   if (config.localModulesDir !== false) {
     const dir = path.resolve(root, config.localModulesDir ?? "src/modules");
-    const files = scanLocalModuleFiles(dir);
+    let files: string[] = [];
+    try {
+      files = scanLocalModuleFiles(dir);
+    } catch (error) {
+      if (packages.throws) throw error;
+      failed(error, [], { path: dir, owner: "@gwenjs/app" });
+    }
     if (files.length > 0) {
       const jiti = createJiti(root, { fsCache: false, moduleCache: false });
       for (const file of files) {
