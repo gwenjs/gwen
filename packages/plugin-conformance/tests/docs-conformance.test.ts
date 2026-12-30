@@ -569,4 +569,29 @@ describe("plugin conformance docs", () => {
       ).toEqual([]);
     }
   });
+
+  it("each page says that profile kit refuses a kept define", () => {
+    const places: ReadonlyArray<readonly [string, readonly string[]]> = [
+      [
+        EN,
+        ["Profile `kit` also refuses a kept `define*`", "`/* @__PURE__ */`", "inside a function"],
+      ],
+      [
+        FR,
+        [
+          "Le profil `kit` refuse aussi un `define*` conservé",
+          "`/* @__PURE__ */`",
+          "dans une fonction",
+        ],
+      ],
+    ];
+    for (const [page, expected] of places) {
+      const rows = section(page, "static-checks");
+      const row = rows.find((line) => line.startsWith("| `side-effects` |")) ?? "";
+      expect(
+        expected.filter((phrase) => !row.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+  });
 });
