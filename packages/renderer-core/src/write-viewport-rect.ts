@@ -5,7 +5,7 @@
  */
 
 import type { GwenPluginEngine } from "@gwenjs/schema";
-import { pixelSide, ScreenServiceImpl } from "./screen-service.js";
+import { pixelSide, pixelSpan, ScreenServiceImpl } from "./screen-service.js";
 import type { RenderView } from "./types.js";
 
 /**
@@ -40,17 +40,16 @@ export function writeViewportRect(
     return;
   }
   const { pixels, dpr } = screen.getOrCreateInfo(viewportId);
-  const { x, y, width, height } = region;
   if (screen instanceof ScreenServiceImpl) {
-    out.x = pixelSide(x, screen.pageWidth, dpr);
-    out.y = pixelSide(y, screen.pageHeight, dpr);
-    out.width = pixelSide(x + width, screen.pageWidth, dpr) - out.x;
-    out.height = pixelSide(y + height, screen.pageHeight, dpr) - out.y;
+    out.x = pixelSide(region.x, screen.cw, dpr);
+    out.y = pixelSide(region.y, screen.ch, dpr);
+    out.width = pixelSpan(region.x, region.width, screen.cw, dpr);
+    out.height = pixelSpan(region.y, region.height, screen.ch, dpr);
     return;
   }
   // `ScreenInfoStore` does not give the size of the page: the place is in viewports of this size.
-  out.x = Math.round((width !== 0 ? (x / width) * pixels.width : 0) * dpr);
-  out.y = Math.round((height !== 0 ? (y / height) * pixels.height : 0) * dpr);
+  out.x = Math.round((region.width && region.x / region.width) * pixels.width * dpr);
+  out.y = Math.round((region.height && region.y / region.height) * pixels.height * dpr);
   out.width = Math.round(pixels.width * dpr);
   out.height = Math.round(pixels.height * dpr);
 }
