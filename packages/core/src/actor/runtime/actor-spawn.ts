@@ -52,10 +52,10 @@ export function createActorSpawn<Props, PublicAPI>(
     if (current) {
       const real = unwrapEngine(current);
       if (_engines.has(real)) return real;
+      if (__GWEN_DEV__) engineDev().refuseSecond(real, core._plugin);
     } else if (_engines.size === 1) {
       for (const only of _engines) return only;
     }
-    if (__GWEN_DEV__ && current) engineDev().refuseSecond(unwrapEngine(current), core._plugin);
     throw new GwenActorError(
       ActorErrorCodes.PLUGIN_NOT_READY,
       "Spawn was called before the actor plugin was installed.",
