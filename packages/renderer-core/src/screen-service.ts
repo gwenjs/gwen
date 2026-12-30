@@ -30,6 +30,16 @@ export type {
 
 // ── Internal mutable shape (not exported) ────────────────────────────────────
 
+/** What a development build says of an unknown viewport. */
+function adviceOf(id: string, vm: ViewportManager): string {
+  const known = [...vm.getAll().keys()].map((v) => `'${v}'`).join(", ");
+  return (
+    `useScreen('${id}') — viewport '${id}' is not registered in ViewportManager. ` +
+    `Known viewports: [${known || "none"}]. ` +
+    "Declare it in gwen.config.ts under viewports:{} or check the viewport id for typos."
+  );
+}
+
 /** Mutable store. Same shape as the readonly {@link ViewportScreenInfo} view. */
 interface _MutableInfo {
   pixels: ViewportPixels;
@@ -119,11 +129,9 @@ export class ScreenServiceImpl implements ScreenService {
     const region = this._vm.get(id)?.region;
     if (!region) {
       if (this._cw > 0 || this._ch > 0) {
-        const known = [...this._vm.getAll().keys()];
         this._log.warn(
-          `[${ScreenErrorCodes.ViewportNotFound}] useScreen('${id}') — viewport '${id}' is not registered in ViewportManager. ` +
-            `Known viewports: [${known.length > 0 ? known.map((v) => `'${v}'`).join(", ") : "none"}]. ` +
-            `Declare it in gwen.config.ts under viewports:{} or check the viewport id for typos.`,
+          `[${ScreenErrorCodes.ViewportNotFound}] ` +
+            (__GWEN_DEV__ ? adviceOf(id, this._vm) : `viewport '${id}' is not registered.`),
         );
       }
       return;
