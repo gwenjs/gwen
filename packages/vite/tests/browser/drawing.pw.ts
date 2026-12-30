@@ -23,8 +23,11 @@ const CASES = [
 test.afterAll(closeDrawingApp);
 
 test("fixture passes", async ({ browser }) => {
-  expect(await check(browser)).toEqual([]);
-  expect(await check(browser, { density: 2 })).toEqual([]);
+  const errors: string[] = [];
+  expect(await check(browser, { errors })).toEqual([]);
+  expect(await check(browser, { density: 2, errors })).toEqual([]);
+  // A game may fail on an error line: the drawing page prints none.
+  expect(errors).toEqual([]);
 });
 
 test("planted faults", async ({ browser }) => {

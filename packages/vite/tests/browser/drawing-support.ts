@@ -90,6 +90,8 @@ export interface Run {
   readonly viewport?: { readonly width: number; readonly height: number };
   /** A page that is not the game. */
   readonly html?: string;
+  /** Gets the lines the page prints as errors. */
+  readonly errors?: string[];
 }
 
 /** The findings of `checkDrawing` on one page of the app. */
@@ -97,10 +99,11 @@ export async function check(browser: Browser, run: Run = {}): Promise<readonly F
   const { checkDrawing, DRAWING_VIEWPORT } = await suite();
   app ??= openDrawingApp();
   const { url } = await app;
-  const { fault, density = 1, scale = density, viewport = DRAWING_VIEWPORT, html } = run;
+  const { fault, density = 1, scale = density, viewport = DRAWING_VIEWPORT, html, errors } = run;
   const context = await browser.newContext({ viewport, deviceScaleFactor: scale });
   try {
     const page = await context.newPage();
+    page.on("console", (line) => line.type() === "error" && errors?.push(line.text()));
     if (html !== undefined) await page.setContent(html);
     else await page.goto(`${url}${fault === undefined ? "" : `?fault=${fault}`}`);
     return await checkDrawing(page, { density });
