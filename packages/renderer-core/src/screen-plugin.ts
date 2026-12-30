@@ -29,7 +29,11 @@
 
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import { definePlugin, type GwenPluginDeclaration } from "@gwenjs/kit/plugin";
-import { BrowserSizeProvider, StaticSizeProvider } from "./screen-size-providers.js";
+import {
+  BrowserSizeProvider,
+  rootSizeProvider,
+  StaticSizeProvider,
+} from "./screen-size-providers.js";
 import type { ScreenSizeProvider } from "./screen-size-providers.js";
 import { ScreenErrorCodes } from "./screen-errors.js";
 import { ScreenServiceImpl } from "./screen-service.js";
@@ -43,7 +47,8 @@ export interface ScreenPluginOptions {
    * Custom size provider. Wins over the `screenSizeProvider` service. When absent, `ScreenPlugin`
    * resolves the provider at `engine:init`:
    * - A plugin provided the `screenSizeProvider` service: uses it.
-   * - Browser with `ResizeObserver`: uses `BrowserSizeProvider()` on `document.documentElement`.
+   * - Browser with `ResizeObserver`: follows the root bound to the `layerManager` (`document.body`,
+   *   or the `container` of the render host). With no root, `document.documentElement`.
    * - No DOM / no `ResizeObserver`: logs a warning and uses `StaticSizeProvider({ width: 0, height: 0 })`.
    */
   sizeProvider?: ScreenSizeProvider;
@@ -90,7 +95,10 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
       const provided = opts.sizeProvider ?? engine.tryInject("screenSizeProvider");
       if (provided) return provided;
       if (typeof ResizeObserver !== "undefined" && typeof document !== "undefined") {
-        return BrowserSizeProvider();
+        // The render host binds it in its own `engine:init` hook, registered before this one.
+        const layers = engine.tryInject("layerManager");
+        const root = layers instanceof LayerManager ? layers.root : undefined;
+        return root === undefined ? BrowserSizeProvider() : rootSizeProvider(root);
       }
       log.warn(
         `[${ScreenErrorCodes.ResizeObserverNotAvailable}] ` +
@@ -101,11 +109,21 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
       return StaticSizeProvider({ width: 0, height: 0 });
     };
 
+    // The last size and dpr sent to the renderers: the same three are not sent again.
+    let sentWidth: number | undefined;
+    let sentHeight: number | undefined;
+    let sentDpr: number | undefined;
     // Record the size, then send it with its dpr to every renderer of the render host.
     const applySize = (width: number, height: number, dpr?: number): void => {
       service.setContainerSize(width, height, dpr);
       const layers = engine.tryInject("layerManager");
-      if (layers instanceof LayerManager) layers.resize(width, height, service.devicePixelRatio);
+      if (!(layers instanceof LayerManager)) return;
+      const ratio = service.devicePixelRatio;
+      if (width === sentWidth && height === sentHeight && ratio === sentDpr) return;
+      sentWidth = width;
+      sentHeight = height;
+      sentDpr = ratio;
+      layers.resize(width, height, ratio);
     };
 
     engine.hooks.hook("engine:init", () => {
