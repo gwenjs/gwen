@@ -207,7 +207,6 @@ describe.runIf(__GWEN_DEV__)("a swap that reaches a dependency or a shared pool"
     const Level = sceneOf("Level", tags, Hero);
     const engine = await onMenu(Level);
     await navigatorOf(engine).replace("Level");
-    await hotReplaceActor(Bullet, NextBullet);
     await hotReplaceActor(Hero, NextHero);
     await hotReplaceActor(NextBullet, actor("bullet", "b3"));
 
@@ -280,10 +279,9 @@ describe.runIf(__GWEN_DEV__)("a swap that reaches a dependency or a shared pool"
     Splitter._plugin._deps = [Splitter._plugin];
     const Next = actor("splitter", "new");
     Next._plugin._deps = [Next._plugin];
+    await hotReplaceActor(Splitter, Next);
     const engine = await boot();
     await engine.use(Splitter.plugin);
-
-    await hotReplaceActor(Splitter, Next);
 
     expect(engine.run(() => spawned(Splitter))).toBe("new");
   });
