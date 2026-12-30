@@ -12,7 +12,7 @@ afterEach(async () => {
 });
 
 describe.runIf(!__GWEN_DEV__)("the warning of an unknown viewport", () => {
-  // The advice of development is held by `screen-root-size.test.ts`.
+  // The advice of development is held by the tests of the root size
   it("names the viewport with no advice in production", async () => {
     const lines: string[] = [];
     const warn = vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
