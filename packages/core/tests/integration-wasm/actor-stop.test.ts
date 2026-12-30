@@ -390,6 +390,7 @@ describe("stop() ends the live actors", () => {
         const kept = second.run(() => Next._plugin.spawn());
         const held = second.run(() => Next._plugin.spawn());
         await first.stop();
+        expect(log).toEqual(once("broken"));
         log.length = 0;
         second.run(() => Next._plugin.despawn(kept));
         expect([log, second.isAlive(kept)]).toEqual([once("next"), false]);
