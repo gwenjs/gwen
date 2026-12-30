@@ -47,7 +47,7 @@ import { ACTOR_WITHOUT_PREFAB, withMarkerPrefab } from "./actor-marker";
 import { incompleteActorDefinition } from "./incomplete-definition";
 import { createActorTeardown } from "./actor-teardown";
 import { createActorSpawn, type SpawnCore } from "./actor-spawn";
-import { registerPlacer } from "./spawn-tuple";
+import { sealActor } from "./actor-name.js";
 import { installHotActor } from "./actor-hot";
 import type { PrefabDefinition } from "./define-prefab";
 
@@ -295,9 +295,6 @@ export function defineActor<Props, PublicAPI>(
     despawn,
   };
 
-  // `ActorHandle.spawn`, `placeActor` and `useChildren().add` place before the factory through this.
-  registerPlacer(_plugin, spawnAt, () => core.prefab.init !== undefined || core.factory.length > 0);
-
   // The Vite transform may later overwrite this with the injected array.
   // Explicit options take precedence during the current module evaluation.
   if (options?.deps !== undefined) _plugin._deps = options.deps.map((d) => d._plugin);
@@ -309,6 +306,8 @@ export function defineActor<Props, PublicAPI>(
     _prefab: core.prefab,
     __actorName__: pluginName,
   };
+  // `ActorHandle.spawn`, `placeActor` and `useChildren().add` place before the factory through this.
+  sealActor(definition, spawnAt, () => core.prefab.init !== undefined || core.factory.length > 0);
 
   // Dev only: what a hot swap needs. A production build builds none of it.
   if (__GWEN_DEV__)

@@ -20,13 +20,21 @@ import {
   type GwenExtensionApiMismatch,
 } from "../core/error-classes/plugin.js";
 import { bindBuild, inBuild } from "./builds.js";
-import { engineDev } from "./dev-seam.js";
+import { engineDev, type NameClaim } from "./dev-seam.js";
 import { popEngine, pushEngine } from "./engine-local.js";
 import type { GwenPlugin } from "./engine-types.js";
 import { beginPluginSetup, endPluginSetup } from "../context/error-isolation.js";
 import type { ScopedHooksTracker } from "./hook-tracker.js";
 import { isExtensionApi, requiredPlugins, requirementName } from "./plugin-requirements.js";
 import type { GwenRuntimeHooks } from "./runtime-hooks.js";
+
+/** An actor plugin, as `defineActor` marks it. */
+export interface ActorNamed extends GwenPlugin {
+  /** Throws when `other` is an actor plugin too: two definitions under one name. */
+  _twin?: (other: ActorNamed) => void;
+  /** Dev only: the file of the definition, when the build tells it. */
+  _file?: () => string | undefined;
+}
 
 /** The engine a plugin installs on. Read from the engine-context setter, so no engine type is named here. */
 type InstallReceiver = Parameters<typeof pushEngine>[0];
@@ -155,11 +163,16 @@ export function createPluginInstaller(
   function use(plugin: GwenPlugin, receiver: InstallReceiver): Promise<void> {
     try {
       deps.assertState("use");
-      const held = host.pluginNamed(plugin.name);
+      // An actor commits within its first `use()`: a name whose install still runs is held too.
+      const held: ActorNamed | undefined = host.pluginNamed(plugin.name);
       // Dev: an actor the engine holds, or its saved code, says nothing, not even of its own keys.
+      let claim: NameClaim = "other";
       if (__GWEN_DEV__) {
-        if (engineDev().claimName(receiver, held, plugin)) return Promise.resolve();
+        claim = engineDev().claimName(receiver, held, plugin);
+        if (claim === "same") return Promise.resolve();
       }
+      // A second definition of an actor name. Dev lets it be when a save may explain it.
+      if (claim === "other" && held !== plugin) held?._twin?.(plugin);
       assertShape(plugin);
       if (held !== undefined) {
         if (__GWEN_DEV__ && deps.debug) {

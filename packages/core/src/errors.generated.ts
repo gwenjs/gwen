@@ -10,6 +10,8 @@ export const ActorErrorCodes = {
   CIRCULAR_OWNERSHIP: "CORE:ACTOR_CIRCULAR_OWNERSHIP",
   /** `spawn()` / `spawnOnce()` of a `useActor()` handle, `acquire()` of a pool, `spawn()` of a `usePrefab()` handle, `useChildren().add()` or `load()` of a layout was called after the scope that made the handle (or every scope that asked for the pool) was disposed (`reason` `"disposed"`), or while it is asleep under another scene (`reason` `"asleep"`). The message names the scope. For a pool, the refusal comes only when no scope that asked for it is live: one awake owner is enough. `init` does not run; nothing is created. */
   SPAWN_AFTER_SCOPE_END: "CORE:ACTOR_SPAWN_AFTER_SCOPE_END",
+  /** `engine.use()`, a scene or a zone installed an actor whose name another `defineActor` already holds on this engine. The new definition is not installed. The same definition used again, and the code a hot reload saved, are not a second actor. A function that calls `defineActor` (a scene factory, a helper) makes a new definition at each call. */
+  NAME_DUPLICATE: "CORE:ACTOR_NAME_DUPLICATE",
 } as const;
 
 export const SpawnErrorCodes = {
