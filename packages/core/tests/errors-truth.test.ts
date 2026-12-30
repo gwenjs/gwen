@@ -55,6 +55,26 @@ describe("error codes match what can be emitted", () => {
       expect(body, rel).toContain("Fix. ");
     }
   });
+  it("actor name duplicate page", () => {
+    const pages = [
+      ["docs/api/errors.md", "rename", "at module scope", "shared by import, a name by prefix"],
+      [
+        "docs/fr/api/errors.md",
+        "renommez",
+        "au niveau du module",
+        "se partage par import, un nom par préfixe",
+      ],
+    ] as const;
+    for (const [rel, rename, scope, rule] of pages) {
+      const body = section(readText(rel), "core-actor-name-duplicate");
+      expect(body, rel).toContain("### CORE:ACTOR_NAME_DUPLICATE {#core-actor-name-duplicate}");
+      expect(body, rel).toContain("Cause. ");
+      const fix = body.slice(body.indexOf("Fix. "));
+      for (const text of ["Fix. ", rename, "`platformer:`", scope, rule]) {
+        expect(fix, rel).toContain(text);
+      }
+    }
+  });
   it("detached view has cause and fix", () => {
     const value = new Map(Object.entries(CoreErrorCodes)).get("MEMORY_VIEW_DETACHED");
     expect(value).toBe("CORE:MEMORY_VIEW_DETACHED");

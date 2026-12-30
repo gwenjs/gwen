@@ -5,8 +5,10 @@
 
 import { definePlugin } from "@gwenjs/kit/plugin";
 import type { GwenPluginEngine, GwenPluginName } from "@gwenjs/schema";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { defineActorPool } from "../src/actor/runtime/pool/define-actor-pool.js";
+import { useActorPool } from "../src/actor/runtime/pool/use-actor-pool.js";
 import { useActor } from "../src/actor/runtime/use-actor.js";
 import * as bootstrap from "../src/bootstrap.js";
 import type { GwenEngine } from "../src/engine/types/engine.js";
@@ -20,9 +22,10 @@ import {
   frames,
   manifestOf,
   navigatorOf,
+  rejectionOf,
   stopEngines,
 } from "./scene/support/scene-nav-harness.js";
-import { actor, spawned, tagOf } from "./support/actor-names.js";
+import { actor, expectTwin, spawned, tagOf } from "./support/actor-names.js";
 
 // `requires.plugins` takes a registry name.
 declare module "@gwenjs/schema" {
@@ -31,7 +34,14 @@ declare module "@gwenjs/schema" {
   }
 }
 
-afterEach(stopEngines);
+/** The engines of a lean module graph, which `stopEngines` does not know. */
+const leanEngines: GwenEngine[] = [];
+
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  for (const engine of leanEngines.splice(0)) await engine.stop();
+  await stopEngines();
+});
 
 type Actor = ReturnType<typeof actor>;
 
@@ -293,6 +303,93 @@ describe.runIf(__GWEN_DEV__)("the saved code of a held actor name", () => {
     await hotReplaceScene(Both, sceneOf("Level", tags, actor("hero", "new")));
     await navigator.replace("Level");
     expect(tags.at(-1)).toBe("new");
+  });
+
+  it("left pool save", async () => {
+    const tags: unknown[] = [];
+    const pooled = (hero: Actor) => {
+      const Pool = defineActorPool(hero, { size: 1 });
+      return defineScene("Level", () => {
+        const pool = useActorPool(Pool);
+        onEnter(() => void tags.push(tagOf(hero, () => pool.acquire())));
+      });
+    };
+    const Level = pooled(actor("hero", "old"));
+    const navigator = await onMenu(await boot(), Level);
+    await visit(navigator, "Level");
+
+    await hotReplaceScene(Level, pooled(actor("hero", "new")));
+
+    expect(await rejectionOf(navigator.replace("Level"))).toMatchObject({ ok: true });
+    expect(tags).toHaveLength(2);
+    // Another engine saw no save.
+    const other = await boot();
+    await other.use(actor("hero", "one").plugin);
+    expectTwin(await rejectionOf(other.use(actor("hero", "two").plugin)));
+  });
+
+  it("lean save", async () => {
+    vi.stubGlobal("__GWEN_SCENE_NAV__", false);
+    vi.resetModules();
+    const lean = await import("../src/bootstrap.js");
+    const node = await import("../src/node.js");
+    const scenes = await import("../src/scene-entry.js");
+    const actors = await import("../src/actor/index.js");
+    const hmr = await import("../src/hmr-entry.js");
+    const stub = await import("./helpers/stub-component.js");
+    const Prefab = actors.definePrefab([
+      { def: stub.stubValue("LeanSaveHp"), defaults: { value: 1 } },
+    ]);
+    const make = () => actors.defineActor("hero", Prefab, () => ({}));
+    const boot = async () => {
+      const engine = await node.createEngine({ maxEntities: 64 });
+      leanEngines.push(engine);
+      await engine.startExternal();
+      return engine;
+    };
+    const levelOf = (hero: ReturnType<typeof make>) =>
+      scenes.defineScene("LeanSave", () => {
+        actors.useActor(hero);
+      });
+    const engine = await boot();
+    const Level = levelOf(make());
+    await lean.startScenes(engine, (registry) => registry.register(Level), "LeanSave");
+
+    await hmr.hotReplaceScene(Level, levelOf(make()));
+
+    expect(await rejectionOf(engine.use(make().plugin))).toBeUndefined();
+    // A saved plugin whose setup uses another definition installs too.
+    await engine.unuse("hero");
+    await engine.use(make().plugin);
+    await engine.use(definePlugin(() => ({ name: "savesKit", setup() {} }))());
+    const Kit = definePlugin(() => ({
+      name: "savesKit",
+      async setup(setup: GwenPluginEngine) {
+        await setup.use(make().plugin);
+      },
+    }))();
+    const report = await hmr.hotReplacePlugin(engine, "savesKit", Kit);
+    expect(report).toEqual({ status: "applied", kind: "plugin", name: "savesKit", count: 1 });
+    // An engine whose lean scene never entered still refuses.
+    const other = await boot();
+    await other.use(make().plugin);
+    expectTwin(await rejectionOf(other.use(make().plugin)));
+  });
+
+  it("twin after save", async () => {
+    const tags: unknown[] = [];
+    const Level = sceneOf("Level", tags, actor("hero", "old"));
+    const engine = await boot();
+    const navigator = await onMenu(engine, Level);
+    await visit(navigator, "Level");
+    await hotReplaceScene(Level, sceneOf("Level", tags, actor("hero", "new")));
+    await navigator.replace("Level");
+
+    // A name no build held before the save.
+    await engine.use(actor("npc", "first").plugin);
+
+    expectTwin(await rejectionOf(engine.use(actor("npc", "second").plugin)), "npc");
+    expect(tags).toEqual(["old", "new"]);
   });
 
   it("same use is silent", async () => {
