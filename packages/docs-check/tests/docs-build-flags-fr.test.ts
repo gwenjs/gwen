@@ -146,6 +146,15 @@ describe("French build flags page", () => {
     );
   });
 
+  it("FR rule 2 says which plugin use dev tells", () => {
+    const rule = textOf(PAGE)
+      .split("\n")
+      .find((line) => line.startsWith("2. "));
+    expect(rule).toContain(
+      "Un usage dans un plugin lié est signalé en dev et en build. Un usage dans un plugin pré-bundlé n'est signalé que par le build.",
+    );
+  });
+
   it("the French sidebar has one entry per page in the right place", () => {
     const lines = textOf(CONFIG).split("\n");
     const linking = (link: string) => lines.filter((line) => line.includes(`link: '${link}'`));
