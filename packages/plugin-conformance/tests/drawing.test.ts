@@ -342,6 +342,10 @@ it("wrong reference", async () => {
   );
   // The first computed point of the first case, in CSS pixels.
   expect(findings[0]?.message).toBe('case "size": the reference is wrong at (45, 80)');
+  // The renderer draws none of the reference: the hint does not send its author to it.
+  expect([...new Set(findings.map((finding) => finding.hint))]).toEqual([
+    "The canvas of the browser or the suite is at fault, not your renderer.",
+  ]);
 });
 
 it("tolerance", async () => {
