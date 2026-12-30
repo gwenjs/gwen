@@ -66,8 +66,10 @@ export function gwenReleaseGluePlugin(): Plugin {
   return {
     name: "gwen:release-glue",
     enforce: "pre",
+    // Never on the dev server: it reads the file as it is on disk.
+    apply: "build",
     configResolved(config) {
-      release = config.command === "build" && !devFromResolvedConfig(config);
+      release = !devFromResolvedConfig(config);
     },
     async resolveId(id, importer) {
       if (!release || importer !== RESOLVED_ENTRY_ID || !isCoreFactory(id)) return null;
