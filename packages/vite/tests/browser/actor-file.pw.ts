@@ -481,13 +481,13 @@ export const level = defineScene("level", () => {
 
   // The answer for one save is held until the server handled the next save of the file.
   let hold: Promise<void> | undefined;
-  let taken = (): void => {};
+  let taken = false;
   await page.route(/\/scenes\/level\.ts\?/, async (route) => {
     const response = await route.fetch();
     const wait = hold;
     hold = undefined;
     if (wait !== undefined) {
-      taken();
+      taken = true;
       await wait;
     }
     await route.fulfill({ response });
@@ -498,9 +498,9 @@ export const level = defineScene("level", () => {
   for (const first of [2, 4, 6]) {
     let release = (): void => {};
     hold = new Promise((done) => void (release = done));
-    const held = new Promise<void>((done) => void (taken = done));
+    taken = false;
     write({ [file]: level(first) });
-    await held;
+    await expect.poll(() => taken, "the page asks for the save").toBe(true);
     await saveAlone(file, level(first + 1));
     release();
 
