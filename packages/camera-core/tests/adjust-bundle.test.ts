@@ -9,6 +9,9 @@ import config from "../vitest.config.ts";
 /** A part of the message of the extension registry of `@gwenjs/kit`: a minifier keeps it. */
 const MARKER = "in extension registry";
 
+/** A property that only the code of `adjust.ts` for pictures writes: a minifier keeps it. */
+const REPLAY_MARKER = "adjustedState";
+
 /** The minified build of a game made of `lines`, with every `@gwenjs/*` source in it. */
 async function bundle(root: string, lines: readonly string[]): Promise<string> {
   const entry = path.join(root, "game.js");
@@ -39,6 +42,21 @@ describe("addCameraAdjuster in a bundle", () => {
         used: true,
         unused: false,
       });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("replay only if used", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "gwen-adjust-bundle-"));
+    const from = 'import * as camera from "@gwenjs/camera-core";';
+    try {
+      const used = await bundle(root, [from, "console.log(camera.addCameraAdjuster);"]);
+      const unused = await bundle(root, [from, "console.log(camera.CameraSystem);"]);
+      expect({
+        used: used.includes(REPLAY_MARKER),
+        unused: unused.includes(REPLAY_MARKER),
+      }).toEqual({ used: true, unused: false });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
