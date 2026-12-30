@@ -152,7 +152,7 @@ export function defineCollisions(
 
 /**
  * Links two groups, of any tables, so that they touch: for two groups of tables the game does not
- * own, in 2D: `@gwenjs/physics3d` does not export it.
+ * own, in 2D and 3D.
  *
  * Call it at the top of a file, before the bodies are made: a collider made before the call keeps
  * what it had, until `setGroup` with the same group. A link is not membership. A second call with

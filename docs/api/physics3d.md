@@ -79,7 +79,7 @@ export default defineConfig({
 | `vite` | `object` | — | Build-time Vite plugin options (see below) |
 | `vite.bvhPrebake` | `boolean` | `false` | Pre-bake BVH for `useMeshCollider('./x.glb')` and `preloadMeshCollider('./x.glb')` at build time |
 
-The `layers` field was removed. Any value of it but `undefined` is refused at path `layers`, by the build and by `engine.use`. Declare the groups with `defineCollisions` and give each collider its `group`.
+The `layers` field was removed. Any value of it but `undefined` is refused at path `layers`, by the build and by `engine.use`. Declare the groups with `defineCollisions` and give each collider its `group`. `linkGroups(a, b)` links two groups of tables you do not own: call it before the bodies are made, or call `setGroup` with the same group on a collider made before. See [`@gwenjs/physics-core`](/api/physics-core#collision-groups).
 
 ## Rapier 0.36
 
