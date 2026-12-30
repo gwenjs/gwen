@@ -26,7 +26,9 @@ export const platformer = defineGwenModule({
   defaults: { gravity: 981 },
   modules: (options) => ({
     physics2d: physics2d({ gravity: { x: 0, y: options.gravity } }),
-    input: optionalModule(async () => (await import("./input")).default({ volume: 1 })),
+    input: optionalModule(async () => (await import("./input")).default({ volume: 1 }), {
+      package: "@gwenjs/kit",
+    }),
     rig: rig(),
   }),
   setup() {},
@@ -47,6 +49,10 @@ export const stage = defineGwenModule({
 
 export const theater = defineGwenModule({
   meta: { name: "@t/theater" },
-  modules: () => ({ called: stage(), bare: stage, lazy: optionalModule(async () => stage()) }),
+  modules: () => ({
+    called: stage(),
+    bare: stage,
+    lazy: optionalModule(async () => stage(), { package: "@gwenjs/kit" }),
+  }),
   setup() {},
 });

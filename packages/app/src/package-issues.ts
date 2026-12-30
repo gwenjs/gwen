@@ -219,3 +219,47 @@ export function readIssues(root: string, by: Bringers, kits?: readonly string[])
     return kitIssues(name, kit, game, listed, folders);
   });
 }
+
+/** Why the package of an optional slot keeps it empty, and what `gwen add` takes for it. */
+export interface SlotPackage {
+  readonly issue: PackageIssue;
+  /** The kit, or the package when the kit has no npm name. */
+  readonly add: string;
+}
+
+/**
+ * What keeps the optional slot of `askedBy` from loading `name`: it is absent, or an optional peer
+ * of the kit that is wrong. `undefined` when nothing does, and for a required peer, which
+ * `readIssues` reports with no slot.
+ */
+export function readSlotIssue(
+  root: string,
+  by: Bringers,
+  askedBy: string,
+  name: string,
+): SlotPackage | undefined {
+  const game = gameFolder(root);
+  const kit = findKit(game, askedBy, by);
+  const add = kit ? askedBy : name;
+  const peer = readIssues(root, by, [askedBy]).find((each) => each.package === name);
+  if (peer !== undefined) {
+    if (!peer.optional) return undefined;
+    const { problem } = peer;
+    if (problem.kind === "copies") return { issue: peer, add };
+    if (problem.kind === "range") return problem.chosen ? undefined : { issue: peer, add };
+  }
+  const listed = readListedPackages(game).get(name);
+  const problem: PackageIssue["problem"] | undefined =
+    listed === undefined
+      ? { kind: "missing" }
+      : problemOf(
+          name,
+          undefined,
+          listed,
+          findPackage(game, name),
+          findPackage(kit?.dir ?? game, name),
+        );
+  if (problem?.kind !== "missing" && problem?.kind !== "not-installed") return undefined;
+  const range = peer?.range === undefined ? {} : { range: peer.range };
+  return { issue: { package: name, askedBy, ...range, optional: true, problem }, add };
+}

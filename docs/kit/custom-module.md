@@ -499,13 +499,16 @@ export default defineGwenModule({
   defaults: { gravity: 981 },
   modules: (options) => ({
     physics2d: physics2d({ gravity: { x: 0, y: options.gravity } }),
-    camera: optionalModule(async () => (await import("@gwenjs/camera-core/module")).default()),
+    camera: optionalModule(
+      async () => (await import("@gwenjs/camera-core/module")).default(),
+      { package: "@gwenjs/camera-core" },
+    ),
   }),
   setup() {},
 });
 ```
 
-A game changes a slot with the key `modules` of the call. It gives options, another module, or `false` on an optional slot.
+A game changes a slot with the key `modules` of the call. It gives options, another module, or `false` on an optional slot. `package` names the package that `load` imports. When the game does not have it, the build fails and gives the line that turns the slot off.
 
 **game.ts**
 ```ts check

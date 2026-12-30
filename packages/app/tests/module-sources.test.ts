@@ -19,6 +19,7 @@ import type { GwenSlotOverrides } from "@gwenjs/schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { GwenApp } from "../src/app.js";
 import { resolveLoadedConfig } from "../src/config.js";
+import { install, library, manifest } from "./package-fixture.js";
 
 type Entry = GwenModuleCall | GwenModuleBare;
 type Module = GwenApp["modules"][number] | undefined;
@@ -43,6 +44,9 @@ function kit(name: string, brings: () => GwenBroughtModules) {
 function changed(module: GwenModuleBare, modules: GwenSlotOverrides): GwenModuleCall {
   return { ...module(), modules };
 }
+
+/** The package of each optional slot here: `packages/app` lists it and has it installed. */
+const FROM = { package: "@gwenjs/kit" };
 
 /** A project root with one local module, `src/modules/here.ts`. */
 function localProject(text: string): string {
@@ -127,8 +131,8 @@ describe("the slots and the sources of GwenApp.modules", () => {
       mid,
       off: false,
       none: undefined,
-      lazy: optionalModule(async () => leaf("lazy")),
-      cut: optionalModule(async () => leaf("cut")),
+      lazy: optionalModule(async () => leaf("lazy"), FROM),
+      cut: optionalModule(async () => leaf("cut"), FROM),
       swap: leaf("swapped"),
     }));
     const game = [changed(first, { cut: false, swap: leaf("better") })];
@@ -141,6 +145,9 @@ describe("the slots and the sources of GwenApp.modules", () => {
         export default { meta: {}, modules: () => ({ child }), setup() {} };
       `.trim(),
     );
+    // The package of the slots, listed and installed in this game too.
+    manifest(root, { dependencies: { [FROM.package]: "1.0.0" } });
+    install(root, library(FROM.package, "1.0.0"));
     const app = await setup(game, {}, root);
     const off = kit("off", () => ({ inner: changed(first, { lazy: false }) }));
     const back = changed(off, { inner: { modules: { lazy: {} } } });

@@ -66,6 +66,9 @@ async function expectedOf(modules: readonly Entry[], config?: object): Promise<s
   return (await refusal(modules, config)).issues.map((issue) => issue.expected);
 }
 
+/** The package of each optional slot here: `packages/app` lists it and has it installed. */
+const FROM = { package: "@gwenjs/kit" };
+
 describe("kits that disagree", () => {
   it("two values give a line", async () => {
     const child = leaf("@t/my-kit");
@@ -255,14 +258,14 @@ describe("the lists of the kits that the game replaces", () => {
     const option = kit("top", () => ({ a: changed(a, { low: { list: [2] } }) }));
     const call = kit("top", () => ({ a: changed(a, { low: low({ list: [2] }) }) }));
     const full = kit("kit", () => ({ low: low({ list: [1, 2], v: 1 }) }));
-    const lazy = kit("lazy", () => ({ low: optionalModule(async () => low({ list: [1] })) }));
+    const lazy = kit("lazy", () => ({ low: optionalModule(async () => low({ list: [1] }), FROM) }));
     const mid = kit("mid", () => ({ lazy: changed(lazy, { low: low({ list: [2] }) }) }));
     const off = kit("off", () => ({ mid, lazy: changed(lazy, { low: false }) }));
     // Two kits neither above the other, one of them with another module: the game settles.
     const base = kit("base", () => ({ low: low() }));
     const swap = kit("swap", () => ({ base: changed(base, { low: other }) }));
     const keep = kit("keep", () => ({ base: changed(base, { low: low({ list: [4] }) }) }));
-    const opt = kit("opt", () => ({ low: optionalModule(async () => low()) }));
+    const opt = kit("opt", () => ({ low: optionalModule(async () => low(), FROM) }));
     const offk = kit("offk", () => ({ opt: changed(opt, { low: false }) }));
     const on = kit("on", () => ({ opt: changed(opt, { low: low({ list: [4] }) }) }));
     const plain = kit("plain", () => ({ base: changed(base, { low: { list: [4] } }) }));
@@ -274,7 +277,7 @@ describe("the lists of the kits that the game replaces", () => {
       low: optionalModule(async () => {
         loads += 1;
         return low({ list: [1] });
-      }),
+      }, FROM),
     }));
     const under = entry("modules.0.modules.low.list", ["kit", [1, 2]]);
     const top = [entry("modules.1.list", ["top", [2]])];

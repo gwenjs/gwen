@@ -166,7 +166,11 @@ describe("GwenPackageError", () => {
     writeFileIn(path.join(library, "src", "modules"), "broken.ts", 'import "fix-plugin";\n');
     const slot = defineGwenModule({
       meta: { name: "fix-slot" },
-      modules: () => ({ camera: optionalModule(() => Promise.reject(new Error("no camera"))) }),
+      modules: () => ({
+        camera: optionalModule(() => Promise.reject(new Error("no camera")), {
+          package: "fix-kit",
+        }),
+      }),
       setup() {},
     });
     const listed = await outcome(setup(library, [leaf("fix-counted"), slot]));

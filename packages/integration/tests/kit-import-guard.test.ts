@@ -74,7 +74,10 @@ function game(config: string): string {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), text);
   };
-  write("package.json", JSON.stringify({ name: "kit-import-guard-game", type: "module" }));
+  // The kit of the sandbox looks for the package of its optional slot in the game.
+  const dependencies = { "@gwenjs/physics2d": "*" };
+  const manifest = { name: "kit-import-guard-game", type: "module", dependencies };
+  write("package.json", JSON.stringify(manifest));
   write("gwen.config.ts", config);
   write(SCENE, LEVEL);
   write(

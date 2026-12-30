@@ -10,7 +10,7 @@ const kit = defineGwenModule({
   modules: (o) => ({
     audio: o.sound && sound(),
     music: o.sound ? sound() : undefined,
-    voice: o.sound && optionalModule(async () => sound()),
+    voice: o.sound && optionalModule(async () => sound(), { package: "@gwenjs/kit" }),
   }),
   setup,
 });

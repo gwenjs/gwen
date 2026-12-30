@@ -10,7 +10,10 @@ export const camera = defineGwenModule({
 export const rig = defineGwenModule({
   meta: { name: "@t/rig" },
   defaults: { gravity: 981 },
-  modules: () => ({ camera: camera(), extra: optionalModule(async () => camera()) }),
+  modules: () => ({
+    camera: camera(),
+    extra: optionalModule(async () => camera(), { package: "@gwenjs/kit" }),
+  }),
   setup() {},
 });
 

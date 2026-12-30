@@ -27,13 +27,14 @@ export type GwenModuleBare = GwenModule<object> & (() => GwenModuleCall);
 
 /**
  * A slot the game can turn off with `false`, made by `optionalModule()`. `load` holds the only
- * `import()` of the package of the slot.
+ * `import()` of the package of the slot, and `package` names it.
  */
 export interface GwenOptionalSlot<
   Entry extends GwenModuleCall | GwenModuleBare = GwenModuleCall | GwenModuleBare,
 > {
   readonly kind: "gwen:optional-slot";
   readonly load: () => Promise<Entry>;
+  readonly package: string;
 }
 
 /**

@@ -83,11 +83,16 @@ export function toModuleFactory(definition: GwenModule<object>): GwenModuleBare 
   return factory;
 }
 
-/** A slot of `modules()` that the game can turn off: `load` holds the only `import()` of it. */
+/**
+ * A slot of `modules()` that the game can turn off: `load` holds the only `import()` of it, and
+ * `package` is the package it loads, which the build looks for before it calls `load`.
+ */
 export function optionalModule<Entry extends GwenModuleCall | GwenModuleBare>(
   load: () => Promise<Entry>,
+  options: { readonly package: string },
 ): GwenOptionalSlot<Entry> {
-  return { kind: "gwen:optional-slot", load };
+  // A kit built before `package`, or plain JS, gives no options.
+  return { kind: "gwen:optional-slot", load, package: options?.package };
 }
 
 function isRecordLike(value: unknown): value is object {
