@@ -15,6 +15,7 @@ import type {
   ViewportBounds,
   ViewportBoundsProvider,
   ViewportPixels,
+  ViewportRegion,
   ViewportScreenInfo,
 } from "@gwenjs/schema";
 import { ScreenErrorCodes } from "./screen-errors.js";
@@ -49,22 +50,37 @@ interface _MutableInfo {
 
 // ── Implementation ────────────────────────────────────────────────────────────
 
-/**
- * @internal The pixel of the side at `place`, a fraction of a page of `size` CSS pixels, at density
- * `dpr`. The error of a sum of floats goes first: `0.7 + 0.1` and `0.8` are one side. With a whole
- * `dpr` and `size`, it is a whole CSS pixel times `dpr`, so a picture is not scaled.
- */
-export function pixelSide(place: number, size: number, dpr: number): number {
-  const at = Math.round(place * 1e12) / 1e12;
-  return Number.isInteger(dpr) && Number.isInteger(size)
-    ? Math.round(at * size) * dpr
-    : Math.round(at * size * dpr);
+/** A side drops the error of a sum of floats: `0.7 + 0.1` and `0.8` are one side. */
+function snap(place: number): number {
+  return Math.round(place * 1e12) / 1e12;
 }
 
-/** @internal The pixels from the side at `start` to the side at `start + length`, on either axis. */
-export function pixelSpan(start: number, length: number, size: number, dpr: number): number {
-  return pixelSide(start + length, size, dpr) - pixelSide(start, size, dpr);
+/**
+ * @internal Write in `out` the pixels of `region` in `page`, at the density of `at`: the one rule of
+ * a side, from its own place, rounded once. With a whole density and page size, a side is a whole
+ * CSS pixel times the density, so a picture is not scaled.
+ *
+ * It takes objects, not numbers: where V8 does not inline it, or a function it calls, a number that
+ * is not whole is boxed on the way in, an allocation a side.
+ */
+export function placeRect(
+  out: { x: number; y: number; width: number; height: number },
+  region: ViewportRegion,
+  page: { readonly cw: number; readonly ch: number },
+  at: { readonly dpr: number },
+): void {
+  const { dpr } = at;
+  const kx = Number.isInteger(dpr) && Number.isInteger(page.cw) ? dpr : 1;
+  const ky = Number.isInteger(dpr) && Number.isInteger(page.ch) ? dpr : 1;
+  out.x = Math.round(snap(region.x) * page.cw * (dpr / kx)) * kx;
+  out.y = Math.round(snap(region.y) * page.ch * (dpr / ky)) * ky;
+  out.width = Math.round(snap(region.x + region.width) * page.cw * (dpr / kx)) * kx - out.x;
+  out.height = Math.round(snap(region.y + region.height) * page.ch * (dpr / ky)) * ky - out.y;
 }
+
+/** The pixels of `useScreen()` are CSS pixels. */
+const css = { x: 0, y: 0, width: 0, height: 0 };
+const CSS_DENSITY = { dpr: 1 };
 
 /** @internal — created by gwen:screen, not exported directly. */
 export class ScreenServiceImpl implements ScreenService {
@@ -154,8 +170,9 @@ export class ScreenServiceImpl implements ScreenService {
       }
       return;
     }
-    info.pixels.width = pixelSpan(region.x, region.width, this.cw, 1);
-    info.pixels.height = pixelSpan(region.y, region.height, this.ch, 1);
+    placeRect(css, region, this, CSS_DENSITY);
+    info.pixels.width = css.width;
+    info.pixels.height = css.height;
     info.dpr = this._dpr;
   }
 }
