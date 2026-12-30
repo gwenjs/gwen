@@ -1152,11 +1152,19 @@ impl Room {
 
     /// The same room, `x0` metres along x.
     fn at(x0: f32, hz: f32, gravity: bool, walls: &[Wall]) -> Checked<Self> {
+        Self::of((floor_shape(), capsule()), x0, hz, gravity, walls)
+    }
+
+    /// The same room, on the floor and with the hero of `shapes`.
+    fn of(
+        (floor, shape): (ColliderBuilder, ColliderBuilder),
+        x0: f32,
+        hz: f32,
+        gravity: bool,
+        walls: &[Wall],
+    ) -> Checked<Self> {
         let mut world = new_world();
-        solid(
-            &mut world,
-            floor_shape().translation(Vector::new(x0, -0.5, 0.0)),
-        );
+        solid(&mut world, floor.translation(Vector::new(x0, -0.5, 0.0)));
         for wall in walls {
             let x = x0 + wall.x - wall.reach;
             body(&mut world, wall.entity, wall.kind, x, 1.0);
@@ -1169,7 +1177,7 @@ impl Room {
             attach(&mut world, wall.entity, shape);
         }
         body(&mut world, 0, KINEMATIC, x0, REST);
-        attach(&mut world, 0, capsule());
+        attach(&mut world, 0, shape);
         world.add_character_controller(0, 0.35, 45.0, SKIN, 0.2, true, true)?;
         world.step(1.0 / hz)?;
         Ok(Self {
@@ -1698,6 +1706,24 @@ const BEHIND_ON_BASE: usize = 5;
 
 #[test]
 fn door_against_a_wall_never_sends_the_hero_through() -> Checked {
+    against_a_wall((floor_shape(), capsule()))
+}
+
+/// The same with a box hero of the size of the capsule, on a small floor and on the floor of the
+/// other tests.
+#[test]
+fn door_against_a_wall_never_sends_a_box_hero_through() -> Checked {
+    for half in [6.0, 50.0] {
+        let floor = ColliderBuilder::cuboid(half, 0.5, half);
+        against_a_wall((floor, ColliderBuilder::cuboid(0.3, 0.8, 0.3)))?;
+    }
+    Ok(())
+}
+
+/// A door comes at a hero in front of a static wall: it does not walk through, and it is not
+/// stuck once the door stops.
+#[track_caller]
+fn against_a_wall(shapes: (ColliderBuilder, ColliderBuilder)) -> Checked {
     /// The face of the static wall that looks at the hero.
     const FACE: f32 = -0.5;
     let cases = [0.05, 0.1].into_iter().flat_map(|half| {
@@ -1721,7 +1747,7 @@ fn door_against_a_wall_never_sends_the_hero_through() -> Checked {
         let walls = [back, wall(9, KINEMATIC, 1.0 + offset)];
         // To the wall, then stopped 0.8 m before it.
         for gap in [0.0, 0.8] {
-            let mut room = Room::new(hz, gravity, &walls)?;
+            let mut room = Room::of(shapes.clone(), 0.0, hz, gravity, &walls)?;
             room.door = Vector::X * -speed;
             // Past the wall, or exactly `gap` before it.
             room.stop = if gap > 0.0 {
