@@ -487,3 +487,45 @@ it("the pages name PHYSICS3D:BVH_PREBAKE_FAILED in EN and FR", () => {
     }
   }
 });
+
+it("the errors pages name a bake tool that cannot start in EN and FR", () => {
+  const pages = [
+    {
+      page: "docs/api/errors.md",
+      cause: [
+        "is not on disk",
+        "or baking it throws",
+        "cannot start",
+        "the message says so",
+        "`cause` holds the load error",
+      ],
+      fix: [
+        "check the path relative to the importing file",
+        "export the mesh as triangles",
+        "install @gwenjs/physics3d again",
+      ],
+    },
+    {
+      page: "docs/fr/api/errors.md",
+      cause: [
+        "n'est pas sur le disque",
+        "ou le calcul lève",
+        "ne peut pas démarrer",
+        "le message le dit",
+        "`cause` garde l'erreur de chargement",
+      ],
+      fix: [
+        "vérifiez le chemin par rapport au fichier qui importe",
+        "exportez le maillage en triangles",
+        "réinstallez @gwenjs/physics3d",
+      ],
+    },
+  ];
+  for (const { page, cause, fix } of pages) {
+    const text = readFileSync(join(repoRoot, page), "utf8");
+    const entry = text.split(`### ${CODE} `)[1]?.split("\n###")[0] ?? "";
+    const [causeText = "", fixText = ""] = entry.toLowerCase().split(" fix. ");
+    for (const phrase of cause) expect(causeText, page).toContain(phrase);
+    for (const phrase of fix) expect(fixText, page).toContain(phrase);
+  }
+});
