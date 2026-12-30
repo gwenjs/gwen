@@ -3,7 +3,7 @@
  * files in temp folders.
  */
 
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { inspect } from "node:util";
 import {
@@ -23,6 +23,7 @@ import { GwenPackageError } from "../src/package-error.js";
 import {
   install,
   kit as kitManifest,
+  link,
   manifest,
   plugin,
   removeFolders,
@@ -239,6 +240,49 @@ describe("app.inspect", () => {
         owner: "@gwenjs/app",
       },
     ]);
+  });
+
+  it("an unreadable folder of local modules is an issue among the others", async () => {
+    const app = new GwenApp();
+    expect(app).toHaveProperty("inspect", expect.any(Function));
+    const wrong = { features: { nope: true } };
+    const other = expect.objectContaining({ path: "features.nope" });
+    const file = writeFileIn(having(), "file.ts", "export default {};\n");
+    const dangling = having();
+    const folder = writeFileIn(path.join(dangling, "src", "modules"), "kept.ts", "");
+    link(path.join(dangling, "nowhere.ts"), path.join(folder, "gone.ts"));
+
+    for (const [root, dir, localModulesDir, code] of [
+      [file, path.join(file, "file.ts"), "file.ts", "ENOTDIR"],
+      [dangling, folder, undefined, "ENOENT"],
+    ] as const) {
+      const resolved = config([], { ...wrong, ...(localModulesDir ? { localModulesDir } : {}) });
+
+      await expect(app.inspect(resolved, { root })).resolves.toHaveProperty("issues", [
+        failedIssue(dir, "@gwenjs/app", code),
+        other,
+      ]);
+      expect(await thrown(root, resolved)).toHaveProperty("code", code);
+    }
+  });
+
+  it("a validate that throws rejects, as the docs say", async () => {
+    const app = new GwenApp();
+    expect(app).toHaveProperty("inspect", expect.any(Function));
+    const strict = defineGwenModule({
+      meta: { name: "strict" },
+      validate: () => {
+        throw new Error("bad validate");
+      },
+      setup() {},
+    });
+    const root = having();
+    const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+
+    await expect(app.inspect(config([strict]), { root })).rejects.toThrow("bad validate");
+    expect(await thrown(root, config([strict]))).toHaveProperty("message", "bad validate");
+    expect(read("README.md")).toContain("does not throw, except for a `validate` that throws");
+    expect(read("src/app.ts")).toContain("no throw but the one of a module's `validate`");
   });
 
   it("packages holds errors and tolerated versions", async () => {
