@@ -129,8 +129,8 @@ export async function hotReplacePlugin(
   const ownedKeys = [...own].flatMap((name) => host?.ownedKeys(name) ?? []);
   const stuck = unsupportedReaders(engine, ownedKeys, own);
   if (stuck.length > 0) return reload(prevName, "plugin-in-use", stuck.join(", "));
-  // What the setups of these plugins built is replaced by the ones that run below.
-  if (__GWEN_DEV__) for (const name of own) saveBuild(engine, `plugin:${name}`);
+  // What the setup of the saved plugin built is replaced. The plugins that require it are not saved.
+  if (__GWEN_DEV__) saveBuild(engine, `plugin:${prevName}`);
   const done = markSwap(engine, [...own, next.name]);
   let setupReported = false;
   const stopWatch = engine.errors.on((event) => {
