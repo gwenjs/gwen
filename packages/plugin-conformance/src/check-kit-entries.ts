@@ -6,6 +6,7 @@ import { engineEntryTarget } from "./engine-entries.js";
 import { ConformanceErrorCodes } from "./errors.generated.js";
 import { packageOf } from "./imported-packages.js";
 import { scanImports } from "./import-sources.js";
+import type { ImportSite } from "./import-sources.js";
 import { isRecord } from "./json.js";
 import type { PackageContext } from "./package-context.js";
 import { parseSource, readTextIfPresent } from "./source-files.js";
@@ -16,17 +17,11 @@ const DECLARATION = /\.d\.[cm]?ts$/;
 const RELATIVE = /^\.\.?(\/|$)/;
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
-/** A specifier of a built file, as an entry reaches it. */
-interface Reach {
-  /** Path from the package root. */
+/** A specifier of a built file, as an entry reaches it: `file` is from the package root. */
+type Reach = Pick<ImportSite, "specifier" | "line" | "dynamic"> & {
   readonly file: string;
-  readonly specifier: string;
-  readonly line: number;
-  /** Behind an `import()`, on this line or on the way to the file. */
-  readonly dynamic: boolean;
-  /** A `/// <reference types>` line. */
   readonly reference: boolean;
-}
+};
 
 /** The imports and the `/// <reference types>` of a built file; none when it is missing. */
 async function sitesOf(full: string, file: string): Promise<readonly Reach[]> {
@@ -68,24 +63,16 @@ async function resolveFile(
   return undefined;
 }
 
-/**
- * The specifiers, relative paths aside, that `entries` reach. A file is read once behind an
- * `import()` and once without.
- */
+/** What `entries` reach, relative paths aside: a file is read once behind `import()`, once without. */
 async function reachedFrom(root: string, entries: readonly string[]): Promise<readonly Reach[]> {
-  const queue: { readonly full: string; readonly dynamic: boolean }[] = [];
-  const seen = new Set<string>();
-  const enqueue = (full: string, dynamic: boolean): void => {
-    const key = `${String(dynamic)} ${full}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    queue.push({ full, dynamic });
-  };
+  // A Map read while it grows: one visit per file and mode, the closest files first.
+  const queue = new Map<string, { readonly full: string; readonly dynamic: boolean }>();
+  const enqueue = (full: string, dynamic: boolean) =>
+    queue.set(`${String(dynamic)} ${full}`, { full, dynamic });
   for (const full of entries) enqueue(full, false);
 
   const reached: Reach[] = [];
-  // The queue grows while it is read: the closest files come first.
-  for (const { full, dynamic } of queue) {
+  for (const { full, dynamic } of queue.values()) {
     const file = path.relative(root, full).split(path.sep).join("/");
     for (const site of await sitesOf(full, file)) {
       const behind = dynamic || site.dynamic;
@@ -108,13 +95,12 @@ function targetsOf(target: unknown): string[] {
 }
 
 /**
- * The entries of `exports` with their built files, without the patterns (`*`). An entry that names
- * no types file has the ones beside its scripts, as TypeScript reads them.
+ * The built files of each subpath of `exports`, patterns (`*`) aside. An entry that names no types
+ * file has the ones beside its scripts.
  */
 function entriesOf(root: string, exportsValue: unknown) {
   if (!isRecord(exportsValue)) return [];
-  const sugar = !Object.keys(exportsValue).some((key) => key.startsWith("."));
-  return Object.entries(sugar ? { ".": exportsValue } : exportsValue)
+  return Object.entries(exportsValue)
     .filter(([subpath]) => !subpath.includes("*"))
     .map(([subpath, target]) => {
       const files = targetsOf(target).map((file) => path.resolve(root, file));
@@ -139,10 +125,7 @@ function declaredBy(manifest: unknown) {
   const keys = (value: unknown): string[] => (isRecord(value) ? Object.keys(value) : []);
   const meta = isRecord(fields.peerDependenciesMeta) ? fields.peerDependenciesMeta : {};
   const peers = keys(fields.peerDependencies);
-  const optional = peers.filter((peer) => {
-    const about = meta[peer];
-    return isRecord(about) && about.optional === true;
-  });
+  const optional = peers.filter((peer) => isRecord(meta[peer]) && meta[peer].optional === true);
   return {
     name: typeof fields.name === "string" ? fields.name : "",
     packages: new Set([...peers, ...keys(fields.dependencies)]),
@@ -217,11 +200,7 @@ function faultsOf(
   return [...faults.values()];
 }
 
-/**
- * The built graph of a kit: what each code entry of `exports` reaches, in its scripts and in its
- * types. Every entry asks only for declared packages. `.` loads no optional peer with a static
- * import, names none in its types and reaches no renderer contract.
- */
+/** The built graph of a kit: what each code entry of `exports` reaches, in scripts and in types. */
 export async function checkKitEntries(
   context: PackageContext,
 ): Promise<readonly ConformanceFinding[]> {
