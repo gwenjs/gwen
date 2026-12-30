@@ -93,9 +93,10 @@ const FAR = 150;
 /**
  * The rule of a smooth picture: each channel of `rgb` is between those of the four texels around
  * (u, v), and midway between two texels far apart it is away from both, so hard pixels fail.
- * Renderers mix them their own way: inside the picture, one that mixes in linear light differs
- * from a canvas 2D by up to 104 of 255 (540 of 2,304 pixels), one that mixes as it does by 16.
- * Probe of 2026-12-28, its log `probe-1.log`, not in this repository.
+ * Renderers mix them their own way. In a probe, between an HTML renderer and one that mixes in
+ * linear light, 540 pixels differ by more than 24, at density 1, by up to 104 of 255; between
+ * HTML and a canvas 2D, 16 at most. Probe of 2026-12-28, its log `probe-1.log`, not in this
+ * repository.
  */
 export function isMix(
   paint: Paint,
