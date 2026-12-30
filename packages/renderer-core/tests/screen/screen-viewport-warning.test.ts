@@ -11,9 +11,9 @@ afterEach(async () => {
   for (const engine of engines.splice(0)) await engine.stop();
 });
 
-describe("the warning of an unknown viewport", () => {
+describe.runIf(!__GWEN_DEV__)("the warning of an unknown viewport", () => {
   // The advice of development is held by `screen-root-size.test.ts`.
-  it.runIf(!__GWEN_DEV__)("names the viewport with no advice in production", async () => {
+  it("names the viewport with no advice in production", async () => {
     const lines: string[] = [];
     const warn = vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
       lines.push(args.map(String).join(" "));
