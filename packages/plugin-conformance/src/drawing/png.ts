@@ -8,29 +8,24 @@ export interface Picture {
   readonly data: Uint8Array;
 }
 
-function refuse(cause?: unknown): never {
-  // No error code yet: the code of this suite comes with `checkDrawing`.
-  throw new Error("not an 8-bit RGB or RGBA PNG", { cause });
-}
-
-/** The header and the inflated data of the file. */
-function chunks(file: Buffer): { readonly header: Buffer; readonly rows: Buffer } {
-  if (file.toString("latin1", 0, 8) !== "\x89PNG\r\n\x1a\n") refuse();
+/** The header and the inflated data of the file, or `undefined` when a chunk is wrong. */
+function chunks(file: Buffer): { readonly header: Buffer; readonly rows: Buffer } | undefined {
+  if (file.toString("latin1", 0, 8) !== "\x89PNG\r\n\x1a\n") return undefined;
   let header: Buffer | undefined;
   const packed: Buffer[] = [];
   for (let at = 8; at + 8 <= file.length; ) {
     const end = at + 8 + file.readUInt32BE(at);
-    if (end + 4 > file.length) refuse();
+    if (end + 4 > file.length) return undefined;
     const type = file.toString("latin1", at + 4, at + 8);
     if (type === "IHDR") header = file.subarray(at + 8, end);
     if (type === "IDAT") packed.push(file.subarray(at + 8, end));
     at = end + 4;
   }
-  if (header?.length !== 13) refuse();
+  if (header?.length !== 13) return undefined;
   try {
     return { header, rows: inflateSync(Buffer.concat(packed)) };
-  } catch (error) {
-    return refuse(error);
+  } catch {
+    return undefined;
   }
 }
 
@@ -41,19 +36,22 @@ function predicted(filter: number, a: number, b: number, c: number): number {
   return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
 }
 
-export function readPng(bytes: Uint8Array): Picture {
-  const { header, rows } = chunks(Buffer.from(bytes));
+/** `undefined` for data that is not an 8-bit RGB or RGBA PNG. Never throws for it. */
+export function readPng(bytes: Uint8Array): Picture | undefined {
+  const file = chunks(Buffer.from(bytes));
+  if (!file) return undefined;
+  const { header, rows } = file;
   const [width, height, colour] = [header.readUInt32BE(0), header.readUInt32BE(4), header[9]];
-  if (header[8] !== 8 || (colour !== 2 && colour !== 6) || header[12] !== 0) refuse();
+  if (header[8] !== 8 || (colour !== 2 && colour !== 6) || header[12] !== 0) return undefined;
   const bpp = colour === 6 ? 4 : 3;
   const stride = width * bpp;
-  if (rows.length !== height * (stride + 1)) refuse();
+  if (rows.length !== height * (stride + 1)) return undefined;
   const data = new Uint8Array(width * height * 4).fill(255);
   let above = new Uint8Array(stride);
   for (let y = 0; y < height; y++) {
     const start = y * (stride + 1);
     const filter = rows[start] ?? 5;
-    if (filter > 4) refuse();
+    if (filter > 4) return undefined;
     const row = new Uint8Array(rows.subarray(start + 1, start + 1 + stride));
     for (let i = 0; i < stride; i++) {
       const [a, b, c] = [row[i - bpp] ?? 0, above[i] ?? 0, above[i - bpp] ?? 0];
