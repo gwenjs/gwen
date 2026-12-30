@@ -78,7 +78,9 @@ export function setCameraPath(
   if (path.waypoints.length === 0) {
     throw new CameraEmptyPathError();
   }
-  getCameraStores(engine).paths.set(cameraId, path);
+  const { paths, runs } = getCameraStores(engine);
+  paths.set(cameraId, path);
+  runs.delete(cameraId); // the same object set again is a new path
 }
 
 /** Path stored for `cameraId` on `engine`, or `undefined` when none is set. */
@@ -91,7 +93,9 @@ export function getCameraPath(
 
 /** Drop the path stored for `cameraId` on `engine`. No path is a no-op. */
 export function clearCameraPath(engine: GwenPluginEngine, cameraId: EntityId): void {
-  getCameraStores(engine).paths.delete(cameraId);
+  const { paths, runs } = getCameraStores(engine);
+  paths.delete(cameraId);
+  runs.delete(cameraId);
 }
 
 /**

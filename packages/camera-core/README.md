@@ -191,6 +191,8 @@ addCameraShake(engine, camId, 0.6, { decay: 2, maxAngle: { roll: 0.1 } });
 clearCameraShake(engine, camId);
 ```
 
+A path plays every field of its waypoints along `easing`, and calls `onWaypoint(index)` for each one reached. See [the API page](https://gwenjs.github.io/gwen/api/camera-core#camera-paths).
+
 ## Follow
 
 A camera that holds a `FollowTarget` reads its target through one reader per engine, and `CameraSystem` uses the same one that `getCameraTargetReader(engine)` returns. Anything else that needs the pose of a followed entity (a look-at, a HUD marker) shares its tracked ref.
@@ -327,8 +329,8 @@ engine.hooks.hook("camera:activate", ({ viewportId, entityId }) => {
 ## `CameraSystem` pipeline (per frame)
 
 1. `CameraManager.clearFrame()` — stale states are discarded
-2. For each row of the `useQuery([Camera])` chunk query with `active = 1` (the camera's own `FollowTarget`, `CameraPath`, `CameraBounds` and `CameraShake` are found by component lookups; the pass is one open chunk loop, so a structural change made by an `onComplete` or `onWaypoint` callback waits until the pass ends, and a camera that the pass has not reached yet is still read and pushed in this frame, and is gone after the pass):
-   - Apply `FollowTarget` (time-based lerp toward the transform of the target) — **or** advance `CameraPath` waypoints
+2. For each row of the `useQuery([Camera])` chunk query with `active = 1` (the camera's own `FollowTarget`, `CameraPath`, `CameraBounds` and `CameraShake` are found by component lookups; the pass is one open chunk loop; `onWaypoint` and `onComplete` run once it is closed):
+   - Apply `FollowTarget` (time-based lerp toward the transform of the target) — **or** advance the camera path: place, rotation, zoom or fov
    - Clamp to `CameraBounds`
    - Run the adjusters of `addCameraAdjuster`
    - Compute the `CameraShake` offset and turn (does **not** modify `Camera.x/y/z` or `Camera.rotX/Y/Z`)

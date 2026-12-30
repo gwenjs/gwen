@@ -257,6 +257,19 @@ addCameraShake(engine, camId, 0.6, { decay: 2, maxAngle: { roll: 0.1 } })
 clearCameraShake(engine, camId)
 ```
 
+## Chemins de caméra {#camera-paths}
+
+Une caméra avec un chemin stocké (`setCameraPath`) et un composant `CameraPath` va vers un waypoint à la fois, sur sa `duration` en secondes. Une `duration` de 0 saute.
+
+- `position` part du waypoint précédent, sinon de la caméra.
+- `rotation` tourne chaque axe par le chemin le plus court. Elle n'est pas écrite quand `lookAt` est donné.
+- `zoom` (orthographique) et `fov` (perspective, radians) partent de ceux de la caméra.
+- `easing` les courbe tous : `linear` (par défaut), ou `easeIn`, `easeOut`, `easeInOut` suivis de `Quad` ou `Cubic`. Sans suffixe, la courbe est `Quad`.
+
+Un champ non donné garde sa valeur. Un pas sans temps ne déplace rien et n'appelle rien.
+
+`onWaypoint(index)` est appelé une fois pour chaque waypoint atteint, le dernier compris. Sans `loop`, `onComplete` suit. Les deux s'exécutent après le push de toutes les caméras du pas : ce qu'un appel change (place, rotation, chemin) se voit au pas suivant. Dans `onComplete` le chemin est déjà retiré : un chemin lancé là se joue. Un appel qui pose, efface ou remplace un chemin (`setCameraFollow`, `removeComponent(CameraPath)`, une caméra détruite) met fin aux appels de l'ancien.
+
 ## Suivi de cible
 
 Une caméra qui porte un `FollowTarget` lit sa cible via un lecteur par moteur, et `CameraSystem` utilise le même que celui renvoyé par `getCameraTargetReader(engine)`. Tout ce qui a besoin de la pose d'une entité suivie (un look-at, un marqueur de HUD) partage sa ref suivie.
@@ -445,12 +458,12 @@ const remove = addCameraAdjuster(engine, 'my-look-at', (camera) => {
 
 1. `CameraManager.clearFrame()` — les états périmés sont écartés
 2. Pour chaque entité avec `Camera.active = 1` :
-   - Application de `FollowTarget` (lerp lié au temps vers le transform de la cible) — **ou** avancement des waypoints `CameraPath`
+   - Application de `FollowTarget` (lerp lié au temps vers le transform de la cible) — **ou** avancement du [chemin de caméra](#camera-paths) : place, rotation, zoom ou fov
    - Contrainte aux `CameraBounds`
    - Exécution des [ajusteurs de caméra](#camera-adjusters) : leur place vaut pour cette passe, leur rotation est gardée dans `Camera.rotX/Y/Z`
    - Calcul du décalage et de la rotation `CameraShake` (ne modifie **pas** `Camera.x/y/z` ni `rotX/Y/Z`)
    - Push du `CameraState` vers `CameraManager`
-3. Détection des changements sémantiques par viewport et émission de `camera:activate / deactivate / switch`
+3. Appel de `onWaypoint` et `onComplete` des [chemins de caméra](#camera-paths), puis détection des changements sémantiques par viewport et émission de `camera:activate / deactivate / switch`
 4. Émission de `camera:follow-lost` pour chaque suivi qui a perdu sa cible pendant cette passe
 
 ## Exigences et contrat de phase

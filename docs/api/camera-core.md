@@ -256,6 +256,19 @@ addCameraShake(engine, camId, 0.6, { decay: 2, maxAngle: { roll: 0.1 } })
 clearCameraShake(engine, camId)
 ```
 
+## Camera paths {#camera-paths}
+
+A camera with a stored path (`setCameraPath`) and a `CameraPath` component goes to one waypoint at a time, over its `duration` in seconds. A `duration` of 0 jumps.
+
+- `position` starts from the waypoint before, else from the camera.
+- `rotation` turns each axis by the short way. It is not written when `lookAt` is set.
+- `zoom` (orthographic) and `fov` (perspective, radians) start from those of the camera.
+- `easing` curves all of them: `linear` (default), or `easeIn`, `easeOut`, `easeInOut` followed by `Quad` or `Cubic`. With no suffix, the curve is `Quad`.
+
+A field left out keeps its value. A step with no time moves nothing and calls nothing.
+
+`onWaypoint(index)` is called once for each waypoint reached, the last one included. With no `loop`, `onComplete` follows. Both run once every camera of the step is pushed: what a call changes (place, rotation, path) is seen at the next step. In `onComplete` the path is already removed, so one started there plays. A call that sets, clears or replaces a path (`setCameraFollow`, `removeComponent(CameraPath)`, a destroyed camera) ends the calls of the old one.
+
 ## Follow
 
 A camera that holds a `FollowTarget` reads its target through one reader per engine, and `CameraSystem` uses the same one that `getCameraTargetReader(engine)` returns. Anything else that needs the pose of a followed entity (a look-at, a HUD marker) shares its tracked ref.
@@ -444,12 +457,12 @@ Each frame, `CameraSystem` runs the following steps:
 
 1. `CameraManager.clearFrame()` — stale states are discarded
 2. For each entity with `Camera.active = 1`:
-   - Apply `FollowTarget` (time-based lerp toward the transform of the target) — **or** advance `CameraPath` waypoints
+   - Apply `FollowTarget` (time-based lerp toward the transform of the target) — **or** advance the [camera path](#camera-paths): place, rotation, zoom or fov
    - Clamp to `CameraBounds`
    - Run the [camera adjusters](#camera-adjusters): their place is for this pass, their rotation is kept in `Camera.rotX/Y/Z`
    - Compute the `CameraShake` offset and turn (does **not** modify `Camera.x/y/z` or `rotX/Y/Z`)
    - Push `CameraState` to `CameraManager`
-3. Detect semantic changes per viewport and emit `camera:activate / deactivate / switch`
+3. Call `onWaypoint` and `onComplete` of the [camera paths](#camera-paths), then detect semantic changes per viewport and emit `camera:activate / deactivate / switch`
 4. Emit `camera:follow-lost` for every follow that lost its target in this pass
 
 ## Requirements and phase contract
