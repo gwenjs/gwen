@@ -2,8 +2,6 @@
 import type { BoxLook, HexColor } from "@gwenjs/schema";
 
 export const DRAWING_VIEWPORT = { width: 800, height: 480 } as const;
-/** The name of the modal scene that covers the page. */
-export const COVER = "drawing-cover";
 /** Each case has one square of this side, five in a row. */
 export const CELL = 160;
 const [RED, BLUE, GREEN] = ["#c81e5a", "#1e5ac8", "#1ea05a"] as const;

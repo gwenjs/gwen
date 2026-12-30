@@ -9,12 +9,11 @@ description: Ce que vérifie @gwenjs/plugin-conformance, les fichiers qu'un dép
 
 ## Vue d'ensemble {#overview}
 
-Le paquet a quatre parties.
+Le paquet a trois parties.
 
 - Les vérifications statiques, lancées par la commande `gwen-conformance`.
 - Les vérifications runtime. `describePluginConformance`, de `@gwenjs/plugin-conformance/vitest`, les enregistre dans la suite de tests du plugin. `runPluginConformance`, de `@gwenjs/plugin-conformance/runtime`, renvoie les mêmes constats sous forme de données.
 - Le workflow réutilisable `plugin-conformance.yml`, qui lance les deux parties en CI.
-- La [suite de dessin](#drawing), pour un renderer. Le workflow ne la lance pas.
 
 Le paquet vit dans le monorepo gwen. C'est un outil de développement, pas un plugin runtime : un dépôt de plugin le déclare dans `devDependencies`.
 
@@ -238,7 +237,6 @@ Les autres constats de `imports` :
 - Tout autre paquet plugin `@gwenjs/*` est `IMPORT_FOREIGN_PLUGIN`.
 - Un nom que l'entrée n'exporte pas est `IMPORT_NOT_PUBLIC`.
 - Un paquet que `peerDependencies` ne déclare pas est `IMPORT_UNDECLARED`. Un fichier de test peut aussi utiliser `devDependencies`.
-- Un fichier de test peut importer `@gwenjs/plugin-conformance` et ses points d'entrée `@gwenjs/plugin-conformance/runtime`, `@gwenjs/plugin-conformance/vitest`, `@gwenjs/plugin-conformance/drawing` et `@gwenjs/plugin-conformance/drawing-page`. Dans `src`, ils donnent `IMPORT_FOREIGN_PLUGIN`.
 
 Une [entrée de contrat](/fr/kit/custom-module#contract-entries), `#gwen/visual` ou `#gwen/hud`, est acceptée. Aucun paquet ne la fournit : `imports` ne demande aucun paquet pour elles, et un nom absent de l'entrée est `IMPORT_NOT_PUBLIC`. Un paquet qui importe `#gwen/visual` liste un paquet `@gwenjs/*` dans ses `dependencies`, `peerDependencies` ou `devDependencies`. Le build serveur et Vitest l'incluent alors dans leur bundle, et l'entrée s'y résout aussi. `peers` compte un tel import dans `src` comme un usage du peer `@gwenjs/core`. La vérification runtime n'a pas de renderer : chaque nom d'une entrée se charge, et un appel lance une erreur.
 
@@ -249,88 +247,6 @@ La vérification `peers` compare chaque peer du framework avec sa plage dans `FR
 Un plugin posé sur un autre plugin nomme la base dans `gwen.extends` et n'importe que `<base>/extension` depuis elle. La règle complète est la règle 7 de [CONTRIBUTING.md](https://github.com/gwenjs/gwen/blob/v1-alpha/CONTRIBUTING.md). [Étendre un plugin](/fr/kit/extending-a-plugin) l'explique avec un exemple.
 
 Les vérifications qui lisent `gwen.extends` signalent `EXTENSION_ENTRY`, `EXTENSION_PEER`, `EXTENSION_OFFICIAL` et `BASE_NOT_EXTENSIBLE`. Les lignes runtime RX1 à RX6 s'exécutent quand `spec.bases` liste les bases compilées. La ligne RB1 s'exécute quand le paquet exporte `./extension`.
-
-## Suite de dessin {#drawing}
-
-Un renderer de [`#gwen/visual`](/fr/api/visual) lance cette suite pour vérifier qu'il dessine les boîtes comme les règles le disent. La suite lit les pixels d'une vraie page et les compare à une référence canvas 2D dessinée par le même navigateur. Elle ne lit jamais le DOM du renderer. Les images (`useImage`) ne sont pas encore vérifiées.
-
-Elle a deux points d'entrée :
-
-- `@gwenjs/plugin-conformance/drawing-page`, dans le navigateur : `drawingPage(visual)` est le contenu de la scène principale. Il dessine tous les cas. `drawingCover` est la scène modale qu'il empile.
-- `@gwenjs/plugin-conformance/drawing`, dans Node : `checkDrawing(page, { density })` renvoie les constats. `DRAWING_VIEWPORT` est la taille de la page.
-
-L'application de test est un dossier du dépôt du renderer, par exemple `tests/drawing/`. Elle contient les cinq fichiers ci-dessous. Le dépôt liste `@gwenjs/plugin-conformance`, `@gwenjs/app`, `@gwenjs/cli` et `@playwright/test` dans `devDependencies`.
-
-La config apporte le module du renderer. Ce module [implémente](/fr/kit/custom-module#contract-entries) `visual`.
-
-**gwen.config.ts**
-
-```ts
-import { defineConfig } from "@gwenjs/app";
-import renderer from "@my-scope/renderer/module";
-
-export default defineConfig({ modules: [renderer()], mainScene: "main" });
-```
-
-Les deux scènes. La seconde a le nom `drawing-cover`.
-
-**src/scenes/main.ts**
-
-```ts
-import { defineScene } from "@gwenjs/core/scene";
-import { drawingPage } from "@gwenjs/plugin-conformance/drawing-page";
-import * as visual from "#gwen/visual";
-
-export const Main = defineScene("main", drawingPage(visual));
-```
-
-**src/scenes/cover.ts**
-
-```ts check
-import { defineScene } from "@gwenjs/core/scene";
-import { drawingCover } from "@gwenjs/plugin-conformance/drawing-page";
-
-export const Cover = defineScene("drawing-cover", () => {}, drawingCover.options);
-```
-
-Playwright construit l'application, la sert et lance le test en densité 1 et 2.
-
-**playwright.config.ts**
-
-```ts
-import { defineConfig } from "@playwright/test";
-
-export default defineConfig({
-  testMatch: "*.pw.ts",
-  use: { baseURL: "http://localhost:4173" },
-  webServer: {
-    command: "pnpm exec gwen build && pnpm exec gwen preview --port 4173",
-    url: "http://localhost:4173",
-  },
-});
-```
-
-**drawing.pw.ts**
-
-```ts
-import { expect, test } from "@playwright/test";
-import { checkDrawing, DRAWING_VIEWPORT } from "@gwenjs/plugin-conformance/drawing";
-
-for (const density of [1, 2]) {
-  test.describe(`density ${density}`, () => {
-    test.use({ viewport: DRAWING_VIEWPORT, deviceScaleFactor: density });
-
-    test("the renderer draws the boxes", async ({ page }) => {
-      await page.goto("/");
-      expect(await checkDrawing(page, { density })).toEqual([]);
-    });
-  });
-}
-```
-
-Chaque constat a le code `CONFORMANCE:DRAWING` et nomme un cas : `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `no-transform`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`. Pour un cas, `the reference is wrong at (x, y)` est en pixels CSS, et `the first at (x, y)` est en pixels de l'écran. Un constat sans nom de cas dit pourquoi rien n'a été comparé.
-
-Un canal d'un pixel peut différer de 24 sur 255. À moins de 1 px CSS du bord d'une forme ronde ou tournée, un pixel peut différer davantage.
 
 ## Erreurs {#errors}
 

@@ -9,12 +9,11 @@ description: What @gwenjs/plugin-conformance checks, which files a plugin reposi
 
 ## Overview {#overview}
 
-The package has four parts.
+The package has three parts.
 
 - The static checks, run by the `gwen-conformance` command.
 - The runtime checks. `describePluginConformance` from `@gwenjs/plugin-conformance/vitest` registers them in the test suite of the plugin. `runPluginConformance` from `@gwenjs/plugin-conformance/runtime` returns the same findings as data.
 - The reusable workflow `plugin-conformance.yml`, which runs both parts in CI.
-- The [drawing suite](#drawing), for a renderer. The workflow does not run it.
 
 The package lives in the gwen monorepo. It is a dev tool, not a runtime plugin: a plugin repository lists it in `devDependencies`.
 
@@ -238,7 +237,6 @@ The other findings of `imports`:
 - Any other `@gwenjs/*` plugin package is `IMPORT_FOREIGN_PLUGIN`.
 - A name that the entry does not export is `IMPORT_NOT_PUBLIC`.
 - A package that `peerDependencies` does not declare is `IMPORT_UNDECLARED`. A test file may use `devDependencies` too.
-- A test file may import `@gwenjs/plugin-conformance` and its `@gwenjs/plugin-conformance/runtime`, `@gwenjs/plugin-conformance/vitest`, `@gwenjs/plugin-conformance/drawing` and `@gwenjs/plugin-conformance/drawing-page` entries. In `src` they are `IMPORT_FOREIGN_PLUGIN`.
 
 A [contract entry](/kit/custom-module#contract-entries), `#gwen/visual` or `#gwen/hud`, is accepted. No package provides it, so `imports` asks no package for them, and a name the entry lacks is `IMPORT_NOT_PUBLIC`. A package that imports `#gwen/visual` lists a `@gwenjs/*` package in its `dependencies`, `peerDependencies` or `devDependencies`. The server build and Vitest then bundle it, so the entry resolves there too. `peers` counts such an import in `src` as a use of the `@gwenjs/core` peer. The runtime check has no renderer: each name of an entry loads, and a call throws.
 
@@ -249,88 +247,6 @@ The `peers` check compares each framework peer with its range in `FRAMEWORK_RANG
 A plugin layered on another plugin names the base in `gwen.extends` and imports only `<base>/extension` from it. The full rule is rule 7 of [CONTRIBUTING.md](https://github.com/gwenjs/gwen/blob/v1-alpha/CONTRIBUTING.md). [Extending a Plugin](/kit/extending-a-plugin) explains it with an example.
 
 The checks that read `gwen.extends` report `EXTENSION_ENTRY`, `EXTENSION_PEER`, `EXTENSION_OFFICIAL` and `BASE_NOT_EXTENSIBLE`. The runtime rows RX1 to RX6 run when `spec.bases` lists the built bases. The row RB1 runs when the package exports `./extension`.
-
-## Drawing suite {#drawing}
-
-A renderer of [`#gwen/visual`](/api/visual) runs this suite to check that it draws boxes as the rules say. The suite reads the pixels of a real page and compares them with a canvas 2D reference drawn by the same browser. It never reads the DOM of the renderer. Pictures (`useImage`) are not checked yet.
-
-It has two entries:
-
-- `@gwenjs/plugin-conformance/drawing-page`, in the browser: `drawingPage(visual)` is the content of the main scene. It draws every case. `drawingCover` is the modal scene it pushes.
-- `@gwenjs/plugin-conformance/drawing`, in Node: `checkDrawing(page, { density })` returns the findings. `DRAWING_VIEWPORT` is the size of the page.
-
-The test app is a folder of the renderer repository, for example `tests/drawing/`. It holds the five files below. The repository lists `@gwenjs/plugin-conformance`, `@gwenjs/app`, `@gwenjs/cli` and `@playwright/test` in `devDependencies`.
-
-The config brings the module of the renderer. That module [implements](/kit/custom-module#contract-entries) `visual`.
-
-**gwen.config.ts**
-
-```ts
-import { defineConfig } from "@gwenjs/app";
-import renderer from "@my-scope/renderer/module";
-
-export default defineConfig({ modules: [renderer()], mainScene: "main" });
-```
-
-The two scenes. The second one has the name `drawing-cover`.
-
-**src/scenes/main.ts**
-
-```ts
-import { defineScene } from "@gwenjs/core/scene";
-import { drawingPage } from "@gwenjs/plugin-conformance/drawing-page";
-import * as visual from "#gwen/visual";
-
-export const Main = defineScene("main", drawingPage(visual));
-```
-
-**src/scenes/cover.ts**
-
-```ts check
-import { defineScene } from "@gwenjs/core/scene";
-import { drawingCover } from "@gwenjs/plugin-conformance/drawing-page";
-
-export const Cover = defineScene("drawing-cover", () => {}, drawingCover.options);
-```
-
-Playwright builds the app, serves it and runs the test at density 1 and 2.
-
-**playwright.config.ts**
-
-```ts
-import { defineConfig } from "@playwright/test";
-
-export default defineConfig({
-  testMatch: "*.pw.ts",
-  use: { baseURL: "http://localhost:4173" },
-  webServer: {
-    command: "pnpm exec gwen build && pnpm exec gwen preview --port 4173",
-    url: "http://localhost:4173",
-  },
-});
-```
-
-**drawing.pw.ts**
-
-```ts
-import { expect, test } from "@playwright/test";
-import { checkDrawing, DRAWING_VIEWPORT } from "@gwenjs/plugin-conformance/drawing";
-
-for (const density of [1, 2]) {
-  test.describe(`density ${density}`, () => {
-    test.use({ viewport: DRAWING_VIEWPORT, deviceScaleFactor: density });
-
-    test("the renderer draws the boxes", async ({ page }) => {
-      await page.goto("/");
-      expect(await checkDrawing(page, { density })).toEqual([]);
-    });
-  });
-}
-```
-
-Each finding has the code `CONFORMANCE:DRAWING` and names a case: `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `no-transform`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`. For a case, `the reference is wrong at (x, y)` is in CSS pixels, and `the first at (x, y)` is in device pixels. One finding with no case name says why nothing was compared.
-
-A channel of a pixel may differ by 24 of 255. Within 1 CSS px of the edge of a round or turned shape, a pixel may differ more.
 
 ## Errors {#errors}
 
