@@ -585,6 +585,8 @@ Une scène conservée qui partage le pool le garde en vie : les acteurs d'un niv
 
 `acquire()` lève [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/fr/api/errors#core-actor-spawn-after-scope-end) seulement quand aucun propriétaire n'est vivant. `reason` vaut `"disposed"` quand tous les propriétaires ont été détruits (le message nomme le dernier), et `"asleep"` tant que tous les propriétaires sont des scènes conservées sous une autre scène. Un propriétaire éveillé suffit pour acquérir. Rien n'est créé quand il lève. Un pool avec `scope: 'global'`, un scope personnalisé, ou jamais demandé sous un scope n'est jamais refusé.
 
+En dev, une sauvegarde qui redéfinit un pool le remplace et détruit les acteurs de l'ancien, même avec `scope: 'global'` ; une scène que vous avez quittée reçoit le nouveau pool à sa prochaine visite. Un pool qu'un code non sauvegardé utilise encore reste en place.
+
 ## Référence API
 
 | Export | Depuis |

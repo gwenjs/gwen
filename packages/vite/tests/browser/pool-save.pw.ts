@@ -10,11 +10,11 @@ import { countLoads, frameCount, loads, openApp, waitFrames, type App } from "./
 
 declare global {
   interface Window {
-    __visit?(name: string): Promise<void>;
+    __switchScene?(name: string): Promise<void>;
     /** Acquires one actor from `pool`: its code and the size of its pool, or the error code. */
     __acquire?(pool: unknown, actor: unknown): string;
     /** What each enter of the scene acquired. */
-    __tags?: unknown[];
+    __acquired?: unknown[];
     /** Acquires from the pool of the plugin. */
     __kit?(): string;
     /** Fills the pool of the scene on screen: two actors in use and one waiting. */
@@ -61,7 +61,7 @@ export const level = defineScene("level", () => {
   const engine = useEngine();
   const handle = useActorPool(Pool);
   onEnter(() => {
-    (globalThis.__tags ??= []).push("v${version} " + window.__acquire(handle, Hero));
+    (globalThis.__acquired ??= []).push("v${version} " + window.__acquire(handle, Hero));
     window.__fill = () => {
       const ids = [handle.acquire(), handle.acquire()];
       handle.release(ids[1]);
@@ -104,7 +104,7 @@ export default definePlugin(() => ({
   setup() {
     const engine = useEngine();
     globalThis.__engine = engine;
-    window.__visit = (name) => engine.inject("scenes").replace(name);
+    window.__switchScene = (name) => engine.inject("scenes").replace(name);
     window.__hmrProbe = {
       snapshot: () => ({ state: "", scene: null, entityCount: 0, frameCount: engine.getStats().frameCount }),
     };
@@ -158,10 +158,10 @@ async function save(page: Page, file: string, text: string, what = "scene level"
 /** Enter the scene from the menu: what it acquired. The menu stays on screen afterwards. */
 async function visit(page: Page): Promise<string> {
   return page.evaluate(async () => {
-    window.__tags = [];
-    await window.__visit?.("level");
-    const acquired = String(window.__tags.at(-1));
-    await window.__visit?.("menu");
+    window.__acquired = [];
+    await window.__switchScene?.("level");
+    const acquired = String(window.__acquired.at(-1));
+    await window.__switchScene?.("menu");
     return acquired;
   });
 }
@@ -218,11 +218,11 @@ test("plugin pool", async ({ page }) => {
 test("global pool", async ({ page }) => {
   await boot(page, { [LEVEL]: level(1, pool(3, "global")) });
   await page.evaluate(async () => {
-    await window.__visit?.("level");
+    await window.__switchScene?.("level");
     window.__fill?.();
     // The release is flushed at the end of the frame.
     for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
-    await window.__visit?.("menu");
+    await window.__switchScene?.("menu");
   });
   expect(await page.evaluate(() => window.__heroes?.())).toEqual(["a1", "a1", "a1"]);
 

@@ -579,6 +579,8 @@ A kept scene that shares the pool keeps it alive, so the actors of a level pushe
 
 `acquire()` throws [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) only when no owner is live. `reason` is `"disposed"` once every owner was disposed (the message names the last one), and `"asleep"` while every owner is a kept scene under another scene. One awake owner is enough to acquire. Nothing is created when it throws. A pool with `scope: 'global'`, a custom scope, or never asked under a scope is never refused.
 
+In dev, a save that defines a pool again replaces it and destroys the actors of the old one, also with `scope: 'global'`; a scene you left gets the new pool at its next visit. A pool that code you did not save still uses stays.
+
 ## API Reference
 
 | Export | From |

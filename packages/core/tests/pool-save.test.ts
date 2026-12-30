@@ -11,6 +11,7 @@ import { defineActor, onDestroy } from "../src/actor/runtime/define-actor.js";
 import { defineActorPool } from "../src/actor/runtime/pool/define-actor-pool.js";
 import { useActorPool } from "../src/actor/runtime/pool/use-actor-pool.js";
 import * as bootstrap from "../src/bootstrap.js";
+import { onCleanup } from "../src/cleanup-context.js";
 import type { EntityId } from "../src/engine/engine-api.js";
 import type { GwenEngine } from "../src/engine/types/engine.js";
 import { hotReplacePlugin, hotReplaceScene } from "../src/hmr-entry.js";
@@ -176,6 +177,13 @@ describe.runIf(__GWEN_DEV__)("a save of the code of a held pool", () => {
     await visit(navigator, "Other");
 
     expect(tags).toEqual(["old", "old", "new", "new"]);
+
+    // A saved factory that asks for the held pool beside another one keeps it.
+    const Both = sceneOf("Level", tags, [poolOf(after[1]), after[1]], after);
+    await hotReplaceScene(Other, sceneOf("Other", tags));
+    await hotReplaceScene(Level, Both);
+    await navigator.replace("Level");
+    expect(tags.slice(4)).toEqual(["CORE:ACTOR_PLUGIN_NOT_READY", "new"]);
   });
 
   it("plugin saved twice", async () => {
@@ -230,7 +238,7 @@ describe.runIf(__GWEN_DEV__)("a save of the code of a held pool", () => {
 
   it("cleanup throws", async () => {
     const Hero = defineActor("hero", Prefab, (): Tagged => {
-      onDestroy(() => {
+      onCleanup(() => {
         throw new Error("stuck");
       });
       return { tag: "hero" };

@@ -127,8 +127,13 @@ async function enter(engine: SceneEngine, scene: LeanScene): Promise<void> {
   try {
     // Not in `installed`: they stay with the engine.
     // An actor asks even under an installed name: a second definition of it is refused.
+    // In dev a pool asks too: a lean scene is never built again, so it holds its pool.
     for (const plugin of scene.actorPlugins) {
-      if ("_twin" in plugin || !engine.getStats().plugins.includes(plugin.name)) {
+      if (
+        "_twin" in plugin ||
+        (__GWEN_DEV__ && "_destroyActors" in plugin) ||
+        !engine.getStats().plugins.includes(plugin.name)
+      ) {
         await engine.use(plugin);
       }
     }

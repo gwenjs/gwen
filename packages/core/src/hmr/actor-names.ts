@@ -7,23 +7,30 @@
  */
 
 import type { ActorDefinition } from "../actor/runtime/types.js";
-import { buildOf, savedSince, savesLost, savesOf, savesSeen } from "../engine/builds.js";
+import {
+  buildOf,
+  type Builds,
+  hasUnsaved,
+  recordBuild,
+  savedSince,
+  savesLost,
+  savesSeen,
+} from "../engine/builds.js";
 import type { NameClaim } from "../engine/dev-seam.js";
 import { unwrapEngine } from "../engine/engine-local.js";
+import type { ScopeEngine } from "../context/scope.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
 import type { ActorNamed } from "../engine/plugin-install.js";
 import { actorOwnerOf } from "./actor-installs.js";
 import { fileClaim, sameActor, takeActor } from "./hot-replace-actor.js";
-
-/** One build that asked for a name: each saved file it ran under, with its saves then. */
-type Hold = readonly (readonly [key: string, saves: number])[];
+import { claimPool } from "./pool-names.js";
 
 /** What dev knows of a held actor name. */
 interface Name {
   /** The saves of the engine when the name went from free to held. A takeover keeps them. */
   readonly since: number;
-  /** The builds that asked for the held definition, by their files. */
-  readonly builds: Map<string, Hold>;
+  /** The builds that asked for the held definition. */
+  readonly builds: Builds;
   /** True once code a save replaced asked for this name: it may ask for the code of before. */
   replaced: boolean;
 }
@@ -32,16 +39,9 @@ interface Name {
 const holds = new WeakMap<object, Map<string, Name>>();
 
 /** True while a build of `held` is not saved, or the build that runs asks for `held` too. */
-function isHeld(
-  engine: object,
-  builds: ReadonlyMap<string, Hold>,
-  held: ActorDefinition<unknown, unknown>,
-): boolean {
-  const unsaved = [...builds.values()].some((files) =>
-    files.every(([key, saves]) => savesOf(engine, key) === saves),
-  );
+function isHeld(engine: object, builds: Builds, held: ActorDefinition<unknown, unknown>): boolean {
   return (
-    unsaved ||
+    hasUnsaved(engine, builds) ||
     buildOf(engine).uses?.some((plugin) => {
       const asked = actorOwnerOf(plugin);
       return asked !== undefined && sameActor(asked, held);
@@ -61,17 +61,19 @@ export function refuseSecond(held: ActorNamed | undefined, plugin: ActorNamed): 
  * name: when its file no longer defines it, or in one file its builds were all replaced, the actor
  * of `plugin` takes it over. In a lean game, a moved actor reloads the page instead.
  *
+ * A plugin that is no actor may be a pool: see {@link claimPool}.
+ *
  * @returns `same` when `held` is this actor, or runs its code from now on: `use()` has nothing to do
  *   and nothing to say. `unsure` for another definition of one file after a save. Else `other`: a
- *   first install, a plugin that is no actor, and a second actor of the name.
+ *   first install, and a second actor of the name.
  */
 export function claimName(
-  engine: object,
+  engine: ScopeEngine,
   held: GwenPlugin | undefined,
   plugin: GwenPlugin,
 ): NameClaim {
   const next = actorOwnerOf(plugin);
-  if (next === undefined) return "other";
+  if (next === undefined) return claimPool(engine, held, plugin);
   const real = unwrapEngine(engine);
   const names = holds.get(real) ?? new Map<string, Name>();
   holds.set(real, names);
@@ -79,7 +81,7 @@ export function claimName(
   const known = held === undefined ? undefined : names.get(plugin.name);
   const name = known ?? {
     since: savesSeen(engine),
-    builds: new Map<string, Hold>(),
+    builds: new Map(),
     replaced: false,
   };
   names.set(plugin.name, name);
@@ -102,10 +104,6 @@ export function claimName(
       }
     }
   }
-  const { keys } = build;
-  name.builds.set(
-    keys.join("\n"),
-    keys.map((key) => [key, savesOf(engine, key)] as const),
-  );
+  recordBuild(engine, name.builds, build.keys);
   return held === undefined ? "other" : "same";
 }

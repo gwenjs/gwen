@@ -696,7 +696,7 @@ export const level = defineScene("level", () => {
   onEnter(() => void ${record("pool.acquire()")});
 });
 `;
-  // The scene stays on screen: a left scene that defines a pool builds no second one, at any save.
+  // The scene stays on screen: the move lands on a live pool. `pool-save.pw.ts` saves a left one.
   await boot(page, { ...GAME, "src/scenes/level.ts": level("a", 1) }, { main: "level" });
   const spawned = () => page.evaluate(() => window.__tags?.at(-1));
   await expect.poll(spawned).toBe("hero@a");
