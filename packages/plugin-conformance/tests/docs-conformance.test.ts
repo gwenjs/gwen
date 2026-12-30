@@ -790,29 +790,63 @@ describe("plugin conformance docs", () => {
       "size-repeat",
       "size-set",
     ].map((name) => `\`${name}\``);
+    for (const page of PAGES) {
+      const body = section(page, "drawing").join("\n");
+      expect(
+        names.filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+    expect(text("packages/plugin-conformance/README.md")).not.toContain("Pictures are not checked");
+  });
+
+  it("both pages list the paint and order cases", () => {
+    const names = [
+      "picture-flip-x",
+      "picture-flip-y",
+      "picture-tint",
+      "picture-repeat",
+      "picture-anchor",
+      "picture-smooth",
+      "tint-turned",
+      "reorder",
+      "picture-reorder",
+    ].map((name) => `\`${name}\``);
     const places = [
       {
         page: EN,
-        left: "Flips, tint and smooth pictures are not checked yet",
-        gone: "Pictures (`useImage`) are not checked yet",
+        rule: [
+          "between the texels around it",
+          "104 of 255",
+          "540 of 2,304",
+          "`probe-1.log`, not in this repository",
+        ],
+        dropped: "not checked yet",
       },
       {
         page: FR,
-        left: "Les miroirs, la teinte et les images lissées ne sont pas encore vérifiés",
-        gone: "Les images (`useImage`) ne sont pas encore vérifiées",
+        rule: [
+          "entre les texels qui l'entourent",
+          "104 sur 255",
+          "540 sur 2 304",
+          "`probe-1.log`, hors de ce dépôt",
+        ],
+        dropped: "pas encore vérifié",
       },
     ];
-    for (const { page, left, gone } of places) {
+    for (const { page, rule, dropped } of places) {
       const body = section(page, "drawing").join("\n");
       expect(
-        [...names, left].filter((phrase) => !body.includes(phrase)),
+        [...names, ...rule].filter((phrase) => !body.includes(phrase)),
         page,
       ).toEqual([]);
-      expect(body, page).not.toContain(gone);
+      expect(body, page).not.toContain(dropped);
     }
     const readme = text("packages/plugin-conformance/README.md");
-    expect(readme).toContain("Flips, tint and smooth pictures are not checked yet");
-    expect(readme).not.toContain("Pictures are not checked");
+    expect(readme).toContain(
+      "flips, tint, repeat, anchor, smooth pictures and an `order` set later",
+    );
+    expect(readme).not.toContain("not checked yet");
   });
 
   it("both pages list the new drawing cases", () => {
