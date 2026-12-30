@@ -1076,6 +1076,27 @@ describe("a save made while the dev server starts is followed", { timeout: 60_00
     expect(await listed(server, "virtual:gwen/actors")).toContain("enemies/boss.ts");
   });
 
+  it("hole layout", async () => {
+    const root = game();
+    const layout = (name: string): string =>
+      `import { defineLayout } from "@gwenjs/core/actor";\nexport const ${name} = defineLayout(() => ({}));\n`;
+    write(root, "src/layouts/first.ts", layout("First"));
+    holdSource(root);
+    const told: string[] = [];
+    // No actors and no local plugins: only the lists of the layouts can tell the page.
+    const plugins = gwenVitePlugin({ layout: {}, localPlugins: false });
+    const server = await serve(root, NODE_FS, [recorder(told)], plugins);
+    expect(await listed(server, "virtual:gwen/layouts")).not.toContain("Arena");
+
+    write(root, "src/layouts/levels/arena.ts", layout("Arena"));
+
+    const added = ["src/layouts/levels/arena.ts was added"];
+    await soon(() => expect(told).toEqual(added));
+    await pause(500);
+    expect(told).toEqual(added);
+    expect(await listed(server, "virtual:gwen/layouts")).toContain("Arena");
+  });
+
   it("idle after end", async () => {
     const root = levelGame();
     holdSource(root);
