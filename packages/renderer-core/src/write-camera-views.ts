@@ -67,17 +67,10 @@ function writeOne(
   slot.projectionMatrix.fill(0, 0, 16);
   const projection = camera.projection;
   if (projection.type === "perspective") {
-    const aspect = cssH !== 0 ? cssW / cssH : 1;
-    writePerspective(
-      projection.fov,
-      aspect,
-      projection.near,
-      projection.far,
-      slot.projectionMatrix,
-    );
+    writePerspective(cssW, cssH, projection, slot.projectionMatrix);
     return;
   }
-  writeOrtho(cssW, cssH, pose, projection.near, projection.far, slot.projectionMatrix);
+  writeOrtho(cssW, cssH, pose, projection, slot.projectionMatrix);
 }
 
 /** Column-major world→view. Euler order is YXZ, matching `quatFromEuler`. */
@@ -117,15 +110,20 @@ function writeViewMatrix(pose: CameraPose, out: Float32Array): void {
   out[15] = 1;
 }
 
-/** Column-major perspective. Same terms as `mat4Perspective` (depth range [-1, 1]). */
+/**
+ * Column-major perspective. Same terms as `mat4Perspective` (depth range [-1, 1]). This writer and
+ * the next take objects and whole numbers: where V8 does not inline them, a lone number that is not
+ * whole is boxed on the way in, an allocation a view.
+ */
 function writePerspective(
-  fovY: number,
-  aspect: number,
-  near: number,
-  far: number,
+  cssW: number,
+  cssH: number,
+  projection: Extract<CameraState["projection"], { type: "perspective" }>,
   out: Float32Array,
 ): void {
-  const f = 1 / Math.tan(fovY / 2);
+  const { fov, near, far } = projection;
+  const aspect = cssH !== 0 ? cssW / cssH : 1;
+  const f = 1 / Math.tan(fov / 2);
   const nf = 1 / (near - far);
   out[0] = f / aspect;
   out[5] = f;
@@ -134,19 +132,15 @@ function writePerspective(
   out[14] = 2 * far * near * nf;
 }
 
-/**
- * Column-major orthographic. Frustum is `pixels / zoom`, centered, matching the bounds provider.
- * World +y maps to screen down. It takes the pose, not its zoom: where V8 does not inline it, a
- * number that is not whole is boxed on the way in, one allocation a view.
- */
+/** Column-major orthographic. Frustum is `pixels / zoom`, centered, matching the bounds provider. World +y maps to screen down. */
 function writeOrtho(
   cssW: number,
   cssH: number,
   pose: CameraPose,
-  near: number,
-  far: number,
+  projection: Extract<CameraState["projection"], { type: "orthographic" }>,
   out: Float32Array,
 ): void {
+  const { near, far } = projection;
   const zoom = pose[6];
   const fn = 1 / (far - near);
   out[0] = 2 / (cssW / zoom);
