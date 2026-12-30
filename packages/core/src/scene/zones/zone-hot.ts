@@ -31,3 +31,11 @@ export const liveStreamers = /* @__PURE__ */ new Set<HotStreamer>();
 
 /** The zones a swap rebuilds and that did not settle yet: their load errors name {@link ZONE_HOT_SOURCE}. */
 export const swapped = /* @__PURE__ */ new WeakSet<object>();
+
+/** The definition a save last gave each zone, by zone name, engines of the page all together. */
+export const savedZones = /* @__PURE__ */ new Map<string, ZoneDefinition<unknown>>();
+
+/** True when a save replaced `definition`: a scene not rebuilt since still runs it. */
+export function isReplaced(definition: ZoneDefinition<unknown>): boolean {
+  return (savedZones.get(definition.zoneName) ?? definition) !== definition;
+}

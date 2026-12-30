@@ -22,6 +22,8 @@ interface Name {
   readonly since: number;
   /** The builds that asked for the held definition, by their files. */
   readonly builds: Map<string, Hold>;
+  /** True once code a save replaced asked for this name: it may ask for the code of before. */
+  replaced: boolean;
 }
 
 /** By engine, then actor name. */
@@ -65,18 +67,24 @@ export function claimName(
   holds.set(real, names);
   // A name nothing holds starts over: an `unuse` or a failed install left builds behind.
   const known = held === undefined ? undefined : names.get(plugin.name);
-  const name = known ?? { since: savesSeen(engine), builds: new Map<string, Hold>() };
+  const name = known ?? {
+    since: savesSeen(engine),
+    builds: new Map<string, Hold>(),
+    replaced: false,
+  };
   names.set(plugin.name, name);
+  const build = buildOf(engine);
+  name.replaced ||= build.replaced === true;
   if (held !== undefined) {
     const owner = actorOwnerOf(held);
     if (owner === undefined) return "other";
     if (!sameActor(owner, next)) {
       if (isHeld(engine, name.builds, owner) || !takeActor(owner, next)) {
-        return savedSince(engine, name.since) ? "unsure" : "other";
+        return name.replaced || savedSince(engine, name.since) ? "unsure" : "other";
       }
     }
   }
-  const { keys } = buildOf(engine);
+  const { keys } = build;
   name.builds.set(
     keys.join("\n"),
     keys.map((key) => [key, savesOf(engine, key)] as const),

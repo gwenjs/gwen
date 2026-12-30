@@ -14,6 +14,8 @@ export interface Build {
   readonly keys: readonly string[];
   /** The actor plugins the factory of the scene asked for. */
   readonly uses?: readonly GwenPlugin[] | undefined;
+  /** True when a save replaced the code that runs: it asks for what it was saved from. */
+  readonly replaced?: boolean;
 }
 
 const NONE: Build = { keys: [] };
@@ -24,9 +26,18 @@ const saves = /* @__PURE__ */ new WeakMap<object, Map<string, number>>();
 const blind = /* @__PURE__ */ new WeakSet<object>();
 
 /** Run `fn` as a build of the saved files `keys`, inside the build that runs. */
-export function inBuild<T>(keys: readonly string[], fn: () => T, uses?: readonly GwenPlugin[]): T {
+export function inBuild<T>(
+  keys: readonly string[],
+  fn: () => T,
+  uses?: readonly GwenPlugin[],
+  replaced = false,
+): T {
   const outer = current;
-  current = { keys: [...outer.keys, ...keys], uses: uses ?? outer.uses };
+  current = {
+    keys: [...outer.keys, ...keys],
+    uses: uses ?? outer.uses,
+    replaced: replaced || outer.replaced === true,
+  };
   try {
     return fn();
   } finally {

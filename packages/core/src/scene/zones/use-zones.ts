@@ -16,7 +16,7 @@ import { onEnter, onExit } from "../runtime/scene-context.js";
 import type { ZoneContext, ZoneDefinition } from "./define-zone.js";
 import { ZoneErrorCodes } from "./zone-codes.js";
 import { keptStates } from "./zone-persist.js";
-import { ZONE_HOT_SOURCE, liveStreamers, swapped } from "./zone-hot.js";
+import { ZONE_HOT_SOURCE, isReplaced, liveStreamers, swapped } from "./zone-hot.js";
 import type { HotStreamer } from "./zone-hot.js";
 import type { KeptState } from "./zone-persist.js";
 
@@ -276,7 +276,6 @@ export function useZones(
     const scope = owner.run(() => new GwenScope(engine, { type: "zone", name }, owner));
     zone.scope = scope;
     const layouts: Promise<void>[] = [];
-    const uses: Promise<void>[] = [];
     const previous = layoutAmbient.current;
     const outer = engine.tryInject(SCENE_REGISTRAR_KEY);
     // The scene registrar only collects plugins for a scene that is being built: this one installs.
@@ -287,12 +286,18 @@ export function useZones(
         if (!claims && installed.has(plugin)) return;
         installed.add(plugin);
         const use = (): Promise<void> => engine.use(plugin);
-        const used = __GWEN_DEV__ ? inBuild([`scene:${sceneScope?.sceneName}`, name], use) : use();
-        const told = used.catch((error: unknown) => {
+        const used = __GWEN_DEV__
+          ? inBuild(
+              [`scene:${sceneScope?.sceneName}`, name],
+              use,
+              undefined,
+              isReplaced(zone.definition),
+            )
+          : use();
+        used.catch((error: unknown) => {
           installed.delete(plugin);
           fail(zone, attempt, error);
         });
-        uses.push(told);
       },
     });
     const make = (id: EntityId): void => void zone.made.push([id, poolLife(id)]);
@@ -320,8 +325,12 @@ export function useZones(
       const tell = (): void => fail(zone, attempt, error);
       // The spawn of a refused actor throws before its `use` rejects with the reason.
       const early = error instanceof GwenError && error.code === ActorErrorCodes.PLUGIN_NOT_READY;
-      if (early) void Promise.all(uses).then(tell);
-      else tell();
+      if (!early) tell();
+      else {
+        scope.pause(); // no update of the failed setup, not even in this frame
+        // A refused `use` has rejected already: it fails the zone first. No install is waited for.
+        queueMicrotask(tell);
+      }
       return;
     } finally {
       stopMaking();
