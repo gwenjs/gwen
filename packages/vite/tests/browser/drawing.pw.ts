@@ -1,0 +1,82 @@
+/** `checkDrawing` on a real build: a small renderer passes, and each fault planted in it fails. */
+import { expect, test } from "@playwright/test";
+import { check, closeDrawingApp, failed, type Run } from "./drawing-support";
+
+const CASES = [
+  "size",
+  "anchor",
+  "anchor-outside",
+  "order",
+  "opacity",
+  "visible",
+  "round",
+  "no-transform",
+  "rotation",
+  "scale",
+  "sleep",
+  "pool",
+  "modal-pool",
+  "equal-order",
+  "half-order",
+];
+
+test.afterAll(closeDrawingApp);
+
+test("fixture passes", async ({ browser }) => {
+  expect(await check(browser)).toEqual([]);
+  expect(await check(browser, { density: 2 })).toEqual([]);
+});
+
+test("planted faults", async ({ browser }) => {
+  test.slow();
+  const faults: Record<string, readonly string[]> = {
+    size: ["size"],
+    anchor: ["anchor", "anchor-outside"],
+    order: ["order", "half-order"],
+    opacity: ["opacity"],
+    visible: ["visible"],
+    round: ["round"],
+    rotation: ["rotation"],
+    scale: ["scale"],
+    sleep: ["sleep"],
+    pool: ["pool", "modal-pool"],
+    "no-transform": ["no-transform"],
+    "modal-pool": ["modal-pool"],
+    "equal-order": ["equal-order"],
+    "half-order": ["half-order"],
+  };
+  for (const [fault, cases] of Object.entries(faults)) {
+    const findings = await check(browser, { fault });
+    expect.soft(failed(findings), fault).toEqual(cases);
+    for (const finding of findings) {
+      expect.soft(finding.code).toBe("CONFORMANCE:DRAWING");
+      expect.soft(finding.hint).not.toBe("");
+    }
+  }
+});
+
+test("edge rule", async ({ browser }) => {
+  // Turned 5 degrees too far: the edges forgive 1 CSS px, not a wrong angle.
+  expect(failed(await check(browser, { fault: "tilt" }))).toEqual(["rotation"]);
+  // Half a px to the right: only the round and the turned looks are forgiven.
+  expect(failed(await check(browser, { fault: "nudge" }))).toEqual(
+    CASES.filter((name) => name !== "round" && name !== "rotation"),
+  );
+  // 2 px to the right: nothing is forgiven.
+  expect(failed(await check(browser, { fault: "shift" }))).toEqual(CASES);
+});
+
+test("blank page", async ({ browser }) => {
+  expect(failed(await check(browser, { fault: "blank" }))).toEqual(CASES);
+});
+
+test("unfit page", async ({ browser }) => {
+  const message = async (run: Run): Promise<string[]> => failed(await check(browser, run));
+  expect(await message({ viewport: { width: 400, height: 300 } })).toEqual([
+    expect.stringContaining("400x300"),
+  ]);
+  expect(await message({ scale: 2 })).toEqual([expect.stringContaining("density 2, not 1")]);
+  expect(await message({ html: "<p>Another page</p>" })).toEqual([
+    expect.stringContaining("drawingPage"),
+  ]);
+});
