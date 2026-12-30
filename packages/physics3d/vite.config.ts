@@ -5,6 +5,7 @@ import { defineConfig, type Plugin } from "vite";
 import { resolve } from "path";
 import dts from "vite-plugin-dts";
 import { gwenLibDevGuard } from "../../scripts/lib-dev-guard.ts";
+import { gwenLibErrorCodes } from "../../scripts/lib-error-codes.ts";
 
 const bvhWasm = fileURLToPath(new URL("wasm/bvh/gwen_core_bg.wasm", import.meta.url));
 
@@ -102,6 +103,7 @@ const vitePackageJson = fileURLToPath(new URL("../vite/package.json", import.met
 export default defineConfig({
   plugins: [
     gwenLibDevGuard(vitePackageJson),
+    gwenLibErrorCodes(resolve(__dirname, "src/errors.generated.ts")),
     bakeTool(),
     bvhWorkerUrl(),
     dts({

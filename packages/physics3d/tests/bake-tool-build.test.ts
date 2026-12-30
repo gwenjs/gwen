@@ -32,7 +32,11 @@ function packageWith(tool: readonly string[]): string {
   mkdirSync(join(copy, "packages", "vite"), { recursive: true });
   mkdirSync(join(copy, "scripts"));
   cpSync(join(repo, "tsconfig.base.json"), join(copy, "tsconfig.base.json"));
-  cpSync(join(repo, "scripts", "lib-dev-guard.ts"), join(copy, "scripts", "lib-dev-guard.ts"));
+  for (const script of ["lib-dev-guard.ts", "lib-error-codes.ts"]) {
+    cpSync(join(repo, "scripts", script), join(copy, "scripts", script));
+  }
+  // `lib-error-codes.ts` imports `typescript`, which resolves from the root.
+  symlinkSync(join(repo, "node_modules"), join(copy, "node_modules"), "dir");
   for (const entry of ["package.json", "vite.config.ts", "tsconfig.json", "src", "wasm"]) {
     cpSync(join(pkg, entry), join(target, entry), { recursive: true });
   }
