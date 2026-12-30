@@ -2,8 +2,10 @@
 import type { BoxLook, HexColor } from "@gwenjs/schema";
 
 export const DRAWING_VIEWPORT = { width: 800, height: 480 } as const;
-/** Each case has one square of this side, five in a row. */
-export const CELL = 160;
+/** A case has one square of this side, five in a row, or a band of the square of another. */
+const CELL = 160;
+/** The height of a band. It is as wide as a cell. */
+const BAND = 40;
 const [RED, BLUE, GREEN] = ["#c81e5a", "#1e5ac8", "#1ea05a"] as const;
 
 export interface Look {
@@ -18,7 +20,10 @@ export interface Actor {
   readonly at?: readonly [x: number, y: number];
   readonly turn?: number;
   readonly scale?: readonly [x: number, y: number];
-  readonly state?: "sleep" | "pool" | "modal-pool";
+  /** "woke" sleeps, then wakes. "reused" is released, then acquired `again`. */
+  readonly state?: "sleep" | "woke" | "pool" | "modal-pool" | "reused";
+  /** The second life: where the actor moves, and the new colour of its looks. */
+  readonly again?: { readonly at: readonly [x: number, y: number]; readonly color: HexColor };
 }
 
 export interface Case {
@@ -26,6 +31,8 @@ export interface Case {
   readonly actors: readonly Actor[];
   /** From the centre of the cell: the colour there is also computed from the data. */
   readonly points: readonly (readonly [x: number, y: number])[];
+  /** Instead of a cell: a band of the cell of case `of`, its middle `y` from that of the cell. */
+  readonly band?: readonly [of: string, y: number];
 }
 
 const box = (
@@ -53,7 +60,25 @@ const one = (name: string, points: Case["points"], ...looks: Look[]): Case => ({
   points,
 });
 
-/** In the order of the cells. `no-transform` is the eighth: the centre of the screen. */
+/**
+ * A released actor with no transform, at the centre of the screen: `anchorY` puts its look in the
+ * band, should the renderer still draw it. A control look is beside it.
+ */
+const bare = (name: string, y: number, state: "pool" | "modal-pool", anchorY: number): Case => ({
+  name,
+  band: ["no-transform", y],
+  actors: [
+    { looks: [box(20, 20, RED, { anchor: [0.5, anchorY] })], state },
+    actor([box(20, 20, BLUE)], { at: [40, 0] }),
+  ],
+  // prettier-ignore
+  points: [[0, 0], [40, 0]],
+});
+
+/**
+ * In the order of the cells, then those that have a band. `no-transform` is the eighth: the centre
+ * of the screen.
+ */
 // prettier-ignore
 export const CASES: readonly Case[] = [
   { name: "size", points: [[-35, 0], [57, 0], [-35, 18]], actors: [
@@ -87,11 +112,38 @@ export const CASES: readonly Case[] = [
   one("half-order", [[0, 0], [20, 0], [0, 20]],
     box(20, 20, BLUE, { order: 1 }), box(70, 20, GREEN, { order: 0.5 }),
     box(50, 50, RED, { order: 0 })),
+  bare("pool-no-transform", -60, "pool", 3.5),
+  bare("modal-pool-no-transform", 60, "modal-pool", -2.5),
+  { name: "woke", band: ["sleep", 60], points: [[0, 0], [40, 0]], actors: [
+    actor([box(20, 20, RED)], { state: "woke" }),
+    actor([box(20, 20, BLUE)], { at: [40, 0] }),
+  ] },
+  { name: "reused", band: ["pool", 60], points: [[-30, 0], [10, 0], [50, 0]], actors: [
+    actor([box(20, 20, RED, { opacity: 0.5 })],
+      { at: [-30, 0], state: "reused", again: { at: [10, 0], color: GREEN } }),
+    actor([box(20, 20, BLUE)], { at: [50, 0] }),
+  ] },
 ];
 
-/** The centre of the cell of case `index`, in CSS pixels of the screen. */
+/** The centre of the cell or of the band of case `index`, in CSS pixels of the screen. */
 export function centreOf(index: number): readonly [x: number, y: number] {
-  return [((index % 5) + 0.5) * CELL, (Math.floor(index / 5) + 0.5) * CELL];
+  const band = CASES[index]?.band;
+  const cell = band ? CASES.findIndex((each) => each.name === band[0]) : index;
+  return [((cell % 5) + 0.5) * CELL, (Math.floor(cell / 5) + 0.5) * CELL + (band?.[1] ?? 0)];
+}
+
+/** What case `index` owns, in CSS pixels of the screen. Each pixel of the screen has one owner. */
+export function areaOf(
+  index: number,
+): readonly [left: number, top: number, right: number, bottom: number] {
+  const [x, y] = centreOf(index);
+  const { name, band } = CASES[index] ?? {};
+  if (band) return [x - CELL / 2, y - BAND / 2, x + CELL / 2, y + BAND / 2];
+  // The cell, without the bands that other cases have in it.
+  const taken = CASES.flatMap(({ band: other }) => (other && other[0] === name ? [other[1]] : []));
+  const top = Math.max(-CELL / 2, ...taken.filter((at) => at < 0).map((at) => at + BAND / 2));
+  const bottom = Math.min(CELL / 2, ...taken.filter((at) => at > 0).map((at) => at - BAND / 2));
+  return [x - CELL / 2, y + top, x + CELL / 2, y + bottom];
 }
 
 /** The points of case `index`, in CSS pixels of the screen. */
@@ -121,12 +173,13 @@ export interface Shape {
 export function shapesOf(index: number): readonly Shape[] {
   const [cx, cy] = centreOf(index);
   const shapes = (CASES[index]?.actors ?? []).flatMap((each) => {
-    const { looks, at, turn = 0, scale: [sx, sy] = [1, 1], state } = each;
-    if (state !== undefined) return [];
+    const { looks, turn = 0, scale: [sx, sy] = [1, 1], state, again } = each;
+    if (state === "sleep" || state === "pool" || state === "modal-pool") return [];
+    const at = again?.at ?? each.at;
     const x = at ? cx + at[0] : DRAWING_VIEWPORT.width / 2;
     const y = at ? cy + at[1] : DRAWING_VIEWPORT.height / 2;
     return looks.map(({ box: created, set }): Shape => {
-      const look = { ...created, ...set };
+      const look = { ...created, ...set, ...(again && { color: again.color }) };
       const { w, h, color, opacity = 1, visible = true, order = 0, round = false } = look;
       const [ax, ay] = look.anchor ?? [0.5, 0.5];
       const alpha = visible ? opacity : 0;
