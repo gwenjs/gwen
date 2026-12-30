@@ -12,7 +12,10 @@ import { getCurrentScope } from "@gwenjs/kit";
 import type { VisualEntry } from "@gwenjs/schema";
 import { CASES, COVER, DRAWING_VIEWPORT, centreOf, type Actor } from "./drawing/cases.js";
 
-/** The modal scene that covers the page. The game defines it as the scene `drawing-cover`. */
+/**
+ * The modal scene that covers the page. The game defines the scene `drawing-cover` with its
+ * options: `defineScene("drawing-cover", () => {}, drawingCover.options)`.
+ */
 export const drawingCover = defineScene(COVER, () => {}, { overlay: "modal" });
 
 interface Placed {

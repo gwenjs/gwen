@@ -599,7 +599,7 @@ describe("plugin conformance docs", () => {
     const recipe = [
       "@gwenjs/plugin-conformance/drawing-page",
       "drawingPage(",
-      "drawingCover.factory, drawingCover.options",
+      "() => {}, drawingCover.options",
       '"drawing-cover"',
       "gwen.config.ts",
       '"@gwenjs/plugin-conformance/drawing"',
