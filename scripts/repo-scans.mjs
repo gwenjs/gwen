@@ -77,6 +77,7 @@ export const SCANS = [
   ["packages/plugin-conformance/tests/composable-surface.test.ts", "docs/kit/custom-plugin.md", "docs/fr/kit/custom-plugin.md"],
   ["packages/plugin-conformance/tests/docs-conformance.test.ts", "docs/kit/plugin-conformance.md", "docs/fr/kit/plugin-conformance.md", "CONTRIBUTING.md", "packages/*/package.json"],
   ["packages/plugin-conformance/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
+  ["packages/plugin-conformance/tests/kit-ready.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/plugin-conformance/tests/packages/physics3d-fracture/public-api.test.ts", "packages/physics3d-fracture/**"],
   ["packages/renderer-core/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md", "docs/rendering/screen.md", "docs/fr/rendering/screen.md"],
   ["packages/schema/tests/deps-graph.test.ts", "packages/**"],
