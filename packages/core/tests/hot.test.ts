@@ -231,8 +231,52 @@ describe.runIf(__GWEN_DEV__)("a swap that reaches a dependency or a shared pool"
     await hotReplaceActor(Hero, NextHero);
     const report = await hotReplaceActor(Bullet, NextBullet);
 
-    expect(report).toEqual({ status: "applied", kind: "actor", name: "bullet", count: 0 });
+    expect(report).toEqual({ status: "applied", kind: "actor", name: "bullet", count: 1 });
     expect(log).toEqual(["start 1", "destroy 1", "start 2"]);
+  });
+
+  it("an actor call after a parent swap counts the instances spawned since", async () => {
+    const log: string[] = [];
+    const Bullet = logged("bullet", "1", log);
+    const Hero = actor("hero", "h1", { deps: [Bullet] });
+    const NextBullet = logged("bullet", "2", log);
+    const engine = await boot();
+    await engine.use(Hero.plugin);
+    await engine.use(Bullet.plugin);
+    await hotReplaceActor(Hero, actor("hero", "h2", { deps: [NextBullet] }));
+    engine.run(() => [Bullet._plugin.spawn(), Bullet._plugin.spawn()]);
+
+    const report = await hotReplaceActor(Bullet, NextBullet);
+
+    expect(report).toEqual({ status: "applied", kind: "actor", name: "bullet", count: 2 });
+    expect(log).toEqual(["start 2", "start 2"]);
+  });
+
+  it("an actor call after a parent swap reports the instances that failed", async () => {
+    const log: string[] = [];
+    const Bullet = logged("bullet", "1", log);
+    const Hero = actor("hero", "h1", { deps: [Bullet] });
+    let thrown = false;
+    const Flaky = defineActor("bullet", Prefab, (): Tagged => {
+      if (!thrown) {
+        thrown = true;
+        throw new Error("flaky");
+      }
+      return { tag: "flaky" };
+    });
+    const engine = await boot();
+    await engine.use(Hero.plugin);
+    await engine.use(Bullet.plugin);
+    engine.run(() => [Bullet._plugin.spawn(), Bullet._plugin.spawn()]);
+    await hotReplaceActor(Hero, actor("hero", "h2", { deps: [Flaky] }));
+
+    const report = await hotReplaceActor(Bullet, Flaky);
+
+    const seen = { status: "applied", kind: "actor", name: "bullet" };
+    expect(report).toEqual({ ...seen, count: 1, failed: 1 });
+    // A new save respawns both.
+    const saved = await hotReplaceActor(Flaky, logged("bullet", "3", log));
+    expect(saved).toEqual({ ...seen, count: 2 });
   });
 
   it("a dependency that fails to respawn is counted", async () => {
