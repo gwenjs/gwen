@@ -113,7 +113,8 @@ export function drawingPage({ useBox, useImage, preloadImage }: VisualEntry): ()
         await loaded;
         await frames();
         // Every look was on the screen, the pictures with their file loaded.
-        for (const set of later) set();
+        // Emptied: the main scene entered again has other looks.
+        for (const set of later.splice(0)) set();
         await frames();
         // What `checkDrawing` waits for.
         Object.assign(globalThis, { __gwenDrawing: true });
