@@ -7,6 +7,7 @@
  * `useActor` calls in the factory become one dependency assignment after the
  * declaration, unless the call already passes `deps` or the module already
  * assigns that list.
+ * A wrapped call (see `named-declarator.ts`) gets its name only: no dependency assignment.
  */
 
 import type {
@@ -24,7 +25,7 @@ import type {
 import { walk, type WalkerThisContextEnter } from "../oxc/index.js";
 import { ViteErrorCodes } from "../errors.generated.js";
 import type { NamedDeclarator } from "./named-declarator.js";
-import { namedDeclarators } from "./named-declarator.js";
+import { namedDeclarators, topLevelVariableDeclarations } from "./named-declarator.js";
 import type { GwenSourceTransform, TransformContext, TransformEdit } from "../pipeline/types.js";
 
 const MODULE_SCOPE_HINT =
@@ -114,21 +115,6 @@ function lineIndent(code: string, at: number): string {
     if (char !== 32 && char !== 9) return "";
   }
   return prefix;
-}
-
-/** Variable declarations that are statements of `program.body`, once per module. */
-function topLevelVariableDeclarations(program: Program): ReadonlySet<VariableDeclaration> {
-  const declarations = new Set<VariableDeclaration>();
-  for (const statement of program.body) {
-    if (statement.type === "VariableDeclaration") {
-      declarations.add(statement);
-      continue;
-    }
-    if (statement.type !== "ExportNamedDeclaration" || statement.declaration === null) continue;
-    if (statement.declaration.type !== "VariableDeclaration") continue;
-    declarations.add(statement.declaration);
-  }
-  return declarations;
 }
 
 function patternNames(pattern: BindingPattern, names: string[]): void {
@@ -268,7 +254,7 @@ export const actorName: GwenSourceTransform = {
     const later = laterBindings(program);
     const topLevel = topLevelVariableDeclarations(program);
     for (const hit of namedDeclarators(program, ctx, "defineActor")) {
-      const deps = dependencyNames(program, hit, ctx, later, topLevel);
+      const deps = hit.wrapped ? [] : dependencyNames(program, hit, ctx, later, topLevel);
       const kind = nameKind(hit.call);
       if (kind !== "string" && kind !== "template") {
         if (kind === "absent") {

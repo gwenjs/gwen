@@ -24,7 +24,7 @@ description: Comment GWEN réécrit votre source au build, quels appels il recon
 |---|---|
 | `gwen:async-context` | Enveloppe chaque `await`, `for await` et `await using` d'un handler async de `onEnter`, `onExit`, `onPreload` ou `withAsyncContext`. Le `self.onEnter` typé d'une factory de scène compte comme `onEnter`. |
 | `gwen:system-name` | Insère le nom de la variable dans `const Name = defineSystem(setup)`. |
-| `gwen:actor-name` | Insère le nom de la variable dans une déclaration `defineActor`. |
+| `gwen:actor-name` | Insère le nom de la variable dans une déclaration `defineActor`. Sous `satisfies` ou `as` : au niveau du module, si le premier argument est absent, une fonction, `definePrefab()` ou une `const` de celui-ci. Sans ligne `useActor`. |
 | `gwen:prefab-name` | Donne à `const Bullet = definePrefab(list)` l'option `name: "Bullet"`. Un `name` écrit à la main et des options qui ne sont pas un objet littéral restent tels quels. `prefab.disableNameInjection` de `gwenVitePlugin()` la retire. |
 | `gwen:layout-name` | Nomme `const Level1 = defineLayout(...)`. |
 | `gwen:query-hoist` | Remonte le tableau de `useQuery([A, B])` dans une constante de module. |
