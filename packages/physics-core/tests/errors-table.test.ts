@@ -63,7 +63,6 @@ describe("physics-core errors table", () => {
       codes: [
         { name: "INVALID_COLLISION_GROUPS" },
         { name: "LAYER_OPTION_REMOVED", kind: "warning", constant: false },
-        { name: "SECOND_COLLISION_TABLE", kind: "error" },
         // Dev only too: its constant has a module of its own, which a production build drops.
         { name: "CONTACT_EXPIRED", kind: "error", const: "ContactCodes" },
       ],
@@ -71,14 +70,10 @@ describe("physics-core errors table", () => {
     // A warning has no constant: a production build ships none of its text.
     expect(api.PhysicsErrorCodes).toEqual({
       INVALID_COLLISION_GROUPS: "PHYSICS:INVALID_COLLISION_GROUPS",
-      SECOND_COLLISION_TABLE: "PHYSICS:SECOND_COLLISION_TABLE",
     });
     for (const rel of PAGES) {
       expect(region(rel), rel).toContain(
         "### PHYSICS:LAYER_OPTION_REMOVED {#physics-layer-option-removed}",
-      );
-      expect(region(rel), rel).toContain(
-        "### PHYSICS:SECOND_COLLISION_TABLE {#physics-second-collision-table}",
       );
     }
   });
@@ -106,8 +101,6 @@ describe("physics-core errors table", () => {
 
   it("causes name every caller", () => {
     for (const rel of PAGES) {
-      expect(entry(rel, "SECOND_COLLISION_TABLE"), rel).toContain("`groups`");
-      expect(entry(rel, "SECOND_COLLISION_TABLE"), rel).toContain("`setGroup`");
       expect(entry(rel, "CONTACT_EXPIRED"), rel).toContain("`onContact`");
     }
   });
@@ -120,18 +113,50 @@ describe("physics-core errors table", () => {
     }
   });
 
-  it("3D only table", () => {
+  it("the second table code is unknown", () => {
+    const files = [
+      "packages/physics-core/errors.table.json",
+      "packages/physics-core/src/errors.generated.ts",
+      ...PAGES,
+    ];
+    const holding = files.filter((rel) =>
+      /SECOND_COLLISION_TABLE|second-collision-table/.test(
+        readFileSync(path.join(repo, rel), "utf8"),
+      ),
+    );
+    expect(holding).toEqual([]);
+    expect(api.PhysicsErrorCodes).not.toHaveProperty("SECOND_COLLISION_TABLE");
+  });
+
+  it("the group limit holds in both dimensions", () => {
     const table: unknown = JSON.parse(readFileSync(TABLE, "utf8"));
     expect(table).toMatchObject({
       codes: expect.arrayContaining([
         expect.objectContaining({
-          name: "SECOND_COLLISION_TABLE",
-          en: expect.objectContaining({ cause: expect.stringContaining("3D only") }),
-          fr: expect.objectContaining({ cause: expect.stringContaining("3D seulement") }),
+          name: "INVALID_COLLISION_GROUPS",
+          en: expect.objectContaining({ cause: expect.not.stringContaining("in 2D") }),
+          fr: expect.objectContaining({ cause: expect.not.stringContaining("en 2D") }),
         }),
       ]),
     });
-    expect(entry("docs/api/errors.md", "SECOND_COLLISION_TABLE")).toContain("3D only");
-    expect(entry("docs/fr/api/errors.md", "SECOND_COLLISION_TABLE")).toContain("3D seulement");
+    const generated = readFileSync(
+      path.join(repo, "packages/physics-core/src/errors.generated.ts"),
+      "utf8",
+    ).split("\n");
+    // The doc comment of a constant is the line above it: the EN cause.
+    const at = generated.findIndex((line) => line.includes("INVALID_COLLISION_GROUPS:"));
+    const texts = [
+      [generated[at - 1] ?? "", "33rd group of a world", "in 2D"],
+      [entry("docs/api/errors.md", "INVALID_COLLISION_GROUPS"), "33rd group of a world", "in 2D"],
+      [
+        entry("docs/fr/api/errors.md", "INVALID_COLLISION_GROUPS"),
+        "33e groupe d'un monde",
+        "en 2D",
+      ],
+    ] as const;
+    for (const [text, limit, only] of texts) {
+      expect(text).toContain(limit);
+      expect(text).not.toContain(only);
+    }
   });
 });
