@@ -1,6 +1,5 @@
 /**
  * @file The sides of a `pixelRect`: two viewports that share a side share its pixel.
- *
  * Real engine, real `RenderHostPlugin` and `ScreenPlugin`. The size of the page comes from a
  * `ScreenSizeProvider`, which reports a new size as a browser does.
  */
@@ -16,12 +15,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { GwenEngine } from "#gwen/core";
 import * as api from "../src/index.js";
 
-interface Rect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+type Rect = api.RenderView["pixelRect"];
 
 interface Page {
   readonly engine: GwenEngine;
@@ -136,46 +130,17 @@ async function sharedSide(withCamera: readonly string[]): Promise<void> {
 
 type Cut = readonly (readonly [start: number, length: number])[];
 
+const cut = (...parts: Cut): Cut => parts;
 /** The cuts as a game writes them: each start and each length is its own literal. */
 const CUTS: Readonly<Record<string, Cut>> = {
-  halves: [
-    [0, 0.5],
-    [0.5, 0.5],
-  ],
-  thirds: [
-    [0, 1 / 3],
-    [1 / 3, 1 / 3],
-    [2 / 3, 1 / 3],
-  ],
-  "0.9/0.1": [
-    [0, 0.9],
-    [0.9, 0.1],
-  ],
-  "0.7/0.1/0.2": [
-    [0, 0.7],
-    [0.7, 0.1],
-    [0.8, 0.2],
-  ],
-  four: [
-    [0, 0.25],
-    [0.25, 0.25],
-    [0.5, 0.25],
-    [0.75, 0.25],
-  ],
-  "0.3/0.6/0.1": [
-    [0, 0.3],
-    [0.3, 0.6],
-    [0.9, 0.1],
-  ],
+  halves: cut([0, 0.5], [0.5, 0.5]),
+  thirds: cut([0, 1 / 3], [1 / 3, 1 / 3], [2 / 3, 1 / 3]),
+  "0.9/0.1": cut([0, 0.9], [0.9, 0.1]),
+  "0.7/0.1/0.2": cut([0, 0.7], [0.7, 0.1], [0.8, 0.2]),
+  four: cut([0, 0.25], [0.25, 0.25], [0.5, 0.25], [0.75, 0.25]),
+  "0.3/0.6/0.1": cut([0, 0.3], [0.3, 0.6], [0.9, 0.1]),
   // 4/6 + 1/6 is one unit in the last place under 5/6.
-  sixths: [
-    [0, 1 / 6],
-    [1 / 6, 1 / 6],
-    [2 / 6, 1 / 6],
-    [3 / 6, 1 / 6],
-    [4 / 6, 1 / 6],
-    [5 / 6, 1 / 6],
-  ],
+  sixths: cut(...[0, 1, 2, 3, 4, 5].map((i) => [i / 6, 1 / 6] as const)),
 };
 
 describe("the sides of a pixelRect", () => {
@@ -227,17 +192,11 @@ describe("the sides of a pixelRect", () => {
     });
   });
 
-  it("two cameras share a side", async () => {
-    await sharedSide(["left", "right"]);
-  });
+  it("two cameras share a side", () => sharedSide(["left", "right"]));
 
-  it("no camera shares a side", async () => {
-    await sharedSide([]);
-  });
+  it("no camera shares a side", () => sharedSide([]));
 
-  it("one camera shares a side", async () => {
-    await sharedSide(["left"]);
-  });
+  it("one camera shares a side", () => sharedSide(["left"]));
 
   it("a float sum shares its side", async () => {
     // 0.3 + 0.6 is 0.8999999999999999, and 15 pixels put that side on a half pixel.
@@ -263,7 +222,6 @@ describe("the sides of a pixelRect", () => {
       full: { x: 0, y: 0, width: 1, height: 1 },
     });
     const screen = engine.inject("screenService");
-
     // 5/6 of 1203 is 1002.5: the side is not rounded before it is in pixels.
     expect(screen.getOrCreateInfo("wide").pixels.width).toBe(1003);
     expect(screen.getOrCreateInfo("tall").pixels.height).toBe(1003);
@@ -272,7 +230,6 @@ describe("the sides of a pixelRect", () => {
       { x: 1003, y: 0, width: 200, height: 1203 },
       { x: 0, y: 0, width: 1203, height: 1003 },
     ]);
-
     // 0.7 of 45 is 31.499999999999996 in floats: it stays 31.
     resize(45, 45, 1);
     expect(rectOf(engine, "part").width).toBe(31);
