@@ -85,7 +85,8 @@ function declaresName(scope: ts.Node, wanted: string): boolean {
   });
 }
 
-function isShadowed(identifier: ts.Identifier): boolean {
+/** Whether a scope around `identifier` declares its name again. */
+export function isShadowed(identifier: ts.Identifier): boolean {
   for (
     let scope: ts.Node | undefined = identifier.parent;
     scope !== undefined;
