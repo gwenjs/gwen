@@ -13,6 +13,7 @@ async function autoImports(): Promise<AutoImport[]> {
     addAutoImports: (imports) => void imported.push(...imports),
     addVitePlugin() {},
     addSourceTransform() {},
+    useFeature() {},
     extendViteConfig() {},
     hook() {},
     options: {},
