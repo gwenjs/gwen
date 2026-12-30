@@ -180,7 +180,7 @@ describe("CONTRIBUTING.md: where official plugins live", () => {
       "assets",
       "audio",
       "inspector (#94)",
-      "All eight repositories exist. Each new plugin repository is created by its scaffold pull request",
+      "Each new plugin repository is created by its scaffold pull request",
       `gwenjs/${ARCHIVED} was archived on 2026-10-20`,
     ];
     const stale = [
@@ -191,6 +191,24 @@ describe("CONTRIBUTING.md: where official plugins live", () => {
       ...needles.filter((needle) => !mentions(rule2, needle)).map((n) => `lacks: ${n}`),
       ...stale.filter((phrase) => rule2.includes(phrase)).map((n) => `still says: ${n}`),
     ]).toEqual([]);
+  });
+
+  it("rule 2 counts no repository and places sprite and platformer-2d", () => {
+    const rule2 = rule(2);
+    const plugins = /one package per repository:(.*?)\.(?:\s|$)/.exec(rule2)?.[1] ?? "";
+    const kit = rule2.split(/(?<=\.)\s+/).find((sentence) => sentence.includes("platformer-2d"));
+    const count = /\b(?:\d+|two|three|four|five|six|seven|eight|nine|ten)\s+repositories\b/i;
+    expect({
+      count: count.exec(rule2)?.[0],
+      spriteIsAPlugin: mentions(plugins, "sprite"),
+      platformerIsAPlugin: mentions(plugins, "platformer-2d"),
+      platformerIsAKit: kit !== undefined && mentions(kit, "kit") && kit.includes("rule 7e"),
+    }).toEqual({
+      count: undefined,
+      spriteIsAPlugin: true,
+      platformerIsAPlugin: false,
+      platformerIsAKit: true,
+    });
   });
 
   it("rule 3 names peerDependencies on CORE_RANGE, the public roots and the forbidden packages", () => {
