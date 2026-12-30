@@ -459,4 +459,32 @@ describe("plugin conformance docs", () => {
       expect(manifest, page).toEqual([expect.stringContaining('`"kit"`')]);
     }
   });
+
+  it("guides and error texts name profile kit", () => {
+    const corrected = [
+      "IMPORT_FOREIGN_PLUGIN",
+      "IMPORT_UNDECLARED",
+      "INVALID_SPEC",
+      "MANIFEST",
+      "SIDE_EFFECTS",
+    ];
+    for (const rel of ["docs/api/errors.md", "docs/fr/api/errors.md"]) {
+      for (const code of corrected) {
+        const entry = text(rel).split(`### CONFORMANCE:${code} `)[1]?.split("\n### ")[0] ?? "";
+        expect(entry, `${rel} ${code}`).toMatch(/`"?kit"?`/);
+      }
+    }
+    for (const rel of PAGES) {
+      const rows = section(rel, "static-checks").filter((line) => line.startsWith("| `"));
+      for (const row of rows) {
+        const cells = row.split("|");
+        expect(cells[3] ?? "", `${rel} profile of ${cells[1]}`).toContain("`kit`");
+      }
+      const exportsRow = rows.find((line) => line.startsWith("| `exports` |")) ?? "";
+      expect(exportsRow.split("|")[2] ?? "", `${rel} exports row`).toContain("`kit`");
+    }
+    const readme = text("packages/plugin-conformance/README.md");
+    expect(readme).toContain("- `kit-entries`");
+    expect(readme).toContain("`KIT_ENTRY`");
+  });
 });

@@ -13,7 +13,7 @@ import {
 } from "./helpers/fixture.js";
 import { check, depend, ENTRIES, install, openKit, told } from "./helpers/kit-fixture.js";
 
-const PLUGIN_CHECKS = [
+const KIT_CHECKS = [
   "exports",
   "snapshot-values",
   "snapshot-types",
@@ -27,6 +27,7 @@ const PLUGIN_CHECKS = [
   "peers",
   "side-effects",
   "module-types",
+  "kit-entries",
   "manifest",
 ];
 
@@ -56,7 +57,7 @@ describe("profile kit", { timeout: SLOW_TEST_MS * 2 }, () => {
     const root = await openKit();
     const report = await check(root);
     expect(told(report)).toEqual([]);
-    expect(report.checks).toEqual(PLUGIN_CHECKS);
+    expect(report.checks).toEqual(KIT_CHECKS);
 
     await editManifest(root, (manifest) => {
       delete manifestExports(manifest)["./module"];
@@ -92,7 +93,7 @@ describe("profile kit", { timeout: SLOW_TEST_MS * 2 }, () => {
       stderr: { write: (chunk: string) => void (err += chunk) },
     };
     expect(await runCli(["check", "--profile", "kit"], io)).toBe(0);
-    expect(out).toBe("CONFORMANCE: 0 findings (14 checks)\n");
+    expect(out).toBe("CONFORMANCE: 0 findings (15 checks)\n");
     expect(await runCli(["check", "--profile", "kits"], io)).toBe(2);
     expect(err).toBe(
       "Usage: gwen-conformance check [--profile plugin|package|framework|kit] [--write] [--lockfile-base <ref>]\n",
