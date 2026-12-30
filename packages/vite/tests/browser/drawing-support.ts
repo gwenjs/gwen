@@ -89,7 +89,7 @@ export interface Run {
   readonly viewport?: { readonly width: number; readonly height: number };
   /** A page that is not the game. */
   readonly html?: string;
-  /** Gets the lines the page prints as errors. */
+  /** Gets the lines the page prints as errors, and what it throws and does not catch. */
   readonly errors?: string[];
 }
 
@@ -103,6 +103,7 @@ export async function check(browser: Browser, run: Run = {}): Promise<readonly F
   try {
     const page = await context.newPage();
     page.on("console", (line) => line.type() === "error" && errors?.push(line.text()));
+    page.on("pageerror", (error) => errors?.push(error.message));
     if (html !== undefined) await page.setContent(html);
     else await page.goto(`${url}${fault === undefined ? "" : `?fault=${fault}`}`);
     return await checkDrawing(page, { density });
