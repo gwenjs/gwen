@@ -1,6 +1,6 @@
 import { saveBuild } from "../engine/builds.js";
 import type { ZoneDefinition } from "../scene/zones/define-zone.js";
-import { liveStreamers } from "../scene/zones/zone-hot.js";
+import { liveStreamers, savedZones } from "../scene/zones/zone-hot.js";
 import { settle } from "./frame.js";
 import type { GwenHotReport } from "./types.js";
 
@@ -21,6 +21,8 @@ import type { GwenHotReport } from "./types.js";
  */
 export async function hotReplaceZone(next: ZoneDefinition<unknown>): Promise<GwenHotReport> {
   let count = 0;
+  // Before any engine: a zone no streamer lists yet is replaced too.
+  if (__GWEN_DEV__) savedZones.set(next.zoneName, next);
   for (const engine of new Set(Array.from(liveStreamers, (streamer) => streamer.engine))) {
     if (!(await settle(engine))) continue;
     if (__GWEN_DEV__) saveBuild(engine, `zone:${next.zoneName}`);
