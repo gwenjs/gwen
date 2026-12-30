@@ -266,8 +266,10 @@ export class GwenEngineImpl
    * ones too, while every service still answers; then `engine:stop` fires. An actor made by those
    * callbacks ends too, but an endless chain is cut after 8 passes: the last ones are dropped with no
    * callback, and `errors` tells it (the chain of a factory `useActor()` handle on its own actor is
-   * not cut, it recurses as with `despawn`).
-   * A cleanup that throws is reported on `errors`. An actor made on `engine:stop` or in a
+   * not cut, it recurses as with `despawn`). A dropped actor runs no cleanup, so what it spawned
+   * through a handle is not released by it.
+   * Each actor the stop ends reports its first cleanup error on `errors`; the later ones, those of
+   * its children included, are logged. An actor made on `engine:stop` or in a
    * `teardown` may get no callback.
    * After `engine:stop`, each installed plugin's `teardown` runs, last installed
    * first. That `teardown` must be idempotent with work already done on `engine:stop`.

@@ -133,7 +133,7 @@ Ce sont les événements du cycle de vie du moteur auxquels vous pouvez vous abo
 
 Utilisez `onCleanup()` pour enregistrer un callback de nettoyage qui se déclenche quand le contexte de cycle de vie actuel se termine. Dans une factory `defineScene`, ce contexte est une entrée de la scène : le callback s'exécute à chaque sortie et à `engine.stop()`. `onExit` s'exécute d'abord, puis les cleanups, avant le teardown de tout plugin, donc les services des plugins sont encore vivants.
 
-Dans une factory d'acteur, ce contexte est l'acteur. Les callbacks s'exécutent une fois quand il prend fin, après ses callbacks `onDestroy`, pendant que les services répondent encore : à `despawn`, à `engine.unuse()` de son plugin, et à `engine.stop()`, qui termine chaque acteur vivant avant `engine:stop`. Un cleanup qui lève pendant `stop()` ou `unuse()` est signalé sur `engine.errors`. Voir [`onDestroy`](/fr/api/core#ondestroy-cb) pour les acteurs créés entre-temps.
+Dans une factory d'acteur, ce contexte est l'acteur. Les callbacks s'exécutent une fois quand il prend fin, après ses callbacks `onDestroy`, pendant que les services répondent encore : à `despawn`, à `engine.unuse()` de son plugin, et à `engine.stop()`, qui termine chaque acteur vivant avant `engine:stop`. Un cleanup qui lève n'arrête aucun autre. À `stop()`, chaque despawn signale sa première erreur de cleanup sur `engine.errors` et journalise les suivantes, celles des enfants comprises. `unuse()` signale une seule erreur pour tout le plugin et journalise les autres. Voir [`onDestroy`](/fr/api/core#ondestroy-cb) pour les acteurs créés entre-temps.
 
 ```typescript
 import { onCleanup } from '@gwenjs/core'
