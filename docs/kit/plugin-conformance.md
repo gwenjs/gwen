@@ -253,7 +253,7 @@ The checks that read `gwen.extends` report `EXTENSION_ENTRY`, `EXTENSION_PEER`, 
 
 A renderer of [`#gwen/visual`](/api/visual) runs this suite. It compares the pixels of a real page with a canvas 2D reference drawn by the same browser. Pictures (`useImage`) are not checked yet.
 
-The test app is a folder of the renderer repository, for example `tests/drawing/`, with the five files below. The repository lists `@gwenjs/plugin-conformance`, `@gwenjs/app`, `@gwenjs/cli` and `@playwright/test` in `devDependencies`. The config brings the module that [implements](/kit/custom-module#contract-entries) `visual`.
+The test app is a folder of the renderer repository, for example `tests/drawing/`, with the five files below. The repository lists `@gwenjs/plugin-conformance`, `@gwenjs/app` and `@playwright/test` in `devDependencies`. Besides them, `package.json` only gets the script of the suite, `"test:drawing": "playwright test -c tests/drawing"`. The CI adds the CLI (see below): the lockfile does not change for the CLI. The config brings the module that [implements](/kit/custom-module#contract-entries) `visual`.
 
 ```ts
 // gwen.config.ts
@@ -283,13 +283,13 @@ export const Cover = defineScene("drawing-cover", () => {}, { overlay: "modal" }
 // playwright.config.ts
 import { defineConfig } from "@playwright/test";
 
-const url = "http://localhost:4173";
+const url = "http://localhost:4191";
 
 export default defineConfig({
   testMatch: "*.pw.ts",
   use: { baseURL: url },
   webServer: {
-    command: "../../node_modules/.bin/gwen build && ../../node_modules/.bin/gwen preview --port 4173",
+    command: "../../node_modules/.bin/gwen build && ../../node_modules/.bin/gwen preview --port 4191",
     url,
   },
 });
@@ -312,10 +312,11 @@ for (const density of [1, 2]) {
 }
 ```
 
+- `tests/drawing/` is only an example: the folder is free. A repository with import rules on `tests/` uses, for example, `fixtures/app-drawing/`. Keep it two levels deep, for the `../../` of the commands.
 - Run `../../node_modules/.bin/gwen`: in this folder `pnpm exec gwen` is not found.
-- `gwen build` writes `.gwen/`, `dist/`, `tsconfig.json` and `.gitignore` in the test folder.
+- `gwen build` writes `.gwen/`, `dist/`, `tsconfig.json` and `.gitignore` in the test folder. Commit `tsconfig.json` and `.gitignore`, formatted. The next build leaves them as they are.
 - You must leave this folder out of a type check of `tests/` that runs before `dist` is built: the config imports the built renderer.
-- In a CI with the stack, `@gwenjs/cli` is not in `stack-tarballs`: publish it with `--publish https://github.com/gwenjs/cli` of `scripts/stack/registry.mjs run`.
+- In a CI with the stack, `@gwenjs/cli` is not in `stack-tarballs`. The job that runs the suite publishes it with `--publish https://github.com/gwenjs/cli` of `scripts/stack/registry.mjs run`. It then adds it just before the suite with `--cmd "pnpm add -D @gwenjs/cli"`, in its throw-away copy of the repository. Never commit that change: else every repository that installs this renderer from the stack would have to publish the CLI first. `plugin-conformance.yml` needs no `publish`.
 
 Each finding has the code `CONFORMANCE:DRAWING` and names a case: `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `no-transform`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`, `pool-no-transform`, `modal-pool-no-transform`, `woke`, `reused`. A finding with no case name says why nothing was compared. A channel of a pixel may differ by 24 of 255, and more within 1 CSS px of the edge of a round or turned shape.
 
