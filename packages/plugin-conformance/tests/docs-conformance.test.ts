@@ -447,4 +447,16 @@ describe("plugin conformance docs", () => {
       expect(row ?? "", page).toContain(sentence);
     }
   });
+
+  it("guide pages name kit", () => {
+    for (const page of PAGES) {
+      const lines = text(page).split("\n");
+      const usage = lines.filter((line) => line.startsWith("pnpm exec gwen-conformance check"));
+      expect(usage, page).toEqual([
+        "pnpm exec gwen-conformance check [--profile plugin|package|framework|kit] [--write] [--lockfile-base <ref>]",
+      ]);
+      const manifest = lines.filter((line) => line.startsWith("| `manifest` |"));
+      expect(manifest, page).toEqual([expect.stringContaining('`"kit"`')]);
+    }
+  });
 });
