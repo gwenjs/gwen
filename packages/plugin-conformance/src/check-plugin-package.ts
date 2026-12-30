@@ -5,6 +5,7 @@ import { CONFORMANCE_CHECK_IDS } from "./check-ids.js";
 import { checkExports } from "./check-exports.js";
 import { checkHooks } from "./check-hooks.js";
 import { checkImports } from "./check-imports.js";
+import { checkKitEntries } from "./check-kit-entries.js";
 import { checkLockfile } from "./check-lockfile.js";
 import { checkManifest } from "./check-manifest.js";
 import { checkModuleTypes } from "./check-module-types.js";
@@ -50,8 +51,8 @@ function invalidProfileReport(profile: string): ConformanceReport {
 /**
  * The checks only profiles `plugin` and `kit` run: what a plugin imports, augments, emits, throws, mocks and
  * declares. `error-prefix` is `undefined`, so absent from the report, without `gwen.errorPrefix`.
- * `side-effects` and `module-types` read the build, so they are `undefined` when `exports` has a
- * finding.
+ * `side-effects`, `module-types` and `kit-entries` read the build, so they are `undefined` when
+ * `exports` has a finding. Only profile `kit` runs `kit-entries`.
  */
 async function checkPluginRules(
   context: PackageContext,
@@ -68,8 +69,9 @@ async function checkPluginRules(
     checkPeers(context),
     onBuild(checkSideEffects),
     onBuild(checkModuleTypes),
+    context.profile === "kit" ? onBuild(checkKitEntries) : undefined,
   ]);
-  const [sideEffects, moduleTypes] = built;
+  const [sideEffects, moduleTypes, kitEntries] = built;
   return {
     imports,
     augment,
@@ -79,6 +81,7 @@ async function checkPluginRules(
     peers,
     "side-effects": sideEffects,
     "module-types": moduleTypes,
+    "kit-entries": kitEntries,
   };
 }
 
@@ -87,7 +90,8 @@ async function checkPluginRules(
  * `package.json` is read once. The `exports` and `manifest` checks always run. Profile `plugin`
  * also runs `imports`, `augment`, `hooks`, `test-mocks` and `peers`: the rules about what a plugin
  * imports, augments, emits, mocks and declares, and `error-prefix` when `gwen.errorPrefix` is set.
- * It runs `side-effects` and `module-types` on the build when `exports` has no finding.
+ * It runs `side-effects` and `module-types` on the build when `exports` has no finding, and
+ * profile `kit` also `kit-entries`.
  * Profile `package` runs only the checks of what the package ships and skips those, so a package that legitimately imports `@gwenjs/app` or
  * `@gwenjs/vite`, or keeps `@gwenjs/*` in `dependencies`, is not a finding.
  * The snapshot, publint, attw and readme checks run only when `exports` has no finding. With

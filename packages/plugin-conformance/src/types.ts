@@ -29,8 +29,8 @@ export interface CheckPluginPackageOptions {
    * `test-mocks`, `peers`, `side-effects` and `module-types`. `package` does not: it skips those
    * seven.
    * `framework` runs `peers` only: placement for the five packages, and no exact pin.
-   * `kit` runs the checks of `plugin`: `gwen.type` is `"kit"`, and `imports` accepts the plugins
-   * that the kit peers on and refuses another kit.
+   * `kit` runs the checks of `plugin`: `gwen.type` is `"kit"`, `imports` accepts the plugins
+   * that the kit peers on and refuses another kit, and `kit-entries` reads the built graph.
    */
   readonly profile: "plugin" | "package" | "framework" | "kit";
   /** Rewrite `public-api.snap.json` from the build before the snapshot checks compare it. */

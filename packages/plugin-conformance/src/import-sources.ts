@@ -18,12 +18,15 @@ export interface ImportSite {
    * `ns["name"]`, `ns.Type`).
    */
   readonly names: readonly ImportedName[];
+  /** An `import("x")` expression: the module loads only when the call runs. */
+  readonly dynamic: boolean;
 }
 
 interface MutableSite {
   readonly specifier: string;
   readonly line: number;
   readonly names: ImportedName[];
+  readonly dynamic: boolean;
 }
 
 function isRequireCall(node: ts.CallExpression): boolean {
@@ -103,8 +106,8 @@ function isShadowed(identifier: ts.Identifier): boolean {
 export function scanImports(source: ts.SourceFile): readonly ImportSite[] {
   const sites: MutableSite[] = [];
   const namespaces = new Map<string, MutableSite>();
-  const open = (literal: ts.Node & { readonly text: string }): MutableSite => {
-    const site = { specifier: literal.text, line: lineOf(source, literal), names: [] };
+  const open = (literal: ts.Node & { readonly text: string }, dynamic = false): MutableSite => {
+    const site = { specifier: literal.text, line: lineOf(source, literal), names: [], dynamic };
     sites.push(site);
     return site;
   };
@@ -150,7 +153,7 @@ export function scanImports(source: ts.SourceFile): readonly ImportSite[] {
         isStringLiteralLike(argument) &&
         (isDynamicImport(node) || (isRequireCall(node) && rest.length === 0))
       ) {
-        open(argument);
+        open(argument, isDynamicImport(node));
       }
     } else if (
       ts.isImportTypeNode(node) &&
