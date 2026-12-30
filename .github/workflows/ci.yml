@@ -89,8 +89,8 @@ jobs:
               - '.oxfmtrc.json'
               - 'scripts/**'
               - '.github/**'
-      # Core, camera-core, physics2d and physics3d TS paths that move the Allocation gate
-      # (packages/*/bench/alloc).
+      # TS paths that move the Allocation gate (packages/*/bench/alloc): the sources of
+      # every package a bench runs, found by scripts/alloc-reach.mjs.
       - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
         id: filter_alloc
         if: github.event_name == 'pull_request'
@@ -109,6 +109,9 @@ jobs:
               - 'packages/physics3d/src/**'
               - 'packages/physics-core/src/**'
               - 'packages/camera-core/src/**'
+              - 'packages/renderer-core/src/**'
+              - 'packages/math/src/**'
+              - 'packages/schema/src/**'
       # Script tests, package benches, WASM capacity and the storage bench.
       - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
         id: filter_select
