@@ -16,7 +16,7 @@ import { defineCollisions } from "@gwenjs/physics-core";
 export const Groups = defineCollisions({ player: ["ground"], ground: [] });
 ```
 
-Each list names the groups that one group touches: keys of the table, or groups of another table given as values. One side is enough. Each `Groups.x` is a value that shows `name` only. A table holds 32 groups at most, and so does a world, of any tables. `linkGroups(a, b)` links two groups of tables a game does not own, in 2D: call it before the bodies are made.
+Each list names the groups that one group touches: keys of the table, or groups of another table given as values. One side is enough. Each `Groups.x` is a value that shows `name` only. A table holds 32 groups at most, and so does a world, of any tables. `linkGroups(a, b)` links two groups of tables a game does not own, in 2D and 3D: call it before the bodies are made.
 
 ## Public exports
 

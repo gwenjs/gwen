@@ -49,7 +49,7 @@ export type { Contact2D, Contact3D } from "@gwenjs/physics-core";
 export const onAnyContact: (
   cb: (a: EntityId, b: EntityId, contact: Contact3D) => void,
 ) => () => void = anyContact;
-export { defineCollisions } from "@gwenjs/physics-core";
+export { defineCollisions, linkGroups } from "@gwenjs/physics-core";
 export type {
   BoxColliderOptions,
   SphereColliderOptions,

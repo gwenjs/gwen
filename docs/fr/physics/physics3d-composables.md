@@ -611,6 +611,41 @@ export function enemyAhead(at: { x: number; y: number; z: number }): boolean {
 }
 ```
 
+### Mélanger les groupes d'un paquet et de votre jeu
+
+Un paquet peut vous donner sa table, et une liste de votre table peut nommer ses groupes. Ici, une caisse du jeu repose sur le sol d'un kit, et le héros et les ennemis du kit la cognent :
+
+```ts check
+import { defineCollisions } from "@gwenjs/physics3d";
+
+// `Kit` vient d'un paquet : cette table n'est pas celle du jeu.
+const Kit = defineCollisions({ hero: ["ground", "enemy"], enemy: ["ground"], ground: [] });
+
+export const Groups = defineCollisions({ crate: [Kit.hero, Kit.enemy, Kit.ground, "crate"] });
+```
+
+`linkGroups(a, b)` lie deux groupes quand le jeu ne possède aucune des deux tables, comme le héros d'un paquet et l'ennemi d'un autre :
+
+```ts check
+import { defineCollisions, linkGroups } from "@gwenjs/physics3d";
+
+// Deux paquets qui ne se connaissent pas.
+const Heroes = defineCollisions({ hero: ["ground"], ground: [] });
+const Foes = defineCollisions({ enemy: ["ground"], ground: [] });
+
+// En haut d'un fichier, à côté de la table de votre jeu.
+linkGroups(Heroes.hero, Foes.enemy);
+```
+
+Les règles :
+
+- Un lien n'est pas une appartenance. Une caisse qui ne liste que `Kit.ground` s'y pose, mais le héros du kit la traverse, et une requête sur `Kit.ground` ne la voit pas. La table complète est `crate: [Kit.hero, Kit.enemy, Kit.ground, "crate"]`.
+- Un collider sans groupe touche tous les groupes. Donnez un groupe à votre caisse, sinon elle prend les pièces.
+- Un monde contient 32 groupes, toutes tables confondues. Le 33e est refusé.
+- Appelez `linkGroups` avant de créer les corps. Un collider créé avant l'appel garde ce qu'il avait : `setGroup` avec le même groupe le rafraîchit.
+
+Dans un monde 3D, une requête avec `groups: []` voit tous les colliders. Dans un monde 2D, elle n'en voit aucun.
+
 ## En pratique
 
 ### Contrôleur de personnage 3D
