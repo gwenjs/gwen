@@ -1,6 +1,6 @@
 //! The kinematic bodies that come at a character, and the push they give it.
 
-use super::character::length;
+use super::character_ground::length;
 use super::*;
 use rapier3d::control::CharacterCollision;
 
