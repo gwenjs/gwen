@@ -348,9 +348,7 @@ Cause. In `GwenApp.setupModules`, two modules declare different core builds in `
 
 ### APP:PACKAGE_ISSUES {#app-package-issues}
 
-Cause. A kit misses a peer or gets it wrong: a plugin the game does not list or did not install, a version out of the range of the kit, or two copies. `GwenPackageError.packages` holds these issues, and the message has one line for each. `GwenApp.setupModules` throws it before any `setup`. `loadRawGwenConfig` throws it when the config does not load because such a package is absent; `cause` is then the error of Node. Fix. Run the command of the line, or change the version it names. An absent optional peer is no error. A version out of range is no error when the game named that copy (a path, a URL, a dist-tag or an override): `GwenApp.packageIssues` lists it.
-
-The kits are those the game lists with `gwen.type: "kit"` and the modules that bring modules. A kit is found by its `meta.name`: a kit the game does not list is checked only when `meta.name` is its npm name.
+Cause. A kit misses a peer or gets it wrong: a plugin the game does not list or did not install, a version out of the range of the kit, or two copies. `GwenPackageError.packages` holds these issues, and the message has one line for each. `GwenApp.setupModules` throws it before any `setup`. `loadRawGwenConfig` throws it when the config does not load because such a package is absent; `cause` is then the error of Node. Fix. Run the command of the line, or change the version it names. An absent optional peer is no error. A version out of range is no error when the game named that copy (a path, a URL, a dist-tag or an override): `GwenApp.packageIssues` lists it. The kits are those the game lists with `gwen.type: "kit"` and the modules that bring modules. A kit is found by its `meta.name`, beside the module that brings it, then from the game: a kit the game does not list is checked only when `meta.name` is its npm name.
 <!-- errors-table:end APP -->
 
 ## @gwenjs/vite

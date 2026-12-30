@@ -176,8 +176,7 @@ export async function loadRawGwenConfig(
 
     if (!hasDefaultExport) {
       throw new GwenConfigLoadError(
-        `${configFile} has no default export. Add \`export default defineConfig({...})\`.` +
-          kitPackages(cwd).beside,
+        `${configFile} has no default export. Add \`export default defineConfig({...})\`.${kitPackages(cwd).beside}`,
         configFile,
         null,
       );

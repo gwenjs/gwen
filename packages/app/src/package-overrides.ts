@@ -11,10 +11,7 @@ export interface GameFolder {
   readonly manifest: Record<string, unknown> | undefined;
 }
 
-/**
- * True when `spec` is a path, an address or a dist-tag other than `latest`, or a range that
- * `installed` is out of: only an override installs such a version.
- */
+/** A path, an address, a dist-tag but `latest`, or a range `installed` is out of (override). */
 function specChooses(spec: string, installed: string): boolean {
   if (/^(catalog|npm):/.test(spec) || spec === "latest") return false;
   return validRange(spec) === null || !satisfies(installed, spec, { includePrerelease: true });
@@ -58,10 +55,7 @@ function replaces(chain: string, name: string, parents: readonly unknown[]): boo
   return names.pop() === name && names.every((parent) => parents.includes(parent));
 }
 
-/**
- * True when the game named the installed copy of `name`: by the `spec` it lists it with, or by an
- * override of one of its `folders`, for the game or for the kit `askedBy`.
- */
+/** True when the game named the copy of `name`: by its `spec`, or an override of a folder. */
 export function choseCopy(
   name: string,
   askedBy: string,
