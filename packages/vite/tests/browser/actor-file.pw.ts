@@ -445,7 +445,9 @@ test("saved again", async ({ page }) => {
   await boot(page, GAME);
   expect(await enter(page)).toBe("hero@a");
   await page.evaluate(() => window.__visit?.("menu"));
-  write(MOVE);
+  // `b.ts` alone first: its next save then comes past the 50 ms of the Linux watcher.
+  await saveAlone(B, MOVE[B]);
+  write({ [A]: MOVE[A], "src/scenes/level.ts": MOVE["src/scenes/level.ts"] });
   await ran(page, "level:2");
   await expect.poll(() => enter(page)).toBe("hero@b");
   await page.evaluate(() => window.__visit?.("menu"));
