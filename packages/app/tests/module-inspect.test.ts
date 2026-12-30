@@ -251,10 +251,18 @@ describe("app.inspect", () => {
     const dangling = having();
     const folder = writeFileIn(path.join(dangling, "src", "modules"), "kept.ts", "");
     link(path.join(dangling, "nowhere.ts"), path.join(folder, "gone.ts"));
+    // A package error that waits does not take over the error of the folder.
+    const optional = { peerDependenciesMeta: { "fix-old": { optional: true } } };
+    const stale = game({ "fix-kit": "^1.0.0", "fix-old": "^1.0.0" }, [
+      kitManifest("fix-kit", { "fix-old": "^2.0.0" }, optional),
+      plugin("fix-old", "1.0.0"),
+    ]);
+    writeFileIn(stale, "file.ts", "export default {};\n");
 
     for (const [root, dir, localModulesDir, code] of [
       [file, path.join(file, "file.ts"), "file.ts", "ENOTDIR"],
       [dangling, folder, undefined, "ENOENT"],
+      [stale, path.join(stale, "file.ts"), "file.ts", "ENOTDIR"],
     ] as const) {
       const resolved = config([], { ...wrong, ...(localModulesDir ? { localModulesDir } : {}) });
 
