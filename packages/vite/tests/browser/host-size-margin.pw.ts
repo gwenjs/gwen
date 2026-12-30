@@ -144,6 +144,8 @@ test("margins of body are taken off the height", () =>
   inWindow(async (page) => {
     await fits(page, "body { margin-top: 10px; margin-bottom: 30px }", "384x260@1");
     await fits(page, "body { margin: 7.5px }", "385x285@1");
+    // A part of a pixel is rounded down: 300 - 8 - 7.25.
+    await fits(page, "body { margin-bottom: 7.25px }", "384x284@1");
     await fits(page, "body { margin: 0 }", "400x300@1");
     // The margins of a first child go through `body`, and move it lower.
     await fits(page, "", "384x262@1", '<h1 style="margin: 30px 0">Score</h1>');
