@@ -325,6 +325,7 @@ describe("profile plugin and kits", { timeout: SLOW_TEST_MS * 2 }, () => {
         "listed-kit",
         "listed-kit/extension",
         "listed-kit/internal",
+        "listed-kit/dist/x",
       ),
     );
     await writeDeep(root, "tests/play.test.ts", imports("listed-kit/testing"));
@@ -342,7 +343,8 @@ describe("profile plugin and kits", { timeout: SLOW_TEST_MS * 2 }, () => {
         listed("src/a.ts", "listed-kit"),
         listed("src/a.ts", "listed-kit/extension"),
         listed("tests/play.test.ts", "listed-kit/testing"),
-        internal("src/a.ts", "listed-kit/internal", "listed-kit"),
+        listed("src/a.ts", "listed-kit/internal"),
+        listed("src/a.ts", "listed-kit/dist/x"),
       ].sort(),
     );
   });
