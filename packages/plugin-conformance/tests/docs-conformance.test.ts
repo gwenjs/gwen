@@ -521,4 +521,29 @@ describe("plugin conformance docs", () => {
       ).toEqual([]);
     }
   });
+
+  it("the pages and the README document kit-names", () => {
+    const EN_LIMITS = ["is not a literal", "`defineInputSchema`"];
+    const FR_LIMITS = ["n'est pas un littéral", "`defineInputSchema`"];
+    const row = (rel: string, start: string): string =>
+      text(rel)
+        .split("\n")
+        .find((line) => line.startsWith(start)) ?? "";
+    const entry = (rel: string): string =>
+      text(rel).split("### CONFORMANCE:KIT_NAME {#conformance-kit-name}")[1]?.split("\n### ")[0] ??
+      "";
+    const places: ReadonlyArray<readonly [string, string, readonly string[]]> = [
+      [EN, row(EN, "| `kit-names` |"), EN_LIMITS],
+      [FR, row(FR, "| `kit-names` |"), FR_LIMITS],
+      ["docs/api/errors.md", entry("docs/api/errors.md"), EN_LIMITS],
+      ["docs/fr/api/errors.md", entry("docs/fr/api/errors.md"), FR_LIMITS],
+      ["README", row("packages/plugin-conformance/README.md", "- `kit-names`"), EN_LIMITS],
+    ];
+    for (const [place, body, expected] of places) {
+      expect(
+        expected.filter((phrase) => !body.includes(phrase)),
+        place,
+      ).toEqual([]);
+    }
+  });
 });
