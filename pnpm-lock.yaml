@@ -320,6 +320,9 @@ importers:
       '@gwenjs/physics3d-fracture':
         specifier: workspace:*
         version: link:../physics3d-fracture
+      '@gwenjs/plugin-conformance':
+        specifier: workspace:*
+        version: link:../plugin-conformance
       '@gwenjs/renderer-core':
         specifier: workspace:*
         version: link:../renderer-core
