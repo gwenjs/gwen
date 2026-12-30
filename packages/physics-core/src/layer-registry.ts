@@ -3,7 +3,7 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
-import { masks, tableId, type PhysicsGroup } from "./collision-groups.js";
+import { listed, type PhysicsGroup } from "./collision-groups.js";
 import { PhysicsErrorCodes } from "./errors.generated.js";
 import type { GroupSelector } from "./types.js";
 
@@ -20,17 +20,6 @@ export interface ColliderOwner {
 /** Mask with every bit set. */
 export const EVERY_BIT = 0xffffffff;
 
-/** Dev only: a world holds one table, that of the first group used in it. */
-function checkTable(first: PhysicsGroup, group: PhysicsGroup): void {
-  if (first[tableId] === group[tableId]) return;
-  throw new GwenError(
-    PhysicsErrorCodes.SECOND_COLLISION_TABLE,
-    `Group "${group.name}" and group "${first.name}" come from two tables, and a ` +
-      `world holds one. Keep one table. After an edit of the table, reload the page.`,
-    { composable: "defineCollisions" },
-  );
-}
-
 /** What a query is given in place of a group. */
 function refuse(what: string): never {
   throw new GwenError(PhysicsErrorCodes.INVALID_COLLISION_GROUPS, what, {
@@ -41,7 +30,7 @@ function refuse(what: string): never {
 
 /** `true` for a group. Plain JS can give a query anything. */
 function isGroup(value: unknown): value is PhysicsGroup {
-  return typeof value === "object" && value !== null && masks in value;
+  return typeof value === "object" && value !== null && listed in value;
 }
 
 /** Dev only: warns of a `layer` or a `mask` left by plain JS. `true` when it did. */
@@ -85,48 +74,4 @@ export function queryMask(
   // `for of` visits a hole too, as `undefined`.
   for (const item of sel) mask |= queried(item, bitOf);
   return mask >>> 0;
-}
-
-/**
- * Reads the bits of groups of a 3D world, one per plugin. 3D only, #2047 deletes it.
- */
-export class CollisionBits {
-  // Dev only, and `declare`: a production build has no such field.
-  /** The first group used: its table is the one of this world. */
-  declare private first?: PhysicsGroup;
-  declare private warned?: boolean;
-
-  /**
-   * The membership and the filter of one collider, in both dimensions: those of its `group`,
-   * every bit with none. Dev only: a `layer` or a `mask` left by plain JS warns, once.
-   *
-   * @throws {GwenError} Dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of another table
-   * than the first one used here.
-   */
-  bitsOf(options: ColliderBits, owner: ColliderOwner): [membership: number, filter: number] {
-    if (__GWEN_DEV__) this.warned ||= warnRemovedOptions(options, owner);
-    const { group } = options;
-    if (group === undefined) return [EVERY_BIT, EVERY_BIT];
-    if (__GWEN_DEV__) checkTable((this.first ??= group), group);
-    return [...group[masks]];
-  }
-
-  /**
-   * The mask of one side of a query. Unset is every bit, an empty list is
-   * `emptyList`. A group is its bit, and a list is OR-ed.
-   *
-   * @throws {GwenError} `PHYSICS:INVALID_COLLISION_GROUPS` for anything else, an unset item of a
-   * list included.
-   * @throws {GwenError} Dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of another table
-   * than the first one used here.
-   */
-  queryBits(sel: GroupSelector | undefined, emptyList: number): number {
-    return queryMask(sel, emptyList, this.bitOfQueried);
-  }
-
-  /** The bit of a group a query names. One per world: a query makes no function. */
-  private readonly bitOfQueried = (group: PhysicsGroup): number => {
-    if (__GWEN_DEV__) checkTable((this.first ??= group), group);
-    return group[masks][0];
-  };
 }

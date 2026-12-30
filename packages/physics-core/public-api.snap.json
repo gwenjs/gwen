@@ -3,7 +3,6 @@
     "values": [
       "BODY_KIND_CODE",
       "BodyLifecycle",
-      "CollisionBits",
       "EVERY_BIT",
       "ForceAccumulator",
       "PhysicsErrorCodes",
