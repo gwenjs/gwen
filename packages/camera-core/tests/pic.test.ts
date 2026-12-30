@@ -91,7 +91,7 @@ describe("the camera that a picture shows", () => {
       await engine.startExternal();
       const top = pool.acquire();
       engine.addComponent(top, Camera, { x: 100, noPlace: 0 });
-      const hidden = addCamera(engine, { priority: 5, x: 200.4, noPlace: 0 });
+      const hidden = addCamera(engine, { priority: 5, x: 200.4, y: 50.4, noPlace: 0 });
       const waypoints: unknown[] = [];
       let releasing = false;
       // The pixel grid of a 2D camera package: it rounds only what is drawn.
@@ -115,10 +115,10 @@ describe("the camera that a picture shows", () => {
       // No newcomer: the picture stays as it was.
       expect(drawn(engine).x, way).toBe(100);
       await newcomer(engine, 0);
-      expect(drawn(engine).x, way).toBe(200);
+      expect(drawn(engine), way).toMatchObject({ x: 200, y: 50 });
       expect(waypoints, way).toEqual([undefined]); // the picture that shows it
       await show(engine, 1, SHORT);
-      expect(drawn(engine).x, way).toBe(200);
+      expect(drawn(engine), way).toMatchObject({ x: 200, y: 50 });
     }
   });
 
@@ -127,9 +127,12 @@ describe("the camera that a picture shows", () => {
     const actor = await cameraActor(engine, { kind: "3d", priority: 5, noPlace: false });
     const top = addCamera(engine, { priority: 10, x: 100, noPlace: 0 });
     await engine.startExternal();
-    const hidden = actor._plugin.spawn({ at: { x: 200, y: 0 } });
+    const hidden = actor._plugin.spawn({ at: { x: 200, y: 40 } });
+    engine.addComponent(hidden, Camera, { z: 30 });
     const { given } = watch(engine, hidden, (camera) => {
       camera.x += 1;
+      camera.y += 2;
+      camera.z += 3;
       camera.rotX = camera.rotZ / 2;
     });
     await untilStep(engine);
@@ -137,7 +140,7 @@ describe("the camera that a picture shows", () => {
 
     turn(actor, hidden, 0, 0, 0.5);
     await takeover(engine, top);
-    const expected = { x: 201, y: 0, z: 0, rotX: 0.25, rotY: 0, rotZ: 0.5 };
+    const expected = { x: 201, y: 42, z: 33, rotX: 0.25, rotY: 0, rotZ: 0.5 };
     expect(drawn(engine)).toEqual(expected);
     await hideAndShow(engine);
     expect(drawn(engine)).toEqual(expected);
