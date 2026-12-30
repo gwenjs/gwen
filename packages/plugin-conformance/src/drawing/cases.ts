@@ -1,0 +1,171 @@
+/** The drawing cases as data, and the geometry that says what they must look like. */
+import type { BoxLook, HexColor } from "@gwenjs/schema";
+
+export const DRAWING_VIEWPORT = { width: 800, height: 480 } as const;
+/** Each case has one square of this side, five in a row. */
+export const CELL = 160;
+const [RED, BLUE, GREEN] = ["#c81e5a", "#1e5ac8", "#1ea05a"] as const;
+
+export interface Look {
+  readonly box: BoxLook;
+  /** What `set` gets, once every look of the actor exists. */
+  readonly set?: Partial<BoxLook>;
+}
+
+export interface Actor {
+  readonly looks: readonly Look[];
+  /** From the centre of the cell. Absent: the actor has no 2D transform. */
+  readonly at?: readonly [x: number, y: number];
+  readonly turn?: number;
+  readonly scale?: readonly [x: number, y: number];
+  readonly state?: "sleep" | "pool" | "modal-pool";
+}
+
+export interface Case {
+  readonly name: string;
+  readonly actors: readonly Actor[];
+  /** From the centre of the cell: the colour there is also computed from the data. */
+  readonly points: readonly (readonly [x: number, y: number])[];
+}
+
+const box = (
+  w: number,
+  h: number,
+  color: HexColor,
+  more?: Partial<BoxLook>,
+  set?: Partial<BoxLook>,
+): Look => ({ box: { w, h, color, ...more }, ...(set && { set }) });
+const actor = (looks: Look[], more?: Omit<Actor, "looks">): Actor => ({
+  at: [0, 0],
+  ...more,
+  looks,
+});
+/** A look that must not be there, then one that must: a page that draws nothing fails. */
+const absent = (name: string, state: NonNullable<Actor["state"]>): Case => ({
+  name,
+  actors: [actor([box(60, 60, RED)], { state }), actor([box(20, 20, BLUE)])],
+  // prettier-ignore
+  points: [[0, 0], [20, 0]],
+});
+const one = (name: string, points: Case["points"], ...looks: Look[]): Case => ({
+  name,
+  actors: [actor(looks)],
+  points,
+});
+
+/** In the order of the cells. `no-transform` is the eighth: the centre of the screen. */
+// prettier-ignore
+export const CASES: readonly Case[] = [
+  { name: "size", points: [[-35, 0], [57, 0], [-35, 18]], actors: [
+    actor([box(40, 24, RED)], { at: [-35, 0] }),
+    actor([box(20, 20, BLUE, {}, { w: 50, h: 30 })], { at: [35, 0] }),
+  ] },
+  one("anchor", [[20, 15], [-20, -15], [20, -15]],
+    box(40, 30, RED, { anchor: [0, 0] }), box(40, 30, BLUE, { anchor: [1, 1] })),
+  one("anchor-outside", [[0, -45], [40, 0], [0, 0]],
+    box(40, 30, RED, { anchor: [0.5, 2] }), box(40, 30, BLUE, { anchor: [-0.5, 0.5] })),
+  one("order", [[0, 0], [20, 0], [0, 20]],
+    box(60, 30, RED, { order: 2 }), box(30, 60, BLUE, { order: 1 })),
+  one("opacity", [[0, 0], [20, 0], [0, 25]],
+    box(30, 60, BLUE), box(60, 40, RED, { opacity: 0.5 })),
+  one("visible", [[0, 0], [20, 0], [0, 20]],
+    box(60, 40, RED, { visible: false }), box(40, 60, GREEN, {}, { visible: false }),
+    box(20, 20, BLUE)),
+  one("round", [[0, 0], [36, 0], [36, 20]], box(80, 50, RED, { round: true })),
+  { name: "no-transform", points: [[0, 0], [25, 0]], actors: [{ looks: [box(40, 40, GREEN)] }] },
+  { name: "rotation", points: [[0, 0], [26, 15], [26, -15]], actors: [
+    actor([box(90, 30, RED)], { turn: Math.PI / 6 }),
+  ] },
+  { name: "scale", points: [[25, 0], [0, 15]], actors: [
+    actor([box(30, 40, RED)], { scale: [2, 0.5] }),
+  ] },
+  absent("sleep", "sleep"),
+  absent("pool", "pool"),
+  absent("modal-pool", "modal-pool"),
+  one("equal-order", [[0, 0], [20, 0], [0, 20]],
+    box(60, 30, RED, { order: 1 }, { order: 1 }), box(30, 60, BLUE, { order: 1 })),
+  one("half-order", [[0, 0], [20, 0], [0, 20]],
+    box(20, 20, BLUE, { order: 1 }), box(70, 20, GREEN, { order: 0.5 }),
+    box(50, 50, RED, { order: 0 })),
+];
+
+/** The centre of the cell of case `index`, in CSS pixels of the screen. */
+export function centreOf(index: number): readonly [x: number, y: number] {
+  return [((index % 5) + 0.5) * CELL, (Math.floor(index / 5) + 0.5) * CELL];
+}
+
+/** The points of case `index`, in CSS pixels of the screen. */
+export function pointsOf(index: number): readonly (readonly [x: number, y: number])[] {
+  const [cx, cy] = centreOf(index);
+  return (CASES[index]?.points ?? []).map(([x, y]) => [cx + x, cy + y]);
+}
+
+/** A box on the screen: placed at (x, y), turned, scaled, then drawn from (left, top). */
+export interface Shape {
+  readonly x: number;
+  readonly y: number;
+  readonly turn: number;
+  readonly sx: number;
+  readonly sy: number;
+  readonly left: number;
+  readonly top: number;
+  readonly w: number;
+  readonly h: number;
+  readonly color: HexColor;
+  readonly alpha: number;
+  readonly order: number;
+  readonly round: boolean;
+}
+
+/** What case `index` shows, from back to front. The sort keeps the order of creation. */
+export function shapesOf(index: number): readonly Shape[] {
+  const [cx, cy] = centreOf(index);
+  const shapes = (CASES[index]?.actors ?? []).flatMap((each) => {
+    const { looks, at, turn = 0, scale: [sx, sy] = [1, 1], state } = each;
+    if (state !== undefined) return [];
+    const x = at ? cx + at[0] : DRAWING_VIEWPORT.width / 2;
+    const y = at ? cy + at[1] : DRAWING_VIEWPORT.height / 2;
+    return looks.map(({ box: created, set }): Shape => {
+      const look = { ...created, ...set };
+      const { w, h, color, opacity = 1, visible = true, order = 0, round = false } = look;
+      const [ax, ay] = look.anchor ?? [0.5, 0.5];
+      const alpha = visible ? opacity : 0;
+      return { x, y, turn, sx, sy, left: -ax * w, top: -ay * h, w, h, color, alpha, order, round };
+    });
+  });
+  return shapes.filter((shape) => shape.alpha > 0).sort((a, b) => a.order - b.order);
+}
+
+/** From (x, y) to the edge of `shape`, in CSS pixels of a shape of scale 1; negative inside. */
+export function distanceTo(shape: Shape, x: number, y: number): number {
+  const [cos, sin] = [Math.cos(shape.turn), Math.sin(shape.turn)];
+  const u = ((x - shape.x) * cos + (y - shape.y) * sin) / shape.sx - shape.left;
+  const v = ((y - shape.y) * cos - (x - shape.x) * sin) / shape.sy - shape.top;
+  const [a, b] = [shape.w / 2, shape.h / 2];
+  if (!shape.round) return Math.max(-u, u - shape.w, -v, v - shape.h);
+  const k = Math.hypot((u - a) / a, (v - b) / b);
+  return k === 0 ? -Math.min(a, b) : ((k - 1) * k) / Math.hypot((u - a) / a ** 2, (v - b) / b ** 2);
+}
+
+export type Rgb = readonly [r: number, g: number, b: number];
+
+export const rgbOf = (color: HexColor): Rgb => [
+  Number.parseInt(color.slice(1, 3), 16),
+  Number.parseInt(color.slice(3, 5), 16),
+  Number.parseInt(color.slice(5, 7), 16),
+];
+
+/** `top` over `under` at `alpha`. */
+export const over = (under: Rgb, top: Rgb, alpha: number): Rgb => [
+  Math.round(under[0] + (top[0] - under[0]) * alpha),
+  Math.round(under[1] + (top[1] - under[1]) * alpha),
+  Math.round(under[2] + (top[2] - under[2]) * alpha),
+];
+
+export function colourAt(shapes: readonly Shape[], x: number, y: number, background: Rgb): Rgb {
+  return shapes.reduce<Rgb>(
+    (colour, shape) =>
+      distanceTo(shape, x, y) < 0 ? over(colour, rgbOf(shape.color), shape.alpha) : colour,
+    background,
+  );
+}
