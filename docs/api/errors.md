@@ -261,6 +261,10 @@ Cause. A prefab `init` called `set.at3d(x, y, z)` on a `physics2d` engine, which
 
 Cause. `spawn()` / `spawnOnce()` of a `useActor()` handle, `acquire()` of a pool, `spawn()` of a `usePrefab()` handle, `useChildren().add()` or `load()` of a layout was called after the scope that made the handle (or every scope that asked for the pool) was disposed (`reason` `"disposed"`), or while it is asleep under another scene (`reason` `"asleep"`). The message names the scope. For a pool, the refusal comes only when no scope that asked for it is live: one awake owner is enough. `init` does not run; nothing is created. Fix. Create from `onEnter`, a system or an actor of that scope, or stop the timer in `onExit`. A new entry of the scene builds a new handle.
 
+### CORE:ACTOR_NAME_DUPLICATE {#core-actor-name-duplicate}
+
+Cause. `engine.use()`, a scene or a zone installed an actor whose name another `defineActor` already holds on this engine. The new definition is not installed. The same definition used again, and the code a hot reload saved, are not a second actor. A function that calls `defineActor` (a scene factory, a helper) makes a new definition at each call. Fix. A value is shared by import, a name by prefix: import the one definition where you need that actor, or rename the other one, for example with a prefix such as `platformer:`. Call `defineActor` once, at module scope.
+
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 
 Cause. A feature was used while its build flag is off. Fix. Set `features.<feature> = true` in gwen.config.ts.

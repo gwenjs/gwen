@@ -232,6 +232,8 @@ export interface ActorDefinition<Props, PublicAPI> {
   readonly _prefab: PrefabDefinition<readonly ComponentDef[]>;
   /** Debug name (injected by Vite transform, else 'anonymous'). @internal */
   readonly __actorName__: string;
+  /** Dev only: the file that defines the actor, when the build tells it. @internal */
+  readonly __actorFile__?: string;
   /** @internal Type-only marker. Not present at runtime. */
   readonly __props__?: Props;
   /** @internal Type-only marker. Not present at runtime. */

@@ -27,7 +27,7 @@ import { emitHookFailure, reportRejectedHook } from "../../hooks/report-rejected
 import type { SceneFactory } from "./define-scene";
 import { notifyError } from "./scene-notify";
 import { installFollow, trackScope } from "../../context/scope-track.js";
-import { actorDev, fillActorDev, HOT_ACTOR_OWNER } from "../../actor/runtime/dev-seam";
+import { actorDev, fillActorDev } from "../../actor/runtime/dev-seam";
 import { sceneDev } from "./store-seam.js";
 import { CoreErrorCodes } from "../../errors.generated.js";
 import { KEEPALIVE, STACK } from "./scene-flags";
@@ -414,9 +414,8 @@ export async function enterInstance(
     // Not in `installed`: a leave keeps them, and so does a hot swap, which leaves first.
     for (const plugin of instance.actorPlugins) {
       // One the game or an earlier scene installed stays as it is: no second `use`, no warning.
-      // Dev still asks for an actor: its saved code takes the name there.
-      const claims = __GWEN_DEV__ ? HOT_ACTOR_OWNER in plugin : false;
-      if (claims || !engine.getStats().plugins.includes(plugin.name)) {
+      // An actor still asks: a second definition of its name is refused, a saved one takes it.
+      if ("_twin" in plugin || !engine.getStats().plugins.includes(plugin.name)) {
         await useInScene(engine, instance, plugin);
       }
     }

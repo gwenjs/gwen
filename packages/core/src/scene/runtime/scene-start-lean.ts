@@ -11,6 +11,7 @@ import { addOnStop, enableScopeOwnership, wakeScene } from "../../context/scope-
 import { createDisposable } from "../../disposable.js";
 import type { requireEngine } from "../../engine/context";
 import { unwrapEngine } from "../../engine/engine-local.js";
+import { loseSaves } from "../../engine/builds.js";
 import { publishTransforms } from "../../engine/engine-internals.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { notifyEnter, notifyError } from "./scene-notify";
@@ -125,8 +126,11 @@ async function enter(engine: SceneEngine, scene: LeanScene): Promise<void> {
   const installed: string[] = [];
   try {
     // Not in `installed`: they stay with the engine.
+    // An actor asks even under an installed name: a second definition of it is refused.
     for (const plugin of scene.actorPlugins) {
-      if (!engine.getStats().plugins.includes(plugin.name)) await engine.use(plugin);
+      if ("_twin" in plugin || !engine.getStats().plugins.includes(plugin.name)) {
+        await engine.use(plugin);
+      }
     }
     for (const plugin of scene.systems) {
       const taken = engine.getStats().plugins.includes(plugin.name);
@@ -160,6 +164,8 @@ async function enter(engine: SceneEngine, scene: LeanScene): Promise<void> {
   for (const hook of scene.frames) hook();
   for (const handle of scene.handles) handle._sceneResume();
   scene.entered = true;
+  // No save reaches this scene: from here dev cannot tell a saved actor from a second one.
+  if (__GWEN_DEV__) loseSaves(engine);
   wakeScene(unwrapEngine(engine), scene.scope);
   publishTransforms(unwrapEngine(engine)); // a picture before the first step draws the scene
   notifyEnter(engine, scene.name, undefined);

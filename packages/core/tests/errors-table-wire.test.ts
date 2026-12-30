@@ -53,8 +53,9 @@ describe("core error codes wired to errors.generated.ts", () => {
     }
   });
 
-  it("ActorErrorCodes holds the 5 pinned pairs with SPAWN_AFTER_SCOPE_END", () => {
-    expect(Object.keys(ActorErrorCodes)).toHaveLength(5);
+  it("ActorErrorCodes holds the 6 pinned pairs with SPAWN_AFTER_SCOPE_END", () => {
+    expect(Object.keys(ActorErrorCodes)).toHaveLength(6);
+    expect(ActorErrorCodes.NAME_DUPLICATE).toBe("CORE:ACTOR_NAME_DUPLICATE");
     expect(ActorErrorCodes.SPAWN_AFTER_SCOPE_END).toBe("CORE:ACTOR_SPAWN_AFTER_SCOPE_END");
     expect(tableCodes()).toContain("CORE:ACTOR_SPAWN_AFTER_SCOPE_END");
   });

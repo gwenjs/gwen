@@ -238,12 +238,15 @@ describe("a saved actor under the real Vite plugin", () => {
     const { Hero } = await load("src/actors/hero.ts");
     const { Other } = await load("src/actors/other.ts");
     await engine.use(Hero.plugin);
+    engine.run(() => Hero._plugin.spawn());
 
     expect(await codeOf(engine.use(Other.plugin))).toBe("CORE:ACTOR_NAME_DUPLICATE");
     const report = await save("src/actors/hero.ts", hero('"new"'));
     await visit();
 
-    expect(report).toEqual({ applied: [] });
+    expect(report).toEqual({
+      applied: { status: "applied", kind: "actor", name: "hero", count: 1 },
+    });
     expect(log).toEqual(["new"]);
   }, 120_000);
 

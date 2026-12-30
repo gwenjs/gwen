@@ -20,6 +20,8 @@ const NONE: Build = { keys: [] };
 let current: Build = NONE;
 const setups = /* @__PURE__ */ new WeakMap<object, Build>();
 const saves = /* @__PURE__ */ new WeakMap<object, Map<string, number>>();
+/** The engines whose saves dev no longer sees. */
+const blind = /* @__PURE__ */ new WeakSet<object>();
 
 /** Run `fn` as a build of the saved files `keys`, inside the build that runs. */
 export function inBuild<T>(keys: readonly string[], fn: () => T, uses?: readonly GwenPlugin[]): T {
@@ -52,4 +54,21 @@ export function saveBuild(engine: object, key: string): void {
   const real = unwrapEngine(engine);
   const counts = saves.get(real) ?? new Map<string, number>();
   saves.set(real, counts.set(key, savesOf(real, key) + 1));
+}
+
+/** How many saves `engine` recorded, all files together. */
+export function savesSeen(engine: object): number {
+  let total = 0;
+  for (const count of saves.get(unwrapEngine(engine))?.values() ?? []) total += count;
+  return total;
+}
+
+/** True when a save may have happened since `engine` had recorded `seen` saves. */
+export function savedSince(engine: object, seen: number): boolean {
+  return blind.has(unwrapEngine(engine)) || savesSeen(engine) > seen;
+}
+
+/** No save is recorded on `engine` from now on: a lean scene is never built again. */
+export function loseSaves(engine: object): void {
+  blind.add(unwrapEngine(engine));
 }

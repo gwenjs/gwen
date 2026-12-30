@@ -11,6 +11,7 @@ import type { EntityId } from "../../types/entity.js";
 import { unwrapEngine, useEngine } from "../../engine/engine-local.js";
 import { inBuild } from "../../engine/builds.js";
 import { HOT_ACTOR_OWNER } from "../../actor/runtime/dev-seam.js";
+import { ActorErrorCodes } from "../../errors.generated.js";
 import { onEnter, onExit } from "../runtime/scene-context.js";
 import type { ZoneContext, ZoneDefinition } from "./define-zone.js";
 import { ZoneErrorCodes } from "./zone-codes.js";
@@ -275,6 +276,7 @@ export function useZones(
     const scope = owner.run(() => new GwenScope(engine, { type: "zone", name }, owner));
     zone.scope = scope;
     const layouts: Promise<void>[] = [];
+    const uses: Promise<void>[] = [];
     const previous = layoutAmbient.current;
     const outer = engine.tryInject(SCENE_REGISTRAR_KEY);
     // The scene registrar only collects plugins for a scene that is being built: this one installs.
@@ -286,10 +288,11 @@ export function useZones(
         installed.add(plugin);
         const use = (): Promise<void> => engine.use(plugin);
         const used = __GWEN_DEV__ ? inBuild([`scene:${sceneScope?.sceneName}`, name], use) : use();
-        used.catch((error: unknown) => {
+        const told = used.catch((error: unknown) => {
           installed.delete(plugin);
           fail(zone, attempt, error);
         });
+        uses.push(told);
       },
     });
     const make = (id: EntityId): void => void zone.made.push([id, poolLife(id)]);
@@ -314,7 +317,11 @@ export function useZones(
       };
       engine.run(() => scope.run(() => zone.definition.options.setup(context)));
     } catch (error) {
-      fail(zone, attempt, error);
+      const tell = (): void => fail(zone, attempt, error);
+      // The spawn of a refused actor throws before its `use` rejects with the reason.
+      const early = error instanceof GwenError && error.code === ActorErrorCodes.PLUGIN_NOT_READY;
+      if (early) void Promise.all(uses).then(tell);
+      else tell();
       return;
     } finally {
       stopMaking();

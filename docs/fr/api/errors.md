@@ -261,6 +261,10 @@ Cause. Un `init` de prefab a appelé `set.at3d(x, y, z)` sur un moteur `physics2
 
 Cause. `spawn()` / `spawnOnce()` d'une poignée `useActor()`, `acquire()` d'un pool, `spawn()` d'une poignée `usePrefab()`, `useChildren().add()` ou `load()` d'un layout a été appelé après la fin de la portée qui a créé la poignée (ou de toutes les portées qui ont demandé le pool) (`reason` `"disposed"`), ou pendant qu'elle dort sous une autre scène (`reason` `"asleep"`). Le message nomme la portée. Pour un pool, le refus ne vient que lorsqu'aucune portée qui l'a demandé n'est vivante : un propriétaire éveillé suffit. `init` ne tourne pas ; rien n'est créé. Fix. Créez dans `onEnter`, un système ou un acteur de cette portée, ou arrêtez le minuteur dans `onExit`. Une nouvelle entrée de la scène crée une nouvelle poignée.
 
+### CORE:ACTOR_NAME_DUPLICATE {#core-actor-name-duplicate}
+
+Cause. `engine.use()`, une scène ou une zone a installé un acteur dont le nom est déjà tenu sur ce moteur par un autre `defineActor`. La nouvelle définition n'est pas installée. La même définition réutilisée, et le code qu'un rechargement à chaud a sauvé, ne sont pas un second acteur. Une fonction qui appelle `defineActor` (une factory de scène, un utilitaire) crée une nouvelle définition à chaque appel. Fix. Une valeur se partage par import, un nom par préfixe : importez la définition unique là où vous voulez cet acteur, ou renommez l'autre, par exemple avec un préfixe comme `platformer:`. Appelez `defineActor` une seule fois, au niveau du module.
+
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 
 Cause. Une fonction est utilisée alors que son drapeau de build est coupé. Fix. Mettez `features.<feature> = true` dans gwen.config.ts.

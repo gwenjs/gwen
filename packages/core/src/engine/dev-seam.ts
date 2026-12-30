@@ -53,6 +53,12 @@ export interface EngineDevHost {
   readonly ownedKeys: (name: string) => string[];
 }
 
+/**
+ * What dev says of a `use()` whose name may be held. `same`: the holder is this actor already.
+ * `unsure`: a save may explain the two definitions. `other`: the engine's own rule applies.
+ */
+export type NameClaim = "same" | "unsure" | "other";
+
 /** What the engine asks of the dev side. */
 export interface EngineDev {
   /** Start a frame pass. The next timed handler of every system starts from zero. */
@@ -69,11 +75,8 @@ export interface EngineDev {
   ): ServiceChangeReason;
   /** Provide the introspection service and remember the plugin registry access. */
   attach(host: EngineDevHost): void;
-  /**
-   * A `use(plugin)` on `engine`, whose name `held` may hold. True when `held` is already the actor
-   * of `plugin`, saved or not: the `use` has nothing to do.
-   */
-  claimName(engine: object, held: GwenPlugin | undefined, plugin: GwenPlugin): boolean;
+  /** A `use(plugin)` on `engine`, whose name `held` may hold. */
+  claimName(engine: object, held: GwenPlugin | undefined, plugin: GwenPlugin): NameClaim;
 }
 
 const idle: EngineDev = {
@@ -82,7 +85,7 @@ const idle: EngineDev = {
   noteEngineLocal: () => {},
   serviceReason: (_engine, _owner, reason) => reason,
   attach: () => {},
-  claimName: () => false,
+  claimName: () => "other",
 };
 
 let current: EngineDev = idle;
